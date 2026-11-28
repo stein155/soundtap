@@ -83,6 +83,41 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
     deleted as intended, and a broken CRC made both tools exit 243 with the file untouched.
 - **Buttons.** Browser pairing and its old Preset 6 chord have been removed.
 
+### Wireless Link runs, 2026-11-28
+
+The owner's Wireless Link ("Zolder"), on a development build of SoundTap main of 2026-11-28 (with SSH,
+reporting 0.1.0-alpha.9, no SHA-256 recorded; U-Boot `1128c502`), tested from a Raspberry Pi.
+Release approval stays with the [hardware checklist](hardware-test.md#open-hardware-checks).
+
+- **Users and capabilities (ADR 0066).** soundtapd ran as `soundtapd` (uid 107) with `CapEff`,
+  `CapPrm` and `CapBnd` `00000000000034e0` and `CapAmb` 0; snapserver, librespot and
+  shairport-sync ran as their own users with `CapEff` 0, nqptp with `CAP_NET_BIND_SERVICE` only;
+  every `soundtap-root` request logged `exit=0`. Still root: bluetoothd, bluealsa, `bt.sh`,
+  dropbear (development build), syslogd and a getty shell on `ttyS3`; soundtapd also had `CapInh`
+  `34e0`.
+- **Warm reboots.** Ten `reboot`s over SSH, each after `boot.confirmed`: all ten came back on the
+  same slot and confirmed. Eight logged U-Boot boot count 1 (health after about 34 s, confirmed
+  after about 86 s); two logged boot count 2 (health after about 132 s, confirmed after about
+  183 s), with no kernel console from the first attempt. The cause is open.
+- **Supervisor (ADR 0121).** A killed librespot, snapserver, shairport-sync or nqptp came back
+  after 3 s; repeated kills backed off 6, 12, 24, 47 and 59 s. After `kill $(pidof soundtapd)` no
+  media child was left, everything was back in 4 s and `wlan0` kept its address with no
+  reassociation. The kernel logged `watchdog: watchdog0: watchdog did not stop!` at the kill.
+- **Wi-Fi (ADR 0136).** Each profile saved with `POST /api/wifi` on a Pi test access point; a pass
+  is a DHCP lease, then 5 minutes of ping and `GET /api/info` every 10 s with no failure.
+
+  | Network | Lease after | Speaker reported |
+  |---|---|---|
+  | WPA2-PSK CCMP | 19 s | CCMP, WPA2-PSK |
+  | WEP-40 ASCII, open system and shared key | 10 s | WEP-40 |
+  | WEP-104 hex, shared key only (`auth_algs=2`) | 12 s | WEP-104 |
+
+  Saved as WPA2 after WEP-104 on a clean access point: a lease after 11 s, then 5 minutes with no
+  disconnect. With only an open network of a saved WEP network's name in range, the speaker did
+  not associate and stayed on the home network. With the test network gone right after a save, it
+  went back to its saved home network within about 10 s. After the first join the clock was
+  0.4 s from the Pi's.
+
 ### Wi-Fi security runs
 
 The owner's SoundTouch 20 ("Keuken"), on SoundTap main of 2026-11-27/28, between 0.1.0-alpha.7 and
