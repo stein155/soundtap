@@ -281,11 +281,12 @@ preview becomes a supported model once an owner has run its hardware checklist.
       minutes with its caches. Still to see: a cold `build.yml` there, and the weekly
       reproducibility check ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)), which has
       not run yet.
-- [ ] One README per audience: the root README for owners, `docs/contributors/design.md` for developers,
-      and nothing in between that repeats them.
 
 ## Done
 
+- [x] **One README per audience**: the root README for owners, `docs/contributors/design.md` for
+      developers (2026-11-28); the folder READMEs are plain indexes, and the start and maintenance
+      pages went into the design and the FAQ.
 - [x] **Spotify presets start fast enough**: the owner sees no slow start (2026-11-28); the write
       of the recent list at every Spotify reclaim was the one delay found in the code, fixed.
 - [x] **AUX in** on the ST10 and the Wireless Link, captured through the mixer since the mixer

@@ -6,7 +6,8 @@
 [How is it different from other SoundTouch projects?](#how-is-it-different-from-other-soundtouch-projects) ·
 [Is it affiliated with Bose?](#is-it-affiliated-with-bose) ·
 [Is it open source?](#is-it-open-source) ·
-[What does it cost?](#what-does-it-cost)
+[What does it cost?](#what-does-it-cost) ·
+[What can I expect from the project?](#what-can-i-expect-from-the-project)
 
 **Speakers:** [Which speakers are supported?](#which-speakers-are-supported) ·
 [What about the SoundTouch 30, Portable or Wave?](#what-about-the-soundtouch-30-portable-or-wave) ·
@@ -108,6 +109,24 @@ public repository starts from one clean commit, so its history holds none either
 ### What does it cost?
 
 Nothing. No account, no subscription, no ads, and nothing to buy.
+
+### What can I expect from the project?
+
+SoundTap is a spare-time project for speakers Bose no longer looks after. There is no fixed
+schedule: a release comes out when a build has passed the hardware test on every supported
+model, and on the Updates page *Update* asks once and then installs it. Security fixes come
+before other work; [SECURITY.md](../../SECURITY.md) says which versions get them and how fast.
+
+SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
+software, each at an exact version, and a change to any of them is tested on all four models
+before a release. Spotify, TuneIn and Apple can change their services without notice. A feature
+can then stop working until SoundTap catches up, or for good. Spotify search is an example: the
+search on the speaker's page opens Spotify's own search, because Spotify can refuse a search
+from the speaker.
+
+If the project stops, your speakers keep working on your network, the source stays available
+under its licence, and every supported model keeps its
+[way back to Bose's software](install.md#going-back-to-bose).
 
 ---
 

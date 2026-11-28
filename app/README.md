@@ -17,12 +17,10 @@ npm test
 npm run build
 ```
 
-Go modules are allowed under [ADR 0124](../docs/decisions/0124-third-party-code.md): pure Go
-(soundtapd builds with `CGO_ENABLED=0`), a licence compatible with GPL-3.0-only with a row in
-the Go module table of `NOTICE.md`, pinned in `go.mod`/`go.sum`, maintained, of reasonable
-size, and fixing a real problem. `make lint-go-licenses` checks the licences. The modules are
-vendored in `vendor/` (ADR 0011): after `go get` run `go mod tidy` and `go mod vendor`, and commit
-all three; `make lint-go-vendor` fails on a vendor directory that differs from `go.sum`.
+From the repository root, `tools/ci/run-ci.sh go web` runs the same in pinned containers. Go
+modules must be pure Go (soundtapd builds with `CGO_ENABLED=0`) and follow the dependency rules
+in [CONTRIBUTING.md](../CONTRIBUTING.md#ground-rules); `make lint-go-licenses` checks their
+licences.
 
 ## Runtime rules
 
@@ -36,5 +34,5 @@ all three; `make lint-go-vendor` fails on a vendor directory that differs from `
 
 The rules for touching hardware are in [the contract](../CONTRIBUTING.md#the-contract). The
 hardware facts the code must respect are in the per-model hardware contracts it links
-([ST10](../docs/hardware/st10/hardware-contract.md), [ST20](../docs/hardware/st20/hardware-contract.md))
-and in [`os/README.md`](../os/README.md).
+([ST10](../docs/hardware/st10/hardware-contract.md), [ST20](../docs/hardware/st20/hardware-contract.md)).
+What runs where is in the [technical design](../docs/contributors/design.md).

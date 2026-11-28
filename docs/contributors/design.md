@@ -5,19 +5,45 @@ Each architectural choice links to its ADR in [`decisions/`](../decisions/README
 choice by updating its ADR (or adding one for a new subject), then update this document
 in the same PR.
 
-Everything for contributors starts here:
+Everything for contributors starts here. Setup, checks and pull requests are in
+[CONTRIBUTING.md](../../CONTRIBUTING.md), with [the contract](../../CONTRIBUTING.md#the-contract):
+the rules for touching a speaker. Most of the contract guards the boot chain and the flash, and
+most changes never touch either. App and web UI work needs no speaker at all: `make dev` runs a
+simulated one ([develop without a speaker](../../CONTRIBUTING.md#develop-without-a-speaker)).
+When in doubt, open a draft pull request and ask.
 
-| Topic | Where |
+## What to read for your change
+
+| You change… | Read first |
 | --- | --- |
-| Setup, checks, pull requests | [CONTRIBUTING.md](../../CONTRIBUTING.md) |
-| Hardware safety rules | [the contract](../../CONTRIBUTING.md#the-contract) |
-| Why each choice was made | [decision records](../decisions/README.md) |
-| What "Bose-free" means | [ADR 0049](../decisions/0049-no-stock-bytes.md) |
-| The Buildroot tree | [os/README.md](../../os/README.md) |
-| Releasing and hardware approval | [RELEASING.md](../../RELEASING.md), [hardware-test.md](../hardware/hardware-test.md) |
-| What is tested where | [test map](testing/README.md), [install gate](testing/install-gate.md) |
-| State on the speaker, environment variables | [nv-state.md](nv-state.md), [environment.md](environment.md) |
-| Per-model notes (how stock does it) | [ST10](../hardware/st10/README.md), [ST20](../hardware/st20/README.md), [Wireless Link](../hardware/wla/README.md), [ST300](../hardware/st300/README.md) |
+| the web UI (`app/frontend/`) | [develop without a speaker](../../CONTRIBUTING.md#develop-without-a-speaker); nothing else |
+| a translation | the messages in `app/frontend/src/lib/i18n/messages/`; plain words, as the speaker's own app would say them |
+| soundtapd (`app/`) | this document; for files on `/mnt/nv` also [state on the speaker](nv-state.md) |
+| the HTTP API | [API stability](../owners/api-stability.md) |
+| the OS, kernel or rootfs (`os/`) | [the contract](../../CONTRIBUTING.md#the-contract) and the [hardware test](../hardware/hardware-test.md) |
+| the boot chain, flash or updates | the whole contract, ADRs [0009](../decisions/0009-mainline-linux-own-bootloaders.md), [0010](../decisions/0010-ab-slots-boot-confirm-rollback.md) and [0048](../decisions/0048-signed-updates.md) |
+| the ST20's network card (`bco/`) | [ADR 0031](../decisions/0031-bco-network-card.md) and [the BCO page](../hardware/st20/bco-network-card.md) |
+
+## Where information belongs
+
+| Question | Maintained in |
+| --- | --- |
+| How do I set up, run the checks and open a pull request? | [CONTRIBUTING.md](../../CONTRIBUTING.md) |
+| What may a contributor do to a speaker? | [the contract](../../CONTRIBUTING.md#the-contract) |
+| Which hardware facts must code on a model keep to? | Hardware contracts: [ST10](../hardware/st10/hardware-contract.md), [ST20](../hardware/st20/hardware-contract.md), [infrared](../hardware/st10/remote-control.md#the-infrared-contract), [Wireless Link](../hardware/wla/README.md) |
+| What runs now, and why? | this document and the [accepted ADRs](../decisions/README.md); "Bose-free" is [ADR 0049](../decisions/0049-no-stock-bytes.md) |
+| How is the Buildroot tree laid out? | [os/README.md](../../os/README.md) |
+| What does the speaker keep, and what does soundtapd read from its environment? | [state on `/mnt/nv`](nv-state.md), [environment variables](environment.md) |
+| How does stock do it on each model? | [ST10](../hardware/st10/README.md), [ST20](../hardware/st20/README.md), [Wireless Link](../hardware/wla/README.md), [ST300](../hardware/st300/README.md) |
+| How does an owner install or restore? | [Install guide](../owners/install.md) |
+| What has run on which speaker during install and restore? | [Install records](../hardware/install-records.md) |
+| What was read or measured? | Model notes, indexed by the [RE source register](../../os/stock/PROVENANCE.md#reverse-engineering-source-register), under the [evidence rules](evidence.md) |
+| Which features have evidence? | [Compatibility matrix](../owners/compatibility.md#features), with per-model evidence links or explicit gaps |
+| What must a release candidate prove? | [Hardware checklist](../hardware/hardware-test.md) and [release procedure](../../RELEASING.md) |
+| Which offline tests cover the code? | [Test map](testing/README.md), [install gate](testing/install-gate.md) |
+
+Update the owning document and link to it from summaries. A checklist is a plan, not a run
+record; an ADR's dated observation is a historical report, not approval of later bytes.
 
 ## 1. Goal and scope
 
@@ -190,18 +216,11 @@ flowchart LR
 Under the stock BCO app the ST20's main CPU sits behind NAT with selected inbound ports
 and no multicast forwarding, so SoundTap does not support that firmware. SoundTap's own BCO app puts it
 on the LAN with its own `wlan0` address, and SoundTap serves `:80` there as everywhere (§12,
-[ADR 0001](../decisions/0001-soundtapd-one-go-daemon.md)). All four models share one NAND layout:
-
-| mtd | Content | Written by an update? |
-|---|---|---|
-| 0-3 | SPL copies | when they differ from the package, or match only after many ECC corrections (ADR 0008) |
-| 4 | U-Boot, its spare, and in the last block the redundant environment copy | the U-Boot copies when they differ from the package, or match only after many ECC corrections |
-| 5 | U-Boot environment, primary copy | slot selection, boot recipes and fallback state through `fw_setenv`, one copy at a time (ADR 0010) |
-| 6 / 7 | kernel Ping / Pong | the inactive one |
-| 8 / 9 | rootfs Ping / Pong (UBI) | the inactive one |
-| 10 | `/mnt/nv` persistent | never |
-| 11 | update staging | never by SoundTap |
-| 12 | manufacturing data | never |
+[ADR 0001](../decisions/0001-soundtapd-one-go-daemon.md)). All four models share one NAND layout,
+the table in [the contract](../../CONTRIBUTING.md#nand-and-boot-contract): bootloader copies
+written only where they differ from the package, the environment through `fw_setenv` one copy at
+a time (ADR 0010), the inactive kernel and rootfs pair, and never `/mnt/nv`, the update staging or
+the manufacturing data.
 
 ## 4. Boot
 
@@ -471,6 +490,18 @@ flowchart LR
 - The browser installer verifies first boot with a readable `GET /api/version` response.
   This build-metadata route alone permits credential-free cross-origin reads; an opaque
   answer on port 80 never establishes success ([ADR 0113](../decisions/0113-threat-model.md)).
+- The documentation is also a site, <https://stein155.github.io/soundtap/> (`mkdocs.yml`,
+  `.github/workflows/docs.yml`): the browser installer at `/installer/` (`docs/installer/`,
+  with the `install.sh` and `install.ps1` it serves; their URLs are public, so they stay where
+  they are), a landing page (`docs/overrides/home.html`, in the web UI's 25 languages from
+  `docs/overrides/landing/`), and the README as its Overview with the changelog, runbook and
+  security policy beside the pages of `docs/` (`docs/tools/root_pages.py`). The README's images
+  in `docs/assets/` (hero, features, screens and speakers, each light and dark, and the
+  1280 × 640 `social-preview.png`) come from `docs/tools/`: a fake speaker with invented music,
+  photographed in the real web app with the icons in `docs/assets/icons/` and the model drawings
+  in `docs/assets/models/`. `make screenshots` makes them again from the checkout's web UI at
+  every release ([RELEASING.md](../../RELEASING.md#steps)) and records in
+  `docs/assets/screenshots.source` which UI that was.
 - Release rules: [RELEASING.md](../../RELEASING.md) and the [hardware checklist](../hardware/hardware-test.md).
 
 ## 10. Security

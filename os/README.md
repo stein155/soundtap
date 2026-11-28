@@ -31,18 +31,12 @@ make stu        # package it as the universal STU, with the install dry runs
 U-Boot starts the model's kernel from the selected slot (`/boot/uImage-<variant>`), then
 BusyBox runs `/etc/inittab` and `/etc/init.d/soundtap`. The init script mounts the persistent
 partition at `/mnt/nv` (a tmpfs in degraded mode if it cannot), brings up codec, amplifier and
-Wi-Fi or the setup AP, and starts the required system services and soundtapd. The init
-script supervises soundtapd; soundtapd supervises shairport-sync, librespot, nqptp, snapserver
-and snapclient (ADR 0121). Bluetooth keeps its own bounded boot-script lifecycle.
-
-soundtapd is the sole DAC writer. Sources enter its mixer through the source bus; the mixer
-writes the local output and copies its pre-volume mix to Snapcast when followers exist.
-A grouped follower receives the leader's stream through snapclient into that same bus.
-Local playback does not depend on routing every sample through snapserver (ADR 0012/0013).
+Wi-Fi or the setup AP, and starts the required system services and soundtapd. Bluetooth keeps
+its own bounded boot-script lifecycle. What runs after that, supervision and audio included, is
+in the [technical design](../docs/contributors/design.md#2-system-layers).
 
 ## Gates
 
-`build-stu.yml` runs lint, the app tests and `os/tests` (`tools/ci/run-ci.sh`), and builds the
-image on a pull request that touches `os/`; `build.yml` builds the image and the STU and runs
-the install gate on every model (`tools/ci/run-build.sh`). QEMU cannot prove module probing,
+What CI runs on this tree is in [CONTRIBUTING.md](../CONTRIBUTING.md#checks-before-you-open-a-pull-request)
+and the [test map](../docs/contributors/testing/README.md). QEMU cannot prove module probing,
 radio, audio, keys, LEDs or A/B activation: those are the hardware checks in [`docs/hardware/hardware-test.md`](../docs/hardware/hardware-test.md).

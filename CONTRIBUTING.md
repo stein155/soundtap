@@ -2,8 +2,8 @@
 
 Thanks for wanting to help. SoundTap is new firmware for speakers people already own and
 love, so the bar is simple: **never leave someone with a dead speaker**. Everything below
-follows from that. New here? [Start here](docs/contributors/start-here.md) has the five rules
-that matter and what to read for your change.
+follows from that. New here? The [technical design](docs/contributors/design.md#what-to-read-for-your-change)
+says what to read for your change.
 
 ## Ways to help
 

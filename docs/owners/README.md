@@ -1,6 +1,7 @@
 # For owners
 
-Everything you need to put SoundTap on your SoundTouch, use it, and go back to Bose.
+Start at the [README](../../README.md). These pages have the rest: putting SoundTap on your
+SoundTouch, using it, and going back to Bose.
 
 - [Installing SoundTap](install.md): which speaker you have, the install, updating, the USB stick
   and going back to Bose.
@@ -8,7 +9,6 @@ Everything you need to put SoundTap on your SoundTouch, use it, and go back to B
 - [Compatibility](compatibility.md): which models and features work, with the evidence.
 - [Music Assistant](music-assistant.md): using SoundTap speakers from Music Assistant.
 - [API stability](api-stability.md): what the HTTP API promises from 0.1.0 on.
-- [Maintenance](maintenance.md): supported speakers, releases, security and dependencies.
 - [Road to 1.0](roadmap.md): what is still open before the first release.
 
 Teaching a remote, Apple Home and Snapcast clients are in the [runbook](../../RUNBOOK.md); what
