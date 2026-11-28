@@ -5,17 +5,17 @@ SHELL := /bin/bash
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BUILDROOT := $(ROOT)/buildroot
-BUILDROOT_COMMIT := 4f924fd52841608d68ac3dcb83fccee8b8c90316
-# The pinned Buildroot is the LTS branch, 2025.02.19. A command-line <PKG>_VERSION overrides
+BUILDROOT_COMMIT := 2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
+# The pinned Buildroot is the LTS branch, 2025.02.20. A command-line <PKG>_VERSION overrides
 # the package's .mk where we need a newer release than the LTS carries; each tarball hash is in
 # os/board/common/patches/<package>/<package>.hash. Go stays on the release soundtapd is
 # tested with (the LTS moved to 1.27). Drop an override once the LTS carries that version.
 SOUNDTAP_GO_VERSION := 1.26.11
 # Rust 1.96.1: librespot 0.8 needs 1.85 (edition 2024), the LTS has 1.82. mtd-utils 2.3.1: our
-# mkfs.ubifs/ubiformat patches are against it. expat 2.10.0: the LTS's 2.9.0 is older.
+# mkfs.ubifs/ubiformat patches are against it.
 # Buildroot checks a licence file against every hash file of the package, and 1.96.1's
 # LICENSE-MIT differs from the LTS's, so legal-info reads only ours.
-SOUNDTAP_PACKAGE_VERSIONS := RUST_BIN_VERSION=1.96.1 MTD_VERSION=2.3.1 EXPAT_VERSION=2.10.0 \
+SOUNDTAP_PACKAGE_VERSIONS := RUST_BIN_VERSION=1.96.1 MTD_VERSION=2.3.1 \
 	HOST_RUST_BIN_HASH_FILES=$(ROOT)/os/board/common/patches/rust-bin/rust-bin.hash
 BUILDER_IMAGE := soundtap-builder:2026.05.1
 DOCKER ?= docker

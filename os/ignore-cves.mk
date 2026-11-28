@@ -209,13 +209,12 @@ LINUX_IGNORE_CVES += CVE-2026-62840 # local privilege escalation, Microsoft's re
 LIBPLIST_IGNORE_CVES += CVE-2017-5835 # fixed before 2.0.0 (upstream #86, #88)
 LIBPLIST_IGNORE_CVES += CVE-2017-5836 # fixed before 2.0.0 (upstream #86, #88)
 
-# GLib 2.82.5, the Buildroot LTS's, which patches and ignores CVE-2025-6052, CVE-2025-7039 and
-# CVE-2025-14087 itself. Upstream fixed these three in 2.86.3 (CVE-2025-13601), 2.88.1
-# (CVE-2026-58014) and 2.89 (CVE-2026-58016); the LTS's recipe and patches are for 2.82, so
+# GLib 2.82.5, the Buildroot LTS's, which patches and ignores CVE-2025-6052, CVE-2025-7039,
+# CVE-2025-14087 and CVE-2026-58016 itself. Upstream fixed these two in 2.86.3 (CVE-2025-13601)
+# and 2.88.1 (CVE-2026-58014); the LTS's recipe and patches are for 2.82, so
 # os/board/common/patches/libglib2 carries each upstream fix instead of a newer GLib.
 LIBGLIB2_IGNORE_CVES += CVE-2025-13601 # fixed by our patch
 LIBGLIB2_IGNORE_CVES += CVE-2026-58014 # fixed by our patch
-LIBGLIB2_IGNORE_CVES += CVE-2026-58016 # fixed by our patch
 # Integer overflow in protect_argv_string(), GLib's Windows spawn code (upstream #3668).
 LIBGLIB2_IGNORE_CVES += CVE-2025-4056 # glib/gspawn-win32.c, Windows only (glib/meson.build): not built for Linux
 
