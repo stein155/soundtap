@@ -5,6 +5,7 @@
 
 import importlib.util
 import os
+import re
 import struct
 import subprocess
 import tempfile
@@ -619,8 +620,29 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             write(root / "etc/shadow", b"root:!:19000:0:99999:7:::\n")
             write(root / "etc/soundtap/profile", b"production\n")
             write(root / "etc/inittab", b"ttyGS0::respawn:/bin/sh\n")
-            with self.assertRaisesRegex(SystemExit, "gadget a root shell"):
+            with self.assertRaisesRegex(SystemExit, "ttyGS0 a root shell"):
                 check.validate_ssh_policy(root, profile="production")
+
+    def test_production_rejects_a_shell_or_autologin_on_any_console(self) -> None:
+        """A shell on the UART, or a getty that skips the login, is root without a password."""
+        for inittab in ("ttyS3::respawn:/bin/sh\n", "ttyS3::respawn:/bin/ash\n",
+                        "ttyS3::respawn:/sbin/getty -n -l /bin/sh -L ttyS3 115200 vt100\n",
+                        "ttyS3::respawn:/sbin/getty -nl/bin/sh ttyS3 115200\n"):
+            with self.subTest(inittab=inittab), self.assertRaisesRegex(SystemExit, "ttyS3"):
+                check.validate_production_consoles(inittab)
+
+    def test_production_inittab_keeps_the_uart_login_only(self) -> None:
+        """The image's inittab, after post-build's production edit, has no console shell."""
+        post_build = (ROOT / "os/board/rootfs/post-build.sh").read_text()
+        edit = re.search(r"sed -i '(/\^ttyGS0:[^']*)' ", post_build)
+        if edit is None:
+            self.fail("post-build.sh no longer removes the gadget shell with sed")
+        inittab = ROOT / "os/board/rootfs/rootfs-overlay/etc/inittab"
+        production = subprocess.run(["sed", edit.group(1), str(inittab)], capture_output=True, text=True, check=True).stdout
+        self.assertIn("ttyS3::respawn:/sbin/getty -L ttyS3", production)
+        check.validate_production_consoles(production)
+        with self.assertRaisesRegex(SystemExit, "ttyGS0 a root shell"):  # the alpha inittab as it is
+            check.validate_production_consoles(inittab.read_text())
 
     def test_rejects_provisioned_wifi_in_production(self) -> None:
         """An image carrying a build-time Wi-Fi profile is refused."""

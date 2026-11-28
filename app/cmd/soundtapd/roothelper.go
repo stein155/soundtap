@@ -26,14 +26,19 @@ import (
 //nolint:gochecknoglobals // process-wide state: set once at start-up, read by every root-only step
 var rootHelper *rootd.Client
 
-// useRootHelper drops the ambient capabilities soundtapd arrived with, so no child inherits
-// them, and points every root-only step at soundtap-root when init named it. It runs
-// before anything is started.
+// useRootHelper drops the ambient and inheritable capabilities soundtapd arrived with, so
+// no child inherits them, and points every root-only step at soundtap-root when init named
+// it. It runs before anything is started.
 func useRootHelper(log *slog.Logger) {
 	if os.Geteuid() != 0 {
 		err := childproc.ClearAmbient()
 		if err != nil {
 			log.Warn("ambient capabilities stay", "err", err)
+		}
+
+		err = childproc.ClearInheritable()
+		if err != nil {
+			log.Warn("inheritable capabilities stay", "err", err)
 		}
 	}
 

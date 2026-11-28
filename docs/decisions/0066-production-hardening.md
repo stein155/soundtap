@@ -38,7 +38,8 @@ link-local router, and, from hosts on the speaker's own subnets only, as on stoc
 followers soundtapd lets in), UDP 5353 (avahi), 1900 (SSDP), 319 and 320 (nqptp), and the kernel's
 ephemeral range 32768–60999, where AirPlay 2 and librespot's zeroconf pick their ports. On the
 setup interface `wlan1` only, DHCP and DNS also answer. Outbound traffic is not filtered. Alpha
-loads no ruleset.
+loads no ruleset, so the filter is proven on the production candidate only, without a shell: its
+state in `GET /api/health` and the subnets below in the support bundle.
 
 The own subnets are the set `lan_nets`, kept by `/opt/soundtap/lan-allow.sh`: every way an
 interface gets an address (the DHCP hook, the setup access point, the ST20's static `eth0`) adds
@@ -53,7 +54,10 @@ modules; without a ruleset no hook is registered.
 A failing `nft -f` does not stop the boot: the speaker comes up unfiltered rather than not at
 all, and says so. soundtapd lists the input chain with a bounded, read-only `nft` run at start and
 at most once a minute; on a production image without the chain or its default drop it logs an
-error and `GET /api/health` says `"firewall": "missing"`.
+error and `GET /api/health` says `"firewall": "missing"`. With the filter loaded the support bundle
+(`GET /api/debug`, behind the key on the speaker) lists `lan_nets` under it, read with one more
+bounded `nft list set`: the bench compares it with the speaker's address. `lan_nets6` stays out
+of the bundle, which is meant for a public issue and would carry the household's IPv6 prefix.
 
 ### Media daemons run as their own users
 
@@ -66,8 +70,20 @@ write the source bus FIFO; `ptp` has no audio access. soundtapd starts shairport
 card's only writer ([ADR 0012](0012-single-dac-writer.md)); the card's nodes are group
 `soundtapd`'s, not `audio`'s. soundtapd hands each daemon the state it must write before
 starting it. When a user is missing the daemon does not
-start: falling back to root would silently undo this decision. bluetoothd, bluealsa and avahi
-stay root: they parse less from the LAN and are not supervised by soundtapd.
+start: falling back to root would silently undo this decision.
+
+bt.sh starts bluealsa and bluealsa-aplay as the user `bluealsa`, primary group `audio` (the source
+bus), through BusyBox `setuidgid`, and gives it `/mnt/nv/bluealsa` (its per-phone volumes) before
+each start; `os/overlay/etc/dbus-1/system.d/bluealsa-user.conf` lets that user own `org.bluealsa`
+and call BlueZ, which bluez-alsa's own policy allows only root. They decode what a phone sends,
+so they get no capability. bluealsa-aplay runs with `--volume=none`: the phone's volume reaches the
+amplifier through `/api/volume`, and without it bluealsa-aplay looks for a `Master` control on
+card 0 to set behind soundtapd's back ([ADR 0012](0012-single-dac-writer.md)). Two stay root. bluetoothd needs
+`CAP_NET_ADMIN` and `CAP_NET_BIND_SERVICE` for the adapter's management socket and its L2CAP
+ports (the two BlueZ's own service file keeps) and writes BlueZ's pairings, which soundtapd's pairing verbs read and clear as root through soundtap-root
+(`bt-ctl.sh`); running it as a user would need ambient capabilities from a launcher the shell
+does not have. avahi-daemon drops to its own `avahi` user after binding UDP 5353, as upstream
+builds it.
 
 ### soundtapd runs as its own user; what needs root goes through soundtap-root
 
@@ -76,8 +92,10 @@ stay root: they parse less from the LAN and are not supervised by soundtapd.
 soundtapd through `soundtap-root exec-soundtapd`: it drops every capability but six from the
 bounding set, switches to the user, raises the six as ambient capabilities (the only kind a binary
 without file capabilities keeps across exec as a user other than root) and execs soundtapd in
-place, so `soundtapd_loop`'s pid is soundtapd's. soundtapd clears its ambient set on every thread
-first thing, so no child inherits a capability, and gives one back per command where a tool needs it.
+place, so `soundtapd_loop`'s pid is soundtapd's. soundtapd clears its ambient and inheritable sets on
+every thread first thing, so no child inherits a capability, and gives one back per command where a
+tool needs it: Go raises it from soundtapd's permitted set into the child's inheritable and ambient
+sets between fork and exec.
 
 What soundtapd did as root, and where it went:
 
@@ -120,7 +138,7 @@ helper never opens a path soundtapd names and runs no shell. Each request is log
 | `reboot`, `bootcount.read`, `bootcount.clear`, `bco.power` | reboot; read SCRATCH2; clear it and make the reboot mode cold; the BCO's supply on or off | — |
 | `hostname.set` | `sethostname` | not one lowercase DNS label |
 | `gpio.export` | export the line and hand its attributes to soundtapd | not one of the keypad, ST20 amplifier and panel lines soundtapd drives |
-| `clock.sync`, `bt.ctl`, `nv.reset` | `init.d/soundtap sync-clock`; `bt-ctl.sh VERB`; `/mnt/nv/{spotify,bluetooth,bluealsa}` removed and made again, Spotify's for its user | a verb bt-ctl.sh does not have |
+| `clock.sync`, `bt.ctl`, `nv.reset` | `init.d/soundtap sync-clock`; `bt-ctl.sh VERB`; `/mnt/nv/{spotify,bluetooth,bluealsa}` removed and made again, Spotify's and bluealsa's for their users | a verb bt-ctl.sh does not have |
 
 On a NAND boot whose running slot cannot be told from the command line no slot is writable; a RAM
 boot runs neither slot and may write either, as the recovery plan does. The running slot,
@@ -194,7 +212,8 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
 - `os/board/rootfs/firewall.nft`, `os/overlay/opt/soundtap/lan-allow.sh`,
   `os/board/rootfs/rootfs-overlay/etc/inittab`, `os/board/image/linux.fragment`.
 - `app/internal/lanfilter`: `lanfilter.Sync`, which keeps `lan_nets6`.
-- `app/internal/web/firewall.go`: `web.NewFirewallCheck`, `FirewallCheck.Status`.
+- `app/internal/web/firewall.go`: `web.NewFirewallCheck`, `FirewallCheck.Status`,
+  `FirewallCheck.LANNets` (the support bundle's `lan subnets` line, `app/internal/web/debug.go`).
 - `os/board/rootfs/users.txt`, `os/board/rootfs/post-build.sh` (the `/etc/asound.conf` and
   Bluetooth links, the production ruleset).
 - `app/cmd/soundtapd/procs.go`: `procUser`, `procCaps`, `decoderUser`, `snapclientArgs`;
@@ -203,11 +222,13 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
 - `supervise.ChildLog` (`app/internal/supervise/capwriter.go`); `app/cmd/soundtapd/main.go`
   sets the default logger and level.
 - `app/cmd/soundtap-root`; `app/internal/rootd` (`Server`, `Client`, `NewLayout`,
-  `CheckEnvScript`); `app/internal/childproc/caps_linux.go` (`ExecAs`, `ClearAmbient`, `NetTool`,
+  `CheckEnvScript`); `app/internal/childproc/caps_linux.go` (`ExecAs`, `ClearAmbient`,
+  `ClearInheritable`, `NetTool`,
   `SoundtapdCaps`); `app/cmd/soundtapd/roothelper.go`; `flash.EnvKeys`, `flash.ConfirmBootCountVia`,
   `flash.VerifyDir`.
 - `os/overlay/etc/init.d/soundtap`: `grant_soundtapd`, `migrate_nv_owner`, `start_root_helper`,
   `mark_network_ready`; `os/overlay/etc/dbus-1/system.d/soundtapd.conf`;
+  `os/overlay/opt/soundtap/bt.sh` (`as_bluealsa`) and `os/overlay/etc/dbus-1/system.d/bluealsa-user.conf`;
   `os/package/soundtapd/soundtapd.mk` builds soundtap-root.
 - `os/support/rootfs_check.py`: fails a rootfs whose init remounts `/` read-write or starts
   soundtapd other than as its own user through soundtap-root, and a production rootfs without

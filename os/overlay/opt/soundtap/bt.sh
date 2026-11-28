@@ -52,7 +52,24 @@ BLUETOOTHD=/usr/libexec/bluetooth/bluetoothd
 # running (the FIFO above), its stderr would put each line in the log twice.
 BT_OUT=${LOG}
 [ -p "${LOG}" ] && BT_OUT=/dev/null
+# bluealsa and bluealsa-aplay run as the user bluealsa, primary group audio, the one group that
+# may write the source bus FIFO (ADR 0066); its D-Bus policy (bluealsa-user.conf) lets it own
+# org.bluealsa and call BlueZ. bluetoothd stays root. as_bluealsa is only ever started with &:
+# it execs over that background shell, and setuidgid execs in place, so the pids below stay
+# the daemons' own and stop_bt_stack's kill reaches them. A missing user starts neither:
+# falling back to root would silently undo that decision.
+BLUEALSA_USER=${BLUEALSA_USER:-bluealsa}
+BLUEALSA_STATE=${BLUEALSA_STATE:-/mnt/nv/bluealsa}
+as_bluealsa() {
+	if ! id -u "${BLUEALSA_USER}" >/dev/null 2>&1; then
+		log "ERROR: no user ${BLUEALSA_USER}; $1 not started"
+		return 1
+	fi
+	exec setuidgid "${BLUEALSA_USER}" "$@"
+}
 start_bt_stack() {
+	# Its per-phone volumes, root's in every build before this one, become its own.
+	chown -R "${BLUEALSA_USER}:audio" "${BLUEALSA_STATE}" 2>>"${LOG}" || log "ERROR: ${BLUEALSA_STATE} not ${BLUEALSA_USER}'s"
 	"${BLUETOOTHD}" -n >>"${BT_OUT}" 2>&1 &
 	BLUETOOTHD_PID=$!
 	log "bluetoothd (pid ${BLUETOOTHD_PID})"
@@ -65,7 +82,7 @@ start_bt_stack() {
 	# speaker's own volume stays the single control, so the amp, the UI and the OLED move
 	# with the phone instead of a second, invisible attenuation sitting in front of them.
 	# The poll loop below is what carries that property across to /api/volume.
-	bluealsa -p a2dp-sink --a2dp-volume >>"${LOG}" 2>&1 &
+	as_bluealsa bluealsa -p a2dp-sink --a2dp-volume >>"${LOG}" 2>&1 &
 	BLUEALSA_PID=$!
 	log "bluealsa a2dp-sink (pid ${BLUEALSA_PID})"
 	sleep 1
@@ -99,7 +116,10 @@ follow_selection() {
 		[ -n "${APLAY_PID}" ] && kill -0 "${APLAY_PID}" 2>/dev/null && return 0 # gone means start it again
 		# --single-audio: one phone plays at a time, as on stock; a second one waits rather than
 		# mixing into the first (round-2 gap review).
-		bluealsa-aplay --single-audio 00:00:00:00:00:00 >>"${LOG}" 2>&1 &
+		# --volume=none: the phone's volume reaches the amp through /api/volume (the loop
+		# below); without it bluealsa-aplay looks for a Master control on card 0 to set, and
+		# soundtapd is the card's only writer (ADR 0012).
+		as_bluealsa bluealsa-aplay --single-audio --volume=none 00:00:00:00:00:00 >>"${LOG}" 2>&1 &
 		APLAY_PID=$!
 	elif [ -n "${APLAY_PID}" ]; then
 		kill "${APLAY_PID}" 2>/dev/null # already exited

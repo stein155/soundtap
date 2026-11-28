@@ -239,3 +239,49 @@ func TestRunCommandTimesOut(t *testing.T) {
 		t.Errorf("runCommand returned after %s, want soon after its timeout", d)
 	}
 }
+
+// nftByCommand answers each nft run by its fourth word (chain or set), as nft prints them.
+func nftByCommand(set string, setErr error) CommandRunner {
+	return func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		if len(args) > 1 && args[1] == "set" {
+			return []byte(set), setErr
+		}
+
+		return []byte(loadedChain), nil
+	}
+}
+
+// The support bundle lists the production filter's own subnets, as `nft list set` prints
+// them, so the bench can check them on an image without a shell; unknown is nil.
+func TestFirewallLANNets(t *testing.T) {
+	t.Parallel()
+
+	const two = "table inet filter {\n\tset lan_nets {\n\t\ttype ipv4_addr\n\t\tflags interval\n" +
+		"\t\telements = { 10.0.0.0/8,\n\t\t\t     192.168.1.0/24 }\n\t}\n}\n"
+
+	const empty = "table inet filter {\n\tset lan_nets {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t}\n}\n"
+
+	for name, test := range map[string]struct {
+		profile string
+		set     string
+		err     error
+		want    []string
+	}{
+		"two subnets":    {profile: "production", set: two, err: nil, want: []string{"10.0.0.0/8", "192.168.1.0/24"}},
+		"an empty set":   {profile: "production", set: empty, err: nil, want: []string{}},
+		"nft fails":      {profile: "production", set: "", err: errExitStatus1, want: nil},
+		"an alpha image": {profile: "alpha", set: two, err: nil, want: nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			fc, _, _ := newCheck(t, test.profile, &fakeNft{calls: nil, out: "", err: nil, ctx: nil})
+			fc.run = nftByCommand(test.set, test.err)
+
+			got := fc.LANNets(context.Background())
+			if (got == nil) != (test.want == nil) || !slices.Equal(got, test.want) {
+				t.Errorf("LANNets = %#v, want %#v", got, test.want)
+			}
+		})
+	}
+}

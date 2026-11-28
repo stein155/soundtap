@@ -5,6 +5,7 @@ spotify -1 audio -1 * - - - Spotify Connect (librespot)
 snapcast -1 audio -1 * - - - Multiroom client (snapclient)
 radio -1 audio -1 * - - - Radio and announcement decoder (ffmpeg)
 ptp -1 ptp -1 * - - - AirPlay 2 clock (nqptp), no audio access
+bluealsa -1 audio -1 * - - - Bluetooth audio (bluealsa, bluealsa-aplay; started by bt.sh)
 # soundtapd itself (ADR 0066): its own group, audio for the source bus FIFO. soundtap-root starts
 # it with the capabilities it keeps; what needs root goes through soundtap-root.
 soundtapd -1 soundtapd -1 * - - audio SoundTap daemon (soundtapd)

@@ -26,13 +26,15 @@ EXECUTABLES = [
 BUSYBOX_APPLETS = [
     "sbin/udhcpc", "bin/base64", "usr/bin/od", "usr/bin/tr", "bin/date",
     "usr/bin/tee", "usr/bin/wc", "usr/bin/mkfifo", "usr/bin/seq", "sbin/getty", "sbin/inotifyd",
-    "usr/sbin/dnsd", "usr/sbin/udhcpd",
+    "usr/sbin/dnsd", "usr/sbin/udhcpd", "usr/bin/setuidgid", "usr/bin/id",
 ]
 # An ELF header up to e_machine, and e_machine for ARM.
 ELF_PREFIX_LEN = 20
 EM_ARM = 40
 # Name, password, uid and gid: the fields of /etc/passwd this reads.
 PASSWD_FIELDS = 4
+# id, runlevels, action and process: the fields of a BusyBox /etc/inittab line.
+INITTAB_FIELDS = 4
 
 
 def fail(message: str) -> Never:
@@ -137,8 +139,7 @@ def validate_production_ssh(root: Path, root_entry: str) -> None:
         if (root / leftover).exists():
             fail(f"production rootfs carries /{leftover}")
     validate_no_ssh_at_all(root)
-    if re.search(r"(?m)^ttyGS0:.*/bin/sh", (root / "etc/inittab").read_text()):
-        fail("production inittab gives the USB gadget a root shell")
+    validate_production_consoles((root / "etc/inittab").read_text())
     marker = root / "etc/soundtap/profile"
     if not marker.is_file() or marker.read_text().strip() != "production":
         fail("production rootfs does not say so in /etc/soundtap/profile")
@@ -157,6 +158,26 @@ def validate_production_ssh(root: Path, root_entry: str) -> None:
     sysinit = re.findall(r"(?m)^::sysinit:(.*)$", (root / "etc/inittab").read_text())
     if not sysinit or sysinit[0] != "/usr/sbin/nft -f /etc/soundtap/firewall.nft":
         fail("production inittab does not load the input filter first")
+
+
+def validate_production_consoles(inittab: str) -> None:
+    """Check no production console gives a shell without a login (ADR 0119).
+
+    The UART keeps its getty, which asks /bin/login and so root's locked password; the USB
+    gadget's alpha shell, a shell on any other line, or a getty that skips the login (-n) or
+    runs something else for it (-l) would be root without a password.
+    """
+    for line in inittab.splitlines():
+        fields = line.split(":", 3)
+        if line.lstrip().startswith("#") or len(fields) < INITTAB_FIELDS:
+            continue
+        tty, process = fields[0] or "console", fields[3].split()
+        if not process:
+            continue
+        if Path(process[0]).name in {"sh", "ash", "bash"}:
+            fail(f"production inittab gives {tty} a root shell")
+        if Path(process[0]).name == "getty" and any(re.match(r"-[A-Za-z]*[nl]", a) for a in process[1:]):
+            fail(f"production inittab's getty on {tty} skips the login")
 
 
 SSH_NAMES = {"ssh", "scp", "sftp-server", "sshd", "dbclient", "authorized_keys", "known_hosts"}

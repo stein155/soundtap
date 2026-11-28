@@ -49,7 +49,8 @@ in the web API (the same exposure as SSH, behind a weaker door).
   `os/board/rootfs/post-build.sh` removes whatever else names SSH, and the gadget shell, from a
   production image.
 - `os/support/rootfs_check.py` (`--profile production`) fails a production rootfs that carries
-  any of it.
+  any of it, and one whose inittab starts a shell on any console or a getty that skips the login
+  (`validate_production_consoles`): the UART keeps its getty, which asks root's locked password.
 - `app/internal/web/health.go`: the `boot` object of `/api/health`.
 - `tools/hil/lib.sh`, `tools/hil/install-candidate.sh`: the bench scripts over HTTP, asking for
   the hold.

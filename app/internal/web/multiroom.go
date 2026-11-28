@@ -85,7 +85,7 @@ func (s *Server) putMultiroomVolume(w http.ResponseWriter, r *http.Request) {
 
 	volume, err := multiroom.SetVolume(r.Context(), s.groupEnv(), deviceID, level)
 	if err != nil {
-		s.failMultiroom(w, err)
+		s.failMultiroom(w, r, err)
 
 		return
 	}
@@ -118,7 +118,7 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 
 	err = s.group.SetMember(r.Context(), s.groupEnv(), deviceID, *body.Member)
 	if err != nil {
-		s.failMultiroom(w, err)
+		s.failMultiroom(w, r, err)
 
 		return
 	}
@@ -127,9 +127,11 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 }
 
 // failMultiroom answers a failed multiroom.SetVolume or Group.SetMember.
-func (s *Server) failMultiroom(w http.ResponseWriter, err error) {
+func (s *Server) failMultiroom(w http.ResponseWriter, r *http.Request, err error) {
 	var failed *multiroom.JoinError
 	switch {
+	case s.clientGone(w, r, "multiroom failed", err):
+		// Answered and logged there.
 	case errors.Is(err, multiroom.ErrNoLocal):
 		apiError(w, http.StatusConflict, multiroom.ErrNoLocal.Error())
 	case errors.Is(err, multiroom.ErrNoClient):
@@ -150,6 +152,21 @@ func (s *Server) multiroomActivePath() string {
 	}
 
 	return filepath.Join(s.homeDir, "multiroom-enabled")
+}
+
+// clientGone reports whether err is r's own cancellation, its client having hung up (a page
+// reloaded, a peer's or a probe's own timeout), and then logs it at debug level only: the
+// speaker did not fail, and a WARN per boot for it hid the ones that count. Its own
+// timeouts end in DeadlineExceeded and still go to fail.
+func (s *Server) clientGone(w http.ResponseWriter, r *http.Request, msg string, err error) bool {
+	if !errors.Is(err, context.Canceled) || r.Context().Err() == nil {
+		return false
+	}
+
+	s.log.Debug(msg+": the client went away", "err", err.Error())
+	apiError(w, http.StatusServiceUnavailable, msg) // nobody reads it
+
+	return true
 }
 
 // multiroomWired answers 503 when this speaker has no snapserver.
@@ -173,7 +190,9 @@ func (s *Server) multiroomStatus(w http.ResponseWriter, r *http.Request) (snapca
 
 	status, err := s.multiroom.GetStatus(ctx)
 	if err != nil {
-		s.fail(w, "multiroom status failed", err)
+		if !s.clientGone(w, r, "multiroom status failed", err) {
+			s.fail(w, "multiroom status failed", err)
+		}
 
 		return snapcast.Status{Groups: nil}, false
 	}

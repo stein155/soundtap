@@ -122,6 +122,32 @@ func ClearAmbient() error {
 	return nil
 }
 
+// ClearInheritable empties this process's inheritable capabilities on every thread and
+// keeps its effective and permitted ones. soundtapd arrives with its capabilities
+// inheritable as well (an ambient capability must be), but nothing it starts needs that:
+// a child that gets a capability (NetTool, KeepCaps) has Go add it to the child's own
+// inheritable set from the permitted one, right before the exec.
+func ClearInheritable() error {
+	data, err := capget()
+	if err != nil {
+		return err
+	}
+
+	for i := range data {
+		data[i].inheritable = 0
+	}
+
+	header := capHeader{version: capVersion3, pid: 0}
+
+	_, _, errno := syscall.AllThreadsSyscall(
+		syscall.SYS_CAPSET, uintptr(unsafe.Pointer(&header)), uintptr(unsafe.Pointer(&data[0])), 0)
+	if errno != 0 {
+		return fmt.Errorf("clear inheritable capabilities: %w", errno)
+	}
+
+	return nil
+}
+
 // ExecAs replaces this process, which must be root, with path running as user, in its
 // primary group and groups, holding caps and no other capability (ADR 0066). The
 // bounding set loses everything else first, while this is still root, so no later exec

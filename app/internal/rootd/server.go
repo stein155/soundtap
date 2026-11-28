@@ -765,24 +765,41 @@ func readInt(path string) (int, error) {
 }
 
 // resetForeignState is the part of a factory reset soundtapd's user cannot do: Spotify's
-// credentials and cache (librespot's user) and BlueZ's and bluealsa's state (root). They
-// go, and come back empty with their owners.
+// credentials and cache (librespot's user), BlueZ's state (root) and bluealsa's (its own
+// user, which bt.sh starts it as). They go, and come back empty with their owners.
 func (s *Server) resetForeignState() error {
-	var errs []error
-	for _, d := range []string{"spotify", "bluetooth", "bluealsa"} {
+	// Spotify's and bluealsa's state directories are named after their users.
+	const spotify, bluealsa = "spotify", "bluealsa"
+
+	gone := []string{spotify, "bluetooth", bluealsa}
+	errs := make([]error, 0, len(gone)+3) //nolint:mnd // BlueZ's directory and the two owners below
+
+	for _, d := range gone {
 		errs = append(errs, os.RemoveAll(filepath.Join(s.NV, d)))
 	}
 
-	for _, d := range []string{"bluetooth", "bluealsa"} {
-		errs = append(errs, freshDir(filepath.Join(s.NV, d)))
+	errs = append(errs, freshDir(filepath.Join(s.NV, "bluetooth")))
+
+	for user, dirs := range map[string][]string{
+		spotify:  {spotify, spotify + "/cache", spotify + "/system"},
+		bluealsa: {bluealsa},
+	} {
+		errs = append(errs, s.freshDirsOf(user, dirs))
 	}
 
-	uid, gid, err := s.Lookup("spotify")
+	return errors.Join(errs...)
+}
+
+// freshDirsOf makes each of dirs under the persistent volume, in order, and gives it to user.
+func (s *Server) freshDirsOf(user string, dirs []string) error {
+	uid, gid, err := s.Lookup(user)
 	if err != nil {
-		return errors.Join(append(errs, err)...)
+		return err
 	}
 
-	for _, d := range []string{"spotify", "spotify/cache", "spotify/system"} {
+	var errs []error
+
+	for _, d := range dirs {
 		path := filepath.Join(s.NV, d)
 
 		err = freshDir(path)

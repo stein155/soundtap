@@ -486,12 +486,14 @@ flowchart LR
   `soundtap-root exec-soundtapd`. NAND and environment writes, reboot, U-Boot's boot count, the
   BCO's supply, the host name, GPIO exports, the clock sync, bt-ctl.sh and the factory reset of
   other users' state go to the root helper `soundtap-root` as typed requests it checks against
-  the NAND contract (`app/internal/rootd`). The media daemons run as users of their own and get
-  no capability unless they need one ([ADR 0066](../decisions/0066-production-hardening.md)).
+  the NAND contract (`app/internal/rootd`). The media daemons and bluealsa run as users of their own and get
+  no capability unless they need one; soundtapd keeps none inheritable, so a child gets only
+  what it is given ([ADR 0066](../decisions/0066-production-hardening.md)).
 - The speaker runs IPv6 next to IPv4: link-local and SLAAC addresses, temporary addresses for
   connections out; IPv4 stays its address for the API, mDNS peers, UPnP and multiroom. A production
   image filters both in one nftables `inet` table that answers only the speaker's own subnets and
-  prefixes (`lan_nets` from `lan-allow.sh`, `lan_nets6` from soundtapd's `lanfilter`)
+  prefixes (`lan_nets` from `lan-allow.sh`, listed in the support bundle; `lan_nets6` from
+  soundtapd's `lanfilter`)
   ([ADR 0066](../decisions/0066-production-hardening.md), [ADR 0134](../decisions/0134-ipv6-on-the-speaker.md)).
 - Credentials (Wi-Fi, Spotify) stay on the speaker in `/mnt/nv`, with mode 0600. They never go
   to the browser, logs or diagnostics.

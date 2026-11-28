@@ -182,6 +182,15 @@ func (s *Server) writeDebugResources(out *strings.Builder, r *http.Request) {
 	} else {
 		fmt.Fprintf(out, "firewall   : %s\n", health.Firewall)
 	}
+	// The production filter's own subnets, which the bench compares with the address above.
+	switch nets := s.firewallLANNets(r.Context()); {
+	case nets == nil:
+		// No filter loaded, or nft failed: the line above says which.
+	case len(nets) == 0:
+		out.WriteString("lan subnets: none (the filter answers no IPv4 host)\n")
+	default:
+		fmt.Fprintf(out, "lan subnets: %s\n", strings.Join(nets, ", "))
+	}
 
 	for _, lg := range health.Logs {
 		size := uint64(lg.Bytes) //nolint:gosec // G115: a file size is never negative

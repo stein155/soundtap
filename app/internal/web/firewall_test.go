@@ -85,3 +85,34 @@ func TestHealthFirewallNotApplicableOffDevice(t *testing.T) {
 		}
 	}
 }
+
+// A production bundle lists the subnets the filter answers under its state, so the bench
+// can compare them with the speaker's address on an image without a shell (ADR 0119).
+func TestBundleListsTheFilterSubnets(t *testing.T) {
+	t.Parallel()
+
+	profile := filepath.Join(t.TempDir(), "profile")
+
+	err := os.WriteFile(profile, []byte("production\n"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nft := func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		if slices.Contains(args, "set") {
+			return []byte("table inet filter {\n\tset lan_nets {\n\t\telements = { 192.168.1.0/24 }\n\t}\n}\n"), nil
+		}
+
+		return []byte("table inet filter {\n\tchain input {\n" +
+			"\t\ttype filter hook input priority filter; policy drop;\n\t}\n}\n"), nil
+	}
+	srv, _, _ := newServerSrv(t)
+	srv.ReconfigureForTest(func(o *web.Options) {
+		o.Health.Firewall = web.NewFirewallCheck(profile, nft, slog.New(slog.DiscardHandler))
+	})
+
+	body := do(t, srv.Handler(), "GET", "/api/debug", "").Body.String()
+	if !strings.Contains(body, "firewall   : loaded\nlan subnets: 192.168.1.0/24\n") {
+		t.Errorf("the support bundle does not list the filter's subnets:\n%s", body)
+	}
+}

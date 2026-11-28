@@ -566,7 +566,7 @@ func TestGPIOExportHoldsToTheLines(t *testing.T) {
 }
 
 // The factory reset of state other users own removes it and gives it back empty: Spotify's
-// to librespot's user, BlueZ's to root.
+// to librespot's user, bluealsa's to its own, BlueZ's to root.
 func TestResetForeignState(t *testing.T) {
 	t.Parallel()
 
@@ -599,8 +599,11 @@ func TestResetForeignState(t *testing.T) {
 		}
 	}
 
-	if chowns := helper.snapshot().chowns; len(chowns) != 3 {
-		t.Errorf("chowned %q", chowns)
+	chowns := helper.snapshot().chowns
+	bluealsa := func(p string) bool { return strings.HasSuffix(p, "/bluealsa") }
+
+	if len(chowns) != 4 || !slices.ContainsFunc(chowns, bluealsa) {
+		t.Errorf("chowned %q, want Spotify's three directories and bluealsa's", chowns)
 	}
 }
 

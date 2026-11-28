@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/stein155/soundtap/app/internal/childproc"
 )
@@ -118,6 +119,28 @@ func (f *FirewallCheck) Status(ctx context.Context) (string, string) {
 	return state, reason
 }
 
+// LANNets lists the IPv4 subnets the production filter answers (its set lan_nets, which
+// lan-allow.sh keeps equal to the speaker's own subnets), for the support bundle: a
+// production image has no shell to run nft with (ADR 0119). It returns nil when that is
+// unknown (no filter loaded, or nft failed) and an empty list for an empty set. Only the
+// bundle asks, behind the key on the speaker, so the answer is not cached.
+func (f *FirewallCheck) LANNets(ctx context.Context) []string {
+	state, _ := f.Status(ctx)
+	if state != FirewallLoaded {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firewallTimeout)
+	defer cancel()
+
+	out, err := f.run(ctx, "/usr/sbin/nft", "list", "set", "inet", "filter", "lan_nets")
+	if err != nil {
+		return nil
+	}
+
+	return setElements(out)
+}
+
 func (f *FirewallCheck) check(ctx context.Context) (string, string) {
 	profile, err := os.ReadFile(f.profileFile)
 	switch {
@@ -153,10 +176,32 @@ func (f *FirewallCheck) check(ctx context.Context) (string, string) {
 	return FirewallLoaded, ""
 }
 
+// setElements are the elements of a set as `nft list set` prints it: one
+// "elements = { a, b,\n c }" clause, absent when the set is empty.
+func setElements(out []byte) []string {
+	_, rest, found := bytes.Cut(out, []byte("elements = {"))
+	if !found {
+		return []string{}
+	}
+
+	body, _, _ := bytes.Cut(rest, []byte("}"))
+
+	return strings.FieldsFunc(string(body), func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
+}
+
 func firstLine(b []byte) string {
 	line, _, _ := bytes.Cut(bytes.TrimSpace(b), []byte("\n"))
 
 	return string(line)
+}
+
+// firewallLANNets is the check's LANNets, or nil when none is wired.
+func (s *Server) firewallLANNets(ctx context.Context) []string {
+	if s.firewall == nil {
+		return nil
+	}
+
+	return s.firewall.LANNets(ctx)
 }
 
 // firewallStatus is the check's answer, or n/a when none is wired.
