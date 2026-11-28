@@ -568,12 +568,21 @@ speaker on their network or in their hands can still give it software.
 `releases/os-vX.Y.Z/` on `main`: one report per model (`hardware-st10.json`, `hardware-st20.json`,
 `hardware-wla.json`, `hardware-st300.json`), each schema 2, naming the exact asset and its SHA-256, the device
 (ST10 `rhino`/`sm2`, ST20 `spotty`/`scm`, WLA `binky`/`sm2`, ST300 `ginger`/`sm2`), every check of that model as
-`pass`, and evidence files whose hashes still match. The WLA report must also carry its RF
-configuration evidence (`rf_config`) and pass `rf-config`, `usb-recovery` and
-`bootcount-rollback`. The ST300 report must pass the soundbar processor link
-(`soundbar-link`), the TV input (`tv-input`) and the bass module (`bass-module`), plus
-`usb-recovery` and `bootcount-rollback`. A report records what was tested; it never
-authorises a hardware action.
+`pass`, and evidence files whose hashes still match. Every model passes the USB stick at
+power-on (`usb-recovery`, [ADR 0130](docs/decisions/0130-usb-stick-recovery.md)) and the
+rollback after unconfirmed boots (`bootcount-rollback`, `tools/hil/rollback-check.sh` over
+HTTP, [ADR 0010](docs/decisions/0010-ab-slots-boot-confirm-rollback.md)). The WLA report must
+also carry its RF configuration evidence (`rf_config`) and pass `rf-config`; the ST20 report
+the BCO checks (`bco-network`, `bco-stock-payloads`); the ST300 report the soundbar processor
+link (`soundbar-link`), the TV input (`tv-input`) and the bass module (`bass-module`). A report
+records what was tested; it never authorises a hardware action.
+
+A candidate is a production image without SSH ([ADR 0119](docs/decisions/0119-no-ssh-in-production.md)),
+tested in closed speakers: nobody captures a serial console. Each report's serial log
+(`serial_log`) is the candidate's own previous-boot kernel console, as the kernel kept it in
+ramoops and the support archive carries it (`last-boot/console-ramoops-0`), from an archive
+taken after a warm reboot of the candidate. Whoever does have a console may give its capture
+instead, named by its source.
 
 `releases/os-vX.Y.Z/` holds the four reports and their evidence files side by side, each
 evidence file named `hardware-<model>-<what>` as its report names it. They are public. Redact
@@ -584,8 +593,8 @@ fails on the maintainer's own. No Bose bytes: no firmware, dump or codec script
 ([ADR 0049](docs/decisions/0049-no-stock-bytes.md)). Once a release is signed against them,
 they do not change.
 
-On each model, keep the serial boot log, `dmesg`, `/tmp/soundtap.log` and the SHA-256 of
-the tested package. Cover at least:
+On each model, keep the support archive, the serial log, `dmesg`, `/tmp/soundtap.log` and the
+SHA-256 of the tested package. Cover at least:
 
 - three cold boots and three warm reboots;
 - Wi-Fi setup, a wrong password and reconnect;
@@ -613,36 +622,39 @@ them as `release_approval.py` does before anything lands in `releases/os-vX.Y.Z/
    candidate's name and SHA-256.
 2. Run the hardware test and fill in each check: `result` (`pass` or `fail`), `date` (the day it
    passed, `YYYY-MM-DD`) and `note` (what was seen). A check left empty counts as not run.
-3. After the last test, save the speaker's support archive and hold a key on the speaker within
-   60 seconds (on the ST300 a key of the remote), one press per speaker:
+3. After the last test, reboot the speaker warm (`POST /api/reboot` with `{"confirm":true}`,
+   one press), wait until it is back and has confirmed its boot (`GET /api/health`,
+   `boot.confirmed`), then save its support archive and hold a key on the speaker within 60
+   seconds (on the ST300 a key of the remote):
 
    ```sh
    curl -o ~/hw/bundle-st10.zip 'http://<speaker>/api/debug?download=1'
    ```
 
-   It carries the kernel log, soundtapd's log, the mounts, the interfaces and addresses and, on
-   the WLA, the WiLink's board configuration, already without credentials, network names or
-   public addresses.
-4. Keep the model's console capture of a boot of the candidate as a text file. The gate asks for
-   one on every model (`serial_log`); the ST300 has no console from U-Boot
-   ([ADR 0109](docs/decisions/0109-st300-soundbar-processor-link.md)).
-5. Write the report:
+   It carries the kernel log, soundtapd's log, the mounts, the interfaces and addresses, the
+   previous boot's kernel console that ramoops kept (the serial log) and, on the WLA, the
+   WiLink's board configuration, already without credentials, network names or public
+   addresses.
+4. Write the report:
 
    ```sh
    tools/release/hardware_report.py build --model st10 --stu SoundTap-Core-X.Y.Z.stu \
      --results ~/hw/results-st10.json --bundle ~/hw/bundle-st10.zip \
-     --serial-log ~/hw/console-st10.txt --serial-log-source "UART3, 115200 baud" \
+     --serial-log-from-bundle \
      --out releases/os-vX.Y.Z --redact "<the speaker's name>"
    ```
 
+   With a console capture of a boot of the candidate, give `--serial-log <file>
+   --serial-log-source "<what it is>"` instead of `--serial-log-from-bundle`.
    It refuses while a check has not passed (and names it), when the results were filled for other
-   bytes, when the archive comes from another model or another Core version than the directory's,
+   bytes, when the archive comes from another model or another Core version than the directory's
+   or holds no previous-boot console,
    when `/mnt/nv` is not `ubi1:persistent_volume`, and on the WLA when a board configuration is
    not the pinned one ([ADR 0047](docs/decisions/0047-wilink8-firmware-and-conf.md)). Before it
    hashes anything it replaces MACs with `02:00:00:00:00:NN`, serials with `SERIAL0000000000A`,
    private and link-local addresses with `192.0.2.N` and `fe80::N`, and each `--redact` value
    with `<redacted>`; read the files before committing them. It writes `hardware-<model>.json`,
    its evidence files and `hardware-<model>-results.json`, the filled results with their notes.
-6. `tools/release/hardware_report.py check --stu SoundTap-Core-X.Y.Z.stu --reports releases/os-vX.Y.Z`
+5. `tools/release/hardware_report.py check --stu SoundTap-Core-X.Y.Z.stu --reports releases/os-vX.Y.Z`
    names each model still missing or failing; once it passes, commit `releases/os-vX.Y.Z/` in the
    reports PR of step 3.

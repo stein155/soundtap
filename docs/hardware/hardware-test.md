@@ -1,8 +1,20 @@
 # Production hardware test
 
-Mandatory per-model spare-device checklist. QEMU cannot approve a release. Keep the model's
-recovery console attached through first boot and test the exact SHA-256 artifact intended
-for publication. On ST10 the console is UART3, `ttyS3` on mainline (`ttyO3` on stock).
+Mandatory per-model spare-device checklist. QEMU cannot approve a release. Test the exact
+SHA-256 artifact intended for publication. A release candidate is a production image in a
+closed speaker: no SSH ([ADR 0119](../decisions/0119-no-ssh-in-production.md)) and no serial
+console anyone can capture. What a console would show comes from the HTTP API instead:
+
+- the previous boot's kernel console as ramoops kept it, and how that boot ended, in the
+  support archive (`GET /api/debug?download=1`, `last-boot/`), after a warm reboot; this is
+  each hardware report's serial log ([RELEASING.md](../../RELEASING.md#hardware-approval));
+- the running boot's slot, U-Boot boot count, confirmation, the previous boot's end and the
+  SPL and U-Boot on NAND by SHA-256 in `GET /api/health` (`boot`);
+- the scripts in [`tools/hil/`](../../tools/hil/), which install, reboot and roll back over
+  HTTP with a key held on the speaker for each step.
+
+On a development bench with a console attached (ST10 UART3, `ttyS3` on mainline, `ttyO3` on
+stock), keep it attached through first boot as well.
 
 ## Session authorization
 
@@ -14,7 +26,7 @@ obtain explicit permission for that exact category and record it in the test not
 2. Playing named audio sources or notification clips at the agreed volume.
 3. Rebooting or power-cycling for the specified boot-count test.
 4. Running the specified recovery route with its named SoundTap or stock input.
-5. Changing the U-Boot environment for serial slot rollback.
+5. Making boots go unconfirmed for the boot-count rollback (`tools/hil/rollback-check.sh`).
 6. Changing presets, settings, Wi-Fi credentials or other persistent state.
 
 Permission for one category does not authorize another. Stop after any unexpected storage,
@@ -50,12 +62,17 @@ write BCO memory or BFL/BSL. A test on one model cannot approve another.
 Complete this before requesting any destructive permission:
 
 1. Confirm the spare model and immutable variant/module type; for ST10, `rhino` / `sm2`.
-2. Record firmware, active Ping/Pong slot, partition labels and U-Boot environment over serial.
+2. Record firmware, active Ping/Pong slot and the boot chain: on a production candidate from
+   `GET /api/health` (`boot.slot`, `boot.bootloader`, `boot.ubootCount`) and the support
+   archive (`debug.txt`, the kernel log's MTD partition table); on stock firmware from its own
+   info pages. Over a serial console only on a development bench that has one.
 3. Verify `Update.stu` with `stu_check.py accept` and `recovery-mainline`; record its SHA-256.
 4. Verify the named recovery inputs, FAT/FAT32 stick where relevant, board backup and
    model-specific USB restore tools required by the selected scenario.
-5. Attach and capture the model's recovery console (ST10 UART3, 115200 baud). If a serial
-   session is already running, record it; do not reboot or power-cycle during preflight.
+5. Save the support archive (`GET /api/debug?download=1`, one press) as the preflight record;
+   its `last-boot/` holds the previous boot's kernel console and how it ended. A development
+   bench with a console (ST10 UART3, 115200 baud) captures it as well. Do not reboot or
+   power-cycle during preflight.
 6. Back up persistent `mtd10` read-only and record its hash and restore procedure.
 7. Compare candidate and installed bootloader bytes; record which shared copies would change.
    Confirm the kernel/rootfs write target is the inactive slot. Do not assume A/B protects
@@ -65,8 +82,7 @@ Complete this before requesting any destructive permission:
 
 After explicit candidate-install permission, install through the selected route. Do not use direct
 NAND writes. Obtain separate reboot/power-cycle permission before boot-count testing and separate
-persistent-state permission before changing presets, settings or Wi-Fi. Prove U-Boot interruption
-during the first authorized reboot, before relying on serial rollback.
+persistent-state permission before changing presets, settings or Wi-Fi.
 
 1. Record the running slot immediately before installation and prove it is not the write target.
 2. Confirm U-Boot loads the model's device tree (`/boot/rhino_sm2.dtb` on ST10; see
@@ -94,9 +110,13 @@ during the first authorized reboot, before relying on serial rollback.
 7. After separate recovery permission, exercise the selected USB-stick or stock-return
    scenario. Record the observed gesture, installed payload and subsequent boot; a stock
    chord measurement does not validate SoundTap's U-Boot implementation.
-8. After separate U-Boot-environment permission, test serial slot selection with a known-good
-   slot compatible with the installed boot chain. Do not assume the other slot is still
-   stock or that stock will boot under SoundTap's loaders.
+8. After separate reboot permission, prove the boot-count rollback (`bootcount-rollback`) with
+   `tools/hil/rollback-check.sh` over HTTP: boots of the slot under test that never confirm
+   send U-Boot to the other slot past `bootlimit` (4), soundtapd there selects it, and it stays
+   selected on the next reboot (`GET /api/health`, `boot.slot`). Both slots must hold a boot
+   chain-compatible SoundTap: install the candidate twice first. Do not assume the other slot
+   is still stock or that stock will boot under SoundTap's loaders. A U-Boot environment
+   change over a serial console is development work, not a release check.
 
 ## Safety rules (every session)
 
@@ -798,7 +818,9 @@ from standby, by ear.
 
 ## Report back
 
-For each item record pass/fail, artifact SHA-256, serial log and failure details. Any failed item
+For each item record pass/fail, artifact SHA-256, the support archive with its previous-boot
+console (the serial log) and failure details; `tools/release/hardware_report.py` turns them into
+the model's report ([RELEASING.md](../../RELEASING.md#writing-the-reports)). Any failed item
 blocks production release.
 
 The report records evidence after a session; it never grants permission to perform a hardware

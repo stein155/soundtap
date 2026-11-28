@@ -104,6 +104,13 @@ class ReportJSONTests(unittest.TestCase):
             hardware_evidence.require_exact_keys({"b": 1}, {"a"}, "report")
         hardware_evidence.require_exact_keys({"a": 1}, {"a"}, "report")
 
+    def test_no_check_needs_a_console(self) -> None:
+        """A production candidate in a closed speaker has no console: every model recovers and rolls back as the others do, over HTTP."""
+        for checks in (hardware_evidence.ST10_CHECKS, hardware_evidence.ST20_CHECKS):
+            self.assertIn("usb-recovery", checks)
+            self.assertIn("bootcount-rollback", checks)
+            self.assertFalse([c for c in checks if "serial" in c or "official" in c])
+
     def test_check_sets_have_no_repeats(self) -> None:
         """Each model's check set names each check once, so a report's exact keys are the set."""
         for checks in (hardware_evidence.ST10_CHECKS, hardware_evidence.ST20_CHECKS):

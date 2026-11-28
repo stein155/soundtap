@@ -76,6 +76,8 @@ def bundle_files(model: str, version: str = VERSION) -> dict[str, str]:
         "system/net-dev": f"Inter-|   Receive\n wlan0: 1234 5 0 0 0 0 0 0 4321 6 0 0 0 0 0 0 {MAC.upper()}\n",
         "system/net-fib_trie": "Main:\n  +-- 0.0.0.0/0 3 0 5\n     |-- 10.0.1.42\n        /32 host LOCAL\n",
         "system/net-wireless": "Inter-| sta-|   Quality\n wlan0: 0000   55.  -55.  -256\n",
+        "last-boot/how": "reboot\n",
+        "last-boot/console-ramoops-0": f"[    0.000000] Booting Linux on physical CPU 0x0\n[    5.1] wlcore: mac {MAC}\nreboot: Restarting system\n",
     }
     if "rf_config" in ra.MODELS[model]["evidence"]:
         files["system/wl18xx-conf.txt"] = wilink_conf()
@@ -111,11 +113,9 @@ class Bench:
 
     def args(self, model: str, **change: object) -> argparse.Namespace:
         """Return build's arguments for model, changed as given."""
-        serial = self.root / f"console-{model}.txt"
-        serial.write_text(f"U-Boot SPL\nLinux version 6.12 mac {MAC}\n")
         values = {
             "model": model, "stu": self.stu, "results": self.results(model), "bundle": self.bundle(model),
-            "serial_log": serial, "serial_log_source": "UART, 115200 baud", "out": self.out,
+            "serial_log_from_bundle": True, "serial_log": None, "serial_log_source": None, "out": self.out,
             "redact": ["Kitchen"], "completed_at": "2026-11-30T12:00:00Z", "replace": False,
         }
         values.update(change)
@@ -157,8 +157,31 @@ class HardwareReportTests(unittest.TestCase):
         # One MAC, one placeholder, in every file it appears in.
         for name in ("dmesg", "network", "serial-log"):
             self.assertIn("02:00:00:00:00:01", (out / f"hardware-st10-{name}.txt").read_text())
-        self.assertTrue((out / "hardware-st10-serial-log.txt").read_text().startswith(
-            "# hardware-st10-serial-log.txt: console capture: UART, 115200 baud\n"))
+        serial = (out / "hardware-st10-serial-log.txt").read_text()
+        self.assertTrue(serial.startswith("# hardware-st10-serial-log.txt: the candidate's previous-boot kernel console as ramoops kept it, "
+                                          "support archive last-boot/console-ramoops-0; that boot ended: reboot\n"), serial)
+        self.assertIn("reboot: Restarting system", serial)
+
+    def test_serial_log_needs_the_previous_boots_console(self) -> None:
+        """An archive without a ramoops console, taken before any warm reboot, makes no report."""
+        files = bundle_files("st300")
+        del files["last-boot/console-ramoops-0"]
+        with self.assertRaisesRegex(hr.ReportError, "no previous-boot console[\\s\\S]*reboot the candidate warm"):
+            hr.build(self.bench.args("st300", bundle=self.bench.bundle("st300", files)))
+        files["last-boot/console-ramoops-0"] = "  \n"
+        with self.assertRaisesRegex(hr.ReportError, "no previous-boot console"):
+            hr.build(self.bench.args("st300", bundle=self.bench.bundle("st300", files)))
+
+    def test_a_console_capture_still_serves(self) -> None:
+        """Whoever has a console passes its capture, named by its source; a capture without a source is refused."""
+        capture = self.bench.root / "console-st20.txt"
+        capture.write_text(f"U-Boot SPL\nLinux version 6.12 mac {MAC}\n")
+        with self.assertRaisesRegex(hr.ReportError, "needs --serial-log-source"):
+            hr.build(self.bench.args("st20", serial_log_from_bundle=False, serial_log=capture))
+        hr.build(self.bench.args("st20", serial_log_from_bundle=False, serial_log=capture, serial_log_source="UART3, 115200 baud"))
+        serial = (self.bench.out / "hardware-st20-serial-log.txt").read_text()
+        self.assertTrue(serial.startswith("# hardware-st20-serial-log.txt: console capture: UART3, 115200 baud\n"))
+        self.assertIn("02:00:00:00:00:01", serial)
 
     def test_a_check_not_passed_writes_nothing(self) -> None:
         """A failed or not-run check is named and no file lands in the release directory."""
@@ -246,8 +269,7 @@ class HardwareReportTests(unittest.TestCase):
         results.write_text(json.dumps(filled))
         args = self.bench.args("wla")
         run = subprocess.run([sys.executable, TOOL, "build", "--model", "wla", "--stu", self.bench.stu, "--results", results,
-                              "--bundle", args.bundle, "--serial-log", args.serial_log, "--serial-log-source", "USB gadget console",
-                              "--out", self.bench.out], capture_output=True, text=True, check=False)
+                              "--bundle", args.bundle, "--serial-log-from-bundle", "--out", self.bench.out], capture_output=True, text=True, check=False)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("HARDWARE REPORT OK", run.stdout)
         run = subprocess.run([sys.executable, TOOL, "check", "--stu", self.bench.stu, "--reports", self.bench.out],

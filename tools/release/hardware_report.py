@@ -8,14 +8,19 @@ The tester fills one results file per model, every check of that model with its 
 date it passed and a note, against the exact candidate package. This writes
 releases/os-vX.Y.Z/hardware-<model>.json and its evidence files from that file, the
 candidate, the speaker's support archive (GET /api/debug?download=1, one press on the
-speaker) and its console capture, redacted before anything is hashed, and checks the result
+speaker) and its serial log, redacted before anything is hashed, and checks the result
 with release_approval.py's own checks before anything lands in the directory
 (RELEASING.md, "Hardware approval").
 
+A production candidate in a closed speaker has no console anyone can capture, so its serial
+log is the candidate's own previous-boot kernel console as ramoops kept it
+(--serial-log-from-bundle: last-boot/console-ramoops-* of an archive taken after a warm reboot
+of the candidate). Someone with a console passes its capture with --serial-log instead.
+
     hardware_report.py template --model st10 --stu SoundTap-Core-X.Y.Z.stu -o results-st10.json
     hardware_report.py build --model st10 --stu SoundTap-Core-X.Y.Z.stu --results results-st10.json \
-        --bundle soundtap-support-st10.zip --serial-log console-st10.txt \
-        --serial-log-source "UART3, 115200 baud" --out releases/os-vX.Y.Z [--redact Kitchen]
+        --bundle soundtap-support-st10.zip --serial-log-from-bundle \
+        --out releases/os-vX.Y.Z [--redact Kitchen]
     hardware_report.py check --stu SoundTap-Core-X.Y.Z.stu --reports releases/os-vX.Y.Z
 
 A report records what was tested; it never authorises a hardware action.
@@ -66,12 +71,15 @@ CHECK_HINTS = {
     "wifi": "Wi-Fi through soundtapd's manager: join, a wrong password back to the last network, setup network, reconnect (release checklist rows).",
     "security": "The production image: no SSH and no port 22 (ADR 0119), soundtapd as its own user (ADR 0066), the production filter.",
     "soak-24h": "24 hours on the bench speaker without a restart or a failure (RELEASING.md, Route to public).",
-    "official-usb-recovery": "A.7: the USB stick at power-on, Volume Down + Preset 4, with a SoundTap Update.stu (ADR 0130).",
-    "serial-slot-rollback": "A.8: slot selection through the U-Boot environment over the serial console.",
-    "usb-recovery": "A.7: the model's USB-stick gesture at power-on with a SoundTap Update.stu (ADR 0130).",
-    "bootcount-rollback": "Rollback after 4 unconfirmed boots (bootlimit=4, ADR 0010; tools/hil/rollback-check.sh).",
+    "usb-recovery": "A.7: the model's USB-stick gesture at power-on (Volume Down + Preset 4 on the ST10 and ST20, both buttons on the WLA) "
+                    "with a SoundTap Update.stu: it installs and boots the other slot; the bundle's 'usb stick at power-on' says "
+                    "what U-Boot saw (ADR 0130).",
+    "bootcount-rollback": "A.8: rollback after 4 unconfirmed boots (bootlimit=4, ADR 0010): tools/hil/rollback-check.sh over HTTP "
+                          "ends on the other slot, selected and kept across the next reboot.",
     "bco-network": "ST20: wlan0, eth0 and the setup network through SoundTap's BCO app (ADR 0031).",
-    "bco-stock-payloads": "ST20: stock BCO firmware stays restorable (docs/hardware/st20/bco-recovery.md).",
+    "bco-stock-payloads": "ST20: the candidate leaves the stock BCO payloads alone and restorable (ADR 0031): BFL and BSL stay stock, "
+                          "the only BCO write is SoundTap's own app through the loaders' app path, /api/firmware flashes no BCO "
+                          "payload, and the stock app goes back with bcoflash (docs/hardware/st20/bco-recovery.md).",
     "rf-config": "WLA: the WiLink loads the region's board configuration; every image file matches its pinned digest (ADR 0047). "
                  "This tool checks the digests.",
     "soundbar-link": "ST300: the bar answers on UART0, takes the volume and follows SoundTap's power (ADR 0109).",
@@ -278,8 +286,21 @@ def check_rf_config(conf: str) -> None:
             raise ReportError(msg)
 
 
-def evidence_texts(model: str, files: dict[str, str], serial_log: str, serial_source: str, version: str | None) -> dict[str, tuple[str, str]]:
-    """Return each evidence of model as (source, text) from the support archive and the console capture."""
+def bundle_console(files: dict[str, str]) -> tuple[str, str]:
+    """Return (source, text) of the previous boot's kernel console that ramoops kept, from the support archive."""
+    names = sorted(name for name in files if name.startswith("last-boot/console-ramoops-") and files[name].strip())
+    if not names:
+        msg = ("the support archive has no previous-boot console (last-boot/console-ramoops-*): "
+               "reboot the candidate warm (POST /api/reboot), then take the archive again")
+        raise ReportError(msg)
+    how = files.get("last-boot/how", "").strip() or "not recorded"
+    source = (f"the candidate's previous-boot kernel console as ramoops kept it, support archive {', '.join(names)}; "
+              f"that boot ended: {how}")
+    return source, joined([(name, files[name]) for name in names])
+
+
+def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], version: str | None) -> dict[str, tuple[str, str]]:
+    """Return each evidence of model as (source, text) from the support archive and the serial log's (source, text)."""
     debug = files["debug.txt"]
     variant = debug_field(debug, "variant")
     want = ra.MODELS[model]["device"]["variant"]
@@ -292,7 +313,7 @@ def evidence_texts(model: str, files: dict[str, str], serial_log: str, serial_so
         raise ReportError(msg)
     mounts = require(files, "system/mounts", "mounts")
     texts = {
-        "serial_log": (f"console capture: {serial_source}", serial_log),
+        "serial_log": serial,
         "dmesg": ("support archive kernel.log, the kernel ring buffer", require(files, "kernel.log", "dmesg")),
         "soundtap_log": ("support archive logs/tmp/soundtap.log.0 and logs/tmp/soundtap.log", joined([
             ("logs/tmp/soundtap.log.0", files.get("logs/tmp/soundtap.log.0", "")),
@@ -373,10 +394,17 @@ def build(args: argparse.Namespace) -> Path:
     match = RELEASE_DIR.fullmatch(out.resolve().name)
     version = match.group(1) if match else None
     files = read_bundle(args.bundle)
-    texts = evidence_texts(model, files, args.serial_log.read_text(errors="replace"), args.serial_log_source, version)
-    if not texts["serial_log"][1].strip():
-        msg = f"{args.serial_log} is empty"
-        raise ReportError(msg)
+    if args.serial_log_from_bundle:
+        serial = bundle_console(files)
+    else:
+        if not args.serial_log_source:
+            msg = "--serial-log needs --serial-log-source, what the capture is"
+            raise ReportError(msg)
+        serial = (f"console capture: {args.serial_log_source}", args.serial_log.read_text(errors="replace"))
+        if not serial[1].strip():
+            msg = f"{args.serial_log} is empty"
+            raise ReportError(msg)
+    texts = evidence_texts(model, files, serial, version)
     persistent = re.search(r"^ubi1:persistent_volume /mnt/nv ubifs ", texts["mounts"][1], re.MULTILINE)
     if not persistent:
         msg = "the mounts evidence does not show ubi1:persistent_volume on /mnt/nv, which persistent-storage passes on"
@@ -454,8 +482,11 @@ def main() -> None:
     bld.add_argument("--stu", required=True, type=Path)
     bld.add_argument("--results", required=True, type=Path)
     bld.add_argument("--bundle", required=True, type=Path, help="GET /api/debug?download=1 as saved, zip or unpacked")
-    bld.add_argument("--serial-log", required=True, type=Path, help="the model's console capture")
-    bld.add_argument("--serial-log-source", required=True, help="where the console capture comes from, written into its file")
+    serial = bld.add_mutually_exclusive_group(required=True)
+    serial.add_argument("--serial-log-from-bundle", action="store_true",
+                        help="the serial log is the bundle's previous-boot kernel console (ramoops); take the bundle after a warm reboot")
+    serial.add_argument("--serial-log", type=Path, help="a console capture, for whoever has a console")
+    bld.add_argument("--serial-log-source", help="with --serial-log: where the capture comes from, written into its file")
     bld.add_argument("--out", required=True, type=Path, help="releases/os-vX.Y.Z")
     bld.add_argument("--redact", action="append", default=[], help="a literal to replace, such as the speaker's name; repeatable")
     bld.add_argument("--completed-at", help="YYYY-MM-DDTHH:MM:SSZ, default now")

@@ -37,8 +37,8 @@ ST10_CHECKS = (
     "wifi",
     "security",
     "soak-24h",
-    "official-usb-recovery",
-    "serial-slot-rollback",
+    "usb-recovery",
+    "bootcount-rollback",
 )
 ST20_CHECKS = (
     "read-only-preflight",
@@ -62,8 +62,8 @@ ST20_CHECKS = (
     "wifi",
     "security",
     "soak-24h",
-    "official-usb-recovery",
-    "serial-slot-rollback",
+    "usb-recovery",
+    "bootcount-rollback",
 )
 REQUIRED_EVIDENCE = ("serial_log", "dmesg", "soundtap_log", "network", "mounts")
 SHA256 = re.compile(r"[0-9a-f]{64}")

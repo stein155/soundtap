@@ -107,6 +107,19 @@ A Core release `X.Y.Z` is signed only against its four hardware reports, committ
 evidence files in `releases/os-vX.Y.Z/` on `main` (an alpha needs none). They land in a PR after
 `release.yml` made the draft, so the release's own commit is unchanged.
 
+A report is the candidate's own evidence, taken over the HTTP API: the candidate is a production
+image without SSH ([ADR 0119](0119-no-ssh-in-production.md)), tested in closed speakers, so no
+serial console is captured. The support archive (`GET /api/debug?download=1`, one press on the
+speaker) gives the kernel log, soundtapd's log, the mounts, the network and the WLA's board
+configuration; the serial log is the candidate's previous-boot kernel console as ramoops kept it
+(`last-boot/console-ramoops-0`, from an archive taken after a warm reboot). A console capture
+still serves where someone has one, named by its source. Every model's recovery and rollback
+checks are the ones a closed speaker can run: the USB stick at power-on (`usb-recovery`,
+[ADR 0130](0130-usb-stick-recovery.md)) and the boot-count rollback over HTTP
+(`bootcount-rollback`, `tools/hil/rollback-check.sh`, [ADR 0010](0010-ab-slots-boot-confirm-rollback.md)).
+`tools/release/hardware_report.py` writes each report from the tester's results and that
+archive and checks it as `release_approval.py` does.
+
 `sign.sh` refuses a key whose public half is not `release.PublicKey`, and for a production
 signature a key that opens without a passphrase, so the key secret alone cannot sign a release;
 an alpha (bench) signature may use a plain key. CI checks fail if `release.yml` mentions the key,
