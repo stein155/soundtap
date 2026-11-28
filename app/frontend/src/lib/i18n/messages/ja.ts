@@ -315,6 +315,7 @@ const ja: Messages = {
   noOtherSpeakers: 'このネットワークに他のSoundTapスピーカーは見つかりません。',
   actionRefused: '{name}が受け付けませんでした',
   pressToConfirm: '確認するには、スピーカーのボタン（音量以外）を2秒間長押ししてください',
+  pressToConfirmRemote: '確認するには、リモコンのボタン（音量以外）を2秒間長押ししてください',
   loading: '読み込み中…',
   spUnavailableTitle: 'Spotifyは利用できません',
   resetNextSteps:

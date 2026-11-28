@@ -319,6 +319,8 @@ const de: Messages = {
   actionRefused: '{name} hat das abgelehnt',
   pressToConfirm:
     'Zum Bestätigen eine Taste am Lautsprecher (nicht Lautstärke) zwei Sekunden halten',
+  pressToConfirmRemote:
+    'Zum Bestätigen eine Taste auf der Fernbedienung (nicht Lautstärke) zwei Sekunden halten',
   loading: 'Wird geladen…',
   spUnavailableTitle: 'Spotify ist nicht verfügbar',
   resetNextSteps:

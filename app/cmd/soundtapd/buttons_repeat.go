@@ -50,6 +50,10 @@ func (h *buttonHandler) stopRepeat(index int) {
 // reset drops every in-flight gesture. Called when the device disappears, so a
 // press whose release we will now never see cannot leave a ramp running.
 func (h *buttonHandler) Reset() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	defer h.trackDown("")
+
 	h.cancelGestures()
 	h.disarmChord()
 	// A hold whose release will never come is not a hold anyone can vouch for.
@@ -58,5 +62,6 @@ func (h *buttonHandler) Reset() {
 	for action := range h.down {
 		delete(h.down, action)
 		delete(h.downIndex, action)
+		delete(h.downAt, action)
 	}
 }

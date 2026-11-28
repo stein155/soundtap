@@ -291,6 +291,7 @@ const th: Messages = {
   noOtherSpeakers: 'ไม่พบลำโพง SoundTap ตัวอื่นในเครือข่ายนี้',
   actionRefused: '{name} ปฏิเสธคำสั่งนั้น',
   pressToConfirm: 'กดปุ่มบนลำโพง (ยกเว้นปุ่มเสียง) ค้างไว้สองวินาทีเพื่อยืนยัน',
+  pressToConfirmRemote: 'กดปุ่มบนรีโมท (ยกเว้นปุ่มเสียง) ค้างไว้สองวินาทีเพื่อยืนยัน',
   loading: 'กำลังโหลด…',
   spUnavailableTitle: 'ใช้ Spotify ไม่ได้',
   resetNextSteps:

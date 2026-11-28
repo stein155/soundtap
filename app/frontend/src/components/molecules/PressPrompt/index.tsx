@@ -3,7 +3,10 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import styled from 'styled-components';
+import { useSpeakerResource } from '../../../hooks/speaker/resource';
+import { ensureResource } from '../../../hooks/speaker/store';
 import { onPressWait } from '../../../lib/base';
+import { modelIcon } from '../../../lib/format';
 import { useI18n } from '../../../lib/i18n';
 import { Bubble, Text } from '../Toast/styled';
 
@@ -13,15 +16,25 @@ const Pinned = styled(Bubble)`
   z-index: 90;
 `;
 
-// While a request waits for a key held on the speaker, say so.
+// While a request waits for a key held on the speaker, say so. The SoundTouch 300 has no
+// buttons of its own: there it is a key on its remote (soundtapd's soundbarKeys).
 export function PressPrompt(): ReactElement | null {
+  const [speakers, setSpeakers] = useState<readonly string[]>([]);
+  useEffect(() => onPressWait(setSpeakers), []);
+  if (speakers.length === 0) return null;
+  return <Prompt speaker={speakers.at(-1) ?? ''} />;
+}
+
+function Prompt({ speaker }: { readonly speaker: string }): ReactElement {
   const { t } = useI18n();
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => onPressWait(setWaiting), []);
-  if (!waiting) return null;
+  const settings = useSpeakerResource('settings', speaker);
+  useEffect(() => {
+    void ensureResource('settings', speaker);
+  }, [speaker]);
+  const remote = modelIcon(settings?.model) === 'st300';
   return (
     <Pinned role="status">
-      <Text>{t('pressToConfirm')}</Text>
+      <Text>{t(remote ? 'pressToConfirmRemote' : 'pressToConfirm')}</Text>
     </Pinned>
   );
 }

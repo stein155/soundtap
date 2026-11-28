@@ -314,6 +314,8 @@ const pl: Messages = {
   actionRefused: 'Głośnik {name} odrzucił żądanie',
   pressToConfirm:
     'Aby potwierdzić, przytrzymaj przez dwie sekundy przycisk na głośniku (nie głośność)',
+  pressToConfirmRemote:
+    'Aby potwierdzić, przytrzymaj przez dwie sekundy przycisk na pilocie (nie głośność)',
   loading: 'Wczytywanie…',
   spUnavailableTitle: 'Spotify jest niedostępny',
   resetNextSteps:

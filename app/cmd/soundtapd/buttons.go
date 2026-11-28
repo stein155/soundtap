@@ -114,10 +114,11 @@ type keyActor interface {
 //     follows is then ignored;
 //   - volume ramps until release.
 //
-// One handler belongs to one device read loop. The maps are only touched from
-// that loop; the timer and repeat goroutines only call into sp, which is
-// mutex-protected.
+// One handler belongs to one device read loop. The maps are touched from that loop and,
+// when a request begins to wait, from the request (adoptHeld), both under mu; the timer
+// and repeat goroutines only call into sp, which is mutex-protected.
 type buttonHandler struct {
+	mu        sync.Mutex // the key edges, Reset and adoptHeld; taken before confirmMu
 	sp        keyActor
 	log       *slog.Logger
 	feedback  func(string)
@@ -128,8 +129,9 @@ type buttonHandler struct {
 	repeats   map[int]chan struct{} // volume auto-repeat, closed on release
 
 	chords     []chord
-	down       map[string]bool // actions currently held, by action name
-	downIndex  map[string]int  // device index for each held action
+	down       map[string]bool      // actions currently held, by action name
+	downIndex  map[string]int       // device index for each held action
+	downAt     map[string]time.Time // when each held action went down
 	chordTimer *time.Timer
 	chordShow  chordPanel    // the ST20 panel's count while a chord is held
 	chordGen   atomic.Uint64 // one more per chord armed: a timer of an older one leaves the count alone
@@ -199,6 +201,7 @@ type chord struct {
 
 func newButtonHandler(sp keyActor, log *slog.Logger, chords ...chord) *buttonHandler {
 	return &buttonHandler{
+		mu:         sync.Mutex{},
 		sp:         sp,
 		log:        log,
 		feedback:   nil,
@@ -210,6 +213,7 @@ func newButtonHandler(sp keyActor, log *slog.Logger, chords ...chord) *buttonHan
 		chords:     chords,
 		down:       map[string]bool{},
 		downIndex:  map[string]int{},
+		downAt:     map[string]time.Time{},
 		chordTimer: nil,
 		chordShow:  frontPanel,
 		chordGen:   atomic.Uint64{},
@@ -231,6 +235,29 @@ func isVolumeKey(action string) bool {
 //
 //nolint:revive // hw.KeySink's signature: pressed is the edge, which Handle routes on
 func (h *buttonHandler) Handle(index int, pressed bool, action string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.handle(index, pressed, action)
+
+	if pressed {
+		h.trackDown(action)
+	} else {
+		h.trackDown("")
+	}
+}
+
+// handleFrom is Handle for a key whose source the confirm log lines name (soundbarKeys).
+func (h *buttonHandler) handleFrom(index int, pressed bool, action string, attrs []any) {
+	h.mu.Lock()
+	h.confirmLog = attrs
+	h.mu.Unlock()
+
+	h.Handle(index, pressed, action)
+}
+
+//nolint:revive // Handle's signature: pressed is the edge, which handle routes on
+func (h *buttonHandler) handle(index int, pressed bool, action string) {
 	if pressed && h.confirmPressed(action) || !pressed && h.confirmReleased(action) {
 		return
 	}
@@ -250,6 +277,7 @@ func (h *buttonHandler) Handle(index int, pressed bool, action string) {
 		frontPanel.Touch()
 
 		h.downIndex[action] = index
+		h.downAt[action] = time.Now()
 		delete(h.swallow, action)
 	} else if h.swallow[action] {
 		delete(h.swallow, action)
@@ -422,12 +450,19 @@ func (h *buttonHandler) confirmPressed(action string) bool {
 
 	attrs := append([]any{"key", action}, h.confirmLog...)
 	h.log.Info("button held for a waiting request", attrs...)
+	h.confirmStart(action, gen, attrs, confirmHold)
 
-	held = &confirmHeld{
-		key: action, gen: gen, attrs: attrs, timer: nil, grace: nil, released: false, due: false, fired: false,
+	return true
+}
+
+// confirmStart makes key the one held to confirm the request of generation gen, confirming
+// it after d while the key is down. Called with confirmMu held.
+func (h *buttonHandler) confirmStart(key string, gen uint64, attrs []any, d time.Duration) {
+	held := &confirmHeld{
+		key: key, gen: gen, attrs: attrs, timer: nil, grace: nil, released: false, due: false, fired: false,
 	}
 	h.confirm = held
-	held.timer = time.AfterFunc(confirmHold, func() {
+	held.timer = time.AfterFunc(d, func() {
 		h.confirmMu.Lock()
 		defer h.confirmMu.Unlock()
 
@@ -443,8 +478,6 @@ func (h *buttonHandler) confirmPressed(action string) bool {
 
 		h.confirmFire(held)
 	})
-
-	return true
 }
 
 // confirmFire confirms the request hold held began under, with the key down. Called with
@@ -490,6 +523,118 @@ func (h *buttonHandler) confirmCancel() {
 	}
 
 	h.confirm = nil
+}
+
+// canConfirm reports whether the held key action could become a confirming hold: not
+// volume, and not a key left over from an abandoned combo.
+func (h *buttonHandler) canConfirm(action string) bool {
+	return h.down[action] && !isVolumeKey(action) && !h.swallow[action]
+}
+
+// trackDown tells the confirmer, after an edge, whether this handler has a key down that
+// could confirm. pressed is the key that edge pressed, "" when it released one. When it
+// pressed a key and a request waits already, the request began while this press was
+// handled, after confirmPressed found none waiting and before the confirmer could see the
+// key (confirm): the key becomes its hold here. Only on that press: a key that stays down
+// through other edges was the confirmer's to take when the request began, and it did or it
+// did not. Called with mu held.
+func (h *buttonHandler) trackDown(pressed string) {
+	if !h.confirms {
+		return
+	}
+
+	for action := range h.down {
+		if !h.canConfirm(action) {
+			continue
+		}
+
+		gen, start := confirmer.keyDown(h)
+		if gen != 0 && pressed != "" && h.canConfirm(pressed) {
+			h.adopt(gen, start)
+		}
+
+		return
+	}
+
+	confirmer.keyUp(h)
+}
+
+// adoptHeld is called when the request of generation gen began waiting at start: a key
+// that went down on this handler shortly before (confirmLead) becomes the hold for it.
+func (h *buttonHandler) adoptHeld(gen uint64, start time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.adopt(gen, start)
+}
+
+// adopt takes a key already down as the confirming hold for the request of generation
+// gen, which began at start. The key does nothing else from here: the store timer, the
+// Bluetooth or AUX hold it armed are dropped and its release goes to the confirmation, as
+// for a key pressed during the wait. It confirms once held confirmHold from start, not
+// from its press: the two seconds that make a hold meant run while a request is there to
+// confirm and the lamps or the display ask for it, so a key that was going to store a
+// preset still lets go in time. Any other key down that could confirm is a second key: it
+// does nothing, release included. Called with mu held.
+func (h *buttonHandler) adopt(gen uint64, start time.Time) {
+	h.confirmMu.Lock()
+	defer h.confirmMu.Unlock()
+
+	if !h.confirms || h.confirm != nil || h.chordArmed != "" || confirmer.waiting() != gen {
+		return
+	}
+
+	key := h.adoptKeys(start)
+	if key == "" {
+		return
+	}
+
+	attrs := append([]any{"key", key}, h.confirmLog...)
+	h.log.Info("button already down held for a waiting request",
+		append([]any{"down_before", start.Sub(h.downAt[key])}, attrs...)...)
+	h.confirmStart(key, gen, attrs, max(confirmHold-time.Since(start), 0))
+}
+
+// adoptKeys drops the gestures of the keys down that could confirm and went down less
+// than confirmLead before start, and returns the newest of them, the one to confirm with,
+// or "" when there is none. The others are swallowed. A key whose own hold ran just now
+// stays that press.
+func (h *buttonHandler) adoptKeys(start time.Time) string {
+	var keys []string
+
+	for action := range h.down {
+		if h.canConfirm(action) && start.Sub(h.downAt[action]) < confirmLead {
+			keys = append(keys, action)
+		}
+	}
+	// The newest press first: it is the one most likely meant for this request.
+	slices.SortFunc(keys, func(a, b string) int { return h.downAt[b].Compare(h.downAt[a]) })
+
+	key := ""
+
+	for _, action := range keys {
+		index := h.downIndex[action]
+		if timer := h.holds[index]; timer != nil {
+			if !timer.Stop() {
+				continue // its hold ran just now: it stored or switched
+			}
+
+			delete(h.holds, index)
+		}
+
+		if strings.HasPrefix(action, "PRESET_") {
+			frontPanel.PresetUp()
+		}
+
+		if key == "" {
+			key = action
+			h.down[action] = false // the release belongs to the confirmation (confirmReleased)
+		} else {
+			h.swallow[action] = true
+		}
+	}
+
+	return key
 }
 
 func (h *buttonHandler) show(text string) {

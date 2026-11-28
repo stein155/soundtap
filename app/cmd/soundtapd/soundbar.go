@@ -29,9 +29,7 @@ func newSoundbarKeys(sp keyActor, log *slog.Logger) soundbarKeys {
 // Key hands a key of the processor to the handler, with its producer for the log of a
 // confirming hold.
 func (k soundbarKeys) Key(index int, pressed bool, action string, producer uint32) {
-	handler := k.buttonHandler // the shared handler: k is a copy of its pointer
-	handler.confirmLog = []any{"producer", producer}
-	handler.Handle(index, pressed, action)
+	k.handleFrom(index, pressed, action, []any{"producer", producer})
 }
 
 // wireSoundbar hands the SoundTouch 300's soundbar processor to the web server and runs

@@ -309,6 +309,7 @@ const en = {
   noOtherSpeakers: 'No other SoundTap speakers found on this network.',
   actionRefused: '{name} refused that',
   pressToConfirm: 'Hold a button on the speaker, not volume, for two seconds to confirm',
+  pressToConfirmRemote: 'Hold a key on the remote, not volume, for two seconds to confirm',
   loading: 'Loading…',
   spUnavailableTitle: 'Spotify isn’t available',
   resetNextSteps:

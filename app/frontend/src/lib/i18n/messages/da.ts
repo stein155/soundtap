@@ -310,6 +310,8 @@ const da: Messages = {
   noOtherSpeakers: 'Ingen andre SoundTap-højttalere fundet på dette netværk.',
   actionRefused: '{name} afviste det',
   pressToConfirm: 'Hold en knap på højttaleren (ikke lydstyrke) inde i to sekunder for at bekræfte',
+  pressToConfirmRemote:
+    'Hold en knap på fjernbetjeningen (ikke lydstyrke) inde i to sekunder for at bekræfte',
   loading: 'Indlæser…',
   spUnavailableTitle: 'Spotify er ikke tilgængelig',
   resetNextSteps:

@@ -311,6 +311,8 @@ const sl: Messages = {
   noOtherSpeakers: 'V tem omrežju ni drugih zvočnikov SoundTap.',
   actionRefused: 'Zvočnik {name} je to zavrnil',
   pressToConfirm: 'Za potrditev dve sekundi držite gumb na zvočniku (ne gumba za glasnost)',
+  pressToConfirmRemote:
+    'Za potrditev dve sekundi držite gumb na daljinskem upravljalniku (ne gumba za glasnost)',
   loading: 'Nalaganje …',
   spUnavailableTitle: 'Spotify ni na voljo',
   resetNextSteps:

@@ -316,6 +316,8 @@ const hu: Messages = {
   actionRefused: '{name} ezt elutasította',
   pressToConfirm:
     'A megerősítéshez tartsa nyomva két másodpercig a hangszóró egyik gombját (nem a hangerőt)',
+  pressToConfirmRemote:
+    'A megerősítéshez tartsa nyomva két másodpercig a távirányító egyik gombját (nem a hangerőt)',
   loading: 'Betöltés…',
   spUnavailableTitle: 'A Spotify nem érhető el',
   resetNextSteps:

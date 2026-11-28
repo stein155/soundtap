@@ -32,6 +32,15 @@ var confirmTokenPath = "/run/soundtap/confirm-token"
 // holdToStore being shorter cannot store a preset on the way.
 const confirmHold = 2 * time.Second
 
+// confirmLead is how long before a request began a key may have gone down and still be
+// taken as the hold for it (buttonHandler.adopt). Hands are quicker than the speaker: on
+// the SoundTouch 300 the owner pressed the remote's key about 0.6 s before the request
+// started waiting, and that press used to go the ordinary way and store nothing, so the
+// request timed out under a key held all along. A key down longer than this has run its
+// own hold (stored a preset, picked Bluetooth, opened pairing) and stays what it was, and a
+// release the polled keypad lost cannot confirm a request with nobody at the speaker.
+const confirmLead = holdToStore
+
 // confirmPending is set while a request waits for the hold, so the lamps and the display
 // can ask for one.
 //
@@ -51,8 +60,9 @@ const confirmResultShown = 2 * time.Second
 
 // confirmWaiter is the one request that waits for the hold.
 type confirmWaiter struct {
-	gen  uint64     // which request this is; a hold confirms only the one it began under
-	done chan error // buffered: nil when held, web.ErrConfirmSuperseded when replaced
+	gen   uint64     // which request this is; a hold confirms only the one it began under
+	start time.Time  // when it began waiting; a key already down is held confirmHold from here
+	done  chan error // buffered: nil when held, web.ErrConfirmSuperseded when replaced
 }
 
 // deviceConfirm is the speaker half of the hold confirmation: a dangerous API request waits
@@ -72,6 +82,9 @@ type deviceConfirm struct {
 	show   func(text string, d time.Duration) // the ST20 display; nil elsewhere
 	prompt string                             // what the display asks for while a request waits
 	log    *slog.Logger
+	// downs are the handlers with a key down that could confirm (buttonHandler.trackDown),
+	// told when a request begins so that key can become its hold.
+	downs map[*buttonHandler]struct{}
 }
 
 // confirmer is the speaker's one confirmation lane.
@@ -86,6 +99,7 @@ var confirmer = &deviceConfirm{
 	show:   nil,
 	prompt: "",
 	log:    nil,
+	downs:  nil,
 }
 
 // rotate writes a fresh token. A failed write leaves no usable token, only the hold.
@@ -155,14 +169,24 @@ func (c *deviceConfirm) confirm(ctx context.Context, what, token string) error {
 	}
 
 	c.gen++
-	waiter := &confirmWaiter{gen: c.gen, done: make(chan error, 1)}
+	waiter := &confirmWaiter{gen: c.gen, start: time.Now(), done: make(chan error, 1)}
 	c.wait = waiter
 	c.prompt = confirmPrompt(what)
 
 	confirmPending.Store(true)
+
+	held := make([]*buttonHandler, 0, len(c.downs))
+	for handler := range c.downs {
+		held = append(held, handler)
+	}
 	c.mu.Unlock()
 	c.log.Info("waiting for a hold on the speaker", "action", what)
 	c.display(c.prompt, c.window)
+	// Outside c.mu: a handler takes its own locks and then asks c again. A key that goes
+	// down after the snapshot finds the request waiting itself (confirmPressed, trackDown).
+	for _, handler := range held {
+		handler.adoptHeld(waiter.gen, waiter.start)
+	}
 
 	timer := time.NewTimer(c.window)
 	defer timer.Stop()
@@ -233,6 +257,33 @@ func (c *deviceConfirm) waiting() uint64 {
 	}
 
 	return c.wait.gen
+}
+
+// keyDown records that handler has a key down that could confirm, and returns the request
+// that waits now, if any (gen 0 when none), and when it began.
+func (c *deviceConfirm) keyDown(handler *buttonHandler) (uint64, time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.downs == nil {
+		c.downs = map[*buttonHandler]struct{}{}
+	}
+
+	c.downs[handler] = struct{}{}
+
+	if c.wait == nil {
+		return 0, time.Time{}
+	}
+
+	return c.wait.gen, c.wait.start
+}
+
+// keyUp records that handler has no such key down any more.
+func (c *deviceConfirm) keyUp(handler *buttonHandler) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	delete(c.downs, handler)
 }
 
 // held confirms the request of generation gen, if it still waits, and reports whether it

@@ -310,6 +310,8 @@ const nb: Messages = {
   noOtherSpeakers: 'Fant ingen andre SoundTap-høyttalere på dette nettverket.',
   actionRefused: '{name} avviste det',
   pressToConfirm: 'Hold inne en knapp på høyttaleren (ikke volum) i to sekunder for å bekrefte',
+  pressToConfirmRemote:
+    'Hold inne en knapp på fjernkontrollen (ikke volum) i to sekunder for å bekrefte',
   loading: 'Laster inn …',
   spUnavailableTitle: 'Spotify er ikke tilgjengelig',
   resetNextSteps:

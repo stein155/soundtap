@@ -317,6 +317,8 @@ const nl: Messages = {
   actionRefused: '{name} weigerde dat',
   pressToConfirm:
     'Houd een knop op de luidspreker (niet volume) twee seconden ingedrukt om te bevestigen',
+  pressToConfirmRemote:
+    'Houd een knop op de afstandsbediening (niet volume) twee seconden ingedrukt om te bevestigen',
   loading: 'Laden…',
   spUnavailableTitle: 'Spotify is niet beschikbaar',
   resetNextSteps:

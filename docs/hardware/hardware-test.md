@@ -461,6 +461,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Confirmation on the speaker: volume held 5 s does not confirm, and the volume changes | open | open | open | open |
 | Confirmation on the speaker: a short press (under 2 s) of another key does not confirm and does nothing else | open | open | open | open |
 | Confirmation on the speaker: a key held 2 s confirms, and no preset plays or stores (ST300: the bar has no buttons; a remote key confirms) | open | open | open | open |
+| Confirmation on the speaker: a key (not volume) pressed about 1 s before the request starts and held through confirms 2 s after the request began, and nothing plays, stores or switches (log: `button already down held for a waiting request`, then `button confirmed a request`; no `button store`); a key held 3 s before the request does not confirm it (ST300: a remote key) | open | open | open | open |
 | Confirmation on the speaker: the IR remote does not confirm | n/a (no IR) | open | open | n/a (no buttons: the remote confirms) |
 | Confirmation on the speaker: read the `producer` soundtapd logs for a remote key held to confirm | n/a | n/a | n/a | pass 2026-11-20 (bench bar, dev STU sha256 b202cb87: Preset 1 held 2.0 s confirmed GET /api/debug, producer=2; the bar has no buttons) |
 | Confirmation on the speaker: a second request replaces the first (409 `confirm_superseded`), and a hold confirms the second | open | open | open | open |
@@ -676,7 +677,7 @@ prohibited and historical results are not silently counted as pending executable
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 
-### ST300 (21 open)
+### ST300 (22 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -704,6 +705,7 @@ prohibited and historical results are not silently counted as pending executable
 | probe upload does not hold the install lock | open |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): first find how its ROM reaches USB | open |
+| hold confirmation with the remote, five times in a row: remote key 1 down before `GET /api/debug` is sent and held about 3 s confirms every time with producer 2 in the log and no `button store: nothing storable`; the web page asks for a key on the remote while it waits | open |
 
 
 ### Previews

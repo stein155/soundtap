@@ -311,6 +311,8 @@ const tr: Messages = {
   actionRefused: '{name} bunu reddetti',
   pressToConfirm:
     'Onaylamak için hoparlördeki bir düğmeyi (ses düğmesi değil) iki saniye basılı tutun',
+  pressToConfirmRemote:
+    'Onaylamak için uzaktan kumandadaki bir düğmeyi (ses düğmesi değil) iki saniye basılı tutun',
   loading: 'Yükleniyor…',
   spUnavailableTitle: 'Spotify kullanılamıyor',
   resetNextSteps:

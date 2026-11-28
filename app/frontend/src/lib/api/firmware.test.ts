@@ -37,7 +37,7 @@ describe('uploadFirmware', () => {
   const run = async (install: boolean, signature?: string) => {
     vi.stubGlobal('XMLHttpRequest', FakeXHR);
     const seen: boolean[] = [];
-    const stop = onPressWait((waiting) => seen.push(waiting));
+    const stop = onPressWait((speakers) => seen.push(speakers.length > 0));
     const file = new File(['stu'], 'Update.stu');
     await uploadFirmware(file, { install, onProgress: vi.fn(), signature });
     stop();

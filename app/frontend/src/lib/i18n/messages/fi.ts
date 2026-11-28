@@ -314,6 +314,8 @@ const fi: Messages = {
   actionRefused: '{name} hylkäsi pyynnön',
   pressToConfirm:
     'Vahvista pitämällä kaiuttimen painiketta (ei äänenvoimakkuutta) painettuna kaksi sekuntia',
+  pressToConfirmRemote:
+    'Vahvista pitämällä kaukosäätimen painiketta (ei äänenvoimakkuutta) painettuna kaksi sekuntia',
   loading: 'Ladataan…',
   spUnavailableTitle: 'Spotify ei ole käytettävissä',
   resetNextSteps:

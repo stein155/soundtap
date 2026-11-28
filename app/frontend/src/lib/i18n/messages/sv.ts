@@ -311,6 +311,8 @@ const sv: Messages = {
   noOtherSpeakers: 'Inga andra SoundTap-högtalare hittades på det här nätverket.',
   actionRefused: '{name} avvisade det',
   pressToConfirm: 'Håll in en knapp på högtalaren (inte volym) i två sekunder för att bekräfta',
+  pressToConfirmRemote:
+    'Håll in en knapp på fjärrkontrollen (inte volym) i två sekunder för att bekräfta',
   loading: 'Läser in …',
   spUnavailableTitle: 'Spotify är inte tillgängligt',
   resetNextSteps:

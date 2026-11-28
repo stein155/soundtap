@@ -312,6 +312,8 @@ const af: Messages = {
   actionRefused: '{name} het dit geweier',
   pressToConfirm:
     'Hou ’n knoppie op die luidspreker, nie volume nie, twee sekondes in om te bevestig',
+  pressToConfirmRemote:
+    'Hou ’n knoppie op die afstandbeheer, nie volume nie, twee sekondes in om te bevestig',
   loading: 'Laai tans…',
   spUnavailableTitle: 'Spotify is nie beskikbaar nie',
   resetNextSteps:

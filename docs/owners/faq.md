@@ -389,8 +389,8 @@ otherwise. Choose another under *Settings → Language*. Translations are a good
 
 ### How do I report a bug?
 
-Open *Settings → Maintenance → Help and support → Support bundle* and press any button on the speaker when the page
-asks. The browser saves one ZIP file; attach it to an
+Open *Settings → Maintenance → Help and support → Support bundle* and hold a button on the speaker (not volume; on a
+SoundTouch 300 a key on its remote) for two seconds when the page asks. The browser saves one ZIP file; attach it to an
 [issue](https://github.com/stein155/soundtap/issues/new). Nobody has to log in to the speaker
 (release builds have no SSH), because the file holds what support would otherwise look up there:
 
@@ -451,10 +451,12 @@ device, installing an uploaded file and reading debug data
 only go ahead after someone holds a button on the speaker for two seconds within a minute. Any
 button on the speaker itself counts except volume, which keeps working while it waits; a short
 press and the remote do not count. A SoundTouch 300 has no buttons, so there you hold a key on
-its remote (not volume).
+its remote (not volume). A key you pressed just before the page asked counts too: keep holding
+it for two seconds after the request appears.
 
 While it waits, the lamps blink (the ST20 display says what the hold will do, such as *Hold a
-button to reset*) and the web page shows the same request. If another request comes in
+button to reset*) and the web page shows the same request. The SoundTouch 300's lamps show
+nothing, so there the page tells you when to hold. If another request comes in
 meanwhile, it replaces the first, and the first request's page says so. Everything else, such
 as volume, sources and presets, works without a hold.
 

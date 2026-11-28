@@ -289,6 +289,7 @@ const zhHant: Messages = {
   noOtherSpeakers: '在此網路上找不到其他 SoundTap 揚聲器。',
   actionRefused: '{name} 拒絕了該操作',
   pressToConfirm: '長按揚聲器上的按鈕（音量鍵除外）兩秒以確認',
+  pressToConfirmRemote: '長按遙控器上的按鈕（音量鍵除外）兩秒以確認',
   loading: '正在載入…',
   spUnavailableTitle: 'Spotify 無法使用',
   resetNextSteps:

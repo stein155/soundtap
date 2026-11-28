@@ -311,6 +311,7 @@ const ru: Messages = {
   noOtherSpeakers: 'В этой сети не найдено других динамиков SoundTap.',
   actionRefused: '{name}: действие отклонено',
   pressToConfirm: 'Для подтверждения удерживайте кнопку на динамике (не громкость) две секунды',
+  pressToConfirmRemote: 'Для подтверждения удерживайте кнопку на пульте (не громкость) две секунды',
   loading: 'Загрузка…',
   spUnavailableTitle: 'Spotify недоступен',
   resetNextSteps:

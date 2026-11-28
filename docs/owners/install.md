@@ -339,7 +339,8 @@ You need Bose's update file for your model, the one you saved
 
 1. Open the speaker's *Settings → Updates* page.
 2. Choose Bose's `Update.stu` on its own (it has no `.sig` file).
-3. Confirm the return to Bose, then hold a button on the speaker for two seconds when it asks.
+3. Confirm the return to Bose, then hold a button on the speaker (not volume; on a SoundTouch 300
+   a key on its remote) for two seconds when it asks.
 4. Leave it powered while it writes and restarts. It comes back with Bose's software.
 
 What to know first:

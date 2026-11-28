@@ -318,6 +318,8 @@ const el: Messages = {
   actionRefused: 'Το {name} το απέρριψε',
   pressToConfirm:
     'Κρατήστε ένα κουμπί στο ηχείο (όχι την ένταση) για δύο δευτερόλεπτα για επιβεβαίωση',
+  pressToConfirmRemote:
+    'Κρατήστε ένα κουμπί στο τηλεχειριστήριο (όχι την ένταση) για δύο δευτερόλεπτα για επιβεβαίωση',
   loading: 'Φόρτωση…',
   spUnavailableTitle: 'Το Spotify δεν είναι διαθέσιμο',
   resetNextSteps:

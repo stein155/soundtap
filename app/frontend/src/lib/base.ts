@@ -71,13 +71,23 @@ export function needsPress(method: string, url: string): boolean {
   return PRESS_ROUTES.some((re) => re.test(`${method.toUpperCase()} ${path}`));
 }
 
-let pressWaits = 0;
-const pressListeners = new Set<(waiting: boolean) => void>();
+// The speakers a request waits on for a press, one entry per request: '' is the one that
+// served the page, any other id one reached through its proxy (apiURL).
+const pressWaits: string[] = [];
+const pressListeners = new Set<(speakers: readonly string[]) => void>();
 
-// onPressWait tells fn whether a request is waiting for a key press on a speaker.
-export function onPressWait(fn: (waiting: boolean) => void): () => void {
+// pressSpeaker is the speaker a request to url goes to, as apiURL names it.
+export function pressSpeaker(url: string): string {
+  const m = /^\/api\/devices\/(?<id>[^/]+)\/api\//u.exec(url);
+  const id = m?.groups?.['id'];
+  return id === undefined ? '' : decodeURIComponent(id);
+}
+
+// onPressWait tells fn which speakers requests wait on for a key press, newest last; none
+// while nothing waits.
+export function onPressWait(fn: (speakers: readonly string[]) => void): () => void {
   pressListeners.add(fn);
-  fn(pressWaits > 0);
+  fn([...pressWaits]);
   return () => {
     pressListeners.delete(fn);
   };
@@ -91,15 +101,16 @@ export async function whilePress<T>(
   run: () => Promise<T>
 ): Promise<T> {
   if (!needsPress(method, url)) return run();
-  const notify = () => pressListeners.forEach((fn) => fn(pressWaits > 0));
+  const notify = () => pressListeners.forEach((fn) => fn([...pressWaits]));
+  const speaker = pressSpeaker(url);
   let open = true;
   const close = () => {
     if (!open) return;
     open = false;
-    pressWaits -= 1;
+    pressWaits.splice(pressWaits.lastIndexOf(speaker), 1);
     notify();
   };
-  pressWaits += 1;
+  pressWaits.push(speaker);
   notify();
   const timer = setTimeout(close, PRESS_WINDOW_MS);
   try {

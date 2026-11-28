@@ -48,6 +48,16 @@ That check prevents misrouting; it is not authentication. Signed updates are
   confirms nothing. While a request waits that key belongs to the confirmation: it does not
   play, store or switch anything. Volume keys never confirm and keep working, so the speaker can
   still be turned down.
+- **A key already down counts.** A key that went down less than `confirmLead` (1.75 s, the
+  preset store hold) before the request began is taken as its hold: the preset store, Bluetooth
+  or AUX hold it armed is dropped, its release goes to the confirmation, and it confirms once
+  held two seconds from the start of the wait, not from its press, so the two seconds run while
+  the speaker and the page ask for them. Hands are quicker than the speaker: on the ST300 the
+  owner's remote key went down about 0.6 s before the request began, took the ordinary path and
+  stored nothing, and the request timed out under a key held all along. A key down longer than
+  that has run its own hold and stays what it was, and a release the polled keypad lost cannot
+  confirm a request with nobody at the speaker. A key that is part of a counting recovery chord
+  stays the chord's.
 - **Which keys.** The ST10's and ST20's keypad and the Wireless Link's two buttons confirm. Their
   IR remote never does: a confirmation stands for someone at the speaker, and a remote works from
   the next room. The SoundTouch 300 has no buttons of its own, so the keys its soundbar processor
@@ -60,9 +70,10 @@ That check prevents misrouting; it is not authentication. Signed updates are
   fails with 403 `not_confirmed`.
 - **The speaker shows what waits.** ST10 lamps blink white, the WLA blinks amber fast, the ST20
   display asks under CONFIRM what it confirms ("Reset?", "Install?", "Change Wi-Fi?") over "Hold a
-  button". The UI says
-  "Hold a button on the speaker, not volume, for two seconds to confirm" and tells a browser
-  whose request was replaced.
+  button". The ST300 shows nothing: its lamps belong to the soundbar processor, and no frame the
+  link uses or has documented drives them for this. The UI says "Hold a button on the speaker,
+  not volume, for two seconds to confirm", for an ST300 "Hold a key on the remote, not volume, for
+  two seconds to confirm", and tells a browser whose request was replaced.
 - **Root skips the hold.** A one-shot token in `/run/soundtap/confirm-token` (mode 0600), sent as
   `X-SoundTap-Device-Token`, confirms at once and rotates on every use. It needs root on the
   speaker, so on a production image the hold is the only way.
@@ -134,7 +145,8 @@ leaving the close to BlueZ's `DiscoverableTimeout` (the controller keeps answeri
   `web.ErrConfirmSuperseded`, `web.DeviceTokenHeader`; `app/internal/web/web.go:Server.updateApp`
   asks only when a tag is named.
 - `app/cmd/soundtapd/confirm.go`: `deviceConfirm` (the lane, the token, the panel text) and
-  `confirmHold`; `app/cmd/soundtapd/buttons.go:buttonHandler.confirmPressed` times the hold;
+  `confirmHold`; `app/cmd/soundtapd/buttons.go:buttonHandler.confirmPressed` times the hold and
+  `app/cmd/soundtapd/buttons.go:buttonHandler.adopt` takes a key already down;
   `app/cmd/soundtapd/soundbar.go:newSoundbarKeys` marks the ST300's processor keys as confirming.
 - `app/internal/bluez/agent.go`: `Agent.Pair`, `Agent.tick` (the close), `bluez.PairWindow`;
   `os/overlay/etc/bluetooth/main.conf` keeps BlueZ's timeouts at 0.

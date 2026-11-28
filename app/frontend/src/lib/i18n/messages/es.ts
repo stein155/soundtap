@@ -311,6 +311,8 @@ const es: Messages = {
   actionRefused: '{name} lo ha rechazado',
   pressToConfirm:
     'Mantén pulsado un botón del altavoz (no el de volumen) durante dos segundos para confirmar',
+  pressToConfirmRemote:
+    'Mantén pulsado un botón del mando a distancia (no el de volumen) durante dos segundos para confirmar',
   loading: 'Cargando…',
   spUnavailableTitle: 'Spotify no está disponible',
   resetNextSteps:

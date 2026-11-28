@@ -311,6 +311,8 @@ const cs: Messages = {
   noOtherSpeakers: 'V této síti nebyly nalezeny žádné další reproduktory SoundTap.',
   actionRefused: 'Reproduktor {name} to odmítl',
   pressToConfirm: 'Pro potvrzení podržte na reproduktoru dvě sekundy tlačítko (ne hlasitost)',
+  pressToConfirmRemote:
+    'Pro potvrzení podržte na dálkovém ovladači dvě sekundy tlačítko (ne hlasitost)',
   loading: 'Načítání…',
   spUnavailableTitle: 'Spotify není k dispozici',
   resetNextSteps:

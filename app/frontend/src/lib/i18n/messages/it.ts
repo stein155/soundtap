@@ -317,6 +317,8 @@ const it: Messages = {
   actionRefused: '{name} ha rifiutato l’operazione',
   pressToConfirm:
     'Tieni premuto per due secondi un tasto del diffusore (non il volume) per confermare',
+  pressToConfirmRemote:
+    'Tieni premuto per due secondi un tasto del telecomando (non il volume) per confermare',
   loading: 'Caricamento…',
   spUnavailableTitle: 'Spotify non è disponibile',
   resetNextSteps:

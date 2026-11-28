@@ -315,6 +315,8 @@ const pt: Messages = {
   actionRefused: '{name} recusou a ação',
   pressToConfirm:
     'Mantenha pressionado um botão do alto-falante (não o volume) por dois segundos para confirmar',
+  pressToConfirmRemote:
+    'Mantenha pressionado um botão do controle remoto (não o volume) por dois segundos para confirmar',
   loading: 'Carregando…',
   spUnavailableTitle: 'O Spotify não está disponível',
   resetNextSteps:

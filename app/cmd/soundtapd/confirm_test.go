@@ -36,6 +36,7 @@ func testConfirmer(t *testing.T) *deviceConfirm {
 		show:   nil,
 		prompt: "",
 		log:    slog.New(slog.DiscardHandler),
+		downs:  nil,
 	}
 	conf.rotate()
 
