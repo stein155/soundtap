@@ -25,6 +25,10 @@ const (
 	// MountDir is where slot.mount mounts the written slot: a directory only root writes,
 	// so soundtapd cannot swap it for a link to somewhere else (flash.VerifyDir).
 	MountDir = Dir + "/verify-rootfs"
+	// FirmwareDir is where `soundtap-root wifi-board` links the WiLink's board configuration
+	// at boot; the init script points the kernel's firmware loader at it before it loads the
+	// WiLink driver. Root's, inside Dir: a firmware file there wins over the image's.
+	FirmwareDir = Dir + "/firmware"
 	// EnvVar names the socket in soundtapd's environment. Unset (a development run, a
 	// test, an older OS that starts soundtapd as root) soundtapd does the work itself.
 	EnvVar = "SOUNDTAP_ROOT_HELPER"

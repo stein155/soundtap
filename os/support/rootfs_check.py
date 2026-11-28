@@ -406,14 +406,16 @@ def validate_snapserver_storage(init: str) -> None:
 
 
 def validate_leftovers(root: Path) -> None:
-    """Check the recovery console is ttyS3, the only modules are the ST300's and no wifi.sh is back."""
+    """Check the recovery console is ttyS3, the only modules are the WiLink's and the ST300's, and no wifi.sh is back."""
     inittab = (root / "etc/inittab").read_text()
     if "ttyS3::respawn:" not in inittab or "ttyS0::respawn:" in inittab:
         fail("recovery console is not ttyS3")
-    st300_cpsw = {"ti_cpsw_new", "cpsw-common", "davinci_mdio", "phy-gmii-sel"}
+    # The WiLink8 driver loads after soundtap-root links the region's board configuration
+    # (ADR 0047); the ST300's CPSW switch, its MDIO bus and GMII selector (ADR 0132).
+    kept = {"wlcore", "wlcore_sdio", "wl18xx", "ti_cpsw_new", "cpsw-common", "davinci_mdio", "phy-gmii-sel"}
     for module in (root / "lib/modules").rglob("*.ko*"):
-        if module.name.split(".ko")[0] not in st300_cpsw:
-            fail(f"the image carries a kernel module other than the ST300 CPSW ones: {module.name}")
+        if module.name.split(".ko")[0] not in kept:
+            fail(f"the image carries a kernel module other than the WiLink and ST300 CPSW ones: {module.name}")
     # Wi-Fi is soundtapd's (app/internal/wifi, tested there); a wifi.sh left in the image
     # would be a second owner of wlan0.
     for gone in ("opt/soundtap/wifi.sh", "opt/soundtap/wifi-event.sh"):

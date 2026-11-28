@@ -6,8 +6,11 @@
 //
 //	soundtap-root serve                     answer soundtapd on internal/rootd's socket
 //	soundtap-root exec-soundtapd PATH ARGS  become soundtapd, with its capabilities, and run PATH
+//	soundtap-root wifi-board                link the WiLink board configuration of this
+//	                                        speaker's region under rootd.FirmwareDir (ADR 0047)
 //
-// init.d/soundtap starts both as root. Neither takes a path or a command from soundtapd.
+// init.d/soundtap runs all three as root, wifi-board once before it loads the WiLink driver.
+// None takes a path or a command from soundtapd.
 package main
 
 import (
@@ -15,11 +18,14 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/childproc"
 	"github.com/stein155/soundtap/app/internal/rootd"
+	"github.com/stein155/soundtap/app/internal/wifi"
 )
 
 // The user soundtapd runs as and the group it has besides its own: audio for the source
@@ -43,6 +49,10 @@ const (
 
 // stateDirMode lets soundtapd's group into rootd's directory and no one else.
 const stateDirMode = 0o750
+
+// printenvWait bounds one fw_printenv of wifi-board, so a wedged NAND read cannot hold the
+// boot.
+const printenvWait = 10 * time.Second
 
 func main() {
 	os.Exit(run())
@@ -68,13 +78,15 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "soundtap-root: exec-soundtapd:", err)
 
 		return exitFailed
+	case "wifi-board":
+		return wifiBoard()
 	default:
 		return usage()
 	}
 }
 
 func usage() int {
-	fmt.Fprintln(os.Stderr, "usage: soundtap-root serve | exec-soundtapd PATH [ARGS...]")
+	fmt.Fprintln(os.Stderr, "usage: soundtap-root serve | exec-soundtapd PATH [ARGS...] | wifi-board")
 
 	return exitUsage
 }
@@ -119,6 +131,30 @@ func serve() int {
 
 		return 1
 	}
+
+	return 0
+}
+
+// wifiBoard links the WiLink board configuration of this speaker's region under
+// rootd.FirmwareDir. The region is a decision, so Go makes it (ADR 0115); the init script
+// only runs this and then loads the driver. A region that does not read is DF, the image's
+// default, and still a success.
+func wifiBoard() int {
+	paths := wifi.DefaultPaths()
+
+	reg, err := wifi.BoardConfig(&paths, rootd.FirmwareDir, func(cfg string) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), printenvWait)
+		defer cancel()
+
+		return exec.CommandContext(ctx, "fw_printenv", "-c", cfg).Output()
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "soundtap-root: wifi-board:", err)
+
+		return exitFailed
+	}
+
+	fmt.Printf("soundtap-root: WiLink board configuration %s (country %s)\n", reg.Region, reg.Country)
 
 	return 0
 }

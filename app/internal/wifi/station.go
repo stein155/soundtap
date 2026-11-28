@@ -720,6 +720,7 @@ func (m *Manager) joined(ctx context.Context, sess *session, confPath string, co
 	m.tries, m.triedOthers = 0, false
 	m.problem("")
 	m.log.Info("dhcp ok", "iface", m.cfg.STA, "after_s", res.took)
+	m.logDomain(ctx)
 	m.rememberJoined(ctx, sess, confPath, conf)
 
 	if !sameFile(confPath, good) {

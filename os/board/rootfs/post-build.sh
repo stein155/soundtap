@@ -6,13 +6,15 @@ set -eu
 
 target=$1
 
-# The WiLink Wi-Fi drivers and the Bluetooth transport are built in (linux.fragment, with
-# TIInit_11.8.32.bts embedded). The only modules kept are the ST300's CPSW switch, its MDIO
-# bus and GMII selector, which its init script loads; the rest of modules_install goes.
+# The Bluetooth transport is built in (linux.fragment, with TIInit_11.8.32.bts embedded). The
+# modules kept are the WiLink8 Wi-Fi driver (wlcore, wlcore_sdio, wl18xx), which the init script
+# loads once soundtap-root has linked the region's board configuration (ADR 0047), and the
+# ST300's CPSW switch, its MDIO bus and GMII selector; the rest of modules_install goes.
 for kdir in "${target}"/lib/modules/*; do
 	[ -d "${kdir}" ] || continue
 	find "${kdir}" -name '*.ko*' ! -name 'ti_cpsw_new.ko*' ! -name 'cpsw-common.ko*' \
-		! -name 'davinci_mdio.ko*' ! -name 'phy-gmii-sel.ko*' -delete
+		! -name 'davinci_mdio.ko*' ! -name 'phy-gmii-sel.ko*' \
+		! -name 'wlcore.ko*' ! -name 'wlcore_sdio.ko*' ! -name 'wl18xx.ko*' -delete
 	find "${kdir}" -depth -type d -empty -delete
 done
 

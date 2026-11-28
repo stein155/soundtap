@@ -89,7 +89,7 @@ flowchart TB
   subgraph Speaker["Speaker (TI AM335x)"]
     subgraph User["Userland (rootfs, UBI)"]
       RD["soundtapd (Go)<br/>API · web UI · arbiter · update"]
-      ROOTD["soundtap-root (Go, root)<br/>NAND · U-Boot env · reboot"]
+      ROOTD["soundtap-root (Go, root)<br/>NAND · U-Boot env · reboot · WiLink region"]
       LS[librespot]
       SH[shairport-sync]
       SNAP[snapserver / snapclient]
@@ -489,6 +489,12 @@ flowchart LR
   the NAND contract (`app/internal/rootd`). The media daemons and bluealsa run as users of their own and get
   no capability unless they need one; soundtapd keeps none inheritable, so a child gets only
   what it is given ([ADR 0066](../decisions/0066-production-hardening.md)).
+- The WiLink8 Wi-Fi driver (`wlcore`, `wlcore_sdio`, `wl18xx`) is modules. At boot
+  `soundtap-root wifi-board` links the board configuration of the speaker's region under
+  `/run/soundtap-root/firmware`, and the init script points the firmware loader there and loads
+  the driver before it closes module loading, so the driver's one read of `wl18xx-conf.bin` finds
+  the speaker's own values ([ADR 0047](../decisions/0047-wilink8-firmware-and-conf.md),
+  [ADR 0132](../decisions/0132-modules-locked-after-boot.md)).
 - The speaker runs IPv6 next to IPv4: link-local and SLAAC addresses, temporary addresses for
   connections out; IPv4 stays its address for the API, mDNS peers, UPnP and multiroom. A production
   image filters both in one nftables `inet` table that answers only the speaker's own subnets and

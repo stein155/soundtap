@@ -47,8 +47,14 @@ once its name is published; `/etc/init.d/soundtap` starts no Wi-Fi script.
 - **One transition at a time.** A request (new credentials, the setup chord, a factory reset)
   cancels the transition that runs and starts from a clean slate; the lock directory is gone.
 - **Regulatory.** Country and region from the manufacturing data, overridden by
-  `country_code`/`region_code` in the U-Boot environment, as before; the WiLink board
-  configuration's region link and `iw reg` are set by the manager.
+  `country_code`/`region_code` in the U-Boot environment, as before; the manager sets the country
+  with `iw reg set`. That is a request: once joined, cfg80211 takes the access point's country
+  element instead (`wlcore` does not ignore it) and returns to the requested country when the link
+  drops; the manager logs the domain in force after each join. The setup AP keeps the speaker's
+  own country. The country is not taken from the browser's timezone or another household
+  setting: none names a country, and a timezone is no regulatory fact. The WiLink board
+  configuration's region is linked at boot, before the driver loads, by `soundtap-root wifi-board`
+  ([ADR 0047](0047-wilink8-firmware-and-conf.md)).
 - **The clock.** After a join the manager runs `/etc/init.d/soundtap sync-clock`; clock.sh stays
   in shell ([ADR 0125](0125-time-sources-and-clock-gating.md)).
 - **On-box files keep their format** ([ADR 0120](0120-on-box-state-migrates.md)): `wifi.conf`,

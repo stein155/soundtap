@@ -4,10 +4,12 @@
 package wifi
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -102,14 +104,156 @@ func TestTheEnvironmentOverridesManufacturingData(t *testing.T) {
 	if exists(filepath.Join(bench.p.State, "fw_env.config")) {
 		t.Fatal("fw_env.config left behind")
 	}
+	// The board configuration was linked at boot, before the driver loaded: soundtapd
+	// links nothing.
+	if exists(filepath.Join(bench.p.State, "firmware")) {
+		t.Fatal("soundtapd linked a board configuration")
+	}
+}
 
-	link, err := os.Readlink(filepath.Join(bench.p.State, "firmware", "ti-connectivity", "wl18xx-conf.bin"))
-	if err != nil || link != "/lib/firmware/ti-connectivity/wl18xx-conf.binJP" {
-		t.Fatalf("board configuration link = %q, %v", link, err)
+// boardPaths is a speaker tree under dir whose /proc/mtd has the environment, the
+// manufacturing data (page) and NAND.U-Boot.
+func boardPaths(t *testing.T, dir string, page []byte) Paths {
+	t.Helper()
+
+	paths := DefaultPaths()
+	paths.ProcMTD, paths.Dev, paths.State = filepath.Join(dir, "mtd"), dir, filepath.Join(dir, "unused")
+	mtd := "dev:    size   erasesize  name\n" + ubootPart + "mtd5: 00020000 00020000 \"NAND.U-Boot-Env\"\n" +
+		"mtd12: 00100000 00020000 \"NAND.Manufacturing-Data\"\n"
+
+	err := os.WriteFile(paths.ProcMTD, []byte(mtd), 0o644)
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if got := bench.read(bench.p.FirmwareParam); got != filepath.Join(bench.p.State, "firmware")+"\n" {
-		t.Fatalf("firmware path = %q", got)
+	err = os.WriteFile(filepath.Join(dir, "mtd12"), page, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return paths
+}
+
+// BoardConfig, soundtap-root's boot step, links the region's board configuration in the
+// directory it is given, reads the environment through a config file written there and
+// leaves none behind; the environment's region_code wins over the manufacturing data.
+func TestBoardConfigLinksTheRegionsFile(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		page   []byte
+		env    string
+		region string
+	}{
+		"manufacturing data":       {mfg(2, "GB", "US"), "", "US"},
+		"environment override":     {mfg(2, "NL", "US"), "country_code=JP\nregion_code=JP\n", "JP"},
+		"no region: DF":            {mfg(1, "GB", ""), "", "DF"},
+		"unknown region: DF":       {mfg(2, "GB", "EU"), "", "DF"},
+		"nothing reads: DF and 00": {nil, "", "DF"},
+	} {
+		dir := t.TempDir()
+		paths := boardPaths(t, dir, test.page)
+		fwDir := filepath.Join(dir, "root", "firmware")
+
+		var configs []string
+
+		reg, err := BoardConfig(&paths, fwDir, func(cfg string) ([]byte, error) {
+			configs = append(configs, cfg)
+
+			if test.env == "" {
+				return nil, os.ErrInvalid
+			}
+
+			return []byte(test.env), nil
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+
+		if reg.Region != test.region {
+			t.Errorf("%s: region %q, want %q", name, reg.Region, test.region)
+		}
+
+		link, err := os.Readlink(filepath.Join(fwDir, "ti-connectivity", "wl18xx-conf.bin"))
+		if err != nil || link != "/lib/firmware/ti-connectivity/wl18xx-conf.bin"+test.region {
+			t.Errorf("%s: link %q, %v", name, link, err)
+		}
+
+		if len(configs) == 0 || filepath.Dir(configs[0]) != fwDir || exists(configs[0]) {
+			t.Errorf("%s: fw_env.config %q not in %s or left behind", name, configs, fwDir)
+		}
+
+		if exists(paths.State) {
+			t.Errorf("%s: wrote into soundtapd's state directory", name)
+		}
+	}
+}
+
+// A second run, as after a restart of the step, replaces the link.
+func TestBoardConfigReplacesAnOldLink(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	paths := boardPaths(t, dir, mfg(2, "US", "US"))
+	fwDir := filepath.Join(dir, "firmware")
+	noEnv := func(string) ([]byte, error) { return nil, os.ErrInvalid }
+
+	err := linkBoardConfig(fwDir, paths.Firmware, "JP")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = BoardConfig(&paths, fwDir, noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	link, _ := os.Readlink(filepath.Join(fwDir, "ti-connectivity", "wl18xx-conf.bin"))
+	if link != "/lib/firmware/ti-connectivity/wl18xx-conf.binUS" {
+		t.Fatalf("link %q", link)
+	}
+}
+
+// `iw reg get`'s global country, not a phy's own section.
+func TestGlobalCountry(t *testing.T) {
+	t.Parallel()
+
+	for out, want := range map[string]string{
+		"global\ncountry NL: DFS-ETSI\n\t(2400 - 2483 @ 40), (N/A, 20), (N/A)\n": "NL",
+		"global\ncountry 00: DFS-UNSET\n":                                        "00",
+		"global\nphy#0\ncountry GB: DFS-ETSI\n":                                  "",
+		"":                                                                       "",
+		"country X: DFS-ETSI\n":                                                  "",
+	} {
+		if got := globalCountry(out); got != want {
+			t.Errorf("%q: %q, want %q", out, got, want)
+		}
+	}
+}
+
+// After a join the log says which domain is in force: the access point's country element
+// replaces the requested country.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestTheLogNamesTheDomainAfterTheJoin(t *testing.T) {
+	bench, _ := regRig(t, mfg(2, "GB", "DF"), "", ubootPart)
+
+	logs := &lockedWriter{w: &strings.Builder{}, mu: sync.Mutex{}}
+	bench.m.log = slog.New(slog.NewTextHandler(logs, nil))
+	bench.sys.regGet = "global\ncountry NL: DFS-ETSI\n\t(2400 - 2483 @ 40), (N/A, 20), (N/A)\n"
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+	bench.stop()
+
+	if !bench.sys.called("iw reg set GB") {
+		t.Fatalf("calls = %q", bench.sys.Calls())
+	}
+
+	want := `msg="regulatory domain after the join" country=NL requested=GB from_access_point=true`
+	if !strings.Contains(logs.String(), want) {
+		t.Fatalf("log:\n%s", logs.String())
 	}
 }
 

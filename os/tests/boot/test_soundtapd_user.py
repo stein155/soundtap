@@ -64,7 +64,6 @@ class GrantSoundtapd(unittest.TestCase):
         self.node(sysfs / "class/gpio/export")
         self.node(sysfs / "class/gpio/gpio72/value")
         self.node(sysfs / "class/gpio/gpio72/direction")
-        self.node(sysfs / "module/firmware_class/parameters/path")
         os.mkfifo(init.run_dir / "snapcast.pcm")
         os.mkfifo(init.run_dir / "log.fifo")
         init.run("SOUNDTAPD_USER=soundtapd\ngrant_soundtapd")
@@ -97,7 +96,6 @@ class GrantSoundtapd(unittest.TestCase):
                          "the tap went to soundtapd: init's exec 6<> of it then fails and ends the boot")
         self.assertIn(f"chown spotify:audio {init.run_dir}/spotify", calls)
         self.assertIn(f"chmod 2770 {init.run_dir}/snapserver", calls)
-        self.assertEqual((sysfs / "module/firmware_class/parameters/path").read_text(), f"{init.run_dir}/firmware\n")
         self.assertFalse(init.log.exists() and "ERROR" in init.log.read_text(), init.log.exists() and init.log.read_text())
 
     def test_a_link_in_place_of_a_shared_file_is_not_followed(self) -> None:

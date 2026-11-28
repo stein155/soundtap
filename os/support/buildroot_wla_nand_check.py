@@ -118,13 +118,15 @@ def check_rootfs_contract() -> None:
         beb = re.search(r"CONFIG_MTD_UBI_BEB_LIMIT=(\d+)", fragment)
         if int(beb.group(1) if beb else DEFAULT_BEB_LIMIT) != NAND_GEOMETRY["beb_limit_per_1024"]:
             fail(f"{profile} UBI bad-PEB reserve differs from nand-geometry.json")
-    # The WiLink drivers are built in; the only modules are the ST300 CPSW ones.
+    # The WiLink drivers are modules, loaded once the region's board configuration is linked
+    # (ADR 0047); post-build keeps them and the ST300's CPSW ones and drops the rest.
     fragment = (ROOT / "os/board/image/linux.fragment").read_text()
-    for symbol in ("CONFIG_WLCORE=y", "CONFIG_WLCORE_SDIO=y", "CONFIG_WL18XX=y"):
+    for symbol in ("CONFIG_WLCORE=m", "CONFIG_WLCORE_SDIO=m", "CONFIG_WL18XX=m"):
         if symbol not in fragment:
             fail(f"kernel fragment is missing {symbol}")
-    if "! -name 'ti_cpsw_new.ko*'" not in post_build:
-        fail("post-build does not drop the kernel modules the image does not use")
+    dropped = [m for m in ("ti_cpsw_new", "wlcore", "wlcore_sdio", "wl18xx") if f"! -name '{m}.ko*'" not in post_build]
+    if dropped:
+        fail(f"post-build does not keep exactly the modules the image uses: it drops {dropped}")
     if "binky_sm2.dtb" not in post_build:
         fail("post-build does not install the WLA device tree for U-Boot")
     if "uImage-binky" not in (ROOT / "os/board/image/post-build.sh").read_text():

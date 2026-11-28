@@ -21,7 +21,10 @@ import (
 //
 // Both come from this speaker's own Manufacturing-Data, which stock's U-Boot passed on as
 // country= and region=; country_code and region_code in the U-Boot environment override it,
-// as on stock. Our kernel command line carries no country of its own. Two layouts are known:
+// as on stock. The country= and region= words of our own boot recipes are a fixed GB that
+// nothing reads (app/internal/flash/recipes.go): the kernel ignores them and so does this
+// package. Once joined, cfg80211 takes the access point's country element over the country
+// set here (wlcore does not ignore it), and goes back to this one when the link drops. Two layouts are known:
 // version 2 (ST10, Wireless Link, ST300) holds the country at 0x150 and the region at 0x340;
 // version 1 (ST20) holds the country at 0x1c and no region. Neither, and no override: the
 // world domain 00, and the DF board configuration.
@@ -217,38 +220,44 @@ func readEnv(paths *Paths, parts map[string]flash.Partition, printenv func(cfg s
 	return nil
 }
 
-// linkBoardConfig points the WiLink's wl18xx-conf.bin at the region's file. / is read-only,
-// so the link lives under the state directory and the kernel's firmware loader is told to
-// look there first; every other file it asks for is not there and comes from /lib/firmware
-// as before. The image's own wl18xx-conf.bin is DF.
-func linkBoardConfig(paths *Paths, region string) error {
-	dir := filepath.Join(paths.State, "firmware", "ti-connectivity")
-
+// BoardConfig links the WiLink board configuration of this speaker's region (manufacturing
+// data, then region_code in the U-Boot environment) as dir/ti-connectivity/wl18xx-conf.bin,
+// and returns what it read. soundtap-root runs it once at boot, as root, before the init
+// script points the kernel's firmware loader at dir and loads the WiLink driver, so the
+// driver's one read of wl18xx-conf.bin, at probe, finds the region's file (ADR 0047). dir is
+// root's: a file there wins over the image's, so soundtapd must not be able to write it.
+// printenv runs fw_printenv with the config file it is given, which is written into dir.
+func BoardConfig(paths *Paths, dir string, printenv func(cfg string) ([]byte, error)) (Regulatory, error) {
 	err := os.MkdirAll(dir, publicDirMode)
+	if err != nil {
+		return normalise("", ""), fmt.Errorf("board configuration directory: %w", err)
+	}
+
+	in := *paths
+	in.State = dir
+	reg, _, _ := readRegulatory(&in, printenv)
+
+	return reg, linkBoardConfig(dir, paths.Firmware, reg.Region)
+}
+
+// linkBoardConfig points dir/ti-connectivity/wl18xx-conf.bin at the image's file for
+// region. / is read-only, so the link lives under dir; every other file the driver asks for
+// is not there and comes from /lib/firmware. The image's own wl18xx-conf.bin is DF.
+func linkBoardConfig(dir, firmware, region string) error {
+	sub := filepath.Join(dir, "ti-connectivity")
+
+	err := os.MkdirAll(sub, publicDirMode)
 	if err != nil {
 		return fmt.Errorf("board configuration directory: %w", err)
 	}
 
-	link := filepath.Join(dir, "wl18xx-conf.bin")
+	link := filepath.Join(sub, "wl18xx-conf.bin")
 
 	_ = os.Remove(link)
 
-	err = os.Symlink(filepath.Join(paths.Firmware, "wl18xx-conf.bin"+region), link)
+	err = os.Symlink(filepath.Join(firmware, "wl18xx-conf.bin"+region), link)
 	if err != nil {
 		return fmt.Errorf("board configuration link: %w", err)
-	}
-	// init.d/soundtap sets the parameter at boot, since soundtapd's user may not write it
-	// (ADR 0066); written here only when it says something else, as a root run does.
-	want := filepath.Join(paths.State, "firmware")
-
-	cur, err := os.ReadFile(paths.FirmwareParam)
-	if err == nil && strings.TrimSpace(string(cur)) == want {
-		return nil
-	}
-
-	err = os.WriteFile(paths.FirmwareParam, []byte(want+"\n"), publicFileMode)
-	if err != nil {
-		return fmt.Errorf("firmware search path: %w", err)
 	}
 
 	return nil
@@ -285,7 +294,9 @@ func (m *Manager) setCountry(ctx context.Context) {
 		return
 	}
 
-	m.log.Info("regulatory country", "country", country)
+	// A request, not the domain in force: after a join cfg80211 takes the access point's
+	// country element instead (logDomain says which).
+	m.log.Info("regulatory country requested", "country", country)
 }
 
 // setSetupCountry is setCountry for a Wireless Link that has only its setup AP to open: it
@@ -314,4 +325,40 @@ func (m *Manager) reloadRegulatory(ctx context.Context) {
 	if err != nil {
 		m.log.Warn("regulatory.db reload failed; the country setting may not apply", "err", err)
 	}
+}
+
+// logDomain logs the regulatory domain in force after a join: the access point's country
+// when it sends one (cfg80211 takes its country element over the requested one), else the
+// requested one. Only the log: nothing here changes the domain.
+func (m *Manager) logDomain(ctx context.Context) {
+	out, err := m.runCmd(ctx, "iw", "reg", "get")
+	if err != nil {
+		return
+	}
+
+	country := globalCountry(string(out))
+	if country == "" {
+		return
+	}
+
+	m.log.Info("regulatory domain after the join", "country", country, "requested", m.reg.Country,
+		"from_access_point", country != m.reg.Country)
+}
+
+// globalCountry is the country of `iw reg get`'s global section ("country NL: DFS-ETSI"),
+// "" when there is none.
+func globalCountry(out string) string {
+	for line := range strings.Lines(out) {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "phy#") {
+			break
+		}
+
+		if rest, ok := strings.CutPrefix(line, "country "); ok && len(rest) > countryCodeChars &&
+			rest[countryCodeChars] == ':' {
+			return rest[:countryCodeChars]
+		}
+	}
+
+	return ""
 }

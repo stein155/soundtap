@@ -1304,7 +1304,7 @@ grant 0660 "${DEV_DIR}"/watchdog "${DEV_DIR}"/watchdog0 "${DEV_DIR}"/lirc0 "${DE
 # calibration. A write needs soundtap-root.
 grant 0640 "${DEV_DIR}"/mtd[0-9]*
 # sysfs: the lamps, GPIO export (the lines' attributes are handed over by soundtap-root,
-# or below for those init exported), pstore's records, the firmware search path.
+# or below for those init exported), pstore's records.
 grant 0664 "${SYS_DIR}"/class/leds/*/brightness "${SYS_DIR}"/class/leds/*/trigger
 grant 0220 "${SYS_DIR}"/class/gpio/export "${SYS_DIR}"/class/gpio/unexport
 for line in "${SYS_DIR}"/class/gpio/gpio[0-9]*; do
@@ -1314,8 +1314,6 @@ for line in "${SYS_DIR}"/class/gpio/gpio[0-9]*; do
 	done
 done
 [ ! -d "${SYS_DIR}/fs/pstore" ] || { chgrp -R soundtapd "${SYS_DIR}/fs/pstore" && chmod -R g+rwX "${SYS_DIR}/fs/pstore"; } || log "WARNING: pstore records stay root's"
-# The Wi-Fi manager links the region's wl18xx-conf.bin here; root sets where the loader looks.
-echo "${RUN_DIR}/firmware" >"${SYS_DIR}/module/firmware_class/parameters/path" 2>/dev/null || true  # no firmware loader parameter: the image's default stays
 migrate_nv_owner
 }
 
@@ -1458,12 +1456,34 @@ elif ifconfig eth0 up 2>/dev/null && udhcpc -i eth0 -b -O ntpsrv -x "hostname:$(
 fi
 }
 
+load_wifi_driver() {
+# --- WiLink8 Wi-Fi driver (ADR 0047) -------------------------------------------
+# wlcore, wlcore_sdio and wl18xx are modules so the driver probes once / is mounted: it reads
+# wl18xx-conf.bin once, at probe, and built in it found none and ran TI's defaults. First
+# soundtap-root links the board configuration of this speaker's region (the region is a
+# decision, made in Go: ADR 0115) under a directory only root writes, the firmware loader is
+# pointed there, then the driver loads. Only where the WiLink's SDIO function is (TI
+# 0x0097:0x4076: ST10, WLA, ST300); the ST20's radio is its BCO. Before lock_modules.
+[ "${MAINLINE}" = 1 ] || return 0
+wilink=0
+for f in "${SYS_DIR}"/bus/sdio/devices/*; do
+	[ "$(cat "${f}/vendor" 2>/dev/null || true)" = 0x0097 ] && [ "$(cat "${f}/device" 2>/dev/null || true)" = 0x4076 ] && wilink=1  # not an SDIO function: skipped
+done
+[ "${wilink}" = 1 ] || return 0
+"${ROOT_HELPER}" wifi-board >>"${LOG}" 2>&1 || log "WARNING: no region board configuration linked; the image's DF one loads"
+echo "${ROOT_RUN_DIR}/firmware" >"${SYS_DIR}/module/firmware_class/parameters/path" 2>>"${LOG}" || log "WARNING: firmware loader path not set; the image's DF board configuration loads"
+for m in wl18xx wlcore_sdio; do
+	{ modprobe "${m}" 2>>"${LOG}" && log "loaded ${m}"; } || log "ERROR: ${m} did not load, no Wi-Fi"
+done
+bootmark "WiLink driver loaded"
+}
+
 lock_modules() {
 # --- kernel modules: none after this point (ADR 0048) --------------------------
 # The kernel checks no module signature: its build would make a new key every time, and
 # no two builds would be the same (ADR 0011). What keeps a module from outside the image
-# out is that loading ends here, once start_wired has the ST300's CPSW modules in; every
-# modprobe of a mainline boot belongs before this step. One way, until the next boot.
+# out is that loading ends here, once start_wired has the ST300's CPSW modules in and
+# load_wifi_driver the WiLink driver; every modprobe of a mainline boot belongs before this step. One way, until the next boot.
 if [ "${MAINLINE}" = 1 ]; then
 	if echo 1 >"${PROC_DIR}/sys/kernel/modules_disabled" 2>>"${LOG}"; then
 		log "module loading closed"
@@ -1593,6 +1613,7 @@ main() {
 	bootmark "soundtapd's devices and state handed over"
 	set_hostname
 	start_wired
+	load_wifi_driver
 	lock_modules
 	start_wifi
 	bootmark "network started"

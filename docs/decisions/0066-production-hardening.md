@@ -24,8 +24,9 @@ Every kernel command line mounts the root UBIFS `ro`, and the init script never 
 Files the boot generates go to `/run/soundtap`: the image ships `/etc/asound.conf` as a link to
 `/run/soundtap/asound.conf`, and snapserver reads its configuration from there. `/var/lib/bluetooth`
 is a link to `/mnt/nv/bluetooth` made at image build time. The regional wl18xx configuration is
-picked by a link under `/run/soundtap/firmware`, which the kernel's firmware loader searches
-first; the image's own `wl18xx-conf.bin` stays a valid default.
+picked by a link under `/run/soundtap-root/firmware`, root's, which the kernel's firmware loader
+searches first ([ADR 0047](0047-wilink8-firmware-and-conf.md)); the image's own `wl18xx-conf.bin`
+stays a valid default.
 
 ### A production image filters inbound traffic, default deny
 
@@ -107,7 +108,7 @@ What soundtapd did as root, and where it went:
 | | `/run`, `/run/soundtap`, `/mnt/nv` | root's, group `soundtapd`, 1775: soundtapd adds its own entries (pid files, wpa_supplicant's and hostapd's control directories, `wifi.conf*`) and cannot touch root's. `ntp-servers`, `lan-net.{eth0,wlan0,wlan1}`, `/tmp/resolv.conf` and libubootenv's lock are root's and group-writable, since root's and soundtapd's DHCP both write them; `lan-allow.sh` empties its state instead of removing it |
 | | `/mnt/nv/soundtap` (except init's boot logs), and `/run/audio-bin/app`, where soundtapd runs and `/api/soundtapd` swaps it, off root's PATH | soundtapd's |
 | | `/mnt/nv/spotify`, `/run/soundtap/spotify` (librespot's), `/run/soundtap/snapserver` (snapcast:soundtapd 2770, so soundtapd seeds and keeps `server.json`) | made and handed over by init; soundtapd no longer chowns |
-| | the firmware loader's search path | init sets it to `/run/soundtap/firmware`; soundtapd writes it only when it says something else |
+| | the firmware loader's search path and the WiLink's regional board configuration | init sets the path to `/run/soundtap-root/firmware`, where `soundtap-root wifi-board` links the region's file at boot ([ADR 0047](0047-wilink8-firmware-and-conf.md)); soundtapd writes neither |
 | (b) capabilities soundtapd keeps | `CAP_NET_BIND_SERVICE` | :80 |
 | | `CAP_NET_ADMIN`, `CAP_NET_RAW`, `CAP_NET_BIND_SERVICE` | raised for its network tools only (`childproc.NetTool`): ip, iw, ifconfig, wpa_supplicant, hostapd, udhcpc, udhcpd, dnsd, nft, ping, `lan-allow.sh`; nqptp keeps `CAP_NET_BIND_SERVICE` as before |
 | | `CAP_SETUID`, `CAP_SETGID`, `CAP_KILL` | starting the media daemons and ffmpeg as their users (`childproc.RunAs`) and stopping them |
@@ -177,8 +178,10 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
 ## Consequences
 
 - Anything that writes under `/` at boot fails and shows in the log instead of changing the image.
-  Any firmware file placed under `/run/soundtap/firmware` wins over the image's; soundtapd's
-  Wi-Fi manager links the region's wl18xx configuration there, and init points the loader at it.
+  Any firmware file placed under `/run/soundtap-root/firmware` wins over the image's; only root
+  writes there: `soundtap-root wifi-board` links the region's wl18xx configuration at boot, and
+  init points the loader at it before it loads the WiLink driver
+  ([ADR 0047](0047-wilink8-firmware-and-conf.md)).
 - Anything new that listens on a fixed port needs a line in `firewall.nft`, or it works in alpha
   and not in production. Anything that gives an interface an address another way must call
   `lan-allow.sh`; a new interface that serves the LAN over IPv6 goes into `lanfilter`'s list.

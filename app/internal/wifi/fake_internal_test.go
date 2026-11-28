@@ -284,6 +284,8 @@ type fakeSys struct {
 	busy int
 	// powerSave is what `iw dev wlan0 get power_save` prints ("": off, as a set to off leaves it)
 	powerSave string
+	// regGet is what `iw reg get` prints
+	regGet string
 }
 
 func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
@@ -294,7 +296,7 @@ func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
 		sup: nil, where: map[string]string{}, sec: map[string]string{}, scan: nil, dhcp: false, noIP: false,
 		apMode: true, fail: map[string]bool{}, iwScan: "", station: "", keys: map[string]string{}, env: "",
 		servers: map[int]*wpactrltest.Server{}, exits: map[int]chan struct{}{}, refuse: nil, badConf: "", busy: 0,
-		powerSave: "",
+		powerSave: "", regGet: "",
 	}
 }
 
@@ -357,6 +359,11 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 		}
 
 		return []byte("Wiphy phy0\n\tSupported interface modes:\n\t\t * managed\n"), nil
+	case line == "iw reg get":
+		s.mu.Lock()
+		defer s.mu.Unlock()
+
+		return []byte(s.regGet), nil
 	case strings.HasSuffix(line, "get power_save"):
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -614,8 +621,8 @@ func newRig(t *testing.T, variant string) *rig {
 		CtrlDir: filepath.Join(dir, "c"), ScanCache: filepath.Join(dir, "scan"),
 		SysNet: filepath.Join(dir, "net"), SysPhy: filepath.Join(dir, "phy"),
 		ProcMTD: filepath.Join(dir, "mtd"), Dev: filepath.Join(dir, "dev"), Cmdline: filepath.Join(dir, "cmdline"),
-		Firmware: "/lib/firmware/ti-connectivity", FirmwareParam: filepath.Join(dir, "fwpath"),
-		BootLog: filepath.Join(dir, "nv", "soundtap-boot.log"), LanAllow: "lan-allow",
+		Firmware: "/lib/firmware/ti-connectivity",
+		BootLog:  filepath.Join(dir, "nv", "soundtap-boot.log"), LanAllow: "lan-allow",
 		IPv6Conf: filepath.Join(dir, "ipv6"),
 	}
 	for _, d := range []string{

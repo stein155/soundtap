@@ -13,13 +13,15 @@ class WlaWiLinkTests(unittest.TestCase):
     """The WLA's WiLink device tree, firmware and NAND write permissions."""
 
     def test_wla_delays_sdio_wifi_until_rootfs_has_firmware(self) -> None:
-        """The WL1835 is built in on SDIO and its firmware and configuration are in the image."""
+        """The WL1835 is on SDIO, its driver loads from init by modprobe, and its firmware and configuration are in the image."""
         dts = (ROOT / "os/board/common/dts/ti/omap/am335x-soundtap-wla.dts").read_text()
         wla_defconfig = (ROOT / "os/configs/soundtap_defconfig").read_text()
 
         init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
-        # Built in: the image carries no modules and init loads none.
+        # Modules, loaded by name once the region's board configuration is linked (ADR 0047):
+        # never insmod by path.
         self.assertNotIn("insmod", init)
+        self.assertIn('"${ROOT_HELPER}" wifi-board', init)
         for text in (
             "vmmc-supply = <&wlan_en_reg>;", "bus-width = <4>;", "non-removable;",
             "sdhci-caps-mask = <0 0x00580000>;", 'compatible = "ti,wl1835";',

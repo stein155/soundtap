@@ -44,41 +44,39 @@ type Sys interface {
 
 // Paths is where the manager reads and writes. A test points them into a temp tree.
 type Paths struct {
-	State         string // /run/soundtap: the markers soundtapd's other parts and the boot read
-	Pid           string // /run: the daemons' pid files
-	Tmp           string // /tmp: hostapd.conf (docs/hardware/hardware-test.md reads it), udhcpd.conf, dnsd.conf
-	CtrlDir       string // wpa_supplicant's ctrl_interface
-	ScanCache     string // the setup AP's scan, for the setup page
-	SysNet        string // /sys/class/net
-	SysPhy        string // /sys/class/ieee80211
-	ProcMTD       string
-	Dev           string
-	Cmdline       string
-	Firmware      string // /lib/firmware/ti-connectivity
-	FirmwareParam string // the kernel firmware loader's search path parameter
-	BootLog       string // the boot trace on /mnt/nv
-	LanAllow      string // the production filter's subnet helper
-	IPv6Conf      string // /proc/sys/net/ipv6/conf: the setup AP takes no router advertisements
+	State     string // /run/soundtap: the markers soundtapd's other parts and the boot read
+	Pid       string // /run: the daemons' pid files
+	Tmp       string // /tmp: hostapd.conf (docs/hardware/hardware-test.md reads it), udhcpd.conf, dnsd.conf
+	CtrlDir   string // wpa_supplicant's ctrl_interface
+	ScanCache string // the setup AP's scan, for the setup page
+	SysNet    string // /sys/class/net
+	SysPhy    string // /sys/class/ieee80211
+	ProcMTD   string
+	Dev       string
+	Cmdline   string
+	Firmware  string // /lib/firmware/ti-connectivity
+	BootLog   string // the boot trace on /mnt/nv
+	LanAllow  string // the production filter's subnet helper
+	IPv6Conf  string // /proc/sys/net/ipv6/conf: the setup AP takes no router advertisements
 }
 
 // DefaultPaths are the speaker's.
 func DefaultPaths() Paths {
 	return Paths{
-		State:         "/run/soundtap",
-		Pid:           "/run",
-		Tmp:           "/tmp",
-		CtrlDir:       "/var/run/wpa_supplicant",
-		ScanCache:     "/run/soundtap-wifi-scan",
-		SysNet:        "/sys/class/net",
-		SysPhy:        "/sys/class/ieee80211",
-		ProcMTD:       "/proc/mtd",
-		Dev:           "/dev",
-		Cmdline:       "/proc/cmdline",
-		Firmware:      "/lib/firmware/ti-connectivity",
-		FirmwareParam: "/sys/module/firmware_class/parameters/path",
-		BootLog:       "/mnt/nv/soundtap-boot.log",
-		LanAllow:      "/opt/soundtap/lan-allow.sh",
-		IPv6Conf:      "/proc/sys/net/ipv6/conf",
+		State:     "/run/soundtap",
+		Pid:       "/run",
+		Tmp:       "/tmp",
+		CtrlDir:   "/var/run/wpa_supplicant",
+		ScanCache: "/run/soundtap-wifi-scan",
+		SysNet:    "/sys/class/net",
+		SysPhy:    "/sys/class/ieee80211",
+		ProcMTD:   "/proc/mtd",
+		Dev:       "/dev",
+		Cmdline:   "/proc/cmdline",
+		Firmware:  "/lib/firmware/ti-connectivity",
+		BootLog:   "/mnt/nv/soundtap-boot.log",
+		LanAllow:  "/opt/soundtap/lan-allow.sh",
+		IPv6Conf:  "/proc/sys/net/ipv6/conf",
 	}
 }
 
@@ -431,8 +429,8 @@ func (m *Manager) adopt(ctx context.Context) adoption {
 	return adoptNone
 }
 
-// ensureRegulatory reads the country and region once and links the WiLink's board
-// configuration for the region.
+// ensureRegulatory reads the country and region once. The WiLink's board configuration for
+// the region was linked at boot, before its driver loaded (BoardConfig).
 func (m *Manager) ensureRegulatory(ctx context.Context) {
 	if m.regDone {
 		return
@@ -447,11 +445,6 @@ func (m *Manager) ensureRegulatory(ctx context.Context) {
 	m.reg = reg
 	m.log.Info("regulatory domain from manufacturing data or environment",
 		"country", reg.Country, "region", reg.Region, "read_country", country, "read_region", region)
-
-	err := linkBoardConfig(&m.cfg.Paths, reg.Region)
-	if err != nil {
-		m.log.Warn("WiLink board configuration left at DF", "err", err)
-	}
 }
 
 // readConf reads wifi.conf, or the image's baked one when there is none, and reports

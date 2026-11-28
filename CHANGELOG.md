@@ -10,6 +10,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Fixed
+
+- **SoundTouch 10, Wireless Link adapter and SoundTouch 300: the Wi-Fi radio runs with the
+  speaker's own settings again**, the antenna and transmit power values Bose's software used for
+  your region, instead of the radio chip's generic defaults.
+
 ## [app-v0.1.0-alpha.9] - 2026-11-28
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under

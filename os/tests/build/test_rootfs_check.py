@@ -499,6 +499,14 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             write(root / "lib/modules/6.12/kernel/drivers/phy/ti/phy-gmii-sel.ko")
             check.validate(root)
 
+    def test_accepts_the_wilink_modules(self) -> None:
+        """The WiLink8 driver's modules are accepted (ADR 0047)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fixture(tmp)
+            for name in ("wlcore/wlcore.ko", "wlcore/wlcore_sdio.ko", "wl18xx/wl18xx.ko"):
+                write(root / f"lib/modules/6.12/kernel/drivers/net/wireless/ti/{name}")
+            check.validate(root)
+
     def test_rejects_a_rootfs_without_ssh(self) -> None:
         """An alpha image without dropbear is refused."""
         with tempfile.TemporaryDirectory() as tmp:
