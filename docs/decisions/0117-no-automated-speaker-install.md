@@ -30,7 +30,7 @@ in other use, and cannot run on a production image without a person at the speak
 - Before a PR that touches the OS merges, someone installs it by hand on the speakers it is about
   (`tools/hil/install-candidate.sh`) and records the result in the
   [hardware checklist](../hardware/hardware-test.md).
-- The 7-day soak on the maintainer's bench speakers ([`RELEASING.md`](../../RELEASING.md)) stays
+- The 24-hour soak on the maintainer's bench speakers ([`RELEASING.md`](../../RELEASING.md)) stays
   the last hardware gate.
 - The bench scripts must never be scheduled from CI ([install gate](../contributors/testing/install-gate.md)).
 

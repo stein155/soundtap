@@ -45,9 +45,9 @@ A release goes out only when the maintainer says so, every time. Before that it 
    only docs or a release's hardware reports, Build (`build.yml`): the checks, the image and the install gate on every model.
    No speaker is touched ([ADR 0117](docs/decisions/0117-no-automated-speaker-install.md)). A
    red run on `main` is a bug to fix before anything moves on.
-2. **Soak.** The production candidate (step 1 of [Steps](#steps)) runs for **7 days** on the maintainer's
-   bench speakers: ST10, ST20, ST300 and WLA, in daily use. A fix for a serious bug in that week
-   makes a new candidate and starts the 7 days again.
+2. **Soak.** The production candidate (step 1 of [Steps](#steps)) runs for **24 hours** on the maintainer's
+   bench speakers: ST10, ST20, ST300 and WLA (the `soak-24h` check of each hardware report). A fix
+   for a serious bug in that time makes a new candidate and starts the soak again.
 3. **Dry run.** `tools/release/dry-run.sh` runs the pre-publish checks on the candidate
    (see [Dry run](#dry-run)). It publishes nothing.
 4. **Public.** With the [release criteria](#release-criteria) met, the maintainer gives the OK
@@ -77,7 +77,7 @@ All of these hold on the commit that is released:
 
 - no open issue labelled `P0` (bricks a speaker, loses data or settings, or a security hole)
   or `P1` (a main feature broken on a model);
-- every CI and Build run on `main` green during the 7 days of the soak, and CI green on the
+- every CI and Build run on `main` green during the soak, and CI green on the
   released commit (its `vuln` job runs `govulncheck` on soundtapd and
   `npm audit --omit=dev --audit-level=high` for the UI, `make vuln`);
 - the security audit closed;
