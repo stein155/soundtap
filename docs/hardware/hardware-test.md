@@ -73,7 +73,10 @@ Complete this before requesting any destructive permission:
    its `last-boot/` holds the previous boot's kernel console and how it ended. A development
    bench with a console (ST10 UART3, 115200 baud) captures it as well. Do not reboot or
    power-cycle during preflight.
-6. Back up persistent `mtd10` read-only and record its hash and restore procedure.
+6. Back up persistent `mtd10` read-only and record its hash and restore procedure. This needs
+   root SSH (`tools/recovery/nand-backup-ssh.sh`), so it runs on a development image before
+   bootloader work; a production candidate has no route to it, and its preflight relies on the
+   board's earlier backup.
 7. Compare candidate and installed bootloader bytes; record which shared copies would change.
    Confirm the kernel/rootfs write target is the inactive slot. Do not assume A/B protects
    the shared boot chain.
