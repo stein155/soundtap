@@ -46,6 +46,8 @@ func archiveLogs() []string {
 //	panic.log         soundtapd's last crash, when there was one
 //	logs/<path>       every log, whole: this boot's, the rotated copy, the last three boots'
 //	last-boot/<name>  what the kernel kept of the previous boot (ramoops) and how it ended
+//	system/<name>     mounts, interfaces, IPv4 addresses, link quality and the WiLink's
+//	                  board configuration (support_system.go), for a release's hardware report
 //
 // Every file goes through red.scrub, in supportZip.add and nowhere else.
 func (s *Server) supportArchive(w http.ResponseWriter, r *http.Request, text string, red *redactor) {
@@ -110,6 +112,8 @@ func (s *Server) fillSupportArchive(archive *supportZip, r *http.Request, text s
 			archive.addFile(LastBootDir+"/"+e.Name(), filepath.Join(dir, e.Name()))
 		}
 	}
+
+	archive.addSystemFiles()
 }
 
 // supportZip writes the archive's files, each through the redactor. The first failure

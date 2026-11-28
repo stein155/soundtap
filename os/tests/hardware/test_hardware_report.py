@@ -1,0 +1,274 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+"""tools/release/hardware_report.py writes reports release_approval.py accepts, and nothing else.
+
+Each test fills a results file from the tool's own template, saves a fake support archive as
+GET /api/debug?download=1 returns it and builds the report into a releases/os-vX.Y.Z
+directory; the full approval then runs over the four reports. The candidate is a few bytes:
+the approval checks its name and digest, not its modules.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/release"))
+import hardware_report as hr
+import release_approval as ra
+
+ROOT = Path(__file__).resolve().parents[3]
+
+TOOL = ROOT / "tools/release/hardware_report.py"
+VERSION = "0.1.0"
+VARIANTS = {model: spec["device"]["variant"] for model, spec in ra.MODELS.items()}
+MAC = "a4:5e:60:12:34:56"
+
+
+def wilink_conf(**override: str) -> str:
+    """Return system/wl18xx-conf.txt as the speaker writes it, DF loaded, with the pinned digests unless overridden."""
+    pinned = {**hr.pinned_wl18xx(), **override}
+    lines = [
+        "link        : /run/soundtap-root/firmware/ti-connectivity/wl18xx-conf.bin -> /lib/firmware/ti-connectivity/wl18xx-conf.binDF",
+        f"loaded      : {pinned['wl18xx-conf.binDF']}",
+        "search path : /run/soundtap-root/firmware",
+    ]
+    lines += [f"{digest}  {name}" for name, digest in sorted(pinned.items())]
+    return "\n".join(lines) + "\n"
+
+
+def bundle_files(model: str, version: str = VERSION) -> dict[str, str]:
+    """Return a support archive's files for a speaker of model running Core version."""
+    files = {
+        "debug.txt": (
+            "SoundTap debug bundle\n"
+            f"version    : {version}\n"
+            f"core       : {version} 0123456789ab\n"
+            f"variant    : {VARIANTS[model]}\n"
+            "model      : SoundTouch\n"
+            "device id  : A45E60123456\n"
+            "\n== network ==\n"
+            "type       : wifi\n"
+            "ip         : 10.0.1.42\n"
+            "ssid       : <wifi-ssid-1>\n"
+            "signal     : -55\n"
+            "\n== resources ==\n"
+            "disk       : 20 MiB free\n"
+        ),
+        "version.json": '{"api": 1}\n',
+        "kernel.log": (
+            "[    0.000000] Booting Linux on physical CPU 0x0\n"
+            f"[    5.100000] wlcore: wl18xx HW: 183x or 180x, PG 2.2 (ROM 0x11) mac {MAC}\n"
+            "[    5.200000] wlcore: loaded\n"
+            '[    6.000000] UBIFS (ubi1:0): mounted UBI device 1, volume 0, name "persistent_volume"\n'
+        ),
+        "logs/tmp/soundtap.log.0": 'time=1 level=INFO msg="older line"\n',
+        "logs/tmp/soundtap.log": (
+            'time=2 level=INFO msg="mdns announce" name="Kitchen" serial=SERIAL1234567890Z addr=10.0.1.42 lo=127.0.0.1 '
+            "mask=255.255.255.0 doc=192.0.2.5 ll=fe80::a65e:60ff:fe12:3456 setup=SoundTap-123456\n"
+        ),
+        "system/mounts": "ubi0:rootfs / ubifs ro,relatime 0 0\nubi1:persistent_volume /mnt/nv ubifs rw,relatime 0 0\n",
+        "system/net-dev": f"Inter-|   Receive\n wlan0: 1234 5 0 0 0 0 0 0 4321 6 0 0 0 0 0 0 {MAC.upper()}\n",
+        "system/net-fib_trie": "Main:\n  +-- 0.0.0.0/0 3 0 5\n     |-- 10.0.1.42\n        /32 host LOCAL\n",
+        "system/net-wireless": "Inter-| sta-|   Quality\n wlan0: 0000   55.  -55.  -256\n",
+    }
+    if "rf_config" in ra.MODELS[model]["evidence"]:
+        files["system/wl18xx-conf.txt"] = wilink_conf()
+    return files
+
+
+class Bench:
+    """A candidate, a filled results file, a saved support archive and a console capture per model, under one directory."""
+
+    def __init__(self, root: Path) -> None:
+        """Write the candidate and the release directory under root."""
+        self.root = root
+        self.stu = root / "SoundTap-Core-0.1.0.stu"
+        self.stu.write_bytes(b"the candidate package")
+        self.out = root / "releases" / f"os-v{VERSION}"
+
+    def results(self, model: str, **verdicts: str) -> Path:
+        """Return a results file from the tool's template, every check passed except those given."""
+        results = hr.template(model, self.stu)
+        for name, entry in results["checks"].items():
+            entry.update(result=verdicts.get(name.replace("-", "_"), "pass"), date="2026-11-30", note="seen on the bench")
+        path = self.root / f"results-{model}.json"
+        path.write_text(json.dumps(results))
+        return path
+
+    def bundle(self, model: str, files: dict[str, str] | None = None) -> Path:
+        """Return a saved support archive for model; given files, a separate one of them."""
+        path = self.root / f"soundtap-support-{model}{'-custom' if files else ''}.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, body in (files or bundle_files(model)).items():
+                archive.writestr(name, body)
+        return path
+
+    def args(self, model: str, **change: object) -> argparse.Namespace:
+        """Return build's arguments for model, changed as given."""
+        serial = self.root / f"console-{model}.txt"
+        serial.write_text(f"U-Boot SPL\nLinux version 6.12 mac {MAC}\n")
+        values = {
+            "model": model, "stu": self.stu, "results": self.results(model), "bundle": self.bundle(model),
+            "serial_log": serial, "serial_log_source": "UART, 115200 baud", "out": self.out,
+            "redact": ["Kitchen"], "completed_at": "2026-11-30T12:00:00Z", "replace": False,
+        }
+        values.update(change)
+        return argparse.Namespace(**values)
+
+
+class HardwareReportTests(unittest.TestCase):
+    """A report is written only when every check passed and the evidence holds, and then the approval takes it."""
+
+    def setUp(self) -> None:
+        """Give each test its own bench."""
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bench = Bench(Path(self.tmp.name))
+
+    def test_four_reports_pass_the_release_approval(self) -> None:
+        """One report per model, each from its own archive, and release_approval.py accepts the directory."""
+        for model in ra.MODELS:
+            path = hr.build(self.bench.args(model))
+            self.assertEqual(path, self.bench.out / f"hardware-{model}.json")
+        ra.validate(self.bench.stu, self.bench.out)
+        self.assertEqual(hr.check(self.bench.stu, self.bench.out), [])
+        wla = json.loads((self.bench.out / "hardware-wla.json").read_text())
+        self.assertEqual(set(wla["evidence"]), {*ra.MODELS["wla"]["evidence"]})
+        self.assertIn("wlcore: loaded", (self.bench.out / "hardware-wla-rf-config.txt").read_text())
+
+    def test_evidence_is_redacted_before_it_is_hashed(self) -> None:
+        """MACs, the device id, serials, private and link-local addresses and given names go; the rest stays."""
+        hr.build(self.bench.args("st10"))
+        out = self.bench.out
+        log = (out / "hardware-st10-soundtap-log.txt").read_text()
+        everything = "".join(p.read_text() for p in out.iterdir())
+        for gone in (MAC, MAC.upper(), "A45E60123456", "SoundTap-123456", "SERIAL1234567890Z", "10.0.1.42",
+                     "fe80::a65e:60ff:fe12:3456", "Kitchen"):
+            self.assertNotIn(gone, everything)
+        for kept in ("lo=127.0.0.1", "mask=255.255.255.0", "doc=192.0.2.5", "serial=SERIAL0000000000A",
+                     'name="<redacted>"', "addr=192.0.2.1", "ll=fe80::1", "setup=SoundTap-000001", "older line"):
+            self.assertIn(kept, log)
+        # One MAC, one placeholder, in every file it appears in.
+        for name in ("dmesg", "network", "serial-log"):
+            self.assertIn("02:00:00:00:00:01", (out / f"hardware-st10-{name}.txt").read_text())
+        self.assertTrue((out / "hardware-st10-serial-log.txt").read_text().startswith(
+            "# hardware-st10-serial-log.txt: console capture: UART, 115200 baud\n"))
+
+    def test_a_check_not_passed_writes_nothing(self) -> None:
+        """A failed or not-run check is named and no file lands in the release directory."""
+        args = self.bench.args("st300")
+        args.results = self.bench.results("st300", tv_input="fail", bass_module="")
+        with self.assertRaisesRegex(hr.ReportError, r"tv-input: fail[\s\S]*bass-module: not run"):
+            hr.build(args)
+        self.assertFalse(self.bench.out.exists() and any(self.bench.out.iterdir()))
+
+    def test_a_pass_needs_its_date(self) -> None:
+        """A pass without the date it passed is not a pass."""
+        args = self.bench.args("st10")
+        results = json.loads(args.results.read_text())
+        results["checks"]["wifi"]["date"] = ""
+        args.results.write_text(json.dumps(results))
+        with self.assertRaisesRegex(hr.ReportError, "wifi: a pass needs the date"):
+            hr.build(args)
+
+    def test_results_for_other_bytes_are_refused(self) -> None:
+        """A results file filled against another candidate is refused."""
+        args = self.bench.args("st20")
+        self.bench.stu.write_bytes(b"a rebuilt candidate")
+        with self.assertRaisesRegex(hr.ReportError, "other bytes"):
+            hr.build(args)
+
+    def test_an_archive_from_another_model_or_core_is_refused(self) -> None:
+        """The archive must come from this model, running the release's Core version."""
+        args = self.bench.args("st20", bundle=self.bench.bundle("st20", bundle_files("st10")))
+        with self.assertRaisesRegex(hr.ReportError, "variant rhino, not the st20's spotty"):
+            hr.build(args)
+        args = self.bench.args("st20", bundle=self.bench.bundle("st20", bundle_files("st20", "0.0.9")))
+        with self.assertRaisesRegex(hr.ReportError, "Core 0.0.9, not the candidate 0.1.0"):
+            hr.build(args)
+
+    def test_an_archive_without_the_evidence_is_refused(self) -> None:
+        """An archive from a build without system/mounts, or without /mnt/nv mounted, makes no report."""
+        files = bundle_files("st10")
+        del files["system/mounts"]
+        with self.assertRaisesRegex(hr.ReportError, "no system/mounts"):
+            hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files)))
+        files["system/mounts"] = "tmpfs /mnt/nv tmpfs rw 0 0\n"
+        with self.assertRaisesRegex(hr.ReportError, "persistent_volume"):
+            hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files)))
+
+    def test_wla_board_configuration_must_be_pinned(self) -> None:
+        """A WiLink file whose digest is not the image's pinned one makes no WLA report."""
+        files = bundle_files("wla")
+        files["system/wl18xx-conf.txt"] = wilink_conf(**{"wl18xx-conf.binJP": "0" * 64})
+        with self.assertRaisesRegex(hr.ReportError, "wl18xx-conf.binJP is not the pinned"):
+            hr.build(self.bench.args("wla", bundle=self.bench.bundle("wla", files)))
+        files["system/wl18xx-conf.txt"] = wilink_conf(**{"wl18xx-conf.binDF": "1" * 64})
+        with self.assertRaisesRegex(hr.ReportError, "loaded board configuration"):
+            hr.build(self.bench.args("wla", bundle=self.bench.bundle("wla", files)))
+
+    def test_an_existing_report_is_replaced_only_on_request(self) -> None:
+        """A second build for one model refuses to overwrite, unless told to."""
+        hr.build(self.bench.args("st10"))
+        with self.assertRaisesRegex(hr.ReportError, "already holds"):
+            hr.build(self.bench.args("st10"))
+        hr.build(self.bench.args("st10", replace=True))
+
+    def test_check_names_what_is_missing(self) -> None:
+        """Check lists each model without a passing report."""
+        hr.build(self.bench.args("st10"))
+        problems = hr.check(self.bench.stu, self.bench.out)
+        self.assertEqual([p.split(":")[0] for p in problems], ["st20", "wla", "st300"])
+
+    def test_template_lists_every_check_with_its_hint(self) -> None:
+        """Every check of every model has a hint, and the template holds exactly the model's checks, empty."""
+        for model, spec in ra.MODELS.items():
+            results = hr.template(model, self.bench.stu)
+            self.assertEqual(list(results["checks"]), list(spec["checks"]))
+            for entry in results["checks"].values():
+                self.assertEqual((entry["result"], entry["date"], entry["note"]), ("", "", ""))
+                self.assertTrue(entry["hint"])
+        self.assertEqual(set(hr.CHECK_HINTS), {c for spec in ra.MODELS.values() for c in spec["checks"]})
+
+    def test_command_line(self) -> None:
+        """The template and build subcommands run as a tester runs them."""
+        results = self.bench.root / "results-wla.json"
+        subprocess.run([sys.executable, TOOL, "template", "--model", "wla", "--stu", self.bench.stu, "-o", results], check=True)
+        filled = json.loads(results.read_text())
+        for entry in filled["checks"].values():
+            entry.update(result="pass", date="2026-11-30")
+        results.write_text(json.dumps(filled))
+        args = self.bench.args("wla")
+        run = subprocess.run([sys.executable, TOOL, "build", "--model", "wla", "--stu", self.bench.stu, "--results", results,
+                              "--bundle", args.bundle, "--serial-log", args.serial_log, "--serial-log-source", "USB gadget console",
+                              "--out", self.bench.out], capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("HARDWARE REPORT OK", run.stdout)
+        run = subprocess.run([sys.executable, TOOL, "check", "--stu", self.bench.stu, "--reports", self.bench.out],
+                             capture_output=True, text=True, check=False)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("st10: no hardware-st10.json", run.stderr)
+
+
+class RedactorTests(unittest.TestCase):
+    """The redactor leaves what is not an identifier alone."""
+
+    def test_times_versions_and_hashes_stay(self) -> None:
+        """Clock times, version numbers, digests and C++ scopes are not addresses or serials."""
+        text = "12:34:56 v6.12.43 1.2.3.4.5 " + "ab" * 32 + " std::bad_alloc ::1 2001:db8::7 0.0.0.0/0"
+        self.assertEqual(hr.Redactor().scrub(text), text)
+
+    def test_ipv6_global_and_ula_go(self) -> None:
+        """A global or unique-local IPv6 address becomes a documentation one."""
+        out = hr.Redactor().scrub("a 2a02:1234:5678::1 b fd12:3456:789a::2")
+        self.assertEqual(out, "a 2001:db8::1 b 2001:db8::2")
+
+
+if __name__ == "__main__":
+    unittest.main()

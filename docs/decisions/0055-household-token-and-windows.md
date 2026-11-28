@@ -100,7 +100,11 @@ on the web page only, behind the hold.
 `GET /api/debug` is a plain-text bundle (version, network, resources, CPU, discovery, installer
 and slot state, filtered kernel messages, 32 KiB log tails); `?download=1` is the support archive
 behind the same route and hold: the text, `/api/version`, `/api/health`, the whole kernel ring
-buffer, every log in full (at most 512 KiB each) and `<home>/last-boot`. Nothing on the debug
+buffer, every log in full (at most 512 KiB each), `<home>/last-boot`, and the kernel's views of
+the mounts, interfaces, IPv4 addresses and link quality with the WiLink's board configuration and
+its digests (`system/`, the mounts, network and RF evidence of a release's hardware report,
+RELEASING.md). `/proc/net/route` and `/proc/net/if_inet6` stay out: they write addresses in hex,
+which the redactor does not read as addresses. Nothing on the debug
 route changes state. Every line of the text and of every file in the archive passes one
 function, `redactor.scrub`: it replaces by value what the speaker holds (Wi-Fi names and keys,
 the network it is on, the MQTT password, librespot's credentials, the press token, a household

@@ -595,3 +595,54 @@ the tested package. Cover at least:
 - going back to stock firmware.
 
 A green QEMU job on its own does not approve a release.
+
+### Writing the reports
+
+`tools/release/hardware_report.py` writes one model's report and its evidence files, and checks
+them as `release_approval.py` does before anything lands in `releases/os-vX.Y.Z/`. Per model:
+
+1. Install the exact candidate (step 2 of [Steps](#steps)) and make a results file for it, kept
+   outside the repository until it is done:
+
+   ```sh
+   tools/release/hardware_report.py template --model st10 --stu SoundTap-Core-X.Y.Z.stu -o ~/hw/results-st10.json
+   ```
+
+   It lists every check of that model, empty, each with a hint at its section of
+   [`docs/hardware/hardware-test.md`](docs/hardware/hardware-test.md), and records the
+   candidate's name and SHA-256.
+2. Run the hardware test and fill in each check: `result` (`pass` or `fail`), `date` (the day it
+   passed, `YYYY-MM-DD`) and `note` (what was seen). A check left empty counts as not run.
+3. After the last test, save the speaker's support archive and hold a key on the speaker within
+   60 seconds (on the ST300 a key of the remote), one press per speaker:
+
+   ```sh
+   curl -o ~/hw/bundle-st10.zip 'http://<speaker>/api/debug?download=1'
+   ```
+
+   It carries the kernel log, soundtapd's log, the mounts, the interfaces and addresses and, on
+   the WLA, the WiLink's board configuration, already without credentials, network names or
+   public addresses.
+4. Keep the model's console capture of a boot of the candidate as a text file. The gate asks for
+   one on every model (`serial_log`); the ST300 has no console from U-Boot
+   ([ADR 0109](docs/decisions/0109-st300-soundbar-processor-link.md)).
+5. Write the report:
+
+   ```sh
+   tools/release/hardware_report.py build --model st10 --stu SoundTap-Core-X.Y.Z.stu \
+     --results ~/hw/results-st10.json --bundle ~/hw/bundle-st10.zip \
+     --serial-log ~/hw/console-st10.txt --serial-log-source "UART3, 115200 baud" \
+     --out releases/os-vX.Y.Z --redact "<the speaker's name>"
+   ```
+
+   It refuses while a check has not passed (and names it), when the results were filled for other
+   bytes, when the archive comes from another model or another Core version than the directory's,
+   when `/mnt/nv` is not `ubi1:persistent_volume`, and on the WLA when a board configuration is
+   not the pinned one ([ADR 0047](docs/decisions/0047-wilink8-firmware-and-conf.md)). Before it
+   hashes anything it replaces MACs with `02:00:00:00:00:NN`, serials with `SERIAL0000000000A`,
+   private and link-local addresses with `192.0.2.N` and `fe80::N`, and each `--redact` value
+   with `<redacted>`; read the files before committing them. It writes `hardware-<model>.json`,
+   its evidence files and `hardware-<model>-results.json`, the filled results with their notes.
+6. `tools/release/hardware_report.py check --stu SoundTap-Core-X.Y.Z.stu --reports releases/os-vX.Y.Z`
+   names each model still missing or failing; once it passes, commit `releases/os-vX.Y.Z/` in the
+   reports PR of step 3.

@@ -74,7 +74,7 @@ ignore = [
 # S310: fetches from the pinned https://github.com and api.github.com hosts.
 # S314: parses the release feed's own index; defusedxml would be a new dependency.
 "tools/release/feed_check.py" = ["S310", "S314", "S603", "S607", "T201"]
-"tools/release/hardware_evidence.py" = ["S603", "T201"]
+"tools/release/hardware_report.py" = ["T201"]
 # S108: the default upload path stays /tmp/uploaded.stu, which the server prints for the owner.
 "tools/release/mock_update_server.py" = ["S108", "T201"]
 "tools/release/notes.py" = ["S603", "S607", "T201"]

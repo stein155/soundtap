@@ -255,7 +255,7 @@ wait for a key held on the speaker, or take the one-shot `X-SoundTap-Device-Toke
 | Need | Route |
 | --- | --- |
 | State, logs, kernel messages, installer and slot status, discovery table | `GET /api/debug` |
-| The same as one redacted zip, with every log in full, the previous boot's ramoops records, version and health | `GET /api/debug?download=1` |
+| The same as one redacted zip, with every log in full, the previous boot's ramoops records, version, health, mounts, interfaces and the WiLink's board configuration | `GET /api/debug?download=1` |
 | Try a soundtapd build without an install (rolls back if it does not come up) | `POST /api/soundtapd` |
 | Install a candidate STU into the inactive slot | `POST /api/firmware?install=1` |
 | Reboot | `POST /api/reboot` with `{"confirm":true}` |
