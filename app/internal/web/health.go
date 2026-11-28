@@ -159,6 +159,41 @@ type bootState struct {
 	// Bootloader is the SPL and U-Boot on NAND by SHA-256, the sums of a build's MLO and
 	// u-boot.img; absent off NAND.
 	Bootloader *install.BootChain `json:"bootloader,omitempty"`
+	// UBootCount is U-Boot's boot count this boot started with, as init read it from SCRATCH2
+	// before the confirm cleared it (ADR 0010): 1 when the first start since the last
+	// confirmed boot came up. Absent off NAND and where U-Boot counts no boots.
+	UBootCount int `json:"ubootCount,omitempty"`
+}
+
+// ubootCountFile is where init.d/soundtap's unconfirmed_boot_guard keeps U-Boot's boot count
+// for this boot.
+const ubootCountFile = "/run/soundtap/uboot-boot-count"
+
+// readUBootCount is the count in ubootCountFile; 0 when there is none or it is not a count.
+func readUBootCount() int {
+	b, err := os.ReadFile(sysPath(ubootCountFile))
+	if err != nil {
+		return 0
+	}
+
+	n, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || n < 0 {
+		return 0
+	}
+
+	return n
+}
+
+// ubootCountWarning is the warning for a boot U-Boot had to start more than once; empty
+// for a first start.
+func ubootCountWarning(count int) string {
+	if count <= 1 {
+		return ""
+	}
+
+	return fmt.Sprintf("U-Boot started this boot %d times: %d earlier start(s) since the last confirmed boot "+
+		"ended before soundtapd confirmed them (a hang reset by the watchdog, a power cut or a reboot in "+
+		"the first minute)", count, count-1)
 }
 
 // healthCounters are internal/counters' counts and how long they have been counting: each
@@ -187,6 +222,7 @@ func (s *Server) bootState() bootState {
 		Previous:   read(filepath.Join(s.homeDir, LastBootDir, "how")),
 		Slot:       "",
 		Bootloader: nil,
+		UBootCount: readUBootCount(),
 	}
 
 	slot, err := flash.SlotFromCmdline(read(sysPath("/proc/cmdline")))
@@ -300,6 +336,10 @@ func (s *Server) collectHealth(ctx context.Context) health {
 	}
 
 	s.addResourceWarnings(&report)
+
+	if w := ubootCountWarning(report.Boot.UBootCount); w != "" {
+		report.Warnings = append(report.Warnings, w)
+	}
 
 	if s.ampFaultFn != nil && s.ampFaultFn() {
 		report.AmpFault = true

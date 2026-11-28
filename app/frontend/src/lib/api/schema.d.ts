@@ -4943,6 +4943,8 @@ export interface components {
                 /** @description The spare U-Boot copy at mtd4+0x100000. */
                 ubootSpare: string;
             };
+            /** @description U-Boot's boot count this boot started with (ADR 0010), read before the boot confirm clears it: 1 when the first start since the last confirmed boot came up; above 1 an earlier start ended before its confirm, and warnings says so. Absent off NAND and where U-Boot counts no boots. */
+            ubootCount?: number;
         };
         ReleaseRef: {
             tag: string;

@@ -77,7 +77,14 @@ during the first authorized reboot, before relying on serial rollback.
    `/proc/sys/kernel/modules_disabled` reads `1` and the log says `module loading closed`
    ([ADR 0132](../decisions/0132-modules-locked-after-boot.md)); on the ST300 the CPSW modules are in
    `/proc/modules` and its wired port still takes a lease.
-5. Cold boot three times and warm reboot three times.
+5. Cold boot three times and warm reboot three times. After each, `GET /api/health` shows
+   `boot.ubootCount` 1 and no warning about it: above 1 an earlier start of that boot hung or
+   was cut before its confirm and the watchdog or a power cut started it again
+   ([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)). Expected: when
+   soundtapd is killed (`kill $(pidof soundtapd)`) the kernel logs
+   `watchdog: watchdog0: watchdog did not stop!`. soundtapd never closes the watchdog with the
+   magic `V`, so a crashed or killed daemon leaves it counting and the next one takes it over
+   ([ADR 0052](../decisions/0052-soundtapd-lifecycle.md)); it is not a fault.
 6. Write presets/settings/Wi-Fi, boot each A/B slot, and confirm identical persistent state.
 7. After separate recovery permission, exercise the selected USB-stick or stock-return
    scenario. Record the observed gesture, installed payload and subsequent boot; a stock
@@ -247,6 +254,7 @@ wait for a key held on the speaker, or take the one-shot `X-SoundTap-Device-Toke
 | Try a soundtapd build without an install (rolls back if it does not come up) | `POST /api/soundtapd` |
 | Install a candidate STU into the inactive slot | `POST /api/firmware?install=1` |
 | Reboot | `POST /api/reboot` with `{"confirm":true}` |
+| Whether this boot needed more than one start (U-Boot's boot count, ADR 0010) | `GET /api/health`: `boot.ubootCount`, and a warning above 1 |
 | What the speaker plays, its volume | `GET /api/now`, `GET /api/volume` |
 
 mDNS can be checked from any Linux host on the LAN (`avahi-browse -rpt _soundtap._tcp`), and a
@@ -448,6 +456,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Production filter answers its own subnet only (`lan_nets`) | open | open | open | open |
 | Standby and wake | 2026-11-12 | 2026-11-12 | 2026-11-14 | 2026-11-07 |
 | Reboot loop, 20 reboots + 5 installs | 2026-11-13 | 2026-11-13 | 2026-11-13 | 2026-11-13 |
+| 20 warm reboots (`POST /api/reboot`, or `reboot` on an alpha image), each after the boot confirm: every boot at U-Boot count 1 (`boot.ubootCount` in `/api/health`, no boot count warning), back within 60 s; `/sys/kernel/reboot/mode` reads `cold` before each reboot | open | open | open | open |
 | Multiroom leader | 2026-11-13 | 2026-11-14 | 2026-11-14 | open |
 | Multiroom follower | 2026-11-14 | 2026-11-13 | 2026-11-14 | 2026-11-15 |
 | Multiroom on the FLAC stream (section D.6): leader CPU and follower dropouts against PCM, steady through source restarts | open | open | open | open |
@@ -625,7 +634,7 @@ prohibited and historical results are not silently counted as pending executable
 | boot confirm waits for the BCO install and `bcolink0`: a trial boot with a new BCO image confirms after the flash, and a BCO cut off mid-flash is flashed again on the next boot, which then confirms (ADR 0010, 0031) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the release's ST20 SPL from the ROM | open |
 
-### WLA (45 open)
+### WLA (46 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -676,6 +685,7 @@ prohibited and historical results are not silently counted as pending executable
 | proxy forwards only to an address that answers as that speaker (multiroom) | open |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
+| 20 warm reboots after the confirm, all at U-Boot count 1 (`boot.ubootCount` 1 in `/api/health`, no boot count warning; `/sys/kernel/reboot/mode` reads `cold` before each) | open: 2026-11-28 (alpha build of main, Pi bench, `reboot` over SSH, 10 runs; artifact SHA-256 not recorded): 8 at count 1 (health ~34 s, confirmed ~86 s); boots 4 and 6 at count 2 (health ~132 s, confirmed ~183 s), slot unchanged, no record of the failed start in ramoops; cause not established |
 
 ### ST300 (22 open)
 

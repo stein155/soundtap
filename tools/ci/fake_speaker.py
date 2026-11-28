@@ -65,7 +65,7 @@ class FakeSpeaker:
         # The NAND: what each slot holds, which one the environment selects.
         self.builds = {"PING": build, "PONG": build}
         self.selected = slot
-        self.count = 0
+        self.count = self.boot_count = 0
         self.cold = True
         # upgrade_available: the selection an install made, not confirmed yet.
         self.unconfirmed = False
@@ -121,6 +121,7 @@ class FakeSpeaker:
             self.count = 0
         self.count += 1
         self.running = self.selected if self.count <= BOOTLIMIT else other(self.selected)
+        self.boot_count = self.count  # what init keeps for /api/health before the confirm clears it
         self.boot_id = str(uuid.uuid4())
         self.booted_at = time.monotonic()
         # Init keeps the reset warm while U-Boot counts (init.d/soundtap).
@@ -173,7 +174,8 @@ class FakeSpeaker:
         """Return the /api/health body with the running boot."""
         return {"warnings": [], "firewall": "loaded",
                 "boot": {"id": self.boot_id, "slot": self.running,
-                         "confirmed": self.confirmed, "previous": self.previous}}
+                         "confirmed": self.confirmed, "previous": self.previous,
+                         "ubootCount": self.boot_count}}
 
     def version(self) -> dict[str, object]:
         """Return the /api/version body with the running slot's build."""

@@ -61,10 +61,13 @@ and a test fails on a bare `go` statement.
    otherwise kills only the task that hit it, and the half-dead kernel can still pass the health
    check and be fed.
 6. A reboot gives the next boot a fresh window, whenever soundtapd last fed the watchdog, so
-   nothing feeds it or changes its timeout before a reboot. On a reboot through `reboot(2)` the
-   kernel's `omap_wdt` shutdown hook stops WDT1 before `reboot: Restarting system`; the earlier
-   `watchdog did not stop!` line only means soundtapd's descriptor closed without the `V`. A
-   panic restarts without that hook, and WDT1 counts on into the reset. Either way the SoundTap SPL's
+   nothing feeds it or changes its timeout before a reboot. On a reboot through `reboot(2)` our
+   kernel leaves WDT1 counting (`omap_wdt`'s shutdown hook returns early on a restart, linux patch
+   0009), so a stall in the rest of the shutdown or in the reset itself still ends in a reset; on
+   power-off and halt the hook stops it. The `watchdog: watchdog0: watchdog did not stop!` line
+   when soundtapd exits or is killed only means its descriptor closed without the `V`, which is
+   intended (item 3). A panic restarts without the hook, and WDT1 counts on into the reset
+   too. Either way the SoundTap SPL's
    `s_init` stops WDT1 and reloads it before it does anything else, for 120 s at a nominal
    32.768 kHz. It runs from the internal RC oscillator, so the real figure varies by board: the
    ST20 note gives about 100 s, and a Wireless Link reset about 90 s in. U-Boot leaves WDT1 alone
@@ -107,6 +110,8 @@ WDT1 (a hang inside U-Boot would then never reset, as on 2026-09-27).
   `app/internal/safego/lint_test.go:TestNoBareGoStatements`.
 - `app/internal/hw/watchdog.go:RunWatchdog`; `app/cmd/soundtapd/watchdog.go:speakerHealthy`.
 - `os/board/image/linux.fragment`: the watchdog open timeout and panic on oops;
+  `os/board/rootfs/linux-patches/0009-watchdog-omap-keep-running-through-restart.patch`: WDT1
+  through a restart;
   `os/support/kernel_config_check.py` requires them. `os/overlay/etc/init.d/soundtap`: `kernel/panic`.
 - `os/bootloader/uboot/uboot-2026.07-spl-board.patch`: `spl_watchdog_start`, the SPL's window;
   `os/bootloader/build-wla-uboot.sh` and `os/package/soundtap-bootloaders/configs/wla-uboot.config`:

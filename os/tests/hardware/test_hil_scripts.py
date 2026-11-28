@@ -183,9 +183,9 @@ class HilScriptTest(unittest.TestCase):
         self.assertEqual(run.code, 0, run.stderr + run.stdout)
         lines = run.stdout.splitlines()
         self.assertRegex(lines[0], r"^install 1: rebooted after \d+ s total \d+ s, after: PONG, ")
-        self.assertRegex(lines[1], r"^warm reboot 1: up \d+s confirmed \d+s PONG previous=reboot$")
-        self.assertRegex(lines[2], r"^warm reboot 2: up \d+s confirmed \d+s PONG previous=reboot$")
-        self.assertRegex(lines[3], r"^cold boot 1: up \d+s confirmed \d+s PONG previous=power loss$")
+        self.assertRegex(lines[1], r"^warm reboot 1: up \d+s confirmed \d+s PONG previous=reboot count=1$")
+        self.assertRegex(lines[2], r"^warm reboot 2: up \d+s confirmed \d+s PONG previous=reboot count=1$")
+        self.assertRegex(lines[3], r"^cold boot 1: up \d+s confirmed \d+s PONG previous=power loss count=1$")
         self.assertEqual(lines[4], "PASS")
         # Two holds for the install, one per warm reboot; the power cut was asked for.
         self.assertEqual((run.prompts, run.manual), (4, 1))

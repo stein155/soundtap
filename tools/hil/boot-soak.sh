@@ -14,8 +14,9 @@
 # /api/reboot, and <cold boots> power cuts (default 0), each one a step the script asks a
 # person for: cutting the power is not something the speaker can be asked to do. For every
 # boot it prints one line: seconds until the API answers from the new boot, until the boot
-# confirm, the slot, and how the boot before it ended (boot.previous in /api/health:
-# reboot, power loss, a watchdog reset...).
+# confirm, the slot, how the boot before it ended (boot.previous in /api/health:
+# reboot, power loss, a watchdog reset...) and U-Boot's boot count it started with
+# (boot.ubootCount: 1 unless an earlier start hung or was cut before its confirm).
 #
 # On a production image each install and reboot waits for a key held on the speaker, so a
 # person stays with it; on an alpha image (root SSH) the one-time token stands in and the
@@ -33,7 +34,7 @@ measure() {
 	up=$(hil_since "$1")
 	hil_wait_confirmed
 	# shellcheck disable=SC2312 # hil_since only prints the elapsed seconds
-	echo "up ${up}s confirmed $(hil_since "$1")s ${boot_slot} previous=${boot_previous:-unknown}"
+	echo "up ${up}s confirmed $(hil_since "$1")s ${boot_slot} previous=${boot_previous:-unknown} count=${boot_count:-unknown}"
 }
 
 n=1

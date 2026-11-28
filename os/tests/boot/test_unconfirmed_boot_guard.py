@@ -93,6 +93,39 @@ class UnconfirmedBootGuard(unittest.TestCase):
         """
         self.assertEqual(crash_loop("0x010001B0"), ["soundtapd -home /mnt/nv/soundtap"] * 5 + ["reboot -f"])
 
+    def test_keeps_the_count_for_health(self) -> None:
+        """The count U-Boot booted by goes to /run/soundtap/uboot-boot-count, for /api/health.
+
+        Also past the fallback slot's last try; a boot without a count writes no file.
+        """
+        for value, want in ((scratch2(1), "1"), (scratch2(2), "2"), (scratch2(2 * LIMIT + 2), str(2 * LIMIT + 2)),
+                            ("0x00000000", None)):
+            with self.subTest(scratch2=value), tempfile.TemporaryDirectory() as d:
+                init = InitScript(d)
+                init.stub("devmem", f"echo {value}")
+                init.run("NANDROOT=1 unconfirmed_boot_guard >/dev/null")
+                kept = init.run_dir / "uboot-boot-count"
+                self.assertEqual(kept.read_text().strip() if kept.exists() else None, want)
+
+    def test_boot_watchdog_lines_logged_once(self) -> None:
+        """The guard's line and the watchdog's armed lines each reach the log once.
+
+        The order init runs them in, on a NAND boot of the mainline kernel that U-Boot counts.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            init = InitScript(d)
+            (init.proc / "cmdline").write_text("soundtap.nandroot=1\n")
+            init.stub("devmem", f"echo {scratch2(1)}")
+            init.run(f"MAINLINE=1 NANDROOT=1 WATCHDOG_DISARM={d}/booted NETWORK_READY={d}/net\n"
+                     f": >{d}/booted\n"
+                     "unconfirmed_boot_guard >/dev/null\n"
+                     "start_boot_watchdog >/dev/null\n"
+                     "wait")
+            lines = init.log.read_text().splitlines()
+            for line in ("[soundtap] nand boot: boot watchdog armed, U-Boot boot count 1",
+                         "[soundtap] mainline watchdog: armed for 300s"):
+                self.assertEqual(lines.count(line), 1, lines)
+
 
 if __name__ == "__main__":
     unittest.main()

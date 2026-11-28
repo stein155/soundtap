@@ -269,6 +269,9 @@ if [ "${NANDROOT}" = 1 ]; then
 	case "${scratch2}" in
 	0x????01B0|0x????01b0)
 		count=$(( (scratch2 >> 24 & 0xff) | (scratch2 >> 8 & 0xff00) ))
+		# For /api/health (boot.ubootCount): soundtapd's boot confirm clears SCRATCH2, and
+		# a count above 1 means a start before this one never reached a confirm.
+		printf '%s\n' "${count}" >"${RUN_DIR}/uboot-boot-count" || log "WARNING: boot count not kept for /api/health"
 		# set_reboot_mode made the reboot warm already, so the count survives the
 		# reboot below. U-Boot stores the count it booted by here either way.
 		# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written

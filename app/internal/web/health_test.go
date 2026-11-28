@@ -317,3 +317,73 @@ func TestHealthReportsBCOLink(t *testing.T) { //nolint:paralleltest // it points
 		t.Errorf("bco = %v, want %v", got.BCO, want)
 	}
 }
+
+// U-Boot's boot count, as init keeps it in /run/soundtap/uboot-boot-count, is boot.ubootCount;
+// above 1 it is a warning too: a start before this one never reached the boot confirm. Without
+// the file there is neither.
+//
+//nolint:paralleltest // it points the package-level system root elsewhere
+func TestHealthReportsUBootCount(t *testing.T) {
+	root := t.TempDir()
+	t.Cleanup(web.SetSystemRootForTest(root))
+	srv, _, _ := newServerSrv(t)
+	srv.UncachedHealthForTest()
+	handler := srv.Handler()
+
+	type report struct {
+		Boot     map[string]any `json:"boot"`
+		Warnings []string       `json:"warnings"`
+	}
+
+	countWarnings := func(r report) []string {
+		var out []string
+
+		for _, w := range r.Warnings {
+			if strings.HasPrefix(w, "U-Boot started this boot") {
+				out = append(out, w)
+			}
+		}
+
+		return out
+	}
+
+	var none report
+	decodeBody(t, do(t, handler, "GET", "/api/health", ""), &none)
+
+	if v, ok := none.Boot["ubootCount"]; ok || countWarnings(none) != nil {
+		t.Fatalf("ubootCount = %v, warnings %q without a count", v, countWarnings(none))
+	}
+
+	dir := filepath.Join(root, "run", "soundtap")
+
+	err := os.MkdirAll(dir, 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, step := range []struct {
+		file     string
+		count    any
+		warnings int
+	}{
+		{"1\n", float64(1), 0},
+		{"2\n", float64(2), 1},
+		{"garbage\n", nil, 0},
+	} {
+		err := os.WriteFile(filepath.Join(dir, "uboot-boot-count"), []byte(step.file), 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var got report
+		decodeBody(t, do(t, handler, "GET", "/api/health", ""), &got)
+
+		if got.Boot["ubootCount"] != step.count {
+			t.Errorf("%q: ubootCount = %v, want %v", step.file, got.Boot["ubootCount"], step.count)
+		}
+
+		if w := countWarnings(got); len(w) != step.warnings {
+			t.Errorf("%q: boot count warnings %q, want %d", step.file, w, step.warnings)
+		}
+	}
+}

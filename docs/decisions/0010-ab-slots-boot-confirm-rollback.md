@@ -153,6 +153,12 @@ environment.
   Until the confirm, init sets the reboot mode to warm once, right after mounting `/proc`, `/sys`
   and `/dev`, so a reboot or panic from Linux keeps SCRATCH2; soundtapd puts cold back at the
   confirm.
+- **The count is visible.** Init keeps the count this boot started with in
+  `/run/soundtap/uboot-boot-count` before the confirm clears SCRATCH2, and `GET /api/health`
+  reports it as `boot.ubootCount` (an added field, [ADR 0108](0108-http-api-compatibility-for-1-0.md)).
+  Above 1 it adds a warning: an earlier start since the last confirmed boot ended before its
+  confirm (a hang that a watchdog reset, a power cut, a reboot in the first minute), which a
+  speaker without a shell would otherwise only show as a slow boot.
 
 ```mermaid
 sequenceDiagram
@@ -228,7 +234,11 @@ good update back).
   `os/package/soundtap-bootloaders/configs/wla-uboot.config`: the U-Boot side.
 - `os/installer/module/installer.c`: the first install's environment writes.
 - `os/support/uboot_env.py`: the offline writer of `uboot_recipes.py` and the stock-route dry run.
-- `os/overlay/etc/init.d/soundtap`: `set_reboot_mode` and `start_boot_watchdog`.
+- `os/overlay/etc/init.d/soundtap`: `set_reboot_mode`, `unconfirmed_boot_guard` (the count kept
+  for health) and `start_boot_watchdog`; `app/internal/web/health.go`: `bootState.UBootCount`,
+  `ubootCountWarning`.
 - `os/support/rootfs_check.py`: no `/etc/u-boot-initial-env` in the image.
 - `os/tests/boot/test_uboot_bootcount_env.py`, `os/tests/boot/test_reboot_mode.py`: the boot
-  count through cold and warm resets, and the reboot mode, on the host.
+  count through cold and warm resets, and the reboot mode, on the host;
+  `os/tests/boot/test_unconfirmed_boot_guard.py` and `app/internal/web/health_test.go`
+  (`TestHealthReportsUBootCount`): the count kept and reported.

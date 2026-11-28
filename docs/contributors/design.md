@@ -410,6 +410,9 @@ link the owner reads in the web UI and submits from their own browser; there is 
 restarts in this boot, each media daemon's restarts, buffer and ALSA underruns, failed installs
 and BCO flashes, and boot confirmation retries. An alpha image also serves Go's profiler on
 `127.0.0.1:6060`, reached over its SSH ([ADR 0127](../decisions/0127-health-counters-and-alpha-pprof.md)).
+Its `boot.ubootCount` is U-Boot's boot count this boot started with, which init keeps before the
+confirm clears it; above 1 it is also a warning, since an earlier start hung or was cut
+([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)).
 
 ## 9. Build and release
 
