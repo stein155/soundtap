@@ -715,7 +715,7 @@ prohibited and historical results are not silently counted as pending executable
 | install during a trial boot (ADR 0010): while a new slot waits for its confirm (during its BCO flash, `upgrade_available=1` in `fw_printenv`), *Update* on a newer Core card and an upload on the Updates page both say the speaker is still checking its last update (409 `boot_unconfirmed`) and NAND is untouched (no `flash_erase` in the log, the other slot still boots); once the boot is confirmed the same install goes through | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the release's ST20 SPL from the ROM | open |
 
-### WLA (50 open)
+### WLA (49 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -729,11 +729,11 @@ prohibited and historical results are not silently counted as pending executable
 | USB stick at power-on (ADR 0130, no `.sig`): a SoundTap `Update.stu` installs and boots the other slot; Bose's `Update.stu` for this model goes back to Bose, bootloaders included, and Bose's software starts; a file for another model, or one with a broken CRC, writes nothing and the old slot boots (`soundtap.recovery=-8` or `-74`); record the time from power-on to the new slot (ADR 0009) | open: 2026-11-28 a boot without environment started PONG; the stick was not taken (`soundtap.recovery=-19`: gesture seen, no USB storage device; [USB on the Wireless Link](wla/README.md#usb)) |
 | Back to Bose through `/api/firmware` in the USB stick's order (ADR 0009, *The way back to Bose through `/api/firmware`*): Bose's file for this model with the stock confirmation and the press; soundtapd's log shows the kernel read back, then the `fw_setenv` that selects the new slot, then the 8 KiB copy (`nandwrite` to `mtd5`, `flash_erase` of `mtd4`+0x1c0000), then Bose's boot chain, then Bose's recipes; before the restart `nanddump` of `mtd5` reads Bose's 8 KiB copy with Bose's recipes and the new slot, `mtd4`+0x1c0000 reads erased, a second upload is refused (409) and the boot confirm writes nothing; after the restart Bose's software starts from the new slot with name, presets and Wi-Fi kept. Then, back on SoundTap, once more with the power pulled right after that `fw_setenv` (before the `mtd5` write): Bose's software starts under SoundTap's boot chain, and the USB stick with Bose's file finishes the way back | open |
 | both buttons at power-on install Update.stu from USB | open |
-| usb1 off, as in stock (`am335x-soundtap-wla.dts`, [USB on the Wireless Link](wla/README.md#usb)): `dmesg` has no `musb-hdrc.1` and no `VBUS_ERROR`; `/sys/class/udc` lists one controller and the gadget console (`ttyGS0`) and the RNDIS link come up as before | open |
+| usb1 off, as in stock (`am335x-soundtap-wla.dts`, [USB on the Wireless Link](wla/README.md#usb)): `dmesg` has no `musb-hdrc.1` and no `VBUS_ERROR`; `/sys/class/udc` lists one controller and the gadget console (`ttyGS0`) and the RNDIS link come up as before | open: not run 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): `dmesg` and `/sys/class/udc` need a shell, and the image has no SSH |
 | radio plays through a Wi-Fi stall (read-ahead) | open |
 | Spotify artist context playback against a live session | open |
 | install writes the full chain; a second install leaves mtd0-mtd4 identical | historical pass, second install identical: 2026-11-15 |
-| custom radio URL plays (Custom Station page) | open |
+| custom radio URL plays (Custom Station page) | open: 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): `POST /api/play` with a stream URL as `stationId` reported `PLAY_STATE` for 60 s with no underrun. Still to do: the Custom Station page itself, by ear |
 | Bluetooth hint disappears after the pairing window | open |
 | join a hidden network; visible networks still join | open |
 | Bluetooth button: press-and-hold time | open |
@@ -743,7 +743,7 @@ prohibited and historical results are not silently counted as pending executable
 | stock radio presets kept on the first boot after an install (hot-swap only on ST300) | open |
 | AirPlay pause/resume from iPhone or other AirPlay 2 sender; Music Assistant partial run linked above | open |
 | Bluetooth connectable-only outside the pairing window (measured on WLA with the Pi, no phone) | open |
-| six small speaker scripts print their errors | open |
+| six small speaker scripts print their errors | open: not run 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): needs a shell (no SSH), and the row does not name the six scripts |
 | Bluetooth selection gates stream, track and volume; phone connect/play cannot take another source; leaving pauses/disconnects | open |
 | Wi-Fi returns within a minute after a router power cut | open |
 | Wi-Fi returns within 30 minutes after a router power cut with a phone left on the setup network | open |
@@ -752,21 +752,21 @@ prohibited and historical results are not silently counted as pending executable
 | radio station song name in now playing | historical pass: 2026-11-15 |
 | AirPlay time bar | open |
 | Spotify Liked Songs button (read endpoint unproven) | open |
-| Go media supervisor: bounded backoff after crashes, immediate deliberate restart, no orphan children after soundtapd restart (ADR 0121) | open: on the Wireless Link, a development build of main reporting 0.1.0-alpha.9 (no SHA-256), 2026-11-28 ([Wireless Link runs](install-records.md#wireless-link-runs-2026-11-28)): librespot, snapserver, shairport-sync and nqptp each came back 3 s after a kill, repeated kills backed off 6, 12, 24, 47 and 59 s (capped at 60 s); after `kill $(pidof soundtapd)` no media child was left, soundtapd and every daemon were back in 4 s, and `wlan0` kept its address with wpa_supplicant and udhcpc unchanged and no reassociation. Still to do: the immediate deliberate restart, the release candidate |
+| Go media supervisor: bounded backoff after crashes, immediate deliberate restart, no orphan children after soundtapd restart (ADR 0121) | open: on the Wireless Link, a development build of main reporting 0.1.0-alpha.9 (no SHA-256), 2026-11-28 ([Wireless Link runs](install-records.md#wireless-link-runs-2026-11-28)): librespot, snapserver, shairport-sync and nqptp each came back 3 s after a kill, repeated kills backed off 6, 12, 24, 47 and 59 s (capped at 60 s); after `kill $(pidof soundtapd)` no media child was left, soundtapd and every daemon were back in 4 s, and `wlan0` kept its address with wpa_supplicant and udhcpc unchanged and no reassociation. Still to do: the immediate deliberate restart, the release candidate. Not run 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): needs a shell to kill the daemons (no SSH) |
 | one phone plays at a time (two phones) | open |
 | stock's Wi-Fi carried over by decrypting its profile | open: historical pass 2026-11-11 (run, candidate hash not attached) was on `wifi.sh`; rerun on soundtapd's Wi-Fi manager |
-| network diagnostics read the log file | open |
+| network diagnostics read the log file | open: not run 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): no SSH, and `GET /api/debug` waits for a button press (no paired client) |
 | multiroom leader address and id file; reboot of a follower (section D.3) | open |
 | liveness kills count toward the app override rollback: an uploaded soundtapd (`POST /api/soundtapd`) that stops answering `/api/info` after its trial is killed (log `soundtapd: no answer on /api/info 5 times, killing`); the third kill in a row puts the firmware's own soundtapd back (log and boot trace `soundtapd override dropped: it failed 3 times in a row`, both in the support bundle), and `soundtapdRestarts` in `/api/health` rises by one per kill. There is no liveness counter: the init script's `soundtapd_loop` is the liveness check (ADR 0121) | open |
-| current candidate with kernel/ffmpeg and dependency fixes from the dependency updates boots and plays | open |
+| current candidate with kernel/ffmpeg and dependency fixes from the dependency updates boots and plays | open: 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): installed, booted and confirmed; preset 1 reported `PLAY_STATE` for 60 s with no underrun. Still to do: line out by ear |
 | front-panel reset/setup chords held during an install (BCO flash applies only to ST20) | open |
-| cancelled or replaced sleep timer does not reach standby | open |
+| cancelled or replaced sleep timer does not reach standby | pass 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): a cancelled 1 minute timer left the radio playing 90 s later; a 1 minute timer replaced by a 2 minute one reached standby 111-121 s after the replacement |
 | leave a multiroom group through the web server; regroup | open |
 | clearing pairings ends a phone's stream | open |
 | multiroom follower starts in a local source's order | open |
-| probe upload does not hold the install lock | open |
-| notify clips read one at a time (audible on the WLA only) | open |
-| station logos in the UI (images only) | open |
+| probe upload does not hold the install lock | open: not run 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): every request that would show the install lock waits for a button press without the SSH device token |
+| notify clips read one at a time (audible on the WLA only) | open: 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): an upload sent while a slow one was still being read got 503 `busy`; the slow one and a later one got 200. Still to do: by ear |
+| station logos in the UI (images only) | open: 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): every logo address in the presets and the recent list loaded as an image (HTTP 200). Still to do: look at them in the rendered UI |
 | proxy forwards only to an address that answers as that speaker (multiroom) | open |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |

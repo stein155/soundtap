@@ -118,6 +118,23 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
   went back to its saved home network within about 10 s. After the first join the clock was
   0.4 s from the Pi's.
 
+### Wireless Link runs, 2026-11-29
+
+The owner's Wireless Link ("Zolder"), on the signed draft of 0.1.0-alpha.9 Core (`SoundTap-Core-0.1.0-alpha.9.stu`,
+sha256
+`1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf`), tested from a Raspberry Pi.
+Release approval stays with the [hardware checklist](hardware-test.md#open-hardware-checks).
+
+- **Install.** Over a development build, with
+  [`install-candidate.sh`](../../tools/hil/install-candidate.sh): the signed package through
+  `POST /api/firmware?install=1` with the SSH device token, then `POST /api/reboot`. PONG to
+  PING, back after 38 s, boot confirmed, U-Boot boot count 1, the SPL and U-Boot hashes
+  unchanged.
+- **No shell afterwards.** The draft is a production image: port 22 did not answer and no client
+  was paired, so the rows that need a shell or a button press were not run.
+- **Sound.** Line out only, muted before the start from standby (which read the wake floor, 10)
+  and then set to volume 3. Nobody listened: playback results are what the HTTP API reported.
+
 ### Wi-Fi security runs
 
 The owner's SoundTouch 20 ("Keuken"), on SoundTap main of 2026-11-27/28, between 0.1.0-alpha.7 and
