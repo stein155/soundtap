@@ -10,6 +10,15 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+## [app-v0.1.0-alpha.9] - 2026-11-29
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.9] - 2026-11-29
+
+The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
 ### Added
 
 - **Paired API clients.** A client such as a test rig or a home hub pairs once with
@@ -17,6 +26,17 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   `X-SoundTap-Client-Token` confirms the requests that wait for a press, so release tests
   can run without someone at the speaker. The web UI keeps the press. Settings lists the
   paired apps with a Remove, and a factory reset or restore unpairs them all.
+
+### Changed
+
+- **You can leave the update screen** while a speaker updates and go on using the app and your
+  other speakers. A notice above the player shows how far the update is; tap it to see the
+  update screen again.
+- **SoundTouch 20: the display shows something about a second sooner** after you plug it in.
+- **SoundTouch 20: the display's animations are smooth**, at about 20 frames a second instead of
+  about 5.
+- **SoundTouch 20: no Wi-Fi symbol on the display.** The Wi-Fi lamp right above it already
+  shows the connection.
 
 ### Fixed
 
@@ -52,29 +72,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Radio that stalls with nothing left in the read-ahead shows buffering instead of playing until audio flows again.
 - TuneIn presets taken over from the stock software without a logo get the station's logo.
 - The SoundTouch 300 shows its last known lip-sync delay after a restart instead of none until the bar reports it.
-
-## [app-v0.1.0-alpha.9] - 2026-11-29
-
-- The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under
-  that release.
-
-## [os-v0.1.0-alpha.9] - 2026-11-29
-
-The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
-
-### Changed
-
-- **You can leave the update screen** while a speaker updates and go on using the app and your
-  other speakers. A notice above the player shows how far the update is; tap it to see the
-  update screen again.
-- **SoundTouch 20: the display shows something about a second sooner** after you plug it in.
-- **SoundTouch 20: the display's animations are smooth**, at about 20 frames a second instead of
-  about 5.
-- **SoundTouch 20: no Wi-Fi symbol on the display.** The Wi-Fi lamp right above it already
-  shows the connection.
-
-### Fixed
-
+- **`/api/health` shows how often the boot loader started the speaker's last boot**, and warns
+  when it took more than one try.
 - **An update waits until the speaker has confirmed the update before it.** Right after an
   update, while the speaker still checks the new firmware, the previous firmware is the only one
   known to start; an update in that minute (on a SoundTouch 20, until its network card is set
@@ -125,6 +124,10 @@ The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
   internet.**
 - **An app version older than the latest security fix goes back on the speaker only with a
   button press on the speaker.** The Updates page no longer installs it on its own.
+- **Another website can no longer start a request that waits for the button on the speaker**,
+  and turning crash reports on now waits for that press too.
+- **Notification clips are limited in size**, so a large one cannot use up the speaker's memory.
+- **Bluetooth audio no longer runs with full system rights.**
 
 ## [app-v0.1.0-alpha.8] - 2026-11-28
 
