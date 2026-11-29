@@ -610,6 +610,7 @@ prohibited and historical results are not silently counted as pending executable
 | front-panel reset/setup chords held during an install (BCO flash applies only to ST20) | open |
 | cancelled or replaced sleep timer does not reach standby | open |
 | leave a multiroom group through the web server; regroup | open |
+| follow refuses the speaker's own names: `POST /api/multiroom/follow` with its own `.local` name, `soundtap.local` and its bare name each answers 400 `invalid host`, and another speaker's name still joins | open |
 | clearing pairings ends a phone's stream | open |
 | standby CPU and keypad/display wake latency; every key and 1750 ms preset hold; partial CPU measurements above | open |
 | multiroom follower starts in a local source's order | open |

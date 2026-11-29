@@ -1240,6 +1240,29 @@ func TestFollowRefusesThisSpeakersOwnAddress(t *testing.T) {
 	}
 }
 
+// Nor may it follow its own mDNS name, the shared name or its name at the router.
+func TestFollowRefusesThisSpeakersOwnName(t *testing.T) {
+	t.Parallel()
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.mdns = fakeMDNS{}
+
+	for _, host := range []string{"keuken.local", "Keuken.local.", "soundtap.local", "keuken"} {
+		w := httptest.NewRecorder()
+		srv.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
+			strings.NewReader(`{"host":"`+host+`"}`)))
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("follow %q returned %d, want 400", host, w.Code)
+		}
+	}
+
+	if srv.ownName("zolder.local") {
+		t.Error("another speaker's name counts as this one's")
+	}
+}
+
 // Two speakers asked to follow each other at once both see "follows nobody" on the first
 // look. The look after the write must catch the other's follow, or A->B->A is persisted.
 //

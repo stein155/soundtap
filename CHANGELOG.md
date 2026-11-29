@@ -21,6 +21,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   it from the other speakers' lists, from multi-room and from the app for ten minutes.
 - **A Wi-Fi network you forget stays forgotten.** The speaker used to keep it loaded until its
   next restart, and went back to it when the network it was on went away.
+- **A speaker can no longer be told to follow itself by name.** Asked to follow its own
+  `.local` name or its name at the router, it used to join its own group and sit silent.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

@@ -178,7 +178,7 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 // followRefusal says why this speaker may not follow host: a status and a message, or 0.
 // It returns the status code, then the message; code 0 means no refusal.
 func (s *Server) followRefusal(ctx context.Context, host, id string) (int, string) {
-	if host != "" && (!followHostOK.MatchString(host) || !followTargetAllowed(host)) {
+	if host != "" && (!followHostOK.MatchString(host) || !followTargetAllowed(host) || s.ownName(host)) {
 		return http.StatusBadRequest, "invalid host"
 	}
 
@@ -215,6 +215,21 @@ func followTargetAllowed(host string) bool {
 	ip := literalIP(host)
 
 	return ip == nil || !ownAddress(ip)
+}
+
+// ownName reports whether host is one of the names that are this speaker (localNames): its
+// .local name, the shared one, its name at the router. Following one, the speaker would follow
+// itself the way followTargetAllowed refuses for its own address.
+func (s *Server) ownName(host string) bool {
+	host = hostOnly(host)
+
+	for _, name := range s.localNames() {
+		if name != "" && strings.EqualFold(host, strings.TrimSuffix(name, ".")) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // KeepFollow reports, once, whether the leave from MULTIROOM now happening is the
