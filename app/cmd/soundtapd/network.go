@@ -31,7 +31,10 @@ const (
 	apiMaxHeaderBytes = 16 << 10
 	bootDisarmMode    = 0o644
 	wifiConfDirMode   = 0o755
-	ipRefreshInterval = 15 * time.Second
+	// ipRefreshInterval is how often the address is read again. A read is a route lookup
+	// (a UDP connect, nothing sent), and a slower one left /api/info on the old network's
+	// address for up to that long after a rejoin.
+	ipRefreshInterval = time.Second
 	mdnsPeersBuffered = 16
 )
 

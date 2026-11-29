@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -291,6 +292,40 @@ func TestMaintainIPClearsLostRoute(t *testing.T) {
 	if got := speaker.StatusSnapshot().IP; got != "" {
 		t.Fatalf("stale IP remains after route loss: %q", got)
 	}
+}
+
+// After a rejoin on another network the new address shows within about a second, not
+// after a whole slow refresh with the old network's address still reported. A development
+// run, so no responder is handed to the nil web server.
+//
+//nolint:paralleltest // changes package-wide state other tests read: devMode
+func TestMaintainIPFollowsARejoinSoon(t *testing.T) {
+	devMode.Store(true)
+	t.Cleanup(func() { devMode.Store(false) })
+
+	old, next := "10.42.0.105", "192.168.88.126"
+
+	var lookups atomic.Int32
+
+	speaker := speakerstate.New()
+	speaker.SetIP(old)
+
+	go maintainIPWith(t.Context(), speaker, nil, "test", noMDNSService(), slog.New(slog.DiscardHandler),
+		ipRefreshInterval, func() string {
+			if lookups.Add(1) == 1 {
+				return old // the first read, before the rejoin
+			}
+
+			return next
+		})
+
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if speaker.StatusSnapshot().IP == next {
+			return
+		}
+	}
+
+	t.Fatalf("ip still %q 2 s after the rejoin", speaker.StatusSnapshot().IP)
 }
 
 // A speaker without an address keeps asking, whatever the normal interval.

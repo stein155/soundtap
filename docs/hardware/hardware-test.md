@@ -604,6 +604,7 @@ prohibited and historical results are not silently counted as pending executable
 | one phone plays at a time (two phones) | open |
 | stock's Wi-Fi carried over by decrypting its profile | open |
 | network diagnostics read the log file | open |
+| address after a network switch: `GET /api/info` every 0.5 s while the speaker moves from a bench AP to the home network; `ip` shows the old network's address for at most 1 s after the new lease (log `msg=ip comp=net addr=…`) | open |
 | multiroom leader address and id file; reboot of a follower (section D.3) | open |
 | liveness kills count toward the app override rollback: an uploaded soundtapd (`POST /api/soundtapd`) that stops answering `/api/info` after its trial is killed (log `soundtapd: no answer on /api/info 5 times, killing`); the third kill in a row puts the firmware's own soundtapd back (log and boot trace `soundtapd override dropped: it failed 3 times in a row`, both in the support bundle), and `soundtapdRestarts` in `/api/health` rises by one per kill. There is no liveness counter: the init script's `soundtapd_loop` is the liveness check (ADR 0121) | open |
 | current candidate with kernel/ffmpeg and dependency fixes from the dependency updates boots and plays | open |

@@ -26,6 +26,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - **A speaker that a follower has just joined no longer follows another speaker.** In the
   seconds before the follower's stream connected, the leader could be grouped under a third
   speaker, which chained the group or looped it.
+- **The speaker's address in the app is current within a second of a network change.** After
+  a switch to another Wi-Fi network it used to show the old network's address for up to 15 s.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
