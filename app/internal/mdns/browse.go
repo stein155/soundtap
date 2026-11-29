@@ -17,6 +17,13 @@ import (
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
 
+// resolveRetries are the waits before each new try at a resolve that failed while avahi still
+// reports the instance. A speaker whose answer is late once (an ST20 off-channel for a scan)
+// would otherwise be missing from the device list until the next browser refresh.
+//
+//nolint:gochecknoglobals // a fixed table
+var resolveRetries = []time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second}
+
 // maxResolving bounds the resolves in flight: each new instance avahi reports is resolved
 // on its own, and a flood of names must not become a flood of goroutines.
 const maxResolving = 4
@@ -92,7 +99,7 @@ func (r *Responder) browseSession(ctx context.Context, tbl *table, updates chan<
 		r: r, c: conn, t: tbl, updates: updates,
 		path: "", pending: nil, gen: 0,
 		results: make(chan lookup), slots: make(chan struct{}, maxResolving),
-		inflight: 0, cancels: map[instanceKey]context.CancelFunc{},
+		inflight: 0, cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
 	}
 	for {
 		err = brw.start(ctx)
@@ -143,6 +150,8 @@ type browser struct {
 	// cancels ends a key's resolve once it is reported again or removed, so a superseded one
 	// gives its slot back at once.
 	cancels map[instanceKey]context.CancelFunc
+	// tries counts the failed resolves of a key since avahi reported it (resolveRetries).
+	tries map[instanceKey]int
 }
 
 // start makes a new browser. A new browser lists the peers there are now; one that left
@@ -157,6 +166,7 @@ func (b *browser) start(ctx context.Context) error {
 
 	b.t.known = map[string]map[string]Peer{}
 	b.pending = map[instanceKey]uint64{}
+	b.tries = map[instanceKey]int{}
 
 	for key, cancel := range b.cancels { // a browser of before the refresh: its results are dropped
 		cancel()
@@ -186,7 +196,7 @@ func (b *browser) follow(ctx context.Context, refresh, tick <-chan time.Time) er
 			return errRefresh
 		case result := <-b.results:
 			b.inflight--
-			b.resolved(&result)
+			b.resolved(ctx, &result)
 		case <-tick:
 			peers := b.t.all()
 			for i := range peers {
@@ -216,18 +226,13 @@ func (b *browser) signal(ctx context.Context, sig *dbus.Signal) error {
 		case len(b.pending) >= maxPeers || b.inflight >= maxPeers:
 			b.r.note("ignored: too many instances resolving: " + key.name)
 		default:
-			b.stopResolve(key)
-
-			rctx, cancel := context.WithCancel(ctx)
-			b.cancels[key] = cancel
-			b.gen++
-			b.pending[key] = b.gen
-			b.inflight++
-			resolveAsync(ctx, rctx, b.c, key, b.gen, b.path, b.slots, b.results)
+			delete(b.tries, key)
+			b.resolve(ctx, key, 0)
 		}
 	case avahiBrowser + ".ItemRemove":
 		if key, ok := item(sig); ok {
 			delete(b.pending, key)
+			delete(b.tries, key)
 			b.stopResolve(key)
 
 			gone := b.t.removed(interfaceName(key.iface), key.name)
@@ -246,6 +251,18 @@ func (b *browser) signal(ctx context.Context, sig *dbus.Signal) error {
 	return nil
 }
 
+// resolve starts a resolve of key after wait, superseding the one running for it.
+func (b *browser) resolve(ctx context.Context, key instanceKey, wait time.Duration) {
+	b.stopResolve(key)
+
+	rctx, cancel := context.WithCancel(ctx)
+	b.cancels[key] = cancel
+	b.gen++
+	b.pending[key] = b.gen
+	b.inflight++
+	b.resolveAsync(ctx, rctx, key, wait)
+}
+
 // stopResolve ends the resolve running for key, if any.
 func (b *browser) stopResolve(key instanceKey) {
 	if cancel, ok := b.cancels[key]; ok {
@@ -254,8 +271,9 @@ func (b *browser) stopResolve(key instanceKey) {
 	}
 }
 
-// resolved applies a resolve unless the instance was removed, or reported again, since.
-func (b *browser) resolved(result *lookup) {
+// resolved applies a resolve unless the instance was removed, or reported again, since. A
+// failed one is tried again after each of resolveRetries while avahi still reports it.
+func (b *browser) resolved(ctx context.Context, result *lookup) {
 	if result.browser != b.path || b.pending[result.key] != result.gen {
 		return
 	}
@@ -264,10 +282,19 @@ func (b *browser) resolved(result *lookup) {
 	b.stopResolve(result.key)
 
 	if result.err != nil {
-		b.r.note("not resolved: " + result.key.name + ": " + result.err.Error())
+		tries := b.tries[result.key]
+		b.r.note("not resolved: " + result.key.name + ": " + result.err.Error() +
+			" (try " + strconv.Itoa(tries+1) + " of " + strconv.Itoa(len(resolveRetries)+1) + ")")
+
+		if tries < len(resolveRetries) && ctx.Err() == nil {
+			b.tries[result.key] = tries + 1
+			b.resolve(ctx, result.key, resolveRetries[tries])
+		}
 
 		return
 	}
+
+	delete(b.tries, result.key)
 
 	iface := interfaceName(result.key.iface)
 
@@ -306,17 +333,25 @@ func firstString(body []any) string {
 	return ""
 }
 
-// resolveAsync resolves key once a slot is free and hands the outcome back. rctx ends this
-// resolve alone, when it is superseded; its outcome still goes back, so the browser's count
-// of resolves in flight stays true. Only the session's end (ctx) drops it.
-func resolveAsync(ctx, rctx context.Context, conn *sysbus.Conn, key instanceKey, gen uint64,
-	browser dbus.ObjectPath, slots chan struct{}, results chan<- lookup,
-) {
+// resolveAsync resolves key after wait, once a slot is free, and hands the outcome back. rctx
+// ends this resolve alone, when it is superseded; its outcome still goes back, so the
+// browser's count of resolves in flight stays true. Only the session's end (ctx) drops it.
+func (b *browser) resolveAsync(ctx, rctx context.Context, key instanceKey, wait time.Duration) {
+	conn, gen, browser, slots, results := b.c, b.gen, b.path, b.slots, b.results
+
 	safego.Go("mdns.resolve", func() {
 		var (
 			res resolved
 			err error
 		)
+
+		delay := time.NewTimer(wait)
+		defer delay.Stop()
+
+		select {
+		case <-delay.C:
+		case <-rctx.Done():
+		}
 
 		select {
 		case slots <- struct{}{}:

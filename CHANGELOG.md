@@ -17,6 +17,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   leaves Wi-Fi on the world domain.
 - Notification requests report an upstream error when the remote clip cannot be read.
 - Browsing an empty DLNA folder returns an empty array.
+- **A speaker that answers late once stays in the speaker list.** One missed answer used to hide
+  it from the other speakers' lists, from multi-room and from the app for ten minutes.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
