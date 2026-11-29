@@ -272,6 +272,12 @@ Everything below is HTTP on :80, with no token (ADR 0055). Debug, install and re
 wait for a key held on the speaker, or take the one-shot `X-SoundTap-Device-Token` from
 `/run/soundtap/confirm-token` when you have root.
 
+The bench pairs once per speaker: `POST /api/pair {"name":"bench pi"}`, one hold, and keep the
+`token` it answers. From then on it sends `X-SoundTap-Client-Token: <token>` in place of the SSH
+device token, also on a production image without a shell; the log says `confirmed by paired
+client`. `DELETE /api/pair/{id}` with the same token unpairs it, and then requests wait for the
+hold again.
+
 | Need | Route |
 | --- | --- |
 | State, logs, kernel messages, installer and slot status, discovery table | `GET /api/debug` |

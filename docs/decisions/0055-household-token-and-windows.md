@@ -39,7 +39,8 @@ That check prevents misrouting; it is not authentication. Signed updates are
   `/api/reboot`, `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
   `/api/soundtapd`, `POST /api/firmware?install=1`, `DELETE /api/soundtapd`,
   `POST /api/crash-report/enable` (once on, the home network reads crash traces;
-  [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), and `GET /api/debug`. The install uploads wait for every package, signed or not: a release's
+  [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), `POST /api/pair` and
+  `DELETE /api/pair/{id}` (below), and `GET /api/debug`. The install uploads wait for every package, signed or not: a release's
   `.sig` can be sent with another body, and the press is also what lets an unsigned one install
   ([ADR 0048](0048-signed-updates.md)). `POST /api/update` and `POST /api/core-update`, where
   the speaker fetches a signed release itself, never wait
@@ -84,6 +85,37 @@ That check prevents misrouting; it is not authentication. Signed updates are
 - Speaker-to-speaker routes (proxy, multiroom invite and follow) are not gated: a peer that is
   asked to do something dangerous waits for its own hold.
 - The gate applies only under `SOUNDTAP_FIRMWARE=1`, so tests and desktop runs are unchanged.
+
+### Paired API clients
+
+A production image has no shell, so without something more every reboot, Wi-Fi change,
+install and support bundle in a release test needs the owner at the speaker. A client that
+asks to be paired, such as the bench rig or a home hub, gets a token of its own, and the press
+that pairs it is the last one it needs. This is a departure from stock, which had no
+confirmation at all, and it does not bring the household token back for browsers: the web UI
+keeps the press, and the page has no pairing button.
+
+- **Pair.** `POST /api/pair {"name":"bench pi"}` waits for the hold. When the owner holds a
+  key, it answers `{"id","token"}` once: 32 bytes from crypto/rand as 64 hex characters, and an
+  8-hex id. The speaker stores only the token's SHA-256, with the name, the time it was paired
+  and when it was last used, in `paired-clients.json` in the state directory (mode 0600). It
+  holds at most 8 clients; a ninth gets 409 until one is removed.
+- **Use.** `X-SoundTap-Client-Token` on any press route confirms at once and logs
+  `confirmed by paired client`. Unlike the device token it does not rotate or expire. A wrong
+  or unknown token is treated like no token: the request waits for the hold, and the client
+  learns nothing until the window closes. There is no 401 to probe for valid tokens with.
+  `lastUsed` is written back at most once a minute, to spare the NAND.
+- **Scope.** A paired client may do whatever a press may do. Scopes per route would add
+  nothing: the press that pairs it already granted that.
+- **List and remove.** `GET /api/pair` lists the id, name, creation time and `lastUsed`,
+  never a token or its hash. `DELETE /api/pair/{id}` needs the hold or a paired client's
+  token, so a client can unpair itself. Settings, For developers, Paired apps lists the
+  clients with a Remove that leads to the hold. A factory reset and a restore unpair every
+  client. The support bundle lists their names and ids.
+- **Risk.** The token goes over plain HTTP on the home network, like every other request, and
+  anyone who can sniff the LAN can take it. Two things limit the risk: only a client the owner
+  chose to pair holds one, and one press removes it. A file that cannot be read pairs nothing
+  and lets no token through.
 
 ### Bluetooth pairs only inside a five-minute window
 
@@ -157,6 +189,8 @@ leaving the close to BlueZ's `DiscoverableTimeout` (the controller keeps answeri
 - `app/internal/web/confirm.go`: `needsPress`, `Server.onDevice`, `web.DeviceConfirm`,
   `web.ErrConfirmSuperseded`, `web.DeviceTokenHeader`; `app/internal/web/web.go:Server.updateApp`
   asks only when a tag is named.
+- `app/internal/web/pair.go`: `pairedClients`, `web.ClientTokenHeader`, the `/api/pair` routes;
+  `Server.pressed` checks a paired token before it waits.
 - `app/cmd/soundtapd/confirm.go`: `deviceConfirm` (the lane, the token, the panel text) and
   `confirmHold`; `app/cmd/soundtapd/buttons.go:buttonHandler.confirmPressed` times the hold and
   `app/cmd/soundtapd/buttons.go:buttonHandler.adopt` takes a key already down;

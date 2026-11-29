@@ -97,6 +97,8 @@ func routeAccess() map[string]string {
 		"GET /api/debug": press,
 		// Crash reports, once on, quote traces and log lines to the home network.
 		"POST /api/crash-report/enable": press,
+		// Pairing an API client grants it the press for good; a client may unpair itself.
+		"POST /api/pair": press, "DELETE /api/pair/{id}": press, "GET /api/pair": open,
 
 		// Hooks for the player, the receivers and bt.sh on the speaker itself.
 		"POST /api/source": loopback, "POST /api/nowplaying": loopback, "POST /api/position": loopback,

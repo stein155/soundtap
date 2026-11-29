@@ -3600,6 +3600,153 @@
         ]
       }
     },
+    "/api/pair": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "List paired API clients",
+        "description": "Never shows a token or its hash.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "created": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastUsed": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The zero time until the client first confirms a request; written back at most once a minute."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Pair an API client",
+        "description": "Needs a press on the speaker. Answers the client's token once; the speaker keeps only its SHA-256. At most 8 clients; a ninth gets 409. Send the token in the X-SoundTap-Client-Token header and every request that needs a press on the speaker passes without one. A wrong or unknown token waits for the press like no token at all. The token travels over plain HTTP on the home network; remove a client that is no longer used. Browsers are not paired: the web UI keeps the press (ADR 0055).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "What the owner sees in Settings, 1 to 64 characters."
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "string",
+                      "description": "64 hex characters, shown only in this answer."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Request"
+          }
+        ]
+      }
+    },
+    "/api/pair/{id}": {
+      "delete": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Remove a paired API client",
+        "description": "Needs a press on the speaker, or any paired client's token, so a client can unpair itself.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The id POST /api/pair answered.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Request"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/reboot": {
       "post": {
         "tags": [

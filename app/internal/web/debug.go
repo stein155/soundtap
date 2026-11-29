@@ -64,6 +64,7 @@ func (s *Server) debugText(r *http.Request) string {
 	s.writeDiscoveryDebug(&out)
 
 	s.writeDebugStores(&out)
+	s.writeDebugPairedClients(&out)
 
 	out.WriteString("\n== firmware install recovery ==\n")
 	s.recovery.WriteDebug(&out)
@@ -118,6 +119,10 @@ func (s *Server) writeDebugStores(out *strings.Builder) {
 
 	if s.favoritesStore != nil {
 		line("favorites", s.favoritesStore.LoadErr())
+	}
+
+	if s.pairs != nil {
+		line("paired", s.pairs.LoadErr())
 	}
 }
 

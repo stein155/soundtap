@@ -3914,6 +3914,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List paired API clients
+         * @description Never shows a token or its hash.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            clients?: {
+                                id?: string;
+                                name?: string;
+                                /** Format: date-time */
+                                created?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description The zero time until the client first confirms a request; written back at most once a minute.
+                                 */
+                                lastUsed?: string;
+                            }[];
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Pair an API client
+         * @description Needs a press on the speaker. Answers the client's token once; the speaker keeps only its SHA-256. At most 8 clients; a ninth gets 409. Send the token in the X-SoundTap-Client-Token header and every request that needs a press on the speaker passes without one. A wrong or unknown token waits for the press like no token at all. The token travels over plain HTTP on the home network; remove a client that is no longer used. Browsers are not paired: the web UI keeps the press (ADR 0055).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
+                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description What the owner sees in Settings, 1 to 64 characters. */
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id?: string;
+                            /** @description 64 hex characters, shown only in this answer. */
+                            token?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a paired API client
+         * @description Needs a press on the speaker, or any paired client's token, so a client can unpair itself.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
+                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                };
+                path: {
+                    /** @description The id POST /api/pair answered. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reboot": {
         parameters: {
             query?: never;

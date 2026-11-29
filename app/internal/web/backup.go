@@ -234,6 +234,9 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 	restored := s.restorePresets(ctx, parsed.Presets, try)
 	codec, err := restoreCodec(s.codecDir(), parsed.CodecScript, wantedCodec)
 	try("codec script", err)
+	// A backup carries no paired clients, and the ones paired here belong to whoever ran
+	// this speaker before the restore.
+	try("paired clients", s.pairs.clear())
 
 	if codec {
 		s.log.Info("restored the codec script; sound returns at the next restart", "name", parsed.CodecScript.Name)
@@ -435,6 +438,14 @@ func (s *Server) factoryReset(w http.ResponseWriter, r *http.Request) {
 	err = s.settings.Reset()
 	if err != nil {
 		s.fail(w, "clear settings failed", err)
+
+		return
+	}
+
+	// A paired client was the previous owner's choice.
+	err = s.pairs.clear()
+	if err != nil {
+		s.fail(w, "clear paired clients failed", err)
 
 		return
 	}

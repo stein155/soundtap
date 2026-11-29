@@ -145,6 +145,12 @@ func confirmPrompt(what string) string {
 		return "Install?"
 	}
 
+	// Pairing an API client asks the generic question: the panel has no room to say which
+	// app, and the owner started the pairing from that app a moment ago.
+	if strings.HasPrefix(what, "DELETE /api/pair/") {
+		return "Unpair?"
+	}
+
 	// Turning crash reports on lets the home network read traces and log lines.
 	if strings.HasPrefix(what, "GET /api/debug") || what == "POST /api/crash-report/enable" {
 		return "Share logs?"

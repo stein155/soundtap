@@ -201,6 +201,7 @@ type Server struct {
 	recentArtTried sync.Map              // recent station locations whose logo was looked up
 	presetArtTried sync.Map              // preset station ids whose logo was looked up
 	favoritesStore *favorites.Store      // saved favorites
+	pairs          *pairedClients        // API clients paired with a press (POST /api/pair)
 	presetsLoadErr func() error          // what opening presets.json found; nil = not wired
 
 	// sleep is the in-memory sleep timer (sleep.go); sleepUnit is one of its minutes,

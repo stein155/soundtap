@@ -10,6 +10,14 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Added
+
+- **Paired API clients.** A client such as a test rig or a home hub pairs once with
+  `POST /api/pair` and one press on the speaker. From then on its
+  `X-SoundTap-Client-Token` confirms the requests that wait for a press, so release tests
+  can run without someone at the speaker. The web UI keeps the press. Settings lists the
+  paired apps with a Remove, and a factory reset or restore unpairs them all.
+
 ### Fixed
 
 - **A speaker that joins newly saved Wi-Fi keeps its other networks.** When new settings

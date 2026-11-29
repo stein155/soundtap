@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/web/apierror"
@@ -52,14 +53,14 @@ func needsPress(r *http.Request) bool {
 		// the speaker. Turning crash reports on opens a view of the logs and traces to the
 		// home network, which the support bundle keeps behind the press.
 		case "/api/factory-reset", "/api/restore", "/api/reboot", "/api/wifi", "/api/setup",
-			"/api/bluetooth/clear", bluetoothForgetPath, soundtapdUpdatePath, crashReportsOnPath:
+			"/api/bluetooth/clear", bluetoothForgetPath, soundtapdUpdatePath, crashReportsOnPath, pairPath:
 			return true
 		case firmwareUploadPath:
 			// Without ?install=1 it only says what a package is.
 			return r.URL.Query().Get("install") == "1"
 		}
 	case http.MethodDelete:
-		return path == soundtapdUpdatePath
+		return path == soundtapdUpdatePath || strings.HasPrefix(path, pairPath+"/")
 	default:
 		// Anything else needs nothing here.
 	}
@@ -88,9 +89,17 @@ func (s *Server) onDevice(next http.Handler) http.Handler {
 	})
 }
 
-// pressed waits for the hold on the speaker; on false it has written the error.
+// pressed waits for the hold on the speaker; on false it has written the error. A paired
+// client's token passes at once. Any other token, a wrong one included, waits for the hold
+// like no token at all, so a guess learns nothing until the window closes.
 func (s *Server) pressed(w http.ResponseWriter, r *http.Request) bool {
 	if s.deviceConfirm == nil {
+		return true
+	}
+
+	if id := s.pairs.match(r.Header.Get(ClientTokenHeader), time.Now().UTC()); id != "" {
+		s.log.Info("confirmed by paired client", "id", id, "action", r.Method+" "+r.URL.Path)
+
 		return true
 	}
 

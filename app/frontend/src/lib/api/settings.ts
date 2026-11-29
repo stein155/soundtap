@@ -184,6 +184,24 @@ export async function forgetBluetoothDevice(address: string, speaker?: string): 
   });
 }
 
+// API clients the owner paired with a press (POST /api/pair, ADR 0055): the bench, a home
+// hub. The page only lists and removes them; pairing is for the clients themselves.
+export interface PairedClient {
+  id: string;
+  name: string;
+  created: string;
+  lastUsed: string;
+}
+
+export async function getPairedClients(speaker?: string): Promise<PairedClient[]> {
+  const r = await getJSON<{ clients?: PairedClient[] | null }>('/api/pair', speaker);
+  return r.clients ?? [];
+}
+
+export async function unpairClient(id: string, speaker?: string): Promise<unknown> {
+  return sendWithin(`/api/pair/${encodeURIComponent(id)}`, 'DELETE', { speaker });
+}
+
 export async function pairBluetooth(speaker?: string): Promise<unknown> {
   return send('/api/bluetooth/pair', 'POST', undefined, speaker);
 }

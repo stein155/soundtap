@@ -753,6 +753,8 @@ func TestConfirmPrompt(t *testing.T) {
 		"GET /api/debug":                "Share logs?",
 		"GET /api/debug/pprof/heap":     "Share logs?",
 		"POST /api/crash-report/enable": "Share logs?",
+		"POST /api/pair":                "Continue?",
+		"DELETE /api/pair/0a1b2c3d":     "Unpair?",
 		"POST /api/something-new":       "Continue?",
 	} {
 		if got := confirmPrompt(what); got != want {

@@ -126,6 +126,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.tunein, srv.backend, srv.settings, srv.update = opts.TuneIn, opts.Backend, opts.Settings, opts.Update
 	srv.np, srv.log, srv.version, srv.homeDir = opts.NowPlaying, opts.Log, opts.Update.Version(), opts.Home
 	srv.favoritesStore = favorites.Open(filepath.Join(opts.Home, "favorites.json"))
+	srv.pairs = openPairedClients(filepath.Join(opts.Home, pairedClientsFile))
 	srv.startedAt = time.Now()
 	srv.ui = newGzipAssets(sub, http.FileServer(http.FS(sub)))
 	srv.notifyClient = upnp.MediaClient(notifyFetchTimeout)
