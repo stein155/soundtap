@@ -68,6 +68,40 @@ func (s *Speaker) StorePresetIfEmpty(
 	return true, nil
 }
 
+// SetPresetArt gives the preset in slot its artwork while the slot still holds location,
+// so a preset the owner changed meanwhile keeps what they chose. It reports whether it did.
+func (s *Speaker) SetPresetArt(ctx context.Context, slot int, location, art string) (bool, error) {
+	err := live(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	s.presetMu.Lock()
+	defer s.presetMu.Unlock()
+
+	s.lock()
+	preset, held := s.presets[slot]
+	s.unlock()
+
+	if !held || preset.Location != location || preset.Art == art {
+		return false, nil
+	}
+
+	err = speaker.CheckPreset(preset.Name, art)
+	if err != nil {
+		return false, err //nolint:wrapcheck // CheckPreset words it for the caller, which logs it as it is.
+	}
+
+	preset.Art = art
+
+	err = s.savePresetLocked(slot, &preset)
+	if err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
 // savePreset persists a preset change (nil removes the slot) and only then applies it
 // in memory.
 func (s *Speaker) savePreset(slot int, preset *Preset) error {

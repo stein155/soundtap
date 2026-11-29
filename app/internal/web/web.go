@@ -199,6 +199,7 @@ type Server struct {
 	builtinClips   map[string]*audioClip // permanent clips (no TTL); e.g. the preset-store tone
 	recentStore    *recent.Store         // recently-played list; nil = feature disabled
 	recentArtTried sync.Map              // recent station locations whose logo was looked up
+	presetArtTried sync.Map              // preset station ids whose logo was looked up
 	favoritesStore *favorites.Store      // saved favorites
 	presetsLoadErr func() error          // what opening presets.json found; nil = not wired
 

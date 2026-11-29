@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/spotify"
@@ -50,7 +51,55 @@ func (s *Server) presets(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	s.fillPresetLogos(ctx, stored)
 	writeJSON(w, http.StatusOK, stored)
+}
+
+// presetArtSetter is a Backend that can give a preset its logo without replacing a preset
+// stored meanwhile (speakerstate.Speaker.SetPresetArt).
+type presetArtSetter interface {
+	SetPresetArt(ctx context.Context, slot int, location, art string) (bool, error)
+}
+
+// fillPresetLogos looks up the logo of each TuneIn preset that has none a browser can load
+// (stock's presets carry none, or the speaker's display icon) and stores it. Like the
+// recent list it runs in the background, once per station per boot: the next read has it.
+func (s *Server) fillPresetLogos(ctx context.Context, stored []speaker.Preset) {
+	setter, ok := s.backend.(presetArtSetter)
+	if !ok || s.tunein == nil {
+		return
+	}
+
+	for _, preset := range stored {
+		if preset.Source != sourceTuneIn || preset.StationID == "" || speaker.OwnStream(preset.StationID) ||
+			browserArt(preset.Logo) != "" {
+			continue
+		}
+
+		if _, tried := s.presetArtTried.LoadOrStore(preset.StationID, true); tried {
+			continue
+		}
+
+		// The lookup outlives this request: its answer is for the next read.
+		lookupCtx := context.WithoutCancel(ctx)
+
+		safego.Go("preset.logo", func() { s.lookUpPresetLogo(lookupCtx, setter, &preset) })
+	}
+}
+
+func (s *Server) lookUpPresetLogo(ctx context.Context, setter presetArtSetter, preset *speaker.Preset) {
+	ctx, done := context.WithTimeout(ctx, recentArtTimeout)
+	defer done()
+
+	_, logo := s.tunein.Describe(ctx, preset.StationID)
+	if browserArt(logo) == "" {
+		return
+	}
+
+	_, err := setter.SetPresetArt(ctx, preset.Slot, preset.Location, logo)
+	if err != nil {
+		s.log.Warn("preset logo not saved", "slot", preset.Slot, "err", err)
+	}
 }
 
 // presetList is the speaker's presets in the backup and preset-move shape.
