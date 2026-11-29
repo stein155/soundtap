@@ -127,10 +127,10 @@ type health struct {
 	// control (ADR 0031); absent on every other model and with a BCO app without counters.
 	BCO *bco.LinkStats `json:"bco,omitempty"`
 	// Firewall is FirewallLoaded, FirewallMissing or FirewallNA (firewall.go).
-	Firewall              string   `json:"firewall"`
-	FirewallRulesetSHA256 string   `json:"firewallRulesetSha256,omitempty"`
-	FirewallLANNets       []string `json:"firewallLanNets,omitempty"`
-	Warnings              []string `json:"warnings"`
+	Firewall              string    `json:"firewall"`
+	FirewallRulesetSHA256 string    `json:"firewallRulesetSha256,omitempty"`
+	FirewallLANNets       *[]string `json:"firewallLanNets,omitempty"`
+	Warnings              []string  `json:"warnings"`
 	// Boot is the running boot, for the bench scripts (tools/hil/).
 	Boot bootState `json:"boot"`
 	// Counters are the restarts, underruns and failed writes since soundtapd started (ADR 0127).
@@ -421,7 +421,12 @@ func (s *Server) collectHealth(ctx context.Context) health {
 
 	report.Firewall, report.firewallReason = s.firewallStatus(ctx)
 	if report.Firewall == FirewallLoaded && s.firewall != nil {
-		report.FirewallRulesetSHA256, report.FirewallLANNets = s.firewall.Details(ctx)
+		var nets []string
+
+		report.FirewallRulesetSHA256, nets = s.firewall.Details(ctx)
+		if nets != nil {
+			report.FirewallLANNets = &nets
+		}
 	}
 
 	if report.Firewall == FirewallMissing {

@@ -228,7 +228,9 @@ func setElements(out []byte) []string {
 
 	body, _, _ := bytes.Cut(rest, []byte("}"))
 
-	return strings.FieldsFunc(string(body), func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
+	fields := strings.FieldsFunc(string(body), func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
+
+	return append([]string{}, fields...)
 }
 
 func firstLine(b []byte) string {

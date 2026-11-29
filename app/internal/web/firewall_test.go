@@ -158,3 +158,49 @@ func TestHealthReportsFirewallDetails(t *testing.T) {
 		t.Fatalf("firewall details: %+v", got)
 	}
 }
+
+// An empty set is observable; a failed read leaves the field absent.
+func TestHealthDistinguishesEmptyFirewallSet(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		name string
+		fail bool
+		want string
+	}{
+		{"empty", false, `"firewallLanNets":[]`},
+		{"failed", true, `"firewallLanNets"`},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			profile := filepath.Join(t.TempDir(), "profile")
+
+			err := os.WriteFile(profile, []byte("production\n"), 0o644)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			nft := func(_ context.Context, _ string, args ...string) ([]byte, error) {
+				if slices.Contains(args, "set") {
+					if testCase.fail {
+						return nil, os.ErrNotExist
+					}
+
+					return []byte("elements = { }"), nil
+				}
+
+				return []byte("policy drop;"), nil
+			}
+			srv, _, _ := newServerSrv(t)
+			srv.ReconfigureForTest(func(o *web.Options) {
+				o.Health.Firewall = web.NewFirewallCheck(profile, nft, slog.New(slog.DiscardHandler))
+			})
+
+			body := do(t, srv.Handler(), "GET", "/api/health", "").Body.String()
+			if strings.Contains(body, testCase.want) == testCase.fail {
+				t.Fatalf("unexpected response: %s", body)
+			}
+		})
+	}
+}
