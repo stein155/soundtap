@@ -127,8 +127,10 @@ type health struct {
 	// control (ADR 0031); absent on every other model and with a BCO app without counters.
 	BCO *bco.LinkStats `json:"bco,omitempty"`
 	// Firewall is FirewallLoaded, FirewallMissing or FirewallNA (firewall.go).
-	Firewall string   `json:"firewall"`
-	Warnings []string `json:"warnings"`
+	Firewall              string   `json:"firewall"`
+	FirewallRulesetSHA256 string   `json:"firewallRulesetSha256,omitempty"`
+	FirewallLANNets       []string `json:"firewallLanNets,omitempty"`
+	Warnings              []string `json:"warnings"`
 	// Boot is the running boot, for the bench scripts (tools/hil/).
 	Boot bootState `json:"boot"`
 	// Counters are the restarts, underruns and failed writes since soundtapd started (ADR 0127).
@@ -365,18 +367,20 @@ func (s *Server) addBattery(report *health) {
 // problem when it cannot measure is worse than one that stays quiet.
 func (s *Server) collectHealth(ctx context.Context) health {
 	report := health{
-		Disk:           diskUsage{Path: s.homeDir, FreeBytes: 0, TotalBytes: 0},
-		Logs:           []logUsage{},
-		Warnings:       []string{},
-		Boot:           s.bootState(),
-		Counters:       s.healthCounters(),
-		Memory:         memUsage{TotalBytes: 0, AvailableBytes: 0},
-		Processes:      0,
-		AmpFault:       false,
-		Battery:        nil,
-		BCO:            nil,
-		Firewall:       "",
-		firewallReason: "",
+		Disk:                  diskUsage{Path: s.homeDir, FreeBytes: 0, TotalBytes: 0},
+		Logs:                  []logUsage{},
+		Warnings:              []string{},
+		Boot:                  s.bootState(),
+		Counters:              s.healthCounters(),
+		Memory:                memUsage{TotalBytes: 0, AvailableBytes: 0},
+		Processes:             0,
+		AmpFault:              false,
+		Battery:               nil,
+		BCO:                   nil,
+		Firewall:              "",
+		FirewallRulesetSHA256: "",
+		FirewallLANNets:       nil,
+		firewallReason:        "",
 	}
 
 	free, total, err := diskFree(s.homeDir)
@@ -416,6 +420,10 @@ func (s *Server) collectHealth(ctx context.Context) health {
 	}
 
 	report.Firewall, report.firewallReason = s.firewallStatus(ctx)
+	if report.Firewall == FirewallLoaded && s.firewall != nil {
+		report.FirewallRulesetSHA256, report.FirewallLANNets = s.firewall.Details(ctx)
+	}
+
 	if report.Firewall == FirewallMissing {
 		report.Warnings = append(report.Warnings,
 			"the inbound firewall is not loaded: every listening port is open to the network")

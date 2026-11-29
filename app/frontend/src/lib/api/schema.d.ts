@@ -5438,6 +5438,10 @@ export interface components {
              * @enum {string}
              */
             firewall: "loaded" | "missing" | "n/a";
+            /** @description SHA-256 of the loaded nft ruleset, listed without counters and set elements; only with a loaded filter. */
+            firewallRulesetSha256?: string;
+            /** @description IPv4 LAN subnets accepted by the production filter, when available. */
+            firewallLanNets?: string[];
             warnings: string[];
             boot: components["schemas"]["Boot"];
             /** @description Restarts, underruns and failed writes, counted in memory since soundtapd started (sinceSeconds ago); soundtapdRestarts alone spans soundtapd's restarts and counts this boot (ADR 0127). */

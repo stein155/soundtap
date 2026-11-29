@@ -6259,6 +6259,15 @@
             ],
             "description": "The production inbound filter (ADR 0066): loaded; missing, on a production image whose filter did not load, so every listening port is open (a warning says so too); n/a on an alpha image, which loads none, and off a speaker. Checked at most once a minute by a bounded, read-only nft run."
           },
+          "firewallRulesetSha256": {
+            "type": "string",
+            "description": "SHA-256 of the loaded nft ruleset, listed without counters and set elements; only with a loaded filter."
+          },
+          "firewallLanNets": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "IPv4 LAN subnets accepted by the production filter, when available."
+          },
           "warnings": {
             "type": "array",
             "items": {

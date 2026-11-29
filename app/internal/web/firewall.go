@@ -6,6 +6,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -70,10 +71,13 @@ type FirewallCheck struct {
 	log         *slog.Logger
 	now         func() time.Time
 
-	mu      sync.Mutex // one nft run at a time; waiters take its answer
-	checked time.Time
-	state   string
-	reason  string
+	mu            sync.Mutex // one nft run at a time; waiters take its answer
+	checked       time.Time
+	state         string
+	reason        string
+	detailChecked time.Time
+	detailHash    string
+	detailNets    []string
 }
 
 // NewFirewallCheck checks the profile named by profileFile; run nil is the real command.
@@ -89,6 +93,7 @@ func NewFirewallCheck(profileFile string, run CommandRunner, log *slog.Logger) *
 	return &FirewallCheck{
 		profileFile: profileFile, run: run, log: log, now: time.Now,
 		mu: sync.Mutex{}, checked: time.Time{}, state: "", reason: "",
+		detailChecked: time.Time{}, detailHash: "", detailNets: nil,
 	}
 }
 
@@ -119,11 +124,43 @@ func (f *FirewallCheck) Status(ctx context.Context) (string, string) {
 	return state, reason
 }
 
+// Details returns, for /api/health, a SHA-256 of the loaded ruleset and its IPv4 LAN set.
+// The listing is stateless and terse (-s -t: no counters or set elements), so the hash
+// names the rules and stays the same on every network.
+func (f *FirewallCheck) Details(ctx context.Context) (string, []string) {
+	state, _ := f.Status(ctx)
+	if state != FirewallLoaded {
+		return "", nil
+	}
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if !f.detailChecked.IsZero() && f.now().Sub(f.detailChecked) < firewallRecheck {
+		return f.detailHash, f.detailNets
+	}
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firewallTimeout)
+	defer cancel()
+
+	rules, err := f.run(ctx, "/usr/sbin/nft", "-s", "-t", "list", "ruleset")
+
+	hash := ""
+	if err == nil {
+		hash = fmt.Sprintf("%x", sha256.Sum256(rules))
+	}
+
+	nets := f.listLANNets(ctx)
+	f.detailHash, f.detailNets, f.detailChecked = hash, nets, f.now()
+
+	return hash, nets
+}
+
 // LANNets lists the IPv4 subnets the production filter answers (its set lan_nets, which
 // lan-allow.sh keeps equal to the speaker's own subnets), for the support bundle: a
 // production image has no shell to run nft with (ADR 0119). It returns nil when that is
-// unknown (no filter loaded, or nft failed) and an empty list for an empty set. Only the
-// bundle asks, behind the key on the speaker, so the answer is not cached.
+// unknown (no filter loaded, or nft failed) and an empty list for an empty set. The bundle
+// is behind the key on the speaker, so this answer is not cached.
 func (f *FirewallCheck) LANNets(ctx context.Context) []string {
 	state, _ := f.Status(ctx)
 	if state != FirewallLoaded {
@@ -133,6 +170,11 @@ func (f *FirewallCheck) LANNets(ctx context.Context) []string {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firewallTimeout)
 	defer cancel()
 
+	return f.listLANNets(ctx)
+}
+
+// listLANNets is one nft run listing lan_nets, nil when it fails.
+func (f *FirewallCheck) listLANNets(ctx context.Context) []string {
 	out, err := f.run(ctx, "/usr/sbin/nft", "list", "set", "inet", "filter", "lan_nets")
 	if err != nil {
 		return nil

@@ -40,7 +40,8 @@ followers soundtapd lets in), UDP 5353 (avahi), 1900 (SSDP), 319 and 320 (nqptp)
 ephemeral range 32768–60999, where AirPlay 2 and librespot's zeroconf pick their ports. On the
 setup interface `wlan1` only, DHCP and DNS also answer. Outbound traffic is not filtered. Alpha
 loads no ruleset, so the filter is proven on the production candidate only, without a shell: its
-state in `GET /api/health` and the subnets below in the support bundle.
+state, a hash of its rules and the subnets below in `GET /api/health`, and the subnets also in the
+support bundle.
 
 The own subnets are the set `lan_nets`, kept by `/opt/soundtap/lan-allow.sh`: every way an
 interface gets an address (the DHCP hook, the setup access point, the ST20's static `eth0`) adds
@@ -62,7 +63,9 @@ all, and says so. soundtapd lists the input chain with a bounded, read-only `nft
 at most once a minute; on a production image without the chain or its default drop it logs an
 error and `GET /api/health` says `"firewall": "missing"`. With the filter loaded the support bundle
 (`GET /api/debug`, behind the key on the speaker) lists `lan_nets` under it, read with one more
-bounded `nft list set`: the bench compares it with the speaker's address. `lan_nets6` stays out
+bounded `nft list set`: the bench compares it with the speaker's address. `GET /api/health`, open
+to the subnets it then names, carries the same list and a SHA-256 of
+`nft -s -t list ruleset` (no counters, no set elements), cached for a minute. `lan_nets6` stays out
 of the bundle, which is meant for a public issue and would carry the household's IPv6 prefix.
 
 ### Media daemons run as their own users

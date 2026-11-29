@@ -5,6 +5,8 @@ package web_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"os"
@@ -114,5 +116,45 @@ func TestBundleListsTheFilterSubnets(t *testing.T) {
 	body := do(t, srv.Handler(), "GET", "/api/debug", "").Body.String()
 	if !strings.Contains(body, "firewall   : loaded\nlan subnets: 192.168.1.0/24\n") {
 		t.Errorf("the support bundle does not list the filter's subnets:\n%s", body)
+	}
+}
+
+// Health exposes the loaded listing and LAN set for the production bench.
+func TestHealthReportsFirewallDetails(t *testing.T) {
+	t.Parallel()
+
+	profile := filepath.Join(t.TempDir(), "profile")
+
+	err := os.WriteFile(profile, []byte("production\n"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nft := func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		if slices.Contains(args, "set") {
+			return []byte("elements = { 192.168.1.0/24 }"), nil
+		}
+
+		// Stateless and terse: counters and set elements must not change the hash.
+		if slices.Equal(args, []string{"-s", "-t", "list", "ruleset"}) {
+			return []byte("ruleset"), nil
+		}
+
+		return []byte("policy drop;"), nil
+	}
+	srv, _, _ := newServerSrv(t)
+	srv.ReconfigureForTest(func(o *web.Options) {
+		o.Health.Firewall = web.NewFirewallCheck(profile, nft, slog.New(slog.DiscardHandler))
+	})
+
+	var got struct {
+		Hash string   `json:"firewallRulesetSha256"`
+		Nets []string `json:"firewallLanNets"`
+	}
+	decodeBody(t, do(t, srv.Handler(), "GET", "/api/health", ""), &got)
+
+	sum := sha256.Sum256([]byte("ruleset"))
+	if got.Hash != hex.EncodeToString(sum[:]) || !slices.Equal(got.Nets, []string{"192.168.1.0/24"}) {
+		t.Fatalf("firewall details: %+v", got)
 	}
 }
