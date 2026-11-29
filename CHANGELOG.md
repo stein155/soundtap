@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Fixed
+
+- Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
+
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under

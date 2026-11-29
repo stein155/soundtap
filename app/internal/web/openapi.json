@@ -3004,6 +3004,7 @@
                       "enum": [
                         "not_found",
                         "wrong_password",
+                        "pmf_required",
                         "refused",
                         "no_address",
                         "timeout"
@@ -3015,6 +3016,7 @@
                       "enum": [
                         "not_found",
                         "wrong_password",
+                        "pmf_required",
                         "refused",
                         "no_address",
                         "timeout"

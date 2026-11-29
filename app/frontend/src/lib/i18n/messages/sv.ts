@@ -323,6 +323,7 @@ const sv: Messages = {
     'Om den inte öppnas, leta upp {device} i routerns enhetslista och öppna dess IP-adress.',
   wifiFailNotFound:
     'Senaste försöket: högtalaren hittade inte nätverket. Kontrollera namnet och att routern är på och i närheten.',
+  wifiFailPmf: 'Det här nätverket kräver PMF, som den här högtalaren inte stöder.',
   wifiFailPassword: 'Senaste försöket: lösenordet godkändes inte. Kontrollera det och försök igen.',
   wifiFailRefused:
     'Senaste försöket: routern nekade högtalaren. Kontrollera lösenordet, säkerhetstypen (WPA2) och om routern bara släpper in kända enheter.',

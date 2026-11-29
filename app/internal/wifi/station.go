@@ -207,7 +207,7 @@ func (m *Manager) join(ctx context.Context, nets []network) (*session, joinResul
 	m.lastSSID, m.hasLast = "", false
 	m.startDHCP()
 
-	return sess, m.waitJoin(ctx, sess, nets[0].ssid), nil
+	return sess, m.waitJoin(ctx, sess, &nets[0]), nil
 }
 
 // attach connects to wpa_supplicant's control socket for wlan0, which appears once it has
@@ -563,7 +563,7 @@ func udhcpcArgs(iface, pidfile, hostname string) []string {
 // waitJoin waits Timing.Join for an address and logs each wpa_state change with the scan
 // results seen so far: on the ST20 a slow join finished in the same second as the BCO's LAN
 // link came up, and this splits it into scan, association and DHCP.
-func (m *Manager) waitJoin(ctx context.Context, sess *session, ssid string) joinResult {
+func (m *Manager) waitJoin(ctx context.Context, sess *session, saved *network) joinResult {
 	res := joinResult{joined: false, assoc: -1, took: 0, seen: nil, reason: ""}
 	state := ""
 	// The window is wall-clock time: a poll can take seconds when wpa_supplicant waits on the
@@ -615,10 +615,15 @@ func (m *Manager) waitJoin(ctx context.Context, sess *session, ssid string) join
 		return res
 	}
 
-	res.reason = joinFailure(ctx, sess, res.seen, ssid)
+	res.reason = joinFailure(ctx, sess, res.seen, saved.ssid)
+	if res.reason != noAddress && m.pmfRequired(ctx, sess, saved) {
+		res.reason = "pmf_required"
+	}
 
 	return res
 }
+
+const noAddress = "no_address"
 
 // joinFailure says why a join failed from the furthest wpa_state it reached. A wrong WPA
 // passphrase stalls in the 4-way handshake while the router repeats its first message, and
@@ -629,7 +634,7 @@ func joinFailure(ctx context.Context, sess *session, seen []string, ssid string)
 	}
 	switch {
 	case has("COMPLETED"):
-		return "no_address"
+		return noAddress
 	case sess.wrongKey || has("4WAY_HANDSHAKE", "GROUP_HANDSHAKE"):
 		return "wrong_password"
 	case sess.security || has("AUTHENTICATING", "ASSOCIATING", "ASSOCIATED"):
@@ -934,4 +939,78 @@ func (m *Manager) watch(ctx context.Context, sess *session, onAddress func()) bo
 			onAddress = nil
 		}
 	}
+}
+
+const pmfDiagnosticTimeout = 2 * time.Second
+
+// pmfRequired checks the cached scan only when the radio explicitly lists its ciphers.
+//
+//nolint:lll,nlreturn,wsl_v5 // Checks kernel and supplicant output conservatively.
+func (m *Manager) pmfRequired(ctx context.Context, sess *session, saved *network) bool {
+	if saved.rec.security() != secPSK {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, pmfDiagnosticTimeout)
+	defer cancel()
+	phy, err := m.cfg.Sys.Run(ctx, "iw", "phy")
+	if err != nil {
+		return false
+	}
+	text := string(phy)
+	if !strings.Contains(text, "Supported Ciphers:") || strings.Contains(text, "00-0f-ac:6") || strings.Contains(text, "00-0f-ac:11") || strings.Contains(text, "00-0f-ac:12") || strings.Contains(text, "00-0f-ac:13") {
+		return false
+	}
+	bss, err := sess.scanResults(ctx)
+	if err != nil {
+		return false
+	}
+	found := false
+	for _, b := range bss {
+		if !bssMatches(b, saved) {
+			continue
+		}
+		found = true
+		detail, err := sess.conn.Request(ctx, "BSS "+b.BSSID)
+		if err != nil || !rsnRequiresPMF(wpactrl.ParseKV(detail)["ie"]) {
+			return false
+		}
+	}
+	return found
+}
+
+// rsnRequiresPMF reads the MFPR bit in an RSN information element.
+//
+//nolint:mnd,nlreturn,varnamelen,wsl_v5 // RSN fields use fixed IEEE 802.11 offsets.
+func rsnRequiresPMF(encoded string) bool {
+	data, err := hex.DecodeString(encoded)
+	if err != nil {
+		return false
+	}
+	for len(data) >= 2 {
+		id, n := data[0], int(data[1])
+		if len(data) < n+2 {
+			return false
+		}
+		e := data[2 : n+2]
+		data = data[n+2:]
+		if id != 48 {
+			continue
+		}
+		if len(e) < 8 || e[0] != 1 || e[1] != 0 {
+			return false
+		}
+		pos := 6
+		for range 2 {
+			if pos+2 > len(e) {
+				return false
+			}
+			count := int(e[pos]) | int(e[pos+1])<<8
+			pos += 2 + count*4
+			if pos > len(e) {
+				return false
+			}
+		}
+		return pos+2 <= len(e) && e[pos]&0x40 != 0
+	}
+	return false
 }

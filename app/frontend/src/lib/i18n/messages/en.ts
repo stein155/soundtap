@@ -319,6 +319,7 @@ const en = {
     'If it does not open, look for {device} in your router’s list of devices and open its IP address.',
   wifiFailNotFound:
     'Last try: the speaker couldn’t find this network. Check the name and that the router is on and nearby.',
+  wifiFailPmf: 'This network requires PMF, which this speaker does not support.',
   wifiFailPassword: 'Last try: the password was not accepted. Check it and try again.',
   wifiFailRefused:
     'Last try: the router refused the speaker. Check the password, the security type (WPA2) and whether the router only lets in known devices.',

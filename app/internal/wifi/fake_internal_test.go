@@ -107,6 +107,8 @@ func (f *supplicant) handle(cmd string) string {
 		}
 
 		return reply
+	case strings.HasPrefix(cmd, "BSS "):
+		return "ie=" + f.sys.bssIE + "\n"
 	case cmd == "SCAN_RESULTS":
 		reply := "bssid / frequency / signal level / flags / ssid\n"
 
@@ -276,6 +278,8 @@ type fakeSys struct {
 	noIP    bool // DHCP never answers
 	apMode  bool
 	fail    map[string]bool // command prefixes that fail
+	bssIE   string
+	iwPhy   string
 	iwScan  string
 	station string            // iw station dump on wlan1
 	keys    map[string]string // SSID -> the passphrase the network takes; absent: any
@@ -302,7 +306,8 @@ func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
 	return &fakeSys{
 		t: t, p: *paths, mu: sync.Mutex{}, calls: nil, signals: nil, alive: map[int]bool{}, nextPid: 1000,
 		sup: nil, where: map[string]string{}, sec: map[string]string{}, scan: nil, dhcp: false, noIP: false,
-		apMode: true, fail: map[string]bool{}, iwScan: "", station: "", keys: map[string]string{}, env: "",
+		apMode: true, fail: map[string]bool{}, bssIE: "", iwPhy: "", iwScan: "",
+		station: "", keys: map[string]string{}, env: "",
 		servers: map[int]*wpactrltest.Server{}, exits: map[int]chan struct{}{}, refuse: nil, badConf: "", busy: 0,
 		powerSave: "", regGet: "",
 	}
@@ -362,6 +367,10 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 	case name == "hostapd":
 		s.spawn(arg(args, "-P"))
 	case line == "iw phy":
+		if s.iwPhy != "" {
+			return []byte(s.iwPhy), nil
+		}
+
 		if s.apMode {
 			return []byte("Wiphy phy0\n\tSupported interface modes:\n\t\t * managed\n\t\t * AP\n"), nil
 		}

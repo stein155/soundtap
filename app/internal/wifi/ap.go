@@ -428,7 +428,7 @@ func (m *Manager) holdAP(ctx context.Context, pause time.Duration) bool {
 // short pause for the first ten tries while the router is simply not there yet. A wrong
 // password is not helped by trying sooner, and needs the AP.
 func (m *Manager) retryPause(reason string) time.Duration {
-	if (reason == "not_found" || reason == "no_address") && m.tries < 10 {
+	if (reason == "not_found" || reason == noAddress) && m.tries < 10 {
 		return m.cfg.Timing.ShortPause
 	}
 

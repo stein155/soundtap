@@ -326,6 +326,7 @@ const fi: Messages = {
     'Jos sivu ei aukea, etsi {device} reitittimen laiteluettelosta ja avaa sen IP-osoite.',
   wifiFailNotFound:
     'Edellinen yritys: kaiutin ei löytänyt tätä verkkoa. Tarkista nimi ja että reititin on päällä ja lähellä.',
+  wifiFailPmf: 'Tämä verkko vaatii PMF:n, jota tämä kaiutin ei tue.',
   wifiFailPassword: 'Edellinen yritys: salasanaa ei hyväksytty. Tarkista se ja yritä uudelleen.',
   wifiFailRefused:
     'Edellinen yritys: reititin hylkäsi kaiuttimen. Tarkista salasana, suojaustyyppi (WPA2) ja salliiko reititin vain tunnetut laitteet.',

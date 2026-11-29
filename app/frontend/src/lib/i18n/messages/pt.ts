@@ -326,6 +326,7 @@ const pt: Messages = {
     'Se não abrir, procure {device} na lista de dispositivos do roteador e abra o endereço IP dele.',
   wifiFailNotFound:
     'Última tentativa: o alto-falante não encontrou esta rede. Verifique o nome e se o roteador está ligado e por perto.',
+  wifiFailPmf: 'Esta rede requer PMF, que esta coluna não suporta.',
   wifiFailPassword: 'Última tentativa: a senha não foi aceita. Verifique-a e tente novamente.',
   wifiFailRefused:
     'Última tentativa: o roteador recusou o alto-falante. Verifique a senha, o tipo de segurança (WPA2) e se o roteador só aceita dispositivos conhecidos.',

@@ -328,6 +328,7 @@ const ro: Messages = {
     'Dacă nu se deschide, căutați {device} în lista de dispozitive a routerului și deschideți adresa sa IP.',
   wifiFailNotFound:
     'Ultima încercare: difuzorul nu a găsit această rețea. Verificați numele și dacă routerul este pornit și aproape.',
+  wifiFailPmf: 'Această rețea necesită PMF, pe care acest difuzor nu îl acceptă.',
   wifiFailPassword:
     'Ultima încercare: parola nu a fost acceptată. Verificați-o și încercați din nou.',
   wifiFailRefused:

@@ -331,6 +331,7 @@ const de: Messages = {
     'Öffnet sich die Seite nicht, suchen Sie {device} in der Geräteliste Ihres Routers und öffnen Sie seine IP-Adresse.',
   wifiFailNotFound:
     'Letzter Versuch: Der Lautsprecher hat dieses Netzwerk nicht gefunden. Prüfen Sie den Namen und ob der Router eingeschaltet und in der Nähe ist.',
+  wifiFailPmf: 'Dieses Netzwerk benötigt PMF, das dieser Lautsprecher nicht unterstützt.',
   wifiFailPassword:
     'Letzter Versuch: Das Passwort wurde nicht akzeptiert. Prüfen Sie es und versuchen Sie es erneut.',
   wifiFailRefused:

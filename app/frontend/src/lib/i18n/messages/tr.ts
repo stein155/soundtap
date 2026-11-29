@@ -323,6 +323,7 @@ const tr: Messages = {
     'Açılmazsa modeminizin cihaz listesinde {device} cihazını bulun ve IP adresini açın.',
   wifiFailNotFound:
     'Son deneme: hoparlör bu ağı bulamadı. Ağ adını ve modemin açık ve yakında olduğunu kontrol edin.',
+  wifiFailPmf: 'Bu ağ, bu hoparlörün desteklemediği PMF gerektiriyor.',
   wifiFailPassword: 'Son deneme: şifre kabul edilmedi. Kontrol edip tekrar deneyin.',
   wifiFailRefused:
     'Son deneme: modem hoparlörü reddetti. Şifreyi, güvenlik türünü (WPA2) ve modemin yalnızca bilinen cihazlara izin verip vermediğini kontrol edin.',

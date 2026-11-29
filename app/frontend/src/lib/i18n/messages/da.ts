@@ -321,6 +321,7 @@ const da: Messages = {
     'Hvis den ikke åbner, så find {device} på routerens liste over enheder, og åbn dens IP-adresse.',
   wifiFailNotFound:
     'Sidste forsøg: højttaleren fandt ikke dette netværk. Tjek navnet, og at routeren er tændt og i nærheden.',
+  wifiFailPmf: 'Dette netværk kræver PMF, som denne højttaler ikke understøtter.',
   wifiFailPassword: 'Sidste forsøg: adgangskoden blev ikke accepteret. Tjek den, og prøv igen.',
   wifiFailRefused:
     'Sidste forsøg: routeren afviste højttaleren. Tjek adgangskoden, sikkerhedstypen (WPA2), og om routeren kun lukker kendte enheder ind.',

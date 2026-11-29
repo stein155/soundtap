@@ -22,6 +22,7 @@ const LOCAL = '';
 // The Wi-Fi manager's reasons for a failed join, and what to tell the person about each.
 const JOIN_FAILED: Record<string, I18nKey> = {
   not_found: 'wifiFailNotFound',
+  pmf_required: 'wifiFailPmf',
   wrong_password: 'wifiFailPassword',
   refused: 'wifiFailRefused',
   no_address: 'wifiFailAddress',

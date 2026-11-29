@@ -328,6 +328,7 @@ const nl: Messages = {
     'Opent dat niet, zoek dan {device} op in de apparatenlijst van je router en open het IP-adres.',
   wifiFailNotFound:
     'Vorige poging: de luidspreker vond dit netwerk niet. Controleer de naam en of de router aan staat en dichtbij is.',
+  wifiFailPmf: 'Dit netwerk vereist PMF, wat deze luidspreker niet ondersteunt.',
   wifiFailPassword:
     'Vorige poging: het wachtwoord werd niet geaccepteerd. Controleer het en probeer het opnieuw.',
   wifiFailRefused:

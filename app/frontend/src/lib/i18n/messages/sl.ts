@@ -323,6 +323,7 @@ const sl: Messages = {
     'Če se ne odpre, poiščite {device} na seznamu naprav usmerjevalnika in odprite njegov naslov IP.',
   wifiFailNotFound:
     'Zadnji poskus: zvočnik tega omrežja ni našel. Preverite ime omrežja ter ali je usmerjevalnik vklopljen in v bližini.',
+  wifiFailPmf: 'To omrežje zahteva PMF, ki ga ta zvočnik ne podpira.',
   wifiFailPassword: 'Zadnji poskus: geslo ni bilo sprejeto. Preverite ga in poskusite znova.',
   wifiFailRefused:
     'Zadnji poskus: usmerjevalnik je zavrnil zvočnik. Preverite geslo, vrsto zaščite (WPA2) in ali usmerjevalnik spušča le znane naprave.',

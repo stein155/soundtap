@@ -326,6 +326,7 @@ const fr: Messages = {
     'Si la page ne s’ouvre pas, cherchez {device} dans la liste des appareils de votre routeur et ouvrez son adresse IP.',
   wifiFailNotFound:
     'Dernier essai : l’enceinte n’a pas trouvé ce réseau. Vérifiez le nom et que le routeur est allumé et à proximité.',
+  wifiFailPmf: 'Ce réseau exige PMF, que cette enceinte ne prend pas en charge.',
   wifiFailPassword:
     'Dernier essai : le mot de passe n’a pas été accepté. Vérifiez-le et réessayez.',
   wifiFailRefused:

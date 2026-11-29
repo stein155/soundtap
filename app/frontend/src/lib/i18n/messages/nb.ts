@@ -320,6 +320,7 @@ const nb: Messages = {
   setupRouterHint: 'Hvis den ikke åpnes, finn {device} i ruterens enhetsliste og åpne IP-adressen.',
   wifiFailNotFound:
     'Siste forsøk: høyttaleren fant ikke dette nettverket. Sjekk navnet og at ruteren er på og i nærheten.',
+  wifiFailPmf: 'Dette nettverket krever PMF, som denne høyttaleren ikke støtter.',
   wifiFailPassword: 'Siste forsøk: passordet ble ikke godtatt. Sjekk det og prøv igjen.',
   wifiFailRefused:
     'Siste forsøk: ruteren avviste høyttaleren. Sjekk passordet, sikkerhetstypen (WPA2) og om ruteren bare slipper inn kjente enheter.',

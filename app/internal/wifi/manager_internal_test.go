@@ -1434,3 +1434,43 @@ func TestBSSMatchesTheSavedSecurity(t *testing.T) {
 		}
 	}
 }
+
+func TestRSNRequiresPMF(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		ie   string
+		want bool
+	}{
+		{"30140100000fac040100000fac040100000fac024000", true},
+		{"30140100000fac040100000fac040100000fac028000", false},
+		{"30140100000fac040100", false},
+	} {
+		if got := rsnRequiresPMF(testCase.ie); got != testCase.want {
+			t.Errorf("RSN %s: got %v, want %v", testCase.ie, got, testCase.want)
+		}
+	}
+}
+
+//nolint:paralleltest // The rig owns wpactrl.ClientDir.
+func TestPMFJoinFailureReason(t *testing.T) {
+	for _, testCase := range []struct{ name, phy, want string }{
+		{"unsupported", "Supported interface modes:\n * AP\nSupported Ciphers:\n * 00-0f-ac:4", "pmf_required"},
+		{"capable", "Supported interface modes:\n * AP\nSupported Ciphers:\n * 00-0f-ac:6", "timeout"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			bench := newRig(t, "rhino")
+			bench.save("home", "homepass1")
+			bench.sys.scan = []string{"home"}
+			bench.sys.iwPhy = testCase.phy
+			bench.sys.bssIE = "30140100000fac040100000fac040100000fac02c000"
+			bench.start()
+			bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
+
+			got := strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
+			if got != testCase.want {
+				t.Fatalf("join failed = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}

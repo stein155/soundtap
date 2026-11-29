@@ -323,6 +323,7 @@ const cs: Messages = {
     'Pokud se stránka neotevře, najděte {device} v seznamu zařízení routeru a otevřete jeho IP adresu.',
   wifiFailNotFound:
     'Poslední pokus: reproduktor tuto síť nenašel. Zkontrolujte název a zda je router zapnutý a nablízku.',
+  wifiFailPmf: 'Tato síť vyžaduje PMF, které tento reproduktor nepodporuje.',
   wifiFailPassword: 'Poslední pokus: heslo nebylo přijato. Zkontrolujte ho a zkuste to znovu.',
   wifiFailRefused:
     'Poslední pokus: router reproduktor odmítl. Zkontrolujte heslo, typ zabezpečení (WPA2) a zda router nepouští jen známá zařízení.',

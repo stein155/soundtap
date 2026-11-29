@@ -328,6 +328,7 @@ const it: Messages = {
     'Se non si apre, cerca {device} nell’elenco dei dispositivi del router e apri il suo indirizzo IP.',
   wifiFailNotFound:
     'Ultimo tentativo: il diffusore non ha trovato questa rete. Controlla il nome e che il router sia acceso e vicino.',
+  wifiFailPmf: 'Questa rete richiede PMF, che questo altoparlante non supporta.',
   wifiFailPassword: 'Ultimo tentativo: la password non è stata accettata. Controllala e riprova.',
   wifiFailRefused:
     'Ultimo tentativo: il router ha rifiutato il diffusore. Controlla la password, il tipo di sicurezza (WPA2) e se il router accetta solo dispositivi noti.',

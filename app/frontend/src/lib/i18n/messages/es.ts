@@ -322,6 +322,7 @@ const es: Messages = {
     'Si no se abre, busca {device} en la lista de dispositivos de tu router y abre su dirección IP.',
   wifiFailNotFound:
     'Último intento: el altavoz no encontró esta red. Comprueba el nombre y que el router esté encendido y cerca.',
+  wifiFailPmf: 'Esta red requiere PMF, que este altavoz no admite.',
   wifiFailPassword:
     'Último intento: la contraseña no fue aceptada. Compruébala e inténtalo de nuevo.',
   wifiFailRefused:
