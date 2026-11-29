@@ -498,6 +498,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Update over the web UI (`/api/firmware`, 5 installs) | 2026-11-17 | 2026-11-17 | 2026-11-17 | 2026-11-13 |
 | Newer Core from the Updates page (`/api/core-update`, one question in the app and no press, restart by itself, confirmed; ADR 0118) | open | open | open | open |
 | Rollback after 4 unconfirmed boots (`bootlimit=4`, ADR 0010) | open | open | open | open |
+| On a NAND boot with the watchdog armed, the live boot log records one U-Boot boot count and one `mainline watchdog: armed for 300s` entry. | open | open | open | open |
 | A new slot kept through 3 power cuts during its trial boots, each before the confirm; the fourth boot confirms it | open | open | open | open |
 | Wi-Fi take-over from stock (earlier passes ran on `wifi.sh`; rerun on soundtapd's Wi-Fi manager, ADR 0063) | open | open | open | open |
 | Radio Browser preset take-over from stock (ADR 0129): `RADIO_BROWSER` presets in `Presets.xml` appear in their slots once the network is up (log `stock preset taken over from Radio Browser`, or for a uuid Radio Browser no longer knows `stock preset taken over by its name` with `route=tunein-name` or `route=radio-browser-name`), a slot filled in the meantime is kept, `stock-presets-pending.json` is gone afterwards | open | open | open | open |

@@ -328,7 +328,6 @@ if [ "${MAINLINE}" = 1 ] && [ -n "${WATCHDOG_SECONDS}" ]; then
 		sync
 		reboot -f
 	) &
-	log "mainline watchdog armed: reboot to stock in ${WATCHDOG_SECONDS}s unless soundtapd and network are ready"
 fi
 }
 

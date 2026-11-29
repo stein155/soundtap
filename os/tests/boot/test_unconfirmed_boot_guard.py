@@ -108,7 +108,7 @@ class UnconfirmedBootGuard(unittest.TestCase):
                 self.assertEqual(kept.read_text().strip() if kept.exists() else None, want)
 
     def test_boot_watchdog_lines_logged_once(self) -> None:
-        """The guard's line and the watchdog's armed lines each reach the log once.
+        """The guard and the mainline watchdog each log their arming once.
 
         The order init runs them in, on a NAND boot of the mainline kernel that U-Boot counts.
         """
@@ -125,6 +125,7 @@ class UnconfirmedBootGuard(unittest.TestCase):
             for line in ("[soundtap] nand boot: boot watchdog armed, U-Boot boot count 1",
                          "[soundtap] mainline watchdog: armed for 300s"):
                 self.assertEqual(lines.count(line), 1, lines)
+            self.assertFalse(any("mainline watchdog armed:" in line for line in lines), lines)
 
 
 if __name__ == "__main__":
