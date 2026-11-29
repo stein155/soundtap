@@ -15,6 +15,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
 - `GET /api/health` on a production image reports a hash of the loaded firewall ruleset
   and the LAN subnets it answers, so the filter can be checked without a shell.
+- A network filter update that fails once is retried when the Wi-Fi lease renews.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

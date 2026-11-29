@@ -82,10 +82,11 @@ add)
 	[ -n "${iface}" ] && [ -n "${net}" ] || { log "add: no usable address '${3:-}' '${4:-}' on '${iface}'"; exit 1; }
 	[ "$(cat "${STATE}.${iface}" 2>/dev/null || true)" = "${net}" ] && exit 0  # a renewal of the same lease
 	drop "${iface}"
-	echo "${net}" >"${STATE}.${iface}"
 	# shellcheck disable=SC2310 # a test: false is an answer, not an error
-	used_elsewhere "${iface}" "${net}" && exit 0
-	"${NFT}" add element inet filter lan_nets "{ ${net} }" 2>>"${LOG}" || { log "could not add ${net}"; exit 1; }
+	if ! used_elsewhere "${iface}" "${net}"; then
+		"${NFT}" add element inet filter lan_nets "{ ${net} }" 2>>"${LOG}" || { log "could not add ${net}"; exit 1; }
+	fi
+	echo "${net}" >"${STATE}.${iface}"
 	log "${iface}: answering ${net}"
 	;;
 del)

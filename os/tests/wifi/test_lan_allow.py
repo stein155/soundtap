@@ -79,6 +79,22 @@ class LanAllowTest(unittest.TestCase):
             lan("del", "eth0")
             self.assertEqual(lan.nft()[-1], "delete element inet filter lan_nets { 192.168.1.0/24 }")
 
+    def test_failed_add_is_retried_on_renewal(self) -> None:
+        """A failed nft add must not make the next lease look installed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            lan = LanAllow(tmp)
+            nft = Path(tmp) / "nft"
+            failed = Path(tmp) / "failed"
+            nft.write_text('#!/bin/sh\n[ "$1" = list ] && exit 0\n'
+                           f'echo "$*" >>{lan.calls}\n'
+                           f'[ -e {failed} ] && exit 0\ntouch {failed}\nexit 1\n')
+            self.assertEqual(lan("add", "wlan0", "192.168.1.20", "24").returncode, 1)
+            state = Path(tmp) / "state/lan-net.wlan0"
+            self.assertFalse(state.exists() and state.read_text())
+            self.assertEqual(lan("add", "wlan0", "192.168.1.20", "24").returncode, 0)
+            self.assertEqual(state.read_text(), "192.168.1.0/24\n")
+            self.assertEqual(len(lan.nft()), 2)
+
     def test_del_empties_the_state_file_init_made_shared(self) -> None:
         """Del empties the shared state file instead of removing it.
 
