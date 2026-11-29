@@ -111,6 +111,14 @@ func TestTheEnvironmentOverridesManufacturingData(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // the rig points wpactrl.ClientDir at its own directory
+func TestEuropeanEnvironmentUsesGermanRegulatoryCountry(t *testing.T) {
+	_, reg := regRig(t, mfg(2, "NL", "US"), "country_code=EU\n", ubootPart)
+	if reg != (Regulatory{"DE", "US"}) {
+		t.Fatalf("regulatory = %+v", reg)
+	}
+}
+
 // boardPaths is a speaker tree under dir whose /proc/mtd has the environment, the
 // manufacturing data (page) and NAND.U-Boot.
 func boardPaths(t *testing.T, dir string, page []byte) Paths {
@@ -228,6 +236,35 @@ func TestGlobalCountry(t *testing.T) {
 		if got := globalCountry(out); got != want {
 			t.Errorf("%q: %q, want %q", out, got, want)
 		}
+	}
+}
+
+//nolint:paralleltest // the rig points wpactrl.ClientDir at its own directory
+func TestRegulatoryReadbackReportsWorldDomain(t *testing.T) {
+	bench, _ := regRig(t, mfg(1, "EU", ""), "", ubootPart)
+	logs := &lockedWriter{w: &strings.Builder{}, mu: sync.Mutex{}}
+	bench.m.log = slog.New(slog.NewTextHandler(logs, nil))
+	bench.m.cfg.RegulatoryProblem = bench.m.cfg.Problem
+	bench.sys.regGet = "global\ncountry 00: DFS-UNSET\n"
+	bench.m.setCountry(t.Context())
+
+	if !bench.sys.called("iw reg set DE") {
+		t.Fatalf("calls = %q", bench.sys.Calls())
+	}
+
+	if !strings.Contains(bench.lastProblem(), "world domain (00)") {
+		t.Fatalf("regulatory problem = %q", bench.lastProblem())
+	}
+
+	if !strings.Contains(logs.String(), "level=ERROR") {
+		t.Fatalf("log:\n%s", logs.String())
+	}
+
+	bench.sys.regGet = "global\ncountry DE: DFS-ETSI\n"
+	bench.m.setCountry(t.Context())
+
+	if got := bench.lastProblem(); got != "" {
+		t.Fatalf("confirmed country left a problem: %q", got)
 	}
 }
 

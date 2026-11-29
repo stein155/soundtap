@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/flash"
 	"github.com/stein155/soundtap/app/internal/ubootenv"
@@ -121,7 +122,13 @@ func readRegulatory(paths *Paths, printenv func(cfg string) ([]byte, error)) (Re
 		}
 	}
 
-	return normalise(country, region), country, region
+	reg := normalise(country, region)
+	if reg.Country == "EU" {
+		// EU is a manufacturing region, not a country in regulatory.db (ADR 0137).
+		reg.Country = "DE"
+	}
+
+	return reg, country, region
 }
 
 // ManufacturingCountry is the country in this speaker's own Manufacturing-Data, two
@@ -297,6 +304,7 @@ func (m *Manager) setCountry(ctx context.Context) {
 	// A request, not the domain in force: after a join cfg80211 takes the access point's
 	// country element instead (logDomain says which).
 	m.log.Info("regulatory country requested", "country", country)
+	m.checkCountry(ctx, country)
 }
 
 // setSetupCountry is setCountry for a Wireless Link that has only its setup AP to open: it
@@ -315,8 +323,60 @@ func (m *Manager) setSetupCountry(ctx context.Context) error {
 	}
 
 	m.log.Info("regulatory country requested", "country", country)
+	m.checkCountry(ctx, country)
 
 	return nil
+}
+
+const regulatoryPoll = 50 * time.Millisecond
+
+// checkCountry allows the kernel time to load the rules before reporting a world domain.
+func (m *Manager) checkCountry(ctx context.Context, requested string) {
+	deadline := time.Now().Add(m.cfg.Timing.Settle)
+
+	for ctx.Err() == nil {
+		out, err := m.runCmd(ctx, "iw", "reg", "get")
+		if err != nil {
+			if ctx.Err() == nil {
+				m.log.Warn("could not read the Wi-Fi regulatory domain", "err", err)
+			}
+
+			return
+		}
+
+		country := globalCountry(string(out))
+		if country == "00" && requested != "00" && time.Now().Before(deadline) {
+			sleep(ctx, regulatoryPoll)
+
+			continue
+		}
+
+		m.reportCountry(requested, country)
+
+		return
+	}
+}
+
+// reportCountry exposes the observed domain without changing the connectivity warning.
+func (m *Manager) reportCountry(requested, country string) {
+	if country == "" {
+		return
+	}
+
+	var problem string
+
+	if country == "00" {
+		problem = "radio is on the world domain (00)"
+
+		if requested != "00" {
+			m.log.Error("regulatory country did not apply; radio is on the world domain",
+				"requested", requested, "country", country)
+		}
+	}
+
+	if m.cfg.RegulatoryProblem != nil {
+		m.cfg.RegulatoryProblem(problem)
+	}
 }
 
 // reloadRegulatory makes cfg80211 read regulatory.db.
@@ -341,6 +401,7 @@ func (m *Manager) logDomain(ctx context.Context) {
 		return
 	}
 
+	m.reportCountry(m.reg.Country, country)
 	m.log.Info("regulatory domain after the join", "country", country, "requested", m.reg.Country,
 		"from_access_point", country != m.reg.Country)
 }

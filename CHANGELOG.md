@@ -10,6 +10,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Fixed
+
+- **SoundTouch 20 can join European Wi-Fi on channels 12 and 13.** A speaker marked
+  `EU` requests the German regulatory domain, and speaker health warns when Linux
+  leaves Wi-Fi on the world domain.
+
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under

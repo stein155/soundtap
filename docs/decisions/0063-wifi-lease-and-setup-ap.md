@@ -48,7 +48,8 @@ once its name is published; `/etc/init.d/soundtap` starts no Wi-Fi script.
   cancels the transition that runs and starts from a clean slate; the lock directory is gone.
 - **Regulatory.** Country and region from the manufacturing data, overridden by
   `country_code`/`region_code` in the U-Boot environment, as before; the manager sets the country
-  with `iw reg set`. That is a request: once joined, cfg80211 takes the access point's country
+  with `iw reg set` (see [ADR 0137](0137-european-wifi-regulatory-domain.md) for the `EU`
+  fallback and kernel readback). That is a request: once joined, cfg80211 takes the access point's country
   element instead (`wlcore` does not ignore it) and returns to the requested country when the link
   drops; the manager logs the domain in force after each join. The setup AP keeps the speaker's
   own country. The country is not taken from the browser's timezone or another household

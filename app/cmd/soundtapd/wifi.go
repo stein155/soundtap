@@ -49,6 +49,7 @@ func startWifi(ctx context.Context, wifiConf string, log *slog.Logger) {
 	cfg.Ready = daemonUp.Load
 	cfg.Joined = func() { syncClockAfterJoin(log) } //nolint:contextcheck // the clock sync outlives the join
 	cfg.Problem = wifiProblem
+	cfg.RegulatoryProblem = wifiRegulatoryProblem
 	cfg.Log = log
 
 	manager := wifi.New(cfg)
@@ -65,6 +66,17 @@ func wifiProblem(text string) {
 	}
 
 	problems.set("wifi", "Wi-Fi: "+text)
+}
+
+// wifiRegulatoryProblem stays visible when Wi-Fi is connected on the world domain.
+func wifiRegulatoryProblem(text string) {
+	if text == "" {
+		problems.clear("wifi-regulatory")
+
+		return
+	}
+
+	problems.set("wifi-regulatory", "Wi-Fi regulatory domain: "+text)
 }
 
 // restartWifi reads wifi.conf again and joins, and returns at once: the caller is usually

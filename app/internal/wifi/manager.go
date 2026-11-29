@@ -158,7 +158,9 @@ type Config struct {
 	Joined func()
 	// Problem reports what keeps Wi-Fi from working, "" once it works.
 	Problem func(string)
-	Log     *slog.Logger
+	// RegulatoryProblem reports a Wi-Fi regulatory warning independently of connectivity.
+	RegulatoryProblem func(string)
+	Log               *slog.Logger
 }
 
 type kind int
@@ -387,6 +389,7 @@ func (m *Manager) adoptStation(ctx context.Context) (adoption, bool) {
 	m.keepAwake(ctx, "adopted")
 	m.lastSSID, m.hasLast = status["ssid"], true
 	m.ensureRegulatory(ctx)
+	m.logDomain(ctx)
 	m.problem("")
 
 	if m.watch(ctx, sess, nil) {
@@ -411,6 +414,7 @@ func (m *Manager) adopt(ctx context.Context) adoption {
 	if m.alive(m.pid("hostapd")) && exists(m.state("setup-ap")) && exists(m.state("network-ready")) {
 		m.log.Info("setup AP already up; keeping it")
 		m.ensureRegulatory(ctx)
+		m.checkCountry(ctx, m.reg.Country)
 		m.problem("")
 
 		if _, saved := m.readConf(); !saved {

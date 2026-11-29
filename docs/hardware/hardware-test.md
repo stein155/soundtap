@@ -365,7 +365,8 @@ power cycle is the last resort when the HTTP server itself is gone.
   AP disappears after success. During setup, confirm `iw dev` shows managed `wlan0` and AP
   `wlan1`; after joining, confirm `wlan1` is gone. Compare `iw reg get` with `/proc/country_code`.
   soundtapd logs `regulatory country requested` with the speaker's own country (its
-  manufacturing data, or `country_code` in the U-Boot environment; the kernel command line's
+  manufacturing data, or `country_code` in the U-Boot environment, with `EU` mapped to `DE`;
+  the kernel command line's
   `country=GB region=GB` is a fixed word of the boot recipes that nothing reads). After a join
   to an access point that sends a country element, `iw reg get` shows the access point's country
   and soundtapd logs `regulatory domain after the join` with it (`from_access_point=true`); after
@@ -664,6 +665,7 @@ prohibited and historical results are not silently counted as pending executable
 | Wi-Fi returns within 30 minutes after a router power cut with a phone left on the setup network | open |
 | multiroom leader upload over Wi-Fi with BCO flow control (ADR 0031): the kernel log says `BCO transmit flow control on, 6 of 7 buffers free` and `/sys/class/net/bcolink0/bco/flow` reads 1; the ST20 leads one follower on Snapcast PCM at the agreed volume for 10 minutes; the `Tcp:` lines of `/proc/net/snmp` (`OutSegs`, `RetransSegs`) before and after (alpha.3 baseline about 12 retransmissions per second, 1 in 10 segments) and `tx_dropped`, `tx_failed`, `tx_ok`, `link_dropped` and `flow_stops` from that directory (or `bco` in `/api/health`) before and after: `tx_dropped` grows by a few at most while `flow_stops` grows, the retransmission rate falls, and the follower does not disconnect | open |
 | Wi-Fi through soundtapd's manager (ADR 0063, section E): clean provision, wrong password back to the last network, setup AP channel and country, network kept across `kill $(pidof soundtapd)` with the station and with the setup AP, clock synced after the join; the BCO's `wlan0` and `wlan1` (ADR 0031), channel 6 without a country element | open |
+| ST20 Wi-Fi with manufacturing or U-Boot country `EU` (ADR 0137): soundtapd requests `DE`, `iw reg get` shows global `DE` before joining, and the kernel logs `BCO regulatory domain DE` with channels 12 and 13 enabled for active scans. Join the bench WPA2 AP on channel 13, get a lease and hold it for 300 s. If the kernel leaves the radio on `00`, check the error in the log and the world-domain warning in `GET /api/health`. | open |
 | play a media-server folder as a queue (real UPnP server) | open |
 | radio station song name in now playing | open |
 | batch-only fast-retry ordering and walking standby clock; source/queue/metadata checks remain in their own rows | open |

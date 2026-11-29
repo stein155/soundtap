@@ -654,8 +654,13 @@ func newRig(t *testing.T, variant string) *rig {
 		SetupSSID: func() string { return "SoundTap ST10 C3D411" },
 		Ready:     func() bool { return true },
 		Joined:    func() { bench.mu.Lock(); bench.joins++; bench.mu.Unlock() },
-		Problem:   func(s string) { bench.mu.Lock(); bench.problems = append(bench.problems, s); bench.mu.Unlock() },
-		Log:       quiet(),
+		Problem: func(s string) {
+			bench.mu.Lock()
+			bench.problems = append(bench.problems, s)
+			bench.mu.Unlock()
+		},
+		RegulatoryProblem: nil,
+		Log:               quiet(),
 	})
 
 	return bench

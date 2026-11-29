@@ -85,7 +85,7 @@ func TestSetupAPStateIsLoggedWhenItChanges(t *testing.T) {
 	timing.APWatch = 2 * time.Millisecond
 	mgr := New(Config{
 		Conf: "", Baked: "", STA: "", AP: "", Variant: "spotty", Paths: paths, Timing: timing, Sys: nil,
-		Hostname: nil, SetupSSID: nil, Ready: nil, Joined: nil, Problem: nil,
+		Hostname: nil, SetupSSID: nil, Ready: nil, Joined: nil, Problem: nil, RegulatoryProblem: nil,
 		Log: slog.New(slog.NewTextHandler(&out, nil)),
 	})
 
