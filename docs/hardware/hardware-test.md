@@ -571,7 +571,7 @@ An open row can be fulfilled in the same approved session as another row, provid
 specific assertions and model are recorded. Counts below cover `open` rows only; unavailable,
 prohibited and historical results are not silently counted as pending executable tests.
 
-### ST10 (50 open)
+### ST10 (53 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -630,7 +630,7 @@ prohibited and historical results are not silently counted as pending executable
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 
-### ST20 (64 open)
+### ST20 (67 open)
 
 | Prove on the speaker | Status |
 |---|---|
