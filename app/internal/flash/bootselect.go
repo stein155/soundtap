@@ -457,6 +457,9 @@ func (in *Installer) rebuiltEnv(variant string) (*ubootenv.Env, error) {
 		key, value, _ := strings.Cut(r, "=")
 		env.Set(key, value)
 	}
+	// A rebuilt environment does not wait at U-Boot's console either (noConsoleWait).
+	waitKey, waitValue, _ := strings.Cut(noConsoleWait, "=")
+	env.Set(waitKey, waitValue)
 	// Only Bose's nand_boot runs these; selecting a slot needs them to exist.
 	env.Set("nand_args", "setenv bootargs ${bootargs} ubi.mtd=8,2048")
 	env.Set("nand_args2", "setenv bootargs ${bootargs} ubi.mtd=9,2048")

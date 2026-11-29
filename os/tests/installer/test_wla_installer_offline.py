@@ -1498,10 +1498,25 @@ class TestBootloaderPhase(unittest.TestCase):
         self.assertIn(b"altbootcmd=run nand_boot;", env, log)
         self.assertIn(b"bootlimit=4", env, log)
         self.assertEqual(len([e for e in env if e.startswith(b"altbootcmd=")]), 1, log)
-        # Our U-Boot's console is UART0, the soundbar processor's link on the ST300: a byte from
-        # it inside the factory bootdelay=1 would stop autoboot, so the delay check goes away.
+        # bootdelay=-2, as on every model: test_no_model_waits_on_the_uboot_console.
         self.assertIn(b"bootdelay=-2", env, log)
         self.assertEqual(len([e for e in env if e.startswith(b"bootdelay=")]), 1, log)
+
+    def test_no_model_waits_on_the_uboot_console(self) -> None:
+        """Every model's install replaces the factory bootdelay=1 with -2, once.
+
+        Our U-Boot's console is UART0, where nobody is on any model: the ST300's soundbar
+        processor link, the ST10's and ST20's infrared receiver line. A byte there inside the
+        factory bootdelay=1 stops autoboot at a prompt until the SPL's watchdog resets the
+        board, which U-Boot counts as a failed boot; -2 never reads the console.
+        """
+        for variant, compatible in (("binky", None), ("rhino", None), ("spotty", None),
+                                    ("ginger", b"bose,sm2\x00")):
+            root, code, log = self.run_install(variant, compatible=compatible)
+            self.assertEqual(code, 0, log)
+            env = redundant_env(self, root)
+            self.assertEqual([e for e in env if e.startswith(b"bootdelay=")], [b"bootdelay=-2"],
+                             f"{variant}: {log}")
 
     def test_the_boot_chain_leaves_the_redundant_environment(self) -> None:
         """The boot chain install leaves both redundant environment copies, written in order.

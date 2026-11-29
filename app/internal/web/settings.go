@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -115,6 +116,9 @@ func (s *Server) mqttStatus(w http.ResponseWriter, _ *http.Request) {
 // whole settings page at once, well under 1 KiB; the margin is for long MQTT values.
 const settingsMaxBody = 16 << 10
 
+// errCrashReportsNeedPress refuses crash reports turned on through PUT /api/settings.
+var errCrashReportsNeedPress = errors.New("crash reports turn on behind the press")
+
 // settingsPatch is the body of PUT /api/settings. Every field is optional: what is
 // absent keeps its stored value.
 type settingsPatch struct {
@@ -130,7 +134,9 @@ type settingsPatch struct {
 	Alarm        *alarmPatch        `json:"alarm"`
 	Multiroom    *multiroomPatch    `json:"multiroom"`
 	Integrations *integrationsPatch `json:"integrations"`
-	// CrashReports switches the crash report offer on or off (ADR 0126).
+	// CrashReports turns the crash report offer off (ADR 0126). On is POST
+	// /api/crash-report/enable, behind the press; true here is refused while reports are
+	// off and changes nothing while they are on.
 	CrashReports *bool `json:"crashReports"`
 }
 
@@ -328,11 +334,29 @@ func (p *settingsPatch) apply(next *settings.Settings) (string, error) {
 		next.Audio.AutoOff = settings.NormalizeAutoOff(*p.AutoOff)
 	}
 
-	if p.CrashReports != nil {
-		next.CrashReports.Enabled = *p.CrashReports
+	err := p.applyCrashReports(next)
+	if err != nil {
+		return "crash reports are turned on with POST " + crashReportsOnPath +
+			", which waits for a press on the speaker", err
 	}
 
 	return "", nil
+}
+
+// applyCrashReports turns crash reports off, or leaves them on. Turning them on is
+// POST /api/crash-report/enable, behind the press: here it is refused.
+func (p *settingsPatch) applyCrashReports(next *settings.Settings) error {
+	if p.CrashReports == nil {
+		return nil
+	}
+
+	if *p.CrashReports && !next.CrashReports.Enabled {
+		return errCrashReportsNeedPress
+	}
+
+	next.CrashReports.Enabled = *p.CrashReports
+
+	return nil
 }
 
 func (p *alarmPatch) merge(alarm settings.Alarm) (settings.Alarm, error) {

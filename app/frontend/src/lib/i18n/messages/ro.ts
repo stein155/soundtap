@@ -486,6 +486,7 @@ const ro: Messages = {
   errUnsupported: 'acest difuzor nu poate face asta',
   errUnavailable: 'momentan indisponibil pe difuzor',
   errClockNotSet: 'ceasul difuzorului nu este încă setat',
+  errBootUnconfirmed: 'difuzorul încă verifică ultima actualizare',
   errStorageFull: 'spațiul de stocare al difuzorului este plin',
   crashTitle: 'Ceva nu a mers bine',
   crashHint: 'Această pagină a întâmpinat o problemă. Reîncărcați-o pentru a încerca din nou.',

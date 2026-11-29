@@ -75,6 +75,24 @@ and a test fails on a bare `go` statement.
    `omap_wdt` probes and takes it over with `early_enable`. A hang anywhere in that window resets
    the board into U-Boot's boot count.
 
+### What reset the board is recorded
+
+A start that hangs before Linux leaves no ramoops record, only a higher U-Boot boot count. So
+every boot keeps what reset the SoC, read from the AM335x's `PRM_RSTST` (`0x44E00F08`: bit 0
+cold, 1 warm software, 4 WDT1, 5 external warm, 9 ICEPick). Its bits stay set through warm resets
+until software writes 1 to them, and nothing before init writes it: mainline U-Boot only reads
+it on OMAP4/5 (`warm_reset()`, never on am33xx), our SPL and U-Boot patches do not touch it, and
+the kernel's PRM reset driver writes it only when a consumer releases a `prm_device` reset line,
+which no device tree here has. Init (`record_reset_cause`) reads it right after the logging
+starts, logs the raw value, keeps it in `/run/soundtap/reset-status` and writes the value back to
+clear those bits, so each boot reads only the resets since a boot last reached that point.
+`GET /api/health` reports it as `boot.resetCause` (an added field,
+[ADR 0108](0108-http-api-compatibility-for-1-0.md)): the bit names joined by commas, so a start
+that WDT1 reset reads `wdt1` beside the reset that began it. Before each reboot it asks for,
+soundtapd logs the kernel's reboot mode (`rebooting rebootMode=cold`), so the saved log of a
+boot says which reset was asked for and the next boot's `resetCause` which one came. No
+bootloader byte changes for this.
+
 Alternatives that lost: one lock per operation (two could overlap); killing NAND writers with the
 daemon (it buys nothing A/B does not cover); recovering a panicking goroutine in place (a speaker
 missing a subsystem with no sign of it, where a restart is visible and tested); disarming the
@@ -113,6 +131,10 @@ WDT1 (a hang inside U-Boot would then never reset, as on 2026-09-27).
   `os/board/rootfs/linux-patches/0009-watchdog-omap-keep-running-through-restart.patch`: WDT1
   through a restart;
   `os/support/kernel_config_check.py` requires them. `os/overlay/etc/init.d/soundtap`: `kernel/panic`.
+- `os/overlay/etc/init.d/soundtap`: `record_reset_cause`; `app/internal/web/health.go`:
+  `resetCause`, `bootState.ResetCause`; `app/cmd/soundtapd/roothelper.go`: `logRebootMode`.
+  Tests: `os/tests/boot/test_reset_cause.py`, `app/internal/web/health_test.go`
+  (`TestHealthReportsResetCause`), `app/cmd/soundtapd/roothelper_test.go`.
 - `os/bootloader/uboot/uboot-2026.07-spl-board.patch`: `spl_watchdog_start`, the SPL's window;
   `os/bootloader/build-wla-uboot.sh` and `os/package/soundtap-bootloaders/configs/wla-uboot.config`:
   U-Boot without `WATCHDOG_AUTOSTART`.

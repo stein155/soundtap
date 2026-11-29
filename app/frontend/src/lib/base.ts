@@ -50,12 +50,12 @@ function requestID(): string {
 }
 
 // The speaker holds these until someone presses one of its keys (ADR 0055): they
-// install firmware, wipe it, take it off the network or read its memory. Matches
-// soundtapd's needsPress.
+// install firmware, wipe it, take it off the network, read its memory or let the home
+// network read its crash traces. Matches soundtapd's needsPress.
 const PRESS_ROUTES = [
   // Updates the speaker fetches are signed and need no press, an older release included;
   // every install upload needs one, signed or not (ADR 0048).
-  /^POST \/api\/(?:factory-reset|restore|reboot|wifi|setup|soundtapd|bco\/firmware|bluetooth\/(?:clear|forget))$/u,
+  /^POST \/api\/(?:factory-reset|restore|reboot|wifi|setup|soundtapd|bco\/firmware|bluetooth\/(?:clear|forget)|crash-report\/enable)$/u,
   /^POST \/api\/firmware\?(?:.*&)?install=1(?:&|$)/u,
   /^DELETE \/api\/soundtapd$/u,
   /^GET \/api\/debug(?:\/|\?|$)/u,

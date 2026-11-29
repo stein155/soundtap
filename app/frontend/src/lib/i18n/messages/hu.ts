@@ -485,6 +485,7 @@ const hu: Messages = {
   errUnsupported: 'ez a hangszóró erre nem képes',
   errUnavailable: 'jelenleg nem érhető el a hangszórón',
   errClockNotSet: 'a hangszóró órája még nincs beállítva',
+  errBootUnconfirmed: 'a hangszóró még ellenőrzi a legutóbbi frissítését',
   errStorageFull: 'a hangszóró tárhelye megtelt',
   crashTitle: 'Hiba történt',
   crashHint: 'Ezen az oldalon hiba lépett fel. Töltse be újra, és próbálja meg ismét.',

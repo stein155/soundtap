@@ -178,12 +178,20 @@ func TestInstallMainlineRecipesReplacesBoseRecipes(t *testing.T) {
 	}
 }
 
-// On the ST300 our U-Boot's console UART is the soundbar processor's link, so autoboot must
-// not wait for a key there; every other model keeps the factory delay.
-func TestInstallMainlineRecipesDropsTheBootDelayOnlyOnGinger(t *testing.T) {
+// Our U-Boot's console is UART0, where nobody is on any model (the ST300's soundbar
+// processor, the ST10's and ST20's infrared receiver), so autoboot never waits for a key:
+// every model with boot recipes gets bootdelay=-2 in place of the factory 1.
+func TestInstallMainlineRecipesDropsTheBootDelayOnEveryModel(t *testing.T) {
 	t.Parallel()
 
-	for variant, want := range map[string]string{"ginger": "-2", "binky": "1", "rhino": "1"} {
+	models := recipeModels()
+	for _, variant := range []string{"rhino", "spotty", "binky", "ginger"} {
+		if _, ok := models[variant]; !ok {
+			t.Fatalf("%s has no boot recipes", variant)
+		}
+	}
+
+	for variant := range models {
 		nand := newEnvNAND(t, func(env *ubootenv.Env) { env.Set("bootdelay", "1") })
 
 		err := nand.installer(ping, pong).InstallMainlineRecipes(nand.read, variant)
@@ -191,8 +199,8 @@ func TestInstallMainlineRecipesDropsTheBootDelayOnlyOnGinger(t *testing.T) {
 			t.Fatal(variant, err)
 		}
 
-		if got, _ := nand.env(t).Get("bootdelay"); got != want {
-			t.Errorf("%s: bootdelay = %q, want %q", variant, got, want)
+		if got, _ := nand.env(t).Get("bootdelay"); got != "-2" {
+			t.Errorf("%s: bootdelay = %q, want -2", variant, got)
 		}
 	}
 }
@@ -254,9 +262,10 @@ func TestInstallStockRecipesRestoresTheFactoryEntries(t *testing.T) {
 	}
 }
 
-// On the ST300 our recipes hold autoboot with bootdelay=-2; Bose's U-Boot gets the
-// factory 1 back.
-func TestInstallStockRecipesRestoresBootdelay(t *testing.T) {
+// An environment RepairEnv rebuilt holds none of Bose's own entries, which the stock recipes
+// read: it keeps our recipes, which Bose's U-Boot runs too, as the USB stick's rt_stock_env
+// leaves it.
+func TestInstallStockRecipesKeepsOursWithoutBoseEntries(t *testing.T) {
 	t.Parallel()
 
 	nand := newEnvNAND(t, func(env *ubootenv.Env) {
@@ -264,6 +273,8 @@ func TestInstallStockRecipesRestoresBootdelay(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
+		env.Delete("kloadaddr")
 	})
 
 	err := nand.installer(ping, pong).InstallStockRecipes(nand.read)
@@ -271,8 +282,42 @@ func TestInstallStockRecipesRestoresBootdelay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, _ := nand.env(t).Get("bootdelay"); got != "1" {
-		t.Errorf("bootdelay = %q, want the factory 1", got)
+	env := nand.env(t)
+
+	for _, entry := range mustRecipes(t, "ginger") {
+		key, value, _ := strings.Cut(entry, "=")
+		if got, _ := env.Get(key); got != value {
+			t.Errorf("%s = %q, want our recipe kept", key, got)
+		}
+	}
+
+	if got, _ := env.Get("bootdelay"); got != "1" {
+		t.Errorf("bootdelay = %q, want the factory 1 all the same", got)
+	}
+}
+
+// Our recipes hold autoboot with bootdelay=-2 on every model; the way back gives Bose's
+// U-Boot the factory 1 again.
+func TestInstallStockRecipesRestoresBootdelay(t *testing.T) {
+	t.Parallel()
+
+	for variant := range recipeModels() {
+		nand := newEnvNAND(t, func(env *ubootenv.Env) { env.Set("bootdelay", "1") })
+		inst := nand.installer(ping, pong)
+
+		err := inst.InstallMainlineRecipes(nand.read, variant)
+		if err != nil {
+			t.Fatal(variant, err)
+		}
+
+		err = inst.InstallStockRecipes(nand.read)
+		if err != nil {
+			t.Fatal(variant, err)
+		}
+
+		if got, _ := nand.env(t).Get("bootdelay"); got != "1" {
+			t.Errorf("%s: bootdelay = %q, want the factory 1", variant, got)
+		}
 	}
 }
 

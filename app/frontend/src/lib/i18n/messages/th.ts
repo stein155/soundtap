@@ -452,6 +452,7 @@ const th: Messages = {
   errUnsupported: 'ลำโพงนี้ทำสิ่งนั้นไม่ได้',
   errUnavailable: 'ขณะนี้ไม่พร้อมใช้งานบนลำโพง',
   errClockNotSet: 'นาฬิกาของลำโพงยังไม่ได้ตั้งเวลา',
+  errBootUnconfirmed: 'ลำโพงยังตรวจสอบการอัปเดตล่าสุดอยู่',
   errStorageFull: 'พื้นที่เก็บข้อมูลของลำโพงเต็ม',
   crashTitle: 'เกิดข้อผิดพลาด',
   crashHint: 'หน้านี้พบปัญหา โหลดหน้าใหม่เพื่อลองอีกครั้ง',

@@ -480,6 +480,7 @@ const cs: Messages = {
   errUnsupported: 'tento reproduktor to neumí',
   errUnavailable: 'na reproduktoru to teď není k dispozici',
   errClockNotSet: 'hodiny reproduktoru ještě nejsou nastavené',
+  errBootUnconfirmed: 'reproduktor ještě kontroluje poslední aktualizaci',
   errStorageFull: 'úložiště reproduktoru je plné',
   crashTitle: 'Něco se pokazilo',
   crashHint: 'Na této stránce došlo k chybě. Načtěte ji znovu a zkuste to ještě jednou.',

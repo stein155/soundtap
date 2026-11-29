@@ -484,6 +484,7 @@ const fi: Messages = {
   errUnsupported: 'tämä kaiutin ei pysty siihen',
   errUnavailable: 'ei juuri nyt käytettävissä kaiuttimessa',
   errClockNotSet: 'kaiuttimen kelloa ei ole vielä asetettu',
+  errBootUnconfirmed: 'kaiutin tarkistaa vielä viimeisintä päivitystään',
   errStorageFull: 'kaiuttimen tallennustila on täynnä',
   crashTitle: 'Jokin meni vikaan',
   crashHint: 'Tällä sivulla tapahtui virhe. Lataa se uudelleen ja yritä uudestaan.',

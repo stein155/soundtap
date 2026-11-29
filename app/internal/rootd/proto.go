@@ -32,6 +32,8 @@ const (
 	// EnvVar names the socket in soundtapd's environment. Unset (a development run, a
 	// test, an older OS that starts soundtapd as root) soundtapd does the work itself.
 	EnvVar = "SOUNDTAP_ROOT_HELPER"
+	// RAMLog is the init script's log on tmpfs (syslogd's file, init.d/soundtap LOG_FILE).
+	RAMLog = "/tmp/soundtap.log"
 )
 
 // The operations. This list is the whole interface; ADR 0066 documents each one.

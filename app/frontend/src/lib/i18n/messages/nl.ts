@@ -487,6 +487,7 @@ const nl: Messages = {
   errUnsupported: 'deze luidspreker kan dat niet',
   errUnavailable: 'nu niet beschikbaar op de luidspreker',
   errClockNotSet: 'de klok van de luidspreker is nog niet ingesteld',
+  errBootUnconfirmed: 'de luidspreker controleert de laatste update nog',
   errStorageFull: 'de opslag van de luidspreker is vol',
   crashTitle: 'Er ging iets mis',
   crashHint: 'Deze pagina liep tegen een probleem aan. Herlaad hem om het opnieuw te proberen.',

@@ -494,6 +494,7 @@ const de: Messages = {
   errUnsupported: 'dieser Lautsprecher kann das nicht',
   errUnavailable: 'auf dem Lautsprecher gerade nicht verfügbar',
   errClockNotSet: 'die Uhr des Lautsprechers ist noch nicht gestellt',
+  errBootUnconfirmed: 'der Lautsprecher prüft noch sein letztes Update',
   errStorageFull: 'der Speicher des Lautsprechers ist voll',
   crashTitle: 'Etwas ist schiefgelaufen',
   crashHint:

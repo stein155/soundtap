@@ -88,6 +88,17 @@ func MainlineRecipes(variant string) ([]string, error) {
 	return out, nil
 }
 
+// noConsoleWait keeps our U-Boot from looking at its console before autoboot, on every
+// model. That console is UART0, and on no model is anyone at the other end: it is the
+// soundbar processor's link on the ST300, the host's Bose link on the SoundTouch adapter
+// and the infrared receiver's line on the ST10 and ST20, and the WLA brings no serial port out.
+// With bootdelay at 0 or more, one byte there stops autoboot at a prompt nobody reaches,
+// until the SPL's 120 s watchdog, which U-Boot leaves running, resets the board and U-Boot
+// counts a failed boot.
+// -2 boots without reading the console at all. Same entry as the on-box installer writes
+// (os/installer/module/installer.c); the U-Boot binary is unchanged (ADR 0009).
+const noConsoleWait = "bootdelay=-2"
+
 // InstallMainlineRecipes writes the slot recipes for variant into NAND.U-Boot-Env,
 // replacing Bose's. It refuses an environment that has no nand_boot and nand_boot2 (not
 // one of ours to rewrite) and one the recipes would not fit (Encode fails closed), and
@@ -97,12 +108,8 @@ func (in *Installer) InstallMainlineRecipes(read Reader, variant string) error {
 	if err != nil {
 		return err
 	}
-	// Our U-Boot's console is UART0, which on the ST300 is the soundbar processor's link:
-	// a byte from it during bootdelay would stop autoboot. -2 never looks at the console.
-	// Same entry as the on-box installer writes (os/installer/module/installer.c).
-	if variant == "ginger" {
-		recipes = append(recipes, "bootdelay=-2")
-	}
+
+	recipes = append(recipes, noConsoleWait)
 
 	return in.rewriteEnv(read, func(env *ubootenv.Env) (bool, error) {
 		return applyRecipes(env, recipes)
@@ -176,22 +183,51 @@ func EnvKeys() []string {
 	return slices.Compact(keys)
 }
 
+// stockVars are the entries only Bose's own environment defines, which its slot recipes
+// read (rt_stock_vars in the USB stick's U-Boot patch).
+func stockVars() []string {
+	vars := []string{"loadaddr", "kloadaddr", "kernel0_nand_address", "kernel1_nand_address"}
+
+	for _, slot := range []Slot{ping, pong} {
+		boot, err := bootFor(slot)
+		if err == nil {
+			vars = append(vars, boot.argsKey) // nand_args, nand_args2
+		}
+	}
+
+	return vars
+}
+
 // InstallStockRecipes is the way back: slot recipes Bose's U-Boot boots in place of ours,
 // and the entries only our U-Boot reads removed, so a board back on Bose's bootloader has
 // an environment that bootloader understands. Run it once Bose's bootloader is on NAND:
 // the stock recipes use nboot.e, which our U-Boot does not have.
+//
+// An environment without Bose's own entries (RepairEnv rebuilt it after it was torn) keeps
+// our recipes, which Bose's U-Boot runs too: Bose's would read variables that are not
+// there. The USB stick does the same (rt_stock_env).
 func (in *Installer) InstallStockRecipes(read Reader) error {
 	return in.rewriteEnv(read, func(env *ubootenv.Env) (bool, error) {
-		changed, err := applyRecipes(env, stockRecipes())
-		if err != nil {
-			return false, err
-		}
-		// Ours on the ST300 only (InstallMainlineRecipes); Bose's environment has 1.
+		changed := false
+		// Ours on every model (noConsoleWait); Bose's environment has 1.
 		if v, ok := env.Get("bootdelay"); ok && v == "-2" {
 			env.Set("bootdelay", "1")
 
 			changed = true
 		}
+
+		for _, key := range stockVars() {
+			if _, ok := env.Get(key); !ok {
+				return changed, nil
+			}
+		}
+
+		recipes, err := applyRecipes(env, stockRecipes())
+		if err != nil {
+			return false, err
+		}
+
+		changed = changed || recipes
 
 		for _, entry := range mainlineTemplates()[2:] {
 			key, _, _ := strings.Cut(entry, "=")

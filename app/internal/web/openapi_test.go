@@ -160,6 +160,54 @@ func TestDocsServedWithoutToken(t *testing.T) {
 	}
 }
 
+// taggedSpec is what of openapi.json says how the reference page groups the routes.
+type taggedSpec struct {
+	Tags  []specTag                             `json:"tags"`
+	Paths map[string]map[string]taggedOperation `json:"paths"`
+}
+
+// specTag is one of the document's tags.
+type specTag struct {
+	Name string `json:"name"`
+}
+
+// taggedOperation is an operation's tags.
+type taggedOperation struct {
+	Tags []string `json:"tags"`
+}
+
+// The reference page (/api/docs) groups the routes under the document's tags, in their
+// order: an operation tagged with a name the list lacks is shown last, apart from its kind.
+// The soundbar's routes were missing from the page for that reason.
+func TestEveryOperationTagIsDeclared(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile("openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var doc taggedSpec
+
+	err = json.Unmarshal(raw, &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	declared := map[string]bool{}
+	for _, tag := range doc.Tags {
+		declared[tag.Name] = true
+	}
+
+	for path, methods := range doc.Paths {
+		for method, op := range methods {
+			if len(op.Tags) == 0 || !declared[op.Tags[0]] {
+				t.Errorf("%s %s: tag %v is not in the document's tags", strings.ToUpper(method), path, op.Tags)
+			}
+		}
+	}
+}
+
 // TestNoPlainTextErrors keeps the API's one error shape (ADR 0091): http.Error writes
 // text/plain, which the UI cannot read as {"error": ...}. Use apiError or badRequest.
 // It parses the package and its firmware lane as a lint rule does, so a comment or a

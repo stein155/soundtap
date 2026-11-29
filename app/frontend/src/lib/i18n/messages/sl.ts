@@ -481,6 +481,7 @@ const sl: Messages = {
   errUnsupported: 'ta zvočnik tega ne zmore',
   errUnavailable: 'trenutno ni na voljo na zvočniku',
   errClockNotSet: 'ura zvočnika še ni nastavljena',
+  errBootUnconfirmed: 'zvočnik še preverja zadnjo posodobitev',
   errStorageFull: 'shramba zvočnika je polna',
   crashTitle: 'Nekaj je šlo narobe',
   crashHint: 'Na tej strani je prišlo do težave. Znova jo naložite in poskusite znova.',

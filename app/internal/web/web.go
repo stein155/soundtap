@@ -289,6 +289,17 @@ func (s *Server) ConfirmBoot() error {
 	return nil
 }
 
+// RunningOnTrial reports whether the running slot is on trial: selected by an install and
+// not confirmed yet, with the other slot as U-Boot's fallback (ADR 0010).
+func (s *Server) RunningOnTrial() (bool, error) {
+	trial, err := s.fw.RunningOnTrial()
+	if err != nil {
+		return false, fmt.Errorf("running slot on trial: %w", err)
+	}
+
+	return trial, nil
+}
+
 // localNames returns the names that are this speaker: its own .local name and the shared
 // one, and the names a home router gives it from the hostname it sends in DHCP.
 // Empty until mDNS is up, so no name passes before then.
@@ -418,7 +429,8 @@ func reachedOverLAN(r *http.Request) bool {
 // updateApp maps POST /api/update onto the update manager: an optional
 // {"tag": "..."} body targets a specific release; an empty body
 // means "latest stable", the default Update button. Neither waits for a press: a picked
-// tag may be older, but it installs only with a .sig that verifies (ADR 0048, ADR 0118).
+// tag may be older, but it installs only with a .sig that verifies, and never one below the
+// security floor (update.NoPressFloor; ADR 0048, ADR 0118).
 func (s *Server) updateApp(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Tag     string `json:"tag"`
@@ -451,6 +463,9 @@ func (s *Server) updateApp(w http.ResponseWriter, r *http.Request) {
 			map[string]string{"error": err.Error(), "code": string(apierror.Busy), "status": "updating"})
 	case errors.As(err, &unknown):
 		apiError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, update.ErrBelowFloor):
+		// An older release than this route installs: the upload with the press takes it.
+		apiErrorCode(w, http.StatusConflict, apierror.Conflict, err.Error())
 	case errors.Is(err, update.ErrClockNotSet):
 		apiErrorCode(w, http.StatusServiceUnavailable, apierror.ClockNotSet, update.ErrClockNotSet.Error())
 	case err != nil:

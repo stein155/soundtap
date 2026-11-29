@@ -177,7 +177,21 @@ type Manager struct {
 	// keys are the keys a release's signature must verify with (release.PublicKeys); a
 	// field so the tests sign with their own pair.
 	keys []string
+	// floor is the oldest app this route installs (NoPressFloor); a field for the tests.
+	floor string
 }
+
+// NoPressFloor is the security floor of the route without a press (ADR 0048, ADR 0118): the
+// oldest app version POST /api/update installs, also by its tag. An older release, signed or
+// not, goes in only as an upload, behind the press on the speaker. RELEASING.md raises it in
+// the release that fixes a security problem, to that release's version, so that nobody on
+// the LAN can put the hole back without a press. The first floor is the first app with the
+// fixes of the pre-release review of 2026-11.
+const NoPressFloor = "0.1.0-alpha.9"
+
+// ErrBelowFloor refuses a release older than NoPressFloor on the route without a press.
+var ErrBelowFloor = errors.New("is older than the oldest app this speaker installs without a press; " +
+	"upload it with its .sig and press a button on the speaker")
 
 const releasesTTL = 10 * time.Minute
 
@@ -200,6 +214,7 @@ func New(version string, log *slog.Logger) *Manager {
 		clockSynced:  clocksync.Synced,
 		progress:     atomic.Int64{},
 		keys:         release.PublicKeys(),
+		floor:        NoPressFloor,
 	}
 }
 
@@ -250,6 +265,12 @@ func (m *Manager) Start(ctx context.Context, tag string) (string, bool, error) {
 		m.mu.Unlock()
 
 		return target, current, err
+	}
+
+	if m.belowFloor(target) {
+		m.mu.Unlock()
+
+		return target, false, fmt.Errorf("%s %w", target, ErrBelowFloor)
 	}
 	// Only a named tag may be older, a signed release like any other, so without a press
 	// (ADR 0048, ADR 0118); the tagless update, also Home Assistant's, never goes back.
@@ -692,9 +713,21 @@ func (m *Manager) install(ctx context.Context, target string, allowOlder bool) {
 	})
 }
 
+// belowFloor reports whether tag is an app release older than the security floor.
+func (m *Manager) belowFloor(tag string) bool {
+	want, isApp := appVersion(tag)
+	if !isApp {
+		return false // not an app tag: resolve and admitApp refuse it
+	}
+
+	floor, parsed := release.ParseVersion(m.floor)
+
+	return parsed && want.Compare(floor) < 0
+}
+
 // admitApp is the app lane's policy (ADR 0048) for a release whose signature verified:
-// its statement names the tag's version, every release is signed production, and
-// without allowOlder only a newer app goes in.
+// its statement names the tag's version, every release is signed production, nothing
+// older than the security floor goes in, and without allowOlder only a newer app.
 func (m *Manager) admitApp(statement release.Statement, tag string, allowOlder bool) error {
 	switch {
 	case statement.Version != strings.TrimPrefix(tag, "app-v"):
@@ -702,6 +735,8 @@ func (m *Manager) admitApp(statement release.Statement, tag string, allowOlder b
 		return fmt.Errorf("%s %w %s", tag, errSignedAsApp, statement.Version)
 	case statement.Profile != release.ProfileProduction:
 		return fmt.Errorf("%s %w", tag, errSignedForDevelopment)
+	case m.belowFloor(tag):
+		return fmt.Errorf("%s %w", tag, ErrBelowFloor)
 	case !allowOlder && !newer(tag, m.version):
 		return fmt.Errorf("%s %w %s: an older app is installed by naming its tag", tag, errNotNewer, m.version)
 	default:

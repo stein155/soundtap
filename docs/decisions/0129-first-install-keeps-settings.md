@@ -1,6 +1,6 @@
 # 0129. A first install keeps the speaker's name, presets, Wi-Fi and clock
 
-Status: accepted — 2026-11-11, revised 2026-11-27
+Status: accepted — 2026-11-11, revised 2026-11-28
 
 ## Context
 
@@ -124,8 +124,18 @@ in one table. A read that gets no reply or a garbled dump is tried again, up to 
 apart, within 5 minutes; a read that was whole but holds nothing to take is not. The BCO install
 waits for that answer, and goes ahead once the tries run out.
 
+A factory reset leaves `BoseApp-Persistence/` as it is. It is Bose's software's own state,
+which the way back to Bose ([ADR 0048](0048-signed-updates.md), the USB stick of
+[ADR 0130](0130-usb-stick-recovery.md)) boots with, and no read-only evidence shows how Bose's
+software starts without it or with part of it gone. SoundTap does not take it over again after
+a reset: `.stock-imported` stays, and the Wi-Fi, presets and name SoundTap took from it go with
+the rest of SoundTap's state. Bose's own factory reset, once Bose's software is back, is the
+route that clears it.
+
 Alternatives that lost: shipping the key and IV in SoundTap's source (simpler, but it puts Bose-derived
-bytes in git); the owner typing the password again after the install.
+bytes in git); the owner typing the password again after the install; removing `BoseApp-Persistence/` in a
+factory reset (it holds the networks stock saved, but the way back to Bose would then boot on
+files Bose's software was never seen to start without).
 
 ## Consequences
 
@@ -153,6 +163,8 @@ bytes in git); the owner typing the password again after the install.
   passphrase or a WEP key that is not one, or a missing file leaves the speaker on its setup
   network.
 - An update between SoundTap versions finds `wifi.conf` and does none of this.
+- After a SoundTap factory reset stock's files, the networks stock saved among them, stay on
+  `/mnt/nv` until Bose's own factory reset; no API serves them.
 - An ST20 installed from stock shows its clock, in stock's zone, without the settings first being
   opened in a browser ([ADR 0111](0111-st20-standby-clock.md)).
 - The take-over is a row of the release checklist in

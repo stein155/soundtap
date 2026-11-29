@@ -49,9 +49,10 @@ func needsPress(r *http.Request) bool {
 		// (ADR 0048).
 		// Clearing Bluetooth pairings, or forgetting one, is here too: anyone on the LAN
 		// could otherwise unpair the owner's phone again and again, and pairing again needs
-		// the speaker.
+		// the speaker. Turning crash reports on opens a view of the logs and traces to the
+		// home network, which the support bundle keeps behind the press.
 		case "/api/factory-reset", "/api/restore", "/api/reboot", "/api/wifi", "/api/setup",
-			"/api/bluetooth/clear", bluetoothForgetPath, soundtapdUpdatePath:
+			"/api/bluetooth/clear", bluetoothForgetPath, soundtapdUpdatePath, crashReportsOnPath:
 			return true
 		case firmwareUploadPath:
 			// Without ?install=1 it only says what a package is.

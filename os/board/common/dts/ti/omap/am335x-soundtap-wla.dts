@@ -574,6 +574,12 @@
 	tx-num-evt = <1>;
 };
 
+/*
+ * usb0 is the micro-B port: the ROM's USB boot, the gadget console and, in U-Boot, the
+ * USB stick (ADR 0130). Stock binky_sm2.dtb enables usb0 alone ("otg") and disables usb1
+ * and its PHY. usb1 is off here as well, stated, because am33xx.dtsi leaves both enabled:
+ * as a host it only logged VBUS_ERROR in a_wait_vrise (docs/hardware/wla/README.md#usb).
+ */
 &usb0 {
 	dr_mode = "peripheral";
 	status = "okay";
@@ -584,12 +590,11 @@
 };
 
 &usb1 {
-	dr_mode = "host";
-	status = "okay";
+	status = "disabled";
 };
 
 &usb1_phy {
-	status = "okay";
+	status = "disabled";
 };
 
 /*

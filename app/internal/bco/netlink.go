@@ -25,6 +25,21 @@ import (
 // level2USB is the USB vendor:product of bootloader level 2's link.
 const level2USB = "5432:1235"
 
+// level2Name is the name a flash gives level 2's link, whatever the kernel called it
+// (eth0, eth7, usb0): the production filter accepts the bootloader's TFTP replies on this
+// interface only (os/board/rootfs/firewall.nft).
+const level2Name = "bcoboot0"
+
+// sysNet is the kernel's list of network interfaces; a test points it at a fake tree.
+//
+//nolint:gochecknoglobals // a test seam
+var sysNet = "/sys/class/net"
+
+// runIP is ip; a test records the calls instead.
+//
+//nolint:gochecknoglobals // a test seam
+var runIP = ip
+
 // The flash's network waits: for level 2's link, and for the app's LAN link afterwards.
 const (
 	level2LinkPoll = 500 * time.Millisecond
@@ -104,7 +119,7 @@ func scmFlasher(port io.ReadWriter, power func(on bool) error, log io.Writer) *F
 
 // usbID is the USB vendor:product behind a netdev, "" if it is not USB.
 func usbID(iface string) string {
-	dev, err := filepath.EvalSymlinks("/sys/class/net/" + iface + "/device")
+	dev, err := filepath.EvalSymlinks(filepath.Join(sysNet, iface, "device"))
 	if err != nil {
 		return ""
 	}
@@ -116,7 +131,7 @@ func usbID(iface string) string {
 }
 
 func netdevs() []string {
-	ents, _ := os.ReadDir("/sys/class/net")
+	ents, _ := os.ReadDir(sysNet)
 
 	out := make([]string, 0, len(ents))
 	for _, e := range ents {
@@ -135,7 +150,8 @@ func ip(ctx context.Context, args ...string) (string, error) {
 	return string(out), err
 }
 
-// addressLevel2 waits for bootloader level 2's USB link and gives it 192.168.1.101/24.
+// addressLevel2 waits for bootloader level 2's USB link, names it level2Name and gives it
+// 192.168.1.101/24.
 func addressLevel2(ctx context.Context, log io.Writer) error {
 	// The address goes on even when the upload's ctx ends meanwhile.
 	ipCtx := context.WithoutCancel(ctx)
@@ -146,8 +162,9 @@ func addressLevel2(ctx context.Context, log io.Writer) error {
 				continue
 			}
 
-			_, _ = ip(ipCtx, "link", "set", netdev, "up")
-			_, _ = ip(ipCtx, "addr", "add", "192.168.1.101/24", "dev", netdev) // "exists" is fine
+			netdev = nameLevel2(ipCtx, netdev, log)
+			_, _ = runIP(ipCtx, "link", "set", netdev, "up")
+			_, _ = runIP(ipCtx, "addr", "add", "192.168.1.101/24", "dev", netdev) // "exists" is fine
 			fmt.Fprintf(log, "\n[bcoflash] level-2 link %s = 192.168.1.101/24\n", netdev)
 
 			return nil
@@ -159,6 +176,27 @@ func addressLevel2(ctx context.Context, log io.Writer) error {
 		case <-time.After(level2LinkPoll):
 		}
 	}
+}
+
+// nameLevel2 renames level 2's link to level2Name and returns the name it goes by. A link
+// is renamed only while down. When the rename fails it keeps its own name, and the
+// production filter then drops the TFTP replies: the flash goes on over XMODEM (Flash).
+func nameLevel2(ctx context.Context, netdev string, log io.Writer) string {
+	if netdev == level2Name {
+		return netdev
+	}
+
+	_, _ = runIP(ctx, "link", "set", netdev, "down")
+
+	out, err := runIP(ctx, "link", "set", netdev, "name", level2Name)
+	if err != nil {
+		fmt.Fprintf(log, "\n[bcoflash] could not name the level-2 link %s %s: %v %s\n", netdev, level2Name, err,
+			strings.TrimSpace(out))
+
+		return netdev
+	}
+
+	return level2Name
 }
 
 type link struct {

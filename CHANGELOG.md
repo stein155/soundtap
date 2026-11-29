@@ -10,12 +10,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
-## [app-v0.1.0-alpha.9] - 2026-11-28
+## [app-v0.1.0-alpha.9] - 2026-11-29
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under
   that release.
 
-## [os-v0.1.0-alpha.9] - 2026-11-28
+## [os-v0.1.0-alpha.9] - 2026-11-29
 
 The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
 
@@ -32,6 +32,15 @@ The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
 
 ### Fixed
 
+- **An update waits until the speaker has confirmed the update before it.** Right after an
+  update, while the speaker still checks the new firmware, the previous firmware is the only one
+  known to start; an update in that minute (on a SoundTouch 20, until its network card is set
+  up) now says the speaker is still checking its last update instead of writing over it.
+- **SoundTouch 20: an update whose network card never comes up goes back by itself.** After half
+  an hour without it the speaker restarts, and after four such starts it returns to the firmware
+  it ran before. A speaker that has confirmed its firmware is never restarted for this.
+- **A speaker with a worn-out block in a spare copy of its first boot loader can be updated
+  again.** That copy is skipped, as the speaker's processor skips it when it starts.
 - **SoundTouch 300: confirming with the remote works when you press a little early.** A remote
   key held from just before the speaker asks now counts; before, it stored a preset instead.
   The page tells you to hold a key on the remote that is not volume.
@@ -62,6 +71,17 @@ The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
   longer show up in it.
 - **The app answers faster on a busy speaker**, a volume outside 0-100 gets a clear error
   instead of being changed silently, and an oversized upload gets a clear "too large" error.
+
+### Security
+
+- **Grouping speakers opens the music stream only to speakers on your own network**, and only
+  once the speaker you added has said yes.
+- **A factory reset also clears the speaker's logs, the name it gave your network and the radio
+  streams it remembered**, so a speaker you pass on keeps nothing of your network in them.
+- **A router that hands out an unusually wide address range no longer opens the speaker to the
+  internet.**
+- **An app version older than the latest security fix goes back on the speaker only with a
+  button press on the speaker.** The Updates page no longer installs it on its own.
 
 ## [app-v0.1.0-alpha.8] - 2026-11-28
 

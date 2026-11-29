@@ -59,6 +59,10 @@ const (
 	// ClockNotSet is a request that needs an outside service over TLS (the update check)
 	// before NTP has set the speaker's clock since boot; it can be asked again in a minute.
 	ClockNotSet Code = "clock_not_set"
+	// BootUnconfirmed is an install refused while the running slot is on trial: an install
+	// selected it and it has not proven itself yet, so the slot an install would write is the
+	// only one known to boot (ADR 0010). It can be asked again once the boot is confirmed.
+	BootUnconfirmed Code = "boot_unconfirmed"
 	// UpstreamFailed is another speaker or an outside service that failed or did not answer.
 	UpstreamFailed Code = "upstream_failed"
 	// StorageFull is a write that failed because the speaker's storage is full.
@@ -72,8 +76,8 @@ func Codes() []Code {
 	return []Code{
 		InvalidRequest, NotFound, MethodNotAllowed, Forbidden, SignatureInvalid,
 		ConfirmRequired, NotConfirmed, ConfirmSuperseded, Busy, Conflict, Timeout, TooLarge,
-		PackageRejected, PreconditionFailed, Unsupported, Unavailable, ClockNotSet, UpstreamFailed,
-		StorageFull, Internal,
+		PackageRejected, PreconditionFailed, Unsupported, Unavailable, ClockNotSet, BootUnconfirmed,
+		UpstreamFailed, StorageFull, Internal,
 	}
 }
 

@@ -163,6 +163,64 @@ type bootState struct {
 	// before the confirm cleared it (ADR 0010): 1 when the first start since the last
 	// confirmed boot came up. Absent off NAND and where U-Boot counts no boots.
 	UBootCount int `json:"ubootCount,omitempty"`
+	// ResetCause is what reset the SoC before this boot, from the AM335x's PRM_RSTST as init
+	// read and cleared it (ADR 0052): cold, warm-sw, wdt1, external, icepick, several joined
+	// by commas in that order when more than one reset came since the last boot that read it
+	// (a start that hung before Linux and that WDT1 reset shows wdt1 beside the reset that
+	// began it). Absent where init kept none.
+	ResetCause string `json:"resetCause,omitempty"`
+}
+
+// resetStatusFile is where init.d/soundtap's record_reset_cause keeps PRM_RSTST as it read it.
+const resetStatusFile = "/run/soundtap/reset-status"
+
+// resetCauses names PRM_RSTST's bits (AM335x TRM, PRM_DEVICE), in the order resetCause lists them.
+//
+//nolint:gochecknoglobals // a fixed table
+var resetCauses = []struct {
+	bit  uint32
+	name string
+}{
+	{1 << 0, "cold"},
+	{1 << 1, "warm-sw"},
+	{1 << 4, "wdt1"},
+	{1 << 5, "external"},
+	{1 << 9, "icepick"},
+}
+
+// resetCause names the bits of a PRM_RSTST value; a bit without a name is "other". Empty
+// for no bit set.
+func resetCause(status uint32) string {
+	var names []string
+
+	for _, c := range resetCauses {
+		if status&c.bit != 0 {
+			names = append(names, c.name)
+			status &^= c.bit
+		}
+	}
+
+	if status != 0 {
+		names = append(names, "other")
+	}
+
+	return strings.Join(names, ",")
+}
+
+// readResetCause is resetCause of the value in resetStatusFile; empty when there is none or
+// it is not a 32-bit value.
+func readResetCause() string {
+	b, err := os.ReadFile(sysPath(resetStatusFile))
+	if err != nil {
+		return ""
+	}
+
+	status, err := strconv.ParseUint(strings.TrimSpace(string(b)), 0, 32)
+	if err != nil {
+		return ""
+	}
+
+	return resetCause(uint32(status))
 }
 
 // ubootCountFile is where init.d/soundtap's unconfirmed_boot_guard keeps U-Boot's boot count
@@ -223,6 +281,7 @@ func (s *Server) bootState() bootState {
 		Slot:       "",
 		Bootloader: nil,
 		UBootCount: readUBootCount(),
+		ResetCause: readResetCause(),
 	}
 
 	slot, err := flash.SlotFromCmdline(read(sysPath("/proc/cmdline")))

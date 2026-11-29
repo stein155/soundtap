@@ -2778,7 +2778,7 @@ export interface paths {
         put?: never;
         /**
          * Play a clip over the current source
-         * @description Smart-home hubs post doorbells here. Alternatively send the audio clip itself as the binary body with its own Content-Type. An appKey or app_key, in the body or as a query parameter, is accepted and ignored.
+         * @description Smart-home hubs post doorbells here. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An appKey or app_key, in the body or as a query parameter, is accepted and ignored.
          */
         post: {
             parameters: {
@@ -3684,6 +3684,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crash-report/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn crash reports on
+         * @description Waits for a press on the speaker (ADR 0055): once on, GET /api/crash-report gives anyone on the home network the redacted trace of a crash. Turning reports off is PUT /api/settings with crashReports false, without a press.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
+                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/debug": {
         parameters: {
             query?: never;
@@ -3693,7 +3738,7 @@ export interface paths {
         };
         /**
          * Diagnostic bundle
-         * @description Waits for a press on the speaker (ADR 0055). Without download, a redacted plain-text snapshot; with download=1, a zip of that text, version, health, the kernel log, every log in full and the previous boot's ramoops records, all through the same redaction.
+         * @description Waits for a press on the speaker (ADR 0055). Without download, a redacted plain-text snapshot; with download=1, a zip of that text, version, health, the kernel log, every log in full and the previous boot's ramoops records, all through the same redaction. MAC addresses become 02:00:00:00:00:NN placeholders, one per address within a bundle.
          */
         get: {
             parameters: {
@@ -3952,7 +3997,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Another update is running. */
+                /** @description Another update is running, this speaker cannot update itself, or code conflict: the release is older than the oldest app this route installs without a press (upload it with its .sig and the press instead). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4032,7 +4077,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Not a speaker, or another install is running. */
+                /** @description Not a speaker, or another install is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet (ADR 0010). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4105,7 +4150,7 @@ export interface paths {
                         "application/json": components["schemas"]["FirmwareReport"];
                     };
                 };
-                /** @description Another firmware operation is running. */
+                /** @description Another firmware operation is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet, so the slot an install writes is the only one known to start (ADR 0010). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4843,7 +4888,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), upstream_failed (502), storage_full (507), internal (500). */
+        /** @description The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), storage_full (507), internal (500). */
         Error: {
             /** @description What went wrong, in English, for a person. Its wording may change in any release. */
             error: string;
@@ -4851,7 +4896,7 @@ export interface components {
              * @description What went wrong, for a program: stable across releases, so a client says it in its own language. The list is open: treat a code you do not know as the generic failure the status says.
              * @enum {string}
              */
-            code: "invalid_request" | "not_found" | "method_not_allowed" | "forbidden" | "signature_invalid" | "confirm_required" | "not_confirmed" | "confirm_superseded" | "busy" | "conflict" | "timeout" | "too_large" | "package_rejected" | "precondition_failed" | "unsupported" | "unavailable" | "clock_not_set" | "upstream_failed" | "storage_full" | "internal";
+            code: "invalid_request" | "not_found" | "method_not_allowed" | "forbidden" | "signature_invalid" | "confirm_required" | "not_confirmed" | "confirm_superseded" | "busy" | "conflict" | "timeout" | "too_large" | "package_rejected" | "precondition_failed" | "unsupported" | "unavailable" | "clock_not_set" | "boot_unconfirmed" | "upstream_failed" | "storage_full" | "internal";
         };
         Preset: {
             slot: number;
@@ -4896,7 +4941,7 @@ export interface components {
                 slot?: number;
                 timezone?: string;
             };
-            /** @description Turns the crash report offer on or off (ADR 0126). */
+            /** @description Turns the crash report offer off (ADR 0126). Turning it on is POST /api/crash-report/enable, behind a press on the speaker: true is refused with 400 while reports are off and changes nothing while they are on. */
             crashReports?: boolean;
         };
         Info: {
@@ -4945,6 +4990,8 @@ export interface components {
             };
             /** @description U-Boot's boot count this boot started with (ADR 0010), read before the boot confirm clears it: 1 when the first start since the last confirmed boot came up; above 1 an earlier start ended before its confirm, and warnings says so. Absent off NAND and where U-Boot counts no boots. */
             ubootCount?: number;
+            /** @description What reset the SoC before this boot, from the AM335x's PRM_RSTST as init read and cleared it (ADR 0052): cold, warm-sw, wdt1, external or icepick, several joined by commas in that order when more than one reset came since the last boot that read it (a start that hung before Linux and that WDT1 reset shows wdt1 beside the reset that began it). other names a bit without a name. Absent where init kept none. */
+            resetCause?: string;
         };
         ReleaseRef: {
             tag: string;

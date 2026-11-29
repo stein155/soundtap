@@ -52,10 +52,10 @@ table inet filter {
 		# soundtapd (web UI, API, multiroom peers), AirPlay RTSP
 		tcp dport { 80, 7000 } ip saddr @lan_nets accept
 		tcp dport { 80, 7000 } iifname . ip6 saddr @lan_nets6 accept
-		# Snapcast stream: followers only, never the setup AP
+		# Snapcast stream: followers only, on the speaker's own subnets, never the setup AP
 		iifname "wlan1" tcp dport 1704 drop
-		tcp dport 1704 ip saddr @snap_followers accept
-		tcp dport 1704 ip6 saddr @snap_followers6 accept
+		tcp dport 1704 ip saddr @snap_followers ip saddr @lan_nets accept
+		tcp dport 1704 ip6 saddr @snap_followers6 iifname . ip6 saddr @lan_nets6 accept
 		# PTP (nqptp): AirPlay is not used from the setup AP
 		iifname "wlan1" udp dport { 319, 320 } drop
 		# mDNS (avahi), SSDP (soundtapd), PTP (nqptp)
@@ -68,8 +68,10 @@ table inet filter {
 		tcp dport 32768-60999 iifname . ip6 saddr @lan_nets6 accept
 		udp dport 32768-60999 iifname . ip6 saddr @lan_nets6 accept
 		# The ST20 BCO's bootloader answers TFTP from 192.168.1.100 on a link soundtapd
-		# addresses itself (internal/bco addressLevel2), not through lan-allow.sh.
-		ip saddr 192.168.1.100 udp dport 32768-60999 accept
+		# names and addresses itself (internal/bco addressLevel2), not through lan-allow.sh.
+		# Only on that link: from anywhere else the address is anyone's to claim. Other
+		# models have no such interface, and the rule matches nothing there.
+		iifname "bcoboot0" ip saddr 192.168.1.100 udp dport 32768-60999 accept
 		# The setup AP (soundtapd's Wi-Fi manager: wlan1, 192.168.42.1): udhcpd hands a phone its lease and
 		# dnsd answers every captive-portal lookup with the setup page. A
 		# DHCPDISCOVER is a broadcast from 0.0.0.0, so neither is matched on address.

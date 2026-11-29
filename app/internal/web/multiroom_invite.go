@@ -9,11 +9,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"time"
-
-	"github.com/stein155/soundtap/app/internal/multiroom"
 )
 
 // inviteTimeout bounds asking a peer to join this speaker's group.
@@ -30,9 +29,59 @@ var inviteClient = &http.Client{Transport: peerTransport, CheckRedirect: func(*h
 	return http.ErrUseLastResponse
 }}
 
-// inviteTargetAllowed refuses this speaker's own loopback: the invite is a POST made by
-// this process, so it would pass every loopbackOnly check here.
-func inviteTargetAllowed(target string) bool {
+// inviteLookup resolves an invite's host name. A variable for tests.
+//
+//nolint:gochecknoglobals // a variable so tests can replace it
+var inviteLookup = net.DefaultResolver.LookupNetIP
+
+// inviteAddrs is every address an invite's target stands for: the literal, or each address
+// its name resolves to. Each must be a peer's (peerIPAllowed): the invite is a POST made by
+// this process, so this speaker's own loopback would pass every loopbackOnly check here,
+// and once the invite is answered the stream port opens to these addresses. nil refuses
+// the invite: localhost, a name that does not resolve, or any address outside the LAN.
+func inviteAddrs(ctx context.Context, target string) []netip.Addr {
+	host := target
+
+	h, _, err := net.SplitHostPort(target)
+	if err == nil {
+		host = h
+	}
+
+	if strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
+		return nil
+	}
+
+	addrs := []netip.Addr{}
+
+	literal, err := netip.ParseAddr(host)
+	if err == nil {
+		addrs = append(addrs, literal)
+	} else {
+		addrs, err = inviteLookup(ctx, "ip", host)
+		if err != nil {
+			return nil
+		}
+	}
+
+	if len(addrs) == 0 {
+		return nil
+	}
+
+	for idx, addr := range addrs {
+		addr = addr.WithZone("").Unmap()
+		if !peerIPAllowed(net.IP(addr.AsSlice())) {
+			return nil
+		}
+
+		addrs[idx] = addr
+	}
+
+	return addrs
+}
+
+// peerHostAllowed refuses this speaker's own loopback and every literal address that is not
+// a peer's; a name passes, and the dial checks what it resolves to (peerDialControl).
+func peerHostAllowed(target string) bool {
 	host := target
 
 	h, _, err := net.SplitHostPort(target)
@@ -118,17 +167,24 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ctx, cancel := context.WithTimeout(r.Context(), inviteTimeout)
+	defer cancel()
+
 	target := strings.TrimSpace(body.IP)
 	// A port is allowed here and nowhere else: this address is dialled over HTTP by this
 	// process, not pasted onto a command line, and a test speaker does not listen on 80.
-	if !inviteHostOK.MatchString(target) || !inviteTargetAllowed(target) {
+	if !inviteHostOK.MatchString(target) {
 		apiError(w, http.StatusBadRequest, "invalid ip")
 
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), inviteTimeout)
-	defer cancel()
+	addrs := inviteAddrs(ctx, target)
+	if addrs == nil {
+		apiError(w, http.StatusBadRequest, "invalid ip")
+
+		return
+	}
 
 	self, leaderID := s.inviteLeader(ctx)
 	if self == "" {
@@ -143,8 +199,6 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 	}
 
 	payload, _ := json.Marshal(invite) //nolint:errchkjson // a map of strings always marshals
-
-	multiroom.AllowFollower(ctx, target)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		"http://"+target+"/api/multiroom/follow", strings.NewReader(string(payload)))
@@ -168,6 +222,12 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadGateway, fmt.Sprintf("%s answered %s", target, resp.Status))
 
 		return
+	}
+	// The stream port opens only to a speaker that took the invite, at the addresses
+	// checked above: the name is not looked up again. It dials after its answer, and
+	// snapclient retries until the address is in.
+	for _, addr := range addrs {
+		allowFollower(r.Context(), addr.String())
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"invited": target, "following": self})

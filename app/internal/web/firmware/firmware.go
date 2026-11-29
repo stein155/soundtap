@@ -278,6 +278,10 @@ func (s *Handler) describe(pkg *stu.Package) Report {
 		}
 	}
 
+	if rep.Installable && s.wayBack() >= wayBackBose {
+		rep.Installable, rep.Reason = false, errBoseInstalled.Error()
+	}
+
 	if !rep.Installable {
 		if rep.Reason == "" {
 			rep.Reason = "This build cannot write NAND. Install with a USB stick, as the install guide describes."
@@ -463,19 +467,14 @@ func (s *Handler) BootChain() install.BootChain {
 	return s.bootChain
 }
 
-// livePlan is this speaker's NAND layout: the install's plan where one is wired (tests
-// wire a fake), the live one otherwise.
+// livePlan is this speaker's NAND layout, as plan reads it.
 func (s *Handler) livePlan() (flash.Target, error) {
-	if s.flashPlan != nil {
-		return s.flashPlan()
-	}
-
-	target, err := install.LivePlan()
-	if err != nil {
+	target, err := s.plan()
+	if err != nil && s.flashPlan == nil {
 		return flash.Target{}, fmt.Errorf("reading the NAND layout: %w", err)
 	}
 
-	return target, nil
+	return target, err
 }
 
 // settleBootGuard resets U-Boot's boot count, in the RTC and, for a selection not yet
@@ -490,12 +489,7 @@ func (s *Handler) settleBootGuard(settle func(*flash.Installer, flash.Reader) er
 		return nil
 	}
 
-	plan := s.flashPlan
-	if plan == nil {
-		plan = install.LivePlan
-	}
-
-	target, planErr := plan()
+	target, planErr := s.plan()
 	run, read := s.flashIO()
 	inst := &flash.Installer{Target: target, Run: run, Open: nil}
 	// An environment soundtapd cannot read, after RepairEnv, is one U-Boot cannot read

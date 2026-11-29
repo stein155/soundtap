@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -57,6 +58,22 @@ func TestElementsArePerInterfaceOnLinkPrefixes(t *testing.T) {
 	}
 
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("Elements = %q, want %q", got, want)
+	}
+}
+
+// An address claiming an on-link prefix wider than a /48 adds nothing: a hostile or broken
+// router announcing ::/1 must not open the filter to the internet.
+func TestElementsRefuseOnLinkPrefixesWiderThanASite(t *testing.T) {
+	t.Parallel()
+
+	got := Elements(map[string][]net.Addr{
+		"wlan0": {
+			ipNet(t, "2001:db8::1/0"), ipNet(t, "2001:db8::2/1"), ipNet(t, "2001:db8::3/32"),
+			ipNet(t, "2001:db8::4/47"), ipNet(t, "fe80::1/64"),
+		},
+	})
+	if want := []string{`"wlan0" . fe80::/10`}; !slices.Equal(got, want) {
 		t.Fatalf("Elements = %q, want %q", got, want)
 	}
 }

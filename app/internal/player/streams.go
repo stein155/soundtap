@@ -111,6 +111,17 @@ func (c *StreamCache) Load(path string) {
 	}
 }
 
+// Close forgets every list and stops writing the file: a factory reset removes it, and a
+// station resolved afterwards must not bring the old lists back. Load starts it again.
+func (c *StreamCache) Close() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.m, c.path = nil, ""
+
+	return nil
+}
+
 // All is a copy of every list the cache holds, by station location.
 func (c *StreamCache) All() map[string]CachedStreams {
 	c.mu.Lock()

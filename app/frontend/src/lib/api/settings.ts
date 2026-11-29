@@ -103,6 +103,12 @@ export async function getCrashReport(speaker?: string): Promise<CrashReport | nu
   }
 }
 
+// Turns crash reports on. The speaker waits for a press first (ADR 0055): once on, anyone on
+// the home network can read the redacted traces. Turning them off is a plain settings save.
+export async function enableCrashReports(speaker?: string): Promise<unknown> {
+  return send('/api/crash-report/enable', 'POST', undefined, speaker);
+}
+
 // Records that the owner opened the issue for a crash or dismissed it: it is not offered again.
 export async function recordCrashReport(
   id: string,

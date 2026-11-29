@@ -1,6 +1,6 @@
 # 0013. Multiroom through Snapcast
 
-Status: accepted — 2026-10-21
+Status: accepted — 2026-10-21, revised 2026-11-28
 
 ## Context
 
@@ -87,7 +87,11 @@ own: snapserver announces nothing (`mdns_enabled = false`), because its Avahi cl
 ### Groups are one hop deep
 
 Grouping (`POST /api/multiroom/invite` on the leader) points a follower's snapclient at the
-leader and writes that choice to `/mnt/nv/soundtap/multiroom-server`, so it survives a reboot.
+leader and writes that choice to `/mnt/nv/soundtap/multiroom-server`, so it survives a reboot. The
+invite names the follower by address or name; every address a name resolves to must be a LAN
+peer's, and the leader opens its stream port to those addresses only after the follower
+answered 200 (the production filter of [ADR 0066](0066-production-hardening.md) also wants them
+on the speaker's own subnets).
 A speaker with another speaker connected to its snapserver refuses
 `POST /api/multiroom/follow` with a host (409); leaving is always allowed. A speaker that
 follows another and is asked to invite a third passes its own leader's address, so the third

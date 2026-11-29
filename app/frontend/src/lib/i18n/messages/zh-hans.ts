@@ -449,6 +449,7 @@ const zhHans: Messages = {
   errUnsupported: '这台扬声器无法执行此操作',
   errUnavailable: '扬声器上暂时不可用',
   errClockNotSet: '扬声器的时钟尚未校准',
+  errBootUnconfirmed: '扬声器仍在检查上次更新',
   errStorageFull: '扬声器存储空间已满',
   crashTitle: '出现问题',
   crashHint: '此页面遇到问题。请重新加载后再试。',

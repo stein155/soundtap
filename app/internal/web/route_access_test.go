@@ -95,6 +95,8 @@ func routeAccess() map[string]string {
 		"POST /api/update": open, "POST /api/core-update": open,
 		"POST /api/firmware": press, "POST /api/soundtapd": press, "DELETE /api/soundtapd": press,
 		"GET /api/debug": press,
+		// Crash reports, once on, quote traces and log lines to the home network.
+		"POST /api/crash-report/enable": press,
 
 		// Hooks for the player, the receivers and bt.sh on the speaker itself.
 		"POST /api/source": loopback, "POST /api/nowplaying": loopback, "POST /api/position": loopback,

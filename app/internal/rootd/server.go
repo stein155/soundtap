@@ -60,6 +60,7 @@ var (
 	errNotSoCBank      = errors.New("is not on a SoC GPIO bank")
 	errNoGPIOChip      = errors.New("no GPIO chip has")
 	errNotDirectory    = errors.New("is not a directory")
+	errNotPlainFile    = errors.New("not a regular file with one link")
 )
 
 // Timeouts: a request has requestTimeout to arrive and its answer as long to leave; a NAND
@@ -110,7 +111,9 @@ type Server struct {
 	Lookup      func(user string) (uid, gid int, err error)
 
 	DevDir, GPIORoot, MountDir, StateDir, NV string
-	InitScript, BTCtl                        string
+	// RAMLog is the init script's log on tmpfs, which a factory reset empties.
+	RAMLog            string
+	InitScript, BTCtl string
 
 	nand sync.Mutex
 }
@@ -129,6 +132,7 @@ func NewServer(log *slog.Logger, uid, gid int) *Server {
 		Chown:       os.Lchown,
 		Lookup:      lookupUser,
 		DevDir:      "/dev", GPIORoot: "/sys/class/gpio", MountDir: MountDir, StateDir: Dir, NV: "/mnt/nv",
+		RAMLog:     RAMLog,
 		InitScript: "/etc/init.d/soundtap", BTCtl: "/opt/soundtap/bt-ctl.sh",
 	}
 }
@@ -766,13 +770,16 @@ func readInt(path string) (int, error) {
 
 // resetForeignState is the part of a factory reset soundtapd's user cannot do: Spotify's
 // credentials and cache (librespot's user), BlueZ's state (root) and bluealsa's (its own
-// user, which bt.sh starts it as). They go, and come back empty with their owners.
+// user, which bt.sh starts it as). They go, and come back empty with their owners. The
+// init script's logs go as well (ClearLogs).
 func (s *Server) resetForeignState() error {
 	// Spotify's and bluealsa's state directories are named after their users.
 	const spotify, bluealsa = "spotify", "bluealsa"
 
 	gone := []string{spotify, "bluetooth", bluealsa}
-	errs := make([]error, 0, len(gone)+3) //nolint:mnd // BlueZ's directory and the two owners below
+	errs := make([]error, 0, len(gone)+4) //nolint:mnd // BlueZ's directory, the two owners and the logs below
+
+	errs = append(errs, ClearLogs(s.NV, s.RAMLog))
 
 	for _, d := range gone {
 		errs = append(errs, os.RemoveAll(filepath.Join(s.NV, d)))
@@ -788,6 +795,65 @@ func (s *Server) resetForeignState() error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// ClearLogs removes the logs of the init script a factory reset must not leave, which are
+// root's: the boot and network-failure traces on the volume nv, and the RAM log ramLog
+// with its rotated copy, which the init script saves as soundtap/current-boot.log every 15
+// minutes and at shutdown. They name the previous owner's networks, addresses and speaker.
+// The RAM log is emptied in place, since syslogd keeps writing it, and only when it is a
+// plain file with one link: /tmp is everyone's, and a link there must not be followed.
+func ClearLogs(nv, ramLog string) error {
+	errs := []error{}
+
+	for _, name := range []string{"soundtap-boot.log", "soundtap-netfail.log"} {
+		err := os.Remove(filepath.Join(nv, name))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+
+	if ramLog == "" {
+		return errors.Join(errs...)
+	}
+
+	err := os.Remove(ramLog + ".0")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
+	}
+
+	return errors.Join(append(errs, emptyPlainFile(ramLog))...)
+}
+
+// emptyPlainFile truncates path when it is a regular file with a single link, opened
+// without following a symbolic link; a missing file is nothing to do.
+func emptyPlainFile(path string) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("emptying %s: %w", path, err)
+	}
+
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("emptying %s: %w", path, err)
+	}
+
+	if st, ok := info.Sys().(*syscall.Stat_t); !info.Mode().IsRegular() || !ok || st.Nlink != 1 {
+		return fmt.Errorf("emptying %s: %w", path, errNotPlainFile)
+	}
+
+	err = file.Truncate(0)
+	if err != nil {
+		return fmt.Errorf("emptying %s: %w", path, err)
+	}
+
+	return nil
 }
 
 // freshDirsOf makes each of dirs under the persistent volume, in order, and gives it to user.

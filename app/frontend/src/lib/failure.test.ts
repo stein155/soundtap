@@ -42,6 +42,16 @@ describe('failureText', () => {
     );
   });
 
+  it('says an install waits for the running firmware’s confirmation', () => {
+    const err = answer(409, { error: 'x', code: 'boot_unconfirmed' });
+    expect(failureText(err, 'Bijwerken mislukt.', makeT('nl'))).toBe(
+      'Bijwerken mislukt. (de luidspreker controleert de laatste update nog)'
+    );
+    expect(failureText(err, 'Update failed.', makeT('en'))).toBe(
+      'Update failed. (the speaker is still checking its last update)'
+    );
+  });
+
   it('never shows the speaker’s English', () => {
     const t = makeT('nl');
     // An older speaker sends no code; a newer one may send one this page does not know.

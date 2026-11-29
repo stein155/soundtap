@@ -22,6 +22,7 @@ const REASONS: Partial<Record<ApiErrorCode, I18nKey>> = {
   unsupported: 'errUnsupported',
   unavailable: 'errUnavailable',
   clock_not_set: 'errClockNotSet',
+  boot_unconfirmed: 'errBootUnconfirmed',
   storage_full: 'errStorageFull',
 };
 

@@ -4,7 +4,11 @@
 package web
 
 import (
+	"context"
+	"errors"
 	"net"
+	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -424,14 +428,53 @@ func TestInviteRefusesLoopback(t *testing.T) { //nolint:paralleltest // it swaps
 		"127.0.0.1", "127.0.0.1:80", "localhost:80", "::1", "[::1]:80", "[::1%lo]:80", "::ffff:127.0.0.1",
 		"fe80::1%wlan0", "2001:db8::5", // link-local and public, like 169.254/16 and a public IPv4
 	} {
-		if inviteTargetAllowed(target) {
+		if inviteAddrs(t.Context(), target) != nil {
 			t.Errorf("invite to %s allowed", target)
 		}
 	}
 
 	for _, target := range []string{"192.168.1.5", "fd00::5", "[fd00::5]:80"} {
-		if !inviteTargetAllowed(target) {
+		if inviteAddrs(t.Context(), target) == nil {
 			t.Errorf("invite to the LAN speaker %s refused", target)
+		}
+	}
+}
+
+// errNoSuchHost is a name the stand-in resolver does not know.
+var errNoSuchHost = errors.New("no such host")
+
+// A name is resolved before the invite, and every address it gives must be a LAN peer's:
+// a name with one internet address among its LAN ones would open the stream port to it.
+//
+//nolint:paralleltest // it swaps the package-level lookup and peer check
+func TestInviteResolvesNamesAndRefusesAnyPublicAddress(t *testing.T) {
+	defer func(f func(net.IP) bool) { peerIPAllowed = f }(peerIPAllowed)
+	defer func(f func(context.Context, string, string) ([]netip.Addr, error)) { inviteLookup = f }(inviteLookup)
+
+	peerIPAllowed = privatePeerIP
+	names := map[string][]netip.Addr{
+		"kitchen.local":  {netip.MustParseAddr("192.168.1.20"), netip.MustParseAddr("fd00::20")},
+		"mixed.example":  {netip.MustParseAddr("192.168.1.21"), netip.MustParseAddr("2606:4700::1111")},
+		"public.example": {netip.MustParseAddr("203.0.113.5")},
+		"empty.example":  {},
+	}
+	inviteLookup = func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		addrs, ok := names[host]
+		if !ok {
+			return nil, errNoSuchHost
+		}
+
+		return slices.Clone(addrs), nil
+	}
+
+	got := inviteAddrs(t.Context(), "kitchen.local:8080")
+	if len(got) != 2 || got[0].String() != "192.168.1.20" || got[1].String() != "fd00::20" {
+		t.Fatalf("kitchen.local = %v, want its two LAN addresses", got)
+	}
+
+	for _, target := range []string{"mixed.example", "public.example", "empty.example", "unknown.example"} {
+		if addrs := inviteAddrs(t.Context(), target); addrs != nil {
+			t.Errorf("invite to %s allowed: %v", target, addrs)
 		}
 	}
 }

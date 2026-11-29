@@ -51,7 +51,7 @@ One guest boots once and runs every scenario in turn, reloading `nandsim` betwee
    `bootlimit=4` and `altbootcmd` boot the slot that was running, which is the rollback of
    [ADR 0010](../../decisions/0010-ab-slots-boot-confirm-rollback.md). The same on all four
    models (ADR 0009). Boot recipes may change too (item 7); the scenario rejects changes
-   outside its explicit expected set, including ST300's `bootdelay=-2`.
+   outside its explicit expected set, which includes `bootdelay=-2` on every model.
 5. The kernel partition holds the image's kernel, byte for byte, and the new UBI volume
    is byte-identical to the one in the image (`/dev/ubiN_0` against a volume rebuilt from
    the package by [`stu_expect.py`](../../../os/support/stu_expect.py), which does not use the

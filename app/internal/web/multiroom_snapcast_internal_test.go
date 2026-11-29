@@ -456,6 +456,64 @@ func TestInviteAnotherSpeakerCallsItWithThisSpeakersAddress(t *testing.T) {
 	}
 }
 
+// The stream port opens to an invited speaker only once it took the invite, and only at the
+// address checked before the call: a speaker that refuses, or never answers, gets nothing.
+//
+//nolint:paralleltest // it swaps the package-level follower hook
+func TestInviteOpensTheStreamPortOnlyAfterTheInviteIsTaken(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		allowed []string
+	)
+
+	orig := allowFollower
+
+	t.Cleanup(func() { allowFollower = orig })
+
+	allowFollower = func(_ context.Context, host string) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		allowed = append(allowed, host)
+	}
+	status := atomic.Int32{}
+
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		early := len(allowed)
+		mu.Unlock()
+
+		if early != 0 {
+			t.Error("the stream port opened before the invite was answered")
+		}
+
+		writeJSON(w, int(status.Load()), map[string]string{})
+	}))
+	defer other.Close()
+
+	srv := new(Server)
+	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
+	invite := func() int {
+		rec := httptest.NewRecorder()
+		srv.postMultiroomInvite(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+			"/api/multiroom/invite", strings.NewReader(`{"ip":"`+strings.TrimPrefix(other.URL, "http://")+`"}`)))
+
+		return rec.Code
+	}
+
+	status.Store(http.StatusConflict)
+
+	if code := invite(); code != http.StatusBadGateway || len(allowed) != 0 {
+		t.Fatalf("refused invite: %d, allowed %v; want 502 and the port shut", code, allowed)
+	}
+
+	status.Store(http.StatusOK)
+
+	if code := invite(); code != http.StatusOK || !slices.Equal(allowed, []string{"127.0.0.1"}) {
+		t.Fatalf("taken invite: %d, allowed %v; want 200 and the checked address", code, allowed)
+	}
+}
+
 // A speaker others listen to refuses to follow (no loops, no chains); leaving is always
 // allowed.
 func TestFollowRefusedWhileLeadingListeners(t *testing.T) {

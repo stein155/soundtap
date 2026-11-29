@@ -198,6 +198,10 @@ func TestRepairEnvRebuildsABadCRC(t *testing.T) {
 				t.Errorf("slot_boot = %q", got)
 			}
 
+			if got, _ := env.Get("bootdelay"); got != "-2" {
+				t.Errorf("bootdelay = %q, want -2: a rebuilt environment must not wait at the console", got)
+			}
+
 			primary := fake.nand["/dev/mtd5"][:ubootenv.Size]
 
 			redundantCopy := fake.nand["/dev/mtd4"][ubootenv.RedundantOffset : ubootenv.RedundantOffset+ubootenv.Size]

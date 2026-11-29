@@ -477,6 +477,7 @@ const nb: Messages = {
   errUnsupported: 'denne høyttaleren kan ikke gjøre det',
   errUnavailable: 'ikke tilgjengelig på høyttaleren akkurat nå',
   errClockNotSet: 'høyttalerens klokke er ikke stilt ennå',
+  errBootUnconfirmed: 'høyttaleren kontrollerer fortsatt den siste oppdateringen',
   errStorageFull: 'høyttalerens lagringsplass er full',
   crashTitle: 'Noe gikk galt',
   crashHint: 'Siden fikk et problem. Last den inn på nytt for å prøve igjen.',

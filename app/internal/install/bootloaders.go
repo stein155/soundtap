@@ -80,6 +80,7 @@ var (
 	errSPLNotSRAM       = errors.New("not AM335x SRAM at 0x402f0400")
 	errSPLModuleHolds   = errors.New("but the module holds")
 	errSPLNoBranch      = errors.New("which is not a branch to the reset handler")
+	errNoGoodSPLCopy    = errors.New("every SPL copy sits on a bad block")
 )
 
 // VerifyBootloaders validates exact streamed bytes before touching mtd0-mtd4.
@@ -453,7 +454,8 @@ var mtdBlockBad = func(dev string, off int) (bool, error) {
 // BootloadersChanging names the copies in mtd0-mtd4 (bootSlot.String) that do not already hold the bytes
 // this package would write, or hold them with so many bitflips corrected that they are
 // written again (bootSlot.worn). An unreadable partition counts as changing: not being
-// able to tell is not the same as knowing it matches.
+// able to tell is not the same as knowing it matches. An SPL copy on a bad block is not
+// named: nothing can be written there (bootSlot.lostSPL).
 func BootloadersChanging(read func(string, ...string) ([]byte, error), mlo, uboot string) ([]string, error) {
 	staged := map[string][]byte{}
 
@@ -466,9 +468,14 @@ func BootloadersChanging(read func(string, ...string) ([]byte, error), mlo, uboo
 		staged[name] = image
 	}
 
+	order, _, err := withoutLostSPLs(bootSlots())
+	if err != nil {
+		return nil, err
+	}
+
 	var changing []string
 
-	for _, slot := range bootSlots() {
+	for _, slot := range order {
 		holds, flips := slot.check(read, staged[slot.name])
 		if !holds || slot.worn(flips) {
 			changing = append(changing, slot.String())
@@ -485,7 +492,8 @@ func BootloadersChanging(read func(string, ...string) ([]byte, error), mlo, uboo
 // needed many ECC corrections (bootSlot.worn): its charge is fading, and only a rewrite
 // restores it before the flips outgrow what the ROM's and the SPL's ECC correct. Each copy
 // is written at most once per install, in its place in the order, and logged on log (nil:
-// not logged); one that reads back right but still worn is left so and logged.
+// not logged); one that reads back right but still worn is left so and logged. An SPL copy
+// on a bad block is skipped, as the ROM skips it, while at least one copy is good.
 //
 //nolint:revive // flag-parameter: ours names whose chain this is; the firmware handler calls this exported signature.
 func WriteBootloaders(
@@ -501,6 +509,17 @@ func WriteBootloaders(
 	order := bootSlots()
 	if !ours {
 		order = stockBootSlots()
+	}
+
+	order, lost, err := withoutLostSPLs(order)
+	if err != nil {
+		return err
+	}
+
+	for _, slot := range lost {
+		if log != nil {
+			log.Warn("SPL copy sits on a bad block; the ROM skips it, and so does the install", "copy", slot.String())
+		}
 	}
 
 	wrote := false
@@ -577,6 +596,70 @@ func (s bootSlot) replace(
 	}
 
 	return true, nil
+}
+
+// lostSPL reports whether this SPL copy's partition, one erase block, is marked bad. The
+// ROM skips such a copy and tries the next, nanddump --bb=skipbad reads nothing from it and
+// nandwrite cannot write it, so it can never hold an image: listing it as changing failed
+// every install on that board, after the spare U-Boot had already been written. A U-Boot
+// copy is never lost this way: its half of mtd4 is written around bad blocks
+// (ubootGoodBlocks).
+func (s bootSlot) lostSPL() (bool, error) {
+	if s.name != stagedSPL {
+		return false, nil
+	}
+
+	bad, err := mtdBadBlocks(s.mtd)
+	if err != nil {
+		return false, fmt.Errorf("%s bad block count: %w", s, err)
+	}
+
+	if bad == 0 {
+		return false, nil
+	}
+
+	isBad, err := mtdBlockBad(s.device(), 0)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", s, err)
+	}
+
+	return isBad, nil
+}
+
+// withoutLostSPLs is order without the SPL copies that sit on a bad block (lostSPL), in the
+// same order, and the copies it left out. It refuses a board on which every SPL copy is
+// lost before anything is written: the ROM would find no SPL to boot.
+func withoutLostSPLs(order []bootSlot) ([]bootSlot, []bootSlot, error) {
+	kept := make([]bootSlot, 0, len(order))
+
+	var lost []bootSlot
+
+	spls := 0
+
+	for _, slot := range order {
+		isLost, err := slot.lostSPL()
+		if err != nil {
+			return nil, nil, err
+		}
+
+		if isLost {
+			lost = append(lost, slot)
+
+			continue
+		}
+
+		if slot.name == stagedSPL {
+			spls++
+		}
+
+		kept = append(kept, slot)
+	}
+
+	if spls == 0 {
+		return nil, nil, errNoGoodSPLCopy
+	}
+
+	return kept, lost, nil
 }
 
 // ubootFitsBothHalves refuses, before anything is written, a U-Boot that bad blocks leave

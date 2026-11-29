@@ -100,6 +100,29 @@ func (s *Server) getCrashReport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// crashReportsOnPath turns the crash report offer on. It waits for the press (needsPress):
+// once on, GET /api/crash-report quotes traces and log lines to anyone on the home network,
+// diagnostics the support bundle keeps behind the press (ADR 0055). Turning reports off is
+// PUT /api/settings {"crashReports":false}, without a press.
+const crashReportsOnPath = "/api/crash-report/enable"
+
+// enableCrashReports turns the crash report offer on, once the press confirmed it.
+func (s *Server) enableCrashReports(w http.ResponseWriter, _ *http.Request) {
+	err := s.settings.Update(func(next *settings.Settings) error {
+		next.CrashReports.Enabled = true
+
+		return nil
+	})
+	if err != nil {
+		s.fail(w, "save settings failed", err)
+
+		return
+	}
+
+	s.log.Info("crash reports on")
+	writeOK(w)
+}
+
 // firstUnhandled is the first crash the owner has neither reported nor dismissed.
 func firstUnhandled(crashes []crash, cr settings.CrashReports) (crash, bool) {
 	for _, c := range crashes {

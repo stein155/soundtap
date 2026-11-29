@@ -11,8 +11,8 @@
 set -eu
 STATE=${SOUNDTAP_LAN_STATE:-/run/soundtap/lan-net}
 NFT=${SOUNDTAP_NFT:-nft}
-LOG=/run/soundtap/log.fifo
-[ -p "${LOG}" ] || LOG=/tmp/soundtap.log
+LOG=${SOUNDTAP_LAN_LOG:-/run/soundtap/log.fifo}  # a test names its own file
+[ -p "${LOG}" ] || [ -n "${SOUNDTAP_LAN_LOG:-}" ] || LOG=/tmp/soundtap.log
 log() { echo "[firewall] $*" >>"${LOG}" 2>&1 || true; }  # an unwritable log loses the line only
 
 command -v "${NFT}" >/dev/null 2>&1 || exit 0
@@ -20,7 +20,8 @@ command -v "${NFT}" >/dev/null 2>&1 || exit 0
 
 octet() { case "$1" in '' | *[!0-9]*) return 1 ;; *) ;; esac; [ "$1" -le 255 ]; }
 
-# <ip> <netmask|prefix> -> network/prefix, or nothing for a malformed address
+# <ip> <netmask|prefix> -> network/prefix, or nothing for a malformed address or a network
+# wider than /8
 network() {
 	ip=$1 mask=$2
 	case "${mask}" in
@@ -44,6 +45,9 @@ network() {
 	for o in "$5" "$6" "$7" "$8"; do
 		while [ "${o}" -gt 0 ]; do bits=$((bits + (o & 1))); o=$((o >> 1)); done
 	done
+	# No LAN is wider than a /8: a /0 lease (a broken or hostile DHCP server) would let the
+	# whole internet in.
+	[ "${bits}" -ge 8 ] || { log "refusing ${ip}/${bits}: wider than /8"; return 0; }
 	echo "$(($1 & $5)).$(($2 & $6)).$(($3 & $7)).$(($4 & $8))/${bits}"
 }
 

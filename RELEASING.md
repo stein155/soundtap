@@ -301,6 +301,27 @@ What withdrawing does not do:
   within the limits of [what revocation does](#what-revocation-does-and-does-not-do). Short
   of that, the fix release's higher version is what keeps speakers from being offered it.
 
+## Raising the security floor
+
+A speaker installs an app from the project's releases without a press, an older one too when
+the caller names its tag ([ADR 0118](docs/decisions/0118-update-button-without-press.md)),
+but never one older than `update.NoPressFloor` in `app/internal/update/update.go`
+([ADR 0048](docs/decisions/0048-signed-updates.md)). An app release that fixes a security
+problem raises the floor to its own version:
+
+1. In the PR that sets `app/VERSION` to the fix's version, set `NoPressFloor` to that same
+   version and say so in the release's CHANGELOG.md section. `go test ./internal/update`
+   refuses a floor above `app/VERSION`.
+2. Release it as usual. From the speaker that runs it on, `POST /api/update` refuses every
+   older app with 409, by its tag too; an owner who needs one uploads it with its `.sig`, and
+   presses once on the speaker.
+3. If the hole is bad enough that no speaker should take the older releases at all,
+   [withdraw](#withdrawing-a-release) them too: the floor guards only speakers that run an app
+   carrying it, and withdrawing takes the releases off the list every speaker fetches from.
+
+The floor never goes down, and a release that fixes no security problem leaves it alone. The
+`.sig` format does not change for it.
+
 ## The first-install feed
 
 `updates/soundtouch` on `main`, with its twin for the preview models,

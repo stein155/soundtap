@@ -145,7 +145,8 @@ func confirmPrompt(what string) string {
 		return "Install?"
 	}
 
-	if strings.HasPrefix(what, "GET /api/debug") {
+	// Turning crash reports on lets the home network read traces and log lines.
+	if strings.HasPrefix(what, "GET /api/debug") || what == "POST /api/crash-report/enable" {
 		return "Share logs?"
 	}
 

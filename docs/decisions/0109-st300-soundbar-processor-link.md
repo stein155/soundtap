@@ -22,7 +22,9 @@ checksum.
    with the `ginger` recipes.
 2. **U-Boot does not listen on UART0.** On the ST300 that UART is the LPM link, and a byte from
    the processor during `bootdelay` would stop autoboot. The environment carries `bootdelay=-2`,
-   written by both the on-box installer and soundtapd.
+   written by both the on-box installer and soundtapd, as on every model
+   ([ADR 0009](0009-mainline-linux-own-bootloaders.md)); here U-Boot's board code also sets it at
+   run time, so an environment without it still boots.
 3. **soundtapd speaks the LPM protocol itself** (`app/internal/lpm`, on `/dev/ttyS0`):
    - It answers the processor's echo and health requests, as stock does.
    - The processor owns the volume. The remote and the TV change it there and soundtapd follows
@@ -82,6 +84,6 @@ Alternatives that lost:
   standby as a source (`lpmPowerSource`).
 - `app/cmd/soundtapd/home.go`: starts the link on the ST300.
 - `app/internal/flash/recipes.go:InstallMainlineRecipes` and `os/installer/module/installer.c`:
-  `bootdelay=-2` for `ginger`.
+  `bootdelay=-2`, on every model (ADR 0009).
 - `os/board/common/dts/ti/omap/am335x-soundtap-st300.dts`: the ST300's device tree.
 - `os/overlay/etc/init.d/soundtap`: loads the rear Ethernet modules on the ST300.

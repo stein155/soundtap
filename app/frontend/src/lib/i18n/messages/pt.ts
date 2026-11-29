@@ -485,6 +485,7 @@ const pt: Messages = {
   errUnsupported: 'este alto-falante não pode fazer isso',
   errUnavailable: 'indisponível no alto-falante no momento',
   errClockNotSet: 'o relógio do alto-falante ainda não está acertado',
+  errBootUnconfirmed: 'o alto-falante ainda está verificando a última atualização',
   errStorageFull: 'o armazenamento do alto-falante está cheio',
   crashTitle: 'Algo deu errado',
   crashHint: 'Esta página encontrou um problema. Recarregue-a para tentar novamente.',

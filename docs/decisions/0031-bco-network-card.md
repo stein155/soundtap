@@ -145,7 +145,11 @@ over stock BCO firmware first adopts the Wi-Fi network stock had joined, retryin
 got no clear answer for up to 5 minutes before the flash
 ([ADR 0129](0129-first-install-keeps-settings.md)), and reboots afterwards to start the new
 network path. The boot confirmation waits for this step and for `bcolink0`
-([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). The image is trusted because it came with
+([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). On a trial boot, a slot an install selected
+and that has not confirmed yet, `bcolink0` still missing 30 minutes in (two flash attempts'
+bound, never during an attempt) reboots the ST20 so that U-Boot counts the boot and in the end
+falls back to the slot that booted before, whose soundtapd flashes its own image back. A confirmed
+slot is never rebooted for it. The image is trusted because it came with
 the signed SoundTap Core, not because it matches a stock size.
 
 `/api/firmware` does not flash BCO payloads. Going back to stock means restoring the matching
@@ -172,7 +176,10 @@ stops playback, so a cycle needs evidence about the BCO itself:
 
 The same watch power-cycles the BCO when its link misses the boot, a bounded number of times. No
 other watchdog reboots the SCM or restarts its networking because the gateway does not answer
-([the contract](../../CONTRIBUTING.md#the-contract)).
+([the contract](../../CONTRIBUTING.md#the-contract)). The trial-boot reboot above is not one: it
+looks at `bcolink0`, the link to SoundTap's own BCO app, which exists with or without a router,
+and only on a boot that U-Boot counts and that has a confirmed slot to fall back to; a confirmed
+slot would come back to itself, so it is never rebooted.
 
 Alternatives that lost:
 
@@ -240,7 +247,8 @@ Alternatives that lost:
 - `bco/app/src/first.c`, `bco/tools/bco-pack` and `os/package/soundtap-bco-app`: the first stage,
   the image and its build.
 - `app/internal/bco/autoinstall.go`: `bco.AutoInstall`, `bco.RetryInstall`, `bco.RetryDelay`;
-  `app/cmd/soundtapd/bco_install.go`: `wireBCOFlash`, `keepBCOInstalled`; `bco.Flash` flashes.
+  `app/cmd/soundtapd/bco_install.go`: `wireBCOFlash`, `keepBCOInstalled`; `bco.Flash` flashes;
+  `app/cmd/soundtapd/bco_trial.go`: `bcoTrialGuard`, the trial-boot reboot.
 - `app/internal/bco/lanwatch.go`: `bco.LANWatch`, `bco.NewLANWatch`, `bco.FlashHold` and
   `radioCheck`.
 - `os/tests/hardware/test_bcolink_contract.py`: holds the app and the driver to one protocol.

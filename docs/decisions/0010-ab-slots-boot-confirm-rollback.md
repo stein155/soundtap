@@ -30,6 +30,17 @@ RAUC use it, and Buildroot packages it.
 - An update writes only the inactive kernel/rootfs pair. It never touches the running slot or
   `mtd10`-`mtd12`. The shared `mtd5` environment carries the boot recipes, the fallback and
   `bootlimit` as well as the selection; an install may repair or update those.
+- **No install during a trial boot.** While the running slot is on trial (an install selected it,
+  `upgrade_available=1`, and `altbootcmd` names the other slot) the inactive slot is the only one
+  that has proven it boots. Every install route (`POST /api/firmware?install=1`, the way back to
+  Bose included, and `POST /api/core-update`) answers 409 `boot_unconfirmed` before it writes
+  anything, until this boot is confirmed. Writing it would make an unproven slot the fallback,
+  and the selection of the new slot would take the running one off its trial without its checks.
+  The press on the speaker ([ADR 0055](0055-household-token-and-windows.md)) does not lift this:
+  it shows that the owner is there, not that this slot boots. The USB stick at power-on
+  ([ADR 0130](0130-usb-stick-recovery.md)) stays the route for a speaker in trouble. An
+  environment that cannot be read holds no trial U-Boot could count; the install goes on and
+  repairs it, as before.
 - Before erasing the inactive slot, an install points the environment back at the running slot if
   it selects the inactive one, with `altbootcmd` pointed away from the slot it is about to erase.
 - With no environment that checks out, U-Boot runs its built-in `bootcmd`, which tries Pong and
@@ -66,7 +77,12 @@ environment.
 
 - **The format follows the U-Boot.** SoundTap's U-Boot adds `soundtap.env=redundant` to every kernel
   command line; soundtapd writes the redundant format only under that marker and Bose's single
-  8 KiB copy otherwise, so no U-Boot meets a format it cannot read. While neither redundant copy
+  8 KiB copy otherwise, so no U-Boot meets a format it cannot read. The one exception is the boot
+  in which the way back to Bose converted the environment: from then until the restart Bose's
+  U-Boot may be on NAND, so every write (an install sent again, the boot confirm, a settled
+  fallback) keeps the single copy, though the command line still says redundant. soundtapd keeps
+  that fact in `/run/soundtap/way-back`, so a soundtapd restarted within the boot keeps it too;
+  our U-Boot reads the single copy as well. While neither redundant copy
   checks out, U-Boot reads the single copy (`CONFIG_ENV_REDUNDANT_UPGRADE`), and its first save
   writes the redundant one.
 - **A whole environment is both copies,** written where no copy checked out (a first install, a
@@ -77,8 +93,11 @@ environment.
   boot chain, and only then writes both redundant copies with the slot switch. soundtapd converts
   the single copy at its next repair once the U-Boot says it reads the redundant one; under a
   U-Boot that does not, it erases a redundant copy that checks out. The way back to stock writes
-  the single copy and erases the redundant one before Bose's first bootloader write, and refuses an
-  environment that no longer fits 8 KiB before anything is written. A redundant copy that holds
+  the single copy and erases the redundant one before Bose's first bootloader write, after the new
+  slot is selected under SoundTap's recipes ([ADR 0009](0009-mainline-linux-own-bootloaders.md#the-way-back-to-bose-through-apifirmware)),
+  and refuses an environment that no longer fits 8 KiB before anything is written. Once it wrote
+  Bose's recipes, no install runs before the restart: an install holds the running slot while it
+  rewrites the other one, and Bose's recipes do not boot SoundTap's slot. A redundant copy that holds
   other entries than the current one (the write before it) is first rewritten with them and the
   next flag: from the moment the primary is erased that copy is the one U-Boot boots.
 - **soundtapd writes through libubootenv.** It reads with `fw_printenv -c <config>` and writes with
@@ -128,7 +147,14 @@ environment.
   network, so a speaker without a router still confirms a good image; not the audio, because what
   breaks audio (the codec script on `/mnt/nv`, the amplifier) is not fixed by the other slot, and a
   stalled mixer is the watchdog's ([ADR 0052](0052-soundtapd-lifecycle.md)). A boot that never
-  passes stays unconfirmed and is not rebooted for it. The confirmation itself, which writes the
+  passes stays unconfirmed and is not rebooted for it, with one exception on the ST20: a trial boot
+  whose `bcolink0` is still missing 30 minutes after soundtapd started (`bcoTrialLimit`, two flash
+  attempts' bound) reboots, so that U-Boot counts it as soundtapd's crash loop is counted. The
+  reboot waits for the operations lock, so it never cuts a BCO flash short, and needs a trial
+  (as above) that init saw U-Boot count (`/run/soundtap/uboot-boot-count`); it is noted in the
+  boot trace. A confirmed slot is never rebooted for its BCO link: there the reboot would lead
+  back into the same slot, and it would be the network watchdog that
+  [ADR 0031](0031-bco-network-card.md) rules out. The confirmation itself, which writes the
   environment, is tried up to three times, 10 s and then 20 s apart: a passing failure of the
   write does not leave a good boot unconfirmed for its whole uptime, and a lasting one costs at
   most three tries.
@@ -158,7 +184,9 @@ environment.
   reports it as `boot.ubootCount` (an added field, [ADR 0108](0108-http-api-compatibility-for-1-0.md)).
   Above 1 it adds a warning: an earlier start since the last confirmed boot ended before its
   confirm (a hang that a watchdog reset, a power cut, a reboot in the first minute), which a
-  speaker without a shell would otherwise only show as a slow boot.
+  speaker without a shell would otherwise only show as a slow boot. `boot.resetCause` beside it
+  tells those apart: `wdt1` is a start the watchdog reset
+  ([ADR 0052](0052-soundtapd-lifecycle.md#what-reset-the-board-is-recorded)).
 
 ```mermaid
 sequenceDiagram
@@ -193,7 +221,11 @@ good update back).
 ## Consequences
 
 - An install that does not boot, or a userspace that never brings soundtapd up, costs at most five
-  boots (about 25 minutes) and lands on the previous slot, which is then selected. A slot that
+  boots (about 25 minutes) and lands on the previous slot, which is then selected. An ST20 slot
+  whose BCO app never brings up its link costs four trial boots of at least 30 minutes each
+  (each with a flash attempt of up to 15 minutes before its reboot) and the same landing.
+- An install waits while the running slot is on trial: about a minute after start, on the ST20
+  until its BCO step is over, or until the trial rolls back. A slot that
   boots but misbehaves later needs a manual reinstall or slot switch, and there is only one
   previous version to fall back to.
 - A good update is confirmed a minute after soundtapd starts (up to 10 s later); on the ST20 a
@@ -213,13 +245,16 @@ good update back).
   rows in [`docs/hardware/hardware-test.md`](../hardware/hardware-test.md#release-checklist-per-model); earlier runs
   are recorded in [`docs/hardware/install-records.md`](../hardware/install-records.md#route-notes). The conversion
   of an installed single copy, a save under a bad block and the way back to stock with its single
-  copy have no hardware run.
+  copy have no hardware run, nor have the ST20's trial-boot reboot without `bcolink0` and the
+  refusal of an install during a trial boot (open rows in the ST20 list).
 
 ## Code
 
 - `app/internal/flash/flash.go`: `EraseAlternateKernel`, `StartRootfs`, `WriteKernel`,
   `VerifyRootfs`, `EnvRedundantMarker`; `app/internal/flash/rootfs_digest.go`: the per-LEB
   readback.
+- `app/internal/web/firmware/firmware_wayback.go`: `plan`, `noteWayBack`, the environment format
+  after the way back.
 - `app/internal/flash/bootselect.go`: `HoldRunningSlot`, `SelectSlot`, `armRollback`, `BootLimit`,
   `RepairEnv`, `UseLegacyEnv`, `ConfirmPendingBoot`, and the `fw_setenv` path (`rewriteEnv`,
   `envConfig`); `app/internal/flash/envlost.go`: a copy lost to a bad block;
@@ -228,15 +263,19 @@ good update back).
   and `app/internal/ubootenv/writers_test.go`: the fakes and the same-bytes check of every writer.
 - `app/cmd/soundtapd/bootconfirm.go`: `confirmBoot`, `bootConfirmAfter`, `bootConfirmPoll`,
   `bootConfirmTries`, `bootConfirmBackoff`;
-  `app/cmd/soundtapd/bco_install.go`: `bcoFlashLimit`.
+  `app/cmd/soundtapd/bco_install.go`: `bcoFlashLimit`;
+  `app/cmd/soundtapd/bco_trial.go`: `bcoTrialGuard`, `bcoTrialLimit`.
+- `app/internal/flash/trial.go`: `OnTrial`, `RunningOnTrial`;
+  `app/internal/web/firmware/firmware_trial.go`: the `boot_unconfirmed` refusal of every install
+  route.
 - `os/bootloader/uboot/uboot-2026.07-env-redundant.patch`,
   `os/bootloader/uboot/uboot-2026.07-bootcount-env.patch`,
   `os/package/soundtap-bootloaders/configs/wla-uboot.config`: the U-Boot side.
 - `os/installer/module/installer.c`: the first install's environment writes.
 - `os/support/uboot_env.py`: the offline writer of `uboot_recipes.py` and the stock-route dry run.
 - `os/overlay/etc/init.d/soundtap`: `set_reboot_mode`, `unconfirmed_boot_guard` (the count kept
-  for health) and `start_boot_watchdog`; `app/internal/web/health.go`: `bootState.UBootCount`,
-  `ubootCountWarning`.
+  for health), `record_reset_cause` and `start_boot_watchdog`; `app/internal/web/health.go`:
+  `bootState.UBootCount`, `ubootCountWarning`, `bootState.ResetCause`.
 - `os/support/rootfs_check.py`: no `/etc/u-boot-initial-env` in the image.
 - `os/tests/boot/test_uboot_bootcount_env.py`, `os/tests/boot/test_reboot_mode.py`: the boot
   count through cold and warm resets, and the reboot mode, on the host;

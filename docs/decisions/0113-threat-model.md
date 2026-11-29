@@ -1,6 +1,6 @@
 # 0113. What a stranger can do to a production speaker, and what SoundTap accepts
 
-Status: accepted — 2026-11-21
+Status: accepted — 2026-11-21, revised 2026-11-28
 
 ## Context
 
@@ -26,7 +26,8 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   did, over IPv4 and IPv6 alike ([ADR 0134](0134-ipv6-on-the-speaker.md)); a port forward or
   routed network gets nothing, and neither does a host elsewhere on the internet that can route
   to the speaker's global IPv6 address. From those it lets in port 80 (soundtapd)
-  and 7000 (AirPlay); new Snapcast connections on 1704 only from addresses in `snap_followers` (or `snap_followers6`),
+  and 7000 (AirPlay); new Snapcast connections on 1704 only from addresses in `snap_followers` (or `snap_followers6`)
+  that are on those subnets too, and soundtapd puts only LAN addresses there, after the invited speaker answered,
   never from the setup interface `wlan1` (soundtapd adds a follower and refreshes its ten-minute
   allowance, and anyone on the LAN may ask through `POST /api/multiroom/listen`, so the set keeps
   out passive listeners only); mDNS, SSDP and PTP, the last two not from `wlan1`; the kernel's
@@ -44,7 +45,7 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
 - **So does a crash report, once the owner turned them on.** `GET /api/crash-report` is open and
   returns the last crash's trace, redacted as the support bundle is but without its logs
   ([ADR 0126](0126-opt-in-crash-reports-without-a-server.md)). While reports are off it returns
-  nothing.
+  nothing, and turning them on waits for the press on the speaker, as the support bundle does.
 - **The traffic is plain HTTP.** A host that can see the traffic reads what the UI reads, and the
   passwords an owner sends in: a new Wi-Fi password and the MQTT broker password. SoundTap accepts this:
   such a host can already ask the speaker for everything else, there is no certificate a browser
@@ -58,8 +59,11 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
 - **Anyone on the LAN can have the speaker install an older published release.**
   `POST /api/update` with a tag fetches that app release and installs it with nobody at the
   speaker, an alpha included. Someone on the LAN can so put back a release with a bug a newer
-  one fixed, a security fix among them. The owner accepted this (2026-11-25): a release is the
-  project's word that a package is SoundTap, and updating needs no press. A withdrawn release is not
+  one fixed. The owner accepted this (2026-11-25): a release is the
+  project's word that a package is SoundTap, and updating needs no press. Not below the security
+  floor (`update.NoPressFloor`): the release that fixes a security problem raises it to its own
+  version, so that route never puts a fixed hole back; an older app then needs the upload and
+  the press. A withdrawn release is not
   fetched by its tag any more, and a key rotation stops every release signed with the retired
   key ([RELEASING.md](../../RELEASING.md#release-keys)). An upload, even with a release's valid
   `.sig`, waits for the press: the `.sig` can be replayed with another body, and the STU route
@@ -70,7 +74,9 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
 ### A web page in the owner's browser
 
 The Host check (DNS rebinding) and the Origin/Sec-Fetch-Site check (CSRF) protect mutating
-requests. An HTTP origin with the same accepted speaker hostname or IP on another port is
+requests and the GETs that wait for the press (`GET /api/debug`, also through the device proxy):
+an image tag on any page would otherwise put its request in the press lane and supersede the
+owner's. An HTTP origin with the same accepted speaker hostname or IP on another port is
 deliberately allowed; these checks do not authenticate LAN clients. Accepted names are the IP, the
 speaker's `.local` names, its bare name and that name in the domains of its DHCP lease, which the
 home router hands out and a rebinding page cannot pick.

@@ -54,8 +54,12 @@ func flashBCOImage(ctx context.Context, tty string, image []byte) (string, error
 }
 
 // wireBCOFlash installs Core's own BCO image on the ST20's front CPU on tty, once per image,
-// and marks the gate once that step is over.
-func wireBCOFlash(ctx context.Context, tty, wifiConf string, gate *bootGate, log *slog.Logger) {
+// and marks the gate once that step is over. onTrial says whether the running slot is on
+// trial: one whose BCO app never brings up its link reboots towards the rollback
+// (bcoTrialGuard).
+func wireBCOFlash(
+	ctx context.Context, tty, wifiConf string, gate *bootGate, onTrial func() (bool, error), log *slog.Logger,
+) {
 	flashBCO := func(ctx context.Context, image []byte) (string, error) {
 		return flashBCOImage(ctx, tty, image)
 	}
@@ -91,6 +95,12 @@ func wireBCOFlash(ctx context.Context, tty, wifiConf string, gate *bootGate, log
 
 		return bco.AutoInstall(ctx, bcoImage, bcoImageMarker, ownBCOApp, flashBCO, os.Stderr)
 	}
+	// A trial boot whose BCO app never comes up rolls back (ADR 0010).
+	goSafe("bcoTrialGuard", func() {
+		bcoTrialGuard{
+			onTrial: onTrial, ownApp: ownBCOApp, lock: lock, wait: sleepCtx, reboot: rebootSystemContext, log: log,
+		}.run(ctx)
+	})
 	// Core's own BCO image (ADR 0031); let the boot settle first.
 	goSafe("bcoInstall", func() {
 		if !sleepCtx(ctx, bcoInstallDelay) {

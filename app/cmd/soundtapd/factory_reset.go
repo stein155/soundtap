@@ -16,6 +16,8 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/btctl"
+	"github.com/stein155/soundtap/app/internal/rootd"
+	"github.com/stein155/soundtap/app/internal/web"
 )
 
 // factoryReset returns the speaker to an out-of-box state: presets, settings and
@@ -37,7 +39,8 @@ func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, 
 		log.Error("factory reset: record stock takeover", "err", err)
 	}
 
-	closeResetStores(stores, log)
+	// The stream cache too: a station resolved meanwhile would write its file back.
+	closeResetStores(append(stores, tuneinStreams), log)
 
 	persistentRoot := filepath.Dir(home)
 	paths := []string{
@@ -55,10 +58,17 @@ func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, 
 		filepath.Join(home, "snapserver"),
 		filepath.Join(snapserverDataDir, snapserverState), // live copy; soundtapd restarts, no reboot
 		filepath.Join(home, "multiroom-enabled"),
-		filepath.Join(home, "multiroom-server"), // or it boots back into its old group
+		filepath.Join(home, "multiroom-server"),    // or it boots back into its old group
+		filepath.Join(home, "tunein-streams.json"), // the stations it played
+		filepath.Join(home, "hostname"),            // the old name; the next start writes the new one
 		wifiConf + ".good",
 		wifiConf + ".known", // every saved network goes, not just the current one
 	}
+	// The logs name the networks, addresses and speakers of the owner before: soundtapd's
+	// own, and the init script's copies of earlier boots, which are root's but in this
+	// directory, so soundtapd may remove them. The init script's traces on the volume and
+	// its RAM log, which it saves here again, are emptied below (rootd.ClearLogs).
+	paths = append(paths, resetLogs(home)...)
 
 	onSpeaker := filepath.Clean(home) == filepath.Join(persistentRoot, "soundtap")
 	if onSpeaker {
@@ -71,6 +81,16 @@ func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, 
 		paths = append(paths, filepath.Join(persistentRoot, "spotify"))
 		for _, dir := range bluetoothStateDirs() {
 			paths = append(paths, filepath.Join(persistentRoot, dir))
+		}
+
+		ramLog := "" // a test's volume is no speaker's: the host's /tmp stays as it is
+		if persistentRoot == "/mnt/nv" {
+			ramLog = rootd.RAMLog
+		}
+
+		logErr := rootd.ClearLogs(persistentRoot, ramLog)
+		if logErr != nil {
+			log.Error("factory reset: the init script's logs", "err", logErr)
 		}
 	}
 
@@ -96,6 +116,23 @@ func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, 
 
 	log.Warn("factory reset complete: restarting into setup mode")
 	terminate()
+}
+
+// resetLogs are the logs in soundtapd's home a factory reset removes: the last panic, how
+// the last boot ended, and the init script's saved logs of this and the last three boots.
+func resetLogs(home string) []string {
+	names := []string{
+		web.PanicLogName, web.LastBootDir, web.LastBootDir + ".new",
+		"current-boot.log", "current-boot.log.tmp",
+		"previous-boot.log", "previous-boot.1.log", "previous-boot.2.log",
+	}
+	out := make([]string, 0, len(names))
+
+	for _, name := range names {
+		out = append(out, filepath.Join(home, name))
+	}
+
+	return out
 }
 
 // closerFunc is a close function as an io.Closer, for a factory reset's stores.

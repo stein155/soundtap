@@ -484,6 +484,7 @@ const af: Messages = {
   errUnsupported: 'hierdie luidspreker kan dit nie doen nie',
   errUnavailable: 'tans nie op die luidspreker beskikbaar nie',
   errClockNotSet: 'die luidspreker se horlosie is nog nie gestel nie',
+  errBootUnconfirmed: 'die luidspreker kontroleer nog sy laaste opdatering',
   errStorageFull: 'die luidspreker se geheue is vol',
   crashTitle: 'Iets het skeefgeloop',
   crashHint: 'Hierdie bladsy het ’n probleem teëgekom. Herlaai dit om weer te probeer.',

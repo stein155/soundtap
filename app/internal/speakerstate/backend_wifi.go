@@ -443,7 +443,6 @@ func (s *Speaker) SetWifi(ctx context.Context, ssid, security, password string) 
 
 		s.lock()
 		s.wifiSSID = ssid
-		s.wifiPSK = password
 		s.unlock()
 
 		return nil
@@ -462,7 +461,6 @@ func (s *Speaker) SetWifi(ctx context.Context, ssid, security, password string) 
 
 	s.lock()
 	s.wifiSSID = ssid
-	s.wifiPSK = password
 	s.unlock()
 
 	return nil

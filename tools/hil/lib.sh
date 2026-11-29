@@ -74,8 +74,9 @@ print(v if isinstance(v, str) else json.dumps(v))' "$1" 2>/dev/null
 }
 
 # hil_boot: reads the running boot into boot_id, boot_slot (PING or PONG), boot_confirmed
-# (true or false), boot_previous and boot_count (U-Boot's boot count this boot started with;
-# empty where the speaker reports none). Fails while the speaker does not answer.
+# (true or false), boot_previous, boot_count (U-Boot's boot count this boot started with;
+# empty where the speaker reports none) and boot_reset (what reset the SoC before this boot,
+# boot.resetCause; empty where the speaker reports none). Fails while the speaker does not answer.
 hil_boot() {
 	h=''
 	if h=$(hil_get /api/health) && boot_id=$(printf '%s' "${h}" | hil_json boot.id); then
@@ -83,6 +84,7 @@ hil_boot() {
 		boot_confirmed=$(printf '%s' "${h}" | hil_json boot.confirmed)
 		boot_previous=$(printf '%s' "${h}" | hil_json boot.previous)
 		boot_count=$(printf '%s' "${h}" | hil_json boot.ubootCount || true)  # absent before 2026-11-28 and off NAND
+		boot_reset=$(printf '%s' "${h}" | hil_json boot.resetCause || true)  # absent before 2026-11-28
 		[ -n "${boot_id}" ]
 		return
 	fi
@@ -102,6 +104,7 @@ hil_boot() {
 	fi
 	boot_previous=$(hil_ssh_run 'cat /mnt/nv/soundtap/last-boot/how 2>/dev/null' || true)
 	boot_count=$(hil_ssh_run 'cat /run/soundtap/uboot-boot-count 2>/dev/null' || true)
+	boot_reset=''  # an image without boot.resetCause keeps no reset status either
 }
 
 # hil_since <epoch seconds>: seconds since then.

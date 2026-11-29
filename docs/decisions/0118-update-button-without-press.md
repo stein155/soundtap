@@ -1,6 +1,6 @@
 # 0118. A speaker updates itself from the project's releases, without a press
 
-Status: accepted — 2026-11-25
+Status: accepted — 2026-11-25, revised 2026-11-28
 
 ## Context
 
@@ -41,7 +41,9 @@ file; `/tmp` is too small.
   release **without a press**, and never an older one.
 - With a tag it may install an older release, also **without a press**: the speaker fetches
   it from the project's releases itself and installs it only when its `.sig` verifies
-  ([ADR 0048](0048-signed-updates.md)). Naming the tag is what asks for the older one.
+  ([ADR 0048](0048-signed-updates.md)). Naming the tag is what asks for the older one. Not
+  below the security floor `update.NoPressFloor`, which a security fix raises: an older tag is
+  refused with 409 before anything is fetched, and goes in only as an upload with the press.
 
 ### SoundTap Core
 
@@ -59,7 +61,9 @@ Nothing is stored whole, and a browser that closes halfway does not stop it. The
 install's report. Once the new slot is written and selected and the report saved, the speaker
 restarts into it on its own, a moment after the answer (`restarting: true`); it never restarts
 after a failure, nor when the report could not be saved. The boot confirmation and rollback of
-[ADR 0010](0010-ab-slots-boot-confirm-rollback.md) keep the way back. `POST /api/reboot`
+[ADR 0010](0010-ab-slots-boot-confirm-rollback.md) keep the way back, and for that reason it
+answers 409 `boot_unconfirmed` before it writes anything while the running slot is still on
+trial: the spare slot is then the only one that has proven it boots. `POST /api/reboot`
 itself keeps its press for a manual restart.
 
 On the Updates page, *Update* on a newer app or Core asks once in a short sheet (it takes a few
@@ -97,7 +101,8 @@ behind its own press (a release should update after one question in the app); no
   the NAND write take; the speaker then restarts by itself, so playback stops without a
   further question. Someone on the LAN can start that at a bad moment too.
 - Anyone on the LAN can install any published, not withdrawn release, an older one included,
-  with nobody at the speaker ([ADR 0113](0113-threat-model.md)).
+  with nobody at the speaker ([ADR 0113](0113-threat-model.md)), down to the security floor.
+  Raising the floor is a release step ([RELEASING.md](../../RELEASING.md#raising-the-security-floor)).
 - A release the owner has not published (a draft, signed or not) or has withdrawn is never
   offered.
 - Speakers see releases anonymously only while the repository is public; otherwise the release
@@ -105,7 +110,7 @@ behind its own press (a release should update after one question in the app); no
 
 ## Code
 
-- `app/internal/update/update.go`: `update.Repo`, `Manager.Start` (the tag),
+- `app/internal/update/update.go`: `update.Repo`, `NoPressFloor`, `Manager.Start` (the tag),
   `Manager.Releases`, `Release.Withdrawn`, `Manager.LatestCore`, `Manager.OpenCore`,
   `admitApp`, `installRelease`.
 - `app/internal/web/web.go`: `updateApp` (`POST /api/update`) and `updateCore`

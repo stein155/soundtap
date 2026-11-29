@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -32,19 +33,26 @@ const (
 	minNotificationVolume = 10
 )
 
-// notifyAudioMax caps an uploaded notification clip. Clips are short chimes that
-// SoundTap holds in RAM on the memory-constrained speaker, so this is deliberately
-// tight — a few seconds of MP3/AAC is well under a megabyte; 4 MiB covers a generous
-// clip while bounding what a buggy or hostile caller can make us allocate.
-const notifyAudioMax = 4 << 20
+// notifyAudioMax caps an uploaded notification clip. SoundTap holds clips in RAM on a
+// speaker whose soundtapd runs under a 40 MiB memory limit (cmd/soundtapd memLimit), so it
+// is tight: 2 MiB is twelve seconds of CD-quality WAV, 47 s of the 22 kHz mono WAV a local
+// TTS engine writes, or two minutes of 128 kbit/s MP3. A doorbell chime or a spoken
+// announcement fits; anything longer belongs behind a URL the player fetches itself.
+const notifyAudioMax = 2 << 20
+
+// notifyClipBudget is the most uploaded clip bytes held at once, all clips together: the
+// oldest go first to make room. Without it eight clips at the cap pinned 32 MiB of the
+// daemon's 40 MiB until their TTL ran out.
+const notifyClipBudget = 4 << 20
 
 // notifyClipTTL is how long an uploaded clip stays fetchable after upload. The
-// notification player fetches it once, right after the upload; a couple of minutes
-// covers a slow fetch or a retry, after which the clip is swept.
+// notification player fetches it right after the upload, with range requests a seeking
+// decoder may repeat; a couple of minutes covers a slow fetch or a retry, after which the
+// clip is swept.
 const notifyClipTTL = 2 * time.Minute
 
 // maxAudioClips bounds how many uploaded clips we hold at once (oldest evicted first),
-// a second backstop on memory beyond the per-clip size cap and the TTL sweep.
+// beside the byte budget and the TTL sweep.
 const maxAudioClips = 8
 
 // audioClip is one uploaded notification clip, served back to the player on loopback.
@@ -88,7 +96,7 @@ func (s *Server) speakerNotify(w http.ResponseWriter, r *http.Request) {
 }
 
 // notifyJSONMax bounds the JSON-URL path of /api/speaker/notify. The guard sets
-// the body limit to notifyAudioMax (4 MiB) so the upload path has room; for the
+// the body limit to notifyAudioMax so the upload path has room; for the
 // JSON path (a URL + short metadata) a few kilobytes is more than enough.
 const notifyJSONMax = 4 << 10
 
@@ -128,7 +136,7 @@ func (s *Server) speakerNotifyUpload(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	data, err := io.ReadAll(r.Body)
+	data, err := readClip(r)
 	s.clipUpload.Unlock()
 
 	if err != nil {
@@ -179,6 +187,35 @@ func (s *Server) speakerNotifyUpload(w http.ResponseWriter, r *http.Request) {
 		// of holding the bytes for the full TTL.
 		s.dropClip(name)
 	}
+}
+
+// readClip reads an uploaded clip whole, into a slice no larger than the clip: a clip is
+// held for minutes, and what io.ReadAll leaves over from growing its buffer would be held
+// with it. With a Content-Length the clip is read straight into its own size.
+func readClip(r *http.Request) ([]byte, error) {
+	if n := r.ContentLength; n > notifyAudioMax {
+		return nil, &http.MaxBytesError{Limit: notifyAudioMax}
+	} else if n > 0 {
+		data := make([]byte, n)
+
+		_, err := io.ReadFull(r.Body, data)
+		if err != nil {
+			return nil, fmt.Errorf("read clip: %w", err)
+		}
+
+		return data, nil
+	}
+
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read clip: %w", err)
+	}
+
+	if cap(data) > len(data) {
+		data = bytes.Clone(data)
+	}
+
+	return data, nil
 }
 
 // playNotification runs the /speaker call and writes the HTTP response. It reports
@@ -276,7 +313,8 @@ func (*Server) loopbackOnly(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // storeClip caches an uploaded clip and returns the URL name (id + extension) the
-// player will fetch it under. Sweeps expired clips and bounds the total held.
+// player will fetch it under. Sweeps expired clips, then evicts the oldest until the new
+// clip fits both maxAudioClips and notifyClipBudget.
 func (s *Server) storeClip(data []byte, contentType string) string {
 	now := time.Now()
 	name := clipID() + extForContentType(contentType)
@@ -294,7 +332,8 @@ func (s *Server) storeClip(data []byte, contentType string) string {
 		}
 	}
 
-	for len(s.audioClips) >= maxAudioClips {
+	for len(s.audioClips) > 0 &&
+		(len(s.audioClips) >= maxAudioClips || heldClipBytes(s.audioClips)+len(data) > notifyClipBudget) {
 		oldest := ""
 		for k, c := range s.audioClips {
 			if oldest == "" || c.created.Before(s.audioClips[oldest].created) {
@@ -308,6 +347,16 @@ func (s *Server) storeClip(data []byte, contentType string) string {
 	s.audioClips[name] = &audioClip{data: data, contentType: contentType, created: now, expires: now.Add(notifyClipTTL)}
 
 	return name
+}
+
+// heldClipBytes is what the uploaded clips hold together.
+func heldClipBytes(clips map[string]*audioClip) int {
+	total := 0
+	for _, c := range clips {
+		total += len(c.data)
+	}
+
+	return total
 }
 
 func (s *Server) dropClip(name string) {

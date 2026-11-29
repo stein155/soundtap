@@ -85,9 +85,17 @@ func (s *Handler) installFirmware(w http.ResponseWriter, r *http.Request) {
 // new slot on its own; install returns true only then, once the slot is written and
 // selected and the report saved, and false on every failure.
 func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) bool {
+	if s.refuseAfterBose(w) {
+		return false
+	}
+
 	req, admitted := s.admitInstall(w, r)
 	if !admitted {
 		return false
+	}
+	// The way back may have put the environment in Bose's format earlier in this boot.
+	if s.wayBack() >= wayBackLegacyEnv {
+		req.target.EnvRedundant = false
 	}
 
 	req.restart = restart
@@ -136,20 +144,24 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 
 		return false
 	}
-	// A stock rootfs carries no /boot; its kernel is the raw partition, read back below.
-	if pkg.Native {
-		err := job.inst.VerifyRootfs(job.read, install.BootVariant(req.model))
-		if err != nil {
-			// Refused before checkStream held it to its signature: a native rootfs boots
-			// under a lost environment's built-in bootcmd, so it goes, as any refused one.
-			s.discardRootfs(job, pkg)
-			s.fail(w, "writing the root filesystem failed", err)
-
-			return false
-		}
+	// The whole package is read and held to its signature before anything reads the written
+	// slot back: a native rootfs is mounted for that, and a filesystem that is not the one
+	// the signature names is never mounted.
+	if !s.checkStream(w, r, job, pkg, body, digest) {
+		return false
 	}
 
-	if !s.checkStream(w, r, job, pkg, body, digest) {
+	if !pkg.Native {
+		return s.installStock(w, job, pkg)
+	}
+
+	err := job.inst.VerifyRootfs(job.read, install.BootVariant(req.model))
+	if err != nil {
+		// A native rootfs boots under a lost environment's built-in bootcmd, so it goes, as
+		// any refused one.
+		s.discardRootfs(job, pkg)
+		s.fail(w, "writing the root filesystem failed", err)
+
 		return false
 	}
 
@@ -157,7 +169,7 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 		return false
 	}
 	// The activation step. Until now the target slot has no kernel at all.
-	err := job.inst.WriteKernel(job.read, files.kernel.Name())
+	err = job.inst.WriteKernel(job.read, files.kernel.Name())
 	if err != nil {
 		s.fail(w, "writing the kernel failed", err)
 
@@ -353,6 +365,12 @@ func (s *Handler) admitInstall(w http.ResponseWriter, r *http.Request) (installR
 
 	if !req.target.WLABootloaderGeometry() {
 		s.fail(w, "the package was not installed", errWLAGeometry)
+
+		return req, false
+	}
+	// The slot this would write is the only proven one while the running slot is on trial.
+	if s.refusesOnTrial() {
+		apiErrorCode(w, http.StatusConflict, apierror.BootUnconfirmed, errBootOnTrial.Error())
 
 		return req, false
 	}

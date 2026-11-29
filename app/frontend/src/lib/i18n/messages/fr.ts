@@ -488,6 +488,7 @@ const fr: Messages = {
   errUnsupported: 'cette enceinte ne peut pas faire cela',
   errUnavailable: 'indisponible sur l’enceinte pour le moment',
   errClockNotSet: 'l’horloge de l’enceinte n’est pas encore réglée',
+  errBootUnconfirmed: 'l’enceinte vérifie encore sa dernière mise à jour',
   errStorageFull: 'le stockage de l’enceinte est plein',
   crashTitle: 'Un problème est survenu',
   crashHint: 'Cette page a rencontré un problème. Rechargez-la pour réessayer.',

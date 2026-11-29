@@ -201,7 +201,15 @@ preview becomes a supported model once an owner has run its hardware checklist.
       test (the prebuffer's silence filled the tap before the tone; it waits for the tone),
       and a codec volume writer that outlived its test and raced the next test's
       `codecWriteRetry` (the tests now stop it and wait; a test-only race). Then the Go
-      suite passed three times under load. Still to do: the same runs on the CI runner.
+      suite passed three times under load. Later on 2026-11-28 on the same machine, on the
+      macOS host, at nice 19 beside one nice-19 busy loop per core: the Go suite three times
+      and three times under `-race`, the Python suite once and the frontend unit tests three
+      times. One failure, in all three plain Go runs and not by timing: librespot's nice test
+      expected nice to stop at 19, but on macOS it stops at 20, so under `nice -n 19` the
+      stand-in reported 20; the test now reads the system's limit from a process niced beyond
+      it. With that fix the three `-race` runs and three more plain runs passed, as did the
+      Python suite (877 tests) and the frontend tests (543, three times). Still to do: the
+      same runs on the CI runner.
 - [x] Executed tests for the init script and the installer instead of text checks. The init
       script, the installer and the boot chain's checkers run against fakes; the
       [test map](../contributors/testing/README.md) says why each remaining text check stays one.

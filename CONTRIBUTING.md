@@ -291,6 +291,8 @@ and installing SoundTap needs no original Bose STU.
 - An update writes the inactive kernel/rootfs pair and never the running slot. Bootloader copies
   are written in the order of [ADR 0009](docs/decisions/0009-mainline-linux-own-bootloaders.md)
   (spare U-Boot, SPL 1, 2, 3, 0, first U-Boot), each read back.
+- No install while the running slot is on trial (selected by an install, not confirmed yet): the
+  inactive slot is then the only proven one, so every install route waits for the confirm.
 - Before erasing the inactive slot, point the environment at the running slot if it selects the
   inactive one. Select the new slot only after its rootfs reads back whole and its kernel, device
   tree and `/init` check out. A power loss at any step must leave a bootable slot
@@ -301,6 +303,11 @@ and installing SoundTap needs no original Bose STU.
   copy checks out, and writes the copy left itself when the other sits on a bad block (ADR 0010).
 - U-Boot loads the model's device tree from `/boot` (recipes in `app/internal/flash/recipes.go`)
   and Linux runs `/init`.
+- U-Boot never listens on UART0 (`bootdelay=-2`), on every model: that UART is its console, and
+  nobody is at the other end (the ST300's soundbar processor, the ST10's and ST20's infrared
+  receiver), so one byte there would stop autoboot at a prompt until the watchdog resets the
+  board as a failed boot. Every install writes it into the environment; the way back to Bose
+  puts Bose's `bootdelay=1` back ([ADR 0009](docs/decisions/0009-mainline-linux-own-bootloaders.md)).
 
 ### Updates and signing
 
@@ -358,7 +365,8 @@ read-only hardware evidence for that model exists.
   is not replacing BSL. Stock BCO firmware must always stay restorable.
 - Never add a network watchdog that reboots the SCM or restarts its networking because the gateway
   does not answer. The one recovery is the BCO power cycle of ADR 0031, on evidence that the radio
-  itself is dead.
+  itself is dead. A trial boot whose BCO app never brings up `bcolink0` reboots towards the
+  rollback (ADR 0010); a confirmed boot is never rebooted for it.
 - Boot chain: its own build of the shared SPL source (`soundtap-spl.spotty`) in all four copies and
   the shared U-Boot.
 - Respect the hardware contract in [`docs/hardware/st20/hardware-contract.md`](docs/hardware/st20/hardware-contract.md):
@@ -376,7 +384,6 @@ read-only hardware evidence for that model exists.
 
 - The WLA's module, kernel and boot chain with its own device tree; soundtapd speaks the soundbar
   processor (LPM) protocol on UART0 ([ADR 0109](docs/decisions/0109-st300-soundbar-processor-link.md)).
-- U-Boot never listens on UART0 (`bootdelay=-2`).
 - Never send LPM op `0x08` or a line for the processor's console (op `0x09`): both can reboot
   the bar. soundtapd never reboots the bar; a processor that gave the module up waits for the
   owner to power the bar off and on. The processor's firmware is never written.

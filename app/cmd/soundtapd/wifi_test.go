@@ -164,6 +164,16 @@ func TestFactoryResetRemovesPersistentStateAndClearsWifi(t *testing.T) {
 		filepath.Join(home, ".presets.json.tmp-1"),
 		filepath.Join(persistent, ".wifi.conf.tmp-987"),
 		filepath.Join(persistent, ".wifi.conf.known.tmp-42"),
+		// Logs and caches that name the owner before, their networks and stations.
+		filepath.Join(home, "tunein-streams.json"),
+		filepath.Join(home, "hostname"),
+		filepath.Join(home, "panic.log"),
+		filepath.Join(home, "current-boot.log"),
+		filepath.Join(home, "previous-boot.log"),
+		filepath.Join(home, "previous-boot.1.log"),
+		filepath.Join(home, "previous-boot.2.log"),
+		filepath.Join(persistent, "soundtap-boot.log"),
+		filepath.Join(persistent, "soundtap-netfail.log"),
 	} {
 		err := os.WriteFile(path, []byte("SYNTHETIC-SECRET"), 0o600)
 		if err != nil {
@@ -174,6 +184,8 @@ func TestFactoryResetRemovesPersistentStateAndClearsWifi(t *testing.T) {
 	for _, path := range []string{
 		filepath.Join(home, "plugins", "stale"),
 		filepath.Join(home, "snapserver", "server.json"),
+		filepath.Join(home, "last-boot", "console-ramoops-0"),
+		filepath.Join(persistent, "BoseApp-Persistence", "1", "NetworkProfiles.xml"),
 		filepath.Join(persistent, "spotify", "system", "credentials.json"),
 		filepath.Join(persistent, "bluetooth", "adapter", "device", "info"),
 		filepath.Join(persistent, "bluealsa", "00:11:22:33:44:55"),
@@ -215,11 +227,26 @@ func TestFactoryResetRemovesPersistentStateAndClearsWifi(t *testing.T) {
 		filepath.Join(home, ".presets.json.tmp-1"),
 		filepath.Join(persistent, ".wifi.conf.tmp-987"),
 		filepath.Join(persistent, ".wifi.conf.known.tmp-42"),
+		filepath.Join(home, "tunein-streams.json"),
+		filepath.Join(home, "hostname"),
+		filepath.Join(home, "panic.log"),
+		filepath.Join(home, "last-boot"),
+		filepath.Join(home, "current-boot.log"),
+		filepath.Join(home, "previous-boot.log"),
+		filepath.Join(home, "previous-boot.1.log"),
+		filepath.Join(home, "previous-boot.2.log"),
+		filepath.Join(persistent, "soundtap-boot.log"),
+		filepath.Join(persistent, "soundtap-netfail.log"),
 	} {
 		_, err := os.Stat(path)
 		if !os.IsNotExist(err) {
 			t.Errorf("%s remains after reset: %v", path, err)
 		}
+	}
+	// Bose's own files stay for the way back to Bose's software (ADR 0129).
+	_, statErr := os.Stat(filepath.Join(persistent, "BoseApp-Persistence", "1", "NetworkProfiles.xml"))
+	if statErr != nil {
+		t.Errorf("stock's files went with the reset: %v", statErr)
 	}
 
 	if !restarted {

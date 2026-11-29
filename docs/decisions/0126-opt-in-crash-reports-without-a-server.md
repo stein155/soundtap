@@ -16,9 +16,13 @@ owner decided that crash reports get none either.
 
 ## Decision
 
-**Off by default.** The owner turns *Offer crash reports* on in *Settings → Maintenance →
-For developers*. It is stored in the settings file (`crashReports.enabled`; an older
-file without it reads as off) and carried by a backup.
+**Off by default, on behind the press.** The owner turns *Offer crash reports* on in *Settings →
+Maintenance → For developers*, and the speaker waits for the press on its panel first
+([ADR 0055](0055-household-token-and-windows.md)): once on, anyone on the home network can read the
+redacted traces, which are diagnostics like the support bundle. The switch sends
+`POST /api/crash-report/enable`; `PUT /api/settings` turns reports off without a press and refuses
+to turn them on (400). It is stored in the settings file (`crashReports.enabled`; an older file
+without it reads as off) and carried by a backup, whose restore waits for the press too.
 
 **The speaker finds the crash, the owner sends it.** With reports on, `GET /api/crash-report`
 answers the first crash not yet reported or dismissed, in this order:
@@ -58,7 +62,7 @@ reports on by default with an opt-out (the owner decided against anything leavin
 ## Consequences
 
 - `GET /api/crash-report` is open to the home network, like `/api/health`: once the owner turned
-  reports on, anyone on the LAN can read the redacted report. It holds less than the support
+  reports on at the speaker, anyone on the LAN can read the redacted report. It holds less than the support
   bundle, which needs a press because it carries the whole logs
   ([ADR 0113](0113-threat-model.md)). While reports are off it answers `crash: null` without
   looking.
@@ -69,8 +73,9 @@ reports on by default with an opt-out (the owner decided against anything leavin
 
 ## Code
 
-- `app/internal/web/crashreport.go`: `getCrashReport`, `postCrashReport`, `findCrashes` and the
-  report text (`crashHead`, `crashIssue`).
+- `app/internal/web/crashreport.go`: `getCrashReport`, `postCrashReport`, `enableCrashReports`
+  (`crashReportsOnPath`, in `needsPress`), `findCrashes` and the report text (`crashHead`,
+  `crashIssue`); `app/internal/web/settings.go:settingsPatch.apply` refuses turning them on.
 - `app/internal/settings/crashreports.go:CrashReports`: the opt-in and the handled ids.
 - `app/internal/counters`: the daemons' crash loops, recorded by `app/internal/supervise`.
 - `app/frontend/src/components/organisms/settings/CrashReport`: the notice, the preview and the switch.

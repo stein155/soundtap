@@ -208,7 +208,7 @@ func (s *Server) followRefusal(ctx context.Context, host, id string) (int, strin
 // its own snapserver, which always answers, so the leader-gone watchdog never fires and
 // it sits on a silent MULTIROOM source.
 func followTargetAllowed(host string) bool {
-	if !inviteTargetAllowed(host) {
+	if !peerHostAllowed(host) {
 		return false
 	}
 

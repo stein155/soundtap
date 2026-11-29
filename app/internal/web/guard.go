@@ -78,14 +78,14 @@ func (s *Server) Guard(next http.Handler) http.Handler {
 			return
 		}
 
+		if msg := crossSiteRefusal(r, origin, s.localNames()); msg != "" && csrfChecked(r) {
+			apiError(w, http.StatusForbidden, msg)
+
+			return
+		}
+
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch:
-			if msg := crossSiteRefusal(r, origin, s.localNames()); msg != "" {
-				apiError(w, http.StatusForbidden, msg)
-
-				return
-			}
-
 			boundBody(w, r)
 		default:
 			// Anything else needs nothing here.
@@ -93,6 +93,23 @@ func (s *Server) Guard(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+// csrfChecked reports whether r must not come from another site: every write, and a GET
+// that waits for the press, which is no less a request to the speaker than a POST: an image
+// tag on any page would otherwise put its own request in the press lane and supersede the
+// owner's waiting one (ADR 0055). Browsers send no Origin on a cross-site image or link, so
+// Sec-Fetch-Site decides there; curl sends neither and the speaker's own page says
+// same-origin.
+func csrfChecked(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch:
+		return true
+	case http.MethodGet, http.MethodHead:
+		return pressRoute(r)
+	default:
+		return false
+	}
 }
 
 // answerPreflight tells a page this speaker served which requests it may send.
@@ -109,9 +126,19 @@ func answerPreflight(w http.ResponseWriter, r *http.Request, origin string, name
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// crossSiteRefusal says why a mutating request is CSRF, or "" when it is not. Browsers send
-// Origin on every cross-origin mutating request (including "simple" text/plain POSTs), so a
-// mismatch means CSRF. Sec-Fetch-Site is the belt to Origin's braces on browsers that send it.
+// pressRoute reports whether r waits for the press on this speaker or, through the device
+// proxy, on the peer it names.
+func pressRoute(r *http.Request) bool {
+	route := &url.URL{Path: routePath(r.URL.Path), RawQuery: r.URL.RawQuery}
+
+	return needsPress(&http.Request{Method: r.Method, URL: route})
+}
+
+// crossSiteRefusal says why a mutating request, or a GET that waits for the press, is CSRF,
+// or "" when it is not. Browsers send Origin on every cross-origin mutating request
+// (including "simple" text/plain POSTs), so a mismatch means CSRF. Sec-Fetch-Site is the
+// belt to Origin's braces on browsers that send it, and the only sign on a cross-site
+// image or link, which carries no Origin.
 func crossSiteRefusal(r *http.Request, origin string, names []string) string {
 	if origin != "" {
 		if !sameSpeakerOrigin(origin, r.Host, names) {
@@ -171,7 +198,7 @@ func boundBody(w http.ResponseWriter, r *http.Request) {
 		r.Body = &idleBody{ReadCloser: r.Body, rc: rc, end: time.Now().Add(uploadReadTimeout)}
 
 		return
-	} else if needsPress(&http.Request{Method: r.Method, URL: &url.URL{Path: path, RawQuery: r.URL.RawQuery}}) {
+	} else if pressRoute(r) {
 		deadline = deadline.Add(ConfirmWindow)
 	}
 

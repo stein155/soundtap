@@ -25,14 +25,30 @@ func TestSnapserverRunsNiced(t *testing.T) {
 	}
 }
 
-// maxNice is the lowest priority there is: nice stops there.
-const maxNice = 19
-
 // niceOf is the niceness of process pid, as ps reports it.
 func niceOf(t *testing.T, pid int) int {
 	t.Helper()
 
 	out, err := exec.CommandContext(t.Context(), "ps", "-o", "nice=", "-p", strconv.Itoa(pid)).Output()
+	if err != nil {
+		t.Skipf("ps cannot report a niceness here: %v", err)
+	}
+
+	n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Skipf("ps reported no niceness: %q", out)
+	}
+
+	return n
+}
+
+// niceCap is the lowest priority this system has, where nice stops: 19 on Linux, 20 on
+// macOS. It is read from a process niced far beyond any system's limit, so a test running
+// at nice 19 already still knows what its child's niceness must be.
+func niceCap(t *testing.T, nice string) int {
+	t.Helper()
+
+	out, err := exec.CommandContext(t.Context(), nice, "-n", "100", "sh", "-c", "ps -o nice= -p $$").Output()
 	if err != nil {
 		t.Skipf("ps cannot report a niceness here: %v", err)
 	}
@@ -82,7 +98,9 @@ func TestLibrespotRunsNicedWithPrivateUmask(t *testing.T) {
 	}
 
 	step, _ := strconv.Atoi(mediaNice)
-	if got, want := strings.TrimSpace(lines[0]), strconv.Itoa(min(niceOf(t, os.Getpid())+step, maxNice)); got != want {
+
+	want := strconv.Itoa(min(niceOf(t, os.Getpid())+step, niceCap(t, nice)))
+	if got := strings.TrimSpace(lines[0]); got != want {
 		t.Errorf("librespot ran at nice %s, want %s", got, want)
 	}
 

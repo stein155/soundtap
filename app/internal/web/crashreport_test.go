@@ -4,6 +4,7 @@
 package web_test
 
 import (
+	"context"
 	"encoding/hex"
 	"net/http"
 	"net/url"
@@ -70,6 +71,60 @@ func TestCrashReportIsOffByDefault(t *testing.T) {
 	}
 }
 
+// Once on, the report quotes traces and log lines to anyone on the home network, so turning
+// it on waits for the press on the speaker, as the support bundle does (ADR 0055). Settings
+// cannot turn it on around the press; turning it off needs none.
+func TestCrashReportsTurnOnOnlyBehindThePress(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _ := newServerSrv(t)
+
+	var asked []string
+
+	press := web.ErrNotConfirmed
+
+	srv.ReconfigureForTest(func(o *web.Options) {
+		o.Panel.Confirm = func(_ context.Context, what, _ string) error {
+			asked = append(asked, what)
+
+			return press
+		}
+	})
+	handler := srv.Handler()
+
+	if rec := do(t, handler, "PUT", "/api/settings", `{"crashReports":true}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("PUT crashReports true while off = %d, want 400", rec.Code)
+	}
+
+	if rec := do(t, handler, "POST", "/api/crash-report/enable", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("enable without the press = %d, want 403", rec.Code)
+	}
+
+	if getCrash(t, handler).Enabled || len(asked) != 1 || asked[0] != "POST /api/crash-report/enable" {
+		t.Fatalf("after a refused enable: on=%v, asked %v", getCrash(t, handler).Enabled, asked)
+	}
+
+	press = nil
+
+	if rec := do(t, handler, "POST", "/api/crash-report/enable", ""); rec.Code != http.StatusOK {
+		t.Fatalf("enable with the press = %d %s", rec.Code, rec.Body)
+	}
+
+	if !getCrash(t, handler).Enabled {
+		t.Fatal("reports still off after the press")
+	}
+	// On already: true changes nothing, false turns them off, neither asks for the press.
+	for _, body := range []string{`{"crashReports":true}`, `{"crashReports":false}`} {
+		if rec := do(t, handler, "PUT", "/api/settings", body); rec.Code != http.StatusOK {
+			t.Fatalf("PUT %s while on = %d %s", body, rec.Code, rec.Body)
+		}
+	}
+
+	if getCrash(t, handler).Enabled || len(asked) != 2 {
+		t.Fatalf("after turning off: on=%v, asked %v", getCrash(t, handler).Enabled, asked)
+	}
+}
+
 // The report leaves the speaker in a public issue. Built from a speaker whose every file
 // holds secrets, neither its title, its body nor its link carries one; each crash is
 // offered once, in order, until it is reported or dismissed.
@@ -83,14 +138,14 @@ func TestCrashReportCarriesNoSecretsAndIsOfferedOnce(t *testing.T) {
 	srv, _, _ := newServerAt(t, home)
 
 	handler := srv.Handler()
-	if rec := do(t, handler, "PUT", "/api/settings", `{"crashReports":true}`); rec.Code != http.StatusOK {
+	if rec := do(t, handler, "POST", "/api/crash-report/enable", ""); rec.Code != http.StatusOK {
 		t.Fatalf("turn reports on: %d %s", rec.Code, rec.Body)
 	}
 
 	plain := []string{
 		homeSSID, homeKey, atticSSID, atticKey, cafeSSID, wpaPMK, knownHex, neighbour,
 		mqttPass, spotifyUser, spotifyBlob, confirmTok, household, bearer, apiKey, streamPass,
-		publicIPv4, publicIPv6,
+		publicIPv4, publicIPv6, routerBSSID, strings.ToUpper(routerBSSID), phoneBlueZ,
 	}
 	encoded := []string{homeSSID, homeKey, atticSSID, atticKey, cafeSSID}
 

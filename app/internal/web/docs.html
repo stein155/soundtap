@@ -30,12 +30,12 @@ const rs=o=>o&&o.$ref?rs(o.$ref.slice(2).split('/').reduce((a,k)=>a[k],spec)):o;
 const sc=(s,d)=>{s=rs(s);if(!s)return'';if(s.type==='array')return'['+sc(s.items,d+1)+']';
  if(s.properties&&d<4){const r=s.required||[];return'{ '+Object.entries(s.properties).map(([k,v])=>k+(r.includes(k)?'*':'')+': '+sc(v,d+1)).join(', ')+' }'}
  return(s.type||'any')+(s.format?'('+s.format+')':'')};
-const sec=spec.components.securitySchemes.token;
-$('i').append(E('p','d',spec.info.description),E('p','d','Auth: header '+sec.name+'. '+sec.description));
-const by={};
-for(const[p,ms]of Object.entries(spec.paths))for(const[m,o]of Object.entries(ms))(by[o.tags[0]]=by[o.tags[0]]||[]).push([p,m,o]);
+$('i').append(E('p','d',spec.info.description));
+const by={},tags=(spec.tags||[]).map(t=>t.name);
+for(const[p,ms]of Object.entries(spec.paths))for(const[m,o]of Object.entries(ms)){const t=(o.tags||[])[0]||'Other';
+ if(!tags.includes(t))tags.push(t);(by[t]=by[t]||[]).push([p,m,o])}
 const list=[];
-for(const t of spec.tags){const h=E('h2',0,t.name),ops=by[t.name]||[];$('o').append(h);
+for(const name of tags){const h=E('h2',0,name),ops=by[name]||[];$('o').append(h);
  for(const[p,m,o]of ops){const d=E('details'),s=E('summary');
   s.append(E('span','m',m),E('code',0,p),E('span','s',o.summary));d.append(s);
   const b=E('div','b');if(o.description)b.append(E('p','d',o.description));
@@ -47,7 +47,7 @@ for(const t of spec.tags){const h=E('h2',0,t.name),ops=by[t.name]||[];$('o').app
   b.append(E('h4',0,'Responses'));const tb=E('table');
   for(const[c,r0]of Object.entries(o.responses)){const r=rs(r0),ct=r.content&&Object.entries(r.content)[0];
    tb.insertRow().append(E('td',0,c),E('td',0,r.description||''),E('td',0,ct?ct[0]+' '+sc(ct[1].schema,0):''))}
-  b.append(tb);if(o.security&&!o.security.length)b.append(E('p',0,'No token needed.'));
+  b.append(tb);
   d.append(b);$('o').append(d);list.push([d,(p+' '+o.summary+' '+m).toLowerCase(),h])}}
 $('q').oninput=e=>{const q=e.target.value.toLowerCase();list.forEach(([d,k])=>d.hidden=!k.includes(q))};
 const l=$('o');for(const n of l.childNodes)if(n.nodeType===3)n.remove();

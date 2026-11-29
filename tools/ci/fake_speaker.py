@@ -67,6 +67,7 @@ class FakeSpeaker:
         self.selected = slot
         self.count = self.boot_count = 0
         self.cold = True
+        self.reset_cause = "cold"
         # upgrade_available: the selection an install made, not confirmed yet.
         self.unconfirmed = False
         # The running boot: confirmed long ago.
@@ -122,6 +123,9 @@ class FakeSpeaker:
         self.count += 1
         self.running = self.selected if self.count <= BOOTLIMIT else other(self.selected)
         self.boot_count = self.count  # what init keeps for /api/health before the confirm clears it
+        # PRM_RSTST as init reads it (boot.resetCause): a power cut and a confirmed boot's reboot
+        # are cold, an unconfirmed boot's reboot warm.
+        self.reset_cause = "cold" if self.cold or how == "power loss" else "warm-sw"
         self.boot_id = str(uuid.uuid4())
         self.booted_at = time.monotonic()
         # Init keeps the reset warm while U-Boot counts (init.d/soundtap).
@@ -175,7 +179,7 @@ class FakeSpeaker:
         return {"warnings": [], "firewall": "loaded",
                 "boot": {"id": self.boot_id, "slot": self.running,
                          "confirmed": self.confirmed, "previous": self.previous,
-                         "ubootCount": self.boot_count}}
+                         "ubootCount": self.boot_count, "resetCause": self.reset_cause}}
 
     def version(self) -> dict[str, object]:
         """Return the /api/version body with the running slot's build."""

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"strings"
 
 	"github.com/stein155/soundtap/app/internal/bco"
 	"github.com/stein155/soundtap/app/internal/childproc"
@@ -62,8 +63,28 @@ func rebootSystem() error {
 	return rebootSystemContext(context.Background())
 }
 
+// rebootModeFile is the kernel's reboot mode: cold after the boot confirm, warm while U-Boot
+// counts (init.d/soundtap's set_reboot_mode, ADR 0010).
+const rebootModeFile = "/sys/kernel/reboot/mode"
+
+// logRebootMode logs the reboot mode in path just before a reboot, so the boot's saved log
+// says which reset this reboot asked for (ADR 0052); the next boot's boot.resetCause says
+// which reset came.
+func logRebootMode(log *slog.Logger, path string) {
+	b, err := os.ReadFile(path)
+	mode := strings.TrimSpace(string(b))
+
+	if err != nil || mode == "" {
+		mode = "unknown"
+	}
+
+	log.Info("rebooting", "rebootMode", mode)
+}
+
 // rebootSystemContext is rebootSystem with BusyBox's reboot run within ctx.
 func rebootSystemContext(ctx context.Context) error {
+	logRebootMode(slog.Default(), rebootModeFile)
+
 	if rootHelper != nil {
 		err := rootHelper.Reboot()
 		if err != nil {

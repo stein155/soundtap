@@ -38,6 +38,10 @@ const (
 	streamPass  = "streampass"
 	publicIPv4  = "9.9.9.9"
 	publicIPv6  = "2606:4700:4700::1111"
+	// The router's BSSID, in public Wi-Fi location databases, and a paired phone's address,
+	// the second as BlueZ names its object.
+	routerBSSID = "c8:0e:14:5a:6b:7c"
+	phoneBlueZ  = "dev_60_F4_45_11_22_33"
 )
 
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
@@ -69,6 +73,8 @@ func seedSpeaker(t *testing.T, root string) string {
 		"[player] open http://radio:" + streamPass + "@stream.example.com/live",
 		"[net] public address " + publicIPv4 + " and " + publicIPv6,
 		"[net] lease 192.168.1.42 from 192.168.1.1",
+		"wlan0: Associated with " + routerBSSID + " bssid=" + strings.ToUpper(routerBSSID),
+		"[bt] /org/bluez/hci0/" + phoneBlueZ + " connected",
 		"plain line kept",
 	}, "\n")
 	log := leaks + "\n" + patterns + "\n"
@@ -185,12 +191,12 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 	}
 
 	spelled := []string{homeSSID, homeKey, atticSSID, atticKey, cafeSSID}
-	secrets := make([]string, 0, 18+2*len(spelled))
+	secrets := make([]string, 0, 21+2*len(spelled))
 
 	secrets = append(secrets,
 		homeSSID, homeKey, atticSSID, atticKey, cafeSSID, wpaPMK, knownHex, neighbour,
 		mqttPass, spotifyUser, spotifyBlob, confirmTok, household, bearer, apiKey, streamPass,
-		publicIPv4, publicIPv6,
+		publicIPv4, publicIPv6, routerBSSID, strings.ToUpper(routerBSSID), phoneBlueZ,
 	)
 	for _, plain := range spelled {
 		secrets = append(secrets, b64(plain), hex.EncodeToString([]byte(plain)))
@@ -210,6 +216,7 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 		"plain line kept", "[net] lease 192.168.1.42 from 192.168.1.1",
 		"[wifi] retrying <wifi-ssid-", "<wifi-key>", "<mqtt-password>", "<spotify-user>",
 		"<confirm-token>", "<household-token>", "<public-ip>",
+		"wlan0: Associated with 02:00:00:00:00:", "/org/bluez/hci0/dev_02_00_00_00_00_",
 	} {
 		if !strings.Contains(agent, want) {
 			t.Errorf("agent log lost %q:\n%s", want, agent)

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/web/firmware"
 )
 
@@ -72,5 +73,100 @@ func TestClipUploadsAreReadOneAtATime(t *testing.T) {
 
 	if len(srv.audioClips) != 0 {
 		t.Fatalf("refused upload left %d clips", len(srv.audioClips))
+	}
+}
+
+// Uploaded clips are held in RAM for minutes, on a daemon with a 40 MiB memory limit:
+// together they never hold more than notifyClipBudget, the oldest going first, and the
+// newest clip is always kept.
+func TestUploadedClipsStayWithinTheirByteBudget(t *testing.T) {
+	t.Parallel()
+
+	if notifyAudioMax > notifyClipBudget {
+		t.Fatalf("a clip at the cap (%d) cannot fit the budget (%d)", notifyAudioMax, notifyClipBudget)
+	}
+
+	var srv Server
+
+	names := make([]string, 0, 5)
+	for range 5 {
+		names = append(names, srv.storeClip(make([]byte, notifyAudioMax), "audio/wav"))
+	}
+
+	srv.audioMu.Lock()
+	defer srv.audioMu.Unlock()
+
+	if held := heldClipBytes(srv.audioClips); held > notifyClipBudget {
+		t.Fatalf("clips hold %d bytes, budget %d", held, notifyClipBudget)
+	}
+
+	if srv.audioClips[names[len(names)-1]] == nil {
+		t.Fatal("the newest clip was evicted")
+	}
+
+	if srv.audioClips[names[0]] != nil {
+		t.Fatal("the oldest clip outlived the budget")
+	}
+}
+
+// A clip is held at its own size: an upload with a Content-Length is read straight into
+// that, one without is trimmed after io.ReadAll grew its buffer. One over the cap is
+// refused before a byte of it is read.
+func TestUploadedClipIsHeldAtItsOwnSize(t *testing.T) {
+	t.Parallel()
+
+	const size = 300 << 10
+
+	for _, testCase := range []struct {
+		name   string
+		length int64
+	}{
+		{"with Content-Length", size},
+		{"chunked", -1},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			var srv Server
+
+			srv.notifyBase = "http://127.0.0.1:8000"
+			srv.backend = speakerstate.New()
+			srv.fw = firmware.New(nil, "")
+			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/speaker/notify",
+				strings.NewReader(strings.Repeat("a", size)))
+			req.ContentLength = testCase.length
+			req.Header.Set("Content-Type", "audio/mpeg")
+
+			rec := httptest.NewRecorder()
+			srv.speakerNotify(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("upload = %d %q", rec.Code, rec.Body.String())
+			}
+
+			srv.audioMu.Lock()
+			defer srv.audioMu.Unlock()
+
+			for _, c := range srv.audioClips {
+				if len(c.data) != size || cap(c.data) > size+size/8 {
+					t.Fatalf("clip len %d cap %d, want %d held at about its size", len(c.data), cap(c.data), size)
+				}
+			}
+		})
+	}
+
+	var srv Server
+
+	srv.notifyBase = "http://127.0.0.1:8000"
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/speaker/notify",
+		strings.NewReader("ID3"))
+	req.ContentLength = notifyAudioMax + 1
+	req.Header.Set("Content-Type", "audio/mpeg")
+
+	rec := httptest.NewRecorder()
+	srv.speakerNotify(rec, req)
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("upload over the cap = %d, want 413", rec.Code)
 	}
 }

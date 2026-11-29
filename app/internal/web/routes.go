@@ -106,6 +106,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("GET /api/health", s.healthInfo)
 	mux.HandleFunc("GET /api/crash-report", s.getCrashReport)
 	mux.HandleFunc("POST /api/crash-report", s.postCrashReport)
+	mux.HandleFunc("POST "+crashReportsOnPath, s.enableCrashReports)
 	mux.HandleFunc("GET /api/backup", s.exportBackup)
 	mux.HandleFunc("POST "+restorePath, s.importBackup)
 	mux.HandleFunc("POST /api/factory-reset", s.factoryReset)

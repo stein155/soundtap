@@ -260,8 +260,9 @@ stick, no file, a CRC or read error is ten fast blinks.
   built-in boot command tries first, and soundtapd confirmed it (0.1.0-alpha.8 candidate U-Boot
   with the lost-environment fix). The stick route itself was not taken in that run: with a
   SoundTap `Update.stu` on the stick and both buttons held at power-on, the speaker started
-  normally and wrote nothing. Whether the gesture came too late, the stick was not seen, or the
-  Wireless Link's USB host mode does not come up is open; it needs a run with the console.
+  normally and wrote nothing. A run with the stick in through an OTG adapter and both buttons
+  held had `soundtap.recovery=-19` on its command line: U-Boot saw the gesture and found no USB
+  storage device. Why is open ([USB on the Wireless Link](wla/README.md#usb)).
 
 ## Developer recovery tools
 

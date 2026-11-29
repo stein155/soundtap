@@ -352,6 +352,77 @@ func TestAdmitApp(t *testing.T) {
 	}
 }
 
+// Below the security floor nothing goes in without a press, not even a signed release named
+// by its tag: anyone on the LAN could otherwise put a fixed hole back.
+func TestAdmitAppRefusesReleasesBelowTheFloor(t *testing.T) {
+	t.Parallel()
+
+	digest := sha256.Sum256([]byte("app"))
+	stmt := func(version string) release.Statement {
+		return release.Statement{
+			Kind: release.KindApp, Profile: release.ProfileProduction, Version: version, Digest: digest[:],
+		}
+	}
+
+	mgr := New("app-v0.5.0", slog.New(slog.DiscardHandler))
+	mgr.floor = "0.3.0"
+
+	for _, tcase := range []struct {
+		tag string
+		ok  bool
+	}{
+		{"app-v0.2.0", false}, {"app-v0.3.0-alpha.4", false}, {"app-v0.3.0", true}, {"app-v0.4.0", true},
+	} {
+		err := mgr.admitApp(stmt(strings.TrimPrefix(tcase.tag, "app-v")), tcase.tag, true)
+		if (err == nil) != tcase.ok || (err != nil && !errors.Is(err, ErrBelowFloor)) {
+			t.Errorf("%s: admitApp = %v, want ok %v", tcase.tag, err, tcase.ok)
+		}
+	}
+}
+
+// The floor is the release the code ships with or older: a floor above the app's own
+// version would refuse the tagless update to the next release.
+func TestNoPressFloorIsAReleaseVersion(t *testing.T) {
+	t.Parallel()
+
+	floor, parsed := release.ParseVersion(NoPressFloor)
+	if !parsed {
+		t.Fatalf("NoPressFloor %q is not a release version", NoPressFloor)
+	}
+
+	raw, err := os.ReadFile("../../VERSION")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app, parsed := release.ParseVersion(strings.TrimSpace(string(raw)))
+	if !parsed || floor.Compare(app) > 0 {
+		t.Fatalf("NoPressFloor %s is above app/VERSION %s", NoPressFloor, raw)
+	}
+}
+
+// A tag below the floor is refused at once, before any download, and leaves the lock free.
+func TestStartRefusesATagBelowTheFloor(t *testing.T) {
+	t.Setenv("SOUNDTAP_FIRMWARE", "1")
+
+	hub := github{"releases": `[{"tag_name":"app-v0.2.0"},{"tag_name":"app-v0.4.0"}]`}
+	mgr := syncedManager("app-v0.4.0")
+	mgr.floor = "0.3.0"
+	mgr.client, mgr.download = &http.Client{Transport: hub}, &http.Client{Transport: hub}
+	mgr.SetAppInstaller(newFakeApp(filepath.Join(t.TempDir(), "soundtapd.new")))
+
+	_, _, err := mgr.Start(context.Background(), "app-v0.2.0")
+	if !errors.Is(err, ErrBelowFloor) {
+		t.Fatalf("Start(app-v0.2.0) = %v, want ErrBelowFloor", err)
+	}
+
+	if !mgr.mu.TryLock() {
+		t.Fatal("a refused tag left the update lock held")
+	}
+
+	mgr.mu.Unlock()
+}
+
 // A self-update binary installs only with a valid <asset>.sig, an app statement over its
 // digest; no tag is exempt.
 func TestVerifySignedNeedsTheReleaseKey(t *testing.T) {

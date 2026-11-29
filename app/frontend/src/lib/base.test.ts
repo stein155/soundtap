@@ -80,4 +80,11 @@ describe('needsPress', () => {
     expect(needsPress('POST', '/api/firmware')).toBe(false);
     expect(needsPress('POST', '/api/soundtapd')).toBe(true);
   });
+
+  it('asks for the press to turn crash reports on, here and on another speaker', () => {
+    expect(needsPress('POST', '/api/crash-report/enable')).toBe(true);
+    expect(needsPress('POST', '/api/devices/SERIAL0000000010A/api/crash-report/enable')).toBe(true);
+    expect(needsPress('POST', '/api/crash-report')).toBe(false);
+    expect(needsPress('GET', '/api/crash-report')).toBe(false);
+  });
 });

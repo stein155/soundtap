@@ -25,6 +25,9 @@ the only way to see inside a speaker.
 Writes need no token, and speakers call each other without one. What stays is protection
 against web pages, not against LAN hosts: the Host check (DNS rebinding) and the
 Origin/Sec-Fetch-Site check (CSRF) in `guard.go`, and `{"confirm":true}` on destructive routes.
+The CSRF check covers every write and every GET that waits for the press, by the route path,
+so through the device proxy too: a cross-site image would otherwise take the press lane. A
+client without those headers (curl, a script) and the speaker's own page pass.
 Before the device proxy forwards to a peer, it checks that the announced address answers as
 that speaker (`peerVerified`): the registry is filled from mDNS, which any LAN host can answer.
 That check prevents misrouting; it is not authentication. Signed updates are
@@ -34,8 +37,9 @@ That check prevents misrouting; it is not authentication. Signed updates are
 
 - **Which requests.** `needsPress` names them: `POST /api/factory-reset`, `/api/restore`,
   `/api/reboot`, `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
-  `/api/soundtapd`, `POST /api/firmware?install=1`, `DELETE /api/soundtapd`, and
-  `GET /api/debug`. The install uploads wait for every package, signed or not: a release's
+  `/api/soundtapd`, `POST /api/firmware?install=1`, `DELETE /api/soundtapd`,
+  `POST /api/crash-report/enable` (once on, the home network reads crash traces;
+  [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), and `GET /api/debug`. The install uploads wait for every package, signed or not: a release's
   `.sig` can be sent with another body, and the press is also what lets an unsigned one install
   ([ADR 0048](0048-signed-updates.md)). `POST /api/update` and `POST /api/core-update`, where
   the speaker fetches a signed release itself, never wait
@@ -109,7 +113,11 @@ route changes state. Every line of the text and of every file in the archive pas
 function, `redactor.scrub`: it replaces by value what the speaker holds (Wi-Fi names and keys,
 the network it is on, the MQTT password, librespot's credentials, the press token, a household
 token older firmware left), then by pattern (credential assignments, URL userinfo, network names
-given as a key, public IP addresses). Private, loopback and link-local addresses stay.
+given as a key, MAC addresses, public IP addresses). Every MAC, the router's BSSID (which public
+Wi-Fi location databases map to a street), the speaker's own and its paired devices', becomes
+`02:00:00:00:00:NN` in the separator it was written with, numbered in the order the bundle meets
+it, and the device id, the speaker's MAC without separators, takes its MAC's number; broadcast
+and the all-zero address stay. Private, loopback and link-local addresses stay.
 
 Alternatives that lost: a household token, also kept in a server-set cookie (survives Safari's
 seven-day cap, not a second name or address, and still asks for pairing); exempting only private
@@ -143,7 +151,8 @@ leaving the close to BlueZ's `DiscoverableTimeout` (the controller keeps answeri
 
 ## Code
 
-- `app/internal/web/guard.go`: `Server.guard`, the Host and Origin checks.
+- `app/internal/web/guard.go`: `Server.guard`, the Host and Origin checks; `pressRoute` puts
+  the press GETs under the Origin check.
 - `app/internal/web/deviceproxy.go:peerVerified`: the peer identity check.
 - `app/internal/web/confirm.go`: `needsPress`, `Server.onDevice`, `web.DeviceConfirm`,
   `web.ErrConfirmSuperseded`, `web.DeviceTokenHeader`; `app/internal/web/web.go:Server.updateApp`

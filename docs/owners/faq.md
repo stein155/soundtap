@@ -427,8 +427,8 @@ Everything inside is plain text, so you can read it before you post it.
 
 ### Can the speaker report its own crashes?
 
-Only if you ask it to, and only through you. Turn on *Settings → Maintenance → For developers → Offer crash reports*;
-it is off until you do. When the speaker then finds a crash (the app stopped with an error, the
+Only if you ask it to, and only through you. Turn on *Settings → Maintenance → For developers → Offer crash reports*
+and hold a button on the speaker to confirm; it is off until you do. When the speaker then finds a crash (the app stopped with an error, the
 previous start ended in a kernel crash, or a music service kept failing and was put to rest), its
 settings page shows a notice. *Report this crash* shows you the report word for word: what
 happened, the SoundTap versions, the model, how long it had been running and the error itself,

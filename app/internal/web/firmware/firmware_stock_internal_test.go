@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"io"
 	"log/slog"
@@ -581,10 +582,21 @@ func TestGoingBackToStockSkipsBootloadersThatAlreadyMatch(t *testing.T) {
 		t.Fatalf("stock install = %d %s", rec.Code, rec.Body)
 	}
 
-	for _, dev := range []string{"/dev/mtd0", "/dev/mtd1", "/dev/mtd2", "/dev/mtd3", "/dev/mtd4"} {
-		if strings.Contains(strings.Join(nand.cmds, "\n"), "flash_erase "+dev) {
-			t.Errorf("%s was erased even though it already held these bytes", dev)
+	// The redundant environment copy in NAND.U-Boot's last block is not a bootloader: the way
+	// back erases it on every run, as Bose's U-Boot reads the single copy only.
+	envCopy := fmt.Sprintf("flash_erase /dev/mtd4 %d 1", ubootenv.RedundantOffset)
+
+	for _, cmd := range nand.cmds {
+		for _, dev := range []string{"/dev/mtd0", "/dev/mtd1", "/dev/mtd2", "/dev/mtd3", "/dev/mtd4"} {
+			if strings.HasPrefix(cmd, "flash_erase "+dev+" ") && cmd != envCopy {
+				t.Errorf("%s was erased even though it already held these bytes: %s", dev, cmd)
+			}
 		}
+	}
+	// Bose's chain was there already, and still the environment goes back to its format and
+	// recipes: the U-Boot on NAND is Bose's.
+	if !bytes.Equal(nand.writes["/dev/mtd5"][:ubootenv.LegacySize], factoryEnvImage(t)) {
+		t.Error("the way back over Bose's own chain left the environment in SoundTap's format")
 	}
 }
 

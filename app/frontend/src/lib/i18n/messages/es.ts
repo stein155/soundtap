@@ -482,6 +482,7 @@ const es: Messages = {
   errUnsupported: 'este altavoz no puede hacer eso',
   errUnavailable: 'no disponible en el altavoz en este momento',
   errClockNotSet: 'el reloj del altavoz aún no está en hora',
+  errBootUnconfirmed: 'el altavoz aún está comprobando su última actualización',
   errStorageFull: 'el almacenamiento del altavoz está lleno',
   crashTitle: 'Algo ha salido mal',
   crashHint: 'Esta página ha tenido un problema. Recárgala para volver a intentarlo.',

@@ -25,8 +25,9 @@ class LanAllow:
                        f'[ "$1" = list ] && exit {0 if ruleset else 1}\n'
                        f'echo "$*" >>{self.calls}\n')
         nft.chmod(0o755)
+        self.log = self.tmp / "soundtap.log"
         self.env = {"PATH": "/usr/bin:/bin", "SOUNDTAP_NFT": str(nft),
-                    "SOUNDTAP_LAN_STATE": str(self.tmp / "state/lan-net")}
+                    "SOUNDTAP_LAN_STATE": str(self.tmp / "state/lan-net"), "SOUNDTAP_LAN_LOG": str(self.log)}
 
     def __call__(self, *args: str) -> subprocess.CompletedProcess[str]:
         """Run lan-allow.sh with args."""
@@ -116,6 +117,22 @@ class LanAllowTest(unittest.TestCase):
                 with self.subTest(addr=addr, mask=mask):
                     self.assertEqual(lan("add", "wlan0", addr, mask).returncode, 1)
             self.assertEqual(lan.nft(), [])
+
+    def test_a_lease_wider_than_slash_8_is_refused(self) -> None:
+        """A /0 to /7 lease is refused and logged, so no DHCP server can open the filter to the internet."""
+        with tempfile.TemporaryDirectory() as tmp:
+            lan = LanAllow(tmp)
+            no_mask = ".".join(["0"] * 4)
+            for args in (("1.2.3.4", "0"), ("1.2.3.4", no_mask), ("1.2.3.4", "7"), ("1.2.3.4/1",),
+                         ("10.1.2.3", "254.0.0.0")):
+                with self.subTest(args=args):
+                    self.assertEqual(lan("add", "wlan0", *args).returncode, 1)
+            self.assertEqual(lan.nft(), [])
+            log = lan.log.read_text()
+            self.assertIn("[firewall] refusing 1.2.3.4/0: wider than /8", log)
+            self.assertIn("[firewall] refusing 10.1.2.3/7: wider than /8", log)
+            self.assertEqual(lan("add", "wlan0", "10.1.2.3", "8").returncode, 0)
+            self.assertEqual(lan.nft(), ["add element inet filter lan_nets { 10.0.0.0/8 }"])
 
     def test_without_the_production_ruleset_it_does_nothing(self) -> None:
         """Without the production ruleset loaded it changes nothing and keeps no state."""

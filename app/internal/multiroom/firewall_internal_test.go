@@ -6,6 +6,7 @@ package multiroom
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"slices"
 	"testing"
 )
@@ -23,6 +24,8 @@ func TestAllowFollowerPutsEachFamilyInItsOwnSet(t *testing.T) {
 
 		return errNft
 	})
+	// The speaker's own global IPv6 prefix: a follower on its link may have an address there.
+	list.local = func() []netip.Prefix { return []netip.Prefix{netip.MustParsePrefix("2001:db8::/64")} }
 
 	list.allow(context.Background(), "192.168.1.7:80")
 	list.allow(context.Background(), "[fe80::1%wlan0]:51234")
@@ -48,6 +51,44 @@ func TestAllowFollowerPutsEachFamilyInItsOwnSet(t *testing.T) {
 
 	if got != nil {
 		t.Fatalf("an unresolvable, loopback, multicast or unspecified address ran nft: %v", got)
+	}
+}
+
+// An address outside the LAN never reaches the stream port's sets: not a public IPv4
+// address, not a global IPv6 address outside the speaker's own prefixes, and not a name that
+// resolves to one.
+func TestAllowFollowerRefusesAddressesOutsideTheLAN(t *testing.T) {
+	t.Parallel()
+
+	var got [][]string
+
+	list := newAllowList(func(_ context.Context, args ...string) error {
+		got = append(got, args)
+
+		return nil
+	})
+	list.local = func() []netip.Prefix {
+		return []netip.Prefix{
+			netip.MustParsePrefix("2001:db8::/64"), netip.MustParsePrefix("203.0.113.0/24"),
+			netip.MustParsePrefix("::/0"), netip.MustParsePrefix("127.0.0.0/8"),
+		}
+	}
+
+	for _, host := range []string{
+		"8.8.8.8", "[2606:4700::1111]:1704", "2001:db8:1::7", "::ffff:1.1.1.1", "127.0.0.2",
+	} {
+		list.allow(context.Background(), host)
+	}
+
+	if got != nil {
+		t.Fatalf("an address outside the LAN ran nft: %v", got)
+	}
+	// A public IPv4 LAN the speaker is on itself, and link-local IPv4.
+	list.allow(context.Background(), "203.0.113.9")
+	list.allow(context.Background(), "169.254.3.4")
+
+	if len(got) != 2 || got[0][6] != "203.0.113.9" || got[1][6] != "169.254.3.4" {
+		t.Fatalf("argv %v, want the follower on the speaker's own public subnet and the link-local one", got)
 	}
 }
 

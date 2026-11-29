@@ -248,7 +248,11 @@ while it is written. It writes the slot that is not booting: the one the environ
 select, or with the environment lost, the one U-Boot's built-in `bootcmd` (Pong, then Ping)
 would not boot, after saving a selection of the booting slot (ADR 0010). A SoundTap package
 writes the SoundTap rootfs, including `/boot`, without replacing bootloaders; Bose's own file for the board goes back to stock, its SPL and
-U-Boot included. This implementation
+U-Boot included. `POST /api/firmware` takes Bose's file in the stick's order: Bose's kernel and
+rootfs, the new slot selected under SoundTap's recipes, the environment in Bose's 8 KiB copy, then
+Bose's SPL and U-Boot and Bose's recipes; until the restart every environment write keeps that
+copy, and once Bose's recipes are in no install runs
+([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md#the-way-back-to-bose-through-apifirmware)). This implementation
 still needs exact-candidate, per-model recovery validation. Below a damaged boot chain,
 ROM-USB plus the board's verified NAND backup is the development restore route
 (`tools/recovery/rom-usb-restore.py`, ADR 0009): it writes the release's SPL and U-Boot in the
@@ -264,7 +268,11 @@ Nothing of that timeout crosses a reboot: the kernel's `omap_wdt` shutdown hook 
 watchdog before the reset, and SoundTap's SPL reloads it for 120 s (nominal, from the internal RC
 oscillator) before anything else. U-Boot does not feed it, so SPL, U-Boot and the kernel
 share that one window until `omap_wdt` takes over, and a hang in any of them resets into
-U-Boot's boot count.
+U-Boot's boot count. U-Boot never waits at its console, which is UART0: on no model is anyone
+at the other end (the ST300's soundbar processor, the ST10's and ST20's infrared receiver), and
+a byte there would stop autoboot at a prompt until that watchdog fires. Every install writes
+`bootdelay=-2` into the environment on every model, and the way back to Bose puts Bose's 1 back
+([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md)).
 
 On the ST20 SoundTap's U-Boot also switches on the OLED's VDD3 supply and paints soundtapd's first boot frame, the empty bar outline soundtapd then fills, so the panel shows a picture as soon as U-Boot runs, a few seconds after power-on (after the SPL's USB ask, which the BCO restart's second overlaps); the device tree keeps the panel's GPIO2 lines out of ti-sysc's reset so it stays lit through the kernel, and soundtapd takes the lit panel over without resetting it ([ADR 0131](../decisions/0131-st20-boot-frame.md)).
 
@@ -282,11 +290,13 @@ flowchart LR
   CI --> PRE["SoundTap-Core-X.Y.Z-preview.stu<br/>same payloads, preview installer"]
   STU -->|first install| S17[stock updater :17008] --> INST[soundtap-installer]
   PRE -->|first install, preview models only| S17
-  STU -->|upload, key held on the speaker| API["POST /api/firmware"] --> INST
-  STU -->|newer signed os-v release, one confirmation, no key| CORE["POST /api/core-update<br/>downloads and streams"] --> API
+  STU -->|upload, key held on the speaker| API["POST /api/firmware"] --> TRIAL{"running slot<br/>on trial?"}
+  STU -->|newer signed os-v release, one confirmation, no key| CORE["POST /api/core-update<br/>downloads and streams"] --> TRIAL
+  TRIAL -->|yes| WAIT["409 boot_unconfirmed<br/>nothing written"]
+  TRIAL -->|no| INST
   INST --> SLOT[inactive slot] --> RB["reboot<br/>core-update: by itself"] --> CONF{"alive after 60 s?<br/>ST20: BCO link up"}
   CONF -->|yes| OK["slot confirmed<br/>boot count reset"]
-  CONF -->|no| FB["past bootlimit=4,<br/>U-Boot runs altbootcmd"]
+  CONF -->|"no (ST20 without its BCO link:<br/>reboot after 30 min)"| FB["past bootlimit=4,<br/>U-Boot runs altbootcmd"]
 ```
 
 A/B rules and the confirm sequence: [ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md).
@@ -295,9 +305,14 @@ installer (module 0) alone and has its own `.sig` and feed ([ADR 0133](../decisi
 "Alive" means soundtapd has run a minute and its API answers on loopback; on the ST20 also
 that its BCO install step is over and SoundTap's BCO app's link (`bcolink0`) is up. The network is
 never checked, so a speaker on a broken LAN keeps a good image. On every model,
-init reboots a NAND boot whose soundtapd never comes up within 300 s. U-Boot's boot count
-(RTC SCRATCH2, and for an unconfirmed slot the environment, which a power cut does not
-clear) then carries it to the other slot ([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)).
+init reboots a NAND boot whose soundtapd never comes up within 300 s; on the ST20, soundtapd
+reboots a trial boot whose BCO link is still missing after 30 minutes, never a confirmed one.
+U-Boot's boot count (RTC SCRATCH2, and for an unconfirmed slot the environment, which a power
+cut does not clear) then carries it to the other slot
+([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)). While the running slot is
+on trial, the inactive slot is the only proven one, so every install answers 409
+`boot_unconfirmed` until the boot is confirmed. An SPL copy on a bad block is skipped, as the
+ROM skips it ([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md)).
 A first install from Bose's software keeps the speaker's name, TuneIn and Radio Browser presets
 (the latter looked up by uuid at radio-browser.info once the network is up, and by name on
 TuneIn, then Radio Browser, for a uuid Radio Browser no longer knows) and Wi-Fi: the
@@ -420,10 +435,12 @@ Every standby also cancels the sleep timer.
 
 `GET /api/debug` is the support bundle: redacted plain text, or with `?download=1` the zip
 the UI's *Support bundle* button saves, with every log in full and the previous boot's ramoops
-records, all through one redactor ([ADR 0055](../decisions/0055-household-token-and-windows.md)).
-With the owner's opt-in, `GET /api/crash-report` writes up soundtapd's last panic, a kernel crash
-of the previous boot or a media daemon's crash loop through the same redactor, as a GitHub issue
-link the owner reads in the web UI and submits from their own browser; there is no server
+records, all through one redactor, which replaces credentials, network names, public addresses
+and MAC addresses ([ADR 0055](../decisions/0055-household-token-and-windows.md)). With the
+owner's opt-in, given behind the press (`POST /api/crash-report/enable`), `GET /api/crash-report`
+writes up soundtapd's last panic, a kernel crash of the previous boot or a media daemon's crash
+loop through the same redactor, as a GitHub issue link the owner reads in the web UI and submits
+from their own browser; there is no server
 ([ADR 0126](../decisions/0126-opt-in-crash-reports-without-a-server.md)).
 `GET /api/health` carries `counters`, kept in memory by `app/internal/counters`: soundtapd's
 restarts in this boot, each media daemon's restarts, buffer and ALSA underruns, failed installs
@@ -431,7 +448,10 @@ and BCO flashes, and boot confirmation retries. An alpha image also serves Go's 
 `127.0.0.1:6060`, reached over its SSH ([ADR 0127](../decisions/0127-health-counters-and-alpha-pprof.md)).
 Its `boot.ubootCount` is U-Boot's boot count this boot started with, which init keeps before the
 confirm clears it; above 1 it is also a warning, since an earlier start hung or was cut
-([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)).
+([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)). Its `boot.resetCause` is what
+reset the SoC before this boot (cold, warm-sw, wdt1, external, icepick), from the AM335x's
+`PRM_RSTST`, which init reads and clears early in each boot
+([ADR 0052](../decisions/0052-soundtapd-lifecycle.md)).
 
 ## 9. Build and release
 
@@ -456,7 +476,7 @@ flowchart LR
 
 - Every workflow runs on GitHub-hosted runners and calls the repository's own entry points, `tools/ci/run-ci.sh` and `tools/ci/run-build.sh`, which a developer's own build machine runs too ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)).
 - Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a Core release is signed against its four hardware reports in `releases/os-vX.Y.Z/` ([ADR 0035](../decisions/0035-releases.md)).
-- Speakers trust two compiled release keys, the active one and a reserve, in soundtapd; the USB stick at power-on checks no signature ([ADR 0130](../decisions/0130-usb-stick-recovery.md)). Only a signed release the speaker fetches itself installs without anyone at the speaker, in one tap on the Updates page; every upload, signed or not, waits for the hold on the speaker, and an own build or any other `.stu` installs unsigned that way on any profile. The first-install feed `updates/soundtouch` and the preview models' `updates/soundtouch-preview` are held to a signed release by code-owner review and `feed.yml` ([ADR 0048](../decisions/0048-signed-updates.md), [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), [RELEASING.md](../../RELEASING.md#the-first-install-feed)).
+- Speakers trust two compiled release keys, the active one and a reserve, in soundtapd; the USB stick at power-on checks no signature ([ADR 0130](../decisions/0130-usb-stick-recovery.md)). Only a signed release the speaker fetches itself installs without anyone at the speaker, in one tap on the Updates page, and no app older than the security floor `update.NoPressFloor`, which a security fix raises; every upload, signed or not, waits for the hold on the speaker, and an own build or any other `.stu` installs unsigned that way on any profile. The first-install feed `updates/soundtouch` and the preview models' `updates/soundtouch-preview` are held to a signed release by code-owner review and `feed.yml` ([ADR 0048](../decisions/0048-signed-updates.md), [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), [RELEASING.md](../../RELEASING.md#the-first-install-feed)).
 - One pipeline: Buildroot, one profile `os/configs/soundtap_defconfig` ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)). `make os` builds it, `make stu` packages it with
   `os/installer/build-universal-stu.sh`. Neither the repository nor the STU holds Bose files
   ([ADR 0049](../decisions/0049-no-stock-bytes.md)).
@@ -530,10 +550,14 @@ flowchart LR
   connections out; IPv4 stays its address for the API, mDNS peers, UPnP and multiroom. A production
   image filters both in one nftables `inet` table that answers only the speaker's own subnets and
   prefixes (`lan_nets` from `lan-allow.sh`, listed in the support bundle; `lan_nets6` from
-  soundtapd's `lanfilter`)
+  soundtapd's `lanfilter`; neither takes a network wider than /8 or /48). The Snapcast port
+  answers a follower only on those subnets too, which soundtapd lets in once it answered an
+  invite, and the ST20 BCO bootloader's TFTP replies only on the link a flash names `bcoboot0`
   ([ADR 0066](../decisions/0066-production-hardening.md), [ADR 0134](../decisions/0134-ipv6-on-the-speaker.md)).
 - Credentials (Wi-Fi, Spotify) stay on the speaker in `/mnt/nv`, with mode 0600. They never go
-  to the browser, logs or diagnostics.
+  to the browser, logs or diagnostics. A factory reset removes them with SoundTap's logs and
+  caches, and keeps Bose's own files for the way back to Bose
+  ([ADR 0129](../decisions/0129-first-install-keeps-settings.md)).
 - Bootloader writes follow the permission gates of [the contract](../../CONTRIBUTING.md#absolute-safety-rules) and need a proven recovery plan,
   including the board's NAND backup and ROM-USB restore path on every model; only the first
   install from Bose's software runs without a backup. The firmware API

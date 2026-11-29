@@ -788,11 +788,14 @@ static int switch_bootcmd(int to_pong, int with_bootloaders, int redundant)
     int replaced = 0;
     int nand_args = 0;
 #ifdef SOUNDTAP_INSTALL_BOOTLOADERS
-    /* Our U-Boot's console is UART0, which on the ST300 is the soundbar processor's 921600 link
-     * and on the SoundTouch adapter (stock variant lisa, either module) its host's Bose link.
-     * Any byte there during the factory bootdelay=1 window would stop autoboot at a prompt
-     * nobody can reach. -2 boots without looking at the console at all. */
-    int lpm_on_console = !strcmp(board_variant(), "ginger") || !strcmp(running_variant(), "lisa");
+    /* Our U-Boot's console is UART0, and on no model is anyone at the other end: the ST300's
+     * soundbar processor link at 921600, the SoundTouch adapter's (stock variant lisa) host
+     * link, the infrared receiver's line on the ST10 and ST20, and no serial port brought out
+     * on the WLA. Any byte there during the factory bootdelay=1 window stops autoboot at a
+     * prompt nobody can reach, until the SPL's watchdog resets the board as a failed boot.
+     * So with our boot chain, on every model, bootdelay becomes -2, which boots without
+     * looking at the console (internal/flash noConsoleWait). Bose's U-Boot, left in place
+     * by a package without a boot chain, keeps its own value. */
     int carried[MAINLINE_ENV_COUNT];
     memset(carried, 0, sizeof carried);
 #endif
@@ -822,7 +825,7 @@ static int switch_bootcmd(int to_pong, int with_bootloaders, int redundant)
             if (with_bootloaders &&
                 (!strncmp(entry, "altbootcmd=", 11) || !strncmp(entry, "bootlimit=", 10) ||
                  !strncmp(entry, "upgrade_available=", 18) || !strncmp(entry, "bootcount=", 10) ||
-                 (lpm_on_console && !strncmp(entry, "bootdelay=", 10)))) {
+                 !strncmp(entry, "bootdelay=", 10))) {
                 at += len + 1;
                 continue;
             }
@@ -896,11 +899,11 @@ static int switch_bootcmd(int to_pong, int with_bootloaders, int redundant)
     /* upgrade_available goes with the selection soundtapd will confirm, the one written as
      * the redundant environment once our boot chain is in: while it is set our U-Boot keeps
      * the slot's boot count in the environment too, where a power cut does not clear it,
-     * and soundtapd's boot confirm clears it (ADR 0010). */
+     * and soundtapd's boot confirm clears it (ADR 0010). bootdelay=-2 rides along: see
+     * the top of this function. */
     const char *rollback[] = { to_pong ? "altbootcmd=run nand_boot;" : "altbootcmd=run nand_boot2;",
                                "bootlimit=4", redundant ? "upgrade_available=1" : NULL, "bootdelay=-2" };
-    unsigned rollback_count = lpm_on_console ? 4 : 3;
-    for (unsigned i = 0; ok && with_bootloaders && i < rollback_count; i++) {
+    for (unsigned i = 0; ok && with_bootloaders && i < sizeof rollback / sizeof *rollback; i++) {
         if (!rollback[i]) continue;
         unsigned len = (unsigned)strlen(rollback[i]);
         if (out + len + 2 >= room) {

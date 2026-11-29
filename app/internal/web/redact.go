@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -87,6 +88,18 @@ var (
 	ipv6Text = regexp.MustCompile(`(?i)(^|[^0-9a-f:])([23][0-9a-f]{0,3}:[0-9a-f:]*:[0-9a-f]*)`)
 )
 
+// macText matches a MAC address written with colons, dashes or the underscores of BlueZ's
+// object paths (dev_AA_BB_CC_DD_EE_FF); macAt then checks it is not part of a longer run.
+var macText = regexp.MustCompile(`(?i)[0-9a-f]{2}(?::[0-9a-f]{2}){5}|[0-9a-f]{2}(?:-[0-9a-f]{2}){5}|` +
+	`[0-9a-f]{2}(?:_[0-9a-f]{2}){5}`)
+
+// macPlaceholder starts every MAC the redactor writes: 02:00:00:00:00:NN, locally
+// administered and numbered per bundle, as recorded evidence writes them (CONTRIBUTING).
+const macPlaceholder = "020000"
+
+// macOctets is how many octets a MAC address has.
+const macOctets = 6
+
 // keptRanges are addresses that say nothing about where the owner lives: shared address
 // space (carrier NAT) and the documentation ranges, which the ST20's USB link uses
 // (203.0.113.0/30).
@@ -140,6 +153,11 @@ const minSecretLen = 3
 type redactor struct {
 	literals []secretLiteral // longest first, so a key that contains a name goes whole
 	match    *regexp.Regexp  // the literals as one alternation, or nil
+
+	// macs numbers every MAC address the bundle met, by its twelve hex digits in lower
+	// case, so one address keeps one placeholder across the text and every file.
+	macMu sync.Mutex
+	macs  map[string]int
 }
 
 // newRedactor collects the secrets the bundle must not carry: the Wi-Fi networks and keys
@@ -175,7 +193,17 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 	collector.file(sysPath(confirmTokenFile), "<confirm-token>")
 	collector.file(filepath.Join(s.homeDir, "api-token"), "<household-token>")
 
-	return newRedactorFrom(collector.out)
+	red := newRedactorFrom(collector.out)
+	// The device id is the speaker's MAC without separators: it gets the placeholder of
+	// that MAC, wherever the bundle names it.
+	if s.backend != nil {
+		info, err := s.backend.Info(ctx)
+		if err == nil && info != nil {
+			red.learnDeviceID(info.DeviceID)
+		}
+	}
+
+	return red
 }
 
 // newRedactorFrom builds the matcher over the collected values.
@@ -185,7 +213,7 @@ func newRedactorFrom(literals []secretLiteral) *redactor {
 		return cmp.Compare(len(b.value), len(a.value))
 	})
 
-	red := &redactor{literals: literals, match: nil}
+	red := &redactor{literals: literals, match: nil, macMu: sync.Mutex{}, macs: map[string]int{}}
 	if len(literals) > 0 {
 		alts := make([]string, len(literals))
 		for i, l := range literals {
@@ -233,12 +261,20 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 
 // scrub is the redaction every byte of a support bundle passes through: the known
 // secrets by value, in one pass so a placeholder is never matched again; then credential
-// assignments and URL userinfo; then network names given as a key; then public addresses.
-// Private, loopback and link-local addresses stay: they say how the speaker sees its
-// network, and not where the owner lives.
+// assignments and URL userinfo; then network names given as a key; then MAC addresses;
+// then public addresses. Private, loopback and link-local addresses stay: they say how the
+// speaker sees its network, and not where the owner lives. A MAC does say where: the
+// router's BSSID is in public Wi-Fi location databases, so every MAC, the speaker's own and
+// its paired phones' too, becomes a numbered placeholder.
 func (r *redactor) scrub(text string) string {
 	if r.match != nil {
 		text = r.replaceLiterals(text)
+	}
+
+	r.eachMAC(text, func(_, _ int, key string) { r.macPlaceholderFor(key) })
+
+	if bare := r.bareMACs(); bare != nil {
+		text = bare.ReplaceAllStringFunc(text, r.bareMACPlaceholder)
 	}
 
 	text = redactSecrets(text)
@@ -253,6 +289,7 @@ func (r *redactor) scrub(text string) string {
 		return sub[1] + "<redacted>"
 	})
 	text = ssidQuoted.ReplaceAllString(text, "${1}'<redacted>'")
+	text = r.scrubMACs(text)
 	text = ipv4Text.ReplaceAllStringFunc(text, publicIPText)
 
 	return ipv6Text.ReplaceAllStringFunc(text, func(m string) string {
@@ -260,6 +297,138 @@ func (r *redactor) scrub(text string) string {
 
 		return sub[1] + publicIPText(sub[2])
 	})
+}
+
+// eachMAC calls fn with the place and the twelve lower-case hex digits of every MAC address
+// in text that names a device and is not a placeholder already. A run of more than six
+// octets is not a MAC.
+func (*redactor) eachMAC(text string, visit func(start, end int, key string)) {
+	for _, loc := range macText.FindAllStringIndex(text, -1) {
+		if !macAt(text, loc[0], loc[1]) {
+			continue
+		}
+
+		key := strings.ToLower(strings.NewReplacer(":", "", "-", "", "_", "").Replace(text[loc[0]:loc[1]]))
+		// Scrubbed twice, a placeholder keeps its number. Broadcast and the empty address
+		// name nobody, and an all-zero BSSID is how wpa_supplicant says it is not associated.
+		if !strings.HasPrefix(key, macPlaceholder) && key != "ffffffffffff" && key != "000000000000" {
+			visit(loc[0], loc[1], key)
+		}
+	}
+}
+
+// scrubMACs replaces every MAC address in text with its placeholder, keeping the
+// separator it was written with.
+func (r *redactor) scrubMACs(text string) string {
+	var out strings.Builder
+
+	last := 0
+
+	r.eachMAC(text, func(start, end int, key string) {
+		out.WriteString(text[last:start])
+		out.WriteString(strings.Join(octets(r.macPlaceholderFor(key)), text[start+2:start+3]))
+
+		last = end
+	})
+
+	if last == 0 {
+		return text
+	}
+
+	out.WriteString(text[last:])
+
+	return out.String()
+}
+
+// macAt reports whether text[start:end] stands alone as a MAC: no hex digit right before
+// or after it, and no separator that continues the run of octets.
+func macAt(text string, start, end int) bool {
+	sep := text[start+2]
+
+	if start > 0 {
+		before := text[start-1]
+		if isHex(before) || (before == sep && start > 1 && isHex(text[start-2])) {
+			return false
+		}
+	}
+
+	if end < len(text) {
+		after := text[end]
+		if isHex(after) || (after == sep && end+1 < len(text) && isHex(text[end+1])) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func isHex(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+// macPlaceholderFor is key's placeholder as twelve hex digits: 020000 and its number.
+func (r *redactor) macPlaceholderFor(key string) string {
+	r.macMu.Lock()
+	defer r.macMu.Unlock()
+
+	number, ok := r.macs[key]
+	if !ok {
+		number = len(r.macs) + 1
+		r.macs[key] = number
+	}
+
+	return fmt.Sprintf("%s%06x", macPlaceholder, number)
+}
+
+// octets splits twelve hex digits into six pairs.
+func octets(digits string) []string {
+	out := make([]string, 0, macOctets)
+	for i := 0; i+1 < len(digits); i += 2 {
+		out = append(out, digits[i:i+2])
+	}
+
+	return out
+}
+
+// learnDeviceID numbers a device id that is a MAC without separators (the speaker's own),
+// so its bare form gets a placeholder before any of its spellings with separators is met.
+func (r *redactor) learnDeviceID(id string) {
+	key := strings.ToLower(strings.TrimSpace(id))
+	if len(key) != 12 || strings.Trim(key, "0123456789abcdef") != "" {
+		return
+	}
+
+	r.macPlaceholderFor(key)
+}
+
+// bareMACs matches, without separators, every MAC the redactor has met: a MAC written as
+// twelve hex digits (a device id, a BlueZ or sysfs name) is the same address.
+func (r *redactor) bareMACs() *regexp.Regexp {
+	r.macMu.Lock()
+	defer r.macMu.Unlock()
+
+	if len(r.macs) == 0 {
+		return nil
+	}
+
+	keys := make([]string, 0, len(r.macs))
+	for k := range r.macs {
+		keys = append(keys, k)
+	}
+
+	slices.Sort(keys)
+
+	return regexp.MustCompile(`(?i)\b(?:` + strings.Join(keys, "|") + `)\b`)
+}
+
+// bareMACPlaceholder is a bare MAC's placeholder, in the case it was written in.
+func (r *redactor) bareMACPlaceholder(bare string) string {
+	out := r.macPlaceholderFor(strings.ToLower(bare))
+	if bare != strings.ToLower(bare) {
+		return strings.ToUpper(out)
+	}
+
+	return out
 }
 
 func (r *redactor) replaceLiterals(text string) string {

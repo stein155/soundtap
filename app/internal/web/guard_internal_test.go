@@ -130,6 +130,61 @@ func TestGuardBlocksRebindingAndCSRF(t *testing.T) {
 	}
 }
 
+// A GET that waits for the press is refused from another site, directly and through the
+// device proxy: an image tag on any page would otherwise take the press lane and supersede
+// the owner's waiting request. curl, a typed address and the speaker's own page still get
+// through, and an ordinary GET from another site is no business of the guard's.
+func TestGuardRefusesCrossSitePressGETs(t *testing.T) {
+	t.Parallel()
+
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	handler := new(Server).Guard(ok)
+
+	get := func(method, target string, headers ...string) int {
+		r := httptest.NewRequestWithContext(t.Context(), method, "http://x"+target, http.NoBody)
+		r.Host = "192.168.1.42"
+
+		for i := 0; i+1 < len(headers); i += 2 {
+			r.Header.Set(headers[i], headers[i+1])
+		}
+
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+
+		return w.Code
+	}
+
+	for _, target := range []string{"/api/debug", "/api/debug?download=1", "/api/devices/abc123/api/debug"} {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			for _, refused := range [][]string{
+				{"Sec-Fetch-Site", "cross-site"},
+				{"Sec-Fetch-Site", "same-site"},
+				{"Origin", "http://evil.example", "Sec-Fetch-Site", "cross-site"},
+				{"Origin", "http://192.168.1.43"},
+			} {
+				if code := get(method, target, refused...); code != http.StatusForbidden {
+					t.Errorf("%s %s with %v = %d, want 403", method, target, refused, code)
+				}
+			}
+
+			for _, allowed := range [][]string{
+				nil,                               // curl
+				{"Sec-Fetch-Site", "none"},        // a typed address or a bookmark
+				{"Sec-Fetch-Site", "same-origin"}, // the speaker's own page
+				{"Origin", "http://192.168.1.42:8080", "Sec-Fetch-Site", "same-site"}, // its page on another port
+			} {
+				if code := get(method, target, allowed...); code != http.StatusOK {
+					t.Errorf("%s %s with %v = %d, want 200", method, target, allowed, code)
+				}
+			}
+		}
+	}
+
+	if code := get(http.MethodGet, "/api/now_playing", "Sec-Fetch-Site", "cross-site"); code != http.StatusOK {
+		t.Errorf("cross-site GET of an open route = %d, want 200", code)
+	}
+}
+
 func TestSameSpeakerOrigin(t *testing.T) {
 	t.Parallel()
 

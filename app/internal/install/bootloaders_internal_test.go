@@ -5,6 +5,7 @@ package install
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -512,6 +513,222 @@ func TestUBootThatFitsOnlyOneHalfWritesNothing(t *testing.T) {
 	err = WriteBootloaders(run, read, mlo, uboot, true, nil)
 	if err == nil {
 		t.Fatal("a U-Boot with no room in the primary half was accepted")
+	}
+
+	if len(cmds) != 0 {
+		t.Errorf("ran %v before refusing", cmds)
+	}
+}
+
+// badSPLBoard is a board whose SPL partitions in bad are one bad erase block each: nanddump
+// --bb=skipbad reads nothing from them and every erase or write of them fails, as on the
+// speaker. It records the copies written, in order, and the commands that touched a bad one.
+type badSPLBoard struct {
+	slots   map[nandSlot][]byte
+	bad     map[int]bool
+	written []string
+	touched []string
+}
+
+func (b *badSPLBoard) hooks(t *testing.T) {
+	t.Helper()
+
+	oldCount, oldBad := mtdBadBlocks, mtdBlockBad
+
+	t.Cleanup(func() { mtdBadBlocks, mtdBlockBad = oldCount, oldBad })
+
+	mtdBadBlocks = func(mtd int) (int, error) {
+		if b.bad[mtd] {
+			return 1, nil
+		}
+
+		return 0, nil
+	}
+	mtdBlockBad = func(dev string, off int) (bool, error) {
+		return off == 0 && b.bad[deviceSlot(t, dev, 0).mtd] && deviceSlot(t, dev, 0).mtd < ubootMTD, nil
+	}
+}
+
+func (b *badSPLBoard) run(t *testing.T) func(io.Reader, string, ...string) error {
+	t.Helper()
+
+	return func(_ io.Reader, name string, args ...string) error {
+		var (
+			dev string
+			off int
+		)
+
+		switch name {
+		case "flash_erase":
+			dev = args[0]
+			off, _ = strconv.Atoi(args[1])
+		case "nandwrite":
+			dev = args[len(args)-2]
+		case "dd":
+			dev, off = strings.TrimPrefix(args[1], "of="), ddArg(args, "seek")*nandBlock
+		default:
+			return nil
+		}
+
+		slot := deviceSlot(t, dev, off)
+		if b.bad[slot.mtd] && slot.mtd < ubootMTD {
+			b.touched = append(b.touched, name+" "+dev)
+
+			return io.ErrShortWrite // nandwrite: no good block left in the partition
+		}
+
+		if name == "flash_erase" {
+			b.slots[slot] = nil
+
+			return nil
+		}
+
+		src := args[len(args)-1]
+		if name == "dd" { // one dd is the whole of these small images, in their copy's half
+			src = strings.TrimPrefix(args[0], "if=")
+			slot = nandSlot{ubootMTD, SecondUBootOffset}
+
+			if off < SecondUBootOffset {
+				slot = nandSlot{ubootMTD, 0}
+			}
+		}
+
+		image, err := os.ReadFile(src)
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", src, err)
+		}
+
+		b.slots[slot] = bytes.TrimRight(image, "\xff") // dd's padding
+		b.written = append(b.written, bootSlot{slot.mtd, slot.offset, ""}.String())
+
+		return nil
+	}
+}
+
+func (b *badSPLBoard) read(t *testing.T) func(string, ...string) ([]byte, error) {
+	t.Helper()
+
+	return func(_ string, args ...string) ([]byte, error) {
+		s := deviceSlot(t, args[len(args)-1], offsetFlag(args))
+		if b.bad[s.mtd] && s.mtd < ubootMTD {
+			return nil, nil // --bb=skipbad: the partition's one block is skipped
+		}
+
+		return b.slots[s], nil
+	}
+}
+
+// An SPL copy whose block is bad can never hold an image; the ROM skips it. It is neither
+// named as changing nor written, so the install goes through in ADR 0009's order around it,
+// in both chains' orders, and leaves the good copies holding the new SPL.
+//
+//nolint:paralleltest // it replaces the bad block hooks.
+func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
+	dir := t.TempDir()
+	mlo, uboot := filepath.Join(dir, "MLO"), filepath.Join(dir, "u-boot.img")
+	newSPL, newBoot := []byte("new-spl-bytes"), []byte("new-uboot-bytes")
+
+	for path, image := range map[string][]byte{mlo: newSPL, uboot: newBoot} {
+		err := os.WriteFile(path, image, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, test := range []struct {
+		name    string
+		bad     []int
+		ours    bool
+		written []string
+	}{
+		{"backup mtd2 bad", []int{2}, true, []string{"mtd4+0x100000", "mtd1", "mtd3", "mtd0", "mtd4"}},
+		{"mtd0 bad", []int{0}, true, []string{"mtd4+0x100000", "mtd1", "mtd2", "mtd3", "mtd4"}},
+		{"three of four bad", []int{0, 1, 3}, true, []string{"mtd4+0x100000", "mtd2", "mtd4"}},
+		{"stock order, mtd3 bad", []int{3}, false, []string{"mtd4", "mtd1", "mtd2", "mtd0", "mtd4+0x100000"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			board := &badSPLBoard{slots: map[nandSlot][]byte{}, bad: map[int]bool{}, written: nil, touched: nil}
+			for _, mtd := range test.bad {
+				board.bad[mtd] = true
+			}
+
+			board.hooks(t)
+
+			changing, err := BootloadersChanging(board.read(t), mlo, uboot)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for _, mtd := range test.bad {
+				if slices.Contains(changing, fmt.Sprintf("mtd%d", mtd)) {
+					t.Errorf("changing %v names the bad copy mtd%d", changing, mtd)
+				}
+			}
+
+			err = WriteBootloaders(board.run(t), board.read(t), mlo, uboot, test.ours, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if len(board.touched) > 0 {
+				t.Errorf("touched the bad copies: %v", board.touched)
+			}
+
+			if !slices.Equal(board.written, test.written) {
+				t.Errorf("wrote %v, want %v", board.written, test.written)
+			}
+
+			for mtd := range ubootMTD {
+				if !board.bad[mtd] && !bytes.Equal(board.slots[nandSlot{mtd, 0}], newSPL) {
+					t.Errorf("good copy mtd%d does not hold the new SPL: %q", mtd, board.slots[nandSlot{mtd, 0}])
+				}
+			}
+
+			// The same board again: the chain is in place, nothing changes and nothing runs.
+			changing, err = BootloadersChanging(board.read(t), mlo, uboot)
+			if err != nil || len(changing) != 0 {
+				t.Errorf("second install: changing %v, err %v; want nothing", changing, err)
+			}
+		})
+	}
+}
+
+// With every SPL copy on a bad block the ROM has nothing to boot: refused before anything
+// is written, the spare U-Boot included.
+//
+//nolint:paralleltest // it replaces the bad block hooks.
+func TestEverySPLCopyBadWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	mlo, uboot := filepath.Join(dir, "MLO"), filepath.Join(dir, "u-boot.img")
+
+	for path, image := range map[string][]byte{mlo: []byte("spl"), uboot: []byte("uboot")} {
+		err := os.WriteFile(path, image, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	board := &badSPLBoard{
+		slots: map[nandSlot][]byte{}, bad: map[int]bool{0: true, 1: true, 2: true, 3: true}, written: nil, touched: nil,
+	}
+	board.hooks(t)
+
+	var cmds []string
+
+	run := func(_ io.Reader, name string, args ...string) error {
+		cmds = append(cmds, name+" "+strings.Join(args, " "))
+
+		return nil
+	}
+
+	_, err := BootloadersChanging(board.read(t), mlo, uboot)
+	if !errors.Is(err, errNoGoodSPLCopy) {
+		t.Errorf("BootloadersChanging: err %v, want %v", err, errNoGoodSPLCopy)
+	}
+
+	err = WriteBootloaders(run, board.read(t), mlo, uboot, true, nil)
+	if !errors.Is(err, errNoGoodSPLCopy) {
+		t.Errorf("WriteBootloaders: err %v, want %v", err, errNoGoodSPLCopy)
 	}
 
 	if len(cmds) != 0 {

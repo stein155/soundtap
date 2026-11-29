@@ -479,6 +479,7 @@ const tr: Messages = {
   errUnsupported: 'bu hoparlör bunu yapamaz',
   errUnavailable: 'şu anda hoparlörde kullanılamıyor',
   errClockNotSet: 'hoparlörün saati henüz ayarlanmadı',
+  errBootUnconfirmed: 'hoparlör son güncellemeyi hâlâ denetliyor',
   errStorageFull: 'hoparlörün depolama alanı dolu',
   crashTitle: 'Bir şeyler ters gitti',
   crashHint: 'Bu sayfada bir sorun oluştu. Yeniden denemek için sayfayı yeniden yükleyin.',

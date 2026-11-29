@@ -15,8 +15,9 @@
 # person for: cutting the power is not something the speaker can be asked to do. For every
 # boot it prints one line: seconds until the API answers from the new boot, until the boot
 # confirm, the slot, how the boot before it ended (boot.previous in /api/health:
-# reboot, power loss, a watchdog reset...) and U-Boot's boot count it started with
-# (boot.ubootCount: 1 unless an earlier start hung or was cut before its confirm).
+# reboot, power loss, a watchdog reset...), U-Boot's boot count it started with
+# (boot.ubootCount: 1 unless an earlier start hung or was cut before its confirm) and what
+# reset the SoC before it (boot.resetCause: wdt1 means a start the watchdog reset).
 #
 # On a production image each install and reboot waits for a key held on the speaker, so a
 # person stays with it; on an alpha image (root SSH) the one-time token stands in and the
@@ -34,7 +35,7 @@ measure() {
 	up=$(hil_since "$1")
 	hil_wait_confirmed
 	# shellcheck disable=SC2312 # hil_since only prints the elapsed seconds
-	echo "up ${up}s confirmed $(hil_since "$1")s ${boot_slot} previous=${boot_previous:-unknown} count=${boot_count:-unknown}"
+	echo "up ${up}s confirmed $(hil_since "$1")s ${boot_slot} previous=${boot_previous:-unknown} count=${boot_count:-unknown} reset=${boot_reset:-unknown}"
 }
 
 n=1

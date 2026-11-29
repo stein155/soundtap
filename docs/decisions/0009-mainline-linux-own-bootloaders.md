@@ -37,6 +37,20 @@ same shape: SoundTap's own SPL, U-Boot, kernel and rootfs, and no Bose boot code
   ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). The board code sets the model (`rt_v`,
   `rt_m`), so the default recipe loads that model's device tree and kernel; the model choice lives
   in C rather than in `bootcmd`, which keeps the default environment small.
+- U-Boot never waits at its console. That console is UART0 (`CONFIG_CONS_INDEX=1`), and on no
+  model is anyone at the other end: it is the ST300's soundbar processor link
+  ([ADR 0109](0109-st300-soundbar-processor-link.md)), the SoundTouch adapter's host link, the
+  infrared receiver's line on the ST10 and ST20, and the WLA brings no serial port out. With
+  `bootdelay` at 0 or more one byte there stops autoboot at a prompt; U-Boot leaves the SPL's
+  watchdog running, so 120 s later the board resets and U-Boot counts a failed boot. So every
+  install writes `bootdelay=-2`, which boots without reading the console, into the environment
+  on every model: soundtapd with the slot recipes, the installer on stock firmware with the
+  rollback entries. That is an environment entry, written to `mtd5` and its redundant copy like
+  every install's selection; the U-Boot binary, and so the `mtd0`-`mtd4` write set, is
+  unchanged. Its built-in default stays `CONFIG_BOOTDELAY=0`, which an environment rebuilt
+  without the entry falls back to, and its board code still sets -2 at run time on the ST300,
+  the Lifestyle 650 and the adapter. The way back to Bose puts Bose's `bootdelay=1` back, through
+  the Updates page and on the USB stick.
 - The installer and soundtapd treat every model alike: the same slot selection, recipes, boot
   confirmation and way back to stock (a stock package through `/api/firmware`, or on a stick).
 - SoundTap's U-Boot carries the owner's recovery, a USB stick at power-on
@@ -63,11 +77,56 @@ alone every slot that already holds its bytes. The module first checks that the 
 (Bose's, in the first copy) ends before the spare's blocks, counted past bad blocks from its uImage
 header, and refuses the boot chain otherwise, or when the first copy holds no uImage. Each U-Boot
 copy is written only into its own half of `NAND.U-Boot`: one that bad blocks leave no room for
-fails at the end of its half and never reaches the other copy's blocks.
+fails at the end of its half and never reaches the other copy's blocks. An SPL partition is one
+erase block, so an SPL copy whose block is marked bad can hold nothing: the ROM skips it and
+tries the next copy, and soundtapd skips it too, neither counting it as changing nor writing it,
+keeping the order of the rest. A board on which every SPL copy is bad is refused before anything
+is written.
 
 The way back to stock writes in its own order: the first U-Boot copy first, while SoundTap's SPL and
 spare still stand behind it, then Bose's SPL (backups before mtd0), and the spare last, which
 Bose's chain never reads. No step of either route runs SoundTap's SPL with Bose's U-Boot.
+
+### The way back to Bose through `/api/firmware`
+
+`POST /api/firmware` with Bose's file, the stock confirmation and the press writes in the USB
+stick's order (`rt_bose_finish`, [ADR 0130](0130-usb-stick-recovery.md); `installStock` in
+`app/internal/web/firmware/firmware_wayback.go`). Before step 1 the package has been read whole
+and checked: every CRC, the module screen (only Bose's modules) and its SHA-256 logged. Its
+rootfs is then in the slot that is not running, whose kernel partition was erased first, and the
+environment selects the running slot (`HoldRunningSlot`).
+
+1. Bose's SPL and U-Boot checked against this board, and which copies differ.
+2. Bose's kernel into the slot's kernel partition, read back.
+3. SoundTap's slot recipes in the environment. Our U-Boot boots Bose's slot through
+   `slot_boot`'s `stock_args` arm (the kernel from the kernel partition, `fixsig`, the device
+   tree from the slot's `/boot`); Bose's U-Boot runs these recipes too.
+4. The slot selected, without SoundTap's markers and without a fallback.
+5. The environment into the single 8 KiB copy and the redundant copy erased (`UseLegacyEnv`,
+   [ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). From here to the restart every environment
+   write keeps that copy, whatever our U-Boot's command line says.
+6. Bose's SPL and U-Boot where they differ, in the way-back order above, each read back.
+7. Bose's slot recipes (`InstallStockRecipes`); an environment without Bose's own entries keeps
+   ours, as the stick's `rt_stock_env` does. No install runs again before the restart.
+
+Steps 5 and 7 run for every Bose package, also when the chain on NAND is Bose's already: the
+U-Boot the board starts next is Bose's either way.
+
+| Power cut | What boots |
+| --- | --- |
+| before step 4's save | SoundTap's running slot on our chain: the environment selects it, and a cut during a save of step 3 or 4 leaves the redundant copy before it |
+| after step 4, before or during 5 | Bose's slot on our U-Boot, through `stock_args`: a cut during 5 between the erase and the write of the 8 KiB copy leaves the redundant copy, which holds the same entries |
+| after step 5, before 6 | Bose's slot on our U-Boot, from the 8 KiB copy (`CONFIG_ENV_REDUNDANT_UPGRADE`) |
+| during step 6: the first U-Boot copy or SPL backups 1-3 | Bose's slot: SoundTap's SPL in `mtd0` boots SoundTap's spare U-Boot, never Bose's first copy |
+| during step 6: `NAND.SPL` (`mtd0`) or the spare | Bose's slot: the ROM moves on to backup 1, Bose's SPL, which boots Bose's first U-Boot copy with SoundTap's recipes |
+| during step 7 | Bose's U-Boot on its built-in environment while the one block of the 8 KiB copy is erased and rewritten, the window the stick has too; any other moment, Bose's slot |
+| after step 7 | Bose's slot on Bose's chain with Bose's recipes |
+
+A failure, rather than a cut, from step 5 on leaves Bose's slot selected under the chain on
+NAND; the owner sends Bose's file again in the same boot, which holds the running slot first and
+writes in Bose's format (soundtapd keeps that fact in `/run/soundtap/way-back` across its own
+restart). `app/internal/web/firmware/firmware_wayback_internal_test.go` cuts the power before
+every NAND command of the way back and boots the fake board that is left.
 
 ### Repairing a damaged boot chain over ROM USB
 
@@ -119,7 +178,8 @@ cycle, and on the ST20 a busy-pad hold, per range); a generic RAM U-Boot that so
 - Hardware proof is in [`docs/hardware/hardware-test.md`](../hardware/hardware-test.md): the per-model ROM-USB
   restore rows are open; the ST300's ROM was seen on USB (an `AM335x` device, 2026-11-28), its
   restore not. The SPL telling
-  the two U-Boots apart, and a first install from stock interrupted between SoundTap's SPL and the first
+  the two U-Boots apart, autoboot with `bootdelay=-2` riding out input on UART0 (the ST10, ST20
+  and WLA rows), and a first install from stock interrupted between SoundTap's SPL and the first
   copy, have no hardware run.
 
 ## Code
@@ -130,9 +190,17 @@ cycle, and on the ST20 a busy-pad hold, per range); a generic RAM U-Boot that so
   and USB first); `os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch`: the spare and its
   CRC check.
 - `app/internal/install/bootloaders.go`: `SecondUBootOffset`, `maxUBootSize`, `bootSlots`,
-  `stockBootSlots`, `install.WriteBootloaders`.
-- `os/installer/module/installer.c`: the module's boot-chain order.
+  `stockBootSlots`, `withoutLostSPLs`, `install.WriteBootloaders`.
+- `os/installer/module/installer.c`: the module's boot-chain order and its `bootdelay=-2`.
+- `app/internal/web/firmware/firmware_wayback.go`: `installStock`, the way back's order through
+  `/api/firmware`, and the environment format it keeps for the rest of the boot;
+  `app/internal/flash/recipes.go`: `InstallStockRecipes`, and `noConsoleWait`, written by
+  `InstallMainlineRecipes` and put back to Bose's 1 by `InstallStockRecipes`.
 - `tools/recovery/rom-usb-restore.py` and `tools/recovery/nand-backup-ssh.sh`: the ROM-USB repair.
 - `os/tests/boot/test_spl_second_uboot.py` (the SPL's choice on the host),
-  `app/internal/install/bootloaders_internal_test.go` (every cut during soundtapd's order) and
-  `os/tests/installer/test_wla_installer_offline.py` (every cut in the module's order).
+  `app/internal/install/bootloaders_internal_test.go` (every cut during soundtapd's order, an SPL
+  copy on a bad block skipped),
+  `app/internal/web/firmware/firmware_wayback_internal_test.go` (every cut of the way back through
+  `/api/firmware`), `os/tests/installer/test_wla_installer_offline.py` (every cut in the module's
+  order, and `bootdelay=-2` on every model) and `app/internal/flash/install_guard_internal_test.go`
+  (the same for soundtapd, and Bose's 1 back on the way back).

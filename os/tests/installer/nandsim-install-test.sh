@@ -417,13 +417,10 @@ scenario() {
   # Unconfirmed: U-Boot keeps the count in the environment too, which a power cut does not
   # clear, until soundtapd's boot confirm takes upgrade_available out again.
   [ "$(eget upgrade_available)" = 1 ] || fail "upgrade_available is '$(eget upgrade_available)', want 1"
-  want="altbootcmd bootcmd bootlimit upgrade_available $TARGS"
-  # The ST300's U-Boot console is the soundbar processor's link, so autoboot must not wait
-  # for a key there (flash.InstallMainlineRecipes).
-  if [ "$VARIANT" = ginger ]; then
-    [ "$(eget bootdelay)" = -2 ] || fail "bootdelay is '$(eget bootdelay)', want -2"
-    want="$want bootdelay"
-  fi
+  # Our U-Boot's console is UART0, where nobody is on any model, so autoboot never waits
+  # for a key there (flash.InstallMainlineRecipes, noConsoleWait): the factory 1 becomes -2.
+  [ "$(eget bootdelay)" = -2 ] || fail "bootdelay is '$(eget bootdelay)', want -2"
+  want="altbootcmd bootcmd bootlimit upgrade_available bootdelay $TARGS"
   penv >/tmp/env.after
   # Entries that exist on one side only or differ: what appears once in the merged list.
   changed=$({ sort /tmp/env.base; sort /tmp/env.after; } | sort | uniq -u | sed 's/=.*//' | sort -u | tr '\n' ' ' | sed 's/ $//')

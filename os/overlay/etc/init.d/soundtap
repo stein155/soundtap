@@ -115,6 +115,26 @@ fi
 echo "${mode}" >"${SYS_DIR}/kernel/reboot/mode" 2>/dev/null || true  # a kernel without reboot mode
 }
 
+# What reset the SoC before this boot: the AM335x's PRM_RSTST (0x44E00F08; bit 0 cold,
+# 1 warm software, 4 WDT1, 5 external warm, 9 ICEPick). Its bits stay set through warm
+# resets until software writes 1 to them, and nothing in our SPL, U-Boot or kernel writes
+# the register (ADR 0052). Kept for /api/health (boot.resetCause) and this
+# boot's log, then cleared, so the next boot reads only what happened after this point: a
+# start that hung in SPL, U-Boot or early Linux and that WDT1 reset shows as wdt1 beside the
+# reset that began it.
+record_reset_cause() {
+rstst=$(devmem 0x44e00f08 32 2>/dev/null) || return 0  # a build without devmem keeps nothing
+case "${rstst}" in
+0x*[!0-9A-Fa-f]*|0x) return 0 ;;
+0x*) ;;
+*) return 0 ;;
+esac
+log "reset status: PRM_RSTST ${rstst}"
+printf '%s\n' "${rstst}" >"${RUN_DIR}/reset-status" || log "WARNING: reset status not kept for /api/health"
+[ $((rstst)) -eq 0 ] || devmem 0x44e00f08 32 "${rstst}" >/dev/null 2>&1 \
+	|| log "WARNING: reset status not cleared; the next boot reads this one's too"
+}
+
 # --- filesystems + busybox applets --------------------------------------------
 # Mount /dev before using /dev/null: the static UBIFS cannot contain device nodes.
 mount_filesystems() {
@@ -1589,6 +1609,7 @@ main() {
 	mount_filesystems
 	start_logging
 	detect_kernel
+	record_reset_cause
 	read_boot_watchdog
 	unconfirmed_boot_guard
 	start_boot_watchdog

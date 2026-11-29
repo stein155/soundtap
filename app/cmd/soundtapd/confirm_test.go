@@ -739,20 +739,21 @@ func TestConfirmPrompt(t *testing.T) {
 	t.Parallel()
 
 	for what, want := range map[string]string{
-		"POST /api/factory-reset":   "Reset?",
-		"POST /api/restore":         "Restore?",
-		"POST /api/reboot":          "Restart?",
-		"POST /api/wifi":            "Change Wi-Fi?",
-		"POST /api/setup":           "Setup mode?",
-		"POST /api/bluetooth/clear": "Unpair?",
-		"POST /api/firmware":        "Install?",
-		"POST /api/core-update":     "Install?",
-		"POST /api/soundtapd":       "Install?",
-		"DELETE /api/soundtapd":     "Install?",
-		"POST /api/update":          "Install?",
-		"GET /api/debug":            "Share logs?",
-		"GET /api/debug/pprof/heap": "Share logs?",
-		"POST /api/something-new":   "Continue?",
+		"POST /api/factory-reset":       "Reset?",
+		"POST /api/restore":             "Restore?",
+		"POST /api/reboot":              "Restart?",
+		"POST /api/wifi":                "Change Wi-Fi?",
+		"POST /api/setup":               "Setup mode?",
+		"POST /api/bluetooth/clear":     "Unpair?",
+		"POST /api/firmware":            "Install?",
+		"POST /api/core-update":         "Install?",
+		"POST /api/soundtapd":           "Install?",
+		"DELETE /api/soundtapd":         "Install?",
+		"POST /api/update":              "Install?",
+		"GET /api/debug":                "Share logs?",
+		"GET /api/debug/pprof/heap":     "Share logs?",
+		"POST /api/crash-report/enable": "Share logs?",
+		"POST /api/something-new":       "Continue?",
 	} {
 		if got := confirmPrompt(what); got != want {
 			t.Errorf("%s: %q, want %q", what, got, want)

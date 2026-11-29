@@ -449,6 +449,7 @@ const zhHant: Messages = {
   errUnsupported: '這台揚聲器無法執行此操作',
   errUnavailable: '揚聲器上暫時無法使用',
   errClockNotSet: '揚聲器的時鐘尚未校準',
+  errBootUnconfirmed: '揚聲器仍在檢查上次更新',
   errStorageFull: '揚聲器儲存空間已滿',
   crashTitle: '發生問題',
   crashHint: '此頁面發生問題。請重新載入後再試一次。',

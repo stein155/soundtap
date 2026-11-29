@@ -91,6 +91,12 @@ type Handler struct {
 	// restartDelay lets an install's answer reach the browser before the speaker goes
 	// away; 0 is defaultRestartDelay, and tests set a nanosecond so they need not wait.
 	restartDelay time.Duration
+
+	// wayBackState is how far the way back to Bose got in this process (a wayBack), and
+	// wayBackPath the marker on /run that keeps it for the rest of the boot. EnableInstall
+	// sets it; empty (tests that wire a fake plan) keeps it in this process only.
+	wayBackState atomic.Int32
+	wayBackPath  string
 }
 
 // RootRun runs one flash command (flash.Command's shape) elsewhere, passing lock, the
@@ -127,6 +133,8 @@ func New(log *slog.Logger, homeDir string) *Handler {
 		osVersionFile:      "",
 		codecMarker:        "",
 		restartDelay:       0,
+		wayBackState:       atomic.Int32{},
+		wayBackPath:        "",
 	}
 }
 
@@ -143,8 +151,15 @@ func (s *Handler) Register(mux Mux) {
 	mux.HandleFunc("POST /api/reboot", s.reboot)
 }
 
-// EnableInstall lets POST /api/firmware?install=1 write NAND with plan.
-func (s *Handler) EnableInstall(plan func() (flash.Target, error)) { s.flashPlan = plan }
+// EnableInstall lets POST /api/firmware?install=1 write NAND with plan. The way back to Bose
+// then keeps what it did to the environment for the rest of the boot in
+// defaultWayBackMarker, which a restarted soundtapd reads.
+func (s *Handler) EnableInstall(plan func() (flash.Target, error)) {
+	s.flashPlan = plan
+	if s.wayBackPath == "" {
+		s.wayBackPath = defaultWayBackMarker
+	}
+}
 
 // SetReboot wires POST /api/reboot.
 func (s *Handler) SetReboot(fn func() error) { s.rebootFn = fn }

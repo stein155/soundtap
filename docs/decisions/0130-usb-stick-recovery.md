@@ -75,6 +75,12 @@ recovery at `EVT_LAST_STAGE_INIT`:
   5. Bose's own recipes in that environment, as `/api/firmware`'s way back writes them, then a
      reset into Bose's chain.
 
+  `/api/firmware`'s way back writes in the same order
+  ([ADR 0009](0009-mainline-linux-own-bootloaders.md#the-way-back-to-bose-through-apifirmware)),
+  with one save of the selection and without the stick's rollback state: Bose's software confirms
+  no boot, so a fallback armed under our U-Boot would return to SoundTap after four starts of
+  Bose's.
+
   A power cut before step 2 boots the old slot; after it, every state boots the new one except a
   cut while step 5 rewrites the environment's one block, which leaves Bose's U-Boot on its
   built-in environment, as on `/api/firmware`. The ST20's BCO is left alone: stock's own software

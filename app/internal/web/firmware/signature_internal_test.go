@@ -227,7 +227,8 @@ func TestSoundTapdUploadOlderNeedsDowngrade(t *testing.T) {
 
 // A statement that verifies but names another file's digest is found out only once the
 // whole package went by, after its root filesystem was written. That filesystem carries a
-// kernel and would boot under a lost environment's built-in bootcmd, so it is erased.
+// kernel and would boot under a lost environment's built-in bootcmd, so it is erased; and
+// it is not the one the signature names, so it is never attached or mounted to be read back.
 func TestCoreThatMissesItsDigestLeavesNoRootfs(t *testing.T) {
 	t.Parallel()
 
@@ -269,6 +270,12 @@ func TestCoreThatMissesItsDigestLeavesNoRootfs(t *testing.T) {
 
 	if formatted < 0 || erased < formatted {
 		t.Errorf("PING's root filesystem written at %d, erased at %d: %q", formatted, erased, nand.cmds)
+	}
+
+	for _, cmd := range nand.cmds {
+		if strings.HasPrefix(cmd, "ubiattach") || strings.HasPrefix(cmd, "mount") {
+			t.Errorf("the root filesystem the signature does not name was read back: %s", cmd)
+		}
 	}
 }
 

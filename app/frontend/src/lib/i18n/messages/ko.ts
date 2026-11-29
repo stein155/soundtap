@@ -472,6 +472,7 @@ const ko: Messages = {
   errUnsupported: '이 스피커에서는 할 수 없습니다',
   errUnavailable: '지금은 스피커에서 사용할 수 없습니다',
   errClockNotSet: '스피커 시계가 아직 설정되지 않았습니다',
+  errBootUnconfirmed: '스피커가 아직 마지막 업데이트를 확인하고 있습니다',
   errStorageFull: '스피커의 저장 공간이 가득 찼습니다',
   crashTitle: '문제가 발생했습니다',
   crashHint: '이 페이지에 문제가 발생했습니다. 새로 고침하여 다시 시도하십시오.',

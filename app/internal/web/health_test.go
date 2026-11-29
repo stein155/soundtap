@@ -387,3 +387,64 @@ func TestHealthReportsUBootCount(t *testing.T) {
 		}
 	}
 }
+
+// PRM_RSTST, as init keeps it in /run/soundtap/reset-status, is boot.resetCause: its bits by
+// name, in a fixed order. Without the file, or with one that is not a 32-bit value, it is absent.
+//
+//nolint:paralleltest // it points the package-level system root elsewhere
+func TestHealthReportsResetCause(t *testing.T) {
+	root := t.TempDir()
+	t.Cleanup(web.SetSystemRootForTest(root))
+	srv, _, _ := newServerSrv(t)
+	srv.UncachedHealthForTest()
+	handler := srv.Handler()
+
+	var none struct {
+		Boot map[string]any `json:"boot"`
+	}
+
+	decodeBody(t, do(t, handler, "GET", "/api/health", ""), &none)
+
+	if v, ok := none.Boot["resetCause"]; ok {
+		t.Fatalf("resetCause = %v without a status", v)
+	}
+
+	dir := filepath.Join(root, "run", "soundtap")
+
+	err := os.MkdirAll(dir, 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, step := range []struct {
+		file string
+		want any
+	}{
+		{"0x00000001\n", "cold"},
+		{"0x00000002\n", "warm-sw"},
+		{"0x00000011\n", "cold,wdt1"},
+		{"0x00000010\n", "wdt1"},
+		{"0x00000020\n", "external"},
+		{"0x00000200\n", "icepick"},
+		{"0x00000233\n", "cold,warm-sw,wdt1,external,icepick"},
+		{"0x00000804\n", "other"},
+		{"0x00000000\n", nil},
+		{"0x100000000\n", nil},
+		{"garbage\n", nil},
+	} {
+		err := os.WriteFile(filepath.Join(dir, "reset-status"), []byte(step.file), 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var got struct {
+			Boot map[string]any `json:"boot"`
+		}
+
+		decodeBody(t, do(t, handler, "GET", "/api/health", ""), &got)
+
+		if got.Boot["resetCause"] != step.want {
+			t.Errorf("%q: resetCause = %v, want %v", step.file, got.Boot["resetCause"], step.want)
+		}
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -178,6 +179,34 @@ func TestFailedResolveCachesNothing(t *testing.T) {
 
 	if walk.loc != "" || len(walk.urls) != 0 || walk.i != 0 {
 		t.Fatalf("failed resolve left state behind: %+v", walk)
+	}
+}
+
+// A closed cache (a factory reset) writes no file, so a station resolved afterwards cannot
+// bring back the lists the reset removed.
+func TestClosedCacheWritesNothing(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "tunein-streams.json")
+	cache := newCache()
+	cache.Load(path)
+	cache.put("/stations/s1", []string{"http://a.example/live.mp3"})
+	_ = cache.Close()
+
+	err := os.Remove(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cache.put("/stations/s2", []string{"http://b.example/live.mp3"})
+
+	_, err = os.Stat(path)
+	if !os.IsNotExist(err) {
+		t.Fatalf("a closed cache wrote %s: %v", path, err)
+	}
+
+	if len(cache.All()) != 1 {
+		t.Fatalf("a closed cache kept %v, want only the list resolved after it closed", cache.All())
 	}
 }
 

@@ -1,6 +1,6 @@
 # 0066. Production hardening: read-only root, inbound filter, unprivileged daemons, bounded logs
 
-Status: accepted — 2026-10-21
+Status: accepted — 2026-10-21, revised 2026-11-28
 
 ## Context
 
@@ -44,11 +44,16 @@ state in `GET /api/health` and the subnets below in the support bundle.
 
 The own subnets are the set `lan_nets`, kept by `/opt/soundtap/lan-allow.sh`: every way an
 interface gets an address (the DHCP hook, the setup access point, the ST20's static `eth0`) adds
-its subnet and removes it again. For IPv6 they are the set `lan_nets6`, interface and prefix
-together (`fe80::/10` and each SLAAC prefix of `eth0`, `wlan0` and `wlan1`), which soundtapd keeps
-(`internal/lanfilter`), since the kernel configures those addresses without a hook. Snapcast
-followers are `snap_followers` and `snap_followers6`. The one fixed exception is the ST20 BCO bootloader's TFTP
-replies from 192.168.1.100, on a link soundtapd addresses itself during a BCO flash. The kernel
+its subnet and removes it again, and refuses one wider than /8, which no LAN is. For IPv6 they are the set `lan_nets6`, interface and prefix
+together (`fe80::/10` and each SLAAC prefix of `eth0`, `wlan0` and `wlan1`, none wider than /48),
+which soundtapd keeps (`internal/lanfilter`), since the kernel configures those addresses without
+a hook. Snapcast followers are `snap_followers` and `snap_followers6`, and port 1704 wants a
+follower in both sets: soundtapd adds only a LAN address (private, link-local or on one of the
+speaker's own prefixes), and for an invite only once the invited speaker has answered, at the
+addresses its name resolved to when every one of them was a LAN peer's. The one fixed exception
+is the ST20 BCO bootloader's TFTP replies from 192.168.1.100, accepted only on the link a BCO
+flash names `bcoboot0` and addresses itself; when that rename fails the replies are dropped and
+the flash goes on over XMODEM. The kernel
 builds nf_tables, its inet family and connection tracking in, because the image loads no
 modules; without a ruleset no hook is registered.
 
@@ -112,7 +117,7 @@ What soundtapd did as root, and where it went:
 | (b) capabilities soundtapd keeps | `CAP_NET_BIND_SERVICE` | :80 |
 | | `CAP_NET_ADMIN`, `CAP_NET_RAW`, `CAP_NET_BIND_SERVICE` | raised for its network tools only (`childproc.NetTool`): ip, iw, ifconfig, wpa_supplicant, hostapd, udhcpc, udhcpd, dnsd, nft, ping, `lan-allow.sh`; nqptp keeps `CAP_NET_BIND_SERVICE` as before |
 | | `CAP_SETUID`, `CAP_SETGID`, `CAP_KILL` | starting the media daemons and ffmpeg as their users (`childproc.RunAs`) and stopping them |
-| (c) root, through soundtap-root | NAND erase and writes, ubiformat, the written slot's attach and read-only mount, `fw_setenv`, reboot, U-Boot's boot count in RTC SCRATCH2 (`/dev/mem`), the BCO's supply switch (`/dev/mem`), `sethostname`, exporting a GPIO line, `init.d/soundtap sync-clock` (the clock and `/mnt/nv/soundtap-clock`), `bt-ctl.sh` (BlueZ's pairing files), removing and recreating Spotify's and BlueZ's state in a factory reset | the requests below |
+| (c) root, through soundtap-root | NAND erase and writes, ubiformat, the written slot's attach and read-only mount, `fw_setenv`, reboot, U-Boot's boot count in RTC SCRATCH2 (`/dev/mem`), the BCO's supply switch (`/dev/mem`), `sethostname`, exporting a GPIO line, `init.d/soundtap sync-clock` (the clock and `/mnt/nv/soundtap-clock`), `bt-ctl.sh` (BlueZ's pairing files), removing and recreating Spotify's and BlueZ's state in a factory reset, and removing the init script's logs there | the requests below |
 
 Not kept: `CAP_SYS_TIME`, `CAP_SYS_BOOT`, `CAP_SYS_ADMIN`, `CAP_SYS_RAWIO`, `CAP_CHOWN`, `CAP_FOWNER`
 and `CAP_DAC_*`: each lets a process write what the NAND contract protects or become root again.
@@ -139,7 +144,7 @@ helper never opens a path soundtapd names and runs no shell. Each request is log
 | `reboot`, `bootcount.read`, `bootcount.clear`, `bco.power` | reboot; read SCRATCH2; clear it and make the reboot mode cold; the BCO's supply on or off | — |
 | `hostname.set` | `sethostname` | not one lowercase DNS label |
 | `gpio.export` | export the line and hand its attributes to soundtapd | not one of the keypad, ST20 amplifier and panel lines soundtapd drives |
-| `clock.sync`, `bt.ctl`, `nv.reset` | `init.d/soundtap sync-clock`; `bt-ctl.sh VERB`; `/mnt/nv/{spotify,bluetooth,bluealsa}` removed and made again, Spotify's and bluealsa's for their users | a verb bt-ctl.sh does not have |
+| `clock.sync`, `bt.ctl`, `nv.reset` | `init.d/soundtap sync-clock`; `bt-ctl.sh VERB`; `/mnt/nv/{spotify,bluetooth,bluealsa}` removed and made again, Spotify's and bluealsa's for their users; `/mnt/nv/soundtap-boot.log`, `/mnt/nv/soundtap-netfail.log` and `/tmp/soundtap.log.0` removed, `/tmp/soundtap.log` emptied (only a regular file with one link, opened without following a link) | a verb bt-ctl.sh does not have |
 
 On a NAND boot whose running slot cannot be told from the command line no slot is writable; a RAM
 boot runs neither slot and may write either, as the recovery plan does. The running slot,
@@ -215,6 +220,9 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
 - `os/board/rootfs/firewall.nft`, `os/overlay/opt/soundtap/lan-allow.sh`,
   `os/board/rootfs/rootfs-overlay/etc/inittab`, `os/board/image/linux.fragment`.
 - `app/internal/lanfilter`: `lanfilter.Sync`, which keeps `lan_nets6`.
+- `app/internal/multiroom/firewall.go`: `AllowFollower` and its LAN check; `app/internal/web/multiroom_invite.go`:
+  `inviteAddrs`; `app/internal/bco/netlink.go`: `nameLevel2`, the BCO flash's `bcoboot0`.
+- `app/internal/rootd/server.go`: `ClearLogs`, the factory reset's part of the init script's logs.
 - `app/internal/web/firewall.go`: `web.NewFirewallCheck`, `FirewallCheck.Status`,
   `FirewallCheck.LANNets` (the support bundle's `lan subnets` line, `app/internal/web/debug.go`).
 - `os/board/rootfs/users.txt`, `os/board/rootfs/post-build.sh` (the `/etc/asound.conf` and

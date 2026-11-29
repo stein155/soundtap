@@ -68,6 +68,7 @@ func newFakeHelper(t *testing.T) *fakeHelper {
 		DevDir:   filepath.Join(dir, "dev"),
 		GPIORoot: filepath.Join(dir, "gpio"), MountDir: filepath.Join(dir, "mnt"), StateDir: dir,
 		NV: filepath.Join(dir, "nv"), InitScript: "/etc/init.d/soundtap", BTCtl: "/opt/soundtap/bt-ctl.sh",
+		RAMLog: filepath.Join(dir, "soundtap.log"),
 		PeerUID: func(*net.UnixConn) (int, error) {
 			var p int
 
@@ -575,24 +576,44 @@ func TestResetForeignState(t *testing.T) {
 	nvDir := helper.srv.NV
 	for _, p := range []string{
 		"spotify/system/credentials.json", "bluetooth/00:11/info", "bluealsa/x", "soundtap/presets.json",
+		"soundtap-boot.log", "soundtap-netfail.log", "BoseApp-Persistence/1/Presets.xml",
 	} {
 		_ = os.MkdirAll(filepath.Dir(filepath.Join(nvDir, p)), 0o755)
 		_ = os.WriteFile(filepath.Join(nvDir, p), []byte("x"), 0o600)
 	}
+
+	ramLog := helper.srv.RAMLog
+	_ = os.WriteFile(ramLog, []byte("joined SSID HomeNet\n"), 0o644)
+	_ = os.WriteFile(ramLog+".0", []byte("older lines\n"), 0o644)
 
 	err := helper.client.ResetForeignState()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	for _, gone := range []string{"spotify/system/credentials.json", "bluetooth/00:11", "bluealsa/x"} {
+	emptied, readErr := os.ReadFile(ramLog)
+	if readErr != nil || len(emptied) != 0 {
+		t.Errorf("RAM log %q, %v; want it there and empty", emptied, readErr)
+	}
+
+	for _, gone := range []string{
+		"spotify/system/credentials.json", "bluetooth/00:11", "bluealsa/x", "soundtap-boot.log", "soundtap-netfail.log",
+	} {
 		_, err := os.Lstat(filepath.Join(nvDir, gone))
 		if err == nil {
 			t.Errorf("%s left", gone)
 		}
 	}
 
-	for _, kept := range []string{"spotify/cache", "spotify/system", "bluetooth", "bluealsa", "soundtap/presets.json"} {
+	_, rotatedErr := os.Lstat(ramLog + ".0")
+	if rotatedErr == nil {
+		t.Error("the RAM log's rotated copy left")
+	}
+	// Stock's own files are the way back to Bose's (ADR 0129).
+	for _, kept := range []string{
+		"spotify/cache", "spotify/system", "bluetooth", "bluealsa", "soundtap/presets.json",
+		"BoseApp-Persistence/1/Presets.xml",
+	} {
 		_, err := os.Stat(filepath.Join(nvDir, kept))
 		if err != nil {
 			t.Errorf("%s: %v", kept, err)
@@ -604,6 +625,38 @@ func TestResetForeignState(t *testing.T) {
 
 	if len(chowns) != 4 || !slices.ContainsFunc(chowns, bluealsa) {
 		t.Errorf("chowned %q, want Spotify's three directories and bluealsa's", chowns)
+	}
+}
+
+// A RAM log that is a link, or has a second name, is left alone: /tmp is everyone's, and
+// root must not empty a file someone pointed it at.
+func TestClearLogsFollowsNoLink(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	target := filepath.Join(dir, "precious")
+	_ = os.WriteFile(target, []byte("keep"), 0o600)
+
+	link := filepath.Join(dir, "soundtap.log")
+	_ = os.Symlink(target, link)
+
+	if ClearLogs(dir, link) == nil {
+		t.Error("a symbolic link was taken for the RAM log")
+	}
+
+	hard := filepath.Join(dir, "hard.log")
+	_ = os.Link(target, hard)
+
+	if ClearLogs(dir, hard) == nil {
+		t.Error("a file with two names was taken for the RAM log")
+	}
+
+	if b, _ := os.ReadFile(target); string(b) != "keep" {
+		t.Fatalf("the linked file holds %q", b)
+	}
+
+	if ClearLogs(dir, filepath.Join(dir, "absent.log")) != nil {
+		t.Error("a missing RAM log is an error")
 	}
 }
 

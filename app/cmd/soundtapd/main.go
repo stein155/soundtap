@@ -416,7 +416,7 @@ func startFirmwareLane(
 	if tty := os.Getenv("SOUNDTAP_BCO_TTY"); onFirmware() && tty != "" {
 		// The boot confirmation waits for this step and the BCO link (ADR 0010).
 		gate.waitForBCO()
-		wireBCOFlash(ctx, tty, filepath.Join(filepath.Dir(home), "wifi.conf"), gate, log)
+		wireBCOFlash(ctx, tty, filepath.Join(filepath.Dir(home), "wifi.conf"), gate, webSrv.RunningOnTrial, log)
 	}
 }
 

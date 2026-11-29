@@ -46,6 +46,11 @@ const (
 //nolint:gochecknoglobals // a fixed list, read only
 var interfaces = []string{"eth0", "wlan0", "wlan1"}
 
+// minPrefix is the widest IPv6 prefix answered as a link's: a site gets a /48, a link a /64
+// (SLAAC needs one), and an address claiming a wider on-link prefix would let a router's
+// worth of the internet in, as a /0 lease would over IPv4 (lan-allow.sh refuses wider than /8).
+const minPrefix = 48
+
 // linkLocal is every link's own prefix; it is answered on each listed interface that has
 // an IPv6 address.
 //
@@ -152,7 +157,7 @@ func (s *Sync) Once(ctx context.Context) {
 
 // Elements returns lan_nets6's elements for these addresses, sorted: per interface
 // fe80::/10 once it has any IPv6 address, and the prefix of every other unicast address
-// with a prefix length below 128. A prefix inside another one of the same interface is
+// with a prefix length from minPrefix to below 128. A prefix inside another one of the same interface is
 // left out, since an interval set refuses overlaps.
 func Elements(byIface map[string][]net.Addr) []string {
 	out := make([]string, 0, len(byIface))
@@ -193,8 +198,9 @@ func onLink(a net.Addr) (netip.Prefix, bool) {
 	}
 
 	ones, bits := ipNet.Mask.Size()
-	if !addr.IsGlobalUnicast() || bits != net.IPv6len*8 || ones == 0 || ones == bits {
-		// Not unicast, or a /128 (DHCPv6) that says nothing about who else is on the link.
+	if !addr.IsGlobalUnicast() || bits != net.IPv6len*8 || ones < minPrefix || ones == bits {
+		// Not unicast, a prefix no link has, or a /128 (DHCPv6) that says nothing about
+		// who else is on the link.
 		return netip.Prefix{}, false
 	}
 

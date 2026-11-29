@@ -12,6 +12,7 @@ vi.mock('../../../../lib/api', () => ({
   getCrashReport: vi.fn(),
   recordCrashReport: vi.fn(),
   saveSettings: vi.fn(),
+  enableCrashReports: vi.fn(),
 }));
 
 const crash: CrashReport = {
@@ -99,8 +100,9 @@ describe('CrashNotice', () => {
 describe('CrashReportSwitch', () => {
   afterEach(() => vi.resetAllMocks());
 
-  it('saves the opt-in and says when it could not', async () => {
+  it('turns reports on behind the press, off with the settings, and says when it could not', async () => {
     const onChange = vi.fn();
+    vi.mocked(api.enableCrashReports).mockResolvedValue(undefined);
     vi.mocked(api.saveSettings).mockResolvedValue(undefined);
     const { getByRole, rerender, findByRole } = renderWithI18n(
       <CrashReportSwitch speaker="kitchen" on={false} onChange={onChange} />
@@ -109,12 +111,19 @@ describe('CrashReportSwitch', () => {
     expect(row.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(row);
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(true));
-    expect(api.saveSettings).toHaveBeenCalledWith({ crashReports: true }, 'kitchen');
+    expect(api.enableCrashReports).toHaveBeenCalledWith('kitchen');
+    expect(api.saveSettings).not.toHaveBeenCalled();
 
-    vi.mocked(api.saveSettings).mockRejectedValue(new Error('offline'));
     rerender(<CrashReportSwitch speaker="kitchen" on onChange={onChange} />);
     fireEvent.click(getByRole('switch', { name: /Offer crash reports/u }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(false));
+    expect(api.saveSettings).toHaveBeenCalledWith({ crashReports: false }, 'kitchen');
+
+    // Not confirmed on the speaker, or offline: the switch stays and says so.
+    vi.mocked(api.enableCrashReports).mockRejectedValue(new Error('not confirmed'));
+    rerender(<CrashReportSwitch speaker="kitchen" on={false} onChange={onChange} />);
+    fireEvent.click(getByRole('switch', { name: /Offer crash reports/u }));
     expect((await findByRole('alert')).textContent).toBe('Crash reports couldn’t be switched');
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 });

@@ -32,10 +32,41 @@ type allowList struct {
 	slot chan struct{}
 	// run runs nft; a test passes its own.
 	run func(ctx context.Context, args ...string) error
+	// local is the prefixes of this host's own interface addresses; a test passes its own.
+	local func() []netip.Prefix
 }
 
 func newAllowList(run func(ctx context.Context, args ...string) error) *allowList {
-	return &allowList{mu: sync.Mutex{}, at: map[string]time.Time{}, slot: make(chan struct{}, 1), run: run}
+	return &allowList{
+		mu: sync.Mutex{}, at: map[string]time.Time{}, slot: make(chan struct{}, 1), run: run,
+		local: interfacePrefixes,
+	}
+}
+
+// interfacePrefixes is the on-link prefix of every address this host has.
+func interfacePrefixes() []netip.Prefix {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+
+	out := make([]netip.Prefix, 0, len(addrs))
+
+	for _, a := range addrs {
+		ipNet, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+
+		addr, ok := netip.AddrFromSlice(ipNet.IP)
+		ones, _ := ipNet.Mask.Size()
+
+		if ok {
+			out = append(out, netip.PrefixFrom(addr.Unmap(), ones).Masked())
+		}
+	}
+
+	return out
 }
 
 // runNft runs nft as a network tool.
@@ -59,7 +90,9 @@ var followerAllow = newAllowList(runNft) //nolint:gochecknoglobals // mirrors th
 // (IPv4) or snap_followers6 (IPv6), and an entry expires after 10 minutes unless it is
 // refreshed. Without nft or the sets (dev images) nothing is filtered and the call does
 // nothing. host may carry a port and a zone; a name is resolved, and its first IPv4 and
-// first IPv6 address are both let in.
+// first IPv6 address are both let in. Only a LAN address goes in (lanAddr): the filter also
+// wants the follower on one of the speaker's own subnets (lan_nets, lan_nets6), and an
+// address from anywhere else would be an entry for nothing, or for the internet.
 func AllowFollower(ctx context.Context, host string) {
 	followerAllow.allow(ctx, host)
 }
@@ -75,8 +108,27 @@ func (l *allowList) allow(ctx context.Context, host string) {
 	defer cancel()
 
 	for _, addr := range followerAddrs(ctx, host) {
-		l.add(ctx, addr)
+		if l.lanAddr(addr) {
+			l.add(ctx, addr)
+		}
 	}
+}
+
+// lanAddr reports whether addr may be a follower's: a private address (RFC 1918, an IPv6
+// ULA), a link-local one, or one inside a prefix of this host's own addresses (a public
+// IPv4 LAN, a global IPv6 prefix on the speaker's own link).
+func (l *allowList) lanAddr(addr netip.Addr) bool {
+	if addr.IsPrivate() || addr.IsLinkLocalUnicast() {
+		return true
+	}
+
+	for _, prefix := range l.local() {
+		if !prefix.Addr().IsLoopback() && prefix.Bits() > 0 && prefix.Contains(addr) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // followerAddrs is host as the addresses to let in: the literal itself, or a name's first

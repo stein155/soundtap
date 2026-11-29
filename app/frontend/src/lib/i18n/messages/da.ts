@@ -478,6 +478,7 @@ const da: Messages = {
   errUnsupported: 'denne højttaler kan ikke gøre det',
   errUnavailable: 'ikke tilgængelig på højttaleren lige nu',
   errClockNotSet: 'højttalerens ur er ikke stillet endnu',
+  errBootUnconfirmed: 'højttaleren kontrollerer stadig sin seneste opdatering',
   errStorageFull: 'højttalerens lager er fuldt',
   crashTitle: 'Noget gik galt',
   crashHint: 'Siden løb ind i et problem. Genindlæs den for at prøve igen.',

@@ -483,6 +483,7 @@ const pl: Messages = {
   errUnsupported: 'ten głośnik tego nie potrafi',
   errUnavailable: 'obecnie niedostępne na głośniku',
   errClockNotSet: 'zegar głośnika nie jest jeszcze ustawiony',
+  errBootUnconfirmed: 'głośnik wciąż sprawdza ostatnią aktualizację',
   errStorageFull: 'pamięć głośnika jest pełna',
   crashTitle: 'Coś poszło nie tak',
   crashHint: 'Na tej stronie wystąpił problem. Załaduj ją ponownie, aby spróbować jeszcze raz.',

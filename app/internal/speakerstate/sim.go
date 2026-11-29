@@ -52,7 +52,6 @@ type Speaker struct {
 	bassDefault int
 
 	wifiSSID string
-	wifiPSK  string
 	wifiSave func(ssid, security, psk string) error
 
 	// Live association read from wpa_supplicant, cached for wifiLinkTTL — see wifilink.go.
@@ -207,7 +206,7 @@ func New() *Speaker {
 			bass: 0, ip: "", location: "", muted: false, playGen: 0, playStatus: "", selection: 0, source: "",
 			transportAck: 0, volume: 0,
 		},
-		sigMu: sync.Mutex{}, changed: nil, muted: false, wifiPSK: "", wifiSave: nil,
+		sigMu: sync.Mutex{}, changed: nil, muted: false, wifiSave: nil,
 		wifiLinkCache: wifiLink{ssid: "", wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}},
 		wifiLinkOK:    false, wifiLinkAt: time.Time{}, presetChange: nil, presetSwap: nil,
 		presetMu: sync.Mutex{}, transport: nil, transportQ: nil, transportOnce: sync.Once{}, forwardKey: nil,

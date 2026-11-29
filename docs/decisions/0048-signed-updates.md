@@ -1,6 +1,6 @@
 # 0048. A release the speaker fetches installs signed without a press; every upload waits for one
 
-Status: accepted — 2026-11-25
+Status: accepted — 2026-11-25, revised 2026-11-28
 
 ## Context
 
@@ -105,6 +105,13 @@ Three rules hold for every signed statement:
   `X-SoundTap-Confirm: downgrade` (and the press), `POST /api/update` with its tag (no press).
   The tagless update and Home Assistant never go back, and `POST /api/core-update` takes only
   the newest release.
+- **Security floor.** `POST /api/update` installs no app older than `update.NoPressFloor`,
+  compiled into the app, by its tag or otherwise; it answers 409 before anything is fetched.
+  The release that fixes a security problem raises the floor to its own version
+  ([RELEASING.md](../../RELEASING.md#raising-the-security-floor)), so that from then on nobody
+  on the LAN can put the hole back without a press. An older app goes in only as an upload,
+  behind the press. The floor holds on a speaker running an app that carries it, and the
+  `.sig` format does not change.
 
 An unsigned upload has no kind, profile or version to hold it to: the press is the whole
 check of where it came from, and everything else still holds (the STU's structure and CRCs,
@@ -123,7 +130,7 @@ warning and sends that confirmation.
 | `POST /api/core-update` (no press, restarts itself after a successful install, [ADR 0118](0118-update-button-without-press.md)) | core | production | newest release only, with `install` | no | no | no | no |
 | `POST /api/soundtapd` (upload; always the press) | app | any | `soundtapd` | `soundtapd` | `downgrade` | no | yes, any image: `soundtapd` |
 | `POST /api/update` without a tag, Home Assistant (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no | no | no | no |
-| `POST /api/update` with a tag (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no (current) | yes | no | no |
+| `POST /api/update` with a tag (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no (current) | yes, down to `update.NoPressFloor` | no | no |
 | USB stick, `Update.stu` (gesture at power-on, U-Boot; no statement, [ADR 0130](0130-usb-stick-recovery.md)) | any | any | yes | yes | yes | yes (Bose's file for this model) | yes |
 
 "Press" is the confirmation on the speaker of [ADR 0055](0055-household-token-and-windows.md).
@@ -216,7 +223,8 @@ file, not SoundTap's signature over it).
   release, older ones included (`POST /api/update` with a tag): a signed app release with a
   bug a newer one fixed can be put back by anyone on the LAN. The owner accepted this
   (2026-11-25); withdrawing a release takes it off the list the speaker fetches from, and a key
-  rotation stops it everywhere.
+  rotation stops it everywhere. A security fix raises the floor, below which this route
+  installs nothing, so a fixed hole needs the press to come back.
 - *Update* on the Updates page, confirmed once, installs a newer release: the app restarts itself, and after a
   successful Core install the speaker restarts into the new slot on its own.
 - With the press, any package that passes the STU's checks installs unsigned: the press on the

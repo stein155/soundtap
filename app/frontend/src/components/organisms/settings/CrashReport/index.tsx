@@ -9,11 +9,17 @@ import { TextButton } from '../../../atoms/TextButton';
 import { SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { useI18n } from '../../../../lib/i18n';
-import { getCrashReport, recordCrashReport, saveSettings } from '../../../../lib/api';
+import {
+  enableCrashReports,
+  getCrashReport,
+  recordCrashReport,
+  saveSettings,
+} from '../../../../lib/api';
 import type { CrashReport } from '../../../../lib/types';
 import { Actions, Label, Notice, Preview } from './styled';
 
-// The owner's opt-in to crash reports (ADR 0126), on the System page. Off by default.
+// The owner's opt-in to crash reports (ADR 0126), on the System page. Off by default; on
+// waits for a press on the speaker, which the press prompt asks for, and off does not.
 export function CrashReportSwitch({
   speaker,
   on,
@@ -28,7 +34,7 @@ export function CrashReportSwitch({
   const toggle = async () => {
     setFailed(false);
     try {
-      await saveSettings({ crashReports: !on }, speaker);
+      await (on ? saveSettings({ crashReports: false }, speaker) : enableCrashReports(speaker));
       onChange(!on);
     } catch {
       setFailed(true);
