@@ -15,6 +15,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - A DLNA queue that plays to its end no longer counts a buffer underrun in speaker health.
 - The production hardening notes say why the Bluetooth event watchers run as root.
 - Tests that talk to a message bus or serve parallel clients no longer fail on a busy build host.
+- Corrected ST300 ROM USB recovery guidance and the normal reboot cable warning.
 
 ### Known issues
 

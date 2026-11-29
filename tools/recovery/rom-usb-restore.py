@@ -148,8 +148,10 @@ MODELS = {
                   "(ICT pad 9 behind the NAND, through a meter on its 2000 uA range) low at "
                   "power-on for about 3 s (docs/hardware/st20/rom-usb-recovery.md)."),
     "st300": Model("st300", "ginger", "SoundTouch 300", "binky", "build",
-                   "Unproven: nobody has measured how the ST300's ROM reaches USB. Establish "
-                   "that, and a way back, before using this on a bar."),
+                   "Its ROM tries USB before NAND (SYSBOOT 01011b; seen as AM335x on 2026-11-16): "
+                   "connect the micro-USB port to this host with a plain cable and power the bar "
+                   "on. A full restore has not run on an ST300: make that bar's NAND backup first. "
+                   "Disconnect micro-USB for normal reboots, or the bar stays in ROM USB boot."),
 }
 IMAGE_PATHS = {"binky": "wla-spl/MLO", "spotty": "st20-spl/MLO", "uboot": "wla-uboot/u-boot.img"}
 

@@ -670,5 +670,15 @@ class BuildKnobTest(unittest.TestCase):
                 self.assertIsNone(cmd)
 
 
+class ST300GuidanceTest(unittest.TestCase):
+    def test_rom_usb_guidance(self) -> None:
+        entry = R.MODELS["st300"].entry
+        self.assertIn("connect the micro-USB port to this host", entry)
+        self.assertIn("power the bar on", entry)
+        self.assertIn("2026-11-16", entry)
+        self.assertIn("full restore has not run", entry)
+        self.assertIn("Disconnect micro-USB", entry)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -802,7 +802,7 @@ prohibited and historical results are not silently counted as pending executable
 | current candidate with kernel/ffmpeg and dependency fixes from the dependency updates boots and plays | open |
 | probe upload does not hold the install lock | open |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
-| ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): first find how its ROM reaches USB | open |
+| ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): ROM USB enumerated; full restore remains untested | open |
 | hold confirmation with the remote, five times in a row: remote key 1 down before `GET /api/debug` is sent and held about 3 s confirms every time with producer 2 in the log and no `button store: nothing storable`; the web page asks for a key on the remote while it waits | open |
 
 

@@ -336,7 +336,9 @@ script itself is unproven.
 
 #### SoundTouch 300
 
-Takes the sm2 SPL like the ST10. Its ROM takes USB first as well: with a plain cable from the
-bar's micro-B port to a computer, the bar came up as an `AM335x` USB device at power-on (seen by
-the owner, 2026-11-28; vendor and product ID not recorded). The restore over it has no run; prove
-it on a bar, with that bar's NAND backup, before relying on it.
+The ROM enumerated as `AM335x USB` (RNDIS) on 2026-11-16 with a Pi connected to the
+micro-USB port. SYSBOOT read `0x0040030B`, matching the Wireless Link. On 2026-11-28 the
+owner chose to treat ROM-USB recovery like the Wireless Link and ST10, using the sm2 SPL.
+A full restore has not run on the ST300: prove it on a bar, and make that bar's NAND backup
+before relying on it. Disconnect micro-USB for normal reboots: with it
+connected the bar stayed in ROM USB boot until mains power was removed.
