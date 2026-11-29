@@ -11,7 +11,7 @@ import (
 
 // item is a folder entry with no artist, album or cover.
 func item(id, class, title, url string) upnp.Item {
-	return upnp.Item{ID: id, Title: title, Class: class, Artist: "", Album: "", Art: "", URL: url}
+	return upnp.Item{ID: id, Title: title, Class: class, Artist: "", Album: "", Art: "", URL: url, Duration: 0}
 }
 
 func TestQueue(t *testing.T) {

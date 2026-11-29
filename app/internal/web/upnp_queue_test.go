@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/upnp"
 	"github.com/stein155/soundtap/app/internal/web"
@@ -136,5 +137,51 @@ func TestUPnPLateBrowseKeepsNewerQueue(t *testing.T) {
 
 	if !queue.Holds("http://192.168.1.9/n1") {
 		t.Fatal("the late older browse replaced the newer queue")
+	}
+}
+
+func TestUPnPFolderPositionUsesTheSelectedTracksDuration(t *testing.T) {
+	t.Parallel()
+
+	const location = "http://192.0.2.1/tone.wav"
+
+	reg := newFakeRegistry()
+	track := mediaItem("1", "Tone", "object.item.audioItem", location)
+	track.Duration = time.Minute
+	reg.items = []upnp.Item{track}
+	srv, spk, _ := newServerSrv(t)
+	srv.AttachForTest(func(h *web.Attached) {
+		h.UPnP.Registry = reg
+		h.UPnP.Queue = &upnp.Queue{}
+		h.UPnP.Seek = func(ctx context.Context, target time.Duration) error {
+			_, err := spk.SeekLocalUPnP(ctx, target)
+
+			return err //nolint:wrapcheck // the seek handler reports the error
+		}
+	})
+
+	handler := srv.Handler()
+
+	body := `{"url":"` + location + `","name":"Tone","server":"uuid:s","folder":"7"}`
+	if rec := do(t, handler, "POST", "/api/upnp/play", body); rec.Code != http.StatusOK {
+		t.Fatalf("play = %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := do(t, handler, "POST", "/api/seek", `{"positionMs":20000}`); rec.Code != http.StatusOK {
+		t.Fatalf("seek = %d %s", rec.Code, rec.Body)
+	}
+
+	rec := do(t, handler, "GET", "/api/position", "")
+
+	var got struct {
+		Position int  `json:"positionMs"`
+		Duration int  `json:"durationMs"`
+		Seekable bool `json:"seekable"`
+	}
+
+	decodeBody(t, rec, &got)
+
+	if got.Position != 20000 || got.Duration != 60000 || !got.Seekable || spk.StartAt() != 20*time.Second {
+		t.Fatalf("position = %+v, decoder offset = %s", got, spk.StartAt())
 	}
 }

@@ -201,6 +201,7 @@ func (s *Speaker) applySourceLocked(source, location, name, art string) {
 	s.playGen++ // supersede any in-flight buffering confirmation from the old source
 	s.selectionGen++
 	s.startAt = 0
+	s.upnp = localUPnPPlayback{active: false, ended: false, duration: 0, startedAt: time.Time{}}
 
 	prev := s.source
 	next := orDefault(source, sourceTuneIn)

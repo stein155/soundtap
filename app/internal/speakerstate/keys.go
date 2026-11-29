@@ -162,6 +162,7 @@ func (s *Speaker) transportKeyLocked(key string) func() {
 	// stream playing and PLAY unable to undo it.
 	switch {
 	case pause:
+		s.captureUPnPPauseLocked()
 		s.playStatus = statePause
 	case s.playStatus == statePause:
 		s.playStatus = startStatus(s.source)

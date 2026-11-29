@@ -196,7 +196,8 @@ func parseDIDL(data []byte) ([]Item, error) {
 	out := make([]Item, 0, len(doc.Containers)+len(doc.Items))
 	for _, c := range doc.Containers {
 		out = append(out, Item{
-			ID: clip(c.ID), Title: clip(c.Title), Class: clip(c.Class), Artist: "", Album: "", Art: "", URL: "",
+			ID: clip(c.ID), Title: clip(c.Title), Class: clip(c.Class),
+			Artist: "", Album: "", Art: "", URL: "", Duration: 0,
 		})
 	}
 
@@ -205,7 +206,9 @@ func parseDIDL(data []byte) ([]Item, error) {
 
 		urls := make([]resource, 0, len(item.Res))
 		for _, res := range item.Res {
-			urls = append(urls, resource{url: strings.TrimSpace(res.URL), protocolInfo: res.ProtocolInfo})
+			urls = append(urls, resource{
+				url: strings.TrimSpace(res.URL), protocolInfo: res.ProtocolInfo, duration: res.Duration,
+			})
 		}
 
 		artist := strings.TrimSpace(item.Artist)
@@ -213,8 +216,8 @@ func parseDIDL(data []byte) ([]Item, error) {
 			artist = strings.TrimSpace(item.Creator)
 		}
 
-		resURL := pickResource(urls)
-		if len(resURL) > urlMax {
+		chosen := pickResource(urls)
+		if len(chosen.url) > urlMax {
 			continue // a truncated URL would play the wrong thing; skip the item
 		}
 
@@ -223,10 +226,11 @@ func parseDIDL(data []byte) ([]Item, error) {
 			art = ""
 		}
 
+		duration, _ := parseHMS(chosen.duration)
 		out = append(out, Item{
 			ID: clip(item.ID), Title: clip(item.Title), Class: clip(item.Class),
-			URL: strings.Clone(resURL), Artist: clip(artist), Album: clip(strings.TrimSpace(item.Album)),
-			Art: strings.Clone(art),
+			URL: strings.Clone(chosen.url), Artist: clip(artist), Album: clip(strings.TrimSpace(item.Album)),
+			Art: strings.Clone(art), Duration: duration,
 		})
 	}
 
@@ -281,19 +285,21 @@ type didlItem struct {
 type didlRes struct {
 	URL          string `xml:",chardata"`
 	ProtocolInfo string `xml:"protocolInfo,attr"`
+	Duration     string `xml:"duration,attr"`
 }
 
 // resource is one <res> of a DIDL item.
 type resource struct {
 	url          string
 	protocolInfo string
+	duration     string
 }
 
 // pickResource chooses the resource to play. An http-get audio resource is preferred:
 // the daemon hands the URL to ffmpeg, which speaks HTTP but not the RTP or
 // internal-transport profiles some servers also advertise. Falls back to the first
 // usable URL so an item with an unrecognised protocolInfo is still playable.
-func pickResource(res []resource) string {
+func pickResource(res []resource) resource {
 	for _, candidate := range res {
 		if candidate.url == "" {
 			continue
@@ -301,17 +307,17 @@ func pickResource(res []resource) string {
 
 		info := candidate.protocolInfo
 		if strings.HasPrefix(info, "http-get:") && strings.Contains(info, ":audio/") {
-			return candidate.url
+			return candidate
 		}
 	}
 
 	for _, candidate := range res {
 		if strings.HasPrefix(candidate.url, "http://") || strings.HasPrefix(candidate.url, "https://") {
-			return candidate.url
+			return candidate
 		}
 	}
 
-	return ""
+	return resource{url: "", protocolInfo: "", duration: ""}
 }
 
 const browseSOAPTmpl = `<?xml version="1.0" encoding="utf-8"?>` +

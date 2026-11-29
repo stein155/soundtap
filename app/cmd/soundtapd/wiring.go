@@ -519,9 +519,17 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, log.With("comp", "airplay-meta")) })
 
 	reg := upnp.NewRegistry()
+	renderer := startUPnP(ctx, speaker, wiring.mux, webSrv.Guard, wiring.identity, wiring.port,
+		log.With("comp", "upnp"))
 	webSrv.AttachUPnP(web.UPnPHooks{
-		Seek: startUPnP(ctx, speaker, wiring.mux, webSrv.Guard, wiring.identity, wiring.port,
-			log.With("comp", "upnp")).SeekTo,
+		Seek: func(ctx context.Context, target time.Duration) error {
+			handled, err := speaker.SeekLocalUPnP(ctx, target)
+			if handled {
+				return err //nolint:wrapcheck // the web handler reports the seek error
+			}
+
+			return renderer.SeekTo(ctx, target)
+		},
 		Registry: reg,
 		Queue:    upnpFolder,
 	})

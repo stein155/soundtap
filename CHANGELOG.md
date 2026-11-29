@@ -32,6 +32,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   saved network in range, the speaker used to go straight back to that one and drop the new
   choice without saying so. The new network is now tried on its own first; when it fails, the
   speaker goes back to the last network that worked and the app shows why.
+- DLNA folder playback shows track progress and supports seeking when the media server supplies the duration.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

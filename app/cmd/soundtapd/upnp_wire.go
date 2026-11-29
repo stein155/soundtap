@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha1" //nolint:gosec // the UDN's name hash, not security: see upnpUDN
 	"encoding/hex"
@@ -55,9 +56,14 @@ func playFolderItem(ctx context.Context, speaker *speakerstate.Speaker, item *up
 		return nil
 	}
 
-	meta := upnp.Meta{Title: item.Title, Artist: item.Artist, Album: item.Album, Art: item.Art, Duration: 0}
+	speaker.Wake(ctx)
 
-	return upnpBackend{sp: speaker}.PlayURL(ctx, item.URL, meta, 0)
+	_, err := speaker.SelectUPnP(ctx, item.URL, cmp.Or(item.Title, "UPnP"), item.Art, item.Duration)
+	if err != nil {
+		return fmt.Errorf("select the UPnP track: %w", err)
+	}
+
+	return upnpBackend{sp: speaker}.setMeta(ctx, item.Artist, item.Album)
 }
 
 // runUPnPFolder starts the next track when one ends, or fails, and ends the queue once the
@@ -125,16 +131,7 @@ func (b upnpBackend) PlayURL(ctx context.Context, uri string, meta upnp.Meta, of
 		return fmt.Errorf("select the UPnP stream: %w", err)
 	}
 
-	if meta.Artist != "" {
-		err := b.sp.SetTrackMeta(ctx, sourceUPnP, "", meta.Artist, "")
-		if err != nil {
-			return fmt.Errorf("UPnP track metadata: %w", err)
-		}
-	}
-
-	b.sp.SetAlbum(sourceUPnP, meta.Album)
-
-	return nil
+	return b.setMeta(ctx, meta.Artist, meta.Album)
 }
 
 // Stop releases the UPNP source.
@@ -240,6 +237,19 @@ func (b upnpBackend) SetMute(ctx context.Context, on bool) error {
 	if err != nil {
 		return fmt.Errorf("UPnP mute: %w", err)
 	}
+
+	return nil
+}
+
+func (b upnpBackend) setMeta(ctx context.Context, artist, album string) error {
+	if artist != "" {
+		err := b.sp.SetTrackMeta(ctx, sourceUPnP, "", artist, "")
+		if err != nil {
+			return fmt.Errorf("UPnP track metadata: %w", err)
+		}
+	}
+
+	b.sp.SetAlbum(sourceUPnP, album)
 
 	return nil
 }

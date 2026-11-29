@@ -174,9 +174,18 @@ func TestUPnPFolderPlaysThrough(t *testing.T) {
 
 	audio := "object.item.audioItem.musicTrack"
 	folder := []upnp.Item{
-		{ID: "", Title: "1", Class: audio, Artist: "", Album: "", Art: "", URL: "http://192.168.1.9/1.mp3"},
-		{ID: "", Title: "2", Class: audio, Artist: "", Album: "", Art: "", URL: "http://192.168.1.9/2.mp3"},
-		{ID: "", Title: "3", Class: audio, Artist: "", Album: "", Art: "", URL: "http://192.168.1.9/3.mp3"},
+		{
+			ID: "", Title: "1", Class: audio, Artist: "", Album: "", Art: "",
+			URL: "http://192.168.1.9/1.mp3", Duration: 0,
+		},
+		{
+			ID: "", Title: "2", Class: audio, Artist: "", Album: "", Art: "",
+			URL: "http://192.168.1.9/2.mp3", Duration: time.Minute,
+		},
+		{
+			ID: "", Title: "3", Class: audio, Artist: "", Album: "", Art: "",
+			URL: "http://192.168.1.9/3.mp3", Duration: 0,
+		},
 	}
 
 	speaker := speakerstate.New()
@@ -205,6 +214,10 @@ func TestUPnPFolderPlaysThrough(t *testing.T) {
 
 	speaker.FailCurrentPlayback() // the same stop a track's clean end leaves
 	waitOn(folder[1].URL)
+
+	if _, _, duration := speaker.Position(); duration != 60000 {
+		t.Errorf("next track duration = %d ms, want 60000", duration)
+	}
 
 	err = upnpFolderStep(ctx, speaker, 1)
 	if err != nil {

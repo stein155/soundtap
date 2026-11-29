@@ -33,7 +33,7 @@ func newFakeRegistry(servers ...upnp.MediaServer) *fakeRegistry {
 
 // mediaItem is a browse result with no artist, album or art.
 func mediaItem(id, title, class, url string) upnp.Item {
-	return upnp.Item{ID: id, Title: title, Class: class, Artist: "", Album: "", Art: "", URL: url}
+	return upnp.Item{ID: id, Title: title, Class: class, Artist: "", Album: "", Art: "", URL: url, Duration: 0}
 }
 
 func (f *fakeRegistry) Servers() []upnp.MediaServer { return f.servers }

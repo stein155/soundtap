@@ -97,13 +97,14 @@ type MediaServer struct {
 
 // Item is a DIDL-Lite object: container or audio item.
 type Item struct {
-	ID     string `json:"id"`
-	Title  string `json:"title"`
-	Class  string `json:"class"`
-	Artist string `json:"-"`
-	Album  string `json:"-"`
-	Art    string `json:"-"`
-	URL    string `json:"url,omitempty"` // resource URL; empty for containers
+	ID       string        `json:"id"`
+	Title    string        `json:"title"`
+	Class    string        `json:"class"`
+	Artist   string        `json:"-"`
+	Album    string        `json:"-"`
+	Art      string        `json:"-"`
+	URL      string        `json:"url,omitempty"` // resource URL; empty for containers
+	Duration time.Duration `json:"-"`
 }
 
 // Registry discovers MediaServer:1 devices via SSDP and exposes ContentDirectory Browse.

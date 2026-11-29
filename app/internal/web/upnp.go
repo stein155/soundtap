@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/upnp"
 )
@@ -17,6 +18,12 @@ type UPnPRegistry interface {
 	Servers() []upnp.MediaServer
 	Search(ctx context.Context, log func(string, ...any))
 	Browse(ctx context.Context, usn, objectID string) ([]upnp.Item, error)
+}
+
+// upnpSelector lets the playback backend attach folder metadata to the same selection.
+type upnpSelector interface {
+	SelectUPnP(ctx context.Context, location, name, art string, duration time.Duration) (uint64, error)
+	SetUPnPDuration(gen uint64, duration time.Duration)
 }
 
 // GET /api/upnp/servers — TTL-pruned list of discovered MediaServer:1 devices.
@@ -85,7 +92,7 @@ func (s *Server) upnpPlay(w http.ResponseWriter, r *http.Request) {
 	s.snapshotRecent(ctx)
 	s.backend.Wake(ctx)
 
-	err = s.backend.Select(ctx, sourceUPnP, "", body.URL, body.Name, "", "")
+	selection, err := s.selectUPnP(ctx, body.URL, body.Name)
 	if err != nil {
 		s.fail(w, "play failed", err)
 
@@ -93,16 +100,25 @@ func (s *Server) upnpPlay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.log.Info("play upnp", "name", body.Name)
-	s.queueFolder(ctx, gen, body.Server, body.Folder, body.URL)
+	s.queueFolder(ctx, gen, selection, body.Server, body.Folder, body.URL)
 	s.hub.nudge()
 	writeJSON(w, http.StatusOK, map[string]string{"status": statusPlaying})
+}
+
+//nolint:wrapcheck // upnpPlay reports errors from either backend
+func (s *Server) selectUPnP(ctx context.Context, url, name string) (uint64, error) {
+	if player, ok := s.backend.(upnpSelector); ok {
+		return player.SelectUPnP(ctx, url, name, "", 0)
+	}
+
+	return 0, s.backend.Select(ctx, sourceUPnP, "", url, name, "", "")
 }
 
 // queueFolder makes the played folder the queue, after the track is selected, because the
 // queue's watcher ends a queue the speaker is not on. A folder that cannot be read leaves
 // the one track playing. gen is the play's number: the browse can outlast a newer play, and
 // its result must not replace that play's queue or track details.
-func (s *Server) queueFolder(ctx context.Context, gen uint64, server, folder, url string) {
+func (s *Server) queueFolder(ctx context.Context, gen, selection uint64, server, folder, url string) {
 	if s.upnpQueue == nil {
 		return
 	}
@@ -134,10 +150,26 @@ func (s *Server) queueFolder(ctx context.Context, gen uint64, server, folder, ur
 	}
 
 	s.upnpQueue.Set(items, url)
+	s.setUPnPDuration(selection, url, items)
 	// The tap only names the track; the folder knows who made it.
 	if it, ok := s.upnpQueue.Step(0); ok {
 		_ = s.backend.SetTrackMeta(ctx, sourceUPnP, "", it.Artist, it.Art) // the title still shows
 		s.setAlbum(sourceUPnP, it.Album)
+	}
+}
+
+func (s *Server) setUPnPDuration(selection uint64, url string, items []upnp.Item) {
+	player, ok := s.backend.(upnpSelector)
+	if !ok {
+		return
+	}
+
+	for _, item := range items {
+		if item.URL == url {
+			player.SetUPnPDuration(selection, item.Duration)
+
+			return
+		}
 	}
 }
 

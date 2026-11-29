@@ -80,6 +80,7 @@ func (s *Speaker) BeginBuffering(source string) uint64 {
 
 	s.playGen++
 	s.playStatus = stateBuffering
+	s.upnp.ended = false
 
 	return s.playGen
 }
@@ -106,6 +107,8 @@ func (s *Speaker) EndPlayback(gen uint64) {
 	}
 
 	s.playStatus = stateStop
+	s.upnp.ended = s.upnp.active
+
 	notify := s.onPlayChange
 	s.unlock()
 
@@ -150,6 +153,9 @@ func (s *Speaker) setPlayStatusFor(gen uint64, status string) {
 	s.playStatus = status
 	if status == statePlay {
 		s.unheard = false
+		if s.source == sourceUPnP && s.upnp.active {
+			s.upnp.startedAt = time.Now()
+		}
 	}
 
 	if status == stateStop {
@@ -245,6 +251,10 @@ func (s *Speaker) SetPosition(source string, positionMs, durationMs int) {
 func (s *Speaker) Position() (string, int, int) {
 	s.lock()
 	defer s.unlock()
+
+	if s.source == sourceUPnP && s.upnp.active {
+		return s.source, int(s.localUPnPPositionLocked().Milliseconds()), int(s.upnp.duration.Milliseconds())
+	}
 
 	if s.source == sourceStandby || s.source != s.posSource || s.durationMs == 0 {
 		return s.source, 0, 0

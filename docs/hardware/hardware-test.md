@@ -524,6 +524,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | DLNA | 2026-11-13 | 2026-11-14 | 2026-11-14 | 2026-11-15 |
 | URL notifications during playback (section B.2). A good clip plays and restores the source volume. A URL returning 404 gives HTTP 502 and leaves the source at listening volume | open | open | open | open |
 | Browse an empty DLNA container through `/api/upnp/browse`; expect HTTP 200 with `[]` | open | open | open | open |
+| Play a DLNA folder of 60-second WAV tracks with duration metadata. On the first and subsequent tracks, `/api/position` progresses with a duration of 60000 ms. Seek partway through and confirm the position and audio resume there | open | open | open | open |
 | Confirmation on the speaker: volume held 5 s does not confirm, and the volume changes | open | open | open | open |
 | Confirmation on the speaker: a short press (under 2 s) of another key does not confirm and does nothing else | open | open | open | open |
 | Confirmation on the speaker: a key held 2 s confirms, and no preset plays or stores (ST300: the bar has no buttons; a remote key confirms) | open | open | open | open |

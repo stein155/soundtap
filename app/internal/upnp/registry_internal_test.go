@@ -284,8 +284,8 @@ func TestParseDIDLPicksAudioResource(t *testing.T) {
 		`<item id="I:9" parentID="0" restricted="1">` +
 		`<dc:title>Multi</dc:title>` +
 		`<upnp:class>object.item.audioItem.musicTrack</upnp:class>` +
-		`<res protocolInfo="rtsp-rtp-udp:*:audio/L16:*">rtsp://192.168.1.50/9</res>` +
-		`<res protocolInfo="http-get:*:audio/flac:*">http://192.168.1.50:8200/9.flac</res>` +
+		`<res protocolInfo="rtsp-rtp-udp:*:audio/L16:*" duration="0:00:12">rtsp://192.168.1.50/9</res>` +
+		`<res protocolInfo="http-get:*:audio/flac:*" duration="0:01:00.250">http://192.168.1.50:8200/9.flac</res>` +
 		`<res protocolInfo="http-get:*:image/jpeg:*">http://192.168.1.50:8200/9.jpg</res>` +
 		`</item></DIDL-Lite>`
 
@@ -300,6 +300,10 @@ func TestParseDIDLPicksAudioResource(t *testing.T) {
 
 	if want := "http://192.168.1.50:8200/9.flac"; items[0].URL != want {
 		t.Errorf("URL = %q, want the http-get audio resource %q", items[0].URL, want)
+	}
+
+	if want := time.Minute + 250*time.Millisecond; items[0].Duration != want {
+		t.Errorf("duration = %s, want %s from the selected resource", items[0].Duration, want)
 	}
 }
 
