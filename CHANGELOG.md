@@ -10,23 +10,6 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
-### Fixed
-
-- A DLNA queue that plays to its end no longer counts a buffer underrun in speaker health.
-- The production hardening notes say why the Bluetooth event watchers run as root.
-- Tests that talk to a message bus or serve parallel clients no longer fail on a busy build host.
-- Corrected ST300 ROM USB recovery guidance and the normal reboot cable warning.
-
-### Known issues
-
-- **A Wi-Fi scan briefly interrupts a joined SoundTouch 20.** Opening the Wi-Fi settings scans
-  for networks, and each scan stops the speaker's network traffic for up to about 4 s (it was
-  about 7 s). It stays joined.
-- **A warm reboot on the Wireless Link adapter sometimes takes about 100 s longer.** The first
-  start fails without a log and the speaker's watchdog starts it again. It then comes up
-  normally on the same version, and `/api/health` shows a boot count warning. A fix is
-  planned for after 1.0.
-
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under
@@ -130,6 +113,10 @@ The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
   longer show up in it.
 - **The app answers faster on a busy speaker**, a volume outside 0-100 gets a clear error
   instead of being changed silently, and an oversized upload gets a clear "too large" error.
+- A DLNA queue that plays to its end no longer counts a buffer underrun in speaker health.
+- The production hardening notes say why the Bluetooth event watchers run as root.
+- Tests that talk to a message bus or serve parallel clients no longer fail on a busy build host.
+- Corrected ST300 ROM USB recovery guidance and the normal reboot cable warning.
 
 ### Security
 
@@ -145,6 +132,16 @@ The ninth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
   and turning crash reports on now waits for that press too.
 - **Notification clips are limited in size**, so a large one cannot use up the speaker's memory.
 - **Bluetooth audio no longer runs with full system rights.**
+
+### Known issues
+
+- **A Wi-Fi scan briefly interrupts a joined SoundTouch 20.** Opening the Wi-Fi settings scans
+  for networks, and each scan stops the speaker's network traffic for up to about 4 s (it was
+  about 7 s). It stays joined.
+- **A warm reboot on the Wireless Link adapter sometimes takes about 100 s longer.** The first
+  start fails without a log and the speaker's watchdog starts it again. It then comes up
+  normally on the same version, and `/api/health` shows a boot count warning. A fix is
+  planned for after 1.0.
 
 ## [app-v0.1.0-alpha.8] - 2026-11-28
 
