@@ -50,6 +50,12 @@ type Config struct {
 	BackoffMax  time.Duration // default 5 s
 	ScanWait    time.Duration // quiet time that ends a burst scan; default 500 ms
 	ScanMax     time.Duration // longest a burst scan holds bytes back; default 2 s
+	// DryAfter is how long the decoder waits on an empty queue before Dry is told;
+	// default 2 s. Shorter gaps are a live stream's normal pace.
+	DryAfter time.Duration
+	// Dry, when set, is called with true once the decoder has waited DryAfter on an
+	// empty queue, and with false when audio arrives again after that.
+	Dry func(dry bool)
 }
 
 const (
@@ -79,6 +85,7 @@ const (
 	defaultBackoffMax  = 5 * time.Second
 	defaultScanWait    = 500 * time.Millisecond
 	defaultScanMax     = 2 * time.Second
+	defaultDryAfter    = 2 * time.Second
 )
 
 func (c *Config) defaults() {
@@ -100,6 +107,7 @@ func (c *Config) defaults() {
 		{&c.BackoffMax, defaultBackoffMax},
 		{&c.ScanWait, defaultScanWait},
 		{&c.ScanMax, defaultScanMax},
+		{&c.DryAfter, defaultDryAfter},
 	} {
 		if *field.value <= 0 {
 			*field.value = field.fallback
@@ -142,7 +150,7 @@ func Warm(ctx context.Context, url string) {
 	stream := &Stream{
 		cfg: Config{
 			Client: sharedClient, Trace: nil, Log: nil, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
-			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0,
+			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: nil,
 		},
 		url: url, cancel: nil, q: nil, tail: nil,
 	}
@@ -238,7 +246,7 @@ func (s *Stream) WriteTo(dst io.Writer) (int64, error) {
 	var total int64
 
 	for {
-		chunk, err := s.q.get()
+		chunk, err := s.waitChunk()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				err = nil
@@ -264,6 +272,32 @@ func (s *Stream) Close() {
 
 // Buffered reports the queued bytes (for tests and logs).
 func (s *Stream) Buffered() int { return s.q.len() }
+
+// waitChunk is the next chunk. When the queue stays empty for DryAfter, Dry hears it,
+// and hears again when the next chunk arrives.
+func (s *Stream) waitChunk() ([]byte, error) {
+	if s.cfg.Dry == nil || s.q.len() > 0 {
+		return s.q.get()
+	}
+
+	told := make(chan struct{})
+	timer := time.AfterFunc(s.cfg.DryAfter, func() {
+		s.cfg.Dry(true)
+		close(told)
+	})
+
+	chunk, err := s.q.get()
+
+	if !timer.Stop() {
+		<-told
+
+		if err == nil {
+			s.cfg.Dry(false)
+		}
+	}
+
+	return chunk, err
+}
 
 // connect issues the GET and accepts only a plain audio stream. No Icy-MetaData header
 // is sent, so the body is pure audio; now-playing titles come from their own connection

@@ -514,7 +514,7 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	if src == sourceTuneIn {
 		var ok bool
 
-		feed, ok = l.readAhead(ctx, url, wanted, &trace)
+		feed, ok = l.readAhead(ctx, url, wanted, &trace, playGen)
 		if !ok {
 			return
 		}
@@ -568,15 +568,36 @@ func (l *loop) streamURL(ctx context.Context, src, loc string, pick picker, want
 // readAhead opens url for reading ahead; a nil stream leaves ffmpeg to open it. ok is
 // false when the selection moved on meanwhile.
 func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, trace *readahead.Timing,
+	playGen uint64,
 ) (*readahead.Stream, bool) {
 	var feed *readahead.Stream
+
+	// While the read-ahead is dry the listener hears silence: say buffering, not playing.
+	speakerState, log := l.sp, l.log
+	stalled := false
+	dry := func(dry bool) {
+		if dry {
+			stalled = speakerState.StallPlayback(playGen)
+			if stalled {
+				log.Warn("radio read-ahead ran dry, showing buffering")
+			}
+
+			return
+		}
+
+		if stalled {
+			stalled = false
+
+			speakerState.ConfirmPlaying(playGen)
+		}
+	}
 
 	_, current, _ := lookupWhileWanted(ctx, l.sp.Changed, wanted, func(dial context.Context) (string, error) {
 		var err error
 
 		feed, err = readahead.Open(ctx, dial, &readahead.Config{
 			Client: nil, Trace: trace, Log: l.log, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
-			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0,
+			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: dry,
 		}, url)
 		if err != nil {
 			l.log.Info("radio read-ahead off, ffmpeg opens the stream", "url", safehttp.LogURL(url), "err", err)

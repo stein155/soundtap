@@ -364,3 +364,37 @@ func TestEndPlaybackStopsAConfirmedTrack(t *testing.T) {
 		t.Fatalf("a stale end = %q, want PLAY_STATE", got)
 	}
 }
+
+// A stream that runs dry while playing shows buffering until audio flows again, and only
+// for the attempt that is playing.
+func TestStallPlaybackShowsBuffering(t *testing.T) {
+	t.Parallel()
+
+	spk := New()
+
+	err := spk.Select(context.Background(), "TUNEIN", "", "/station/s47309", "NPO Radio 2", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gen := spk.BeginBuffering("TUNEIN")
+	if spk.StallPlayback(gen) {
+		t.Fatal("a stall before playback started was reported")
+	}
+
+	spk.ConfirmPlaying(gen)
+
+	if spk.StallPlayback(gen+1) || status(spk) != "PLAY_STATE" {
+		t.Fatalf("a stale attempt stalled playback: %s", status(spk))
+	}
+
+	if !spk.StallPlayback(gen) || status(spk) != "BUFFERING_STATE" {
+		t.Fatalf("stalled stream shows %s, want BUFFERING_STATE", status(spk))
+	}
+
+	spk.ConfirmPlaying(gen)
+
+	if got := status(spk); got != "PLAY_STATE" {
+		t.Fatalf("after audio returned playStatus = %q, want PLAY_STATE", got)
+	}
+}

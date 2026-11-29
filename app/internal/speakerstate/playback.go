@@ -89,6 +89,29 @@ func (s *Speaker) BeginBuffering(source string) uint64 {
 // Ignored unless gen is still the current playback attempt.
 func (s *Speaker) ConfirmPlaying(gen uint64) { s.setPlayStatusFor(gen, statePlay) }
 
+// StallPlayback shows a playing source as buffering again while its stream delivers
+// nothing. It reports whether it did; ConfirmPlaying(gen) shows it playing once audio
+// flows again. Ignored unless gen is the current attempt and playing.
+func (s *Speaker) StallPlayback(gen uint64) bool {
+	s.lock()
+
+	if s.playGen != gen || s.source == sourceStandby || s.playStatus != statePlay {
+		s.unlock()
+
+		return false
+	}
+
+	s.playStatus = stateBuffering
+	notify := s.onPlayChange
+	s.unlock()
+
+	if notify != nil {
+		notify()
+	}
+
+	return true
+}
+
 // FailPlayback drops a buffering source back to STOP_STATE when the stream never
 // produced audio (no stream URL, ffmpeg refused to start, watchdog expired), so the
 // UI shows "off" instead of spinning forever. Ignored unless gen is still current.

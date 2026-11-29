@@ -523,6 +523,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Browse an empty DLNA container through `/api/upnp/browse`; expect HTTP 200 with `[]` | open | open | open | open |
 | Play a DLNA folder of 60-second WAV tracks with duration metadata. On the first and subsequent tracks, `/api/position` progresses with a duration of 60000 ms. Seek partway through and confirm the position and audio resume there | open | open | open | open |
 | Support bundle from a Wi-Fi speaker with Bluetooth paired. Inspect the ZIP and plain-text snapshot for numbered MAC labels in network details and logs. The access point BSSID and speaker and paired device addresses do not appear | open | open | open | open |
+| Radio stall: block the station's addresses for 30 s while TuneIn plays. `/api/now` shows `BUFFERING_STATE` within about 2 s of the read-ahead running dry (log: `radio read-ahead ran dry, showing buffering`) and `PLAY_STATE` once audio plays again | open | open | open | open |
 | Confirmation on the speaker: volume held 5 s does not confirm, and the volume changes | open | open | open | open |
 | Confirmation on the speaker: a short press (under 2 s) of another key does not confirm and does nothing else | open | open | open | open |
 | Confirmation on the speaker: a key held 2 s confirms, and no preset plays or stores (ST300: the bar has no buttons; a remote key confirms) | open | open | open | open |

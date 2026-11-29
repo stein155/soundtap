@@ -36,6 +36,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Support bundles redact locally administered MAC addresses along with router and Bluetooth addresses.
 - The boot log reports mainline watchdog arming once.
 - The boot log no longer asks owners to install an mDNS NSS module.
+- Radio that stalls with nothing left in the read-ahead shows buffering instead of playing until audio flows again.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
