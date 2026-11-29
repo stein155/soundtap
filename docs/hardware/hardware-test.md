@@ -442,6 +442,11 @@ model `SoundTouch 20`, variant `spotty`, module type `scm` (what SoundTap report
 completed `hardware-st20.json` with the other reports in `releases/os-vX.Y.Z/`, which `sign.yml`
 signs against ([RELEASING.md](../../RELEASING.md)).
 
+Owner run, 2026-11-29 evening: a SoundTouch 20 Series II (second generation) ran
+`0.1.0-alpha.8`. Wi-Fi and the clock were taken over correctly from stock, as on the
+first-generation ST20. Presets were not tested because stock had none saved.
+This is an alpha.8 observation; alpha.9 has not been tested on this speaker.
+
 On a cable, also check the wired port: `eth0` gets a DHCP lease at boot and again
 after a BCO reset, and Wi-Fi keeps its own lease beside it.
 

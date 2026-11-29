@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Changed
+
+- Recorded an owner run on a SoundTouch 20 Series II with alpha.8.
+
 ### Fixed
 
 - Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
