@@ -77,6 +77,7 @@ type audioTap struct {
 	SetMultiroom func(bool)
 	SetChannel   func(audio.Channel)
 	FadeOut      func()
+	StreamEnded  func(bool)
 	// Downstream is the Snapcast latency this speaker asks for as a follower, its chain
 	// from the source bus to the DAC (runChainMeter); LeaderTrim is, while it leads, what
 	// its own delay misses the target by (leaderTrim).
@@ -95,6 +96,7 @@ func noopTap() audioTap {
 		SetMultiroom: func(bool) {},
 		SetChannel:   func(audio.Channel) {},
 		FadeOut:      func() {},
+		StreamEnded:  func(bool) {},
 		Downstream:   func() time.Duration { return 0 },
 		LeaderTrim:   func() time.Duration { return 0 },
 	}
@@ -179,7 +181,7 @@ func setupArbiter(
 	log.Info("audio arbiter up", "dev", dev, "bus", bus)
 
 	return audioTap{
-		FlushWait: mix.FlushWait, Flush: mix.Flush, Health: mix.Health,
+		FlushWait: mix.FlushWait, Flush: mix.Flush, Health: mix.Health, StreamEnded: mix.SetStreamEnded,
 		FadeOut: func() {
 			shuttingDown.Store(true)
 			fadeOutAndPowerDown(speaker, arb, &delayBlocks, log)

@@ -77,6 +77,11 @@ func (m *Mixer) Unhold() { m.held.Store(false) }
 // Held reports whether a live source is still kept silent.
 func (m *Mixer) Held() bool { return m.held.Load() }
 
+// SetStreamEnded says whether the source has written its last block, as a UPnP track that
+// played to its end has. The jitter buffer running dry after that is the stream's end and
+// is not counted as an underrun. The next stream on the bus sets it back to false.
+func (m *Mixer) SetStreamEnded(ended bool) { m.ended.Store(ended) }
+
 // holdFade is how long a released live source takes to come up from silence.
 const holdFade = time.Second
 

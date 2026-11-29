@@ -75,7 +75,7 @@ const (
 // decoder writing to the legacy path unless mixed, and flush and mute as given (nil: none).
 func testConfig(flush func(), mixed bool, mute func(bool)) *Config {
 	return &Config{
-		Sink: "", Mixed: mixed, Mute: mute, Health: nil, Flush: flush,
+		Sink: "", Mixed: mixed, Mute: mute, Health: nil, Flush: flush, StreamEnded: nil,
 		Receivers: supervise.NewProcesses(), Streams: newCache(), DecoderUser: "",
 	}
 }
@@ -217,6 +217,42 @@ func TestRunPlayerUPnPTrackEndIsNotADrop(t *testing.T) {
 	nextSpawn(t, spawns, 2*time.Second)
 	waitStatus(t, speakerState, playStopped)
 	noSpawn(t, spawns, retryBackoffMin+time.Second)
+}
+
+// A UPnP file that plays to its end tells the Mixer its stream ended, so the tail running
+// out is no underrun; the next track tells it a stream plays again.
+//
+//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
+func TestRunPlayerUPnPTrackEndEndsTheStream(t *testing.T) {
+	spawns := fakeDecoder(t, "exit 0")
+	ended := make(chan bool, 16)
+	cfg := testConfig(nil, false, nil)
+	cfg.StreamEnded = func(e bool) { ended <- e }
+	speakerState := startPlayerWith(t, nil, cfg)
+
+	selectUPnP(t, speakerState, trackA)
+	nextSpawn(t, spawns, 2*time.Second)
+	waitStatus(t, speakerState, playStopped)
+	selectUPnP(t, speakerState, trackB)
+	nextSpawn(t, spawns, 2*time.Second)
+
+	// Initial idle setup may report false before track A starts. Check the transition
+	// through ended back to playing, allowing those extra initial false reports.
+	var got []bool
+
+	deadline := time.After(2 * time.Second)
+
+	for {
+		select {
+		case e := <-ended:
+			got = append(got, e)
+			if len(got) >= 3 && !e && got[len(got)-2] && !got[len(got)-3] {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("stream ended reports %v, want false, true, false in order", got)
+		}
+	}
 }
 
 // A new selection kills the running decoder and starts one for the new location.

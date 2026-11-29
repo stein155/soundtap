@@ -139,6 +139,7 @@ type Mixer struct {
 	live                atomic.Int32                  // SetLive refill target in blocks; 0 = not live
 	prebuffer           atomic.Int32                  // SetPrebuffer override; 0 = prebufferBlocks
 	held                atomic.Bool                   // live source kept silent until Unhold
+	ended               atomic.Bool                   // SetStreamEnded: the source wrote its last block
 
 	mu       sync.Mutex
 	shut     float64       // how far the hold gate is closed: 0 open, 1 silent
@@ -200,6 +201,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		live:                atomic.Int32{},
 		prebuffer:           atomic.Int32{},
 		held:                atomic.Bool{},
+		ended:               atomic.Bool{},
 		mu:                  sync.Mutex{},
 		shut:                0,
 		closing:             false,
@@ -470,10 +472,14 @@ func (m *Mixer) takeSource(ctx context.Context, state *mixRun) ([]byte, bool) {
 		return nil, true
 	}
 
-	if stalled {
+	// A stream that ended runs dry when its tail has played: that is its end, not an
+	// underrun. Every UPnP queue counted one at its last track (WLA 2026-11-29).
+	if stalled && !m.ended.Load() {
 		m.underruns.Add(1)
 		counters.BufferUnderruns.Add(1) // /api/health (ADR 0127)
+	}
 
+	if stalled {
 		state.filling = true
 
 		state.bufferTarget = m.refillTarget()

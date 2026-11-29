@@ -434,7 +434,7 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap audioTap) {
 	goSafe("prewarm", func() {
 		player.Prewarm(ctx, radio, speaker.Presets, tuneinStreams, speaker.IsStandby, log.With("comp", "prewarm"))
 	})
-	goSafe("player", func() { runPlayer(ctx, speaker, radio, tap.Health, tap.Flush, log.With("comp", "player")) })
+	goSafe("player", func() { runPlayer(ctx, speaker, radio, tap, log.With("comp", "player")) })
 }
 
 // How long the panel shows a chord's or a key's message.

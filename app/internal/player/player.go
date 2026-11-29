@@ -52,6 +52,10 @@ type Config struct {
 	// Flush drops whatever is still queued between the bus and the DAC. nil on the legacy
 	// path, where there is no Mixer to flush.
 	Flush func()
+	// StreamEnded tells the Mixer the decoder wrote its last block (true) or a new one
+	// starts (false), so the tail running out is not counted as an underrun. nil on the
+	// legacy path.
+	StreamEnded func(ended bool)
 	// Receivers are the external receivers' processes: a stream selected over one stops it.
 	Receivers *supervise.Processes
 	// Streams keeps resolved TuneIn stream lists; nil remembers nothing.
@@ -323,6 +327,7 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 		l.cmd = nil
 		l.gen++
 		l.tailAt = time.Now()
+		l.streamEnded(true)
 		l.sp.EndPlayback(l.activePlayGen)
 
 		return
@@ -377,6 +382,7 @@ func (l *loop) pass(ctx context.Context) {
 	}
 
 	l.tailAt = time.Time{}
+	l.streamEnded(false)
 	l.handOver(cur.src, src)
 	// A continuation keeps the tail: its blocks then count towards confirmPlayback,
 	// so the next track can read as playing up to a tail (~4 s) early.
@@ -459,6 +465,12 @@ func (l *loop) handOver(previous, src string) {
 func (l *loop) flush() {
 	if l.cfg.Flush != nil {
 		l.cfg.Flush()
+	}
+}
+
+func (l *loop) streamEnded(ended bool) {
+	if l.cfg.StreamEnded != nil {
+		l.cfg.StreamEnded(ended)
 	}
 }
 
