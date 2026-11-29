@@ -91,6 +91,10 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   own channel does not start the beacon-loss watch (before, it did, and with no beacon at home
   afterwards the app reported beacon loss 8 s later and the speaker rejoined, about 6 s without a
   link after each scan).
+  Known issue: the traffic still stalls during such a scan. A ping every 100 ms from the LAN to a
+  joined SoundTouch 20, ten scans a run, had its longest gap at 3.8 and 4.3 s (open bench network,
+  two runs) and 4.3 s (WEP), 12 or 13 gaps over 1 s and 23% of replies lost over the run; without
+  scans the longest gap was 0.2 s. Before the link was kept, the longest gap was 7.3 s.
   With the setup AP up the list from before it is returned. The list holds only what the last scan
   heard, and the joined network: the table keeps older entries for the join, not for the list
   (before, a joined ST20 returned the networks its join's scan had heard, however long ago, and

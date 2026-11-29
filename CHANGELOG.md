@@ -15,6 +15,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - A DLNA queue that plays to its end no longer counts a buffer underrun in speaker health.
 - The production hardening notes say why the Bluetooth event watchers run as root.
 
+### Known issues
+
+- **A Wi-Fi scan briefly interrupts a joined SoundTouch 20.** Opening the Wi-Fi settings scans
+  for networks, and each scan stops the speaker's network traffic for up to about 4 s (it was
+  about 7 s). It stays joined.
+
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.9 carries; what it changes is listed under
