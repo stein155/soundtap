@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"strconv"
@@ -25,6 +26,7 @@ import (
 const (
 	// notificationTimeout bounds playing a notification.
 	notificationTimeout = 10 * time.Second
+	notifyFetchTimeout  = 5 * time.Second
 	// notificationCeiling is the loudest notification on a model that clips above it.
 	notificationCeiling = 70
 	// defaultNotificationVolume is used when the request names none.
@@ -79,8 +81,8 @@ type speakerNotifyBody struct {
 // LAN controllers may trigger it; the normal host and CSRF guard still applies.
 //
 // Two shapes, by Content-Type:
-//   - application/json {url,...}: play a URL the player fetches directly. Use this
-//     for remote clips and for Google TTS (pass the translate_tts URL straight through).
+//   - application/json {url,...}: check that the URL can be read, then let the player
+//     fetch the clip. Use this for remote clips and for Google TTS.
 //   - anything else: the body IS the audio file. SoundTap caches it and serves it back
 //     to the player on loopback, so a local caller can provide a chime without hosting it.
 //     Metadata comes from the query string (?volume=&artist=&album=&track=); an
@@ -122,10 +124,52 @@ func (s *Server) speakerNotifyURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	clipURL, problem := s.probeNotification(r.Context(), body.URL)
+	if problem != "" {
+		apiError(w, http.StatusBadGateway, problem)
+
+		return
+	}
+
 	s.playNotification(w, r, speaker.Notification{
-		URL: body.URL, Volume: body.Volume,
+		URL: clipURL, Volume: body.Volume,
 		Artist: body.Artist, Album: body.Album, Track: body.Track,
 	})
+}
+
+// probeNotification follows vetted redirects and checks that the clip can be read before
+// a notification can interrupt playback. The decoder uses the final URL directly.
+func (s *Server) probeNotification(ctx context.Context, rawURL string) (string, string) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, http.NoBody)
+	if err != nil {
+		return "", "invalid clip request"
+	}
+
+	resp, err := s.notifyClient.Do(req)
+	if err != nil {
+		return "", "could not fetch the clip"
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		return "", "clip server returned HTTP " + strconv.Itoa(resp.StatusCode)
+	}
+
+	var prefix [512]byte
+
+	read, err := io.ReadFull(resp.Body, prefix[:])
+	if read == 0 || (err != nil && !errors.Is(err, io.ErrUnexpectedEOF)) {
+		return "", "could not read the clip"
+	}
+
+	contentType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+
+	detected := http.DetectContentType(prefix[:read])
+	if contentType == "text/html" || contentType == "application/json" || strings.HasPrefix(detected, "text/html") {
+		return "", "clip server returned a web response instead of audio"
+	}
+
+	return resp.Request.URL.String(), ""
 }
 
 func (s *Server) speakerNotifyUpload(w http.ResponseWriter, r *http.Request) {

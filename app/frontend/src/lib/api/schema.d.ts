@@ -2778,7 +2778,7 @@ export interface paths {
         put?: never;
         /**
          * Play a clip over the current source
-         * @description Smart-home hubs post doorbells here. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An appKey or app_key, in the body or as a query parameter, is accepted and ignored.
+         * @description Smart-home hubs post doorbells here. For a URL, SoundTap reads the start of the clip before accepting the notification. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An appKey or app_key, in the body or as a query parameter, is accepted and ignored.
          */
         post: {
             parameters: {
@@ -2801,7 +2801,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
+                /** @description Notification queued */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2810,6 +2810,15 @@ export interface paths {
                         "application/json": {
                             status?: string;
                         };
+                    };
+                };
+                /** @description The remote clip could not be fetched or read. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 default: components["responses"]["Error"];

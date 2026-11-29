@@ -4,6 +4,8 @@
 package web_test
 
 import (
+	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -57,12 +59,70 @@ func doLoopbackCT(
 	return rec
 }
 
+func notificationServer(t *testing.T) (http.Handler, *speakerstate.Speaker) {
+	t.Helper()
+
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/missing.wav":
+			http.NotFound(w, r)
+		case "/empty.wav":
+			w.WriteHeader(http.StatusOK)
+		case "/page.wav":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>Unavailable</html>"))
+		default:
+			w.Header().Set("Content-Type", "audio/mpeg")
+			_, _ = w.Write([]byte("ID3fake-mp3-bytes"))
+		}
+	}))
+	t.Cleanup(origin.Close)
+
+	dialer := &net.Dialer{}
+	transport := &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		conn, err := dialer.DialContext(ctx, network, origin.Listener.Addr().String())
+		if err != nil {
+			return nil, err //nolint:wrapcheck // forwarded transport error
+		}
+
+		return conn, nil
+	}}
+	t.Cleanup(transport.CloseIdleConnections)
+	srv, spk, _ := newServerSrv(t)
+	srv.SetNotificationClientForTest(&http.Client{Transport: transport})
+
+	return srv.Handler(), spk
+}
+
+func TestSpeakerNotifyUnreadableURL(t *testing.T) {
+	t.Parallel()
+
+	handler, spk := notificationServer(t)
+
+	for path, reason := range map[string]string{
+		"missing.wav": "HTTP 404",
+		"empty.wav":   "could not read",
+		"page.wav":    "instead of audio",
+	} {
+		body := `{"url":"http://192.0.2.10/` + path + `"}`
+
+		rec := doLoopbackCT(t, handler, "POST", "/api/speaker/notify", "application/json", body)
+		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), reason) {
+			t.Errorf("%s: status = %d, body %q; want 502 with %q", path, rec.Code, rec.Body.String(), reason)
+		}
+	}
+
+	if note := spk.LastNotification(); note != nil {
+		t.Errorf("unreadable clip queued a notification: %+v", note)
+	}
+}
+
 func TestSpeakerNotifyURL(t *testing.T) {
 	t.Parallel()
 
-	handler, spk := newServer(t)
+	handler, spk := notificationServer(t)
 
-	const body = `{"url":"http://translate.google.com/translate_tts?q=hoi","volume":40,` +
+	const body = `{"url":"http://192.0.2.10/translate_tts?q=hoi","volume":40,` +
 		`"artist":"Afvalwijzer","track":"Morgen: GFT"}`
 
 	rec := doLoopbackCT(t, handler, "POST", "/api/speaker/notify", "application/json", body)
@@ -74,8 +134,8 @@ func TestSpeakerNotifyURL(t *testing.T) {
 	if note == nil {
 		t.Fatal("sim recorded no notification")
 	}
-	// A URL is passed straight through to the firmware (TTS / remote clips).
-	if note.URL != "http://translate.google.com/translate_tts?q=hoi" || note.Volume != 40 {
+	// A readable remote clip keeps its URL and metadata.
+	if note.URL != "http://192.0.2.10/translate_tts?q=hoi" || note.Volume != 40 {
 		t.Errorf("url/volume wrong: %+v", note)
 	}
 
@@ -97,7 +157,7 @@ func TestSpeakerNotifyIgnoresAppKey(t *testing.T) {
 		`{"url":"http://192.0.2.10/chime.mp3","volume":25,"artist":"Bel","appKey":"any-key"}`,
 		`{"url":"http://192.0.2.10/chime.mp3","volume":25,"artist":"Bel","app_key":"any-key"}`,
 	} {
-		handler, spk := newServer(t)
+		handler, spk := notificationServer(t)
 
 		rec := doLoopbackCT(t, handler, "POST", "/api/speaker/notify", "application/json", body)
 		if rec.Code != 200 {
@@ -214,7 +274,7 @@ func TestSpeakerNotifyRejectsEmptyURL(t *testing.T) {
 func TestSpeakerNotifyAcceptsLAN(t *testing.T) {
 	t.Parallel()
 
-	handler, _ := newServer(t)
+	handler, _ := notificationServer(t)
 	body := strings.NewReader(`{"url":"http://192.168.1.5/a.mp3"}`)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/speaker/notify", body)
 	req.Host = "127.0.0.1:8000"

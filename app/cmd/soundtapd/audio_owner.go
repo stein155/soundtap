@@ -69,7 +69,7 @@ func playAnnouncement(
 	cmd := exec.CommandContext(cctx, "ffmpeg", "-nostdin", "-loglevel", "warning",
 		"-probesize", "32768", "-analyzeduration", "0",
 		"-rw_timeout", "15000000", "-max_redirects", "0",
-		"-protocol_whitelist", player.FFmpegProtocols, "-i", player.FFmpegURL(cctx, notification.URL),
+		"-protocol_whitelist", player.FFmpegProtocols, "-i", notification.URL,
 		"-f", "s16le", "-ar", strconv.Itoa(audio.SampleRate), "-ac", "2",
 		"-flush_packets", "1", "pipe:1")
 

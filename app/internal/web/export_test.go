@@ -144,3 +144,8 @@ func (s *Server) AttachForTest(fn func(*Attached)) {
 	s.AttachSoundbar(a.Soundbar)
 	s.AttachUPnP(a.UPnP)
 }
+
+// SetNotificationClientForTest supplies the clip transport without contacting an external server.
+func (s *Server) SetNotificationClientForTest(client *http.Client) {
+	s.notifyClient = client
+}

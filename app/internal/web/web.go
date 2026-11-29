@@ -191,6 +191,7 @@ type Server struct {
 	devices deviceRegistry
 	// capabilities is what this speaker can do, handed over by soundtapd at startup.
 	capabilities   []string
+	notifyClient   *http.Client
 	notifyBase     string                // base URL the firmware fetches uploaded notification clips from
 	audioMu        sync.Mutex            // guards audioClips and builtinClips
 	audioClips     map[string]*audioClip // short-lived uploaded notification audio, keyed by URL name

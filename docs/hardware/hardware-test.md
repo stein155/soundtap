@@ -148,6 +148,8 @@ line pointing at the bus config.
 2. **Duck + restore** — with TuneIn playing, `POST /api/speaker/notify` a short clip.
    Expect: source dips (~-14 dB), clip plays over the top, source ramps back to full. No
    click/cut, no stuck-ducked state after the clip ends.
+   Repeat with a URL that returns HTTP 404. The API returns 502 and the source stays at its
+   listening volume.
 3. **DAC pacing and rate** — during (1), check for stutter, wrong pitch or speed and record
    the requested sink format/rate and the card's actual `hw_params`. The current ALSA sink
    is paced by blocking writes to `aplay`; the legacy raw sink uses the Mixer timer
@@ -519,6 +521,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Bluetooth | 2026-11-12 | 2026-11-17 | n/a (Series I) | 2026-11-17 |
 | AUX | 2026-11-24 (owner's report) | 2026-11-12 | 2026-11-12 | n/a |
 | DLNA | 2026-11-13 | 2026-11-14 | 2026-11-14 | 2026-11-15 |
+| URL notifications during playback (section B.2). A good clip plays and restores the source volume. A URL returning 404 gives HTTP 502 and leaves the source at listening volume | open | open | open | open |
 | Confirmation on the speaker: volume held 5 s does not confirm, and the volume changes | open | open | open | open |
 | Confirmation on the speaker: a short press (under 2 s) of another key does not confirm and does nothing else | open | open | open | open |
 | Confirmation on the speaker: a key held 2 s confirms, and no preset plays or stores (ST300: the bar has no buttons; a remote key confirms) | open | open | open | open |

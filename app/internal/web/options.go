@@ -22,6 +22,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/tunein"
 	"github.com/stein155/soundtap/app/internal/update"
+	"github.com/stein155/soundtap/app/internal/upnp"
 	"github.com/stein155/soundtap/app/internal/web/firmware"
 )
 
@@ -127,6 +128,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.favoritesStore = favorites.Open(filepath.Join(opts.Home, "favorites.json"))
 	srv.startedAt = time.Now()
 	srv.ui = newGzipAssets(sub, http.FileServer(http.FS(sub)))
+	srv.notifyClient = upnp.MediaClient(notifyFetchTimeout)
 	srv.proxy = &http.Client{Timeout: publicProxyTimeout, Transport: publicOnlyTransport()}
 	srv.fw = firmware.New(opts.Log, opts.Home)
 	srv.hub = newHub(srv.pollState, opts.Log.With("comp", "events"))

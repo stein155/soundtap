@@ -15,6 +15,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - **SoundTouch 20 can join European Wi-Fi on channels 12 and 13.** A speaker marked
   `EU` requests the German regulatory domain, and speaker health warns when Linux
   leaves Wi-Fi on the world domain.
+- Notification requests report an upstream error when the remote clip cannot be read.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
