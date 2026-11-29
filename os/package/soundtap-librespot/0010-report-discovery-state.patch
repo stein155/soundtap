@@ -1,0 +1,147 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Report discovery registration and its last error
+
+--- a/discovery/src/lib.rs
++++ b/discovery/src/lib.rs
+@@ -177,6 +177,37 @@
+ #[allow(unused)]
+ const TXT_RECORD: [&str; 2] = ["VERSION=1.0", "CPath=/"];
+ 
++// SoundTap keeps only fixed diagnostic codes in its public status files: never a
++// device name, D-Bus message, credential or other data supplied by a peer.
++pub fn soundtap_discovery_state(state: &str, error: Option<&str>) {
++    let Ok(dir) = std::env::var("SOUNDTAP_SPOTIFY_DISCOVERY") else { return };
++    soundtap_write_discovery(std::path::Path::new(&dir), state, error);
++}
++
++fn soundtap_write_discovery(dir: &std::path::Path, state: &str, error: Option<&str>) {
++    use std::os::unix::fs::PermissionsExt;
++    for (file, value) in [("discovery-state", Some(state)), ("discovery-error", error)] {
++        if let Some(value) = value {
++            let path = dir.join(file);
++            if std::fs::write(&path, value).is_ok() {
++                let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644));
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++#[test]
++fn soundtap_discovery_keeps_last_error_after_registration() {
++    let dir = std::env::temp_dir().join(format!("soundtap-discovery-{}", std::process::id()));
++    std::fs::create_dir_all(&dir).unwrap();
++    soundtap_write_discovery(&dir, "failed", Some("collision"));
++    soundtap_write_discovery(&dir, "registered", None);
++    assert_eq!(std::fs::read_to_string(dir.join("discovery-state")).unwrap(), "registered");
++    assert_eq!(std::fs::read_to_string(dir.join("discovery-error")).unwrap(), "collision");
++    std::fs::remove_dir_all(dir).unwrap();
++}
++
+ #[cfg(feature = "with-avahi")]
+ async fn avahi_task(
+     name: Cow<'static, str>,
+@@ -275,6 +306,7 @@
+                         }
+                         EntryGroupState::Established => {
+                             log::info!("Published zeroconf service");
++                            soundtap_discovery_state("registered", None);
+                         }
+                         EntryGroupState::Collision => {
+                             // This most likely means that librespot has unintentionally been started twice.
+@@ -285,14 +317,12 @@
+                             // won't be hit.
+                             //
+                             // EntryGroup has been withdrawn at this point already!
+-                            log::error!("zeroconf collision for name '{}'", &name);
+                             return Err(zbus::Error::Failure(format!("zeroconf collision for name: {name}")).into());
+                         }
+                         EntryGroupState::Failure => {
+                             // TODO: Back off/treat as fatal?
+                             // EntryGroup has been withdrawn at this point already!
+                             // There seems to be no code in Avahi that actually sets this state.
+-                            log::error!("zeroconf failure: {}", error);
+                             return Err(zbus::Error::Failure(format!("zeroconf failure: {error}")).into());
+                         }
+                     }
+@@ -305,6 +335,7 @@
+ 
+         // Avahi disappeared (or the service was immediately taken over by a
+         // new daemon) => drop all handles, and reconnect
++        soundtap_discovery_state("starting", Some("avahi_disconnected"));
+         log::info!("Avahi disappeared, trying to reconnect");
+     }
+ }
+@@ -323,6 +354,14 @@
+         tokio::select! {
+             res = avahi_task(name, port, &mut entry_group) => {
+                 if let Err(e) = res {
++                    let kind = if e.to_string().to_ascii_lowercase().contains("collision") {
++                        "collision"
++                    } else if e.to_string().contains("zeroconf failure") {
++                        "avahi_failure"
++                    } else {
++                        "avahi_error"
++                    };
++                    soundtap_discovery_state("failed", Some(kind));
+                     log::error!("Avahi error: {}", e);
+                     let _ = status_tx.send(DiscoveryEvent::ZeroconfError(e));
+                 }
+@@ -544,9 +583,11 @@
+             // Yields credentials
+             Poll::Ready(Some(DiscoveryEvent::Credentials(creds))) => Poll::Ready(Some(creds)),
+             // Also terminate the stream on fatal server or MDNS/DNS-SD errors.
+-            Poll::Ready(Some(
+-                DiscoveryEvent::ServerError(_) | DiscoveryEvent::ZeroconfError(_),
+-            )) => Poll::Ready(None),
++            Poll::Ready(Some(DiscoveryEvent::ServerError(_))) => {
++                soundtap_discovery_state("failed", Some("server_error"));
++                Poll::Ready(None)
++            }
++            Poll::Ready(Some(DiscoveryEvent::ZeroconfError(_))) => Poll::Ready(None),
+             Poll::Ready(None) => Poll::Ready(None),
+             Poll::Pending => Poll::Pending,
+         }
+--- a/discovery/src/server.rs
++++ b/discovery/src/server.rs
+@@ -288,7 +288,6 @@
+         let listener = match TcpListener::bind(address) {
+             Ok(listener) => listener,
+             Err(e) => {
+-                warn!("Discovery server failed to start: {e}");
+                 return Err(e.into());
+             }
+         };
+@@ -302,7 +301,6 @@
+                 debug!("Zeroconf server listening on 0.0.0.0:{}", *port);
+             }
+             Err(e) => {
+-                warn!("Discovery server failed to start: {e}");
+                 return Err(e.into());
+             }
+         }
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1904,6 +1904,7 @@
+ 
+     let mut sys = System::new();
+ 
++    librespot::discovery::soundtap_discovery_state("starting", None);
+     if let Some(zeroconf_backend) = setup.zeroconf_backend {
+         // When started at boot as a service discovery may fail due to it
+         // trying to bind to interfaces before the network is actually up.
+@@ -1936,8 +1937,14 @@
+                         tokio::time::sleep(DISCOVERY_RETRY_TIMEOUT).await;
+                     } else {
+                         debug!("System uptime > 1 min, not retrying to initialise discovery");
++                        let reason = if e.to_string().to_ascii_lowercase().contains("address family not supported") {
++                            "address_family_not_supported"
++                        } else {
++                            "initialization_failed"
++                        };
++                        librespot::discovery::soundtap_discovery_state("failed", Some(reason));
+                         warn!("Could not initialise discovery: {e}");
+                         break None;
+                     }
+                 }
+             }

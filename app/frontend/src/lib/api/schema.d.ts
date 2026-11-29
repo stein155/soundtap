@@ -1638,7 +1638,17 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": {
+                            available: boolean;
+                            authenticated: boolean;
+                            connected: boolean;
+                            reauthRequired: boolean;
+                            state: string;
+                            /** @description Discovery registration state: unknown, starting, registered, failed or unavailable. */
+                            discovery: string;
+                            /** @description Last discovery error code since boot, or empty. */
+                            discoveryError: string;
+                        };
                     };
                 };
                 default: components["responses"]["Error"];

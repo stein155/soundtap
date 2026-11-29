@@ -58,8 +58,9 @@ const (
 // Client talks to librespot's control API, and through it to Spotify's own client
 // endpoints on the session librespot holds.
 type Client struct {
-	Ctl  string // base URL of the control API
-	HTTP *http.Client
+	Ctl          string // base URL of the control API
+	HTTP         *http.Client
+	DiscoveryDir string // fixed-code discovery diagnostics written by librespot
 
 	cache metaCache // normalised tracks and albums, by id
 
@@ -77,9 +78,10 @@ func New() *Client {
 	return &Client{
 		Ctl: "http://" + CtlAddr,
 		// librespot control API is on loopback, which SafeTransport refuses.
-		HTTP:  &http.Client{Timeout: ctlTimeout},
-		cache: metaCache{mu: sync.Mutex{}, order: nil, byKey: nil},
-		heard: atomic.Int64{},
+		HTTP:         &http.Client{Timeout: ctlTimeout},
+		DiscoveryDir: "/run/soundtap/spotify",
+		cache:        metaCache{mu: sync.Mutex{}, order: nil, byKey: nil},
+		heard:        atomic.Int64{},
 	}
 }
 
@@ -89,7 +91,9 @@ type Status struct {
 	Authenticated  bool   `json:"authenticated"`
 	Connected      bool   `json:"connected"`
 	ReauthRequired bool   `json:"reauthRequired"`
-	State          string `json:"state"` // unpaired, connecting, connected, reconnecting, auth_required, unavailable
+	State          string `json:"state"`          // session state
+	Discovery      string `json:"discovery"`      // unknown, starting, registered, failed, unavailable
+	DiscoveryError string `json:"discoveryError"` // last fixed error code, or empty
 }
 
 type ctlStatus struct {
@@ -104,14 +108,18 @@ type ctlStatus struct {
 // Status reports the session state. librespot not running is "unavailable", not an error.
 func (c *Client) Status(ctx context.Context) Status {
 	session, err := c.ctlStatus(ctx)
+
+	discovery, lastError := c.discoveryStatus()
 	if err != nil {
 		return Status{
-			Available: false, Authenticated: false, Connected: false, ReauthRequired: false, State: "unavailable",
+			Available: false, Authenticated: false, Connected: false, ReauthRequired: false,
+			State: "unavailable", Discovery: "unavailable", DiscoveryError: lastError,
 		}
 	}
 
 	out := Status{
-		Available: true, Authenticated: false, Connected: false, ReauthRequired: false, State: session.State,
+		Available: true, Authenticated: false, Connected: false, ReauthRequired: false,
+		State: session.State, Discovery: discovery, DiscoveryError: lastError,
 	}
 	switch session.State {
 	case "connected":

@@ -8,8 +8,11 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -98,7 +101,50 @@ func newTest(t *testing.T, ctl *fakeCtl) *Client {
 // status is a Status as the receiver's state maps to it.
 func status(state string, authenticated, connected, reauth bool) Status {
 	return Status{
-		Available: true, Authenticated: authenticated, Connected: connected, ReauthRequired: reauth, State: state,
+		Available: true, Authenticated: authenticated, Connected: connected, ReauthRequired: reauth,
+		State: state, Discovery: "unknown", DiscoveryError: "",
+	}
+}
+
+func TestDiscoveryStatusSurvivesReceiverExitAndRejectsUntrustedText(t *testing.T) {
+	t.Parallel()
+	client := newTest(t, newCtl("unpaired", "", nil))
+	client.DiscoveryDir = t.TempDir()
+	write := func(name, value string) {
+		t.Helper()
+
+		err := os.WriteFile(filepath.Join(client.DiscoveryDir, name), []byte(value), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("discovery-state", "registered")
+	write("discovery-error", "collision")
+
+	if got := client.Status(t.Context()); got.Discovery != "registered" || got.DiscoveryError != "collision" {
+		t.Fatalf("registered: %+v", got)
+	}
+
+	client.Ctl = "http://127.0.0.1:1"
+	if got := client.Status(t.Context()); got.Discovery != "unavailable" || got.DiscoveryError != "collision" {
+		t.Fatalf("stopped: %+v", got)
+	}
+
+	write("discovery-error", "credential should never be exposed")
+
+	if got := client.Status(t.Context()); got.DiscoveryError != "" {
+		t.Fatalf("untrusted discovery text escaped: %+v", got)
+	}
+
+	fifo := filepath.Join(client.DiscoveryDir, "discovery-error")
+
+	err := errors.Join(os.Remove(fifo), syscall.Mkfifo(fifo, 0o600))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := client.Status(t.Context()); got.DiscoveryError != "" {
+		t.Fatalf("fifo read as a code: %+v", got)
 	}
 }
 

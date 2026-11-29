@@ -1309,7 +1309,7 @@ shared_file "${TMP_DIR}/resolv.conf"
 # on exec ends this script, before soundtapd and the network (2026-11-22, WLA).
 [ ! -p "${RUN_DIR}/snapcast.pcm" ] || { chgrp "${SOUNDTAPD_USER}" "${RUN_DIR}/snapcast.pcm" && chmod 0664 "${RUN_DIR}/snapcast.pcm"; } || log "ERROR: snapcast tap not writable for soundtapd"
 # The media daemons' runtime directories, made before soundtapd (which cannot chown).
-{ mkdir -p "${RUN_DIR}/spotify" && chown spotify:audio "${RUN_DIR}/spotify" && chmod 0700 "${RUN_DIR}/spotify"; } || log "ERROR: ${RUN_DIR}/spotify not librespot's"
+{ mkdir -p "${RUN_DIR}/spotify" && chown spotify:audio "${RUN_DIR}/spotify" && chmod 0711 "${RUN_DIR}/spotify"; } || log "ERROR: ${RUN_DIR}/spotify not librespot's"
 # snapserver rewrites the server.json soundtapd seeds and keeps (snapserver_state.go).
 { mkdir -p "${RUN_DIR}/snapserver" && chown "snapcast:${SOUNDTAPD_USER}" "${RUN_DIR}/snapserver" && chmod 2770 "${RUN_DIR}/snapserver"; } || log "ERROR: ${RUN_DIR}/snapserver not shared"
 # Devices. Read-write: the watchdog, keypad and buttons, IR, the panel's and the codec's SPI,

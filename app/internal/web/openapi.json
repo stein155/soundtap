@@ -1612,7 +1612,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "available": { "type": "boolean" },
+                    "authenticated": { "type": "boolean" },
+                    "connected": { "type": "boolean" },
+                    "reauthRequired": { "type": "boolean" },
+                    "state": { "type": "string" },
+                    "discovery": { "type": "string", "description": "Discovery registration state: unknown, starting, registered, failed or unavailable." },
+                    "discoveryError": { "type": "string", "description": "Last discovery error code since boot, or empty." }
+                  },
+                  "required": ["available", "authenticated", "connected", "reauthRequired", "state", "discovery", "discoveryError"]
                 }
               }
             }

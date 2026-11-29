@@ -43,7 +43,10 @@ func daemon(name, bin string, args func() []string) supervise.Spec {
 func procEnv() map[string][]string {
 	return map[string][]string{
 		// librespot serves soundtapd's Spotify browsing on this loopback address.
-		librespotBin: {"SOUNDTAP_SPOTIFY_CTL=" + spotify.CtlAddr, "SOUNDTAP_SPOTIFY_BOUNDARY=1"},
+		librespotBin: {
+			"SOUNDTAP_SPOTIFY_CTL=" + spotify.CtlAddr, "SOUNDTAP_SPOTIFY_BOUNDARY=1",
+			"SOUNDTAP_SPOTIFY_DISCOVERY=/run/soundtap/spotify",
+		},
 	}
 }
 

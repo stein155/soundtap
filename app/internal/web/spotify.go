@@ -109,7 +109,8 @@ func offsetParam(r *http.Request) int {
 func (s *Server) spotifyStatus(w http.ResponseWriter, r *http.Request) {
 	if s.spotify == nil {
 		writeJSON(w, http.StatusOK, spotify.Status{
-			State: "unavailable", Available: false, Authenticated: false, Connected: false, ReauthRequired: false,
+			State: "unavailable", Available: false, Authenticated: false, Connected: false,
+			ReauthRequired: false, Discovery: "unavailable", DiscoveryError: "",
 		})
 
 		return

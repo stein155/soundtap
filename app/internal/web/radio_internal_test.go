@@ -1699,7 +1699,7 @@ func TestSpotifyPauseIsReportedByNow(t *testing.T) {
 	}))
 	t.Cleanup(ctl.Close)
 	srv.AttachForTest(func(h *Attached) {
-		h.Spotify.Client, h.Spotify.Account = &spotify.Client{Ctl: ctl.URL, HTTP: ctl.Client()}, nil
+		h.Spotify.Client, h.Spotify.Account = &spotify.Client{Ctl: ctl.URL, HTTP: ctl.Client(), DiscoveryDir: ""}, nil
 	})
 
 	err := spk.SetSource(context.Background(), "SPOTIFY")

@@ -63,6 +63,14 @@ func (s *Server) debugText(r *http.Request) string {
 	out.WriteString("\n== discovery ==\n")
 	s.writeDiscoveryDebug(&out)
 
+	if s.spotify != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), spotifyStatusTimeout)
+		status := s.spotify.Status(ctx)
+
+		cancel()
+		fmt.Fprintf(&out, "spotify    : %s, last error: %s\n", status.Discovery, status.DiscoveryError)
+	}
+
 	s.writeDebugStores(&out)
 	s.writeDebugPairedClients(&out)
 

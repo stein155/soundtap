@@ -21,6 +21,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   and the LAN subnets it answers, so the filter can be checked without a shell.
 - A network filter update that fails once is retried when the Wi-Fi lease renews.
 - Clarified hardware test instructions for logs, network probes and playback.
+- Spotify Connect status and the support bundle show whether the speaker's discovery is
+  registered and the last discovery error code.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
