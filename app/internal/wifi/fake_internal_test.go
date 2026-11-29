@@ -28,6 +28,9 @@ import (
 // errExitStatus is a command of the fake box that fails.
 var errExitStatus = errors.New("exit status 1")
 
+// slowScan is the STATUS call from which a "slow" network is found.
+const slowScan = 4
+
 // fakeNet is a network as the fake wpa_supplicant holds it.
 type fakeNet struct {
 	ssid     string // decoded
@@ -36,14 +39,15 @@ type fakeNet struct {
 	priority int
 }
 
-// supplicant is a fake wpa_supplicant behind the control socket. Where says, per SSID,
-// what the air does: "ok" joins, "wrong_key" fails the handshake, "kicked" associates and is then
-// deauthenticated for its key management ("kicked_bco" as the ST20 reports that), "refused"
-// associates and is sent away (status 43) again and again, holding wpa_supplicant on it as the ST20's bench showed
-// (no lower-priority network is tried meanwhile), anything else (or nothing) is not in range. A
-// network whose security is not the one the air has for its SSID (fakeSys.sec) is not in range
-// for it either, as wpa_supplicant skips a BSS whose security does not match. A join takes one
-// STATUS to scan, then the result.
+// supplicant is a fake wpa_supplicant behind the control socket. Where says, per SSID, what the
+// air does: "ok" joins, "slow" joins once slowScan STATUS calls have gone by (a hidden network
+// that answers only a later probe, or one the first scans miss), "wrong_key" fails the handshake,
+// "kicked" associates and is then deauthenticated for its key management ("kicked_bco" as the ST20
+// reports that), "refused" associates and is sent away (status 43) again and again, holding
+// wpa_supplicant on it as the ST20's bench showed (no lower-priority network is tried meanwhile),
+// anything else (or nothing) is not in range. A network whose security is not the one the air has
+// for its SSID (fakeSys.sec) is not in range for it either, as wpa_supplicant skips a BSS whose
+// security does not match. A join takes one STATUS to scan, then the result.
 type supplicant struct {
 	mu        sync.Mutex
 	sys       *fakeSys
@@ -227,6 +231,10 @@ func (f *supplicant) result(saved *fakeNet) string {
 	}
 
 	verdict, pass, ok := f.sys.air(saved.ssid)
+	if verdict == "slow" && f.steps >= slowScan {
+		verdict = "ok"
+	}
+
 	if ok && verdict == "ok" {
 		key, _ := pbkdf2.Key(sha1.New, pass, []byte(saved.ssid), 4096, 32)
 		if saved.vars["psk"] != hex.EncodeToString(key) {

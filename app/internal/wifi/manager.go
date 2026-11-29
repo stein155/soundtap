@@ -551,6 +551,15 @@ func (m *Manager) joinFailed(ctx context.Context, sess *session, confPath string
 	m.log.Warn("wifi join failed", "reason", res.reason, "states", strings.Join(res.seen, " "))
 
 	switch {
+	case exists(good) && !sameFile(confPath, good) && goodStandsIn(confPath, good, res.reason) &&
+		copyFile(good, confPath) == nil:
+		// New settings that do not join, a mistyped password above all: a speaker that was
+		// on the network must not need the setup AP to get back, with or without AP mode:
+		// they are tried alone (passNetworks), so nothing else joins meanwhile.
+		m.log.Info("wifi join failed; back to the last network that worked")
+		_ = os.WriteFile(m.state("wifi-fallback-reason"), []byte(res.reason+"\n"), publicFileMode)
+
+		return true, nil
 	case !m.hasAPMode(ctx):
 		// No AP mode: a setup AP cannot start, so wpa_supplicant and udhcpc keep trying
 		// instead of the network being dropped.
@@ -565,14 +574,6 @@ func (m *Manager) joinFailed(ctx context.Context, sess *session, confPath string
 				joined: false, assoc: -1, took: -1, seen: nil, reason: "",
 			})
 		}), nil
-	case exists(good) && !sameFile(confPath, good) && goodStandsIn(confPath, good, res.reason) &&
-		copyFile(good, confPath) == nil:
-		// New settings that do not join, a mistyped password above all: a speaker that was
-		// on the network must not need the setup AP to get back.
-		m.log.Info("wifi join failed; back to the last network that worked")
-		_ = os.WriteFile(m.state("wifi-fallback-reason"), []byte(res.reason+"\n"), publicFileMode)
-
-		return true, nil
 	case !m.triedOthers && m.othersInRange(ctx, sess, confPath):
 		// wifi.conf's network is there but refuses the speaker (a bad key management, say):
 		// wpa_supplicant keeps at it for the whole join and never reaches a saved network
@@ -695,14 +696,26 @@ func (m *Manager) apOnly(ctx context.Context, reason string) error {
 }
 
 // passNetworks is what a pass joins: networks, or after wifi.conf's network failed the other
-// saved networks in range alone (othersInRange).
+// saved networks in range alone (othersInRange). New settings that have not joined yet (a
+// wifi.conf other than wifi.conf.good) go alone too: with the known networks loaded below
+// them, wpa_supplicant joined one of those as soon as a scan found it, before a hidden network
+// answered its probe or a scan found the new one, and the new choice was dropped for it. When
+// the new network fails, joinFailed goes back to the last network that worked and says why.
 func (m *Manager) passNetworks(confPath string, conf Record) ([]network, error) {
 	nets, err := networks(confPath, conf)
-	if err != nil || len(m.others) == 0 {
-		return nets, err
+	if err != nil {
+		return nil, err
 	}
 
-	nets, m.others = m.others, nil
+	if len(m.others) > 0 {
+		nets, m.others = m.others, nil
+
+		return nets, nil
+	}
+
+	if good := confPath + ".good"; exists(good) && !sameFile(confPath, good) {
+		return nets[:1], nil
+	}
 
 	return nets, nil
 }

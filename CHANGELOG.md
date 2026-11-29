@@ -28,6 +28,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   speaker, which chained the group or looped it.
 - **The speaker's address in the app is current within a second of a network change.** After
   a switch to another Wi-Fi network it used to show the old network's address for up to 15 s.
+- **A newly saved Wi-Fi network is what the speaker joins, also a hidden one.** With another
+  saved network in range, the speaker used to go straight back to that one and drop the new
+  choice without saying so. The new network is now tried on its own first; when it fails, the
+  speaker goes back to the last network that worked and the app shows why.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

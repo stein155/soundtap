@@ -853,11 +853,40 @@ func TestNewCredentialsJoinAndAreRemembered(t *testing.T) {
 		t.Fatalf("known = %+v", known)
 	}
 
+	// New settings go to wpa_supplicant alone; the known networks follow once they joined.
 	cmds := bench.sys.supServer().Commands()
 	if !slices.Contains(cmds, "SET_NETWORK 0 ssid "+fmt.Sprintf("%x", "office")) ||
-		!slices.Contains(cmds, "SET_NETWORK 1 ssid "+fmt.Sprintf("%x", "home")) ||
-		!slices.Contains(cmds, "SET_NETWORK 1 priority 5") {
+		countPrefix(cmds, "ADD_NETWORK") != 1 {
 		t.Fatalf("networks = %q", cmds)
+	}
+}
+
+// A new network that a scan finds only late (a hidden one, which answers only a probe that
+// names it) is still what joins, though the last network that worked is in range and found
+// at once: the new settings are tried alone, and wifi.conf keeps them.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestANewNetworkIsTriedBeforeTheKnownOnes(t *testing.T) {
+	bench := newRig(t, "rhino")
+	home := NewRecord("home", "", "homepass1")
+
+	err := WriteConf(bench.conf+".good", home)
+	if err == nil {
+		err = Remember(bench.conf+".known", home)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bench.save("hidden", "hiddenpass")
+	bench.sys.where["home"] = "ok"
+	bench.sys.where["hidden"] = "slow"
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+
+	if got := ParseConf([]byte(bench.read(bench.conf))); got.SSIDB64 != b64("hidden") {
+		t.Fatalf("wifi.conf = %+v; want the new network", got)
 	}
 }
 
