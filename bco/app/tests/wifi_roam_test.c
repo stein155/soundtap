@@ -350,7 +350,6 @@ int main(void)
     unsigned t_end = t;
     poll(t_end, t_end + 2 * WIFI_BEACON_LOSS_MS);
     assert(state == WIFI_UP && !wifi_event_next(&e));
-    t = t_end;
     assert(wifi_scan(0) == 3 && wifi_bss_heard(0) && !wifi_bss_heard(1) && wifi_bss_heard(2));
     n = cmds(c, 512);
     unsigned seen_ch[14] = {0};
