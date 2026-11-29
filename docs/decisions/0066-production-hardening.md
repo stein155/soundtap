@@ -91,6 +91,14 @@ ports (the two BlueZ's own service file keeps) and writes BlueZ's pairings, whic
 does not have. avahi-daemon drops to its own `avahi` user after binding UDP 5353, as upstream
 builds it.
 
+bt.sh itself runs as root, started by init, and so do the two watchers it starts beside the
+stack: `bluealsa-cli monitor`, for a phone's PCM and its Volume, and `dbus-monitor --system`,
+for AVRCP's track and play status. Each only writes event lines into bt.sh's wake FIFO, and bt.sh
+kills and restarts both with the stack. `dbus-monitor` stays root: on the system bus it becomes a
+monitor through `BecomeMonitor`, which dbus-daemon allows only root and its own user. `bluealsa-cli` could run as
+`bluealsa`, but its `volume` writes carry the phone's volume sync, so that move waits for a run
+with a phone.
+
 ### soundtapd runs as its own user; what needs root goes through soundtap-root
 
 `users.txt` creates `soundtapd` (group `soundtapd`, member of `audio` for the source bus).

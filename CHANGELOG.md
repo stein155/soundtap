@@ -13,6 +13,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 ### Fixed
 
 - A DLNA queue that plays to its end no longer counts a buffer underrun in speaker health.
+- The production hardening notes say why the Bluetooth event watchers run as root.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
