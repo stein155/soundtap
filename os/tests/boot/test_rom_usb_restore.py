@@ -671,7 +671,10 @@ class BuildKnobTest(unittest.TestCase):
 
 
 class ST300GuidanceTest(unittest.TestCase):
+    """What the ST300 entry tells an owner about ROM USB recovery."""
+
     def test_rom_usb_guidance(self) -> None:
+        """The cable, the power order and what has not been run are all named."""
         entry = R.MODELS["st300"].entry
         self.assertIn("connect the micro-USB port to this host", entry)
         self.assertIn("power the bar on", entry)
