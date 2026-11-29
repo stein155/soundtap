@@ -290,6 +290,16 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             with self.assertRaisesRegex(SystemExit, "mnt/nv"):
                 check.validate(tmp)
 
+    def test_rejects_avahi_with_the_nss_warning(self) -> None:
+        """The firmware uses Avahi over D-Bus and omits the stock daemon's NSS warning."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fixture(tmp)
+            write(root / "usr/sbin/avahi-daemon",
+                  b"\x7fELF\0WARNING: No NSS support for mDNS detected, consider installing nss-mdns!\0",
+                  executable=True)
+            with self.assertRaisesRegex(SystemExit, "Avahi still emits the NSS warning"):
+                check.validate(root)
+
     def test_rejects_snapcast_built_without_flac(self) -> None:
         """Snapcast built without FLAC is refused.
 

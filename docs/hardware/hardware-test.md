@@ -96,11 +96,6 @@ persistent-state permission before changing presets, settings or Wi-Fi.
    `/proc/sys/kernel/modules_disabled` reads `1` and the log says `module loading closed`
    ([ADR 0132](../decisions/0132-modules-locked-after-boot.md)); on the ST300 the CPSW modules are in
    `/proc/modules` and its wired port still takes a lease.
-   Expected in the boot log and not a fault: avahi's `WARNING: No NSS support for mDNS detected,
-   consider installing nss-mdns!`. The image is built on musl, which has no NSS for nss-mdns to
-   plug into, and nothing on the speaker resolves `.local` names through the C library:
-   soundtapd is pure Go, whose resolver never loads NSS modules, and finds other speakers by the
-   addresses avahi's D-Bus `ResolveService` gives it. Do not add nss-mdns.
 5. Cold boot three times and warm reboot three times. After each, `GET /api/health` shows
    `boot.ubootCount` 1 and no warning about it: above 1 an earlier start of that boot hung or
    was cut before its confirm and the watchdog or a power cut started it again
@@ -513,6 +508,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | 20 warm reboots (`POST /api/reboot`, or `reboot` on an alpha image), each after the boot confirm: every boot at U-Boot count 1 (`boot.ubootCount` in `/api/health`, no boot count warning) and `boot.resetCause` without `wdt1`, back within 60 s; `/sys/kernel/reboot/mode` reads `cold` before each reboot (`rebootMode=cold` in the log); record each `resetCause`, and for any boot at count 2 its `resetCause` | open | open | open | open |
 | U-Boot never waits at its console (`bootdelay=-2` on every model, ADR 0009; `flash/recipes.go` `noConsoleWait`, `os/installer/module/installer.c`): after an install from stock and after an update over the web UI, `fw_printenv bootdelay` on an alpha image reads `-2` (the support bundle does not carry the environment); a remote key held from just before a warm reboot (`POST /api/reboot`) until soundtapd answers leaves `boot.ubootCount` at 1 with no boot count warning, 5 times | open (no remote: the environment, and 10 warm reboots each at count 1) | open | open | n/a (U-Boot's board code also sets -2 at run time, ADR 0109) |
 | Speaker list through a late mDNS answer: `GET /api/devices` on every speaker every 60 s for an hour with all four idle lists all four every time; a `not resolved: … (try 1 of 4)` in the discovery section is followed by a `peer:` line for the same speaker within 25 s | open | open | open | open |
+| Avahi boot and discovery: the boot log has no `No NSS support for mDNS detected` warning, the speaker appears under `_soundtap._tcp` in an mDNS browse, and two speakers discover each other in the app | open | open | open | open |
 | Multiroom leader | 2026-11-13 | 2026-11-14 | 2026-11-14 | open |
 | Multiroom follower | 2026-11-14 | 2026-11-13 | 2026-11-14 | 2026-11-15 |
 | Multiroom on the FLAC stream (section D.6): leader CPU and follower dropouts against PCM, steady through source restarts | open | open | open | open |

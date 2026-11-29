@@ -138,6 +138,12 @@ SPDX-FileCopyrightText = "2026 SoundTap contributors"
 SPDX-License-Identifier = "GPL-2.0-only"
 
 [[annotations]]
+path = "os/board/common/patches/avahi/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 SoundTap contributors"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+[[annotations]]
 path = "os/board/common/patches/libglib2/*.patch"
 precedence = "override"
 SPDX-FileCopyrightText = "Philip Withnall"

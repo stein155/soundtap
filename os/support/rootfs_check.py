@@ -17,7 +17,7 @@ EXECUTABLES = [
     "opt/soundtap/clock.sh", "opt/soundtap/lan-allow.sh",
     "opt/soundtap/bt.sh", "opt/soundtap/bt-ctl.sh",
     "opt/soundtap/bt-source.sh", "opt/soundtap/bt-nowplaying.sh", "usr/bin/btmgmt",
-    "usr/sbin/hostapd",
+    "usr/sbin/hostapd", "usr/sbin/avahi-daemon",
     "usr/bin/bluealsa", "usr/bin/bluealsa-aplay", "usr/bin/bluealsa-cli",
     "opt/soundtap/airplay-source.sh", "usr/bin/shairport-sync", "usr/bin/nqptp",
     "usr/sbin/ubiattach", "usr/sbin/iw", "usr/sbin/wpa_supplicant", "usr/sbin/wpa_cli",
@@ -297,6 +297,9 @@ def validate_binaries(root: Path) -> None:
         fail("soundtapd is not a 32-bit little-endian ARM ELF")
     if not arm_elf(inside(root, root / "usr/bin/ffmpeg")):
         fail("FFmpeg is not a 32-bit little-endian ARM ELF")
+    avahi = inside(root, root / "usr/sbin/avahi-daemon")
+    if b"No NSS support for mDNS detected" in avahi.read_bytes():
+        fail("Avahi still emits the NSS warning")
 
 
 def validate_image_state(root: Path, *, allow_baked_wifi: bool) -> None:
