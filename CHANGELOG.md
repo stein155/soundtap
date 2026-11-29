@@ -12,6 +12,9 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- **A speaker that joins newly saved Wi-Fi keeps its other networks.** When new settings
+  joined on their own, the known networks were never loaded afterwards, so a speaker whose
+  new network went away stayed offline until soundtapd restarted.
 - **SoundTouch 20 can join European Wi-Fi on channels 12 and 13.** A speaker marked
   `EU` requests the German regulatory domain, and speaker health warns when Linux
   leaves Wi-Fi on the world domain.

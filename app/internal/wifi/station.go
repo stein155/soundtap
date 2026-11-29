@@ -420,42 +420,81 @@ func (m *Manager) configure(ctx context.Context, sess *session, nets []network) 
 	}
 
 	for rank := range nets {
-		saved := &nets[rank]
-
-		netID, err := conn.AddNetwork(ctx)
+		err = m.addNetwork(ctx, sess, &nets[rank], rank)
 		if err != nil {
-			return fmt.Errorf("add network: %w", err)
-		}
-
-		usable, setErr := m.setNetwork(ctx, conn, netID, saved, rank)
-		if setErr != nil && rank == 0 && !wpactrl.Refused(setErr) {
-			return fmt.Errorf("set network: %w", setErr)
-		}
-
-		if !usable || setErr != nil {
-			if setErr != nil {
-				m.log.Warn("a saved network was skipped", "rank", rank, "err", setErr)
-			} else {
-				m.log.Warn("a saved network was skipped: this build cannot join it", "rank", rank)
-			}
-
-			err = conn.RemoveNetwork(ctx, netID)
-			if err != nil {
-				return fmt.Errorf("remove network: %w", err)
-			}
-
-			continue
-		}
-
-		sess.records[netID] = saved.rec
-
-		err = conn.EnableNetwork(ctx, netID)
-		if err != nil {
-			return fmt.Errorf("enable network: %w", err)
+			return err
 		}
 	}
 
 	return nil
+}
+
+// addNetwork hands wpa_supplicant one saved network at rank's priority. Only a control socket
+// that stops answering for rank 0 is an error; a network refused or this build cannot join is
+// removed again and logged.
+func (m *Manager) addNetwork(ctx context.Context, sess *session, saved *network, rank int) error {
+	conn := sess.conn
+
+	netID, err := conn.AddNetwork(ctx)
+	if err != nil {
+		return fmt.Errorf("add network: %w", err)
+	}
+
+	usable, setErr := m.setNetwork(ctx, conn, netID, saved, rank)
+	if setErr != nil && rank == 0 && !wpactrl.Refused(setErr) {
+		return fmt.Errorf("set network: %w", setErr)
+	}
+
+	if !usable || setErr != nil {
+		if setErr != nil {
+			m.log.Warn("a saved network was skipped", "rank", rank, "err", setErr)
+		} else {
+			m.log.Warn("a saved network was skipped: this build cannot join it", "rank", rank)
+		}
+
+		err = conn.RemoveNetwork(ctx, netID)
+		if err != nil {
+			return fmt.Errorf("remove network: %w", err)
+		}
+
+		return nil
+	}
+
+	sess.records[netID] = saved.rec
+
+	err = conn.EnableNetwork(ctx, netID)
+	if err != nil {
+		return fmt.Errorf("enable network: %w", err)
+	}
+
+	return nil
+}
+
+// addTheRest hands wpa_supplicant, once a pass that went alone has joined (passNetworks), the
+// saved networks it left out, below the one joined: without them a station whose network went
+// away later never came back to another one, and sat without Wi-Fi until soundtapd restarted.
+func (m *Manager) addTheRest(ctx context.Context, sess *session, confPath string, conf Record, joined []network) {
+	all, err := networks(confPath, conf)
+	if err != nil {
+		return
+	}
+
+	rank := len(joined)
+
+	for i := range all {
+		if slices.ContainsFunc(joined, func(n network) bool { return n.rec.SSIDB64 == all[i].rec.SSIDB64 }) {
+			continue
+		}
+
+		err = m.addNetwork(ctx, sess, &all[i], rank)
+		if err != nil {
+			m.log.Warn("a saved network was not loaded after the join", "err", err)
+
+			return
+		}
+
+		rank++
+	}
 }
 
 // setNetwork sets one network's name, probe and priority, then its security.

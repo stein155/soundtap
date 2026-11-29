@@ -534,6 +534,7 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 	switch {
 	case res.joined:
 		m.joined(ctx, sess, confPath, confRec, &res)
+		m.addTheRest(ctx, sess, confPath, confRec, nets)
 
 		return m.watch(ctx, sess, nil), nil
 	case ctx.Err() != nil:

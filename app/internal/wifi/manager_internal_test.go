@@ -853,10 +853,18 @@ func TestNewCredentialsJoinAndAreRemembered(t *testing.T) {
 		t.Fatalf("known = %+v", known)
 	}
 
-	// New settings go to wpa_supplicant alone; the known networks follow once they joined.
+	// New settings go to wpa_supplicant alone; the known networks follow once they joined,
+	// below them.
+	bench.eventually("home loaded after the join", func() bool {
+		return slices.Contains(bench.sys.supServer().Commands(), "ENABLE_NETWORK 1")
+	})
+
 	cmds := bench.sys.supServer().Commands()
-	if !slices.Contains(cmds, "SET_NETWORK 0 ssid "+fmt.Sprintf("%x", "office")) ||
-		countPrefix(cmds, "ADD_NETWORK") != 1 {
+	office := slices.Index(cmds, "SET_NETWORK 0 ssid "+fmt.Sprintf("%x", "office"))
+	joined := slices.Index(cmds, "ENABLE_NETWORK 0")
+	home := slices.Index(cmds, "SET_NETWORK 1 ssid "+fmt.Sprintf("%x", "home"))
+
+	if office < 0 || joined < office || home < joined || !slices.Contains(cmds, "SET_NETWORK 1 priority 5") {
 		t.Fatalf("networks = %q", cmds)
 	}
 }
@@ -888,6 +896,11 @@ func TestANewNetworkIsTriedBeforeTheKnownOnes(t *testing.T) {
 	if got := ParseConf([]byte(bench.read(bench.conf))); got.SSIDB64 != b64("hidden") {
 		t.Fatalf("wifi.conf = %+v; want the new network", got)
 	}
+	// Once joined, the known network is loaded below it, so losing the new one later falls
+	// back to home instead of leaving the station with nothing to join.
+	bench.eventually("home loaded after the join", func() bool {
+		return slices.Contains(bench.sys.supServer().Commands(), "ENABLE_NETWORK 1")
+	})
 }
 
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
