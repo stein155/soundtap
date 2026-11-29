@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/web"
 	"github.com/stein155/soundtap/app/internal/wifi"
+	"github.com/stein155/soundtap/app/internal/wpactrl/wpactrltest"
 )
 
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
@@ -185,5 +187,57 @@ func TestForgetWifiWhileJoinedToNone(t *testing.T) {
 	_, err = os.Stat(conf + ".good")
 	if !os.IsNotExist(err) {
 		t.Errorf("wifi.conf.good still there: %v", err)
+	}
+}
+
+// A forgotten network leaves the running wpa_supplicant too, so a disconnect cannot bring the
+// speaker back onto it; the network joined now stays loaded.
+func TestForgottenNetworkLeavesTheStation(t *testing.T) {
+	t.Parallel()
+
+	dir := wpactrltest.ShortDir(t)
+	loaded := map[string]string{"0": "home", "1": "test"}
+	srv := wpactrltest.Listen(t, dir, "wlan0", func(cmd string) string {
+		switch {
+		case cmd == "LIST_NETWORKS":
+			var out strings.Builder
+
+			out.WriteString("network id / ssid / bssid / flags\n")
+
+			for _, id := range []string{"0", "1"} {
+				if ssid, ok := loaded[id]; ok {
+					out.WriteString(id + "\t" + ssid + "\tany\t\n")
+				}
+			}
+
+			return out.String()
+		case strings.HasPrefix(cmd, "GET_NETWORK "):
+			return "\"" + loaded[strings.Fields(cmd)[1]] + "\"\n"
+		case strings.HasPrefix(cmd, "REMOVE_NETWORK "):
+			delete(loaded, strings.TrimPrefix(cmd, "REMOVE_NETWORK "))
+
+			return "OK\n"
+		}
+
+		return ""
+	})
+
+	removed, err := removeStationNetwork(context.Background(), srv.Path, []byte("home"))
+	if err != nil || removed != 1 {
+		t.Fatalf("remove = %d, %v", removed, err)
+	}
+
+	if !srv.Has("REMOVE_NETWORK 0") || srv.Has("REMOVE_NETWORK 1") {
+		t.Fatal("the forget did not remove exactly the forgotten network")
+	}
+
+	removed, err = removeStationNetwork(context.Background(), srv.Path, []byte("home"))
+	if err != nil || removed != 0 {
+		t.Fatalf("a second forget = %d, %v", removed, err)
+	}
+
+	removed, err = removeStationNetwork(context.Background(), dir+"/none", []byte("home"))
+	if err != nil || removed != 0 {
+		t.Fatalf("no wpa_supplicant = %d, %v", removed, err)
 	}
 }

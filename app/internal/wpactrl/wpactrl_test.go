@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -251,5 +252,35 @@ func TestALateReplyIsNotTheNextOnes(t *testing.T) {
 
 	if !conn.Ping(pctx) {
 		t.Fatal("PING took STATUS's late reply for its own")
+	}
+}
+
+func TestNetworkIDsReadsEachSSIDBack(t *testing.T) {
+	t.Parallel()
+
+	conn, _, _ := dial(t, func(cmd string) string {
+		switch cmd {
+		case "LIST_NETWORKS":
+			return "network id / ssid / bssid / flags\n" +
+				"0\thome\tany\t[CURRENT]\n1\tlab\tany\t\n2\t\\xff\tany\t\n3\thome\tany\t\n"
+		case "GET_NETWORK 0 ssid", "GET_NETWORK 3 ssid":
+			return "\"home\"\n"
+		case "GET_NETWORK 1 ssid":
+			return "\"lab\"\n"
+		case "GET_NETWORK 2 ssid":
+			return "ff\n"
+		}
+
+		return ""
+	})
+
+	for _, test := range []struct {
+		ssid string
+		want []int
+	}{{"home", []int{0, 3}}, {"lab", []int{1}}, {"\xff", []int{2}}, {"gone", nil}} {
+		ids, err := conn.NetworkIDs(context.Background(), []byte(test.ssid))
+		if err != nil || !slices.Equal(ids, test.want) {
+			t.Fatalf("NetworkIDs(%q) = %v, %v; want %v", test.ssid, ids, err, test.want)
+		}
 	}
 }

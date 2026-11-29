@@ -19,6 +19,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Browsing an empty DLNA folder returns an empty array.
 - **A speaker that answers late once stays in the speaker list.** One missed answer used to hide
   it from the other speakers' lists, from multi-room and from the app for ten minutes.
+- **A Wi-Fi network you forget stays forgotten.** The speaker used to keep it loaded until its
+  next restart, and went back to it when the network it was on went away.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

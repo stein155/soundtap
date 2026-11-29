@@ -14,7 +14,9 @@
 package wpactrl
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -340,6 +342,53 @@ func (c *Conn) SelectNetwork(ctx context.Context, id int) error {
 // RemoveNetwork forgets network id.
 func (c *Conn) RemoveNetwork(ctx context.Context, id int) error {
 	return c.OK(ctx, fmt.Sprintf("REMOVE_NETWORK %d", id))
+}
+
+// NetworkIDs lists the network blocks loaded now whose SSID is ssid. LIST_NETWORKS prints an
+// SSID escaped, so each block's ssid is read back with GET_NETWORK, which gives it quoted or,
+// when it is not printable, as hex.
+func (c *Conn) NetworkIDs(ctx context.Context, ssid []byte) ([]int, error) {
+	list, err := c.Request(ctx, "LIST_NETWORKS")
+	if err != nil {
+		return nil, err
+	}
+
+	var ids []int
+
+	for i, line := range strings.Split(list, "\n") {
+		idText, _, _ := strings.Cut(line, "\t")
+
+		netID, err := strconv.Atoi(strings.TrimSpace(idText))
+		if i == 0 || err != nil {
+			continue
+		}
+
+		got, err := c.Request(ctx, fmt.Sprintf("GET_NETWORK %d ssid", netID))
+		if err != nil {
+			return nil, err
+		}
+
+		if bytes.Equal(configBytes(strings.TrimSpace(got)), ssid) {
+			ids = append(ids, netID)
+		}
+	}
+
+	return ids, nil
+}
+
+// configBytes reads a value in wpa_supplicant's configuration syntax: a quoted string, or hex.
+// Anything else (FAIL) reads as nil.
+func configBytes(v string) []byte {
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		return []byte(v[1 : len(v)-1])
+	}
+
+	b, err := hex.DecodeString(v)
+	if err != nil {
+		return nil
+	}
+
+	return b
 }
 
 // RemoveAllNetworks forgets every network block.
