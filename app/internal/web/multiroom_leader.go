@@ -181,13 +181,30 @@ func listenAsk(host string) func(context.Context) {
 // postMultiroomListen lets the caller reach the stream port: a follower that comes back on
 // its own (leader reboot, restart) asks before it dials. It is as open as the rest of the
 // LAN API, so what it keeps out is passive listeners.
-func (*Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
+func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil {
 		allowFollower(r.Context(), host)
 	}
 
+	s.noteListen()
+
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// listenHold is how long after a follower's last ask this speaker still counts as leading
+// without a snapclient of it connected: a follower asks on every join and then on every
+// leader watch tick (30 s), and its snapclient may take longer than that to connect, or not
+// connect at all while the leader is in standby.
+const listenHold = 45 * time.Second
+
+// noteListen records that a follower asked to listen now.
+func (s *Server) noteListen() { s.lastListen.Store(time.Now().UnixNano()) }
+
+// leads reports whether this speaker leads a group: a follower connected to its snapserver,
+// or one that asked to listen less than listenHold ago.
+func (s *Server) leads(ctx context.Context) bool {
+	return time.Since(time.Unix(0, s.lastListen.Load())) < listenHold || multiroom.Leads(ctx, s.groupEnv())
 }
 
 // checkLeader runs one WatchLeader tick and returns the failure count for the next; see

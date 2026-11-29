@@ -552,6 +552,39 @@ func TestFollowRefusedWhileLeadingListeners(t *testing.T) {
 	}
 }
 
+// A leader whose follower has just joined, before that follower's snapclient is connected,
+// still refuses to follow another speaker: it leads from the follower's first ask.
+//
+//nolint:paralleltest // it swaps the package-level follower hook
+func TestFollowRefusedRightAfterAFollowerJoined(t *testing.T) {
+	orig := allowFollower
+
+	t.Cleanup(func() { allowFollower = orig })
+
+	allowFollower = func(context.Context, string) {}
+	leader := new(Server)
+	leader.homeDir = t.TempDir()
+	leader.log = slog.New(slog.DiscardHandler)
+
+	listen := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/listen", nil)
+	listen.RemoteAddr = "192.168.1.9:51000"
+	leader.postMultiroomListen(httptest.NewRecorder(), listen)
+
+	w := httptest.NewRecorder()
+	leader.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
+		strings.NewReader(`{"host":"10.0.1.126"}`)))
+
+	if w.Code != http.StatusConflict {
+		t.Fatalf("follow by a leader with a follower just joined returned %d, want 409", w.Code)
+	}
+
+	leader.lastListen.Store(time.Now().Add(-listenHold).UnixNano())
+
+	if leader.leads(t.Context()) {
+		t.Fatal("a follower's ask still counts after listenHold")
+	}
+}
+
 // A speaker refuses to follow one that itself follows: no chains, and no loop when the
 // other one follows this speaker.
 //

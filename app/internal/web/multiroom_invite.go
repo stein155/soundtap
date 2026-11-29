@@ -230,5 +230,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 		allowFollower(r.Context(), addr.String())
 	}
 
+	s.noteListen()
+
 	writeJSON(w, http.StatusOK, map[string]string{"invited": target, "following": self})
 }

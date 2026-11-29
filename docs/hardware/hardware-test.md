@@ -611,6 +611,7 @@ prohibited and historical results are not silently counted as pending executable
 | cancelled or replaced sleep timer does not reach standby | open |
 | leave a multiroom group through the web server; regroup | open |
 | follow refuses the speaker's own names: `POST /api/multiroom/follow` with its own `.local` name, `soundtap.local` and its bare name each answers 400 `invalid host`, and another speaker's name still joins | open |
+| a leader refuses to follow from the moment a follower joins: `POST /api/multiroom/follow` on the follower with the leader's host, then within 1 s the same on the leader with a third speaker's host answers 409 `this speaker leads a group; ungroup it first`; with the leader in standby as well | open |
 | clearing pairings ends a phone's stream | open |
 | standby CPU and keypad/display wake latency; every key and 1750 ms preset hold; partial CPU measurements above | open |
 | multiroom follower starts in a local source's order | open |

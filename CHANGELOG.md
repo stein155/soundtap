@@ -23,6 +23,9 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   next restart, and went back to it when the network it was on went away.
 - **A speaker can no longer be told to follow itself by name.** Asked to follow its own
   `.local` name or its name at the router, it used to join its own group and sit silent.
+- **A speaker that a follower has just joined no longer follows another speaker.** In the
+  seconds before the follower's stream connected, the leader could be grouped under a third
+  speaker, which chained the group or looped it.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

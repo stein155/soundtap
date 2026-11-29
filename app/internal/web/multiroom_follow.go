@@ -191,7 +191,7 @@ func (s *Server) followRefusal(ctx context.Context, host, id string) (int, strin
 	}
 	// A speaker others are listening to cannot follow in turn: A following B while B
 	// follows A is a loop that plays nothing, and each extra hop adds a snapserver buffer.
-	if host != "" && multiroom.Leads(ctx, s.groupEnv()) {
+	if host != "" && s.leads(ctx) {
 		return http.StatusConflict, "this speaker leads a group; ungroup it first"
 	}
 	// Nor may it follow a speaker that follows in turn: that is a chain, and with this
