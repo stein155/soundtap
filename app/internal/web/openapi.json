@@ -2532,6 +2532,7 @@
               "application/json": {
                 "schema": {
                   "type": "array",
+                  "minItems": 0,
                   "items": {
                     "$ref": "#/components/schemas/UPnPItem"
                   }

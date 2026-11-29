@@ -179,6 +179,10 @@ func (s *Server) upnpBrowse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if items == nil {
+		items = []upnp.Item{}
+	}
+
 	writeJSON(w, http.StatusOK, items)
 }
 

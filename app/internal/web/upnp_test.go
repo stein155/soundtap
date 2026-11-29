@@ -157,6 +157,18 @@ func TestUPnPBrowseWithRegistry(t *testing.T) {
 	}
 }
 
+func TestUPnPBrowseEmptyContainer(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _ := newServerSrv(t)
+	srv.AttachForTest(func(h *web.Attached) { h.UPnP.Registry = newFakeRegistry() })
+
+	rec := do(t, srv.Handler(), "GET", "/api/upnp/browse?server=test&id=empty", "")
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "[]" {
+		t.Fatalf("empty container = %d %s, want 200 []", rec.Code, rec.Body)
+	}
+}
+
 func TestUPnPBrowseMissingServer(t *testing.T) {
 	t.Parallel()
 
