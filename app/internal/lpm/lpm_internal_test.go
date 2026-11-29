@@ -430,6 +430,31 @@ func TestLPMChoiceSurvivesARestart(t *testing.T) {
 	}
 }
 
+// The processor reports its lip-sync delay only in a status, which a restart of the module
+// does not bring: a new link shows the delay last reported.
+func TestLPMLipSyncSurvivesARestart(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	link := New(home, "test")
+	link.loadLipSync()
+
+	if _, ok := link.LipSync(); ok {
+		t.Fatal("a delay with nothing saved")
+	}
+
+	status := make([]byte, lpmFrameLen)
+	status[0x48], status[0x49] = 0, 40
+	link.statusMode(status)
+
+	restarted := New(home, "test")
+	restarted.loadLipSync()
+
+	if ms, ok := restarted.LipSync(); !ok || ms != 40 {
+		t.Fatalf("after a restart %d, %v; want 40", ms, ok)
+	}
+}
+
 func TestLPMLipSync(t *testing.T) {
 	t.Parallel()
 

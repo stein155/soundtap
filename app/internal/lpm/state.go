@@ -40,8 +40,11 @@ type Link struct {
 	// alive is set by the processor's first frame: before that nothing is sent to it.
 	alive atomic.Bool
 	// lipSync is the delay the bar's audio waits for the picture, in ms plus one; 0 while
-	// no status has said.
+	// neither a status nor the saved file has said.
 	lipSync atomic.Int32
+	// lipSyncMu orders the saves of lipSync; lipSyncSaved is what the file holds, plus one.
+	lipSyncMu    sync.Mutex
+	lipSyncSaved int32
 
 	// AudioModes: the 0x14 status carries it at 0x3f; 0 there is "unspecified".
 	AudioModes *Choice
@@ -69,9 +72,12 @@ func New(home, version string) *Link {
 		ownsVolume: atomic.Bool{},
 		alive:      atomic.Bool{},
 		lipSync:    atomic.Int32{},
+		lipSyncMu:  sync.Mutex{},
 		AudioModes: nil,
 		CECModes:   nil,
 		HDMIInputs: nil,
+
+		lipSyncSaved: 0,
 	}
 	link.AudioModes = &Choice{
 		link: link, what: "audio mode", op: lpmAudioMode, wide: true, file: "bar-audio-mode",
@@ -327,10 +333,14 @@ func (l *Link) SetLipSync(delay int) error {
 	}
 
 	(*send)("lip-sync", lpmFrame(lpmProcessor, lpmLipSyncSet, binary.BigEndian.AppendUint32(nil, uint32(delay))))
-	l.lipSync.Store(int32(delay) + 1)
+	l.keepLipSync(int32(delay))
 
 	return nil
 }
+
+// lipSyncFile is the lip-sync delay last known, in ms: the processor reports it only in a
+// status, which comes when its source changes, not when the module starts.
+const lipSyncFile = "bar-lip-sync"
 
 // Tone asks the processor for its tone and returns the one it last sent, nil until it has.
 func (l *Link) Tone() *speaker.Tone {
@@ -408,6 +418,50 @@ func (l *Link) PickInput(source string) error {
 	return nil
 }
 
+// loadLipSync takes the saved delay back after a restart, until a status reports one.
+func (l *Link) loadLipSync() {
+	raw, err := os.ReadFile(filepath.Join(l.choiceDir, lipSyncFile))
+	if err != nil {
+		return
+	}
+
+	saved, err := strconv.ParseUint(strings.TrimSpace(string(raw)), 10, 16)
+	if err != nil {
+		return
+	}
+
+	l.lipSyncMu.Lock()
+	defer l.lipSyncMu.Unlock()
+
+	l.lipSyncSaved = int32(saved) + 1 // already on the NAND: no write back
+	l.lipSync.CompareAndSwap(0, int32(saved)+1)
+}
+
+// keepLipSync makes delay current and saves it when the file holds another value.
+func (l *Link) keepLipSync(delay int32) {
+	l.lipSyncMu.Lock()
+	defer l.lipSyncMu.Unlock()
+
+	l.lipSync.Store(delay + 1)
+
+	if l.lipSyncSaved == delay+1 {
+		return
+	}
+
+	path, text := filepath.Join(l.choiceDir, lipSyncFile), []byte(strconv.Itoa(int(delay))+"\n")
+
+	err := atomicjson.WriteFile(path, text, stateFileMode)
+	if err != nil {
+		l.lipSyncSaved = 0
+
+		slog.Warn("lpm save lip-sync", "comp", "lpm", "err", err)
+
+		return
+	}
+
+	l.lipSyncSaved = delay + 1
+}
+
 func (l *Link) ask(what string, op byte) {
 	if send := l.send.Load(); send != nil {
 		(*send)(what, lpmFrame(lpmProcessor, op, nil))
@@ -416,6 +470,6 @@ func (l *Link) ask(what string, op byte) {
 
 // statusMode keeps the audio mode and lip-sync delay a 0x14 status reports.
 func (l *Link) statusMode(status []byte) {
-	l.lipSync.Store(int32(binary.BigEndian.Uint16(status[0x48:])) + 1)
+	l.keepLipSync(int32(binary.BigEndian.Uint16(status[0x48:])))
 	l.AudioModes.report(uint32(status[0x3f]))
 }

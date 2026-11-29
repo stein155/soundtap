@@ -38,6 +38,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - The boot log no longer asks owners to install an mDNS NSS module.
 - Radio that stalls with nothing left in the read-ahead shows buffering instead of playing until audio flows again.
 - TuneIn presets taken over from the stock software without a logo get the station's logo.
+- The SoundTouch 300 shows its last known lip-sync delay after a restart instead of none until the bar reports it.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

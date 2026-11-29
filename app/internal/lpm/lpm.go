@@ -345,6 +345,8 @@ func (s *session) start(ctx context.Context) {
 		c.Load()
 	}
 
+	link.loadLipSync()
+
 	send := s.send
 	link.send.Store(&send)
 	// The recovery combo puts the processor in update mode and it says nothing until told

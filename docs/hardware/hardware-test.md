@@ -780,7 +780,7 @@ prohibited and historical results are not silently counted as pending executable
 | install writes the full chain; a second install leaves mtd0-mtd4 identical | open |
 | join a hidden network; visible networks still join | open |
 | remote's mute shows in SoundTap | open |
-| bar's input remembered across a restart | open |
+| bar's input remembered across a restart; `GET /api/soundbar/lip-sync` gives the same `ms` before and after a soundtapd restart in standby | open |
 | bar answers ping, follows volume, speakers read | 2026-11-15: volume 3 and 19 read back, bass module paired and connected |
 | six small speaker scripts print their errors | open |
 | Wi-Fi returns within a minute after a router power cut | open |
