@@ -715,17 +715,20 @@ func TestEnvKeysCoverEveryScriptFlashWrites(t *testing.T) {
 	installer := &flash.Installer{Target: target, Run: run, Open: nil}
 	markers := flash.SoundTapMarkers(target.PersistentName)
 
-	for name, step := range map[string]func() error{
-		"recipes": func() error { return installer.InstallMainlineRecipes(nand.Read, "ginger") },
-		"select":  func() error { return installer.SelectBootSlot(nand.Read, target.Alternate, markers) },
-		"hold":    func() error { return installer.HoldRunningSlot(nand.Read) },
-		"settle":  func() error { return installer.SettleRunningSlot(nand.Read, markers) },
-		"confirm": func() error { return installer.ConfirmPendingBoot(nand.Read) },
-		"stock":   func() error { return installer.InstallStockRecipes(nand.Read) },
+	for _, step := range []struct {
+		name string
+		run  func() error
+	}{
+		{"recipes", func() error { return installer.InstallMainlineRecipes(nand.Read, "ginger") }},
+		{"select", func() error { return installer.SelectBootSlot(nand.Read, target.Alternate, markers) }},
+		{"hold", func() error { return installer.HoldRunningSlot(nand.Read) }},
+		{"settle", func() error { return installer.SettleRunningSlot(nand.Read, markers) }},
+		{"confirm", func() error { return installer.ConfirmPendingBoot(nand.Read) }},
+		{"stock", func() error { return installer.InstallStockRecipes(nand.Read) }},
 	} {
-		err := step()
+		err := step.run()
 		if err != nil {
-			t.Errorf("%s: %v", name, err)
+			t.Errorf("%s: %v", step.name, err)
 		}
 	}
 
