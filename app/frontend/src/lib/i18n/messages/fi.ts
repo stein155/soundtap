@@ -50,7 +50,7 @@ const fi: Messages = {
   supportBundleFailed: 'Tukipaketin lataaminen epäonnistui.',
   supportDownload: 'Lataa tukipaketti',
   supportContents:
-    'ZIP-tiedosto, jossa on tämän ja aiempien käynnistysten lokit, viimeisimmästä kaatumisesta talteen jääneet tiedot, diagnostiikka, versiot ja kaiuttimen tila. Salasanat, avaimet, Wi-Fi-nimet ja julkiset IP-osoitteet on poistettu.',
+    'ZIP-tiedosto, jossa on tämän ja aiempien käynnistysten lokit, viimeisimmästä kaatumisesta talteen jääneet tiedot, diagnostiikka, versiot ja kaiuttimen tila. Salasanat, avaimet, Wi-Fi-nimet ja julkiset IP-osoitteet on poistettu. MAC-osoitteet korvataan numeroiduilla tunnisteilla.',
   supportPress: 'Kaiutin pyytää ensin painamaan painiketta. Liitä tiedosto vikailmoitukseesi.',
   notConnected: 'Ei yhdistetty',
   wifiLabel: 'Wi-Fi',

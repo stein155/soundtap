@@ -3451,7 +3451,7 @@
           "System"
         ],
         "summary": "Diagnostic bundle",
-        "description": "Waits for a press on the speaker (ADR 0055). Without download, a redacted plain-text snapshot; with download=1, a zip of that text, version, health, the kernel log, every log in full and the previous boot's ramoops records, all through the same redaction. MAC addresses become 02:00:00:00:00:NN placeholders, one per address within a bundle.",
+        "description": "Waits for a press on the speaker (ADR 0055). Without download, a redacted plain-text snapshot; with download=1, a zip of that text, version, health, the kernel log, every log in full and the previous boot's ramoops records, all through the same redaction. MAC addresses become numbered labels such as `<mac-1>`, one per address within a bundle.",
         "parameters": [
           {
             "name": "download",

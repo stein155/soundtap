@@ -50,7 +50,7 @@ const cs: Messages = {
   supportBundleFailed: 'Balíček pro podporu se nepodařilo stáhnout.',
   supportDownload: 'Stáhnout balíček pro podporu',
   supportContents:
-    'Soubor ZIP s protokoly z tohoto a předchozích spuštění, se vším, co zbylo z posledního pádu, s diagnostikou, verzemi a stavem reproduktoru. Hesla, klíče, názvy sítí Wi-Fi a veřejné IP adresy jsou z něj odstraněny.',
+    'Soubor ZIP s protokoly z tohoto a předchozích spuštění, se vším, co zbylo z posledního pádu, s diagnostikou, verzemi a stavem reproduktoru. Hesla, klíče, názvy sítí Wi-Fi a veřejné IP adresy jsou z něj odstraněny. MAC adresy jsou nahrazeny očíslovanými štítky.',
   supportPress: 'Reproduktor nejprve požádá o stisk tlačítka. Soubor přiložte k hlášení chyby.',
   notConnected: 'Nepřipojeno',
   wifiLabel: 'Wi-Fi',

@@ -49,7 +49,7 @@ const ko: Messages = {
   supportBundleFailed: '지원 자료를 다운로드하지 못했습니다.',
   supportDownload: '지원 자료 다운로드',
   supportContents:
-    '이번과 이전 부팅의 로그, 마지막 오류 때 남은 기록, 진단 정보, 버전, 스피커 상태가 담긴 ZIP 파일입니다. 암호, 키, Wi-Fi 이름, 공인 IP 주소는 제외됩니다.',
+    '이번과 이전 부팅의 로그, 마지막 오류 때 남은 기록, 진단 정보, 버전, 스피커 상태가 담긴 ZIP 파일입니다. 암호, 키, Wi-Fi 이름, 공인 IP 주소는 제외됩니다. MAC 주소는 번호가 매겨진 레이블로 바뀝니다.',
   supportPress: '먼저 스피커의 버튼을 누르라는 요청이 나옵니다. 파일은 오류 보고에 첨부하십시오.',
   notConnected: '연결되지 않음',
   wifiLabel: 'Wi-Fi',

@@ -50,7 +50,7 @@ const af: Messages = {
   supportBundleFailed: 'Die ondersteuningspakket kon nie afgelaai word nie.',
   supportDownload: 'Laai ondersteuningspakket af',
   supportContents:
-    '’n ZIP-lêer met die logs van hierdie en vorige aanskakelings, wat van die laaste ineenstorting oorgebly het, diagnostiek, weergawes en die toestand van die luidspreker. Wagwoorde, sleutels, Wi-Fi-name en openbare IP-adresse word uitgehaal.',
+    '’n ZIP-lêer met die logs van hierdie en vorige aanskakelings, wat van die laaste ineenstorting oorgebly het, diagnostiek, weergawes en die toestand van die luidspreker. Wagwoorde, sleutels, Wi-Fi-name en openbare IP-adresse word uitgehaal. MAC-adresse word deur genommerde etikette vervang.',
   supportPress:
     'Die luidspreker vra eers dat jy ’n knoppie druk. Heg die lêer by jou foutverslag aan.',
   notConnected: 'Nie verbind nie',

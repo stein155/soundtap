@@ -49,7 +49,7 @@ const nl: Messages = {
   supportBundleFailed: 'Het supportpakket kon niet worden gedownload.',
   supportDownload: 'Supportpakket downloaden',
   supportContents:
-    'Een ZIP-bestand met de logboeken van deze en eerdere keren opstarten, wat er van de laatste crash bewaard is, meetgegevens, versies en de staat van de luidspreker. Wachtwoorden, sleutels, wifi-namen en openbare IP-adressen zijn eruit gehaald.',
+    'Een ZIP-bestand met de logboeken van deze en eerdere keren opstarten, wat er van de laatste crash bewaard is, meetgegevens, versies en de staat van de luidspreker. Wachtwoorden, sleutels, wifi-namen en openbare IP-adressen zijn eruit gehaald. MAC-adressen worden vervangen door genummerde labels.',
   supportPress:
     'De luidspreker vraagt eerst om een druk op een knop. Stuur het bestand mee met je foutmelding.',
   notConnected: 'Niet verbonden',

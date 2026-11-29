@@ -51,7 +51,7 @@ const pt: Messages = {
   supportBundleFailed: 'Não foi possível baixar o pacote de suporte.',
   supportDownload: 'Baixar pacote de suporte',
   supportContents:
-    'Um arquivo ZIP com os registros desta inicialização e das anteriores, o que foi guardado da última falha, diagnósticos, versões e o estado do alto-falante. Senhas, chaves, nomes de Wi-Fi e endereços IP públicos são removidos.',
+    'Um arquivo ZIP com os registros desta inicialização e das anteriores, o que foi guardado da última falha, diagnósticos, versões e o estado do alto-falante. Senhas, chaves, nomes de Wi-Fi e endereços IP públicos são removidos. Os endereços MAC são substituídos por rótulos numerados.',
   supportPress:
     'O alto-falante pede primeiro que você pressione um botão. Anexe o arquivo ao seu relatório de erro.',
   notConnected: 'Não conectado',

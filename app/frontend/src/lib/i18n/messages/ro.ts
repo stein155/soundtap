@@ -50,7 +50,7 @@ const ro: Messages = {
   supportBundleFailed: 'Pachetul de asistență nu a putut fi descărcat.',
   supportDownload: 'Descărcați pachetul de asistență',
   supportContents:
-    'Un fișier ZIP cu jurnalele acestei porniri și ale celor dinainte, ce s-a păstrat de la ultima blocare, diagnosticare, versiuni și starea difuzorului. Parolele, cheile, numele rețelelor Wi-Fi și adresele IP publice sunt scoase.',
+    'Un fișier ZIP cu jurnalele acestei porniri și ale celor dinainte, ce s-a păstrat de la ultima blocare, diagnosticare, versiuni și starea difuzorului. Parolele, cheile, numele rețelelor Wi-Fi și adresele IP publice sunt scoase. Adresele MAC sunt înlocuite cu etichete numerotate.',
   supportPress:
     'Difuzorul cere mai întâi apăsarea unui buton. Atașați fișierul la raportul dvs. de eroare.',
   notConnected: 'Neconectat',

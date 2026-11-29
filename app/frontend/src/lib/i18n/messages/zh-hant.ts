@@ -44,7 +44,7 @@ const zhHant: Messages = {
   supportBundleFailed: '無法下載支援資料。',
   supportDownload: '下載支援資料',
   supportContents:
-    '一個 ZIP 檔，包含這次和先前幾次開機的記錄、上次當機時保留的內容、診斷資訊、版本和揚聲器狀態。密碼、金鑰、Wi-Fi 名稱和公用 IP 位址都會被移除。',
+    '一個 ZIP 檔，包含這次和先前幾次開機的記錄、上次當機時保留的內容、診斷資訊、版本和揚聲器狀態。密碼、金鑰、Wi-Fi 名稱和公用 IP 位址都會被移除。MAC 位址會以編號標籤取代。',
   supportPress: '揚聲器會先要求您按一下按鈕。請將該檔案附加到您的問題回報中。',
   notConnected: '未連線',
   wifiLabel: 'Wi-Fi',

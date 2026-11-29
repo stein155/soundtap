@@ -49,7 +49,7 @@ const da: Messages = {
   supportBundleFailed: 'Supportpakken kunne ikke hentes.',
   supportDownload: 'Hent supportpakke',
   supportContents:
-    'En ZIP-fil med logfilerne fra denne og tidligere opstarter, det, der blev gemt fra det seneste nedbrud, diagnostik, versioner og højttalerens tilstand. Adgangskoder, nøgler, Wi-Fi-navne og offentlige IP-adresser er fjernet.',
+    'En ZIP-fil med logfilerne fra denne og tidligere opstarter, det, der blev gemt fra det seneste nedbrud, diagnostik, versioner og højttalerens tilstand. Adgangskoder, nøgler, Wi-Fi-navne og offentlige IP-adresser er fjernet. MAC-adresser erstattes med nummererede etiketter.',
   supportPress: 'Højttaleren beder først om et tryk på en knap. Vedhæft filen til din fejlrapport.',
   notConnected: 'Ikke tilsluttet',
   wifiLabel: 'Wi-Fi',

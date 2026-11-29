@@ -51,7 +51,7 @@ const fr: Messages = {
   supportBundleFailed: 'Impossible de télécharger le dossier d’assistance.',
   supportDownload: 'Télécharger le dossier d’assistance',
   supportContents:
-    'Un fichier ZIP avec les journaux de ce démarrage et des précédents, ce qui a été conservé du dernier plantage, les diagnostics, les versions et l’état de l’enceinte. Les mots de passe, les clés, les noms de Wi-Fi et les adresses IP publiques en sont retirés.',
+    'Un fichier ZIP avec les journaux de ce démarrage et des précédents, ce qui a été conservé du dernier plantage, les diagnostics, les versions et l’état de l’enceinte. Les mots de passe, les clés, les noms de Wi-Fi et les adresses IP publiques en sont retirés. Les adresses MAC sont remplacées par des libellés numérotés.',
   supportPress:
     'L’enceinte demande d’abord d’appuyer sur un bouton. Joignez le fichier à votre signalement.',
   notConnected: 'Non connecté',

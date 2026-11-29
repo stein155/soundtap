@@ -48,7 +48,7 @@ const pl: Messages = {
   supportBundleFailed: 'Nie udało się pobrać pakietu diagnostycznego.',
   supportDownload: 'Pobierz pakiet diagnostyczny',
   supportContents:
-    'Plik ZIP z dziennikami bieżącego i wcześniejszych uruchomień, danymi z ostatniej awarii, diagnostyką, wersjami i stanem głośnika. Hasła, klucze, nazwy sieci Wi-Fi i publiczne adresy IP są z niego usuwane.',
+    'Plik ZIP z dziennikami bieżącego i wcześniejszych uruchomień, danymi z ostatniej awarii, diagnostyką, wersjami i stanem głośnika. Hasła, klucze, nazwy sieci Wi-Fi i publiczne adresy IP są z niego usuwane. Adresy MAC są zastępowane numerowanymi etykietami.',
   supportPress: 'Głośnik najpierw prosi o naciśnięcie przycisku. Dołącz plik do zgłoszenia błędu.',
   notConnected: 'Brak połączenia',
   wifiLabel: 'Wi-Fi',

@@ -50,7 +50,7 @@ const es: Messages = {
   supportBundleFailed: 'No se pudo descargar el paquete de soporte.',
   supportDownload: 'Descargar paquete de soporte',
   supportContents:
-    'Un archivo ZIP con los registros de este arranque y de los anteriores, lo que se guardó del último fallo, diagnósticos, versiones y el estado del altavoz. Se quitan las contraseñas, las claves, los nombres de Wi-Fi y las direcciones IP públicas.',
+    'Un archivo ZIP con los registros de este arranque y de los anteriores, lo que se guardó del último fallo, diagnósticos, versiones y el estado del altavoz. Se quitan las contraseñas, las claves, los nombres de Wi-Fi y las direcciones IP públicas. Las direcciones MAC se sustituyen por etiquetas numeradas.',
   supportPress:
     'El altavoz pide primero que pulses un botón. Adjunta el archivo a tu informe de error.',
   notConnected: 'No conectado',

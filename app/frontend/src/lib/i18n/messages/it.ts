@@ -52,7 +52,7 @@ const it: Messages = {
   supportBundleFailed: 'Impossibile scaricare il pacchetto di supporto.',
   supportDownload: 'Scarica il pacchetto di supporto',
   supportContents:
-    'Un file ZIP con i registri di questo avvio e dei precedenti, ciò che è stato conservato dell’ultimo arresto anomalo, la diagnostica, le versioni e lo stato del diffusore. Password, chiavi, nomi delle reti Wi-Fi e indirizzi IP pubblici vengono rimossi.',
+    'Un file ZIP con i registri di questo avvio e dei precedenti, ciò che è stato conservato dell’ultimo arresto anomalo, la diagnostica, le versioni e lo stato del diffusore. Password, chiavi, nomi delle reti Wi-Fi e indirizzi IP pubblici vengono rimossi. Gli indirizzi MAC vengono sostituiti con etichette numerate.',
   supportPress:
     'Prima il diffusore ti chiede di premere un tasto. Allega il file alla tua segnalazione.',
   notConnected: 'Non connesso',

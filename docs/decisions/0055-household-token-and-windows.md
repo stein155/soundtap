@@ -115,9 +115,9 @@ the network it is on, the MQTT password, librespot's credentials, the press toke
 token older firmware left), then by pattern (credential assignments, URL userinfo, network names
 given as a key, MAC addresses, public IP addresses). Every MAC, the router's BSSID (which public
 Wi-Fi location databases map to a street), the speaker's own and its paired devices', becomes
-`02:00:00:00:00:NN` in the separator it was written with, numbered in the order the bundle meets
-it, and the device id, the speaker's MAC without separators, takes its MAC's number; broadcast
-and the all-zero address stay. Private, loopback and link-local addresses stay.
+a label such as `<mac-1>` in the order the bundle meets it. The same label covers the address
+with any separator and the speaker's device ID without separators. Private, loopback and
+link-local addresses stay.
 
 Alternatives that lost: a household token, also kept in a server-set cookie (survives Safari's
 seven-day cap, not a second name or address, and still asks for pairing); exempting only private

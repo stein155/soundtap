@@ -50,7 +50,7 @@ const hu: Messages = {
   supportBundleFailed: 'A támogatási csomagot nem sikerült letölteni.',
   supportDownload: 'Támogatási csomag letöltése',
   supportContents:
-    'ZIP-fájl a mostani és a korábbi indítások naplóival, az utolsó összeomlásból megmaradt adatokkal, diagnosztikával, verziókkal és a hangszóró állapotával. A jelszavak, kulcsok, Wi-Fi-nevek és nyilvános IP-címek nincsenek benne.',
+    'ZIP-fájl a mostani és a korábbi indítások naplóival, az utolsó összeomlásból megmaradt adatokkal, diagnosztikával, verziókkal és a hangszóró állapotával. A jelszavak, kulcsok, Wi-Fi-nevek és nyilvános IP-címek nincsenek benne. A MAC-címeket számozott címkék helyettesítik.',
   supportPress: 'A hangszóró előbb gombnyomást kér. Csatolja a fájlt a hibajelentéséhez.',
   notConnected: 'Nincs kapcsolat',
   wifiLabel: 'Wi-Fi',

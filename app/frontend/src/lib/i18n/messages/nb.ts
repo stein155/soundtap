@@ -49,7 +49,7 @@ const nb: Messages = {
   supportBundleFailed: 'Støttepakken kunne ikke lastes ned.',
   supportDownload: 'Last ned støttepakke',
   supportContents:
-    'En ZIP-fil med loggene fra denne og tidligere oppstarter, det som ble tatt vare på fra det siste krasjet, diagnostikk, versjoner og tilstanden til høyttaleren. Passord, nøkler, Wi-Fi-navn og offentlige IP-adresser er fjernet.',
+    'En ZIP-fil med loggene fra denne og tidligere oppstarter, det som ble tatt vare på fra det siste krasjet, diagnostikk, versjoner og tilstanden til høyttaleren. Passord, nøkler, Wi-Fi-navn og offentlige IP-adresser er fjernet. MAC-adresser erstattes med nummererte etiketter.',
   supportPress: 'Høyttaleren ber først om et knappetrykk. Legg ved filen i feilrapporten din.',
   notConnected: 'Ikke tilkoblet',
   wifiLabel: 'Wi-Fi',

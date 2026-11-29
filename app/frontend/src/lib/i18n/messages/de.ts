@@ -52,7 +52,7 @@ const de: Messages = {
   supportBundleFailed: 'Das Supportpaket konnte nicht heruntergeladen werden.',
   supportDownload: 'Supportpaket herunterladen',
   supportContents:
-    'Eine ZIP-Datei mit den Protokollen dieses und früherer Starts, dem, was vom letzten Absturz aufbewahrt wurde, Diagnosedaten, Versionen und dem Zustand des Lautsprechers. Passwörter, Schlüssel, WLAN-Namen und öffentliche IP-Adressen werden entfernt.',
+    'Eine ZIP-Datei mit den Protokollen dieses und früherer Starts, dem, was vom letzten Absturz aufbewahrt wurde, Diagnosedaten, Versionen und dem Zustand des Lautsprechers. Passwörter, Schlüssel, WLAN-Namen und öffentliche IP-Adressen werden entfernt. MAC-Adressen werden durch nummerierte Platzhalter ersetzt.',
   supportPress:
     'Der Lautsprecher bittet zuerst um einen Tastendruck. Hängen Sie die Datei an Ihre Fehlermeldung an.',
   notConnected: 'Nicht verbunden',

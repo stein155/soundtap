@@ -42,6 +42,7 @@ const (
 	// the second as BlueZ names its object.
 	routerBSSID = "c8:0e:14:5a:6b:7c"
 	phoneBlueZ  = "dev_60_F4_45_11_22_33"
+	localMAC    = "02:00:00:ab:12:34"
 )
 
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
@@ -74,7 +75,7 @@ func seedSpeaker(t *testing.T, root string) string {
 		"[net] public address " + publicIPv4 + " and " + publicIPv6,
 		"[net] lease 192.168.1.42 from 192.168.1.1",
 		"wlan0: Associated with " + routerBSSID + " bssid=" + strings.ToUpper(routerBSSID),
-		"[bt] /org/bluez/hci0/" + phoneBlueZ + " connected",
+		"[bt] /org/bluez/hci0/" + phoneBlueZ + " connected from " + localMAC,
 		"plain line kept",
 	}, "\n")
 	log := leaks + "\n" + patterns + "\n"
@@ -196,7 +197,7 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 	secrets = append(secrets,
 		homeSSID, homeKey, atticSSID, atticKey, cafeSSID, wpaPMK, knownHex, neighbour,
 		mqttPass, spotifyUser, spotifyBlob, confirmTok, household, bearer, apiKey, streamPass,
-		publicIPv4, publicIPv6, routerBSSID, strings.ToUpper(routerBSSID), phoneBlueZ,
+		publicIPv4, publicIPv6, routerBSSID, strings.ToUpper(routerBSSID), phoneBlueZ, localMAC,
 	)
 	for _, plain := range spelled {
 		secrets = append(secrets, b64(plain), hex.EncodeToString([]byte(plain)))
@@ -216,7 +217,7 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 		"plain line kept", "[net] lease 192.168.1.42 from 192.168.1.1",
 		"[wifi] retrying <wifi-ssid-", "<wifi-key>", "<mqtt-password>", "<spotify-user>",
 		"<confirm-token>", "<household-token>", "<public-ip>",
-		"wlan0: Associated with 02:00:00:00:00:", "/org/bluez/hci0/dev_02_00_00_00_00_",
+		"wlan0: Associated with <mac-", "/org/bluez/hci0/dev_<mac-",
 	} {
 		if !strings.Contains(agent, want) {
 			t.Errorf("agent log lost %q:\n%s", want, agent)
