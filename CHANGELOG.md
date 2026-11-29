@@ -21,6 +21,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - **A Wi-Fi scan briefly interrupts a joined SoundTouch 20.** Opening the Wi-Fi settings scans
   for networks, and each scan stops the speaker's network traffic for up to about 4 s (it was
   about 7 s). It stays joined.
+- **A warm reboot on the Wireless Link adapter sometimes takes about 100 s longer.** The first
+  start fails without a log and the speaker's watchdog starts it again. It then comes up
+  normally on the same version, and `/api/health` shows a boot count warning. A fix is
+  planned for after 1.0.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
