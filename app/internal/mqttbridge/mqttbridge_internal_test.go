@@ -31,11 +31,12 @@ import (
 type fakeBroker struct {
 	listener net.Listener
 
-	mu    sync.Mutex
-	pub   map[string]string
-	subs  []string // topic filters of the client's SUBSCRIBEs
-	conn  net.Conn
-	conns int // connections that completed the handshake
+	mu             sync.Mutex
+	pub            map[string]string
+	publishedEvent chan struct{}
+	subs           []string // topic filters of the client's SUBSCRIBEs
+	conn           net.Conn
+	conns          int // connections that completed the handshake
 }
 
 func newFakeBroker(t *testing.T) *fakeBroker {
@@ -47,7 +48,8 @@ func newFakeBroker(t *testing.T) *fakeBroker {
 	}
 
 	broker := &fakeBroker{
-		listener: listener, mu: sync.Mutex{}, pub: map[string]string{}, subs: nil, conn: nil, conns: 0,
+		listener: listener, mu: sync.Mutex{}, pub: map[string]string{},
+		publishedEvent: make(chan struct{}, 1), subs: nil, conn: nil, conns: 0,
 	}
 	go broker.accept()
 
@@ -130,6 +132,11 @@ func (b *fakeBroker) serveConn(conn net.Conn) {
 			b.mu.Lock()
 			b.pub[topic] = string(payload)
 			b.mu.Unlock()
+
+			select {
+			case b.publishedEvent <- struct{}{}:
+			default:
+			}
 		}
 	}
 }
@@ -624,14 +631,24 @@ func TestBridgePublishesEmptyStateOnConnect(t *testing.T) {
 
 	go bridge.Run(ctx)
 
-	waitFor(t, "empty track state", func() bool {
-		v, ok := broker.published("soundtap/np/track")
+	deadline := time.NewTimer(30 * time.Second)
+	defer deadline.Stop()
 
-		return ok && v == ""
-	})
+	for {
+		track, trackOK := broker.published("soundtap/np/track")
 
-	if _, ok := broker.published("soundtap/np/artist"); !ok {
-		t.Error("artist was never published; a retained old artist would stay")
+		artist, artistOK := broker.published("soundtap/np/artist")
+		if trackOK && track == "" && artistOK && artist == "" {
+			return
+		}
+
+		select {
+		case <-broker.publishedEvent:
+		case <-deadline.C:
+			t.Fatal("empty track and artist were not both published")
+		case <-ctx.Done():
+			t.Fatal("context ended before both publications")
+		}
 	}
 }
 

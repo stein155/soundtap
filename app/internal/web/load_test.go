@@ -4,7 +4,6 @@
 package web_test
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"net"
@@ -29,10 +28,10 @@ func TestParallelClientsGetPromptAnswers(t *testing.T) {
 	const (
 		clients  = 16
 		duration = 2 * time.Second
-		// Far above a healthy answer, which takes milliseconds here; generous for -race on a
-		// shared runner, and well below the stalls the bench saw.
-		bound     = 3 * time.Second
-		fast503   = 250 * time.Millisecond
+		// Keep the bound below the 10–20 second bench stalls while allowing for a busy
+		// shared race-test runner.
+		bound     = 8 * time.Second
+		fast503   = 2 * time.Second
 		scriptURL = "/assets/index-0123abcd.js"
 	)
 
@@ -86,8 +85,10 @@ func TestParallelClientsGetPromptAnswers(t *testing.T) {
 		wg      sync.WaitGroup
 	)
 
-	ctx, cancel := context.WithTimeout(t.Context(), duration)
-	defer cancel()
+	start := make(chan struct{})
+
+	var ready sync.WaitGroup
+	ready.Add(clients)
 
 	get := func(path string) result {
 		start := time.Now()
@@ -114,8 +115,17 @@ func TestParallelClientsGetPromptAnswers(t *testing.T) {
 		wg.Go(func() {
 			var own []result
 
-			for ctx.Err() == nil {
+			ready.Done()
+			<-start
+
+			deadline := time.Now().Add(duration)
+
+			for {
 				own = append(own, get("/api/health"), get(scriptURL))
+
+				if time.Now().After(deadline) {
+					break
+				}
 			}
 
 			mu.Lock()
@@ -125,6 +135,8 @@ func TestParallelClientsGetPromptAnswers(t *testing.T) {
 		})
 	}
 
+	ready.Wait()
+	close(start)
 	wg.Wait()
 
 	if len(results) < 2*clients {

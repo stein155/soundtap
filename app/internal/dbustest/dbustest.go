@@ -302,9 +302,11 @@ func (b *Bus) requestName(from *peer, call *dbus.Message, name string) {
 
 	switch owner {
 	case "":
-		reply(from, call, requestNamePrimaryOwner)
+		// The signals go first, as from dbus-daemon: godbus drops a call to a name it has
+		// not yet learned from NameAcquired.
 		b.ownerChanged(name, "", from.name)
 		signal(from, "NameAcquired", name)
+		reply(from, call, requestNamePrimaryOwner)
 	case from.name:
 		reply(from, call, requestNameAlreadyOwner)
 	default:
