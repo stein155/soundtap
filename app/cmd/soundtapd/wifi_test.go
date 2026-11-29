@@ -303,7 +303,7 @@ func TestMaintainIPFollowsARejoinSoon(t *testing.T) {
 	devMode.Store(true)
 	t.Cleanup(func() { devMode.Store(false) })
 
-	old, next := "10.42.0.105", "192.168.88.126"
+	old, next := "10.42.0.105", "192.0.2.126"
 
 	var lookups atomic.Int32
 
