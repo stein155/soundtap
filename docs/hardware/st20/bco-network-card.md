@@ -87,6 +87,10 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   background scan's visits ([roaming](#link-events-roaming-and-the-regulatory-domain)) over every
   allowed channel, the own one too, with a wildcard probe (or the SCAN's SSID) and 300 ms home
   between visits, about 7 s, and answers "still scanning" until it is done; the link stays up.
+  Joined, the core passes beacons up only during a listen, so a beacon heard on the visit to the
+  own channel does not start the beacon-loss watch (before, it did, and with no beacon at home
+  afterwards the app reported beacon loss 8 s later and the speaker rejoined, about 6 s without a
+  link after each scan).
   With the setup AP up the list from before it is returned. The list holds only what the last scan
   heard, and the joined network: the table keeps older entries for the join, not for the list
   (before, a joined ST20 returned the networks its join's scan had heard, however long ago, and

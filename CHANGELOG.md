@@ -23,6 +23,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - **A speaker that joins newly saved Wi-Fi keeps its other networks.** When new settings
   joined on their own, the known networks were never loaded afterwards, so a speaker whose
   new network went away stayed offline until soundtapd restarted.
+- **A Wi-Fi scan no longer drops the SoundTouch 20 off the network.** A scan while
+  joined made the speaker report beacon loss 8 s later and rejoin, about 6 s without a link.
 - **SoundTouch 20 can join European Wi-Fi on channels 12 and 13.** A speaker marked
   `EU` requests the German regulatory domain, and speaker health warns when Linux
   leaves Wi-Fi on the world domain.

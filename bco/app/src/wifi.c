@@ -1605,7 +1605,13 @@ static void cur_beacon(const volatile unsigned char *b, unsigned n)
 {
     if (!have_cur || !same(b + 0xac + 16, cur.bssid, 6))
         return;
-    last_beacon = now, beacons_up++;
+    last_beacon = now;
+    /* Joined, the core passes beacons up only during a scan's listen (bco/wild/fw mac.c), so a
+     * background scan's visit to the own channel was the one place the watch got armed, and with
+     * no beacon at home afterwards it ended a working link 8 s later. Only a beacon heard outside
+     * a background scan starts the watch. */
+    if (state != WIFI_UP || bg_phase == BG_IDLE)
+        beacons_up++;
     if (state != WIFI_UP)
         return;
     rssi_track((signed char)b[0xac + RXRSSI]);

@@ -331,15 +331,26 @@ int main(void)
     joined(0, -50, 500000);
     wifi_scan_ssid(0, 0);
     assert(wifi_scan(1) == -1 && bg_list);
+    static unsigned char ab[0xcc + 16]; /* the joined access point's beacon */
+    memset(ab, 0, sizeof ab);
+    ab[0x94] = 0x18, ab[0xac] = 0x80, ab[0xcc + 10] = 0x11;
+    memcpy(ab + 0xac + 10, bsstab[0].bssid, 6), memcpy(ab + 0xac + 16, bsstab[0].bssid, 6);
     for (t = 500001; t < 500000 + 20000 && bg_list; t++) {
         wifi_poll(t);
         if (bg_phase == BG_OFF && bg_chan == 6 && nbss == 2) { /* the test AP on the own channel answers */
             set_bss(2, "New", 9, 6, -55);
             nbss = 3;
+            cur_beacon(ab, sizeof ab); /* and the joined one beacons, heard during the visit */
         }
         assert(state == WIFI_UP && (!bg_list || wifi_scan(0) == -1));
     }
     assert(!bg_list && bg_phase == BG_IDLE && t - 500000 < 8000 && !roaming);
+    /* home again the core keeps the beacons to itself (bco/wild/fw mac.c): the one heard on the
+     * visit does not start the beacon-loss watch, so the link outlives WIFI_BEACON_LOSS_MS */
+    unsigned t_end = t;
+    poll(t_end, t_end + 2 * WIFI_BEACON_LOSS_MS);
+    assert(state == WIFI_UP && !wifi_event_next(&e));
+    t = t_end;
     assert(wifi_scan(0) == 3 && wifi_bss_heard(0) && !wifi_bss_heard(1) && wifi_bss_heard(2));
     n = cmds(c, 512);
     unsigned seen_ch[14] = {0};
