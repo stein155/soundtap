@@ -281,6 +281,7 @@ const it: Messages = {
     'Questo è il firmware Bose. Il diffusore torna al software originale e SoundTap viene rimosso. Non scollegare il diffusore.',
   firmwareStockConfirm: 'Sì, torna al firmware Bose',
   firmwareInstall: 'Installa il firmware',
+  firmwareInstalling: 'Installazione',
   firmwareRebootWarn: 'Il riavvio interrompe la riproduzione e disconnette questa pagina.',
   firmwareRebootConfirm: 'Sì, riavvia',
   firmwareReboot: 'Riavvia con il nuovo firmware',

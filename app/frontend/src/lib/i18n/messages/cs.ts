@@ -276,6 +276,7 @@ const cs: Messages = {
     'Toto je firmware Bose. Reproduktor se vrátí k původnímu softwaru Bose a SoundTap bude odstraněn. Neodpojujte reproduktor.',
   firmwareStockConfirm: 'Ano, vrátit se k firmwaru Bose',
   firmwareInstall: 'Nainstalovat firmware',
+  firmwareInstalling: 'Instalace',
   firmwareRebootWarn: 'Restart zastaví přehrávání a odpojí tuto stránku.',
   firmwareRebootConfirm: 'Ano, restartovat',
   firmwareReboot: 'Restartovat do nového firmwaru',

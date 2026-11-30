@@ -278,6 +278,7 @@ const fi: Messages = {
     'Tämä on Bosen laiteohjelmisto. Kaiutin palaa alkuperäiseen ohjelmistoon ja SoundTap poistetaan. Älä irrota kaiutinta virrasta.',
   firmwareStockConfirm: 'Kyllä, palaa Bosen laiteohjelmistoon',
   firmwareInstall: 'Asenna laiteohjelmisto',
+  firmwareInstalling: 'Asennetaan',
   firmwareRebootWarn: 'Uudelleenkäynnistys pysäyttää toiston ja katkaisee yhteyden tähän sivuun.',
   firmwareRebootConfirm: 'Kyllä, käynnistä uudelleen',
   firmwareReboot: 'Käynnistä uudella laiteohjelmistolla',

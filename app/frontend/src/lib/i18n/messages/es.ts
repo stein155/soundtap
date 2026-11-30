@@ -277,6 +277,7 @@ const es: Messages = {
     'Es el firmware de Bose. El altavoz vuelve al software original y se elimina SoundTap. No desenchufes el altavoz.',
   firmwareStockConfirm: 'Sí, volver al firmware de Bose',
   firmwareInstall: 'Instalar firmware',
+  firmwareInstalling: 'Instalando',
   firmwareRebootWarn: 'Reiniciar detiene la reproducción y desconecta esta página.',
   firmwareRebootConfirm: 'Sí, reiniciar',
   firmwareReboot: 'Reiniciar con el firmware nuevo',

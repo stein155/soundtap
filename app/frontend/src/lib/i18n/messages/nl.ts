@@ -280,6 +280,7 @@ const nl: Messages = {
     'Dit is Bose-firmware. De luidspreker gaat terug naar de fabrieksversie en SoundTap verdwijnt. Haal de stekker er niet uit.',
   firmwareStockConfirm: 'Ja, terug naar Bose-firmware',
   firmwareInstall: 'Firmware installeren',
+  firmwareInstalling: 'Installeren',
   firmwareRebootWarn:
     'Opnieuw opstarten stopt de muziek en verbreekt de verbinding met deze pagina.',
   firmwareRebootConfirm: 'Ja, opnieuw opstarten',

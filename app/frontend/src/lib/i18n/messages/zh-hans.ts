@@ -254,6 +254,7 @@ const zhHans: Messages = {
     '这是 Bose 固件。扬声器将恢复原厂固件，SoundTap 将被移除。请勿拔掉扬声器电源。',
   firmwareStockConfirm: '是，恢复 Bose 固件',
   firmwareInstall: '安装固件',
+  firmwareInstalling: '正在安装',
   firmwareRebootWarn: '重新启动会停止播放，并断开此页面的连接。',
   firmwareRebootConfirm: '是，重新启动',
   firmwareReboot: '重新启动进入新固件',

@@ -280,6 +280,7 @@ const fr: Messages = {
     'Il s’agit du logiciel Bose. L’enceinte revient au logiciel d’origine et SoundTap est supprimé. Ne débranchez pas l’enceinte.',
   firmwareStockConfirm: 'Oui, revenir au logiciel Bose',
   firmwareInstall: 'Installer le logiciel',
+  firmwareInstalling: 'Installation',
   firmwareRebootWarn: 'Le redémarrage arrête la lecture et déconnecte cette page.',
   firmwareRebootConfirm: 'Oui, redémarrer',
   firmwareReboot: 'Redémarrer avec le nouveau logiciel',

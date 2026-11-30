@@ -273,6 +273,7 @@ const ko: Messages = {
     'Bose 펌웨어입니다. 스피커가 Bose의 원래 소프트웨어로 돌아가고 SoundTap은 제거됩니다. 전원을 뽑지 마십시오.',
   firmwareStockConfirm: '예, Bose 펌웨어로 되돌리기',
   firmwareInstall: '펌웨어 설치',
+  firmwareInstalling: '설치 중',
   firmwareRebootWarn: '재부팅하면 재생이 멈추고 이 페이지의 연결이 끊어집니다.',
   firmwareRebootConfirm: '예, 재부팅',
   firmwareReboot: '새 펌웨어로 재부팅',

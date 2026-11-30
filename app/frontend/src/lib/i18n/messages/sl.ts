@@ -276,6 +276,7 @@ const sl: Messages = {
     'To je programska oprema Bose. Zvočnik se vrne na izvirno programsko opremo, SoundTap pa se odstrani. Ne izklapljajte zvočnika iz vtičnice.',
   firmwareStockConfirm: 'Da, nazaj na programsko opremo Bose',
   firmwareInstall: 'Namesti programsko opremo',
+  firmwareInstalling: 'Nameščanje',
   firmwareRebootWarn: 'Ponovni zagon ustavi predvajanje in prekine povezavo s to stranjo.',
   firmwareRebootConfirm: 'Da, znova zaženi',
   firmwareReboot: 'Znova zaženi z novo programsko opremo',

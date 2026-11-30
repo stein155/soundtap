@@ -16,8 +16,18 @@ import { useFirmwareUpload } from './useFirmwareUpload';
 // install into the inactive slot, then reboot into it. Install and reboot each ask first.
 export function FirmwareUpload({ speaker }: { readonly speaker: string }): ReactElement {
   const { t, lang } = useI18n();
-  const { file, report, signed, progress, outcome, inputRef, onChange, install, restart } =
-    useFirmwareUpload(speaker);
+  const {
+    file,
+    report,
+    signed,
+    progress,
+    installing,
+    outcome,
+    inputRef,
+    onChange,
+    install,
+    restart,
+  } = useFirmwareUpload(speaker);
 
   return (
     <>
@@ -45,7 +55,7 @@ export function FirmwareUpload({ speaker }: { readonly speaker: string }): React
       {progress !== null && (
         <>
           <Progress value={progress} max={100} />
-          <Hint role="status">{`${t('firmwareUploading')}: ${progress}%`}</Hint>
+          <Hint role="status">{`${t(installing ? 'firmwareInstalling' : 'firmwareUploading')}: ${progress}%`}</Hint>
         </>
       )}
       {report && (

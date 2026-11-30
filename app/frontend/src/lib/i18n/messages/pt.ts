@@ -279,6 +279,7 @@ const pt: Messages = {
     'Este é o firmware da Bose. O alto-falante volta ao software original e o SoundTap é removido. Não tire o alto-falante da tomada.',
   firmwareStockConfirm: 'Sim, voltar para o firmware da Bose',
   firmwareInstall: 'Instalar firmware',
+  firmwareInstalling: 'Instalando',
   firmwareRebootWarn: 'Reiniciar interrompe a reprodução e desconecta esta página.',
   firmwareRebootConfirm: 'Sim, reiniciar',
   firmwareReboot: 'Reiniciar com o novo firmware',

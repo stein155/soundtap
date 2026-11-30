@@ -275,6 +275,7 @@ const ru: Messages = {
     'Это прошивка Bose. Динамик вернется к заводской прошивке, а SoundTap будет удален. Не отключайте динамик.',
   firmwareStockConfirm: 'Да, вернуться к прошивке Bose',
   firmwareInstall: 'Установить прошивку',
+  firmwareInstalling: 'Установка',
   firmwareRebootWarn: 'Перезагрузка остановит воспроизведение и прервет связь с этой страницей.',
   firmwareRebootConfirm: 'Да, перезагрузить',
   firmwareReboot: 'Перезагрузить с новой прошивкой',

@@ -421,6 +421,34 @@ describe('App integration', () => {
     expect(api.reboot).toHaveBeenCalledOnce();
   }, 30000);
 
+  it('labels the second transfer as installation', async () => {
+    api.getVersion.mockResolvedValue(
+      version({ version: '1.2.3', os: '', app: '', updatable: false })
+    );
+    api.uploadFirmware
+      .mockResolvedValueOnce({
+        size: 1,
+        kernel: 'stock',
+        models: [],
+        modules: [],
+        installable: true,
+      })
+      .mockReturnValueOnce(
+        new Promise(() => {
+          // Keep the install in progress until the test unmounts the page.
+        })
+      );
+    await openUpload();
+    fireEvent.change(must(document.querySelector('input[accept=".stu,.sig"]'), 'the file input'), {
+      target: { files: [new File(['firmware'], 'Update.stu')] },
+    });
+    await screen.findByText('Compatible with this speaker.');
+    await userEvent.click(screen.getByRole('button', { name: 'Install firmware' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, install' }));
+    expect(await screen.findByText('Installing: 0%')).toBeInTheDocument();
+    expect(screen.queryByText('Uploading: 0%')).not.toBeInTheDocument();
+  }, 30000);
+
   // A newer Core installs after one confirmation, as stock asks: no press, no reboot button.
   // The speaker restarts on its own and the page over the app follows it (ADR 0048).
   it('updates SoundTap Core after one confirmation and follows the restart', async () => {

@@ -275,6 +275,7 @@ const tr: Messages = {
     'Bu, Bose yazılımıdır. Hoparlör orijinal yazılımına döner ve SoundTap kaldırılır. Hoparlörün fişini çekmeyin.',
   firmwareStockConfirm: 'Evet, Bose yazılımına dön',
   firmwareInstall: 'Yazılımı kur',
+  firmwareInstalling: 'Kuruluyor',
   firmwareRebootWarn: 'Yeniden başlatma çalmayı durdurur ve bu sayfanın bağlantısını keser.',
   firmwareRebootConfirm: 'Evet, yeniden başlat',
   firmwareReboot: 'Yeni yazılımla yeniden başlat',

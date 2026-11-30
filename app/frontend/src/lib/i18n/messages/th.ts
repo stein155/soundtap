@@ -256,6 +256,7 @@ const th: Messages = {
     'นี่คือเฟิร์มแวร์ของ Bose ลำโพงจะกลับไปใช้ซอฟต์แวร์เดิมของ Bose และ SoundTap จะถูกลบ อย่าถอดปลั๊กลำโพง',
   firmwareStockConfirm: 'ใช่ กลับไปใช้เฟิร์มแวร์ Bose',
   firmwareInstall: 'ติดตั้งเฟิร์มแวร์',
+  firmwareInstalling: 'กำลังติดตั้ง',
   firmwareRebootWarn: 'การรีบูตจะหยุดการเล่นและตัดการเชื่อมต่อของหน้านี้',
   firmwareRebootConfirm: 'ใช่ รีบูต',
   firmwareReboot: 'รีบูตเข้าเฟิร์มแวร์ใหม่',

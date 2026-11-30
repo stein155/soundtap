@@ -274,6 +274,7 @@ const en = {
     'This is Bose firmware. The speaker goes back to stock and SoundTap is removed. Do not unplug the speaker.',
   firmwareStockConfirm: 'Yes, go back to Bose firmware',
   firmwareInstall: 'Install firmware',
+  firmwareInstalling: 'Installing',
   firmwareRebootWarn: 'Rebooting stops playback and disconnects this page.',
   firmwareRebootConfirm: 'Yes, reboot',
   firmwareReboot: 'Reboot into the new firmware',

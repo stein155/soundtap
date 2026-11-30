@@ -276,6 +276,7 @@ const sv: Messages = {
     'Det här är Bose-firmware. Högtalaren går tillbaka till fabriksversionen och SoundTap tas bort. Dra inte ur kontakten.',
   firmwareStockConfirm: 'Ja, tillbaka till Bose-firmware',
   firmwareInstall: 'Installera firmware',
+  firmwareInstalling: 'Installerar',
   firmwareRebootWarn: 'Omstart stoppar uppspelningen och bryter anslutningen till den här sidan.',
   firmwareRebootConfirm: 'Ja, starta om',
   firmwareReboot: 'Starta om med ny firmware',

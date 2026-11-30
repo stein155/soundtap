@@ -278,6 +278,7 @@ const hu: Messages = {
     'Ez a Bose firmware-e. A hangszóró visszatér az eredeti szoftverhez, és a SoundTap törlődik. Ne húzza ki a hangszórót.',
   firmwareStockConfirm: 'Igen, vissza a Bose firmware-re',
   firmwareInstall: 'Firmware telepítése',
+  firmwareInstalling: 'Telepítés',
   firmwareRebootWarn:
     'Az újraindítás leállítja a lejátszást, és megszakítja ennek az oldalnak a kapcsolatát.',
   firmwareRebootConfirm: 'Igen, újraindítás',

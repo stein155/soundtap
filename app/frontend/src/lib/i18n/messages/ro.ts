@@ -280,6 +280,7 @@ const ro: Messages = {
     'Acesta este firmware-ul Bose. Difuzorul revine la software-ul original și SoundTap este eliminat. Nu scoateți difuzorul din priză.',
   firmwareStockConfirm: 'Da, înapoi la firmware-ul Bose',
   firmwareInstall: 'Instalare firmware',
+  firmwareInstalling: 'Se instalează',
   firmwareRebootWarn: 'Repornirea oprește redarea și deconectează această pagină.',
   firmwareRebootConfirm: 'Da, reporniți',
   firmwareReboot: 'Repornire cu noul firmware',

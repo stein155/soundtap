@@ -3,7 +3,7 @@
 
 import { useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { failureText } from '../../../../lib/failure';
-import { useI18n, type I18nKey } from '../../../../lib/i18n';
+import { useI18n, type I18nKey, type TranslateFn } from '../../../../lib/i18n';
 import { reboot, uploadFirmware } from '../../../../lib/api';
 import { useSignedPick } from '../../../../hooks/useSignedPick';
 import type { FirmwareReport } from '../../../../lib/types';
@@ -16,11 +16,24 @@ export interface FirmwareUploadState {
   // Whether the picked .stu came with its .sig.
   signed: boolean;
   progress: number | null;
+  installing: boolean;
   outcome: Outcome;
   inputRef: RefObject<HTMLInputElement | null>;
   onChange: (e: ChangeEvent<HTMLInputElement>) => Promise<void>;
   install: () => void;
   restart: () => Promise<void>;
+}
+
+// Reboots into the installed firmware and says how that went.
+function restartInto(speaker: string, t: TranslateFn, say: (outcome: Outcome) => void) {
+  return async () => {
+    try {
+      await reboot(speaker);
+      say({ text: t('firmwareRebooting'), error: false });
+    } catch (err) {
+      say({ text: failureText(err, t('firmwareRebootFailed'), t), error: true });
+    }
+  };
 }
 
 // The firmware flow's state: the picked .stu and its signature, the speaker's report on
@@ -30,6 +43,7 @@ export function useFirmwareUpload(speaker: string): FirmwareUploadState {
   const [file, setFile] = useState<File | null>(null);
   const [signature, setSignature] = useState<string | undefined>();
   const [report, setReport] = useState<FirmwareReport | null>(null);
+  const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   // The check's report: it names the confirmation the install needs.
@@ -45,6 +59,7 @@ export function useFirmwareUpload(speaker: string): FirmwareUploadState {
     { failure, current }: { failure: [I18nKey, I18nKey]; current: () => boolean }
   ) => {
     setOutcome(null);
+    setInstalling(install);
     setProgress(0);
     try {
       const confirm = install ? checked.current?.confirm : undefined;
@@ -99,17 +114,21 @@ export function useFirmwareUpload(speaker: string): FirmwareUploadState {
       });
   };
 
-  const restart = async () => {
-    try {
-      await reboot(speaker);
-      setOutcome({ text: t('firmwareRebooting'), error: false });
-    } catch (err) {
-      setOutcome({ text: failureText(err, t('firmwareRebootFailed'), t), error: true });
-    }
-  };
+  const restart = restartInto(speaker, t, setOutcome);
 
   // Whether the picked .stu came with its .sig: without one, the press is all it installs on.
   const signed = !!signature;
 
-  return { file, report, signed, progress, outcome, inputRef, onChange, install, restart };
+  return {
+    file,
+    report,
+    signed,
+    progress,
+    installing,
+    outcome,
+    inputRef,
+    onChange,
+    install,
+    restart,
+  };
 }

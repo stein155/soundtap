@@ -24,6 +24,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Bluetooth audio works again: the image now includes the D-Bus policy that lets BlueALSA
   start as its own user.
 - The ST20 retries a failed firewall update for its static Ethernet address.
+- Installing a picked firmware file sends it to the speaker a second time; its progress now says
+  it is installing, not uploading again.
 - Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
 - `GET /api/health` on a production image reports a hash of the loaded firewall ruleset
   and the LAN subnets it answers, so the filter can be checked without a shell.

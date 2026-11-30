@@ -280,6 +280,7 @@ const ja: Messages = {
     'これはBoseのファームウェアです。スピーカーはBose純正のソフトウェアに戻り、SoundTapは削除されます。電源を抜かないでください。',
   firmwareStockConfirm: 'はい、Boseのファームウェアに戻す',
   firmwareInstall: 'ファームウェアをインストール',
+  firmwareInstalling: 'インストール中',
   firmwareRebootWarn: '再起動すると再生が止まり、このページが切断されます。',
   firmwareRebootConfirm: 'はい、再起動する',
   firmwareReboot: '新しいファームウェアで再起動',

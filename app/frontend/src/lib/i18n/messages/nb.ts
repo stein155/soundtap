@@ -275,6 +275,7 @@ const nb: Messages = {
     'Dette er Bose-fastvare. Høyttaleren går tilbake til fabrikkversjonen, og SoundTap fjernes. Ikke trekk ut støpselet.',
   firmwareStockConfirm: 'Ja, tilbake til Bose-fastvare',
   firmwareInstall: 'Installer fastvare',
+  firmwareInstalling: 'Installerer',
   firmwareRebootWarn: 'Omstart stopper avspillingen og bryter forbindelsen til denne siden.',
   firmwareRebootConfirm: 'Ja, start på nytt',
   firmwareReboot: 'Start på nytt med den nye fastvaren',

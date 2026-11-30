@@ -285,6 +285,7 @@ const de: Messages = {
     'Das ist Bose-Firmware. Der Lautsprecher kehrt zum Werkszustand zurück und SoundTap wird entfernt. Ziehen Sie nicht den Stecker.',
   firmwareStockConfirm: 'Ja, zurück zur Bose-Firmware',
   firmwareInstall: 'Firmware installieren',
+  firmwareInstalling: 'Wird installiert',
   firmwareRebootWarn: 'Ein Neustart beendet die Wiedergabe und trennt diese Seite.',
   firmwareRebootConfirm: 'Ja, neu starten',
   firmwareReboot: 'Mit der neuen Firmware neu starten',

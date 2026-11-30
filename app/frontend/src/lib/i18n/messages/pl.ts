@@ -277,6 +277,7 @@ const pl: Messages = {
     'To oprogramowanie Bose. Głośnik wróci do oryginalnego oprogramowania, a SoundTap zostanie usunięty. Nie odłączaj głośnika od zasilania.',
   firmwareStockConfirm: 'Tak, wróć do oprogramowania Bose',
   firmwareInstall: 'Zainstaluj oprogramowanie',
+  firmwareInstalling: 'Instalowanie',
   firmwareRebootWarn:
     'Ponowne uruchomienie zatrzyma odtwarzanie i przerwie połączenie z tą stroną.',
   firmwareRebootConfirm: 'Tak, uruchom ponownie',

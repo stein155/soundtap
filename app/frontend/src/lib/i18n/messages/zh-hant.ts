@@ -254,6 +254,7 @@ const zhHant: Messages = {
     '這是 Bose 韌體。揚聲器將恢復原廠韌體，SoundTap 將被移除。請勿拔掉揚聲器電源。',
   firmwareStockConfirm: '是，回到 Bose 韌體',
   firmwareInstall: '安裝韌體',
+  firmwareInstalling: '正在安裝',
   firmwareRebootWarn: '重新啟動會停止播放，並中斷此頁面的連線。',
   firmwareRebootConfirm: '是，重新啟動',
   firmwareReboot: '重新啟動進入新韌體',

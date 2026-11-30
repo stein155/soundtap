@@ -278,6 +278,7 @@ const af: Messages = {
     'Dit is Bose-fermware. Die luidspreker gaan terug na die fabrieksweergawe en SoundTap word verwyder. Moenie die prop uittrek nie.',
   firmwareStockConfirm: 'Ja, terug na Bose-fermware',
   firmwareInstall: 'Installeer fermware',
+  firmwareInstalling: 'Installeer tans',
   firmwareRebootWarn: 'Herbegin stop die musiek en verbreek hierdie bladsy se verbinding.',
   firmwareRebootConfirm: 'Ja, herbegin',
   firmwareReboot: 'Herbegin met die nuwe fermware',
