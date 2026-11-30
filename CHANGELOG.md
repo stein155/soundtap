@@ -14,7 +14,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 - Recorded an owner run on a SoundTouch 20 Series II with alpha.8.
 - Recorded a SoundTouch 20 run with a paired client on alpha.9.
-- Recorded SoundTouch 20 playback, logo, support archive, supervisor and media-server checks on an alpha.9
+- Recorded SoundTouch 20 playback, logo, support archive, supervisor, media-server and multiroom checks on an alpha.9
   development build.
 
 ### Fixed
