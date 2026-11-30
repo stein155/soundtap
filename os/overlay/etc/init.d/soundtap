@@ -379,7 +379,13 @@ st20_bco_link() {
 st20_lan_allow() {
 	st20_retry_addr=$1
 	st20_delay=1
+	st20_attempts=0
 	while ! "${OPT_DIR}/lan-allow.sh" add eth0 "${st20_retry_addr}"; do
+		st20_attempts=$((st20_attempts + 1))
+		if [ "${st20_attempts}" -ge 8 ]; then
+			log "WARNING: st20 eth0 LAN filter failed after ${st20_attempts} attempts"
+			return 1
+		fi
 		sleep "${st20_delay}"
 		[ -e "${SYS_DIR}/class/net/eth0" ] || return
 		# The interface can disappear between the existence check and ip.

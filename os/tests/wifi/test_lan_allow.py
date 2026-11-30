@@ -116,6 +116,18 @@ class LanAllowTest(unittest.TestCase):
             self.assertEqual(len(lan.nft()), 2)
             self.assertEqual((Path(tmp) / "state/lan-net.eth0").read_text(), "192.168.1.0/24\n")
 
+    def test_static_eth0_stops_retrying_a_permanent_failure(self) -> None:
+        """A permanent failure cannot fill the log for the whole uptime."""
+        with tempfile.TemporaryDirectory() as tmp:
+            init = InitScript(tmp)
+            init.stub("lan-allow.sh", "exit 1", where=init.opt)
+            init.stub("ip", 'echo "2: eth0    inet 192.168.1.101/24 scope global eth0"')
+            init.stub("sleep")
+            (init.sys / "class/net/eth0").mkdir(parents=True)
+            init.run("st20_lan_allow 192.168.1.101/24", check=False)
+            self.assertEqual(sum(c.startswith("lan-allow.sh ") for c in init.calls()), 8)
+            self.assertEqual(init.log.read_text().count("LAN filter failed after 8 attempts"), 1)
+
     def test_del_empties_the_state_file_init_made_shared(self) -> None:
         """Del empties the shared state file instead of removing it.
 

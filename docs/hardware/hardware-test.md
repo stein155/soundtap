@@ -513,7 +513,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | 10 install+reboot cycles (`/api/firmware?install=1`, then `POST /api/reboot`): every new slot boots at U-Boot count 1 (init's `nand boot:` log line) and keeps `upgrade_available=1` until its confirm (ADR 0010, 0052) | pass 2026-11-21 (dev STU sha256 55fc3874: 10/10 at count 1, back in 36-48 s) | open | open | open |
 | BCO flash (ST20 only) | n/a | n/a | 2026-11-11 | n/a |
 | Setup network | open | open | 2026-11-27 (a phone joined `SoundTap-ST20-…` and got an address; saving the home network through it not recorded, [runs](install-records.md#wi-fi-security-runs)) | open |
-| ST20 static eth0: after a transient firewall add failure, its subnet is eventually present in `firewallLanNets` | open | open | open | open |
+| ST20 static eth0: after a transient firewall add failure, its subnet is eventually present in `firewallLanNets` | n/a | n/a | open | n/a |
 | Production filter answers its own subnet only (`lan_nets`). Production candidate only: alpha loads no ruleset ([ADR 0066](../decisions/0066-production-hardening.md)), so `GET /api/health` says `"firewall": "n/a"` and `lan-allow.sh` does nothing there. On the candidate, health says `"firewall": "loaded"`, health reports `firewallRulesetSha256` and `firewallLanNets` (the speaker's own subnet), port 80 answers from a host on it and not from a routed host | open | open | open | open |
 | Standby and wake | 2026-11-12 | 2026-11-12 | 2026-11-14 | 2026-11-07 |
 | Reboot loop, 20 reboots + 5 installs | 2026-11-13 | 2026-11-13 | 2026-11-13 | 2026-11-13 |
