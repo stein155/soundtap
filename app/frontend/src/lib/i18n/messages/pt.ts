@@ -318,6 +318,8 @@ const pt: Messages = {
     'Mantenha pressionado um botão do alto-falante (não o volume) por dois segundos para confirmar',
   pressToConfirmRemote:
     'Mantenha pressionado um botão do controle remoto (não o volume) por dois segundos para confirmar',
+  pressConfirmed: 'Confirmado',
+  pressExpired: 'O tempo acabou, tente novamente',
   loading: 'Carregando…',
   spUnavailableTitle: 'O Spotify não está disponível',
   resetNextSteps:

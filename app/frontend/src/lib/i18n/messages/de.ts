@@ -322,6 +322,8 @@ const de: Messages = {
     'Zum Bestätigen eine Taste am Lautsprecher (nicht Lautstärke) zwei Sekunden halten',
   pressToConfirmRemote:
     'Zum Bestätigen eine Taste auf der Fernbedienung (nicht Lautstärke) zwei Sekunden halten',
+  pressConfirmed: 'Bestätigt',
+  pressExpired: 'Abgelaufen, bitte erneut versuchen',
   loading: 'Wird geladen…',
   spUnavailableTitle: 'Spotify ist nicht verfügbar',
   resetNextSteps:

@@ -313,6 +313,8 @@ const ru: Messages = {
   actionRefused: '{name}: действие отклонено',
   pressToConfirm: 'Для подтверждения удерживайте кнопку на динамике (не громкость) две секунды',
   pressToConfirmRemote: 'Для подтверждения удерживайте кнопку на пульте (не громкость) две секунды',
+  pressConfirmed: 'Подтверждено',
+  pressExpired: 'Время истекло, попробуйте ещё раз',
   loading: 'Загрузка…',
   spUnavailableTitle: 'Spotify недоступен',
   resetNextSteps:

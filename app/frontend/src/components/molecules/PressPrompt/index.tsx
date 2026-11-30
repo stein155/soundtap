@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import styled from 'styled-components';
 import { useSpeakerResource } from '../../../hooks/speaker/resource';
 import { ensureResource } from '../../../hooks/speaker/store';
-import { onPressWait } from '../../../lib/base';
+import { getVersion } from '../../../lib/api';
+import { onPressWait, settlePress, type PressWait } from '../../../lib/base';
 import { modelIcon } from '../../../lib/format';
 import { useI18n } from '../../../lib/i18n';
 import { Bubble, Text } from '../Toast/styled';
@@ -16,25 +17,50 @@ const Pinned = styled(Bubble)`
   z-index: 90;
 `;
 
-// While a request waits for a key held on the speaker, say so. The SoundTouch 300 has no
-// buttons of its own: there it is a key on its remote (soundtapd's soundbarKeys).
+// How often the speaker is asked whether it has seen the press.
+const PRESS_POLL_MS = 1000;
+
+// While a request waits for a key held on the speaker, say so, and then how it ended. The
+// SoundTouch 300 has no buttons of its own: there it is a key on its remote (soundtapd's
+// soundbarKeys).
 export function PressPrompt(): ReactElement | null {
-  const [speakers, setSpeakers] = useState<readonly string[]>([]);
-  useEffect(() => onPressWait(setSpeakers), []);
-  if (speakers.length === 0) return null;
-  return <Prompt speaker={speakers.at(-1) ?? ''} />;
+  const [waits, setWaits] = useState<readonly PressWait[]>([]);
+  useEffect(() => onPressWait(setWaits), []);
+  const wait = waits.at(-1);
+  return wait ? <Prompt key={wait.id} wait={wait} /> : null;
 }
 
-function Prompt({ speaker }: { readonly speaker: string }): ReactElement {
+// The request answers only when its work is done, an install minutes after the press, so
+// the speaker is asked meanwhile. Only a state that follows "waiting" is this request's:
+// what an earlier one left behind says nothing.
+function usePressState({ id, speaker, phase }: PressWait): void {
+  const seen = useRef(false);
+  useEffect(() => {
+    if (phase !== 'waiting') return undefined;
+    const timer = setInterval(() => {
+      void getVersion(speaker).then((v) => {
+        if (v?.confirm === 'waiting') seen.current = true;
+        else if (seen.current && v?.confirm) settlePress(id, v.confirm);
+      });
+    }, PRESS_POLL_MS);
+    return () => clearInterval(timer);
+  }, [id, speaker, phase]);
+}
+
+function Prompt({ wait }: { readonly wait: PressWait }): ReactElement {
   const { t } = useI18n();
+  const { speaker, phase } = wait;
   const settings = useSpeakerResource('settings', speaker);
   useEffect(() => {
     void ensureResource('settings', speaker);
   }, [speaker]);
+  usePressState(wait);
   const remote = modelIcon(settings?.model) === 'st300';
+  const asking = remote ? 'pressToConfirmRemote' : 'pressToConfirm';
+  const key = { waiting: asking, confirmed: 'pressConfirmed', expired: 'pressExpired' } as const;
   return (
     <Pinned role="status">
-      <Text>{t(remote ? 'pressToConfirmRemote' : 'pressToConfirm')}</Text>
+      <Text>{t(key[phase])}</Text>
     </Pinned>
   );
 }

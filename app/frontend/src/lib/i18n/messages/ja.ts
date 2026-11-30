@@ -317,6 +317,8 @@ const ja: Messages = {
   actionRefused: '{name}が受け付けませんでした',
   pressToConfirm: '確認するには、スピーカーのボタン（音量以外）を2秒間長押ししてください',
   pressToConfirmRemote: '確認するには、リモコンのボタン（音量以外）を2秒間長押ししてください',
+  pressConfirmed: '確認しました',
+  pressExpired: '時間切れです。もう一度お試しください',
   loading: '読み込み中…',
   spUnavailableTitle: 'Spotifyは利用できません',
   resetNextSteps:

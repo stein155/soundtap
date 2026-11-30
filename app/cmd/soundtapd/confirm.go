@@ -58,6 +58,13 @@ const (
 // confirmResultShown is how long the display says a request was or was not confirmed.
 const confirmResultShown = 2 * time.Second
 
+// The states of the confirmation lane (deviceConfirm.state).
+const (
+	confirmWaiting   = "waiting"
+	confirmConfirmed = "confirmed"
+	confirmExpired   = "expired"
+)
+
 // confirmWaiter is the one request that waits for the hold.
 type confirmWaiter struct {
 	gen   uint64     // which request this is; a hold confirms only the one it began under
@@ -76,6 +83,7 @@ type confirmWaiter struct {
 type deviceConfirm struct {
 	mu     sync.Mutex
 	wait   *confirmWaiter // non-nil while a request waits
+	last   string         // how the latest wait ended, for the page (state)
 	gen    uint64
 	token  string
 	window time.Duration
@@ -93,6 +101,7 @@ type deviceConfirm struct {
 var confirmer = &deviceConfirm{
 	mu:     sync.Mutex{},
 	wait:   nil,
+	last:   "",
 	gen:    0,
 	token:  "",
 	window: web.ConfirmWindow,
@@ -214,6 +223,11 @@ func (c *deviceConfirm) confirm(ctx context.Context, what, token string) error {
 	c.mu.Lock()
 	if c.wait == waiter {
 		c.wait = nil
+		c.last = ""
+
+		if errors.Is(err, web.ErrNotConfirmed) {
+			c.last = confirmExpired
+		}
 
 		confirmPending.Store(false)
 	} else if !answered {
@@ -306,10 +320,25 @@ func (c *deviceConfirm) held(gen uint64) bool {
 	c.wait.done <- nil
 
 	c.wait = nil
+	c.last = confirmConfirmed
 
 	confirmPending.Store(false)
 
 	return true
+}
+
+// state is where the confirmation lane stands, for GET /api/version: a request waits, or
+// how the latest wait ended, and "" before any or when its caller went away. The page
+// asks while its own request is open: that one answers only when the work is done.
+func (c *deviceConfirm) state() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.wait != nil {
+		return confirmWaiting
+	}
+
+	return c.last
 }
 
 // remind asks again, after a press too short to confirm.

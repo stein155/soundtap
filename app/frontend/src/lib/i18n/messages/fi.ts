@@ -317,6 +317,8 @@ const fi: Messages = {
     'Vahvista pitämällä kaiuttimen painiketta (ei äänenvoimakkuutta) painettuna kaksi sekuntia',
   pressToConfirmRemote:
     'Vahvista pitämällä kaukosäätimen painiketta (ei äänenvoimakkuutta) painettuna kaksi sekuntia',
+  pressConfirmed: 'Vahvistettu',
+  pressExpired: 'Aika loppui, yritä uudelleen',
   loading: 'Ladataan…',
   spUnavailableTitle: 'Spotify ei ole käytettävissä',
   resetNextSteps:

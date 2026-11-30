@@ -66,6 +66,8 @@ type Server struct {
 	replays replayCache
 	// deviceConfirm waits for a key press before a dangerous route runs.
 	deviceConfirm DeviceConfirm
+	// confirmState says where that wait stands (GET /api/version).
+	confirmState func() string
 	// startCalibration starts a soundbar's ADAPTiQ; nil on every other speaker.
 	startCalibration func() error
 	// peerGone, when set, replaces the package probe for this server only: a test's

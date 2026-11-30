@@ -293,6 +293,8 @@ const th: Messages = {
   actionRefused: '{name} ปฏิเสธคำสั่งนั้น',
   pressToConfirm: 'กดปุ่มบนลำโพง (ยกเว้นปุ่มเสียง) ค้างไว้สองวินาทีเพื่อยืนยัน',
   pressToConfirmRemote: 'กดปุ่มบนรีโมท (ยกเว้นปุ่มเสียง) ค้างไว้สองวินาทีเพื่อยืนยัน',
+  pressConfirmed: 'ยืนยันแล้ว',
+  pressExpired: 'หมดเวลา ลองอีกครั้ง',
   loading: 'กำลังโหลด…',
   spUnavailableTitle: 'ใช้ Spotify ไม่ได้',
   resetNextSteps:

@@ -313,6 +313,8 @@ const nb: Messages = {
   pressToConfirm: 'Hold inne en knapp på høyttaleren (ikke volum) i to sekunder for å bekrefte',
   pressToConfirmRemote:
     'Hold inne en knapp på fjernkontrollen (ikke volum) i to sekunder for å bekrefte',
+  pressConfirmed: 'Bekreftet',
+  pressExpired: 'Tiden gikk ut, prøv igjen',
   loading: 'Laster inn …',
   spUnavailableTitle: 'Spotify er ikke tilgjengelig',
   resetNextSteps:

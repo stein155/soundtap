@@ -317,6 +317,8 @@ const fr: Messages = {
     'Maintenez un bouton de l’enceinte (pas le volume) pendant deux secondes pour confirmer',
   pressToConfirmRemote:
     'Maintenez une touche de la télécommande (pas le volume) pendant deux secondes pour confirmer',
+  pressConfirmed: 'Confirmé',
+  pressExpired: 'Délai dépassé, réessayez',
   loading: 'Chargement…',
   spUnavailableTitle: 'Spotify n’est pas disponible',
   resetNextSteps:

@@ -178,6 +178,7 @@ func (s *Server) configure(opts *Options) {
 
 	panel := opts.Panel
 	s.displayAvailable, s.panelNotice, s.deviceConfirm = panel.DisplayAvailable, panel.Notice, panel.Confirm
+	s.confirmState = panel.ConfirmState
 	s.nameChanged, s.receiversChanged = opts.Changed.Name, opts.Changed.Receivers
 	s.mqtt = opts.MQTT
 }

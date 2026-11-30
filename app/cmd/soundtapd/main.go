@@ -477,7 +477,8 @@ func panelOptions(disp *display.Manager, log *slog.Logger) web.PanelOptions {
 		Notice: func(en string) {
 			disp.SetTransient(display.Content{Frame: panel.Say(en), Fade: 0}, panel.NoticeFor)
 		},
-		Confirm: nil, // a flashed speaker asks on its front, below
+		Confirm:      nil, // a flashed speaker asks on its front, below
+		ConfirmState: nil,
 	}
 
 	if onFirmware() {
@@ -487,6 +488,7 @@ func panelOptions(disp *display.Manager, log *slog.Logger) web.PanelOptions {
 		}
 		confirmer.rotate()
 		opts.Confirm = confirmer.confirm
+		opts.ConfirmState = confirmer.state
 	}
 
 	return opts

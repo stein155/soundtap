@@ -47,6 +47,8 @@ type PanelOptions struct {
 	Notice func(en string)
 	// Confirm waits for a key press before a dangerous route runs.
 	Confirm DeviceConfirm
+	// ConfirmState says where that wait stands: "waiting", "confirmed", "expired" or "".
+	ConfirmState func() string
 }
 
 // ChangeHooks hear what the API changed that runs elsewhere.

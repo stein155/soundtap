@@ -70,6 +70,12 @@ func (s *Server) versionData() map[string]any {
 		data["updateProgress"] = pct
 	}
 
+	if s.confirmState != nil {
+		if state := s.confirmState(); state != "" {
+			data["confirm"] = state
+		}
+	}
+
 	return data
 }
 

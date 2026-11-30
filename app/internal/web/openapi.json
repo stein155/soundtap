@@ -5202,6 +5202,15 @@
             },
             "description": "What this speaker has: bluetooth (an adapter is present), ir, keypad, aux, display, battery. An open list: ignore values you do not know."
           },
+          "confirm": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "confirmed",
+              "expired"
+            ],
+            "description": "Where the wait for a key held on the speaker stands: a request waits, or how the latest wait ended. Absent before any, and after a request whose caller went away."
+          },
           "updateProgress": {
             "type": "integer",
             "minimum": 0,

@@ -317,6 +317,8 @@ const pl: Messages = {
     'Aby potwierdzić, przytrzymaj przez dwie sekundy przycisk na głośniku (nie głośność)',
   pressToConfirmRemote:
     'Aby potwierdzić, przytrzymaj przez dwie sekundy przycisk na pilocie (nie głośność)',
+  pressConfirmed: 'Potwierdzono',
+  pressExpired: 'Czas minął, spróbuj ponownie',
   loading: 'Wczytywanie…',
   spUnavailableTitle: 'Spotify jest niedostępny',
   resetNextSteps:

@@ -36,12 +36,18 @@ afterEach(() => vi.unstubAllGlobals());
 describe('uploadFirmware', () => {
   const run = async (install: boolean, signature?: string) => {
     vi.stubGlobal('XMLHttpRequest', FakeXHR);
-    const seen: boolean[] = [];
-    const stop = onPressWait((speakers) => seen.push(speakers.length > 0));
+    const before = new Set<number>();
+    const fresh: boolean[] = [];
+    let first = true;
+    const stop = onPressWait((waits) => {
+      if (first) waits.forEach((w) => before.add(w.id));
+      first = false;
+      fresh.push(waits.some((w) => !before.has(w.id)));
+    });
     const file = new File(['stu'], 'Update.stu');
     await uploadFirmware(file, { install, onProgress: vi.fn(), signature });
     stop();
-    return seen.includes(true);
+    return fresh.includes(true);
   };
 
   it('asks for the press for a signed package', async () => {

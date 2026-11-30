@@ -313,6 +313,8 @@ const da: Messages = {
   pressToConfirm: 'Hold en knap på højttaleren (ikke lydstyrke) inde i to sekunder for at bekræfte',
   pressToConfirmRemote:
     'Hold en knap på fjernbetjeningen (ikke lydstyrke) inde i to sekunder for at bekræfte',
+  pressConfirmed: 'Bekræftet',
+  pressExpired: 'Tiden udløb, prøv igen',
   loading: 'Indlæser…',
   spUnavailableTitle: 'Spotify er ikke tilgængelig',
   resetNextSteps:

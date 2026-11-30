@@ -314,6 +314,8 @@ const cs: Messages = {
   pressToConfirm: 'Pro potvrzení podržte na reproduktoru dvě sekundy tlačítko (ne hlasitost)',
   pressToConfirmRemote:
     'Pro potvrzení podržte na dálkovém ovladači dvě sekundy tlačítko (ne hlasitost)',
+  pressConfirmed: 'Potvrzeno',
+  pressExpired: 'Čas vypršel, zkuste to znovu',
   loading: 'Načítání…',
   spUnavailableTitle: 'Spotify není k dispozici',
   resetNextSteps:

@@ -314,6 +314,8 @@ const sl: Messages = {
   pressToConfirm: 'Za potrditev dve sekundi držite gumb na zvočniku (ne gumba za glasnost)',
   pressToConfirmRemote:
     'Za potrditev dve sekundi držite gumb na daljinskem upravljalniku (ne gumba za glasnost)',
+  pressConfirmed: 'Potrjeno',
+  pressExpired: 'Čas je potekel, poskusite znova',
   loading: 'Nalaganje …',
   spUnavailableTitle: 'Spotify ni na voljo',
   resetNextSteps:

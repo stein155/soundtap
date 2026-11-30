@@ -71,10 +71,26 @@ export function needsPress(method: string, url: string): boolean {
   return PRESS_ROUTES.some((re) => re.test(`${method.toUpperCase()} ${path}`));
 }
 
-// The speakers a request waits on for a press, one entry per request: '' is the one that
-// served the page, any other id one reached through its proxy (apiURL).
-const pressWaits: string[] = [];
-const pressListeners = new Set<(speakers: readonly string[]) => void>();
+export type PressPhase = 'waiting' | 'confirmed' | 'expired';
+
+// One request that asks for a press: the speaker it goes to ('' is the one that served the
+// page, any other id one reached through its proxy, apiURL) and where its press stands.
+export interface PressWait {
+  readonly id: number;
+  readonly speaker: string;
+  readonly phase: PressPhase;
+}
+
+const PRESS_SLACK_MS = 5000;
+
+// How long the page says how a wait ended.
+export const PRESS_RESULT_MS = 4000;
+
+const pressWaits: PressWait[] = [];
+const pressListeners = new Set<(waits: readonly PressWait[]) => void>();
+let pressCount = 0;
+
+const notifyPress = () => pressListeners.forEach((fn) => fn([...pressWaits]));
 
 // pressSpeaker is the speaker a request to url goes to, as apiURL names it.
 export function pressSpeaker(url: string): string {
@@ -83,9 +99,9 @@ export function pressSpeaker(url: string): string {
   return id === undefined ? '' : decodeURIComponent(id);
 }
 
-// onPressWait tells fn which speakers requests wait on for a key press, newest last; none
-// while nothing waits.
-export function onPressWait(fn: (speakers: readonly string[]) => void): () => void {
+// onPressWait tells fn which requests ask for a key press, newest last; none while there is
+// nothing to say.
+export function onPressWait(fn: (waits: readonly PressWait[]) => void): () => void {
   pressListeners.add(fn);
   fn([...pressWaits]);
   return () => {
@@ -93,31 +109,63 @@ export function onPressWait(fn: (speakers: readonly string[]) => void): () => vo
   };
 }
 
-// whilePress runs a request and, if it needs a key press on the speaker, says so for the
-// length of the speaker's window: after that it was confirmed or refused.
+function dropPress(id: number): void {
+  const at = pressWaits.findIndex((w) => w.id === id);
+  if (at < 0) return;
+  pressWaits.splice(at, 1);
+  notifyPress();
+}
+
+// settlePress says how a waiting request's press ended, for a moment, and then drops it.
+export function settlePress(id: number, phase: Exclude<PressPhase, 'waiting'>): void {
+  const at = pressWaits.findIndex((w) => w.id === id);
+  const wait = pressWaits[at];
+  if (wait?.phase !== 'waiting') return;
+  pressWaits[at] = { ...wait, phase };
+  notifyPress();
+  setTimeout(() => dropPress(id), PRESS_RESULT_MS);
+}
+
+// What an answer says about the press: a fetch Response or an upload's outcome. Success
+// means it was held, not_confirmed that the window ended; anything else says nothing.
+async function pressResult(answer: unknown): Promise<'confirmed' | 'expired' | null> {
+  if (typeof answer !== 'object' || answer === null) return null;
+  const { status, body } = answer as { status?: unknown; body?: unknown };
+  if (typeof status !== 'number') return null;
+  if (status >= 200 && status < 300) return 'confirmed';
+  if (status !== 403) return null;
+  const text = answer instanceof Response ? await answer.clone().text() : String(body);
+  return text.includes('"not_confirmed"') ? 'expired' : null;
+}
+
+// whilePress runs a request and, if it needs a key press on the speaker, says so until the
+// speaker's answer or its state (PressPrompt) says how the press ended, or its window ends.
 export async function whilePress<T>(
   method: string,
   url: string,
   run: () => Promise<T>
 ): Promise<T> {
   if (!needsPress(method, url)) return run();
-  const notify = () => pressListeners.forEach((fn) => fn([...pressWaits]));
-  const speaker = pressSpeaker(url);
-  let open = true;
-  const close = () => {
-    if (!open) return;
-    open = false;
-    pressWaits.splice(pressWaits.lastIndexOf(speaker), 1);
-    notify();
-  };
-  pressWaits.push(speaker);
-  notify();
-  const timer = setTimeout(close, PRESS_WINDOW_MS);
+  pressCount += 1;
+  const id = pressCount;
+  pressWaits.push({ id, speaker: pressSpeaker(url), phase: 'waiting' });
+  notifyPress();
+  // Nothing heard by then: stop asking, and claim nothing about a request still open. The
+  // speaker's window starts after this one, so its answer gets a moment to arrive.
+  const timer = setTimeout(() => {
+    if (pressWaits.some((w) => w.id === id && w.phase === 'waiting')) dropPress(id);
+  }, PRESS_WINDOW_MS + PRESS_SLACK_MS);
+  let result: 'confirmed' | 'expired' | null = null;
   try {
-    return await run();
+    const answer = await run();
+    result = await pressResult(answer);
+    return answer;
   } finally {
     clearTimeout(timer);
-    close();
+    if (result) settlePress(id, result);
+    // Ended without saying how: a prompt still waiting goes, one already settled stays
+    // its moment.
+    else if (pressWaits.some((w) => w.id === id && w.phase === 'waiting')) dropPress(id);
   }
 }
 

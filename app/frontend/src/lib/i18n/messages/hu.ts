@@ -319,6 +319,8 @@ const hu: Messages = {
     'A megerősítéshez tartsa nyomva két másodpercig a hangszóró egyik gombját (nem a hangerőt)',
   pressToConfirmRemote:
     'A megerősítéshez tartsa nyomva két másodpercig a távirányító egyik gombját (nem a hangerőt)',
+  pressConfirmed: 'Megerősítve',
+  pressExpired: 'Lejárt az idő, próbálja újra',
   loading: 'Betöltés…',
   spUnavailableTitle: 'A Spotify nem érhető el',
   resetNextSteps:

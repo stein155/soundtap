@@ -6,33 +6,51 @@ import { PressPrompt } from '.';
 import { resetSpeakerResources } from '../../../hooks/speaker/store';
 import * as api from '../../../lib/api';
 import { pressSpeaker, whilePress } from '../../../lib/base';
+import type { VersionInfo } from '../../../lib/types';
 import { act, renderWithI18n, screen } from '../../../test/render';
 import { settingsFixture } from '../../../test/settings';
 
-vi.mock('../../../lib/api', () => ({ getSettings: vi.fn() }));
+vi.mock('../../../lib/api', () => ({ getSettings: vi.fn(), getVersion: vi.fn() }));
 
 const ST300 = 'SERIAL0000000300A';
 
-// Holds a press request open until the returned function is called.
-function waitOn(url: string): () => void {
-  let end: () => void = vi.fn();
+// Holds a press request open until the returned function is called, with its answer.
+function waitOn(url: string): (answer?: unknown) => void {
+  let end: (answer: unknown) => void = vi.fn();
   void whilePress(
     'POST',
     url,
     async () =>
-      new Promise<void>((resolve) => {
+      new Promise<unknown>((resolve) => {
         end = resolve;
       })
   );
-  return () => {
-    end();
+  return (answer) => {
+    end(answer);
   };
 }
+
+const speakerSays = (confirm?: NonNullable<VersionInfo['confirm']>): VersionInfo => ({
+  version: '1',
+  os: '',
+  app: '',
+  commit: '',
+  updatable: false,
+  updateMode: 'unmanaged',
+  api: 1,
+  capabilities: [],
+  ...(confirm && { confirm }),
+});
+
+const status = () => screen.queryByRole('status')?.textContent;
+const pass = async (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
 
 describe('PressPrompt', () => {
   afterEach(() => {
     resetSpeakerResources();
     vi.mocked(api.getSettings).mockReset();
+    vi.mocked(api.getVersion).mockReset();
+    vi.useRealTimers();
   });
 
   it('asks for a button on the speaker while a request waits', async () => {
@@ -68,6 +86,102 @@ describe('PressPrompt', () => {
     expect(api.getSettings).toHaveBeenCalledWith(ST300);
     await act(async () => {
       end();
+    });
+  });
+
+  // The request stays open for as long as the install takes: the press shows before that.
+  it('says confirmed as soon as the speaker has seen the press', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    vi.mocked(api.getVersion)
+      // What an earlier request left behind confirms nothing.
+      .mockResolvedValueOnce(speakerSays('confirmed'))
+      .mockResolvedValueOnce(speakerSays('waiting'))
+      .mockResolvedValue(speakerSays('confirmed'));
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/firmware?install=1');
+    });
+    await pass(1000);
+    expect(status()).toContain('Hold a button');
+    await pass(2000);
+    expect(status()).toBe('Confirmed');
+    await pass(5000);
+    expect(status()).toBeUndefined();
+    await act(async () => {
+      end();
+    });
+  });
+
+  it('says confirmed when the speaker answers, then goes', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/reboot');
+    });
+    await act(async () => {
+      end(new Response('{}'));
+    });
+    expect(status()).toBe('Confirmed');
+    await pass(5000);
+    expect(status()).toBeUndefined();
+  });
+
+  it.each([
+    ['a response', new Response('{"code":"not_confirmed"}', { status: 403 })],
+    ['an upload', { kind: 'load', status: 403, body: '{"code":"not_confirmed"}' }],
+  ])('says the window ended when %s says nobody confirmed', async (_name, answer) => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/firmware?install=1');
+    });
+    await act(async () => {
+      end(answer);
+    });
+    expect(status()).toBe('Time ran out, try again');
+    await pass(5000);
+    expect(status()).toBeUndefined();
+  });
+
+  // The speaker's window starts when the request reaches it, so its answer comes after 60 s.
+  it('still says so when the answer arrives at the end of the window', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    vi.mocked(api.getVersion).mockResolvedValue(speakerSays('waiting'));
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/reboot');
+    });
+    await pass(60500);
+    await act(async () => {
+      end(new Response('{"code":"not_confirmed"}', { status: 403 }));
+    });
+    expect(status()).toBe('Time ran out, try again');
+  });
+
+  // An upload the speaker gives up on may end as a broken connection: its state says why.
+  it('says the window ended when the speaker says so', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(speakerSays('waiting'))
+      .mockResolvedValue(speakerSays('expired'));
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/firmware?install=1');
+    });
+    await pass(2000);
+    expect(status()).toBe('Time ran out, try again');
+    await act(async () => {
+      end({ kind: 'error' });
     });
   });
 

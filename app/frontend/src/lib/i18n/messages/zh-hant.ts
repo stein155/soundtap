@@ -291,6 +291,8 @@ const zhHant: Messages = {
   actionRefused: '{name} 拒絕了該操作',
   pressToConfirm: '長按揚聲器上的按鈕（音量鍵除外）兩秒以確認',
   pressToConfirmRemote: '長按遙控器上的按鈕（音量鍵除外）兩秒以確認',
+  pressConfirmed: '已確認',
+  pressExpired: '已逾時，請再試一次',
   loading: '正在載入…',
   spUnavailableTitle: 'Spotify 無法使用',
   resetNextSteps:

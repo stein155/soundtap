@@ -310,6 +310,8 @@ const ko: Messages = {
   actionRefused: '{name}이(가) 이를 거부했습니다',
   pressToConfirm: '확인하려면 스피커의 버튼(볼륨 제외)을 2초간 길게 누르십시오',
   pressToConfirmRemote: '확인하려면 리모컨의 버튼(볼륨 제외)을 2초간 길게 누르십시오',
+  pressConfirmed: '확인되었습니다',
+  pressExpired: '시간이 초과되었습니다. 다시 시도하세요',
   loading: '불러오는 중…',
   spUnavailableTitle: 'Spotify를 사용할 수 없습니다',
   resetNextSteps:

@@ -320,6 +320,8 @@ const nl: Messages = {
     'Houd een knop op de luidspreker (niet volume) twee seconden ingedrukt om te bevestigen',
   pressToConfirmRemote:
     'Houd een knop op de afstandsbediening (niet volume) twee seconden ingedrukt om te bevestigen',
+  pressConfirmed: 'Bevestigd',
+  pressExpired: 'Verlopen, probeer opnieuw',
   loading: 'Laden…',
   spUnavailableTitle: 'Spotify is niet beschikbaar',
   resetNextSteps:

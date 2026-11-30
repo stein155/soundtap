@@ -30,6 +30,7 @@ func testConfirmer(t *testing.T) *deviceConfirm {
 	conf := &deviceConfirm{
 		mu:     sync.Mutex{},
 		wait:   nil,
+		last:   "",
 		gen:    0,
 		token:  "",
 		window: time.Minute,

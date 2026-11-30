@@ -5123,6 +5123,11 @@ export interface components {
             api: number;
             /** @description What this speaker has: bluetooth (an adapter is present), ir, keypad, aux, display, battery. An open list: ignore values you do not know. */
             capabilities: string[];
+            /**
+             * @description Where the wait for a key held on the speaker stands: a request waits, or how the latest wait ended. Absent before any, and after a request whose caller went away.
+             * @enum {string}
+             */
+            confirm?: "waiting" | "confirmed" | "expired";
             /** @description How far an update under way is, in percent: an app release downloading to the speaker (POST /api/update), or a Core package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
             updateProgress?: number;
         };

@@ -314,6 +314,8 @@ const es: Messages = {
     'Mantén pulsado un botón del altavoz (no el de volumen) durante dos segundos para confirmar',
   pressToConfirmRemote:
     'Mantén pulsado un botón del mando a distancia (no el de volumen) durante dos segundos para confirmar',
+  pressConfirmed: 'Confirmado',
+  pressExpired: 'Se agotó el tiempo, inténtalo de nuevo',
   loading: 'Cargando…',
   spUnavailableTitle: 'Spotify no está disponible',
   resetNextSteps:

@@ -314,6 +314,8 @@ const tr: Messages = {
     'Onaylamak için hoparlördeki bir düğmeyi (ses düğmesi değil) iki saniye basılı tutun',
   pressToConfirmRemote:
     'Onaylamak için uzaktan kumandadaki bir düğmeyi (ses düğmesi değil) iki saniye basılı tutun',
+  pressConfirmed: 'Onaylandı',
+  pressExpired: 'Süre doldu, yeniden deneyin',
   loading: 'Yükleniyor…',
   spUnavailableTitle: 'Spotify kullanılamıyor',
   resetNextSteps:
