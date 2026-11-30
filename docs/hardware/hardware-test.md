@@ -578,7 +578,7 @@ An open row can be fulfilled in the same approved session as another row, provid
 specific assertions and model are recorded. Counts below cover `open` rows only; unavailable,
 prohibited and historical results are not silently counted as pending executable tests.
 
-### ST10 (47 open)
+### ST10 (46 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -602,7 +602,7 @@ prohibited and historical results are not silently counted as pending executable
 | pairings read and cleared over D-Bus | open |
 | stock radio presets kept on the first boot after an install (hot-swap only on ST300) | open |
 | AirPlay pause from an AirPlay 2 sender (iPhone or Music Assistant) shows in now playing | open |
-| Bluetooth connectable-only outside the pairing window (measured on WLA with the Pi, no phone) | open |
+| Bluetooth connectable-only outside the pairing window (measured on WLA with the Pi, no phone) | pass on the SoundTouch 10, a development build of main (commit `8890385`, reporting 0.1.0-alpha.9, STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: outside the window (`Discoverable: no`, `Pairable: no`) three inquiries from the Pi found another device but not the speaker, and three name requests by its address answered; nothing was paired |
 | speaker scripts under `/opt/soundtap/` log their errors to `/tmp/soundtap.log`: `bt.sh` and `bt-ctl.sh` (`[bt]` lines); on production, `lan-allow.sh` (`[firewall]` lines); on alpha, `ssh.sh` (`[soundtap] ssh failed`). `lan-allow.sh` is silent without a firewall ruleset | open: on the SoundTouch 10, a development build of main (commit `8890385`, reporting 0.1.0-alpha.9, STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: `bt-ctl.sh reconnect` with a made-up trusted address logged its `[bt]` lines and the error from `bluetoothctl`; a second `ssh.sh` with port 22 taken logged `[soundtap] ssh failed`. Still to do: an error from `bt.sh`, and `lan-allow.sh` on production |
 | Bluetooth selection gates stream, track and volume; phone connect/play cannot take another source; leaving pauses/disconnects | open |
 | Wi-Fi returns within a minute after a router power cut | open |
