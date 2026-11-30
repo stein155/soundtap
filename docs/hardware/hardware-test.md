@@ -532,11 +532,11 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | AUX | 2026-11-24 (owner's report) | 2026-11-12 | 2026-11-12 | n/a |
 | DLNA | 2026-11-13 | 2026-11-14 | 2026-11-14 | 2026-11-15 |
 | URL notifications during playback (section B.2). A good clip plays and restores the source volume. A URL returning 404 gives HTTP 502 and leaves the source at listening volume | open | open | open | open |
-| Browse an empty DLNA container through `/api/upnp/browse`; expect HTTP 200 with `[]` | open | open | open | open |
-| Play a DLNA folder of 60-second WAV tracks with duration metadata. On the first and subsequent tracks, `/api/position` progresses with a duration of 60000 ms. Seek partway through and confirm the position and audio resume there | open | open | open | open |
+| Browse an empty DLNA container through `/api/upnp/browse`; expect HTTP 200 with `[]` | open | open | 0.1.0-alpha.9 sha256:763545af 2026-11-30 | open |
+| Play a DLNA folder of 60-second WAV tracks with duration metadata. On the first and subsequent tracks, `/api/position` progresses with a duration of 60000 ms. Seek partway through and confirm the position and audio resume there | open | open | open (2026-11-30, sha256:763545af, 20 s tracks: the first track of a folder reports a position equal to its duration for the whole track; the second and third progress. 60 s tracks and seek not run) | open |
 | Support bundle from a Wi-Fi speaker with Bluetooth paired. Inspect the ZIP and plain-text snapshot for numbered MAC labels in network details and logs. The access point BSSID and speaker and paired device addresses do not appear | open | open | open | open |
 | Radio stall: block the station's addresses for 30 s while TuneIn plays. `/api/now` shows `BUFFERING_STATE` within about 2 s of the read-ahead running dry (log: `radio read-ahead ran dry, showing buffering`) and `PLAY_STATE` once audio plays again | open | open | open | open |
-| Play three DLNA tracks back to back through a controller's `SetNextAVTransportURI`, at volume 3 or muted. `bufferUnderruns` in `GET /api/health` is the same 10 s after the last track ends as before the first | open | open | open | open |
+| Play three DLNA tracks back to back through a controller's `SetNextAVTransportURI`, at volume 3 or muted. `bufferUnderruns` in `GET /api/health` is the same 10 s after the last track ends as before the first | open | open | 0.1.0-alpha.9 sha256:763545af 2026-11-30 (volume 3, 20 s WAV tracks) | open |
 | Presets taken over from stock: after the first start, `GET /api/presets` twice; every TuneIn preset has a `logo` that loads | open | open | open | open |
 | Confirmation on the speaker: volume held 5 s does not confirm, and the volume changes | open | open | open | open |
 | Confirmation on the speaker: a short press (under 2 s) of another key does not confirm and does nothing else | open | open | open | open |
@@ -637,7 +637,7 @@ prohibited and historical results are not silently counted as pending executable
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 
-### ST20 (61 open)
+### ST20 (60 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -691,10 +691,10 @@ prohibited and historical results are not silently counted as pending executable
 | multiroom leader upload over Wi-Fi with BCO flow control (ADR 0031): the kernel log says `BCO transmit flow control on, 6 of 7 buffers free` and `/sys/class/net/bcolink0/bco/flow` reads 1; the ST20 leads one follower on Snapcast PCM at the agreed volume for 10 minutes; the `Tcp:` lines of `/proc/net/snmp` (`OutSegs`, `RetransSegs`) before and after (alpha.3 baseline about 12 retransmissions per second, 1 in 10 segments) and `tx_dropped`, `tx_failed`, `tx_ok`, `link_dropped` and `flow_stops` from that directory (or `bco` in `/api/health`) before and after: `tx_dropped` grows by a few at most while `flow_stops` grows, the retransmission rate falls, and the follower does not disconnect | open |
 | Wi-Fi through soundtapd's manager (ADR 0063, section E): clean provision, wrong password back to the last network, setup AP channel and country, network kept across `kill $(pidof soundtapd)` with the station and with the setup AP, clock synced after the join; the BCO's `wlan0` and `wlan1` (ADR 0031), channel 6 without a country element | open |
 | ST20 Wi-Fi with manufacturing or U-Boot country `EU` (ADR 0137): soundtapd requests `DE`, `iw reg get` shows global `DE` before joining, and the kernel logs `BCO regulatory domain DE` with channels 12 and 13 enabled for active scans. Join the bench WPA2 AP on channel 13, get a lease and hold it for 300 s. If the kernel leaves the radio on `00`, check the error in the log and the world-domain warning in `GET /api/health`. | open |
-| play a media-server folder as a queue (real UPnP server) | open |
+| play a media-server folder as a queue (real UPnP server) | pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): a minidlna folder of three WAV tracks played in order from `POST /api/upnp/play` at volume 3. The first track's position was wrong (see the DLNA position row above) |
 | radio station song name in now playing | pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): preset 2 at volume 3 showed artist and title in `GET /api/now` and on the web interface within 4 s |
 | batch-only fast-retry ordering and walking standby clock; source/queue/metadata checks remain in their own rows | open: on the SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: not run. Owner row: someone has to watch the standby clock on the panel |
-| third batch: panel language, failure notices, UPnP track data (no sound) | open |
+| third batch: panel language, failure notices, UPnP track data (no sound) | open: on the SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: not run. The panel parts are an owner row; track data needs tagged test files |
 | AirPlay time bar using an AirPlay 2 sender (iPhone or Music Assistant) | open |
 | Spotify Liked Songs button reads `GET /api/spotify/me/tracks` | open |
 | Go media supervisor: bounded backoff after crashes, immediate deliberate restart, no orphan children after soundtapd restart (ADR 0121) | open: on the SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: killed by process ID, librespot came back after 3, 6, 12, 24, 48 and 60 s, and after a long run again after 3 s; after soundtapd was killed it was back in 3 s with every media daemon its new child and no orphan. Still to do: an immediate deliberate restart (skipped: the one way tried for it, forgetting the Spotify login, has a known bug being fixed) |
