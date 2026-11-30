@@ -329,8 +329,10 @@ func (b *Bus) releaseName(from *peer, call *dbus.Message, name string) {
 		return
 	}
 
-	reply(from, call, releaseNameReleased)
+	// The signal goes first, as from dbus-daemon: a test that waits for the reply may then
+	// hand the name on without the old owner's departure arriving after the new owner.
 	b.ownerChanged(name, from.name, "")
+	reply(from, call, releaseNameReleased)
 }
 
 func (b *Bus) replyNameOwner(from *peer, call *dbus.Message, name string) {

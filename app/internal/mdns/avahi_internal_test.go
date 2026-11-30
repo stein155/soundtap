@@ -193,9 +193,9 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 		}
 	}
 
-	_, err := fake.conn.RequestName(avahiName, 0)
-	if err != nil {
-		t.Fatal(err)
+	reply, err := fake.conn.RequestName(avahiName, 0)
+	if err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
+		t.Fatalf("RequestName(%s) = %v, %v", avahiName, reply, err)
 	}
 
 	return fake
@@ -422,6 +422,13 @@ func TestAvahiRestartRepublishes(t *testing.T) {
 	fake := newAvahi(t, bus)
 	responder(t, bus, 0)
 	waitFor(t, "first publish", func() bool { return len(fake.published()) == 2 })
+
+	// Released before the close: the bus notices a closed connection some time later, and
+	// until then the new avahi's request for the name is refused.
+	_, err := fake.conn.ReleaseName(avahiName)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	_ = fake.conn.Close()
 	again := newAvahi(t, bus)
