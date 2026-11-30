@@ -162,6 +162,9 @@ The same speaker, tested from a Raspberry Pi with the paired client.
   warning, the speaker answered an mDNS browse for `_soundtap._tcp` and listed the three other
   speakers (their own lists were not read); a notification for a URL answering 404 got HTTP 502
   with the volume unchanged. No sound was played.
+- **Spotify disconnect: fail.** With no Spotify login stored, `POST /api/spotify/disconnect`
+  answered 500: soundtapd may not remove the login in `/mnt/nv/spotify/system`, which belongs to
+  the `spotify` user with mode 0700.
 
 ### Wi-Fi security runs
 
