@@ -13,6 +13,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 ### Changed
 
 - Recorded an owner run on a SoundTouch 20 Series II with alpha.8.
+- Recorded a SoundTouch 20 run with a paired client on alpha.9.
 
 ### Fixed
 
