@@ -134,6 +134,11 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
   was paired, so the rows that need a shell or a button press were not run.
 - **Sound.** Line out only, muted before the start from standby (which read the wake floor, 10)
   and then set to volume 3. Nobody listened: playback results are what the HTTP API reported.
+  The two notification clips played at volume 10 although 3 was asked: `/api/speaker/notify`
+  raises a lower volume to 10.
+- **Paired client, 2026-11-30.** One press on a speaker button answered `POST /api/pair` in the
+  first 60 s window; the paired client then read the support bundle and passed the press gate on
+  `POST /api/reboot` (sent with `confirm` false, so nothing restarted).
 
 ### Wi-Fi security runs
 
