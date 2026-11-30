@@ -140,6 +140,29 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
   first 60 s window; the paired client then read the support bundle and passed the press gate on
   `POST /api/reboot` (sent with `confirm` false, so nothing restarted).
 
+### Wireless Link runs, 2026-11-30
+
+The same speaker, tested from a Raspberry Pi with the paired client.
+
+- **Signed draft first.** Before the install below, on the draft of the 2026-11-29 runs: a
+  notification for a URL answering 404 got HTTP 502 and the speaker stayed in standby at volume 3;
+  the support bundle failed the MAC check (below).
+- **Install.** A development build of main (`SoundTap-Core-0.1.0-alpha.9.stu`, sha256
+  `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`, SSH open) through
+  `POST /api/firmware?install=1` with the paired client and no press, then `POST /api/reboot`.
+  PING to PONG, boot confirmed, U-Boot boot count 1, the SPL and U-Boot hashes unchanged, one
+  saved Wi-Fi network, volume 3.
+- **Support bundle: fail.** No MAC address is written out, but the speaker's own can be read from
+  its IPv6 link-local (EUI-64) address in Avahi's log lines, in the ZIP and the text snapshot.
+- **Bluetooth: fail.** bluealsa exited at every boot with `Couldn't acquire D-Bus name`, on this
+  build and in the boot logs of the signed draft: the image installed no D-Bus policy for the
+  `bluealsa` user. With the repository's `bluealsa-user.conf` on a RAM overlay, one start of
+  bluealsa owned `org.bluealsa`; a reboot removed the overlay. No phone streamed.
+- **Pass:** one watchdog arming line and one U-Boot boot count in the live boot log; no mDNS NSS
+  warning, the speaker answered an mDNS browse for `_soundtap._tcp` and listed the three other
+  speakers (their own lists were not read); a notification for a URL answering 404 got HTTP 502
+  with the volume unchanged. No sound was played.
+
 ### Wi-Fi security runs
 
 The owner's SoundTouch 20 ("Keuken"), on SoundTap main of 2026-11-27/28, between 0.1.0-alpha.7 and

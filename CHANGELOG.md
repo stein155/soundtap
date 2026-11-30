@@ -20,6 +20,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   development build.
 - Recorded a hardware run on a SoundTouch 300 with a development build.
 - Recorded a Wireless Link run with a paired client on alpha.9.
+- Recorded Wireless Link checks on a development build of main, including two failures: the
+  support bundle reveals the speaker's MAC address and BlueALSA does not start.
 
 ### Fixed
 
