@@ -375,6 +375,20 @@ st20_bco_link() {
 	fi
 }
 
+# Retry only while the static address is still present; boot must not wait on nft.
+st20_lan_allow() {
+	st20_retry_addr=$1
+	st20_delay=1
+	while ! "${OPT_DIR}/lan-allow.sh" add eth0 "${st20_retry_addr}"; do
+		sleep "${st20_delay}"
+		[ -e "${SYS_DIR}/class/net/eth0" ] || return
+		# The interface can disappear between the existence check and ip.
+		ip -o -4 addr show dev eth0 2>/dev/null | awk '{print $4}' | grep -Fxq "${st20_retry_addr}" || return
+		[ "${st20_delay}" -ge 60 ] || st20_delay=$((st20_delay * 2))
+		[ "${st20_delay}" -le 60 ] || st20_delay=60
+	done
+}
+
 st20_eth0() {
 	st20_addr=192.168.1.101/24 st20_gw=192.168.1.100 st20_dns=192.168.1.100
 	for f in /mnt/nv/soundtap/st20-eth0 /run/soundtap/st20-eth0; do
@@ -384,7 +398,7 @@ st20_eth0() {
 	done
 	ifconfig eth0 up 2>>"${LOG}" || true
 	ip addr add "${st20_addr}" dev eth0 2>>"${LOG}" || true
-	/opt/soundtap/lan-allow.sh add eth0 "${st20_addr}" || true  # logs its own failure
+	st20_lan_allow "${st20_addr}" &
 	ip route replace default via "${st20_gw}" dev eth0 2>>"${LOG}" || true
 	printf 'nameserver %s\n' "${st20_dns}" >/etc/resolv.conf
 	log "st20 eth0: ${st20_addr} via ${st20_gw} dns ${st20_dns}"

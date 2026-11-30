@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from boot.init_script import InitScript
+
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "os/overlay/opt/soundtap/lan-allow.sh"
 HOOK = ROOT / "os/overlay/usr/share/udhcpc/default.script.d/soundtap-log"
@@ -94,6 +96,25 @@ class LanAllowTest(unittest.TestCase):
             self.assertEqual(lan("add", "wlan0", "192.168.1.20", "24").returncode, 0)
             self.assertEqual(state.read_text(), "192.168.1.0/24\n")
             self.assertEqual(len(lan.nft()), 2)
+
+    def test_static_eth0_retries_failed_add(self) -> None:
+        """The static address has no lease renewal to retry a failed add."""
+        with tempfile.TemporaryDirectory() as tmp:
+            lan = LanAllow(tmp)
+            init = InitScript(tmp)
+            nft = Path(tmp) / "nft"
+            failed = Path(tmp) / "failed"
+            nft.write_text('#!/bin/sh\n[ "$1" = list ] && exit 0\n'
+                           f'echo "$*" >>{lan.calls}\n'
+                           f'[ -e {failed} ] && exit 0\ntouch {failed}\nexit 1\n')
+            init.stub("ip", 'echo "2: eth0    inet 192.168.1.101/24 scope global eth0"')
+            init.stub("sleep")
+            (init.sys / "class/net/eth0").mkdir(parents=True)
+            (init.opt / "lan-allow.sh").symlink_to(SCRIPT)
+            env = " ".join(f"{key}='{value}'" for key, value in lan.env.items() if key != "PATH")
+            init.run(f"export {env}\nst20_lan_allow 192.168.1.101/24")
+            self.assertEqual(len(lan.nft()), 2)
+            self.assertEqual((Path(tmp) / "state/lan-net.eth0").read_text(), "192.168.1.0/24\n")
 
     def test_del_empties_the_state_file_init_made_shared(self) -> None:
         """Del empties the shared state file instead of removing it.
