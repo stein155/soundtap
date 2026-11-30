@@ -23,6 +23,15 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Recorded Wireless Link checks on a development build of main, including two failures: the
   support bundle reveals the speaker's MAC address and BlueALSA does not start.
 
+## [app-v0.1.0-alpha.10] - 2026-11-30
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.10 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.10] - 2026-11-30
+
+The tenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
 ### Fixed
 
 - Bluetooth audio works again: the image now includes the D-Bus policy that lets BlueALSA
