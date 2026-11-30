@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -101,10 +102,7 @@ func TestSuperviseSurvivesPreemptDuringStartRetry(t *testing.T) {
 
 	bin := filepath.Join(t.TempDir(), "receiver")
 
-	err := os.WriteFile(bin, []byte("not an executable format"), 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
+	writeBin(t, bin, []byte("not an executable format"))
 
 	ctx := t.Context()
 
@@ -153,10 +151,7 @@ func TestSuperviseRestartsAtOnceAfterDeliberateStop(t *testing.T) {
 
 	bin := filepath.Join(dir, "daemon")
 
-	err := os.WriteFile(bin, []byte("#!/bin/sh\necho start >>"+starts+"\nexec sleep 30\n"), 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
+	writeBin(t, bin, []byte("#!/bin/sh\necho start >>"+starts+"\nexec sleep 30\n"))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	procs := NewProcesses()
@@ -206,10 +201,7 @@ func TestSuperviseStartsAtOnceFromBackoff(t *testing.T) {
 			script := "#!/bin/sh\necho start >>" + starts +
 				"\n[ $(wc -l <" + starts + ") -gt 1 ] || exit 1\nexec sleep 30\n"
 
-			err := os.WriteFile(bin, []byte(script), 0o755)
-			if err != nil {
-				t.Fatal(err)
-			}
+			writeBin(t, bin, []byte(script))
 
 			ctx, cancel := context.WithCancel(context.Background())
 			procs := NewProcesses()
@@ -308,10 +300,7 @@ func TestSuperviseCountsCrashesNotDeliberateStops(t *testing.T) {
 	// The first run dies at once; later runs keep running.
 	script := "#!/bin/sh\necho start >>" + starts + "\n[ $(wc -l <" + starts + ") -gt 1 ] || exit 1\nexec sleep 30\n"
 
-	err := os.WriteFile(bin, []byte(script), 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
+	writeBin(t, bin, []byte(script))
 
 	name := uniqueName("counted-daemon")
 	ctx, cancel := context.WithCancel(context.Background())
@@ -387,6 +376,21 @@ func TestSuperviseRecordsCrashLoop(t *testing.T) {
 // The counters are the process's: a daemon name of its own per run, so a second run
 // (go test -count) starts from zero.
 func uniqueName(base string) string { return base + "-" + rand.Text() }
+
+// writeBin writes an executable the test then runs. No parallel test may fork meanwhile: the
+// child would hold the file open for writing until its exec, and starting it would fail with
+// "text file busy" (golang.org/issue/22315), putting the supervisor into its start retry.
+func writeBin(t *testing.T, path string, content []byte) {
+	t.Helper()
+
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+
+	err := os.WriteFile(path, content, 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 // testSpec is a daemon run as root with no arguments and no extra environment.
 func testSpec(name, bin string) Spec {
