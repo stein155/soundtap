@@ -39,6 +39,10 @@ define SOUNDTAP_RUNTIME_INSTALL_TARGET_CMDS
 	# soundtapd's own user may ask BlueZ and bluealsa over the system bus (ADR 0066).
 	$(INSTALL) -D -m 0644 $(@D)/etc/dbus-1/system.d/soundtapd.conf \
 		$(TARGET_DIR)/etc/dbus-1/system.d/soundtapd.conf
+	# bt.sh runs bluealsa as its own user, which bluez-alsa's policy does not let own
+	# org.bluealsa (ADR 0066).
+	$(INSTALL) -D -m 0644 $(@D)/etc/dbus-1/system.d/bluealsa-user.conf \
+		$(TARGET_DIR)/etc/dbus-1/system.d/bluealsa-user.conf
 	# bluez builds btmgmt but lists it under noinst_PROGRAMS, so --enable-tools does not
 	# install it and there is no Buildroot option that does. bt.sh needs it: the adapter's
 	# Class of Device can only be set over the kernel's management socket, and without a

@@ -245,6 +245,9 @@ def validate_soundtapd_user(root: str | Path, accounts: str | Path | None = None
     policy = root / "etc/dbus-1/system.d/soundtapd.conf"
     if not policy.is_file() or '<policy user="soundtapd">' not in policy.read_text():
         fail("no D-Bus policy for the soundtapd user")
+    policy = root / "etc/dbus-1/system.d/bluealsa-user.conf"
+    if not policy.is_file() or '<policy user="bluealsa">' not in policy.read_text():
+        fail("no D-Bus policy for the bluealsa user")
     init = init_text(root)
     starts = [line.strip() for line in init.splitlines()
               if '"$SOUNDTAPD_BIN" -home' in line and not line.lstrip().startswith("#")]

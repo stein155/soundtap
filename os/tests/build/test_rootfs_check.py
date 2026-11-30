@@ -83,6 +83,7 @@ def fixture(root: str | Path) -> Path:
     write(root / "etc/group", b"root:x:0:\naudio:x:29:airplay,soundtapd\nsoundtapd:x:1006:\n")
     write(root / "usr/bin/soundtap-root", elf, executable=True)
     write(root / "etc/dbus-1/system.d/soundtapd.conf", b'<busconfig><policy user="soundtapd"></policy></busconfig>\n')
+    write(root / "etc/dbus-1/system.d/bluealsa-user.conf", b'<busconfig><policy user="bluealsa"></policy></busconfig>\n')
     write(root / "etc/shairport-sync.conf",
           b'general = { service_type = "airplay2"; };\n'
           b'alsa = { output_rate = 48000; output_format = "S16_LE"; output_channels = 2; '
@@ -448,7 +449,8 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             "apart from root": lambda r: (r / "etc/passwd").write_text("soundtapd:x:0:0::/:/bin/false\n"),
             "group audio": lambda r: (r / "etc/group").write_text("audio:x:29:\nsoundtapd:x:1006:\n"),
             "soundtap-root is not": lambda r: (r / "usr/bin/soundtap-root").write_bytes(b"#!/bin/sh\n"),
-            "D-Bus policy": lambda r: (r / "etc/dbus-1/system.d/soundtapd.conf").unlink(),
+            "policy for the soundtapd": lambda r: (r / "etc/dbus-1/system.d/soundtapd.conf").unlink(),
+            "policy for the bluealsa": lambda r: (r / "etc/dbus-1/system.d/bluealsa-user.conf").unlink(),
             "other than through": lambda r: (r / "etc/init.d/soundtap").write_bytes(
                 (r / "etc/init.d/soundtap").read_bytes() + b'"$SOUNDTAPD_BIN" -home /mnt/nv/soundtap &\n'),
             "not started before": lambda r: (r / "etc/init.d/soundtap").write_bytes(
