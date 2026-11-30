@@ -218,11 +218,8 @@ LIBGLIB2_IGNORE_CVES += CVE-2026-58014 # fixed by our patch
 # Integer overflow in protect_argv_string(), GLib's Windows spawn code (upstream #3668).
 LIBGLIB2_IGNORE_CVES += CVE-2025-4056 # glib/gspawn-win32.c, Windows only (glib/meson.build): not built for Linux
 
-# ffmpeg 9.0.2 (os/package/soundtap-ffmpeg): the RTSP redirect loop is still open upstream
-# in 9.0.2; the package carries the upstream fix.
-SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-107696 # fixed by our patch
-# NVD ends this one's range at the date "2025-01-13", not a version; its fix (d5873be,
-# January 2025) is in 9.0.2.
+# ffmpeg 9.0.3 (os/package/soundtap-ffmpeg). NVD ends this one's range at the date
+# "2025-01-13", not a version; its fix (d5873be, January 2025) is in 9.0.2.
 SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2025-25469 # fixed in 9.0.2
 # libavfilter filters our ffmpeg leaves out (SOUNDTAP_FFMPEG_FILTERS: aresample volume bass
 # aformat afade, built --disable-everything); all eight are fixed upstream in 9.1, published

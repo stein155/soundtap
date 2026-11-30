@@ -9,7 +9,7 @@
 
 # Buildroot master's ffmpeg version; drop this package for Buildroot's once
 # BUILDROOT_COMMIT carries 9.x.
-SOUNDTAP_FFMPEG_VERSION = 9.0.2
+SOUNDTAP_FFMPEG_VERSION = 9.0.3
 SOUNDTAP_FFMPEG_SOURCE = ffmpeg-$(SOUNDTAP_FFMPEG_VERSION).tar.xz
 SOUNDTAP_FFMPEG_SITE = https://ffmpeg.org/releases
 SOUNDTAP_FFMPEG_INSTALL_STAGING = YES
