@@ -1034,6 +1034,8 @@ class UsbRecoveryProbe(unittest.TestCase):
             patch_function(PATCH, "static bool rt_booting_pong(const char *booting, bool *unnamed)"),
             patch_block(PATCH, "static const char *const rt_stock_recipes[] = {"),
             patch_block(PATCH, "static const char *const rt_stock_vars[] = {"),
+            patch_block(PATCH, "static const char *const rt_stock_defaults[] = {"),
+            patch_function(PATCH, "static void rt_env_set_all(const char *const *list, int count)"),
             patch_function(PATCH, "static void rt_strip_markers(const char *key)"),
             patch_function(PATCH, "static void rt_stock_env(void)"),
             patch_function(PATCH, "static int rt_select(const char *next, const char *prev)"),
@@ -1198,7 +1200,7 @@ class UsbRecoveryProbe(unittest.TestCase):
                     for torn in (False, True) if cut < len(events) else (False,):
                         with self.subTest(bootable=bootable, pkg=pkg, cut=cut, torn=torn):
                             got = simulate(events, cut, torn=torn, before=before)
-                            if pkg == "bose" and torn and events[cut] == f"mtd5:{new}:ours" and "redund:erased" in events[:cut]:
+                            if pkg == "bose" and torn and events[cut] == f"mtd5:{new}:stock" and "redund:erased" in events[:cut]:
                                 # The last write, as test_every_power_cut_leaves_a_bootable_board has it.
                                 self.assertEqual(got, "Bose's U-Boot on its built-in environment")
                                 continue
@@ -1579,20 +1581,29 @@ class UsbRecoveryProbe(unittest.TestCase):
                 self.assertEqual((r["events"], r["saves"], r["bootcmd"]), ([], "0", "run nand_boot;"))
                 self.assertTrue(r["cmdline"].endswith(f" soundtap.recovery={rc}"), r["cmdline"])
 
-    def test_bose_over_a_rebuilt_environment_keeps_our_recipes(self) -> None:
-        """Bose over a rebuilt environment keeps our recipes and drops the rollback.
+    def test_bose_over_a_rebuilt_environment_gets_bose_entries(self) -> None:
+        """Bose over a rebuilt environment gets Bose's own entries and recipes, and no rollback.
 
-        Without Bose's own entries its recipes would read variables that are not there;
-        ours stay, which Bose's U-Boot runs too. The rollback still goes.
+        Bose's U-Boot cannot boot its kernel with our recipes: its fixsig reads only
+        ${kloadaddr} (the WLA's boot loop of 2026-11-30). The defaults are flash.stockDefaults.
         """
-        r = self.bose("st10", bose_vars=False)
-        self.assertEqual(r["events"][-2:], ["mtd5:Pong:ours", "reset"])
-        self.assertIn("slot_boot", r["env"]["nand_boot"])
-        for key in ("altbootcmd", "bootlimit", "upgrade_available", "bootcount"):
-            self.assertNotIn(key, r["env"], key)
-        # Erased: our recipes go in for the board, as for a SoundTap package.
-        r = self.bose("wla", installed=None, bose_vars=False)
-        self.assertEqual(r["env"]["slot_boot"], dict(e.decode().split("=", 1) for e in WLA_ENV.recipes(b"binky"))["slot_boot"])
+        recipes = (ROOT / "app/internal/flash/recipes.go").read_text()
+        args = "".join(re.findall(r'"([^"]*)"', re.search(r"^const stockArgs = (.*?)\n\n", recipes, re.MULTILINE | re.DOTALL).group(1)))
+        block = re.search(r"^func stockDefaults\(\) \[\]string \{(.*?)^\}", recipes, re.MULTILINE | re.DOTALL).group(1)
+        want = [e if not e.endswith("=") else e + args.replace("%d", m)
+                for e, m in re.findall(r'"([^"]*)"(?: \+ fmt\.Sprintf\(stockArgs, (\d)\))?', block)]
+        got = c_strings(re.search(r"^\+static const char \*const rt_stock_defaults\[\] = \{(.*?)^\+\};", PATCH, re.MULTILINE | re.DOTALL).group(1))
+        self.assertEqual(got, want)
+        for kw in ({"board": "st10"}, {"board": "wla", "installed": None}):
+            with self.subTest(**kw):
+                r = self.bose(kw.pop("board"), bose_vars=False, **kw)
+                self.assertEqual(r["events"][-2:], [r["events"][-2].rsplit(":", 1)[0] + ":stock", "reset"])
+                for entry in want:
+                    key, value = entry.split("=", 1)
+                    self.assertEqual(r["env"][key], value, key)
+                self.assertIn("nboot.e ${kloadaddr}", r["env"]["nand_boot"])
+                for key in ("slot_boot", "soundtap_args", "stock_args", "altbootcmd", "bootlimit", "upgrade_available", "bootcount"):
+                    self.assertNotIn(key, r["env"], key)
 
     def test_variant_from_the_manufacturing_partition(self) -> None:
         """The manufacturing partition's product name decides the variant.

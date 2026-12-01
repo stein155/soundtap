@@ -35,6 +35,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - The upload idle timeout test no longer depends on short scheduling intervals.
 - Avoided an intermittent failure in the anchor process test under the race detector.
 - AirPlay 2: after a pause and a play from the sender, the speaker shows playing again instead of staying paused.
+- The way back to Bose over a rebuilt bootloader environment no longer leaves the speaker in
+  a boot loop.
 
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 

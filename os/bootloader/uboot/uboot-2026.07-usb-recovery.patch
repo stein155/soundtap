@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,1798 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,1827 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -1214,6 +1214,42 @@ index 40f3f73ce..468db0c20 100644
 +	"kernel1_nand_address",
 +};
 +
++/* Bose's own values for the entries those recipes read, the same in every stock environment
++ * (stockDefaults in app/internal/flash/recipes.go, byte for byte). A rebuilt environment gets
++ * them: Bose's fixsig reads only ${kloadaddr}, and without it bootm refuses Bose's kernel. */
++static const char *const rt_stock_defaults[] = {
++	"loadaddr=0x82000000",
++	"kloadaddr=0x80007fc0",
++	"kernel0_nand_address=0x280000",
++	"kernel1_nand_address=0x780000",
++	"console=ttyO3,115200n8",
++	"bootargs_defaults=setenv bootargs console=${console} quiet ${optargs}",
++	"rootfs_perms=ro",
++	"nand_root_fs_type=ubifs rootwait=1",
++	"nand_args=run bootargs_defaults;setenv bootargs ${bootargs} root=ubi0:rootfs ${rootfs_perms} "
++		"ubi.mtd=8,2048 noinitrd rootfstype=${nand_root_fs_type} ip=${ip_method} variant=${variant} "
++		"variant_raw=${variant_raw} variant_mode=${variant_mode} oled_type=${oled_type} "
++		"country=${country_code} region=${region_code}",
++	"nand_args2=run bootargs_defaults;setenv bootargs ${bootargs} root=ubi0:rootfs ${rootfs_perms} "
++		"ubi.mtd=9,2048 noinitrd rootfstype=${nand_root_fs_type} ip=${ip_method} variant=${variant} "
++		"variant_raw=${variant_raw} variant_mode=${variant_mode} oled_type=${oled_type} "
++		"country=${country_code} region=${region_code}",
++};
++
++/* Sets each "key=value" in list. */
++static void rt_env_set_all(const char *const *list, int count)
++{
++	static char line[512];
++	int i, n;
++
++	for (i = 0; i < count; i++) {
++		n = strcspn(list[i], "=");
++		memcpy(line, list[i], n);
++		line[n] = 0;
++		env_set(line, list[i] + n + 1);
++	}
++}
++
 +/* key's value without the fields a SoundTap install adds (isSoundTapMarker): soundtap.nandroot=1
 + * and a ubi.mtd= naming a partition. ubi.mtd=8,2048 is stock's own and stays. */
 +static void rt_strip_markers(const char *key)
@@ -1247,34 +1283,27 @@ index 40f3f73ce..468db0c20 100644
 + * recipes in place of ours and the entries only our U-Boot reads gone (InstallStockRecipes),
 + * no rollback and no SoundTap markers (SelectBootSlot with none, armRollback, markUnconfirmed).
 + * bootcmd names the new slot already. An environment without Bose's own entries (rebuilt
-+ * after it was torn) keeps our recipes, which Bose's U-Boot runs too (replaceBootloaders):
-+ * Bose's would read variables that are not there.
++ * after it was torn) gets them first (rt_stock_defaults): Bose's U-Boot cannot boot its own
++ * kernel with our recipes.
 + */
 +static void rt_stock_env(void)
 +{
 +	static char line[512];
-+	bool bose = true;
 +	int i, n;
 +
 +	for (i = 0; i < ARRAY_SIZE(rt_stock_vars); i++)
 +		if (!env_get(rt_stock_vars[i]))
-+			bose = false;
-+	if (bose) {
-+		for (i = 0; i < ARRAY_SIZE(rt_stock_recipes); i++) {
-+			n = strcspn(rt_stock_recipes[i], "=");
-+			memcpy(line, rt_stock_recipes[i], n);
-+			line[n] = 0;
-+			env_set(line, rt_stock_recipes[i] + n + 1);
-+		}
-+		for (i = 2; i < ARRAY_SIZE(rt_env_templates); i++) {
-+			n = strcspn(rt_env_templates[i], "=");
-+			memcpy(line, rt_env_templates[i], n);
-+			line[n] = 0;
-+			env_set(line, NULL);
-+		}
-+	} else {
-+		printf("Update.stu: the environment holds none of Bose's own entries; our slot "
-+		       "recipes stay\n");
++			break;
++	if (i < ARRAY_SIZE(rt_stock_vars)) {
++		printf("Update.stu: the environment holds none of Bose's own entries; Bose's go in\n");
++		rt_env_set_all(rt_stock_defaults, ARRAY_SIZE(rt_stock_defaults));
++	}
++	rt_env_set_all(rt_stock_recipes, ARRAY_SIZE(rt_stock_recipes));
++	for (i = 2; i < ARRAY_SIZE(rt_env_templates); i++) {
++		n = strcspn(rt_env_templates[i], "=");
++		memcpy(line, rt_env_templates[i], n);
++		line[n] = 0;
++		env_set(line, NULL);
 +	}
 +	/* Ours is -2 where UART0 is a link to another processor (rt_board_setup); Bose's
 +	 * environment has 1, as InstallStockRecipes puts back. */

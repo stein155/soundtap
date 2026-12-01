@@ -173,7 +173,7 @@ func EnvKeys() []string {
 		}
 	}
 
-	for _, entry := range append(mainlineTemplates(), stockRecipes()...) {
+	for _, entry := range slices.Concat(mainlineTemplates(), stockRecipes(), stockDefaults()) {
 		key, _, _ := strings.Cut(entry, "=")
 		keys = append(keys, key)
 	}
@@ -181,6 +181,35 @@ func EnvKeys() []string {
 	slices.Sort(keys)
 
 	return slices.Compact(keys)
+}
+
+// stockArgs is Bose's nand_args and nand_args2, %d the slot's root partition. Bose's U-Boot
+// sets the variables it reads that are not in stockDefaults (variant, ip_method, ...) itself
+// at every boot, from the manufacturing partition.
+const stockArgs = "run bootargs_defaults;setenv bootargs ${bootargs} root=ubi0:rootfs ${rootfs_perms} " +
+	"ubi.mtd=%d,2048 noinitrd rootfstype=${nand_root_fs_type} ip=${ip_method} variant=${variant} " +
+	"variant_raw=${variant_raw} variant_mode=${variant_mode} oled_type=${oled_type} " +
+	"country=${country_code} region=${region_code}"
+
+// stockDefaults are Bose's own entries that its slot recipes read, with the values every
+// stock environment we hold has (WLA, ST10, ST20, ST300: the same on all four). An
+// environment RepairEnv rebuilt has none of them, and nand_args of our own, so the way back
+// puts these in before Bose's recipes (rt_stock_defaults in the USB stick's U-Boot patch).
+// Our recipes are no way out there: Bose's fixsig reads only ${kloadaddr}, returns success
+// without it, and bootm then refuses Bose's marked kernel and resets, for ever.
+func stockDefaults() []string {
+	return []string{
+		"loadaddr=0x82000000",
+		"kloadaddr=0x80007fc0",
+		"kernel0_nand_address=0x280000",
+		"kernel1_nand_address=0x780000",
+		"console=ttyO3,115200n8",
+		"bootargs_defaults=setenv bootargs console=${console} quiet ${optargs}",
+		"rootfs_perms=ro",
+		"nand_root_fs_type=ubifs rootwait=1",
+		"nand_args=" + fmt.Sprintf(stockArgs, 8),  //nolint:mnd // NAND.File-System-Ping
+		"nand_args2=" + fmt.Sprintf(stockArgs, 9), //nolint:mnd // NAND.File-System-Pong
+	}
 }
 
 // stockVars are the entries only Bose's own environment defines, which its slot recipes
@@ -203,9 +232,9 @@ func stockVars() []string {
 // an environment that bootloader understands. Run it once Bose's bootloader is on NAND:
 // the stock recipes use nboot.e, which our U-Boot does not have.
 //
-// An environment without Bose's own entries (RepairEnv rebuilt it after it was torn) keeps
-// our recipes, which Bose's U-Boot runs too: Bose's would read variables that are not
-// there. The USB stick does the same (rt_stock_env).
+// An environment without Bose's own entries (RepairEnv rebuilt it after it was torn) gets
+// them first (stockDefaults): Bose's U-Boot cannot boot its own kernel with our recipes. The
+// USB stick does the same (rt_stock_env).
 func (in *Installer) InstallStockRecipes(read Reader) error {
 	return in.rewriteEnv(read, func(env *ubootenv.Env) (bool, error) {
 		changed := false
@@ -216,10 +245,17 @@ func (in *Installer) InstallStockRecipes(read Reader) error {
 			changed = true
 		}
 
-		for _, key := range stockVars() {
-			if _, ok := env.Get(key); !ok {
-				return changed, nil
+		if slices.ContainsFunc(stockVars(), func(key string) bool {
+			_, ok := env.Get(key)
+
+			return !ok
+		}) {
+			for _, entry := range stockDefaults() {
+				key, value, _ := strings.Cut(entry, "=")
+				env.Set(key, value)
 			}
+
+			changed = true
 		}
 
 		recipes, err := applyRecipes(env, stockRecipes())

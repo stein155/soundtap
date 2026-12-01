@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -262,37 +263,68 @@ func TestInstallStockRecipesRestoresTheFactoryEntries(t *testing.T) {
 	}
 }
 
-// An environment RepairEnv rebuilt holds none of Bose's own entries, which the stock recipes
-// read: it keeps our recipes, which Bose's U-Boot runs too, as the USB stick's rt_stock_env
-// leaves it.
-func TestInstallStockRecipesKeepsOursWithoutBoseEntries(t *testing.T) {
+// An environment RepairEnv rebuilt holds none of Bose's own entries. The way back puts them
+// in and writes Bose's recipes all the same: Bose's U-Boot cannot boot its kernel with ours,
+// as its fixsig reads only ${kloadaddr} (the WLA's boot loop of 2026-11-30). The result is
+// the factory's boot path, run step by step as Bose's U-Boot runs it.
+func TestInstallStockRecipesOverARebuiltEnvironment(t *testing.T) {
 	t.Parallel()
 
-	nand := newEnvNAND(t, func(env *ubootenv.Env) {
-		_, err := applyRecipes(env, append(mustRecipes(t, "ginger"), "bootdelay=-2"))
-		if err != nil {
-			t.Fatal(err)
-		}
+	factory := factoryEnv(t)
+	nand := newEnvNAND(t, func(*ubootenv.Env) {})
+	inst := nand.installer(ping, pong)
 
-		env.Delete("kloadaddr")
-	})
+	rebuilt, err := inst.rebuiltEnv("binky")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	err := nand.installer(ping, pong).InstallStockRecipes(nand.read)
+	err = ubootenvtest.Image(nand.nand, "/dev/mtd5", "/dev/mtd4", rebuilt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = inst.InstallStockRecipes(nand.read)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	env := nand.env(t)
 
-	for _, entry := range mustRecipes(t, "ginger") {
+	for _, entry := range slices.Concat(stockDefaults(), stockRecipes(), []string{"bootdelay=1"}) {
 		key, value, _ := strings.Cut(entry, "=")
 		if got, _ := env.Get(key); got != value {
-			t.Errorf("%s = %q, want our recipe kept", key, got)
+			t.Errorf("%s = %q, want %q", key, got, value)
+		}
+		// The fixture's addresses and console are Bose's; the defaults cannot drift from them.
+		if want, ok := factory.Get(key); ok && !strings.HasPrefix(key, "nand_args") && want != value {
+			t.Errorf("factory %s = %q, stockDefaults has %q", key, want, value)
 		}
 	}
 
-	if got, _ := env.Get("bootdelay"); got != "1" {
-		t.Errorf("bootdelay = %q, want the factory 1 all the same", got)
+	for _, key := range []string{"slot_boot", "soundtap_args", "stock_args"} {
+		if _, ok := env.Get(key); ok {
+			t.Errorf("%s survived the way back to stock", key)
+		}
+	}
+
+	env.Set("variant", "binky") // Bose's U-Boot sets these itself
+	env.Set("module_type", "sm2")
+
+	var steps []string
+
+	runStockEntry(t, env, "nand_boot", func(cmd string) { steps = append(steps, cmd) })
+
+	want := "mtdparts default; ubi part NAND.File-System-Ping 2048; ubifsmount ubi0; " +
+		"ubifsload 0x82000000 /boot/binky_sm2.dtb; fdt addr 0x82000000; nboot.e 0x80007fc0 0 0x280000; " +
+		"fixsig; bootm 0x80007fc0 - 0x82000000"
+	if got := strings.Join(steps, "; "); got != want {
+		t.Errorf("nand_boot runs\n  %s\nwant\n  %s", got, want)
+	}
+
+	if args, _ := env.Get("bootargs"); !strings.Contains(args, "console=ttyO3,115200n8 quiet") ||
+		!strings.Contains(args, "ubi.mtd=8,2048") {
+		t.Errorf("bootargs %q, want Bose's console and slot", args)
 	}
 }
 

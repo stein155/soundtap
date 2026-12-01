@@ -100,14 +100,18 @@ environment selects the running slot (`HoldRunningSlot`).
 2. Bose's kernel into the slot's kernel partition, read back.
 3. SoundTap's slot recipes in the environment. Our U-Boot boots Bose's slot through
    `slot_boot`'s `stock_args` arm (the kernel from the kernel partition, `fixsig`, the device
-   tree from the slot's `/boot`); Bose's U-Boot runs these recipes too.
+   tree from the slot's `/boot`). Bose's U-Boot runs these recipes too, but only with Bose's
+   own `kloadaddr` in the environment: its `fixsig` ignores its argument, reads only
+   `${kloadaddr}` and reports success without it, and `bootm` then refuses Bose's kernel.
 4. The slot selected, without SoundTap's markers and without a fallback.
 5. The environment into the single 8 KiB copy and the redundant copy erased (`UseLegacyEnv`,
    [ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). From here to the restart every environment
    write keeps that copy, whatever our U-Boot's command line says.
 6. Bose's SPL and U-Boot where they differ, in the way-back order above, each read back.
-7. Bose's slot recipes (`InstallStockRecipes`); an environment without Bose's own entries keeps
-   ours, as the stick's `rt_stock_env` does. No install runs again before the restart.
+7. Bose's slot recipes (`InstallStockRecipes`). An environment without Bose's own entries
+   (rebuilt after it was torn) gets them first, Bose's values from every stock environment we
+   hold (`stockDefaults`), as the stick's `rt_stock_env` does. Keeping ours there left the WLA
+   in a boot loop on 2026-11-30. No install runs again before the restart.
 
 Steps 5 and 7 run for every Bose package, also when the chain on NAND is Bose's already: the
 U-Boot the board starts next is Bose's either way.
