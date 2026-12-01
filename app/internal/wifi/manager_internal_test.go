@@ -1212,6 +1212,29 @@ func TestSupplicantThatDoesNotStartIsTriedAgain(t *testing.T) {
 // A wpa_supplicant that dies after the join is brought up again and joins again.
 //
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+// A speaker that is joined when its router goes away opens the setup AP once the link has
+// been down for Timing.ShortPause and a new join found nothing: wpa_supplicant alone would
+// scan for the network forever.
+func TestJoinedSpeakerOpensTheSetupAPWhenTheNetworkGoes(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+
+	bench.sys.mu.Lock()
+	bench.sys.where["home"] = "gone"
+	sup := bench.sys.sup
+	bench.sys.mu.Unlock()
+
+	sup.mu.Lock()
+	sup.connected, sup.state = false, "SCANNING"
+	sup.mu.Unlock()
+
+	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
+}
+
 func TestSupplicantThatDiesIsBroughtBack(t *testing.T) {
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
