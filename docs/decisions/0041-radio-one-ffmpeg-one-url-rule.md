@@ -55,7 +55,12 @@ For a station that is plain, endless HTTP(S) audio, soundtapd opens the connecti
 (`app/internal/readahead`) and ffmpeg reads `-i pipe:0` with `-protocol_whitelist pipe`:
 
 - The compressed stream goes through a queue bounded at 1 MiB. When it is full the reader stops
-  and TCP pushes back. Playback starts as soon as ffmpeg has its first bytes.
+  and TCP pushes back.
+- A live station sends in real time after its connect burst, so the queue only gets ahead of
+  ffmpeg while ffmpeg waits. At the start, and after a stall that ran the queue dry, ffmpeg
+  gets nothing until the queue holds 10 s of audio (at the station's `icy-br`, else 128 kbps)
+  or for at most 3 s. A station whose burst holds 10 s starts at once; any other has its
+  burst plus up to 3 s read ahead, which bridges a stall of about 5 s.
 - No byte for 15 s drops the connection; the reader reconnects with a 250 ms to 5 s backoff.
   After 60 s without data it ends the stream, ffmpeg exits, and the player's supervisor starts
   over, resolving the station URL again.

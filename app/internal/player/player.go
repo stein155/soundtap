@@ -610,6 +610,7 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 		feed, err = readahead.Open(ctx, dial, &readahead.Config{
 			Client: nil, Trace: trace, Log: l.log, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: dry,
+			Target: 0, FillWait: 0,
 		}, url)
 		if err != nil {
 			l.log.Info("radio read-ahead off, ffmpeg opens the stream", "url", safehttp.LogURL(url), "err", err)

@@ -23,6 +23,7 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptrace"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -56,6 +57,15 @@ type Config struct {
 	// Dry, when set, is called with true once the decoder has waited DryAfter on an
 	// empty queue, and with false when audio arrives again after that.
 	Dry func(dry bool)
+	// Target is how much audio the queue builds up before the decoder gets more after
+	// a stall that ran dry, so the next stall is bridged; default 10 s. A live station
+	// sends in real time after its connect burst, so the queue only gets ahead of the
+	// decoder while the decoder waits.
+	Target time.Duration
+	// FillWait is how long the decoder waits for Target, at the start and after a stall
+	// that ran dry; default 3 s. A station whose connect burst holds Target starts at
+	// once; any other plays on with its burst plus FillWait of audio read ahead.
+	FillWait time.Duration
 }
 
 const (
@@ -86,6 +96,12 @@ const (
 	defaultScanWait    = 500 * time.Millisecond
 	defaultScanMax     = 2 * time.Second
 	defaultDryAfter    = 2 * time.Second
+	defaultTarget      = 10 * time.Second
+	defaultFillWait    = 3 * time.Second
+	// defaultKbps turns Target into bytes for a station that sends no icy-br header.
+	defaultKbps = 128
+	// bytesPerKbit is a kilobit in bytes.
+	bytesPerKbit = 1000 / 8
 )
 
 func (c *Config) defaults() {
@@ -108,6 +124,8 @@ func (c *Config) defaults() {
 		{&c.ScanWait, defaultScanWait},
 		{&c.ScanMax, defaultScanMax},
 		{&c.DryAfter, defaultDryAfter},
+		{&c.Target, defaultTarget},
+		{&c.FillWait, defaultFillWait},
 	} {
 		if *field.value <= 0 {
 			*field.value = field.fallback
@@ -151,8 +169,9 @@ func Warm(ctx context.Context, url string) {
 		cfg: Config{
 			Client: sharedClient, Trace: nil, Log: nil, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: nil,
+			Target: 0, FillWait: 0,
 		},
-		url: url, cancel: nil, q: nil, tail: nil,
+		url: url, cancel: nil, q: nil, tail: nil, target: 0, started: false,
 	}
 
 	resp, err := stream.connect(ctx)
@@ -192,6 +211,9 @@ type Stream struct {
 	cancel context.CancelFunc
 	q      *queue
 	tail   []byte // last bytes handed to the queue, only touched by the fetch goroutine
+	target int    // Target in bytes, at the station's bitrate
+	// started is set once the decoder asked for its first chunk (WriteTo's goroutine only).
+	started bool
 }
 
 // Open connects to url and starts reading. It returns ErrNotDirect (or the connect
@@ -204,7 +226,9 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 	conf.defaults()
 
 	streamCtx, cancel := context.WithCancel(ctx)
-	stream := &Stream{cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit), tail: nil}
+	stream := &Stream{
+		cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit), tail: nil, target: 0, started: false,
+	}
 	stop := context.AfterFunc(dial, cancel)
 
 	resp, err := stream.connect(streamCtx)
@@ -219,9 +243,27 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 		return nil, err
 	}
 
+	stream.target = targetBytes(resp.Header.Get("Icy-Br"), conf.Target, conf.Limit)
+
 	safego.Go("readahead.run", func() { stream.run(streamCtx, resp) })
 
 	return stream, nil
+}
+
+// targetBytes is target's worth of audio at the station's icy-br (kbps, "128" or
+// "128,128"), or at defaultKbps without one. It stays a chunk below limit, which the
+// queue could never hold.
+func targetBytes(icyBr string, target time.Duration, limit int) int {
+	first, _, _ := strings.Cut(icyBr, ",")
+
+	kbps, err := strconv.Atoi(strings.TrimSpace(first))
+	if err != nil || kbps <= 0 {
+		kbps = defaultKbps
+	}
+
+	size := int(target.Seconds() * float64(kbps*bytesPerKbit))
+
+	return max(min(size, limit-chunkSize), 0)
 }
 
 func directType(contentType string) bool {
@@ -274,8 +316,14 @@ func (s *Stream) Close() {
 func (s *Stream) Buffered() int { return s.q.len() }
 
 // waitChunk is the next chunk. When the queue stays empty for DryAfter, Dry hears it,
-// and hears again when the next chunk arrives.
+// and hears again when audio plays on: once the queue holds the target again, or after
+// FillWait. The first chunk waits for the target the same way.
 func (s *Stream) waitChunk() ([]byte, error) {
+	if !s.started {
+		s.started = true
+		s.q.fill(s.target, s.cfg.FillWait)
+	}
+
 	if s.cfg.Dry == nil || s.q.len() > 0 {
 		return s.q.get()
 	}
@@ -292,6 +340,9 @@ func (s *Stream) waitChunk() ([]byte, error) {
 		<-told
 
 		if err == nil {
+			// The stall used up what was read ahead. Build it up again before playing on,
+			// or the next stall runs dry just as fast (WLA, 2026-11-30).
+			s.q.fill(s.target, s.cfg.FillWait)
 			s.cfg.Dry(false)
 		}
 	}
@@ -680,6 +731,30 @@ func (q *queue) get() ([]byte, error) {
 	q.cv.Broadcast()
 
 	return chunk, nil
+}
+
+// fill waits until the queue holds want bytes, ends, or wait has passed.
+func (q *queue) fill(want int, wait time.Duration) {
+	if wait <= 0 {
+		return
+	}
+
+	expired := false
+	timer := time.AfterFunc(wait, func() {
+		q.mu.Lock()
+		expired = true
+		q.mu.Unlock()
+		q.cv.Broadcast()
+	})
+
+	defer timer.Stop()
+
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	for !expired && !q.dead && !q.done && q.size < want {
+		q.cv.Wait()
+	}
 }
 
 // finish ends the queue after what is queued has been read.

@@ -35,6 +35,7 @@ func testCfg() *readahead.Config {
 		Limit: 64 << 10, IdleTimeout: 200 * time.Millisecond, MaxOutage: 5 * time.Second,
 		BackoffMin: 10 * time.Millisecond, BackoffMax: 50 * time.Millisecond,
 		ScanWait: 100 * time.Millisecond, ScanMax: 0, DryAfter: 0, Dry: nil,
+		Target: 0, FillWait: time.Millisecond,
 	}
 }
 
@@ -160,6 +161,96 @@ func TestDryQueueIsReported(t *testing.T) {
 	}
 
 	waitFor(t, 5*time.Second, func() bool { return out.Len() == 2000 })
+}
+
+// The target is 10 s at icy-br 8: 10000 bytes. A connect burst that holds it plays at
+// once. After a stall that ran dry, the decoder gets nothing more until the queue holds
+// the target again, so the next stall is bridged too. Fed the first bytes that came
+// back, the decoder had no read-ahead left for the next one (WLA, 2026-11-30).
+func TestRebuffersAfterRunningDry(t *testing.T) {
+	t.Parallel()
+
+	resume, rest := make(chan struct{}), make(chan struct{})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.Header().Set("Icy-Br", "8")
+		// Each wait also ends with the request, so a failing test does not hang in srv.Close.
+		until := func(c <-chan struct{}) bool {
+			select {
+			case <-c:
+				return true
+			case <-r.Context().Done():
+				return false
+			}
+		}
+
+		send(w, gen(0, 12000))
+
+		if !until(resume) {
+			return
+		}
+
+		send(w, gen(12000, 14000))
+
+		if !until(rest) {
+			return
+		}
+
+		send(w, gen(14000, 26000))
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	dry := make(chan bool, 16)
+	cfg := testCfg()
+	cfg.IdleTimeout = 5 * time.Second
+	cfg.DryAfter = 50 * time.Millisecond
+	cfg.Target = 10 * time.Second
+	cfg.FillWait = 5 * time.Second
+	cfg.Dry = func(d bool) { dry <- d }
+
+	stream, err := readahead.Open(t.Context(), t.Context(), cfg, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+
+	var out syncBuf
+	go func() { _, _ = stream.WriteTo(&out) }()
+
+	waitFor(t, time.Second, func() bool { return out.Len() == 12000 }) // the burst, without FillWait
+
+	if !nextDry(t, dry) {
+		t.Fatal("want Dry(true) first")
+	}
+
+	close(resume)
+	time.Sleep(300 * time.Millisecond)
+
+	if got := out.Len(); got != 12000 {
+		t.Fatalf("decoder has %d bytes while the queue held less than the target, want 12000", got)
+	}
+
+	close(rest)
+	waitFor(t, 4*time.Second, func() bool { return out.Len() == 26000 })
+
+	if nextDry(t, dry) {
+		t.Fatal("want Dry(false) once the target is queued")
+	}
+}
+
+func nextDry(t *testing.T, dry <-chan bool) bool {
+	t.Helper()
+
+	select {
+	case got := <-dry:
+		return got
+	case <-time.After(5 * time.Second):
+		t.Fatal("no Dry report")
+
+		return false
+	}
 }
 
 // A server that does not repeat anything on reconnect (no burst) loses nothing and
