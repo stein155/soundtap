@@ -80,7 +80,28 @@ func (m *Mixer) Held() bool { return m.held.Load() }
 // SetStreamEnded says whether the source has written its last block, as a UPnP track that
 // played to its end has. The jitter buffer running dry after that is the stream's end and
 // is not counted as an underrun. The next stream on the bus sets it back to false.
-func (m *Mixer) SetStreamEnded(ended bool) { m.ended.Store(ended) }
+func (m *Mixer) SetStreamEnded(ended bool) { //nolint:revive // ended is the stream's state, not a mode
+	m.ended.Store(ended)
+
+	if !ended {
+		m.endRequest.Store(nil)
+	}
+}
+
+// MarkStreamEnd queues a marker after the decoder has closed its FIFO writer.
+// It fires after the mixer writes the preceding block; the output device may still
+// hold a few hundred milliseconds of audio. The caller must stop the writer first.
+func (m *Mixer) MarkStreamEnd() <-chan struct{} {
+	done := make(chan struct{})
+	m.endRequest.Store(&done)
+
+	f := m.bus.Load()
+	if f != nil {
+		_ = f.SetReadDeadline(time.Now())
+	}
+
+	return done
+}
 
 // holdFade is how long a released live source takes to come up from silence.
 const holdFade = time.Second

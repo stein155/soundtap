@@ -41,7 +41,7 @@ func (s *Speaker) SetTrackMeta(ctx context.Context, source, track, artist, art s
 	}
 	// Metadata says what plays, not that it plays: Spotify sends it on a track change
 	// while paused too, and only a resume (SetPaused) lifts a pause.
-	if s.playStatus != statePause {
+	if s.playStatus != statePause && s.source != sourceUPnP && s.source != sourceTuneIn {
 		s.playStatus = statePlay
 		s.unheard = false
 	}

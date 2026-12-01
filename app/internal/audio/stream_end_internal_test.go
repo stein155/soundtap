@@ -5,7 +5,9 @@ package audio
 
 import (
 	"context"
+	"errors"
 	"io"
+	"os"
 	"testing"
 	"time"
 )
@@ -38,6 +40,149 @@ func TestEndedStreamRunningDryIsNoUnderrun(t *testing.T) {
 
 		if got := mixer.Health().Underruns; got != want {
 			t.Errorf("ended %v: underruns %d, want %d", ended, got, want)
+		}
+	}
+}
+
+// The feeder must place the marker after even a partial final FIFO block.
+func TestStreamEndMarkerFollowsFIFOAudio(t *testing.T) {
+	t.Parallel()
+
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	mixer := NewMixer(io.Discard, false)
+	blocks := make(chan pcmBlock, 8)
+
+	go mixer.feed(ctx, reader, blocks)
+
+	data := make([]byte, blockBytes+frameBytes)
+
+	_, err = writer.Write(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = writer.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := mixer.MarkStreamEnd()
+	got := 0
+
+	for {
+		select {
+		case block := <-blocks:
+			if block.end != nil {
+				if got != len(data) {
+					t.Fatalf("marker followed %d bytes, want %d", got, len(data))
+				}
+
+				if block.end != done {
+					t.Fatal("wrong marker")
+				}
+
+				return
+			}
+
+			got += len(block.pcm)
+		case <-time.After(3 * time.Second):
+			t.Fatal("marker did not arrive")
+		}
+	}
+}
+
+var errSinkClosed = errors.New("sink closed")
+
+// gatedSink hands each write to the test and waits for it to be allowed; stop ends the wait.
+type gatedSink struct {
+	stop   <-chan struct{}
+	blocks chan []byte
+	allow  chan struct{}
+}
+
+func (s *gatedSink) Write(pcm []byte) (int, error) {
+	select {
+	case s.blocks <- append([]byte(nil), pcm...):
+	case <-s.stop:
+		return 0, errSinkClosed
+	}
+
+	select {
+	case <-s.allow:
+		return len(pcm), nil
+	case <-s.stop:
+		return 0, errSinkClosed
+	}
+}
+
+func TestStreamEndWaitsForOutputWriter(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+
+	sink := &gatedSink{stop: ctx.Done(), blocks: make(chan []byte), allow: make(chan struct{})}
+	mixer := NewMixer(sink, false)
+	mixer.SetPrebuffer(20 * time.Millisecond)
+
+	go func() { _ = mixer.Run(ctx, reader) }()
+
+	data := make([]byte, 2*blockBytes)
+	for i := range data {
+		data[i] = 1
+	}
+
+	// The whole track fits in the pipe, as when the decoder is long gone.
+	_, err = writer.Write(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = writer.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := mixer.MarkStreamEnd()
+	played := 0
+	deadline := time.After(4 * time.Second)
+
+	for {
+		select {
+		case block := <-sink.blocks:
+			if nonzeroPCM(block) {
+				played++
+				// A slow output: the marker must not fire while this write is pending.
+				select {
+				case <-done:
+					t.Fatal("marker fired while source output was blocked")
+				case <-time.After(300 * time.Millisecond):
+				}
+			}
+
+			sink.allow <- struct{}{}
+		case <-done:
+			if played < 2 {
+				t.Fatalf("marker fired after %d source blocks, want 2", played)
+			}
+
+			return
+		case <-deadline:
+			t.Fatalf("marker timed out after %d source blocks", played)
 		}
 	}
 }

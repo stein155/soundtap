@@ -45,6 +45,9 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 		seen = m.dropFlushed(source, seen)
 
 		buf := ring[slot]
+		request := m.endRequest.Load()
+		armEndProbe(source, request)
+
 		read, err := io.ReadFull(source, buf)
 		// A short read ends at EOF, possibly mid-frame. Run mixes whole stereo frames
 		// only; a trailing partial frame is dropped rather than sliced at a negative
@@ -62,11 +65,14 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 			// full channel can complete right after Run drained it for a flush, and
 			// Run must then still recognise the block as the old stream's.
 			select {
-			case blocks <- pcmBlock{buf[:read], seen}:
+			case blocks <- pcmBlock{pcm: buf[:read], gen: seen, end: nil}:
 			case <-ctx.Done():
 				return
 			}
 		}
+
+		// A cancelled ctx makes settleEnd give up; the loop's own check then returns.
+		m.settleEnd(ctx, source, request, err, seen, blocks)
 
 		if err != nil && read == 0 {
 			// No data right now (all bus writers closed -> EOF, or a transient read
@@ -144,6 +150,56 @@ func takeBlock(ctx context.Context, blocks <-chan pcmBlock, wait *time.Timer) (p
 type pcmBlock struct {
 	pcm []byte
 	gen uint64
+	end chan struct{}
+}
+
+// endProbe is how long a read waits for audio once the decoder has ended its stream: the
+// bus is then expected to run dry.
+const endProbe = 100 * time.Millisecond
+
+// setReadDeadline bounds the next read of the bus when it is a file; time.Time{} lifts it.
+func setReadDeadline(source io.Reader, at time.Time) {
+	f, ok := source.(*os.File)
+	if ok {
+		_ = f.SetReadDeadline(at)
+	}
+}
+
+// armEndProbe lets the next read of the bus give up soon while an end marker is pending.
+func armEndProbe(source io.Reader, request *chan struct{}) { //nolint:gocritic // the pointer is the CAS key
+	if request != nil {
+		setReadDeadline(source, time.Now().Add(endProbe))
+	}
+}
+
+// settleEnd runs after a read. Once the bus has run dry it queues the pending end marker
+// behind the audio already sent; without one it clears a deadline that an end request or a
+// flush set on a read that started earlier, even if the request was cancelled.
+func (m *Mixer) settleEnd(
+	ctx context.Context, source io.Reader,
+	request *chan struct{}, //nolint:gocritic // the pointer is the CAS key
+	err error, seen uint64, blocks chan<- pcmBlock,
+) {
+	if err == nil {
+		return
+	}
+
+	if request == nil {
+		setReadDeadline(source, time.Time{})
+
+		return
+	}
+
+	if !m.endRequest.CompareAndSwap(request, nil) {
+		return
+	}
+
+	setReadDeadline(source, time.Time{})
+
+	select {
+	case blocks <- pcmBlock{pcm: nil, gen: seen, end: *request}:
+	case <-ctx.Done():
+	}
 }
 
 // discardQueued drops the bytes waiting in a pipe right now without blocking for more.

@@ -132,7 +132,7 @@ func (p *presetLoad) claim() (bool, time.Duration) {
 }
 
 // wireSpotify hooks Spotify's volume, presets and source handover into the speaker.
-func wireSpotify(ctx context.Context, a *audioWiring, tap audioTap) {
+func wireSpotify(ctx context.Context, a *audioWiring, tap *audioTap) {
 	speaker, webSrv, spot, log := a.sp, a.web, a.spot, a.log
 	speaker.OnVolume(spot.FollowVolume(ctx))
 	speaker.OnVolume(func(int) { wakeBluetooth(btWakeFIFO) })

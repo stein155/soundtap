@@ -56,6 +56,8 @@ type Config struct {
 	// starts (false), so the tail running out is not counted as an underrun. nil on the
 	// legacy path.
 	StreamEnded func(ended bool)
+	// MarkStreamEnd signals when the mixer has written the last source block.
+	MarkStreamEnd func() <-chan struct{}
 	// Receivers are the external receivers' processes: a stream selected over one stops it.
 	Receivers *supervise.Processes
 	// Streams keeps resolved TuneIn stream lists; nil remembers nothing.
@@ -180,6 +182,7 @@ type loop struct {
 	dead          chan exit
 	noAudio       chan uint64
 	activePlayGen uint64
+	playoutEnd    <-chan struct{}
 	// tailAt: when the last UPnP track ran to its end; the Mixer may still be playing it.
 	// The next track of that controller continues behind it instead of flushing it.
 	tailAt time.Time
@@ -216,7 +219,7 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 		sink: cfg.Sink, rate: directRate, format: defaultFormat,
 		cmd: nil, gen: 0,
 		dead: make(chan exit, reportsBuffered), noAudio: make(chan uint64, reportsBuffered),
-		activePlayGen: 0, tailAt: time.Time{},
+		activePlayGen: 0, playoutEnd: nil, tailAt: time.Time{},
 		changed: nil, cur: state{src: "", loc: "", vol: 0, selection: 0, paused: false},
 		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false,
 		cands: streamCandidates{loc: "", urls: nil, i: 0, cached: false, cache: cfg.Streams},
@@ -255,6 +258,15 @@ func (l *loop) stop() {
 		l.cmd = nil
 		l.mute()
 	}
+}
+
+// finishUPnP runs after the last source block reaches the output writer.
+// The output device can still hold a few hundred milliseconds of audio.
+func (l *loop) finishUPnP() {
+	l.playoutEnd = nil
+	l.log.Info("upnp track ended")
+	l.tailAt = time.Now()
+	l.sp.EndPlayback(l.activePlayGen)
 }
 
 // fail records an attempt that produced no audio: tell the UI, unless a dropped stream
@@ -299,6 +311,8 @@ func (l *loop) wait(ctx context.Context) bool {
 	case <-retry:
 	case ended := <-l.dead:
 		l.exited(ctx, ended)
+	case <-l.playoutEnd:
+		l.finishUPnP()
 	case failedGen := <-l.noAudio:
 		if failedGen == l.activePlayGen {
 			l.stop()
@@ -318,17 +332,18 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 	if ended.clean && l.cur.src == sourceUPnP {
 		// A UPnP medium is a file: reaching its end is not a drop. Report STOPPED
 		// and keep the source, so the controller moves on to its next track instead
-		// of hearing this one again after the backoff. ffmpeg is done
-		// seconds before the speaker is: the Mixer still holds the tail. STOPPED
-		// goes out now, so the next track starts while that tail plays, and the
-		// next track does not flush it but queues behind it.
-		l.log.Info("upnp track ended")
-		l.mute() // the legacy path only, where ffmpeg wrote to the DAC itself
+		// of hearing this one again after the backoff. The mixer marker follows
+		// the decoder output so STOPPED waits for the buffered audio to play.
+		l.mute()
 		l.cmd = nil
 		l.gen++
-		l.tailAt = time.Now()
 		l.streamEnded(true)
-		l.sp.EndPlayback(l.activePlayGen)
+
+		if l.cfg.MarkStreamEnd != nil {
+			l.playoutEnd = l.cfg.MarkStreamEnd()
+		} else {
+			l.finishUPnP()
+		}
 
 		return
 	}
@@ -382,6 +397,7 @@ func (l *loop) pass(ctx context.Context) {
 	}
 
 	l.tailAt = time.Time{}
+	l.playoutEnd = nil
 	l.streamEnded(false)
 	l.handOver(cur.src, src)
 	// A continuation keeps the tail: its blocks then count towards confirmPlayback,

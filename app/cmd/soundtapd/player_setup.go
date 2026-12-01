@@ -182,7 +182,7 @@ var tuneinStreams = &player.StreamCache{}
 // runPlayer plays radio and UPnP (internal/player): into the source bus under the Mixer,
 // straight into the audio device without it.
 func runPlayer(
-	ctx context.Context, speaker *speakerstate.Speaker, resolver player.Resolver, tap audioTap, log *slog.Logger,
+	ctx context.Context, speaker *speakerstate.Speaker, resolver player.Resolver, tap *audioTap, log *slog.Logger,
 ) {
 	sink := os.Getenv("AUDIO_DEV")
 	if sink == "" {
@@ -195,14 +195,15 @@ func runPlayer(
 
 	initAudio(log)
 	player.Run(ctx, speaker, resolver, player.Config{
-		Sink:        sink,
-		Mixed:       mixEnabled(),
-		Mute:        func(muted bool) { ampLines.mute(muted, log) },
-		Health:      tap.Health,
-		Flush:       tap.Flush,
-		StreamEnded: tap.StreamEnded,
-		Receivers:   receivers,
-		Streams:     tuneinStreams,
-		DecoderUser: decoderUser,
+		Sink:          sink,
+		Mixed:         mixEnabled(),
+		Mute:          func(muted bool) { ampLines.mute(muted, log) },
+		Health:        tap.Health,
+		Flush:         tap.Flush,
+		StreamEnded:   tap.StreamEnded,
+		MarkStreamEnd: tap.MarkStreamEnd,
+		Receivers:     receivers,
+		Streams:       tuneinStreams,
+		DecoderUser:   decoderUser,
 	}, log)
 }

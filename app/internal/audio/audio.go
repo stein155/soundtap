@@ -140,6 +140,7 @@ type Mixer struct {
 	prebuffer           atomic.Int32                  // SetPrebuffer override; 0 = prebufferBlocks
 	held                atomic.Bool                   // live source kept silent until Unhold
 	ended               atomic.Bool                   // SetStreamEnded: the source wrote its last block
+	endRequest          atomic.Pointer[chan struct{}]
 
 	mu       sync.Mutex
 	shut     float64       // how far the hold gate is closed: 0 open, 1 silent
@@ -202,6 +203,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		prebuffer:           atomic.Int32{},
 		held:                atomic.Bool{},
 		ended:               atomic.Bool{},
+		endRequest:          atomic.Pointer[chan struct{}]{},
 		mu:                  sync.Mutex{},
 		shut:                0,
 		closing:             false,
@@ -489,7 +491,12 @@ func (m *Mixer) takeSource(ctx context.Context, state *mixRun) ([]byte, bool) {
 	}
 
 	var block []byte
+
 	if next.gen >= state.seenFlush { // older generations are the flushed stream's tail
+		if next.end != nil {
+			close(next.end)
+		}
+
 		block = next.pcm
 	}
 

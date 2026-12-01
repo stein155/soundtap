@@ -57,7 +57,8 @@ func TestUPnPPositionStartsWithTheDecoderAndResumesFromPause(t *testing.T) {
 	spk.upnp.startedAt = spk.upnp.startedAt.Add(-5 * time.Second)
 	spk.unlock()
 
-	if _, pos, dur := spk.Position(); pos < 5000 || pos >= 6000 || dur != 60000 {
+	_, pos, dur := spk.Position()
+	if pos < 5000 || pos >= 6000 || dur != 60000 {
 		t.Fatalf("playing at %d of %d, want about 5000 of 60000", pos, dur)
 	}
 
@@ -78,5 +79,40 @@ func TestUPnPPositionStartsWithTheDecoderAndResumesFromPause(t *testing.T) {
 
 	if _, resumed, _ := spk.Position(); resumed != paused {
 		t.Fatalf("buffering at %d after pausing at %d", resumed, paused)
+	}
+}
+
+// Folder metadata can arrive before the decoder starts the first track.
+func TestUPnPFolderFirstTrackPositionProgresses(t *testing.T) {
+	t.Parallel()
+
+	spk := New()
+	ctx := t.Context()
+
+	gen, err := spk.SelectUPnP(ctx, "http://192.0.2.1/first.wav", "First", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	attempt := spk.BeginBuffering(sourceUPnP)
+	spk.SetUPnPDuration(gen, time.Minute)
+
+	err = spk.SetTrackMeta(ctx, sourceUPnP, "", "Artist", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, pos, _ := spk.Position()
+	if pos != 0 {
+		t.Fatalf("before decoder confirmation position = %d, want 0", pos)
+	}
+
+	spk.ConfirmPlaying(attempt)
+	spk.lock()
+	spk.upnp.startedAt = spk.upnp.startedAt.Add(-5 * time.Second)
+	spk.unlock()
+
+	if _, pos, dur := spk.Position(); pos < 5000 || pos >= 6000 || dur != 60000 {
+		t.Fatalf("first folder track position = %d of %d, want about 5000 of 60000", pos, dur)
 	}
 }

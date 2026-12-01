@@ -71,13 +71,14 @@ func busPath() string {
 // audioTap is what the rest of the daemon may do to the running Mixer: drop the audio
 // queued between the bus writers and the DAC, and read PCM flow counters.
 type audioTap struct {
-	FlushWait    func(context.Context) error
-	Flush        func()
-	Health       audioHealth
-	SetMultiroom func(bool)
-	SetChannel   func(audio.Channel)
-	FadeOut      func()
-	StreamEnded  func(bool)
+	FlushWait     func(context.Context) error
+	Flush         func()
+	Health        audioHealth
+	SetMultiroom  func(bool)
+	SetChannel    func(audio.Channel)
+	FadeOut       func()
+	StreamEnded   func(bool)
+	MarkStreamEnd func() <-chan struct{}
 	// Downstream is the Snapcast latency this speaker asks for as a follower, its chain
 	// from the source bus to the DAC (runChainMeter); LeaderTrim is, while it leads, what
 	// its own delay misses the target by (leaderTrim).
@@ -90,15 +91,16 @@ type audioTap struct {
 // straight into callers that do not check.
 func noopTap() audioTap {
 	return audioTap{
-		FlushWait:    func(context.Context) error { return errMixerUnavailable },
-		Flush:        func() {},
-		Health:       nil,
-		SetMultiroom: func(bool) {},
-		SetChannel:   func(audio.Channel) {},
-		FadeOut:      func() {},
-		StreamEnded:  func(bool) {},
-		Downstream:   func() time.Duration { return 0 },
-		LeaderTrim:   func() time.Duration { return 0 },
+		FlushWait:     func(context.Context) error { return errMixerUnavailable },
+		Flush:         func() {},
+		Health:        nil,
+		SetMultiroom:  func(bool) {},
+		SetChannel:    func(audio.Channel) {},
+		FadeOut:       func() {},
+		StreamEnded:   func(bool) {},
+		MarkStreamEnd: nil,
+		Downstream:    func() time.Duration { return 0 },
+		LeaderTrim:    func() time.Duration { return 0 },
 	}
 }
 
@@ -181,7 +183,8 @@ func setupArbiter(
 	log.Info("audio arbiter up", "dev", dev, "bus", bus)
 
 	return audioTap{
-		FlushWait: mix.FlushWait, Flush: mix.Flush, Health: mix.Health, StreamEnded: mix.SetStreamEnded,
+		FlushWait: mix.FlushWait, Flush: mix.Flush, Health: mix.Health,
+		StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
 		FadeOut: func() {
 			shuttingDown.Store(true)
 			fadeOutAndPowerDown(speaker, arb, &delayBlocks, log)

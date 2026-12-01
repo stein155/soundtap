@@ -60,6 +60,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Restarting a speaker's Snapcast server, or losing the leader a follower plays from, no longer crashes the Snapcast client with a segmentation fault; it reconnects and playback resumes.
 - A Wi-Fi network forgotten just after the speaker joined another one is no longer still used
   when that network goes away.
+- The first track of a media-server folder now shows its position as it plays, and a track counts as ended only once its audio has played, not seconds before.
 
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 

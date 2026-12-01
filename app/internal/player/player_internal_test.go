@@ -75,7 +75,7 @@ const (
 // decoder writing to the legacy path unless mixed, and flush and mute as given (nil: none).
 func testConfig(flush func(), mixed bool, mute func(bool)) *Config {
 	return &Config{
-		Sink: "", Mixed: mixed, Mute: mute, Health: nil, Flush: flush, StreamEnded: nil,
+		Sink: "", Mixed: mixed, Mute: mute, Health: nil, Flush: flush, StreamEnded: nil, MarkStreamEnd: nil,
 		Receivers: supervise.NewProcesses(), Streams: newCache(), DecoderUser: "",
 	}
 }
@@ -478,4 +478,60 @@ func TestRunPlayerDropBuffersThenGivesUp(t *testing.T) {
 	noSpawn(t, spawns, 10*time.Second)
 	speakerState.ApplyKey("PLAY")
 	nextSpawn(t, spawns, 2*time.Second)
+}
+
+// A decoder can finish before its audio has played; the next track must retain its tail.
+//
+//nolint:paralleltest // fakeDecoder swaps process globals
+func TestUPnPNextTrackKeepsFinishedDecoderTail(t *testing.T) {
+	spawns := fakeDecoder(t, "exit 0")
+	flushed := make(chan struct{}, 16)
+	cfg := testConfig(func() { flushed <- struct{}{} }, true, nil)
+	spk := startPlayerWith(t, nil, cfg)
+	selectUPnP(t, spk, trackA)
+	nextSpawn(t, spawns, 2*time.Second)
+	waitStatus(t, spk, playStopped)
+
+	for len(flushed) > 0 {
+		<-flushed
+	}
+
+	selectUPnP(t, spk, trackB)
+	nextSpawn(t, spawns, 2*time.Second)
+
+	select {
+	case <-flushed:
+		t.Fatal("next track flushed the previous decoder's remaining audio")
+	default:
+	}
+}
+
+//nolint:paralleltest // fakeDecoder swaps process globals
+func TestUPnPWaitsForMixerBeforeStopping(t *testing.T) {
+	spawns := fakeDecoder(t, "exit 0")
+	drained := make(chan struct{})
+	marked := make(chan struct{}, 1)
+	cfg := testConfig(nil, true, nil)
+	cfg.MarkStreamEnd = func() <-chan struct{} {
+		marked <- struct{}{}
+
+		return drained
+	}
+	spk := startPlayerWith(t, nil, cfg)
+	selectUPnP(t, spk, trackA)
+	nextSpawn(t, spawns, 2*time.Second)
+
+	select {
+	case <-marked:
+	case <-time.After(2 * time.Second):
+		t.Fatal("decoder exit did not request mixer marker")
+	}
+
+	got := spk.StatusSnapshot().PlayStatus
+	if got == playStopped {
+		t.Fatal("stopped before the mixer drained")
+	}
+
+	close(drained)
+	waitStatus(t, spk, playStopped)
 }

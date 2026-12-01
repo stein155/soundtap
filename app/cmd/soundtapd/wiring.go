@@ -327,8 +327,8 @@ type audioWiring struct {
 func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wiring.chime, wiring.eventChime = wireChimes(ctx, wiring.web, wiring.sp, wiring.port)
 	tap := wireAudioPath(ctx, wiring)
-	wireSpotify(ctx, wiring, tap)
-	startAudioLoops(ctx, wiring, tap)
+	wireSpotify(ctx, wiring, &tap)
+	startAudioLoops(ctx, wiring, &tap)
 	startPanel(ctx, wiring)
 
 	return tap.Health
@@ -415,7 +415,7 @@ const (
 
 // startAudioLoops restores the saved audio prefs and starts the loops that drive the
 // amp: prefs saver, auto-off, source routing, aux capture and the player.
-func startAudioLoops(ctx context.Context, wiring *audioWiring, tap audioTap) {
+func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap) {
 	speaker, set, radio, log := wiring.sp, wiring.set, wiring.tc, wiring.log
 	// Push the buffering -> playing transition to browsers the moment it happens,
 	// instead of waiting for the SSE hub's next poll.
