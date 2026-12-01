@@ -22,6 +22,9 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Recorded a Wireless Link run with a paired client on alpha.9.
 - Recorded Wireless Link checks on a development build of main, including two failures: the
   support bundle reveals the speaker's MAC address and BlueALSA does not start.
+- Recorded Wireless Link Bluetooth, media and Wi-Fi checks on a later development build of
+  main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
+  support bundle still reveals the speaker's MAC address.
 
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 

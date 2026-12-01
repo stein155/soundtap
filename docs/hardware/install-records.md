@@ -166,6 +166,57 @@ The same speaker, tested from a Raspberry Pi with the paired client.
   answered 500: soundtapd may not remove the login in `/mnt/nv/spotify/system`, which belongs to
   the `spotify` user with mode 0700.
 
+### Wireless Link evening runs, 2026-11-30
+
+The same speaker, later that evening, tested from a Raspberry Pi with the paired client. The Pi
+ran ReadyMedia, Music Assistant and, for the Wi-Fi checks, a test access point on its own radio.
+No other speaker played, and no loudspeaker was attached to the Wireless Link.
+
+- **Install.** A later development build of main, reporting 0.1.0-alpha.9 (`SoundTap-Core-0.1.0-alpha.9.stu`, sha256
+  `1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6`, SSH open), installed through
+  `POST /api/firmware?install=1` with the paired client and no press. PONG to PING, confirmed
+  about 108 s after the reboot at U-Boot count 1. The SPL and U-Boot hashes were unchanged, and
+  one Wi-Fi network was saved. Each boot log had one watchdog arming line of each kind, no
+  context-canceled warning and no mDNS NSS warning. bluealsa ran as `bluealsa` and owned
+  `org.bluealsa`.
+- **20 warm reboots.** Each `POST /api/reboot` came back at U-Boot count 1 with reset
+  cause cold and no warning. Health answered after 58-59 s and the boot confirmed after
+  107-109 s. `/sys/kernel/reboot/mode` read `cold` once, not before each reboot.
+- **USB: pass.** With the port powered, the Pi saw the gadget. The console streamed and
+  `GET /api/info` answered over RNDIS.
+- **Bluetooth.** The Pi was used as a phone; the iPhone's pairing was left alone. The web
+  interface showed the findable hint while the window was open and dropped it when the window
+  closed. Outside the window the speaker was connectable by address and not found by a scan.
+  Bluetooth selection gated the Pi's stream. Volume had no verdict: the Pi offers no absolute
+  volume. Found: the Pi paired with `bonded=false`, and at the next disconnect the speaker
+  marked it not paired, so `/api/bluetooth` no longer lists it and it cannot be forgotten
+  there. It stayed trusted, however, and connected again after the window had closed.
+- **Media: pass,** apart from the position of a queue's first track. A ReadyMedia folder of five
+  60 s WAV files played as a queue with no underrun, and an empty folder browsed as `[]`. The
+  first track's position read 60000 of 60000 ms from its start; the other tracks' positions
+  were right. Music Assistant 2.6.3, which streams classic AirPlay (RAOP): pause, resume and the time bar worked; an AirPlay 2 sender is still to do. A
+  notification for a URL answering 404 got HTTP 502 in standby and while playing, with the
+  volume unchanged.
+- **Wi-Fi on the Pi's access point.**
+  - A wrong password went back to the home network after 100 s.
+  - WPA2 on channel 13 joined in 16 s, and `/api/info` gave the new address on its first answer.
+  - A hidden network joined in 16 s.
+  - A network that requires PMF was refused (`pmf_required`) and the speaker went back home.
+  - A WEP profile did not join the open twin.
+  - WEP-40 (`key_mgmt=NONE`, `group_cipher=WEP-40`) and WEP-104 with shared key each gave a
+    lease and answered mDNS.
+  - With the home network forgotten and the access point down for 60 s, the speaker never went
+    back home. It answered 20 s after the access point came back.
+- **Read-ahead: fail.** Dropping TuneIn's traffic for 8 s showed buffering after 3 s. The
+  read-ahead held only the station's first burst.
+- **Boot confirm without network: pass.** A second install of the same file was followed by a
+  reboot with the access point taken down. The new slot confirmed without a network. The setup
+  AP opened as an open network on channel 11 with country GB, not the household's NL. The
+  saved network was tried again about every minute. When the access point returned, the
+  speaker joined and synced its clock.
+- **Support bundle: fail.** The speaker's IPv6 link-local (EUI-64) address is still in Avahi's
+  log lines.
+
 ### Wi-Fi security runs
 
 The owner's SoundTouch 20 ("Keuken"), on SoundTap main of 2026-11-27/28, between 0.1.0-alpha.7 and
