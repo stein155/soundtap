@@ -16,6 +16,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/speaker"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/oled"
 	"github.com/stein155/soundtap/app/oled/screen"
 )
@@ -1138,5 +1139,41 @@ func TestNetworkCardUpdateShowsOnThePanel(t *testing.T) {
 
 	if _, _, key := bootOverlay(state(hw.LinkConnecting, -1, -1)); strings.HasPrefix(key, "netcard") {
 		t.Errorf("no BCO flash: %q", key)
+	}
+}
+
+// The wake floor raises the volume as the speaker leaves standby: no key made that change,
+// so no volume screen is shown for it. A change made while awake still is.
+func TestWakeFloorShowsNoVolumeOverlay(t *testing.T) {
+	t.Parallel()
+
+	var seen seenStatus
+
+	front := New(time.Second)
+	seen.volume = -1
+
+	shown := func() bool {
+		f, _ := front.Current(time.Now())
+
+		return f != nil
+	}
+
+	var status speakerstate.StatusSnapshot
+
+	status.Standby, status.Volume = true, 3
+	seen.overlays(front, &status)
+
+	status.Standby, status.Volume = false, 10
+	seen.overlays(front, &status)
+
+	if shown() {
+		t.Fatal("volume overlay shown for the wake floor's raise")
+	}
+
+	status.Volume = 12
+	seen.overlays(front, &status)
+
+	if !shown() {
+		t.Fatal("no volume overlay for a change made while awake")
 	}
 }

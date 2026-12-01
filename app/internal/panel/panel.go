@@ -296,7 +296,7 @@ func (p *Panel) Run(
 		read time.Time
 	)
 
-	seen := seenStatus{volume: -1, muted: false, empty: false}
+	seen := seenStatus{volume: -1, muted: false, empty: false, standby: false}
 	standby := true
 	wired := -1 // the cable as last seen: -1 not yet, 0 out, 1 in
 
@@ -525,12 +525,14 @@ func panelTickFor(standby bool) time.Duration {
 
 // seenStatus is the status the last tick saw, to show an overlay when it changes.
 type seenStatus struct {
-	volume       int
-	muted, empty bool
+	volume                int
+	muted, empty, standby bool
 }
 
 func (s *seenStatus) overlays(front *Panel, status *speakerstate.StatusSnapshot) {
-	if !status.Standby && s.volume >= 0 && (status.Volume != s.volume || status.Muted != s.muted) {
+	// A level that differs from the one seen in standby is the wake floor's doing, or a
+	// restore: no key pressed it, and stock shows no volume screen for it either.
+	if !status.Standby && !s.standby && s.volume >= 0 && (status.Volume != s.volume || status.Muted != s.muted) {
 		if status.Muted {
 			front.Show(overlayFor, func() *screen.Frame { return notice(screen.IconMute, Text("Muted"), "") })
 		} else {
@@ -552,7 +554,7 @@ func (s *seenStatus) overlays(front *Panel, status *speakerstate.StatusSnapshot)
 		})
 	}
 
-	s.volume, s.muted, s.empty = status.Volume, status.Muted, status.EmptyPreset
+	s.volume, s.muted, s.empty, s.standby = status.Volume, status.Muted, status.EmptyPreset, status.Standby
 }
 
 // playingMemo keeps the last playing screen: the ST20 takes milliseconds to draw one, so

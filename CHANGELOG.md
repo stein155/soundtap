@@ -32,6 +32,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - **A phone's volume slider and the speaker's volume follow each other over Bluetooth.** The Bluetooth stack in the image refused a phone's request to follow the speaker's volume, so the phone fell back to its own volume and the two acted as separate, stacked levels. The slider now moves the speaker, and the web app, keypad and other changes to the speaker's volume move the slider.
 - **A phone that pairs or starts streaming now wakes the speaker into Bluetooth.** After pairing a phone the speaker stayed in standby, and pressing play on the phone stayed silent until Bluetooth was picked by hand. A stream (or a pairing in the window) now selects Bluetooth from standby or when nothing plays, with the usual wake volume floor, and never takes over a source that is playing.
 - **Setup mode goes straight to the setup instructions.** Holding Preset 2 and Volume Down no longer flashes "No connection" between "Setup mode on" and the instructions on the panel of a SoundTouch 20, and leaving setup mode with the same keys says "Connecting…" at once instead of "No connection" and the setup page; a real network loss still shows it.
+- The ST20 no longer shows a volume screen on its display when the wake floor raises the volume as the speaker turns on.
 
 ## [app-v0.1.0-alpha.11] - 2026-12-01
 
