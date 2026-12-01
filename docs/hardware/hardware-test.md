@@ -526,6 +526,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Multiroom follower | 2026-11-14 | 2026-11-13 | 2026-11-14 | 2026-11-15 |
 | Multiroom on the FLAC stream (section D.6): leader CPU and follower dropouts against PCM, steady through source restarts | open | open | open | open |
 | Multiroom sync to the ms (section D.7): recorded offset within 20 ms with each model leading, after 10 minutes and after a follower underrun | open | open | open | open |
+| snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open | open | open | open |
 | TuneIn | 2026-11-13 | 2026-10-21 | 2026-10-21 | 2026-11-13 |
 | Spotify | 2026-11-04 | 2026-10-21 | 2026-10-21 | 2026-11-24 (owner's report) |
 | AirPlay (via Music Assistant) | 2026-11-04 | open | open | open |
@@ -580,7 +581,7 @@ An open row can be fulfilled in the same approved session as another row, provid
 specific assertions and model are recorded. Counts below cover `open` rows only; unavailable,
 prohibited and historical results are not silently counted as pending executable tests.
 
-### ST10 (47 open)
+### ST10 (48 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -633,6 +634,7 @@ prohibited and historical results are not silently counted as pending executable
 | clearing pairings ends a phone's stream | open |
 | standby CPU and keypad/display wake latency; every key and 1750 ms preset hold; partial CPU measurements above | open |
 | multiroom follower starts in a local source's order | open |
+| snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open |
 | probe upload `POST /api/firmware` (without `?install=1`, no button press) does not hold the install lock | pass on the SoundTouch 10, a development build of main (reporting 0.1.0-alpha.9, STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: with a slow probe held open, `POST /api/firmware?install=1` with an invalid body from the paired client answered 415 `package_rejected`, not busy |
 | notify clips read one at a time (audible on the WLA only) | open: not run 2026-11-30, SoundTouch 10, 0.1.0-alpha.9: notification playback can raise volume to 10, above the session limit of 3 |
 | station logos in the UI (images only) | open: 2026-11-30, SoundTouch 10, 0.1.0-alpha.9: preset 1–5 logo URLs returned HTTP 200 images, preset 6 had no logo; rendered UI and recent entries still to check |
@@ -640,7 +642,7 @@ prohibited and historical results are not silently counted as pending executable
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 
-### ST20 (59 open)
+### ST20 (60 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -715,6 +717,7 @@ prohibited and historical results are not silently counted as pending executable
 | leave a multiroom group through the web server; regroup | pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): the SoundTouch 20 leading one SoundTouch 10 on alpha.9, volume 2. The follower left through `POST /api/multiroom/follow` with an empty host and was invited again, twice; the group list followed each step |
 | standby CPU and keypad/display wake latency; every key and 1750 ms preset hold; partial CPU measurements above | open |
 | multiroom follower starts in a local source's order | open |
+| snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open |
 | probe upload `POST /api/firmware` (without `?install=1`, no button press) does not hold the install lock | pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core release build (STU SHA-256 `1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf`): while a probe of the 71 MB package was still uploading at 100 kB/s, a paired client's `?install=1` with a body that is no package answered 415 `package_rejected`, not 409 busy; the probe was then cut off, same slot and boot |
 | notify clips read one at a time (audible on the WLA only) | open |
 | station logos in the UI (images only) | pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): in a headless browser the logos of presets 1-5 and of the recent entries that have one render; preset 6 (Spotify collection) and a stream from a link have none and show their initials |
@@ -725,7 +728,7 @@ prohibited and historical results are not silently counted as pending executable
 | install during a trial boot (ADR 0010): while a new slot waits for its confirm (during its BCO flash, `upgrade_available=1` in `fw_printenv`), *Update* on a newer Core card and an upload on the Updates page both say the speaker is still checking its last update (409 `boot_unconfirmed`) and NAND is untouched (no `flash_erase` in the log, the other slot still boots); once the boot is confirmed the same install goes through | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the release's ST20 SPL from the ROM | open |
 
-### WLA (37 open)
+### WLA (38 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -775,6 +778,7 @@ prohibited and historical results are not silently counted as pending executable
 | leave a multiroom group through the web server; regroup | open |
 | clearing pairings ends a phone's stream | open |
 | multiroom follower starts in a local source's order | open |
+| snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open |
 | probe upload `POST /api/firmware` (without `?install=1`, no button press) does not hold the install lock | pass 2026-11-30, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image), paired client ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): while a firmware check upload (no `install=1`) ran for 34 s, three `POST /api/reboot` with `{"confirm":false}`, which takes the install lock before it reads the body, answered 400 `confirm must be true` and not 409; no reboot |
 | notify clips read one at a time (audible on the WLA only) | open: 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): an upload sent while a slow one was still being read got 503 `busy`; the slow one and a later one got 200; the log shows two announcements, none for the refused one, at volume 10 although 3 was asked (the API's notification minimum). Still to do: by ear |
 | station logos in the UI (images only) | pass 2026-11-30, Wireless Link, development build of main reporting 0.1.0-alpha.9 (STU sha256 763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109; SSH), paired client ([Wireless Link runs, 2026-11-30](install-records.md#wireless-link-runs-2026-11-30)): in the web interface at 420 px (headless Chromium) the logos of both filled presets and of every recent entry that has one rendered; entries without a logo show their initials |
@@ -783,7 +787,7 @@ prohibited and historical results are not silently counted as pending executable
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 | 20 warm reboots after the confirm, all at U-Boot count 1 (`boot.ubootCount` 1 in `/api/health`, no boot count warning; `/sys/kernel/reboot/mode` reads `cold` before each) and `boot.resetCause` without `wdt1`; a boot at count 2 records its `resetCause` (`wdt1`: the first start hung and the SPL's WDT1 window reset it) | open: 2026-11-28 (alpha build of main, Pi bench, `reboot` over SSH, 10 runs; artifact SHA-256 not recorded): 8 at count 1 (health ~34 s, confirmed ~86 s); boots 4 and 6 at count 2 (health ~132 s, confirmed ~183 s), slot unchanged, no record of the failed start in ramoops; cause not established. 2026-11-30, Wireless Link, later development build of main reporting 0.1.0-alpha.9 (STU sha256 1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6; SSH), paired client ([Wireless Link evening runs, 2026-11-30](install-records.md#wireless-link-evening-runs-2026-11-30)): 20 reboots through `POST /api/reboot`, all at U-Boot count 1, `resetCause` cold, no warnings; health after 58-59 s, confirmed after 107-109 s. `/sys/kernel/reboot/mode` read `cold` once, not before each. Still to do: `/sys/kernel/reboot/mode` read before each reboot |
 
-### ST300 (27 open)
+### ST300 (28 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -817,6 +821,7 @@ prohibited and historical results are not silently counted as pending executable
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): ROM USB enumerated; full restore remains untested | open |
 | hold confirmation with the remote, five times in a row: remote key 1 down before `GET /api/debug` is sent and held about 3 s confirms every time with producer 2 in the log and no `button store: nothing storable`; the web page asks for a key on the remote while it waits | open |
+| snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open |
 
 
 ### Previews

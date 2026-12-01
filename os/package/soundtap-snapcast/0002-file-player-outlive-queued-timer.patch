@@ -1,0 +1,51 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] FilePlayer: do not run a timer handler after the player is gone
+
+Controller::reconnect() destroys the player. FilePlayer cancels its
+timer in the destructor, but a handler whose timer had already expired
+is queued in the io_context and still runs, with no error, on the freed
+object: requestAudio() then reads a freed Stream pointer and corrupts the
+heap. snapclient aborts or segfaults a few seconds after the server it
+follows goes away, which is the case on every snapserver restart.
+
+The handler holds a shared flag that the destructor clears and returns
+early when it is cleared.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/client/player/file_player.cpp
++++ b/client/player/file_player.cpp
+@@ -86,6 +86,7 @@
+ FilePlayer::~FilePlayer()
+ {
+     LOG(DEBUG, LOG_TAG) << "Destructor\n";
++    *alive_ = false;
+     stop(); // NOLINT
+ }
+ 
+@@ -130,9 +131,9 @@
+         next_request_ = now + 1ms;
+ 
+     timer_.expires_at(next_request_);
+-    timer_.async_wait([this](boost::system::error_code ec)
++    timer_.async_wait([this, alive = alive_](boost::system::error_code ec)
+     {
+-        if (ec)
++        if (ec || !*alive)
+             return;
+         requestAudio();
+     });
+--- a/client/player/file_player.hpp
++++ b/client/player/file_player.hpp
+@@ -57,6 +57,9 @@
+     void loop();
+     bool needsThread() const override;
+     boost::asio::steady_timer timer_;
++    /// Cleared by the destructor; a timer handler that was already queued when the timer was
++    /// cancelled still runs, and must not touch a destroyed player.
++    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+     std::vector<char> buffer_;
+     std::chrono::time_point<std::chrono::steady_clock> next_request_;
+     std::shared_ptr<::FILE> file_;
