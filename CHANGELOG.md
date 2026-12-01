@@ -16,6 +16,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Changed
 
+- A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
 - Recorded SoundTouch 10 hardware checks on alpha.9 and a development build of main.
 
 - Recorded an owner run on a SoundTouch 20 Series II with alpha.8.
