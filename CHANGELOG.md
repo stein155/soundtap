@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Fixed
+
+- A speaker whose Wi-Fi chip is not there when the network is brought up (a SoundTouch 20's network card restarting, say) looks for it again every minute instead of staying without Wi-Fi until it is power cycled.
+
 ### Changed
 
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.

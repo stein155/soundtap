@@ -481,9 +481,16 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 			return false, nil
 		}
 
-		return false, fmt.Errorf(
+		// The card may only be late or restarting (the ST20's BCO after a firmware crash):
+		// try again after Timing.ShortPause rather than never.
+		err := fmt.Errorf(
 			"%w: %s never appeared; check the radio's probe in dmesg (wl18xx over SDIO, soundtap_bco on the ST20)",
 			errBootContract, m.cfg.STA)
+
+		m.log.Error("wifi", "err", err)
+		m.problem(err.Error())
+
+		return sleep(ctx, m.cfg.Timing.ShortPause), nil
 	}
 
 	m.cleanup(ctx)

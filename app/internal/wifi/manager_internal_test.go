@@ -1192,6 +1192,30 @@ func TestNoInterfaceIsAProblem(t *testing.T) {
 	if bench.sys.called("wpa_supplicant") || bench.sys.called("hostapd") {
 		t.Fatal("brought something up without wlan0")
 	}
+
+	// The card comes back (a BCO that restarted): the speaker joins without a soundtapd restart.
+	err := os.MkdirAll(filepath.Join(bench.p.SysNet, "wlan0"), 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bench.sys.mu.Lock()
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.sys.mu.Unlock()
+	bench.eventually("the join once the interface is back", func() bool { return bench.joinCount() == 1 })
+}
+
+// The missing interface is reported when it is found, not after the wait before the next try.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestNoInterfaceIsReportedBeforeTheRetryPause(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.m.cfg.Timing.ShortPause = time.Hour
+	os.RemoveAll(filepath.Join(bench.p.SysNet, "wlan0"))
+	bench.save("home", "homepass1")
+	bench.start()
+	bench.eventually("the problem", func() bool { return strings.Contains(bench.lastProblem(), "never appeared") })
 }
 
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
