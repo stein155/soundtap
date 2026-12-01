@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
 )
@@ -148,4 +149,12 @@ func (s *Server) AttachForTest(fn func(*Attached)) {
 // SetNotificationClientForTest supplies the clip transport without contacting an external server.
 func (s *Server) SetNotificationClientForTest(client *http.Client) {
 	s.notifyClient = client
+}
+
+// SetAirPlayPauseHoldForTest shortens how long a paused AirPlay session keeps the amp.
+func SetAirPlayPauseHoldForTest(d time.Duration) func() {
+	saved := airplayPauseHold
+	airplayPauseHold = d
+
+	return func() { airplayPauseHold = saved }
 }

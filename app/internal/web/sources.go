@@ -7,6 +7,8 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"sync"
+	"time"
 )
 
 // What a source can be or report, as the API and the state stream name them.
@@ -15,6 +17,8 @@ const (
 	sourceMultiroom   = "MULTIROOM"
 	sourceBluetooth   = "BLUETOOTH"
 	sourceUPnP        = "UPNP"
+	sourceAirPlay     = "AIRPLAY"
+	playPaused        = "PAUSE_STATE"
 	statusReady       = "READY"
 	statusUnavailable = "UNAVAILABLE"
 )
@@ -36,7 +40,7 @@ func (s *Server) availableSources() []string { return dropBluetooth(s.userSource
 // ownership on behalf of a source that has no daemon, and nothing ever releases it.
 func validSource(name string) bool {
 	switch name {
-	case sourceTuneIn, sourceUPnP, "AIRPLAY", sourceBluetooth, sourceSpotify, sourceAUX, standbySource:
+	case sourceTuneIn, sourceUPnP, sourceAirPlay, sourceBluetooth, sourceSpotify, sourceAUX, standbySource:
 		return true
 	}
 
@@ -152,6 +156,9 @@ func (s *Server) setSource(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
 	defer cancel()
 
+	// The sender is back (a stream set up again, a play, a new pause): its earlier hold is spent.
+	s.airplayHold.sourceCalled(body.Source, body.Event)
+
 	if body.Event == "flush_wait" {
 		if !s.flushedFor(ctx, body.Source) {
 			apiError(w, http.StatusServiceUnavailable, "audio_flush_failed")
@@ -244,12 +251,88 @@ func (s *Server) sourceEvent(ctx context.Context, source, event string) bool {
 			return true
 		}
 
-		s.snapshotRecent(ctx)
-		_ = s.backend.ReleaseSource(ctx, source)
-		s.hub.nudge()
+		// An AirPlay 2 sender tears its stream down when paused and sets it up again on
+		// resume, over the same connection. Releasing then stops shairport-sync, which
+		// ends the session (the iPhone shows the speaker gone) and clears the track.
+		if source == sourceAirPlay && s.airplayPaused(ctx) {
+			s.holdPausedAirPlay(ctx, source)
+
+			return true
+		}
+
+		s.releaseSource(ctx, source)
 	default:
 		return false
 	}
 
 	return true
+}
+
+func (s *Server) releaseSource(ctx context.Context, source string) {
+	s.snapshotRecent(ctx)
+	_ = s.backend.ReleaseSource(ctx, source)
+	s.hub.nudge()
+}
+
+func (s *Server) airplayPaused(ctx context.Context) bool {
+	np, err := s.backend.NowPlaying(ctx)
+
+	return err == nil && np.Source == sourceAirPlay && np.PlayStatus == playPaused
+}
+
+// airplayPauseHold is how long a paused AirPlay session keeps the amp after its stream
+// ends. A sender that left for good while paused sends no further stop.
+//
+//nolint:gochecknoglobals // a test seam: a test shortens the hold
+var airplayPauseHold = 10 * time.Minute
+
+// airplayHold is the one pending release of a paused AirPlay session.
+type airplayHold struct {
+	mu    sync.Mutex
+	timer *time.Timer
+}
+
+// set replaces the pending release with one that runs release after airplayPauseHold.
+func (h *airplayHold) set(release func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.timer != nil {
+		h.timer.Stop()
+	}
+
+	h.timer = time.AfterFunc(airplayPauseHold, release)
+}
+
+// cancel drops the pending release: the sender is back, and a later pause arms its own.
+func (h *airplayHold) cancel() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.timer != nil {
+		h.timer.Stop()
+		h.timer = nil
+	}
+}
+
+// sourceCalled cancels the pending release when AirPlay calls in with anything but a stop.
+func (h *airplayHold) sourceCalled(source, event string) {
+	if source == sourceAirPlay && event != "stop" {
+		h.cancel()
+	}
+}
+
+// holdPausedAirPlay releases source after airplayPauseHold unless the sender comes back
+// (cancelAirPlayHold) or another source took over.
+func (s *Server) holdPausedAirPlay(ctx context.Context, source string) {
+	base := context.WithoutCancel(ctx) // the request ends long before the hold
+
+	s.airplayHold.set(func() {
+		ctx, cancel := context.WithTimeout(base, backendCallTimeout)
+		defer cancel()
+
+		if s.airplayPaused(ctx) {
+			s.releaseSource(ctx, source)
+		}
+	})
 }

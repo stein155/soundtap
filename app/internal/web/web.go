@@ -107,6 +107,7 @@ type Server struct {
 	flushAudio      func()                      // optional callback: drop audio queued for the DAC (track change)
 	claimSource     func(string) bool           // optional: may a daemon's /api/source claim take the amp?
 	stopSource      func(string) bool           // optional: may a daemon's stop release the amp?
+	airplayHold     airplayHold                 // the paused AirPlay session whose release is waiting
 	btBus           btctl.Bus                   // optional on-speaker callback: reach BlueZ on the system bus
 	btPair, btClear func(context.Context) error // soundtapd's BlueZ agent
 	btForget        func(ctx context.Context, address string) (bool, error)

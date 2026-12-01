@@ -33,7 +33,7 @@ func heardAgain(playing *speaker.NowPlaying) bool {
 	}
 	// Only record something that was actually heard: a URL that never starts buffers
 	// again and again, and must not stay behind on Home.
-	if playing.PlayStatus != "PLAY_STATE" && playing.PlayStatus != "PAUSE_STATE" {
+	if playing.PlayStatus != "PLAY_STATE" && playing.PlayStatus != playPaused {
 		return false
 	}
 

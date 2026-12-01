@@ -623,6 +623,101 @@ func TestSetSource(t *testing.T) {
 	}
 }
 
+// An AirPlay 2 sender tears its stream down on pause, and the stop that follows must keep
+// the session: releasing stops shairport-sync and drops the sender's connection. A stop
+// while playing still releases at once, and a pause nobody resumes releases after the hold.
+//
+//nolint:paralleltest // swaps the package-level pause hold
+func TestAirPlayStopWhilePausedKeepsSession(t *testing.T) {
+	t.Cleanup(web.SetAirPlayPauseHoldForTest(50 * time.Millisecond))
+	srv, _, _ := newServerSrv(t)
+	handler := srv.Handler()
+	post := func(body string) {
+		t.Helper()
+
+		if rec := doLoopbackCT(t, handler, "POST", "/api/source", "application/json", body); rec.Code != 200 {
+			t.Fatalf("POST source %s: %d (%s)", body, rec.Code, rec.Body)
+		}
+	}
+	now := func() speaker.NowPlaying {
+		var np speaker.NowPlaying
+		decodeBody(t, do(t, handler, "GET", "/api/now", ""), &np)
+
+		return np
+	}
+
+	post(`{"source":"AIRPLAY"}`)
+	post(`{"source":"AIRPLAY","event":"pause"}`)
+	post(`{"source":"AIRPLAY","event":"stop"}`)
+
+	if np := now(); np.Source != "AIRPLAY" || np.PlayStatus != "PAUSE_STATE" {
+		t.Fatalf("stop while paused: source %q, status %q, want AIRPLAY paused", np.Source, np.PlayStatus)
+	}
+
+	// The sender resumed: its stream setup claims the source again and plays.
+	post(`{"source":"AIRPLAY"}`)
+	post(`{"source":"AIRPLAY","event":"play"}`)
+	time.Sleep(150 * time.Millisecond)
+
+	if np := now(); np.Source != "AIRPLAY" || np.PlayStatus == "PAUSE_STATE" {
+		t.Fatalf("after resume: source %q, status %q, want AIRPLAY playing", np.Source, np.PlayStatus)
+	}
+
+	post(`{"source":"AIRPLAY","event":"stop"}`)
+
+	if np := now(); np.Source != "STANDBY" {
+		t.Fatalf("stop while playing: source %q, want STANDBY", np.Source)
+	}
+
+	// Paused and never resumed: the hold ends and the amp is released.
+	post(`{"source":"AIRPLAY"}`)
+	post(`{"source":"AIRPLAY","event":"pause"}`)
+	post(`{"source":"AIRPLAY","event":"stop"}`)
+
+	deadline := time.Now().Add(3 * time.Second)
+	for now().Source != "STANDBY" {
+		if time.Now().After(deadline) {
+			t.Fatal("paused AirPlay was never released")
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// A pause that follows a resume gets its own full hold: the first pause's timer must not
+// release it early.
+//
+//nolint:paralleltest // swaps the package-level pause hold
+func TestAirPlaySecondPauseGetsItsOwnHold(t *testing.T) {
+	t.Cleanup(web.SetAirPlayPauseHoldForTest(400 * time.Millisecond))
+	srv, _, _ := newServerSrv(t)
+	handler := srv.Handler()
+	post := func(body string) {
+		t.Helper()
+
+		if rec := doLoopbackCT(t, handler, "POST", "/api/source", "application/json", body); rec.Code != 200 {
+			t.Fatalf("POST source %s: %d (%s)", body, rec.Code, rec.Body)
+		}
+	}
+
+	post(`{"source":"AIRPLAY"}`)
+	post(`{"source":"AIRPLAY","event":"pause"}`)
+	post(`{"source":"AIRPLAY","event":"stop"}`) // first hold, due at 400 ms
+	time.Sleep(250 * time.Millisecond)
+	post(`{"source":"AIRPLAY"}`) // resumed
+	post(`{"source":"AIRPLAY","event":"play"}`)
+	post(`{"source":"AIRPLAY","event":"pause"}`)
+	post(`{"source":"AIRPLAY","event":"stop"}`) // second hold, due at about 650 ms
+	time.Sleep(300 * time.Millisecond)          // 550 ms: past the first timer, before the second
+
+	var np speaker.NowPlaying
+	decodeBody(t, do(t, handler, "GET", "/api/now", ""), &np)
+
+	if np.Source != "AIRPLAY" || np.PlayStatus != "PAUSE_STATE" {
+		t.Fatalf("second pause released by the first timer: source %q, status %q", np.Source, np.PlayStatus)
+	}
+}
+
 // An ST20 without a Bluetooth adapter must not offer Bluetooth, though its model lists it.
 //
 //nolint:paralleltest // swaps the package-level Bluetooth probe

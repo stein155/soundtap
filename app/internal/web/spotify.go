@@ -336,7 +336,7 @@ func (s *Server) spotifyConfirmed(ctx context.Context, command string) bool {
 
 	for {
 		np, err := s.backend.NowPlaying(ctx)
-		if err == nil && (np.Source != sourceSpotify || (np.PlayStatus == "PAUSE_STATE") == paused) {
+		if err == nil && (np.Source != sourceSpotify || (np.PlayStatus == playPaused) == paused) {
 			return true
 		}
 
