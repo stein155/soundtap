@@ -38,6 +38,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -190,6 +191,9 @@ def check_signature(sig_text: str, version: str, data: bytes, keys: list[str]) -
 def fetch(url: str, limit: int) -> bytes:
     """GET url, at most limit bytes."""
     req = urllib.request.Request(url, headers={"User-Agent": "soundtap-feed-check"})
+    # Anonymous API calls share a rate limit per runner address and fail with 403 there.
+    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
+        req.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
     with urllib.request.urlopen(req, timeout=120) as r:
         body = r.read(limit + 1)
     if len(body) > limit:

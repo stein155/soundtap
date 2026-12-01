@@ -32,6 +32,8 @@ jobs:
         with:
           persist-credentials: false
       - name: The feeds name a published release signed with a compiled key
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -e updates/soundtouch ]; then
             python3 tools/release/feed_check.py updates/soundtouch
