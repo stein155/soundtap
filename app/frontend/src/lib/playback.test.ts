@@ -3,11 +3,13 @@
 
 import { describe, it, expect } from 'vitest';
 import { makeT } from './i18n';
+import { likedName, normalizeNowPlaying } from './api/playback';
 import type { NowPlaying } from './types';
 import {
   describePlayback,
   artSrc,
   detailLine,
+  eyebrowOf,
   sourceLine,
   sourceName,
   type PlaybackView,
@@ -141,5 +143,58 @@ describe('describePlayback album', () => {
       album: 'Record',
     };
     expect(describePlayback(now, t).detail).toBe('Band · Record');
+  });
+});
+
+describe('eyebrowOf', () => {
+  const play = (now: Partial<NowPlaying>) => {
+    const full: NowPlaying = { standby: false, playStatus: 'PLAY_STATE', ...now };
+    return eyebrowOf(full, describePlayback(full, t, ''));
+  };
+
+  it('names the playlist above a Spotify song', () => {
+    expect(
+      play({ source: 'SPOTIFY', stationName: 'Road trip', track: 'Song', album: 'Album' })
+    ).toBe('Road trip');
+  });
+
+  it('falls back to the album when Spotify names no playlist, not the song again', () => {
+    expect(play({ source: 'SPOTIFY', stationName: 'Song', track: 'Song', album: 'Album' })).toBe(
+      'Album'
+    );
+  });
+
+  it('is empty when nothing but the song is known', () => {
+    expect(play({ source: 'SPOTIFY', stationName: 'Song', track: 'Song' })).toBe('');
+    expect(play({ source: 'AIRPLAY', stationName: 'Song', track: 'Song' })).toBe('');
+  });
+
+  it('keeps the station above a radio song', () => {
+    expect(play({ source: 'TUNEIN', stationName: 'Jazz FM', track: 'Song' })).toBe('Jazz FM');
+  });
+
+  it('names Liked Songs above a song the speaker reports as it does', () => {
+    const now = normalizeNowPlaying({
+      source: 'SPOTIFY',
+      track: 'Mama',
+      artist: 'Jonas Blue',
+      album: 'Blue',
+      station: 'Nummers die je leuk vindt',
+      stationId: 'spotify:collection',
+      playStatus: 'PLAY_STATE',
+    });
+    expect(eyebrowOf(now, describePlayback(now, t, ''))).toBe(likedName('spotify:collection', ''));
+  });
+
+  it('shows nothing for a single from a playlist whose name is not known', () => {
+    const now = normalizeNowPlaying({
+      source: 'SPOTIFY',
+      track: 'No Feelings on the Floor',
+      artist: 'The Hitmen',
+      album: 'No Feelings on the Floor',
+      station: '',
+      stationId: 'spotify:playlist:0000000000000000000000',
+    });
+    expect(eyebrowOf(now, describePlayback(now, t, ''))).toBe('');
   });
 });

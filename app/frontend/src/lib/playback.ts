@@ -151,6 +151,17 @@ export function detailLine(view: PlaybackView, t: TranslateFn): string {
   return view.detail && !pausedRadio ? view.detail : sourceLine(view, t);
 }
 
+// The small line above the song on the now playing page: the station for radio, and for
+// Spotify the playlist (when the speaker knows it) or else the album. Never the song itself:
+// a speaker that knows no station name stands in the song for it, and a single's album is
+// named after it.
+export function eyebrowOf(now: NowPlaying | null | undefined, view: PlaybackView): string {
+  const track = now?.track?.trim() ?? '';
+  const named = view.isSpotify ? now?.stationName?.trim() : view.title;
+  const candidates = view.isSpotify ? [named, now?.album?.trim()] : [named];
+  return candidates.find((c) => c !== undefined && c !== '' && c !== track) ?? '';
+}
+
 // The picture of what plays, for blurring behind a bar or a sheet; none for an input.
 export const artSrc = (view: PlaybackView): string | null =>
   view.artwork.kind === 'station' ? view.artwork.src : null;

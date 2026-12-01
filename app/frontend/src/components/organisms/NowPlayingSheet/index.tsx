@@ -10,7 +10,13 @@ import { SleepMenu } from '../../molecules/SleepMenu';
 import { VolumeSlider } from '../../molecules/VolumeSlider';
 import { SpeakerBar } from '../Dock';
 import { useI18n } from '../../../lib/i18n';
-import { artSrc, describePlayback, detailLine, type PlaybackView } from '../../../lib/playback';
+import {
+  artSrc,
+  describePlayback,
+  detailLine,
+  eyebrowOf,
+  type PlaybackView,
+} from '../../../lib/playback';
 import { groupName, roomOn } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { SleepTimer } from '../../../hooks/useSleepTimer';
@@ -50,11 +56,13 @@ interface Props {
 // song as the title and the artist under it, as the design has it; anything else keeps its
 // title and second line.
 function Titles({
+  eyebrow,
   title,
   track,
   artist,
   line,
 }: {
+  readonly eyebrow: string;
   readonly title: string;
   readonly track?: string | undefined;
   readonly artist?: string | undefined;
@@ -70,7 +78,7 @@ function Titles({
   }
   return (
     <>
-      <p className="np-eyebrow">{title}</p>
+      {eyebrow && <p className="np-eyebrow">{eyebrow}</p>}
       <h2 className="np-title">{track}</h2>
       {artist && <p className="np-line">{artist}</p>}
     </>
@@ -143,6 +151,7 @@ export function NowPlayingSheet({
             <div className="np-head">
               <div className="np-titles">
                 <Titles
+                  eyebrow={eyebrowOf(lead.now, view)}
                   title={view.title}
                   track={starting ? '' : track}
                   artist={lead.now?.artist}
