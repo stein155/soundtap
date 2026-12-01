@@ -10,10 +10,6 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
-### Added
-
-- The web app manifest carries the speaker's own name, so speakers added to a home screen or dock side by side are told apart ("Keuken", not "SoundTap" on each).
-
 ### Changed
 
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
@@ -30,6 +26,19 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Recorded Wireless Link Bluetooth, media and Wi-Fi checks on a later development build of
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
+
+## [app-v0.1.0-alpha.11] - 2026-12-01
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.11 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.11] - 2026-12-01
+
+The eleventh alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
+### Added
+
+- The web app manifest carries the speaker's own name, so speakers added to a home screen or dock side by side are told apart ("Keuken", not "SoundTap" on each).
 
 ### Fixed
 
