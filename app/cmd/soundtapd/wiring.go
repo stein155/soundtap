@@ -329,6 +329,9 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	tap := wireAudioPath(ctx, wiring)
 	wireSpotify(ctx, wiring, &tap)
 	wireBluetoothYield(tap.Health)
+	receivers.Register(sourceMultiroom, func() {
+		yieldFollow(func() string { return wiring.sp.StatusSnapshot().Source })
+	}, nil)
 	startAudioLoops(ctx, wiring, &tap)
 	startPanel(ctx, wiring)
 
@@ -369,6 +372,10 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring) audioTap {
 		// amp; a *flush* only drops queued audio. Routing flush through the source
 		// change was killing shairport-sync on every Spotify track boundary.
 		SourceChanging: func(source string) {
+			if source == sourceMultiroom {
+				followYielded.Store(false) // a new follow: snapclient follows again
+			}
+
 			receivers.Preempt(speaker.StatusSnapshot().Source, source)
 			tap.Flush() // after the preempt: a yielding source may still have drained into the bus
 		},
@@ -432,7 +439,7 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap) {
 	goSafe("sourceRouting", func() { runSourceRouting(ctx, speaker, log.With("comp", "source-route")) })
 
 	if mixEnabled() && !exists(board.ShelbySource) && exists(board.AuxCapture) {
-		goSafe("auxCapture", func() { runAuxCapture(ctx, speaker, busPath(), log.With("comp", "aux")) })
+		goSafe("auxCapture", func() { runAuxCapture(ctx, speaker, busPath(), receivers, log.With("comp", "aux")) })
 	}
 
 	tuneinStreams.Load(filepath.Join(wiring.home, "tunein-streams.json"))
@@ -515,7 +522,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	speaker, webSrv, set, log := wiring.sp, wiring.web, wiring.set, wiring.log
 
 	goSafe("mediaDaemons", func() {
-		source := func() string { return speaker.StatusSnapshot().Source }
+		source := followingSource(func() string { return speaker.StatusSnapshot().Source })
 		runMediaDaemons(ctx, wiring.home, source, log.With("comp", "proc"))
 	})
 	goSafe("subprocesses", func() {

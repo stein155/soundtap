@@ -20,6 +20,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/supervise"
 )
 
 // AUX under the mainline kernel is a capture into the bus while AUX is selected, and
@@ -62,7 +63,7 @@ func TestAuxCaptureFollowsTheSource(t *testing.T) {
 
 	ctx := t.Context()
 
-	go runAuxCapture(ctx, speaker, bus, slog.New(slog.DiscardHandler))
+	go runAuxCapture(ctx, speaker, bus, supervise.NewProcesses(), slog.New(slog.DiscardHandler))
 
 	if grows() {
 		t.Fatal("captured before AUX was selected")
@@ -94,6 +95,55 @@ func TestAuxCaptureFollowsTheSource(t *testing.T) {
 
 	if grows() {
 		t.Fatal("the capture kept writing after AUX was left")
+	}
+}
+
+// Another source's claim ends the capture before it returns, ahead of the state change:
+// left to runAuxCapture, the capture wrote the bus next to the new source until it woke.
+//
+//nolint:paralleltest // swaps package variables other tests read: auxCaptureCmd
+func TestAuxCaptureYieldsTheBusBeforeTheStateChanges(t *testing.T) {
+	dir := t.TempDir()
+	bus, pidFile := filepath.Join(dir, "bus"), filepath.Join(dir, "pid")
+
+	err := os.WriteFile(bus, nil, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	saved := auxCaptureCmd
+	auxCaptureCmd = func(ctx context.Context) *exec.Cmd {
+		return exec.CommandContext(ctx, "sh", "-c", `echo $$ > "$0"; exec sleep 30`, pidFile)
+	}
+
+	t.Cleanup(func() { auxCaptureCmd = saved })
+
+	speaker := speakerstate.New()
+	processes := supervise.NewProcesses()
+	ctx := t.Context()
+
+	err = speaker.SetSource(ctx, sourceAux)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	go runAuxCapture(ctx, speaker, bus, processes, slog.New(slog.DiscardHandler))
+
+	var pid int
+
+	waitFor(t, "the capture", func() bool {
+		raw, _ := os.ReadFile(pidFile)
+		pid, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+
+		return pid > 0
+	})
+	// runAuxCapture records the capture just after starting it, which may be after its pid.
+	time.Sleep(200 * time.Millisecond)
+
+	processes.Preempt(sourceAux, sourceSpotify)
+
+	if !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+		t.Fatal("the capture still runs after the preempt returned")
 	}
 }
 

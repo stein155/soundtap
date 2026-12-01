@@ -17,6 +17,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/childproc"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/supervise"
 )
 
 // auxCaptureCmd records the line input in the bus format. Under the mainline kernel
@@ -199,15 +200,72 @@ func (s *timedSink) current() (io.Writer, error) {
 	return sink, nil
 }
 
+// auxYieldWait bounds how long another source's claim waits for the capture to end.
+const auxYieldWait = time.Second
+
+// auxHold is the running capture as yield sees it from another source's claim.
+type auxHold struct {
+	mu      sync.Mutex
+	stop    context.CancelFunc
+	done    <-chan struct{}
+	yielded bool
+}
+
+func (h *auxHold) set(stop context.CancelFunc, done <-chan struct{}) {
+	h.mu.Lock()
+	h.stop, h.done, h.yielded = stop, done, false
+	h.mu.Unlock()
+}
+
+// yield ends the capture and waits for it: another source is taking the amp. It is AUX's
+// preempt in the receivers' handoff, which runs before the new source's claim returns;
+// left to runAuxCapture, the capture wrote the bus until it saw the new state, after the
+// handoff had flushed the bus.
+func (h *auxHold) yield() {
+	h.mu.Lock()
+	stop, done := h.stop, h.done
+	h.stop, h.done = nil, nil
+	h.yielded = h.yielded || stop != nil
+	h.mu.Unlock()
+
+	if stop == nil {
+		return
+	}
+
+	stop()
+
+	select {
+	case <-done:
+	case <-time.After(auxYieldWait):
+	}
+}
+
+// takeYielded reports, once, whether the capture that ended was ended by yield.
+func (h *auxHold) takeYielded() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	y := h.yielded
+	h.yielded = false
+
+	return y
+}
+
 // runAuxCapture keeps a capture writing into the bus for as long as AUX is selected.
 // A capture that exits while AUX stays selected is restarted after a backoff that
-// doubles up to 30 s.
-func runAuxCapture(ctx context.Context, speaker *speakerstate.Speaker, bus string, log *slog.Logger) {
+// doubles up to 30 s. processes gets AUX's preempt (auxHold.yield).
+func runAuxCapture(
+	ctx context.Context, speaker *speakerstate.Speaker, bus string, processes *supervise.Processes, log *slog.Logger,
+) {
 	var (
 		stop  context.CancelFunc
 		done  <-chan struct{}
 		retry <-chan time.Time
+		hold  auxHold
 	)
+
+	unregister := processes.Register(sourceAux, hold.yield, nil)
+	defer unregister()
 
 	backoff := time.Second
 
@@ -217,9 +275,11 @@ func runAuxCapture(ctx context.Context, speaker *speakerstate.Speaker, bus strin
 		want := speaker.StatusSnapshot().Source == sourceAux
 		if want && stop == nil && retry == nil {
 			stop, done = startAuxCapture(ctx, bus, log)
+			hold.set(stop, done)
 		}
 
 		if !want && stop != nil {
+			hold.set(nil, nil)
 			stop()
 			<-done
 			stop, done, backoff = nil, nil, time.Second
@@ -236,6 +296,14 @@ func runAuxCapture(ctx context.Context, speaker *speakerstate.Speaker, bus strin
 		case <-changed:
 		case <-done:
 			stop, done = nil, nil
+
+			if hold.takeYielded() {
+				// Another source took the amp; its state change follows. Should AUX stay
+				// selected, the capture comes back after the shortest backoff.
+				retry = time.After(time.Second)
+
+				continue
+			}
 
 			log.Warn("aux capture exited; retrying", "after", backoff)
 			retry = time.After(backoff)

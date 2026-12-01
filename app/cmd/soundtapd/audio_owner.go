@@ -358,6 +358,8 @@ func (tr *ownershipTracker) switchSource(source string) {
 	if tr.last == sourceMultiroom {
 		tr.leaveMultiroom() // reads the follow now; the leave runs on its own goroutine
 	}
+	// A follower's handoff to another source is over once its source changed.
+	followYielded.Store(false)
 	// snapclient runs on MULTIROOM as a follower, and otherwise only as a leader's
 	// anchor: each change may start or park it.
 	if source == sourceMultiroom {

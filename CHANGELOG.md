@@ -18,6 +18,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   Spotify app while the phone played over Bluetooth gave a run of pops: the Bluetooth player
   kept writing for a second or more next to Spotify. Another source now waits until Bluetooth's
   player has stopped before it plays.
+- Radio, a UPnP track, AUX and a multiroom follow stop before AirPlay, Spotify or Bluetooth
+  takes over as well, instead of a moment after, so the switch has no click of the old source.
 
 ### Changed
 

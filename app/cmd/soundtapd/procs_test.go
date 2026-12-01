@@ -438,3 +438,69 @@ func audioHealthOf(source, mixed uint64) audio.Health {
 		SinkBytes: 0, SinkNonzeroBlocks: 0, Underruns: 0,
 	}
 }
+
+// A follower's handoff to another source stops its snapclient before the claim returns,
+// and snapclient follows nobody until the source change that follows: left to the
+// ownership loop, it wrote the leader's stream into the bus next to the new source.
+//
+//nolint:paralleltest // uses the process-wide followYielded and mediaDaemons
+func TestFollowerYieldsTheBusBeforeTheStateChanges(t *testing.T) {
+	server := filepath.Join(t.TempDir(), "multiroom-server")
+
+	err := os.WriteFile(server, []byte("192.168.1.20\nlead\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var stopped atomic.Int32
+
+	t.Cleanup(mediaDaemons.Register(snapclient, func() { stopped.Add(1) }, nil))
+	t.Cleanup(func() { followYielded.Store(false) })
+
+	var following atomic.Bool
+
+	following.Store(true)
+
+	current := func() string {
+		if following.Load() {
+			return sourceMultiroom
+		}
+
+		return sourceSpotify
+	}
+
+	processes := supervise.NewProcesses()
+	t.Cleanup(processes.Register(sourceMultiroom, func() { yieldFollow(current) }, nil))
+
+	source := followingSource(current)
+	if !snapclientWanted(server, source(), false) {
+		t.Fatal("not following before the handoff")
+	}
+
+	processes.Preempt(sourceMultiroom, sourceSpotify)
+
+	if stopped.Load() != 1 {
+		t.Fatal("snapclient was not stopped by the handoff")
+	}
+
+	args := strings.Join(snapclientArgs(server, "", source()), " ")
+	if snapclientWanted(server, source(), false) || strings.Contains(args, "192.168.1.20") {
+		t.Fatal("snapclient still follows the leader after the handoff")
+	}
+
+	// The source change: switchSource clears the flag, then the player loop's preempt runs
+	// for the same handoff and must not set it again.
+	following.Store(false)
+	followYielded.Store(false)
+	processes.Preempt(sourceMultiroom, sourceSpotify)
+
+	if followYielded.Load() || stopped.Load() != 1 {
+		t.Fatal("a preempt after the source change yielded the follow again")
+	}
+
+	following.Store(true) // a new follow
+
+	if !snapclientWanted(server, source(), false) {
+		t.Fatal("a new follow is not followed")
+	}
+}

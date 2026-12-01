@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
@@ -313,6 +314,41 @@ var anchor = multiroom.NewAnchorDemand(multiroom.AnchorHold, pokeSnapclient)
 func restartSnapclient() {
 	pokeSnapclient()
 	mediaDaemons.Restart(snapclient)
+}
+
+// followYielded is set once a follower has handed the bus to another source, from the
+// handoff until the source change that follows it: snapclient then counts as following
+// nobody (followingSource).
+//
+//nolint:gochecknoglobals // process-wide state: the receivers' handoff sets it, the ownership loop clears it
+var followYielded atomic.Bool
+
+// followingSource is source as snapclient's gate and arguments read it: no source while a
+// follower has yielded.
+func followingSource(source func() string) func() string {
+	return func() string {
+		if followYielded.Load() {
+			return ""
+		}
+
+		return source()
+	}
+}
+
+// yieldFollow stops a follower's snapclient before another source takes the amp: the
+// MULTIROOM preempt in the receivers' handoff. Leaving the group waited for the ownership
+// loop to see the new source, and until then snapclient wrote the leader's stream into the
+// bus next to the new source. The restart waits for the old snapclient to exit; what
+// starts again, if anything, is the silent anchor. source is the speaker's: once it is no
+// longer MULTIROOM the handoff is over (the player loop's preempt after the state change)
+// and the flag, which switchSource has cleared by then, stays clear.
+func yieldFollow(source func() string) {
+	if source() != sourceMultiroom {
+		return
+	}
+
+	followYielded.Store(true)
+	restartSnapclient()
 }
 
 // wakeSnapclient starts snapclient at once if it is parked or waiting out a crash backoff:

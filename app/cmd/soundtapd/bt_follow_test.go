@@ -172,3 +172,17 @@ func TestYieldBluetoothIsBoundedWithoutAnAnswer(t *testing.T) {
 		t.Fatalf("a bt.sh that never answers held the source change for %v", took)
 	}
 }
+
+func TestYieldBluetoothWithNothingRoutedReturnsAtOnce(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	waited := false
+
+	yieldBluetooth(filepath.Join(dir, "selected"), filepath.Join(dir, "routed"), func() {},
+		func() { waited = true }, time.Second)
+
+	if waited {
+		t.Fatal("waited for a quiet bus with nothing of Bluetooth's on it")
+	}
+}

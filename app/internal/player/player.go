@@ -9,10 +9,13 @@ package player
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"os/exec"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
@@ -202,6 +205,79 @@ type loop struct {
 	heard     bool
 	// Resolved stream URLs for the station currently selected — see streamCandidates.
 	cands streamCandidates
+	// hold is the running decoder as yield sees it from outside the loop.
+	hold decoderHold
+}
+
+// yieldWait bounds how long a yield waits for the killed decoder to exit.
+const yieldWait = time.Second
+
+// decoderHold is the running decoder for yield, which another source's claim calls from
+// its own goroutine; everything else about the decoder belongs to the loop.
+type decoderHold struct {
+	mu      sync.Mutex
+	proc    *os.Process
+	gen     int
+	exited  <-chan struct{}
+	yielded int // gen+1 of the decoder a yield ended, 0 for none
+}
+
+// start starts cmd and holds it as gen's decoder in one step: a yield in between found no
+// decoder, returned, and the decoder went on writing the bus next to the new source.
+func (h *decoderHold) start(cmd *exec.Cmd, gen int, exited <-chan struct{}) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	err := cmd.Start()
+	if err == nil {
+		h.proc, h.gen, h.exited = cmd.Process, gen, exited
+
+		return nil
+	}
+
+	return fmt.Errorf("start decoder: %w", err)
+}
+
+func (h *decoderHold) clear() {
+	h.mu.Lock()
+	h.proc, h.exited = nil, nil
+	h.mu.Unlock()
+}
+
+// wasYielded reports whether gen's decoder was ended by a yield.
+func (h *decoderHold) wasYielded(gen int) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.yielded == gen+1
+}
+
+// yield stops the running decoder and waits for it to exit: another source is taking the
+// amp. It is the decoder's preempt in the receivers' handoff, which runs before the new
+// source's claim returns. Without it the decoder went on writing the bus until the loop saw
+// the new state, after the handoff had flushed the bus, next to the new source.
+func (l *loop) yield() {
+	hold := &l.hold
+
+	hold.mu.Lock()
+	proc, exited := hold.proc, hold.exited
+
+	if proc != nil {
+		hold.yielded = hold.gen + 1
+		hold.proc, hold.exited = nil, nil
+	}
+	hold.mu.Unlock()
+
+	if proc == nil {
+		return
+	}
+
+	_ = proc.Kill()
+
+	select {
+	case <-exited:
+	case <-time.After(yieldWait):
+	}
 }
 
 // Run watches speakerState for TUNEIN and UPNP selections until ctx ends, resolves a station's
@@ -223,6 +299,7 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 		changed: nil, cur: state{src: "", loc: "", vol: 0, selection: 0, paused: false},
 		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false,
 		cands: streamCandidates{loc: "", urls: nil, i: 0, cached: false, cache: cfg.Streams},
+		hold:  decoderHold{mu: sync.Mutex{}, proc: nil, gen: 0, exited: nil, yielded: 0},
 	}
 	if cfg.Mixed {
 		// With the arbiter on, ffmpeg feeds the raw-PCM source bus (the Mixer owns the
@@ -230,6 +307,14 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 		run.format, run.rate = defaultFormat, strconv.Itoa(audio.SampleRate)
 	}
 	defer run.stop()
+
+	if cfg.Receivers != nil {
+		unregisterTuneIn := cfg.Receivers.Register(sourceTuneIn, run.yield, nil)
+		defer unregisterTuneIn()
+
+		unregisterUPnP := cfg.Receivers.Register(sourceUPnP, run.yield, nil)
+		defer unregisterUPnP()
+	}
 	// External receivers must preempt TuneIn before their first PCM reaches the bus:
 	// the loop wakes on every state change (speakerstate.Changed), not on a poll.
 	// The first pass reads the state as it already is: a selection made before this loop
@@ -252,6 +337,8 @@ func (l *loop) mute() {
 }
 
 func (l *loop) stop() {
+	l.hold.clear()
+
 	if l.cmd != nil && l.cmd.Process != nil {
 		l.gen++ // supersede the watcher so its exit report is ignored
 		_ = l.cmd.Process.Kill()
@@ -326,6 +413,16 @@ func (l *loop) wait(ctx context.Context) bool {
 // exited takes a decoder's end.
 func (l *loop) exited(ctx context.Context, ended exit) {
 	if ended.gen != l.gen || ctx.Err() != nil {
+		return
+	}
+
+	if l.hold.wasYielded(ended.gen) {
+		// Another source took the amp; the state change that follows moves the loop on. Should
+		// the source stay, the stream comes back after the shortest backoff.
+		l.cmd = nil
+		l.gen++
+		l.retryAt = time.Now().Add(retryBackoffMin)
+
 		return
 	}
 
@@ -684,8 +781,11 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 		stdin, err = cmd.StdinPipe()
 	}
 
+	gen, dead := l.gen, l.dead
+	exited := make(chan struct{})
+
 	if err == nil {
-		err = cmd.Start()
+		err = l.hold.start(cmd, gen, exited)
 	}
 
 	if err != nil {
@@ -704,8 +804,6 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 	l.startedAt = time.Now()
 	// Watch this process: report its gen when it exits so the loop can restart a
 	// dropped stream. It also reaps the process (stop only kills).
-	gen, dead := l.gen, l.dead
-
 	if feed != nil {
 		safego.Go("playerFeed", func() { // ends when the stream does or ffmpeg stops reading
 			_, _ = feed.WriteTo(stdin)
@@ -715,6 +813,8 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 
 	safego.Go("playerWait", func() {
 		err := cmd.Wait()
+
+		close(exited)
 
 		if feed != nil {
 			feed.Close()

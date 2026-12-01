@@ -35,7 +35,15 @@ const btYieldPoll = 20 * time.Millisecond
 // on every switch from a phone to Spotify). It takes the marker away, wakes bt.sh, waits
 // until bt.sh has reaped the writer and then until nothing writes the bus, both bounded. A
 // bt.sh that keeps no routed marker (an older image) is covered by the bus wait.
+//
+// With neither marker there it returns at once: nothing of Bluetooth's is on the bus, as on
+// the second preempt of one switch (the claim's, then the player loop's), where waiting for
+// a quiet bus would wait out the new source.
 func yieldBluetooth(marker, routed string, wake, busQuiet func(), maxWait time.Duration) {
+	if !exists(marker) && !exists(routed) {
+		return
+	}
+
 	unmarkBluetooth(marker)
 	wake()
 

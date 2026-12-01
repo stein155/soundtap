@@ -535,3 +535,45 @@ func TestUPnPWaitsForMixerBeforeStopping(t *testing.T) {
 	close(drained)
 	waitStatus(t, spk, playStopped)
 }
+
+// Another source's claim stops the decoder before it returns, ahead of the state change:
+// left to the loop, the decoder wrote the bus next to the new source until the loop woke.
+//
+//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
+func TestRunPlayerYieldsTheBusBeforeTheStateChanges(t *testing.T) {
+	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	cfg := testConfig(nil, false, nil)
+	speakerState := startPlayerWith(t, nil, cfg)
+	selectUPnP(t, speakerState, trackA)
+	pid := running(t, nextSpawn(t, spawns, 2*time.Second).pid)
+
+	cfg.Receivers.Preempt(sourceUPnP, sourceAirPlay)
+
+	if syscall.Kill(pid, 0) == nil {
+		t.Fatal("the decoder still runs after the preempt returned")
+	}
+
+	err := speakerState.SetSource(t.Context(), sourceAirPlay)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	noSpawn(t, spawns, retryBackoffMin+time.Second)
+}
+
+// A yield whose source change never comes does not leave the stream silent for good.
+//
+//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
+func TestRunPlayerComesBackWhenTheSourceStays(t *testing.T) {
+	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	cfg := testConfig(nil, false, nil)
+	speakerState := startPlayerWith(t, nil, cfg)
+	selectUPnP(t, speakerState, trackA)
+	running(t, nextSpawn(t, spawns, 2*time.Second).pid)
+
+	cfg.Receivers.Preempt(sourceUPnP, sourceAirPlay)
+
+	if again := nextSpawn(t, spawns, retryBackoffMin+3*time.Second); again.url != trackA {
+		t.Fatalf("started %s, want %s again", again.url, trackA)
+	}
+}
