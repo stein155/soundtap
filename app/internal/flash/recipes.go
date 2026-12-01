@@ -227,6 +227,25 @@ func stockVars() []string {
 	return vars
 }
 
+// putStockDefaults gives an environment that lacks any of Bose's own entries all of them
+// (stockDefaults), and reports whether it did. Our U-Boot reads none of them.
+func putStockDefaults(env *ubootenv.Env) bool {
+	if !slices.ContainsFunc(stockVars(), func(key string) bool {
+		_, ok := env.Get(key)
+
+		return !ok
+	}) {
+		return false
+	}
+
+	for _, entry := range stockDefaults() {
+		key, value, _ := strings.Cut(entry, "=")
+		env.Set(key, value)
+	}
+
+	return true
+}
+
 // InstallStockRecipes is the way back: slot recipes Bose's U-Boot boots in place of ours,
 // and the entries only our U-Boot reads removed, so a board back on Bose's bootloader has
 // an environment that bootloader understands. Run it once Bose's bootloader is on NAND:
@@ -245,16 +264,7 @@ func (in *Installer) InstallStockRecipes(read Reader) error {
 			changed = true
 		}
 
-		if slices.ContainsFunc(stockVars(), func(key string) bool {
-			_, ok := env.Get(key)
-
-			return !ok
-		}) {
-			for _, entry := range stockDefaults() {
-				key, value, _ := strings.Cut(entry, "=")
-				env.Set(key, value)
-			}
-
+		if putStockDefaults(env) {
 			changed = true
 		}
 

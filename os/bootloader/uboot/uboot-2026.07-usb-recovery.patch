@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,1827 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,1838 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -1250,6 +1250,21 @@ index 40f3f73ce..468db0c20 100644
 +	}
 +}
 +
++/* Bose's own entries into an environment that lacks any of them (putStockDefaults). Our
++ * U-Boot reads none of them; Bose's U-Boot running our recipes needs kloadaddr for fixsig. */
++static void rt_put_stock_defaults(void)
++{
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(rt_stock_vars); i++)
++		if (!env_get(rt_stock_vars[i]))
++			break;
++	if (i == ARRAY_SIZE(rt_stock_vars))
++		return;
++	printf("Update.stu: the environment holds none of Bose's own entries; Bose's go in\n");
++	rt_env_set_all(rt_stock_defaults, ARRAY_SIZE(rt_stock_defaults));
++}
++
 +/* key's value without the fields a SoundTap install adds (isSoundTapMarker): soundtap.nandroot=1
 + * and a ubi.mtd= naming a partition. ubi.mtd=8,2048 is stock's own and stays. */
 +static void rt_strip_markers(const char *key)
@@ -1291,13 +1306,7 @@ index 40f3f73ce..468db0c20 100644
 +	static char line[512];
 +	int i, n;
 +
-+	for (i = 0; i < ARRAY_SIZE(rt_stock_vars); i++)
-+		if (!env_get(rt_stock_vars[i]))
-+			break;
-+	if (i < ARRAY_SIZE(rt_stock_vars)) {
-+		printf("Update.stu: the environment holds none of Bose's own entries; Bose's go in\n");
-+		rt_env_set_all(rt_stock_defaults, ARRAY_SIZE(rt_stock_defaults));
-+	}
++	rt_put_stock_defaults();
 +	rt_env_set_all(rt_stock_recipes, ARRAY_SIZE(rt_stock_recipes));
 +	for (i = 2; i < ARRAY_SIZE(rt_env_templates); i++) {
 +		n = strcspn(rt_env_templates[i], "=");
@@ -1456,6 +1465,8 @@ index 40f3f73ce..468db0c20 100644
 +		ret = rt_select(next, prev);
 +	if (ret)
 +		return ret;
++	/* Before Bose's boot chain: a cut in step 5 or 6 can leave Bose's U-Boot on our recipes. */
++	rt_put_stock_defaults();
 +	ret = env_save();
 +	if (!ret)
 +		ret = rt_env_legacy(mtd, true);

@@ -105,7 +105,9 @@ environment selects the running slot (`HoldRunningSlot`).
    `${kloadaddr}` and reports success without it, and `bootm` then refuses Bose's kernel.
 4. The slot selected, without SoundTap's markers and without a fallback.
 5. The environment into the single 8 KiB copy and the redundant copy erased (`UseLegacyEnv`,
-   [ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). From here to the restart every environment
+   [ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). An environment without Bose's own
+   entries (rebuilt) gets them here already (`stockDefaults`), which our U-Boot ignores: a cut
+   after step 6 leaves Bose's U-Boot on our recipes, and their `fixsig` needs `kloadaddr`. From here to the restart every environment
    write keeps that copy, whatever our U-Boot's command line says.
 6. Bose's SPL and U-Boot where they differ, in the way-back order above, each read back.
 7. Bose's slot recipes (`InstallStockRecipes`). An environment without Bose's own entries

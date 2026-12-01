@@ -150,7 +150,8 @@ func (s *Handler) refuseAfterBose(w http.ResponseWriter) bool {
 //  3. Our slot recipes, which our U-Boot boots Bose's slot with (slot_boot's stock_args arm)
 //     and Bose's U-Boot runs as well.
 //  4. The slot selected, without SoundTap's markers.
-//  5. The environment into the single 8 KiB copy (UseLegacyEnv), recorded for this boot.
+//  5. The environment into the single 8 KiB copy (UseLegacyEnv), with Bose's own entries
+//     when it lacks them, recorded for this boot.
 //  6. Bose's SPL and U-Boot where they differ, in the way-back order of ADR 0009.
 //  7. Bose's slot recipes (InstallStockRecipes), now that Bose's U-Boot is on NAND.
 //

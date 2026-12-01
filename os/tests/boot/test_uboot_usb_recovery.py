@@ -635,6 +635,7 @@ static int rt_capture(u8 *dst, const struct rt_module *m, sha256_context *ctx)
 	return fail("capture") ? -EIO : 0;
 }
 static int legacy_calls;
+static char legacy_kloadaddr[32];
 static int rt_env_legacy(struct mtd_info *mtd, bool drop_redundant)
 {
 	char what[16];
@@ -645,6 +646,8 @@ static int rt_env_legacy(struct mtd_info *mtd, bool drop_redundant)
 		ev("mtd5:torn");
 		return -EIO;
 	}
+	if (drop_redundant) /* the copy Bose's U-Boot reads until its recipes go in */
+		snprintf(legacy_kloadaddr, sizeof(legacy_kloadaddr), "%s", env_get("kloadaddr") ? env_get("kloadaddr") : "unset");
 	ev("mtd5:%s:%s", sel(), kind());
 	if (drop_redundant) {
 		if (fail("redund_erase")) {
@@ -754,6 +757,7 @@ int main(void)
 	printf("resets=%d|", resets);
 	printf("probed=%d|", probed);
 	printf("events=%s|", events);
+	printf("legacy_kloadaddr=%s|", legacy_kloadaddr);
 	printf("rt_v=%s|written=%s|saves=%d|bootcmd=%s|altbootcmd=%s|bootlimit=%s|bootcount=%lu|nand_boot=%s|nand_boot2=%s|args=%s|bootdelay=%s|upgrade_available=%s|env_bootcount=%s\n",
                show("rt_v"),
                written < 0 ? "none" : written == RT_PING_ROOTFS ? "Ping" : written == RT_PONG_ROOTFS ? "Pong" : "?",
@@ -1036,6 +1040,7 @@ class UsbRecoveryProbe(unittest.TestCase):
             patch_block(PATCH, "static const char *const rt_stock_vars[] = {"),
             patch_block(PATCH, "static const char *const rt_stock_defaults[] = {"),
             patch_function(PATCH, "static void rt_env_set_all(const char *const *list, int count)"),
+            patch_function(PATCH, "static void rt_put_stock_defaults(void)"),
             patch_function(PATCH, "static void rt_strip_markers(const char *key)"),
             patch_function(PATCH, "static void rt_stock_env(void)"),
             patch_function(PATCH, "static int rt_select(const char *next, const char *prev)"),
@@ -1602,6 +1607,9 @@ class UsbRecoveryProbe(unittest.TestCase):
                     key, value = entry.split("=", 1)
                     self.assertEqual(r["env"][key], value, key)
                 self.assertIn("nboot.e ${kloadaddr}", r["env"]["nand_boot"])
+                # Already in the copy Bose's U-Boot reads before its recipes are: a cut after its
+                # boot chain is on NAND runs our recipes there, whose fixsig needs kloadaddr.
+                self.assertEqual(r["legacy_kloadaddr"], "0x80007fc0")
                 for key in ("slot_boot", "soundtap_args", "stock_args", "altbootcmd", "bootlimit", "upgrade_available", "bootcount"):
                     self.assertNotIn(key, r["env"], key)
 

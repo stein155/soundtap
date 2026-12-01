@@ -435,3 +435,54 @@ func TestUseLegacyEnvRefusesWhatDoesNotFit(t *testing.T) {
 		}
 	}
 }
+
+// A rebuilt environment holds none of Bose's own entries. The way back writes them into the
+// single copy already, next to our recipes: should a power cut stop it after Bose's boot
+// chain is on NAND and before Bose's recipes are, Bose's U-Boot runs ours, and their stock
+// arm's fixsig reads only ${kloadaddr}. Our recipes stay as they were.
+func TestUseLegacyEnvGivesARebuiltEnvironmentBoseEntries(t *testing.T) {
+	t.Parallel()
+
+	for _, redundant := range []bool{true, false} {
+		fake := newRawNAND()
+		inst := fake.installer(redundant)
+
+		rebuilt, err := inst.rebuiltEnv("binky")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if redundant {
+			err = ubootenvtest.Image(fake.nand, "/dev/mtd5", "/dev/mtd4", rebuilt)
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			fake.putLegacy(t, rebuilt)
+		}
+
+		err = inst.UseLegacyEnv(fake.read)
+		if err != nil {
+			t.Fatal(redundant, err)
+		}
+
+		env, err := ubootenv.ParseLegacy(fake.nand["/dev/mtd5"])
+		if err != nil {
+			t.Fatal(redundant, err)
+		}
+
+		for _, entry := range stockDefaults() {
+			key, value, _ := strings.Cut(entry, "=")
+			if got, _ := env.Get(key); got != value {
+				t.Errorf("redundant %v: %s = %q, want Bose's %q", redundant, key, got, value)
+			}
+		}
+
+		for _, key := range []string{"nand_boot", "nand_boot2", "slot_boot", "stock_args", "bootcmd"} {
+			want, _ := rebuilt.Get(key)
+			if got, _ := env.Get(key); got != want {
+				t.Errorf("redundant %v: %s = %q, want ours kept", redundant, key, got)
+			}
+		}
+	}
+}
