@@ -175,14 +175,21 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"following": host})
 }
 
+// followResolveTimeout bounds the lookup of a follow target's name.
+const followResolveTimeout = 2 * time.Second
+
 // followRefusal says why this speaker may not follow host: a status and a message, or 0.
 // It returns the status code, then the message; code 0 means no refusal.
-func (s *Server) followRefusal(ctx context.Context, host, id string) (int, string) {
+func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int, string) {
 	if host != "" && (!followHostOK.MatchString(host) || !followTargetAllowed(host) || s.ownName(host)) {
 		return http.StatusBadRequest, "invalid host"
 	}
 
-	if id != "" && !leaderIDOK.MatchString(id) {
+	if host != "" && resolvesToSelf(ctx, host) {
+		return http.StatusBadRequest, "invalid host"
+	}
+
+	if leaderID != "" && !leaderIDOK.MatchString(leaderID) {
 		return http.StatusBadRequest, "invalid id"
 	}
 
@@ -215,6 +222,33 @@ func followTargetAllowed(host string) bool {
 	ip := literalIP(host)
 
 	return ip == nil || !ownAddress(ip)
+}
+
+// resolvesToSelf reports whether host is a name that resolves to one of this speaker's own
+// addresses, loopback included: a DNS alias for the speaker is the speaker. A name that
+// does not resolve is left to the join to fail on.
+func resolvesToSelf(ctx context.Context, host string) bool {
+	host = hostOnly(host)
+	if literalIP(host) != nil {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, followResolveTimeout)
+	defer cancel()
+
+	addrs, err := inviteLookup(ctx, "ip", host)
+	if err != nil {
+		return false
+	}
+
+	for _, addr := range addrs {
+		ip := net.IP(addr.WithZone("").Unmap().AsSlice())
+		if ip.IsLoopback() || ownAddress(ip) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // ownName reports whether host is one of the names that are this speaker (localNames): its

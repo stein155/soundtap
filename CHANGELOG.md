@@ -39,6 +39,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - A speaker that is on its network when the router goes away opens its setup network after about
   a minute without a link and a failed rejoin, instead of searching for the router for ever.
 - A stream that plays true digital silence, such as a quiet passage or a silent track, is no longer reported as "no audio" after 45 seconds; only a source that delivers no audio at all is.
+- A speaker can no longer be told to follow itself through another name for its own address.
 - Prevented intermittent text-file-busy errors in tests that launch executable fixtures.
 - The upload idle timeout test no longer depends on short scheduling intervals.
 - Avoided an intermittent failure in the anchor process test under the race detector.

@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1293,6 +1294,57 @@ func TestFollowRefusesThisSpeakersOwnName(t *testing.T) {
 
 	if srv.ownName("zolder.local") {
 		t.Error("another speaker's name counts as this one's")
+	}
+}
+
+// A DNS alias that resolves to one of its own addresses is the speaker too.
+//
+//nolint:paralleltest // it swaps the package-level lookup
+func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
+	defer func(f func(context.Context, string, string) ([]netip.Addr, error)) { inviteLookup = f }(inviteLookup)
+
+	own := ""
+
+	addrs, err := net.InterfaceAddrs()
+	if err == nil {
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && !n.IP.IsLoopback() && n.IP.To4() != nil {
+				own = n.IP.String()
+
+				break
+			}
+		}
+	}
+
+	if own == "" {
+		t.Skip("no non-loopback address")
+	}
+
+	names := map[string][]netip.Addr{
+		"alias.example":  {netip.MustParseAddr("192.168.1.20"), netip.MustParseAddr(own)},
+		"mapped.example": {netip.MustParseAddr("::ffff:" + own)},
+		"lo.example":     {netip.MustParseAddr("::1")},
+		"peer.example":   {netip.MustParseAddr("192.168.1.20")},
+	}
+	inviteLookup = func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		if a, ok := names[host]; ok {
+			return a, nil
+		}
+
+		return nil, errNoSuchHost
+	}
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+
+	for host, want := range map[string]int{"alias.example": 400, "mapped.example": 400, "lo.example": 400} {
+		if code, _ := srv.followRefusal(t.Context(), host, ""); code != want {
+			t.Errorf("followRefusal(%q) = %d, want %d", host, code, want)
+		}
+	}
+
+	if code, _ := srv.followRefusal(t.Context(), "peer.example", ""); code == http.StatusBadRequest {
+		t.Error("a peer's name was refused")
 	}
 }
 
