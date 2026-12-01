@@ -68,7 +68,13 @@ func (s *Server) fail(w http.ResponseWriter, msg string, err error) {
 	code := http.StatusInternalServerError
 
 	if err != nil {
-		s.log.Warn(msg, "err", err.Error())
+		if errors.Is(err, context.Canceled) && requestGone(w) {
+			// Nobody waits for this answer (a page reloaded, a probe that gave up while
+			// the speaker boots): not the speaker failing.
+			s.log.Debug(msg+": the client went away", "err", err.Error())
+		} else {
+			s.log.Warn(msg, "err", err.Error())
+		}
 
 		if errors.Is(err, context.DeadlineExceeded) {
 			code = http.StatusGatewayTimeout
@@ -81,6 +87,14 @@ func (s *Server) fail(w http.ResponseWriter, msg string, err error) {
 	}
 
 	apiError(w, code, msg)
+}
+
+// requestGone reports whether w answers a request whose client went away. Only the API's
+// own writer knows (jsonRouterErrors); any other writer counts as a client still waiting.
+func requestGone(w http.ResponseWriter) bool {
+	p, ok := w.(*plainErrorWriter)
+
+	return ok && p.gone()
 }
 
 // badRequest reports a client error (malformed body, missing field) as a 400,

@@ -37,6 +37,9 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - AirPlay 2: after a pause and a play from the sender, the speaker shows playing again instead of staying paused.
 - The way back to Bose over a rebuilt bootloader environment no longer leaves the speaker in
   a boot loop, also after a power cut during it.
+- An API request the client gave up on, such as a check that stopped waiting while the speaker
+  booted, no longer logs a warning; a request the speaker fails while its client still waits
+  does.
 
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 

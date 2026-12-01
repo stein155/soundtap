@@ -4,6 +4,8 @@
 package web
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
 )
@@ -20,7 +22,9 @@ func jsonRouterErrors(next http.Handler) http.Handler {
 			return
 		}
 
-		next.ServeHTTP(&plainErrorWriter{ResponseWriter: w, replaced: false}, r)
+		ctx := r.Context()
+		gone := func() bool { return errors.Is(ctx.Err(), context.Canceled) }
+		next.ServeHTTP(&plainErrorWriter{ResponseWriter: w, replaced: false, gone: gone}, r)
 	})
 }
 
@@ -28,7 +32,8 @@ func jsonRouterErrors(next http.Handler) http.Handler {
 type plainErrorWriter struct {
 	http.ResponseWriter
 
-	replaced bool // the plain-text body that follows is dropped
+	replaced bool        // the plain-text body that follows is dropped
+	gone     func() bool // the request's own context was canceled: the client went away (fail)
 }
 
 func (p *plainErrorWriter) WriteHeader(code int) {

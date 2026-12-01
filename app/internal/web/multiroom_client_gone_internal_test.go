@@ -99,3 +99,14 @@ func TestMultiroomStatusFailureStillWarns(t *testing.T) {
 		t.Fatalf("log = %q, want the WARN", logged)
 	}
 }
+
+// A canceled backend call while the client still waits (the call's own context ended, not
+// the request's) is the speaker failing a live request: still a WARN, not the client gone.
+func TestMultiroomStatusCanceledWhileClientWaitsStillWarns(t *testing.T) {
+	t.Parallel()
+
+	logged := multiroomLogged(t, newBlockingMultiroom(fmt.Errorf("snapcast status: %w", context.Canceled)))
+	if !strings.Contains(logged, "level=WARN") || strings.Contains(logged, "the client went away") {
+		t.Fatalf("log = %q, want the WARN", logged)
+	}
+}
