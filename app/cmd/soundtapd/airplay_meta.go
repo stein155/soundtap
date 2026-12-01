@@ -218,6 +218,8 @@ func airplaySessionItem(
 	switch code {
 	case "pbeg", "pend": // a session boundary: the next sender may pause the classic way
 		bundle.rateControl = false
+	case "copl": // AirPlay 2: the sender's now-playing info (airplay_plist.go)
+		airplayNowPlaying(ctx, speaker, itemPayload(item), bundle, log)
 	case "mdst": // metadata bundle start — reset
 		bundle.title, bundle.artist, bundle.album = "", "", ""
 	case "mden": // metadata bundle end — publish
@@ -300,4 +302,42 @@ func airplayTrackItem(code, val string, bundle *airplayBundle) {
 		bundle.album = val
 	default: // other core items are not shown
 	}
+}
+
+// airplayNowPlaying takes the track from an AirPlay 2 /command body. A "replace" update
+// starts the track over, anything else adds to it (the sender sends the title, artist
+// and album together or one by one). Bodies of any other kind are ignored.
+func airplayNowPlaying(
+	ctx context.Context, speaker *speakerstate.Speaker, body string, bundle *airplayBundle, log *slog.Logger,
+) {
+	top, ok := parseBplist([]byte(body))
+	cmd, _ := top.(map[string]any)
+
+	params, _ := cmd["params"].(map[string]any)
+	if !ok || cmd["type"] != "updateMRNowPlayingInfo" || params["type"] != "npi-text" {
+		return
+	}
+
+	if params["mergePolicy"] == "replace" {
+		bundle.title, bundle.artist, bundle.album = "", "", ""
+	}
+
+	info, _ := params["params"].(map[string]any)
+	for key, dst := range map[string]*string{
+		"kMRMediaRemoteNowPlayingInfoTitle":  &bundle.title,
+		"kMRMediaRemoteNowPlayingInfoArtist": &bundle.artist,
+		"kMRMediaRemoteNowPlayingInfoAlbum":  &bundle.album,
+	} {
+		if val, isStr := info[key].(string); isStr {
+			*dst = val
+		}
+	}
+
+	if bundle.title == "" && bundle.artist == "" {
+		return
+	}
+
+	_ = speaker.SetTrackMeta(ctx, sourceAirPlay, bundle.title, bundle.artist, "")
+	speaker.SetAlbum(sourceAirPlay, bundle.album)
+	log.Info("airplay meta", "title", bundle.title, "artist", bundle.artist)
 }

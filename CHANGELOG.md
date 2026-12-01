@@ -36,6 +36,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+### Fixed
+
+- AirPlay 2: the track title, artist and album from an iPhone now show on the speaker and in the app; they stayed empty before.
+
 ## [app-v0.1.0-alpha.12] - 2026-12-02
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.12 carries; what it changes is listed under
