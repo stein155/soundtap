@@ -5,6 +5,7 @@ package lpm
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"log/slog"
 	"net"
@@ -772,5 +773,29 @@ func TestChoiceSaveRetriedAfterAFailedWrite(t *testing.T) {
 
 	if got := restarted.HDMIInputs.Get(); got != "2" {
 		t.Errorf("after a restart the HDMI input button is %q, want 2", got)
+	}
+}
+
+// A stale startup snapshot must never wake the speaker, including after a pick.
+func TestFirstStatusDoesNotWake(t *testing.T) {
+	t.Parallel()
+	for _, pickedFirst := range []bool{false, true} {
+		spk := speakerstate.New()
+		sess := &session{l: New(t.TempDir(), "test"), spk: spk, log: slog.New(slog.DiscardHandler), send: func(string, []byte) {}}
+		sess.bar.Store(-1)
+		if pickedFirst {
+			frame := lpmFrame(lpmProcessor, lpmActivated, nil)
+			binary.BigEndian.PutUint32(frame[lpmPayloadAt:], lpmSourceStandby)
+			sess.picked(context.Background(), frame)
+		}
+		frame := make([]byte, lpmFrameLen)
+		binary.BigEndian.PutUint32(frame[0x2c:], lpmSourceModule)
+		sess.status(context.Background(), frame)
+		if !spk.StatusSnapshot().Standby {
+			t.Fatalf("pickedFirst=%v: status woke speaker", pickedFirst)
+		}
+		if pickedFirst && sess.bar.Load() != int64(lpmSourceStandby) {
+			t.Fatal("stale status replaced picked source")
+		}
 	}
 }

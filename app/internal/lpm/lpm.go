@@ -319,7 +319,7 @@ type session struct {
 	// a 2 s window, not a causal link; a per-change token if it ever misfires.
 	bar, external atomic.Int64
 	quiet         atomic.Int64
-	// statusSeen is set by the first status frame or by our own activation, whichever
+	// statusSeen is set by the first status frame, a pick, or our own activation, whichever
 	// comes first. On 2026-11-07 the bar woke from standby for a radio and its first
 	// status, sent before it had handled our activation, still said standby: following
 	// it put SoundTap back in standby and the radio never started.
@@ -576,13 +576,11 @@ func (s *session) logFrame(frame []byte) {
 func (s *session) status(ctx context.Context, frame []byte) {
 	s.radioResend.Store(true) // the processor (re)started: tell it again
 
-	if src := binary.BigEndian.Uint32(frame[0x2c:]); src < lpmSourceCount {
-		// The first status overrules what was remembered: the bar may have been
-		// powered off since.
-		if !s.statusSeen.Swap(true) && int64(src) != s.bar.Load() {
-			s.follow(ctx, src)
-		}
-
+	src := binary.BigEndian.Uint32(frame[0x2c:])
+	s.log.Info("lpm status source", "source", src)
+	if src < lpmSourceCount && !s.statusSeen.Swap(true) {
+		// A status is a snapshot, not a user action. In particular it may be stale
+		// after a restart, so it must not wake or start playback.
 		s.bar.Store(int64(src))
 	}
 
@@ -599,6 +597,7 @@ func (s *session) picked(ctx context.Context, frame []byte) {
 	s.send("activated", lpmFrame(lpmSender(frame), lpmActivated, payload))
 
 	if src < lpmSourceCount {
+		s.statusSeen.Store(true)
 		s.log.Info("lpm picked a source", "source", src, "name", lpmSourceName(src))
 		s.follow(ctx, src)
 	}
@@ -623,6 +622,7 @@ func (s *session) content(frame []byte) {
 // SoundTap follows. The processor keeps the level while muted and does the muting itself.
 func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 	level, muted := lpmVolumeOf(frame)
+	s.log.Info("lpm volume report", "level", level, "muted", muted, "standby", s.spk.StatusSnapshot().Standby)
 	switch {
 	case muted:
 		s.barMute.Store(barMuted)
