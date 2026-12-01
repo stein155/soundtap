@@ -26,6 +26,16 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+### Fixed
+
+- A speaker that is on its network when the router goes away opens its setup network after about
+  a minute without a link and a failed rejoin, instead of searching for the router for ever.
+- A stream that plays true digital silence, such as a quiet passage or a silent track, is no longer reported as "no audio" after 45 seconds; only a source that delivers no audio at all is.
+- Prevented intermittent text-file-busy errors in tests that launch executable fixtures.
+- The upload idle timeout test no longer depends on short scheduling intervals.
+- Avoided an intermittent failure in the anchor process test under the race detector.
+- AirPlay 2: after a pause and a play from the sender, the speaker shows playing again instead of staying paused.
+
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.10 carries; what it changes is listed under
@@ -44,13 +54,6 @@ The tenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
   it is installing, not uploading again.
 - The prompt to hold a button on the speaker follows the speaker: it says the press is confirmed
   as soon as the speaker has seen it, and to try again when the time ran out.
-- A speaker that is on its network when the router goes away opens its setup network after about
-  a minute without a link and a failed rejoin, instead of searching for the router for ever.
-- A stream that plays true digital silence, such as a quiet passage or a silent track, is no longer reported as "no audio" after 45 seconds; only a source that delivers no audio at all is.
-- Prevented intermittent text-file-busy errors in tests that launch executable fixtures.
-- The upload idle timeout test no longer depends on short scheduling intervals.
-- Avoided an intermittent failure in the anchor process test under the race detector.
-- AirPlay 2: after a pause and a play from the sender, the speaker shows playing again instead of staying paused.
 - Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
 - `GET /api/health` on a production image reports a hash of the loaded firewall ruleset
   and the LAN subnets it answers, so the filter can be checked without a shell.
