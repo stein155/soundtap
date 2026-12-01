@@ -272,7 +272,6 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 		bar:         atomic.Int64{},
 		external:    atomic.Int64{},
 		quiet:       atomic.Int64{},
-		statusSeen:  atomic.Bool{},
 		radioResend: atomic.Bool{},
 		lastFrame:   atomic.Int64{},
 		seen:        nil,
@@ -319,13 +318,7 @@ type session struct {
 	// a 2 s window, not a causal link; a per-change token if it ever misfires.
 	bar, external atomic.Int64
 	quiet         atomic.Int64
-	// statusSeen is set by the first status frame, a pick, or our own activation, whichever
-	// comes first. On 2026-11-07 the bar woke from standby for a radio and its first
-	// status, sent before it had handled our activation, still said standby: following
-	// it put SoundTap back in standby and the radio never started.
-	statusSeen atomic.Bool
-
-	radioResend atomic.Bool
+	radioResend   atomic.Bool
 	// lastFrame is when the processor last said anything.
 	lastFrame atomic.Int64
 	// seen holds the ops whose first frame was logged; the reader's alone.
@@ -400,8 +393,6 @@ func (s *session) remember(source uint32) {
 
 // activate selects source on the processor, unless it plays it already.
 func (s *session) activate(why string, source uint32) {
-	s.statusSeen.Store(true)
-
 	if s.bar.Swap(int64(source)) != int64(source) {
 		s.remember(source)
 		s.send(why, lpmActivateSource(source))
@@ -530,7 +521,7 @@ func (s *session) frame(ctx context.Context, frame []byte) {
 	case lpmHealthAsk:
 		s.send("health", lpmHealthAnswer(lpmSender(frame), "SoundTap "+link.version))
 	case lpmStatus:
-		s.status(ctx, frame)
+		s.status(frame)
 	case lpmCECModeReport:
 		link.CECModes.report(uint32(frame[4]))
 	case lpmHDMIInputReport:
@@ -573,14 +564,15 @@ func (s *session) logFrame(frame []byte) {
 }
 
 // status takes a 0x14 status: the processor (re)started, or its source changed.
-func (s *session) status(ctx context.Context, frame []byte) {
+func (s *session) status(frame []byte) {
 	s.radioResend.Store(true) // the processor (re)started: tell it again
 
 	src := binary.BigEndian.Uint32(frame[0x2c:])
-	s.log.Info("lpm status source", "source", src)
-	if src < lpmSourceCount && !s.statusSeen.Swap(true) {
-		// A status is a snapshot, not a user action. In particular it may be stale
-		// after a restart, so it must not wake or start playback.
+	s.log.Debug("lpm status source", "source", src)
+	// Only remembered, never followed: a status is no user action, and it can be stale.
+	// Following the first one woke the speaker into its preset (2026-11-30), and on
+	// 2026-11-07 it put one back in standby. What a user picks comes as 0x50.
+	if src < lpmSourceCount {
 		s.bar.Store(int64(src))
 	}
 
@@ -597,7 +589,6 @@ func (s *session) picked(ctx context.Context, frame []byte) {
 	s.send("activated", lpmFrame(lpmSender(frame), lpmActivated, payload))
 
 	if src < lpmSourceCount {
-		s.statusSeen.Store(true)
 		s.log.Info("lpm picked a source", "source", src, "name", lpmSourceName(src))
 		s.follow(ctx, src)
 	}
@@ -622,7 +613,7 @@ func (s *session) content(frame []byte) {
 // SoundTap follows. The processor keeps the level while muted and does the muting itself.
 func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 	level, muted := lpmVolumeOf(frame)
-	s.log.Info("lpm volume report", "level", level, "muted", muted, "standby", s.spk.StatusSnapshot().Standby)
+
 	switch {
 	case muted:
 		s.barMute.Store(barMuted)
@@ -656,6 +647,9 @@ func (s *session) followPlayback(ctx context.Context) {
 				source = uint32(s.external.Load()) //nolint:gosec // a source below lpmSourceCount
 			}
 
+			// Always sent, as for playback below: a stale status may have left bar saying
+			// the processor is there already.
+			s.bar.Store(-1)
 			s.activate("power", source)
 		}
 

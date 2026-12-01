@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/hw"
@@ -728,7 +729,7 @@ func TestCheckSilenceNeverRebootsTheBar(t *testing.T) {
 				}
 			},
 			fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
-			quiet: atomic.Int64{}, statusSeen: atomic.Bool{}, radioResend: atomic.Bool{},
+			quiet: atomic.Int64{}, radioResend: atomic.Bool{},
 			lastFrame: atomic.Int64{}, seen: nil, silent: false,
 		}
 
@@ -776,26 +777,71 @@ func TestChoiceSaveRetriedAfterAFailedWrite(t *testing.T) {
 	}
 }
 
-// A stale startup snapshot must never wake the speaker, including after a pick.
-func TestFirstStatusDoesNotWake(t *testing.T) {
+// A status is never a user action: it must not wake the speaker, as the first one or
+// later, with or without a pick before it.
+func TestStatusDoesNotWake(t *testing.T) {
 	t.Parallel()
+
 	for _, pickedFirst := range []bool{false, true} {
 		spk := speakerstate.New()
-		sess := &session{l: New(t.TempDir(), "test"), spk: spk, log: slog.New(slog.DiscardHandler), send: func(string, []byte) {}}
+		sess := newTestSession(t, spk, func(string, []byte) {})
 		sess.bar.Store(-1)
+
 		if pickedFirst {
-			frame := lpmFrame(lpmProcessor, lpmActivated, nil)
+			frame := lpmFrame(lpmProcessor, lpmActivate, nil)
 			binary.BigEndian.PutUint32(frame[lpmPayloadAt:], lpmSourceStandby)
 			sess.picked(context.Background(), frame)
 		}
+
 		frame := make([]byte, lpmFrameLen)
 		binary.BigEndian.PutUint32(frame[0x2c:], lpmSourceModule)
-		sess.status(context.Background(), frame)
+
+		for range 2 {
+			sess.status(frame)
+		}
+
 		if !spk.StatusSnapshot().Standby {
-			t.Fatalf("pickedFirst=%v: status woke speaker", pickedFirst)
+			t.Fatalf("pickedFirst=%v: a status woke the speaker", pickedFirst)
 		}
-		if pickedFirst && sess.bar.Load() != int64(lpmSourceStandby) {
-			t.Fatal("stale status replaced picked source")
+	}
+}
+
+// A stale status saying the processor plays the module already must not keep a power key
+// from selecting it.
+func TestPowerWakeSelectsTheModuleAfterAStaleStatus(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		spk := speakerstate.New()
+
+		var sent []string
+
+		sess := newTestSession(t, spk, func(what string, _ []byte) { sent = append(sent, what) })
+		sess.bar.Store(lpmSourceModule)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		go sess.followPlayback(ctx)
+
+		synctest.Wait()
+		spk.ApplyKey("POWER")
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+
+		if !slices.Contains(sent, "power") {
+			t.Fatalf("sent %q, want the module's input selected", sent)
 		}
+	})
+}
+
+// newTestSession is a session on spk that sends through send.
+func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, []byte)) *session {
+	t.Helper()
+
+	return &session{
+		l: New(t.TempDir(), "test"), spk: spk, keys: nil, log: slog.New(slog.DiscardHandler), send: send,
+		fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
+		quiet: atomic.Int64{}, radioResend: atomic.Bool{},
+		lastFrame: atomic.Int64{}, seen: nil, silent: false,
 	}
 }

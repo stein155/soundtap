@@ -73,6 +73,8 @@ The tenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
 - Clarified hardware test instructions for logs, network probes and playback.
 - Spotify Connect status and the support bundle show whether the speaker's discovery is
   registered and the last discovery error code.
+- The SoundTouch 300 no longer wakes and plays a preset by itself when the soundbar reports
+  its state after a start.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 
