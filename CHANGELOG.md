@@ -13,6 +13,11 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 ### Fixed
 
 - A speaker whose Wi-Fi chip is not there when the network is brought up (a SoundTouch 20's network card restarting, say) looks for it again every minute instead of staying without Wi-Fi until it is power cycled.
+- AirPlay 2: the track title, artist and album from an iPhone now show on the speaker and in the app; they stayed empty before.
+- **No crackle when a phone hands over from Bluetooth to Spotify.** Picking the speaker in the
+  Spotify app while the phone played over Bluetooth gave a run of pops: the Bluetooth player
+  kept writing for a second or more next to Spotify. Another source now waits until Bluetooth's
+  player has stopped before it plays.
 
 ### Changed
 
@@ -35,10 +40,6 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Recorded Wireless Link Bluetooth, media and Wi-Fi checks on a later development build of
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
-
-### Fixed
-
-- AirPlay 2: the track title, artist and album from an iPhone now show on the speaker and in the app; they stayed empty before.
 
 ## [app-v0.1.0-alpha.12] - 2026-12-02
 

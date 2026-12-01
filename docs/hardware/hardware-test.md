@@ -531,6 +531,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Spotify | 2026-11-04 | 2026-10-21 | 2026-10-21 | 2026-11-24 (owner's report) |
 | AirPlay (via Music Assistant) | 2026-11-04 | open | open | open |
 | Bluetooth | 2026-11-12 | 2026-11-17 | n/a (Series I) | 2026-11-17 |
+| Bluetooth to Spotify: with a phone playing over Bluetooth, pick the speaker in the Spotify app; the switch has no pops or crackle, and the log has no `audio pcm health` line with owner `SPOTIFY` and `source_realtime_pct` above 100 (two writers on the bus). Then back to Bluetooth, also without pops | open | open | n/a (Series I) | open |
 | AUX | 2026-11-24 (owner's report) | 2026-11-12 | 2026-11-12 | n/a |
 | DLNA | 2026-11-13 | 2026-11-14 | 2026-11-14 | 2026-11-15 |
 | URL notifications during playback (section B.2). A good clip plays and restores the source volume. A URL returning 404 gives HTTP 502 and leaves the source at listening volume | open | open | open | open |

@@ -39,7 +39,7 @@ def run(body: str, *, user_exists: bool = True) -> tuple[list[str], str]:
         script = (
             f'LOG="{log}"; log() {{ echo "$*" >>"{log}"; }}\n'
             f'BLUETOOTHD="{stubs}/bluetoothd"; BT_OUT="{log}"\n'
-            f'BT_SELECTED="{tmp}/selected"; APLAY_PID=\n'
+            f'BT_SELECTED="{tmp}/selected"; BT_ROUTED="{tmp}/routed"; APLAY_PID=\n'
             + STACK.group(0) + APLAY.group(0) + body + "\nwait\n"
         )
         env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"}

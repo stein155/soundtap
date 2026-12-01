@@ -99,3 +99,76 @@ func TestFollowBluetoothKeepsTheLinkWhenSelectedAgain(t *testing.T) {
 		t.Fatal("dropped the link of a Bluetooth selected again")
 	}
 }
+
+func TestYieldBluetoothWaitsForTheWriterToGo(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	marker, routed := filepath.Join(dir, "selected"), filepath.Join(dir, "routed")
+
+	for _, p := range []string{marker, routed} {
+		err := os.WriteFile(p, nil, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var woken, quiet atomic.Bool
+
+	// bt.sh, woken: it sees the marker gone and reaps its writer a moment later.
+	wake := func() {
+		woken.Store(true)
+
+		go func() {
+			time.Sleep(100 * time.Millisecond)
+
+			if !exists(marker) {
+				_ = os.Remove(routed)
+			}
+		}()
+	}
+
+	start := time.Now()
+
+	yieldBluetooth(marker, routed, wake, func() { quiet.Store(!exists(routed)) }, 5*time.Second)
+
+	if exists(marker) {
+		t.Fatal("the selection marker is still there")
+	}
+
+	if !woken.Load() {
+		t.Fatal("bt.sh was not woken")
+	}
+
+	if exists(routed) {
+		t.Fatal("yieldBluetooth returned while the writer still ran")
+	}
+
+	if !quiet.Load() {
+		t.Fatal("the bus wait ran before the writer was gone")
+	}
+
+	if took := time.Since(start); took > 2*time.Second {
+		t.Fatalf("took %v", took)
+	}
+}
+
+func TestYieldBluetoothIsBoundedWithoutAnAnswer(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	routed := filepath.Join(dir, "routed")
+
+	err := os.WriteFile(routed, nil, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	start := time.Now()
+
+	yieldBluetooth(filepath.Join(dir, "selected"), routed, func() {}, nil, 100*time.Millisecond)
+
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("a bt.sh that never answers held the source change for %v", took)
+	}
+}

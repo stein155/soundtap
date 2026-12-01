@@ -112,6 +112,13 @@ note_bt_death() {
 # source asks soundtapd to select Bluetooth, which allows it from standby or when nothing plays.
 BT_SELECTED=/run/soundtap/bt-selected
 
+# BT_ROUTED exists while bluealsa-aplay runs. When another source takes the amp, soundtapd
+# takes BT_SELECTED away, wakes this loop and waits for BT_ROUTED to go before the new source
+# writes: two writers on the bus chop each other's audio into a crackle.
+BT_ROUTED=${BT_ROUTED:-/run/soundtap/bt-routed}
+# How long bluealsa-aplay gets to exit on TERM before it is killed.
+APLAY_STOP_SECONDS=${APLAY_STOP_SECONDS:-2}
+
 # Routes a phone to the amp while Bluetooth is selected. Not running otherwise, or a phone
 # pressing play would write into the bus under another source's audio.
 follow_selection() {
@@ -124,10 +131,26 @@ follow_selection() {
 		# soundtapd is the card's only writer (ADR 0012).
 		as_bluealsa bluealsa-aplay --single-audio --volume=none 00:00:00:00:00:00 >>"${LOG}" 2>&1 &
 		APLAY_PID=$!
-	elif [ -n "${APLAY_PID}" ]; then
-		kill "${APLAY_PID}" 2>/dev/null # already exited
-		APLAY_PID=
+		: >"${BT_ROUTED}"
+	else
+		[ -z "${APLAY_PID}" ] || stop_aplay
+		rm -f "${BT_ROUTED}"
 	fi
+}
+
+# stop_aplay ends bluealsa-aplay and reaps it, so that it has written its last period when
+# BT_ROUTED goes. The guard kills a writer that does not exit on TERM in time.
+stop_aplay() {
+	kill "${APLAY_PID}" 2>/dev/null # already exited
+	(
+		sleep "${APLAY_STOP_SECONDS}"
+		kill -KILL "${APLAY_PID}" 2>/dev/null # exited on TERM
+	) &
+	guard=$!
+	wait "${APLAY_PID}" 2>/dev/null || : # its status is the TERM's, or it was reaped already
+	kill "${guard}" 2>/dev/null || :     # the guard's sleep runs out on its own
+	wait "${guard}" 2>/dev/null || :    # the guard ended by the kill above
+	APLAY_PID=
 }
 
 stop_bt_stack() {
@@ -138,6 +161,7 @@ stop_bt_stack() {
 	# for every child would wait forever.
 	sleep 1
 	APLAY_PID= BLUEALSA_PID= BLUETOOTHD_PID=
+	rm -f "${BT_ROUTED}"
 }
 
 start_bt_stack
@@ -317,11 +341,14 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			esac
 		fi
 		# Wait for the next event; then let a burst (dbus-monitor prints several lines
-		# per signal) settle so it costs one pass, not one per line.
+		# per signal) settle so it costs one pass, not one per line. The selection is
+		# followed at once on every line, not after the burst: a source change waits on
+		# it, and a phone that pauses as it is left sends a burst of its own.
 		# shellcheck disable=SC3045 # BusyBox ash has read -t
 		if read -r -t 10 _ <&8; then
+			follow_selection
 			# shellcheck disable=SC3045 # BusyBox ash has read -t
-			while read -r -t 1 _ <&8; do :; done
+			while read -r -t 1 _ <&8; do follow_selection; done
 		fi
 	done
 else

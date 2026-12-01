@@ -87,6 +87,23 @@ func bluetoothBus(ctx context.Context) (*sysbus.Conn, error) {
 	return conn, nil
 }
 
+// wireBluetoothYield registers how Bluetooth gives up the amp when another source takes it
+// (yieldBluetooth), on a speaker with Bluetooth. health is the Mixer's, nil without one.
+func wireBluetoothYield(health audioHealth) {
+	if !onFirmware() || !slices.Contains(board.UserSources, sourceBluetooth) {
+		return
+	}
+
+	var busQuiet func()
+	if health != nil {
+		busQuiet = func() { waitBusQuiet(health, spotifyDrainQuiet, btYieldMax) }
+	}
+
+	receivers.Register(sourceBluetooth, func() {
+		yieldBluetooth(btSelectedMarker, btRoutedMarker, func() { wakeBluetooth(btWakeFIFO) }, busQuiet, btYieldMax)
+	}, nil)
+}
+
 // wireBluetoothPair returns the pairing action for the Bluetooth key (nil without
 // Bluetooth) and hooks selecting Bluetooth up to it.
 func wireBluetoothPair(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) func() {

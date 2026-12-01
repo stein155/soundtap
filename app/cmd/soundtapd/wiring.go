@@ -328,6 +328,7 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wiring.chime, wiring.eventChime = wireChimes(ctx, wiring.web, wiring.sp, wiring.port)
 	tap := wireAudioPath(ctx, wiring)
 	wireSpotify(ctx, wiring, &tap)
+	wireBluetoothYield(tap.Health)
 	startAudioLoops(ctx, wiring, &tap)
 	startPanel(ctx, wiring)
 

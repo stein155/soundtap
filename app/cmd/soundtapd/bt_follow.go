@@ -18,6 +18,36 @@ import (
 // btSelectedMarker tells bt.sh that Bluetooth is the selected source.
 const btSelectedMarker = "/run/soundtap/bt-selected"
 
+// btRoutedMarker exists while bt.sh runs bluealsa-aplay, the writer that puts a phone's
+// audio on the bus. bt.sh removes it once that writer has exited.
+const btRoutedMarker = "/run/soundtap/bt-routed"
+
+// btYieldMax bounds how long a source change waits for Bluetooth's writer to be gone.
+const btYieldMax = 1500 * time.Millisecond
+
+// btYieldPoll is how often yieldBluetooth looks at the routed marker.
+const btYieldPoll = 20 * time.Millisecond
+
+// yieldBluetooth stops Bluetooth's writer before another source takes the amp: the
+// receivers' preempt for Bluetooth. Every other source is stopped or paused there and
+// waited for; Bluetooth was not, and bluealsa-aplay went on writing the phone's audio into
+// the bus until bt.sh's next pass, chopped in with the new source's (2026-12-01, a crackle
+// on every switch from a phone to Spotify). It takes the marker away, wakes bt.sh, waits
+// until bt.sh has reaped the writer and then until nothing writes the bus, both bounded. A
+// bt.sh that keeps no routed marker (an older image) is covered by the bus wait.
+func yieldBluetooth(marker, routed string, wake, busQuiet func(), maxWait time.Duration) {
+	unmarkBluetooth(marker)
+	wake()
+
+	for end := time.Now().Add(maxWait); exists(routed) && time.Now().Before(end); {
+		time.Sleep(btYieldPoll)
+	}
+
+	if busQuiet != nil {
+		busQuiet()
+	}
+}
+
 // btIdleLink is how long a phone stays connected after Bluetooth was left, as in stock.
 const btIdleLink = time.Minute
 
