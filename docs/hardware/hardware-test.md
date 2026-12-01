@@ -783,7 +783,7 @@ prohibited and historical results are not silently counted as pending executable
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 | 20 warm reboots after the confirm, all at U-Boot count 1 (`boot.ubootCount` 1 in `/api/health`, no boot count warning; `/sys/kernel/reboot/mode` reads `cold` before each) and `boot.resetCause` without `wdt1`; a boot at count 2 records its `resetCause` (`wdt1`: the first start hung and the SPL's WDT1 window reset it) | open: 2026-11-28 (alpha build of main, Pi bench, `reboot` over SSH, 10 runs; artifact SHA-256 not recorded): 8 at count 1 (health ~34 s, confirmed ~86 s); boots 4 and 6 at count 2 (health ~132 s, confirmed ~183 s), slot unchanged, no record of the failed start in ramoops; cause not established. 2026-11-30, Wireless Link, later development build of main reporting 0.1.0-alpha.9 (STU sha256 1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6; SSH), paired client ([Wireless Link evening runs, 2026-11-30](install-records.md#wireless-link-evening-runs-2026-11-30)): 20 reboots through `POST /api/reboot`, all at U-Boot count 1, `resetCause` cold, no warnings; health after 58-59 s, confirmed after 107-109 s. `/sys/kernel/reboot/mode` read `cold` once, not before each. Still to do: `/sys/kernel/reboot/mode` read before each reboot |
 
-### ST300 (26 open)
+### ST300 (27 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -799,6 +799,7 @@ prohibited and historical results are not silently counted as pending executable
 | install writes the full chain; a second install leaves mtd0-mtd4 identical | open |
 | join a hidden network; visible networks still join | open |
 | remote's mute shows in SoundTap | open |
+| after a soundtapd start, or after the soundbar restarts while in standby, the speaker stays in standby (no wake, no input change); the power key then wakes it into the module's input (run with `SOUNDTAP_LOG_LEVEL=debug`; log: `lpm status source`, no `lpm picked a source`) | open |
 | bar's input remembered across a restart; `GET /api/soundbar/lip-sync` gives the same `ms` before and after a soundtapd restart in standby | open: 2026-11-30, SoundTouch 300 (ginger), development build of main reporting 0.1.0-alpha.9 (STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): `GET /api/soundbar/lip-sync` gave the same `ms` (40) before and after a soundtapd restart in standby, then was put back to 0. Still to do: the input across a restart, the release candidate. |
 | bar answers ping, follows volume, speakers read | 2026-11-15: volume 3 and 19 read back, bass module paired and connected |
 | speaker scripts under `/opt/soundtap/` log their errors to `/tmp/soundtap.log`: `bt.sh` and `bt-ctl.sh` (`[bt]` lines); on production, `lan-allow.sh` (`[firewall]` lines); on alpha, `ssh.sh` (`[soundtap] ssh failed`). `lan-allow.sh` is silent without a firewall ruleset | open |
