@@ -378,6 +378,8 @@ func TestAnchorRunsOnlyWhileAGroupWantsIt(t *testing.T) {
 		t.Fatalf("the anchor stopped after %v, before its hold", held)
 	}
 
+	waitFor("the anchor park", func() bool { return parks.Load() == 1 }, 2*time.Second)
+
 	if starts.Load() != 1 || parks.Load() != 1 {
 		t.Fatalf("%d starts and %d parks, want 1 and 1", starts.Load(), parks.Load())
 	}
