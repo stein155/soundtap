@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { I18nKey, TranslateFn } from './i18n';
-import type { ApiErrorCode } from './types';
+import type { ApiErrorCode, FirmwareReport } from './types';
 
 // The reason a speaker gives for a code the user can act on, in the page's language. An
 // outage, a timeout or a failure inside the speaker has nothing to add to the fallback.
@@ -38,4 +38,23 @@ export function failureText(err: unknown, fallback: string, t: TranslateFn): str
   const fields: { code?: unknown } = typeof err === 'object' && err !== null ? err : {};
   const key = typeof fields.code === 'string' ? reasonOf(fields.code) : undefined;
   return key ? `${fallback} (${t(key)})` : fallback;
+}
+
+type ResultCode = NonNullable<FirmwareReport['reasonCode']>;
+
+const RESULTS: Record<ResultCode, I18nKey> = {
+  installed: 'firmwareResultInstalled',
+  installed_restarting: 'firmwareResultRestarting',
+  installed_unsaved: 'firmwareResultUnsaved',
+};
+const RESULT_OF = new Map(Object.entries(RESULTS));
+
+// What a firmware report says: an install's result in the page's language by its code,
+// else the speaker's own reason (a refusal, or a code from a newer speaker). The error
+// behind an unsaved recovery state follows in English: it is the speaker's own.
+export function reportReason(report: FirmwareReport, t: TranslateFn): string {
+  const key = report.reasonCode === undefined ? undefined : RESULT_OF.get(report.reasonCode);
+  if (!key) return report.reason ?? '';
+  const text = t(key, { slot: report.slot ?? '', running: report.runningSlot ?? '' });
+  return report.reasonDetail ? `${text} (${report.reasonDetail})` : text;
 }

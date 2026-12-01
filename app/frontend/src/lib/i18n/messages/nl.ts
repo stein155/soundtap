@@ -287,6 +287,12 @@ const nl: Messages = {
   firmwareReboot: 'Opnieuw opstarten met de nieuwe firmware',
   firmwareRebooting: 'De luidspreker start opnieuw op. De verbinding komt zo terug.',
   firmwareRebootFailed: 'Opnieuw opstarten mislukt.',
+  firmwareResultInstalled:
+    'Geïnstalleerd in {slot} en geselecteerd. Herstart om die te gebruiken; {running} bevat nog de firmware die nu draait.',
+  firmwareResultRestarting:
+    'Geïnstalleerd in {slot} en geselecteerd. De luidspreker herstart er nu in; {running} bevat nog de firmware die nu draait.',
+  firmwareResultUnsaved:
+    'Geïnstalleerd in {slot} en geselecteerd. Herstart om die te gebruiken; {running} bevat nog de firmware die nu draait. De herstelstatus is niet opgeslagen.',
   coreInstallFailed: 'SoundTap Core kon niet worden geïnstalleerd.',
   upnpBrowseFailed: 'Deze server kon niet worden gelezen.',
   upnpPlayFailed: 'De luidspreker kan dit nummer niet afspelen.',

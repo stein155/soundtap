@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { getVersion, startCoreUpdate } from '../lib/api';
-import { failureText } from '../lib/failure';
+import { failureText, reportReason } from '../lib/failure';
 import { useI18n } from '../lib/i18n';
 import { UPDATE_MAX_POLLS, UPDATE_POLL_MS } from './useSelfUpdate';
 import {
@@ -39,7 +39,6 @@ export interface CoreUpdate {
 export function useCoreUpdate(speaker: string, target: string): CoreUpdate {
   const { t } = useI18n();
   const run = useUpdateRun(speaker);
-
   const report = (next: UpdatePhase, message: string, nextStage: UpdateStage | null = null) => {
     setRun(speaker, { phase: next, text: message, stage: nextStage });
   };
@@ -91,8 +90,7 @@ export function useCoreUpdate(speaker: string, target: string): CoreUpdate {
   };
 
   const install = async () => {
-    const { phase } = runOf(speaker);
-    if (phase === 'busy' || phase === 'updated') return;
+    if (['busy', 'updated'].includes(runOf(speaker).phase)) return;
     const attempt = nextRun(speaker);
     setRun(speaker, { progress: null });
     report('busy', '', 'download');
@@ -110,8 +108,8 @@ export function useCoreUpdate(speaker: string, target: string): CoreUpdate {
         waitForCore(attempt);
         return;
       }
-      // Installed but not restarting on its own, or refused: the speaker's own words.
-      report(res.installed === true ? 'done' : 'error', res.reason || t('coreInstallFailed'));
+      const said = reportReason(res, t) || t('coreInstallFailed');
+      report(res.installed === true ? 'done' : 'error', said);
     } catch (err) {
       if (isCurrentRun(speaker, attempt))
         report('error', failureText(err, t('coreInstallFailed'), t));

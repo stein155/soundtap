@@ -5795,6 +5795,19 @@
           "reason": {
             "type": "string"
           },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "installed",
+              "installed_restarting",
+              "installed_unsaved"
+            ],
+            "description": "Names an install's result, for a client to say in its own language with slot and runningSlot; reason says it in English."
+          },
+          "reasonDetail": {
+            "type": "string",
+            "description": "The speaker's own error behind an installed_unsaved result, in English, to show after the translated text."
+          },
           "version": {
             "type": "string",
             "description": "What the signature says the package is; stock for the stock firmware."

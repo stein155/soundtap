@@ -286,6 +286,12 @@ const fr: Messages = {
   firmwareReboot: 'Redémarrer avec le nouveau logiciel',
   firmwareRebooting: 'L’enceinte redémarre. La connexion revient dans un instant.',
   firmwareRebootFailed: 'Échec du redémarrage.',
+  firmwareResultInstalled:
+    'Installé dans {slot} et sélectionné. Redémarrez pour le lancer ; {running} contient toujours le micrologiciel utilisé actuellement.',
+  firmwareResultRestarting:
+    "Installé dans {slot} et sélectionné. L'enceinte redémarre maintenant dessus ; {running} contient toujours le micrologiciel utilisé actuellement.",
+  firmwareResultUnsaved:
+    "Installé dans {slot} et sélectionné. Redémarrez pour le lancer ; {running} contient toujours le micrologiciel utilisé actuellement. L'état de récupération n'a pas été enregistré.",
   coreInstallFailed: 'SoundTap Core n’a pas pu être installé.',
   upnpBrowseFailed: 'Impossible de lire ce serveur.',
   upnpPlayFailed: 'L’enceinte a refusé ce morceau.',

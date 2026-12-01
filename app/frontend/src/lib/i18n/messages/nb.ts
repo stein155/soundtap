@@ -281,6 +281,12 @@ const nb: Messages = {
   firmwareReboot: 'Start på nytt med den nye fastvaren',
   firmwareRebooting: 'Høyttaleren starter på nytt. Tilkoblingen kommer snart tilbake.',
   firmwareRebootFailed: 'Omstart mislyktes.',
+  firmwareResultInstalled:
+    'Installert i {slot} og valgt. Start på nytt for å kjøre den; {running} har fortsatt fastvaren som kjører nå.',
+  firmwareResultRestarting:
+    'Installert i {slot} og valgt. Høyttaleren starter nå på nytt i den; {running} har fortsatt fastvaren som kjører nå.',
+  firmwareResultUnsaved:
+    'Installert i {slot} og valgt. Start på nytt for å kjøre den; {running} har fortsatt fastvaren som kjører nå. Gjenopprettingsstatusen ble ikke lagret.',
   coreInstallFailed: 'SoundTap Core kunne ikke installeres.',
   upnpBrowseFailed: 'Kunne ikke lese denne serveren.',
   upnpPlayFailed: 'Høyttaleren avviste dette sporet.',

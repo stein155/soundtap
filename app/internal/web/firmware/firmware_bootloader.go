@@ -142,6 +142,13 @@ func (s *Handler) selectSlot(w http.ResponseWriter, job *installJob, markers []s
 	return true
 }
 
+// The codes of an install's result (Report.ReasonCode).
+const (
+	resultInstalled  = "installed"
+	resultRestarting = "installed_restarting"
+	resultUnsaved    = "installed_unsaved"
+)
+
 // reportInstalled saves the install's recovery state and answers w with the report, once
 // the slot is written and selected. It returns true only when the speaker restarts into
 // it on its own.
@@ -149,11 +156,14 @@ func (s *Handler) reportInstalled(w http.ResponseWriter, job *installJob, pkg *s
 	target := job.req.target
 	rep := s.describe(pkg)
 
+	rep.ReasonCode = resultInstalled
 	rep.Reason = fmt.Sprintf("Installed into %s and selected it. Reboot to run it; "+
 		"%s still holds the firmware you are running now.",
 		target.Alternate.Name, target.Running.Name)
+
 	if job.req.restart {
 		rep.Restarting = true
+		rep.ReasonCode = resultRestarting
 		rep.Reason = fmt.Sprintf("Installed into %s and selected it. The speaker restarts into it now; "+
 			"%s still holds the firmware you are running now.",
 			target.Alternate.Name, target.Running.Name)
@@ -167,6 +177,8 @@ func (s *Handler) reportInstalled(w http.ResponseWriter, job *installJob, pkg *s
 		// Without the saved report the speaker does not restart on its own: the owner
 		// reads why first.
 		rep.Restarting = false
+		rep.ReasonCode = resultUnsaved
+		rep.ReasonDetail = err.Error()
 		rep.Reason = fmt.Sprintf("Installed into %s and selected it. Reboot to run it; "+
 			"%s still holds the firmware you are running now. Recovery status was not saved: %s",
 			target.Alternate.Name, target.Running.Name, err)

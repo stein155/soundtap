@@ -108,6 +108,18 @@ describe('useCoreUpdate', () => {
     expect(api.getVersion).not.toHaveBeenCalled();
   });
 
+  it('says a result the speaker names by code in the language of the page', async () => {
+    vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
+      ...report,
+      installed: true,
+      reason: 'Reboot to run it.',
+      reasonCode: 'installed',
+    });
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0'));
+    await act(async () => result.current.install());
+    expect(result.current.text).toBe('firmwareResultInstalled');
+  });
+
   it('says so when the install fails, and when nothing is newer', async () => {
     vi.mocked(api.startCoreUpdate)
       .mockRejectedValueOnce(new Error('the Core release could not be downloaded'))

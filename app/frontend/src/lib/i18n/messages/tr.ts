@@ -281,6 +281,12 @@ const tr: Messages = {
   firmwareReboot: 'Yeni yazılımla yeniden başlat',
   firmwareRebooting: 'Hoparlör yeniden başlıyor. Bağlantı birazdan geri gelir.',
   firmwareRebootFailed: 'Yeniden başlatma başarısız.',
+  firmwareResultInstalled:
+    '{slot} bölümüne kuruldu ve seçildi. Çalıştırmak için yeniden başlatın; {running} şu anda çalışan bellenimi hâlâ tutuyor.',
+  firmwareResultRestarting:
+    '{slot} bölümüne kuruldu ve seçildi. Hoparlör şimdi onunla yeniden başlıyor; {running} şu anda çalışan bellenimi hâlâ tutuyor.',
+  firmwareResultUnsaved:
+    '{slot} bölümüne kuruldu ve seçildi. Çalıştırmak için yeniden başlatın; {running} şu anda çalışan bellenimi hâlâ tutuyor. Kurtarma durumu kaydedilmedi.',
   coreInstallFailed: 'SoundTap Core kurulamadı.',
   upnpBrowseFailed: 'Bu sunucu okunamadı.',
   upnpPlayFailed: 'Hoparlör bu parçayı reddetti.',

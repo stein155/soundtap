@@ -46,6 +46,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Radio reads up to 3 s further ahead before it starts, and again after a Wi-Fi stall ran the
   read-ahead dry, so a stall of about 5 s plays through. A station whose burst holds 10 s of
   audio starts as fast as before.
+- The result of a firmware install is shown in the language of the page, not in English.
 
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 

@@ -7,6 +7,7 @@ import { Stack } from '../../../atoms/Stack';
 import { ConfirmAction } from '../../../molecules/ConfirmAction';
 import { FieldCard } from '../../../molecules/FieldCard';
 import { FieldRow } from '../../../molecules/FieldRow';
+import { reportReason } from '../../../../lib/failure';
 import { useI18n } from '../../../../lib/i18n';
 import type { FirmwareReport } from '../../../../lib/types';
 
@@ -63,7 +64,7 @@ export function ReportCard({
         )}
       </FieldCard>
       <Hint error={!report.installable}>
-        {report.reason ||
+        {reportReason(report, t) ||
           (report.installable ? t('firmwareCompatible') : t('firmwareNotInstallable'))}
       </Hint>
       {installable && !signed && report.confirm !== 'stock' && <Hint>{t('firmwareUnsigned')}</Hint>}

@@ -260,6 +260,11 @@ const zhHans: Messages = {
   firmwareReboot: '重新启动进入新固件',
   firmwareRebooting: '扬声器正在重新启动。连接很快会恢复。',
   firmwareRebootFailed: '重新启动失败。',
+  firmwareResultInstalled: '已安装到 {slot} 并选中。重启后运行；{running} 仍保留当前运行的固件。',
+  firmwareResultRestarting:
+    '已安装到 {slot} 并选中。音箱现在重启进入新固件；{running} 仍保留当前运行的固件。',
+  firmwareResultUnsaved:
+    '已安装到 {slot} 并选中。重启后运行；{running} 仍保留当前运行的固件。恢复状态未保存。',
   coreInstallFailed: '无法安装 SoundTap Core。',
   upnpBrowseFailed: '无法读取此服务器。',
   upnpPlayFailed: '扬声器拒绝了此曲目。',

@@ -90,6 +90,12 @@ type Report struct {
 	// mtd4+0x100000, ...); absent when the speaker already held the package's.
 	Bootloaders []string `json:"bootloaders,omitempty"`
 	Reason      string   `json:"reason,omitempty"`
+	// ReasonCode names an install's result, for a client to say in its own language;
+	// Reason says it in English, with Slot and RunningSlot.
+	ReasonCode string `json:"reasonCode,omitempty"`
+	// ReasonDetail is the speaker's own error behind an installed_unsaved result, in
+	// English, for a client to show after its translated text.
+	ReasonDetail string `json:"reasonDetail,omitempty"`
 	// Version is what the signature says the package is ("stock" for Bose's firmware), and
 	// Confirm the X-SoundTap-Confirm an install of it needs here.
 	Version string `json:"version,omitempty"`
@@ -234,7 +240,7 @@ func (s *Handler) describe(pkg *stu.Package) Report {
 	rep := Report{
 		Size: pkg.Size, Modules: nil, Kernel: "stock", Models: make([]string, len(pkg.Targets)),
 		Installable: false, Installed: false, Restarting: false, Slot: "", RunningSlot: "",
-		Bootloaders: nil, Reason: "", Version: "", Confirm: "",
+		Bootloaders: nil, Reason: "", ReasonCode: "", ReasonDetail: "", Version: "", Confirm: "",
 	}
 	for i, model := range pkg.Targets {
 		rep.Models[i] = strings.ToUpper(model)

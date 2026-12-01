@@ -284,6 +284,12 @@ const af: Messages = {
   firmwareReboot: 'Herbegin met die nuwe fermware',
   firmwareRebooting: 'Die luidspreker herbegin. Die verbinding kom netnou terug.',
   firmwareRebootFailed: 'Herbegin het misluk.',
+  firmwareResultInstalled:
+    'Geïnstalleer in {slot} en gekies. Herbegin om dit te laat loop; {running} bevat nog die fermware wat nou loop.',
+  firmwareResultRestarting:
+    'Geïnstalleer in {slot} en gekies. Die luidspreker herbegin nou daarin; {running} bevat nog die fermware wat nou loop.',
+  firmwareResultUnsaved:
+    'Geïnstalleer in {slot} en gekies. Herbegin om dit te laat loop; {running} bevat nog die fermware wat nou loop. Die herstelstatus is nie gestoor nie.',
   coreInstallFailed: 'SoundTap Core kon nie geïnstalleer word nie.',
   upnpBrowseFailed: 'Kon nie hierdie bediener lees nie.',
   upnpPlayFailed: 'Die luidspreker het hierdie snit geweier.',

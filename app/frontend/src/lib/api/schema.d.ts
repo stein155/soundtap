@@ -5305,6 +5305,13 @@ export interface components {
             /** @description The boot chain copies the install rewrote (mtd1, mtd4+0x100000, ...); absent when the speaker already held the package's. */
             bootloaders?: string[];
             reason?: string;
+            /**
+             * @description Names an install's result, for a client to say in its own language with slot and runningSlot; reason says it in English.
+             * @enum {string}
+             */
+            reasonCode?: "installed" | "installed_restarting" | "installed_unsaved";
+            /** @description The speaker's own error behind an installed_unsaved result, in English, to show after the translated text. */
+            reasonDetail?: string;
             /** @description What the signature says the package is; stock for the stock firmware. */
             version?: string;
             /**

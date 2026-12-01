@@ -291,6 +291,12 @@ const de: Messages = {
   firmwareReboot: 'Mit der neuen Firmware neu starten',
   firmwareRebooting: 'Der Lautsprecher startet neu. Die Verbindung kommt gleich zurück.',
   firmwareRebootFailed: 'Neustart fehlgeschlagen.',
+  firmwareResultInstalled:
+    'In {slot} installiert und ausgewählt. Zum Starten neu starten; {running} enthält weiterhin die Firmware, die jetzt läuft.',
+  firmwareResultRestarting:
+    'In {slot} installiert und ausgewählt. Der Lautsprecher startet jetzt damit neu; {running} enthält weiterhin die Firmware, die jetzt läuft.',
+  firmwareResultUnsaved:
+    'In {slot} installiert und ausgewählt. Zum Starten neu starten; {running} enthält weiterhin die Firmware, die jetzt läuft. Der Wiederherstellungsstatus wurde nicht gespeichert.',
   coreInstallFailed: 'SoundTap Core konnte nicht installiert werden.',
   upnpBrowseFailed: 'Dieser Server konnte nicht gelesen werden.',
   upnpPlayFailed: 'Der Lautsprecher hat diesen Titel abgelehnt.',

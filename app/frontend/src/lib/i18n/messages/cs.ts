@@ -282,6 +282,12 @@ const cs: Messages = {
   firmwareReboot: 'Restartovat do nového firmwaru',
   firmwareRebooting: 'Reproduktor se restartuje. Spojení se brzy obnoví.',
   firmwareRebootFailed: 'Restart se nezdařil.',
+  firmwareResultInstalled:
+    'Nainstalováno do {slot} a vybráno. Spustí se po restartu; v {running} zůstává firmware, který běží teď.',
+  firmwareResultRestarting:
+    'Nainstalováno do {slot} a vybráno. Reproduktor se do něj teď restartuje; v {running} zůstává firmware, který běží teď.',
+  firmwareResultUnsaved:
+    'Nainstalováno do {slot} a vybráno. Spustí se po restartu; v {running} zůstává firmware, který běží teď. Stav pro obnovení se neuložil.',
   coreInstallFailed: 'SoundTap Core se nepodařilo nainstalovat.',
   upnpBrowseFailed: 'Tento server se nepodařilo načíst.',
   upnpPlayFailed: 'Reproduktor tuto skladbu odmítl.',

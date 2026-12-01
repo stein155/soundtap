@@ -280,6 +280,12 @@ const en = {
   firmwareReboot: 'Reboot into the new firmware',
   firmwareRebooting: 'The speaker is restarting. The connection comes back shortly.',
   firmwareRebootFailed: 'Reboot failed.',
+  firmwareResultInstalled:
+    'Installed into {slot} and selected it. Reboot to run it; {running} still holds the firmware you are running now.',
+  firmwareResultRestarting:
+    'Installed into {slot} and selected it. The speaker restarts into it now; {running} still holds the firmware you are running now.',
+  firmwareResultUnsaved:
+    'Installed into {slot} and selected it. Reboot to run it; {running} still holds the firmware you are running now. Recovery status was not saved.',
   coreInstallFailed: 'SoundTap Core couldn’t be installed.',
   upnpBrowseFailed: 'Couldn’t read this server.',
   upnpPlayFailed: 'The speaker refused this track.',

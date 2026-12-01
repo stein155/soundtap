@@ -286,6 +286,12 @@ const ja: Messages = {
   firmwareReboot: '新しいファームウェアで再起動',
   firmwareRebooting: 'スピーカーを再起動しています。まもなく接続が戻ります。',
   firmwareRebootFailed: '再起動に失敗しました。',
+  firmwareResultInstalled:
+    '{slot} にインストールして選択しました。再起動すると実行されます。{running} には現在実行中のファームウェアが残っています。',
+  firmwareResultRestarting:
+    '{slot} にインストールして選択しました。スピーカーはこれから再起動して切り替わります。{running} には現在実行中のファームウェアが残っています。',
+  firmwareResultUnsaved:
+    '{slot} にインストールして選択しました。再起動すると実行されます。{running} には現在実行中のファームウェアが残っています。復旧状態は保存されませんでした。',
   coreInstallFailed: 'SoundTap Coreをインストールできませんでした。',
   upnpBrowseFailed: 'このサーバーを読み込めませんでした。',
   upnpPlayFailed: 'スピーカーがこのトラックを受け付けませんでした。',

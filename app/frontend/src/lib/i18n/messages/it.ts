@@ -287,6 +287,12 @@ const it: Messages = {
   firmwareReboot: 'Riavvia con il nuovo firmware',
   firmwareRebooting: 'Il diffusore si sta riavviando. La connessione tornerà a breve.',
   firmwareRebootFailed: 'Riavvio non riuscito.',
+  firmwareResultInstalled:
+    'Installato in {slot} e selezionato. Riavvia per eseguirlo; {running} contiene ancora il firmware in esecuzione ora.',
+  firmwareResultRestarting:
+    'Installato in {slot} e selezionato. Il diffusore ora si riavvia con esso; {running} contiene ancora il firmware in esecuzione ora.',
+  firmwareResultUnsaved:
+    'Installato in {slot} e selezionato. Riavvia per eseguirlo; {running} contiene ancora il firmware in esecuzione ora. Lo stato di ripristino non è stato salvato.',
   coreInstallFailed: 'Impossibile installare SoundTap Core.',
   upnpBrowseFailed: 'Impossibile leggere questo server.',
   upnpPlayFailed: 'Il diffusore ha rifiutato questo brano.',

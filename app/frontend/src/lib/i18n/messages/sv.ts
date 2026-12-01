@@ -282,6 +282,12 @@ const sv: Messages = {
   firmwareReboot: 'Starta om med ny firmware',
   firmwareRebooting: 'Högtalaren startar om. Anslutningen är snart tillbaka.',
   firmwareRebootFailed: 'Omstarten misslyckades.',
+  firmwareResultInstalled:
+    'Installerat i {slot} och valt. Starta om för att köra det; {running} innehåller fortfarande den programvara som körs nu.',
+  firmwareResultRestarting:
+    'Installerat i {slot} och valt. Högtalaren startar nu om till det; {running} innehåller fortfarande den programvara som körs nu.',
+  firmwareResultUnsaved:
+    'Installerat i {slot} och valt. Starta om för att köra det; {running} innehåller fortfarande den programvara som körs nu. Återställningsstatusen sparades inte.',
   coreInstallFailed: 'SoundTap Core kunde inte installeras.',
   upnpBrowseFailed: 'Det gick inte att läsa den här servern.',
   upnpPlayFailed: 'Högtalaren avvisade det här spåret.',

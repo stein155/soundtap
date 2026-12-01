@@ -282,6 +282,12 @@ const sl: Messages = {
   firmwareReboot: 'Znova zaženi z novo programsko opremo',
   firmwareRebooting: 'Zvočnik se znova zaganja. Povezava se kmalu vrne.',
   firmwareRebootFailed: 'Ponovni zagon ni uspel.',
+  firmwareResultInstalled:
+    'Nameščeno v {slot} in izbrano. Za zagon znova zaženite; {running} še vsebuje vdelano programsko opremo, ki teče zdaj.',
+  firmwareResultRestarting:
+    'Nameščeno v {slot} in izbrano. Zvočnik se zdaj znova zažene vanjo; {running} še vsebuje vdelano programsko opremo, ki teče zdaj.',
+  firmwareResultUnsaved:
+    'Nameščeno v {slot} in izbrano. Za zagon znova zaženite; {running} še vsebuje vdelano programsko opremo, ki teče zdaj. Stanje za obnovitev ni bilo shranjeno.',
   coreInstallFailed: 'SoundTap Core ni bilo mogoče namestiti.',
   upnpBrowseFailed: 'Tega strežnika ni bilo mogoče prebrati.',
   upnpPlayFailed: 'Zvočnik je zavrnil to skladbo.',

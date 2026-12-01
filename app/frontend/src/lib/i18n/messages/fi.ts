@@ -284,6 +284,12 @@ const fi: Messages = {
   firmwareReboot: 'Käynnistä uudella laiteohjelmistolla',
   firmwareRebooting: 'Kaiutin käynnistyy uudelleen. Yhteys palaa pian.',
   firmwareRebootFailed: 'Uudelleenkäynnistys epäonnistui.',
+  firmwareResultInstalled:
+    'Asennettu kohteeseen {slot} ja valittu. Käynnistä uudelleen ottaaksesi sen käyttöön; {running} sisältää yhä nyt käytössä olevan laiteohjelmiston.',
+  firmwareResultRestarting:
+    'Asennettu kohteeseen {slot} ja valittu. Kaiutin käynnistyy nyt siihen; {running} sisältää yhä nyt käytössä olevan laiteohjelmiston.',
+  firmwareResultUnsaved:
+    'Asennettu kohteeseen {slot} ja valittu. Käynnistä uudelleen ottaaksesi sen käyttöön; {running} sisältää yhä nyt käytössä olevan laiteohjelmiston. Palautustilaa ei tallennettu.',
   coreInstallFailed: 'SoundTap Corea ei voitu asentaa.',
   upnpBrowseFailed: 'Palvelinta ei voitu lukea.',
   upnpPlayFailed: 'Kaiutin hylkäsi tämän kappaleen.',

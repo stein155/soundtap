@@ -286,6 +286,12 @@ const ro: Messages = {
   firmwareReboot: 'Repornire cu noul firmware',
   firmwareRebooting: 'Difuzorul repornește. Conexiunea revine în scurt timp.',
   firmwareRebootFailed: 'Repornirea a eșuat.',
+  firmwareResultInstalled:
+    'Instalat în {slot} și selectat. Reporniți pentru a-l rula; {running} păstrează firmware-ul care rulează acum.',
+  firmwareResultRestarting:
+    'Instalat în {slot} și selectat. Boxa repornește acum cu el; {running} păstrează firmware-ul care rulează acum.',
+  firmwareResultUnsaved:
+    'Instalat în {slot} și selectat. Reporniți pentru a-l rula; {running} păstrează firmware-ul care rulează acum. Starea de recuperare nu a fost salvată.',
   coreInstallFailed: 'SoundTap Core nu a putut fi instalat.',
   upnpBrowseFailed: 'Acest server nu a putut fi citit.',
   upnpPlayFailed: 'Difuzorul a refuzat această piesă.',

@@ -285,6 +285,12 @@ const hu: Messages = {
   firmwareReboot: 'Újraindítás az új firmware-rel',
   firmwareRebooting: 'A hangszóró újraindul. A kapcsolat hamarosan helyreáll.',
   firmwareRebootFailed: 'Az újraindítás nem sikerült.',
+  firmwareResultInstalled:
+    'Telepítve ide: {slot}, és kiválasztva. Indítsa újra a futtatásához; a(z) {running} továbbra is a most futó firmware-t tartalmazza.',
+  firmwareResultRestarting:
+    'Telepítve ide: {slot}, és kiválasztva. A hangszóró most erre indul újra; a(z) {running} továbbra is a most futó firmware-t tartalmazza.',
+  firmwareResultUnsaved:
+    'Telepítve ide: {slot}, és kiválasztva. Indítsa újra a futtatásához; a(z) {running} továbbra is a most futó firmware-t tartalmazza. A helyreállítási állapot nem lett elmentve.',
   coreInstallFailed: 'A SoundTap Core telepítése nem sikerült.',
   upnpBrowseFailed: 'Ezt a szervert nem sikerült beolvasni.',
   upnpPlayFailed: 'A hangszóró elutasította ezt a számot.',

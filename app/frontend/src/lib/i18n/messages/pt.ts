@@ -285,6 +285,12 @@ const pt: Messages = {
   firmwareReboot: 'Reiniciar com o novo firmware',
   firmwareRebooting: 'O alto-falante está reiniciando. A conexão volta em breve.',
   firmwareRebootFailed: 'Falha ao reiniciar.',
+  firmwareResultInstalled:
+    'Instalado em {slot} e selecionado. Reinicie para usá-lo; {running} ainda contém o firmware em execução agora.',
+  firmwareResultRestarting:
+    'Instalado em {slot} e selecionado. O alto-falante reinicia nele agora; {running} ainda contém o firmware em execução agora.',
+  firmwareResultUnsaved:
+    'Instalado em {slot} e selecionado. Reinicie para usá-lo; {running} ainda contém o firmware em execução agora. O estado de recuperação não foi salvo.',
   coreInstallFailed: 'Não foi possível instalar o SoundTap Core.',
   upnpBrowseFailed: 'Não foi possível ler este servidor.',
   upnpPlayFailed: 'O alto-falante recusou esta faixa.',

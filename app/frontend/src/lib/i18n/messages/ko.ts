@@ -279,6 +279,12 @@ const ko: Messages = {
   firmwareReboot: '새 펌웨어로 재부팅',
   firmwareRebooting: '스피커가 다시 시작되는 중입니다. 곧 연결이 복구됩니다.',
   firmwareRebootFailed: '재부팅에 실패했습니다.',
+  firmwareResultInstalled:
+    '{slot}에 설치하고 선택했습니다. 실행하려면 다시 시작하세요. {running}에는 지금 실행 중인 펌웨어가 남아 있습니다.',
+  firmwareResultRestarting:
+    '{slot}에 설치하고 선택했습니다. 스피커가 지금 이 펌웨어로 다시 시작합니다. {running}에는 지금 실행 중인 펌웨어가 남아 있습니다.',
+  firmwareResultUnsaved:
+    '{slot}에 설치하고 선택했습니다. 실행하려면 다시 시작하세요. {running}에는 지금 실행 중인 펌웨어가 남아 있습니다. 복구 상태는 저장되지 않았습니다.',
   coreInstallFailed: 'SoundTap Core를 설치하지 못했습니다.',
   upnpBrowseFailed: '이 서버를 읽을 수 없습니다.',
   upnpPlayFailed: '스피커가 이 트랙을 거부했습니다.',

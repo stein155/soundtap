@@ -284,6 +284,12 @@ const pl: Messages = {
   firmwareReboot: 'Uruchom ponownie z nowym oprogramowaniem',
   firmwareRebooting: 'Głośnik uruchamia się ponownie. Połączenie wróci za chwilę.',
   firmwareRebootFailed: 'Ponowne uruchomienie nie powiodło się.',
+  firmwareResultInstalled:
+    'Zainstalowano w {slot} i wybrano. Uruchom ponownie, aby z niego korzystać; {running} nadal zawiera działające teraz oprogramowanie.',
+  firmwareResultRestarting:
+    'Zainstalowano w {slot} i wybrano. Głośnik uruchamia się teraz ponownie z tego oprogramowania; {running} nadal zawiera działające teraz oprogramowanie.',
+  firmwareResultUnsaved:
+    'Zainstalowano w {slot} i wybrano. Uruchom ponownie, aby z niego korzystać; {running} nadal zawiera działające teraz oprogramowanie. Nie zapisano stanu odzyskiwania.',
   coreInstallFailed: 'Nie udało się zainstalować SoundTap Core.',
   upnpBrowseFailed: 'Nie można odczytać tego serwera.',
   upnpPlayFailed: 'Głośnik odrzucił ten utwór.',

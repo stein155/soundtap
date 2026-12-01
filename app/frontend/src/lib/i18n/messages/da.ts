@@ -281,6 +281,12 @@ const da: Messages = {
   firmwareReboot: 'Genstart med den nye firmware',
   firmwareRebooting: 'Højttaleren genstarter. Forbindelsen kommer snart tilbage.',
   firmwareRebootFailed: 'Genstart mislykkedes.',
+  firmwareResultInstalled:
+    'Installeret i {slot} og valgt. Genstart for at køre den; {running} indeholder stadig den firmware, der kører nu.',
+  firmwareResultRestarting:
+    'Installeret i {slot} og valgt. Højttaleren genstarter nu i den; {running} indeholder stadig den firmware, der kører nu.',
+  firmwareResultUnsaved:
+    'Installeret i {slot} og valgt. Genstart for at køre den; {running} indeholder stadig den firmware, der kører nu. Gendannelsesstatus blev ikke gemt.',
   coreInstallFailed: 'SoundTap Core kunne ikke installeres.',
   upnpBrowseFailed: 'Kunne ikke læse denne server.',
   upnpPlayFailed: 'Højttaleren afviste dette nummer.',

@@ -262,6 +262,12 @@ const th: Messages = {
   firmwareReboot: 'รีบูตเข้าเฟิร์มแวร์ใหม่',
   firmwareRebooting: 'ลำโพงกำลังรีสตาร์ต การเชื่อมต่อจะกลับมาในไม่ช้า',
   firmwareRebootFailed: 'รีบูตไม่สำเร็จ',
+  firmwareResultInstalled:
+    'ติดตั้งลงใน {slot} และเลือกแล้ว รีบูตเพื่อใช้งาน ส่วน {running} ยังเก็บเฟิร์มแวร์ที่ทำงานอยู่ตอนนี้',
+  firmwareResultRestarting:
+    'ติดตั้งลงใน {slot} และเลือกแล้ว ลำโพงกำลังรีสตาร์ตเข้าสู่เฟิร์มแวร์นี้ ส่วน {running} ยังเก็บเฟิร์มแวร์ที่ทำงานอยู่ตอนนี้',
+  firmwareResultUnsaved:
+    'ติดตั้งลงใน {slot} และเลือกแล้ว รีบูตเพื่อใช้งาน ส่วน {running} ยังเก็บเฟิร์มแวร์ที่ทำงานอยู่ตอนนี้ ไม่ได้บันทึกสถานะการกู้คืน',
   coreInstallFailed: 'ไม่สามารถติดตั้ง SoundTap Core ได้',
   upnpBrowseFailed: 'อ่านเซิร์ฟเวอร์นี้ไม่ได้',
   upnpPlayFailed: 'ลำโพงปฏิเสธเพลงนี้',

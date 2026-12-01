@@ -260,6 +260,12 @@ const zhHant: Messages = {
   firmwareReboot: '重新啟動進入新韌體',
   firmwareRebooting: '揚聲器正在重新啟動。連線很快會恢復。',
   firmwareRebootFailed: '重新啟動失敗。',
+  firmwareResultInstalled:
+    '已安裝到 {slot} 並選取。重新啟動後執行；{running} 仍保留目前執行的韌體。',
+  firmwareResultRestarting:
+    '已安裝到 {slot} 並選取。喇叭現在重新啟動進入新韌體；{running} 仍保留目前執行的韌體。',
+  firmwareResultUnsaved:
+    '已安裝到 {slot} 並選取。重新啟動後執行；{running} 仍保留目前執行的韌體。復原狀態未儲存。',
   coreInstallFailed: '無法安裝 SoundTap Core。',
   upnpBrowseFailed: '無法讀取此伺服器。',
   upnpPlayFailed: '揚聲器拒絕了此曲目。',
