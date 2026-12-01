@@ -482,9 +482,9 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 			done := "Setup mode on"
 			if setupWillClose(wifiConf) {
 				done = "Setup mode off"
-			} else {
-				setupOpenedAt.Store(time.Now().UnixNano())
 			}
+
+			noteSetupChord(done == "Setup mode off")
 
 			frontPanel.Show(panelSetupShown, func() *screen.Frame { return panel.SayScreen(done) })
 

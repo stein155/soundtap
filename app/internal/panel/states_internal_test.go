@@ -689,6 +689,35 @@ func TestSetupChordSkipsNoConnection(t *testing.T) {
 	}
 }
 
+// Closing the setup AP goes to "Connecting…" at once: not "No connection", and not the setup page
+// the AP's marker still brings for a moment.
+func TestSetupChordLeavingSaysConnecting(t *testing.T) {
+	t.Parallel()
+
+	for _, link := range []hw.Link{hw.LinkDown, hw.LinkConnecting, hw.LinkSetupAP} {
+		state := bootAt(link)
+		state.setup, state.leaving, state.network = SetupSaid, true, "Homenet"
+
+		if _, _, key := bootOverlay(state); !strings.HasPrefix(key, "offlineConnecting…Homenet") {
+			t.Errorf("link %v leaving setup: key %q, want connecting", link, key)
+		}
+	}
+
+	state := bootAt(hw.LinkDown)
+	state.setup, state.leaving = time.Second, true
+
+	if frame, _, _ := bootOverlay(state); frame != nil {
+		t.Error("the panel covers Setup mode off")
+	}
+
+	state = bootAt(hw.LinkSetupAP)
+	state.setup, state.leaving = setupStale, true
+
+	if _, _, key := bootOverlay(state); key != "setup0" {
+		t.Errorf("an AP that is really up after the chord: key %q, want setup0", key)
+	}
+}
+
 // An amp fault shows over the network screens, not over an update, and goes when it clears.
 func TestAmpFaultShowsOnThePanel(t *testing.T) {
 	t.Parallel()
@@ -970,7 +999,8 @@ func noCorner() screen.Corner {
 func bootAt(link hw.Link) *bootState {
 	return &bootState{
 		booting: false, waiting: false, since: 0, mark: -1, held: 0, update: -1, netcard: -1, faulted: false,
-		link: link, network: "", uptime: func() (time.Duration, bool) { return 0, true }, quiet: false, setup: -1,
+		link: link, network: "", uptime: func() (time.Duration, bool) { return 0, true }, quiet: false,
+		setup: -1, leaving: false,
 	}
 }
 

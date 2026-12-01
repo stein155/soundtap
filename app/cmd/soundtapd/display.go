@@ -43,30 +43,40 @@ func startBootScreen(ctx context.Context, disp *display.Manager, wifiConf string
 			Faulted: func() bool { return ampFaulted() },
 			Network: networkName(wifiConf),
 			Quiet:   bootNetQuiet.Store,
-			Setup:   setupOpening,
+			Setup:   setupChord,
 		}, log.With("comp", "oled-boot"))
 	})
 }
 
-// setupOpenedAt is when the setup chord began opening the setup AP, in Unix nanoseconds; 0 for never.
+// setupChordAt is when the setup chord was used, in Unix nanoseconds; 0 for never. setupLeaving
+// says it closed the AP to go back to the saved network, not opened it.
 //
-//nolint:gochecknoglobals // process-wide state: the chord sets it, the boot screen reads it
-var setupOpenedAt atomic.Int64
+//nolint:gochecknoglobals // process-wide state: the chord sets them, the boot screen reads them
+var (
+	setupChordAt atomic.Int64
+	setupLeaving atomic.Bool
+)
 
-// setupOpening is how long ago the setup chord began opening the setup AP, or -1 once
-// panel.SetupOpening has passed or it never did.
-func setupOpening() time.Duration {
-	at := setupOpenedAt.Load()
+// noteSetupChord records the setup chord for the boot screen.
+func noteSetupChord(leaving bool) {
+	setupLeaving.Store(leaving)
+	setupChordAt.Store(time.Now().UnixNano())
+}
+
+// setupChord is how long ago the setup chord was used, or -1 once panel.SetupOpening has
+// passed or it never was.
+func setupChord() (time.Duration, bool) {
+	at := setupChordAt.Load()
 	if at == 0 {
-		return -1
+		return -1, false
 	}
 
 	since := time.Since(time.Unix(0, at))
 	if since > panel.SetupOpening {
-		return -1
+		return -1, false
 	}
 
-	return since
+	return since, setupLeaving.Load()
 }
 
 // networkName is the name of the network wifi.conf at path holds, for the panel's
