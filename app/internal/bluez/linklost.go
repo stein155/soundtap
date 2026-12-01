@@ -23,6 +23,15 @@ func (a *Agent) OnLinkLost(f func()) {
 	a.linkLost = f
 }
 
+// OnPaired sets what runs once a device has paired and been trusted in the window, so the
+// speaker can stay on Bluetooth for the new phone (owner decision, 2026-12-01).
+func (a *Agent) OnPaired(f func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.paired = f
+}
+
 // deviceDisconnected handles Device1.Disconnected(reason, message), BlueZ 5.68 and later.
 func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
 	if len(sig.Body) == 0 || sig.Body[0] != reasonTimeout {

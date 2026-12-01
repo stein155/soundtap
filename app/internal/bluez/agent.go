@@ -89,6 +89,7 @@ type Agent struct {
 	wantTrack func() bool // see OnTrack
 	setTrack  func(string, Track)
 	linkLost  func() // see OnLinkLost
+	paired    func() // see OnPaired
 }
 
 // New returns an agent for the system bus. name gives the speaker's name for the adapter's
@@ -97,7 +98,7 @@ func New(log *slog.Logger, name func() string) *Agent {
 	return &Agent{
 		log: log, now: time.Now, bus: sysbus.Address, name: name,
 		mu: sync.Mutex{}, conn: nil, until: time.Time{}, closing: false, alias: "",
-		wantTrack: nil, setTrack: nil, linkLost: nil,
+		wantTrack: nil, setTrack: nil, linkLost: nil, paired: nil,
 	}
 }
 
@@ -453,6 +454,14 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 	}
 	// Paired alone means no link key was stored: the device is forgotten on disconnect.
 	a.log.Info("bluetooth device paired and trusted", "device", sig.Path, "bonded", bonded)
+
+	a.mu.Lock()
+	onPaired := a.paired
+	a.mu.Unlock()
+
+	if onPaired != nil {
+		onPaired()
+	}
 }
 
 // agentMethods is org.bluez.Agent1 as BlueZ calls it, each answer from decide. A call with

@@ -258,10 +258,10 @@ func spotifyClaim(
 	ctx context.Context, speaker *speakerstate.Speaker, spot *spotify.Client, presets *presetLoad, log *slog.Logger,
 ) func(source string) bool {
 	return func(source string) bool {
-		// A phone never takes the speaker, as in stock: this only reports on a Bluetooth
-		// already selected. Closes the window after the user left it.
+		// A phone wakes the speaker and takes Bluetooth (owner decision, 2026-12-01), but only from standby
+		// or when nothing plays: never a source the user is playing.
 		if source == sourceBluetooth {
-			return speaker.StatusSnapshot().Source == sourceBluetooth
+			return speaker.MayClaimBluetooth()
 		}
 
 		if source != sourceSpotify {

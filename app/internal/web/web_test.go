@@ -1369,6 +1369,32 @@ func TestBluetoothClearEndsStream(t *testing.T) {
 	}
 }
 
+// A phone that has just paired takes the speaker out of standby and waits paused; one that
+// pairs while Bluetooth plays leaves it playing.
+func TestBluetoothPairedClaimsAndWaitsPaused(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _ := newServerSrv(t)
+	handler := srv.Handler()
+
+	var now speaker.NowPlaying
+
+	doLoopbackCT(t, handler, "POST", "/api/source", "application/json", `{"source":"BLUETOOTH","event":"paired"}`)
+	decodeBody(t, do(t, handler, "GET", "/api/now", ""), &now)
+
+	if now.Source != "BLUETOOTH" || now.PlayStatus != "PAUSE_STATE" {
+		t.Fatalf("after pairing = %+v, want BLUETOOTH paused", now)
+	}
+
+	doLoopbackCT(t, handler, "POST", "/api/source", "application/json", `{"source":"BLUETOOTH","event":"play"}`)
+	doLoopbackCT(t, handler, "POST", "/api/source", "application/json", `{"source":"BLUETOOTH","event":"paired"}`)
+	decodeBody(t, do(t, handler, "GET", "/api/now", ""), &now)
+
+	if now.PlayStatus != "PLAY_STATE" {
+		t.Fatalf("a second pairing paused the stream: %+v", now)
+	}
+}
+
 func TestSourceFlushWaitAcknowledgesOnlyAfterReaderAndDoesNotRepeatOnClaim(t *testing.T) {
 	t.Parallel()
 

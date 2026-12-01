@@ -346,6 +346,10 @@ func TestWindowPairTrustAndClose(t *testing.T) {
 	agent, clk, ctx := start(t, fake)
 	fake.takeSets()
 
+	paired := make(chan struct{}, 2)
+
+	agent.OnPaired(func() { paired <- struct{}{} })
+
 	err := agent.Pair(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -383,6 +387,13 @@ func TestWindowPairTrustAndClose(t *testing.T) {
 	waitFor(t, func() bool {
 		return slices.Contains(fake.takeSets(), "/org/bluez/hci0/dev_X Device1.Trusted=true")
 	})
+
+	select {
+	case <-paired:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a pairing in the window did not reach OnPaired")
+	}
+
 	clk.add(afterPair + time.Second)
 	agent.mu.Lock()
 	conn := agent.conn
@@ -403,8 +414,10 @@ func TestPairedOutsideTheWindowIsNotTrusted(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake(t)
-	start(t, fake)
+	agent, _, _ := start(t, fake)
 	fake.takeSets()
+
+	agent.OnPaired(func() { t.Error("a pairing outside the window reached OnPaired") })
 	fake.emit(adapterPath+"/dev_X", propsIface+".PropertiesChanged", deviceIface,
 		map[string]dbus.Variant{"Paired": dbus.MakeVariant(true)}, []string{})
 	time.Sleep(200 * time.Millisecond)

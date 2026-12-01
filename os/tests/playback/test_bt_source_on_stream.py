@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""bt.sh reports a streaming phone only while Bluetooth is the selected source, as stock does."""
+"""bt.sh reports a streaming phone, selected or not, and keeps its metadata and volume for the selected source."""
 import os
 import re
 import subprocess
@@ -15,10 +15,14 @@ BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
 BLOCK = re.search(r"^\t\tpcms=\$\(bluealsa-cli list-pcms.*?^\t\t\tstreaming=\$s\n.*?^\t\tfi\n", BT, re.DOTALL | re.MULTILINE)
 
 
-def passes(states: list[bool | None], *, selected: bool = True) -> list[str]:
+def passes(
+    states: list[bool | None], *, selected: bool = True, select_after: int | None = None, select_until: int | None = None,
+) -> list[str]:
     """Run one poll pass per entry of `states` and return the bt-source.sh calls made, in order.
 
-    In `states`, None = no phone, False = connected and idle, True = streaming.
+    In `states`, None = no phone, False = connected and idle, True = streaming. `selected` says
+    whether Bluetooth is the selected source at the start; before pass `select_after` it is not and
+    from there on it is, and from pass `select_until` on it no longer is.
     """
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
@@ -39,11 +43,13 @@ esac
         (root / "wget").chmod(0o755)
         block = BLOCK.group(0).replace("/opt/soundtap/bt-source.sh", f"{root}/bt-source.sh")
         env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "BT_SELECTED": str(root / "selected")}
-        if selected:
-            (root / "selected").touch()
-        script = "prev=0 streaming=0 meta= btvol=\n"
-        for st in states:
+        script = "prev=0 streaming=0 sel=0 meta= btvol=\n"
+        for i, st in enumerate(states):
             name = "none" if st is None else "streaming" if st else "idle"
+            on = selected if select_after is None else i >= select_after
+            if select_until is not None and i >= select_until:
+                on = False
+            script += f"rm -f {root}/selected\n" + (f"touch {root}/selected\n" if on else "")
             script += f"STATE={name}\nexport STATE\n{block}"
         subprocess.run(["sh", "-ec", script], check=True, env=env, capture_output=True)
         calls = root / "calls"
@@ -85,9 +91,21 @@ class SourceOnStream(unittest.TestCase):
         """bt.sh never turns the Bluetooth source off."""
         self.assertNotIn("bt-source.sh off", BT)
 
-    def test_a_phone_streaming_under_another_source_is_ignored(self) -> None:
-        """A phone that streams while another source is selected claims nothing."""
-        self.assertEqual(passes([False, True, True], selected=False), [])
+    def test_a_phone_streaming_under_another_source_asks_for_the_source(self) -> None:
+        """A stream under another source claims once; soundtapd decides whether it may."""
+        self.assertEqual(passes([False, True, True], selected=False), ["on"])
+
+    def test_selecting_bluetooth_by_hand_reports_a_stream_already_running(self) -> None:
+        """A phone streaming before Bluetooth was picked is reported again when it is."""
+        self.assertEqual(passes([True, True], selected=False, select_after=1), ["on", "on"])
+
+    def test_leaving_bluetooth_does_not_reclaim_a_stream_that_runs_on(self) -> None:
+        """A phone that streams on after the source was left claims nothing more."""
+        self.assertEqual(passes([True, True, True], select_until=2), ["on"])
+
+    def test_metadata_and_volume_wait_for_the_selection(self) -> None:
+        """The metadata and volume block runs for the selected source only."""
+        self.assertRegex(BT, r'if \[ "\$\{streaming\}" = 1 \] && \[ -e "\$\{BT_SELECTED\}" \]; then\n\t\t\tnow=')
 
     def test_connect_itself_never_posts_on(self) -> None:
         """A connect alone never turns the Bluetooth source on."""

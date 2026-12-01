@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -98,6 +99,7 @@ func wireBluetoothPair(ctx context.Context, speaker *speakerstate.Speaker, log *
 		agent.OnTrack(playingBluetooth, func(phone string, track bluez.Track) {
 			speaker.SetBluetoothTrack(phone, track.Title, track.Artist, track.Album)
 		})
+		agent.OnPaired(func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) })
 		agent.OnLinkLost(func() { recallLostPhone(ctx, speaker, log) })
 
 		btPair = func() {
@@ -138,4 +140,22 @@ func wireBluetoothPair(ctx context.Context, speaker *speakerstate.Speaker, log *
 	}
 
 	return btPair
+}
+
+// btSource is bt-source.sh, which tells soundtapd's /api/source what the phone does.
+const btSource = "/opt/soundtap/bt-source.sh"
+
+// btSourceTimeout bounds it: the script retries its post for a few seconds.
+const btSourceTimeout = 15 * time.Second
+
+// runBTSource runs bt-source.sh with verb. soundtapd decides whether Bluetooth may take
+// the amp, so a refused claim is no error here.
+func runBTSource(ctx context.Context, verb string, log *slog.Logger) {
+	cctx, cancel := context.WithTimeout(ctx, btSourceTimeout)
+	defer cancel()
+
+	err := exec.CommandContext(cctx, btSource, verb).Run()
+	if err != nil {
+		log.Warn("bluetooth source", "comp", "bt-pair", "verb", verb, "err", err)
+	}
 }

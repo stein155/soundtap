@@ -30,6 +30,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 ### Fixed
 
 - **A phone's volume slider and the speaker's volume follow each other over Bluetooth.** The Bluetooth stack in the image refused a phone's request to follow the speaker's volume, so the phone fell back to its own volume and the two acted as separate, stacked levels. The slider now moves the speaker, and the web app, keypad and other changes to the speaker's volume move the slider.
+- **A phone that pairs or starts streaming now wakes the speaker into Bluetooth.** After pairing a phone the speaker stayed in standby, and pressing play on the phone stayed silent until Bluetooth was picked by hand. A stream (or a pairing in the window) now selects Bluetooth from standby or when nothing plays, with the usual wake volume floor, and never takes over a source that is playing.
 
 ## [app-v0.1.0-alpha.11] - 2026-12-01
 

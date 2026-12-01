@@ -3,7 +3,8 @@
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 # Called by bt.sh around bluealsa: `on` when the phone starts streaming A2DP, `pause` when
-# it stops or disconnects. `off` releases the source.
+# it stops or disconnects. `paired` is soundtapd's: a phone just paired, so Bluetooth is
+# taken (from standby or when nothing plays) and waits paused. `off` releases the source.
 # Signals soundtapd via the SoundTap JSON API so the arbiter claims/releases the source.
 API="${API:-http://127.0.0.1:80}"
 
@@ -19,6 +20,7 @@ post() {
 case "${1:-}" in
 	# The play event takes the source out of a pause that the claim alone would leave.
 	on)  post '{"source":"BLUETOOTH"}' && post '{"source":"BLUETOOTH","event":"play"}' ;;
+	paired) post '{"source":"BLUETOOTH","event":"paired"}' ;;
 	pause) post '{"source":"BLUETOOTH","event":"pause"}' ;;
 	off) post '{"source":"BLUETOOTH","event":"stop"}' ;;
 	*) ;;

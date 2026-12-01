@@ -166,3 +166,17 @@ func (s *Speaker) OnPresetChange(fn func(slot int, preset *speaker.Preset) error
 	s.presetChange = fn
 	s.unlock()
 }
+
+// MayClaimBluetooth reports whether a phone may take the amp for Bluetooth: from standby,
+// when Bluetooth is already the source, or when nothing plays. A source that plays or
+// buffers is never taken over. The owner decided this on 2026-12-01.
+func (s *Speaker) MayClaimBluetooth() bool {
+	s.lock()
+	defer s.unlock()
+
+	if s.source == sourceStandby || s.source == sourceBT {
+		return true
+	}
+
+	return s.playStatus != statePlay && s.playStatus != stateBuffering
+}

@@ -21,8 +21,8 @@ const btSelectedMarker = "/run/soundtap/bt-selected"
 // btIdleLink is how long a phone stays connected after Bluetooth was left, as in stock.
 const btIdleLink = time.Minute
 
-// followBluetooth keeps stock's rule that only an explicit select makes Bluetooth play.
-// While it is selected the marker exists and bt.sh routes the phone to the amp. On leaving
+// followBluetooth keeps bt.sh in line with the selection. While Bluetooth is selected the
+// marker exists and bt.sh routes the phone to the amp. On leaving
 // it the phone is told to pause, and the link is dropped after idle unless Bluetooth is
 // selected again first.
 func followBluetooth(

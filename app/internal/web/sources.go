@@ -131,7 +131,8 @@ func (s *Server) setSource(w http.ResponseWriter, r *http.Request) {
 
 	var body struct {
 		Source string `json:"source"`
-		// "stop" => source released, "flush" => drop queued audio, "pause"/"play" => transport
+		// "stop" => source released, "flush" => drop queued audio, "pause"/"play" => transport,
+		// "paired" => a claim that waits paused for the phone to stream
 		Event string `json:"event"`
 	}
 
@@ -181,23 +182,37 @@ func (s *Server) setSource(w http.ResponseWriter, r *http.Request) {
 	// handoff runs for it. Its boundary already flushed synchronously; a second,
 	// asynchronous flush here would discard the new track's opening after the producer
 	// resumes.
-	np, err := s.backend.NowPlaying(ctx)
-	if err != nil || np.Source != body.Source {
-		s.snapshotRecent(ctx)
-
-		if s.sourceChanging != nil {
-			s.sourceChanging(body.Source)
-		}
-	}
-
-	if body.Source == standbySource {
-		_ = s.backend.EnterStandby(ctx)
-	} else {
-		_ = s.backend.SetSource(ctx, body.Source)
-	}
+	s.claim(ctx, body.Source, body.Event)
 
 	s.hub.nudge()
 	writeJSON(w, http.StatusOK, map[string]string{"source": body.Source})
+}
+
+// claim makes source own the amp: the recent-list snapshot and the hardware handoff when it
+// is a change, then the new source or standby.
+func (s *Server) claim(ctx context.Context, source, event string) {
+	np, err := s.backend.NowPlaying(ctx)
+	switched := err != nil || np.Source != source
+
+	if switched {
+		s.snapshotRecent(ctx)
+
+		if s.sourceChanging != nil {
+			s.sourceChanging(source)
+		}
+	}
+
+	if source == standbySource {
+		_ = s.backend.EnterStandby(ctx)
+	} else {
+		_ = s.backend.SetSource(ctx, source)
+	}
+
+	// A phone that has just paired holds the source paused until it streams; one that pairs
+	// while Bluetooth already plays leaves it playing.
+	if pb, ok := s.backend.(PauseRecorder); ok && switched && event == "paired" {
+		pb.SetPaused(source, true)
+	}
 }
 
 // sourceEvent handles what a running source reports about itself; false means the request
