@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
 func TestParseScanResults(t *testing.T) {
@@ -218,7 +220,7 @@ func fakeTools(t *testing.T, tools map[string]string) {
 
 	dir := t.TempDir()
 	for name, script := range tools {
-		err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755)
+		err := testexec.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755)
 		if err != nil {
 			t.Fatal(err)
 		}

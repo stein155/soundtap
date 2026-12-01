@@ -18,6 +18,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/supervise"
+	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
 func TestLibrespotNameIsSingleArgument(t *testing.T) {
@@ -175,7 +176,7 @@ func TestRunMediaDaemonsStartsNqptpOnlyForAirPlay2(t *testing.T) {
 
 	started := filepath.Join(dir, "started")
 
-	err := os.WriteFile(filepath.Join(dir, "nqptp"), []byte("#!/bin/sh\n: >"+started+"\nexec sleep 30\n"), 0o755)
+	err := testexec.WriteFile(filepath.Join(dir, "nqptp"), []byte("#!/bin/sh\n: >"+started+"\nexec sleep 30\n"), 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}

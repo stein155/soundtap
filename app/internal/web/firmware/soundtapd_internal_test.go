@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
 // appFixture is an app update wired to this test binary: the Handler, its update, the
@@ -63,7 +64,7 @@ func soundtapdServer(t *testing.T) appFixture {
 
 	run := filepath.Join(t.TempDir(), "run")
 	for _, path := range []string{base, run} {
-		err := os.WriteFile(path, bin, 0o755)
+		err := testexec.WriteFile(path, bin, 0o755)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -275,7 +276,7 @@ func TestSoundTapdNeedsRefusesWhatItCannotRead(t *testing.T) {
 		t.Run(name, func(t *testing.T) { //nolint:paralleltest // it runs the script it wrote (ETXTBSY)
 			path := filepath.Join(t.TempDir(), "app")
 
-			err := os.WriteFile(path, []byte("#!/bin/sh\n"+tcase.script+"\n"), 0o755)
+			err := testexec.WriteFile(path, []byte("#!/bin/sh\n"+tcase.script+"\n"), 0o755)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -297,7 +298,7 @@ func TestSoundTapdFailedStoreKeepsTheStoredApp(t *testing.T) {
 
 	upload := filepath.Join(t.TempDir(), "upload")
 
-	err := os.WriteFile(upload, app.bin, 0o755)
+	err := testexec.WriteFile(upload, app.bin, 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +417,7 @@ func TestSelfUpdateInstallsUnderTheManagersLock(t *testing.T) {
 	}
 	defer manager.Unlock()
 
-	err := os.WriteFile(app.handler.StagingPath(), app.bin, 0o755)
+	err := testexec.WriteFile(app.handler.StagingPath(), app.bin, 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
 func TestLANWatchCyclesOnlyWhenTheLinkIsMissing(t *testing.T) {
@@ -145,7 +147,7 @@ func TestUdhcpcPidOnlyNamesARunningUdhcpc(t *testing.T) {
 		t.Skip("no /bin/sleep")
 	}
 
-	err = os.WriteFile(bin, sleep, 0o755)
+	err = testexec.WriteFile(bin, sleep, 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +403,7 @@ func TestRadioCheckJudgesTheRadioNotTheGateway(t *testing.T) {
 func TestLANWatchGivesUpOnAHungIP(t *testing.T) {
 	dir := t.TempDir()
 
-	err := os.WriteFile(filepath.Join(dir, "ip"), []byte("#!/bin/sh\nexec /bin/sleep 600\n"), 0o700)
+	err := testexec.WriteFile(filepath.Join(dir, "ip"), []byte("#!/bin/sh\nexec /bin/sleep 600\n"), 0o700)
 	if err != nil {
 		t.Fatal(err)
 	}

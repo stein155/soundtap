@@ -22,6 +22,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
 func TestOpenAudioSinkModes(t *testing.T) {
@@ -39,7 +40,7 @@ func TestOpenAudioSinkModes(t *testing.T) {
 
 	dir := t.TempDir()
 
-	err = os.WriteFile(filepath.Join(dir, "aplay"), []byte("#!/bin/sh\ncat >/dev/null\n"), 0o755)
+	err = testexec.WriteFile(filepath.Join(dir, "aplay"), []byte("#!/bin/sh\ncat >/dev/null\n"), 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestWLAFirmwareSinkUsesS32(t *testing.T) {
 
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$ARGS\"\ncat >/dev/null\n"
 
-	err := os.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
+	err := testexec.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestST10FirmwareSinkKeepsPlughw(t *testing.T) {
 
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$ARGS\"\ncat >/dev/null\n"
 
-	err := os.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
+	err := testexec.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +157,7 @@ func TestST20FirmwareSinkOpensTheCardRate(t *testing.T) {
 
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$ARGS\"\ncat >/dev/null\n"
 
-	err := os.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
+	err := testexec.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}

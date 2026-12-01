@@ -12,11 +12,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/counters"
+	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
 var errExit1 = errors.New("exit status 1")
@@ -383,10 +383,7 @@ func uniqueName(base string) string { return base + "-" + rand.Text() }
 func writeBin(t *testing.T, path string, content []byte) {
 	t.Helper()
 
-	syscall.ForkLock.RLock()
-	defer syscall.ForkLock.RUnlock()
-
-	err := os.WriteFile(path, content, 0o755)
+	err := testexec.WriteFile(path, content, 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}

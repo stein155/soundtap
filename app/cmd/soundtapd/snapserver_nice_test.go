@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
 // snapserver runs below the Mixer and aplay (a pop on an ST20 multiroom leader, 2026-11-24).
@@ -77,7 +79,7 @@ func TestLibrespotRunsNicedWithPrivateUmask(t *testing.T) {
 	dir := t.TempDir()
 	stub := "#!/bin/sh\nps -o nice= -p $$\numask\nprintf '%s\\n' \"$@\"\n"
 
-	err = os.WriteFile(filepath.Join(dir, "librespot"), []byte(stub), 0o700)
+	err = testexec.WriteFile(filepath.Join(dir, "librespot"), []byte(stub), 0o700)
 	if err != nil {
 		t.Fatal(err)
 	}
