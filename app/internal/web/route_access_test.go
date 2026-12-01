@@ -26,7 +26,7 @@ const (
 
 func routeAccess() map[string]string {
 	return map[string]string{
-		"GET /": open,
+		"GET /": open, "GET /manifest.webmanifest": open,
 
 		// Reading state. Nothing here returns a password: /api/backup leaves them out, and
 		// /api/wifi/saved lists names only.

@@ -8,7 +8,8 @@
       "POST /api/position",
       "POST /api/bluetooth/connected",
       "GET /api/speaker/audio/{name}",
-      "GET /"
+      "GET /",
+      "GET /manifest.webmanifest"
     ]
   },
   "info": {

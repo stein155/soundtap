@@ -1481,3 +1481,32 @@ func TestOversizeBodyIs413(t *testing.T) {
 		}
 	}
 }
+
+// Each speaker's manifest carries its own name, so two speakers installed from the same
+// browser do not both end up labelled "SoundTap".
+func TestManifestNamesTheSpeaker(t *testing.T) {
+	t.Parallel()
+
+	h, spk := newServer(t)
+	_ = spk.SetName(context.Background(), "Keuken")
+
+	rec := do(t, h, http.MethodGet, "/manifest.webmanifest", "")
+
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/manifest+json" {
+		t.Fatalf("manifest: %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	var doc map[string]any
+
+	err := json.Unmarshal(rec.Body.Bytes(), &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	icons, _ := doc["icons"].([]any)
+
+	named := doc["name"] == "Keuken · SoundTap" && doc["short_name"] == "Keuken"
+	if !named || doc["display"] != "standalone" || len(icons) < 2 {
+		t.Fatalf("manifest = %v", doc)
+	}
+}

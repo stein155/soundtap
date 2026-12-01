@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Added
+
+- The web app manifest carries the speaker's own name, so speakers added to a home screen or dock side by side are told apart ("Keuken", not "SoundTap" on each).
+
 ### Changed
 
 - Recorded SoundTouch 10 hardware checks on alpha.9 and a development build of main.

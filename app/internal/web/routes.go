@@ -132,6 +132,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("POST /api/upnp/modes", s.upnpSetModes)
 	// Everything else is the embedded single-page UI. More specific /api/...
 	// patterns above win; this serves index.html, assets and icons.
+	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
 	mux.HandleFunc("GET /", s.serveUI)
 	s.routes = mux.patterns
 	guarded := s.Guard(s.replays.replay(s.onDevice(jsonRouterErrors(mux))))
