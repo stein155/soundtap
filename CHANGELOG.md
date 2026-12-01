@@ -41,6 +41,8 @@ The tenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
   it is installing, not uploading again.
 - The prompt to hold a button on the speaker follows the speaker: it says the press is confirmed
   as soon as the speaker has seen it, and to try again when the time ran out.
+- A speaker that is on its network when the router goes away opens its setup network after about
+  a minute without a link and a failed rejoin, instead of searching for the router for ever.
 - Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
 - `GET /api/health` on a production image reports a hash of the loaded firewall ruleset
   and the LAN subnets it answers, so the filter can be checked without a shell.

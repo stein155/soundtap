@@ -102,6 +102,9 @@ When the network was not found or gave no address, the first ten retries come ev
 a router coming back from a power cut then costs about a minute, not up to five. A wrong password
 keeps the 5 minutes, since it needs the AP and trying sooner does not help.
 
+A speaker already joined whose link then stays down for a minute starts over the same way: a
+new join, and the setup AP when that fails too.
+
 Before the setup AP opens after a failed join, the manager tries what else is saved:
 
 - **The last network that worked** (`wifi.conf.good`) takes wifi.conf's place when it is

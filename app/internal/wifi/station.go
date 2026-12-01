@@ -599,7 +599,7 @@ func (m *Manager) waitJoin(ctx context.Context, sess *session, saved *network) j
 			m.log.Info("wpa_state", "state", state, "after_s", secs(poll), "scan_results", found)
 		}
 
-		if res.assoc < 0 && state == "COMPLETED" {
+		if res.assoc < 0 && state == stateCompleted {
 			res.assoc = secs(poll)
 			m.log.Info("associated", "after_s", res.assoc)
 		}
@@ -633,7 +633,7 @@ func joinFailure(ctx context.Context, sess *session, seen []string, ssid string)
 		return slices.ContainsFunc(seen, func(st string) bool { return slices.Contains(states, st) })
 	}
 	switch {
-	case has("COMPLETED"):
+	case has(stateCompleted):
 		return noAddress
 	case sess.wrongKey || has("4WAY_HANDSHAKE", "GROUP_HANDSHAKE"):
 		return "wrong_password"
@@ -897,10 +897,12 @@ func (m *Manager) rememberJoined(ctx context.Context, sess *session, confPath st
 // watch supervises a station until ctx ends or wpa_supplicant is gone: it renews the lease
 // on a network change and, for a station still waiting (no AP mode), runs onAddress once the
 // address comes; nil for a station that is joined. It reports whether wpa_supplicant went
-// away, so the caller brings it up again. That follows the supplicant's own end, never an
-// unanswered gateway.
+// away, or a joined station has had no link for Timing.ShortPause (linkLost), so the caller
+// starts over. That follows the supplicant's own end or the lost link, never an unanswered
+// gateway.
 func (m *Manager) watch(ctx context.Context, sess *session, onAddress func()) bool {
 	misses := 0
+	downSince := time.Time{}
 
 	for look := 1; ; look++ {
 		if !m.events(ctx, sess, m.cfg.Timing.Watch) {
@@ -933,11 +935,43 @@ func (m *Manager) watch(ctx context.Context, sess *session, onAddress func()) bo
 			return ctx.Err() == nil
 		}
 
+		if onAddress == nil && m.linkLost(ctx, sess, &downSince) {
+			return ctx.Err() == nil
+		}
+
 		if onAddress != nil && m.cfg.Sys.HasIPv4(m.cfg.STA) {
 			onAddress()
 
 			onAddress = nil
 		}
+	}
+}
+
+const stateCompleted = "COMPLETED"
+
+// linkLost reports a joined station that has been without a link for Timing.ShortPause:
+// wpa_supplicant alone would scan for a vanished network for ever and the setup AP never open.
+// downSince is when the link went, zero while it is up.
+func (m *Manager) linkLost(ctx context.Context, sess *session, downSince *time.Time) bool {
+	st, err := sess.status(ctx)
+
+	switch {
+	case err != nil:
+		return false
+	case st["wpa_state"] == stateCompleted:
+		*downSince = time.Time{}
+
+		return false
+	case downSince.IsZero():
+		*downSince = time.Now()
+
+		return false
+	case time.Since(*downSince) < m.cfg.Timing.ShortPause:
+		return false
+	default:
+		m.log.Warn("wifi link lost; starting over", "after", time.Since(*downSince).Round(time.Second))
+
+		return true
 	}
 }
 

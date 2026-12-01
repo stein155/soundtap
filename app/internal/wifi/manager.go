@@ -379,7 +379,7 @@ func (m *Manager) adoptStation(ctx context.Context) (adoption, bool) {
 	}
 
 	status, err := sess.status(ctx)
-	if err != nil || status["wpa_state"] != "COMPLETED" {
+	if err != nil || status["wpa_state"] != stateCompleted {
 		sess.close()
 
 		return adoptNone, false
