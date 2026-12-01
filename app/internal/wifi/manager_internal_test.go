@@ -1246,6 +1246,26 @@ func TestJoinedSpeakerOpensTheSetupAPWhenTheNetworkGoes(t *testing.T) {
 	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
 }
 
+// A joined speaker whose link stays up but whose DHCP server stops answering (the router back
+// from a power cut before its DHCP is) is not left addressless: after Timing.Join it starts over,
+// and with no other network to join the setup AP opens.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestJoinedSpeakerThatLosesItsAddressOpensTheSetupAP(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+
+	bench.sys.mu.Lock()
+	bench.sys.noIP = true
+	bench.sys.mu.Unlock()
+
+	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
+}
+
 // A wpa_supplicant that dies after the join is brought up again and joins again.
 //
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own

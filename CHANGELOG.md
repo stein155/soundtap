@@ -25,6 +25,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   quick switches one after another no longer overlap. Bluetooth now reads the selected source
   from soundtapd itself rather than from a marker of its own (ADR 0138), so this app needs a
   SoundTap Core of the same release or newer (Core level 2).
+- A speaker that is joined but has lost its address (the router's DHCP server stopped answering after a power cut) starts over after 90 seconds, joining another saved network or opening its setup network, instead of staying without an address.
 
 ### Changed
 

@@ -862,7 +862,7 @@ func (m *Manager) rememberJoined(ctx context.Context, sess *session, confPath st
 // gateway.
 func (m *Manager) watch(ctx context.Context, sess *session, onAddress func()) bool {
 	misses := 0
-	downSince := time.Time{}
+	downSince, noAddrSince := time.Time{}, time.Time{}
 
 	for look := 1; ; look++ {
 		if !m.events(ctx, sess, m.cfg.Timing.Watch) {
@@ -895,7 +895,7 @@ func (m *Manager) watch(ctx context.Context, sess *session, onAddress func()) bo
 			return ctx.Err() == nil
 		}
 
-		if onAddress == nil && m.linkLost(ctx, sess, &downSince) {
+		if onAddress == nil && m.stationGone(ctx, sess, &downSince, &noAddrSince) {
 			return ctx.Err() == nil
 		}
 
@@ -930,6 +930,34 @@ func (m *Manager) linkLost(ctx context.Context, sess *session, downSince *time.T
 		return false
 	default:
 		m.log.Warn("wifi link lost; starting over", "after", time.Since(*downSince).Round(time.Second))
+
+		return true
+	}
+}
+
+// stationGone reports a joined station that lost its link (linkLost) or its address (addressLost).
+func (m *Manager) stationGone(ctx context.Context, sess *session, down, noAddr *time.Time) bool {
+	return m.linkLost(ctx, sess, down) || m.addressLost(noAddr)
+}
+
+// addressLost reports a joined station that has held no IPv4 address for Timing.Join while
+// wpa_supplicant says the link is up: the router's DHCP server stopped answering after a
+// power cut, or udhcpc died. Starting over gives it a join with its own window, and then the
+// other saved networks or the setup AP. since is when the address went, zero while it is there.
+func (m *Manager) addressLost(since *time.Time) bool {
+	switch {
+	case m.cfg.Sys.HasIPv4(m.cfg.STA):
+		*since = time.Time{}
+
+		return false
+	case since.IsZero():
+		*since = time.Now()
+
+		return false
+	case time.Since(*since) < m.cfg.Timing.Join:
+		return false
+	default:
+		m.log.Warn("wifi has no address; starting over", "after", time.Since(*since).Round(time.Second))
 
 		return true
 	}
