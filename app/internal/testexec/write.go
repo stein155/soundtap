@@ -5,6 +5,7 @@
 package testexec
 
 import (
+	"fmt"
 	"os"
 	"syscall"
 )
@@ -15,5 +16,10 @@ func WriteFile(path string, content []byte, mode os.FileMode) error {
 	syscall.ForkLock.RLock()
 	defer syscall.ForkLock.RUnlock()
 
-	return os.WriteFile(path, content, mode)
+	err := os.WriteFile(path, content, mode)
+	if err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+
+	return nil
 }

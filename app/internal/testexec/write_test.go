@@ -19,6 +19,7 @@ import (
 //nolint:paralleltest // it observes the process-wide fork lock.
 func TestWriteFileBlocksForkUntilWriteCloses(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "fifo")
+
 	err := syscall.Mkfifo(path, 0o600)
 	if err != nil {
 		t.Fatal(err)

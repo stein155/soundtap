@@ -180,7 +180,7 @@ func TestBCOWifiModeDoesNotSetSCMWifi(t *testing.T) {
 func TestScanWifiInSetupModeAnswersFromTheCache(t *testing.T) {
 	dir := t.TempDir()
 	for _, tool := range []string{"iw"} {
-		err := os.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
+		err := testexec.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
 		if err != nil {
 			t.Fatal(err)
 		}
