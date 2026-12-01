@@ -174,6 +174,9 @@ func airplayProgress(payload string) (int, int, bool) {
 // airplayBundle is the track a metadata bundle names, published at its end.
 type airplayBundle struct {
 	title, artist, album string
+	// rateControl: the sender pauses and resumes with `paus` and `pres` (AirPlay 2), so
+	// a flush is a seek, not a pause.
+	rateControl bool
 }
 
 // parseAirplayMeta streams <item> elements and calls SetTrackMeta once per bundle.
@@ -210,19 +213,21 @@ func airplaySessionItem(
 	ctx context.Context, speaker *speakerstate.Speaker, code string, item mdItem, bundle *airplayBundle,
 	log *slog.Logger,
 ) bool {
+	log.Debug("airplay session item", "code", code)
+
 	switch code {
+	case "pbeg", "pend": // a session boundary: the next sender may pause the classic way
+		bundle.rateControl = false
 	case "mdst": // metadata bundle start — reset
-		*bundle = airplayBundle{title: "", artist: "", album: ""}
+		bundle.title, bundle.artist, bundle.album = "", "", ""
 	case "mden": // metadata bundle end — publish
 		if bundle.title != "" || bundle.artist != "" {
 			_ = speaker.SetTrackMeta(ctx, sourceAirPlay, bundle.title, bundle.artist, "")
 			speaker.SetAlbum(sourceAirPlay, bundle.album)
 			log.Info("airplay meta", "title", bundle.title, "artist", bundle.artist)
 		}
-	case "pfls", "paus": // the sender paused; a skip or seek flushes too, and resumes at once
-		speaker.SetPaused(sourceAirPlay, true)
-	case "prsm", "pres", "pffr": // audio is flowing again
-		speaker.SetPaused(sourceAirPlay, false)
+	case "pfls", "paus", "prsm", "pres", "pffr":
+		airplayPauseItem(speaker, code, bundle)
 	case "daid", "acre": // the sender's remote control, for the speaker's keys
 		airplayRemote.note(code, itemPayload(item))
 	case "prgr": // where the track is, on a start, a resume and a seek
@@ -236,6 +241,27 @@ func airplaySessionItem(
 	}
 
 	return true
+}
+
+// airplayPauseItem follows the sender's pause and resume. A flush pauses too (classic
+// AirPlay), but not once the session has used paus or pres: a flush is then a seek.
+func airplayPauseItem(speaker *speakerstate.Speaker, code string, bundle *airplayBundle) {
+	switch code {
+	case "paus":
+		bundle.rateControl = true
+
+		speaker.SetPaused(sourceAirPlay, true)
+	case "pfls":
+		if !bundle.rateControl {
+			speaker.SetPaused(sourceAirPlay, true)
+		}
+	case "pres":
+		bundle.rateControl = true
+
+		speaker.SetPaused(sourceAirPlay, false)
+	default: // prsm, pffr: audio is flowing again
+		speaker.SetPaused(sourceAirPlay, false)
+	}
 }
 
 // airplayVolumeItem applies the sender's volume slider; false when the speaker refused it.

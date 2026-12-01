@@ -50,6 +50,7 @@ The tenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
 - Prevented intermittent text-file-busy errors in tests that launch executable fixtures.
 - The upload idle timeout test no longer depends on short scheduling intervals.
 - Avoided an intermittent failure in the anchor process test under the race detector.
+- AirPlay 2: after a pause and a play from the sender, the speaker shows playing again instead of staying paused.
 - Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
 - `GET /api/health` on a production image reports a hash of the loaded firewall ruleset
   and the LAN subnets it answers, so the filter can be checked without a shell.

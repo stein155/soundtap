@@ -190,6 +190,46 @@ func TestParseAirplayMetaFollowsSenderPause(t *testing.T) {
 	}
 }
 
+// A flush after `pres` is a seek, not a pause: nothing follows it to lift a pause.
+//
+//nolint:paralleltest // shares package-wide state with the other AirPlay metadata tests: airplayRemote
+func TestParseAirplayMetaResumeThenFlushPlays(t *testing.T) {
+	ctx := context.Background()
+	speaker := speakerstate.New()
+
+	err := speaker.SetSource(ctx, "AIRPLAY")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stream := ssncItem("paus") + ssncItem("pres") + ssncItem("pfls")
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+
+	if got := speaker.StatusSnapshot().PlayStatus; got != "PLAY_STATE" {
+		t.Errorf("after paus, pres, pfls: %s, want PLAY_STATE", got)
+	}
+}
+
+// rateControl is per session: after an AirPlay 2 session ends, a classic sender's flush pauses.
+//
+//nolint:paralleltest // shares package-wide state with the other AirPlay metadata tests: airplayRemote
+func TestParseAirplayMetaFlushPausesInNextSession(t *testing.T) {
+	ctx := context.Background()
+	speaker := speakerstate.New()
+
+	err := speaker.SetSource(ctx, "AIRPLAY")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stream := ssncItem("paus") + ssncItem("pres") + ssncItem("pend") + ssncItem("pbeg") + ssncItem("pfls")
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+
+	if got := speaker.StatusSnapshot().PlayStatus; got != statusPaused {
+		t.Errorf("flush in a new session: %s, want %s", got, statusPaused)
+	}
+}
+
 func TestAirplayProgress(t *testing.T) {
 	t.Parallel()
 
