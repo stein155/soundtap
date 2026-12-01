@@ -68,6 +68,7 @@ ignore = [
 "tools/ci/license_hashes.py" = ["T201"]
 # S310: downloads the https "resolved" URL that package-lock.json records for each package.
 "tools/ci/npm_licenses.py" = ["S310"]
+"tools/ci/python_tests.py" = ["S603", "T201"]
 "tools/ci/shell_scripts.py" = ["S603", "S607"]
 "tools/recovery/rom-usb-restore.py" = ["S603", "T201"]
 "tools/release/changelog.py" = ["S603", "S607", "T201"]
