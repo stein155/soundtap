@@ -357,10 +357,12 @@ sequenceDiagram
   participant Src as Source daemon
   participant Bus as source bus FIFO
   participant Mix as Mixer (20 ms blocks)
+  participant Sw as Source switch
   participant Arb as Arbiter
   participant DAC as DAC + amp
-  Src->>Arb: claim (source starts)
-  Arb->>Src: preempt previous owner
+  Src->>Sw: claim (source starts)
+  Sw->>Src: stop previous owner's writer, wait for a quiet bus (ADR 0138)
+  Sw->>Arb: source changes
   Arb->>DAC: power amp if needed, keep muted during settling
   loop every 20 ms
     Src->>Bus: PCM S16LE 48 kHz

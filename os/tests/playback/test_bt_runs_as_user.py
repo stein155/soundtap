@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[3]
 BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
 STACK = re.search(r"^BLUEALSA_USER=.*?^start_bt_stack\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
 APLAY = re.search(r"^follow_selection\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
+SELECTED = re.search(r"^bt_selected\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
 
 
 def run(body: str, *, user_exists: bool = True) -> tuple[list[str], str]:
@@ -33,14 +34,14 @@ def run(body: str, *, user_exists: bool = True) -> tuple[list[str], str]:
         id_stub = stubs / "id"
         id_stub.write_text(f'#!/bin/sh\necho "id $*" >>"{calls}"\nexit {0 if user_exists else 1}\n')
         id_stub.chmod(id_stub.stat().st_mode | stat.S_IXUSR)
-        if STACK is None or APLAY is None:
+        if STACK is None or APLAY is None or SELECTED is None:
             msg = "bt.sh no longer has start_bt_stack or follow_selection as this test reads them"
             raise AssertionError(msg)
         script = (
             f'LOG="{log}"; log() {{ echo "$*" >>"{log}"; }}\n'
             f'BLUETOOTHD="{stubs}/bluetoothd"; BT_OUT="{log}"\n'
-            f'BT_SELECTED="{tmp}/selected"; BT_ROUTED="{tmp}/routed"; APLAY_PID=\n'
-            + STACK.group(0) + APLAY.group(0) + body + "\nwait\n"
+            f'SELECTED_SOURCE="{tmp}/selected"; BT_ROUTED="{tmp}/routed"; APLAY_PID=\n'
+            + SELECTED.group(0) + STACK.group(0) + APLAY.group(0) + body + "\nwait\n"
         )
         env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"}
         subprocess.run(["sh", "-ec", script], env=env, cwd=tmp, check=True, capture_output=True, text=True)
@@ -60,14 +61,14 @@ class BluealsaUser(unittest.TestCase):
 
     def test_aplay_starts_as_its_user_without_a_mixer(self) -> None:
         """While Bluetooth is selected the bridge runs as bluealsa, with --volume=none (ADR 0012)."""
-        calls, _ = run(': >"$BT_SELECTED"; follow_selection')
+        calls, _ = run('echo BLUETOOTH >"$SELECTED_SOURCE"; follow_selection')
         self.assertEqual(
             [c for c in calls if "aplay" in c],
             ["setuidgid bluealsa bluealsa-aplay --single-audio --volume=none 00:00:00:00:00:00"])
 
     def test_a_missing_user_starts_nothing_as_root(self) -> None:
         """Without the user neither daemon starts, and the log says why."""
-        calls, log = run('start_bt_stack; : >"$BT_SELECTED"; follow_selection', user_exists=False)
+        calls, log = run('start_bt_stack; echo BLUETOOTH >"$SELECTED_SOURCE"; follow_selection', user_exists=False)
         self.assertFalse([c for c in calls if c.startswith(("setuidgid", "bluealsa"))])
         self.assertIn("no user bluealsa; bluealsa not started", log)
         self.assertIn("no user bluealsa; bluealsa-aplay not started", log)

@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package main
+
+import (
+	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/supervise"
+)
+
+// selectedSourceFile holds the selected source, one line. soundtapd's source switch is its
+// only writer; scripts read it (bt.sh) instead of keeping markers of their own (ADR 0138).
+const selectedSourceFile = "/run/soundtap/selected-source"
+
+// selectedSourceMode lets the scripts that read the selected source, as other users, read it.
+const selectedSourceMode = 0o644
+
+// switchBusMax bounds how long a handoff waits for the bus to go quiet once the previous
+// source's writer was stopped.
+const switchBusMax = time.Second
+
+// sourceSwitch is the one place a source change goes through (ADR 0138): it stops the
+// previous source's writer, waits until nothing writes the bus, and only then lets the next
+// source start. It is also the only writer of the selected source scripts read.
+type sourceSwitch struct {
+	mu        sync.Mutex
+	processes *supervise.Processes
+	busQuiet  func()              // waits, bounded, until nothing writes the bus; nil without a Mixer
+	publish   func(source string) // tells the scripts the selected source; nil off the speaker
+	handedTo  string              // the source the bus was last handed to
+}
+
+// switcher is soundtapd's source switch, over the receivers' stop hooks.
+//
+//nolint:gochecknoglobals // process-wide state: one bus, one switch, as receivers
+var switcher = &sourceSwitch{mu: sync.Mutex{}, processes: receivers, busQuiet: nil, publish: nil, handedTo: ""}
+
+// Handoff hands the bus from previous to next and returns once next may write it. One
+// handoff runs at a time, so a rapid second switch waits for the first to be over. The
+// same change reaches it twice, from the claim and from the player loop or follow once
+// the state changed; only the first stops anything, so the second cannot wait out the new
+// source's own audio.
+func (s *sourceSwitch) Handoff(previous, next string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if next == s.handedTo {
+		return
+	}
+
+	s.handedTo = next
+	// First: a script woken by the preempt (bt.sh) reads it to see it must stop.
+	if s.publish != nil {
+		s.publish(next)
+	}
+
+	if previous == next {
+		return
+	}
+
+	s.processes.Preempt(previous, next)
+
+	if s.busQuiet != nil && !idleSource(previous) {
+		s.busQuiet()
+	}
+}
+
+// wire sets how the switch waits for the bus and publishes the source. Call it before
+// anything hands off.
+func (s *sourceSwitch) wire(busQuiet func(), publish func(string)) {
+	s.mu.Lock()
+	s.busQuiet, s.publish = busQuiet, publish
+	s.mu.Unlock()
+}
+
+// follow hands off every source change the speaker's state shows, which covers the
+// changes no claim announced (a preset, a key, a release to standby). At the start it only
+// publishes the source as it is.
+func (s *sourceSwitch) follow(ctx context.Context, speaker *speakerstate.Speaker) {
+	last := speaker.StatusSnapshot().Source
+
+	s.mu.Lock()
+	s.handedTo = last
+
+	if s.publish != nil {
+		s.publish(last)
+	}
+	s.mu.Unlock()
+
+	for {
+		changed := speaker.Changed()
+
+		if now := speaker.StatusSnapshot().Source; now != last {
+			s.Handoff(last, now)
+			last = now
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-changed:
+		}
+	}
+}
+
+// writeSelectedSource replaces path with source, whole: a script never reads half of it.
+func writeSelectedSource(path, source string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".selected-source-")
+	if err != nil {
+		return err //nolint:wrapcheck // the caller logs it with the path
+	}
+
+	_, err = tmp.WriteString(source + "\n")
+	if err == nil {
+		err = tmp.Chmod(selectedSourceMode)
+	}
+
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+
+	return err //nolint:wrapcheck // the caller logs it with the path
+}
+
+// wireSourceSwitch sets the switch up for this speaker and starts following its source.
+// health is the Mixer's, nil without one; the selected source is published on the speaker
+// only, where bt.sh reads it, and every change wakes bt.sh.
+func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, health audioHealth, log *slog.Logger) {
+	var busQuiet func()
+	if health != nil {
+		busQuiet = func() { waitBusQuiet(health, spotifyDrainQuiet, switchBusMax) }
+	}
+
+	var publish func(string)
+	if onFirmware() {
+		publish = func(source string) {
+			err := writeSelectedSource(selectedSourceFile, source)
+			if err != nil {
+				log.Warn("selected source", "path", selectedSourceFile, "err", err)
+			}
+
+			wakeBluetooth(btWakeFIFO)
+		}
+	}
+
+	switcher.wire(busQuiet, publish)
+	goSafe("sourceSwitch", func() { switcher.follow(ctx, speaker) })
+}

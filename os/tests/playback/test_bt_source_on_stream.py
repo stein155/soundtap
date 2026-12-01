@@ -12,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
 # The transition block of the poll loop: from listing the PCMs to the streaming edge.
+# How the loop reads the selected source soundtapd publishes.
+SELECTED = re.search(r"^bt_selected\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
 BLOCK = re.search(r"^\t\tpcms=\$\(bluealsa-cli list-pcms.*?^\t\t\tstreaming=\$s\n.*?^\t\tfi\n", BT, re.DOTALL | re.MULTILINE)
 
 
@@ -42,14 +44,14 @@ esac
         (root / "wget").write_text("#!/bin/sh\nexit 0\n")
         (root / "wget").chmod(0o755)
         block = BLOCK.group(0).replace("/opt/soundtap/bt-source.sh", f"{root}/bt-source.sh")
-        env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "BT_SELECTED": str(root / "selected")}
-        script = "prev=0 streaming=0 sel=0 meta= btvol=\n"
+        env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "SELECTED_SOURCE": str(root / "selected")}
+        script = SELECTED.group(0) + "prev=0 streaming=0 sel=0 meta= btvol=\n"
         for i, st in enumerate(states):
             name = "none" if st is None else "streaming" if st else "idle"
             on = selected if select_after is None else i >= select_after
             if select_until is not None and i >= select_until:
                 on = False
-            script += f"rm -f {root}/selected\n" + (f"touch {root}/selected\n" if on else "")
+            script += f"rm -f {root}/selected\n" + (f"echo BLUETOOTH >{root}/selected\n" if on else "")
             script += f"STATE={name}\nexport STATE\n{block}"
         subprocess.run(["sh", "-ec", script], check=True, env=env, capture_output=True)
         calls = root / "calls"
@@ -105,7 +107,7 @@ class SourceOnStream(unittest.TestCase):
 
     def test_metadata_and_volume_wait_for_the_selection(self) -> None:
         """The metadata and volume block runs for the selected source only."""
-        self.assertRegex(BT, r'if \[ "\$\{streaming\}" = 1 \] && \[ -e "\$\{BT_SELECTED\}" \]; then\n\t\t\tnow=')
+        self.assertRegex(BT, r'if \[ "\$\{streaming\}" = 1 \] && bt_selected; then\n\t\t\tnow=')
 
     def test_connect_itself_never_posts_on(self) -> None:
         """A connect alone never turns the Bluetooth source on."""

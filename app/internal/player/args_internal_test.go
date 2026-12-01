@@ -164,7 +164,7 @@ func TestSourcePreemptionTransitions(t *testing.T) {
 			processes := supervise.NewProcesses()
 			processes.Register("AIRPLAY", func() { got = append(got, "AIRPLAY") }, nil)
 			processes.Register("SPOTIFY", func() { got = append(got, "SPOTIFY") }, nil)
-			preemptSource(test.previous, test.next, func() { got = append(got, "decoder") }, processes)
+			preemptSource(test.previous, test.next, func() { got = append(got, "decoder") }, processes.Preempt)
 
 			if !slices.Equal(got, test.want) {
 				t.Fatalf("transition order = %v, want %v", got, test.want)

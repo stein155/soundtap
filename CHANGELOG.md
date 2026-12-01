@@ -20,6 +20,11 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   player has stopped before it plays.
 - Radio, a UPnP track, AUX and a multiroom follow stop before AirPlay, Spotify or Bluetooth
   takes over as well, instead of a moment after, so the switch has no click of the old source.
+- A source change from a preset, a key or the end of a session stops the old source and waits
+  until it has gone quiet before the new one plays, as a switch from an app already did, and
+  quick switches one after another no longer overlap. Bluetooth now reads the selected source
+  from soundtapd itself rather than from a marker of its own (ADR 0138), so this app needs a
+  SoundTap Core of the same release or newer (Core level 2).
 
 ### Changed
 

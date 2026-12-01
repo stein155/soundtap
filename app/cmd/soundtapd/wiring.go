@@ -328,7 +328,8 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wiring.chime, wiring.eventChime = wireChimes(ctx, wiring.web, wiring.sp, wiring.port)
 	tap := wireAudioPath(ctx, wiring)
 	wireSpotify(ctx, wiring, &tap)
-	wireBluetoothYield(tap.Health)
+	wireSourceSwitch(ctx, wiring.sp, tap.Health, wiring.log)
+	wireBluetoothYield()
 	receivers.Register(sourceMultiroom, func() {
 		yieldFollow(func() string { return wiring.sp.StatusSnapshot().Source })
 	}, nil)
@@ -376,8 +377,8 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring) audioTap {
 				followYielded.Store(false) // a new follow: snapclient follows again
 			}
 
-			receivers.Preempt(speaker.StatusSnapshot().Source, source)
-			tap.Flush() // after the preempt: a yielding source may still have drained into the bus
+			switcher.Handoff(speaker.StatusSnapshot().Source, source)
+			tap.Flush() // after the handoff: a yielding source may still have drained into the bus
 		},
 		Flush:           tap.Flush,
 		FlushWait:       tap.FlushWait,

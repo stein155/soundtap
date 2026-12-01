@@ -13,7 +13,6 @@ import (
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/childproc"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
-	"github.com/stein155/soundtap/app/internal/supervise"
 )
 
 // DecoderNice is the niceness the decoder runs at: below the Mixer and aplay, which must
@@ -131,7 +130,7 @@ func confirmPlayback(ctx context.Context, speakerState *speakerstate.Speaker, he
 	}
 }
 
-func preemptSource(previous, source string, stopDecoder func(), processes *supervise.Processes) {
+func preemptSource(previous, source string, stopDecoder func(), handoff func(previous, source string)) {
 	stopDecoder() // decoder first: external takeover cannot overlap its writer
-	processes.Preempt(previous, source)
+	handoff(previous, source)
 }

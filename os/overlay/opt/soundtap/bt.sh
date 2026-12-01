@@ -107,13 +107,18 @@ note_bt_death() {
 # sent the stream about 22 dB down. btmgmt is not used for it: run from here at boot it hung
 # and held the management socket.
 
-# Bluetooth plays only while it is the selected source. soundtapd keeps this file for as long as
-# it is, and wakes the loop when that changes. A phone that starts streaming under another
-# source asks soundtapd to select Bluetooth, which allows it from standby or when nothing plays.
-BT_SELECTED=/run/soundtap/bt-selected
+# Bluetooth plays only while it is the selected source. soundtapd alone writes SELECTED_SOURCE,
+# the selected source on one line, and wakes the loop when it changes (ADR 0138). A phone that
+# starts streaming under another source asks soundtapd to select Bluetooth, which allows it
+# from standby or when nothing plays.
+SELECTED_SOURCE=${SELECTED_SOURCE:-/run/soundtap/selected-source}
+
+bt_selected() {
+	[ "$(cat "${SELECTED_SOURCE}" 2>/dev/null)" = BLUETOOTH ] # missing: soundtapd has not started
+}
 
 # BT_ROUTED exists while bluealsa-aplay runs. When another source takes the amp, soundtapd
-# takes BT_SELECTED away, wakes this loop and waits for BT_ROUTED to go before the new source
+# writes it to SELECTED_SOURCE, wakes this loop and waits for BT_ROUTED to go before the new source
 # writes: two writers on the bus chop each other's audio into a crackle.
 BT_ROUTED=${BT_ROUTED:-/run/soundtap/bt-routed}
 # How long bluealsa-aplay gets to exit on TERM before it is killed.
@@ -122,7 +127,7 @@ APLAY_STOP_SECONDS=${APLAY_STOP_SECONDS:-2}
 # Routes a phone to the amp while Bluetooth is selected. Not running otherwise, or a phone
 # pressing play would write into the bus under another source's audio.
 follow_selection() {
-	if [ -e "${BT_SELECTED}" ]; then
+	if bt_selected; then
 		[ -n "${APLAY_PID}" ] && kill -0 "${APLAY_PID}" 2>/dev/null && return 0 # gone means start it again
 		# --single-audio: one phone plays at a time, as on stock; a second one waits rather than
 		# mixing into the first (round-2 gap review).
@@ -278,7 +283,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		# Selecting Bluetooth by hand while the phone already streams reports the stream again;
 		# leaving it does not, or a phone still streaming would take the speaker out of the
 		# standby that was just chosen.
-		if [ -e "${BT_SELECTED}" ]; then nsel=1; else nsel=0; fi
+		if bt_selected; then nsel=1; else nsel=0; fi
 		[ "${nsel}" = "${sel}" ] || { [ "${nsel}" = 0 ] || streaming=0; sel=${nsel}; }
 		s=0
 		for p in ${pcms}; do
@@ -299,7 +304,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		# audibly playing. Pushed the same way librespot pushes Spotify's metadata, and
 		# only on a change, because /api/nowplaying is also what flips playStatus to
 		# PLAY_STATE and there is no reason to do that forty times a minute.
-		if [ "${streaming}" = 1 ] && [ -e "${BT_SELECTED}" ]; then
+		if [ "${streaming}" = 1 ] && bt_selected; then
 			now=$(/opt/soundtap/bt-nowplaying.sh 2>/dev/null) # no player connected
 			# Remembered only once soundtapd took it: a push refused while soundtapd
 			# restarts is sent again on the next pass.

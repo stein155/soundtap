@@ -111,3 +111,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0135](0135-bco-standard-firmware-features.md) | BCO network card: standard firmware features | accepted |
 | [0136](0136-every-network-stock-joined-and-wpa3.md) | Every network security stock joined, on every model (no WPA3) | proposed |
 | [0137](0137-european-wifi-regulatory-domain.md) | The EU manufacturing code uses Germany’s Wi-Fi regulatory rules | accepted |
+| [0138](0138-one-source-switch.md) | One source switch in soundtapd owns the bus handoff and the selected source | proposed |

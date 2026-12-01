@@ -76,7 +76,7 @@ const (
 func testConfig(flush func(), mixed bool, mute func(bool)) *Config {
 	return &Config{
 		Sink: "", Mixed: mixed, Mute: mute, Health: nil, Flush: flush, StreamEnded: nil, MarkStreamEnd: nil,
-		Receivers: supervise.NewProcesses(), Streams: newCache(), DecoderUser: "",
+		Receivers: supervise.NewProcesses(), Handoff: nil, Streams: newCache(), DecoderUser: "",
 	}
 }
 

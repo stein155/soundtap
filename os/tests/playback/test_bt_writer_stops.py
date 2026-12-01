@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
+SELECTED = re.search(r"^bt_selected\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
 FUNCS = re.search(r"^follow_selection\(\) \{\n.*?^\}\n.*?^stop_aplay\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
 WAIT = re.search(r"^\t\tif read -r -t 10 _ <&8; then\n.*?^\t\tfi\n", BT, re.DOTALL | re.MULTILINE)
 
@@ -23,9 +24,9 @@ def run(script: str, root: Path, *, writer: str = "exec sleep 30") -> str:
     """Run `script` after follow_selection, with bluealsa-aplay standing in as `writer`."""
     prelude = (
         f"as_bluealsa() {{ {writer}; }}\n"
-        f"LOG=/dev/null BT_SELECTED={root}/selected BT_ROUTED={root}/routed APLAY_STOP_SECONDS=1 APLAY_PID=\n"
+        f"LOG=/dev/null SELECTED_SOURCE={root}/selected BT_ROUTED={root}/routed APLAY_STOP_SECONDS=1 APLAY_PID=\n"
     )
-    out = subprocess.run(["sh", "-ec", prelude + FUNCS.group(0) + script], capture_output=True, text=True, check=True, timeout=20)
+    out = subprocess.run(["sh", "-ec", prelude + SELECTED.group(0) + FUNCS.group(0) + script], capture_output=True, text=True, check=True, timeout=20)
     return out.stdout
 
 
@@ -42,6 +43,7 @@ class WriterStops(unittest.TestCase):
 
     def test_functions_found(self) -> None:
         """The functions are where the test looks for them."""
+        self.assertIsNotNone(SELECTED)
         self.assertIsNotNone(FUNCS)
         self.assertIsNotNone(WAIT)
 
@@ -49,7 +51,7 @@ class WriterStops(unittest.TestCase):
         """With Bluetooth selected the writer runs and the routed marker exists."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "selected").touch()
+            (root / "selected").write_text("BLUETOOTH\n")
             out = run(f'follow_selection\n[ -e {root}/routed ] && echo routed\necho "$APLAY_PID"\nkill "$APLAY_PID"\n', root)
             self.assertEqual(out.split()[0], "routed")
 
@@ -57,9 +59,9 @@ class WriterStops(unittest.TestCase):
         """Once the routed marker is gone, the writer has exited."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "selected").touch()
+            (root / "selected").write_text("BLUETOOTH\n")
             out = run(
-                f'follow_selection\npid=$APLAY_PID\nrm {root}/selected\nfollow_selection\n'
+                f'follow_selection\npid=$APLAY_PID\necho SPOTIFY >{root}/selected\nfollow_selection\n'
                 f'[ -e {root}/routed ] && echo routed\necho "pid $pid"\n',
                 root,
             )
@@ -70,10 +72,10 @@ class WriterStops(unittest.TestCase):
         """A writer that does not exit on TERM is killed after the bound."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "selected").touch()
+            (root / "selected").write_text("BLUETOOTH\n")
             start = time.monotonic()
             out = run(
-                f'follow_selection\npid=$APLAY_PID\nsleep 0.2\nrm {root}/selected\nfollow_selection\necho "pid $pid"\n',
+                f'follow_selection\npid=$APLAY_PID\nsleep 0.2\necho SPOTIFY >{root}/selected\nfollow_selection\necho "pid $pid"\n',
                 root,
                 writer="exec sh -c 'trap \"\" TERM; while :; do sleep 0.1; done'",
             )

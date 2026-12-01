@@ -63,6 +63,9 @@ type Config struct {
 	MarkStreamEnd func() <-chan struct{}
 	// Receivers are the external receivers' processes: a stream selected over one stops it.
 	Receivers *supervise.Processes
+	// Handoff hands the bus from the previous source to the next (soundtapd's source
+	// switch, ADR 0138); nil stops the previous source's receiver directly.
+	Handoff func(previous, source string)
 	// Streams keeps resolved TuneIn stream lists; nil remembers nothing.
 	Streams *StreamCache
 	// DecoderUser is the system user every decoder runs as.
@@ -563,7 +566,12 @@ func (l *loop) compare(cur, next state, retryDue bool) change {
 
 // handOver stops what played before src: the decoder, and the receiver that owned the amp.
 func (l *loop) handOver(previous, src string) {
-	preemptSource(previous, src, l.stop, l.cfg.Receivers)
+	handoff := l.cfg.Handoff
+	if handoff == nil {
+		handoff = l.cfg.Receivers.Preempt
+	}
+
+	preemptSource(previous, src, l.stop, handoff)
 }
 
 // flush drops the outgoing stream's queued audio. Killing its ffmpeg leaves ~300 ms

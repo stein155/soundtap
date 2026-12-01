@@ -88,19 +88,14 @@ func bluetoothBus(ctx context.Context) (*sysbus.Conn, error) {
 }
 
 // wireBluetoothYield registers how Bluetooth gives up the amp when another source takes it
-// (yieldBluetooth), on a speaker with Bluetooth. health is the Mixer's, nil without one.
-func wireBluetoothYield(health audioHealth) {
+// (yieldBluetooth), on a speaker with Bluetooth.
+func wireBluetoothYield() {
 	if !onFirmware() || !slices.Contains(board.UserSources, sourceBluetooth) {
 		return
 	}
 
-	var busQuiet func()
-	if health != nil {
-		busQuiet = func() { waitBusQuiet(health, spotifyDrainQuiet, btYieldMax) }
-	}
-
 	receivers.Register(sourceBluetooth, func() {
-		yieldBluetooth(btSelectedMarker, btRoutedMarker, func() { wakeBluetooth(btWakeFIFO) }, busQuiet, btYieldMax)
+		yieldBluetooth(btRoutedMarker, func() { wakeBluetooth(btWakeFIFO) }, btYieldMax)
 	}, nil)
 }
 
@@ -134,7 +129,7 @@ func wireBluetoothPair(ctx context.Context, speaker *speakerstate.Speaker, log *
 	// "it will go to pairing mode if the pairing list is empty" (BoseApp 27.0.6).
 	if btPair != nil {
 		goSafe("bluetoothFollow", func() {
-			followBluetooth(ctx, speaker, btSelectedMarker, func() { wakeBluetooth(btWakeFIFO) },
+			followBluetooth(ctx, speaker,
 				func() error { return runBTCtl("pause") }, func() error { return runBTCtl("disconnect") },
 				btIdleLink, log.With("comp", "bt-follow"))
 		})
