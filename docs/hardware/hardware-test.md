@@ -579,7 +579,7 @@ An open row can be fulfilled in the same approved session as another row, provid
 specific assertions and model are recorded. Counts below cover `open` rows only; unavailable,
 prohibited and historical results are not silently counted as pending executable tests.
 
-### ST10 (46 open)
+### ST10 (47 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -607,6 +607,7 @@ prohibited and historical results are not silently counted as pending executable
 | speaker scripts under `/opt/soundtap/` log their errors to `/tmp/soundtap.log`: `bt.sh` and `bt-ctl.sh` (`[bt]` lines); on production, `lan-allow.sh` (`[firewall]` lines); on alpha, `ssh.sh` (`[soundtap] ssh failed`). `lan-allow.sh` is silent without a firewall ruleset | open: on the SoundTouch 10, a development build of main (reporting 0.1.0-alpha.9, STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: `bt-ctl.sh reconnect` with a made-up trusted address logged its `[bt]` lines and the error from `bluetoothctl`; a second `ssh.sh` with port 22 taken logged `[soundtap] ssh failed`. Still to do: an error from `bt.sh`, and `lan-allow.sh` on production |
 | Bluetooth selection gates stream, track and volume; phone connect/play cannot take another source; leaving pauses/disconnects | open |
 | Wi-Fi returns within a minute after a router power cut | open |
+| A joined speaker whose only saved network goes away (router switched off, the speaker left running): within about 2 minutes the log has `wifi link lost; starting over`, the setup AP opens, and the speaker joins again when the router is back | open |
 | Wi-Fi returns within 30 minutes after a router power cut with a phone left on the setup network | open |
 | Wi-Fi through soundtapd's manager (ADR 0063, section E): clean provision, wrong password back to the last network, setup AP channel and country, network kept across `kill $(pidof soundtapd)` with the station and with the setup AP, clock synced after the join, region's wl18xx board configuration in `dmesg` | open |
 | play a media-server folder as a queue (real UPnP server) | pass on the SoundTouch 10, a development build of main (reporting 0.1.0-alpha.9, STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`), 2026-11-30: MiniDLNA folder of five 45 s WAV files played in order at volume 3. `bufferUnderruns` rose from 0 to 1, at a track change where connecting to the next file took 2.5 s; `alsaUnderruns` stayed 0 |
@@ -638,7 +639,7 @@ prohibited and historical results are not silently counted as pending executable
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 
-### ST20 (58 open)
+### ST20 (59 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -688,6 +689,7 @@ prohibited and historical results are not silently counted as pending executable
 | BCO app install on a production image (ADR 0066, the bootloader's TFTP replies accepted on `bcoboot0` only): the log shows `level-2 link bcoboot0 = 192.168.1.101/24` and the image goes over TFTP, without `writing the image over XMODEM instead`, and the BCO then runs the bundled app; on an alpha image the same line names `bcoboot0` | open |
 | Bluetooth selection gates stream, track and volume; phone connect/play cannot take another source; leaving pauses/disconnects | unavailable: Series I; Series III has offline coverage only (scope above) |
 | Wi-Fi returns within a minute after a router power cut | open |
+| A joined speaker whose only saved network goes away (router switched off, the speaker left running): within about 2 minutes the log has `wifi link lost; starting over`, the setup AP opens, and the speaker joins again when the router is back | open |
 | Wi-Fi returns within 30 minutes after a router power cut with a phone left on the setup network | open |
 | multiroom leader upload over Wi-Fi with BCO flow control (ADR 0031): the kernel log says `BCO transmit flow control on, 6 of 7 buffers free` and `/sys/class/net/bcolink0/bco/flow` reads 1; the ST20 leads one follower on Snapcast PCM at the agreed volume for 10 minutes; the `Tcp:` lines of `/proc/net/snmp` (`OutSegs`, `RetransSegs`) before and after (alpha.3 baseline about 12 retransmissions per second, 1 in 10 segments) and `tx_dropped`, `tx_failed`, `tx_ok`, `link_dropped` and `flow_stops` from that directory (or `bco` in `/api/health`) before and after: `tx_dropped` grows by a few at most while `flow_stops` grows, the retransmission rate falls, and the follower does not disconnect | pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): the SoundTouch 20 leading one SoundTouch 10 on alpha.9, volume 2, near-silent audio on PCM for 603 s. The flow control line and `flow` 1; `tx_dropped` 0 before and after, `flow_stops` +2507, `tx_failed` +21, `tx_ok` +120069, `link_dropped` unchanged; 492 retransmissions in 124059 segments (0.4 %); the follower was connected at every 15 s poll. Not checked by ear. Findings: the leader's own `snapclient` crashed once as the group was ended and `snapserver` restarted (`msg="exited, restarting" comp=proc bin=snapclient err="signal: segmentation fault" in=3s`, restarted by the supervisor); and a UPnP file of digital silence counts as no audio and is started again (`msg="stream produced no audio" comp=player after=45s`) |
 | Wi-Fi through soundtapd's manager (ADR 0063, section E): clean provision, wrong password back to the last network, setup AP channel and country, network kept across `kill $(pidof soundtapd)` with the station and with the setup AP, clock synced after the join; the BCO's `wlan0` and `wlan1` (ADR 0031), channel 6 without a country element | open |
@@ -722,7 +724,7 @@ prohibited and historical results are not silently counted as pending executable
 | install during a trial boot (ADR 0010): while a new slot waits for its confirm (during its BCO flash, `upgrade_available=1` in `fw_printenv`), *Update* on a newer Core card and an upload on the Updates page both say the speaker is still checking its last update (409 `boot_unconfirmed`) and NAND is untouched (no `flash_erase` in the log, the other slot still boots); once the boot is confirmed the same install goes through | open |
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the release's ST20 SPL from the ROM | open |
 
-### WLA (45 open)
+### WLA (46 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -753,6 +755,7 @@ prohibited and historical results are not silently counted as pending executable
 | speaker scripts under `/opt/soundtap/` log their errors to `/tmp/soundtap.log`: `bt.sh` and `bt-ctl.sh` (`[bt]` lines); on production, `lan-allow.sh` (`[firewall]` lines); on alpha, `ssh.sh` (`[soundtap] ssh failed`). `lan-allow.sh` is silent without a firewall ruleset | open: not run 2026-11-29, Wireless Link, signed draft 0.1.0-alpha.9 Core (STU sha256 1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf; production image) ([Wireless Link runs, 2026-11-29](install-records.md#wireless-link-runs-2026-11-29)): needs a shell (no SSH). 2026-11-30, Wireless Link, development build of main reporting 0.1.0-alpha.9 (STU sha256 763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109; SSH), paired client ([Wireless Link runs, 2026-11-30](install-records.md#wireless-link-runs-2026-11-30)): the log has `bt.sh`'s `[bt]` lines and bluealsa's error. Still to do: failures of `bt-ctl.sh` and `ssh.sh` |
 | Bluetooth selection gates stream, track and volume; phone connect/play cannot take another source; leaving pauses/disconnects | open |
 | Wi-Fi returns within a minute after a router power cut | open |
+| A joined speaker whose only saved network goes away (router switched off, the speaker left running): within about 2 minutes the log has `wifi link lost; starting over`, the setup AP opens, and the speaker joins again when the router is back | open |
 | Wi-Fi returns within 30 minutes after a router power cut with a phone left on the setup network | open |
 | Wi-Fi through soundtapd's manager (ADR 0063, section E): clean provision, wrong password back to the last network, setup AP channel and country, network kept across `kill $(pidof soundtapd)` with the station and with the setup AP, clock synced after the join, region's wl18xx board configuration in `dmesg`; no setup AP without a regulatory country | open: 2026-11-30, Wireless Link, development build of main reporting 0.1.0-alpha.9 (STU sha256 763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109; SSH), paired client ([Wireless Link runs, 2026-11-30](install-records.md#wireless-link-runs-2026-11-30)): after `kill $(pidof soundtapd)` the station stayed (same wpa_supplicant and udhcpc, no new association), and the clock synced after the join. Still to do: provisioning, wrong password, the setup AP |
 | play a media-server folder as a queue (real UPnP server) | open |
@@ -779,7 +782,7 @@ prohibited and historical results are not silently counted as pending executable
 | ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 | 20 warm reboots after the confirm, all at U-Boot count 1 (`boot.ubootCount` 1 in `/api/health`, no boot count warning; `/sys/kernel/reboot/mode` reads `cold` before each) and `boot.resetCause` without `wdt1`; a boot at count 2 records its `resetCause` (`wdt1`: the first start hung and the SPL's WDT1 window reset it) | open: 2026-11-28 (alpha build of main, Pi bench, `reboot` over SSH, 10 runs; artifact SHA-256 not recorded): 8 at count 1 (health ~34 s, confirmed ~86 s); boots 4 and 6 at count 2 (health ~132 s, confirmed ~183 s), slot unchanged, no record of the failed start in ramoops; cause not established |
 
-### ST300 (25 open)
+### ST300 (26 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -799,6 +802,7 @@ prohibited and historical results are not silently counted as pending executable
 | bar answers ping, follows volume, speakers read | 2026-11-15: volume 3 and 19 read back, bass module paired and connected |
 | speaker scripts under `/opt/soundtap/` log their errors to `/tmp/soundtap.log`: `bt.sh` and `bt-ctl.sh` (`[bt]` lines); on production, `lan-allow.sh` (`[firewall]` lines); on alpha, `ssh.sh` (`[soundtap] ssh failed`). `lan-allow.sh` is silent without a firewall ruleset | open |
 | Wi-Fi returns within a minute after a router power cut | open |
+| A joined speaker whose only saved network goes away (router switched off, the speaker left running): within about 2 minutes the log has `wifi link lost; starting over`, the setup AP opens, and the speaker joins again when the router is back | open |
 | Wi-Fi returns within 30 minutes after a router power cut with a phone left on the setup network | open |
 | Wi-Fi through soundtapd's manager (ADR 0063, section E): clean provision, wrong password back to the last network, setup AP channel and country, network kept across `kill $(pidof soundtapd)` with the station and with the setup AP, clock synced after the join, region's wl18xx board configuration in `dmesg`; Wi-Fi beside the wired port | open |
 | Go media supervisor: bounded backoff after crashes, immediate deliberate restart, no orphan children after soundtapd restart (ADR 0121) | open: 2026-11-30, SoundTouch 300 (ginger), development build of main reporting 0.1.0-alpha.9 (STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): librespot, snapserver, shairport-sync and nqptp each came back 3 s after a kill; repeated librespot kills backed off 3, 6, 12, 24 and 48 s; killing soundtapd left no orphan media child and it was back in 3 s; turning AirPlay off and on in the settings stopped and started shairport-sync at once. Still to do: the release candidate. |
