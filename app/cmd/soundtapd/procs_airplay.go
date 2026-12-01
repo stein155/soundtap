@@ -47,6 +47,7 @@ func udpListening(table string, port int) bool {
 const (
 	procNetRoute       = "/proc/net/route"
 	librespotRouteWait = 60 * time.Second
+	librespotHostWait  = 10 * time.Second
 )
 
 // hasDefaultRoute reports whether a /proc/net/route table holds an IPv4 default route.

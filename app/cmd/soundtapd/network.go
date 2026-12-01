@@ -222,6 +222,7 @@ func startMDNS(
 	ctx context.Context, ip, name string, svc mdns.Service, webSrv *web.Server, log *slog.Logger,
 ) *mdns.Responder {
 	responder := mdns.New(ip, name, log.With("comp", "mdns"))
+	responder.OnHostName(avahiHost.set)
 	// Advertise and browse _soundtap._tcp, enabled before Run. The peers channel is drained
 	// into the web server's device registry -- the list behind GET /api/devices, and what a
 	// group or a proxy route resolves through.

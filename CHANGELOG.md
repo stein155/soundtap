@@ -36,6 +36,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   off without saying goodbye left the speaker joined to it for good: no fallback to another saved
   network and no setup network until the speaker was power cycled. It now reports the lost link
   after 8 s.
+- Spotify Connect starts after the speaker has given avahi its host name, and again whenever avahi
+  changes it. Before, librespot registered first and the rename left the service
+  pointing at the old name, so a speaker without a stored Spotify login could be missing in the
+  Spotify app.
 - A speaker that is on its network when the router goes away opens its setup network after about
   a minute without a link and a failed rejoin, instead of searching for the router for ever.
 - A stream that plays true digital silence, such as a quiet passage or a silent track, is no longer reported as "no audio" after 45 seconds; only a source that delivers no audio at all is.

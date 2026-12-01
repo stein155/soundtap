@@ -124,6 +124,7 @@ type Responder struct {
 	shared  string // e.g. "soundtap.local"; "" when off
 	changed chan struct{}
 	recent  []string // the last browse events and what came of them, for /api/debug
+	onHost  func(host string)
 }
 
 // recentLines bounds Recent.
@@ -143,7 +144,7 @@ func New(ip, name string, log *slog.Logger) *Responder {
 	return &Responder{
 		timings: defaultTimings(), log: log, bus: sysbus.Address,
 		mu: sync.Mutex{}, ip: ip, name: name, host: slug(name) + ".local",
-		service: nil, peers: nil, shared: "", changed: make(chan struct{}, 1), recent: nil,
+		service: nil, peers: nil, shared: "", changed: make(chan struct{}, 1), recent: nil, onHost: nil,
 	}
 }
 
@@ -153,6 +154,16 @@ func (r *Responder) Hostname() string {
 	defer r.mu.Unlock()
 
 	return r.host
+}
+
+// OnHostName calls fn with the host name avahi holds for this speaker each time it is read:
+// right after SetHostName returned, and again when avahi picks another one on a conflict.
+// A process that publishes through avahi by itself (librespot) must start after the first
+// call, because avahi withdraws what was published under the old host name.
+func (r *Responder) OnHostName(fn func(host string)) {
+	r.mu.Lock()
+	r.onHost = fn
+	r.mu.Unlock()
 }
 
 // SetIP re-publishes after the speaker's address changes (a new DHCP lease).
@@ -426,7 +437,12 @@ func (p *publisher) readHostName(ctx context.Context) {
 	if err == nil && host != "" {
 		p.r.mu.Lock()
 		p.r.host = host
+		fn := p.r.onHost
 		p.r.mu.Unlock()
+
+		if fn != nil {
+			fn(host)
+		}
 	}
 }
 

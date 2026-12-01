@@ -196,13 +196,17 @@ func runLibrespot(ctx context.Context, name string, volume func() int, log *slog
 	if !routed && ctx.Err() == nil {
 		log.Info("no default route yet; starting librespot anyway", "after", librespotRouteWait)
 	}
+	// librespot registers its service with avahi once, under the host name avahi has then;
+	// runAfterHostName starts it after soundtapd has given avahi the speaker's own.
 	// umask 077 so the credentials librespot writes are the owner's alone;
 	// librespot creates them with the default mode.
 	// The volume is read at every start, crash restarts included: librespot reports
 	// --initial-volume to Spotify clients, and the boot-time level went stale.
-	supervise.Run(ctx, log, receivers, sourceSpotify, daemon(librespotBin, "nice", func() []string {
-		return librespotCommand(name, volume())
-	}))
+	runAfterHostName(ctx, avahiHost, librespotHostWait, log, func(ctx context.Context) {
+		supervise.Run(ctx, log, receivers, sourceSpotify, daemon(librespotBin, "nice", func() []string {
+			return librespotCommand(name, volume())
+		}))
+	})
 }
 
 // librespotCommand is nice's command line for librespot: at mediaNice, below the Mixer and
