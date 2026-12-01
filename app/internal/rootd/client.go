@@ -153,6 +153,9 @@ func (c *Client) SyncClock() error { return c.simple(request(OpClockSync)) }
 // ResetForeignState removes and recreates Spotify's and BlueZ's state (a factory reset).
 func (c *Client) ResetForeignState() error { return c.simple(request(OpNVReset)) }
 
+// ForgetSpotifyLogin removes librespot's stored login; none stored is a success.
+func (c *Client) ForgetSpotifyLogin() error { return c.simple(request(OpSpotifyForget)) }
+
 // BTCtl runs bt-ctl.sh verb; a non-zero exit is an *ExitError.
 func (c *Client) BTCtl(verb string) error {
 	r := request(OpBTCtl)

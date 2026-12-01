@@ -128,7 +128,7 @@ What soundtapd did as root, and where it went:
 | (b) capabilities soundtapd keeps | `CAP_NET_BIND_SERVICE` | :80 |
 | | `CAP_NET_ADMIN`, `CAP_NET_RAW`, `CAP_NET_BIND_SERVICE` | raised for its network tools only (`childproc.NetTool`): ip, iw, ifconfig, wpa_supplicant, hostapd, udhcpc, udhcpd, dnsd, nft, ping, `lan-allow.sh`; nqptp keeps `CAP_NET_BIND_SERVICE` as before |
 | | `CAP_SETUID`, `CAP_SETGID`, `CAP_KILL` | starting the media daemons and ffmpeg as their users (`childproc.RunAs`) and stopping them |
-| (c) root, through soundtap-root | NAND erase and writes, ubiformat, the written slot's attach and read-only mount, `fw_setenv`, reboot, U-Boot's boot count in RTC SCRATCH2 (`/dev/mem`), the BCO's supply switch (`/dev/mem`), `sethostname`, exporting a GPIO line, `init.d/soundtap sync-clock` (the clock and `/mnt/nv/soundtap-clock`), `bt-ctl.sh` (BlueZ's pairing files), removing and recreating Spotify's and BlueZ's state in a factory reset, and removing the init script's logs there | the requests below |
+| (c) root, through soundtap-root | NAND erase and writes, ubiformat, the written slot's attach and read-only mount, `fw_setenv`, reboot, U-Boot's boot count in RTC SCRATCH2 (`/dev/mem`), the BCO's supply switch (`/dev/mem`), `sethostname`, exporting a GPIO line, `init.d/soundtap sync-clock` (the clock and `/mnt/nv/soundtap-clock`), `bt-ctl.sh` (BlueZ's pairing files), removing Spotify's stored login (Disconnect Spotify), removing and recreating Spotify's and BlueZ's state in a factory reset, and removing the init script's logs there | the requests below |
 
 Not kept: `CAP_SYS_TIME`, `CAP_SYS_BOOT`, `CAP_SYS_ADMIN`, `CAP_SYS_RAWIO`, `CAP_CHOWN`, `CAP_FOWNER`
 and `CAP_DAC_*`: each lets a process write what the NAND contract protects or become root again.
@@ -155,6 +155,7 @@ helper never opens a path soundtapd names and runs no shell. Each request is log
 | `reboot`, `bootcount.read`, `bootcount.clear`, `bco.power` | reboot; read SCRATCH2; clear it and make the reboot mode cold; the BCO's supply on or off | — |
 | `hostname.set` | `sethostname` | not one lowercase DNS label |
 | `gpio.export` | export the line and hand its attributes to soundtapd | not one of the keypad, ST20 amplifier and panel lines soundtapd drives |
+| `spotify.forget` | `/mnt/nv/spotify/system/credentials.json` removed, without leaving `/mnt/nv`; none there is a success | — |
 | `clock.sync`, `bt.ctl`, `nv.reset` | `init.d/soundtap sync-clock`; `bt-ctl.sh VERB`; `/mnt/nv/{spotify,bluetooth,bluealsa}` removed and made again, Spotify's and bluealsa's for their users; `/mnt/nv/soundtap-boot.log`, `/mnt/nv/soundtap-netfail.log` and `/tmp/soundtap.log.0` removed, `/tmp/soundtap.log` emptied (only a regular file with one link, opened without following a link) | a verb bt-ctl.sh does not have |
 
 On a NAND boot whose running slot cannot be told from the command line no slot is writable; a RAM

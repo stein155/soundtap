@@ -56,6 +56,7 @@ const (
 	OpClockSync      = "clock.sync"      // init.d/soundtap sync-clock, in the background
 	OpBTCtl          = "bt.ctl"          // /opt/soundtap/bt-ctl.sh Name
 	OpNVReset        = "nv.reset"        // the factory reset of state other users own
+	OpSpotifyForget  = "spotify.forget"  // remove librespot's stored login
 )
 
 // Request is one operation and its arguments. Fields an operation does not use must be

@@ -408,12 +408,33 @@ type spotifyAccount struct{}
 // Forget deletes the stored credentials and restarts librespot, which comes back
 // unpaired and waits for the Spotify app again.
 func (spotifyAccount) Forget() error {
-	err := os.Remove(filepath.Join(spotifySystemDir, "credentials.json"))
-	if err != nil && !os.IsNotExist(err) {
+	err := removeSpotifyLogin()
+	if err != nil {
 		return fmt.Errorf("forget the Spotify login: %w", err)
 	}
 
 	receivers.Restart(sourceSpotify)
+
+	return nil
+}
+
+// removeSpotifyLogin removes librespot's stored login; none stored is a success. The
+// file is in a directory only librespot's user may write, so soundtap-root removes it
+// when soundtapd runs as its own user (ADR 0066).
+func removeSpotifyLogin() error {
+	if rootHelper != nil {
+		err := rootHelper.ForgetSpotifyLogin()
+		if err != nil {
+			return fmt.Errorf("through soundtap-root: %w", err)
+		}
+
+		return nil
+	}
+
+	err := os.Remove(filepath.Join(spotifySystemDir, "credentials.json"))
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("removing the login: %w", err)
+	}
 
 	return nil
 }

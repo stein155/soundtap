@@ -451,6 +451,8 @@ func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 		return s.btCtl(ctx, req.Name)
 	case OpNVReset:
 		return Response{}, s.resetForeignState()
+	case OpSpotifyForget:
+		return Response{}, s.forgetSpotifyLogin()
 	}
 
 	return Response{}, fmt.Errorf("%w %q", errUnknownOp, req.Op)
@@ -795,6 +797,29 @@ func (s *Server) resetForeignState() error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// forgetSpotifyLogin removes librespot's stored login, which is in a directory only its
+// user may write (ADR 0066). librespot could put a link in its own tree, so the removal
+// stays inside the persistent volume. No login stored is a success.
+func (s *Server) forgetSpotifyLogin() error {
+	root, err := os.OpenRoot(s.NV)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("opening %s: %w", s.NV, err)
+	}
+
+	defer root.Close()
+
+	err = root.Remove("spotify/system/credentials.json")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("removing the Spotify login: %w", err)
+	}
+
+	return nil
 }
 
 // ClearLogs removes the logs of the init script a factory reset must not leave, which are

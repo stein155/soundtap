@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"net"
@@ -819,5 +820,56 @@ func TestRunCommandDoesNotWaitForAChildHoldingThePipe(t *testing.T) {
 	// Without the bound it waits the child's full 30 s; a busy host may be slow, never that slow.
 	if took := time.Since(start); took > 20*time.Second {
 		t.Fatalf("runCommand returned after %v, want about %v", took, waitDelay)
+	}
+}
+
+// spotify.forget removes the stored login and nothing else, succeeds with none stored,
+// and does not follow a link librespot's user put in its tree out of the volume.
+func TestForgetSpotifyLogin(t *testing.T) {
+	t.Parallel()
+
+	helper := newFakeHelper(t)
+	nvDir := helper.srv.NV
+	system := filepath.Join(nvDir, "spotify", "system")
+	login := filepath.Join(system, "credentials.json")
+	forget := func() error { return helper.client.ForgetSpotifyLogin() }
+
+	err := forget() // no volume yet
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = os.MkdirAll(system, 0o700)
+	_ = os.WriteFile(login, []byte("x"), 0o600)
+
+	for range 2 {
+		err = forget()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, err = os.Lstat(login)
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("login left: %v", err)
+	}
+
+	outside := t.TempDir()
+	_ = os.WriteFile(filepath.Join(outside, "credentials.json"), []byte("x"), 0o600)
+	_ = os.Remove(system)
+
+	err = os.Symlink(outside, system)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = forget()
+	if err == nil {
+		t.Error("a link out of the volume was followed without an error")
+	}
+
+	_, err = os.Stat(filepath.Join(outside, "credentials.json"))
+	if err != nil {
+		t.Error(err)
 	}
 }

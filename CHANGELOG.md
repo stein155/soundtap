@@ -48,6 +48,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   its state after a start.
 - Support bundles also redact the MAC address inside EUI-64 IPv6 addresses, such as the
   link-local ones avahi logs.
+- **Disconnect Spotify works again** on every speaker; it failed with "permission denied".
 
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 
