@@ -208,11 +208,15 @@ func setupOptions(life *lifecycle, home, wifiConf string, log *slog.Logger, stor
 	return web.SetupOptions{
 		SetupMode:    func() error { return openSetupAP(log) },
 		WifiProfiles: func() ([]web.WifiProfile, error) { return savedWifiProfiles(wifiConf) },
-		ForgetWifi: func(id string) error {
-			err := forgetWifiProfile(wifiConf, id, joinedWifiSSID)
-			if err == nil {
-				dropFromStation(id, log)
-			}
+		ForgetWifi: func(ssidB64 string) error {
+			var err error
+
+			editSavedWifi(func() {
+				err = forgetWifiProfile(wifiConf, ssidB64, joinedWifiSSID)
+				if err == nil {
+					dropFromStation(ssidB64, log)
+				}
+			})
 
 			return err
 		},

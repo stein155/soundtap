@@ -177,7 +177,10 @@ type Manager struct {
 	log     *slog.Logger
 	mu      sync.Mutex
 	pending *kind
-	wake    chan struct{}
+	// saved is held while the saved networks are read and loaded after a join, or changed
+	// from outside (EditSaved).
+	saved sync.Mutex
+	wake  chan struct{}
 
 	// Owned by Run's transitions, one at a time.
 	reg      Regulatory
@@ -233,6 +236,7 @@ func New(cfg Config) *Manager {
 		log:      cfg.Log,
 		mu:       sync.Mutex{},
 		pending:  nil,
+		saved:    sync.Mutex{},
 		wake:     make(chan struct{}, 1),
 		reg:      normalise("", ""),
 		regDone:  false,

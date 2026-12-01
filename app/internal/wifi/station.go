@@ -473,11 +473,19 @@ func (m *Manager) addNetwork(ctx context.Context, sess *session, saved *network,
 // addTheRest hands wpa_supplicant, once a pass that went alone has joined (passNetworks), the
 // saved networks it left out, below the one joined: without them a station whose network went
 // away later never came back to another one, and sat without Wi-Fi until soundtapd restarted.
+//
+// It holds m.saved from the read to the last network loaded: a forget in between (EditSaved)
+// found the network not loaded yet, removed nothing, and it was loaded after all.
 func (m *Manager) addTheRest(ctx context.Context, sess *session, confPath string, conf Record, joined []network) {
+	m.saved.Lock()
+	defer m.saved.Unlock()
+
 	all, err := networks(confPath, conf)
 	if err != nil {
 		return
 	}
+
+	afterSavedRead()
 
 	rank := len(joined)
 
@@ -495,6 +503,21 @@ func (m *Manager) addTheRest(ctx context.Context, sess *session, confPath string
 
 		rank++
 	}
+}
+
+// afterSavedRead runs in addTheRest between its read of the saved networks and loading them:
+// a test's way into that window.
+//
+//nolint:gochecknoglobals // a test seam, a no-op on the speaker
+var afterSavedRead = func() {}
+
+// EditSaved runs edit, a change to the saved networks (a forget: the files, then the networks
+// loaded in wpa_supplicant), while no join reads or loads them (rememberJoined, addTheRest).
+func (m *Manager) EditSaved(edit func()) {
+	m.saved.Lock()
+	defer m.saved.Unlock()
+
+	edit()
 }
 
 // setNetwork sets one network's name, probe and priority, then its security.
@@ -863,8 +886,11 @@ func (m *Manager) keepAwake(ctx context.Context, when string) {
 
 // rememberJoined puts the network that joined at the front of wifi.conf.known (the newest
 // KnownMax are kept) and, when wpa_supplicant picked another than wifi.conf, makes it
-// wifi.conf.
+// wifi.conf. It holds m.saved, so a forget (EditSaved) is not written back.
 func (m *Manager) rememberJoined(ctx context.Context, sess *session, confPath string, conf Record) {
+	m.saved.Lock()
+	defer m.saved.Unlock()
+
 	rec := conf
 
 	st, err := sess.status(ctx)

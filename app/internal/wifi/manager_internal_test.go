@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -866,6 +867,92 @@ func TestNewCredentialsJoinAndAreRemembered(t *testing.T) {
 
 	if office < 0 || joined < office || home < joined || !slices.Contains(cmds, "SET_NETWORK 1 priority 5") {
 		t.Fatalf("networks = %q", cmds)
+	}
+}
+
+// A network forgotten while a join loads the other saved networks (addTheRest) stays out of
+// wpa_supplicant: on the ST10 a forget 1 s after the lease left it loaded, and the speaker went
+// back to it when its network went away.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestAForgetDuringTheJoinStaysForgotten(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.sys.where["office"] = "ok"
+
+	// What the API's forget does (cmd/soundtapd): the files, then the network if loaded.
+	forgot := make(chan struct{})
+	forget := func() {
+		defer close(forgot)
+
+		bench.m.EditSaved(func() {
+			var keep strings.Builder
+
+			for _, rec := range ParseKnown([]byte(bench.read(bench.conf + ".known"))) {
+				if rec.SSIDB64 != b64("home") {
+					keep.WriteString(rec.Line() + "\n")
+				}
+			}
+
+			err := os.WriteFile(bench.conf+".known", []byte(keep.String()), 0o600)
+			if err != nil {
+				t.Error(err)
+			}
+
+			bench.sys.mu.Lock()
+			sup := bench.sys.sup
+			bench.sys.mu.Unlock()
+			sup.mu.Lock()
+			maps.DeleteFunc(sup.nets, func(_ int, n *fakeNet) bool { return n.ssid == "home" })
+			sup.mu.Unlock()
+		})
+	}
+
+	// The forget comes after the office join's addTheRest read the saved networks and before
+	// it loads them; it gets a moment to finish there unless it waits for the load. Set before
+	// the manager runs, and reset after it stopped (cleanups run last first). The first call is
+	// the home join's, which the joined count does not wait for.
+	firstRead := make(chan struct{})
+	afterSavedRead = func() {
+		select {
+		case <-firstRead:
+		default:
+			close(firstRead)
+
+			return
+		}
+
+		afterSavedRead = func() {}
+
+		go forget()
+
+		select {
+		case <-forgot:
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+
+	t.Cleanup(func() { afterSavedRead = func() {} })
+	bench.start()
+	<-firstRead
+	bench.save("office", "officepass")
+	bench.m.Restart()
+	bench.eventually("home loaded after the join", func() bool {
+		return slices.Contains(bench.sys.supServer().Commands(), "ENABLE_NETWORK 1")
+	})
+	<-forgot
+
+	bench.sys.mu.Lock()
+	sup := bench.sys.sup
+	bench.sys.mu.Unlock()
+	sup.mu.Lock()
+	defer sup.mu.Unlock()
+
+	for id, n := range sup.nets {
+		if n.ssid == "home" {
+			t.Fatalf("network %d (home) is still loaded after it was forgotten", id)
+		}
 	}
 }
 

@@ -103,6 +103,20 @@ func restartWifiAfter(delay time.Duration, log *slog.Logger) {
 	})
 }
 
+// editSavedWifi runs edit, a change to the saved networks, while the Wi-Fi manager reads or
+// loads none of them (wifi.Manager.EditSaved): a network forgotten as a join finishes is not
+// loaded again. Without a manager nothing else loads them.
+func editSavedWifi(edit func()) {
+	manager := wifiMgr.Load()
+	if manager == nil {
+		edit()
+
+		return
+	}
+
+	manager.EditSaved(edit)
+}
+
 // openSetupAP opens the setup AP and keeps the saved network.
 func openSetupAP(log *slog.Logger) error {
 	manager := wifiMgr.Load()
