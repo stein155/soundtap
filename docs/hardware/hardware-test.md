@@ -563,8 +563,12 @@ It runs on the production image with the candidate's own `.stu`, from a paired c
 3. **Play 20 s at volume 3.** Start a radio station from standby the way the safety rules allow,
    read the volume back at 3, poll it while it plays, and see `PLAY_STATE` for 20 s with no
    underrun. Return the speaker to standby.
-4. **Wi-Fi rejoin.** Take the access point away for 60 s and bring it back: the speaker is on its
-   saved network again within two minutes, with no setup network left on air.
+4. **Wi-Fi rejoin.** With only that network saved, take the access point away for 60 s and bring
+   it back: the speaker is on its saved network again within two minutes, with no setup network
+   left on air. With a second network saved the speaker may move to it while the access point is
+   away and stays there when the access point returns (wpa_supplicant does not roam back to a
+   higher-priority network once it is joined to another); it then counts as passed when it is on
+   either saved network within two minutes with no setup network on air.
 5. **Health.** `GET /api/health` answers 200 with the candidate's version, the confirmed slot and
    no failed check.
 
