@@ -78,7 +78,7 @@ const (
 	bufferDeadline       = 25 * time.Second
 	ffmpegBufferDeadline = 45 * time.Second
 
-	// confirmBlocks is how much genuinely non-silent audio must reach the DAC before a
+	// confirmBlocks is how many blocks of PCM, silent or not, must reach the bus before a
 	// station counts as playing. A few blocks avoids confirming on a lone decode glitch.
 	confirmBlocks = 8
 

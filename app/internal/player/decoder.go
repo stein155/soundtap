@@ -66,9 +66,10 @@ func playbackAudioFilter(gain float64, fade time.Duration) string {
 }
 
 // confirmPlayback watches real PCM flow and promotes the station from buffering to
-// playing once audio genuinely reaches the DAC — a running ffmpeg only proves a socket
-// was opened. If nothing arrives before bufferDeadline the attempt is reported as
-// failed, so the UI can never spin forever.
+// playing once PCM genuinely reaches the bus — a running ffmpeg only proves a socket
+// was opened. Digital silence counts: a quiet passage or a silent track is a live stream,
+// and only a source that delivers no PCM at all is dead. If nothing arrives before
+// bufferDeadline the attempt is reported as failed, so the UI can never spin forever.
 func confirmPlayback(ctx context.Context, speakerState *speakerstate.Speaker, health func() audio.Health,
 	playGen uint64, deadlineAfter time.Duration, failed chan<- uint64, log *slog.Logger,
 ) {
@@ -89,7 +90,7 @@ func confirmPlayback(ctx context.Context, speakerState *speakerstate.Speaker, he
 		return
 	}
 
-	base := health().SourceNonzeroBlocks
+	base := health().SourceBytes
 
 	deadline := time.NewTimer(deadlineAfter)
 	defer deadline.Stop()
@@ -121,7 +122,7 @@ func confirmPlayback(ctx context.Context, speakerState *speakerstate.Speaker, he
 				return
 			}
 
-			if health().SourceNonzeroBlocks-base >= confirmBlocks {
+			if health().SourceBytes-base >= confirmBlocks*audio.BlockBytes {
 				speakerState.ConfirmPlaying(playGen)
 
 				return
