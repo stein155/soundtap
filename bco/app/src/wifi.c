@@ -363,7 +363,7 @@ static unsigned assoc_caps; /* the capability field of the AP's accepting associ
 /* Why the last join failed, for STATUS (wifi_fail): the step and the AP's status or reason code. */
 static unsigned fail_step, fail_code;
 #define JOIN_TRIES 5u /* auth/assoc attempts per join: a band-steering AP ignores the first few */
-static unsigned last_beacon, beacons_up;
+static unsigned last_beacon;
 /* The joined access point's beacon or probe response no longer has the Privacy bit the profile
  * needs (set for WEP, WPA and WPA3, clear for an open network): the BSS changed its security. */
 static unsigned sec_changed;
@@ -1606,12 +1606,6 @@ static void cur_beacon(const volatile unsigned char *b, unsigned n)
     if (!have_cur || !same(b + 0xac + 16, cur.bssid, 6))
         return;
     last_beacon = now;
-    /* Joined, the core passes beacons up only during a scan's listen (bco/wild/fw mac.c), so a
-     * background scan's visit to the own channel was the one place the watch got armed, and with
-     * no beacon at home afterwards it ended a working link 8 s later. Only a beacon heard outside
-     * a background scan starts the watch. */
-    if (state != WIFI_UP || bg_phase == BG_IDLE)
-        beacons_up++;
     if (state != WIFI_UP)
         return;
     rssi_track((signed char)b[0xac + RXRSSI]);
@@ -2167,7 +2161,7 @@ static void join_done(void)
 {
     state = WIFI_UP;
     fail_step = fail_code = 0;
-    last_beacon = now, beacons_up = 0;
+    last_beacon = now;
     link_up();
 }
 
@@ -2861,9 +2855,9 @@ void wifi_poll(unsigned t)
         ap_step();
         break;
     case WIFI_UP:
-        /* The AP sent us away, or went quiet (only judged once its beacons were seen at all, and
-         * not while a background scan has the radio on another channel). The SCM hears of it at
-         * once (ADR 0135). */
+        /* The AP sent us away, or went quiet: no beacon of it since the join or the last one, the
+         * core passing about two a second up (bco/wild/fw mac.c), and not judged while a background
+         * scan has the radio on another channel. The SCM hears of it at once (ADR 0135). */
         saq_check();
         if (sec_changed && !kicked) {
             /* The access point's beacon no longer asks for the profile's privacy: a WEP or WPA
@@ -2876,7 +2870,7 @@ void wifi_poll(unsigned t)
             drop_link();
             state = WIFI_FAILED;
             bg_phase = BG_IDLE, tx_hold = TX_OPEN, bg_list = bg_list_restart = 0;
-        } else if (kicked || (beacons_up && bg_phase != BG_OFF && due(last_beacon + WIFI_BEACON_LOSS_MS))) {
+        } else if (kicked || (bg_phase != BG_OFF && due(last_beacon + WIFI_BEACON_LOSS_MS))) {
             hex("link lost kicked ", kicked);
             if (kicked)
                 post(kick_sub == 0xc0 ? WIFI_EV_DEAUTH : WIFI_EV_DISASSOC, kick_reason);

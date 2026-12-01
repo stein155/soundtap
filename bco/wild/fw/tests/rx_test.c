@@ -381,6 +381,71 @@ static void record_fields(void)
     CHECK(!memcmp(d.buf + 0xcc, fbuf + 24, RXBUF - 0xcc), "body up to the cut");
 }
 
+/* A beacon from a2/a3 with this beacon interval (TU) in its body. */
+static unsigned beacon(const unsigned char *a2, unsigned bint)
+{
+    unsigned len = mgmt_frame(0x80, BCAST, 12);
+    hdr(fbuf, 0x80, 0, BCAST, a2, a2);
+    fbuf[24 + 8] = (unsigned char)bint, fbuf[24 + 9] = (unsigned char)(bint >> 8);
+    return len;
+}
+
+/* The joined BSS's own beacons outside a scan: about two a second (HOME_BEACON_TU) reaches the
+ * host by the beacon interval, not by count, not ACKed, the app's sign that the access point is
+ * still there; none before the join, in ap_mode or from another BSS. One that finds the queue
+ * full leaves the next to try. */
+static void home_beacons(void)
+{
+    struct rxd d;
+    setup(0);
+    unsigned len = beacon(BSSID, 128), every = HOME_BEACON_TU / 128;
+    for (unsigned i = 0; i < 2 * every; i++)
+        air_rx(fbuf, len, ST_IN);
+    CHECK(rxq_in == 0, "before the join: not kept");
+    joined = 1;
+    memcpy(join_bssid, BSSID, 6);
+    for (unsigned i = 1; i < every; i++)
+        air_rx(fbuf, len, ST_IN);
+    CHECK(rxq_in == 0, "128 TU: the first %u not kept", every - 1);
+    air_rx(fbuf, len, ST_IN);
+    CHECK(rxq_in == 1 && !acked(), "128 TU: the %uth kept, not ACKed", every);
+    int got = delivered(&d);
+    CHECK(got && !memcmp(d.buf + 0xac, fbuf, 24), "delivered");
+    if (got)
+        recycle(&d);
+    beacon(OTHER, 128);
+    for (unsigned i = 0; i < 2 * every; i++)
+        air_rx(fbuf, len, ST_IN);
+    CHECK(rxq_in == 1, "another BSS: not kept");
+    beacon(BSSID, 128);
+    ap_mode = 1;
+    for (unsigned i = 0; i < 2 * every; i++)
+        air_rx(fbuf, len, ST_IN);
+    CHECK(rxq_in == 1, "ap_mode: not kept");
+    ap_mode = 0;
+    /* the queue full: the due beacon is lost, the next one goes up */
+    unsigned out = rxq_out;
+    rxq_out = rxq_in - RXQ;
+    for (unsigned i = 0; i < every; i++)
+        air_rx(fbuf, len, ST_IN);
+    CHECK(rxq_in == 1, "queue full: not kept");
+    rxq_out = out;
+    air_rx(fbuf, len, ST_IN);
+    CHECK(rxq_in == 2, "room again: the next one kept");
+    /* a slow access point (mesh, power saving), or one without an interval: every beacon goes
+     * up, or the watch would see one only every 8 s or more */
+    static const unsigned slow[3] = {HOME_BEACON_TU, 1000, 0};
+    for (unsigned k = 0; k < 3; k++) {
+        setup(0);
+        joined = 1;
+        memcpy(join_bssid, BSSID, 6);
+        len = beacon(BSSID, slow[k]);
+        for (unsigned i = 0; i < 3; i++)
+            air_rx(fbuf, len, ST_IN);
+        CHECK(rxq_in == 3, "%u TU: every beacon kept (%u of 3)", slow[k], rxq_in);
+    }
+}
+
 static int deliver_ccmp(struct rxd *d, unsigned st, unsigned long long pn, unsigned body)
 {
     unsigned len = data_frame(OWN, BSSID, 1, 0, pn, body);
@@ -802,6 +867,7 @@ int main(void)
     ap_clients();
     ack_unicast_data();
     group_leave();
+    home_beacons();
     read_pointer();
     record_fields();
     ccmp();

@@ -71,7 +71,7 @@ static void sim_reset(void)
     memset(pkey, 0, sizeof pkey), memset(gkey, 0, sizeof gkey), memset(peer, 0, sizeof peer);
     privacy = 0;
     memset(rxq, 0, sizeof rxq), memset(rxq_len, 0, sizeof rxq_len);
-    rxq_in = rxq_out = 0, rx_chan = 0;
+    rxq_in = rxq_out = 0, rx_chan = 0, home_tu = 0;
     dg_rxfiq = dg_rxkeep = dg_rxfcs = dg_rxdwell = 0;
     tx_done_t = mgmt_tx_pending = tx_acked = tx_done_q = 0;
     dwell_fired = dwell_state = joined = ap_mode = 0, sta_mgmt_cls = 4;

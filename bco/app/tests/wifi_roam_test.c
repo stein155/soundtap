@@ -88,10 +88,21 @@ static unsigned cmds(struct cmd *c, unsigned max)
     return n;
 }
 
+/* The joined access point's beacons reach the app while the radio is home (the core passes about
+ * two a second up, here one, bco/wild/fw mac.c), unless it went dark. */
+static int ap_dark;
+
+static void tick(unsigned t)
+{
+    if (!ap_dark && state == WIFI_UP && bg_phase != BG_OFF && t % 1000 == 0)
+        last_beacon = t;
+    wifi_poll(t);
+}
+
 static void poll(unsigned t0, unsigned t1)
 {
     for (unsigned t = t0; t < t1; t++)
-        wifi_poll(t);
+        tick(t);
 }
 
 static void set_bss(unsigned i, const char *ssid, unsigned last, unsigned chan, signed char rssi)
@@ -120,7 +131,7 @@ static void joined(unsigned flags, signed char level, unsigned t)
     now = t, state = WIFI_UP;
     link_up();
     rssi_avg16 = 16 * level;
-    beacons_up = 0, kicked = 0, txnfree = NTXFBUF, txready = 1;
+    last_beacon = t, kicked = 0, txnfree = NTXFBUF, txready = 1; /* as join_done */
     while (wifi_event_next(&(struct wifi_event){0})) {}
 }
 
@@ -144,12 +155,15 @@ int main(void)
     kicked = 1, kick_sub = 0xa0, kick_reason = 8;
     wifi_poll(2001);
     assert(wifi_event_next(&e) && e.type == WIFI_EV_DISASSOC && e.reason == 8);
+    /* the access point goes dark right after the join (power cut, no deauthentication): no beacon
+     * ever reaches the app, and the link is lost all the same */
     joined(0, -60, 3000);
-    beacons_up = 1, last_beacon = 3000;
+    ap_dark = 1;
     poll(3001, 3000 + WIFI_BEACON_LOSS_MS);
     assert(state == WIFI_UP && !wifi_event_next(&e));
     wifi_poll(3000 + WIFI_BEACON_LOSS_MS);
     assert(state == WIFI_FAILED && wifi_event_next(&e) && e.type == WIFI_EV_BEACON_LOSS && e.reason == 0);
+    ap_dark = 0;
     /* a full queue keeps the newest */
     for (unsigned i = 0; i < NEVQ + 2; i++)
         post(WIFI_EV_DEAUTH, i);
@@ -229,7 +243,7 @@ int main(void)
     unsigned char f[60];
     memcpy(f, frame, sizeof f), memcpy(f + 6, own, 6);
     for (; t < 100000 + 12 * 1000 && state == WIFI_UP; t++) {
-        wifi_poll(t);
+        tick(t);
         if (bg_phase == BG_OFF) {
             off_seen++;
             held += wifi_tx_free() == 0;
@@ -270,7 +284,7 @@ int main(void)
     cmd_ring();
     joined(WIFI_ROAM, -80, 200000);
     for (t = 200001; t < 200000 + 12 * 1000; t++) {
-        wifi_poll(t);
+        tick(t);
         if (bg_phase == BG_OFF && bg_chan == 1)
             bsstab[1].gen = (unsigned short)scan_gen;
     }
@@ -336,7 +350,7 @@ int main(void)
     ab[0x94] = 0x18, ab[0xac] = 0x80, ab[0xcc + 10] = 0x11;
     memcpy(ab + 0xac + 10, bsstab[0].bssid, 6), memcpy(ab + 0xac + 16, bsstab[0].bssid, 6);
     for (t = 500001; t < 500000 + 20000 && bg_list; t++) {
-        wifi_poll(t);
+        tick(t);
         if (bg_phase == BG_OFF && bg_chan == 6 && nbss == 2) { /* the test AP on the own channel answers */
             set_bss(2, "New", 9, 6, -55);
             nbss = 3;
@@ -345,10 +359,8 @@ int main(void)
         assert(state == WIFI_UP && (!bg_list || wifi_scan(0) == -1));
     }
     assert(!bg_list && bg_phase == BG_IDLE && t - 500000 < 8000 && !roaming);
-    /* home again the core keeps the beacons to itself (bco/wild/fw mac.c): the one heard on the
-     * visit does not start the beacon-loss watch, so the link outlives WIFI_BEACON_LOSS_MS */
-    unsigned t_end = t;
-    poll(t_end, t_end + 2 * WIFI_BEACON_LOSS_MS);
+    /* home again, the joined access point's beacons keep the link: no beacon loss after the scan */
+    poll(t, t + 2 * WIFI_BEACON_LOSS_MS);
     assert(state == WIFI_UP && !wifi_event_next(&e));
     assert(wifi_scan(0) == 3 && wifi_bss_heard(0) && !wifi_bss_heard(1) && wifi_bss_heard(2));
     n = cmds(c, 512);

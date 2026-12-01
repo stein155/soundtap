@@ -87,10 +87,10 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   background scan's visits ([roaming](#link-events-roaming-and-the-regulatory-domain)) over every
   allowed channel, the own one too, with a wildcard probe (or the SCAN's SSID) and 300 ms home
   between visits, about 7 s, and answers "still scanning" until it is done; the link stays up.
-  Joined, the core passes beacons up only during a listen, so a beacon heard on the visit to the
-  own channel does not start the beacon-loss watch (before, it did, and with no beacon at home
-  afterwards the app reported beacon loss 8 s later and the speaker rejoined, about 6 s without a
-  link after each scan).
+  Joined, the core passes about two beacons a second of the joined access point up at home, so the
+  link outlives a scan (before 2026-11-29 the watch was armed only by a beacon heard on the visit
+  to the own channel, and with no beacon at home afterwards the app reported beacon loss 8 s later
+  and the speaker rejoined, about 6 s without a link after each scan).
   Known issue: the traffic still stalls during such a scan. A ping every 100 ms from the LAN to a
   joined SoundTouch 20, ten scans a run, had its longest gap at 3.8 and 4.3 s (open bench network,
   two runs) and 4.3 s (WEP), 12 or 13 gaps over 1 s and 23% of replies lost over the run; without
@@ -286,7 +286,8 @@ has a capability bit and the driver uses it only when HELLO announces it.
 - **Link events.** With `EVENTS` on, the app sends `type 15 | 0x80`, seq 0, payload `status 0,
   event, le16 reason, bssid[6], channel, rssi` the moment it drops the link: 1 deauthenticated
   and 2 disassociated (with the access point's reason code), 3 beacon loss (no beacon for 8 s,
-  `WIFI_BEACON_LOSS_MS`), 4 the transmitter wedged and the core was rebooted, 5 roamed, 6 a roam
+  `WIFI_BEACON_LOSS_MS`, counted from the join; the core passes about two beacons a second of the
+  joined access point up, by its beacon interval, so an access point that goes dark without a deauthentication is noticed), 4 the transmitter wedged and the core was rebooted, 5 roamed, 6 a roam
   failed, 7 the access point's beacon changed its Privacy bit (the app deauthenticated and left it;
   reported as locally generated). The app keeps the newest four; a report the link cannot take is sent again. The driver
   runs its STATUS poll at once and reports `cfg80211_disconnected` with the access point's reason

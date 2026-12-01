@@ -115,6 +115,10 @@ unsigned rx_chan;               /* channel being scanned; 0 = not listening */
 static unsigned rxq[RXQ];
 static unsigned short rxq_len[RXQ];     /* each frame's length when queued (rx_peek) */
 static volatile unsigned rxq_in, rxq_out;
+/* The beacon intervals (TU) of the joined BSS's beacons since the last one passed up (mac_fiq
+ * home_beacon): one goes up per HOME_BEACON_TU, about half a second, whatever the interval. */
+static unsigned home_tu;
+#define HOME_BEACON_TU 512u
 
 /* The ACK (stock 0xaa10 + 0xc218): queue 8 from 0x698, started by 0x670 bit 23. The MAC fetches
  * it a SIFS later. Response class by received rate: resp_class (scan.c), the control-response
@@ -203,7 +207,8 @@ void mac_fiq(void)
          * listen. Management frames for the station (association, authentication, deauth,
          * disassoc, action; stock 0xb244) are kept and ACKed whenever there is room.
          * data frames come with the peer table; beacons after the join stay in stock's
-         * core (TSF/TIM) and are dropped here. */
+         * core (TSF/TIM) and are dropped here, all but about two a second of the joined
+         * BSS (home_beacon below). */
         int mgmt = (fc & 0x0c) == 0 && (0x3e0fu >> (fc >> 4) & 1);
         int group = e[12] & 1;  /* A1 group bit: such frames are never ACKed */
         /* In ap_mode the BSS is our own, and a client's frames to it carry our address as A1:
@@ -264,10 +269,22 @@ void mac_fiq(void)
          * response. Wildcard ones are addressed to everybody, so like group data they need not
          * pass the address filter. */
         int probe = fc == 0x40 && ap_mode;
+        /* The joined BSS's own beacon (A2 and A3 its BSSID) outside a scan's listen: about two a
+         * second go up, the app's sign that the access point is still there (wifi.c beacon
+         * loss). Before, none did once joined, so an access point that went dark without a
+         * deauthentication (power cut) left the link up for good (ST20 2026-12-01). Thinned by
+         * the beacon interval in the frame (body offset 8, TU), not by count, so an access point
+         * beaconing every 512 TU or slower has every beacon passed; one without an interval
+         * counts as that slow. A beacon that finds no room leaves the sum where it is, so the next
+         * tries again. */
+        unsigned bint = len >= 24 + 10 + 4 ? e[8 + 24 + 8] | (unsigned)e[8 + 24 + 9] << 8 : 0;
+        int home_beacon = fc == 0x80 && joined && !ap_mode && group && dwell_state != 4 &&
+                          dwell_state != 6 && same_mac(e + 18, join_bssid) && same_mac(e + 24, join_bssid) &&
+                          (home_tu += bint ? bint : HOME_BEACON_TU) >= HOME_BEACON_TU;
         /* Keep beacons during BOTH a passive (4) and an active (6) scan dwell: on hardware the
          * active-scan probe TX is unreliable, but APs beacon every ~100 ms regardless, so capturing
          * them passively during the active dwell makes the scan robust instead of probe-dependent. */
-        int keep = fc == 0x80 ? (dwell_state == 4 || dwell_state == 6)
+        int keep = fc == 0x80 ? (dwell_state == 4 || dwell_state == 6 || home_beacon)
                  : fc == 0x50 ? dwell_state == 6
                  : (mgmt || data || qdata || probe || apdata || pspoll);
         unsigned room = rxq_in - rxq_out < RXQ;
@@ -285,8 +302,10 @@ void mac_fiq(void)
          * The frame must also be the one the MAC latched (0x630) with a length that fits: after
          * such an overwrite the next frame-in found stale bytes at 0x644, and their length sent
          * the pointer anywhere. */
-        if ((hit || ((data || qdata || probe || leave) && group)) && keep && room && len >= minlen &&
-            len <= sizeof rxarea - RX_WRAP && (e[8] & 0xfc) == fc) {
+        if ((hit || ((data || qdata || probe || leave || home_beacon) && group)) && keep && room &&
+            len >= minlen && len <= sizeof rxarea - RX_WRAP && (e[8] & 0xfc) == fc) {
+            if (home_beacon)
+                home_tu = 0;
             rxq[rxq_in % RXQ] = (unsigned)e;
             rxq_len[rxq_in % RXQ] = len;
             __asm__ volatile("" ::: "memory");  /* the entry is stored before rxq_in shows it */

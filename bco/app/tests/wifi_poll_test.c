@@ -67,10 +67,13 @@ static void cmd_ring(void)
     wr_init(&tx, 0, (uintptr_t)cmdbuf, sizeof cmdbuf / 4, 4, 2);
 }
 
-/* Poll from t0 to t1 (1 ms steps); fails on the first character sent to the UART. */
+/* Poll from t0 to t1 (1 ms steps); fails on the first character sent to the UART. While up the
+ * access point beacons (the core passes them up, bco/wild/fw mac.c), so no beacon loss is due. */
 static void poll_quiet(unsigned t0, unsigned t1, const char *what)
 {
     for (unsigned t = t0; t < t1; t++) {
+        if (state == WIFI_UP)
+            last_beacon = t;
         wifi_poll(t);
         if (THR) {
             fprintf(stderr, "wifi_poll: UART output at %u ms while %s\n", t, what);

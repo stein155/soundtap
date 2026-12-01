@@ -28,6 +28,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- **A SoundTouch 20 notices when its router goes dark.** A router that lost power or was switched
+  off without saying goodbye left the speaker joined to it for good: no fallback to another saved
+  network and no setup network until the speaker was power cycled. It now reports the lost link
+  after 8 s.
 - A speaker that is on its network when the router goes away opens its setup network after about
   a minute without a link and a failed rejoin, instead of searching for the router for ever.
 - A stream that plays true digital silence, such as a quiet passage or a silent track, is no longer reported as "no audio" after 45 seconds; only a source that delivers no audio at all is.
