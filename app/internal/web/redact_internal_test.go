@@ -104,3 +104,33 @@ func TestScrubNumbersMACAddresses(t *testing.T) {
 		t.Errorf("a second scrub renumbered the placeholders: %q", got)
 	}
 }
+
+// An EUI-64 interface identifier is the MAC spelled inside an IPv6 address: avahi logs
+// the link-local one at every start. It gets that MAC's placeholder.
+func TestScrubNumbersMACInIPv6InterfaceID(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+	red.learnDeviceID("A0F6FD112233")
+
+	for _, testCase := range []struct{ in, want string }{
+		{
+			"avahi-daemon[612]: Registering new address record for fe80::a2f6:fdff:fe11:2233 on wlan0.*.",
+			"avahi-daemon[612]: Registering new address record for fe80::<mac-1> on wlan0.*.",
+		},
+		{
+			"Joining mDNS multicast group on interface wlan0.IPv6 with address FE80::A2F6:FDFF:FE11:2233.",
+			"Joining mDNS multicast group on interface wlan0.IPv6 with address FE80::<mac-1>.",
+		},
+		{"inet6 fe80::ca0e:14ff:feaa:bbcc%wlan0/64", "inet6 fe80::<mac-2>%wlan0/64"},
+		{"router c8:0e:14:aa:bb:cc", "router <mac-2>"},
+		{"ula fd12:3456:0:1:ca0e:14ff:feaa:bbcc up", "ula fd12:3456:0:1:<mac-2> up"},
+		{"neighbour fe80::ff:fe00:1 lladdr", "neighbour fe80::<mac-3> lladdr"},
+		{"slaac 2a02:a46b:1:2:a2f6:fdff:fe11:2233 up", "slaac <public-ip> up"},
+		{"not eui-64: fe80::1 fe80::a2f6:fdff:1122:3344", "not eui-64: fe80::1 fe80::a2f6:fdff:1122:3344"},
+	} {
+		if got := red.scrub(testCase.in); got != testCase.want {
+			t.Errorf("scrub(%q) = %q, want %q", testCase.in, got, testCase.want)
+		}
+	}
+}

@@ -40,13 +40,14 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - An API request the client gave up on, such as a check that stopped waiting while the speaker
   booted, no longer logs a warning; a request the speaker fails while its client still waits
   does.
-
-### Fixed
-
 - Radio reads up to 3 s further ahead before it starts, and again after a Wi-Fi stall ran the
   read-ahead dry, so a stall of about 5 s plays through. A station whose burst holds 10 s of
   audio starts as fast as before.
 - The result of a firmware install is shown in the language of the page, not in English.
+- The SoundTouch 300 no longer wakes and plays a preset by itself when the soundbar reports
+  its state after a start.
+- Support bundles also redact the MAC address inside EUI-64 IPv6 addresses, such as the
+  link-local ones avahi logs.
 
 ## [app-v0.1.0-alpha.10] - 2026-11-30
 
@@ -73,8 +74,6 @@ The tenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
 - Clarified hardware test instructions for logs, network probes and playback.
 - Spotify Connect status and the support bundle show whether the speaker's discovery is
   registered and the last discovery error code.
-- The SoundTouch 300 no longer wakes and plays a preset by itself when the soundbar reports
-  its state after a start.
 
 ## [app-v0.1.0-alpha.9] - 2026-11-29
 

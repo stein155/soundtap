@@ -93,6 +93,10 @@ var (
 var macText = regexp.MustCompile(`(?i)[0-9a-f]{2}(?::[0-9a-f]{2}){5}|[0-9a-f]{2}(?:-[0-9a-f]{2}){5}|` +
 	`[0-9a-f]{2}(?:_[0-9a-f]{2}){5}`)
 
+// eui64Text matches the end of an IPv6 address whose interface identifier is EUI-64: a MAC
+// with ff:fe in the middle. A first group of zero may be folded into the "::".
+var eui64Text = regexp.MustCompile(`(?i):(?:([0-9a-f]{1,4}):|:)([0-9a-f]{0,2})ff:fe([0-9a-f]{2}):([0-9a-f]{1,4})`)
+
 // keptRanges are addresses that say nothing about where the owner lives: shared address
 // space (carrier NAT) and the documentation ranges, which the ST20's USB link uses
 // (203.0.113.0/30).
@@ -258,7 +262,7 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 // then public addresses. Private, loopback and link-local addresses stay: they say how the
 // speaker sees its network, and not where the owner lives. A MAC does say where: the
 // router's BSSID is in public Wi-Fi location databases, so every MAC, the speaker's own and
-// its paired phones' too, becomes a numbered placeholder.
+// its paired phones' too, becomes a numbered placeholder, also inside an address that stays.
 func (r *redactor) scrub(text string) string {
 	if r.match != nil {
 		text = r.replaceLiterals(text)
@@ -287,12 +291,41 @@ func (r *redactor) scrub(text string) string {
 	text = r.scrubMACs(text)
 	text = ipv4Text.ReplaceAllStringFunc(text, publicIPText)
 
-	return ipv6Text.ReplaceAllStringFunc(text, func(m string) string {
+	text = ipv6Text.ReplaceAllStringFunc(text, func(m string) string {
 		sub := ipv6Text.FindStringSubmatch(m)
 
 		return sub[1] + publicIPText(sub[2])
 	})
+
+	// Last: a public address is gone as a whole by now, prefix and all.
+	return r.scrubEUI64(text)
 }
+
+// scrubEUI64 replaces an EUI-64 interface identifier with its MAC's placeholder.
+func (r *redactor) scrubEUI64(text string) string {
+	return eui64Text.ReplaceAllStringFunc(text, func(match string) string {
+		sub := eui64Text.FindStringSubmatch(match)
+
+		var group [4]uint64
+		for i := range group {
+			// The pattern allows at most four hex digits; a folded group stays zero.
+			group[i], _ = strconv.ParseUint(sub[i+1], 16, 16)
+		}
+
+		// The universal/local bit is inverted in the identifier.
+		key := fmt.Sprintf("%04x%02x%02x%04x", group[0]^universalLocalBit, group[1], group[2], group[3])
+
+		lead := ":"
+		if strings.HasPrefix(match, "::") {
+			lead = "::" // the folded zero group keeps its "::"
+		}
+
+		return lead + r.macPlaceholderFor(key)
+	})
+}
+
+// universalLocalBit is the bit an EUI-64 identifier inverts in the MAC's first octet.
+const universalLocalBit = 0x0200
 
 // eachMAC calls fn with the place and the twelve lower-case hex digits of every
 // MAC address in text. A run of more than six octets is not a MAC.
