@@ -327,6 +327,8 @@ const ko: Messages = {
   wifiFailNotFound:
     '지난 시도: 스피커가 이 네트워크를 찾지 못했습니다. 이름과 공유기가 켜져 있고 가까이 있는지 확인하십시오.',
   wifiFailPmf: '이 네트워크에는 PMF가 필요하지만 이 스피커는 지원하지 않습니다.',
+  wifiFailWpa3:
+    '이 네트워크는 WPA3만 허용하지만 이 스피커는 WPA3를 지원하지 않습니다. 공유기를 WPA2 또는 WPA2/WPA3로 설정하세요.',
   wifiFailPassword: '지난 시도: 암호가 맞지 않습니다. 확인 후 다시 시도하십시오.',
   wifiFailRefused:
     '지난 시도: 공유기가 스피커를 거부했습니다. 암호, 보안 방식(WPA2), 공유기가 등록된 기기만 허용하는지 확인하십시오.',

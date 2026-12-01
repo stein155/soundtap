@@ -3016,6 +3016,7 @@
                         "not_found",
                         "wrong_password",
                         "pmf_required",
+                        "wpa3_required",
                         "refused",
                         "no_address",
                         "timeout"
@@ -3028,6 +3029,7 @@
                         "not_found",
                         "wrong_password",
                         "pmf_required",
+                        "wpa3_required",
                         "refused",
                         "no_address",
                         "timeout"

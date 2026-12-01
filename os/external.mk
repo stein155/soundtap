@@ -6,8 +6,10 @@ include $(BR2_EXTERNAL_SOUNDTAP_PATH)/ignore-cves.mk
 
 # wpa_supplicant 2.12 builds without WEP unless asked. SoundTap joins the WEP networks stock
 # joined, on every model (ADR 0136): its configure step uncomments every CONFIG_ENABLE entry.
+# CONFIG_IEEE80211W is optional management frame protection, and no SAE
+# (WPA3) is built.
 ifeq ($(BR2_PACKAGE_SOUNDTAP_RUNTIME),y)
-WPA_SUPPLICANT_CONFIG_ENABLE += CONFIG_WEP
+WPA_SUPPLICANT_CONFIG_ENABLE += CONFIG_WEP CONFIG_IEEE80211W
 endif
 
 ifeq ($(BR2_PACKAGE_SOUNDTAP_RUNTIME),y)

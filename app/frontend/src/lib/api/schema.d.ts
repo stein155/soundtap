@@ -3237,12 +3237,12 @@ export interface paths {
                              * @description Why the last Wi-Fi join failed; absent once a join worked
                              * @enum {string}
                              */
-                            joinFailed?: "not_found" | "wrong_password" | "pmf_required" | "refused" | "no_address" | "timeout";
+                            joinFailed?: "not_found" | "wrong_password" | "pmf_required" | "wpa3_required" | "refused" | "no_address" | "timeout";
                             /**
                              * @description Why new Wi-Fi settings did not take and the speaker went back to its last network; absent once dismissed
                              * @enum {string}
                              */
-                            fellBack?: "not_found" | "wrong_password" | "pmf_required" | "refused" | "no_address" | "timeout";
+                            fellBack?: "not_found" | "wrong_password" | "pmf_required" | "wpa3_required" | "refused" | "no_address" | "timeout";
                         };
                     };
                 };

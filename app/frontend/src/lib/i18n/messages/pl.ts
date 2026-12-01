@@ -335,6 +335,8 @@ const pl: Messages = {
   wifiFailNotFound:
     'Ostatnia próba: głośnik nie znalazł tej sieci. Sprawdź nazwę i upewnij się, że router jest włączony i stoi w pobliżu.',
   wifiFailPmf: 'Ta sieć wymaga PMF, którego ten głośnik nie obsługuje.',
+  wifiFailWpa3:
+    'Ta sieć akceptuje tylko WPA3, którego ten głośnik nie obsługuje. Ustaw w routerze WPA2 lub WPA2/WPA3.',
   wifiFailPassword: 'Ostatnia próba: hasło nie zostało przyjęte. Sprawdź je i spróbuj ponownie.',
   wifiFailRefused:
     'Ostatnia próba: router odrzucił głośnik. Sprawdź hasło, typ zabezpieczeń (WPA2) i to, czy router nie wpuszcza wyłącznie znanych urządzeń.',

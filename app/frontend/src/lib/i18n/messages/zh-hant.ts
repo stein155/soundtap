@@ -307,6 +307,7 @@ const zhHant: Messages = {
   setupRouterHint: '如果打不開，請在路由器的裝置清單中找到 {device}，然後開啟它的 IP 位址。',
   wifiFailNotFound: '上次嘗試：揚聲器找不到此網路。請檢查名稱，並確認路由器已開啟且在附近。',
   wifiFailPmf: '此網路需要 PMF，但此揚聲器不支援。',
+  wifiFailWpa3: '此網路僅接受 WPA3，但此揚聲器不支援。請將路由器設定為 WPA2 或 WPA2/WPA3。',
   wifiFailPassword: '上次嘗試：密碼未被接受。請檢查後再試一次。',
   wifiFailRefused:
     '上次嘗試：路由器拒絕了揚聲器。請檢查密碼、安全性類型（WPA2），以及路由器是否只允許已知裝置。',

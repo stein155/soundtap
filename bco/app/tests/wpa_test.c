@@ -354,18 +354,18 @@ static void tkip_and_wpa1(void)
     }
 }
 
-/* WPA3 (SAE, AKM 8, key descriptor version 0) and PSK-SHA256 (AKM 6, version 3) with management
+/* PSK-SHA256 (AKM 6, key descriptor version 3) with management
  * frame protection (ADR 0136): the PTK from IEEE 802.11's KDF-SHA256, every MIC AES-CMAC, key
  * data AES-wrapped; Message 2 repeats the RSN IE with MFPC; Message 3 carries the IGTK KDE beside
  * the GTK, and a Message 3 without it fails under MFP; a group rekey brings both keys again. */
 static void sha256_akms(void)
 {
     static const uint8_t aa[6] = {2, 0, 0, 0, 0, 0x3a}, spa[6] = {2, 0, 0, 0, 0, 0x3b};
-    static const unsigned akms[2] = {WPA_AKM_SAE, WPA_AKM_PSK_SHA256};
-    for (unsigned t = 0; t < 2; t++) {
+    static const unsigned akms[1] = {WPA_AKM_PSK_SHA256};
+    for (unsigned t = 0; t < 1; t++) {
         uint8_t pmk[32], sn[32], an[32], ptk[48], m[O_KD + 128], out[WPA_EAPOL_MAX], ie[WPA_IE_MAX], kd[96];
         uint8_t gtk[16], igtk[16], mic[16];
-        unsigned ver = akms[t] == WPA_AKM_SAE ? 0 : 3, i, n, ielen;
+        unsigned ver = 3, i, n, ielen;
         struct wpa_sm sm;
         size_t ol;
         int r;

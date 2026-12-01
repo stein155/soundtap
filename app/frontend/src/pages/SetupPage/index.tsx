@@ -23,6 +23,7 @@ const LOCAL = '';
 const JOIN_FAILED: Record<string, I18nKey> = {
   not_found: 'wifiFailNotFound',
   pmf_required: 'wifiFailPmf',
+  wpa3_required: 'wifiFailWpa3',
   wrong_password: 'wifiFailPassword',
   refused: 'wifiFailRefused',
   no_address: 'wifiFailAddress',

@@ -60,7 +60,7 @@ int wpa_extract_gtk(const uint8_t *kd, unsigned plen, uint8_t gtk[32], unsigned 
 /* What the association negotiated: protocol, cipher suite types and AKM suite type. */
 enum { WPA_PROTO_RSN = 1, WPA_PROTO_WPA = 2 };
 enum { WPA_CIPHER_TKIP = 2, WPA_CIPHER_CCMP = 4 };
-enum { WPA_AKM_PSK = 2, WPA_AKM_PSK_SHA256 = 6, WPA_AKM_SAE = 8 };
+enum { WPA_AKM_PSK = 2, WPA_AKM_PSK_SHA256 = 6 };
 /* RSN capabilities (low byte): management frame protection required, capable (ADR 0136). */
 #define WPA_CAP_MFPR 0x40u
 #define WPA_CAP_MFPC 0x80u
@@ -87,7 +87,7 @@ void wpa_pbkdf2(const uint8_t *pass, size_t pass_len, const uint8_t *ssid, size_
  * (TKIP: the TK, then the MIC key the AP sends with, then the one the station sends with). */
 void wpa_pmk_to_ptk(const uint8_t pmk[32], const uint8_t aa[6], const uint8_t spa[6],
                     const uint8_t anonce[32], const uint8_t snonce[32], uint8_t *ptk, unsigned ptk_len);
-/* The same under the SHA-256 AKMs (PSK-SHA256, SAE): IEEE 802.11's KDF-SHA256. */
+/* The same under the SHA-256 AKMs (PSK-SHA256): IEEE 802.11's KDF-SHA256. */
 void wpa_pmk_to_ptk_sha256(const uint8_t pmk[32], const uint8_t aa[6], const uint8_t spa[6],
                            const uint8_t anonce[32], const uint8_t snonce[32], uint8_t *ptk, unsigned ptk_len);
 
@@ -117,7 +117,7 @@ struct wpa_sm {
     uint8_t req_replay[8]; /* the counter of our last request (a MIC failure report) */
     uint8_t proto, pairwise, akm; /* WPA_PROTO_*, WPA_CIPHER_*, WPA_AKM_* (wpa_sm_config) */
     uint8_t ver;       /* key descriptor version: 1 under pairwise TKIP, 2 under CCMP, 3 under
-                        * PSK-SHA256, 0 (AKM-defined: CMAC and AES key wrap) under SAE */
+                        * PSK-SHA256 */
     uint8_t mfp;       /* management frame protection negotiated: an IGTK comes with the GTK */
     uint8_t igtk[16], ipn[6], igtk_set;
     int igtk_idx;      /* 4 or 5 */

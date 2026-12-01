@@ -338,6 +338,8 @@ const ro: Messages = {
   wifiFailNotFound:
     'Ultima încercare: difuzorul nu a găsit această rețea. Verificați numele și dacă routerul este pornit și aproape.',
   wifiFailPmf: 'Această rețea necesită PMF, pe care acest difuzor nu îl acceptă.',
+  wifiFailWpa3:
+    'Această rețea acceptă doar WPA3, pe care acest difuzor nu îl acceptă. Setează routerul la WPA2 sau WPA2/WPA3.',
   wifiFailPassword:
     'Ultima încercare: parola nu a fost acceptată. Verificați-o și încercați din nou.',
   wifiFailRefused:

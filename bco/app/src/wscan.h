@@ -136,7 +136,7 @@ static int ciphers_ok(unsigned group, unsigned pair)
  * capabilities, and returns 1 when this station can join with a password over PSK: a cipher
  * combination it joins (ciphers_ok), AKM PSK or PSK-SHA256 offered, and when management frame
  * protection is required (MFPR, capabilities bit 6; bit 7 is MFPC) pairwise CCMP, which PMF needs
- * (ADR 0136). A WPA2/WPA3 transition network qualifies; a WPA3-only one joins over SAE instead
+ * (ADR 0136). A WPA2/WPA3 transition network qualifies; a WPA3-only one is not joined,
  * (wifi.c match). */
 static int rsn_parse(const unsigned char *p, unsigned n, struct bss *b)
 {

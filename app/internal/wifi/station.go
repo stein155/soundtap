@@ -81,19 +81,18 @@ type joinResult struct {
 }
 
 // supplicantConf is the configuration wpa_supplicant starts with: its control socket, and
-// management frame protection where the radio's driver can do it (pmf=1 is turned off for a
-// driver without BIP, which the WL1835's is), with SAE only where PMF can then be used
-// (sae_check_mfp: a WPA2/WPA3 router joins over PSK instead), ADR 0136. The networks come over
-// the socket, so no key is ever written to a file.
+// optional management frame protection where the radio's driver can do it (pmf=1 is turned off
+// for a driver without BIP, which the WL1835's is), ADR 0136. No SAE is offered: a
+// WPA2/WPA3 router joins over PSK. The networks come over the socket, so no key is ever written
+// to a file.
 func supplicantConf(ctrlDir string) string {
-	return "ctrl_interface=" + ctrlDir + "\npmf=1\nsae_check_mfp=1\n"
+	return "ctrl_interface=" + ctrlDir + "\npmf=1\n"
 }
 
 // The settings a wpa_supplicant build may not know, each refused at most once per run
 // (Manager.refused): a join goes on without them and never fails for want of one.
 const (
-	refusedGlobal = "pmf=1 sae_check_mfp=1"
-	refusedSAE    = "SAE"
+	refusedGlobal = "pmf=1"
 	refusedSHA256 = "WPA-PSK-SHA256"
 	refusedWEP    = "WEP"
 )
@@ -108,13 +107,13 @@ func (m *Manager) refuse(setting, means string) {
 	m.log.Warn("wpa_supplicant refused an optional setting", "setting", setting, "means", means)
 }
 
-// startSupplicant starts wpa_supplicant on the station with supplicantConf. pmf and
-// sae_check_mfp are optional: when wpa_supplicant does not start with them, it is started
-// with the control socket alone. Only a refusal whose output names one of them (wpa_supplicant
+// startSupplicant starts wpa_supplicant on the station with supplicantConf. pmf is
+// optional: when wpa_supplicant does not start with it, it is started
+// with the control socket alone. Only a refusal whose output names it (wpa_supplicant
 // prints "Line 2: unknown global field 'pmf=1'." for a build that does not know it) is taken
 // as this build's answer and kept for the run; any other failure (the interface busy, the
 // ST20's network card not ready yet) leaves the next start to try the full configuration
-// again, so a WPA3 network is never given up for a passing error.
+// again, so PMF is never given up for a passing error.
 func (m *Manager) startSupplicant(ctx context.Context) error {
 	conf := filepath.Join(m.cfg.Paths.Tmp, "wpa_supplicant.conf")
 	bare := "ctrl_interface=" + m.cfg.Paths.CtrlDir + "\n"
@@ -145,12 +144,12 @@ func (m *Manager) startSupplicant(ctx context.Context) error {
 	}
 
 	if !refusesGlobal(out) {
-		m.log.Warn("wpa_supplicant started only without pmf=1 and sae_check_mfp=1 this time", "err", err)
+		m.log.Warn("wpa_supplicant started only without pmf=1 this time", "err", err)
 
 		return nil
 	}
 
-	m.log.Warn("wpa_supplicant did not start with pmf=1 and sae_check_mfp=1", "err", err)
+	m.log.Warn("wpa_supplicant did not start with pmf=1", "err", err)
 	m.refuse(refusedGlobal, "no management frame protection: WPA2 networks join without it")
 
 	return nil
@@ -161,7 +160,7 @@ func (m *Manager) startSupplicant(ctx context.Context) error {
 func refusesGlobal(out []byte) bool {
 	text := string(out)
 
-	return strings.Contains(text, "pmf") || strings.Contains(text, "sae_check_mfp")
+	return strings.Contains(text, "pmf")
 }
 
 // join starts wpa_supplicant with nets and udhcpc on wlan0 and waits for an address.
@@ -239,31 +238,12 @@ func (m *Manager) attach(ctx context.Context) (*session, error) {
 const keyMgmt = "key_mgmt"
 
 // The authentication suites a password network offers, most capable first (ADR 0136):
-// WPA/WPA2 with PSK-SHA256 and WPA3's SAE, then without SAE, then with SAE but without
-// PSK-SHA256, then plain WPA-PSK. A wpa_supplicant built without SAE (or without PSK-SHA256)
-// refuses the first; the network then joins over the next one it takes.
+// WPA/WPA2 with PSK-SHA256, then plain WPA-PSK. A wpa_supplicant built without PSK-SHA256
+// refuses the first; the network then joins over the second.
 const (
-	mgmtPSKSAE    = "WPA-PSK WPA-PSK-SHA256 SAE"
 	mgmtPSKSHA256 = "WPA-PSK WPA-PSK-SHA256"
-	mgmtPSKOnly   = "WPA-PSK SAE"
 	mgmtPSK       = "WPA-PSK"
 )
-
-// offers reports whether a password network still tries mgmt, given what this
-// wpa_supplicant refused so far. SAE needs the password itself, which a raw 64-digit key does
-// not give; WPA-PSK with SAE alone is only worth a try once PSK-SHA256 is known to be missing.
-func (m *Manager) offers(saved *network, mgmt string) bool {
-	switch mgmt {
-	case mgmtPSKSAE:
-		return saved.passphrase != "" && !m.refused[refusedSAE] && !m.refused[refusedSHA256]
-	case mgmtPSKSHA256:
-		return !m.refused[refusedSHA256]
-	case mgmtPSKOnly:
-		return saved.passphrase != "" && !m.refused[refusedSAE] && m.refused[refusedSHA256]
-	default:
-		return true
-	}
-}
 
 // setSecurity sets a network's security variables in wpa_supplicant (ADR 0136). It reports
 // false, without an error, for a network this build cannot join at all (WEP without
@@ -274,8 +254,7 @@ func (m *Manager) offers(saved *network, mgmt string) bool {
 //     point takes.
 //   - A password or a raw key: the PSK, then the most capable suites (offers) that
 //     wpa_supplicant takes; management frame protection comes from supplicantConf's pmf=1, so
-//     wpa_supplicant leaves it off for a driver that cannot do it. SAE's password goes as hex,
-//     so no quoting can go wrong.
+//     wpa_supplicant leaves it off for a driver that cannot do it.
 //   - Neither: an open network.
 func (m *Manager) setSecurity(ctx context.Context, conn *wpactrl.Conn, netID int, saved *network) (bool, error) {
 	switch {
@@ -313,99 +292,38 @@ func (m *Manager) setSecurity(ctx context.Context, conn *wpactrl.Conn, netID int
 	}
 }
 
-// setPSK sets a password network: its PSK, and the first suites wpa_supplicant takes, most
-// capable first. A refused SAE password or suite is logged once and the next suite is tried.
-// A refusal of the first, combined suite says only that SAE or PSK-SHA256 is missing: which
-// one is learnt from the next suites, so a build with SAE but without PSK-SHA256 still offers
-// WPA3.
+// setPSK sets a password network: its PSK, then PSK-SHA256 beside WPA-PSK where wpa_supplicant
+// takes it, else WPA-PSK alone. A refused PSK-SHA256 is logged once.
 func (m *Manager) setPSK(ctx context.Context, conn *wpactrl.Conn, netID int, saved *network) (bool, error) {
 	err := conn.SetNetwork(ctx, netID, "psk", saved.keyHex)
 	if err != nil {
 		return false, fmt.Errorf("psk: %w", err)
 	}
 
-	try := pskTry{saePassword: false, combinedRefused: false}
-
-	for _, mgmt := range []string{mgmtPSKSAE, mgmtPSKSHA256, mgmtPSKOnly, mgmtPSK} {
-		if !m.offers(saved, mgmt) {
-			continue
+	if !m.refused[refusedSHA256] {
+		err = conn.SetNetwork(ctx, netID, keyMgmt, mgmtPSKSHA256)
+		if err == nil {
+			return true, nil
 		}
 
-		var done bool
-
-		done, err = m.trySuite(ctx, conn, netID, saved, mgmt, &try)
-		if done || err != nil && !wpactrl.Refused(err) {
-			return done, err
-		}
-	}
-
-	return false, err // plain WPA-PSK refused: nothing left to try
-}
-
-// pskTry is what setPSK learnt so far: whether SAE's password is set, and whether the
-// combined suite was refused without saying for want of what.
-type pskTry struct {
-	saePassword     bool
-	combinedRefused bool
-}
-
-// trySuite offers one suite, with SAE's password first where it has SAE. It reports true once
-// wpa_supplicant takes the suite; a refusal comes back as wpactrl.Refused, after it is noted.
-func (m *Manager) trySuite(
-	ctx context.Context, conn *wpactrl.Conn, netID int, saved *network, mgmt string, try *pskTry,
-) (bool, error) {
-	if strings.HasSuffix(mgmt, " SAE") && !try.saePassword {
-		err := conn.SetNetwork(ctx, netID, "sae_password", hex.EncodeToString([]byte(saved.passphrase)))
-		if err != nil {
-			if wpactrl.Refused(err) {
-				m.refuse(refusedSAE, "no WPA3: WPA2 networks join without it")
-			}
-
-			return false, fmt.Errorf("sae_password: %w", err)
+		if !wpactrl.Refused(err) {
+			return false, fmt.Errorf("%s: %w", keyMgmt, err)
 		}
 
-		try.saePassword = true
-	}
-
-	err := conn.SetNetwork(ctx, netID, keyMgmt, mgmt)
-	if err == nil {
-		// PSK-SHA256 taken after the combined suite was refused: SAE was what it lacked
-		if mgmt == mgmtPSKSHA256 && try.combinedRefused {
-			m.refuse(refusedSAE, "no WPA3: WPA2 networks join without it")
-		}
-
-		return true, nil
-	}
-
-	if wpactrl.Refused(err) && m.refusedMgmt(mgmt) {
-		try.combinedRefused = true
-	}
-
-	return false, fmt.Errorf("%s: %w", keyMgmt, err)
-}
-
-// refusedMgmt notes what a refused suite says this wpa_supplicant lacks. It reports true for
-// the combined suite, whose refusal says only that SAE or PSK-SHA256 is missing: the next
-// suites tell which.
-func (m *Manager) refusedMgmt(mgmt string) bool {
-	switch mgmt {
-	case mgmtPSKSAE:
-		return true
-	case mgmtPSKSHA256:
 		m.refuse(refusedSHA256, "no PSK-SHA256: WPA2 networks join without it")
-	case mgmtPSKOnly:
-		m.refuse(refusedSAE, "no WPA3: WPA2 networks join without it")
-	default:
-		// plain WPA-PSK refused: nothing left to try
 	}
 
-	return false
+	err = conn.SetNetwork(ctx, netID, keyMgmt, mgmtPSK)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", keyMgmt, err)
+	}
+
+	return true, nil
 }
 
 // configure hands wpa_supplicant the networks: wifi.conf at the highest priority, the
 // known ones below in order. The name goes as hex and the key as the 32-byte PSK in hex, so
-// no quoting can go wrong; the passphrase goes only as SAE's password, in hex too, over the
-// control socket (ADR 0136). A hidden network answers only a probe that names it, and a typed
+// no quoting can go wrong; A hidden network answers only a probe that names it, and a typed
 // SSID may be hidden: every network is probed for.
 //
 // Only a control socket that stops answering for wifi.conf's network fails the join. A
@@ -540,8 +458,8 @@ func (m *Manager) setNetwork(
 
 // bssMatches reports whether a scanned BSS is saved's network: its SSID, with the security it
 // was saved with, as wpa_supplicant's flags show it. An open BSS never matches a WEP or WPA
-// network, nor a protected one an open network; a WPA network matches over PSK, or over SAE when
-// it has the password WPA3 needs.
+// network, nor a protected one an open network; a WPA network matches over PSK only: a WPA3-only
+// network (SAE without PSK) never matches.
 func bssMatches(b wpactrl.BSS, saved *network) bool {
 	has := func(words ...string) bool {
 		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(b.Flags, w) })
@@ -553,11 +471,11 @@ func bssMatches(b wpactrl.BSS, saved *network) bool {
 
 	switch saved.rec.security() {
 	case SecurityWEP:
-		return has("WEP") && !has("WPA", "RSN", "SAE")
+		return has("WEP") && !has("WPA", "RSN")
 	case secPSK:
-		return has("PSK") || saved.passphrase != "" && has("SAE")
+		return has("PSK")
 	default:
-		return !has("WEP", "WPA", "RSN", "SAE")
+		return !has("WEP", "WPA", "RSN")
 	}
 }
 
@@ -638,12 +556,28 @@ func (m *Manager) waitJoin(ctx context.Context, sess *session, saved *network) j
 		return res
 	}
 
-	res.reason = joinFailure(ctx, sess, res.seen, saved.ssid)
-	if res.reason != noAddress && m.pmfRequired(ctx, sess, saved) {
-		res.reason = "pmf_required"
-	}
+	res.reason = m.failReason(ctx, sess, res.seen, saved)
 
 	return res
+}
+
+// failReason is joinFailure, except that a network this speaker cannot join for lack of PMF says
+// so, and a WPA3-only one has its own reason.
+func (m *Manager) failReason(ctx context.Context, sess *session, seen []string, saved *network) string {
+	reason := joinFailure(ctx, sess, seen, saved.ssid)
+	if reason == noAddress {
+		return reason
+	}
+
+	if wpa3Only(ctx, sess, saved) {
+		return "wpa3_required"
+	}
+
+	if m.pmfRequired(ctx, sess, saved) {
+		return "pmf_required"
+	}
+
+	return reason
 }
 
 const noAddress = "no_address"
@@ -1036,6 +970,38 @@ func (m *Manager) pmfRequired(ctx context.Context, sess *session, saved *network
 		}
 	}
 	return found
+}
+
+// wpa3Only reports whether the network's name is in the scan only as WPA3 (SAE without PSK).
+// This speaker offers no SAE, so such a network is reported as wpa3_required.
+func wpa3Only(ctx context.Context, sess *session, saved *network) bool {
+	if saved.rec.security() != secPSK {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, pmfDiagnosticTimeout)
+	defer cancel()
+
+	bss, err := sess.scanResults(ctx)
+	if err != nil {
+		return false
+	}
+
+	sae := false
+
+	for _, res := range bss {
+		if res.SSID != saved.ssid {
+			continue
+		}
+
+		if strings.Contains(res.Flags, "PSK") {
+			return false
+		}
+
+		sae = sae || strings.Contains(res.Flags, "SAE")
+	}
+
+	return sae
 }
 
 // rsnRequiresPMF reads the MFPR bit in an RSN information element.

@@ -336,6 +336,8 @@ const ja: Messages = {
   wifiFailNotFound:
     '前回の試行：このネットワークが見つかりませんでした。名前と、ルーターの電源が入っていて近くにあるかを確認してください。',
   wifiFailPmf: 'このネットワークにはPMFが必要ですが、このスピーカーは対応していません。',
+  wifiFailWpa3:
+    'このネットワークはWPA3のみ対応で、このスピーカーはWPA3に対応していません。ルーターをWPA2またはWPA2/WPA3に設定してください。',
   wifiFailPassword:
     '前回の試行：パスワードが受け付けられませんでした。確認してもう一度お試しください。',
   wifiFailRefused:

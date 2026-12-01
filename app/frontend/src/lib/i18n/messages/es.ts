@@ -332,6 +332,8 @@ const es: Messages = {
   wifiFailNotFound:
     'Último intento: el altavoz no encontró esta red. Comprueba el nombre y que el router esté encendido y cerca.',
   wifiFailPmf: 'Esta red requiere PMF, que este altavoz no admite.',
+  wifiFailWpa3:
+    'Esta red solo admite WPA3, que este altavoz no admite. Configura el router en WPA2 o WPA2/WPA3.',
   wifiFailPassword:
     'Último intento: la contraseña no fue aceptada. Compruébala e inténtalo de nuevo.',
   wifiFailRefused:

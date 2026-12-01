@@ -17,6 +17,11 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 ### Changed
 
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
+- No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
+  none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now
+  says in the setup page and the settings that it only accepts WPA3, which the speaker does not
+  support, and to set the router to WPA2 or WPA2/WPA3. Management frame protection stays
+  optional. The SoundTouch 20's network card firmware and driver change with it.
 - Recorded SoundTouch 10 hardware checks on alpha.9 and a development build of main.
 
 - Recorded an owner run on a SoundTouch 20 Series II with alpha.8.

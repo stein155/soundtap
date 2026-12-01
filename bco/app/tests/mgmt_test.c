@@ -70,7 +70,7 @@ int main(void)
            (BCOLINK_CAPS & (BCOLINK_CAP_AP | BCOLINK_CAP_REPLAY | BCOLINK_CAP_FLOW | BCOLINK_CAP_STATS |
                             BCOLINK_CAP_EVENTS | BCOLINK_CAP_ROAM | BCOLINK_CAP_REGDOM |
                             BCOLINK_CAP_SCAN_SSID | BCOLINK_CAP_NVINFO | BCOLINK_CAP_APDIAG |
-                            BCOLINK_CAP_SECURITY | BCOLINK_CAP_WPA3 | BCOLINK_CAP_APBEACON)) == BCOLINK_CAPS &&
+                            BCOLINK_CAP_SECURITY | BCOLINK_CAP_PMF | BCOLINK_CAP_APBEACON)) == BCOLINK_CAPS &&
            BCOLINK_CAPS == 0x1fff);
     n = ask(5, 0, 0, r); assert(r[6] == 0 && r[7] == WIFI_IDLE && r[8] == 0 && n == MGMT_HDR + 16 + MGMT_SCAN_DETAIL_LEN &&
                                 r[17] == WIFI_FAIL_NONE && r[18] == 0 && r[19] == 0 && r[20] == 0);
@@ -190,38 +190,12 @@ int main(void)
     unsigned char sk[sizeof sp - 16];                              /* PSK with a 16-byte key */
     memcpy(sk, sp, 7), sk[6] = 16, memset(sk + 7, 0xab, 16), memset(sk + 23, 0xcd, 32);
     ask(3, sk, sizeof sk, r); assert(r[6] == 2 && fake_joins == 3);
-    /* SAE (security 3, no key) and the SCM's side of it (BCOLINK_CAP_WPA3) */
+    /* no SAE: security 3 (SAE) and its request types 18 to 20 are refused */
     unsigned char ss[1 + 3 + 2 + 32] = {3, 'w', 'p', '3', 3, 0};
     memset(ss + 6, 0xcd, 32);
-    ask(3, ss, sizeof ss, r); assert(r[6] == 0 && fake_sec == 3 && fake_key_len == 0);
-    ss[5] = 32; ask(3, ss, sizeof ss, r); assert(r[6] == 1); /* a key length past the end */
-    extern unsigned char fake_sae_out[600], fake_sae_tx[600], fake_sae_pmk[32], fake_sae_bssid[6];
-    extern unsigned fake_sae_out_len, fake_sae_tx_len, fake_sae_status, fake_sae_pmks;
-    const unsigned char ea[8] = {0, 0, 2, 0, 0, 0, 0, 0x42};
-    ask(18, ea, sizeof ea, r); assert(r[6] == 0 && fake_sae_status == 0 && fake_sae_bssid[5] == 0x42);
-    ask(18, ea, 7, r); assert(r[6] == 1);
-    const unsigned char commit[8] = {3, 0, 1, 0, 0, 0, 19, 0};
-    ask(19, commit, sizeof commit, r); assert(r[6] == 0 && fake_sae_tx_len == 8 && !memcmp(fake_sae_tx, commit, 8));
-    ask(19, commit, 0, r); assert(r[6] == 1);
-    unsigned char sp20[6 + 32];
-    memset(sp20, 0x77, sizeof sp20);
-    n = ask(20, sp20, sizeof sp20, r);
-    assert(r[6] == 0 && fake_sae_pmks == 1 && fake_sae_pmk[31] == 0x77 && n == MGMT_HDR + 1); /* never echoed */
-    ask(20, sp20, 37, r); assert(r[6] == 1 && fake_sae_pmks == 1);
-    /* the station's messages go up unasked: EXT_AUTH (start, bssid, ssid) and AUTH_FRAME */
-    static unsigned char up[MGMT_HDR + 1 + 24 + MGMT_SAE_MAX];
-    fake_sae_out[0] = WIFI_SAE_START, memcpy(fake_sae_out + 1, "\x02\x00\x00\x00\x00\x42", 6);
-    fake_sae_out[7] = 3, memcpy(fake_sae_out + 8, "wp3", 3), fake_sae_out_len = 11;
-    n = mgmt_sae_due(up);
-    assert(n == MGMT_HDR + 12 && up[1] == (18 | 0x80) && up[2] == 0 && up[3] == 0 && up[6] == 0 &&
-           up[7] == MGMT_EXT_AUTH_START && up[13] == 0x42 && up[14] == 3 && !memcmp(up + 15, "wp3", 3));
-    assert(!mgmt_sae_due(up));
-    mgmt_sae_lost(); /* the link refused it: the same message again */
-    assert(mgmt_sae_due(up) == n && up[7] == MGMT_EXT_AUTH_START);
-    fake_sae_out[0] = WIFI_SAE_FRAME;
-    memset(fake_sae_out + 1, 0xb0, 24 + 8), fake_sae_out_len = 1 + 24 + 8;
-    n = mgmt_sae_due(up);
-    assert(n == MGMT_HDR + 1 + 24 + 8 && up[1] == (19 | 0x80) && up[6] == 0 && up[7] == 0xb0);
+    ask(3, ss, sizeof ss, r); assert(r[6] == 2 && fake_joins == 3);
+    for (unsigned t = 18; t <= 20; t++)
+        ask(t, ss, sizeof ss, r), assert(r[6] != 0);
     ask(4, 0, 0, r); assert(r[6] == 0 && fake_leaves == 1);
     assert(fake_resets == 0); /* FORGET leaves the network; the core keeps running */
     ask(5, 0, 0, r); assert(r[7] == WIFI_IDLE && r[8] == 0);

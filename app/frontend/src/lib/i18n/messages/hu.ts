@@ -338,6 +338,8 @@ const hu: Messages = {
   wifiFailNotFound:
     'Utolsó próbálkozás: a hangszóró nem találta ezt a hálózatot. Ellenőrizze a nevet, és hogy a router be van-e kapcsolva és közel van-e.',
   wifiFailPmf: 'Ez a hálózat PMF-et igényel, amit ez a hangszóró nem támogat.',
+  wifiFailWpa3:
+    'Ez a hálózat csak WPA3-at fogad el, amit ez a hangszóró nem támogat. Állítsd a routert WPA2 vagy WPA2/WPA3 módra.',
   wifiFailPassword: 'Utolsó próbálkozás: a jelszó nem volt jó. Ellenőrizze, és próbálja újra.',
   wifiFailRefused:
     'Utolsó próbálkozás: a router elutasította a hangszórót. Ellenőrizze a jelszót, a biztonság típusát (WPA2), és hogy a router csak ismert eszközöket enged-e be.',

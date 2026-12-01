@@ -235,10 +235,10 @@ SoundTap, use the web page served by the speaker. Bose's app is not a supported 
 ### Which Wi-Fi networks does it join?
 
 The networks Bose's software joined: open, WEP, WPA and WPA2, and on the SoundTouch 20 only on
-2.4 GHz. The SoundTouch 20 is also built to join WPA3; the other speakers join a network that
-mixes WPA2 and WPA3 over WPA2, but not one that is WPA3 only. On a SoundTouch 20, WPA2, WPA,
+2.4 GHz. No speaker joins WPA3 (Bose's software did not either): a network that
+mixes WPA2 and WPA3 is joined over WPA2, one that is WPA3 only is not, and the setup page and settings say to set the router to WPA2 or WPA2/WPA3. On a SoundTouch 20, WPA2, WPA,
 mixed WPA/WPA2 and WEP networks have been tested and joined, and one that requires protected
-management frames. WPA3, a hidden network and an open network have not been tested on it yet,
+management frames. A hidden network and an open network have not been tested on it yet,
 and on the other speakers none of these kinds has had its own test. A phone has joined the
 SoundTouch 20's setup network and got an address; choosing your Wi-Fi on its setup page from a
 phone has not been tested on that model yet. See

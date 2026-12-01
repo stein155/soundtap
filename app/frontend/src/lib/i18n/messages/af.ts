@@ -333,6 +333,8 @@ const af: Messages = {
   wifiFailNotFound:
     'Vorige poging: die luidspreker kon hierdie netwerk nie vind nie. Kontroleer die naam en of die router aan en naby is.',
   wifiFailPmf: 'Hierdie netwerk vereis PMF, wat hierdie luidspreker nie ondersteun nie.',
+  wifiFailWpa3:
+    'Hierdie netwerk aanvaar net WPA3, wat hierdie luidspreker nie ondersteun nie. Stel die router op WPA2 of WPA2/WPA3.',
   wifiFailPassword:
     'Vorige poging: die wagwoord is nie aanvaar nie. Kontroleer dit en probeer weer.',
   wifiFailRefused:

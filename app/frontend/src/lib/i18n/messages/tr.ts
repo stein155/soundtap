@@ -333,6 +333,8 @@ const tr: Messages = {
   wifiFailNotFound:
     'Son deneme: hoparlör bu ağı bulamadı. Ağ adını ve modemin açık ve yakında olduğunu kontrol edin.',
   wifiFailPmf: 'Bu ağ, bu hoparlörün desteklemediği PMF gerektiriyor.',
+  wifiFailWpa3:
+    'Bu ağ yalnızca WPA3 kabul ediyor ve bu hoparlör WPA3 desteklemiyor. Yönlendiriciyi WPA2 veya WPA2/WPA3 olarak ayarlayın.',
   wifiFailPassword: 'Son deneme: şifre kabul edilmedi. Kontrol edip tekrar deneyin.',
   wifiFailRefused:
     'Son deneme: modem hoparlörü reddetti. Şifreyi, güvenlik türünü (WPA2) ve modemin yalnızca bilinen cihazlara izin verip vermediğini kontrol edin.',

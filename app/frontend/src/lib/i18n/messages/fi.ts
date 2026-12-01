@@ -336,6 +336,8 @@ const fi: Messages = {
   wifiFailNotFound:
     'Edellinen yritys: kaiutin ei löytänyt tätä verkkoa. Tarkista nimi ja että reititin on päällä ja lähellä.',
   wifiFailPmf: 'Tämä verkko vaatii PMF:n, jota tämä kaiutin ei tue.',
+  wifiFailWpa3:
+    'Tämä verkko hyväksyy vain WPA3:n, jota tämä kaiutin ei tue. Aseta reititin tilaan WPA2 tai WPA2/WPA3.',
   wifiFailPassword: 'Edellinen yritys: salasanaa ei hyväksytty. Tarkista se ja yritä uudelleen.',
   wifiFailRefused:
     'Edellinen yritys: reititin hylkäsi kaiuttimen. Tarkista salasana, suojaustyyppi (WPA2) ja salliiko reititin vain tunnetut laitteet.',

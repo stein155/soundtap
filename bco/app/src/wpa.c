@@ -174,7 +174,7 @@ void wpa_pbkdf2(const uint8_t *pass, size_t pass_len, const uint8_t *ssid, size_
 }
 
 /* ============================ SHA-256 (FIPS 180-4), HMAC-SHA256, KDF ============================ */
-/* For the AKMs with SHA-256 (PSK-SHA256 and SAE, ADR 0136): the 802.11 KDF that derives the PTK. */
+/* For the AKM with SHA-256 (PSK-SHA256, ADR 0136): the 802.11 KDF that derives the PTK. */
 struct sha256 {
     uint32_t h[8];
     uint64_t len;
@@ -641,7 +641,7 @@ void wpa_pmk_to_ptk(const uint8_t pmk[32], const uint8_t aa[6], const uint8_t sp
     wpa_sha1_prf(pmk, 32, "Pairwise key expansion", data, 76, ptk, ptk_len);
 }
 
-/* Under the SHA-256 AKMs (PSK-SHA256, SAE) the PTK comes from the KDF over the same data. */
+/* Under the SHA-256 AKMs (PSK-SHA256) the PTK comes from the KDF over the same data. */
 void wpa_pmk_to_ptk_sha256(const uint8_t pmk[32], const uint8_t aa[6], const uint8_t spa[6],
                            const uint8_t anonce[32], const uint8_t snonce[32], uint8_t *ptk, unsigned ptk_len)
 {
@@ -756,9 +756,8 @@ void wpa_sm_config(struct wpa_sm *sm, unsigned proto, unsigned pairwise, unsigne
     sm->akm = (uint8_t)akm;
     sm->ielen = (uint8_t)wpa_own_ie(sm->ie, proto, group, pairwise, akm, caps);
     /* the key descriptor version: HMAC-MD5 and RC4 under TKIP, HMAC-SHA1 and AES key wrap under
-     * CCMP; under PSK-SHA256 version 3 and under SAE 0 (AKM-defined), both AES-CMAC and AES key
-     * wrap (IEEE 802.11-2020 12.7.2) */
-    sm->ver = akm == WPA_AKM_SAE ? 0 : akm == WPA_AKM_PSK_SHA256 ? 3 : pairwise == WPA_CIPHER_TKIP ? 1 : 2;
+     * CCMP; under PSK-SHA256 version 3, AES-CMAC and AES key wrap (IEEE 802.11-2020 12.7.2) */
+    sm->ver = akm == WPA_AKM_PSK_SHA256 ? 3 : pairwise == WPA_CIPHER_TKIP ? 1 : 2;
     sm->mfp = (caps & WPA_CAP_MFPC) != 0;
     sm->ptk_len = pairwise == WPA_CIPHER_TKIP ? 64 : 48;
 }
@@ -1033,7 +1032,7 @@ int wpa_sm_rx(struct wpa_sm *sm, const uint8_t *in, size_t in_len, uint8_t *out,
         if (sm->state == WPA_DONE)
             wpa_sha1_prf(sm->snonce, 32, "SoundTap SNonce", in + O_NONCE, 32, sm->snonce, 32);
         cp(sm->anonce, in + O_NONCE, 32);
-        if (sm->akm == WPA_AKM_SAE || sm->akm == WPA_AKM_PSK_SHA256)
+        if (sm->akm == WPA_AKM_PSK_SHA256)
             wpa_pmk_to_ptk_sha256(sm->pmk, sm->aa, sm->spa, sm->anonce, sm->snonce, sm->tptk, sm->ptk_len);
         else
             wpa_pmk_to_ptk(sm->pmk, sm->aa, sm->spa, sm->anonce, sm->snonce, sm->tptk, sm->ptk_len);

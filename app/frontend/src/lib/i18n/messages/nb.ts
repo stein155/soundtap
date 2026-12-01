@@ -330,6 +330,8 @@ const nb: Messages = {
   wifiFailNotFound:
     'Siste forsøk: høyttaleren fant ikke dette nettverket. Sjekk navnet og at ruteren er på og i nærheten.',
   wifiFailPmf: 'Dette nettverket krever PMF, som denne høyttaleren ikke støtter.',
+  wifiFailWpa3:
+    'Dette nettverket godtar bare WPA3, som denne høyttaleren ikke støtter. Sett ruteren til WPA2 eller WPA2/WPA3.',
   wifiFailPassword: 'Siste forsøk: passordet ble ikke godtatt. Sjekk det og prøv igjen.',
   wifiFailRefused:
     'Siste forsøk: ruteren avviste høyttaleren. Sjekk passordet, sikkerhetstypen (WPA2) og om ruteren bare slipper inn kjente enheter.',

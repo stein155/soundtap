@@ -54,8 +54,8 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
   on [ST10, ST20 and Wireless Link](hardware-test.md#open-hardware-checks) recorded this
   working; they are not a guarantee for every firmware version or network. ST10/WLA can import
   WPA or open profiles. The ST20's own BCO station has joined WPA2, WPA/WPA2 mixed, WPA (TKIP),
-  WPA2 with TKIP, PMF-required and WEP networks on 2.4 GHz, saved through the API; WPA3 (SAE), a
-  hidden network and an open one have no verdict there, and the kinds of network of
+  WPA2 with TKIP, PMF-required and WEP networks on 2.4 GHz, saved through the API; a
+  hidden network and an open one have no verdict there (WPA3 is not offered, by the owner's decision of 2026-12-01), and the kinds of network of
   [ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md) have not run on the other
   models ([Wi-Fi security runs](#wi-fi-security-runs)). The setup
   network is proven on the SoundTouch 10, 20 and Wireless Link (see the table above). The
@@ -242,7 +242,7 @@ check.
   | WPA2-PSK, channel 13 | pass |
   | WEP, open system | pass |
   | WEP, shared key | pass |
-  | WPA3-SAE only; SAE transition | no verdict: the Pi's brcmfmac access point could not offer SAE properly |
+  | WPA3-SAE only; SAE transition | not offered since: no WPA3, by the owner's decision of 2026-12-01 (the run had no verdict: the Pi's brcmfmac access point could not offer SAE properly) |
   | Hidden SSID | no verdict: the access point failed to start once, then no lease; which side failed is unclear |
 
 - **Found in that run and fixed on main since** (in 0.1.0-alpha.8; not yet run again on

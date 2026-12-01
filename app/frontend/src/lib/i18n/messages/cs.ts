@@ -333,6 +333,8 @@ const cs: Messages = {
   wifiFailNotFound:
     'Poslední pokus: reproduktor tuto síť nenašel. Zkontrolujte název a zda je router zapnutý a nablízku.',
   wifiFailPmf: 'Tato síť vyžaduje PMF, které tento reproduktor nepodporuje.',
+  wifiFailWpa3:
+    'Tato síť přijímá pouze WPA3, které tento reproduktor nepodporuje. Nastavte router na WPA2 nebo WPA2/WPA3.',
   wifiFailPassword: 'Poslední pokus: heslo nebylo přijato. Zkontrolujte ho a zkuste to znovu.',
   wifiFailRefused:
     'Poslední pokus: router reproduktor odmítl. Zkontrolujte heslo, typ zabezpečení (WPA2) a zda router nepouští jen známá zařízení.',

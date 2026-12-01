@@ -329,6 +329,8 @@ const en = {
   wifiFailNotFound:
     'Last try: the speaker couldn’t find this network. Check the name and that the router is on and nearby.',
   wifiFailPmf: 'This network requires PMF, which this speaker does not support.',
+  wifiFailWpa3:
+    'This network only accepts WPA3, which this speaker does not support. Set the router to WPA2 or WPA2/WPA3.',
   wifiFailPassword: 'Last try: the password was not accepted. Check it and try again.',
   wifiFailRefused:
     'Last try: the router refused the speaker. Check the password, the security type (WPA2) and whether the router only lets in known devices.',

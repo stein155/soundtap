@@ -33,6 +33,7 @@ const SIGNAL_LABEL: Partial<Record<string, I18nKey>> = {
 const WIFI_FAIL: Partial<Record<string, I18nKey>> = {
   not_found: 'wifiFailNotFound',
   pmf_required: 'wifiFailPmf',
+  wpa3_required: 'wifiFailWpa3',
   wrong_password: 'wifiFailPassword',
   refused: 'wifiFailRefused',
   no_address: 'wifiFailAddress',

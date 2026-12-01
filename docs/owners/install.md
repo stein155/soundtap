@@ -271,11 +271,11 @@ speaker's name in your router's list of devices, or open `http://soundtap.local`
 After the install the speaker tries to join the Wi-Fi Bose's software was on. That has worked
 on all four models, but not on every network. A SoundTouch 10 or Wireless Link takes over WPA, WEP or open
 networks; a SoundTouch 20 joins 2.4 GHz networks that are open or use WEP, WPA or WPA2. Chosen on
-its setup page, a SoundTouch 20 is also built to join WPA3 networks; the other speakers join a
-network that mixes WPA2 and WPA3 over WPA2, and not one that is WPA3 only. On a SoundTouch 20,
+its setup page, no speaker joins WPA3 (Bose's software did not either): a network that mixes WPA2 and
+WPA3 is joined over WPA2, and one that is WPA3 only is not (the setup page says so). On a SoundTouch 20,
 WPA2, WPA, mixed WPA/WPA2 and WEP networks have been tested and joined, as well as one on
 channel 13 and one that requires protected management frames
-([the runs](../hardware/install-records.md#wi-fi-security-runs)). WPA3, a hidden network and an
+([the runs](../hardware/install-records.md#wi-fi-security-runs)). A hidden network and an
 open network have not been tested on it yet, and none of these kinds of network has had its own
 test on the other speakers. If the speaker does
 not show up on your network, use its setup network:

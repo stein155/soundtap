@@ -336,6 +336,8 @@ const fr: Messages = {
   wifiFailNotFound:
     'Dernier essai : l’enceinte n’a pas trouvé ce réseau. Vérifiez le nom et que le routeur est allumé et à proximité.',
   wifiFailPmf: 'Ce réseau exige PMF, que cette enceinte ne prend pas en charge.',
+  wifiFailWpa3:
+    'Ce réseau accepte uniquement WPA3, que cette enceinte ne prend pas en charge. Réglez le routeur sur WPA2 ou WPA2/WPA3.',
   wifiFailPassword:
     'Dernier essai : le mot de passe n’a pas été accepté. Vérifiez-le et réessayez.',
   wifiFailRefused:

@@ -346,17 +346,8 @@ static unsigned saq_on, saq_sent, saq_deadline, saq_id, saq_sub, saq_reason;
 #define MGMT_PN0 (1ull << 40)
 #define SAQ_MS 1000u /* wpa_supplicant's SA Query limit: no protected answer in this long, the link is gone */
 
-/* WPA3-SAE (ADR 0136): messages for the SCM (wifi_sae_next), and how the external authentication
- * stands: the PMK the SCM sent for the access point being joined, and its result. */
-#define SAE_Q 4u
-static unsigned char saeq[SAE_Q][1 + WIFI_SAE_MAX];
-static unsigned short saeq_len[SAE_Q];
-static unsigned saeq_in, saeq_out, sae_pmk, sae_result; /* sae_result: 0 waiting, 1 done, 2 refused */
-#define SAE_MS 15000u /* SAE's commit and confirm, with anti-clogging, well inside this */
-#define AUTH_SAE 3
-
 /* join sub-steps */
-enum { J_SCAN, J_SETUP, J_AUTH, J_ASSOC, J_4WAY, J_KEYS, J_SAE };
+enum { J_SCAN, J_SETUP, J_AUTH, J_ASSOC, J_4WAY, J_KEYS };
 static unsigned jstep, jtries, deadline, join_pending, corebd, rxauthok, rxassocok, kicked;
 static unsigned kick_sub, kick_reason; /* the deauthentication (0xc0) or disassociation (0xa0) and its reason */
 static unsigned assoc_caps; /* the capability field of the AP's accepting association response */
@@ -365,7 +356,7 @@ static unsigned fail_step, fail_code;
 #define JOIN_TRIES 5u /* auth/assoc attempts per join: a band-steering AP ignores the first few */
 static unsigned last_beacon;
 /* The joined access point's beacon or probe response no longer has the Privacy bit the profile
- * needs (set for WEP, WPA and WPA3, clear for an open network): the BSS changed its security. */
+ * needs (set for WEP and WPA, clear for an open network): the BSS changed its security. */
 static unsigned sec_changed;
 
 /* scan: pass 0 passive (0xc1) channels 1..13, pass 1 wildcard probe (0xc2), then 0xe4 */
@@ -633,7 +624,7 @@ static int send_assoc(void)
      * what join_attempt chose */
     unsigned char ie[WPA_IE_MAX];
     unsigned ielen = 0;
-    if (prof_sec == WIFI_SEC_PSK || prof_sec == WIFI_SEC_SAE)
+    if (prof_sec == WIFI_SEC_PSK)
         ielen = wpa_own_ie(ie, cur.proto, cur.grp, cur.pair, cur.akm, rsn_caps());
     body = wstation_assoc((volatile uint8_t *)a, TXFBUF, own, cur.bssid, rates,
                           (const char *)cur.ssid, cur.ssidlen, cur.caps, ie, ielen,
@@ -644,76 +635,7 @@ static int send_assoc(void)
     return 1;
 }
 
-/* ---- WPA3-SAE through the SCM, and protected management frames (ADR 0136) ---- */
-
-/* A message for the SCM (wifi_sae_next): the newest SAE_Q are kept. */
-static void sae_queue(unsigned kind, const unsigned char *p, unsigned n)
-{
-    unsigned i = saeq_in % SAE_Q;
-    if (n > WIFI_SAE_MAX)
-        return;
-    saeq[i][0] = (unsigned char)kind;
-    copy(saeq[i] + 1, p, n);
-    saeq_len[i] = (unsigned short)(1 + n);
-    if (saeq_in - saeq_out == SAE_Q)
-        saeq_out++;
-    saeq_in++;
-}
-
-/* Ask the SCM to run SAE with the access point being joined (or to stop): its BSSID and SSID. */
-static void sae_start(unsigned kind)
-{
-    unsigned char m[6 + 1 + 32];
-    copy(m, cur.bssid, 6);
-    m[6] = cur.ssidlen;
-    copy(m + 7, cur.ssid, cur.ssidlen);
-    if (kind == WIFI_SAE_START)
-        sae_pmk = 0, sae_result = 0;
-    sae_queue(kind, m, 7u + cur.ssidlen);
-}
-
-int wifi_sae_next(unsigned char *o, unsigned max)
-{
-    unsigned i = saeq_out % SAE_Q, n;
-    if (saeq_in == saeq_out || saeq_len[i] > max)
-        return 0;
-    n = saeq_len[i];
-    copy(o, saeq[i], n);
-    saeq_out++;
-    return (int)n;
-}
-
-/* wpa_supplicant's SAE frame (algorithm 3) to the access point being joined, as it built the body. */
-int wifi_sae_tx(const unsigned char *body, unsigned n)
-{
-    unsigned a;
-    if (state != WIFI_JOINING || jstep != J_SAE || n < 6 || n > WIFI_SAE_MAX || body[0] != AUTH_SAE || body[1])
-        return -1;
-    if (!(a = tx_buf()) || wframe((volatile uint8_t *)a, TXFBUF, 0xb0, cur.bssid, own, cur.bssid, rates, 0,
-                                  body, n) <= 0)
-        return -1;
-    tx_push(a, n, PEER_NONE, 0xffff);
-    return 0;
-}
-
-int wifi_set_pmk(const unsigned char bssid[6], const unsigned char pmk_in[32])
-{
-    if (prof_sec != WIFI_SEC_SAE || !have_cur || !same(bssid, cur.bssid, 6))
-        return -1;
-    copy(pmk, pmk_in, 32);
-    sae_pmk = 1;
-    return 0;
-}
-
-int wifi_sae_done(unsigned status, const unsigned char bssid[6])
-{
-    if (state != WIFI_JOINING || jstep != J_SAE || !same(bssid, cur.bssid, 6))
-        return -1;
-    sae_result = status ? 2 : 1;
-    if (status)
-        fail_step = WIFI_FAIL_AUTH, fail_code = status;
-    return 0;
-}
+/* ---- protected management frames (ADR 0136) ---- */
 
 /* A robust management frame to the AP under PMF: action, deauthentication or disassociation,
  * enciphered by the app as CCMP under the PTK's TK, sent TX_RAW. */
@@ -1044,18 +966,6 @@ static void rx_station(const volatile unsigned char *b, unsigned len)
         int all = (sub == 0xc0 || sub == 0xa0) && same(h + 4, ap_bcast, 6) && same(h + 16, cur.bssid, 6);
         if ((!all && !same(h + 4, own, 6)) || (fc & 0x0300) || len < 0xcc + 2)
             return;
-        /* WPA3-SAE: the access point's authentication frames go to the SCM, whose wpa_supplicant
-         * runs SAE (ADR 0136) */
-        if (sub == 0xb0 && !(fc & 0x4000) && len >= 0xcc + 6 && le16(body) == AUTH_SAE) {
-            unsigned char fr[24 + WIFI_SAE_MAX - 24];
-            /* the header, then the body (the record keeps 8 bytes of cipher room between them) */
-            if (state == WIFI_JOINING && jstep == J_SAE && 24 + len - 0xcc <= sizeof fr) {
-                copy(fr, h, 24);
-                copy(fr + 24, body, len - 0xcc);
-                sae_queue(WIFI_SAE_FRAME, fr, 24 + len - 0xcc);
-            }
-            return;
-        }
         /* Under PMF (ADR 0136) a robust frame from the AP (deauthentication, disassociation,
          * action) counts only protected: unicast under CCMP, group-addressed with BIP. An
          * unprotected deauthentication or disassociation starts an SA Query instead, an
@@ -1957,13 +1867,6 @@ static int named(const struct bss *b)
  * this station join (wscan.h rsn_parse, wpa_parse). */
 static int choose(const struct bss *b, unsigned *proto, unsigned *pair, unsigned *grp)
 {
-    if (prof_sec == WIFI_SEC_SAE) { /* SAE: RSN, CCMP, PMF capable (WPA3 requires it) */
-        if (!b->rsn || !(b->rakm & BSS_SAE) || !(b->rpair & BSS_CCMP) || b->grp != WPA_CIPHER_CCMP ||
-            !(b->rcaps & WPA_CAP_MFPC))
-            return 0;
-        *proto = WPA_PROTO_RSN, *pair = WPA_CIPHER_CCMP, *grp = b->grp;
-        return 1;
-    }
     if (b->rsnok)
         *proto = WPA_PROTO_RSN, *pair = (b->rpair & BSS_CCMP) ? WPA_CIPHER_CCMP : WPA_CIPHER_TKIP,
         *grp = b->grp;
@@ -1987,14 +1890,13 @@ static int match(const struct bss *b)
         return !(b->caps & 0x10) && !b->rsn && !b->wpa;
     if (prof_sec == WIFI_SEC_WEP) /* the Privacy bit without an RSN or WPA IE */
         return (b->caps & 0x10) && !b->rsn && !b->wpa;
-    /* SAE and PSK both take what choose takes: SAE a WPA3 or transition network, PSK its PSK side */
     if (!choose(b, &proto, &pair, &grp))
         return 0;
     return !(cm_on && now - cm_t < CM_HOLD_MS && (pair == WPA_CIPHER_TKIP || grp == WPA_CIPHER_TKIP));
 }
 
 /* The SSID is there, but only with security this station cannot join with the profile (WPA3
- * only, management frame protection required, no CCMP, or another security than the profile's),
+ * only, which it does not offer; management frame protection required, no CCMP, or another security than the profile's),
  * so the failure says so instead of "not found". */
 static int seen_other(void)
 {
@@ -2114,10 +2016,9 @@ static void join_attempt(void)
         unsigned proto = 0, pair = 0, grp = 0;
         choose(&bsstab[i], &proto, &pair, &grp);
         cur.proto = (unsigned char)proto, cur.pair = (unsigned char)pair, cur.grp = (unsigned char)grp;
-        /* the AKM wpa_supplicant would take: SAE for an SAE profile, PSK-SHA256 over PSK; PMF
+        /* the AKM wpa_supplicant would take: PSK-SHA256 over PSK; PMF
          * whenever the access point can and the pairwise cipher is CCMP */
-        cur.akm = prof_sec == WIFI_SEC_SAE ? WPA_AKM_SAE :
-                  proto == WPA_PROTO_RSN && (bsstab[i].rakm & BSS_PSK256) ? WPA_AKM_PSK_SHA256 : WPA_AKM_PSK;
+        cur.akm = proto == WPA_PROTO_RSN && (bsstab[i].rakm & BSS_PSK256) ? WPA_AKM_PSK_SHA256 : WPA_AKM_PSK;
         cur.mfp = proto == WPA_PROTO_RSN && pair == WPA_CIPHER_CCMP && (bsstab[i].rcaps & WPA_CAP_MFPC);
     }
     cur.rsn = bsstab[i].rsn, cur.wpa = bsstab[i].wpa; /* what STATUS reports it offers */
@@ -2128,9 +2029,8 @@ static void join_attempt(void)
     keyed = ap_keyed = 0, keys_due = 0, rxauthok = rxassocok = kicked = 0, eappend = 0, assoc_caps = 0;
     eapol_buf = 0;
     /* WEP shared key asks with algorithm 1 at once; "auto" starts with open system */
-    auth_alg = prof_sec == WIFI_SEC_WEP && wep_auth == WIFI_WEP_SHARED ? AUTH_SHARED_KEY :
-               prof_sec == WIFI_SEC_SAE ? AUTH_SAE : 0;
-    challenge_due = 0, sae_result = 0;
+    auth_alg = prof_sec == WIFI_SEC_WEP && wep_auth == WIFI_WEP_SHARED ? AUTH_SHARED_KEY : 0;
+    challenge_due = 0;
     build_join_bc(bc, cur.bssid, cur.chan);
     corebd = 0;
     wr_cmd_checked(&tx, 0xbc, MGMT_MODULE, 11, bc, sizeof bc);
@@ -2185,11 +2085,6 @@ static void join_step(void)
         if (!wr_cmd_checked(&tx, CMD_JOIN_DONE, 0x12, 11, jd, sizeof jd))
             return; /* ring full: still J_SETUP, the next poll tries again */
         DOORBELL();
-        if (prof_sec == WIFI_SEC_SAE) { /* the SCM runs SAE (sae_start); then J_SAE */
-            sae_start(WIFI_SAE_START);
-            jstep = J_SAE, deadline = now + SAE_MS;
-            return;
-        }
         if (!send_auth()) {
             retry();
             return;
@@ -2197,17 +2092,6 @@ static void join_step(void)
         jstep = J_AUTH, deadline = now + 2000;
         return;
     }
-    case J_SAE: /* the SCM's SAE: done once it sent the PMK and the result, then associate */
-        if (sae_result == 1 && sae_pmk) {
-            rxauthok = 1, jstep = J_AUTH;
-            join_step();
-        } else if (sae_result == 2 || due(deadline)) {
-            if (sae_result != 2)
-                fail_step = WIFI_FAIL_AUTH_TIMEOUT, fail_code = 0;
-            sae_start(WIFI_SAE_ABORT);
-            retry();
-        }
-        return;
     case J_AUTH:
         /* WEP shared key: answer the challenge, then wait for transaction 4. With "auto" an AP
          * that refuses open system for its algorithm gets shared key, in the same attempt. */
@@ -2242,7 +2126,7 @@ static void join_step(void)
         }
         return;
     case J_ASSOC:
-        /* The answer must agree on privacy: a WEP, WPA or WPA3 profile needs the Privacy bit (WEP
+        /* The answer must agree on privacy: a WEP or WPA profile needs the Privacy bit (WEP
          * has no handshake that proves the access point holds the key, so this is its only proof
          * the network is not open), an open profile needs it clear. Otherwise leave and fail on
          * security; the entry learns the change, so the next attempt fails at once. */
@@ -2555,8 +2439,7 @@ int wifi_join(const unsigned char *ssid, unsigned ssid_len, unsigned sec, const 
 {
     if (ssid_len < 1 || ssid_len > 32 || state == WIFI_AP ||
         !((sec == WIFI_SEC_OPEN && !key_len) || (sec == WIFI_SEC_PSK && key_len == 32) ||
-          (sec == WIFI_SEC_WEP && (key_len == 7 || key_len == 15) && key[0] < 4 && key[1] <= WIFI_WEP_AUTO) ||
-          (sec == WIFI_SEC_SAE && !key_len)))
+          (sec == WIFI_SEC_WEP && (key_len == 7 || key_len == 15) && key[0] < 4 && key[1] <= WIFI_WEP_AUTO)))
         return -1;
     drop_link();
     copy(cur.ssid, ssid, ssid_len);

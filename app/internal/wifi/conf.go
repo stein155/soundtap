@@ -115,7 +115,7 @@ func (r Record) Line() string {
 	return line
 }
 
-// secPSK is security's word for a password or raw-key network (WPA, WPA2, WPA3).
+// secPSK is security's word for a password or raw-key network (WPA, WPA2).
 const secPSK = "psk"
 
 // security is how r joins: SecurityWEP, secPSK for a password or a raw key, "" for an open
@@ -386,15 +386,13 @@ func wepKeyHex(key string) (string, bool) {
 }
 
 // network is one block handed to wpa_supplicant: the name and the 32-byte key in hex, the
-// WEP key in hex with its index, or no key for an open network. passphrase is kept for SAE,
-// which needs the password itself (ADR 0136), when the record has one.
+// WEP key in hex with its index, or no key for an open network.
 type network struct {
-	rec        Record
-	ssid       string
-	keyHex     string
-	wepHex     string
-	wepIndex   int
-	passphrase string
+	rec      Record
+	ssid     string
+	keyHex   string
+	wepHex   string
+	wepIndex int
 }
 
 var (
@@ -405,9 +403,8 @@ var (
 )
 
 // decode turns a stored network into what wpa_supplicant gets. A passphrase becomes its
-// key here (PBKDF2-SHA1 over the name, as wpa_passphrase); it reaches the supplicant only as
-// SAE's password over the control socket (WPA3 needs the password itself, ADR 0136), never a
-// file or a log.
+// key here (PBKDF2-SHA1 over the name, as wpa_passphrase); the passphrase itself never
+// reaches the supplicant, a file or a log.
 func decode(rec Record) (network, error) {
 	var none network
 
@@ -421,7 +418,7 @@ func decode(rec Record) (network, error) {
 		return none, errBadConf
 	}
 
-	decoded := network{rec: rec, ssid: string(ssid), keyHex: "", wepHex: "", wepIndex: 0, passphrase: ""}
+	decoded := network{rec: rec, ssid: string(ssid), keyHex: "", wepHex: "", wepIndex: 0}
 	switch {
 	case rec.Security == SecurityWEP:
 		key, ok := wepKeyHex(string(pass))
@@ -447,7 +444,6 @@ func decode(rec Record) (network, error) {
 		}
 
 		decoded.keyHex = hex.EncodeToString(key)
-		decoded.passphrase = string(pass)
 	default:
 		// An open network: no key.
 	}

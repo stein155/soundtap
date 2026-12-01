@@ -338,6 +338,8 @@ const it: Messages = {
   wifiFailNotFound:
     'Ultimo tentativo: il diffusore non ha trovato questa rete. Controlla il nome e che il router sia acceso e vicino.',
   wifiFailPmf: 'Questa rete richiede PMF, che questo altoparlante non supporta.',
+  wifiFailWpa3:
+    'Questa rete accetta solo WPA3, che questo altoparlante non supporta. Imposta il router su WPA2 o WPA2/WPA3.',
   wifiFailPassword: 'Ultimo tentativo: la password non è stata accettata. Controllala e riprova.',
   wifiFailRefused:
     'Ultimo tentativo: il router ha rifiutato il diffusore. Controlla la password, il tipo di sicurezza (WPA2) e se il router accetta solo dispositivi noti.',

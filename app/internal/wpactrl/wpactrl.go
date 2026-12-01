@@ -76,8 +76,8 @@ type replyError struct {
 func (e *replyError) Error() string { return "wpactrl " + e.verb + ": " + e.reply }
 
 // Refused reports whether err is wpa_supplicant answering FAIL: it heard the command and
-// turned it down, as a SET_NETWORK with a value its build does not know (SAE without
-// CONFIG_SAE, a WEP key without CONFIG_WEP). A socket error or a timeout is not a refusal.
+// turned it down, as a SET_NETWORK with a value its build does not know (PSK-SHA256 without
+// support for it, a WEP key without CONFIG_WEP). A socket error or a timeout is not a refusal.
 func Refused(err error) bool {
 	var re *replyError
 

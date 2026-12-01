@@ -333,6 +333,8 @@ const sl: Messages = {
   wifiFailNotFound:
     'Zadnji poskus: zvočnik tega omrežja ni našel. Preverite ime omrežja ter ali je usmerjevalnik vklopljen in v bližini.',
   wifiFailPmf: 'To omrežje zahteva PMF, ki ga ta zvočnik ne podpira.',
+  wifiFailWpa3:
+    'To omrežje sprejema samo WPA3, ki ga ta zvočnik ne podpira. Nastavite usmerjevalnik na WPA2 ali WPA2/WPA3.',
   wifiFailPassword: 'Zadnji poskus: geslo ni bilo sprejeto. Preverite ga in poskusite znova.',
   wifiFailRefused:
     'Zadnji poskus: usmerjevalnik je zavrnil zvočnik. Preverite geslo, vrsto zaščite (WPA2) in ali usmerjevalnik spušča le znane naprave.',

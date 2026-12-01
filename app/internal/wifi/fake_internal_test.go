@@ -287,7 +287,7 @@ type fakeSys struct {
 	servers map[int]*wpactrltest.Server
 	exits   map[int]chan struct{} // closed to end a daemon Start started
 	// refuse says which SET_NETWORK variable and value this wpa_supplicant build turns down
-	// (nil: none), as one built without CONFIG_SAE or CONFIG_WEP does
+	// (nil: none), as one built without PSK-SHA256 or CONFIG_WEP does
 	refuse func(variable, value string) bool
 	// badConf is a line wpa_supplicant does not start with ("": it takes every line)
 	badConf string

@@ -341,6 +341,8 @@ const de: Messages = {
   wifiFailNotFound:
     'Letzter Versuch: Der Lautsprecher hat dieses Netzwerk nicht gefunden. Prüfen Sie den Namen und ob der Router eingeschaltet und in der Nähe ist.',
   wifiFailPmf: 'Dieses Netzwerk benötigt PMF, das dieser Lautsprecher nicht unterstützt.',
+  wifiFailWpa3:
+    'Dieses Netzwerk akzeptiert nur WPA3, das dieser Lautsprecher nicht unterstützt. Stellen Sie den Router auf WPA2 oder WPA2/WPA3 ein.',
   wifiFailPassword:
     'Letzter Versuch: Das Passwort wurde nicht akzeptiert. Prüfen Sie es und versuchen Sie es erneut.',
   wifiFailRefused:

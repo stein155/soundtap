@@ -1487,17 +1487,16 @@ static unsigned rx_protected(unsigned fc, const unsigned char *body, unsigned n,
     return 0xcc + m;
 }
 
-/* WPA3 (ADR 0136): an SAE profile asks the SCM for SAE with the AP's BSSID and SSID, passes the
- * AP's SAE frames up and sends the SCM's; with the PMK and the result it associates with AKM 8 and
- * MFPC, and runs the 4-way with that PMK. Under PMF an unprotected deauthentication starts an SA
+/* PMF (ADR 0136), and no WPA3: a PSK profile does not join a WPA3-only network and an SAE profile
+ * is refused. Under PMF an unprotected deauthentication starts an SA
  * Query (protected) instead of ending the link, which a protected answer stops and silence ends;
  * a protected one (CCMP) ends it, a replayed one does not; a deauthentication to everybody needs a
  * valid MMIE; the AP's SA Query is answered, protected. */
-static void wpa3_and_pmf(void)
+static void pmf_no_wpa3(void)
 {
     static const unsigned char own_mac[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55};
     static const unsigned char ies[] = {0, 3, 'w', 'p', '3', 1, 4, 0x82, 0x84, 0x8b, 0x96, 3, 1, 6};
-    unsigned char seed0[32] = {0}, msg[600], spmk[32];
+    unsigned char seed0[32] = {0};
     copy(own, own_mac, 6);
     cmd_ring(63);
     tx_frames();
@@ -1515,51 +1514,15 @@ static void wpa3_and_pmf(void)
     join_attempt();
     assert(state == WIFI_FAILED && fail_step == WIFI_FAIL_SECURITY);
     state = WIFI_IDLE;
-    heard_now();
-    assert(wifi_join((const unsigned char *)"wp3", 3, WIFI_SEC_SAE, 0, 0, seed0, 0, 0) == 0);
-    assert(state == WIFI_JOINING && cur.akm == WPA_AKM_SAE && cur.mfp);
-    corebd = 1;
-    join_step();
-    assert(jstep == J_SAE);
-    int n = wifi_sae_next(msg, sizeof msg);
-    assert(n == 1 + 6 + 1 + 3 && msg[0] == WIFI_SAE_START && !memcmp(msg + 1, AP, 6) && msg[7] == 3 &&
-           !memcmp(msg + 8, "wp3", 3));
-    /* the AP's commit goes up whole; another algorithm is not SAE's */
-    unsigned char commit[6 + 2 + 32 + 64] = {3, 0, 1, 0, 0, 0, 19, 0};
-    rx_station(rxm, rx_from_ap(0xb0, own, commit, sizeof commit));
-    n = wifi_sae_next(msg, sizeof msg);
-    assert(n == 1 + 24 + (int)sizeof commit && msg[0] == WIFI_SAE_FRAME && msg[1] == 0xb0 && msg[25] == 3);
-    /* the SCM's commit goes out to the AP */
-    tx_frames();
-    assert(wifi_sae_tx(commit, sizeof commit) == 0);
-    const unsigned char *d = last_frame() + 8;
-    assert(d[0x18] == 0xb0 && !memcmp(d + 0x1c, AP, 6) && d[0xc4] == 3 && d[0xc4 + 2] == 1);
-    assert(wifi_sae_tx(ies, 6) == -1);                      /* not an SAE frame body */
-    /* the PMK, then the result: association with AKM 8 and MFPC */
-    for (unsigned i = 0; i < 32; i++)
-        spmk[i] = (unsigned char)(0x90 + i);
-    static const unsigned char other[6] = {2, 0, 0, 0, 0, 9};
-    assert(wifi_set_pmk(other, spmk) == -1);
-    assert(wifi_set_pmk(AP, spmk) == 0 && !memcmp(pmk, spmk, 32));
-    assert(wifi_sae_done(0, AP) == 0);
-    tx_frames();
-    join_step();
-    assert(jstep == J_ASSOC);
-    d = last_frame() + 8;
-    unsigned char ie[WPA_IE_MAX];
-    unsigned iel = wpa_own_ie(ie, WPA_PROTO_RSN, 4, 4, WPA_AKM_SAE, WPA_CAP_MFPC | WPA_CAP_MFPR);
-    assert(d[0x18] == 0x00 && !memcmp(d + 0xc4 + 4 + 5 + 10 + 6, ie, iel));
-    rxassocok = 1, assoc_caps = 0x0011; /* accepted, Privacy set */
-    join_step();
-    assert(jstep == J_4WAY && sm.akm == WPA_AKM_SAE && sm.mfp && sm.ver == 0 && !memcmp(sm.pmk, spmk, 32));
-    /* a refused SAE: the attempt fails with the status */
-    jstep = J_SAE, sae_result = 0, deadline = now + 1000;
-    assert(wifi_sae_done(1, AP) == 0 && sae_result == 2);
+    /* no SAE: there is no SAE profile */
+    assert(wifi_join((const unsigned char *)"wp3", 3, 3, 0, 0, seed0, 0, 0) == -1);
+    const unsigned char *d;
 
     /* ---- PMF, the link up ---- */
     unsigned char tk[16], gk[16];
     for (unsigned i = 0; i < 16; i++)
         tk[i] = (unsigned char)(0x30 + i), gk[i] = (unsigned char)(0x70 + i);
+    copy(cur.bssid, AP, 6), have_cur = 1;
     state = WIFI_UP, keyed = 1, kicked = 0, pmf = 1, saq_on = 0;
     memcpy(mgmt_tk, tk, 16), mgmt_pn = MGMT_PN0, mgmt_rxpn = 0;
     memcpy(igtk, gk, 16), igtk_id = 4, ipn = 10;
@@ -1636,7 +1599,7 @@ static void wpa3_and_pmf(void)
     assert(!kicked);
     wifi_leave();
     nbss = 0, state = WIFI_IDLE;
-    printf("ok: WPA3 over the SCM's SAE, PMF with SA Query, CCMP and BIP on management frames\n");
+    printf("ok: no WPA3, PMF with SA Query, CCMP and BIP on management frames\n");
 }
 
 int main(void)
@@ -1688,6 +1651,6 @@ int main(void)
     long_challenge();
     wep_never_open();
     privacy_twin();
-    wpa3_and_pmf();
+    pmf_no_wpa3();
     return 0;
 }

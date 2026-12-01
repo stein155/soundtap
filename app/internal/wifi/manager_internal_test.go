@@ -6,9 +6,7 @@ package wifi
 import (
 	"context"
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
-	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -138,8 +136,8 @@ func TestRawKeyJoinsWithoutSAE(t *testing.T) {
 	}
 
 	for _, c := range cmds {
-		if strings.Contains(c, "sae_password") {
-			t.Errorf("a raw key has no SAE password: %q", c)
+		if strings.Contains(c, "sae") {
+			t.Errorf("a raw key has no SAE: %q", c)
 		}
 	}
 }
@@ -245,79 +243,7 @@ func (l *lockedWriter) String() string {
 	return l.w.String()
 }
 
-// noSAE is a wpa_supplicant built without CONFIG_SAE: it refuses SAE in key_mgmt and its
-// password, as the one in a stale incremental build did on an ST20.
-func noSAE(variable, value string) bool {
-	return variable == "sae_password" || variable == keyMgmt && slices.Contains(strings.Fields(value), "SAE")
-}
-
-// A wpa_supplicant without SAE still joins a WPA2 network over PSK, says once what it
-// refused, and the next join no longer offers it.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
-func TestJoinWithoutSAEFallsBackToPSK(t *testing.T) {
-	bench := newRig(t, "spotty")
-
-	logs := &lockedWriter{w: &strings.Builder{}, mu: sync.Mutex{}}
-	bench.m.log = slog.New(slog.NewTextHandler(logs, nil))
-	bench.save("home", "homepass1")
-	bench.sys.where["home"] = "ok"
-	bench.sys.keys["home"] = "homepass1"
-	bench.sys.refuse = noSAE
-	bench.start()
-	bench.eventually("network-ready", func() bool { return bench.exists("network-ready") })
-
-	cmds := bench.sys.supServer().Commands()
-	if !slices.Contains(cmds, "SET_NETWORK 0 key_mgmt WPA-PSK WPA-PSK-SHA256") ||
-		!slices.Contains(cmds, "ENABLE_NETWORK 0") {
-		t.Fatalf("the network did not fall back to WPA-PSK: %q", cmds)
-	}
-
-	bench.stop()
-
-	if !bench.m.refused[refusedSAE] || bench.m.refused[refusedSHA256] {
-		t.Errorf("refused = %v; want SAE alone", bench.m.refused)
-	}
-
-	if n := strings.Count(logs.String(), "refused an optional setting"); n != 1 {
-		t.Errorf("logged the refusal %d times:\n%s", n, logs.String())
-	}
-
-	// the next join does not try SAE again
-	ctx := context.Background()
-	srv := wpactrltest.Listen(t, wpactrltest.ShortDir(t), "wlan9", func(cmd string) string {
-		if cmd == "ADD_NETWORK" {
-			return "0\n"
-		}
-
-		if strings.Contains(cmd, "SAE") || strings.Contains(cmd, "sae_password") {
-			t.Errorf("SAE tried again: %q", cmd)
-		}
-
-		return "OK\n"
-	})
-
-	conn, err := wpactrl.Dial(srv.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer conn.Close()
-
-	nets, err := networks(bench.conf, NewRecord("home", "", "homepass1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	sess := &session{conn: conn, records: map[int]Record{}, wrongKey: false, security: false, lost: false}
-
-	err = bench.m.configure(ctx, sess, nets)
-	if err != nil || len(sess.records) != 1 {
-		t.Fatalf("configure = %v, records %v", err, sess.records)
-	}
-}
-
-// A wpa_supplicant that knows neither SAE nor PSK-SHA256 joins over plain WPA-PSK.
+// A wpa_supplicant without PSK-SHA256 joins over plain WPA-PSK and says so once.
 //
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestJoinWithoutPSKSHA256FallsBackToWPAPSK(t *testing.T) {
@@ -326,7 +252,7 @@ func TestJoinWithoutPSKSHA256FallsBackToWPAPSK(t *testing.T) {
 	bench.sys.where["home"] = "ok"
 	bench.sys.keys["home"] = "homepass1"
 	bench.sys.refuse = func(variable, value string) bool {
-		return noSAE(variable, value) || variable == keyMgmt && strings.Contains(value, "SHA256")
+		return variable == keyMgmt && strings.Contains(value, "SHA256")
 	}
 	bench.start()
 	bench.eventually("network-ready", func() bool { return bench.exists("network-ready") })
@@ -334,9 +260,15 @@ func TestJoinWithoutPSKSHA256FallsBackToWPAPSK(t *testing.T) {
 	if cmds := bench.sys.supServer().Commands(); !slices.Contains(cmds, "SET_NETWORK 0 key_mgmt WPA-PSK") {
 		t.Fatalf("the network did not fall back to WPA-PSK: %q", cmds)
 	}
+
+	bench.stop()
+
+	if !bench.m.refused[refusedSHA256] {
+		t.Errorf("refused = %v; want PSK-SHA256", bench.m.refused)
+	}
 }
 
-// A wpa_supplicant that does not start with pmf=1 and sae_check_mfp=1 starts without them.
+// A wpa_supplicant that does not start with pmf=1 starts without it.
 //
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSupplicantStartsWithoutPMF(t *testing.T) {
@@ -344,7 +276,7 @@ func TestSupplicantStartsWithoutPMF(t *testing.T) {
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
 	bench.sys.keys["home"] = "homepass1"
-	bench.sys.badConf = "sae_check_mfp=1"
+	bench.sys.badConf = "pmf=1"
 	bench.start()
 	bench.eventually("network-ready", func() bool { return bench.exists("network-ready") })
 
@@ -355,7 +287,7 @@ func TestSupplicantStartsWithoutPMF(t *testing.T) {
 }
 
 // A wpa_supplicant start that fails for a reason of the moment (the interface not up yet)
-// joins without pmf and sae_check_mfp that once, but the next start offers them again: only
+// joins without pmf that once, but the next start offers them again: only
 // a refusal that names them is kept.
 //
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
@@ -380,74 +312,42 @@ func TestSupplicantKeepsPMFAfterAPassingFailure(t *testing.T) {
 
 	conf := bench.read(filepath.Join(bench.p.Tmp, "wpa_supplicant.conf"))
 	if conf != supplicantConf(bench.p.CtrlDir) {
-		t.Fatalf("wpa_supplicant.conf = %q; want pmf=1 and sae_check_mfp=1 again", conf)
+		t.Fatalf("wpa_supplicant.conf = %q; want pmf=1 again", conf)
 	}
 }
 
-// A wpa_supplicant that knows SAE but not PSK-SHA256 still offers WPA3: the refused combined
-// suite is not blamed on SAE, and the network joins over WPA-PSK with SAE.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
-func TestJoinWithoutPSKSHA256KeepsSAE(t *testing.T) {
-	bench := newRig(t, "rhino")
-	bench.save("home", "homepass1")
-	bench.sys.where["home"] = "ok"
-	bench.sys.keys["home"] = "homepass1"
-	bench.sys.refuse = func(variable, value string) bool {
-		return variable == keyMgmt && strings.Contains(value, "SHA256")
-	}
-	bench.start()
-	bench.eventually("network-ready", func() bool { return bench.exists("network-ready") })
+// A saved network heard only as WPA3 (SAE without PSK) is wpa3_required; one with a PSK side, as
+// a WPA2/WPA3 router has, is not.
+func TestWPA3OnlyNetworkIsWPA3Required(t *testing.T) {
+	t.Parallel()
 
-	if cmds := bench.sys.supServer().Commands(); !slices.Contains(cmds, "SET_NETWORK 0 key_mgmt WPA-PSK SAE") {
-		t.Fatalf("the network did not keep SAE: %q", cmds)
-	}
+	for flags, want := range map[string]bool{"[RSN-SAE-CCMP][ESS]": true, "[RSN-PSK+SAE-CCMP][ESS]": false} {
+		srv := wpactrltest.Listen(t, wpactrltest.ShortDir(t), "wlan9", func(cmd string) string {
+			if cmd == "SCAN_RESULTS" {
+				row := "aa:bb:cc:dd:ee:01\t2437\t-50\t" + flags + "\thome\n"
 
-	bench.stop()
+				return "bssid / frequency / signal level / flags / ssid\n" + row
+			}
 
-	if !bench.m.refused[refusedSHA256] || bench.m.refused[refusedSAE] {
-		t.Errorf("refused = %v; want PSK-SHA256 alone", bench.m.refused)
-	}
-}
+			return "OK\n"
+		})
 
-// A combined suite refused for want of SAE, with the SAE password taken, is put down to SAE
-// once PSK-SHA256 is taken.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
-func TestSetPSKBlamesSAEWhenPSKSHA256IsTaken(t *testing.T) {
-	bench := newRig(t, "rhino")
-	ctx := context.Background()
-	srv := wpactrltest.Listen(t, wpactrltest.ShortDir(t), "wlan9", func(cmd string) string {
-		if strings.HasPrefix(cmd, "SET_NETWORK 0 key_mgmt") && strings.Contains(cmd, "SAE") {
-			return "FAIL\n"
+		conn, err := wpactrl.Dial(srv.Path)
+		if err != nil {
+			t.Fatal(err)
 		}
 
-		return "OK\n"
-	})
+		saved, err := decode(NewRecord("home", "", "homepass1"))
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	conn, err := wpactrl.Dial(srv.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
+		sess := &session{conn: conn, records: map[int]Record{}, wrongKey: false, security: false, lost: false}
+		if got := wpa3Only(context.Background(), sess, &saved); got != want {
+			t.Errorf("%s: wpa3Only = %v, want %v", flags, got, want)
+		}
 
-	defer conn.Close()
-
-	nets, err := networks(bench.conf, NewRecord("home", "", "homepass1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ok, err := bench.m.setPSK(ctx, conn, 0, &nets[0])
-	if !ok || err != nil {
-		t.Fatalf("setPSK = %v, %v", ok, err)
-	}
-
-	if !bench.m.refused[refusedSAE] || bench.m.refused[refusedSHA256] {
-		t.Errorf("refused = %v; want SAE alone", bench.m.refused)
-	}
-
-	if cmds := srv.Commands(); !slices.Contains(cmds, "SET_NETWORK 0 key_mgmt WPA-PSK WPA-PSK-SHA256") {
-		t.Errorf("never fell back to PSK-SHA256: %q", cmds)
+		conn.Close()
 	}
 }
 
@@ -492,7 +392,7 @@ func TestJoinSavedNetwork(t *testing.T) {
 	bench.eventually("the join's bookkeeping", func() bool { return bench.joinCount() == 1 })
 
 	conf := bench.read(filepath.Join(bench.p.Tmp, "wpa_supplicant.conf"))
-	if conf != "ctrl_interface="+bench.p.CtrlDir+"\npmf=1\nsae_check_mfp=1\n" {
+	if conf != "ctrl_interface="+bench.p.CtrlDir+"\npmf=1\n" {
 		t.Fatalf("wpa_supplicant.conf = %q; want the control socket and PMF where possible, no key", conf)
 	}
 
@@ -511,14 +411,15 @@ func TestJoinSavedNetwork(t *testing.T) {
 			t.Errorf("the passphrase reached wpa_supplicant in the clear: %q", c)
 		}
 	}
-	// every PSK network type (ADR 0136): WPA/WPA2, PSK-SHA256 and WPA3's SAE with its password in
-	// hex; management frame protection is the global pmf=1 above
-	for _, want := range []string{
-		"SET_NETWORK 0 key_mgmt WPA-PSK WPA-PSK-SHA256 SAE",
-		"SET_NETWORK 0 sae_password " + hex.EncodeToString([]byte("homepass1")),
-	} {
-		if !slices.Contains(cmds, want) {
-			t.Errorf("wpa_supplicant never got %q: %q", want, cmds)
+	// every PSK network type (ADR 0136): WPA/WPA2 and PSK-SHA256, no SAE; management
+	// frame protection is the global pmf=1 above
+	if !slices.Contains(cmds, "SET_NETWORK 0 key_mgmt WPA-PSK WPA-PSK-SHA256") {
+		t.Errorf("wpa_supplicant never got WPA-PSK WPA-PSK-SHA256: %q", cmds)
+	}
+
+	for _, c := range append(cmds, conf) {
+		if strings.Contains(c, "SAE") || strings.Contains(c, "sae") {
+			t.Errorf("WPA3 offered: %q", c)
 		}
 	}
 
@@ -1541,7 +1442,7 @@ func TestBSSMatchesTheSavedSecurity(t *testing.T) {
 	t.Parallel()
 
 	flags := map[string]string{
-		"open": "[ESS]", "wep": "[WEP][ESS]", "wpa2": "[WPA2-PSK-CCMP][ESS]", "wpa3": "[WPA2-SAE-CCMP][ESS]",
+		"open": "[ESS]", "wep": "[WEP][ESS]", "wpa2": "[WPA2-PSK-CCMP][ESS]", "wpa3": "[RSN-SAE-CCMP][ESS]",
 	}
 
 	for _, test := range []struct {
@@ -1550,7 +1451,7 @@ func TestBSSMatchesTheSavedSecurity(t *testing.T) {
 	}{
 		{NewRecord("n", "", ""), "open"},
 		{NewRecord("n", SecurityWEP, "abcde"), "wep"},
-		{NewRecord("n", "", "password1"), "wpa2 wpa3"},
+		{NewRecord("n", "", "password1"), "wpa2"},
 		{NewRecord("n", "", strings.Repeat("ab", 32)), "wpa2"},
 	} {
 		saved, err := decode(test.rec)

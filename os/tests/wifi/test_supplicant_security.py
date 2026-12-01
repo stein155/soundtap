@@ -3,9 +3,9 @@
 
 """wpa_supplicant is built for every security SoundTap joins (ADR 0136).
 
-soundtapd's Wi-Fi manager writes key_mgmt "WPA-PSK WPA-PSK-SHA256 SAE" for a saved password on
-every model, which a wpa_supplicant without CONFIG_SAE refuses: the runtime selects Buildroot's
-WPA3 option. hostapd needs none: the setup network is open.
+soundtapd's Wi-Fi manager writes key_mgmt "WPA-PSK WPA-PSK-SHA256" and a global pmf=1, which
+need CONFIG_IEEE80211W. No SAE is offered: neither Buildroot's WPA3 option nor
+CONFIG_SAE is built.
 
 wpa_supplicant 2.12 leaves WEP out unless its configure step is asked to uncomment CONFIG_WEP,
 which Buildroot does for each entry of WPA_SUPPLICANT_CONFIG_ENABLE. Without it soundtapd's
@@ -27,13 +27,13 @@ class SupplicantSecurity(unittest.TestCase):
         """external.mk adds CONFIG_WEP to the entries the configure step enables."""
         ext = (ROOT / "os/external.mk").read_text()
         blocks = re.findall(r"ifeq \(\$\(BR2_PACKAGE_SOUNDTAP_RUNTIME\),y\)\n(.*?)\nendif", ext, re.DOTALL)
-        self.assertTrue(any("WPA_SUPPLICANT_CONFIG_ENABLE += CONFIG_WEP" in b for b in blocks))
+        self.assertTrue(any("WPA_SUPPLICANT_CONFIG_ENABLE += CONFIG_WEP CONFIG_IEEE80211W" in b for b in blocks))
 
-    def test_wpa3_is_built(self) -> None:
-        """The runtime selects wpa_supplicant's WPA3 option, and not hostapd's."""
+    def test_no_wpa3(self) -> None:
+        """The runtime selects no WPA3 option and external.mk enables no SAE."""
         cfg = (ROOT / "os/package/soundtap-runtime/Config.in").read_text()
-        self.assertRegex(cfg, r"\n\tselect BR2_PACKAGE_WPA_SUPPLICANT_WPA3\n")
-        self.assertNotIn("BR2_PACKAGE_HOSTAPD_WPA3", cfg)
+        self.assertNotIn("WPA3", cfg)
+        self.assertNotIn("CONFIG_SAE", (ROOT / "os/external.mk").read_text())
 
 
 if __name__ == "__main__":

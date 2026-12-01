@@ -346,7 +346,7 @@ func parseScanResults(out string) []speaker.WifiNetwork {
 			SSID:   ssid,
 			Signal: dbmToken(dbm),
 			Secure: strings.Contains(fields[3], "WPA") || strings.Contains(fields[3], "WEP") ||
-				strings.Contains(fields[3], "RSN") || strings.Contains(fields[3], "SAE"),
+				strings.Contains(fields[3], "RSN"),
 			WEP: strings.Contains(fields[3], "WEP") && !strings.Contains(fields[3], "WPA") &&
 				!strings.Contains(fields[3], "RSN"),
 		}
