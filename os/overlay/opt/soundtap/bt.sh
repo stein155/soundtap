@@ -82,6 +82,8 @@ start_bt_stack() {
 	# speaker's own volume stays the single control, so the amp, the UI and the OLED move
 	# with the phone instead of a second, invisible attenuation sitting in front of them.
 	# The poll loop below is what carries that property across to /api/volume.
+	# Both ways need BlueZ to accept a phone's volume registration: 5.79 refuses it, so the
+	# image patches it (os/board/common/patches/bluez5_utils).
 	as_bluealsa bluealsa -p a2dp-sink --a2dp-volume >>"${LOG}" 2>&1 &
 	BLUEALSA_PID=$!
 	log "bluealsa a2dp-sink (pid ${BLUEALSA_PID})"

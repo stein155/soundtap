@@ -144,6 +144,12 @@ SPDX-FileCopyrightText = "2026 SoundTap contributors"
 SPDX-License-Identifier = "LGPL-2.1-or-later"
 
 [[annotations]]
+path = "os/board/common/patches/bluez5_utils/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "Luiz Augusto von Dentz"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
 path = "os/board/common/patches/libglib2/*.patch"
 precedence = "override"
 SPDX-FileCopyrightText = "Philip Withnall"

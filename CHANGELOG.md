@@ -27,6 +27,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+### Fixed
+
+- **A phone's volume slider and the speaker's volume follow each other over Bluetooth.** The Bluetooth stack in the image refused a phone's request to follow the speaker's volume, so the phone fell back to its own volume and the two acted as separate, stacked levels. The slider now moves the speaker, and the web app, keypad and other changes to the speaker's volume move the slider.
+
 ## [app-v0.1.0-alpha.11] - 2026-12-01
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.11 carries; what it changes is listed under
