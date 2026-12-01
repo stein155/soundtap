@@ -663,6 +663,32 @@ func TestSetupPagesTakeTurns(t *testing.T) {
 	}
 }
 
+// While the setup chord opens the AP the speaker has left its network and hostapd is not up
+// yet: the panel says nothing over "Setup mode on", then shows the setup instructions, and
+// never "No connection" (the owner, ST20, 2026-12-01). A real network loss still shows it.
+func TestSetupChordSkipsNoConnection(t *testing.T) {
+	t.Parallel()
+
+	for _, link := range []hw.Link{hw.LinkDown, hw.LinkConnecting} {
+		state := bootAt(link)
+
+		state.setup = time.Second
+		if frame, _, key := bootOverlay(state); frame != nil || key != "" {
+			t.Errorf("link %v during Setup mode on: key %q, want none", link, key)
+		}
+
+		state.setup = SetupSaid
+		if _, _, key := bootOverlay(state); key != "setup0" {
+			t.Errorf("link %v after Setup mode on: key %q, want setup0", link, key)
+		}
+
+		state.setup = -1
+		if _, _, key := bootOverlay(state); !strings.HasPrefix(key, "offline") {
+			t.Errorf("link %v without the chord: key %q, want the offline screen", link, key)
+		}
+	}
+}
+
 // An amp fault shows over the network screens, not over an update, and goes when it clears.
 func TestAmpFaultShowsOnThePanel(t *testing.T) {
 	t.Parallel()
@@ -769,6 +795,7 @@ func servingStatus() *BootStatus {
 		Faulted: func() bool { return false },
 		Network: nil,
 		Quiet:   nil,
+		Setup:   nil,
 	}
 }
 
@@ -943,7 +970,7 @@ func noCorner() screen.Corner {
 func bootAt(link hw.Link) *bootState {
 	return &bootState{
 		booting: false, waiting: false, since: 0, mark: -1, held: 0, update: -1, netcard: -1, faulted: false,
-		link: link, network: "", uptime: func() (time.Duration, bool) { return 0, true }, quiet: false,
+		link: link, network: "", uptime: func() (time.Duration, bool) { return 0, true }, quiet: false, setup: -1,
 	}
 }
 

@@ -445,7 +445,7 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap) {
 const (
 	panelFeedbackShown  = 2 * time.Second
 	panelResettingShown = 10 * time.Second
-	panelSetupShown     = 5 * time.Second
+	panelSetupShown     = panel.SetupSaid
 )
 
 // panelFeedback shows a key's or a chord's message on the display; a "Hold ..." prompt
@@ -482,6 +482,8 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 			done := "Setup mode on"
 			if setupWillClose(wifiConf) {
 				done = "Setup mode off"
+			} else {
+				setupOpenedAt.Store(time.Now().UnixNano())
 			}
 
 			frontPanel.Show(panelSetupShown, func() *screen.Frame { return panel.SayScreen(done) })

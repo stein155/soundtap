@@ -8,6 +8,8 @@ import (
 	"encoding/base64"
 	"log/slog"
 	"os"
+	"sync/atomic"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/hw"
@@ -41,8 +43,30 @@ func startBootScreen(ctx context.Context, disp *display.Manager, wifiConf string
 			Faulted: func() bool { return ampFaulted() },
 			Network: networkName(wifiConf),
 			Quiet:   bootNetQuiet.Store,
+			Setup:   setupOpening,
 		}, log.With("comp", "oled-boot"))
 	})
+}
+
+// setupOpenedAt is when the setup chord began opening the setup AP, in Unix nanoseconds; 0 for never.
+//
+//nolint:gochecknoglobals // process-wide state: the chord sets it, the boot screen reads it
+var setupOpenedAt atomic.Int64
+
+// setupOpening is how long ago the setup chord began opening the setup AP, or -1 once
+// panel.SetupOpening has passed or it never did.
+func setupOpening() time.Duration {
+	at := setupOpenedAt.Load()
+	if at == 0 {
+		return -1
+	}
+
+	since := time.Since(time.Unix(0, at))
+	if since > panel.SetupOpening {
+		return -1
+	}
+
+	return since
 }
 
 // networkName is the name of the network wifi.conf at path holds, for the panel's

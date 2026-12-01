@@ -36,6 +36,12 @@ type BootStatus struct {
 	// false when the screen stops. The Wi-Fi lamp follows it (hw.LampStatus.NetQuiet), so the lamp and the
 	// panel agree. nil: nobody listens.
 	Quiet func(quiet bool)
+	// Setup is how long ago the setup chord began opening the setup AP, or -1 when it is not
+	// being opened (the chord was not used, it closes the AP, or SetupOpening has passed). The
+	// speaker leaves its network first and hostapd follows seconds later; the panel says
+	// "Setup mode on" (SetupSaid), then shows the setup instructions at once, never "No
+	// connection" in between. nil: never.
+	Setup func() time.Duration
 }
 
 // RunBootScreen owns the ST20 panel before the speaker is usable, and whenever it
@@ -186,6 +192,11 @@ func (c *bootClock) state(status *BootStatus, now time.Time) *bootState {
 		network: "",
 		uptime:  readUptime,
 		quiet:   true,
+		setup:   -1,
+	}
+
+	if status.Setup != nil {
+		boot.setup = status.Setup()
 	}
 
 	if link == hw.LinkConnecting && status.Network != nil {
@@ -277,6 +288,11 @@ const (
 	// on the bench: its bar fills against it and holds at bootHold, as the boot bar does,
 	// since the write reports no progress of its own.
 	typicalNetcard = 8 * time.Minute
+	// SetupSaid is how long the setup chord's "Setup mode on" shows before the setup
+	// instructions; SetupOpening is how long the chord may hold "No connection" back for an AP
+	// that does not come up.
+	SetupSaid    = 5 * time.Second
+	SetupOpening = 45 * time.Second
 	// setupName is the name every speaker answers to on the network (internal/mdns).
 	setupName = "soundtap.local"
 	// bootNetGrace is how long after the mark a network that is not up yet goes unmentioned,
@@ -328,6 +344,8 @@ type bootState struct {
 	// quiet: the boot, the mark or the grace after it (bootClock.quietAt), when a network
 	// that is not up yet goes unmentioned.
 	quiet bool
+	// setup is since the setup chord began opening the setup AP; -1 when it is not being opened.
+	setup time.Duration
 }
 
 // bootProgress is the bar's fill 0..1. It follows the uptime, so it never goes back,
@@ -375,6 +393,17 @@ func bootOverlay(state *bootState) ([]byte, float64, string) {
 		// As stock says so on the panel: otherwise a muted speaker looks merely broken.
 		return SayScreen("Amp fault").Pix(fullLevel), 0, "ampfault"
 	case state.link == hw.LinkSetupAP:
+		page := int(state.since/setupPage) % setupPages
+
+		return setupFrame(page), 0, "setup" + strconv.Itoa(page)
+	case state.setup >= 0 && (state.link == hw.LinkConnecting || state.link == hw.LinkDown):
+		// The setup chord is opening the AP, and the speaker has left its network before
+		// hostapd is up. Not "No connection": the chord's own "Setup mode on" shows first,
+		// then the instructions the AP screen will show.
+		if state.setup < SetupSaid {
+			return nil, 0, ""
+		}
+
 		page := int(state.since/setupPage) % setupPages
 
 		return setupFrame(page), 0, "setup" + strconv.Itoa(page)
