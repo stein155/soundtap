@@ -399,8 +399,21 @@ func TestBodyStaysReadableThroughThePressWindow(t *testing.T) {
 	}
 }
 
-// An upload that stops arriving ends after uploadIdleTimeout, not after the whole
-// 20-minute window; one that keeps arriving, however slowly, reads to the end.
+// deadlineRecorder lets the upload test inspect deadlines without waiting on a socket.
+type deadlineRecorder struct {
+	http.ResponseWriter
+
+	deadline time.Time
+}
+
+func (w *deadlineRecorder) SetReadDeadline(d time.Time) error {
+	w.deadline = d
+
+	return nil
+}
+
+// An active upload gets a fresh idle window on every read, capped by the total window.
+// A stalled socket still times out through the actual HTTP server.
 //
 //nolint:paralleltest // it shortens the package-level upload idle timeout
 func TestStalledUploadEndsAfterTheIdleWindow(t *testing.T) {
@@ -408,56 +421,62 @@ func TestStalledUploadEndsAfterTheIdleWindow(t *testing.T) {
 
 	uploadIdleTimeout = 100 * time.Millisecond
 
+	now := time.Unix(0, 0)
+	end := now.Add(3 * uploadIdleTimeout)
+	rec := &deadlineRecorder{ResponseWriter: httptest.NewRecorder(), deadline: time.Time{}}
+	body := &idleBody{
+		ReadCloser: io.NopCloser(strings.NewReader("abcdefg")),
+		rc:         http.NewResponseController(rec),
+		end:        end,
+		now:        func() time.Time { return now },
+	}
+
+	for read := range 7 {
+		buf := make([]byte, 1)
+
+		_, err := body.Read(buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		want := now.Add(uploadIdleTimeout)
+		if want.After(end) {
+			want = end
+		}
+
+		if !rec.deadline.Equal(want) {
+			t.Fatalf("read %d deadline %v, want %v", read, rec.deadline, want)
+		}
+
+		now = now.Add(uploadIdleTimeout / 2)
+	}
+
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		boundBody(w, r)
+
 		n, err := io.Copy(io.Discard, r.Body)
 		fmt.Fprintf(w, "%d %v", n, err)
 	}))
 	defer srv.Close()
 
-	post := func(chunks int, stall bool) string {
-		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer conn.Close()
-
-		chunk := strings.Repeat("a", 8<<10)
-		fmt.Fprintf(
-			conn,
-			"POST %s HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n",
-			firmwareUploadPath,
-			(chunks+1)*len(chunk),
-		)
-
-		for range chunks {
-			_, _ = io.WriteString(conn, chunk)
-
-			time.Sleep(uploadIdleTimeout / 2) // slow, never idle
-		}
-
-		if !stall {
-			_, _ = io.WriteString(conn, chunk)
-		}
-
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-
-		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-
-		got, _ := io.ReadAll(resp.Body)
-
-		return string(got)
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got, want := post(4, false), fmt.Sprintf("%d <nil>", 5*8<<10); got != want {
-		t.Errorf("slow upload read %q, want %q", got, want)
-	}
+	defer conn.Close()
 
-	if got := post(1, true); !strings.Contains(got, "timeout") {
-		t.Errorf("stalled upload read %q, want a timeout", got)
+	fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\na", firmwareUploadPath)
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	got, err := io.ReadAll(resp.Body)
+	if err != nil || !strings.Contains(string(got), "1 ") || !strings.Contains(string(got), "timeout") {
+		t.Errorf("stalled upload read %q, error %v; want one byte and a timeout", got, err)
 	}
 }
 

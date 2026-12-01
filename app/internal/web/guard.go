@@ -195,7 +195,7 @@ func boundBody(w http.ResponseWriter, r *http.Request) {
 		// A client that stops sending but keeps the connection (a phone tab suspended
 		// when the screen locks) must not hold the install lock for the full window.
 		rc := http.NewResponseController(w)
-		r.Body = &idleBody{ReadCloser: r.Body, rc: rc, end: time.Now().Add(uploadReadTimeout)}
+		r.Body = &idleBody{ReadCloser: r.Body, rc: rc, end: time.Now().Add(uploadReadTimeout), now: time.Now}
 
 		return
 	} else if pressRoute(r) {
@@ -217,10 +217,11 @@ type idleBody struct {
 
 	rc  *http.ResponseController
 	end time.Time
+	now func() time.Time
 }
 
 func (b *idleBody) Read(buf []byte) (int, error) {
-	d := time.Now().Add(uploadIdleTimeout)
+	d := b.now().Add(uploadIdleTimeout)
 	if d.After(b.end) {
 		d = b.end
 	}

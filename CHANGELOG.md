@@ -48,6 +48,7 @@ The tenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
   a minute without a link and a failed rejoin, instead of searching for the router for ever.
 - A stream that plays true digital silence, such as a quiet passage or a silent track, is no longer reported as "no audio" after 45 seconds; only a source that delivers no audio at all is.
 - Prevented intermittent text-file-busy errors in tests that launch executable fixtures.
+- The upload idle timeout test no longer depends on short scheduling intervals.
 - Wi-Fi setup and settings explain when a network requires PMF that the speaker cannot support.
 - `GET /api/health` on a production image reports a hash of the loaded firewall ruleset
   and the LAN subnets it answers, so the filter can be checked without a shell.
