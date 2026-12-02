@@ -66,7 +66,7 @@ export function logoURL(
   const absolute =
     logo ||
     (station.tuneInId && !station.tuneInId.includes('://')
-      ? `http://cdn-radiotime-logos.tunein.com/${station.tuneInId}g.png`
+      ? `https://cdn-profiles.tunein.com/${station.tuneInId}/images/logoq.png`
       : '');
   if (!absolute) return null;
   return absolute.startsWith('/api/') ? apiURL(absolute, speaker) : absolute;

@@ -12,6 +12,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- Favorites without saved artwork use the same TuneIn image host as the recent list.
 - The Auto-off label, its hint and the speaker versions wrap on narrow screens.
 - The speaker sheet shows Standby when the speaker is off.
 - The Settings overview leaves the Integrations status blank while settings load.

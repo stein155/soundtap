@@ -8,7 +8,7 @@ describe('logoURL', () => {
   // The speaker's own display icon is a file:// path: the station's TuneIn logo it is.
   it('skips a logo the browser cannot load', () => {
     expect(logoURL({ logo: 'file:///opt/Bose/Internet-Radio.png', tuneInId: 's6712' })).toBe(
-      'http://cdn-radiotime-logos.tunein.com/s6712g.png'
+      'https://cdn-profiles.tunein.com/s6712/images/logoq.png'
     );
   });
 
