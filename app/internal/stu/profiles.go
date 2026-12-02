@@ -24,6 +24,15 @@ const (
 	modelLoosest       = modelWLA
 	looseUBIModuleSize = stockWLAUBIModuleSize
 
+	// The package names of the boot chain. They are frozen for alpha.12 and older: such an app
+	// scans a Core by exact module names, so a package it is to install keeps these, and the
+	// .binky boot modules are one build for the ST10, the Wireless Link and the ST300, not
+	// a model's. A later release can drop the suffixes; the readers (install.BootloaderModules,
+	// installer.c) already take the bare names.
+	modBootSPL     = "soundtap-spl.binky"
+	modBootUboot   = "soundtap-uboot.binky"
+	modBootSPLST20 = "soundtap-spl.spotty"
+
 	modRootfs      = "soundtap-rootfs"
 	modUBI         = "ubi.img"
 	modLinux       = "linuxPatched"
@@ -69,21 +78,21 @@ var (
 	}
 
 	// ExpectedSoundTapDuo is the same universal package with the kernel split per model and
-	// the sm2 bootloaders marked binky; the ST10 is the same sm2 module and takes them too.
+	// the shared bootloaders under their frozen names; the ST10 is the same sm2 module and takes them too.
 	// The suffix is how Bose's own installer picks a payload, and ours follows it:
 	// ModuleForModel decides what this speaker takes and what belongs to another one.
 	ExpectedSoundTapDuo = []string{
 		modInstaller, "soundtap-kernel.rhino", "soundtap-kernel.binky",
-		modRootfs, "soundtap-spl.binky", "soundtap-uboot.binky",
+		modRootfs, modBootSPL, modBootUboot,
 	}
 
 	// ExpectedSoundTapTri is the duo chain with the ST20's kernel and SPL added. What the
 	// builder emits when an ST20 kernel is built alongside; ST10 and Wireless Link take it exactly
-	// as they take the duo, and the spotty payloads are discarded as another model's.
+	// as they take the duo, and the ST20's own SPL is discarded as another model's.
 	ExpectedSoundTapTri = []string{
 		modInstaller, "soundtap-kernel.rhino", "soundtap-kernel.binky", "soundtap-kernel.spotty",
-		modRootfs, "soundtap-spl.binky", "soundtap-uboot.binky",
-		"soundtap-spl.spotty",
+		modRootfs, modBootSPL, modBootUboot,
+		modBootSPLST20,
 	}
 
 	// ExpectedST300 is the ST300's stock chain.

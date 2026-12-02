@@ -404,6 +404,17 @@ class RomUsbRestoreTest(unittest.TestCase):
                 b = self.plan("--model", model, "--stu", str(stu))
                 self.assertEqual(a["sessions"], b["sessions"])
 
+    def test_stu_with_the_bare_boot_module_names(self) -> None:
+        """A later release may name the shared SPL and U-Boot without a suffix; the sm2 models take them."""
+        stu = self.tmp / "Update.stu"
+        stu.write_bytes(make_stu([
+            ("soundtap-installer", b"installer" * 10), ("soundtap-kernel.rhino", b"k" * 100),
+            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl", self.wla_mlo + b"\xff" * 0x14),
+            ("soundtap-uboot", self.uboot)]))
+        a = self.plan("--model", "wla", "--images", str(self.images))
+        b = self.plan("--model", "wla", "--stu", str(stu))
+        self.assertEqual(a["sessions"], b["sessions"])
+
     def test_refusals(self) -> None:
         """Oversized, missing, unsummed or malformed images are refused before anything runs."""
         big = self.tmp / "big"

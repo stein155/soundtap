@@ -46,8 +46,9 @@ else
 	TARGET=soundtap-duo
 	SPOTTY_ARG=
 fi
-MLO=${SOUNDTAP_BINKY_MLO:-${HERE}/build/out-product-wla-spl/MLO}
-UBOOT=${SOUNDTAP_BINKY_UBOOT:-${HERE}/build/out-uboot-wla/u-boot.img}
+# SOUNDTAP_BINKY_MLO and SOUNDTAP_BINKY_UBOOT are the names before alpha.13 and still count.
+MLO=${SOUNDTAP_BOOT_MLO:-${SOUNDTAP_BINKY_MLO:-${HERE}/build/out-product-wla-spl/MLO}}
+UBOOT=${SOUNDTAP_BOOT_UBOOT:-${SOUNDTAP_BINKY_UBOOT:-${HERE}/build/out-uboot-wla/u-boot.img}}
 for input in "${RHINO_KERNEL}" "${RHINO_ROOTFS}" "${BINKY_KERNEL}" "${MLO}" "${UBOOT}" \
 	${SPOTTY_ARG:+"${SPOTTY_MLO}"}; do
 	test -f "${input}" || { echo "missing ${TARGET} input: ${input}" >&2; exit 2; }

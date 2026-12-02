@@ -270,7 +270,14 @@ def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
         msg = f"{path} is missing"
         raise RefusedError(msg)
     modules = stu_modules(path.read_bytes())
+    # Releases up to 1.0 name the boot modules soundtap-spl.<suffix> and soundtap-uboot.binky (the
+    # names are frozen for alpha.12 and older); a later release may call them soundtap-spl and
+    # soundtap-uboot. The bare SPL is taken only for a model whose SPL is the shared one.
     spl_name, uboot_name = f"soundtap-spl.{model.spl}", "soundtap-uboot.binky"
+    if spl_name not in modules and model.spl == "binky" and "soundtap-spl" in modules:
+        spl_name = "soundtap-spl"
+    if uboot_name not in modules and "soundtap-uboot" in modules:
+        uboot_name = "soundtap-uboot"
     for name in (spl_name, uboot_name):
         if name not in modules:
             msg = f"{path} carries no {name}"

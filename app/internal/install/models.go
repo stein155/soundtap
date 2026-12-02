@@ -23,7 +23,8 @@ const modelWLA = "wla"
 
 // PackageModule finds a module the way this speaker would take it: by its name with the
 // model suffix stripped, and only when the suffix is this speaker's own or absent. A
-// universal package calls the Wireless Link's SPL soundtap-spl.binky.
+// universal package calls the shared SPL soundtap-spl.binky, a name frozen for alpha.12 and
+// older; the bare soundtap-spl is taken too.
 func PackageModule(pkg *stu.Package, name, model string) (stu.Module, bool) {
 	return moduleWithSuffix(pkg, name, VariantForModel(model))
 }

@@ -27,6 +27,19 @@ class UniversalTarget(unittest.TestCase):
         self.assertEqual(done.returncode, 2, done.stderr)
         self.assertIn("refusing a two-model package", done.stderr)
 
+    def test_the_boot_image_inputs_still_take_their_old_names(self) -> None:
+        """SOUNDTAP_BINKY_MLO, the name before alpha.13, still names the SPL when the new one is unset."""
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("SOUNDTAP_")}
+            for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "BINKY_UBOOT"):
+                (Path(tmp) / name).write_text(name)
+                env[f"SOUNDTAP_{name}"] = str(Path(tmp) / name)
+            env["SOUNDTAP_BINKY_MLO"] = "/nonexistent/old-mlo"
+            done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True,
+                                  check=False)
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("/nonexistent/old-mlo", done.stderr)
+
     def test_make_stu_asks_for_tri(self) -> None:
         """`make stu` runs the builder for all three models, with each model's boot payloads."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -41,8 +54,8 @@ class UniversalTarget(unittest.TestCase):
         self.assertEqual(lines[0], str(SCRIPT))
         self.assertIn("SOUNDTAP_STU_TARGET=soundtap-tri", lines)
         for name, path in (("RHINO_KERNEL", "uImage-st10"), ("SPOTTY_KERNEL", "uImage-st20"),
-                           ("SPOTTY_MLO", "st20-spl/MLO"), ("BINKY_MLO", "wla-spl/MLO"),
-                           ("BINKY_UBOOT", "wla-uboot/u-boot.img")):
+                           ("SPOTTY_MLO", "st20-spl/MLO"), ("BOOT_MLO", "wla-spl/MLO"),
+                           ("BOOT_UBOOT", "wla-uboot/u-boot.img")):
             self.assertIn(f"SOUNDTAP_{name}=/out/images/{path}", lines)
 
     def test_the_preview_package_is_the_same_build_with_the_preview_installer(self) -> None:
@@ -83,7 +96,7 @@ esac
                 stub.chmod(0o755)
             inputs = {}
             for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "SPOTTY_KERNEL", "SPOTTY_MLO",
-                         "BINKY_MLO", "BINKY_UBOOT"):
+                         "BOOT_MLO", "BOOT_UBOOT"):
                 inputs[f"SOUNDTAP_{name}"] = str(tmp / name)
                 (tmp / name).write_text(name)
             out = tmp / "dist/Update-soundtap-buildroot.stu"

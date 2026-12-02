@@ -61,6 +61,8 @@ ST20_MODULES = [
 ]
 WLA_MODULES = ["soundtap-kernel", "soundtap-rootfs", "soundtap-spl", "soundtap-uboot"]
 SOUNDTAP_MODULES = ["soundtap-installer", *WLA_MODULES]
+# The boot modules keep their .binky/.spotty names: frozen for alpha.12 and older, whose app
+# scans a Core by exact module names. A later release can drop them (ADR 0008).
 SOUNDTAP_TRI_MODULES = [
     "soundtap-installer",
     "soundtap-kernel.rhino", "soundtap-kernel.binky", "soundtap-kernel.spotty",

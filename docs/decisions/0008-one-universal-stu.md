@@ -49,6 +49,18 @@ not check the Bose software version: the browser installer cannot read it (the s
 sends no CORS headers), and the oldest version with a recorded install per model is evidence of
 what has worked, not a known limit. The installation guide lists those versions.
 
+### Boot module names stay as they were
+
+The package names its boot chain `soundtap-spl.binky`, `soundtap-uboot.binky` and, for the ST20's
+own SPL, `soundtap-spl.spotty`. They no longer name a model: the first two are one build for the
+ST10, the Wireless Link and the ST300. They stay because an app from alpha.12 or older scans a
+Core by exact module names in exact order, and refuses any other chain, so a Core with renamed
+or extra modules could not be installed by it. Direct updates from alpha.12 are kept, so for the
+1.0 line the names are frozen. Every reader of 1.0 (soundtapd, the installer module,
+`rom-usb-restore.py`) also takes the bare `soundtap-spl` and `soundtap-uboot`, so a later release can
+write the neutral names once alpha.12 and older are no longer supported. The `.spotty` SPL copy
+goes with them.
+
 ### One model table
 
 `os/models.json` is the one table of the models. Per model: its variant, the module suffix and
