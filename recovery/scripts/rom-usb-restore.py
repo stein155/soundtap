@@ -21,7 +21,7 @@ which would move data into the block behind; refusing is what keeps the spare an
 copy apart, and a padded backup partition at the offsets it was read from.
 
 --backup DIR --partition NAME restores partitions from the board's own backup, taken with
-tools/recovery/nand-backup-ssh.sh: `mtdN-<Name>.oob` files with their SHA256SUMS. Anything
+recovery/scripts/nand-backup-ssh.sh: `mtdN-<Name>.oob` files with their SHA256SUMS. Anything
 stock comes from there and nowhere else; the repository holds no Bose bytes (ADR 0049). A
 backup goes in further sessions of at most 16 MiB each, so one partition may need several.
 With --backup-only the release's boot chain is not written, and only then may a backup's
@@ -32,7 +32,7 @@ nothing. --json prints the same plan as JSON.
 
 Without --dry-run each session builds its RAM U-Boot (os/bootloader/build-wla-uboot.sh with
 WLA_UBOOT_NAND_SCRIPT, Docker), checks the loader inputs without USB, asks for a typed
-confirmation, then runs tools/recovery/rom-usb-loader. The loader must run as root: in Docker
+confirmation, then runs recovery/loader. The loader must run as root: in Docker
 (the default, a Linux host with /dev/bus/usb) or natively (--loader native, run this as root).
 """
 
@@ -103,7 +103,7 @@ MAX_DATA_BLOCKS = (BLOB_MAX - SCRIPT_AREA) // BLOCK
 TFTP_NAME = "soundtap-rom-usb"
 MARK_DONE = "RU-complete"
 LOADER_IMAGE = "soundtap-rom-usb-loader:bookworm"
-LOADER_DIR = REPO / "tools/recovery/rom-usb-loader"
+LOADER_DIR = REPO / "recovery/loader"
 UBOOT_BUILDER = REPO / "os/bootloader/build-wla-uboot.sh"
 
 STU_HDR = 0x138
@@ -682,7 +682,7 @@ def loader_command(args: argparse.Namespace, built: dict, *, check: bool) -> lis
     inner = ["--usb-spl", "--mlo-sha256", built["mlo"], "--uboot-sha256", built["uboot"]]
     if args.loader == "docker":
         base = ["docker", "run", "--rm", "-v", f"{REPO}:/repo:ro", "-v", f"{sdir}:/session:ro",
-                "-w", "/repo/tools/recovery/rom-usb-loader"]
+                "-w", "/repo/recovery/loader"]
         if not check:
             base[3:3] = ["--privileged", "-v", "/dev/bus/usb:/dev/bus/usb"]
         prefix, root = [*base, LOADER_IMAGE, "./rom-usb-loader"], "/session"

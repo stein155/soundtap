@@ -166,7 +166,7 @@ if [ -n "${WLA_UBOOT_NAND_DUMP:-}" ]; then
   done
   BOOTCOMMAND="${BOOTCOMMAND} echo DP-end"
 fi
-# The ROM-USB restore (tools/recovery/rom-usb-restore.py), and the only bootcmd in this repo
+# The ROM-USB restore (recovery/scripts/rom-usb-restore.py), and the only bootcmd in this repo
 # that writes NAND. WLA_UBOOT_NAND_SCRIPT=length:crc32 binds the build to one blob: it fetches
 # soundtap-rom-usb from the loader (started with --watch-file), refuses it unless it has
 # exactly that length and crc32, and only then sources the script image at its front. The

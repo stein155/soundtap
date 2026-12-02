@@ -74,7 +74,7 @@ Complete this before requesting any destructive permission:
    bench with a console (ST10 UART3, 115200 baud) captures it as well. Do not reboot or
    power-cycle during preflight.
 6. Back up persistent `mtd10` read-only and record its hash and restore procedure. This needs
-   root SSH (`tools/recovery/nand-backup-ssh.sh`), so it runs on a development image before
+   root SSH (`recovery/scripts/nand-backup-ssh.sh`), so it runs on a development image before
    bootloader work; a production candidate has no route to it, and its preflight relies on the
    board's earlier backup.
 7. Compare candidate and installed bootloader bytes; record which shared copies would change.
@@ -673,7 +673,7 @@ prohibited and historical results are not silently counted as pending executable
 | station logos in the UI (images only) | open: 2026-11-30, SoundTouch 10, 0.1.0-alpha.9: preset 1–5 logo URLs returned HTTP 200 images, preset 6 had no logo; rendered UI and recent entries still to check |
 | proxy forwards only to an address that answers as that speaker (multiroom) | open |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
-| ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
+| ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 
 ### ST20 (74 open)
 
@@ -764,7 +764,7 @@ prohibited and historical results are not silently counted as pending executable
 | boot confirm waits for the BCO install and `bcolink0`: a trial boot with a new BCO image confirms after the flash, and a BCO cut off mid-flash is flashed again on the next boot, which then confirms (ADR 0010, 0031) | open |
 | trial boot without its BCO link (ADR 0010, 0031), on a bench candidate whose BCO app never brings up `bcolink0`, installed into the spare slot with a recorded way back: 30 minutes after soundtapd starts, and never during a BCO flash, the log says `trial boot: the BCO app never brought up bcolink0; rebooting` and the boot trace `rebooting towards rollback`; init's `nand boot:` line rises one count per boot, and after the fourth trial boot U-Boot boots the previous slot, whose soundtapd flashes its own BCO image back and confirms; a confirmed slot with its BCO link gone is never rebooted for it | open |
 | install during a trial boot (ADR 0010): while a new slot waits for its confirm (during its BCO flash, `upgrade_available=1` in `fw_printenv`), *Update* on a newer Core card and an upload on the Updates page both say the speaker is still checking its last update (409 `boot_unconfirmed`) and NAND is untouched (no `flash_erase` in the log, the other slot still boots); once the boot is confirmed the same install goes through | open |
-| ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the release's ST20 SPL from the ROM | open |
+| ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the release's ST20 SPL from the ROM | open |
 
 ### WLA (48 open)
 
@@ -824,7 +824,7 @@ prohibited and historical results are not silently counted as pending executable
 | station logos in the UI (images only) | pass 2026-11-30, Wireless Link, development build of main reporting 0.1.0-alpha.9 (STU sha256 763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109; SSH), paired client ([Wireless Link runs, 2026-11-30](install-records.md#wireless-link-runs-2026-11-30)): in the web interface at 420 px (headless Chromium) the logos of both filled presets and of every recent entry that has one rendered; entries without a logo show their initials |
 | proxy forwards only to an address that answers as that speaker (multiroom) | open |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open: rerun on the release candidate, the install and boot-selection code changed since. Earlier: pass 2026-11-30, Wireless Link, later development build of main reporting 0.1.0-alpha.9 (STU sha256 1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6; SSH), paired client ([Wireless Link evening runs, 2026-11-30](install-records.md#wireless-link-evening-runs-2026-11-30)): installed through the Pi test access point, which was taken down at the reboot: the new slot confirmed with no network, at U-Boot count 1 with no warning, before the access point came back 6.5 minutes later |
-| ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
+| ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 | 20 warm reboots after the confirm, all at U-Boot count 1 (`boot.ubootCount` 1 in `/api/health`, no boot count warning; `/sys/kernel/reboot/mode` reads `warm` before each) and `boot.resetCause` without `wdt1`; a boot at count 2 records its `resetCause` (`wdt1`: the first start hung and the SPL's WDT1 window reset it) | open: 2026-11-28 (alpha build of main, Pi bench, `reboot` over SSH, 10 runs; artifact SHA-256 not recorded): 8 at count 1 (health ~34 s, confirmed ~86 s); boots 4 and 6 at count 2 (health ~132 s, confirmed ~183 s), slot unchanged, no record of the failed start in ramoops; cause not established. 2026-11-30, Wireless Link, later development build of main reporting 0.1.0-alpha.9 (STU sha256 1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6; SSH), paired client ([Wireless Link evening runs, 2026-11-30](install-records.md#wireless-link-evening-runs-2026-11-30)): 20 reboots through `POST /api/reboot`, all at U-Boot count 1, `resetCause` cold, no warnings; health after 58-59 s, confirmed after 107-109 s. `/sys/kernel/reboot/mode` read `cold` once, not before each. Still to do: `/sys/kernel/reboot/mode` read before each reboot |
 
 ### ST300 (32 open)
@@ -860,7 +860,7 @@ prohibited and historical results are not silently counted as pending executable
 | current candidate with kernel/ffmpeg and dependency fixes from the dependency updates boots and plays | open: 2026-11-30, SoundTouch 300 (ginger), development build of main reporting 0.1.0-alpha.9 (STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): installed, booted and confirmed; preset 1 reported `PLAY_STATE` for 70 s at volume 3 with no underrun, and the owner heard it. Found in this run (bug, fix in progress): in standby the speaker woke by itself and played TuneIn for about 90 s, until a soundtapd restart. The wake came when the processor's first status after the start followed a source pick. Still to do: the release candidate. |
 | probe upload `POST /api/firmware` (without `?install=1`, no button press) does not hold the install lock | open: 2026-11-30, SoundTouch 300 (ginger), development build of main reporting 0.1.0-alpha.9 (STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): with a probe upload held open, `POST /api/reboot` with `{"confirm":false}` from a paired client was answered `confirm must be true`, not busy. Still to do: the release candidate. |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
-| ROM-USB restore of the release's boot chain (`tools/recovery/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): ROM USB enumerated; full restore remains untested | open |
+| ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): ROM USB enumerated; full restore remains untested | open |
 | hold confirmation with the remote, five times in a row: remote key 1 down before `GET /api/debug` is sent and held about 3 s confirms every time with producer 2 in the log and no `button store: nothing storable`; the web page asks for a key on the remote while it waits | open |
 | snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open |
 

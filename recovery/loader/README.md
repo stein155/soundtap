@@ -6,13 +6,13 @@ implemented in userspace with libusb 1.0. It writes no NAND itself.
 
 Two scripts drive it; neither is meant to be replaced by calling the loader by hand:
 
-- [`../rom-usb-restore.py`](../rom-usb-restore.py) repairs a boot chain on any model: `--usb-spl`
+- [`../scripts/rom-usb-restore.py`](../scripts/rom-usb-restore.py) repairs a boot chain on any model: `--usb-spl`
   with the SPL and the RAM U-Boot it builds for the run, and `--watch-file soundtap-rom-usb` with
   the one blob that U-Boot accepts.
-- [`../rom-usb-read.sh`](../rom-usb-read.sh) reads one NAND range back with `--upload-dir`.
+- [`../scripts/rom-usb-read.sh`](../scripts/rom-usb-read.sh) reads one NAND range back with `--upload-dir`.
 
 What is proven per model, and how each board reaches its ROM, is in
-[Developer recovery tools](../../../docs/hardware/install-records.md#developer-recovery-tools). The ROM
+[Developer recovery tools](../../docs/hardware/install-records.md#developer-recovery-tools). The ROM
 route was developed on the Wireless Link; on the ST20 the ROM needs the busy pad held and gets the
 ST20's own SPL. The U-Boot patches every build applies live in `os/bootloader/uboot/`.
 
@@ -22,13 +22,13 @@ Install libusb 1.0 (and, off macOS, OpenSSL) so `pkg-config` resolves them, then
 user:
 
 ```sh
-make -C tools/recovery/rom-usb-loader clean all test
+make -C recovery/loader clean all test
 ```
 
 Or in a container, which is the image `rom-usb-restore.py` runs the loader in by default:
 
 ```sh
-tools/recovery/rom-usb-loader/build.sh test
+recovery/loader/build.sh test
 ```
 
 The tests cover SHA-256 text handling, the IPv4/UDP, BOOTP/DHCP, TFTP and ARP parsing, the stage
@@ -44,7 +44,7 @@ The loader runs as root, or with the exact udev rules for the ROM (`0451:6141`) 
 getent group soundtap-usb >/dev/null || sudo groupadd --system soundtap-usb
 sudo usermod -aG soundtap-usb "$USER"
 sudo install -o root -g root -m 0644 \
-  tools/recovery/rom-usb-loader/70-soundtap-rom-usb.rules /etc/udev/rules.d/70-soundtap-rom-usb.rules
+  recovery/loader/70-soundtap-rom-usb.rules /etc/udev/rules.d/70-soundtap-rom-usb.rules
 sudo udevadm control --reload-rules
 ```
 

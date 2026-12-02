@@ -255,7 +255,7 @@ copy, and once Bose's recipes are in no install runs
 ([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md#the-way-back-to-bose-through-apifirmware)). This implementation
 still needs exact-candidate, per-model recovery validation. Below a damaged boot chain,
 ROM-USB plus the board's verified NAND backup is the development restore route
-(`tools/recovery/rom-usb-restore.py`, ADR 0009): it writes the release's SPL and U-Boot in the
+(`recovery/scripts/rom-usb-restore.py`, ADR 0009): it writes the release's SPL and U-Boot in the
 installer's order and can put back partitions from that backup.
 
 The AM335x watchdog is enabled early. Linux feeds it for at most the configured 180 s
@@ -484,8 +484,8 @@ flowchart LR
   ([ADR 0049](../decisions/0049-no-stock-bytes.md)).
 - Repository layout: `app/` (the app), `os/` (the OS and Buildroot external tree, with its
   build checkers in `os/support/` and its shell, build and docs tests in `os/tests/`), `bco/`
-  (the ST20 network processor), `docs/`, and `tools/` (CI, release, bench and recovery
-  tooling; nothing that ships)
+  (the ST20 network processor), `recovery/` (the ROM-USB loader, `soundtap-recovery` and the
+  recovery scripts), `docs/`, and `tools/` (CI, release and bench tooling; nothing that ships)
   ([ADR 0040](../decisions/0040-repository-layout.md)).
 - Buildroot builds the musl toolchain once per key (`soundtap_toolchain_defconfig`), keeps it
   under `.cache/toolchain/`, and uses it as an external toolchain. CI keeps no storage

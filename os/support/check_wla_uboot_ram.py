@@ -36,7 +36,7 @@ NAND_INSTALL = os.environ.get("WLA_UBOOT_NAND_INSTALL") == "1"
 POST_ENV_RESET = os.environ.get("WLA_UBOOT_POST_ENV_RESET") == "1"
 PING_BACKUP_PROBE = os.environ.get("WLA_UBOOT_PING_BACKUP_PROBE") == "1"
 NAND_DUMP = os.environ.get("WLA_UBOOT_NAND_DUMP", "")
-# The ROM-USB restore of tools/recovery/rom-usb-restore.py: 0xLENGTH:crc32 of the one blob
+# The ROM-USB restore of recovery/scripts/rom-usb-restore.py: 0xLENGTH:crc32 of the one blob
 # this build fetches and sources.
 NAND_SCRIPT = os.environ.get("WLA_UBOOT_NAND_SCRIPT", "")
 # The netconsole preamble every probe starts with. Spelled once here and once in the
@@ -421,7 +421,7 @@ def check_mlo(config: str, mlo: bytes) -> None:
     if len(mlo) < ARM_VECTOR_LEN or mlo[:ARM_VECTOR_LEN] != bytes.fromhex("0f0000ea"):
         msg = "MLO must start with raw ARM SPL vectors, not TI GP header"
         raise SystemExit(msg)
-    loader = (Path(__file__).parents[2] / "tools" / "recovery" / "rom-usb-loader" / "rom-usb-loader.c").read_text()
+    loader = (Path(__file__).parents[2] / "recovery" / "loader" / "rom-usb-loader.c").read_text()
     approved = re.search(r'approved_usb_spl_sha256\[\] =\s*"([0-9a-f]{64})"', loader)
     # The pin covers the default path, where the loader supplies the hash itself and
     # nothing else vouches for the MLO it serves. A netconsole build is a diagnostic

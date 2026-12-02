@@ -472,7 +472,7 @@ class PackageTable(unittest.TestCase):
 
     def test_rom_usb_restore(self) -> None:
         """The ROM-USB tool's models and image paths are the table's."""
-        tool = load("rom_usb_restore", "tools/recovery/rom-usb-restore.py")
+        tool = load("rom_usb_restore", "recovery/scripts/rom-usb-restore.py")
         self.assertEqual(sorted(tool.MODELS), sorted(MODELS))
         for name, m in MODELS.items():
             entry = tool.MODELS[name]

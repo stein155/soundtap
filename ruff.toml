@@ -70,7 +70,9 @@ ignore = [
 "tools/ci/npm_licenses.py" = ["S310"]
 "tools/ci/python_tests.py" = ["S603", "T201"]
 "tools/ci/shell_scripts.py" = ["S603", "S607"]
-"tools/recovery/rom-usb-restore.py" = ["S603", "T201"]
+"recovery/scripts/rom-usb-restore.py" = ["S603", "T201"]
+# The tests run the recovery scripts and tools, as os/tests runs the repository's.
+"recovery/tests/*.py" = ["S603", "S607"]
 "tools/release/changelog.py" = ["S603", "S607", "T201"]
 # S310: fetches from the pinned https://github.com and api.github.com hosts.
 # S314: parses the release feed's own index; defusedxml would be a new dependency.

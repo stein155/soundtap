@@ -50,18 +50,5 @@ The order is in [`RELEASING.md`](../RELEASING.md).
 | `sign-release.sh`, `sign.sh` | Signs a draft and publishes it; `sign.yml` runs them in the `release` environment, the one place the release key is ([RELEASING.md](../RELEASING.md#the-release-environment)). |
 | `feed_check.py`, `mock_update_server.py` | The first-install feeds (the supported models, and the preview models with `--preview`), and a stand-in for Bose's updater in tests. |
 
-## `recovery/`: developer recovery
+The developer recovery tools (NAND backup, the ROM-USB loader and restore) have their own component, [`recovery/`](../recovery/README.md).
 
-Not owner recovery: owners use the USB stick
-([the contract, recovery invariant](../CONTRIBUTING.md#recovery-invariant)). These tools are for a board
-whose SPL or U-Boot is damaged, and for the backup that must exist before any bootloader work.
-
-| Tool | Reads or writes | What it does |
-| --- | --- | --- |
-| `nand-backup-ssh.sh` | reads | A full NAND backup including OOB over root SSH (alpha image). Required before bootloader work. |
-| `rom-usb-restore.py` | writes | Repairs the boot chain over mask-ROM USB, for `--model st10\|st20\|wla\|st300`; `--dry-run` first. |
-| `rom-usb-read.sh` | reads | Reads one NAND range back over ROM USB (WLA; the ST10 unproven), to check a restore. |
-| `rom-usb-loader/` | neither | The USB loader the two scripts above drive ([README](recovery/rom-usb-loader/README.md)). |
-
-What each model has proven is in
-[Developer recovery tools](../docs/hardware/install-records.md#developer-recovery-tools).

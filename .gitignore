@@ -24,11 +24,11 @@ os/bootloader/build/
 app/frontend/node_modules/
 app/**/*-armhf
 app/soundtapd*
-# Binaries built by tools/recovery/rom-usb-loader/Makefile; never committed.
-tools/recovery/rom-usb-loader/rom-usb-loader
-tools/recovery/rom-usb-loader/test_protocol
-tools/recovery/rom-usb-loader/test_stage
-tools/recovery/rom-usb-loader/*.o
+# Binaries built by recovery/loader/Makefile; never committed.
+recovery/loader/rom-usb-loader
+recovery/loader/test_protocol
+recovery/loader/test_stage
+recovery/loader/*.o
 os/installer/module/build/
 
 # Stock Bose/BridgeCo images: owner supplies them locally, never committed

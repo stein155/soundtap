@@ -13,8 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "tools/recovery/nand-backup-ssh.sh"
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "recovery/scripts/nand-backup-ssh.sh"
 
 SIZES = [0x20000, 0x20000, 0x20000, 0x20000, 0x1E0000, 0x20000, 0x500000, 0x500000,
          0x6000000, 0x6000000, 0x2600000, 0xB80000, 0x40000]

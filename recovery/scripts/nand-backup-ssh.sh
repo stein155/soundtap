@@ -13,8 +13,8 @@
 # with its boot-select pad held, docs/hardware/st20/rom-usb-recovery.md; CONTRIBUTING.md), but that only helps
 # if there is a backup of this board's own NAND to write back.
 #
-#   tools/recovery/nand-backup-ssh.sh <ssh-target> <out-dir>
-#   tools/recovery/nand-backup-ssh.sh root@192.0.2.135 ~/nand-backups/st10-rhino-20260919
+#   recovery/scripts/nand-backup-ssh.sh <ssh-target> <out-dir>
+#   recovery/scripts/nand-backup-ssh.sh root@192.0.2.135 ~/nand-backups/st10-rhino-20260919
 #
 # Keep every board's backup in one place (the example uses ~/nand-backups) so a restore
 # never depends on remembering which working directory a dump was taken in.

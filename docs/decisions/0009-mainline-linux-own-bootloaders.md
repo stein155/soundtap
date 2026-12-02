@@ -139,7 +139,7 @@ every NAND command of the way back and boots the fake board that is left.
 The USB stick lives in SoundTap's U-Boot, so it cannot repair a damaged SPL or U-Boot. Below it is the
 AM335x mask ROM, which boots over USB on every model (the ST20 only with its busy pad held) and can
 never be flashed away. One development tool,
-`tools/recovery/rom-usb-restore.py --model st10|st20|wla|st300`, takes the release's images (a built `output/os/images` with its
+`recovery/scripts/rom-usb-restore.py --model st10|st20|wla|st300`, takes the release's images (a built `output/os/images` with its
 `SHA256SUMS`, or the release STU) and:
 
 - builds a RAM U-Boot per session bound to one blob (`WLA_UBOOT_NAND_SCRIPT=0xLENGTH:crc32`): its
@@ -202,7 +202,7 @@ cycle, and on the ST20 a busy-pad hold, per range); a generic RAM U-Boot that so
   `/api/firmware`, and the environment format it keeps for the rest of the boot;
   `app/internal/flash/recipes.go`: `InstallStockRecipes`, and `noConsoleWait`, written by
   `InstallMainlineRecipes` and put back to Bose's 1 by `InstallStockRecipes`.
-- `tools/recovery/rom-usb-restore.py` and `tools/recovery/nand-backup-ssh.sh`: the ROM-USB repair.
+- `recovery/scripts/rom-usb-restore.py` and `recovery/scripts/nand-backup-ssh.sh`: the ROM-USB repair.
 - `os/tests/boot/test_spl_second_uboot.py` (the SPL's choice on the host),
   `app/internal/install/bootloaders_internal_test.go` (every cut during soundtapd's order, an SPL
   copy on a bad block skipped),

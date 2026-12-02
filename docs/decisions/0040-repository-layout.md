@@ -13,7 +13,7 @@ the image.
 
 ## Decision
 
-Every file belongs to one of four parts, each with an owner and a lifecycle, to a slim `tools/`
+Every file belongs to one of five parts, each with an owner and a lifecycle, to a slim `tools/`
 of host tooling that ships nothing, or to `releases/`, the record of what each Core release was
 tested with:
 
@@ -22,13 +22,14 @@ tested with:
 | `app/` | The SoundTap app: `soundtapd` (Go) and its React frontend. `app/VERSION`. `app/oled/design/` holds the ST20 panel's design and the tools that bake its atlas and goldens. |
 | `os/` | SoundTap Core, and the Buildroot external tree (`BR2_EXTERNAL=os`). `os/VERSION`. |
 | `bco/` | The ST20's BCO network processor: SoundTap's app (`app/`), WiLD core (`wild/`) and image packer (`tools/`). |
+| `recovery/` | `soundtap-recovery` and the developer recovery tools: the ROM-USB loader (`loader/`, C), the commands (`soundtap_recovery/`, Python), the NAND backup and restore scripts (`scripts/`) and their tests (`tests/`). It ships nothing into the image. |
 | `docs/` | The documentation and its site; `docs/tools/` makes the README's images and holds the MkDocs hook. |
 | `releases/` | Each Core release's hardware reports and their evidence files, `releases/os-vX.Y.Z/`, as tested; `sign.yml` signs a release only against them ([ADR 0035](0035-releases.md)). Nothing in it ships. |
-| `tools/` | Host tooling that delivers nothing into the image: `ci/` (the CI entry points and helpers: repository lints, licence checks, `buildroot-reuse.sh`, the fake speaker), `release/` (notes, approval, signing, the feed check and mock update server), `hil/` (bench scripts against a speaker), `recovery/` (NAND backup, the ROM-USB restore, its loader and read-back script) and `dev/` (the developer loop behind `make dev`). |
+| `tools/` | Host tooling that delivers nothing into the image: `ci/` (the CI entry points and helpers: repository lints, licence checks, `buildroot-reuse.sh`, the fake speaker), `release/` (notes, approval, signing, the feed check and mock update server), `hil/` (bench scripts against a speaker) and `dev/` (the developer loop behind `make dev`). |
 
-Nothing in `tools/` goes into the image or the STU: Buildroot, `make os` and `make image-check`
+Nothing in `tools/` or `recovery/` goes into the image or the STU: Buildroot, `make os` and `make image-check`
 never read it. One check compares against a recovery tool without shipping it: the RAM-boot
-U-Boot check reads the SPL hash `tools/recovery/rom-usb-loader` approves. The U-Boot environment
+U-Boot check reads the SPL hash `recovery/loader` approves. The U-Boot environment
 formats and slot recipes the installer must match live in `os/support/` (`uboot_env.py`,
 `uboot_recipes.py`), where `make stu`'s stock-route dry run
 (`os/support/installer_dryrun.py`) and the tests use them. [`tools/README.md`](../../tools/README.md)
@@ -86,6 +87,6 @@ a build with what touches a speaker).
 - `os/configs/soundtap_defconfig`: the one profile.
 - `os/package/soundtapd/soundtapd.mk`: builds `app/` from outside the external tree.
 - `os/tests/`, `os/support/`: tests and build-time checkers, imported through `sys.path`.
-- `tools/ci/`, `tools/release/`, `tools/hil/`, `tools/recovery/`, `tools/dev/`: host tooling.
+- `tools/ci/`, `tools/release/`, `tools/hil/`, `tools/dev/`: host tooling; `recovery/` is its own component.
 - `os/support/installer_dryrun.py`: replays the installer against `os/support/uboot_recipes.py`.
 - `tools/README.md`: what each tool is for.

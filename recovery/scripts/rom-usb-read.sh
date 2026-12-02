@@ -5,11 +5,11 @@
 # Read one NAND range of an sm2 board (WLA; the ST10 shares its SPL, unproven there) into a
 # new directory over mask-ROM USB; never writes NAND. The ST20 needs its own SPL: not here.
 #
-#   tools/recovery/rom-usb-read.sh <name> <offset> <length> <output-dir>
-#   tools/recovery/rom-usb-read.sh mtd7 0x780000 0x500000 ./mtd7
+#   recovery/scripts/rom-usb-read.sh <name> <offset> <length> <output-dir>
+#   recovery/scripts/rom-usb-read.sh mtd7 0x780000 0x500000 ./mtd7
 #
 # It builds a RAM U-Boot that reads <length> bytes (at most 16 MiB) at <offset> and sends
-# them back, boots it through the ROM with tools/recovery/rom-usb-loader, and checks the
+# them back, boots it through the ROM with recovery/loader, and checks the
 # file against the CRC the board printed. <output-dir> must not exist yet.
 #
 # Environment, all optional:
@@ -35,8 +35,8 @@ LEN_DEC=$((LEN))
 [[ "${LEN_DEC}" -gt 0 ]] && [[ "${LEN_DEC}" -le $((0x1000000)) ]] || { echo "length must be 1..0x1000000" >&2; exit 1; }
 REPO=${ROM_USB_REPO:-$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)}
 POWER_CYCLE=${ROM_USB_POWER_CYCLE:-}
-[[ -f "${REPO}/tools/recovery/rom-usb-loader/build.sh" ]] || REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-test -f "${REPO}/tools/recovery/rom-usb-loader/build.sh" || { echo "SoundTap repo missing: ${REPO}" >&2; exit 1; }
+[[ -f "${REPO}/recovery/loader/build.sh" ]] || REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+test -f "${REPO}/recovery/loader/build.sh" || { echo "SoundTap repo missing: ${REPO}" >&2; exit 1; }
 test ! -e "${OUT}" || { echo "output already exists: ${OUT}" >&2; exit 1; }
 PARENT=$(CDPATH= cd -P -- "$(dirname -- "${OUT}")" && pwd)
 PROTECTED=${ROM_USB_PROTECTED_BACKUP:-}
@@ -49,7 +49,7 @@ trap 'rm -rf "$OUT" "$ART"' EXIT
 ART=$(mktemp -d)
 
 WLA_UBOOT_OUT="${ART}" WLA_UBOOT_NAND_DUMP="${NAME}:${OFF}:${LEN}" "${REPO}/os/bootloader/build-wla-uboot.sh"
-"${REPO}/tools/recovery/rom-usb-loader/build.sh" all
+"${REPO}/recovery/loader/build.sh" all
 MLO_SHA=$(sha256sum "${ART}/MLO" | cut -d' ' -f1)
 UBOOT_SHA=$(sha256sum "${ART}/u-boot.img" | cut -d' ' -f1)
 FILE="${OUT}/${NAME}"
@@ -67,7 +67,7 @@ fi
 for _ in $(seq 60); do lsusb | grep -q "0451:6141" && break; sleep 1; done
 lsusb | grep -q "0451:6141" || { echo "board did not come back on bus" >&2; exit 1; }
 timeout 900 docker run --rm --privileged -v /dev/bus/usb:/dev/bus/usb -v "${REPO}:/repo" \
-  -v "${ART}:/art:ro" -v "${OUT}:/dump" -w /repo/tools/recovery/rom-usb-loader soundtap-rom-usb-loader:bookworm \
+  -v "${ART}:/art:ro" -v "${OUT}:/dump" -w /repo/recovery/loader soundtap-rom-usb-loader:bookworm \
   ./rom-usb-loader --usb-spl --mlo-sha256 "${MLO_SHA}" --uboot-sha256 "${UBOOT_SHA}" \
   /art/MLO /art/u-boot.img --watch 900 --upload-dir /dump >"${OUT}/loader.log" 2>&1
 test -f "${FILE}" && test ! -L "${FILE}" || { echo "dump file missing: ${FILE}" >&2; exit 1; }

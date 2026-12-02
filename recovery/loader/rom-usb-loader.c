@@ -820,7 +820,7 @@ rndis_open(struct hotplug_session *session, struct rndis_device *rndis)
 	if (rc != LIBUSB_SUCCESS) {
 		log_line("cannot open USB device: %s", libusb_error_name(rc));
 		if (rc == LIBUSB_ERROR_ACCESS)
-			log_line("install tools/recovery/rom-usb-loader/70-soundtap-rom-usb.rules and reload udev rules");
+			log_line("install recovery/loader/70-soundtap-rom-usb.rules and reload udev rules");
 		return false;
 	}
 	log_line("USB handle opened");

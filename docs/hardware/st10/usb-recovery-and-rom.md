@@ -68,7 +68,7 @@ still need the permission and board-specific recovery plan in [the contract](../
 
 ## Repairing the boot chain from the repo
 
-`tools/recovery/rom-usb-restore.py --model st10` uses the entry measured below: the ROM takes
+`recovery/scripts/rom-usb-restore.py --model st10` uses the entry measured below: the ROM takes
 the RAM SPL of a U-Boot build bound to that run, the RAM U-Boot writes the release's SPL into all
 four copies and its U-Boot into both halves of `NAND.U-Boot` (spare first, first copy last), and
 `--backup` puts back partitions from this speaker's own `nand-backup-ssh.sh` backup. `--dry-run`

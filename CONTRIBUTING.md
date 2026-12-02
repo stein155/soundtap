@@ -233,12 +233,12 @@ Every hardware action keeps a way back. This is about the way back, not about ke
   Bose's file. Not a full NAND restore: the other slot and `/mnt/nv` remain. On the ST20 stock's
   own software rewrites the BCO when it finds another app on it (seen by the owner); `bcoflash`
   stays the development route ([BCO recovery](docs/hardware/st20/bco-recovery.md)). On the ST300 the soundbar processor keeps its firmware.
-- **Damaged SPL or U-Boot.** Mask-ROM USB with `tools/recovery/rom-usb-restore.py` and that
+- **Damaged SPL or U-Boot.** Mask-ROM USB with `recovery/scripts/rom-usb-restore.py` and that
   board's own NAND backup ([ADR 0009](docs/decisions/0009-mainline-linux-own-bootloaders.md#repairing-a-damaged-boot-chain-over-rom-usb),
   [developer recovery tools](docs/hardware/install-records.md#developer-recovery-tools)). This is
   development tooling, not owner recovery:
   - ST10 and WLA: the ROM tries USB first (same sm2 module and straps;
-    [ST10 notes](docs/hardware/st10/usb-recovery-and-rom.md), [`tools/recovery/rom-usb-loader/`](tools/recovery/rom-usb-loader/README.md)).
+    [ST10 notes](docs/hardware/st10/usb-recovery-and-rom.md), [`recovery/loader/`](recovery/loader/README.md)).
   - ST20: the ROM boots NAND first; USB needs the busy pad held, inside the speaker. SoundTap's ST20 SPL
     asks the micro-B port first ([ST20 ROM-USB recovery](docs/hardware/st20/rom-usb-recovery.md)).
   - ST300: a plain cable from its micro-B port to a computer at power-on brings up the ROM as an
@@ -250,7 +250,7 @@ Every hardware action keeps a way back. This is about the way back, not about ke
     a RAM-booted chain say, waits for a ROM-USB restore proven on a bar.
 - **Before bootloader work on a board** (anything that may write `mtd0`-`mtd4`, an install
   included): a full per-partition NAND backup of that board including OOB
-  (`tools/recovery/nand-backup-ssh.sh`, which needs root SSH and so an alpha image), and that
+  (`recovery/scripts/nand-backup-ssh.sh`, which needs root SSH and so an alpha image), and that
   model's ROM-USB route checked with `rom-usb-restore.py --dry-run`. Every bootloader change is
   RAM-booted first. One exception: the very first install from Bose's software, through Bose's
   own updater, may run without a backup, because a speaker on stock firmware has no route to
@@ -476,7 +476,7 @@ generated `SHA256SUMS`, never from Markdown. The install gate is not hardware ap
 [ADR 0040](docs/decisions/0040-repository-layout.md): `app/` (soundtapd and the web UI, `app/VERSION`),
 `os/` (the Buildroot external tree, `os/VERSION`; `os/support/` checkers, `os/tests/` tests),
 `bco/` (the ST20's BCO app and WiLD core), `docs/`, and `tools/` (CI entry points in `tools/ci/`,
-`tools/release/`, bench scripts in `tools/hil/`, `tools/recovery/`), which ships nothing.
+`tools/release/`, bench scripts in `tools/hil/`), which ships nothing, and `recovery/` (the ROM-USB loader, `soundtap-recovery` and the recovery scripts, which ship nothing either).
 Production work lands on `main`.
 
 ### Accepted scope decisions

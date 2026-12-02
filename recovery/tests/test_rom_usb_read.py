@@ -3,7 +3,7 @@
 
 """The ROM-USB read script, run offline against stub commands.
 
-The restore is tools/recovery/rom-usb-restore.py (test_rom_usb_restore.py).
+The restore is recovery/scripts/rom-usb-restore.py (test_rom_usb_restore.py).
 """
 import os
 import subprocess
@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-RECOVERY = ROOT / "tools/recovery"
+ROOT = Path(__file__).resolve().parents[2]
+RECOVERY = ROOT / "recovery/scripts"
 
 DUMP_DOCKER = r"""#!/bin/sh
 printf '%s\n' "$@" > "$ARGV"
@@ -77,7 +77,7 @@ test "$(cat "$1/out")" = "$data"
               timeout='shift; exec "$@"')
         stubs(t / "repo/os/bootloader", **{"build-wla-uboot.sh": 'mkdir -p "$WLA_UBOOT_OUT"; '
               'printf mlo > "$WLA_UBOOT_OUT/MLO"; printf uboot > "$WLA_UBOOT_OUT/u-boot.img"'})
-        stubs(t / "repo/tools/recovery/rom-usb-loader", **{"build.sh": "exit 0"})
+        stubs(t / "repo/recovery/loader", **{"build.sh": "exit 0"})
         (t / "parent").mkdir()
         # No maintainer paths: HOME points at an empty directory.
         (t / "home").mkdir()

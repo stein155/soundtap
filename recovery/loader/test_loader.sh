@@ -53,7 +53,7 @@ grep -Fq 'fit_payload ? "soundtap-ram-nand.itb"' "${source}"
 grep -Fq 'capture_payload ? "soundtap-ram-capture.itb"' "${source}"
 grep -Fq '#define PAYLOAD_MAX_SIZE (32U * 1024U * 1024U)' "${source}"
 grep -Fq 'rejected USB device %04x:%04x on expected path before %04x:%04x matcher' "${source}"
-grep -Fq 'install tools/recovery/rom-usb-loader/70-soundtap-rom-usb.rules and reload udev rules' "${source}"
+grep -Fq 'install recovery/loader/70-soundtap-rom-usb.rules and reload udev rules' "${source}"
 grep -Fq 'TFTP serving complete for u-boot.img; board copy and branch unproven' "${source}"
 if grep -Fq 'RAM handoff complete' "${source}"; then
 	printf '%s\n' 'live loader log claims RAM handoff completion' >&2

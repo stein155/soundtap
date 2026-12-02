@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Test tools/recovery/rom-usb-restore.py: its plan, its refusals and the script it puts on the board.
+"""Test recovery/scripts/rom-usb-restore.py: its plan, its refusals and the script it puts on the board.
 
 The plan in dry run per model, its refusals, and the script it puts on the board, run against a
 fake NAND by a small model of U-Boot's hush.
@@ -22,8 +22,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Never
 
-ROOT = Path(__file__).resolve().parents[3]
-TOOL = ROOT / "tools/recovery/rom-usb-restore.py"
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "recovery/scripts/rom-usb-restore.py"
 _spec = importlib.util.spec_from_file_location("rom_usb_restore", TOOL)
 R = importlib.util.module_from_spec(_spec)
 sys.modules["rom_usb_restore"] = R   # dataclasses look their module up there

@@ -39,7 +39,7 @@ in the web API (the same exposure as SSH, behind a weaker door).
   the hold, which the script asks for, so a production run needs a person at the speaker. Only the
   rollback check's watchdog route, which freezes soundtapd, still needs a shell
   ([install gate, layer 3](../contributors/testing/install-gate.md#layer-3-hardware-in-the-loop-by-hand)).
-- `tools/recovery/nand-backup-ssh.sh` works over root SSH and needs an alpha image. User
+- `recovery/scripts/nand-backup-ssh.sh` works over root SSH and needs an alpha image. User
   documentation never tells a user to ssh into the speaker.
 - A tester who needs a shell on a release build installs the alpha build of the same commit.
 

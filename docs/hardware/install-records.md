@@ -382,7 +382,7 @@ stick, no file, a CRC or read error is ten fast blinks.
 Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose).
 
 - **If SPL/U-Boot are damaged:** the gesture cannot run. Development recovery is the board's
-  mask ROM over USB with `tools/recovery/rom-usb-restore.py`, below, and that board's verified
+  mask ROM over USB with `recovery/scripts/rom-usb-restore.py`, below, and that board's verified
   NAND backup. It is not an owner-ready recovery guarantee for any candidate.
 - **ST20 BCO app:** restoring Bose's BCO app by hand is a development step with the `bcoflash`
   tool, before the stock SCM boot. Plan and verify independent SCM access first: replacing SoundTap's
@@ -391,7 +391,7 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
 
 ### Repairing the boot chain over ROM USB
 
-`tools/recovery/rom-usb-restore.py` brings a board up from its mask ROM over USB and writes the
+`recovery/scripts/rom-usb-restore.py` brings a board up from its mask ROM over USB and writes the
 release's boot chain the way the installers do ([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md#repairing-a-damaged-boot-chain-over-rom-usb)):
 the spare U-Boot in `NAND.U-Boot` blocks 8-13, SPL copies 1, 2, 3 and 0, then the first U-Boot
 copy in blocks 0-7. Block 14 (the redundant environment) and `NAND.U-Boot-Env` stay as they
@@ -399,8 +399,8 @@ are unless `--erase-env` is given. The release's images come from a built `outpu
 (`--images`, checked against its `SHA256SUMS`) or from the release's STU (`--stu`).
 
 ```sh
-tools/recovery/rom-usb-restore.py --model st10 --images output/os/images --dry-run
-tools/recovery/rom-usb-restore.py --model wla --stu SoundTap-Core-X.Y.Z.stu \
+recovery/scripts/rom-usb-restore.py --model st10 --images output/os/images --dry-run
+recovery/scripts/rom-usb-restore.py --model wla --stu SoundTap-Core-X.Y.Z.stu \
     --backup ~/nand-backups/wla-binky-20260903 --partition NAND.Kernel-Pong --dry-run
 ```
 
@@ -417,7 +417,7 @@ tools/recovery/rom-usb-restore.py --model wla --stu SoundTap-Core-X.Y.Z.stu \
 - The run stops before the first erase when a block it would program is marked bad, and after
   the first block that does not read back. It ends with `RU-complete` and a reset. A run whose
   loader did not see that marker is unconfirmed, not done: read the ranges back
-  (`tools/recovery/rom-usb-read.sh`) before trusting them.
+  (`recovery/scripts/rom-usb-read.sh`) before trusting them.
 - `rom-usb-read.sh <name> <offset> <length> <new-dir>` reads one range of at most 16 MiB and
   checks it against the CRC the board prints; it never writes NAND. It serves the sm2 SPL, so it
   reads a WLA (and, unproven, an ST10), not an ST20. `ROM_USB_POWER_CYCLE` takes the same command
@@ -444,7 +444,7 @@ SPL served by this loader, and the writes.
 #### Wireless Link adapter
 
 Same straps as the ST10: the ROM takes USB first. The loader and the RAM U-Boot path were
-developed on this board ([loader notes](../../tools/recovery/rom-usb-loader/README.md)); the restore
+developed on this board ([loader notes](../../recovery/loader/README.md)); the restore
 script itself is unproven.
 
 #### SoundTouch 300
