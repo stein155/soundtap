@@ -220,6 +220,16 @@
         }
       }
     </style>
+    <noscript>
+      <style>
+        #launch {
+          display: none;
+        }
+        .no-script {
+          margin: 1rem;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <!-- Launch screen; see #launch above. Removed once the app has drawn its first frame. -->
@@ -245,6 +255,7 @@
         />
       </svg>
     </div>
+    <noscript><p class="no-script">Enable JavaScript to use SoundTap.</p></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
