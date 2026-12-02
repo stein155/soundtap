@@ -78,6 +78,12 @@ export const Row = styled.button<{ $danger?: boolean | undefined; $roomy?: boole
     min-height: 53px;
   }
 
+  &[role='switch'] ${Label} {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   &:disabled {
     opacity: 0.45;
     cursor: default;
@@ -153,6 +159,8 @@ export const Chevron = styled.span`
 // Under a name (a speaker's model) it sits close, as one block with the name.
 export const Desc = styled.span<{ $close?: boolean | undefined }>`
   flex-basis: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin-top: ${({ $close }) => ($close === true ? '0' : '2px')};
   font-size: 12px;
   line-height: ${({ $close }) => ($close === true ? 'normal' : '1.45')};

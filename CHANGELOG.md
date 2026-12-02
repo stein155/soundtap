@@ -12,6 +12,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- The Auto-off label, its hint and the speaker versions wrap on narrow screens.
 - The speaker sheet shows Standby when the speaker is off.
 - The Settings overview leaves the Integrations status blank while settings load.
 - The volume slider shows odd levels correctly and moves in increments of one.

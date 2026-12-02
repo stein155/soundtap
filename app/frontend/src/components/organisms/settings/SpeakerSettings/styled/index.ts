@@ -54,7 +54,7 @@ export const Name = styled.span`
   color: var(--ink);
 `;
 
-// The model, then the versions: each on a line of its own, never broken inside.
+// The model and versions start on separate lines and can wrap on narrow screens.
 export const Meta = styled.span`
   font-size: 12px;
   line-height: 1.45;
@@ -62,9 +62,7 @@ export const Meta = styled.span`
 
   span {
     display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 `;
 
