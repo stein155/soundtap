@@ -196,8 +196,15 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 	# looked at when nothing happens. The FIFO is held open read-write so neither side
 	# blocks or gets SIGPIPE when the other is away.
 	BT_WAKE=/run/soundtap-bt.wake
-	rm -f "${BT_WAKE}"
-	mkfifo "${BT_WAKE}" && exec 8<>"${BT_WAKE}"
+	# soundtapd wakes this loop on every source change, and runs as its own user: a
+	# root-only FIFO made its open fail unseen and the loop only noticed a change on its 10 s tick.
+	make_wake_fifo() {
+		rm -f "${BT_WAKE}"
+		mkfifo "${BT_WAKE}" || return 1
+		chgrp soundtapd "${BT_WAKE}" 2>/dev/null || : # no such group: only root can wake it, as before
+		chmod 0660 "${BT_WAKE}"
+	}
+	make_wake_fifo && exec 8<>"${BT_WAKE}"
 	start_bt_watchers() {
 		BT_WATCH_PIDS=
 		bluealsa-cli monitor --properties=Volume,Running >&8 2>/dev/null & # ends with the stack; restarted with it below
