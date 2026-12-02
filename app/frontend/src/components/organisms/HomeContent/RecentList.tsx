@@ -9,6 +9,7 @@ import { Art } from '../../molecules/Art';
 import { useLongPress } from '../../../hooks/useLongPress';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
+import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
 import { RecentActions, recentLine } from './RecentActions';
 
@@ -31,23 +32,24 @@ interface RowProps {
 // One entry: a tap plays it again, a long press or the ⋯ opens what else can be done.
 function RecentRow({ item, speaker, onPlay, onMore }: RowProps) {
   const { t, lang } = useI18n();
+  const name = recentSpotifyName(item.spotifyUri, item.name, t);
   const press = useLongPress(onMore, onPlay);
   return (
     <li className="recent-row">
       <button type="button" className="recent-play" {...press}>
         <Art
           src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
-          name={item.name}
+          name={name}
           className="recent-art"
         />
         <span className="recent-text">
-          <span>{item.name}</span>
+          <span>{name}</span>
           <small>{recentLine(item, lang)}</small>
         </span>
       </button>
       <Button
         className="recent-more"
-        aria-label={t('moreFor', { name: item.name })}
+        aria-label={t('moreFor', { name })}
         aria-haspopup="dialog"
         onPress={onMore}
       >

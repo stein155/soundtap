@@ -5,6 +5,7 @@
 // session; this module only ever sees SoundTap's own models — never a token.
 import { contract, deadline } from './api/http';
 import { apiFetch, apiURL } from './base';
+import type { TranslateFn } from './i18n';
 
 export interface SpotifyRef {
   uri: string;
@@ -78,6 +79,12 @@ export interface SpotifyStatus {
 // The pseudo context for "play my Liked Songs"; the speaker resolves it.
 export const LIKED_CONTEXT = 'spotify:collection';
 export const SPOTIFY_SEARCH_URL = 'https://open.spotify.com/search';
+
+// Recent plays can come back as a Spotify playlist with the English name stored on it.
+export function recentSpotifyName(uri: string | null, name: string, t: TranslateFn): string {
+  const likedPlaylist = uri?.startsWith('spotify:playlist:') === true && name === 'Liked Songs';
+  return uri === LIKED_CONTEXT || likedPlaylist ? t('spotifyLiked') : name;
+}
 
 export class SpotifyError extends Error {
   public code: string;

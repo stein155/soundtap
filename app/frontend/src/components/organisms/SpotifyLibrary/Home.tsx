@@ -12,7 +12,7 @@ import { SheetLoading } from '../../molecules/SheetLoading';
 import { useLongPress } from '../../../hooks/useLongPress';
 import type { SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import { useI18n } from '../../../lib/i18n';
-import { SPOTIFY_SEARCH_URL, artworkURL } from '../../../lib/spotify';
+import { SPOTIFY_SEARCH_URL, artworkURL, recentSpotifyName } from '../../../lib/spotify';
 import { Account, AccountName, LinkButton } from './styled';
 
 interface TileItem {
@@ -111,7 +111,10 @@ export function Home({ library }: { readonly library: Library }): ReactElement {
       {search}
       <Ribbon
         title={t('spotifyRecent')}
-        items={library.recent}
+        items={library.recent.map((item) => ({
+          ...item,
+          name: recentSpotifyName(item.uri, item.name, t),
+        }))}
         onOpen={(item) => library.open({ kind: item.kind, uri: item.uri, title: item.name })}
         onHold={library.hold && hold}
       />

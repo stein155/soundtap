@@ -7,6 +7,8 @@ import { SpotifyLibrary } from '.';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import type { SpotifyRecent } from '../../../lib/spotify';
 import { must } from '../../../test/must';
+import { renderWithI18n } from '../../../test/render';
+import { loadLanguage } from '../../../lib/i18n';
 
 const page: LoadedPage = {
   title: 'Road trip',
@@ -59,6 +61,17 @@ describe('SpotifyLibrary', () => {
       uri: 'spotify:artist:1',
       title: 'Daft Punk',
     });
+  });
+
+  it('uses the current language for the stored Liked Songs name in the recent ribbon', async () => {
+    await loadLanguage('nl');
+    const recent: SpotifyRecent[] = [
+      { kind: 'playlist', uri: 'spotify:playlist:1', name: 'Liked Songs' },
+    ];
+    const home = library({ trail: [], recent });
+    renderWithI18n(<SpotifyLibrary library={home} />, { lang: 'nl' });
+    expect(screen.getAllByText('Nummers die je leuk vindt')).toHaveLength(2);
+    expect(screen.queryByText('Liked Songs')).toBeNull();
   });
 
   it('names the list, not the track, when a track starts it', () => {

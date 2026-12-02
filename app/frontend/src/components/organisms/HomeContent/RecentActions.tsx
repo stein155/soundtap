@@ -8,6 +8,7 @@ import { Art } from '../../molecules/Art';
 import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
+import { recentSpotifyName } from '../../../lib/spotify';
 import { timeAgo, type RecentItem } from '../../../lib/recent';
 
 const SERVICE: Record<string, string> = { TUNEIN: 'TuneIn', SPOTIFY: 'Spotify' };
@@ -66,8 +67,9 @@ export function RecentActions({
   // The entry stays drawn while the sheet slides away.
   const [shown, setShown] = useState(item);
   if (item && item !== shown) setShown(item);
+  const name = shown ? recentSpotifyName(shown.spotifyUri, shown.name, t) : '';
   return (
-    <SheetModal open={!!item} onClose={onClose} label={shown?.name ?? ''} className="ract">
+    <SheetModal open={!!item} onClose={onClose} label={name} className="ract">
       {(close) =>
         shown && (
           <>
@@ -75,11 +77,11 @@ export function RecentActions({
             <div className="ract-head">
               <Art
                 src={logoURL({ logo: shown.art, tuneInId: shown.tuneInId }, speaker)}
-                name={shown.name}
+                name={name}
                 className="ract-art"
               />
               <span className="ract-text">
-                <Heading slot="title">{shown.name}</Heading>
+                <Heading slot="title">{name}</Heading>
                 <small>{recentLine(shown, lang)}</small>
               </span>
               <Button className="top-btn" aria-label={t('close')} onPress={close}>
