@@ -105,12 +105,12 @@ export function describePlayback(
     };
   }
   if (source !== 'wifi') return describeInput(now, source, t);
-  const standby = !now || now.standby;
+  const status = t(!now || now.standby ? 'standby' : 'silent');
   return {
     artwork: { kind: 'speaker' },
-    title: standby ? t('standby') : t('silent'),
+    title: status,
     detail: '',
-    status: t('silent'),
+    status,
     live: false,
     isSpotify: false,
     skips: false,

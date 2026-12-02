@@ -74,6 +74,13 @@ describe('artSrc', () => {
   });
 });
 
+describe('idle playback status', () => {
+  it('distinguishes standby from a speaker that is on and silent', () => {
+    expect(describePlayback({ standby: true }, t).status).toBe('Standby');
+    expect(describePlayback({ standby: false }, t).status).toBe('Silent');
+  });
+});
+
 describe('a phone on Bluetooth', () => {
   const now: NowPlaying = {
     standby: false,
