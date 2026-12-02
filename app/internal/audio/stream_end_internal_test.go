@@ -186,3 +186,60 @@ func TestStreamEndWaitsForOutputWriter(t *testing.T) {
 		}
 	}
 }
+
+// A UPnP folder queue counted one underrun per track change (ST10 2026-12-02): the next
+// track was selected as soon as the end marker fired, and the player cleared the ended
+// flag before the Mixer saw the queue run dry. The marker itself keeps that gap from
+// counting; once the next stream's audio comes, a stall counts again.
+func TestGapAfterEndMarkerIsNoUnderrun(t *testing.T) {
+	t.Parallel()
+
+	mixer := NewMixer(io.Discard, false)
+	mixer.SetStreamEnded(true)
+
+	var state mixRun
+
+	state.ch = make(chan pcmBlock, 1)
+	state.wait = time.NewTimer(time.Hour)
+	state.wait.Stop()
+
+	end := make(chan struct{})
+	state.ch <- pcmBlock{pcm: nil, gen: 0, end: end}
+
+	if _, done := mixer.takeSource(context.Background(), &state); done {
+		t.Fatal("done on the end marker")
+	}
+
+	<-end
+	// The folder queue starts the next track: the player says a stream plays again
+	// before its decoder has written anything.
+	mixer.SetStreamEnded(false)
+
+	stall := func() {
+		t.Helper()
+
+		state.filling = false
+		if _, done := mixer.takeSource(context.Background(), &state); done || !state.filling {
+			t.Fatalf("done %v filling %v, want a stall that refills", done, state.filling)
+		}
+	}
+
+	stall()
+
+	if got := mixer.Health().Underruns; got != 0 {
+		t.Fatalf("gap between tracks: underruns %d, want 0", got)
+	}
+
+	state.ch <- pcmBlock{pcm: make([]byte, blockBytes), gen: 0, end: nil}
+
+	state.filling = false
+	if _, done := mixer.takeSource(context.Background(), &state); done {
+		t.Fatal("done on the next track's audio")
+	}
+
+	stall()
+
+	if got := mixer.Health().Underruns; got != 1 {
+		t.Errorf("stall inside the next track: underruns %d, want 1", got)
+	}
+}

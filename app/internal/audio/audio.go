@@ -356,6 +356,9 @@ type mixRun struct {
 	// settling counts down the source blocks a track still has to play since a flush
 	// before an underrun counts as a real stall again.
 	settling int
+	// drained: the source's end marker was taken and no audio has come since, so the
+	// queue running dry is the gap before the next stream, not an underrun.
+	drained bool
 	// carry is the first block of a new stream, taken from the queue by a flush.
 	carry   pcmBlock
 	carried bool
@@ -475,8 +478,11 @@ func (m *Mixer) takeSource(ctx context.Context, state *mixRun) ([]byte, bool) {
 	}
 
 	// A stream that ended runs dry when its tail has played: that is its end, not an
-	// underrun. Every UPnP queue counted one at its last track (WLA 2026-11-29).
-	if stalled && !m.ended.Load() {
+	// underrun. Every UPnP queue counted one at its last track (WLA 2026-11-29). The
+	// end marker says so in the queue itself: the flag alone came too late, because a
+	// folder queue starts its next track as soon as the marker fires, and the player
+	// clears the flag before this stall is seen (ST10 2026-12-02: one per track change).
+	if stalled && !m.ended.Load() && !state.drained {
 		m.underruns.Add(1)
 		counters.BufferUnderruns.Add(1) // /api/health (ADR 0127)
 	}
@@ -498,6 +504,12 @@ func (m *Mixer) takeSource(ctx context.Context, state *mixRun) ([]byte, bool) {
 		}
 
 		block = next.pcm
+		// The end marker drains the stream; the next stream's first audio ends that.
+		if next.end != nil {
+			state.drained = true
+		} else if len(block) > 0 {
+			state.drained = false
+		}
 	}
 
 	if len(block) > 0 && state.settling > 0 {

@@ -32,6 +32,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Going back to Bose with Bose's file on a USB stick no longer stops on a SoundTouch 10 with ten fast blinks and `soundtap.recovery=-27`: the environment written for Bose's bootloader leaves out the entries SoundTap's bootloader sets again at every boot, so it fits the 8 KiB Bose's bootloader reads. The way back from the web interface does the same. The debug page now names -27.
 - The web app’s error screen explains how to confirm a diagnostics download on the speaker and shows a readable message if it fails.
 - A phone's Bluetooth audio stops at once when another source takes the speaker, instead of up to 10 seconds later, which chopped it into the new source's audio: the speaker's app could not wake the Bluetooth script through its pipe.
+- A UPnP folder that plays track after track no longer counts an underrun in the speaker's health at every track change.
 
 ### Changed
 
