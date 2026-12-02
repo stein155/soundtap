@@ -99,6 +99,47 @@ func TestStreamEndMarkerFollowsFIFOAudio(t *testing.T) {
 	}
 }
 
+// A read of the bus that an end request's deadline cut short while audio still waits in the
+// pipe must not queue the marker: it would overtake that audio.
+func TestStreamEndMarkerWaitsForQueuedAudio(t *testing.T) {
+	t.Parallel()
+
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+
+	_, err = writer.Write(make([]byte, blockBytes))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = writer.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mixer := NewMixer(io.Discard, false)
+	blocks := make(chan pcmBlock, 1)
+	done := mixer.MarkStreamEnd()
+	request := mixer.endRequest.Load()
+
+	mixer.settleEnd(t.Context(), reader, request, os.ErrDeadlineExceeded, 0, blocks)
+
+	select {
+	case <-blocks:
+		t.Fatal("marker queued ahead of audio still in the pipe")
+	default:
+	}
+
+	if mixer.endRequest.Load() != request {
+		t.Fatal("the end request was dropped")
+	}
+
+	_ = done
+}
+
 var errSinkClosed = errors.New("sink closed")
 
 // gatedSink hands each write to the test and waits for it to be allowed; stop ends the wait.

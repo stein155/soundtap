@@ -190,6 +190,16 @@ func (m *Mixer) settleEnd(
 		return
 	}
 
+	// An end request's deadline can expire on a read that has audio waiting behind it (the
+	// request sets the deadline at once, a read arms its own probe a moment earlier or
+	// later): the read fails before it looks, and a marker queued now would overtake that
+	// audio. The marker waits until the bus is dry.
+	if queuedBytes(source) > 0 {
+		setReadDeadline(source, time.Time{})
+
+		return
+	}
+
 	if !m.endRequest.CompareAndSwap(request, nil) {
 		return
 	}
@@ -211,15 +221,16 @@ const fionread = 0x541B
 // block Run is mixing and the one feed is reading into.
 const feedRingSpare = 2
 
-func discardQueued(r io.Reader) {
+// queuedBytes is how many bytes wait in a pipe right now; zero for anything that is not one.
+func queuedBytes(r io.Reader) int {
 	file, ok := r.(*os.File)
 	if !ok {
-		return
+		return 0
 	}
 
 	raw, err := file.SyscallConn()
 	if err != nil {
-		return
+		return 0
 	}
 
 	var queued int32 // FIONREAD writes a C int
@@ -230,9 +241,18 @@ func discardQueued(r io.Reader) {
 			queued = 0
 		}
 	})
+
+	return int(queued)
+}
+
+func discardQueued(r io.Reader) {
+	file, ok := r.(*os.File)
+	if !ok {
+		return
+	}
 	// Whole frames only: a writer caught mid-write must not leave the next read
 	// starting halfway through a sample.
-	if queued -= queued % frameBytes; queued > 0 {
-		_, _ = io.CopyN(io.Discard, file, int64(queued))
+	if queued := queuedBytes(file); queued-queued%frameBytes > 0 {
+		_, _ = io.CopyN(io.Discard, file, int64(queued-queued%frameBytes))
 	}
 }
