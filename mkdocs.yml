@@ -86,6 +86,7 @@ nav:
       - hardware/README.md
       - Hardware test: hardware/hardware-test.md
       - Install records: hardware/install-records.md
+      - Stock MPU clock: hardware/stock-mpu-clock.md
       - SoundTouch 10:
           - hardware/st10/README.md
           - Hardware contract: hardware/st10/hardware-contract.md

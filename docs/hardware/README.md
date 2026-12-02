@@ -32,5 +32,7 @@ Which features work on which model is in the [compatibility matrix](../owners/co
   open rows.
 - [Install records](install-records.md): what has run on which speaker during install and restore,
   and the developer recovery tools.
+- [Stock MPU clock](stock-mpu-clock.md): the clock and reboot path of Bose's own firmware, which
+  SoundTap's SPL follows.
 - [Infrared contract](st10/remote-control.md#the-infrared-contract): receive only, for the ST10
   and the ST20.

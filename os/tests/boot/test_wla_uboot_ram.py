@@ -157,7 +157,8 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         self.assertIn("CM_CLKMODE_DPLL_DPLL_EN_MASK", patch)
         self.assertIn("for (volatile unsigned int delay = 0; delay < 300000; delay++)", patch)
         self.assertIn("fast_bin", patch)
-        # The MPU runs at the 600 MHz every board is fused for, not the ROM's 500.
+        # The MPU runs at 600 MHz on every model, as stock does (docs/hardware/stock-mpu-clock.md),
+        # not the ROM's 500.
         self.assertIn("(600 << CM_CLKSEL_DPLL_M_SHIFT)", patch)
         self.assertIn("writel(temp, CM_WKUP + 0x2c);", patch)
 

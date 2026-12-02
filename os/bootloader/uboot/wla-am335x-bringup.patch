@@ -29,7 +29,7 @@ diff --git a/arch/arm/mach-omap2/am33xx/board.c b/arch/arm/mach-omap2/am33xx/boa
 index 4e9ad893..febd33bc 100644
 --- a/arch/arm/mach-omap2/am33xx/board.c
 +++ b/arch/arm/mach-omap2/am33xx/board.c
-@@ -453,11 +453,54 @@ am43xx_wait:
+@@ -453,11 +453,57 @@ am43xx_wait:
  }
  #endif
  
@@ -62,10 +62,13 @@ index 4e9ad893..febd33bc 100644
 +	for (timeout = 1000000; !(readl(CM_WKUP + 0x34) & ST_DPLL_CLK_MASK) && timeout; timeout--)
 +		;
 +	/*
-+	 * nothing else here tunes the MPU, so it ran at the ROM's 500 MHz. These
-+	 * boards are fused for 600 (ST10 and WLA ZCE-600, ST20 ZCZ-600) and the ST10 runs 600
-+	 * under Bose's SPL: 20% more CPU, which a Spotify multiroom leader needs. Relocked
-+	 * at runtime on the WLA and ST20 first, 3 min at full load (2026-09-29).
++	 * 600 MHz on every model, as stock does. Bose's SPL (2014.07, the same code on all four)
++	 * sets 550, then 600 on a ZCE chip without touching a PMIC; its kernel's ceiling is 600 at
++	 * OPP100 (1.10 V) on every model, the ST20 capped there by shelby_local. 500 MHz is the
++	 * old ES1.0 OPP100, never used on these ES2.1 chips. The WLA, ST10 and ST300 do have a
++	 * software-set MPU rail, the NCP6922's dcdc1 on I2C1 (Bose's cpu0-supply); like stock's
++	 * SPL this leaves it at the board's level. Relocked at runtime on the WLA and ST20 first,
++	 * 3 min at full load (2026-09-29). docs/hardware/stock-mpu-clock.md has the evidence.
 +	 */
 +	clrsetbits_le32(CM_WKUP + 0x88, CM_CLKMODE_DPLL_DPLL_EN_MASK,
 +			  DPLL_EN_MN_BYPASS << CM_CLKMODE_DPLL_EN_SHIFT);
@@ -84,7 +87,7 @@ index 4e9ad893..febd33bc 100644
  }
  
  void early_system_init(void)
-@@ -471,20 +514,31 @@ void early_system_init(void)
+@@ -471,20 +517,31 @@ void early_system_init(void)
  	enable_norboot_pin_mux();
  #endif
  	watchdog_disable();
@@ -121,7 +124,7 @@ index 4e9ad893..febd33bc 100644
  #endif
  
  #ifdef CONFIG_TI_I2C_BOARD_DETECT
-@@ -500,9 +554,6 @@ void early_system_init(void)
+@@ -500,9 +557,6 @@ void early_system_init(void)
  #ifdef CONFIG_XPL_BUILD
  void board_init_f(ulong dummy)
  {
@@ -131,7 +134,7 @@ index 4e9ad893..febd33bc 100644
  	sdram_init();
  	/* dram_init must store complete ramsize in gd->ram_size */
  	gd->ram_size = get_ram_size(
-@@ -515,7 +566,7 @@ void board_init_f(ulong dummy)
+@@ -515,7 +569,7 @@ void board_init_f(ulong dummy)
  
  static int am33xx_dm_post_init(void)
  {
