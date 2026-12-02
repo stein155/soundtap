@@ -207,6 +207,6 @@ cycle, and on the ST20 a busy-pad hold, per range); a generic RAM U-Boot that so
   `app/internal/install/bootloaders_internal_test.go` (every cut during soundtapd's order, an SPL
   copy on a bad block skipped),
   `app/internal/web/firmware/firmware_wayback_internal_test.go` (every cut of the way back through
-  `/api/firmware`), `os/tests/installer/test_wla_installer_offline.py` (every cut in the module's
+  `/api/firmware`), `os/tests/installer/test_installer_offline.py` (every cut in the module's
   order, and `bootdelay=-2` on every model) and `app/internal/flash/install_guard_internal_test.go`
   (the same for soundtapd, and Bose's 1 back on the way back).

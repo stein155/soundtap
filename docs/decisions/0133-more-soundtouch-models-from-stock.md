@@ -63,7 +63,7 @@ packages, built together by `os/installer/build-universal-stu.sh`:
   Preview board before it opens NAND.
 - `SoundTap-Core-X.Y.Z-preview.stu`, the preview package: the same package with module 0
   swapped for the installer built with `-DSOUNDTAP_PREVIEW_PACKAGE`
-  (`WLA_PREVIEW=1 os/installer/module/build.sh`). Only that installer installs on a Preview
+  (`SOUNDTAP_PREVIEW=1 os/installer/module/build.sh`). Only that installer installs on a Preview
   board; on every other model it installs as the main one does.
 
 The two differ in module 0 alone: `stu_check.py same-payloads` requires every byte from module
@@ -148,5 +148,5 @@ The new trees differ from stock only in those same places. Ethernet, UART0 (the 
 - `os/board/common/dts/ti/omap/am335x-soundtap-portable.dts`, `am335x-soundtap-sa5.dts`, `am335x-soundtap-st20-iii.dts`, `am335x-soundtap-lisa.dts`, `am335x-soundtap-lisa-scm.dts`.
 - `app/internal/hw/battery`, `app/internal/hw/stm32amp`, `app/internal/abl`; `app/cmd/soundtapd/battery.go`, `sa5.go`, `adapter.go`.
 - `os/installer/module/installer.c` (`model_boots`, `board_variant`, `preview_board`), `os/overlay/etc/init.d/soundtap`.
-- The preview package: `os/installer/module/build.sh` (`WLA_PREVIEW`), `os/installer/build-universal-stu.sh`, `os/support/stu_check.py` (`same-payloads`), `tools/ci/run-build.sh`, `.github/workflows/release.yml`, `tools/release/sign-release.sh`, `tools/release/notes.py`.
+- The preview package: `os/installer/module/build.sh` (`SOUNDTAP_PREVIEW`), `os/installer/build-universal-stu.sh`, `os/support/stu_check.py` (`same-payloads`), `tools/ci/run-build.sh`, `.github/workflows/release.yml`, `tools/release/sign-release.sh`, `tools/release/notes.py`.
 - The preview feed: `tools/release/mock_update_server.py` (`PREVIEW_MODELS`), `tools/release/feed_check.py`, `.github/workflows/feed.yml`, `docs/installer/install.sh`, `docs/installer/install.ps1`, `docs/installer/index.html`.

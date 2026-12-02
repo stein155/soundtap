@@ -19,7 +19,7 @@
  * The board has no shell route during an update, so a trace build also sends every line as a
  * UDP datagram to the USB host. Release builds log to /tmp only.
  */
-static const char *log_who = "wla-installer";
+static const char *log_who = "installer";
 static int log_file = -1;
 #ifdef SOUNDTAP_TRACE_UDP
 static int trace_fd = -1;

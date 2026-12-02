@@ -119,7 +119,7 @@ choice: the person updating a speaker cannot judge it, the package can).
   nothing after the first status is ever sent as 0 or 1. Stock's display moves only for
   downloading and installing. That it shows the download progress is not yet seen on a
   speaker (stock's log line `StatusUpdated: state: downloading`); one build switch
-  (`SOUNDTAP_STREAM_PROGRESS=0`, `WLA_STREAM_PROGRESS=0` in `os/installer/module/build.sh`)
+  (`SOUNDTAP_STREAM_PROGRESS=0`, `SOUNDTAP_STREAM_PROGRESS=0` in `os/installer/module/build.sh`)
   leaves only the statuses around the stream.
 - How the installers write a slot that has a failing block is
   [ADR 0128](0128-bad-block-marking.md); what a first install carries over

@@ -39,7 +39,7 @@ from pathlib import Path
 from types import ModuleType
 
 import boot.test_uboot_usb_recovery as uboot_tests
-import installer.test_wla_installer_offline as installer_tests
+import installer.test_installer_offline as installer_tests
 from boot.init_script import InitScript
 
 ROOT = Path(__file__).resolve().parents[3]

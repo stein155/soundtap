@@ -73,7 +73,7 @@ no reason to retire that many).
   `MTD_MARK_BAD_PER_PARTITION` and `MTD_MARK_BAD_PER_RUN`.
 - `os/bootloader/uboot/uboot-2026.07-usb-recovery.patch`: the stick's write and its limit
   `RT_MARK_BAD_MAX`.
-- `os/tests/installer/test_wla_installer_offline.py` (`TestBadBlockMarking`,
+- `os/tests/installer/test_installer_offline.py` (`TestBadBlockMarking`,
   `TestMarkBadPartitions`): the installer against its file backend with failures injected per
   block; `os/tests/boot/test_uboot_usb_recovery.py` (`UsbRecoveryBadBlocks`): the stick's write
   against a fake NAND.

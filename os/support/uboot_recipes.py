@@ -146,7 +146,7 @@ def recipes(variant: bytes = b"binky") -> tuple[bytes, ...]:
     """Return the seven entries this board needs, in the order the installer carries them.
 
     os/installer/module/installer.c carries TEMPLATES verbatim and fills them the same
-    way, per index; os/tests/installer/test_wla_env_recipes.py holds the two to each other.
+    way, per index; os/tests/installer/test_installer_env_recipes.py holds the two to each other.
     """
     dtb, kernel, module_type = (MODELS[variant][k] for k in (b"dtb", b"kernel", b"module_type"))
     fill = {2: (dtb, kernel), 3: (variant, module_type), 4: (variant,)}

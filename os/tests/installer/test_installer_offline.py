@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Offline gate for the WLA update installer.
+"""Offline gate for the update installer.
 
 Plays stock's half of the handshake against the real installer binary, built for this host, and
 checks it does what the board proved stock requires: speak first, pull in 16 KiB records from
@@ -236,7 +236,7 @@ def status_fields(contents: bytes) -> tuple[int, int]:
 
 
 CC_IMAGE = "soundtap-cc:local"
-SCRATCH = REPO / "output" / "wla-installer-gate"
+SCRATCH = REPO / "output" / "installer-gate"
 
 
 def scratch_dir() -> tempfile.TemporaryDirectory[str]:
@@ -300,7 +300,7 @@ def await_listener(process: subprocess.Popen[bytes], port: int, deadline: float 
     return None
 
 
-PREVIEW_PACKAGE = "-DSOUNDTAP_PREVIEW_PACKAGE"   # build.sh WLA_PREVIEW=1: the preview package's installer
+PREVIEW_PACKAGE = "-DSOUNDTAP_PREVIEW_PACKAGE"   # build.sh SOUNDTAP_PREVIEW=1: the preview package's installer
 
 
 def build_installer(tmp: str, *, nand: bool = False, bootloaders: bool = False, port: int | None = None,
@@ -313,7 +313,7 @@ def build_installer(tmp: str, *, nand: bool = False, bootloaders: bool = False, 
     PREVIEW_PACKAGE among them it is the preview package's installer.
     """
     preview = PREVIEW_PACKAGE in defines
-    binary = Path(tmp) / (("wla-installer-nand" if nand else "wla-installer") + ("-preview" if preview else ""))
+    binary = Path(tmp) / (("soundtap-installer-nand" if nand else "soundtap-installer") + ("-preview" if preview else ""))
     port = port or PORT
     command = ["cc", "-O2", "-Wall", "-Wextra", f"-DLISTEN_PORT={port}", "-o", str(binary),
                str(SOURCE / "installer.c"), str(SOURCE / "swupdate.c")]
@@ -342,7 +342,7 @@ def make_package(tmp: str, sizes: dict[str, int] | None = None, names: list[str]
     names = names or build_stu.WLA_PROBE_MODULES
     payloads = {}
     for name in names:
-        seed = b"soundtap-wla-installer-offline-gate:" + name.encode() + b" "
+        seed = b"soundtap-installer-offline-gate:" + name.encode() + b" "
         want = (sizes or {}).get(name, len(seed) * 40)
         payload = (seed * (want // len(seed) + 1))[:want]
         head = (heads or {}).get(name, b"")
@@ -1222,7 +1222,7 @@ def boot_chain_writes(log: str) -> list[tuple[str, int]]:
     """Return the boot partitions the installer wrote, in order: (partition, offset)."""
     out = []
     for line in log.splitlines():
-        m = re.search(r"wla-installer: (NAND\.(?:SPL[.\w]*|U-Boot)): \d+ bytes at (\d+) written and verified", line)
+        m = re.search(r"installer: (NAND\.(?:SPL[.\w]*|U-Boot)): \d+ bytes at (\d+) written and verified", line)
         if m:
             out.append((m.group(1), int(m.group(2))))
     return out

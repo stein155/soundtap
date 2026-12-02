@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# Pinned cross toolchain for the WLA installer: static armv7 userland, no Go.
+# Pinned cross toolchain for the installer: static armv7 userland, no Go.
 FROM debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818
 # The packages from one dated Debian snapshot, as in os/container/Dockerfile.builder: the
 # live mirror moves with every point release, and a newer gcc or libc would put other bytes

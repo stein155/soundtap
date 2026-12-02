@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SPDX-FileCopyrightText: 2026 SoundTap contributors */
 
-/* Stock updater IPC, the part of it that the WLA install path actually uses.
+/* Stock updater IPC, the part of it that the install path actually uses.
  *
  * Framing is 4-byte big-endian length followed by an IPCMessageEnvelopeBase: type=1,
  * module_id=2, message_id=3, contents=6, sequence=7, type_name=8. Recovered in a 2026-09-05

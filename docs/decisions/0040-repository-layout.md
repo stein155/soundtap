@@ -31,7 +31,7 @@ never read it. One check compares against a recovery tool without shipping it: t
 U-Boot check reads the SPL hash `tools/recovery/rom-usb-loader` approves. The U-Boot environment
 formats and slot recipes the installer must match live in `os/support/` (`uboot_env.py`,
 `uboot_recipes.py`), where `make stu`'s stock-route dry run
-(`os/support/wla_stock_route_dryrun.py`) and the tests use them. [`tools/README.md`](../../tools/README.md)
+(`os/support/installer_dryrun.py`) and the tests use them. [`tools/README.md`](../../tools/README.md)
 lists every tool.
 
 Inside `os/`:
@@ -87,5 +87,5 @@ a build with what touches a speaker).
 - `os/package/soundtapd/soundtapd.mk`: builds `app/` from outside the external tree.
 - `os/tests/`, `os/support/`: tests and build-time checkers, imported through `sys.path`.
 - `tools/ci/`, `tools/release/`, `tools/hil/`, `tools/recovery/`, `tools/dev/`: host tooling.
-- `os/support/wla_stock_route_dryrun.py`: replays the installer against `os/support/uboot_recipes.py`.
+- `os/support/installer_dryrun.py`: replays the installer against `os/support/uboot_recipes.py`.
 - `tools/README.md`: what each tool is for.

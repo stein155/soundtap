@@ -42,7 +42,7 @@ struct erase_info_user_compat {
 /* Blocks marked bad by this process, over every partition it opens. */
 static unsigned run_marked;
 
-/* cppcheck-suppress unusedFunction ; the C harness of os/tests/installer/test_wla_installer_offline.py calls it */
+/* cppcheck-suppress unusedFunction ; the C harness of os/tests/installer/test_installer_offline.py calls it */
 unsigned mtd_marked_this_run(void)
 {
     return run_marked;

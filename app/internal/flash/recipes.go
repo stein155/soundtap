@@ -15,7 +15,7 @@ import (
 // mainlineTemplates are the slot boot recipes our U-Boot runs, as
 // os/installer/module/installer.c carries them in mainline_env_templates and
 // os/support/uboot_recipes.py writes them. That Python file explains every byte
-// and is the copy to edit first; os/tests/installer/test_wla_env_recipes.py fails the build
+// and is the copy to edit first; os/tests/installer/test_installer_env_recipes.py fails the build
 // when the three drift apart. Index 2 takes the device tree and kernel, 3 the variant
 // and module type, 4 the variant.
 //

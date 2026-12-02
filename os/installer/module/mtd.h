@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SPDX-FileCopyrightText: 2026 SoundTap contributors */
 
-/* Minimal MTD access for the WLA installer: find a partition by its /proc/mtd label, erase it,
+/* Minimal MTD access for the installer: find a partition by its /proc/mtd label, erase it,
  * write a stream into it skipping bad blocks, and read it back to verify.
  *
  * mtd-utils is not present on the stock rootfs we run under, so this talks to the ioctls

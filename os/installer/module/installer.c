@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SPDX-FileCopyrightText: 2026 SoundTap contributors */
 
-/* SoundTap WLA update installer.
+/* SoundTap update installer.
  *
  * This is the binary stock Bose firmware extracts from our package and runs: it is module 1 of
  * the STU, it is executed as root with argc == 0, and everything after that point is ours.
@@ -64,7 +64,7 @@ static const char *board_variant(void);
  * only leave the display where it is. Proven on a speaker when stock logs "StatusUpdated:
  * state: downloading" with our numbers (docs/hardware/hardware-test.md, "Install from stock
  * with progress during the download"). -DSOUNDTAP_STREAM_PROGRESS=0 (build.sh:
- * WLA_STREAM_PROGRESS=0) sends none. */
+ * SOUNDTAP_STREAM_PROGRESS=0) sends none. */
 #ifndef SOUNDTAP_STREAM_PROGRESS
 #define SOUNDTAP_STREAM_PROGRESS 1
 #endif
@@ -618,7 +618,7 @@ static const char *persistent_mtd_name(void)
  * `ubi part NAND.File-System-Pong` would have no partition table to resolve the name against.
  *
  * These strings are the ones os/support/uboot_recipes.py writes, byte for byte. That file is
- * where they are explained and it is the copy to change first; os/tests/installer/test_wla_env_recipes.py
+ * where they are explained and it is the copy to change first; os/tests/installer/test_installer_env_recipes.py
  * fails the build if the two ever drift apart.
  *
  * Size: measured against this board's own factory environment, Bose's 78 entries use 6321 of the
@@ -626,7 +626,7 @@ static const char *persistent_mtd_name(void)
  * a factory environment lands near 7400.
  *
  * The worst case is an environment that is just as full but has no recipes of ours to replace, so
- * nothing is freed and everything is appended. os/support/wla_stock_route_dryrun.py builds exactly
+ * nothing is freed and everything is appended. os/support/installer_dryrun.py builds exactly
  * that and measures it: 8014 of 8188 bytes used, 174 to spare. It fits, and not by much -- which
  * is why the rebuild loop below fails closed rather than truncating.
  */
@@ -704,7 +704,7 @@ static const char *const *mainline_env(void)
         const char *t = mainline_env_templates[i];
         int n;
         /* Index-keyed on purpose: os/support/uboot_recipes.py fills the same indices with
-         * the same arguments, and os/tests/installer/test_wla_env_recipes.py holds the two together. */
+         * the same arguments, and os/tests/installer/test_installer_env_recipes.py holds the two together. */
         if (i == 2) n = snprintf(buf[i], sizeof buf[i], t, m->dtb, m->kernel);
         else if (i == 3) n = snprintf(buf[i], sizeof buf[i], t, m->variant, m->module_type);
         else if (i == 4) n = snprintf(buf[i], sizeof buf[i], t, m->variant);
@@ -1672,7 +1672,7 @@ int main(int argc, char **argv)
 #endif
     (void)argc; (void)argv;
     signal(SIGPIPE, SIG_IGN);
-    swu_log_open("wla-installer");
+    swu_log_open("installer");
     swu_log("start pid=%d uid=%d", (int)getpid(), (int)getuid());
 
     struct swu_link link;

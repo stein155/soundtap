@@ -15,7 +15,7 @@
 # in all four SPL copies and its U-Boot twice in NAND.U-Boot (installer.c).
 #
 # Beside it, the preview package (ADR 0133): <name>-preview.stu, the same payloads with module 0
-# swapped for the installer built with WLA_PREVIEW=1, the only one a Preview board installs
+# swapped for the installer built with SOUNDTAP_PREVIEW=1, the only one a Preview board installs
 # from. Each package gets its own .sha256; stu_check.py checks that the two differ in module 0
 # alone.
 #
@@ -53,13 +53,13 @@ for input in "${RHINO_KERNEL}" "${RHINO_ROOTFS}" "${BINKY_KERNEL}" "${MLO}" "${U
 	test -f "${input}" || { echo "missing ${TARGET} input: ${input}" >&2; exit 2; }
 done
 
-WLA_NAND=1 WLA_BOOTLOADERS=1 sh "${REPO}/os/installer/module/build.sh" \
+SOUNDTAP_NAND=1 SOUNDTAP_BOOTLOADERS=1 sh "${REPO}/os/installer/module/build.sh" \
 	"${REPO}/os/installer/module/build" >/dev/null
-INSTALLER=${REPO}/os/installer/module/build/wla-installer-full
+INSTALLER=${REPO}/os/installer/module/build/soundtap-installer-full
 test -f "${INSTALLER}" || { echo "installer binary ${INSTALLER} is missing" >&2; exit 2; }
-WLA_NAND=1 WLA_BOOTLOADERS=1 WLA_PREVIEW=1 sh "${REPO}/os/installer/module/build.sh" \
+SOUNDTAP_NAND=1 SOUNDTAP_BOOTLOADERS=1 SOUNDTAP_PREVIEW=1 sh "${REPO}/os/installer/module/build.sh" \
 	"${REPO}/os/installer/module/build" >/dev/null
-PREVIEW_INSTALLER=${REPO}/os/installer/module/build/wla-installer-full-preview
+PREVIEW_INSTALLER=${REPO}/os/installer/module/build/soundtap-installer-full-preview
 test -f "${PREVIEW_INSTALLER}" || { echo "installer binary ${PREVIEW_INSTALLER} is missing" >&2; exit 2; }
 
 mkdir -p "$(dirname -- "${DIST}")"
@@ -79,7 +79,7 @@ python3 "${REPO}/os/support/stu_check.py" accept "${DIST}" "${TARGET}"
 python3 "${REPO}/os/support/stu_check.py" accept "${PREVIEW_DIST}" "${TARGET}"
 python3 "${REPO}/os/support/stu_check.py" same-payloads "${DIST}" "${PREVIEW_DIST}" "${TARGET}"
 if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
-	(cd "${REPO}/os/tests" && python3 -m unittest installer.test_wla_installer_offline.TestTriModelDispatch)
+	(cd "${REPO}/os/tests" && python3 -m unittest installer.test_installer_offline.TestTriModelDispatch)
 	echo "${TARGET} dispatch dry run: passed"
 	# And the route stock would take: our installer is module 0, which stock runs by
 	# position, so this replays stock's half of :17008 from the package's own bytes and
@@ -88,18 +88,18 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	# As binky, because that is the model this dry run knows: it checks the boot chain
 	# order and the mainline recipes, and those are the Wireless Link's. The ST10 takes the
 	# same sm2 chain, which TestTriModelDispatch above covers.
-	python3 -B "${REPO}/os/support/wla_stock_route_dryrun.py" --bootloaders \
+	python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders \
 		--variant binky "${DIST}" >/dev/null
 	echo "stock-route dry run on binky: installs cleanly"
 	if [ "${TARGET}" = soundtap-tri ]; then
-		python3 -B "${REPO}/os/support/wla_stock_route_dryrun.py" --bootloaders \
+		python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders \
 			--variant spotty "${DIST}" >/dev/null
 		echo "stock-route dry run on spotty: installs cleanly"
 	fi
 	# The preview package's installer on a supported model: it installs there as the main
 	# one does. Its payloads are the main package's (same-payloads above); the Preview
-	# boards themselves are the offline gate's (test_wla_installer_offline.py).
-	python3 -B "${REPO}/os/support/wla_stock_route_dryrun.py" --bootloaders --preview \
+	# boards themselves are the offline gate's (test_installer_offline.py).
+	python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders --preview \
 		--variant binky "${PREVIEW_DIST}" >/dev/null
 	echo "preview package, stock-route dry run on binky: installs cleanly"
 fi

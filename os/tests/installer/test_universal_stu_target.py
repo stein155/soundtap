@@ -49,7 +49,7 @@ class UniversalTarget(unittest.TestCase):
         """The preview installer goes into <name>-preview.stu only, and both packages are checked.
 
         The script itself, with the toolchain and Python stubbed: the preview installer
-        (WLA_PREVIEW=1) goes into <name>-preview.stu only, both packages are checked, the pair
+        (SOUNDTAP_PREVIEW=1) goes into <name>-preview.stu only, both packages are checked, the pair
         is compared, and each gets its own .sha256.
         """
         with tempfile.TemporaryDirectory() as tmp_name:
@@ -61,8 +61,8 @@ class UniversalTarget(unittest.TestCase):
             (bin_ / "sh").write_text(f"""#!/bin/sh
 case "$1" in
 */module/build.sh)
-	name=wla-installer-full
-	[ "${{WLA_PREVIEW:-0}}" = 1 ] && name=$name-preview
+	name=soundtap-installer-full
+	[ "${{SOUNDTAP_PREVIEW:-0}}" = 1 ] && name=$name-preview
 	echo "build.sh $name" >>"{log}"
 	mkdir -p "$2" && echo "$name" >"$2/$name" ;;
 *) exec /bin/sh "$@" ;;
@@ -93,8 +93,8 @@ esac
                                   text=True, check=False)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             preview = tmp / "dist/Update-soundtap-buildroot-preview.stu"
-            self.assertEqual(out.read_text(), "wla-installer-full\n")
-            self.assertEqual(preview.read_text(), "wla-installer-full-preview\n")
+            self.assertEqual(out.read_text(), "soundtap-installer-full\n")
+            self.assertEqual(preview.read_text(), "soundtap-installer-full-preview\n")
             calls = log.read_text().splitlines()
             for package in (out, preview):
                 self.assertIn(f"python3 {ROOT}/os/support/stu_check.py accept {package} soundtap-tri", calls)
@@ -102,7 +102,7 @@ esac
                 self.assertEqual(digest[1], package.name)
             self.assertIn(f"python3 {ROOT}/os/support/stu_check.py same-payloads {out} {preview} soundtap-tri",
                           calls)
-            self.assertIn(f"python3 -B {ROOT}/os/support/wla_stock_route_dryrun.py --bootloaders --preview "
+            self.assertIn(f"python3 -B {ROOT}/os/support/installer_dryrun.py --bootloaders --preview "
                           f"--variant binky {preview}", calls)
 
 

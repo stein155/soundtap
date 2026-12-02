@@ -6,7 +6,7 @@
 The templates carry %s where the model differs -- the device tree, the kernel image, the
 variant and the module type -- and both sides fill the same indices with the same arguments,
 so one set of recipes serves binky, rhino and spotty. The filled result is checked against
-this file by os/tests/installer/test_wla_installer_offline.py, which runs `installer --print-env`.
+this file by os/tests/installer/test_installer_offline.py, which runs `installer --print-env`.
 
 Several copies exist on purpose. The environment is written from four places: the Python tool,
 on a board we can already reach; os/installer/module, which runs on the stock 3.14 kernel where

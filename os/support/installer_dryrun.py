@@ -8,7 +8,7 @@ installer perform its whole transaction against partition-sized files. What come
 same check the board would make -- every module's CRC, both readbacks, the bootloader ordering
 and the rewritten U-Boot environment -- for the exact artifact that is about to be uploaded.
 
-    python3 os/support/wla_stock_route_dryrun.py dist/Update-wla-stock-route.stu [--work DIR]
+    python3 os/support/installer_dryrun.py dist/Update-wla-stock-route.stu [--work DIR]
 """
 import argparse
 import importlib.util
@@ -23,7 +23,7 @@ from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "os/installer/module"
-GATE = ROOT / "os" / "tests" / "installer" / "test_wla_installer_offline.py"
+GATE = ROOT / "os" / "tests" / "installer" / "test_installer_offline.py"
 
 KERNEL_PARTITION = 0x500000
 ROOTFS_PARTITION = 0x6000000
@@ -138,7 +138,7 @@ def build(work: Path, gate: ModuleType, *, bootloaders: bool, preview: bool = Fa
     Reuse the gate's compiler handling: the host one where there is one, a pinned container
     on a runner that only has Docker. preview builds the preview package's installer (ADR 0133).
     """
-    binary = work / ("wla-installer-dryrun" + ("-preview" if preview else ""))
+    binary = work / ("soundtap-installer-dryrun" + ("-preview" if preview else ""))
     # Same port discipline as the gate: the installed binary listens on :40015 because
     # that is where stock calls it, but a dry run shares a runner with the offline gates
     # and cannot assume that port is free.
