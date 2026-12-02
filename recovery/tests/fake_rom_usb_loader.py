@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+"""A stand-in for rom-usb-loader and the board behind it, for the soundtap-recovery tests.
+
+It takes the loader's command line. The "RAM U-Boot" it is given is a text file holding the
+WLA_UBOOT_NAND_DUMP pieces the real build would bake into its bootcmd; this program plays
+that bootcmd against a fake NAND and writes what the board would print to its log and the
+pieces it would upload into --upload-dir. FAKE_BOARD (JSON) shapes the board.
+"""
+
+import json
+import os
+import struct
+import sys
+import time
+import zlib
+from pathlib import Path
+
+PAGE = 2048
+OOB = 64
+
+
+def page(number: int, salt: int) -> bytes:
+    """Return one raw page of the fake NAND: 2048 data bytes and 64 OOB bytes."""
+    seed = struct.pack("<II", number, salt)
+    return (seed * (PAGE // len(seed))) + (seed * (OOB // len(seed)))
+
+
+def say(text: str) -> None:
+    """Write one U-Boot console fragment to the log the way the loader does."""
+    sys.stdout.write(f"[ {int(time.monotonic() * 1000) % 100000}ms] stage=UBOOT session=3 uboot: {text} \n")
+    sys.stdout.flush()
+
+
+def main() -> int:
+    """Play one session; return the loader's exit status."""
+    args = sys.argv[1:]
+    if "--check" in args:
+        return 0 if all(Path(a).is_file() for a in args if a.endswith(("MLO", "u-boot.img"))) else 1
+    board = json.loads(os.environ["FAKE_BOARD"])
+    if "FAKE_CALLS" in os.environ:
+        with Path(os.environ["FAKE_CALLS"]).open("a") as calls:
+            calls.write(" ".join(args) + "\n")
+    upload = Path(args[args.index("--upload-dir") + 1])
+    pieces = Path(args[args.index("--uboot-sha256") + 3]).read_text().split()
+    mlo = Path(args[args.index("--uboot-sha256") + 2])
+    if board.get("no_rom") or not mlo.is_file():
+        return 1
+    for line in ("DP-start", "DP-board"):
+        say(line)
+    if "rt_b" in board:
+        say(f"rt_b={board['rt_b']}")
+        say(f"rt_m={board['rt_m']}")
+    say(f"44e10040: {board['sysboot']:08x}    ..@.")
+    say("DP-board-end")
+    say("Device 0: nand0, sector size 128 KiB")
+    for key, value in (("Page size", PAGE), ("OOB size", OOB), ("Erase size", 131072)):
+        say(f"  {key}   {value} b")
+    say("Device 0 bad blocks:")
+    for block in board.get("bad", []):
+        say(f"  {block:08x}")
+    for piece in pieces:
+        name, offset, length = piece.split(":")
+        first, count = int(offset, 0) // PAGE, int(length, 0) // PAGE
+        data = bytearray(b"".join(page(first + n, board.get("salt", 0)) for n in range(count)))
+        if name == board.get("mfg_piece") and "mfg_name" in board:
+            data[0x170:0x170 + 16] = board["mfg_name"].encode().ljust(16, b"\0")
+        say("NAND read: device 0 offset ")
+        say(f"crc32 for 82000000 ... {0x82000000 + len(data) - 1:08x} ==> ")
+        crc = zlib.crc32(bytes(data)) & 0xFFFFFFFF
+        if name in board.get("bad_crc", []):
+            crc ^= 1
+        for index in range(0, 8, 2):
+            say(f"{crc:08x}"[index:index + 2])
+        say(f"DP-{name}-crc")
+        if name in board.get("lost", []):
+            continue
+        if name in board.get("short", []):
+            data = data[:-100]
+        (upload / name).write_bytes(bytes(data))
+        say(f"DP-{name}-sent")
+    say("DP-end")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -31,11 +31,16 @@ ARM_VECTOR_LEN = 4
 KERNEL_INSTALL_GATES = 3
 # The largest blob the ROM-USB restore may fetch: 16 MiB.
 NAND_SCRIPT_LIMIT = 0x1000000
+# A NAND page and its spare area, the units of a raw dump.
+PAGE = 0x800
+OOB = 0x40
 
 NAND_INSTALL = os.environ.get("WLA_UBOOT_NAND_INSTALL") == "1"
 POST_ENV_RESET = os.environ.get("WLA_UBOOT_POST_ENV_RESET") == "1"
 PING_BACKUP_PROBE = os.environ.get("WLA_UBOOT_PING_BACKUP_PROBE") == "1"
 NAND_DUMP = os.environ.get("WLA_UBOOT_NAND_DUMP", "")
+# Read each dump piece raw, with its OOB, and send the board identity first (soundtap-rescue).
+NAND_DUMP_OOB = os.environ.get("WLA_UBOOT_NAND_DUMP_OOB") == "1"
 # The ROM-USB restore of recovery/scripts/rom-usb-restore.py: 0xLENGTH:crc32 of the one blob
 # this build fetches and sources.
 NAND_SCRIPT = os.environ.get("WLA_UBOOT_NAND_SCRIPT", "")
@@ -50,6 +55,14 @@ def dump_piece(name: str, offset: str, length: str) -> str:
     """Return one read-checksum-upload step. Reads only; nothing here writes NAND."""
     return (f"nand read 0x82000000 {offset} {length}; crc32 0x82000000 {length}; "
             f"echo DP-{name}-crc; tftpput 0x82000000 {length} {name}; echo DP-{name}-sent;")
+
+
+def dump_piece_raw(name: str, offset: str, length: str) -> str:
+    """Return one raw read-checksum-upload step: each 2 KiB page with its 64 OOB bytes. Reads only."""
+    pages = int(length, 0) // PAGE
+    raw = f"{pages * (PAGE + OOB):#x}"
+    return (f"nand read.raw 0x82000000 {offset} {pages:#x}; crc32 0x82000000 {raw}; "
+            f"echo DP-{name}-crc; tftpput 0x82000000 {raw} {name}; echo DP-{name}-sent;")
 
 
 if NAND_SCRIPT:
@@ -73,10 +86,13 @@ elif PING_BACKUP_PROBE:
                   f"echo PB-mtd8-{n}-sent; ")
     BOOTCOMMAND = NET + "echo PB-start; nand info; nand bad; " + steps + "echo PB-end"
 elif NAND_DUMP:
-    BOOTCOMMAND = NET + "echo DP-start; nand info; nand bad;"
+    BOOTCOMMAND = NET + "echo DP-start;"
+    if NAND_DUMP_OOB:
+        BOOTCOMMAND += " echo DP-board; printenv rt_b rt_m; md.l 0x44e10040 1; echo DP-board-end;"
+    BOOTCOMMAND += " nand info; nand bad;"
     for piece in NAND_DUMP.split():
         name, offset, length = piece.split(":")
-        BOOTCOMMAND += " " + dump_piece(name, offset, length)
+        BOOTCOMMAND += " " + (dump_piece_raw if NAND_DUMP_OOB else dump_piece)(name, offset, length)
     BOOTCOMMAND += " echo DP-end"
 elif os.environ.get("ST10_UBOOT_KERNEL_INSTALL"):
     # One kernel into the ST10's Pong slot, then reset. Padded to the whole partition so

@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+"""One power cycle: wait for the ROM, boot the RAM U-Boot over it with rom-usb-loader, collect what it sends.
+
+The loader (recovery/loader) does the USB work: it serves the SPL to the ROM and the RAM
+U-Boot to the SPL, and receives the files U-Boot uploads into one directory. It writes
+nothing to the board's NAND, and neither does the U-Boot of this tool's bundle.
+"""
+
+import shlex
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import usb
+from .bundle import Bundle, RecoveryError
+
+END = "DP-end"
+LOG = "loader.log"
+GRACE = 3.0
+POLL = 0.5
+ROM_WAIT = 60
+WATCH = 150  # the SPL's watchdog is 120 s; a session that is not done by then is not coming
+
+# Said when a run fails: what the log or the bus shows, and what the owner should try.
+HINTS = (
+    ("LIBUSB_ERROR_ACCESS", "no permission to open the USB device: run this with sudo, or install the udev rule "
+                            "recovery/loader/70-soundtap-rom-usb.rules and log in again"),
+    ("more than one", "more than one speaker is in ROM USB mode: connect one at a time"),
+    ("did not reach U-Boot", "the SPL ran but U-Boot did not come up: power-cycle the speaker and run it again"),
+)
+
+
+@dataclass(frozen=True)
+class Entry:
+    """How one model gets into ROM USB mode."""
+
+    title: str
+    steps: str
+
+
+ENTRY = {
+    "st10": Entry("SoundTouch 10", "Plug a plain micro-USB cable (no OTG adapter) into the micro-B service port and into this computer, then power the speaker on. Its ROM tries USB before NAND."),
+    "wla": Entry("SoundTouch Wireless Link", "Plug a plain micro-USB cable (no OTG adapter) into its USB port and into this computer, then power it on. Its ROM tries USB before NAND."),
+    "st300": Entry("SoundTouch 300", "Plug a plain micro-USB cable into the micro-USB port and into this computer, then power the bar on. Unplug the cable for a normal restart, or the bar stays in ROM USB mode."),
+    "st20": Entry("SoundTouch 20", (
+        "Its ROM tries NAND before USB, so the BUSY pad has to be held. This means opening the speaker: it is not an everyday job.\n"
+        "  1. Open the speaker. Keep the flat cable J607 to the amplifier board connected: without it the Wi-Fi module gets no power.\n"
+        "  2. On the back of the Wi-Fi module (412568), behind the NAND chip U402, find the round test pads. Pad 9 is the BUSY line (R/B#).\n"
+        "  3. Set a multimeter to its 2000 uA range. Black lead on the shield frame, red lead on pad 9: the meter limits the current if the probe slips.\n"
+        "  4. Plug a plain micro-USB cable into this computer, power the speaker on and keep the probe on pad 9 for about 3 seconds.\n"
+        "  NEVER connect pad 4 to ground: it is the NAND's 1.8 V supply.\n"
+        "  Then run the tool with --spl st20.")),
+}
+GENERIC = "No 0451:6141 within {s} s. Use a plain micro-USB cable (no OTG adapter) straight into this computer, not a hub if you can, and power the speaker on after plugging it in."
+
+
+def entry_text(model: str | None) -> str:
+    """Return the ROM-USB entry steps of one model, or of all four."""
+    models = [model] if model else list(ENTRY)
+    return "\n\n".join(f"{ENTRY[m].title} ({m}):\n{ENTRY[m].steps}" for m in models)
+
+
+def hint_for(log: str) -> str:
+    """Return the first hint that fits a loader log, or an empty string."""
+    return next((hint for needle, hint in HINTS if needle in log), "")
+
+
+def say_on_stderr(message: str) -> None:
+    """Print progress on stderr, so stdout stays the command's answer."""
+    print(message, file=sys.stderr, flush=True)
+
+
+@dataclass
+class Rig:
+    """What a session needs from the host: the bundle, the loader, and the clock and power the tests replace."""
+
+    bundle: Bundle
+    loader: Path
+    spl: str = "sm2"
+    power_cycle: str = ""
+    rom_wait: int = ROM_WAIT
+    watch: int = WATCH
+    lister: Callable[[], list[tuple[int, int]]] = usb.list_ids
+    sleep: Callable[[float], None] = time.sleep
+    say: Callable[[str], None] = say_on_stderr
+
+
+def loader_command(rig: Rig, name: str, upload: Path, *, check: bool) -> list[str]:
+    """Return the rom-usb-loader command line for one session image; --check reads the inputs and stops before USB."""
+    mlo, uboot = f"{rig.spl}/MLO", f"{name}/u-boot.img"
+    cmd = [str(rig.loader), "--usb-spl", "--mlo-sha256", rig.bundle.digest(mlo), "--uboot-sha256", rig.bundle.digest(uboot),
+           str(rig.bundle.file(mlo)), str(rig.bundle.file(uboot)), "--watch", str(rig.watch), "--upload-dir", str(upload)]
+    return [*cmd, "--check"] if check else cmd
+
+
+def power(rig: Rig, state: str) -> None:
+    """Run the power-cycle command with `off` or `on`."""
+    subprocess.run([*shlex.split(rig.power_cycle), state], check=True, capture_output=True, timeout=60)
+
+
+def run(rig: Rig, name: str, work: Path, entry: str) -> str:
+    """Boot session image name over ROM USB; return the loader log. Files the board uploads land in work."""
+    if rig.spl not in rig.bundle.spls:
+        msg = f"the bundle has no {rig.spl} SPL"
+        raise RecoveryError(msg)
+    work.mkdir(parents=True, exist_ok=True)
+    check = subprocess.run(loader_command(rig, name, work, check=True), capture_output=True, text=True, check=False, timeout=60)
+    if check.returncode != 0:
+        msg = f"the loader refused its inputs: {(check.stdout + check.stderr).strip()[-300:]}"
+        raise RecoveryError(msg)
+    if rig.power_cycle:
+        power(rig, "off")
+        rig.sleep(6)
+        power(rig, "on")
+    else:
+        rig.say(f"Put the speaker into ROM USB mode now (waiting {rig.rom_wait} s for 0451:6141).\n{entry}")
+    device = usb.wait_for({usb.ROM_ID, usb.SPL_ID}, rig.rom_wait, rig.lister, rig.sleep)
+    if device is None:
+        msg = GENERIC.format(s=rig.rom_wait)
+        raise RecoveryError(msg)
+    if device == usb.SPL_ID:
+        msg = "the speaker is already running an SPL from an earlier run (0451:d022): power-cycle it and run this again"
+        raise RecoveryError(msg)
+    log_path = work / LOG
+    with log_path.open("wb") as out:
+        loader = subprocess.Popen(loader_command(rig, name, work, check=False), stdout=out, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + rig.watch + 60
+            while loader.poll() is None and time.monotonic() < deadline:
+                if END in log_path.read_text(errors="replace"):
+                    rig.sleep(GRACE)
+                    break
+                rig.sleep(POLL)
+        finally:
+            if loader.poll() is None:
+                loader.terminate()  # by this process's own handle, never by name
+                try:
+                    loader.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    loader.kill()
+    return log_path.read_text(errors="replace")

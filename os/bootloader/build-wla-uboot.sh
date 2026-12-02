@@ -151,8 +151,15 @@ fi
 # uploaded with tftpput to a loader started with --upload-dir. Nothing is written. A
 # piece has to fit in RAM below the 128 MiB this board has, so keep each under 16 MiB
 # and split anything larger the way the Ping probe splits mtd8.
+#
+# WLA_UBOOT_NAND_DUMP_OOB=1 reads each piece raw, page data with its OOB behind it, the form
+# nanddump -o writes (recovery/, soundtap-recovery backup). A piece's length is still the
+# data length and a whole number of 2 KiB pages; what is uploaded is 2112 bytes per page. The
+# board identity goes out first: rt_b and rt_m from the board code, and the SYSBOOT word.
 if [ -n "${WLA_UBOOT_NAND_DUMP:-}" ]; then
-  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo DP-start; nand info; nand bad;"
+  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo DP-start;"
+  [ "${WLA_UBOOT_NAND_DUMP_OOB:-}" = 1 ] && BOOTCOMMAND="${BOOTCOMMAND} echo DP-board; printenv rt_b rt_m; md.l 0x44e10040 1; echo DP-board-end;"
+  BOOTCOMMAND="${BOOTCOMMAND} nand info; nand bad;"
   for piece in ${WLA_UBOOT_NAND_DUMP}; do
     name=${piece%%:*}
     rest=${piece#*:}
@@ -162,7 +169,17 @@ if [ -n "${WLA_UBOOT_NAND_DUMP:-}" ]; then
       printf '%s\n' "WLA_UBOOT_NAND_DUMP piece must be name:offset:length, got ${piece}" >&2
       exit 2
     }
-    BOOTCOMMAND="${BOOTCOMMAND} nand read 0x82000000 ${off} ${len}; crc32 0x82000000 ${len}; echo DP-${name}-crc; tftpput 0x82000000 ${len} ${name}; echo DP-${name}-sent;"
+    if [ "${WLA_UBOOT_NAND_DUMP_OOB:-}" = 1 ]; then
+      pages=$((len / 2048))
+      [ $((pages * 2048)) -eq $((len)) ] && [ "${pages}" -gt 0 ] || {
+        printf '%s\n' "WLA_UBOOT_NAND_DUMP_OOB piece length must be a whole number of 2 KiB pages, got ${len}" >&2
+        exit 2
+      }
+      raw=$(printf '0x%x' $((pages * 2112)))
+      BOOTCOMMAND="${BOOTCOMMAND} nand read.raw 0x82000000 ${off} $(printf '0x%x' "${pages}"); crc32 0x82000000 ${raw}; echo DP-${name}-crc; tftpput 0x82000000 ${raw} ${name}; echo DP-${name}-sent;"
+    else
+      BOOTCOMMAND="${BOOTCOMMAND} nand read 0x82000000 ${off} ${len}; crc32 0x82000000 ${len}; echo DP-${name}-crc; tftpput 0x82000000 ${len} ${name}; echo DP-${name}-sent;"
+    fi
   done
   BOOTCOMMAND="${BOOTCOMMAND} echo DP-end"
 fi

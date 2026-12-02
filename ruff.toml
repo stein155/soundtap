@@ -71,7 +71,11 @@ ignore = [
 "tools/ci/python_tests.py" = ["S603", "T201"]
 "tools/ci/shell_scripts.py" = ["S603", "S607"]
 "recovery/scripts/rom-usb-restore.py" = ["S603", "T201"]
-# The tests run the recovery scripts and tools, as os/tests runs the repository's.
+# soundtap-recovery is a command-line tool: its output is its report (T201), it runs the loader
+# and the host's own USB listers from fixed argument lists (S603, S607), and pyusb is optional,
+# so it is imported where it is tried (PLC0415).
+"recovery/soundtap_recovery/*.py" = ["PLC0415", "S603", "S607", "T201"]
+# The tests run the loader stand-in and the host tool, as os/tests does.
 "recovery/tests/*.py" = ["S603", "S607"]
 "tools/release/changelog.py" = ["S603", "S607", "T201"]
 # S310: fetches from the pinned https://github.com and api.github.com hosts.

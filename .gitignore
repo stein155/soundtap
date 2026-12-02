@@ -35,3 +35,6 @@ os/installer/module/build/
 bco/stock/stock/*.bcd
 /site/
 *.tsbuildinfo
+
+# The rescue bundle recovery/scripts/build-bundle.sh builds; never committed.
+recovery/bundle/
