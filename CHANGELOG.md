@@ -27,6 +27,15 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+## [app-v0.1.0-alpha.12] - 2026-12-02
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.12 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.12] - 2026-12-02
+
+The twelfth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
 ### Fixed
 
 - The now-playing page no longer shows a Spotify song, or a song from a source without a station name, twice: Spotify shows its playlist above the song, or the album when the playlist is not known.
