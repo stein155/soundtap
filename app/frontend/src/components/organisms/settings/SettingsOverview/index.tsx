@@ -172,13 +172,13 @@ function About({ rooms }: { readonly rooms: Room[] }) {
 }
 
 // What is switched on, in one line: "Spotify · AirPlay · MQTT".
-function integrationsSummary(prefs: ReturnType<typeof useHouseholdPrefs>, off: string) {
+function integrationsSummary(
+  { integrations, mqttHost }: ReturnType<typeof useHouseholdPrefs>,
+  off: string
+) {
+  if (!integrations) return undefined;
   return (
-    [
-      prefs.integrations?.spotify === true && 'Spotify',
-      prefs.integrations?.airplay === true && 'AirPlay',
-      prefs.mqttHost && 'MQTT',
-    ]
+    [integrations.spotify && 'Spotify', integrations.airplay && 'AirPlay', mqttHost && 'MQTT']
       .filter(Boolean)
       .join(' · ') || off
   );

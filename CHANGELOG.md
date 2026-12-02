@@ -12,6 +12,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- The Settings overview leaves the Integrations status blank while settings load.
 - The volume slider shows odd levels correctly and moves in increments of one.
 - The web app tells you to enable JavaScript when it is off.
 
