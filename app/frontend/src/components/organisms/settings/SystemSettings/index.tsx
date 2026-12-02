@@ -13,6 +13,7 @@ import { StatusCard } from '../../../molecules/StatusCard';
 import { useI18n } from '../../../../lib/i18n';
 import { useNotify } from '../../../../hooks/useNotify';
 import { failureText } from '../../../../lib/failure';
+import { saveBlob } from '../../../../lib/saveBlob';
 import { factoryReset, getSupportBundle } from '../../../../lib/api';
 
 // The card's inside, with room around the button.
@@ -24,18 +25,6 @@ const Pad = styled.div`
     margin-top: 0;
   }
 `;
-
-// saveBlob hands a downloaded file to the browser as if a link had been clicked.
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 // The support bundle: one zip for a bug report. A fetch rather than a link, so the page
 // can say that the speaker waits for a press (ADR 0055) and say so when it was refused.

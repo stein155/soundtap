@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { DEFAULT_LANG, makeT } from './lib/i18n';
+import { Component, useState, type ErrorInfo, type ReactElement, type ReactNode } from 'react';
+import { getSupportBundle } from './lib/api/settings';
+import { failureText } from './lib/failure';
+import { saveBlob } from './lib/saveBlob';
+import { DEFAULT_LANG, makeT, type TranslateFn } from './lib/i18n';
 
 // The page's language as useLanguage last set it on <html lang>; English before that.
 const pageLang = () => document.documentElement.lang || DEFAULT_LANG;
@@ -39,8 +42,41 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error?: 
         <button type="button" onClick={() => window.location.reload()}>
           {t('reloadNow')}
         </button>{' '}
-        <a href="/api/debug">{t('diagnostics')}</a>
+        <Diagnostics t={t} />
       </div>
     );
   }
+}
+
+function Diagnostics({ t }: { readonly t: TranslateFn }): ReactElement {
+  const [downloading, setDownloading] = useState(false);
+  const [errorText, setErrorText] = useState('');
+  const download = async () => {
+    setDownloading(true);
+    setErrorText('');
+    try {
+      const { blob, name } = await getSupportBundle('');
+      saveBlob(blob, name);
+    } catch (error) {
+      setErrorText(failureText(error, t('supportBundleFailed'), t));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={downloading}
+        onClick={() => {
+          void download();
+        }}
+      >
+        {t('diagnostics')}
+      </button>
+      {downloading && <p role="status">{t('pressToConfirm')}</p>}
+      {errorText && <p>{errorText}</p>}
+    </>
+  );
 }

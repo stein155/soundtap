@@ -12,6 +12,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- The web app’s error screen explains how to confirm a diagnostics download on the speaker and shows a readable message if it fails.
 - A speaker whose Wi-Fi chip is not there when the network is brought up (a SoundTouch 20's network card restarting, say) looks for it again every minute instead of staying without Wi-Fi until it is power cycled.
 - AirPlay 2: the track title, artist and album from an iPhone now show on the speaker and in the app; they stayed empty before.
 - **No crackle when a phone hands over from Bluetooth to Spotify.** Picking the speaker in the
