@@ -1,6 +1,6 @@
 # 0138. One source switch in soundtapd owns the bus handoff and the selected source
 
-Status: proposed — 2026-12-01
+Status: accepted — 2026-12-02 (proposed 2026-12-01)
 
 ## Context
 

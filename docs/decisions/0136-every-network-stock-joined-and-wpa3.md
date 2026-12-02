@@ -1,6 +1,6 @@
 # 0136. Every network security stock joined, on every model (no WPA3)
 
-Status: proposed — 2026-11-27; amended 2026-12-01: no WPA3, by the owner's decision of 2026-12-01
+Status: accepted — 2026-12-02 (proposed 2026-11-27; amended 2026-12-01: no WPA3, by the owner's decision of 2026-12-01)
 
 ## Context
 
