@@ -119,7 +119,7 @@ func (c *Client) ReadScratch2() (uint32, error) {
 	return resp.Value, err
 }
 
-// ClearScratch2 clears it and makes the next reboot cold (flash.RTC).
+// ClearScratch2 clears SCRATCH2 (flash.RTC).
 func (c *Client) ClearScratch2() error { return c.simple(request(OpBootCountClear)) }
 
 // BCOPower switches the ST20 BCO's supply.

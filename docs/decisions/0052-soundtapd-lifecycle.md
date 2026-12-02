@@ -89,7 +89,7 @@ clear those bits, so each boot reads only the resets since a boot last reached t
 `GET /api/health` reports it as `boot.resetCause` (an added field,
 [ADR 0108](0108-http-api-compatibility-for-1-0.md)): the bit names joined by commas, so a start
 that WDT1 reset reads `wdt1` beside the reset that began it. Before each reboot it asks for,
-soundtapd logs the kernel's reboot mode (`rebooting rebootMode=cold`), so the saved log of a
+soundtapd logs the kernel's reboot mode (`rebooting rebootMode=warm`), so the saved log of a
 boot says which reset was asked for and the next boot's `resetCause` which one came. No
 bootloader byte changes for this.
 

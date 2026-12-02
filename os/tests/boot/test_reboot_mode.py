@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The reboot mode is written once, early, and warm only where U-Boot counts boots (ADR 0010).
+"""The reboot mode is written once, early, and always warm, as stock reboots (ADR 0010).
 
 Init used to write cold first and warm several steps later, so a panic in between rebooted
-cold and cleared the boot count in SCRATCH2.
+cold and cleared the boot count in SCRATCH2. A confirmed boot also rebooted cold; stock's
+kernel only ever resets warm (docs/hardware/stock-mpu-clock.md#reboot).
 """
 import re
 import tempfile
@@ -35,23 +36,18 @@ def reboot_mode(cmdline: str, scratch2: str | None = None, seeded: str = "unset"
 class RebootMode(unittest.TestCase):
     """set_reboot_mode and where init calls it."""
 
-    def test_counting_nand_boot_reboots_warm(self) -> None:
-        """A NAND boot that U-Boot counts reboots warm."""
-        for scratch2 in ("0x010001B0", "0x030001b0", "0x080001B0"):
-            with self.subTest(scratch2=scratch2):
-                self.assertEqual(reboot_mode(NAND, scratch2), "warm")
-
-    def test_everything_else_reboots_cold(self) -> None:
-        """A confirmed boot, a build without devmem, a RAM boot and other magic reboot cold."""
+    def test_every_boot_reboots_warm(self) -> None:
+        """A counting NAND boot, a confirmed one, a build without devmem and a RAM boot all reboot warm."""
         cases = {
+            "counting": (NAND, "0x010001B0"),
             "confirmed (SCRATCH2 cleared)": (NAND, "0x00000000"),
             "no devmem": (NAND, None),
-            "RAM boot with a count": (RAM, "0x010001B0"),
+            "RAM boot": (RAM, "0x010001B0"),
             "other magic": (NAND, "0x0100BEEF"),
         }
         for name, (cmdline, scratch2) in cases.items():
             with self.subTest(name):
-                self.assertEqual(reboot_mode(cmdline, scratch2, seeded="warm"), "cold")
+                self.assertEqual(reboot_mode(cmdline, scratch2, seeded="cold"), "warm")
 
     def test_set_once_before_anything_else_runs(self) -> None:
         """Only set_reboot_mode writes the mode, and mount_filesystems calls it right after the mounts.

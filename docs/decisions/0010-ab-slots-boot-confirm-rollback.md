@@ -176,9 +176,11 @@ environment.
 - **Init's part.** On a NAND boot whose count is at most `2 * bootlimit + 1` (both slots tried),
   init arms its boot watchdog for 300 s; only soundtapd answering disarms it, so a router outage is
   not a reboot loop, and past that count the speaker stays up so the failure can be looked at.
-  Until the confirm, init sets the reboot mode to warm once, right after mounting `/proc`, `/sys`
-  and `/dev`, so a reboot or panic from Linux keeps SCRATCH2; soundtapd puts cold back at the
-  confirm.
+  Init sets the reboot mode to warm once, right after mounting `/proc`, `/sys` and `/dev`, so a
+  reboot or panic from Linux keeps SCRATCH2. It stays warm after the confirm, a plain PRM warm
+  software reset as Bose's own kernel always does
+  ([stock MPU clock](../hardware/stock-mpu-clock.md#reboot)); the confirm has cleared SCRATCH2, so
+  U-Boot counts from 1 again.
 - **The count is visible.** Init keeps the count this boot started with in
   `/run/soundtap/uboot-boot-count` before the confirm clears SCRATCH2, and `GET /api/health`
   reports it as `boot.ubootCount` (an added field, [ADR 0108](0108-http-api-compatibility-for-1-0.md)).

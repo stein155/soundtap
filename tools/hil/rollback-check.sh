@@ -19,8 +19,8 @@
 #   - production (no SSH, ADR 0119): the script asks for a reboot through /api/reboot as
 #     soon as the boot answers, before soundtapd confirms it a minute after it started, and
 #     prompts for the key held on the speaker that the reboot needs. Hold it at once: a
-#     boot that confirms first resets the count. Init keeps the reset warm while U-Boot
-#     counts, so the count survives the reboot. A power cut does not: a cold reset clears
+#     boot that confirms first resets the count. Init keeps every reset warm, so
+#     the count survives the reboot. A power cut does not: a cold reset clears
 #     the count, so a power cut never leads to a rollback.
 # SOUNDTAP_HIL_SERIAL keeps the console (tools/hil/lib.sh).
 set -eu

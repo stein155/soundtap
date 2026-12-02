@@ -61,26 +61,13 @@ func bootCount(scratch2 uint32) (uint32, bool) {
 // of the two. A count past BootLimit means U-Boot ran altbootcmd, so the running slot is
 // not the one the environment selects (ADR 0010). settle runs first, told whether that
 // happened: it selects the running slot then, and clears the environment's count either
-// way. SCRATCH2 is cleared only once settle succeeded. A confirmed boot reboots cold
-// again: init.d/soundtap reboots warm while U-Boot counts.
+// way. SCRATCH2 is cleared only once settle succeeded. The reboot mode stays warm, as
+// init.d/soundtap set it: U-Boot counts from the cleared SCRATCH2 again.
 func ConfirmBootCount(envCount uint32, settle func(fallback bool) error) error {
-	err := withRTC(func(scratch2 *uint32) error { return settleBootCount(scratch2, envCount, settle) })
-	if err != nil {
-		return err
-	}
-	// Not an error for the confirmation, which is done: without the file (a kernel
-	// without reboot mode) the next reboot is warm and U-Boot counts from the cleared
-	// SCRATCH2 again, as on a board without the count.
-	_ = os.WriteFile(rebootModePath, []byte("cold"), 0)
-
-	return nil
+	return withRTC(func(scratch2 *uint32) error { return settleBootCount(scratch2, envCount, settle) })
 }
 
-// rebootModePath is the kernel's reboot mode, which init.d/soundtap's set_reboot_mode sets.
-const rebootModePath = "/sys/kernel/reboot/mode"
-
-// RTC is where U-Boot keeps its boot count, SCRATCH2: read, and cleared. Clearing also
-// makes the next reboot cold again, as ConfirmBootCount does.
+// RTC is where U-Boot keeps its boot count, SCRATCH2: read, and cleared.
 type RTC interface {
 	ReadScratch2() (uint32, error)
 	ClearScratch2() error
@@ -122,20 +109,13 @@ func (DevRTC) ReadScratch2() (uint32, error) {
 	return value, err
 }
 
-// ClearScratch2 clears SCRATCH2 and puts the reboot mode back to cold.
+// ClearScratch2 clears SCRATCH2.
 func (DevRTC) ClearScratch2() error {
-	err := withRTC(func(scratch2 *uint32) error {
+	return withRTC(func(scratch2 *uint32) error {
 		*scratch2 = 0
 
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-
-	_ = os.WriteFile(rebootModePath, []byte("cold"), 0) // as in ConfirmBootCount
-
-	return nil
 }
 
 // settleBootCount runs settle with whether U-Boot fell back, and clears scratch2 once it

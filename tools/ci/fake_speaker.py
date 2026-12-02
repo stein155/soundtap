@@ -18,9 +18,9 @@ The boot follows our U-Boot and soundtapd (ADR 0010): a reboot takes the speaker
 network for a moment and comes back with a new boot id. U-Boot adds one to its boot count
 at every boot and boots the other slot once the count passes bootlimit (4); soundtapd confirms
 a boot `confirm_after` seconds after it started, which resets the count and selects the slot
-it runs from. A reboot before the confirm is warm and keeps the count; after it, and at a
-power cut, the reset is cold and clears it, except for a slot an install selected and no
-boot has confirmed yet (upgrade_available): U-Boot keeps that count in the environment too.
+it runs from. A reboot is warm and keeps the count, which the confirm has cleared; a power
+cut is cold and clears it, except for a slot an install selected and no boot has confirmed
+yet (upgrade_available): U-Boot keeps that count in the environment too.
 """
 import argparse
 import json
@@ -104,7 +104,7 @@ class FakeSpeaker:
             # soundtapd: a count past bootlimit means U-Boot fell back, so select this slot.
             if self.count > BOOTLIMIT:
                 self.selected = self.running
-            self.count, self.confirmed, self.cold = 0, True, True
+            self.count, self.confirmed = 0, True
             self.unconfirmed = False
 
     def down(self) -> bool:
@@ -123,12 +123,11 @@ class FakeSpeaker:
         self.count += 1
         self.running = self.selected if self.count <= BOOTLIMIT else other(self.selected)
         self.boot_count = self.count  # what init keeps for /api/health before the confirm clears it
-        # PRM_RSTST as init reads it (boot.resetCause): a power cut and a confirmed boot's reboot
-        # are cold, an unconfirmed boot's reboot warm.
+        # PRM_RSTST as init reads it (boot.resetCause): a power cut is cold, a reboot warm.
         self.reset_cause = "cold" if self.cold or how == "power loss" else "warm-sw"
         self.boot_id = str(uuid.uuid4())
         self.booted_at = time.monotonic()
-        # Init keeps the reset warm while U-Boot counts (init.d/soundtap).
+        # Init sets every reboot warm, as stock does (init.d/soundtap).
         self.confirmed, self.cold, self.previous = False, False, how
         self.pending = None
         self.volume = 30  # a boot does not keep the bench's volume

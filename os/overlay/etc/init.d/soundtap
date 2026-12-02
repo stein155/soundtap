@@ -93,26 +93,13 @@ if [ $# -gt 0 ]; then
 fi
 }
 
-# The reboot mode, written once, as soon as /proc, /sys and /dev/mem are there. Reboot
-# through a cold PRM reset, the same as power-on to the SoC: after a warm reset all three
-# models now and then never reach SPL until the plug is pulled, even with watchdogs armed
-# through every stage; a power cycle always recovers them. Except where U-Boot counts boots
-# (its magic in SCRATCH2, on a NAND boot; ADR 0010): a cold reset clears SCRATCH2, so U-Boot
-# would count every unconfirmed reboot as boot 1 and never fall back, and the boot watchdog
-# would reboot that slot forever (measured on the WLA). An install's selection
-# keeps its count in the environment too (upgrade_available), but a slot without it counts
-# in SCRATCH2 alone. There it is warm until soundtapd confirms the boot and puts cold back.
-# One write: a panic between two writes (panic=5 reboots) would clear the count. Before
-# this line the kernel's own default applies, cold.
+# The reboot mode, written once, as soon as /proc and /sys are there: warm, a plain PRM warm
+# software reset, as Bose's own kernel always reboots (docs/hardware/stock-mpu-clock.md).
+# A warm reset keeps RTC SCRATCH2, where U-Boot counts unconfirmed boots (ADR 0010); after the
+# confirm soundtapd has cleared it, so U-Boot counts from 1 again. Before this line the kernel's
+# own default applies, cold.
 set_reboot_mode() {
-mode=cold
-if grep -qw 'soundtap\.nandroot=1' "${PROC_DIR}/cmdline" 2>/dev/null; then  # always readable; quiet anyway
-	case "$(devmem 0x44e3e068 2>/dev/null || echo 0)" in  # devmem absent outside dev builds: 0
-	0x????01B0|0x????01b0) mode=warm ;;
-	*) ;;
-	esac
-fi
-echo "${mode}" >"${SYS_DIR}/kernel/reboot/mode" 2>/dev/null || true  # a kernel without reboot mode
+echo warm >"${SYS_DIR}/kernel/reboot/mode" 2>/dev/null || true  # a kernel without reboot mode
 }
 
 # What reset the SoC before this boot: the AM335x's PRM_RSTST (0x44E00F08; bit 0 cold,

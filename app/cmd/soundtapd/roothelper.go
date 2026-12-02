@@ -63,8 +63,8 @@ func rebootSystem() error {
 	return rebootSystemContext(context.Background())
 }
 
-// rebootModeFile is the kernel's reboot mode: cold after the boot confirm, warm while U-Boot
-// counts (init.d/soundtap's set_reboot_mode, ADR 0010).
+// rebootModeFile is the kernel's reboot mode: warm, as init.d/soundtap's set_reboot_mode sets
+// it (ADR 0010), or the kernel's cold default before init ran.
 const rebootModeFile = "/sys/kernel/reboot/mode"
 
 // logRebootMode logs the reboot mode in path just before a reboot, so the boot's saved log

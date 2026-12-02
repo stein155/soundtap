@@ -49,7 +49,7 @@ const (
 	OpEnvSet         = "env.set"         // fw_setenv over Copies with the script fd
 	OpReboot         = "reboot"          // reboot
 	OpBootCountRead  = "bootcount.read"  // RTC SCRATCH2, in Value
-	OpBootCountClear = "bootcount.clear" // clear SCRATCH2, reboot mode cold
+	OpBootCountClear = "bootcount.clear" // clear SCRATCH2
 	OpBCOPower       = "bco.power"       // the ST20 BCO's supply switch: On
 	OpHostname       = "hostname.set"    // sethostname(Name)
 	OpGPIOExport     = "gpio.export"     // export GPIO and hand its attributes to soundtapd
