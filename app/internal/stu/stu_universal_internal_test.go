@@ -57,7 +57,7 @@ func TestScanAcceptsTheUniversalChain(t *testing.T) {
 func TestTheNativeChainStillScans(t *testing.T) {
 	t.Parallel()
 
-	pkg, err := open(t, buildChain(t, ExpectedWLANative, nil))
+	pkg, err := open(t, buildChain(t, ExpectedNative, nil))
 	if err != nil {
 		t.Fatalf("native package rejected: %v", err)
 	}

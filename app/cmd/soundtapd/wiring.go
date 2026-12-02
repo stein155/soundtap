@@ -75,13 +75,15 @@ func speakerOptions(serial string, advertisedPort uint16, port string, recents *
 }
 
 // multiroomOptions is the local snapserver, only when one can exist. The init sets
-// WLA_AUDIO_READY=0 on a WLA whose PCM never appeared and then skips snapserver entirely,
+// AUDIO_READY=0 on a codec-less board whose PCM never appeared and then skips snapserver entirely,
 // so installing a backend there means every /api/multiroom request dials a port nothing
 // listens on and logs a warning for it -- measured on the board as a WARN every few
 // seconds, which is exactly the kind of noise that hides a real fault. Answer "multiroom
 // unavailable" instead, which is the truth.
 func multiroomOptions() web.MultiroomOptions {
-	if os.Getenv("WLA_AUDIO_READY") == "0" {
+	// WLA_AUDIO_READY is the name an init from alpha.13 or older sets, and such an init can
+	// still be under a newer soundtapd after a core-only update.
+	if os.Getenv("AUDIO_READY") == "0" || os.Getenv("WLA_AUDIO_READY") == "0" {
 		return web.MultiroomOptions{Backend: nil, LocalID: ""}
 	}
 

@@ -18,7 +18,7 @@ import (
 
 func wlaNativePackage(t *testing.T) []byte {
 	t.Helper()
-	native := buildSTUChain(t, stu.ExpectedWLANative, nil)
+	native := buildSTUChain(t, stu.ExpectedNative, nil)
 	copy(native[4:8], "RTCH")
 	binary.BigEndian.PutUint32(native[stuPkgCRCOff:], crc32.ChecksumIEEE(native[:stuPkgCRCOff]))
 	binary.BigEndian.PutUint32(native[stuHeaderCRCOff:], crc32.ChecksumIEEE(native[stuOverlap:stuHeaderCRCOff]))

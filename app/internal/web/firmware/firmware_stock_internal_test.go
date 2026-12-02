@@ -121,7 +121,7 @@ func nativeWLAPackage(t *testing.T) []byte {
 	t.Helper()
 
 	sizes := map[string]int{"soundtap-spl": 0x400, "soundtap-uboot": 0x400, "soundtap-rootfs": rootfsModuleSize}
-	data := buildSTUChain(t, stu.ExpectedWLANative, sizes)
+	data := buildSTUChain(t, stu.ExpectedNative, sizes)
 	copy(data[4:8], "RTCH")
 
 	size := func(name string) int {
@@ -133,7 +133,7 @@ func nativeWLAPackage(t *testing.T) []byte {
 	}
 
 	off := 0
-	for _, name := range stu.ExpectedWLANative {
+	for _, name := range stu.ExpectedNative {
 		image := data[off+stuHeaderSize : off+stuHeaderSize+size(name)]
 		switch name {
 		case "soundtap-kernel":
@@ -168,7 +168,7 @@ func nativeWLAPackage(t *testing.T) []byte {
 	}
 
 	off = 0
-	for _, name := range stu.ExpectedWLANative {
+	for _, name := range stu.ExpectedNative {
 		header := data[off : off+stuHeaderSize]
 		image := data[off+stuHeaderSize : off+stuHeaderSize+size(name)]
 		binary.BigEndian.PutUint32(header[stuImageCRCOff:], crc32.ChecksumIEEE(image))

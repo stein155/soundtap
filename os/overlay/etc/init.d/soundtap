@@ -1001,8 +1001,8 @@ elif [ "$MAINLINE" = 1 ] && [ "$NOCODEC" = 1 ]; then
 		SNAPCLIENT_SAMPLEFORMAT='46875:16:*'
 		AUDIO_MIX=1
 		AUDIO_EXTERNAL_INIT=1
-		WLA_AUDIO_READY=1
-		export AUDIO_MIX AUDIO_EXTERNAL_INIT WLA_AUDIO_READY
+		AUDIO_READY=1
+		export AUDIO_MIX AUDIO_EXTERNAL_INIT AUDIO_READY
 		log "mainline ${MODEL}: PCM ready on card0"
 		# No capture stream is held open: the analog stage does not need the McASP receiver.
 		# mute_out alone (gpio552: low silent, high sound) decides, and soundtapd drives it
@@ -1011,14 +1011,14 @@ elif [ "$MAINLINE" = 1 ] && [ "$NOCODEC" = 1 ]; then
 		AUDIO_MIX=0
 		AUDIO_NOINIT=1
 		SOUNDTAPD_ARGS=-no-audio
-		WLA_AUDIO_READY=0
+		AUDIO_READY=0
 		# Set even though nothing will open the card: the shared tail below builds
 		# AUDIO_DEV from this, and under `set -u` an unset one ends the boot right
 		# there -- before wifi, before ssh, before soundtapd. This branch is meant
 		# to disable audio, not to leave a dark and unreachable box.
 		SNAPCLIENT_SOUNDCARD=plughw:0,0
 		SNAPCLIENT_SAMPLEFORMAT='48000:16:*'
-		export AUDIO_MIX AUDIO_NOINIT WLA_AUDIO_READY
+		export AUDIO_MIX AUDIO_NOINIT AUDIO_READY
 		log "WARNING: mainline ${MODEL} PCM unavailable; audio services disabled"
 	fi
 elif [ "$MAINLINE" = 1 ]; then
@@ -1591,7 +1591,7 @@ SOUNDTAP_MULTIROOM="${SOUNDTAP_MULTIROOM:-0}"
 [ -f /mnt/nv/soundtap/multiroom-enabled ] && SOUNDTAP_MULTIROOM=1
 export SOUNDTAP_MULTIROOM
 bootmark "spotify state ready"
-if [ "${NOCODEC}" != 1 ] || [ "${WLA_AUDIO_READY:-0}" = 1 ]; then
+if [ "${NOCODEC}" != 1 ] || [ "${AUDIO_READY:-0}" = 1 ]; then
 	start_snapserver && log "snapserver handed to soundtapd" || true
 else
 	log "snapserver disabled: ${MODEL} PCM unavailable"

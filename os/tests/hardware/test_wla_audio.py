@@ -69,7 +69,7 @@ class WlaAudioTests(unittest.TestCase):
         ready = wla[wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"):wla.index("\telse", wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"))]
         self.assertIn("AUDIO_MIX=1", wla)
         self.assertIn("[ -c /dev/snd/pcmC0D0p ]", wla)
-        self.assertIn("WLA_AUDIO_READY=1", wla)
+        self.assertIn("AUDIO_READY=1", wla)
         self.assertNotIn("-no-audio", ready)
         # The local snapclient never opens the card; soundtapd builds its command line
         # (TestSnapclientArgsAnchorOrFollower) and stops it as its own child, with no

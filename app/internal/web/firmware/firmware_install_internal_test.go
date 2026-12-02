@@ -516,7 +516,7 @@ func TestFirmwareInstallRequiresMatchingKnownModel(t *testing.T) {
 func TestWLANativeFourModuleChainMapsToInstallPayloads(t *testing.T) {
 	t.Parallel()
 
-	data := buildSTUChain(t, stu.ExpectedWLANative, nil)
+	data := buildSTUChain(t, stu.ExpectedNative, nil)
 	copy(data[4:8], "RTCH")
 	// Header edits change package and first-module CRCs.
 	binary.BigEndian.PutUint32(data[stuPkgCRCOff:], crc32.ChecksumIEEE(data[:stuPkgCRCOff]))
@@ -549,7 +549,7 @@ func TestWLANativeFourModuleChainMapsToInstallPayloads(t *testing.T) {
 func TestWLAInstallContractGates(t *testing.T) {
 	t.Parallel()
 
-	native := buildSTUChain(t, stu.ExpectedWLANative, nil)
+	native := buildSTUChain(t, stu.ExpectedNative, nil)
 	copy(native[4:8], "RTCH")
 	binary.BigEndian.PutUint32(native[stuPkgCRCOff:], crc32.ChecksumIEEE(native[:stuPkgCRCOff]))
 	binary.BigEndian.PutUint32(native[stuHeaderCRCOff:], crc32.ChecksumIEEE(native[stuOverlap:stuHeaderCRCOff]))

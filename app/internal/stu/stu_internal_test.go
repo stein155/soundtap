@@ -58,7 +58,7 @@ func buildChainWith(tb testing.TB, expected []string, sizes map[string]int, payl
 	buf := make([]byte, total)
 	copy(buf[magicOff:], "BOSE")
 
-	if slices.Equal(expected, ExpectedWLANative) {
+	if slices.Equal(expected, ExpectedNative) {
 		copy(buf[magicOff:], "RTCH")
 	}
 	// Payload bytes first: the tail of each one is about to become the next header.

@@ -77,7 +77,7 @@ func buildSTUChain(t *testing.T, expected []string, sizes map[string]int) []byte
 	buf := make([]byte, total)
 	copy(buf[4:8], "BOSE")
 
-	if len(expected) == len(stu.ExpectedWLANative) && expected[0] == stu.ExpectedWLANative[0] {
+	if len(expected) == len(stu.ExpectedNative) && expected[0] == stu.ExpectedNative[0] {
 		copy(buf[4:8], "RTCH")
 	}
 	// Fill payload bytes; the tail of each payload overlaps the next header.

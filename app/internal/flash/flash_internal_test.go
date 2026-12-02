@@ -182,23 +182,23 @@ func TestUnexpectedPartitionTableIsRefused(t *testing.T) {
 	}
 }
 
-func TestWLABootloaderGeometry(t *testing.T) {
+func TestBootloaderGeometry(t *testing.T) {
 	t.Parallel()
 
 	target := mustPlan(t, "ubi.mtd=8,2048")
-	if !target.WLABootloaderGeometry() {
-		t.Fatal("stock WLA bootloader geometry was rejected")
+	if !target.BootloaderGeometry() {
+		t.Fatal("stock bootloader geometry was rejected")
 	}
 
 	target.BootloaderSizes[4] = 0x20000
-	if target.WLABootloaderGeometry() {
+	if target.BootloaderGeometry() {
 		t.Fatal("unexpected U-Boot geometry was accepted")
 	}
 
 	target = mustPlan(t, "ubi.mtd=8,2048")
 
 	target.BootloaderEraseSizes[4] = 0x10000
-	if target.WLABootloaderGeometry() {
+	if target.BootloaderGeometry() {
 		t.Fatal("unexpected U-Boot erase geometry was accepted")
 	}
 }

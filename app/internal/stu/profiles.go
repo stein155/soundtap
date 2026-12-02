@@ -19,6 +19,11 @@ const (
 	modelST20  = "st20"
 	modelBinky = "binky"
 
+	// The universal chains are held to the model with the loosest rootfs ceiling, and
+	// carry that model's name as their target until the kernel names the real one.
+	modelLoosest       = modelWLA
+	looseUBIModuleSize = stockWLAUBIModuleSize
+
 	modRootfs      = "soundtap-rootfs"
 	modUBI         = "ubi.img"
 	modLinux       = "linuxPatched"
@@ -51,8 +56,8 @@ var (
 		"App_BD_DMP 3.x-3_8_0-9423_ER.bcd", modMLO, modUboot,
 	}
 
-	// ExpectedWLANative is the repo-native RTCH chain.
-	ExpectedWLANative = []string{
+	// ExpectedNative is the repo-native RTCH chain (the `wla` profile).
+	ExpectedNative = []string{
 		modKernel, modRootfs, "soundtap-spl", "soundtap-uboot",
 	}
 
@@ -142,19 +147,19 @@ func profiles() map[string]profile {
 		modelST10: stockProfile(Expected, stockST10UBIModuleSize, modelST10),
 		modelST20: stockProfile(ExpectedST20, stockST20UBIModuleSize, modelST20),
 		modelWLA: {
-			modules: ExpectedWLANative, maxRootfs: stockWLAUBIModuleSize, target: modelWLA,
+			modules: ExpectedNative, maxRootfs: stockWLAUBIModuleSize, target: modelWLA,
 			magic: "RTCH", native: true,
 		},
 		"wla-stock": stockProfile(Expected, stockWLAUBIModuleSize, modelWLA),
-		"soundtap":  nativeProfile(ExpectedSoundTap, stockWLAUBIModuleSize, modelWLA),
+		"soundtap":  nativeProfile(ExpectedSoundTap, looseUBIModuleSize, modelLoosest),
 		// The same universal chain on an ST10. One package installs on either speaker,
 		// so its chain matches both models and the mainline kernel name picks between
 		// them, exactly as the shared eight-module stock chain does.
 		"soundtap-st10": nativeProfile(ExpectedSoundTap, stockST10UBIModuleSize, modelST10),
 		// The duo chain, once per model it installs on, for the same reason as above.
-		"soundtap-duo":       nativeProfile(ExpectedSoundTapDuo, stockWLAUBIModuleSize, modelWLA),
+		"soundtap-duo":       nativeProfile(ExpectedSoundTapDuo, looseUBIModuleSize, modelLoosest),
 		"soundtap-duo-st10":  nativeProfile(ExpectedSoundTapDuo, stockST10UBIModuleSize, modelST10),
-		"soundtap-tri":       nativeProfile(ExpectedSoundTapTri, stockWLAUBIModuleSize, modelWLA),
+		"soundtap-tri":       nativeProfile(ExpectedSoundTapTri, looseUBIModuleSize, modelLoosest),
 		"soundtap-tri-st10":  nativeProfile(ExpectedSoundTapTri, stockST10UBIModuleSize, modelST10),
 		"soundtap-tri-st20":  nativeProfile(ExpectedSoundTapTri, stockST20UBIModuleSize, modelST20),
 		"soundtap-tri-st300": nativeProfile(ExpectedSoundTapTri, stockST300UBIModuleSize, modelST300),

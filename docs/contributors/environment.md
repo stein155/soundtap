@@ -26,7 +26,8 @@ other hardware workers.
 | `AUDIO_TAP` | `cmd/soundtapd/audio_mix.go`, `internal/web/debug.go` | the mixer's copy for Snapcast (debug bundle) | no tap; init sets `/run/soundtap/snapcast.pcm` |
 | `AUDIO_PHYSICAL_RATE` | `cmd/soundtapd/audio_mix.go` | positive output sample-rate override for the mixer | 48000; not detected from the card |
 | `AUDIO_CLOCK_STATUS` | `cmd/soundtapd/codec_gain.go`, `cmd/soundtapd/latency.go` | ALSA status file used to measure the DAC delay | `/proc/asound/card0/pcm0p/sub0/status` |
-| `WLA_AUDIO_READY` | `cmd/soundtapd/wiring.go` | `0`: the Wireless Link's audio did not come up; skip audio | ready |
+| `AUDIO_READY` | `cmd/soundtapd/wiring.go` | `0`: the PCM did not come up on a board without a codec; skip audio | ready |
+| `WLA_AUDIO_READY` | `cmd/soundtapd/wiring.go` | the name an init from alpha.13 or older gives `AUDIO_READY`; read as the same | ready |
 | `BUTTON_DEVICES` | `cmd/soundtapd/buttons_device.go` | keypad device to read keys from | model table, else the GPIO matrix |
 | `BUTTON_MATRIX` | `internal/hw/keypad.go` | `1`/`0`: scan the keypad matrix over GPIO, or not | ST10/ST20 only, when the required GPIO banks are found; used if the keypad device is absent |
 | `IR_DEVICE` | `internal/hw/ir.go` | IR receiver device | model table (none on the Wireless Link) |

@@ -48,9 +48,9 @@ const (
 )
 
 var (
-	// errWLAGeometry refuses an install on a board whose bootloader partitions are not the
-	// Wireless Link's.
-	errWLAGeometry = errors.New("WLA bootloader partition geometry is not recognized")
+	// errGeometry refuses an install on a board whose bootloader partitions are not the
+	// layout every SoundTap model shares.
+	errGeometry = errors.New("bootloader partition geometry is not recognized")
 	// errCodecOnlyInOtherSlot refuses a SoundTap rootfs over the slot that still holds the
 	// codec script the speaker could not keep.
 	errCodecOnlyInOtherSlot = errors.New("the other slot holds this speaker's only copy of its sound settings, " +
@@ -363,8 +363,8 @@ func (s *Handler) admitInstall(w http.ResponseWriter, r *http.Request) (installR
 		return req, false
 	}
 
-	if !req.target.WLABootloaderGeometry() {
-		s.fail(w, "the package was not installed", errWLAGeometry)
+	if !req.target.BootloaderGeometry() {
+		s.fail(w, "the package was not installed", errGeometry)
 
 		return req, false
 	}

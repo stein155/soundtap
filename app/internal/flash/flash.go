@@ -388,8 +388,8 @@ func bootloaderGeometry(mtd map[string]Partition) (map[int]int64, map[int]int64,
 	return sizes, eraseSizes, nil
 }
 
-// WLABootloaderGeometry rejects an unfamiliar boot chain before WLA writes it.
-func (t *Target) WLABootloaderGeometry() bool {
+// BootloaderGeometry rejects an unfamiliar boot chain before the installer writes it.
+func (t *Target) BootloaderGeometry() bool {
 	return t.BootloaderSizes[0] == 0x20000 && t.BootloaderSizes[1] == 0x20000 &&
 		t.BootloaderSizes[2] == 0x20000 && t.BootloaderSizes[3] == 0x20000 &&
 		t.BootloaderSizes[4] == 0x1e0000 &&

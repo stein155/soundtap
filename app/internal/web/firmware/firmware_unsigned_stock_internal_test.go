@@ -115,7 +115,7 @@ func TestUnsignedSoundTapPackageIsNotStock(t *testing.T) {
 
 	for name, chain := range map[string][]string{
 		"universal": stu.ExpectedSoundTapDuo,
-		"native":    stu.ExpectedWLANative,
+		"native":    stu.ExpectedNative,
 	} {
 		nand := newFakeFlash()
 		s := wlaInstallServer(t, nand, "root=ubi0:rootfs ubi.mtd=9,2048")
