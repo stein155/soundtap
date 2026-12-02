@@ -102,12 +102,12 @@ const joinLeaderTries = 10
 
 // joinLeaderGroup asks the leader at host to make this speaker's snapclient a member of
 // its group, as its membership switch does, which also unmutes it.
-func (s *Server) joinLeaderGroup(host string) {
+func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, downstreamPort)}).String()
 
 	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
 	for try := 1; ; try++ {
-		code, err := sendPeer(context.Background(), http.MethodPut, base, path, map[string]bool{"member": true}, nil)
+		code, err := sendPeer(ctx, http.MethodPut, base, path, map[string]bool{"member": true}, nil)
 		if err == nil && code == http.StatusOK {
 			return
 		}
@@ -118,7 +118,11 @@ func (s *Server) joinLeaderGroup(host string) {
 			return
 		}
 
-		time.Sleep(joinRetryDelay)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(joinRetryDelay):
+		}
 	}
 }
 

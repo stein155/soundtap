@@ -12,7 +12,6 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
-- A SoundTouch 20 that updates its network card's firmware no longer reports a Wi-Fi "boot contract failure" in the health report while the card restarts, and the report that Wi-Fi never appeared goes away once it is back instead of staying until the next boot.
 - A speaker whose Wi-Fi chip is not there when the network is brought up (a SoundTouch 20's network card restarting, say) looks for it again every minute instead of staying without Wi-Fi until it is power cycled.
 - AirPlay 2: the track title, artist and album from an iPhone now show on the speaker and in the app; they stayed empty before.
 - **No crackle when a phone hands over from Bluetooth to Spotify.** Picking the speaker in the
@@ -27,6 +26,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   from soundtapd itself rather than from a marker of its own (ADR 0138), so this app needs a
   SoundTap Core of the same release or newer (Core level 2).
 - A speaker that is joined but has lost its address (the router's DHCP server stopped answering after a power cut) starts over after 90 seconds, joining another saved network or opening its setup network, instead of staying without an address.
+- A SoundTouch 20 that updates its network card's firmware no longer reports a Wi-Fi "boot contract failure" in the health report while the card restarts, and the report that Wi-Fi never appeared goes away once it is back instead of staying until the next boot.
+- A speaker that follows one leader and, within seconds, another one (or leaves the group) is no longer put into the first leader's Snapcast group afterwards.
 
 ### Changed
 

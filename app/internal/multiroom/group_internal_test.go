@@ -98,3 +98,45 @@ func TestLeaderStandbyRestartsSnapclientAfterTheSwitch(t *testing.T) {
 		t.Fatalf("calls = %v, want %v", calls, want)
 	}
 }
+
+// A speaker that moved on while its join of the first leader's group was still retrying
+// must not be put into that group afterwards: the next follow, and a leave, end the
+// retries of the one before.
+func TestNewFollowEndsTheLeaderGroupJoinBefore(t *testing.T) {
+	t.Parallel()
+
+	var group Group
+
+	joined := make(chan context.Context, 2)
+	env := testEnv()
+	env.Path = t.TempDir() + "/multiroom-server"
+	env.PeerLeader = func(context.Context, string) string { return "" }
+	env.JoinLeaderGroup = func(ctx context.Context, _ string) { joined <- ctx }
+
+	for _, next := range []string{"192.168.1.21", ""} {
+		_, err := group.Join(context.Background(), env, "192.168.1.20", "lead")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		first := <-joined
+		if first.Err() != nil {
+			t.Fatal("the join of the current follow was ended")
+		}
+
+		_, err = group.Join(context.Background(), env, next, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if first.Err() == nil {
+			t.Fatalf("a follow of %q left the join of the follow before it running", next)
+		}
+
+		if next != "" {
+			<-joined
+		}
+	}
+
+	group.WaitPeers()
+}

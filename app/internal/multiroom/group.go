@@ -54,7 +54,8 @@ type Env struct {
 	ReleasePeer func(ctx context.Context, base string) error
 	// JoinLeaderGroup asks the leader at host to take this speaker's snapclient into its
 	// Snapcast group; nil without a snapclient.
-	JoinLeaderGroup func(host string)
+	// ctx ends when the follow it was started for changes.
+	JoinLeaderGroup func(ctx context.Context, host string)
 	// PeerTimeout bounds one call to a peer.
 	PeerTimeout time.Duration
 	// Snapcast is this speaker's snapserver, LocalID its own snapclient (members.go).
@@ -93,6 +94,8 @@ type Group struct {
 	// peerJobs tracks the best-effort calls to followers (followers.go), so a test can
 	// wait for them instead of sleeping.
 	peerJobs sync.WaitGroup
+	// joinCancel ends the JoinLeaderGroup call of the follow before this one; mu guards it.
+	joinCancel context.CancelFunc
 	// members makes SetMember's read-group/write-clients one step (members.go).
 	members sync.Mutex
 	// anchorWait replaces the package's anchorWait when set; a test shortens it.
@@ -182,6 +185,8 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 
 	prevHost, prevID := ReadFollow(env.Path)
 
+	g.endJoin()
+
 	err := WriteFollow(env.Path, host, deviceID)
 	if err != nil {
 		return prevHost, &JoinError{ErrWrite, err}
@@ -214,11 +219,15 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 	// leader's group comes back to it muted and plays silence. Every follow, an
 	// invite's too, comes through here; the call to the leader is best effort.
 	if host != "" && env.JoinLeaderGroup != nil {
+		var joinCtx context.Context
+
+		joinCtx, g.joinCancel = context.WithCancel(context.WithoutCancel(ctx))
+
 		g.peerJobs.Add(1)
 		safego.Go("multiroom.joinLeaderGroup", func() {
 			defer g.peerJobs.Done()
 
-			env.JoinLeaderGroup(host)
+			env.JoinLeaderGroup(joinCtx, host)
 		})
 	}
 
@@ -293,6 +302,8 @@ func (g *Group) LeaveFollow(env Env, host, deviceID string) {
 			return
 		}
 	}
+
+	g.endJoin()
 
 	err := WriteFollow(env.Path, "", "")
 	if err != nil {
@@ -443,6 +454,8 @@ func (g *Group) followMovedLeader(env *Env, host, deviceID, newIP string, fails 
 		return 0
 	}
 
+	g.endJoin()
+
 	err := WriteFollow(env.Path, newIP, deviceID)
 	if err != nil {
 		env.Log.Warn("multiroom: could not follow the leader's new address", "err", err)
@@ -470,6 +483,8 @@ func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id string) 
 	}
 
 	env.Log.Warn("multiroom: leader gone; leaving the group", "leader", host)
+
+	g.endJoin()
 
 	err := WriteFollow(env.Path, "", "")
 	if err != nil {
@@ -500,5 +515,14 @@ func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id string) 
 func restartSnapclient(env *Env) {
 	if env.RestartSnapclient != nil {
 		env.RestartSnapclient()
+	}
+}
+
+// endJoin stops the retries of the last follow's call to its leader: a speaker that moved
+// on must not be put into the group it left. The caller holds g.mu.
+func (g *Group) endJoin() {
+	if g.joinCancel != nil {
+		g.joinCancel()
+		g.joinCancel = nil
 	}
 }

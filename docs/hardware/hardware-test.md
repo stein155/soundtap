@@ -525,6 +525,7 @@ Before a release, every cell must carry the release candidate's version and SHA-
 | Spotify discovery evidence: on a fresh install `GET /api/spotify/status` says `discovery` `registered` with an empty `discoveryError`, and the debug bundle's discovery section has `spotify    : registered` (this also proves soundtapd reads `/run/soundtap/spotify`, mode 0711) | open | open | open | open |
 | Multiroom leader | 2026-11-13 | 2026-11-14 | 2026-11-14 | open |
 | Multiroom follower | 2026-11-14 | 2026-11-13 | 2026-11-14 | 2026-11-15 |
+| Follower moves on before the leader knows it: follow leader A, and within 5 s follow leader B (or leave); A's snapserver (`GET /api/multiroom` on A) never lists this speaker's client in its group afterwards | open | open | open | open |
 | Multiroom on the FLAC stream (section D.6): leader CPU and follower dropouts against PCM, steady through source restarts | open | open | open | open |
 | Multiroom sync to the ms (section D.7): recorded offset within 20 ms with each model leading, after 10 minutes and after a follower underrun | open | open | open | open |
 | snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open | open | open | open |
