@@ -12,6 +12,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- The volume slider shows odd levels correctly and moves in increments of one.
 - The web app tells you to enable JavaScript when it is off.
 
 - A speaker whose Wi-Fi chip is not there when the network is brought up (a SoundTouch 20's network card restarting, say) looks for it again every minute instead of staying without Wi-Fi until it is power cycled.

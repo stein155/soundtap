@@ -37,7 +37,7 @@ export function VolumeSlider({
       onChange={onChange}
       minValue={0}
       maxValue={100}
-      step={2}
+      step={1}
       aria-label={label}
     >
       {onMute ? (
