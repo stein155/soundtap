@@ -677,6 +677,7 @@ func newRig(t *testing.T, variant string) *rig {
 			bench.mu.Unlock()
 		},
 		RegulatoryProblem: nil,
+		RadioBusy:         nil,
 		Log:               quiet(),
 	})
 

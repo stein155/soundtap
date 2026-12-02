@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -1105,6 +1106,55 @@ func TestNoInterfaceIsAProblem(t *testing.T) {
 	bench.sys.keys["home"] = "homepass1"
 	bench.sys.mu.Unlock()
 	bench.eventually("the join once the interface is back", func() bool { return bench.joinCount() == 1 })
+}
+
+// The report that the interface never appeared goes when it is back, with the join or without one.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestMissingInterfaceReportIsClearedWhenItIsBack(t *testing.T) {
+	bench := newRig(t, "rhino")
+	// No setup AP after the failed join: it would report on its own and hide a stale report.
+	bench.sys.apMode = false
+	os.RemoveAll(filepath.Join(bench.p.SysNet, "wlan0"))
+	bench.save("home", "homepass1")
+	bench.start()
+	bench.eventually("the problem", func() bool { return strings.Contains(bench.lastProblem(), "never appeared") })
+
+	// Back, but the network is not in range: the join fails and says why, not "never appeared".
+	err := os.MkdirAll(filepath.Join(bench.p.SysNet, "wlan0"), 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bench.eventually("the stale report gone", func() bool {
+		return !strings.Contains(bench.lastProblem(), "never appeared")
+	})
+}
+
+// While the radio's processor is being flashed its interface is gone for minutes: that is
+// waited out, not reported as a failed probe.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestMissingInterfaceDuringARadioFlashIsNotAProblem(t *testing.T) {
+	bench := newRig(t, "rhino")
+
+	var flashing atomic.Bool
+
+	flashing.Store(true)
+
+	bench.m.cfg.RadioBusy = flashing.Load
+	os.RemoveAll(filepath.Join(bench.p.SysNet, "wlan0"))
+	bench.save("home", "homepass1")
+	bench.start()
+	time.Sleep(500 * time.Millisecond) // several waits for the interface and pauses
+
+	if p := bench.lastProblem(); p != "<none>" {
+		t.Fatalf("problem %q while the radio is flashed", p)
+	}
+
+	// The flash ends and the card is still missing: now it is a problem.
+	flashing.Store(false)
+	bench.eventually("the problem", func() bool { return strings.Contains(bench.lastProblem(), "never appeared") })
 }
 
 // The missing interface is reported when it is found, not after the wait before the next try.

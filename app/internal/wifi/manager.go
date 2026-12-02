@@ -160,7 +160,10 @@ type Config struct {
 	Problem func(string)
 	// RegulatoryProblem reports a Wi-Fi regulatory warning independently of connectivity.
 	RegulatoryProblem func(string)
-	Log               *slog.Logger
+	// RadioBusy reports a firmware flash of the radio's own processor (the ST20's BCO): its
+	// interface is gone for minutes, which is no probe failure.
+	RadioBusy func() bool
+	Log       *slog.Logger
 }
 
 type kind int
@@ -195,6 +198,8 @@ type Manager struct {
 	// failed; triedOthers says that pass ran since the last join or setup AP, so it runs once.
 	others      []network
 	triedOthers bool
+	// noIface says the missing interface was reported, so that it is cleared when it is back.
+	noIface bool
 }
 
 // New returns a Manager; Run starts it.
@@ -249,6 +254,7 @@ func New(cfg Config) *Manager {
 		others:   nil,
 
 		triedOthers: false,
+		noIface:     false,
 	}
 }
 
@@ -468,6 +474,33 @@ func (m *Manager) readConf() (string, bool) {
 	return path, err == nil && ParseConf(b).SSIDB64 != ""
 }
 
+// noInterface is a pass whose interface did not appear within Timing.Iface. It reports whether
+// to try again after Timing.ShortPause: the card may only be late or restarting (the ST20's
+// BCO after a firmware crash), and rather than never it is looked for again. A flash of the
+// radio's processor takes the interface away for minutes: that is waited out, not reported as
+// a failed probe.
+func (m *Manager) noInterface(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+
+	if m.cfg.RadioBusy != nil && m.cfg.RadioBusy() {
+		m.log.Info("waiting for the radio's firmware flash", "iface", m.cfg.STA)
+
+		return sleep(ctx, m.cfg.Timing.ShortPause)
+	}
+
+	err := fmt.Errorf(
+		"%w: %s never appeared; check the radio's probe in dmesg (wl18xx over SDIO, soundtap_bco on the ST20)",
+		errBootContract, m.cfg.STA)
+
+	m.log.Error("wifi", "err", err)
+	m.problem(err.Error())
+	m.noIface = true
+
+	return sleep(ctx, m.cfg.Timing.ShortPause)
+}
+
 // bringUp is one pass of a transition of kind pass: clean up, then join the saved networks
 // or open the setup AP. It returns again for another pass: the fallback to the last network
 // that worked, or the setup AP's retry. Otherwise it supervises what it brought up until ctx
@@ -477,20 +510,13 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 	remove(m.state("network-ready"), m.state("setup-ap"), m.cfg.Paths.ScanCache)
 
 	if !m.waitIface(ctx) {
-		if ctx.Err() != nil {
-			return false, nil
-		}
+		return m.noInterface(ctx), nil
+	}
 
-		// The card may only be late or restarting (the ST20's BCO after a firmware crash):
-		// try again after Timing.ShortPause rather than never.
-		err := fmt.Errorf(
-			"%w: %s never appeared; check the radio's probe in dmesg (wl18xx over SDIO, soundtap_bco on the ST20)",
-			errBootContract, m.cfg.STA)
-
-		m.log.Error("wifi", "err", err)
-		m.problem(err.Error())
-
-		return sleep(ctx, m.cfg.Timing.ShortPause), nil
+	// The report that it never appeared is stale now, whatever the pass finds next.
+	if m.noIface {
+		m.noIface = false
+		m.problem("")
 	}
 
 	m.cleanup(ctx)

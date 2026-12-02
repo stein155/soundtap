@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/bco"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/wifi"
 )
@@ -49,6 +50,7 @@ func startWifi(ctx context.Context, wifiConf string, log *slog.Logger) {
 	cfg.Ready = daemonUp.Load
 	cfg.Joined = func() { syncClockAfterJoin(log) } //nolint:contextcheck // the clock sync outlives the join
 	cfg.Problem = wifiProblem
+	cfg.RadioBusy = bco.Flashing
 	cfg.RegulatoryProblem = wifiRegulatoryProblem
 	cfg.Log = log
 
