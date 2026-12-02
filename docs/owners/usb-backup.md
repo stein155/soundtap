@@ -100,7 +100,9 @@ the speaker: the tool runs `CMD off` and `CMD on` itself.
 
 ## What it has been tried on
 
-Which models have run which commands, and when, is recorded under
-[Developer recovery tools](../hardware/install-records.md#developer-recovery-tools). A model
-that is not listed there as run has not been proven with this tool yet, however well the steps
-above are known to bring its ROM up.
+The four models share the same processor and the same ROM, so by the project's decision a run
+of `detect` and `backup` on the Wireless Link is the hardware proof for all of them. The
+SoundTouch 20 differs in one step only: its BUSY pad has to be held to reach ROM USB mode. What
+has actually run, and when, is recorded under
+[Developer recovery tools](../hardware/install-records.md#developer-recovery-tools); a model
+without its own line there has not been run separately.
