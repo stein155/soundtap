@@ -30,13 +30,13 @@ test('a volume slider sets the speaker’s volume', async ({ page, request }) =>
   const slider = page.getByRole('slider', { name: 'Volume' }).first();
   await expect(slider).toHaveValue('28');
 
-  // By keyboard, a step of 2 at a time.
+  // By keyboard, a step of 1 at a time.
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveValue('34');
-  await expect.poll(async () => (await demoState(request)).volumes.woonkamer).toBe(34);
+  await expect(slider).toHaveValue('31');
+  await expect.poll(async () => (await demoState(request)).volumes.woonkamer).toBe(31);
 
   // By pointer: a tap halfway along the track. The locator's click waits for the track to
   // stand still: the sheet slides in for 350 ms, and a point measured during that slide

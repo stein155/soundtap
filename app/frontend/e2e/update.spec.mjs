@@ -37,7 +37,7 @@ async function turnUpKeuken(page, request) {
   await expect(slider).toHaveValue('18');
   await slider.focus();
   await page.keyboard.press('ArrowRight');
-  await expect.poll(async () => (await demoState(request)).volumes.keuken).toBe(20);
+  await expect.poll(async () => (await demoState(request)).volumes.keuken).toBe(19);
   await page.keyboard.press('Escape');
 }
 
