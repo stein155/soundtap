@@ -427,3 +427,41 @@ func TestSelfUpdateInstallsUnderTheManagersLock(t *testing.T) {
 		t.Fatalf("install under the manager's lock: %v", err)
 	}
 }
+
+// A fork elsewhere in the process can hold the upload open for writing until its exec, so
+// the probe finds it busy; it asks again instead of refusing a good upload.
+//
+//nolint:paralleltest // it runs an uploaded binary: a parallel fork can hold the file open (ETXTBSY)
+func TestSoundTapdNeedsRetriesABusyUpload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "app")
+
+	err := testexec.WriteFile(path, []byte("#!/bin/sh\necho 3\n"), 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writer, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+
+	handler := New(nil, "")
+	handler.EnableSoundTapdUpdate("", "", "", "", func() {})
+
+	busy := 0
+	handler.soundtapd.probeBusy = func() {
+		busy++
+
+		_ = writer.Close() // the stray fork's exec closes it
+	}
+
+	got, err := handler.soundtapd.needs(t.Context(), path)
+	if err != nil || got != 3 {
+		t.Fatalf("needs = %d, %v; want 3", got, err)
+	}
+
+	if busy != 1 {
+		t.Fatalf("the probe found the upload busy %d times, want once", busy)
+	}
+}

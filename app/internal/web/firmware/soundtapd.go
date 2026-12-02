@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
@@ -44,6 +45,11 @@ const (
 	storedMode = 0o644
 	// coreLevelTimeout bounds the -os-api question to an upload.
 	coreLevelTimeout = 5 * time.Second
+	// execBusyTries and execBusyWait bound the retries of the probe when the upload is
+	// still held open for writing, which a fork of any other goroutine does until its exec
+	// (golang.org/issue/22315): ETXTBSY, "text file busy".
+	execBusyTries = 20
+	execBusyWait  = 50 * time.Millisecond
 	// flagExitCode is the exit status Go's flag package ends an unknown flag with.
 	flagExitCode = 2
 )
@@ -96,19 +102,23 @@ type soundtapdUpdate struct {
 	osAPI    string // the SoundTap Core level file (osapi.Path)
 	version  string // the running app's version, to tell an older upload
 	restart  func()
+	// probeBusy, when set, is called each time the probe finds the upload busy; a test lets
+	// go of the file there.
+	probeBusy func()
 }
 
 // EnableSoundTapdUpdate wires POST and DELETE /api/soundtapd. restart must end this
 // process so that init.d/soundtap starts the new binary.
 func (s *Handler) EnableSoundTapdUpdate(run, base, home, version string, restart func()) {
 	s.soundtapd = &soundtapdUpdate{
-		run:      run,
-		base:     base,
-		override: filepath.Join(home, "soundtapd.override"),
-		main:     "github.com/stein155/soundtap/app/cmd/soundtapd",
-		osAPI:    osapi.Path,
-		version:  strings.TrimPrefix(version, "app-v"),
-		restart:  restart,
+		run:       run,
+		base:      base,
+		override:  filepath.Join(home, "soundtapd.override"),
+		main:      "github.com/stein155/soundtap/app/cmd/soundtapd",
+		osAPI:     osapi.Path,
+		version:   strings.TrimPrefix(version, "app-v"),
+		restart:   restart,
+		probeBusy: nil,
 	}
 }
 
@@ -451,15 +461,36 @@ func (u *soundtapdUpdate) check(ctx context.Context, path string) error {
 // from before the contract, which Go's flag package turns away with exit status 2 and
 // this message, needs nothing. Any other failure refuses the upload: a crash or a hang
 // must not pass as "no requirement".
-func (*soundtapdUpdate) needs(ctx context.Context, path string) (int, error) {
+func (u *soundtapdUpdate) needs(ctx context.Context, path string) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, coreLevelTimeout)
 	defer cancel()
 
-	var stderr strings.Builder
+	var (
+		stderr strings.Builder
+		out    []byte
+		err    error
+	)
 
-	cmd := exec.CommandContext(ctx, path, "-os-api")
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	for try := 0; ; try++ {
+		stderr.Reset()
+
+		cmd := exec.CommandContext(ctx, path, "-os-api")
+		cmd.Stderr = &stderr
+		out, err = cmd.Output()
+
+		if !errors.Is(err, syscall.ETXTBSY) || try == execBusyTries {
+			break
+		}
+
+		if u.probeBusy != nil {
+			u.probeBusy()
+		}
+
+		select {
+		case <-ctx.Done():
+		case <-time.After(execBusyWait):
+		}
+	}
 
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && ctx.Err() == nil && exit.ExitCode() == flagExitCode &&
