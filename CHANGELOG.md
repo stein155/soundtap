@@ -43,6 +43,7 @@ The thirteenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
 
 ### Fixed
 
+- The last blocks of a UPnP track no longer play after the speaker has reported the track's end: the end marker could overtake audio still waiting in the bus, which cut the track's tail or started the next track too early.
 - Recently played displays Liked Songs in the current language, including after a language switch.
 - Favorites without saved artwork use the same TuneIn image host as the recent list.
 - The Auto-off label, its hint and the speaker versions wrap on narrow screens.
