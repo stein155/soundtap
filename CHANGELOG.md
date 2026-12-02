@@ -19,7 +19,6 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - The Settings overview leaves the Integrations status blank while settings load.
 - The volume slider shows odd levels correctly and moves in increments of one.
 - The web app tells you to enable JavaScript when it is off.
-
 - A speaker whose Wi-Fi chip is not there when the network is brought up (a SoundTouch 20's network card restarting, say) looks for it again every minute instead of staying without Wi-Fi until it is power cycled.
 - AirPlay 2: the track title, artist and album from an iPhone now show on the speaker and in the app; they stayed empty before.
 - **No crackle when a phone hands over from Bluetooth to Spotify.** Picking the speaker in the
