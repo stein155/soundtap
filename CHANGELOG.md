@@ -10,6 +10,37 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Changed
+
+- A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
+- No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
+  none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now
+  says in the setup page and the settings that it only accepts WPA3, which the speaker does not
+  support, and to set the router to WPA2 or WPA2/WPA3. Management frame protection stays
+  optional. The SoundTouch 20's network card firmware and driver change with it.
+- Recorded SoundTouch 10 hardware checks on alpha.9 and a development build of main.
+
+- Recorded an owner run on a SoundTouch 20 Series II with alpha.8.
+- Recorded a SoundTouch 20 run with a paired client on alpha.9.
+- Recorded SoundTouch 20 playback, logo, support archive, supervisor, media-server, multiroom and partial AirPlay checks on an alpha.9
+  development build.
+- Recorded a hardware run on a SoundTouch 300 with a development build.
+- Recorded a Wireless Link run with a paired client on alpha.9.
+- Recorded Wireless Link checks on a development build of main, including two failures: the
+  support bundle reveals the speaker's MAC address and BlueALSA does not start.
+- Recorded Wireless Link Bluetooth, media and Wi-Fi checks on a later development build of
+  main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
+  support bundle still reveals the speaker's MAC address.
+
+## [app-v0.1.0-alpha.13] - 2026-12-02
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.13 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.13] - 2026-12-02
+
+The thirteenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
 ### Fixed
 
 - Recently played displays Liked Songs in the current language, including after a language switch.
@@ -40,28 +71,6 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - The web app’s error screen explains how to confirm a diagnostics download on the speaker and shows a readable message if it fails.
 - A phone's Bluetooth audio stops at once when another source takes the speaker, instead of up to 10 seconds later, which chopped it into the new source's audio: the speaker's app could not wake the Bluetooth script through its pipe.
 - A UPnP folder that plays track after track no longer counts an underrun in the speaker's health at every track change.
-
-### Changed
-
-- A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
-- No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
-  none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now
-  says in the setup page and the settings that it only accepts WPA3, which the speaker does not
-  support, and to set the router to WPA2 or WPA2/WPA3. Management frame protection stays
-  optional. The SoundTouch 20's network card firmware and driver change with it.
-- Recorded SoundTouch 10 hardware checks on alpha.9 and a development build of main.
-
-- Recorded an owner run on a SoundTouch 20 Series II with alpha.8.
-- Recorded a SoundTouch 20 run with a paired client on alpha.9.
-- Recorded SoundTouch 20 playback, logo, support archive, supervisor, media-server, multiroom and partial AirPlay checks on an alpha.9
-  development build.
-- Recorded a hardware run on a SoundTouch 300 with a development build.
-- Recorded a Wireless Link run with a paired client on alpha.9.
-- Recorded Wireless Link checks on a development build of main, including two failures: the
-  support bundle reveals the speaker's MAC address and BlueALSA does not start.
-- Recorded Wireless Link Bluetooth, media and Wi-Fi checks on a later development build of
-  main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
-  support bundle still reveals the speaker's MAC address.
 
 ## [app-v0.1.0-alpha.12] - 2026-12-02
 
