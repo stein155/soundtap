@@ -46,7 +46,8 @@ class Entry:
 ENTRY = {
     "st10": Entry("SoundTouch 10", "Plug a plain micro-USB cable (no OTG adapter) into the micro-B service port and into this computer, then power the speaker on. Its ROM tries USB before NAND."),
     "wla": Entry("SoundTouch Wireless Link", "Plug a plain micro-USB cable (no OTG adapter) into its USB port and into this computer, then power it on. Its ROM tries USB before NAND."),
-    "st300": Entry("SoundTouch 300", "Plug a plain micro-USB cable into the micro-USB port and into this computer, then power the bar on. Unplug the cable for a normal restart, or the bar stays in ROM USB mode."),
+    "st300": Entry("SoundTouch 300", "Plug a plain micro-USB cable into the micro-USB port and into this computer, then power the bar on. "
+        "Unplug the cable for a normal restart, or the bar stays in ROM USB mode."),
     "st20": Entry("SoundTouch 20", (
         "Its ROM tries NAND before USB, so the BUSY pad has to be held. This means opening the speaker: it is not an everyday job.\n"
         "  1. Open the speaker. Keep the flat cable J607 to the amplifier board connected: without it the Wi-Fi module gets no power.\n"

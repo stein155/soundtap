@@ -34,6 +34,23 @@ def say(text: str) -> None:
     sys.stdout.flush()
 
 
+def say_header(board: dict) -> None:
+    """Print the board identity and the NAND geometry."""
+    for line in ("DP-start", "DP-board"):
+        say(line)
+    if "rt_b" in board:
+        say(f"rt_b={board['rt_b']}")
+        say(f"rt_m={board['rt_m']}")
+    say(f"44e10040: {board['sysboot']:08x}    ..@.")
+    say("DP-board-end")
+    say("Device 0: nand0, sector size 128 KiB")
+    for key, value in (("Page size", PAGE), ("OOB size", OOB), ("Erase size", 131072)):
+        say(f"  {key}   {value} b")
+    say("Device 0 bad blocks:")
+    for block in board.get("bad", []):
+        say(f"  {block:08x}")
+
+
 def main() -> int:
     """Play one session; return the loader's exit status."""
     args = sys.argv[1:]
@@ -48,19 +65,7 @@ def main() -> int:
     mlo = Path(args[args.index("--uboot-sha256") + 2])
     if board.get("no_rom") or not mlo.is_file():
         return 1
-    for line in ("DP-start", "DP-board"):
-        say(line)
-    if "rt_b" in board:
-        say(f"rt_b={board['rt_b']}")
-        say(f"rt_m={board['rt_m']}")
-    say(f"44e10040: {board['sysboot']:08x}    ..@.")
-    say("DP-board-end")
-    say("Device 0: nand0, sector size 128 KiB")
-    for key, value in (("Page size", PAGE), ("OOB size", OOB), ("Erase size", 131072)):
-        say(f"  {key}   {value} b")
-    say("Device 0 bad blocks:")
-    for block in board.get("bad", []):
-        say(f"  {block:08x}")
+    say_header(board)
     for piece in pieces:
         name, offset, length = piece.split(":")
         first, count = int(offset, 0) // PAGE, int(length, 0) // PAGE

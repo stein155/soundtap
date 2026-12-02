@@ -11,6 +11,7 @@ the real table's plan is checked separately.
 """
 import contextlib
 import io
+import itertools
 import json
 import os
 import sys
@@ -95,7 +96,7 @@ class Plan(unittest.TestCase):
             self.assertEqual(sum(p.length for p in mine), size, label)
             self.assertEqual(mine[0].offset, offset)
             self.assertTrue(all(p.length <= plan.PIECE and p.length % plan.PAGE == 0 for p in mine))
-            self.assertTrue(all(a.offset + a.length == b.offset for a, b in zip(mine, mine[1:], strict=False)))
+            self.assertTrue(all(a.offset + a.length == b.offset for a, b in itertools.pairwise(mine)))
         self.assertEqual(len({p.name for p in got}), len(got))
         flat = [p for group in plan.sessions() for p in group]
         self.assertEqual(flat, got)
@@ -418,7 +419,7 @@ class UsbBus(unittest.TestCase):
         self.assertIsNone(usb.wait_for({usb.ROM_ID}, 2, list, lambda _s: None))
 
     def test_system_profiler_output_is_read(self) -> None:
-        """macOS's nested system_profiler JSON gives the same pairs."""
+        """The nested macOS system_profiler JSON gives the same pairs."""
         tree = [{"_name": "hub", "vendor_id": "0x05ac  (Apple)", "product_id": "0x1234",
                  "_items": [{"_name": "AM335x USB", "vendor_id": "0x0451", "product_id": "0x6141"}]}]
         self.assertEqual(usb.walk_profiler(tree), [(0x05AC, 0x1234), usb.ROM_ID])

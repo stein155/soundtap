@@ -22,7 +22,7 @@ HEX = 16
 def _pyusb() -> list[tuple[int, int]] | None:
     """Return every (vendor, product) pair pyusb sees, or None when pyusb or its backend is missing."""
     try:
-        import usb.core  # type: ignore[import-not-found]  # noqa: PLC0415
+        import usb.core  # type: ignore[import-not-found]
         return [(d.idVendor, d.idProduct) for d in usb.core.find(find_all=True)]
     except (ImportError, ValueError, OSError):
         return None
