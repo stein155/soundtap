@@ -102,7 +102,10 @@ recovery at `EVT_LAST_STAGE_INIT`:
   the result as `soundtap.recovery=<rc>` on its command line (a Bose system ignores it): 0
   installed, -19 no stick, -2 no `Update.stu`, -8 a file that is not an STU or not a package for
   this speaker (the lamps say refused), -74 a CRC that does not check out or a stick that read
-  back otherwise, -5 a read or NAND error, a readback that differs, or a third failing block.
+  back otherwise, -5 a read or NAND error, a readback that differs, or a third failing block, -27
+  an environment that would not fit the 8 KiB copy Bose's U-Boot reads, found before anything of
+  Bose's package is written (the entries our U-Boot sets again at every boot stay out of that
+  copy for this reason). Every code but -8 blinks the lamp fast ten times.
 - **What the owner sees.** On the ST10 the Wi-Fi lamp blinks once per megabyte read or written; a
   failed install blinks it fast ten times, a refused stick slowly three times, then the old slot
   boots. The ST20 shows nothing: its lamp pad is the BCO's clock, and the recovery does not drive

@@ -227,6 +227,19 @@ func stockVars() []string {
 	return vars
 }
 
+// derivedEnvKeys are entries our U-Boot sets again at every boot, none of which Bose's
+// environment has: the board row it detected, its version, the control device tree, the ICSS
+// mode, the network devices after the first and the serial number. Its saves store them, but
+// the single 8 KiB copy Bose's U-Boot reads has no room to spare for them: a stock ST10's own
+// entries take 6486 bytes of it, our recipes most of the rest. UseLegacyEnv leaves them out,
+// as the USB stick's U-Boot does (rt_env_derived), and our U-Boot sets them again.
+func derivedEnvKeys() []string {
+	return []string{
+		"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "ver", "fdtcontroladdr", "ice_mii",
+		"eth1addr", "eth2addr", "eth3addr", "serial#",
+	}
+}
+
 // putStockDefaults gives an environment that lacks any of Bose's own entries all of them
 // (stockDefaults), and reports whether it did. Our U-Boot reads none of them.
 func putStockDefaults(env *ubootenv.Env) bool {

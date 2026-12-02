@@ -409,6 +409,44 @@ func TestUseLegacyEnvNeverBootsTheOlderCopy(t *testing.T) {
 	}
 }
 
+// The entries our U-Boot sets again at every boot, which its saves store, stay out of the
+// single copy Bose's U-Boot reads: that copy has no room for them on an ST10.
+func TestUseLegacyEnvLeavesOutWhatOurUBootSetsAgain(t *testing.T) {
+	t.Parallel()
+
+	fake := newRawNAND()
+	saved := factoryEnv(t)
+
+	for _, key := range derivedEnvKeys() {
+		saved.Set(key, "set-at-boot")
+	}
+
+	err := ubootenvtest.Image(fake.nand, "/dev/mtd5", "/dev/mtd4", saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = fake.installer(true).UseLegacyEnv(fake.read)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env, err := ubootenv.ParseLegacy(fake.nand["/dev/mtd5"])
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, key := range derivedEnvKeys() {
+		if v, ok := env.Get(key); ok {
+			t.Errorf("%s = %q is in the single copy", key, v)
+		}
+	}
+
+	if !env.Equal(factoryEnv(t)) {
+		t.Errorf("the single copy is not the saved environment without them: %q", env.Text())
+	}
+}
+
 // An environment that does not fit Bose's 8 KiB is refused before anything is written.
 func TestUseLegacyEnvRefusesWhatDoesNotFit(t *testing.T) {
 	t.Parallel()

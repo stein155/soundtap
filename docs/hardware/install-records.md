@@ -46,8 +46,9 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
 - **The same over USB.** On the SoundTouch 10 the exact micro-USB service connector is still
   being confirmed. The route has not been tested on Windows yet; reports are welcome.
 - **USB stick.** SoundTap's stick route has installed a SoundTap package on a SoundTouch 10
-  (2026-11-28); Bose's file on a stick was refused there by a known fault, and on the Wireless
-  Link the route did not take the stick, cause open. No run on the ST20 or the ST300. See
+  (2026-11-28); Bose's file on a stick was refused there, first by the board table and on alpha.12
+  by an environment too large for Bose's bootloader (both fixed since, not yet run again), and on
+  the Wireless Link the route did not take the stick, cause open. No run on the ST20 or the ST300. See
   [USB stick runs](#usb-stick-runs). Bose's own stick gesture has not been proven as a first
   install from Bose's software.
 - **Wi-Fi takeover.** A first install attempts to take over the saved Wi-Fi. Historical runs
@@ -355,6 +356,19 @@ stick, no file, a CRC or read error is ten fast blinks.
   ST300's 27.0.6 package match their rows; the ST300's 27.0.1 package names its host firmware
   `ginger_1.16.7.4378403.bos`, which the table's exact name does not match. Open: let rhino take
   `rhino` as well as `binky`, then run it again with a NAND backup of the board.
+- **SoundTouch 10, Bose's file on alpha.12 (2026-12-02): refused, nothing written.** FAT32 stick
+  with Bose's ST10 `Update.stu`, Volume Down + Preset 4 at power-on. The Wi-Fi lamp stayed on for
+  a while (the package being read and checked), then blinked fast about ten times, and SoundTap
+  started again on the slot it ran before. The debug page read `soundtap.recovery=-27`: the
+  check before anything of Bose's is written found that the environment, written as the 8 KiB
+  copy Bose's U-Boot reads, would not leave the room the selection needs. A stock ST10's own
+  entries take 6486 of those 8192 bytes, our boot recipes and selection about 1100 more, and the
+  entries our U-Boot sets again at every boot and stores with each save (its board row, version,
+  control device tree, extra network addresses, serial number) about 270: within the last
+  128 bytes or past them. Fixed by leaving those entries out of that copy, in the stick's U-Boot
+  and in the way back from the web interface alike; an offline probe holds an ST10-sized
+  environment to at least 256 bytes free beyond that room. Open: run it again on a build with
+  the fix.
 - **Wireless Link: a boot with both environment copies erased started PONG**, the slot U-Boot's
   built-in boot command tries first, and soundtapd confirmed it (0.1.0-alpha.8 candidate U-Boot
   with the lost-environment fix). The stick route itself was not taken in that run: with a

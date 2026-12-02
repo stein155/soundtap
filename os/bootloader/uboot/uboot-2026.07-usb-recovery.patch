@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,1838 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,1867 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -1139,15 +1139,44 @@ index 40f3f73ce..468db0c20 100644
 + */
 +static u8 rt_env_img[RT_ENV_LEGACY];
 +
++/*
++ * Entries this U-Boot sets again at every boot, which Bose's environment has none of: the board
++ * row (rt_board_setup), the version, the control device tree, the ICSS mode, the network
++ * devices other than the first and the serial number. They stay out of the 8 KiB copy (and
++ * out of RAM only while it is exported): Bose's environment with our recipes fills that copy
++ * nearly to the byte (a stock ST10's alone is 6486 bytes), and with these it did not fit
++ * (soundtap.recovery=-27). derivedEnvKeys in internal/flash, entry for entry.
++ */
++static const char *const rt_env_derived[] = {
++	"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "ver", "fdtcontroladdr", "ice_mii",
++	"eth1addr", "eth2addr", "eth3addr", "serial#",
++};
++
 +static int rt_env_export(int margin)
 +{
++	static char saved[ARRAY_SIZE(rt_env_derived)][96];
 +	char *data = (char *)rt_env_img + 4;
++	const char *v;
++	int i, ret = 0;
 +
++	for (i = 0; i < ARRAY_SIZE(rt_env_derived); i++) {
++		v = env_get(rt_env_derived[i]);
++		saved[i][0] = 0;
++		if (!v || strlen(v) >= sizeof(saved[i]))
++			continue;
++		strcpy(saved[i], v);
++		/* H_FORCE: eth1addr and serial# are write-once */
++		hdelete_r(rt_env_derived[i], &env_htab, H_FORCE);
++	}
 +	memset(rt_env_img, 0, sizeof(rt_env_img));
 +	if (hexport_r(&env_htab, '\0', 0, &data, sizeof(rt_env_img) - 4 - margin, 0, NULL) < 0)
-+		return -EFBIG;
-+	put_unaligned_le32(crc32(0, rt_env_img + 4, sizeof(rt_env_img) - 4), rt_env_img);
-+	return 0;
++		ret = -EFBIG;
++	else
++		put_unaligned_le32(crc32(0, rt_env_img + 4, sizeof(rt_env_img) - 4), rt_env_img);
++	for (i = 0; i < ARRAY_SIZE(rt_env_derived); i++)
++		if (saved[i][0])
++			env_set(rt_env_derived[i], saved[i]);
++	return ret;
 +}
 +
 +/*

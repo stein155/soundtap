@@ -503,8 +503,9 @@ func (in *Installer) writeFreshEnv(read Reader, env *ubootenv.Env, lost int) err
 // UseLegacyEnv puts the environment back into the single 8 KiB copy Bose's U-Boot reads,
 // and erases the redundant copy. The way back to stock runs it before it writes Bose's
 // bootloaders: from the first write of Bose's U-Boot on, that is the copy the board boots
-// from. It keeps every entry and adds Bose's own when the environment lacks them
-// (putStockDefaults), and refuses an environment that no longer fits 8 KiB before anything
+// from. It keeps every entry but the ones our U-Boot sets again at every boot
+// (derivedEnvKeys), adds Bose's own when the environment lacks them (putStockDefaults), and
+// refuses an environment that no longer fits 8 KiB before anything
 // is written. Every moment still boots: while the redundant copy stands our
 // U-Boot reads it, and once it is erased our U-Boot reads the single copy as well
 // (CONFIG_ENV_REDUNDANT_UPGRADE). Later edits go to the single copy.
@@ -531,6 +532,10 @@ func (in *Installer) UseLegacyEnv(read Reader) error {
 	// Bose's U-Boot may run our recipes from here, should a power cut stop the way back
 	// after its boot chain is on NAND: their stock arm needs Bose's kloadaddr for fixsig.
 	putStockDefaults(env)
+
+	for _, key := range derivedEnvKeys() {
+		env.Delete(key)
+	}
 
 	image, err := env.EncodeLegacy()
 	if err != nil {

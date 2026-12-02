@@ -536,6 +536,7 @@ func stickResult(cmdline string) string {
 			"-8":  "gesture seen, the file was refused (not a .stu or not for this speaker)",
 			"-74": "gesture seen, a CRC or read-back check failed",
 			"-5":  "gesture seen, a read or NAND error",
+			"-27": "gesture seen, the environment for Bose's bootloader does not fit its 8 KiB; nothing written",
 		}[code]
 		if meaning == "" {
 			meaning = "gesture seen, error " + code

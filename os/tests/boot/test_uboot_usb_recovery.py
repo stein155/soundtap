@@ -2209,6 +2209,11 @@ static u32 get_unaligned_le32(const void *p) { const u8 *b = p; return (u32)b[3]
 enum env_valid { ENV_INVALID, ENV_VALID, ENV_REDUND };
 static struct { int env_valid; } gdata = { ENV_REDUND }, *gd = &gdata;
 struct hsearch_data { int n; } env_htab;
+/* No entry of rt_env_derived is set here: the export's own entries come from @EXPORTED@. */
+#define H_FORCE 1
+static const char *env_get(const char *k) { (void)k; return NULL; }
+static int env_set(const char *k, const char *v) { (void)k; (void)v; return 0; }
+static int hdelete_r(const char *k, struct hsearch_data *h, int flag) { (void)k; (void)h; (void)flag; return 0; }
 static const char *exported = @EXPORTED@;
 static long hexport_r(struct hsearch_data *h, char sep, int flag, char **resp, size_t size, int argc, char *const argv[])
 {
@@ -2402,6 +2407,7 @@ class UsbRecoveryBootChain(unittest.TestCase):
             patch_function(PATCH, "static int rt_put("),
             patch_function(PATCH, "static int rt_boot_chain("),
             "\n".join(line[1:] for line in re.findall(r"^\+static u8 rt_env_img\[RT_ENV_LEGACY\];$", PATCH, re.MULTILINE)),
+            patch_block(PATCH, "static const char *const rt_env_derived[] = {"),
             patch_function(PATCH, "static int rt_env_export(int margin)"),
             patch_function(PATCH, "static int rt_env_legacy("),
             patch_function(PATCH, "static bool rt_spl_readable("),
@@ -2851,6 +2857,233 @@ class UsbRecoveryBadBlocks(unittest.TestCase):
         per_part = int(re.search(r"^#define MTD_MARK_BAD_PER_PARTITION (\d+)$", mtd_h, re.MULTILINE).group(1))
         self.assertEqual(define("RT_MARK_BAD_MAX"), per_part)
 
+
+
+# A stock SoundTouch 10's environment, as Bose's U-Boot left it (NAND backup of 2026-09-19):
+# each entry's name and the length of its value, 6486 bytes in all. The values are not
+# Bose's, only as long: the size is what this probe holds the patch to.
+ST10_STOCK_ENV = {
+    "autoload": 3, "baudrate": 6, "bootargs": 96, "bootargs_defaults": 51, "bootcmd": 13, "bootdelay": 1,
+    "bootfile": 6, "console": 14, "country_code": 2, "env_nand_address": 8, "env_nand_size": 7, "ethaddr": 17,
+    "fs_manufacturing_address": 9, "fs_manufacturing_size": 7, "fs_persistent_address": 9, "fs_persistent_size": 9,
+    "fs_swupdate_address": 9, "fs_swupdate_size": 8, "fsfile": 7, "kernel0_nand_address": 8, "kernel0_nand_size": 8,
+    "kernel1_nand_address": 8, "kernel1_nand_size": 8, "kloadaddr": 10, "load_MLO_from_usb": 51,
+    "load_fs_from_usb": 74, "load_kernel_from_usb": 71, "load_uboot_from_usb": 70, "loadaddr": 10, "memtest": 101,
+    "memtest_img_siz": 6, "memtest_load": 148, "memtest_nand_addr": 7, "mlo_nand_address": 1, "mlo_nand_size": 7,
+    "module_type": 3, "nand_args": 298, "nand_args2": 298, "nand_boot": 288, "nand_boot2": 289,
+    "nand_boot_partition": 23, "nand_boot_partition0": 1, "nand_boot_partition1": 1, "nand_img_siz": 20,
+    "nand_root": 42, "nand_root_fs_type": 16, "nand_root_write": 1, "nand_src_addr": 23, "perform_uboot_update": 150,
+    "region_code": 2, "rootfs_perms": 2, "rootpath": 14, "script_addr": 10, "spi_bus_no": 1,
+    "standalone_loadaddr": 10, "stderr": 6, "stdin": 6, "stdout": 6, "ubi_fs0_nand_address": 8,
+    "ubi_fs0_nand_size": 9, "ubi_fs1_nand_address": 9, "ubi_fs1_nand_size": 9, "uboot_nand_address": 7,
+    "uboot_nand_size": 8, "uboot_version": 50, "ubootfile": 10, "update_all": 270, "update_fs": 111,
+    "update_fs0": 89, "update_fs1": 89, "update_kernel": 118, "update_kernel0": 92, "update_kernel1": 91,
+    "update_kfs": 226, "update_uboot": 61, "usb": 136, "usb_args": 230, "usb_dtb_boot": 197, "usb_uboot": 67,
+    "variant": 5, "variant_mode": 6, "variant_raw": 4, "write_MLO_to_nand": 127, "write_fs0_to_nand": 155,
+    "write_fs1_to_nand": 155, "write_kernel0_to_nand": 141, "write_kernel1_to_nand": 141, "write_uboot_to_nand": 133,
+}
+
+# What our U-Boot adds at every boot and its saves store, as a Wireless Link's saved environment
+# held them on 2026-12-02 (addresses and serial number invented, as long as the real ones).
+DERIVED_ENV = {
+    "rt_v": "rhino", "rt_b": "rhino", "rt_m": "sm2", "rt_dtb": "rhino_sm2.dtb", "rt_kernel": "uImage-rhino",
+    "ver": "U-Boot 2026.07+ (Sep 18 2026 - 21:18:14 +0000)", "fdtcontroladdr": "85f5c2f0", "ice_mii": "mii",
+    "eth1addr": "02:00:00:00:00:01", "eth2addr": "02:00:00:00:00:02", "eth3addr": "02:00:00:00:00:03",
+    "serial#": "0000000000000000",
+}
+
+ENV_FIT_PROBE = r"""
+#include <errno.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef unsigned char u8;
+typedef unsigned int u32;
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+#define H_FORCE 1
+#define RT_ENV_LEGACY 0x2000
+#define ENV_MAX 160
+static struct { char key[32]; char *val; } env[ENV_MAX];
+static int env_htab;
+static const char *env_get(const char *k)
+{
+	for (int i = 0; i < ENV_MAX; i++)
+		if (env[i].val && !strcmp(env[i].key, k))
+			return env[i].val;
+	return NULL;
+}
+static int env_set(const char *k, const char *v)
+{
+	int i, free_slot = -1;
+
+	for (i = 0; i < ENV_MAX; i++) {
+		if (env[i].val && !strcmp(env[i].key, k)) {
+			free(env[i].val);
+			env[i].val = v && *v ? strdup(v) : NULL;
+			return 0;
+		}
+		if (!env[i].val && free_slot < 0)
+			free_slot = i;
+	}
+	if (v && *v) {
+		if (free_slot < 0 || strlen(k) >= sizeof(env[0].key))
+			abort();
+		snprintf(env[free_slot].key, sizeof(env[0].key), "%s", k);
+		env[free_slot].val = strdup(v);
+	}
+	return 0;
+}
+static int hdelete_r(const char *k, int *htab, int flag) { (void)htab; (void)flag; return env_set(k, NULL); }
+/* U-Boot's hexport_r with a fixed size: every key=value and its NUL, and a NUL after the last. */
+static int hexport_r(int *htab, char sep, int flag, char **resp, size_t size, int argc, char *const argv[])
+{
+	size_t len = 1;
+	char *p = *resp;
+
+	(void)htab; (void)flag; (void)argc; (void)argv;
+	for (int i = 0; i < ENV_MAX; i++)
+		if (env[i].val)
+			len += strlen(env[i].key) + strlen(env[i].val) + 2;
+	if (len > size)
+		return -1;
+	for (int i = 0; i < ENV_MAX; i++)
+		if (env[i].val)
+			p += sprintf(p, "%s=%s", env[i].key, env[i].val) + 1;
+	*p = sep;
+	return (int)len;
+}
+static u32 crc32(u32 c, const u8 *p, u32 n) { (void)p; (void)n; return c; }
+static void put_unaligned_le32(u32 v, u8 *p) { memcpy(p, &v, 4); }
+
+FUNCTIONS
+
+/* The exported copy's length, CRC included: entries up to the NUL that ends them. */
+static int used(void)
+{
+	const char *p = (const char *)rt_env_img + 4;
+
+	while (*p)
+		p += strlen(p) + 1;
+	return (int)(p + 1 - (const char *)rt_env_img);
+}
+
+/* How many of rt_env_derived the exported copy holds. */
+static int leaked(void)
+{
+	int n = 0;
+
+	for (const char *p = (const char *)rt_env_img + 4; *p; p += strlen(p) + 1)
+		for (size_t i = 0; i < ARRAY_SIZE(rt_env_derived); i++) {
+			size_t k = strlen(rt_env_derived[i]);
+
+			n += !strncmp(p, rt_env_derived[i], k) && p[k] == '=';
+		}
+	return n;
+}
+
+int main(void)
+{
+	int ret;
+
+ENTRIES
+	ret = rt_set_recipes();
+	printf("recipes=%d\n", ret);
+	ret = rt_env_export(128);
+	printf("preflight=%d preflight_used=%d leaked=%d\n", ret, used(), leaked());
+	printf("kept=%d\n", env_get("ver") && !strcmp(env_get("ver"), "U-Boot 2026.07+ (Sep 18 2026 - 21:18:14 +0000)"));
+	env_set("bootcmd", "run nand_boot2;");
+	env_set("altbootcmd", "run nand_boot;");
+	env_set("bootlimit", "4");
+	env_set("upgrade_available", "1");
+	env_set("bootcount", "0");
+	rt_put_stock_defaults();
+	ret = rt_env_export(0);
+	printf("ours=%d ours_used=%d\n", ret, used());
+	rt_stock_env();
+	ret = rt_env_export(0);
+	printf("bose=%d bose_used=%d bose_leaked=%d\n", ret, used(), leaked());
+	return 0;
+}
+"""
+
+
+class UsbRecoveryEnvFit(unittest.TestCase):
+    """The 8 KiB copy the way back writes for Bose's U-Boot fits a real SoundTouch 10's environment.
+
+    The owner's first stick run back to Bose (2026-12-02) stopped at soundtap.recovery=-27:
+    the stock environment with our recipes and the entries our U-Boot sets at every boot did not
+    fit the copy Bose's U-Boot reads. The probe runs the patch's own export over that
+    environment, rebuilt from a stock ST10's entries.
+    """
+
+    def run_probe(self, entries: dict[str, str]) -> dict[str, str]:
+        """Compile the export with the environment entries and return what it printed."""
+        functions = "\n".join([
+            "static u8 rt_env_img[RT_ENV_LEGACY];",
+            patch_block(PATCH, "static const char *const rt_env_derived[] = {"),
+            patch_function(PATCH, "static int rt_env_export(int margin)"),
+            patch_block(PATCH, "static const char *const rt_env_templates[] = {"),
+            patch_function(PATCH, "static int rt_set_recipes(void)"),
+            patch_block(PATCH, "static const char *const rt_stock_recipes[] = {"),
+            patch_block(PATCH, "static const char *const rt_stock_vars[] = {"),
+            patch_block(PATCH, "static const char *const rt_stock_defaults[] = {"),
+            patch_function(PATCH, "static void rt_env_set_all(const char *const *list, int count)"),
+            patch_function(PATCH, "static void rt_put_stock_defaults(void)"),
+            patch_function(PATCH, "static void rt_strip_markers(const char *key)"),
+            patch_function(PATCH, "static void rt_stock_env(void)"),
+        ])
+        sets = "\n".join(f'\tenv_set("{k}", "{v}");' for k, v in entries.items())
+        d = cc(ENV_FIT_PROBE.replace("FUNCTIONS", functions).replace("ENTRIES", sets))
+        try:
+            out = subprocess.run([f"{d}/probe"], check=True, capture_output=True, text=True).stdout
+        finally:
+            shutil.rmtree(d)
+        # The patch's own printf lines say what it did; the probe's are key=value, one word each.
+        return dict(kv.split("=", 1) for line in out.splitlines() if "=" in line.split(" ")[0]
+                    for kv in line.split(" "))
+
+    @staticmethod
+    def installed_st10() -> dict[str, str]:
+        """Return a SoundTouch 10 as SoundTap leaves it: Bose's entries, our recipes, a selection, markers."""
+        entries = {k: "x" * n for k, n in ST10_STOCK_ENV.items()}
+        entries.update({"variant": "rhino", "module_type": "sm2", "variant_raw": "3630", "bootdelay": "-2",
+                        "bootcmd": "run nand_boot;", "altbootcmd": "run nand_boot2;", "bootlimit": "4",
+                        "upgrade_available": "1", "bootcount": "1"})
+        # Bose's nand_args with the markers a SoundTap install adds, at Bose's length.
+        markers = " soundtap.nandroot=1 ubi.mtd=NAND.Persistent-Storage,2048"
+        entries["nand_args"] = "x" * (ST10_STOCK_ENV["nand_args"] - len("ubi.mtd=8,2048")) + "ubi.mtd=8,2048" + markers
+        # The recipes go in through rt_set_recipes, as on a board missing any of them.
+        entries.pop("nand_boot")
+        entries.pop("nand_boot2")
+        entries.update(DERIVED_ENV)
+        return entries
+
+    def test_the_st10_fits_with_the_margin(self) -> None:
+        """Preflight passes with room to spare, and the entries our U-Boot sets again stay in RAM only.
+
+        At least 256 bytes beyond the 128 kept for the selection stay free, so one or two entries
+        this probe does not know of do not refuse the stick again.
+        """
+        r = self.run_probe(self.installed_st10())
+        self.assertEqual(r["recipes"], "0")
+        self.assertEqual(r["preflight"], "0")
+        self.assertLessEqual(int(r["preflight_used"]) + 128 + 256, define("RT_ENV_LEGACY"), r)
+        self.assertEqual(r["leaked"], "0")
+        self.assertEqual(r["kept"], "1")
+        self.assertEqual(r["ours"], "0")
+        self.assertEqual(r["bose"], "0")
+        self.assertEqual(r["bose_leaked"], "0")
+        self.assertLess(int(r["bose_used"]), int(r["ours_used"]))
+
+    def test_the_list_is_the_runtimes(self) -> None:
+        """rt_env_derived and flash.derivedEnvKeys name the same entries."""
+        recipes = (ROOT / "app/internal/flash/recipes.go").read_text()
+        go = re.findall(r'"([^"]+)"', re.search(r"^func derivedEnvKeys\(\) \[\]string \{(.*?)^\}", recipes,
+                                                 re.MULTILINE | re.DOTALL).group(1))
+        c = c_strings(patch_block(PATCH, "static const char *const rt_env_derived[] = {").split("{", 1)[1])
+        self.assertEqual(c, go)
+        self.assertEqual(set(DERIVED_ENV), set(go))
 
 if __name__ == "__main__":
     unittest.main()

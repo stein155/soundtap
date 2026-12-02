@@ -13,8 +13,10 @@ func TestStickResultReadsTheCommandLine(t *testing.T) {
 		"root=ubi0:rootfs variant=binky soundtap.recovery=-19": "-19 (gesture seen, no USB stick found)",
 		"soundtap.recovery=0 ro":                               "0 (installed from the stick)",
 		"soundtap.recovery=-110":                               "-110 (gesture seen, error -110)",
-		"root=ubi0:rootfs variant=ginger":                      "no gesture seen",
-		"":                                                     "no gesture seen",
+		"soundtap.recovery=-27": "-27 (gesture seen, the environment for Bose's bootloader does not fit " +
+			"its 8 KiB; nothing written)",
+		"root=ubi0:rootfs variant=ginger": "no gesture seen",
+		"":                                "no gesture seen",
 	} {
 		if got := stickResult(cmdline); got != want {
 			t.Errorf("stickResult(%q) = %q, want %q", cmdline, got, want)
