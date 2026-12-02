@@ -114,7 +114,9 @@ note_bt_death() {
 SELECTED_SOURCE=${SELECTED_SOURCE:-/run/soundtap/selected-source}
 
 bt_selected() {
-	[ "$(cat "${SELECTED_SOURCE}" 2>/dev/null)" = BLUETOOTH ] # missing: soundtapd has not started
+	_selected=
+	read -r _selected 2>/dev/null <"${SELECTED_SOURCE}" # missing: soundtapd has not started
+	[ "${_selected}" = BLUETOOTH ]
 }
 
 # BT_ROUTED exists while bluealsa-aplay runs. When another source takes the amp, soundtapd
