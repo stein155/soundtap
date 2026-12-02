@@ -10,11 +10,16 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Added
+
+- `soundtap-recovery` (new `recovery/` component): `detect`, `backup` and `verify` for a SoundTouch in mask-ROM USB mode, on Linux and macOS. It reads which model the board is from the board itself, backs up the whole NAND with OOB and writes a manifest, and checks a backup against it. It writes nothing to the speaker. See [Backing up over USB](docs/owners/usb-backup.md).
+
 ### Changed
 
 - The firmware install error for an unfamiliar bootloader layout no longer says WLA, since every model is checked; the init-to-soundtapd audio flag is now `AUDIO_READY`, and soundtapd still understands the old `WLA_AUDIO_READY` from an alpha.13 or older image.
 - A reboot is now always a warm reset, as Bose's own firmware does; after a confirmed start it
   was a cold one.
+- The developer recovery tools moved from `tools/recovery/` to `recovery/`.
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
 - No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
   none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now

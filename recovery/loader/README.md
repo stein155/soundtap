@@ -4,7 +4,7 @@
 ROM and a RAM U-Boot (`u-boot.img`) to that SPL, both checked against SHA-256 digests, over RNDIS
 implemented in userspace with libusb 1.0. It writes no NAND itself.
 
-Two scripts drive it; neither is meant to be replaced by calling the loader by hand:
+`soundtap-recovery` and two scripts drive it; none is meant to be replaced by calling the loader by hand. [`../soundtap-recovery`](../soundtap-recovery) runs it for `detect` and `backup`; the scripts are:
 
 - [`../scripts/rom-usb-restore.py`](../scripts/rom-usb-restore.py) repairs a boot chain on any model: `--usb-spl`
   with the SPL and the RAM U-Boot it builds for the run, and `--watch-file soundtap-rom-usb` with

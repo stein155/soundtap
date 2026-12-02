@@ -1,0 +1,106 @@
+# Backing up a speaker over USB
+
+`soundtap-recovery` reads a SoundTouch's whole flash memory (NAND) over its micro-USB port and
+saves it to a folder on your computer. It works on a speaker that no longer starts, on one that
+never ran SoundTap, and on one with no SSH. It tells you which model it found, so a backup is
+never labelled with a guess.
+
+This is phase 1 of the tool: **detect**, **backup** and **verify**. It writes nothing to the
+speaker. Putting a backup back and installing SoundTap over USB come later, and only when they
+have been proven on a Wireless Link first. For the USB-stick route and going back to Bose, see
+[Installing SoundTap](install.md).
+
+> [!WARNING]
+> A backup holds the speaker's own Bose software and its settings. Keep it on your own computer.
+> Never post it, attach it to an issue or upload it anywhere.
+
+## What you need
+
+- A Linux or macOS computer with Python 3.11 or newer. A Raspberry Pi works.
+- The rescue bundle from the release: the `soundtap-recovery` folder with its images and the
+  `rom-usb-loader` program. It needs no Docker and no copy of the SoundTap source.
+- libusb 1.0 on the computer (`apt install libusb-1.0-0` on Debian and Ubuntu, `brew install libusb` on macOS).
+- A plain micro-USB data cable. **Not** an OTG adapter: the speaker has to be the device, the computer the host.
+- About 300 MB of free disk space for the backup, and a few minutes per power cycle: the whole
+  flash takes five rounds of switching the speaker on.
+
+The loader needs access to USB devices. Run the commands with `sudo`, or install the udev rule
+in `recovery/loader/70-soundtap-rom-usb.rules` once and log in again.
+
+## Getting the speaker into ROM USB mode
+
+Every speaker has a mask ROM in its processor that can take software over USB. It only does so
+at power-on, and how you get there depends on the model. `soundtap-recovery entry <model>`
+prints these steps again.
+
+| Model | How |
+| --- | --- |
+| **SoundTouch 10** | Plug the cable into the micro-B service port and into the computer, then power the speaker on. |
+| **Wireless Link** | Plug the cable into its USB port and into the computer, then power it on. |
+| **SoundTouch 300** | Plug the cable into the micro-USB port and into the computer, then power the bar on. Unplug the cable for a normal restart, or the bar stays in ROM USB mode. |
+| **SoundTouch 20** | The ST20 asks its flash first, so the BUSY pad has to be held. **This means opening the speaker and probing a test pad; it is not an everyday job.** See below. |
+
+### SoundTouch 20: the BUSY pad
+
+1. Open the speaker. Keep the flat cable J607 to the amplifier board connected: without it the Wi-Fi module gets no power.
+2. On the back of the Wi-Fi module (412568), behind the flash chip U402, there is a field of round test pads. Pad 9 is the BUSY line (R/B#).
+3. Set a multimeter to its 2000 µA range. Black lead on the shield frame, red lead on pad 9. The meter limits the current if the probe slips.
+4. Plug the cable into the computer, power the speaker on and keep the probe on pad 9 for about 3 seconds. After that nobody has to hold anything.
+5. Run the commands below with `--spl st20`.
+
+> [!WARNING]
+> **Never connect pad 4 to ground.** It is the flash chip's 1.8 V supply, and pad 9 is pulled up to it.
+
+The computer sees the speaker as `0451:6141` ("AM335x USB"). The tool waits for it.
+
+## The three commands
+
+```sh
+sudo ./soundtap-recovery detect
+sudo ./soundtap-recovery backup ~/soundtouch-backup
+./soundtap-recovery verify ~/soundtouch-backup
+```
+
+**detect** brings the speaker up far enough to ask it what it is, and prints the model:
+Wireless Link, SoundTouch 10, SoundTouch 20 or SoundTouch 300. It decides from the speaker's own
+board code, its boot straps and its manufacturing data, and stops if they disagree or if the
+board is one the tool does not know. It never takes your word for the model.
+
+**backup** reads every partition of the flash, including the spare bytes next to each page
+(the OOB area), in one session per power cycle. It tells you when to power-cycle the speaker. A
+piece that does not arrive whole is never kept: the tool compares a checksum the speaker
+computed with one it computes itself. If something goes wrong halfway, run the same command
+again and it carries on where it stopped. The folder holds:
+
+- `mtdN-<name>.oob`, one file per partition, in the form the repository's restore script reads;
+- `SHA256SUMS`, a checksum per file;
+- `manifest.json`: the model, the board, the bad blocks the flash reported, the tool version and
+  the SHA-256 of every partition.
+
+The ST10 needs no SSH for this, and an ST10 on Bose's own software can be backed up before
+anything is installed.
+
+**verify** checks a backup folder against its manifest without touching a speaker: sizes,
+checksums, the partition table and that the model fits the board. Run it before you rely on a
+backup, and again after you copy it somewhere.
+
+Add `--power-cycle CMD` to `detect` and `backup` if a smart plug or a USB hub switch can power
+the speaker: the tool runs `CMD off` and `CMD on` itself.
+
+## When it does not work
+
+| What you see | What to try |
+| --- | --- |
+| No `0451:6141` within 60 s | A plain data cable straight into the computer, not an OTG adapter or a charge-only cable. Plug it in before you power the speaker on. On the ST20, the BUSY pad has to be held. |
+| `0451:d022` is on the bus already | The speaker is still running a step of an earlier run. Switch it off and on again. |
+| No permission to open the USB device | Run with `sudo`, or install the udev rule once. |
+| Unknown board | The tool refuses boards it does not know: nothing was read. Tell us the board name it printed. |
+| The speaker did not get as far as telling who it is | On a speaker that might be an ST20, hold the BUSY pad and use `--spl st20`. Otherwise switch it off and try again. |
+| A piece failed its checksum | Run `backup` again with the same folder. A second fail points at the cable or the port. |
+
+## What it has been tried on
+
+Which models have run which commands, and when, is recorded under
+[Developer recovery tools](../hardware/install-records.md#developer-recovery-tools). A model
+that is not listed there as run has not been proven with this tool yet, however well the steps
+above are known to bring its ROM up.

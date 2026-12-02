@@ -64,6 +64,7 @@ nav:
       - owners/README.md
       - Overview: overview.md
       - Installing SoundTap: owners/install.md
+      - Backing up over USB: owners/usb-backup.md
       - FAQ: owners/faq.md
       - Compatibility: owners/compatibility.md
       - Runbook: runbook.md
@@ -80,6 +81,7 @@ nav:
       - State on the speaker: contributors/nv-state.md
       - Environment variables: contributors/environment.md
       - Reverse-engineering evidence: contributors/evidence.md
+      - Recovery tool: contributors/recovery-tool.md
       - Test map: contributors/testing/README.md
       - Install gate: contributors/testing/install-gate.md
   - Hardware:

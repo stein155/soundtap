@@ -5,6 +5,8 @@ SoundTouch, using it, and going back to Bose.
 
 - [Installing SoundTap](install.md): which speaker you have, the install, updating, the USB stick
   and going back to Bose.
+- [Backing up over USB](usb-backup.md): `soundtap-recovery` reads a speaker's whole flash through
+  its micro-USB port, on a speaker that does not start too.
 - [FAQ](faq.md): the project, the speakers, installing, everyday use and security.
 - [Compatibility](compatibility.md): which models and features work, with the evidence.
 - [Music Assistant](music-assistant.md): using SoundTap speakers from Music Assistant.

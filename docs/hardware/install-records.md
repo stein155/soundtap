@@ -389,6 +389,13 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
   BCO app removes SoundTap's normal LAN path. See [BCO recovery limits](st20/bco-recovery.md).
 - Every write, reset and power cycle follows the rules in [the contract](../../CONTRIBUTING.md#the-contract).
 
+### Backing up over ROM USB
+
+`recovery/soundtap-recovery` (`detect`, `backup`, `verify`; [owner page](../owners/usb-backup.md),
+[contributor note](../contributors/recovery-tool.md)) reads the whole NAND with OOB over ROM USB
+and writes `mtdN-<name>.oob` files with a manifest, the form the restore script below reads. It
+writes nothing to the board. No hardware run of it is recorded yet.
+
 ### Repairing the boot chain over ROM USB
 
 `recovery/scripts/rom-usb-restore.py` brings a board up from its mask ROM over USB and writes the

@@ -1,17 +1,39 @@
 # Recovery
 
-Developer recovery for a SoundTouch whose boot chain is damaged, and the NAND backup that must
-exist before any bootloader work. This is not owner recovery: owners use the USB stick
-([the contract, recovery invariant](../CONTRIBUTING.md#recovery-invariant)). Nothing here goes into
-the image or the STU.
+`soundtap-recovery` and the developer recovery tools for a SoundTouch whose boot chain is
+damaged, and for the NAND backup that must exist before any bootloader work. Owners use the USB
+stick for their own recovery
+([the contract, recovery invariant](../CONTRIBUTING.md#recovery-invariant)); nothing here goes
+into the image or the STU.
+
+## soundtap-recovery
+
+One tool for Linux (the Pi included) and macOS: plain Python 3.11, libusb for the loader, no
+Docker, no checkout when run from a release bundle.
+
+```sh
+recovery/soundtap-recovery detect                 # boot the RAM U-Boot, read the model from the board
+recovery/soundtap-recovery backup  DIR            # the whole NAND with OOB, manifest and sums
+recovery/soundtap-recovery verify  DIR            # check a backup against its manifest
+recovery/soundtap-recovery entry   [model]        # how to get a model into ROM USB mode
+```
+
+Phase 1 is these commands; they write no NAND. The owner page is
+[Backing up over USB](../docs/owners/usb-backup.md), the design is in the
+[contributor note](../docs/contributors/recovery-tool.md). A bundle of RAM images comes from
+`scripts/build-bundle.sh`.
+
+## Layout
 
 | Path | Reads or writes | What it is |
 | --- | --- | --- |
+| `soundtap-recovery`, `soundtap_recovery/` | reads | The commands (Python). |
+| `loader/` | neither | The C/libusb ROM-USB loader the commands and scripts drive ([README](loader/README.md)). |
+| `scripts/build-bundle.sh` | reads | Builds the bundle of RAM SPLs and RAM U-Boots (Docker; on the build host). |
 | `scripts/nand-backup-ssh.sh` | reads | A full NAND backup including OOB over root SSH (alpha image). |
 | `scripts/rom-usb-restore.py` | writes | Repairs the boot chain over mask-ROM USB, for `--model st10\|st20\|wla\|st300`; `--dry-run` first. |
 | `scripts/rom-usb-read.sh` | reads | Reads one NAND range back over ROM USB (WLA; the ST10 unproven), to check a restore. |
-| `loader/` | neither | The C/libusb ROM-USB loader the scripts drive ([README](loader/README.md)). |
-| `tests/` | | Tests of the scripts. |
+| `tests/` | | Tests of all of it (`make test-python`). |
 
 What each model has proven is in
 [Developer recovery tools](../docs/hardware/install-records.md#developer-recovery-tools).
