@@ -1648,8 +1648,11 @@ watch_netconsole(struct hotplug_session *session, uint64_t deadline,
 				if (line[i] == '\r' || line[i] == '\n')
 					line[i] = ' ';
 			log_line("uboot: %s", line);
-			if (marker != NULL && strstr(line, marker) != NULL)
+			/* The marker ends the watch; nothing after it is waited for. */
+			if (marker != NULL && strstr(line, marker) != NULL) {
 				found = true;
+				break;
+			}
 		}
 	}
 	rndis_write_timeout_ms = USB_BULK_TIMEOUT_MS;

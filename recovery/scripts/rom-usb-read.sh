@@ -69,7 +69,7 @@ lsusb | grep -q "0451:6141" || { echo "board did not come back on bus" >&2; exit
 timeout 900 docker run --rm --privileged -v /dev/bus/usb:/dev/bus/usb -v "${REPO}:/repo" \
   -v "${ART}:/art:ro" -v "${OUT}:/dump" -w /repo/recovery/loader soundtap-rom-usb-loader:bookworm \
   ./rom-usb-loader --usb-spl --mlo-sha256 "${MLO_SHA}" --uboot-sha256 "${UBOOT_SHA}" \
-  /art/MLO /art/u-boot.img --watch 900 --upload-dir /dump >"${OUT}/loader.log" 2>&1
+  /art/MLO /art/u-boot.img --watch 900 --watch-marker DP-end --upload-dir /dump >"${OUT}/loader.log" 2>&1
 test -f "${FILE}" && test ! -L "${FILE}" || { echo "dump file missing: ${FILE}" >&2; exit 1; }
 SIZE=$(wc -c <"${FILE}")
 test "$((SIZE))" = "${LEN_DEC}" || { echo "dump length mismatch" >&2; exit 1; }

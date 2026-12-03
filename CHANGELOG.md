@@ -50,6 +50,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - The Wireless Link, SoundTouch 10 and SoundTouch 300 now use Bose’s DDR timings for their chip package. The SoundTouch 20 keeps its stock ratios.
 - During ROM-USB recovery, the RAM bootloader now power-cycles the USB0 PHY before reconnecting to the host.
 - The USB recovery loader now looks for the board's second-stage USB device once a second instead of waiting for a hotplug event, which never reaches its container; recovery no longer depends on the device still being on the bus when that stage starts.
+- `rom-usb-read.sh` stops once the board reports the end of its dump, instead of keeping the loader open for the full 15 minutes on every read: the loader ends a netconsole watch at its marker.
 
 ## [app-v0.1.0-alpha.14] - 2026-12-03
 

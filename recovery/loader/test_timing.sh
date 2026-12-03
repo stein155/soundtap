@@ -17,4 +17,7 @@ grep -A 8 -F 'wait_for_stage_disconnect(struct rndis_device *rndis)' "${source}"
 grep -Fq 'device_wait_ms = SPL_HANDOFF_WAIT_MS;' "${source}"
 # Stage 2 polls: hotplug arrivals do not reach the loader's container.
 grep -Fq 'found = session_attach_present(&spl, 2, &physical_path,' "${source}"
+# A netconsole watch ends at its marker, not at the --watch deadline.
+grep -A 3 -F 'if (marker != NULL && strstr(line, marker) != NULL) {' "${source}" |
+    grep -Fq 'break;'
 printf '%s\n' 'loader SPL handoff timing test passed'

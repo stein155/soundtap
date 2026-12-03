@@ -94,6 +94,8 @@ test "$(cat "$1/out")" = "$data"
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((t / "parent/dump/mtd7").is_file())
         self.assertEqual((t / "power.log").read_text(), "off\non\n")
+        # The loader stops at the board's end marker, not after the whole --watch.
+        self.assertIn("--watch 900 --watch-marker DP-end --upload-dir", dump.read_text())
         r = self.run_sh([str(dump), "mtd7", "0x780000", "0x3", str(t / "parent/dump-bad")],
                         BAD_CRC="1", **env)
         self.assertNotEqual(r.returncode, 0, "wrong board CRC accepted")
