@@ -1394,9 +1394,9 @@ func TestFollowRefusesTheRoomName(t *testing.T) {
 		}
 	}
 
-	state.DeviceID = "7C38664AB8BB"
+	state.DeviceID = "020000000001"
 
-	for _, host := range []string{"7C38664AB8BB", "soundtap-7c38664ab8bb"} {
+	for _, host := range []string{"020000000001", "soundtap-020000000001"} {
 		if code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
 			t.Errorf("follow %q returned %d, want 400", host, code)
 		}
