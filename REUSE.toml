@@ -67,6 +67,7 @@ path = [
   "os/container/Dockerfile.builder",
   # Hardware evidence, kept as captured.
   "os/tests/fixtures/**",
+  "os/tests/boot/testdata/**",
   # Each Core release's hardware reports and evidence, kept as tested (RELEASING.md).
   "releases/**",
 ]
