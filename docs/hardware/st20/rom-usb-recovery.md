@@ -3,12 +3,11 @@
 Source identity and missing provenance are listed in the
 [RE source register](../../../os/stock/PROVENANCE.md#reverse-engineering-source-register).
 
-Recorded on 2026-09-27: the procedure brought back an ST20 whose mtd0 held an SPL that hung.
-The rescue-chain history and boot-guard sections below describe that historical experiment, including
-stock copies and offsets that the current install no longer preserves. They are not a current
-restore recipe. Current boot/rollback is in [ADR 0009](../../decisions/0009-mainline-linux-own-bootloaders.md);
-permission and a verified board-specific restore plan remain mandatory under
-[the contract](../../../CONTRIBUTING.md#the-contract).
+The ST20's mask ROM goes to USB only when the NAND busy pad is held, so this is the way back from a boot chain that
+hangs. It is a bench procedure, not an owner's one: the owner-facing recovery is the USB stick
+([ADR 0130](../../decisions/0130-usb-stick-recovery.md)). Current boot and rollback are in
+[ADR 0009](../../decisions/0009-mainline-linux-own-bootloaders.md); permission and a verified board-specific
+restore plan remain mandatory under [the contract](../../../CONTRIBUTING.md#the-contract).
 
 ## Why the ST20 needs it
 
@@ -42,79 +41,20 @@ erase and write with its flash range and touches nothing. The full description i
 
 Unproven on the ST20: this loader (`recovery/loader`) serving the RAM SPL to the
 ST20's ROM, and the script writing NAND. The RAM SPL lacks the product SPL's clock setup
-(`spl_clocks` in `uboot-2026.07-spl-board.patch`) and does not drive microbsel (gpio3_7) high
-as the ST20's own USB-asking SPL did: if its USB timeouts run some hundred times too long, as
-the 2026-09-27 run below saw on the ST20's ROM path, the timer2 clock select is the first thing
-to add to it, and if the host never sees its gadget, the microbsel line. The 2026-09-27 rescue below used dnsmasq instead, and relied
-on stock copies the current chain no longer has.
-
-## The 2026-09-27 rescue chain (history)
-
-A dnsmasq in Docker on 198.51.100.0/24 told the stages apart by vendor class: the ROM got
-`u-boot-spl.bin` (the raw ST20 SPL), the SPL got `u-boot.img`, and that U-Boot fetched a
-script, which only read: it checked that mtd2 still held the stock SPL and reported what
-blocks 0 and 1 held. Command scripts fetched after it erased blocks 0 and 1, verified both
-read back as FF, and reset; the ROM then booted the untouched stock SPL out of mtd2. Progress
-came back as TFTP requests for `mark-*` names. Those scripts relied on a local copy of the
-stock SPL and were removed; the tool above replaces them.
-
-### Host traps of that setup
-
-- NetworkManager will fight over every new `usbN` (each stage is a new gadget). It needs an unmanaged rule, such as `unmanaged-devices=mac:de:ad:be:ef:00:00;driver:rndis_host;driver:cdc_ether`, for as long as the rescue runs. Remove the rule afterwards.
-- A /30 range runs out of addresses because the ROM, the SPL and U-Boot each want a lease. Use /24.
+(`spl_clocks` in `uboot-2026.07-spl-board.patch`) and does not drive microbsel (gpio3_7) high. If its USB
+timeouts run some hundred times too long, the timer2 clock select is the first thing to add to it, and if
+the host never sees its gadget, the microbsel line.
 
 ## WP#: why the first erase changed nothing
 
-The SCM module (ST20) routes NAND WP# to `gpmc_wpn`. The SM2 modules (ST10, WLA) use that pad for Wi-Fi. SoundTap's NAND pin mux left the pad alone, so WP# stayed low, and every erase and write "succeeded" while doing nothing. The rescue fixes this at runtime with `mw.l 0x44e10874 0x20`, which is the stock mux value. The permanent fixes are:
+The SCM module (ST20) routes NAND WP# to `gpmc_wpn`. The SM2 modules (ST10, WLA) use that pad for Wi-Fi. SoundTap's NAND pin mux left the pad alone, so WP# stayed low, and every erase and write "succeeded" while doing nothing. The stock mux value is `0x20` at `0x44e10874`. The fixes are:
 
 - U-Boot: `os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch`, applied when the environment says `module_type=scm`.
 - Kernel: `nand_wp_pins` in `am335x-soundtap-st20.dts`.
 
-## Testing an SPL before it goes near mtd0
-
-A ROM-like test script (`spl-romlike-test.sh`, removed since) got stock U-Boot to load an SPL into SRAM, and before the jump it switched off what a NAND-first ROM leaves off. Both runs below were done on 2026-09-27.
-
-- **The SPL that bricked the speaker:** it hung, and the Pi saw no USB at all, which is exactly the brick. So the test reproduces the ROM-entry state.
-- **The fixed SPL:**
-  - Its RNDIS gadget enumerated at once, and gave up 3 s later because nobody answered. The ROM-USB run with the old SPL took 45 s.
-  - It then read NAND. mtd4+0x100000 was empty, so it fell back to stock U-Boot at mtd4+0x80000, and stock booted.
-
-That covers USB first, the fallback to NAND, the check on each copy and the stock fallback, all from the ROM state. It does not prove SoundTap's U-Boot as primary copy: that needs a write to mtd4.
-
-2026-09-27, with SoundTap's U-Boot written to mtd4+0x100000: the stock SPL in mtd2 reads only +0x80000, so that write is inert for the stock boot. The same ROM-like test then ran the whole chain in one go:
-
-1. The SPL gadget came up for 8 s and nobody answered.
-2. The SPL loaded SoundTap's U-Boot from NAND.
-3. SoundTap's U-Boot showed its d022 gadget.
-4. SoundTap came up, with 6.12.0 and `soundtap.bootloader=u-boot-2026.07` on the kernel command line.
-
-A reboot returned the speaker to stock. What remains is SoundTap's SPL in mtd0.
-
-## Boot guard: a hang before Linux ends in stock, on its own
-
-The dead boots (1.5 W, no USB) came from the SPL calling `watchdog_disable()`: with mtd0 holding SoundTap's SPL, any hang after that point was permanent. The SPL now leaves WDT1 running for 120 s (nominal: WDT1 runs from the RC32K oscillator, and in practice it fired after about 100 s). SoundTap's U-Boot leaves it alone, and the kernel takes it over with `omap_wdt.early_enable=1`. U-Boot used to take it over with `WATCHDOG_AUTOSTART`, but then it serviced the watchdog from every polling loop. On 2026-09-27 its gadget never enumerated, and the speaker sat silent for over six minutes with no reset. The rescue script stops the watchdog itself, because its command loop never ends.
-
-RTC SCRATCH2 (0x44e3e068) counts the attempts as `0x57200000 | tries`. A warm or watchdog reset leaves it alone; Linux's pm33xx owns SCRATCH0 and 1. SoundTap's U-Boot leaves the count standing through Linux, and soundtapd clears it after a minute (`ST20ConfirmBoot`); a deliberate `/api/reboot` clears it first. Past two attempts the SPL skips USB and SoundTap's primary copy, stops the watchdog and loads the copy at mtd4+0x80000. Until 2026-09-30 that was Bose's U-Boot, and stock Linux then rewrote mtd0 from mtd2. Since the installer puts SoundTap's U-Boot there too, it is SoundTap's second copy: it still offers the USB rescue, then boots the other slot once more, now without the watchdog until the kernel starts it (`omap_wdt.early_enable=1`). A hang before that point needs a power cycle.
-
-ROM-like harness runs on 2026-09-27:
-
-| Test | Setup | Result |
-|---|---|---|
-| A2 normal | scratch2 cleared | SPL gadget, then stock copy with the watchdog stopped; scratch2 = 0x57200001 |
-| B forced fallback | scratch2 = 0x57200002 before `go` | no SPL gadget, stock in 43 s; scratch2 = 0x57200003 |
-| C watchdog fire | SPL fetched a `b .` image as u-boot.img over USB TFTP | reset about 100 s after the SPL gadget, then stock; scratch2 = 0x57200001 |
-
-Harness trap: stock U-Boot leaves the RTC module unclocked, so a `mw.l` to 0x44e3e0xx in the one-shot aborts before `go`. Write `mw.l 44e00804 2; mw.l 44e00800 2` first. The one-shot restores `bootcmd` before that point, so the cost is one power cycle.
-
-Stock also erases mtd4+0x100000 on its own, so whatever is put there does not survive a stock boot.
-
-The runs above all fell back to stock before SoundTap's U-Boot started, which is why they passed. In the real ROM chain, nine resets in a row never fell back. The cause was U-Boot's own `BOOTCOUNT_AM33XX`, which keeps its count in the same SCRATCH2. It wrote `0xb0010001`, stored byte-swapped and read back as `0x010001b0` by a U-Boot script on 2026-09-27. It did this at every start, so the SPL never saw its magic and counted from 1 again. The chain U-Boot is now built with `BOOTCOUNT_LIMIT` off.
-
-Harness trap: `mark-*` TFTP requests are sometimes lost; a request times out and dnsmasq never logs it. Send each mark two or three times. To read a register, copy it to DDR with `cp.l` and test one byte at a time with `itest.b ... == 0xNN`.
-
 ## The BCO needs clkout1
 
-The BCO's reference clock is clkout1, on pad `xdma_event_intr0` (0x9b0) in mode 3. Stock U-Boot muxes it; the pad resets to GPIO. From the ROM chain, no stage muxed it, so the BCO never enumerated and there was no LAN. Measured in the harness on 2026-09-27:
+The BCO's reference clock is clkout1, on pad `xdma_event_intr0` (0x9b0) in mode 3. Stock U-Boot muxes it; the pad resets to GPIO. A boot that reached Linux without any stage muxing it left the BCO unenumerated and the speaker without a LAN. Measured on 2026-09-27:
 
 | Pad 0x9b0 before the kernel | Result |
 |---|---|
@@ -123,14 +63,6 @@ The BCO's reference clock is clkout1, on pad `xdma_event_intr0` (0x9b0) in mode 
 | the same, followed by a BCO power cycle | LAN in 6 s |
 
 So the clock may arrive late, and no power cycle is needed. `power_control_pins` in `am335x-soundtap-st20.dts` now muxes the pad.
-
-## Why no gadget showed on a cold boot from mtd0
-
-PER CLKDCOLDO (CM_CLKDCOLDO_DPLL_PER, 0x44e0047c) carries the 960 MHz USB PHY clock. It resets gated. The ROM opens it only for its own USB boot; stock U-Boot sets 0x300. SoundTap's SPL leaves the PLLs to the ROM, so from NAND it ran with the PHY unclocked. The SPL and U-Boot gadgets never enumerated, and only Linux, which opens the gate itself, showed up. The harness had inherited stock's 0x300 and so missed it.
-
-- Reproduced: that SPL with `mw.l 44e0047c 0` before `go` showed no SPL gadget.
-- Fixed: `st20_spl_clocks()` writes 0x300, and the harness now gates CLKDCOLDO by default.
-- Proven 2026-09-27: that SPL, with CLKDCOLDO gated, after a cold power cycle. The SPL gadget came up, the SPL fetched `u-boot.img` over USB TFTP, SoundTap's U-Boot showed its d022 gadget, SoundTap 6.12 booted, and scratch2 read 0 afterwards. A reboot returned the speaker to stock.
 
 ## A/B slots under SoundTap's chain
 

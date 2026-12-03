@@ -172,10 +172,10 @@ chain nobody trusts. How to run it per model is in
 
 Alternatives that lost: keeping the Bose kernel (a dead end, and the package would carry Bose's
 files); keeping stock bootloaders as a fallback (more code paths to test); a separate ST20 chain
-with fixes ported to it (the drift between models this replaces); an ST20 SPL of its own that asks
-the micro-B port for U-Boot first (its USB ether stack does not fit the WLA ROM limit, so it stays a
-second binary); one ROM-USB build per write range (a power cycle, and on the ST20 a busy-pad hold,
-per range); a generic RAM U-Boot that sources any script (the crc32 compiled in keeps the one build that writes NAND bound to exactly one blob).
+with fixes ported to it (the drift between models this replaces); an ST20 SPL of its own that asked
+the micro-B port for U-Boot first (it shipped until 0.1.0-alpha.14; its USB ether stack does not fit
+the WLA ROM limit, so it was a second binary, and only the ROM-USB tool answered its ask); one
+ROM-USB build per write range (a power cycle, and on the ST20 a busy-pad hold, per range); a generic RAM U-Boot that sources any script (the crc32 compiled in keeps the one build that writes NAND bound to exactly one blob).
 
 ## Consequences
 
