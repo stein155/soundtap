@@ -36,12 +36,16 @@ SPL copies and the shared U-Boot into both halves of `NAND.U-Boot`, in the insta
 (spare first, first copy last), and can put back partitions from this board's own
 `nand-backup-ssh.sh` backup. Hold the pad as above when the tool says to power on. The ROM
 gets the RAM SPL of the U-Boot build the tool makes for that run, as on the other models; it
-picks the ST20's DDR settings by chip package and asks USB for that RAM U-Boot. Start with `--dry-run`: it prints every
+sets up DDR as the NAND SPL does and asks USB for that RAM U-Boot. Start with `--dry-run`: it prints every
 erase and write with its flash range and touches nothing. The full description is in
 [Developer recovery tools](../install-records.md#developer-recovery-tools).
 
 Unproven on the ST20: this loader (`recovery/loader`) serving the RAM SPL to the
-ST20's ROM, and the script writing NAND. The 2026-09-27 rescue below used dnsmasq instead, and relied
+ST20's ROM, and the script writing NAND. The RAM SPL lacks the product SPL's clock setup
+(`spl_clocks` in `uboot-2026.07-spl-board.patch`) and does not drive microbsel (gpio3_7) high
+as the ST20's own USB-asking SPL did: if its USB timeouts run some hundred times too long, as
+the 2026-09-27 run below saw on the ST20's ROM path, the timer2 clock select is the first thing
+to add to it, and if the host never sees its gadget, the microbsel line. The 2026-09-27 rescue below used dnsmasq instead, and relied
 on stock copies the current chain no longer has.
 
 ## The 2026-09-27 rescue chain (history)
