@@ -34,6 +34,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- The install script (`install.sh`) follows Bose's own install status instead of waiting blind: it shows "downloading 34%" or "installing" as the speaker reports it, says the speaker is restarting into SoundTap once Bose's software is gone, and when the speaker stays idle it says the install did not start, asks once more and then stops with what to do. When Bose's software refuses the start, the script now says the HTTP status and what it answered. The first-install feeds name SoundTap Core 0.1.0-alpha.15 instead of alpha.6.
 - A phone streaming over Bluetooth can no longer set the speaker to its own volume for the first
   moments of a stream. For the first two seconds of a connection the phone's volume does not move the
   speaker above its level from before the connection, the speaker's level is written to the phone

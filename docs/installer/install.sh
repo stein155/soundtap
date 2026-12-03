@@ -94,7 +94,59 @@ feed_for() {
 }
 
 # is_soundtap <address>: the address answers with a SoundTap version.
-is_soundtap() { curl -s -m 4 "http://$1/api/version" 2>/dev/null | grep -q '"api"'; }
+# (Tests point SOUNDTAP_WEB_PORT and SOUNDTAP_STOCK_PORT at a fake speaker on this computer.)
+is_soundtap() { curl -s -m 4 "http://$1${SOUNDTAP_WEB_PORT:+:${SOUNDTAP_WEB_PORT}}/api/version" 2>/dev/null | grep -q '"api"'; }
+
+# stock <ip> <path>: the address of Bose's own web API on the speaker.
+stock() { printf 'http://%s:%s%s' "$1" "${SOUNDTAP_STOCK_PORT:-8090}" "$2"; }
+
+# start_install <ip> <feed>: asks Bose's software on the speaker to install from the feed. Sets
+# start_ok to 1 when it answered with a 2xx status and no error, and start_why to what it
+# said otherwise: the HTTP status and the start of the body, or why there was no answer.
+start_install() {
+	start_ok='' start_why=''
+	_resp=$(curl -s -m 15 -w '\n%{http_code}' -X POST -H 'Content-Type: text/plain' \
+		--data "<swUpdateStart indexUrl=\"$2\"/>" "$(stock "$1" /swUpdateStart)" 2>/dev/null)
+	_rc=$?
+	_code=$(printf '%s\n' "${_resp}" | tail -n 1)
+	_body=$(printf '%s\n' "${_resp}" | sed '$d' | tr -d '\r\n' | cut -c1-300)
+	case "${_rc}:${_code}" in
+	0:2??)
+		case "${_body}" in
+		*'<error'*) start_why="HTTP ${_code}, but it says: ${_body}" ;;
+		*) start_ok=1 ;;
+		esac
+		;;
+	28:*) start_why="no answer within 15 seconds" ;;
+	0:*) start_why="HTTP ${_code}${_body:+: ${_body}}" ;;
+	*) start_why="the connection failed (curl error ${_rc})" ;;
+	esac
+}
+
+# swu_state <reply>: Bose's state of the update in a swUpdateQuery reply, in lower case, or
+# nothing when the reply names none. The reply names it IDLE, DOWNLOADING, AUTHENTICATING,
+# INSTALLING, COMPLETED or CHECKING (BoseApp's swUpdateQueryResponse.StateValue).
+swu_state() {
+	printf '%s' "$1" | grep -oEi 'idle|downloading|authenticating|installing|completed|checking' | head -n 1 | tr 'A-Z' 'a-z'
+}
+
+# swu_percent <reply>: percentComplete of a swUpdateQuery reply, 0 when it has none.
+swu_percent() {
+	_p=$(printf '%s' "$1" | sed -n 's/.*percentComplete[^0-9<]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
+	printf '%s\n' "${_p:-0}"
+}
+
+# swu_line <state> <percent>: what to tell the owner.
+swu_line() {
+	case "$1" in
+	downloading) printf 'downloading %s%%' "$2" ;;
+	installing) printf 'installing %s%%' "$2" ;;
+	authenticating) printf 'checking the package' ;;
+	checking) printf 'checking the update feed' ;;
+	completed) printf 'install finished, restarting' ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
 
 # find_moved <deviceID> <networks>: the address of the speaker with that deviceID on any of
 # the networks, scanned as at the start. A SoundTouch 20 often comes back from the install
@@ -114,6 +166,119 @@ find_moved() {
 		[ -s "${_f}" ] && grep -Eiq "\"deviceId\": *\"$1\"" "${_f}" && { printf '%s\n' "${_f##*/}"; break; }
 	done
 	rm -rf "${_dir}"
+}
+
+
+# follow_install <ips>: follows each speaker through Bose's own status, :8090/swUpdateQuery,
+# until it runs SoundTap (printed done) or Bose's software shows the install did not start.
+# Needs tmp (the scratch folder, with id.<ip> and list), nets and WAIT_MINUTES. Sets
+# failed to the speakers that did not get SoundTap, and returns 1 for them.
+follow_install() {
+	_tick=${SOUNDTAP_TICK:-5}
+	# A speaker that has not left idle by then did not start: 30 seconds after a start that was
+	# not confirmed, 60 after one that was.
+	_grace_unconfirmed=${SOUNDTAP_GRACE_UNCONFIRMED:-30} _grace=${SOUNDTAP_GRACE:-60}
+	start=$(date +%s)
+	end=$((start + WAIT_MINUTES * 60))
+	scanned=${start}
+	left=$1 failed=''
+	for _ip in $1; do
+		: >"${tmp}/idle.${_ip}"
+		rm -f "${tmp}/shown.${_ip}" "${tmp}/active.${_ip}" "${tmp}/gone.${_ip}" "${tmp}/retried.${_ip}"
+	done
+	while [ -n "${left}" ] && [ "$(date +%s || true)" -lt "${end}" ]; do
+		sleep "${_tick}"
+		now=$(date +%s)
+		# Once a minute after the first two, look on the whole network for speakers that are not
+		# back at their old address.
+		rescan=''
+		[ $((now - start)) -lt 120 ] || [ $((now - scanned)) -lt 60 ] || { rescan=1; scanned=${now}; }
+		still=''
+		for ip in ${left}; do
+			id=$(cat "${tmp}/id.${ip}" 2>/dev/null || true)
+			at=''
+			if is_soundtap "${ip}"; then
+				at=${ip}
+			elif [ -n "${rescan}" ] && [ -n "${id}" ]; then
+				at=$(find_moved "${id}" "${nets}")
+			fi
+			if [ -n "${at}" ]; then
+				[ "${at}" = "${ip}" ] || say "${ip}: the speaker came back at a new address, ${at}."
+				say "${at}: done, it runs SoundTap. Opening http://${at}/ to set it up."
+				open_page "http://${at}${SOUNDTAP_WEB_PORT:+:${SOUNDTAP_WEB_PORT}}/"
+				continue
+			fi
+			reply=$(curl -s -m 4 "$(stock "${ip}" /swUpdateQuery)" 2>/dev/null | tr -d '\r\n' || true)
+			st=$(swu_state "${reply}")
+			if [ -z "${st}" ]; then
+				# Bose's software is gone: the speaker restarts into SoundTap (or lost power).
+				[ -e "${tmp}/gone.${ip}" ] || say "${ip}: Bose's software stopped answering; the speaker is restarting into SoundTap. Waiting for it…"
+				: >"${tmp}/gone.${ip}"
+				still="${still} ${ip}"
+				continue
+			fi
+			rm -f "${tmp}/gone.${ip}"
+			pct=$(swu_percent "${reply}")
+			line=$(swu_line "${st}" "${pct}")
+			if [ "${st}" != idle ] || [ "${pct}" -gt 0 ]; then
+				: >"${tmp}/active.${ip}"
+				: >"${tmp}/idle.${ip}"
+				[ "$(cat "${tmp}/shown.${ip}" 2>/dev/null || true)" = "${line}" ] || say "${ip}: ${line}"
+				printf '%s' "${line}" >"${tmp}/shown.${ip}"
+				still="${still} ${ip}"
+				continue
+			fi
+			# Idle at 0 %. Before any progress it has not started; after progress it stopped.
+			since=$(cat "${tmp}/idle.${ip}" 2>/dev/null || true)
+			[ -n "${since}" ] || { since=${now}; printf '%s' "${now}" >"${tmp}/idle.${ip}"; }
+			if [ -e "${tmp}/active.${ip}" ]; then
+				wait_s=${_grace_unconfirmed}
+			elif [ -e "${tmp}/confirmed.${ip}" ]; then
+				wait_s=${_grace}
+			else
+				wait_s=${_grace_unconfirmed}
+			fi
+			if [ $((now - since)) -lt "${wait_s}" ]; then
+				[ "$(cat "${tmp}/shown.${ip}" 2>/dev/null || true)" = waiting ] || say "${ip}: Bose's software is idle; waiting for the install to start…"
+				printf '%s' waiting >"${tmp}/shown.${ip}"
+				still="${still} ${ip}"
+				continue
+			fi
+			if [ -e "${tmp}/active.${ip}" ]; then
+				say "${ip}: Bose's software went back to idle: the install stopped. Its last answer: ${reply:-none}"
+				say "    Nothing was changed on the speaker if it still plays as before. Power it off and on, then run this again."
+				failed="${failed} ${ip}"
+			elif [ ! -e "${tmp}/retried.${ip}" ]; then
+				say "${ip}: the install did not start (Bose's software stays idle at 0%). Asking again…"
+				: >"${tmp}/retried.${ip}"
+				rm -f "${tmp}/confirmed.${ip}"
+				start_install "${ip}" "$(feed_for "${ip}" "${tmp}/list")"
+				if [ -n "${start_ok}" ]; then
+					: >"${tmp}/confirmed.${ip}"
+					say "${ip}: install request sent again."
+				else
+					say "${ip}: the request was not confirmed again: ${start_why}"
+				fi
+				printf '%s' "${now}" >"${tmp}/idle.${ip}"
+				rm -f "${tmp}/shown.${ip}"
+				still="${still} ${ip}"
+			else
+				say "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
+				say "    Its last answer: ${reply}"
+				say "    Nothing was changed on the speaker. Power it off and on (unplug it for 10 seconds), wait until it"
+				say "    is ready, and run this again. If it still does not start, see 'When something goes wrong' in the install guide."
+				failed="${failed} ${ip}"
+			fi
+		done
+		left=${still}
+	done
+	for ip in ${left}; do
+		say "${ip}: SoundTap not confirmed after ${WAIT_MINUTES} minutes. Keep it powered and look for it later:"
+		say "    at http://${ip}/, under its name in your router's list of devices (its address may have"
+		say "    changed), or at http://soundtap.local. Or see 'When something goes wrong' in the install guide."
+		failed="${failed} ${ip}"
+	done
+	[ -z "${failed}" ]
 }
 
 # Tests load the functions above without running the installer.
@@ -215,11 +380,13 @@ case "${reply}" in [yYjJ]*) ;; *) say "Stopped; nothing was changed."; exit 1 ;;
 
 for ip in ${picked}; do
 	feed=$(feed_for "${ip}" "${tmp}/list")
-	if curl -sf -m 15 -o /dev/null -X POST -H 'Content-Type: text/plain' \
-		--data "<swUpdateStart indexUrl=\"${feed}\"/>" "http://${ip}:8090/swUpdateStart"; then
-		say "${ip}: install started."
+	start_install "${ip}" "${feed}"
+	if [ -n "${start_ok}" ]; then
+		: >"${tmp}/confirmed.${ip}"
+		say "${ip}: install request sent."
 	else
-		say "${ip}: the request was not confirmed; it may still have arrived."
+		say "${ip}: the install request was not confirmed: ${start_why}"
+		say "    It may still have arrived; watching Bose's own status to see."
 	fi
 done
 
@@ -232,44 +399,7 @@ done
 [ -z "${st20}" ] || WAIT_MINUTES=${WAIT_MINUTES_ST20}
 
 say ""
-say "Installing. Leave the speakers alone and keep them plugged in; this takes about five minutes."
+say "Following the install through the speaker's own status. Leave the speakers alone and keep them"
+say "plugged in; once it starts, this takes about five minutes."
 [ -z "${st20}" ] || say "A SoundTouch 20 takes longer, and often comes back at another address: this waits up to ${WAIT_MINUTES} minutes."
-start=$(date +%s)
-end=$((start + WAIT_MINUTES * 60))
-shown=0
-scanned=${start}
-left=${picked}
-while [ -n "${left}" ] && [ "$(date +%s || true)" -lt "${end}" ]; do
-	sleep 10
-	# Once a minute after the first two, look on the whole network for speakers that are not
-	# back at their old address.
-	now=$(date +%s)
-	rescan=''
-	[ $((now - start)) -lt 120 ] || [ $((now - scanned)) -lt 60 ] || { rescan=1; scanned=${now}; }
-	still=''
-	for ip in ${left}; do
-		id=$(cat "${tmp}/id.${ip}" 2>/dev/null || true)
-		at=''
-		if is_soundtap "${ip}"; then
-			at=${ip}
-		elif [ -n "${rescan}" ] && [ -n "${id}" ]; then
-			at=$(find_moved "${id}" "${nets}")
-		fi
-		if [ -n "${at}" ]; then
-			[ "${at}" = "${ip}" ] || say "${ip}: the speaker came back at a new address, ${at}."
-			say "${at}: done, it runs SoundTap. Opening http://${at}/ to set it up."
-			open_page "http://${at}/"
-		else
-			still="${still} ${ip}"
-		fi
-	done
-	left=${still}
-	m=$((($(date +%s) - start) / 60))
-	[ -z "${left}" ] || [ "${m}" -le "${shown}" ] || { shown=${m}; say "  still installing… ${m} min"; }
-done
-for ip in ${left}; do
-	say "${ip}: SoundTap not confirmed after ${WAIT_MINUTES} minutes. Keep it powered and look for it later:"
-	say "    at http://${ip}/, under its name in your router's list of devices (its address may have"
-	say "    changed), or at http://soundtap.local. Or see 'When something goes wrong' in the install guide."
-done
-[ -z "${left}" ]
+follow_install "${picked}"

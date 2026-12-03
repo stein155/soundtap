@@ -6,11 +6,13 @@
 They look for it by the deviceID stock reported. The scripts' own functions run against a
 stubbed curl or HTTP client; no LAN access.
 """
+import http.server
 import os
 import shutil
 import stat
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -61,6 +63,144 @@ class InstallShFollowTest(unittest.TestCase):
                 self.assertEqual(self.find_moved(shell, "020000a1b230"), MOVED_TO)
                 # Another SoundTap speaker on the network is not the one installed.
                 self.assertEqual(self.find_moved(shell, "020000FFFFFF"), "")
+
+
+def query(state: str, percent: int) -> str:
+    """Return a swUpdateQuery reply of Bose's software."""
+    return (f'<?xml version="1.0" encoding="UTF-8" ?><swUpdateQueryResponse deviceID="AABBCCDDEEFF">'
+            f'<state>{state}</state><percentComplete>{percent}</percentComplete>'
+            f'<canAbort>false</canAbort></swUpdateQueryResponse>')
+
+
+class FakeSpeaker:
+    """A speaker on 127.0.0.1: Bose's :8090 and SoundTap's /api/version on one port.
+
+    ``replies`` are what swUpdateQuery answers in turn; after the last one Bose's software is
+    gone (404), and /api/version answers only when ``soundtap`` is set and the replies ran out.
+    """
+
+    def __init__(self, replies: list[str], *, start_status: int = 200, soundtap: bool = False) -> None:
+        self.replies, self.queries, self.starts = list(replies), 0, []
+        speaker = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args: object) -> None:
+                pass
+
+            def reply(self, code: int, body: str) -> None:
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(body.encode())))
+                self.end_headers()
+                self.wfile.write(body.encode())
+
+            def do_GET(self) -> None:
+                if self.path == "/swUpdateQuery":
+                    n = speaker.queries
+                    speaker.queries += 1
+                    if n < len(speaker.replies):
+                        self.reply(200, speaker.replies[n])
+                    else:
+                        self.reply(404, "gone")
+                elif self.path == "/api/version" and soundtap and speaker.queries > len(speaker.replies):
+                    self.reply(200, '{"api":1,"version":"x","app":"x","os":"x"}')
+                else:
+                    self.reply(404, "gone")
+
+            def do_POST(self) -> None:
+                speaker.starts.append(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
+                self.reply(start_status, '<errors><error value="1005" name="SW_UPDATE_START_NOT_ALLOWED"/></errors>'
+                           if start_status >= 400 else "<status>/swUpdateStart</status>")
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class InstallShStatusTest(unittest.TestCase):
+    """install.sh's start_install and follow_install against a fake speaker."""
+
+    def run_script(self, shell: str, speaker: FakeSpeaker, body: str) -> subprocess.CompletedProcess[str]:
+        """Run ``body`` with install.sh's functions loaded and the fake speaker as the speaker."""
+        script = f""". docs/installer/install.sh
+open_page() {{ :; }}
+tmp=$(mktemp -d); nets=''; WAIT_MINUTES=1
+printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
+{body}
+"""
+        return subprocess.run([shell, "-c", script], cwd=ROOT, text=True, capture_output=True, timeout=120,
+                              check=False, env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1",
+                                                "SOUNDTAP_STOCK_PORT": str(speaker.port),
+                                                "SOUNDTAP_WEB_PORT": str(speaker.port),
+                                                "SOUNDTAP_TICK": "1", "SOUNDTAP_GRACE": "3",
+                                                "SOUNDTAP_GRACE_UNCONFIRMED": "2"})
+
+    def shells(self) -> list[str]:
+        """Return the shells to try: macOS sh is bash, Debian sh is dash."""
+        return [s for s in ("sh", "dash") if shutil.which(s)]
+
+    def test_a_speaker_that_stays_idle_did_not_start(self) -> None:
+        """Idle at 0 % forever: the start is retried once, then it says so and fails; it never says "Installing"."""
+        for shell in self.shells():
+            speaker = FakeSpeaker([query("IDLE", 0)] * 100, start_status=500)
+            self.addCleanup(speaker.close)
+            with self.subTest(shell=shell):
+                done = self.run_script(shell, speaker, 'follow_install 127.0.0.1')
+                self.assertNotEqual(done.returncode, 0, done.stdout)
+                self.assertIn("the install did not start", done.stdout)
+                self.assertIn("did not start, also not after asking twice", done.stdout)
+                self.assertNotIn("Installing", done.stdout)
+                self.assertNotIn("done, it runs SoundTap", done.stdout)
+                self.assertEqual(len(speaker.starts), 1, "one more try, no more")
+                self.assertIn('<swUpdateStart indexUrl="https://raw.githubusercontent.com/', speaker.starts[0])
+
+    def test_progress_then_gone_then_soundtap_is_done(self) -> None:
+        """Bose's state is shown as it changes, then the restart, then /api/version: done."""
+        replies = [query("IDLE", 0), query("DOWNLOADING", 34), query("DOWNLOADING", 34), query("DOWNLOADING", 80),
+                   query("INSTALLING", 20), query("COMPLETED", 100)]
+        for shell in self.shells():
+            speaker = FakeSpeaker(replies, soundtap=True)
+            self.addCleanup(speaker.close)
+            with self.subTest(shell=shell):
+                done = self.run_script(shell, speaker, 'follow_install 127.0.0.1')
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                out = done.stdout
+                for line in ("downloading 34%", "downloading 80%", "installing 20%", "install finished, restarting",
+                             "restarting into SoundTap", "done, it runs SoundTap"):
+                    self.assertIn(line, out)
+                self.assertEqual(out.count("downloading 34%"), 1, "a line is shown when it changes")
+                self.assertLess(out.index("downloading 34%"), out.index("installing 20%"))
+                self.assertLess(out.index("restarting into SoundTap"), out.index("done, it runs SoundTap"))
+                self.assertEqual(speaker.starts, [])
+
+    def test_the_start_records_the_status_and_the_body(self) -> None:
+        """A refused start says the HTTP status and the body; an accepted one says nothing."""
+        for shell in self.shells():
+            refused = FakeSpeaker([], start_status=500)
+            accepted = FakeSpeaker([])
+            self.addCleanup(refused.close)
+            self.addCleanup(accepted.close)
+            with self.subTest(shell=shell):
+                done = self.run_script(shell, refused, 'start_install 127.0.0.1 https://example.test/feed\n'
+                                       'echo "ok=[$start_ok] why=[$start_why]"')
+                self.assertIn("ok=[] why=[HTTP 500: <errors><error value=\"1005\" name=\"SW_UPDATE_START_NOT_ALLOWED\"/></errors>]",
+                              done.stdout)
+                done = self.run_script(shell, accepted, 'start_install 127.0.0.1 https://example.test/feed\n'
+                                       'echo "ok=[$start_ok] why=[$start_why]"')
+                self.assertIn("ok=[1] why=[]", done.stdout)
+
+    def test_the_state_and_the_percent_are_read_from_the_reply(self) -> None:
+        """The state is found whichever way Bose's markup spells it, and the percent defaults to 0."""
+        speaker = FakeSpeaker([])
+        self.addCleanup(speaker.close)
+        body = "\n".join(f"""swu_state '{reply}'; swu_percent '{reply}'""" for reply in (
+            query("DOWNLOADING", 7), '<swUpdateQueryResponse state="installing" percentComplete="55"/>',
+            '<swUpdateQueryResponse><state value="COMPLETED"/></swUpdateQueryResponse>', "<html>not Bose</html>"))
+        done = self.run_script("sh", speaker, body)
+        self.assertEqual(done.stdout.split(), ["downloading", "7", "installing", "55", "completed", "0", "0"])
 
 
 @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
