@@ -30,8 +30,9 @@ def patch_function(signature: str) -> str:
     return signature + "\n".join(line[1:] for line in lines[:end + 1])
 
 
-# FIRST and SPARE are what each copy holds: "ours", "bose" (another U-Boot that checks out),
-# "torn" (a good header in front of data that fails its CRC) or "none".
+# FIRST and SPARE are what each copy holds: "ours", "old" (ours under its earlier name), "bose"
+# (another U-Boot that checks out), "torn" (a good header in front of data that fails its CRC)
+# or "none".
 PROBE = r"""
 #include <stdbool.h>
 #include <stdio.h>
@@ -49,8 +50,9 @@ static int spl_nand_load_element(struct spl_image_info *spl_image, struct spl_bo
 
 	(void)bootdev;
 	spl_image->loaded = offset;
-	spl_image->name = !strcmp(c, "ours") ? SOUNDTAP_UBOOT_NAME : "Bose U-Boot";
-	return !strcmp(c, "ours") || !strcmp(c, "bose") ? 0 : -EIO;
+	spl_image->name = !strcmp(c, "ours") ? SOUNDTAP_UBOOT_NAME :
+			!strcmp(c, "old") ? SOUNDTAP_UBOOT_OLD_NAME : "Bose U-Boot";
+	return !strcmp(c, "ours") || !strcmp(c, "old") || !strcmp(c, "bose") ? 0 : -EIO;
 }
 FUNCTIONS
 int main(void)
@@ -80,13 +82,13 @@ class SplSecondUBoot(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
     def test_which_copy_boots(self) -> None:
         """For every pair of copy contents the SPL boots the expected copy, or none."""
-        define = re.search(r"^\+(#define SOUNDTAP_UBOOT_NAME.*)$", PATCH, re.MULTILINE).group(1)
+        define = "\n".join(re.findall(r"^\+(#define SOUNDTAP_UBOOT_(?:OLD_)?NAME\s.*)$", PATCH, re.MULTILINE))
         functions = "\n".join(patch_function(s) for s in (
             "static bool __maybe_unused spl_nand_ours(const struct spl_image_info *spl_image)",
             "static int __maybe_unused spl_nand_load_uboot(struct spl_image_info *spl_image,"))
         with tempfile.TemporaryDirectory() as d:
             got = {}
-            for first, spare in itertools.product(("ours", "bose", "torn", "none"), repeat=2):
+            for first, spare in itertools.product(("ours", "old", "bose", "torn", "none"), repeat=2):
                 src = (PROBE.replace("NAME_DEFINE", define).replace("FUNCTIONS", functions)
                        .replace("FIRST", f'"{first}"').replace("SPARE", f'"{spare}"'))
                 Path(d, "probe.c").write_text(src)
@@ -103,7 +105,11 @@ class SplSecondUBoot(unittest.TestCase):
             ("torn", "ours"): "spare", ("torn", "bose"): "spare", ("torn", "torn"): "none", ("torn", "none"): "none",
             ("none", "ours"): "spare", ("none", "bose"): "spare", ("none", "torn"): "none", ("none", "none"): "none",
         }
-        self.assertEqual(got, want)
+        # Ours under its earlier name counts as ours.
+        def mine(c: str) -> str:
+            return "ours" if c == "old" else c
+        self.assertEqual(got, {(f, s): want[mine(f), mine(s)] for f, s in got})
+        self.assertEqual(len(got), 25)
 
 
 if __name__ == "__main__":

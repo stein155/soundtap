@@ -437,7 +437,7 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
     --set-str MTDIDS_DEFAULT nand0=nand0 \
     --set-str MTDPARTS_DEFAULT "mtdparts=nand0:0x20000@0x0(NAND.SPL),0x20000@0x20000(NAND.SPL.backup1),0x20000@0x40000(NAND.SPL.backup2),0x20000@0x60000(NAND.SPL.backup3),0x1E0000@0x80000(NAND.U-Boot),0x20000@0x260000(NAND.U-Boot-Env),0x500000@0x280000(NAND.Kernel-Ping),0x500000@0x780000(NAND.Kernel-Pong),0x6000000@0xC80000(NAND.File-System-Ping),0x6000000@0x6C80000(NAND.File-System-Pong),0x2600000@0xCC80000(NAND.Persistent-Storage),0xB80000@0xF280000(NAND.Update-Staging),0x40000@0xFE00000(NAND.Manufacturing-Data)" \
      --set-val BOOTDELAY '"${BOOTDELAY}"' --set-str BOOTCOMMAND "$BOOTCOMMAND" \
-    --set-str SYS_PROMPT "WLA> "
+    --set-str SYS_PROMPT "SoundTap> "
   # Unquoted on purpose: the fragment is a list of scripts/config flags. Its own call
   # rather than a line in the one above, because an empty variable interpolated there
   # becomes an empty argv entry and scripts/config rejects it.
@@ -483,7 +483,7 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
   # removed as a make intermediate, so strip wrapper from retained MLO instead.
   dd if=MLO of=/out/MLO bs=1 skip=520 status=none
    ./tools/mkimage -A arm -O u-boot -T firmware -C none \
-     -a 0x80100000 -e 0x80100000 -n "U-Boot WLA RAM net" \
+     -a 0x80100000 -e 0x80100000 -n "U-Boot SoundTap RAM net" \
      -d u-boot-dtb.bin /out/u-boot.img
    cp u-boot u-boot.map u-boot-dtb.bin .config spl/u-boot-spl spl/u-boot-spl.map /out/
   arm-linux-gnueabihf-size -A -d spl/u-boot-spl > /out/spl-size.txt

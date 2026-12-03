@@ -59,7 +59,7 @@ def make_uboot(size: int = 0x81234) -> bytes:
     data = bytes((i * 7) & 0xFF for i in range(size - 64))
     def header(hcrc: int) -> bytes:
         return struct.pack(">7I4B32s", UIMAGE_MAGIC, hcrc, 0, len(data), 0x80100000, 0x80100000,
-                           crc(data), 17, 2, 5, 0, b"U-Boot WLA RAM net")
+                           crc(data), 17, 2, 5, 0, b"U-Boot SoundTap RAM net")
     return header(crc(header(0))) + data
 
 

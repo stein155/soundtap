@@ -307,7 +307,7 @@ def check_base_config(config: str) -> None:
         "CONFIG_SPL_TEXT_BASE=0x402f0400", "CONFIG_SPL_SIZE_LIMIT=0xfc00",
         "CONFIG_SPL_SYS_MALLOC_F_LEN=0x2000", "# CONFIG_SPL_SYS_MALLOC is not set",
         "CONFIG_USB_ETHER=y", "CONFIG_USB_ETH_RNDIS=y", "CONFIG_CMD_DHCP=y",
-        'CONFIG_SYS_PROMPT="WLA> "',
+        'CONFIG_SYS_PROMPT="SoundTap> "',
         # The install build must never autoboot: it exists to be typed at.
         "CONFIG_BOOTDELAY=-1" if NAND_INSTALL else "CONFIG_BOOTDELAY=0",
         # Every build but the product one must be unsteerable: nothing in mtd5 may change

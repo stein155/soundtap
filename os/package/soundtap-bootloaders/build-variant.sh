@@ -94,7 +94,7 @@ spl)
 	make dtbs
 	make -j"${JOBS:-2}"
 	./tools/mkimage -A arm -O u-boot -T firmware -C none \
-		-a 0x80100000 -e 0x80100000 -n "U-Boot WLA RAM net" \
+		-a 0x80100000 -e 0x80100000 -n "U-Boot SoundTap RAM net" \
 		-d u-boot-dtb.bin "${out}/u-boot.img"
 	cp .config "${out}/"
 	;;

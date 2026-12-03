@@ -9,7 +9,7 @@ diff --git a/common/spl/spl_nand.c b/common/spl/spl_nand.c
  #include <linux/libfdt_env.h>
  #include <fdt.h>
  
-@@ -70,9 +71,50 @@
+@@ -70,9 +71,56 @@
  				 struct spl_boot_device *bootdev, int offset)
  {
  	struct spl_load_info load;
@@ -37,11 +37,17 @@ diff --git a/common/spl/spl_nand.c b/common/spl/spl_nand.c
 + * our SPL finds Bose's U-Boot in the first copy: a pairing nobody has proven. It boots our
 + * spare then, which was verified before any SPL of ours was written.
 + */
-+#define SOUNDTAP_UBOOT_NAME	"U-Boot WLA RAM net"
++#define SOUNDTAP_UBOOT_NAME	"U-Boot SoundTap RAM net"
++/*
++ * Our U-Boot's name before it was model-neutral. It is ours as well, so this SPL does not take
++ * an older U-Boot of ours for Bose's, whichever copy an update has reached.
++ */
++#define SOUNDTAP_UBOOT_OLD_NAME	"U-Boot WLA RAM net"
 +
 +static bool __maybe_unused spl_nand_ours(const struct spl_image_info *spl_image)
 +{
-+	return spl_image->name && !strncmp(spl_image->name, SOUNDTAP_UBOOT_NAME, IH_NMLEN);
++	return spl_image->name && (!strncmp(spl_image->name, SOUNDTAP_UBOOT_NAME, IH_NMLEN) ||
++				   !strncmp(spl_image->name, SOUNDTAP_UBOOT_OLD_NAME, IH_NMLEN));
 +}
 +
 +/*
@@ -61,7 +67,7 @@ diff --git a/common/spl/spl_nand.c b/common/spl/spl_nand.c
  }
  
  #if IS_ENABLED(CONFIG_SPL_OS_BOOT)
-@@ -155,13 +197,12 @@
+@@ -155,13 +203,12 @@
  #endif
  #endif
  	/* Load u-boot */
