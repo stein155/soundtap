@@ -159,13 +159,26 @@ Write-Host "SoundTap replaces Bose's software on the speaker. You can go back to
 Write-Host '  https://stein155.github.io/soundtap/owners/install/#going-back-to-bose'
 if ((Read-Host 'Continue? (y/n)') -notmatch '^[yYjJ]') { Write-Host 'Stopped; nothing was changed.'; return }
 
-foreach ($ip in $picked) {
+function Send-Start($ip) {
     $speakerFeed = Get-Feed ($found | Where-Object { $_.Ip -eq $ip } | Select-Object -First 1)
     try {
-        Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 -Method Post -ContentType 'text/plain' `
-            -Body "<swUpdateStart indexUrl=`"$speakerFeed`"/>" -Uri "http://${ip}:8090/swUpdateStart" | Out-Null
-        Write-Host "${ip}: install started."
-    } catch { Write-Host "${ip}: the request was not confirmed; it may still have arrived." }
+        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 -Method Post -ContentType 'text/plain' `
+            -Body "<swUpdateStart indexUrl=`"$speakerFeed`"/>" -Uri "http://${ip}:8090/swUpdateStart"
+        if ("$($r.Content)" -match '<error') { return "HTTP $($r.StatusCode), but it says: $($r.Content)" }
+        return ''
+    } catch {
+        if ($_.Exception.Response) { return "HTTP $([int]$_.Exception.Response.StatusCode)" }
+        return "no answer ($($_.Exception.Message))"
+    }
+}
+$confirmed = @{}
+foreach ($ip in $picked) {
+    $why = Send-Start $ip
+    if (-not $why) { $confirmed[$ip] = $true; Write-Host "${ip}: install request sent." }
+    else {
+        Write-Host "${ip}: the install request was not confirmed: $why"
+        Write-Host "    It may still have arrived; watching Bose's own status to see."
+    }
 }
 
 # Each speaker is followed by the address it had and by its deviceID, which stays the same
@@ -179,21 +192,23 @@ foreach ($ip in $picked) {
 if ($st20) { $waitMinutes = $waitMinutesSt20 }
 
 Write-Host ''
-Write-Host 'Installing. Leave the speakers alone and keep them plugged in; this takes about five minutes.'
+Write-Host "Following the install through the speaker's own status. Leave the speakers alone and keep them"
+Write-Host 'plugged in; once it starts, this takes about five minutes.'
 if ($st20) { Write-Host "A SoundTouch 20 takes longer, and often comes back at another address: this waits up to $waitMinutes minutes." }
 $start = Get-Date
 $end = $start.AddMinutes($waitMinutes)
-$shown = 0
 $scanned = $start
 $left = $picked
+$idleSince = @{}; $active = @{}; $retried = @{}; $shown = @{}; $gone = @{}
+foreach ($ip in $picked) { $idleSince[$ip] = Get-Date }
 while ($left -and (Get-Date) -lt $end) {
-    Start-Sleep -Seconds 10
+    Start-Sleep -Seconds 5
     # Once a minute after the first two, look on the whole network for speakers that are not
     # back at their old address.
     $rescan = ((Get-Date) - $start).TotalSeconds -ge 120 -and ((Get-Date) - $scanned).TotalSeconds -ge 60
     if ($rescan) { $scanned = Get-Date }
-    $left = @($left | Where-Object {
-        $ip = $_
+    $still = @()
+    foreach ($ip in $left) {
         $at = $null
         try {
             $v = Invoke-RestMethod -TimeoutSec 4 -Uri "http://$ip/api/version"
@@ -204,12 +219,63 @@ while ($left -and (Get-Date) -lt $end) {
             if ($at -ne $ip) { Write-Host "${ip}: the speaker came back at a new address, $at." }
             Write-Host "${at}: done, it runs SoundTap. Opening http://$at/ to set it up."
             try { Start-Process "http://$at/" } catch { }
-            return $false
+            continue
         }
-        $true
-    })
-    $m = [int][math]::Floor(((Get-Date) - $start).TotalMinutes)
-    if ($left -and $m -gt $shown) { $shown = $m; Write-Host "  still installing... $m min" }
+        # Bose's own status: IDLE, DOWNLOADING, AUTHENTICATING, INSTALLING, COMPLETED or CHECKING,
+        # with percentComplete.
+        $reply = ''
+        try { $reply = "$((Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 -Uri "http://${ip}:8090/swUpdateQuery").Content)" -replace '[\r\n]', '' } catch { }
+        $st = ''
+        if ($reply -match '(?i)(idle|downloading|authenticating|installing|completed|checking)') { $st = $Matches[1].ToLower() }
+        if (-not $st) {
+            if (-not $gone[$ip]) { Write-Host "${ip}: Bose's software stopped answering; the speaker is restarting into SoundTap. Waiting for it..." }
+            $gone[$ip] = $true
+            $still += $ip
+            continue
+        }
+        $gone[$ip] = $false
+        $pct = 0
+        if ($reply -match 'percentComplete[^0-9<]*([0-9]+)') { $pct = [int]$Matches[1] }
+        if ($st -ne 'idle' -or $pct -gt 0) {
+            $active[$ip] = $true
+            $idleSince[$ip] = Get-Date
+            $line = switch ($st) {
+                'downloading' { "downloading $pct%" }
+                'installing' { 'installing' }
+                'authenticating' { 'checking the package' }
+                'checking' { 'checking the update feed' }
+                'completed' { 'install finished, restarting' }
+                default { $st }
+            }
+            if ($shown[$ip] -ne $line) { Write-Host "${ip}: $line"; $shown[$ip] = $line }
+            $still += $ip
+            continue
+        }
+        # Idle at 0 %. Before any progress it has not started; after progress it stopped.
+        $limit = if ($confirmed[$ip] -and -not $active[$ip]) { 60 } else { 30 }
+        if (((Get-Date) - $idleSince[$ip]).TotalSeconds -lt $limit) {
+            if ($shown[$ip] -ne 'waiting') { Write-Host "${ip}: Bose's software is idle; waiting for the install to start..."; $shown[$ip] = 'waiting' }
+            $still += $ip
+        } elseif ($active[$ip]) {
+            Write-Host "${ip}: Bose's software went back to idle: the install stopped. Its last answer: $reply"
+            Write-Host '    Power the speaker off and on, then run this again.'
+        } elseif (-not $retried[$ip]) {
+            Write-Host "${ip}: the install did not start (Bose's software stays idle at 0%). Asking again..."
+            $retried[$ip] = $true
+            $why = Send-Start $ip
+            if ($why) { Write-Host "${ip}: the request was not confirmed again: $why" } else { $confirmed[$ip] = $true; Write-Host "${ip}: install request sent again." }
+            $idleSince[$ip] = Get-Date
+            $shown[$ip] = ''
+            $still += $ip
+        } else {
+            Write-Host "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
+            Write-Host "    Its last answer: $reply"
+            Write-Host "    Bose's software of 2022 cannot open GitHub's https addresses, where this script sends the speaker; on"
+            Write-Host '    Windows that cannot be worked around yet. Run install.sh from a Mac, Linux or a Raspberry Pi on the'
+            Write-Host "    same network (it hands the package over itself), or see 'When something goes wrong' in the install guide."
+        }
+    }
+    $left = $still
 }
 foreach ($ip in $left) {
     Write-Host "${ip}: SoundTap not confirmed after $waitMinutes minutes. Keep it powered and look for it later:"

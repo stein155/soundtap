@@ -105,8 +105,9 @@ stock() { printf 'http://%s:%s%s' "$1" "${SOUNDTAP_STOCK_PORT:-8090}" "$2"; }
 # said otherwise: the HTTP status and the start of the body, or why there was no answer.
 start_install() {
 	start_ok='' start_why=''
+	_url=$(stock "$1" /swUpdateStart)
 	_resp=$(curl -s -m 15 -w '\n%{http_code}' -X POST -H 'Content-Type: text/plain' \
-		--data "<swUpdateStart indexUrl=\"$2\"/>" "$(stock "$1" /swUpdateStart)" 2>/dev/null)
+		--data "<swUpdateStart indexUrl=\"$2\"/>" "${_url}" 2>/dev/null)
 	_rc=$?
 	_code=$(printf '%s\n' "${_resp}" | tail -n 1)
 	_body=$(printf '%s\n' "${_resp}" | sed '$d' | tr -d '\r\n' | cut -c1-300)
@@ -127,7 +128,7 @@ start_install() {
 # nothing when the reply names none. The reply names it IDLE, DOWNLOADING, AUTHENTICATING,
 # INSTALLING, COMPLETED or CHECKING (BoseApp's swUpdateQueryResponse.StateValue).
 swu_state() {
-	printf '%s' "$1" | grep -oEi 'idle|downloading|authenticating|installing|completed|checking' | head -n 1 | tr 'A-Z' 'a-z'
+	printf '%s' "$1" | grep -oEi 'idle|downloading|authenticating|installing|completed|checking' | head -n 1 | tr '[:upper:]' '[:lower:]'
 }
 
 # swu_percent <reply>: percentComplete of a swUpdateQuery reply, 0 when it has none.
@@ -140,7 +141,7 @@ swu_percent() {
 swu_line() {
 	case "$1" in
 	downloading) printf 'downloading %s%%' "$2" ;;
-	installing) printf 'installing %s%%' "$2" ;;
+	installing) printf 'installing' ;;
 	authenticating) printf 'checking the package' ;;
 	checking) printf 'checking the update feed' ;;
 	completed) printf 'install finished, restarting' ;;
@@ -169,6 +170,72 @@ find_moved() {
 }
 
 
+# serve_feed <feed>: Bose's software on a speaker trusts only the certificate roots of 2022, so
+# it cannot open GitHub's https addresses (the feed or the package): the install never starts and
+# its status stays idle. This computer, which does trust them, fetches the feed and the package and
+# hands them to the speaker over the local network, from a small web server that runs until this
+# script ends. Prints the address of that feed, or nothing, with the reason on stderr, when
+# python3 is missing or the package cannot be fetched.
+serve_feed() {
+	command -v python3 >/dev/null 2>&1 || { say "  (python3 is missing on this computer, so it cannot hand the package to the speaker)" >&2; return 0; }
+	_key=$(printf '%s' "$1" | cksum | cut -d' ' -f1)
+	_dir="${tmp}/serve.${_key}"
+	if [ -s "${_dir}/url" ]; then cat "${_dir}/url"; return 0; fi
+	mkdir -p "${_dir}/p" || return 0
+	curl -fsSL -m 30 -o "${_dir}/orig" "$1" 2>/dev/null || : >"${_dir}/orig"
+	_index=$(tr -d '\r\n' <"${_dir}/orig")
+	_img=$(printf '%s' "${_index}" | grep -o '<IMAGE [^>]*>' | head -n 1 || true)
+	_name=$(printf '%s' "${_img}" | sed -n 's/.*FILENAME="\([^"]*\)".*/\1/p')
+	_len=$(printf '%s' "${_img}" | sed -n 's/.*LENGTH="\([0-9]*\)".*/\1/p')
+	_crc=$(printf '%s' "${_img}" | sed -n 's/.*CRC="0x\([0-9a-fA-F]*\)".*/\1/p')
+	_host=$(printf '%s' "${_index}" | sed -n 's/.*HTTPHOST="\([^"]*\)".*/\1/p' | head -n 1)
+	_path=$(printf '%s' "${_index}" | sed -n 's/.*URLPATH="\([^"]*\)".*/\1/p' | head -n 1)
+	[ -n "${_name}" ] && [ -n "${_len}" ] && [ -n "${_crc}" ] && [ -n "${_host}" ] && [ -n "${_path}" ] || { say "  (could not read the feed $1)" >&2; return 0; }
+	say "Downloading ${_name} ($((_len / 1048576)) MB) to this computer, to hand it to the speaker…" >&2
+	curl -fL -m 1800 -o "${_dir}/p/${_name}" "${_host}/${_path}/${_name}" 2>/dev/null || { say "  (the download failed)" >&2; return 0; }
+	_size=$(wc -c <"${_dir}/p/${_name}" | tr -d ' ')
+	[ "${_size}" = "${_len}" ] || { say "  (the download has the wrong size)" >&2; return 0; }
+	python3 - "${_dir}/p/${_name}" "${_crc}" <<'PY' || { say "  (the download is damaged: its CRC differs from the feed's)" >&2; return 0; }
+import sys, zlib
+crc = 0
+with open(sys.argv[1], "rb") as f:
+    for block in iter(lambda: f.read(1 << 20), b""):
+        crc = zlib.crc32(block, crc)
+sys.exit(0 if crc == int(sys.argv[2], 16) else 1)
+PY
+	# Served from this computer's address toward the speakers, on a port the system picks.
+	_me=$(python3 -c 'import socket,sys; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect((sys.argv[1], 80)); print(s.getsockname()[0])' "${2:-192.0.2.1}" 2>/dev/null) || _me=''
+	[ -n "${_me}" ] || { say "  (could not find this computer's address on the speaker's network)" >&2; return 0; }
+	python3 - "${_dir}" "${_me}" >"${_dir}/port" 2>/dev/null <<'PY' &
+import functools, http.server, sys
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
+handler.log_message = lambda *a: None
+server = http.server.ThreadingHTTPServer((sys.argv[2], 0), handler)
+print(server.server_address[1], flush=True)
+server.serve_forever()
+PY
+	echo $! >>"${tmp}/serve.pids"
+	_i=0
+	while [ ! -s "${_dir}/port" ] && [ "${_i}" -lt 50 ]; do sleep 0.1; _i=$((_i + 1)); done
+	_port=$(cat "${_dir}/port")
+	[ -n "${_port}" ] || { say "  (the web server did not start)" >&2; return 0; }
+	sed "s#HTTPHOST=\"[^\"]*\"#HTTPHOST=\"http://${_me}:${_port}\"#g; s#URLPATH=\"[^\"]*\"#URLPATH=\"p\"#g" "${_dir}/orig" >"${_dir}/feed"
+	printf 'http://%s:%s/feed\n' "${_me}" "${_port}" | tee "${_dir}/url"
+}
+
+# install_feed <ip>: the feed to send that speaker to: the one this computer hands over when it
+# can (see serve_feed), else the one on GitHub, which Bose's software may not be able to open.
+install_feed() {
+	_f=$(feed_for "$1" "${tmp}/list")
+	_local=$(serve_feed "${_f}" "$1")
+	if [ -n "${_local}" ]; then
+		printf '%s\n' "${_local}"
+	else
+		: >"${tmp}/github.$1"
+		printf '%s\n' "${_f}"
+	fi
+}
+
 # follow_install <ips>: follows each speaker through Bose's own status, :8090/swUpdateQuery,
 # until it runs SoundTap (printed done) or Bose's software shows the install did not start.
 # Needs tmp (the scratch folder, with id.<ip> and list), nets and WAIT_MINUTES. Sets
@@ -186,7 +253,9 @@ follow_install() {
 		: >"${tmp}/idle.${_ip}"
 		rm -f "${tmp}/shown.${_ip}" "${tmp}/active.${_ip}" "${tmp}/gone.${_ip}" "${tmp}/retried.${_ip}"
 	done
-	while [ -n "${left}" ] && [ "$(date +%s || true)" -lt "${end}" ]; do
+	while [ -n "${left}" ]; do
+		now=$(date +%s)
+		[ "${now}" -lt "${end}" ] || break
 		sleep "${_tick}"
 		now=$(date +%s)
 		# Once a minute after the first two, look on the whole network for speakers that are not
@@ -208,7 +277,8 @@ follow_install() {
 				open_page "http://${at}${SOUNDTAP_WEB_PORT:+:${SOUNDTAP_WEB_PORT}}/"
 				continue
 			fi
-			reply=$(curl -s -m 4 "$(stock "${ip}" /swUpdateQuery)" 2>/dev/null | tr -d '\r\n' || true)
+			_url=$(stock "${ip}" /swUpdateQuery)
+			reply=$(curl -s -m 4 "${_url}" 2>/dev/null | tr -d '\r\n' || true)
 			st=$(swu_state "${reply}")
 			if [ -z "${st}" ]; then
 				# Bose's software is gone: the speaker restarts into SoundTap (or lost power).
@@ -252,7 +322,8 @@ follow_install() {
 				say "${ip}: the install did not start (Bose's software stays idle at 0%). Asking again…"
 				: >"${tmp}/retried.${ip}"
 				rm -f "${tmp}/confirmed.${ip}"
-				start_install "${ip}" "$(feed_for "${ip}" "${tmp}/list")"
+				_feed=$(cat "${tmp}/feed.${ip}" 2>/dev/null || feed_for "${ip}" "${tmp}/list")
+				start_install "${ip}" "${_feed}"
 				if [ -n "${start_ok}" ]; then
 					: >"${tmp}/confirmed.${ip}"
 					say "${ip}: install request sent again."
@@ -265,6 +336,7 @@ follow_install() {
 			else
 				say "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
 				say "    Its last answer: ${reply}"
+				[ ! -e "${tmp}/github.${ip}" ] || say "    The speaker was sent to GitHub's https address, which Bose's software of 2022 cannot open; run this on a computer with python3."
 				say "    Nothing was changed on the speaker. Power it off and on (unplug it for 10 seconds), wait until it"
 				say "    is ready, and run this again. If it still does not start, see 'When something goes wrong' in the install guide."
 				failed="${failed} ${ip}"
@@ -287,7 +359,14 @@ follow_install() {
 command -v curl >/dev/null 2>&1 || { say "This installer needs curl."; exit 1; }
 [ -r /dev/tty ] || { say "Run this in a terminal: it asks which speakers to install."; exit 1; }
 tmp=$(mktemp -d) || exit 1
-trap 'rm -rf "$tmp"' EXIT INT TERM
+# The web server that hands the package over (serve_feed) stops with this script.
+cleanup() {
+	if [ -r "${tmp}/serve.pids" ]; then
+		while read -r _pid; do kill "${_pid}" 2>/dev/null; done <"${tmp}/serve.pids"
+	fi
+	rm -rf "${tmp}"
+}
+trap cleanup EXIT INT TERM
 
 table=$(curl -fsSL -m 15 "${SITE}/versions.json" 2>/dev/null)
 case "${table}" in *'"supported": true'*) ;; *)
@@ -379,7 +458,8 @@ ask "Continue? (y/n) "
 case "${reply}" in [yYjJ]*) ;; *) say "Stopped; nothing was changed."; exit 1 ;; esac
 
 for ip in ${picked}; do
-	feed=$(feed_for "${ip}" "${tmp}/list")
+	feed=$(install_feed "${ip}")
+	printf '%s\n' "${feed}" >"${tmp}/feed.${ip}"
 	start_install "${ip}" "${feed}"
 	if [ -n "${start_ok}" ]; then
 		: >"${tmp}/confirmed.${ip}"

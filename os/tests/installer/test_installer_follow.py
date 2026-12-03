@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -68,8 +69,8 @@ class InstallShFollowTest(unittest.TestCase):
 def query(state: str, percent: int) -> str:
     """Return a swUpdateQuery reply of Bose's software."""
     return (f'<?xml version="1.0" encoding="UTF-8" ?><swUpdateQueryResponse deviceID="AABBCCDDEEFF">'
-            f'<state>{state}</state><percentComplete>{percent}</percentComplete>'
-            f'<canAbort>false</canAbort></swUpdateQueryResponse>')
+            f"<state>{state}</state><percentComplete>{percent}</percentComplete>"
+            f"<canAbort>false</canAbort></swUpdateQueryResponse>")
 
 
 class FakeSpeaker:
@@ -80,6 +81,7 @@ class FakeSpeaker:
     """
 
     def __init__(self, replies: list[str], *, start_status: int = 200, soundtap: bool = False) -> None:
+        """Serve ``replies`` in turn; ``start_status`` answers swUpdateStart; ``soundtap`` answers /api/version at the end."""
         self.replies, self.queries, self.starts = list(replies), 0, []
         speaker = self
 
@@ -108,14 +110,15 @@ class FakeSpeaker:
 
             def do_POST(self) -> None:
                 speaker.starts.append(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
-                self.reply(start_status, '<errors><error value="1005" name="SW_UPDATE_START_NOT_ALLOWED"/></errors>'
-                           if start_status >= 400 else "<status>/swUpdateStart</status>")
+                refused = '<errors><error value="1005" name="SW_UPDATE_START_NOT_ALLOWED"/></errors>'
+                self.reply(start_status, refused if start_status != http.HTTPStatus.OK else "<status>/swUpdateStart</status>")
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self) -> None:
+        """Stop serving."""
         self.server.shutdown()
         self.server.server_close()
 
@@ -148,11 +151,12 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
             speaker = FakeSpeaker([query("IDLE", 0)] * 100, start_status=500)
             self.addCleanup(speaker.close)
             with self.subTest(shell=shell):
-                done = self.run_script(shell, speaker, 'follow_install 127.0.0.1')
+                done = self.run_script(shell, speaker, ': >"$tmp/github.127.0.0.1"\nfollow_install 127.0.0.1')
                 self.assertNotEqual(done.returncode, 0, done.stdout)
                 self.assertIn("the install did not start", done.stdout)
                 self.assertIn("did not start, also not after asking twice", done.stdout)
                 self.assertNotIn("Installing", done.stdout)
+                self.assertIn("cannot open", done.stdout)
                 self.assertNotIn("done, it runs SoundTap", done.stdout)
                 self.assertEqual(len(speaker.starts), 1, "one more try, no more")
                 self.assertIn('<swUpdateStart indexUrl="https://raw.githubusercontent.com/', speaker.starts[0])
@@ -165,16 +169,50 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
             speaker = FakeSpeaker(replies, soundtap=True)
             self.addCleanup(speaker.close)
             with self.subTest(shell=shell):
-                done = self.run_script(shell, speaker, 'follow_install 127.0.0.1')
+                done = self.run_script(shell, speaker, "follow_install 127.0.0.1")
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
                 out = done.stdout
-                for line in ("downloading 34%", "downloading 80%", "installing 20%", "install finished, restarting",
+                for line in ("downloading 34%", "downloading 80%", "installing\n", "install finished, restarting",
                              "restarting into SoundTap", "done, it runs SoundTap"):
                     self.assertIn(line, out)
                 self.assertEqual(out.count("downloading 34%"), 1, "a line is shown when it changes")
-                self.assertLess(out.index("downloading 34%"), out.index("installing 20%"))
+                self.assertLess(out.index("downloading 34%"), out.index("installing\n"))
                 self.assertLess(out.index("restarting into SoundTap"), out.index("done, it runs SoundTap"))
                 self.assertEqual(speaker.starts, [])
+
+    def test_the_package_is_handed_over_from_this_computer(self) -> None:
+        """serve_feed fetches the feed and the package and serves them over http, with the feed rewritten to that address."""
+        package = b"SoundTap package " * 1000
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "up").mkdir()
+            (root / "up/SoundTap-Core-1.stu").write_bytes(package)
+            crc = zlib.crc32(package)
+            index = ('<INDEX><DEVICE ID="0x0939"><HARDWARE><RELEASE REVISION="99" HTTPHOST="file://' + str(root) +
+                     '" URLPATH="up" USBPATH="/up/Update.stu">\n<IMAGE SUBID="0" LENGTH="' + str(len(package)) +
+                     f'" CRC="0x{crc:08x}" FILENAME="SoundTap-Core-1.stu"/></RELEASE></HARDWARE></DEVICE></INDEX>')
+            (root / "index").write_text(index)
+            for shell in self.shells():
+                with self.subTest(shell=shell):
+                    done = subprocess.run(
+                        [shell, "-c", f""". docs/installer/install.sh
+tmp=$(mktemp -d)
+url=$(serve_feed file://{root}/index 127.0.0.1)
+echo "$url"
+curl -s "$url"
+echo ---
+curl -s "${{url%/feed}}/p/SoundTap-Core-1.stu" | cksum
+for p in $(cat "$tmp/serve.pids"); do kill "$p"; done
+"""], cwd=ROOT, text=True, capture_output=True, timeout=120, check=False,
+                        env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1"})
+                    url, rest = done.stdout.split("\n", 1)
+                    served, checksum = rest.split("---\n")
+                    self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/feed$", done.stdout + done.stderr)
+                    self.assertIn(f'HTTPHOST="{url.removesuffix("/feed")}"', served)
+                    self.assertIn('URLPATH="p"', served)
+                    self.assertNotIn("file://", served)
+                    self.assertIn("\n", served, "the feed keeps its lines")
+                    self.assertEqual(checksum.split()[1], str(len(package)))
 
     def test_the_start_records_the_status_and_the_body(self) -> None:
         """A refused start says the HTTP status and the body; an accepted one says nothing."""
@@ -184,11 +222,11 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
             self.addCleanup(refused.close)
             self.addCleanup(accepted.close)
             with self.subTest(shell=shell):
-                done = self.run_script(shell, refused, 'start_install 127.0.0.1 https://example.test/feed\n'
+                done = self.run_script(shell, refused, "start_install 127.0.0.1 https://example.test/feed\n"
                                        'echo "ok=[$start_ok] why=[$start_why]"')
-                self.assertIn("ok=[] why=[HTTP 500: <errors><error value=\"1005\" name=\"SW_UPDATE_START_NOT_ALLOWED\"/></errors>]",
+                self.assertIn('ok=[] why=[HTTP 500: <errors><error value="1005" name="SW_UPDATE_START_NOT_ALLOWED"/></errors>]',
                               done.stdout)
-                done = self.run_script(shell, accepted, 'start_install 127.0.0.1 https://example.test/feed\n'
+                done = self.run_script(shell, accepted, "start_install 127.0.0.1 https://example.test/feed\n"
                                        'echo "ok=[$start_ok] why=[$start_why]"')
                 self.assertIn("ok=[1] why=[]", done.stdout)
 
