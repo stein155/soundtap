@@ -437,9 +437,9 @@ static void ev(const char *fmt, ...)
 	strncat(events, ";", sizeof(events) - strlen(events) - 1);
 }
 
-/* EFUSE_SMA: the ZCE package (bits 17:16 = 2) on the SM2 boards, ZCZ (0) on the ST20, the SCM.
- * Everything else reads 0. */
-static u32 readl(unsigned long addr) { return addr == 0x44e107fc ? (!strcmp(board, "st20") ? 0 : 0x20000) : 0; }
+/* EFUSE_SMA: the ZCE package (bits 17:16 = 2) on the SM2 boards; on the ST20, the SCM, 1
+ * (0x00011faf measured on one, 2026-12-02). Everything else reads 0. */
+static u32 readl(unsigned long addr) { return addr == 0x44e107fc ? (!strcmp(board, "st20") ? 0x10000 : 0x20000) : 0; }
 static void mdelay(int ms) { (void)ms; }
 static void configure_module_pin_mux(void *mux) { (void)mux; }
 static int scm_nand_wp_pin_mux[1];

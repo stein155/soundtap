@@ -1769,7 +1769,7 @@ index 40f3f73ce..468db0c20 100644
 + * raises a module GPIO at power-on when the remote's recovery combo is held (SoundTouch,
 + * then CC held while power comes back; Bose's documented USB update). Stock U-Boot reads
 + * it asserted high: gpio0_26 on this SM2 module (bits 17:16 of 0x44e107fc = 2), gpio0_23
-+ * on the other revision. Its second pin (gpio0_22, factory reset) is not used: SoundTap
++ * on a package other than ZCE, as stock's code has it. Its second pin (gpio0_22, factory reset) is not used: SoundTap
 + * only offers the preserving update. Stock brackets the update with LPM frames over UART0;
 + * this does not, as the update writes the other slot and a reset midway boots the old one.
 + */

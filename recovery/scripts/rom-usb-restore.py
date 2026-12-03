@@ -143,7 +143,9 @@ MODELS = {
     "st20": Model("st20", "spotty", "SoundTouch 20", "spotty",
                   "Its ROM boots NAND before USB (SYSBOOT 10010b). Open the speaker, hold R/B# "
                   "(ICT pad 9 behind the NAND, through a meter on its 2000 uA range) low at "
-                  "power-on for about 3 s (docs/hardware/st20/rom-usb-recovery.md)."),
+                  "power-on for about 3 s (docs/hardware/st20/rom-usb-recovery.md). Unproven: "
+                  "the RAM SPL lacks the product SPL's timer2 clock select and microbsel drive, "
+                  "and its USB timeouts may run far too long on this ROM path."),
     "st300": Model("st300", "ginger", "SoundTouch 300", "binky",
                    "Its ROM tries USB before NAND (SYSBOOT 01011b; seen as AM335x on 2026-11-16): "
                    "connect the micro-USB port to this host with a plain cable and power the bar "

@@ -64,7 +64,7 @@ jobs:
             o=/work/output/bootloaders-ci
             m="make -C buildroot O=$o BR2_EXTERNAL=/work/os BR2_DL_DIR=/work/dl"
             $m soundtap_defconfig
-            # One package, no ccache; the profile already selects both variant sets.
+            # One package, no ccache; the profile already selects its one variant set.
             sed -i "s/^BR2_CCACHE=y/# BR2_CCACHE is not set/" $o/.config
             $m olddefconfig
             $m host-soundtap-bootloaders-dirclean host-soundtap-bootloaders'
