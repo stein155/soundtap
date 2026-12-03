@@ -36,6 +36,7 @@ ART=$(mktemp -d)
 trap 'rm -rf "${ART}"' EXIT
 mkdir -p "${OUT}"
 
+SPECS=$(python3 "${HERE}/soundtap-recovery" bundle-spec)
 while IFS=$'\t' read -r name spec; do
   [[ -n "${name}" ]] || continue
   rm -rf "${ART:?}/build"
@@ -50,7 +51,7 @@ while IFS=$'\t' read -r name spec; do
   cp "${ART}/build/u-boot.img" "${OUT}/${name}/u-boot.img"
   # The RAM SPL carries the session's boot command, so each session has its own.
   cp "${ART}/build/MLO" "${OUT}/${name}/MLO"
-done < <(python3 "${HERE}/soundtap-recovery" bundle-spec)
+done <<<"${SPECS}"
 
 SEAL=("${OUT}")
 [[ -z "${ST20_MLO}" ]] || SEAL+=(--st20-mlo "${ST20_MLO}")
