@@ -72,17 +72,23 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	# As binky, because that is the model this dry run knows: it checks the boot chain
 	# order and the mainline recipes, and those are the Wireless Link's. The ST10 takes the
 	# same sm2 chain, which TestTriModelDispatch above covers.
-	python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders \
-		--variant binky "${DIST}" >/dev/null
-	echo "stock-route dry run on binky: installs cleanly"
-	python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders \
-		--variant spotty "${DIST}" >/dev/null
-	echo "stock-route dry run on spotty: installs cleanly"
+	# The three runs share nothing (each has its own flash files and listening port) and
+	# take minutes each, so they run side by side.
+	dryrun() { python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders "$@" >/dev/null; }
+	dryrun --variant binky "${DIST}" &
+	binky=$!
+	dryrun --variant spotty "${DIST}" &
+	spotty=$!
 	# The preview package's installer on a supported model: it installs there as the main
 	# one does. Its payloads are the main package's (same-payloads above); the Preview
 	# boards themselves are the offline gate's (test_installer_offline.py).
-	python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders --preview \
-		--variant binky "${PREVIEW_DIST}" >/dev/null
+	dryrun --preview --variant binky "${PREVIEW_DIST}" &
+	preview=$!
+	wait "${binky}"
+	echo "stock-route dry run on binky: installs cleanly"
+	wait "${spotty}"
+	echo "stock-route dry run on spotty: installs cleanly"
+	wait "${preview}"
 	echo "preview package, stock-route dry run on binky: installs cleanly"
 fi
 for stu in "${DIST}" "${PREVIEW_DIST}"; do
