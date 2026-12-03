@@ -611,17 +611,26 @@ func (s *session) content(frame []byte) {
 
 // volumeInfo takes a 0xb0: the bar's remote or the TV changed the volume or the mute, and
 // SoundTap follows. The processor keeps the level while muted and does the muting itself.
+//
+// In standby SoundTap only notes the processor's mute. The processor answers SoundTap's
+// own standby with a level of its own, unmuted: the ST300 read volume 10, unmuted, after
+// every standby, its owner's 21 and its mute gone (2026-12-03). The wake hands SoundTap's
+// level back to the processor (followPlayback).
 func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 	level, muted := lpmVolumeOf(frame)
+	status := s.spk.StatusSnapshot()
 
 	switch {
 	case muted:
 		s.barMute.Store(barMuted)
-		s.spk.MarkMuted()
+
+		if !status.Standby {
+			s.spk.MarkMuted()
+		}
 	case level <= lpmVolumeMax:
 		s.barMute.Store(barUnmuted)
 
-		if status := s.spk.StatusSnapshot(); level != status.Output() || status.Muted {
+		if !status.Standby && (level != status.Output() || status.Muted) {
 			s.fromLPM.Store(int64(level))
 			_ = s.spk.SetVolume(ctx, level)
 		}
@@ -651,6 +660,10 @@ func (s *session) followPlayback(ctx context.Context) {
 			// the processor is there already.
 			s.bar.Store(-1)
 			s.activate("power", source)
+			// The processor's level from its standby was not taken over (volumeInfo).
+			if !status.Standby {
+				s.volumeChanged(status.Output())
+			}
 		}
 
 		wasStandby = status.Standby

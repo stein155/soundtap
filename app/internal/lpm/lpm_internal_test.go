@@ -834,6 +834,55 @@ func TestPowerWakeSelectsTheModuleAfterAStaleStatus(t *testing.T) {
 	})
 }
 
+// The level the processor reports after SoundTap's own standby is not taken over: the
+// ST300 read 10, unmuted, in standby. The wake hands SoundTap's level back to the bar.
+func TestStandbyKeepsTheSpeakersVolume(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		spk := speakerstate.New()
+
+		var volumes []uint32
+
+		sess := newTestSession(t, spk, func(what string, frame []byte) {
+			if what == "volume" {
+				volumes = append(volumes, binary.BigEndian.Uint32(frame[lpmPayloadAt:]))
+			}
+		})
+		sess.l.ownsVolume.Store(true)
+
+		_ = spk.SetVolume(ctx, 3)
+		spk.MarkMuted()
+
+		report := make([]byte, lpmFrameLen)
+		binary.BigEndian.PutUint32(report[lpmPayloadAt:], 10)
+		sess.volumeInfo(ctx, report)
+
+		if v, _ := spk.Volume(ctx); v != 3 || !spk.Muted() {
+			t.Fatalf("in standby: volume %d muted %v, want 3 muted", v, spk.Muted())
+		}
+
+		_ = spk.SetVolume(ctx, 3) // unmuted
+
+		run, cancel := context.WithCancel(ctx)
+		go sess.followPlayback(run)
+
+		synctest.Wait()
+
+		volumes = nil
+
+		spk.ApplyKey("POWER")
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+
+		if !slices.Contains(volumes, 3) {
+			t.Fatalf("volumes sent %v, want the speaker's 3 after the wake", volumes)
+		}
+	})
+}
+
 // newTestSession is a session on spk that sends through send.
 func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, []byte)) *session {
 	t.Helper()

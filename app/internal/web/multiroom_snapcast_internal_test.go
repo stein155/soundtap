@@ -744,6 +744,10 @@ func TestStaleLeaderCheckLeavesANewFollowAlone(t *testing.T) {
 
 	defer func(old func(context.Context, string) bool) { leaderReachable = old }(leaderReachable)
 
+	defer func(old func(context.Context, string) (speaker.NowPlaying, bool)) { peerNow = old }(peerNow)
+
+	peerNow = peerSilent
+
 	for _, change := range []struct{ name, host, id string }{
 		{"new leader", "10.0.1.2", "leader-2"},
 		{"left the group", "", ""},
@@ -833,6 +837,71 @@ func TestStaleLeaderCheckLeavesANewFollowAlone(t *testing.T) {
 	})
 }
 
+// A leader whose snapserver keeps crashing but whose API answers keeps its follower: on
+// 2026-12-03 the follower went to standby after five minutes of a snapserver in backoff.
+//
+//nolint:paralleltest // it swaps the package-level leader checks
+func TestFollowerKeepsALeaderWhoseAPIAnswers(t *testing.T) {
+	var sources []string
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = quiet()
+	srv.restartSnapclient = func() {}
+	srv.selectSource = func(_ context.Context, source string) error {
+		sources = append(sources, source)
+
+		return nil
+	}
+
+	defer func(old func(context.Context, string) bool) { leaderReachable = old }(leaderReachable)
+	defer func(old func(context.Context, string) (speaker.NowPlaying, bool)) { peerNow = old }(peerNow)
+
+	leaderReachable = func(context.Context, string) bool { return false }
+	peerNow = func(context.Context, string) (speaker.NowPlaying, bool) {
+		var playing speaker.NowPlaying
+
+		playing.Source = "TUNEIN"
+
+		return playing, true
+	}
+
+	err := srv.setFollow("10.0.1.10", "leader-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fails := 0
+	for range 2 * multiroom.LeaderGiveUp {
+		fails = srv.checkLeader(context.Background(), fails)
+	}
+
+	if host, _ := srv.Follow(); host != "10.0.1.10" || len(sources) != 0 || fails != 0 {
+		t.Fatalf("left a leader that answers: following %q, sources %v, fails %d", host, sources, fails)
+	}
+
+	// The registry places the leader elsewhere, where it does not answer: whoever answers
+	// at the old address is another speaker, and the follow is let go as before.
+	srv.SetDevice(Device{
+		ID:           "leader-1",
+		IP:           "10.0.1.20",
+		Name:         "",
+		Model:        "",
+		Firmware:     "",
+		Port:         0,
+		Departure:    false,
+		Capabilities: nil,
+	})
+
+	for range multiroom.LeaderGiveUp {
+		fails = srv.checkLeader(context.Background(), fails)
+	}
+
+	if len(sources) != 1 || sources[0] != "STANDBY" {
+		t.Fatalf("kept a leader the registry moved: sources %v", sources)
+	}
+}
+
 // A follower finds a renumbered leader by its device id, and lets a vanished one go after
 // multiroom.LeaderGiveUp failed checks instead of sitting silent on MULTIROOM.
 //
@@ -855,6 +924,10 @@ func TestFollowerFindsAMovedLeaderAndLeavesAGoneOne(t *testing.T) {
 	reachable := map[string]bool{}
 
 	defer func(old func(context.Context, string) bool) { leaderReachable = old }(leaderReachable)
+
+	defer func(old func(context.Context, string) (speaker.NowPlaying, bool)) { peerNow = old }(peerNow)
+
+	peerNow = peerSilent
 
 	leaderReachable = func(_ context.Context, host string) bool { return reachable[host] }
 	path := filepath.Join(dir, "multiroom-server")
@@ -1649,4 +1722,11 @@ func TestListenAllowsTheCallerAddress(t *testing.T) { //nolint:paralleltest // i
 	if w.Code != http.StatusNoContent || got != "192.168.1.9" {
 		t.Fatalf("status %d, allowed %q", w.Code, got)
 	}
+}
+
+// peerSilent is a peerNow for a leader whose API does not answer.
+func peerSilent(context.Context, string) (speaker.NowPlaying, bool) {
+	var none speaker.NowPlaying
+
+	return none, false
 }

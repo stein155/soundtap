@@ -61,8 +61,8 @@ func (s *Server) getMultiroomLeader(w http.ResponseWriter, _ *http.Request) {
 // WatchLeader keeps a follower attached to its leader. The leader's snapserver is
 // dialled every tick; when it does not answer, the registry is asked where the leader's
 // device id lives now, and a renumbered leader is followed at its new address. A leader
-// that stays gone for leaderGiveUp ticks is let go: this speaker goes to STANDBY instead
-// of sitting on MULTIROOM, silent, retrying forever.
+// that stays gone, its API silent too, for LeaderGiveUp ticks is let go: this speaker goes
+// to STANDBY instead of sitting on MULTIROOM, silent, retrying forever.
 func (s *Server) WatchLeader(ctx context.Context, every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()

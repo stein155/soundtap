@@ -105,9 +105,10 @@ The follow request carries the leader's device id as well as its address
 `multiroom-server` under the address, so one write changes both. The follower dials the leader's
 port 1704 every 30 s. When it does not answer, the device registry is asked for the address that
 id has now ([ADR 0043](0043-mdns-through-avahi.md)); a leader found there and answering is
-followed at the new address. After ten failed checks in a row (five minutes) the follower leaves
-the group: the file is removed and the source goes to STANDBY. A follow without an id still
-works and only gets the give-up.
+followed at the new address. A check where port 1704 does not answer but the leader's API does
+counts for nothing: the leader is there, and its supervisor brings snapserver back. After ten failed
+checks in a row (five minutes) the follower leaves the group: the file is removed and the source
+goes to STANDBY. A follow without an id still works and only gets the give-up.
 
 ### Sync from each speaker's measured audio chain
 

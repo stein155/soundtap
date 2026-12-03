@@ -358,7 +358,8 @@ func (g *Group) SyncLeaderPower(ctx context.Context, env Env) {
 }
 
 // LeaderGiveUp is how many failed checks in a row (one per WatchLeader tick) a follower
-// waits before it stops following: at 30 s a tick, five minutes.
+// waits before it stops following: at 30 s a tick, five minutes. A check whose leader
+// still answers its API does not count.
 const LeaderGiveUp = 10
 
 // CheckLeader runs one WatchLeader tick and returns the failure count for the next. The
@@ -378,10 +379,23 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 		return 0
 	}
 
+	moved := false
+
 	if deviceID != "" {
-		if ip := env.DeviceIP(deviceID); ip != "" && ip != host && env.LeaderReachable(ctx, ip) {
+		ip := env.DeviceIP(deviceID)
+		if ip != "" && ip != host && env.LeaderReachable(ctx, ip) {
 			return g.followMovedLeader(&env, host, deviceID, ip, fails)
 		}
+
+		moved = ip != "" && ip != host
+	}
+
+	// The leader is up and only its snapserver is not: its supervisor brings that back,
+	// waiting up to a minute between crashes. Counting those minutes broke the group of a
+	// leader whose snapserver kept crashing for five (2026-12-03), with the leader there
+	// all along. A leader the registry places elsewhere is not the speaker answering here.
+	if !moved && leaderAnswers(ctx, &env, host) {
+		return fails
 	}
 
 	if fails+1 < LeaderGiveUp {
@@ -391,6 +405,20 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 	g.leaveLostLeader(ctx, &env, host, deviceID)
 
 	return 0
+}
+
+// leaderAnswers reports whether the speaker at host answers what it plays.
+func leaderAnswers(ctx context.Context, env *Env, host string) bool {
+	if env.PeerNow == nil {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, leaderNowTimeout)
+	defer cancel()
+
+	_, ok := env.PeerNow(ctx, host)
+
+	return ok
 }
 
 // matchLeader brings a follower on source in line with what the leader is doing, and says

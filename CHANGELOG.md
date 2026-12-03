@@ -32,6 +32,14 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+### Fixed
+
+- A follower no longer leaves its group while the leader is still there and only the leader's
+  multiroom server keeps restarting; before, five minutes of that sent the follower to standby.
+- A SoundTouch 300 keeps its volume and mute when it goes to standby. The soundbar reported a
+  level of its own then, and the speaker took it over, unmuted. On waking, the speaker now gives
+  the soundbar its own volume.
+
 ## [app-v0.1.0-alpha.14] - 2026-12-03
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.14 carries; what it changes is listed under
