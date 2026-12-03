@@ -15,4 +15,6 @@ grep -Fqx '#define SPL_HANDOFF_WAIT_MS 60000' "${source}"
 grep -A 8 -F 'wait_for_stage_disconnect(struct rndis_device *rndis)' "${source}" |
     grep -Fq 'sizeof(buffer), &actual, SPL_HANDOFF_WAIT_MS);'
 grep -Fq 'device_wait_ms = SPL_HANDOFF_WAIT_MS;' "${source}"
+# Stage 2 polls: hotplug arrivals do not reach the loader's container.
+grep -Fq 'found = session_attach_present(&spl, 2, &physical_path,' "${source}"
 printf '%s\n' 'loader SPL handoff timing test passed'

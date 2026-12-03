@@ -1923,8 +1923,31 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 	log_stage = "SPL";
 	/* Mainline SPL can take over 20 seconds to re-enumerate after ROM leaves. */
 	device_wait_ms = SPL_HANDOFF_WAIT_MS;
-	if (!session_start(&spl, 2, &physical_path, rom_address) ||
-	    !run_stage(&spl, &uboot, false))
+	/*
+	 * Poll for the SPL gadget, as stage 3 does: hotplug arrivals do not reach
+	 * a container outside the host's network namespace, and once the SPL
+	 * power-cycles the PHY its gadget arrives after this session starts.
+	 */
+	{
+		uint64_t deadline = now_ms() + device_wait_ms;
+		bool found = false;
+		char path_text[40];
+
+		while (!found && now_ms() < deadline) {
+			session_stop(&spl);
+			found = session_attach_present(&spl, 2, &physical_path,
+			    rom_address);
+			if (!found)
+				nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
+		}
+		if (!found) {
+			log_line("timed out waiting for expected TI USB generation");
+			goto out;
+		}
+		format_path(&spl.path, path_text, sizeof(path_text));
+		log_line("device present path=%s", path_text);
+	}
+	if (!run_stage(&spl, &uboot, false))
 		goto out;
 	log_line("TFTP serving complete for u-boot.img; board copy and branch unproven");
 	if (payload_path == NULL && netconsole_seconds > 0) {
