@@ -185,8 +185,9 @@ def backup(rig: session.Rig, out: Path) -> dict:
             (work / piece.name).replace(partial / piece.name)
             state["pieces"][piece.name] = crc32(partial / piece.name)
         save_state(partial, state)
-        shutil.rmtree(work, ignore_errors=True)
-        if bad:
+        if not bad:
+            shutil.rmtree(work, ignore_errors=True)
+        else:
             raise fail(rig, log, f"session {number}: {'; '.join(bad)} (the pieces that did arrive are kept: run the same command again)")
     ident = state["identity"]
     check_mfg(ident["board"], plan.BOARDS[ident["board"]][1], (partial / plan.detect_pieces()[0].name).read_bytes())

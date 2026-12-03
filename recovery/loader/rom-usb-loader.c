@@ -63,6 +63,8 @@
  * the host is.
  */
 #define WATCH_READ_ERROR_GRACE_MS 30000
+/* A gadget that stays gone this long was halted by a U-Boot net command: look for its next generation. */
+#define WATCH_REATTACH_AFTER_MS 1500
 /*
  * An upload is only abandoned when the board goes quiet, not on a clock: a rootfs
  * partition is tens of megabytes and there is no useful upper bound on how long that
@@ -1523,11 +1525,10 @@ receive_upload(struct rndis_device *rndis, const struct udp_frame *wrq,
  * this same gadget is the only way to watch a bootcmd succeed or fail.
  */
 static bool
-watch_netconsole(struct hotplug_session *session, unsigned seconds,
-	const char *marker)
+watch_netconsole(struct hotplug_session *session, uint64_t deadline,
+	const char *marker, bool *gone)
 {
 	struct rndis_device rndis;
-	uint64_t deadline;
 	uint8_t packet[1600];
 	unsigned read_errors = 0;
 	uint64_t first_read_error = 0;
@@ -1544,8 +1545,8 @@ watch_netconsole(struct hotplug_session *session, unsigned seconds,
 	}
 	/* U-Boot's gadget, not the ROM's: give a write room to be re-armed. */
 	rndis_write_timeout_ms = 2000;
-	log_line("watching netconsole for %us", seconds);
-	deadline = now_ms() + (uint64_t)seconds * 1000;
+	log_line("watching netconsole for %us",
+	    (unsigned)((deadline - now_ms()) / 1000));
 	while (now_ms() < deadline) {
 		struct udp_frame frame;
 		struct arp_request arp;
@@ -1562,6 +1563,12 @@ watch_netconsole(struct hotplug_session *session, unsigned seconds,
 			if (read_errors == 0)
 				first_read_error = now;
 			read_errors++;
+			if (gone != NULL && now - first_read_error > WATCH_REATTACH_AFTER_MS) {
+				log_line("netconsole gadget gone after %ums: waiting for its next generation",
+				    (unsigned)(now - first_read_error));
+				*gone = true;
+				break;
+			}
 			if (now - first_read_error > WATCH_READ_ERROR_GRACE_MS) {
 				log_line("netconsole read failing for %ums (%u errors); giving up",
 				    (unsigned)(now - first_read_error), read_errors);
@@ -1647,6 +1654,8 @@ watch_netconsole(struct hotplug_session *session, unsigned seconds,
 	}
 	rndis_write_timeout_ms = USB_BULK_TIMEOUT_MS;
 	rndis_close(&rndis);
+	if (gone != NULL && *gone)
+		return false;
 	return marker == NULL || found;
 }
 
@@ -1921,22 +1930,39 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 	if (payload_path == NULL && netconsole_seconds > 0) {
 		/* Nothing to serve: U-Boot was told to boot from NAND, and all we
 		 * want is to read its netconsole while it tries. */
-		unsigned attempt;
+		unsigned attempt = 0;
 		bool marker_found = watch_marker == NULL;
+		uint64_t watch_end = now_ms() + (uint64_t)netconsole_seconds * 1000;
+		bool again = false;
 
 		log_stage = "UBOOT";
 		device_wait_ms = 2500;
 		session_stop(&spl);
-		for (attempt = 1; attempt <= UBOOT_STAGE_ATTEMPTS; attempt++) {
-			nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
+		/*
+		 * Every net command in U-Boot halts the ethernet device, so each upload ends
+		 * this generation of the gadget: attach to the next one and keep watching,
+		 * to the one deadline, until the marker is seen.
+		 */
+		while (now_ms() < watch_end && attempt < UBOOT_STAGE_ATTEMPTS) {
+			bool gone = false;
+
+			nanosleep(&(struct timespec){ .tv_sec = again ? 0 : 1,
+			    .tv_nsec = again ? 300000000L : 0 }, NULL);
 			session_stop(&third);
 			if (session_attach_present(&third, 3, &physical_path, 0)) {
-				if (watch_netconsole(&third, netconsole_seconds, watch_marker)) {
+				if (watch_netconsole(&third, watch_end, watch_marker, &gone)) {
 					marker_found = true;
 					break;
 				}
+				if (gone) {
+					again = true;
+					attempt = 0;
+					continue;
+				}
+				attempt++;
 				continue;
 			}
+			attempt++;
 			log_line("attempt %u did not reach U-Boot's gadget", attempt);
 		}
 		if (!marker_found) {
