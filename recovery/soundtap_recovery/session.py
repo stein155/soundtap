@@ -93,7 +93,7 @@ class Rig:
 
 def loader_command(rig: Rig, name: str, upload: Path, *, check: bool) -> list[str]:
     """Return the rom-usb-loader command line for one session image; --check reads the inputs and stops before USB."""
-    mlo, uboot = f"{rig.spl}/MLO", f"{name}/u-boot.img"
+    mlo, uboot = (f"{name}/MLO" if rig.spl == "sm2" else "st20/MLO"), f"{name}/u-boot.img"
     cmd = [str(rig.loader), "--usb-spl", "--mlo-sha256", rig.bundle.digest(mlo), "--uboot-sha256", rig.bundle.digest(uboot),
            str(rig.bundle.file(mlo)), str(rig.bundle.file(uboot)), "--watch", str(rig.watch), "--upload-dir", str(upload)]
     return [*cmd, "--check"] if check else cmd

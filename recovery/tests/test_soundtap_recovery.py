@@ -49,9 +49,10 @@ def make_bundle(folder: Path, *, st20: bool = True) -> bundle.Bundle:
     for name, spec in plan.bundle_sessions().items():
         (folder / name).mkdir(parents=True)
         (folder / name / "u-boot.img").write_text(spec)
-    for kind in ("sm2", "st20") if st20 else ("sm2",):
-        (folder / kind).mkdir()
-        (folder / kind / "MLO").write_bytes(b"spl-" + kind.encode())
+        (folder / name / "MLO").write_bytes(b"spl-" + name.encode())
+    if st20:
+        (folder / "st20").mkdir()
+        (folder / "st20/MLO").write_bytes(b"spl-st20")
     bundle.seal(folder)
     return bundle.load(folder)
 
@@ -346,7 +347,7 @@ class Bundles(Fixture):
     def test_the_loader_command_pins_both_images(self) -> None:
         """The loader is given the SHA-256 of the SPL and the U-Boot it serves, and the upload folder."""
         cmd = session.loader_command(self.rig(), "backup1", self.dir, check=False)
-        self.assertIn(self.bundle.digest("sm2/MLO"), cmd)
+        self.assertIn(self.bundle.digest("backup1/MLO"), cmd)
         self.assertIn(self.bundle.digest("backup1/u-boot.img"), cmd)
         self.assertEqual(cmd[cmd.index("--upload-dir") + 1], str(self.dir))
         self.assertEqual(session.loader_command(self.rig(), "backup1", self.dir, check=True)[-1], "--check")

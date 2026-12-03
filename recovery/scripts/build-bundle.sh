@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 # Build the rescue bundle soundtap-recovery boots a speaker with (maintainers; owners get the
-# bundle with the release): one RAM U-Boot per session of the dump plan, the sm2 RAM SPL and,
+# bundle with the release): one RAM U-Boot per session of the dump plan, its RAM SPL and,
 # with --st20-mlo, the ST20's raw SPL. Read-only on the speaker: these images only read NAND.
 #
 #   recovery/scripts/build-bundle.sh [--st20-mlo MLO] [--loader] [--standalone] [OUT]
@@ -34,7 +34,7 @@ test ! -e "${OUT}" || { echo "output already exists: ${OUT}" >&2; exit 1; }
 [[ -z "${ST20_MLO}" ]] || test -f "${ST20_MLO}" || { echo "no such file: ${ST20_MLO}" >&2; exit 1; }
 ART=$(mktemp -d)
 trap 'rm -rf "${ART}"' EXIT
-mkdir -p "${OUT}/sm2"
+mkdir -p "${OUT}"
 
 while IFS=$'\t' read -r name spec; do
   [[ -n "${name}" ]] || continue
@@ -42,12 +42,8 @@ while IFS=$'\t' read -r name spec; do
   WLA_UBOOT_OUT="${ART}/build" WLA_UBOOT_NAND_DUMP="${spec}" WLA_UBOOT_NAND_DUMP_OOB=1 "${REPO}/os/bootloader/build-wla-uboot.sh"
   mkdir "${OUT}/${name}"
   cp "${ART}/build/u-boot.img" "${OUT}/${name}/u-boot.img"
-  # Every session's RAM SPL is the same build; one that differs is a mistake worth stopping for.
-  if [[ -f "${OUT}/sm2/MLO" ]]; then
-    cmp -s "${ART}/build/MLO" "${OUT}/sm2/MLO" || { echo "the SPL of ${name} differs from the first build's" >&2; exit 1; }
-  else
-    cp "${ART}/build/MLO" "${OUT}/sm2/MLO"
-  fi
+  # The RAM SPL carries the session's boot command, so each session has its own.
+  cp "${ART}/build/MLO" "${OUT}/${name}/MLO"
 done < <(python3 "${HERE}/soundtap-recovery" bundle-spec)
 
 SEAL=("${OUT}")

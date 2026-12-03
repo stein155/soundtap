@@ -5,9 +5,10 @@
 
     bundle.json    the tool version and the sessions the U-Boots were built for
     SHA256SUMS     every other file
-    sm2/MLO        the raw SPL the ROM takes on the ST10, WLA and ST300
-    st20/MLO       the same for the ST20 (optional)
     <session>/u-boot.img, one RAM U-Boot per session of plan.bundle_sessions()
+    <session>/MLO  the raw SPL the ROM takes on the ST10, WLA and ST300; it carries the session's
+                   boot command, so every session has its own
+    st20/MLO       the ST20's raw SPL, the same for every session (optional)
 
 Everything is checked against SHA256SUMS before the loader sees it, and the sessions the
 bundle was built for must be the ones this version of the tool plans.
@@ -74,12 +75,9 @@ def load(directory: Path) -> Bundle:
         msg = f"{directory} holds U-Boots for another dump plan than this tool's: build the bundle again"
         raise RecoveryError(msg)
     table = sums(directory)
-    wanted = [f"{name}/u-boot.img" for name in plan.bundle_sessions()]
-    spls = tuple(kind for kind in SPLS if f"{kind}/MLO" in table)
-    if "sm2" not in spls:
-        msg = f"{directory} has no sm2/MLO"
-        raise RecoveryError(msg)
-    for rel in [*wanted, *(f"{kind}/MLO" for kind in spls)]:
+    wanted = [f"{name}/{part}" for name in plan.bundle_sessions() for part in ("u-boot.img", "MLO")]
+    spls = ("sm2", *(["st20"] if "st20/MLO" in table else []))
+    for rel in [*wanted, *(["st20/MLO"] if "st20" in spls else [])]:
         path = directory / rel
         if path.is_symlink() or not path.is_file():
             msg = f"{path} is missing or a symlink"
@@ -99,7 +97,8 @@ def seal(directory: Path, st20_release_mlo: Path | None = None) -> None:
             raise RecoveryError(str(exc)) from exc
         (directory / "st20").mkdir(exist_ok=True)
         (directory / "st20/MLO").write_bytes(raw)
-    names = [f"{name}/u-boot.img" for name in plan.bundle_sessions()] + [f"{kind}/MLO" for kind in SPLS if (directory / kind / "MLO").is_file()]
+    names = [f"{name}/{part}" for name in plan.bundle_sessions() for part in ("u-boot.img", "MLO")]
+    names += ["st20/MLO"] if (directory / "st20/MLO").is_file() else []
     for rel in names:
         if not (directory / rel).is_file():
             msg = f"{directory / rel} is missing"
