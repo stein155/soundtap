@@ -34,6 +34,9 @@ concurrency:
 
 jobs:
   package:
+    # A release commit is built by the production build a release dispatches for it, so the
+    # alpha build of the same push would only compile it twice (and was cancelled for it).
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore(release)')
     # A GitHub-hosted x64 runner (ADR 0011): an empty machine every run, so every build
     # starts from no Buildroot tree.
     runs-on: ubuntu-24.04

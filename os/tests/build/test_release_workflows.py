@@ -158,7 +158,11 @@ class ReleaseShapeTest(unittest.TestCase):
 
 
 class CveJobTest(unittest.TestCase):
-    """The CVE check, in build.yml."""
+    """The CVE check and the release commit's push build, in build.yml."""
+
+    def test_a_release_commit_is_not_built_twice(self) -> None:
+        """The push build skips a chore(release) commit: the production build of its release is the one that counts."""
+        self.assertIn("!startsWith(github.event.head_commit.message, 'chore(release)')", package_job)
 
     def test_the_cve_check_is_a_job_of_its_own(self) -> None:
         """The NVD query runs next to the install gate, from the build's SBOM, and still decides the run."""
