@@ -3,25 +3,25 @@
 
 name: Release all
 
-# The whole release from one dispatch (RELEASING.md): the production build, then both release
-# lanes, then, for an alpha, their signing. It is the three manual dispatches in a row, each
-# still the same workflow with the same gates:
-#   build.yml   the production candidate. It starts at once, next to CI, which is what made
-#               the old route wait 14 minutes before the build could even begin.
-#   release.yml ci-passed waits for CI on this commit (and fails when CI fails), so neither
-#               lane publishes a commit CI has not passed; the os lane publishes this run's
-#               candidate, byte for byte, as before.
-#   sign.yml    an alpha's drafts are signed by release.yml as ever; with publish they are
-#               signed again and made public, as a second dispatch of sign.yml does.
-# build.yml, release.yml and sign.yml each stay dispatchable on their own.
+# The whole release from one dispatch (RELEASING.md): the owner's OK is the dispatch, and the
+# one thing left for a person is the staged rollout on the maintainer's own speakers, which
+# waits on an approval of the `rollout` environment instead of a second dispatch.
+#   preflight   versions, CHANGELOG sections, README screenshots and, for an alpha, that the
+#               rollout approval exists, all before the hours of build
+#   build       the production candidate (build.yml), started at once, next to CI
+#   release-*   both lanes' drafts (release.yml); ci-passed waits for CI on this commit; an
+#               alpha's drafts are signed there, as ever
+#   rollout     waits for the maintainer: install the signed drafts on the bench speakers
+#               (the run summary says how), then approve the deployment
+#   publish-*   sign.yml with publish, for both tags
+#   feed        feed-update.yml: the first-install feeds from the published .stu files,
+#               committed to main
+# An alpha runs all of it. A release (X.Y.Z) stops after the drafts: its hardware reports come
+# from the soak of that very candidate, so sign.yml refuses until releases/os-vX.Y.Z is on main
+# (RELEASING.md, Steps 5 and 7); then sign.yml publish and feed-update.yml finish it.
+# build.yml, release.yml, sign.yml and feed-update.yml each stay dispatchable on their own.
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: "Publish the signed alpha drafts afterwards (only once your own speakers took them)"
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -31,7 +31,69 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # actions: the rollout environment's protection rules.
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      alpha: ${{ steps.checks.outputs.alpha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The version files, the tags and the CHANGELOG agree
+        id: checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main || { echo "release only from main, not $GITHUB_REF" >&2; exit 1; }
+          os=$(tr -d ' \n' < os/VERSION) app=$(tr -d ' \n' < app/VERSION)
+          re='^[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[1-9][0-9]*)?$'
+          [[ "$os" =~ $re && "$app" =~ $re ]] ||
+            { echo "os/VERSION and app/VERSION must be X.Y.Z or X.Y.Z-alpha.N" >&2; exit 1; }
+          alpha=false app_alpha=false
+          if [[ "$os" == *-alpha.* ]]; then alpha=true; fi
+          if [[ "$app" == *-alpha.* ]]; then app_alpha=true; fi
+          [ "$alpha" = "$app_alpha" ] ||
+            { echo "os/VERSION and app/VERSION must both be alphas or both releases" >&2; exit 1; }
+          for tag in "os-v$os" "app-v$app"; do
+            ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "$tag exists: raise its VERSION first" >&2; exit 1; }
+            python3 tools/release/changelog.py check "$tag"
+          done
+          echo "alpha=$alpha" >> "$GITHUB_OUTPUT"
+      - name: README screenshots were made from this commit's web UI
+        run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
+      # The per-model hardware reports belong to a release, whose candidate the soak tests;
+      # an alpha is published before its hardware approval (ADR 0035). Said here, plainly,
+      # so nobody reads a green preflight as a hardware pass.
+      - name: Hardware reports
+        env:
+          ALPHA: ${{ steps.checks.outputs.alpha }}
+        run: |
+          if [ "$ALPHA" = true ]; then
+            echo "Hardware reports: SKIPPED for an alpha (ADR 0035); the maintainer's bench speakers are the rollout approval below." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Hardware reports: not checked here. This run stops after the drafts; sign.yml refuses until releases/os-v$(tr -d ' \n' < os/VERSION) holds the four reports on main." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      # An environment that does not exist is created without protection by the first job that
+      # names it, and the publish would then run without anyone's approval: refuse that now.
+      - name: The rollout environment waits for a reviewer
+        if: steps.checks.outputs.alpha == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/rollout" \
+            -q '[.protection_rules[]? | select(.type == "required_reviewers")] | length') ||
+            { echo "cannot read the environment 'rollout': create it (RELEASING.md, The rollout environment)" >&2; exit 1; }
+          test "$rules" -gt 0 ||
+            { echo "environment 'rollout' has no required reviewer, so publishing would not wait for you" >&2; exit 1; }
+
   build:
+    needs: preflight
     # What build.yml's package job asks for.
     permissions:
       actions: write
@@ -66,9 +128,39 @@ jobs:
       lane: app
     secrets: inherit
 
+  # Alphas only. The drafts are signed; they stay drafts until the deployment below is approved.
+  announce:
+    needs: [preflight, release-os, release-app]
+    if: needs.preflight.outputs.alpha == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: What to do before approving
+        env:
+          OS_TAG: ${{ needs.release-os.outputs.tag }}
+          APP_TAG: ${{ needs.release-app.outputs.tag }}
+        run: |
+          {
+            echo "### Staged rollout"
+            echo "The drafts $OS_TAG and $APP_TAG are signed. Install them on your own speakers (Updates page, the file with its .sig):"
+            echo '```'
+            echo "gh release download $OS_TAG -p 'SoundTap-Core-*' -D ~/soundtap-stage/$OS_TAG"
+            echo "gh release download $APP_TAG -p 'SoundTap-app-*' -D ~/soundtap-stage/$APP_TAG"
+            echo '```'
+            echo "Then approve the **rollout** deployment of this run: it publishes both and points the first-install feeds at the new Core."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  rollout:
+    needs: announce
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # The pause: this job starts when a required reviewer approves the deployment.
+    environment: rollout
+    steps:
+      - run: echo "The maintainer approved the staged rollout."
+
   publish-os:
-    needs: release-os
-    if: inputs.publish && contains(needs.release-os.outputs.tag, '-alpha.')
+    needs: [release-os, rollout]
     permissions:
       contents: write
     uses: ./.github/workflows/sign.yml
@@ -78,8 +170,7 @@ jobs:
     secrets: inherit
 
   publish-app:
-    needs: release-app
-    if: inputs.publish && contains(needs.release-app.outputs.tag, '-alpha.')
+    needs: [release-app, rollout]
     permissions:
       contents: write
     uses: ./.github/workflows/sign.yml
@@ -87,3 +178,11 @@ jobs:
       tag: ${{ needs.release-app.outputs.tag }}
       publish: true
     secrets: inherit
+
+  feed:
+    needs: [release-os, publish-os]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/feed-update.yml
+    with:
+      tag: ${{ needs.release-os.outputs.tag }}

@@ -25,6 +25,7 @@ workflow = (root / ".github/workflows/build.yml").read_text()
 release = (root / ".github/workflows/release.yml").read_text()
 sign = (root / ".github/workflows/sign.yml").read_text()
 release_all = (root / ".github/workflows/release-all.yml").read_text()
+feed_update = (root / ".github/workflows/feed-update.yml").read_text()
 
 ci = (root / ".github/workflows/build-stu.yml").read_text()
 # The package job: everything before the install gate's matrix.
@@ -162,32 +163,69 @@ class ReleaseAllTest(unittest.TestCase):
     """release-all.yml: one dispatch from the production build to the signed drafts, with the gates of the three workflows it calls."""
 
     def test_one_dispatch_runs_build_then_both_lanes(self) -> None:
-        """The production build starts at once; both lanes wait for it, and the os lane takes this run's candidate."""
+        """The checks come first, then the production build, which starts at once; both lanes wait for it, and the os lane takes this run's candidate."""
         self.assertIn("uses: ./.github/workflows/build.yml\n    with:\n      profile: production\n", release_all)
+        self.assertIn("  build:\n    needs: preflight\n", release_all)
         for job, lane in (("release-os", "os"), ("release-app", "app")):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn("needs: build\n", block, job)
             self.assertIn("uses: ./.github/workflows/release.yml\n", block, job)
             self.assertIn(f"lane: {lane}\n", block, job)
         self.assertIn("build-run: ${{ github.run_id }}", release_all)
-        self.assertNotIn("needs:", release_all.split("\n  build:\n", 1)[1].split("\n\n", 1)[0])
+        self.assertNotIn("needs:", release_all.split("\n  preflight:\n", 1)[1].split("\n\n", 1)[0])
+        self.assertNotIn("inputs:", release_all.split("\njobs:")[0])
         self.assertIn("workflow_call:", workflow)
         self.assertIn("workflow_call:", release)
 
-    def test_publishing_is_optional_and_only_for_alphas(self) -> None:
-        """Nothing is published unless asked for, and only an alpha is, as sign.yml's own hardware-report rule needs for a release."""
-        self.assertIn("default: false", release_all)
+    def test_preflight_checks_the_release_before_the_build(self) -> None:
+        """Versions, tags, CHANGELOG sections and screenshots fail in a minute, not after the build; the hardware gate is stated, not skipped silently."""
+        block = release_all.split("\n  preflight:\n", 1)[1].split("\n\n  build:\n", 1)[0]
+        self.assertIn('test "$GITHUB_REF" = refs/heads/main', block)
+        self.assertIn('python3 tools/release/changelog.py check "$tag"', block)
+        self.assertIn("os/VERSION and app/VERSION must both be alphas or both releases", block)
+        self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', block)
+        self.assertIn("Hardware reports: SKIPPED for an alpha (ADR 0035)", block)
+        self.assertIn("sign.yml refuses until releases/os-v", block)
+
+    def test_publishing_waits_for_the_rollout_approval_and_only_alphas_run_on(self) -> None:
+        """The staged rollout is an environment approval, not a dispatch: publish, and then the feeds, start only after it.
+
+        The environment must really hold a reviewer (checked up front), or it would be created
+        empty and let the publish through. A release (not an alpha) stops after its drafts.
+        """
+        self.assertIn("    environment: rollout\n", release_all)
+        self.assertIn("required_reviewers", release_all)
+        self.assertIn("  rollout:\n    needs: announce\n", release_all)
+        self.assertIn("  announce:\n    needs: [preflight, release-os, release-app]\n    if: needs.preflight.outputs.alpha == 'true'", release_all)
         for job, needs in (("publish-os", "release-os"), ("publish-app", "release-app")):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"if: inputs.publish && contains(needs.{needs}.outputs.tag, '-alpha.')", block, job)
+            self.assertIn(f"needs: [{needs}, rollout]\n", block, job)
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
+            self.assertIn("      publish: true\n", block, job)
             self.assertIn("    secrets: inherit", block.splitlines(), job)
+        feed = release_all.split("\n  feed:\n", 1)[1]
+        self.assertIn("needs: [release-os, publish-os]\n", feed)
+        self.assertIn("uses: ./.github/workflows/feed-update.yml\n", feed)
+
+    def test_feed_update_commits_the_feeds_of_a_published_release(self) -> None:
+        """The feeds come from the published .stu files, pass the feed check, and reach main by the contents API; an alpha never replaces a release."""
+        self.assertIn("workflow_call:", feed_update)
+        self.assertIn("workflow_dispatch:", feed_update)
+        self.assertIn('test "$GITHUB_REF" = refs/heads/main', feed_update)
+        self.assertIn('-p "SoundTap-Core-$version.stu" -p "SoundTap-Core-$version-preview.stu"', feed_update)
+        self.assertIn("--write-index updates/soundtouch --host https://github.com", feed_update)
+        self.assertIn("--preview --write-index updates/soundtouch-preview", feed_update)
+        self.assertIn("python3 tools/release/feed_check.py updates/soundtouch &&", feed_update)
+        self.assertIn("python3 tools/release/feed_check.py --preview updates/soundtouch-preview", feed_update)
+        self.assertIn('gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$file" -f branch=main', feed_update)
+        self.assertIn("A release is out: an alpha does not take the feeds.", feed_update)
+        self.assertNotIn("git push", feed_update)
 
     def test_release_all_never_sees_the_release_key(self) -> None:
         """Like release.yml: the key is sign.yml's, in its environment, from main."""
         self.assertNotIn("SOUNDTAP_RELEASE_KEY", release_all)
         self.assertNotIn("secrets.SOUNDTAP", release_all)
-        self.assertNotIn("environment:", release_all)
+        self.assertNotIn("environment: release", release_all)
 
     def test_ci_is_waited_for_not_skipped(self) -> None:
         """The build no longer waits for CI, so ci-passed does: success passes, a finished run without one fails."""

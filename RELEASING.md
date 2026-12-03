@@ -184,6 +184,8 @@ again. The check proves which UI the images come from, not that they look right.
    `tools/release/feed_check.py updates/soundtouch` and
    `tools/release/feed_check.py --preview updates/soundtouch-preview` before opening the PR; the **Update feed**
    workflow runs both again on the PR (see [The first-install feed](#the-first-install-feed)).
+   `release-all.yml` does this step for an alpha, and `feed-update.yml` (dispatch it with the tag)
+   for a release, without the PR: it commits the two files to `main` itself.
 
 ```sh
 # raise os/VERSION and give the tag its CHANGELOG.md section in a PR, merge it
@@ -246,23 +248,40 @@ so installing an older alpha over a newer one, or an alpha over its release, is 
 
 ```sh
 # set os/VERSION and app/VERSION to X.Y.Z-alpha.N with CHANGELOG.md sections for both tags, merge
-gh workflow run release-all.yml            # build, both drafts, both signed; run it at once, next to CI
-# ...install both with their .sig on your own speakers through the Updates page...
-gh workflow run sign.yml -f tag=os-vX.Y.Z-alpha.N -f publish=true
-gh workflow run sign.yml -f tag=app-vX.Y.Z-alpha.N -f publish=true
-# then point the first-install feed at the alpha (step 8), while no release is out
+gh workflow run release-all.yml    # at once: it builds next to CI. Approve "rollout" when your speakers took the drafts
 ```
 
-**Release all** (`release-all.yml`) is the three dispatches that were here (Build with
-`profile=production`, then `release.yml` for each lane) as one run, with the same gates: the
-production build starts at once, next to CI on the commit; `release.yml`'s CI check then waits
-for CI and fails when CI fails, so neither lane publishes a commit CI has not passed; the os lane
-publishes the candidate of this very run, byte for byte; an alpha's drafts are signed as before.
-`-f publish=true` also publishes them, which is the two `sign.yml` dispatches; leave it out until
-your own speakers took the drafts. The three workflows stay dispatchable on their own. A push of
-a `chore(release)` commit does not start the alpha-profile Build, because this run builds that
-commit as production; for a release commit that is not released at once, dispatch Build by hand.
-A release (not an alpha) still needs its hardware reports on `main` before `sign.yml` signs it.
+**Release all** (`release-all.yml`) is every per-release step of [Steps](#steps) for an
+alpha in one run, with the gates of the workflows it calls. The dispatch is the maintainer's
+OK; the one thing that stays a person's is the staged rollout (Step 6), which waits on the
+approval of the `rollout` environment instead of a second dispatch:
+
+1. **Preflight**, in a minute and before the hours of build: the run is on `main`;
+   `os/VERSION` and `app/VERSION` are valid and both alphas or both releases; neither tag exists;
+   `CHANGELOG.md` has a dated section with entries for each tag; the README screenshots come from
+   this commit's UI; and the `rollout` environment really has a required reviewer (see
+   [The rollout environment](#the-rollout-environment)).
+   The run summary states the hardware reports: **skipped for an alpha** (ADR 0035), whose bench
+   speakers are the rollout approval.
+2. **Build** (`build.yml`, production). It starts at once, next to CI on the commit.
+3. **Release** (`release.yml`) for both lanes. Its CI check waits for CI on this commit and fails
+   when CI fails, so neither lane publishes a commit CI has not passed. The os lane publishes the
+   candidate of this very run, byte for byte. An alpha's drafts are signed there.
+4. **Rollout.** The run summary lists the commands for the signed drafts. Install them on your own
+   speakers, then approve the **rollout** deployment of the run.
+5. **Publish**: `sign.yml` with `publish` for both tags, then **Update feed from a release**
+   (`feed-update.yml`): the two first-install feeds are regenerated from the published `.stu`
+   files, with their real length and CRC, pass `feed_check.py` and are committed to `main`
+   (Step 8). An alpha takes the feeds only while no release is out.
+
+A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
+candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/os-vX.Y.Z` on `main`. Merge
+the reports, then `gh workflow run sign.yml -f tag=os-vX.Y.Z` (and `app-vX.Y.Z`), install, `-f
+publish=true`, and `gh workflow run feed-update.yml -f tag=os-vX.Y.Z`. `build.yml`, `release.yml`,
+`sign.yml` and `feed-update.yml` stay dispatchable on their own, which is what Steps 1-8 above
+describe. A push of a `chore(release)` commit does not start the alpha-profile Build, because this
+run builds that commit as production; for a release commit that is not released at once, dispatch
+Build by hand.
 
 The first-install feed may name an alpha: new owners install it while no release is out. The
 install scripts install the newest release, and the newest alpha only while there is none.
@@ -479,6 +498,31 @@ The maintainer sets it up once, and again with new secrets after a rotation:
 `release.yml` has no secret, and the environment refuses any other branch, pull requests and
 forks. GitHub masks the secrets in logs; `sign.yml` never prints them or turns on shell
 tracing, and a test checks that it does not.
+
+### The rollout environment
+
+`release-all.yml` publishes only after the maintainer approved the staged rollout, and that
+approval is a required reviewer on the GitHub Actions environment `rollout`. The maintainer sets
+it up once:
+
+```sh
+printf '{"reviewers": [{"type": "User", "id": %s}]}' "$(gh api user -q .id)" |
+  gh api -X PUT repos/stein155/soundtap/environments/rollout --input -
+```
+
+A workflow that names an environment that does not exist creates it empty, with no reviewer, and
+would then publish without waiting. So the preflight of `release-all.yml` reads the environment's
+protection rules and refuses to start an alpha unless a required reviewer is there. The
+environment holds no secret; the release key stays in `release` ([The release
+environment](#the-release-environment)), and `sign.yml` still signs only from `main`.
+
+`feed-update.yml` commits `updates/soundtouch` and `updates/soundtouch-preview` to `main`
+through the contents API with the workflow's token, so GitHub signs the commits. If `main` is
+protected as [The first-install feed](#the-first-install-feed) asks (pull request and code-owner
+review for everyone, no bypass), that commit is refused and the run fails, with the two files as
+the run's `feeds` artifact. To let the automation through, add the GitHub Actions app as a bypass
+actor of the rule for `updates/` and nothing else: the feed check still runs inside the workflow
+before the commit, and `feed.yml` still runs on every other change to the feeds.
 
 ### Installing your own builds
 
