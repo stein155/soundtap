@@ -417,7 +417,7 @@ class RomUsbRestoreTest(unittest.TestCase):
         stu = self.tmp / "Update.stu"
         stu.write_bytes(make_stu([
             ("soundtap-installer", b"installer" * 10), ("soundtap-kernel.rhino", b"k" * 100),
-            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl", self.wla_mlo + b"\xff" * 0x14),
+            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl", self.mlo + b"\xff" * 0x14),
             ("soundtap-uboot", self.uboot)]))
         a = self.plan("--model", "wla", "--images", str(self.images))
         b = self.plan("--model", "wla", "--stu", str(stu))
