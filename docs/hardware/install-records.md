@@ -394,7 +394,7 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
 `recovery/soundtap-recovery` (`detect`, `backup`, `verify`; [owner page](../owners/usb-backup.md),
 [contributor note](../contributors/recovery-tool.md)) reads the whole NAND with OOB over ROM USB
 and writes `mtdN-<name>.oob` files with a manifest, the form the restore script below reads. It
-writes nothing to the board. Decision: a Wireless Link run of `detect` and `backup` is the hardware proof for all four models, the ST20 needing the BUSY pad as its extra step to reach ROM USB mode; a run on each other model is not required. No run of it is recorded yet.
+writes nothing to the board. Decision: a Wireless Link run of `detect` and `backup` is the hardware proof for all four models, the ST20 needing the BUSY pad as its extra step to reach ROM USB mode; a run on each other model is not required. On the Wireless Link, 2026-12-03: `detect` named the model and board and found no bad blocks; `backup` read all 13 partitions in five rounds and `verify` passed. Against an earlier `nand-backup-ssh.sh` copy of the same speaker, every partition that had not changed since was identical byte for byte, OOB included, and no page differed in its OOB alone. The speaker booted normally afterwards.
 
 ### Repairing the boot chain over ROM USB
 

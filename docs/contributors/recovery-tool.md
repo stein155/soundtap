@@ -31,6 +31,13 @@ Before the first piece it prints `rt_b`, `rt_m` and the SYSBOOT word. The `detec
 only `NAND.Manufacturing-Data`. `python3 recovery/soundtap-recovery bundle-spec` prints every
 session; `os/support/check_wla_uboot_ram.py` checks each built image against the same bootcmd.
 
+Two things found on a Wireless Link. Every `tftpput` halts U-Boot's Ethernet gadget, which
+returns as a new USB device; the loader's netconsole watch attaches to the next generation and
+keeps going to one deadline, so a session of several pieces works. And each session's RAM SPL
+differs from the others (it carries the boot command), so the bundle holds one `MLO` per session.
+The loader only runs as root: on the Pi the bench runs it in a container with the USB bus
+mounted, using a loader built for that container's Debian release.
+
 Model by board: `rhino` is the ST10, `binky` the WLA, `ginger` the ST300 (all on module `sm2`,
 SYSBOOT low bits `01011b`) and `spotty` the ST20 (module `scm`, `10010b`). Anything else is
 refused, and so is a board whose parts disagree.

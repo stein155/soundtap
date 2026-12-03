@@ -28,8 +28,7 @@ WATCH = 150  # the SPL's watchdog is 120 s; a session that is not done by then i
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
 HINTS = (
-    ("LIBUSB_ERROR_ACCESS", "no permission to open the USB device: run this with sudo, or install the udev rule "
-                            "recovery/loader/70-soundtap-rom-usb.rules and log in again"),
+    ("LIBUSB_ERROR_ACCESS", "no permission to open the USB device: run this with sudo"),
     ("more than one", "more than one speaker is in ROM USB mode: connect one at a time"),
     ("did not reach U-Boot", "the SPL ran but U-Boot did not come up: power-cycle the speaker and run it again"),
 )

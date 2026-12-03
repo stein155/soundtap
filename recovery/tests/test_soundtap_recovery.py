@@ -244,6 +244,7 @@ class Backup(Fixture):
         self.assertIn(lost, str(caught.exception))
         self.assertIn("run the same command again", str(caught.exception))
         self.assertTrue((out / ".partial" / sessions[0][0].name).is_file())
+        self.assertTrue((out / ".partial/session2/loader.log").is_file(), "the log of the failed session is kept")
         self.assertFalse((out / "manifest.json").exists())
         first_calls = len(self.calls.read_text().splitlines())
         manifest = self.backup(self.board())
@@ -427,7 +428,7 @@ class UsbBus(unittest.TestCase):
 
     def test_hints_name_the_fix(self) -> None:
         """Known loader failures give a sentence: permissions, two speakers, no U-Boot."""
-        self.assertIn("udev rule", session.hint_for("open failed: LIBUSB_ERROR_ACCESS"))
+        self.assertIn("sudo", session.hint_for("open failed: LIBUSB_ERROR_ACCESS"))
         self.assertIn("one at a time", session.hint_for("found more than one device"))
         self.assertEqual(session.hint_for("fine"), "")
 
