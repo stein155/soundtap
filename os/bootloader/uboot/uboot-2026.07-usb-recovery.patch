@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,1902 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,1903 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -1189,6 +1189,7 @@ index 40f3f73ce..468db0c20 100644
 +	"r_newdev", "r_sda", "r_sda1", "r_session", "r_storage", "r_timeout", "r_vberr", "r_vvalid",
 +	"ethact", "ipaddr", "netmask", "serverip", "ncip",
 +	"bl_ok", "bl_magic", "bl_total", "bl_len", "bl_crc", "bl_sum",
++	"board_name", "board_rev", "board_serial", "rt_slot",
 +};
 +
 +static void rt_env_retire(void)

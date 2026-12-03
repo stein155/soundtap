@@ -57,7 +57,11 @@ func st20Extra() map[string]int {
 // on alpha.13 with soundtap.recovery=-27: at least 400 bytes past what an installed stock
 // environment leaves free. The names are invented.
 func st10Leftovers() map[string]int {
-	return map[string]int{"retouch_diag1": 237, "retouch_diag3": 314, "rootfstype": 6, "optargs_old": 40}
+	return map[string]int{
+		"retouch_diag1": 237, "retouch_diag3": 314, "rootfstype": 6, "optargs_old": 40,
+		// What a pre-alpha.10 U-Boot saved from the blank board EEPROM, and a development slot.
+		"board_name": 80, "board_rev": 71, "board_serial": 66, "rt_slot": 4,
+	}
 }
 
 // lengths is how many bytes entries of these value lengths take: key=value and its NUL each.
@@ -149,7 +153,9 @@ func TestLegacyFitST10WithItsHistory(t *testing.T) {
 		t.Errorf("left out, largest first: %q", fit.LeftOut)
 	}
 
-	if !slices.Equal(fit.Retired, []string{"retouch_diag3", "retouch_diag1"}) ||
+	if !slices.Equal(fit.Retired, []string{
+		"retouch_diag3", "retouch_diag1", "board_name", "board_rev", "board_serial", "rt_slot",
+	}) ||
 		!slices.Equal(fit.Unknown, []string{"optargs_old", "rootfstype"}) {
 		t.Errorf("retired %q, unknown %q", fit.Retired, fit.Unknown)
 	}

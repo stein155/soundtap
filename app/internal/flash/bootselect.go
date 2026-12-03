@@ -231,8 +231,10 @@ type Reader func(name string, args ...string) ([]byte, error)
 
 // retiredEnvKeys are entries earlier builds left in the environment that nothing reads any
 // more: an owner's own signing key from before 0.1.0 (ADR 0048 no longer has one), what the
-// ReTouch development builds' boot diagnostics saved, and what the development U-Boots'
-// network-console probes set. Every fw_setenv write, which happens anyway (an install's slot
+// ReTouch development builds' boot diagnostics saved, what the development U-Boots'
+// network-console probes set, the board information our U-Boot saved from the board EEPROM
+// before 0.1.0-alpha.10 (junk on boards without one, as the ST10's), and a development
+// build's slot. Every fw_setenv write, which happens anyway (an install's slot
 // selection, the boot confirmation), removes the ones present; U-Boot drops them at every
 // boot, so its next save leaves them out as well (rt_env_retired in the USB stick's U-Boot
 // patch, entry for entry).
@@ -244,6 +246,7 @@ func retiredEnvKeys() []string {
 		"r_newdev", "r_sda", "r_sda1", "r_session", "r_storage", "r_timeout", "r_vberr", "r_vvalid",
 		"ethact", "ipaddr", "netmask", "serverip", "ncip",
 		"bl_ok", "bl_magic", "bl_total", "bl_len", "bl_crc", "bl_sum",
+		"board_name", "board_rev", "board_serial", "rt_slot",
 	}
 }
 

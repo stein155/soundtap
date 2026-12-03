@@ -77,7 +77,7 @@ jobs:
           da01a31d5d8f49999726c4de598e2bb8871cfcd10a1ae7e67023f9ab9e82a376  st20-spl/u-boot-spl.bin
           4a9ecccbba4b1d7c91a75c68ae8bfa416365aa6120129baa704615596893c07a  st20-spl/uImage-spl-sram
           41852b248c4fd8ffc0e031b9fac245015f9282e1225c8a944de6614711ecd216  wla-spl/MLO
-          46a473a849a7c31c8f8f090005659243a79a4148f8bb409eec56051a7618ca7b  wla-uboot/u-boot.img
+          e87b4dd4af39f321103267b6bb7586f918e601a2108f8a43fb2ece575b12e626  wla-uboot/u-boot.img
           SUMS
       # The rescue chain (docs/hardware/st20/rom-usb-recovery.md) serves these bytes.
       # One copy: the sums above hold both legs to the same bytes.

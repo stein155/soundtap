@@ -912,10 +912,10 @@ func TestConfirmBringsBootLimitUpToDate(t *testing.T) {
 	}
 }
 
-// Our U-Boot saves board_serial out of uninitialised SRAM with the boot count, newlines
-// and all, as it did on an ST10 (2026-11-23). fw_printenv prints such a value over
-// several lines; the boot count still reads and the confirm still clears it, leaving the
-// value as it was.
+// Our U-Boot before 0.1.0-alpha.10 saved board_serial out of uninitialised SRAM with the
+// boot count, newlines and all, as it did on an ST10 (2026-11-23). fw_printenv prints such a
+// value over several lines; the boot count still reads, and the confirm clears it and, as
+// board_serial is retired, removes the value with it.
 func TestConfirmReadsAnEnvironmentWithAMultiLineValue(t *testing.T) {
 	t.Parallel()
 
@@ -949,7 +949,7 @@ func TestConfirmReadsAnEnvironmentWithAMultiLineValue(t *testing.T) {
 		t.Errorf("the confirm left upgrade_available=%q", v)
 	}
 
-	if v, _ := env.Get("board_serial"); v != garbage {
-		t.Errorf("board_serial = %q, want it untouched", v)
+	if v, ok := env.Get("board_serial"); ok {
+		t.Errorf("board_serial = %q, want it removed with the confirm", v)
 	}
 }
