@@ -395,7 +395,7 @@ index b5f69a45..2d057cbf 100644
 +		.zq_config = 0x50074be4,
 +		.emif_ddr_phy_ctlr_1 = 0x00100006,
 +	};
-+	bool fast_bin = (readl(CTRL_DEVICE_BASE + 0x7fc) & 0x30000) == 0x20000;
++	bool fast_bin = (readl(CTRL_BASE + 0x7fc) & 0x30000) == 0x20000;
 +
 +	/* GPIO0 clock is unavailable during ROM USB boot; efuse selects ratios. */
 +	writel(2, CM_PER + 0xd0);

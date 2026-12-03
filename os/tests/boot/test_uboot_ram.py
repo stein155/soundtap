@@ -156,7 +156,11 @@ class UBootRamCheckTest(unittest.TestCase):
         self.assertIn("config_ddr(303, &ioregs_evmsk, fast_bin ? &fast : &slow, &cmd, &emif, 0);", patch)
         self.assertIn("CM_CLKMODE_DPLL_DPLL_EN_MASK", patch)
         self.assertIn("for (volatile unsigned int delay = 0; delay < 300000; delay++)", patch)
-        self.assertIn("fast_bin", patch)
+        self.assertIn("fast_bin = (readl(CTRL_BASE + 0x7fc) & 0x30000) == 0x20000", patch)
+        for name, ratios in (("fast", (0x38, 0xbd, 0xfa, 0xf5)), ("slow", (0x36, 0xb8, 0xf6, 0xf9))):
+            table = patch.split(f"struct ddr_data {name} = {{", 1)[1].split("};", 1)[0]
+            for field, ratio in zip(("rds", "wds", "fws", "wrs"), ratios, strict=True):
+                self.assertIn(f".data{field}ratio0 = {ratio:#x},", table)
         # The MPU runs at 600 MHz on every model, as stock does (docs/hardware/stock-mpu-clock.md),
         # not the ROM's 500.
         self.assertIn("(600 << CM_CLKSEL_DPLL_M_SHIFT)", patch)
