@@ -15,7 +15,6 @@ import (
 func FuzzScan(f *testing.F) {
 	f.Add(build(f, nil))
 	f.Add(buildChain(f, ExpectedST20, nil))
-	f.Add(buildChain(f, ExpectedNative, nil))
 	f.Add(buildChain(f, ExpectedSoundTapTri, map[string]int{"soundtap-rootfs.binky": 0x1000}))
 	short := build(f, nil)
 	f.Add(short[:len(short)/2])

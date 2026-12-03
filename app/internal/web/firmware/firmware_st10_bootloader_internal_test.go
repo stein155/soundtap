@@ -22,7 +22,7 @@ import (
 func TestST10ReplacesItsBootChainWithTheSM2One(t *testing.T) {
 	t.Parallel()
 
-	data := universalPackage(t, stu.ExpectedSoundTapDuo)
+	data := universalPackage(t, stu.ExpectedSoundTapTri)
 
 	mlo, _ := scanBootChain(t, data, "soundtap-spl.binky", "soundtap-uboot.binky")
 

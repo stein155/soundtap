@@ -85,7 +85,7 @@ func TestUnsignedBuildInstalls(t *testing.T) {
 	s := wlaInstallServer(t, nand, "root=ubi0:rootfs ubi.mtd=9,2048") // running PONG
 	strictSigning(t, s)
 
-	rec := postUnsigned(t, s, universalPackage(t, stu.ExpectedSoundTapDuo), installPath, confirmInstall)
+	rec := postUnsigned(t, s, universalPackage(t, stu.ExpectedSoundTapTri), installPath, confirmInstall)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"installed":true`) {
 		t.Fatalf("unsigned build with the plain confirmation = %d %s", rec.Code, rec.Body)
 	}
@@ -114,8 +114,7 @@ func TestUnsignedSoundTapPackageIsNotStock(t *testing.T) {
 	t.Parallel()
 
 	for name, chain := range map[string][]string{
-		"universal": stu.ExpectedSoundTapDuo,
-		"native":    stu.ExpectedNative,
+		"universal": stu.ExpectedSoundTapTri,
 	} {
 		nand := newFakeFlash()
 		s := wlaInstallServer(t, nand, "root=ubi0:rootfs ubi.mtd=9,2048")
@@ -141,7 +140,7 @@ func TestUnsignedCheckReportsStock(t *testing.T) {
 		want string
 	}{
 		"bose":     {stockWLAPackage(t), confirmStock},
-		"soundtap": {universalPackage(t, stu.ExpectedSoundTapDuo), confirmInstall},
+		"soundtap": {universalPackage(t, stu.ExpectedSoundTapTri), confirmInstall},
 	} {
 		rec := postUnsigned(t, handler, tcase.body, checkPath, "")
 
@@ -163,7 +162,7 @@ func TestAnAlphaWithItsSigInstallsAsSigned(t *testing.T) {
 	t.Parallel()
 
 	pub, priv, _ := ed25519.GenerateKey(nil)
-	body := universalPackage(t, stu.ExpectedSoundTapDuo)
+	body := universalPackage(t, stu.ExpectedSoundTapTri)
 	sum := sha256.Sum256(body)
 	handler := wlaInstallServer(t, newFakeFlash(), "root=ubi0:rootfs ubi.mtd=9,2048") // running PONG
 	handler.releaseKeys = []string{base64.StdEncoding.EncodeToString(pub)}

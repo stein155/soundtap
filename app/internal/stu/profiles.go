@@ -65,30 +65,13 @@ var (
 		"App_BD_DMP 3.x-3_8_0-9423_ER.bcd", modMLO, modUboot,
 	}
 
-	// ExpectedNative is the repo-native RTCH chain (the `wla` profile).
-	ExpectedNative = []string{
-		modKernel, modRootfs, "soundtap-spl", "soundtap-uboot",
-	}
-
-	// ExpectedSoundTap is the universal chain: our installer first, because stock executes module
-	// 0 by position, then the four payloads under their own names. It wears BOSE magic because
-	// that is the one thing stock authenticates -- measured 2026-09-18 -- and nothing inside it is Bose's.
-	ExpectedSoundTap = []string{
-		modInstaller, modKernel, modRootfs, "soundtap-spl", "soundtap-uboot",
-	}
-
-	// ExpectedSoundTapDuo is the same universal package with the kernel split per model and
-	// the shared bootloaders under their frozen names; the ST10 is the same sm2 module and takes them too.
+	// ExpectedSoundTapTri is the universal chain, the only form a release has: our installer
+	// first, because stock executes module 0 by position, then the payloads under their own
+	// names, the kernel split per model and the sm2 bootloaders marked binky (the ST10 and the
+	// ST300 are the same sm2 module and take them too). It wears BOSE magic because that is the
+	// one thing stock authenticates -- measured 2026-09-18 -- and nothing inside it is Bose's.
 	// The suffix is how Bose's own installer picks a payload, and ours follows it:
 	// ModuleForModel decides what this speaker takes and what belongs to another one.
-	ExpectedSoundTapDuo = []string{
-		modInstaller, "soundtap-kernel.rhino", "soundtap-kernel.binky",
-		modRootfs, modBootSPL, modBootUboot,
-	}
-
-	// ExpectedSoundTapTri is the duo chain with the ST20's kernel and SPL added. What the
-	// builder emits when an ST20 kernel is built alongside; ST10 and Wireless Link take it exactly
-	// as they take the duo, and the ST20's own SPL is discarded as another model's.
 	ExpectedSoundTapTri = []string{
 		modInstaller, "soundtap-kernel.rhino", "soundtap-kernel.binky", "soundtap-kernel.spotty",
 		modRootfs, modBootSPL, modBootUboot,
@@ -155,19 +138,12 @@ func profiles() map[string]profile {
 	return map[string]profile{
 		modelST10: stockProfile(Expected, stockST10UBIModuleSize, modelST10),
 		modelST20: stockProfile(ExpectedST20, stockST20UBIModuleSize, modelST20),
-		modelWLA: {
-			modules: ExpectedNative, maxRootfs: stockWLAUBIModuleSize, target: modelWLA,
-			magic: "RTCH", native: true,
-		},
-		"wla-stock": stockProfile(Expected, stockWLAUBIModuleSize, modelWLA),
-		"soundtap":  nativeProfile(ExpectedSoundTap, looseUBIModuleSize, modelLoosest),
-		// The same universal chain on an ST10. One package installs on either speaker,
-		// so its chain matches both models and the mainline kernel name picks between
-		// them, exactly as the shared eight-module stock chain does.
-		"soundtap-st10": nativeProfile(ExpectedSoundTap, stockST10UBIModuleSize, modelST10),
-		// The duo chain, once per model it installs on, for the same reason as above.
-		"soundtap-duo":       nativeProfile(ExpectedSoundTapDuo, looseUBIModuleSize, modelLoosest),
-		"soundtap-duo-st10":  nativeProfile(ExpectedSoundTapDuo, stockST10UBIModuleSize, modelST10),
+		// The stock chain again, under the Wireless Link's own key: the scanner measures a
+		// package's rootfs against the profile named after each model it may install on.
+		modelWLA: stockProfile(Expected, stockWLAUBIModuleSize, modelWLA),
+		// The universal chain, once per model it installs on, so its chain matches every
+		// model and the mainline kernel name picks between them, exactly as the shared
+		// eight-module stock chain does.
 		"soundtap-tri":       nativeProfile(ExpectedSoundTapTri, looseUBIModuleSize, modelLoosest),
 		"soundtap-tri-st10":  nativeProfile(ExpectedSoundTapTri, stockST10UBIModuleSize, modelST10),
 		"soundtap-tri-st20":  nativeProfile(ExpectedSoundTapTri, stockST20UBIModuleSize, modelST20),

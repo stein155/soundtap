@@ -68,7 +68,7 @@ type Module struct {
 	Size    int64
 	Target  string   // the one model the chain selects, empty if it selects several
 	Targets []string // every model whose chain this package matches, sorted
-	Native  bool     // repo-native RTCH chain, not stock updater chain
+	Native  bool     // one of our chains, not a stock updater chain
 }
 
 // Installable reports whether a package matching this module chain may be
@@ -98,7 +98,7 @@ type Package struct {
 	Targets      []string // every model whose chain this package matches, sorted
 	Mainline     bool     // the kernel is a SoundTap mainline uImage, not a stock Bose one
 	KernelTarget string   // model suffix from a SoundTap mainline uImage name
-	Native       bool     // repo-native RTCH chain
+	Native       bool     // one of our chains, not a stock updater chain
 }
 
 // Module returns the named module.

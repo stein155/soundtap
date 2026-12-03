@@ -8,7 +8,7 @@ installer perform its whole transaction against partition-sized files. What come
 same check the board would make -- every module's CRC, both readbacks, the bootloader ordering
 and the rewritten U-Boot environment -- for the exact artifact that is about to be uploaded.
 
-    python3 os/support/installer_dryrun.py dist/Update-wla-stock-route.stu [--work DIR]
+    python3 os/support/installer_dryrun.py dist/Update-soundtap.stu [--work DIR]
 """
 import argparse
 import importlib.util

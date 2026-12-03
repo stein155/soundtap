@@ -16,18 +16,18 @@ import (
 func TestScanAcceptsTheUniversalChain(t *testing.T) {
 	t.Parallel()
 
-	pkg, err := open(t, buildChain(t, ExpectedSoundTap, nil))
+	pkg, err := open(t, buildChain(t, ExpectedSoundTapTri, nil))
 	if err != nil {
 		t.Fatalf("universal package rejected: %v", err)
 	}
-	// One package installs on either speaker, so its chain matches both models and
-	// narrows to neither: which of them it may be written to is a question about the
+	// One package installs on every speaker, so its chain matches all the models and
+	// narrows to none: which of them it may be written to is a question about the
 	// hardware in front of it, and the mainline kernel name is what picks between them.
 	if pkg.Target != "" {
 		t.Errorf("target = %q, want no single target", pkg.Target)
 	}
 
-	for _, model := range []string{"st10", "wla"} {
+	for _, model := range []string{"st10", "st20", "st300", "wla"} {
 		if !pkg.Modules[0].Installable(model) {
 			t.Errorf("the universal chain must be installable on %s", model)
 		}
@@ -37,63 +37,21 @@ func TestScanAcceptsTheUniversalChain(t *testing.T) {
 		t.Error("the universal chain is ours and must scan as native")
 	}
 
-	if len(pkg.Modules) != len(ExpectedSoundTap) {
-		t.Fatalf("got %d modules, want %d", len(pkg.Modules), len(ExpectedSoundTap))
+	if len(pkg.Modules) != len(ExpectedSoundTapTri) {
+		t.Fatalf("got %d modules, want %d", len(pkg.Modules), len(ExpectedSoundTapTri))
 	}
 	// Module 0 is the installer and stock takes it by position, so it has to be first.
 	if pkg.Modules[0].Name != "soundtap-installer" {
 		t.Errorf("module 0 = %q, want soundtap-installer", pkg.Modules[0].Name)
 	}
 
-	for _, name := range []string{"soundtap-kernel", "soundtap-rootfs", "soundtap-spl", "soundtap-uboot"} {
+	for _, name := range []string{
+		"soundtap-kernel.rhino", "soundtap-kernel.binky", "soundtap-kernel.spotty", "soundtap-rootfs",
+		"soundtap-spl.binky", "soundtap-uboot.binky", "soundtap-spl.spotty",
+	} {
 		if _, ok := pkg.Module(name); !ok {
 			t.Errorf("%s missing from the universal chain", name)
 		}
-	}
-}
-
-// The native RTCH chain has to keep working beside it: SoundTap's own web API still builds and
-// installs that one, and nothing about the universal shape replaces it yet.
-func TestTheNativeChainStillScans(t *testing.T) {
-	t.Parallel()
-
-	pkg, err := open(t, buildChain(t, ExpectedNative, nil))
-	if err != nil {
-		t.Fatalf("native package rejected: %v", err)
-	}
-
-	if !pkg.Native || pkg.Target != "wla" {
-		t.Errorf("native chain = target %q native %v", pkg.Target, pkg.Native)
-	}
-}
-
-// The duo package names its kernels per model, which is how one file carries a kernel for
-// each speaker. The chain still has to scan, still has to be native, and still has to be
-// installable on both -- the suffix picks a payload, it does not pick a speaker.
-func TestScanAcceptsTheDuoChain(t *testing.T) {
-	t.Parallel()
-
-	pkg, err := open(t, buildChain(t, ExpectedSoundTapDuo, nil))
-	if err != nil {
-		t.Fatalf("duo package rejected: %v", err)
-	}
-
-	if pkg.Target != "" {
-		t.Errorf("target = %q, want no single target", pkg.Target)
-	}
-
-	for _, model := range []string{"st10", "wla"} {
-		if !pkg.Modules[0].Installable(model) {
-			t.Errorf("the duo chain must be installable on %s", model)
-		}
-	}
-
-	if !pkg.Native {
-		t.Error("the duo chain is ours and must scan as native")
-	}
-
-	if pkg.Modules[0].Name != "soundtap-installer" {
-		t.Errorf("module 0 = %q, want soundtap-installer", pkg.Modules[0].Name)
 	}
 }
 
@@ -128,7 +86,7 @@ func TestModuleForModelPicksThisSpeakersPayloads(t *testing.T) {
 // Whether a package carries a SoundTap kernel is read off the kernel module's uImage header,
 // and a universal package names that module per model. Both the sniff and the record ask
 // BaseModuleName, or the package looks like a stock one and gets sent to a stock updater
-// that is not there -- which is exactly how the first duo install was refused.
+// that is not there -- which is exactly how the first universal install was refused.
 func TestBaseModuleNameSeesThroughAModelSuffix(t *testing.T) {
 	t.Parallel()
 
@@ -149,19 +107,20 @@ func TestBaseModuleNameSeesThroughAModelSuffix(t *testing.T) {
 // scanned as not-mainline, and the install was refused as if it carried a stock Bose kernel.
 // Both halves of that -- deciding to read the uImage header, and recording what it said --
 // went through the module name, and a suffixed name matched neither.
-func TestADuoPackageScansAsMainline(t *testing.T) {
+func TestAPackageWithKernelsNamedPerModelScansAsMainline(t *testing.T) {
 	t.Parallel()
 
 	kernel := make([]byte, 0x200)
 	binary.BigEndian.PutUint32(kernel, 0x27051956)
 	copy(kernel[32:], "Linux-6.12 SoundTap st10")
 
-	pkg, err := open(t, buildChainWith(t, ExpectedSoundTapDuo, nil, map[string][]byte{
-		"soundtap-kernel.rhino": kernel,
-		"soundtap-kernel.binky": kernel,
+	pkg, err := open(t, buildChainWith(t, ExpectedSoundTapTri, nil, map[string][]byte{
+		"soundtap-kernel.rhino":  kernel,
+		"soundtap-kernel.binky":  kernel,
+		"soundtap-kernel.spotty": kernel,
 	}))
 	if err != nil {
-		t.Fatalf("duo package rejected: %v", err)
+		t.Fatalf("universal package rejected: %v", err)
 	}
 
 	if !pkg.Mainline {
@@ -173,7 +132,7 @@ func TestADuoPackageScansAsMainline(t *testing.T) {
 	}
 }
 
-// The tri package is the duo plus the ST20's kernel, and all three models take it. The
+// The tri package carries a kernel per model, and all the models take it. The
 // kernel identity recorded is the last kernel module's, spotty's, which the suffix gate in
 // the web API looks past. Whether an ST20 may install it is the web API's question: only
 // under our own boot chain.

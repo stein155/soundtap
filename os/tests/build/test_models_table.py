@@ -429,7 +429,9 @@ class PackageTable(unittest.TestCase):
                 for where, limits in (("build-stu.py", self.build_stu.MODEL_ROOTFS_LIMITS),
                                       ("stu_check.py", stu_check.MODEL_ROOTFS_LIMITS)):
                     self.assertEqual(limits[m["module_suffix"]], m["stock_rootfs_limit"], where)
-                self.assertEqual(stu_check.PROFILES[name][1], m["stock_rootfs_limit"], "stu_check.py")
+                profile = "wla-stock" if name == "wla" else name
+                if profile in stu_check.PROFILES:
+                    self.assertEqual(stu_check.PROFILES[profile][1], m["stock_rootfs_limit"], "stu_check.py")
                 if name in self.build_stu.PROFILES:
                     self.assertEqual(self.build_stu.PROFILES[name]["stock_ubi_module_size"],
                                      m["stock_rootfs_limit"], "build-stu.py")

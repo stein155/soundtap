@@ -5,10 +5,8 @@
 # Build the universal package, the one STU for the ST10, ST20, Wireless Link and ST300. Our
 # installer, model-suffixed payloads, Bose magic.
 #
-# The release shape is target soundtap-tri: rhino + binky + spotty, which every model
-# installs (the ST300 takes the binky payloads). `make stu` asks for it and fails without
-# the ST20 kernel. Without SOUNDTAP_STU_TARGET and without an ST20 kernel the script builds
-# the development-only "duo" (rhino + binky, no ST20 payload).
+# The only shape is target soundtap-tri: rhino + binky + spotty, which every model installs
+# (the ST300 takes the binky payloads). The script fails without the ST20 kernel.
 #
 # Kernel names select model where needed. Rootfs is shared. The WLA gets its SPL and U-Boot in
 # place of Bose's, and so do the ST10 and the ST300, the same sm2 module; the ST20 gets its own SPL
@@ -30,27 +28,14 @@ RHINO_KERNEL=${SOUNDTAP_RHINO_KERNEL:-${HERE}/build/out-nand/uImage-st10}
 RHINO_ROOTFS=${SOUNDTAP_RHINO_ROOTFS:-${HERE}/build/out-nand/rootfs-nand.ubi}
 BINKY_KERNEL=${SOUNDTAP_BINKY_KERNEL:-${RHINO_KERNEL}}
 SPOTTY_KERNEL=${SOUNDTAP_SPOTTY_KERNEL:-${HERE}/build/out-nand-st20/uImage-st20}
-# SOUNDTAP_STU_TARGET=soundtap-tri (what `make stu` asks for) requires every model's
-# inputs: a missing ST20 kernel must not fall back to a two-model package under the
-# universal name. Without it the target follows what was built, for development.
-if [ "${SOUNDTAP_STU_TARGET:-}" = soundtap-tri ] && [ ! -f "${SPOTTY_KERNEL}" ]; then
-	echo "missing soundtap-tri input: ${SPOTTY_KERNEL} (the ST20 kernel); refusing a two-model package" >&2
-	exit 2
-fi
-if [ -f "${SPOTTY_KERNEL}" ]; then
-	TARGET=soundtap-tri
-	SPOTTY_OUT=${SOUNDTAP_SPOTTY_BOOT:-${HERE}/build}
-	SPOTTY_MLO=${SOUNDTAP_SPOTTY_MLO:-${SPOTTY_OUT}/out-st20-spl/MLO}
-	SPOTTY_ARG="--spotty-kernel ${SPOTTY_KERNEL} --spotty-mlo ${SPOTTY_MLO}"
-else
-	TARGET=soundtap-duo
-	SPOTTY_ARG=
-fi
+TARGET=soundtap-tri
+SPOTTY_OUT=${SOUNDTAP_SPOTTY_BOOT:-${HERE}/build}
+SPOTTY_MLO=${SOUNDTAP_SPOTTY_MLO:-${SPOTTY_OUT}/out-st20-spl/MLO}
 # SOUNDTAP_BINKY_MLO and SOUNDTAP_BINKY_UBOOT are the names before alpha.13 and still count.
 MLO=${SOUNDTAP_BOOT_MLO:-${SOUNDTAP_BINKY_MLO:-${HERE}/build/out-product-wla-spl/MLO}}
 UBOOT=${SOUNDTAP_BOOT_UBOOT:-${SOUNDTAP_BINKY_UBOOT:-${HERE}/build/out-uboot-wla/u-boot.img}}
-for input in "${RHINO_KERNEL}" "${RHINO_ROOTFS}" "${BINKY_KERNEL}" "${MLO}" "${UBOOT}" \
-	${SPOTTY_ARG:+"${SPOTTY_MLO}"}; do
+for input in "${SPOTTY_KERNEL}" "${SPOTTY_MLO}" "${RHINO_KERNEL}" "${RHINO_ROOTFS}" \
+	"${BINKY_KERNEL}" "${MLO}" "${UBOOT}"; do
 	test -f "${input}" || { echo "missing ${TARGET} input: ${input}" >&2; exit 2; }
 done
 
@@ -66,11 +51,11 @@ test -f "${PREVIEW_INSTALLER}" || { echo "installer binary ${PREVIEW_INSTALLER} 
 mkdir -p "$(dirname -- "${DIST}")"
 # package <installer> <out>: the one package, with that installer as module 0.
 package() {
-	# shellcheck disable=SC2086 # $SPOTTY_ARG is a deliberate word-split expansion, empty for duo
 	python3 "${REPO}/os/installer/build-stu.py" --tri-model --target "${TARGET}" \
 		--installer "$1" \
 		--rhino-kernel "${RHINO_KERNEL}" --rhino-rootfs "${RHINO_ROOTFS}" \
-		--binky-kernel "${BINKY_KERNEL}" ${SPOTTY_ARG} \
+		--binky-kernel "${BINKY_KERNEL}" \
+		--spotty-kernel "${SPOTTY_KERNEL}" --spotty-mlo "${SPOTTY_MLO}" \
 		--mlo "${MLO}" --u-boot "${UBOOT}" --out "$2"
 }
 package "${INSTALLER}" "${DIST}"
@@ -92,11 +77,9 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders \
 		--variant binky "${DIST}" >/dev/null
 	echo "stock-route dry run on binky: installs cleanly"
-	if [ "${TARGET}" = soundtap-tri ]; then
-		python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders \
-			--variant spotty "${DIST}" >/dev/null
-		echo "stock-route dry run on spotty: installs cleanly"
-	fi
+	python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders \
+		--variant spotty "${DIST}" >/dev/null
+	echo "stock-route dry run on spotty: installs cleanly"
 	# The preview package's installer on a supported model: it installs there as the main
 	# one does. Its payloads are the main package's (same-payloads above); the Preview
 	# boards themselves are the offline gate's (test_installer_offline.py).

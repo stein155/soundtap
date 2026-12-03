@@ -59,8 +59,6 @@ ST20_MODULES = [
     "Bootloader_CE2_Release_8MB_3.x-3_8_0-942",
     "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "MLO", "u-boot.img",
 ]
-WLA_MODULES = ["soundtap-kernel", "soundtap-rootfs", "soundtap-spl", "soundtap-uboot"]
-SOUNDTAP_MODULES = ["soundtap-installer", *WLA_MODULES]
 # The boot modules keep their .binky/.spotty names: frozen for alpha.12 and older, whose app
 # scans a Core by exact module names. A later release can drop them (ADR 0008).
 SOUNDTAP_TRI_MODULES = [
@@ -70,8 +68,6 @@ SOUNDTAP_TRI_MODULES = [
     "soundtap-spl.binky", "soundtap-uboot.binky",
     "soundtap-spl.spotty",
 ]
-# ST10 + WLA, no ST20 payload at all; see os/installer/build-stu.py.
-SOUNDTAP_DUO_MODULES = [n for n in SOUNDTAP_TRI_MODULES if not n.endswith(".spotty")]
 MODEL_ROOTFS_LIMITS = {"rhino": 86_114_304, "binky": 89_653_248, "spotty": 84_279_296}
 ST300_MODULES = [
     "SoftwareUpdateInstaller", "ARMUpdate", "UbootUpdate", "STP_Update",
@@ -81,32 +77,16 @@ ST300_MODULES = [
 PROFILES = {
     "st10": (ST10_MODULES, 86_114_304, 95_906_836),
     "st20": (ST20_MODULES, 84_279_296, 105_879_988),
-    "wla": (WLA_MODULES, 89_653_248, 99_445_800),
     "wla-stock": (ST10_MODULES, 89_653_248, 99_445_800),
-    # The package stock accepts on :17008: stock chain and magic, our installer and images.
-    "wla-stock-route": (ST10_MODULES, 89_653_248, 99_445_800),
     # Stock ginger's own package, for offline identity checks. SoundTap itself installs on
-    # the ST300 through the universal "soundtap" package below.
+    # the ST300 through the universal "soundtap-tri" package below.
     "st300": (ST300_MODULES, 89_653_248, 102_384_736),
     # The universal package: BOSE magic because that is all stock authenticates, our own
     # module names because it never reads them, and our installer in module 0 because stock
     # takes the first module by position. One file for both install routes.
-    "soundtap": (SOUNDTAP_MODULES, 89_653_248, 95_906_836),
     "soundtap-tri": (SOUNDTAP_TRI_MODULES, 84_279_296, 95_906_836),
-    "soundtap-duo": (SOUNDTAP_DUO_MODULES, 86_114_304, 95_906_836),
-    # Which field does stock authenticate? One changes the magic alone, the other the module
-    # names alone; see docs/decisions/0008-one-universal-stu.md.
-    "wla-probe-bose-magic": (WLA_MODULES, 89_653_248, 99_445_800),
-    "wla-probe-rtch-names": (ST10_MODULES, 89_653_248, 99_445_800),
 }
 
-# The container magic each profile carries. Everything not named here is BOSE, except the
-# native chain.
-PROFILE_MAGIC = {
-    "wla": b"RTCH",
-    "wla-probe-rtch-names": b"RTCH",
-    "wla-probe-bose-magic": b"BOSE",
-}
 ST10_TEMPLATE_SHA256 = "cc36bd1345ae1fce66b7ffd9186e762f07d49f271358c659a89b62550359d22e"
 EXPECTED = ST10_MODULES
 
@@ -176,10 +156,10 @@ def validate(data: Buffer, target: str | None = None, *, allow_package_size_mism
     """Check the package's structure and every CRC, and return its modules."""
     found = modules(data)
     names = [name for _header, _image, _size, name in found]
-    profile_name, (_expected, stock_ubi_module_size, stock_stu_size) = profile_for_names(
+    _profile_name, (_expected, stock_ubi_module_size, stock_stu_size) = profile_for_names(
         names, target,
     )
-    expected_magic = PROFILE_MAGIC.get(profile_name, b"RTCH" if profile_name == "wla" else b"BOSE")
+    expected_magic = b"BOSE"
     if data[4:8] != expected_magic:
         msg = f"package magic is {bytes(data[4:8])!r}, expected {expected_magic!r}"
         raise ValueError(msg)
@@ -328,18 +308,17 @@ def validate_mainline_kernel(data: Buffer, found: list[Module], target: str = "s
     """Check the package's kernel is our mainline uImage for the target and survives Bose's fixsig."""
     names = [module[3] for module in found]
     target, (expected, _ubi_size, _stu_size) = profile_for_names(names, target)
-    kernel_name = "soundtap-kernel" if target == "wla" else "linuxPatched"
-    index = expected.index(kernel_name)
+    index = expected.index("linuxPatched")
     _header, image, size, _name = found[index]
     kernel = bytearray(data[image:image + size - OVERLAP])
     if len(kernel) > MAX_KERNEL_BYTES or len(kernel) < UIMAGE_HEADER_SIZE or be(kernel, 0) != UIMAGE_MAGIC:
         msg = "mainline kernel is invalid or too large"
         raise ValueError(msg)
-    expected_prefix = b"Linux" if target == "wla" else b"Linub"
+    expected_prefix = b"Linub"
     if kernel[32:37] != expected_prefix:
         msg = "mainline kernel has wrong source marker"
         raise ValueError(msg)
-    expected_kernel = "binky" if target in ("wla", "wla-stock") else target
+    expected_kernel = "binky" if target == "wla-stock" else target
     expected_name = expected_prefix + f"-6.12 SoundTap {expected_kernel}".encode()
     if kernel[32:64].rstrip(b"\0") != expected_name:
         msg = f"mainline kernel identity does not match {target}"
@@ -552,7 +531,7 @@ def validate_recovery_mainline_bootloaders(stock: Buffer, candidate: Buffer, tar
             raise ValueError(msg)
 
 
-def recovery_mainline_bootloaders(candidate_path: str | Path, stock_path: str | Path, target: str = "wla") -> bool:
+def recovery_mainline_bootloaders(candidate_path: str | Path, stock_path: str | Path, target: str = "wla-stock") -> bool:
     """Check a bootloader-replacing candidate against Bose's package, print the verdict and return whether it passed."""
     # Every model may have its bootloader replaced. The Wireless Link was first
     # only because it is the one with a proven way back: its mask ROM is reachable
@@ -592,7 +571,7 @@ def extract_kernel(path: str | Path, output: str | Path, target: str = "st10") -
     except (UnicodeError, ValueError) as err:
         print(f"REJECT: {err}")
         return False
-    name = "soundtap-kernel" if target == "wla" else "linuxPatched"
+    name = "linuxPatched"
     index = PROFILES[target][0].index(name)
     _header, image, size, _name = found[index]
     Path(output).write_bytes(data[image:image + size - OVERLAP])
@@ -606,7 +585,7 @@ COMMANDS: dict[str, tuple[Callable[..., bool], int, str | None]] = {
     "same-payloads": (same_payloads, 2, None),
     "recovery": (recovery, 2, None),
     "recovery-mainline": (recovery_mainline, 2, "st10"),
-    "recovery-mainline-bootloaders": (recovery_mainline_bootloaders, 2, "wla"),
+    "recovery-mainline-bootloaders": (recovery_mainline_bootloaders, 2, "wla-stock"),
     "extract-ubi": (extract_ubi, 2, None),
     "extract-kernel": (extract_kernel, 2, "st10"),
 }

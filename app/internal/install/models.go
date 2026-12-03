@@ -81,7 +81,7 @@ func SuffixedKernelModels(pkg *stu.Package) []string {
 }
 
 // BootloaderModules names the SPL and U-Boot modules in whichever chain this
-// package uses: SoundTap's own RTCH chain, or the stock BOSE one it goes back to.
+// package uses: SoundTap's own universal chain, or the stock BOSE one it goes back to.
 // The model table (os/models.json) says whose chain each model takes: the ST10 and the ST300
 // take the Wireless Link's whole sm2 chain and the ST20 its U-Boot, so they look those
 // modules up by that suffix. The ST20's SPL is its own build: its ROM boots NAND before USB,

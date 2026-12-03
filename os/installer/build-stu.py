@@ -4,16 +4,13 @@
 
 """Assemble a SoundTap STU from repo-built payloads.
 
-The release shape is --tri-model (os/installer/build-universal-stu.sh); --universal,
---stock-route and --self-contained are the WLA bring-up shapes. No shape reads stock bytes.
+The only shape is --tri-model (os/installer/build-universal-stu.sh). It reads no stock bytes.
 
 Requires: mkfs.ubifs + ubinize (mtd-utils) when it packs a rootfs itself
 """
 import argparse
 import hashlib
 import json
-import os
-import shutil
 import struct
 import subprocess
 import zlib
@@ -61,15 +58,11 @@ ST20_MODULES = [
     "Bootloader_CE2_Release_8MB_3.x-3_8_0-942",
     "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "MLO", "u-boot.img",
 ]
-WLA_MODULES = ["soundtap-kernel", "soundtap-rootfs", "soundtap-spl", "soundtap-uboot"]
-# Offline ABI probe only. It models stock coordinator's eight names without a
-# stock container or any path through the release CLI.
+# Offline ABI probe only, for the installer's offline gate. It models stock coordinator's
+# eight names without a stock container or any path through the release CLI.
 WLA_PROBE_MODULES = ST10_MODULES
 # The universal chain: our installer first, because stock executes module 0 by position, then
 # the four payloads under their own names. No Bose vocabulary anywhere in it.
-SOUNDTAP_MODULES = [
-    "soundtap-installer", "soundtap-kernel", "soundtap-rootfs", "soundtap-spl", "soundtap-uboot",
-]
 # The boot modules keep their .binky/.spotty names: frozen for alpha.12 and older, whose app
 # scans a Core by exact module names. A later release can drop them (ADR 0008).
 SOUNDTAP_TRI_MODULES = [
@@ -79,11 +72,8 @@ SOUNDTAP_TRI_MODULES = [
     "soundtap-spl.binky", "soundtap-uboot.binky",
     "soundtap-spl.spotty",
 ]
-# ST10 and WLA only: the ST20 kernel is a separate build, and a package that carries no spotty
-# payload cannot be installed on one by accident. Same shape as the tri package otherwise.
-SOUNDTAP_DUO_MODULES = [name for name in SOUNDTAP_TRI_MODULES if not name.endswith(".spotty")]
 MODEL_ROOTFS_LIMITS = {"rhino": 86_114_304, "binky": 89_653_248, "spotty": 84_279_296}
-WLA_STOCK_ORDINALS = (1, 2, 3, 4, 2, 2, 3, 3)
+WLA_STOCK_ORDINALS = (1, 2, 3, 4, 2, 2, 3, 3)  # the probe fixture only
 
 
 class Profile(TypedDict, total=False):
@@ -115,39 +105,13 @@ PROFILES: dict[str, Profile] = {
         "stock_ubi_bytes": 84_279_296,
         "stock_stu_bytes": 105_879_988,
     },
-    "wla": {
-        "modules": WLA_MODULES,
-        "stock_ubi_module_size": 89_653_248,
-        "stock_ubi_bytes": 89_653_248,
-        "stock_stu_bytes": 99_445_800,
-    },
-    # The package stock Bose firmware itself accepts on :17008: the stock module chain and
-    # container magic, carrying our own installer in module 1 and our own images after it.
-    # The 2026-09-13 capture (os/tests/fixtures/wla-stock-17008-handshake-20260913.txt) is what proved this shape works.
-    "wla-stock-route": {
+    # The stock Wireless Link package, kept for identity and recovery checks of stock bytes.
+    "wla-stock": {
         "modules": ST10_MODULES,
+        "stock_sha256": "ecd3f316ad53292b9841c94e2f81cfa15ef81dc12ad79376514ea1d130ee61e2",
         "stock_ubi_module_size": 89_653_248,
         "stock_ubi_bytes": 89_653_248,
         "stock_stu_bytes": 99_445_800,
-    },
-    # One package for every route. Stock authenticates the four magic bytes at 0x004 and
-    # nothing else about the shape -- it takes module 0 by position, not by name -- so a
-    # package may wear BOSE and still carry our own vocabulary. Module 0 is our installer;
-    # the four payloads use the names the installer and internal/stu both read.
-    # See docs/decisions/0008-one-universal-stu.md.
-    "soundtap": {
-        "modules": SOUNDTAP_MODULES,
-        "magic": b"BOSE",
-        "stock_ubi_module_size": 89_653_248,
-        "stock_ubi_bytes": 89_653_248,
-        "stock_stu_bytes": 95_906_836,  # the ST10 budget: one file must fit the smallest
-    },
-    "soundtap-duo": {
-        "modules": SOUNDTAP_DUO_MODULES,
-        "magic": b"BOSE",
-        "stock_ubi_module_size": 86_114_304,  # smallest of the two: ST10
-        "stock_ubi_bytes": 86_114_304,
-        "stock_stu_bytes": 95_906_836,
     },
     "soundtap-tri": {
         "modules": SOUNDTAP_TRI_MODULES,
@@ -156,35 +120,8 @@ PROFILES: dict[str, Profile] = {
         "stock_ubi_bytes": 84_279_296,
         "stock_stu_bytes": 95_906_836,  # one file must fit the smallest package budget: ST10
     },
-    # Which field does stock's authentication actually read? Measured 2026-09-18, a native
-    # RTCH package was refused with failureCode=authentication_error where the same images in
-    # a BOSE container installed, and only two things differ in shape: the magic at 0x004 and
-    # the name of module 0. These two targets separate them -- one changes the magic alone,
-    # the other the names alone -- so a single upload each says which it is.
-    # See docs/decisions/0008-one-universal-stu.md.
-    "wla-probe-bose-magic": {
-        "modules": WLA_MODULES,
-        "magic": b"BOSE",
-        "stock_ubi_module_size": 89_653_248,
-        "stock_ubi_bytes": 89_653_248,
-        "stock_stu_bytes": 99_445_800,
-    },
-    "wla-probe-rtch-names": {
-        "modules": ST10_MODULES,
-        "magic": b"RTCH",
-        "stock_ubi_module_size": 89_653_248,
-        "stock_ubi_bytes": 89_653_248,
-        "stock_stu_bytes": 99_445_800,
-    },
     "wla-probe": {
         "modules": WLA_PROBE_MODULES,
-        "stock_ubi_module_size": 89_653_248,
-        "stock_ubi_bytes": 89_653_248,
-        "stock_stu_bytes": 99_445_800,
-    },
-    "wla-stock": {
-        "modules": ST10_MODULES,
-        "stock_sha256": "ecd3f316ad53292b9841c94e2f81cfa15ef81dc12ad79376514ea1d130ee61e2",
         "stock_ubi_module_size": 89_653_248,
         "stock_ubi_bytes": 89_653_248,
         "stock_stu_bytes": 99_445_800,
@@ -192,15 +129,6 @@ PROFILES: dict[str, Profile] = {
 }
 # Existing callers and tests use the ST10 name; keep it as the default profile alias.
 EXPECTED_MODULES = ST10_MODULES
-
-# The image may not grow past what Bose ships. U-Boot loads update payloads at
-# loadaddr=0x82000000 into 128 MiB of DRAM (`mem=128M` in nand_args), so the window from
-# loadaddr to the top of RAM is exactly 96.0 MiB — minus U-Boot's own relocated code,
-# malloc arena and stack at the top. The stock 27.0.6 package sits 4.5 MiB under that
-# ceiling, which is not slack to spend: it is the margin the vendor sized against.
-STOCK_UBI_BYTES = PROFILES["st10"]["stock_ubi_bytes"]
-STOCK_STU_BYTES = PROFILES["st10"]["stock_stu_bytes"]
-
 
 def _be(buf: ByteData, o: int) -> int:
     """Return the big-endian 32-bit word at offset ``o``."""
@@ -264,8 +192,8 @@ def validate_stu(buf: ByteData, target: str | None = None) -> list[Module]:
     """Check the container, every module's CRCs and the size budgets; return the modules."""
     modules = list(walk_modules(buf))
     names = [name for _h, _img, _size, name in modules]
-    profile_name, profile = profile_for_modules(names, target)
-    expected_magic = b"RTCH" if profile_name == "wla" else b"BOSE"
+    _profile_name, profile = profile_for_modules(names, target)
+    expected_magic = b"BOSE"
     if bytes(buf[4:8]) != expected_magic:
         msg = f"package magic is {bytes(buf[4:8])!r}, expected {expected_magic!r}"
         raise RuntimeError(msg)
@@ -370,61 +298,6 @@ def md5file(p: Path) -> str:
     return hashlib.md5(p.read_bytes(), usedforsecurity=False).hexdigest()
 
 
-def preflight_tools(*tools: str) -> None:
-    """Exit unless every named tool is on PATH."""
-    missing = [t for t in tools if shutil.which(t) is None]
-    if missing:
-        msg = f"missing: {', '.join(missing)}  (install mtd-utils)"
-        raise SystemExit(msg)
-
-
-def pack_ubifs(rootfs: Path, out: Path) -> None:
-    """Pack the rootfs tree into a UBIFS image, with reproducible timestamps when asked."""
-    source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
-    if source_date_epoch is not None:
-        try:
-            epoch = int(source_date_epoch)
-        except ValueError as error:
-            msg = "SOURCE_DATE_EPOCH must be an integer"
-            raise RuntimeError(msg) from error
-        if epoch <= 0:
-            msg = "SOURCE_DATE_EPOCH must be positive"
-            raise RuntimeError(msg)
-        for path in (rootfs, *rootfs.rglob("*")):
-            os.utime(path, (epoch, epoch), follow_symlinks=False)
-    device_table = out.parent / "device-table.txt"
-    device_table.write_text(
-        "/dev d 0755 0 0 - - - - -\n"
-        "/dev/console c 0600 0 0 5 1 - - -\n"
-        "/dev/null c 0666 0 0 1 3 - - -\n",
-    )
-    command = ["mkfs.ubifs",
-               "-r", str(rootfs),
-               "-m", str(UBI_MIN_IO),
-               "-e", str(UBI_LEB),
-               "-c", str(UBI_MAX_LEBS)]
-    if NAND_GEOMETRY["space_fixup"]:
-        command.append("-F")
-    sh([*command, "-D", str(device_table), "-o", str(out)])
-    print(f"  ubifs: {out.stat().st_size:,} B")
-
-
-def pack_ubi(ubifs: Path, out: Path) -> None:
-    """Wrap a UBIFS image in a one-volume UBI image and validate it."""
-    cfg = ubifs.parent / "ubinize.cfg"
-    cfg.write_text(
-        "[rootfs]\nmode=ubi\n"
-        f"image={ubifs}\n"
-        f"vol_size={UBI_VOLUME_LEBS * UBI_LEB}\n"
-        "vol_id=0\nvol_name=rootfs\nvol_type=dynamic\nvol_flags=autoresize\n",
-    )
-    sh(["ubinize", "-o", str(out),
-        "-p", str(UBI_PEB), "-m", str(UBI_MIN_IO), "-s", str(UBI_MIN_IO),
-        str(cfg)])
-    validate_ubi(out)
-    print(f"  ubi:   {out.stat().st_size:,} B")
-
-
 def validate_ubi(path: Path) -> None:
     """Check the UBI image's alignment, autoresize flag, superblock and geometry."""
     data = path.read_bytes()
@@ -502,9 +375,9 @@ MODULE_VERSION_MAX = IMGCRC_OFF - MODULE_VERSION_OFF - 1
 
 
 def assemble_self_contained_stu(
-        payloads: dict[str, bytes], out: Path, target: str = "wla",
+        payloads: dict[str, bytes], out: Path, target: str = "soundtap-tri",
         versions: dict[str, str] | None = None) -> None:
-    """Write an experimental complete STU chain without a vendor container.
+    """Write a complete STU chain without a vendor container.
 
     ``versions`` maps a module name to the version string stock stores in its header. Stock's
     updater reads that field before it extracts anything, so a package that leaves it empty is
@@ -528,7 +401,7 @@ def assemble_self_contained_stu(
         header[0x18:0x18 + len(name)] = name.encode("ascii")
         size = len(payload) + (OVERLAP if index + 1 < len(expected) else 0)
         struct.pack_into(">II", header, SIZE_OFF, size, size)
-        stock_shaped = target in ("wla-probe", "wla-stock-route", "wla-probe-rtch-names")
+        stock_shaped = target == "wla-probe"
         ordinal = WLA_STOCK_ORDINALS[index] if stock_shaped else index + 1
         struct.pack_into(">I", header, 0xA0, ordinal)
         if stock_shaped and name in ("ARMUpdate", "UbootUpdate"):
@@ -541,9 +414,8 @@ def assemble_self_contained_stu(
             struct.pack_into(">I", header, MODULE_VERSION_FLAG_OFF, 1)
             header[MODULE_VERSION_OFF:MODULE_VERSION_OFF + len(version)] = version
         headers.append(header)
-    # The container magic. A profile may name its own; everything else follows the old rule,
-    # which is RTCH for the native chain and BOSE for the stock-shaped ones.
-    magic = PROFILES[target].get("magic", b"RTCH" if target == "wla" else b"BOSE")
+    # Stock authenticates the magic and nothing else, so every package wears BOSE.
+    magic = PROFILES[target].get("magic", b"BOSE")
     struct.pack_into(">I4sII", headers[0], 0, OVERLAP, magic, 0, 0x124)
     for index, header in enumerate(headers):
         shared = headers[index + 1][:OVERLAP] if index + 1 < len(headers) else b""
@@ -597,25 +469,6 @@ def bose_kernel_payload(path: Path) -> bytes:
     if padded_size - len(image) < OVERLAP:
         padded_size += UBI_MIN_IO
     return bytes(image) + b"\xff" * (padded_size - len(image))
-
-
-def native_kernel_payload(path: Path) -> bytes:
-    """Return the kernel payload unchanged after checking its header, padded."""
-    image = path.read_bytes()
-    require_kernel_uimage(image)
-    header = bytearray(image[:64])
-    stored_crc = _be(header, 4)
-    struct.pack_into(">I", header, 4, 0)
-    size = _be(image, 12)
-    if (image[32:37] != b"Linux" or zlib.crc32(header) & 0xFFFFFFFF != stored_crc
-            or size != len(image) - 64
-            or zlib.crc32(image[64:]) & 0xFFFFFFFF != _be(image, 24)):
-        msg = "mainline uImage has an invalid canonical header or payload"
-        raise RuntimeError(msg)
-    padded_size = (len(image) + UBI_MIN_IO - 1) // UBI_MIN_IO * UBI_MIN_IO
-    if padded_size - len(image) < OVERLAP:
-        padded_size += UBI_MIN_IO
-    return image + b"\xff" * (padded_size - len(image))
 
 
 def require_kernel_model(path: Path, model: str) -> None:
@@ -685,51 +538,6 @@ def validate_uboot(image: bytes) -> None:
         raise RuntimeError(msg)
 
 
-def validate_sizes(ubi_bytes: int, stu_bytes: int, target: str = "st10") -> None:
-    """Refuse a package larger than the stock one — see STOCK_*_BYTES for why."""
-    profile = PROFILES[target]
-    for what, got, limit in (("ubi.img", ubi_bytes, profile["stock_ubi_bytes"]),
-                             ("STU", stu_bytes, profile["stock_stu_bytes"])):
-        if got > limit:
-            msg = (
-                f"{what} is {got:,} B, {got - limit:,} B over the stock budget of {limit:,} B "
-                f"({got / 2**20:.1f} MiB vs {limit / 2**20:.1f} MiB) — trim the rootfs"
-            )
-            raise RuntimeError(
-                msg,
-            )
-    print(f"  size: ubi {ubi_bytes / 2**20:.1f} MiB, STU {stu_bytes / 2**20:.1f} MiB "
-               f"({target} stock budget {profile['stock_stu_bytes'] / 2**20:.1f} MiB)")
-
-
-# Stock's coordinator extracts and runs module 1 and streams the rest into it, so the three
-# other executable slots exist only to keep the chain the shape stock's spec describes. Our
-# installer parses them out of the stream and ignores them; nothing executes them.
-UNUSED_MODULE_NOTICE = (
-    b"soundtap-wla: this slot exists to keep the stock module chain shape. "
-    b"The SoundTap installer performs the whole install itself and never runs it.\n"
-)
-
-# The running 27.0.6 build's revisions, one patch level up, so stock reads the package as an
-# upgrade. The variant list keeps binky in scope (measured 2026-09-13).
-STOCK_ROUTE_VERSIONS = {
-    "linuxPatched": "27.0.7.46330.5043500",
-    "ubi.img": "27.0.7.46330.5043500@sm2/spotty+mojo+binky",
-    "MLO": "U-Boot 2014.07-05722-g93f9891",
-    "u-boot.img": "U-Boot 2014.07-05722-g93f9891",
-}
-
-
-# The same revisions as the stock-route package, under our own module names, so stock still
-# reads the file as an upgrade. Keyed by the names this chain uses.
-UNIVERSAL_VERSIONS = {
-    "soundtap-kernel": "27.0.7.46330.5043500",
-    "soundtap-rootfs": "27.0.7.46330.5043500@sm2/spotty+mojo+binky",
-    "soundtap-spl": "U-Boot 2014.07-05722-g93f9891",
-    "soundtap-uboot": "U-Boot 2014.07-05722-g93f9891",
-}
-
-
 TRI_VERSIONS = {
     name: ("U-Boot 2014.07-05722-g93f9891" if module_base_name(name) in
            ("soundtap-spl", "soundtap-uboot") else
@@ -757,20 +565,13 @@ def read_boot_payloads(args: argparse.Namespace) -> tuple[bytes, bytes]:
 
 
 def build_tri_model_stu(args: argparse.Namespace) -> None:
-    """Rhino + binky, and spotty too when its kernel is passed."""
+    """Build the universal package: rhino, binky and spotty payloads in one chain."""
     installer = read_installer(args.installer)
     mlo, uboot = read_boot_payloads(args)
     require_kernel_model(args.rhino_kernel, "st10")
-    if args.spotty_kernel:
-        require_kernel_model(args.spotty_kernel, "st20")
-        if not args.spotty_mlo:
-            msg = (
-                "an ST20 kernel needs --spotty-mlo: its ROM boots NAND before USB, "
-                               "so it takes the USB-first SPL"
-            )
-            raise RuntimeError(msg)
-        spotty_mlo = args.spotty_mlo.read_bytes()
-        validate_mlo(spotty_mlo)
+    require_kernel_model(args.spotty_kernel, "st20")
+    spotty_mlo = args.spotty_mlo.read_bytes()
+    validate_mlo(spotty_mlo)
     # Rhino and binky use one universal kernel. Board identity, DTB and bootargs come from
     # the shared U-Boot environment, not from bytes baked into the image.
     if args.binky_kernel.read_bytes() != args.rhino_kernel.read_bytes():
@@ -783,274 +584,52 @@ def build_tri_model_stu(args: argparse.Namespace) -> None:
         "soundtap-rootfs": args.rhino_rootfs.read_bytes(),
         "soundtap-spl.binky": native_spl_payload(mlo),
         "soundtap-uboot.binky": uboot,
+        "soundtap-kernel.spotty": bose_kernel_payload(args.spotty_kernel),
+        "soundtap-spl.spotty": native_spl_payload(spotty_mlo),
     }
-    if args.spotty_kernel:
-        payloads["soundtap-kernel.spotty"] = bose_kernel_payload(args.spotty_kernel)
-        payloads["soundtap-spl.spotty"] = native_spl_payload(spotty_mlo)
-    target = "soundtap-tri" if args.spotty_kernel else "soundtap-duo"
+    target = "soundtap-tri"
     order = PROFILES[target]["modules"]
     payloads = {name: payloads[name] for name in order}
     versions = {name: TRI_VERSIONS[name] for name in order if name in TRI_VERSIONS}
     assemble_self_contained_stu(payloads, args.out, target, versions)
 
 
-def build_universal_stu(args: argparse.Namespace, ubi: Path) -> None:
-    """One package for every route: stock's :17008 and SoundTap's own web API.
-
-    Stock authenticates the four magic bytes at 0x004 and takes module 0 by position, not by
-    name (measured 2026-09-18, docs/decisions/0008-one-universal-stu.md), so the
-    file wears BOSE and everything else is ours. The installer in module 0 reads the four
-    payload names, and so does internal/stu, which is what makes it one file rather than two.
-
-    The kernel carries the Linub name for the same reason the stock-route package does: the
-    fallback arm of the slot_boot recipe reads the raw kernel partition and runs fixsig over
-    it, and that is the path proven on hardware.
-    """
-    installer = read_installer(args.installer)
-    mlo, uboot = read_boot_payloads(args)
-    payloads = {
-        "soundtap-installer": installer,
-        "soundtap-kernel": bose_kernel_payload(args.kernel),
-        "soundtap-rootfs": ubi.read_bytes(),
-        "soundtap-spl": native_spl_payload(mlo),
-        "soundtap-uboot": uboot,
-    }
-    assemble_self_contained_stu(payloads, args.out, "soundtap", UNIVERSAL_VERSIONS)
-
-
-def build_stock_route_stu(args: argparse.Namespace, ubi: Path) -> None:
-    """Assemble the stock module chain stock firmware accepts on :17008, carrying our payloads."""
-    installer = read_installer(args.installer)
-    mlo, uboot = read_boot_payloads(args)
-    payloads = {
-        "SoftwareUpdateInstaller": installer,
-        "ARMUpdate": UNUSED_MODULE_NOTICE,
-        "UbootUpdate": UNUSED_MODULE_NOTICE,
-        "SCMReset_Update": UNUSED_MODULE_NOTICE,
-        # Stock U-Boot repairs the five name bytes with fixsig before bootm, exactly as it does
-        # for Bose's own kernel, so the stored image carries the Linub name.
-        "linuxPatched": bose_kernel_payload(args.kernel),
-        "ubi.img": ubi.read_bytes(),
-        "MLO": native_spl_payload(mlo),
-        "u-boot.img": uboot,
-    }
-    assemble_self_contained_stu(payloads, args.out, "wla-stock-route", STOCK_ROUTE_VERSIONS)
-
-
 def build_parser() -> argparse.ArgumentParser:
-    """Return the command-line parser for every package shape."""
+    """Return the command-line parser: the universal package is the only shape."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--rootfs",    type=Path, default=REPO / "os/rootfs")
-    ap.add_argument("--work-dir",  type=Path, default=Path("/tmp/soundtap-build"))
-    ap.add_argument("--out",       type=Path, default=REPO / "dist/Update_soundtap-firmware.stu")
-    ap.add_argument("--kernel",    type=Path, help="mainline uImage; enables kernel+rootfs STU")
-    ap.add_argument("--ubi",       type=Path, help="prebuilt UBI image; skips rootfs packing")
-    ap.add_argument("--self-contained", action="store_true",
-                    help="assemble native four-module WLA chain")
+    ap.add_argument("--out", type=Path, default=REPO / "dist/Update-soundtap.stu")
     ap.add_argument("--mlo", type=Path, help="TI GP-headered WLA SPL/MLO")
     ap.add_argument("--u-boot", type=Path, help="legacy-uImage WLA U-Boot")
-    ap.add_argument("--target", choices=sorted(PROFILES), default="st10")
-    ap.add_argument("--installer", type=Path,
-                    help="repo-built WLA installer for module 1 of the stock-route package")
-    ap.add_argument("--stock-route", action="store_true",
-                    help="assemble the package stock Bose firmware accepts on :17008")
-    ap.add_argument("--universal", action="store_true",
-                    help="assemble the one package both routes read: BOSE magic, our names")
+    ap.add_argument("--target", choices=("soundtap-tri",), default="soundtap-tri")
+    ap.add_argument("--installer", type=Path, help="repo-built installer, module 0")
     ap.add_argument("--tri-model", action="store_true",
-                    help="offline rhino+binky+spotty package with model-suffixed payloads")
+                    help="assemble the universal package with model-suffixed payloads")
     for model in ("rhino", "binky", "spotty"):
         ap.add_argument(f"--{model}-kernel", type=Path)
     ap.add_argument("--spotty-mlo", type=Path, help="ST20 NAND SPL (out-st20-spl/MLO)")
     ap.add_argument("--rhino-rootfs", type=Path,
-                    help="shared tri-model rootfs carrying every model's DTB and config")
+                    help="shared rootfs carrying every model's DTB and config")
     return ap
 
 
-def check_tri_model_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Refuse a --tri-model call without its inputs, or a tri/duo target without --tri-model."""
-    if args.tri_model:
-        tri_inputs = (args.installer, args.rhino_kernel, args.rhino_rootfs, args.binky_kernel,
-                      args.mlo, args.u_boot)
-        wanted = "soundtap-tri" if args.spotty_kernel else "soundtap-duo"
-        if args.target != wanted or not all(tri_inputs):
-            ap.error(f"--tri-model requires --target {wanted}, --installer, --rhino-kernel, "
-                     "--binky-kernel, one shared rootfs, --mlo and --u-boot; pass "
-                     "--spotty-kernel with --target soundtap-tri to include the ST20")
-        if args.self_contained or args.stock_route or args.universal or args.ubi:
-            ap.error("--tri-model assembles its own container and payload set")
-    elif args.target in ("soundtap-tri", "soundtap-duo"):
-        ap.error(f"--target {args.target} requires --tri-model")
-
-
-def check_universal_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Refuse a --universal call without its inputs, or the soundtap target without --universal."""
-    if args.universal:
-        if args.target != "soundtap" or not args.installer or not args.kernel \
-                or not args.ubi or not args.mlo or not args.u_boot:
-            ap.error("--universal requires --target soundtap, --installer, --kernel, --ubi, "
-                     "--mlo and --u-boot")
-        if args.self_contained or args.stock_route:
-            ap.error("--universal assembles its own container")
-    elif args.target == "soundtap":
-        ap.error("--target soundtap requires --universal")
-
-
-def check_stock_route_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Refuse a --stock-route call without its inputs, or its target without --stock-route."""
-    if args.stock_route:
-        if args.target != "wla-stock-route" or not args.installer or not args.kernel \
-                or not args.ubi or not args.mlo or not args.u_boot:
-            ap.error("--stock-route requires --target wla-stock-route, --installer, --kernel, "
-                     "--ubi, --mlo and --u-boot")
-        if args.self_contained:
-            ap.error("--stock-route assembles its own container")
-    elif args.target == "wla-stock-route":
-        ap.error("--target wla-stock-route requires --stock-route")
-
-
 def check_mode_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    """Exit with a usage error unless exactly one complete package shape was asked for."""
-    if args.target == "wla-probe":
-        ap.error("wla-probe is offline-only and has no release CLI path")
-    check_tri_model_args(ap, args)
-    check_universal_args(ap, args)
-    check_stock_route_args(ap, args)
-    if args.self_contained and (args.target != "wla" or not args.kernel or not args.mlo or not args.u_boot):
-        ap.error("--self-contained requires --target wla, --kernel, --mlo and --u-boot")
-    if not (args.self_contained or args.stock_route or args.universal or args.tri_model):
-        ap.error("give --tri-model, --universal, --stock-route or --self-contained")
-
-    if args.ubi and args.rootfs != REPO / "os/rootfs":
-        ap.error("--ubi and --rootfs are mutually exclusive")
-
-
-def required_rootfs_files(target: str) -> list[str]:
-    """Return every rootfs file the runtime of ``target`` depends on."""
-    required = [
-        "bin/busybox",                  # init and shell target
-        "opt/soundtap/soundtapd",         # the daemon
-        "usr/bin/librespot",            # Spotify Connect — always shipped
-        "etc/init.d/soundtap",           # boot + audio fifo
-        "etc/asound.conf.bus",          # arbiter-mode ALSA routing (source bus)
-        "etc/shairport-sync.conf",      # AirPlay
-        "opt/soundtap/airplay-source.sh",
-        "opt/soundtap/bt.sh",            # Bluetooth HCI/A2DP supervisor
-        "opt/soundtap/bt-ctl.sh",        # Bluetooth AVRCP control
-        "opt/soundtap/bt-source.sh",
-        "opt/soundtap/spotify-source.sh",
-    ]
-    if target == "st10":
-        required += [
-            "boot/rhino_sm2.dtb",       # ST10 U-Boot loads this before the kernel
-            "usr/sbin/hostapd",         # setup AP (soundtapd's Wi-Fi manager)
-        ]
-    elif target == "st20":
-        required += [
-            "boot/spotty_scm.dtb",      # stock ST20 U-Boot DTB path
-        ]
-    else:
-        required += [
-            "boot/binky_sm2.dtb",       # stock WLA U-Boot DTB path
-            "usr/sbin/hostapd",         # setup AP (soundtapd's Wi-Fi manager)
-        ]
-    return required
-
-
-def rootfs_executables(target: str) -> list[str]:
-    """Return the rootfs files that must carry an executable bit for ``target``."""
-    executables = [
-        "bin/busybox",
-        "opt/soundtap/soundtapd",
-        "usr/bin/librespot",
-        "etc/init.d/soundtap",
-        "opt/soundtap/airplay-source.sh",
-        "opt/soundtap/bt.sh",
-        "opt/soundtap/bt-ctl.sh",
-        "opt/soundtap/bt-source.sh",
-        "opt/soundtap/spotify-source.sh",
-    ]
-    if target in ("st10", "wla"):
-        executables += ["usr/sbin/hostapd"]
-    return executables
-
-
-def check_rootfs(rootfs: Path, target: str) -> None:
-    """Exit unless the rootfs tree holds every file, link and executable bit the runtime needs.
-
-    A broken rootfs build (missing overlay, renamed path) fails here instead of shipping a
-    firmware that boots without audio routing or source hooks.
-    """
-    missing = [p for p in required_rootfs_files(target) if not (rootfs / p).is_file()]
-    if missing:
-        raise SystemExit(
-            f"{rootfs} is missing required files (build the Buildroot rootfs first): "
-            + ", ".join(missing),
-        )
-    for link in ("init", "sbin/init"):
-        path = rootfs / link
-        if not path.is_symlink() or path.readlink() != Path("/bin/busybox"):
-            msg = f"{path} must be a symlink to /bin/busybox"
-            raise SystemExit(msg)
-    not_executable = [p for p in rootfs_executables(target) if not (rootfs / p).stat().st_mode & 0o111]
-    if not_executable:
-        raise SystemExit(
-            f"{rootfs} has non-executable boot files: " + ", ".join(not_executable),
-        )
-
-
-def prepare_ubi(args: argparse.Namespace) -> Path | None:
-    """Validate the given UBI image, or pack one from the rootfs; return the UBI path."""
-    args.work_dir.mkdir(parents=True, exist_ok=True)
-    ubi = args.ubi
-    if args.tri_model:
-        validate_ubi(args.rhino_rootfs)
-    elif ubi:
-        validate_ubi(ubi)
-    else:
-        ubifs = args.work_dir / "soundtap.ubifs"
-        ubi = args.work_dir / "poc_ubi.img"
-        print("=== mkfs.ubifs ===")
-        pack_ubifs(args.rootfs, ubifs)
-        print("=== ubinize ===")
-        pack_ubi(ubifs, ubi)
-    return ubi
-
-
-def build_self_contained_stu(args: argparse.Namespace, ubi: Path) -> None:
-    """Assemble the native four-module WLA chain."""
-    mlo, uboot = read_boot_payloads(args)
-    assemble_self_contained_stu({
-        "soundtap-kernel": native_kernel_payload(args.kernel),
-        "soundtap-rootfs": ubi.read_bytes(),
-        "soundtap-spl": native_spl_payload(mlo),
-        "soundtap-uboot": uboot,
-    }, args.out, args.target)
-
-
-def assemble_package(args: argparse.Namespace, ubi: Path | None) -> None:
-    """Assemble the package shape the command line asked for."""
-    if args.tri_model:
-        build_tri_model_stu(args)
-    elif args.universal:
-        build_universal_stu(args, ubi)
-    elif args.stock_route:
-        build_stock_route_stu(args, ubi)
-    elif args.self_contained:
-        build_self_contained_stu(args, ubi)
+    """Exit with a usage error unless every input of the universal package was given."""
+    inputs = (args.installer, args.rhino_kernel, args.rhino_rootfs, args.binky_kernel,
+              args.spotty_kernel, args.spotty_mlo, args.mlo, args.u_boot)
+    if not args.tri_model or not all(inputs):
+        ap.error("--tri-model requires --installer, --rhino-kernel, --binky-kernel, "
+                 "--spotty-kernel, --spotty-mlo, one shared --rhino-rootfs, --mlo and --u-boot")
 
 
 def main() -> None:
-    """Check the command line and the rootfs, then build and write the STU."""
+    """Check the command line, then build and write the STU."""
     ap = build_parser()
     args = ap.parse_args()
     check_mode_args(ap, args)
-    if not args.ubi and not args.tri_model:
-        preflight_tools("mkfs.ubifs", "ubinize")
-        check_rootfs(args.rootfs, args.target)
-
-    ubi = prepare_ubi(args)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    validate_ubi(args.rhino_rootfs)
     print("=== assemble STU ===")
-    assemble_package(args, ubi)
+    build_tri_model_stu(args)
     print(f"\n=== DONE ===\n  {args.out}\n  md5: {md5file(args.out)}")
 
 

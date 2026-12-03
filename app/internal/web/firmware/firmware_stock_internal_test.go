@@ -115,71 +115,13 @@ func stockPackage(t *testing.T, chain []string) []byte {
 	return data
 }
 
-// nativeWLAPackage builds a complete, structurally valid SoundTap RTCH chain: a
-// mainline kernel that names this model, a rootfs, and the boot chain we ship.
+// nativeWLAPackage is a complete, structurally valid package of ours for the Wireless Link:
+// the universal chain, with a mainline kernel that names the model, a rootfs and the boot
+// chain we ship.
 func nativeWLAPackage(t *testing.T) []byte {
 	t.Helper()
 
-	sizes := map[string]int{"soundtap-spl": 0x400, "soundtap-uboot": 0x400, "soundtap-rootfs": rootfsModuleSize}
-	data := buildSTUChain(t, stu.ExpectedNative, sizes)
-	copy(data[4:8], "RTCH")
-
-	size := func(name string) int {
-		if s := sizes[name]; s != 0 {
-			return s
-		}
-
-		return 0x200
-	}
-
-	off := 0
-	for _, name := range stu.ExpectedNative {
-		image := data[off+stuHeaderSize : off+stuHeaderSize+size(name)]
-		switch name {
-		case "soundtap-kernel":
-			payload := len(image) - 64 - stuOverlap
-			binary.BigEndian.PutUint32(image, 0x27051956)
-			binary.BigEndian.PutUint32(image[12:], uint32(payload))
-			binary.BigEndian.PutUint32(image[16:], 0x80008000)
-			binary.BigEndian.PutUint32(image[20:], 0x80008000)
-			image[28], image[29], image[30], image[31] = 5, 2, 2, 0
-			copy(image[32:64], make([]byte, 32))
-			copy(image[32:], "Linux-6.12 SoundTap binky")
-			binary.BigEndian.PutUint32(image[24:], crc32.ChecksumIEEE(image[64:64+payload]))
-			binary.BigEndian.PutUint32(image[4:], 0)
-			binary.BigEndian.PutUint32(image[4:], crc32.ChecksumIEEE(image[:64]))
-			copy(image[32:37], "Linub")
-		case "soundtap-spl":
-			binary.LittleEndian.PutUint32(image, 0x40)
-			binary.LittleEndian.PutUint32(image[0x200:], uint32(len(image)-0x208))
-			binary.LittleEndian.PutUint32(image[0x204:], 0x402f0400)
-			binary.LittleEndian.PutUint32(image[0x208:], 0xea00000f)
-		case "soundtap-uboot":
-			binary.BigEndian.PutUint32(image, 0x27051956)
-			binary.BigEndian.PutUint32(image[12:], uint32(len(image)-64))
-			binary.BigEndian.PutUint32(image[24:], crc32.ChecksumIEEE(image[64:]))
-			binary.BigEndian.PutUint32(image[4:], 0)
-			binary.BigEndian.PutUint32(image[4:], crc32.ChecksumIEEE(image[:64]))
-		default:
-			// Any other module keeps the bytes buildSTUChain gave it.
-		}
-
-		off += stuHeaderSize + size(name) - stuOverlap
-	}
-
-	off = 0
-	for _, name := range stu.ExpectedNative {
-		header := data[off : off+stuHeaderSize]
-		image := data[off+stuHeaderSize : off+stuHeaderSize+size(name)]
-		binary.BigEndian.PutUint32(header[stuImageCRCOff:], crc32.ChecksumIEEE(image))
-		binary.BigEndian.PutUint32(header[stuHeaderCRCOff:], crc32.ChecksumIEEE(header[stuOverlap:stuHeaderCRCOff]))
-		off += stuHeaderSize + size(name) - stuOverlap
-	}
-
-	binary.BigEndian.PutUint32(data[stuPkgCRCOff:], crc32.ChecksumIEEE(data[:stuPkgCRCOff]))
-	binary.BigEndian.PutUint32(data[stuHeaderCRCOff:], crc32.ChecksumIEEE(data[stuOverlap:stuHeaderCRCOff]))
-
-	return data
+	return universalPackage(t, stu.ExpectedSoundTapTri)
 }
 
 // universalST10Package is the one package every speaker installs, aimed at an ST10:
@@ -188,7 +130,7 @@ func nativeWLAPackage(t *testing.T) []byte {
 func universalST10Package(t *testing.T) []byte {
 	t.Helper()
 
-	return universalPackage(t, stu.ExpectedSoundTap)
+	return universalPackage(t, stu.ExpectedSoundTapTri)
 }
 
 // universalPackage builds a valid package for any universal chain: payloads are filled by
@@ -796,7 +738,7 @@ func TestNativeInstallLeavesAnUnchangedBootChainAlone(t *testing.T) {
 
 	data := nativeWLAPackage(t)
 
-	mlo, uboot := scanBootChain(t, data, "soundtap-spl", "soundtap-uboot")
+	mlo, uboot := scanBootChain(t, data, "soundtap-spl.binky", "soundtap-uboot.binky")
 
 	nand := newFakeFlash()
 	nand.writes = map[string][]byte{

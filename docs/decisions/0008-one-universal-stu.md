@@ -141,7 +141,7 @@ choice: the person updating a speaker cannot judge it, the package can).
 
 - `os/installer/build-stu.py` and `os/support/stu_check.py`: build and check the universal
   package; `os/installer/module/installer.c`: module 0, which reads the variant on the board.
-- `app/internal/stu/profiles.go`: the module lists (`stu.Expected`, `stu.ExpectedSoundTap`),
+- `app/internal/stu/profiles.go`: the module lists (`stu.Expected`, `stu.ExpectedSoundTapTri`),
   `stu.ModuleForModel` and `stu.RootfsLimit`.
 - `os/models.json`, `os/support/models_gen.py`, `app/internal/modeltable/table_gen.go`,
   `os/tests/build/test_models_table.py`: the model table, its generated Go copy and the test

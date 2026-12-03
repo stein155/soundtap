@@ -58,10 +58,11 @@ def valid_uboot(payload: bytes = b"u-boot") -> bytes:
     return bytes(header) + payload
 
 
-def valid_kernel(payload: bytes = b"kernel") -> bytes:
-    """Return a legacy uImage kernel named for the binky model, with valid CRCs."""
+def valid_kernel(model: str = "st10", payload: bytes = b"kernel") -> bytes:
+    """Return a legacy uImage kernel named for ``model``, with valid CRCs."""
+    name = f"Linux-6.12 SoundTap {model}".encode()
     header = bytearray(64)
-    header[32:32 + len(b"Linux-6.12 SoundTap binky")] = b"Linux-6.12 SoundTap binky"
+    header[32:32 + len(name)] = name
     struct.pack_into(">IIIIIII", header, 0, 0x27051956, 0, 0, len(payload),
                      0x80008000, 0x80008000, zlib.crc32(payload) & 0xFFFFFFFF)
     struct.pack_into(">I", header, 4, zlib.crc32(header) & 0xFFFFFFFF)
@@ -70,42 +71,6 @@ def valid_kernel(payload: bytes = b"kernel") -> bytes:
 
 class UbiValidationTest(unittest.TestCase):
     """UBIFS packing and the UBI geometry contract build-stu.py checks."""
-
-    def test_pack_ubifs_enables_space_fixup(self) -> None:
-        """mkfs.ubifs is asked for the free-space fixup."""
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(build, "sh") as run:
-            rootfs = Path(tmp) / "rootfs"
-            rootfs.mkdir()
-            out = Path(tmp) / "rootfs.ubifs"
-            out.touch()
-            build.pack_ubifs(rootfs, out)
-        self.assertIn("-F", run.call_args.args[0])
-
-    def test_source_date_epoch_normalizes_rootfs_before_packing(self) -> None:
-        """SOURCE_DATE_EPOCH sets every rootfs timestamp, symlinks included, before packing."""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "rootfs"
-            root.mkdir()
-            regular = root / "file"
-            regular.write_text("data")
-            symlink = root / "link"
-            symlink.symlink_to("file")
-            out = Path(tmp) / "rootfs.ubifs"
-            with mock.patch.dict("os.environ", {"SOURCE_DATE_EPOCH": "123"}), \
-                    mock.patch.object(build, "sh", side_effect=lambda _command: out.touch()):
-                build.pack_ubifs(root, out)
-            self.assertEqual(int(root.stat().st_mtime), 123)
-            self.assertEqual(int(regular.stat().st_mtime), 123)
-            self.assertEqual(int(symlink.lstat().st_mtime), 123)
-
-    def test_invalid_source_date_epoch_is_rejected(self) -> None:
-        """A non-integer or zero SOURCE_DATE_EPOCH is refused."""
-        with tempfile.TemporaryDirectory() as tmp:
-            for value in ("not-an-integer", "0"):
-                with self.subTest(value=value), mock.patch.dict(
-                    "os.environ", {"SOURCE_DATE_EPOCH": value},
-                ), self.assertRaisesRegex(RuntimeError, "SOURCE_DATE_EPOCH"):
-                    build.pack_ubifs(Path(tmp), Path(tmp) / "rootfs.ubifs")
 
     def test_geometry_and_autoresize_contract(self) -> None:
         """A UBI image off the autoresize or LEB geometry contract is refused."""
@@ -159,13 +124,6 @@ class UbiValidationTest(unittest.TestCase):
 class MainlineStuTest(unittest.TestCase):
     """The mainline boot payloads and the self-contained WLA chain."""
 
-    def test_prebuilt_ubi_rejects_rootfs_override(self) -> None:
-        """--ubi together with --rootfs is a usage error."""
-        with tempfile.TemporaryDirectory() as tmp:
-            argv = ["build-stu.py", "--ubi", f"{tmp}/rootfs.ubi", "--rootfs", tmp]
-            with mock.patch.object(sys, "argv", argv), self.assertRaises(SystemExit):
-                build.main()
-
     def test_bose_kernel_marker_keeps_canonical_crc(self) -> None:
         """The Linub kernel marker still repairs to the canonical header CRC."""
         payload = b"kernel"
@@ -206,26 +164,24 @@ class MainlineStuTest(unittest.TestCase):
                 validator(image)
         build.validate_mlo(valid_mlo() + b"x")
 
-    def test_self_contained_wla_chain_is_explicit_and_valid(self) -> None:
-        """The self-contained WLA chain carries exactly the four native modules and validates."""
+    def test_the_tri_chain_is_the_one_release_shape(self) -> None:
+        """The universal chain validates, wears BOSE and numbers its modules from 1."""
         with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "Update-wla.stu"
-            payloads = {name: f"repo-built:{name}".encode() for name in build.WLA_MODULES}
-            build.assemble_self_contained_stu(payloads, out)
-            modules = build.validate_stu(bytearray(out.read_bytes()), "wla")
-        self.assertEqual([module[3] for module in modules], build.WLA_MODULES)
-
-    def test_self_contained_wla_headers_use_native_magic(self) -> None:
-        """The self-contained WLA chain uses RTCH magic and numbers its modules from 1."""
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "Update-wla.stu"
-            payloads = {name: f"repo-built:{name}".encode() for name in build.WLA_MODULES}
+            out = Path(tmp) / "Update-soundtap.stu"
+            payloads = {name: f"repo-built:{name}".encode() for name in build.SOUNDTAP_TRI_MODULES}
             build.assemble_self_contained_stu(payloads, out)
             data = out.read_bytes()
-        self.assertEqual(struct.unpack_from(">I4sII", data), (build.OVERLAP, b"RTCH", len(data), 0x124))
-        for index, (header, _image, size, _name) in enumerate(build.walk_modules(data)):
+            modules = build.validate_stu(bytearray(data), "soundtap-tri")
+        self.assertEqual([module[3] for module in modules], build.SOUNDTAP_TRI_MODULES)
+        self.assertEqual(struct.unpack_from(">I4sII", data), (build.OVERLAP, b"BOSE", len(data), 0x124))
+        for index, (header, _image, size, _name) in enumerate(modules):
             self.assertEqual(struct.unpack_from(">I", data, header + 0x9C)[0], size)
             self.assertEqual(struct.unpack_from(">I", data, header + 0xA0)[0], index + 1)
+
+    def test_no_bring_up_profile_is_left(self) -> None:
+        """Only stock identities and the one release chain are profiles; the probe is a test fixture."""
+        self.assertEqual(sorted(build.PROFILES),
+                         ["soundtap-tri", "st10", "st20", "wla-probe", "wla-stock"])
 
     def test_offline_wla_probe_uses_stock_module_names_without_stock_input(self) -> None:
         """The offline probe package wears stock module names and ordinals without any stock input."""
@@ -240,79 +196,48 @@ class MainlineStuTest(unittest.TestCase):
         self.assertEqual([struct.unpack_from(">I", data, h + 0xA0)[0] for h, *_ in modules], list(build.WLA_STOCK_ORDINALS))
         self.assertEqual([struct.unpack_from(">I", data, h + 0x130)[0] for h, *_ in modules], [0, 2, 2, 0, 0, 0, 0, 0])
 
-    def test_release_cli_rejects_offline_wla_probe_profile(self) -> None:
-        """The release CLI refuses wla-probe and an incomplete self-contained call before packing.
-
-        wla-probe is offline-only; the self-contained route needs the WLA target and all
-        three boot payloads. Each is refused before anything is packed.
-        """
-        with tempfile.TemporaryDirectory() as tmp:
-            given = [f"--kernel={tmp}/k", f"--mlo={tmp}/m", f"--u-boot={tmp}/u"]
-            for argv in (["--target", "wla-probe", "--self-contained", *given],
-                         ["--target", "st10", "--self-contained", *given],
-                         ["--target", "wla", "--self-contained", *given[:2]]):
-                with self.subTest(argv=argv), \
-                        mock.patch.object(sys, "argv", ["build-stu.py", *argv]), \
-                        mock.patch.object(build, "preflight_tools") as preflight, \
-                        mock.patch.object(build, "assemble_self_contained_stu") as assemble, \
-                        mock.patch("sys.stderr"), self.assertRaises(SystemExit) as stop:
-                    build.main()
-                self.assertEqual(stop.exception.code, 2)
-                preflight.assert_not_called()
-                assemble.assert_not_called()
-
-    def test_self_contained_wla_chain_needs_no_firmware_base(self) -> None:
-        """The self-contained chain is assembled without any stock firmware in the repository."""
-        with tempfile.TemporaryDirectory() as tmp_name:
-            tmp = Path(tmp_name)
-            payloads = {name: f"repo-built:{name}".encode() for name in build.WLA_MODULES}
-            missing_repo = tmp / "repo-without-base"
-            self.assertFalse((missing_repo / "os/stock").exists())
-            with mock.patch.object(build, "REPO", missing_repo):
-                build.assemble_self_contained_stu(payloads, tmp / "Update-wla.stu")
-            modules = build.validate_stu(bytearray((tmp / "Update-wla.stu").read_bytes()), "wla")
-        self.assertEqual([module[3] for module in modules], build.WLA_MODULES)
-
-    def test_self_contained_command_reaches_assembler_with_four_native_modules(self) -> None:
-        """The --self-contained command passes the four native payloads to the assembler."""
-        with tempfile.TemporaryDirectory() as tmp_name:
-            tmp = Path(tmp_name)
-            rootfs = tmp / "rootfs"
-            required = [
-                "bin/busybox", "opt/soundtap/soundtapd", "usr/bin/librespot", "etc/init.d/soundtap",
-                "etc/asound.conf.bus", "etc/shairport-sync.conf", "opt/soundtap/airplay-source.sh",
-                "opt/soundtap/bt.sh", "opt/soundtap/bt-ctl.sh", "opt/soundtap/bt-source.sh",
-                "opt/soundtap/spotify-source.sh", "boot/binky_sm2.dtb", "usr/sbin/hostapd",
-            ]
-            for name in required:
-                path = rootfs / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.touch()
-            for name in ("bin/busybox", "opt/soundtap/soundtapd", "usr/bin/librespot", "etc/init.d/soundtap",
-                         "opt/soundtap/airplay-source.sh", "opt/soundtap/bt.sh", "opt/soundtap/bt-ctl.sh",
-                         "opt/soundtap/bt-source.sh", "opt/soundtap/spotify-source.sh", "usr/sbin/hostapd"):
-                (rootfs / name).chmod(0o755)
-            (rootfs / "init").symlink_to("/bin/busybox")
-            (rootfs / "sbin").mkdir()
-            (rootfs / "sbin/init").symlink_to("/bin/busybox")
-            kernel, mlo, uboot = tmp / "kernel", tmp / "MLO", tmp / "u-boot"
-            kernel.write_bytes(valid_kernel())
-            mlo.write_bytes(valid_mlo(b"\x0f\x00\x00\xeaSPL"))
-            uboot.write_bytes(valid_uboot())
-            captured = {}
-            def assemble(payloads: Mapping[str, bytes], out: Path, _target: str) -> None:
-                captured.update(payloads)
-                out.write_bytes(b"stu")
-            args = ["build-stu.py", "--target", "wla", "--self-contained", "--rootfs", str(rootfs),
-                    "--kernel", str(kernel), "--mlo", str(mlo), "--u-boot", str(uboot),
-                    "--out", str(tmp / "Update.stu"), "--work-dir", str(tmp / "work")]
-            with mock.patch("sys.argv", args), mock.patch.object(build, "preflight_tools"), \
-                    mock.patch.object(build, "pack_ubifs"), \
-                    mock.patch.object(build, "pack_ubi", side_effect=lambda _ubifs, out: out.write_bytes(b"ubi")), \
-                    mock.patch.object(build, "assemble_self_contained_stu", side_effect=assemble):
+    def test_the_cli_refuses_the_old_shapes_and_a_partial_call(self) -> None:
+        """Only --tri-model with every input is accepted; the old shapes are not options any more."""
+        for argv in (["--universal"], ["--stock-route"], ["--self-contained"],
+                     ["--target", "soundtap-duo", "--tri-model"], ["--tri-model"], []):
+            with self.subTest(argv=argv), \
+                    mock.patch.object(sys, "argv", ["build-stu.py", *argv]), \
+                    mock.patch.object(build, "assemble_self_contained_stu") as assemble, \
+                    mock.patch("sys.stderr"), self.assertRaises(SystemExit) as stop:
                 build.main()
-            self.assertEqual(list(captured), build.WLA_MODULES)
-            self.assertEqual(captured["soundtap-kernel"][:64], valid_kernel()[:64])
+            self.assertEqual(stop.exception.code, 2)
+            assemble.assert_not_called()
+
+    def test_the_tri_command_reaches_the_assembler_with_every_payload(self) -> None:
+        """--tri-model passes the eight payloads, in chain order, to the assembler."""
+        with tempfile.TemporaryDirectory() as tmp_name:
+            tmp = Path(tmp_name)
+            files = {name: tmp / name for name in ("installer", "rootfs", "MLO", "SPL20", "u-boot")}
+            files["installer"].write_bytes(b"\x7fELF" + b"\0" * build.INSTALLER_MIN_BYTES)
+            files["MLO"].write_bytes(valid_mlo(b"\x0f\x00\x00\xeaSPL"))
+            files["SPL20"].write_bytes(valid_mlo(b"\x0f\x00\x00\xeaSPL"))
+            files["u-boot"].write_bytes(valid_uboot())
+            kernels = {}
+            for model in ("st10", "st20"):
+                kernels[model] = tmp / f"uImage-{model}"
+                kernels[model].write_bytes(valid_kernel(model))
+            captured = {}
+
+            def assemble(payloads: Mapping[str, bytes], out: Path, target: str, _versions: object) -> None:
+                captured.update(payloads)
+                self.assertEqual(target, "soundtap-tri")
+                out.write_bytes(b"stu")
+
+            args = ["build-stu.py", "--tri-model", "--installer", str(files["installer"]),
+                    "--rhino-kernel", str(kernels["st10"]), "--binky-kernel", str(kernels["st10"]),
+                    "--spotty-kernel", str(kernels["st20"]), "--spotty-mlo", str(files["SPL20"]),
+                    "--rhino-rootfs", str(files["rootfs"]), "--mlo", str(files["MLO"]),
+                    "--u-boot", str(files["u-boot"]), "--out", str(tmp / "Update.stu")]
+            with mock.patch("sys.argv", args), mock.patch.object(build, "validate_ubi"), \
+                    mock.patch.object(build, "assemble_self_contained_stu", side_effect=assemble):
+                files["rootfs"].write_bytes(b"ubi")
+                build.main()
+            self.assertEqual(list(captured), build.SOUNDTAP_TRI_MODULES)
             self.assertEqual(captured["soundtap-rootfs"], b"ubi")
 
 

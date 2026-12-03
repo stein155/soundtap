@@ -1554,7 +1554,7 @@ class TestBootloaderPhase(unittest.TestCase):
         The processor keeps its own firmware: the package carries none and the installer has
         no route to the link. Its calibration and the bass module depend on it.
         """
-        names = stu_check.SOUNDTAP_MODULES + stu_check.SOUNDTAP_TRI_MODULES
+        names = stu_check.SOUNDTAP_TRI_MODULES
         self.assertFalse([n for n in names if n == "STP_Update" or n.endswith(".bos")])
         # An absence: no install run can show a path the code lacks, so the source is read.
         source = (REPO / "os/installer/module/installer.c").read_text()

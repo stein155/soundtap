@@ -513,25 +513,19 @@ func TestFirmwareInstallRequiresMatchingKnownModel(t *testing.T) {
 	}
 }
 
-func TestWLANativeFourModuleChainMapsToInstallPayloads(t *testing.T) {
+func TestTheUniversalChainMapsToInstallPayloads(t *testing.T) {
 	t.Parallel()
 
-	data := buildSTUChain(t, stu.ExpectedNative, nil)
-	copy(data[4:8], "RTCH")
-	// Header edits change package and first-module CRCs.
-	binary.BigEndian.PutUint32(data[stuPkgCRCOff:], crc32.ChecksumIEEE(data[:stuPkgCRCOff]))
-	binary.BigEndian.PutUint32(data[stuHeaderCRCOff:], crc32.ChecksumIEEE(data[stuOverlap:stuHeaderCRCOff]))
-
-	pkg, err := stu.Scan(bytes.NewReader(data), nil)
+	pkg, err := stu.Scan(bytes.NewReader(universalPackage(t, stu.ExpectedSoundTapTri)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !pkg.Native || pkg.Target != "wla" || len(pkg.Modules) != 4 {
-		t.Fatalf("native package = %+v", pkg)
+	if !pkg.Native || !pkg.Modules[0].Installable("wla") || len(pkg.Modules) != len(stu.ExpectedSoundTapTri) {
+		t.Fatalf("universal package = %+v", pkg)
 	}
 
-	for _, name := range []string{"soundtap-kernel", "soundtap-rootfs", "soundtap-spl", "soundtap-uboot"} {
+	for _, name := range stu.ExpectedSoundTapTri {
 		if _, ok := pkg.Module(name); !ok {
 			t.Errorf("missing %s", name)
 		}
@@ -539,7 +533,7 @@ func TestWLANativeFourModuleChainMapsToInstallPayloads(t *testing.T) {
 
 	err = install.PackageRefusal("wla", pkg)
 	if err != nil {
-		t.Fatalf("native WLA package refused: %v", err)
+		t.Fatalf("universal package refused for the WLA: %v", err)
 	}
 }
 
@@ -549,10 +543,7 @@ func TestWLANativeFourModuleChainMapsToInstallPayloads(t *testing.T) {
 func TestWLAInstallContractGates(t *testing.T) {
 	t.Parallel()
 
-	native := buildSTUChain(t, stu.ExpectedNative, nil)
-	copy(native[4:8], "RTCH")
-	binary.BigEndian.PutUint32(native[stuPkgCRCOff:], crc32.ChecksumIEEE(native[:stuPkgCRCOff]))
-	binary.BigEndian.PutUint32(native[stuHeaderCRCOff:], crc32.ChecksumIEEE(native[stuOverlap:stuHeaderCRCOff]))
+	native := universalPackage(t, stu.ExpectedSoundTapTri)
 
 	for _, tcase := range []struct {
 		name  string
@@ -616,40 +607,6 @@ func TestWLAInstallContractGates(t *testing.T) {
 	}
 }
 
-// The duo package's one kernel is named after the ST10 inside its uImage; its
-// soundtap-kernel.binky and .binky bootloaders are what say it is also the WLA's.
-func TestWLAAcceptsTheUniversalPackage(t *testing.T) {
-	t.Parallel()
-
-	mods := make([]stu.Module, 0, len(stu.ExpectedSoundTapDuo))
-	for _, name := range stu.ExpectedSoundTapDuo {
-		mods = append(mods, stu.Module{Name: name, Size: 1 << 16, Target: "wla", Targets: nil, Native: false})
-	}
-
-	pkg := &stu.Package{
-		Size: 0, Modules: mods, Target: "", Targets: nil, Mainline: true, KernelTarget: "st10", Native: false,
-	}
-
-	err := install.PackageRefusal("wla", pkg)
-	if err != nil {
-		t.Errorf("wla refused the duo package: %v", err)
-	}
-
-	spl, uboot, ok := install.BootloaderModules(pkg, "wla")
-	if !ok || spl.Name != "soundtap-spl.binky" || uboot.Name != "soundtap-uboot.binky" {
-		t.Errorf("bootloaders = %q %q %v", spl.Name, uboot.Name, ok)
-	}
-
-	if got := install.SuffixedKernelModels(pkg); strings.Join(got, ",") != "ST10,WLA,ST300" {
-		t.Errorf("models = %v", got)
-	}
-
-	err = install.PackageRefusal("st20", pkg)
-	if err == nil {
-		t.Error("st20 took a package with no kernel for it")
-	}
-}
-
 // The tri package's kernel identity is spotty's, the last kernel module scanned; the
 // suffixed kernels are what make it the ST10's and the WLA's too.
 func TestST10AndWLAAcceptTheTriPackage(t *testing.T) {
@@ -667,6 +624,11 @@ func TestST10AndWLAAcceptTheTriPackage(t *testing.T) {
 	err := install.PackageRefusal("wla", pkg)
 	if err != nil {
 		t.Errorf("wla refused the tri package: %v", err)
+	}
+
+	spl, uboot, ok := install.BootloaderModules(pkg, "wla")
+	if !ok || spl.Name != "soundtap-spl.binky" || uboot.Name != "soundtap-uboot.binky" {
+		t.Errorf("bootloaders = %q %q %v", spl.Name, uboot.Name, ok)
 	}
 
 	if got := install.SuffixedKernelModels(pkg); strings.Join(got, ",") != "ST10,WLA,ST300,ST20" {

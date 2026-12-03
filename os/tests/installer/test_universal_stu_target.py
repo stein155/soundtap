@@ -20,18 +20,17 @@ class UniversalTarget(unittest.TestCase):
 
     def test_tri_target_refuses_a_missing_st20_kernel(self) -> None:
         """The tri-model target stops when the ST20 kernel is missing."""
-        env = dict(os.environ, SOUNDTAP_STU_TARGET="soundtap-tri",
-                   SOUNDTAP_SPOTTY_KERNEL="/nonexistent/uImage-st20")
+        env = dict(os.environ, SOUNDTAP_SPOTTY_KERNEL="/nonexistent/uImage-st20")
         done = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True,
                               check=False)
         self.assertEqual(done.returncode, 2, done.stderr)
-        self.assertIn("refusing a two-model package", done.stderr)
+        self.assertIn("missing soundtap-tri input: /nonexistent/uImage-st20", done.stderr)
 
     def test_the_boot_image_inputs_still_take_their_old_names(self) -> None:
         """SOUNDTAP_BINKY_MLO, the name before alpha.13, still names the SPL when the new one is unset."""
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items() if not k.startswith("SOUNDTAP_")}
-            for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "BINKY_UBOOT"):
+            for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "BINKY_UBOOT", "SPOTTY_KERNEL", "SPOTTY_MLO"):
                 (Path(tmp) / name).write_text(name)
                 env[f"SOUNDTAP_{name}"] = str(Path(tmp) / name)
             env["SOUNDTAP_BINKY_MLO"] = "/nonexistent/old-mlo"
@@ -52,7 +51,6 @@ class UniversalTarget(unittest.TestCase):
                            check=True, capture_output=True)
             lines = seen.read_text().splitlines()
         self.assertEqual(lines[0], str(SCRIPT))
-        self.assertIn("SOUNDTAP_STU_TARGET=soundtap-tri", lines)
         for name, path in (("RHINO_KERNEL", "uImage-st10"), ("SPOTTY_KERNEL", "uImage-st20"),
                            ("SPOTTY_MLO", "st20-spl/MLO"), ("BOOT_MLO", "wla-spl/MLO"),
                            ("BOOT_UBOOT", "wla-uboot/u-boot.img")):
@@ -100,8 +98,7 @@ esac
                 inputs[f"SOUNDTAP_{name}"] = str(tmp / name)
                 (tmp / name).write_text(name)
             out = tmp / "dist/Update-soundtap-buildroot.stu"
-            env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", SOUNDTAP_STU_OUT=str(out),
-                       SOUNDTAP_STU_TARGET="soundtap-tri", **inputs)
+            env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", SOUNDTAP_STU_OUT=str(out), **inputs)
             done = subprocess.run(["/bin/sh", str(SCRIPT)], env=env, capture_output=True,
                                   text=True, check=False)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)

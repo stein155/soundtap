@@ -287,7 +287,6 @@ stu:
 	SOUNDTAP_BOOT_MLO="$(IMAGES)/wla-spl/MLO" \
 	SOUNDTAP_BOOT_UBOOT="$(IMAGES)/wla-uboot/u-boot.img" \
 	SOUNDTAP_STU_OUT="$(ROOT)/dist/Update-soundtap-buildroot.stu" \
-	SOUNDTAP_STU_TARGET=soundtap-tri \
 	sh "$(ROOT)/os/installer/build-universal-stu.sh"
 
 image-check:

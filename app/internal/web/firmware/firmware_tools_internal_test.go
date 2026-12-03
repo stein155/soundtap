@@ -4,9 +4,7 @@
 package firmware
 
 import (
-	"encoding/binary"
 	"encoding/json"
-	"hash/crc32"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,12 +16,8 @@ import (
 
 func wlaNativePackage(t *testing.T) []byte {
 	t.Helper()
-	native := buildSTUChain(t, stu.ExpectedNative, nil)
-	copy(native[4:8], "RTCH")
-	binary.BigEndian.PutUint32(native[stuPkgCRCOff:], crc32.ChecksumIEEE(native[:stuPkgCRCOff]))
-	binary.BigEndian.PutUint32(native[stuHeaderCRCOff:], crc32.ChecksumIEEE(native[stuOverlap:stuHeaderCRCOff]))
 
-	return native
+	return universalPackage(t, stu.ExpectedSoundTapTri)
 }
 
 // The WLA NAND image was built without the mtd package, so it had none of the

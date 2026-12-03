@@ -65,7 +65,7 @@ func TestInstallRefusedWhileTheRunningSlotIsOnTrial(t *testing.T) {
 	nand := newFakeFlash()
 	handler := trialServer(t, nand)
 	strictSigning(t, handler)
-	refusedOnTrial(t, "an upload", postUnsigned(t, handler, universalPackage(t, stu.ExpectedSoundTapDuo), installPath,
+	refusedOnTrial(t, "an upload", postUnsigned(t, handler, universalPackage(t, stu.ExpectedSoundTapTri), installPath,
 		confirmInstall), nand)
 
 	nand = newFakeFlash()
@@ -110,7 +110,7 @@ func TestInstallGoesAheadOnceTheBootIsConfirmed(t *testing.T) {
 		t.Helper()
 		strictSigning(t, s)
 
-		rec := postUnsigned(t, s, universalPackage(t, stu.ExpectedSoundTapDuo), installPath, confirmInstall)
+		rec := postUnsigned(t, s, universalPackage(t, stu.ExpectedSoundTapTri), installPath, confirmInstall)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"installed":true`) {
 			t.Fatalf("install = %d %s", rec.Code, rec.Body)
 		}

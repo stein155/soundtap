@@ -42,7 +42,7 @@ def valid_stu(module_names: list[str] = bstu.EXPECTED_MODULES, payloads: dict[st
         image = payload + data[:bstu.OVERLAP] if data else payload
         data = header(name, image) + payload + data
     struct.pack_into(">I", data, bstu.PKG_SIZE_OFF, len(data))
-    data[4:8] = b"RTCH" if module_names == bstu.WLA_MODULES else b"BOSE"
+    data[4:8] = b"BOSE"
     struct.pack_into(">I", data, bstu.PKG_HCRC_OFF,
                      zlib.crc32(data[:bstu.PKG_HCRC_OFF]) & 0xFFFFFFFF)
     return data
@@ -132,24 +132,6 @@ class ValidateSTUTest(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "soundtap-rootfs exceeds"):
             checker.validate(data, "soundtap-tri")
 
-    def test_duo_chain_carries_no_st20_payload(self) -> None:
-        """ST10 + WLA: six modules, and an ST20 speaker finds nothing of its own in it."""
-        data = valid_stu(bstu.SOUNDTAP_DUO_MODULES)
-        self.assertEqual(len(bstu.validate_stu(data, "soundtap-duo")), 6)
-        self.assertEqual(len(checker.validate(data, "soundtap-duo")), 6)
-        self.assertNotIn("soundtap-kernel.spotty", bstu.SOUNDTAP_DUO_MODULES)
-        self.assertEqual(bstu.SOUNDTAP_DUO_MODULES, checker.SOUNDTAP_DUO_MODULES)
-        with self.assertRaisesRegex(RuntimeError, "module chain mismatch"):
-            bstu.validate_stu(data, "soundtap-tri")
-        with self.assertRaisesRegex(ValueError, "module chain mismatch"):
-            checker.validate(data, "soundtap-tri")
-
-    def test_duo_rootfs_budget_is_the_smaller_of_the_two_models(self) -> None:
-        """The duo rootfs budget is the ST10 one, the smaller of its two models."""
-        self.assertEqual(bstu.PROFILES["soundtap-duo"]["stock_ubi_module_size"],
-                         bstu.PROFILES["st10"]["stock_ubi_module_size"])
-        self.assertEqual(checker.PROFILES["soundtap-duo"][1], checker.PROFILES["st10"][1])
-
     def test_tri_model_assembler_writes_exact_crc_valid_chain(self) -> None:
         """The tri-model assembler writes a chain stu_check.py accepts, in module order."""
         payloads = {name: (name.encode() + b"x" * 64) for name in bstu.SOUNDTAP_TRI_MODULES}
@@ -185,12 +167,12 @@ class ValidateSTUTest(unittest.TestCase):
         """Each model-suffixed rootfs is held to its own model's stock rootfs limit."""
         self.assertEqual(bstu.MODEL_ROOTFS_LIMITS, {
             "rhino": bstu.PROFILES["st10"]["stock_ubi_module_size"],
-            "binky": bstu.PROFILES["wla"]["stock_ubi_module_size"],
+            "binky": bstu.PROFILES["wla-stock"]["stock_ubi_module_size"],
             "spotty": bstu.PROFILES["st20"]["stock_ubi_module_size"],
         })
         self.assertEqual(checker.MODEL_ROOTFS_LIMITS, {
             "rhino": checker.PROFILES["st10"][1],
-            "binky": checker.PROFILES["wla"][1],
+            "binky": checker.PROFILES["wla-stock"][1],
             "spotty": checker.PROFILES["st20"][1],
         })
 
@@ -304,13 +286,13 @@ class ValidateSTUTest(unittest.TestCase):
     def test_mainline_kernel_uses_reserved_slot_budget(self) -> None:
         """A mainline kernel larger than the reserved slot budget is refused."""
         found = []
-        for name in checker.WLA_MODULES:
+        for name in checker.ST10_MODULES:
             size = checker.MAX_KERNEL_BYTES + checker.OVERLAP + 1 \
                 if name == "linuxPatched" else checker.OVERLAP + 1
             found.append((0, 0, size, name))
         with self.assertRaisesRegex(ValueError, "kernel is invalid or too large"):
             checker.validate_mainline_kernel(
-                bytearray(checker.MAX_KERNEL_BYTES + 1), found, "wla",
+                bytearray(checker.MAX_KERNEL_BYTES + 1), found, "wla-stock",
             )
 
     def test_mainline_st10_kernel_validates_after_fixsig_marker_restore(self) -> None:

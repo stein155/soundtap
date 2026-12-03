@@ -775,7 +775,7 @@ SPY_PATCHES = (SCM_PATCH, PATCH)
 
 # The module chains a stick can hold, as profiles.go names them.
 CHAINS = {
-    "soundtap": go_list("ExpectedSoundTap"),
+    "soundtap": go_list("ExpectedSoundTapTri"),
     **BOSE_CHAINS,
     "bose-unknown": [*BOSE_CHAINS["bose-sm2"][:4], "SomethingNew", *BOSE_CHAINS["bose-sm2"][4:]],
     # The ST10's own package: the shared sm2 chain with ubi.img tagged @sm2/rhino.
