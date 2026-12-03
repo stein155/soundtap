@@ -116,7 +116,7 @@ class UnconfirmedBootGuard(unittest.TestCase):
             init = InitScript(d)
             (init.proc / "cmdline").write_text("soundtap.nandroot=1\n")
             init.stub("devmem", f"echo {scratch2(1)}")
-            init.run(f"MAINLINE=1 NANDROOT=1 WATCHDOG_DISARM={d}/booted NETWORK_READY={d}/net\n"
+            init.run(f"NANDROOT=1 WATCHDOG_DISARM={d}/booted NETWORK_READY={d}/net\n"
                      f": >{d}/booted\n"
                      "unconfirmed_boot_guard >/dev/null\n"
                      "start_boot_watchdog >/dev/null\n"

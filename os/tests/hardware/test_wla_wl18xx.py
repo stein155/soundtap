@@ -28,8 +28,8 @@ class WlaWiLinkTests(unittest.TestCase):
             "reg = <2>;", "interrupts = <31 IRQ_TYPE_EDGE_FALLING>;",
         ):
             self.assertIn(text, dts)
-        wla_start = init.rindex('if [ "$MAINLINE" = 1 ] && [ "$MODEL" = wla ]; then')
-        wla_end = init.index('elif [ "$MAINLINE" = 1 ]; then', wla_start)
+        wla_start = init.rindex('if [ "$MODEL" = wla ]; then')
+        wla_end = init.index('elif [ "${MODEL}" = st300 ]; then', wla_start)
         self.assertNotIn("file:filename=/dev/null", init[wla_start:wla_end])
         self.assertIn("BR2_PACKAGE_SOUNDTAP_WL18XX_CONF=y", wla_defconfig)
         self.assertIn("BR2_PACKAGE_LINUX_FIRMWARE_TI_WL18XX=y", wla_defconfig)

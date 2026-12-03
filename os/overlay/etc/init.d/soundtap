@@ -2,15 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# Boot the BoseApp-free SoundTap-only stack.
-#   mounts → busybox applets → Bose sound/board drivers → audio init → network → open stack.
+# Boot the BoseApp-free SoundTap-only stack on the mainline kernel.
+#   mounts → busybox applets → audio init → network → open stack.
 #
 # Hardware facts (ST10 / rhino sm2, confirmed by SSH probe):
-#   snd_shelby2:  /dev/snd/snd_shelby (maj 242) — raw S16_LE 48kHz stereo PCM write
-#   snd_aic3256:  /dev/snd/snd_aic3256 — TLV320AIC3256 codec, init via sysfs configuredFile
-#   shelby-led:   /dev/shelby-leds/{uledy,uledw,...} — 1-byte write (0xff=on, 0x00=off)
-#   shelby-keypad:/dev/shelby-keypad — 1 ASCII letter per event, case = edge
-#                 ('A'+index / 'a'+index; see app/cmd/soundtapd/buttons.go)
 #   amp (sm2):    gpio72=mute (1=unmuted), gpio75=amppower (keep 1, always active)
 #   BT UART:      /dev/ttyO2 + TIInit_11.8.32.bts, 115200 → 3000000 baud
 set -u
@@ -195,33 +190,29 @@ if syslogd -O "${LOG_FILE}" -s 256 -b 1 -S 2>/dev/null && rm -f "${LOG_FIFO}" &&
 fi
 }
 detect_kernel() {
-MAINLINE=0
 NANDROOT=0
 SOUNDTAPD_BIN=/opt/soundtap/soundtapd
-case "$(uname -r 2>/dev/null)" in 6.*) MAINLINE=1;; *) ;; esac  # only picks the kernel family
 grep -qw 'soundtap\.nandroot=1' "${PROC_DIR}/cmdline" 2>/dev/null && NANDROOT=1  # always readable; quiet anyway
-if [ "${MAINLINE}" = 1 ]; then
-	# Keep the realtime path off xz-compressed USB: cold page faults there underrun the DAC
-	# whenever a receiver or decoder starts. From NAND they do not, and RAM copies would pin
-	# 20 MB more and push the kernel into direct reclaim, so on NAND only soundtapd is
-	# copied, which /api/soundtapd swaps in place.
-	# 48m, not the 27 MB these fill: swapping soundtapd through /api/soundtapd holds a
-	# second copy of it (about 9 MB) until the old process has gone. tmpfs only takes
-	# what is used, so the headroom costs no RAM.
-	audio_bins="/usr/bin/librespot /usr/bin/ffmpeg /usr/bin/mpg123 /usr/bin/aplay /usr/bin/shairport-sync /usr/bin/snapserver /usr/bin/snapclient"
-	[ "${NANDROOT}" = 0 ] || audio_bins=
-	mkdir -p /run/audio-bin
-	if mount -t tmpfs -o mode=0755,size=48m tmpfs /run/audio-bin 2>/dev/null; then  # no room: the else branch runs from flash
-		for src in ${audio_bins}; do
-			[ ! -x "${src}" ] || cp "${src}" /run/audio-bin/
-		done
-		PATH=/run/audio-bin:${PATH}
-		export PATH
-		# soundtapd's own copy sits apart, in a directory grant_soundtapd hands to its user:
-		# /api/soundtapd swaps it there, and a file soundtapd could write must not be on
-		# root's PATH.
-		mkdir -p "${APP_DIR}" && cp /opt/soundtap/soundtapd "${APP_DIR}/" && SOUNDTAPD_BIN=${APP_DIR}/soundtapd
-	fi
+# Keep the realtime path off xz-compressed USB: cold page faults there underrun the DAC
+# whenever a receiver or decoder starts. From NAND they do not, and RAM copies would pin
+# 20 MB more and push the kernel into direct reclaim, so on NAND only soundtapd is
+# copied, which /api/soundtapd swaps in place.
+# 48m, not the 27 MB these fill: swapping soundtapd through /api/soundtapd holds a
+# second copy of it (about 9 MB) until the old process has gone. tmpfs only takes
+# what is used, so the headroom costs no RAM.
+audio_bins="/usr/bin/librespot /usr/bin/ffmpeg /usr/bin/mpg123 /usr/bin/aplay /usr/bin/shairport-sync /usr/bin/snapserver /usr/bin/snapclient"
+[ "${NANDROOT}" = 0 ] || audio_bins=
+mkdir -p /run/audio-bin
+if mount -t tmpfs -o mode=0755,size=48m tmpfs /run/audio-bin 2>/dev/null; then  # no room: the else branch runs from flash
+	for src in ${audio_bins}; do
+		[ ! -x "${src}" ] || cp "${src}" /run/audio-bin/
+	done
+	PATH=/run/audio-bin:${PATH}
+	export PATH
+	# soundtapd's own copy sits apart, in a directory grant_soundtapd hands to its user:
+	# /api/soundtapd swaps it there, and a file soundtapd could write must not be on
+	# root's PATH.
+	mkdir -p "${APP_DIR}" && cp /opt/soundtap/soundtapd "${APP_DIR}/" && SOUNDTAPD_BIN=${APP_DIR}/soundtapd
 fi
 }
 
@@ -296,7 +287,7 @@ if [ "${NANDROOT}" = 1 ]; then
 fi
 }
 start_boot_watchdog() {
-if [ "${MAINLINE}" = 1 ] && [ -n "${WATCHDOG_SECONDS}" ]; then
+if [ -n "${WATCHDOG_SECONDS}" ]; then
 	WATCHDOG_LOG=/media/usb/soundtap-ram-watchdog.log
 	watchdog_log() {
 		log "$*"
@@ -406,7 +397,7 @@ PERSIST_MTD=$(sed -n '
 s/^mtd\([0-9][0-9]*\):.*"NAND\.Persistent-Storage"$/\1/p
 s/^mtd\([0-9][0-9]*\):.*"NAND\.Persistant-Storage"$/\1/p
 ' /proc/mtd 2>/dev/null | head -n 1)  # no /proc/mtd means no persistent storage, handled below
-if { [ "${MAINLINE}" = 0 ] || [ "${NANDROOT}" = 1 ]; } && [ -n "${PERSIST_MTD}" ] \
+if [ "${NANDROOT}" = 1 ] && [ -n "${PERSIST_MTD}" ] \
 	&& [ -c /dev/ubi_ctrl ] && [ -c "/dev/mtd${PERSIST_MTD}" ]; then
 	# The installer puts ubi.mtd=<persistent>,2048 on the kernel command line, so on a slot it
 	# selected the volume is already ubi1 and there is nothing to attach. Try anyway when it is
@@ -853,7 +844,7 @@ soc_mac() {
 }
 device_identity() {
 BCO_OWN=0
-if [ "${MODEL:-st10}" = st20 ] && [ "${MAINLINE}" = 1 ]; then
+if [ "${MODEL:-st10}" = st20 ]; then
 	st20_bco_link
 fi
 if [ "${MODEL:-st10}" = st20 ] && [ "${BCO_OWN}" = 0 ]; then
@@ -962,12 +953,12 @@ st20_codec() {
 }
 select_audio_output() {
 # shellcheck disable=SC2250 # os/tests/hardware/test_wla_audio.py matches this text as written
-if [ "${MAINLINE}" = 1 ] && [ "${MODEL}" = st20 ]; then
+if [ "${MODEL}" = st20 ]; then
 	SNAPCLIENT_SOUNDCARD=plughw:0,0
 	SNAPCLIENT_SAMPLEFORMAT='46875:16:*'
 	AUDIO_EXTERNAL_INIT=1
 	export AUDIO_EXTERNAL_INIT
-elif [ "$MAINLINE" = 1 ] && [ "$NOCODEC" = 1 ]; then
+elif [ "$NOCODEC" = 1 ]; then
 	# The card is registered by a built-in driver during kernel boot, so the node is normally
 	# here already. Wait a bounded moment anyway: losing that race disables audio for the whole
 	# session, and the only trace is one warning line that reads the same as a board with no
@@ -1004,7 +995,7 @@ elif [ "$MAINLINE" = 1 ] && [ "$NOCODEC" = 1 ]; then
 		export AUDIO_NOINIT AUDIO_READY
 		log "WARNING: mainline ${MODEL} PCM unavailable; audio services disabled"
 	fi
-elif [ "$MAINLINE" = 1 ]; then
+else
 	SNAPCLIENT_SOUNDCARD=plughw:0,0
 	SNAPCLIENT_SAMPLEFORMAT='46875:16:*'
 	AUDIO_EXTERNAL_INIT=1
@@ -1020,9 +1011,6 @@ elif [ "$MAINLINE" = 1 ]; then
 	# The load happens once, below, with the amplifier muted first.
 	export AUDIO_EXTERNAL_INIT
 	log "mainline local audio dev=${SNAPCLIENT_SOUNDCARD} mute=${MUTE_GPIO:-unavailable}"
-else
-	SNAPCLIENT_SOUNDCARD=shelby
-	SNAPCLIENT_SAMPLEFORMAT='48000:16:*'
 fi
 mkdir -p /run/soundtap
 if [ ! -p /run/soundtap/source.pcm ]; then
@@ -1042,36 +1030,17 @@ unset AUDIO_PHYSICAL_RATE
 export AUDIO_DEV AUDIO_TAP
 }
 
-load_stock_modules() {
-# --- Bose sound/board modules for stock-kernel boots ----------------------------
-# shellcheck disable=SC2012 # plain kernel release and firmware names; ls sorts them
-KREL=$(ls /lib/modules 2>/dev/null | head -1)
-if [ "${MAINLINE}" = 0 ] && [ -n "${KREL}" ]; then
-	[ -f "/lib/modules/${KREL}/modules.dep" ] || depmod 2>/dev/null || true  # no depmod in the image: modules load by path
-	if [ "${MODEL}" = wla ]; then
-		stock_modules="snd-binky wakeup-source"
-	else
-		stock_modules="snd-shelby snd-shelby2 snd-aic3256 shelby-led shelby-keypad ir wakeup-source"
-	fi
-	for m in ${stock_modules}; do
-		modprobe "${m}" 2>>"${LOG}" && log "loaded ${m}" || true
-	done
-fi
-bootmark "stock modules loaded"
-}
-
 # --- audio hardware init -------------------------------------------------------
 # 1. TLV320AIC3256 codec: load the variant's normal config (DAC gain, routing). The config is
 #    <variant>_<module>_normal.cfg — rhino_sm2 on ST10, spotty_scm on ST20 — and the kernel
 #    puts variant= on /proc/cmdline. Glob /lib/firmware for it; fall back to rhino_sm2 if the
 #    variant is unknown or its blob isn't shipped. Wait up to 5 s; soundtapd re-checks on play.
 init_audio_hardware() {
-AIC_CFG=/sys/class/sound/snd_aic3256
-if [ "${MAINLINE}" = 1 ] && [ "${NOCODEC}" = 1 ]; then
+if [ "${NOCODEC}" = 1 ]; then
 	log "mainline ${MODEL}: no AIC3256 codec"
-elif [ "${MAINLINE}" = 1 ] && [ "${MODEL}" = st20 ]; then
+elif [ "${MODEL}" = st20 ]; then
 	st20_codec
-elif [ "${MAINLINE}" = 1 ]; then
+else
 	[ -n "${MUTE_GPIO:-}" ] && printf '%s' 0 >"${MUTE_GPIO}" 2>/dev/null || true  # no mute line on this model
 	codec_ok=0
 	if [ -z "${MUTE_GPIO:-}" ]; then
@@ -1121,33 +1090,13 @@ elif [ "${MAINLINE}" = 1 ]; then
 		export AUDIO_NOINIT
 		log "ERROR: mainline codec init unavailable; unmute disabled"
 	fi
-elif [ -d "${AIC_CFG}" ]; then
-	VARIANT=$(sed -n 's/.*[ ]variant=\([a-z0-9][a-z0-9]*\).*/\1/p' /proc/cmdline)
-	AIC=""
-	if [ "${MODEL}" = st20 ]; then
-		AIC=/lib/firmware/${ST20_CODEC}
-	elif [ -n "${VARIANT}" ]; then
-		# shellcheck disable=SC2012 # plain kernel release and firmware names; ls sorts them
-		AIC=$(ls /lib/firmware/"${VARIANT}"_*_normal.cfg 2>/dev/null | head -1)  # no codec config: logged below
-	fi
-	[ -n "${AIC}" ] || AIC=/lib/firmware/rhino_sm2_normal.cfg
-	log "aic3256 variant=${VARIANT:-?} config=$(basename "${AIC}")"
-	printf '%s' "$(basename "${AIC}")" > "${AIC_CFG}/configuredFile" 2>>"${LOG}" || true
-	for i in $(seq 1 10); do
-		[ "$(cat "${AIC_CFG}/configured" 2>/dev/null || true)" = "1" ] && break  # node appears late: polled
-		sleep 0.5
-	done
-	log "aic3256 configured=$(cat "${AIC_CFG}/configured" 2>/dev/null || true)"  # node may be missing: logged as empty
 fi
 
-# 2. snd_shelby2: set source mode to "wifi" (enables McASP DMA clock for streaming).
-[ "${MAINLINE}" = 1 ] || [ "${NOCODEC}" = 1 ] || printf '%s' wifi > /sys/class/sound/snd_shelby/source 2>>"${LOG}" || true
-
-# 3. Amp GPIOs.
+# 2. Amp GPIOs.
 #    gpio72 = mute line (deassert_muteoutn): start muted (0), player sets 1 to unmute.
 #    gpio75 = amp power: keep high (amp always active on ST10 — confirmed by probe).
 # shellcheck disable=SC2250 # os/support/buildroot_wla_nand_check.py and the WLA tests match this text as written
-if [ "$MAINLINE" = 1 ] && [ "$MODEL" = wla ]; then
+if [ "$MODEL" = wla ]; then
 	# Not "no codec" after all. The only connector on this box is a 3.5 mm pair, aux
 	# in and aux out, and behind it is a DAC/ADC with a reset line -- Bose's gpiodev
 	# table for this variant names mute_out 72, dac_adc_reset 74, ampstby 75 and
@@ -1205,32 +1154,13 @@ elif [ "${MODEL}" = st300 ]; then
 	# Held by gpio-hogs in the device tree at the values stock holds on a running ST300.
 	# The amplifiers are the soundbar's, not this module's.
 	log "amp GPIOs: st300 held by the device tree"
-elif [ "$MAINLINE" = 1 ]; then
+else
 	[ -n "${MUTE_GPIO:-}" ] && printf '%s' 0 >"${MUTE_GPIO}" 2>/dev/null || true  # no mute line on this model
 	log "amp GPIOs: mainline muted"
-elif [ "${MODEL:-st10}" = "st20" ]; then
-	# ST20 probe: mute_out=gpio49, amp enable=gpio55. Keep both low until soundtapd
-	# starts the measured three-second wake sequence.
-	for g in 49 55; do
-		echo "${g}" > /sys/class/gpio/export 2>/dev/null || true  # already exported (EBUSY)
-		echo low > "/sys/class/gpio/gpio${g}/direction" 2>/dev/null || true  # already exported line keeps working
-	done
-	printf '%s' 0 > /sys/class/gpio/gpio49/value 2>/dev/null || true  # logged by the line below
-	log "amp GPIOs: st20 gpio49=0 (muted), gpio55=0 (standby)"
-elif [ "${MODEL:-st10}" = "wla" ]; then
-	log "amp GPIOs: wla line-level output; no codec, mute, or amp GPIO control"
-else
-	for g in 72 75; do
-		echo "${g}" > /sys/class/gpio/export 2>/dev/null || true  # already exported (EBUSY)
-		echo out > "/sys/class/gpio/gpio${g}/direction" 2>/dev/null || true  # already exported line keeps working
-	done
-	printf '%s' 1 > /sys/class/gpio/gpio75/value 2>/dev/null || true  # amp_active
-	printf '%s' 0 > /sys/class/gpio/gpio72/value 2>/dev/null || true  # muted (player unmutes)
-	log "amp GPIOs: gpio75=1 (active), gpio72=0 (muted)"
 fi
 bootmark "codec and amplifier initialized"
 
-# 4. ALSA PCM plugin: install config so ALSA apps (shairport-sync, bluealsa, librespot)
+# 3. ALSA PCM plugin: install config so ALSA apps (shairport-sync, bluealsa, librespot)
 #    route audio: they write the source bus FIFO and soundtapd mixes into Snapserver.
 #    Say out loud that it was installed, and shout if it was not: without /etc/asound.conf
 #    ALSA falls back to the raw card, and every client opens hw:0,0 behind soundtapd's
@@ -1476,7 +1406,6 @@ load_wifi_driver() {
 # decision, made in Go: ADR 0115) under a directory only root writes, the firmware loader is
 # pointed there, then the driver loads. Only where the WiLink's SDIO function is (TI
 # 0x0097:0x4076: ST10, WLA, ST300); the ST20's radio is its BCO. Before lock_modules.
-[ "${MAINLINE}" = 1 ] || return 0
 wilink=0
 for f in "${SYS_DIR}"/bus/sdio/devices/*; do
 	[ "$(cat "${f}/vendor" 2>/dev/null || true)" = 0x0097 ] && [ "$(cat "${f}/device" 2>/dev/null || true)" = 0x4076 ] && wilink=1  # not an SDIO function: skipped
@@ -1496,12 +1425,10 @@ lock_modules() {
 # no two builds would be the same (ADR 0011). What keeps a module from outside the image
 # out is that loading ends here, once start_wired has the ST300's CPSW modules in and
 # load_wifi_driver the WiLink driver; every modprobe of a mainline boot belongs before this step. One way, until the next boot.
-if [ "${MAINLINE}" = 1 ]; then
-	if echo 1 >"${PROC_DIR}/sys/kernel/modules_disabled" 2>>"${LOG}"; then
-		log "module loading closed"
-	else
-		log "WARNING: module loading stays open"
-	fi
+if echo 1 >"${PROC_DIR}/sys/kernel/modules_disabled" 2>>"${LOG}"; then
+	log "module loading closed"
+else
+	log "WARNING: module loading stays open"
 fi
 }
 # Wi-Fi is soundtapd's (internal/wifi): it joins the saved network or opens the setup AP once
@@ -1619,7 +1546,6 @@ main() {
 	device_identity
 	select_wifi_mode
 	select_audio_output
-	load_stock_modules
 	init_audio_hardware
 	soundtapd_user
 	grant_soundtapd

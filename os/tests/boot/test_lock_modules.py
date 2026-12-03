@@ -17,8 +17,8 @@ from boot.init_script import INIT, InitScript
 class LockModules(unittest.TestCase):
     """lock_modules against a temp /proc/sys."""
 
-    def lock(self, mainline: int, *, writable: bool = True) -> tuple[str | None, str]:
-        """Run lock_modules on a mainline or stock kernel; return (modules_disabled after, log)."""
+    def lock(self, *, writable: bool = True) -> tuple[str | None, str]:
+        """Run lock_modules; return (modules_disabled after, log)."""
         with tempfile.TemporaryDirectory() as d:
             init = InitScript(d)
             knob = init.proc / "sys/kernel/modules_disabled"
@@ -27,25 +27,19 @@ class LockModules(unittest.TestCase):
                 knob.write_text("0\n")
             else:
                 knob.mkdir(parents=True)  # a write fails here even as root
-            init.run(f"MAINLINE={mainline}\nlock_modules")
+            init.run("lock_modules")
             value = knob.read_text() if knob.is_file() else None
             return value, init.log.read_text() if init.log.exists() else ""
 
     def test_mainline_closes_module_loading(self) -> None:
-        """A mainline kernel closes module loading and logs it."""
-        value, log = self.lock(1)
+        """Module loading is closed and logged."""
+        value, log = self.lock()
         self.assertEqual(value, "1\n")
         self.assertIn("module loading closed", log)
 
-    def test_stock_kernel_stays_open(self) -> None:
-        """A stock kernel keeps module loading open and logs nothing."""
-        value, log = self.lock(0)
-        self.assertEqual(value, "0\n")
-        self.assertEqual(log, "")
-
     def test_a_refused_write_is_logged_and_the_boot_goes_on(self) -> None:
         """A refused write is logged as a warning and the boot goes on."""
-        value, log = self.lock(1, writable=False)
+        value, log = self.lock(writable=False)
         self.assertIsNone(value)
         self.assertIn("WARNING: module loading stays open", log)
 
@@ -53,8 +47,7 @@ class LockModules(unittest.TestCase):
 class LoadWifiDriver(unittest.TestCase):
     """load_wifi_driver against a temp sysfs, with soundtap-root and modprobe stubbed."""
 
-    def load(self, functions: list[tuple[str, str]], *, mainline: int = 1,
-             board: str = "") -> tuple[list[str], str, str | None]:
+    def load(self, functions: list[tuple[str, str]], *, board: str = "") -> tuple[list[str], str, str | None]:
         """Run load_wifi_driver with these SDIO functions (vendor, device).
 
         Return the calls, the log and the firmware loader path written (None: untouched).
@@ -71,7 +64,7 @@ class LoadWifiDriver(unittest.TestCase):
             param.write_text("\n")
             init.stub("soundtap-root", board)
             init.stub("modprobe")
-            init.run(f'MAINLINE={mainline}\nROOT_HELPER="{init.bin}/soundtap-root"\n'
+            init.run(f'ROOT_HELPER="{init.bin}/soundtap-root"\n'
                      f'BOOT_TRACE="{d}/trace"\nload_wifi_driver')
             path = param.read_text()
             return (init.calls(), init.log.read_text() if init.log.exists() else "",
@@ -91,12 +84,6 @@ class LoadWifiDriver(unittest.TestCase):
             calls, _, path = self.load(functions)
             self.assertEqual(calls, [])
             self.assertIsNone(path)
-
-    def test_a_stock_kernel_loads_nothing(self) -> None:
-        """A stock kernel loads its own WiLink modules; this step leaves it alone."""
-        calls, _, path = self.load([("0x0097", "0x4076")], mainline=0)
-        self.assertEqual(calls, [])
-        self.assertIsNone(path)
 
     def test_a_failed_link_still_loads_the_driver(self) -> None:
         """No region linked: the driver loads with the image's DF board configuration."""
@@ -123,7 +110,6 @@ class BootOrder(unittest.TestCase):
             init.run(f"{stubs}main_steps() {{\n{body}\n}}\nmain_steps")
             order = init.calls()
         self.assertEqual(order, steps)
-        self.assertLess(order.index("load_stock_modules"), order.index("lock_modules"))
         self.assertLess(order.index("start_wired"), order.index("lock_modules"))
         self.assertLess(order.index("load_wifi_driver"), order.index("lock_modules"))
         self.assertLess(order.index("lock_modules"), order.index("start_wifi"))

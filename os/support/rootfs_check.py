@@ -388,7 +388,7 @@ def validate_snapcast(root: Path, init: str) -> None:
                      "unset AUDIO_PHYSICAL_RATE",
                      'SOUNDTAP_MULTIROOM="${SOUNDTAP_MULTIROOM:-0}"',
                      "[ -f /mnt/nv/soundtap/multiroom-enabled ] && SOUNDTAP_MULTIROOM=1",
-                     "SNAPCLIENT_SOUNDCARD=shelby", "SNAPCLIENT_SOUNDCARD=plughw:0,0",
+                     "SNAPCLIENT_SOUNDCARD=plughw:0,0",
                       "SNAPCLIENT_SAMPLEFORMAT='48000:16:*'", "SNAPCLIENT_SAMPLEFORMAT='46875:16:*'",
                      ):
         if contract not in init:

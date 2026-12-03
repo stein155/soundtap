@@ -58,7 +58,7 @@ def fixture(root: str | Path) -> Path:
            b"NAND\\.Persistent-Storage\nNAND\\.Persistant-Storage\n"
             b'ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl\n'
            b"read -r build_time </etc/soundtap-build-epoch\n"
-          b"SNAPCLIENT_SOUNDCARD=shelby\nSNAPCLIENT_SOUNDCARD=plughw:0,0\n"
+          b"SNAPCLIENT_SOUNDCARD=plughw:0,0\n"
           b"SNAPCLIENT_SAMPLEFORMAT='48000:16:*'\nSNAPCLIENT_SAMPLEFORMAT='46875:16:*'\n"
           b'AUDIO_DEV="alsa:$SNAPCLIENT_SOUNDCARD"\nAUDIO_TAP=/run/soundtap/snapcast.pcm\n'
           b'SOUNDTAP_MULTIROOM="${SOUNDTAP_MULTIROOM:-0}"\n'
@@ -74,7 +74,7 @@ def fixture(root: str | Path) -> Path:
           b"}\nmain() {\n\tgrant_soundtapd\n\tstart_services\n}\n"
           b"snapclient --player file:filename=stdout --mixer none\n"
           b"snapclient --player file:filename=/dev/null --mixer none\n"
-          b'SNAPCLIENT_SOUNDCARD=shelby\nSNAPCLIENT_SOUNDCARD=plughw:0,0\n'
+          b'SNAPCLIENT_SOUNDCARD=plughw:0,0\n'
           b"SNAPCLIENT_SAMPLEFORMAT='48000:16:*'\nSOUNDTAP_SNAPCLIENT_ID=\"soundtap-$snap_mac\"\n"
           b'snapclient --player alsa --soundcard "$SNAPCLIENT_SOUNDCARD" --mixer none '
           b'--hostID "$SOUNDTAP_SNAPCLIENT_ID" tcp://127.0.0.1:1704\n', executable=True)
@@ -413,8 +413,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         """The WLA's hardware defaults fail closed in the init script."""
         init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
         self.assertIn("binky) PROC_MODEL=wla", init)
-        self.assertIn('stock_modules="snd-binky wakeup-source"', init)
-        self.assertIn('elif [ "${MODEL:-st10}" = "wla" ]; then', init)
+        self.assertIn('if [ "$MODEL" = wla ]; then', init)
 
     def test_the_init_script_starts_soundtapd_as_its_own_user(self) -> None:
         """The init script starts soundtapd as its own user.

@@ -19,7 +19,7 @@ class FailClosedTest(unittest.TestCase):
         No /dev/snd/pcmC0D0p in the test: the branch a board without a sound card takes.
         Run under the script's own `set -u`, so a variable the tail reads unset ends it here.
         """
-        setup = ("MODEL=wla MAINLINE=1 NOCODEC=1 SOUNDTAP_AIRPLAY_MODE=scm-ap2\n"
+        setup = ("MODEL=wla NOCODEC=1 SOUNDTAP_AIRPLAY_MODE=scm-ap2\n"
                  "set_audio_defaults; select_audio_output")
         self.assertEqual(services(setup), ["avahi-daemon -D", "bt.sh", "dbus-daemon --system --fork",
                                            "soundtapd_loop -no-audio"])

@@ -257,9 +257,9 @@ def check_amp_gpio_numbering() -> None:
     write is swallowed. Every one of these lines has to be resolved through its bank.
     """
     init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
-    # Several branches share that condition; the amp one is the last, and it is the only
+    # Several branches test for the WLA; the amp one is the last, and it is the only
     # one that ends in the shared elif chain for the other models.
-    parts = init.split('if [ "$MAINLINE" = 1 ] && [ "$MODEL" = wla ]; then')
+    parts = init.split('if [ "$MODEL" = wla ]; then')
     if len(parts) < MIN_SPLIT_PARTS:
         fail("cannot find the mainline WLA amp-GPIO branch in init.d/soundtap")
     branch = parts[-1].split("elif", 1)[0]

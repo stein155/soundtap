@@ -29,7 +29,7 @@ def wifi(model: str, sys_net: tuple[str, ...] = (), conf: str | None = None) -> 
         init.stub("wifi.sh", where=init.opt)  # an old image's script must not be started
         init.stub("sleep")
         init.stub("devmem", "exit 1")
-        done = init.run(f"MODEL={model} MAINLINE=1 BOOT_TRACE={d}/trace\n"
+        done = init.run(f"MODEL={model} BOOT_TRACE={d}/trace\n"
                         'netwatch() { echo netwatch >>"$LOG"; }\n'
                         "{ device_identity; select_wifi_mode; start_wifi; wait; } >/dev/null\n"
                         'echo "$SOUNDTAP_WIFI_MODE/$SOUNDTAP_AIRPLAY_MODE $SOUNDTAP_SETUP_AP_MARKER"')
