@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,1867 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,1902 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -1140,43 +1140,77 @@ index 40f3f73ce..468db0c20 100644
 +static u8 rt_env_img[RT_ENV_LEGACY];
 +
 +/*
-+ * Entries this U-Boot sets again at every boot, which Bose's environment has none of: the board
-+ * row (rt_board_setup), the version, the control device tree, the ICSS mode, the network
-+ * devices other than the first and the serial number. They stay out of the 8 KiB copy (and
-+ * out of RAM only while it is exported): Bose's environment with our recipes fills that copy
-+ * nearly to the byte (a stock ST10's alone is 6486 bytes), and with these it did not fit
-+ * (soundtap.recovery=-27). derivedEnvKeys in internal/flash, entry for entry.
++ * The only entries the 8 KiB copy holds: every entry of Bose's own environment on the four
++ * models, the two its recipes read that none of them sets (ip_method, optargs), our slot
++ * recipes and the slot selection with its rollback. Everything else stays in RAM only: the
++ * entries this U-Boot sets again at every boot (the board row, the version, the control
++ * device tree, the ICSS mode, the network devices after the first, the serial number) and
++ * whatever an earlier firmware left in the environment, ReTouch's diagnostics say, 1.2 KiB on
++ * one ST20. A stock ST10's own entries take 6486 of the 8192 bytes and our recipes most of
++ * the rest, so leaving out a list of known extras left the fit to each speaker's history: an
++ * ST10 refused Bose's file with soundtap.recovery=-27 with that list in place.
++ * legacyEnvKeys in internal/flash, entry for entry.
 + */
-+static const char *const rt_env_derived[] = {
-+	"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "ver", "fdtcontroladdr", "ice_mii",
-+	"eth1addr", "eth2addr", "eth3addr", "serial#",
++static const char *const rt_env_keys[] = {
++	"altbootcmd", "autoload", "baudrate", "bootargs", "bootargs_defaults", "bootcmd",
++	"bootcount", "bootdelay", "bootfile", "bootlimit", "console", "country_code",
++	"env_nand_address", "env_nand_size", "ethaddr", "fs_manufacturing_address",
++	"fs_manufacturing_size", "fs_persistent_address", "fs_persistent_size",
++	"fs_swupdate_address", "fs_swupdate_size", "fsfile", "ip_method", "kernel0_nand_address",
++	"kernel0_nand_size", "kernel1_nand_address", "kernel1_nand_size", "kloadaddr",
++	"load_MLO_from_usb", "load_fs_from_usb", "load_kernel_from_usb", "load_uboot_from_usb",
++	"loadaddr", "memtest", "memtest_img_siz", "memtest_load", "memtest_nand_addr",
++	"mlo_nand_address", "mlo_nand_size", "module_type", "mtdids", "mtdparts", "nand_args",
++	"nand_args2", "nand_boot", "nand_boot2", "nand_boot_partition", "nand_boot_partition0",
++	"nand_boot_partition1", "nand_img_siz", "nand_root", "nand_root_fs_type",
++	"nand_root_write", "nand_src_addr", "oled_type", "optargs", "perform_uboot_update",
++	"region_code", "rootfs_perms", "rootpath", "script_addr", "slot_boot", "soundtap_args",
++	"spi_bus_no", "standalone_loadaddr", "stderr", "stdin", "stdout", "stock_args",
++	"ubi_fs0_nand_address", "ubi_fs0_nand_size", "ubi_fs1_nand_address", "ubi_fs1_nand_size",
++	"uboot_nand_address", "uboot_nand_size", "uboot_version", "ubootfile", "update_all",
++	"update_fs", "update_fs0", "update_fs1", "update_kernel", "update_kernel0",
++	"update_kernel1", "update_kfs", "update_uboot", "upgrade_available", "usb", "usb_args",
++	"usb_dtb_boot", "usb_uboot", "variant", "variant_mode", "variant_raw",
++	"write_MLO_to_nand", "write_fs0_to_nand", "write_fs1_to_nand", "write_kernel0_to_nand",
++	"write_kernel1_to_nand", "write_uboot_to_nand",
 +};
++
++/*
++ * Entries earlier builds left that nothing reads any more: an owner's own signing key from
++ * before 0.1.0, what the ReTouch development builds' boot diagnostics saved, and what the
++ * development U-Boots' network-console probes set. Dropped from RAM at every boot, so the
++ * next save, which happens anyway, leaves them out. retiredEnvKeys in internal/flash,
++ * entry for entry.
++ */
++static const char *const rt_env_retired[] = {
++	"soundtap_owner_key",
++	"retouch_diag1", "retouch_diag2", "retouch_diag3", "retouch_diag4", "retouch_fallback",
++	"r_bdev", "r_bus", "r_drv", "r_glow", "r_gout", "r_hcd", "r_hm", "r_id", "r_idmux", "r_magic",
++	"r_newdev", "r_sda", "r_sda1", "r_session", "r_storage", "r_timeout", "r_vberr", "r_vvalid",
++	"ethact", "ipaddr", "netmask", "serverip", "ncip",
++	"bl_ok", "bl_magic", "bl_total", "bl_len", "bl_crc", "bl_sum",
++};
++
++static void rt_env_retire(void)
++{
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(rt_env_retired); i++)
++		if (env_get(rt_env_retired[i]))
++			env_set(rt_env_retired[i], NULL);
++}
 +
 +static int rt_env_export(int margin)
 +{
-+	static char saved[ARRAY_SIZE(rt_env_derived)][96];
 +	char *data = (char *)rt_env_img + 4;
-+	const char *v;
-+	int i, ret = 0;
 +
-+	for (i = 0; i < ARRAY_SIZE(rt_env_derived); i++) {
-+		v = env_get(rt_env_derived[i]);
-+		saved[i][0] = 0;
-+		if (!v || strlen(v) >= sizeof(saved[i]))
-+			continue;
-+		strcpy(saved[i], v);
-+		/* H_FORCE: eth1addr and serial# are write-once */
-+		hdelete_r(rt_env_derived[i], &env_htab, H_FORCE);
-+	}
 +	memset(rt_env_img, 0, sizeof(rt_env_img));
-+	if (hexport_r(&env_htab, '\0', 0, &data, sizeof(rt_env_img) - 4 - margin, 0, NULL) < 0)
-+		ret = -EFBIG;
-+	else
-+		put_unaligned_le32(crc32(0, rt_env_img + 4, sizeof(rt_env_img) - 4), rt_env_img);
-+	for (i = 0; i < ARRAY_SIZE(rt_env_derived); i++)
-+		if (saved[i][0])
-+			env_set(rt_env_derived[i], saved[i]);
-+	return ret;
++	if (hexport_r(&env_htab, '\0', H_MATCH_KEY | H_MATCH_IDENT, &data,
++		      sizeof(rt_env_img) - 4 - margin, ARRAY_SIZE(rt_env_keys),
++		      (char *const *)rt_env_keys) < 0)
++		return -EFBIG;
++	put_unaligned_le32(crc32(0, rt_env_img + 4, sizeof(rt_env_img) - 4), rt_env_img);
++	return 0;
 +}
 +
 +/*
@@ -1227,14 +1261,14 @@ index 40f3f73ce..468db0c20 100644
 +/* The two slot recipes the way back writes for Bose's U-Boot (stockRecipes in
 + * app/internal/flash/recipes.go, byte for byte). */
 +static const char *const rt_stock_recipes[] = {
-+	"nand_boot=run nand_args; mtdparts default; ubi part NAND.File-System-Ping 2048; "
-+		"ubifsmount ubi0; ubifsload ${loadaddr} /boot/${variant}_${module_type}.dtb; "
-+		"fdt addr ${loadaddr}; nboot.e ${kloadaddr} 0 ${kernel0_nand_address}; fixsig; "
-+		"bootm ${kloadaddr} - ${loadaddr}",
-+	"nand_boot2=run nand_args2; mtdparts default; ubi part NAND.File-System-Pong 2048; "
-+		"ubifsmount ubi0; ubifsload ${loadaddr} /boot/${variant}_${module_type}.dtb; "
-+		"fdt addr ${loadaddr}; nboot.e ${kloadaddr} 0 ${kernel1_nand_address}; fixsig; "
-+		"bootm ${kloadaddr} - ${loadaddr}",
++	"nand_boot=echo Booting from nand ping...; mtdparts default; "
++		"ubi part NAND.File-System-Ping 2048; ubifsmount ubi0; "
++		"ubifsload ${loadaddr} /boot/${variant}_${module_type}.dtb; fdt addr ${loadaddr}; "
++		"run nand_args; nboot.e ${kloadaddr} 0 ${kernel0_nand_address}; fixsig; bootm ${kloadaddr} - ${loadaddr}",
++	"nand_boot2=echo Booting from nand pong...; mtdparts default; "
++		"ubi part NAND.File-System-Pong 2048; ubifsmount ubi0; "
++		"ubifsload ${loadaddr} /boot/${variant}_${module_type}.dtb; fdt addr ${loadaddr}; "
++		"run nand_args2; nboot.e ${kloadaddr} 0 ${kernel1_nand_address}; fixsig; bootm ${kloadaddr} - ${loadaddr}",
 +};
 +
 +/* Entries only Bose's own environment defines, which those recipes read. */
@@ -1786,6 +1820,7 @@ index 40f3f73ce..468db0c20 100644
 +	const char *v = env_get("rt_b");
 +	int ret;
 +
++	rt_env_retire();
 +	if (!v)
 +		return 0;
 +	if (!strcmp(v, "ginger")) {

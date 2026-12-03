@@ -14,6 +14,10 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/flash"
+	"github.com/stein155/soundtap/app/internal/ubootenv"
+	"github.com/stein155/soundtap/app/internal/web/firmware"
 )
 
 const (
@@ -227,6 +231,7 @@ func (s *Server) writeDebugBoot(out *strings.Builder) {
 
 	out.WriteString("\n== usb stick at power-on ==\n")
 	fmt.Fprintf(out, "this boot  : %s\n", stickResult(string(cmdline)))
+	writeDebugLegacyEnv(out, s.fw)
 
 	// The last crash, written by soundtapd's goSafe before the restart (ADR 0052).
 	raw, err := os.ReadFile(filepath.Join(s.homeDir, PanicLogName))
@@ -251,6 +256,54 @@ func (s *Server) writeDebugBoot(out *strings.Builder) {
 			fmt.Fprintf(out, "-- %s (last %d lines)\n%s\n", filepath.Base(name), lines, tailLines(name, lines))
 		}
 	}
+}
+
+// writeDebugLegacyEnv says how the U-Boot environment fits the 8 KiB copy the way back to
+// Bose writes for Bose's U-Boot, and what it leaves out, so a -27 names its cause without a
+// shell on the speaker.
+func writeDebugLegacyEnv(out *strings.Builder, fw *firmware.Handler) {
+	if fw == nil {
+		return
+	}
+
+	fit, err := fw.LegacyEnvFit()
+	if err != nil {
+		fmt.Fprintf(out, "bose env   : not read (%v)\n", err)
+
+		return
+	}
+
+	verdict := "fits"
+	if !fit.Fits(flash.LegacyEnvMargin) {
+		verdict = "does not fit"
+	}
+
+	fmt.Fprintf(out, "bose env   : %d of %d bytes with %d kept free for the selection: %s\n",
+		fit.Used, ubootenv.LegacySize, flash.LegacyEnvMargin, verdict)
+
+	if len(fit.LeftOut) == 0 {
+		return
+	}
+
+	fmt.Fprintf(out, "left out   : %d bytes in %d entries\n", fit.Left, len(fit.LeftOut))
+	writeDebugNames(out, "retired    : ", fit.Retired, " (removed at the next write)")
+	writeDebugNames(out, "unknown    : ", fit.Unknown, "")
+}
+
+// writeDebugNames writes up to 20 entry names on one line, never their values.
+func writeDebugNames(out *strings.Builder, label string, names []string, note string) {
+	const most = 20
+
+	if len(names) == 0 {
+		return
+	}
+
+	more := ""
+	if len(names) > most {
+		more = fmt.Sprintf(" and %d more", len(names)-most)
+	}
+
+	fmt.Fprintf(out, "%s%s%s%s\n", label, strings.Join(names[:min(most, len(names))], " "), more, note)
 }
 
 func (s *Server) writeDebugAudio(out *strings.Builder, r *http.Request) {

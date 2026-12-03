@@ -229,11 +229,23 @@ func slicesHas(values []string, want string) bool {
 // tests supply their own.
 type Reader func(name string, args ...string) ([]byte, error)
 
-// retiredOwnerKey is where builds before 0.1.0 kept an owner's own signing key (ADR 0048
-// no longer has one). Nothing reads it any more; an install's slot selection, a write that
-// happens anyway, removes it, and the next write (the boot confirmation) leaves it out of
-// the other copy too.
-const retiredOwnerKey = "soundtap_owner_key"
+// retiredEnvKeys are entries earlier builds left in the environment that nothing reads any
+// more: an owner's own signing key from before 0.1.0 (ADR 0048 no longer has one), what the
+// ReTouch development builds' boot diagnostics saved, and what the development U-Boots'
+// network-console probes set. Every fw_setenv write, which happens anyway (an install's slot
+// selection, the boot confirmation), removes the ones present; U-Boot drops them at every
+// boot, so its next save leaves them out as well (rt_env_retired in the USB stick's U-Boot
+// patch, entry for entry).
+func retiredEnvKeys() []string {
+	return []string{
+		"soundtap_owner_key",
+		"retouch_diag1", "retouch_diag2", "retouch_diag3", "retouch_diag4", "retouch_fallback",
+		"r_bdev", "r_bus", "r_drv", "r_glow", "r_gout", "r_hcd", "r_hm", "r_id", "r_idmux", "r_magic",
+		"r_newdev", "r_sda", "r_sda1", "r_session", "r_storage", "r_timeout", "r_vberr", "r_vvalid",
+		"ethact", "ipaddr", "netmask", "serverip", "ncip",
+		"bl_ok", "bl_magic", "bl_total", "bl_len", "bl_crc", "bl_sum",
+	}
+}
 
 // SelectBootSlot rewrites NAND.U-Boot-Env so the board boots slot.
 //
@@ -247,8 +259,6 @@ func (in *Installer) SelectBootSlot(read Reader, slot Slot, markers []string) er
 		if err != nil {
 			return false, err
 		}
-
-		env.Delete(retiredOwnerKey)
 
 		if in.Target.BootCount {
 			// The fallback and the count that drives it go in the same write as bootcmd.
@@ -503,12 +513,12 @@ func (in *Installer) writeFreshEnv(read Reader, env *ubootenv.Env, lost int) err
 // UseLegacyEnv puts the environment back into the single 8 KiB copy Bose's U-Boot reads,
 // and erases the redundant copy. The way back to stock runs it before it writes Bose's
 // bootloaders: from the first write of Bose's U-Boot on, that is the copy the board boots
-// from. It keeps every entry but the ones our U-Boot sets again at every boot
-// (derivedEnvKeys), adds Bose's own when the environment lacks them (putStockDefaults), and
-// refuses an environment that no longer fits 8 KiB before anything
-// is written. Every moment still boots: while the redundant copy stands our
-// U-Boot reads it, and once it is erased our U-Boot reads the single copy as well
-// (CONFIG_ENV_REDUNDANT_UPGRADE). Later edits go to the single copy.
+// from. It keeps only the entries Bose's U-Boot and the way back need (legacyEnvKeys), adds
+// Bose's own when the environment lacks them (putStockDefaults), and refuses one that does
+// not fit 8 KiB even so (ErrLegacyEnvTooBig) before anything is written. Every moment still
+// boots: while the redundant copy stands our U-Boot reads it, and once it is erased our
+// U-Boot reads the single copy as well (CONFIG_ENV_REDUNDANT_UPGRADE). Later edits go to the
+// single copy.
 func (in *Installer) UseLegacyEnv(read Reader) error {
 	if !in.Target.EnvRedundant {
 		return in.rewriteEnv(read, func(env *ubootenv.Env) (bool, error) {
@@ -532,14 +542,11 @@ func (in *Installer) UseLegacyEnv(read Reader) error {
 	// Bose's U-Boot may run our recipes from here, should a power cut stop the way back
 	// after its boot chain is on NAND: their stock arm needs Bose's kloadaddr for fixsig.
 	putStockDefaults(env)
-
-	for _, key := range derivedEnvKeys() {
-		env.Delete(key)
-	}
+	env = legacyEnv(env)
 
 	image, err := env.EncodeLegacy()
 	if err != nil {
-		return fmt.Errorf("the environment does not fit the 8 KiB Bose's U-Boot reads: %w", err)
+		return fmt.Errorf("%w: %w", ErrLegacyEnvTooBig, err)
 	}
 	// The single copy goes over the primary, and from then until the redundant copy is
 	// erased our U-Boot boots the redundant one: it has to hold these entries too, not
@@ -564,6 +571,33 @@ func (in *Installer) UseLegacyEnv(read Reader) error {
 	}
 
 	in.Target.EnvRedundant = false
+
+	return nil
+}
+
+// LegacyEnvFit measures the environment on NAND as the way back would write it into the
+// single 8 KiB copy Bose's U-Boot reads (LegacyFitOf).
+func (in *Installer) LegacyEnvFit(read Reader) (LegacyFit, error) {
+	env, err := in.Env(read)
+	if err != nil {
+		return LegacyFit{}, err
+	}
+
+	return LegacyFitOf(env), nil
+}
+
+// CheckLegacyEnvFits refuses the way back before it writes anything when the environment,
+// as UseLegacyEnv would write it, leaves less than LegacyEnvMargin of the 8 KiB free.
+func (in *Installer) CheckLegacyEnvFits(read Reader) error {
+	fit, err := in.LegacyEnvFit(read)
+	if err != nil {
+		return err
+	}
+
+	if !fit.Fits(LegacyEnvMargin) {
+		return fmt.Errorf("%w: it takes %d of %d bytes with %d kept free for the slot selection",
+			ErrLegacyEnvTooBig, fit.Used, ubootenv.LegacySize, LegacyEnvMargin)
+	}
 
 	return nil
 }
@@ -981,6 +1015,10 @@ func (in *Installer) rewriteEnv(read Reader, edit func(*ubootenv.Env) (bool, err
 	changed, err := edit(env)
 	if err != nil || !changed {
 		return err
+	}
+
+	for _, key := range retiredEnvKeys() {
+		env.Delete(key)
 	}
 
 	script, err := ubootenv.Script(current, env)

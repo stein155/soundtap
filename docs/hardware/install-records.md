@@ -367,8 +367,21 @@ stick, no file, a CRC or read error is ten fast blinks.
   control device tree, extra network addresses, serial number) about 270: within the last
   128 bytes or past them. Fixed by leaving those entries out of that copy, in the stick's U-Boot
   and in the way back from the web interface alike; an offline probe holds an ST10-sized
-  environment to at least 256 bytes free beyond that room. Open: run it again on a build with
-  the fix.
+  environment to at least 256 bytes free beyond that room.
+- **SoundTouch 10, Bose's file on alpha.13 (2026-12-03): refused again with -27, nothing
+  written.** Same stick, file and gesture; alpha.13's U-Boot carries the fix above. The speaker's
+  environment holds at least 400 bytes more than the stock-plus-SoundTap model, most likely
+  entries left by its development history, which every writer carries forward. Fixed by writing
+  only the entries Bose's U-Boot and the way back read into that copy (an allow-list instead of
+  leaving out a known few), in the stick's U-Boot and the web interface's way back alike; the
+  web interface now refuses before it writes anything when that copy would not fit, and the debug
+  page reports the copy's size and the largest entries left out. The same leftovers explain an
+  ST20 whose stock environment (7662 bytes) holds about 1.2 KB of them: without them it fits,
+  as the owner's way back of 2026-11-26 showed. Those ReTouch leftovers, and what other
+  development builds left, are now removed at the environment's next write. An offline probe
+  holds the copy the way back leaves to each model's stock environment, entry for entry, from the
+  NAND backups of the WLA, ST10, ST20 and ST300: only bootcmd differs, naming the slot just
+  written. Open: run it again on a build with the fix, the Wireless Link first.
 - **Wireless Link: a boot with both environment copies erased started PONG**, the slot U-Boot's
   built-in boot command tries first, and soundtapd confirmed it (0.1.0-alpha.8 candidate U-Boot
   with the lost-environment fix). The stick route itself was not taken in that run: with a

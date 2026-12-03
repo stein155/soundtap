@@ -221,6 +221,7 @@ func TestEnvScriptKeys(t *testing.T) {
 		"bootcmd run nand_boot2;\nupgrade_available 1\nbootcount 0\n",
 		"altbootcmd\nbootlimit\n",                      // deletions
 		"soundtap_owner_key\n",                         // the retired owner key, removed
+		"retouch_fallback\nr_vberr\nncip\n",            // development leftovers, removed
 		"bootcmd=run nand_boot;\nupgrade_available=\n", // libubootenv's name=value form
 	} {
 		err := CheckEnvScript([]byte(found))

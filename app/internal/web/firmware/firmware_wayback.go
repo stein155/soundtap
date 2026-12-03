@@ -14,6 +14,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/flash"
 	"github.com/stein155/soundtap/app/internal/install"
 	"github.com/stein155/soundtap/app/internal/stu"
+	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
 // defaultWayBackMarker records how far the way back to Bose got in this boot. It is on
@@ -162,8 +163,19 @@ func (s *Handler) installStock(w http.ResponseWriter, job *installJob, pkg *stu.
 	if !ok {
 		return false
 	}
+	// Step 5 needs the environment to fit Bose's 8 KiB. Checked before step 2, so a speaker
+	// whose environment does not is refused with nothing selected, as the USB stick refuses
+	// it (soundtap.recovery=-27), instead of stopping halfway.
+	err := job.inst.CheckLegacyEnvFits(job.read)
+	if err != nil {
+		s.logger().Warn("way back to Bose refused", "err", err.Error())
+		apiErrorCode(w, http.StatusPreconditionFailed, apierror.PreconditionFailed,
+			"Bose's software was not installed, nothing selected: "+err.Error())
 
-	err := job.inst.WriteKernel(job.read, job.files.kernel.Name())
+		return false
+	}
+
+	err = job.inst.WriteKernel(job.read, job.files.kernel.Name())
 	if err != nil {
 		s.fail(w, "writing the kernel failed", err)
 

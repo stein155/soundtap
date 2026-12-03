@@ -5,6 +5,7 @@ package flash
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -409,16 +410,19 @@ func TestUseLegacyEnvNeverBootsTheOlderCopy(t *testing.T) {
 	}
 }
 
-// The entries our U-Boot sets again at every boot, which its saves store, stay out of the
-// single copy Bose's U-Boot reads: that copy has no room for them on an ST10.
-func TestUseLegacyEnvLeavesOutWhatOurUBootSetsAgain(t *testing.T) {
+// Only the entries Bose's U-Boot and the way back need go into the single copy Bose's U-Boot
+// reads: those our U-Boot sets again at every boot, which its saves store, stay out, and so does
+// whatever an earlier firmware left behind.
+func TestUseLegacyEnvLeavesOutWhatBoseDoesNotRead(t *testing.T) {
 	t.Parallel()
 
 	fake := newRawNAND()
 	saved := factoryEnv(t)
+	leftBehind := []string{"retouch_diag1", "retouch_fallback", "r_magic", "someone_elses"}
+	extra := slices.Concat(ubootRuntimeKeys(), leftBehind)
 
-	for _, key := range derivedEnvKeys() {
-		saved.Set(key, "set-at-boot")
+	for _, key := range extra {
+		saved.Set(key, "left-behind")
 	}
 
 	err := ubootenvtest.Image(fake.nand, "/dev/mtd5", "/dev/mtd4", saved)
@@ -436,7 +440,7 @@ func TestUseLegacyEnvLeavesOutWhatOurUBootSetsAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, key := range derivedEnvKeys() {
+	for _, key := range extra {
 		if v, ok := env.Get(key); ok {
 			t.Errorf("%s = %q is in the single copy", key, v)
 		}
@@ -453,7 +457,7 @@ func TestUseLegacyEnvRefusesWhatDoesNotFit(t *testing.T) {
 
 	fake := newRawNAND()
 	big := factoryEnv(t)
-	big.Set("owner_key", strings.Repeat("k", ubootenv.LegacySize))
+	big.Set("bootargs", strings.Repeat("k", ubootenv.LegacySize))
 
 	err := ubootenvtest.Image(fake.nand, "/dev/mtd5", "/dev/mtd4", big)
 	if err != nil {
@@ -463,8 +467,8 @@ func TestUseLegacyEnvRefusesWhatDoesNotFit(t *testing.T) {
 	in := fake.installer(true)
 
 	err = in.UseLegacyEnv(fake.read)
-	if err == nil {
-		t.Fatal("an environment larger than 8 KiB was converted")
+	if !errors.Is(err, ErrLegacyEnvTooBig) {
+		t.Fatalf("an environment larger than 8 KiB: %v, want ErrLegacyEnvTooBig", err)
 	}
 
 	for _, c := range fake.cmds {

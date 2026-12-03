@@ -264,7 +264,7 @@ file, not SoundTap's signature over it).
 - `app/internal/web/firmware/version.go`: `versionConfirm`, `versionRefusal`.
 - `app/internal/web/firmware/soundtapd.go`: `soundtapdConfirm` (the app upload's policy).
 - `app/cmd/soundtapd/factory_reset.go:removeRetiredFiles` (`allow-unsigned`);
-  `app/internal/flash/bootselect.go:retiredOwnerKey`, which `SelectBootSlot` removes.
+  `app/internal/flash/bootselect.go:retiredEnvKeys`, which every environment write removes.
 - `app/internal/update/update.go:admitApp` and `app/internal/update/update.go:OpenCore`: the
   release routes' policy.
 - `os/bootloader/uboot/uboot-2026.07-usb-recovery.patch`: the stick, which checks no

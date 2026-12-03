@@ -4,6 +4,7 @@
 package flash
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -138,33 +139,33 @@ func applyRecipes(env *ubootenv.Env, recipes []string) (bool, error) {
 	return changed, nil
 }
 
-// stockSlotRecipe is what Bose's U-Boot has to do to boot one slot, written by us: set the
-// slot's kernel command line, attach the slot's UBI partition, load this board's device
-// tree from /boot, read the kernel from the slot's kernel partition with nboot.e, let
-// fixsig fix its header, and bootm it with that device tree. The args entry goes first
-// because it only reads variables none of the later steps set. %[1]s is the partition
-// suffix, %[2]s the slot's args entry, %[3]s the variable holding its kernel offset; every
-// model keeps those variables under the same names, so one recipe serves all of them.
-const stockSlotRecipe = "run %[2]s; mtdparts default; ubi part NAND.File-System-%[1]s 2048; ubifsmount ubi0; " +
-	"ubifsload ${loadaddr} /boot/${variant}_${module_type}.dtb; fdt addr ${loadaddr}; " +
-	"nboot.e ${kloadaddr} 0 ${%[3]s}; fixsig; bootm ${kloadaddr} - ${loadaddr}"
+// stockSlotRecipe is Bose's own slot recipe, byte for byte as every stock environment we
+// hold has it (WLA, ST10, ST20, ST300): say which slot boots, attach the slot's UBI
+// partition, load this board's device tree from /boot, set the slot's kernel command line,
+// read the kernel from the slot's kernel partition with nboot.e, let fixsig fix its header,
+// and bootm it with that device tree. %[1]s is the partition suffix, %[2]s the slot's args
+// entry, %[3]s the variable holding its kernel offset, %[4]s the slot as the echo names it.
+const stockSlotRecipe = "echo Booting from nand %[4]s...; mtdparts default; ubi part NAND.File-System-%[1]s 2048; " +
+	"ubifsmount ubi0; ubifsload ${loadaddr} /boot/${variant}_${module_type}.dtb; fdt addr ${loadaddr}; " +
+	"run %[2]s; nboot.e ${kloadaddr} 0 ${%[3]s}; fixsig; bootm ${kloadaddr} - ${loadaddr}"
 
 // stockRecipes are the two slot recipes the way back to stock writes.
 func stockRecipes() []string {
 	return []string{
-		"nand_boot=" + fmt.Sprintf(stockSlotRecipe, "Ping", "nand_args", "kernel0_nand_address"),
-		"nand_boot2=" + fmt.Sprintf(stockSlotRecipe, "Pong", "nand_args2", "kernel1_nand_address"),
+		"nand_boot=" + fmt.Sprintf(stockSlotRecipe, "Ping", "nand_args", "kernel0_nand_address", "ping"),
+		"nand_boot2=" + fmt.Sprintf(stockSlotRecipe, "Pong", "nand_args2", "kernel1_nand_address", "pong"),
 	}
 }
 
 // EnvKeys are the environment entries this package changes through fw_setenv: the slot
 // selection and its rollback, the boot recipes, the markers' args entries and the retired
-// owner key, which a selection removes. soundtap-root refuses a fw_setenv script that
+// entries, which every such write removes. soundtap-root refuses a fw_setenv script that
 // touches any other entry (ADR 0066); a new entry here is a new entry there. Whole-copy
 // writes (RepairEnv, UseLegacyEnv) go through nandwrite and are held to the environment's
 // place in NAND instead.
 func EnvKeys() []string {
-	keys := []string{bootcmdKey, altKey, limitKey, pendingKey, countKey, "bootdelay", retiredOwnerKey}
+	keys := []string{bootcmdKey, altKey, limitKey, pendingKey, countKey, "bootdelay"}
+	keys = append(keys, retiredEnvKeys()...)
 
 	for _, slot := range []Slot{ping, pong} {
 		boot, err := bootFor(slot)
@@ -227,18 +228,128 @@ func stockVars() []string {
 	return vars
 }
 
-// derivedEnvKeys are entries our U-Boot sets again at every boot, none of which Bose's
-// environment has: the board row it detected, its version, the control device tree, the ICSS
-// mode, the network devices after the first and the serial number. Its saves store them, but
-// the single 8 KiB copy Bose's U-Boot reads has no room to spare for them: a stock ST10's own
-// entries take 6486 bytes of it, our recipes most of the rest. UseLegacyEnv leaves them out,
-// as the USB stick's U-Boot does (rt_env_derived), and our U-Boot sets them again.
-func derivedEnvKeys() []string {
+// legacyEnvKeys are the only entries the single 8 KiB copy Bose's U-Boot reads holds: every
+// entry of Bose's own environment on the four models (NAND backups of the WLA, ST10, ST20 and
+// ST300), the two its recipes read that none of them sets (ip_method, optargs), our slot
+// recipes and the slot selection with its rollback. Anything else a speaker carries stays
+// out: the entries our U-Boot sets again at every boot (its board row, version, control device
+// tree, extra network addresses, serial number) and whatever an earlier firmware left behind,
+// such as ReTouch's diagnostics, 1.2 KiB on one ST20. A stock ST10's own entries take 6486
+// bytes of the copy and our recipes most of the rest, so a deny-list leaves the fit to each
+// speaker's history (soundtap.recovery=-27 on an ST10 whose leftovers no list named).
+// rt_env_keys in the USB stick's U-Boot patch, entry for entry.
+func legacyEnvKeys() []string {
+	// One string: the names of the slot recipes and their args recur in this package.
+	return strings.Fields(`
+		altbootcmd autoload baudrate bootargs bootargs_defaults bootcmd bootcount bootdelay bootfile
+		bootlimit console country_code env_nand_address env_nand_size ethaddr fs_manufacturing_address
+		fs_manufacturing_size fs_persistent_address fs_persistent_size fs_swupdate_address
+		fs_swupdate_size fsfile ip_method kernel0_nand_address kernel0_nand_size kernel1_nand_address
+		kernel1_nand_size kloadaddr load_MLO_from_usb load_fs_from_usb load_kernel_from_usb
+		load_uboot_from_usb loadaddr memtest memtest_img_siz memtest_load memtest_nand_addr
+		mlo_nand_address mlo_nand_size module_type mtdids mtdparts nand_args nand_args2 nand_boot
+		nand_boot2 nand_boot_partition nand_boot_partition0 nand_boot_partition1 nand_img_siz nand_root
+		nand_root_fs_type nand_root_write nand_src_addr oled_type optargs perform_uboot_update
+		region_code rootfs_perms rootpath script_addr slot_boot soundtap_args spi_bus_no
+		standalone_loadaddr stderr stdin stdout stock_args ubi_fs0_nand_address ubi_fs0_nand_size
+		ubi_fs1_nand_address ubi_fs1_nand_size uboot_nand_address uboot_nand_size uboot_version
+		ubootfile update_all update_fs update_fs0 update_fs1 update_kernel update_kernel0
+		update_kernel1 update_kfs update_uboot upgrade_available usb usb_args usb_dtb_boot usb_uboot
+		variant variant_mode variant_raw write_MLO_to_nand write_fs0_to_nand write_fs1_to_nand
+		write_kernel0_to_nand write_kernel1_to_nand write_uboot_to_nand`)
+}
+
+// legacyEnv is env as the single 8 KiB copy holds it: the entries of legacyEnvKeys alone.
+func legacyEnv(env *ubootenv.Env) *ubootenv.Env {
+	keys := legacyEnvKeys()
+	out := ubootenv.NewEnv()
+
+	for _, key := range env.Keys() {
+		if slices.Contains(keys, key) {
+			value, _ := env.Get(key)
+			out.Set(key, value)
+		}
+	}
+
+	return out
+}
+
+// LegacyEnvMargin is the room the fit check keeps free in the 8 KiB copy for what the way
+// back still sets after it: the slot selection and its rollback (rt_env_export(128) in the
+// USB stick's U-Boot).
+const LegacyEnvMargin = 128
+
+// LegacyFit is how an environment fits the single 8 KiB copy Bose's U-Boot reads.
+type LegacyFit struct {
+	Used    int      // bytes the copy takes, its CRC and the empty entry that ends it included
+	Left    int      // bytes of the entries left out of it, as key=value and its NUL
+	LeftOut []string // the entries left out, largest first
+	Retired []string // of those, the ones an earlier build left (retiredEnvKeys), largest first
+	Unknown []string // of those, the ones no build of ours sets, largest first
+}
+
+// ubootRuntimeKeys are the entries our U-Boot sets again at every boot and stores with each
+// save: the board row, the version, the control device tree, the ICSS mode, the network
+// devices after the first and the serial number.
+func ubootRuntimeKeys() []string {
 	return []string{
 		"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "ver", "fdtcontroladdr", "ice_mii",
 		"eth1addr", "eth2addr", "eth3addr", "serial#",
 	}
 }
+
+// Fits reports whether the copy leaves margin bytes free.
+func (f *LegacyFit) Fits(margin int) bool { return f.Used+margin <= ubootenv.LegacySize }
+
+// LegacyFitOf measures env as the way back writes it: Bose's own entries put in when it
+// lacks them (putStockDefaults), then the entries of legacyEnvKeys alone.
+func LegacyFitOf(env *ubootenv.Env) LegacyFit {
+	env = env.Clone()
+	putStockDefaults(env)
+
+	keys := legacyEnvKeys()
+	// Used starts at the CRC and the empty entry that ends the list.
+	fit := LegacyFit{Used: 4 + 1, Left: 0, LeftOut: nil, Retired: nil, Unknown: nil} //nolint:mnd // as above
+
+	var left []string
+
+	size := map[string]int{}
+
+	for _, key := range env.Keys() {
+		value, _ := env.Get(key)
+		bytes := len(key) + 1 + len(value) + 1
+
+		if slices.Contains(keys, key) {
+			fit.Used += bytes
+
+			continue
+		}
+
+		fit.Left += bytes
+		size[key] = bytes
+		left = append(left, key)
+	}
+
+	slices.SortStableFunc(left, func(a, b string) int { return size[b] - size[a] })
+	fit.LeftOut = left
+
+	for _, key := range left {
+		switch {
+		case slices.Contains(retiredEnvKeys(), key):
+			fit.Retired = append(fit.Retired, key)
+		case !slices.Contains(ubootRuntimeKeys(), key):
+			fit.Unknown = append(fit.Unknown, key)
+		default: // set again at every boot by our U-Boot
+		}
+	}
+
+	return fit
+}
+
+// ErrLegacyEnvTooBig is the way back's refusal when Bose's own entries and our recipes do not
+// fit the 8 KiB copy Bose's U-Boot reads, before anything of the way back is written
+// (soundtap.recovery=-27 on the USB stick).
+var ErrLegacyEnvTooBig = errors.New("the environment does not fit the 8 KiB Bose's U-Boot reads")
 
 // putStockDefaults gives an environment that lacks any of Bose's own entries all of them
 // (stockDefaults), and reports whether it did. Our U-Boot reads none of them.

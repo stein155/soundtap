@@ -14,6 +14,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 - `soundtap-recovery` (new `recovery/` component): `detect`, `backup` and `verify` for a SoundTouch in mask-ROM USB mode, on Linux and macOS. It reads which model the board is from the board itself, backs up the whole NAND with OOB and writes a manifest, and checks a backup against it. It writes nothing to the speaker. See [Backing up over USB](docs/owners/usb-backup.md).
 
+### Fixed
+
+- The way back to Bose's software, by USB stick or from the Updates page, no longer fails with -27 on a speaker whose environment holds entries from earlier firmware: the 8 KiB copy Bose's bootloader reads now takes only the entries it needs. When even those do not fit, the Updates page refuses before it writes anything, and the debug page's USB stick section shows how much room that copy takes and names the entries that stay out, never their values.
+- Entries earlier and development builds left in the bootloader environment are removed at its next write; nothing extra is written for it.
+- The way back to Bose's software writes Bose's own slot recipes byte for byte, so the environment it leaves is the speaker's stock one apart from the slot it boots.
+
 ### Changed
 
 - The firmware install error for an unfamiliar bootloader layout no longer says WLA, since every model is checked; the init-to-soundtapd audio flag is now `AUDIO_READY`, and soundtapd still understands the old `WLA_AUDIO_READY` from an alpha.13 or older image.

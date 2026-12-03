@@ -682,8 +682,11 @@ func TestEnvKeysCoverEveryScriptFlashWrites(t *testing.T) {
 		{"nand_boot2", "y"},
 		{"nand_args", "setenv bootargs ${bootargs} ubi.mtd=8,2048"},
 		{"nand_args2", "setenv bootargs ${bootargs} ubi.mtd=9,2048"},
-		// An owner key from a build before 0.1.0, which the selection removes.
+		// What earlier builds left, which the selection removes.
 		{"soundtap_owner_key", "AAAA"},
+		{"retouch_diag1", "run nand_boot"},
+		{"r_magic", "1"},
+		{"serverip", "192.0.2.1"},
 	} {
 		env.Set(pair[0], pair[1])
 	}

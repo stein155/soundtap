@@ -473,6 +473,29 @@ func (s *Handler) BootChain() install.BootChain {
 	return s.bootChain
 }
 
+// LegacyEnvFit is how the U-Boot environment on NAND fits the single 8 KiB copy the way
+// back to Bose writes (flash.LegacyFitOf), for the debug bundle. It reads only, and not
+// while a firmware operation holds the lock.
+func (s *Handler) LegacyEnvFit() (flash.LegacyFit, error) {
+	if !s.firmware.mu.TryLock() {
+		return flash.LegacyFit{}, errFirmwareBusy
+	}
+	defer s.firmware.mu.Unlock()
+
+	target, err := s.livePlan()
+	if err != nil {
+		return flash.LegacyFit{}, err
+	}
+
+	run, read := s.flashIO()
+	inst := &flash.Installer{Target: target, Run: run, Open: nil}
+
+	return inst.LegacyEnvFit(read) //nolint:wrapcheck // the bundle prints it as it is
+}
+
+// errFirmwareBusy is the answer of a read that would wait for a firmware operation.
+var errFirmwareBusy = errors.New("another firmware operation is in progress")
+
 // livePlan is this speaker's NAND layout, as plan reads it.
 func (s *Handler) livePlan() (flash.Target, error) {
 	target, err := s.plan()

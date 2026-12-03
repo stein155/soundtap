@@ -224,14 +224,20 @@ func mustEncodeWithout(t *testing.T, env *ubootenv.Env, drop string) []byte {
 	return b
 }
 
-// An owner key a build before 0.1.0 stored (ADR 0048 has none any more) leaves with an
-// install's selection, and from both copies once the next write lands in the other one.
-func TestSelectionRemovesTheRetiredOwnerKey(t *testing.T) {
+// What earlier builds left (an owner key from before 0.1.0, ReTouch's diagnostics, the
+// network-console probes) leaves with an install's selection, and from both copies once the
+// next write lands in the other one. An entry no build of ours set stays.
+func TestSelectionRemovesTheRetiredEntries(t *testing.T) {
 	t.Parallel()
 
 	fake := newRawNAND()
 	env := factoryEnv(t)
-	env.Set(retiredOwnerKey, "88omIN8FRazo9PIEnIHv3JUqYTQBzN+wnqpexHvX+MY=")
+
+	for _, key := range retiredEnvKeys() {
+		env.Set(key, "1")
+	}
+
+	env.Set("someone_elses", "1")
 
 	err := ubootenvtest.Image(fake.nand, "/dev/mtd5", "/dev/mtd4", env)
 	if err != nil {
@@ -245,8 +251,10 @@ func TestSelectionRemovesTheRetiredOwnerKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, ok := fake.env(t).Get(retiredOwnerKey); ok {
-		t.Fatal("the selection kept the owner key")
+	for _, key := range retiredEnvKeys() {
+		if _, ok := fake.env(t).Get(key); ok {
+			t.Fatalf("the selection kept %s", key)
+		}
 	}
 
 	err = flasher.SelectBootSlot(fake.read, pong, SoundTapMarkers(""))
@@ -258,13 +266,19 @@ func TestSelectionRemovesTheRetiredOwnerKey(t *testing.T) {
 		fake.nand["/dev/mtd5"][:ubootenv.Size],
 		fake.nand["/dev/mtd4"][ubootenv.RedundantOffset : ubootenv.RedundantOffset+ubootenv.Size],
 	} {
-		c, _, err := ubootenv.ParseCopy(raw)
+		saved, _, err := ubootenv.ParseCopy(raw)
 		if err != nil {
 			t.Fatalf("copy %d: %v", index, err)
 		}
 
-		if _, ok := c.Get(retiredOwnerKey); ok {
-			t.Errorf("copy %d still holds the owner key", index)
+		for _, key := range retiredEnvKeys() {
+			if _, ok := saved.Get(key); ok {
+				t.Errorf("copy %d still holds %s", index, key)
+			}
+		}
+
+		if _, ok := saved.Get("someone_elses"); !ok {
+			t.Errorf("copy %d lost an entry no build of ours set", index)
 		}
 	}
 }

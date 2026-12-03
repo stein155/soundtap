@@ -67,9 +67,12 @@ it, `removeRetiredFiles` in `app/cmd/soundtapd`, tested against the previous rel
 `retired_test.go`; [ADR 0048](../decisions/0048-signed-updates.md)) and `.version`, `.attempts`,
 `.gaveup` (the diagnostics page shows them if present).
 
-Not on `/mnt/nv`: builds before 0.1.0 could keep an owner's signing key in the U-Boot
-environment variable `soundtap_owner_key`. Nothing reads it any more; an install's slot
-selection removes it (`flash.Installer.SelectBootSlot`).
+Not on `/mnt/nv`: earlier builds left entries in the U-Boot environment that nothing reads
+any more: an owner's signing key from before 0.1.0 (`soundtap_owner_key`), the ReTouch
+development builds' boot diagnostics (`retouch_*`, `r_*`) and the development U-Boots'
+network-console probe settings. Every environment write soundtapd makes anyway removes them
+(`retiredEnvKeys` in `app/internal/flash`), and SoundTap's U-Boot drops them at every boot,
+so its next save leaves them out too (`rt_env_retired`, the same list).
 
 The [BCO install marker](../../app/internal/bco/autoinstall.go) is not a disposable cache: it
 also decides whether a flash is attempted, so deleting it can cause another hardware write.

@@ -315,7 +315,7 @@ func TestInstallStockRecipesOverARebuiltEnvironment(t *testing.T) {
 
 	runStockEntry(t, env, "nand_boot", func(cmd string) { steps = append(steps, cmd) })
 
-	want := "mtdparts default; ubi part NAND.File-System-Ping 2048; ubifsmount ubi0; " +
+	want := "echo Booting from nand ping...; mtdparts default; ubi part NAND.File-System-Ping 2048; ubifsmount ubi0; " +
 		"ubifsload 0x82000000 /boot/binky_sm2.dtb; fdt addr 0x82000000; nboot.e 0x80007fc0 0 0x280000; " +
 		"fixsig; bootm 0x80007fc0 - 0x82000000"
 	if got := strings.Join(steps, "; "); got != want {
@@ -391,6 +391,7 @@ func TestStockRecipesBootTheSlotStockUBootExpects(t *testing.T) {
 		})
 
 		want := []string{
+			"echo Booting from nand " + strings.ToLower(slot.part) + "...",
 			"mtdparts default",
 			"ubi part NAND.File-System-" + slot.part + " 2048",
 			"ubifsmount ubi0",
