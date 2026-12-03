@@ -10,23 +10,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
-### Added
-
-- `soundtap-recovery` (new `recovery/` component): `detect`, `backup` and `verify` for a SoundTouch in mask-ROM USB mode, on Linux and macOS. It reads which model the board is from the board itself, backs up the whole NAND with OOB and writes a manifest, and checks a backup against it. It writes nothing to the speaker. See [Backing up over USB](docs/owners/usb-backup.md).
-
-### Fixed
-
-- The way back to Bose's software, by USB stick or from the Updates page, no longer fails with -27 on a speaker whose environment holds entries from earlier firmware: the 8 KiB copy Bose's bootloader reads now takes only the entries it needs. When even those do not fit, the Updates page refuses before it writes anything, and the debug page's USB stick section shows how much room that copy takes and names the entries that stay out, never their values.
-- Entries earlier and development builds left in the bootloader environment are removed at its next write; nothing extra is written for it.
-- The way back to Bose's software writes Bose's own slot recipes byte for byte, so the environment it leaves is the speaker's stock one apart from the slot it boots.
-- A wedged or missing Bluetooth service no longer leaves a Bluetooth key press or reconnect hanging, and a command the root helper stops at its deadline no longer leaves its child programs running.
-
 ### Changed
 
-- The firmware install error for an unfamiliar bootloader layout no longer says WLA, since every model is checked; the init-to-soundtapd audio flag is now `AUDIO_READY`, and soundtapd still understands the old `WLA_AUDIO_READY` from an alpha.13 or older image.
-- A reboot is now always a warm reset, as Bose's own firmware does; after a confirmed start it
-  was a cold one.
-- The developer recovery tools moved into their own top-level folder, `recovery/`.
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
 - No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
   none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now
@@ -46,6 +31,33 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Recorded Wireless Link Bluetooth, media and Wi-Fi checks on a later development build of
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
+
+## [app-v0.1.0-alpha.14] - 2026-12-03
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.14 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.14] - 2026-12-03
+
+The fourteenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
+### Added
+
+- `soundtap-recovery` (new `recovery/` component): `detect`, `backup` and `verify` for a SoundTouch in mask-ROM USB mode, on Linux and macOS. It reads which model the board is from the board itself, backs up the whole NAND with OOB and writes a manifest, and checks a backup against it. It writes nothing to the speaker. See [Backing up over USB](docs/owners/usb-backup.md).
+
+### Fixed
+
+- The way back to Bose's software, by USB stick or from the Updates page, no longer fails with -27 on a speaker whose environment holds entries from earlier firmware: the 8 KiB copy Bose's bootloader reads now takes only the entries it needs. When even those do not fit, the Updates page refuses before it writes anything, and the debug page's USB stick section shows how much room that copy takes and names the entries that stay out, never their values.
+- Entries earlier and development builds left in the bootloader environment are removed at its next write; nothing extra is written for it.
+- The way back to Bose's software writes Bose's own slot recipes byte for byte, so the environment it leaves is the speaker's stock one apart from the slot it boots.
+- A wedged or missing Bluetooth service no longer leaves a Bluetooth key press or reconnect hanging, and a command the root helper stops at its deadline no longer leaves its child programs running.
+
+### Changed
+
+- The firmware install error for an unfamiliar bootloader layout no longer says WLA, since every model is checked; the init-to-soundtapd audio flag is now `AUDIO_READY`, and soundtapd still understands the old `WLA_AUDIO_READY` from an alpha.13 or older image.
+- A reboot is now always a warm reset, as Bose's own firmware does; after a confirmed start it
+  was a cold one.
+- The developer recovery tools moved into their own top-level folder, `recovery/`.
 
 ## [app-v0.1.0-alpha.13] - 2026-12-02
 
