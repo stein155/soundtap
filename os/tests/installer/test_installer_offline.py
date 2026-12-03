@@ -440,7 +440,7 @@ class TestTriModelDispatch(TestModelSuffix):
         """Each boot chain goes to the boards whose module it is for.
 
         The binky chain is the sm2 chain: the ST10 (rhino) is the same module and takes it,
-        and the ST20 (spotty) takes its U-Boot behind an SPL of its own.
+        and the ST20 (spotty) takes its U-Boot behind the same SPL, from a module of its own.
         """
         takes = {("soundtap-spl", "binky"): ("binky", "rhino"), ("soundtap-spl", "spotty"): ("spotty",),
                  ("soundtap-uboot", "binky"): ("binky", "rhino", "spotty")}
@@ -1564,9 +1564,9 @@ class TestBootloaderPhase(unittest.TestCase):
         self.assertEqual([p.name for p in root.iterdir() if "tty" in p.name], [], log)
 
     def test_spotty_takes_its_spl_and_the_shared_uboot(self) -> None:
-        """The ST20 takes its own SPL and the shared U-Boot.
+        """The ST20 takes the SPL from its own module and the shared U-Boot.
 
-        ST20: its own SPL in all four copies and the Wireless Link's U-Boot, written in the
+        ST20: the SPL from its own module in all four copies and the Wireless Link's U-Boot, written in the
         same order as on the other two, and the slot selected through bootcmd like theirs.
         """
         root, code, log = self.run_install("spotty")

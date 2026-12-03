@@ -239,8 +239,8 @@ Every hardware action keeps a way back. This is about the way back, not about ke
   development tooling, not owner recovery:
   - ST10 and WLA: the ROM tries USB first (same sm2 module and straps;
     [ST10 notes](docs/hardware/st10/usb-recovery-and-rom.md), [`recovery/loader/`](recovery/loader/README.md)).
-  - ST20: the ROM boots NAND first; USB needs the busy pad held, inside the speaker. SoundTap's ST20 SPL
-    asks the micro-B port first ([ST20 ROM-USB recovery](docs/hardware/st20/rom-usb-recovery.md)).
+  - ST20: the ROM boots NAND first; USB needs the busy pad held, inside the speaker. SoundTap's SPL,
+    the same on every model, does not ask USB ([ST20 ROM-USB recovery](docs/hardware/st20/rom-usb-recovery.md)).
   - ST300: a plain cable from its micro-B port to a computer at power-on brings up the ROM as an
     `AM335x` USB device, as on the ST10 (seen by the owner, 2026-11-28); the restore over it has
     no run. Installs and updates write its boot chain as on

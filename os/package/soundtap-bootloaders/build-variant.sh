@@ -6,7 +6,7 @@
 #
 #   build-variant.sh VARIANT UBOOT_TARBALL WORKDIR OUTDIR
 #
-# VARIANT is st20-spl, wla-uboot or wla-spl. The caller sets CROSS_COMPILE and
+# VARIANT is wla-uboot or wla-spl, the one U-Boot and the one SPL of every model. The caller sets CROSS_COMPILE and
 # SOURCE_DATE_EPOCH. Buildroot calls this from soundtap-bootloaders.mk; CI also runs it in the
 # mainline builder image and demands the same bytes as build-wla-uboot.sh and
 # build-wla-product-spl.sh (.github/workflows/buildroot-bootloaders.yml).
@@ -37,8 +37,8 @@ esac
 unset MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES O KBUILD_OUTPUT LOCALVERSION KCFLAGS GIT_DIR GIT_WORK_TREE \
 	CFLAGS CPPFLAGS LDFLAGS
 
-# The patch lists are the unconditional `git apply` lines of each mainline script; the two
-# SPLs differ only in their config. os/tests/build/test_buildroot_bootloaders.py holds them to that.
+# The patch lists are the unconditional `git apply` lines of each mainline script.
+# os/tests/build/test_buildroot_bootloaders.py holds them to that.
 base="os/bootloader/uboot/wla-am335x-bringup.patch os/bootloader/uboot/wla-uboot-nand-base.patch"
 # shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
 spl="$base os/bootloader/uboot/uboot-2026.07-spl-board.patch os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch"
@@ -46,7 +46,7 @@ spl="$base os/bootloader/uboot/uboot-2026.07-spl-board.patch os/bootloader/uboot
 uboot="$base os/bootloader/uboot/wla-uboot-fixsig.patch os/bootloader/uboot/wla-uboot-variant-raw.patch os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch os/bootloader/uboot/uboot-2026.07-early-lamp.patch os/bootloader/uboot/uboot-2026.07-usb-recovery.patch os/bootloader/uboot/uboot-2026.07-st20-splash.patch os/bootloader/uboot/uboot-2026.07-env-redundant.patch os/bootloader/uboot/uboot-2026.07-bootcount-env.patch"
 # shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
 case ${variant} in
-st20-spl | wla-spl) patches=$spl ;;
+wla-spl) patches=$spl ;;
 wla-uboot) patches=$uboot ;;
 *) echo "unknown bootloader variant ${variant}" >&2; exit 2 ;;
 esac
@@ -83,9 +83,6 @@ case ${variant} in
 	KCFLAGS="-DCONFIG_SYS_MMC_MAX_BLK_COUNT=0 -DCONFIG_USB_MAX_CONTROLLER_COUNT=0" \
 		make -j"${JOBS:-2}" MLO
 	cp MLO spl/u-boot-spl.bin .config "${out}/"
-	[ "${variant}" != st20-spl ] || ./tools/mkimage -A arm -O linux -T kernel -C none \
-		-a 0x402f0400 -e 0x402f0400 -n "ST20 SPL SRAM test" \
-		-d spl/u-boot-spl.bin "${out}/uImage-spl-sram"
 	;;
 *)
 	cp "${config}" .config

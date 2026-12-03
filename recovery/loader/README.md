@@ -14,7 +14,7 @@ implemented in userspace with libusb 1.0. It writes no NAND itself.
 What is proven per model, and how each board reaches its ROM, is in
 [Developer recovery tools](../../docs/hardware/install-records.md#developer-recovery-tools). The ROM
 route was developed on the Wireless Link; on the ST20 the ROM needs the busy pad held and gets the
-ST20's own SPL. The U-Boot patches every build applies live in `os/bootloader/uboot/`.
+same RAM SPL as the other models. The U-Boot patches every build applies live in `os/bootloader/uboot/`.
 
 ## Build and test
 

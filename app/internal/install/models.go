@@ -84,8 +84,8 @@ func SuffixedKernelModels(pkg *stu.Package) []string {
 // package uses: SoundTap's own universal chain, or the stock BOSE one it goes back to.
 // The model table (os/models.json) says whose chain each model takes: the ST10 and the ST300
 // take the Wireless Link's whole sm2 chain and the ST20 its U-Boot, so they look those
-// modules up by that suffix. The ST20's SPL is its own build: its ROM boots NAND before USB,
-// so its SPL asks USB first.
+// modules up by that suffix. The ST20 takes soundtap-spl.spotty, which holds the same SPL as
+// soundtap-spl.binky: one SPL boots every model, and the name stays for older soundtapd.
 func BootloaderModules(pkg *stu.Package, model string) (stu.Module, stu.Module, bool) {
 	entry, _ := modeltable.ModelNamed(model)
 	for _, names := range [][2]string{{"soundtap-spl", "soundtap-uboot"}, {"MLO", "u-boot.img"}} {

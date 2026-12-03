@@ -437,8 +437,9 @@ static void ev(const char *fmt, ...)
 	strncat(events, ";", sizeof(events) - strlen(events) - 1);
 }
 
-/* CONTROL_STATUS: SYSBOOT 10010b on the ST20 only. Everything else reads 0. */
-static u32 readl(unsigned long addr) { return addr == 0x44e10040 ? (!strcmp(board, "st20") ? 0x12 : 0x18) : 0; }
+/* EFUSE_SMA: the ZCE package (bits 17:16 = 2) on the SM2 boards, ZCZ (0) on the ST20, the SCM.
+ * Everything else reads 0. */
+static u32 readl(unsigned long addr) { return addr == 0x44e107fc ? (!strcmp(board, "st20") ? 0 : 0x20000) : 0; }
 static void mdelay(int ms) { (void)ms; }
 static void configure_module_pin_mux(void *mux) { (void)mux; }
 static int scm_nand_wp_pin_mux[1];
@@ -1005,7 +1006,7 @@ class UsbRecoveryProbe(unittest.TestCase):
     """The power-on path compiled from the patches: the gesture, the install and the way back to Bose."""
 
     # variant_raw as board_late_init publishes it (hex; build-wla-uboot.sh: WLA 2518-2618,
-    # ST10 3630). The ST20 is told apart by SYSBOOT, whatever its ADC reads.
+    # ST10 3630). The ST20 is told apart by its chip package, whatever its ADC reads.
     BOARDS: ClassVar[dict[str, tuple[str, str]]] = {"st10": ("3630", "rhino"), "wla": ("2518", "binky"), "st20": ("", "spotty"),
                                                      "st300": ("3669", "ginger")}
 
@@ -1653,7 +1654,7 @@ class UsbRecoveryProbe(unittest.TestCase):
         # Only the ST300 turns autoboot keys off: its UART0 carries the soundbar link.
         for board, (raw, _) in self.BOARDS.items():
             self.assertEqual(self.run_probe(board, raw, held=False)["bootdelay"], "-2" if board == "st300" else "unset")
-        # The ST20 is told by SYSBOOT and never reads it.
+        # The ST20 is told by its chip package and never reads it.
         self.assertEqual(self.run_probe("st20", "", held=True, mfg="ginger")["rt_v"], "spotty")
 
     def test_variant_from_the_scm_resistor(self) -> None:

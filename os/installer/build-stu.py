@@ -570,8 +570,6 @@ def build_tri_model_stu(args: argparse.Namespace) -> None:
     mlo, uboot = read_boot_payloads(args)
     require_kernel_model(args.rhino_kernel, "st10")
     require_kernel_model(args.spotty_kernel, "st20")
-    spotty_mlo = args.spotty_mlo.read_bytes()
-    validate_mlo(spotty_mlo)
     # Rhino and binky use one universal kernel. Board identity, DTB and bootargs come from
     # the shared U-Boot environment, not from bytes baked into the image.
     if args.binky_kernel.read_bytes() != args.rhino_kernel.read_bytes():
@@ -585,7 +583,9 @@ def build_tri_model_stu(args: argparse.Namespace) -> None:
         "soundtap-spl.binky": native_spl_payload(mlo),
         "soundtap-uboot.binky": uboot,
         "soundtap-kernel.spotty": bose_kernel_payload(args.spotty_kernel),
-        "soundtap-spl.spotty": native_spl_payload(spotty_mlo),
+        # The one SPL of every model, again under the ST20's name: soundtapd up to 0.1.0-alpha.12
+        # takes the ST20's SPL by that name and refuses a package without it.
+        "soundtap-spl.spotty": native_spl_payload(mlo),
     }
     target = "soundtap-tri"
     order = PROFILES[target]["modules"]
@@ -606,7 +606,6 @@ def build_parser() -> argparse.ArgumentParser:
                     help="assemble the universal package with model-suffixed payloads")
     for model in ("rhino", "binky", "spotty"):
         ap.add_argument(f"--{model}-kernel", type=Path)
-    ap.add_argument("--spotty-mlo", type=Path, help="ST20 NAND SPL (out-st20-spl/MLO)")
     ap.add_argument("--rhino-rootfs", type=Path,
                     help="shared rootfs carrying every model's DTB and config")
     return ap
@@ -615,10 +614,10 @@ def build_parser() -> argparse.ArgumentParser:
 def check_mode_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Exit with a usage error unless every input of the universal package was given."""
     inputs = (args.installer, args.rhino_kernel, args.rhino_rootfs, args.binky_kernel,
-              args.spotty_kernel, args.spotty_mlo, args.mlo, args.u_boot)
+              args.spotty_kernel, args.mlo, args.u_boot)
     if not args.tri_model or not all(inputs):
         ap.error("--tri-model requires --installer, --rhino-kernel, --binky-kernel, "
-                 "--spotty-kernel, --spotty-mlo, one shared --rhino-rootfs, --mlo and --u-boot")
+                 "--spotty-kernel, one shared --rhino-rootfs, --mlo and --u-boot")
 
 
 def main() -> None:

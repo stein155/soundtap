@@ -8,18 +8,11 @@ config BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS
 
 if BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS
 
-config BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_ST20
-	bool "ST20 SPL"
-	help
-	  st20-spl: MLO, u-boot-spl.bin, uImage-spl-sram. The
-	  shared SPL with USB first, as the ST20 ROM boots NAND
-	  before USB. U-Boot is wla-uboot, as on the other models.
-
 config BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_WLA
-	bool "WLA product SPL and U-Boot"
+	bool "Product SPL and U-Boot"
 	help
-	  wla-spl: the product NAND MLO.
-	  wla-uboot: the NAND-booting u-boot.img with its
-	  environment in NAND.
+	  wla-spl: the product NAND MLO of every model.
+	  wla-uboot: the NAND-booting u-boot.img of every model,
+	  with its environment in NAND.
 
 endif

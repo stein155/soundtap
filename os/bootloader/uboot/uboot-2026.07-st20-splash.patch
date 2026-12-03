@@ -6,7 +6,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
  }
  
 +/*
-+ * ST20 only (SYSBOOT 10010b): paint soundtapd's first boot frame on the OLED as soon as
++ * ST20 only (the SCM package): paint soundtapd's first boot frame on the OLED as soon as
 + * U-Boot runs. Until now the panel stayed dark, or faint while the PMIC's VDD3 boost was
 + * off, until soundtapd started. Raw registers and bounded waits, like soundtap_early_lamp:
 + * VDD3 on through the TPS65910 on I2C2, then the panel (soundtap/oled/spidev_linux.go)
@@ -107,7 +107,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 +	static const u8 window[] = { 0x15, 0x00, 0x3f, 0x75, 0x00, 0x63 };
 +	static const u8 on = 0xaf;
 +
-+	if ((readl(0x44e10040) & 0x1f) != 0x12)
++	if ((readl(0x44e107fc) & 0x30000) == 0x20000)	/* EFUSE_SMA: ZCE, not the SCM */
 +		return;
 +	if (rt_pmic_write(0x27, 0x05)) {	/* VDD3_REG: boost on, the value Linux leaves */
 +		printf("soundtap: TPS65910 VDD3 write failed, no boot frame\n");

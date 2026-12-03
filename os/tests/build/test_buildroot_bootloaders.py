@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PKG = ROOT / "os/package/soundtap-bootloaders"
 UBOOT_SH = ROOT / "os/bootloader/build-wla-uboot.sh"
 SPL_SH = ROOT / "os/bootloader/build-wla-product-spl.sh"
-VARIANTS = ("st20-spl", "wla-uboot", "wla-spl")
+VARIANTS = ("wla-uboot", "wla-spl")
 # The value group of the CONFIG_X=value pattern; the "is not set" pattern has only the name.
 VALUE_GROUP = 2
 
@@ -78,9 +78,9 @@ class BootloaderPackageTests(unittest.TestCase):
         spl = unconditional_patches(SPL_SH)
         self.assertEqual(len(uboot), 10)
         self.assertEqual(len(spl), 4)
-        # One SPL source for every model; the ST20 differs only in its config.
+        # One SPL for every model, as stock has.
         self.assertEqual(variant_patches("wla-spl"), spl)
-        self.assertEqual(variant_patches("st20-spl"), spl)
+        self.assertFalse((PKG / "configs/st20-spl.config").exists())
         self.assertEqual(variant_patches("wla-uboot"), uboot)
         for p in uboot + spl:
             self.assertTrue((ROOT / p.removeprefix("/repo/")).is_file(), p)
@@ -100,13 +100,9 @@ class BootloaderPackageTests(unittest.TestCase):
             self.assertEqual(c["CONFIG_DEFAULT_DEVICE_TREE"], '"am335x-soundtap-wla"', v)
             self.assertEqual(c["CONFIG_SPL_LEGACY_IMAGE_FORMAT"], "y", v)
             self.assertIn("CONFIG_GCC_VERSION", c, v)
-        spl, uboot, wla_spl = (config(v) for v in VARIANTS)
-        # build-wla-product-spl.sh's own ST20 checks: the same U-Boot offset as the others.
-        for key, value in (("SPL_USB_ETHER", "y"), ("SPL_NAND_SUPPORT", "y"),
-                           ("SYS_NAND_U_BOOT_OFFS", "0x80000"), ("NET_RETRY_COUNT", "1")):
-            self.assertEqual(spl[f"CONFIG_{key}"], value, key)
-        self.assertEqual(spl["CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND"], wla_spl["CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND"])
+        uboot, wla_spl = (config(v) for v in VARIANTS)
         self.assertEqual(wla_spl["CONFIG_SYS_NAND_U_BOOT_OFFS"], "0x80000")
+        self.assertEqual(wla_spl["CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND"], "0x180000")
         self.assertEqual(wla_spl.get("CONFIG_SPL_USB_ETHER", "n"), "n")  # absent: its dependencies are off
         self.assertEqual(wla_spl["CONFIG_SPL_SIZE_LIMIT"], "0x7420")
         self.assertEqual(uboot["CONFIG_LOCALVERSION_AUTO"], "n")
@@ -126,10 +122,10 @@ class BootloaderPackageTests(unittest.TestCase):
     def test_profiles_ship_their_images(self) -> None:
         """The defconfig enables every variant and post-image.sh ships each image."""
         lines = (ROOT / "os/configs/soundtap_defconfig").read_text().splitlines()
-        for name in ("", "_ST20", "_WLA"):
+        for name in ("", "_WLA"):
             self.assertIn(f"BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS{name}=y", lines)
         post_image = (ROOT / "os/board/image/post-image.sh").read_text()
-        for f in ("st20-spl/MLO", "wla-spl/MLO", "wla-uboot/u-boot.img"):
+        for f in ("wla-spl/MLO", "wla-uboot/u-boot.img"):
             self.assertIn(f, post_image, f)
         self.assertIn('source "$BR2_EXTERNAL_SOUNDTAP_PATH/package/soundtap-bootloaders/Config.in"',
                       (ROOT / "os/package/Config.in").read_text())

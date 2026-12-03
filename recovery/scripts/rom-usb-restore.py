@@ -115,8 +115,6 @@ STU_SIZE_OFF = 0x98
 MLO_MIN_SIZE = 0x20C
 TOC_FIRST_WORD = 0x40
 SRAM_LOAD = 0x402F0400
-ARM_INSN_SIZE = 4
-ARM_BRANCH = 0xEA
 UIMAGE_MAGIC = 0x27051956
 UIMAGE_HEADER_SIZE = 64
 SUMS_FIELDS = 2
@@ -130,30 +128,29 @@ class Model:
     name: str
     variant: str
     title: str
-    spl: str            # which SPL the release gives this model: "binky" (sm2) or "spotty"
-    rom_stage: str      # "build": the RAM SPL of the U-Boot build; "release": the release SPL
+    spl: str            # which SPL module the release gives this model (the same bytes on every one)
     entry: str          # how this board's ROM gets to USB
 
 
 MODELS = {
-    "st10": Model("st10", "rhino", "SoundTouch 10", "binky", "build",
+    "st10": Model("st10", "rhino", "SoundTouch 10", "binky",
                   "Its ROM tries USB before NAND (SYSBOOT 01011b, measured 2026-09-19): connect "
                   "the micro-B port to this host with a plain cable, no OTG adapter, and power "
                   "the speaker on (docs/hardware/st10/usb-recovery-and-rom.md)."),
-    "wla": Model("wla", "binky", "SoundTouch Wireless Link Adapter", "binky", "build",
+    "wla": Model("wla", "binky", "SoundTouch Wireless Link Adapter", "binky",
                  "Its ROM tries USB before NAND (SYSBOOT 01011b): connect its USB port to this "
                  "host and power it on."),
-    "st20": Model("st20", "spotty", "SoundTouch 20", "spotty", "release",
+    "st20": Model("st20", "spotty", "SoundTouch 20", "spotty",
                   "Its ROM boots NAND before USB (SYSBOOT 10010b). Open the speaker, hold R/B# "
                   "(ICT pad 9 behind the NAND, through a meter on its 2000 uA range) low at "
                   "power-on for about 3 s (docs/hardware/st20/rom-usb-recovery.md)."),
-    "st300": Model("st300", "ginger", "SoundTouch 300", "binky", "build",
+    "st300": Model("st300", "ginger", "SoundTouch 300", "binky",
                    "Its ROM tries USB before NAND (SYSBOOT 01011b; seen as AM335x on 2026-11-16): "
                    "connect the micro-USB port to this host with a plain cable and power the bar "
                    "on. A full restore has not run on an ST300: make that bar's NAND backup first. "
                    "Disconnect micro-USB for normal reboots, or the bar stays in ROM USB boot."),
 }
-IMAGE_PATHS = {"binky": "wla-spl/MLO", "spotty": "st20-spl/MLO", "uboot": "wla-uboot/u-boot.img"}
+IMAGE_PATHS = {"binky": "wla-spl/MLO", "spotty": "wla-spl/MLO", "uboot": "wla-uboot/u-boot.img"}
 
 
 class RefusedError(Exception):
@@ -287,15 +284,6 @@ def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
     if spl.endswith(b"\xff" * STU_OVERLAP):
         spl = spl[:-STU_OVERLAP]
     return spl, modules[uboot_name], {"stu": str(path), "spl": spl_name, "uboot": uboot_name}
-
-
-def rom_stage_spl(mlo: bytes) -> bytes:
-    """Return the raw SPL the ROM takes over USB: the MLO without its 0x200 + 8 header bytes."""
-    raw = mlo[0x208:]
-    if len(raw) < ARM_INSN_SIZE or raw[3] != ARM_BRANCH:
-        msg = "the release SPL does not start with raw ARM vectors after its headers"
-        raise RefusedError(msg)
-    return raw
 
 
 # --- the board's own backup ---------------------------------------------------------------
@@ -576,8 +564,7 @@ def describe(model: Model, source: dict, mlo: bytes | None, uboot: bytes | None,
     """Return the plan as the dict --json prints and print_plan reads."""
     out = {"model": model.name, "variant": model.variant, "source": source,
            "rom_entry": model.entry,
-           "rom_stage": "release SPL, raw" if model.rom_stage == "release"
-           else "RAM SPL of the session's U-Boot build", "sessions": []}
+           "rom_stage": "RAM SPL of the session's U-Boot build", "sessions": []}
     if mlo is not None:
         out["spl"] = {"bytes": len(mlo), "sha256": sha256(mlo)}
     if uboot is not None:
@@ -659,7 +646,7 @@ def run(cmd: list[str], env: Mapping[str, str] | None = None) -> None:
     subprocess.run(cmd, check=True, env=env)
 
 
-def build_session(session: Session, model: Model, mlo: bytes | None, work: Path) -> dict:
+def build_session(session: Session, work: Path) -> dict:
     """Build a session's blob, RAM U-Boot and ROM-stage SPL in work; return their hashes."""
     script, blob = script_and_blob(session)
     sdir = work / f"session-{session.index}"
@@ -669,7 +656,7 @@ def build_session(session: Session, model: Model, mlo: bytes | None, work: Path)
     out = sdir / "uboot"
     env = {**os.environ, "WLA_UBOOT_OUT": str(out), "WLA_UBOOT_NAND_SCRIPT": uboot_knob(blob)}
     run(["sh", str(UBOOT_BUILDER)], env=env)
-    spl = rom_stage_spl(mlo) if model.rom_stage == "release" else (out / "MLO").read_bytes()
+    spl = (out / "MLO").read_bytes()
     (sdir / "load/MLO").write_bytes(spl)
     shutil.copyfile(out / "u-boot.img", sdir / "load/u-boot.img")
     return {"dir": sdir, "mlo": sha256(spl), "uboot": sha256((out / "u-boot.img").read_bytes()),
@@ -705,7 +692,7 @@ def confirm(session: dict, model: Model) -> None:
         raise RefusedError(msg)
 
 
-def execute(args: argparse.Namespace, model: Model, mlo: bytes | None, sessions: list[Session], info: dict) -> None:
+def execute(args: argparse.Namespace, model: Model, sessions: list[Session], info: dict) -> None:
     """Build, check, confirm and run every session over ROM USB, one after the other."""
     work = Path(args.work).resolve() if args.work else Path(tempfile.mkdtemp(prefix="rom-usb-restore-"))
     work.mkdir(parents=True, exist_ok=True)
@@ -714,7 +701,7 @@ def execute(args: argparse.Namespace, model: Model, mlo: bytes | None, sessions:
     else:
         run(["make", "-C", str(LOADER_DIR), "all"])
     for session, described in zip(sessions, info["sessions"], strict=False):
-        built = build_session(session, model, mlo, work)
+        built = build_session(session, work)
         # The same command with --check reads every input and stops before libusb.
         run(loader_command(args, built, check=True))
         confirm(described, model)
@@ -794,7 +781,7 @@ def checked_labels(args: argparse.Namespace) -> list[str]:
 
 def release_images(args: argparse.Namespace, model: Model) -> tuple[bytes | None, bytes | None, dict]:
     """Return the release's SPL and U-Boot, checked, when this run needs them, and their source."""
-    if args.backup_only and model.rom_stage != "release":
+    if args.backup_only:
         return None, None, {}
     if args.images:
         mlo, uboot, source = images_from_dir(args.images, model)
@@ -805,8 +792,6 @@ def release_images(args: argparse.Namespace, model: Model) -> tuple[bytes | None
         raise RefusedError(msg)
     check_mlo(mlo, source["spl"])
     check_uboot(uboot, source["uboot"])
-    if model.rom_stage == "release":
-        rom_stage_spl(mlo)
     return mlo, uboot, source
 
 
@@ -824,7 +809,7 @@ def restore(args: argparse.Namespace, model: Model) -> None:
     print_plan(info, dry=args.dry_run)
     if args.dry_run:
         return
-    execute(args, model, mlo, sessions, info)
+    execute(args, model, sessions, info)
 
 
 def main(argv: list[str] | None = None) -> int:

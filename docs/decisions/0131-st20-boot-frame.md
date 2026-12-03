@@ -11,8 +11,8 @@ only by Linux. Without VDD3 the panel shows a faint, washed-out image.
 
 ## Decision
 
-SoundTap's U-Boot ([ADR 0009](0009-mainline-linux-own-bootloaders.md)), on the ST20 only (SYSBOOT
-10010b), from `board_init`:
+SoundTap's U-Boot ([ADR 0009](0009-mainline-linux-own-bootloaders.md)), on the ST20 only (the SCM chip
+package in `EFUSE_SMA`), from `board_init`:
 
 1. switches VDD3 on: one polled I2C2 write of the value Linux leaves in the TPS65910 (register
    0x27, 0x05);
@@ -49,24 +49,22 @@ kernel and rootfs, seconds rather than one).
 ## Consequences
 
 - A picture as soon as U-Boot runs instead of after the userspace boot. On the ST20 that is
-  about 3.5-4 s after power-on, estimated from the code, not yet measured: before U-Boot the SPL
-  asks the micro-B port for a USB host first (3 s for the RNDIS connect timeout with nothing
-  plugged in, about 11 s with a host that does not answer BOOTP) and only then loads U-Boot from
-  NAND. In U-Boot the frame is already the first thing `board_init` does, right after relocation
-  and before NAND, the environment and autoboot.
+  about 1.5-2 s after power-on, estimated from the code, not yet measured. The frame is the first
+  thing `board_init` does, right after relocation and before NAND, the environment and autoboot.
+  Up to 0.1.0-alpha.12 the ST20 had an SPL of its own that first asked the micro-B port for a USB
+  host (3 s for the RNDIS connect timeout with nothing plugged in); the one SPL every model now
+  shares has no such ask.
 
-  | Before the frame (micro-B port empty) | Before | Now |
+  | Before the frame (micro-B port empty) | ST20 SPL with the USB ask | One SPL |
   | --- | --- | --- |
-  | BCO restart: supply off for the stock loaders' 1 s, then on | 1 s, before the ask | 0 s: off in `s_init`, on after the ask, at least 1 s later |
-  | USB ask (RNDIS connect timeout) | 3 s | 3 s |
+  | BCO restart: supply off for the stock loaders' 1 s, then on | 0 s: overlapped by the ask | 1 s, in `s_init` |
+  | USB ask (RNDIS connect timeout) | 3 s | none |
   | ROM, SPL, DDR, NAND read of U-Boot, relocation | about 0.5-1 s | about 0.5-1 s |
-  | Power-on to frame | about 4.5-5 s | about 3.5-4 s |
+  | Power-on to frame | about 3.5-4 s | about 1.5-2 s |
 
-  The BCO's supply is now off for the length of the ask (3 s with nothing plugged in) instead
-  of exactly 1 s, and never less than 1 s (`spl_bco_on` waits out the rest when the ask returns
-  sooner); it is back on before the SPL reads NAND or starts an image from USB. An SPL built
-  without the USB ask still waits the second out in `s_init`. An earlier picture still needs the
-  frame in the SPL; any SPL change rewrites `mtd0`-`mtd3`.
+  The BCO's supply is off for exactly 1 s, as with the stock loaders, and back on before the SPL
+  reads NAND. An earlier picture still needs the frame in the SPL; any SPL change rewrites
+  `mtd0`-`mtd3`.
 - The frame is static: the bar starts to fill once soundtapd takes over, from the same pixels.
 - The boot frame is the evidence for soundtapd's line timing: U-Boot changes chip enable and D/C
   with nothing but a register write between them and the bytes, and the panel shows the frame.

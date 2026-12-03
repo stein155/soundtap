@@ -212,10 +212,9 @@ class MainlineStuTest(unittest.TestCase):
         """--tri-model passes the eight payloads, in chain order, to the assembler."""
         with tempfile.TemporaryDirectory() as tmp_name:
             tmp = Path(tmp_name)
-            files = {name: tmp / name for name in ("installer", "rootfs", "MLO", "SPL20", "u-boot")}
+            files = {name: tmp / name for name in ("installer", "rootfs", "MLO", "u-boot")}
             files["installer"].write_bytes(b"\x7fELF" + b"\0" * build.INSTALLER_MIN_BYTES)
             files["MLO"].write_bytes(valid_mlo(b"\x0f\x00\x00\xeaSPL"))
-            files["SPL20"].write_bytes(valid_mlo(b"\x0f\x00\x00\xeaSPL"))
             files["u-boot"].write_bytes(valid_uboot())
             kernels = {}
             for model in ("st10", "st20"):
@@ -230,7 +229,7 @@ class MainlineStuTest(unittest.TestCase):
 
             args = ["build-stu.py", "--tri-model", "--installer", str(files["installer"]),
                     "--rhino-kernel", str(kernels["st10"]), "--binky-kernel", str(kernels["st10"]),
-                    "--spotty-kernel", str(kernels["st20"]), "--spotty-mlo", str(files["SPL20"]),
+                    "--spotty-kernel", str(kernels["st20"]),
                     "--rhino-rootfs", str(files["rootfs"]), "--mlo", str(files["MLO"]),
                     "--u-boot", str(files["u-boot"]), "--out", str(tmp / "Update.stu")]
             with mock.patch("sys.argv", args), mock.patch.object(build, "validate_ubi"), \
@@ -239,6 +238,7 @@ class MainlineStuTest(unittest.TestCase):
                 build.main()
             self.assertEqual(list(captured), build.SOUNDTAP_TRI_MODULES)
             self.assertEqual(captured["soundtap-rootfs"], b"ubi")
+            self.assertEqual(captured["soundtap-spl.spotty"], captured["soundtap-spl.binky"])
 
 
 if __name__ == "__main__":

@@ -458,8 +458,8 @@ enumeration on an ST10.
 
 Its ROM boots NAND first; the busy pad held low at power-on sends it to USB
 ([ST20 ROM-USB recovery](st20/rom-usb-recovery.md#forcing-the-rom-to-usb0)). The ROM gets the
-release's own ST20 SPL, which asks USB first and takes the tool's RAM U-Boot. Unproven: that
-SPL served by this loader, and the writes.
+RAM SPL of the tool's U-Boot build, as on the other models, which takes the tool's RAM U-Boot.
+Unproven: that SPL on the ST20 served by this loader, and the writes.
 
 #### Wireless Link adapter
 

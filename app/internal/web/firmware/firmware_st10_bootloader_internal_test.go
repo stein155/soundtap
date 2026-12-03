@@ -124,7 +124,7 @@ func TestST20ReplacesItsBootChainThroughTheAPI(t *testing.T) {
 
 	for _, mtd := range []string{"/dev/mtd0", "/dev/mtd1", "/dev/mtd2", "/dev/mtd3"} {
 		if !bytes.Equal(nand.writes[mtd], mlo.Bytes()) {
-			t.Errorf("%s does not hold the ST20 SPL", mtd)
+			t.Errorf("%s does not hold the SPL from the ST20's module", mtd)
 		}
 	}
 

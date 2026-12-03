@@ -230,7 +230,7 @@ flowchart TB
     r1[ROM<br/>USB RAM boot: development restore] --> s1[SoundTap SPL] --> u1[SoundTap U-Boot<br/>bootcmd picks the slot] --> k1[SoundTap kernel]
   end
   subgraph ST20b[ST20]
-    r3[ROM<br/>USB via busy pad: development restore] --> s3[SoundTap SPL<br/>USB first, then NAND] --> u3[SoundTap U-Boot<br/>bootcmd + bootcount] --> k3[SoundTap kernel]
+    r3[ROM<br/>USB via busy pad: development restore] --> s3[SoundTap SPL<br/>the same SPL, BCO restart] --> u3[SoundTap U-Boot<br/>bootcmd + bootcount] --> k3[SoundTap kernel]
     u3 -. bootcount exceeds bootlimit .-> o3[other slot]
   end
   u1 -. physical button chord .-> USB[USB stick: Update.stu, no signature<br/>SoundTap rootfs, or Bose's file back to stock]
@@ -274,7 +274,7 @@ a byte there would stop autoboot at a prompt until that watchdog fires. Every in
 `bootdelay=-2` into the environment on every model, and the way back to Bose puts Bose's 1 back
 ([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md)).
 
-On the ST20 SoundTap's U-Boot also switches on the OLED's VDD3 supply and paints soundtapd's first boot frame, the empty bar outline soundtapd then fills, so the panel shows a picture as soon as U-Boot runs, a few seconds after power-on (after the SPL's USB ask, which the BCO restart's second overlaps); the device tree keeps the panel's GPIO2 lines out of ti-sysc's reset so it stays lit through the kernel, and soundtapd takes the lit panel over without resetting it ([ADR 0131](../decisions/0131-st20-boot-frame.md)).
+On the ST20 SoundTap's U-Boot also switches on the OLED's VDD3 supply and paints soundtapd's first boot frame, the empty bar outline soundtapd then fills, so the panel shows a picture as soon as U-Boot runs, about 2 s after power-on (after the SPL's 1 s BCO restart); the device tree keeps the panel's GPIO2 lines out of ti-sysc's reset so it stays lit through the kernel, and soundtapd takes the lit panel over without resetting it ([ADR 0131](../decisions/0131-st20-boot-frame.md)).
 
 Details: [ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md),
 [`st20/rom-usb-recovery.md`](../hardware/st20/rom-usb-recovery.md).

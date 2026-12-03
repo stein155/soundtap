@@ -31,17 +31,17 @@ The speaker has to be open. FFC J607, which goes to the PA board, must be connec
 
 ## Repairing the boot chain from the repo
 
-`recovery/scripts/rom-usb-restore.py --model st20` writes the release's ST20 SPL into all four
+`recovery/scripts/rom-usb-restore.py --model st20` writes the release's SPL (the one SPL of every model) into all four
 SPL copies and the shared U-Boot into both halves of `NAND.U-Boot`, in the installer's order
 (spare first, first copy last), and can put back partitions from this board's own
 `nand-backup-ssh.sh` backup. Hold the pad as above when the tool says to power on. The ROM
-gets the release's own ST20 SPL (`st20-spl/MLO` without its headers), which asks USB first and
-takes the RAM U-Boot the tool builds for that run. Start with `--dry-run`: it prints every
+gets the RAM SPL of the U-Boot build the tool makes for that run, as on the other models; it
+picks the ST20's DDR settings by chip package and asks USB for that RAM U-Boot. Start with `--dry-run`: it prints every
 erase and write with its flash range and touches nothing. The full description is in
 [Developer recovery tools](../install-records.md#developer-recovery-tools).
 
-Unproven on the ST20: this loader (`recovery/loader`) serving the ST20 SPL from the
-ROM, and the script writing NAND. The 2026-09-27 rescue below used dnsmasq instead, and relied
+Unproven on the ST20: this loader (`recovery/loader`) serving the RAM SPL to the
+ST20's ROM, and the script writing NAND. The 2026-09-27 rescue below used dnsmasq instead, and relied
 on stock copies the current chain no longer has.
 
 ## The 2026-09-27 rescue chain (history)

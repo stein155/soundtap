@@ -1,19 +1,19 @@
 diff --git a/arch/arm/mach-omap2/am33xx/board.c b/arch/arm/mach-omap2/am33xx/board.c
-index 17ef413f..af6c8b78 100644
+index 7d3ef42d..5a8303d0 100644
 --- a/arch/arm/mach-omap2/am33xx/board.c
 +++ b/arch/arm/mach-omap2/am33xx/board.c
-@@ -455,6 +455,124 @@ am43xx_wait:
+@@ -455,6 +455,107 @@ am43xx_wait:
  
  static void watchdog_disable(void);
  
 +/*
-+ * SYSBOOT as the pins latched it. The ST20's ROM boots NAND before USB (0x12); the ST10 and
-+ * WLA ROMs try USB first (0x0b). The only thing it is used for besides the boot order is
-+ * the BCO, which is on the ST20 alone.
++ * The chip package from EFUSE_SMA bits 17:16, as Bose's SPL tells the modules apart: ZCE (2) is
++ * the SM2 module of the ST10, WLA and ST300, anything else the SCM module of the ST20. Only the
++ * SCM has the BCO.
 + */
-+int spl_board_is_st20(void)
++static int spl_board_is_scm(void)
 +{
-+	return (readl(0x44e10040) & 0x1f) == 0x12;	/* CONTROL_STATUS SYSBOOT[4:0] */
++	return (readl(0x44e107fc) & 0x30000) != 0x20000;
 +}
 +
 +/*
@@ -71,28 +71,11 @@ index 17ef413f..af6c8b78 100644
 +	clrbits_le32((void *)0x44e07134, 1 << 14);	/* GPIO0 OE: output */
 +}
 +
-+#if defined(CONFIG_SPL_USB_ETHER)
-+/*
-+ * The ST20's SPL asks the micro-B port for a USB host (3 s with nothing plugged in) before
-+ * it reads U-Boot, so board_init_r switches the BCO back on after that ask, once at least
-+ * 1 s has passed since @since, a get_timer(0) taken after s_init switched it off. The
-+ * second runs alongside the ask instead of before it (ADR 0131).
-+ */
-+void spl_bco_on(ulong since)
-+{
-+	while (get_timer(since) < 1000)
-+		;
-+	writel(1 << 14, 0x44e07190);		/* GPIO0 CLEARDATAOUT: BCO on */
-+}
-+#endif
-+
 +static void spl_bco_restart(void)
 +{
 +	spl_bco_off();
-+#if !defined(CONFIG_SPL_USB_ETHER)
 +	mdelay(1000);
 +	writel(1 << 14, 0x44e07190);		/* GPIO0 CLEARDATAOUT: BCO on */
-+#endif
 +}
 +
 +static void spl_wdt_write(u32 reg, u32 val)
@@ -127,7 +110,7 @@ index 17ef413f..af6c8b78 100644
  void s_init(void)
  {
  	u32 temp, timeout;
-@@ -462,8 +580,11 @@ void s_init(void)
+@@ -462,8 +563,11 @@ void s_init(void)
  #if defined(CONFIG_XPL_BUILD) && defined(CONFIG_SPL_RTC_DDR_SUPPORT)
  	rtc_only();
  #endif
@@ -135,12 +118,12 @@ index 17ef413f..af6c8b78 100644
 +	spl_watchdog_start();
 +	spl_clocks();
  	timer_init();
-+	if (spl_board_is_st20())
++	if (spl_board_is_scm())
 +		spl_bco_restart();
  	/* WLA USB boot has no UART console; its mux setup hangs here. */
  	setup_clocks_for_console();
  	/* pre-reloc dpll_ddr_regs pointer is invalid; use fixed AM335x registers. */
-@@ -513,7 +634,7 @@ void early_system_init(void)
+@@ -516,7 +620,7 @@ void early_system_init(void)
  #ifdef CONFIG_NOR_BOOT
  	enable_norboot_pin_mux();
  #endif
@@ -149,92 +132,3 @@ index 17ef413f..af6c8b78 100644
  	/* ROM USB boot already provides clocks; generic retune hangs on WLA. */
  	/* no UART transport exists on WLA micro-USB. */
  #ifdef CONFIG_XPL_BUILD
-diff --git a/common/spl/spl.c b/common/spl/spl.c
-index 26351b17..dd101da6 100644
---- a/common/spl/spl.c
-+++ b/common/spl/spl.c
-@@ -57,6 +57,9 @@ DECLARE_BINMAN_MAGIC_SYM;
- 
- u32 *boot_params_ptr = NULL;
- 
-+int spl_board_is_st20(void);
-+void spl_bco_on(ulong since);
-+
- #if CONFIG_IS_ENABLED(BINMAN_UBOOT_SYMBOLS)
- /* See spl.h for information about this */
- #if defined(CONFIG_SPL_BUILD)
-@@ -767,7 +770,7 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
-  * the loader rather than through the boot-device list. The product SPL built from
-  * this same stack has no USB at all and takes the ordinary path.
-  */
--#if defined(CONFIG_AM33XX) && defined(CONFIG_SPL_USB_ETHER)
-+#if defined(CONFIG_AM33XX) && defined(CONFIG_SPL_USB_ETHER) && !defined(CONFIG_SPL_NAND_SUPPORT)
- 	{
- 		struct spl_boot_device bootdev = { .boot_device = BOOT_DEVICE_USBETH };
- 
-@@ -775,15 +778,33 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
- 	}
- #elif defined(CONFIG_AM33XX)
- 	/*
--	 * name the device outright rather than trust spl_boot_device(). This
--	 * stack never calls early_system_init() in the SPL -- board_init_f is sdram_init
--	 * and get_ram_size and nothing else -- so gd->arch.omap_boot_device is still zero
--	 * here, and boot_from_devices went looking for a loader that does not exist and
--	 * gave up in three seconds. The product SPL reads U-Boot out of NAND.
-+	 * ST20: its ROM boots NAND before USB, so this SPL asks the micro-B port first, the way
-+	 * the ST10 and WLA ROMs do on their own, and reads U-Boot out of NAND only when nobody
-+	 * there answered. Those two need no second ask.
- 	 */
--	spl_boot_list[0] = BOOT_DEVICE_NAND;
--	ret = boot_from_devices(&spl_image, spl_boot_list,
--				ARRAY_SIZE(spl_boot_list));
-+	ret = -ENODEV;
-+#if defined(CONFIG_SPL_USB_ETHER)
-+	if (spl_board_is_st20()) {
-+		struct spl_boot_device bootdev = { .boot_device = BOOT_DEVICE_USBETH };
-+		/* s_init switched the BCO off; its second runs alongside the ask. */
-+		ulong bco_off = get_timer(0);
-+
-+		ret = spl_net_load_image_usb(&spl_image, &bootdev);
-+		spl_bco_on(bco_off);
-+	}
-+#endif
-+	if (ret) {
-+		/*
-+		 * name the device outright rather than trust spl_boot_device(). This
-+		 * stack never calls early_system_init() in the SPL -- board_init_f is sdram_init
-+		 * and get_ram_size and nothing else -- so gd->arch.omap_boot_device is still
-+		 * zero here, and boot_from_devices went looking for a loader that does not exist
-+		 * and gave up in three seconds. The product SPL reads U-Boot out of NAND.
-+		 */
-+		spl_boot_list[0] = BOOT_DEVICE_NAND;
-+		ret = boot_from_devices(&spl_image, spl_boot_list,
-+					ARRAY_SIZE(spl_boot_list));
-+	}
- #else
- 	ret = boot_from_devices(&spl_image, spl_boot_list,
- 				ARRAY_SIZE(spl_boot_list));
-diff --git a/common/spl/spl_net.c b/common/spl/spl_net.c
-index 07fda2b5..364f33bb 100644
---- a/common/spl/spl_net.c
-+++ b/common/spl/spl_net.c
-@@ -73,6 +73,19 @@ int spl_net_load_image_usb(struct spl_image_info *spl_image,
- {
- 	bootdev->boot_device_name = "usb_ether";
- #if CONFIG_IS_ENABLED(DM_USB_GADGET)
-+#ifdef CONFIG_SPL_NAND_SUPPORT
-+	/*
-+	 * ST20 microbsel (gpio3_7 on the EMU0 pad) high routes the micro-B port to the SCM,
-+	 * as the Linux hog does. Stock U-Boot leaves it elsewhere, and a gadget started
-+	 * behind it never reaches the host. Data before direction, so it never pulses low.
-+	 */
-+	writel(0x2, (void *)0x44e000b4);		/* CM_PER_GPIO3_CLKCTRL enable */
-+	while (readl((void *)0x44e000b4) & (3 << 16))
-+		;
-+	writel(0x17, (void *)0x44e109e4);		/* conf_emu0: mode 7, pull-up */
-+	writel(1 << 7, (void *)0x481ae194);		/* GPIO3 SETDATAOUT */
-+	clrbits_le32((void *)0x481ae134, 1 << 7);	/* GPIO3 OE: output */
-+#endif
- 	/* ROM owns the first USB session; power-cycle PHY before gadget takeover. */
- 	writel(0x3, (void *)(CTRL_DEVICE_BASE + 0x620));
- 	mdelay(50);

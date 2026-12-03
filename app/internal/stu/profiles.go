@@ -68,7 +68,8 @@ var (
 	// ExpectedSoundTapTri is the universal chain, the only form a release has: our installer
 	// first, because stock executes module 0 by position, then the payloads under their own
 	// names, the kernel split per model and the sm2 bootloaders marked binky (the ST10 and the
-	// ST300 are the same sm2 module and take them too). It wears BOSE magic because that is the
+	// ST300 are the same sm2 module and take them too), and the same SPL bytes once more as
+	// soundtap-spl.spotty, the name older soundtapd takes for the ST20. It wears BOSE magic because that is the
 	// one thing stock authenticates -- measured 2026-09-18 -- and nothing inside it is Bose's.
 	// The suffix is how Bose's own installer picks a payload, and ours follows it:
 	// ModuleForModel decides what this speaker takes and what belongs to another one.

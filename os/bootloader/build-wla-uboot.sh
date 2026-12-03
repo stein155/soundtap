@@ -142,7 +142,7 @@ fi
 # accepted and the transfer died at block 2 with bulk-write timeouts.
 # Product U-Boot for the ST10, the WLA and the ST20. Only a blank or corrupt mtd5 runs this; a
 # good environment brings the slot recipes. The board code sets rt_v/rt_m from variant_raw
-# (WLA 2518-2618, ST10 3630) and SYSBOOT (ST20); see uboot-2026.07-scm-nand-wp.patch. Both slots
+# (WLA 2518-2618, ST10 3630) and the chip package (ST20); see uboot-2026.07-scm-nand-wp.patch. Both slots
 # are tried with our kernel, and it ends in reset rather than a prompt.
 # shellcheck disable=SC2016 # a U-Boot command line: U-Boot expands it, not this shell
 [ "${WLA_UBOOT_NAND_BOOT:-}" = 1 ] && BOOTCOMMAND='if ubi part NAND.File-System-Pong 2048; then if ubifsmount ubi0:rootfs; then if ubifsload 0x83000000 /boot/${rt_v}_${rt_m}.dtb; then mw.l 0x82000000 0 1; ubifsload 0x82000000 /boot/uImage-${rt_v}; if itest.l *0x82000000 == 0x56190527; then setenv bootargs console=ttyGS0,115200n8 root=ubi0:rootfs ro rootfstype=ubifs ubi.mtd=9,2048 rootwait init=/init mem=128M cma=8M panic=10 omap_wdt.early_enable=1 variant=${rt_v} module_type=${rt_m} country=GB region=GB soundtap.nandroot=1 ubi.mtd=NAND.Persistent-Storage,2048; bootm 0x82000000 - 0x83000000; fi; fi; fi; fi; if ubi part NAND.File-System-Ping 2048; then if ubifsmount ubi0:rootfs; then if ubifsload 0x83000000 /boot/${rt_v}_${rt_m}.dtb; then mw.l 0x82000000 0 1; ubifsload 0x82000000 /boot/uImage-${rt_v}; if itest.l *0x82000000 == 0x56190527; then setenv bootargs console=ttyGS0,115200n8 root=ubi0:rootfs ro rootfstype=ubifs ubi.mtd=8,2048 rootwait init=/init mem=128M cma=8M panic=10 omap_wdt.early_enable=1 variant=${rt_v} module_type=${rt_m} country=GB region=GB soundtap.nandroot=1 ubi.mtd=NAND.Persistent-Storage,2048; bootm 0x82000000 - 0x83000000; fi; fi; fi; fi; reset'
@@ -369,7 +369,7 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
   # Always, and for the same reason: their kernel is not CONFIG_CMDLINE_FORCE and expects
   # the bootloader to hand it a live variant_raw. Ours never sampled it.
   git apply /repo/os/bootloader/uboot/wla-uboot-variant-raw.patch
-  # ST20 SCM: NAND WP# on gpmc_wpn, muxed when SYSBOOT says ST20; also sets rt_v/rt_m for every model.
+  # ST20 SCM: NAND WP# on gpmc_wpn, muxed when the chip package says SCM (ST20); also sets rt_v/rt_m for every model.
   git apply /repo/os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch
   # ST10/WLA: Wi-Fi lamp on from U-Boot, like stock; skipped at runtime on the ST20.
   git apply /repo/os/bootloader/uboot/uboot-2026.07-early-lamp.patch

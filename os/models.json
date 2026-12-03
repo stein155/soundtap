@@ -187,7 +187,7 @@
     }
   },
   "boot_images": {
-    "spl": {"binky": "wla-spl/MLO", "spotty": "st20-spl/MLO"},
+    "spl": {"binky": "wla-spl/MLO", "spotty": "wla-spl/MLO"},
     "uboot": {"binky": "wla-uboot/u-boot.img"}
   }
 }

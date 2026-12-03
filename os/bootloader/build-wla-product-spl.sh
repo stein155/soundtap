@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# Build WLA product SPL: NAND loads U-Boot; lab USB/network transports stay absent.
+# Build the product SPL, one for every model as stock has: NAND loads U-Boot; lab USB/network
+# transports stay absent, so it fits the 0x7428 bytes every ROM has loaded stock's SPL from.
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -11,10 +12,6 @@ OUT=${WLA_PRODUCT_SPL_OUT:-${HERE}/build/out-product-wla-spl}
 ENTRY_RESET=${WLA_PRODUCT_SPL_ENTRY_RESET:-}
 NAND_MARKERS=${WLA_PRODUCT_SPL_NAND_MARKERS:-}
 USB_RECOVERY=${WLA_SPL_USB_RECOVERY:-}
-# ST20: the same SPL with USB gadget first, because the ROM there boots NAND before USB
-# while the ST10 and WLA ROMs ask USB on their own. Only the config differs: the WLA ROM
-# is proven to load an SPL of at most 0x7428 bytes, too small for the USB stack.
-ST20_SPL=${ST20_SPL:-}
 IMAGE=debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818
 VERSION=2026.07
 SOURCE_SHA256=78e8bfc382fe388f9b55aa1daf8c563522a037779b5d4c349d1415e381f1243e
@@ -65,8 +62,8 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   # rebuilds that net one layer lower, where replacing U-Boot cannot remove it: NAND
   # first, then a FAT USB stick. See docs/decisions/0009-mainline-linux-own-bootloaders.md.
   [ "'"${USB_RECOVERY}"'" = 1 ] && git apply /repo/os/bootloader/uboot/uboot-2026.07-spl-usb-recovery.patch
-  # Every model: module clocks the ROM may leave off, a 120 s WDT1 boot watchdog, and the
-  # USB-first step that only a USB-capable build on the ST20 takes.
+  # Every model: module clocks the ROM may leave off, a 120 s WDT1 boot watchdog, and on the
+  # SCM package (the ST20) the BCO restart.
   git apply /repo/os/bootloader/uboot/uboot-2026.07-spl-board.patch
   git apply /repo/os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch
   cp /repo/os/bootloader/uboot/uboot-am335x-soundtap-wla.dts arch/arm/dts/am335x-soundtap-wla.dts
@@ -112,20 +109,7 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   # Host only. ti-musb.c compiles its peripheral half behind DM_USB_GADGET, which the
   # EVM defconfig leaves on, and then the link fails on usb_del_gadget_udc because
   # USB_GADGET is off. The fallback reads a stick; it never needs to be a device.
-  # The USB-net config of the lab SPL (build-wla-uboot.sh) on top of the NAND one. One BOOTP
-  # retry keeps an unanswered port at about 11 s: 3 s connect, 8 s BOOTP.
-  [ "'"${ST20_SPL}"'" = 1 ] && ./scripts/config --file .config \
-    --enable USB --enable USB_GADGET --enable NET --enable USB_ETHER --enable USB_ETH_RNDIS \
-    --enable USB_MUSB_GADGET --enable USB_MUSB_TI --enable USB_MUSB_DSPS \
-    --enable SPL_USB_GADGET --enable SPL_USB_ETHER --enable SPL_NET --enable SPL_MUSB_NEW \
-    --enable SPL_DM_USB_GADGET --set-val NET_RETRY_COUNT 1 \
-    --set-val SPL_SIZE_LIMIT 0xfc00
   make olddefconfig < /dev/null
-  if [ "'"${ST20_SPL}"'" = 1 ]; then
-    for c in SPL_USB_ETHER=y SPL_NAND_SUPPORT=y SYS_NAND_U_BOOT_OFFS=0x80000 SYS_NAND_U_BOOT_OFFS_REDUND=0x180000 SPL_LEGACY_IMAGE_CRC_CHECK=y NET_RETRY_COUNT=1; do
-      grep -qx "CONFIG_$c" .config || { echo "ST20 SPL lost CONFIG_$c" >&2; exit 1; }
-    done
-  fi
   # AM335x board code declares dormant non-DM MMC platdata without an MMC guard.
   # MLO is the mkimage omapimage wrapper around spl/u-boot-spl.bin: TI configuration
   # header, then a GP header carrying size and load address. That is what the mask ROM
@@ -134,9 +118,6 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   KCFLAGS="-DCONFIG_SYS_MMC_MAX_BLK_COUNT=0 -DCONFIG_USB_MAX_CONTROLLER_COUNT=0" make -j${WLA_PRODUCT_SPL_JOBS:-2} spl/u-boot-spl.bin
   KCFLAGS="-DCONFIG_SYS_MMC_MAX_BLK_COUNT=0 -DCONFIG_USB_MAX_CONTROLLER_COUNT=0" make -j${WLA_PRODUCT_SPL_JOBS:-2} MLO
   cp MLO /out/MLO
-  # Stock U-Boot bootm-s this into SRAM, which runs the SPL once without writing NAND.
-  [ "'"${ST20_SPL}"'" = 1 ] && ./tools/mkimage -A arm -O linux -T kernel -C none -a 0x402f0400 \
-    -e 0x402f0400 -n "ST20 SPL SRAM test" -d spl/u-boot-spl.bin /out/uImage-spl-sram
   cp .config spl/u-boot-spl spl/u-boot-spl.bin spl/u-boot-spl.map /out/
   arm-linux-gnueabihf-size -A -d spl/u-boot-spl > /out/spl-size.txt
   arm-linux-gnueabihf-nm -n spl/u-boot-spl > /out/spl-symbols.txt
@@ -156,4 +137,4 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   } > /out/PROVENANCE
   sha256sum /out/MLO > /out/MLO.sha256
 '
-[ "${ENTRY_RESET}${NAND_MARKERS}${ST20_SPL}" != "" ] || python3 "${REPO}/os/support/check_wla_product_spl.py" "${OUT}"
+[ "${ENTRY_RESET}${NAND_MARKERS}" != "" ] || python3 "${REPO}/os/support/check_wla_product_spl.py" "${OUT}"

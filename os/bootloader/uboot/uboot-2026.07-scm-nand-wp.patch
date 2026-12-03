@@ -13,7 +13,7 @@ index bd1587c1..e89bc36a 100644
 +#include <vsprintf.h>
 +/*
 + * One U-Boot for every board in os/models.json. The ST20's SCM module is the one whose ROM
-+ * boots NAND before USB (SYSBOOT 10010b), and the SCM differs from the SM2 module the others
++ * boots NAND before USB (EFUSE_SMA: not ZCE), and the SCM differs from the SM2 module the others
 + * carry in two ways that matter here:
 + *
 + * - NAND WP# is wired to gpmc_wpn (stock spotty_scm.dtb muxes it in its NAND group). The
@@ -139,7 +139,7 @@ index bd1587c1..e89bc36a 100644
 +static int rt_board_setup(void)
 +{
 +	const char *raw = env_get("variant_raw");
-+	bool st20 = (readl(0x44e10040) & 0x1f) == 0x12;
++	bool st20 = (readl(0x44e107fc) & 0x30000) != 0x20000;	/* EFUSE_SMA: SCM */
 +	const struct rt_board *b;
 +
 +	if (st20)

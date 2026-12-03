@@ -28,10 +28,15 @@ Speakers run mainline Linux (6.12 line) with SoundTap's own device trees and dri
 `os/drivers/`). The bootloader is mainline U-Boot and its SPL, built by the project. Every model ends in the
 same shape: SoundTap's own SPL, U-Boot, kernel and rootfs, and no Bose boot code kept as a fallback.
 
-- One SPL source for all models. It enables the clocks and starts a 120 s watchdog on every model;
-  only on the ST20 (SYSBOOT 0x12) does it restart the BCO and try USB ether before NAND. It builds
-  twice: `wla-spl` (NAND only) and `st20-spl` (with USB ether), because the USB ether stack does
-  not fit the WLA ROM's limit.
+- One SPL (`wla-spl`) for all models, as stock has one: NAND only, at most 0x7428 bytes, the size
+  every SM2 ROM has taken. It enables the clocks, starts a 120 s watchdog and locks the MPU at
+  600 MHz on every model. It tells the two modules apart by the chip package in `EFUSE_SMA`
+  (bits 17:16): ZCE is the SM2 of the ST10, WLA and ST300, anything else the SCM of the ST20, as
+  Bose's SPL does; no SoundTap build had read these bits on a board before. Only on the SCM does it
+  restart the BCO. Until 0.1.0-alpha.12 the ST20 had an SPL of its own (`st20-spl`, 0xfc00) that
+  asked USB ether for U-Boot before NAND; only the ROM-USB tool and a bench DHCP server answered
+  that ask, and the ST20's owner-facing recovery is the USB stick
+  ([ADR 0130](0130-usb-stick-recovery.md)), so the ask went and the ST20 takes the same SPL.
 - One U-Boot (`wla-uboot`) for all models at `NAND.U-Boot`+0, with the redundant environment in
   NAND, `bootcmd` selecting the slot and the boot count falling back to the other one
   ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). The board code sets the model (`rt_v`,
@@ -145,8 +150,8 @@ never be flashed away. One development tool,
 - builds a RAM U-Boot per session bound to one blob (`WLA_UBOOT_NAND_SCRIPT=0xLENGTH:crc32`): its
   bootcmd fetches `soundtap-rom-usb`, refuses it unless length and crc32 match, and `source`s the
   script image at its front;
-- has the ROM load the RAM SPL of that build on the sm2 models (ST10, WLA, ST300) and the
-  release's own ST20 SPL on the ST20, whose DDR differs; both ask USB for U-Boot;
+- has the ROM load the RAM SPL of that build on every model; it sets up DDR as the NAND SPL does
+  and asks USB for U-Boot;
 - writes the boot chain in the installers' order, each range erased whole, then written one block
   at a time, every block read back and checked against its crc32, and all of them once more at the
   end; the environment is left alone unless `--erase-env` erases both copies;
@@ -192,8 +197,8 @@ cycle, and on the ST20 a busy-pad hold, per range); a generic RAM U-Boot that so
 
 - `os/bootloader/build-wla-product-spl.sh`, `os/bootloader/build-wla-uboot.sh`,
   `os/package/soundtap-bootloaders/build-variant.sh`: the SPL and U-Boot builds.
-- `os/bootloader/uboot/uboot-2026.07-spl-board.patch`: the shared SPL (watchdog, ST20 BCO restart
-  and USB first); `os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch`: the spare and its
+- `os/bootloader/uboot/uboot-2026.07-spl-board.patch`: the shared SPL (watchdog, chip-package
+  check, ST20 BCO restart); `os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch`: the spare and its
   CRC check.
 - `app/internal/install/bootloaders.go`: `SecondUBootOffset`, `maxUBootSize`, `bootSlots`,
   `stockBootSlots`, `withoutLostSPLs`, `install.WriteBootloaders`.

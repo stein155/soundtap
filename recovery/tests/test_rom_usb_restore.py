@@ -63,9 +63,9 @@ def make_uboot(size: int = 0x81234) -> bytes:
     return header(crc(header(0))) + data
 
 
-def write_images(root: Path, wla_mlo: bytes, st20_mlo: bytes, uboot: bytes, *, sums: bool = True) -> None:
+def write_images(root: Path, mlo: bytes, uboot: bytes, *, sums: bool = True) -> None:
     """Write a built images directory, with its SHA256SUMS unless sums is false."""
-    files = {"wla-spl/MLO": wla_mlo, "st20-spl/MLO": st20_mlo, "wla-uboot/u-boot.img": uboot}
+    files = {"wla-spl/MLO": mlo, "wla-uboot/u-boot.img": uboot}
     for rel, data in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_bytes(data)
@@ -312,8 +312,8 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.images = self.tmp / "images"
-        self.wla_mlo, self.st20_mlo, self.uboot = make_mlo(1), make_mlo(99, 0x6100), make_uboot()
-        write_images(self.images, self.wla_mlo, self.st20_mlo, self.uboot)
+        self.wla_mlo, self.uboot = make_mlo(1), make_uboot()
+        write_images(self.images, self.wla_mlo, self.uboot)
         # A docker that records it ran: a dry run must never start one.
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
@@ -332,10 +332,6 @@ class RomUsbRestoreTest(unittest.TestCase):
         r = self.tool(*args, "--json")
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
-
-    def spl_for(self, model: str) -> bytes:
-        """Return the release SPL the model takes."""
-        return self.st20_mlo if model == "st20" else self.wla_mlo
 
     def test_boot_chain_plan_per_model(self) -> None:
         """Each model's plan writes the spare U-Boot, the SPL copies, then the first U-Boot."""
@@ -364,14 +360,13 @@ class RomUsbRestoreTest(unittest.TestCase):
                 self.assertEqual(ops[-1][0], "verify")
                 self.assertEqual(ops[1], ("erase", "1-spare-uboot"))
                 self.assertEqual(ops[-2][1], "6-first-uboot")
-                spl = self.spl_for(model).ljust(BLOCK, b"\xff")
+                spl = self.wla_mlo.ljust(BLOCK, b"\xff")
                 for w in steps:
                     if w["op"] == "write" and "spl" in w["step"]:
                         self.assertEqual(w["crc32"], f"{crc(spl):08x}")
                 # Nothing at or past the redundant environment (NAND.U-Boot block 14).
                 self.assertTrue(all(s["end"] <= ENV_REDUNDANT_START for s in steps if "end" in s))
-                self.assertEqual(info["rom_stage"], "release SPL, raw" if model == "st20"
-                                 else "RAM SPL of the session's U-Boot build")
+                self.assertEqual(info["rom_stage"], "RAM SPL of the session's U-Boot build")
 
     def test_dry_run_prints_ranges_and_touches_nothing(self) -> None:
         """A dry run prints every range and starts no command."""
@@ -397,7 +392,7 @@ class RomUsbRestoreTest(unittest.TestCase):
         stu.write_bytes(make_stu([
             ("soundtap-installer", b"installer" * 10), ("soundtap-kernel.rhino", b"k" * 100),
             ("soundtap-rootfs", b"r" * 300), ("soundtap-spl.binky", spl(self.wla_mlo)),
-            ("soundtap-uboot.binky", self.uboot), ("soundtap-spl.spotty", spl(self.st20_mlo))]))
+            ("soundtap-uboot.binky", self.uboot), ("soundtap-spl.spotty", spl(self.wla_mlo))]))
         for model in MODELS:
             with self.subTest(model):
                 a = self.plan("--model", model, "--images", str(self.images))
@@ -418,16 +413,16 @@ class RomUsbRestoreTest(unittest.TestCase):
     def test_refusals(self) -> None:
         """Oversized, missing, unsummed or malformed images are refused before anything runs."""
         big = self.tmp / "big"
-        write_images(big, self.wla_mlo, self.st20_mlo, make_uboot(0xC0001))
+        write_images(big, self.wla_mlo, make_uboot(0xC0001))
         exact = self.tmp / "exact"
-        write_images(exact, self.wla_mlo, self.st20_mlo, make_uboot(0xC0000))
+        write_images(exact, self.wla_mlo, make_uboot(0xC0000))
         self.assertEqual(self.tool("--model", "wla", "--images", str(exact), "--dry-run").returncode, 0)
         r = self.tool("--model", "wla", "--images", str(big), "--dry-run")
         self.assertEqual(r.returncode, 1)
         self.assertIn("over the 0xc0000", r.stderr)
 
         missing = self.tmp / "missing"
-        write_images(missing, self.wla_mlo, self.st20_mlo, self.uboot)
+        write_images(missing, self.wla_mlo, self.uboot)
         (missing / "wla-uboot/u-boot.img").unlink()
         r = self.tool("--model", "st10", "--images", str(missing), "--dry-run")
         self.assertEqual(r.returncode, 1)
@@ -437,20 +432,20 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertIn("--images DIR or --stu FILE", r.stderr)
 
         nosums = self.tmp / "nosums"
-        write_images(nosums, self.wla_mlo, self.st20_mlo, self.uboot, sums=False)
+        write_images(nosums, self.wla_mlo, self.uboot, sums=False)
         self.assertIn("SHA256SUMS is missing",
                       self.tool("--model", "wla", "--images", str(nosums), "--dry-run").stderr)
-        (self.images / "st20-spl/MLO").write_bytes(make_mlo(5))
+        (self.images / "wla-spl/MLO").write_bytes(make_mlo(5))
         r = self.tool("--model", "st20", "--images", str(self.images), "--dry-run")
         self.assertIn("does not match", r.stderr)
 
         short = self.tmp / "short"
-        write_images(short, self.wla_mlo[:-1], self.st20_mlo, self.uboot)
+        write_images(short, self.wla_mlo[:-1], self.uboot)
         self.assertIn("declares 20488 bytes but holds 20487",
                       self.tool("--model", "wla", "--images", str(short), "--dry-run").stderr)
 
         badmlo = self.tmp / "badmlo"
-        write_images(badmlo, b"\0" * 0x300, self.st20_mlo, self.uboot)
+        write_images(badmlo, b"\0" * 0x300, self.uboot)
         self.assertIn("no TI configuration header",
                       self.tool("--model", "wla", "--images", str(badmlo), "--dry-run").stderr)
 
@@ -461,7 +456,7 @@ class RomUsbRestoreTest(unittest.TestCase):
 
     def board_for(self, model: str, bad: Iterable[int] = (), fail_write: int | None = None) -> tuple[Board, bytes]:
         """Run the model's boot-chain script on a fake board with an old chain; return it and the SPL."""
-        mlo = self.spl_for(model)
+        mlo = self.wla_mlo
         sessions = R.plan(R.Request(mlo=mlo, uboot=self.uboot))
         _script, blob = R.script_and_blob(sessions[0])
         # Whatever was there before: an old chain, and both environment copies.
@@ -615,10 +610,11 @@ class RomUsbRestoreTest(unittest.TestCase):
         r = self.tool("--model", "wla", "--backup-only", "--backup", str(backup),
                       "--partition", "mtd13", "--dry-run")
         self.assertIn("unknown partition mtd13", r.stderr)
-        # The ST20's ROM takes the release's SPL, so even a backup-only run needs the images.
+        # Every model's ROM takes the RAM SPL, so a backup-only ST20 run needs no images either:
+        # it gets as far as the WLA's, to the damaged backup.
         r = self.tool("--model", "st20", "--backup-only", "--backup", str(backup),
                       "--partition", "mtd0", "--dry-run")
-        self.assertIn("--images DIR or --stu FILE", r.stderr)
+        self.assertIn("does not match", r.stderr)
 
     def test_erase_env(self) -> None:
         """--erase-env erases both environment copies last."""

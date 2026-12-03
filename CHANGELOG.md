@@ -12,6 +12,11 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Changed
 
+- Every speaker now runs the same bootloader, as Bose's own firmware does: one SPL and one
+  U-Boot for the SoundTouch 10, 20 and 300 and the Wireless Link, which tell the models apart by
+  the chip package. The SoundTouch 20 no longer waits 3 s for a USB host at power-on, so its
+  boot picture comes about 2 s sooner. The update package still carries the SPL under the
+  SoundTouch 20's name for earlier releases' installers.
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
 - No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
   none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now

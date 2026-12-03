@@ -29,8 +29,8 @@ has nothing but the speaker and a stick.
 SoundTap's U-Boot (`wla-uboot`, shared by every model, the only build with USB storage and FAT) runs the
 recovery at `EVT_LAST_STAGE_INIT`:
 
-- **The gesture.** The model comes from the board (`rt_v`, from the SYSBOOT straps on the ST20 and
-  the manufacturing partition on the others), never from the environment, which may be torn. On
+- **The gesture.** The model comes from the board (`rt_v`, from the chip package in `EFUSE_SMA` on
+  the ST20 and the manufacturing partition on the others), never from the environment, which may be torn. On
   the ST10 and ST20 it scans the keypad as stock and soundtapd do and requires exactly
   VOLUME DOWN + PRESET 4; on the Wireless Link both buttons, a gesture the project chose for it.
   Why: to be confirmed by the maintainer (why both buttons on the Wireless Link).

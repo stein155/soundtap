@@ -30,7 +30,7 @@ class UniversalTarget(unittest.TestCase):
         """SOUNDTAP_BINKY_MLO, the name before alpha.13, still names the SPL when the new one is unset."""
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items() if not k.startswith("SOUNDTAP_")}
-            for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "BINKY_UBOOT", "SPOTTY_KERNEL", "SPOTTY_MLO"):
+            for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "BINKY_UBOOT", "SPOTTY_KERNEL"):
                 (Path(tmp) / name).write_text(name)
                 env[f"SOUNDTAP_{name}"] = str(Path(tmp) / name)
             env["SOUNDTAP_BINKY_MLO"] = "/nonexistent/old-mlo"
@@ -52,7 +52,7 @@ class UniversalTarget(unittest.TestCase):
             lines = seen.read_text().splitlines()
         self.assertEqual(lines[0], str(SCRIPT))
         for name, path in (("RHINO_KERNEL", "uImage-st10"), ("SPOTTY_KERNEL", "uImage-st20"),
-                           ("SPOTTY_MLO", "st20-spl/MLO"), ("BOOT_MLO", "wla-spl/MLO"),
+                           ("BOOT_MLO", "wla-spl/MLO"),
                            ("BOOT_UBOOT", "wla-uboot/u-boot.img")):
             self.assertIn(f"SOUNDTAP_{name}=/out/images/{path}", lines)
 
@@ -93,7 +93,7 @@ esac
             for stub in bin_.iterdir():
                 stub.chmod(0o755)
             inputs = {}
-            for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "SPOTTY_KERNEL", "SPOTTY_MLO",
+            for name in ("RHINO_KERNEL", "RHINO_ROOTFS", "SPOTTY_KERNEL",
                          "BOOT_MLO", "BOOT_UBOOT"):
                 inputs[f"SOUNDTAP_{name}"] = str(tmp / name)
                 (tmp / name).write_text(name)

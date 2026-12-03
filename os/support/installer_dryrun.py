@@ -190,7 +190,7 @@ def run(binary: Path, stream: bytes, flash: Path, gate: ModuleType, variant: str
 def check_spotty(flash: Path, log: str) -> list[str]:
     """Return what the ST20 install got wrong.
 
-    ST20: its own SPL in all four SPL copies and the shared U-Boot, written in the same order
+    ST20: the SPL from its own module (the same bytes as every model's) in all four SPL copies and the shared U-Boot, written in the same order
     as on the other models, and the candidate selected through bootcmd with the ST20's recipes.
     """
     entries, problems = written_env(flash, bootloaders=True)

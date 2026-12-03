@@ -81,5 +81,4 @@ BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 # SPL and U-Boot from the mainline source, patches and .config; see
 # os/package/soundtap-bootloaders.
 BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS=y
-BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_ST20=y
 BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_WLA=y

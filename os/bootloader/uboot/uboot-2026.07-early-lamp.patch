@@ -10,12 +10,12 @@ index 81624731..c828151d 100644
 + * Stock lights the Wi-Fi lamp from power-on; ours stayed dark until soundtapd, about 20 s
 + * later, so a booting speaker looked dead. Turn it on here, full white, as plain GPIO:
 + * Linux takes the pad back as timer4 PWM and soundtapd sets the real brightness.
-+ * ST10 and WLA put the lamp on xdma_event_intr0 (gpio0_19). On the ST20 (SYSBOOT 10010b)
++ * ST10 and WLA put the lamp on xdma_event_intr0 (gpio0_19). On the ST20 (the SCM package)
 + * that pad is the BCO's clkout1 and must not be touched.
 + */
 +static void soundtap_early_lamp(void)
 +{
-+	if ((readl(0x44e10040) & 0x1f) == 0x12)
++	if ((readl(0x44e107fc) & 0x30000) != 0x20000)	/* EFUSE_SMA: not ZCE, the SCM */
 +		return;
 +	writel(0x2, 0x44e00408);		/* CM_WKUP_GPIO0_CLKCTRL enable */
 +	while (readl(0x44e00408) & (3 << 16))

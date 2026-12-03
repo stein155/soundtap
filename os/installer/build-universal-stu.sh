@@ -9,8 +9,8 @@
 # (the ST300 takes the binky payloads). The script fails without the ST20 kernel.
 #
 # Kernel names select model where needed. Rootfs is shared. The WLA gets its SPL and U-Boot in
-# place of Bose's, and so do the ST10 and the ST300, the same sm2 module; the ST20 gets its own SPL
-# in all four SPL copies and its U-Boot twice in NAND.U-Boot (installer.c).
+# place of Bose's, and so do the ST10 and the ST300, the same sm2 module; the ST20 gets the same SPL
+# (from its own module, soundtap-spl.spotty) in all four SPL copies and its U-Boot twice in NAND.U-Boot (installer.c).
 #
 # Beside it, the preview package (ADR 0133): <name>-preview.stu, the same payloads with module 0
 # swapped for the installer built with SOUNDTAP_PREVIEW=1, the only one a Preview board installs
@@ -29,12 +29,10 @@ RHINO_ROOTFS=${SOUNDTAP_RHINO_ROOTFS:-${HERE}/build/out-nand/rootfs-nand.ubi}
 BINKY_KERNEL=${SOUNDTAP_BINKY_KERNEL:-${RHINO_KERNEL}}
 SPOTTY_KERNEL=${SOUNDTAP_SPOTTY_KERNEL:-${HERE}/build/out-nand-st20/uImage-st20}
 TARGET=soundtap-tri
-SPOTTY_OUT=${SOUNDTAP_SPOTTY_BOOT:-${HERE}/build}
-SPOTTY_MLO=${SOUNDTAP_SPOTTY_MLO:-${SPOTTY_OUT}/out-st20-spl/MLO}
 # SOUNDTAP_BINKY_MLO and SOUNDTAP_BINKY_UBOOT are the names before alpha.13 and still count.
 MLO=${SOUNDTAP_BOOT_MLO:-${SOUNDTAP_BINKY_MLO:-${HERE}/build/out-product-wla-spl/MLO}}
 UBOOT=${SOUNDTAP_BOOT_UBOOT:-${SOUNDTAP_BINKY_UBOOT:-${HERE}/build/out-uboot-wla/u-boot.img}}
-for input in "${SPOTTY_KERNEL}" "${SPOTTY_MLO}" "${RHINO_KERNEL}" "${RHINO_ROOTFS}" \
+for input in "${SPOTTY_KERNEL}" "${RHINO_KERNEL}" "${RHINO_ROOTFS}" \
 	"${BINKY_KERNEL}" "${MLO}" "${UBOOT}"; do
 	test -f "${input}" || { echo "missing ${TARGET} input: ${input}" >&2; exit 2; }
 done
@@ -55,7 +53,7 @@ package() {
 		--installer "$1" \
 		--rhino-kernel "${RHINO_KERNEL}" --rhino-rootfs "${RHINO_ROOTFS}" \
 		--binky-kernel "${BINKY_KERNEL}" \
-		--spotty-kernel "${SPOTTY_KERNEL}" --spotty-mlo "${SPOTTY_MLO}" \
+		--spotty-kernel "${SPOTTY_KERNEL}" \
 		--mlo "${MLO}" --u-boot "${UBOOT}" --out "$2"
 }
 package "${INSTALLER}" "${DIST}"

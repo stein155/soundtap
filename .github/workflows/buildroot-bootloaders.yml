@@ -4,7 +4,7 @@
 name: Buildroot bootloaders
 
 # The Buildroot package host-soundtap-bootloaders against os/bootloader, the reference:
-# for each of the three STU bootloader builds, the saved .config must be the one the mainline script
+# for each of the two STU bootloader builds, the saved .config must be the one the mainline script
 # produces, and build-variant.sh must give the same bytes. Builds only; writes nothing.
 # Not on pull requests: it takes 23-96 minutes, over the CI budget, and was cancelled more
 # often than it finished there. It runs after a bootloader change lands on main, so a drift
@@ -71,11 +71,8 @@ jobs:
           cd output/bootloaders-ci/images
           # The mainline images these must equal.
           # Print the actual sums first, so a re-pin can be read off a failed run.
-          sha256sum st20-spl/* wla-spl/MLO wla-uboot/u-boot.img
+          sha256sum wla-spl/MLO wla-uboot/u-boot.img
           sha256sum -c <<'SUMS'
-          2ceb30ece146257095478c96c5c7b28e19eb3595b64a0e19fa6bdaba19952250  st20-spl/MLO
-          da01a31d5d8f49999726c4de598e2bb8871cfcd10a1ae7e67023f9ab9e82a376  st20-spl/u-boot-spl.bin
-          4a9ecccbba4b1d7c91a75c68ae8bfa416365aa6120129baa704615596893c07a  st20-spl/uImage-spl-sram
           41852b248c4fd8ffc0e031b9fac245015f9282e1225c8a944de6614711ecd216  wla-spl/MLO
           e87b4dd4af39f321103267b6bb7586f918e601a2108f8a43fb2ece575b12e626  wla-uboot/u-boot.img
           SUMS

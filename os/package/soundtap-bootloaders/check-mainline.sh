@@ -6,7 +6,7 @@
 #
 #   check-mainline.sh [--update] [VARIANT...]
 #
-# For each variant (default: all three) this builds the images with the mainline script,
+# For each variant (default: both) this builds the images with the mainline script,
 # requires configs/VARIANT.config to equal the .config that script left behind (--update
 # copies it in instead), then builds the same variant with build-variant.sh in the mainline
 # builder image and requires every shipped image to be byte-identical. Docker only.
@@ -16,7 +16,7 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo=$(CDPATH= cd -- "${here}/../../.." && pwd)
 update=
 [ "${1:-}" != --update ] || { update=1; shift; }
-variants=${*:-st20-spl wla-uboot wla-spl}
+variants=${*:-wla-uboot wla-spl}
 out=${BOOTLOADER_CHECK_OUT:-${repo}/os/bootloader/build/buildroot-bootloaders}
 mainline=${repo}/os/bootloader
 mkdir -p "${out}"
@@ -38,8 +38,6 @@ for v in ${variants}; do
 	ref=${out}/mainline-${v}
 	# The same flags the STU builders use; see build.yml.
 	case ${v} in
-	st20-spl) ST20_SPL=1 WLA_PRODUCT_SPL_OUT=${ref} sh "${mainline}/build-wla-product-spl.sh"
-		images="MLO u-boot-spl.bin uImage-spl-sram" ;;
 	wla-uboot) WLA_UBOOT_LEGACY_SPL=1 WLA_UBOOT_NAND_BOOT=1 WLA_UBOOT_ENV_IN_NAND=1 \
 		WLA_UBOOT_OUT=${ref} sh "${mainline}/build-wla-uboot.sh"
 		images="u-boot.img" ;;

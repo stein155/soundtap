@@ -1109,8 +1109,8 @@ static const char *module_for_this_model(const char *name, char *bare, int bare_
     int n = (int)(dot - name);
     /* The boot chain's .binky suffix is frozen for alpha.12 and older, not a model: an
      * unsuffixed name is taken by every model. The ST10 is the Wireless Link's sm2 module and boots
-     * the same SPL and U-Boot; the ST20 boots the same U-Boot behind an SPL of its own, built
-     * to ask USB first because its ROM boots NAND before USB. */
+     * the same SPL and U-Boot; the ST20 boots the same U-Boot, and its soundtap-spl.spotty
+     * holds the same SPL bytes too, under the name older installers look for. */
     int is_spl = n == sizeof "soundtap-spl" - 1 && !strncmp(name, "soundtap-spl", n);
     int is_uboot = n == sizeof "soundtap-uboot" - 1 && !strncmp(name, "soundtap-uboot", n);
     int sm2_chain = !strcmp(dot + 1, "binky") &&
