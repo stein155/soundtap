@@ -12,7 +12,8 @@ A separate boot chain per model means every boot fix is made more than once, and
 chain differs is the least tested. The project asked for the ST20 to differ from the ST10 only in
 its BCO firmware. The ST10 and the Wireless Link ship byte-identical stock SPL and U-Boot (the same
 sm2 module), so the WLA's DDR setup applies to the ST10 unchanged. The ST20 mask ROM boots NAND
-before USB, so its SPL must try the micro-B USB port first to keep a way back. The WLA ROM loads at
+before USB, and its owner's way back is the USB stick in U-Boot
+([ADR 0130](0130-usb-stick-recovery.md)), not the ROM. The WLA ROM loads at
 most 0x7428 bytes of SPL, so anything shared must fit there.
 
 Stock has one SPL in mtd0 and one U-Boot in mtd4. A power cut while mtd4 is written leaves a valid
@@ -171,10 +172,10 @@ chain nobody trusts. How to run it per model is in
 
 Alternatives that lost: keeping the Bose kernel (a dead end, and the package would carry Bose's
 files); keeping stock bootloaders as a fallback (more code paths to test); a separate ST20 chain
-with fixes ported to it (the drift between models this replaces); one SPL binary for all models
-(the USB ether stack does not fit the WLA ROM limit); one ROM-USB build per write range (a power
-cycle, and on the ST20 a busy-pad hold, per range); a generic RAM U-Boot that sources any script
-(the crc32 compiled in keeps the one build that writes NAND bound to exactly one blob).
+with fixes ported to it (the drift between models this replaces); an ST20 SPL of its own that asks
+the micro-B port for U-Boot first (its USB ether stack does not fit the WLA ROM limit, so it stays a
+second binary); one ROM-USB build per write range (a power cycle, and on the ST20 a busy-pad hold,
+per range); a generic RAM U-Boot that sources any script (the crc32 compiled in keeps the one build that writes NAND bound to exactly one blob).
 
 ## Consequences
 

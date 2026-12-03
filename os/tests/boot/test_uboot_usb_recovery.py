@@ -329,10 +329,10 @@ class UsbRecoveryContract(unittest.TestCase):
         self.assertIn('!strcmp(v, "binky")', PATCH)
 
     def test_ginger_combo(self) -> None:
-        """The ST300 combo reads the pin the soundbar processor raises, per board revision.
+        """The ST300 combo reads the pin the soundbar processor raises, per chip package.
 
-        Stock U-Boot's ginger route: the LPM raises gpio0_26 (this SM2 revision) or
-        gpio0_23 (the other) at power-on; gpmc_ad10 and gpmc_ad9 are those pads.
+        Stock U-Boot's ginger route: the LPM raises gpio0_26 on the ZCE package (the SM2) or
+        gpio0_23 on any other at power-on; gpmc_ad10 and gpmc_ad9 are those pads.
         """
         self.assertIn('rev2 ? "gpio@44e07000_26" : "gpio@44e07000_23"', PATCH)
         self.assertIn("rev2 ? OFFSET(gpmc_ad10) : OFFSET(gpmc_ad9)", PATCH)

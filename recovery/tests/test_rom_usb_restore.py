@@ -398,6 +398,19 @@ class RomUsbRestoreTest(unittest.TestCase):
                 a = self.plan("--model", model, "--images", str(self.images))
                 b = self.plan("--model", model, "--stu", str(stu))
                 self.assertEqual(a["sessions"], b["sessions"])
+        # A release up to 0.1.0-alpha.12 carries the ST20's own SPL under that module: the
+        # ST20 takes it, the others the binky one.
+        st20_mlo = make_mlo(99, 0x6100)
+        old = self.tmp / "old.stu"
+        old.write_bytes(make_stu([
+            ("soundtap-installer", b"installer" * 10), ("soundtap-kernel.rhino", b"k" * 100),
+            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl.binky", spl(self.wla_mlo)),
+            ("soundtap-uboot.binky", self.uboot), ("soundtap-spl.spotty", spl(st20_mlo))]))
+        for model in MODELS:
+            with self.subTest(model):
+                want = st20_mlo if model == "st20" else self.wla_mlo
+                got = self.plan("--model", model, "--stu", str(old))["spl"]["sha256"]
+                self.assertEqual(got, hashlib.sha256(want).hexdigest())
 
     def test_stu_with_the_bare_boot_module_names(self) -> None:
         """A later release may name the shared SPL and U-Boot without a suffix; the sm2 models take them."""
