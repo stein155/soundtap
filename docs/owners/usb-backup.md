@@ -45,7 +45,7 @@ prints these steps again.
 2. On the back of the Wi-Fi module (412568), behind the flash chip U402, there is a field of round test pads. Pad 9 is the BUSY line (R/B#).
 3. Set a multimeter to its 2000 µA range. Black lead on the shield frame, red lead on pad 9. The meter limits the current if the probe slips.
 4. Plug the cable into the computer, power the speaker on and keep the probe on pad 9 for about 3 seconds. After that nobody has to hold anything.
-5. Run the commands below with `--spl st20`.
+5. Run the commands below as for any other speaker.
 
 > [!WARNING]
 > **Never connect pad 4 to ground.** It is the flash chip's 1.8 V supply, and pad 9 is pulled up to it.
@@ -94,7 +94,7 @@ the speaker: the tool runs `CMD off` and `CMD on` itself.
 | `0451:d022` is on the bus already | The speaker is still running a step of an earlier run. Switch it off and on again. |
 | The loader says it must run as one root process, or has no permission to open the USB device | Run the command with `sudo`. |
 | Unknown board | The tool refuses boards it does not know: nothing was read. Tell us the board name it printed. |
-| The speaker did not get as far as telling who it is | On a speaker that might be an ST20, hold the BUSY pad and use `--spl st20`. Otherwise switch it off and try again. |
+| The speaker did not get as far as telling who it is | On a speaker that might be an ST20, hold the BUSY pad first. Otherwise switch it off and try again. |
 | A piece failed its checksum | Run `backup` again with the same folder. A second fail points at the cable or the port. |
 
 ## What it has been tried on

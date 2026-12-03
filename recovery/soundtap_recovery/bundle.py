@@ -6,9 +6,8 @@
     bundle.json    the tool version and the sessions the U-Boots were built for
     SHA256SUMS     every other file
     <session>/u-boot.img, one RAM U-Boot per session of plan.bundle_sessions()
-    <session>/MLO  the raw SPL the ROM takes on the ST10, WLA and ST300; it carries the session's
-                   boot command, so every session has its own
-    st20/MLO       the ST20's raw SPL, the same for every session (optional)
+    <session>/MLO  the raw SPL the ROM takes, on every model (the ST20 too: SoundTap has one SPL);
+                   it carries the session's boot command, so every session has its own
 
 Everything is checked against SHA256SUMS before the loader sees it, and the sessions the
 bundle was built for must be the ones this version of the tool plans.
@@ -23,7 +22,6 @@ from . import __version__, plan
 from ._restore import R
 
 FORMAT = 1
-SPLS = ("sm2", "st20")
 HERE = Path(__file__).resolve().parents[1]
 
 
@@ -49,7 +47,6 @@ class Bundle:
     """A checked bundle directory."""
 
     directory: Path
-    spls: tuple[str, ...]
 
     def file(self, rel: str) -> Path:
         """Return the checked path of a bundle file."""
@@ -76,8 +73,7 @@ def load(directory: Path) -> Bundle:
         raise RecoveryError(msg)
     table = sums(directory)
     wanted = [f"{name}/{part}" for name in plan.bundle_sessions() for part in ("u-boot.img", "MLO")]
-    spls = ("sm2", *(["st20"] if "st20/MLO" in table else []))
-    for rel in [*wanted, *(["st20/MLO"] if "st20" in spls else [])]:
+    for rel in wanted:
         path = directory / rel
         if path.is_symlink() or not path.is_file():
             msg = f"{path} is missing or a symlink"
@@ -85,20 +81,12 @@ def load(directory: Path) -> Bundle:
         if table.get(rel) != hashlib.sha256(path.read_bytes()).hexdigest():
             msg = f"{rel} does not match {directory / 'SHA256SUMS'}"
             raise RecoveryError(msg)
-    return Bundle(directory, spls)
+    return Bundle(directory)
 
 
-def seal(directory: Path, st20_release_mlo: Path | None = None) -> None:
+def seal(directory: Path) -> None:
     """Write bundle.json and SHA256SUMS for a directory of built images (maintainers; see build-bundle.sh)."""
-    if st20_release_mlo is not None:
-        try:
-            raw = R.rom_stage_spl(st20_release_mlo.read_bytes())
-        except R.RefusedError as exc:
-            raise RecoveryError(str(exc)) from exc
-        (directory / "st20").mkdir(exist_ok=True)
-        (directory / "st20/MLO").write_bytes(raw)
     names = [f"{name}/{part}" for name in plan.bundle_sessions() for part in ("u-boot.img", "MLO")]
-    names += ["st20/MLO"] if (directory / "st20/MLO").is_file() else []
     for rel in names:
         if not (directory / rel).is_file():
             msg = f"{directory / rel} is missing"

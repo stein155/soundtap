@@ -25,7 +25,7 @@
 The RAM U-Boot's bootcmd is fixed at build time, so the plan is too: every partition is cut into
 pieces of at most 16 MiB, and consecutive pieces are packed into sessions of at most 64 MiB
 (the SPL's watchdog is 120 s, and a session that is not done by then is lost). The build gets
-`WLA_UBOOT_NAND_DUMP_OOB=1` and the pieces as `name:offset:length`; it reads each piece with
+`SOUNDTAP_UBOOT_NAND_DUMP_OOB=1` and the pieces as `name:offset:length`; it reads each piece with
 `nand read.raw` (page and OOB interleaved, 2112 bytes per page) and uploads it with `tftpput`.
 Before the first piece it prints `rt_b`, `rt_m` and the SYSBOOT word. The `detect` image reads
 only `NAND.Manufacturing-Data`. `python3 recovery/soundtap-recovery bundle-spec` prints every

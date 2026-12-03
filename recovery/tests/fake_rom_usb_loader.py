@@ -5,7 +5,7 @@
 """A stand-in for rom-usb-loader and the board behind it, for the soundtap-recovery tests.
 
 It takes the loader's command line. The "RAM U-Boot" it is given is a text file holding the
-WLA_UBOOT_NAND_DUMP pieces the real build would bake into its bootcmd; this program plays
+SOUNDTAP_UBOOT_NAND_DUMP pieces the real build would bake into its bootcmd; this program plays
 that bootcmd against a fake NAND and writes what the board would print to its log and the
 pieces it would upload into --upload-dir. FAKE_BOARD (JSON) shapes the board.
 """

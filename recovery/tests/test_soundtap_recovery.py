@@ -44,15 +44,12 @@ BOARDS = {
 }
 
 
-def make_bundle(folder: Path, *, st20: bool = True) -> bundle.Bundle:
+def make_bundle(folder: Path) -> bundle.Bundle:
     """Build a bundle of fake images: each U-Boot is the dump spec the fake board plays."""
     for name, spec in plan.bundle_sessions().items():
         (folder / name).mkdir(parents=True)
         (folder / name / "u-boot.img").write_text(spec)
         (folder / name / "MLO").write_bytes(b"spl-" + name.encode())
-    if st20:
-        (folder / "st20").mkdir()
-        (folder / "st20/MLO").write_bytes(b"spl-st20")
     bundle.seal(folder)
     return bundle.load(folder)
 
@@ -76,9 +73,9 @@ class Fixture(unittest.TestCase):
         """Return a FAKE_BOARD for a model, with extra properties."""
         return {**BOARDS[model], "mfg_piece": plan.detect_pieces()[0].name, **extra}
 
-    def rig(self, spl: str = "sm2", lister: Callable | None = None) -> session.Rig:
+    def rig(self, lister: Callable | None = None) -> session.Rig:
         """Return a rig on the fake loader that sleeps for nothing."""
-        return session.Rig(self.bundle, FAKE_LOADER, spl, "", 1, 5, lister or (lambda: ROM), lambda _s: None, self.said.append)
+        return session.Rig(self.bundle, FAKE_LOADER, "", 1, 5, lister or (lambda: ROM), lambda _s: None, self.said.append)
 
     def run_with(self, board: dict, call: Callable[[], object]) -> object:
         """Call with the fake board in the environment and the loader's call log on."""
@@ -113,7 +110,7 @@ class Plan(unittest.TestCase):
     def test_the_board_build_asks_for_the_same_reads(self) -> None:
         """The bootcmd the build script and its checker bake in reads raw pages, 2112 bytes each."""
         checker = (ROOT / "os/support/check_uboot_ram.py").read_text()
-        build = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
+        build = (ROOT / "os/bootloader/build-uboot.sh").read_text()
         for text in (checker, build):
             self.assertIn("nand read.raw 0x82000000", text)
             self.assertIn("printenv rt_b rt_m; md.l 0x44e10040 1", text)
@@ -135,10 +132,10 @@ class Detect(Fixture):
     """detect: the model comes from the board, never from the user."""
 
     def test_each_model_is_read_from_its_board(self) -> None:
-        """All four boards are told apart; the ST20 needs its own SPL and its SYSBOOT strap."""
+        """All four boards are told apart on the one RAM SPL; the ST20 by its SYSBOOT strap."""
         for model in BOARDS:
             with self.subTest(model=model):
-                found = self.run_with(self.board(model), lambda model=model: commands.detect(self.rig("st20" if model == "st20" else "sm2")))
+                found = self.run_with(self.board(model), lambda: commands.detect(self.rig()))
                 self.assertEqual(found["model"], model)
                 self.assertEqual(found["board"], BOARDS[model]["rt_b"])
 
@@ -180,20 +177,18 @@ class Detect(Fixture):
         self.assertIn("power-cycle", str(caught.exception))
 
     def test_a_loader_that_fails_gets_the_st20_hint(self) -> None:
-        """When the board never reaches U-Boot on the sm2 SPL, the error points at the ST20's BUSY pad."""
+        """When the board never reaches U-Boot, the error points at the ST20's BUSY pad."""
         with self.assertRaises(bundle.RecoveryError) as caught:
             self.run_with({**self.board(), "no_rom": True}, lambda: commands.detect(self.rig()))
         self.assertIn("BUSY pad", str(caught.exception))
-        self.assertIn("--spl st20", str(caught.exception))
+        self.assertNotIn("--spl", str(caught.exception))
 
-    def test_missing_spl_is_refused(self) -> None:
-        """--spl st20 on a bundle without the ST20 SPL stops before any USB."""
-        other = make_bundle(self.dir / "plain", st20=False)
-        rig = self.rig("st20")
-        rig.bundle = other
-        with self.assertRaises(bundle.RecoveryError) as caught:
-            self.run_with(self.board("st20"), lambda: commands.detect(rig))
-        self.assertIn("no st20 SPL", str(caught.exception))
+    def test_every_model_boots_the_session_spl(self) -> None:
+        """SoundTap has one SPL: every session, the ST20's too, sends its own RAM SPL; the tool has no --spl."""
+        cmd = session.loader_command(self.rig(), "backup1", self.dir, check=False)
+        self.assertIn(self.bundle.digest("backup1/MLO"), cmd)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            cli.parser().parse_args(["detect", "--spl", "st20"])
 
 
 class Backup(Fixture):

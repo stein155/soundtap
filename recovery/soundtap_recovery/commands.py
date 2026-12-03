@@ -94,11 +94,10 @@ def harvest(text: str, group: list[plan.Piece], work: Path) -> tuple[list[plan.P
     return good, bad
 
 
-def fail(rig: session.Rig, log: str, what: str) -> RecoveryError:
+def fail(log: str, what: str) -> RecoveryError:
     """Return the error for a session that did not finish, with the hint that fits its log."""
     hint = session.hint_for(log)
-    prefix = "If this is an ST20, hold its BUSY pad and use --spl st20 (soundtap-recovery entry st20). " if rig.spl == "sm2" else ""
-    msg = f"{what}. {hint or prefix}The loader log is in the session folder."
+    msg = f"{what}. {hint or 'If this is an ST20, hold its BUSY pad first (soundtap-recovery entry st20). '}The loader log is in the session folder."
     return RecoveryError(msg)
 
 
@@ -118,7 +117,7 @@ def detect(rig: session.Rig, work: Path | None = None) -> dict:
         log = session.run(rig, "detect", folder, session.entry_text(None))
         text = plan.console(log)
         if "DP-board-end" not in text:
-            raise fail(rig, log, "the board did not get as far as telling who it is")
+            raise fail(log, "the board did not get as far as telling who it is")
         board = read_board(text)
         mfg = plan.detect_pieces()[0]
         good, _ = harvest(text, [mfg], folder)
@@ -126,7 +125,7 @@ def detect(rig: session.Rig, work: Path | None = None) -> dict:
         model = identify(board, raw)
         return {"model": model, "title": session.ENTRY[model].title, "board": board.rt_b, "module": board.rt_m,
                 "sysboot": f"{board.sysboot:#010x}" if board.sysboot is not None else None,
-                "spl": rig.spl, "bad_blocks": [f"{b:#x}" for b in board.bad_blocks], "manufacturing_data_checked": raw is not None}
+                "bad_blocks": [f"{b:#x}" for b in board.bad_blocks], "manufacturing_data_checked": raw is not None}
     finally:
         if own:
             shutil.rmtree(folder, ignore_errors=True)
@@ -172,7 +171,7 @@ def backup(rig: session.Rig, out: Path) -> dict:
         log = session.run(rig, f"backup{number}", work, session.entry_text(state.get("model")))
         text = plan.console(log)
         if "DP-board-end" not in text:
-            raise fail(rig, log, f"session {number}: the board did not get as far as telling who it is")
+            raise fail(log, f"session {number}: the board did not get as far as telling who it is")
         board = read_board(text)
         model = identify(board)
         identity = {"board": board.rt_b, "sysboot": board.sysboot, "bad_blocks": list(board.bad_blocks)}
@@ -188,13 +187,13 @@ def backup(rig: session.Rig, out: Path) -> dict:
         if not bad:
             shutil.rmtree(work, ignore_errors=True)
         else:
-            raise fail(rig, log, f"session {number}: {'; '.join(bad)} (the pieces that did arrive are kept: run the same command again)")
+            raise fail(log, f"session {number}: {'; '.join(bad)} (the pieces that did arrive are kept: run the same command again)")
     ident = state["identity"]
     check_mfg(ident["board"], plan.BOARDS[ident["board"]][1], (partial / plan.detect_pieces()[0].name).read_bytes())
-    return finish(out, partial, state, rig.spl)
+    return finish(out, partial, state)
 
 
-def finish(out: Path, partial: Path, state: dict, spl: str) -> dict:
+def finish(out: Path, partial: Path, state: dict) -> dict:
     """Join the pieces into one .oob file per partition, write SHA256SUMS and the manifest, drop the partial folder."""
     entries = []
     for index, (label, offset, size) in enumerate(R.PARTITIONS):
@@ -214,7 +213,7 @@ def finish(out: Path, partial: Path, state: dict, spl: str) -> dict:
     manifest = {"format": FORMAT, "tool": "soundtap-recovery", "version": __version__,
                 "created": datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": model, "title": session.ENTRY[model].title,
                 "board": ident["board"], "module": plan.BOARDS[ident["board"]][1], "sysboot": f"{ident['sysboot']:#010x}",
-                "spl": spl, "nand": dict(plan.GEOMETRY), "bad_blocks": [f"{b:#x}" for b in ident["bad_blocks"]],
+                "nand": dict(plan.GEOMETRY), "bad_blocks": [f"{b:#x}" for b in ident["bad_blocks"]],
                 "format_note": "mtdN-<Label>.oob: every 2048-byte page followed by its 64 OOB bytes, as rom-usb-restore.py reads them",
                 "partitions": entries}
     (out / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")

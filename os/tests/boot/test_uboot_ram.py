@@ -369,8 +369,8 @@ class CheckerRunTest(unittest.TestCase):
             return done.returncode, done.stdout + done.stderr
 
     def test_a_raw_dump_build_refuses_any_write_in_its_bootcmd(self) -> None:
-        """A WLA_UBOOT_NAND_DUMP_OOB build whose built bootcmd erases, writes or saves is refused, whatever the environment."""
-        env = {"WLA_UBOOT_NAND_DUMP": "mtd0.0:0x0:0x20000", "WLA_UBOOT_NAND_DUMP_OOB": "1"}
+        """A SOUNDTAP_UBOOT_NAND_DUMP_OOB build whose built bootcmd erases, writes or saves is refused, whatever the environment."""
+        env = {"SOUNDTAP_UBOOT_NAND_DUMP": "mtd0.0:0x0:0x20000", "SOUNDTAP_UBOOT_NAND_DUMP_OOB": "1"}
         for command, word in (("nand erase 0 20000", "nand erase"), ("nand write 82000000 0 20000", "nand write"),
                               ("saveenv", "saveenv"), ("env save", "env save")):
             with self.subTest(command=command):

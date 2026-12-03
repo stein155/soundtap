@@ -53,8 +53,7 @@ ENTRY = {
         "  2. On the back of the Wi-Fi module (412568), behind the NAND chip U402, find the round test pads. Pad 9 is the BUSY line (R/B#).\n"
         "  3. Set a multimeter to its 2000 uA range. Black lead on the shield frame, red lead on pad 9: the meter limits the current if the probe slips.\n"
         "  4. Plug a plain micro-USB cable into this computer, power the speaker on and keep the probe on pad 9 for about 3 seconds.\n"
-        "  NEVER connect pad 4 to ground: it is the NAND's 1.8 V supply.\n"
-        "  Then run the tool with --spl st20.")),
+        "  NEVER connect pad 4 to ground: it is the NAND's 1.8 V supply.")),
 }
 GENERIC = "No 0451:6141 within {s} s. Use a plain micro-USB cable (no OTG adapter) straight into this computer, not a hub if you can, and power the speaker on after plugging it in."
 
@@ -81,7 +80,6 @@ class Rig:
 
     bundle: Bundle
     loader: Path
-    spl: str = "sm2"
     power_cycle: str = ""
     rom_wait: int = ROM_WAIT
     watch: int = WATCH
@@ -92,7 +90,7 @@ class Rig:
 
 def loader_command(rig: Rig, name: str, upload: Path, *, check: bool) -> list[str]:
     """Return the rom-usb-loader command line for one session image; --check reads the inputs and stops before USB."""
-    mlo, uboot = (f"{name}/MLO" if rig.spl == "sm2" else "st20/MLO"), f"{name}/u-boot.img"
+    mlo, uboot = f"{name}/MLO", f"{name}/u-boot.img"
     cmd = [str(rig.loader), "--usb-spl", "--mlo-sha256", rig.bundle.digest(mlo), "--uboot-sha256", rig.bundle.digest(uboot),
            str(rig.bundle.file(mlo)), str(rig.bundle.file(uboot)), "--watch", str(rig.watch), "--upload-dir", str(upload)]
     return [*cmd, "--check"] if check else cmd
@@ -105,9 +103,6 @@ def power(rig: Rig, state: str) -> None:
 
 def run(rig: Rig, name: str, work: Path, entry: str) -> str:
     """Boot session image name over ROM USB; return the loader log. Files the board uploads land in work."""
-    if rig.spl not in rig.bundle.spls:
-        msg = f"the bundle has no {rig.spl} SPL"
-        raise RecoveryError(msg)
     work.mkdir(parents=True, exist_ok=True)
     check = subprocess.run(loader_command(rig, name, work, check=True), capture_output=True, text=True, check=False, timeout=60)
     if check.returncode != 0:

@@ -278,7 +278,7 @@ def check_reads_only(config: str) -> None:
     bootcmd = found.group(1) if found else ""
     for word in WRITE_COMMANDS:
         if word in bootcmd:
-            msg = f"a WLA_UBOOT_NAND_DUMP_OOB build must not write: its bootcmd has '{word}'"
+            msg = f"a SOUNDTAP_UBOOT_NAND_DUMP_OOB build must not write: its bootcmd has '{word}'"
             raise SystemExit(msg)
 
 

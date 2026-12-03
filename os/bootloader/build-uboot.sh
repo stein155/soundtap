@@ -169,10 +169,10 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_DUMP:-}" ]; then
       printf '%s\n' "SOUNDTAP_UBOOT_NAND_DUMP piece must be name:offset:length, got ${piece}" >&2
       exit 2
     }
-    if [ "${WLA_UBOOT_NAND_DUMP_OOB:-}" = 1 ]; then
+    if [ "${SOUNDTAP_UBOOT_NAND_DUMP_OOB:-}" = 1 ]; then
       pages=$((len / 2048))
       [ $((pages * 2048)) -eq $((len)) ] && [ "${pages}" -gt 0 ] || {
-        printf '%s\n' "WLA_UBOOT_NAND_DUMP_OOB piece length must be a whole number of 2 KiB pages, got ${len}" >&2
+        printf '%s\n' "SOUNDTAP_UBOOT_NAND_DUMP_OOB piece length must be a whole number of 2 KiB pages, got ${len}" >&2
         exit 2
       }
       raw=$(printf '0x%x' $((pages * 2112)))

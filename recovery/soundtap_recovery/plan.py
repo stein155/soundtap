@@ -83,12 +83,12 @@ def detect_pieces() -> list[Piece]:
 
 
 def dump_spec(group: list[Piece]) -> str:
-    """Return the WLA_UBOOT_NAND_DUMP value for a session: name:offset:length pieces."""
+    """Return the SOUNDTAP_UBOOT_NAND_DUMP value for a session: name:offset:length pieces."""
     return " ".join(f"{p.name}:{p.offset:#x}:{p.length:#x}" for p in group)
 
 
 def bundle_sessions() -> dict[str, str]:
-    """Return every session of a bundle by name, with its WLA_UBOOT_NAND_DUMP value."""
+    """Return every session of a bundle by name, with its SOUNDTAP_UBOOT_NAND_DUMP value."""
     named = {"detect": dump_spec(detect_pieces())}
     named.update({f"backup{n}": dump_spec(group) for n, group in enumerate(sessions(), 1)})
     return named

@@ -24,8 +24,6 @@ def parser() -> argparse.ArgumentParser:
     common.add_argument("--bundle", type=Path, default=os.environ.get("SOUNDTAP_RECOVERY_BUNDLE"),
                         help="the folder with the RAM SPL and U-Boot images (default: the release folder this tool is in, or recovery/bundle)")
     common.add_argument("--loader", type=Path, help=f"the {LOADER_NAME} binary (default: in the bundle, in recovery/loader, or on PATH)")
-    common.add_argument("--spl", choices=bundle.SPLS, default="sm2",
-                        help="sm2 for the ST10, WLA and ST300 (the default); st20 for an ST20 held in ROM USB mode by its BUSY pad")
     common.add_argument("--power-cycle", default="", metavar="CMD", help="a command run as `CMD off` and `CMD on` to power-cycle the speaker; unset: you do it")
     common.add_argument("--wait", type=int, default=session.ROM_WAIT, metavar="SECONDS", help="how long to wait for the ROM to show up (default %(default)s)")
     ap = argparse.ArgumentParser(prog="soundtap-recovery", description="Find a SoundTouch in ROM USB mode, read which model it is, and back up its NAND. Nothing here writes to the speaker.")
@@ -40,10 +38,9 @@ def parser() -> argparse.ArgumentParser:
     check.add_argument("--json", action="store_true", help="print the answer as JSON")
     entry = sub.add_parser("entry", help="how to get a speaker into ROM USB mode")
     entry.add_argument("model", nargs="?", choices=list(session.ENTRY))
-    sub.add_parser("bundle-spec", help="(maintainers) print each bundle session and its WLA_UBOOT_NAND_DUMP value")
+    sub.add_parser("bundle-spec", help="(maintainers) print each bundle session and its SOUNDTAP_UBOOT_NAND_DUMP value")
     seal = sub.add_parser("bundle-seal", help="(maintainers) write bundle.json and SHA256SUMS for a folder of built images")
     seal.add_argument("folder", type=Path)
-    seal.add_argument("--st20-mlo", type=Path, help="the release's ST20 MLO, to be cut down to the raw SPL the ROM takes")
     return ap
 
 
@@ -62,7 +59,7 @@ def find_loader(arg: Path | None, folder: Path) -> Path:
 def rig(args: argparse.Namespace, lister: Callable | None, sleep: Callable | None) -> session.Rig:
     """Return the session rig for the command's arguments."""
     folder = args.bundle or bundle.default_dir()
-    kit = session.Rig(bundle.load(folder), find_loader(args.loader, folder), args.spl, args.power_cycle, args.wait)
+    kit = session.Rig(bundle.load(folder), find_loader(args.loader, folder), args.power_cycle, args.wait)
     if lister:
         kit.lister = lister
     if sleep:
@@ -78,7 +75,7 @@ def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
         for name, spec in plan.bundle_sessions().items():
             print(f"{name}\t{spec}")
     elif args.command == "bundle-seal":
-        bundle.seal(args.folder, args.st20_mlo)
+        bundle.seal(args.folder)
     elif args.command == "verify":
         problems = commands.verify(args.folder)
         print(json.dumps({"ok": not problems, "problems": problems}, indent=2) if args.json else
