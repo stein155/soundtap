@@ -32,6 +32,17 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+### Fixed
+
+- A phone streaming over Bluetooth can no longer set the speaker to its own volume for the first
+  moments of a stream. For the first two seconds of a connection the phone's volume does not move the
+  speaker above its level from before the connection, the speaker's level is written to the phone
+  again (up to three times) until the phone has answered, and a level the phone held before its
+  answer is ignored until it moves, after which its first move changes the speaker's level by as much;
+  before, the phone's old level (100% in a test) set the speaker
+  to 100, unmuted, until the next poll. The phone's answers to several key presses on the speaker in
+  a row are not taken for its moves.
+
 ## [app-v0.1.0-alpha.15] - 2026-12-03
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.15 carries; what it changes is listed under

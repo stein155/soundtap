@@ -189,7 +189,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 	streaming=0
 	sel=0
 	meta=
-	btvol= btfail=
+	btvol= btsync= btwin= btrw= btbase= btstale= btecho= btelo= behi= btfail=
 	restarts=0
 	# The loop wakes on events instead of every 3 s: bluealsa-cli monitor says
 	# when a phone's PCM comes or goes and when its Volume changes, dbus-monitor when
@@ -230,12 +230,135 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 	# value, and btvol is set to it so that property change is not posted back. The first
 	# sync of a connection (btvol empty) goes this way too: as stock answers a phone's volume
 	# registration with the speaker's level, a phone left at 100% does not blast the room.
+	# Whole seconds since boot, for the window: it does not jump with the clock.
+	uptime_s() {
+		read -r up _ </proc/uptime
+		echo "${up%%.*}"
+	}
 	push_speaker_volume() {
 		cur=$(wget -qO- -T 2 http://127.0.0.1/api/volume 2>/dev/null | sed -n 's/.*"volume": *\([0-9][0-9]*\).*/\1/p') # soundtapd restarting: keep the last volume
 		case "${cur}" in '' | *[!0-9]*) return 0 ;; *) ;; esac
 		[ "${cur}" != "${btvol}" ] || return 0
-		bluealsa-cli volume "${pcm}" $(((cur * 127 + 50) / 100)) >/dev/null 2>&1 && btvol=${cur}
+		bt127=$(((cur * 127 + 50) / 100))
+		# The first sync of a connection opens a window (btwin, its start in seconds): the
+		# phone answers the write later, and a read before that is the phone's old level, not
+		# a key press. btsync is what was written until the PCM reads it back; btbase is the
+		# speaker's level from before the connection, which the phone may not exceed in the
+		# window. Later writes (the speaker's own keys) wait for nothing.
+		if [ -z "${btvol}" ] && [ -z "${btwin}" ]; then
+			bluealsa-cli volume "${pcm}" "${bt127}" >/dev/null 2>&1 && btvol=${cur} btsync=${bt127} btwin=$(uptime_s) btrw=0 btbase=${cur}
+		else
+			# Every later write is tracked: a repeat (ignore_phone_volume, btvol empty) is
+			# answered too, and the phone's echo of any write is not a phone move. Keys can
+			# come faster than the phone answers: the echoes in flight lie between the lowest
+			# and the highest write not answered yet.
+			if bluealsa-cli volume "${pcm}" "${bt127}" >/dev/null 2>&1; then
+				btvol=${cur}
+				[ -z "${btsync}" ] || btsync=${bt127}
+				if [ -z "${btecho}" ]; then
+					btelo=${bt127} behi=${bt127}
+				else
+					[ "${bt127}" -ge "${btelo}" ] || btelo=${bt127}
+					[ "${bt127}" -le "${behi}" ] || behi=${bt127}
+				fi
+				btecho=${bt127}
+			fi
+		fi
 		return 0
+	}
+	# A level not posted: the speaker's own level is written to the phone again (btvol empty
+	# makes push_speaker_volume do it), btrw_max times.
+	ignore_phone_volume() {
+		btstale=${1}
+		if [ "${btrw}" -lt "${btrw_max}" ]; then
+			btrw=$((btrw + 1))
+			btvol=
+		fi
+	}
+	# The phone's level, raw 0-127 on the PCM, to the speaker; see the poll loop. In the first
+	# sync's window (btwin_max s) the speaker's own level has to come back first: a phone at
+	# 100% set the speaker to 100 for the moments before that (2026-12-03). A read within one
+	# phone step (btstep, raw: phones round to 15 or 16 steps) of what was written is the
+	# answer; one that is not is not posted, and the write is repeated, btrw_max times.
+	# btstale is the phone's level as the speaker last knew it: the answer, and then every
+	# level taken over. From the answer on the phone moves the speaker by the change in its
+	# level, never to the level itself (a phone at 127 stepping down to 119 is not a request
+	# for 94), and in the window by no more than a phone step above btbase (the speaker's
+	# level from before the connection).
+	post_phone_volume() {
+		raw=${1}
+		btwin_max=2 btrw_max=3 btstep=9
+		stepv=$(((btstep * 100 + 63) / 127))
+		t_now=$(uptime_s)
+		if [ -n "${btwin}" ] && [ "${btwin}" != - ] && [ $((t_now - btwin)) -ge "${btwin_max}" ]; then
+			btwin=-
+		fi
+		if [ -n "${btsync}" ]; then
+			diff=$((raw - btsync))
+			[ "${diff}" -ge 0 ] || diff=$((0 - diff))
+			if [ "${diff}" -le "${btstep}" ]; then
+				btstale=${raw} btecho=${btsync} btelo=${btsync} behi=${btsync}
+				btsync=
+
+				return 0
+			elif [ "${btrw}" -lt "${btrw_max}" ]; then
+				ignore_phone_volume "${raw}"
+
+				return 0
+			fi
+			# The repeats are used up: what the phone reads now is where it stays.
+			btsync= btstale=${raw}
+
+			return 0
+		fi
+		if [ -n "${btecho}" ]; then
+			# The phone's echo of a key press on the speaker, rounded to its steps, is its
+			# new level and not a move; until it comes the phone reads its old level. Any
+			# level near the writes still unanswered is an echo in flight; the run is over
+			# when one is near the last write.
+			if [ "${raw}" = "${btstale}" ]; then
+				[ "${raw}" != "${btecho}" ] || btecho= btelo= behi=
+
+				return 0
+			fi
+			if [ "${raw}" -ge $((btelo - btstep)) ] && [ "${raw}" -le $((behi + btstep)) ]; then
+				btstale=${raw}
+				diff=$((raw - btecho))
+				[ "${diff}" -ge 0 ] || diff=$((0 - diff))
+				[ "${diff}" -gt "${btstep}" ] || btecho= btelo= behi=
+
+				return 0
+			fi
+			btecho= btelo= behi=
+		fi
+		[ "${raw}" != "${btstale}" ] || return 0
+		want=$(((raw * 100 + 63) / 127))
+		if [ -n "${btstale}" ]; then
+			want=$((${cur:-${btbase:-0}} + (raw - btstale) * 100 / 127))
+			[ "${want}" -ge 0 ] || want=0
+			[ "${want}" -le 100 ] || want=100
+		fi
+		btstale=${raw}
+		if [ -n "${btwin}" ] && [ "${btwin}" != - ] && [ "${want}" -gt $((btbase + stepv)) ]; then
+			ignore_phone_volume "${raw}"
+
+			return 0
+		fi
+		# Not before the first sync: a phone's level does not count until the speaker's
+		# went out, which the next poll tries again.
+		# shellcheck disable=SC2250 # os/tests/playback/test_bt_volume_sync.py matches this text as written
+		if [ -n "$btvol" ] && [ "$want" != "$btvol" ]; then
+			# BusyBox wget, like the other hooks: the image has no curl.
+			# Remembered only once soundtapd took it: a failed push is tried again
+			# on the next poll, not lost until the phone changes volume.
+			if wget -qO /dev/null -T 2 --header='Content-Type: application/json' \
+				--post-data="{\"volume\":${want}}" http://127.0.0.1/api/volume >/dev/null 2>&1; then
+				btvol=${want}
+			elif [ "${want}" != "${btfail}" ]; then
+				btfail=${want} # one log line per value, not one per poll
+				log "bluetooth volume ${want} could not be applied"
+			fi
+		fi
 	}
 	start_bt_watchers
 	while :; do
@@ -282,7 +405,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			[ "${n}" = 0 ] || timeout 60 /opt/soundtap/bt-ctl.sh trim || true # bounded; keeps the eight newest pairings
 			prev=${n}
 			meta=
-			btvol=
+			btvol= btsync= btwin= btrw= btbase= btstale= btecho= btelo= behi=
 			streaming=0
 		fi
 		# Streaming: any PCM whose transport is active. Metadata and volume below wait for
@@ -305,7 +428,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			# shellcheck disable=SC2250 # os/tests/playback/test_bt_source_on_stream.py matches this text as written
 			streaming=$s
 			meta=
-			btvol=
+			btvol= btsync= btwin= btrw= btbase= btstale= btecho= btelo= behi=
 		fi
 		# What the phone is playing. BlueZ already has it -- AVRCP fills a MediaPlayer1
 		# object with title, artist, album and play status -- and nothing was reading it,
@@ -334,24 +457,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 				head -1)
 			case "${raw}" in
 			'' | *[!0-9]*) ;;
-			*)
-				want=$(((raw * 100 + 63) / 127))
-				# Not before the first sync: a phone's level does not count until the speaker's
-				# went out, which the next poll tries again.
-				# shellcheck disable=SC2250 # os/tests/playback/test_bt_volume_sync.py matches this text as written
-				if [ -n "$btvol" ] && [ "$want" != "$btvol" ]; then
-					# BusyBox wget, like the other hooks: the image has no curl.
-					# Remembered only once soundtapd took it: a failed push is tried again
-					# on the next poll, not lost until the phone changes volume.
-					if wget -qO /dev/null -T 2 --header='Content-Type: application/json' \
-						--post-data="{\"volume\":${want}}" http://127.0.0.1/api/volume >/dev/null 2>&1; then
-						btvol=${want}
-					elif [ "${want}" != "${btfail}" ]; then
-						btfail=${want} # one log line per value, not one per poll
-						log "bluetooth volume ${want} could not be applied"
-					fi
-				fi
-				;;
+			*) post_phone_volume "${raw}" ;;
 			esac
 		fi
 		# Wait for the next event; then let a burst (dbus-monitor prints several lines
