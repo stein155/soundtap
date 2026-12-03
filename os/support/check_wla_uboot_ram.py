@@ -267,8 +267,25 @@ def main() -> None:
           f"{UBOOT_LOAD_ADDRESS:#x}; {BOOTCOMMAND!r} env-free bootcmd and RNDIS USB Ethernet")
 
 
+# A raw dump with OOB (soundtap-recovery) promises to read only. Whatever the environment says,
+# the bootcmd in the built configuration must carry none of these.
+WRITE_COMMANDS = ("nand erase", "nand write", "saveenv", "env save")
+
+
+def check_reads_only(config: str) -> None:
+    """Stop when the built bootcmd of a read-only dump can erase or write NAND or the environment."""
+    found = re.search(r'^CONFIG_BOOTCOMMAND="(.*)"$', config, re.MULTILINE)
+    bootcmd = found.group(1) if found else ""
+    for word in WRITE_COMMANDS:
+        if word in bootcmd:
+            msg = f"a WLA_UBOOT_NAND_DUMP_OOB build must not write: its bootcmd has '{word}'"
+            raise SystemExit(msg)
+
+
 def check_config(config: str) -> None:
     """Check the U-Boot configuration, in the order each knob's rules build on the last."""
+    if NAND_DUMP_OOB:
+        check_reads_only(config)
     check_base_config(config)
     if NAND_INSTALL:
         check_install_config(config)

@@ -364,6 +364,15 @@ class CheckerRunTest(unittest.TestCase):
                                   capture_output=True, text=True)
             return done.returncode, done.stdout + done.stderr
 
+    def test_a_raw_dump_build_refuses_any_write_in_its_bootcmd(self) -> None:
+        """A WLA_UBOOT_NAND_DUMP_OOB build whose built bootcmd erases, writes or saves is refused, whatever the environment."""
+        env = {"WLA_UBOOT_NAND_DUMP": "mtd0.0:0x0:0x20000", "WLA_UBOOT_NAND_DUMP_OOB": "1"}
+        for command in ("nand erase 0 20000", "nand write 82000000 0 20000", "saveenv", "env save"):
+            with self.subTest(command=command):
+                code, out = self.check(env, config=GOOD_CONFIG.replace('CONFIG_BOOTCOMMAND="true"', f'CONFIG_BOOTCOMMAND="echo DP-start; {command}"'))
+                self.assertNotEqual(code, 0)
+                self.assertIn(f"has '{command}'", out)
+
     def test_a_good_build_passes(self) -> None:
         """A good build passes."""
         code, out = self.check()

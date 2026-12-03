@@ -39,7 +39,13 @@ mkdir -p "${OUT}"
 while IFS=$'\t' read -r name spec; do
   [[ -n "${name}" ]] || continue
   rm -rf "${ART:?}/build"
-  WLA_UBOOT_OUT="${ART}/build" WLA_UBOOT_NAND_DUMP="${spec}" WLA_UBOOT_NAND_DUMP_OOB=1 "${REPO}/os/bootloader/build-wla-uboot.sh"
+  # The caller's other build switches must not reach the build: several replace the bootcmd,
+  # and some of those erase and write NAND. The bundle is read-only.
+  env -u WLA_UBOOT_NAND_SCRIPT -u WLA_UBOOT_PING_BACKUP_PROBE -u ST10_UBOOT_KERNEL_INSTALL \
+    -u WLA_UBOOT_NAND_INSTALL -u WLA_UBOOT_ENV_IN_NAND -u WLA_UBOOT_FIT_NC_PROBE \
+    -u WLA_UBOOT_NAND_BOOT -u WLA_UBOOT_POST_ENV_RESET -u WLA_UBOOT_NO_WATCHDOG \
+    WLA_UBOOT_OUT="${ART}/build" WLA_UBOOT_NAND_DUMP="${spec}" WLA_UBOOT_NAND_DUMP_OOB=1 \
+    "${REPO}/os/bootloader/build-wla-uboot.sh"
   mkdir "${OUT}/${name}"
   cp "${ART}/build/u-boot.img" "${OUT}/${name}/u-boot.img"
   # The RAM SPL carries the session's boot command, so each session has its own.
