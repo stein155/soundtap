@@ -551,13 +551,15 @@ index 2be7b73e..07fda2b5 100644
  	rv = net_loop(BOOTP);
  	if (rv < 0) {
  		printf("Problem booting with BOOTP\n");
-@@ -72,6 +73,9 @@ int spl_net_load_image_usb(struct spl_image_info *spl_image,
+@@ -72,6 +73,11 @@ int spl_net_load_image_usb(struct spl_image_info *spl_image,
  {
  	bootdev->boot_device_name = "usb_ether";
  #if CONFIG_IS_ENABLED(DM_USB_GADGET)
 +	/* ROM owns the first USB session; power-cycle PHY before gadget takeover. */
-+	writel(0x3, (void *)(CTRL_DEVICE_BASE + 0x620));
++	setbits_le32((void *)(CTRL_BASE + 0x620), 0x3);
 +	mdelay(50);
++	clrbits_le32((void *)(CTRL_BASE + 0x620), 0x3);
++	mdelay(10);
  	usb_ether_init();
  #endif
  	return spl_net_load_image(spl_image, bootdev);

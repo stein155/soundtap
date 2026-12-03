@@ -166,6 +166,12 @@ class UBootRamCheckTest(unittest.TestCase):
         self.assertIn("(600 << CM_CLKSEL_DPLL_M_SHIFT)", patch)
         self.assertIn("writel(temp, CM_WKUP + 0x2c);", patch)
 
+    def test_ram_spl_power_cycles_usb0_before_gadget_init(self) -> None:
+        """The ROM-USB RAM SPL powers USB0 down and up again through USB_CTRL0 (CTRL_BASE + 0x620) before the gadget takes over."""
+        patch = (ROOT / "os/bootloader/uboot/am335x-bringup.patch").read_text()
+        self.assertIn("+\tsetbits_le32((void *)(CTRL_BASE + 0x620), 0x3);\n+\tmdelay(50);\n"
+            "+\tclrbits_le32((void *)(CTRL_BASE + 0x620), 0x3);\n+\tmdelay(10);\n \tusb_ether_init();", patch)
+
     def test_spl_pid_hunk_keeps_u_boot_product_fallback(self) -> None:
         """A patch only the cross build applies, so its structure is read as text."""
         # The lab SPL hardcodes the ROM PID so the loader can find stage 2; U-Boot proper must

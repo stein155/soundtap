@@ -48,6 +48,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - Radio no longer goes silent on a network stall of a few seconds that its read-ahead could bridge. The speaker showed buffering while audio was still playing and then held the returning stream back, which emptied the buffer behind it (on the SoundTouch 20 after 2.4 s instead of about 5 s).
 - A radio station that restarts while the network is still away keeps its read-ahead: it is tried again instead of being played on without one, which left the next stall unbridged.
 - The Wireless Link, SoundTouch 10 and SoundTouch 300 now use Bose’s DDR timings for their chip package. The SoundTouch 20 keeps its stock ratios.
+- During ROM-USB recovery, the RAM bootloader now power-cycles the USB0 PHY before reconnecting to the host.
 
 ## [app-v0.1.0-alpha.14] - 2026-12-03
 
