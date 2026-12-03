@@ -17,7 +17,7 @@ index bd1587c1..e89bc36a 100644
 + * carry in two ways that matter here:
 + *
 + * - NAND WP# is wired to gpmc_wpn (stock spotty_scm.dtb muxes it in its NAND group). The
-+ *   SM2 modules use that pad for Wi-Fi, so wla_nand_pin_mux leaves it alone. Unmuxed, WP#
++ *   SM2 modules use that pad for Wi-Fi, so soundtap_nand_pin_mux leaves it alone. Unmuxed, WP#
 + *   sits low and every erase and write is a silent no-op, which is how the 2026-09-27 ST20
 + *   rescue's first erase "succeeded" without changing a byte. Reads work either way.
 + * - The boards on one module are told apart differently. Stock's 2014.07 (the same binary in

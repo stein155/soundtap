@@ -45,7 +45,7 @@ CONFIG_BOOTCOMMAND="%s"
 """
 
 
-class WlaUBootRamCheckTest(unittest.TestCase):
+class UBootRamCheckTest(unittest.TestCase):
     """The lab U-Boot's builder, patches and checker helpers."""
 
     def test_builder_accepts_valid_archive_revision_and_rejects_invalid(self) -> None:
@@ -114,7 +114,7 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         """
         builder = (ROOT / "os/bootloader/build-uboot.sh").read_text()
         patch = (ROOT / "os/bootloader/uboot/uboot-post-env-reset.patch").read_text()
-        self.assertIn("POST_ENV_RESET=${WLA_UBOOT_POST_ENV_RESET:-}", builder)
+        self.assertIn("POST_ENV_RESET=${SOUNDTAP_UBOOT_POST_ENV_RESET:-}", builder)
         self.assertIn("git apply --unidiff-zero /repo/os/bootloader/uboot/uboot-post-env-reset.patch", builder)
         self.assertIn("+\tINITCALL(initr_env);\n+\treset_cpu();", patch)
 
@@ -126,9 +126,9 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         checker run holds the gate.
         """
         builder = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        self.assertIn("NO_WATCHDOG=${WLA_UBOOT_NO_WATCHDOG:-}", builder)
+        self.assertIn("NO_WATCHDOG=${SOUNDTAP_UBOOT_NO_WATCHDOG:-}", builder)
         self.assertIn("--disable WATCHDOG_AUTOSTART", builder)
-        self.assertIn("WLA_UBOOT_NO_WATCHDOG needs exactly one reset checkpoint", builder)
+        self.assertIn("SOUNDTAP_UBOOT_NO_WATCHDOG needs exactly one reset checkpoint", builder)
 
     def test_rejects_wrong_dts_path_or_config(self) -> None:
         """The DTS check passes a tree with OF_UPSTREAM off and refuses one without that line."""
@@ -357,9 +357,9 @@ class CheckerRunTest(unittest.TestCase):
             for name, data in files.items():
                 (out / name).write_bytes(data)
             clean = {k: v for k, v in os.environ.items()
-                     if not k.startswith(("WLA_UBOOT_", "ST10_UBOOT_"))}
+                     if not k.startswith(("SOUNDTAP_UBOOT_", "ST10_UBOOT_"))}
             # The MLO here is not the one rom-usb-loader.c pins; the pin is a hash, not a property.
-            clean.update(WLA_UBOOT_LEGACY_SPL="1", **(env or {}))
+            clean.update(SOUNDTAP_UBOOT_LEGACY_SPL="1", **(env or {}))
             done = subprocess.run([sys.executable, "-B", str(CHECK), str(out)], check=False, env=clean,
                                   capture_output=True, text=True)
             return done.returncode, done.stdout + done.stderr
@@ -404,15 +404,15 @@ class CheckerRunTest(unittest.TestCase):
 
     def test_the_watchdog_follows_its_knob(self) -> None:
         """The watchdog is off exactly when its knob asks for it."""
-        code, out = self.check(env={"WLA_UBOOT_NO_WATCHDOG": "1"})
+        code, out = self.check(env={"SOUNDTAP_UBOOT_NO_WATCHDOG": "1"})
         self.assertEqual((code, out.strip()), (1, "missing # CONFIG_WATCHDOG_AUTOSTART is not set"))
         quiet = GOOD_CONFIG.replace("CONFIG_WATCHDOG_AUTOSTART=y", "# CONFIG_WATCHDOG_AUTOSTART is not set")
-        self.assertEqual(self.check(env={"WLA_UBOOT_NO_WATCHDOG": "1"}, config=quiet)[0], 0)
+        self.assertEqual(self.check(env={"SOUNDTAP_UBOOT_NO_WATCHDOG": "1"}, config=quiet)[0], 0)
         self.assertEqual(self.check(config=quiet)[0], 1)
 
     def test_post_env_reset_must_be_in_board_init_r(self) -> None:
         """With the post-env reset on, board_init_r must call reset_cpu."""
-        env = {"WLA_UBOOT_POST_ENV_RESET": "1"}
+        env = {"SOUNDTAP_UBOOT_POST_ENV_RESET": "1"}
         code, out = self.check(env=env)
         self.assertEqual((code, out.strip()), (1, "post-env reset call absent from board_init_r"))
         disasm = "<board_nand_pinmux>:\n\n<board_init_r>:\n  bl <reset_cpu>\n"

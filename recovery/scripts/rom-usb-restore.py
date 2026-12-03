@@ -31,7 +31,7 @@ NAND.SPL* or NAND.U-Boot be restored: that is the full way back to the board's o
 nothing. --json prints the same plan as JSON.
 
 Without --dry-run each session builds its RAM U-Boot (os/bootloader/build-uboot.sh with
-WLA_UBOOT_NAND_SCRIPT, Docker), checks the loader inputs without USB, asks for a typed
+SOUNDTAP_UBOOT_NAND_SCRIPT, Docker), checks the loader inputs without USB, asks for a typed
 confirmation, then runs recovery/loader. The loader must run as root: in Docker
 (the default, a Linux host with /dev/bus/usb) or natively (--loader native, run this as root).
 """
@@ -555,7 +555,7 @@ def script_image(body: bytes, name: str) -> bytes:
 
 
 def uboot_knob(blob: bytes) -> str:
-    """Return WLA_UBOOT_NAND_SCRIPT: the length and crc32 the RAM U-Boot will accept, and nothing else."""
+    """Return SOUNDTAP_UBOOT_NAND_SCRIPT: the length and crc32 the RAM U-Boot will accept, and nothing else."""
     return f"{len(blob):#x}:{crc32(blob):08x}"
 
 
@@ -615,7 +615,7 @@ def print_plan(info: dict, *, dry: bool) -> None:
         p(f"\nsession {s['index']} of {len(info['sessions'])}: {s['title']}")
         p(f"  blob     {blob['name']}, {blob['bytes']:#x} bytes, crc32 {blob['crc32']}, "
           f"sha256 {blob['sha256']}")
-        p(f"  build    WLA_UBOOT_NAND_SCRIPT={s['uboot_knob']} sh os/bootloader/build-uboot.sh")
+        p(f"  build    SOUNDTAP_UBOOT_NAND_SCRIPT={s['uboot_knob']} sh os/bootloader/build-uboot.sh")
         p(f"  loader   rom-usb-loader --usb-spl ... --watch-file {blob['name']} ... "
           f"--watch-marker {MARK_DONE}")
         p("  on the board, in this order (flash offsets; NAND.U-Boot starts at 0x80000):")
@@ -656,7 +656,7 @@ def build_session(session: Session, work: Path) -> dict:
     (sdir / TFTP_NAME).write_bytes(blob)
     (sdir / "script.txt").write_text(script)
     out = sdir / "uboot"
-    env = {**os.environ, "WLA_UBOOT_OUT": str(out), "WLA_UBOOT_NAND_SCRIPT": uboot_knob(blob)}
+    env = {**os.environ, "SOUNDTAP_UBOOT_OUT": str(out), "SOUNDTAP_UBOOT_NAND_SCRIPT": uboot_knob(blob)}
     run(["sh", str(UBOOT_BUILDER)], env=env)
     spl = (out / "MLO").read_bytes()
     (sdir / "load/MLO").write_bytes(spl)

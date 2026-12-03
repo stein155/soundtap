@@ -15,8 +15,8 @@ from pathlib import Path
 SPL_TEXT_BASE = 0x402F0400
 SPL_SIZE_LIMIT = 0xFC00
 UBOOT_LOAD_ADDRESS = 0x80100000
-WLA_DRAM_TOP = 0x90000000
-DRAM_IMAGE_CAP = WLA_DRAM_TOP - UBOOT_LOAD_ADDRESS
+SOUNDTAP_DRAM_TOP = 0x90000000
+DRAM_IMAGE_CAP = SOUNDTAP_DRAM_TOP - UBOOT_LOAD_ADDRESS
 PRE_DDR_SYMBOLS = ("s_init", "board_init_f", "sdram_init")
 UIMAGE_MAGIC = 0x27051956
 UIMAGE_HEADER_SIZE = 64
@@ -35,15 +35,15 @@ NAND_SCRIPT_LIMIT = 0x1000000
 PAGE = 0x800
 OOB = 0x40
 
-NAND_INSTALL = os.environ.get("WLA_UBOOT_NAND_INSTALL") == "1"
-POST_ENV_RESET = os.environ.get("WLA_UBOOT_POST_ENV_RESET") == "1"
-PING_BACKUP_PROBE = os.environ.get("WLA_UBOOT_PING_BACKUP_PROBE") == "1"
-NAND_DUMP = os.environ.get("WLA_UBOOT_NAND_DUMP", "")
+NAND_INSTALL = os.environ.get("SOUNDTAP_UBOOT_NAND_INSTALL") == "1"
+POST_ENV_RESET = os.environ.get("SOUNDTAP_UBOOT_POST_ENV_RESET") == "1"
+PING_BACKUP_PROBE = os.environ.get("SOUNDTAP_UBOOT_PING_BACKUP_PROBE") == "1"
+NAND_DUMP = os.environ.get("SOUNDTAP_UBOOT_NAND_DUMP", "")
 # Read each dump piece raw, with its OOB, and send the board identity first (soundtap-rescue).
-NAND_DUMP_OOB = os.environ.get("WLA_UBOOT_NAND_DUMP_OOB") == "1"
+NAND_DUMP_OOB = os.environ.get("SOUNDTAP_UBOOT_NAND_DUMP_OOB") == "1"
 # The ROM-USB restore of recovery/scripts/rom-usb-restore.py: 0xLENGTH:crc32 of the one blob
 # this build fetches and sources.
-NAND_SCRIPT = os.environ.get("WLA_UBOOT_NAND_SCRIPT", "")
+NAND_SCRIPT = os.environ.get("SOUNDTAP_UBOOT_NAND_SCRIPT", "")
 # The netconsole preamble every probe starts with. Spelled once here and once in the
 # build script, so a probe that drifts in either place fails this check.
 NET = ("setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; "
@@ -105,7 +105,7 @@ elif os.environ.get("ST10_UBOOT_KERNEL_INSTALL"):
                    f"if crc32 -v 0x82000000 0x500000 {KERNEL_INSTALL}; then mark 8; "
                    "if nand erase 0x780000 0x500000; then mark 9; "
                    "if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi")
-elif os.environ.get("WLA_UBOOT_FIT_NC_PROBE") == "1":
+elif os.environ.get("SOUNDTAP_UBOOT_FIT_NC_PROBE") == "1":
     # The first boot of this chain on a model nobody has run it on. Every echo is a
     # step, so silence localises: no FIT-start means U-Boot never reached its command,
     # no FIT-fetched means the network did not come up, and FIT-bootm-returned means the
@@ -119,7 +119,7 @@ elif os.environ.get("WLA_UBOOT_FIT_NC_PROBE") == "1":
 # backup, the erase and write probes, the install, DHCP, memtest -- were checked
 # against CONFIG_BOOTCOMMAND="true" and could only ever fail. No knob means anything
 # different as one chain: the two chains had no condition in common.
-elif os.environ.get("WLA_UBOOT_NAND_BOOT") == "1":
+elif os.environ.get("SOUNDTAP_UBOOT_NAND_BOOT") == "1":
     import importlib.util
     _spec = importlib.util.spec_from_file_location("nand_check", Path(__file__).with_name("check_uboot_nand.py"))
     _nand = importlib.util.module_from_spec(_spec)
@@ -127,12 +127,12 @@ elif os.environ.get("WLA_UBOOT_NAND_BOOT") == "1":
     BOOTCOMMAND = _nand.BOOTCOMMAND
 else:
     BOOTCOMMAND = "true"
-ENV_IN_NAND = os.environ.get("WLA_UBOOT_ENV_IN_NAND") == "1"
+ENV_IN_NAND = os.environ.get("SOUNDTAP_UBOOT_ENV_IN_NAND") == "1"
 KERNEL_INSTALL_ENV = os.environ.get("ST10_UBOOT_KERNEL_INSTALL", "")
 # The ST10 kernel install turns the watchdog off in the same breath as it asks for the
 # markers: a 5 MiB crc32, erase and write do not fit inside the 60 s warm reset, and a
 # reset landing in the middle of that write leaves half a kernel in the slot that boots.
-NO_WATCHDOG = os.environ.get("WLA_UBOOT_NO_WATCHDOG") == "1" or bool(KERNEL_INSTALL_ENV)
+NO_WATCHDOG = os.environ.get("SOUNDTAP_UBOOT_NO_WATCHDOG") == "1" or bool(KERNEL_INSTALL_ENV)
 
 
 def require(config: str, value: str) -> None:
@@ -372,7 +372,7 @@ def check_kernel_install(config: str) -> None:
     require(config, "CONFIG_CRC32_VERIFY=y")
     require(config, "CONFIG_CMD_CRC32=y")
     require(config, "CONFIG_CMD_TFTPBOOT=y")
-    require(config, "CONFIG_CMD_WLAMARK=y")
+    require(config, "CONFIG_CMD_SOUNDTAPMARK=y")
     require(config, "CONFIG_ENV_IS_NOWHERE=y")
     reject(config, "CONFIG_CMD_SAVEENV=y")
     # Bare hex, the form U-Boot prints and the WLA install already requires. The first
@@ -413,10 +413,10 @@ def check_nand_script(config: str) -> None:
         require(config, value)
     reject(config, "CONFIG_CMD_SAVEENV=y")
     if not re.fullmatch(r"0x[0-9a-f]+", sc_len) or not re.fullmatch(r"[0-9a-f]{8}", sc_crc):
-        msg = "WLA_UBOOT_NAND_SCRIPT must be 0xLENGTH:crc32 with eight hex digits"
+        msg = "SOUNDTAP_UBOOT_NAND_SCRIPT must be 0xLENGTH:crc32 with eight hex digits"
         raise SystemExit(msg)
     if int(sc_len, 16) > NAND_SCRIPT_LIMIT:
-        msg = "WLA_UBOOT_NAND_SCRIPT blob exceeds 16 MiB"
+        msg = "SOUNDTAP_UBOOT_NAND_SCRIPT blob exceeds 16 MiB"
         raise SystemExit(msg)
     if BOOTCOMMAND.index("crc32 -v") > BOOTCOMMAND.index("source"):
         msg = "restore bootcmd sources the blob before checking it"
@@ -429,7 +429,7 @@ def check_lab_config(config: str) -> None:
     # may drop NAND/MMC while keeping it, or drop only the watchdog as the control for
     # whether the 50.4 s reset really came from it. The product NAND boot never autostarts
     # it: the SPL's timer guards U-Boot until the kernel takes over.
-    no_watchdog = NO_WATCHDOG or os.environ.get("WLA_UBOOT_NAND_BOOT") == "1"
+    no_watchdog = NO_WATCHDOG or os.environ.get("SOUNDTAP_UBOOT_NAND_BOOT") == "1"
     require(config, "# CONFIG_WATCHDOG_AUTOSTART is not set" if no_watchdog
             else "CONFIG_WATCHDOG_AUTOSTART=y")
     for value in (
@@ -465,7 +465,7 @@ def check_mlo(config: str, mlo: bytes) -> None:
     # The restore build belongs here too: its bootcmd is a one-off, its config differs by
     # construction, and it is served with an explicit --mlo-sha256 measured from the same build.
     diagnostic = "CONFIG_NETCONSOLE=y" in config or bool(NAND_SCRIPT)
-    if not diagnostic and not os.environ.get("WLA_UBOOT_LEGACY_SPL") and (
+    if not diagnostic and not os.environ.get("SOUNDTAP_UBOOT_LEGACY_SPL") and (
         not approved or approved.group(1) != hashlib.sha256(mlo).hexdigest()
     ):
         msg = "loader USB SPL hash does not match MLO"

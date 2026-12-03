@@ -312,8 +312,8 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.images = self.tmp / "images"
-        self.wla_mlo, self.uboot = make_mlo(1), make_uboot()
-        write_images(self.images, self.wla_mlo, self.uboot)
+        self.mlo, self.uboot = make_mlo(1), make_uboot()
+        write_images(self.images, self.mlo, self.uboot)
         # A docker that records it ran: a dry run must never start one.
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
@@ -360,7 +360,7 @@ class RomUsbRestoreTest(unittest.TestCase):
                 self.assertEqual(ops[-1][0], "verify")
                 self.assertEqual(ops[1], ("erase", "1-spare-uboot"))
                 self.assertEqual(ops[-2][1], "6-first-uboot")
-                spl = self.wla_mlo.ljust(BLOCK, b"\xff")
+                spl = self.mlo.ljust(BLOCK, b"\xff")
                 for w in steps:
                     if w["op"] == "write" and "spl" in w["step"]:
                         self.assertEqual(w["crc32"], f"{crc(spl):08x}")
@@ -380,7 +380,7 @@ class RomUsbRestoreTest(unittest.TestCase):
                 self.assertIn("erase   0x80000..0x180000      first U-Boot (NAND.U-Boot+0x0)", r.stdout)
                 self.assertIn("untouched: 0x240000..0x260000 (redundant environment", r.stdout)
                 self.assertIn("untouched: 0x260000..0x280000 (NAND.U-Boot-Env)", r.stdout)
-                self.assertRegex(r.stdout, r"WLA_UBOOT_NAND_SCRIPT=0x[0-9a-f]+:[0-9a-f]{8} ")
+                self.assertRegex(r.stdout, r"SOUNDTAP_UBOOT_NAND_SCRIPT=0x[0-9a-f]+:[0-9a-f]{8} ")
         self.assertFalse((self.tmp / "ran").exists(), "a dry run started a command")
         self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), ["bin", "images"])
 
@@ -391,8 +391,8 @@ class RomUsbRestoreTest(unittest.TestCase):
         stu = self.tmp / "Update.stu"
         stu.write_bytes(make_stu([
             ("soundtap-installer", b"installer" * 10), ("soundtap-kernel.rhino", b"k" * 100),
-            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl.binky", spl(self.wla_mlo)),
-            ("soundtap-uboot.binky", self.uboot), ("soundtap-spl.spotty", spl(self.wla_mlo))]))
+            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl.binky", spl(self.mlo)),
+            ("soundtap-uboot.binky", self.uboot), ("soundtap-spl.spotty", spl(self.mlo))]))
         for model in MODELS:
             with self.subTest(model):
                 a = self.plan("--model", model, "--images", str(self.images))
@@ -404,11 +404,11 @@ class RomUsbRestoreTest(unittest.TestCase):
         old = self.tmp / "old.stu"
         old.write_bytes(make_stu([
             ("soundtap-installer", b"installer" * 10), ("soundtap-kernel.rhino", b"k" * 100),
-            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl.binky", spl(self.wla_mlo)),
+            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl.binky", spl(self.mlo)),
             ("soundtap-uboot.binky", self.uboot), ("soundtap-spl.spotty", spl(st20_mlo))]))
         for model in MODELS:
             with self.subTest(model):
-                want = st20_mlo if model == "st20" else self.wla_mlo
+                want = st20_mlo if model == "st20" else self.mlo
                 got = self.plan("--model", model, "--stu", str(old))["spl"]["sha256"]
                 self.assertEqual(got, hashlib.sha256(want).hexdigest())
 
@@ -426,16 +426,16 @@ class RomUsbRestoreTest(unittest.TestCase):
     def test_refusals(self) -> None:
         """Oversized, missing, unsummed or malformed images are refused before anything runs."""
         big = self.tmp / "big"
-        write_images(big, self.wla_mlo, make_uboot(0xC0001))
+        write_images(big, self.mlo, make_uboot(0xC0001))
         exact = self.tmp / "exact"
-        write_images(exact, self.wla_mlo, make_uboot(0xC0000))
+        write_images(exact, self.mlo, make_uboot(0xC0000))
         self.assertEqual(self.tool("--model", "wla", "--images", str(exact), "--dry-run").returncode, 0)
         r = self.tool("--model", "wla", "--images", str(big), "--dry-run")
         self.assertEqual(r.returncode, 1)
         self.assertIn("over the 0xc0000", r.stderr)
 
         missing = self.tmp / "missing"
-        write_images(missing, self.wla_mlo, self.uboot)
+        write_images(missing, self.mlo, self.uboot)
         (missing / "uboot/u-boot.img").unlink()
         r = self.tool("--model", "st10", "--images", str(missing), "--dry-run")
         self.assertEqual(r.returncode, 1)
@@ -445,7 +445,7 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertIn("--images DIR or --stu FILE", r.stderr)
 
         nosums = self.tmp / "nosums"
-        write_images(nosums, self.wla_mlo, self.uboot, sums=False)
+        write_images(nosums, self.mlo, self.uboot, sums=False)
         self.assertIn("SHA256SUMS is missing",
                       self.tool("--model", "wla", "--images", str(nosums), "--dry-run").stderr)
         (self.images / "spl/MLO").write_bytes(make_mlo(5))
@@ -453,7 +453,7 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertIn("does not match", r.stderr)
 
         short = self.tmp / "short"
-        write_images(short, self.wla_mlo[:-1], self.uboot)
+        write_images(short, self.mlo[:-1], self.uboot)
         self.assertIn("declares 20488 bytes but holds 20487",
                       self.tool("--model", "wla", "--images", str(short), "--dry-run").stderr)
 
@@ -469,7 +469,7 @@ class RomUsbRestoreTest(unittest.TestCase):
 
     def board_for(self, bad: Iterable[int] = (), fail_write: int | None = None) -> tuple[Board, bytes]:
         """Run the boot-chain script every model gets on a fake board with an old chain; return it and the SPL."""
-        mlo = self.wla_mlo
+        mlo = self.mlo
         sessions = R.plan(R.Request(mlo=mlo, uboot=self.uboot))
         _script, blob = R.script_and_blob(sessions[0])
         # Whatever was there before: an old chain, and both environment copies.
@@ -527,7 +527,7 @@ class RomUsbRestoreTest(unittest.TestCase):
 
     def test_a_blob_with_another_crc_is_not_what_the_build_accepts(self) -> None:
         """The knob is the blob's length and crc32, so another blob gets another knob."""
-        sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
+        sessions = R.plan(R.Request(mlo=self.mlo, uboot=self.uboot))
         _script, blob = R.script_and_blob(sessions[0])
         self.assertEqual(R.uboot_knob(blob), f"{len(blob):#x}:{crc(blob):08x}")
         self.assertNotEqual(R.uboot_knob(blob[:-1] + b"\x01"), R.uboot_knob(blob))
@@ -596,13 +596,13 @@ class RomUsbRestoreTest(unittest.TestCase):
 
     def test_backup_refusals(self) -> None:
         """A backup's boot chain needs --backup-only, and bad sums or options are refused."""
-        backup = self.backup({0: self.wla_mlo.ljust(BLOCK, b"\xff")})
+        backup = self.backup({0: self.mlo.ljust(BLOCK, b"\xff")})
         r = self.tool("--model", "wla", "--images", str(self.images), "--backup", str(backup),
                       "--partition", "mtd0", "--dry-run")
         self.assertEqual(r.returncode, 1)
         self.assertIn("restore a backup's boot chain with --backup-only", r.stderr)
         # With --backup-only the board's own chain may go back, U-Boot first.
-        backup = self.backup({0: self.wla_mlo.ljust(BLOCK, b"\xff"),
+        backup = self.backup({0: self.mlo.ljust(BLOCK, b"\xff"),
                               4: self.uboot.ljust(0x1E0000, b"\xff")})
         info = self.plan("--model", "wla", "--backup-only", "--backup", str(backup),
                          "--partition", "mtd0", "--partition", "mtd4")
@@ -651,8 +651,8 @@ class BuildKnobTest(unittest.TestCase):
             fake.chmod(0o755)
             env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}",
                    "SOUNDTAP_REPO_REVISION": "a" * 40, "SOURCE_DATE_EPOCH": "1784143890",
-                   "WLA_UBOOT_OUT": f"{tmp}/out",
-                   "WLA_UBOOT_NAND_SCRIPT": knob, "OUT_CMD": f"{tmp}/cmd", "OUT_CFG": f"{tmp}/cfg"}
+                   "SOUNDTAP_UBOOT_OUT": f"{tmp}/out",
+                   "SOUNDTAP_UBOOT_NAND_SCRIPT": knob, "OUT_CMD": f"{tmp}/cmd", "OUT_CFG": f"{tmp}/cfg"}
             r = subprocess.run(["sh", str(builder)], check=False, env=env,
                                capture_output=True, text=True, timeout=60)
             cmd = Path(tmp, "cmd").read_text() if Path(tmp, "cmd").exists() else None
@@ -666,7 +666,7 @@ class BuildKnobTest(unittest.TestCase):
         knob = R.uboot_knob(blob)
         r, cmd, cfg = self.build_env(knob)
         self.assertEqual(r.returncode, 47, r.stderr)
-        env = {**os.environ, "WLA_UBOOT_NAND_SCRIPT": knob}
+        env = {**os.environ, "SOUNDTAP_UBOOT_NAND_SCRIPT": knob}
         checker = subprocess.run([sys.executable, "-c", "import runpy,sys; "
                                   "print(runpy.run_path(sys.argv[1])['BOOTCOMMAND'], end='')",
                                   str(ROOT / "os/support/check_uboot_ram.py")],
@@ -684,7 +684,7 @@ class BuildKnobTest(unittest.TestCase):
             with self.subTest(knob):
                 r, cmd, _ = self.build_env(knob)
                 self.assertEqual(r.returncode, 2, r.stderr)
-                self.assertIn("WLA_UBOOT_NAND_SCRIPT must be", r.stderr)
+                self.assertIn("SOUNDTAP_UBOOT_NAND_SCRIPT must be", r.stderr)
                 self.assertIsNone(cmd)
 
 

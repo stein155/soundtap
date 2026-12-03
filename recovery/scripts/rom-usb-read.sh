@@ -48,7 +48,7 @@ mkdir "${OUT}"
 trap 'rm -rf "$OUT" "$ART"' EXIT
 ART=$(mktemp -d)
 
-WLA_UBOOT_OUT="${ART}" WLA_UBOOT_NAND_DUMP="${NAME}:${OFF}:${LEN}" "${REPO}/os/bootloader/build-uboot.sh"
+SOUNDTAP_UBOOT_OUT="${ART}" SOUNDTAP_UBOOT_NAND_DUMP="${NAME}:${OFF}:${LEN}" "${REPO}/os/bootloader/build-uboot.sh"
 "${REPO}/recovery/loader/build.sh" all
 MLO_SHA=$(sha256sum "${ART}/MLO" | cut -d' ' -f1)
 UBOOT_SHA=$(sha256sum "${ART}/u-boot.img" | cut -d' ' -f1)

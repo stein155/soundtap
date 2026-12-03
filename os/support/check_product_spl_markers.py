@@ -16,21 +16,21 @@ def main() -> None:
     builder = BUILDER.read_text()
     patch = PATCH.read_text()
     opt_in = '[ "\'"$NAND_MARKERS"\'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-nand-markers.patch'
-    if "NAND_MARKERS=${WLA_PRODUCT_SPL_NAND_MARKERS:-}" not in builder or opt_in not in builder:
+    if "NAND_MARKERS=${SOUNDTAP_PRODUCT_SPL_NAND_MARKERS:-}" not in builder or opt_in not in builder:
         msg = "marker patch is not explicit opt-in"
         raise SystemExit(msg)
     if builder.index("git apply /repo/os/bootloader/uboot/uboot-nand-base.patch") > builder.index(opt_in):
         msg = "marker patch must follow retained NAND pinmux patch"
         raise SystemExit(msg)
     required = (
-        "#define WLA_DIAG_FIRST_BLOCK\t(0xf280000 / CONFIG_SYS_NAND_BLOCK_SIZE)",
-        "WLA_DIAG_FIRST_BLOCK + stage - 1",
+        "#define SOUNDTAP_DIAG_FIRST_BLOCK\t(0xf280000 / CONFIG_SYS_NAND_BLOCK_SIZE)",
+        "SOUNDTAP_DIAG_FIRST_BLOCK + stage - 1",
         '"SOUNDTAP-SPL:01\\n", "SOUNDTAP-SPL:02\\n"',
-        "wla_spl_diag_mark(1);",
-        "wla_spl_diag_mark(2);",
+        "soundtap_spl_diag_mark(1);",
+        "soundtap_spl_diag_mark(2);",
         "NAND_CMD_ERASE1",
         "NAND_CMD_PAGEPROG",
-        "WLA_DIAG_WAIT_US\t1000000",
+        "SOUNDTAP_DIAG_WAIT_US\t1000000",
         "inspect with nanddump --noecc",
         "writeb(buf[i], this->IO_ADDR_R)",
         "ndelay(150);",

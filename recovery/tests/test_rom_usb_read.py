@@ -41,7 +41,7 @@ def stubs(directory: Path, **scripts: str) -> None:
         path.chmod(0o755)
 
 
-class WlaRecoveryScripts(unittest.TestCase):
+class RecoveryScripts(unittest.TestCase):
     """rom-usb-read.sh and the loader's FIFO handling."""
 
     def setUp(self) -> None:
@@ -75,8 +75,8 @@ test "$(cat "$1/out")" = "$data"
         stubs(t / "bin", power="printf '%s\\n' \"$1\" >> \"$POWER_LOG\"",
               lsusb="printf '0451:6141\\n'", sleep=":", docker=DUMP_DOCKER,
               timeout='shift; exec "$@"')
-        stubs(t / "repo/os/bootloader", **{"build-uboot.sh": 'mkdir -p "$WLA_UBOOT_OUT"; '
-              'printf mlo > "$WLA_UBOOT_OUT/MLO"; printf uboot > "$WLA_UBOOT_OUT/u-boot.img"'})
+        stubs(t / "repo/os/bootloader", **{"build-uboot.sh": 'mkdir -p "$SOUNDTAP_UBOOT_OUT"; '
+              'printf mlo > "$SOUNDTAP_UBOOT_OUT/MLO"; printf uboot > "$SOUNDTAP_UBOOT_OUT/u-boot.img"'})
         stubs(t / "repo/recovery/loader", **{"build.sh": "exit 0"})
         (t / "parent").mkdir()
         # No maintainer paths: HOME points at an empty directory.

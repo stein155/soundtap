@@ -38,10 +38,10 @@ for v in ${variants}; do
 	ref=${out}/mainline-${v}
 	# The same flags the STU builders use; see build.yml.
 	case ${v} in
-	uboot) WLA_UBOOT_LEGACY_SPL=1 WLA_UBOOT_NAND_BOOT=1 WLA_UBOOT_ENV_IN_NAND=1 \
-		WLA_UBOOT_OUT=${ref} sh "${mainline}/build-uboot.sh"
+	uboot) SOUNDTAP_UBOOT_LEGACY_SPL=1 SOUNDTAP_UBOOT_NAND_BOOT=1 SOUNDTAP_UBOOT_ENV_IN_NAND=1 \
+		SOUNDTAP_UBOOT_OUT=${ref} sh "${mainline}/build-uboot.sh"
 		images="u-boot.img" ;;
-	spl) WLA_PRODUCT_SPL_OUT=${ref} sh "${mainline}/build-product-spl.sh"
+	spl) SOUNDTAP_PRODUCT_SPL_OUT=${ref} sh "${mainline}/build-product-spl.sh"
 		images="MLO" ;;
 	*) echo "unknown bootloader variant ${v}" >&2; exit 2 ;;
 	esac

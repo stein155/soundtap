@@ -15,7 +15,7 @@ index 2d057cbf..1c4798bd 100644
  static struct ctrl_dev *cdev = (struct ctrl_dev *)CTRL_DEVICE_BASE;
  
 +#ifdef CONFIG_MTD_RAW_NAND
-+static struct module_pin_mux wla_nand_pin_mux[] = {
++static struct module_pin_mux soundtap_nand_pin_mux[] = {
 +	{OFFSET(gpmc_ad0), MODE(0) | PULLUP_EN | RXACTIVE},
 +	{OFFSET(gpmc_ad1), MODE(0) | PULLUP_EN | RXACTIVE},
 +	{OFFSET(gpmc_ad2), MODE(0) | PULLUP_EN | RXACTIVE},
@@ -52,7 +52,7 @@ index 2d057cbf..1c4798bd 100644
 +void board_nand_pinmux(void)
 +{
 +	enable_basic_clocks();
-+	configure_module_pin_mux(wla_nand_pin_mux);
++	configure_module_pin_mux(soundtap_nand_pin_mux);
 +	gpmc_init();
 +}
 +#endif

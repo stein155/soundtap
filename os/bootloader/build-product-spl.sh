@@ -8,10 +8,10 @@ set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO=$(CDPATH= cd -- "${HERE}/../.." && pwd)
-OUT=${WLA_PRODUCT_SPL_OUT:-${HERE}/build/out-product-spl}
-ENTRY_RESET=${WLA_PRODUCT_SPL_ENTRY_RESET:-}
-NAND_MARKERS=${WLA_PRODUCT_SPL_NAND_MARKERS:-}
-USB_RECOVERY=${WLA_SPL_USB_RECOVERY:-}
+OUT=${SOUNDTAP_PRODUCT_SPL_OUT:-${HERE}/build/out-product-spl}
+ENTRY_RESET=${SOUNDTAP_PRODUCT_SPL_ENTRY_RESET:-}
+NAND_MARKERS=${SOUNDTAP_PRODUCT_SPL_NAND_MARKERS:-}
+USB_RECOVERY=${SOUNDTAP_SPL_USB_RECOVERY:-}
 IMAGE=debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818
 VERSION=2026.07
 SOURCE_SHA256=78e8bfc382fe388f9b55aa1daf8c563522a037779b5d4c349d1415e381f1243e
@@ -51,7 +51,7 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   # boot-device path when SPL_USB_ETHER is off.
   git apply /repo/os/bootloader/uboot/am335x-bringup.patch
   git apply /repo/os/bootloader/uboot/uboot-nand-base.patch
-  # Diagnostic-only. WLA_PRODUCT_SPL_ENTRY_RESET=1 makes the SPL warm-reset the moment
+  # Diagnostic-only. SOUNDTAP_PRODUCT_SPL_ENTRY_RESET=1 makes the SPL warm-reset the moment
   # it gets control, so a fresh mask-ROM generation answers whether it runs at all.
   [ "'"${ENTRY_RESET}"'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-entry-reset.patch
   # Diagnostic-only. Erases first two mtd11 eraseblocks and writes raw stage bytes.
@@ -115,8 +115,8 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   # header, then a GP header carrying size and load address. That is what the mask ROM
   # reads out of NAND: the stock mtd0 on this board has that exact shape. The raw .bin is
   # the USB format.
-  KCFLAGS="-DCONFIG_SYS_MMC_MAX_BLK_COUNT=0 -DCONFIG_USB_MAX_CONTROLLER_COUNT=0" make -j${WLA_PRODUCT_SPL_JOBS:-2} spl/u-boot-spl.bin
-  KCFLAGS="-DCONFIG_SYS_MMC_MAX_BLK_COUNT=0 -DCONFIG_USB_MAX_CONTROLLER_COUNT=0" make -j${WLA_PRODUCT_SPL_JOBS:-2} MLO
+  KCFLAGS="-DCONFIG_SYS_MMC_MAX_BLK_COUNT=0 -DCONFIG_USB_MAX_CONTROLLER_COUNT=0" make -j${SOUNDTAP_PRODUCT_SPL_JOBS:-2} spl/u-boot-spl.bin
+  KCFLAGS="-DCONFIG_SYS_MMC_MAX_BLK_COUNT=0 -DCONFIG_USB_MAX_CONTROLLER_COUNT=0" make -j${SOUNDTAP_PRODUCT_SPL_JOBS:-2} MLO
   cp MLO /out/MLO
   cp .config spl/u-boot-spl spl/u-boot-spl.bin spl/u-boot-spl.map /out/
   arm-linux-gnueabihf-size -A -d spl/u-boot-spl > /out/spl-size.txt

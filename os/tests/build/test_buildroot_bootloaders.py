@@ -100,11 +100,11 @@ class BootloaderPackageTests(unittest.TestCase):
             self.assertEqual(c["CONFIG_DEFAULT_DEVICE_TREE"], '"am335x-soundtap"', v)
             self.assertEqual(c["CONFIG_SPL_LEGACY_IMAGE_FORMAT"], "y", v)
             self.assertIn("CONFIG_GCC_VERSION", c, v)
-        uboot, wla_spl = (config(v) for v in VARIANTS)
-        self.assertEqual(wla_spl["CONFIG_SYS_NAND_U_BOOT_OFFS"], "0x80000")
-        self.assertEqual(wla_spl["CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND"], "0x180000")
-        self.assertEqual(wla_spl.get("CONFIG_SPL_USB_ETHER", "n"), "n")  # absent: its dependencies are off
-        self.assertEqual(wla_spl["CONFIG_SPL_SIZE_LIMIT"], "0x7420")
+        uboot, spl = (config(v) for v in VARIANTS)
+        self.assertEqual(spl["CONFIG_SYS_NAND_U_BOOT_OFFS"], "0x80000")
+        self.assertEqual(spl["CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND"], "0x180000")
+        self.assertEqual(spl.get("CONFIG_SPL_USB_ETHER", "n"), "n")  # absent: its dependencies are off
+        self.assertEqual(spl["CONFIG_SPL_SIZE_LIMIT"], "0x7420")
         self.assertEqual(uboot["CONFIG_LOCALVERSION_AUTO"], "n")
         self.assertEqual(uboot["CONFIG_HUSH_PARSER"], "y")
         self.assertEqual(uboot["CONFIG_CMD_FIXSIG"], "y")
@@ -117,7 +117,7 @@ class BootloaderPackageTests(unittest.TestCase):
             self.assertEqual(uboot[f"CONFIG_{key}"], value, key)
         # The boot command is the script's literal, character for character.
         self.assertEqual(uboot["CONFIG_BOOTCOMMAND"],
-                         '"{}"'.format(shell_literal(UBOOT_SH, '[ "${WLA_UBOOT_NAND_BOOT:-}" = 1 ]')))
+                         '"{}"'.format(shell_literal(UBOOT_SH, '[ "${SOUNDTAP_UBOOT_NAND_BOOT:-}" = 1 ]')))
 
     def test_profiles_ship_their_images(self) -> None:
         """The defconfig enables every variant and post-image.sh ships each image."""

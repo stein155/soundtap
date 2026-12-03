@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SPDX-FileCopyrightText: 2026 SoundTap contributors */
 
-#ifndef WLA_USB_BOOT_PROTOCOL_H
-#define WLA_USB_BOOT_PROTOCOL_H
+#ifndef SOUNDTAP_USB_BOOT_PROTOCOL_H
+#define SOUNDTAP_USB_BOOT_PROTOCOL_H
 
 #include <stdbool.h>
 #include <stddef.h>

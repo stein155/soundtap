@@ -298,7 +298,7 @@ index b5f69a45..2d057cbf 100644
  const struct dpll_params *get_dpll_ddr_params(void)
  {
 -	int ind = get_sys_clk_index();
-+	static const struct dpll_params wla_ddr = {266, 23, 1, -1, -1, -1, -1};
++	static const struct dpll_params soundtap_ddr = {266, 23, 1, -1, -1, -1, -1};
  
 -	if (board_is_evm_sk())
 -		return &dpll_ddr3_303MHz[ind];
@@ -308,7 +308,7 @@ index b5f69a45..2d057cbf 100644
 -		return &dpll_ddr3_303MHz[ind];
 -	else
 -		return &dpll_ddr2_266MHz[ind];
-+	return &wla_ddr;
++	return &soundtap_ddr;
  }
  
  static u8 bone_not_connected_to_ac_power(void)

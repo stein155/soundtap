@@ -150,7 +150,7 @@ never be flashed away. One development tool,
 `recovery/scripts/rom-usb-restore.py --model st10|st20|wla|st300`, takes the release's images (a built `output/os/images` with its
 `SHA256SUMS`, or the release STU) and:
 
-- builds a RAM U-Boot per session bound to one blob (`WLA_UBOOT_NAND_SCRIPT=0xLENGTH:crc32`): its
+- builds a RAM U-Boot per session bound to one blob (`SOUNDTAP_UBOOT_NAND_SCRIPT=0xLENGTH:crc32`): its
   bootcmd fetches `soundtap-rom-usb`, refuses it unless length and crc32 match, and `source`s the
   script image at its front;
 - has the ROM load the RAM SPL of that build on every model; it sets up DDR as the NAND SPL does
