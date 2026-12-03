@@ -454,8 +454,8 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertIn("invalid choice: 'st30'", r.stderr)
         self.assertFalse((self.tmp / "ran").exists())
 
-    def board_for(self, model: str, bad: Iterable[int] = (), fail_write: int | None = None) -> tuple[Board, bytes]:
-        """Run the model's boot-chain script on a fake board with an old chain; return it and the SPL."""
+    def board_for(self, bad: Iterable[int] = (), fail_write: int | None = None) -> tuple[Board, bytes]:
+        """Run the boot-chain script every model gets on a fake board with an old chain; return it and the SPL."""
         mlo = self.wla_mlo
         sessions = R.plan(R.Request(mlo=mlo, uboot=self.uboot))
         _script, blob = R.script_and_blob(sessions[0])
@@ -467,45 +467,43 @@ class RomUsbRestoreTest(unittest.TestCase):
 
     def test_script_writes_the_chain_in_order_on_a_fake_nand(self) -> None:
         """The board script writes the whole chain in order and leaves both environments alone."""
-        for model in MODELS:
-            with self.subTest(model):
-                board, mlo = self.board_for(model)
-                self.assertEqual(board.log[-1], ("reset",))
-                self.assertIn("RU-complete", board.echo)
-                def flash(off: int, n: int, board: Board = board) -> bytes:
-                    return b"".join(bytes(board.block(blk))
-                                    for blk in range(off // BLOCK, (off + n) // BLOCK))
-                uboot = self.uboot.ljust(0xC0000, b"\xff")
-                self.assertEqual(flash(0x180000, 0xC0000), uboot)
-                self.assertEqual(flash(0x80000, 0x100000), uboot.ljust(0x100000, b"\xff"))
-                for off in (0x0, 0x20000, 0x40000, 0x60000):
-                    self.assertEqual(flash(off, BLOCK), mlo.ljust(BLOCK, b"\xff"))
-                # Both environment copies are as they were.
-                self.assertEqual(flash(0x240000, 0x40000), bytes([0x5A]) * 0x40000)
-                order = [e[1] for e in board.log if e[0] == "erase"]
-                self.assertEqual(order, [0x180000, 0x20000, 0x40000, 0x60000, 0x0, 0x80000])
-                writes = [e[1] for e in board.log if e[0] == "write"]
-                self.assertEqual(writes[:5], [0x180000 + i * BLOCK for i in range(5)])
-                self.assertEqual(writes[-5:], [0x80000 + i * BLOCK for i in range(5)])
+        board, mlo = self.board_for()
+        self.assertEqual(board.log[-1], ("reset",))
+        self.assertIn("RU-complete", board.echo)
+        def flash(off: int, n: int, board: Board = board) -> bytes:
+            return b"".join(bytes(board.block(blk))
+                            for blk in range(off // BLOCK, (off + n) // BLOCK))
+        uboot = self.uboot.ljust(0xC0000, b"\xff")
+        self.assertEqual(flash(0x180000, 0xC0000), uboot)
+        self.assertEqual(flash(0x80000, 0x100000), uboot.ljust(0x100000, b"\xff"))
+        for off in (0x0, 0x20000, 0x40000, 0x60000):
+            self.assertEqual(flash(off, BLOCK), mlo.ljust(BLOCK, b"\xff"))
+        # Both environment copies are as they were.
+        self.assertEqual(flash(0x240000, 0x40000), bytes([0x5A]) * 0x40000)
+        order = [e[1] for e in board.log if e[0] == "erase"]
+        self.assertEqual(order, [0x180000, 0x20000, 0x40000, 0x60000, 0x0, 0x80000])
+        writes = [e[1] for e in board.log if e[0] == "write"]
+        self.assertEqual(writes[:5], [0x180000 + i * BLOCK for i in range(5)])
+        self.assertEqual(writes[-5:], [0x80000 + i * BLOCK for i in range(5)])
 
     def test_a_bad_block_under_data_stops_before_the_first_erase(self) -> None:
         """A bad block under data stops the run before the first erase.
 
         Block 2 of the first U-Boot copy: a write there would spread into block 8, the spare.
         """
-        board, _ = self.board_for("st20", bad={(0x80000 + 2 * BLOCK) // BLOCK})
+        board, _ = self.board_for(bad={(0x80000 + 2 * BLOCK) // BLOCK})
         self.assertEqual([e for e in board.log if e[0] in ("erase", "write")], [])
         self.assertIn("RU-failed-bad-blocks", board.echo)
         self.assertNotIn(("reset",), board.log)
 
     def test_a_bad_block_under_padding_is_fine(self) -> None:
         """A bad block under padding only is erased (skipped), never written, and the run completes."""
-        board, _ = self.board_for("wla", bad={(0x80000 + 7 * BLOCK) // BLOCK})
+        board, _ = self.board_for(bad={(0x80000 + 7 * BLOCK) // BLOCK})
         self.assertIn("RU-complete", board.echo)
 
     def test_a_failed_readback_stops_every_later_step(self) -> None:
         """A failed read-back stops every later step and names the step that failed."""
-        board, _ = self.board_for("st10", fail_write=0x40000)
+        board, _ = self.board_for(fail_write=0x40000)
         self.assertIn("RU-failed-3-spl.backup2", board.echo)
         erased = [e[1] for e in board.log if e[0] == "erase"]
         self.assertEqual(erased, [0x180000, 0x20000, 0x40000])
