@@ -51,7 +51,7 @@ kernel and rootfs, seconds rather than one).
 - A picture as soon as U-Boot runs instead of after the userspace boot. On the ST20 that is
   about 1.5-2 s after power-on, estimated from the code, not yet measured. The frame is the first
   thing `board_init` does, right after relocation and before NAND, the environment and autoboot.
-  Up to 0.1.0-alpha.12 the ST20 had an SPL of its own that first asked the micro-B port for a USB
+  Up to 0.1.0-alpha.14 the ST20 had an SPL of its own that first asked the micro-B port for a USB
   host (3 s for the RNDIS connect timeout with nothing plugged in); the one SPL every model now
   shares has no such ask.
 

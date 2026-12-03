@@ -120,7 +120,7 @@ index 7d3ef42d..5a8303d0 100644
  	timer_init();
 +	if (spl_board_is_scm())
 +		spl_bco_restart();
- 	/* WLA USB boot has no UART console; its mux setup hangs here. */
+ 	/* ROM USB boot has no UART console (seen on the WLA); its mux setup hangs here. */
  	setup_clocks_for_console();
  	/* pre-reloc dpll_ddr_regs pointer is invalid; use fixed AM335x registers. */
 @@ -516,7 +620,7 @@ void early_system_init(void)
@@ -129,6 +129,6 @@ index 7d3ef42d..5a8303d0 100644
  #endif
 -	watchdog_disable();
 +	/* s_init()'s spl_watchdog_start() owns the watchdog. */
- 	/* ROM USB boot already provides clocks; generic retune hangs on WLA. */
- 	/* no UART transport exists on WLA micro-USB. */
+ 	/* ROM USB boot already provides clocks; generic retune hangs (seen on the WLA). */
+ 	/* no UART transport exists on the micro-USB port (seen on the WLA). */
  #ifdef CONFIG_XPL_BUILD

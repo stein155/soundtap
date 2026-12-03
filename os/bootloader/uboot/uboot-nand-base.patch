@@ -64,7 +64,7 @@ index 2d057cbf..1c4798bd 100644
  
  	gd->bd->bi_boot_params = CFG_SYS_SDRAM_BASE + 0x100;
  #if defined(CONFIG_NOR) || defined(CONFIG_MTD_RAW_NAND)
-+	/* The WLA RAM-loading SPL does not enable peripheral clock domains. */
++	/* The RAM-loading SPL does not enable peripheral clock domains. */
 +	enable_basic_clocks();
  	gpmc_init();
  #endif

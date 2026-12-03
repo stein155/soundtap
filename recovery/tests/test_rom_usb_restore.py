@@ -398,7 +398,7 @@ class RomUsbRestoreTest(unittest.TestCase):
                 a = self.plan("--model", model, "--images", str(self.images))
                 b = self.plan("--model", model, "--stu", str(stu))
                 self.assertEqual(a["sessions"], b["sessions"])
-        # A release up to 0.1.0-alpha.12 carries the ST20's own SPL under that module: the
+        # A release up to 0.1.0-alpha.14 carries the ST20's own SPL under that module: the
         # ST20 takes it, the others the binky one.
         st20_mlo = make_mlo(99, 0x6100)
         old = self.tmp / "old.stu"

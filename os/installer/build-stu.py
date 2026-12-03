@@ -583,8 +583,8 @@ def build_tri_model_stu(args: argparse.Namespace) -> None:
         "soundtap-spl.binky": native_spl_payload(mlo),
         "soundtap-uboot.binky": uboot,
         "soundtap-kernel.spotty": bose_kernel_payload(args.spotty_kernel),
-        # The one SPL of every model, again under the ST20's name: soundtapd up to 0.1.0-alpha.12
-        # takes the ST20's SPL by that name and refuses a package without it.
+        # The one SPL of every model, again under the ST20's name: the installers of earlier releases
+        # take the ST20's SPL by that name and refuse a package without it.
         "soundtap-spl.spotty": native_spl_payload(mlo),
     }
     target = "soundtap-tri"

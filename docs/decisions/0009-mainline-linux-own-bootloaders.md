@@ -36,7 +36,7 @@ same shape: SoundTap's own SPL, U-Boot, kernel and rootfs, and no Bose boot code
   Bose's SPL does; before, only the ST300's recovery combo read them, after the board was chosen.
   The ST20 reads 1 there (`0x00011faf`, 2026-12-02); every speaker is read before its first
   install of this SPL. Only on the SCM does it
-  restart the BCO. Until 0.1.0-alpha.12 the ST20 had an SPL of its own (`st20-spl`, 0xfc00) that
+  restart the BCO. Until 0.1.0-alpha.14 the ST20 had an SPL of its own (`st20-spl`, 0xfc00) that
   asked USB ether for U-Boot before NAND; only the ROM-USB tool and a bench DHCP server answered
   that ask, and the ST20's owner-facing recovery is the USB stick
   ([ADR 0130](0130-usb-stick-recovery.md)), so the ask went and the ST20 takes the same SPL.

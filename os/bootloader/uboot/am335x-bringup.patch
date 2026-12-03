@@ -44,7 +44,7 @@ index 4e9ad893..febd33bc 100644
  #endif
 +	watchdog_disable();
 +	timer_init();
-+	/* WLA USB boot has no UART console; its mux setup hangs here. */
++	/* ROM USB boot has no UART console (seen on the WLA); its mux setup hangs here. */
 +	setup_clocks_for_console();
 +	/* pre-reloc dpll_ddr_regs pointer is invalid; use fixed AM335x registers. */
 +	clrsetbits_le32(CM_WKUP + 0x94, CM_CLKMODE_DPLL_DPLL_EN_MASK,
@@ -94,8 +94,8 @@ index 4e9ad893..febd33bc 100644
 -	set_uart_mux_conf();
 -	setup_early_clocks();
 -	uart_soft_reset();
-+	/* ROM USB boot already provides clocks; generic retune hangs on WLA. */
-+	/* no UART transport exists on WLA micro-USB. */
++	/* ROM USB boot already provides clocks; generic retune hangs (seen on the WLA). */
++	/* no UART transport exists on the micro-USB port (seen on the WLA). */
  #ifdef CONFIG_XPL_BUILD
  	/*
  	 * Save the boot parameters passed from romcode.
@@ -114,13 +114,13 @@ index 4e9ad893..febd33bc 100644
 +#else
 +	gd->arch.omap_boot_device = BOOT_DEVICE_NAND;
 +#endif
-+	/* avoid generic board autodetect; WLA uses fixed DDR settings. */
++	/* avoid generic board autodetect; the board uses fixed DDR settings. */
 +	return;
  #endif
  
  #ifdef CONFIG_XPL_BUILD
 -	spl_early_init();
-+	/* defer device-model probes until WLA DDR is initialized. */
++	/* defer device-model probes until the board's DDR is initialized. */
  #endif
  
  #ifdef CONFIG_TI_I2C_BOARD_DETECT
@@ -139,7 +139,7 @@ index 4e9ad893..febd33bc 100644
  static int am33xx_dm_post_init(void)
  {
 -	hw_data_init();
-+	/* fixed WLA AM335x setup; generic hw-data probing hangs in ROM boot. */
++	/* fixed AM335x setup for every model; generic hw-data probing hangs in ROM boot. */
  #if !CONFIG_IS_ENABLED(SKIP_LOWLEVEL_INIT)
  	early_system_init();
  #endif
@@ -325,7 +325,7 @@ index b5f69a45..2d057cbf 100644
 -		scale_vcores_bone(freq);
 -	else
 -		scale_vcores_generic(freq);
-+	/* WLA rails are already configured by hardware; avoid unknown-board PMIC writes. */
++	/* the board's rails are already configured by hardware; avoid unknown-board PMIC writes. */
  }
  
  void set_uart_mux_conf(void)
