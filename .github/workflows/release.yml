@@ -29,12 +29,30 @@ on:
         type: choice
         options: [os, app]
         default: os
+  # release-all.yml: one run builds the production candidate, then releases both lanes. The
+  # candidate is then an artifact of that run, not of a Build run found by commit.
+  workflow_call:
+    inputs:
+      lane:
+        required: true
+        type: string
+      build-run:
+        description: Run id whose candidate artifact the os lane publishes
+        required: false
+        type: string
+        default: ""
+    outputs:
+      tag:
+        description: The draft's tag
+        value: ${{ jobs.release.outputs.tag || jobs.app.outputs.tag }}
 
 permissions:
   contents: read
 
+# One release per lane at a time; the two lanes touch different tags and assets, so a run
+# that releases both does not queue one behind the other.
 concurrency:
-  group: release
+  group: release-${{ inputs.lane }}
   cancel-in-progress: false
 
 jobs:
@@ -54,10 +72,23 @@ jobs:
         run: |
           # Only main is released: a dispatch from a branch would sign that branch's code.
           test "$GITHUB_REF" = refs/heads/main || { echo "release only from main, not $GITHUB_REF" >&2; exit 1; }
-          n=$(gh run list -R "$GITHUB_REPOSITORY" -w build-stu.yml --commit "$GITHUB_SHA" \
-            --branch main --status success --json event,databaseId \
-            -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
-          test "$n" -gt 0 || { echo "CI (build-stu.yml) has not passed on $GITHUB_SHA" >&2; exit 1; }
+          # release-all.yml starts the build next to CI, so CI may still be running: wait for
+          # it (40 minutes at most) and pass on a success, fail on a finished run without one.
+          for i in $(seq 80); do
+            runs=$(gh run list -R "$GITHUB_REPOSITORY" -w build-stu.yml --commit "$GITHUB_SHA" \
+              --branch main --json event,status,conclusion \
+              -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")]')
+            n=$(jq '[.[] | select(.conclusion == "success")] | length' <<<"$runs")
+            test "$n" -gt 0 && exit 0
+            # No run yet counts as pending for the first 5 minutes: the push may be seconds old.
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            if [ "$pending" -eq 0 ] && { [ "$(jq length <<<"$runs")" -gt 0 ] || [ "$i" -gt 10 ]; }; then
+              break
+            fi
+            sleep 30
+          done
+          echo "CI (build-stu.yml) has not passed on $GITHUB_SHA" >&2
+          exit 1
       # Both lanes ship this commit's web UI; the README must show that UI (RELEASING.md, Steps).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,6 +117,8 @@ jobs:
         id: draft
         env:
           GH_TOKEN: ${{ github.token }}
+          # Set by release-all.yml; empty when this lane is dispatched by hand.
+          BUILD_RUN: ${{ inputs.build-run }}
         run: |
           version=$(tr -d ' \n' < os/VERSION)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[1-9][0-9]*)?$ ]] ||
@@ -96,8 +129,8 @@ jobs:
           ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null ||
             { echo "$tag exists: raise os/VERSION first" >&2; exit 1; }
           python3 tools/release/changelog.py check "$tag"
-          run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml --commit "$GITHUB_SHA" \
-            --status success -L 1 --json databaseId -q '.[0].databaseId')
+          run=${BUILD_RUN:-$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml --commit "$GITHUB_SHA" \
+            --status success -L 1 --json databaseId -q '.[0].databaseId')}
           test -n "$run" || { echo "no successful Build run on $GITHUB_SHA: run Build first" >&2; exit 1; }
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n candidate -D dist
           built=$(cat dist/commit)

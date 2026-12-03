@@ -246,14 +246,23 @@ so installing an older alpha over a newer one, or an alpha over its release, is 
 
 ```sh
 # set os/VERSION and app/VERSION to X.Y.Z-alpha.N with CHANGELOG.md sections for both tags, merge
-gh workflow run build.yml -f profile=production
-gh workflow run release.yml -f lane=os     # makes the draft and signs it
-gh workflow run release.yml -f lane=app
+gh workflow run release-all.yml            # build, both drafts, both signed; run it at once, next to CI
 # ...install both with their .sig on your own speakers through the Updates page...
 gh workflow run sign.yml -f tag=os-vX.Y.Z-alpha.N -f publish=true
 gh workflow run sign.yml -f tag=app-vX.Y.Z-alpha.N -f publish=true
 # then point the first-install feed at the alpha (step 8), while no release is out
 ```
+
+**Release all** (`release-all.yml`) is the three dispatches that were here (Build with
+`profile=production`, then `release.yml` for each lane) as one run, with the same gates: the
+production build starts at once, next to CI on the commit; `release.yml`'s CI check then waits
+for CI and fails when CI fails, so neither lane publishes a commit CI has not passed; the os lane
+publishes the candidate of this very run, byte for byte; an alpha's drafts are signed as before.
+`-f publish=true` also publishes them, which is the two `sign.yml` dispatches; leave it out until
+your own speakers took the drafts. The three workflows stay dispatchable on their own. A push of
+a `chore(release)` commit does not start the alpha-profile Build, because this run builds that
+commit as production; for a release commit that is not released at once, dispatch Build by hand.
+A release (not an alpha) still needs its hardware reports on `main` before `sign.yml` signs it.
 
 The first-install feed may name an alpha: new owners install it while no release is out. The
 install scripts install the newest release, and the newest alpha only while there is none.

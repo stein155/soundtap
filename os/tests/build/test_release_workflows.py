@@ -24,6 +24,7 @@ root = Path(__file__).parents[3]
 workflow = (root / ".github/workflows/build.yml").read_text()
 release = (root / ".github/workflows/release.yml").read_text()
 sign = (root / ".github/workflows/sign.yml").read_text()
+release_all = (root / ".github/workflows/release-all.yml").read_text()
 
 ci = (root / ".github/workflows/build-stu.yml").read_text()
 # The package job: everything before the install gate's matrix.
@@ -155,6 +156,52 @@ class ReleaseShapeTest(unittest.TestCase):
             self.assertNotIn("publish", block, job)
             self.assertIn("    secrets: inherit", block.splitlines(), job)
         self.assertEqual(release.count('echo "tag=$tag" >> "$GITHUB_OUTPUT"'), 2)
+
+
+class ReleaseAllTest(unittest.TestCase):
+    """release-all.yml: one dispatch from the production build to the signed drafts, with the gates of the three workflows it calls."""
+
+    def test_one_dispatch_runs_build_then_both_lanes(self) -> None:
+        """The production build starts at once; both lanes wait for it, and the os lane takes this run's candidate."""
+        self.assertIn("uses: ./.github/workflows/build.yml\n    with:\n      profile: production\n", release_all)
+        for job, lane in (("release-os", "os"), ("release-app", "app")):
+            block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("needs: build\n", block, job)
+            self.assertIn("uses: ./.github/workflows/release.yml\n", block, job)
+            self.assertIn(f"lane: {lane}\n", block, job)
+        self.assertIn("build-run: ${{ github.run_id }}", release_all)
+        self.assertNotIn("needs:", release_all.split("\n  build:\n", 1)[1].split("\n\n", 1)[0])
+        self.assertIn("workflow_call:", workflow)
+        self.assertIn("workflow_call:", release)
+
+    def test_publishing_is_optional_and_only_for_alphas(self) -> None:
+        """Nothing is published unless asked for, and only an alpha is, as sign.yml's own hardware-report rule needs for a release."""
+        self.assertIn("default: false", release_all)
+        for job, needs in (("publish-os", "release-os"), ("publish-app", "release-app")):
+            block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"if: inputs.publish && contains(needs.{needs}.outputs.tag, '-alpha.')", block, job)
+            self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
+            self.assertIn("    secrets: inherit", block.splitlines(), job)
+
+    def test_release_all_never_sees_the_release_key(self) -> None:
+        """Like release.yml: the key is sign.yml's, in its environment, from main."""
+        self.assertNotIn("SOUNDTAP_RELEASE_KEY", release_all)
+        self.assertNotIn("secrets.SOUNDTAP", release_all)
+        self.assertNotIn("environment:", release_all)
+
+    def test_ci_is_waited_for_not_skipped(self) -> None:
+        """The build no longer waits for CI, so ci-passed does: success passes, a finished run without one fails."""
+        gate = release.split("\n  release:")[0]
+        self.assertIn("for i in $(seq 80)", gate)
+        self.assertIn('-w build-stu.yml --commit "$GITHUB_SHA"', gate)
+        self.assertIn('select(.conclusion == "success")', gate)
+        self.assertIn("sleep 30", gate)
+        self.assertTrue(gate.rstrip().endswith('python3 tools/release/screenshots.py check "$GITHUB_SHA"'))
+        self.assertIn("run=${BUILD_RUN:-$(gh run list", release)
+
+    def test_a_production_build_never_queues_behind_an_alpha(self) -> None:
+        """The profile is part of Build's concurrency group, so a release's build starts at once."""
+        self.assertIn("group: buildroot-nand-${{ github.ref }}-${{ inputs.profile || 'alpha' }}", workflow)
 
 
 class CveJobTest(unittest.TestCase):

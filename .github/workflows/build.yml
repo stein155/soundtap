@@ -22,14 +22,27 @@ on:
         type: choice
         default: alpha
         options: [alpha, production]
+  # release-all.yml builds the production candidate as the first job of one release run.
+  workflow_call:
+    inputs:
+      profile:
+        description: "Buildroot profile (ADR 0011); release.yml publishes only production"
+        type: string
+        default: alpha
+    secrets:
+      NVD_API_KEY:
+        description: Optional; without it the CVE check keeps to NVD's keyless rate limit
+        required: false
 
 permissions:
   contents: read
 
-# One build per ref at a time: a build costs hours of runner time, and a second one on the
-# same ref would compile the same thing next to it. Queue, do not cancel.
+# One build per ref and profile at a time: a build costs hours of runner time, and a second
+# one on the same ref would compile the same thing next to it. Queue, do not cancel. The
+# profile is part of the group so a production build for a release never waits behind the
+# alpha build of the commit before it.
 concurrency:
-  group: buildroot-nand-${{ github.ref }}
+  group: buildroot-nand-${{ github.ref }}-${{ inputs.profile || 'alpha' }}
   cancel-in-progress: false
 
 jobs:

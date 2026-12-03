@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Release all
+
+# The whole release from one dispatch (RELEASING.md): the production build, then both release
+# lanes, then, for an alpha, their signing. It is the three manual dispatches in a row, each
+# still the same workflow with the same gates:
+#   build.yml   the production candidate. It starts at once, next to CI, which is what made
+#               the old route wait 14 minutes before the build could even begin.
+#   release.yml ci-passed waits for CI on this commit (and fails when CI fails), so neither
+#               lane publishes a commit CI has not passed; the os lane publishes this run's
+#               candidate, byte for byte, as before.
+#   sign.yml    an alpha's drafts are signed by release.yml as ever; with publish they are
+#               signed again and made public, as a second dispatch of sign.yml does.
+# build.yml, release.yml and sign.yml each stay dispatchable on their own.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the signed alpha drafts afterwards (only once your own speakers took them)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-all
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # What build.yml's package job asks for.
+    permissions:
+      actions: write
+      contents: read
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/build.yml
+    with:
+      profile: production
+    # The one secret the build reads: the CVE check's optional NVD key.
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+  release-os:
+    needs: build
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      lane: os
+      build-run: ${{ github.run_id }}
+    secrets: inherit
+
+  release-app:
+    needs: build
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      lane: app
+    secrets: inherit
+
+  publish-os:
+    needs: release-os
+    if: inputs.publish && contains(needs.release-os.outputs.tag, '-alpha.')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/sign.yml
+    with:
+      tag: ${{ needs.release-os.outputs.tag }}
+      publish: true
+    secrets: inherit
+
+  publish-app:
+    needs: release-app
+    if: inputs.publish && contains(needs.release-app.outputs.tag, '-alpha.')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/sign.yml
+    with:
+      tag: ${{ needs.release-app.outputs.tag }}
+      publish: true
+    secrets: inherit
