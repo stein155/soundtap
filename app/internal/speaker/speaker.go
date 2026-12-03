@@ -183,10 +183,6 @@ type WifiNetwork struct {
 	WEP    bool   `json:"wep,omitempty"`    // its password is a WEP key: Privacy without WPA (ADR 0136)
 }
 
-// The methods below let the legacy XML client satisfy web.Backend alongside the in-process
-// speakerstate. They map to the closest stock SoundTouch action so the same handlers work
-// against a real speaker (these mirror the fallbacks the web layer used to type-assert for).
-
 // Member is one speaker in a multiroom zone: its deviceID (which is also the
 // speaker's MAC, used as the zone's master id and a member's text content) and
 // its current LAN address.
