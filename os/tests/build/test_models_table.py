@@ -247,7 +247,7 @@ class UBootTable(unittest.TestCase):
         self.assertIn('env_get("rt_dtb")', recovery)
         self.assertIn('env_get("rt_kernel")', recovery)
         self.assertIn('env_get("rt_b")', recovery)
-        bootcmd = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
+        bootcmd = (ROOT / "os/bootloader/build-uboot.sh").read_text()
         self.assertIn("/boot/${rt_v}_${rt_m}.dtb", bootcmd)
         self.assertIn("/boot/uImage-${rt_v};", bootcmd)
         for name, m in MODELS.items():

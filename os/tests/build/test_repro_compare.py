@@ -40,7 +40,7 @@ def run(*args: str | Path, env: dict[str, str] | None = None) -> subprocess.Comp
                           text=True, env=env, check=False)
 
 
-IMAGES = {"zImage": b"kernel", "rootfs.ubi": b"ubi", "wla-spl/MLO": b"spl"}
+IMAGES = {"zImage": b"kernel", "rootfs.ubi": b"ubi", "spl/MLO": b"spl"}
 TREE = {"usr/bin/soundtapd": b"daemon", "etc/os-release": b"v1"}
 
 
@@ -77,11 +77,11 @@ class ReproCompare(unittest.TestCase):
 
     def test_names_each_image_that_differs(self) -> None:
         """Each image that differs is named, and only those."""
-        b = self.saved("b", files={**IMAGES, "zImage": b"other kernel", "wla-spl/MLO": b"x"})
+        b = self.saved("b", files={**IMAGES, "zImage": b"other kernel", "spl/MLO": b"x"})
         r = run("compare", self.saved("a"), b)
         self.assertEqual(r.returncode, 1)
         self.assertIn("differs: zImage", r.stdout)
-        self.assertIn("differs: wla-spl/MLO", r.stdout)
+        self.assertIn("differs: spl/MLO", r.stdout)
         self.assertNotIn("differs: rootfs.ubi", r.stdout)
         self.assertIn("NOT reproducible", r.stdout)
 

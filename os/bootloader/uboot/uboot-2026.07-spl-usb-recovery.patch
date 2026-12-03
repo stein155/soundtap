@@ -10,7 +10,7 @@ This rebuilds that net one layer lower, where it survives: the SPL tries NAND
 first and a FAT USB stick second. It needs nothing from the mask ROM, whose
 behaviour on the ST10 is unmeasured.
 
-Applied after wla-am335x-bringup.patch, so the board.c context below includes its ctrlc
+Applied after am335x-bringup.patch, so the board.c context below includes its ctrlc
 stub.
 
 The third hunk is a build fix, not a feature. am335x_evm.h guards its USB, PXE and

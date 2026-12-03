@@ -33,7 +33,7 @@ HOST_SOUNDTAP_BOOTLOADERS_DEPENDENCIES = \
 	host-util-linux
 
 # Debian bookworm's arm-linux-gnueabihf gcc 12.2.0-14cross1 and binutils 2.40-2, the
-# versions Dockerfile.wla-uboot installs, pinned by snapshot date and hash.
+# versions Dockerfile.uboot installs, pinned by snapshot date and hash.
 HOST_SOUNDTAP_BOOTLOADERS_DEBIAN = https://snapshot.debian.org/archive/debian/20260801T000000Z/pool/main
 HOST_SOUNDTAP_BOOTLOADERS_DEB_ARCH = $(if $(filter aarch64,$(HOSTARCH)),arm64,amd64)
 HOST_SOUNDTAP_BOOTLOADERS_DEBS = \
@@ -44,7 +44,7 @@ HOST_SOUNDTAP_BOOTLOADERS_DEBS = \
 HOST_SOUNDTAP_BOOTLOADERS_EXTRA_DOWNLOADS = $(HOST_SOUNDTAP_BOOTLOADERS_DEBS)
 
 HOST_SOUNDTAP_BOOTLOADERS_VARIANTS = \
-	$(if $(BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_WLA),wla-uboot wla-spl)
+	$(if $(BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_PRODUCT),uboot spl)
 HOST_SOUNDTAP_BOOTLOADERS_SCRIPT = $(BR2_EXTERNAL_SOUNDTAP_PATH)/package/soundtap-bootloaders/build-variant.sh
 # The image's profile, by the rule post-build.sh writes /etc/soundtap/profile with. U-Boot
 # no longer reads it: the USB stick checks no statement (ADR 0130).
@@ -100,7 +100,7 @@ define HOST_SOUNDTAP_BOOTLOADERS_LEGAL_INPUTS
 	mkdir -p $(HOST_SOUNDTAP_BOOTLOADERS_REDIST_SOURCES_DIR)/soundtap-inputs
 	cd $(BR2_EXTERNAL_SOUNDTAP_PATH)/.. && cp -a --parents LICENSE \
 		os/bootloader/uboot os/bootloader/source-date-epoch os/package/soundtap-bootloaders \
-		os/support/check_wla_uboot_dts.py \
+		os/support/check_uboot_dts.py \
 		$(HOST_SOUNDTAP_BOOTLOADERS_REDIST_SOURCES_DIR)/soundtap-inputs/
 endef
 HOST_SOUNDTAP_BOOTLOADERS_POST_LEGAL_INFO_HOOKS += HOST_SOUNDTAP_BOOTLOADERS_LEGAL_INPUTS
@@ -113,4 +113,4 @@ $(HOST_SOUNDTAP_BOOTLOADERS_TARGET_BUILD): \
 	$(wildcard $(BR2_EXTERNAL_SOUNDTAP_PATH)/package/soundtap-bootloaders/configs/*.config) \
 	$(wildcard $(BR2_EXTERNAL_SOUNDTAP_PATH)/bootloader/uboot/*) \
 	$(BR2_EXTERNAL_SOUNDTAP_PATH)/bootloader/source-date-epoch \
-	$(BR2_EXTERNAL_SOUNDTAP_PATH)/support/check_wla_uboot_dts.py
+	$(BR2_EXTERNAL_SOUNDTAP_PATH)/support/check_uboot_dts.py

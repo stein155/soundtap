@@ -2,24 +2,24 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Static safety check for opt-in WLA product-SPL NAND markers."""
+"""Static safety check for opt-in product-SPL NAND markers."""
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILDER = ROOT / "os/bootloader/build-wla-product-spl.sh"
-PATCH = ROOT / "os/bootloader/uboot/wla-product-spl-nand-markers.patch"
+BUILDER = ROOT / "os/bootloader/build-product-spl.sh"
+PATCH = ROOT / "os/bootloader/uboot/product-spl-nand-markers.patch"
 
 
 def main() -> None:
     """Check that the marker patch is opt-in, applies and writes only its diagnostic blocks."""
     builder = BUILDER.read_text()
     patch = PATCH.read_text()
-    opt_in = '[ "\'"$NAND_MARKERS"\'" = 1 ] && git apply /repo/os/bootloader/uboot/wla-product-spl-nand-markers.patch'
+    opt_in = '[ "\'"$NAND_MARKERS"\'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-nand-markers.patch'
     if "NAND_MARKERS=${WLA_PRODUCT_SPL_NAND_MARKERS:-}" not in builder or opt_in not in builder:
         msg = "marker patch is not explicit opt-in"
         raise SystemExit(msg)
-    if builder.index("git apply /repo/os/bootloader/uboot/wla-uboot-nand-base.patch") > builder.index(opt_in):
+    if builder.index("git apply /repo/os/bootloader/uboot/uboot-nand-base.patch") > builder.index(opt_in):
         msg = "marker patch must follow retained NAND pinmux patch"
         raise SystemExit(msg)
     required = (
@@ -47,7 +47,7 @@ def main() -> None:
     if "this->write_buf" in patch:
         msg = "SPL marker patch must not call unavailable write_buf"
         raise SystemExit(msg)
-    uboot = ROOT / "os/bootloader/build/cache-wla-uboot/u-boot-2026.07"
+    uboot = ROOT / "os/bootloader/build/cache-uboot/u-boot-2026.07"
     if not uboot.is_dir():
         msg = f"missing cached U-Boot tree: {uboot}"
         raise SystemExit(msg)

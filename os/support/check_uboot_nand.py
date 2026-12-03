@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Check WLA U-Boot proper's fixed UBI boot chain."""
+"""Check U-Boot proper's fixed UBI boot chain."""
 import sys
 from pathlib import Path
 
@@ -122,7 +122,7 @@ def main(out: Path, *, env_in_nand: bool = False) -> None:
             msg = f"u-boot.img cannot boot stock firmware: {needed.decode()} missing"
             raise SystemExit(msg)
     mode = "product, environment from mtd5" if env_in_nand else "probe, no environment"
-    print(f"WLA U-Boot NAND boot passed ({mode}): "
+    print(f"U-Boot NAND boot passed ({mode}): "
           "variant_raw picks binky/rhino, Pong then Ping, then reset")
 
 

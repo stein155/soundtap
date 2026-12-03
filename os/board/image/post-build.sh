@@ -16,13 +16,13 @@ target=$1
 # slot_boot tries /boot/uImage-${variant} out of the selected slot before the kernel
 # partition. One kernel, so the same bytes under each model's name: hard links, which
 # mkfs.ubifs keeps, so the slot holds them once.
-# shellcheck disable=SC2250 # os/tests/boot/test_wla_uboot_ram.py matches this text as written
+# shellcheck disable=SC2250 # os/tests/boot/test_uboot_ram.py matches this text as written
 "${HOST_DIR}/bin/mkimage" -A arm -O linux -T kernel -C none \
 	-a 0x80008000 -e 0x80008000 -n "Linux-6.12 SoundTap st10" \
 	-d "$BINARIES_DIR/zImage" "$target/boot/uImage-rhino"
 chmod 0644 "${target}/boot/uImage-rhino"
 for variant in binky ginger; do
-	# shellcheck disable=SC2250 # os/tests/boot/test_wla_uboot_ram.py matches this text as written
+	# shellcheck disable=SC2250 # os/tests/boot/test_uboot_ram.py matches this text as written
 	ln -f "$target/boot/uImage-rhino" "$target/boot/uImage-$variant"
 done
 # The ST20's copy carries its own name: the packager checks each uImage's name against

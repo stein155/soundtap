@@ -39,7 +39,7 @@ _spec.loader.exec_module(WLA_ENV)
 BOOTSELECT = (ROOT / "app/internal/flash/bootselect.go").read_text()
 FLASH = (ROOT / "app/internal/flash/flash.go").read_text()
 WLA_DTS = (ROOT / "os/board/common/dts/ti/omap/am335x-soundtap-wla.dts").read_text()
-UBOOT_CONFIG = (ROOT / "os/package/soundtap-bootloaders/configs/wla-uboot.config").read_text()
+UBOOT_CONFIG = (ROOT / "os/package/soundtap-bootloaders/configs/uboot.config").read_text()
 NAND_PARTITIONS = 13
 
 
@@ -779,7 +779,7 @@ int main(void)
 """
 
 SCM_PATCH = (ROOT / "os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch").read_text()
-# Applied in this order by os/bootloader/build-wla-uboot.sh.
+# Applied in this order by os/bootloader/build-uboot.sh.
 SPY_PATCHES = (SCM_PATCH, PATCH)
 
 # The module chains a stick can hold, as profiles.go names them.
@@ -1005,7 +1005,7 @@ class ProbeOptions(TypedDict, total=False):
 class UsbRecoveryProbe(unittest.TestCase):
     """The power-on path compiled from the patches: the gesture, the install and the way back to Bose."""
 
-    # variant_raw as board_late_init publishes it (hex; build-wla-uboot.sh: WLA 2518-2618,
+    # variant_raw as board_late_init publishes it (hex; build-uboot.sh: WLA 2518-2618,
     # ST10 3630). The ST20 is told apart by its chip package, whatever its ADC reads.
     BOARDS: ClassVar[dict[str, tuple[str, str]]] = {"st10": ("3630", "rhino"), "wla": ("2518", "binky"), "st20": ("", "spotty"),
                                                      "st300": ("3669", "ginger")}

@@ -1,4 +1,4 @@
-# The U-Boot release archive os/bootloader pins (build-wla-uboot.sh, build-wla-product-spl.sh).
+# The U-Boot release archive os/bootloader pins (build-uboot.sh, build-product-spl.sh).
 sha256  78e8bfc382fe388f9b55aa1daf8c563522a037779b5d4c349d1415e381f1243e  u-boot-2026.07.tar.bz2
 # From the snapshot.debian.org 20260801T000000Z bookworm Packages indexes.
 sha256  3defa99e008641444c75f2d38a06a53cdb5760f7db215fa4c62c58011fd410c9  binutils-arm-linux-gnueabihf_2.40-2_arm64.deb

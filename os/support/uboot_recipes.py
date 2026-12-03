@@ -33,7 +33,7 @@ has to be the kernel rather than the device tree -- both layouts ship
 /boot/binky_sm2.dtb at the same path.
 
 Booting stock needs two things mainline does not do by itself, both added by
-os/bootloader/uboot/ (wla-uboot-fixsig.patch, wla-uboot-variant-raw.patch): `fixsig`, which clears the vendor's boot marker from the uImage name
+os/bootloader/uboot/ (uboot-fixsig.patch, uboot-variant-raw.patch): `fixsig`, which clears the vendor's boot marker from the uImage name
 in RAM when doing so reproduces the header CRC already stored, and a live `variant_raw`
 sampled from the ADC in board_late_init, which their kernel expects on its command line.
 An earlier version of this file claimed their fixsig recomputes the header CRC. It does

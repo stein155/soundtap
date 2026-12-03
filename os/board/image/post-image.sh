@@ -31,5 +31,5 @@ grep -qx 'CONFIG_CMDLINE=""' "${images}/kernel.config" \
 	cd "${images}"
 	sha256sum zImage uImage-st10 uImage-st20 kernel.config rootfs.ubi \
 		am335x-soundtap-st10.dtb am335x-soundtap-wla.dtb am335x-soundtap-st20.dtb am335x-soundtap-st300.dtb \
-		am335x-soundtap-st20-iii.dtb am335x-soundtap-portable.dtb am335x-soundtap-sa5.dtb am335x-soundtap-lisa.dtb am335x-soundtap-lisa-scm.dtb wla-spl/MLO wla-uboot/u-boot.img >SHA256SUMS
+		am335x-soundtap-st20-iii.dtb am335x-soundtap-portable.dtb am335x-soundtap-sa5.dtb am335x-soundtap-lisa.dtb am335x-soundtap-lisa-scm.dtb spl/MLO uboot/u-boot.img >SHA256SUMS
 )

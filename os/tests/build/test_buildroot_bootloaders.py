@@ -3,7 +3,7 @@
 
 """Static contract for os/package/soundtap-bootloaders, the Buildroot build of the SPL and U-Boot images the STUs carry.
 
-os/bootloader/build-wla-uboot.sh and build-wla-product-spl.sh stay the reference. These
+os/bootloader/build-uboot.sh and build-product-spl.sh stay the reference. These
 tests hold the package to them without building anything: the same source archive, the same
 patches, a saved .config that carries what each variant's flags ask for, and the profiles
 that ship the results. check-mainline.sh (CI: buildroot-bootloaders.yml) is the part that
@@ -15,9 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 PKG = ROOT / "os/package/soundtap-bootloaders"
-UBOOT_SH = ROOT / "os/bootloader/build-wla-uboot.sh"
-SPL_SH = ROOT / "os/bootloader/build-wla-product-spl.sh"
-VARIANTS = ("wla-uboot", "wla-spl")
+UBOOT_SH = ROOT / "os/bootloader/build-uboot.sh"
+SPL_SH = ROOT / "os/bootloader/build-product-spl.sh"
+VARIANTS = ("uboot", "spl")
 # The value group of the CONFIG_X=value pattern; the "is not set" pattern has only the name.
 VALUE_GROUP = 2
 
@@ -79,9 +79,9 @@ class BootloaderPackageTests(unittest.TestCase):
         self.assertEqual(len(uboot), 10)
         self.assertEqual(len(spl), 4)
         # One SPL for every model, as stock has.
-        self.assertEqual(variant_patches("wla-spl"), spl)
+        self.assertEqual(variant_patches("spl"), spl)
         self.assertFalse((PKG / "configs/st20-spl.config").exists())
-        self.assertEqual(variant_patches("wla-uboot"), uboot)
+        self.assertEqual(variant_patches("uboot"), uboot)
         for p in uboot + spl:
             self.assertTrue((ROOT / p.removeprefix("/repo/")).is_file(), p)
 
@@ -97,7 +97,7 @@ class BootloaderPackageTests(unittest.TestCase):
         """Each saved .config carries the options its variant's flags ask for."""
         for v in VARIANTS:
             c = config(v)
-            self.assertEqual(c["CONFIG_DEFAULT_DEVICE_TREE"], '"am335x-soundtap-wla"', v)
+            self.assertEqual(c["CONFIG_DEFAULT_DEVICE_TREE"], '"am335x-soundtap"', v)
             self.assertEqual(c["CONFIG_SPL_LEGACY_IMAGE_FORMAT"], "y", v)
             self.assertIn("CONFIG_GCC_VERSION", c, v)
         uboot, wla_spl = (config(v) for v in VARIANTS)
@@ -122,10 +122,10 @@ class BootloaderPackageTests(unittest.TestCase):
     def test_profiles_ship_their_images(self) -> None:
         """The defconfig enables every variant and post-image.sh ships each image."""
         lines = (ROOT / "os/configs/soundtap_defconfig").read_text().splitlines()
-        for name in ("", "_WLA"):
+        for name in ("", "_PRODUCT"):
             self.assertIn(f"BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS{name}=y", lines)
         post_image = (ROOT / "os/board/image/post-image.sh").read_text()
-        for f in ("wla-spl/MLO", "wla-uboot/u-boot.img"):
+        for f in ("spl/MLO", "uboot/u-boot.img"):
             self.assertIn(f, post_image, f)
         self.assertIn('source "$BR2_EXTERNAL_SOUNDTAP_PATH/package/soundtap-bootloaders/Config.in"',
                       (ROOT / "os/package/Config.in").read_text())
@@ -133,10 +133,10 @@ class BootloaderPackageTests(unittest.TestCase):
     def test_compiler_is_the_mainline_one(self) -> None:
         """The package pins the Debian cross toolchain the reference Dockerfile installs.
 
-        Dockerfile.wla-uboot installs bookworm's gcc-arm-linux-gnueabihf; the package pins
+        Dockerfile.uboot installs bookworm's gcc-arm-linux-gnueabihf; the package pins
         the same Debian cross toolchain by version and hash.
         """
-        self.assertIn("gcc-arm-linux-gnueabihf", (ROOT / "os/bootloader/Dockerfile.wla-uboot").read_text())
+        self.assertIn("gcc-arm-linux-gnueabihf", (ROOT / "os/bootloader/Dockerfile.uboot").read_text())
         mk = (PKG / "soundtap-bootloaders.mk").read_text()
         digests = (PKG / "soundtap-bootloaders.hash").read_text()
         debs = re.findall(r"/([\w.+-]+)_(2\.40-2|12\.2\.0-14cross1)_(?:\$\(HOST_SOUNDTAP_BOOTLOADERS_DEB_ARCH\)|all)\.deb", mk)

@@ -136,5 +136,5 @@ WDT1 (a hang inside U-Boot would then never reset, as on 2026-09-27).
   Tests: `os/tests/boot/test_reset_cause.py`, `app/internal/web/health_test.go`
   (`TestHealthReportsResetCause`), `app/cmd/soundtapd/roothelper_test.go`.
 - `os/bootloader/uboot/uboot-2026.07-spl-board.patch`: `spl_watchdog_start`, the SPL's window;
-  `os/bootloader/build-wla-uboot.sh` and `os/package/soundtap-bootloaders/configs/wla-uboot.config`:
+  `os/bootloader/build-uboot.sh` and `os/package/soundtap-bootloaders/configs/uboot.config`:
   U-Boot without `WATCHDOG_AUTOSTART`.

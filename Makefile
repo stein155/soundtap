@@ -283,8 +283,8 @@ stu:
 	SOUNDTAP_RHINO_KERNEL="$(IMAGES)/uImage-st10" \
 	SOUNDTAP_RHINO_ROOTFS="$(IMAGES)/rootfs.ubi" \
 	SOUNDTAP_SPOTTY_KERNEL="$(IMAGES)/uImage-st20" \
-	SOUNDTAP_BOOT_MLO="$(IMAGES)/wla-spl/MLO" \
-	SOUNDTAP_BOOT_UBOOT="$(IMAGES)/wla-uboot/u-boot.img" \
+	SOUNDTAP_BOOT_MLO="$(IMAGES)/spl/MLO" \
+	SOUNDTAP_BOOT_UBOOT="$(IMAGES)/uboot/u-boot.img" \
 	SOUNDTAP_STU_OUT="$(ROOT)/dist/Update-soundtap-buildroot.stu" \
 	sh "$(ROOT)/os/installer/build-universal-stu.sh"
 

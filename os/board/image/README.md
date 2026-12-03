@@ -16,7 +16,7 @@ with the packager and dry runs of `os/installer/build-universal-stu.sh`.
   Each speaker's U-Boot boots `/boot/uImage-${variant}` and `/boot/${variant}_${module_type}.dtb`.
 - **Post-build**: `rootfs/post-build.sh`, then `image/post-build.sh`. Console, overlay,
   busybox fragment, device table and UBI geometry belong to the `rootfs` directory.
-- **Bootloaders**: one SPL (`wla-spl`) and one U-Boot (`wla-uboot`) for every model, from
+- **Bootloaders**: one SPL (`spl`) and one U-Boot (`uboot`) for every model, from
   `host-soundtap-bootloaders`. Both tell the SM2 and SCM modules apart at run time by the chip
   package, as stock does.
 - **Packages**: both codec loaders, bcoflash, linux-firmware's WiLink firmware, the WiLink

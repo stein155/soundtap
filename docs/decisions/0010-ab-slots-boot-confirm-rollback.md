@@ -272,7 +272,7 @@ good update back).
   route.
 - `os/bootloader/uboot/uboot-2026.07-env-redundant.patch`,
   `os/bootloader/uboot/uboot-2026.07-bootcount-env.patch`,
-  `os/package/soundtap-bootloaders/configs/wla-uboot.config`: the U-Boot side.
+  `os/package/soundtap-bootloaders/configs/uboot.config`: the U-Boot side.
 - `os/installer/module/installer.c`: the first install's environment writes.
 - `os/support/uboot_env.py`: the offline writer of `uboot_recipes.py` and the stock-route dry run.
 - `os/overlay/etc/init.d/soundtap`: `set_reboot_mode`, `unconfirmed_boot_guard` (the count kept

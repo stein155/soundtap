@@ -112,7 +112,7 @@ class Plan(unittest.TestCase):
 
     def test_the_board_build_asks_for_the_same_reads(self) -> None:
         """The bootcmd the build script and its checker bake in reads raw pages, 2112 bytes each."""
-        checker = (ROOT / "os/support/check_wla_uboot_ram.py").read_text()
+        checker = (ROOT / "os/support/check_uboot_ram.py").read_text()
         build = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
         for text in (checker, build):
             self.assertIn("nand read.raw 0x82000000", text)

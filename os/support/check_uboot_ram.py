@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Check offline properties needed for WLA ROM USB RAM proof."""
+"""Check offline properties needed for the ROM USB RAM proof."""
 
 import hashlib
 import os
@@ -68,7 +68,7 @@ def dump_piece_raw(name: str, offset: str, length: str) -> str:
 if NAND_SCRIPT:
     # Writes only what the script in the one blob says, and only if the blob has exactly the
     # length and crc32 this build was made for. Console up for RU-start, then nulldev across
-    # the transfer: see build-wla-uboot.sh for the three shapes tried on the board.
+    # the transfer: see build-uboot.sh for the three shapes tried on the board.
     sc_len, _, sc_crc = NAND_SCRIPT.partition(":")
     BOOTCOMMAND = (NET + "echo RU-start; setenv stdout nulldev; setenv stderr nulldev; "
                    "tftpboot 0x81000000 soundtap-rom-usb; "
@@ -121,7 +121,7 @@ elif os.environ.get("WLA_UBOOT_FIT_NC_PROBE") == "1":
 # different as one chain: the two chains had no condition in common.
 elif os.environ.get("WLA_UBOOT_NAND_BOOT") == "1":
     import importlib.util
-    _spec = importlib.util.spec_from_file_location("nand_check", Path(__file__).with_name("check_wla_uboot_nand.py"))
+    _spec = importlib.util.spec_from_file_location("nand_check", Path(__file__).with_name("check_uboot_nand.py"))
     _nand = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(_nand)
     BOOTCOMMAND = _nand.BOOTCOMMAND
@@ -217,7 +217,7 @@ def check_legacy_uimage(image: bytes, payload: bytes) -> None:
         msg = "legacy uImage load/entry does not match legacy SPL address"
         raise SystemExit(msg)
     if b"soundtap-nand-pins" not in payload:
-        msg = "u-boot-dtb.bin lacks required WLA NAND device tree"
+        msg = "u-boot-dtb.bin lacks required NAND device tree"
         raise SystemExit(msg)
 
 
@@ -249,9 +249,9 @@ def main() -> None:
     """Check the U-Boot build in OUT (or the default) for the properties the RAM proof needs."""
     args = sys.argv[1:]
     if len(args) > 1:
-        msg = "usage: check_wla_uboot_ram.py [OUT]"
+        msg = "usage: check_uboot_ram.py [OUT]"
         raise SystemExit(msg)
-    out = Path(args[0]) if args else Path("os/bootloader/build/out-uboot-wla")
+    out = Path(args[0]) if args else Path("os/bootloader/build/out-uboot")
     config = (out / ".config").read_text()
     check_config(config)
     mlo = (out / "MLO").read_bytes()
@@ -262,7 +262,7 @@ def main() -> None:
     if POST_ENV_RESET:
         check_post_env_reset(out)
     check_spl(out, mlo)
-    print(f"WLA U-Boot RAM properties passed: raw-vector USB-Net SPL {len(mlo)}/{SPL_SIZE_LIMIT} bytes "
+    print(f"U-Boot RAM properties passed: raw-vector USB-Net SPL {len(mlo)}/{SPL_SIZE_LIMIT} bytes "
           f"at {SPL_TEXT_BASE:#x}; legacy uImage {len(image)}/{DRAM_IMAGE_CAP} bytes load/entry "
           f"{UBOOT_LOAD_ADDRESS:#x}; {BOOTCOMMAND!r} env-free bootcmd and RNDIS USB Ethernet")
 
@@ -298,9 +298,9 @@ def check_config(config: str) -> None:
 
 
 def check_base_config(config: str) -> None:
-    """Check what every WLA RAM build carries, its bootcmd included."""
+    """Check what every RAM build carries, its bootcmd included."""
     for value in (
-        'CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap-wla"', "CONFIG_SPL=y",
+        'CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap"', "CONFIG_SPL=y",
         "CONFIG_SPL_NET=y", "CONFIG_SPL_USB_GADGET=y", "CONFIG_SPL_USB_ETHER=y",
         "CONFIG_SPL_LEGACY_IMAGE_FORMAT=y",
         "CONFIG_TEXT_BASE=0x80100000",
@@ -478,7 +478,7 @@ def check_uboot_image(out: Path, image: bytes, payload: bytes) -> None:
     check_uboot_link((out / "u-boot").read_bytes(), (out / "u-boot.map").read_text(), image)
     require_usb0_peripheral(payload)
     if len(image) > DRAM_IMAGE_CAP:
-        msg = f"u-boot.img {len(image)} exceeds WLA DRAM window {DRAM_IMAGE_CAP}"
+        msg = f"u-boot.img {len(image)} exceeds DRAM window {DRAM_IMAGE_CAP}"
         raise SystemExit(
             msg,
         )
@@ -491,7 +491,7 @@ def check_uboot_image(out: Path, image: bytes, payload: bytes) -> None:
 def check_post_env_reset(out: Path) -> None:
     """Check the post-env reset probe resets right after initr_env."""
     patch = (Path(__file__).parents[2] / "os" / "bootloader" / "uboot" /
-             "wla-uboot-post-env-reset.patch").read_text()
+             "uboot-post-env-reset.patch").read_text()
     if "+\tINITCALL(initr_env);\n+\treset_cpu();" not in patch:
         msg = "post-env reset is not immediately after initr_env"
         raise SystemExit(msg)

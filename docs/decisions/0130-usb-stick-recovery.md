@@ -26,7 +26,7 @@ has nothing but the speaker and a stick.
 
 ## Decision
 
-SoundTap's U-Boot (`wla-uboot`, shared by every model, the only build with USB storage and FAT) runs the
+SoundTap's U-Boot (`uboot`, shared by every model, the only build with USB storage and FAT) runs the
 recovery at `EVT_LAST_STAGE_INIT`:
 
 - **The gesture.** The model comes from the board (`rt_v`, from the chip package in `EFUSE_SMA` on

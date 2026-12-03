@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The WLA's lab U-Boot for RAM boots: its builder, patches and check_wla_uboot_ram.py."""
+"""The WLA's lab U-Boot for RAM boots: its builder, patches and check_uboot_ram.py."""
 import os
 import shutil
 import struct
@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-CHECK = ROOT / "os/support/check_wla_uboot_ram.py"
-DTS_CHECK = ROOT / "os/support/check_wla_uboot_dts.py"
+CHECK = ROOT / "os/support/check_uboot_ram.py"
+DTS_CHECK = ROOT / "os/support/check_uboot_dts.py"
 BOOTCOMMAND = __import__("runpy").run_path(CHECK)["BOOTCOMMAND"]
-CONFIG = """CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap-wla"
+CONFIG = """CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap"
 CONFIG_SPL=y
 CONFIG_SPL_NET=y
 CONFIG_SPL_USB_GADGET=y
@@ -52,22 +52,22 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         """Archive builds have no .git, so supplied revision must be validated first."""
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / "archive"
-            builder = archive / "os/bootloader/build-wla-uboot.sh"
+            builder = archive / "os/bootloader/build-uboot.sh"
             builder.parent.mkdir(parents=True)
-            shutil.copy2(ROOT / "os/bootloader/build-wla-uboot.sh", builder)
+            shutil.copy2(ROOT / "os/bootloader/build-uboot.sh", builder)
             fake_docker = Path(tmp) / "docker"
             fake_docker.write_text('#!/bin/sh\ncase "$1" in build) exit 0;; image) printf fake;; run) exit 47;; esac\n')
             fake_docker.chmod(0o755)
             env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}",
                    "SOUNDTAP_REPO_REVISION": "a" * 40,
                    "SOURCE_DATE_EPOCH": "1784143890"}
-            result = subprocess.run(["sh", "os/bootloader/build-wla-uboot.sh"], check=False, cwd=archive,
+            result = subprocess.run(["sh", "os/bootloader/build-uboot.sh"], check=False, cwd=archive,
                                     env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 47, result.stderr)
             self.assertNotIn("fatal: not a git repository", result.stderr)
 
             env["SOUNDTAP_REPO_REVISION"] = "a" * 39
-            result = subprocess.run(["sh", "os/bootloader/build-wla-uboot.sh"], check=False, cwd=archive,
+            result = subprocess.run(["sh", "os/bootloader/build-uboot.sh"], check=False, cwd=archive,
                                     env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 2)
             self.assertIn("SOUNDTAP_REPO_REVISION must be exactly 40 hexadecimal characters", result.stderr)
@@ -79,7 +79,7 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         full U-Boot build executes; the checker run below holds the built result to the same
         addresses.
         """
-        builder = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
+        builder = (ROOT / "os/bootloader/build-uboot.sh").read_text()
         self.assertIn("--disable SPL_LOAD_FIT --enable SPL_LEGACY_IMAGE_FORMAT", builder)
         self.assertEqual(builder.count("--enable SPL_LEGACY_IMAGE_FORMAT"), 1)
         self.assertNotIn("--disable SPL_LEGACY_IMAGE_FORMAT", builder)
@@ -90,11 +90,11 @@ class WlaUBootRamCheckTest(unittest.TestCase):
 
     def test_builder_registers_dts_after_final_config(self) -> None:
         """Build wiring inside the Docker cross build, read as text for the same reason."""
-        builder = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
-        dts = (ROOT / "os/bootloader/uboot/uboot-am335x-soundtap-wla.dts").read_text()
+        builder = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        dts = (ROOT / "os/bootloader/uboot/uboot-am335x-soundtap.dts").read_text()
         self.assertIn("--disable OF_UPSTREAM", builder)
-        self.assertLess(builder.index("make olddefconfig"), builder.index("cp /repo/os/bootloader/uboot/uboot-am335x-soundtap-wla.dts"))
-        self.assertIn("check_wla_uboot_dts.py .", builder)
+        self.assertLess(builder.index("make olddefconfig"), builder.index("cp /repo/os/bootloader/uboot/uboot-am335x-soundtap.dts"))
+        self.assertIn("check_uboot_dts.py .", builder)
         self.assertIn("make dtbs", builder)
         self.assertIn("dd if=MLO of=/out/MLO bs=1 skip=520 status=none", builder)
         self.assertNotIn("--enable UBIFS", builder)
@@ -112,10 +112,10 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         Builder wiring and a patch only the cross build applies, read as text; the checker
         run below holds the built result.
         """
-        builder = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
-        patch = (ROOT / "os/bootloader/uboot/wla-uboot-post-env-reset.patch").read_text()
+        builder = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        patch = (ROOT / "os/bootloader/uboot/uboot-post-env-reset.patch").read_text()
         self.assertIn("POST_ENV_RESET=${WLA_UBOOT_POST_ENV_RESET:-}", builder)
-        self.assertIn("git apply --unidiff-zero /repo/os/bootloader/uboot/wla-uboot-post-env-reset.patch", builder)
+        self.assertIn("git apply --unidiff-zero /repo/os/bootloader/uboot/uboot-post-env-reset.patch", builder)
         self.assertIn("+\tINITCALL(initr_env);\n+\treset_cpu();", patch)
 
     def test_watchdog_stays_a_separate_knob(self) -> None:
@@ -125,7 +125,7 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         the control for whether a reset came from it. Builder wiring, read as text; the
         checker run holds the gate.
         """
-        builder = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
+        builder = (ROOT / "os/bootloader/build-uboot.sh").read_text()
         self.assertIn("NO_WATCHDOG=${WLA_UBOOT_NO_WATCHDOG:-}", builder)
         self.assertIn("--disable WATCHDOG_AUTOSTART", builder)
         self.assertIn("WLA_UBOOT_NO_WATCHDOG needs exactly one reset checkpoint", builder)
@@ -137,11 +137,11 @@ class WlaUBootRamCheckTest(unittest.TestCase):
             dts = tree / "arch/arm/dts"
             dts.mkdir(parents=True)
             (tree / ".config").write_text(
-                'CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap-wla"\n# CONFIG_OF_UPSTREAM is not set\n')
-            (dts / "am335x-soundtap-wla.dts").write_text("/dts-v1/;\n")
-            (dts / "Makefile").write_text("dtb-y += am335x-soundtap-wla.dtb\n")
+                'CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap"\n# CONFIG_OF_UPSTREAM is not set\n')
+            (dts / "am335x-soundtap.dts").write_text("/dts-v1/;\n")
+            (dts / "Makefile").write_text("dtb-y += am335x-soundtap.dtb\n")
             subprocess.run(["python3", DTS_CHECK, tree], check=True)
-            (tree / ".config").write_text('CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap-wla"\n')
+            (tree / ".config").write_text('CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap"\n')
             self.assertNotEqual(subprocess.run(["python3", DTS_CHECK, tree], check=False).returncode, 0)
 
     def test_bringup_patch_keeps_its_ddr_init(self) -> None:
@@ -150,7 +150,7 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         It lives in a U-Boot patch that only the cross build compiles and only the board
         runs, so its values are read as text.
         """
-        patch = (ROOT / "os/bootloader/uboot/wla-am335x-bringup.patch").read_text()
+        patch = (ROOT / "os/bootloader/uboot/am335x-bringup.patch").read_text()
         self.assertIn("unsigned int timeout = 100000", patch)
         self.assertIn("static void config_vtp", patch)
         self.assertIn("config_ddr(303, &ioregs_evmsk, fast_bin ? &fast : &slow, &cmd, &emif, 0);", patch)
@@ -168,7 +168,7 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         # keep its configured PID. Assert that structure, not one literal line: the hunk nests
         # the original fallback inside #else, so the CONFIG_USB_GADGET_* line stays an
         # unchanged context line and asserting "#elif" here went stale.
-        patch = (ROOT / "os/bootloader/uboot/wla-am335x-bringup.patch").read_text()
+        patch = (ROOT / "os/bootloader/uboot/am335x-bringup.patch").read_text()
         self.assertIn("+#if defined(CONFIG_XPL_BUILD)", patch)
         self.assertIn("__constant_cpu_to_le16(0x6141)", patch)
         xpl = patch.index("+#if defined(CONFIG_XPL_BUILD)")
@@ -198,8 +198,8 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         Build wiring across the image steps, the U-Boot builder and its checker; only a
         full build runs them, so they are read as text.
         """
-        builder = (ROOT / "os/bootloader/build-wla-uboot.sh").read_text()
-        checker = (ROOT / "os/support/check_wla_uboot_nand.py").read_text()
+        builder = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        checker = (ROOT / "os/support/check_uboot_nand.py").read_text()
         post_build = (ROOT / "os/board/image/post-build.sh").read_text()
         # uImage-binky is built from zImage alone, not copied from $BINARIES_DIR/uImage:
         # that one carries an appended device tree whose own bootargs would win over the
@@ -212,7 +212,7 @@ class WlaUBootRamCheckTest(unittest.TestCase):
         self.assertIn("ubifsload 0x83000000 /boot/${rt_v}_${rt_m}.dtb", builder)
         board = (ROOT / "os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch").read_text()
         self.assertIn('hextoul(raw, NULL) >= 0x3100 ? "rhino" : "binky"', board)
-        self.assertIn("check_wla_uboot_nand.py", builder)
+        self.assertIn("check_uboot_nand.py", builder)
         self.assertIn("CONFIG_ENV_IS_NOWHERE=y", checker)
         self.assertIn('b"fixsig"', checker)
         self.assertIn("} > /out/PROVENANCE", builder)
@@ -282,7 +282,7 @@ def uimage(payload: bytes, load: int = 0x80100000) -> bytes:
     return bytes(header) + payload
 
 
-GOOD_CONFIG = """CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap-wla"
+GOOD_CONFIG = """CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap"
 CONFIG_SPL=y
 CONFIG_SPL_NET=y
 CONFIG_SPL_USB_GADGET=y
@@ -331,7 +331,7 @@ class FakeBuild:
 
 
 class CheckerRunTest(unittest.TestCase):
-    """check_wla_uboot_ram.py run against the output of a build, faked file by file.
+    """check_uboot_ram.py run against the output of a build, faked file by file.
 
     The good tree passes, and each property the RAM proof rests on fails it on its own.
     """
@@ -378,7 +378,7 @@ class CheckerRunTest(unittest.TestCase):
         """A good build passes."""
         code, out = self.check()
         self.assertEqual(code, 0, out)
-        self.assertIn("WLA U-Boot RAM properties passed", out)
+        self.assertIn("U-Boot RAM properties passed", out)
 
     def test_the_spl_must_parse_a_legacy_uimage(self) -> None:
         """An SPL without the legacy uImage format or its parser fails."""

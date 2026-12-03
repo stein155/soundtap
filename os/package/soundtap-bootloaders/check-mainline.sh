@@ -16,7 +16,7 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo=$(CDPATH= cd -- "${here}/../../.." && pwd)
 update=
 [ "${1:-}" != --update ] || { update=1; shift; }
-variants=${*:-wla-uboot wla-spl}
+variants=${*:-uboot spl}
 out=${BOOTLOADER_CHECK_OUT:-${repo}/os/bootloader/build/buildroot-bootloaders}
 mainline=${repo}/os/bootloader
 mkdir -p "${out}"
@@ -31,17 +31,17 @@ done
 grep -q "$(sha256sum <"${tarball}" | cut -d ' ' -f 1 || true)  u-boot-2026.07.tar.bz2" "${here}/soundtap-bootloaders.hash" || {
 	echo "${tarball} does not match soundtap-bootloaders.hash" >&2; rm -f "${tarball}"; exit 1
 }
-# The image build-wla-uboot.sh builds; the product SPL script installs the same packages.
-docker build -q -t soundtap-wla-uboot:bookworm-2026.07 -f "${mainline}/Dockerfile.wla-uboot" "${mainline}" >/dev/null
+# The image build-uboot.sh builds; the product SPL script installs the same packages.
+docker build -q -t soundtap-uboot:bookworm-2026.07 -f "${mainline}/Dockerfile.uboot" "${mainline}" >/dev/null
 
 for v in ${variants}; do
 	ref=${out}/mainline-${v}
 	# The same flags the STU builders use; see build.yml.
 	case ${v} in
-	wla-uboot) WLA_UBOOT_LEGACY_SPL=1 WLA_UBOOT_NAND_BOOT=1 WLA_UBOOT_ENV_IN_NAND=1 \
-		WLA_UBOOT_OUT=${ref} sh "${mainline}/build-wla-uboot.sh"
+	uboot) WLA_UBOOT_LEGACY_SPL=1 WLA_UBOOT_NAND_BOOT=1 WLA_UBOOT_ENV_IN_NAND=1 \
+		WLA_UBOOT_OUT=${ref} sh "${mainline}/build-uboot.sh"
 		images="u-boot.img" ;;
-	wla-spl) WLA_PRODUCT_SPL_OUT=${ref} sh "${mainline}/build-wla-product-spl.sh"
+	spl) WLA_PRODUCT_SPL_OUT=${ref} sh "${mainline}/build-product-spl.sh"
 		images="MLO" ;;
 	*) echo "unknown bootloader variant ${v}" >&2; exit 2 ;;
 	esac
@@ -56,7 +56,7 @@ for v in ${variants}; do
 
 	docker run --rm -e SOURCE_DATE_EPOCH="$(cat "${mainline}/source-date-epoch" || true)" \
 		-e CROSS_COMPILE=arm-linux-gnueabihf- -e JOBS="${JOBS:-2}" \
-		-v "${repo}:/repo:ro" -v "${out}:/check" soundtap-wla-uboot:bookworm-2026.07 \
+		-v "${repo}:/repo:ro" -v "${out}:/check" soundtap-uboot:bookworm-2026.07 \
 		sh /repo/os/package/soundtap-bootloaders/build-variant.sh "${v}" \
 		/check/u-boot-2026.07.tar.bz2 \
 		"/tmp/build-${v}" "/check/buildroot-${v}"

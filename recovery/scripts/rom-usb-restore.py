@@ -30,7 +30,7 @@ NAND.SPL* or NAND.U-Boot be restored: that is the full way back to the board's o
 --dry-run prints every step, with the exact flash ranges, and builds, writes and touches
 nothing. --json prints the same plan as JSON.
 
-Without --dry-run each session builds its RAM U-Boot (os/bootloader/build-wla-uboot.sh with
+Without --dry-run each session builds its RAM U-Boot (os/bootloader/build-uboot.sh with
 WLA_UBOOT_NAND_SCRIPT, Docker), checks the loader inputs without USB, asks for a typed
 confirmation, then runs recovery/loader. The loader must run as root: in Docker
 (the default, a Linux host with /dev/bus/usb) or natively (--loader native, run this as root).
@@ -104,7 +104,7 @@ TFTP_NAME = "soundtap-rom-usb"
 MARK_DONE = "RU-complete"
 LOADER_IMAGE = "soundtap-rom-usb-loader:bookworm"
 LOADER_DIR = REPO / "recovery/loader"
-UBOOT_BUILDER = REPO / "os/bootloader/build-wla-uboot.sh"
+UBOOT_BUILDER = REPO / "os/bootloader/build-uboot.sh"
 
 STU_HDR = 0x138
 STU_OVERLAP = 0x14
@@ -152,7 +152,7 @@ MODELS = {
                    "on. A full restore has not run on an ST300: make that bar's NAND backup first. "
                    "Disconnect micro-USB for normal reboots, or the bar stays in ROM USB boot."),
 }
-IMAGE_PATHS = {"binky": "wla-spl/MLO", "spotty": "wla-spl/MLO", "uboot": "wla-uboot/u-boot.img"}
+IMAGE_PATHS = {"binky": "spl/MLO", "spotty": "spl/MLO", "uboot": "uboot/u-boot.img"}
 
 
 class RefusedError(Exception):
@@ -183,7 +183,7 @@ def check_mlo(mlo: bytes, what: str) -> None:
     if load != SRAM_LOAD:
         msg = f"{what}: loads to {load:#010x}, not AM335x SRAM at 0x402f0400"
         raise RefusedError(msg)
-    # mkimage counts its own 8-byte GP header in the size (check_wla_product_spl.py).
+    # mkimage counts its own 8-byte GP header in the size (check_product_spl.py).
     if 0x200 + size > len(mlo):
         msg = f"{what}: declares {size} bytes but holds {len(mlo) - 0x200}"
         raise RefusedError(msg)
@@ -615,7 +615,7 @@ def print_plan(info: dict, *, dry: bool) -> None:
         p(f"\nsession {s['index']} of {len(info['sessions'])}: {s['title']}")
         p(f"  blob     {blob['name']}, {blob['bytes']:#x} bytes, crc32 {blob['crc32']}, "
           f"sha256 {blob['sha256']}")
-        p(f"  build    WLA_UBOOT_NAND_SCRIPT={s['uboot_knob']} sh os/bootloader/build-wla-uboot.sh")
+        p(f"  build    WLA_UBOOT_NAND_SCRIPT={s['uboot_knob']} sh os/bootloader/build-uboot.sh")
         p(f"  loader   rom-usb-loader --usb-spl ... --watch-file {blob['name']} ... "
           f"--watch-marker {MARK_DONE}")
         p("  on the board, in this order (flash offsets; NAND.U-Boot starts at 0x80000):")

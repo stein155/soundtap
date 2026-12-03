@@ -29,7 +29,7 @@ pieces of at most 16 MiB, and consecutive pieces are packed into sessions of at 
 `nand read.raw` (page and OOB interleaved, 2112 bytes per page) and uploads it with `tftpput`.
 Before the first piece it prints `rt_b`, `rt_m` and the SYSBOOT word. The `detect` image reads
 only `NAND.Manufacturing-Data`. `python3 recovery/soundtap-recovery bundle-spec` prints every
-session; `os/support/check_wla_uboot_ram.py` checks each built image against the same bootcmd.
+session; `os/support/check_uboot_ram.py` checks each built image against the same bootcmd.
 
 Two things found on a Wireless Link. Every `tftpput` halts U-Boot's Ethernet gadget, which
 returns as a new USB device; the loader's netconsole watch attaches to the next generation and

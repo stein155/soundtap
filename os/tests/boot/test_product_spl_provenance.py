@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""check_wla_product_spl holds the WLA SPL to the ROM's size ceiling and to its recorded provenance."""
+"""check_product_spl holds the WLA SPL to the ROM's size ceiling and to its recorded provenance."""
 import hashlib
 import importlib.util
 import tempfile
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location("product_spl", ROOT / "os/support/check_wla_product_spl.py")
+spec = importlib.util.spec_from_file_location("product_spl", ROOT / "os/support/check_product_spl.py")
 product_spl = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(product_spl)
 

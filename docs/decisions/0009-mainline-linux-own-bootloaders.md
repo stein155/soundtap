@@ -29,7 +29,7 @@ Speakers run mainline Linux (6.12 line) with SoundTap's own device trees and dri
 `os/drivers/`). The bootloader is mainline U-Boot and its SPL, built by the project. Every model ends in the
 same shape: SoundTap's own SPL, U-Boot, kernel and rootfs, and no Bose boot code kept as a fallback.
 
-- One SPL (`wla-spl`) for all models, as stock has one: NAND only, at most 0x7428 bytes, the size
+- One SPL (`spl`) for all models, as stock has one: NAND only, at most 0x7428 bytes, the size
   every SM2 ROM has taken. It enables the clocks, starts a 120 s watchdog and locks the MPU at
   600 MHz on every model. It tells the two modules apart by the chip package in `EFUSE_SMA`
   (bits 17:16): ZCE is the SM2 of the ST10, WLA and ST300, anything else the SCM of the ST20, as
@@ -40,7 +40,7 @@ same shape: SoundTap's own SPL, U-Boot, kernel and rootfs, and no Bose boot code
   asked USB ether for U-Boot before NAND; only the ROM-USB tool and a bench DHCP server answered
   that ask, and the ST20's owner-facing recovery is the USB stick
   ([ADR 0130](0130-usb-stick-recovery.md)), so the ask went and the ST20 takes the same SPL.
-- One U-Boot (`wla-uboot`) for all models at `NAND.U-Boot`+0, with the redundant environment in
+- One U-Boot (`uboot`) for all models at `NAND.U-Boot`+0, with the redundant environment in
   NAND, `bootcmd` selecting the slot and the boot count falling back to the other one
   ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). The board code sets the model (`rt_v`,
   `rt_m`), so the default recipe loads that model's device tree and kernel; the model choice lives
@@ -198,7 +198,7 @@ per range); a generic RAM U-Boot that sources any script (the crc32 compiled in 
 
 ## Code
 
-- `os/bootloader/build-wla-product-spl.sh`, `os/bootloader/build-wla-uboot.sh`,
+- `os/bootloader/build-product-spl.sh`, `os/bootloader/build-uboot.sh`,
   `os/package/soundtap-bootloaders/build-variant.sh`: the SPL and U-Boot builds.
 - `os/bootloader/uboot/uboot-2026.07-spl-board.patch`: the shared SPL (watchdog, chip-package
   check, ST20 BCO restart); `os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch`: the spare and its

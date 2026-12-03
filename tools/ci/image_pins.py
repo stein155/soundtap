@@ -26,7 +26,7 @@ LOCAL = {
     "soundtap-builder": "make builder, from os/container/Dockerfile.builder",
     "soundtap-bco-toolchain": "built by make test-bco from bco/app/Dockerfile",
     "soundtap-rom-usb-loader": "built by recovery/loader/build.sh from Dockerfile.loader",
-    "soundtap-wla-uboot": "built by os/bootloader/build-wla-uboot.sh from Dockerfile.wla-uboot",
+    "soundtap-uboot": "built by os/bootloader/build-uboot.sh from Dockerfile.uboot",
     "soundtap-armhf-gcc": "built by os/installer/module/build.sh from its toolchain/Dockerfile",
     "soundtap-nandsim-guest": "committed by nandsim-install-test.sh from its pinned RUNNER_IMAGE",
     "soundtap-rootfs-run": "committed by rootfs-run-test.sh from its pinned RUNNER_IMAGE",

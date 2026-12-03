@@ -201,5 +201,5 @@ and Spotify Connect pick their ports at run time, and pinning them means patchin
   `Access-Control-Allow-Origin` on `/api/version`.
 - `app/internal/web/confirm.go:needsPress`: the routes behind a hold.
 - `app/internal/web/spotify.go`: the open Spotify routes.
-- `os/bootloader/build-wla-uboot.sh`: U-Boot without `FIT_SIGNATURE`.
+- `os/bootloader/build-uboot.sh`: U-Boot without `FIT_SIGNATURE`.
 - `app/cmd/soundtapd/network.go`: the Wi-Fi credentials on `/mnt/nv`.

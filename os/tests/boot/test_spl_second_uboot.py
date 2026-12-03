@@ -74,7 +74,7 @@ class SplSecondUBoot(unittest.TestCase):
         so they are compared as text.
         """
         name = re.search(r'^\+#define SOUNDTAP_UBOOT_NAME\s+"([^"]+)"$', PATCH, re.MULTILINE).group(1)
-        for script in ("os/bootloader/build-wla-uboot.sh", "os/package/soundtap-bootloaders/build-variant.sh"):
+        for script in ("os/bootloader/build-uboot.sh", "os/package/soundtap-bootloaders/build-variant.sh"):
             self.assertIn(f'-n "{name}"', (ROOT / script).read_text(), script)
 
     @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")

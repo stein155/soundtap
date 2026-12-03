@@ -7,8 +7,8 @@ set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO=$(CDPATH= cd -- "${HERE}/../.." && pwd)
-OUT=${WLA_UBOOT_OUT:-${HERE}/build/out-uboot-wla}
-CACHE_ROOT=${HERE}/build/cache-wla-uboot
+OUT=${WLA_UBOOT_OUT:-${HERE}/build/out-uboot}
+CACHE_ROOT=${HERE}/build/cache-uboot
 [ -z "${WLA_UBOOT_CACHE:-}" ] || [ "${WLA_UBOOT_CACHE}" = "${CACHE_ROOT}" ] || {
   printf '%s\n' "WLA_UBOOT_CACHE must be ${CACHE_ROOT}" >&2; exit 2
 }
@@ -323,7 +323,7 @@ OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 mkdir -p "${CACHE}"
 CACHE=$(CDPATH= cd -- "${CACHE}" && pwd)
 # Docker layer cache retains pinned build dependencies; CACHE retains verified source and tree.
-BUILD_IMAGE=${WLA_UBOOT_BUILD_IMAGE:-soundtap-wla-uboot:bookworm-2026.07}
+BUILD_IMAGE=${WLA_UBOOT_BUILD_IMAGE:-soundtap-uboot:bookworm-2026.07}
 if [ "${SOUNDTAP_REPO_REVISION+x}" = x ]; then
   REPO_REV=${SOUNDTAP_REPO_REVISION}
   case "${REPO_REV}" in
@@ -340,7 +340,7 @@ fi
 [ "${WLA_UBOOT_CLEAN:-}" != 1 ] && BUILD_FLAGS= || BUILD_FLAGS=--no-cache
 # BUILD_FLAGS intentionally expands to Docker argv; only fixed local value is accepted above.
 # shellcheck disable=SC2086 # BUILD_FLAGS is a list of docker build options
-docker build -q ${BUILD_FLAGS} -t "${BUILD_IMAGE}" -f "${HERE}/Dockerfile.wla-uboot" "${HERE}" >/dev/null
+docker build -q ${BUILD_FLAGS} -t "${BUILD_IMAGE}" -f "${HERE}/Dockerfile.uboot" "${HERE}" >/dev/null
 BUILD_IMAGE_ID=$(docker image inspect --format "{{.Id}}" "${BUILD_IMAGE}")
 docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e REPO_REV="${REPO_REV}" -e BUILD_IMAGE_ID="${BUILD_IMAGE_ID}" -v "${REPO}:/repo:ro" -v "${OUT}:/out" -v "${CACHE}:/cache" "${BUILD_IMAGE}" sh -euc '
   export DEBIAN_FRONTEND=noninteractive
@@ -360,15 +360,15 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
   git init -q
   git add . && GIT_AUTHOR_DATE="@$SOURCE_DATE_EPOCH +0000" GIT_COMMITTER_DATE="@$SOURCE_DATE_EPOCH +0000" \
     git -c user.name=build -c user.email=build@example.invalid commit -qm source
-  git apply /repo/os/bootloader/uboot/wla-am335x-bringup.patch
-  git apply /repo/os/bootloader/uboot/wla-uboot-nand-base.patch
+  git apply /repo/os/bootloader/uboot/am335x-bringup.patch
+  git apply /repo/os/bootloader/uboot/uboot-nand-base.patch
   # Always. Without it our U-Boot cannot boot a stock kernel slot that the vendor
   # updater has marked, which is the slot their updater writes. It adds a command and
   # nothing else.
-  git apply /repo/os/bootloader/uboot/wla-uboot-fixsig.patch
+  git apply /repo/os/bootloader/uboot/uboot-fixsig.patch
   # Always, and for the same reason: their kernel is not CONFIG_CMDLINE_FORCE and expects
   # the bootloader to hand it a live variant_raw. Ours never sampled it.
-  git apply /repo/os/bootloader/uboot/wla-uboot-variant-raw.patch
+  git apply /repo/os/bootloader/uboot/uboot-variant-raw.patch
   # ST20 SCM: NAND WP# on gpmc_wpn, muxed when the chip package says SCM (ST20); also sets rt_v/rt_m for every model.
   git apply /repo/os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch
   # ST10/WLA: Wi-Fi lamp on from U-Boot, like stock; skipped at runtime on the ST20.
@@ -392,13 +392,13 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
     /repo/os/bootloader/uboot/soundtap-keys.h /repo/os/bootloader/uboot/tweetnacl.c \
     /repo/os/bootloader/uboot/tweetnacl.h board/ti/am335x/
   printf "#define SOUNDTAP_UBOOT_PROFILE \"%s\"\n" '"${UBOOT_PROFILE}"' > board/ti/am335x/soundtap-profile.h
-  [ "'"${UBOOT_MARKERS}"'" = 1 ] && git apply /repo/os/bootloader/uboot/wla-uboot-nand-markers.patch
-  [ "'"${UBOOT_MARKERS}"'" = 1 ] && git apply /repo/os/bootloader/uboot/wla-uboot-mark-cmd.patch
-  [ "'"${POST_ENV_RESET}"'" = 1 ] && git apply --unidiff-zero /repo/os/bootloader/uboot/wla-uboot-post-env-reset.patch
+  [ "'"${UBOOT_MARKERS}"'" = 1 ] && git apply /repo/os/bootloader/uboot/uboot-nand-markers.patch
+  [ "'"${UBOOT_MARKERS}"'" = 1 ] && git apply /repo/os/bootloader/uboot/uboot-mark-cmd.patch
+  [ "'"${POST_ENV_RESET}"'" = 1 ] && git apply --unidiff-zero /repo/os/bootloader/uboot/uboot-post-env-reset.patch
   export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
   make am335x_evm_defconfig < /dev/null
   ./scripts/config --file .config \
-    --disable OF_UPSTREAM --set-str DEFAULT_DEVICE_TREE am335x-soundtap-wla \
+    --disable OF_UPSTREAM --set-str DEFAULT_DEVICE_TREE am335x-soundtap \
     --enable SPL_USB_GADGET --enable SPL_USB_ETHER --enable SPL_NET \
     --disable SPL_ETH --disable SPL_MTD --disable SPL_NAND_SUPPORT --disable SPL_NAND_DRIVERS \
     --disable SPL_NAND_ECC --disable SPL_NAND_BASE --disable SPL_OS_BOOT \
@@ -471,9 +471,9 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
   # a guarded bootcmd becomes a list of commands that all run, which for the writing
   # builds means erasing on a failed checksum.
   grep -qx "CONFIG_HUSH_PARSER=y" .config
-  cp /repo/os/bootloader/uboot/uboot-am335x-soundtap-wla.dts arch/arm/dts/am335x-soundtap-wla.dts
-  printf "\ndtb-y += am335x-soundtap-wla.dtb\n" >> arch/arm/dts/Makefile
-  python3 /repo/os/support/check_wla_uboot_dts.py .
+  cp /repo/os/bootloader/uboot/uboot-am335x-soundtap.dts arch/arm/dts/am335x-soundtap.dts
+  printf "\ndtb-y += am335x-soundtap.dtb\n" >> arch/arm/dts/Makefile
+  python3 /repo/os/support/check_uboot_dts.py .
   make dtbs
   # U-Boot builds its timestamp header from SOURCE_DATE_EPOCH itself when that is set --
   # filechk_timestamp.h in its Makefile -- so nothing more is needed here for the time. The
@@ -497,9 +497,9 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
     printf "patches_sha256="; sha256sum /repo/os/bootloader/uboot/*.patch | sha256sum | cut -d" " -f1
     printf "verifier_sha256="; sha256sum /repo/os/bootloader/uboot/soundtap-sig.[ch] /repo/os/bootloader/uboot/soundtap-keys.h /repo/os/bootloader/uboot/tweetnacl.[ch] | sha256sum | cut -d" " -f1
     printf "profile='"${UBOOT_PROFILE}"'\n"
-    printf "builder_sha256="; sha256sum /repo/os/bootloader/build-wla-uboot.sh | cut -d" " -f1
-    printf "checker_sha256="; sha256sum /repo/os/support/check_wla_uboot_ram.py | cut -d" " -f1
-    printf "dts_sha256="; sha256sum /repo/os/bootloader/uboot/uboot-am335x-soundtap-wla.dts | cut -d" " -f1
+    printf "builder_sha256="; sha256sum /repo/os/bootloader/build-uboot.sh | cut -d" " -f1
+    printf "checker_sha256="; sha256sum /repo/os/support/check_uboot_ram.py | cut -d" " -f1
+    printf "dts_sha256="; sha256sum /repo/os/bootloader/uboot/uboot-am335x-soundtap.dts | cut -d" " -f1
     printf "repo_revision=%s\n" "$REPO_REV"
     printf "source_date_epoch=%s\n" "$SOURCE_DATE_EPOCH"
     printf "config_sha256="; sha256sum .config | cut -d" " -f1
@@ -508,7 +508,7 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
     printf "build_image_id=%s\n" "$BUILD_IMAGE_ID"
   } > /out/PROVENANCE
 '
-WLA_UBOOT_LEGACY_SPL=${WLA_UBOOT_LEGACY_SPL:-} WLA_UBOOT_NAND_INSTALL=${NAND_INSTALL} WLA_UBOOT_NO_WATCHDOG=${NO_WATCHDOG} WLA_UBOOT_POST_ENV_RESET=${POST_ENV_RESET} WLA_UBOOT_ENV_IN_NAND=${ENV_IN_NAND} python3 "${REPO}/os/support/check_wla_uboot_ram.py" "${OUT}"
-[ "${WLA_UBOOT_NAND_BOOT:-}" != 1 ] || python3 "${REPO}/os/support/check_wla_uboot_nand.py" \
+WLA_UBOOT_LEGACY_SPL=${WLA_UBOOT_LEGACY_SPL:-} WLA_UBOOT_NAND_INSTALL=${NAND_INSTALL} WLA_UBOOT_NO_WATCHDOG=${NO_WATCHDOG} WLA_UBOOT_POST_ENV_RESET=${POST_ENV_RESET} WLA_UBOOT_ENV_IN_NAND=${ENV_IN_NAND} python3 "${REPO}/os/support/check_uboot_ram.py" "${OUT}"
+[ "${WLA_UBOOT_NAND_BOOT:-}" != 1 ] || python3 "${REPO}/os/support/check_uboot_nand.py" \
   ${ENV_IN_NAND:+--env-in-nand} "${OUT}"
 sha256sum "${OUT}/MLO" "${OUT}/u-boot.img"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The WLA product SPL: its builder and check_wla_product_spl.py against a faked build output."""
+"""The WLA product SPL: its builder and check_product_spl.py against a faked build output."""
 import contextlib
 import hashlib
 import importlib.util
@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-spec = importlib.util.spec_from_file_location("product_spl", ROOT / "os/support/check_wla_product_spl.py")
+spec = importlib.util.spec_from_file_location("product_spl", ROOT / "os/support/check_product_spl.py")
 product_spl = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(product_spl)
 
@@ -29,7 +29,7 @@ SYMBOLS = "402f1000 T spl_nand_load_image\n402f2000 T spl_parse_image_header\n"
 
 
 def product_out(out: Path, config: str | None = None, symbols: str = SYMBOLS, disassembly: str = DISASSEMBLY, spl_size: int = 0x6000) -> None:
-    """Write what build-wla-product-spl.sh leaves behind, with an SPL of spl_size bytes."""
+    """Write what build-product-spl.sh leaves behind, with an SPL of spl_size bytes."""
     spl = bytes.fromhex("0f0000ea").ljust(spl_size, b"\0")
     ch = bytearray(b"\0" * product_spl.GP_HEADER_OFFSET)
     ch[:4] = bytes.fromhex("40000000")
@@ -54,10 +54,10 @@ class ProductSplTest(unittest.TestCase):
 
     def test_nand_marker_diagnostic_static_contract(self) -> None:
         """The NAND marker check passes on the cached U-Boot tree that only a WLA SPL build leaves behind."""
-        if not (ROOT / "os/bootloader/build/cache-wla-uboot/u-boot-2026.07").is_dir():
-            self.skipTest("no cached WLA U-Boot tree; run build-wla-product-spl.sh first")
+        if not (ROOT / "os/bootloader/build/cache-uboot/u-boot-2026.07").is_dir():
+            self.skipTest("no cached U-Boot tree; run build-product-spl.sh first")
         subprocess.run(
-            ["python3", str(ROOT / "os/support/check_wla_product_spl_markers.py")],
+            ["python3", str(ROOT / "os/support/check_product_spl_markers.py")],
             check=True,
         )
 
@@ -69,19 +69,19 @@ class ProductSplTest(unittest.TestCase):
         to the NAND-only boundary. CONFIG_SPL_NAND_INIT is asked for but not required of
         the result: it does not survive into a 2026.07 .config.
         """
-        builder = (ROOT / "os/bootloader/build-wla-product-spl.sh").read_text()
+        builder = (ROOT / "os/bootloader/build-product-spl.sh").read_text()
         self.assertIn("VERSION=2026.07", builder)
         self.assertIn("--enable SPL_NAND_IDENT --enable SPL_NAND_AM33XX_BCH", builder)
         self.assertIn("--enable SPL_NAND_INIT --enable SPL_LEGACY_IMAGE_FORMAT", builder)
         self.assertIn("--disable SPL_USB_GADGET --disable SPL_USB_ETHER --disable SPL_NET", builder)
         self.assertIn("--disable SPL_MMC --disable MMC --disable USB --disable USB_GADGET --disable NET", builder)
-        self.assertIn("--set-str DEFAULT_DEVICE_TREE am335x-soundtap-wla", builder)
+        self.assertIn("--set-str DEFAULT_DEVICE_TREE am335x-soundtap", builder)
         self.assertIn("--set-val SPL_TEXT_BASE 0x402f0400 --set-val SPL_SIZE_LIMIT 0x7420", builder)
         self.assertIn("CONFIG_USB_MAX_CONTROLLER_COUNT=0", builder)
 
 
 class ProductSplCheckerRun(unittest.TestCase):
-    """check_wla_product_spl.py against a faked build output.
+    """check_product_spl.py against a faked build output.
 
     The good tree passes, and a lab loader, a NAND loader that does not parse the U-Boot
     header or an SPL past the ROM's measured ceiling each fail it.

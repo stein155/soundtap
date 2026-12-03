@@ -2,13 +2,13 @@
 
 The files here are build inputs, not documentation. The Buildroot package
 (`os/package/soundtap-bootloaders/build-variant.sh`) and the standalone
-`os/bootloader/build-wla-uboot.sh` and `build-wla-product-spl.sh` copy them into the U-Boot
+`os/bootloader/build-uboot.sh` and `build-product-spl.sh` copy them into the U-Boot
 tree at build time, and the build hashes them into its provenance. Beyond the U-Boot and SPL
-patches (`uboot-2026.07-*.patch`, `wla-*.patch`), these need a note:
+patches (`*.patch`), these need a note:
 
 | File | Used for |
 | --- | --- |
-| `uboot-am335x-soundtap-wla.dts` | the board's device tree, copied into `arch/arm/dts/` |
+| `uboot-am335x-soundtap.dts` | the board's device tree, copied into `arch/arm/dts/` |
 | `uboot-2026.07-spl-usb-recovery.patch` | the SPL USB fallback, behind `WLA_SPL_USB_RECOVERY=1` |
 | `soundtap-sig.c`, `soundtap-sig.h` | the statement verifier soundtapd's tests share (`app/internal/release/uboot_test.go`); the USB stick no longer checks a `.sig` (ADR 0130), so `board.c` does not call it |
 | `soundtap-keys.h` | the release keys it trusts, generated from `app/internal/release` (`UPDATE_UBOOT_KEYS=1`) |

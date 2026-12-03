@@ -71,10 +71,10 @@ jobs:
           cd output/bootloaders-ci/images
           # The mainline images these must equal.
           # Print the actual sums first, so a re-pin can be read off a failed run.
-          sha256sum wla-spl/MLO wla-uboot/u-boot.img
+          sha256sum spl/MLO uboot/u-boot.img
           sha256sum -c <<'SUMS'
-          0f782cda42f7b5c3aeee80debb47b2e507e276b238741f00449af354cafe35d6  wla-spl/MLO
-          772f6995c06933a33aea26f15ad51baaa9b8c6ee1d32c563c6ccba3b5ae26fa1  wla-uboot/u-boot.img
+          0f782cda42f7b5c3aeee80debb47b2e507e276b238741f00449af354cafe35d6  spl/MLO
+          772f6995c06933a33aea26f15ad51baaa9b8c6ee1d32c563c6ccba3b5ae26fa1  uboot/u-boot.img
           SUMS
       # One copy: the sums above hold both legs to the same bytes.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -6,10 +6,10 @@
 #
 #   build-variant.sh VARIANT UBOOT_TARBALL WORKDIR OUTDIR
 #
-# VARIANT is wla-uboot or wla-spl, the one U-Boot and the one SPL of every model. The caller sets CROSS_COMPILE and
+# VARIANT is uboot or spl, the one U-Boot and the one SPL of every model. The caller sets CROSS_COMPILE and
 # SOURCE_DATE_EPOCH. Buildroot calls this from soundtap-bootloaders.mk; CI also runs it in the
-# mainline builder image and demands the same bytes as build-wla-uboot.sh and
-# build-wla-product-spl.sh (.github/workflows/buildroot-bootloaders.yml).
+# mainline builder image and demands the same bytes as build-uboot.sh and
+# build-product-spl.sh (.github/workflows/buildroot-bootloaders.yml).
 #
 # The scripts/config calls are not repeated here. configs/VARIANT.config is the .config the
 # mainline script leaves behind (update-configs.sh copies it out), so what gets built is that
@@ -39,19 +39,19 @@ unset MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES O KBUILD_OUTPUT LOCALVERSION KCFL
 
 # The patch lists are the unconditional `git apply` lines of each mainline script.
 # os/tests/build/test_buildroot_bootloaders.py holds them to that.
-base="os/bootloader/uboot/wla-am335x-bringup.patch os/bootloader/uboot/wla-uboot-nand-base.patch"
+base="os/bootloader/uboot/am335x-bringup.patch os/bootloader/uboot/uboot-nand-base.patch"
 # shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
 spl="$base os/bootloader/uboot/uboot-2026.07-spl-board.patch os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch"
 # shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
-uboot="$base os/bootloader/uboot/wla-uboot-fixsig.patch os/bootloader/uboot/wla-uboot-variant-raw.patch os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch os/bootloader/uboot/uboot-2026.07-early-lamp.patch os/bootloader/uboot/uboot-2026.07-usb-recovery.patch os/bootloader/uboot/uboot-2026.07-st20-splash.patch os/bootloader/uboot/uboot-2026.07-env-redundant.patch os/bootloader/uboot/uboot-2026.07-bootcount-env.patch"
+uboot="$base os/bootloader/uboot/uboot-fixsig.patch os/bootloader/uboot/uboot-variant-raw.patch os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch os/bootloader/uboot/uboot-2026.07-early-lamp.patch os/bootloader/uboot/uboot-2026.07-usb-recovery.patch os/bootloader/uboot/uboot-2026.07-st20-splash.patch os/bootloader/uboot/uboot-2026.07-env-redundant.patch os/bootloader/uboot/uboot-2026.07-bootcount-env.patch"
 # shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
 case ${variant} in
-wla-spl) patches=$spl ;;
-wla-uboot) patches=$uboot ;;
+spl) patches=$spl ;;
+uboot) patches=$uboot ;;
 *) echo "unknown bootloader variant ${variant}" >&2; exit 2 ;;
 esac
 config=${here}/configs/${variant}.config
-dts=${repo}/os/bootloader/uboot/uboot-am335x-soundtap-wla.dts
+dts=${repo}/os/bootloader/uboot/uboot-am335x-soundtap.dts
 
 rm -rf "${work}"
 mkdir -p "${work}" "${out}"
@@ -66,15 +66,15 @@ git add . && GIT_AUTHOR_DATE="@${SOURCE_DATE_EPOCH} +0000" GIT_COMMITTER_DATE="@
 for p in ${patches}; do git apply "${repo}/${p}"; done
 cp "${repo}/os/bootloader/uboot/soundtap-splash.h" board/ti/am335x/
 # The USB stick's statement verifier, the release keys and the profile the stick is held to,
-# as build-wla-uboot.sh puts them next to board.c (ADR 0048).
+# as build-uboot.sh puts them next to board.c (ADR 0048).
 for f in soundtap-sig.c soundtap-sig.h soundtap-keys.h tweetnacl.c tweetnacl.h; do
 	cp "${repo}/os/bootloader/uboot/${f}" board/ti/am335x/
 done
 printf '#define SOUNDTAP_UBOOT_PROFILE "%s"\n' "${profile}" >board/ti/am335x/soundtap-profile.h
 
 case ${variant} in
-*-spl)
-	cp "${dts}" arch/arm/dts/am335x-soundtap-wla.dts
+spl)
+	cp "${dts}" arch/arm/dts/am335x-soundtap.dts
 	cp "${config}" .config
 	make olddefconfig </dev/null
 	cmp .config "${config}"
@@ -88,9 +88,9 @@ case ${variant} in
 	cp "${config}" .config
 	make olddefconfig </dev/null
 	cmp .config "${config}"
-	cp "${dts}" arch/arm/dts/am335x-soundtap-wla.dts
-	printf "\ndtb-y += am335x-soundtap-wla.dtb\n" >>arch/arm/dts/Makefile
-	python3 "${repo}/os/support/check_wla_uboot_dts.py" .
+	cp "${dts}" arch/arm/dts/am335x-soundtap.dts
+	printf "\ndtb-y += am335x-soundtap.dtb\n" >>arch/arm/dts/Makefile
+	python3 "${repo}/os/support/check_uboot_dts.py" .
 	make dtbs
 	make -j"${JOBS:-2}"
 	./tools/mkimage -A arm -O u-boot -T firmware -C none \

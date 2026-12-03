@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Check product WLA SPL loads U-Boot from NAND, not lab transports."""
+"""Check product SPL loads U-Boot from NAND, not lab transports."""
 import hashlib
 import struct
 import sys
@@ -19,11 +19,11 @@ SPL_LOAD_ADDRESS = 0x402F0400
 PARTITION_LIMIT = 128 * 1024
 # mkimage's GP header: size and load address, counted in the size it declares.
 GP_HEADER_SIZE = 8
-# `check_wla_product_spl.py OUT [STU]`: the argv lengths with and without the STU.
+# `check_product_spl.py OUT [STU]`: the argv lengths with and without the STU.
 ARGC_WITHOUT_STU = 2
 ARGC_WITH_STU = 3
 REQUIRED_CONFIG = (
-    'CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap-wla"', "CONFIG_SPL_MTD=y",
+    'CONFIG_DEFAULT_DEVICE_TREE="am335x-soundtap"', "CONFIG_SPL_MTD=y",
     "CONFIG_SPL_LOAD_BLOCK=y", "CONFIG_SPL_NAND_IDENT=y",
     "CONFIG_SPL_NAND_SUPPORT=y", "CONFIG_SPL_NAND_DRIVERS=y",
     "CONFIG_SPL_NAND_ECC=y", "CONFIG_SPL_NAND_BASE=y",
@@ -120,7 +120,7 @@ def main(out: Path, stu: Path | None = None) -> None:
     check_provenance(out, provenance)
     if stu is not None:
         check_packaged_mlo(out, stu, provenance)
-    print(f"product WLA SPL passed: NAND loader, MLO={len(mlo)} bytes/{pages} pages, GP={size:#x}")
+    print(f"product SPL passed: NAND loader, MLO={len(mlo)} bytes/{pages} pages, GP={size:#x}")
 
 
 def check_mlo_layout(mlo: bytes, spl: bytes) -> int:
@@ -130,7 +130,7 @@ def check_mlo_layout(mlo: bytes, spl: bytes) -> int:
     # size and load address, then the SPL.
     # records the same layout read out of the stock mtd0 on real hardware. The raw
     # vectors-at-zero form belongs to the USB path and is checked in
-    # os/support/check_wla_uboot_ram.py.
+    # os/support/check_uboot_ram.py.
     if mlo[:4] != bytes.fromhex("40000000") or b"CHSETTINGS" not in mlo[:GP_HEADER_OFFSET]:
         msg = "MLO lacks the TI configuration header the ROM reads from NAND"
         raise SystemExit(msg)

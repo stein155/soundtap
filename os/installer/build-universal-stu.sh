@@ -30,8 +30,8 @@ BINKY_KERNEL=${SOUNDTAP_BINKY_KERNEL:-${RHINO_KERNEL}}
 SPOTTY_KERNEL=${SOUNDTAP_SPOTTY_KERNEL:-${HERE}/build/out-nand-st20/uImage-st20}
 TARGET=soundtap-tri
 # SOUNDTAP_BINKY_MLO and SOUNDTAP_BINKY_UBOOT are the names before alpha.13 and still count.
-MLO=${SOUNDTAP_BOOT_MLO:-${SOUNDTAP_BINKY_MLO:-${HERE}/build/out-product-wla-spl/MLO}}
-UBOOT=${SOUNDTAP_BOOT_UBOOT:-${SOUNDTAP_BINKY_UBOOT:-${HERE}/build/out-uboot-wla/u-boot.img}}
+MLO=${SOUNDTAP_BOOT_MLO:-${SOUNDTAP_BINKY_MLO:-${HERE}/build/out-product-spl/MLO}}
+UBOOT=${SOUNDTAP_BOOT_UBOOT:-${SOUNDTAP_BINKY_UBOOT:-${HERE}/build/out-uboot/u-boot.img}}
 for input in "${SPOTTY_KERNEL}" "${RHINO_KERNEL}" "${RHINO_ROOTFS}" \
 	"${BINKY_KERNEL}" "${MLO}" "${UBOOT}"; do
 	test -f "${input}" || { echo "missing ${TARGET} input: ${input}" >&2; exit 2; }

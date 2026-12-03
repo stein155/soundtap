@@ -3,7 +3,7 @@
 What Bose's own firmware does with the processor clock and on a reboot, read from the stock NAND
 backups of the four bench speakers (Wireless Link `binky`, ST10 `rhino`, ST20 `spotty`, ST300
 `ginger`). SoundTap's SPL follows it: the MPU runs at 600 MHz on every model
-(`os/bootloader/uboot/wla-am335x-bringup.patch`, `s_init`).
+(`os/bootloader/uboot/am335x-bringup.patch`, `s_init`).
 
 ## The same code on every model
 

@@ -65,7 +65,7 @@ def make_uboot(size: int = 0x81234) -> bytes:
 
 def write_images(root: Path, mlo: bytes, uboot: bytes, *, sums: bool = True) -> None:
     """Write a built images directory, with its SHA256SUMS unless sums is false."""
-    files = {"wla-spl/MLO": mlo, "wla-uboot/u-boot.img": uboot}
+    files = {"spl/MLO": mlo, "uboot/u-boot.img": uboot}
     for rel, data in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_bytes(data)
@@ -436,7 +436,7 @@ class RomUsbRestoreTest(unittest.TestCase):
 
         missing = self.tmp / "missing"
         write_images(missing, self.wla_mlo, self.uboot)
-        (missing / "wla-uboot/u-boot.img").unlink()
+        (missing / "uboot/u-boot.img").unlink()
         r = self.tool("--model", "st10", "--images", str(missing), "--dry-run")
         self.assertEqual(r.returncode, 1)
         self.assertIn("u-boot.img is missing", r.stderr)
@@ -448,7 +448,7 @@ class RomUsbRestoreTest(unittest.TestCase):
         write_images(nosums, self.wla_mlo, self.uboot, sums=False)
         self.assertIn("SHA256SUMS is missing",
                       self.tool("--model", "wla", "--images", str(nosums), "--dry-run").stderr)
-        (self.images / "wla-spl/MLO").write_bytes(make_mlo(5))
+        (self.images / "spl/MLO").write_bytes(make_mlo(5))
         r = self.tool("--model", "st20", "--images", str(self.images), "--dry-run")
         self.assertIn("does not match", r.stderr)
 
@@ -635,15 +635,15 @@ class RomUsbRestoreTest(unittest.TestCase):
 
 
 class BuildKnobTest(unittest.TestCase):
-    """build-wla-uboot.sh, run up to its docker call, bakes the bootcmd the checker expects."""
+    """build-uboot.sh, run up to its docker call, bakes the bootcmd the checker expects."""
 
     def build_env(self, knob: str) -> tuple[subprocess.CompletedProcess[str], str | None, str | None]:
         """Run the builder with knob up to its docker run; return it and the bootcmd and config it passed."""
         with tempfile.TemporaryDirectory() as tmp:
-            # A copy, as test_wla_uboot_ram.py does: the builder makes its cache beside itself.
-            builder = Path(tmp) / "archive/os/bootloader/build-wla-uboot.sh"
+            # A copy, as test_uboot_ram.py does: the builder makes its cache beside itself.
+            builder = Path(tmp) / "archive/os/bootloader/build-uboot.sh"
             builder.parent.mkdir(parents=True)
-            builder.write_text((ROOT / "os/bootloader/build-wla-uboot.sh").read_text())
+            builder.write_text((ROOT / "os/bootloader/build-uboot.sh").read_text())
             fake = Path(tmp) / "docker"
             fake.write_text('#!/bin/sh\ncase "$1" in build) exit 0;; image) printf fake;; '
                             "run) printf '%s' \"$BOOTCOMMAND\" > \"$OUT_CMD\"; "
@@ -669,7 +669,7 @@ class BuildKnobTest(unittest.TestCase):
         env = {**os.environ, "WLA_UBOOT_NAND_SCRIPT": knob}
         checker = subprocess.run([sys.executable, "-c", "import runpy,sys; "
                                   "print(runpy.run_path(sys.argv[1])['BOOTCOMMAND'], end='')",
-                                  str(ROOT / "os/support/check_wla_uboot_ram.py")],
+                                  str(ROOT / "os/support/check_uboot_ram.py")],
                                  env=env, capture_output=True, text=True, check=True).stdout
         self.assertEqual(cmd, checker)
         self.assertIn(f"tftpboot 0x81000000 {R.TFTP_NAME}; if crc32 -v 0x81000000 "

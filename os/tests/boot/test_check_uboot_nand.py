@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""check_wla_uboot_nand refuses a U-Boot that boots Bose's NAND recipes outside the way back."""
+"""check_uboot_nand refuses a U-Boot that boots Bose's NAND recipes outside the way back."""
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support"))
-import check_wla_uboot_nand as check
+import check_uboot_nand as check
 
 RECIPE = b"fdt addr ${loadaddr}; " + check.WAY_BACK[0] + b"bootm ${kloadaddr} - ${loadaddr}"
 

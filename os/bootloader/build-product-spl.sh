@@ -8,7 +8,7 @@ set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO=$(CDPATH= cd -- "${HERE}/../.." && pwd)
-OUT=${WLA_PRODUCT_SPL_OUT:-${HERE}/build/out-product-wla-spl}
+OUT=${WLA_PRODUCT_SPL_OUT:-${HERE}/build/out-product-spl}
 ENTRY_RESET=${WLA_PRODUCT_SPL_ENTRY_RESET:-}
 NAND_MARKERS=${WLA_PRODUCT_SPL_NAND_MARKERS:-}
 USB_RECOVERY=${WLA_SPL_USB_RECOVERY:-}
@@ -23,7 +23,7 @@ export SOURCE_DATE_EPOCH
 
 mkdir -p "${OUT}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
-# shellcheck disable=SC2250 # os/support/check_wla_product_spl_markers.py matches this text as written
+# shellcheck disable=SC2250 # os/support/check_product_spl_markers.py matches this text as written
 docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${IMAGE}" sh -euc '
   export DEBIAN_FRONTEND=noninteractive
   apt-get -qq update
@@ -47,15 +47,15 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   # board. The product SPL used to be built from docs/hardware/wla/uboot-2026.07-nand-final, which
   # has none of the WLA clock and DDR work in s_init, and it got control and then stopped:
   # loaded by the ROM, reset marker at board_init_f fired, nothing after. One stack, two
-  # configs -- this one has no USB at all, and wla-am335x-bringup.patch takes the ordinary
+  # configs -- this one has no USB at all, and am335x-bringup.patch takes the ordinary
   # boot-device path when SPL_USB_ETHER is off.
-  git apply /repo/os/bootloader/uboot/wla-am335x-bringup.patch
-  git apply /repo/os/bootloader/uboot/wla-uboot-nand-base.patch
+  git apply /repo/os/bootloader/uboot/am335x-bringup.patch
+  git apply /repo/os/bootloader/uboot/uboot-nand-base.patch
   # Diagnostic-only. WLA_PRODUCT_SPL_ENTRY_RESET=1 makes the SPL warm-reset the moment
   # it gets control, so a fresh mask-ROM generation answers whether it runs at all.
-  [ "'"${ENTRY_RESET}"'" = 1 ] && git apply /repo/os/bootloader/uboot/wla-product-spl-entry-reset.patch
+  [ "'"${ENTRY_RESET}"'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-entry-reset.patch
   # Diagnostic-only. Erases first two mtd11 eraseblocks and writes raw stage bytes.
-  [ "'"$NAND_MARKERS"'" = 1 ] && git apply /repo/os/bootloader/uboot/wla-product-spl-nand-markers.patch
+  [ "'"$NAND_MARKERS"'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-nand-markers.patch
   # Replacing NAND.U-Boot is the one step with no way back: mtd0 has three spare copies
   # the mask ROM reads in order, mtd4 has no redundant partner, and the stock button
   # recovery that reads Update.stu from a stick lives in the U-Boot being replaced. This
@@ -66,7 +66,7 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   # SCM package (the ST20) the BCO restart.
   git apply /repo/os/bootloader/uboot/uboot-2026.07-spl-board.patch
   git apply /repo/os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch
-  cp /repo/os/bootloader/uboot/uboot-am335x-soundtap-wla.dts arch/arm/dts/am335x-soundtap-wla.dts
+  cp /repo/os/bootloader/uboot/uboot-am335x-soundtap.dts arch/arm/dts/am335x-soundtap.dts
   export ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
   make am335x_evm_defconfig < /dev/null
   ./scripts/config --file .config \
@@ -89,13 +89,13 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
     --disable USB_ETHER --disable USB_ETH_RNDIS --disable USB_GADGET_DOWNLOAD \
     --disable USB_FUNCTION_ACM --disable SPL_MUSB_NEW --disable SPL_DM_USB_GADGET \
     --disable SPL_FALCON_BOOT_MMCSD --disable SPL_SYS_MMCSD_RAW_MODE \
-    --set-str DEFAULT_DEVICE_TREE am335x-soundtap-wla \
+    --set-str DEFAULT_DEVICE_TREE am335x-soundtap \
     --set-val SPL_TEXT_BASE 0x402f0400 --set-val SPL_SIZE_LIMIT 0x7420 \
     --enable SYS_NAND_U_BOOT_LOCATIONS --enable SYS_NAND_ONFI_DETECTION \
     --set-val SYS_NAND_PAGE_SIZE 0x800 --set-val SYS_NAND_OOBSIZE 0x40 \
     --set-val SYS_NAND_BLOCK_SIZE 0x20000 --set-val SYS_NAND_U_BOOT_OFFS 0x80000 --set-val SYS_NAND_U_BOOT_OFFS_REDUND 0x180000 --enable SPL_LEGACY_IMAGE_CRC_CHECK
   # A second call rather than edits above, so the default build is byte for byte the one
-  # check_wla_product_spl.py pins. 0x7420 is not a hardware limit -- it matches the size
+  # check_product_spl.py pins. 0x7420 is not a hardware limit -- it matches the size
   # stock ships -- and the SRAM budget the lab SPL already lives inside is 0xfc00, which
   # is what USB host, FAT and the block layer have to fit within.
   [ "'"${USB_RECOVERY}"'" = 1 ] && ./scripts/config --file .config \
@@ -126,9 +126,9 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
     printf "source_url=https://ftp.denx.de/pub/u-boot/u-boot-'"${VERSION}"'.tar.bz2\n"
     printf "source_sha256='"${SOURCE_SHA256}"'\n"
     printf "source_revision=ece349ade2973e220f524ce59e59711cc919263f\n"
-    printf "patch_sha256="; { cat /repo/os/bootloader/uboot/wla-am335x-bringup.patch /repo/os/bootloader/uboot/wla-uboot-nand-base.patch /repo/os/bootloader/uboot/uboot-2026.07-spl-board.patch; [ "'"${NAND_MARKERS}"'" = 1 ] && cat /repo/os/bootloader/uboot/wla-product-spl-nand-markers.patch || :; } | sha256sum | cut -d" " -f1
+    printf "patch_sha256="; { cat /repo/os/bootloader/uboot/am335x-bringup.patch /repo/os/bootloader/uboot/uboot-nand-base.patch /repo/os/bootloader/uboot/uboot-2026.07-spl-board.patch; [ "'"${NAND_MARKERS}"'" = 1 ] && cat /repo/os/bootloader/uboot/product-spl-nand-markers.patch || :; } | sha256sum | cut -d" " -f1
     [ "'"${NAND_MARKERS}"'" = 1 ] && printf "diagnostic_nand_markers=mtd11:0x0,0x20000\n" || :
-    printf "dts_sha256="; sha256sum /repo/os/bootloader/uboot/uboot-am335x-soundtap-wla.dts | cut -d" " -f1
+    printf "dts_sha256="; sha256sum /repo/os/bootloader/uboot/uboot-am335x-soundtap.dts | cut -d" " -f1
     printf "config_sha256="; sha256sum .config | cut -d" " -f1
     printf "mlo_sha256="; sha256sum /out/MLO | cut -d" " -f1
     printf "source_date_epoch=%s\n" "$SOURCE_DATE_EPOCH"
@@ -137,4 +137,4 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   } > /out/PROVENANCE
   sha256sum /out/MLO > /out/MLO.sha256
 '
-[ "${ENTRY_RESET}${NAND_MARKERS}" != "" ] || python3 "${REPO}/os/support/check_wla_product_spl.py" "${OUT}"
+[ "${ENTRY_RESET}${NAND_MARKERS}" != "" ] || python3 "${REPO}/os/support/check_product_spl.py" "${OUT}"

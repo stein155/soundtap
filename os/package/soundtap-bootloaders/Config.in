@@ -8,11 +8,11 @@ config BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS
 
 if BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS
 
-config BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_WLA
+config BR2_PACKAGE_HOST_SOUNDTAP_BOOTLOADERS_PRODUCT
 	bool "Product SPL and U-Boot"
 	help
-	  wla-spl: the product NAND MLO of every model.
-	  wla-uboot: the NAND-booting u-boot.img of every model,
+	  spl: the product NAND MLO of every model.
+	  uboot: the NAND-booting u-boot.img of every model,
 	  with its environment in NAND.
 
 endif

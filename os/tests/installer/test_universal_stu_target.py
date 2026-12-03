@@ -52,8 +52,8 @@ class UniversalTarget(unittest.TestCase):
             lines = seen.read_text().splitlines()
         self.assertEqual(lines[0], str(SCRIPT))
         for name, path in (("RHINO_KERNEL", "uImage-st10"), ("SPOTTY_KERNEL", "uImage-st20"),
-                           ("BOOT_MLO", "wla-spl/MLO"),
-                           ("BOOT_UBOOT", "wla-uboot/u-boot.img")):
+                           ("BOOT_MLO", "spl/MLO"),
+                           ("BOOT_UBOOT", "uboot/u-boot.img")):
             self.assertIn(f"SOUNDTAP_{name}=/out/images/{path}", lines)
 
     def test_the_preview_package_is_the_same_build_with_the_preview_installer(self) -> None:

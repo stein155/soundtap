@@ -510,7 +510,7 @@ def validate_mlo(image: bytes) -> None:
     size, load = struct.unpack_from("<II", image, GP_HEADER_OFFSET)
     # The stock image declares less than it stores -- its bytes run past the size
     # field, to a page boundary -- so require only that what it declares is present.
-    # The exact-fit rule belongs to our own build, in os/support/check_wla_product_spl.py.
+    # The exact-fit rule belongs to our own build, in os/support/check_product_spl.py.
     if size < MLO_MIN_DECLARED_SIZE or GP_HEADER_OFFSET + size > len(image):
         msg = "MLO GP header declares more than the image holds"
         raise RuntimeError(msg)
@@ -519,7 +519,7 @@ def validate_mlo(image: bytes) -> None:
         raise RuntimeError(msg)
     # No check on the first instruction: the stock SPL starts with a branch, not
     # U-Boot's vector table. That U-Boot's own build emits vectors there is asserted
-    # where it is built, in os/support/check_wla_product_spl.py.
+    # where it is built, in os/support/check_product_spl.py.
 
 
 def validate_uboot(image: bytes) -> None:

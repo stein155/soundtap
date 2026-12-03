@@ -71,7 +71,7 @@ first release); a second directory such as Radio Browser (two directories to mai
 - `app/internal/mdns/mdns.go`: the mDNS name and service.
 - `os/installer/build-stu.py` and `stu.Expected` (`app/internal/stu/profiles.go`): the
   `soundtap-*` STU modules.
-- `os/bootloader/build-wla-uboot.sh`, `os/bootloader/uboot/uboot-2026.07-usb-recovery.patch`: the
+- `os/bootloader/build-uboot.sh`, `os/bootloader/uboot/uboot-2026.07-usb-recovery.patch`: the
   boot-ABI names on the U-Boot side.
 - `app/frontend/src/components/atoms/Icon/sources.tsx`: `spotifyMark` and `tuneinMark`.
 - `app/internal/tunein/tunein.go`: the OPML endpoint.

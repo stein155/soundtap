@@ -77,7 +77,7 @@ static const char approved_mlo_sha256[] =
 static const char approved_uart_mlo_sha256[] =
 	"9c235f3b591717d3cb90750dd8929d68625186d40fce34b6619802ff136d3b69";
 /*
- * Mainline 2026.07 USB SPL, built by os/bootloader/build-wla-uboot.sh.
+ * Mainline 2026.07 USB SPL, built by os/bootloader/build-uboot.sh.
  * Pin exact reviewed build bytes before ROM transport.
  */
 static const char approved_usb_spl_sha256[] =
