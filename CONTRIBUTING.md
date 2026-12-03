@@ -367,8 +367,8 @@ read-only hardware evidence for that model exists.
   does not answer. The one recovery is the BCO power cycle of ADR 0031, on evidence that the radio
   itself is dead. A trial boot whose BCO app never brings up `bcolink0` reboots towards the
   rollback (ADR 0010); a confirmed boot is never rebooted for it.
-- Boot chain: its own build of the shared SPL source (`soundtap-spl.spotty`) in all four copies and
-  the shared U-Boot.
+- Boot chain: the one SPL and the one U-Boot every model runs (the ST20 has no SPL of its own);
+  the package keeps the SPL's older module name `soundtap-spl.spotty` too, for soundtapd up to 0.1.0-alpha.12.
 - Respect the hardware contract in [`docs/hardware/st20/hardware-contract.md`](docs/hardware/st20/hardware-contract.md):
   display, codec, amplifier and keypad.
 
