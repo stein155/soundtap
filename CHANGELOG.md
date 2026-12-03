@@ -39,6 +39,8 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - A SoundTouch 300 keeps its volume and mute when it goes to standby. The soundbar reported a
   level of its own then, and the speaker took it over, unmuted. On waking, the speaker now gives
   the soundbar its own volume.
+- Radio no longer goes silent on a network stall of a few seconds that its read-ahead could bridge. The speaker showed buffering while audio was still playing and then held the returning stream back, which emptied the buffer behind it (on the SoundTouch 20 after 2.4 s instead of about 5 s).
+- A radio station that restarts while the network is still away keeps its read-ahead: it is tried again instead of being played on without one, which left the next stall unbridged.
 
 ## [app-v0.1.0-alpha.14] - 2026-12-03
 

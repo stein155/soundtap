@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"strconv"
@@ -194,6 +196,9 @@ type loop struct {
 	// a playing stream; heard: that trouble began as a drop of a stream that played.
 	troubleAt time.Time
 	heard     bool
+	// slowURL is the station whose read-ahead connect last timed out after connecting
+	// (a slow station, see readAhead); its next such timeout hands it to ffmpeg.
+	slowURL string
 	// Resolved stream URLs for the station currently selected — see streamCandidates.
 	cands streamCandidates
 	// hold is the running decoder as yield sees it from outside the loop.
@@ -285,8 +290,9 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 		activePlayGen: 0, playoutEnd: nil, tailAt: time.Time{},
 		changed: nil, cur: state{src: "", loc: "", vol: 0, selection: 0, paused: false},
 		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false,
-		cands: streamCandidates{loc: "", urls: nil, i: 0, cached: false, cache: cfg.Streams},
-		hold:  decoderHold{mu: sync.Mutex{}, proc: nil, gen: 0, exited: nil, yielded: 0},
+		slowURL: "",
+		cands:   streamCandidates{loc: "", urls: nil, i: 0, cached: false, cache: cfg.Streams},
+		hold:    decoderHold{mu: sync.Mutex{}, proc: nil, gen: 0, exited: nil, yielded: 0},
 	}
 	defer run.stop()
 
@@ -665,6 +671,11 @@ func (l *loop) streamURL(ctx context.Context, src, loc string, pick picker, want
 	})
 }
 
+// readAheadClient is readahead's own shared client when nil; tests serve the station.
+//
+//nolint:gochecknoglobals // a variable so tests can replace it
+var readAheadClient *http.Client
+
 // readAhead opens url for reading ahead; a nil stream leaves ffmpeg to open it. ok is
 // false when the selection moved on meanwhile.
 func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, trace *readahead.Timing,
@@ -692,16 +703,16 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 		}
 	}
 
-	_, current, _ := lookupWhileWanted(ctx, l.sp.Changed, wanted, func(dial context.Context) (string, error) {
+	_, current, err := lookupWhileWanted(ctx, l.sp.Changed, wanted, func(dial context.Context) (string, error) {
 		var err error
 
 		feed, err = readahead.Open(ctx, dial, &readahead.Config{
-			Client: nil, Trace: trace, Log: l.log, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
+			Client: readAheadClient, Trace: trace, Log: l.log, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: dry,
-			Target: 0, FillWait: 0,
+			Target: 0, FillWait: 0, MaxLead: 0,
 		}, url)
 		if err != nil {
-			l.log.Info("radio read-ahead off, ffmpeg opens the stream", "url", safehttp.LogURL(url), "err", err)
+			return "", fmt.Errorf("open station: %w", err)
 		}
 
 		return "", nil
@@ -712,6 +723,33 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 		}
 
 		return nil, false
+	}
+	// With the network away (a restart after a long stall), ffmpeg would get the
+	// station as soon as it is back and play it on without read-ahead, so the next
+	// stall is heard. Try again later instead, as for any stream that ended. A station
+	// that timed out after the connection was made may just be slow: it gets one more
+	// try, then ffmpeg, whose own timeouts may suit it.
+	netErr, isNetErr := errors.AsType[net.Error](err)
+	slow := isNetErr && netErr.Timeout() && l.slowURL != url
+
+	if readahead.Offline(err) || slow {
+		if slow {
+			l.slowURL = url
+		}
+
+		l.fail(playGen)
+		l.log.Warn("radio read-ahead: network away, trying again", "url", safehttp.LogURL(url), "err", err,
+			"retry_in", l.backoff)
+
+		return nil, false
+	}
+
+	if err == nil {
+		l.slowURL = ""
+	}
+
+	if err != nil {
+		l.log.Info("radio read-ahead off, ffmpeg opens the stream", "url", safehttp.LogURL(url), "err", err)
 	}
 
 	return feed, true

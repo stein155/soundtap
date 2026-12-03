@@ -61,6 +61,14 @@ For a station that is plain, endless HTTP(S) audio, soundtapd opens the connecti
   gets nothing until the queue holds 10 s of audio (at the station's `icy-br`, else 128 kbps)
   or for at most 3 s. A station whose burst holds 10 s starts at once; any other has its
   burst plus up to 3 s read ahead, which bridges a stall of about 5 s.
+- Most of what is read ahead does not stay in the queue: ffmpeg's stdin pipe and the Mixer's
+  jitter buffer take it as fast as they can: the 64 KiB pipe, and 3 s of PCM in the Mixer, 7 s
+  behind the ST20's 6 s prebuffer. So an empty queue is not a stall the listener hears. The reader counts the audio
+  it handed out, at the station's bitrate, less the time since, and calls the queue dry only
+  once that has played out as well (and at least 2 s after it emptied). The count stops at 8 s,
+  what those buffers can hold, so a station sending more than its `icy-br` says cannot push it
+  up until no stall is ever called dry. Only then does the
+  player show buffering and hold ffmpeg back until the queue holds 10 s again, or for 3 s.
 - No byte for 15 s drops the connection; the reader reconnects with a 250 ms to 5 s backoff.
   After 60 s without data it ends the stream, ffmpeg exits, and the player's supervisor starts
   over, resolving the station URL again.
@@ -70,8 +78,13 @@ For a station that is plain, endless HTTP(S) audio, soundtapd opens the connecti
   they are.
 - Only a first response of HTTP 200 without Content-Length and with an audio/mpeg, audio/mp3,
   audio/aac, audio/aacp, audio/ogg or application/ogg type is read ahead. HLS, playlists, files
-  with a length, ICY's non-HTTP greeting, non-public addresses and any connect error keep the
-  direct-URL ffmpeg path, and so does UPnP, whose media are files.
+  with a length, ICY's non-HTTP greeting, non-public addresses and any other connect error keep
+  the direct-URL ffmpeg path, and so does UPnP, whose media are files. A connect that fails
+  because the network is away (a DNS lookup without an answer, a connect that timed out, no
+  route) is not handed to ffmpeg, which would play the station on without read-ahead once the
+  network is back: the player's supervisor tries again with its own backoff. A timeout after the
+  connection was made (TLS, response headers) is a slow station: it is tried once more, then
+  handed to ffmpeg.
 - The connection sends no `Icy-MetaData`, so the body is pure audio; now-playing titles come
   from their own connection (`app/internal/icy`). Decoding (filter, rate, format) is the same on
   both paths.

@@ -21,11 +21,13 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/http/httptrace"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/safego"
@@ -52,10 +54,12 @@ type Config struct {
 	ScanWait    time.Duration // quiet time that ends a burst scan; default 500 ms
 	ScanMax     time.Duration // longest a burst scan holds bytes back; default 2 s
 	// DryAfter is how long the decoder waits on an empty queue before Dry is told;
-	// default 2 s. Shorter gaps are a live stream's normal pace.
+	// default 2 s. Shorter gaps are a live stream's normal pace. The wait is longer
+	// while the audio already handed out has not played yet (see lead).
 	DryAfter time.Duration
-	// Dry, when set, is called with true once the decoder has waited DryAfter on an
-	// empty queue, and with false when audio arrives again after that.
+	// Dry, when set, is called with true once the decoder has waited on an empty
+	// queue past DryAfter and past the audio it still holds, and with false when audio
+	// arrives again after that.
 	Dry func(dry bool)
 	// Target is how much audio the queue builds up before the decoder gets more after
 	// a stall that ran dry, so the next stall is bridged; default 10 s. A live station
@@ -66,6 +70,11 @@ type Config struct {
 	// that ran dry; default 3 s. A station whose connect burst holds Target starts at
 	// once; any other plays on with its burst plus FillWait of audio read ahead.
 	FillWait time.Duration
+	// MaxLead caps the audio counted as still playing downstream (see lead): what
+	// ffmpeg's pipe and the Mixer's jitter buffer can hold; default 8 s. Without it, a
+	// station sending more than its icy-br said would keep the count growing, and a
+	// stall would never be reported dry.
+	MaxLead time.Duration
 }
 
 const (
@@ -98,6 +107,7 @@ const (
 	defaultDryAfter    = 2 * time.Second
 	defaultTarget      = 10 * time.Second
 	defaultFillWait    = 3 * time.Second
+	defaultMaxLead     = 8 * time.Second
 	// defaultKbps turns Target into bytes for a station that sends no icy-br header.
 	defaultKbps = 128
 	// bytesPerKbit is a kilobit in bytes.
@@ -126,6 +136,7 @@ func (c *Config) defaults() {
 		{&c.DryAfter, defaultDryAfter},
 		{&c.Target, defaultTarget},
 		{&c.FillWait, defaultFillWait},
+		{&c.MaxLead, defaultMaxLead},
 	} {
 		if *field.value <= 0 {
 			*field.value = field.fallback
@@ -169,9 +180,10 @@ func Warm(ctx context.Context, url string) {
 		cfg: Config{
 			Client: sharedClient, Trace: nil, Log: nil, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: nil,
-			Target: 0, FillWait: 0,
+			Target: 0, FillWait: 0, MaxLead: 0,
 		},
-		url: url, cancel: nil, q: nil, tail: nil, target: 0, started: false,
+		url: url, cancel: nil, q: nil, tail: nil, target: 0, rate: 0, started: false,
+		ahead: 0, aheadAt: time.Time{},
 	}
 
 	resp, err := stream.connect(ctx)
@@ -212,8 +224,13 @@ type Stream struct {
 	q      *queue
 	tail   []byte // last bytes handed to the queue, only touched by the fetch goroutine
 	target int    // Target in bytes, at the station's bitrate
+	rate   int    // the station's bytes per second, at its icy-br or defaultKbps
 	// started is set once the decoder asked for its first chunk (WriteTo's goroutine only).
 	started bool
+	// ahead is the audio handed to the decoder that had not played yet at aheadAt, as
+	// far as the wall clock tells (WriteTo's goroutine only).
+	ahead   time.Duration
+	aheadAt time.Time
 }
 
 // Open connects to url and starts reading. It returns ErrNotDirect (or the connect
@@ -227,7 +244,8 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 
 	streamCtx, cancel := context.WithCancel(ctx)
 	stream := &Stream{
-		cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit), tail: nil, target: 0, started: false,
+		cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit), tail: nil, target: 0, rate: 0,
+		started: false, ahead: 0, aheadAt: time.Time{},
 	}
 	stop := context.AfterFunc(dial, cancel)
 
@@ -243,17 +261,18 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 		return nil, err
 	}
 
-	stream.target = targetBytes(resp.Header.Get("Icy-Br"), conf.Target, conf.Limit)
+	stream.rate = byteRate(resp.Header.Get("Icy-Br"))
+	// A chunk below Limit, which the queue could never hold.
+	stream.target = max(min(int(conf.Target.Seconds()*float64(stream.rate)), conf.Limit-chunkSize), 0)
 
 	safego.Go("readahead.run", func() { stream.run(streamCtx, resp) })
 
 	return stream, nil
 }
 
-// targetBytes is target's worth of audio at the station's icy-br (kbps, "128" or
-// "128,128"), or at defaultKbps without one. It stays a chunk below limit, which the
-// queue could never hold.
-func targetBytes(icyBr string, target time.Duration, limit int) int {
+// byteRate is the station's bytes per second at its icy-br (kbps, "128" or "128,128"),
+// or at defaultKbps without one.
+func byteRate(icyBr string) int {
 	first, _, _ := strings.Cut(icyBr, ",")
 
 	kbps, err := strconv.Atoi(strings.TrimSpace(first))
@@ -261,9 +280,28 @@ func targetBytes(icyBr string, target time.Duration, limit int) int {
 		kbps = defaultKbps
 	}
 
-	size := int(target.Seconds() * float64(kbps*bytesPerKbit))
+	return kbps * bytesPerKbit
+}
 
-	return max(min(size, limit-chunkSize), 0)
+// Offline reports a connect error that says the network is away (a failed DNS lookup,
+// a timeout, no route), not that the station is one for ffmpeg to open: ffmpeg could
+// not open it either. The player retries such a station later instead of handing its
+// URL to ffmpeg, which played it on without read-ahead once the network was back.
+//
+// Only a lookup that failed without an answer (a station name that does not exist is
+// an answer) and a connect that timed out or found no route count. A timeout after the
+// connection was made (TLS, response headers) is a slow station, not a missing network.
+func Offline(err error) bool {
+	if dnsErr, ok := errors.AsType[*net.DNSError](err); ok {
+		return !dnsErr.IsNotFound
+	}
+
+	opErr, ok := errors.AsType[*net.OpError](err)
+	if ok && opErr.Op == "dial" && opErr.Timeout() {
+		return true
+	}
+
+	return errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH)
 }
 
 func directType(contentType string) bool {
@@ -315,21 +353,51 @@ func (s *Stream) Close() {
 // Buffered reports the queued bytes (for tests and logs).
 func (s *Stream) Buffered() int { return s.q.len() }
 
-// waitChunk is the next chunk. When the queue stays empty for DryAfter, Dry hears it,
-// and hears again when audio plays on: once the queue holds the target again, or after
-// FillWait. The first chunk waits for the target the same way.
+// waitChunk is the next chunk. When the queue stays empty for DryAfter, and for as
+// long as the audio handed out before can still be playing, Dry hears it, and hears
+// again when audio plays on: once the queue holds the target again, or after FillWait.
+// The first chunk waits for the target the same way.
 func (s *Stream) waitChunk() ([]byte, error) {
 	if !s.started {
 		s.started = true
 		s.q.fill(s.target, s.cfg.FillWait)
+		s.cfg.Log.Info("radio read-ahead: playing", "buffered", s.q.len(), "kbps", s.rate/bytesPerKbit)
 	}
 
+	chunk, err := s.nextChunk()
+	if err == nil {
+		s.handOut(len(chunk))
+	}
+
+	return chunk, err
+}
+
+// lead is the audio handed out that the decoder and the Mixer downstream still hold:
+// what went out, less the wall-clock time since, at the station's bitrate. Audio plays
+// no faster than the clock, so at the right bitrate this is never more than what is
+// still there.
+//
+// The queue alone does not show how long a stall can last. ffmpeg's pipe and the
+// Mixer's jitter buffer take what it holds as fast as they can: 3 s, or 7 s behind
+// the ST20's 6 s prebuffer. A stall then emptied the queue at once; Dry showed
+// buffering, and the refill below held audio back while that buffer played out,
+// which turned a stall it would have bridged into silence (ST20, 2026-12-03).
+func (s *Stream) lead() time.Duration {
+	return max(s.ahead-time.Since(s.aheadAt), 0)
+}
+
+func (s *Stream) handOut(n int) {
+	s.ahead = min(s.lead()+time.Duration(n)*time.Second/time.Duration(s.rate), s.cfg.MaxLead)
+	s.aheadAt = time.Now()
+}
+
+func (s *Stream) nextChunk() ([]byte, error) {
 	if s.cfg.Dry == nil || s.q.len() > 0 {
 		return s.q.get()
 	}
 
 	told := make(chan struct{})
-	timer := time.AfterFunc(s.cfg.DryAfter, func() {
+	timer := time.AfterFunc(max(s.cfg.DryAfter, s.lead()), func() {
 		s.cfg.Dry(true)
 		close(told)
 	})

@@ -35,7 +35,7 @@ func testCfg() *readahead.Config {
 		Limit: 64 << 10, IdleTimeout: 200 * time.Millisecond, MaxOutage: 5 * time.Second,
 		BackoffMin: 10 * time.Millisecond, BackoffMax: 50 * time.Millisecond,
 		ScanWait: 100 * time.Millisecond, ScanMax: 0, DryAfter: 0, Dry: nil,
-		Target: 0, FillWait: time.Millisecond,
+		Target: 0, FillWait: time.Millisecond, MaxLead: 0,
 	}
 }
 
@@ -163,10 +163,11 @@ func TestDryQueueIsReported(t *testing.T) {
 	waitFor(t, 5*time.Second, func() bool { return out.Len() == 2000 })
 }
 
-// The target is 10 s at icy-br 8: 10000 bytes. A connect burst that holds it plays at
-// once. After a stall that ran dry, the decoder gets nothing more until the queue holds
-// the target again, so the next stall is bridged too. Fed the first bytes that came
-// back, the decoder had no read-ahead left for the next one (WLA, 2026-11-30).
+// The target is 1 s at icy-br 80: 10000 bytes. A connect burst that holds it plays at
+// once. After a stall that ran dry (past the 1.2 s the decoder took), the decoder gets
+// nothing more until the queue holds the target again, so the next stall is bridged
+// too. Fed the first bytes that came back, the decoder had no read-ahead left for the
+// next one (WLA, 2026-11-30).
 func TestRebuffersAfterRunningDry(t *testing.T) {
 	t.Parallel()
 
@@ -174,7 +175,7 @@ func TestRebuffersAfterRunningDry(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mpeg")
-		w.Header().Set("Icy-Br", "8")
+		w.Header().Set("Icy-Br", "80")
 		// Each wait also ends with the request, so a failing test does not hang in srv.Close.
 		until := func(c <-chan struct{}) bool {
 			select {
@@ -206,7 +207,7 @@ func TestRebuffersAfterRunningDry(t *testing.T) {
 	cfg := testCfg()
 	cfg.IdleTimeout = 5 * time.Second
 	cfg.DryAfter = 50 * time.Millisecond
-	cfg.Target = 10 * time.Second
+	cfg.Target = time.Second
 	cfg.FillWait = 5 * time.Second
 	cfg.Dry = func(d bool) { dry <- d }
 
@@ -237,6 +238,99 @@ func TestRebuffersAfterRunningDry(t *testing.T) {
 
 	if nextDry(t, dry) {
 		t.Fatal("want Dry(false) once the target is queued")
+	}
+}
+
+// The decoder took 2 s of audio at once, as ffmpeg's pipe and the Mixer's jitter buffer
+// do (7 s on the ST20). A stall shorter than that is still playing out downstream: it
+// is not reported as dry, and the audio that comes back goes on at once. Held back
+// for the target instead, the decoder ran out while it waited (ST20, 2026-12-03).
+func TestStallWithinHandedOutAudioIsNotDry(t *testing.T) {
+	t.Parallel()
+
+	resume := make(chan struct{})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.Header().Set("Icy-Br", "80") // 10000 bytes a second
+		send(w, gen(0, 20000))
+
+		select {
+		case <-resume:
+			send(w, gen(20000, 22000))
+		case <-r.Context().Done():
+			return
+		}
+
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	dry := make(chan bool, 16)
+	cfg := testCfg()
+	cfg.IdleTimeout = 5 * time.Second
+	cfg.DryAfter = 50 * time.Millisecond
+	cfg.Target = time.Second
+	cfg.FillWait = 5 * time.Second
+	cfg.Dry = func(d bool) { dry <- d }
+
+	stream, err := readahead.Open(t.Context(), t.Context(), cfg, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+
+	var out syncBuf
+	go func() { _, _ = stream.WriteTo(&out) }()
+
+	waitFor(t, time.Second, func() bool { return out.Len() == 20000 })
+	time.Sleep(600 * time.Millisecond) // the stall, well within the 2 s handed out
+	close(resume)
+	waitFor(t, 500*time.Millisecond, func() bool { return out.Len() == 22000 })
+
+	select {
+	case d := <-dry:
+		t.Fatalf("Dry(%v) while the decoder still had audio", d)
+	default:
+	}
+}
+
+// A station that sends far more than its icy-br says (8 kbps here, 20 s of it at once)
+// must not make the audio handed out count as 20 s still playing: the count stops at
+// MaxLead, so a stall is still reported dry. Uncapped, it grew with every second of
+// such a station until no stall was ever dry, and none was rebuffered.
+func TestDryWhenTheStationSendsMoreThanItsBitrate(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.Header().Set("Icy-Br", "8") // 1000 bytes a second, as it claims
+		send(w, gen(0, 20000))
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	dry := make(chan bool, 16)
+	cfg := testCfg()
+	cfg.IdleTimeout = 10 * time.Second
+	cfg.MaxOutage = 10 * time.Second
+	cfg.DryAfter = 50 * time.Millisecond
+	cfg.MaxLead = 300 * time.Millisecond
+	cfg.Dry = func(d bool) { dry <- d }
+
+	stream, err := readahead.Open(t.Context(), t.Context(), cfg, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+
+	var out syncBuf
+	go func() { _, _ = stream.WriteTo(&out) }()
+
+	waitFor(t, time.Second, func() bool { return out.Len() == 20000 })
+
+	if !nextDry(t, dry) {
+		t.Fatal("Dry(false) before the stall was reported")
 	}
 }
 

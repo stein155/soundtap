@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -520,5 +522,91 @@ func TestRunPlayerComesBackWhenTheSourceStays(t *testing.T) {
 
 	if again := nextSpawn(t, spawns, retryBackoffMin+3*time.Second); again.url != trackA {
 		t.Fatalf("started %s, want %s again", again.url, trackA)
+	}
+}
+
+// A station that is opened while the network is away (its DNS lookup times out) is
+// tried again later and keeps its read-ahead. Handed to ffmpeg, it played on without
+// read-ahead once the network was back, and the next stall was heard (ST20, 2026-12-03).
+//
+//nolint:paralleltest // swaps readAheadClient, and fakeDecoder's package variables
+func TestRunPlayerKeepsReadAheadWhenTheNetworkIsAway(t *testing.T) {
+	const station = "http://radio.example/live"
+
+	var mu sync.Mutex
+
+	calls := 0
+	old := readAheadClient
+	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		mu.Lock()
+		calls++
+		first := calls == 1
+		mu.Unlock()
+
+		if first {
+			return nil, &net.DNSError{Err: "i/o timeout", Name: r.URL.Hostname(), IsTimeout: true}
+		}
+
+		body, _ := io.Pipe() // a live stream: no length, no end
+
+		return &http.Response{
+			StatusCode: http.StatusOK, Body: body, ContentLength: -1,
+			Header: http.Header{"Content-Type": {"audio/mpeg"}}, Request: r,
+		}, nil
+	})}
+
+	t.Cleanup(func() { readAheadClient = old })
+	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	speakerState := startPlayer(t, answering(station))
+
+	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", "/v1/playback/station/s12345", "Radio", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := nextSpawn(t, spawns, retryBackoffMin+5*time.Second); got.url != pipeInput {
+		t.Fatalf("decoder opened %s itself, want the read-ahead on %s", got.url, pipeInput)
+	}
+}
+
+// A station that answers too slowly for the read-ahead (a timeout after the connection
+// was made, such as waiting for its response headers) is not a network that is away:
+// it is tried once more, then handed to ffmpeg. Counted as offline, it was retried
+// for as long as it stayed slow and never played.
+//
+//nolint:paralleltest // swaps readAheadClient, and fakeDecoder's package variables
+func TestRunPlayerHandsASlowStationToFFmpeg(t *testing.T) {
+	const station = "http://radio.example/live"
+
+	var mu sync.Mutex
+
+	calls := 0
+	old := readAheadClient
+	readAheadClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+
+		return nil, os.ErrDeadlineExceeded // a timeout, not on the dial
+	})}
+
+	t.Cleanup(func() { readAheadClient = old })
+	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	speakerState := startPlayer(t, answering(station))
+
+	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", "/v1/playback/station/s12345", "Radio", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := nextSpawn(t, spawns, retryBackoffMin+5*time.Second); got.url != station {
+		t.Fatalf("decoder opened %s, want ffmpeg on %s", got.url, station)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	if calls != 2 {
+		t.Fatalf("read-ahead tried %d times, want 2", calls)
 	}
 }
