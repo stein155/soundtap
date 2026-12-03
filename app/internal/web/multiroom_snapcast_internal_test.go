@@ -26,6 +26,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/snapcast"
 	"github.com/stein155/soundtap/app/internal/speaker"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
 type fakeMultiroom struct {
@@ -1365,8 +1366,62 @@ func TestFollowRefusesThisSpeakersOwnName(t *testing.T) {
 		}
 	}
 
-	if srv.ownName("zolder.local") {
+	if srv.ownName(t.Context(), "zolder.local") {
 		t.Error("another speaker's name counts as this one's")
+	}
+}
+
+// The room name, as a bare name, is the speaker's name at the router whatever avahi calls
+// it: the follow refused every other own name and let this one through.
+func TestFollowRefusesTheRoomName(t *testing.T) {
+	t.Parallel()
+
+	state := speakerstate.New()
+
+	err := state.SetName(t.Context(), "Woon Kamer")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.mdns = fakeMDNS{}
+	srv.backend = state
+
+	for _, host := range []string{"woon-kamer", "Woon-Kamer.", "woon-kamer.local"} {
+		if code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
+			t.Errorf("follow %q returned %d, want 400", host, code)
+		}
+	}
+
+	state.DeviceID = "7C38664AB8BB"
+
+	for _, host := range []string{"7C38664AB8BB", "soundtap-7c38664ab8bb"} {
+		if code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
+			t.Errorf("follow %q returned %d, want 400", host, code)
+		}
+	}
+
+	// Another speaker whose name only looks alike is a speaker to follow.
+	for _, host := range []string{"woonkamer", "woonkamer.local", "zolder", "woon-kamer2"} {
+		if code, _ := srv.followRefusal(t.Context(), host, ""); code == http.StatusBadRequest {
+			t.Errorf("follow %q was refused as this speaker's own name", host)
+		}
+	}
+
+	err = state.SetName(t.Context(), "Woonkamer")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, host := range []string{"woonkamer", "Woonkamer.local"} {
+		if code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
+			t.Errorf("follow %q returned %d, want 400", host, code)
+		}
+	}
+
+	if code, _ := srv.followRefusal(t.Context(), "woon-kamer", ""); code == http.StatusBadRequest {
+		t.Error("follow woon-kamer was refused as this speaker's own name")
 	}
 }
 

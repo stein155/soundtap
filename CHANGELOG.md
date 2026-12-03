@@ -40,6 +40,9 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
+- A speaker no longer follows itself when asked to follow its own room name. The bare room name
+  (`woonkamer`), its `.local` form, its host name and its device id are all refused with 400; before,
+  the room name was accepted and the speaker sat on a silent MULTIROOM source at its own volume.
 - A follower no longer leaves its group while the leader is still there and only the leader's
   multiroom server keeps restarting; before, five minutes of that sent the follower to standby.
 - A SoundTouch 300 keeps its volume and mute when it goes to standby. The soundbar reported a

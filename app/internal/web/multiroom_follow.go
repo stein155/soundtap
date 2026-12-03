@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -185,7 +186,7 @@ const followResolveTimeout = 2 * time.Second
 // followRefusal says why this speaker may not follow host: a status and a message, or 0.
 // It returns the status code, then the message; code 0 means no refusal.
 func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int, string) {
-	if host != "" && (!followHostOK.MatchString(host) || !followTargetAllowed(host) || s.ownName(host)) {
+	if host != "" && (!followHostOK.MatchString(host) || !followTargetAllowed(host) || s.ownName(ctx, host)) {
 		return http.StatusBadRequest, "invalid host"
 	}
 
@@ -255,19 +256,72 @@ func resolvesToSelf(ctx context.Context, host string) bool {
 	return false
 }
 
-// ownName reports whether host is one of the names that are this speaker (localNames): its
-// .local name, the shared one, its name at the router. Following one, the speaker would follow
-// itself the way followTargetAllowed refuses for its own address.
-func (s *Server) ownName(host string) bool {
+// ownName reports whether host is one of the names that are this speaker: its .local name,
+// the shared one, its name at the router (localNames), the kernel host name with its router
+// forms, its room name as a host name (and that in the lease's domains), and its device id.
+// The room name matters most: the router gives the speaker that name whatever avahi calls
+// it, and a bare "woonkamer" would otherwise pass as another speaker. Following one, the
+// speaker would follow itself the way followTargetAllowed refuses for its own address.
+// Names are compared as written, so "Woon Kamer" (woon-kamer) does not hold back a
+// speaker called "Woonkamer".
+func (s *Server) ownName(ctx context.Context, host string) bool {
 	host = hostOnly(host)
+	names := s.localNames()
 
-	for _, name := range s.localNames() {
+	kernel, err := os.Hostname()
+	if err == nil {
+		names = append(names, kernel)
+		names = append(names, routerNames(kernel+".local", resolvConf)...)
+	}
+
+	names = append(names, s.snapclientID)
+
+	if s.backend != nil {
+		info, infoErr := s.backend.Info(ctx)
+		if infoErr == nil && info != nil {
+			room := roomHost(info.Name)
+			names = append(names, info.DeviceID, s.Identity(info.DeviceID), "soundtap-"+info.DeviceID)
+
+			if room != "" {
+				names = append(names, room+".local")
+				names = append(names, routerNames(room+".local", resolvConf)...)
+			}
+		}
+	}
+
+	for _, name := range names {
 		if name != "" && strings.EqualFold(host, strings.TrimSuffix(name, ".")) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// roomHost is a room name as the host name the speaker gives its router: lower case letters
+// and digits, runs of space, hyphen and underscore as one hyphen, the rest dropped.
+func roomHost(name string) string {
+	var label strings.Builder
+
+	dash := false
+
+	for _, char := range strings.ToLower(strings.TrimSpace(name)) {
+		switch {
+		case char >= 'a' && char <= 'z', char >= '0' && char <= '9':
+			label.WriteRune(char)
+
+			dash = false
+		case char == ' ' || char == '-' || char == '_':
+			if !dash && label.Len() > 0 {
+				label.WriteByte('-')
+
+				dash = true
+			}
+		default:
+		}
+	}
+
+	return strings.Trim(label.String(), "-")
 }
 
 // KeepFollow reports, once, whether the leave from MULTIROOM now happening is the
