@@ -179,25 +179,13 @@ type audioHealth func() audio.Health
 //nolint:gochecknoglobals // process-wide state: the player reads it, player.Prewarm fills it
 var tuneinStreams = &player.StreamCache{}
 
-// runPlayer plays radio and UPnP (internal/player): into the source bus under the Mixer,
-// straight into the audio device without it.
+// runPlayer plays radio and UPnP (internal/player) into the source bus under the Mixer.
 func runPlayer(
 	ctx context.Context, speaker *speakerstate.Speaker, resolver player.Resolver, tap *audioTap, log *slog.Logger,
 ) {
-	sink := os.Getenv("AUDIO_DEV")
-	if sink == "" {
-		sink = shelbyDev
-	}
-
-	if mixEnabled() {
-		sink = busPath()
-	}
-
 	initAudio(log)
 	player.Run(ctx, speaker, resolver, player.Config{
-		Sink:          sink,
-		Mixed:         mixEnabled(),
-		Mute:          func(muted bool) { ampLines.mute(muted, log) },
+		Sink:          busPath(),
 		Health:        tap.Health,
 		Flush:         tap.Flush,
 		StreamEnded:   tap.StreamEnded,

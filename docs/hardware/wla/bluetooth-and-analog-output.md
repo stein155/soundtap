@@ -162,7 +162,7 @@ any model. Bluetooth has since played on the WLA, the ST10 and the ST300
 ([hardware checklist](../hardware-test.md#release-checklist-per-model)).
 
 Enabling it also uncovered a bug that was already live: `/etc/asound.conf` does not exist
-on this board. `init.d/soundtap` copies `asound.conf.bus` when `AUDIO_MIX=1`, that file was
+on this board. `init.d/soundtap` copies `asound.conf.bus`, that file was
 installed by the Shelby ALSA plugin package (removed since), and the WLA profile did not
 build it, so the copy failed silently (`2>/dev/null || true`) and ALSA fell back to its built-in
 default, the raw card. librespot has been opening `hw:0,0` behind soundtapd's own `aplay`.

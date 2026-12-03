@@ -229,7 +229,7 @@ def check_bluetooth_userspace(init: str) -> None:
 
 def check_bluetooth_audio() -> None:
     """Check ALSA clients reach the source bus and alsa-lib can convert to the card."""
-    # AUDIO_MIX copies /etc/asound.conf.bus from the overlay. Without it the cp fails and
+    # init copies /etc/asound.conf.bus from the overlay. Without it the cp fails and
     # every ALSA client -- bluealsa-aplay included -- opens the card behind soundtapd.
     bus = ROOT / "os/overlay/etc/asound.conf.bus"
     if not bus.is_file():

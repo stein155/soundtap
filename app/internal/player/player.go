@@ -38,26 +38,20 @@ const (
 
 // Config is what the player plays into.
 type Config struct {
-	// Sink is where the decoder writes: the Mixer's source bus when Mixed, the audio
-	// device otherwise.
+	// Sink is where the decoder writes: the Mixer's source bus. The bus stays fixed at S16_LE
+	// at audio.SampleRate; the Mixer owns the DAC, applies the volume, does the ducking and
+	// drives the amp mute (via the ownership tracker) -- TuneIn stopping must not mute
+	// AirPlay or Bluetooth.
 	Sink string
-	// Mixed says the Mixer owns the DAC (AUDIO_MIX=1): the bus stays fixed at S16_LE at
-	// audio.SampleRate, the Mixer applies the volume and does the ducking.
-	Mixed bool
-	// Mute drives the amp mute. With the Mixer on, the Mixer owns the DAC and the mute
-	// (via the ownership tracker) — TuneIn stopping must not mute AirPlay/BT — so the
-	// player drives it only in the legacy direct-to-device path.
-	Mute func(muted bool)
 	// Health reports cumulative PCM flow, so the player can tell "ffmpeg is running"
-	// apart from "audio is actually reaching the DAC". nil on the legacy path, where no
-	// Mixer exists.
+	// apart from "audio is actually reaching the DAC". nil when the Mixer could not start.
 	Health func() audio.Health
-	// Flush drops whatever is still queued between the bus and the DAC. nil on the legacy
-	// path, where there is no Mixer to flush.
+	// Flush drops whatever is still queued between the bus and the DAC. nil when the Mixer
+	// could not start.
 	Flush func()
 	// StreamEnded tells the Mixer the decoder wrote its last block (true) or a new one
-	// starts (false), so the tail running out is not counted as an underrun. nil on the
-	// legacy path.
+	// starts (false), so the tail running out is not counted as an underrun. nil when the
+	// Mixer could not start.
 	StreamEnded func(ended bool)
 	// MarkStreamEnd signals when the mixer has written the last source block.
 	MarkStreamEnd func() <-chan struct{}
@@ -95,12 +89,6 @@ const (
 
 	// reportsBuffered is how many decoder exits and no-audio reports may wait for the loop.
 	reportsBuffered = 4
-
-	// fullVolume is the speaker volume at which ffmpeg plays at full scale.
-	fullVolume = 100.0
-
-	// directRate is the sample rate ffmpeg writes on the legacy direct-to-device path.
-	directRate = "48000"
 )
 
 // A station that played and dropped shows "buffering" for outageBuffering before
@@ -289,13 +277,9 @@ func (l *loop) yield() {
 //
 //nolint:gocritic // hugeParam: Run keeps its own copy of cfg, filling in what the caller left out
 func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resolver, cfg Config, log *slog.Logger) {
-	if cfg.Mute == nil {
-		cfg.Mute = func(bool) {}
-	}
-
 	run := &loop{
 		sp: speakerState, tc: resolver, cfg: cfg, log: log,
-		sink: cfg.Sink, rate: directRate, format: defaultFormat,
+		sink: cfg.Sink, rate: strconv.Itoa(audio.SampleRate), format: defaultFormat,
 		cmd: nil, gen: 0,
 		dead: make(chan exit, reportsBuffered), noAudio: make(chan uint64, reportsBuffered),
 		activePlayGen: 0, playoutEnd: nil, tailAt: time.Time{},
@@ -303,11 +287,6 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false,
 		cands: streamCandidates{loc: "", urls: nil, i: 0, cached: false, cache: cfg.Streams},
 		hold:  decoderHold{mu: sync.Mutex{}, proc: nil, gen: 0, exited: nil, yielded: 0},
-	}
-	if cfg.Mixed {
-		// With the arbiter on, ffmpeg feeds the raw-PCM source bus (the Mixer owns the
-		// DAC and does the ducking); the bus stays fixed at S16_LE 48 kHz stereo.
-		run.format, run.rate = defaultFormat, strconv.Itoa(audio.SampleRate)
 	}
 	defer run.stop()
 
@@ -332,13 +311,6 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 	}
 }
 
-// mute mutes the amp, in the legacy direct-to-device path only (Config.Mute).
-func (l *loop) mute() {
-	if !l.cfg.Mixed {
-		l.cfg.Mute(true)
-	}
-}
-
 func (l *loop) stop() {
 	l.hold.clear()
 
@@ -346,7 +318,6 @@ func (l *loop) stop() {
 		l.gen++ // supersede the watcher so its exit report is ignored
 		_ = l.cmd.Process.Kill()
 		l.cmd = nil
-		l.mute()
 	}
 }
 
@@ -434,7 +405,6 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 		// and keep the source, so the controller moves on to its next track instead
 		// of hearing this one again after the backoff. The mixer marker follows
 		// the decoder output so STOPPED waits for the buffered audio to play.
-		l.mute()
 		l.cmd = nil
 		l.gen++
 		l.streamEnded(true)
@@ -449,7 +419,6 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 	}
 
 	l.log.Warn("decoder exited unexpectedly, trying fallback")
-	l.mute()
 	l.cmd = nil
 	l.gen++
 	// A drop of a stream that played starts a new outage and shows buffering;
@@ -493,7 +462,7 @@ func (l *loop) pass(ctx context.Context) {
 	l.cur = next
 
 	if !change.restart {
-		return // e.g. volume-only change under AUDIO_MIX — the Mixer handles it live
+		return // e.g. a volume-only change: the Mixer handles it live
 	}
 
 	l.tailAt = time.Time{}
@@ -546,12 +515,10 @@ func (l *loop) compare(cur, next state, retryDue bool) change {
 	newStream := next.src != cur.src || next.loc != cur.loc || next.selection != cur.selection
 	// Restart ffmpeg only when something it actually bakes in changed: source, stream,
 	// Bass is not one of them: the Mixer's shelf applies it, so a bass change
-	// must not respawn the stream. Volume lives in
-	// the Mixer under AUDIO_MIX (a vol-only change must NOT
-	// respawn ffmpeg — that used to leak a second decoder onto the bus); in the legacy
-	// path volume is an ffmpeg filter, so it still forces a restart.
+	// must not respawn the stream. Volume lives in the Mixer too (a vol-only change must
+	// NOT respawn ffmpeg — that used to leak a second decoder onto the bus).
 	return change{
-		restart: retryDue || newStream || next.paused != cur.paused || (!l.cfg.Mixed && next.vol != cur.vol),
+		restart: retryDue || newStream || next.paused != cur.paused,
 		// A new station (or a dropped one coming back) fades in; a volume
 		// respawn of the same stream must not dip the sound every time.
 		fadeIn: retryDue || newStream,
@@ -658,7 +625,7 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 		input = resolveRedirects(ctx, url)
 	}
 
-	decoder, args := l.decoderArgs(src, input, next.vol, fade)
+	decoder, args := l.decoderArgs(src, input, fade)
 	l.log.Info("play", "src", src, "decoder", decoder, "url", safehttp.LogURL(url), "vol", next.vol, "dev", l.sink,
 		"resolve_ms", resolvedAt.Sub(beganAt).Milliseconds(), "connect_ms", time.Since(resolvedAt).Milliseconds(),
 		"dns_ms", trace.DNS, "tcp_ms", trace.TCP, "tls_ms", trace.TLS, "ttfb_ms", trace.TTFB)
@@ -752,18 +719,14 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 
 // decoderArgs is the decoder to start for src and its arguments; input is the URL ffmpeg
 // opens, or pipeInput for a stream that comes on stdin.
-func (l *loop) decoderArgs(src, input string, vol int, fade time.Duration) (string, []string) {
-	gain := float64(vol) / fullVolume
-	if l.cfg.Mixed {
-		gain = 1.0 // the Mixer applies master volume for all sources; ffmpeg stays full-scale
-	}
-
-	audioFilter := playbackAudioFilter(gain, fade)
+func (l *loop) decoderArgs(src, input string, fade time.Duration) (string, []string) {
+	// The Mixer applies master volume for all sources; ffmpeg stays full-scale.
+	audioFilter := playbackAudioFilter(1.0, fade)
 	outputFormat, outputDev := playbackOutput(l.format, l.sink)
 	// Buildroot's ffmpeg, cut down in the defconfig to the audio parts radio and
 	// AirPlay use; a general build maps dozens of video libraries and takes tens of
 	// seconds to start on this box.
-	if src == sourceTuneIn && l.cfg.Mixed {
+	if src == sourceTuneIn {
 		return "/usr/bin/ffmpeg", playbackTuneInArgs(input, audioFilter, l.format, l.rate, l.sink)
 	}
 
@@ -803,7 +766,6 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 
 		l.log.Error("ffmpeg start", "err", err, "retry_in", l.backoff)
 		l.cmd = nil
-		l.mute()
 		l.fail(playGen)
 
 		return

@@ -40,11 +40,8 @@ install -D -m 0644 "${bts}" "${target}/lib/firmware/ti-connectivity/TIInit_11.8.
 install -D -m 0755 "${BR2_EXTERNAL_SOUNDTAP_PATH:?}/overlay/etc/init.d/gadget-console" \
 	"${target}/etc/init.d/gadget-console"
 
-# The ALSA configs the init script picks from: the source bus every mainline boot selects
-# (AUDIO_MIX=1), and the WLA's fallback when its card is missing.
-for conf in asound.conf.bus asound.conf.wla; do
-	install -D -m 0644 "${BR2_EXTERNAL_SOUNDTAP_PATH:?}/overlay/etc/${conf}" "${target}/etc/${conf}"
-done
+# The ALSA config the init script installs on every boot: the source bus.
+install -D -m 0644 "${BR2_EXTERNAL_SOUNDTAP_PATH:?}/overlay/etc/asound.conf.bus" "${target}/etc/asound.conf.bus"
 
 # Both trees, in every image. Stock U-Boot loads /boot/${variant}_${module_type}.dtb out of
 # the slot it selected, so the file it asks for is what decides the model -- and an image

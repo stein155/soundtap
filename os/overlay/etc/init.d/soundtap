@@ -670,8 +670,6 @@ soundtapd_loop() {
 # announcements duck every source. soundtapd writes the physical output directly and
 # sends Snapserver a non-blocking copy; multiroom can never stall the local DAC.
 set_audio_defaults() {
-AUDIO_MIX="${AUDIO_MIX:-1}"
-export AUDIO_MIX
 # Only start_snapserver ever assigns this, and not every model reaches it. Under `set -u`
 # an unset value is not a falsy check, it is the end of the boot.
 SNAPSERVER_STARTED=0
@@ -986,16 +984,14 @@ elif [ "$MAINLINE" = 1 ] && [ "$NOCODEC" = 1 ]; then
 		# slots, which is 46875 Hz and nothing else. Claiming 48000 here does not make
 		# the hardware run at 48000, it just makes every timing calculation wrong.
 		SNAPCLIENT_SAMPLEFORMAT='46875:16:*'
-		AUDIO_MIX=1
 		AUDIO_EXTERNAL_INIT=1
 		AUDIO_READY=1
-		export AUDIO_MIX AUDIO_EXTERNAL_INIT AUDIO_READY
+		export AUDIO_EXTERNAL_INIT AUDIO_READY
 		log "mainline ${MODEL}: PCM ready on card0"
 		# No capture stream is held open: the analog stage does not need the McASP receiver.
 		# mute_out alone (gpio552: low silent, high sound) decides, and soundtapd drives it
 		# through MUTE_GPIO. See docs/hardware/wla/the-analog-jack-stays-silent.md.
 	else
-		AUDIO_MIX=0
 		AUDIO_NOINIT=1
 		SOUNDTAPD_ARGS=-no-audio
 		AUDIO_READY=0
@@ -1005,7 +1001,7 @@ elif [ "$MAINLINE" = 1 ] && [ "$NOCODEC" = 1 ]; then
 		# to disable audio, not to leave a dark and unreachable box.
 		SNAPCLIENT_SOUNDCARD=plughw:0,0
 		SNAPCLIENT_SAMPLEFORMAT='48000:16:*'
-		export AUDIO_MIX AUDIO_NOINIT AUDIO_READY
+		export AUDIO_NOINIT AUDIO_READY
 		log "WARNING: mainline ${MODEL} PCM unavailable; audio services disabled"
 	fi
 elif [ "$MAINLINE" = 1 ]; then
@@ -1029,11 +1025,10 @@ else
 	SNAPCLIENT_SAMPLEFORMAT='48000:16:*'
 fi
 mkdir -p /run/soundtap
-# shellcheck disable=SC2250 # os/tests/hardware/test_wla_audio.py matches this text as written
-if [ "$AUDIO_MIX" = "1" ] && [ ! -p /run/soundtap/source.pcm ]; then
+if [ ! -p /run/soundtap/source.pcm ]; then
 	mkfifo /run/soundtap/source.pcm 2>>"${LOG}" || true
 fi
-[ "${AUDIO_MIX}" = "1" ] && bus_writers /run/soundtap/source.pcm
+bus_writers /run/soundtap/source.pcm
 if [ ! -p /run/soundtap/snapcast.pcm ]; then
 	rm -f /run/soundtap/snapcast.pcm
 	mkfifo /run/soundtap/snapcast.pcm 2>>"${LOG}" || true
@@ -1236,20 +1231,11 @@ fi
 bootmark "codec and amplifier initialized"
 
 # 4. ALSA PCM plugin: install config so ALSA apps (shairport-sync, bluealsa, librespot)
-#    route audio. In arbiter mode they write the source bus FIFO and soundtapd mixes
-#    into Snapserver. The direct Shelby plugin config (asound.conf.shelby) is no longer
-#    shipped, so that branch only logs the warning below.
-#    Say out loud which one was installed, and shout if none was: without /etc/asound.conf
+#    route audio: they write the source bus FIFO and soundtapd mixes into Snapserver.
+#    Say out loud that it was installed, and shout if it was not: without /etc/asound.conf
 #    ALSA falls back to the raw card, and every client opens hw:0,0 behind soundtapd's
 #    own aplay.
-# shellcheck disable=SC2250 # os/tests/hardware/test_wla_audio.py matches this text as written
-if [ "${AUDIO_MIX}" = "1" ]; then
-	ASOUND_SRC=/etc/asound.conf.bus
-elif [ "$NOCODEC" = 1 ]; then
-	ASOUND_SRC=/etc/asound.conf.wla
-else
-	ASOUND_SRC=/etc/asound.conf.shelby
-fi
+ASOUND_SRC=/etc/asound.conf.bus
 # /etc/asound.conf is the image's link to this copy: / is read-only.
 if cp "${ASOUND_SRC}" /run/soundtap/asound.conf 2>>"${LOG}"; then
 	log "ALSA config: ${ASOUND_SRC}"
@@ -1552,7 +1538,7 @@ bootmark "dbus and avahi started"
 # Wi-Fi -- has its BT radio on UART2, and the device tree instantiates the HCI through
 # serdev at probe time, so there is an hci0 before this line runs and no hciattach is
 # needed (bt.sh only attaches by hand on st10). bluealsa-aplay opening a PCM is safe
-# here too: AUDIO_MIX routes ALSA's default into the source-bus FIFO, not the card.
+# here too: ALSA's default is the source-bus FIFO, not the card.
 # If the adapter is missing for any reason bt.sh says so and exits 0.
 "${OPT_DIR}/bt.sh" &
 bootmark "bluetooth started"

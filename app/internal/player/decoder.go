@@ -47,9 +47,9 @@ const tailMax = 30 * time.Second
 // on the ST20 the 2 s linear fade could not be heard (2026-10-07).
 const radioFadeIn = 3 * time.Second
 
-// legacyConfirmAfter is how long ffmpeg must survive on the legacy path, where no PCM
-// telemetry exists, before the station counts as playing.
-const legacyConfirmAfter = 2 * time.Second
+// unmeteredConfirmAfter is how long ffmpeg must survive when the Mixer could not start, so
+// no PCM telemetry exists, before the station counts as playing.
+const unmeteredConfirmAfter = 2 * time.Second
 
 // confirmPoll is how often confirmPlayback looks at the PCM flow.
 const confirmPoll = 250 * time.Millisecond
@@ -77,12 +77,12 @@ func confirmPlayback(ctx context.Context, speakerState *speakerstate.Speaker, he
 	}
 
 	if health == nil {
-		// Legacy direct-to-device path (no Mixer, so no PCM telemetry): fall back to
+		// No Mixer, so no PCM telemetry: fall back to
 		// "ffmpeg survived its first couple of seconds".
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(legacyConfirmAfter):
+		case <-time.After(unmeteredConfirmAfter):
 			speakerState.ConfirmPlaying(playGen)
 		}
 

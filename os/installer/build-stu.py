@@ -930,7 +930,7 @@ def required_rootfs_files(target: str) -> list[str]:
         "bin/busybox",                  # init and shell target
         "opt/soundtap/soundtapd",         # the daemon
         "usr/bin/librespot",            # Spotify Connect — always shipped
-        "etc/init.d/soundtap",           # boot + AUDIO_MIX gate + fifo
+        "etc/init.d/soundtap",           # boot + audio fifo
         "etc/asound.conf.bus",          # arbiter-mode ALSA routing (source bus)
         "etc/shairport-sync.conf",      # AirPlay
         "opt/soundtap/airplay-source.sh",

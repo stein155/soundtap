@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -35,7 +34,6 @@ type spawn struct {
 func fakeDecoder(t *testing.T, script string) <-chan spawn {
 	t.Helper()
 	t.Setenv("AUDIO_NOINIT", "1")
-	t.Setenv("AUDIO_MIX", "")
 	dir := t.TempDir()
 	spawns := make(chan spawn, 16)
 	n := 0
@@ -71,11 +69,11 @@ const (
 	playStopped   = "STOP_STATE"
 )
 
-// testConfig is the player's config in a test: its own receivers and stream cache, a
-// decoder writing to the legacy path unless mixed, and flush and mute as given (nil: none).
-func testConfig(flush func(), mixed bool, mute func(bool)) *Config {
+// testConfig is the player's config in a test: its own receivers and stream cache, and
+// flush as given (nil: none).
+func testConfig(flush func()) *Config {
 	return &Config{
-		Sink: "", Mixed: mixed, Mute: mute, Health: nil, Flush: flush, StreamEnded: nil, MarkStreamEnd: nil,
+		Sink: "", Health: nil, Flush: flush, StreamEnded: nil, MarkStreamEnd: nil,
 		Receivers: supervise.NewProcesses(), Handoff: nil, Streams: newCache(), DecoderUser: "",
 	}
 }
@@ -83,7 +81,7 @@ func testConfig(flush func(), mixed bool, mute func(bool)) *Config {
 func startPlayer(t *testing.T, resolver Resolver) *speakerstate.Speaker {
 	t.Helper()
 
-	return startPlayerWith(t, resolver, testConfig(nil, false, nil))
+	return startPlayerWith(t, resolver, testConfig(nil))
 }
 
 func startPlayerWith(t *testing.T, resolver Resolver, cfg *Config) *speakerstate.Speaker {
@@ -226,7 +224,7 @@ func TestRunPlayerUPnPTrackEndIsNotADrop(t *testing.T) {
 func TestRunPlayerUPnPTrackEndEndsTheStream(t *testing.T) {
 	spawns := fakeDecoder(t, "exit 0")
 	ended := make(chan bool, 16)
-	cfg := testConfig(nil, false, nil)
+	cfg := testConfig(nil)
 	cfg.StreamEnded = func(e bool) { ended <- e }
 	speakerState := startPlayerWith(t, nil, cfg)
 
@@ -291,59 +289,6 @@ func TestRunPlayerPauseStopsAndPlayResumes(t *testing.T) {
 	}
 }
 
-// Where ffmpeg writes to the DAC itself, the player mutes when it kills a decoder; under
-// the arbiter it leaves the mute to trackOwnership, so TuneIn stopping cannot mute AirPlay.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
-func TestRunPlayerMutesOnlyInTheLegacyPath(t *testing.T) {
-	for _, mix := range []string{"", "1"} {
-		t.Run("AUDIO_MIX="+mix, func(t *testing.T) {
-			spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-			// Like the real line's cache, a repeated value is not an edge.
-			var (
-				mu    sync.Mutex
-				mutes []string
-			)
-
-			mute := func(m bool) {
-				mu.Lock()
-				defer mu.Unlock()
-
-				v := map[bool]string{true: "muted", false: "unmuted"}[m]
-				if len(mutes) == 0 || mutes[len(mutes)-1] != v {
-					mutes = append(mutes, v)
-				}
-			}
-			edges := func() []string {
-				mu.Lock()
-				defer mu.Unlock()
-
-				return slices.Clone(mutes)
-			}
-			speakerState := startPlayerWith(t, nil, testConfig(nil, mix == "1", mute))
-			selectUPnP(t, speakerState, trackA)
-
-			pid := running(t, nextSpawn(t, spawns, 2*time.Second).pid)
-			if got := edges(); len(got) != 0 {
-				t.Fatalf("mute changed %v while the first decoder started", got)
-			}
-
-			selectUPnP(t, speakerState, trackB)
-			nextSpawn(t, spawns, 2*time.Second)
-			gone(t, pid)
-
-			var want []string
-			if mix == "" {
-				want = []string{"muted"}
-			}
-
-			if got := edges(); !slices.Equal(got, want) {
-				t.Fatalf("mute edges %v, want %v", got, want)
-			}
-		})
-	}
-}
-
 // A stream selected over a receiver stops that receiver before its decoder starts, so
 // the two never write the bus together; the receiver taking over again stops the decoder.
 //
@@ -355,7 +300,7 @@ func TestRunPlayerPreemptsTheOtherSource(t *testing.T) {
 	// The loop flushes on every pass that changes the stream, after preempting: the
 	// signal that it has seen a state, so AirPlay is the previous source, not skipped.
 	flushed := make(chan struct{}, 4)
-	cfg := testConfig(func() { flushed <- struct{}{} }, false, nil)
+	cfg := testConfig(func() { flushed <- struct{}{} })
 	t.Cleanup(cfg.Receivers.Register(sourceAirPlay, func() { stopped <- struct{}{} }, nil))
 	speakerState := startPlayerWith(t, nil, cfg)
 	passed := func() {
@@ -486,7 +431,7 @@ func TestRunPlayerDropBuffersThenGivesUp(t *testing.T) {
 func TestUPnPNextTrackKeepsFinishedDecoderTail(t *testing.T) {
 	spawns := fakeDecoder(t, "exit 0")
 	flushed := make(chan struct{}, 16)
-	cfg := testConfig(func() { flushed <- struct{}{} }, true, nil)
+	cfg := testConfig(func() { flushed <- struct{}{} })
 	spk := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, spk, trackA)
 	nextSpawn(t, spawns, 2*time.Second)
@@ -511,7 +456,7 @@ func TestUPnPWaitsForMixerBeforeStopping(t *testing.T) {
 	spawns := fakeDecoder(t, "exit 0")
 	drained := make(chan struct{})
 	marked := make(chan struct{}, 1)
-	cfg := testConfig(nil, true, nil)
+	cfg := testConfig(nil)
 	cfg.MarkStreamEnd = func() <-chan struct{} {
 		marked <- struct{}{}
 
@@ -542,7 +487,7 @@ func TestUPnPWaitsForMixerBeforeStopping(t *testing.T) {
 //nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerYieldsTheBusBeforeTheStateChanges(t *testing.T) {
 	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	cfg := testConfig(nil, false, nil)
+	cfg := testConfig(nil)
 	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	pid := running(t, nextSpawn(t, spawns, 2*time.Second).pid)
@@ -566,7 +511,7 @@ func TestRunPlayerYieldsTheBusBeforeTheStateChanges(t *testing.T) {
 //nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerComesBackWhenTheSourceStays(t *testing.T) {
 	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	cfg := testConfig(nil, false, nil)
+	cfg := testConfig(nil)
 	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	running(t, nextSpawn(t, spawns, 2*time.Second).pid)

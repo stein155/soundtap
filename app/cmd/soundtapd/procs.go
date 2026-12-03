@@ -90,7 +90,7 @@ const (
 )
 
 // runSubprocesses supervises the AirPlay receiver (shairport-sync). Its audio reaches the
-// speaker via ALSA "default", which under AUDIO_MIX is the source bus the Mixer reads (see
+// speaker via ALSA "default", which is the source bus the Mixer reads (see
 // asound.conf.bus); the arbiter mixes/ducks it. Bluetooth is owned by the init script's
 // bt.sh (not here). System bring-up (kernel modules, wifi, dbus, avahi, bt.sh) lives in
 // os/overlay/etc/init.d/soundtap; here we keep network receivers running.

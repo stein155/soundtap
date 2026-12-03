@@ -147,7 +147,7 @@ func runAutoOff(
 	ctx context.Context, state *speakerstate.Speaker, set *settings.Store, health audioHealth, log *slog.Logger,
 ) {
 	if health == nil {
-		return // no arbiter (AUDIO_MIX off): no trustworthy idleness signal
+		return // no arbiter: no trustworthy idleness signal
 	}
 
 	ticker := time.NewTicker(autoOffPoll)

@@ -21,7 +21,6 @@ other hardware workers.
 | `AUDIO_NOINIT` | `internal/hw/amp.go`, `cmd/soundtapd/codec_gain.go`, `cmd/soundtapd/player_setup.go` | `1`: skip daemon codec initialisation/gain setup and mute/amp-power writes | hardware is driven |
 | `AUDIO_EXTERNAL_INIT` | `cmd/soundtapd/player_setup.go` | `1`: the init script already brought the codec up | soundtapd does it |
 | `AUDIO_DEV` | `cmd/soundtapd/audio_mix.go`, `cmd/soundtapd/codec_gain.go`, `cmd/soundtapd/player_setup.go` | playback device, `alsa:<card>` | model default |
-| `AUDIO_MIX` | `cmd/soundtapd/audio_mix.go`, `internal/web/debug.go` | `1`: every source goes through the mixer (reported in the debug bundle) | off; init normally sets `1` |
 | `AUDIO_BUS` | `cmd/soundtapd/audio_mix.go`, `internal/web/debug.go` | the source bus FIFO (debug bundle) | `/run/soundtap/source.pcm` |
 | `AUDIO_TAP` | `cmd/soundtapd/audio_mix.go`, `internal/web/debug.go` | the mixer's copy for Snapcast (debug bundle) | no tap; init sets `/run/soundtap/snapcast.pcm` |
 | `AUDIO_PHYSICAL_RATE` | `cmd/soundtapd/audio_mix.go` | positive output sample-rate override for the mixer | 48000; not detected from the card |

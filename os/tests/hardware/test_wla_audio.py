@@ -39,7 +39,6 @@ class WlaAudioTests(unittest.TestCase):
         dts = (ROOT / "os/board/common/dts/ti/omap/am335x-soundtap-wla.dts").read_text()
         machine = (ROOT / "os/drivers/soundtap-st10-audio.c").read_text()
         init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
-        alsa = (ROOT / "os/overlay/etc/asound.conf.wla").read_text()
 
         for text in (
             'compatible = "linux,spdif-dit";',
@@ -67,7 +66,7 @@ class WlaAudioTests(unittest.TestCase):
         end = init.index('elif [ "$MAINLINE" = 1 ]; then', start)
         wla = init[start:end]
         ready = wla[wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"):wla.index("\telse", wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"))]
-        self.assertIn("AUDIO_MIX=1", wla)
+        self.assertIn("AUDIO_EXTERNAL_INIT=1", wla)
         self.assertIn("[ -c /dev/snd/pcmC0D0p ]", wla)
         self.assertIn("AUDIO_READY=1", wla)
         self.assertNotIn("-no-audio", ready)
@@ -83,8 +82,7 @@ class WlaAudioTests(unittest.TestCase):
         self.assertIn("/delete-property/ dmas;", mmc)
         self.assertIn("sdhci-caps-mask = <0 0x00580000>;", mmc)
         self.assertNotIn("/delete-property/ dmas;", mcasp)
-        self.assertLess(init.index('if [ "$AUDIO_MIX" = "1" ]'), init.index('elif [ "$NOCODEC" = 1 ]'))
-        self.assertIn('slave.pcm "hw:0,0"', alsa)
+        self.assertNotIn("AUDIO_MIX", init)
         self.assertIn("soundtap_spdif ? SNDRV_PCM_FMTBIT_S16_LE", machine)
         # S/PDIF takes the board's 11.2896 MHz oscillator in; the analog link
         # drives AUXCLK out at 24 MHz and divides it to a 46875 Hz frame.

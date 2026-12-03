@@ -156,8 +156,8 @@ func wireChimes(
 	ctx context.Context, webSrv *web.Server, speakerState *speakerstate.Speaker, port string,
 ) (func(), func(string)) {
 	// Preset-store confirmation tone: generate a short beep, register it as a
-	// permanent clip, and wire the chime callback. Works when AUDIO_MIX=1 (the
-	// arbiter is up); off-hardware (QEMU, AUDIO_MIX unset) the notification API
+	// permanent clip, and wire the chime callback. Works when the
+	// arbiter is up; off-hardware (a development run, -no-audio) the notification API
 	// still accepts the call but nothing will play it — which is fine.
 	presetToneURL := "http://127.0.0.1:" + port + "/api/speaker/audio/preset-stored.wav"
 

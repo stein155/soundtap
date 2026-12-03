@@ -1,4 +1,4 @@
-# /etc/asound.conf.bus — audio-arbiter mode (AUDIO_MIX=1).
+# /etc/asound.conf.bus — the source bus every ALSA client writes to.
 #
 # ALSA "default" does not write /dev/snd_shelby directly. Instead every ALSA app
 # (shairport-sync, bluealsa, librespot) writes raw S16_LE 48 kHz stereo PCM into the
@@ -9,7 +9,7 @@
 # format; the `file` plugin writes those converted bytes to the FIFO (slave = null:
 # playback itself goes nowhere — the Mixer does the real output).
 #
-# Selected by the init script when AUDIO_MIX=1, which every mainline ST10 and ST20 boot is.
+# Installed by the init script on every boot.
 
 pcm.busfile {
     type file

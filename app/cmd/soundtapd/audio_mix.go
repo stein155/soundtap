@@ -20,14 +20,9 @@ import (
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
-// Audio arbiter wiring. Enabled only when AUDIO_MIX=1 (the firmware init sets it;
-// without it soundtapd keeps the legacy direct-to-device path). When on, the Mixer is
-// the single writer of /dev/snd/snd_shelby: every source funnels raw S16_LE PCM into the
-// clock-corrected bus FIFO, and notifications duck the bus and play over the top — see
-// internal/audio.
-//
-// AUDIO_MIX was the seam for the old Alpine QEMU smoke test (verify.sh,
-// removed); the gate can go once nothing runs soundtapd without it.
+// Audio arbiter wiring. The Mixer is the single writer of the sound card: every source
+// funnels raw S16_LE PCM into the clock-corrected bus FIFO, and notifications duck the bus
+// and play over the top — see internal/audio.
 
 const (
 	defaultBus    = "/run/soundtap/source.pcm"
@@ -58,8 +53,6 @@ const (
 // errMixerUnavailable is what FlushWait answers when no Mixer runs.
 var errMixerUnavailable = errors.New("audio mixer unavailable")
 
-func mixEnabled() bool { return os.Getenv("AUDIO_MIX") == "1" }
-
 func busPath() string {
 	if p := os.Getenv("AUDIO_BUS"); p != "" {
 		return p
@@ -86,8 +79,8 @@ type audioTap struct {
 	LeaderTrim func() time.Duration
 }
 
-// noopTap is the tap the daemon runs with when there is no arbiter — either
-// AUDIO_MIX is off or setup failed. Every field is non-nil: main wires these
+// noopTap is the tap the daemon runs with when there is no arbiter — the setup failed or
+// the daemon runs without audio. Every field is non-nil: main wires these
 // straight into callers that do not check.
 func noopTap() audioTap {
 	return audioTap{

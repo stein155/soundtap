@@ -341,23 +341,20 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	return tap.Health
 }
 
-// wireAudioPath starts the arbiter (when enabled) and hooks up channel, multiroom and
-// source changes. The returned tap is a no-op without an arbiter.
+// wireAudioPath starts the arbiter and hooks up channel, multiroom and source changes.
+// The returned tap is a no-op when the arbiter could not start.
 func wireAudioPath(ctx context.Context, wiring *audioWiring) audioTap {
 	speaker, webSrv, set, log := wiring.sp, wiring.web, wiring.set, wiring.log
-	tap := noopTap()
-	// Audio arbiter: single DAC writer + announcement ducking (AUDIO_MIX=1 only).
-	if mixEnabled() {
-		//nolint:contextcheck // the leave runs on its own past a source change; web.LeaveFollow takes no context
-		tap = setupArbiter(ctx, speaker, func() {
-			// Read now, at the source change: by the time the leave runs a new follow may
-			// have been written, and that one is not this leave's to end.
-			host, id := webSrv.Follow()
-			go webSrv.LeaveFollow(host, id)
-		}, log.With("comp", "audio"))
-		fade := tap.FadeOut
-		wiring.fadeOut.Store(&fade)
-	}
+	// Audio arbiter: single DAC writer + announcement ducking.
+	//nolint:contextcheck // the leave runs on its own past a source change; web.LeaveFollow takes no context
+	tap := setupArbiter(ctx, speaker, func() {
+		// Read now, at the source change: by the time the leave runs a new follow may
+		// have been written, and that one is not this leave's to end.
+		host, id := webSrv.Follow()
+		go webSrv.LeaveFollow(host, id)
+	}, log.With("comp", "audio"))
+	fade := tap.FadeOut
+	wiring.fadeOut.Store(&fade)
 
 	applyChannel := func(name string) {
 		channel, err := audio.ParseChannel(name)
@@ -441,7 +438,7 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap) {
 	goSafe("autoOff", func() { runAutoOff(ctx, speaker, set, tap.Health, log.With("comp", "autooff")) })
 	goSafe("sourceRouting", func() { runSourceRouting(ctx, speaker, log.With("comp", "source-route")) })
 
-	if mixEnabled() && !exists(board.ShelbySource) && exists(board.AuxCapture) {
+	if !exists(board.ShelbySource) && exists(board.AuxCapture) {
 		goSafe("auxCapture", func() { runAuxCapture(ctx, speaker, busPath(), receivers, log.With("comp", "aux")) })
 	}
 

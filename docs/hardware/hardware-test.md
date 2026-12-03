@@ -127,12 +127,12 @@ persistent-state permission before changing presets, settings or Wi-Fi.
 - **Low volume.** Keep the speaker at ~10% throughout — a remote tester cannot hear it.
 - **SSH state.** (Alpha images only; production has no SSH.) If SSH is off, it stays off
   afterwards. Prefer on-box diagnostics over a shell: `GET http://<speaker>/api/debug` returns version, audio-arbiter state
-  (`AUDIO_MIX`, source/snapcast FIFOs, `/etc/asound.conf` mode, mute GPIO, current source) and
+  (source/snapcast FIFOs, `/etc/asound.conf` mode, mute GPIO, current source) and
   tailed logs — paste that instead of poking sysfs by hand.
 
 ## B. Audio arbiter
 
-Precondition: `/api/debug` shows `AUDIO_MIX: 1`, `source bus: … (fifo ok)`, `asound:` first
+Precondition: `/api/debug` shows `source bus: … (fifo ok)`, `asound:` first
 line pointing at the bus config.
 
 1. **Single-writer sanity** — play a TuneIn preset. Confirm audio out and exclusive ownership
@@ -613,7 +613,7 @@ An open row can be fulfilled in the same approved session as another row, provid
 specific assertions and model are recorded. Counts below cover `open` rows only; unavailable,
 prohibited and historical results are not silently counted as pending executable tests.
 
-### ST10 (54 open)
+### ST10 (55 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -674,8 +674,9 @@ prohibited and historical results are not silently counted as pending executable
 | proxy forwards only to an address that answers as that speaker (multiroom) | open |
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open |
 | ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
+| Audio goes through the bus only (the Mixer is the one audio path, no legacy direct path): TuneIn plus AirPlay or Bluetooth play in turn at volume 3 and the sound is clean, `/api/debug` shows the bus fifo ok and asound on the bus config, the speaker goes back to standby afterwards | open |
 
-### ST20 (74 open)
+### ST20 (75 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -765,8 +766,9 @@ prohibited and historical results are not silently counted as pending executable
 | trial boot without its BCO link (ADR 0010, 0031), on a bench candidate whose BCO app never brings up `bcolink0`, installed into the spare slot with a recorded way back: 30 minutes after soundtapd starts, and never during a BCO flash, the log says `trial boot: the BCO app never brought up bcolink0; rebooting` and the boot trace `rebooting towards rollback`; init's `nand boot:` line rises one count per boot, and after the fourth trial boot U-Boot boots the previous slot, whose soundtapd flashes its own BCO image back and confirms; a confirmed slot with its BCO link gone is never rebooted for it | open |
 | install during a trial boot (ADR 0010): while a new slot waits for its confirm (during its BCO flash, `upgrade_available=1` in `fw_printenv`), *Update* on a newer Core card and an upload on the Updates page both say the speaker is still checking its last update (409 `boot_unconfirmed`) and NAND is untouched (no `flash_erase` in the log, the other slot still boots); once the boot is confirmed the same install goes through | open |
 | ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the release's ST20 SPL from the ROM | open |
+| Audio path is the bus only, checked without sound: `/api/debug` shows the bus fifo ok and asound on the bus config; no playback unless the owner says so | open |
 
-### WLA (48 open)
+### WLA (49 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -826,6 +828,7 @@ prohibited and historical results are not silently counted as pending executable
 | a new slot confirms with the router switched off: the boot confirm checks no network (ADR 0010) | open: rerun on the release candidate, the install and boot-selection code changed since. Earlier: pass 2026-11-30, Wireless Link, later development build of main reporting 0.1.0-alpha.9 (STU sha256 1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6; SSH), paired client ([Wireless Link evening runs, 2026-11-30](install-records.md#wireless-link-evening-runs-2026-11-30)): installed through the Pi test access point, which was taken down at the reboot: the new slot confirmed with no network, at U-Boot count 1 with no warning, before the access point came back 6.5 minutes later |
 | ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)) | open |
 | 20 warm reboots after the confirm, all at U-Boot count 1 (`boot.ubootCount` 1 in `/api/health`, no boot count warning; `/sys/kernel/reboot/mode` reads `warm` before each) and `boot.resetCause` without `wdt1`; a boot at count 2 records its `resetCause` (`wdt1`: the first start hung and the SPL's WDT1 window reset it) | open: 2026-11-28 (alpha build of main, Pi bench, `reboot` over SSH, 10 runs; artifact SHA-256 not recorded): 8 at count 1 (health ~34 s, confirmed ~86 s); boots 4 and 6 at count 2 (health ~132 s, confirmed ~183 s), slot unchanged, no record of the failed start in ramoops; cause not established. 2026-11-30, Wireless Link, later development build of main reporting 0.1.0-alpha.9 (STU sha256 1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6; SSH), paired client ([Wireless Link evening runs, 2026-11-30](install-records.md#wireless-link-evening-runs-2026-11-30)): 20 reboots through `POST /api/reboot`, all at U-Boot count 1, `resetCause` cold, no warnings; health after 58-59 s, confirmed after 107-109 s. `/sys/kernel/reboot/mode` read `cold` once, not before each. Still to do: `/sys/kernel/reboot/mode` read before each reboot |
+| Audio goes through the bus only (the Mixer is the one audio path, no legacy direct path): TuneIn plus AirPlay or Bluetooth play in turn at volume 3 and the sound is clean, `/api/debug` shows the bus fifo ok and asound on the bus config, the speaker goes back to standby afterwards | open |
 
 ### ST300 (32 open)
 

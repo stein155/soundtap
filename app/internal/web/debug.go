@@ -256,13 +256,6 @@ func (s *Server) writeDebugBoot(out *strings.Builder) {
 func (s *Server) writeDebugAudio(out *strings.Builder, r *http.Request) {
 	out.WriteString("\n== audio arbiter ==\n")
 
-	mix := os.Getenv("AUDIO_MIX")
-	if mix == "" {
-		mix = "0 (unset — legacy direct-to-device)"
-	}
-
-	fmt.Fprintf(out, "AUDIO_MIX  : %s\n", mix)
-
 	bus := os.Getenv("AUDIO_BUS")
 	if bus == "" {
 		bus = "/run/soundtap/source.pcm"
