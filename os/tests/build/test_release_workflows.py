@@ -157,6 +157,19 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertEqual(release.count('echo "tag=$tag" >> "$GITHUB_OUTPUT"'), 2)
 
 
+class CveJobTest(unittest.TestCase):
+    """The CVE check, in build.yml."""
+
+    def test_the_cve_check_is_a_job_of_its_own(self) -> None:
+        """The NVD query runs next to the install gate, from the build's SBOM, and still decides the run."""
+        self.assertNotIn("os-cves", package_job.split("\n  cves:\n")[0])
+        block = workflow.split("\n  cves:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("needs: package\n", block)
+        self.assertIn("run: make os-cves SBOM=sbom/sbom.cdx.json", block)
+        self.assertIn("NVD_API_KEY: ${{ secrets.NVD_API_KEY }}", block)
+        self.assertIn("name: sbom", package_job)
+
+
 def core_release_script() -> str:
     """Return the workflow's actual Core draft script, to run against local candidate fixtures."""
     section = release.split("      - name: Publish the candidate built from this commit\n", 1)[1]
