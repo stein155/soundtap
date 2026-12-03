@@ -76,7 +76,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 .DEFAULT_GOAL := all
 
 .PHONY: all lint-license-hashes help app os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
-	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-reuse lint-buildroot web screenshots \
+	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
 	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e test-shell test-python test-firewall test-bco vuln dev
 
 all: os
@@ -298,7 +298,7 @@ image-check:
 	@python3 "$(ROOT)/os/support/tool_commands.py" "$(OUTPUT)/target"
 	@python3 "$(ROOT)/os/support/check_provenance.py" --rootfs "$(OUTPUT)/target"
 
-LINT_FAST := lint-shell lint-go lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-license-hashes lint-image-pins lint-reuse kernel-config-check
+LINT_FAST := lint-shell lint-go lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-license-hashes lint-image-pins lint-todo lint-reuse kernel-config-check
 lint: $(LINT_FAST) external-tree-check
 
 # Everything lint runs except the checks that need the Buildroot submodule, so a fresh
@@ -497,6 +497,10 @@ lint-license-hashes:
 # Every image a target, script or workflow pulls is pinned by digest (ADR 0011).
 lint-image-pins:
 	@python3 "$(ROOT)/tools/ci/image_pins.py" "$(ROOT)"
+
+# No open to-do marker in our own code; vendored code, patches and lock files are upstream's.
+lint-todo:
+	@git -C "$(ROOT)" ls-files -z | docker run --rm -i -v "$(ROOT):/w" -w /w $(PYTHON_IMAGE) python3 -I tools/ci/todo_lint.py /w
 
 lint-buildroot:
 	@test -f "$(BUILDROOT)/Makefile" || { \
