@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -824,6 +825,58 @@ func TestRunCommandDoesNotWaitForAChildHoldingThePipe(t *testing.T) {
 	if took := time.Since(start); took > 20*time.Second {
 		t.Fatalf("runCommand returned after %v, want about %v", took, waitDelay)
 	}
+}
+
+// childGone reports whether pid is gone or only a zombie awaiting its new parent's wait.
+func childGone(pid int) bool {
+	stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return true
+	}
+
+	// "pid (comm) S ...": the state follows the last closing parenthesis.
+	_, rest, _ := strings.Cut(string(stat), ") ")
+
+	return strings.HasPrefix(rest, "Z")
+}
+
+// A script killed at its timeout takes its children with it: none outlives the deadline.
+func TestRunCommandKillsTheScriptsChildren(t *testing.T) {
+	t.Parallel()
+
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	// The child's output goes elsewhere, so only the process group can reach it.
+	_, err := runCommand(ctx, program("/bin/sh", "-c", "/bin/sleep 30 >/dev/null 2>&1 & echo $! > "+pidFile+"; wait"))
+	if err == nil {
+		t.Fatal("a killed command reported success")
+	}
+
+	raw, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatalf("the script left no child pid: %v", err)
+	}
+
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil {
+		t.Fatalf("child pid %q: %v", raw, err)
+	}
+
+	// A killed child may sit as a zombie until its new parent reaps it: that is dead enough.
+	for range 100 {
+		if childGone(pid) {
+			return
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	_ = syscall.Kill(pid, syscall.SIGKILL)
+
+	t.Fatalf("child %d outlived the script's deadline", pid)
 }
 
 // spotify.forget removes the stored login and nothing else, succeeds with none stored,

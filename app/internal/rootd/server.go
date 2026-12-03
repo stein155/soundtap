@@ -180,6 +180,10 @@ func runCommand(ctx context.Context, command *Command) (string, error) {
 	}
 
 	cmd := exec.CommandContext(ctx, command.Name, command.Args...)
+	// Its own process group, killed whole at the deadline: a script's children (a bluetoothctl
+	// waiting for a dead bluetoothd) must not outlive the request.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	// A command killed at its timeout may leave a child holding the output pipe; without a
 	// bound CombinedOutput waits for that child, and a NAND request keeps the NAND lock.
 	cmd.WaitDelay = waitDelay

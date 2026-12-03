@@ -38,7 +38,7 @@ command -v bluetoothctl >/dev/null 2>&1 || exit 1
 # at five, and it stops as soon as anything is connected (a phone may beat us to it).
 # Exits 3 when it called phones and none connected.
 if [ "${cmd}" = reconnect ]; then
-	connected() { [ -n "$(bluetoothctl devices Connected </dev/null 2>/dev/null || true)" ]; } # no bluetoothd = none
+	connected() { [ -n "$(timeout 5 bluetoothctl devices Connected </dev/null 2>/dev/null || true)" ]; } # no bluetoothd: bluetoothctl waits for it, so bound it
 	tried=0
 	# shellcheck disable=SC2045 # ls -t is the ordering; the paths are MAC addresses
 	for info in $(ls -t "${BT_STATE}"/*/*/info 2>/dev/null); do # nothing paired yet
@@ -60,7 +60,7 @@ fi
 
 # disconnect: Bluetooth was left a minute ago. Stock drops the idle link then.
 if [ "${cmd}" = disconnect ]; then
-	bluetoothctl devices Connected </dev/null 2>/dev/null | while read -r _ addr _; do # no bluetoothd
+	timeout 5 bluetoothctl devices Connected </dev/null 2>/dev/null | while read -r _ addr _; do # no bluetoothd
 		timeout 5 bluetoothctl disconnect "${addr}" </dev/null >>"${LOG}" 2>&1
 	done
 	exit 0
@@ -76,7 +76,7 @@ if [ "${cmd}" = trim ]; then
 		[ "${kept}" -gt "${BT_KEEP:-8}" ] || continue
 		addr=${info%/info}
 		addr=${addr##*/}
-		bluetoothctl info "${addr}" </dev/null 2>/dev/null | grep -q 'Connected: yes' && continue # no bluetoothd: not connected
+		timeout 5 bluetoothctl info "${addr}" </dev/null 2>/dev/null | grep -q 'Connected: yes' && continue # no bluetoothd: not connected
 		echo "[bt] pairing list full: forgetting ${addr}" >>"${LOG}"
 		timeout 5 bluetoothctl remove "${addr}" </dev/null >>"${LOG}" 2>&1
 	done
