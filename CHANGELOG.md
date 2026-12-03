@@ -12,12 +12,6 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Changed
 
-- Every speaker now runs the same bootloader, as Bose's own firmware does: one SPL and one
-  U-Boot for the SoundTouch 10, 20 and 300 and the Wireless Link, which tell the models apart by
-  the chip package. The SoundTouch 20 no longer waits 3 s for a USB host at power-on, so its
-  boot picture comes about 2 s sooner. The update package still carries the SPL under the
-  SoundTouch 20's name for earlier releases' installers. On the serial console U-Boot now calls
-  itself SoundTap rather than WLA (prompt `SoundTap> `).
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
 - No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
   none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now
@@ -38,6 +32,15 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+## [app-v0.1.0-alpha.15] - 2026-12-03
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.15 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.15] - 2026-12-03
+
+The fifteenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
 ### Fixed
 
 - A speaker no longer follows itself when asked to follow its own room name. The bare room name
@@ -54,6 +57,15 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - During ROM-USB recovery, the RAM bootloader now power-cycles the USB0 PHY before reconnecting to the host.
 - The USB recovery loader now looks for the board's second-stage USB device once a second instead of waiting for a hotplug event, which never reaches its container; recovery no longer depends on the device still being on the bus when that stage starts.
 - `rom-usb-read.sh` stops once the board reports the end of its dump, instead of keeping the loader open for the full 15 minutes on every read: the loader ends a netconsole watch at its marker.
+
+### Changed
+
+- Every speaker now runs the same bootloader, as Bose's own firmware does: one SPL and one
+  U-Boot for the SoundTouch 10, 20 and 300 and the Wireless Link, which tell the models apart by
+  the chip package. The SoundTouch 20 no longer waits 3 s for a USB host at power-on, so its
+  boot picture comes about 2 s sooner. The update package still carries the SPL under the
+  SoundTouch 20's name for earlier releases' installers. On the serial console U-Boot now calls
+  itself SoundTap rather than WLA (prompt `SoundTap> `).
 
 ## [app-v0.1.0-alpha.14] - 2026-12-03
 
