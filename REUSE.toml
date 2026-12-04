@@ -175,6 +175,12 @@ SPDX-FileCopyrightText = "2026 SoundTap contributors"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
+path = "os/package/soundtap-shairport-sync/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 SoundTap contributors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
 path = "os/package/soundtap-snapcast/*.patch"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 SoundTap contributors"
