@@ -30,6 +30,12 @@ UBI_READER=0.8.16
 SETUP=$(cat <<'SETUP'
 set -eu
 export DEBIAN_FRONTEND=noninteractive
+cat >/etc/apt/apt.conf.d/80soundtap-retries <<'APTCONF'
+Acquire::Retries "5";
+Acquire::Retries::Delay "true";
+Acquire::http::Timeout "60";
+Acquire::https::Timeout "60";
+APTCONF
 apt-get -qq update >/dev/null
 apt-get -qq install -y --no-install-recommends ca-certificates >/dev/null
 rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
@@ -40,9 +46,28 @@ Suites: noble noble-updates
 Components: main universe
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 EOF
+# Test-only container, nothing from it ships: if the snapshot stays down after the retries,
+# take the same packages from the live archive rather than fail the gate.
+live_archive() {
+  echo "WARNING: snapshot.ubuntu.com failed after retries; using archive.ubuntu.com" >&2
+  rm -rf /var/lib/apt/lists/*
+  cat >/etc/apt/sources.list.d/snapshot.sources <<EOF
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: noble noble-updates
+Components: main universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: noble-security
+Components: main universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+}
 rm -rf /var/lib/apt/lists/*
-apt-get -qq update >/dev/null
-apt-get -qq install -y --no-install-recommends qemu-user-static python3-pip wget >/dev/null
+fetch() { apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends qemu-user-static python3-pip wget >/dev/null; }
+fetch || { live_archive; fetch; }
 pip3 install -q --break-system-packages "ubi_reader==$UBI_READER"
 apt-get clean
 rm -rf /var/lib/apt/lists/*
