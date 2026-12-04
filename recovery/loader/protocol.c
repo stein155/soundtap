@@ -384,3 +384,35 @@ build_tftp_data(uint8_t *p, size_t capacity, uint16_t block,
 	memcpy(p + 4, data, data_len);
 	return 4 + data_len;
 }
+
+static uint32_t
+rd32(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+enum rndis_message
+rndis_parse_message(const uint8_t *transfer, size_t actual, size_t capacity, size_t *offset, size_t *length)
+{
+	uint32_t message_len, data_offset, data_len;
+
+	if (actual < 44)
+		return RNDIS_SHORT;
+	if (rd32(transfer) != 1)
+		return RNDIS_OTHER;
+	message_len = rd32(transfer + 4);
+	data_offset = rd32(transfer + 8);
+	data_len = rd32(transfer + 12);
+	if (message_len > actual || message_len < 44 || data_offset > message_len - 8 ||
+	    data_len > message_len - 8 - data_offset || data_len > capacity)
+		return RNDIS_BAD;
+	*offset = 8 + (size_t)data_offset;
+	*length = data_len;
+	return RNDIS_PACKET;
+}
+
+bool
+watch_may_retry(unsigned attempt, unsigned attempt_limit, bool seen, uint64_t quiet_ms, uint64_t grace_ms)
+{
+	return attempt < attempt_limit || (seen && quiet_ms < grace_ms);
+}

@@ -354,6 +354,11 @@ class Write(Fixture):
         """Return the loader calls that carried a blob."""
         return [c for c in (self.calls.read_text().splitlines() if self.calls.exists() else []) if "--watch-file" in c]
 
+    def test_a_write_session_is_watched_longer_than_a_16_mib_write_takes(self) -> None:
+        """A 16 MiB blob took about 195 s on a Wireless Link, from the SPL to the reset; the watch must clear it twice over."""
+        self.assertLessEqual(R.BLOB_MAX, 0x1000000)
+        self.assertGreaterEqual(write.WATCH, 2 * 195)
+
     def test_restore_writes_the_chosen_partition_from_a_blob_that_holds(self) -> None:
         """The board is read, the typed word is asked for, and the blob is the generic one with the plan's script and a header that holds."""
         done = self.go(self.board("wla"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))

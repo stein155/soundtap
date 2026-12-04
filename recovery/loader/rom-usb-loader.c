@@ -66,6 +66,11 @@
 /* A gadget that stays gone this long was halted by a U-Boot net command: look for its next generation. */
 #define WATCH_REATTACH_AFTER_MS 1500
 /*
+ * Once U-Boot has been seen, its next gadget may be this far away. Measured on a Wireless Link: the gadget
+ * stays down 30-50 s at a time while a restore session erases and writes, so 45 quick tries are not enough.
+ */
+#define WATCH_NEXT_GADGET_GRACE_MS 120000
+/*
  * An upload is only abandoned when the board goes quiet, not on a clock: a rootfs
  * partition is tens of megabytes and there is no useful upper bound on how long that
  * takes. Silence for this long means the transfer really has stopped.
@@ -838,13 +843,27 @@ rndis_open(struct hotplug_session *session, struct rndis_device *rndis)
 		return false;
 	}
 	log_line("RNDIS configuration %u active", configuration);
-	if (libusb_claim_interface(rndis->handle, rndis->control_if) !=
-	    LIBUSB_SUCCESS || libusb_claim_interface(rndis->handle, rndis->data_if) !=
-	    LIBUSB_SUCCESS || (rndis->data_alt != 0 &&
-	    libusb_set_interface_alt_setting(rndis->handle, rndis->data_if,
-	    rndis->data_alt) != LIBUSB_SUCCESS)) {
-		log_line("cannot claim exact RNDIS interfaces");
-		return false;
+	/*
+	 * The host's own rndis_host may be binding this same new device at this very moment, and the claim
+	 * then fails once or twice. A gadget that is only there for a moment (U-Boot's last words before it
+	 * resets) has to be caught on the first try, so retry here, for far less time than that moment lasts.
+	 */
+	for (unsigned try = 0;; try++) {
+		int claimed = libusb_claim_interface(rndis->handle, rndis->control_if);
+
+		if (claimed == LIBUSB_SUCCESS)
+			claimed = libusb_claim_interface(rndis->handle, rndis->data_if);
+		if (claimed == LIBUSB_SUCCESS && rndis->data_alt != 0)
+			claimed = libusb_set_interface_alt_setting(rndis->handle, rndis->data_if, rndis->data_alt);
+		if (claimed == LIBUSB_SUCCESS)
+			break;
+		(void)libusb_release_interface(rndis->handle, rndis->data_if);
+		(void)libusb_release_interface(rndis->handle, rndis->control_if);
+		if (try >= 20) {
+			log_line("cannot claim exact RNDIS interfaces: %s", libusb_error_name(claimed));
+			return false;
+		}
+		nanosleep(&(struct timespec){ .tv_nsec = 25000000L }, NULL);
 	}
 	log_line("RNDIS endpoints control-if=%u data-if=%u status=0x%02x in=0x%02x out=0x%02x",
 	    rndis->control_if, rndis->data_if, rndis->status_ep,
@@ -1069,7 +1088,9 @@ rndis_receive_ethernet(struct rndis_device *rndis, uint8_t *packet,
 	size_t capacity, unsigned timeout_ms)
 {
 	uint8_t transfer[RNDIS_MAX_TRANSFER];
-	uint32_t message_len, data_offset, data_len;
+	static unsigned skipped_messages;
+	size_t data_offset, data_len;
+	enum rndis_message kind;
 	int actual, rc;
 
 	rc = libusb_bulk_transfer(rndis->handle, rndis->bulk_in, transfer,
@@ -1080,17 +1101,20 @@ rndis_receive_ethernet(struct rndis_device *rndis, uint8_t *packet,
 		log_line("RNDIS bulk read failed: %s", libusb_error_name(rc));
 		return -1;
 	}
-	if (actual < 44 || get_le32(transfer) != 1)
-		return -1;
-	message_len = get_le32(transfer + 4);
-	data_offset = get_le32(transfer + 8);
-	data_len = get_le32(transfer + 12);
-	if (message_len > (uint32_t)actual || message_len < 44 ||
-	    data_offset > message_len - 8 || data_len > message_len - 8 - data_offset ||
-	    data_len > capacity)
-		return -1;
-	memcpy(packet, transfer + 8 + data_offset, data_len);
-	return (int)data_len;
+	kind = rndis_parse_message(transfer, (size_t)actual, capacity, &data_offset, &data_len);
+	if (kind == RNDIS_PACKET) {
+		memcpy(packet, transfer + data_offset, data_len);
+		return (int)data_len;
+	}
+	/*
+	 * Not a packet: skipped like a read that timed out, so an upload goes on and the board
+	 * resends what was not acknowledged. This used to be a read error, which ended an upload
+	 * silently in the middle of a piece.
+	 */
+	if (skipped_messages++ < 16)
+		log_line("RNDIS message skipped: %d bytes, type 0x%x, kind %d", actual,
+		    actual >= 4 ? get_le32(transfer) : 0, (int)kind);
+	return 0;
 }
 
 static bool
@@ -1960,6 +1984,8 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 		bool marker_found = watch_marker == NULL;
 		uint64_t watch_end = now_ms() + (uint64_t)netconsole_seconds * 1000;
 		bool again = false;
+		bool seen = false;
+		uint64_t last_contact = now_ms();
 
 		log_stage = "UBOOT";
 		device_wait_ms = 2500;
@@ -1969,17 +1995,21 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 		 * this generation of the gadget: attach to the next one and keep watching,
 		 * to the one deadline, until the marker is seen.
 		 */
-		while (now_ms() < watch_end && attempt < UBOOT_STAGE_ATTEMPTS) {
+		while (now_ms() < watch_end && watch_may_retry(attempt, UBOOT_STAGE_ATTEMPTS, seen, now_ms() - last_contact,
+		    WATCH_NEXT_GADGET_GRACE_MS)) {
 			bool gone = false;
 
 			nanosleep(&(struct timespec){ .tv_sec = again ? 0 : 1,
 			    .tv_nsec = again ? 300000000L : 0 }, NULL);
 			session_stop(&third);
 			if (session_attach_present(&third, 3, &physical_path, 0)) {
+				seen = true;
+				last_contact = now_ms();
 				if (watch_netconsole(&third, watch_end, watch_marker, &gone)) {
 					marker_found = true;
 					break;
 				}
+				last_contact = now_ms();
 				if (gone) {
 					again = true;
 					attempt = 0;

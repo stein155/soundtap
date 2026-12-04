@@ -194,6 +194,44 @@ test_tftp_upload(void)
 	assert(build_tftp_ack(ack, 3, 1) == 0);
 }
 
+static void
+test_watch_retry(void)
+{
+	assert(watch_may_retry(44, 45, false, 0, 120000));
+	assert(!watch_may_retry(45, 45, false, 99999999, 120000));
+	/* A seen board's gadget is down for the whole erase and write: 48 s of silence is not the end. */
+	assert(watch_may_retry(160, 45, true, 48000, 120000));
+	assert(!watch_may_retry(500, 45, true, 120000, 120000));
+}
+
+static void
+test_rndis_message(void)
+{
+	uint8_t transfer[44 + 100] = {0};
+	size_t offset = 0, length = 0;
+
+	transfer[0] = 1;			/* REMOTE_NDIS_PACKET_MSG */
+	transfer[4] = 44 + 100;			/* message length */
+	transfer[8] = 36;			/* data offset, from byte 8 */
+	transfer[12] = 100;			/* data length */
+	assert(rndis_parse_message(transfer, sizeof(transfer), 1600, &offset, &length) == RNDIS_PACKET);
+	assert(offset == 44 && length == 100);
+	/* A zero-length packet or a short read is not a packet message, and is not a read error. */
+	assert(rndis_parse_message(transfer, 0, 1600, &offset, &length) == RNDIS_SHORT);
+	assert(rndis_parse_message(transfer, 43, 1600, &offset, &length) == RNDIS_SHORT);
+	/* A keepalive or a status indication: another message type. */
+	transfer[0] = 8;
+	assert(rndis_parse_message(transfer, sizeof(transfer), 1600, &offset, &length) == RNDIS_OTHER);
+	transfer[0] = 7;
+	assert(rndis_parse_message(transfer, sizeof(transfer), 1600, &offset, &length) == RNDIS_OTHER);
+	/* A packet message whose lengths do not fit. */
+	transfer[0] = 1;
+	assert(rndis_parse_message(transfer, sizeof(transfer) - 1, 1600, &offset, &length) == RNDIS_BAD);
+	assert(rndis_parse_message(transfer, sizeof(transfer), 99, &offset, &length) == RNDIS_BAD);
+	transfer[12] = 101;
+	assert(rndis_parse_message(transfer, sizeof(transfer), 1600, &offset, &length) == RNDIS_BAD);
+}
+
 int
 main(void)
 {
@@ -202,6 +240,8 @@ main(void)
 	test_arp();
 	test_bootp();
 	test_tftp();
+	test_watch_retry();
+	test_rndis_message();
 	puts("protocol tests passed");
 	return 0;
 }
