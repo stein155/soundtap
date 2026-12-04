@@ -83,9 +83,28 @@ Alternatives that lost:
 ## Consequences
 
 - No Cast, Google Home, Sonos or HAP code, issues or experiments in this repository.
-- What only a certified (MFi) receiver gets stays out of reach: an accurate playback state on the
-  Home tile, the Home transport controls (shairport forwards remote control for classic AirPlay
-  only), and the occasional "No Response" on secondary devices. SoundTap does not chase them.
+- The Home tile shows "Controls unavailable": no artwork, no title, greyed transport and volume.
+  Proof of concept, not shipped: whether the receiver can change that is being tested.
+  - Against: iOS 26.1's AirPlaySender (decompiled,
+    [EthanArbuckle/iPhone18-3_26.1_23B85_Restore](https://github.com/EthanArbuckle/iPhone18-3_26.1_23B85_Restore))
+    grants `SupportsHangdogRemoteControl`, which MediaRemote reports as `isAddedToHomeKit`, only
+    to an Apple receiver with feature bit 58 or to a third-party device with feature bit 49
+    (AirPlay video) and status flag 10.
+    [shairport-sync issue 2182](https://github.com/mikebrady/shairport-sync/issues/2182) pushed
+    now-playing to the hub's Remote-Control-only connection and still got "Controls not available".
+  - For: [airplay-esp32](https://github.com/Kristian8606/airplay-esp32) (v4.5, Nov 2026) shows
+    artwork, title, transport and volume on the Home tile with neither bit 49 nor 58 and without
+    serving now-playing. It differs from shairport-sync in its identity and home state: model
+    `AirPlaySpeaker1,1`, the home's pairings kept across restarts with status flag 10 set
+    while paired, and flag 11 (relay) while a sender holds the session. shairport-sync keeps
+    the pairings and flag 10 in memory only, never sets flag 11, and announces `ShairportSync`.
+  - The PoC patches shairport-sync for those three (`home_state_file`, `home_relay_flag`,
+    `home_model`) and turns them on; the hardware checklist in `docs/contributors/` is the test.
+  - Volume: with the tile greyed, Home never sets the speaker's volume. The AirPlay picker,
+    Control Center and the phone's volume keys do while an Apple device streams (`pvol` on the
+    metadata pipe sets soundtapd's own volume), as do the speaker's keys, remote and app.
+  - Spotify Connect, Bluetooth, AUX and presets never reach the AirPlay tile: it shows what the
+    AirPlay sender plays.
 - Services that reach speakers only through Cast (YouTube Music on Android) stay out unless they
   ship an open protocol. Music Assistant is the route for Deezer, Tidal, Qobuz, YouTube Music
   and Apple Music libraries.

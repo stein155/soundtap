@@ -68,9 +68,10 @@ flow, and there is no setup code to scan.
 Once added, play to it from Control Center or the AirPlay button in any app
 ([FAQ](docs/owners/faq.md#does-airplay-work-and-apple-home)).
 
-Two things will not work, and are not worth investigating: the Home tile's transport
-buttons, and accurate playback status there. Both need vendor features Apple only
-grants MFi-certified receivers ([ADR 0003](docs/decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)).
+Two things do not work yet (a proof of concept is testing them): the Home tile's transport
+and volume controls ("Controls unavailable"), and accurate playback status there
+([ADR 0003](docs/decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)). Volume from
+the AirPlay picker, Control Center and the phone's keys does reach the speaker.
 A secondary device in the home occasionally showing "No Response" has the same cause.
 
 ## Snapcast clients
