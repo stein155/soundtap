@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -678,5 +680,65 @@ func TestStockTakeoverLogsWhy(t *testing.T) {
 
 	if !strings.Contains(buf.String(), `level=INFO msg="stock presets: no file"`) {
 		t.Errorf("a missing Presets.xml is not logged as such:\n%s", buf.String())
+	}
+}
+
+// A speaker that went back to Bose's software and came back keeps SoundTap's home on the
+// volume. When stock changed its presets meanwhile, the next start takes stock's over the
+// old ones; when stock left them alone, the owner's SoundTap presets stay.
+//
+//nolint:paralleltest // swaps package variables other tests read: stockPresetsPath
+func TestStockTakeoverAfterReturnToStock(t *testing.T) {
+	old := stockPresetsPath
+
+	t.Cleanup(func() { stockPresetsPath = old })
+
+	stockPresetsPath = filepath.Join(t.TempDir(), "Presets.xml")
+	must(t, os.WriteFile(stockPresetsPath, []byte("<presets/>"), 0o600))
+
+	home := t.TempDir()
+	log := slog.New(slog.DiscardHandler)
+	presetsFile := filepath.Join(home, "presets.json")
+	pendingFile := filepath.Join(home, stockPendingName)
+
+	must(t, markStockTaken(home))
+	must(t, os.WriteFile(presetsFile, []byte("[]"), 0o600))
+	must(t, os.WriteFile(pendingFile, []byte("{}"), 0o600))
+
+	if got := stockTakeover(home, log); got.presets != nil {
+		t.Fatal("stock's presets unchanged since the takeover are taken over again")
+	}
+
+	must(t, os.WriteFile(stockPresetsPath, []byte("<presets><preset id=\"1\"/></presets>"), 0o600))
+
+	got := stockTakeover(home, log)
+	if got.presets == nil || got.name == nil {
+		t.Fatal("presets stock changed after the takeover are not taken over")
+	}
+
+	for _, gone := range []string{presetsFile, pendingFile} {
+		if _, err := os.Stat(gone); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("%s from before the return to stock is still there: %v", gone, err)
+		}
+	}
+
+	got.finish(log)
+
+	if after := stockTakeover(home, log); after.presets != nil {
+		t.Fatal("the takeover after a return to stock is not recorded")
+	}
+
+	// An empty marker (written before it held a fingerprint) compares file times.
+	must(t, os.WriteFile(filepath.Join(home, stockTakenName), nil, 0o600))
+	must(t, os.Chtimes(stockPresetsPath, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour)))
+
+	if got := stockTakeover(home, log); got.presets != nil {
+		t.Fatal("stock presets older than an empty marker are taken over")
+	}
+
+	must(t, os.Chtimes(stockPresetsPath, time.Now().Add(time.Hour), time.Now().Add(time.Hour)))
+
+	if got := stockTakeover(home, log); got.presets == nil {
+		t.Fatal("stock presets newer than an empty marker are not taken over")
 	}
 }
