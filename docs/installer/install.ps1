@@ -261,7 +261,7 @@ function Get-ReleaseFeeds {
     try {
         $found = @()
         for ($page = 1; $page -le 20; $page++) {
-            $list = @(Invoke-RestMethod -TimeoutSec 15 -Uri "https://api.github.com/repos/stein155/soundtap/releases?per_page=100&page=$page" -Headers @{ Accept = 'application/vnd.github+json' })
+            $list = Invoke-RestMethod -TimeoutSec 15 -Uri "https://api.github.com/repos/stein155/soundtap/releases?per_page=100&page=$page" -Headers @{ Accept = 'application/vnd.github+json' }
             if (-not $list) { break }
             foreach ($r in $list) {
                 if ($r.draft -or $r.body -match '(?m)^Withdrawn:') { continue }
