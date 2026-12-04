@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -38,18 +39,24 @@ class Run:
                                      stderr=subprocess.PIPE, text=True)
         out = threading.Thread(target=lambda: self.out.extend(self.proc.stdout))
         out.start()
+        # A script that waits for a prompt nobody answers must not hang the test run.
+        watchdog = threading.Timer(90, self.proc.kill)
+        watchdog.start()
         for line in self.proc.stderr:
             self.err.append(line)
             if line.startswith(PROMPT):
                 self.prompts += 1
                 if self.hold:
                     threading.Timer(self.hold_after, sp.press).start()
-            elif line.startswith(">>> Cold boot"):
+            elif line.startswith((">>> Cold boot", ">>> Cut the power")):
                 self.manual += 1
+                time.sleep(self.hold_after)
+                sp.tick()  # a boot confirm that fell due while the person walked over
                 sp.power_cut()
                 self.proc.stdin.write("\n")
                 self.proc.stdin.flush()
         self.code = self.proc.wait(timeout=120)
+        watchdog.cancel()
         out.join()
         for pipe in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
             pipe.close()
@@ -192,17 +199,25 @@ class HilScriptTest(unittest.TestCase):
         self.assertEqual(sp.boots, ["PONG"] * 4)
 
     def test_rollback_on_a_production_image(self) -> None:
-        """rollback-check.sh sees four unconfirmed boots fall back to the other slot, which stays."""
+        """rollback-check.sh installs, cuts the power on four unconfirmed boots and sees the fallback stay."""
         sp, addr = self.speaker(confirm_after=2.0)
-        run = Run(sp, "rollback-check.sh", addr, env=self.env())
+        run = Run(sp, "rollback-check.sh", addr, str(self.stu), env=self.env())
         self.assertEqual(run.code, 0, run.stderr + run.stdout)
-        self.assertIn("slot under test: PING", run.stdout)
-        self.assertIn("fell back to PONG after 4 unconfirmed boots", run.stdout)
-        self.assertIn("PASS: PING -> PONG, kept after a reboot", run.stdout)
-        # Four boots of PING reset before their confirm, the fallback, and the reboot after.
-        self.assertEqual(sp.boots, ["PING"] * 4 + ["PONG", "PONG"])
-        self.assertEqual(sp.selected, "PONG")
-        self.assertEqual(run.prompts, 6)
+        self.assertIn("slot under test: PONG", run.stdout)
+        self.assertIn("fell back to PING after 4 unconfirmed boots", run.stdout)
+        self.assertIn("PASS: PONG -> PING, kept after a reboot", run.stdout)
+        # Four boots of the new slot cut before their confirm, the fallback, and the reboot after.
+        self.assertEqual(sp.boots, ["PONG"] * 4 + ["PING", "PING"])
+        self.assertEqual(sp.selected, "PING")
+        # Holds: the install, the reboot into it, the final reboot; four power cuts asked for.
+        self.assertEqual((run.prompts, run.manual), (3, 4))
+
+    def test_rollback_needs_a_candidate_on_a_production_image(self) -> None:
+        """Without a signed STU the script stops: a power cut on a confirmed slot proves nothing."""
+        sp, addr = self.speaker()
+        run = Run(sp, "rollback-check.sh", addr, env=self.env())
+        self.assertEqual(run.code, 2)
+        self.assertEqual(sp.boots, [])
 
     def test_the_fake_keeps_an_install_through_three_power_cuts(self) -> None:
         """The fake keeps an unconfirmed slot through three power cuts and falls back after the fourth.
@@ -228,12 +243,12 @@ class HilScriptTest(unittest.TestCase):
         sp.tick()
         self.assertEqual(sp.boots[-1], "PING")
 
-    def test_rollback_fails_when_a_boot_confirms_before_its_reboot(self) -> None:
-        """The check fails when the key is held too late and the boot confirms while the reboot waits."""
-        sp, addr = self.speaker(confirm_after=1.0, reboot_delay=1.0)
-        run = Run(sp, "rollback-check.sh", addr, env=self.env(), hold_after=1.5)
+    def test_rollback_fails_when_a_cut_comes_after_the_boot_confirm(self) -> None:
+        """The check fails when a boot confirms before its power cut: the count starts over."""
+        sp, addr = self.speaker(confirm_after=0.3)
+        run = Run(sp, "rollback-check.sh", addr, str(self.stu), env=self.env(), hold_after=0.8)
         self.assertEqual(run.code, 1, run.stdout)
-        self.assertIn("FAIL: boot 1 on PING confirmed before it rebooted", run.stderr)
+        self.assertRegex(run.stderr, r"FAIL: boot 2 on PONG reads boot count 1, not 2")
 
 
 if __name__ == "__main__":

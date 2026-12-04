@@ -4,29 +4,35 @@
 
 # Prove the boot-count rollback on a bench speaker (layer 3; ADR 0010).
 #
-#   rollback-check.sh <speaker-ip>
+#   rollback-check.sh <speaker-ip> [<file.stu>]     (<file.stu>.sig next to it; production)
 #
-# Makes the running slot fail to confirm its boot and checks that U-Boot falls back to the
-# other slot, that soundtapd there selects it, and that it stays selected on the next
+# Makes the slot under test fail to confirm its boot and checks that U-Boot falls back to
+# the other slot, that soundtapd there selects it, and that it stays selected on the next
 # reboot. Past bootlimit (4) U-Boot runs altbootcmd. Every model on our boot chain counts
-# boots. The speaker ends on the other slot, so install the candidate twice first
-# (tools/hil/install-candidate.sh) if both slots should hold it. Bounded waits only; a
-# reboot not back in 300 s fails.
+# boots. Bounded waits only; a reboot not back in 300 s fails. Where the speaker ends
+# depends on the image: on the alpha route it ends on the other slot, so install the
+# candidate twice first (tools/hil/install-candidate.sh) if both slots should hold it; on
+# the production route it ends on the slot it started from, with the candidate rolled
+# back in the other slot.
 #
 # How a boot of the slot under test is kept from confirming depends on the image:
 #   - alpha (root SSH): soundtapd is frozen (SIGSTOP) before its one-minute confirm
 #     (bootconfirm.go), so the kernel watchdog resets the board warm, as a hang would.
-#   - production (no SSH, ADR 0119): the script asks for a power cut after each boot of the
-#     slot under test, as soon as the boot answers and before soundtapd confirms it a minute
-#     after it started, and waits for Enter once the power is back. Cut it at once: a boot
-#     that confirms first resets the count. A power cut leaves U-Boot's count standing, and
-#     the cold reset raises it by one per boot. /api/reboot does not work here: firmware.go
-#     clears the pending boot count on every reboot request, so those boots read count 1 and
-#     never reach bootlimit. It is used only to enter the slot under test and for the final
-#     check that the fallback stays selected, both after a confirmed boot.
+#   - production (no SSH, ADR 0119): a power cut raises the boot count only while the
+#     slot is an install's unconfirmed selection (upgrade_available=1, ADR 0010). On a
+#     confirmed slot a cold reset clears the count, so a power cut there never leads to a
+#     rollback. So the script starts from a fresh install: it installs <file.stu> into the
+#     other slot and reboots into it through the API (each waits for the key held on the
+#     speaker), and that slot is the one under test. Then, after each boot of it answers
+#     and before soundtapd confirms it a minute after it started, it asks for a power cut
+#     and waits for Enter once the power is back. Cut at once: a boot that confirms first
+#     clears the count, which the script reports as a failure (boot n reads count n).
+#     /api/reboot cannot make boots unconfirmed: firmware.go clears the pending boot count
+#     on every reboot request. It is used only to enter the slot under test and for the
+#     final check that the fallback stays selected.
 # SOUNDTAP_HIL_SERIAL keeps the console (tools/hil/lib.sh).
 set -eu
-ip=$1
+ip=$1 stu=${2:-}
 here=$(dirname "$0")
 . "${here}/lib.sh"
 hil_init "${ip}"
@@ -100,24 +106,34 @@ if [ "${hil_ssh}" = 1 ]; then
 	exit 0
 fi
 
+[ -s "${stu}.sig" ] || { echo "a production image needs <file.stu> with <file.stu>.sig next to it: a power cut counts only on an unconfirmed install" >&2; exit 2; }
 # shellcheck disable=SC2310 # a probe of the speaker: its failure is handled right here
 hil_boot || { echo "no running boot in http://${ip}/api/health (an image older than that report needs root ssh)" >&2; exit 2; }
-bad=${boot_slot}
-[ -n "${bad}" ] || hil_fail "the speaker runs from no NAND slot"
-echo "slot under test: ${bad}"
-reboot_speaker "reboot into the slot under test"
-n=0
+old=${boot_slot}
+[ -n "${old}" ] || hil_fail "the speaker runs from no NAND slot"
+code=$(hil_gated "install $(basename "${stu}") into the other slot" POST "/api/firmware?install=1" -m 900 \
+	-H 'Content-Type: application/octet-stream' -H 'X-SoundTap-Confirm: install' \
+	-H "X-SoundTap-Signature: $(cat "${stu}.sig" || true)" --data-binary @"${stu}")
+echo
+case ${code} in 2??) ;; *) hil_fail "install: HTTP ${code}" ;; esac
+reboot_speaker "reboot into the new slot"
+bad='' n=0
 while :; do
 	hil_wait_boot "${boot_id}"
+	if [ -z "${bad}" ]; then
+		bad=${boot_slot}
+		[ "${bad}" != "${old}" ] || hil_fail "the install did not select the other slot"
+		echo "slot under test: ${bad}"
+	fi
 	[ "${boot_slot}" = "${bad}" ] || break
 	n=$((n + 1))
 	[ "${n}" -le 6 ] || hil_fail "still on ${bad} after ${n} unconfirmed boots"
 	[ "${boot_confirmed}" = false ] || hil_fail "boot ${n} on ${bad} confirmed before the script saw it"
+	[ "${boot_count}" = "${n}" ] || hil_fail "boot ${n} on ${bad} reads boot count ${boot_count:-none}, not ${n}: an earlier cut came after its boot confirm"
 	echo "boot ${n} on ${bad}: cutting the power before soundtapd confirms it"
-	this=${boot_id}
 	hil_manual "Cut the power of the speaker now (boot ${n}), wait 10 s, switch it on again and press Enter. Cut at once, before the boot confirm."
-	boot_id=${this}
 done
+[ "${n}" = 4 ] || hil_fail "fell back after ${n} unconfirmed boots, not 4"
 good=${boot_slot}
 echo "fell back to ${good} after ${n} unconfirmed boots"
 hil_wait_confirmed

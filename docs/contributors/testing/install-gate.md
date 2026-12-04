@@ -46,7 +46,9 @@ One guest boots once and runs every scenario in turn, reloading `nandsim` betwee
    nothing else moved. A good install afterwards repairs the slot.
 3. The install reports the right target and running slot.
 4. The U-Boot environment, read with `fw_printenv` through the same
-   `fw_env.config` line `soundtapd` writes (`/dev/mtd5 0x0 0x2000 0x20000 1`), has `bootcmd`
+   two redundant `fw_env.config` lines `soundtapd` passes with `-c` (`/dev/mtd5 0x0 0x8000 0x20000 1` and
+   `/dev/mtd4 0x1c0000 0x8000 0x20000 1`; the image ships no `/etc/fw_env.config` by design, ADR 0010, so a bare
+   `fw_printenv` fails), has `bootcmd`
    on the installed slot and the SoundTap markers on that slot's `nand_args*` entry, and
    `bootlimit=4` and `altbootcmd` boot the slot that was running, which is the rollback of
    [ADR 0010](../../decisions/0010-ab-slots-boot-confirm-rollback.md). The same on all four
@@ -182,7 +184,7 @@ What an owner runs, step by step, on a production candidate:
 | Install the candidate, prove it boots from the other slot and confirms | `tools/hil/install-candidate.sh <ip> SoundTap-Core-X.Y.Z.stu` | two holds: the install, the reboot |
 | Try a soundtapd build without a Core install | `tools/hil/install-app.sh <ip> output/app/soundtapd` | one hold |
 | Soak: installs, warm reboots, cold boots | `tools/hil/boot-soak.sh <ip> SoundTap-Core-X.Y.Z.stu 5 3 3` | two holds per install, one per warm reboot, a power cut per cold boot |
-| Rollback by boot count | `tools/hil/rollback-check.sh <ip>` | five holds, each at once |
+| Rollback by boot count | `tools/hil/rollback-check.sh <ip> SoundTap-Core-X.Y.Z.stu` | three holds (the install, the reboot into it, the final reboot) and four power cuts, each at once |
 
 `install-candidate.sh` installs through `POST /api/firmware?install=1` (shared bootloaders
 written when different), reboots through `POST /api/reboot` like the web UI, and with
@@ -240,29 +242,31 @@ The rollback by boot count has its own script,
 boot-counting U-Boot, including the SCM ST20 (ADR 0009/0010):
 
 ```sh
-tools/hil/rollback-check.sh 192.0.2.126
+tools/hil/rollback-check.sh 192.0.2.126 SoundTap-Core-X.Y.Z.stu
 ```
 
-It keeps every boot of the running slot from confirming, then checks that U-Boot falls back
+It keeps every boot of the slot under test from confirming, then checks that U-Boot falls back
 to the other slot after `bootlimit` (4), that `soundtapd` there confirms the boot, and that
-the next reboot stays on that slot, which shows soundtapd selected it. The speaker ends on
-the other slot. How a boot is kept from confirming depends on the image:
+the next reboot stays on that slot, which shows soundtapd selected it. On the alpha route the speaker ends on the other slot; on the
+production route it ends on the slot it started from, with the candidate rolled back in the other slot. How a boot is kept from confirming depends on the image:
 
-- **Production:** as soon as a boot of the slot under test answers, the script asks for a
-  reboot through `/api/reboot` and prompts for the hold. Hold at once: soundtapd confirms a
-  minute after it starts, and a boot that confirms first resets the count, which the script
-  reports as a failure. Init keeps the reset warm while U-Boot counts, so the count
-  survives. This proves the count and the fallback, not the watchdog.
+- **Production:** the script starts from a fresh install, because a power cut raises the boot
+  count only while a slot is an install's unconfirmed selection (`upgrade_available=1`, ADR 0010);
+  on a confirmed slot a cold reset clears the count. It installs the STU into the other slot and
+  reboots into it (a hold each), then, as soon as a boot of that slot answers, asks for a power cut
+  and waits for Enter. Cut at once: soundtapd confirms a minute after it starts, and a boot that
+  confirms first clears the count, which the script reports as a failure (boot n must read count
+  n). `/api/reboot` cannot do this job: it clears the pending boot count on every request, so
+  those boots read count 1. This proves the count and the fallback, not the watchdog.
 - **Alpha:** it freezes `soundtapd` (SIGSTOP over SSH) before its confirm, so the kernel
   watchdog resets the board unconfirmed, as a hang would, and it also checks that soundtapd
   logged the fallback. With the candidate of 2026-10-30 this passed on the WLA and the
   ST10, falling back after three unconfirmed boots (`bootlimit=3` then; 4 since 2026-11-20).
 
-A power cut cannot stand in for an unconfirmed boot: the slot under test is a confirmed one,
-and on a confirmed slot a cold reset clears the count in the RTC, so U-Boot counts the boot
-after it as the first. (A slot an install selected keeps its count across power cuts until
-its confirm, ADR 0010.) Power cuts belong to the soak's cold
-boots, which the script asks a person for.
+On a confirmed slot a power cut cannot stand in for an unconfirmed boot: a cold reset clears
+the count in the RTC, so U-Boot counts the boot after it as the first. Only a slot an install
+selected keeps its count across power cuts until its confirm (ADR 0010), which is why the
+production route installs first. The soak's cold boots also ask a person for the power cut.
 
 The scripts run against a fake speaker in `make test-shell`
 ([`test_hil_scripts.py`](../../../os/tests/hardware/test_hil_scripts.py) with

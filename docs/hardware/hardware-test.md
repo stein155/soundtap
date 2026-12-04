@@ -109,10 +109,11 @@ persistent-state permission before changing presets, settings or Wi-Fi.
    scenario. Record the observed gesture, installed payload and subsequent boot; a stock
    chord measurement does not validate SoundTap's U-Boot implementation.
 8. After separate reboot permission, prove the boot-count rollback (`bootcount-rollback`) with
-   `tools/hil/rollback-check.sh` over HTTP: boots of the slot under test that never confirm
+   `tools/hil/rollback-check.sh <ip> <file.stu>` over HTTP (it installs the candidate into the other slot, then cuts the power on each boot before its confirm; a power cut counts only on an unconfirmed install): boots of the slot under test that never confirm
    send U-Boot to the other slot past `bootlimit` (4), soundtapd there selects it, and it stays
    selected on the next reboot (`GET /api/health`, `boot.slot`). Both slots must hold a boot
-   chain-compatible SoundTap: install the candidate twice first. Do not assume the other slot
+   chain-compatible SoundTap: on the alpha route install the candidate twice first; the
+   production route installs it itself, so only the running slot must be SoundTap. Do not assume the other slot
    is still stock or that stock will boot under SoundTap's loaders. A U-Boot environment
    change over a serial console is development work, not a release check.
 
@@ -751,7 +752,7 @@ prohibited and historical results are not silently counted as pending executable
 | one phone plays at a time (two phones) | unavailable: Series I; Series III has offline coverage only (scope above) |
 | stock's Wi-Fi carried over by decrypting its profile | open |
 | `GET /api/debug?download=1` ZIP includes available install, start, agent, previous-boot and BCO logs | open: rerun on the release candidate, the support bundle's redaction changed since. Earlier: pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): the archive holds the agent log, the running boot's log, the last three boots' logs, the boot trace, the network failure log, the BCO LAN watch, the kernel log and the previous boot's console; there was no install log, start log or BCO flash log on the speaker to include |
-| unconfirmed-boot recovery: a crash loop falls back to the other slot, the warm reset keeps the count (tools/hil/rollback-check.sh) | open: rerun on the release candidate, the install and boot-selection code changed since. Earlier: historical pass at `bootlimit=3`: 2026-11-12 (run); candidate hash/capture not attached |
+| unconfirmed-boot recovery: a crash loop falls back to the other slot, power cuts keep the count of an unconfirmed install (tools/hil/rollback-check.sh) | open: rerun on the release candidate, the install and boot-selection code changed since. Earlier: historical pass at `bootlimit=3`: 2026-11-12 (run); candidate hash/capture not attached |
 | multiroom leader address and id file; reboot of a follower (section D.3) | open: rerun on the release candidate, the factory reset's multiroom cleanup changed since. Earlier: pass 2026-11-30, SoundTouch 20, 0.1.0-alpha.9 Core development build (alpha profile; STU SHA-256 `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`): the SoundTouch 20 leading one SoundTouch 10 on alpha.9, volume 2. The follower was rebooted and rejoined by itself; its `GET /api/multiroom/leader` read the leader's address before and after. In a second group the same day the follower's `/mnt/nv/soundtap/multiroom-server`, read while it was following, held two lines: the leader's address, and the id in the leader's `GET /api/info`. Read after the first group had ended, there was no such file |
 | press routes allow the press window plus their own work | open |
 | liveness kills count toward the app override rollback: an uploaded soundtapd (`POST /api/soundtapd`) that stops answering `/api/info` after its trial is killed (log `soundtapd: no answer on /api/info 5 times, killing`); the third kill in a row puts the firmware's own soundtapd back (log and boot trace `soundtapd override dropped: it failed 3 times in a row`, both in the support bundle), and `soundtapdRestarts` in `/api/health` rises by one per kill. There is no liveness counter: the init script's `soundtapd_loop` is the liveness check (ADR 0121) | open |
