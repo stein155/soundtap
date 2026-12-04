@@ -1024,13 +1024,13 @@ func TestVersion(t *testing.T) {
 	t.Cleanup(web.SetOSVersionFileForTest(osFile))
 
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://192.168.1.42/api/version", nil)
-	r.Header.Set("Origin", "https://installer.example")
+	r.Header.Set("Origin", "https://external.example")
 
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, r)
 
-	if rec.Header().Get("Access-Control-Allow-Origin") != "*" {
-		t.Fatal("installer cannot read the version response")
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("GET version Allow-Origin for a foreign origin = %q, want it unset", got)
 	}
 
 	if rec.Code != 200 {

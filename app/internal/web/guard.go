@@ -54,14 +54,6 @@ func (s *Server) Guard(next http.Handler) http.Handler {
 
 			return
 		}
-		// Public, read-only build metadata lets a hosted installer verify first boot
-		// without trusting an opaque HTTP response. No other route or method is opened.
-		if r.Method == http.MethodGet && r.URL.Path == "/api/version" {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
-			next.ServeHTTP(w, r)
-
-			return
-		}
 
 		origin := r.Header.Get("Origin")
 		if sameSpeakerOrigin(origin, r.Host, s.localNames()) {

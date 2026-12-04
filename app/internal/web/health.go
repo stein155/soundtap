@@ -144,9 +144,8 @@ const bootIDFile = "/proc/sys/kernel/random/boot_id"
 
 // bootState is the running boot as a bench script without a shell needs it (tools/hil/,
 // ADR 0119): which boot, which slot, whether soundtapd confirmed it to U-Boot (ADR 0010)
-// and how the boot before it ended. Nothing in it is a secret and reading it changes
-// nothing. It is on /api/health rather than /api/version, which any web page may read
-// (ADR 0113): a boot id would let one recognise the speaker until its next boot.
+// and how the boot before it ended. The bench scripts read it from /api/health.
+// The version endpoint reports build metadata and update capability (ADR 0113).
 type bootState struct {
 	// ID is /proc/sys/kernel/random/boot_id; empty where the kernel has none.
 	ID string `json:"id"`
