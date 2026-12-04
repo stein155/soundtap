@@ -24,8 +24,17 @@
 ## The dump plan
 
 The RAM U-Boot's bootcmd is fixed at build time, so the plan is too: every partition is cut into
-pieces of at most 16 MiB, and consecutive pieces are packed into sessions of at most 64 MiB
-(the SPL's watchdog is 120 s, and a session that is not done by then is lost). The build gets
+pieces of at most 16 MiB, and consecutive pieces are packed into sessions of at most 64 MiB.
+That is the size that ran on a Wireless Link: a 64 MiB session was done 141 s after the ROM
+(the loader's time zero), and the loader watches until 150 s after the SPL's gadget, 45 s in.
+The SPL's 120 s watchdog ended none of the sessions that ran, so it is not what sizes them;
+`plan.seconds` models a session as 58 s of boot plus 1.4 s per MiB and a test keeps every
+session inside the watch. Two read sessions of a later run died 81 to 91 s in, in a second
+piece. The likely cause is the loader's abort on an RNDIS message that was not a packet,
+which it now skips; that fix has been covered by a unit test, not run on a speaker. A layout of
+nine smaller sessions was considered and never ran on hardware, so none is used. A session
+that dies loses only its own pieces: the resume path keeps each piece the board said it sent
+whose length and crc32 match. The build gets
 `SOUNDTAP_UBOOT_NAND_DUMP_OOB=1` and the pieces as `name:offset:length`; it reads each piece with
 `nand read.raw` (page and OOB interleaved, 2112 bytes per page) and uploads it with `tftpput`.
 Before the first piece it prints `rt_b`, `rt_m` and the SYSBOOT word. The `detect` image reads
@@ -168,15 +177,14 @@ those take a speaker.
 
 ## Open
 
-None of the writing commands has written a speaker yet. Each needs a run on hardware, the
-Wireless Link first, with a backup of it in hand:
+The writing commands have run on a Wireless Link: `restore`, `install` of a SoundTap `.stu`
+and `rescue` passed there. What is still open:
 
-- `install` of a SoundTap `.stu`: the multi-session run, the board's own return to ROM USB
-  between sessions, and the first boot from Pong with no environment.
-- `install` of Bose's `.stu`: that Bose's U-Boot boots Ping with the 8 KiB environment written
-  here, and that Bose's MLO taken whole boots.
-- `rescue`: a whole-NAND write back, compared afterwards with a second backup.
+- `install` of Bose's `.stu`: the write and its read-back passed, but the speaker was not seen
+  to boot Bose's software, and going back to Bose by this route has failed. The tool says so
+  before the word is asked. A SoundTouch 10 can decide it.
+- The loader's skip of an RNDIS message that is not a packet, and so the read sessions that
+  died in a second piece, have not been run on a speaker since the fix.
 - The bad-block placement on a board that has a bad block in a slot.
-- The branch lands only after the Wireless Link proof passes. By the owner's ruling that proof
-  counts for the ST10, ST20 and ST300; the ST20 still needs its pad held for every session, and
-  the tool warns that its RAM SPL path is unproven.
+- By the owner's ruling the Wireless Link proof counts for the ST10, ST20 and ST300; the ST20
+  still needs its pad held for every session, and the tool warns that its RAM SPL path is unproven.
