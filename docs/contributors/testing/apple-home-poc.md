@@ -72,5 +72,5 @@ by hand.
 
 If step 4 passes, find which change matters. Each is one line in `general` of
 `/run/soundtap/shairport-sync.conf` on the speaker (`home_state_file`, `home_relay_flag`,
-`home_model`, `home_features`, `home_manufacturer`). Remove one, stop shairport-sync (soundtapd
+`home_model`, `home_features`, `home_manufacturer`, `home_vv2`, `home_accessory_info`). Remove one, stop shairport-sync (soundtapd
 starts it again with that file), and repeat steps 1, 2 and 4. A reboot brings all of them back.

@@ -14,22 +14,31 @@ and controls:
 - home_model: the model in mDNS and GET /info instead of ShairportSync.
 - home_features: the feature bits, replacing the computed ones.
 - home_manufacturer: TXT and GET /info manufacturer.
+- home_vv2: vv=2 in both TXT records and GET /info (upstream says 0), and
+  GET /info's deviceid, srcvers, sourceVersion, protovers, sdk,
+  keepAliveLowPower and keepAliveSendStatsAsBody=true, as airplay-esp32.
+- home_accessory_info: a file holding the firmware version, which becomes
+  fv, firmwareRevision and build; adds serialNumber (a hash of the device
+  id, not the hardware's), isGroupLeader=0 and rsf=0x0, and drops the
+  stale btaddr and pgid from GET /info's txtAirPlay. txtAirPlay also
+  carries manufacturer when it is set.
 
 Upstream: SoundTap-specific (proof of concept)
 
 diff --git a/bonjour_strings.c b/bonjour_strings.c
-index eae9121..0480b55 100644
+index eae9121..1413499 100644
 --- a/bonjour_strings.c
 +++ b/bonjour_strings.c
-@@ -57,6 +57,7 @@ char srcversString[128];
+@@ -57,6 +57,8 @@ char srcversString[128];
  char osversString[128];
  char ap1OsversString[128];
  char vvString[32];
 +char manufacturerString[128];
++char serialString[64];
  #endif
  
  #ifdef CONFIG_AIRPLAY_2
-@@ -77,6 +78,16 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
+@@ -77,6 +79,16 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
    // the txt_records entries are for the _raop._tcp characteristics
    // the secondary_txt_records are for the _airplay._tcp items.
  
@@ -46,7 +55,16 @@ index eae9121..0480b55 100644
  #ifdef CONFIG_AIRPLAY_2
    uint64_t features_hi = config.airplay_features;
    features_hi = (features_hi >> 32) & 0xffffffff;
-@@ -188,6 +199,9 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
+@@ -117,6 +129,8 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
+         bnprintf(ap1SrcversString, sizeof(ap1SrcversString), "vs=%s", config.srcvers);
+     // txt_records[entry_number++] =
+     //     bnprintf(ap1OsversString, sizeof(ap1OsversString), "ov=%s", config.osvers);
++    if (config.home_vv2)
++      txt_records[entry_number++] = "vv=2";
+     txt_records[entry_number++] = NULL;
+   } else {
+ #endif
+@@ -188,6 +202,9 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
      //   secondary_txt_records[entry_number++] = "isGroupLeader=0";
      secondary_txt_records[entry_number++] =
          bnprintf(modelString, sizeof(modelString), "model=%s", config.model);
@@ -56,11 +74,26 @@ index eae9121..0480b55 100644
      secondary_txt_records[entry_number++] = "protovers=1.1";
      secondary_txt_records[entry_number++] =
          bnprintf(piString, sizeof(piString), "pi=%s", config.airplay_pi);
+@@ -200,6 +217,14 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
+     //     bnprintf(osversString, sizeof(osversString), "osvers=%s", config.osvers);
+     // secondary_txt_records[entry_number++] = "vv=2";
+     secondary_txt_records[entry_number++] = fwString; // already calculated
++    if (config.home_vv2)
++      secondary_txt_records[entry_number++] = "vv=2";
++    if (config.home_serial != NULL) {
++      secondary_txt_records[entry_number++] = "isGroupLeader=0";
++      secondary_txt_records[entry_number++] = "rsf=0x0";
++      secondary_txt_records[entry_number++] =
++          bnprintf(serialString, sizeof(serialString), "serialNumber=%s", config.home_serial);
++    }
+   }
+ #endif
+   secondary_txt_records[entry_number++] = NULL;
 diff --git a/common.h b/common.h
-index 6b337aa..bde18c9 100644
+index 6b337aa..d4a624e 100644
 --- a/common.h
 +++ b/common.h
-@@ -400,6 +400,10 @@ typedef struct {
+@@ -400,6 +400,12 @@ typedef struct {
    char *pk_string;
    char *nqptp_shared_memory_interface_name; // client name for nqptp service
    int enable_HK_Access_Control;             // true if the device is part of an Apple Home
@@ -68,14 +101,64 @@ index 6b337aa..bde18c9 100644
 +  int home_relay_flag;   // advertise status flag 11 (DeviceSupportsRelay) while a session is active
 +  uint64_t home_features; // replaces the computed feature bits when not 0
 +  char *home_manufacturer; // TXT and GET /info "manufacturer"; NULL: none
++  int home_vv2;            // vv=2 and airplay-esp32's protocol keys in TXT and GET /info
++  char *home_serial;       // accessory info on: a hash of the device id, never the hardware's
    unsigned int volumeControlType; // may be associated with different volume control arrangements
    int airplay_2_44100_only_mode; // some sources can't transcode 44.1 k to 48k and won't play
    int lossless_mode;        // sometimes there is an audible glitch doing dynamic switching AAC to ALAC.
 diff --git a/rtsp.c b/rtsp.c
-index 3e66903..6c1f3af 100644
+index 3e66903..2b69f08 100644
 --- a/rtsp.c
 +++ b/rtsp.c
-@@ -1129,6 +1129,9 @@ plist_t generateInfoPlist(rtsp_conn_info *conn) {
+@@ -999,7 +999,8 @@ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *res
+   if (add_pstring_to_malloc("acl=0", &qualifier_response_data, &qualifier_response_data_length) ==
+       0)
+     debug(1, "Problem");
+-  if (add_pstring_to_malloc("btaddr=00:00:00:00:00:00", &qualifier_response_data,
++  if (config.home_serial == NULL &&
++      add_pstring_to_malloc("btaddr=00:00:00:00:00:00", &qualifier_response_data,
+                             &qualifier_response_data_length) == 0)
+     debug(1, "Problem");
+   if (add_pstring_to_malloc(
+@@ -1060,7 +1061,8 @@ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *res
+                             &qualifier_response_data, &qualifier_response_data_length) == 0)
+     debug(1, "Problem");
+ 
+-  if (add_pstring_to_malloc(
++  if (config.home_serial == NULL &&
++      add_pstring_to_malloc(
+           bnprintf(localString, sizeof(localString), "pgid=%s", config.airplay_pgid),
+           &qualifier_response_data, &qualifier_response_data_length) == 0)
+ 
+@@ -1101,6 +1103,27 @@ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *res
+   if (add_pstring_to_malloc(bnprintf(localString, sizeof(localString), "vv=%u", config.vv),
+                             &qualifier_response_data, &qualifier_response_data_length) == 0)
+     debug(1, "Problem");
++  // The keys the mDNS TXT has and this copy lacked.
++  if (config.home_manufacturer != NULL &&
++      add_pstring_to_malloc(
++          bnprintf(localString, sizeof(localString), "manufacturer=%s", config.home_manufacturer),
++          &qualifier_response_data, &qualifier_response_data_length) == 0)
++    debug(1, "Problem");
++  if (config.home_serial != NULL) {
++    const char *extra[] = {"isGroupLeader=0", "rsf=0x0"};
++    for (size_t i = 0; i < sizeof(extra) / sizeof(extra[0]); i++)
++      if (add_pstring_to_malloc(extra[i], &qualifier_response_data,
++                                &qualifier_response_data_length) == 0)
++        debug(1, "Problem");
++    if (add_pstring_to_malloc(
++            bnprintf(localString, sizeof(localString), "serialNumber=%s", config.home_serial),
++            &qualifier_response_data, &qualifier_response_data_length) == 0)
++      debug(1, "Problem");
++    if (add_pstring_to_malloc(
++            bnprintf(localString, sizeof(localString), "fv=%s", config.firmware_version),
++            &qualifier_response_data, &qualifier_response_data_length) == 0)
++      debug(1, "Problem");
++  }
+   *response = qualifier_response_data;
+   *responseLength = qualifier_response_data_length;
+ }
+@@ -1129,6 +1152,9 @@ plist_t generateInfoPlist(rtsp_conn_info *conn) {
      plist_dict_set_item(response_plist, "pi", plist_new_string(config.airplay_pi));
      plist_dict_set_item(response_plist, "name", plist_new_string(config.service_name));
      plist_dict_set_item(response_plist, "model", plist_new_string(config.model));
@@ -85,7 +168,29 @@ index 3e66903..6c1f3af 100644
      plist_dict_set_item(response_plist, "pk",
                          plist_new_data((const char *)config.airplay_pk, sizeof(config.airplay_pk)));
      char senderAddress[256];
-@@ -1582,6 +1585,65 @@ static void pairing_remove(struct pairings *pairing) {
+@@ -1140,6 +1166,21 @@ plist_t generateInfoPlist(rtsp_conn_info *conn) {
+     // Local volume handling must not affect the volume capability advertised to the sender.
+     plist_dict_set_item(response_plist, "volumeControlType",
+                         plist_new_uint(config.volumeControlType));
++    if (config.home_vv2) { // GET /info keys airplay-esp32 sends
++      plist_dict_set_item(response_plist, "deviceid", plist_new_string(config.airplay_device_id));
++      plist_dict_set_item(response_plist, "srcvers", plist_new_string(config.srcvers));
++      plist_dict_set_item(response_plist, "sourceVersion", plist_new_string(config.srcvers));
++      plist_dict_set_item(response_plist, "protovers", plist_new_string("1.1"));
++      plist_dict_set_item(response_plist, "keepAliveSendStatsAsBody", plist_new_bool(1));
++      plist_dict_set_item(response_plist, "keepAliveLowPower", plist_new_bool(1));
++      plist_dict_set_item(response_plist, "sdk", plist_new_string("AirPlay;2.0.2"));
++    }
++    if (config.home_serial != NULL) {
++      plist_dict_set_item(response_plist, "serialNumber", plist_new_string(config.home_serial));
++      plist_dict_set_item(response_plist, "firmwareRevision",
++                          plist_new_string(config.firmware_version));
++      plist_dict_set_item(response_plist, "build", plist_new_string(config.firmware_version));
++    }
+     pthread_cleanup_pop(1); // release the principal_conn lock
+     // Create a dictionary of supported formats for the bufferStream
+     uint64_t bufferStreamFormats = 0L;
+@@ -1582,6 +1623,65 @@ static void pairing_remove(struct pairings *pairing) {
    free(pairing);
  }
  
@@ -151,7 +256,7 @@ index 3e66903..6c1f3af 100644
  static int pairing_add_cb(uint8_t public_key[32], const char *device_id,
                            void *cb_arg __attribute__((unused))) {
    debug(1, "pair-add cb for %s", device_id);
-@@ -1589,10 +1651,10 @@ static int pairing_add_cb(uint8_t public_key[32], const char *device_id,
+@@ -1589,10 +1689,10 @@ static int pairing_add_cb(uint8_t public_key[32], const char *device_id,
    struct pairings *pairing = pairing_find(device_id);
    if (pairing) {
      memcpy(pairing->public_key, public_key, sizeof(pairing->public_key));
@@ -165,7 +270,7 @@ index 3e66903..6c1f3af 100644
    return 0;
  }
  
-@@ -1607,6 +1669,14 @@ static int pairing_remove_cb(uint8_t public_key[32] __attribute__((unused)), con
+@@ -1607,6 +1707,14 @@ static int pairing_remove_cb(uint8_t public_key[32] __attribute__((unused)), con
    }
  
    pairing_remove(pairing);
@@ -180,7 +285,7 @@ index 3e66903..6c1f3af 100644
    return 0;
  }
  
-@@ -1766,7 +1836,9 @@ void handle_pair_setup(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *re
+@@ -1766,7 +1874,9 @@ void handle_pair_setup(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *re
  
    if (!conn->ap2_pairing_context.setup_ctx) {
      conn->ap2_pairing_context.setup_ctx =
@@ -191,7 +296,7 @@ index 3e66903..6c1f3af 100644
      if (!conn->ap2_pairing_context.setup_ctx) {
        debug(1, "Error creating setup context");
        resp->respcode = 500; // Internal Server Error
-@@ -1988,6 +2060,7 @@ void handle_configure(rtsp_conn_info *conn __attribute__((unused)),
+@@ -1988,6 +2098,7 @@ void handle_configure(rtsp_conn_info *conn __attribute__((unused)),
    }
  
    if (config.enable_HK_Access_Control != existingEnable_HK_Access_Control) {
@@ -212,10 +317,10 @@ index 312763c..6891d7d 100644
  
  #endif // _RTSP_H
 diff --git a/shairport.c b/shairport.c
-index eca9c3e..7b9b2f4 100644
+index eca9c3e..f7a399c 100644
 --- a/shairport.c
 +++ b/shairport.c
-@@ -718,6 +718,21 @@ int parse_options(int argc, char **argv) {
+@@ -718,6 +718,39 @@ int parse_options(int argc, char **argv) {
        if (config_lookup_non_empty_string(config.cfg, "general.mdns_backend", &str))
          config.mdns_name = (char *)str;
  
@@ -232,12 +337,30 @@ index eca9c3e..7b9b2f4 100644
 +        config.home_features = strtoull(str, NULL, 0);
 +      if (config_lookup_non_empty_string(config.cfg, "general.home_manufacturer", &str))
 +        config.home_manufacturer = strdup(str);
++      config_set_lookup_bool(config.cfg, "general.home_vv2", &config.home_vv2);
++      if (config.home_vv2)
++        config.vv = 2;
++      /* home_accessory_info names a file whose first line is the firmware version. */
++      if (config_lookup_non_empty_string(config.cfg, "general.home_accessory_info", &str)) {
++        FILE *vf = fopen(str, "r");
++        char vbuf[64];
++        if (vf != NULL && fgets(vbuf, sizeof(vbuf), vf) != NULL) {
++          vbuf[strcspn(vbuf, "\r\n")] = '\0';
++          free(config.firmware_version);
++          config.firmware_version = strdup(vbuf);
++          config.home_serial = strdup(""); // filled in once the device id is known
++        } else {
++          warn("home_accessory_info: cannot read the version in \"%s\".", str);
++        }
++        if (vf != NULL)
++          fclose(vf);
++      }
 +#endif
 +
        /* Get the output_backend setting. */
        if (config_lookup_non_empty_string(config.cfg, "general.output_backend", &str))
          config.output_name = (char *)str;
-@@ -1767,6 +1782,9 @@ int parse_options(int argc, char **argv) {
+@@ -1767,6 +1800,9 @@ int parse_options(int argc, char **argv) {
    if (config.password != NULL) {
      config.airplay_statusflags |= 1 << 7; // Password required
    }
@@ -247,12 +370,23 @@ index eca9c3e..7b9b2f4 100644
  
    // config.airplay_statusflags |= 1 << 11; // DeviceSupportsRelay
  
-@@ -1988,6 +2006,9 @@ int parse_options(int argc, char **argv) {
+@@ -1988,6 +2024,20 @@ int parse_options(int argc, char **argv) {
    }
  #endif
  
 +  if (config.home_features != 0)
 +    config.airplay_features = config.home_features; // general.home_features
++  if (config.home_serial != NULL) {
++    // A stable per-device serial number that does not reveal the device id.
++    unsigned char h[crypto_hash_sha256_BYTES];
++    char hs[13];
++    char seed[128];
++    snprintf(seed, sizeof(seed), "SoundTap AirPlay serial %s", config.airplay_device_id);
++    crypto_hash_sha256(h, (const unsigned char *)seed, strlen(seed));
++    snprintf(hs, sizeof(hs), "%02X%02X%02X%02X%02X%02X", h[0], h[1], h[2], h[3], h[4], h[5]);
++    free(config.home_serial);
++    config.home_serial = strdup(hs);
++  }
 +
    // now generate the fex field
    uint8_t fexbytes[8];
