@@ -16,11 +16,12 @@ recovery/soundtap-recovery detect                 # boot the RAM U-Boot, read th
 recovery/soundtap-recovery backup  DIR            # the whole NAND with OOB, manifest and sums
 recovery/soundtap-recovery verify  DIR            # check a backup against its manifest
 recovery/soundtap-recovery entry   [model]        # how to get a model into ROM USB mode
-recovery/soundtap-recovery restore DIR --partition P   # write backed-up partitions back (Wireless Link only, erases NAND)
-recovery/soundtap-recovery install --images DIR|--stu FILE   # write the release's boot chain (Wireless Link only)
+recovery/soundtap-recovery install FILE.stu     # write SoundTap or Bose's firmware from a .stu (erases NAND)
+recovery/soundtap-recovery rescue  DIR            # write a whole backup back, boot chain included (erases NAND)
+recovery/soundtap-recovery restore DIR --partition P   # write chosen partitions of a backup back (erases NAND)
 ```
 
-detect, backup and verify write no NAND; restore and install write the Wireless Link and no other model, and have not written a speaker yet. The owner page is
+detect, backup and verify write no NAND; install, rescue and restore write it, never the manufacturing data, and have not written a speaker yet. The owner page is
 [Backing up over USB](../docs/owners/usb-backup.md), the design is in the
 [contributor note](../docs/contributors/recovery-tool.md). A bundle of RAM images comes from
 `scripts/build-bundle.sh`.
@@ -29,7 +30,7 @@ detect, backup and verify write no NAND; restore and install write the Wireless 
 
 | Path | Reads or writes | What it is |
 | --- | --- | --- |
-| `soundtap-recovery`, `soundtap_recovery/` | reads; restore and install write the Wireless Link | The commands (Python). |
+| `soundtap-recovery`, `soundtap_recovery/` | reads; install, rescue and restore write | The commands (Python). |
 | `loader/` | neither | The C/libusb ROM-USB loader the commands and scripts drive ([README](loader/README.md)). |
 | `scripts/build-bundle.sh` | reads | Builds the bundle of RAM SPLs and RAM U-Boots (Docker; on the build host). |
 | `scripts/nand-backup-ssh.sh` | reads | A full NAND backup including OOB over root SSH (alpha image). |

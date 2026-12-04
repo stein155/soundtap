@@ -1,8 +1,7 @@
 # soundtap-recovery: contributor note
 
 `soundtap-recovery` is the host tool of the `recovery/` component. `detect`, `backup` and
-`verify` write nothing; `restore` and `install` erase and write the Wireless Link's NAND and no
-other speaker's. The owner page for backups is
+`verify` write nothing; `install`, `rescue` and `restore` erase and write a speaker's NAND. The owner page for backups is
 [Backing up a speaker over USB](../owners/usb-backup.md).
 
 ## Shape
@@ -14,7 +13,8 @@ other speaker's. The owner page for backups is
   path for the partition table, the SPL checks and the checksum reader, and does not copy them.
   `usb.py` finds `0451:6141` and `0451:d022` with pyusb, `/sys/bus/usb` or `system_profiler`,
   whichever answers; `plan.py` is the dump plan and the parsing of the board's console;
-  `session.py` is one power cycle; `commands.py` is detect, backup and verify; `write.py` is restore and install.
+  `session.py` is one power cycle; `commands.py` is detect, backup and verify; `write.py` is install, rescue and restore; `stu.py`
+  reads a `.stu` and `sig.py` checks its `.sig`.
 - A **bundle** is a folder of the RAM SPLs and RAM U-Boots, with `SHA256SUMS` and `bundle.json`.
   `recovery/scripts/build-bundle.sh` makes it (Docker, on the build host); the tool refuses a
   bundle whose files differ from its sums or that was built for another dump plan or tool
@@ -52,9 +52,9 @@ must name, and the bundle checks. It never opens USB. It runs in `make test-pyth
 `ck`. What it cannot show is that `nand read.raw` returns the same OOB bytes `nanddump -o` does
 on every board; the read-only hardware run compares them.
 
-## restore and install
+## install, rescue and restore
 
-Both boot the bundle's one **generic RAM U-Boot** (`restore/` in the bundle, built with
+All three boot the bundle's one **generic RAM U-Boot** (`restore/` in the bundle, built with
 `SOUNDTAP_UBOOT_NAND_BLOB=1`) and hand it a blob. The blob starts with a 32-byte header: `SRB1`, its
 total length, the length of its body, a reserved word and the body's crc32 as eight hex digits.
 The U-Boot sources the script at the front of the body only when the transfer is exactly the
@@ -67,20 +67,85 @@ it once more, and ends in `RU-complete` and a reset. The U-Boot's `bootcmd` has 
 so the checks nest, and `itest` reads a bare hex number as decimal, so each operand carries
 its `0x`.
 
-Before anything is erased the tool reads the board again (`detect`), refuses any model but the
-Wireless Link, and for `restore` checks the backup with `verify`, that its manifest is a Wireless
-Link's and that it is the board the speaker reports. Every Wireless Link has the same board code, so `restore` also compares the manufacturing data the speaker reports (MAC, serial) with the same bytes in the backup, and refuses a backup of another unit. `--other-board` writes other partitions of such a backup on purpose; `NAND.Manufacturing-Data` of another unit is never written. The person types `write`, after the plan
+Before anything is erased the tool reads the board again (`detect`): the model, the board code
+and the bad blocks are this speaker's. `rescue` and `restore` check the backup with `verify`,
+that its manifest is of the same model and board as the speaker. Every unit of a model has the same board code, so they also compares the manufacturing data the speaker reports (MAC, serial) with the same bytes in the backup, and refuses a backup of another unit. `--other-board` writes other partitions of such a backup on purpose; `NAND.Manufacturing-Data` of another unit is never written. The person types `write`, after the plan
 lists every range. A session counts only when the board says `RU-complete`; no marker is
 unconfirmed, never done, and the message says to run the same command again or to back the board up.
+A session that would program a block the speaker reports bad is refused before the typed word.
+Each blob's script first checks that the RAM U-Boot read the board code of the speaker the run
+read at its start (`itest.s x${rt_b} == x<board>`) and otherwise stops at step `board` before
+it reads or erases anything, so a later session never writes another speaker that came up on
+the cable.
+
+All four models are written. This follows the owner's ruling that a ROM-USB recovery step
+proven on the Wireless Link counts for the ST10, ST20 and ST300 too, with no separate proof per
+model. The ST20 differs only in its entry (the R/B# pad), and since its RAM SPL path has not
+run on hardware the tool prints a warning for it before the plan.
 
 ```
+sudo recovery/soundtap-recovery install FILE.stu
+sudo recovery/soundtap-recovery rescue BACKUP [--other-board]
 sudo recovery/soundtap-recovery restore BACKUP --partition Kernel-Ping [--partition ...]
-sudo recovery/soundtap-recovery install --images DIR | --stu FILE [--erase-env]
+sudo recovery/soundtap-recovery install --boot-chain-only FILE.stu | --images DIR [--erase-env]
 ```
 
-`restore` writes the named partitions back from a `soundtap-recovery backup` folder, which
-includes the boot chain (that is the full way back to the board's own NAND). `install` writes
-the release's boot chain: the SPL copies and the U-Boot.
+The SM2 models (ST10, Wireless Link, ST300) come back into ROM USB by themselves after each
+session's reset while the cable stays in, so a run of many sessions needs no hands; the ST20
+needs its R/B# pad held for each one. A whole install or rescue is several sessions, since a blob
+holds at most about 125 distinct blocks.
+
+### install FILE.stu
+
+One argument. The file is read once, and every check and image comes from those bytes. The tool checks every CRC the container carries (the package header's, then each
+module's header and image CRC, and that the chain ends where the file does) before it touches
+the board. A `FILE.stu.sig` next to it must be a SoundTap Core statement over the file's sha256
+that verifies with `release.PublicKey` or `release.ReservePublicKey` (ed25519 checked in plain
+Python, `sig.py`); with none the plan says the package is unsigned and goes on, as the USB stick
+does. Then the board is read and the package sorted the way the stick's U-Boot sorts one
+(`rt_classify`, ADR 0130):
+
+- **SoundTap Core** (carries `soundtap-rootfs`): the model's `soundtap-kernel.<suffix>`
+  (`os/models.json` `module_suffix`) to `NAND.Kernel-Pong`, the UBI image to
+  `NAND.File-System-Pong`, both environment copies erased, then the SPL
+  (`soundtap-spl.binky`, or `.spotty` on the ST20) to the four SPL copies and
+  `soundtap-uboot.binky` to `NAND.U-Boot` and its spare. With no environment SoundTap's U-Boot runs
+  its built-in boot, which tries Pong first, and soundtapd rebuilds the environment at its first
+  boot (RepairEnv).
+- **Bose's update** (one of the stock module chains, and a `ubi.img` whose version tag names this
+  board's module and one of its stock variants; an ST20, ST300 or a package of another model is
+  refused): stock firmware into the Ping slot with Bose's own boot chain and a stock environment.
+  No unit backup is needed. The mapping:
+
+  | Module in the `.stu` | Written to | How it is taken |
+  |---|---|---|
+  | `MLO` | `NAND.SPL` and its three backups | whole, its declared size (as the stick takes it) |
+  | `u-boot.img` | `NAND.U-Boot` +0 and the spare at +0x100000 | cut to its uImage length, CRCs checked |
+  | `linuxPatched` | `NAND.Kernel-Ping` | uImage, CRCs checked (`Linub` read as `Linux`) |
+  | `ubi.img` | `NAND.File-System-Ping` | the length that is whole 128 KiB blocks, `UBI#` checked |
+  | (none) | `NAND.U-Boot-Env` | one 8 KiB copy: Bose's defaults and slot recipes, `bootcmd=run nand_boot` |
+  | (none) | `NAND.U-Boot` block 14 | erased |
+  | `SoftwareUpdateInstaller`, `ARMUpdate`, `UbootUpdate`, `SCMReset_Update`, `STP_Update`, `CC2540_Update`, `SMSC_Update`, `.bos`, `.bcd`, `.bin` | nothing | the installer and the other chips' firmware stay out |
+
+  Bose's U-Boot sets `variant`, `ethaddr` and the rest from `NAND.Manufacturing-Data` at every
+  boot, so the environment carries none of them. `write.BOSE_ENV` is held by a test to
+  `rt_stock_defaults` and `rt_stock_recipes` in the stick's U-Boot patch.
+
+The kernel and the UBI image are laid into the slot's good blocks in order, past the bad ones,
+the way `nand write` and `ubiformat` lay them. The boot chain cannot move: a bad block there
+refuses. The slot comes first and the boot chain last, so a run that stops halfway leaves the
+old boot chain in place. `NAND.Manufacturing-Data`, `NAND.Persistent-Storage` and
+`NAND.Update-Staging` are never written by `install`. `--boot-chain-only` (or `--images DIR`)
+writes only SoundTap's SPL and U-Boot, as before, and `--erase-env` goes only with it.
+
+### rescue BACKUP
+
+The way back to the unit's own NAND: every partition of a `soundtap-recovery backup` folder,
+the boot chain included, except `NAND.Manufacturing-Data`. Blocks the backup's manifest lists
+as bad when it was read are not written; a block that has gone bad since refuses before the
+typed word. With `--other-board` (a backup of another unit of the same model)
+`NAND.Persistent-Storage` stays the speaker's own too. `restore` is the same with a chosen set
+of partitions.
 
 ## Tests
 
@@ -89,6 +154,11 @@ which plays the loader's command line and the RAM U-Boot's bootcmd against a fak
 four models, every refusal, a lost piece and the resume, a corrupt transfer, damage `verify`
 must name, the bundle checks, and for restore and install the model gate, the typed word, the
 blob the loader is given and a board that refuses, fails or says nothing. It never opens USB.
+`recovery/tests/test_install.py` builds SoundTap and Bose packages with every CRC set: each
+model's kernel and SPL, a flipped byte anywhere, Bose firmware for another model, a `.sig` that
+does not verify (and RFC 8032's own vectors), the bad-block placement and refusal, `rescue`
+never writing the manufacturing data, and the copies of the release keys, the kernel suffixes
+and Bose's environment held to their sources.
 `recovery/tests/test_rom_usb_restore.py` runs the built generic bootcmd itself through a small
 model of U-Boot's `hush`, `setexpr`, `itest` and `crc32` and shows that a blob that holds writes
 what the one-blob build writes and that every broken header is refused with nothing written. They run in
@@ -98,6 +168,15 @@ those take a speaker.
 
 ## Open
 
-Neither command has written a speaker yet. The first run is on the Wireless Link, with a
-backup of it in hand, and ST10 and ST300 follow only after it passes. The ST20 needs its SPL
-proven through this loader first.
+None of the writing commands has written a speaker yet. Each needs a run on hardware, the
+Wireless Link first, with a backup of it in hand:
+
+- `install` of a SoundTap `.stu`: the multi-session run, the board's own return to ROM USB
+  between sessions, and the first boot from Pong with no environment.
+- `install` of Bose's `.stu`: that Bose's U-Boot boots Ping with the 8 KiB environment written
+  here, and that Bose's MLO taken whole boots.
+- `rescue`: a whole-NAND write back, compared afterwards with a second backup.
+- The bad-block placement on a board that has a bad block in a slot.
+- The branch lands only after the Wireless Link proof passes. By the owner's ruling that proof
+  counts for the ST10, ST20 and ST300; the ST20 still needs its pad held for every session, and
+  the tool warns that its RAM SPL path is unproven.

@@ -323,7 +323,7 @@ class Backup(Fixture):
 
 
 class Write(Fixture):
-    """restore and install: the Wireless Link only, a verified source, a typed word, and a board that says RU-complete."""
+    """restore and install: a verified source, the model and unit it is for, a typed word, and a board that says RU-complete."""
 
     def setUp(self) -> None:
         """Take a backup of a fake Wireless Link, and a folder that keeps the blobs the loader is given."""
@@ -363,7 +363,7 @@ class Write(Fixture):
         self.assertIn(f"{self.dir}/bundle/restore/MLO", self.writes()[0])
         sessions = R.plan(R.Request(backup=self.backup, labels=["NAND.Kernel-Ping"], backup_only=True))
         blob = (self.saved / "blob0").read_bytes()
-        self.assertEqual(blob, R.script_and_blob(sessions[0], generic=True)[1])
+        self.assertEqual(blob, R.script_and_blob(sessions[0], generic=True, board="binky")[1])
         self.assertTrue(blob.startswith(b"SRB1"))
 
     def test_restore_reads_the_board_first_and_writes_nothing_without_the_word(self) -> None:
@@ -376,24 +376,26 @@ class Write(Fixture):
         self.assertEqual(self.writes(), [])
         self.assertTrue(self.calls.exists())  # the board was read (detect) before it asked
 
-    def test_only_the_wireless_link_is_written(self) -> None:
-        """A speaker that is another model is refused after it is read and before the word is asked for."""
+    def test_a_backup_is_never_written_to_another_model(self) -> None:
+        """A speaker that is another model than the backup's is refused after it is read and before the word is asked for."""
         for model in ("st10", "st300", "st20"):
             self.calls.unlink(missing_ok=True)
             with self.subTest(model=model), self.assertRaises(bundle.RecoveryError) as caught:
                 self.go(self.board(model), functools.partial(write.restore, self.rig(), self.backup, ["Kernel-Ping"]))
-            self.assertIn("Wireless Link", str(caught.exception))
+            self.assertIn("not writing one over the other", str(caught.exception))
             self.assertEqual(self.writes(), [])
         self.assertEqual(self.words, ["write"])  # never asked
 
-    def test_a_backup_of_another_model_or_a_damaged_one_is_refused_before_the_board_is_touched(self) -> None:
-        """The manifest says the model, verify says the files; neither starts a session."""
+    def test_a_backup_of_another_model_or_a_damaged_one_is_refused_before_a_write(self) -> None:
+        """The manifest says the model, verify says the files; neither starts a write, and a damaged one not even the board."""
         other = self.dir / "other"
         self.run_with(self.board("st10"), lambda: commands.backup(self.rig(), other))
         self.calls.unlink()
         with self.assertRaises(bundle.RecoveryError) as caught:
             self.go(self.board("wla"), lambda: write.restore(self.rig(), other, ["Kernel-Ping"]))
-        self.assertIn("Wireless Link", str(caught.exception))
+        self.assertIn("backup is of a rhino", str(caught.exception))
+        self.assertEqual(self.writes(), [])
+        self.calls.unlink()
         (self.backup / "mtd2-Kernel-Ping.oob").write_bytes(b"x")
         with self.assertRaises(bundle.RecoveryError) as caught:
             self.go(self.board("wla"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
@@ -445,29 +447,27 @@ class Write(Fixture):
                 self.go(self.board("wla", blob=mode), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
             self.assertIn(text, str(caught.exception))
 
-    def test_install_writes_the_release_boot_chain_to_the_wireless_link(self) -> None:
+    def test_install_writes_the_release_boot_chain(self) -> None:
         """The boot chain of the images is planned, the board read, the word asked, and every session served as its own blob."""
         images = self.dir / "images"
         write_images(images, make_mlo(1), make_uboot())
-        done = self.go(self.board("wla"), lambda: write.install(self.rig(), images, None))
+        done = self.go(self.board("wla"), lambda: write.install(self.rig(), images=images))
         self.assertEqual((done["model"], done["erase_env"]), ("wla", False))
         self.assertEqual(len(self.writes()), done["sessions"])
         self.assertTrue((self.saved / "blob0").read_bytes().startswith(b"SRB1"))
 
-    def test_install_refuses_unchecked_images_and_other_models(self) -> None:
-        """Images without their SHA256SUMS never start a session; an ST10 is read and refused."""
+    def test_install_refuses_unchecked_images_and_two_sources(self) -> None:
+        """Images without their SHA256SUMS never start a write; a .stu and --images together, or neither, never reach the board."""
         images = self.dir / "images"
         write_images(images, make_mlo(1), make_uboot(), sums=False)
         with self.assertRaises(bundle.RecoveryError):
-            self.go(self.board("wla"), lambda: write.install(self.rig(), images, None))
-        self.assertFalse(self.calls.exists())
-        write_images(images, make_mlo(1), make_uboot())
-        with self.assertRaises(bundle.RecoveryError) as caught:
-            self.go(self.board("st10"), lambda: write.install(self.rig(), images, None))
-        self.assertIn("Wireless Link", str(caught.exception))
+            self.go(self.board("wla"), lambda: write.install(self.rig(), images=images))
         self.assertEqual(self.writes(), [])
-        with self.assertRaises(bundle.RecoveryError):
-            write.install(self.rig(), None, None)
+        self.calls.unlink(missing_ok=True)
+        for stu_path, folder in ((None, None), (self.dir / "a.stu", images)):
+            with self.assertRaises(bundle.RecoveryError):
+                write.install(self.rig(), stu_path, folder)
+        self.assertFalse(self.calls.exists())
 
     def test_the_command_line_restores_and_installs(self) -> None:
         """Restore and install through main: the same refusals, exit codes and the typed word."""

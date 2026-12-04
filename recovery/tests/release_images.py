@@ -44,3 +44,43 @@ def write_images(root: Path, mlo: bytes, uboot: bytes, *, sums: bool = True) -> 
     if sums:
         (root / "SHA256SUMS").write_text("".join(
             f"{hashlib.sha256(d).hexdigest()}  {rel}\n" for rel, d in files.items()))
+
+
+def make_kernel(name: bytes, size: int = 0x3000, *, linub: bool = False) -> bytes:
+    """Build a legacy kernel uImage; with linub its name says Linub, as Bose packs it, and the header CRC is the one over Linux."""
+    data = bytes((i * 13) & 0xFF for i in range(size))
+    def header(hcrc: int, title: bytes) -> bytes:
+        return struct.pack(">7I4B32s", UIMAGE_MAGIC, hcrc, 0, len(data), 0x80008000, 0x80008000,
+                           crc(data), 5, 2, 2, 0, title)
+    image = header(crc(header(0, name)), name) + data
+    return image.replace(b"Linux", b"Linub", 1) if linub else image
+
+
+def make_ubi(blocks: int = 2, seed: int = 0) -> bytes:
+    """Build a UBI image of whole 128 KiB erase blocks."""
+    return b"".join(b"UBI#" + bytes([seed + n]) * (0x20000 - 4) for n in range(blocks))
+
+
+def make_stu(modules: list[tuple[str, bytes, str]]) -> bytes:
+    """Build a .stu as build-stu.py does: each (name, payload, version tag) after its 0x138-byte header, every CRC set.
+
+    A module's declared size runs 0x14 bytes into the next header, except the last one's.
+    """
+    hdr, overlap = 0x138, 0x14
+    out, heads = bytearray(), []
+    for index, (name, payload, tag) in enumerate(modules):
+        head = bytearray(hdr)
+        head[4:8] = b"BOSE" if index == 0 else b"\0" * 4
+        head[0x18:0x18 + len(name)] = name.encode()
+        head[0xA8:0xA8 + len(tag)] = tag.encode()
+        size = len(payload) + (0 if index == len(modules) - 1 else overlap)
+        struct.pack_into(">I", head, 0x98, size)
+        heads.append((len(out), size))
+        out += head + payload
+    for at, size in heads:
+        image = at + hdr
+        struct.pack_into(">I", out, at + 0x12C, crc(bytes(out[image:image + size])))
+        struct.pack_into(">I", out, at + 0x134, crc(bytes(out[at + overlap:at + 0x134])))
+    struct.pack_into(">I", out, 0x08, len(out))
+    struct.pack_into(">I", out, 0x10, crc(bytes(out[:0x10])))
+    return bytes(out)

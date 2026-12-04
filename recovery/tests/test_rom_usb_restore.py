@@ -158,6 +158,12 @@ class Board:
             raise AssertionError(text)
         return int(w[1], 16) == int(w[3], 16)
 
+    def do_itest_s(self, text: str, w: list[str]) -> bool:
+        """Compare two strings, as itest.s does."""
+        if len(w) != 4 or w[2] != "==":  # noqa: PLR2004
+            raise AssertionError(text)
+        return w[1] == w[3]
+
     def do_sleep(self, _text: str, _w: list[str]) -> bool:
         """Sleep: nothing to wait for here."""
         return True
@@ -599,6 +605,28 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertNotIn("RU-blob-refused", generic.echo)
         self.assertEqual(generic.nand, plain.nand)
 
+    def test_a_blob_for_one_board_writes_nothing_on_another(self) -> None:
+        """With a board code the script checks ${rt_b} first: the same board writes what the blob without it writes, another or none writes nothing."""
+        sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
+        old = {n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)}
+        plain = self.generic_board(R.script_and_blob(sessions[0], generic=True)[1])
+        blob = R.script_and_blob(sessions[0], generic=True, board="binky")[1]
+        for rt_b, done in (("binky", True), ("rhino", False), (None, False)):
+            board = Board({n: bytearray(b) for n, b in old.items()})
+            board.files = {R.TFTP_NAME: blob}
+            if rt_b:
+                board.env["rt_b"] = rt_b
+            board.run(self.generic_bootcmd())
+            with self.subTest(rt_b=rt_b):
+                if done:
+                    self.assertIn("RU-complete", board.echo)
+                    self.assertEqual(board.nand, plain.nand)
+                else:
+                    self.assertIn("RU-failed-board", board.echo)
+                    self.assertEqual(board.nand, old)
+        with self.assertRaises(R.RefusedError):
+            R.script_and_blob(sessions[0], generic=True, board="bin ky; reset")
+
     def test_the_generic_bootcmd_refuses_every_blob_that_does_not_hold(self) -> None:
         """A wrong magic, a total that is not the transfer, a body length that is not the total, a changed body or a changed sum: nothing is written."""
         sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
@@ -703,6 +731,27 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertEqual(covered[0][0], 0xCC80000)
         self.assertEqual(covered[-1][1], 0xF280000)
         self.assertTrue(all(a[1] == b[0] for a, b in itertools.pairwise(covered)))
+
+    def test_backup_sessions_keep_their_script_in_the_script_area(self) -> None:
+        """A partition of many equal blocks still splits so each session's script fits the script area."""
+        backup = self.backup({8: b"\x5a" * 0x6000000})
+        sessions = R.plan(R.Request(backup=backup, labels=["NAND.File-System-Ping"], backup_only=True))
+        self.assertGreater(len(sessions), 1)
+        for session in sessions:
+            for generic in (False, True):
+                R.script_and_blob(session, generic=generic)
+
+    def test_no_unit_but_the_manufacturing_data_itself_reaches_it(self) -> None:
+        """Whatever planned it, a session whose erase range touches the manufacturing data is refused; its own restore is not."""
+        mfg_start, mfg_size = R.PART["NAND.Manufacturing-Data"]
+        for start, end in ((mfg_start - R.BLOCK, mfg_start + R.BLOCK), (mfg_start, mfg_start + mfg_size), (mfg_start + R.BLOCK, mfg_start + 2 * R.BLOCK)):
+            unit = R.Unit("x", "x", "NAND.Persistent-Storage", start, end)
+            with self.assertRaisesRegex(R.RefusedError, "Manufacturing-Data"):
+                R.script_and_blob(R.Session(1, "t", [unit]))
+        own = R.Unit("m", "m", "NAND.Manufacturing-Data", mfg_start, mfg_start + mfg_size)
+        R.script_and_blob(R.Session(1, "t", [own]))
+        before = R.Unit("p", "p", "NAND.Update-Staging", mfg_start - R.BLOCK, mfg_start)
+        R.script_and_blob(R.Session(1, "t", [before]))
 
     def test_backup_refusals(self) -> None:
         """A backup's boot chain needs --backup-only, and bad sums or options are refused."""

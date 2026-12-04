@@ -42,6 +42,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import struct
@@ -103,6 +104,9 @@ BLOB_MAX = 0x1000000
 READBACK = 0x84000000
 RAW = 0x85000000
 MAX_DATA_BLOCKS = (BLOB_MAX - HEADER_LEN - SCRIPT_AREA) // BLOCK
+# A block takes about 710 bytes of script (bad-block check, write with readback, final verify), whether
+# its data is new or a copy: a session of many equal blocks overflows SCRIPT_AREA before it fills the blob.
+MAX_SCRIPT_BLOCKS = (SCRIPT_AREA - 0x2000) // 760
 
 TFTP_NAME = "soundtap-rom-usb"
 MARK_DONE = "RU-complete"
@@ -272,7 +276,12 @@ def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
     if not path.is_file():
         msg = f"{path} is missing"
         raise RefusedError(msg)
-    modules = stu_modules(path.read_bytes())
+    return images_from_stu_bytes(path.read_bytes(), model, str(path))
+
+
+def images_from_stu_bytes(data: bytes, model: Model, source: str) -> tuple[bytes, bytes, dict]:
+    """Return the model's SPL, the U-Boot and their source from the bytes of the release's STU."""
+    modules = stu_modules(data)
     # Releases up to 1.0 name the boot modules soundtap-spl.<suffix> and soundtap-uboot.binky (the
     # names are frozen for alpha.12 and older); a later release may call them soundtap-spl and
     # soundtap-uboot. The bare SPL is taken only for a model whose SPL is the shared one.
@@ -283,13 +292,13 @@ def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
         uboot_name = "soundtap-uboot"
     for name in (spl_name, uboot_name):
         if name not in modules:
-            msg = f"{path} carries no {name}"
+            msg = f"{source} carries no {name}"
             raise RefusedError(msg)
     spl = modules[spl_name]
     # build-stu.py's native_spl_payload: the MLO plus the overlap a next header would take.
     if spl.endswith(b"\xff" * STU_OVERLAP):
         spl = spl[:-STU_OVERLAP]
-    return spl, modules[uboot_name], {"stu": str(path), "spl": spl_name, "uboot": uboot_name}
+    return spl, modules[uboot_name], {"stu": source, "spl": spl_name, "uboot": uboot_name}
 
 
 # --- the board's own backup ---------------------------------------------------------------
@@ -424,13 +433,13 @@ def backup_units(directory: Path, labels: list[str], *, with_boot_chain: bool) -
 
 def split(units: list[Unit]) -> list[list[Unit]]:
     """Units into sessions of at most MAX_DATA_BLOCKS distinct data blocks, cut at block edges."""
-    sessions, current, used = [], [], set()
+    sessions, current, used, count = [], [], set(), 0
 
     def close() -> None:
-        nonlocal current, used
+        nonlocal current, used, count
         if current:
             sessions.append(current)
-        current, used = [], set()
+        current, used, count = [], set(), 0
 
     for unit in units:
         start, part = unit.start, 0
@@ -439,6 +448,8 @@ def split(units: list[Unit]) -> list[list[Unit]]:
             room = MAX_DATA_BLOCKS - len(used)
             take, fresh = [], set()
             for flash, data in pending:
+                if len(take) == MAX_SCRIPT_BLOCKS - count:
+                    break
                 key = sha256(data)
                 if key not in used and key not in fresh:
                     if len(fresh) == room:
@@ -451,6 +462,7 @@ def split(units: list[Unit]) -> list[list[Unit]]:
                 suffix = f".{part}" if (part or rest) else ""
                 current.append(Unit(unit.step + suffix, unit.label, unit.partition, start, end, take))
                 used |= fresh
+                count += len(take)
                 part += 1
             if not rest:
                 break
@@ -500,11 +512,32 @@ def with_header(body: bytes) -> bytes:
     return header.ljust(HEADER_LEN, b"\0") + body
 
 
-def script_and_blob(session: Session, *, generic: bool = False) -> tuple[str, bytes]:
+def script_start(board: str | None) -> list[str]:
+    """Return the script's first lines: with board, a check that the board reads as it, before anything else runs."""
+    if board is None:
+        return ["setenv ok 1", "setenv step bad-blocks"]
+    if not re.fullmatch(r"[a-z0-9]{1,16}", board):
+        msg = f"board code {board!r} is not one the script can name"
+        raise RefusedError(msg)
+    # itest.s compares strings; the x keeps an unset ${rt_b} from leaving itest one word short.
+    return ["setenv step board", "setenv ok 0", f"if itest.s x${{rt_b}} == x{board}; then setenv ok 1; fi",
+            "if itest ${ok} == 1; then setenv step bad-blocks; fi"]
+
+
+def script_and_blob(session: Session, *, generic: bool = False, board: str | None = None) -> tuple[str, bytes]:
     """Return the hush script U-Boot sources, and the blob that carries it and the data blocks.
 
     A generic blob has the header of with_header in front, so everything in it sits HEADER_LEN further on.
+    With board, the script first checks that the RAM U-Boot read that board code (${rt_b}) on the
+    board it runs on, and stops at step board otherwise, before anything is read or erased: a
+    later session of a run never writes a speaker other than the one the run was planned for.
     """
+    mfg = PART["NAND.Manufacturing-Data"]
+    for unit in session.units:
+        # The board's identity: only a unit that is that partition, named as such, may erase it.
+        if unit.partition != "NAND.Manufacturing-Data" and unit.start < mfg[0] + mfg[1] and unit.end > mfg[0]:
+            msg = f"session {session.index}: {unit.step} ({unit.start:#x}..{unit.end:#x}) reaches NAND.Manufacturing-Data, which only its own restore may write"
+            raise RefusedError(msg)
     data_at = DATA + (HEADER_LEN if generic else 0)
     addresses, payload = {}, bytearray()
     for _flash, data in session.data_blocks():
@@ -513,7 +546,7 @@ def script_and_blob(session: Session, *, generic: bool = False) -> tuple[str, by
             addresses[key] = data_at + len(payload)
             payload += data
     ok = "if itest ${ok} == 1; then setenv ok 0; "
-    lines = ["setenv ok 1", "setenv step bad-blocks"]
+    lines = script_start(board)
     seen = set()
     for flash, _data in session.data_blocks():
         if flash in seen:

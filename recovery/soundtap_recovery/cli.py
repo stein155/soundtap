@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The soundtap-recovery command line: detect, backup and verify read; restore and install write the Wireless Link."""
+"""The soundtap-recovery command line: detect, backup and verify read; install, rescue and restore write the NAND."""
 
 import argparse
 import json
@@ -16,6 +16,7 @@ from .bundle import RecoveryError
 
 LOADER_NAME = "rom-usb-loader"
 EXIT_USAGE = 2
+DONE = "Unplug the USB cable and power-cycle the speaker to boot it."
 
 
 def parser() -> argparse.ArgumentParser:
@@ -29,22 +30,25 @@ def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="soundtap-recovery",
         description="Find a SoundTouch in ROM USB mode, read which model it is, and back up its NAND. "
-                    "detect, backup and verify write nothing to the speaker; restore and install write the Wireless Link.")
+                    "detect, backup and verify write nothing to the speaker; install, rescue and restore erase and write its NAND.")
     ap.add_argument("--version", action="version", version=f"soundtap-recovery {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
     detect = sub.add_parser("detect", parents=[common], help="boot the speaker's RAM U-Boot and read its model")
     detect.add_argument("--json", action="store_true", help="print the answer as JSON")
     back = sub.add_parser("backup", parents=[common], help="back up the whole NAND with OOB into a new folder, with a manifest")
     back.add_argument("folder", type=Path)
-    rest = sub.add_parser("restore", parents=[common], help="write partitions of a backup back to the Wireless Link it came from (erases and writes NAND)")
+    inst = sub.add_parser("install", parents=[common], help="write a .stu (SoundTap's or Bose's update for this model) so the speaker boots it (erases and writes NAND)")
+    inst.add_argument("stu", type=Path, nargs="?", help="the .stu to install; a FILE.stu.sig next to it must verify")
+    inst.add_argument("--boot-chain-only", action="store_true", help="(expert) write only SoundTap's SPL and U-Boot from the .stu")
+    inst.add_argument("--images", type=Path, help="(expert) write only the boot chain of a built output/os/images folder (with SHA256SUMS)")
+    inst.add_argument("--erase-env", action="store_true", help="(expert, with the boot chain only) also erase both environment copies")
+    resc = sub.add_parser("rescue", parents=[common], help="write a whole backup back, boot chain included, to the speaker it came from (erases and writes NAND)")
+    resc.add_argument("folder", type=Path, help="a backup folder made by `soundtap-recovery backup`")
+    resc.add_argument("--other-board", action="store_true", help="(expert) write another unit's backup of the same model; this speaker keeps its manufacturing data and settings")
+    rest = sub.add_parser("restore", parents=[common], help="write partitions of a backup back to the speaker it came from (erases and writes NAND)")
     rest.add_argument("folder", type=Path, help="a backup folder made by `soundtap-recovery backup`")
     rest.add_argument("--partition", action="append", required=True, metavar="NAME", help="a partition to write back (mtdN or a label such as NAND.Kernel-Ping); repeatable")
-    rest.add_argument("--other-board", action="store_true", help="write partitions of a backup of another Wireless Link than this one (never its manufacturing data)")
-    inst = sub.add_parser("install", parents=[common], help="write the release's boot chain to the Wireless Link (erases and writes NAND)")
-    src = inst.add_mutually_exclusive_group(required=True)
-    src.add_argument("--images", type=Path, help="a built output/os/images folder (with SHA256SUMS)")
-    src.add_argument("--stu", type=Path, help="the release's universal STU")
-    inst.add_argument("--erase-env", action="store_true", help="also erase both environment copies, so U-Boot boots its default")
+    rest.add_argument("--other-board", action="store_true", help="write partitions of a backup of another unit of this model (never its manufacturing data)")
     check = sub.add_parser("verify", help="check a backup folder against its manifest")
     check.add_argument("folder", type=Path)
     check.add_argument("--json", action="store_true", help="print the answer as JSON")
@@ -107,8 +111,13 @@ def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
         print(f"wrote {', '.join(done['partitions'])} in {done['sessions']} session(s); the board said it was done and reset itself. "
               f"Back it up again to compare: soundtap-recovery backup NEWFOLDER")
     elif args.command == "install":
-        done = write.install(rig(args, lister, sleep, ask), args.images, args.stu, erase_env=args.erase_env)
-        print(f"wrote the release's boot chain in {done['sessions']} session(s); the board said it was done and reset itself.")
+        done = write.install(rig(args, lister, sleep, ask), args.stu, args.images, boot_chain_only=args.boot_chain_only, erase_env=args.erase_env)
+        what = (f"{'SoundTap' if done['kind'] == 'soundtap' else 'Bose firmware'} into the {done['slot']} slot, with its boot chain and environment,"
+                if "kind" in done else "the release's boot chain")
+        print(f"wrote {what} in {done['sessions']} session(s); the board said each was done. {DONE}")
+    elif args.command == "rescue":
+        done = write.rescue(rig(args, lister, sleep, ask), args.folder, other_board=args.other_board)
+        print(f"wrote the backup back ({len(done['partitions'])} partitions) in {done['sessions']} session(s); the board said each was done. {DONE}")
     elif args.command == "backup":
         commands.private_umask()
         manifest = commands.backup(rig(args, lister, sleep), args.folder)
@@ -126,5 +135,5 @@ def main(argv: list[str] | None = None, *, lister: Callable | None = None, sleep
         print(f"soundtap-recovery: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("soundtap-recovery: interrupted; if this was restore or install the speaker may hold a partial write: run the same command again", file=sys.stderr)
+        print("soundtap-recovery: interrupted; if this was install, rescue or restore the speaker may hold a partial write: run the same command again", file=sys.stderr)
         return 1

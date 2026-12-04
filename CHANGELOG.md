@@ -12,7 +12,9 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Added
 
-- `soundtap-recovery restore` and `install`: write partitions of a backup, or the release's boot chain, to a Wireless Link over ROM USB, with the board read again first, a typed confirmation and the bundle's generic RAM U-Boot. They write no other model, and `restore` refuses a backup of another unit.
+- `soundtap-recovery restore` and `install --boot-chain-only`: write partitions of a backup, or the release's boot chain, over ROM USB, with the board read again first, a typed confirmation and the bundle's generic RAM U-Boot. `restore` refuses a backup of another model or another unit.
+- `soundtap-recovery install FILE.stu`: installs a speaker from one `.stu` over ROM USB, with no working software on it. A SoundTap package goes into the Pong slot with its boot chain; Bose's own SoundTouch update goes into the Ping slot with Bose's boot chain and a stock environment, so a speaker can go back to Bose's firmware without a backup. The tool reads the model from the board, checks every CRC of the package and a `.sig` next to it, refuses a package for another model, and never writes the manufacturing data or the speaker's settings.
+- `soundtap-recovery rescue BACKUP`: writes a whole backup back to the speaker it came from, boot chain included, except its manufacturing data.
 
 ### Changed
 

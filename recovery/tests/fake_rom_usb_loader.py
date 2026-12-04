@@ -11,11 +11,13 @@ pieces it would upload into --upload-dir. FAKE_BOARD (JSON) shapes the board.
 
 Given --watch-file it plays the generic restore U-Boot instead: it checks the blob against
 its own header the way the bootcmd does, and says RU-complete, or what FAKE_BOARD says goes
-wrong ("blob": "refused" | "failed" | "silent"). FAKE_SAVE names a folder that keeps a copy of the blob.
+wrong ("blob": "refused" | "failed" | "silent"; "blob_board": the board code the write session
+reads, when another board than the detected one comes up). FAKE_SAVE names a folder that keeps a copy of the blob.
 """
 
 import json
 import os
+import re
 import struct
 import sys
 import time
@@ -74,8 +76,11 @@ def play_write(args: list[str], board: dict) -> int:
         Path(os.environ["FAKE_SAVE"], f"blob{len(list(Path(os.environ['FAKE_SAVE']).iterdir()))}").write_bytes(blob)
     say("RU-start")
     mode = board.get("blob", "")
+    named = re.search(rb"itest\.s x\$\{rt_b\} == x(\w+);", blob)
     if not blob_holds(blob) or mode == "refused":
         say("RU-blob-refused")
+    elif named and named.group(1).decode() != board.get("blob_board", board.get("rt_b")):
+        say("RU-failed-board")
     elif mode == "failed":
         say("RU-failed-backup-kernel-ping")
     elif mode != "silent":

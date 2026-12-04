@@ -1,30 +1,32 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""restore and install: the only commands here that write a speaker's NAND.
+"""install, rescue and restore: the only commands here that write a speaker's NAND.
 
-Both boot the bundle's generic RAM U-Boot over ROM USB and hand it a blob. The blob carries its
-own length and crc32 in a header, and the U-Boot sources the blob's script only when the whole
-header holds; the script erases, writes and reads back block by block and ends in RU-complete
-(scripts/rom-usb-restore.py, which plans the sessions and builds the blobs).
+All of them boot the bundle's generic RAM U-Boot over ROM USB and hand it a blob. The blob
+carries its own length and crc32 in a header, and the U-Boot sources the blob's script only when
+the whole header holds; the script checks the bad-block marker of every block it will program,
+erases, writes and reads back block by block, reads everything once more and ends in RU-complete
+(scripts/rom-usb-restore.py builds the scripts and blobs).
 
-Only the Wireless Link is written, whatever else this tool can read. Before anything is
-erased the board is read once more, so a speaker that is not a Wireless Link, or not the one a
-backup came from, is refused with nothing written. The person types `write` to go on.
+Before anything is erased the board is read once more (detect), so the model, the bad blocks and,
+for a backup, the unit are this speaker's; a refusal comes before the person is asked to type
+`write`, with nothing written.
 """
 
 import dataclasses
+import hashlib
 import json
 import shutil
+import struct
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from . import commands, plan, session
+from . import commands, plan, session, sig, stu
 from ._restore import R
 from .bundle import RecoveryError
 
-WRITABLE = ("wla",)
 WATCH = 900  # a 16 MiB session erases and programs block by block; the read sessions' 150 s is far too short
 CONFIRM = "write"
 
@@ -37,13 +39,106 @@ def refused(call: Callable[[], object]) -> object:
         raise RecoveryError(str(exc)) from exc
 
 
+# The partitions no install writes, and rescue writes only from the unit's own backup: what
+# Bose wrote per unit (MAC, serial), the speaker's settings, and the update staging area.
+MFG = plan.MFG
+UNIT_OWN = ("NAND.Persistent-Storage",)
+# Bose's environment as install writes it for Bose's U-Boot: the single 8 KiB copy with Bose's
+# slot recipes and the entries they read (stockRecipes and stockDefaults in
+# app/internal/flash/recipes.go, rt_stock_recipes and rt_stock_defaults in the USB stick's U-Boot;
+# recovery/tests/test_install.py holds this copy to that patch). Bose's U-Boot sets variant,
+# ethaddr and the rest itself at every boot, from NAND.Manufacturing-Data.
+LEGACY_ENV_SIZE = 0x2000
+STOCK_ARGS = ("run bootargs_defaults;setenv bootargs ${{bootargs}} root=ubi0:rootfs ${{rootfs_perms}} ubi.mtd={},2048 noinitrd "
+              "rootfstype=${{nand_root_fs_type}} ip=${{ip_method}} variant=${{variant}} variant_raw=${{variant_raw}} "
+              "variant_mode=${{variant_mode}} oled_type=${{oled_type}} country=${{country_code}} region=${{region_code}}")
+STOCK_RECIPE = ("echo Booting from nand {0}...; mtdparts default; ubi part NAND.File-System-{1} 2048; ubifsmount ubi0; "
+                "ubifsload ${{loadaddr}} /boot/${{variant}}_${{module_type}}.dtb; fdt addr ${{loadaddr}}; run {2}; "
+                "nboot.e ${{kloadaddr}} 0 ${{{3}}}; fixsig; bootm ${{kloadaddr}} - ${{loadaddr}}")
+BOSE_ENV = (
+    "loadaddr=0x82000000", "kloadaddr=0x80007fc0", "kernel0_nand_address=0x280000", "kernel1_nand_address=0x780000",
+    "console=ttyO3,115200n8", "bootargs_defaults=setenv bootargs console=${console} quiet ${optargs}", "rootfs_perms=ro",
+    "nand_root_fs_type=ubifs rootwait=1", "nand_args=" + STOCK_ARGS.format(8), "nand_args2=" + STOCK_ARGS.format(9),
+    "nand_boot=" + STOCK_RECIPE.format("ping", "Ping", "nand_args", "kernel0_nand_address"),
+    "nand_boot2=" + STOCK_RECIPE.format("pong", "Pong", "nand_args2", "kernel1_nand_address"),
+    "bootcmd=run nand_boot", "bootdelay=1",
+)
+# The slot install writes: the one each bootloader boots first with the environment install
+# leaves. SoundTap's U-Boot with no environment runs its built-in bootcmd, which tries Pong, then
+# Ping (soundtapd then rebuilds the environment for the slot that booted, RepairEnv); Bose's
+# environment above boots Ping.
+SLOT = {"soundtap": "Pong", "bose": "Ping"}
+
+
 def writable_board(rig: session.Rig) -> tuple[dict, bytes | None]:
-    """Read what the board is, and return it with its manufacturing pages only when it is one this tool writes; nothing is erased here."""
+    """Read what the board is, and return it with its manufacturing pages; nothing is erased here.
+
+    Every model this tool reads is written. This follows the owner's ruling: a ROM-USB recovery
+    step proven on the Wireless Link counts for the ST10, ST20 and ST300 too, with no separate
+    proof per model. The ST20 differs only in how it enters ROM USB (its R/B# pad), and its
+    RAM SPL path has not run on hardware (scripts/rom-usb-restore.py MODELS["st20"]), which the
+    person is told before the plan.
+    """
     found, identity = commands.detect_with_identity(rig)
-    if found["model"] not in WRITABLE:
-        msg = f"this is a {found['title']}: restore and install write only the Wireless Link so far. Nothing was written"
-        raise RecoveryError(msg)
+    if found["model"] == "st20":
+        rig.say(ST20_WARNING)
     return found, identity
+
+
+ST20_WARNING = ("Warning: on the SoundTouch 20 this tool's RAM SPL path over ROM USB has not run on hardware yet "
+                "(it lacks the product SPL's timer2 clock select and microbsel drive). Have this speaker's own "
+                "backup in hand, and hold its R/B# pad for every session.")
+
+
+BOSE_WARNING = ("Warning: this tool has written Bose's own firmware to a speaker and read it back, but a speaker has "
+                "not yet been seen to boot Bose's software from what it wrote, and going back to Bose by this route "
+                "failed on the Wireless Link. Have this speaker's own backup in hand: `rescue` writes it back.")
+
+
+def bad_set(found: dict) -> set[int]:
+    """Return the flash offsets of the blocks the board reports bad."""
+    return {int(b, 16) for b in found["bad_blocks"]}
+
+
+def refuse_bad(sessions: list, bad: set[int]) -> None:
+    """Raise when a session would program a block the board reports bad; the board's own check would stop there anyway."""
+    hit = sorted({flash for item in sessions for flash, _ in item.data_blocks()} & bad)
+    if hit:
+        msg = (f"the block at {hit[0]:#x} is bad on this speaker and the plan would program it "
+               f"({len(hit)} such block(s)); a boot image or a backup cannot move around it. Nothing was written")
+        raise RecoveryError(msg)
+
+
+def place_good(image: bytes, start: int, end: int, bad: set[int]) -> list[tuple[int, bytes]]:
+    """Return the 128 KiB blocks of image laid into the good blocks from start on, past the bad ones.
+
+    This is how `nand write` and ubiformat lay a kernel or a UBI image down, and how `nand read`
+    reads a kernel back: bad blocks are skipped. A block of only 0xff is only erased.
+    """
+    blocks, flash = [], start
+    for off in range(0, len(image), R.BLOCK):
+        while flash in bad:
+            flash += R.BLOCK
+        if flash >= end:
+            msg = f"{len(image):#x} bytes do not fit the good blocks of {start:#x}..{end:#x}"
+            raise RecoveryError(msg)
+        chunk = image[off:off + R.BLOCK].ljust(R.BLOCK, b"\xff")
+        if chunk.count(0xFF) != R.BLOCK:
+            blocks.append((flash, chunk))
+        flash += R.BLOCK
+    return blocks
+
+
+def legacy_env(entries: tuple[str, ...]) -> bytes:
+    """Return the single 8 KiB environment copy Bose's U-Boot reads: crc32, the sorted entries, zero padding (ubootenv.EncodeLegacy)."""
+    body = b"".join(e.encode() + b"\0" for e in sorted(entries)) + b"\0"
+    body = body.ljust(LEGACY_ENV_SIZE - 4, b"\0")
+    return struct.pack("<I", R.crc32(body)) + body
+
+
+def numbered(groups: list[list], title: str) -> list:
+    """Return the sessions of the split units, numbered from 1."""
+    return [R.Session(n, title, group) for n, group in enumerate(groups, 1)]
 
 
 def same_unit(backup: Path, identity: bytes | None) -> bool:
@@ -83,6 +178,9 @@ def outcome(log: str, number: int, folder: Path) -> None:
     tail = f"The loader log is in {folder}."
     if "RU-blob-refused" in text:
         msg = f"session {number}: the RAM U-Boot refused the blob, so nothing was written. {tail}"
+    elif "RU-failed-board" in text:
+        msg = (f"session {number}: the board that came up is not the one this run read at its start, so nothing was "
+               f"written in this session. Connect the same speaker and run the same command again. {tail}")
     elif "RU-failed-" in text:
         after = text.split("RU-failed-", 1)[1].split()
         step = after[0] if after else "?"
@@ -94,12 +192,16 @@ def outcome(log: str, number: int, folder: Path) -> None:
     raise RecoveryError(msg)
 
 
-def blobs_of(sessions: list) -> list[bytes]:
-    """Return every session's generic blob, or raise RecoveryError for one the tool refuses; nothing is asked or written here."""
-    return [refused(lambda item=item: R.script_and_blob(item, generic=True))[1] for item in sessions]
+def blobs_of(sessions: list, board: str) -> list[bytes]:
+    """Return every session's generic blob, or raise RecoveryError for one the tool refuses; nothing is asked or written here.
+
+    Each blob's script first checks that the board it runs on reads as board, so a later session
+    stops before it erases anything when another speaker has come up on the cable.
+    """
+    return [refused(lambda item=item: R.script_and_blob(item, generic=True, board=board))[1] for item in sessions]
 
 
-def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes]) -> None:
+def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: str) -> None:
     """Run every session over ROM USB with its blob; raise at the first one the board does not confirm."""
     folder = Path(tempfile.mkdtemp(prefix="soundtap-write-"))
     slow = dataclasses.replace(rig, watch=WATCH)
@@ -108,13 +210,22 @@ def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes]) -> None
         work.mkdir()
         (work / R.TFTP_NAME).write_bytes(blob)
         rig.say(f"session {item.index}/{len(sessions)}: {len(blob)} bytes to the board")
-        log = session.run(slow, "restore", work, session.entry_text("wla"), blob=work / R.TFTP_NAME)
+        log = session.run(slow, "restore", work, session.entry_text(model), blob=work / R.TFTP_NAME)
         outcome(log, item.index, folder)
     shutil.rmtree(folder, ignore_errors=True)
 
 
+def backup_sessions(backup: Path, labels: list[str], manifest: dict) -> list:
+    """Return the sessions that write labels back from a backup; a block the board had marked bad when it was read is not written."""
+    units = refused(lambda: R.backup_units(backup, labels, with_boot_chain=False))
+    was_bad = {int(b, 16) for b in manifest.get("bad_blocks", [])}
+    for unit in units:
+        unit.blocks = [b for b in unit.blocks if b[0] not in was_bad]
+    return numbered(R.split(units), "the board's own backup")
+
+
 def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bool = False) -> dict:
-    """Write partitions of a soundtap-recovery backup back to the Wireless Link it came from.
+    """Write partitions of a soundtap-recovery backup back to the speaker it came from.
 
     A backup of another unit is refused unless other_board says otherwise, and even then its
     manufacturing data is never written: that would give this speaker the other one's identity.
@@ -124,40 +235,111 @@ def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bo
         msg = "the backup does not check out, so nothing was written: " + "; ".join(problems)
         raise RecoveryError(msg)
     manifest = json.loads((backup / commands.MANIFEST).read_text())
-    if manifest["model"] not in WRITABLE:
-        msg = f"this backup is of a {manifest['title']}: restore writes only the Wireless Link so far"
-        raise RecoveryError(msg)
     labels = list(dict.fromkeys(refused(lambda n=n: R.partition_by_name(n)) for n in names))
-    sessions = refused(lambda: R.plan(R.Request(backup=backup, labels=labels, backup_only=True)))
+    sessions = backup_sessions(backup, labels, manifest)
     found, identity = writable_board(rig)
     if (found["board"], found["model"]) != (manifest["board"], manifest["model"]):
         msg = f"the speaker is a {found['board']} and the backup is of a {manifest['board']}: not writing one over the other"
         raise RecoveryError(msg)
     if not same_unit(backup, identity):
-        if plan.MFG in labels:
+        if MFG in labels:
             msg = "this backup is not of this speaker (its manufacturing data differs), and a speaker never gets another one's manufacturing data. Nothing was written"
             raise RecoveryError(msg)
         if not other_board:
             msg = ("this backup is not of this speaker: its manufacturing data differs from what the speaker reports, or could not be read. "
                    "Nothing was written. To write partitions of another unit's backup on purpose, add --other-board")
             raise RecoveryError(msg)
-    blobs = blobs_of(sessions)
+    refuse_bad(sessions, bad_set(found))
+    blobs = blobs_of(sessions, found["board"])
     confirmed(rig, sessions, found["title"])
-    write_sessions(rig, sessions, blobs)
+    write_sessions(rig, sessions, blobs, found["model"])
     return {"model": found["model"], "sessions": len(sessions), "partitions": labels}
 
 
-def install(rig: session.Rig, images: Path | None, stu: Path | None, *, erase_env: bool = False) -> dict:
-    """Write the release's boot chain (SPL copies and U-Boot) to the Wireless Link."""
-    model = R.MODELS["wla"]
-    if bool(images) == bool(stu):
-        msg = "give the release's images: --images DIR or --stu FILE"
+def rescue(rig: session.Rig, backup: Path, *, other_board: bool = False) -> dict:
+    """Write a backup back whole, the boot chain included: the way back to the speaker's own NAND.
+
+    NAND.Manufacturing-Data is never written. With other_board (another unit's backup) the
+    speaker's own settings in NAND.Persistent-Storage are kept too.
+    """
+    skip = {MFG, *(UNIT_OWN if other_board else ())}
+    return restore(rig, backup, [label for label, _, _ in R.PARTITIONS if label not in skip], other_board=other_board)
+
+
+def signature(path: Path, data: bytes) -> str:
+    """Return what the .sig next to path says about data, or that there is none; a .sig that does not verify refuses."""
+    sig_path = path.with_name(path.name + ".sig")
+    digest = hashlib.sha256(data).hexdigest()
+    if not sig_path.is_file():
+        return f"no {sig_path.name} next to it: unsigned, the container's CRCs are all that was checked (sha256 {digest})"
+    try:
+        stated = sig.check(sig_path.read_text(errors="replace"), digest)
+    except ValueError as exc:
+        msg = f"{sig_path.name}: {exc}. Nothing was written"
+        raise RecoveryError(msg) from exc
+    return f"signed by SoundTap's release key: {stated['profile']} {stated['version']} (sha256 {digest})"
+
+
+def install_units(images: stu.Images, bad: set[int]) -> list:
+    """Return the units of a whole install: kernel and root filesystem into the slot, the environment, then the boot chain."""
+    slot = SLOT[images.kind]
+    units = []
+    for what, label, data in (("kernel", f"NAND.Kernel-{slot}", images.kernel), ("rootfs", f"NAND.File-System-{slot}", images.rootfs)):
+        start, size = R.PART[label]
+        units.append(R.Unit(f"{what}-{slot.lower()}", f"{images.names[what]}", label, start, start + size,
+                            place_good(data, start, start + size, bad)))
+    units.append(R.env_redundant_unit("env-redundant"))
+    start, size = R.PART["NAND.U-Boot-Env"]
+    if images.kind == "bose":
+        units.append(R.Unit("env", "Bose's environment", "NAND.U-Boot-Env", start, start + size,
+                            R.place(legacy_env(BOSE_ENV), start, start + size, dense=True)))
+    else:
+        units.append(R.Unit("env", "environment (erase)", "NAND.U-Boot-Env", start, start + size))
+    return units + R.boot_chain_units(images.mlo, images.uboot)
+
+
+def install(rig: session.Rig, stu_path: Path | None = None, images: Path | None = None, *,
+            boot_chain_only: bool = False, erase_env: bool = False) -> dict:
+    """Write a .stu to the speaker so it boots it with no working OS on it: SoundTap's or Bose's, by what the file is.
+
+    boot_chain_only (or images, a built output/os/images folder) writes only SoundTap's SPL and
+    U-Boot, as before; erase_env goes with it.
+    """
+    if bool(stu_path) == bool(images):
+        msg = "give the .stu to install (or, for the boot chain alone, --images DIR)"
         raise RecoveryError(msg)
-    mlo, uboot, source = refused(lambda: R.images_from_dir(images, model) if images else R.images_from_stu(stu, model))
+    if images or boot_chain_only:
+        return install_boot_chain(rig, stu_path, images, erase_env=erase_env)
+    if erase_env:
+        msg = "--erase-env goes with --boot-chain-only: a whole install sets the environment itself"
+        raise RecoveryError(msg)
+    data = stu.read(stu_path)  # read once: the checks and the images below all come from these bytes
+    stu.modules(data)  # every CRC, before the board is touched
+    signed = signature(stu_path, data)
+    found, _identity = writable_board(rig)
+    taken = stu.images(data, stu_path.name, found["model"], found["board"], found["module"])
+    del data
+    bad = bad_set(found)
+    sessions = numbered(R.split(install_units(taken, bad)), f"{'SoundTap' if taken.kind == 'soundtap' else 'Bose firmware'} from {stu_path.name}")
+    refuse_bad(sessions, bad)
+    blobs = blobs_of(sessions, found["board"])
+    rig.say(f"{stu_path.name}: {'SoundTap' if taken.kind == 'soundtap' else 'Bose firmware'}, {signed}")
+    if taken.kind == "bose":
+        rig.say(BOSE_WARNING)
+    confirmed(rig, sessions, found["title"])
+    write_sessions(rig, sessions, blobs, found["model"])
+    return {"model": found["model"], "kind": taken.kind, "slot": SLOT[taken.kind], "sessions": len(sessions)}
+
+
+def install_boot_chain(rig: session.Rig, stu_path: Path | None, images: Path | None, *, erase_env: bool = False) -> dict:
+    """Write only SoundTap's boot chain (SPL copies and U-Boot) of a release, to the model the board is."""
+    found, _identity = writable_board(rig)
+    model = R.MODELS[found["model"]]
+    mlo, uboot, source = refused(lambda: R.images_from_dir(images, model) if images else R.images_from_stu(stu_path, model))
     refused(lambda: (R.check_mlo(mlo, source["spl"]), R.check_uboot(uboot, source["uboot"])))
     sessions = refused(lambda: R.plan(R.Request(mlo=mlo, uboot=uboot, erase_env=erase_env)))
-    found, _identity = writable_board(rig)
-    blobs = blobs_of(sessions)
+    refuse_bad(sessions, bad_set(found))
+    blobs = blobs_of(sessions, found["board"])
     confirmed(rig, sessions, found["title"])
-    write_sessions(rig, sessions, blobs)
+    write_sessions(rig, sessions, blobs, found["model"])
     return {"model": found["model"], "sessions": len(sessions), "erase_env": erase_env}

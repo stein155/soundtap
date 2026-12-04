@@ -88,7 +88,9 @@ the speaker: the tool runs `CMD off` and `CMD on` itself.
 
 ## Writing a backup back
 
-`soundtap-recovery restore` writes partitions of a backup back to a Wireless Link, and only to that model. It reads the speaker first and refuses a backup of another unit, because every Wireless Link has the same board code and only its own manufacturing data (the part that holds its MAC and serial) tells one from another. One limit follows: a speaker whose own manufacturing partition is damaged cannot get that partition back from its own backup, because the damaged pages no longer match and the tool refuses. A speaker never receives another unit's manufacturing data.
+`soundtap-recovery rescue BACKUP` writes the whole backup back to the speaker it came from, its boot chain included; `soundtap-recovery restore` writes chosen partitions of it. Neither has written a speaker yet, so keep the backup. They read the speaker first and refuse a backup of another model or another unit, because every unit of a model has the same board code and only its own manufacturing data (the part that holds its MAC and serial) tells one from another. One limit follows: a speaker whose own manufacturing partition is damaged cannot get that partition back from its own backup, because the damaged pages no longer match and the tool refuses. A speaker never receives another unit's manufacturing data.
+
+`soundtap-recovery install FILE.stu` puts software on a speaker that no longer starts: SoundTap from a SoundTap `.stu`, or Bose's own firmware from Bose's SoundTouch update `.stu` for that model. It reads the model from the speaker, checks the file (and its `.sig`, when there is one) and refuses a file for another model. It never writes the speaker's manufacturing data or its settings. When it is done, unplug the USB cable and power the speaker off and on.
 
 ## When it does not work
 
