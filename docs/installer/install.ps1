@@ -3,9 +3,12 @@
 #   irm <site>/installer/install.ps1 | iex
 #
 # Finds SoundTouch speakers that still run Bose's software on this computer's networks,
-# lets you pick which ones get SoundTap, and asks each to download and install it from
-# SoundTap's update feed, as the browser installer does. Nothing is installed on this
-# computer.
+# lets you pick which ones get SoundTap, and asks each to install it. Stock firmware cannot
+# fetch from GitHub over https once its clock is lost: a speaker that was unplugged starts at
+# 6 July 2015 and does not set its clock while its only time server, ntp.bose.com, does not
+# resolve, so every certificate of today is not yet valid. This computer downloads SoundTap's
+# update feed and package and hands them to the speaker over the local network. Nothing is installed
+# on this computer.
 & {
 $ErrorActionPreference = 'Stop'
 $feed = 'https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch'
@@ -19,6 +22,14 @@ $waitMinutes = 10
 # A SoundTouch 20 also rewrites its network chip and restarts again, and one install took
 # almost nine minutes: it gets twice as long.
 $waitMinutesSt20 = 20
+# Bose's own web API on the speaker. Tests point these at a fake speaker on this computer.
+$stockPort = if ($env:SOUNDTAP_STOCK_PORT) { $env:SOUNDTAP_STOCK_PORT } else { 8090 }
+$webPort = if ($env:SOUNDTAP_WEB_PORT) { ":$($env:SOUNDTAP_WEB_PORT)" } else { '' }
+$tick = if ($env:SOUNDTAP_TICK) { [int]$env:SOUNDTAP_TICK } else { 5 }
+# A speaker that has not left idle by then did not start: 30 seconds after a start that was
+# not confirmed, 60 after one that was.
+$graceUnconfirmed = if ($env:SOUNDTAP_GRACE_UNCONFIRMED) { [int]$env:SOUNDTAP_GRACE_UNCONFIRMED } else { 30 }
+$grace = if ($env:SOUNDTAP_GRACE) { [int]$env:SOUNDTAP_GRACE } else { 60 }
 
 function Test-Private([string]$a) {
     $o = $a.Split('.') | ForEach-Object { [int]$_ }
@@ -77,9 +88,239 @@ function Find-Moved($http, [string]$id, $prefixes) {
     $null
 }
 
+# Get-Body: the text of a web response, whatever content type it came with (an unknown type
+# leaves Content as bytes).
+function Get-Body($r) { [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) }
+
+# Get-Crc32: the CRC-32 of a file, as the feed writes it (zlib's).
+function Get-Crc32([string]$path) {
+    if (-not ('SoundTapCrc' -as [type])) {
+        Add-Type -TypeDefinition @'
+public static class SoundTapCrc {
+    public static uint Of(string path) {
+        var table = new uint[256];
+        for (uint i = 0; i < 256; i++) { uint c = i; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1; table[i] = c; }
+        uint crc = 0xFFFFFFFFu;
+        using (var f = System.IO.File.OpenRead(path)) {
+            var b = new byte[1 << 20]; int n;
+            while ((n = f.Read(b, 0, b.Length)) > 0) for (int i = 0; i < n; i++) crc = table[(crc ^ b[i]) & 0xFF] ^ (crc >> 8);
+        }
+        return ~crc;
+    }
+}
+'@
+    }
+    [SoundTapCrc]::Of($path)
+}
+
+# The web server that hands the package over. It runs in a runspace of this process, serves the
+# feed (/feed) and the package (/p/<name>) and answers 404 to everything else, so no listings;
+# it takes one connection at a time, which is all Bose's software opens. It stops when this
+# script stops its listener, or after limit seconds. A TcpListener, not HttpListener: HttpListener
+# on an address of this computer needs an http.sys URL ACL, which needs administrator rights.
+$serverScript = {
+    param($listener, $feedPath, $name, $pkgPath, $limit)
+    $deadline = [DateTime]::UtcNow.AddSeconds($limit)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        try {
+            if (-not $listener.Pending()) { Start-Sleep -Milliseconds 100; continue }
+            $client = $listener.AcceptTcpClient()
+        } catch { break }
+        try {
+            $client.ReceiveTimeout = 10000; $client.SendTimeout = 60000
+            $stream = $client.GetStream()
+            $buf = New-Object byte[] 8192; $n = 0; $text = ''
+            while ($n -lt $buf.Length -and -not $text.Contains("`r`n`r`n")) {
+                $r = $stream.Read($buf, $n, $buf.Length - $n)
+                if ($r -le 0) { break }
+                $n += $r; $text = [Text.Encoding]::ASCII.GetString($buf, 0, $n)
+            }
+            $m = [regex]::Match($text, '^(GET|HEAD) (/[^ ?#]*)')
+            $file = $null; $type = ''
+            if ($m.Success -and $m.Groups[2].Value -ceq '/feed') { $file = $feedPath; $type = 'text/xml' }
+            elseif ($m.Success -and $m.Groups[2].Value -ceq "/p/$name") { $file = $pkgPath; $type = 'application/octet-stream' }
+            if ($file) { $head = "HTTP/1.1 200 OK`r`nContent-Type: $type`r`nContent-Length: $((Get-Item -LiteralPath $file).Length)`r`nConnection: close`r`n`r`n" }
+            else { $head = "HTTP/1.1 404 Not Found`r`nContent-Length: 0`r`nConnection: close`r`n`r`n" }
+            $bytes = [Text.Encoding]::ASCII.GetBytes($head)
+            $stream.Write($bytes, 0, $bytes.Length)
+            if ($file -and $m.Groups[1].Value -eq 'GET') {
+                $f = [IO.File]::OpenRead($file)
+                try { $f.CopyTo($stream) } finally { $f.Dispose() }
+            }
+        } catch { } finally { $client.Close() }
+    }
+}
+
+# Start-Feed: the address of the feed this computer hands to the speaker at $ip, or $null, with
+# the reason printed, when the feed or the package cannot be fetched or does not match. It
+# fetches the feed and the package once per feed, and starts one web server per computer address.
+$script:cleanups = New-Object System.Collections.ArrayList
+$script:packages = @{}
+$script:served = @{}
+function Start-Feed([string]$feedUrl, [string]$ip) {
+    $ProgressPreference = 'SilentlyContinue'
+    if (-not $script:packages[$feedUrl]) {
+        $dir = Join-Path ([IO.Path]::GetTempPath()) ('soundtap-' + [guid]::NewGuid().ToString('N'))
+        [void](New-Item -ItemType Directory -Path $dir)
+        [void]$script:cleanups.Add({ Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }.GetNewClosure())
+        try { $orig = Get-Body (Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri $feedUrl) } catch { $orig = '' }
+        $index = $orig -replace '[\r\n]', ''
+        $img = [regex]::Match($index, '<IMAGE [^>]*>').Value
+        $name = [regex]::Match($img, 'FILENAME="([^"]*)"').Groups[1].Value
+        $len = [regex]::Match($img, 'LENGTH="([0-9]+)"').Groups[1].Value
+        $crc = [regex]::Match($img, 'CRC="0x([0-9a-fA-F]+)"').Groups[1].Value
+        $hostUrl = [regex]::Match($index, 'HTTPHOST="([^"]*)"').Groups[1].Value
+        $path = [regex]::Match($index, 'URLPATH="([^"]*)"').Groups[1].Value
+        if ($name -notmatch '^[A-Za-z0-9._-]+$' -or -not $len -or -not $crc -or -not $hostUrl -or -not $path) {
+            Write-Host "  (could not read the feed $feedUrl)"; return $null
+        }
+        Write-Host "Downloading $name ($([int]([int64]$len / 1MB)) MB) to this computer, to hand it to the speaker..."
+        $file = Join-Path $dir $name
+        try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 1800 -Uri "$hostUrl/$path/$name" -OutFile $file } catch { Write-Host '  (the download failed)'; return $null }
+        if ((Get-Item -LiteralPath $file).Length -ne [int64]$len) { Write-Host '  (the download has the wrong size)'; return $null }
+        if ((Get-Crc32 $file) -ne [Convert]::ToUInt32($crc, 16)) { Write-Host "  (the download is damaged: its CRC differs from the feed's)"; return $null }
+        $script:packages[$feedUrl] = [pscustomobject]@{ Dir = $dir; Name = $name; File = $file; Feed = $orig }
+    }
+    $pkg = $script:packages[$feedUrl]
+    # Served from this computer's address toward this speaker, on a port the system picks.
+    try {
+        $udp = New-Object Net.Sockets.UdpClient
+        try { $udp.Connect($ip, 80); $me = $udp.Client.LocalEndPoint.Address.ToString() } finally { $udp.Close() }
+    } catch { $me = '' }
+    if (-not $me) { Write-Host "  (could not find this computer's address on the speaker's network)"; return $null }
+    $key = "$feedUrl|$me"
+    if (-not $script:served[$key]) {
+        $listener = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Parse($me)), 0
+        try { $listener.Start() } catch { Write-Host "  (the web server did not start: $($_.Exception.Message))"; return $null }
+        $port = $listener.LocalEndpoint.Port
+        $feedFile = Join-Path $pkg.Dir "feed.$port"
+        $feedText = $pkg.Feed -replace 'HTTPHOST="[^"]*"', "HTTPHOST=`"http://${me}:$port`"" -replace 'URLPATH="[^"]*"', 'URLPATH="p"'
+        [IO.File]::WriteAllText($feedFile, $feedText)
+        $ps = [powershell]::Create()
+        [void]$ps.AddScript($serverScript).AddArgument($listener).AddArgument($feedFile).AddArgument($pkg.Name).AddArgument($pkg.File).AddArgument(($waitMinutesSt20 + 5) * 60)
+        [void]$ps.BeginInvoke()
+        [void]$script:cleanups.Add({ $listener.Stop(); $ps.Stop(); $ps.Dispose() }.GetNewClosure())
+        $script:served[$key] = "http://${me}:$port/feed"
+    }
+    $script:served[$key]
+}
+
+# Each speaker is sent to the feed this computer hands over (Start-Feed) when it can, else to
+# the one on GitHub, which Bose's software may not be able to open.
+$speakerFeed = @{}; $github = @{}
+function Send-Start($ip) {
+    $url = "http://${ip}:$stockPort/swUpdateStart"
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 -Method Post -ContentType 'text/plain' `
+            -Body "<swUpdateStart indexUrl=`"$($speakerFeed[$ip])`"/>" -Uri $url
+        $answer = Get-Body $r
+        if ($answer -match '<error') { return "HTTP $($r.StatusCode), but it says: $answer" }
+        return ''
+    } catch {
+        if ($_.Exception.Response) { return "HTTP $([int]$_.Exception.Response.StatusCode)" }
+        return "no answer ($($_.Exception.Message))"
+    }
+}
+$confirmed = @{}
+# Wait-Install: follows each picked speaker through Bose's own status, :8090/swUpdateQuery, until
+# it runs SoundTap or the install is seen not to have started; needs $ids, $prefixes, $http,
+# $confirmed, $github, $speakerFeed and $waitMinutes of the main script.
+function Wait-Install($picked) {
+    $start = Get-Date
+    $end = $start.AddMinutes($waitMinutes)
+    $scanned = $start
+    $left = $picked
+    $idleSince = @{}; $active = @{}; $retried = @{}; $shown = @{}; $gone = @{}
+    foreach ($ip in $picked) { $idleSince[$ip] = Get-Date }
+    while ($left -and (Get-Date) -lt $end) {
+        Start-Sleep -Seconds $tick
+        # Once a minute after the first two, look on the whole network for speakers that are not
+        # back at their old address.
+        $rescan = ((Get-Date) - $start).TotalSeconds -ge 120 -and ((Get-Date) - $scanned).TotalSeconds -ge 60
+        if ($rescan) { $scanned = Get-Date }
+        $still = @()
+        foreach ($ip in $left) {
+            $at = $null
+            try {
+                $v = Invoke-RestMethod -TimeoutSec 4 -Uri "http://$ip$webPort/api/version"
+                if ($null -ne $v.api) { $at = $ip }
+            } catch { }
+            if (-not $at -and $rescan -and $ids[$ip]) { $at = Find-Moved $http $ids[$ip] $prefixes }
+            if ($at) {
+                if ($at -ne $ip) { Write-Host "${ip}: the speaker came back at a new address, $at." }
+                Write-Host "${at}: done, it runs SoundTap. Opening http://$at/ to set it up."
+                try { Start-Process "http://$at$webPort/" } catch { }
+                continue
+            }
+            # Bose's own status: IDLE, DOWNLOADING, AUTHENTICATING, INSTALLING, COMPLETED or CHECKING,
+            # with percentComplete.
+            $reply = ''
+            try { $reply = (Get-Body (Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 -Uri "http://${ip}:$stockPort/swUpdateQuery")) -replace '[\r\n]', '' } catch { }
+            $st = ''
+            if ($reply -match '(?i)(idle|downloading|authenticating|installing|completed|checking)') { $st = $Matches[1].ToLower() }
+            if (-not $st) {
+                if (-not $gone[$ip]) { Write-Host "${ip}: Bose's software stopped answering; the speaker is restarting into SoundTap. Waiting for it..." }
+                $gone[$ip] = $true
+                $still += $ip
+                continue
+            }
+            $gone[$ip] = $false
+            $pct = 0
+            if ($reply -match 'percentComplete[^0-9<]*([0-9]+)') { $pct = [int]$Matches[1] }
+            if ($st -ne 'idle' -or $pct -gt 0) {
+                $active[$ip] = $true
+                $idleSince[$ip] = Get-Date
+                $line = switch ($st) {
+                    'downloading' { "downloading $pct%" }
+                    'installing' { 'installing' }
+                    'authenticating' { 'checking the package' }
+                    'checking' { 'checking the update feed' }
+                    'completed' { 'install finished, restarting' }
+                    default { $st }
+                }
+                if ($shown[$ip] -ne $line) { Write-Host "${ip}: $line"; $shown[$ip] = $line }
+                $still += $ip
+                continue
+            }
+            # Idle at 0 %. Before any progress it has not started; after progress it stopped.
+            $limit = if ($confirmed[$ip] -and -not $active[$ip]) { $grace } else { $graceUnconfirmed }
+            if (((Get-Date) - $idleSince[$ip]).TotalSeconds -lt $limit) {
+                if ($shown[$ip] -ne 'waiting') { Write-Host "${ip}: Bose's software is idle; waiting for the install to start..."; $shown[$ip] = 'waiting' }
+                $still += $ip
+            } elseif ($active[$ip]) {
+                Write-Host "${ip}: Bose's software went back to idle: the install stopped. Its last answer: $reply"
+                Write-Host '    Nothing was changed if the speaker still plays as before. Power it off and on, then run this again.'
+            } elseif (-not $retried[$ip]) {
+                Write-Host "${ip}: the install did not start (Bose's software stays idle at 0%). Asking again..."
+                $retried[$ip] = $true
+                $why = Send-Start $ip
+                if ($why) { Write-Host "${ip}: the request was not confirmed again: $why" } else { $confirmed[$ip] = $true; Write-Host "${ip}: install request sent again." }
+                $idleSince[$ip] = Get-Date
+                $shown[$ip] = ''
+                $still += $ip
+            } else {
+                Write-Host "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
+                Write-Host "    Its last answer: $reply"
+                if ($github[$ip]) { Write-Host "    The speaker was sent to GitHub's https address, which stock firmware cannot open while its clock is not set (it starts at 2015 after a power cut): this computer could not hand the package over (see above)." }
+                Write-Host "    If Windows asked whether PowerShell may use the network, choose Allow (private networks); a firewall that blocks it stops the speaker from fetching the package."
+                Write-Host '    Nothing was changed on the speaker. Power it off and on (unplug it for 10 seconds), wait until it'
+                Write-Host "    is ready, and run this again. If it still does not start, see 'When something goes wrong' in the install guide."
+            }
+        }
+        $left = $still
+    }
+    foreach ($ip in $left) {
+        Write-Host "${ip}: SoundTap not confirmed after $waitMinutes minutes. Keep it powered and look for it later:"
+        Write-Host "    at http://$ip/, under its name in your router's list of devices (its address may have"
+        Write-Host "    changed), or at http://soundtap.local. Or see 'When something goes wrong' in the install guide."
+    }
+}
+
 # Tests load the functions above without running the installer.
 if ($env:SOUNDTAP_INSTALLER_FUNCTIONS) { return }
 
+# Ctrl-C ends the script through this block: the web server and the downloaded package go with it.
+try {
 try { $table = Invoke-RestMethod -TimeoutSec 15 -Uri "$site/versions.json" } catch { $table = $null }
 if (-not ($table -and $table.supported)) {
     Write-Host "Could not load the list of supported speakers ($site/versions.json). Is this computer online?"
@@ -98,7 +339,7 @@ if (-not $prefixes) { Write-Host 'This computer has no private IPv4 network addr
 
 $tasks = @{}
 foreach ($net in $prefixes) {
-    foreach ($i in 1..254) { $ip = "$net.$i"; $tasks[$ip] = $http.GetStringAsync("http://${ip}:8090/info") }
+    foreach ($i in 1..254) { $ip = "$net.$i"; $tasks[$ip] = $http.GetStringAsync("http://${ip}:$stockPort/info") }
 }
 try { [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$tasks.Values) } catch { }
 
@@ -159,20 +400,10 @@ Write-Host "SoundTap replaces Bose's software on the speaker. You can go back to
 Write-Host '  https://stein155.github.io/soundtap/owners/install/#going-back-to-bose'
 if ((Read-Host 'Continue? (y/n)') -notmatch '^[yYjJ]') { Write-Host 'Stopped; nothing was changed.'; return }
 
-function Send-Start($ip) {
-    $speakerFeed = Get-Feed ($found | Where-Object { $_.Ip -eq $ip } | Select-Object -First 1)
-    try {
-        $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 -Method Post -ContentType 'text/plain' `
-            -Body "<swUpdateStart indexUrl=`"$speakerFeed`"/>" -Uri "http://${ip}:8090/swUpdateStart"
-        if ("$($r.Content)" -match '<error') { return "HTTP $($r.StatusCode), but it says: $($r.Content)" }
-        return ''
-    } catch {
-        if ($_.Exception.Response) { return "HTTP $([int]$_.Exception.Response.StatusCode)" }
-        return "no answer ($($_.Exception.Message))"
-    }
-}
-$confirmed = @{}
 foreach ($ip in $picked) {
+    $github_feed = Get-Feed ($found | Where-Object { $_.Ip -eq $ip } | Select-Object -First 1)
+    $local = Start-Feed $github_feed $ip
+    if ($local) { $speakerFeed[$ip] = $local } else { $speakerFeed[$ip] = $github_feed; $github[$ip] = $true }
     $why = Send-Start $ip
     if (-not $why) { $confirmed[$ip] = $true; Write-Host "${ip}: install request sent." }
     else {
@@ -180,7 +411,6 @@ foreach ($ip in $picked) {
         Write-Host "    It may still have arrived; watching Bose's own status to see."
     }
 }
-
 # Each speaker is followed by the address it had and by its deviceID, which stays the same
 # when the address does not.
 $ids = @{}; $st20 = $false
@@ -195,92 +425,8 @@ Write-Host ''
 Write-Host "Following the install through the speaker's own status. Leave the speakers alone and keep them"
 Write-Host 'plugged in; once it starts, this takes about five minutes.'
 if ($st20) { Write-Host "A SoundTouch 20 takes longer, and often comes back at another address: this waits up to $waitMinutes minutes." }
-$start = Get-Date
-$end = $start.AddMinutes($waitMinutes)
-$scanned = $start
-$left = $picked
-$idleSince = @{}; $active = @{}; $retried = @{}; $shown = @{}; $gone = @{}
-foreach ($ip in $picked) { $idleSince[$ip] = Get-Date }
-while ($left -and (Get-Date) -lt $end) {
-    Start-Sleep -Seconds 5
-    # Once a minute after the first two, look on the whole network for speakers that are not
-    # back at their old address.
-    $rescan = ((Get-Date) - $start).TotalSeconds -ge 120 -and ((Get-Date) - $scanned).TotalSeconds -ge 60
-    if ($rescan) { $scanned = Get-Date }
-    $still = @()
-    foreach ($ip in $left) {
-        $at = $null
-        try {
-            $v = Invoke-RestMethod -TimeoutSec 4 -Uri "http://$ip/api/version"
-            if ($null -ne $v.api) { $at = $ip }
-        } catch { }
-        if (-not $at -and $rescan -and $ids[$ip]) { $at = Find-Moved $http $ids[$ip] $prefixes }
-        if ($at) {
-            if ($at -ne $ip) { Write-Host "${ip}: the speaker came back at a new address, $at." }
-            Write-Host "${at}: done, it runs SoundTap. Opening http://$at/ to set it up."
-            try { Start-Process "http://$at/" } catch { }
-            continue
-        }
-        # Bose's own status: IDLE, DOWNLOADING, AUTHENTICATING, INSTALLING, COMPLETED or CHECKING,
-        # with percentComplete.
-        $reply = ''
-        try { $reply = "$((Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 -Uri "http://${ip}:8090/swUpdateQuery").Content)" -replace '[\r\n]', '' } catch { }
-        $st = ''
-        if ($reply -match '(?i)(idle|downloading|authenticating|installing|completed|checking)') { $st = $Matches[1].ToLower() }
-        if (-not $st) {
-            if (-not $gone[$ip]) { Write-Host "${ip}: Bose's software stopped answering; the speaker is restarting into SoundTap. Waiting for it..." }
-            $gone[$ip] = $true
-            $still += $ip
-            continue
-        }
-        $gone[$ip] = $false
-        $pct = 0
-        if ($reply -match 'percentComplete[^0-9<]*([0-9]+)') { $pct = [int]$Matches[1] }
-        if ($st -ne 'idle' -or $pct -gt 0) {
-            $active[$ip] = $true
-            $idleSince[$ip] = Get-Date
-            $line = switch ($st) {
-                'downloading' { "downloading $pct%" }
-                'installing' { 'installing' }
-                'authenticating' { 'checking the package' }
-                'checking' { 'checking the update feed' }
-                'completed' { 'install finished, restarting' }
-                default { $st }
-            }
-            if ($shown[$ip] -ne $line) { Write-Host "${ip}: $line"; $shown[$ip] = $line }
-            $still += $ip
-            continue
-        }
-        # Idle at 0 %. Before any progress it has not started; after progress it stopped.
-        $limit = if ($confirmed[$ip] -and -not $active[$ip]) { 60 } else { 30 }
-        if (((Get-Date) - $idleSince[$ip]).TotalSeconds -lt $limit) {
-            if ($shown[$ip] -ne 'waiting') { Write-Host "${ip}: Bose's software is idle; waiting for the install to start..."; $shown[$ip] = 'waiting' }
-            $still += $ip
-        } elseif ($active[$ip]) {
-            Write-Host "${ip}: Bose's software went back to idle: the install stopped. Its last answer: $reply"
-            Write-Host '    Power the speaker off and on, then run this again.'
-        } elseif (-not $retried[$ip]) {
-            Write-Host "${ip}: the install did not start (Bose's software stays idle at 0%). Asking again..."
-            $retried[$ip] = $true
-            $why = Send-Start $ip
-            if ($why) { Write-Host "${ip}: the request was not confirmed again: $why" } else { $confirmed[$ip] = $true; Write-Host "${ip}: install request sent again." }
-            $idleSince[$ip] = Get-Date
-            $shown[$ip] = ''
-            $still += $ip
-        } else {
-            Write-Host "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
-            Write-Host "    Its last answer: $reply"
-            Write-Host "    Stock speaker software cannot open GitHub's https address, where this script sends it,"
-            Write-Host '    while its clock is not set (it starts at 2015 after a power cut); on'
-            Write-Host '    Windows that cannot be worked around yet. Run install.sh from a Mac, Linux or a Raspberry Pi on the'
-            Write-Host "    same network (it hands the package over itself), or see 'When something goes wrong' in the install guide."
-        }
-    }
-    $left = $still
-}
-foreach ($ip in $left) {
-    Write-Host "${ip}: SoundTap not confirmed after $waitMinutes minutes. Keep it powered and look for it later:"
-    Write-Host "    at http://$ip/, under its name in your router's list of devices (its address may have"
-    Write-Host "    changed), or at http://soundtap.local. Or see 'When something goes wrong' in the install guide."
+Wait-Install $picked
+} finally {
+    foreach ($c in $script:cleanups) { try { & $c } catch { } }
 }
 }

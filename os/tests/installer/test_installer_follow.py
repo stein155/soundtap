@@ -361,5 +361,148 @@ foreach ($id in '020000A1B230', '020000a1b230', '020000FFFFFF') {{
         self.assertEqual(out.stdout.splitlines(), [MOVED_TO, MOVED_TO, ""])
 
 
+class FeedHost:
+    """A web server on 127.0.0.1 serving /feed (an index naming one package) and the package at /up/."""
+
+    def __init__(self, package: bytes, *, crc: int | None = None) -> None:
+        """Serve ``package`` with an index that names its CRC (``crc`` if given, else the true one)."""
+        self.package = package
+        host = self
+        crc = zlib.crc32(package) if crc is None else crc
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args: object) -> None:
+                pass
+
+            def do_GET(self) -> None:
+                if self.path == "/feed":
+                    body = (f'<INDEX><DEVICE ID="0x0939"><HARDWARE><RELEASE REVISION="99" HTTPHOST="http://127.0.0.1:{host.port}"'
+                            f' URLPATH="up" USBPATH="/up/Update.stu">\n<IMAGE SUBID="0" LENGTH="{len(package)}" CRC="0x{crc:08x}"'
+                            f' FILENAME="SoundTap-Core-1.stu"/></RELEASE></HARDWARE></DEVICE></INDEX>').encode()
+                elif self.path == "/up/SoundTap-Core-1.stu":
+                    body = package
+                else:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        """Stop serving."""
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
+class InstallPs1StatusTest(unittest.TestCase):
+    """install.ps1 hands the package over from this computer, and follows Bose's status like install.sh."""
+
+    @staticmethod
+    def run_ps(program: str, speaker: FakeSpeaker | None = None) -> subprocess.CompletedProcess[str]:
+        """Run ``program`` with install.ps1's functions loaded (the script's own block, dot-sourced)."""
+        source = (INSTALLER / "install.ps1").read_text().replace("\n& {\n", "\n. {\n", 1)
+        env = {**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1", "SOUNDTAP_TICK": "1", "SOUNDTAP_GRACE": "3",
+               "SOUNDTAP_GRACE_UNCONFIRMED": "2"}
+        if speaker:
+            env |= {"SOUNDTAP_STOCK_PORT": str(speaker.port), "SOUNDTAP_WEB_PORT": str(speaker.port)}
+        return subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", source + "\n" + program],
+                              cwd=ROOT, text=True, capture_output=True, check=False, timeout=180, env=env)
+
+    def test_the_package_is_handed_over_from_this_computer(self) -> None:
+        """Start-Feed serves the feed (rewritten to this computer) and the package, nothing else, and stops with the script."""
+        package = b"SoundTap package " * 5000
+        host = FeedHost(package)
+        self.addCleanup(host.close)
+        done = self.run_ps(f"""$url = Start-Feed 'http://127.0.0.1:{host.port}/feed' '127.0.0.1'
+$url
+$base = $url -replace '/feed$', ''
+(Invoke-WebRequest -UseBasicParsing $url).Content
+'---'
+(Invoke-WebRequest -UseBasicParsing "$base/p/SoundTap-Core-1.stu").RawContentLength
+'---'
+foreach ($path in '/', '/p/', '/p/other', '/feed/x', '/up/SoundTap-Core-1.stu') {{
+    try {{ $null = Invoke-WebRequest -UseBasicParsing "$base$path"; '200' }} catch {{ [string][int]$_.Exception.Response.StatusCode }}
+}}
+'---'
+foreach ($c in $script:cleanups) {{ & $c }}
+try {{ $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 $url; 'still up' }} catch {{ 'stopped' }}
+""")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        _progress, url, rest = done.stdout.split("\n", 2)
+        self.assertIn("Downloading SoundTap-Core-1.stu", _progress)
+        served, size, codes, stopped = rest.split("---\n")
+        self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/feed$", done.stdout)
+        self.assertIn(f'HTTPHOST="{url.removesuffix("/feed")}"', served)
+        self.assertIn('URLPATH="p"', served)
+        self.assertNotIn(f":{host.port}", served)
+        self.assertEqual(size.strip(), str(len(package)))
+        self.assertEqual(codes.split(), ["404"] * 5, "only the feed and the package are served")
+        self.assertEqual(stopped.strip(), "stopped")
+
+    def test_a_package_that_does_not_match_the_feed_is_not_handed_over(self) -> None:
+        """A wrong CRC gives no feed and says why; the speaker is then sent to the feed on GitHub."""
+        package = b"x" * 5000
+        host = FeedHost(package, crc=zlib.crc32(package) ^ 1)
+        self.addCleanup(host.close)
+        done = self.run_ps(f"""$url = Start-Feed 'http://127.0.0.1:{host.port}/feed' '127.0.0.1'
+"url=[$url]"
+""")
+        self.assertIn("url=[]", done.stdout, done.stdout + done.stderr)
+        self.assertIn("damaged", done.stdout)
+
+    def follow(self, speaker: FakeSpeaker, setup: str = "") -> subprocess.CompletedProcess[str]:
+        """Run Wait-Install on the fake speaker for one minute at most."""
+        return self.run_ps(f"""$ip = '127.0.0.1'
+$waitMinutes = 1; $prefixes = @(); $ids = @{{ $ip = 'AABBCCDDEEFF' }}
+$confirmed = @{{}}; $github = @{{}}; $speakerFeed = @{{ $ip = 'http://127.0.0.1/feed' }}
+Add-Type -AssemblyName System.Net.Http
+$http = New-Object System.Net.Http.HttpClient
+function Start-Process {{ }}
+{setup}
+Wait-Install @($ip)
+""", speaker)
+
+    def test_progress_then_gone_then_soundtap_is_done(self) -> None:
+        """Bose's state is shown as it changes, then the restart, then /api/version: done."""
+        replies = [query("IDLE", 0), query("DOWNLOADING", 34), query("DOWNLOADING", 34), query("DOWNLOADING", 80),
+                   query("INSTALLING", 20), query("COMPLETED", 100)]
+        speaker = FakeSpeaker(replies, soundtap=True)
+        self.addCleanup(speaker.close)
+        out = self.follow(speaker).stdout
+        for line in ("downloading 34%", "downloading 80%", "installing\n", "install finished, restarting",
+                     "restarting into SoundTap", "done, it runs SoundTap"):
+            self.assertIn(line, out)
+        self.assertEqual(out.count("downloading 34%"), 1, "a line is shown when it changes")
+        self.assertLess(out.index("restarting into SoundTap"), out.index("done, it runs SoundTap"))
+        self.assertEqual(speaker.starts, [])
+
+    def test_a_speaker_that_stays_idle_is_asked_again_once_then_fails_honestly(self) -> None:
+        """Idle at 0 % forever: one more request, then the failure, with the GitHub hint when it was sent there."""
+        speaker = FakeSpeaker([query("IDLE", 0)] * 100, start_status=500)
+        self.addCleanup(speaker.close)
+        out = self.follow(speaker, "$github[$ip] = $true").stdout
+        self.assertIn("the install did not start", out)
+        self.assertIn("did not start, also not after asking twice", out)
+        self.assertIn("cannot fetch from GitHub over https", out)
+        self.assertNotIn("done, it runs SoundTap", out)
+        self.assertEqual(len(speaker.starts), 1, "one more try, no more")
+        self.assertIn('<swUpdateStart indexUrl="http://127.0.0.1/feed"/>', speaker.starts[0])
+
+    def test_idle_after_progress_is_a_stopped_install(self) -> None:
+        """Idle again after downloading: the install stopped, and it says so without asking again."""
+        speaker = FakeSpeaker([query("DOWNLOADING", 30)] + [query("IDLE", 0)] * 100)
+        self.addCleanup(speaker.close)
+        out = self.follow(speaker).stdout
+        self.assertIn("went back to idle: the install stopped", out)
+        self.assertNotIn("asking again", out.lower())
+        self.assertEqual(speaker.starts, [])
+
+
 if __name__ == "__main__":
     unittest.main()

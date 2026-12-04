@@ -132,6 +132,8 @@ The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not downlo
      It lists every speaker on your network that still runs Bose's software, asks which ones
      get SoundTap and changes only those; nothing is installed on the computer. It skips
      models that are not supported yet, saying so.
+     On Windows the first run may ask whether PowerShell may use the network: allow it on
+     private networks, or the speaker cannot fetch the package from the computer.
    - **In the browser, by IP address** (the route *From this page*). Chrome and Edge ask once
      to reach devices on your local network; Firefox and Safari cannot reach the speaker from a
      web page. Pick the model in step 1, enter the speaker's IP address and click install. The
