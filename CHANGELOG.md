@@ -36,6 +36,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 - Back on SoundTap after a return to Bose's software, the radio presets you set on Bose replace the SoundTap presets in the same slots; slots you did not change on Bose keep their SoundTap preset. Only presets are taken over again, not the name or the clock.
 - The install script (`install.sh`) follows Bose's own install status instead of waiting blind: it shows "downloading 34%" or "installing" as the speaker reports it, says the speaker is restarting into SoundTap once Bose's software is gone, and when the speaker stays idle it says the install did not start, asks once more and then stops with what to do. Stock firmware cannot fetch from GitHub over https once it has lost power: its clock starts at 6 July 2015 and its only time server, ntp.bose.com, no longer exists, so every certificate of today is not yet valid, the install never started and the status stayed idle; the script now downloads the package on the computer (it needs python3 3.7 or newer) and hands it to the speaker over the local network. When Bose's software refuses the start, the script says the HTTP status and what it answered. `install.ps1` does the same: it follows the status, downloads the package on the computer and hands it over from a small web server of its own (no administrator rights needed), and stops it when the script ends or is interrupted. The first-install feeds name SoundTap Core 0.1.0-alpha.15 instead of alpha.6.
+- A wake keeps a speaker the user left muted or at volume 0 muted at 0 on the SoundTouch 300,
+  which has no wake floor, and the soundbar processor's own level after a wake of SoundTap's own
+  is no longer taken over for 5 s: SoundTap sends its level and mute back instead (the
+  SoundTouch 300 read volume 10 unmuted within 3 s of a wake, 2026-12-04).
 - A phone streaming over Bluetooth can no longer set the speaker to its own volume for the first
   moments of a stream. For the first two seconds of a connection the phone's volume does not move the
   speaker above its level from before the connection, the speaker's level is written to the phone

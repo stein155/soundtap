@@ -131,6 +131,11 @@ const (
 	// lpmFollowQuiet is how long the playback loop holds back after soundtapd follows a
 	// change the processor made.
 	lpmFollowQuiet = 2 * time.Second
+	// lpmWakeHold is how long after a wake of SoundTap's own an unmuted level from the
+	// processor is not taken over: it answers the wake with a level of its own (10 on the
+	// ST300, 2026-12-04, within 0-3 s) and that unmuted a speaker left muted at 0.
+	// ponytail: a fixed window, the bar's own remote volume within it is missed.
+	lpmWakeHold = 5 * time.Second
 	// lpmRadioTick is how often radioLoop looks at the radio status and the silence.
 	lpmRadioTick  = 5 * time.Second
 	playPlaying   = "PLAY_STATE"
@@ -272,6 +277,7 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 		bar:         atomic.Int64{},
 		external:    atomic.Int64{},
 		quiet:       atomic.Int64{},
+		wakeHold:    atomic.Int64{},
 		radioResend: atomic.Bool{},
 		lastFrame:   atomic.Int64{},
 		seen:        nil,
@@ -318,6 +324,7 @@ type session struct {
 	// a 2 s window, not a causal link; a per-change token if it ever misfires.
 	bar, external atomic.Int64
 	quiet         atomic.Int64
+	wakeHold      atomic.Int64 // until when volumeInfo takes over no unmuted level (lpmWakeHold)
 	radioResend   atomic.Bool
 	// lastFrame is when the processor last said anything.
 	lastFrame atomic.Int64
@@ -630,12 +637,44 @@ func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 	case level <= lpmVolumeMax:
 		s.barMute.Store(barUnmuted)
 
-		if !status.Standby && (level != status.Output() || status.Muted) {
-			s.fromLPM.Store(int64(level))
-			_ = s.spk.SetVolume(ctx, level)
+		if status.Standby || (level == status.Output() && !status.Muted) {
+			break
 		}
+
+		if time.Now().UnixNano() < s.wakeHold.Load() {
+			// The wake hold: SoundTap's level goes back to the processor, which would
+			// play its own level while SoundTap shows another.
+			s.volumeChanged(status.Output())
+
+			break
+		}
+
+		s.fromLPM.Store(int64(level))
+		_ = s.spk.SetVolume(ctx, level)
 	default:
 		// Outside the processor's scale: not a level to follow.
+	}
+}
+
+// sendPower selects source on the processor for a power change of the speaker's own. On a
+// wake the processor's answer must not take over its level (volumeInfo), and it is handed
+// the speaker's own level and mute.
+//
+//nolint:revive // flag-parameter: standby is the speaker's state, the data this acts on
+func (s *session) sendPower(source uint32, standby bool) {
+	// Always sent, as for playback: a stale status may have left bar saying the processor
+	// is there already.
+	s.bar.Store(-1)
+
+	if !standby {
+		s.wakeHold.Store(time.Now().Add(lpmWakeHold).UnixNano())
+	}
+
+	s.activate("power", source)
+
+	// The processor's level from its standby was not taken over (volumeInfo).
+	if !standby {
+		s.volumeChanged(s.spk.StatusSnapshot().Output())
 	}
 }
 
@@ -656,14 +695,7 @@ func (s *session) followPlayback(ctx context.Context) {
 				source = uint32(s.external.Load()) //nolint:gosec // a source below lpmSourceCount
 			}
 
-			// Always sent, as for playback below: a stale status may have left bar saying
-			// the processor is there already.
-			s.bar.Store(-1)
-			s.activate("power", source)
-			// The processor's level from its standby was not taken over (volumeInfo).
-			if !status.Standby {
-				s.volumeChanged(status.Output())
-			}
+			s.sendPower(source, status.Standby)
 		}
 
 		wasStandby = status.Standby

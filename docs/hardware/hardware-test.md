@@ -932,11 +932,11 @@ first flash line. Passed on the ST20 on 2026-11-22 (dev STU sha256 f0d64cca): a 
 from standby, by ear.
 
 A start from standby comes back at no less than the wake floor, stock's `thresholdLow`: 10 on
-the ST10, ST20 and WLA, none on the ST300. A speaker left at 3 reads 10 in `GET /api/volume`
-right after a preset, AUX or DLNA start, by design. To test at a lower volume, `POST
-/api/volume` right after the start; it lands within about 0.5 s. A follower that joins a
-group reads the floor and muted at first, then the leader's volume at the next read; it is
-silent while muted.
+the ST10, ST20 and WLA, none on the ST300, so an ST300 left at 0 or muted wakes at 0 or muted.
+A speaker left at 3 reads 10 in `GET /api/volume` right after a preset, AUX or DLNA start,
+by design. To test at a lower volume, `POST /api/volume` right after the start; it lands
+within about 0.5 s. A follower that joins a group reads the floor and muted at first, then
+the leader's volume at the next read; it is silent while muted.
 
 On 2026-11-30, SoundTouch 10, 0.1.0-alpha.9, a preset started after volume 3 was set read 10 after three seconds while playing, consistent with this documented wake floor. A later run read volume 3 muted, then after power on read 10 muted; setting volume 3 returned it to 3 unmuted.
 

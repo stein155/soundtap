@@ -353,6 +353,7 @@ func st300() Model {
 	profile.Type = "SoundTouch 300"
 	profile.UserSources = []string{sourceTV, sourceHDMI, sourceBluetooth} // picked over the LPM
 	profile.WakeVolumeMax = 70                                            // BoseApp-ginger.xml thresholdHigh
+	profile.WakeVolumeMin = 0                                             // no thresholdLow: not the WLA's 10
 	profile.DefaultVolume = 30
 	profile.WifiAttenuation, profile.AuxAttenuation = 1, 1 // APConfig-ginger.xml
 
