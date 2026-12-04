@@ -16,12 +16,14 @@
 # How a boot of the slot under test is kept from confirming depends on the image:
 #   - alpha (root SSH): soundtapd is frozen (SIGSTOP) before its one-minute confirm
 #     (bootconfirm.go), so the kernel watchdog resets the board warm, as a hang would.
-#   - production (no SSH, ADR 0119): the script asks for a reboot through /api/reboot as
-#     soon as the boot answers, before soundtapd confirms it a minute after it started, and
-#     prompts for the key held on the speaker that the reboot needs. Hold it at once: a
-#     boot that confirms first resets the count. Init keeps every reset warm, so
-#     the count survives the reboot. A power cut does not: a cold reset clears
-#     the count, so a power cut never leads to a rollback.
+#   - production (no SSH, ADR 0119): the script asks for a power cut after each boot of the
+#     slot under test, as soon as the boot answers and before soundtapd confirms it a minute
+#     after it started, and waits for Enter once the power is back. Cut it at once: a boot
+#     that confirms first resets the count. A power cut leaves U-Boot's count standing, and
+#     the cold reset raises it by one per boot. /api/reboot does not work here: firmware.go
+#     clears the pending boot count on every reboot request, so those boots read count 1 and
+#     never reach bootlimit. It is used only to enter the slot under test and for the final
+#     check that the fallback stays selected, both after a confirmed boot.
 # SOUNDTAP_HIL_SERIAL keeps the console (tools/hil/lib.sh).
 set -eu
 ip=$1
@@ -111,15 +113,9 @@ while :; do
 	n=$((n + 1))
 	[ "${n}" -le 6 ] || hil_fail "still on ${bad} after ${n} unconfirmed boots"
 	[ "${boot_confirmed}" = false ] || hil_fail "boot ${n} on ${bad} confirmed before the script saw it"
-	echo "boot ${n} on ${bad}: rebooting it before soundtapd confirms it"
+	echo "boot ${n} on ${bad}: cutting the power before soundtapd confirms it"
 	this=${boot_id}
-	reboot_speaker "reboot ${n} before the boot confirm: hold at once"
-	# The reboot follows its answer by a second; a boot that confirmed meanwhile reset the
-	# count, and the fallback would come late or not at all.
-	# shellcheck disable=SC2310 # a probe of the speaker: its failure is handled right here
-	if hil_boot && [ "${boot_id}" = "${this}" ] && [ "${boot_confirmed}" = true ]; then
-		hil_fail "boot ${n} on ${bad} confirmed before it rebooted: hold the key sooner"
-	fi
+	hil_manual "Cut the power of the speaker now (boot ${n}), wait 10 s, switch it on again and press Enter. Cut at once, before the boot confirm."
 	boot_id=${this}
 done
 good=${boot_slot}
