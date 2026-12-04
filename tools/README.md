@@ -21,6 +21,7 @@ environment code the installer must match live in `os/support/`, not here.
 | Tool | What it does |
 | --- | --- |
 | `dev.sh` | `make dev`: soundtapd on the simulated speaker with the Vite dev server. |
+| `swap-soundtapd.sh` | Builds this tree's soundtapd and swaps it on a bench speaker in seconds with a paired client's token, or rolls it back. |
 
 ## `hil/`: a speaker on the bench, by hand
 
