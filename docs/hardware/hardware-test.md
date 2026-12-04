@@ -597,7 +597,7 @@ reports and the current implementation; an absent report means none was located.
 
 | Finding | Treatment and remaining work |
 | --- | --- |
-| WLA Wi-Fi takeover, 2026-11-11 | Historical pass for the Wi-Fi takeover on WLA. The [roadmap](../owners/roadmap.md#install-and-recovery) also records ST10 and ST20 takeover runs. ST20 uses the separate BCO-profile path of the ST20 install. These summaries lack attached artifact hashes/full captures, so their candidate checks stay open. ST300 remains open. |
+| WLA Wi-Fi takeover, 2026-11-11 | Historical pass for the Wi-Fi takeover on WLA. The [install records](install-records.md#install-records-per-model) also record ST10 and ST20 takeover runs. ST20 uses the separate BCO-profile path of the ST20 install. These summaries lack attached artifact hashes/full captures, so their candidate checks stay open. ST300 remains open. |
 | ST20 rollback, 2026-11-12 | Historical pass at `bootlimit=3`: three unconfirmed boots changed slot, retained after reboot. The limit is 4 since 2026-11-20 (ADR 0010), so the rollback rows of the release checklist are open again on every model; the earlier passes at 3 were WLA and ST10 2026-10-30, ST20 2026-11-12. Keep candidate-specific regression testing in section A. |
 | WLA AirPlay pause/resume using Music Assistant 2.6.3 | Partial observation: pause/resume/seek were observed; build/date are not identified in the report and no iPhone was used. Keep the sender/model remainder open. |
 | Bluetooth runs, ST10 and WLA | Pairing and a 10-minute silent stream were measured. Absolute volume was not negotiated, so that check stays open; WLA pairing reliability, two-phone behaviour and the later clear-stream fix also remain. |
