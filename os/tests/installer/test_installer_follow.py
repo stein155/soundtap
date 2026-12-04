@@ -489,7 +489,7 @@ function Start-Process {{ }}
         out = self.follow(speaker, "$github[$ip] = $true").stdout
         self.assertIn("the install did not start", out)
         self.assertIn("did not start, also not after asking twice", out)
-        self.assertIn("cannot fetch from GitHub over https", out)
+        self.assertIn("while its clock is not set", out)
         self.assertNotIn("done, it runs SoundTap", out)
         self.assertEqual(len(speaker.starts), 1, "one more try, no more")
         self.assertIn('<swUpdateStart indexUrl="http://127.0.0.1/feed"/>', speaker.starts[0])
