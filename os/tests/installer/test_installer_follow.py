@@ -465,7 +465,7 @@ Add-Type -AssemblyName System.Net.Http
 $http = New-Object System.Net.Http.HttpClient
 function Start-Process {{ }}
 {setup}
-Wait-Install @($ip)
+"ok=$(Wait-Install @($ip))"
 """, speaker)
 
     def test_progress_then_gone_then_soundtap_is_done(self) -> None:
@@ -493,6 +493,24 @@ Wait-Install @($ip)
         self.assertNotIn("done, it runs SoundTap", out)
         self.assertEqual(len(speaker.starts), 1, "one more try, no more")
         self.assertIn('<swUpdateStart indexUrl="http://127.0.0.1/feed"/>', speaker.starts[0])
+
+    def test_idle_after_installing_is_a_restart_not_a_failure(self) -> None:
+        """Bose's software may read idle in the gap before it dies: after installing that is the restart."""
+        speaker = FakeSpeaker([query("INSTALLING", 100)] + [query("IDLE", 0)] * 6, soundtap=True)
+        self.addCleanup(speaker.close)
+        out = self.follow(speaker).stdout
+        self.assertNotIn("stopped\n", out.replace("stopped answering", ""))
+        self.assertIn("done, it runs SoundTap", out)
+        self.assertIn("ok=True", out)
+
+    def test_the_state_element_is_read_first(self) -> None:
+        """A word of the reply that is not its state (a name) does not decide it."""
+        speaker = FakeSpeaker(['<r name="installing checking"><state>IDLE</state></r>'] * 100, start_status=500)
+        self.addCleanup(speaker.close)
+        out = self.follow(speaker).stdout
+        self.assertIn("the install did not start", out)
+        self.assertNotIn("installing\n", out)
+        self.assertIn("ok=False", out)
 
     def test_idle_after_progress_is_a_stopped_install(self) -> None:
         """Idle again after downloading: the install stopped, and it says so without asking again."""

@@ -11,6 +11,10 @@
 # on this computer.
 & {
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 offers only old TLS versions by default; GitHub needs TLS 1.2.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+# Non-zero until every picked speaker runs SoundTap (a script run through iex cannot "exit" without closing the window).
+$global:LASTEXITCODE = 1
 $feed = 'https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch'
 # A preview model installs only from the preview package (ADR 0133), which this feed names; a
 # speaker is sent here only after its owner picked it and typed "preview".
@@ -230,7 +234,7 @@ function Wait-Install($picked) {
     $end = $start.AddMinutes($waitMinutes)
     $scanned = $start
     $left = $picked
-    $idleSince = @{}; $active = @{}; $retried = @{}; $shown = @{}; $gone = @{}
+    $idleSince = @{}; $active = @{}; $late = @{}; $failed = @(); $retried = @{}; $shown = @{}; $gone = @{}
     foreach ($ip in $picked) { $idleSince[$ip] = Get-Date }
     while ($left -and (Get-Date) -lt $end) {
         Start-Sleep -Seconds $tick
@@ -257,7 +261,9 @@ function Wait-Install($picked) {
             $reply = ''
             try { $reply = (Get-Body (Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 -Uri "http://${ip}:$stockPort/swUpdateQuery")) -replace '[\r\n]', '' } catch { }
             $st = ''
-            if ($reply -match '(?i)(idle|downloading|authenticating|installing|completed|checking)') { $st = $Matches[1].ToLower() }
+            # The <state> element first, as install.sh reads it; else the first state word anywhere in the reply.
+            if ($reply -match '<state>([A-Za-z]+)</state>' -and $Matches[1] -match '^(?i:idle|downloading|authenticating|installing|completed|checking)$') { $st = $Matches[1].ToLower() }
+            elseif ($reply -match '(?i)(idle|downloading|authenticating|installing|completed|checking)') { $st = $Matches[1].ToLower() }
             if (-not $st) {
                 if (-not $gone[$ip]) { Write-Host "${ip}: Bose's software stopped answering; the speaker is restarting into SoundTap. Waiting for it..." }
                 $gone[$ip] = $true
@@ -270,6 +276,7 @@ function Wait-Install($picked) {
             if ($st -ne 'idle' -or $pct -gt 0) {
                 $active[$ip] = $true
                 $idleSince[$ip] = Get-Date
+                if ($st -eq 'installing' -or $st -eq 'completed') { $late[$ip] = $true }
                 $line = switch ($st) {
                     'downloading' { "downloading $pct%" }
                     'installing' { 'installing' }
@@ -282,6 +289,13 @@ function Wait-Install($picked) {
                 $still += $ip
                 continue
             }
+            # Idle after installing or completed: Bose's software is about to die, the speaker restarts.
+            if ($late[$ip]) {
+                if (-not $gone[$ip]) { Write-Host "${ip}: Bose's software went idle after installing; the speaker is restarting into SoundTap. Waiting for it..." }
+                $gone[$ip] = $true
+                $still += $ip
+                continue
+            }
             # Idle at 0 %. Before any progress it has not started; after progress it stopped.
             $limit = if ($confirmed[$ip] -and -not $active[$ip]) { $grace } else { $graceUnconfirmed }
             if (((Get-Date) - $idleSince[$ip]).TotalSeconds -lt $limit) {
@@ -290,6 +304,7 @@ function Wait-Install($picked) {
             } elseif ($active[$ip]) {
                 Write-Host "${ip}: Bose's software went back to idle: the install stopped. Its last answer: $reply"
                 Write-Host '    Nothing was changed if the speaker still plays as before. Power it off and on, then run this again.'
+                $failed += $ip
             } elseif (-not $retried[$ip]) {
                 Write-Host "${ip}: the install did not start (Bose's software stays idle at 0%). Asking again..."
                 $retried[$ip] = $true
@@ -302,9 +317,10 @@ function Wait-Install($picked) {
                 Write-Host "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
                 Write-Host "    Its last answer: $reply"
                 if ($github[$ip]) { Write-Host "    The speaker was sent to GitHub's https address, which stock firmware cannot open while its clock is not set (it starts at 2015 after a power cut): this computer could not hand the package over (see above)." }
-                Write-Host "    If Windows asked whether PowerShell may use the network, choose Allow (private networks); a firewall that blocks it stops the speaker from fetching the package."
+                Write-Host "    If Windows asked whether PowerShell may use the network, choose Allow (private networks); a firewall that blocks it stops the speaker from fetching the package. On a standard account the Allow needs an administrator, and a prompt you dismissed can leave a block rule: look for PowerShell under Windows Defender Firewall, Allowed apps."
                 Write-Host '    Nothing was changed on the speaker. Power it off and on (unplug it for 10 seconds), wait until it'
                 Write-Host "    is ready, and run this again. If it still does not start, see 'When something goes wrong' in the install guide."
+                $failed += $ip
             }
         }
         $left = $still
@@ -313,7 +329,9 @@ function Wait-Install($picked) {
         Write-Host "${ip}: SoundTap not confirmed after $waitMinutes minutes. Keep it powered and look for it later:"
         Write-Host "    at http://$ip/, under its name in your router's list of devices (its address may have"
         Write-Host "    changed), or at http://soundtap.local. Or see 'When something goes wrong' in the install guide."
+        $failed += $ip
     }
+    -not $failed
 }
 
 # Tests load the functions above without running the installer.
@@ -425,7 +443,7 @@ Write-Host ''
 Write-Host "Following the install through the speaker's own status. Leave the speakers alone and keep them"
 Write-Host 'plugged in; once it starts, this takes about five minutes.'
 if ($st20) { Write-Host "A SoundTouch 20 takes longer, and often comes back at another address: this waits up to $waitMinutes minutes." }
-Wait-Install $picked
+if (Wait-Install $picked) { $global:LASTEXITCODE = 0 }
 } finally {
     foreach ($c in $script:cleanups) { try { & $c } catch { } }
 }
