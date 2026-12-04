@@ -18,7 +18,16 @@ PAGE = R.PAGE
 OOB = R.OOB
 RAW_PAGE = PAGE + OOB
 PIECE = 0x1000000          # at most 16 MiB of data per piece: the board's RAM holds the raw read
-SESSION = 0x4000000        # at most 64 MiB of data per power cycle, inside the SPL's 120 s watchdog
+# What a read session may hold, from the proof runs on the Wireless Link (33 session runs with the 5-session
+# layout): U-Boot's gadget is up 58 s after the ROM, and the slowest session, 60 MiB, was done 141 s after
+# the ROM. The SPL's 120 s watchdog ended none of them, nor a 195 s write session. Two sessions died, each
+# in its second piece, at 81-91 s: that is not a size, and the loader's log shows no read error then. The
+# likely cause is the loader ending an upload on a message that was not a packet (rndis_receive_ethernet),
+# fixed since but not yet run on the speaker. So the size stays at what ran.
+SESSION = 0x4000000        # at most 64 MiB of data per power cycle: 60 MiB is the largest that ran
+BOOT_S = 58                # ROM to U-Boot's gadget
+SECONDS_PER_MIB = 1.4      # the slowest session seen: (141 - 58) s for 60 MiB
+SPL_S = 45                 # ROM to the SPL's gadget, which is when the loader's watch starts
 MFG = "NAND.Manufacturing-Data"
 MFG_NAME_AT = 0x170        # the product name in the first page of NAND.Manufacturing-Data
 SYSBOOT_REG = 0x44E10040
@@ -65,6 +74,11 @@ def pieces() -> list[Piece]:
         for part, start in enumerate(range(0, size, PIECE)):
             found.append(Piece(f"mtd{index}.{part}", index, label, offset + start, min(PIECE, size - start), part))
     return found
+
+
+def seconds(group: list[Piece]) -> float:
+    """Return how long a session of group takes after the ROM, at the slowest rate seen."""
+    return BOOT_S + SECONDS_PER_MIB * sum(p.length for p in group) / 0x100000
 
 
 def sessions() -> list[list[Piece]]:

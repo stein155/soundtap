@@ -108,6 +108,15 @@ class Plan(unittest.TestCase):
         self.assertTrue(all(sum(p.length for p in group) <= plan.SESSION for group in plan.sessions()))
         self.assertEqual(sum(p.length for p in got), 0xFE40000)
 
+    def test_a_read_session_is_no_bigger_than_what_ran_on_hardware_and_leaves_the_watch_room(self) -> None:
+        """No session holds more than the 64 MiB the Wireless Link ran, and at the slowest rate seen each ends well before the loader gives up."""
+        self.assertLessEqual(plan.SESSION, 0x4000000)
+        for group in plan.sessions():
+            self.assertLessEqual(sum(p.length for p in group), plan.SESSION)
+            self.assertLessEqual(plan.seconds(group) + 30, plan.SPL_S + session.WATCH)
+        # The largest session of the real plan: 60 MiB took 141 s, which `seconds` reproduces.
+        self.assertAlmostEqual(max(plan.seconds(g) for g in plan.sessions()), 141, delta=8)
+
     def test_bundle_sessions_name_detect_and_every_backup_session(self) -> None:
         """The bundle has a detect image reading only the manufacturing data, then backup1..N."""
         named = plan.bundle_sessions()

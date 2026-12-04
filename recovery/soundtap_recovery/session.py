@@ -26,7 +26,7 @@ LOG = "loader.log"
 GRACE = 3.0
 POLL = 0.5
 ROM_WAIT = 60
-WATCH = 150  # the SPL's watchdog is 120 s; a session that is not done by then is not coming
+WATCH = 150  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
 HINTS = (
