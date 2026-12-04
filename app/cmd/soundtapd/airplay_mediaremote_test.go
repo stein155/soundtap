@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/mediaremote"
+	"github.com/stein155/soundtap/app/internal/speaker"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
+)
+
+type fakeTileSpeaker struct {
+	snap    speakerstate.StatusSnapshot
+	presets []speaker.Preset
+	played  int
+	keys    []string
+	volume  int
+}
+
+func (*fakeTileSpeaker) Info(context.Context) (*speaker.Info, error) {
+	return &speaker.Info{DeviceID: "dev", Name: "Kitchen", Type: "SoundTouch 10", Software: "1.0", IP: ""}, nil
+}
+
+func (f *fakeTileSpeaker) StatusSnapshot() speakerstate.StatusSnapshot { return f.snap }
+
+func (*fakeTileSpeaker) Changed() <-chan struct{} { return nil }
+
+func (f *fakeTileSpeaker) Presets(context.Context) ([]speaker.Preset, error) { return f.presets, nil }
+
+func (f *fakeTileSpeaker) PlayPreset(_ context.Context, slot int) error {
+	f.played = slot
+
+	return nil
+}
+
+func (f *fakeTileSpeaker) Key(_ context.Context, key string) error {
+	f.keys = append(f.keys, key)
+
+	return nil
+}
+
+func (f *fakeTileSpeaker) SetVolume(_ context.Context, level int) error {
+	f.volume = level
+
+	return nil
+}
+
+func (*fakeTileSpeaker) Position() (string, int, int) {
+	return sourceSpotify, 30000, 200000
+}
+
+func tileSnapshot(source string, standby bool) speakerstate.StatusSnapshot {
+	return speakerstate.StatusSnapshot{
+		Source: source, PlayStatus: playPlaying, Standby: standby, Volume: 30, Muted: false, Bass: 0,
+		Notification: false, EmptyPreset: false, EmptySlot: 0, TransportAck: false, IP: "",
+	}
+}
+
+func tilePreset(slot int, station string) speaker.Preset {
+	return speaker.Preset{Slot: slot, Name: "", StationID: station, Source: "", Type: "", Location: "", Logo: ""}
+}
+
+func tileNowPlaying(source, station, track string) *speaker.NowPlaying {
+	return &speaker.NowPlaying{
+		Source: source, Track: track, Artist: "", Album: "", Station: station, StationID: "", Location: "",
+		Art: "", PlayStatus: playPlaying, CanSkip: false, Failed: false, Unheard: false,
+	}
+}
+
+func tileBridge(spk *fakeTileSpeaker, playing *speaker.NowPlaying, seeked *time.Duration) *mrpBridge {
+	seekSpotify := func(_ context.Context, to time.Duration) error {
+		*seeked = to
+
+		return nil
+	}
+
+	return newBridge(spk, func(context.Context) (*speaker.NowPlaying, error) { return playing, nil },
+		map[string]seekFunc{sourceSpotify: seekSpotify},
+		func(context.Context, string) []byte { return nil }, slog.New(slog.DiscardHandler))
+}
+
+// tileSent is what the bridge queued for shairport-sync: relay flags, decoded messages and
+// their raw bytes.
+type tileSent struct {
+	flags []byte
+	msgs  []mediaremote.Message
+	raw   []byte
+}
+
+func drainTile(t *testing.T, bridge *mrpBridge) tileSent {
+	t.Helper()
+
+	got := tileSent{flags: nil, msgs: nil, raw: nil}
+
+	for {
+		select {
+		case frame := <-bridge.out:
+			size := binary.BigEndian.Uint32(frame[1:mrpFrameHead])
+			if int(size) != len(frame)-mrpFrameHead {
+				t.Fatalf("frame length %d, payload %d", size, len(frame)-mrpFrameHead)
+			}
+
+			payload := frame[mrpFrameHead:]
+			if frame[0] == mrpFlag {
+				got.flags = append(got.flags, payload...)
+
+				continue
+			}
+
+			msgs, err := mediaremote.Decode(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got.msgs, got.raw = append(got.msgs, msgs...), append(got.raw, payload...)
+		default:
+			return got
+		}
+	}
+}
+
+// mrpRun encodes one message as iOS sends it: type, identifier and an optional body.
+func mrpRun(id string, typ, ext int, body []byte) []byte {
+	message := []byte{0x08}
+	message = binary.AppendUvarint(message, uint64(typ))
+	message = append(message, 0x12, byte(len(id)))
+	message = append(message, id...)
+
+	if ext != 0 {
+		message = binary.AppendUvarint(message, uint64(ext)<<3|2)
+		message = binary.AppendUvarint(message, uint64(len(body)))
+		message = append(message, body...)
+	}
+
+	return append(binary.AppendUvarint(nil, uint64(len(message))), message...)
+}
+
+func mrpCommand(cmd mediaremote.Command) []byte { return []byte{0x08, byte(cmd)} }
+
+// Radio shows the preset with its station, and next and previous step through the presets
+// that hold a station.
+func TestHomeTileRadio(t *testing.T) {
+	t.Parallel()
+
+	spk := &fakeTileSpeaker{
+		snap:    tileSnapshot(sourceTuneIn, false),
+		presets: []speaker.Preset{tilePreset(1, "s1"), tilePreset(2, "s2"), tilePreset(3, ""), tilePreset(4, "s4")},
+		played:  0, keys: nil, volume: 0,
+	}
+	playing := tileNowPlaying(sourceTuneIn, "Test Jazz", "")
+	playing.StationID = "s2"
+	bridge := tileBridge(spk, playing, nil)
+	ctx := context.Background()
+
+	bridge.handle(ctx, mrpRun("ID-1", mediaremote.TypeDeviceInfo, 0, nil))
+
+	got := drainTile(t, bridge)
+	if !bytes.Equal(got.flags, []byte{1}) {
+		t.Errorf("relay flags %v, want [1]", got.flags)
+	}
+
+	if len(got.msgs) == 0 || got.msgs[0].Type != mediaremote.TypeDeviceInfo || got.msgs[0].ID != "ID-1" {
+		t.Fatalf("first reply %+v, want DEVICE_INFO ID-1", got.msgs)
+	}
+
+	if !bytes.Contains(got.raw, []byte("Preset 2 · Test Jazz")) {
+		t.Error("the state does not name the preset")
+	}
+
+	for _, step := range []struct {
+		from string
+		cmd  mediaremote.Command
+		want int
+	}{
+		{"s2", mediaremote.Next, 4},     // 3 is empty
+		{"s4", mediaremote.Next, 1},     // wraps round
+		{"s1", mediaremote.Previous, 4}, // wraps back
+	} {
+		playing.StationID = step.from
+		bridge.handle(ctx, mrpRun("ID-2", mediaremote.TypeSendCommand, 6, mrpCommand(step.cmd)))
+
+		if spk.played != step.want {
+			t.Errorf("%v from %s played preset %d, want %d", step.cmd, step.from, spk.played, step.want)
+		}
+	}
+
+	if len(spk.keys) != 0 {
+		t.Errorf("radio skips pressed keys %v", spk.keys)
+	}
+}
+
+// Spotify seeks and pauses through the speaker; the volume is set in percent.
+func TestHomeTileSpotify(t *testing.T) {
+	t.Parallel()
+
+	var seeked time.Duration
+
+	spk := &fakeTileSpeaker{snap: tileSnapshot(sourceSpotify, false), presets: nil, played: 0, keys: nil, volume: 0}
+	bridge := tileBridge(spk, tileNowPlaying(sourceSpotify, "", "Song"), &seeked)
+	ctx := context.Background()
+
+	seek := []byte{0x08, byte(mediaremote.Seek), 0x12, 0x09, 0x49}
+	seek = binary.LittleEndian.AppendUint64(seek, 0x4059200000000000) // 100.5
+	bridge.handle(ctx, mrpRun("ID-1", mediaremote.TypeSendCommand, 6, seek))
+	bridge.handle(ctx, mrpRun("ID-2", mediaremote.TypeSendCommand, 6, mrpCommand(mediaremote.Pause)))
+	bridge.handle(ctx, mrpRun("ID-3", mediaremote.TypeSetVolume, 55, []byte{0x0d, 0, 0, 0x80, 0x3e})) // 0.25
+
+	if seeked != 100500*time.Millisecond {
+		t.Errorf("seeked to %v, want 1m40.5s", seeked)
+	}
+
+	if len(spk.keys) != 1 || spk.keys[0] != "PAUSE" {
+		t.Errorf("keys %v, want [PAUSE]", spk.keys)
+	}
+
+	if spk.volume != 25 {
+		t.Errorf("volume %d, want 25", spk.volume)
+	}
+
+	results := 0
+
+	for _, msg := range drainTile(t, bridge).msgs {
+		if msg.Type == mediaremote.TypeSendCommandResult {
+			results++
+		}
+	}
+
+	if results != 2 {
+		t.Errorf("%d command results, want 2", results)
+	}
+}
+
+// The tile is off for AirPlay, which shows its own now playing, and in standby.
+func TestHomeTileRelaySource(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		source  string
+		standby bool
+		want    bool
+	}{
+		{sourceTuneIn, false, true},
+		{sourceBluetooth, false, true},
+		{sourceAirPlay, false, false},
+		{sourceStandby, false, false},
+		{sourceTuneIn, true, false},
+	} {
+		snap := tileSnapshot(row.source, row.standby)
+		if got := relaySource(&snap); got != row.want {
+			t.Errorf("relaySource(%s, standby %v) = %v, want %v", row.source, row.standby, got, row.want)
+		}
+	}
+}
+
+// A playing position that moves on by itself is the same state; a jump is not.
+func TestHomeTileSameState(t *testing.T) {
+	t.Parallel()
+
+	prev := mediaremote.State{
+		Playing: true, Title: "x", Subtitle: "", Album: "", Station: "", Duration: 0, Elapsed: 10,
+		Art: nil, ArtMIME: "", ArtID: "", ArtWidth: 0, ArtHeight: 0, Volume: 0, CanSkip: false, CanSeek: false,
+	}
+	next := prev
+	next.Elapsed = 15
+
+	if !sameState(&prev, &next, 5) {
+		t.Error("five seconds on after five seconds is a new state")
+	}
+
+	if sameState(&prev, &next, 0) {
+		t.Error("a five second jump is the same state")
+	}
+
+	next.Elapsed, next.Title = 10, "y"
+	if sameState(&prev, &next, 0) {
+		t.Error("a new title is the same state")
+	}
+}

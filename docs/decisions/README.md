@@ -112,3 +112,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0136](0136-every-network-stock-joined-and-wpa3.md) | Every network security stock joined, on every model (no WPA3) | accepted |
 | [0137](0137-european-wifi-regulatory-domain.md) | The EU manufacturing code uses Germany’s Wi-Fi regulatory rules | accepted |
 | [0138](0138-one-source-switch.md) | One source switch in soundtapd owns the bus handoff and the selected source | accepted |
+| [0139](0139-home-tile-through-mediaremote-relay.md) | The Apple Home tile shows and steers the speaker's own sources through a MediaRemote relay | proposed |

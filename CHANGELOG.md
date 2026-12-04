@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Added
+
+- The Apple Home tile and Control Center show what the speaker plays from its own sources and control it. Radio shows the station as "Preset N · station" when it is a preset, with the cover; Spotify and DLNA show the track with its length and can seek. Play/pause works for every source, and next and previous step through the radio presets that hold a station. During AirPlay the iPhone shows its own now playing, as before. shairport-sync carries a small patch for this (ADR 0139).
+
 ### Changed
 
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.

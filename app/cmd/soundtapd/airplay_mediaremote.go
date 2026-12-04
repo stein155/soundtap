@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"hash/fnv"
+	"image"
+	_ "image/jpeg" // artwork sizes
+	_ "image/png"
+	"io"
+	"log/slog"
+	"math"
+	"net/http"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/mediaremote"
+	"github.com/stein155/soundtap/app/internal/nowplaying"
+	"github.com/stein155/soundtap/app/internal/safehttp"
+	"github.com/stein155/soundtap/app/internal/speaker"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/spotify"
+)
+
+// The Apple Home tile and Control Center show and steer what the speaker plays from its own
+// sources (radio presets, Spotify, Bluetooth, DLNA) through MediaRemote (ADR 0139).
+// shairport-sync carries the transport (os/package/soundtap-shairport-sync): it advertises
+// status flag 0x800 while mrpPipe says so, which makes iOS open a relay stream, passes what
+// iOS sends on to the metadata pipe ('copl', airplayMediaRemote) and posts what this bridge
+// writes to mrpPipe to every relay stream.
+
+const (
+	mrpPipe       = "/tmp/shairport-sync-mrp"
+	mrpPipeMode   = 0o644 // shairport-sync's user reads it
+	mrpRetry      = 2 * time.Second
+	mrpPoll       = 2 * time.Second // track and art changes do not fire Changed
+	mrpQueue      = 16
+	mrpArtMax     = 1 << 20
+	mrpArtTimeout = 5 * time.Second
+	mrpDrift      = 3.0 // seconds the position may drift before the state is sent again
+	mrpFrameHead  = 5   // kind byte and big-endian length
+	percent       = 100
+	// cfEpoch is 2001-01-01 UTC, the epoch of CFAbsoluteTime, in Unix seconds.
+	cfEpoch = 978307200
+)
+
+// Frame kinds on mrpPipe.
+const (
+	mrpFlag    = 'F' // one byte: 1 advertises the relay flag, 0 clears it
+	mrpMessage = 'M' // MediaRemote messages for every relay stream
+)
+
+//nolint:gochecknoglobals // set once at start-up; the metadata reader hands it what iOS sends
+var airplayMRP atomic.Pointer[mrpBridge]
+
+var errNoCommand = errors.New("not available for this source")
+
+// mrpSpeaker is what the bridge needs from the speaker.
+type mrpSpeaker interface {
+	Info(ctx context.Context) (*speaker.Info, error)
+	StatusSnapshot() speakerstate.StatusSnapshot
+	Changed() <-chan struct{}
+	Presets(ctx context.Context) ([]speaker.Preset, error)
+	PlayPreset(ctx context.Context, slot int) error
+	Key(ctx context.Context, key string) error
+	SetVolume(ctx context.Context, level int) error
+	Position() (source string, posMs, durMs int)
+}
+
+type seekFunc func(ctx context.Context, to time.Duration) error
+
+type mrpBridge struct {
+	spk  mrpSpeaker
+	now  func(ctx context.Context) (*speaker.NowPlaying, error) // enriched now playing
+	seek map[string]seekFunc
+	art  func(ctx context.Context, url string) []byte
+	log  *slog.Logger
+
+	relay atomic.Bool // the flag shairport should advertise
+	out   chan []byte // frames for mrpPipe
+
+	mu      sync.Mutex         // one state build at a time
+	last    *mediaremote.State // nil until a state went out
+	lastAt  time.Time
+	artURL  string
+	artData []byte
+}
+
+func newMRPBridge(
+	spk *speakerstate.Speaker, enr *nowplaying.Enricher, spot *spotify.Client, seekUPnP seekFunc, log *slog.Logger,
+) *mrpBridge {
+	client := &http.Client{Transport: safehttp.SafeTransport(), Timeout: mrpArtTimeout}
+	seekSpotify := func(ctx context.Context, to time.Duration) error {
+		return spot.Seek(ctx, int(to.Milliseconds()))
+	}
+
+	return newBridge(spk, enr.NowPlaying, map[string]seekFunc{sourceSpotify: seekSpotify, sourceUPnP: seekUPnP},
+		func(ctx context.Context, url string) []byte { return fetchArt(ctx, client, url) }, log)
+}
+
+func newBridge(
+	spk mrpSpeaker, now func(ctx context.Context) (*speaker.NowPlaying, error), seek map[string]seekFunc,
+	art func(ctx context.Context, url string) []byte, log *slog.Logger,
+) *mrpBridge {
+	return &mrpBridge{
+		spk: spk, now: now, seek: seek, art: art, log: log,
+		relay: atomic.Bool{}, out: make(chan []byte, mrpQueue),
+		mu: sync.Mutex{}, last: nil, lastAt: time.Time{}, artURL: "", artData: nil,
+	}
+}
+
+// Run keeps the relay flag and the tile's state current until ctx ends.
+func (b *mrpBridge) Run(ctx context.Context) {
+	go b.writePipe(ctx)
+
+	tick := time.NewTicker(mrpPoll)
+	defer tick.Stop()
+
+	for ctx.Err() == nil {
+		changed := b.spk.Changed()
+		b.refresh(ctx, false)
+
+		select {
+		case <-ctx.Done():
+		case <-changed:
+		case <-tick.C:
+		}
+	}
+}
+
+// relaySource reports whether the tile should show what plays: the speaker is on and plays
+// one of its own sources. An AirPlay sender shows its own now playing.
+func relaySource(snap *speakerstate.StatusSnapshot) bool {
+	switch snap.Source {
+	case "", sourceAirPlay, sourceStandby, "INVALID_SOURCE":
+		return false
+	default:
+		return !snap.Standby
+	}
+}
+
+// refresh sends the relay flag when it changes and the state when it differs from what was
+// last sent, or always when iOS asked for it.
+//
+//nolint:revive // flag-parameter: asked is whether iOS waits on this state
+func (b *mrpBridge) refresh(ctx context.Context, asked bool) {
+	snap := b.spk.StatusSnapshot()
+
+	relayOn := relaySource(&snap)
+	if b.relay.Swap(relayOn) != relayOn {
+		b.log.Info("home tile", "relay", relayOn)
+		b.queue(mrpFlag, []byte{flagByte(relayOn)})
+	}
+
+	if !relayOn {
+		return
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	state, err := b.state(ctx)
+	if err != nil {
+		return
+	}
+
+	if !asked && b.last != nil && sameState(b.last, &state, time.Since(b.lastAt).Seconds()) {
+		return
+	}
+
+	b.last, b.lastAt = &state, time.Now()
+	b.queue(mrpMessage, mediaremote.States("", b.device(ctx), &state, cfNow()))
+}
+
+//nolint:revive // flag-parameter: the flag is the wire byte
+func flagByte(relayOn bool) byte {
+	if relayOn {
+		return 1
+	}
+
+	return 0
+}
+
+// sameState compares two states, allowing the position to have moved on by itself.
+func sameState(prev, next *mediaremote.State, since float64) bool {
+	want := prev.Elapsed
+	if prev.Playing {
+		want += since
+	}
+
+	if math.Abs(next.Elapsed-want) > mrpDrift {
+		return false
+	}
+
+	left, right := *prev, *next
+	left.Elapsed, right.Elapsed = 0, 0
+	left.Art, right.Art = nil, nil // ArtID stands for the bytes
+
+	return fmt.Sprint(left) == fmt.Sprint(right)
+}
+
+func cfNow() float64 { return float64(time.Now().UnixNano())/float64(time.Second) - cfEpoch }
+
+func (b *mrpBridge) device(ctx context.Context) mediaremote.Device {
+	info, err := b.spk.Info(ctx)
+	if err != nil {
+		return mediaremote.Device{ID: "soundtap", Name: "SoundTap", Model: "SoundTap", Build: ""}
+	}
+
+	return mediaremote.Device{ID: info.DeviceID, Name: info.Name, Model: info.Type, Build: info.Software}
+}
+
+// state builds what the tile shows; b.mu held.
+func (b *mrpBridge) state(ctx context.Context) (mediaremote.State, error) {
+	var state mediaremote.State
+
+	playing, err := b.now(ctx)
+	if err != nil {
+		return state, fmt.Errorf("now playing: %w", err)
+	}
+
+	snap := b.spk.StatusSnapshot()
+	state.Playing = playing.PlayStatus == playPlaying || playing.PlayStatus == playBuffering
+	state.Volume = float32(snap.Output()) / percent
+	state.Title, state.Subtitle, state.Album = playing.Track, playing.Artist, playing.Album
+	state.CanSkip = playing.CanSkip
+
+	if playing.Source == sourceTuneIn {
+		presets, _ := b.spk.Presets(ctx)
+		state.Station, state.Subtitle = playing.Station, playing.Station
+
+		if slot := presetSlot(presets, playing); slot > 0 {
+			state.Subtitle = fmt.Sprintf("Preset %d · %s", slot, playing.Station)
+		}
+
+		if playing.Artist != "" && playing.Track != "" {
+			state.Title = playing.Artist + " – " + playing.Track
+		}
+
+		state.CanSkip = len(playablePresets(presets)) > 1
+	}
+
+	if state.Title == "" {
+		state.Title = cmpOr(playing.Station, playing.Source)
+	}
+
+	if state.Subtitle == state.Title {
+		state.Subtitle = ""
+	}
+
+	if source, pos, dur := b.spk.Position(); source == playing.Source && dur > 0 {
+		state.Duration, state.Elapsed = msToSeconds(dur), msToSeconds(pos)
+		state.CanSeek = b.seek[playing.Source] != nil
+	}
+
+	b.setArt(ctx, &state, playing.Art)
+
+	return state, nil
+}
+
+func msToSeconds(ms int) float64 { return float64(ms) / float64(time.Second/time.Millisecond) }
+
+func cmpOr(first, second string) string {
+	if first != "" {
+		return first
+	}
+
+	return second
+}
+
+// setArt fills the artwork from url, fetching it once per url; b.mu held.
+func (b *mrpBridge) setArt(ctx context.Context, state *mediaremote.State, url string) {
+	if url != b.artURL {
+		b.artURL, b.artData = url, nil
+		if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") {
+			b.artData = b.art(ctx, url)
+		}
+	}
+
+	if len(b.artData) == 0 {
+		return
+	}
+
+	sum := fnv.New64a()
+	_, _ = sum.Write([]byte(url))
+	state.Art, state.ArtMIME = b.artData, http.DetectContentType(b.artData)
+	state.ArtID = strconv.FormatUint(sum.Sum64(), 16)
+
+	size, _, err := image.DecodeConfig(bytes.NewReader(b.artData))
+	if err == nil {
+		state.ArtWidth, state.ArtHeight = size.Width, size.Height
+	}
+}
+
+// fetchArt downloads a cover or logo, JPEG or PNG and at most mrpArtMax bytes.
+func fetchArt(ctx context.Context, client *http.Client, url string) []byte {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
+	if err != nil {
+		return nil
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(io.LimitReader(resp.Body, mrpArtMax+1))
+	if err != nil || resp.StatusCode != http.StatusOK || len(data) > mrpArtMax {
+		return nil
+	}
+
+	if kind := http.DetectContentType(data); kind != "image/jpeg" && kind != "image/png" {
+		return nil
+	}
+
+	return data
+}
+
+// presetSlot is the preset slot that holds what plays, 0 when none does.
+func presetSlot(presets []speaker.Preset, playing *speaker.NowPlaying) int {
+	for _, p := range presets {
+		if (playing.Location != "" && p.Location == playing.Location) ||
+			(playing.StationID != "" && p.StationID == playing.StationID) {
+			return p.Slot
+		}
+	}
+
+	return 0
+}
+
+// playablePresets are the slots that hold a station, in order.
+func playablePresets(presets []speaker.Preset) []int {
+	slots := make([]int, 0, len(presets))
+
+	for _, p := range presets {
+		if p.Location != "" || p.StationID != "" {
+			slots = append(slots, p.Slot)
+		}
+	}
+
+	slices.Sort(slots)
+
+	return slots
+}
+
+// stepPreset is the slot after (dir 1) or before (dir -1) cur, wrapping round; the first
+// one when cur is not a preset.
+func stepPreset(slots []int, cur, dir int) int {
+	if len(slots) == 0 {
+		return 0
+	}
+
+	i := slices.Index(slots, cur)
+	if i < 0 {
+		return slots[0]
+	}
+
+	return slots[(i+dir+len(slots))%len(slots)]
+}
+
+// airplayMediaRemote takes a /command body from the metadata pipe and, when it carries
+// MediaRemote messages, hands them to the bridge. It reports whether it did.
+func airplayMediaRemote(ctx context.Context, body string) bool {
+	bridge := airplayMRP.Load()
+	if bridge == nil {
+		return false
+	}
+
+	top, ok := parseBplist([]byte(body))
+	cmd, _ := top.(map[string]any)
+	params, _ := cmd["params"].(map[string]any)
+
+	data, isData := params["data"].([]byte)
+	if !ok || !isData {
+		return false
+	}
+
+	bridge.handle(ctx, bytes.Clone(data))
+
+	return true
+}
+
+// handle answers what iOS sent.
+func (b *mrpBridge) handle(ctx context.Context, data []byte) {
+	msgs, err := mediaremote.Decode(data)
+	if err != nil {
+		b.log.Debug("home tile: bad message", "err", err)
+	}
+
+	for _, msg := range msgs {
+		b.log.Debug("home tile", "type", msg.Type, "command", msg.Command)
+
+		switch msg.Type {
+		case mediaremote.TypeDeviceInfo:
+			b.queue(mrpMessage, mediaremote.DeviceInfo(msg.ID, b.device(ctx)))
+			b.refresh(ctx, true)
+		case mediaremote.TypeGetState, mediaremote.TypePlaybackQueueReq:
+			b.refresh(ctx, true)
+		case mediaremote.TypeClientUpdates:
+			b.refresh(ctx, true)
+			b.queue(mrpMessage, mediaremote.Ack(msg.ID))
+		case mediaremote.TypeSendCommand:
+			b.runCommand(ctx, msg)
+		case mediaremote.TypeSetVolume:
+			_ = b.spk.SetVolume(ctx, int(math.Round(float64(msg.Volume)*percent)))
+			b.queue(mrpMessage, mediaremote.Ack(msg.ID))
+		case mediaremote.TypeGetVolume:
+			volume := float32(b.spk.StatusSnapshot().Output()) / percent
+			b.queue(mrpMessage, mediaremote.VolumeResult(msg.ID, volume))
+		case mediaremote.TypeSetConnectionState:
+		default:
+			if msg.ID != "" {
+				b.queue(mrpMessage, mediaremote.Ack(msg.ID))
+			}
+		}
+	}
+}
+
+func (b *mrpBridge) runCommand(ctx context.Context, msg mediaremote.Message) {
+	err := b.command(ctx, msg)
+	if err != nil {
+		b.log.Info("home tile command failed", "command", msg.Command.String(), "err", err)
+	} else {
+		b.log.Info("home tile command", "command", msg.Command.String())
+	}
+
+	b.queue(mrpMessage, mediaremote.CommandResult(msg.ID, err == nil))
+	b.refresh(ctx, true)
+}
+
+// command runs a transport command the way the speaker's own keys do. Radio skips through
+// the presets.
+func (b *mrpBridge) command(ctx context.Context, msg mediaremote.Message) error {
+	keys := map[mediaremote.Command]string{
+		mediaremote.Play: "PLAY", mediaremote.Pause: "PAUSE", mediaremote.Toggle: "PLAY_PAUSE",
+		mediaremote.Stop: "STOP", mediaremote.Next: "NEXT_TRACK", mediaremote.Previous: "PREV_TRACK",
+	}
+
+	source := b.spk.StatusSnapshot().Source
+
+	if source == sourceTuneIn && (msg.Command == mediaremote.Next || msg.Command == mediaremote.Previous) {
+		return b.stepRadio(ctx, msg.Command)
+	}
+
+	if msg.Command == mediaremote.Seek {
+		seek := b.seek[source]
+		if seek == nil {
+			return errNoCommand
+		}
+
+		return seek(ctx, time.Duration(msg.Position*float64(time.Second)))
+	}
+
+	key, ok := keys[msg.Command]
+	if !ok {
+		return errNoCommand
+	}
+
+	return b.spk.Key(ctx, key) //nolint:wrapcheck // logged as is
+}
+
+func (b *mrpBridge) stepRadio(ctx context.Context, cmd mediaremote.Command) error {
+	presets, err := b.spk.Presets(ctx)
+	if err != nil {
+		return fmt.Errorf("presets: %w", err)
+	}
+
+	playing, err := b.now(ctx)
+	if err != nil {
+		return fmt.Errorf("now playing: %w", err)
+	}
+
+	dir := 1
+	if cmd == mediaremote.Previous {
+		dir = -1
+	}
+
+	slot := stepPreset(playablePresets(presets), presetSlot(presets, playing), dir)
+	if slot == 0 {
+		return errNoCommand
+	}
+
+	return b.spk.PlayPreset(ctx, slot) //nolint:wrapcheck // logged as is
+}
+
+// queue hands a frame to the pipe writer; it drops it when shairport-sync is not reading.
+func (b *mrpBridge) queue(kind byte, payload []byte) {
+	frame := make([]byte, 0, mrpFrameHead+len(payload))
+	frame = append(frame, kind)
+	frame = binary.BigEndian.AppendUint32(frame, uint32(len(payload))) //nolint:gosec // bounded by the art cap
+	frame = append(frame, payload...)
+
+	select {
+	case b.out <- frame:
+	default:
+		b.log.Debug("home tile: frame dropped")
+	}
+}
+
+// writePipe keeps mrpPipe open for shairport-sync and writes the frames. On each (re)open it
+// sends the relay flag first, as a restarted shairport-sync starts without it.
+func (b *mrpBridge) writePipe(ctx context.Context) {
+	for ctx.Err() == nil {
+		pipe, err := openMRPPipe()
+		if err != nil {
+			if !sleepCtx(ctx, mrpRetry) {
+				return
+			}
+
+			continue
+		}
+
+		b.drain(ctx, pipe)
+		_ = pipe.Close()
+	}
+}
+
+func (b *mrpBridge) drain(ctx context.Context, pipe *os.File) {
+	_, err := pipe.Write([]byte{mrpFlag, 0, 0, 0, 1, flagByte(b.relay.Load())})
+	if err != nil {
+		return
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case frame := <-b.out:
+			_, err := pipe.Write(frame)
+			if err != nil {
+				return // shairport-sync went away; reopen
+			}
+		}
+	}
+}
+
+// openMRPPipe creates the FIFO when missing and opens its write end once a reader has it.
+func openMRPPipe() (*os.File, error) {
+	err := syscall.Mkfifo(mrpPipe, mrpPipeMode)
+	if err != nil && !errors.Is(err, os.ErrExist) {
+		return nil, fmt.Errorf("mkfifo: %w", err)
+	}
+
+	_ = os.Chmod(mrpPipe, mrpPipeMode) // umask
+
+	// Non-blocking, the open fails at once (ENXIO) while nobody reads; then blocking writes
+	// so a frame larger than PIPE_BUF goes out whole.
+	pipeFD, err := syscall.Open(mrpPipe, syscall.O_WRONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, fmt.Errorf("open: %w", err)
+	}
+
+	err = syscall.SetNonblock(pipeFD, false)
+	if err != nil {
+		_ = syscall.Close(pipeFD)
+
+		return nil, fmt.Errorf("blocking: %w", err)
+	}
+
+	return os.NewFile(uintptr(pipeFD), mrpPipe), nil
+}

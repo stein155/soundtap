@@ -300,9 +300,11 @@ still causes a short delay before a change is heard, especially in multiroom.
 ### Does AirPlay work? And Apple Home?
 
 **AirPlay 2** is built in on every supported model, for iPhone, iPad and Mac, and you can add
-the speaker to the **Home** app as an AirPlay speaker. It is not a HomeKit accessory, and the
-Home tile shows "Controls unavailable": no artwork or title, and its play/pause, skip and
-volume controls stay greyed
+the speaker to the **Home** app as an AirPlay speaker. It is not a HomeKit accessory. While
+the speaker plays its own sources (radio, Spotify, Bluetooth, DLNA, AUX), the Home tile shows
+what plays and its play/pause and skip buttons work, with skip stepping through the radio
+presets ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)). During AirPlay
+playback the tile's controls stay greyed
 ([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)). While you play over
 AirPlay, the volume slider in the AirPlay picker or Control Center and the phone's volume keys
 do set the speaker's volume, and Control Center shows what is playing and controls it. On the SoundTouch 20

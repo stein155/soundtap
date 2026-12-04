@@ -177,6 +177,12 @@ linters:
         text: G115
       - path: internal/dbus/wire\.go
         linters: [cyclop, funlen, gocognit]
+      # The MediaRemote codec writes Apple's protobuf field numbers and enum values, each
+      # commented where it is written, and converts between Go integers and wire varints.
+      - path: internal/mediaremote/
+        linters: [mnd, funlen]
+      - path: internal/mediaremote/
+        text: G115
       # The word tables hold every language's translations, in every script.
       - path: internal/panel/words\.go
         linters: [gosmopolitan]

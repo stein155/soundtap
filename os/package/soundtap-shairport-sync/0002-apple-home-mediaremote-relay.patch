@@ -1,0 +1,221 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: relay MediaRemote for the Home tile
+
+Opt-in general setting home_mrp_relay, off by default. With it on:
+
+- a SETUP for a type-130 stream without a seed (the remote-control-only
+  connection iOS opens to a receiver with status flag 11) marks the
+  stream as a MediaRemote relay stream;
+- a thread reads /tmp/shairport-sync-mrp, created and written by
+  soundtapd, in frames of a kind byte, a big-endian 32-bit length and the
+  payload. 'M' frames are posted as POST /command on the event channel of
+  every relay stream, tagged with its X-Apple-StreamID (iOS ignores
+  untagged ones). 'F' frames carry one byte: whether the speaker plays one
+  of its own sources, which sets status flag 11 (DeviceSupportsRelay) so
+  the Home tile keeps its controls while nothing streams;
+- what iOS sends on the relay stream still reaches soundtapd through the
+  metadata pipe (ssnc/copl), as upstream.
+
+Upstream: SoundTap-specific
+
+diff --git a/bonjour_strings.c b/bonjour_strings.c
+index 1413499..2a3689f 100644
+--- a/bonjour_strings.c
++++ b/bonjour_strings.c
+@@ -80,9 +80,11 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
+   // the secondary_txt_records are for the _airplay._tcp items.
+ 
+ #ifdef CONFIG_AIRPLAY_2
+-  // DeviceSupportsRelay follows ReceiverSessionIsActive, as on an AirPort Express in a home.
+-  if (config.home_relay_flag) {
+-    if (config.airplay_statusflags & (1 << 17))
++  // DeviceSupportsRelay follows ReceiverSessionIsActive, as on an AirPort Express in a home,
++  // and, with home_mrp_relay, whether the speaker plays one of its own sources.
++  if (config.home_relay_flag || config.home_mrp_relay) {
++    if ((config.home_relay_flag && (config.airplay_statusflags & (1 << 17))) ||
++        (config.home_mrp_relay && config.home_mrp_local))
+       config.airplay_statusflags |= (1 << 11);
+     else
+       config.airplay_statusflags &= ~(uint32_t)(1 << 11);
+diff --git a/common.h b/common.h
+index d4a624e..000683d 100644
+--- a/common.h
++++ b/common.h
+@@ -402,6 +402,8 @@ typedef struct {
+   int enable_HK_Access_Control;             // true if the device is part of an Apple Home
+   char *home_state_file; // where the Apple Home state and pairings persist; NULL: memory only
+   int home_relay_flag;   // advertise status flag 11 (DeviceSupportsRelay) while a session is active
++  int home_mrp_relay;    // relay MediaRemote between iOS and /tmp/shairport-sync-mrp (rtsp.c)
++  int home_mrp_local;    // the FIFO says the speaker plays its own source: flag 11 on
+   uint64_t home_features; // replaces the computed feature bits when not 0
+   char *home_manufacturer; // TXT and GET /info "manufacturer"; NULL: none
+   int home_vv2;            // vv=2 and airplay-esp32's protocol keys in TXT and GET /info
+diff --git a/player.h b/player.h
+index e36cc8e..44c2ecd 100644
+--- a/player.h
++++ b/player.h
+@@ -444,6 +444,7 @@ typedef struct {
+   pthread_t rtp_buffered_audio_thread;
+   pthread_mutex_t event_sender_mutex;
+   int event_channel_fd; // zero if closed, controlled by event_sender_mutex
++  int mrp_relay_stream; // a type-130 relay stream (no seed) is set up on this connection
+ 
+   int ap2_event_receiver_exited;
+ 
+diff --git a/rtsp.c b/rtsp.c
+index 2b69f08..c8f4285 100644
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -2368,6 +2368,8 @@ void handle_teardown_2(rtsp_conn_info *conn, __attribute__((unused)) rtsp_messag
+   if (messagePlist != NULL) {
+     plist_t streams = plist_dict_get_item(messagePlist, "streams");
+     if (streams != NULL) {
++      if (conn->airplay_stream_category == remote_control_stream)
++        conn->mrp_relay_stream = 0;
+       // just drop the player, leave the connection open
+       if (conn->player_thread) {
+         debug(4,
+@@ -3067,6 +3069,8 @@ void handle_setup_2(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp)
+       plist_dict_set_item(coreResponseDict, "type", plist_new_uint(130));
+       if (seed_item != NULL)
+         plist_dict_set_item(coreResponseDict, "dataPort", plist_new_uint(conn->local_data_port));
++      else if (config.home_mrp_relay)
++        conn->mrp_relay_stream = 1; // MediaRemote relay: see mrp_post_all
+ 
+       plist_t coreResponseArray = plist_new_array();
+       plist_array_append_item(coreResponseArray, coreResponseDict);
+@@ -4415,6 +4419,108 @@ void rtsp_listen_loop_cleanup_handler(__attribute__((unused)) void *arg) {
+   pthread_setcancelstate(oldState, NULL);
+ }
+ 
++#ifdef CONFIG_AIRPLAY_2
++// MediaRemote relay. A process on the host (soundtapd) writes frames to MRP_PIPE, a FIFO it
++// creates: a kind byte, a big-endian 32-bit length and the payload.
++//   'F' with one byte sets (1) or clears (0) status flag bit 11 (DeviceSupportsRelay). iOS then
++//       opens a remote-control-only connection with a type-130 relay stream to see what plays.
++//   'M' carries MediaRemote protobuf messages, each prefixed with its varint length. They go to
++//       every relay stream as POST /command {params: {data}} on its event channel, tagged with
++//       X-Apple-StreamID as iOS tags its own; iOS ignores untagged ones.
++// The messages iOS sends on a relay stream (POST /command) reach the same process unchanged
++// through the metadata pipe ('ssnc' 'copl'). Without the FIFO nothing changes.
++#define MRP_PIPE "/tmp/shairport-sync-mrp"
++
++static int mrp_read_full(int fd, uint8_t *buf, size_t n) {
++  while (n > 0) {
++    ssize_t r = read(fd, buf, n);
++    if ((r < 0) && (errno == EINTR))
++      continue;
++    if (r <= 0)
++      return -1;
++    buf += r;
++    n -= (size_t)r;
++  }
++  return 0;
++}
++
++static void mrp_post_all(const uint8_t *data, uint32_t len) {
++  plist_t params = plist_new_dict();
++  plist_dict_set_item(params, "data", plist_new_data((const char *)data, len));
++  plist_t command = plist_new_dict();
++  plist_dict_set_item(command, "params", params);
++  char *bin = NULL;
++  uint32_t bin_len = 0;
++  plist_to_bin(command, &bin, &bin_len);
++  plist_free(command);
++  if (bin == NULL)
++    return;
++  size_t size = bin_len + 256;
++  char *msg = malloc(size);
++  if (msg != NULL) {
++    int h = snprintf(msg, size,
++                     "POST /command RTSP/1.0\r\nX-Apple-StreamID: 1\r\nContent-Length: %u\r\n"
++                     "Content-Type: application/x-apple-binary-plist\r\n\r\n",
++                     bin_len);
++    memcpy(msg + h, bin, bin_len);
++    // The send waits for the client's reply, so bound that wait: a silent client must not
++    // hold conns_lock.
++    struct timeval tv = {2, 0};
++    pthread_mutex_lock(&conns_lock);
++    for (int i = 0; i < nconns; i++) {
++      rtsp_conn_info *c = conns[i];
++      if ((c != NULL) && (c->running != 0) && (c->mrp_relay_stream != 0) &&
++          (c->event_channel_fd > 0)) {
++        setsockopt(c->event_channel_fd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tv, sizeof(tv));
++        if (ap2_event_port_send_message(c, msg, h + bin_len) < 0)
++          debug(1, "Connection %d: MediaRemote post failed.", c->connection_number);
++      }
++    }
++    pthread_mutex_unlock(&conns_lock);
++    free(msg);
++  }
++  free(bin);
++}
++
++static void *mrp_pipe_thread(__attribute__((unused)) void *arg) {
++  while (1) {
++    int fd = open(MRP_PIPE, O_RDONLY); // blocks until the writer opens it
++    if (fd < 0) {
++      sleep(5);
++      continue;
++    }
++    uint8_t hdr[5];
++    while (mrp_read_full(fd, hdr, sizeof(hdr)) == 0) {
++      uint32_t len = ((uint32_t)hdr[1] << 24) | ((uint32_t)hdr[2] << 16) |
++                     ((uint32_t)hdr[3] << 8) | (uint32_t)hdr[4];
++      if (len > (1 << 20))
++        break;
++      uint8_t *p = malloc(len + 1);
++      if ((p == NULL) || (mrp_read_full(fd, p, len) != 0)) {
++        free(p);
++        break;
++      }
++      if ((hdr[0] == 'F') && (len == 1)) {
++        int local = p[0] != 0;
++        if (local != config.home_mrp_local) {
++          pthread_rwlock_wrlock(&principal_conn_lock);
++          config.home_mrp_local = local; // build_bonjour_strings sets flag 11 from it
++          build_bonjour_strings(principal_conn);
++          mdns_update(txt_records, secondary_txt_records);
++          pthread_rwlock_unlock(&principal_conn_lock);
++          debug(1, "MediaRemote relay flag %s.", p[0] != 0 ? "on" : "off");
++        }
++      } else if (hdr[0] == 'M') {
++        mrp_post_all(p, len);
++      }
++      free(p);
++    }
++    close(fd);
++  }
++  return NULL;
++}
++#endif
++
+ void *rtsp_listen_loop(__attribute((unused)) void *arg) {
+   //  #include <syscall.h>
+   //  debug(1, "rtsp_listen_loop PID %d", syscall(SYS_gettid));
+@@ -4428,6 +4534,13 @@ void *rtsp_listen_loop(__attribute((unused)) void *arg) {
+ 
+   principal_conn = NULL; // the data structure representing the connection that has the player.
+ 
++#ifdef CONFIG_AIRPLAY_2
++  pthread_t mrp_thread;
++  if (config.home_mrp_relay &&
++      (named_pthread_create(&mrp_thread, NULL, &mrp_pipe_thread, NULL, "mrp_pipe") == 0))
++    pthread_detach(mrp_thread);
++#endif
++
+   memset(&hints, 0, sizeof(hints));
+   hints.ai_family = AF_UNSPEC;
+   hints.ai_socktype = SOCK_STREAM;
+diff --git a/shairport.c b/shairport.c
+index f7a399c..3c09187 100644
+--- a/shairport.c
++++ b/shairport.c
+@@ -727,6 +727,7 @@ int parse_options(int argc, char **argv) {
+       if (config_lookup_non_empty_string(config.cfg, "general.home_state_file", &str))
+         config.home_state_file = strdup(str);
+       config_set_lookup_bool(config.cfg, "general.home_relay_flag", &config.home_relay_flag);
++      config_set_lookup_bool(config.cfg, "general.home_mrp_relay", &config.home_mrp_relay);
+       if (config_lookup_non_empty_string(config.cfg, "general.home_features", &str))
+         config.home_features = strtoull(str, NULL, 0);
+       if (config_lookup_non_empty_string(config.cfg, "general.home_manufacturer", &str))
