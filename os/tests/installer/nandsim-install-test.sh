@@ -585,6 +585,7 @@ export DEBIAN_FRONTEND=noninteractive
 # (2026-11-25: three gates sat 25 minutes on one fetch from the snapshot archive).
 cat >/etc/apt/apt.conf.d/80soundtap-retries <<'APTCONF'
 Acquire::Retries "5";
+Acquire::Retries::Delay "true";
 Acquire::http::Timeout "60";
 Acquire::https::Timeout "60";
 APTCONF
@@ -601,13 +602,35 @@ Suites: noble noble-updates
 Components: main universe
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 EOF
+# Test-only container, nothing from it ships: if the snapshot stays down after the retries,
+# take the same packages from the live archive rather than fail the gate.
+live_archive() {
+  echo "WARNING: snapshot.ubuntu.com failed after retries; using archive.ubuntu.com" >&2
+  rm -rf /var/lib/apt/lists/*
+  cat >/etc/apt/sources.list.d/snapshot.sources <<EOF
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu/
+Suites: noble noble-updates
+Components: main universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu/
+Suites: noble-security
+Components: main universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+}
 rm -rf /var/lib/apt/lists/*
-apt-get -qq update >/dev/null
-if [ "$GUEST_ARCH" = amd64 ]; then QEMU=qemu-system-x86; else QEMU=qemu-system-arm; fi
-apt-get -qq install -y --no-install-recommends linux-image-generic busybox-static mtd-utils \
-  libubootenv-tool cpio zstd kmod "$QEMU" >/dev/null
-KVER=$(ls /lib/modules | head -1)
-apt-get -qq install -y --no-install-recommends "linux-modules-extra-$KVER" >/dev/null
+fetch() {
+  apt-get -qq update >/dev/null &&
+  { if [ "$GUEST_ARCH" = amd64 ]; then QEMU=qemu-system-x86; else QEMU=qemu-system-arm; fi; } &&
+  apt-get -qq install -y --no-install-recommends linux-image-generic busybox-static mtd-utils \
+    libubootenv-tool cpio zstd kmod "$QEMU" >/dev/null &&
+  KVER=$(ls /lib/modules | head -1) &&
+  apt-get -qq install -y --no-install-recommends "linux-modules-extra-$KVER" >/dev/null
+}
+fetch || { live_archive; fetch; }
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 SETUP
