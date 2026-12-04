@@ -103,8 +103,9 @@ Alternatives that lost:
   - Volume: with the tile greyed, Home never sets the speaker's volume. The AirPlay picker,
     Control Center and the phone's volume keys do while an Apple device streams (`pvol` on the
     metadata pipe sets soundtapd's own volume), as do the speaker's keys, remote and app.
-  - Spotify Connect, Bluetooth, AUX and presets never reach the AirPlay tile: it shows what the
-    AirPlay sender plays.
+  - Spotify Connect, Bluetooth, AUX and presets reach the tile through a MediaRemote relay
+    (`home_mrp_relay`, [ADR 0139](0139-home-tile-through-mediaremote-relay.md)); during AirPlay
+    it shows what the sender plays.
 - Services that reach speakers only through Cast (YouTube Music on Android) stay out unless they
   ship an open protocol. Music Assistant is the route for Deezer, Tidal, Qobuz, YouTube Music
   and Apple Music libraries.

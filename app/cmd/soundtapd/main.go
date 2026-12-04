@@ -293,10 +293,10 @@ func runDaemon(opt options, serial string, log *slog.Logger) {
 	startPprof(ctx, log)
 
 	pump := startAudioSide(ctx, opt, &audioWiring{
-		sp: speakerState, web: webSrv, spot: spot, set: set, st: presets, lookups: stockLookups, tc: tuneinClient,
-		disp: disp, mux: mux, home: opt.home, port: port, identity: identity, nameUpdates: nameUpdates,
-		receiverUpdates: receiverUpdates,
-		shutdown:        life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, log: log,
+		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
+		tc: tuneinClient, disp: disp, mux: mux, home: opt.home, port: port, identity: identity,
+		nameUpdates: nameUpdates, receiverUpdates: receiverUpdates,
+		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, log: log,
 		chime: nil, eventChime: nil, // wireChimes sets them
 	})
 	serveUntilDone(ctx, &serveTarget{opt: opt, mux: mux, webSrv: webSrv, port: port, pump: pump, gate: gate}, log)

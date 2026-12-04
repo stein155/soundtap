@@ -233,8 +233,10 @@ func airplaySessionItem(
 
 		airplayArt.Clear()
 		speaker.SetArt(sourceAirPlay, "") // /api/now must not name the cover just removed
-	case "copl": // AirPlay 2: the sender's now-playing info (airplay_plist.go)
-		airplayNowPlaying(ctx, speaker, itemPayload(item), bundle, log)
+	case "copl": // AirPlay 2: the sender's now-playing info (airplay_plist.go), or the Home tile's MediaRemote
+		if !airplayMediaRemote(ctx, itemPayload(item)) {
+			airplayNowPlaying(ctx, speaker, itemPayload(item), bundle, log)
+		}
 	case "mdst": // metadata bundle start — reset
 		bundle.title, bundle.artist, bundle.album = "", "", ""
 	case "mden": // metadata bundle end — publish

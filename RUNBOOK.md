@@ -68,10 +68,16 @@ flow, and there is no setup code to scan.
 Once added, play to it from Control Center or the AirPlay button in any app
 ([FAQ](docs/owners/faq.md#does-airplay-work-and-apple-home)).
 
-Two things do not work yet (a proof of concept is testing them): the Home tile's transport
-and volume controls ("Controls unavailable"), and accurate playback status there
-([ADR 0003](docs/decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)). Volume from
-the AirPlay picker, Control Center and the phone's keys does reach the speaker.
+When the speaker plays radio, Spotify, Bluetooth, DLNA or AUX, the Home tile and Control
+Center show what plays (a radio preset as "Preset N · station") with play/pause,
+next/previous (radio: the next or previous preset) and seek where the source allows it
+([ADR 0139](docs/decisions/0139-home-tile-through-mediaremote-relay.md)). If the tile stays on
+"Connecting", check that shairport-sync runs and that soundtapd logs `home tile relay=true`;
+if it shows no controls, remove the speaker from Home and add it again.
+
+During AirPlay playback the tile's transport controls and playback status do not work yet (a
+proof of concept is testing them; [ADR 0003](docs/decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)).
+Volume from the AirPlay picker, Control Center and the phone's keys does reach the speaker.
 A secondary device in the home occasionally showing "No Response" has the same cause.
 
 ## Snapcast clients

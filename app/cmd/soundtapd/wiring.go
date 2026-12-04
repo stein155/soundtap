@@ -305,6 +305,7 @@ type audioWiring struct {
 	sp          *speakerstate.Speaker
 	web         *web.Server
 	spot        *spotify.Client
+	enr         *nowplaying.Enricher
 	set         *settings.Store
 	st          *store.Store
 	lookups     io.Closer // stock's Radio Browser preset lookups, closed by a factory reset
@@ -531,20 +532,27 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 			func() settings.Integrations { return set.Get().Integrations },
 			func() int { return speaker.StatusSnapshot().Volume }, log.With("comp", "proc"))
 	})
-	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, log.With("comp", "airplay-meta")) })
 
 	reg := upnp.NewRegistry()
 	renderer := startUPnP(ctx, speaker, wiring.mux, webSrv.Guard, wiring.identity, wiring.port,
 		log.With("comp", "upnp"))
-	webSrv.AttachUPnP(web.UPnPHooks{
-		Seek: func(ctx context.Context, target time.Duration) error {
-			handled, err := speaker.SeekLocalUPnP(ctx, target)
-			if handled {
-				return err //nolint:wrapcheck // the web handler reports the seek error
-			}
+	seekUPnP := func(ctx context.Context, target time.Duration) error {
+		handled, err := speaker.SeekLocalUPnP(ctx, target)
+		if handled {
+			return err //nolint:wrapcheck // the caller reports the seek error
+		}
 
-			return renderer.SeekTo(ctx, target)
-		},
+		return renderer.SeekTo(ctx, target)
+	}
+
+	// The Home tile's bridge first: the metadata reader hands it what iOS sends.
+	tile := newMRPBridge(speaker, wiring.enr, wiring.spot, seekUPnP, log.With("comp", "home-tile"))
+	airplayMRP.Store(tile)
+	goSafe("homeTile", func() { tile.Run(ctx) })
+	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, log.With("comp", "airplay-meta")) })
+
+	webSrv.AttachUPnP(web.UPnPHooks{
+		Seek:     seekUPnP,
 		Registry: reg,
 		Queue:    upnpFolder,
 	})

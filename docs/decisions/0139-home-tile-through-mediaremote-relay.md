@@ -1,0 +1,77 @@
+# 0139. The Apple Home tile shows and steers the speaker's own sources through a MediaRemote relay
+
+Status: proposed — 2026-12-04
+
+## Context
+
+[ADR 0003](0003-apple-home-via-airplay-no-cast-no-sonos.md) put the speaker in the Apple Home
+app as an AirPlay 2 receiver and left the Home tile as it was: no transport buttons and no
+accurate playback state, on the belief that only certified receivers get them.
+
+A proof of concept on 2026-12-03 showed otherwise for what the speaker plays itself. An AirPlay
+2 receiver that advertises status flag `0x800` (supports relay) gets a remote-control-only
+connection from iOS: a `SETUP` for a type-130 stream with no audio and no seed. On it iOS speaks
+MediaRemote (MRP), Apple's now-playing protocol, as `POST /command` bodies (a binary plist
+`{params: {data}}` holding length-prefixed protobuf messages). A receiver that answers with
+device info, a now-playing state and command results gets a working tile and Control Center
+entry: title, station or artist, cover, duration and position, play/pause, next/previous, seek
+and volume (volume from the tile is not yet seen on hardware). Two details decide whether iOS
+listens: replies go out as `POST /command` on the event channel and carry the `X-Apple-StreamID`
+of the relay stream (untagged ones are ignored and the tile hangs on "Connecting"), and the flag
+must stay set while the speaker is paused, or the controls vanish on pause.
+
+shairport-sync 5.6 already sets up the type-130 stream and passes `/command` bodies to the
+metadata pipe, but has no way to answer on the event channel and sets `0x800` only during an
+AirPlay session (`home_relay_flag`).
+
+## Decision
+
+The tile shows and steers the speaker's own sources (radio, Spotify, Bluetooth, DLNA, AUX)
+whenever the speaker is on and not playing AirPlay. During AirPlay the sender shows its own now
+playing, as before.
+
+The work is split along the existing seam. A small patch to shairport-sync carries the
+transport only: it marks a seedless type-130 stream as a relay stream, posts whatever soundtapd
+writes to every relay stream on the event channel with the stream id, and sets or clears `0x800`
+in its Bonjour TXT record when soundtapd says so. soundtapd talks to it over a FIFO,
+`/tmp/shairport-sync-mrp`, in frames of a kind byte, a big-endian 32-bit length and the payload:
+`F` with one byte sets the flag, `M` carries MRP messages. What iOS sends comes back through the
+metadata pipe soundtapd already reads (`ssnc`/`copl`). The patch is behind a new general
+setting, `home_mrp_relay`, off by default like the other `home_*` settings; SoundTap's
+`shairport-sync.conf` turns it on.
+
+soundtapd holds all MRP logic in `app/internal/mediaremote` (encode and decode, no protobuf
+library) and the bridge in `app/cmd/soundtapd/airplay_mediaremote.go`. The now-playing state
+comes from the same enricher as `/api/now`. A radio station shows as "Preset N · station" when
+it is a preset, and next and previous step through the presets that hold a station, wrapping
+round. Other sources use the speaker's transport keys; seek goes to Spotify or the DLNA
+renderer; volume goes to the master volume.
+
+Alternatives that lost:
+
+- **All MRP in shairport-sync.** C protobuf code in a patch we carry against every upstream
+  release, and shairport would need SoundTap's now-playing and presets.
+- **A HAP accessory beside shairport.** The Home app renders no HAP speaker service, which is
+  why ADR 0003 left it out; the relay rides on the AirPlay accessory already in the home.
+- **Showing the presets as a queue.** Tried in the proof of concept: iOS shows no queue for
+  this kind of receiver.
+
+## Consequences
+
+- The tile and Control Center work for what the speaker plays itself, with no MFi certificate.
+  During AirPlay playback the tile stays as ADR 0003 describes.
+- SoundTap carries a patch on shairport-sync (`os/package/soundtap-shairport-sync`), about 120
+  lines in `rtsp.c`; an upstream bump must re-apply it.
+- MRP is undocumented. Field numbers come from pyatv's published definitions; an iOS release
+  can change what it asks for. The bridge acknowledges messages it does not know so iOS does not
+  wait on them.
+- The bridge drops frames while shairport-sync is not reading the FIFO (AirPlay turned off);
+  it resends the flag each time shairport opens it.
+
+## Code
+
+- `os/package/soundtap-shairport-sync/0002-apple-home-mediaremote-relay.patch`: the relay stream,
+  the FIFO reader and the `0x800` flag, behind `home_mrp_relay`.
+- `app/internal/mediaremote`: `Decode`, `DeviceInfo`, `States`, `CommandResult`.
+- `app/cmd/soundtapd/airplay_mediaremote.go`: `mrpBridge`, `airplayMediaRemote` (the `copl`
+  hook in `airplay_meta.go`), wired in `startPanelServices`.
