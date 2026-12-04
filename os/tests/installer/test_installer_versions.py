@@ -174,6 +174,24 @@ done
                 self.check(shell, [tuple(line.split("|", 1)) for line in out.stdout.splitlines()])
 
     @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
+    def test_install_ps1_takes_the_feeds_of_the_newest_release(self) -> None:
+        """install.ps1 picks the same release as install.sh (see there)."""
+        source = (INSTALLER / "install.ps1").read_text().replace("\n& {\n", "\n. {\n", 1)
+        for releases, tag in RELEASE_CASES:
+            with self.subTest(tag=tag), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "releases.json").write_text(json.dumps(releases))
+                program = source + ("\nfunction Invoke-RestMethod { Get-Content -Raw $env:RELEASES | ConvertFrom-Json }\n"
+                                    "$latest = Get-ReleaseFeeds\n"
+                                    "if ($latest) { Write-Output $latest.Feed; Write-Output $latest.Preview } else { Write-Output 'none' }\n")
+                out = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", program],
+                                     cwd=ROOT, text=True, capture_output=True, check=False,
+                                     env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1",
+                                          "RELEASES": str(Path(tmp) / "releases.json")})
+                self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+                want = [f"{RELEASE_BASE}{tag}/soundtouch", f"{RELEASE_BASE}{tag}/soundtouch-preview"] if tag else ["none"]
+                self.assertEqual(out.stdout.split(), want)
+
+    @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
     def test_install_ps1(self) -> None:
         """install.ps1 agrees with the reference for every case.
 
@@ -210,6 +228,26 @@ WANT_FEEDS = {"192.168.1.10": FEED, "192.168.1.11": PREVIEW_FEED, "192.168.1.110
               "192.168.1.1": FEED}
 
 
+RELEASE_BASE = "https://github.com/stein155/soundtap/releases/download/"
+
+
+def rel(tag: str, **extra: object) -> dict[str, object]:
+    """One entry of GitHub's release list, with the feed assets unless assets says otherwise."""
+    assets = [{"name": n, "browser_download_url": f"{RELEASE_BASE}{tag}/{n}"}
+              for n in ("SoundTap-Core.stu", "soundtouch", "soundtouch-preview")]
+    return {"tag_name": tag, "draft": False, "body": "notes", "assets": assets, **extra}
+
+
+# GitHub's release list, and the release whose feeds an installer takes (None: the files on main).
+RELEASE_CASES = [
+    ([rel("os-v0.1.0-alpha.9"), rel("os-v0.1.0-alpha.16"), rel("app-v0.1.0-alpha.20")],
+     "os-v0.1.0-alpha.16"),
+    ([rel("os-v0.1.0-alpha.20"), rel("os-v0.1.9"), rel("os-v0.1.10"),
+      rel("os-v0.2.0", body="Withdrawn: bad"), rel("os-v0.3.0", draft=True)], "os-v0.1.10"),
+    ([rel("os-v0.1.0-alpha.15", assets=[])], None),
+]
+
+
 class FeedTest(unittest.TestCase):
     """Each installer sends a preview speaker to the preview feed and every other to the supported one.
 
@@ -244,6 +282,28 @@ done
                                      env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1",
                                           "LIST": str(listed)})
                 self.assertEqual(dict(line.split("|", 1) for line in out.stdout.splitlines()), WANT_FEEDS)
+
+    def test_install_sh_takes_the_feeds_of_the_newest_release(self) -> None:
+        """install.sh sends a speaker to the feeds of the newest published release.
+
+        A release beats any alpha, an alpha only while no release is out, alphas and releases go by
+        number, a withdrawn or draft one never counts, and a release without the feed assets
+        (made before they existed) leaves the files on main.
+        """
+        base = RELEASE_BASE
+        for pretty in (2, None):
+            for releases, tag in RELEASE_CASES:
+                with self.subTest(tag=tag, pretty=pretty), tempfile.TemporaryDirectory() as tmp:
+                    (Path(tmp) / "releases.json").write_text(json.dumps(releases, indent=pretty))
+                    curl = Path(tmp) / "curl"
+                    curl.write_text(f'#!/bin/sh\ncat "{tmp}/releases.json"\n')
+                    curl.chmod(0o755)
+                    out = subprocess.run(
+                        ["sh", "-c", '. docs/installer/install.sh; release_feeds; printf "%s\\n%s\\n" "$FEED" "$PREVIEW_FEED"'],
+                        cwd=ROOT, text=True, capture_output=True, check=True,
+                        env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1", "PATH": f"{tmp}:{os.environ['PATH']}"})
+                    want = (f"{base}{tag}/soundtouch", f"{base}{tag}/soundtouch-preview") if tag else (FEED, PREVIEW_FEED)
+                    self.assertEqual(tuple(out.stdout.splitlines()), want)
 
     @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
     def test_install_ps1(self) -> None:

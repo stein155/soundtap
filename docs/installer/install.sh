@@ -16,6 +16,35 @@ FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouc
 # speaker is sent here only after its owner picked it and typed "preview".
 PREVIEW_FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch-preview'
 
+# The feeds belong to their release: every OS release carries its own two as assets (RELEASING.md).
+# The newest published one (an alpha only while no release is out, a withdrawn one never) replaces
+# the two files on main above, which stay for a release made before the feeds were assets and for
+# a lookup that fails.
+release_feeds() {
+	_list=$(curl -fsS -m 15 -H 'Accept: application/vnd.github+json' \
+		'https://api.github.com/repos/stein155/soundtap/releases?per_page=100' 2>/dev/null | tr -d '\n' |
+		sed 's/"tag_name"/\
+&/g') || return 0
+	# One line per release: S (a release) or A (an alpha), its version as a sort key, its feed.
+	_found=$(printf '%s\n' "${_list}" | while read -r _rel; do
+		case ${_rel} in '"tag_name"'*) ;; *) continue ;; esac
+		_tag=$(printf '%s' "${_rel}" | sed -n 's/^"tag_name": *"os-v\([0-9]*\.[0-9]*\.[0-9]*\(-alpha\.[0-9]*\)\{0,1\}\)".*/\1/p')
+		[ -n "${_tag}" ] || continue
+		printf '%s' "${_rel}" | grep -Eq '"draft": *true|("body": *"|\\n)Withdrawn:' && continue
+		_url=$(printf '%s' "${_rel}" | sed -n 's|.*"browser_download_url": *"\([^"]*/releases/download/os-v'"${_tag}"'/soundtouch\)".*|\1|p')
+		printf '%s' "${_rel}" | grep -q "/releases/download/os-v${_tag}/soundtouch-preview\"" || continue
+		[ -n "${_url}" ] || continue
+		case ${_tag} in *-alpha.*) _kind=A ;; *) _kind=S ;; esac
+		printf '%s %s %s\n' "${_kind}" "$(printf '%s' "${_tag}" | sed 's/-alpha\././' || true)" "${_url}"
+	done)
+	for _kind in S A; do
+		_best=$(printf '%s\n' "${_found}" | grep "^${_kind} " | sed 's/^. //' | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | tail -n 1)
+		[ -n "${_best}" ] || continue
+		FEED=${_best##* }
+		PREVIEW_FEED="${FEED}-preview"
+		return 0
+	done
+}
 # This script's own site: its versions.json names the models SoundTap installs on, for this
 # script and install.ps1 alike.
 SITE='https://stein155.github.io/soundtap/installer'
@@ -339,6 +368,7 @@ cleanup() { rm -rf "${tmp}"; }
 
 # Tests load the functions above without running the installer.
 [ -z "${SOUNDTAP_INSTALLER_FUNCTIONS:-}" ] || return 0
+release_feeds
 
 command -v curl >/dev/null 2>&1 || { say "This installer needs curl."; exit 1; }
 [ -r /dev/tty ] || { say "Run this in a terminal: it asks which speakers to install."; exit 1; }

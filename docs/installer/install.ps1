@@ -251,8 +251,35 @@ function Wait-Install($picked) {
     -not $failed
 }
 
+# Get-ReleaseFeeds: the feeds belong to their release, every OS release carries its own two as
+# assets (RELEASING.md). The newest published one (an alpha only while no release is out, a
+# withdrawn one never) is returned as Feed and Preview; $null when none carries them or the
+# lookup fails, and the files on main (above) stay the way.
+function Get-ReleaseFeeds {
+    try {
+        $found = foreach ($r in (Invoke-RestMethod -TimeoutSec 15 -Uri 'https://api.github.com/repos/stein155/soundtap/releases?per_page=100' -Headers @{ Accept = 'application/vnd.github+json' })) {
+            if ($r.draft -or $r.body -match '(?m)^Withdrawn:') { continue }
+            $m = [regex]::Match([string]$r.tag_name, '^os-v(\d+)\.(\d+)\.(\d+)(-alpha\.(\d+))?$')
+            $main = @($r.assets | Where-Object { $_.name -ceq 'soundtouch' })
+            $preview = @($r.assets | Where-Object { $_.name -ceq 'soundtouch-preview' })
+            if (-not $m.Success -or -not $main -or -not $preview) { continue }
+            $alpha = $m.Groups[4].Success
+            [pscustomobject]@{
+                Alpha = $alpha; Feed = $main[0].browser_download_url; Preview = $preview[0].browser_download_url
+                Version = [version]::new([int]$m.Groups[1].Value, [int]$m.Groups[2].Value, [int]$m.Groups[3].Value, $(if ($alpha) { [int]$m.Groups[5].Value } else { 0 }))
+            }
+        }
+        $newest = @($found | Where-Object { -not $_.Alpha } | Sort-Object Version -Descending)
+        if (-not $newest) { $newest = @($found | Sort-Object Version -Descending) }
+        if ($newest) { return $newest[0] }
+    } catch { }
+    return $null
+}
+
 # Tests load the functions above without running the installer.
 if ($env:SOUNDTAP_INSTALLER_FUNCTIONS) { return }
+$latest = Get-ReleaseFeeds
+if ($latest) { $feed = $latest.Feed; $previewFeed = $latest.Preview }
 
 try { $table = Invoke-RestMethod -TimeoutSec 15 -Uri "$site/versions.json" } catch { $table = $null }
 if (-not ($table -and $table.supported)) {
