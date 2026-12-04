@@ -9,9 +9,12 @@
 # The release keys compiled into soundtapd, and the repository the updater trusts.
 /app/internal/release/ @stein155
 /app/internal/update/ @stein155
-# Signing, publishing and the feed check. sign.yml runs with the release key.
+# Building, signing, publishing and the feed check. build.yml makes the bytes release.yml
+# publishes; release-all.yml hands the release key to sign.yml, which runs with it.
 /tools/release/ @stein155
 /.github/workflows/feed.yml @stein155
+/.github/workflows/build.yml @stein155
+/.github/workflows/release-all.yml @stein155
 /.github/workflows/release.yml @stein155
 /.github/workflows/sign.yml @stein155
 # The hardware reports a Core release is signed against.

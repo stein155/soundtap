@@ -60,7 +60,8 @@ jobs:
   # straight from the commit, and build.yml, which the Core lane publishes, runs no tests.
   ci-passed:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # The CI wait below (40 minutes at most), the checkout and the screenshot check.
+    timeout-minutes: 45
     # actions to find the CI run, contents for the checkout below.
     permissions:
       actions: read
