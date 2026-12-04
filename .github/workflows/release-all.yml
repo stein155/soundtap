@@ -13,13 +13,12 @@ name: Release all
 #               alpha's drafts are signed there, as ever
 #   rollout     waits for the maintainer: install the signed drafts on the bench speakers
 #               (the run summary says how), then approve the deployment
-#   publish-*   sign.yml with publish, for both tags
-#   feed        feed-update.yml: the first-install feeds from the published .stu files,
-#               committed to main
+#   publish-*   sign.yml with publish, for both tags; the Core release gets its two
+#               first-install feeds as assets in that step, checked, before it goes public
 # An alpha runs all of it. A release (X.Y.Z) stops after the drafts: its hardware reports come
 # from the soak of that very candidate, so sign.yml refuses until releases/os-vX.Y.Z is on main
-# (RELEASING.md, Steps 5 and 7); then sign.yml publish and feed-update.yml finish it.
-# build.yml, release.yml, sign.yml and feed-update.yml each stay dispatchable on their own.
+# (RELEASING.md, Steps 5 and 7); then sign.yml with publish finishes it.
+# build.yml, release.yml and sign.yml each stay dispatchable on their own.
 on:
   workflow_dispatch:
 
@@ -81,7 +80,7 @@ jobs:
           fi
       # An environment that does not exist is created without protection by the first job that
       # names it, and the publish would then run without anyone's approval: refuse that now.
-      - name: The rollout environment waits for a reviewer
+      - name: The rollout environment waits for a reviewer and takes main only
         if: steps.checks.outputs.alpha == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,6 +90,12 @@ jobs:
             { echo "cannot read the environment 'rollout': create it (RELEASING.md, The rollout environment)" >&2; exit 1; }
           test "$rules" -gt 0 ||
             { echo "environment 'rollout' has no required reviewer, so publishing would not wait for you" >&2; exit 1; }
+          # The approval gate itself is for main only, as the release environment is.
+          custom=$(gh api "repos/$GITHUB_REPOSITORY/environments/rollout" -q '.deployment_branch_policy.custom_branch_policies // false')
+          names=$(gh api "repos/$GITHUB_REPOSITORY/environments/rollout/deployment-branch-policies" -q '[.branch_policies[].name] | join(",")') ||
+            { echo "cannot read the deployment branches of 'rollout'" >&2; exit 1; }
+          { [ "$custom" = true ] && [ "$names" = main ]; } ||
+            { echo "environment 'rollout' must allow deployments from main only (RELEASING.md, The rollout environment)" >&2; exit 1; }
 
   build:
     needs: preflight
@@ -147,7 +152,7 @@ jobs:
             echo "gh release download $OS_TAG -p 'SoundTap-Core-*' -D ~/soundtap-stage/$OS_TAG"
             echo "gh release download $APP_TAG -p 'SoundTap-app-*' -D ~/soundtap-stage/$APP_TAG"
             echo '```'
-            echo "Then approve the **rollout** deployment of this run: it publishes both and points the first-install feeds at the new Core."
+            echo "Then approve the **rollout** deployment of this run: it publishes both, and the Core release carries its own first-install feeds."
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   rollout:
@@ -178,11 +183,3 @@ jobs:
       tag: ${{ needs.release-app.outputs.tag }}
       publish: true
     secrets: inherit
-
-  feed:
-    needs: [release-os, publish-os]
-    permissions:
-      contents: write
-    uses: ./.github/workflows/feed-update.yml
-    with:
-      tag: ${{ needs.release-os.outputs.tag }}

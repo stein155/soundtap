@@ -133,6 +133,8 @@ echo "$*" >> {log}
 case "$1 $2" in
 "release view") echo {'true' if draft else 'false'} ;;
 "release download") cp {release}/* "$5" ;;
+"repo view") echo stein155/soundtap ;;
+"release upload") for f; do case $f in */soundtouch*) cp "$f" {tmp}/up-$(basename "$f") ;; esac; done ;;
 esac
 """)
         (bin_ / "gh").chmod(0o755)
@@ -149,6 +151,11 @@ esac
             f'echo "$SOUNDTAP_PACKAGE_KIND $SOUNDTAP_SIGN_PROFILE $SOUNDTAP_PACKAGE_VERSION" >> {signed}\n'
             f'for a in "$@"; do basename "$a" >> {signed_files}; touch "$a.sig"; done\n')
         (tools / "release" / "sign.sh").chmod(0o755)
+        # feed_check.py verifies real signatures against the compiled keys, which this test has
+        # none of (test_feed_check.py covers it): here it only records what it was asked to check.
+        (tools / "release" / "feed_check.py").write_text(
+            "import sys\n"
+            f"open({str(tmp / 'feed_check.log')!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")
         env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
         args = ["sh", str(tools / "release/sign-release.sh")]
         if publish:
@@ -158,10 +165,19 @@ esac
             args.append(str(reports))
         done = subprocess.run(args, check=False, env=env, capture_output=True, text=True)
         self.calls = log.read_text() if log.exists() else ""
-        self.uploaded = "release upload" in self.calls
+        self.read_feeds(tmp)
         self.signed = signed.read_text() if signed.exists() else ""
         self.signed_files = signed_files.read_text().split() if signed_files.exists() else []
         return done, "--draft=false" in self.calls
+
+    def read_feeds(self, tmp: Path) -> None:
+        """Note whether and what the run uploaded, and the checks it asked feed_check.py for."""
+        self.uploaded = "release upload" in self.calls
+        self.feeds = {n: (tmp / f"up-{n}").read_text() for n in ("soundtouch", "soundtouch-preview")
+                      if (tmp / f"up-{n}").exists()}
+        self.uploads = list(self.feeds)
+        checked = tmp / "feed_check.log"
+        self.feed_checks = checked.read_text().splitlines() if checked.exists() else []
 
     def make_temp_dir(self) -> str:
         """Make a temporary directory removed after the test."""
@@ -255,9 +271,31 @@ esac
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(published)
         self.assertIn("--latest\n", self.calls)
-        # Publishing signs nothing and uploads nothing.
+        # Publishing signs nothing and uploads only the feeds.
         self.assertEqual(self.signed, "")
-        self.assertFalse(self.uploaded)
+        self.assertEqual(self.uploads, ["soundtouch", "soundtouch-preview"])
+
+    def test_publish_attaches_the_feeds_before_the_release_goes_public(self) -> None:
+        """An OS release carries its two feeds, named for its own tag and checked, as assets."""
+        done, published = self.run_sign("os-v1.0.0", None, publish=True, sig=statement())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(published)
+        self.assertLess(self.calls.index("release upload"), self.calls.index("--draft=false"))
+        self.assertEqual(len(self.feed_checks), 2)
+        self.assertIn("--preview", self.feed_checks[1])
+        for name in ("soundtouch", "soundtouch-preview"):
+            feed = self.feeds[name]
+            self.assertIn('HTTPHOST="https://github.com"', feed)
+            self.assertIn('URLPATH="stein155/soundtap/releases/download/os-v1.0.0"', feed)
+
+    def test_publish_of_an_app_attaches_no_feed(self) -> None:
+        """An app release has no first-install feed."""
+        done, published = self.run_sign("app-v2.3.4", None, publish=True,
+                                        sig=statement(kind="app", version="2.3.4"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(published)
+        self.assertEqual(self.uploads, [])
+        self.assertEqual(self.feed_checks, [])
 
     def test_publish_of_an_app_is_never_latest(self) -> None:
         """A published app release is never latest."""

@@ -25,7 +25,7 @@ workflow = (root / ".github/workflows/build.yml").read_text()
 release = (root / ".github/workflows/release.yml").read_text()
 sign = (root / ".github/workflows/sign.yml").read_text()
 release_all = (root / ".github/workflows/release-all.yml").read_text()
-feed_update = (root / ".github/workflows/feed-update.yml").read_text()
+codeowners = (root / ".github/CODEOWNERS").read_text()
 
 ci = (root / ".github/workflows/build-stu.yml").read_text()
 # The package job: everything before the install gate's matrix.
@@ -188,7 +188,7 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("sign.yml refuses until releases/os-v", block)
 
     def test_publishing_waits_for_the_rollout_approval_and_only_alphas_run_on(self) -> None:
-        """The staged rollout is an environment approval, not a dispatch: publish, and then the feeds, start only after it.
+        """The staged rollout is an environment approval, not a dispatch: publish starts only after it.
 
         The environment must really hold a reviewer (checked up front), or it would be created
         empty and let the publish through. A release (not an alpha) stops after its drafts.
@@ -203,23 +203,34 @@ class ReleaseAllTest(unittest.TestCase):
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
             self.assertIn("      publish: true\n", block, job)
             self.assertIn("    secrets: inherit", block.splitlines(), job)
-        feed = release_all.split("\n  feed:\n", 1)[1]
-        self.assertIn("needs: [release-os, publish-os]\n", feed)
-        self.assertIn("uses: ./.github/workflows/feed-update.yml\n", feed)
+        # The feeds are no job of their own and no commit to main: sign-release.sh attaches them
+        # to the release it publishes.
+        self.assertNotIn("\n  feed:\n", release_all)
+        self.assertFalse((root / ".github/workflows/feed-update.yml").exists())
 
-    def test_feed_update_commits_the_feeds_of_a_published_release(self) -> None:
-        """The feeds come from the published .stu files, pass the feed check, and reach main by the contents API; an alpha never replaces a release."""
-        self.assertIn("workflow_call:", feed_update)
-        self.assertIn("workflow_dispatch:", feed_update)
-        self.assertIn('test "$GITHUB_REF" = refs/heads/main', feed_update)
-        self.assertIn('-p "SoundTap-Core-$version.stu" -p "SoundTap-Core-$version-preview.stu"', feed_update)
-        self.assertIn("--write-index updates/soundtouch --host https://github.com", feed_update)
-        self.assertIn("--preview --write-index updates/soundtouch-preview", feed_update)
-        self.assertIn("python3 tools/release/feed_check.py updates/soundtouch &&", feed_update)
-        self.assertIn("python3 tools/release/feed_check.py --preview updates/soundtouch-preview", feed_update)
-        self.assertIn('gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$file" -f branch=main', feed_update)
-        self.assertIn("A release is out: an alpha does not take the feeds.", feed_update)
-        self.assertNotIn("git push", feed_update)
+    def test_the_rollout_gate_is_for_main_only(self) -> None:
+        """The preflight refuses an alpha unless the rollout environment takes deployments from main alone."""
+        block = release_all.split("\n  preflight:\n", 1)[1].split("\n\n  build:\n", 1)[0]
+        self.assertIn("custom_branch_policies", block)
+        self.assertIn("deployment-branch-policies", block)
+        self.assertIn('[ "$names" = main ]', block)
+
+    def test_no_release_workflow_writes_to_main(self) -> None:
+        """Nothing commits to main: a token that could would let any contents: write workflow rewrite the feed.
+
+        The first-install feeds are assets of the release (sign-release.sh --publish), so there is
+        no contents API call, push or branch commit in the release workflows.
+        """
+        for name, text in (("release-all", release_all), ("release", release), ("sign", sign), ("build", workflow)):
+            self.assertNotIn("git push", text, name)
+            self.assertNotIn("/contents/", text, name)
+        self.assertIn("sign-release.sh --publish", sign)
+
+    def test_the_release_workflows_have_a_code_owner(self) -> None:
+        """build.yml makes the bytes, release-all.yml hands the key to sign.yml: both need the maintainer's review like the others."""
+        owned = {line.split()[0] for line in codeowners.splitlines() if line.startswith("/")}
+        for name in ("build", "release-all", "release", "sign", "feed"):
+            self.assertIn(f"/.github/workflows/{name}.yml", owned, name)
 
     def test_release_all_never_sees_the_release_key(self) -> None:
         """Like release.yml: the key is sign.yml's, in its environment, from main."""
@@ -231,6 +242,9 @@ class ReleaseAllTest(unittest.TestCase):
         """The build no longer waits for CI, so ci-passed does: success passes, a finished run without one fails."""
         gate = release.split("\n  release:")[0]
         self.assertIn("for i in $(seq 80)", gate)
+        # The wait is 80 x 30 s = 40 minutes, so the job's own limit must outlast it.
+        timeout = int(re.search(r"timeout-minutes: (\d+)", gate).group(1))
+        self.assertGreater(timeout, 80 * 30 // 60)
         self.assertIn('-w build-stu.yml --commit "$GITHUB_SHA"', gate)
         self.assertIn('select(.conclusion == "success")', gate)
         self.assertIn("sleep 30", gate)

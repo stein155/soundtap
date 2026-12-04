@@ -12,6 +12,8 @@
 # sign-release.sh --publish <tag>: makes that signed draft public, once the own speakers took
 # it. An OS release becomes "latest"; an app release never does (ADR 0035). An alpha, a tag
 # whose version is X.Y.Z-alpha.N, is published as a GitHub prerelease and never as latest.
+# An OS release gets its two first-install feeds, `soundtouch` and `soundtouch-preview`, as assets
+# in the same step, built from the signed bytes and checked, before the draft goes public.
 #
 # An OS release is one STU for every model, so it is signed only when reports-dir holds
 # passing hardware-{st10,st20,wla,st300}.json reports made against these exact bytes
@@ -89,6 +91,21 @@ if [ -n "${publish}" ]; then
 		*) echo "sign-release.sh: ${a}.sig does not state ${kind} ${version} production for these bytes" >&2; exit 1 ;;
 		esac
 	done
+	# An OS release carries its own first-install feeds as assets (RELEASING.md): written from these
+	# very bytes, checked against them and their statements like feed.yml checks a feed on main,
+	# and attached while the release is still a draft, so they go public with it, never later.
+	if [ "${kind}" = core ]; then
+		feeds="${dir}/feeds"
+		mkdir "${feeds}"
+		urlpath="${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}/releases/download/${tag}"
+		python3 "${here}/mock_update_server.py" --serve "${dir}/${asset}" \
+			--write-index "${feeds}/soundtouch" --host https://github.com --urlpath "${urlpath}"
+		python3 "${here}/mock_update_server.py" --serve "${dir}/${preview}" --preview \
+			--write-index "${feeds}/soundtouch-preview" --host https://github.com --urlpath "${urlpath}"
+		python3 "${here}/feed_check.py" "${feeds}/soundtouch" --assets "${dir}"
+		python3 "${here}/feed_check.py" --preview "${feeds}/soundtouch-preview" --assets "${dir}"
+		gh release upload --clobber "${tag}" "${feeds}/soundtouch" "${feeds}/soundtouch-preview"
+	fi
 	gh release edit "${tag}" --draft=false "${pre}" "${latest}"
 	if [ -n "${alpha}" ]; then
 		echo "published ${tag} as a prerelease, not latest"

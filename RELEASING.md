@@ -52,7 +52,7 @@ A release goes out only when the maintainer says so, every time. Before that it 
    (see [Dry run](#dry-run)). It publishes nothing.
 4. **Public.** With the [release criteria](#release-criteria) met, the maintainer gives the OK
    and steps 4 to 8 of [Steps](#steps) publish it: signed as a draft, installed on the maintainer's bench speakers through the
-   signed upload route, then published, then named in the update feed.
+   signed upload route, then published, with its update feeds.
 
 Approval is needed to start the soak, to sign, and to publish; each is a separate yes.
 
@@ -172,20 +172,20 @@ again. The check proves which UI the images come from, not that they look right.
 7. Publish: run **Sign** again with `publish=true`. It signs again, which gives the same
    `.sig` (an ed25519 signature is deterministic), and `sign-release.sh --publish` checks that
    the draft holds the `.sig` that states this tag's kind, version and digest, for the package
-   and for the preview package, then makes the
+   and for the preview package, attaches the two first-install feeds to the draft (Step 8), then makes the
    release public and latest (an [alpha](#alphas): a prerelease, never latest). From now on speakers on SoundTap see it on their Updates page (within
    the ten minutes soundtapd caches the release list).
-8. Point the update feeds at it, in a PR. A speaker still on Bose's software installs from
-   `updates/soundtouch` on `main`: the SoundTap app and `docs/installer` name that file
-   in `swUpdateStart`, and it names the release asset. A preview model installs from
-   `updates/soundtouch-preview`, which names the preview package; the installers send a
-   speaker there only after its owner confirmed the preview. Until this PR merges they install the
-   previous release. The repository has to be public for this route to work. Run
-   `tools/release/feed_check.py updates/soundtouch` and
-   `tools/release/feed_check.py --preview updates/soundtouch-preview` before opening the PR; the **Update feed**
-   workflow runs both again on the PR (see [The first-install feed](#the-first-install-feed)).
-   `release-all.yml` does this step for an alpha, and `feed-update.yml` (dispatch it with the tag)
-   for a release, without the PR: it commits the two files to `main` itself.
+8. The update feeds go with the release; there is nothing to do. A speaker still on Bose's
+   software installs from a feed, an index that names the release asset: `soundtouch` for the
+   supported models, `soundtouch-preview` for a preview model (which the installers send a speaker
+   to only after its owner confirmed the preview). Step 7 writes both from the signed bytes of
+   the release, checks them with `tools/release/feed_check.py` against those bytes and their
+   `.sig`, and attaches them to the draft as assets, so they become public together with the
+   release and never differ from it. The installers and the browser installer read the newest
+   published Core release from GitHub's release list and send the speaker to that release's
+   feed (see [The first-install feed](#the-first-install-feed)). The repository has to be public
+   for this route to work. To look at a feed before a release, `tools/release/dry-run.sh` writes
+   and checks both for a candidate.
 
 ```sh
 # raise os/VERSION and give the tag its CHANGELOG.md section in a PR, merge it
@@ -198,16 +198,6 @@ gh workflow run sign.yml -f tag=os-vX.Y.Z
 gh release download os-vX.Y.Z -p 'SoundTap-Core-*' -D ~/soundtap-stage/os-vX.Y.Z
 # ...install the .stu with its .sig on each of your own speakers through its Updates page...
 gh workflow run sign.yml -f tag=os-vX.Y.Z -f publish=true
-gh release download os-vX.Y.Z -p 'SoundTap-Core-*.stu' -D /tmp/feed
-mkdir -p updates
-python3 tools/release/mock_update_server.py --serve /tmp/feed/SoundTap-Core-X.Y.Z.stu \
-  --write-index updates/soundtouch --host https://github.com \
-  --urlpath stein155/soundtap/releases/download/os-vX.Y.Z
-python3 tools/release/mock_update_server.py --serve /tmp/feed/SoundTap-Core-X.Y.Z-preview.stu \
-  --preview --write-index updates/soundtouch-preview --host https://github.com \
-  --urlpath stein155/soundtap/releases/download/os-vX.Y.Z
-python3 tools/release/feed_check.py updates/soundtouch
-python3 tools/release/feed_check.py --preview updates/soundtouch-preview
 ```
 
 An app draft is signed separately with `gh workflow run sign.yml -f tag=app-vX.Y.Z`, which
@@ -259,8 +249,8 @@ approval of the `rollout` environment instead of a second dispatch:
 1. **Preflight**, in a minute and before the hours of build: the run is on `main`;
    `os/VERSION` and `app/VERSION` are valid and both alphas or both releases; neither tag exists;
    `CHANGELOG.md` has a dated section with entries for each tag; the README screenshots come from
-   this commit's UI; and the `rollout` environment really has a required reviewer (see
-   [The rollout environment](#the-rollout-environment)).
+   this commit's UI; and the `rollout` environment really has a required reviewer and takes
+   deployments from `main` only (see [The rollout environment](#the-rollout-environment)).
    The run summary states the hardware reports: **skipped for an alpha** (ADR 0035), whose bench
    speakers are the rollout approval.
 2. **Build** (`build.yml`, production). It starts at once, next to CI on the commit.
@@ -269,17 +259,15 @@ approval of the `rollout` environment instead of a second dispatch:
    candidate of this very run, byte for byte. An alpha's drafts are signed there.
 4. **Rollout.** The run summary lists the commands for the signed drafts. Install them on your own
    speakers, then approve the **rollout** deployment of the run.
-5. **Publish**: `sign.yml` with `publish` for both tags, then **Update feed from a release**
-   (`feed-update.yml`): the two first-install feeds are regenerated from the published `.stu`
-   files, with their real length and CRC, pass `feed_check.py` and are committed to `main`
-   (Step 8). An alpha takes the feeds only while no release is out.
+5. **Publish**: `sign.yml` with `publish` for both tags. For the Core release that step also
+   attaches its two first-install feeds, written from the signed bytes and checked, to the draft
+   before it goes public (Step 8). Nothing is committed to `main`: a feed belongs to its release.
 
 A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
 candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/os-vX.Y.Z` on `main`. Merge
-the reports, then `gh workflow run sign.yml -f tag=os-vX.Y.Z` (and `app-vX.Y.Z`), install, `-f
-publish=true`, and `gh workflow run feed-update.yml -f tag=os-vX.Y.Z`. `build.yml`, `release.yml`,
-`sign.yml` and `feed-update.yml` stay dispatchable on their own, which is what Steps 1-8 above
-describe. A push of a `chore(release)` commit does not start the alpha-profile Build, because this
+the reports, then `gh workflow run sign.yml -f tag=os-vX.Y.Z` (and `app-vX.Y.Z`), install, and
+`-f publish=true`. `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
+is what Steps 1-8 above describe. A push of a `chore(release)` commit does not start the alpha-profile Build, because this
 run builds that commit as production; for a release commit that is not released at once, dispatch
 Build by hand.
 
@@ -297,13 +285,13 @@ and files stay, so it is clear what was out there and why it went.
    start the line; the generated notes list their changes as `- ` items, so they never do.
    If it was GitHub's latest release, make the previous good one latest
    (`gh release edit os-vPREV --latest`).
-2. **Pull it from the update feed.** If `updates/soundtouch` names it, point the feed back at
-   the previous good Core release, or on to the fix, in a PR, and `updates/soundtouch-preview`
-   with it (see
-   [Steps](#steps), step 8). Until that PR merges, speakers still on Bose's software
-   install the withdrawn release. GitHub may serve the old file for a few minutes after the
-   merge. The feed check refuses an index that names a withdrawn release, so the PR that
-   points the feed elsewhere is the one that passes.
+2. **The update feeds.** A feed is an asset of its release, so marking the release is enough:
+   the installers skip a release whose notes have a `Withdrawn:` line and send speakers to the
+   feed of the newest release that is not withdrawn. Until its next release exists that is the
+   previous good one. The files `updates/soundtouch` and `updates/soundtouch-preview` on `main`
+   (the fallback, see [The first-install feed](#the-first-install-feed)) may still name the
+   withdrawn release: the feed check refuses an index that does, so point them at the previous
+   good Core release in a PR.
 3. **Release the fix** as a new, higher version through the normal route.
 
 What soundtapd does with it (`internal/update`): a release whose notes have a `Withdrawn:`
@@ -352,40 +340,65 @@ The floor never goes down, and a release that fixes no security problem leaves i
 
 ## The first-install feed
 
-`updates/soundtouch` on `main`, with its twin for the preview models,
-`updates/soundtouch-preview`, is the one input that reaches a speaker without our
-signature. A speaker still on Bose's software installs whatever package that index names, and
-Bose's updater checks only the length and CRC32 the index states (ADR 0048). Whoever can
-change that file on `main` chooses the software every speaker started from the installers
-gets. It is protected in three ways:
+A speaker still on Bose's software installs from an index, a feed, that names the package.
+Bose's updater checks only the length and CRC32 the index states (ADR 0048), not our signature.
+Whoever controls that index chooses the software every speaker started from the installers
+gets, so the feed is the one input that reaches a speaker without our signature.
+
+**The feed belongs to its release.** Every Core release carries two assets next to its package:
+`soundtouch` (the supported models) and `soundtouch-preview` (the preview models, which the
+installers send a speaker to only after its owner confirmed the preview, [ADR
+0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). `sign-release.sh --publish`
+writes them from the signed bytes of the release, checks them with
+`tools/release/feed_check.py` against those bytes and their `.sig`, and uploads them while the
+release is still a draft, so they go public with it and nothing is committed to `main` (a token
+that could commit there would let any workflow with `contents: write` rewrite the feed). The
+feed check holds each index to one release: every supported model gets the same image, its URL is
+`https://github.com/stein155/soundtap/releases/download/os-vX.Y.Z/SoundTap-Core-X.Y.Z.stu`
+(`X.Y.Z` may be an alpha's `X.Y.Z-alpha.N`, a published prerelease), its length and CRC are that
+asset's, and the asset's `.sig` states production Core `X.Y.Z` over its SHA-256 and verifies
+with a key compiled into soundtapd. The preview feed gets the same check with `--preview`: the
+preview models only, and the release's `SoundTap-Core-X.Y.Z-preview.stu` with its own `.sig`.
+Neither feed may list a model of the other.
+
+**Who reads it.** `install.sh`, `install.ps1` and the browser installer (`docs/installer/`) ask
+GitHub's release list and take the feeds of the newest published `os-v*` release: a release
+beats any alpha, an alpha counts only while no release is out, versions go by number (alpha.10
+is newer than alpha.9), and a draft or a release whose notes have a `Withdrawn:` line never
+counts. The SoundTap app on a speaker never reads a feed; it updates through signed releases.
+
+**The fallback.** `updates/soundtouch` and `updates/soundtouch-preview` on `main` are what an
+installer falls back to when the release list cannot be read, or when no release carries the feed
+assets yet (a release made before they existed has none). They are no longer part of a release:
+nothing updates them, they keep naming the release they were last pointed at, and **Update
+feed** (`feed.yml`) still checks them on every PR or push that touches them. Delete them, with
+`feed.yml`, once every installer in use reads the release feeds (the release after the first with
+assets) and the CODEOWNERS entry for `/updates/` goes with them.
+
+Protection that remains:
 
 - **Code owners.** `.github/CODEOWNERS` makes the maintainer the owner of `updates/`, the
-  installers in `docs/installer/` that name the feed, the release keys and the updater's
-  repository (`app/internal/release/`, `app/internal/update/`), `tools/release/` and the
-  workflows that check and publish.
-- **The feed check.** `tools/release/feed_check.py` holds the index to one release: every
-  supported model gets the same image, its URL is
-  `https://github.com/stein155/soundtap/releases/download/os-vX.Y.Z/SoundTap-Core-X.Y.Z.stu`
-  (`X.Y.Z` may be an alpha's `X.Y.Z-alpha.N`, a published prerelease), its length and CRC are that asset's, the release is published and not withdrawn, and the
-  asset's `.sig` states production Core `X.Y.Z` over its SHA-256 and verifies with a key
-  compiled into soundtapd. The **Update feed** workflow (`feed.yml`) runs it on every PR and
-  push that touches the feed, the keys or the check; `dry-run.sh` runs it on the local
-  candidate. A failing check means the feed names something no speaker on SoundTap would
-  accept. The preview feed `updates/soundtouch-preview`
-  ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)) gets the same check
-  with `--preview`: the preview models only, and the release's
-  `SoundTap-Core-X.Y.Z-preview.stu` with its own `.sig`. Neither feed may list a model of the
-  other.
-- **Branch protection (maintainer, after the move to the public repository).** CODEOWNERS
-  only asks for a review; it blocks nothing until `main` is protected. In the public
-  repository's settings, protect `main` with: require a pull request, require review from
-  code owners, require the **Update feed** check to pass, and do not allow bypassing these
-  settings, administrators included. Without that, anyone with write access can still
-  change the feed directly.
+  installers in `docs/installer/`, the release keys and the updater's repository
+  (`app/internal/release/`, `app/internal/update/`), `tools/release/` and the workflows that
+  build, check, sign and publish (`build.yml`, `release-all.yml`, `release.yml`, `sign.yml`,
+  `feed.yml`). It only asks for a review; it blocks nothing until `main` is protected: require a
+  pull request, require review from code owners, require the **Update feed** check to pass, and
+  do not allow bypassing these settings, administrators included. (Maintainer, once.)
+- **Immutable releases.** Turn on *Settings → General → Releases → Enable release immutability*.
+  A published release then keeps its assets and its tag: nobody can replace a published
+  `soundtouch` with another index, and a feed attached after publishing is refused, which is why
+  Step 7 attaches it before. The release notes stay editable, so the `Withdrawn:` line still
+  works. Without it, any workflow with `contents: write` can replace an asset of a published
+  release. (Maintainer, once.)
+- **The release environment.** The feeds are written inside `sign.yml`, in the `release`
+  environment, from `main`, together with the signature check ([The release
+  environment](#the-release-environment)); a required reviewer there gates every publish.
 
-The check proves the feed names a signed release; it does not make the stock updater check
-the signature. A PR that passes it can still point the feed at an older signed release, which
-is why the review stays required.
+What is not protected: anyone who can run a workflow with `contents: write` can still create a
+new release, and its feed would be the newest. Such a release carries no valid `.sig` from our
+key, so a speaker on SoundTap refuses it, but Bose's updater would accept its feed. The installers
+do not check the `.sig`; keep write access to the repository to people you trust, and keep the
+required reviewer on `release`.
 
 ## Repository settings
 
@@ -510,19 +523,25 @@ printf '{"reviewers": [{"type": "User", "id": %s}]}' "$(gh api user -q .id)" |
   gh api -X PUT repos/stein155/soundtap/environments/rollout --input -
 ```
 
+The gate is for `main` only, like the `release` environment. Limit its deployment branches the
+same way, in the same call or after it:
+
+```sh
+printf '{"reviewers": [{"type": "User", "id": %s}], "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}' \
+  "$(gh api user -q .id)" | gh api -X PUT repos/stein155/soundtap/environments/rollout --input -
+gh api -X POST repos/stein155/soundtap/environments/rollout/deployment-branch-policies \
+  -f name=main -f type=branch
+```
+
+Leave *Prevent self-review* off: the maintainer is the only reviewer and starts the run, so
+turning it on would leave nobody who can approve.
+
 A workflow that names an environment that does not exist creates it empty, with no reviewer, and
 would then publish without waiting. So the preflight of `release-all.yml` reads the environment's
-protection rules and refuses to start an alpha unless a required reviewer is there. The
-environment holds no secret; the release key stays in `release` ([The release
-environment](#the-release-environment)), and `sign.yml` still signs only from `main`.
-
-`feed-update.yml` commits `updates/soundtouch` and `updates/soundtouch-preview` to `main`
-through the contents API with the workflow's token, so GitHub signs the commits. If `main` is
-protected as [The first-install feed](#the-first-install-feed) asks (pull request and code-owner
-review for everyone, no bypass), that commit is refused and the run fails, with the two files as
-the run's `feeds` artifact. To let the automation through, add the GitHub Actions app as a bypass
-actor of the rule for `updates/` and nothing else: the feed check still runs inside the workflow
-before the commit, and `feed.yml` still runs on every other change to the feeds.
+protection rules and deployment branches and refuses to start an alpha unless a required reviewer
+is there and `main` is the only branch allowed. The environment holds no secret; the release key
+stays in `release` ([The release environment](#the-release-environment)), and `sign.yml` still
+signs only from `main`.
 
 ### Installing your own builds
 
