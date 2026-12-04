@@ -262,7 +262,8 @@ function Wait-Install($picked) {
             try { $reply = (Get-Body (Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 -Uri "http://${ip}:$stockPort/swUpdateQuery")) -replace '[\r\n]', '' } catch { }
             $st = ''
             # The <state> element first, as install.sh reads it; else the first state word anywhere in the reply.
-            if ($reply -match '<state>([A-Za-z]+)</state>' -and $Matches[1] -match '^(?i:idle|downloading|authenticating|installing|completed|checking)$') { $st = $Matches[1].ToLower() }
+            $word = if ($reply -match '<state>([A-Za-z]+)</state>') { $Matches[1] } else { '' }
+            if ($word -match '^(?i:idle|downloading|authenticating|installing|completed|checking)$') { $st = $word.ToLower() }
             elseif ($reply -match '(?i)(idle|downloading|authenticating|installing|completed|checking)') { $st = $Matches[1].ToLower() }
             if (-not $st) {
                 if (-not $gone[$ip]) { Write-Host "${ip}: Bose's software stopped answering; the speaker is restarting into SoundTap. Waiting for it..." }
