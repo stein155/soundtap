@@ -342,10 +342,12 @@ func prefixes(ss ...string) []netip.Prefix {
 var userinfo = regexp.MustCompile(`(://)[^/?#\s]+@`)
 
 // secretQuery is a query parameter that names a credential, with its value: token=,
-// access_token=, key=, api_key=, pass=, password=, pwd=, secret=, sig=, auth=. A stream
-// service that does not take a login in the user puts it there. Other parameters stay.
+// access_token=, partnertok= (TuneIn's), key=, api_key=, pass=, password=, pwd=, secret=,
+// sig=, auth=, and the identifiers partnerid= and serial=. A stream service that does not
+// take a login in the user puts it there. Other parameters stay.
 var secretQuery = regexp.MustCompile(`(?i)([?&;](?:[a-z0-9.]*[_-])?` +
-	`(?:token|key|apikey|pass|password|passwd|pwd|secret|sig|signature|auth)=)[^&#\s"']*`)
+	`(?:partnertok|token|tok|key|apikey|pass|password|passwd|pwd|secret|sig|signature|auth|` +
+	`partnerid|serial)=)[^&#\s"']*`)
 
 // LogURL is text, a URL or a line that holds some, without the user:password@ part of
 // any URL in it and without the values of query parameters that name a credential. A

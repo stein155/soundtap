@@ -114,11 +114,16 @@ func keptRanges() []netip.Prefix {
 // globalIPv6 is the IPv6 global unicast range.
 func globalIPv6() netip.Prefix { return netip.MustParsePrefix("2000::/3") }
 
+// jwtText matches a JSON web token: three base64url parts, the first a header ("eyJ" is
+// base64 of `{"`). TuneIn's partnertok is one.
+var jwtText = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*`)
+
 // redactSecrets rewrites credential assignments and URL userinfo to "<redacted>". It is
 // the pattern half of redactor.scrub, which every part of the bundle goes through.
 func redactSecrets(s string) string {
 	s = urlUserinfo.ReplaceAllString(s, "${1}<redacted>@")
 	s = safehttp.RedactQuery(s) // a stream's token in its query string
+	s = jwtText.ReplaceAllString(s, "<redacted-jwt>")
 
 	return secretLine.ReplaceAllStringFunc(s, func(m string) string {
 		i := strings.IndexAny(m, ":=")
@@ -153,8 +158,9 @@ type redactor struct {
 
 	// macs numbers every MAC address the bundle met, by its twelve hex digits in lower
 	// case, so one address keeps one placeholder across the text and every file.
-	macMu sync.Mutex
-	macs  map[string]int
+	macMu   sync.Mutex
+	macs    map[string]int
+	serials map[string]int // serial-shaped ids, same lock
 }
 
 // newRedactor collects the secrets the bundle must not carry: the Wi-Fi networks and keys
@@ -210,7 +216,10 @@ func newRedactorFrom(literals []secretLiteral) *redactor {
 		return cmp.Compare(len(b.value), len(a.value))
 	})
 
-	red := &redactor{literals: literals, match: nil, macMu: sync.Mutex{}, macs: map[string]int{}}
+	red := &redactor{
+		literals: literals, match: nil,
+		macMu: sync.Mutex{}, macs: map[string]int{}, serials: map[string]int{},
+	}
 	if len(literals) > 0 {
 		alts := make([]string, len(literals))
 		for i, l := range literals {
@@ -268,7 +277,13 @@ func (r *redactor) scrub(text string) string {
 		text = r.replaceLiterals(text)
 	}
 
+	// A JWT goes whole first: its signature may hold a dash-bounded 12-hex or 17-char chunk
+	// that scrubBareIDs would otherwise cut out, leaving the rest of the token behind.
+	text = jwtText.ReplaceAllString(text, "<redacted-jwt>")
+
 	r.eachMAC(text, func(_, _ int, key string) { r.macPlaceholderFor(key) })
+
+	text = r.scrubBareIDs(text)
 
 	if bare := r.bareMACs(); bare != nil {
 		text = bare.ReplaceAllStringFunc(text, func(value string) string {
@@ -429,15 +444,74 @@ func (r *redactor) macPlaceholderFor(key string) string {
 	return "<mac-" + strconv.Itoa(number) + ">"
 }
 
-// learnDeviceID numbers a device id that is a MAC without separators (the speaker's own),
-// so its bare form gets a placeholder before any of its spellings with separators is met.
-func (r *redactor) learnDeviceID(id string) {
-	key := strings.ToLower(strings.TrimSpace(id))
-	if len(key) != 12 || strings.Trim(key, "0123456789abcdef") != "" {
-		return
+// bareID matches a device id written as one run without separators: a MAC (twelve hex
+// digits) or the serial the ST10 and ST20 use as their id (seventeen letters and digits;
+// an ST10's has a P in it). Any speaker's, own or peer's, so nothing has to be learned
+// first. A UUID comes first in the alternation and is matched whole, so the twelve hex
+// digits that end it (boot id, UPnP udn, UBI volumes) are left alone. A short commit sha
+// is twelve hex digits too and is not told apart: it goes as a MAC, which errs safe.
+// Host names are covered by hostID.
+var (
+	bareID = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|` +
+		`\b(?:[0-9a-f]{12}|[0-9a-z]{17})\b`)
+	// hostID is a host name or instance made of the product and an id: soundtap-<id> (avahi,
+	// mDNS, the local id) and SoundTouch-<serial>. The id runs to the end of the label.
+	hostID = regexp.MustCompile(`(?i)\b(soundtap|soundtouch)-([0-9a-z]{6,})\b`)
+)
+
+// scrubBareIDs replaces every bare MAC and serial, and the id inside a soundtap-<id> or
+// SoundTouch-<serial> host name, by a numbered placeholder: the same id the same number.
+func (r *redactor) scrubBareIDs(text string) string {
+	text = hostID.ReplaceAllStringFunc(text, func(m string) string {
+		sub := hostID.FindStringSubmatch(m)
+		if !strings.ContainsAny(sub[2], "0123456789") {
+			return m // soundtap-netfail, soundtap-root: a name, not an id
+		}
+
+		return sub[1] + "-" + r.idPlaceholder(sub[2])
+	})
+
+	return bareID.ReplaceAllStringFunc(text, func(value string) string {
+		if !isID(value) {
+			return value
+		}
+
+		return r.idPlaceholder(value)
+	})
+}
+
+// isID reports whether a bareID match is an id: not a UUID, not a run of digits only (a
+// timestamp, a counter) and not a word without a digit.
+func isID(value string) bool {
+	return len(value) != 36 && strings.Trim(value, "0123456789") != "" && strings.ContainsAny(value, "0123456789")
+}
+
+// idPlaceholder is the placeholder of a MAC (twelve hex digits) or of a serial.
+func (r *redactor) idPlaceholder(id string) string {
+	key := strings.ToLower(id)
+	if len(key) == 12 && strings.Trim(key, "0123456789abcdef") == "" {
+		return r.macPlaceholderFor(key)
 	}
 
-	r.macPlaceholderFor(key)
+	r.macMu.Lock()
+	defer r.macMu.Unlock()
+
+	number, ok := r.serials[key]
+	if !ok {
+		number = len(r.serials) + 1
+		r.serials[key] = number
+	}
+
+	return "<serial-" + strconv.Itoa(number) + ">"
+}
+
+// learnDeviceID numbers the speaker's own device id first, so its numbering does not
+// depend on which spelling the bundle shows first.
+func (r *redactor) learnDeviceID(id string) {
+	id = strings.TrimSpace(id)
+	if bareID.FindString(id) == id && isID(id) {
+		r.idPlaceholder(id)
+	}
 }
 
 // bareMACs matches, without separators, every MAC the redactor has met: a MAC written as

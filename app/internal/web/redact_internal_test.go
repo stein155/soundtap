@@ -134,3 +134,85 @@ func TestScrubNumbersMACInIPv6InterfaceID(t *testing.T) {
 		}
 	}
 }
+
+// A peer's id and serial are redacted without the redactor having learned them: bare,
+// in either case, in host names, in avahi lines, with and without separators, EUI-64.
+func TestScrubCatchesUnlearnedIDs(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+
+	text := strings.Join([]string{
+		`peer       : 020000000A01 "Woonkamer" 192.0.2.125:80`,
+		`peer       : 020000000a01 again`,
+		`local id   : soundtap-SERIAL0000000000A`,
+		`browse     : peer: Keuken on wlan0 (soundtap-SERIAL0000000000a.local 192.0.2.108:80)`,
+		`avahi-daemon[411]: Changing host name to 'soundtap-SERIAL0000000000B'.`,
+		`avahi-daemon[411]: Host name is SoundTouch-SERIAL0000000000B.local.`,
+		`peer       : 02:00:00:00:0A:01 and 02-00-00-00-0a-01`,
+		`inet6 fe80::ff:fe00:a01/64`,
+		`soundtap-netfail.log soundtap-root 20261204123456 capeff 00000000000034e0`,
+	}, "\n")
+
+	got := red.scrub(text)
+
+	for _, leak := range []string{"020000000A01", "SERIAL0000000000A", "SERIAL0000000000B", "0a01"} {
+		if strings.Contains(strings.ToLower(got), strings.ToLower(leak)) {
+			t.Errorf("scrub left %q in:\n%s", leak, got)
+		}
+	}
+
+	for _, keep := range []string{"soundtap-netfail.log", "soundtap-root", "20261204123456", "00000000000034e0"} {
+		if !strings.Contains(got, keep) {
+			t.Errorf("scrub mangled %q in:\n%s", keep, got)
+		}
+	}
+
+	// One id, one placeholder, in whatever spelling.
+	for label, want := range map[string]int{"<mac-1>": 5, "<serial-1>": 2, "<serial-2>": 2} {
+		if n := strings.Count(got, label); n != want {
+			t.Errorf("%s %d times, want %d:\n%s", label, n, want, got)
+		}
+	}
+}
+
+// An ST10's serial has a letter that is not hex (P), bare, in a peer line and learned as
+// the speaker's own id; a UUID keeps its last group; a JWT and TuneIn's query go.
+func TestScrubSerialLettersUUIDsAndTokens(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+	red.learnDeviceID("SERIAL000000P000C")
+
+	const uuid = "3f2b8c1e-91a4-4d3b-8e57-0a1b2c3d4e5f"
+
+	got := red.scrub(strings.Join([]string{
+		`peer       : SERIAL000000P000C "Werkkamer" 192.0.2.135:80`,
+		`peer       : SERIAL000000p000c again`,
+		`boot id    : ` + uuid,
+		`udn uuid:` + uuid,
+		`GET /x?dist=tunein&partnerId=ZqL8MhPA&partnertok=eyJhbGciOiJIUzI1NiJ9.eyJ0cnVzdGVkIjp0cnVlfQ.c2ln` +
+			`&serial=SERIAL000000P000C&TGT=TuneIn`,
+		`jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.abc_-123 end`,
+		`jwt2 eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.abcdef-a1b2c3d4e5f6-TAIL end`,
+	}, "\n"))
+
+	leaks := []string{"SERIAL000000P000C", "000000P000", "partnerId=Zq", "eyJ", "ZqL8MhPA", "abcdef", "TAIL"}
+	for _, leak := range leaks {
+		if strings.Contains(got, leak) {
+			t.Errorf("scrub left %q in:\n%s", leak, got)
+		}
+	}
+
+	if n := strings.Count(got, uuid); n != 2 {
+		t.Errorf("uuid kept %d times, want 2:\n%s", n, got)
+	}
+
+	if n := strings.Count(got, "<serial-1>"); n != 2 {
+		t.Errorf("<serial-1> %d times, want 2:\n%s", n, got)
+	}
+
+	if !strings.Contains(got, "dist=tunein") || !strings.Contains(got, "TGT=TuneIn") {
+		t.Errorf("scrub mangled the plain parameters:\n%s", got)
+	}
+}
