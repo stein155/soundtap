@@ -114,8 +114,7 @@ the speaker.
 <a id="route-1-the-installer"></a>
 <a id="install-from-the-update-server"></a>
 
-Your computer downloads SoundTap and serves it to the speaker over your local network.
-On macOS and Linux, the script uses Python 3.7 or newer for this handover.
+The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not download a package.
 
 1. On a computer on the same network, paste one line into Terminal (macOS, Linux) or
    PowerShell (Windows):
@@ -135,10 +134,13 @@ On macOS and Linux, the script uses Python 3.7 or newer for this handover.
    It lists every speaker on your network that still runs Bose's software, asks which ones
    get SoundTap and changes only those; nothing is installed on the computer. It skips
    models that are not supported yet, saying so.
-   On Windows the first run may ask whether PowerShell may use the network: allow it on
-   private networks, or the speaker cannot fetch the package from the computer. On a standard
-   account the Allow needs an administrator, and a prompt you dismissed can leave a block rule
-   (see PowerShell under Windows Defender Firewall, Allowed apps).
+   Then it asks each speaker to download SoundTap from GitHub itself and follows the install
+   through the speaker's own status. Bose's software can only open GitHub's https address when
+   the speaker's clock is right, and a speaker that lost power starts at 2015 until the speaker
+   has set its clock itself, usually within a minute. The command reads the speaker's clock
+   first and waits until it is right ("the speaker's clock is not set yet"); after about ten
+   minutes it stops and says so. Then check that the speaker has internet access, unplug it for
+   ten seconds, plug it in again, wait two minutes and run the command again.
 2. Go on with [What happens next](#5-what-happens-next).
 
 > [!NOTE]

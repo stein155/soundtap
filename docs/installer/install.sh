@@ -8,13 +8,14 @@
 #
 # Finds SoundTouch speakers that still run Bose's software on this computer's networks,
 # lets you pick which ones get SoundTap, and asks each to download and install it from
-# SoundTap's update feed. Nothing is installed on this
-# computer; it needs curl, and python3 (3.7 or newer) to hand the package to the speaker.
+# SoundTap's update feed. Nothing is installed on this computer; it needs curl. The speaker
+# downloads SoundTap from GitHub itself, once its own clock is right: this waits for that first.
 set -u
 FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch'
 # A preview model installs only from the preview package (ADR 0133), which this feed names; a
 # speaker is sent here only after its owner picked it and typed "preview".
 PREVIEW_FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch-preview'
+
 # This script's own site: its versions.json names the models SoundTap installs on, for this
 # script and install.ps1 alike.
 SITE='https://stein155.github.io/soundtap/installer'
@@ -172,103 +173,41 @@ find_moved() {
 }
 
 
-# serve_feed <feed> [speaker-ip]: stock firmware cannot fetch from GitHub over https once its clock is
-# lost. A stock speaker that was unplugged starts at 6 July 2015 (/etc/timestamp; the ST10 has no RTC
-# battery) and does not set its clock while its only time server, ntp.bose.com, does not resolve. Every https
-# certificate of today is then not yet valid, so the install never starts and its status stays idle;
-# the same package over http installs. This computer fetches the feed and the package and hands
-# them to the speaker over the local network, from a small web server that serves only those two and
-# stops when this script ends (or after a time limit if it is killed). Prints the address of that feed,
-# or nothing, with the reason on stderr, when python3 (3.7 or newer) is missing or the package cannot
-# be fetched.
-serve_feed() {
-	# On a Mac without the Command Line Tools python3 is a stub that only offers to install them.
-	python3 -c 'import sys, zlib, http.server; sys.exit(sys.version_info < (3, 7))' >/dev/null 2>&1 || { say "  (python3 3.7 or newer is missing on this computer, so it cannot hand the package to the speaker)" >&2; return 0; }
-	_key=$(printf '%s' "$1" | cksum | cut -d' ' -f1)
-	_dir="${tmp}/serve.${_key}"
-	mkdir -p "${_dir}/p" || return 0
-	if [ ! -e "${_dir}/ok" ]; then
-		curl -fsSL -m 30 -o "${_dir}/orig" "$1" 2>/dev/null || : >"${_dir}/orig"
-		_index=$(tr -d '\r\n' <"${_dir}/orig")
-		_img=$(printf '%s' "${_index}" | grep -o '<IMAGE [^>]*>' | head -n 1 || true)
-		_name=$(printf '%s' "${_img}" | sed -n 's/.*FILENAME="\([^"]*\)".*/\1/p')
-		_len=$(printf '%s' "${_img}" | sed -n 's/.*LENGTH="\([0-9]*\)".*/\1/p')
-		_crc=$(printf '%s' "${_img}" | sed -n 's/.*CRC="0x\([0-9a-fA-F]*\)".*/\1/p')
-		_host=$(printf '%s' "${_index}" | sed -n 's/.*HTTPHOST="\([^"]*\)".*/\1/p' | head -n 1)
-		_path=$(printf '%s' "${_index}" | sed -n 's/.*URLPATH="\([^"]*\)".*/\1/p' | head -n 1)
-		[ -n "${_name}" ] && [ -n "${_len}" ] && [ -n "${_crc}" ] && [ -n "${_host}" ] && [ -n "${_path}" ] || { say "  (could not read the feed $1)" >&2; return 0; }
-		say "Downloading ${_name} ($((_len / 1048576)) MB) to this computer, to hand it to the speaker…" >&2
-		curl -fL -m 1800 -o "${_dir}/p/${_name}" "${_host}/${_path}/${_name}" 2>/dev/null || { say "  (the download failed)" >&2; return 0; }
-		_size=$(wc -c <"${_dir}/p/${_name}" | tr -d ' ')
-		[ "${_size}" = "${_len}" ] || { say "  (the download has the wrong size)" >&2; return 0; }
-		python3 - "${_dir}/p/${_name}" "${_crc}" <<'PY' || { say "  (the download is damaged: its CRC differs from the feed's)" >&2; return 0; }
-import sys, zlib
-crc = 0
-with open(sys.argv[1], "rb") as f:
-    for block in iter(lambda: f.read(1 << 20), b""):
-        crc = zlib.crc32(block, crc)
-sys.exit(0 if crc == int(sys.argv[2], 16) else 1)
-PY
-		printf '%s' "${_name}" >"${_dir}/name"
-		: >"${_dir}/ok"
-	fi
-	_name=$(cat "${_dir}/name")
-	# Served from this computer's address toward this speaker, on a port the system picks.
-	_me=$(python3 -c 'import socket,sys; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect((sys.argv[1], 80)); print(s.getsockname()[0])' "${2:-192.0.2.1}" 2>/dev/null) || _me=''
-	[ -n "${_me}" ] || { say "  (could not find this computer's address on the speaker's network)" >&2; return 0; }
-	if [ -s "${_dir}/url.${_me}" ]; then cat "${_dir}/url.${_me}"; return 0; fi
-	# The web root holds the feed and the package, nothing else.
-	_web="${_dir}/web.${_me}"
-	mkdir -p "${_web}/p" || return 0
-	ln -sf "${_dir}/p/${_name}" "${_web}/p/${_name}"
-	python3 - "${_web}" "${_me}" "$$" $(((WAIT_MINUTES_ST20 + 5) * 60)) >"${_dir}/port.${_me}" 2>/dev/null <<'PY' &
-import functools, http.server, os, sys, threading, time
-
-class Handler(http.server.SimpleHTTPRequestHandler):
-    def list_directory(self, path):
-        self.send_error(404)
-
-    def log_message(self, *args):
-        pass
-
-root, address, parent, limit = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-server = http.server.ThreadingHTTPServer((address, 0), functools.partial(Handler, directory=root))
-
-def watch():
-    # Stops with the script that started it, or at the latest after limit seconds.
-    deadline = time.time() + limit
-    while time.time() < deadline:
-        time.sleep(1)
-        try:
-            os.kill(parent, 0)
-        except OSError:
-            break
-    os._exit(0)
-
-threading.Thread(target=watch, daemon=True).start()
-print(server.server_address[1], flush=True)
-server.serve_forever()
-PY
-	echo $! >>"${tmp}/serve.pids"
-	_i=0
-	while [ ! -s "${_dir}/port.${_me}" ] && [ "${_i}" -lt 50 ]; do sleep 0.1; _i=$((_i + 1)); done
-	_port=$(cat "${_dir}/port.${_me}")
-	[ -n "${_port}" ] || { say "  (the web server did not start)" >&2; return 0; }
-	sed "s#HTTPHOST=\"[^\"]*\"#HTTPHOST=\"http://${_me}:${_port}\"#g; s#URLPATH=\"[^\"]*\"#URLPATH=\"p\"#g" "${_dir}/orig" >"${_web}/feed"
-	printf 'http://%s:%s/feed\n' "${_me}" "${_port}" | tee "${_dir}/url.${_me}"
+# clock_now <ip>: the speaker's own UTC time in seconds, from Bose's :8090/clockTime, or nothing
+# when it does not answer with one.
+clock_now() {
+	_c=$(curl -s -m 4 "$(stock "$1" /clockTime || true)" 2>/dev/null | tr -d '\r\n' | sed -n 's/.*utcTime="\([0-9][0-9]*\)".*/\1/p' | head -n 1)
+	printf '%s' "${_c}"
 }
 
-# install_feed <ip>: the feed to send that speaker to: the one this computer hands over when it
-# can (see serve_feed), else the one on GitHub, which Bose's software may not be able to open.
-install_feed() {
-	_f=$(feed_for "$1" "${tmp}/list")
-	_local=$(serve_feed "${_f}" "$1")
-	if [ -n "${_local}" ]; then
-		printf '%s\n' "${_local}"
-	else
-		: >"${tmp}/github.$1"
-		printf '%s\n' "${_f}"
-	fi
+# wait_clock <ip>: stock fetches SoundTap from GitHub over https, which fails while the speaker's
+# clock is wrong (every certificate of today is then not yet valid). A speaker that lost power
+# starts at 6 July 2015 (the ST10 has no clock battery) and sets its clock itself once it has
+# internet, usually within a minute; one night it stayed at 2015 for at least 27 minutes. This waits until its clock is within 5 minutes of this computer's, and gives
+# up after CLOCK_WAIT seconds (10 minutes). Returns 1 then, with advice.
+wait_clock() {
+	_end=$(($(date +%s) + ${SOUNDTAP_CLOCK_WAIT:-600}))
+	_shown=''
+	while :; do
+		_t=$(clock_now "$1")
+		_d=$(($(date +%s) - ${_t:-0}))
+		[ "${_d}" -ge 0 ] || _d=$((-_d))
+		[ -z "${_t}" ] || [ "${_d}" -gt 300 ] || return 0
+		[ "$(date +%s || true)" -lt "${_end}" ] || break
+		if [ -z "${_shown}" ] || [ "$(date +%s || true)" -ge "${_shown}" ]; then
+			if [ -n "${_t}" ]; then
+				say "$1: the speaker's clock is not set yet (it needs the internet for that); waiting for it, up to $((${SOUNDTAP_CLOCK_WAIT:-600} / 60)) minutes…"
+			else
+				say "$1: the speaker does not report its clock yet; waiting for it, up to $((${SOUNDTAP_CLOCK_WAIT:-600} / 60)) minutes…"
+			fi
+			_shown=$(($(date +%s) + 60))
+		fi
+		sleep "${SOUNDTAP_TICK:-5}"
+	done
+	say "$1: the speaker's clock is still not set after $((${SOUNDTAP_CLOCK_WAIT:-600} / 60)) minutes, so it cannot download SoundTap from GitHub."
+	say "    Nothing was changed on the speaker. Check that it has internet access (the router, and that the speaker"
+	say "    is on the network), unplug it for 10 seconds and plug it in again, wait two minutes, and run this again."
+	return 1
 }
 
 # follow_install <ips>: follows each speaker through Bose's own status, :8090/swUpdateQuery,
@@ -365,7 +304,7 @@ follow_install() {
 				say "${ip}: the install did not start (Bose's software stays idle at 0%). Asking again…"
 				: >"${tmp}/retried.${ip}"
 				rm -f "${tmp}/confirmed.${ip}"
-				_feed=$(cat "${tmp}/feed.${ip}" 2>/dev/null || feed_for "${ip}" "${tmp}/list")
+				_feed=$(feed_for "${ip}" "${tmp}/list")
 				start_install "${ip}" "${_feed}"
 				if [ -n "${start_ok}" ]; then
 					: >"${tmp}/confirmed.${ip}"
@@ -379,7 +318,7 @@ follow_install() {
 			else
 				say "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
 				say "    Its last answer: ${reply}"
-				[ ! -e "${tmp}/github.${ip}" ] || say "    The speaker was sent to GitHub's https address, which stock firmware cannot open while its clock is not set (it starts at 2015 after a power cut); run this on a computer with python3 3.7 or newer."
+				say "    The speaker downloads SoundTap from GitHub over https, which fails when it has no internet access or its clock is wrong."
 				say "    Nothing was changed on the speaker. Power it off and on (unplug it for 10 seconds), wait until it"
 				say "    is ready, and run this again. If it still does not start, see 'When something goes wrong' in the install guide."
 				failed="${failed} ${ip}"
@@ -396,13 +335,7 @@ follow_install() {
 	[ -z "${failed}" ]
 }
 
-# The web server that hands the package over (serve_feed) stops with this script.
-cleanup() {
-	if [ -r "${tmp}/serve.pids" ]; then
-		while read -r _pid; do kill "${_pid}" 2>/dev/null; done <"${tmp}/serve.pids"
-	fi
-	rm -rf "${tmp}"
-}
+cleanup() { rm -rf "${tmp}"; }
 
 # Tests load the functions above without running the installer.
 [ -z "${SOUNDTAP_INSTALLER_FUNCTIONS:-}" ] || return 0
@@ -503,9 +436,15 @@ say "  https://stein155.github.io/soundtap/owners/install/#going-back-to-bose"
 ask "Continue? (y/n) "
 case "${reply}" in [yYjJ]*) ;; *) say "Stopped; nothing was changed."; exit 1 ;; esac
 
+# The speaker fetches SoundTap from GitHub over https, which needs its clock to be right.
+ready='' notready=''
 for ip in ${picked}; do
-	feed=$(install_feed "${ip}")
-	printf '%s\n' "${feed}" >"${tmp}/feed.${ip}"
+	if wait_clock "${ip}"; then ready="${ready} ${ip}"; else notready="${notready} ${ip}"; fi
+done
+[ -n "${ready}" ] || exit 1
+picked=${ready}
+for ip in ${picked}; do
+	feed=$(feed_for "${ip}" "${tmp}/list")
 	start_install "${ip}" "${feed}"
 	if [ -n "${start_ok}" ]; then
 		: >"${tmp}/confirmed.${ip}"
@@ -528,4 +467,5 @@ say ""
 say "Following the install through the speaker's own status. Leave the speakers alone and keep them"
 say "plugged in; once it starts, this takes about five minutes."
 [ -z "${st20}" ] || say "A SoundTouch 20 takes longer, and often comes back at another address: this waits up to ${WAIT_MINUTES} minutes."
-follow_install "${picked}"
+follow_install "${picked}" || exit 1
+[ -z "${notready}" ]

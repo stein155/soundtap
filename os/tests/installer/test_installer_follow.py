@@ -15,7 +15,6 @@ import tempfile
 import threading
 import time
 import unittest
-import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -81,9 +80,15 @@ class FakeSpeaker:
     gone (404), and /api/version answers only when ``soundtap`` is set and the replies ran out.
     """
 
-    def __init__(self, replies: list[str], *, start_status: int = 200, soundtap: bool = False) -> None:
-        """Serve ``replies`` in turn; ``start_status`` answers swUpdateStart; ``soundtap`` answers /api/version at the end."""
-        self.replies, self.queries, self.starts = list(replies), 0, []
+    def __init__(self, replies: list[str], *, start_status: int = 200, soundtap: bool = False,
+                 clocks: list[int | None] | None = None) -> None:
+        """Serve ``replies`` in turn; ``start_status`` answers swUpdateStart; ``soundtap`` answers /api/version at the end.
+
+        ``clocks`` are the utcTime values /clockTime answers in turn (the last one stays); ``None`` is an
+        answer without one. By default the clock is right.
+        """
+        self.replies, self.queries, self.starts, self.clock_reads = list(replies), 0, [], 0
+        self.clocks = clocks if clocks is not None else [int(time.time())]
         speaker = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -97,7 +102,12 @@ class FakeSpeaker:
                 self.wfile.write(body.encode())
 
             def do_GET(self) -> None:
-                if self.path == "/swUpdateQuery":
+                if self.path == "/clockTime":
+                    value = speaker.clocks[min(speaker.clock_reads, len(speaker.clocks) - 1)]
+                    speaker.clock_reads += 1
+                    attribute = "" if value is None else f' utcTime="{value}" clockError="0"'
+                    self.reply(200, f'<?xml version="1.0" encoding="UTF-8" ?><clockTime domain="0"{attribute}/>')
+                elif self.path == "/swUpdateQuery":
                     n = speaker.queries
                     speaker.queries += 1
                     if n < len(speaker.replies):
@@ -152,12 +162,12 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
             speaker = FakeSpeaker([query("IDLE", 0)] * 100, start_status=500)
             self.addCleanup(speaker.close)
             with self.subTest(shell=shell):
-                done = self.run_script(shell, speaker, ': >"$tmp/github.127.0.0.1"\nfollow_install 127.0.0.1')
+                done = self.run_script(shell, speaker, "follow_install 127.0.0.1")
                 self.assertNotEqual(done.returncode, 0, done.stdout)
                 self.assertIn("the install did not start", done.stdout)
                 self.assertIn("did not start, also not after asking twice", done.stdout)
                 self.assertNotIn("Installing", done.stdout)
-                self.assertIn("cannot open while its clock is not set", done.stdout)
+                self.assertIn("downloads SoundTap from GitHub over https", done.stdout)
                 self.assertNotIn("done, it runs SoundTap", done.stdout)
                 self.assertEqual(len(speaker.starts), 1, "one more try, no more")
                 self.assertIn('<swUpdateStart indexUrl="https://raw.githubusercontent.com/', speaker.starts[0])
@@ -180,46 +190,6 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
                 self.assertLess(out.index("downloading 34%"), out.index("installing\n"))
                 self.assertLess(out.index("restarting into SoundTap"), out.index("done, it runs SoundTap"))
                 self.assertEqual(speaker.starts, [])
-
-    def test_the_package_is_handed_over_from_this_computer(self) -> None:
-        """serve_feed fetches the feed and the package and serves them over http, with the feed rewritten to that address."""
-        package = b"SoundTap package " * 1000
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "up").mkdir()
-            (root / "up/SoundTap-Core-1.stu").write_bytes(package)
-            crc = zlib.crc32(package)
-            index = ('<INDEX><DEVICE ID="0x0939"><HARDWARE><RELEASE REVISION="99" HTTPHOST="file://' + str(root) +
-                     '" URLPATH="up" USBPATH="/up/Update.stu">\n<IMAGE SUBID="0" LENGTH="' + str(len(package)) +
-                     f'" CRC="0x{crc:08x}" FILENAME="SoundTap-Core-1.stu"/></RELEASE></HARDWARE></DEVICE></INDEX>')
-            (root / "index").write_text(index)
-            for shell in self.shells():
-                with self.subTest(shell=shell):
-                    done = subprocess.run(
-                        [shell, "-c", f""". docs/installer/install.sh
-tmp=$(mktemp -d)
-url=$(serve_feed file://{root}/index 127.0.0.1)
-echo "$url"
-curl -s "$url"
-echo ---
-curl -s "${{url%/feed}}/p/SoundTap-Core-1.stu" | cksum
-echo ---
-for path in / /p/ /orig /name /ok; do curl -s -o /dev/null -w '%{{http_code}} ' "${{url%/feed}}$path"; done
-echo
-echo ---
-cleanup
-curl -s -m 2 "$url" >/dev/null || echo stopped
-"""], cwd=ROOT, text=True, capture_output=True, timeout=120, check=False,
-                        env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1"})
-                    url, rest = done.stdout.split("\n", 1)
-                    served, checksum, codes, stopped = rest.split("---\n")
-                    self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/feed$", done.stdout + done.stderr)
-                    self.assertIn(f'HTTPHOST="{url.removesuffix("/feed")}"', served)
-                    self.assertIn('URLPATH="p"', served)
-                    self.assertNotIn("file://", served)
-                    self.assertIn("\n", served, "the feed keeps its lines")
-                    self.assertEqual(checksum.split()[1], str(len(package)))
-                    self.assertEqual(codes.split() + stopped.split(), ["404"] * 5 + ["stopped"], "only the feed and the package are served")
 
     def test_the_start_records_the_status_and_the_body(self) -> None:
         """A refused start says the HTTP status and the body; an accepted one says nothing."""
@@ -248,51 +218,31 @@ curl -s -m 2 "$url" >/dev/null || echo stopped
         done = self.run_script("sh", speaker, body)
         self.assertEqual(done.stdout.split(), ["downloading", "7", "installing", "55", "completed", "0", "0", "idle", "0"])
 
-    def serve(self, shell: str, index_len: int, index_crc: int, package: bytes, python: str = "") -> subprocess.CompletedProcess[str]:
-        """Run serve_feed on a feed that names ``package`` with the given length and CRC."""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "up").mkdir()
-            (root / "up/P.stu").write_bytes(package)
-            (root / "index").write_text(
-                f'<INDEX><DEVICE><HARDWARE><RELEASE HTTPHOST="file://{root}" URLPATH="up">\n'
-                f'<IMAGE LENGTH="{index_len}" CRC="0x{index_crc:08x}" FILENAME="P.stu"/></RELEASE></HARDWARE></DEVICE></INDEX>')
-            return subprocess.run([shell, "-c", f". docs/installer/install.sh\n{python}\ntmp=$(mktemp -d)\n"
-                                   f'echo "url=[$(serve_feed file://{root}/index 127.0.0.1)]"'], cwd=ROOT, text=True,
-                                  capture_output=True, timeout=60, check=False,
-                                  env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1"})
-
-    def test_a_package_that_does_not_match_the_feed_is_not_handed_over(self) -> None:
-        """A wrong size or CRC gives no feed and the true reason; an unusable python3 gives no download at all."""
-        package = b"x" * 5000
-        crc = zlib.crc32(package)
+    def test_the_install_waits_for_the_speakers_clock(self) -> None:
+        """A speaker at 2015 is waited for until its clock is within five minutes of this computer's; then it goes on."""
+        now = int(time.time())
         for shell in self.shells():
+            speaker = FakeSpeaker([], clocks=[1436000000, 1436000010, now - 120])
+            self.addCleanup(speaker.close)
             with self.subTest(shell=shell):
-                done = self.serve(shell, len(package) + 1, crc, package)
-                self.assertIn("url=[]", done.stdout)
-                self.assertIn("wrong size", done.stderr)
-                done = self.serve(shell, len(package), crc ^ 1, package)
-                self.assertIn("url=[]", done.stdout)
-                self.assertIn("damaged", done.stderr)
-                self.assertNotIn("wrong size", done.stderr)
-                # A python3 that fails (the macOS stub) or is too old: nothing is downloaded, and it says python3.
-                done = self.serve(shell, len(package), crc, package, python="python3() { return 1; }")
-                self.assertIn("url=[]", done.stdout)
-                self.assertIn("python3 3.7 or newer is missing", done.stderr)
-                self.assertNotIn("Downloading", done.stderr)
-                self.assertNotIn("damaged", done.stderr)
+                done = self.run_script(shell, speaker, 'wait_clock 127.0.0.1; echo "rc=$?"')
+                self.assertIn("the speaker's clock is not set yet", done.stdout)
+                self.assertIn("rc=0", done.stdout)
+                self.assertGreaterEqual(speaker.clock_reads, 3)
 
-    def test_the_web_server_stops_with_the_script_that_started_it(self) -> None:
-        """When that script ends without cleaning up (kill -9, a lost ssh session), the server stops by itself."""
-        package = b"y" * 3000
+    def test_a_clock_that_stays_wrong_gives_up_with_advice(self) -> None:
+        """A clock that never comes right (or is not reported) ends the wait, says what to try, and fails."""
         for shell in self.shells():
-            with self.subTest(shell=shell):
-                done = self.serve(shell, len(package), zlib.crc32(package), package)
-                url = done.stdout.split("[", 1)[1].split("]")[0]
-                self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/feed$", done.stdout + done.stderr)
-                time.sleep(3)
-                refused = subprocess.run(["curl", "-s", "-m", "2", url], capture_output=True, check=False)
-                self.assertNotEqual(refused.returncode, 0, "the server outlived its script")
+            for clocks in ([1436000000], [None]):
+                speaker = FakeSpeaker([], clocks=clocks)
+                self.addCleanup(speaker.close)
+                with self.subTest(shell=shell, clocks=clocks):
+                    done = self.run_script(shell, speaker, 'SOUNDTAP_CLOCK_WAIT=3; wait_clock 127.0.0.1; echo "rc=$?"')
+                    self.assertIn("still not set after", done.stdout)
+                    self.assertIn("Check that it has internet access", done.stdout)
+                    self.assertIn("unplug it for 10 seconds", done.stdout)
+                    self.assertIn("rc=1", done.stdout)
+                    self.assertEqual(speaker.starts, [], "nothing is asked of the speaker")
 
     def test_idle_after_progress_is_a_stopped_install(self) -> None:
         """Idle again after downloading: the install stopped, and it says so without asking again."""
@@ -328,7 +278,6 @@ curl -s -m 2 "$url" >/dev/null || echo stopped
                 self.assertNotEqual(done.returncode, 0, done.stdout)
                 self.assertIn("install request sent again", done.stdout)
                 self.assertIn("did not start, also not after asking twice", done.stdout)
-                self.assertNotIn("while its clock is not set", done.stdout, "only a speaker sent to GitHub gets that hint")
                 self.assertEqual(len(speaker.starts), 1)
 
 
@@ -361,47 +310,9 @@ foreach ($id in '020000A1B230', '020000a1b230', '020000FFFFFF') {{
         self.assertEqual(out.stdout.splitlines(), [MOVED_TO, MOVED_TO, ""])
 
 
-class FeedHost:
-    """A web server on 127.0.0.1 serving /feed (an index naming one package) and the package at /up/."""
-
-    def __init__(self, package: bytes, *, crc: int | None = None) -> None:
-        """Serve ``package`` with an index that names its CRC (``crc`` if given, else the true one)."""
-        self.package = package
-        host = self
-        crc = zlib.crc32(package) if crc is None else crc
-
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def log_message(self, *args: object) -> None:
-                pass
-
-            def do_GET(self) -> None:
-                if self.path == "/feed":
-                    body = (f'<INDEX><DEVICE ID="0x0939"><HARDWARE><RELEASE REVISION="99" HTTPHOST="http://127.0.0.1:{host.port}"'
-                            f' URLPATH="up" USBPATH="/up/Update.stu">\n<IMAGE SUBID="0" LENGTH="{len(package)}" CRC="0x{crc:08x}"'
-                            f' FILENAME="SoundTap-Core-1.stu"/></RELEASE></HARDWARE></DEVICE></INDEX>').encode()
-                elif self.path == "/up/SoundTap-Core-1.stu":
-                    body = package
-                else:
-                    self.send_error(404)
-                    return
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.port = self.server.server_address[1]
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-
-    def close(self) -> None:
-        """Stop serving."""
-        self.server.shutdown()
-        self.server.server_close()
-
-
 @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
 class InstallPs1StatusTest(unittest.TestCase):
-    """install.ps1 hands the package over from this computer, and follows Bose's status like install.sh."""
+    """install.ps1 waits for the speaker's clock, and follows Bose's status like install.sh."""
 
     @staticmethod
     def run_ps(program: str, speaker: FakeSpeaker | None = None) -> subprocess.CompletedProcess[str]:
@@ -414,53 +325,11 @@ class InstallPs1StatusTest(unittest.TestCase):
         return subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", source + "\n" + program],
                               cwd=ROOT, text=True, capture_output=True, check=False, timeout=180, env=env)
 
-    def test_the_package_is_handed_over_from_this_computer(self) -> None:
-        """Start-Feed serves the feed (rewritten to this computer) and the package, nothing else, and stops with the script."""
-        package = b"SoundTap package " * 5000
-        host = FeedHost(package)
-        self.addCleanup(host.close)
-        done = self.run_ps(f"""$url = Start-Feed 'http://127.0.0.1:{host.port}/feed' '127.0.0.1'
-$url
-$base = $url -replace '/feed$', ''
-(Invoke-WebRequest -UseBasicParsing $url).Content
-'---'
-(Invoke-WebRequest -UseBasicParsing "$base/p/SoundTap-Core-1.stu").RawContentLength
-'---'
-foreach ($path in '/', '/p/', '/p/other', '/feed/x', '/up/SoundTap-Core-1.stu') {{
-    try {{ $null = Invoke-WebRequest -UseBasicParsing "$base$path"; '200' }} catch {{ [string][int]$_.Exception.Response.StatusCode }}
-}}
-'---'
-foreach ($c in $script:cleanups) {{ & $c }}
-try {{ $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 $url; 'still up' }} catch {{ 'stopped' }}
-""")
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        _progress, url, rest = done.stdout.split("\n", 2)
-        self.assertIn("Downloading SoundTap-Core-1.stu", _progress)
-        served, size, codes, stopped = rest.split("---\n")
-        self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/feed$", done.stdout)
-        self.assertIn(f'HTTPHOST="{url.removesuffix("/feed")}"', served)
-        self.assertIn('URLPATH="p"', served)
-        self.assertNotIn(f":{host.port}", served)
-        self.assertEqual(size.strip(), str(len(package)))
-        self.assertEqual(codes.split(), ["404"] * 5, "only the feed and the package are served")
-        self.assertEqual(stopped.strip(), "stopped")
-
-    def test_a_package_that_does_not_match_the_feed_is_not_handed_over(self) -> None:
-        """A wrong CRC gives no feed and says why; the speaker is then sent to the feed on GitHub."""
-        package = b"x" * 5000
-        host = FeedHost(package, crc=zlib.crc32(package) ^ 1)
-        self.addCleanup(host.close)
-        done = self.run_ps(f"""$url = Start-Feed 'http://127.0.0.1:{host.port}/feed' '127.0.0.1'
-"url=[$url]"
-""")
-        self.assertIn("url=[]", done.stdout, done.stdout + done.stderr)
-        self.assertIn("damaged", done.stdout)
-
     def follow(self, speaker: FakeSpeaker, setup: str = "") -> subprocess.CompletedProcess[str]:
         """Run Wait-Install on the fake speaker for one minute at most."""
         return self.run_ps(f"""$ip = '127.0.0.1'
 $waitMinutes = 1; $prefixes = @(); $ids = @{{ $ip = 'AABBCCDDEEFF' }}
-$confirmed = @{{}}; $github = @{{}}; $speakerFeed = @{{ $ip = 'http://127.0.0.1/feed' }}
+$confirmed = @{{}}; $speakerFeed = @{{ $ip = 'https://example.test/feed' }}
 Add-Type -AssemblyName System.Net.Http
 $http = New-Object System.Net.Http.HttpClient
 function Start-Process {{ }}
@@ -483,16 +352,16 @@ function Start-Process {{ }}
         self.assertEqual(speaker.starts, [])
 
     def test_a_speaker_that_stays_idle_is_asked_again_once_then_fails_honestly(self) -> None:
-        """Idle at 0 % forever: one more request, then the failure, with the GitHub hint when it was sent there."""
+        """Idle at 0 % forever: one more request, then the failure, with the GitHub hint."""
         speaker = FakeSpeaker([query("IDLE", 0)] * 100, start_status=500)
         self.addCleanup(speaker.close)
-        out = self.follow(speaker, "$github[$ip] = $true").stdout
+        out = self.follow(speaker).stdout
         self.assertIn("the install did not start", out)
         self.assertIn("did not start, also not after asking twice", out)
-        self.assertIn("while its clock is not set", out)
+        self.assertIn("downloads SoundTap from GitHub over https", out)
         self.assertNotIn("done, it runs SoundTap", out)
         self.assertEqual(len(speaker.starts), 1, "one more try, no more")
-        self.assertIn('<swUpdateStart indexUrl="http://127.0.0.1/feed"/>', speaker.starts[0])
+        self.assertIn('<swUpdateStart indexUrl="https://example.test/feed"/>', speaker.starts[0])
 
     def test_idle_after_installing_is_a_restart_not_a_failure(self) -> None:
         """Bose's software may read idle in the gap before it dies: after installing that is the restart."""
@@ -511,6 +380,24 @@ function Start-Process {{ }}
         self.assertIn("the install did not start", out)
         self.assertNotIn("installing\n", out)
         self.assertIn("ok=False", out)
+
+    def test_the_install_waits_for_the_speakers_clock(self) -> None:
+        """A speaker at 2015 is waited for until its clock is within five minutes of this computer's."""
+        speaker = FakeSpeaker([], clocks=[1436000000, 1436000010, int(time.time()) - 120])
+        self.addCleanup(speaker.close)
+        out = self.run_ps("$tick = 1; $clockWait = 60\n\"ok=$(Wait-Clock '127.0.0.1')\"", speaker).stdout
+        self.assertIn("the speaker's clock is not set yet", out)
+        self.assertIn("ok=True", out)
+
+    def test_a_clock_that_stays_wrong_gives_up_with_advice(self) -> None:
+        """A clock that never comes right ends the wait, says what to try, and fails."""
+        speaker = FakeSpeaker([], clocks=[1436000000])
+        self.addCleanup(speaker.close)
+        out = self.run_ps("$tick = 1; $clockWait = 3\n\"ok=$(Wait-Clock '127.0.0.1')\"", speaker).stdout
+        self.assertIn("still not set after", out)
+        self.assertIn("Check that it has internet access", out)
+        self.assertIn("ok=False", out)
+        self.assertEqual(speaker.starts, [])
 
     def test_idle_after_progress_is_a_stopped_install(self) -> None:
         """Idle again after downloading: the install stopped, and it says so without asking again."""
