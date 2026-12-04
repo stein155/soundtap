@@ -223,7 +223,9 @@ imported when there is no SoundTap preset file yet. Only radio stations come ove
 music services, or music from your computer or a media server stay empty. This needs the stock
 `Presets.xml` to still be on the speaker. This has not yet been checked on
 hardware. Existing SoundTap presets are kept, and a factory reset does not import stock presets
-again. To store a preset, search for a station and hold a preset tile, or choose a Spotify
+again. After a return to Bose's software, the presets you set there replace the SoundTap
+presets in the same slots the next time SoundTap starts; slots you did not change on Bose, and
+Bose's name and clock, are left as they are. To store a preset, search for a station and hold a preset tile, or choose a Spotify
 playlist or album or a media-server item.
 
 ### Does the Bose SoundTouch app keep working?

@@ -638,6 +638,20 @@ func openPresets(
 	return presets, lookups
 }
 
+// keepStockPresets stores stock's TuneIn presets and writes its Radio Browser ones down beside
+// the presets file, for the lookups.
+func keepStockPresets(presets *store.Store, stock stockPresetSet, dir string, log *slog.Logger) {
+	for _, preset := range stock.taken {
+		err := presets.Set(preset)
+		if err != nil {
+			log.Warn("preset from stock not kept", "slot", preset.Slot, "err", err)
+		}
+	}
+
+	recordPendingStockPresets(filepath.Join(dir, stockPendingName), stock.pending,
+		trustedNow(time.Now(), clocksync.Synced), log)
+}
+
 // loadPresets opens the preset store and puts its presets on the speaker.
 func loadPresets(
 	ctx context.Context, state *speakerstate.Speaker, path string, stockPresets func() stockPresetSet,
@@ -653,21 +667,27 @@ func loadPresets(
 	presets, err := store.Open(path)
 	atomicjson.LogLoad(log, "presets", path, err)
 
-	if stockPresets != nil && statErr == nil {
-		log.Info("stock presets not taken over: this speaker has presets of its own", "path", path)
-	}
-
-	if stockPresets != nil && errors.Is(statErr, fs.ErrNotExist) {
+	if stockPresets != nil {
 		stock := stockPresets()
-		for _, preset := range stock.taken {
-			err := presets.Set(preset)
-			if err != nil {
-				log.Warn("preset from stock not kept", "slot", preset.Slot, "err", err)
-			}
-		}
 
-		recordPendingStockPresets(filepath.Join(filepath.Dir(path), stockPendingName), stock.pending,
-			trustedNow(time.Now(), clocksync.Synced), log)
+		switch {
+		case stock.replace != nil:
+			// A return to stock changed these slots there: stock's presets win in them.
+			for _, slot := range stock.replace {
+				err := presets.Remove(slot)
+				if err != nil {
+					log.Warn("preset from before the return to stock not removed", "slot", slot, "err", err)
+				}
+			}
+
+			keepStockPresets(presets, stock, filepath.Dir(path), log)
+		case statErr == nil:
+			log.Info("stock presets not taken over: this speaker has presets of its own", "path", path)
+		case errors.Is(statErr, fs.ErrNotExist):
+			keepStockPresets(presets, stock, filepath.Dir(path), log)
+		default:
+			log.Info("stock presets: nothing to take over", "path", path)
+		}
 	}
 
 	for _, preset := range presets.All() {

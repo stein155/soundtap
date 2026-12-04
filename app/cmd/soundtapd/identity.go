@@ -4,6 +4,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/xml"
 	"errors"
@@ -11,8 +12,10 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -428,8 +431,9 @@ const stockTakenName = ".stock-imported"
 
 // stockLeftovers reads what stock left behind for this start to take over: its name, its
 // presets and its clock settings. Each is nil when there is nothing to take over. home is
-// set only on the first start after an install from stock: finish then records that the
-// takeover is behind it.
+// set when this start takes something over: the first start after an install from stock
+// (all three), or a later one that takes over presets stock changed after a return to Bose
+// (the presets only). finish then records that the takeover is behind it.
 type stockLeftovers struct {
 	name    func() string
 	presets func() stockPresetSet
@@ -438,11 +442,12 @@ type stockLeftovers struct {
 }
 
 // stockTakeover is what this start takes over from stock: everything on the first start
-// after an install from Bose's software, nothing otherwise. Each part logs what stock's
+// after an install from Bose's software; after that only the presets of slots stock changed
+// (stockReturnTakeover), else nothing. Each part logs what stock's
 // file gave, so a takeover that brings nothing says why.
 func stockTakeover(home string, log *slog.Logger) stockLeftovers {
 	if stockTaken(home) {
-		return stockLeftovers{name: nil, presets: nil, clock: nil, home: ""}
+		return stockReturnTakeover(home, log)
 	}
 
 	log.Info("first start after an install from stock: taking over its name, presets and clock")
@@ -521,8 +526,144 @@ func stockTaken(home string) bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
+// stockSums fingerprints what stock's Presets.xml holds that SoundTap takes over, by slot:
+// the source, location and name of each preset, so a rewrite of the file, a date or a logo
+// changes nothing. Empty when the file is missing, unreadable or holds none of those.
+func stockSums() map[int]string {
+	set, _, err := readStockPresets()
+	if err != nil {
+		return nil
+	}
+
+	sums := map[int]string{}
+	for _, preset := range set.taken {
+		sums[preset.Slot] = fmt.Sprintf("%x",
+			sha256.Sum256([]byte(preset.Source+"\n"+preset.Location+"\n"+preset.Name)))
+	}
+
+	for _, preset := range set.pending {
+		sums[preset.Slot] = fmt.Sprintf("%x",
+			sha256.Sum256([]byte(sourceRadioBrowser+"\n"+preset.UUID+"\n"+preset.Name)))
+	}
+
+	return sums
+}
+
+// stockMarker is the marker's content: a line "slot sum" for each of stockSums, "none"
+// for no preset at all. Only a marker an earlier build wrote is empty.
+func stockMarker() string {
+	sums := stockSums()
+	if len(sums) == 0 {
+		return "none"
+	}
+
+	var out strings.Builder
+
+	for _, slot := range slices.Sorted(maps.Keys(sums)) {
+		fmt.Fprintf(&out, "%d %s\n", slot, sums[slot])
+	}
+
+	return out.String()
+}
+
+// stockReturnTakeover is the takeover of a start after the first: the presets of the slots
+// where stock's now differ from what the marker recorded, which happens when the speaker
+// went back to Bose's software and its owner changed presets there. Only those slots are
+// replaced; the others, and the name and clock, stay as they are. Nothing when stock holds
+// no preset to take over. A marker an earlier build wrote empty has nothing to compare
+// with (and a file time written while the clock was wrong would lie): it only gets the
+// current fingerprint.
+func stockReturnTakeover(home string, log *slog.Logger) stockLeftovers {
+	none := stockLeftovers{name: nil, presets: nil, clock: nil, home: ""}
+
+	data, err := os.ReadFile(filepath.Join(home, stockTakenName))
+	if err != nil {
+		return none
+	}
+
+	if len(data) == 0 {
+		err = markStockTaken(home)
+		if err != nil {
+			log.Warn("record stock's presets", "err", err)
+		}
+
+		return none
+	}
+
+	before := parseStockMarker(string(data))
+
+	set, _, err := readStockPresets()
+	if err != nil {
+		return none
+	}
+
+	sums := stockSums()
+
+	var changed []int
+
+	for slot, sum := range sums {
+		if before[slot] != sum {
+			changed = append(changed, slot)
+		}
+	}
+
+	if len(changed) == 0 {
+		return none
+	}
+
+	slices.Sort(changed)
+	log.Info("stock's presets changed since the takeover: taking those slots over", "slots", changed)
+
+	return stockLeftovers{name: nil, clock: nil, home: home, presets: func() stockPresetSet {
+		return changedStockPresets(home, set, changed)
+	}}
+}
+
+// changedStockPresets is what a return to stock replaces: stock's presets in the changed
+// slots. A Radio Browser preset still waiting for its lookup in another slot stays waiting.
+func changedStockPresets(home string, set stockPresetSet, changed []int) stockPresetSet {
+	out := stockPresetSet{taken: nil, pending: nil, replace: changed}
+
+	for _, preset := range set.taken {
+		if slices.Contains(changed, preset.Slot) {
+			out.taken = append(out.taken, preset)
+		}
+	}
+
+	kept, _ := readPendingStockPresets(filepath.Join(home, stockPendingName))
+	for _, preset := range kept.Presets {
+		if !slices.Contains(changed, preset.Slot) {
+			out.pending = append(out.pending, preset)
+		}
+	}
+
+	for _, preset := range set.pending {
+		if slices.Contains(changed, preset.Slot) {
+			out.pending = append(out.pending, preset)
+		}
+	}
+
+	return out
+}
+
+// parseStockMarker is the "slot sum" lines of a marker by slot.
+func parseStockMarker(data string) map[int]string {
+	before := map[int]string{}
+
+	for line := range strings.SplitSeq(data, "\n") {
+		slot, sum, ok := strings.Cut(line, " ")
+		n, convErr := strconv.Atoi(slot)
+
+		if ok && convErr == nil {
+			before[n] = sum
+		}
+	}
+
+	return before
+}
+
 func markStockTaken(home string) error {
-	err := os.WriteFile(filepath.Join(home, stockTakenName), nil, stockTakenMode)
+	err := os.WriteFile(filepath.Join(home, stockTakenName), []byte(stockMarker()), stockTakenMode)
 	if err != nil {
 		return fmt.Errorf("mark stock taken over: %w", err)
 	}
@@ -549,6 +690,9 @@ type stockPreset struct {
 type stockPresetSet struct {
 	taken   []store.Preset
 	pending []pendingStockPreset
+	// replace is set only after a return to stock: the slots to clear first, which stock's
+	// presets here then fill. nil on the first start, which keeps the presets it finds.
+	replace []int
 }
 
 // stockPresets reads the radio presets stock left behind. Only TuneIn and Radio Browser

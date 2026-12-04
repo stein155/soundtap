@@ -7,12 +7,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"errors"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/store"
 )
 
 func TestIdentityDefaultsAreModelSpecific(t *testing.T) {
@@ -683,9 +683,24 @@ func TestStockTakeoverLogsWhy(t *testing.T) {
 	}
 }
 
+// stockXML is a stock Presets.xml with one TuneIn preset per slot id given.
+func stockXML(ids ...string) string {
+	var out strings.Builder
+
+	out.WriteString("<presets>")
+
+	for _, id := range ids {
+		out.WriteString(`<preset id="` + id + `" createdOn="1" updatedOn="2"><ContentItem source="TUNEIN" ` +
+			`type="stationurl" location="/v1/playback/station/s` + id + `"><itemName>Station ` + id +
+			`</itemName></ContentItem></preset>`)
+	}
+
+	return out.String() + "</presets>"
+}
+
 // A speaker that went back to Bose's software and came back keeps SoundTap's home on the
-// volume. When stock changed its presets meanwhile, the next start takes stock's over the
-// old ones; when stock left them alone, the owner's SoundTap presets stay.
+// volume. The next start takes over the slots whose presets stock changed meanwhile, and
+// nothing else: not the other slots, not what stock only rewrote, not a file it cannot read.
 //
 //nolint:paralleltest // swaps package variables other tests read: stockPresetsPath
 func TestStockTakeoverAfterReturnToStock(t *testing.T) {
@@ -694,51 +709,116 @@ func TestStockTakeoverAfterReturnToStock(t *testing.T) {
 	t.Cleanup(func() { stockPresetsPath = old })
 
 	stockPresetsPath = filepath.Join(t.TempDir(), "Presets.xml")
-	must(t, os.WriteFile(stockPresetsPath, []byte("<presets/>"), 0o600))
-
+	write := func(doc string) { must(t, os.WriteFile(stockPresetsPath, []byte(doc), 0o600)) }
 	home := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
+	marker := filepath.Join(home, stockTakenName)
 	presetsFile := filepath.Join(home, "presets.json")
-	pendingFile := filepath.Join(home, stockPendingName)
 
+	write(stockXML("1", "2"))
 	must(t, markStockTaken(home))
 	must(t, os.WriteFile(presetsFile, []byte("[]"), 0o600))
-	must(t, os.WriteFile(pendingFile, []byte("{}"), 0o600))
 
-	if got := stockTakeover(home, log); got.presets != nil {
-		t.Fatal("stock's presets unchanged since the takeover are taken over again")
-	}
+	untouched := func(why string) {
+		t.Helper()
 
-	must(t, os.WriteFile(stockPresetsPath, []byte("<presets><preset id=\"1\"/></presets>"), 0o600))
+		got := stockTakeover(home, log)
+		if got.presets != nil || got.name != nil || got.clock != nil {
+			t.Fatalf("%s: stock is taken over", why)
+		}
 
-	got := stockTakeover(home, log)
-	if got.presets == nil || got.name == nil {
-		t.Fatal("presets stock changed after the takeover are not taken over")
-	}
-
-	for _, gone := range []string{presetsFile, pendingFile} {
-		if _, err := os.Stat(gone); !errors.Is(err, fs.ErrNotExist) {
-			t.Fatalf("%s from before the return to stock is still there: %v", gone, err)
+		_, err := os.Stat(presetsFile)
+		if err != nil {
+			t.Fatalf("%s: presets.json is gone: %v", why, err)
 		}
 	}
 
+	untouched("presets unchanged")
+	write(strings.Replace(stockXML("1", "2"), `updatedOn="2"`, `updatedOn="9"`, 1))
+	untouched("only a date rewritten")
+
+	const spotifyOnly = `<presets><preset id="1"><ContentItem source="SPOTIFY" location="x"/></preset></presets>`
+
+	for why, doc := range map[string]string{
+		"file with no preset": "<presets/>",
+		"file not parsing":    "<presets><preset",
+		"only skipped":        spotifyOnly,
+	} {
+		write(doc)
+		untouched(why)
+	}
+
+	must(t, os.Remove(stockPresetsPath))
+	untouched("no file")
+
+	write(stockXML("1", "3")) // slot 2 gone, slot 3 new, slot 1 as it was
+
+	got := stockTakeover(home, log)
+
+	if got.presets == nil || got.name != nil || got.clock != nil || got.home != home {
+		t.Fatal("presets stock changed are not taken over, or more than presets")
+	}
+
+	set := got.presets()
+	if !slices.Equal(set.replace, []int{3}) || len(set.taken) != 1 || set.taken[0].Slot != 3 {
+		t.Fatalf("takeover = %+v, want slot 3 only", set)
+	}
+
 	got.finish(log)
+	untouched("takeover recorded")
 
-	if after := stockTakeover(home, log); after.presets != nil {
-		t.Fatal("the takeover after a return to stock is not recorded")
+	// A marker an earlier build wrote empty has nothing to compare with: it gets the
+	// fingerprint and the presets stay.
+	must(t, os.WriteFile(marker, nil, 0o600))
+	untouched("legacy marker")
+
+	data, err := os.ReadFile(marker)
+	if err != nil || len(data) == 0 {
+		t.Fatalf("the legacy marker got no fingerprint: %q, %v", data, err)
 	}
 
-	// An empty marker (written before it held a fingerprint) compares file times.
-	must(t, os.WriteFile(filepath.Join(home, stockTakenName), nil, 0o600))
-	must(t, os.Chtimes(stockPresetsPath, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour)))
+	untouched("legacy marker, second start")
+}
 
-	if got := stockTakeover(home, log); got.presets != nil {
-		t.Fatal("stock presets older than an empty marker are taken over")
+// The slots stock changed replace what SoundTap held there; the others keep their presets.
+//
+//nolint:paralleltest // swaps package variables other tests read: stockPresetsPath
+func TestReturnToStockReplacesOnlyChangedSlots(t *testing.T) {
+	old := stockPresetsPath
+
+	t.Cleanup(func() { stockPresetsPath = old })
+
+	stockPresetsPath = filepath.Join(t.TempDir(), "Presets.xml")
+	home := t.TempDir()
+	log := slog.New(slog.DiscardHandler)
+
+	doc := stockXML("1", "2")
+	must(t, os.WriteFile(stockPresetsPath, []byte(doc), 0o600))
+	must(t, markStockTaken(home))
+
+	path := filepath.Join(home, "presets.json")
+	must(t, os.WriteFile(path, []byte(`[{"slot":1,"stationId":"s7","name":"Mine 1"},`+
+		`{"slot":2,"stationId":"s8","name":"Mine 2"},{"slot":3,"stationId":"s6","name":"Mine 3"}]`), 0o600))
+
+	// Slot 2 changed on stock, slot 1 did not, slot 3 stock has none.
+	must(t, os.WriteFile(stockPresetsPath, []byte(strings.Replace(doc, "/s2\"", "/s9\"", 1)), 0o600))
+
+	got := stockTakeover(home, log)
+	if got.presets == nil {
+		t.Fatal("slot 2 changed on stock, nothing is taken over")
 	}
 
-	must(t, os.Chtimes(stockPresetsPath, time.Now().Add(time.Hour), time.Now().Add(time.Hour)))
+	loadPresets(context.Background(), speakerstate.New(), path, got.presets, log)
 
-	if got := stockTakeover(home, log); got.presets == nil {
-		t.Fatal("stock presets newer than an empty marker are not taken over")
+	opened, err := store.Open(path)
+	must(t, err)
+
+	names := map[int]string{}
+	for _, preset := range opened.All() {
+		names[preset.Slot] = preset.StationID
+	}
+
+	if want := map[int]string{1: "s7", 2: "s9", 3: "s6"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("presets after the takeover = %v, want %v", names, want)
 	}
 }
