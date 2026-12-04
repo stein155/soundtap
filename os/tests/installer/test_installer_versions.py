@@ -182,7 +182,7 @@ done
                 for n, page in enumerate([*pages(releases), []], 1):
                     (Path(tmp) / f"page{n}.json").write_text(json.dumps(page))
                 program = source + ("\nfunction Invoke-RestMethod { param($Uri, $TimeoutSec, $Headers) "
-                                    "$n = [regex]::Match($Uri, 'page=(\\d+)').Groups[1].Value; "
+                                    "$n = [regex]::Match($Uri, '[?&]page=(\\d+)').Groups[1].Value; "
                                     '$f = Join-Path $env:RELEASES "page$n.json"; '
                                     "if (Test-Path $f) { ,@(Get-Content -Raw $f | ConvertFrom-Json) } else { ,@() } }\n"
                                     "$latest = Get-ReleaseFeeds\n"
