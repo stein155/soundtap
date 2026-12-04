@@ -32,6 +32,15 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+## [app-v0.1.0-alpha.16] - 2026-12-04
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.16 carries; what it changes is listed under
+  that release.
+
+## [os-v0.1.0-alpha.16] - 2026-12-04
+
+The sixteenth alpha of SoundTap Core 0.1.0, the candidate for 1.0.
+
 ### Fixed
 
 - AirPlay 2 playback now shows the cover: the picture an iPhone sends inside its now-playing information was dropped, so `/api/now` had the track, artist and album but an empty `art`. soundtapd now keeps the one current cover in a file on the speaker and `art` is the address `/api/airplay/art?v=...` that serves it, so a poll of `/api/now` stays small. The cover goes when the track changes without one or the session ends.
@@ -49,6 +58,11 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   before, the phone's old level (100% in a test) set the speaker
   to 100, unmuted, until the next poll. The phone's answers to several key presses on the speaker in
   a row are not taken for its moves.
+- The support bundle's redaction covers every MAC address, serial number and token, not only the speaker's own.
+
+### Changed
+
+- The first-install feeds (`soundtouch` and `soundtouch-preview`) are now assets of the Core release they name, published with it. The install scripts take them from the newest published stable Core release, and from the newest alpha only while no stable release exists.
 
 ### Removed
 
