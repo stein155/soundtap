@@ -1276,6 +1276,8 @@ done
 mkdir -p "${NV_DIR}/spotify/cache" "${NV_DIR}/spotify/system"
 find "${NV_DIR}/spotify" ! -user spotify -exec chown -h spotify:audio {} + 2>>"${LOG}" || log "ERROR: ${NV_DIR}/spotify not librespot's"
 chmod 0700 "${NV_DIR}/spotify" "${NV_DIR}/spotify/system"
+# shairport-sync keeps its Apple Home pairings here (home_state_file).
+{ mkdir -p "${NV_DIR}/airplay" && chown -R airplay:audio "${NV_DIR}/airplay" && chmod 0700 "${NV_DIR}/airplay"; } || log "ERROR: ${NV_DIR}/airplay not shairport's"
 }
 
 # mark_network_ready tells the boot watchdog the network is up. soundtapd's Wi-Fi manager

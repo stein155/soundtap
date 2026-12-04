@@ -1,0 +1,259 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: keep the home state, relay flag, identity options
+
+Opt-in general settings, all off by default, to copy the HomeKit identity
+of airplay-esp32 and find which part makes the Home tile show now-playing
+and controls:
+
+- home_state_file: keep HomeKit access control and the paired controllers
+  (including the admin from a full pair-setup) in a file, so status flag
+  10 (DeviceWasSetupForHKAccessControl) survives a restart. Upstream keeps
+  both in memory only. Removing the last controller clears flag 10.
+- home_relay_flag: status flag 11 (DeviceSupportsRelay) while a session is
+  active, as an AirPort Express in a home.
+- home_model: the model in mDNS and GET /info instead of ShairportSync.
+- home_features: the feature bits, replacing the computed ones.
+- home_manufacturer: TXT and GET /info manufacturer.
+
+Upstream: SoundTap-specific (proof of concept)
+
+diff --git a/bonjour_strings.c b/bonjour_strings.c
+index eae9121..0480b55 100644
+--- a/bonjour_strings.c
++++ b/bonjour_strings.c
+@@ -57,6 +57,7 @@ char srcversString[128];
+ char osversString[128];
+ char ap1OsversString[128];
+ char vvString[32];
++char manufacturerString[128];
+ #endif
+ 
+ #ifdef CONFIG_AIRPLAY_2
+@@ -77,6 +78,16 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
+   // the txt_records entries are for the _raop._tcp characteristics
+   // the secondary_txt_records are for the _airplay._tcp items.
+ 
++#ifdef CONFIG_AIRPLAY_2
++  // DeviceSupportsRelay follows ReceiverSessionIsActive, as on an AirPort Express in a home.
++  if (config.home_relay_flag) {
++    if (config.airplay_statusflags & (1 << 17))
++      config.airplay_statusflags |= (1 << 11);
++    else
++      config.airplay_statusflags &= ~(uint32_t)(1 << 11);
++  }
++#endif
++
+ #ifdef CONFIG_AIRPLAY_2
+   uint64_t features_hi = config.airplay_features;
+   features_hi = (features_hi >> 32) & 0xffffffff;
+@@ -188,6 +199,9 @@ void build_bonjour_strings(__attribute((unused)) rtsp_conn_info *conn) {
+     //   secondary_txt_records[entry_number++] = "isGroupLeader=0";
+     secondary_txt_records[entry_number++] =
+         bnprintf(modelString, sizeof(modelString), "model=%s", config.model);
++    if (config.home_manufacturer != NULL)
++      secondary_txt_records[entry_number++] = bnprintf(
++          manufacturerString, sizeof(manufacturerString), "manufacturer=%s", config.home_manufacturer);
+     secondary_txt_records[entry_number++] = "protovers=1.1";
+     secondary_txt_records[entry_number++] =
+         bnprintf(piString, sizeof(piString), "pi=%s", config.airplay_pi);
+diff --git a/common.h b/common.h
+index 6b337aa..bde18c9 100644
+--- a/common.h
++++ b/common.h
+@@ -400,6 +400,10 @@ typedef struct {
+   char *pk_string;
+   char *nqptp_shared_memory_interface_name; // client name for nqptp service
+   int enable_HK_Access_Control;             // true if the device is part of an Apple Home
++  char *home_state_file; // where the Apple Home state and pairings persist; NULL: memory only
++  int home_relay_flag;   // advertise status flag 11 (DeviceSupportsRelay) while a session is active
++  uint64_t home_features; // replaces the computed feature bits when not 0
++  char *home_manufacturer; // TXT and GET /info "manufacturer"; NULL: none
+   unsigned int volumeControlType; // may be associated with different volume control arrangements
+   int airplay_2_44100_only_mode; // some sources can't transcode 44.1 k to 48k and won't play
+   int lossless_mode;        // sometimes there is an audible glitch doing dynamic switching AAC to ALAC.
+diff --git a/rtsp.c b/rtsp.c
+index 3e66903..6c1f3af 100644
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -1129,6 +1129,9 @@ plist_t generateInfoPlist(rtsp_conn_info *conn) {
+     plist_dict_set_item(response_plist, "pi", plist_new_string(config.airplay_pi));
+     plist_dict_set_item(response_plist, "name", plist_new_string(config.service_name));
+     plist_dict_set_item(response_plist, "model", plist_new_string(config.model));
++    if (config.home_manufacturer != NULL)
++      plist_dict_set_item(response_plist, "manufacturer",
++                          plist_new_string(config.home_manufacturer));
+     plist_dict_set_item(response_plist, "pk",
+                         plist_new_data((const char *)config.airplay_pk, sizeof(config.airplay_pk)));
+     char senderAddress[256];
+@@ -1582,6 +1585,65 @@ static void pairing_remove(struct pairings *pairing) {
+   free(pairing);
+ }
+ 
++// With general.home_state_file set, the Apple Home state (whether HomeKit access control is
++// on, and the controllers paired) survives a restart, so the speaker keeps advertising
++// DeviceWasSetupForHKAccessControl. The file is "hk <0|1>" and one "<id> <hex key>" per line.
++static void home_state_save(void) {
++  if (config.home_state_file == NULL)
++    return;
++  char tmp[PATH_MAX];
++  snprintf(tmp, sizeof(tmp), "%s.tmp", config.home_state_file);
++  FILE *f = fopen(tmp, "w");
++  if (f == NULL) {
++    warn("Cannot write the Apple Home state to \"%s\": %s.", tmp, strerror(errno));
++    return;
++  }
++  fprintf(f, "hk %d\n", config.enable_HK_Access_Control != 0);
++  for (struct pairings *pairing = pairings; pairing; pairing = pairing->next) {
++    fprintf(f, "%s ", pairing->device_id);
++    for (size_t i = 0; i < sizeof(pairing->public_key); i++)
++      fprintf(f, "%02x", pairing->public_key[i]);
++    fprintf(f, "\n");
++  }
++  int failed = (fflush(f) != 0) || (fsync(fileno(f)) != 0);
++  failed = (fclose(f) != 0) || failed;
++  if (failed || (rename(tmp, config.home_state_file) != 0))
++    warn("Cannot save the Apple Home state to \"%s\": %s.", config.home_state_file,
++         strerror(errno));
++}
++
++void home_state_load(void) {
++  if (config.home_state_file == NULL)
++    return;
++  FILE *f = fopen(config.home_state_file, "r");
++  if (f == NULL)
++    return; // not in a home yet
++  char line[256];
++  while (fgets(line, sizeof(line), f) != NULL) {
++    int hk;
++    char id[PAIR_AP_DEVICE_ID_LEN_MAX];
++    char hex[65];
++    uint8_t key[32];
++    if (sscanf(line, "hk %d", &hk) == 1) {
++      config.enable_HK_Access_Control = (hk != 0);
++    } else if ((sscanf(line, "%63s %64s", id, hex) == 2) && (strlen(hex) == 64)) {
++      int ok = 1;
++      for (size_t i = 0; ok && i < sizeof(key); i++) {
++        unsigned int byte;
++        ok = (sscanf(hex + 2 * i, "%2x", &byte) == 1);
++        key[i] = byte;
++      }
++      if (ok && (pairing_find(id) == NULL))
++        pairing_add(key, id);
++    }
++  }
++  fclose(f);
++  if (config.enable_HK_Access_Control != 0)
++    config.airplay_statusflags |= (1 << 10); // DeviceWasSetupForHKAccessControl
++  debug(1, "Apple Home state loaded: HomeKit access control %s.",
++        config.enable_HK_Access_Control ? "on" : "off");
++}
++
+ static int pairing_add_cb(uint8_t public_key[32], const char *device_id,
+                           void *cb_arg __attribute__((unused))) {
+   debug(1, "pair-add cb for %s", device_id);
+@@ -1589,10 +1651,10 @@ static int pairing_add_cb(uint8_t public_key[32], const char *device_id,
+   struct pairings *pairing = pairing_find(device_id);
+   if (pairing) {
+     memcpy(pairing->public_key, public_key, sizeof(pairing->public_key));
+-    return 0;
++  } else {
++    pairing_add(public_key, device_id);
+   }
+-
+-  pairing_add(public_key, device_id);
++  home_state_save();
+   return 0;
+ }
+ 
+@@ -1607,6 +1669,14 @@ static int pairing_remove_cb(uint8_t public_key[32] __attribute__((unused)), con
+   }
+ 
+   pairing_remove(pairing);
++  if ((pairings == NULL) && (config.home_state_file != NULL) && config.enable_HK_Access_Control) {
++    // The last controller left the home: the speaker is no longer set up for it.
++    config.enable_HK_Access_Control = 0;
++    config.airplay_statusflags &= (0xffffffff - (1 << 10));
++    build_bonjour_strings(principal_conn);
++    mdns_update(txt_records, secondary_txt_records);
++  }
++  home_state_save();
+   return 0;
+ }
+ 
+@@ -1766,7 +1836,9 @@ void handle_pair_setup(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *re
+ 
+   if (!conn->ap2_pairing_context.setup_ctx) {
+     conn->ap2_pairing_context.setup_ctx =
+-        pair_setup_new(PAIR_SERVER_HOMEKIT, config.password, NULL, NULL, config.airplay_device_id);
++        pair_setup_new(PAIR_SERVER_HOMEKIT, config.password,
++                       config.home_state_file != NULL ? pairing_add_cb : NULL, NULL,
++                       config.airplay_device_id);
+     if (!conn->ap2_pairing_context.setup_ctx) {
+       debug(1, "Error creating setup context");
+       resp->respcode = 500; // Internal Server Error
+@@ -1988,6 +2060,7 @@ void handle_configure(rtsp_conn_info *conn __attribute__((unused)),
+   }
+ 
+   if (config.enable_HK_Access_Control != existingEnable_HK_Access_Control) {
++    home_state_save();
+     build_bonjour_strings(principal_conn);
+     mdns_update(txt_records, secondary_txt_records);
+   }
+diff --git a/rtsp.h b/rtsp.h
+index 312763c..6891d7d 100644
+--- a/rtsp.h
++++ b/rtsp.h
+@@ -42,6 +42,7 @@ ssize_t write_encrypted(int fd, pair_cipher_bundle *ctx, const void *buf, size_t
+ void generateTxtDataValueInfo(rtsp_conn_info *conn, void **response, size_t *responseLength);
+ plist_t generateInfoPlist(rtsp_conn_info *conn);
+ char *plist_as_xml_text(plist_t the_plist); // caller must free the returned NUL-terminated string
++void home_state_load(void); // reads general.home_state_file, if set
+ #endif
+ 
+ #endif // _RTSP_H
+diff --git a/shairport.c b/shairport.c
+index eca9c3e..7b9b2f4 100644
+--- a/shairport.c
++++ b/shairport.c
+@@ -718,6 +718,21 @@ int parse_options(int argc, char **argv) {
+       if (config_lookup_non_empty_string(config.cfg, "general.mdns_backend", &str))
+         config.mdns_name = (char *)str;
+ 
++#ifdef CONFIG_AIRPLAY_2
++      /* Apple Home: the advertised model, persistent pairings and the relay flag. */
++      if (config_lookup_non_empty_string(config.cfg, "general.home_model", &str)) {
++        free(config.model);
++        config.model = strdup(str);
++      }
++      if (config_lookup_non_empty_string(config.cfg, "general.home_state_file", &str))
++        config.home_state_file = strdup(str);
++      config_set_lookup_bool(config.cfg, "general.home_relay_flag", &config.home_relay_flag);
++      if (config_lookup_non_empty_string(config.cfg, "general.home_features", &str))
++        config.home_features = strtoull(str, NULL, 0);
++      if (config_lookup_non_empty_string(config.cfg, "general.home_manufacturer", &str))
++        config.home_manufacturer = strdup(str);
++#endif
++
+       /* Get the output_backend setting. */
+       if (config_lookup_non_empty_string(config.cfg, "general.output_backend", &str))
+         config.output_name = (char *)str;
+@@ -1767,6 +1782,9 @@ int parse_options(int argc, char **argv) {
+   if (config.password != NULL) {
+     config.airplay_statusflags |= 1 << 7; // Password required
+   }
++#ifdef CONFIG_AIRPLAY_2
++  home_state_load(); // sets DeviceWasSetupForHKAccessControl if the speaker is in a home
++#endif
+ 
+   // config.airplay_statusflags |= 1 << 11; // DeviceSupportsRelay
+ 
+@@ -1988,6 +2006,9 @@ int parse_options(int argc, char **argv) {
+   }
+ #endif
+ 
++  if (config.home_features != 0)
++    config.airplay_features = config.home_features; // general.home_features
++
+   // now generate the fex field
+   uint8_t fexbytes[8];
+   uint64_t temp = config.airplay_features;
