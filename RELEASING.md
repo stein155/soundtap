@@ -181,7 +181,7 @@ again. The check proves which UI the images come from, not that they look right.
    to only after its owner confirmed the preview). Step 7 writes both from the signed bytes of
    the release, checks them with `tools/release/feed_check.py` against those bytes and their
    `.sig`, and attaches them to the draft as assets, so they become public together with the
-   release and never differ from it. The installers and the browser installer read the newest
+   release and never differ from it. The installers read the newest
    published Core release from GitHub's release list and send the speaker to that release's
    feed (see [The first-install feed](#the-first-install-feed)). The repository has to be public
    for this route to work. To look at a feed before a release, `tools/release/dry-run.sh` writes
@@ -361,11 +361,12 @@ with a key compiled into soundtapd. The preview feed gets the same check with `-
 preview models only, and the release's `SoundTap-Core-X.Y.Z-preview.stu` with its own `.sig`.
 Neither feed may list a model of the other.
 
-**Who reads it.** `install.sh`, `install.ps1` and the browser installer (`docs/installer/`) ask
-GitHub's release list and take the feeds of the newest published `os-v*` release: a release
-beats any alpha, an alpha counts only while no release is out, versions go by number (alpha.10
-is newer than alpha.9), and a draft or a release whose notes have a `Withdrawn:` line never
-counts. The SoundTap app on a speaker never reads a feed; it updates through signed releases.
+**Who reads it.** `install.sh` and `install.ps1` page through GitHub's release list (app and OS
+releases mixed, newest first) until they meet a stable `os-v*` release and take that release's
+feeds. A stable release beats any alpha, even an older one: alphas count only while no stable OS
+release exists at all, and then only one that has the feeds. Versions go by number (alpha.10 is
+newer than alpha.9), and a draft or a release whose notes have a `Withdrawn:` line never counts.
+The SoundTap app on a speaker never reads a feed; it updates through signed releases.
 
 **The fallback.** `updates/soundtouch` and `updates/soundtouch-preview` on `main` are what an
 installer falls back to when the release list cannot be read, or when no release carries the feed

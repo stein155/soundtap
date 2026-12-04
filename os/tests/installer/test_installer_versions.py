@@ -179,14 +179,18 @@ done
         source = (INSTALLER / "install.ps1").read_text().replace("\n& {\n", "\n. {\n", 1)
         for releases, tag in RELEASE_CASES:
             with self.subTest(tag=tag), tempfile.TemporaryDirectory() as tmp:
-                (Path(tmp) / "releases.json").write_text(json.dumps(releases))
-                program = source + ("\nfunction Invoke-RestMethod { Get-Content -Raw $env:RELEASES | ConvertFrom-Json }\n"
+                for n, page in enumerate([*pages(releases), []], 1):
+                    (Path(tmp) / f"page{n}.json").write_text(json.dumps(page))
+                program = source + ("\nfunction Invoke-RestMethod { param($Uri, $TimeoutSec, $Headers) "
+                                    "$n = [regex]::Match($Uri, 'page=(\\d+)').Groups[1].Value; "
+                                    '$f = Join-Path $env:RELEASES "page$n.json"; '
+                                    "if (Test-Path $f) { ,@(Get-Content -Raw $f | ConvertFrom-Json) } else { ,@() } }\n"
                                     "$latest = Get-ReleaseFeeds\n"
                                     "if ($latest) { Write-Output $latest.Feed; Write-Output $latest.Preview } else { Write-Output 'none' }\n")
                 out = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", program],
                                      cwd=ROOT, text=True, capture_output=True, check=False,
                                      env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1",
-                                          "RELEASES": str(Path(tmp) / "releases.json")})
+                                          "RELEASES": tmp})
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
                 want = [f"{RELEASE_BASE}{tag}/soundtouch", f"{RELEASE_BASE}{tag}/soundtouch-preview"] if tag else ["none"]
                 self.assertEqual(out.stdout.split(), want)
@@ -245,7 +249,17 @@ RELEASE_CASES = [
     ([rel("os-v0.1.0-alpha.20"), rel("os-v0.1.9"), rel("os-v0.1.10"),
       rel("os-v0.2.0", body="Withdrawn: bad"), rel("os-v0.3.0", draft=True)], "os-v0.1.10"),
     ([rel("os-v0.1.0-alpha.15", assets=[])], None),
+    # A stable release without the feeds (made before they were assets) leaves the files on main,
+    # whatever alpha has them.
+    ([rel("os-v0.1.0-alpha.15"), rel("os-v0.1.5", assets=[])], None),
+    # A stable release older than a page of alphas is still found, on the second page.
+    ([rel(f"os-v0.1.0-alpha.{n}") for n in range(120, 0, -1)] + [rel("os-v0.1.5")], "os-v0.1.5"),
 ]
+
+
+def pages(releases: list[dict[str, object]]) -> list[list[dict[str, object]]]:
+    """GitHub's release list as the pages of 100 an installer asks for."""
+    return [releases[i:i + 100] for i in range(0, len(releases), 100)]
 
 
 class FeedTest(unittest.TestCase):
@@ -294,9 +308,11 @@ done
         for pretty in (2, None):
             for releases, tag in RELEASE_CASES:
                 with self.subTest(tag=tag, pretty=pretty), tempfile.TemporaryDirectory() as tmp:
-                    (Path(tmp) / "releases.json").write_text(json.dumps(releases, indent=pretty))
+                    for n, page in enumerate([*pages(releases), []], 1):
+                        (Path(tmp) / f"page{n}.json").write_text(json.dumps(page, indent=pretty))
                     curl = Path(tmp) / "curl"
-                    curl.write_text(f'#!/bin/sh\ncat "{tmp}/releases.json"\n')
+                    curl.write_text(f'#!/bin/sh\nfor a; do case $a in *page=*) n=${{a##*page=}} ;; esac; done\n'
+                                    f'cat "{tmp}/page$n.json" 2>/dev/null || echo "[]"\n')
                     curl.chmod(0o755)
                     out = subprocess.run(
                         ["sh", "-c", '. docs/installer/install.sh; release_feeds; printf "%s\\n%s\\n" "$FEED" "$PREVIEW_FEED"'],
