@@ -729,7 +729,7 @@ func TestCheckSilenceNeverRebootsTheBar(t *testing.T) {
 				}
 			},
 			fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
-			quiet: atomic.Int64{}, radioResend: atomic.Bool{},
+			quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
 			lastFrame: atomic.Int64{}, seen: nil, silent: false,
 		}
 
@@ -883,6 +883,115 @@ func TestStandbyKeepsTheSpeakersVolume(t *testing.T) {
 	})
 }
 
+// The processor answers the wake with a level of its own, unmuted: a speaker the user left
+// muted at 0 must stay muted at 0 (ST300, 2026-12-04: it read 10 unmuted within 0-3 s).
+func TestWakeKeepsAMutedSpeakerMuted(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		spk := speakerstate.New()
+		sess := newTestSession(t, spk, func(string, []byte) {})
+		sess.l.ownsVolume.Store(true)
+
+		_ = spk.SetVolume(ctx, 0)
+		spk.MarkMuted()
+
+		run, cancel := context.WithCancel(ctx)
+		go sess.followPlayback(run)
+
+		synctest.Wait()
+		spk.ApplyKey("POWER")
+		synctest.Wait()
+
+		report := make([]byte, lpmFrameLen)
+		binary.BigEndian.PutUint32(report[lpmPayloadAt:], 10)
+		sess.volumeInfo(ctx, report)
+
+		cancel()
+		synctest.Wait()
+
+		if v, _ := spk.Volume(ctx); v != 0 || !spk.Muted() {
+			t.Fatalf("after the wake: volume %d muted %v, want 0 muted", v, spk.Muted())
+		}
+	})
+}
+
+// The hold sends SoundTap's level back: the processor reported 10 unmuted after the wake
+// and must hear muted 0 again, or the bar plays at 10 while SoundTap shows muted at 0.
+func TestWakeHoldSendsTheSpeakersLevelBack(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		spk := speakerstate.New()
+
+		var sent [][]byte
+
+		sess := newTestSession(t, spk, func(_ string, frame []byte) { sent = append(sent, frame) })
+		sess.l.ownsVolume.Store(true)
+
+		_ = spk.SetVolume(ctx, 0)
+		spk.MarkMuted()
+
+		run, cancel := context.WithCancel(ctx)
+		go sess.followPlayback(run)
+
+		synctest.Wait()
+		spk.ApplyKey("POWER")
+		synctest.Wait()
+
+		sent = nil
+
+		report := make([]byte, lpmFrameLen)
+		binary.BigEndian.PutUint32(report[lpmPayloadAt:], 10)
+		sess.volumeInfo(ctx, report)
+
+		cancel()
+		synctest.Wait()
+
+		wantMute := lpmMuteFrame(true, new(atomic.Int32))
+		if len(sent) != 2 || !bytes.Equal(sent[0], wantMute) || !bytes.Equal(sent[1], lpmSetVolume(0)) {
+			t.Fatalf("sent % x, want the mute then volume 0", sent)
+		}
+	})
+}
+
+// After the hold a level from the bar is taken over again.
+func TestBarLevelIsTakenOverAfterTheWakeHold(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		spk := speakerstate.New()
+		sess := newTestSession(t, spk, func(string, []byte) {})
+		sess.l.ownsVolume.Store(true)
+
+		_ = spk.SetVolume(ctx, 0)
+		spk.MarkMuted()
+
+		run, cancel := context.WithCancel(ctx)
+		go sess.followPlayback(run)
+
+		synctest.Wait()
+		spk.ApplyKey("POWER")
+		synctest.Wait()
+
+		time.Sleep(lpmWakeHold + time.Second)
+
+		report := make([]byte, lpmFrameLen)
+		binary.BigEndian.PutUint32(report[lpmPayloadAt:], 10)
+		sess.volumeInfo(ctx, report)
+
+		cancel()
+		synctest.Wait()
+
+		if v, _ := spk.Volume(ctx); v != 10 || spk.Muted() {
+			t.Fatalf("after the hold: volume %d muted %v, want 10 unmuted", v, spk.Muted())
+		}
+	})
+}
+
 // newTestSession is a session on spk that sends through send.
 func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, []byte)) *session {
 	t.Helper()
@@ -890,7 +999,7 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 	return &session{
 		l: New(t.TempDir(), "test"), spk: spk, keys: nil, log: slog.New(slog.DiscardHandler), send: send,
 		fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
-		quiet: atomic.Int64{}, radioResend: atomic.Bool{},
+		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
 		lastFrame: atomic.Int64{}, seen: nil, silent: false,
 	}
 }

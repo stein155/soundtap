@@ -263,3 +263,15 @@ func TestDefaultVolumeIsStocks(t *testing.T) {
 		}
 	}
 }
+
+// The docs say the ST300 has no wake floor: a speaker left at 0 must not come back at the
+// WLA's 10 (2026-12-04, alpha.15 RC).
+func TestST300HasNoWakeFloor(t *testing.T) {
+	t.Parallel()
+
+	for _, profile := range []Model{st300(), lifestyle650()} {
+		if profile.WakeVolumeMin != 0 {
+			t.Errorf("%s WakeVolumeMin = %d, want 0", profile.Name, profile.WakeVolumeMin)
+		}
+	}
+}
