@@ -157,7 +157,7 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
                 self.assertIn("the install did not start", done.stdout)
                 self.assertIn("did not start, also not after asking twice", done.stdout)
                 self.assertNotIn("Installing", done.stdout)
-                self.assertIn("cannot fetch from GitHub over https", done.stdout)
+                self.assertIn("cannot open while its clock is not set", done.stdout)
                 self.assertNotIn("done, it runs SoundTap", done.stdout)
                 self.assertEqual(len(speaker.starts), 1, "one more try, no more")
                 self.assertIn('<swUpdateStart indexUrl="https://raw.githubusercontent.com/', speaker.starts[0])
@@ -328,7 +328,7 @@ curl -s -m 2 "$url" >/dev/null || echo stopped
                 self.assertNotEqual(done.returncode, 0, done.stdout)
                 self.assertIn("install request sent again", done.stdout)
                 self.assertIn("did not start, also not after asking twice", done.stdout)
-                self.assertNotIn("cannot fetch from GitHub", done.stdout, "only a speaker sent to GitHub gets that hint")
+                self.assertNotIn("while its clock is not set", done.stdout, "only a speaker sent to GitHub gets that hint")
                 self.assertEqual(len(speaker.starts), 1)
 
 

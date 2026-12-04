@@ -172,9 +172,11 @@ find_moved() {
 }
 
 
-# serve_feed <feed> [speaker-ip]: stock firmware cannot fetch from GitHub over https (seen on an ST10:
-# with the package on GitHub the install never starts and its status stays idle; the same package over
-# http installs; the cause is not known). This computer fetches the feed and the package and hands
+# serve_feed <feed> [speaker-ip]: stock firmware cannot fetch from GitHub over https once its clock is
+# lost. A stock speaker that was unplugged starts at 6 July 2015 (/etc/timestamp; the ST10 has no RTC
+# battery) and does not set its clock while its only time server, ntp.bose.com, does not resolve. Every https
+# certificate of today is then not yet valid, so the install never starts and its status stays idle;
+# the same package over http installs. This computer fetches the feed and the package and hands
 # them to the speaker over the local network, from a small web server that serves only those two and
 # stops when this script ends (or after a time limit if it is killed). Prints the address of that feed,
 # or nothing, with the reason on stderr, when python3 (3.7 or newer) is missing or the package cannot
@@ -377,7 +379,7 @@ follow_install() {
 			else
 				say "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
 				say "    Its last answer: ${reply}"
-				[ ! -e "${tmp}/github.${ip}" ] || say "    The speaker was sent to GitHub's https address, where stock firmware cannot fetch from GitHub over https (seen on an ST10); run this on a computer with python3 3.7 or newer."
+				[ ! -e "${tmp}/github.${ip}" ] || say "    The speaker was sent to GitHub's https address, which stock firmware cannot open while its clock is not set (it starts at 2015 after a power cut); run this on a computer with python3 3.7 or newer."
 				say "    Nothing was changed on the speaker. Power it off and on (unplug it for 10 seconds), wait until it"
 				say "    is ready, and run this again. If it still does not start, see 'When something goes wrong' in the install guide."
 				failed="${failed} ${ip}"
