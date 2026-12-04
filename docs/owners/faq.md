@@ -301,8 +301,11 @@ still causes a short delay before a change is heard, especially in multiroom.
 
 **AirPlay 2** is built in on every supported model, for iPhone, iPad and Mac, and you can add
 the speaker to the **Home** app as an AirPlay speaker. It is not a HomeKit accessory, and the
-Home tile's play/pause buttons do not work: Apple reserves those for certified receivers
-([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)). On the SoundTouch 20
+Home tile shows "Controls unavailable": no artwork or title, and its play/pause, skip and
+volume controls stay greyed
+([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)). While you play over
+AirPlay, the volume slider in the AirPlay picker or Control Center and the phone's volume keys
+do set the speaker's volume, and Control Center shows what is playing and controls it. On the SoundTouch 20
 it needs SoundTap's own BCO app (ADR 0031), which the install puts on it.
 
 ### Why no Google Cast, Google Home or Sonos?
