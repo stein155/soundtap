@@ -36,6 +36,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 
 	mux.HandleFunc("GET /api/tunein/", s.tuneinProxy)
 	mux.HandleFunc("GET /api/logo", s.logoProxy)
+	mux.HandleFunc("GET /api/airplay/art", s.airplayCover)
 	mux.HandleFunc("GET /api/presets", s.presets)
 	mux.HandleFunc("PUT /api/presets/{slot}", s.setPreset)
 	mux.HandleFunc("GET /api/recent", s.getRecent)

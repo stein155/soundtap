@@ -74,6 +74,8 @@ type SpeakerOptions struct {
 	NotifyBaseURL string
 	// Recent is the recently-played list; nil disables the feature.
 	Recent *recent.Store
+	// AirPlayArt serves the cover of the AirPlay track at /api/airplay/art; nil answers 404.
+	AirPlayArt http.Handler
 }
 
 // HealthOptions is what /api/health and the support bundle report.
@@ -145,6 +147,7 @@ func (s *Server) configure(opts *Options) {
 	s.opts = *opts
 	sp := opts.Speaker
 	s.serial, s.port, s.recentStore = sp.Serial, sp.Port, sp.Recent
+	s.airplayArt = sp.AirPlayArt
 	s.capabilities = append([]string(nil), sp.Capabilities...)
 	s.userSources = append([]string(nil), sp.UserSources...)
 	s.notifyBase = strings.TrimRight(sp.NotifyBaseURL, "/")

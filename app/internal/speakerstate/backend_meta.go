@@ -49,6 +49,23 @@ func (s *Speaker) SetTrackMeta(ctx context.Context, source, track, artist, art s
 	return nil
 }
 
+// SetArt sets the cover of the track source plays, "" for none. Unlike SetTrackMeta, an
+// empty art clears the cover: AirPlay sends the artwork apart from the title, and a new
+// track without one must not keep the last track's. Ignored in standby or when source no
+// longer owns the amp; AirPlay's is latched for the source flip, as SetTrackMeta's is.
+func (s *Speaker) SetArt(source, art string) {
+	s.lock()
+	defer s.unlock()
+
+	if source == "AIRPLAY" {
+		s.pendArt = art
+	}
+
+	if s.source != sourceStandby && s.source == source {
+		s.art = art
+	}
+}
+
 // SetBluetoothTrack shows the connected phone, as the station, and what it says is playing.
 // Unlike SetTrackMeta it leaves the play status alone: a phone keeps naming its track while
 // stopped or paused.

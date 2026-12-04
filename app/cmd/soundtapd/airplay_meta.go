@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/airplayart"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -24,6 +25,13 @@ import (
 // /api/now shows the AirPlay track like it does for Spotify. Each metadata bundle is
 // bracketed by ssnc mdst/mden; the track fields live in core minm/asar/asal items.
 const airplayMetaPipe = "/tmp/shairport-sync-metadata"
+
+// airplayArt keeps the cover of the AirPlay track: a file under /tmp, served at
+// /api/airplay/art. AirPlay 2 sends the artwork inside the now-playing list (copl), so
+// shairport's own cover-art cache stays off and this is the only copy.
+//
+//nolint:gochecknoglobals // process-wide state: the metadata reader fills it, the web server serves it
+var airplayArt = airplayart.New("/tmp/soundtap-airplay-art")
 
 type mdItem struct {
 	Type string `xml:"type"`
@@ -177,6 +185,8 @@ type airplayBundle struct {
 	// rateControl: the sender pauses and resumes with `paus` and `pres` (AirPlay 2), so
 	// a flush is a seek, not a pause.
 	rateControl bool
+	// art is the address of the cover /api/now shows, "" for none.
+	art string
 }
 
 // parseAirplayMeta streams <item> elements and calls SetTrackMeta once per bundle.
@@ -218,6 +228,10 @@ func airplaySessionItem(
 	switch code {
 	case "pbeg", "pend": // a session boundary: the next sender may pause the classic way
 		bundle.rateControl = false
+		bundle.art = ""
+
+		airplayArt.Clear()
+		speaker.SetArt(sourceAirPlay, "") // /api/now must not name the cover just removed
 	case "copl": // AirPlay 2: the sender's now-playing info (airplay_plist.go)
 		airplayNowPlaying(ctx, speaker, itemPayload(item), bundle, log)
 	case "mdst": // metadata bundle start — reset
@@ -318,11 +332,14 @@ func airplayNowPlaying(
 		return
 	}
 
-	if params["mergePolicy"] == "replace" {
-		bundle.title, bundle.artist, bundle.album = "", "", ""
+	replace := params["mergePolicy"] == "replace"
+	if replace {
+		bundle.title, bundle.artist, bundle.album, bundle.art = "", "", "", ""
 	}
 
 	info, _ := params["params"].(map[string]any)
+	texts := 0
+
 	for key, dst := range map[string]*string{
 		"kMRMediaRemoteNowPlayingInfoTitle":  &bundle.title,
 		"kMRMediaRemoteNowPlayingInfoArtist": &bundle.artist,
@@ -330,14 +347,27 @@ func airplayNowPlaying(
 	} {
 		if val, isStr := info[key].(string); isStr {
 			*dst = val
+			texts++
 		}
 	}
 
-	if bundle.title == "" && bundle.artist == "" {
-		return
+	if pic, isData := info["kMRMediaRemoteNowPlayingInfoArtworkData"].([]byte); isData {
+		if addr, stored := airplayArt.Put(pic); stored {
+			bundle.art = addr
+		}
 	}
 
-	_ = speaker.SetTrackMeta(ctx, sourceAirPlay, bundle.title, bundle.artist, "")
-	speaker.SetAlbum(sourceAirPlay, bundle.album)
-	log.Info("airplay meta", "title", bundle.title, "artist", bundle.artist)
+	if replace && bundle.art == "" {
+		airplayArt.Clear() // the track the replace ended took its cover with it
+	}
+
+	// An update that names no text (the artwork alone, a duration) must not restart the
+	// track: SetTrackMeta marks it playing.
+	if (replace || texts > 0) && (bundle.title != "" || bundle.artist != "") {
+		_ = speaker.SetTrackMeta(ctx, sourceAirPlay, bundle.title, bundle.artist, "")
+		speaker.SetAlbum(sourceAirPlay, bundle.album)
+		log.Info("airplay meta", "title", bundle.title, "artist", bundle.artist)
+	}
+
+	speaker.SetArt(sourceAirPlay, bundle.art)
 }

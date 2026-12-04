@@ -201,6 +201,7 @@ type Server struct {
 	clipUpload     sync.Mutex            // one clip upload read into memory at a time
 	builtinClips   map[string]*audioClip // permanent clips (no TTL); e.g. the preset-store tone
 	recentStore    *recent.Store         // recently-played list; nil = feature disabled
+	airplayArt     http.Handler          // the cover AirPlay plays; nil = none kept
 	recentArtTried sync.Map              // recent station locations whose logo was looked up
 	presetArtTried sync.Map              // preset station ids whose logo was looked up
 	favoritesStore *favorites.Store      // saved favorites

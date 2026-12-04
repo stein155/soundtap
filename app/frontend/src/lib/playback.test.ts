@@ -205,3 +205,23 @@ describe('eyebrowOf', () => {
     expect(eyebrowOf(now, describePlayback(now, t, ''))).toBe('');
   });
 });
+
+describe('AirPlay cover', () => {
+  const airplay = normalizeNowPlaying({
+    source: 'AIRPLAY',
+    track: 'Song',
+    artist: 'Band',
+    art: '/api/airplay/art?v=abc123',
+    playStatus: 'PLAY_STATE',
+  });
+
+  it("loads the cover from this speaker's own address", () => {
+    expect(artSrc(describePlayback(airplay, t))).toBe('/api/airplay/art?v=abc123');
+  });
+
+  it("loads another room's cover through the speaker that plays it", () => {
+    expect(artSrc(describePlayback(airplay, t, 'kitchen'))).toBe(
+      '/api/devices/kitchen/api/airplay/art?v=abc123'
+    );
+  });
+});

@@ -6,12 +6,14 @@ package main
 import (
 	"encoding/binary"
 	"unicode/utf16"
+
+	"github.com/stein155/soundtap/app/internal/airplayart"
 )
 
 // An AirPlay 2 sender names the track in a binary property list it POSTs to /command
 // (updateMRNowPlayingInfo). shairport-sync 5.6 writes that body to the metadata pipe as an
 // ssnc "copl" item and only hands the fields to its hub (D-Bus, MPRIS, MQTT), which this
-// image builds without. This reads just what the speaker shows: dicts and strings.
+// image builds without. This reads just what the speaker shows: dicts, strings and the artwork bytes.
 
 const (
 	bplistHeader     = "bplist00"
@@ -19,6 +21,7 @@ const (
 	bplistMaxDepth   = 8
 	bplistLenNibble  = 0x0F
 	bplistKindASCII  = 0x5
+	bplistKindData   = 0x4
 	bplistKindUTF16  = 0x6
 	bplistKindDict   = 0xD
 	bplistKindInt    = 0x1
@@ -53,7 +56,7 @@ type bplist struct {
 	done    []bool // which objects are in cache
 }
 
-// parseBplist returns the property list's top object: a string, a map of them, or nil for
+// parseBplist returns the property list's top object: a string, a map of them, data, or nil for
 // any other kind. ok is false when data is not a well-formed binary property list.
 func parseBplist(data []byte) (any, bool) {
 	if len(data) < len(bplistHeader)+bplistTrailer || len(data) > bplistMaxInput ||
@@ -184,9 +187,11 @@ func (p *bplist) decode(idx, depth int) (any, bool) {
 	switch marker.kind {
 	case bplistKindASCII, bplistKindUTF16:
 		return p.text(marker)
+	case bplistKindData:
+		return p.bytes(marker)
 	case bplistKindDict:
 		return p.dict(marker.body, marker.size, depth)
-	default: // numbers, dates, data and the rest carry nothing the speaker shows
+	default: // numbers, dates and the rest carry nothing the speaker shows
 		return nil, true
 	}
 }
@@ -216,6 +221,20 @@ func (p *bplist) dict(body, size, depth int) (any, bool) {
 	}
 
 	return out, true
+}
+
+// bytes reads a data object, the artwork. It points into the body rather than copying it,
+// and one bigger than a cover may be is dropped.
+func (p *bplist) bytes(marker objHead) (any, bool) {
+	if marker.body+marker.size > len(p.data) {
+		return nil, false
+	}
+
+	if marker.size > airplayart.MaxBytes {
+		return nil, true
+	}
+
+	return p.data[marker.body : marker.body+marker.size : marker.body+marker.size], true
 }
 
 // text reads an ASCII or UTF-16 string; one longer than bplistMaxString is dropped, not copied.

@@ -68,6 +68,8 @@ func coplItem(t *testing.T, plistHex string) string {
 //
 //nolint:paralleltest // changes package-wide state other tests read: airplayRemote
 func TestParseAirplayMetaFromCommandPlist(t *testing.T) {
+	useTempArt(t)
+
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -120,7 +122,7 @@ func TestAirplayNowPlayingIgnoresOtherBodies(t *testing.T) {
 		"", "bplist00", "<?xml?>", string(good[:len(good)/2]), string(good[:len(good)-1]), strings.Repeat("\x00", 64),
 	}
 	for _, body := range bodies {
-		bundle := airplayBundle{title: "", artist: "", album: "", rateControl: false}
+		bundle := airplayBundle{title: "", artist: "", album: "", rateControl: false, art: ""}
 		airplayNowPlaying(ctx, speaker, body, &bundle, slog.New(slog.DiscardHandler))
 	}
 

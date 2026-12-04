@@ -1038,6 +1038,42 @@
         }
       }
     },
+    "/api/airplay/art": {
+      "get": {
+        "tags": [
+          "Radio"
+        ],
+        "summary": "Cover of the AirPlay track",
+        "description": "The picture that art in /api/now names while AirPlay plays. Kept in one file on the speaker; the address changes with the picture.",
+        "parameters": [
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "The version in the address /api/now gave; an older one answers 404.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JPEG or PNG image (max 2 MiB).",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/devices": {
       "get": {
         "tags": [

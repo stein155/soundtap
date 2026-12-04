@@ -51,6 +51,9 @@ func routeAccess() map[string]string {
 		"GET /api/search": open, "GET /api/tunein/": open, "GET /api/logo": open,
 		"POST /api/upnp/search": open,
 
+		// The cover of the AirPlay track, as /api/now names it.
+		"GET /api/airplay/art": open,
+
 		// The device proxy forwards to a speaker that announced itself; each of those
 		// applies its own classes to the forwarded request.
 		"GET /api/devices/{id}/{rest}": open, "POST /api/devices/{id}/{rest}": open,

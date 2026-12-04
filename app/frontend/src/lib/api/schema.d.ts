@@ -1044,6 +1044,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/airplay/art": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cover of the AirPlay track
+         * @description The picture that art in /api/now names while AirPlay plays. Kept in one file on the speaker; the address changes with the picture.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The version in the address /api/now gave; an older one answers 404. */
+                    v?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description JPEG or PNG image (max 2 MiB). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/*": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices": {
         parameters: {
             query?: never;

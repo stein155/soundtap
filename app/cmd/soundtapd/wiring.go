@@ -70,6 +70,7 @@ func speakerOptions(serial string, advertisedPort uint16, port string, recents *
 		Capabilities:  board.Capabilities(),
 		NotifyBaseURL: "http://127.0.0.1:" + port,
 		Recent:        recents,
+		AirPlayArt:    airplayArt,
 		UserSources:   userSources,
 	}
 }
