@@ -95,10 +95,14 @@ MAX_SPL = 0x20000
 LOAD = 0x81000000
 SCRIPT_AREA = 0x40000
 DATA = LOAD + SCRIPT_AREA
+# The generic blob (SOUNDTAP_UBOOT_NAND_BLOB) starts with a header that carries its own length
+# and checksum, and its body, script area first, follows 32 bytes further on.
+HEADER_MAGIC = b"SRB1"
+HEADER_LEN = 0x20
 BLOB_MAX = 0x1000000
 READBACK = 0x84000000
 RAW = 0x85000000
-MAX_DATA_BLOCKS = (BLOB_MAX - SCRIPT_AREA) // BLOCK
+MAX_DATA_BLOCKS = (BLOB_MAX - HEADER_LEN - SCRIPT_AREA) // BLOCK
 
 TFTP_NAME = "soundtap-rom-usb"
 MARK_DONE = "RU-complete"
@@ -490,13 +494,23 @@ def plan(request: Request) -> list[Session]:
 
 # --- what runs on the board -----------------------------------------------------------------
 
-def script_and_blob(session: Session) -> tuple[str, bytes]:
-    """Return the hush script U-Boot sources, and the blob that carries it and the data blocks."""
+def with_header(body: bytes) -> bytes:
+    """Return the generic blob: magic, total length, body length, a reserved word, the body's crc32 in hex, the body."""
+    header = HEADER_MAGIC + struct.pack("<III", HEADER_LEN + len(body), len(body), 0) + f"{crc32(body):08x}".encode("ascii") + b"\0"
+    return header.ljust(HEADER_LEN, b"\0") + body
+
+
+def script_and_blob(session: Session, *, generic: bool = False) -> tuple[str, bytes]:
+    """Return the hush script U-Boot sources, and the blob that carries it and the data blocks.
+
+    A generic blob has the header of with_header in front, so everything in it sits HEADER_LEN further on.
+    """
+    data_at = DATA + (HEADER_LEN if generic else 0)
     addresses, payload = {}, bytearray()
     for _flash, data in session.data_blocks():
         key = sha256(data)
         if key not in addresses:
-            addresses[key] = DATA + len(payload)
+            addresses[key] = data_at + len(payload)
             payload += data
     ok = "if itest ${ok} == 1; then setenv ok 0; "
     lines = ["setenv ok 1", "setenv step bad-blocks"]
@@ -538,6 +552,8 @@ def script_and_blob(session: Session) -> tuple[str, bytes]:
         msg = f"session {session.index}: script of {len(image)} bytes exceeds {SCRIPT_AREA:#x}"
         raise RefusedError(msg)
     blob = image.ljust(SCRIPT_AREA, b"\0") + bytes(payload)
+    if generic:
+        blob = with_header(blob)
     if len(blob) > BLOB_MAX:
         msg = f"session {session.index}: blob of {len(blob):#x} bytes exceeds {BLOB_MAX:#x}"
         raise RefusedError(msg)
@@ -561,18 +577,19 @@ def uboot_knob(blob: bytes) -> str:
 
 # --- output ---------------------------------------------------------------------------------
 
-def describe(model: Model, source: dict, mlo: bytes | None, uboot: bytes | None,
-             sessions: list[Session]) -> dict:
+def describe(model: Model, source: dict, images: tuple[bytes | None, bytes | None],
+             sessions: list[Session], *, generic: bool = False) -> dict:
     """Return the plan as the dict --json prints and print_plan reads."""
     out = {"model": model.name, "variant": model.variant, "source": source,
            "rom_entry": model.entry,
            "rom_stage": "RAM SPL of the session's U-Boot build", "sessions": []}
+    mlo, uboot = images
     if mlo is not None:
         out["spl"] = {"bytes": len(mlo), "sha256": sha256(mlo)}
     if uboot is not None:
         out["uboot"] = {"bytes": len(uboot), "sha256": sha256(uboot), "limit": MAX_UBOOT}
     for session in sessions:
-        script, blob = script_and_blob(session)
+        script, blob = script_and_blob(session, generic=generic)
         steps = [{"op": "check-bad-blocks",
                   "blocks": sorted({f for f, _ in session.data_blocks()})}]
         for unit in session.units:
@@ -587,7 +604,7 @@ def describe(model: Model, source: dict, mlo: bytes | None, uboot: bytes | None,
             "index": session.index, "title": session.title, "steps": steps,
             "blob": {"name": TFTP_NAME, "bytes": len(blob), "crc32": f"{crc32(blob):08x}",
                      "sha256": sha256(blob)},
-            "script_bytes": len(script), "uboot_knob": uboot_knob(blob)})
+            "script_bytes": len(script), "uboot_knob": "SOUNDTAP_UBOOT_NAND_BLOB=1" if generic else "SOUNDTAP_UBOOT_NAND_SCRIPT=" + uboot_knob(blob)})
     return out
 
 
@@ -615,7 +632,7 @@ def print_plan(info: dict, *, dry: bool) -> None:
         p(f"\nsession {s['index']} of {len(info['sessions'])}: {s['title']}")
         p(f"  blob     {blob['name']}, {blob['bytes']:#x} bytes, crc32 {blob['crc32']}, "
           f"sha256 {blob['sha256']}")
-        p(f"  build    SOUNDTAP_UBOOT_NAND_SCRIPT={s['uboot_knob']} sh os/bootloader/build-uboot.sh")
+        p(f"  build    {s['uboot_knob']} sh os/bootloader/build-uboot.sh")
         p(f"  loader   rom-usb-loader --usb-spl ... --watch-file {blob['name']} ... "
           f"--watch-marker {MARK_DONE}")
         p("  on the board, in this order (flash offsets; NAND.U-Boot starts at 0x80000):")
@@ -648,15 +665,20 @@ def run(cmd: list[str], env: Mapping[str, str] | None = None) -> None:
     subprocess.run(cmd, check=True, env=env)
 
 
-def build_session(session: Session, work: Path) -> dict:
+def build_session(session: Session, work: Path, *, generic: bool = False) -> dict:
     """Build a session's blob, RAM U-Boot and ROM-stage SPL in work; return their hashes."""
-    script, blob = script_and_blob(session)
+    script, blob = script_and_blob(session, generic=generic)
     sdir = work / f"session-{session.index}"
     (sdir / "load").mkdir(parents=True, exist_ok=True)
     (sdir / TFTP_NAME).write_bytes(blob)
     (sdir / "script.txt").write_text(script)
     out = sdir / "uboot"
-    env = {**os.environ, "SOUNDTAP_UBOOT_OUT": str(out), "SOUNDTAP_UBOOT_NAND_SCRIPT": uboot_knob(blob)}
+    knob = {"SOUNDTAP_UBOOT_NAND_BLOB": "1"} if generic else {"SOUNDTAP_UBOOT_NAND_SCRIPT": uboot_knob(blob)}
+    env = {**os.environ, "SOUNDTAP_UBOOT_OUT": str(out), **knob}
+    # Both knobs exclude each other, so a stale one in the caller's environment must not reach the builder.
+    for stale in ("SOUNDTAP_UBOOT_NAND_SCRIPT", "SOUNDTAP_UBOOT_NAND_BLOB"):
+        if stale not in knob:
+            env.pop(stale, None)
     run(["sh", str(UBOOT_BUILDER)], env=env)
     spl = (out / "MLO").read_bytes()
     (sdir / "load/MLO").write_bytes(spl)
@@ -703,7 +725,7 @@ def execute(args: argparse.Namespace, model: Model, sessions: list[Session], inf
     else:
         run(["make", "-C", str(LOADER_DIR), "all"])
     for session, described in zip(sessions, info["sessions"], strict=False):
-        built = build_session(session, work)
+        built = build_session(session, work, generic=args.generic_uboot)
         # The same command with --check reads every input and stops before libusb.
         run(loader_command(args, built, check=True))
         confirm(described, model)
@@ -749,6 +771,8 @@ def parser() -> argparse.ArgumentParser:
                     help="also erase both environment copies, so U-Boot boots its default")
     ap.add_argument("--dry-run", action="store_true", help="print the plan; touch nothing")
     ap.add_argument("--json", action="store_true", help="print the plan as JSON; touch nothing")
+    ap.add_argument("--generic-uboot", action="store_true",
+                    help="build the one RAM U-Boot that checks the blob against the length and crc32 in its own header (WLA only)")
     ap.add_argument("--loader", choices=("docker", "native"), default="docker")
     ap.add_argument("--power-cycle", metavar="CMD",
                     help="a command run as `CMD off` and `CMD on` around the loader start")
@@ -799,12 +823,15 @@ def release_images(args: argparse.Namespace, model: Model) -> tuple[bytes | None
 
 def restore(args: argparse.Namespace, model: Model) -> None:
     """Plan the run, print it, and write it unless it is a dry run or --json."""
+    if args.generic_uboot and model.name != "wla":
+        msg = "--generic-uboot exists for the Wireless Link only"
+        raise RefusedError(msg)
     labels = checked_labels(args)
     mlo, uboot, source = release_images(args, model)
     if args.backup:
         source["backup"] = str(args.backup)
     sessions = plan(Request(mlo, uboot, args.backup, labels, args.backup_only, args.erase_env))
-    info = describe(model, source, mlo, None if args.backup_only else uboot, sessions)
+    info = describe(model, source, (mlo, None if args.backup_only else uboot), sessions, generic=args.generic_uboot)
     if args.json:
         print(json.dumps(info, indent=1))
         return

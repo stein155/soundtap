@@ -8,6 +8,10 @@ It takes the loader's command line. The "RAM U-Boot" it is given is a text file 
 SOUNDTAP_UBOOT_NAND_DUMP pieces the real build would bake into its bootcmd; this program plays
 that bootcmd against a fake NAND and writes what the board would print to its log and the
 pieces it would upload into --upload-dir. FAKE_BOARD (JSON) shapes the board.
+
+Given --watch-file it plays the generic restore U-Boot instead: it checks the blob against
+its own header the way the bootcmd does, and says RU-complete, or what FAKE_BOARD says goes
+wrong ("blob": "refused" | "failed" | "silent"). FAKE_SAVE names a folder that keeps a copy of the blob.
 """
 
 import json
@@ -20,6 +24,7 @@ from pathlib import Path
 
 PAGE = 2048
 OOB = 64
+HEADER_LEN = 32
 
 
 def page(number: int, salt: int) -> bytes:
@@ -51,6 +56,33 @@ def say_header(board: dict) -> None:
         say(f"  {block:08x}")
 
 
+def blob_holds(blob: bytes) -> bool:
+    """Return whether blob is what the generic U-Boot sources: its magic, total length, body length and crc32 all agree."""
+    if len(blob) < HEADER_LEN:
+        return False
+    magic, total, length, _reserved = struct.unpack("<4sIII", blob[:16])
+    crc = blob[16:24].decode("ascii", "replace")
+    body = blob[HEADER_LEN:]
+    return magic == b"SRB1" and total == len(blob) and length + HEADER_LEN == total and f"{zlib.crc32(body) & 0xFFFFFFFF:08x}" == crc
+
+
+def play_write(args: list[str], board: dict) -> int:
+    """Play the generic restore U-Boot: take the blob, check its header, and say how the script went."""
+    given = args.index("--watch-file")
+    blob = Path(args[given + 3]).read_bytes()
+    if "FAKE_SAVE" in os.environ:
+        Path(os.environ["FAKE_SAVE"], f"blob{len(list(Path(os.environ['FAKE_SAVE']).iterdir()))}").write_bytes(blob)
+    say("RU-start")
+    mode = board.get("blob", "")
+    if not blob_holds(blob) or mode == "refused":
+        say("RU-blob-refused")
+    elif mode == "failed":
+        say("RU-failed-backup-kernel-ping")
+    elif mode != "silent":
+        say("RU-complete")
+    return 0
+
+
 def main() -> int:
     """Play one session; return the loader's exit status."""
     args = sys.argv[1:]
@@ -60,6 +92,8 @@ def main() -> int:
     if "FAKE_CALLS" in os.environ:
         with Path(os.environ["FAKE_CALLS"]).open("a") as calls:
             calls.write(" ".join(args) + "\n")
+    if "--watch-file" in args:
+        return play_write(args, board) if Path(args[args.index("--uboot-sha256") + 2]).is_file() else 1
     upload = Path(args[args.index("--upload-dir") + 1])
     pieces = Path(args[args.index("--uboot-sha256") + 3]).read_text().split()
     mlo = Path(args[args.index("--uboot-sha256") + 2])

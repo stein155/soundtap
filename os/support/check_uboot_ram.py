@@ -44,6 +44,8 @@ NAND_DUMP_OOB = os.environ.get("SOUNDTAP_UBOOT_NAND_DUMP_OOB") == "1"
 # The ROM-USB restore of recovery/scripts/rom-usb-restore.py: 0xLENGTH:crc32 of the one blob
 # this build fetches and sources.
 NAND_SCRIPT = os.environ.get("SOUNDTAP_UBOOT_NAND_SCRIPT", "")
+# The generic restore: one build for any blob whose own header gives its length and crc32.
+NAND_BLOB = os.environ.get("SOUNDTAP_UBOOT_NAND_BLOB") == "1"
 # The netconsole preamble every probe starts with. Spelled once here and once in the
 # build script, so a probe that drifts in either place fails this check.
 NET = ("setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; "
@@ -73,6 +75,22 @@ if NAND_SCRIPT:
     BOOTCOMMAND = (NET + "echo RU-start; setenv stdout nulldev; setenv stderr nulldev; "
                    "tftpboot 0x81000000 soundtap-rom-usb; "
                    f"if crc32 -v 0x81000000 {sc_len} {sc_crc}; then source 0x81000000; "
+                   "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi")
+elif NAND_BLOB:
+    # The blob names its own length and crc32 in a 32-byte header. Every check nests in an
+    # if, because U-Boot's hush has no &&, and itest gets 0x on every operand because it reads
+    # setexpr's and filesize's bare hex as decimal.
+    BOOTCOMMAND = (NET + "echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; "
+                   "tftpboot 0x81000000 soundtap-rom-usb; "
+                   "setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; "
+                   "setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; "
+                   "setexpr bl_sum ${bl_len} + 0x20; "
+                   "if itest 0x${bl_magic} -eq 0x31425253; then "
+                   "if itest 0x${filesize} -eq 0x${bl_total}; then "
+                   "if itest 0x${bl_total} -eq 0x${bl_sum}; then "
+                   "if itest 0x${bl_total} -le 0x1000000; then "
+                   "if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; "
+                   "if itest ${bl_ok} -eq 1; then source 0x81000020; "
                    "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi")
 elif PING_BACKUP_PROBE:
     # mtd6, then mtd8 in six 16 MiB pieces: the board has 128 MiB of RAM and the
@@ -294,6 +312,8 @@ def check_config(config: str) -> None:
         check_kernel_install(config)
     if NAND_SCRIPT:
         check_nand_script(config)
+    if NAND_BLOB:
+        check_nand_blob(config)
     check_lab_config(config)
 
 
@@ -423,6 +443,26 @@ def check_nand_script(config: str) -> None:
         raise SystemExit(msg)
 
 
+def check_nand_blob(config: str) -> None:
+    """Check the generic restore build sources the blob only past every header check."""
+    # Same gate as the one-blob build, with the blob's own header as the reference instead of
+    # a length and crc32 baked into the build. check_base_config has already compared the built
+    # bootcmd with the expected one; this keeps the order: the one `source` comes after
+    # the crc32 check.
+    for value in ("CONFIG_HUSH_PARSER=y", "CONFIG_CRC32_VERIFY=y", "CONFIG_CMD_CRC32=y",
+                  "CONFIG_CMD_TFTPBOOT=y", "CONFIG_CMD_SOURCE=y", "CONFIG_LEGACY_IMAGE_FORMAT=y",
+                  "CONFIG_CMD_NAND_TRIMFFS=y", "CONFIG_CMD_ITEST=y", "CONFIG_CMD_SETEXPR=y",
+                  "CONFIG_ENV_IS_NOWHERE=y"):
+        require(config, value)
+    reject(config, "CONFIG_CMD_SAVEENV=y")
+    if NAND_SCRIPT:
+        msg = "SOUNDTAP_UBOOT_NAND_SCRIPT and SOUNDTAP_UBOOT_NAND_BLOB exclude each other"
+        raise SystemExit(msg)
+    if BOOTCOMMAND.count("source ") != 1 or BOOTCOMMAND.index("crc32 -v") > BOOTCOMMAND.index("source "):
+        msg = "restore bootcmd sources the blob before checking it"
+        raise SystemExit(msg)
+
+
 def check_lab_config(config: str) -> None:
     """Check the watchdog knob, the absent SPL loaders and the USB gadget functions."""
     # The watchdog is a separate knob: it is the board's only negative indicator, so a run
@@ -464,7 +504,7 @@ def check_mlo(config: str, mlo: bytes) -> None:
     # probe ran last, which is not a pin at all.
     # The restore build belongs here too: its bootcmd is a one-off, its config differs by
     # construction, and it is served with an explicit --mlo-sha256 measured from the same build.
-    diagnostic = "CONFIG_NETCONSOLE=y" in config or bool(NAND_SCRIPT)
+    diagnostic = "CONFIG_NETCONSOLE=y" in config or bool(NAND_SCRIPT) or NAND_BLOB
     if not diagnostic and not os.environ.get("SOUNDTAP_UBOOT_LEGACY_SPL") and (
         not approved or approved.group(1) != hashlib.sha256(mlo).hexdigest()
     ):

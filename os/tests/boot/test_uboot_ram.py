@@ -3,6 +3,7 @@
 
 """The WLA's lab U-Boot for RAM boots: its builder, patches and check_uboot_ram.py."""
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -383,6 +384,31 @@ class CheckerRunTest(unittest.TestCase):
                 code, out = self.check(env, config=GOOD_CONFIG.replace('CONFIG_BOOTCOMMAND="true"', f'CONFIG_BOOTCOMMAND="echo DP-start; {command}"'))
                 self.assertNotEqual(code, 0)
                 self.assertIn(f"has '{word}'", out)
+
+    def blob_build(self, bootcommand: str, env: dict[str, str] | None = None) -> tuple[int, str]:
+        """Run the checker on a generic-restore build whose built bootcmd is bootcommand."""
+        config = GOOD_CONFIG.replace('CONFIG_BOOTCOMMAND="true"', 'CONFIG_BOOTCOMMAND="' + bootcommand.replace('"', '\\"') + '"')
+        config += "".join(f"CONFIG_{name}=y\n" for name in ("HUSH_PARSER", "CRC32_VERIFY", "CMD_CRC32", "CMD_TFTPBOOT", "CMD_SOURCE",
+                                                          "LEGACY_IMAGE_FORMAT", "CMD_NAND_TRIMFFS", "CMD_ITEST", "CMD_SETEXPR"))
+        config += "CONFIG_NETCONSOLE=y\n"
+        return self.check({"SOUNDTAP_UBOOT_NAND_BLOB": "1", **(env or {})}, config=config)
+
+    def test_the_generic_restore_bootcmd_is_the_one_the_builder_makes(self) -> None:
+        """The bootcmd in build-uboot.sh and the one the checker expects are the same string."""
+        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; setexpr[^']*)'$", script, re.MULTILINE)
+        self.assertIsNotNone(built)
+        code, out = self.blob_build(built.group(1))
+        self.assertEqual(code, 0, out)
+
+    def test_the_generic_restore_refuses_a_bootcmd_that_sources_before_checking(self) -> None:
+        """A blob build whose bootcmd differs from the expected one, or knobs that exclude each other, fail."""
+        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; setexpr[^']*)'$", script, re.MULTILINE).group(1)
+        code, _ = self.blob_build(built.replace("crc32 -v", "crc32"))
+        self.assertNotEqual(code, 0)
+        code, _ = self.blob_build(built, {"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:00000000"})
+        self.assertNotEqual(code, 0)
 
     def test_a_good_build_passes(self) -> None:
         """A good build passes."""

@@ -183,6 +183,15 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_DUMP:-}" ]; then
   done
   BOOTCOMMAND="${BOOTCOMMAND} echo DP-end"
 fi
+# The ROM-USB restore comes in two builds. NAND_SCRIPT binds one build to one blob by its length
+# and crc32. NAND_BLOB is the generic one: a single U-Boot that takes any blob whose own header
+# gives its length and the crc32 of its body, and checks the blob against that header. Both
+# write only what the script in the blob says.
+NAND_WRITE=${SOUNDTAP_UBOOT_NAND_SCRIPT:-}${SOUNDTAP_UBOOT_NAND_BLOB:-}
+[ -z "${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ] || [ -z "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ] || {
+  printf '%s\n' "SOUNDTAP_UBOOT_NAND_SCRIPT and SOUNDTAP_UBOOT_NAND_BLOB exclude each other" >&2; exit 2; }
+[ -z "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ] || [ "${SOUNDTAP_UBOOT_NAND_BLOB}" = 1 ] || {
+  printf '%s\n' "SOUNDTAP_UBOOT_NAND_BLOB must be 1" >&2; exit 2; }
 # The ROM-USB restore (recovery/scripts/rom-usb-restore.py), and the only bootcmd in this repo
 # that writes NAND. SOUNDTAP_UBOOT_NAND_SCRIPT=length:crc32 binds the build to one blob: it fetches
 # soundtap-rom-usb from the loader (started with --watch-file), refuses it unless it has
@@ -216,6 +225,19 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ]; then
   [ -n "${sc_ok}" ] || {
     printf '%s\n' "SOUNDTAP_UBOOT_NAND_SCRIPT must be 0xLENGTH:crc32, the crc32 as eight hex digits" >&2; exit 2; }
   BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; tftpboot 0x81000000 soundtap-rom-usb; if crc32 -v 0x81000000 ${sc_len} ${sc_crc}; then source 0x81000000; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi"
+fi
+# The generic blob build. The blob starts with a 32-byte header: "SRB1", the blob's total length
+# (u32), the length of its body (u32), a reserved word, and the crc32 of the body as eight hex
+# digits and a NUL. The body, the script image first, follows. U-Boot refuses the blob unless
+# the magic is right, the transfer is exactly the length the header gives, the length is the
+# body plus the header, and the body's crc32 is the one in the header. The checks nest because
+# U-Boot's hush has no &&. The header's sum is read from memory into bl_crc: crc32 -v takes a
+# sum of exactly eight hex digits as hex and anything else as the name of a variable.
+# setexpr and filesize give hex without 0x, and itest reads a number without 0x as decimal,
+# so every itest operand gets its 0x here.
+if [ -n "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ]; then
+  # shellcheck disable=SC2016 # a U-Boot command line: U-Boot expands it, not this shell
+  BOOTCOMMAND='setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; tftpboot 0x81000000 soundtap-rom-usb; setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; setexpr bl_sum ${bl_len} + 0x20; if itest 0x${bl_magic} -eq 0x31425253; then if itest 0x${filesize} -eq 0x${bl_total}; then if itest 0x${bl_total} -eq 0x${bl_sum}; then if itest 0x${bl_total} -le 0x1000000; then if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; if itest ${bl_ok} -eq 1; then source 0x81000020; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi'
 fi
 # Read-only, and the reason the loader learned to receive files. mtd6 and mtd8 are the
 # stock Ping slot -- the only factory copy of Bose's kernel and rootfs on this board, and
@@ -253,7 +275,7 @@ export MINIMAL_INIT_CONFIG
 # U-Boot never resets (as on 2026-09-27). The SPL's 120 s timer runs through U-Boot and
 # the kernel takes it over with omap_wdt.early_enable.
 [ "${SOUNDTAP_UBOOT_NAND_BOOT:-}" = 1 ] && MINIMAL_INIT_CONFIG="--enable USB_HOST --enable USB_STORAGE --enable FS_FAT --disable FAT_WRITE --disable WATCHDOG_AUTOSTART"
-[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable NETCONSOLE --enable CMD_SLEEP --enable CMD_MEMORY"
+[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable NETCONSOLE --enable CMD_SLEEP --enable CMD_MEMORY"
 # Netconsole comes up so the loader has a gadget to attach to and we hear RU-start, and
 # goes to nulldev for the transfer itself. Three shapes were tried on the board:
 #
@@ -267,7 +289,8 @@ export MINIMAL_INIT_CONFIG
 #   command was spelled `tftp`, which this U-Boot does not have, and the error went to
 #   nulldev where nobody could read it.
 # The restore script is a legacy script image run with `source`.
-[ -n "${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_NAND_TRIMFFS --enable CMD_SOURCE --enable LEGACY_IMAGE_FORMAT"
+[ -n "${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_NAND_TRIMFFS --enable CMD_SOURCE --enable LEGACY_IMAGE_FORMAT"
+[ -n "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SETEXPR --enable CMD_ITEST"
 # The shell build needs netconsole for the same reason the probes do -- it *is* the console
 # -- and the SPL-hash gate reads CONFIG_NETCONSOLE to tell a diagnostic build from the
 # production one, so leaving it out made this pair claim to be the production SPL.
@@ -277,7 +300,7 @@ export MINIMAL_INIT_CONFIG
 # fresh mask-ROM generation means every gated step succeeded.
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SOUNDTAPMARK --disable WATCHDOG_AUTOSTART"
 # The backup probe is the only netconsole build that also has to checksum what it read.
-[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"
+[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"
 # Separate knob, because the watchdog is the only NEGATIVE indicator this board gives us.
 # The 2026-08-27 14:42 rerun saw a fresh mask ROM 50.4 s after TFTP completion, which is
 # 16% short of the configured 60 s. So
@@ -302,7 +325,7 @@ NO_WATCHDOG=${SOUNDTAP_UBOOT_NO_WATCHDOG:-}
 # warm reset landing inside a nand write would leave half a block, so it may drop the
 # watchdog. Measured on an earlier install run: the watchdog fires 55-60 s in, and that run
 # reached its writes at about 50 s.
-[ "${NO_WATCHDOG}" != 1 ] || [ "$(printf %s "${SOUNDTAP_UBOOT_NAND_SCRIPT:+1}${POST_ENV_RESET}" | tr -cd 1 | wc -c || true)" -eq 1 ] || {
+[ "${NO_WATCHDOG}" != 1 ] || [ "$(printf %s "${NAND_WRITE:+1}${POST_ENV_RESET}" | tr -cd 1 | wc -c || true)" -eq 1 ] || {
   printf '%s\n' "SOUNDTAP_UBOOT_NO_WATCHDOG needs exactly one reset checkpoint to be observable" >&2
   exit 2
 }

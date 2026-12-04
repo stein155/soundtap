@@ -111,6 +111,14 @@ def read_board(text: str) -> plan.Board:
 
 def detect(rig: session.Rig, work: Path | None = None) -> dict:
     """Boot the RAM U-Boot, read what the board is and return it; raise RecoveryError for an unknown board."""
+    return detect_with_identity(rig, work)[0]
+
+
+def detect_with_identity(rig: session.Rig, work: Path | None = None) -> tuple[dict, bytes | None]:
+    """Return what detect returns, and the raw pages of the manufacturing data it read (None when they did not arrive whole).
+
+    Those pages are the speaker's own identity: its MAC, serial and the rest of what Bose wrote per unit.
+    """
     own = work is None
     folder = Path(tempfile.mkdtemp(prefix="soundtap-detect-")) if own else work
     try:
@@ -123,9 +131,10 @@ def detect(rig: session.Rig, work: Path | None = None) -> dict:
         good, _ = harvest(text, [mfg], folder)
         raw = (folder / mfg.name).read_bytes() if good else None
         model = identify(board, raw)
-        return {"model": model, "title": session.ENTRY[model].title, "board": board.rt_b, "module": board.rt_m,
-                "sysboot": f"{board.sysboot:#010x}" if board.sysboot is not None else None,
-                "bad_blocks": [f"{b:#x}" for b in board.bad_blocks], "manufacturing_data_checked": raw is not None}
+        found = {"model": model, "title": session.ENTRY[model].title, "board": board.rt_b, "module": board.rt_m,
+                 "sysboot": f"{board.sysboot:#010x}" if board.sysboot is not None else None,
+                 "bad_blocks": [f"{b:#x}" for b in board.bad_blocks], "manufacturing_data_checked": raw is not None}
+        return found, raw
     finally:
         if own:
             shutil.rmtree(folder, ignore_errors=True)

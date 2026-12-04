@@ -10,10 +10,13 @@ The partition table is cut down to a few small partitions so that a backup takes
 the real table's plan is checked separately.
 """
 import contextlib
+import functools
+import hashlib
 import io
 import itertools
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -25,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[2]
 RECOVERY = ROOT / "recovery"
 sys.path.insert(0, str(RECOVERY))
 
-from soundtap_recovery import bundle, cli, commands, plan, session, usb  # noqa: E402
+from release_images import make_mlo, make_uboot, write_images  # noqa: E402
+from soundtap_recovery import bundle, cli, commands, plan, session, usb, write  # noqa: E402
 from soundtap_recovery._restore import R  # noqa: E402
 
 FAKE_LOADER = RECOVERY / "tests/fake_rom_usb_loader.py"
@@ -50,6 +54,9 @@ def make_bundle(folder: Path) -> bundle.Bundle:
         (folder / name).mkdir(parents=True)
         (folder / name / "u-boot.img").write_text(spec)
         (folder / name / "MLO").write_bytes(b"spl-" + name.encode())
+    (folder / bundle.GENERIC).mkdir()
+    (folder / bundle.GENERIC / "u-boot.img").write_text("generic")
+    (folder / bundle.GENERIC / "MLO").write_bytes(b"spl-generic")
     bundle.seal(folder)
     return bundle.load(folder)
 
@@ -315,6 +322,179 @@ class Backup(Fixture):
         self.assertTrue(any("lists files the manifest does not" in p for p in broken(lambda c: (c / "SHA256SUMS").write_text((c / "SHA256SUMS").read_text() + "0" * 64 + "  other.oob\n"))))
 
 
+class Write(Fixture):
+    """restore and install: the Wireless Link only, a verified source, a typed word, and a board that says RU-complete."""
+
+    def setUp(self) -> None:
+        """Take a backup of a fake Wireless Link, and a folder that keeps the blobs the loader is given."""
+        super().setUp()
+        # The real table with the cut-down Kernel-Ping, the one partition the backup of the fake board holds at those numbers.
+        patcher = mock.patch.object(R, "PART", {**R.PART, "NAND.Kernel-Ping": MINI[2][1:]})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.saved = self.dir / "saved"
+        self.saved.mkdir()
+        self.backup = self.dir / "backup"
+        self.run_with(self.board("wla"), lambda: commands.backup(self.rig(), self.backup))
+        self.calls.unlink()
+        self.words = ["write"]
+
+    def rig(self, lister: Callable | None = None) -> session.Rig:
+        """Return a rig whose typed confirmation is self.words."""
+        kit = super().rig(lister)
+        kit.ask = lambda _prompt: self.words.pop(0) if self.words else ""
+        return kit
+
+    def go(self, board: dict, call: Callable[[], object]) -> object:
+        """Call with the board, the call log and the blob folder."""
+        with mock.patch.dict(os.environ, {"FAKE_SAVE": str(self.saved)}):
+            return self.run_with(board, call)
+
+    def writes(self) -> list[str]:
+        """Return the loader calls that carried a blob."""
+        return [c for c in (self.calls.read_text().splitlines() if self.calls.exists() else []) if "--watch-file" in c]
+
+    def test_restore_writes_the_chosen_partition_from_a_blob_that_holds(self) -> None:
+        """The board is read, the typed word is asked for, and the blob is the generic one with the plan's script and a header that holds."""
+        done = self.go(self.board("wla"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertEqual((done["model"], done["sessions"], done["partitions"]), ("wla", 1, ["NAND.Kernel-Ping"]))
+        self.assertEqual(len(self.writes()), 1)
+        self.assertIn(f"{self.dir}/bundle/restore/u-boot.img", self.writes()[0])  # the generic images are the ones served
+        self.assertIn(f"{self.dir}/bundle/restore/MLO", self.writes()[0])
+        sessions = R.plan(R.Request(backup=self.backup, labels=["NAND.Kernel-Ping"], backup_only=True))
+        blob = (self.saved / "blob0").read_bytes()
+        self.assertEqual(blob, R.script_and_blob(sessions[0], generic=True)[1])
+        self.assertTrue(blob.startswith(b"SRB1"))
+
+    def test_restore_reads_the_board_first_and_writes_nothing_without_the_word(self) -> None:
+        """Anything but the typed word stops with no blob served."""
+        for word in ("", "yes", "WRITE"):
+            self.words = [word]
+            with self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(self.board("wla"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+            self.assertIn("nothing was written", str(caught.exception))
+        self.assertEqual(self.writes(), [])
+        self.assertTrue(self.calls.exists())  # the board was read (detect) before it asked
+
+    def test_only_the_wireless_link_is_written(self) -> None:
+        """A speaker that is another model is refused after it is read and before the word is asked for."""
+        for model in ("st10", "st300", "st20"):
+            self.calls.unlink(missing_ok=True)
+            with self.subTest(model=model), self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(self.board(model), functools.partial(write.restore, self.rig(), self.backup, ["Kernel-Ping"]))
+            self.assertIn("Wireless Link", str(caught.exception))
+            self.assertEqual(self.writes(), [])
+        self.assertEqual(self.words, ["write"])  # never asked
+
+    def test_a_backup_of_another_model_or_a_damaged_one_is_refused_before_the_board_is_touched(self) -> None:
+        """The manifest says the model, verify says the files; neither starts a session."""
+        other = self.dir / "other"
+        self.run_with(self.board("st10"), lambda: commands.backup(self.rig(), other))
+        self.calls.unlink()
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla"), lambda: write.restore(self.rig(), other, ["Kernel-Ping"]))
+        self.assertIn("Wireless Link", str(caught.exception))
+        (self.backup / "mtd2-Kernel-Ping.oob").write_bytes(b"x")
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertIn("does not check out", str(caught.exception))
+        self.assertFalse(self.calls.exists())
+
+    def test_a_blob_the_tool_refuses_stops_before_the_typed_word(self) -> None:
+        """A session whose blob is refused is a RecoveryError, and the person is never asked to type write."""
+        with mock.patch.object(write.R, "script_and_blob", side_effect=write.R.RefusedError("blob too big")), self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertIn("blob too big", str(caught.exception))
+        self.assertEqual((self.writes(), self.words), ([], ["write"]))
+
+    def test_a_backup_of_another_unit_of_the_same_model_is_refused(self) -> None:
+        """Every Wireless Link has the board code binky; only the per-unit manufacturing data tells them apart, and it must match."""
+        other = self.board("wla", salt=1)
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(other, lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertIn("not of this speaker", str(caught.exception))
+        self.assertIn("--other-board", str(caught.exception))
+        self.assertEqual((self.writes(), self.words), ([], ["write"]))  # never asked
+
+    def test_another_units_backup_can_be_written_on_purpose_but_never_its_manufacturing_data(self) -> None:
+        """--other-board lets the kernel of another unit's backup through; the manufacturing data would hand over its identity and is refused."""
+        other = self.board("wla", salt=1)
+        done = self.go(other, lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"], other_board=True))
+        self.assertEqual(done["partitions"], ["NAND.Kernel-Ping"])
+        self.assertEqual(len(self.writes()), 1)
+        for flag in (False, True):
+            self.words = ["write"]
+            with self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(other, lambda flag=flag: write.restore(self.rig(), self.backup, ["Kernel-Ping", "Manufacturing-Data"], other_board=flag))
+            self.assertIn("never gets another one's manufacturing data", str(caught.exception))
+        self.assertEqual(len(self.writes()), 1)
+
+    def test_a_speaker_whose_identity_did_not_arrive_is_not_taken_for_the_same_unit(self) -> None:
+        """Without the manufacturing pages the speaker cannot be told from another, so restore refuses."""
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla", lost=[plan.detect_pieces()[0].name]), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertIn("not of this speaker", str(caught.exception))
+        self.assertEqual(self.writes(), [])
+
+    def test_a_session_the_board_does_not_confirm_is_unconfirmed_not_done(self) -> None:
+        """A refused blob, a failed step and a silent board each end in their own message, never in success."""
+        for mode, text in (("refused", "refused the blob, so nothing was written"), ("failed", "stopped at step backup-kernel-ping"),
+                           ("silent", "unconfirmed, not done")):
+            self.words = ["write"]
+            with self.subTest(mode=mode), self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(self.board("wla", blob=mode), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+            self.assertIn(text, str(caught.exception))
+
+    def test_install_writes_the_release_boot_chain_to_the_wireless_link(self) -> None:
+        """The boot chain of the images is planned, the board read, the word asked, and every session served as its own blob."""
+        images = self.dir / "images"
+        write_images(images, make_mlo(1), make_uboot())
+        done = self.go(self.board("wla"), lambda: write.install(self.rig(), images, None))
+        self.assertEqual((done["model"], done["erase_env"]), ("wla", False))
+        self.assertEqual(len(self.writes()), done["sessions"])
+        self.assertTrue((self.saved / "blob0").read_bytes().startswith(b"SRB1"))
+
+    def test_install_refuses_unchecked_images_and_other_models(self) -> None:
+        """Images without their SHA256SUMS never start a session; an ST10 is read and refused."""
+        images = self.dir / "images"
+        write_images(images, make_mlo(1), make_uboot(), sums=False)
+        with self.assertRaises(bundle.RecoveryError):
+            self.go(self.board("wla"), lambda: write.install(self.rig(), images, None))
+        self.assertFalse(self.calls.exists())
+        write_images(images, make_mlo(1), make_uboot())
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("st10"), lambda: write.install(self.rig(), images, None))
+        self.assertIn("Wireless Link", str(caught.exception))
+        self.assertEqual(self.writes(), [])
+        with self.assertRaises(bundle.RecoveryError):
+            write.install(self.rig(), None, None)
+
+    def test_the_command_line_restores_and_installs(self) -> None:
+        """Restore and install through main: the same refusals, exit codes and the typed word."""
+        images = self.dir / "images"
+        write_images(images, make_mlo(1), make_uboot())
+        common = ["--bundle", str(self.dir / "bundle"), "--loader", str(FAKE_LOADER), "--wait", "1"]
+        quiet = {"lister": lambda: ROM, "sleep": lambda _s: None}
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.go(self.board("wla"), lambda: cli.main(["restore", str(self.backup), "--partition", "mtd2", *common], ask=lambda _p: "write", **quiet))
+        self.assertEqual(code, 0, err.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = self.go(self.board("wla", salt=1), lambda: cli.main(["restore", str(self.backup), "--partition", "mtd2", *common], ask=lambda _p: "write", **quiet))
+        self.assertEqual(code, 1)
+        self.assertIn("--other-board", err.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = self.go(self.board("wla", salt=1), lambda: cli.main(["restore", str(self.backup), "--partition", "mtd2", "--other-board", *common], ask=lambda _p: "write", **quiet))
+        self.assertEqual(code, 0)
+        self.assertIn("NAND.Kernel-Ping", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = self.go(self.board("wla"), lambda: cli.main(["install", "--images", str(images), *common], ask=lambda _p: "no", **quiet))
+        self.assertEqual(code, 1)
+        self.assertIn("nothing was written", err.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(["restore", str(self.backup), *common])  # --partition is required
+
+
 class Bundles(Fixture):
     """The bundle is only used whole and as built for this tool."""
 
@@ -339,6 +519,22 @@ class Bundles(Fixture):
             with self.assertRaises(bundle.RecoveryError) as caught:
                 bundle.load(self.dir / "bundle")
             self.assertIn(text, str(caught.exception))
+
+    def test_a_bundle_without_the_generic_u_boot_is_refused(self) -> None:
+        """Restore and install boot the generic U-Boot, so a bundle without it is not complete."""
+        shutil.rmtree(self.dir / "bundle" / bundle.GENERIC)
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            bundle.load(self.dir / "bundle")
+        self.assertIn(bundle.GENERIC, str(caught.exception))
+
+    def test_a_write_session_serves_its_blob_and_waits_for_the_done_marker(self) -> None:
+        """With a blob the loader gets --watch-file with the blob's SHA-256 and RU-complete, and no upload folder."""
+        blob = self.dir / R.TFTP_NAME
+        blob.write_bytes(b"blob")
+        cmd = session.loader_command(self.rig(), bundle.GENERIC, self.dir, check=False, blob=blob)
+        self.assertEqual(cmd[cmd.index("--watch-file") + 1:cmd.index("--watch-file") + 4], [R.TFTP_NAME, hashlib.sha256(b"blob").hexdigest(), str(blob)])
+        self.assertEqual(cmd[cmd.index("--watch-marker") + 1], "RU-complete")
+        self.assertNotIn("--upload-dir", cmd)
 
     def test_the_loader_command_pins_both_images(self) -> None:
         """The loader is given the SHA-256 of the SPL and the U-Boot it serves, and the upload folder."""

@@ -22,6 +22,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Never
 
+from release_images import UIMAGE_MAGIC, crc, make_mlo, make_uboot, write_images
+
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "recovery/scripts/rom-usb-restore.py"
 _spec = importlib.util.spec_from_file_location("rom_usb_restore", TOOL)
@@ -31,47 +33,11 @@ _spec.loader.exec_module(R)
 
 BLOCK = 0x20000
 MODELS = ("st10", "st20", "wla", "st300")
-UIMAGE_MAGIC = 0x27051956
 IH_TYPE_SCRIPT = 6
 CRC_HEX_DIGITS = 8
 ITEST_UNSET_WORDS = 3            # `itest == 1` once an unset ${ok} expands to nothing
 ENV_REDUNDANT_START = 0x240000   # NAND.U-Boot block 14, the redundant environment
 PONG_BAD_BLOCK = 4               # the padded bad block of the Kernel-Pong backup
-
-
-def crc(data: bytes) -> int:
-    """Return the unsigned crc32 of data."""
-    return zlib.crc32(data) & 0xFFFFFFFF
-
-
-def make_mlo(seed: int, size: int = 0x5000) -> bytes:
-    """Build a NAND-form SPL whose body starts with a branch, as mkimage makes one."""
-    body = bytes([0x0F, 0x00, 0x00, 0xEA]) + bytes((seed + i) & 0xFF for i in range(size - 4))
-    head = bytearray(b"\xff" * 0x200)
-    struct.pack_into("<I", head, 0, 0x40)
-    head[0x14:0x1E] = b"CHSETTINGS"
-    # As mkimage writes it: the size counts the 8-byte GP header too.
-    return bytes(head) + struct.pack("<II", len(body) + 8, 0x402F0400) + body
-
-
-def make_uboot(size: int = 0x81234) -> bytes:
-    """Build a legacy U-Boot uImage of size bytes with correct CRCs."""
-    data = bytes((i * 7) & 0xFF for i in range(size - 64))
-    def header(hcrc: int) -> bytes:
-        return struct.pack(">7I4B32s", UIMAGE_MAGIC, hcrc, 0, len(data), 0x80100000, 0x80100000,
-                           crc(data), 17, 2, 5, 0, b"U-Boot SoundTap RAM net")
-    return header(crc(header(0))) + data
-
-
-def write_images(root: Path, mlo: bytes, uboot: bytes, *, sums: bool = True) -> None:
-    """Write a built images directory, with its SHA256SUMS unless sums is false."""
-    files = {"spl/MLO": mlo, "uboot/u-boot.img": uboot}
-    for rel, data in files.items():
-        (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_bytes(data)
-    if sums:
-        (root / "SHA256SUMS").write_text("".join(
-            f"{hashlib.sha256(d).hexdigest()}  {rel}\n" for rel, d in files.items()))
 
 
 def make_stu(modules: list[tuple[str, bytes]]) -> bytes:
@@ -97,6 +63,13 @@ def oob_dump(data: bytes) -> bytes:
 
 # --- a small model of the U-Boot the script runs on ------------------------------------------
 
+def c_number(text: str) -> int:
+    """Read a number the way strtol with base 0 does: 0x is hex, a leading 0 is octal, anything else decimal."""
+    if text.lower().startswith("0x"):
+        return int(text, 16)
+    return int(text, 8) if text.startswith("0") and len(text) > 1 else int(text)
+
+
 class BoardResetError(Exception):
     """The script ran `reset`: the board stops running it."""
 
@@ -112,6 +85,7 @@ class Board:
         self.bad = set(bad)
         self.fail_write = fail_write        # a flash offset whose program silently fails
         self.env = {}
+        self.files = {}                     # what the loader serves over tftp, by name
         self.log = []
         self.echo = []
 
@@ -174,12 +148,57 @@ class Board:
         raise BoardResetError
 
     def do_itest(self, text: str, w: list[str]) -> bool:
-        """Compare two hex numbers for equality."""
+        """Compare two numbers: `==` reads hex, the -eq and -le of the generic bootcmd read them the way U-Boot's itest does."""
         if len(w) == ITEST_UNSET_WORDS:          # an unset variable expands to nothing
             return False
+        if w[2] in ("-eq", "-le"):
+            a, b = c_number(w[1]), c_number(w[3])
+            return a == b if w[2] == "-eq" else a <= b
         if w[2] != "==":
             raise AssertionError(text)
         return int(w[1], 16) == int(w[3], 16)
+
+    def do_sleep(self, _text: str, _w: list[str]) -> bool:
+        """Sleep: nothing to wait for here."""
+        return True
+
+    def do_tftpboot(self, _text: str, w: list[str]) -> bool:
+        """Load the file the loader serves at an address and set ${filesize}, in hex without 0x as U-Boot does."""
+        blob = self.files[w[2]]
+        self.load(int(w[1], 16), blob)
+        self.env["filesize"] = f"{len(blob):x}"
+        return True
+
+    def do_setexpr_l(self, _text: str, w: list[str]) -> bool:
+        """Read a little-endian word from RAM into a variable, as hex without 0x."""
+        self.env[w[1]] = f"{int.from_bytes(self.read(int(w[2][1:], 16), 4), 'little'):x}"
+        return True
+
+    def do_setexpr_s(self, _text: str, w: list[str]) -> bool:
+        """Read the string at an address (up to its NUL) into a variable."""
+        raw = bytearray()
+        addr = int(w[2][1:], 16)
+        while (byte := self.read(addr + len(raw), 1)[0]) != 0:
+            raw.append(byte)
+        self.env[w[1]] = raw.decode("ascii")
+        return True
+
+    def do_setexpr(self, _text: str, w: list[str]) -> bool:
+        """Add two hex numbers into a variable, as hex without 0x."""
+        if w[3] != "+":
+            raise AssertionError(w)
+        self.env[w[1]] = f"{int(w[2], 16) + int(w[4], 16):x}"
+        return True
+
+    def do_source(self, _text: str, w: list[str]) -> bool:
+        """Run the script image at an address."""
+        addr = int(w[1], 16)
+        size = struct.unpack(">7I", self.read(addr, 28))[3]
+        length, end = struct.unpack(">II", self.read(addr + 64, 8))
+        if not (end == 0 and length == size - 8):
+            raise AssertionError
+        self.run(self.read(addr + 72, length).decode("ascii"))
+        return True
 
     def do_itest_b(self, text: str, w: list[str]) -> bool:
         """Compare a byte of RAM with a hex number for inequality."""
@@ -188,10 +207,17 @@ class Board:
         return self.read(int(w[1][1:], 16), 1)[0] != int(w[3], 16)
 
     def do_crc32(self, text: str, w: list[str]) -> bool:
-        """Verify the crc32 of a RAM range."""
-        if not (w[1] == "-v" and len(w[4]) == CRC_HEX_DIGITS):
+        """Verify the crc32 of a RAM range against eight hex digits, or against the variable the last word names."""
+        if w[1] != "-v":
             raise AssertionError(text)
-        return crc(self.read(int(w[2], 16), int(w[3], 16))) == int(w[4], 16)
+        want = w[4] if len(w[4]) == CRC_HEX_DIGITS else self.env.get(w[4], "")
+        if len(want) != CRC_HEX_DIGITS:
+            raise AssertionError(text)
+        try:
+            expected = int(want, 16)
+        except ValueError:      # U-Boot's parser gives 0 for what is not hex, which is no sum this blob has
+            expected = -1
+        return crc(self.read(int(w[2], 16), int(w[3], 16))) == expected
 
     def do_nand_read_raw(self, _text: str, w: list[str]) -> bool:
         """Read pages with their OOB, the bad-block marker in its first byte, skipping nothing."""
@@ -313,6 +339,7 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.images = self.tmp / "images"
         self.mlo, self.uboot = make_mlo(1), make_uboot()
+        self.wla_mlo = self.mlo  # the binky SPL the Wireless Link takes
         write_images(self.images, self.mlo, self.uboot)
         # A docker that records it ran: a dry run must never start one.
         self.bin = self.tmp / "bin"
@@ -532,6 +559,88 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertEqual(R.uboot_knob(blob), f"{len(blob):#x}:{crc(blob):08x}")
         self.assertNotEqual(R.uboot_knob(blob[:-1] + b"\x01"), R.uboot_knob(blob))
 
+    def test_a_generic_blob_carries_its_own_length_and_crc32(self) -> None:
+        """The header names the blob's length, the body's length and the body's crc32 as the RAM U-Boot reads them."""
+        sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
+        script, plain = R.script_and_blob(sessions[0])
+        script_generic, blob = R.script_and_blob(sessions[0], generic=True)
+        body = blob[R.HEADER_LEN:]
+        self.assertEqual(blob[:4], b"SRB1")
+        self.assertEqual(struct.unpack("<III", blob[4:16]), (len(blob), len(body), 0))
+        self.assertEqual(blob[16:24], f"{crc(body):08x}".encode())
+        self.assertEqual(blob[24:R.HEADER_LEN], bytes(R.HEADER_LEN - 24))
+        # The body is the plain blob, but its data sits HEADER_LEN further on, so the script says so.
+        self.assertEqual(len(body), len(plain))
+        self.assertNotEqual(script_generic, script)
+        self.assertIn(f"{R.DATA + R.HEADER_LEN:#x}", script_generic)
+        self.assertNotIn(f"{R.DATA:#x} ", script_generic)
+
+    def generic_bootcmd(self) -> str:
+        """Return the bootcmd the builder bakes into the generic RAM U-Boot, as written in build-uboot.sh."""
+        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        found = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; setexpr[^']*)'$", script, re.MULTILINE)
+        self.assertIsNotNone(found)
+        return found.group(1)
+
+    def generic_board(self, blob: bytes) -> Board:
+        """Boot the generic bootcmd on a fake board with an old chain, the loader serving blob."""
+        board = Board({n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)})
+        board.files = {R.TFTP_NAME: blob}
+        board.run(self.generic_bootcmd())
+        return board
+
+    def test_the_generic_bootcmd_sources_a_blob_that_holds_and_writes_what_the_plain_one_writes(self) -> None:
+        """The same plan, as a generic blob through the built bootcmd and as a plain one through the checks in Python: the same NAND."""
+        sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
+        plain = Board({n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)})
+        plain.boot(R.script_and_blob(sessions[0])[1])
+        generic = self.generic_board(R.script_and_blob(sessions[0], generic=True)[1])
+        self.assertIn("RU-complete", generic.echo)
+        self.assertNotIn("RU-blob-refused", generic.echo)
+        self.assertEqual(generic.nand, plain.nand)
+
+    def test_the_generic_bootcmd_refuses_every_blob_that_does_not_hold(self) -> None:
+        """A wrong magic, a total that is not the transfer, a body length that is not the total, a changed body or a changed sum: nothing is written."""
+        sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
+        good = R.script_and_blob(sessions[0], generic=True)[1]
+
+        def patched(at: int, data: bytes) -> bytes:
+            return good[:at] + data + good[at + len(data):]
+        flipped = bytearray(good)
+        flipped[-1] ^= 1
+        bad = {
+            "magic": patched(0, b"SRB2"),
+            "total longer than the transfer": patched(4, struct.pack("<I", len(good) + 1)),
+            "total shorter than the transfer": patched(4, struct.pack("<I", len(good) - 1)),
+            "body length not the total minus the header": patched(8, struct.pack("<I", len(good) - R.HEADER_LEN - 1)),
+            "a body byte changed": bytes(flipped),
+            "the sum changed": patched(16, b"0" * 8),
+            "the sum not hex": patched(16, b"zzzzzzzz"),
+            "a transfer cut short": good[:-1],
+            "the header only": good[:R.HEADER_LEN],
+        }
+        for name, blob in bad.items():
+            with self.subTest(name):
+                board = self.generic_board(blob)
+                self.assertIn("RU-blob-refused", board.echo)
+                self.assertNotIn("RU-complete", board.echo)
+                self.assertEqual(board.log, [])
+                self.assertEqual(board.nand, {n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)})
+
+    def test_the_generic_bootcmd_reads_numbers_the_way_itest_does(self) -> None:
+        """Bare hex from setexpr and ${filesize} is decimal to itest, so every operand of the built bootcmd carries its 0x."""
+        found = [pair for pair in re.findall(r"itest (\S+) -(?:eq|le) (\S+)", self.generic_bootcmd()) if "${bl_ok}" not in pair]
+        self.assertEqual(len(found), 4)
+        for pair in found:
+            for word in pair:
+                self.assertTrue(word.startswith("0x"), word)
+        self.assertEqual((c_number("31425253"), c_number("0x31425253")), (31425253, 0x31425253))
+
+    def test_a_generic_blob_over_16_mib_is_refused(self) -> None:
+        """The header counts against the 16 MiB the RAM U-Boot takes."""
+        self.assertLessEqual(len(R.with_header(bytes(R.BLOB_MAX - R.HEADER_LEN))), R.BLOB_MAX)
+        self.assertGreater(len(R.with_header(bytes(R.BLOB_MAX - R.HEADER_LEN + 1))), R.BLOB_MAX)
+
     def backup(self, parts: Mapping[int, bytes]) -> Path:
         """Write a nand-backup-ssh.sh directory holding parts (mtd index -> data)."""
         directory = self.tmp / "backup"
@@ -579,15 +688,16 @@ class RomUsbRestoreTest(unittest.TestCase):
             self.assertEqual(got, want, f"block {n}")
 
     def test_backup_split_into_sessions_of_16_mib(self) -> None:
-        """A large backup splits into contiguous sessions of 16 MiB: 304 distinct blocks are 126 + 126 + 52."""
+        """A large backup splits into contiguous sessions of 16 MiB: 304 distinct blocks are 125 + 125 + 54: the generic blob's 32-byte header takes the room of one block."""
         nv = b"".join(n.to_bytes(2, "big") * (BLOCK // 2) for n in range(0x2600000 // BLOCK))
         backup = self.backup({10: nv})
         sessions = R.plan(R.Request(backup=backup, labels=["NAND.Persistent-Storage"], backup_only=True))
-        self.assertEqual([len(s.data_blocks()) for s in sessions], [126, 126, 52])
+        self.assertEqual([len(s.data_blocks()) for s in sessions], [125, 125, 54])
         covered = []
         for session in sessions:
-            _script, blob = R.script_and_blob(session)
-            self.assertLessEqual(len(blob), 0x1000000)
+            for generic in (False, True):
+                _script, blob = R.script_and_blob(session, generic=generic)
+                self.assertLessEqual(len(blob), 0x1000000)
             covered.extend((unit.start, unit.end) for unit in session.units)
         # Contiguous, cut at block edges, the whole partition and nothing else.
         self.assertEqual(covered[0][0], 0xCC80000)
@@ -637,8 +747,8 @@ class RomUsbRestoreTest(unittest.TestCase):
 class BuildKnobTest(unittest.TestCase):
     """build-uboot.sh, run up to its docker call, bakes the bootcmd the checker expects."""
 
-    def build_env(self, knob: str) -> tuple[subprocess.CompletedProcess[str], str | None, str | None]:
-        """Run the builder with knob up to its docker run; return it and the bootcmd and config it passed."""
+    def build_env(self, knob: str, name: str = "SOUNDTAP_UBOOT_NAND_SCRIPT", extra: dict[str, str] | None = None) -> tuple[subprocess.CompletedProcess[str], str | None, str | None]:
+        """Run the builder with the knob name=knob up to its docker run; return it and the bootcmd and config it passed."""
         with tempfile.TemporaryDirectory() as tmp:
             # A copy, as test_uboot_ram.py does: the builder makes its cache beside itself.
             builder = Path(tmp) / "archive/os/bootloader/build-uboot.sh"
@@ -652,7 +762,7 @@ class BuildKnobTest(unittest.TestCase):
             env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}",
                    "SOUNDTAP_REPO_REVISION": "a" * 40, "SOURCE_DATE_EPOCH": "1784143890",
                    "SOUNDTAP_UBOOT_OUT": f"{tmp}/out",
-                   "SOUNDTAP_UBOOT_NAND_SCRIPT": knob, "OUT_CMD": f"{tmp}/cmd", "OUT_CFG": f"{tmp}/cfg"}
+                   name: knob, "OUT_CMD": f"{tmp}/cmd", "OUT_CFG": f"{tmp}/cfg", **(extra or {})}
             r = subprocess.run(["sh", str(builder)], check=False, env=env,
                                capture_output=True, text=True, timeout=60)
             cmd = Path(tmp, "cmd").read_text() if Path(tmp, "cmd").exists() else None
@@ -677,6 +787,28 @@ class BuildKnobTest(unittest.TestCase):
         for opt in ("CMD_SOURCE", "LEGACY_IMAGE_FORMAT", "CMD_NAND_TRIMFFS", "CMD_ITEST",
                     "CRC32_VERIFY", "NETCONSOLE", "SYS_DEVICE_NULLDEV"):
             self.assertIn(f"--enable {opt}", cfg)
+
+    def test_the_generic_build_bakes_the_checkers_bootcmd(self) -> None:
+        """SOUNDTAP_UBOOT_NAND_BLOB=1 builds the bootcmd the checker expects, with the tools its header checks need."""
+        r, cmd, cfg = self.build_env("1", "SOUNDTAP_UBOOT_NAND_BLOB")
+        self.assertEqual(r.returncode, 47, r.stderr)
+        checker = subprocess.run([sys.executable, "-c", "import runpy,sys; "
+                                  "print(runpy.run_path(sys.argv[1])['BOOTCOMMAND'], end='')",
+                                  str(ROOT / "os/support/check_uboot_ram.py")],
+                                 env={**os.environ, "SOUNDTAP_UBOOT_NAND_BLOB": "1"}, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(cmd, checker)
+        for opt in ("CMD_SOURCE", "LEGACY_IMAGE_FORMAT", "CMD_NAND_TRIMFFS", "CMD_ITEST", "CMD_SETEXPR",
+                    "CMD_CRC32", "CRC32_VERIFY", "NETCONSOLE", "SYS_DEVICE_NULLDEV"):
+            self.assertIn(f"--enable {opt}", cfg)
+
+    def test_the_generic_knob_is_one_and_excludes_the_one_blob_build(self) -> None:
+        """The builder refuses a value but 1, and both restore knobs at once, before docker runs."""
+        r, cmd, _ = self.build_env("2", "SOUNDTAP_UBOOT_NAND_BLOB")
+        self.assertEqual((r.returncode, cmd), (2, None), r.stderr)
+        self.assertIn("SOUNDTAP_UBOOT_NAND_BLOB must be 1", r.stderr)
+        r, cmd, _ = self.build_env("1", "SOUNDTAP_UBOOT_NAND_BLOB", {"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x1000:deadbeef"})
+        self.assertEqual((r.returncode, cmd), (2, None), r.stderr)
+        self.assertIn("exclude each other", r.stderr)
 
     def test_knob_refuses_a_malformed_value(self) -> None:
         """The builder refuses a malformed knob before docker runs."""

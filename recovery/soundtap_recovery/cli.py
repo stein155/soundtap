@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The soundtap-recovery command line: detect, backup, verify."""
+"""The soundtap-recovery command line: detect, backup and verify read; restore and install write the Wireless Link."""
 
 import argparse
 import json
@@ -11,7 +11,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from . import __version__, bundle, commands, plan, session
+from . import __version__, bundle, commands, plan, session, write
 from .bundle import RecoveryError
 
 LOADER_NAME = "rom-usb-loader"
@@ -26,13 +26,25 @@ def parser() -> argparse.ArgumentParser:
     common.add_argument("--loader", type=Path, help=f"the {LOADER_NAME} binary (default: in the bundle, in recovery/loader, or on PATH)")
     common.add_argument("--power-cycle", default="", metavar="CMD", help="a command run as `CMD off` and `CMD on` to power-cycle the speaker; unset: you do it")
     common.add_argument("--wait", type=int, default=session.ROM_WAIT, metavar="SECONDS", help="how long to wait for the ROM to show up (default %(default)s)")
-    ap = argparse.ArgumentParser(prog="soundtap-recovery", description="Find a SoundTouch in ROM USB mode, read which model it is, and back up its NAND. Nothing here writes to the speaker.")
+    ap = argparse.ArgumentParser(
+        prog="soundtap-recovery",
+        description="Find a SoundTouch in ROM USB mode, read which model it is, and back up its NAND. "
+                    "detect, backup and verify write nothing to the speaker; restore and install write the Wireless Link.")
     ap.add_argument("--version", action="version", version=f"soundtap-recovery {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
     detect = sub.add_parser("detect", parents=[common], help="boot the speaker's RAM U-Boot and read its model")
     detect.add_argument("--json", action="store_true", help="print the answer as JSON")
     back = sub.add_parser("backup", parents=[common], help="back up the whole NAND with OOB into a new folder, with a manifest")
     back.add_argument("folder", type=Path)
+    rest = sub.add_parser("restore", parents=[common], help="write partitions of a backup back to the Wireless Link it came from (erases and writes NAND)")
+    rest.add_argument("folder", type=Path, help="a backup folder made by `soundtap-recovery backup`")
+    rest.add_argument("--partition", action="append", required=True, metavar="NAME", help="a partition to write back (mtdN or a label such as NAND.Kernel-Ping); repeatable")
+    rest.add_argument("--other-board", action="store_true", help="write partitions of a backup of another Wireless Link than this one (never its manufacturing data)")
+    inst = sub.add_parser("install", parents=[common], help="write the release's boot chain to the Wireless Link (erases and writes NAND)")
+    src = inst.add_mutually_exclusive_group(required=True)
+    src.add_argument("--images", type=Path, help="a built output/os/images folder (with SHA256SUMS)")
+    src.add_argument("--stu", type=Path, help="the release's universal STU")
+    inst.add_argument("--erase-env", action="store_true", help="also erase both environment copies, so U-Boot boots its default")
     check = sub.add_parser("verify", help="check a backup folder against its manifest")
     check.add_argument("folder", type=Path)
     check.add_argument("--json", action="store_true", help="print the answer as JSON")
@@ -56,7 +68,7 @@ def find_loader(arg: Path | None, folder: Path) -> Path:
     raise RecoveryError(msg)
 
 
-def rig(args: argparse.Namespace, lister: Callable | None, sleep: Callable | None) -> session.Rig:
+def rig(args: argparse.Namespace, lister: Callable | None, sleep: Callable | None, ask: Callable | None = None) -> session.Rig:
     """Return the session rig for the command's arguments."""
     folder = args.bundle or bundle.default_dir()
     kit = session.Rig(bundle.load(folder), find_loader(args.loader, folder), args.power_cycle, args.wait)
@@ -64,10 +76,12 @@ def rig(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
         kit.lister = lister
     if sleep:
         kit.sleep = sleep
+    if ask:
+        kit.ask = ask
     return kit
 
 
-def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | None) -> int:
+def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | None, ask: Callable | None = None) -> int:
     """Run one parsed command; return its exit status."""
     if args.command == "entry":
         print(session.entry_text(args.model))
@@ -88,6 +102,13 @@ def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
         else:
             print(f"model: {found['model']} ({found['title']})\nboard: {found['board']} on {found['module']}, SYSBOOT {found['sysboot']}\n"
                   f"bad blocks: {', '.join(found['bad_blocks']) or 'none'}")
+    elif args.command == "restore":
+        done = write.restore(rig(args, lister, sleep, ask), args.folder, args.partition, other_board=args.other_board)
+        print(f"wrote {', '.join(done['partitions'])} in {done['sessions']} session(s); the board said it was done and reset itself. "
+              f"Back it up again to compare: soundtap-recovery backup NEWFOLDER")
+    elif args.command == "install":
+        done = write.install(rig(args, lister, sleep, ask), args.images, args.stu, erase_env=args.erase_env)
+        print(f"wrote the release's boot chain in {done['sessions']} session(s); the board said it was done and reset itself.")
     elif args.command == "backup":
         commands.private_umask()
         manifest = commands.backup(rig(args, lister, sleep), args.folder)
@@ -96,14 +117,14 @@ def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
     return 0
 
 
-def main(argv: list[str] | None = None, *, lister: Callable | None = None, sleep: Callable | None = None) -> int:
-    """Run the command line; lister and sleep replace the USB bus and the clock in tests."""
+def main(argv: list[str] | None = None, *, lister: Callable | None = None, sleep: Callable | None = None, ask: Callable | None = None) -> int:
+    """Run the command line; lister, sleep and ask replace the USB bus, the clock and the typed confirmation in tests."""
     args = parser().parse_args(argv)
     try:
-        return run(args, lister, sleep)
+        return run(args, lister, sleep, ask)
     except RecoveryError as exc:
         print(f"soundtap-recovery: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("soundtap-recovery: interrupted; nothing was written to the speaker", file=sys.stderr)
+        print("soundtap-recovery: interrupted; if this was restore or install the speaker may hold a partial write: run the same command again", file=sys.stderr)
         return 1

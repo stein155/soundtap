@@ -4,7 +4,8 @@
 
 # Build the rescue bundle soundtap-recovery boots a speaker with (maintainers; owners get the
 # bundle with the release): one RAM U-Boot per session of the dump plan and its RAM SPL, which
-# every model's ROM takes. Read-only on the speaker: these images only read NAND.
+# every model's ROM takes, and the one generic RAM U-Boot that restore and install boot. The
+# session images only read NAND; the generic one writes only what its blob says.
 #
 #   recovery/scripts/build-bundle.sh [--loader] [--standalone] [OUT]
 #
@@ -40,7 +41,7 @@ while IFS=$'\t' read -r name spec; do
   rm -rf "${ART:?}/build"
   # The caller's other build switches must not reach the build: several replace the bootcmd,
   # and some of those erase and write NAND. The bundle is read-only.
-  env -u SOUNDTAP_UBOOT_NAND_SCRIPT -u SOUNDTAP_UBOOT_PING_BACKUP_PROBE -u ST10_UBOOT_KERNEL_INSTALL \
+  env -u SOUNDTAP_UBOOT_NAND_SCRIPT -u SOUNDTAP_UBOOT_NAND_BLOB -u SOUNDTAP_UBOOT_PING_BACKUP_PROBE -u ST10_UBOOT_KERNEL_INSTALL \
     -u SOUNDTAP_UBOOT_NAND_INSTALL -u SOUNDTAP_UBOOT_ENV_IN_NAND -u SOUNDTAP_UBOOT_FIT_NC_PROBE \
     -u SOUNDTAP_UBOOT_NAND_BOOT -u SOUNDTAP_UBOOT_POST_ENV_RESET -u SOUNDTAP_UBOOT_NO_WATCHDOG \
     SOUNDTAP_UBOOT_OUT="${ART}/build" SOUNDTAP_UBOOT_NAND_DUMP="${spec}" SOUNDTAP_UBOOT_NAND_DUMP_OOB=1 \
@@ -50,6 +51,18 @@ while IFS=$'\t' read -r name spec; do
   # The RAM SPL carries the session's boot command, so each session has its own.
   cp "${ART}/build/MLO" "${OUT}/${name}/MLO"
 done <<<"${SPECS}"
+
+# The one generic RAM U-Boot restore and install boot. It writes NAND, but only what the blob it is
+# handed says, and only if the blob matches the length and crc32 in its own header.
+rm -rf "${ART:?}/build"
+env -u SOUNDTAP_UBOOT_NAND_SCRIPT -u SOUNDTAP_UBOOT_PING_BACKUP_PROBE -u ST10_UBOOT_KERNEL_INSTALL \
+  -u SOUNDTAP_UBOOT_NAND_INSTALL -u SOUNDTAP_UBOOT_ENV_IN_NAND -u SOUNDTAP_UBOOT_FIT_NC_PROBE \
+  -u SOUNDTAP_UBOOT_NAND_BOOT -u SOUNDTAP_UBOOT_POST_ENV_RESET -u SOUNDTAP_UBOOT_NO_WATCHDOG \
+  -u SOUNDTAP_UBOOT_NAND_DUMP -u SOUNDTAP_UBOOT_NAND_DUMP_OOB \
+  SOUNDTAP_UBOOT_OUT="${ART}/build" SOUNDTAP_UBOOT_NAND_BLOB=1 \
+  "${REPO}/os/bootloader/build-uboot.sh"
+mkdir "${OUT}/restore"
+cp "${ART}/build/u-boot.img" "${ART}/build/MLO" "${OUT}/restore/"
 
 python3 "${HERE}/soundtap-recovery" bundle-seal "${OUT}"
 

@@ -10,8 +10,13 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Added
+
+- `soundtap-recovery restore` and `install`: write partitions of a backup, or the release's boot chain, to a Wireless Link over ROM USB, with the board read again first, a typed confirmation and the bundle's generic RAM U-Boot. They write no other model, and `restore` refuses a backup of another unit.
+
 ### Changed
 
+- The Wireless Link's ROM-USB restore can build one RAM U-Boot that takes any restore blob and checks it against the length and crc32 in the blob's own header (`SOUNDTAP_UBOOT_NAND_BLOB=1`, `rom-usb-restore.py --generic-uboot`), instead of one U-Boot per blob.
 - A hardware check that passed on an earlier build now carries to the release candidate when the code it exercises has not changed; each speaker gets a smoke test on the candidate.
 - No WPA3: the speakers no longer offer WPA3 (SAE), by the owner's decision (Bose's software has
   none either). A network that mixes WPA2 and WPA3 joins over WPA2, and a WPA3-only network now

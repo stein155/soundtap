@@ -6,6 +6,9 @@
     bundle.json    the tool version and the sessions the U-Boots were built for
     SHA256SUMS     every other file
     <session>/u-boot.img, one RAM U-Boot per session of plan.bundle_sessions()
+    restore/u-boot.img, restore/MLO
+                   the one generic RAM U-Boot (SOUNDTAP_UBOOT_NAND_BLOB) that restore and install boot; it
+                   writes only what the blob it is handed says, and checks the blob against its own header
     <session>/MLO  the raw SPL the ROM takes, on every model (the ST20 too: SoundTap has one SPL);
                    it carries the session's boot command, so every session has its own
 
@@ -22,6 +25,7 @@ from . import __version__, plan
 from ._restore import R
 
 FORMAT = 1
+GENERIC = "restore"
 HERE = Path(__file__).resolve().parents[1]
 
 
@@ -72,7 +76,7 @@ def load(directory: Path) -> Bundle:
         msg = f"{directory} holds U-Boots for another dump plan than this tool's: build the bundle again"
         raise RecoveryError(msg)
     table = sums(directory)
-    wanted = [f"{name}/{part}" for name in plan.bundle_sessions() for part in ("u-boot.img", "MLO")]
+    wanted = [f"{name}/{part}" for name in (*plan.bundle_sessions(), GENERIC) for part in ("u-boot.img", "MLO")]
     for rel in wanted:
         path = directory / rel
         if path.is_symlink() or not path.is_file():
@@ -86,7 +90,7 @@ def load(directory: Path) -> Bundle:
 
 def seal(directory: Path) -> None:
     """Write bundle.json and SHA256SUMS for a directory of built images (maintainers; see build-bundle.sh)."""
-    names = [f"{name}/{part}" for name in plan.bundle_sessions() for part in ("u-boot.img", "MLO")]
+    names = [f"{name}/{part}" for name in (*plan.bundle_sessions(), GENERIC) for part in ("u-boot.img", "MLO")]
     for rel in names:
         if not (directory / rel).is_file():
             msg = f"{directory / rel} is missing"

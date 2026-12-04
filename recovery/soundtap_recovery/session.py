@@ -5,7 +5,8 @@
 
 The loader (recovery/loader) does the USB work: it serves the SPL to the ROM and the RAM
 U-Boot to the SPL, and receives the files U-Boot uploads into one directory. It writes
-nothing to the board's NAND, and neither does the U-Boot of this tool's bundle.
+nothing to the board's NAND, and neither does the U-Boot of this tool's bundle, except the
+generic restore U-Boot, which writes only what the blob it is handed says (write.py).
 """
 
 import shlex
@@ -17,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import usb
+from ._restore import R
 from .bundle import Bundle, RecoveryError
 
 END = "DP-end"
@@ -86,13 +88,19 @@ class Rig:
     lister: Callable[[], list[tuple[int, int]]] = usb.list_ids
     sleep: Callable[[float], None] = time.sleep
     say: Callable[[str], None] = say_on_stderr
+    ask: Callable[[str], str] = input
 
 
-def loader_command(rig: Rig, name: str, upload: Path, *, check: bool) -> list[str]:
-    """Return the rom-usb-loader command line for one session image; --check reads the inputs and stops before USB."""
+def loader_command(rig: Rig, name: str, upload: Path, *, check: bool, blob: Path | None = None) -> list[str]:
+    """Return the rom-usb-loader command line for one session image; --check reads the inputs and stops before USB.
+
+    With a blob the loader serves that file to the U-Boot and waits for its RU-complete; without one it receives uploads.
+    """
     mlo, uboot = f"{name}/MLO", f"{name}/u-boot.img"
     cmd = [str(rig.loader), "--usb-spl", "--mlo-sha256", rig.bundle.digest(mlo), "--uboot-sha256", rig.bundle.digest(uboot),
-           str(rig.bundle.file(mlo)), str(rig.bundle.file(uboot)), "--watch", str(rig.watch), "--upload-dir", str(upload)]
+           str(rig.bundle.file(mlo)), str(rig.bundle.file(uboot)), "--watch", str(rig.watch)]
+    cmd += ["--upload-dir", str(upload)] if blob is None else [
+        "--watch-file", R.TFTP_NAME, R.sha256(blob.read_bytes()), str(blob), "--watch-marker", R.MARK_DONE]
     return [*cmd, "--check"] if check else cmd
 
 
@@ -101,10 +109,13 @@ def power(rig: Rig, state: str) -> None:
     subprocess.run([*shlex.split(rig.power_cycle), state], check=True, capture_output=True, timeout=60)
 
 
-def run(rig: Rig, name: str, work: Path, entry: str) -> str:
-    """Boot session image name over ROM USB; return the loader log. Files the board uploads land in work."""
+def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None) -> str:
+    """Boot session image name over ROM USB; return the loader log. Files the board uploads land in work.
+
+    With a blob the run ends when the board says RU-complete, and not at DP-end.
+    """
     work.mkdir(parents=True, exist_ok=True)
-    check = subprocess.run(loader_command(rig, name, work, check=True), capture_output=True, text=True, check=False, timeout=60)
+    check = subprocess.run(loader_command(rig, name, work, check=True, blob=blob), capture_output=True, text=True, check=False, timeout=60)
     if check.returncode != 0:
         msg = f"the loader refused its inputs: {(check.stdout + check.stderr).strip()[-300:]}"
         raise RecoveryError(msg)
@@ -123,11 +134,11 @@ def run(rig: Rig, name: str, work: Path, entry: str) -> str:
         raise RecoveryError(msg)
     log_path = work / LOG
     with log_path.open("wb") as out:
-        loader = subprocess.Popen(loader_command(rig, name, work, check=False), stdout=out, stderr=subprocess.STDOUT)
+        loader = subprocess.Popen(loader_command(rig, name, work, check=False, blob=blob), stdout=out, stderr=subprocess.STDOUT)
         try:
             deadline = time.monotonic() + rig.watch + 60
             while loader.poll() is None and time.monotonic() < deadline:
-                if END in log_path.read_text(errors="replace"):
+                if (R.MARK_DONE if blob else END) in log_path.read_text(errors="replace"):
                     rig.sleep(GRACE)
                     break
                 rig.sleep(POLL)

@@ -86,6 +86,10 @@ backup, and again after you copy it somewhere.
 Add `--power-cycle CMD` to `detect` and `backup` if a smart plug or a USB hub switch can power
 the speaker: the tool runs `CMD off` and `CMD on` itself.
 
+## Writing a backup back
+
+`soundtap-recovery restore` writes partitions of a backup back to a Wireless Link, and only to that model. It reads the speaker first and refuses a backup of another unit, because every Wireless Link has the same board code and only its own manufacturing data (the part that holds its MAC and serial) tells one from another. One limit follows: a speaker whose own manufacturing partition is damaged cannot get that partition back from its own backup, because the damaged pages no longer match and the tool refuses. A speaker never receives another unit's manufacturing data.
+
 ## When it does not work
 
 | What you see | What to try |
