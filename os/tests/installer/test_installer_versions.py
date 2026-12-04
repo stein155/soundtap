@@ -3,7 +3,7 @@
 
 """docs/installer/versions.json is the one table of models every installer applies.
 
-install.sh, install.ps1 and the browser installer run here against the cases the table itself yields (each
+install.sh and install.ps1 run here against the cases the table itself yields (each
 model under any Bose software version, the unsupported models, an unknown one) and must give the
 same verdict as the reference below, with the same words. No installer checks the version.
 """
@@ -135,7 +135,7 @@ class TableTest(unittest.TestCase):
 
 
 class InstallersAgreeTest(unittest.TestCase):
-    """install.sh, install.ps1 and the browser installer give the reference verdict for every case."""
+    """install.sh and install.ps1 give the reference verdict for every case."""
 
     def check(self, name: str, got: list[tuple[str, ...]]) -> None:
         """Check that an installer's (status, note) per case agrees with the reference."""
@@ -172,71 +172,6 @@ done
                                      text=True, capture_output=True, check=True,
                                      env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1"})
                 self.check(shell, [tuple(line.split("|", 1)) for line in out.stdout.splitlines()])
-
-    @unittest.skipUnless(shutil.which("node"), "the browser installer runs under Node.js")
-    def test_browser_installer(self) -> None:
-        """The browser installer agrees with the reference for every case.
-
-        The page cannot read the speaker: its owner picks the rule the speaker would match.
-        """
-        picks = []
-        for case in CASES:
-            rule = reference(*case)[1]
-            if rule in PREVIEW:
-                pick = "p" + str(PREVIEW.index(rule))
-            elif rule in TABLE["supported"]:
-                pick = "s" + str(TABLE["supported"].index(rule))
-            elif rule in TABLE["unsupported"]:
-                pick = "u" + str(TABLE["unsupported"].index(rule))
-            else:
-                pick = "other"
-            picks.append(pick)
-        program = r"""
-const vm = require('node:vm');
-const fs = require('node:fs');
-const source = fs.readFileSync('docs/installer/index.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-const table = JSON.parse(fs.readFileSync('docs/installer/versions.json', 'utf8'));
-const elements = {};
-const document = {
-  getElementById(id) {
-    return elements[id] ||= { value: '', checked: false, textContent: '',
-      addEventListener(name, fn) { this[name] = fn; }, append() {} };
-  },
-  createElement() { return {}; },
-};
-const english = JSON.parse(fs.readFileSync('docs/installer/i18n/en.json', 'utf8'));
-const fetch = async (url) => {
-  if (url === 'i18n/en.json') return { ok: true, json: async () => english };
-  if (url !== 'versions.json') throw new Error('unexpected ' + url);
-  return { ok: true, json: async () => table };
-};
-const ctx = vm.createContext({document, fetch, AbortSignal, Date, setTimeout});
-vm.runInContext(source, ctx);
-(async () => {
-  await vm.runInContext('tableLoaded', ctx);
-  const out = [];
-  for (const pick of JSON.parse(fs.readFileSync(0, 'utf8'))) {
-    elements.model.value = pick;
-    elements.agree.checked = true; elements.ip.value = '192.168.1.23';
-    elements.previewAgree.checked = false;
-    elements.model.input();
-    const v = vm.runInContext('judge(chosenRule())', ctx);
-    // The page dispatches exactly when the table says ok; a preview only with its own box ticked.
-    if ((v.status === 'ok') === elements.go.disabled) throw new Error('button disagrees: ' + pick);
-    if (v.status === 'preview') {
-      elements.previewAgree.checked = true; elements.model.input();
-      if (elements.go.disabled) throw new Error('preview not installable with its box ticked: ' + pick);
-    }
-    if (v.text && elements.modelNote.textContent !== v.text) throw new Error('note not shown: ' + v.text);
-    out.push([v.status, v.text]);
-  }
-  console.log(JSON.stringify(out));
-})().catch((err) => { console.error(err); process.exitCode = 1; });
-"""
-        out = subprocess.run(["node", "--input-type=commonjs", "-e", program], cwd=ROOT,
-                             input=json.dumps(picks), text=True, capture_output=True, check=False)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.check("index.html", [tuple(x) for x in json.loads(out.stdout)])
 
     @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
     def test_install_ps1(self) -> None:
@@ -280,12 +215,12 @@ class FeedTest(unittest.TestCase):
 
     ADR 0133: a preview installs only from the preview package, so a speaker whose verdict
     is preview, picked and confirmed, is sent to the preview feed; every other one to the
-    supported feed. The browser installer's half is in test_browser_installer.py.
+    supported feed.
     """
 
     def test_every_installer_names_both_feeds(self) -> None:
         """Every installer names both the supported and the preview feed."""
-        for name in ("install.sh", "install.ps1", "index.html"):
+        for name in ("install.sh", "install.ps1"):
             text = (INSTALLER / name).read_text()
             self.assertIn(f"'{FEED}'", text, name)
             self.assertIn(f"'{PREVIEW_FEED}'", text, name)

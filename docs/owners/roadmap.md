@@ -67,8 +67,9 @@ results are in [compatibility](compatibility.md) and the
 - [ ] **Buttons and IR.** Keypad, LEDs, the ST20's panel, IR remotes, the ST300's remote
       hold, and chords held during an install.
 - [ ] **First install and the way back, from alpha.15.** First install from Bose's software
-      with presets kept, the USB stick back to Bose, and rollback after unconfirmed boots, all
-      from the release candidate. The stick is proven on the ST10 only; on the Wireless Link,
+      using the [install scripts](install.md#3-install-automatically), with presets kept.
+      Also test the USB stick back to Bose and rollback after unconfirmed boots on the
+      release candidate. The stick is proven on the ST10 only; on the Wireless Link,
       the ST20 and the ST300 it has not been run since the fix.
 - [ ] **Multiroom and radio on the newest code.** Leader and follower, leaving and regrouping,
       a leader whose server restarts, and radio through a 5 s network stall (it failed on the

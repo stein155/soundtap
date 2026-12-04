@@ -40,14 +40,12 @@ flowchart LR
   M -->|ginger| ST300["ST300"]
 ```
 
-The installers that start the feed route (`install.sh`, `install.ps1` and the browser installer
-in `docs/installer/`) admit a stock speaker by one table, `docs/installer/versions.json`: the
+The install scripts (`install.sh` and `install.ps1` in `docs/installer/`) use
+`docs/installer/versions.json` to identify the
 supported models, the previews and the models not supported, told apart by the `:8090/info`
 type and, where it matters, module (a SoundTouch 20 reporting the Series III's `sm2` module is
-the Series III preview). A model the table does not name is not supported. The installers do
-not check the Bose software version: the browser installer cannot read it (the stock service
-sends no CORS headers), and the oldest version with a recorded install per model is evidence of
-what has worked, not a known limit. The installation guide lists those versions.
+the Series III preview). A model the table does not name is not supported. The [installation guide](../owners/install.md#which-bose-software) lists the oldest Bose software
+version tested for each model.
 
 ### Boot module names stay as they were
 

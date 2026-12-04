@@ -138,7 +138,7 @@ alike: N is a positive number of at most nine digits without a leading zero, and
 is a version. Versions order by semver precedence, an alpha before the release of its number:
 `0.1.0-alpha.1 < 0.1.0-alpha.2 < 0.1.0 < 0.1.1-alpha.1`. soundtapd (`release.Version`), the
 signed statement ([ADR 0048](0048-signed-updates.md)), the release
-tooling and the installer page read this one grammar. An "alpha" is a kind of release; the
+tooling read this one grammar. An "alpha" is a kind of release; the
 alpha *profile* of [ADR 0011](0011-one-buildroot-pipeline.md) is unrelated: an alpha is always
 a production candidate, never an image with SSH.
 

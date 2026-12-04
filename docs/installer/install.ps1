@@ -20,7 +20,7 @@ $feed = 'https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundt
 # speaker is sent here only after its owner picked it and typed "preview".
 $previewFeed = 'https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch-preview'
 # This script's own site: its versions.json names the models SoundTap installs on, for this
-# script, install.sh and the browser installer alike.
+# script and install.sh alike.
 $site = 'https://stein155.github.io/soundtap/installer'
 $waitMinutes = 10
 # A SoundTouch 20 also rewrites its network chip and restarts again, and one install took

@@ -194,7 +194,7 @@ precedence = "override"
 SPDX-FileCopyrightText = "Texas Instruments Incorporated"
 SPDX-License-Identifier = "LicenseRef-TI-Text-File"
 
-# Fonts (NOTICE.md): Montserrat for the browser installer, and the ST20 OLED atlas rendered
+# Fonts (NOTICE.md): Montserrat for the documentation site, and the ST20 OLED atlas rendered
 # from the fonts its OFL.txt lists.
 [[annotations]]
 path = "docs/assets/fonts/**"

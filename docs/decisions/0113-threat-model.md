@@ -81,12 +81,9 @@ deliberately allowed; these checks do not authenticate LAN clients. Accepted nam
 speaker's `.local` names, its bare name and that name in the domains of its DHCP lease, which the
 home router hands out and a rebinding page cannot pick.
 
-`GET /api/version` alone allows credential-free cross-origin reads
-(`Access-Control-Allow-Origin: *`), after the Host check, so the hosted installer can verify an
-install. It exposes build versions and update capability, no speaker identity, settings or
-credentials; no preflight or mutating method is opened. The installer reports success only after
-reading that JSON with nonempty versions and an API level, never from an opaque response or the
-stock port going away; when the browser blocks the read, the outcome stays unconfirmed.
+`GET /api/version` exposes build versions and update capability. It follows the same
+browser origin rules as other read-only routes, including the allowance for the speaker's
+origin on another port.
 
 ### A stranger in Wi-Fi range while the speaker is in setup mode
 
@@ -197,8 +194,7 @@ and Spotify Connect pick their ports at run time, and pinning them means patchin
 - `os/board/rootfs/firewall.nft`; `multiroom.AllowFollower` (`app/internal/multiroom/firewall.go`)
   keeps `snap_followers` and `snap_followers6`; `lanfilter.Sync` keeps `lan_nets6`.
 - `app/internal/web/route_access_test.go`: the class of every route.
-- `app/internal/web/guard.go`: the Host and Origin checks, `sameSpeakerOrigin`, and the open
-  `Access-Control-Allow-Origin` on `/api/version`.
+- `app/internal/web/guard.go`: the Host and Origin checks and `sameSpeakerOrigin`.
 - `app/internal/web/confirm.go:needsPress`: the routes behind a hold.
 - `app/internal/web/spotify.go`: the open Spotify routes.
 - `os/bootloader/build-uboot.sh`: U-Boot without `FIT_SIGNATURE`.

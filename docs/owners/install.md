@@ -2,10 +2,7 @@
 
 This guide takes a SoundTouch from Bose's software to SoundTap, gets it on your Wi-Fi, keeps
 it up to date, and takes it back to Bose if you ever want to. It is written for owners, not
-developers; you need a phone or a computer and about twenty minutes. The
-[installer page](https://stein155.github.io/soundtap/installer/) walks you through the same
-steps one screen at a time, in the same order and in the 25 languages of the speaker's own page;
-this guide adds the detail and the troubleshooting.
+developers; you need a phone or a computer and about twenty minutes.
 
 > [!WARNING]
 > **SoundTap is alpha software (0.x).** Installing it replaces everything on the speaker,
@@ -38,8 +35,9 @@ when, is in the [install records](../hardware/install-records.md).
 <a id="before-you-start"></a>
 <a id="which-bose-software"></a>
 
-Pick your model on the installer page; it then shows that model's setup-mode gesture and what
-it shows while it starts.
+Find your model in the tables below. [Step 4](#4-without-internet-upload-the-file) shows the
+setup-mode gesture for the SoundTouch 10 and 20. For other models, see Bose's manual.
+[Step 5](#5-what-happens-next) shows what to expect as the speaker starts.
 
 The installers do not check which Bose software the speaker runs. SoundTap has been installed
 from these versions; older ones have simply not been tried. Bose's last release, 27.0.6, works
@@ -55,9 +53,8 @@ Bose app and try again.
 
 The SoundTouch 20 Series
 II shares the Series I's row and installs the same way, but its hardware validation is still
-pending: nobody has recorded a run on one. The command-line installers tell a Series III
-SoundTouch 20 by the module its Bose software reports and treat it as a preview (below); in
-the browser you pick the model yourself. A model that is neither in the table nor a preview is
+pending: nobody has recorded a run on one. The install scripts tell a Series III
+SoundTouch 20 by the module its Bose software reports and treat it as a preview (below). A model that is neither in the table nor a preview is
 not supported, whatever its software.
 
 **Previews.** The package also carries more models, none of them ever run on hardware:
@@ -69,9 +66,8 @@ not supported, whatever its software.
 They are worked out from Bose's own software alone ([compatibility](compatibility.md#previews)).
 Their recovery gestures exist in code only and have never been tried, so a preview may have no
 working way back. The installers list them as previews and need Bose software 27.0.6:
-- the command-line installers include one only when you type its number, then ask you to type
-  `preview`;
-- the installer page shows them as "(preview)" and needs a second box ticked.
+- the install scripts include one only when you type its number, then ask you to type
+  `preview`.
 
 Once confirmed, the installers send the speaker to the preview feed, which names the release's
 preview package, `SoundTap-Core-X.Y.Z-preview.stu`: the same system with an installer that also
@@ -118,29 +114,31 @@ the speaker.
 <a id="route-1-the-installer"></a>
 <a id="install-from-the-update-server"></a>
 
-The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not download a package.
+Your computer downloads SoundTap and serves it to the speaker over your local network.
+On macOS and Linux, the script uses Python 3.7 or newer for this handover.
 
-1. Open the [installer page](https://stein155.github.io/soundtap/installer/) on a computer on
-   the same network: its route "With a computer" shows the command for that computer.
-   - **One command.** Paste one line into Terminal (macOS, Linux) or PowerShell (Windows):
+1. On a computer on the same network, paste one line into Terminal (macOS, Linux) or
+   PowerShell (Windows):
 
-     ```sh
-     curl -fsSL https://stein155.github.io/soundtap/installer/install.sh | sh   # macOS, Linux
-     irm https://stein155.github.io/soundtap/installer/install.ps1 | iex        # Windows
-     ```
+   macOS and Linux
 
-     It lists every speaker on your network that still runs Bose's software, asks which ones
-     get SoundTap and changes only those; nothing is installed on the computer. It skips
-     models that are not supported yet, saying so.
-     On Windows the first run may ask whether PowerShell may use the network: allow it on
-     private networks, or the speaker cannot fetch the package from the computer. On a standard
-     account the Allow needs an administrator, and a prompt you dismissed can leave a block rule
-     (see PowerShell under Windows Defender Firewall, Allowed apps).
-   - **In the browser, by IP address** (the route *From this page*). Chrome and Edge ask once
-     to reach devices on your local network; Firefox and Safari cannot reach the speaker from a
-     web page. Pick the model in step 1, enter the speaker's IP address and click install. The
-     page applies the same [table](#which-bose-software), and says so when the speaker never
-     starts the install.
+   ```sh
+   curl -fsSL https://stein155.github.io/soundtap/installer/install.sh | sh
+   ```
+
+   Windows (PowerShell)
+
+   ```powershell
+   irm https://stein155.github.io/soundtap/installer/install.ps1 | iex
+   ```
+
+   It lists every speaker on your network that still runs Bose's software, asks which ones
+   get SoundTap and changes only those; nothing is installed on the computer. It skips
+   models that are not supported yet, saying so.
+   On Windows the first run may ask whether PowerShell may use the network: allow it on
+   private networks, or the speaker cannot fetch the package from the computer. On a standard
+   account the Allow needs an administrator, and a prompt you dismissed can leave a block rule
+   (see PowerShell under Windows Defender Firewall, Allowed apps).
 2. Go on with [What happens next](#5-what-happens-next).
 
 > [!NOTE]
@@ -153,8 +151,7 @@ The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not downlo
 <a id="fallback-upload-to-port-17008"></a>
 
 Use this when the speaker has no internet or step 3 did not work. A phone with a browser is
-enough. The installer page's download button offers the current release's package and shows
-its SHA-256 checksum.
+enough. The release page below has the package and its SHA-256 checksum.
 
 ### 1. Download and check the package
 
@@ -264,8 +261,7 @@ If it has not come back after ten minutes (twenty on a SoundTouch 20), keep it p
 [When something goes wrong](#when-something-goes-wrong).
 
 The speaker can come back with a different IP address than it had under Bose's software; a
-SoundTouch 20 often does, because its network chip is replaced. The installer command and the
-installer page look for it on your network by themselves. If you cannot find it, look for the
+SoundTouch 20 often does, because its network chip is replaced. The install scripts look for it on your network by themselves. If you cannot find it, look for the
 speaker's name in your router's list of devices, or open `http://soundtap.local`.
 
 ### Put the speaker on your Wi-Fi

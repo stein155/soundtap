@@ -33,9 +33,9 @@ in the web API (the same exposure as SSH, behind a weaker door).
   Anything support needs to see has to be in that bundle.
 - The bench scripts in `tools/hil/` test the release candidate itself through the HTTP API. They
   read the boot (boot id, running slot, whether soundtapd confirmed it, how the boot before ended)
-  from `GET /api/health`'s `boot`, which is read-only, needs no hold and holds nothing secret; it is
-  not on the cross-origin `/api/version`, where a boot id would let any web page recognise the
-  speaker until its next boot ([ADR 0113](0113-threat-model.md)). Each install and reboot waits for
+  from `GET /api/health`'s `boot`, which is read-only and needs no hold. `GET /api/version`
+  carries build metadata and update capability ([ADR 0113](0113-threat-model.md)). Each install
+  and reboot waits for
   the hold, which the script asks for, so a production run needs a person at the speaker. Only the
   rollback check's watchdog route, which freezes soundtapd, still needs a shell
   ([install gate, layer 3](../contributors/testing/install-gate.md#layer-3-hardware-in-the-loop-by-hand)).

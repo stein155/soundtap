@@ -256,7 +256,7 @@ gh workflow run sign.yml -f tag=app-vX.Y.Z-alpha.N -f publish=true
 ```
 
 The first-install feed may name an alpha: new owners install it while no release is out. The
-installer page shows the newest release, and the newest alpha only while there is none.
+install scripts install the newest release, and the newest alpha only while there is none.
 
 ## Withdrawing a release
 
@@ -369,7 +369,7 @@ public repository needs these settings once, by the maintainer:
   path of a Pages project site follows it. Keep the repository's name lowercase, or change
   every URL with it (`git grep -n stein155`).
 - **Pages.** Settings → Pages → Source: *GitHub Actions*. `docs.yml` builds the site with the
-  installer at `/installer/` and deploys it through the `github-pages` environment, which
+  install scripts at `/installer/` and deploys it through the `github-pages` environment, which
   Pages creates; leave its deployment branches at `main`.
 - **Actions.** Allow actions created by GitHub (every workflow uses only `actions/*`, pinned by
   commit SHA) and require full-length SHA pins. Workflow permissions: read repository contents

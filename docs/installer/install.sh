@@ -8,7 +8,7 @@
 #
 # Finds SoundTouch speakers that still run Bose's software on this computer's networks,
 # lets you pick which ones get SoundTap, and asks each to download and install it from
-# SoundTap's update feed, as the browser installer does. Nothing is installed on this
+# SoundTap's update feed. Nothing is installed on this
 # computer; it needs curl, and python3 (3.7 or newer) to hand the package to the speaker.
 set -u
 FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch'
@@ -16,7 +16,7 @@ FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouc
 # speaker is sent here only after its owner picked it and typed "preview".
 PREVIEW_FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch-preview'
 # This script's own site: its versions.json names the models SoundTap installs on, for this
-# script, install.ps1 and the browser installer alike.
+# script and install.ps1 alike.
 SITE='https://stein155.github.io/soundtap/installer'
 WAIT_MINUTES=10
 # A SoundTouch 20 also rewrites its network chip and restarts again, and one install took

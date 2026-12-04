@@ -50,6 +50,11 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   to 100, unmuted, until the next poll. The phone's answers to several key presses on the speaker in
   a row are not taken for its moves.
 
+### Removed
+
+- Removed the browser installer. [`/installer/`](https://stein155.github.io/soundtap/installer/) now
+  shows the `install.sh` and `install.ps1` commands and links to the installation guide.
+
 ## [app-v0.1.0-alpha.15] - 2026-12-03
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.15 carries; what it changes is listed under

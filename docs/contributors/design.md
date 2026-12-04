@@ -505,16 +505,13 @@ flowchart LR
   ([ADR 0035](../decisions/0035-releases.md)). A version `X.Y.Z-alpha.N` is an alpha: a production
   build published as a GitHub prerelease and signed without the per-model hardware reports. Only a
   speaker that runs an alpha is offered one; it moves on to newer alphas and to the release.
-- `install.sh`, `install.ps1` and the browser installer admit a stock speaker by one table,
+- `install.sh` and `install.ps1` admit a stock speaker by one table,
   `docs/installer/versions.json`: the supported models, the previews and the models not
   supported yet, whatever their Bose software version
   ([ADR 0008](../decisions/0008-one-universal-stu.md)).
-- The browser installer verifies first boot with a readable `GET /api/version` response.
-  This build-metadata route alone permits credential-free cross-origin reads; an opaque
-  answer on port 80 never establishes success ([ADR 0113](../decisions/0113-threat-model.md)).
 - The documentation is also a site, <https://stein155.github.io/soundtap/> (`mkdocs.yml`,
-  `.github/workflows/docs.yml`): the browser installer at `/installer/` (`docs/installer/`,
-  with the `install.sh` and `install.ps1` it serves; their URLs are public, so they stay where
+  `.github/workflows/docs.yml`): a plain page at `/installer/` with the two install commands (`docs/installer/`,
+  which also serves `install.sh` and `install.ps1`; their URLs are public, so they stay where
   they are), a landing page (`docs/overrides/home.html`, in the web UI's 25 languages from
   `docs/overrides/landing/`), and the README as its Overview with the changelog, runbook and
   security policy beside the pages of `docs/` (`docs/tools/root_pages.py`). The README's images

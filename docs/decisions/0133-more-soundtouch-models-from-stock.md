@@ -86,7 +86,7 @@ package's payloads too. The installer that differs is not covered by them.
   - `tools/release/feed_check.py --preview` holds the preview feed to the release's preview
     package as the supported feed is held to the main one, and refuses either feed listing a
     device of the other.
-- **Installers.** `install.sh`, `install.ps1` and the browser installer send a speaker to the
+- **Installers.** `install.sh` and `install.ps1` send a speaker to the
   preview feed only when its verdict is preview and its owner confirmed it; every other
   speaker gets `updates/soundtouch`.
 - **soundtapd is not involved.** Its update routes install the payloads and never run module
@@ -149,4 +149,4 @@ The new trees differ from stock only in those same places. Ethernet, UART0 (the 
 - `app/internal/hw/battery`, `app/internal/hw/stm32amp`, `app/internal/abl`; `app/cmd/soundtapd/battery.go`, `sa5.go`, `adapter.go`.
 - `os/installer/module/installer.c` (`model_boots`, `board_variant`, `preview_board`), `os/overlay/etc/init.d/soundtap`.
 - The preview package: `os/installer/module/build.sh` (`SOUNDTAP_PREVIEW`), `os/installer/build-universal-stu.sh`, `os/support/stu_check.py` (`same-payloads`), `tools/ci/run-build.sh`, `.github/workflows/release.yml`, `tools/release/sign-release.sh`, `tools/release/notes.py`.
-- The preview feed: `tools/release/mock_update_server.py` (`PREVIEW_MODELS`), `tools/release/feed_check.py`, `.github/workflows/feed.yml`, `docs/installer/install.sh`, `docs/installer/install.ps1`, `docs/installer/index.html`.
+- The preview feed: `tools/release/mock_update_server.py` (`PREVIEW_MODELS`), `tools/release/feed_check.py`, `.github/workflows/feed.yml`, `docs/installer/install.sh`, `docs/installer/install.ps1`.

@@ -208,9 +208,9 @@ class DocLinksTest(unittest.TestCase):
         self.assertEqual(code_doc_ref_errors(ROOT, names), [])
 
     def test_installer_links_reach_pages_of_the_site(self) -> None:
-        """The installer's links reach pages of the site.
+        """The installer page's and scripts' links reach pages of the site.
 
-        The installer is served from the site, so its links follow the site's layout
+        They are served from the site, so their links follow the site's layout
         (docs/owners/install.md is owners/install/), which test_relative_links does not read.
         """
         dead = [f"{name}: {error}" for name in ("installer/index.html", "installer/install.sh",

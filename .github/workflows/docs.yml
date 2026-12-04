@@ -4,7 +4,7 @@
 name: Docs
 
 # Builds the documentation site from docs/ (and the root pages docs/tools/root_pages.py adds)
-# and publishes it to GitHub Pages, the browser installer (docs/installer/) at /installer/.
+# and publishes it to GitHub Pages, the install scripts (docs/installer/) at /installer/.
 # The repository's Pages source must be "GitHub Actions" (RELEASING.md, "Repository settings").
 # Pull requests only build it (strict, so a broken link fails the check).
 on:
