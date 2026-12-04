@@ -270,7 +270,7 @@ while ($left -and (Get-Date) -lt $end) {
         } else {
             Write-Host "${ip}: the install did not start, also not after asking twice. Bose's software answers but stays idle at 0%."
             Write-Host "    Its last answer: $reply"
-            Write-Host "    Bose's software of 2022 cannot open GitHub's https addresses, where this script sends the speaker; on"
+            Write-Host "    Stock speaker software cannot fetch from GitHub over https (seen on an ST10), where this script sends the speaker; on"
             Write-Host '    Windows that cannot be worked around yet. Run install.sh from a Mac, Linux or a Raspberry Pi on the'
             Write-Host "    same network (it hands the package over itself), or see 'When something goes wrong' in the install guide."
         }

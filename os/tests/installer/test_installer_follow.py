@@ -13,6 +13,7 @@ import stat
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -156,7 +157,7 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
                 self.assertIn("the install did not start", done.stdout)
                 self.assertIn("did not start, also not after asking twice", done.stdout)
                 self.assertNotIn("Installing", done.stdout)
-                self.assertIn("cannot open", done.stdout)
+                self.assertIn("cannot fetch from GitHub over https", done.stdout)
                 self.assertNotIn("done, it runs SoundTap", done.stdout)
                 self.assertEqual(len(speaker.starts), 1, "one more try, no more")
                 self.assertIn('<swUpdateStart indexUrl="https://raw.githubusercontent.com/', speaker.starts[0])
@@ -202,17 +203,23 @@ echo "$url"
 curl -s "$url"
 echo ---
 curl -s "${{url%/feed}}/p/SoundTap-Core-1.stu" | cksum
-for p in $(cat "$tmp/serve.pids"); do kill "$p"; done
+echo ---
+for path in / /p/ /orig /name /ok; do curl -s -o /dev/null -w '%{{http_code}} ' "${{url%/feed}}$path"; done
+echo
+echo ---
+cleanup
+curl -s -m 2 "$url" >/dev/null || echo stopped
 """], cwd=ROOT, text=True, capture_output=True, timeout=120, check=False,
                         env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1"})
                     url, rest = done.stdout.split("\n", 1)
-                    served, checksum = rest.split("---\n")
+                    served, checksum, codes, stopped = rest.split("---\n")
                     self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/feed$", done.stdout + done.stderr)
                     self.assertIn(f'HTTPHOST="{url.removesuffix("/feed")}"', served)
                     self.assertIn('URLPATH="p"', served)
                     self.assertNotIn("file://", served)
                     self.assertIn("\n", served, "the feed keeps its lines")
                     self.assertEqual(checksum.split()[1], str(len(package)))
+                    self.assertEqual(codes.split() + stopped.split(), ["404"] * 5 + ["stopped"], "only the feed and the package are served")
 
     def test_the_start_records_the_status_and_the_body(self) -> None:
         """A refused start says the HTTP status and the body; an accepted one says nothing."""
@@ -236,9 +243,93 @@ for p in $(cat "$tmp/serve.pids"); do kill "$p"; done
         self.addCleanup(speaker.close)
         body = "\n".join(f"""swu_state '{reply}'; swu_percent '{reply}'""" for reply in (
             query("DOWNLOADING", 7), '<swUpdateQueryResponse state="installing" percentComplete="55"/>',
-            '<swUpdateQueryResponse><state value="COMPLETED"/></swUpdateQueryResponse>', "<html>not Bose</html>"))
+            '<swUpdateQueryResponse><state value="COMPLETED"/></swUpdateQueryResponse>', "<html>not Bose</html>",
+            '<r name="installing checking"><state>IDLE</state></r>'))
         done = self.run_script("sh", speaker, body)
-        self.assertEqual(done.stdout.split(), ["downloading", "7", "installing", "55", "completed", "0", "0"])
+        self.assertEqual(done.stdout.split(), ["downloading", "7", "installing", "55", "completed", "0", "0", "idle", "0"])
+
+    def serve(self, shell: str, index_len: int, index_crc: int, package: bytes, python: str = "") -> subprocess.CompletedProcess[str]:
+        """Run serve_feed on a feed that names ``package`` with the given length and CRC."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "up").mkdir()
+            (root / "up/P.stu").write_bytes(package)
+            (root / "index").write_text(
+                f'<INDEX><DEVICE><HARDWARE><RELEASE HTTPHOST="file://{root}" URLPATH="up">\n'
+                f'<IMAGE LENGTH="{index_len}" CRC="0x{index_crc:08x}" FILENAME="P.stu"/></RELEASE></HARDWARE></DEVICE></INDEX>')
+            return subprocess.run([shell, "-c", f". docs/installer/install.sh\n{python}\ntmp=$(mktemp -d)\n"
+                                   f'echo "url=[$(serve_feed file://{root}/index 127.0.0.1)]"'], cwd=ROOT, text=True,
+                                  capture_output=True, timeout=60, check=False,
+                                  env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1"})
+
+    def test_a_package_that_does_not_match_the_feed_is_not_handed_over(self) -> None:
+        """A wrong size or CRC gives no feed and the true reason; an unusable python3 gives no download at all."""
+        package = b"x" * 5000
+        crc = zlib.crc32(package)
+        for shell in self.shells():
+            with self.subTest(shell=shell):
+                done = self.serve(shell, len(package) + 1, crc, package)
+                self.assertIn("url=[]", done.stdout)
+                self.assertIn("wrong size", done.stderr)
+                done = self.serve(shell, len(package), crc ^ 1, package)
+                self.assertIn("url=[]", done.stdout)
+                self.assertIn("damaged", done.stderr)
+                self.assertNotIn("wrong size", done.stderr)
+                # A python3 that fails (the macOS stub) or is too old: nothing is downloaded, and it says python3.
+                done = self.serve(shell, len(package), crc, package, python="python3() { return 1; }")
+                self.assertIn("url=[]", done.stdout)
+                self.assertIn("python3 3.7 or newer is missing", done.stderr)
+                self.assertNotIn("Downloading", done.stderr)
+                self.assertNotIn("damaged", done.stderr)
+
+    def test_the_web_server_stops_with_the_script_that_started_it(self) -> None:
+        """When that script ends without cleaning up (kill -9, a lost ssh session), the server stops by itself."""
+        package = b"y" * 3000
+        for shell in self.shells():
+            with self.subTest(shell=shell):
+                done = self.serve(shell, len(package), zlib.crc32(package), package)
+                url = done.stdout.split("[", 1)[1].split("]")[0]
+                self.assertRegex(url, r"^http://127\.0\.0\.1:\d+/feed$", done.stdout + done.stderr)
+                time.sleep(3)
+                refused = subprocess.run(["curl", "-s", "-m", "2", url], capture_output=True, check=False)
+                self.assertNotEqual(refused.returncode, 0, "the server outlived its script")
+
+    def test_idle_after_progress_is_a_stopped_install(self) -> None:
+        """Idle again after downloading: the install stopped, and it says so without asking again."""
+        for shell in self.shells():
+            speaker = FakeSpeaker([query("DOWNLOADING", 30)] + [query("IDLE", 0)] * 100)
+            self.addCleanup(speaker.close)
+            with self.subTest(shell=shell):
+                done = self.run_script(shell, speaker, "follow_install 127.0.0.1")
+                self.assertNotEqual(done.returncode, 0, done.stdout)
+                self.assertIn("went back to idle: the install stopped", done.stdout)
+                self.assertNotIn("asking again", done.stdout.lower())
+                self.assertEqual(speaker.starts, [])
+
+    def test_idle_after_installing_is_a_restart_not_a_failure(self) -> None:
+        """Bose's software may read idle in the gap before it dies: after installing that is the restart."""
+        replies = [query("INSTALLING", 100)] + [query("IDLE", 0)] * 6
+        for shell in self.shells():
+            speaker = FakeSpeaker(replies, soundtap=True)
+            self.addCleanup(speaker.close)
+            with self.subTest(shell=shell):
+                done = self.run_script(shell, speaker, "follow_install 127.0.0.1")
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertNotIn("stopped", done.stdout)
+                self.assertIn("done, it runs SoundTap", done.stdout)
+
+    def test_a_confirmed_start_that_stays_idle_is_asked_again_once(self) -> None:
+        """A confirmed start gets the longer wait, then one more request, then the honest failure."""
+        for shell in self.shells():
+            speaker = FakeSpeaker([query("IDLE", 0)] * 100)
+            self.addCleanup(speaker.close)
+            with self.subTest(shell=shell):
+                done = self.run_script(shell, speaker, ': >"$tmp/confirmed.127.0.0.1"\nfollow_install 127.0.0.1')
+                self.assertNotEqual(done.returncode, 0, done.stdout)
+                self.assertIn("install request sent again", done.stdout)
+                self.assertIn("did not start, also not after asking twice", done.stdout)
+                self.assertNotIn("cannot fetch from GitHub", done.stdout, "only a speaker sent to GitHub gets that hint")
+                self.assertEqual(len(speaker.starts), 1)
 
 
 @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
