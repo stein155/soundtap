@@ -513,7 +513,7 @@ func (s *Speaker) boundWakeVolumeLocked() {
 		s.volume = min(s.volume, s.wakeVolumeMax)
 	}
 
-	if s.wakeVolumeMin > 0 {
+	if s.wakeVolumeMin > 0 && s.volume > 0 && !s.muted {
 		s.volume = max(s.volume, s.wakeVolumeMin)
 	}
 }
