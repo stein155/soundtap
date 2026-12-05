@@ -1,0 +1,116 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: post MediaRemote outside conns_lock
+
+mrp_post_all (0002) held conns_lock while it wrote to every relay stream
+and waited for each reply. Every RTSP conversation takes conns_lock for
+each request, so a relay client that stopped answering (a locked iPhone,
+one that left the Wi-Fi) stalled AirPlay for every sender, and the write
+had no timeout at all: once the socket's send buffer was full it blocked
+until TCP gave up.
+
+Now it takes a reference on each relay connection under conns_lock and
+sends outside it, with a send and a receive timeout of 2 s. A client
+that misses them loses the relay until it sets the stream up again. The
+connection's cleanup clears the relay mark and waits for the references
+to go before it destroys event_sender_mutex; the connection is only freed
+after that cleanup.
+
+Upstream: SoundTap-specific
+
+diff --git a/player.h b/player.h
+index 44c2ecd..bc47a42 100644
+--- a/player.h
++++ b/player.h
+@@ -445,6 +445,7 @@ typedef struct {
+   pthread_mutex_t event_sender_mutex;
+   int event_channel_fd; // zero if closed, controlled by event_sender_mutex
+   int mrp_relay_stream; // a type-130 relay stream (no seed) is set up on this connection
++  int mrp_refs;         // mrp_post_all is sending on this connection (atomic)
+ 
+   int ap2_event_receiver_exited;
+ 
+diff --git a/rtsp.c b/rtsp.c
+index 21d7203..e778837 100644
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -3104,6 +3104,7 @@ void handle_setup_2(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp)
+         debug(1, "Connection %d SETUP (RC): data port already allocated.", conn->connection_number);
+       }
+       plist_t coreResponseDict = plist_new_dict();
++      // Stream ID 1, as upstream: mrp_post_all tags its posts with X-Apple-StreamID 1 to match.
+       plist_dict_set_item(coreResponseDict, "streamID", plist_new_uint(1));
+       plist_dict_set_item(coreResponseDict, "type", plist_new_uint(130));
+       if (seed_item != NULL)
+@@ -4220,6 +4221,11 @@ void rtsp_conversation_thread_cleanup_function(void *arg) {
+     if (rc)
+       debug(1, "Connection %d: error %d destroying flush_mutex.", conn->connection_number, rc);
+ #ifdef CONFIG_AIRPLAY_2
++    // mrp_post_all may be sending on this connection: stop it picking the connection again
++    // and wait for its sends, which its socket timeouts bound.
++    __atomic_store_n(&conn->mrp_relay_stream, 0, __ATOMIC_SEQ_CST);
++    while (__atomic_load_n(&conn->mrp_refs, __ATOMIC_SEQ_CST) != 0)
++      usleep(10000);
+     rc = pthread_mutex_destroy(&conn->event_sender_mutex);
+     if (rc)
+       debug(1, "Connection %d: error %d destroying event_sender_mutex.", conn->connection_number,
+@@ -4469,6 +4475,7 @@ void rtsp_listen_loop_cleanup_handler(__attribute__((unused)) void *arg) {
+ // The messages iOS sends on a relay stream (POST /command) reach the same process unchanged
+ // through the metadata pipe ('ssnc' 'copl'). Without the FIFO nothing changes.
+ #define MRP_PIPE "/tmp/shairport-sync-mrp"
++#define MRP_MAX_TARGETS 16 // relay connections posted to at once
+ 
+ static int mrp_read_full(int fd, uint8_t *buf, size_t n) {
+   while (n > 0) {
+@@ -4502,20 +4509,43 @@ static void mrp_post_all(const uint8_t *data, uint32_t len) {
+                      "Content-Type: application/x-apple-binary-plist\r\n\r\n",
+                      bin_len);
+     memcpy(msg + h, bin, bin_len);
+-    // The send waits for the client's reply, so bound that wait: a silent client must not
+-    // hold conns_lock.
+-    struct timeval tv = {2, 0};
++    // Pick the relay connections under conns_lock and hold a reference on each, then send
++    // outside the lock: every RTSP conversation takes conns_lock, so a relay client that
++    // stops answering must not stall AirPlay for everyone. The connection's cleanup waits
++    // for the references to go before it destroys event_sender_mutex, and the connection is
++    // only freed after that cleanup.
++    rtsp_conn_info *targets[MRP_MAX_TARGETS];
++    int ntargets = 0;
+     pthread_mutex_lock(&conns_lock);
+-    for (int i = 0; i < nconns; i++) {
++    for (int i = 0; (i < nconns) && (ntargets < MRP_MAX_TARGETS); i++) {
+       rtsp_conn_info *c = conns[i];
+-      if ((c != NULL) && (c->running != 0) && (c->mrp_relay_stream != 0) &&
+-          (c->event_channel_fd > 0)) {
+-        setsockopt(c->event_channel_fd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tv, sizeof(tv));
+-        if (ap2_event_port_send_message(c, msg, h + bin_len) < 0)
+-          debug(1, "Connection %d: MediaRemote post failed.", c->connection_number);
++      if ((c != NULL) && (c->running != 0) && (c->event_channel_fd > 0)) {
++        __atomic_add_fetch(&c->mrp_refs, 1, __ATOMIC_SEQ_CST);
++        if (__atomic_load_n(&c->mrp_relay_stream, __ATOMIC_SEQ_CST) != 0)
++          targets[ntargets++] = c;
++        else
++          __atomic_sub_fetch(&c->mrp_refs, 1, __ATOMIC_SEQ_CST);
+       }
+     }
+     pthread_mutex_unlock(&conns_lock);
++    // Bound both the write and the wait for the client's reply. A client that misses them
++    // loses the relay until it sets the stream up again.
++    struct timeval tv = {2, 0};
++    for (int i = 0; i < ntargets; i++) {
++      rtsp_conn_info *c = targets[i];
++      pthread_mutex_lock(&c->event_sender_mutex);
++      if (c->event_channel_fd > 0) {
++        setsockopt(c->event_channel_fd, SOL_SOCKET, SO_SNDTIMEO, (const char *)&tv, sizeof(tv));
++        setsockopt(c->event_channel_fd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tv, sizeof(tv));
++      }
++      pthread_mutex_unlock(&c->event_sender_mutex);
++      if (ap2_event_port_send_message(c, msg, h + bin_len) < 0) {
++        __atomic_store_n(&c->mrp_relay_stream, 0, __ATOMIC_SEQ_CST);
++        debug(1, "Connection %d: MediaRemote post failed; the relay is dropped.",
++              c->connection_number);
++      }
++      __atomic_sub_fetch(&c->mrp_refs, 1, __ATOMIC_SEQ_CST);
++    }
+     free(msg);
+   }
+   free(bin);
