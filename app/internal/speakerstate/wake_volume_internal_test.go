@@ -210,15 +210,20 @@ func setSource(t *testing.T, spk *Speaker, source string) {
 }
 
 func TestMutedWakeKeepsQuietLevel(t *testing.T) {
+	t.Parallel()
+
 	spk := New()
 	spk.SetWakeVolumeMin(10)
 	selectX(t, spk)
-	if err := spk.SetVolume(bg(), 3); err != nil {
+	err := spk.SetVolume(bg(), 3)
+	if err != nil {
 		t.Fatal(err)
 	}
+
 	spk.ApplyKey("MUTE")
 	spk.ApplyKey("POWER")
 	spk.ApplyKey("POWER")
+
 	if got, _ := spk.Volume(bg()); got != 3 {
 		t.Fatalf("muted wake volume = %d, want 3", got)
 	}
