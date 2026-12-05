@@ -27,8 +27,8 @@ AirPlay session (`home_relay_flag`).
 ## Decision
 
 The tile shows and steers the speaker's own sources (radio, Spotify, Bluetooth, DLNA, AUX)
-whenever the speaker is on and not playing AirPlay. During AirPlay the sender shows its own now
-playing, as before.
+whenever the speaker is not playing AirPlay, in standby too. During AirPlay the sender shows
+its own now playing, as before.
 
 The work is split along the existing seam. A small patch to shairport-sync carries the
 transport only: it marks a seedless type-130 stream as a relay stream, posts whatever soundtapd
@@ -44,7 +44,9 @@ soundtapd holds all MRP logic in `app/internal/mediaremote` (encode and decode, 
 library) and the bridge in `app/cmd/soundtapd/airplay_mediaremote.go`. The now-playing state
 comes from the same enricher as `/api/now`. A radio station shows as "Preset N · station" when
 it is a preset, and next and previous step through the presets that hold a station, wrapping
-round. Other sources use the speaker's transport keys; seek goes to Spotify or the DLNA
+round; a Spotify preset does the same. In standby the tile offers the last preset played,
+paused: play starts it and next and previous start the one after or before it. Other sources
+use the speaker's transport keys; seek goes to Spotify or the DLNA
 renderer; volume goes to the master volume.
 
 Alternatives that lost:
