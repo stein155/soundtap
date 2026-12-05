@@ -1,0 +1,28 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: no updateInfo when the event channel opens
+
+Upstream pushes an unsolicited updateInfo POST /command as soon as a
+sender opens the event channel. On the Home tile session the iPhone
+answered it, completed GET /info and RECORD, and then only sent
+/feedback: it never set up the type-130 relay stream, and the tile
+showed "controls unavailable". airplay-esp32, against which the tile
+works, sends nothing on the event channel until the relay stream exists,
+and the iPhone sets that stream up about 100 ms after RECORD. With the
+Apple Home model on (home_vv2), stay silent as well.
+
+Upstream: SoundTap-specific
+
+--- a/ap2_event_receiver.c
++++ b/ap2_event_receiver.c
+@@ -198,7 +198,10 @@
+           conn->connection_number, conn->event_socket, conn->event_channel_fd);
+     pthread_cleanup_push(ap2_event_receiver_cleanup_handler, arg);
+ 
+-    ap2_event_send_update_info(conn);
++    // airplay-esp32 stays silent on the event channel until the relay stream: an unsolicited
++    // updateInfo here, the iPhone opened no type-130 stream for the Home tile.
++    if (!config.home_vv2)
++      ap2_event_send_update_info(conn);
+ 
+     while (1) {
+       usleep(100000);
