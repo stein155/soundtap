@@ -391,5 +391,5 @@ func writeBin(t *testing.T, path string, content []byte) {
 
 // testSpec is a daemon run as root with no arguments and no extra environment.
 func testSpec(name, bin string) Spec {
-	return Spec{Name: name, Bin: bin, Args: func() []string { return nil }, Env: nil, User: "", Caps: nil}
+	return Spec{Name: name, Bin: bin, Args: func() []string { return nil }, Env: nil, User: "", Caps: nil, Out: nil}
 }
