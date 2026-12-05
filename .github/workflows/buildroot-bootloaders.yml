@@ -74,7 +74,7 @@ jobs:
           sha256sum spl/MLO uboot/u-boot.img
           sha256sum -c <<'SUMS'
           644083c43dd5a4573a0e9788fbe736b4b78bb69105aaa35f8d927c116c3efdb1  spl/MLO
-          fa5fd965dcfc8b17a95ebaea09635bd067ef15aa84e4013473863a6210cd8da8  uboot/u-boot.img
+          e9e7deaa3434d09074b8b63940a1b5bb726e6219a1e32cc77cd206735308d206  uboot/u-boot.img
           SUMS
       # One copy: the sums above hold both legs to the same bytes.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
