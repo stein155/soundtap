@@ -183,11 +183,13 @@ def outcome(log: str, number: int, folder: Path) -> None:
         return
     tail = f"The loader log is in {folder}."
     if "RU-blob-refused" in text:
-        msg = f"session {number}: the RAM U-Boot refused the blob, so nothing was written. {tail}"
+        msg = (f"session {number}: the RAM U-Boot refused the blob (it can also be a short or corrupt transfer). This session wrote "
+               f"nothing, but earlier attempts or sessions may have, so the speaker may be partly written: run the same command again and keep the backup. {tail}")
         raise RefusedError(msg)
     if "RU-failed-board" in text:
         msg = (f"session {number}: the board that came up is not the one this run read at its start, so nothing was "
-               f"written in this session. Connect the same speaker and run the same command again. {tail}")
+               f"written in this session, but earlier sessions may have written, so the speaker may be partly written. Connect the same speaker, run the same "
+               f"command again and keep the backup. {tail}")
         raise RefusedError(msg)
     if "RU-failed-" in text:
         after = text.split("RU-failed-", 1)[1].split()

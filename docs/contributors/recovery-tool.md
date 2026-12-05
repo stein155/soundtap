@@ -25,7 +25,7 @@
 
 The RAM U-Boot's bootcmd is fixed at build time, so the plan is too: every partition is cut into
 pieces of at most 16 MiB, and consecutive pieces are packed into sessions of at most 64 MiB.
-That is the size that ran on a Wireless Link: a 64 MiB read session was done 141 s after the ROM
+That is the cap, and 60 MiB is the largest session that ran on a Wireless Link: it was done 141 s after the ROM
 (the loader's time zero), and the loader watches until 150 s after the SPL's gadget, which is up about 45 s after the ROM, so the watch ends at about 195 s.
 The SPL's 120 s watchdog ended none of the sessions that ran, so it is not what sizes them;
 `plan.seconds` models a session as 58 s of boot plus 1.4 s per MiB and a test keeps every
@@ -181,6 +181,10 @@ those take a speaker.
 The writing commands have run on a Wireless Link: `restore`, `install` of a SoundTap `.stu`
 and `rescue` passed there. What is still open:
 
+- Stock Bose after a rescue: the rescue to a stock backup (2026-12-05) restored the NAND byte for byte
+  (apart from OOB bytes and 4 data bytes), but a stock Bose boot was not observed: no `:8090`, no ping and
+  no setup Wi-Fi in 384 s. The backup's environment has no `variant` or `module_type`, which `nand_boot`
+  uses; whether stock's U-Boot sets them is unproven on the Wireless Link.
 - `install` of Bose's `.stu`: the write and its read-back passed, but the speaker was not seen
   to boot Bose's software, and going back to Bose by this route has failed. The tool says so
   before the word is asked. A SoundTouch 10 can decide it.
