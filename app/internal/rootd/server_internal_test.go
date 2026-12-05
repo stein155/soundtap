@@ -569,7 +569,7 @@ func TestGPIOExportHoldsToTheLines(t *testing.T) {
 }
 
 // The factory reset of state other users own removes it and gives it back empty: Spotify's
-// to librespot's user, bluealsa's to its own, BlueZ's to root.
+// to librespot's user, bluealsa's and shairport-sync's to their own, BlueZ's to root.
 func TestResetForeignState(t *testing.T) {
 	t.Parallel()
 
@@ -577,8 +577,8 @@ func TestResetForeignState(t *testing.T) {
 
 	nvDir := helper.srv.NV
 	for _, p := range []string{
-		"spotify/system/credentials.json", "bluetooth/00:11/info", "bluealsa/x", "soundtap/presets.json",
-		"soundtap-boot.log", "soundtap-netfail.log", "BoseApp-Persistence/1/Presets.xml",
+		"spotify/system/credentials.json", "bluetooth/00:11/info", "bluealsa/x", "airplay/homekit",
+		"soundtap/presets.json", "soundtap-boot.log", "soundtap-netfail.log", "BoseApp-Persistence/1/Presets.xml",
 	} {
 		_ = os.MkdirAll(filepath.Dir(filepath.Join(nvDir, p)), 0o755)
 		_ = os.WriteFile(filepath.Join(nvDir, p), []byte("x"), 0o600)
@@ -599,7 +599,8 @@ func TestResetForeignState(t *testing.T) {
 	}
 
 	for _, gone := range []string{
-		"spotify/system/credentials.json", "bluetooth/00:11", "bluealsa/x", "soundtap-boot.log", "soundtap-netfail.log",
+		"spotify/system/credentials.json", "bluetooth/00:11", "bluealsa/x", "airplay/homekit", "soundtap-boot.log",
+		"soundtap-netfail.log",
 	} {
 		_, err := os.Lstat(filepath.Join(nvDir, gone))
 		if err == nil {
@@ -613,7 +614,7 @@ func TestResetForeignState(t *testing.T) {
 	}
 	// Stock's own files are the way back to Bose's (ADR 0129).
 	for _, kept := range []string{
-		"spotify/cache", "spotify/system", "bluetooth", "bluealsa", "soundtap/presets.json",
+		"spotify/cache", "spotify/system", "bluetooth", "bluealsa", "airplay", "soundtap/presets.json",
 		"BoseApp-Persistence/1/Presets.xml",
 	} {
 		_, err := os.Stat(filepath.Join(nvDir, kept))
@@ -624,9 +625,10 @@ func TestResetForeignState(t *testing.T) {
 
 	chowns := helper.snapshot().chowns
 	bluealsa := func(p string) bool { return strings.HasSuffix(p, "/bluealsa") }
+	airplay := func(p string) bool { return strings.HasSuffix(p, "/airplay") }
 
-	if len(chowns) != 4 || !slices.ContainsFunc(chowns, bluealsa) {
-		t.Errorf("chowned %q, want Spotify's three directories and bluealsa's", chowns)
+	if len(chowns) != 5 || !slices.ContainsFunc(chowns, bluealsa) || !slices.ContainsFunc(chowns, airplay) {
+		t.Errorf("chowned %q, want Spotify's three directories, bluealsa's and airplay's", chowns)
 	}
 }
 

@@ -19,6 +19,9 @@
 # GO_IMAGE     the Go container (the Makefile's GO_IMAGE)
 # SHAIRPORT_VERBOSITY  extra shairport-sync flags, such as -vv: its debug log then reaches
 #              soundtapd's log and the /api/debug bundle (empty: none)
+# SHAIRPORT_HOME_STATE  a suffix for shairport-sync's Apple Home state file, such as -2: the
+#              speaker then starts as never added to a home (for one the Home app removed
+#              while unreachable, which iOS otherwise refuses to add again; empty: none)
 # SWAP_CACHE   Go's build and module caches (${TMPDIR:-/tmp}/soundtap-swap-$(id -u))
 set -eu
 ip=${1:?usage: swap-soundtapd.sh <speaker-ip> [rollback]}
@@ -99,7 +102,7 @@ docker run --rm --user "${uid}:${gid}" -e HOME=/tmp -e GOCACHE=/cache/build -e G
 	-e CGO_ENABLED=0 -e GOOS=linux -e GOARCH=arm -e GOARM=7 -e GOTOOLCHAIN=local \
 	-v "${ROOT}/app:/src:ro" -v "${WEB_DIST}:/src/internal/web/dist:ro" -v "${SWAP_CACHE}:/cache" \
 	-v "${work}:/out" -w /src "${GO_IMAGE}" \
-	go build -trimpath -ldflags "-s -w -X main.version=${ver} -X main.shairportVerbosity=${SHAIRPORT_VERBOSITY:-}" -o /out/soundtapd ./cmd/soundtapd
+	go build -trimpath -ldflags "-s -w -X main.version=${ver} -X main.shairportVerbosity=${SHAIRPORT_VERBOSITY:-} -X main.shairportHomeState=${SHAIRPORT_HOME_STATE:-}" -o /out/soundtapd ./cmd/soundtapd
 t1=$(now)
 echo "built ${ver} in $((t1 - t0)) s"
 

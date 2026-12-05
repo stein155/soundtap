@@ -775,14 +775,15 @@ func readInt(path string) (int, error) {
 }
 
 // resetForeignState is the part of a factory reset soundtapd's user cannot do: Spotify's
-// credentials and cache (librespot's user), BlueZ's state (root) and bluealsa's (its own
-// user, which bt.sh starts it as). They go, and come back empty with their owners. The
-// init script's logs go as well (ClearLogs).
+// credentials and cache (librespot's user), BlueZ's state (root), bluealsa's (its own
+// user, which bt.sh starts it as) and shairport-sync's Apple Home pairings (airplay's;
+// left, the reset speaker would still claim its old home and iOS refuses to add it). They
+// go, and come back empty with their owners. The init script's logs go as well (ClearLogs).
 func (s *Server) resetForeignState() error {
 	// Spotify's and bluealsa's state directories are named after their users.
-	const spotify, bluealsa = "spotify", "bluealsa"
+	const spotify, bluealsa, airplay = "spotify", "bluealsa", "airplay"
 
-	gone := []string{spotify, "bluetooth", bluealsa}
+	gone := []string{spotify, "bluetooth", bluealsa, airplay}
 	errs := make([]error, 0, len(gone)+4) //nolint:mnd // BlueZ's directory, the two owners and the logs below
 
 	errs = append(errs, ClearLogs(s.NV, s.RAMLog))
@@ -796,6 +797,7 @@ func (s *Server) resetForeignState() error {
 	for user, dirs := range map[string][]string{
 		spotify:  {spotify, spotify + "/cache", spotify + "/system"},
 		bluealsa: {bluealsa},
+		airplay:  {airplay},
 	} {
 		errs = append(errs, s.freshDirsOf(user, dirs))
 	}
