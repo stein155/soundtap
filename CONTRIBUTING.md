@@ -384,9 +384,11 @@ read-only hardware evidence for that model exists.
 
 - The WLA's module, kernel and boot chain with its own device tree; soundtapd speaks the soundbar
   processor (LPM) protocol on UART0 ([ADR 0109](docs/decisions/0109-st300-soundbar-processor-link.md)).
-- Never send LPM op `0x08` or a line for the processor's console (op `0x09`): both can reboot
-  the bar. soundtapd never reboots the bar; a processor that gave the module up waits for the
-  owner to power the bar off and on. The processor's firmware is never written.
+- Never send a line for the processor's console (op `0x09`), and never send LPM op `0x08`
+  except in one case: both can reboot the bar. The one exception, by the owner's decision, is
+  soundtapd's reboot of a processor that has been silent for two minutes despite the health
+  messages, at most once per soundtapd run (`checkSilence`). Nothing else reboots the bar. The
+  processor's firmware is never written.
 - ADAPTiQ and tone-control frames are never sent to a bar without its owner's explicit permission
   for that test.
 - Installs, updates and the way back to Bose through the Updates page are proven on the bar,

@@ -72,8 +72,8 @@ import (
 //     rears at 0x2a-0x2b and 0x4e-0x4f. State 0 or 2 is not connected.
 //
 //   - Op 0x14 was seen when the source changed, not when soundtapd started, and none of
-//     the commands read in stock asks for the source (op 0x08 is a reboot, never a
-//     probe). The processor keeps playing while the module restarts, so soundtapd
+//     the commands read in stock asks for the source (op 0x08 reboots the processor,
+//     never a probe). The processor keeps playing while the module restarts, so soundtapd
 //     remembers the last source itself. 0xb0 too comes only on a change.
 //
 // SoundTap selects the module's input when it starts playing, hands the volume to the
@@ -99,6 +99,7 @@ const (
 	lpmActivated       = 0x51 // stock's answer to the processor's 0x50: {source, 0, 1}
 	lpmKey             = 0x05
 	lpmUpdateDone      = 0x0c // stock U-Boot's `gingeripc 1`: the update attempt is over
+	lpmReboot          = 0x08 // stock's SendRebootRequest: the processor reboots, no payload
 	lpmContent         = 0x85
 	lpmVolume          = 0xb2 // stock's VolumeCallbackAction: {level 0..100}
 	lpmKeyMute         = 0xfe // key stock's SendMute sends in a 0x05 frame to mute the processor
@@ -280,8 +281,11 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 		wakeHold:    atomic.Int64{},
 		radioResend: atomic.Bool{},
 		lastFrame:   atomic.Int64{},
+		readerDone:  atomic.Bool{},
 		seen:        nil,
+		started:     time.Now().UnixNano(),
 		silent:      false,
+		rebooted:    false,
 	}
 	sess.send = func(what string, frame []byte) {
 		log.Debug("lpm send", "what", what, "frame", hex.EncodeToString(frame))
@@ -295,6 +299,9 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 	safego.Go("lpmRadio", func() { sess.radioLoop(ctx) })
 	safego.Go("lpmReader", func() {
 		err := lpmFrames(tty, func(frame []byte) { sess.frame(ctx, frame) })
+
+		sess.readerDone.Store(true) // silence from here on is the module's, not the processor's
+
 		if ctx.Err() == nil {
 			log.Error("lpm read", "err", err)
 		}
@@ -328,10 +335,17 @@ type session struct {
 	radioResend   atomic.Bool
 	// lastFrame is when the processor last said anything.
 	lastFrame atomic.Int64
+	// readerDone is whether the reader stopped: no frame can come in any more.
+	readerDone atomic.Bool
 	// seen holds the ops whose first frame was logged; the reader's alone.
 	seen map[byte]bool
+	// started is when the session started (UnixNano), the start of a silence before any
+	// frame came.
+	started int64
 	// silent is whether the last check found the processor silent; radioLoop's alone.
 	silent bool
+	// rebooted is whether this run rebooted the processor already; radioLoop's alone.
+	rebooted bool
 }
 
 // start sets the session up before the reader runs: the volume hand-over, the saved
@@ -476,37 +490,36 @@ func (s *session) radioLoop(ctx context.Context) {
 	}
 }
 
-// checkSilence resends the health message while the processor is quiet, and logs once when
-// a processor that talked before has given the module up. It never reboots the bar. It
-// keeps in s.silent whether the processor was found silent.
+// checkSilence resends the health message while the processor is quiet, and reboots the
+// processor once per run when it has said nothing for lpmGiveUp, health messages and all.
+// It keeps in s.silent whether the processor was found silent.
 func (s *session) checkSilence() {
 	// After its own reset the processor waits for the module's health message and
 	// asks for nothing; stock sends one at start, and a processor that rebooted
-	// later never got another. After its timeout it gives the module up for good and
-	// blinks two lamps orange (2026-11-10). So while it is quiet, tell it again.
+	// later never got another. So while it is quiet, tell it again.
 	last := s.lastFrame.Load()
-	if last == 0 || time.Since(time.Unix(0, last)) > lpmSilence {
+	quiet := time.Since(time.Unix(0, max(last, s.started)))
+
+	if last == 0 || quiet > lpmSilence {
 		s.send("health", lpmHealthAnswer(lpmProcessor, "SoundTap "+s.l.version))
 	}
 
-	if last == 0 {
-		return
-	}
-
-	quiet := time.Since(time.Unix(0, last))
-	if quiet > lpmSilence && !s.silent {
+	if last != 0 && quiet > lpmSilence && !s.silent {
 		s.log.Warn("lpm processor silent", "since", time.Unix(0, last).UTC().Format(time.RFC3339))
-	}
-	// Once per silence: lastFrame goes back to 0, and the health message keeps going out in
-	// case the processor comes back by itself. One that is silent from the start never sets
-	// lastFrame.
-	if quiet > lpmGiveUp {
-		s.log.Error("lpm processor gave up on the module; power the bar off and on",
-			"silent", quiet.Round(time.Second))
-		s.lastFrame.Store(0)
 	}
 
 	s.silent = quiet > lpmSilence
+	// A processor that missed the health messages for about five minutes gives the
+	// module up and stays silent, whatever the module sends after (2026-11-10,
+	// 2026-12-05 after a hung soundtapd). Only a reboot of the processor brings it
+	// back. Once per run, so a processor that stays silent is not rebooted again
+	// and again.
+	if quiet > lpmGiveUp && !s.rebooted && !s.readerDone.Load() {
+		s.rebooted = true
+		s.log.Error("lpm processor gave up on the module; rebooting it",
+			"silent", quiet.Round(time.Second), "talked", last != 0)
+		s.send("reboot", lpmFrame(lpmProcessor, lpmReboot, nil))
+	}
 }
 
 // frame handles one frame from the processor.

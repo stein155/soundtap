@@ -65,12 +65,15 @@ Alternatives that lost:
   routes as the other models.
 - CEC and HDMI selection have code paths; auto power-down and screensaver reports are read, with
   no setting exposed. ADAPTiQ and tone frames are implemented but never run on the bench bar, and
-  implementation is not evidence that calibration works. op `0x08` is never sent: it reboots the
-  processor. Nor is a line for the processor's console (op `0x09`, stock's TAP passthrough).
-  A processor that gave the module up after missing its health messages stays so until the bar
-  is powered off and on; soundtapd keeps sending the health message and logs it, as stock's
-  heartbeat timer only logs and marks the link down. It never reboots the bar for it: a bar
-  that restarts can switch the TV on over HDMI-CEC.
+  implementation is not evidence that calibration works. No line for the processor's console
+  (op `0x09`, stock's TAP passthrough) is sent.
+- The processor gives the module up after about five minutes of unanswered health requests,
+  for example after a hung soundtapd, and then stays silent whatever the module sends. When it
+  has said nothing for two minutes, health messages and all, soundtapd sends it stock's
+  reboot request (op `0x08`, as stock's `SendRebootRequest`), once per soundtapd run. This is
+  expected to replace the power cycle the bar otherwise needs; it is not yet proven on the
+  bar. Like the power cycle, the processor's reboot can switch the TV on over HDMI-CEC, which
+  is why it never repeats within a run, and why nothing else reboots the bar.
 - Do not derive a fixed link timeout from an estimate; the processor's health cadence is recorded
   in the [install records](../hardware/install-records.md#soundtouch-300). Tests on the bar follow
   [the ST300 candidate validation](../hardware/hardware-test.md#soundtouch-300-candidate-validation).

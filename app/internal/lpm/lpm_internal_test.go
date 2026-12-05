@@ -710,45 +710,68 @@ func TestLPMNetWiredValue(t *testing.T) {
 	}
 }
 
-// A processor that gave the module up is never rebooted: soundtapd only keeps sending its
-// health message, in this session and the next.
-func TestCheckSilenceNeverRebootsTheBar(t *testing.T) {
+// A processor that gave the module up is rebooted once per run, with stock's op 0x08,
+// whether it talked in this run or was silent from the start (2026-12-05: a hung soundtapd
+// left the processor silent through the next boots until a power cycle).
+func TestCheckSilenceRebootsAProcessorThatGaveUp(t *testing.T) {
 	t.Parallel()
 
-	link := New(t.TempDir(), "0123456789abcd")
+	gone := time.Now().Add(-lpmGiveUp - time.Second).UnixNano()
 
-	var sent []string
+	for _, talked := range []bool{false, true} {
+		var reboots int
 
-	giveUp := func() {
-		sess := &session{
-			l: link, spk: nil, keys: nil, log: slog.New(slog.DiscardHandler),
-			send: func(what string, frame []byte) {
-				sent = append(sent, what)
-				if frame[1] != lpmHealth {
-					t.Errorf("sent %q, op %#x, want only the health message", what, frame[1])
+		sess := newTestSession(t, nil, func(what string, frame []byte) {
+			switch frame[1] {
+			case lpmReboot:
+				reboots++
+
+				if frame[0] != lpmModule<<lpmAddrBits|lpmProcessor || !lpmValid(frame) ||
+					!bytes.Equal(frame[2:lpmFrameLen-4], make([]byte, lpmFrameLen-6)) {
+					t.Errorf("reboot frame % x, want stock's empty 0x08 to the processor", frame[:8])
 				}
-			},
-			fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
-			quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
-			lastFrame: atomic.Int64{}, seen: nil, silent: false,
-		}
-
-		for range 2 { // the processor talked, then said nothing past lpmGiveUp
-			sess.lastFrame.Store(time.Now().Add(-lpmGiveUp - time.Second).UnixNano())
-			sess.checkSilence()
-
-			if got := sess.lastFrame.Load(); got != 0 {
-				t.Fatalf("lastFrame = %d after a give-up, want 0", got)
+			case lpmHealth:
+			default:
+				t.Errorf("sent %q, op %#x", what, frame[1])
 			}
+		})
+		sess.started = gone
+
+		if talked {
+			sess.lastFrame.Store(gone)
+		}
+
+		for range 3 {
+			sess.checkSilence()
+		}
+
+		if reboots != 1 {
+			t.Errorf("talked %v: %d reboots, want 1 per run", talked, reboots)
 		}
 	}
+}
 
-	giveUp()
-	giveUp() // a new session, as after the link is opened again
+// A processor that is quiet for less than lpmGiveUp, or silent while the reader is gone,
+// only gets the health message.
+func TestCheckSilenceKeepsAQuietProcessor(t *testing.T) {
+	t.Parallel()
 
-	if len(sent) != 4 {
-		t.Fatalf("sent %q, want the health message once per check", sent)
-	}
+	sess := newTestSession(t, nil, func(what string, frame []byte) {
+		if frame[1] != lpmHealth {
+			t.Errorf("sent %q, op %#x, want only the health message", what, frame[1])
+		}
+	})
+	sess.lastFrame.Store(time.Now().Add(-lpmGiveUp / 2).UnixNano())
+	sess.checkSilence()
+
+	// Silent since a start that is recent: no frame yet, and none expected so soon.
+	sess.lastFrame.Store(0)
+	sess.checkSilence()
+
+	// A reader that stopped hears nothing, so the silence is no reason to reboot.
+	sess.started = time.Now().Add(-lpmGiveUp - time.Second).UnixNano()
+	sess.readerDone.Store(true)
+	sess.checkSilence()
 }
 
 // A choice whose save failed is saved again by the next report of the same value: the
@@ -1000,6 +1023,7 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 		l: New(t.TempDir(), "test"), spk: spk, keys: nil, log: slog.New(slog.DiscardHandler), send: send,
 		fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
 		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
-		lastFrame: atomic.Int64{}, seen: nil, silent: false,
+		lastFrame: atomic.Int64{}, readerDone: atomic.Bool{}, seen: nil,
+		started: time.Now().UnixNano(), silent: false, rebooted: false,
 	}
 }

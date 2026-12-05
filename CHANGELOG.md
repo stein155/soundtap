@@ -39,6 +39,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+### Fixed
+
+- SoundTouch 300: a soundbar that gave the speaker module up after a long outage of the module (its lamps blinking orange, the remote and the TV volume no longer reaching SoundTap) is expected to come back without being unplugged: after two minutes of silence the module asks the soundbar processor to restart, once per start of SoundTap. Not yet proven on the bar.
+
 ## [app-v0.1.0-alpha.16] - 2026-12-04
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.16 carries; what it changes is listed under
