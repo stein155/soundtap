@@ -1024,3 +1024,42 @@ func TestInstallStockRecipesPutsBoseLayout(t *testing.T) {
 		}
 	}
 }
+
+// The way back fills in only the NAND places an environment lacks: a speaker whose
+// environment already names one keeps its own value, even when it differs from the value
+// every stock environment we hold shares.
+func TestInstallStockRecipesKeepsASpeakersOwnLayout(t *testing.T) {
+	t.Parallel()
+
+	nand := newEnvNAND(t, func(*ubootenv.Env) {})
+	inst := nand.installer(ping, pong)
+
+	rebuilt, err := inst.rebuiltEnv("binky")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	putStockDefaults(rebuilt)
+	rebuilt.Delete("fs_manufacturing_address")
+	rebuilt.Set("fs_persistent_size", "0x1a00000")
+
+	err = ubootenvtest.Image(nand.nand, "/dev/mtd5", "/dev/mtd4", rebuilt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = inst.InstallStockRecipes(nand.read)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env := nand.env(t)
+
+	if got, _ := env.Get("fs_persistent_size"); got != "0x1a00000" {
+		t.Errorf("fs_persistent_size = %q, want the speaker's own 0x1a00000", got)
+	}
+
+	if got, _ := env.Get("fs_manufacturing_address"); got != "0xfe00000" {
+		t.Errorf("fs_manufacturing_address = %q, want it filled in as 0xfe00000", got)
+	}
+}
