@@ -216,3 +216,11 @@ func TestScrubSerialLettersUUIDsAndTokens(t *testing.T) {
 		t.Errorf("scrub mangled the plain parameters:\n%s", got)
 	}
 }
+
+func TestScrubNumericSerial(t *testing.T) {
+	red := newRedactorFrom(nil)
+	got := red.scrub("serial: 12345678901234567 counter: 123456789 timestamp: 20261204123456")
+	if strings.Contains(got, "12345678901234567") || !strings.Contains(got, "counter: 123456789 timestamp: 20261204123456") {
+		t.Fatalf("unexpected redaction: %s", got)
+	}
+}
