@@ -1,0 +1,69 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: encrypt after pair-verify
+
+Upstream only sets up the RTSP ciphers after a transient pair-setup; the
+pair-verify path has them commented out. A receiver set up for HomeKit
+access control (status bit 10, kept by the Apple Home state) is reached by
+pair-verify only: the home hub and the iPhone completed M1-M4, sent their
+first encrypted request, shairport-sync read it as plaintext ("can't find
+an RTSP header") and the connection dropped. So the Home tile showed
+"controls unavailable" and the relay stream was never set up. Set up the
+control and event ciphers once verification completes, as for pair-setup,
+and keep the result for a data stream's SETUP.
+
+Upstream: SoundTap-specific
+
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -1819,23 +1819,35 @@
+     goto out;
+   }
+ 
+-  /*
+-    ret = pair_verify_result(&result, conn->ap2_pairing_context.verify_ctx);
+-    if (ret == 0 && result->shared_secret_len > 0) {
+-      conn->ap2_pairing_context.control_cipher_bundle.cipher_ctx =
+-          pair_cipher_new(PAIR_SERVER_HOMEKIT, 3, result->shared_secret, result->shared_secret_len);
+-      if (!conn->ap2_pairing_context.control_cipher_bundle.cipher_ctx) {
+-        debug(1, "Error setting up rtsp control channel ciphering\n");
+-        goto out;
+-      }
+-      conn->ap2_pairing_context.event_cipher_bundle.cipher_ctx =
+-          pair_cipher_new(PAIR_SERVER_HOMEKIT, 4, result->shared_secret, result->shared_secret_len);
+-      if (!conn->ap2_pairing_context.event_cipher_bundle.cipher_ctx) {
+-        debug(1, "Error setting up rtsp event channel ciphering\n");
+-        goto out;
+-      }
++  // Verified (pair-verify step 2, the controller's M3 answered): prepare encryption as a
++  // transient pair-setup does, active once this plaintext response is out. A receiver set
++  // up for HomeKit access control (status bit 10) is reached by pair-verify only, so
++  // without this every request after it fails to decrypt and iOS drops the connection.
++  struct pair_result *result;
++  if ((pair_verify_result(&result, conn->ap2_pairing_context.verify_ctx) == 0) &&
++      (result->shared_secret_len > 0) &&
++      (conn->ap2_pairing_context.control_cipher_bundle.cipher_ctx == NULL)) {
++    conn->ap2_pairing_context.control_cipher_bundle.cipher_ctx = pair_cipher_new(
++        PAIR_SERVER_HOMEKIT, 3, result->shared_secret, result->shared_secret_len, "");
++    if (!conn->ap2_pairing_context.control_cipher_bundle.cipher_ctx) {
++      debug(1, "Error setting up rtsp control channel ciphering");
++      goto out;
+     }
+-  */
++    conn->ap2_pairing_context.control_cipher_bundle.description = strdup("Control Stream");
++
++    conn->ap2_pairing_context.event_cipher_bundle.cipher_ctx = pair_cipher_new(
++        PAIR_SERVER_HOMEKIT, 4, result->shared_secret, result->shared_secret_len, "");
++    if (!conn->ap2_pairing_context.event_cipher_bundle.cipher_ctx) {
++      debug(1, "Error setting up rtsp event channel ciphering");
++      goto out;
++    }
++    conn->ap2_pairing_context.event_cipher_bundle.description = strdup("Event Stream");
++    // A data stream's SETUP keys its cipher from here, as after a transient pair-setup.
++    if (conn->pair_setup_result == NULL)
++      conn->pair_setup_result = result;
++    debug(2, "Connection %d from \"%s\": pair-verify done, encrypted from the next request.",
++          conn->connection_number, conn->ap2_client_name);
++  }
+ 
+ out:
+   resp->content = (char *)body; // these will be freed when the data is sent
