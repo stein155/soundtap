@@ -401,7 +401,7 @@ func (b *mrpBridge) handle(ctx context.Context, data []byte) {
 	}
 
 	for _, msg := range msgs {
-		b.log.Debug("home tile", "type", msg.Type, "command", msg.Command)
+		b.log.Info("home tile: from the iPhone", "type", msg.Type, "command", msg.Command.String())
 
 		switch msg.Type {
 		case mediaremote.TypeDeviceInfo:
@@ -533,6 +533,8 @@ func (b *mrpBridge) drain(ctx context.Context, pipe *os.File) {
 	if err != nil {
 		return
 	}
+
+	b.log.Info("home tile: shairport-sync reads the relay pipe")
 
 	for {
 		select {

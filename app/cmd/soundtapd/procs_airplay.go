@@ -90,7 +90,16 @@ func waitUntil(ctx context.Context, limit time.Duration, ready func() bool) bool
 	}
 }
 
+// shairportVerbosity is extra shairport-sync flags for a bench build only, such as -vv,
+// set with -ldflags "-X main.shairportVerbosity=-vv" (tools/dev/swap-soundtapd.sh's
+// SHAIRPORT_VERBOSITY). Release and Core builds leave it empty.
+var shairportVerbosity = "" //nolint:gochecknoglobals // set only by -ldflags -X, as version
+
 func shairportArgs(conf, name string) []string {
+	if shairportVerbosity != "" {
+		return []string{"-c", conf, "-a", name, shairportVerbosity}
+	}
+
 	return []string{"-c", conf, "-a", name}
 }
 
