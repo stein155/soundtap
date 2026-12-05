@@ -106,7 +106,7 @@ def loader_command(rig: Rig, name: str, upload: Path, *, check: bool, blob: Path
 
 def power(rig: Rig, state: str) -> None:
     """Run the power-cycle command with `off` or `on`."""
-    subprocess.run([*shlex.split(rig.power_cycle), state], check=True, capture_output=True, timeout=60)
+    subprocess.run([*shlex.split(rig.power_cycle), state], check=True, capture_output=True, timeout=120)
 
 
 def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None) -> str:
@@ -115,7 +115,7 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
     With a blob the run ends when the board says RU-complete, and not at DP-end.
     """
     work.mkdir(parents=True, exist_ok=True)
-    check = subprocess.run(loader_command(rig, name, work, check=True, blob=blob), capture_output=True, text=True, check=False, timeout=60)
+    check = subprocess.run(loader_command(rig, name, work, check=True, blob=blob), capture_output=True, text=True, check=False, timeout=300)
     if check.returncode != 0:
         msg = f"the loader refused its inputs: {(check.stdout + check.stderr).strip()[-300:]}"
         raise RecoveryError(msg)

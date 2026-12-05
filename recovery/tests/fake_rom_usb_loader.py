@@ -83,6 +83,8 @@ def play_write(args: list[str], board: dict) -> int:
         say("RU-failed-board")
     elif mode == "failed":
         say("RU-failed-backup-kernel-ping")
+    elif mode == "flaky" and sum("--watch-file" in c for c in Path(os.environ["FAKE_CALLS"]).read_text().splitlines()) <= board["flaky"]:
+        pass  # says nothing: the first board["flaky"] sessions are lost
     elif mode != "silent":
         say("RU-complete")
     return 0

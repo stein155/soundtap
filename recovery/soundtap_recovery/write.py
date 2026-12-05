@@ -19,6 +19,7 @@ import hashlib
 import json
 import shutil
 import struct
+import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -27,6 +28,7 @@ from . import commands, plan, session, sig, stu
 from ._restore import R
 from .bundle import RecoveryError
 
+TRIES = 4  # attempts at one write session; a session erases and writes whole block ranges, so a second go over them is safe
 WATCH = 900  # a 16 MiB session erases and programs block by block; the read sessions' 150 s is far too short
 CONFIRM = "write"
 
@@ -170,6 +172,10 @@ def confirmed(rig: session.Rig, sessions: list, title: str) -> None:
         raise RecoveryError(msg)
 
 
+class RefusedError(RecoveryError):
+    """The board said no, or is not the one: another attempt would be no safer, so the run stops."""
+
+
 def outcome(log: str, number: int, folder: Path) -> None:
     """Raise unless the board said RU-complete in this session's log; say what it did say."""
     text = plan.console(log)
@@ -178,10 +184,12 @@ def outcome(log: str, number: int, folder: Path) -> None:
     tail = f"The loader log is in {folder}."
     if "RU-blob-refused" in text:
         msg = f"session {number}: the RAM U-Boot refused the blob, so nothing was written. {tail}"
-    elif "RU-failed-board" in text:
+        raise RefusedError(msg)
+    if "RU-failed-board" in text:
         msg = (f"session {number}: the board that came up is not the one this run read at its start, so nothing was "
                f"written in this session. Connect the same speaker and run the same command again. {tail}")
-    elif "RU-failed-" in text:
+        raise RefusedError(msg)
+    if "RU-failed-" in text:
         after = text.split("RU-failed-", 1)[1].split()
         step = after[0] if after else "?"
         msg = (f"session {number}: the board stopped at step {step}. A block may be erased or half written: "
@@ -210,8 +218,19 @@ def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: 
         work.mkdir()
         (work / R.TFTP_NAME).write_bytes(blob)
         rig.say(f"session {item.index}/{len(sessions)}: {len(blob)} bytes to the board")
-        log = session.run(slow, "restore", work, session.entry_text(model), blob=work / R.TFTP_NAME)
-        outcome(log, item.index, folder)
+        for attempt in range(1, TRIES + 1):
+            try:
+                log = session.run(slow, "restore", work, session.entry_text(model), blob=work / R.TFTP_NAME)
+                outcome(log, item.index, folder)
+                break
+            except RefusedError:
+                raise
+            except (RecoveryError, subprocess.TimeoutExpired) as err:
+                # The earlier sessions stay as written and checked; this one is written again whole, from its first block.
+                if attempt == TRIES:
+                    msg = f"{err} (session {item.index} was tried {TRIES} times)"
+                    raise RecoveryError(msg) from err
+                rig.say(f"session {item.index}: try {attempt} failed ({str(err)[:200]}); trying this session again")
     shutil.rmtree(folder, ignore_errors=True)
 
 

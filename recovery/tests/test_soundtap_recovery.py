@@ -380,6 +380,24 @@ class Write(Fixture):
         self.assertEqual(blob, R.script_and_blob(sessions[0], generic=True, board="binky")[1])
         self.assertTrue(blob.startswith(b"SRB1"))
 
+    def test_a_lost_session_is_tried_again_and_the_earlier_ones_are_not_written_twice(self) -> None:
+        """Two sessions that the board never confirms are repeated whole; a refusal or a lost session beyond TRIES stops."""
+        sessions = len(R.plan(R.Request(backup=self.backup, labels=["NAND.Kernel-Ping"], backup_only=True)))
+        self.go(self.board("wla", blob="flaky", flaky=2), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertEqual(len(self.writes()), sessions + 2)
+        self.assertEqual(len([m for m in self.said if "trying this session again" in m]), 2)
+        self.calls.unlink()
+        self.words = ["write"]
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla", blob="flaky", flaky=write.TRIES), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertIn(f"tried {write.TRIES} times", str(caught.exception))
+        self.assertEqual(len(self.writes()), write.TRIES)
+        self.calls.unlink()
+        self.words = ["write"]
+        with self.assertRaises(write.RefusedError):
+            self.go(self.board("wla", blob="refused"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertEqual(len(self.writes()), 1)
+
     def test_restore_reads_the_board_first_and_writes_nothing_without_the_word(self) -> None:
         """Anything but the typed word stops with no blob served."""
         for word in ("", "yes", "WRITE"):
