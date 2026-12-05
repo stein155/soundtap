@@ -324,3 +324,60 @@ func TestHomeTileAnswersQueueRequest(t *testing.T) {
 		t.Errorf("replies %+v, want SET_STATE REQ-1", got.msgs)
 	}
 }
+
+// A Spotify preset shows its slot and steps through the presets like radio does.
+func TestHomeTileSpotifyPreset(t *testing.T) {
+	t.Parallel()
+
+	spotify := tilePreset(2, "")
+	spotify.Location, spotify.Name = "spotify:artist:x", "Brooks"
+	spk := &fakeTileSpeaker{
+		snap:    tileSnapshot(sourceSpotify, false),
+		presets: []speaker.Preset{tilePreset(1, "s1"), spotify},
+		played:  0, keys: nil, volume: 0,
+	}
+	playing := tileNowPlaying(sourceSpotify, "Brooks", "Song")
+	playing.Location = spotify.Location
+	bridge := tileBridge(spk, playing, new(time.Duration))
+	ctx := context.Background()
+
+	bridge.handle(ctx, mrpRun("ID-1", mediaremote.TypeGetState, 0, nil))
+
+	if !bytes.Contains(drainTile(t, bridge).raw, []byte("Preset 2 · Brooks")) {
+		t.Error("the state does not name the Spotify preset")
+	}
+
+	bridge.handle(ctx, mrpRun("ID-2", mediaremote.TypeSendCommand, 6, mrpCommand(mediaremote.Next)))
+
+	if spk.played != 1 || len(spk.keys) != 0 {
+		t.Errorf("next played preset %d and keys %v, want preset 1 and no keys", spk.played, spk.keys)
+	}
+}
+
+// A station without a cover of its own shows its preset's logo.
+func TestHomeTileArtFromPresetLogo(t *testing.T) {
+	t.Parallel()
+
+	preset := tilePreset(3, "s3")
+	preset.Logo = "http://logo.example/s3.png"
+	spk := &fakeTileSpeaker{
+		snap: tileSnapshot(sourceTuneIn, false), presets: []speaker.Preset{preset}, played: 0, keys: nil, volume: 0,
+	}
+	playing := tileNowPlaying(sourceTuneIn, "Qmusic", "")
+	playing.StationID = "s3"
+
+	var fetched string
+
+	bridge := newBridge(spk, func(context.Context) (*speaker.NowPlaying, error) { return playing, nil }, nil,
+		func(_ context.Context, url string) []byte {
+			fetched = url
+
+			return nil
+		}, slog.New(slog.DiscardHandler))
+
+	bridge.handle(context.Background(), mrpRun("ID-1", mediaremote.TypeGetState, 0, nil))
+
+	if fetched != preset.Logo {
+		t.Errorf("fetched cover %q, want the preset logo", fetched)
+	}
+}

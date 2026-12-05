@@ -280,19 +280,24 @@ func (b *mrpBridge) state(ctx context.Context) (mediaremote.State, error) {
 	state.Title, state.Subtitle, state.Album = playing.Track, playing.Artist, playing.Album
 	state.CanSkip = playing.CanSkip
 
-	if playing.Source == sourceTuneIn {
-		presets, _ := b.spk.Presets(ctx)
-		state.Station, state.Subtitle = playing.Station, playing.Station
+	presets, _ := b.spk.Presets(ctx)
+	preset := presetOf(presets, playing)
 
-		if slot := presetSlot(presets, playing); slot > 0 {
-			state.Subtitle = fmt.Sprintf("Preset %d · %s", slot, playing.Station)
-		}
+	if playing.Source == sourceTuneIn {
+		state.Station, state.Subtitle = playing.Station, playing.Station
 
 		if playing.Artist != "" && playing.Track != "" {
 			state.Title = playing.Artist + " – " + playing.Track
 		}
+	}
 
+	// Radio and any preset, a Spotify one too, step through the presets on next and previous.
+	if playing.Source == sourceTuneIn || preset.Slot > 0 {
 		state.CanSkip = len(playablePresets(presets)) > 1
+	}
+
+	if preset.Slot > 0 {
+		state.Subtitle = fmt.Sprintf("Preset %d · %s", preset.Slot, cmpOr(state.Subtitle, preset.Name))
 	}
 
 	if state.Title == "" {
@@ -308,7 +313,9 @@ func (b *mrpBridge) state(ctx context.Context) (mediaremote.State, error) {
 		state.CanSeek = b.seek[playing.Source] != nil
 	}
 
-	b.setArt(ctx, &state, playing.Art)
+	// A station started from the web UI has no cover until the speaker reports one; the
+	// preset's logo stands in.
+	b.setArt(ctx, &state, cmpOr(playing.Art, preset.Logo))
 
 	return state, nil
 }
@@ -372,16 +379,16 @@ func fetchArt(ctx context.Context, client *http.Client, url string) []byte {
 	return data
 }
 
-// presetSlot is the preset slot that holds what plays, 0 when none does.
-func presetSlot(presets []speaker.Preset, playing *speaker.NowPlaying) int {
+// presetOf is the preset that holds what plays, Slot 0 when none does.
+func presetOf(presets []speaker.Preset, playing *speaker.NowPlaying) speaker.Preset {
 	for _, p := range presets {
 		if (playing.Location != "" && p.Location == playing.Location) ||
 			(playing.StationID != "" && p.StationID == playing.StationID) {
-			return p.Slot
+			return p
 		}
 	}
 
-	return 0
+	return speaker.Preset{Slot: 0, Name: "", StationID: "", Source: "", Type: "", Location: "", Logo: ""}
 }
 
 // playablePresets are the slots that hold a station, in order.
@@ -494,8 +501,11 @@ func (b *mrpBridge) command(ctx context.Context, msg mediaremote.Message) error 
 
 	source := b.spk.StatusSnapshot().Source
 
-	if source == sourceTuneIn && (msg.Command == mediaremote.Next || msg.Command == mediaremote.Previous) {
-		return b.stepRadio(ctx, msg.Command)
+	if msg.Command == mediaremote.Next || msg.Command == mediaremote.Previous {
+		slot, err := b.stepPresets(ctx, msg.Command)
+		if err != nil || slot > 0 || source == sourceTuneIn {
+			return err
+		}
 	}
 
 	if msg.Command == mediaremote.Seek {
@@ -515,15 +525,22 @@ func (b *mrpBridge) command(ctx context.Context, msg mediaremote.Message) error 
 	return b.spk.Key(ctx, key) //nolint:wrapcheck // logged as is
 }
 
-func (b *mrpBridge) stepRadio(ctx context.Context, cmd mediaremote.Command) error {
+// stepPresets plays the next or previous preset when radio or a preset plays and reports the
+// slot it played; 0 when something else plays, which then skips on its own.
+func (b *mrpBridge) stepPresets(ctx context.Context, cmd mediaremote.Command) (int, error) {
 	presets, err := b.spk.Presets(ctx)
 	if err != nil {
-		return fmt.Errorf("presets: %w", err)
+		return 0, fmt.Errorf("presets: %w", err)
 	}
 
 	playing, err := b.now(ctx)
 	if err != nil {
-		return fmt.Errorf("now playing: %w", err)
+		return 0, fmt.Errorf("now playing: %w", err)
+	}
+
+	cur := presetOf(presets, playing).Slot
+	if cur == 0 && playing.Source != sourceTuneIn {
+		return 0, nil
 	}
 
 	dir := 1
@@ -531,12 +548,12 @@ func (b *mrpBridge) stepRadio(ctx context.Context, cmd mediaremote.Command) erro
 		dir = -1
 	}
 
-	slot := stepPreset(playablePresets(presets), presetSlot(presets, playing), dir)
+	slot := stepPreset(playablePresets(presets), cur, dir)
 	if slot == 0 {
-		return errNoCommand
+		return 0, errNoCommand
 	}
 
-	return b.spk.PlayPreset(ctx, slot) //nolint:wrapcheck // logged as is
+	return slot, b.spk.PlayPreset(ctx, slot) //nolint:wrapcheck // logged as is
 }
 
 // queue hands a frame to the pipe writer; it drops it when shairport-sync is not reading.
