@@ -16,11 +16,13 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -86,6 +88,7 @@ const (
 	lpmFrameLen        = 128
 	lpmModule          = 6
 	lpmProcessor       = 2
+	lpmReboot          = 0x08 // reboot the processor; on ST300 it also resets the module
 	lpmEcho            = 0x01
 	lpmEchoReply       = 0x02
 	lpmHealthAsk       = 0x11
@@ -267,21 +270,23 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 	context.AfterFunc(ctx, func() { _ = tty.Close() })
 
 	sess := &session{
-		l:           l,
-		spk:         spk,
-		keys:        keys,
-		log:         log,
-		send:        nil,
-		fromLPM:     atomic.Int64{},
-		barMute:     atomic.Int32{},
-		bar:         atomic.Int64{},
-		external:    atomic.Int64{},
-		quiet:       atomic.Int64{},
-		wakeHold:    atomic.Int64{},
-		radioResend: atomic.Bool{},
-		lastFrame:   atomic.Int64{},
-		seen:        nil,
-		silent:      false,
+		l:            l,
+		spk:          spk,
+		keys:         keys,
+		log:          log,
+		send:         nil,
+		fromLPM:      atomic.Int64{},
+		barMute:      atomic.Int32{},
+		bar:          atomic.Int64{},
+		external:     atomic.Int64{},
+		quiet:        atomic.Int64{},
+		wakeHold:     atomic.Int64{},
+		radioResend:  atomic.Bool{},
+		lastFrame:    atomic.Int64{},
+		startedAt:    time.Now(),
+		healthySince: atomic.Int64{},
+		seen:         nil,
+		silent:       false,
 	}
 	sess.send = func(what string, frame []byte) {
 		log.Debug("lpm send", "what", what, "frame", hex.EncodeToString(frame))
@@ -326,8 +331,10 @@ type session struct {
 	quiet         atomic.Int64
 	wakeHold      atomic.Int64 // until when volumeInfo takes over no unmuted level (lpmWakeHold)
 	radioResend   atomic.Bool
-	// lastFrame is when the processor last said anything.
-	lastFrame atomic.Int64
+	// lastFrame is elapsed time since startedAt plus one nanosecond, or zero before a frame.
+	lastFrame    atomic.Int64
+	startedAt    time.Time
+	healthySince atomic.Int64
 	// seen holds the ops whose first frame was logged; the reader's alone.
 	seen map[byte]bool
 	// silent is whether the last check found the processor silent; radioLoop's alone.
@@ -476,43 +483,106 @@ func (s *session) radioLoop(ctx context.Context) {
 	}
 }
 
-// checkSilence resends the health message while the processor is quiet, and logs once when
-// a processor that talked before has given the module up. It never reboots the bar. It
-// keeps in s.silent whether the processor was found silent.
+// checkSilence keeps announcing the module, and recovers a processor that has stopped
+// talking. The reset also resets the module on the ST300, so the persistent marker must
+// reach storage first: a broken UART must not cause an endless reboot loop.
 func (s *session) checkSilence() {
-	// After its own reset the processor waits for the module's health message and
-	// asks for nothing; stock sends one at start, and a processor that rebooted
-	// later never got another. After its timeout it gives the module up for good and
-	// blinks two lamps orange (2026-11-10). So while it is quiet, tell it again.
-	last := s.lastFrame.Load()
-	if last == 0 || time.Since(time.Unix(0, last)) > lpmSilence {
-		s.send("health", lpmHealthAnswer(lpmProcessor, "SoundTap "+s.l.version))
-	}
+	s.checkSilenceAt(time.Now())
+}
 
-	if last == 0 {
+func (s *session) checkSilenceAt(now time.Time) {
+	if s.startedAt.IsZero() {
 		return
 	}
 
-	quiet := time.Since(time.Unix(0, last))
-	if quiet > lpmSilence && !s.silent {
-		s.log.Warn("lpm processor silent", "since", time.Unix(0, last).UTC().Format(time.RFC3339))
+	elapsed := now.Sub(s.startedAt)
+	last := s.lastFrame.Load()
+	quiet := elapsed
+
+	if last != 0 {
+		quiet -= time.Duration(last - 1)
 	}
-	// Once per silence: lastFrame goes back to 0, and the health message keeps going out in
-	// case the processor comes back by itself. One that is silent from the start never sets
-	// lastFrame.
-	if quiet > lpmGiveUp {
-		s.log.Error("lpm processor gave up on the module; power the bar off and on",
-			"silent", quiet.Round(time.Second))
-		s.lastFrame.Store(0)
+
+	if last == 0 || quiet > lpmSilence {
+		s.send("health", lpmHealthAnswer(lpmProcessor, "SoundTap "+s.l.version))
+	}
+
+	if quiet > lpmSilence && !s.silent {
+		s.log.Warn("lpm processor silent", "for", quiet.Round(time.Second))
 	}
 
 	s.silent = quiet > lpmSilence
+	marker := filepath.Join(s.l.choiceDir, "bar-reset-pending")
+
+	if quiet <= lpmSilence {
+		// Only rearm after a sustained exchange, not a single stray frame after reboot.
+		if since := s.healthySince.Load(); since != 0 && elapsed-time.Duration(since-1) >= lpmGiveUp {
+			err := os.Remove(marker)
+			if err != nil && !os.IsNotExist(err) {
+				s.log.Warn("lpm reset marker remove", "err", err)
+			}
+		}
+
+		return
+	}
+
+	if quiet > lpmGiveUp {
+		s.recoverProcessor(marker, last, quiet)
+	}
+}
+
+// recoverProcessor records the attempt before sending the reboot: the processor may reset
+// the module immediately, and a broken link must not cause another attempt on every boot.
+func (s *session) recoverProcessor(marker string, last int64, quiet time.Duration) {
+	_, err := os.Stat(marker)
+	if err == nil {
+		return
+	}
+
+	if !os.IsNotExist(err) {
+		s.log.Error("lpm reset marker stat", "err", err)
+
+		return
+	}
+
+	err = atomicjson.WriteFile(marker, []byte("pending\n"), stateFileMode)
+	if err != nil {
+		s.log.Error("lpm reset marker write", "err", err)
+
+		return
+	}
+
+	// A frame arriving during the disk write has already recovered the link.
+	if s.lastFrame.Load() != last {
+		_ = os.Remove(marker)
+
+		return
+	}
+
+	s.log.Error("lpm processor silent; restarting processor", "silent", quiet.Round(time.Second))
+	s.send("processor reboot", lpmFrame(lpmProcessor, lpmReboot, nil))
+}
+
+// processorFrame tracks a continuous exchange on a monotonic clock, even across a clock set.
+func (s *session) processorFrame(frame []byte) {
+	if lpmSender(frame) != lpmProcessor {
+		return
+	}
+
+	now := time.Since(s.startedAt).Nanoseconds() + 1
+	last := s.lastFrame.Load()
+
+	if last == 0 || time.Duration(now-last) > lpmSilence {
+		s.healthySince.Store(now)
+	}
+
+	s.lastFrame.Store(now)
 }
 
 // frame handles one frame from the processor.
 func (s *session) frame(ctx context.Context, frame []byte) {
 	link := s.l
-	s.lastFrame.Store(time.Now().UnixNano())
+	s.processorFrame(frame)
 	// The bar keeps the level it already plays at: SoundTap takes it over from the
 	// next 0xb0 rather than pushing its own, which after an install or a reboot could
 	// be far louder than what the room was listening to. Stock sends no 0xb2 here

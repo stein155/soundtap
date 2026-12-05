@@ -710,45 +710,111 @@ func TestLPMNetWiredValue(t *testing.T) {
 	}
 }
 
-// A processor that gave the module up is never rebooted: soundtapd only keeps sending its
-// health message, in this session and the next.
-func TestCheckSilenceNeverRebootsTheBar(t *testing.T) {
+// A processor silent from startup is reset once, even across a module reboot. A
+// sustained healthy link rearms recovery; a single frame does not.
+func TestSilentProcessorRecoveryIsBounded(t *testing.T) {
+	t.Parallel()
+	link := New(t.TempDir(), "test")
+	now := time.Now()
+
+	var sent []byte
+
+	newSession := func() *session {
+		return &session{
+			l: link, spk: nil, keys: nil, log: slog.New(slog.DiscardHandler),
+			fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
+			quiet: atomic.Int64{}, wakeHold: atomic.Int64{}, radioResend: atomic.Bool{},
+			lastFrame: atomic.Int64{}, startedAt: now, healthySince: atomic.Int64{}, seen: nil, silent: false,
+			send: func(_ string, frame []byte) { sent = append(sent, frame[1]) },
+		}
+	}
+
+	sess := newSession()
+	sess.checkSilenceAt(now.Add(lpmGiveUp - time.Second))
+
+	if slices.Contains(sent, byte(lpmReboot)) {
+		t.Fatal("rebooted before the silence timeout")
+	}
+
+	sess.checkSilenceAt(now.Add(lpmGiveUp + time.Second))
+
+	if !slices.Contains(sent, byte(lpmReboot)) {
+		t.Fatalf("no processor reboot after startup silence: %x", sent)
+	}
+
+	sent = nil
+	sess = newSession() // reset of the processor also rebooted the module
+	sess.checkSilenceAt(now.Add(lpmGiveUp + time.Second))
+
+	if slices.Contains(sent, byte(lpmReboot)) {
+		t.Fatal("rebooted again with the persistent marker")
+	}
+
+	last := now.Add(lpmGiveUp + 2*time.Second)
+	sess.lastFrame.Store(last.Sub(now).Nanoseconds() + 1)
+	sess.healthySince.Store(last.Sub(now).Nanoseconds() + 1)
+	sess.checkSilenceAt(last)
+
+	_, err := os.Stat(filepath.Join(link.choiceDir, "bar-reset-pending"))
+	if err != nil {
+		t.Fatalf("single frame cleared marker: %v", err)
+	}
+
+	stable := last.Add(lpmGiveUp)
+	sess.lastFrame.Store(stable.Sub(now).Nanoseconds() + 1)
+	sess.checkSilenceAt(stable)
+
+	_, err = os.Stat(filepath.Join(link.choiceDir, "bar-reset-pending"))
+	if !os.IsNotExist(err) {
+		t.Fatalf("healthy link did not clear marker: %v", err)
+	}
+
+	sent = nil
+
+	sess.checkSilenceAt(stable.Add(lpmGiveUp + time.Second))
+
+	if !slices.Contains(sent, byte(lpmReboot)) {
+		t.Fatal("silence after a healthy link did not reset the processor")
+	}
+}
+
+// A gap in processor frames restarts the healthy interval; clock-setting does not
+// affect the elapsed timer. The marker must survive until traffic has stayed healthy.
+func TestProcessorRecoveryRequiresContinuousTraffic(t *testing.T) {
 	t.Parallel()
 
-	link := New(t.TempDir(), "0123456789abcd")
+	synctest.Test(t, func(t *testing.T) {
+		sess := newTestSession(t, nil, func(string, []byte) {})
+		marker := filepath.Join(sess.l.choiceDir, "bar-reset-pending")
 
-	var sent []string
-
-	giveUp := func() {
-		sess := &session{
-			l: link, spk: nil, keys: nil, log: slog.New(slog.DiscardHandler),
-			send: func(what string, frame []byte) {
-				sent = append(sent, what)
-				if frame[1] != lpmHealth {
-					t.Errorf("sent %q, op %#x, want only the health message", what, frame[1])
-				}
-			},
-			fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
-			quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
-			lastFrame: atomic.Int64{}, seen: nil, silent: false,
+		err := os.WriteFile(marker, []byte("pending"), 0o600)
+		if err != nil {
+			t.Fatal(err)
 		}
 
-		for range 2 { // the processor talked, then said nothing past lpmGiveUp
-			sess.lastFrame.Store(time.Now().Add(-lpmGiveUp - time.Second).UnixNano())
-			sess.checkSilence()
+		frame := make([]byte, lpmFrameLen)
+		frame[0] = lpmProcessor<<lpmAddrBits | lpmModule
+		sess.processorFrame(frame)
+		time.Sleep(lpmGiveUp - time.Second)
+		sess.processorFrame(frame) // the long gap restarts the healthy interval
+		sess.checkSilenceAt(time.Now())
 
-			if got := sess.lastFrame.Load(); got != 0 {
-				t.Fatalf("lastFrame = %d after a give-up, want 0", got)
-			}
+		_, err = os.Stat(marker)
+		if err != nil {
+			t.Fatalf("gap incorrectly cleared the reset marker: %v", err)
 		}
-	}
 
-	giveUp()
-	giveUp() // a new session, as after the link is opened again
+		for range int(lpmGiveUp / lpmRadioTick) {
+			time.Sleep(lpmRadioTick)
+			sess.processorFrame(frame)
+			sess.checkSilenceAt(time.Now())
+		}
 
-	if len(sent) != 4 {
-		t.Fatalf("sent %q, want the health message once per check", sent)
-	}
+		_, err = os.Stat(marker)
+		if !os.IsNotExist(err) {
+			t.Fatalf("continuous traffic did not rearm recovery: %v", err)
+		}
+	})
 }
 
 // A choice whose save failed is saved again by the next report of the same value: the
@@ -1000,6 +1066,6 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 		l: New(t.TempDir(), "test"), spk: spk, keys: nil, log: slog.New(slog.DiscardHandler), send: send,
 		fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
 		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
-		lastFrame: atomic.Int64{}, seen: nil, silent: false,
+		lastFrame: atomic.Int64{}, startedAt: time.Now(), healthySince: atomic.Int64{}, seen: nil, silent: false,
 	}
 }
