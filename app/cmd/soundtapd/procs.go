@@ -37,6 +37,7 @@ const librespotBin = "librespot"
 func daemon(name, bin string, args func() []string) supervise.Spec {
 	return supervise.Spec{
 		Name: name, Bin: bin, Args: args, Env: procEnv()[name], User: procUser[name], Caps: procCaps()[name],
+		Out: nil,
 	}
 }
 
@@ -171,6 +172,11 @@ func runShairport(ctx context.Context, conf, name string, log *slog.Logger) {
 	}
 
 	shairport := daemon("shairport-sync", "shairport-sync", func() []string { return args })
+
+	if shairportVerbosity != "" {
+		shairport.Out = os.Stderr // the debug output whole, not capped as a child's
+	}
+
 	supervise.Run(ctx, log, receivers, sourceAirPlay, shairport)
 }
 

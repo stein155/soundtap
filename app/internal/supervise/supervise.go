@@ -115,6 +115,9 @@ type Spec struct {
 	// separation.
 	User string
 	Caps []uintptr // capabilities it keeps after dropping root, as ambient ones
+	// Out takes its output; nil is ChildLog(Name), capped. A bench build's debug output
+	// needs it whole.
+	Out io.Writer
 }
 
 // Run runs spec for the life of ctx as the process of source in processes, restarting it
@@ -136,8 +139,13 @@ func Run(ctx context.Context, log *slog.Logger, processes *Processes, source str
 		return
 	}
 
+	out := spec.Out
+	if out == nil {
+		out = ChildLog(spec.Name)
+	}
+
 	sup := &supervisor{
-		log: log, spec: spec, out: ChildLog(spec.Name),
+		log: log, spec: spec, out: out,
 		stop: make(chan chan struct{}), wake: make(chan struct{}), restarts: freshRestarts(),
 	}
 	stopped := make(chan struct{})
