@@ -238,7 +238,7 @@ func TestHomeTileSpotify(t *testing.T) {
 	}
 }
 
-// The tile is off for AirPlay, which shows its own now playing, and in standby.
+// The tile is off for AirPlay, which shows its own now playing; in standby it offers a preset.
 func TestHomeTileRelaySource(t *testing.T) {
 	t.Parallel()
 
@@ -250,8 +250,8 @@ func TestHomeTileRelaySource(t *testing.T) {
 		{sourceTuneIn, false, true},
 		{sourceBluetooth, false, true},
 		{sourceAirPlay, false, false},
-		{sourceStandby, false, false},
-		{sourceTuneIn, true, false},
+		{sourceStandby, false, true},
+		{sourceTuneIn, true, true},
 	} {
 		snap := tileSnapshot(row.source, row.standby)
 		if got := relaySource(&snap); got != row.want {
@@ -379,5 +379,51 @@ func TestHomeTileArtFromPresetLogo(t *testing.T) {
 
 	if fetched != preset.Logo {
 		t.Errorf("fetched cover %q, want the preset logo", fetched)
+	}
+}
+
+// In standby the tile offers the last preset played; play starts it and next starts the one
+// after it.
+func TestHomeTileStandbyStartsPreset(t *testing.T) {
+	t.Parallel()
+
+	radio := tilePreset(4, "s4")
+	radio.Name = "Radio 538"
+	spk := &fakeTileSpeaker{
+		snap: tileSnapshot(sourceTuneIn, false), presets: []speaker.Preset{tilePreset(1, "s1"), radio},
+		played: 0, keys: nil, volume: 0,
+	}
+	playing := tileNowPlaying(sourceTuneIn, "Radio 538", "")
+	playing.StationID = "s4"
+	bridge := tileBridge(spk, playing, nil)
+	ctx := context.Background()
+
+	bridge.handle(ctx, mrpRun("ID-1", mediaremote.TypeGetState, 0, nil))
+	drainTile(t, bridge)
+
+	spk.snap = tileSnapshot(sourceStandby, true)
+	bridge.handle(ctx, mrpRun("ID-2", mediaremote.TypeGetState, 0, nil))
+
+	if !bytes.Contains(drainTile(t, bridge).raw, []byte("Preset 4 · Radio 538")) {
+		t.Error("standby does not offer the last preset")
+	}
+
+	for _, step := range []struct {
+		cmd  mediaremote.Command
+		want int
+	}{
+		{mediaremote.Play, 4},
+		{mediaremote.Next, 1},
+	} {
+		spk.snap = tileSnapshot(sourceStandby, true)
+		bridge.handle(ctx, mrpRun("ID-3", mediaremote.TypeSendCommand, 6, mrpCommand(step.cmd)))
+
+		if spk.played != step.want {
+			t.Errorf("%v in standby played preset %d, want %d", step.cmd, spk.played, step.want)
+		}
+	}
+
+	if len(spk.keys) != 0 {
+		t.Errorf("standby pressed keys %v", spk.keys)
 	}
 }

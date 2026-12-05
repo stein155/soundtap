@@ -92,6 +92,8 @@ type mrpBridge struct {
 	relay atomic.Bool // the flag shairport should advertise
 	out   chan []byte // frames for mrpPipe
 
+	idle atomic.Int64 // the preset slot the tile offers in standby: the last one played
+
 	mu      sync.Mutex         // one state build at a time
 	last    *mediaremote.State // nil until a state went out
 	lastAt  time.Time
@@ -117,7 +119,7 @@ func newBridge(
 ) *mrpBridge {
 	return &mrpBridge{
 		spk: spk, now: now, seek: seek, art: art, log: log,
-		relay: atomic.Bool{}, out: make(chan []byte, mrpQueue),
+		relay: atomic.Bool{}, idle: atomic.Int64{}, out: make(chan []byte, mrpQueue),
 		mu: sync.Mutex{}, last: nil, lastAt: time.Time{}, artURL: "", artData: nil,
 	}
 }
@@ -141,15 +143,20 @@ func (b *mrpBridge) Run(ctx context.Context) {
 	}
 }
 
-// relaySource reports whether the tile should show what plays: the speaker is on and plays
-// one of its own sources. An AirPlay sender shows its own now playing.
+// relaySource reports whether the tile should show the speaker: it plays one of its own
+// sources or stands by, when the tile offers a preset to start. An AirPlay sender shows its
+// own now playing.
 func relaySource(snap *speakerstate.StatusSnapshot) bool {
 	switch snap.Source {
-	case "", sourceAirPlay, sourceStandby, "INVALID_SOURCE":
+	case "", sourceAirPlay, "INVALID_SOURCE":
 		return false
 	default:
-		return !snap.Standby
+		return true
 	}
+}
+
+func standingBy(snap *speakerstate.StatusSnapshot) bool {
+	return snap.Standby || snap.Source == sourceStandby
 }
 
 // refresh sends the relay flag when it changes and the state when it differs from what was
@@ -269,19 +276,30 @@ func airplayPairingID(deviceID string) string {
 func (b *mrpBridge) state(ctx context.Context) (mediaremote.State, error) {
 	var state mediaremote.State
 
+	snap := b.spk.StatusSnapshot()
+	state.Volume = float32(snap.Output()) / percent
+
+	presets, _ := b.spk.Presets(ctx)
+
+	if standingBy(&snap) {
+		b.standbyState(ctx, &state, presets)
+
+		return state, nil
+	}
+
 	playing, err := b.now(ctx)
 	if err != nil {
 		return state, fmt.Errorf("now playing: %w", err)
 	}
 
-	snap := b.spk.StatusSnapshot()
 	state.Playing = playing.PlayStatus == playPlaying || playing.PlayStatus == playBuffering
-	state.Volume = float32(snap.Output()) / percent
 	state.Title, state.Subtitle, state.Album = playing.Track, playing.Artist, playing.Album
 	state.CanSkip = playing.CanSkip
 
-	presets, _ := b.spk.Presets(ctx)
 	preset := presetOf(presets, playing)
+	if preset.Slot > 0 {
+		b.idle.Store(int64(preset.Slot))
+	}
 
 	if playing.Source == sourceTuneIn {
 		state.Station, state.Subtitle = playing.Station, playing.Station
@@ -318,6 +336,35 @@ func (b *mrpBridge) state(ctx context.Context) (mediaremote.State, error) {
 	b.setArt(ctx, &state, cmpOr(playing.Art, preset.Logo))
 
 	return state, nil
+}
+
+// standbyState offers the last preset played, paused, so the tile's play button starts it.
+func (b *mrpBridge) standbyState(ctx context.Context, state *mediaremote.State, presets []speaker.Preset) {
+	slot := b.idleSlot(presets)
+
+	for _, p := range presets {
+		if p.Slot == slot {
+			state.Title, state.Station = p.Name, p.Name
+			state.Subtitle = fmt.Sprintf("Preset %d · %s", slot, p.Name)
+			state.CanSkip = len(playablePresets(presets)) > 1
+			b.setArt(ctx, state, p.Logo)
+		}
+	}
+}
+
+// idleSlot is the last preset played when it still holds a station, else the first one that
+// does; 0 when none does.
+func (b *mrpBridge) idleSlot(presets []speaker.Preset) int {
+	slots := playablePresets(presets)
+	if slot := int(b.idle.Load()); slices.Contains(slots, slot) {
+		return slot
+	}
+
+	if len(slots) == 0 {
+		return 0
+	}
+
+	return slots[0]
 }
 
 func msToSeconds(ms int) float64 { return float64(ms) / float64(time.Second/time.Millisecond) }
@@ -499,7 +546,12 @@ func (b *mrpBridge) command(ctx context.Context, msg mediaremote.Message) error 
 		mediaremote.Stop: "STOP", mediaremote.Next: "NEXT_TRACK", mediaremote.Previous: "PREV_TRACK",
 	}
 
-	source := b.spk.StatusSnapshot().Source
+	snap := b.spk.StatusSnapshot()
+	if standingBy(&snap) {
+		return b.wake(ctx, msg.Command)
+	}
+
+	source := snap.Source
 
 	if msg.Command == mediaremote.Next || msg.Command == mediaremote.Previous {
 		slot, err := b.stepPresets(ctx, msg.Command)
@@ -523,6 +575,35 @@ func (b *mrpBridge) command(ctx context.Context, msg mediaremote.Message) error 
 	}
 
 	return b.spk.Key(ctx, key) //nolint:wrapcheck // logged as is
+}
+
+// wake starts the preset the tile offers in standby on play, or the one after or before it
+// on next and previous; other commands have nothing to do.
+func (b *mrpBridge) wake(ctx context.Context, cmd mediaremote.Command) error {
+	presets, err := b.spk.Presets(ctx)
+	if err != nil {
+		return fmt.Errorf("presets: %w", err)
+	}
+
+	slot := b.idleSlot(presets)
+
+	switch cmd {
+	case mediaremote.Play, mediaremote.Toggle:
+	case mediaremote.Next:
+		slot = stepPreset(playablePresets(presets), slot, 1)
+	case mediaremote.Previous:
+		slot = stepPreset(playablePresets(presets), slot, -1)
+	default:
+		return nil
+	}
+
+	if slot == 0 {
+		return errNoCommand
+	}
+
+	b.idle.Store(int64(slot))
+
+	return b.spk.PlayPreset(ctx, slot) //nolint:wrapcheck // logged as is
 }
 
 // stepPresets plays the next or previous preset when radio or a preset plays and reports the
