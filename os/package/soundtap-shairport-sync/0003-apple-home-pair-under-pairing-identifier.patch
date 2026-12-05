@@ -1,0 +1,59 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: pair under the pairing identifier
+
+pair-setup and pair-verify signed the accessory identifier as the MAC-style
+AirPlay device ID, while /configure and the pi TXT record give the pairing
+identifier (a UUID). iOS checks pair-verify against the identifier it
+stored for the Home and refuses the accessory: the Home tile stays at
+"controls unavailable", the home hub fails pair-verify after M2, and a
+speaker removed from the Home cannot be added again. Pair under the
+pairing identifier, as AirPlay 2 receivers that work with the Home do. The
+long-term key is seeded from it too, so pk changes once: the speaker must
+be added to the Home again.
+
+Upstream: SoundTap-specific
+
+--- a/shairport.c
++++ b/shairport.c
+@@ -1964,8 +1964,12 @@
+   uuid_unparse_lower(result, psi_uuid);
+   config.airplay_psi = psi_uuid;
+ 
++  // The pairing identifier, as /configure and the pi TXT record give it, is also the
++  // accessory identifier pair-setup and pair-verify sign: iOS checks the one it stored for
++  // the Home against it, and refuses an accessory that pairs under its MAC instead.
++  config.airplay_pi = generate_device_uuid(config.airplay_device_id);
+   debug(3, "size of pk is %zu.", sizeof(config.airplay_pk));
+-  pair_public_key_get(PAIR_SERVER_HOMEKIT, config.airplay_pk, config.airplay_device_id);
++  pair_public_key_get(PAIR_SERVER_HOMEKIT, config.airplay_pk, config.airplay_pi);
+   char buf[128];
+   char *ptr = buf;
+   size_t pk_index;
+@@ -2057,7 +2061,6 @@
+     *padding = 0;
+   debug(2, "airplay_fex is \"%s\"", config.airplay_fex);
+ 
+-  config.airplay_pi = generate_device_uuid(config.airplay_device_id);
+   config.airplay_pgid = generate_random_uuid();
+ #endif
+ 
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -1803,7 +1803,7 @@
+ 
+   if (!conn->ap2_pairing_context.verify_ctx) {
+     conn->ap2_pairing_context.verify_ctx =
+-        pair_verify_new(PAIR_SERVER_HOMEKIT, NULL, NULL, NULL, config.airplay_device_id);
++        pair_verify_new(PAIR_SERVER_HOMEKIT, NULL, NULL, NULL, config.airplay_pi);
+     if (!conn->ap2_pairing_context.verify_ctx) {
+       debug(1, "Error creating verify context");
+       resp->respcode = 500; // Internal Server Error
+@@ -1876,7 +1876,7 @@
+     conn->ap2_pairing_context.setup_ctx =
+         pair_setup_new(PAIR_SERVER_HOMEKIT, config.password,
+                        config.home_state_file != NULL ? pairing_add_cb : NULL, NULL,
+-                       config.airplay_device_id);
++                       config.airplay_pi);
+     if (!conn->ap2_pairing_context.setup_ctx) {
+       debug(1, "Error creating setup context");
+       resp->respcode = 500; // Internal Server Error
