@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -289,13 +290,37 @@ func TestHomeTileSameState(t *testing.T) {
 func TestAirPlayPairingID(t *testing.T) {
 	t.Parallel()
 
-	for id, want := range map[string]string{
+	for deviceID, want := range map[string]string{
 		"02AB5C7E4D19": "ce71e55e-e5a5-5dce-b2e0-443acef6a470",
 		"02ab5c7e4d19": "ce71e55e-e5a5-5dce-b2e0-443acef6a470",
 		"dev":          "",
 	} {
-		if got := airplayPairingID(id); got != want {
-			t.Errorf("airplayPairingID(%q) = %q, want %q", id, got, want)
+		if got := airplayPairingID(deviceID); got != want {
+			t.Errorf("airplayPairingID(%q) = %q, want %q", deviceID, got, want)
 		}
+	}
+}
+
+// A PLAYBACK_QUEUE_REQUEST, which iOS sends after next for the new item's cover, is answered
+// by a SET_STATE that carries the request's identifier.
+func TestHomeTileAnswersQueueRequest(t *testing.T) {
+	t.Parallel()
+
+	spk := &fakeTileSpeaker{
+		snap:    tileSnapshot(sourceTuneIn, false),
+		presets: []speaker.Preset{tilePreset(1, "s1"), tilePreset(2, "s2")},
+		played:  0, keys: nil, volume: 0,
+	}
+	playing := tileNowPlaying(sourceTuneIn, "Test Jazz", "")
+	playing.StationID = "s1"
+	bridge := tileBridge(spk, playing, nil)
+
+	bridge.handle(context.Background(), mrpRun("REQ-1", mediaremote.TypePlaybackQueueReq, 0, nil))
+
+	got := drainTile(t, bridge)
+	if !slices.ContainsFunc(got.msgs, func(m mediaremote.Message) bool {
+		return m.Type == mediaremote.TypeSetState && m.ID == "REQ-1"
+	}) {
+		t.Errorf("replies %+v, want SET_STATE REQ-1", got.msgs)
 	}
 }
