@@ -10,6 +10,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+## [app-v0.1.0-alpha.17] - 2026-12-06
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.17 carries; what it changes is listed under that release.
+
+## [os-v0.1.0-alpha.17] - 2026-12-06
+
 ### Added
 
 - `soundtap-recovery restore` and `install --boot-chain-only`: write partitions of a backup, or the release's boot chain, over ROM USB, with the board read again first, a typed confirmation and the bundle's generic RAM U-Boot. `restore` refuses a backup of another model or another unit.
