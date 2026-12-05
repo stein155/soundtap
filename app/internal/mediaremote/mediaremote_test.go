@@ -115,8 +115,10 @@ func TestItemFollowsStation(t *testing.T) {
 
 	dev := mediaremote.Device{ID: "pi", Name: "SoundTap", Model: "AirPlaySpeaker1,1", Build: "1"}
 	itemOf := func(station string, elapsed float64) []byte {
-		state := mediaremote.State{Playing: true, Title: station, Station: station, Elapsed: elapsed}
+		state := tileState(station)
+		state.Elapsed = elapsed
 		out := mediaremote.States("", dev, &state, 0)
+
 		at := bytes.Index(out, []byte("soundtap-"))
 		if at < 0 {
 			t.Fatal("no item identifier")
@@ -141,7 +143,8 @@ func TestArtworkUsesItemIdentifier(t *testing.T) {
 	t.Parallel()
 
 	dev := mediaremote.Device{ID: "pi", Name: "SoundTap", Model: "AirPlaySpeaker1,1", Build: "1"}
-	state := mediaremote.State{Title: "Radio 1", Station: "Radio 1", Art: []byte{0xff, 0xd8}, ArtMIME: "image/jpeg", ArtID: "a1"}
+	state := tileState("Radio 1")
+	state.Art, state.ArtMIME, state.ArtID = []byte{0xff, 0xd8}, "image/jpeg", "a1"
 	out := mediaremote.States("", dev, &state, 0)
 
 	at := bytes.Index(out, []byte("soundtap-"))
@@ -155,5 +158,13 @@ func TestArtworkUsesItemIdentifier(t *testing.T) {
 
 	if bytes.Equal(mediaremote.Ack("x"), mediaremote.Ack("x")) {
 		t.Error("two messages share a uniqueIdentifier")
+	}
+}
+
+// tileState is a playing radio station without art.
+func tileState(station string) mediaremote.State {
+	return mediaremote.State{
+		Playing: true, Title: station, Subtitle: "", Album: "", Station: station, Duration: 0, Elapsed: 0,
+		Art: nil, ArtMIME: "", ArtID: "", ArtWidth: 0, ArtHeight: 0, Volume: 0, CanSkip: true, CanSeek: false,
 	}
 }

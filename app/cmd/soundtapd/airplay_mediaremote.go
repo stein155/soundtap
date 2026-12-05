@@ -131,7 +131,7 @@ func (b *mrpBridge) Run(ctx context.Context) {
 
 	for ctx.Err() == nil {
 		changed := b.spk.Changed()
-		b.refresh(ctx, false)
+		b.refresh(ctx, false, "")
 
 		select {
 		case <-ctx.Done():
@@ -153,10 +153,12 @@ func relaySource(snap *speakerstate.StatusSnapshot) bool {
 }
 
 // refresh sends the relay flag when it changes and the state when it differs from what was
-// last sent, or always when iOS asked for it.
+// last sent, or always when iOS asked for it. reqID answers a GET_STATE or
+// PLAYBACK_QUEUE_REQUEST: iOS takes the cover after next or previous only from the SET_STATE
+// that carries its request's identifier, as airplay-esp32 answers.
 //
 //nolint:revive // flag-parameter: asked is whether iOS waits on this state
-func (b *mrpBridge) refresh(ctx context.Context, asked bool) {
+func (b *mrpBridge) refresh(ctx context.Context, asked bool, reqID string) {
 	snap := b.spk.StatusSnapshot()
 
 	relayOn := relaySource(&snap)
@@ -182,7 +184,7 @@ func (b *mrpBridge) refresh(ctx context.Context, asked bool) {
 	}
 
 	b.last, b.lastAt = &state, time.Now()
-	b.queue(mrpMessage, mediaremote.States("", b.device(ctx), &state, cfNow()))
+	b.queue(mrpMessage, mediaremote.States(reqID, b.device(ctx), &state, cfNow()))
 }
 
 //nolint:revive // flag-parameter: the flag is the wire byte
@@ -221,7 +223,8 @@ func (b *mrpBridge) device(ctx context.Context) mediaremote.Device {
 	}
 
 	return mediaremote.Device{
-		ID: cmpOr(airplayPairingID(info.DeviceID), info.DeviceID), Name: info.Name, Model: homeModel, Build: info.Software,
+		ID:   cmpOr(airplayPairingID(info.DeviceID), info.DeviceID),
+		Name: info.Name, Model: homeModel, Build: info.Software,
 	}
 }
 
@@ -230,6 +233,14 @@ func (b *mrpBridge) device(ctx context.Context) mediaremote.Device {
 const homeModel = "AirPlaySpeaker1,1"
 
 // shairportDeviceNamespace is shairport-sync's SHAIRPORT_SYNC_DEVICE_NAMESPACE (definitions.h).
+// RFC 4122 version and variant bits.
+const (
+	uuidKeepVersion = 0x0f
+	uuidVersion5    = 0x50
+	uuidKeepVariant = 0x3f
+	uuidVariant     = 0x80
+)
+
 var shairportDeviceNamespace = [16]byte{ //nolint:gochecknoglobals // a constant UUID
 	0x01, 0xd7, 0xc1, 0x37, 0x63, 0x16, 0x45, 0x5d, 0xa5, 0x2f, 0xdf, 0xb5, 0x29, 0xf2, 0x6a, 0xdf,
 }
@@ -244,16 +255,12 @@ func airplayPairingID(deviceID string) string {
 		return ""
 	}
 
-	mac := fmt.Sprintf("%012x", number)
-	pairs := make([]string, 0, airplayDeviceIDDigits/2)
+	mac := binary.BigEndian.AppendUint64(nil, number)[2:]
+	name := fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5])
 
-	for i := 0; i < len(mac); i += 2 {
-		pairs = append(pairs, mac[i:i+2])
-	}
-
-	sum := sha1.Sum(append(shairportDeviceNamespace[:], strings.Join(pairs, ":")...)) //nolint:gosec // RFC 4122 version 5
-	sum[6] = sum[6]&0x0f | 0x50
-	sum[8] = sum[8]&0x3f | 0x80
+	sum := sha1.Sum(append(shairportDeviceNamespace[:], name...)) //nolint:gosec // RFC 4122 version 5
+	sum[6] = sum[6]&uuidKeepVersion | uuidVersion5
+	sum[8] = sum[8]&uuidKeepVariant | uuidVariant
 
 	return fmt.Sprintf("%x-%x-%x-%x-%x", sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
 }
@@ -442,11 +449,11 @@ func (b *mrpBridge) handle(ctx context.Context, data []byte) {
 		switch msg.Type {
 		case mediaremote.TypeDeviceInfo:
 			b.queue(mrpMessage, mediaremote.DeviceInfo(msg.ID, b.device(ctx)))
-			b.refresh(ctx, true)
+			b.refresh(ctx, true, "")
 		case mediaremote.TypeGetState, mediaremote.TypePlaybackQueueReq:
-			b.refresh(ctx, true)
+			b.refresh(ctx, true, msg.ID)
 		case mediaremote.TypeClientUpdates:
-			b.refresh(ctx, true)
+			b.refresh(ctx, true, "")
 			b.queue(mrpMessage, mediaremote.Ack(msg.ID))
 		case mediaremote.TypeSendCommand:
 			b.runCommand(ctx, msg)
@@ -474,7 +481,7 @@ func (b *mrpBridge) runCommand(ctx context.Context, msg mediaremote.Message) {
 	}
 
 	b.queue(mrpMessage, mediaremote.CommandResult(msg.ID, err == nil))
-	b.refresh(ctx, true)
+	b.refresh(ctx, true, "")
 }
 
 // command runs a transport command the way the speaker's own keys do. Radio skips through

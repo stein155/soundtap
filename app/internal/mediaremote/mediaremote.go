@@ -425,13 +425,21 @@ func itemID(info *State) string {
 	return "soundtap-" + strconv.FormatUint(sum.Sum64(), 16)
 }
 
+// RFC 4122 version and variant bits.
+const (
+	uuidKeepVersion = 0x0f
+	uuidVersion4    = 0x40
+	uuidKeepVariant = 0x3f
+	uuidVariant     = 0x80
+)
+
 // newUUID is a random (version 4) UUID in upper case, as iOS writes them.
 func newUUID() string {
 	var b [16]byte
 
 	_, _ = rand.Read(b[:])
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
+	b[6] = b[6]&uuidKeepVersion | uuidVersion4
+	b[8] = b[8]&uuidKeepVariant | uuidVariant
 
 	return fmt.Sprintf("%X-%X-%X-%X-%X", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
