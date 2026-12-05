@@ -480,10 +480,11 @@ func (r *redactor) scrubBareIDs(text string) string {
 	})
 }
 
-// isID reports whether a bareID match is an id: not a UUID, not a UUID or a word without a digit. Seventeen-digit numeric candidates are
+// isID excludes UUIDs and words without digits. Seventeen-digit numeric candidates are
 // included as serial candidates; shorter numeric counters are kept.
 func isID(value string) bool {
-	return len(value) != 36 && (len(value) == 17 || strings.Trim(value, "0123456789") != "") && strings.ContainsAny(value, "0123456789")
+	return len(value) != 36 && (len(value) == 17 || strings.Trim(value, "0123456789") != "") &&
+		strings.ContainsAny(value, "0123456789")
 }
 
 // idPlaceholder is the placeholder of a MAC (twelve hex digits) or of a serial.
