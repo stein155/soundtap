@@ -596,7 +596,7 @@ func (b *mrpBridge) wake(ctx context.Context, cmd mediaremote.Command) error {
 	case mediaremote.Pause, mediaremote.Stop, mediaremote.Seek:
 		return nil
 	default:
-		return nil
+		return errNoCommand
 	}
 
 	if slot == 0 {
