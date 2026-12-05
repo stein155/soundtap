@@ -1,0 +1,25 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: advertise one identity
+
+Upstream advertises psi, a second UUID derived from the AirPlay 1 prefix,
+next to pi, the identifier /configure hands to Apple Home and that
+pair-setup and pair-verify now sign. After the add the iPhone never came
+back for the Home tile: no pair-verify, no relay SETUP, even with the
+relay flag set, and the tile showed "controls unavailable". The receiver
+the tile does work with advertises pi only. Set psi to pi so the speaker
+has one identity in TXT and in /info.
+
+Upstream: SoundTap-specific
+
+--- a/shairport.c
++++ b/shairport.c
+@@ -1968,6 +1968,9 @@
+   // accessory identifier pair-setup and pair-verify sign: iOS checks the one it stored for
+   // the Home against it, and refuses an accessory that pairs under its MAC instead.
+   config.airplay_pi = generate_device_uuid(config.airplay_device_id);
++  // One identity for Apple Home: psi (TXT and /info) equals pi, not a second derived UUID.
++  free(config.airplay_psi);
++  config.airplay_psi = strdup(config.airplay_pi);
+   debug(3, "size of pk is %zu.", sizeof(config.airplay_pk));
+   pair_public_key_get(PAIR_SERVER_HOMEKIT, config.airplay_pk, config.airplay_pi);
+   char buf[128];
