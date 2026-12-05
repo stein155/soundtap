@@ -435,13 +435,13 @@ const (
 
 // newUUID is a random (version 4) UUID in upper case, as iOS writes them.
 func newUUID() string {
-	var b [16]byte
+	var raw [16]byte
 
-	_, _ = rand.Read(b[:])
-	b[6] = b[6]&uuidKeepVersion | uuidVersion4
-	b[8] = b[8]&uuidKeepVariant | uuidVariant
+	_, _ = rand.Read(raw[:])
+	raw[6] = raw[6]&uuidKeepVersion | uuidVersion4
+	raw[8] = raw[8]&uuidKeepVariant | uuidVariant
 
-	return fmt.Sprintf("%X-%X-%X-%X-%X", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+	return fmt.Sprintf("%X-%X-%X-%X-%X", raw[0:4], raw[4:6], raw[6:8], raw[8:10], raw[10:16])
 }
 
 // CommandResult answers a SEND_COMMAND.
