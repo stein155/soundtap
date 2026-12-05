@@ -481,7 +481,7 @@ func (r *redactor) scrubBareIDs(text string) string {
 }
 
 // isID reports whether a bareID match is an id: not a UUID, not a UUID or a word without a digit. Seventeen-digit numeric candidates are
-// included because serials can have that shape; shorter numeric counters are kept.
+// included as serial candidates; shorter numeric counters are kept.
 func isID(value string) bool {
 	return len(value) != 36 && (len(value) == 17 || strings.Trim(value, "0123456789") != "") && strings.ContainsAny(value, "0123456789")
 }
