@@ -116,7 +116,9 @@ func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 			return
 		}
 
-		code, err := sendPeer(context.WithoutCancel(ctx), http.MethodPut, base, path, map[string]bool{memberKey: true}, nil)
+		code, err := sendPeer(
+			context.WithoutCancel(ctx), http.MethodPut, base, path, map[string]bool{memberKey: true}, nil,
+		)
 		if err == nil && code == http.StatusOK {
 			return
 		}
