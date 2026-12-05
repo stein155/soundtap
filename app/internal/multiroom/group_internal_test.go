@@ -229,3 +229,36 @@ func TestLostLeaderRemovesMembership(t *testing.T) {
 		t.Fatal("lost leader membership was not removed")
 	}
 }
+
+func TestLeaveToAGoneLeaderIsBounded(t *testing.T) {
+	t.Parallel()
+
+	var group Group
+
+	env := testEnv()
+	env.Path = t.TempDir() + "/follow"
+	env.PeerLeader = func(context.Context, string) string { return "" }
+	left := make(chan time.Duration, 1)
+	env.LeaveLeaderGroup = func(ctx context.Context, _ string) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			left <- -1
+
+			return
+		}
+
+		left <- time.Until(deadline)
+	}
+
+	_, err := group.Join(t.Context(), env, "leader", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	group.leaveLeader(&env, "leader")
+	group.WaitPeers()
+
+	if got := <-left; got <= 0 || got > leaveTimeout {
+		t.Fatalf("leave deadline in %v, want within %v", got, leaveTimeout)
+	}
+}

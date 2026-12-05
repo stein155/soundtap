@@ -582,8 +582,16 @@ func (g *Group) queueLeader(job func()) {
 	})
 }
 
+// leaveTimeout bounds a leave, so a leader that is gone does not hold up the follow queue.
+const leaveTimeout = 3 * time.Second
+
 func (g *Group) leaveLeader(env *Env, host string) {
 	if host != "" && env.LeaveLeaderGroup != nil {
-		g.queueLeader(func() { env.LeaveLeaderGroup(context.Background(), host) })
+		g.queueLeader(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), leaveTimeout)
+			defer cancel()
+
+			env.LeaveLeaderGroup(ctx, host)
+		})
 	}
 }
