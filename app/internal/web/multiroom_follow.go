@@ -22,6 +22,8 @@ import (
 // joinRetryDelay is the pause between tries to join the leader's group.
 const joinRetryDelay = time.Second / 2
 
+const memberKey = "member"
+
 // followHostOK is what may reach a command line and a tcp:// URL: an IPv4 address or a
 // host name, nothing that could be read as a second argument or a shell word. The wrapper
 // script filters the same set again, because a file on a writable partition is not a trust
@@ -80,7 +82,7 @@ func (s *Server) groupEnv() multiroom.Env {
 		Downstream: fetchDownstream, LeaderTrim: s.leaderTrim, WantAnchor: s.wantAnchor,
 		NowPlaying:      nil,
 		Nudge:           nil,
-		JoinLeaderGroup: nil,
+		JoinLeaderGroup: nil, LeaveLeaderGroup: nil,
 	}
 	if s.backend != nil {
 		env.NowPlaying = s.backend.NowPlaying
@@ -92,6 +94,7 @@ func (s *Server) groupEnv() multiroom.Env {
 
 	if s.snapclientID != "" {
 		env.JoinLeaderGroup = s.joinLeaderGroup
+		env.LeaveLeaderGroup = s.leaveLeaderGroup
 	}
 
 	return env
@@ -107,8 +110,15 @@ func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, downstreamPort)}).String()
 
 	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
+
 	for try := 1; ; try++ {
-		code, err := sendPeer(ctx, http.MethodPut, base, path, map[string]bool{"member": true}, nil)
+		if ctx.Err() != nil {
+			return
+		}
+
+		code, err := sendPeer(
+			context.WithoutCancel(ctx), http.MethodPut, base, path, map[string]bool{memberKey: true}, nil,
+		)
 		if err == nil && code == http.StatusOK {
 			return
 		}
@@ -124,6 +134,17 @@ func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 			return
 		case <-time.After(joinRetryDelay):
 		}
+	}
+}
+
+// leaveLeaderGroup removes this client after any earlier join request has finished.
+func (s *Server) leaveLeaderGroup(ctx context.Context, host string) {
+	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, downstreamPort)}).String()
+	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
+
+	code, err := sendPeer(ctx, http.MethodPut, base, path, map[string]bool{memberKey: false}, nil)
+	if err != nil || (code != http.StatusOK && code != http.StatusNotFound) {
+		s.log.Info("multiroom: leader group leave failed", "leader", host, "status", code, "err", err)
 	}
 }
 

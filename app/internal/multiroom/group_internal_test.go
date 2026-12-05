@@ -140,3 +140,92 @@ func TestNewFollowEndsTheLeaderGroupJoinBefore(t *testing.T) {
 
 	group.WaitPeers()
 }
+
+// A leave waits for an in-flight join before removing membership.
+func TestFastLeaveClearsLeaderMembership(t *testing.T) {
+	t.Parallel()
+
+	var group Group
+
+	env := testEnv()
+	env.Path = t.TempDir() + "/multiroom-server"
+	env.PeerLeader = func(context.Context, string) string { return "" }
+	started := make(chan struct{})
+	finish := make(chan struct{})
+	member := false
+	env.JoinLeaderGroup = func(context.Context, string) { close(started); <-finish; member = true }
+	env.LeaveLeaderGroup = func(context.Context, string) { member = false }
+
+	_, err := group.Join(t.Context(), env, "leader", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	<-started
+
+	_, err = group.Join(t.Context(), env, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	close(finish)
+	group.WaitPeers()
+
+	if member {
+		t.Fatal("leader still lists the follower")
+	}
+}
+
+func TestFollowSameLeaderDoesNotRemoveMembership(t *testing.T) {
+	t.Parallel()
+
+	var group Group
+
+	env := testEnv()
+	env.Path = t.TempDir() + "/follow"
+	env.PeerLeader = func(context.Context, string) string { return "" }
+	leaves := make(chan string, 2)
+	env.LeaveLeaderGroup = func(_ context.Context, host string) { leaves <- host }
+
+	for range 2 {
+		_, err := group.Join(t.Context(), env, "leader", "id")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	group.WaitPeers()
+
+	if len(leaves) != 0 {
+		t.Fatal("refollow removed leader membership")
+	}
+}
+
+func TestLostLeaderRemovesMembership(t *testing.T) {
+	t.Parallel()
+
+	var group Group
+
+	env := testEnv()
+	env.Path = t.TempDir() + "/follow"
+	env.PeerLeader = func(context.Context, string) string { return "" }
+	leaves := make(chan string, 1)
+	env.LeaveLeaderGroup = func(_ context.Context, host string) { leaves <- host }
+
+	_, err := group.Join(t.Context(), env, "leader", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	group.leaveLostLeader(t.Context(), &env, "leader", "id")
+	group.WaitPeers()
+
+	select {
+	case host := <-leaves:
+		if host != "leader" {
+			t.Fatalf("removed from %q, want leader", host)
+		}
+	default:
+		t.Fatal("lost leader membership was not removed")
+	}
+}
