@@ -593,6 +593,8 @@ func (b *mrpBridge) wake(ctx context.Context, cmd mediaremote.Command) error {
 		slot = stepPreset(playablePresets(presets), slot, 1)
 	case mediaremote.Previous:
 		slot = stepPreset(playablePresets(presets), slot, -1)
+	case mediaremote.Pause, mediaremote.Stop, mediaremote.Seek:
+		return nil
 	default:
 		return nil
 	}

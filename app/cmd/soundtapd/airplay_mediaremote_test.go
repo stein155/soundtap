@@ -402,6 +402,7 @@ func TestHomeTileStandbyStartsPreset(t *testing.T) {
 	drainTile(t, bridge)
 
 	spk.snap = tileSnapshot(sourceStandby, true)
+
 	bridge.handle(ctx, mrpRun("ID-2", mediaremote.TypeGetState, 0, nil))
 
 	if !bytes.Contains(drainTile(t, bridge).raw, []byte("Preset 4 · Radio 538")) {
@@ -416,6 +417,7 @@ func TestHomeTileStandbyStartsPreset(t *testing.T) {
 		{mediaremote.Next, 1},
 	} {
 		spk.snap = tileSnapshot(sourceStandby, true)
+
 		bridge.handle(ctx, mrpRun("ID-3", mediaremote.TypeSendCommand, 6, mrpCommand(step.cmd)))
 
 		if spk.played != step.want {
