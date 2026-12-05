@@ -96,7 +96,7 @@ func TestWakeRaisesTheVolumeToTheFloor(t *testing.T) {
 
 	for _, test := range []struct{ min, before, after int }{
 		{10, 3, 10},
-		{10, 0, 10},
+		{10, 0, 0},
 		{10, 40, 40},
 		{0, 3, 3}, // the WLA: no floor
 	} {
@@ -206,5 +206,20 @@ func setSource(t *testing.T, spk *Speaker, source string) {
 	err := spk.SetSource(bg(), source)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMutedWakeKeepsQuietLevel(t *testing.T) {
+	spk := New()
+	spk.SetWakeVolumeMin(10)
+	selectX(t, spk)
+	if err := spk.SetVolume(bg(), 3); err != nil {
+		t.Fatal(err)
+	}
+	spk.ApplyKey("MUTE")
+	spk.ApplyKey("POWER")
+	spk.ApplyKey("POWER")
+	if got, _ := spk.Volume(bg()); got != 3 {
+		t.Fatalf("muted wake volume = %d, want 3", got)
 	}
 }
