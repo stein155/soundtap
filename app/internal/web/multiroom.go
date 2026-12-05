@@ -116,7 +116,9 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	err = s.group.SetMember(r.Context(), s.groupEnv(), deviceID, *body.Member)
+	// A change the leader has received finishes even if the follower stops waiting: a half
+	// written group would keep a follower that left.
+	err = s.group.SetMember(context.WithoutCancel(r.Context()), s.groupEnv(), deviceID, *body.Member)
 	if err != nil {
 		s.failMultiroom(w, r, err)
 

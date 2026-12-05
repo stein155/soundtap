@@ -230,7 +230,8 @@ func TestLostLeaderRemovesMembership(t *testing.T) {
 	}
 }
 
-func TestLeaveToAGoneLeaderIsBounded(t *testing.T) {
+// Only the leave to a lost leader is cut short; a normal leave waits for a slow leader.
+func TestLeaveTimeoutOnlyForALostLeader(t *testing.T) {
 	t.Parallel()
 
 	var group Group
@@ -238,16 +239,23 @@ func TestLeaveToAGoneLeaderIsBounded(t *testing.T) {
 	env := testEnv()
 	env.Path = t.TempDir() + "/follow"
 	env.PeerLeader = func(context.Context, string) string { return "" }
-	left := make(chan time.Duration, 1)
+	deadlines := make(chan time.Duration, 2)
+	member := true
 	env.LeaveLeaderGroup = func(ctx context.Context, _ string) {
 		deadline, ok := ctx.Deadline()
 		if !ok {
-			left <- -1
+			deadlines <- 0
+
+			time.Sleep(50 * time.Millisecond) // a slow leader
+
+			if ctx.Err() == nil {
+				member = false
+			}
 
 			return
 		}
 
-		left <- time.Until(deadline)
+		deadlines <- time.Until(deadline)
 	}
 
 	_, err := group.Join(t.Context(), env, "leader", "id")
@@ -255,10 +263,31 @@ func TestLeaveToAGoneLeaderIsBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	group.leaveLeader(&env, "leader")
+	_, err = group.Join(t.Context(), env, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	group.WaitPeers()
 
-	if got := <-left; got <= 0 || got > leaveTimeout {
-		t.Fatalf("leave deadline in %v, want within %v", got, leaveTimeout)
+	if got := <-deadlines; got != 0 || member {
+		t.Fatalf("normal leave: deadline in %v, member %v; want no deadline and dropped", got, member)
+	}
+
+	_, err = group.Join(t.Context(), env, "leader", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	group.leaveLostLeader(t.Context(), &env, "leader", "id")
+	group.WaitPeers()
+
+	select {
+	case got := <-deadlines:
+		if got <= 0 || got > lostLeaveTimeout {
+			t.Fatalf("lost-leader leave deadline in %v, want within %v", got, lostLeaveTimeout)
+		}
+	default:
+		t.Fatal("lost-leader leave did not run")
 	}
 }

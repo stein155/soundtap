@@ -207,7 +207,7 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 
 	if prevHost != host {
 		//nolint:contextcheck // cleanup must outlive the request that initiated the leave
-		g.leaveLeader(&env, prevHost)
+		g.leaveLeader(&env, prevHost, 0)
 	}
 
 	// The source switch comes first, as on a local start: the old source stops and the
@@ -315,7 +315,7 @@ func (g *Group) LeaveFollow(env Env, host, deviceID string) {
 		return
 	}
 
-	g.leaveLeader(&env, host)
+	g.leaveLeader(&env, host, 0)
 
 	if env.RestartSnapclient != nil {
 		env.RestartSnapclient()
@@ -527,7 +527,7 @@ func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id string) 
 	}
 
 	//nolint:contextcheck // cleanup must outlive the watchdog request
-	g.leaveLeader(env, host)
+	g.leaveLeader(env, host, lostLeaveTimeout)
 
 	if env.RestartSnapclient != nil {
 		env.RestartSnapclient()
@@ -582,13 +582,19 @@ func (g *Group) queueLeader(job func()) {
 	})
 }
 
-// leaveTimeout bounds a leave, so a leader that is gone does not hold up the follow queue.
-const leaveTimeout = 3 * time.Second
+// lostLeaveTimeout bounds the leave to a leader that stopped answering, so it does not
+// hold up the follow queue for a full peer timeout. A leave to a leader that answers keeps
+// the peer timeout: the leader may need longer to update its group.
+const lostLeaveTimeout = 3 * time.Second
 
-func (g *Group) leaveLeader(env *Env, host string) {
+// leaveLeader queues the leave from host; a timeout above zero bounds it.
+func (g *Group) leaveLeader(env *Env, host string, timeout time.Duration) {
 	if host != "" && env.LeaveLeaderGroup != nil {
 		g.queueLeader(func() {
-			ctx, cancel := context.WithTimeout(context.Background(), leaveTimeout)
+			ctx, cancel := context.Background(), context.CancelFunc(func() {})
+			if timeout > 0 {
+				ctx, cancel = context.WithTimeout(ctx, timeout)
+			}
 			defer cancel()
 
 			env.LeaveLeaderGroup(ctx, host)
