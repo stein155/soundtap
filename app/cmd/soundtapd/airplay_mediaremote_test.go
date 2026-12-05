@@ -102,6 +102,8 @@ func drainTile(t *testing.T, bridge *mrpBridge) tileSent {
 
 	for {
 		select {
+		case <-bridge.flagChanged:
+			got.flags = append(got.flags, flagByte(bridge.relay.Load()))
 		case frame := <-bridge.out:
 			size := binary.BigEndian.Uint32(frame[1:mrpFrameHead])
 			if int(size) != len(frame)-mrpFrameHead {
@@ -109,11 +111,6 @@ func drainTile(t *testing.T, bridge *mrpBridge) tileSent {
 			}
 
 			payload := frame[mrpFrameHead:]
-			if frame[0] == mrpFlag {
-				got.flags = append(got.flags, payload...)
-
-				continue
-			}
 
 			msgs, err := mediaremote.Decode(payload)
 			if err != nil {

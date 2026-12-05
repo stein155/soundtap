@@ -48,7 +48,7 @@ const (
 	mrpRetry      = 2 * time.Second
 	mrpPoll       = 2 * time.Second // track and art changes do not fire Changed
 	mrpQueue      = 16
-	mrpArtMax     = 1 << 20
+	mrpArtMax     = 256 << 10 // well under shairport-sync's 1 MiB frame cap, with the rest of the state
 	mrpArtTimeout = 5 * time.Second
 	mrpDrift      = 3.0 // seconds the position may drift before the state is sent again
 	mrpFrameHead  = 5   // kind byte and big-endian length
@@ -89,8 +89,9 @@ type mrpBridge struct {
 	art  func(ctx context.Context, url string) []byte
 	log  *slog.Logger
 
-	relay atomic.Bool // the flag shairport should advertise
-	out   chan []byte // frames for mrpPipe
+	relay       atomic.Bool   // the flag shairport should advertise
+	flagChanged chan struct{} // wakes the pipe writer to send the flag
+	out         chan []byte   // frames for mrpPipe
 
 	idle atomic.Int64 // the preset slot the tile offers in standby: the last one played
 
@@ -119,7 +120,7 @@ func newBridge(
 ) *mrpBridge {
 	return &mrpBridge{
 		spk: spk, now: now, seek: seek, art: art, log: log,
-		relay: atomic.Bool{}, idle: atomic.Int64{}, out: make(chan []byte, mrpQueue),
+		relay: atomic.Bool{}, flagChanged: make(chan struct{}, 1), idle: atomic.Int64{}, out: make(chan []byte, mrpQueue),
 		mu: sync.Mutex{}, last: nil, lastAt: time.Time{}, artURL: "", artData: nil,
 	}
 }
@@ -166,20 +167,24 @@ func standingBy(snap *speakerstate.StatusSnapshot) bool {
 //
 //nolint:revive // flag-parameter: asked is whether iOS waits on this state
 func (b *mrpBridge) refresh(ctx context.Context, asked bool, reqID string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
 	snap := b.spk.StatusSnapshot()
 
 	relayOn := relaySource(&snap)
 	if b.relay.Swap(relayOn) != relayOn {
 		b.log.Info("home tile", "relay", relayOn)
-		b.queue(mrpFlag, []byte{flagByte(relayOn)})
+
+		select { // the pipe writer sends the flag's current value; one wake-up is enough
+		case b.flagChanged <- struct{}{}:
+		default:
+		}
 	}
 
 	if !relayOn {
 		return
 	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
 
 	state, err := b.state(ctx)
 	if err != nil {
@@ -498,7 +503,7 @@ func (b *mrpBridge) handle(ctx context.Context, data []byte) {
 	}
 
 	for _, msg := range msgs {
-		b.log.Info("home tile: from the iPhone", "type", msg.Type, "command", msg.Command.String())
+		b.log.Debug("home tile: from the iPhone", "type", msg.Type, "command", msg.Command.String())
 
 		switch msg.Type {
 		case mediaremote.TypeDeviceInfo:
@@ -672,7 +677,11 @@ func (b *mrpBridge) writePipe(ctx context.Context) {
 }
 
 func (b *mrpBridge) drain(ctx context.Context, pipe *os.File) {
-	_, err := pipe.Write([]byte{mrpFlag, 0, 0, 0, 1, flagByte(b.relay.Load())})
+	// The flag is written from b.relay, never queued: it cannot be dropped with a full queue
+	// or go out of order, and a reopened pipe gets it first.
+	flag := flagByte(b.relay.Load())
+
+	_, err := pipe.Write([]byte{mrpFlag, 0, 0, 0, 1, flag})
 	if err != nil {
 		return
 	}
@@ -683,6 +692,15 @@ func (b *mrpBridge) drain(ctx context.Context, pipe *os.File) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-b.flagChanged:
+			if now := flagByte(b.relay.Load()); now != flag {
+				flag = now
+
+				_, err := pipe.Write([]byte{mrpFlag, 0, 0, 0, 1, flag})
+				if err != nil {
+					return
+				}
+			}
 		case frame := <-b.out:
 			_, err := pipe.Write(frame)
 			if err != nil {
