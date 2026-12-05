@@ -13,7 +13,9 @@ package mediaremote
 import (
 	"encoding/binary"
 	"fmt"
+	"hash/fnv"
 	"math"
+	"strconv"
 )
 
 // ProtocolMessage types.
@@ -375,7 +377,7 @@ func setState(dev Device, info *State, now float64) msg {
 
 	var item msg
 
-	item.str(1, "soundtap-now-playing")
+	item.str(1, itemID(info))
 	item.sub(2, meta)
 
 	if len(info.Art) > 0 {
@@ -403,6 +405,17 @@ func setState(dev Device, info *State, now float64) msg {
 	body.double(11, now) // playbackStateTimestamp
 
 	return body
+}
+
+// itemID names the queue item after what it is, so a new station or track is a new item: iOS
+// may keep showing an item whose identifier stays the same, and airplay-esp32, whose tile
+// follows next and previous, names each preset's item apart.
+func itemID(info *State) string {
+	sum := fnv.New64a()
+	_, _ = fmt.Fprint(sum, info.Title, "\x00", info.Subtitle, "\x00", info.Album, "\x00", info.Station, "\x00",
+		info.Duration)
+
+	return "soundtap-" + strconv.FormatUint(sum.Sum64(), 16)
 }
 
 // CommandResult answers a SEND_COMMAND.

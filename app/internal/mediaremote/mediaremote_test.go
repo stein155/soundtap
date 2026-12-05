@@ -107,3 +107,29 @@ func TestRepliesRoundTrip(t *testing.T) {
 		t.Error("the state does not carry the subtitle")
 	}
 }
+
+// The queue item's identifier follows the item: with one fixed identifier the Home tile did
+// not follow next and previous to the new station.
+func TestItemFollowsStation(t *testing.T) {
+	t.Parallel()
+
+	dev := mediaremote.Device{ID: "pi", Name: "SoundTap", Model: "AirPlaySpeaker1,1", Build: "1"}
+	itemOf := func(station string, elapsed float64) []byte {
+		state := mediaremote.State{Playing: true, Title: station, Station: station, Elapsed: elapsed}
+		out := mediaremote.States("", dev, &state, 0)
+		at := bytes.Index(out, []byte("soundtap-"))
+		if at < 0 {
+			t.Fatal("no item identifier")
+		}
+
+		return out[at : at+len("soundtap-")+8]
+	}
+
+	if !bytes.Equal(itemOf("Radio 1", 1), itemOf("Radio 1", 40)) {
+		t.Error("the identifier changed with the position")
+	}
+
+	if bytes.Equal(itemOf("Radio 1", 1), itemOf("Radio 2", 1)) {
+		t.Error("the identifier stayed the same for another station")
+	}
+}
