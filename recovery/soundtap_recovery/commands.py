@@ -185,7 +185,8 @@ def backup(rig: session.Rig, out: Path) -> dict:
         model = identify(board)
         identity = {"board": board.rt_b, "sysboot": board.sysboot, "bad_blocks": list(board.bad_blocks)}
         if state.get("identity", identity) != identity or state.get("model", model) != model:
-            msg = f"session {number}: this is not the board of the earlier sessions (it reports {board.rt_b}, bad blocks or straps differ): one board per backup folder"
+            msg = (f"session {number}: the speaker that came up is not the one the earlier sessions of this folder read "
+                   f"(board code {board.rt_b}, or its bad blocks or straps differ). Connect the same speaker, or start a new backup folder")
             raise RecoveryError(msg)
         state.update(model=model, identity=identity)
         good, bad = harvest(text, group, work)

@@ -25,8 +25,8 @@
 
 The RAM U-Boot's bootcmd is fixed at build time, so the plan is too: every partition is cut into
 pieces of at most 16 MiB, and consecutive pieces are packed into sessions of at most 64 MiB.
-That is the size that ran on a Wireless Link: a 64 MiB session was done 141 s after the ROM
-(the loader's time zero), and the loader watches until 150 s after the SPL's gadget, 45 s in.
+That is the size that ran on a Wireless Link: a 64 MiB read session was done 141 s after the ROM
+(the loader's time zero), and the loader watches until 150 s after the SPL's gadget, which is up about 45 s after the ROM, so the watch ends at about 195 s.
 The SPL's 120 s watchdog ended none of the sessions that ran, so it is not what sizes them;
 `plan.seconds` models a session as 58 s of boot plus 1.4 s per MiB and a test keeps every
 session inside the watch. Two read sessions of a later run died 81 to 91 s in, in a second
@@ -70,7 +70,7 @@ The U-Boot sources the script at the front of the body only when the transfer is
 total the header gives, the lengths add up, the total is at most 16 MiB and the crc32 of the body
 is the one in the header. So one U-Boot serves every blob, where `SOUNDTAP_UBOOT_NAND_SCRIPT` makes
 a U-Boot per blob; the older build and `rom-usb-restore.py` without `--generic-uboot` keep
-working the old way. The script is the one `scripts/rom-usb-restore.py` plans: it checks every block it will
+working the old way (`rom-usb-restore.py --generic-uboot` refuses a model other than the Wireless Link; `soundtap-recovery` serves the generic U-Boot for all four models, its bundle holds one). The script is the one `scripts/rom-usb-restore.py` plans: it checks every block it will
 program for a bad-block marker, erases and writes block by block, reads each back, reads all of
 it once more, and ends in `RU-complete` and a reset. The U-Boot's `bootcmd` has no `&&` to use,
 so the checks nest, and `itest` reads a bare hex number as decimal, so each operand carries
@@ -78,9 +78,10 @@ its `0x`.
 
 Before anything is erased the tool reads the board again (`detect`): the model, the board code
 and the bad blocks are this speaker's. `rescue` and `restore` check the backup with `verify`,
-that its manifest is of the same model and board as the speaker. Every unit of a model has the same board code, so they also compares the manufacturing data the speaker reports (MAC, serial) with the same bytes in the backup, and refuses a backup of another unit. `--other-board` writes other partitions of such a backup on purpose; `NAND.Manufacturing-Data` of another unit is never written. The person types `write`, after the plan
+that its manifest is of the same model and board as the speaker. Every unit of a model has the same board code, so it also compares the manufacturing data the speaker reports (MAC, serial) with the same bytes in the backup, and refuses a backup of another unit. `--other-board` writes other partitions of such a backup on purpose; `NAND.Manufacturing-Data` of another unit is never written. The person types `write`, after the plan
 lists every range. A session counts only when the board says `RU-complete`; no marker is
 unconfirmed, never done, and the message says to run the same command again or to back the board up.
+`write.write_sessions` gives each session `TRIES` (4) attempts: a session erases and writes whole block ranges, so writing it once more is safe, and the sessions before it were confirmed and stay as written. A refused blob (`RU-blob-refused`) or another speaker (`RU-failed-board`) stops at once. The attempts stay inside one run: a second run starts at session 1 again, because nothing on the board says which sessions hold, and a later session may rewrite ranges the first run already wrote. The loader's input check and the power command wait 300 s and 120 s, so a loaded host does not end a run with a timeout.
 A session that would program a block the speaker reports bad is refused before the typed word.
 Each blob's script first checks that the RAM U-Boot read the board code of the speaker the run
 read at its start (`itest.s x${rt_b} == x<board>`) and otherwise stops at step `board` before

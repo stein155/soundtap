@@ -280,7 +280,7 @@ class Backup(Fixture):
             self.backup(self.board(lost=[plan.sessions()[1][0].name]))
         with self.assertRaises(bundle.RecoveryError) as caught:
             self.backup(self.board("st300"), out)
-        self.assertIn("not the board of the earlier sessions", str(caught.exception))
+        self.assertIn("not the one the earlier sessions of this folder read", str(caught.exception))
 
     def test_an_unknown_board_is_refused_before_anything_is_kept(self) -> None:
         """The first session already refuses an unknown board."""
