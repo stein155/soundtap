@@ -5,6 +5,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"os"
@@ -134,7 +136,7 @@ func runSubprocesses(ctx context.Context, name, deviceID string, names <-chan st
 
 		wg.Go(func() {
 			if enabled.Spotify() {
-				runLibrespot(childCtx, name, volume, log)
+				runLibrespot(childCtx, name, deviceID, volume, log)
 			}
 		})
 
@@ -176,7 +178,7 @@ func runShairport(ctx context.Context, conf, name string, log *slog.Logger) {
 
 // runLibrespot supervises librespot until ctx ends, once its state is its user's own and
 // the speaker has a route or after librespotRouteWait.
-func runLibrespot(ctx context.Context, name string, volume func() int, log *slog.Logger) {
+func runLibrespot(ctx context.Context, name, deviceID string, volume func() int, log *slog.Logger) {
 	_, err := exec.LookPath(librespotBin)
 	if err != nil {
 		log.Warn("not installed, skipping", "bin", librespotBin)
@@ -204,10 +206,31 @@ func runLibrespot(ctx context.Context, name string, volume func() int, log *slog
 	// The volume is read at every start, crash restarts included: librespot reports
 	// --initial-volume to Spotify clients, and the boot-time level went stale.
 	runAfterHostName(ctx, avahiHost, librespotHostWait, log, func(ctx context.Context) {
-		supervise.Run(ctx, log, receivers, sourceSpotify, daemon(librespotBin, "nice", func() []string {
-			return librespotCommand(name, volume())
-		}))
+		supervise.Run(ctx, log, receivers, sourceSpotify, librespotSpec(name, deviceID, volume))
 	})
+}
+
+// librespotSpec is librespot's supervised process, with its Spotify Connect device id.
+// The id goes in the environment, not a flag: a librespot from before the id came from
+// SoundTap ignores it, where an unknown flag would stop it from starting, and soundtapd
+// can be updated without the OS.
+func librespotSpec(name, deviceID string, volume func() int) supervise.Spec {
+	spec := daemon(librespotBin, "nice", func() []string { return librespotCommand(name, volume()) })
+	spec.Env = append(spec.Env, "SOUNDTAP_SPOTIFY_DEVICE_ID="+spotifyDeviceID(deviceID))
+
+	return spec
+}
+
+// spotifyDeviceID is the Spotify Connect device id for the speaker whose device id is
+// deviceID. librespot's own default is the SHA-1 of the name, so two speakers called
+// "Keuken" on one Spotify account, one at home and one at the parents', shared an id, and
+// the Spotify app hid one of them; a rename gave a speaker a new id too. This one follows
+// the box: the same across reboots, renames and reinstalls. Hashed, in librespot's shape
+// of 40 hex digits, so the MAC it comes from is not what Spotify's apps and servers see.
+func spotifyDeviceID(deviceID string) string {
+	sum := sha256.Sum256([]byte("soundtap spotify connect " + deviceID))
+
+	return hex.EncodeToString(sum[:20])
 }
 
 // librespotCommand is nice's command line for librespot: at mediaNice, below the Mixer and

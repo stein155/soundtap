@@ -1,0 +1,22 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Take the Connect device id from SoundTap
+
+librespot derives the device id from the name, so two speakers with one
+name on one account share an id, and a rename gives a speaker a new one.
+SOUNDTAP_SPOTIFY_DEVICE_ID, when set, is the id instead.
+
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1539,7 +1539,11 @@
+     };
+ 
+     let session_config = SessionConfig {
+-        device_id: device_id(&connect_config.name),
++        // SoundTap passes an id that follows the speaker rather than its name.
++        device_id: std::env::var("SOUNDTAP_SPOTIFY_DEVICE_ID")
++            .ok()
++            .filter(|id| !id.is_empty())
++            .unwrap_or_else(|| device_id(&connect_config.name)),
+         proxy: opt_str(PROXY).or_else(|| std::env::var("http_proxy").ok()).map(
+             |s| {
+                 match Url::parse(&s) {

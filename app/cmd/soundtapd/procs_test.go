@@ -70,6 +70,42 @@ func TestAirplayEnabled(t *testing.T) {
 	}
 }
 
+// librespotDeviceID is the Spotify Connect device id librespot runs with for a speaker
+// called name whose device id is deviceID.
+func librespotDeviceID(t *testing.T, name, deviceID string) string {
+	t.Helper()
+
+	for _, env := range librespotSpec(name, deviceID, func() int { return 10 }).Env {
+		if id, ok := strings.CutPrefix(env, "SOUNDTAP_SPOTIFY_DEVICE_ID="); ok {
+			return id
+		}
+	}
+
+	t.Fatal("librespot gets no SOUNDTAP_SPOTIFY_DEVICE_ID, so it takes the SHA-1 of the name")
+
+	return ""
+}
+
+// Two speakers named "Keuken" on one Spotify account, one at home and one at the
+// parents', shared librespot's name-derived device id, and the Spotify app hid one.
+// The id follows the box instead: different per speaker and the same across a rename.
+func TestLibrespotDeviceIDFollowsTheSpeaker(t *testing.T) {
+	t.Parallel()
+
+	home := librespotDeviceID(t, "Keuken", "TESTDEVICE01")
+	if parents := librespotDeviceID(t, "Keuken", "TESTDEVICE02"); parents == home {
+		t.Fatalf("two speakers named Keuken share Spotify device id %s", home)
+	}
+
+	if renamed := librespotDeviceID(t, "Keuken Ouders", "TESTDEVICE01"); renamed != home {
+		t.Fatalf("a rename changed the Spotify device id: %s, then %s", home, renamed)
+	}
+
+	if len(home) != 40 || strings.Trim(home, "0123456789abcdef") != "" {
+		t.Fatalf("Spotify device id %q is not librespot's 40 hex digits", home)
+	}
+}
+
 func TestLibrespotKeepsDefaultALSABuffering(t *testing.T) {
 	t.Parallel()
 

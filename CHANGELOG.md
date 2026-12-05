@@ -39,6 +39,13 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
   main, including failures: radio read-ahead does not bridge an 8 s network stall, and the
   support bundle still reveals the speaker's MAC address.
 
+### Fixed
+
+- Spotify: two speakers with the same name on one Spotify account, say a "Keuken" at home and
+  one at another house, no longer share a Spotify Connect identity, which hid one of them in
+  the Spotify app. Each speaker now keeps its own identity, also across a rename. Spotify
+  sees every speaker once as a new device after this update; the stored login stays.
+
 ## [app-v0.1.0-alpha.16] - 2026-12-04
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.16 carries; what it changes is listed under
