@@ -204,7 +204,8 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 
 		return prevHost, &JoinError{ErrChained, nil}
 	}
-	g.leaveLeader(env, prevHost)
+	//nolint:contextcheck // cleanup must outlive the request that initiated the leave
+	g.leaveLeader(&env, prevHost)
 
 	// The source switch comes first, as on a local start: the old source stops and the
 	// follower's hold closes before the leader's stream can reach the bus.
@@ -311,7 +312,7 @@ func (g *Group) LeaveFollow(env Env, host, deviceID string) {
 		return
 	}
 
-	g.leaveLeader(env, host)
+	g.leaveLeader(&env, host)
 
 	if env.RestartSnapclient != nil {
 		env.RestartSnapclient()
@@ -566,14 +567,16 @@ func (g *Group) queueLeader(job func()) {
 	safego.Go("multiroom.leaderMembership", func() {
 		defer g.peerJobs.Done()
 		defer close(done)
+
 		if previous != nil {
 			<-previous
 		}
+
 		job()
 	})
 }
 
-func (g *Group) leaveLeader(env Env, host string) {
+func (g *Group) leaveLeader(env *Env, host string) {
 	if host != "" && env.LeaveLeaderGroup != nil {
 		g.queueLeader(func() { env.LeaveLeaderGroup(context.Background(), host) })
 	}

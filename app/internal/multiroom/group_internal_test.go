@@ -146,6 +146,7 @@ func TestFastLeaveClearsLeaderMembership(t *testing.T) {
 	t.Parallel()
 
 	var group Group
+
 	env := testEnv()
 	env.Path = t.TempDir() + "/multiroom-server"
 	env.PeerLeader = func(context.Context, string) string { return "" }
@@ -154,17 +155,22 @@ func TestFastLeaveClearsLeaderMembership(t *testing.T) {
 	member := false
 	env.JoinLeaderGroup = func(context.Context, string) { close(started); <-finish; member = true }
 	env.LeaveLeaderGroup = func(context.Context, string) { member = false }
+
 	_, err := group.Join(t.Context(), env, "leader", "id")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	<-started
+
 	_, err = group.Join(t.Context(), env, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	close(finish)
 	group.WaitPeers()
+
 	if member {
 		t.Fatal("leader still lists the follower")
 	}

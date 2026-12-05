@@ -123,7 +123,7 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]bool{"member": *body.Member})
+	writeJSON(w, http.StatusOK, map[string]bool{memberKey: *body.Member})
 }
 
 // failMultiroom answers a failed multiroom.SetVolume or Group.SetMember.
