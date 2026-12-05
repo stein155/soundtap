@@ -195,6 +195,7 @@ func TestFollowSameLeaderDoesNotRemoveMembership(t *testing.T) {
 	}
 
 	group.WaitPeers()
+
 	if len(leaves) != 0 {
 		t.Fatal("refollow removed leader membership")
 	}

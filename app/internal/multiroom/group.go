@@ -204,6 +204,7 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 
 		return prevHost, &JoinError{ErrChained, nil}
 	}
+
 	if prevHost != host {
 		//nolint:contextcheck // cleanup must outlive the request that initiated the leave
 		g.leaveLeader(&env, prevHost)
@@ -525,6 +526,7 @@ func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id string) 
 		return
 	}
 
+	//nolint:contextcheck // cleanup must outlive the watchdog request
 	g.leaveLeader(env, host)
 
 	if env.RestartSnapclient != nil {
