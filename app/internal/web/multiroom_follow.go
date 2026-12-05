@@ -92,6 +92,7 @@ func (s *Server) groupEnv() multiroom.Env {
 
 	if s.snapclientID != "" {
 		env.JoinLeaderGroup = s.joinLeaderGroup
+		env.LeaveLeaderGroup = s.leaveLeaderGroup
 	}
 
 	return env
@@ -108,7 +109,11 @@ func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 
 	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
 	for try := 1; ; try++ {
-		code, err := sendPeer(ctx, http.MethodPut, base, path, map[string]bool{"member": true}, nil)
+		if ctx.Err() != nil {
+			return
+		}
+
+		code, err := sendPeer(context.WithoutCancel(ctx), http.MethodPut, base, path, map[string]bool{"member": true}, nil)
 		if err == nil && code == http.StatusOK {
 			return
 		}
@@ -124,6 +129,16 @@ func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 			return
 		case <-time.After(joinRetryDelay):
 		}
+	}
+}
+
+// leaveLeaderGroup removes this client after any earlier join request has finished.
+func (s *Server) leaveLeaderGroup(ctx context.Context, host string) {
+	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, downstreamPort)}).String()
+	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
+	code, err := sendPeer(ctx, http.MethodPut, base, path, map[string]bool{"member": false}, nil)
+	if err != nil || (code != http.StatusOK && code != http.StatusNotFound) {
+		s.log.Info("multiroom: leader group leave failed", "leader", host, "status", code, "err", err)
 	}
 }
 

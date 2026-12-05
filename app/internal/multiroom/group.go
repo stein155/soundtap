@@ -55,7 +55,8 @@ type Env struct {
 	// JoinLeaderGroup asks the leader at host to take this speaker's snapclient into its
 	// Snapcast group; nil without a snapclient.
 	// ctx ends when the follow it was started for changes.
-	JoinLeaderGroup func(ctx context.Context, host string)
+	JoinLeaderGroup  func(ctx context.Context, host string)
+	LeaveLeaderGroup func(ctx context.Context, host string)
 	// PeerTimeout bounds one call to a peer.
 	PeerTimeout time.Duration
 	// Snapcast is this speaker's snapserver, LocalID its own snapclient (members.go).
@@ -96,6 +97,7 @@ type Group struct {
 	peerJobs sync.WaitGroup
 	// joinCancel ends the JoinLeaderGroup call of the follow before this one; mu guards it.
 	joinCancel context.CancelFunc
+	joinDone   <-chan struct{}
 	// members makes SetMember's read-group/write-clients one step (members.go).
 	members sync.Mutex
 	// anchorWait replaces the package's anchorWait when set; a test shortens it.
@@ -202,6 +204,8 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 
 		return prevHost, &JoinError{ErrChained, nil}
 	}
+	g.leaveLeader(env, prevHost)
+
 	// The source switch comes first, as on a local start: the old source stops and the
 	// follower's hold closes before the leader's stream can reach the bus.
 	err = selectFollowSource(ctx, &env, host)
@@ -223,12 +227,7 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 
 		joinCtx, g.joinCancel = context.WithCancel(context.WithoutCancel(ctx))
 
-		g.peerJobs.Add(1)
-		safego.Go("multiroom.joinLeaderGroup", func() {
-			defer g.peerJobs.Done()
-
-			env.JoinLeaderGroup(joinCtx, host)
-		})
+		g.queueLeader(func() { env.JoinLeaderGroup(joinCtx, host) })
 	}
 
 	return prevHost, nil
@@ -311,6 +310,8 @@ func (g *Group) LeaveFollow(env Env, host, deviceID string) {
 
 		return
 	}
+
+	g.leaveLeader(env, host)
 
 	if env.RestartSnapclient != nil {
 		env.RestartSnapclient()
@@ -552,5 +553,28 @@ func (g *Group) endJoin() {
 	if g.joinCancel != nil {
 		g.joinCancel()
 		g.joinCancel = nil
+	}
+}
+
+// queueLeader orders membership changes across rapid follow and leave operations.
+// Caller holds g.mu.
+func (g *Group) queueLeader(job func()) {
+	previous := g.joinDone
+	done := make(chan struct{})
+	g.joinDone = done
+	g.peerJobs.Add(1)
+	safego.Go("multiroom.leaderMembership", func() {
+		defer g.peerJobs.Done()
+		defer close(done)
+		if previous != nil {
+			<-previous
+		}
+		job()
+	})
+}
+
+func (g *Group) leaveLeader(env Env, host string) {
+	if host != "" && env.LeaveLeaderGroup != nil {
+		g.queueLeader(func() { env.LeaveLeaderGroup(context.Background(), host) })
 	}
 }
