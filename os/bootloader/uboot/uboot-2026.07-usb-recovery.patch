@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,1903 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,1933 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -1300,6 +1300,28 @@ index 40f3f73ce..468db0c20 100644
 +		"country=${country_code} region=${region_code}",
 +};
 +
++/* Bose's NAND places its U-Boot reads itself (stockLayout in app/internal/flash/recipes.go,
++ * byte for byte). Without fs_manufacturing_address it never reads the manufacturing data and,
++ * on a board whose environment names no variant (WLA, ST300), forces variant=mfg. Each one an
++ * environment lacks goes in; a speaker's own value stays. */
++static const char *const rt_stock_layout[] = {
++	"fs_manufacturing_address=0xfe00000",
++	"fs_manufacturing_size=0x40000",
++	"fs_persistent_address=0xcc80000",
++	"fs_persistent_size=0x2600000",
++	"fs_swupdate_address=0xf280000",
++	"fs_swupdate_size=0xb80000",
++	"ubi_fs0_nand_address=0xc80000",
++	"ubi_fs0_nand_size=0x6000000",
++	"ubi_fs1_nand_address=0x6c80000",
++	"ubi_fs1_nand_size=0x6000000",
++	"mlo_nand_address=0",
++	"uboot_nand_address=0x80000",
++	"env_nand_address=0x260000",
++	"env_nand_size=0x20000",
++	"baudrate=115200",
++};
++
 +/* Sets each "key=value" in list. */
 +static void rt_env_set_all(const char *const *list, int count)
 +{
@@ -1318,15 +1340,23 @@ index 40f3f73ce..468db0c20 100644
 + * U-Boot reads none of them; Bose's U-Boot running our recipes needs kloadaddr for fixsig. */
 +static void rt_put_stock_defaults(void)
 +{
-+	int i;
++	static char line[64];
++	int i, n;
 +
 +	for (i = 0; i < ARRAY_SIZE(rt_stock_vars); i++)
 +		if (!env_get(rt_stock_vars[i]))
 +			break;
-+	if (i == ARRAY_SIZE(rt_stock_vars))
-+		return;
-+	printf("Update.stu: the environment holds none of Bose's own entries; Bose's go in\n");
-+	rt_env_set_all(rt_stock_defaults, ARRAY_SIZE(rt_stock_defaults));
++	if (i < ARRAY_SIZE(rt_stock_vars)) {
++		printf("Update.stu: the environment holds none of Bose's own entries; Bose's go in\n");
++		rt_env_set_all(rt_stock_defaults, ARRAY_SIZE(rt_stock_defaults));
++	}
++	for (i = 0; i < ARRAY_SIZE(rt_stock_layout); i++) {
++		n = strcspn(rt_stock_layout[i], "=");
++		memcpy(line, rt_stock_layout[i], n);
++		line[n] = 0;
++		if (!env_get(line))
++			env_set(line, rt_stock_layout[i] + n + 1);
++	}
 +}
 +
 +/* key's value without the fields a SoundTap install adds (isSoundTapMarker): soundtap.nandroot=1

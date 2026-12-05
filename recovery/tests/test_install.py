@@ -203,7 +203,7 @@ class Signature(Fixture):
         models = json.loads((ROOT / "os/models.json").read_text())["models"]
         self.assertEqual(stu.KERNEL_SUFFIX, {m: v["module_suffix"] for m, v in models.items()})
         patch = (ROOT / "os/bootloader/uboot/uboot-2026.07-usb-recovery.patch").read_text()
-        for array in ("rt_stock_defaults", "rt_stock_recipes"):
+        for array in ("rt_stock_defaults", "rt_stock_layout", "rt_stock_recipes"):
             body = re.search(rf"static const char \*const {array}\[\] = {{\n(.*?)\n\+}};", patch, re.DOTALL).group(1)
             entries = [re.sub(r'"\s*\n\+\s*"', "", e) for e in re.findall(r'"(?:[^"]|"\s*\n\+\s*")*"', body)]
             entries = [e[1:-1] for e in entries]

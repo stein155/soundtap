@@ -174,7 +174,7 @@ func EnvKeys() []string {
 		}
 	}
 
-	for _, entry := range slices.Concat(mainlineTemplates(), stockRecipes(), stockDefaults()) {
+	for _, entry := range slices.Concat(mainlineTemplates(), stockRecipes(), stockDefaults(), stockLayout()) {
 		key, _, _ := strings.Cut(entry, "=")
 		keys = append(keys, key)
 	}
@@ -210,6 +210,37 @@ func stockDefaults() []string {
 		"nand_root_fs_type=ubifs rootwait=1",
 		"nand_args=" + fmt.Sprintf(stockArgs, 8),  //nolint:mnd // NAND.File-System-Ping
 		"nand_args2=" + fmt.Sprintf(stockArgs, 9), //nolint:mnd // NAND.File-System-Pong
+	}
+}
+
+// stockLayout are the entries Bose's U-Boot reads itself rather than through its recipes,
+// with the values every stock environment we hold has (WLA, ST10, ST20, ST300: the same on
+// all four; rt_stock_layout in the USB stick's U-Boot patch). Its board setup reads the manufacturing data from
+// ${fs_manufacturing_address} and nothing without it; then, on a board whose environment
+// names no variant (the WLA and ST300 never do), the data's magic does not match and it sets
+// variant=mfg ("variant not available, mfg forced"), so the slot recipe loads
+// /boot/mfg_sm2.dtb, which stock does not have, and stock never comes up (the WLA after the
+// way back, 2026-12-05). Its factory reset erases ${fs_persistent_*} and ${fs_swupdate_*},
+// and its own USB update writes the partitions at the other addresses; without them it would
+// write at offset 0. The size of the manufacturing data goes with its address. Only a missing
+// one is put in (putStockDefaults): a speaker's own value stays.
+func stockLayout() []string {
+	return []string{
+		"fs_manufacturing_address=0xfe00000",
+		"fs_manufacturing_size=0x40000",
+		"fs_persistent_address=0xcc80000",
+		"fs_persistent_size=0x2600000",
+		"fs_swupdate_address=0xf280000",
+		"fs_swupdate_size=0xb80000",
+		"ubi_fs0_nand_address=0xc80000",
+		"ubi_fs0_nand_size=0x6000000",
+		"ubi_fs1_nand_address=0x6c80000",
+		"ubi_fs1_nand_size=0x6000000",
+		"mlo_nand_address=0",
+		"uboot_nand_address=0x80000",
+		"env_nand_address=0x260000",
+		"env_nand_size=0x20000",
+		"baudrate=115200",
 	}
 }
 
@@ -352,22 +383,34 @@ func LegacyFitOf(env *ubootenv.Env) LegacyFit {
 var ErrLegacyEnvTooBig = errors.New("the environment does not fit the 8 KiB Bose's U-Boot reads")
 
 // putStockDefaults gives an environment that lacks any of Bose's own entries all of them
-// (stockDefaults), and reports whether it did. Our U-Boot reads none of them.
+// (stockDefaults), and each of Bose's NAND places it lacks (stockLayout), and reports whether
+// it changed anything. Our U-Boot reads none of them but baudrate, which has Bose's value.
 func putStockDefaults(env *ubootenv.Env) bool {
-	if !slices.ContainsFunc(stockVars(), func(key string) bool {
+	changed := false
+
+	if slices.ContainsFunc(stockVars(), func(key string) bool {
 		_, ok := env.Get(key)
 
 		return !ok
 	}) {
-		return false
+		for _, entry := range stockDefaults() {
+			key, value, _ := strings.Cut(entry, "=")
+			env.Set(key, value)
+		}
+
+		changed = true
 	}
 
-	for _, entry := range stockDefaults() {
+	for _, entry := range stockLayout() {
 		key, value, _ := strings.Cut(entry, "=")
-		env.Set(key, value)
+		if _, ok := env.Get(key); !ok {
+			env.Set(key, value)
+
+			changed = true
+		}
 	}
 
-	return true
+	return changed
 }
 
 // InstallStockRecipes is the way back: slot recipes Bose's U-Boot boots in place of ours,

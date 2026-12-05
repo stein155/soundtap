@@ -953,3 +953,74 @@ func TestConfirmReadsAnEnvironmentWithAMultiLineValue(t *testing.T) {
 		t.Errorf("board_serial = %q, want it removed with the confirm", v)
 	}
 }
+
+// The way back of alpha.16 left a 14-entry environment: Bose's recipes and the entries they
+// read, but none of the NAND places Bose's U-Boot reads itself. Without
+// fs_manufacturing_address it never reads the manufacturing data and forces variant=mfg on a
+// board whose environment names no variant (the WLA, 2026-12-05). Such an environment gets
+// them on the next way back, with the values of every stock environment we hold.
+func TestInstallStockRecipesPutsBoseLayout(t *testing.T) {
+	t.Parallel()
+
+	stock := map[string]map[string]string{}
+
+	for _, model := range []string{"wla", "st10", "st20", "st300"} {
+		raw, err := os.ReadFile("../../../os/tests/boot/testdata/stock-env/" + model + ".env")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		stock[model] = map[string]string{}
+
+		for line := range strings.Lines(string(raw)) {
+			key, value, _ := strings.Cut(strings.TrimRight(line, "\n"), "=")
+			stock[model][key] = value
+		}
+	}
+
+	nand := newEnvNAND(t, func(*ubootenv.Env) {})
+	inst := nand.installer(ping, pong)
+
+	rebuilt, err := inst.rebuiltEnv("binky")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	putStockDefaults(rebuilt)
+
+	for _, entry := range stockLayout() {
+		key, _, _ := strings.Cut(entry, "=")
+		rebuilt.Delete(key)
+	}
+
+	err = ubootenvtest.Image(nand.nand, "/dev/mtd5", "/dev/mtd4", rebuilt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = inst.InstallStockRecipes(nand.read)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env := nand.env(t)
+
+	for _, entry := range stockLayout() {
+		key, value, _ := strings.Cut(entry, "=")
+
+		got, ok := env.Get(key)
+		if got != value {
+			t.Errorf("%s = %q, want %q", key, got, value)
+		}
+
+		if !ok {
+			t.Errorf("%s missing after the way back", key)
+		}
+
+		for model, entries := range stock {
+			if entries[key] != got {
+				t.Errorf("%s = %q, stock %s has %q", key, got, model, entries[key])
+			}
+		}
+	}
+}

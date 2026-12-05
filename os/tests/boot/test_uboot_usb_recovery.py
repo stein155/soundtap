@@ -1048,6 +1048,7 @@ class UsbRecoveryProbe(unittest.TestCase):
             patch_block(PATCH, "static const char *const rt_stock_recipes[] = {"),
             patch_block(PATCH, "static const char *const rt_stock_vars[] = {"),
             patch_block(PATCH, "static const char *const rt_stock_defaults[] = {"),
+            patch_block(PATCH, "static const char *const rt_stock_layout[] = {"),
             patch_function(PATCH, "static void rt_env_set_all(const char *const *list, int count)"),
             patch_function(PATCH, "static void rt_put_stock_defaults(void)"),
             patch_function(PATCH, "static void rt_strip_markers(const char *key)"),
@@ -1626,11 +1627,22 @@ class UsbRecoveryProbe(unittest.TestCase):
                 for e, m in re.findall(r'"([^"]*)"(?: \+ fmt\.Sprintf\(stockArgs, (\d)\))?', block)]
         got = c_strings(re.search(r"^\+static const char \*const rt_stock_defaults\[\] = \{(.*?)^\+\};", PATCH, re.MULTILINE | re.DOTALL).group(1))
         self.assertEqual(got, want)
+        # Bose's NAND places go in where missing: without fs_manufacturing_address Bose's U-Boot
+        # forces variant=mfg on a board whose environment names no variant (WLA, 2026-12-05).
+        layout = re.findall(r'"([^"]*)"', re.search(r"^func stockLayout\(\) \[\]string \{(.*?)^\}", recipes, re.MULTILINE | re.DOTALL).group(1))
+        got = c_strings(re.search(r"^\+static const char \*const rt_stock_layout\[\] = \{(.*?)^\+\};", PATCH, re.MULTILINE | re.DOTALL).group(1))
+        self.assertEqual(got, layout)
+        stock = dict(line.split("=", 1) for line in (STOCK_ENVS / "wla.env").read_text().splitlines())
+        for entry in layout:
+            self.assertEqual(entry, entry.split("=", 1)[0] + "=" + stock[entry.split("=", 1)[0]])
         for kw in ({"board": "st10"}, {"board": "wla", "installed": None}):
             with self.subTest(**kw):
                 r = self.bose(kw.pop("board"), bose_vars=False, **kw)
                 self.assertEqual(r["events"][-2:], [r["events"][-2].rsplit(":", 1)[0] + ":stock", "reset"])
                 for entry in want:
+                    key, value = entry.split("=", 1)
+                    self.assertEqual(r["env"][key], value, key)
+                for entry in layout:
                     key, value = entry.split("=", 1)
                     self.assertEqual(r["env"][key], value, key)
                 self.assertIn("nboot.e ${kloadaddr}", r["env"]["nand_boot"])
@@ -3106,6 +3118,7 @@ class UsbRecoveryEnvFit(unittest.TestCase):
             patch_block(PATCH, "static const char *const rt_stock_recipes[] = {"),
             patch_block(PATCH, "static const char *const rt_stock_vars[] = {"),
             patch_block(PATCH, "static const char *const rt_stock_defaults[] = {"),
+            patch_block(PATCH, "static const char *const rt_stock_layout[] = {"),
             patch_function(PATCH, "static void rt_env_set_all(const char *const *list, int count)"),
             patch_function(PATCH, "static void rt_put_stock_defaults(void)"),
             patch_function(PATCH, "static void rt_strip_markers(const char *key)"),
