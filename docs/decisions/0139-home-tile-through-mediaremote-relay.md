@@ -48,6 +48,8 @@ round; a Spotify preset does the same. In standby the tile offers the last prese
 paused: play starts it and next and previous start the one after or before it. Other sources
 use the speaker's transport keys; seek goes to Spotify or the DLNA
 renderer; volume goes to the master volume.
+Any AirPlay client that has paired, a transient one included, can post MediaRemote messages
+and so start a preset or set the volume: no more than streaming audio to the speaker allows.
 
 Alternatives that lost:
 

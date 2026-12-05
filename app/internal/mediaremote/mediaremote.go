@@ -85,7 +85,7 @@ func (c Command) String() string {
 		return "seek"
 	}
 
-	return fmt.Sprintf("command %dev", int(c))
+	return fmt.Sprintf("command %d", int(c))
 }
 
 // Message is one decoded message from iOS, with the fields SoundTap uses.
