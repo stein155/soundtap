@@ -221,8 +221,10 @@ func TestScrubNumericSerial(t *testing.T) {
 	t.Parallel()
 
 	red := newRedactorFrom(nil)
+
 	const ordinary = "counter: 123456789 seconds: 1700000000 millis: 1700000000000 " +
 		"version: 1.2.3 ip: 127.0.0.1 port: 8080 volume: 3"
+
 	got := red.scrub("serial: 12345678901234567 " + ordinary)
 
 	if strings.Contains(got, "12345678901234567") || !strings.Contains(got, ordinary) {
