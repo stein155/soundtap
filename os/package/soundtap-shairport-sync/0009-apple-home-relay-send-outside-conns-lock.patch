@@ -10,13 +10,29 @@ until TCP gave up.
 
 Now it takes a reference on each relay connection under conns_lock and
 sends outside it, with a send and a receive timeout of 2 s. A client
-that misses them loses the relay until it sets the stream up again. The
-connection's cleanup clears the relay mark and waits for the references
-to go before it destroys event_sender_mutex; the connection is only freed
-after that cleanup.
+that misses them loses the relay, and its event channel is closed: a
+timeout can leave half an encrypted frame there, and the client then
+sets the session up again. The connection's cleanup first clears the
+relay mark and waits for the references to go, before it closes the
+event channel and frees its cipher; the connection is only freed after
+that cleanup. Sending on the event port needs an open channel (fd > 0),
+not just a nonzero fd.
 
 Upstream: SoundTap-specific
 
+diff --git a/ap2_event_receiver.c b/ap2_event_receiver.c
+index 7c6dad0..e02e6ed 100644
+--- a/ap2_event_receiver.c
++++ b/ap2_event_receiver.c
+@@ -41,7 +41,7 @@ ssize_t ap2_event_port_send_message(rtsp_conn_info *conn, char *data, size_t dat
+   ssize_t result = -1; // assume a problem
+   pthread_mutex_lock(&conn->event_sender_mutex);
+   pthread_cleanup_push(mutex_unlock, &conn->event_sender_mutex);
+-  if (conn->event_channel_fd != 0) {
++  if (conn->event_channel_fd > 0) { // -1 once closed, and its cipher may be freed
+     result = write_encrypted(conn->event_channel_fd, &conn->ap2_pairing_context.event_cipher_bundle,
+                              data, data_length);
+     if ((result != -1) && ((size_t)result == data_length)) {
 diff --git a/player.h b/player.h
 index 44c2ecd..bc47a42 100644
 --- a/player.h
@@ -30,7 +46,7 @@ index 44c2ecd..bc47a42 100644
    int ap2_event_receiver_exited;
  
 diff --git a/rtsp.c b/rtsp.c
-index 21d7203..e778837 100644
+index 21d7203..5ea5a80 100644
 --- a/rtsp.c
 +++ b/rtsp.c
 @@ -3104,6 +3104,7 @@ void handle_setup_2(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp)
@@ -41,19 +57,23 @@ index 21d7203..e778837 100644
        plist_dict_set_item(coreResponseDict, "streamID", plist_new_uint(1));
        plist_dict_set_item(coreResponseDict, "type", plist_new_uint(130));
        if (seed_item != NULL)
-@@ -4220,6 +4221,11 @@ void rtsp_conversation_thread_cleanup_function(void *arg) {
-     if (rc)
-       debug(1, "Connection %d: error %d destroying flush_mutex.", conn->connection_number, rc);
- #ifdef CONFIG_AIRPLAY_2
+@@ -4103,6 +4104,15 @@ void rtsp_conversation_thread_cleanup_function(void *arg) {
+     debug(3, "Connection %d: %s rtsp_conversation_thread_func_cleanup_function called.",
+           conn->connection_number, get_category_string(conn->airplay_stream_category));
+ 
++#ifdef CONFIG_AIRPLAY_2
 +    // mrp_post_all may be sending on this connection: stop it picking the connection again
-+    // and wait for its sends, which its socket timeouts bound.
++    // and wait for its sends, which its socket timeouts bound, before anything they use (the
++    // event channel, its cipher, event_sender_mutex) goes away.
 +    __atomic_store_n(&conn->mrp_relay_stream, 0, __ATOMIC_SEQ_CST);
 +    while (__atomic_load_n(&conn->mrp_refs, __ATOMIC_SEQ_CST) != 0)
 +      usleep(10000);
-     rc = pthread_mutex_destroy(&conn->event_sender_mutex);
-     if (rc)
-       debug(1, "Connection %d: error %d destroying event_sender_mutex.", conn->connection_number,
-@@ -4469,6 +4475,7 @@ void rtsp_listen_loop_cleanup_handler(__attribute__((unused)) void *arg) {
++#endif
++
+     if (conn->player_thread) {
+       debug(4, "player stop in rtsp_conversation_thread_cleanup_function");
+       player_stop(conn); // this nulls the player_thread and cancels the threads...
+@@ -4469,6 +4479,7 @@ void rtsp_listen_loop_cleanup_handler(__attribute__((unused)) void *arg) {
  // The messages iOS sends on a relay stream (POST /command) reach the same process unchanged
  // through the metadata pipe ('ssnc' 'copl'). Without the FIFO nothing changes.
  #define MRP_PIPE "/tmp/shairport-sync-mrp"
@@ -61,7 +81,7 @@ index 21d7203..e778837 100644
  
  static int mrp_read_full(int fd, uint8_t *buf, size_t n) {
    while (n > 0) {
-@@ -4502,20 +4509,43 @@ static void mrp_post_all(const uint8_t *data, uint32_t len) {
+@@ -4502,20 +4513,50 @@ static void mrp_post_all(const uint8_t *data, uint32_t len) {
                       "Content-Type: application/x-apple-binary-plist\r\n\r\n",
                       bin_len);
      memcpy(msg + h, bin, bin_len);
@@ -105,8 +125,15 @@ index 21d7203..e778837 100644
 +      }
 +      pthread_mutex_unlock(&c->event_sender_mutex);
 +      if (ap2_event_port_send_message(c, msg, h + bin_len) < 0) {
++        // A timeout can leave half an encrypted frame on the event channel, so its cipher
++        // stream is out of step: close it, so that the client sets the session up again.
 +        __atomic_store_n(&c->mrp_relay_stream, 0, __ATOMIC_SEQ_CST);
-+        debug(1, "Connection %d: MediaRemote post failed; the relay is dropped.",
++        pthread_mutex_lock(&c->event_sender_mutex);
++        if (c->event_channel_fd > 0)
++          safe_socket_close(&c->event_channel_fd);
++        pthread_mutex_unlock(&c->event_sender_mutex);
++        debug(1, "Connection %d: MediaRemote post failed; the relay and its event channel are "
++                 "dropped.",
 +              c->connection_number);
 +      }
 +      __atomic_sub_fetch(&c->mrp_refs, 1, __ATOMIC_SEQ_CST);

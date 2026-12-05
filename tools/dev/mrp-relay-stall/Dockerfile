@@ -24,10 +24,12 @@ ARG SKIP=none
 WORKDIR /src/shairport-sync-5.6
 RUN for p in /src/patches/*.patch; do \
       case "$p" in *"/$SKIP"-*) echo "skip $p"; continue ;; esac; patch -p1 < "$p"; done && \
-    autoreconf -fi && ./configure --sysconfdir=/etc --with-airplay-2 --with-dummy --with-tinysvcmdns \
+    autoreconf -fi && CFLAGS="-g -O1 -fsanitize=address -fno-omit-frame-pointer" \
+      LDFLAGS=-fsanitize=address ./configure --sysconfdir=/etc --with-airplay-2 --with-dummy --with-tinysvcmdns \
       --with-metadata --with-metadata-pipe --with-soxr --with-ssl=openssl --without-convolution \
       --without-dbus-interface --without-libdaemon --without-mpris-interface --without-mqtt-client && \
     make -j4 && make install
 COPY shairport-sync.conf /etc/shairport-sync.conf
 COPY stall.py /stall.py
+ENV ASAN_OPTIONS=detect_leaks=0
 CMD ["sh", "-c", "nqptp & sleep 1; shairport-sync -c /etc/shairport-sync.conf -v > /tmp/sps.log 2>&1 & sleep 3; /venv/bin/python /stall.py; r=$?; grep -i 'mediaremote' /tmp/sps.log | tail -3; exit $r"]
