@@ -133,3 +133,27 @@ func TestItemFollowsStation(t *testing.T) {
 		t.Error("the identifier stayed the same for another station")
 	}
 }
+
+// The cover carries the item's identifier as its artworkIdentifier, and every message its own
+// uniqueIdentifier, as airplay-esp32 sends them: with a separate art identifier the Home tile
+// dropped the cover after next.
+func TestArtworkUsesItemIdentifier(t *testing.T) {
+	t.Parallel()
+
+	dev := mediaremote.Device{ID: "pi", Name: "SoundTap", Model: "AirPlaySpeaker1,1", Build: "1"}
+	state := mediaremote.State{Title: "Radio 1", Station: "Radio 1", Art: []byte{0xff, 0xd8}, ArtMIME: "image/jpeg", ArtID: "a1"}
+	out := mediaremote.States("", dev, &state, 0)
+
+	at := bytes.Index(out, []byte("soundtap-"))
+	if at < 0 {
+		t.Fatal("no item identifier")
+	}
+
+	if id := out[at : at+len("soundtap-")+8]; bytes.Count(out, id) != 2 {
+		t.Errorf("item identifier %s appears %d times, want item and artwork", id, bytes.Count(out, id))
+	}
+
+	if bytes.Equal(mediaremote.Ack("x"), mediaremote.Ack("x")) {
+		t.Error("two messages share a uniqueIdentifier")
+	}
+}

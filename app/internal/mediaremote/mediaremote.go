@@ -11,6 +11,7 @@
 package mediaremote
 
 import (
+	"crypto/rand"
 	"encoding/binary"
 	"fmt"
 	"hash/fnv"
@@ -234,6 +235,11 @@ func frame(out []byte, typ int, reqID string, ext int, body msg) []byte {
 		message.str(2, reqID)
 	}
 
+	// errorCode NoError and a uniqueIdentifier of its own on every message, as airplay-esp32
+	// sends them.
+	message.varint(4, 0)
+	message.str(85, newUUID())
+
 	if ext != 0 {
 		message.sub(ext, body)
 	}
@@ -372,7 +378,7 @@ func setState(dev Device, info *State, now float64) msg {
 	if len(info.Art) > 0 {
 		meta.flag(19) // artworkAvailable
 		meta.str(31, info.ArtMIME)
-		meta.str(80, info.ArtID)
+		meta.str(80, itemID(info)) // artworkIdentifier: the item's, as airplay-esp32 gives it
 	}
 
 	var item msg
@@ -407,15 +413,27 @@ func setState(dev Device, info *State, now float64) msg {
 	return body
 }
 
-// itemID names the queue item after what it is, so a new station or track is a new item: iOS
-// may keep showing an item whose identifier stays the same, and airplay-esp32, whose tile
-// follows next and previous, names each preset's item apart.
+// itemID names the queue item after what it is, so a new station, track or cover is a new item:
+// the Home tile did not follow next and previous while the identifier stayed the same, and
+// dropped the cover when the artwork identifier was not the item's. airplay-esp32 names each
+// preset's item apart and gives its artwork the item's identifier.
 func itemID(info *State) string {
 	sum := fnv.New64a()
 	_, _ = fmt.Fprint(sum, info.Title, "\x00", info.Subtitle, "\x00", info.Album, "\x00", info.Station, "\x00",
-		info.Duration)
+		info.Duration, "\x00", info.ArtID)
 
 	return "soundtap-" + strconv.FormatUint(sum.Sum64(), 16)
+}
+
+// newUUID is a random (version 4) UUID in upper case, as iOS writes them.
+func newUUID() string {
+	var b [16]byte
+
+	_, _ = rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+
+	return fmt.Sprintf("%X-%X-%X-%X-%X", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // CommandResult answers a SEND_COMMAND.
