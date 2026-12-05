@@ -1,5 +1,5 @@
 SoundTap frontend third-party licenses
-package-lock sha256: ffbed7376d7db576c889518cdbad9c5a8221fc460dc368fe564b03afdd032b50
+package-lock sha256: 2d3345723214b97baa20e1bd62ddf9d86b7817f8c449f512cbc45b9d6f801b30
 Generated from the integrity-checked npm archives.
 
 Packages: @adobe/css-tools 4.5.0
@@ -133,7 +133,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: @csstools/css-syntax-patches-for-csstree 1.1.15, @csstools/selector-resolve-nested 4.0.2, @csstools/selector-specificity 6.0.1
+Packages: @csstools/css-syntax-patches-for-csstree 1.1.17, @csstools/selector-resolve-nested 4.0.2, @csstools/selector-specificity 6.0.1
 
 MIT No Attribution (MIT-0)
 
@@ -1468,7 +1468,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-Packages: @testing-library/dom 10.4.1, @testing-library/jest-dom 7.0.1
+Packages: @testing-library/dom 10.4.1, @testing-library/jest-dom 8.0.0
 
 The MIT License (MIT)
 Copyright (c) 2017 Kent C. Dodds
@@ -1585,7 +1585,7 @@ MIT License
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
 
-Packages: @typescript-eslint/eslint-plugin 8.73.0, @typescript-eslint/parser 8.73.0, @typescript-eslint/scope-manager 8.73.0, @typescript-eslint/types 8.73.0, @typescript-eslint/typescript-estree 8.73.0, @typescript-eslint/utils 8.73.0, @typescript-eslint/visitor-keys 8.73.0, typescript-eslint 8.73.0
+Packages: @typescript-eslint/eslint-plugin 8.74.0, @typescript-eslint/parser 8.74.0, @typescript-eslint/scope-manager 8.74.0, @typescript-eslint/types 8.74.0, @typescript-eslint/typescript-estree 8.74.0, @typescript-eslint/utils 8.74.0, @typescript-eslint/visitor-keys 8.74.0, typescript-eslint 8.74.0
 
 MIT License
 
@@ -1609,7 +1609,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @typescript-eslint/project-service 8.73.0, @typescript-eslint/tsconfig-utils 8.73.0
+Packages: @typescript-eslint/project-service 8.74.0, @typescript-eslint/tsconfig-utils 8.74.0
 
 MIT License
 
@@ -1633,7 +1633,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @typescript-eslint/type-utils 8.73.0
+Packages: @typescript-eslint/type-utils 8.74.0
 
 MIT License
 
@@ -1681,7 +1681,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @vitest/mocker 5.1.0, @vitest/spy 5.1.0
+Packages: @vitest/mocker 5.1.2, @vitest/spy 5.1.2
 
 MIT License
 
@@ -3597,7 +3597,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: colord 2.10.0
+Packages: colord 2.14.1
 
 MIT License
 
@@ -3731,7 +3731,7 @@ products or services of Licensee, or any third party.
 agrees to be bound by the terms and conditions of this License
 Agreement.
 
-Packages: cross-spawn 7.0.6
+Packages: cross-spawn 7.1.2
 
 The MIT License (MIT)
 
@@ -3819,7 +3819,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Packages: css.escape 1.5.1, cssesc 3.0.0, emoji-regex 9.2.2, is-potential-custom-element-name 1.0.1, jsesc 3.1.0, punycode 2.3.1, string.prototype.includes 2.0.1, string.prototype.repeat 1.0.0
+Packages: css.escape 1.5.1, emoji-regex 9.2.2, is-potential-custom-element-name 1.0.1, jsesc 3.1.0, punycode 2.3.1, string.prototype.includes 2.0.1, string.prototype.repeat 1.0.0
 
 Copyright Mathias Bynens <https://mathiasbynens.be/>
 
@@ -5636,7 +5636,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @typescript-eslint/eslint-plugin/node_modules/ignore 7.0.16, ignore 5.3.2, stylelint/node_modules/ignore 7.0.14
+Packages: @typescript-eslint/eslint-plugin/node_modules/ignore 7.0.17, ignore 5.3.2, stylelint/node_modules/ignore 7.0.14
 
 Copyright (c) 2013 Kael Zhang <i@kael.me>, contributors
 http://kael.me/
@@ -6864,7 +6864,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Packages: minimatch 11.0.9
+Packages: minimatch 11.0.10
 
 # Blue Oak Model License
 
@@ -7274,7 +7274,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: postcss-selector-parser 7.1.7
+Packages: postcss-selector-parser 7.2.1
 
 Copyright (c) Ben Briggs <beneb.info@gmail.com> (http://beneb.info)
 
@@ -7595,7 +7595,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: stylelint 18.0.0
+Packages: stylelint 18.1.0
 
 The MIT License (MIT)
 
@@ -7689,7 +7689,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: tinybench 6.2.2
+Packages: tinybench 6.2.5
 
 MIT License
 
@@ -10240,7 +10240,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-Packages: vitest 5.1.0
+Packages: vitest 5.1.2
 
 # Vitest core license
 Vitest is released under the MIT license:
