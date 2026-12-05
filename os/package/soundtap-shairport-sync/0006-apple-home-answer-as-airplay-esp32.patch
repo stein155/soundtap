@@ -1,0 +1,139 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: answer as airplay-esp32 does
+
+With the Apple Home model on (home_vv2), the Home tile works against an
+airplay-esp32 receiver but not against shairport-sync, although pairing,
+encryption and /configure now match. Close the remaining differences in
+what a sender sees before it decides to open the tile session:
+
+- mDNS _airplay: no fex and no psi;
+- GET /info: no psi, featuresEx, senderAddress, volumeControlType,
+  playbackCapabilities, canRecordScreenStream, screenDemoMode or
+  txtAirPlay; add audioFormats, audioLatencies and firmwareBuildDate;
+- the remote-control SETUP reply carries timingPort 0 next to eventPort.
+
+The _raop record keeps its own cn/et/md: those describe the AirPlay 1
+audio path shairport-sync really has.
+
+Upstream: SoundTap-specific
+
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -1142,9 +1142,10 @@
+ 
+     // debug(1,"qualifier_response_data_length: %u.", qualifier_response_data_length);
+ 
+-    plist_dict_set_item(response_plist, "psi", plist_new_string(config.airplay_psi));
+-
+-    plist_dict_set_item(response_plist, "featuresEx", plist_new_string(config.airplay_fex));
++    if (!config.home_vv2) {
++      plist_dict_set_item(response_plist, "psi", plist_new_string(config.airplay_psi));
++      plist_dict_set_item(response_plist, "featuresEx", plist_new_string(config.airplay_fex));
++    }
+ 
+     plist_dict_set_item(response_plist, "features", plist_new_uint(config.airplay_features));
+     plist_dict_set_item(response_plist, "statusFlags", plist_new_uint(config.airplay_statusflags));
+@@ -1157,16 +1158,39 @@
+                           plist_new_string(config.home_manufacturer));
+     plist_dict_set_item(response_plist, "pk",
+                         plist_new_data((const char *)config.airplay_pk, sizeof(config.airplay_pk)));
+-    char senderAddress[256];
+-    snprintf(senderAddress, sizeof(senderAddress), "%s:%u", conn->client_ip_string,
+-             conn->client_rtsp_port);
+-    plist_dict_set_item(response_plist, "senderAddress", plist_new_string(senderAddress));
++    if (!config.home_vv2) {
++      char senderAddress[256];
++      snprintf(senderAddress, sizeof(senderAddress), "%s:%u", conn->client_ip_string,
++               conn->client_rtsp_port);
++      plist_dict_set_item(response_plist, "senderAddress", plist_new_string(senderAddress));
++      // Local volume handling must not affect the volume capability advertised to the sender.
++      plist_dict_set_item(response_plist, "volumeControlType",
++                          plist_new_uint(config.volumeControlType));
++    }
+     plist_dict_set_item(response_plist, "initialVolume", plist_new_real(suggested_volume(conn)));
+     plist_dict_set_item(response_plist, "vv", plist_new_uint(config.vv));
+-    // Local volume handling must not affect the volume capability advertised to the sender.
+-    plist_dict_set_item(response_plist, "volumeControlType",
+-                        plist_new_uint(config.volumeControlType));
+-    if (config.home_vv2) { // GET /info keys airplay-esp32 sends
++    if (config.home_vv2) { // GET /info as airplay-esp32 answers it, key for key
++      plist_dict_remove_item(response_plist, "playbackCapabilities");
++      plist_dict_remove_item(response_plist, "canRecordScreenStream");
++      plist_dict_remove_item(response_plist, "screenDemoMode");
++      plist_t formats = plist_new_array();
++      plist_t format = plist_new_dict();
++      plist_dict_set_item(format, "type", plist_new_uint(96));
++      plist_dict_set_item(format, "audioInputFormats", plist_new_uint(0x01000000));
++      plist_dict_set_item(format, "audioOutputFormats", plist_new_uint(0x01000000));
++      plist_array_append_item(formats, format);
++      plist_dict_set_item(response_plist, "audioFormats", formats);
++      plist_t latencies = plist_new_array();
++      for (unsigned int type = 96; type <= 103; type += 7) {
++        plist_t latency = plist_new_dict();
++        plist_dict_set_item(latency, "type", plist_new_uint(type));
++        plist_dict_set_item(latency, "audioType", plist_new_uint(100));
++        plist_dict_set_item(latency, "inputLatencyMicros", plist_new_uint(0));
++        plist_dict_set_item(latency, "outputLatencyMicros", plist_new_uint(0));
++        plist_array_append_item(latencies, latency);
++      }
++      plist_dict_set_item(response_plist, "audioLatencies", latencies);
++      plist_dict_set_item(response_plist, "firmwareBuildDate", plist_new_string(__DATE__));
+       plist_dict_set_item(response_plist, "deviceid", plist_new_string(config.airplay_device_id));
+       plist_dict_set_item(response_plist, "srcvers", plist_new_string(config.srcvers));
+       plist_dict_set_item(response_plist, "sourceVersion", plist_new_string(config.srcvers));
+@@ -1308,7 +1332,8 @@
+     void *txtData = NULL;
+     size_t txtDataLength = 0;
+     generateTxtDataValueInfo(conn, &txtData, &txtDataLength);
+-    plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
++    if (!config.home_vv2) // airplay-esp32 answers /info without txtAirPlay
++      plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
+     free(txtData);
+     plist_to_bin(response_plist, &resp->content, &resp->contentlength);
+     if (resp->contentlength == 0)
+@@ -1335,7 +1360,8 @@
+     void *txtData = NULL;
+     size_t txtDataLength = 0;
+     generateTxtDataValueInfo(conn, &txtData, &txtDataLength);
+-    plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
++    if (!config.home_vv2) // airplay-esp32 answers /info without txtAirPlay
++      plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
+     free(txtData);
+     plist_to_bin(response_plist, &resp->content, &resp->contentlength);
+     plist_free(response_plist);
+@@ -2711,7 +2737,8 @@
+                               plist_new_uint(conn->local_event_port));
+           debug(2, "SETUP on Connection %d: RemoteControl Only eventPort %u.",
+                 conn->connection_number, conn->local_event_port);
+-          // plist_dict_set_item(setupResponsePlist, "timingPort", plist_new_uint(0));
++          if (config.home_vv2) // as airplay-esp32: {eventPort, timingPort 0}
++            plist_dict_set_item(setupResponsePlist, "timingPort", plist_new_uint(0));
+           //  cancel_all_RTSP_threads(
+           //     remote_control_stream,
+           //     conn->connection_number); // kill all the other remote control listeners
+--- a/bonjour_strings.c
++++ b/bonjour_strings.c
+@@ -178,8 +178,9 @@
+     // secondary_txt_records[entry_number++] = "btaddr=00:00:00:00:00:00";
+     secondary_txt_records[entry_number++] =
+         bnprintf(deviceIdString, sizeof(deviceIdString), "deviceid=%s", config.airplay_device_id);
+-    secondary_txt_records[entry_number++] =
+-        bnprintf(fexString, sizeof(fexString), "fex=%s", config.airplay_fex);
++    if (!config.home_vv2) // the Apple Home receiver advertises no fex
++      secondary_txt_records[entry_number++] =
++          bnprintf(fexString, sizeof(fexString), "fex=%s", config.airplay_fex);
+     secondary_txt_records[entry_number++] =
+         bnprintf(featuresString, sizeof(featuresString), "features=0x%" PRIX64 ",0x%" PRIX64 "",
+                  features_lo, features_hi); // features_hi and features_lo already calculated.
+@@ -210,8 +211,9 @@
+     secondary_txt_records[entry_number++] = "protovers=1.1";
+     secondary_txt_records[entry_number++] =
+         bnprintf(piString, sizeof(piString), "pi=%s", config.airplay_pi);
+-    secondary_txt_records[entry_number++] =
+-        bnprintf(psiString, sizeof(psiString), "psi=%s", config.airplay_psi);
++    if (!config.home_vv2) // nor a psi
++      secondary_txt_records[entry_number++] =
++          bnprintf(psiString, sizeof(psiString), "psi=%s", config.airplay_psi);
+     secondary_txt_records[entry_number++] = pkString; // already calculated
+     secondary_txt_records[entry_number++] =
+         bnprintf(srcversString, sizeof(srcversString), "srcvers=%s", config.srcvers);
