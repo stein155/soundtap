@@ -120,8 +120,9 @@ func newBridge(
 ) *mrpBridge {
 	return &mrpBridge{
 		spk: spk, now: now, seek: seek, art: art, log: log,
-		relay: atomic.Bool{}, flagChanged: make(chan struct{}, 1), idle: atomic.Int64{}, out: make(chan []byte, mrpQueue),
-		mu: sync.Mutex{}, last: nil, lastAt: time.Time{}, artURL: "", artData: nil,
+		relay: atomic.Bool{}, flagChanged: make(chan struct{}, 1), idle: atomic.Int64{},
+		out: make(chan []byte, mrpQueue), mu: sync.Mutex{}, last: nil, lastAt: time.Time{},
+		artURL: "", artData: nil,
 	}
 }
 
@@ -196,7 +197,7 @@ func (b *mrpBridge) refresh(ctx context.Context, asked bool, reqID string) {
 	}
 
 	b.last, b.lastAt = &state, time.Now()
-	b.queue(mrpMessage, mediaremote.States(reqID, b.device(ctx), &state, cfNow()))
+	b.queue(mediaremote.States(reqID, b.device(ctx), &state, cfNow()))
 }
 
 //nolint:revive // flag-parameter: the flag is the wire byte
@@ -507,25 +508,25 @@ func (b *mrpBridge) handle(ctx context.Context, data []byte) {
 
 		switch msg.Type {
 		case mediaremote.TypeDeviceInfo:
-			b.queue(mrpMessage, mediaremote.DeviceInfo(msg.ID, b.device(ctx)))
+			b.queue(mediaremote.DeviceInfo(msg.ID, b.device(ctx)))
 			b.refresh(ctx, true, "")
 		case mediaremote.TypeGetState, mediaremote.TypePlaybackQueueReq:
 			b.refresh(ctx, true, msg.ID)
 		case mediaremote.TypeClientUpdates:
 			b.refresh(ctx, true, "")
-			b.queue(mrpMessage, mediaremote.Ack(msg.ID))
+			b.queue(mediaremote.Ack(msg.ID))
 		case mediaremote.TypeSendCommand:
 			b.runCommand(ctx, msg)
 		case mediaremote.TypeSetVolume:
 			_ = b.spk.SetVolume(ctx, int(math.Round(float64(msg.Volume)*percent)))
-			b.queue(mrpMessage, mediaremote.Ack(msg.ID))
+			b.queue(mediaremote.Ack(msg.ID))
 		case mediaremote.TypeGetVolume:
 			volume := float32(b.spk.StatusSnapshot().Output()) / percent
-			b.queue(mrpMessage, mediaremote.VolumeResult(msg.ID, volume))
+			b.queue(mediaremote.VolumeResult(msg.ID, volume))
 		case mediaremote.TypeSetConnectionState:
 		default:
 			if msg.ID != "" {
-				b.queue(mrpMessage, mediaremote.Ack(msg.ID))
+				b.queue(mediaremote.Ack(msg.ID))
 			}
 		}
 	}
@@ -539,7 +540,7 @@ func (b *mrpBridge) runCommand(ctx context.Context, msg mediaremote.Message) {
 		b.log.Info("home tile command", "command", msg.Command.String())
 	}
 
-	b.queue(mrpMessage, mediaremote.CommandResult(msg.ID, err == nil))
+	b.queue(mediaremote.CommandResult(msg.ID, err == nil))
 	b.refresh(ctx, true, "")
 }
 
@@ -645,9 +646,9 @@ func (b *mrpBridge) stepPresets(ctx context.Context, cmd mediaremote.Command) (i
 }
 
 // queue hands a frame to the pipe writer; it drops it when shairport-sync is not reading.
-func (b *mrpBridge) queue(kind byte, payload []byte) {
+func (b *mrpBridge) queue(payload []byte) {
 	frame := make([]byte, 0, mrpFrameHead+len(payload))
-	frame = append(frame, kind)
+	frame = append(frame, mrpMessage)
 	frame = binary.BigEndian.AppendUint32(frame, uint32(len(payload))) //nolint:gosec // bounded by the art cap
 	frame = append(frame, payload...)
 

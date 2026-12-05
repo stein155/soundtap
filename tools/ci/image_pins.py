@@ -30,6 +30,7 @@ LOCAL = {
     "soundtap-armhf-gcc": "built by os/installer/module/build.sh from its toolchain/Dockerfile",
     "soundtap-nandsim-guest": "committed by nandsim-install-test.sh from its pinned RUNNER_IMAGE",
     "soundtap-rootfs-run": "committed by rootfs-run-test.sh from its pinned RUNNER_IMAGE",
+    "soundtap-mrp-relay-stall": "built by tools/dev/mrp-relay-stall/check.sh from its Dockerfile",
 }
 # Image words that are not a variable: build.yml reads BUILDER_IMAGE out of the Makefile.
 SUBSTITUTIONS = {"$(sed -n 's/^BUILDER_IMAGE := //p' Makefile)": ("Makefile", "BUILDER_IMAGE")}
