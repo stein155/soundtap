@@ -283,3 +283,19 @@ func TestHomeTileSameState(t *testing.T) {
 		t.Error("a new title is the same state")
 	}
 }
+
+// The relay's DEVICE_INFO carries the pairing identifier shairport-sync derives from the
+// device ID: the value below is the pi the SoundTap PoC advertised for that device ID.
+func TestAirPlayPairingID(t *testing.T) {
+	t.Parallel()
+
+	for id, want := range map[string]string{
+		"02AB5C7E4D19": "ce71e55e-e5a5-5dce-b2e0-443acef6a470",
+		"02ab5c7e4d19": "ce71e55e-e5a5-5dce-b2e0-443acef6a470",
+		"dev":          "",
+	} {
+		if got := airplayPairingID(id); got != want {
+			t.Errorf("airplayPairingID(%q) = %q, want %q", id, got, want)
+		}
+	}
+}

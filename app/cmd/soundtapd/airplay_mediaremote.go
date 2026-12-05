@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha1" //nolint:gosec // RFC 4122 version 5 UUIDs are SHA-1 by definition
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -219,7 +220,42 @@ func (b *mrpBridge) device(ctx context.Context) mediaremote.Device {
 		return mediaremote.Device{ID: "soundtap", Name: "SoundTap", Model: "SoundTap", Build: ""}
 	}
 
-	return mediaremote.Device{ID: info.DeviceID, Name: info.Name, Model: info.Type, Build: info.Software}
+	return mediaremote.Device{
+		ID: cmpOr(airplayPairingID(info.DeviceID), info.DeviceID), Name: info.Name, Model: homeModel, Build: info.Software,
+	}
+}
+
+// homeModel is the model shairport-sync gives Apple Home (home_model in shairport-sync.conf).
+// DEVICE_INFO's modelID matches it, as airplay-esp32's does.
+const homeModel = "AirPlaySpeaker1,1"
+
+// shairportDeviceNamespace is shairport-sync's SHAIRPORT_SYNC_DEVICE_NAMESPACE (definitions.h).
+var shairportDeviceNamespace = [16]byte{ //nolint:gochecknoglobals // a constant UUID
+	0x01, 0xd7, 0xc1, 0x37, 0x63, 0x16, 0x45, 0x5d, 0xa5, 0x2f, 0xdf, 0xb5, 0x29, 0xf2, 0x6a, 0xdf,
+}
+
+// airplayPairingID is the pairing identifier (pi) shairport-sync derives from the device ID
+// that shairportConf pins: a name-based (version 5) UUID of the ID as "aa:bb:cc:dd:ee:ff".
+// iOS ties the relay's DEVICE_INFO to the AirPlay speaker by it; airplay-esp32 sends its pi
+// as uniqueIdentifier, deviceUID and outputDeviceUID. It is "" for an ID that is no MAC.
+func airplayPairingID(deviceID string) string {
+	number, err := strconv.ParseUint(deviceID, 16, airplayDeviceIDBits)
+	if err != nil || len(deviceID) != airplayDeviceIDDigits {
+		return ""
+	}
+
+	mac := fmt.Sprintf("%012x", number)
+	pairs := make([]string, 0, airplayDeviceIDDigits/2)
+
+	for i := 0; i < len(mac); i += 2 {
+		pairs = append(pairs, mac[i:i+2])
+	}
+
+	sum := sha1.Sum(append(shairportDeviceNamespace[:], strings.Join(pairs, ":")...)) //nolint:gosec // RFC 4122 version 5
+	sum[6] = sum[6]&0x0f | 0x50
+	sum[8] = sum[8]&0x3f | 0x80
+
+	return fmt.Sprintf("%x-%x-%x-%x-%x", sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
 }
 
 // state builds what the tile shows; b.mu held.
