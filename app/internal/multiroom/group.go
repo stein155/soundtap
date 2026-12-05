@@ -204,8 +204,10 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 
 		return prevHost, &JoinError{ErrChained, nil}
 	}
-	//nolint:contextcheck // cleanup must outlive the request that initiated the leave
-	g.leaveLeader(&env, prevHost)
+	if prevHost != host {
+		//nolint:contextcheck // cleanup must outlive the request that initiated the leave
+		g.leaveLeader(&env, prevHost)
+	}
 
 	// The source switch comes first, as on a local start: the old source stops and the
 	// follower's hold closes before the leader's stream can reach the bus.
@@ -522,6 +524,8 @@ func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id string) 
 
 		return
 	}
+
+	g.leaveLeader(env, host)
 
 	if env.RestartSnapclient != nil {
 		env.RestartSnapclient()
