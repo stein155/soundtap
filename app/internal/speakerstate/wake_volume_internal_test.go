@@ -215,6 +215,7 @@ func TestMutedWakeKeepsQuietLevel(t *testing.T) {
 	spk := New()
 	spk.SetWakeVolumeMin(10)
 	selectX(t, spk)
+
 	err := spk.SetVolume(bg(), 3)
 	if err != nil {
 		t.Fatal(err)
