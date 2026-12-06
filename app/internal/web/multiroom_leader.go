@@ -288,6 +288,7 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 
 		s.listenMu.Lock()
 		defer s.listenMu.Unlock()
+
 		if commit != "" {
 			until, found := s.listenReservations[commit]
 			if !found || time.Now().After(until) {
