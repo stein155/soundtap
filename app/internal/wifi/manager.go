@@ -555,13 +555,13 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 		return false, m.apOnly(ctx, err.Error())
 	}
 
-	sess, res, err := m.join(ctx, nets)
+	sess, res, err := m.joinOrRetry(ctx, nets)
 	if err != nil {
 		if ctx.Err() != nil {
 			return false, nil
 		}
-		// wpa_supplicant did not start or answer, a socket of the previous one still in the
-		// way say: there is a saved network, so the setup AP waits for the next try.
+		// wpa_supplicant did not start or answer twice (joinOrRetry): there is a saved network,
+		// so the setup AP waits for the next try.
 		m.log.Warn("wifi join could not start", "err", err)
 
 		return m.apUntilRetry(ctx, err.Error(), m.cfg.Timing.ShortPause), nil
@@ -579,6 +579,26 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 	default:
 		return m.joinFailed(ctx, sess, confPath, &res)
 	}
+}
+
+// joinOrRetry is join, with one more try from a clean slate when wpa_supplicant could not be
+// started or configured: a start that fails for a reason of the moment (the interface not up
+// yet, a previous wpa_supplicant still letting go of it) must not hand the radio to the setup
+// AP for Timing.ShortPause while the saved network is in range.
+func (m *Manager) joinOrRetry(ctx context.Context, nets []network) (*session, joinResult, error) {
+	sess, res, err := m.join(ctx, nets)
+	if err == nil || ctx.Err() != nil {
+		return sess, res, err
+	}
+
+	m.log.Warn("wifi join could not start; trying once more", "err", err)
+	m.cleanup(ctx)
+
+	if !sleep(ctx, m.cfg.Timing.Settle) {
+		return nil, res, err
+	}
+
+	return m.join(ctx, nets)
 }
 
 // joinFailed decides what follows a join that gave no address: keep trying without an AP,
@@ -940,20 +960,40 @@ func (m *Manager) alive(pidfile string) bool {
 	return pid > 0 && m.cfg.Sys.Signal(pid, 0) == nil
 }
 
-// stopPidfile stops the daemon a pid file names and waits a moment for it to go, so the
-// next one does not find its socket or interface still taken.
+// stopPidfile stops the daemon a pid file names and waits for it to go, so the next one does
+// not find its socket or interface still taken. One still there after Timing.Gone is killed:
+// on the ST20 a wpa_supplicant waits on the BCO for its disconnect, and one that outlived the
+// wait kept its control socket, so the next one exited 255 and the setup AP took the radio
+// with the saved network in range (2026-12-05).
 func (m *Manager) stopPidfile(path string) {
 	pid := readPid(path)
 	remove(path)
 
-	if pid == 0 || m.cfg.Sys.Signal(pid, syscall.SIGTERM) != nil {
+	if pid == 0 || m.cfg.Sys.Signal(pid, syscall.SIGTERM) != nil || m.gone(pid) {
 		return
 	}
 
+	m.log.Warn("daemon still running after SIGTERM; killing it", "pidfile", filepath.Base(path), "pid", pid)
+
+	_ = m.cfg.Sys.Signal(pid, syscall.SIGKILL)
+
+	if !m.gone(pid) {
+		m.log.Warn("daemon still running after SIGKILL", "pidfile", filepath.Base(path), "pid", pid)
+	}
+}
+
+// gone waits up to Timing.Gone for pid to end and reports whether it did.
+func (m *Manager) gone(pid int) bool {
 	deadline := time.Now().Add(m.cfg.Timing.Gone)
-	for m.cfg.Sys.Signal(pid, 0) == nil && time.Now().Before(deadline) {
+	for m.cfg.Sys.Signal(pid, 0) == nil {
+		if !time.Now().Before(deadline) {
+			return false
+		}
+
 		time.Sleep(pidPoll)
 	}
+
+	return true
 }
 
 func exists(p string) bool {

@@ -14,6 +14,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 - SoundTouch 300: the soundbar no longer gives the speaker module up (lamps blinking orange, the remote and the TV volume no longer reaching SoundTap) when SoundTap is busy: the soundbar's health checks are answered at once, apart from everything else, and also while SoundTap restarts. A SoundTap that hangs is restarted within about half a minute, before the soundbar's one-minute limit.
 - SoundTouch 300: a soundbar that gave the module up anyway comes back without being unplugged: after two minutes of silence SoundTap restarts the whole bar once, which also restarts the module and may switch the TV on. It does so at most once an hour, and not again while the last restart did not bring the soundbar back: then the soundbar waits for its owner to unplug it and plug it back in.
+- Wi-Fi: a speaker that lost its network and starts its Wi-Fi over joins its saved network again instead of opening the setup network for a minute while that network is in range. On the SoundTouch 20 the previous Wi-Fi client could still be shutting down when the new one started, and the new one then failed; one that does not stop within 3 seconds is now ended, and a start that fails once is tried again before the setup network opens.
 
 ## [app-v0.1.0-alpha.18] - 2026-12-06
 
