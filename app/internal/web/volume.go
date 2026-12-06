@@ -140,7 +140,7 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
 	defer cancel()
 
-	if body.Source == "SPOTIFY" && s.spotify != nil {
+	if body.Source == sourceSpotify && s.spotify != nil {
 		s.spotify.NoteVolume(volume)
 	}
 
@@ -156,7 +156,14 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 		before, syncing = s.group.LeaderLevel(v), levelErr == nil
 	}
 
-	err = s.backend.SetVolume(ctx, volume)
+	// Spotify's slider was shown the level heard, 0 while muted, so its raise is measured
+	// from that and unmutes.
+	if l, ok := s.backend.(MuteLifter); ok && body.Source == sourceSpotify {
+		err = l.SetHeardVolume(ctx, volume)
+	} else {
+		err = s.backend.SetVolume(ctx, volume)
+	}
+
 	if err == nil && syncing {
 		s.group.NoteAsked(asked)
 

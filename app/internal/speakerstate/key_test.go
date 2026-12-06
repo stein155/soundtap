@@ -35,10 +35,10 @@ func TestVolumeKeysOnAMutedSpeaker(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
-		key   string
-		muted bool
-		level int
-	}{{"VOLUME_UP", false, 40}, {"VOLUME_DOWN", true, 39}} {
+		key         string
+		muted       bool
+		level, next int
+	}{{"VOLUME_UP", false, 40, 41}, {"VOLUME_DOWN", true, 39, 38}} {
 		spk := speakerstate.New()
 
 		err := spk.SetVolume(context.Background(), 40)
@@ -51,6 +51,35 @@ func TestVolumeKeysOnAMutedSpeaker(t *testing.T) {
 
 		if st := spk.StatusSnapshot(); st.Muted != test.muted || st.Volume != test.level {
 			t.Fatalf("%s while muted: %+v, want muted %v at %d", test.key, st, test.muted, test.level)
+		}
+
+		spk.ApplyKey(test.key) // the next press steps
+
+		if st := spk.StatusSnapshot(); st.Volume != test.next || st.Muted != test.muted {
+			t.Fatalf("%s second press: %+v, want muted %v at %d", test.key, st, test.muted, test.next)
+		}
+	}
+}
+
+// A controller shown the level heard, 0 while muted, raises from 0: any level above it
+// unmutes, also one below the level stored for the unmute; 0 stays muted.
+func TestSetHeardVolumeRaisesFromTheLevelHeard(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		level int
+		muted bool
+	}{{10, false}, {0, true}, {45, false}} {
+		spk := speakerstate.New() // level 30
+		spk.ApplyKey("MUTE")
+
+		err := spk.SetHeardVolume(context.Background(), test.level)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if st := spk.StatusSnapshot(); st.Muted != test.muted || st.Volume != test.level {
+			t.Fatalf("SetHeardVolume(%d) from 30 muted: %+v, want muted %v", test.level, st, test.muted)
 		}
 	}
 }

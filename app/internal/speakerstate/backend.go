@@ -132,6 +132,18 @@ func (s *Speaker) Volume(ctx context.Context) (int, error) {
 // Control Center and the phone's hardware keys all drive it. A browser showing
 // the speaker must follow that, not sit on a stale number until its next poll.
 func (s *Speaker) SetVolume(ctx context.Context, level int) error {
+	return s.setVolume(ctx, level, false)
+}
+
+// SetHeardVolume is SetVolume for a controller that was shown the level heard, 0 while
+// muted (the Home tile, Spotify): to it any level above 0 on a muted speaker is a raise,
+// so it unmutes, even below the level stored for the unmute.
+func (s *Speaker) SetHeardVolume(ctx context.Context, level int) error {
+	return s.setVolume(ctx, level, true)
+}
+
+//nolint:revive // flag-parameter: heard picks the level a raise is measured from
+func (s *Speaker) setVolume(ctx context.Context, level int, heard bool) error {
 	err := live(ctx)
 	if err != nil {
 		return err
@@ -140,8 +152,13 @@ func (s *Speaker) SetVolume(ctx context.Context, level int) error {
 	level = clamp(level, 0, maxVolume)
 
 	s.lock()
-	before := s.outputLocked()
-	unmute := s.muted && level > s.volume // turning it up is asking to hear it
+	before, from := s.outputLocked(), s.volume
+
+	if heard {
+		from = before
+	}
+
+	unmute := s.muted && level > from // turning it up is asking to hear it
 	changed := level != s.volume || unmute
 	s.volume, s.muted = level, s.muted && !unmute
 	notify := s.onPlayChange

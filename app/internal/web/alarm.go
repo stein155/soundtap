@@ -264,12 +264,13 @@ func (s *Server) alarmVolume(ctx context.Context) {
 		return
 	}
 	// Volume() keeps reporting the level a muted speaker returns to. Only a raise lifts
-	// the mute, so a muted speaker at or above the floor is unmuted with the MUTE key.
+	// the mute, so the mute is ended outright: not with the MUTE key, a toggle that would
+	// mute again a speaker someone unmuted in between.
 	target := max(volume, alarmMinVolume)
 
 	err = s.backend.SetVolume(ctx, target)
-	if err == nil && muted(s.backend) {
-		err = s.backend.Key(ctx, "MUTE")
+	if l, ok := s.backend.(MuteLifter); ok && err == nil {
+		l.Unmute()
 	}
 
 	if err != nil {

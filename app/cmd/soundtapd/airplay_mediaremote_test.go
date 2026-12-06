@@ -47,7 +47,7 @@ func (f *fakeTileSpeaker) Key(_ context.Context, key string) error {
 	return nil
 }
 
-func (f *fakeTileSpeaker) SetVolume(_ context.Context, level int) error {
+func (f *fakeTileSpeaker) SetHeardVolume(_ context.Context, level int) error {
 	f.volume = level
 
 	return nil

@@ -12,7 +12,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Changed
 
-- Mute: a muted speaker now stays muted when its volume is set to the same or a lower level, from the app, the API, the remote's volume down button, AirPlay or a controller; only turning the volume up lifts the mute, as on Bose's own firmware. The level set while muted is the one the speaker comes back at. The volume up button still unmutes at the level the speaker had, and the alarm still unmutes the speaker.
+- Mute: a muted speaker now stays muted when its volume is set to the same or a lower level, from the app, the API, the remote's volume down button, AirPlay or a controller; only turning the volume up lifts the mute, as on Bose's own firmware. The level set while muted is the one the speaker comes back at. The volume up button still unmutes at the level the speaker had, and the alarm still unmutes the speaker. Spotify and the Home app's tile show 0 while the speaker is muted, so any level they set above 0 unmutes it; so does a volume change made on the host product of a Wireless Link adapter.
 
 ### Fixed
 

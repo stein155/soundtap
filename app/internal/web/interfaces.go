@@ -76,6 +76,13 @@ type MuteReporter interface {
 	Muted() bool
 }
 
+// MuteLifter is a Backend that can end a mute outright, and set a level measured from the
+// level heard (0 while muted) for a controller that was shown that, such as Spotify.
+type MuteLifter interface {
+	Unmute()
+	SetHeardVolume(ctx context.Context, level int) error
+}
+
 // muted is whether the backend is muted; one without the flag never is.
 func muted(b Backend) bool {
 	m, ok := b.(MuteReporter)

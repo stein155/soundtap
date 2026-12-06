@@ -76,7 +76,7 @@ type mrpSpeaker interface {
 	Presets(ctx context.Context) ([]speaker.Preset, error)
 	PlayPreset(ctx context.Context, slot int) error
 	Key(ctx context.Context, key string) error
-	SetVolume(ctx context.Context, level int) error
+	SetHeardVolume(ctx context.Context, level int) error // the tile was shown Output()
 	Position() (source string, posMs, durMs int)
 }
 
@@ -518,7 +518,7 @@ func (b *mrpBridge) handle(ctx context.Context, data []byte) {
 		case mediaremote.TypeSendCommand:
 			b.runCommand(ctx, msg)
 		case mediaremote.TypeSetVolume:
-			_ = b.spk.SetVolume(ctx, int(math.Round(float64(msg.Volume)*percent)))
+			_ = b.spk.SetHeardVolume(ctx, int(math.Round(float64(msg.Volume)*percent)))
 			b.queue(mediaremote.Ack(msg.ID))
 		case mediaremote.TypeGetVolume:
 			volume := float32(b.spk.StatusSnapshot().Output()) / percent

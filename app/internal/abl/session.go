@@ -104,6 +104,7 @@ type Speaker interface {
 	// Playing reports whether SoundTap plays something the host should hear.
 	Playing() bool
 	Volume() int
+	// SetVolume takes the host's level, which the host reported unmuted: SoundTap's mute ends.
 	SetVolume(level int)
 	// HostLeft is called when the host turns to its own source or off while SoundTap played.
 	HostLeft()

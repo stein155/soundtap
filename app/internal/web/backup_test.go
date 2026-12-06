@@ -413,6 +413,27 @@ func TestRestoreBringsBackChannelAndAuxName(t *testing.T) {
 	}
 }
 
+// Spotify's slider was shown 0 while muted: a raise from there unmutes, also to a level
+// below the one stored for the unmute. The UI's own slider, shown the stored level, does not.
+func TestSpotifyRaiseFromTheHeardZeroUnmutes(t *testing.T) {
+	t.Parallel()
+
+	handler, spk := newServer(t)
+	do(t, handler, "POST", "/api/volume", `{"volume":33}`)
+	spk.ApplyKey("MUTE")
+	do(t, handler, "POST", "/api/volume", `{"volume":20}`)
+
+	if !spk.Muted() {
+		t.Fatal("the UI's lower level unmuted the speaker")
+	}
+
+	do(t, handler, "POST", "/api/volume", `{"volume":10,"source":"SPOTIFY"}`)
+
+	if st := spk.StatusSnapshot(); st.Volume != 10 || st.Muted {
+		t.Fatalf("after Spotify's raise to 10: %+v, want 10 unmuted", st)
+	}
+}
+
 // A muted speaker reports the level it comes back to, and says it is muted.
 func TestVolumeReportsMuteBesideTheLevel(t *testing.T) {
 	t.Parallel()

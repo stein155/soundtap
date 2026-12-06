@@ -380,6 +380,42 @@ func TestAlarmUnmutesTheSpeaker(t *testing.T) {
 	}
 }
 
+// unmutedBetween is a speaker someone unmutes, from the remote or the app, right after the
+// alarm's last read of its mute.
+type unmutedBetween struct {
+	*countingBackend
+
+	reads *atomic.Int32
+}
+
+func (u unmutedBetween) Muted() bool {
+	muted := u.Speaker.Muted()
+	if u.reads.Add(1) == 2 {
+		u.Unmute()
+	}
+
+	return muted
+}
+
+// The alarm ends the mute outright: a MUTE press would mute again a speaker someone
+// unmuted between the alarm's read and its press.
+func TestAlarmUnmuteIsNotAToggle(t *testing.T) {
+	t.Parallel()
+
+	srv, spk, _ := radioServerWith(t, func(sp *countingBackend) Backend {
+		return unmutedBetween{sp, new(atomic.Int32)}
+	})
+	ctx := context.Background()
+	_ = spk.SetVolume(ctx, 30)
+	_ = spk.Key(ctx, "MUTE")
+
+	srv.alarmVolume(ctx)
+
+	if spk.Muted() {
+		t.Fatal("the alarm muted again a speaker unmuted in between")
+	}
+}
+
 func TestAlarmFiresOncePerMinuteInTheSpeakersZone(t *testing.T) {
 	t.Parallel()
 
