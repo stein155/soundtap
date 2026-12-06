@@ -22,6 +22,8 @@ import (
 // joinRetryDelay is the pause between tries to join the leader's group.
 const joinRetryDelay = time.Second / 2
 
+const followJoinTimeout = 10 * time.Second
+
 const memberKey = "member"
 
 // followHostOK is what may reach a command line and a tcp:// URL: an IPv4 address or a
@@ -179,10 +181,11 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 
 	// Bound the entire pending join so its leader reservation cannot expire while
 	// this request waits behind another group operation.
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), followJoinTimeout)
 	defer cancel()
 
 	host, leaderID := strings.TrimSpace(body.Host), strings.TrimSpace(body.ID)
+
 	intent := s.group.BeginFollow()
 	if code, msg := s.followRefusal(ctx, host, leaderID); code != 0 {
 		apiError(w, code, msg)
@@ -209,7 +212,8 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 
 	var failed *multiroom.JoinError
 	switch {
-	case errors.Is(err, multiroom.ErrChained), errors.Is(err, multiroom.ErrSuperseded), errors.Is(err, multiroom.ErrLeading):
+	case errors.Is(err, multiroom.ErrChained), errors.Is(err, multiroom.ErrSuperseded),
+		errors.Is(err, multiroom.ErrLeading):
 		apiError(w, http.StatusConflict, err.Error())
 
 		return

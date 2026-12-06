@@ -168,10 +168,13 @@ func listenAsk(host string) func(context.Context) {
 var errListenStatus = errors.New("listen request refused")
 
 // listenTimeout leaves room for the firewall operation's two second deadline.
-const listenTimeout = 4 * time.Second
-const listenReservationHold = 15 * time.Second
-const listenReservationHeader = "X-Soundtap-Listen-Reservation"
-const listenCommitHeader = "X-Soundtap-Listen-Commit"
+const (
+	listenTimeout           = 4 * time.Second
+	listenReservationHold   = 15 * time.Second
+	listenReservationHeader = "X-Soundtap-Listen-Reservation"
+	listenCommitHeader      = "X-Soundtap-Listen-Commit"
+	listenTokenSize         = 32
+)
 
 // requestListen confirms the leader has recorded the listener.
 func requestListen(ctx context.Context, host string) error {
@@ -179,7 +182,7 @@ func requestListen(ctx context.Context, host string) error {
 }
 
 // getListenCapabilities lets a new follower avoid creating a stale long hold on an old leader.
-func (s *Server) getListenCapabilities(w http.ResponseWriter, _ *http.Request) {
+func (*Server) getListenCapabilities(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set(listenReservationHeader, "1")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -187,28 +190,37 @@ func (s *Server) getListenCapabilities(w http.ResponseWriter, _ *http.Request) {
 func reserveListen(ctx context.Context, host string) (string, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, listenTimeout)
 	defer cancel()
+
 	url := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/multiroom/listen-capabilities"
+
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return "", fmt.Errorf("create listen capability request: %w", err)
 	}
+
 	resp, err := inviteClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("send listen capability request: %w", err)
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusNoContent || resp.Header.Get(listenReservationHeader) != "1" {
 		return "", errListenStatus
 	}
+
 	var bytes [16]byte
+
 	_, err = rand.Read(bytes[:])
 	if err != nil {
 		return "", fmt.Errorf("create listen reservation: %w", err)
 	}
+
 	token := hex.EncodeToString(bytes[:])
+
 	return token, sendListen(ctx, host, token, false)
 }
 
+//nolint:revive // commit selects the second phase of the listen protocol
 func sendListen(ctx context.Context, host, token string, commit bool) error {
 	ctx, cancel := context.WithTimeout(ctx, listenTimeout)
 	defer cancel()
@@ -244,16 +256,20 @@ func sendListen(ctx context.Context, host, token string, commit bool) error {
 // postMultiroomListen lets the caller reach the stream port: a follower that comes back on
 // its own (leader reboot, restart) asks before it dials. It is as open as the rest of the
 // LAN API, so what it keeps out is passive listeners.
+//
+//nolint:gocognit,gocritic // the reservation and commit cases share the role lock
 func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 	// Noted before the firewall rule: adding it can take a while, and a follower that has
 	// just joined must count from its ask, not from when the rule is in.
 	token := r.Header.Get(listenReservationHeader)
 	commit := r.Header.Get(listenCommitHeader)
 	accepted := false
+
 	s.group.WithRoleLock(func() {
 		if s.followedHost() != "" {
 			return
 		}
+
 		s.listenMu.Lock()
 		defer s.listenMu.Unlock()
 		if commit != "" {
@@ -261,29 +277,36 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 			if !found || time.Now().After(until) {
 				return
 			}
+
 			delete(s.listenReservations, commit)
 			s.noteListen()
 		} else if token != "" {
-			if len(token) != 32 {
+			if len(token) != listenTokenSize {
 				return
 			}
+
 			if s.listenReservations == nil {
 				s.listenReservations = make(map[string]time.Time)
 			}
+
 			s.listenReservations[token] = time.Now().Add(listenReservationHold)
 		} else {
 			s.noteListen()
 		}
+
 		accepted = true
 	})
+
 	if !accepted {
 		apiError(w, http.StatusConflict, "listen reservation refused")
 
 		return
 	}
+
 	if token != "" {
 		w.Header().Set(listenReservationHeader, token)
 	}
+
 	if commit != "" {
 		w.Header().Set(listenReservationHeader, commit)
 	}
@@ -320,6 +343,7 @@ func (s *Server) noteListen() { s.lastListen.Store(time.Now().UnixNano()) }
 func (s *Server) leads(ctx context.Context) bool {
 	s.listenMu.Lock()
 	reserved := false
+
 	for token, until := range s.listenReservations {
 		if time.Now().Before(until) {
 			reserved = true
