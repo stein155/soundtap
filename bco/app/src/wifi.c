@@ -1543,15 +1543,15 @@ static void cur_beacon(const volatile unsigned char *b, unsigned n)
 static int send_loss_probe(void)
 {
     unsigned char body[2 + 32 + 2 + 8] = {0};
-    static const unsigned char sup[8] = {0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24};
+    static const unsigned char srates[8] = {0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24};
     unsigned a = tx_buf(), n = 2 + cur.ssidlen;
     if (!a)
         return 0;
     body[1] = (unsigned char)cur.ssidlen;
     copy(body + 2, cur.ssid, cur.ssidlen);
-    body[n] = 1, body[n + 1] = sizeof sup;
-    copy(body + n + 2, sup, sizeof sup);
-    n += 2 + sizeof sup;
+    body[n] = 1, body[n + 1] = sizeof srates;
+    copy(body + n + 2, srates, sizeof srates);
+    n += 2 + sizeof srates;
     if (wframe((volatile uint8_t *)a, TXFBUF, 0x40, cur.bssid, own, cur.bssid, rates, 0, body, n) <= 0)
         return 0;
     tx_push(a, n, PEER_NONE, 0xffff);
@@ -2816,6 +2816,7 @@ void wifi_poll(unsigned t)
             drop_link();
             state = WIFI_FAILED;
             bg_phase = BG_IDLE, tx_hold = TX_OPEN, bg_list = bg_list_restart = 0;
+            /* cppcheck-suppress knownConditionTrueFalse ; beacon_lost returns 0 while beacons, data or probe answers come */
         } else if (kicked || (bg_phase != BG_OFF && beacon_lost())) {
             hex("link lost kicked ", kicked);
             if (kicked)
