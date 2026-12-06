@@ -194,6 +194,13 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The restart asks asynchronously, but a successful follow response must not
+	// outrun the leader recording this listener. Keep the restart ask for other
+	// restart paths and wait for an additional best-effort ask here.
+	if host != "" {
+		listenInBackground(host)(r.Context())
+	}
+
 	if host != "" && host != prevHost {
 		s.chimeEvent("grouped.wav")
 	}
