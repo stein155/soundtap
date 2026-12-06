@@ -294,6 +294,7 @@ image-check:
 	@python3 "$(ROOT)/os/support/kernel_config_check.py" "$(IMAGES)/kernel.config"
 	@python3 "$(ROOT)/os/support/ignore_cves.py" --kernel-config "$(IMAGES)/kernel.config"
 	@python3 "$(ROOT)/os/support/rootfs_check.py" --profile "$(SOUNDTAP_PROFILE)" --accounts "$(IMAGES)/rootfs-tree" "$(OUTPUT)/target"
+	@python3 "$(ROOT)/os/support/dtb_stock_pads.py" "$(OUTPUT)/target/boot"
 	@python3 "$(ROOT)/os/support/tool_commands.py" "$(OUTPUT)/target"
 	@python3 "$(ROOT)/os/support/check_provenance.py" --rootfs "$(OUTPUT)/target"
 
