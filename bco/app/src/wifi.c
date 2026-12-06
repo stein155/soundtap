@@ -1518,8 +1518,11 @@ static int ap_tx_eth(const unsigned char *f, unsigned n)
 /* A beacon or probe response (record b, n bytes) from the access point joined or being joined: its
  * heartbeat and level, and while joined its capability bit 4, Privacy, which must stay what the
  * profile needs; WIFI_SEC_MISMATCHES in a row that do not mean the access point changed its
- * security under the link (sec_changed). One alone did not: a frame received with a bad bit, or
- * one forged, then dropped a good link (hardware 2026-12-06, back after 6 s). */
+ * security under the link (sec_changed). One alone did not: a single odd frame dropped a good link
+ * (hardware 2026-12-06, back after 6 s; which frame it was, the log line below shows next time).
+ * Beacons are not authenticated, so this stops a single forged frame, not a burst: three forged
+ * beacons with an interval of 512 TU or more all pass the core's thinning (bco/wild/fw mac.c) and
+ * still end the link, also under PMF. */
 static void cur_beacon(const volatile unsigned char *b, unsigned n)
 {
     if (!have_cur || !same(b + 0xac + 16, cur.bssid, 6))
@@ -1531,6 +1534,10 @@ static void cur_beacon(const volatile unsigned char *b, unsigned n)
     if (n <= 0xac + RXBODY + 11)
         return;
     if (!(b[0xac + RXBODY + 10] & 0x10) != (prof_sec == WIFI_SEC_OPEN)) {
+        /* frame control, capability's low byte, channel scanned (0 home), count; then the length */
+        hex("link privacy mismatch ", (unsigned)b[0xac] << 24 | (unsigned)b[0xac + RXBODY + 10] << 16 |
+                                          (scan_chan & 0xff) << 8 | ((sec_bad + 1) & 0xff));
+        hex("link privacy mismatch len ", n);
         if (++sec_bad >= WIFI_SEC_MISMATCHES)
             sec_changed = 1;
     } else {
@@ -1575,7 +1582,9 @@ static int beacon_lost(void)
         return 0;
     if (loss_probes >= WIFI_LOSS_PROBES)
         return 1;
-    if (send_loss_probe()) {
+    /* Only while the radio is home and the SCM's frames flow: not while a background scan drains
+     * the TX buffers before it leaves the channel, where the answer would come once it is gone. */
+    if (tx_hold == TX_OPEN && (bg_phase == BG_IDLE || bg_phase == BG_HOME) && send_loss_probe()) {
         hex("link beacons gone, probe ", loss_probes);
         loss_probes++, loss_probe_t = now;
     }
@@ -2430,7 +2439,7 @@ static int go_home(void)
         last_beacon += now - off_since;
     if ((int)(off_since - last_ap_rx) >= 0)
         last_ap_rx += now - off_since;
-    loss_probes = 0; /* a probe's answer may have come while away: ask again */
+    loss_probe_t = now; /* an answer missed while away: the last probe gets a full interval again */
     tx_hold = TX_OPEN;
     return 1;
 }
@@ -2816,8 +2825,10 @@ void wifi_poll(unsigned t)
             drop_link();
             state = WIFI_FAILED;
             bg_phase = BG_IDLE, tx_hold = TX_OPEN, bg_list = bg_list_restart = 0;
-            /* cppcheck-suppress knownConditionTrueFalse ; beacon_lost returns 0 while beacons, data or probe answers come */
-        } else if (kicked || (bg_phase != BG_OFF && beacon_lost())) {
+        }
+        /* cppcheck-suppress knownConditionTrueFalse ; it follows only beacon_lost's return 1 paths,
+         * but beacon_lost returns 0 while beacons, data or probe answers still come */
+        else if (kicked || (bg_phase != BG_OFF && beacon_lost())) {
             hex("link lost kicked ", kicked);
             if (kicked)
                 post(kick_sub == 0xc0 ? WIFI_EV_DEAUTH : WIFI_EV_DISASSOC, kick_reason);

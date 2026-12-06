@@ -163,9 +163,11 @@ static void core_returns_frames(void)
     }
 }
 
-/* A broadcast data frame from the joined access point (fromDS, LLC/SNAP IPv4), as the core hands
- * it up: it proves the access point is still there. */
-static void ap_data(void)
+/* A data frame from the joined access point (fromDS), as the core hands it up: AP_CLEAR a broadcast
+ * IPv4 frame in the clear, AP_DECIPHERED the same deciphered by the core, AP_EAPOL an EAPOL frame
+ * to us in the clear (which the supplicant takes also on a keyed link). */
+enum { AP_CLEAR, AP_DECIPHERED, AP_EAPOL };
+static void ap_data(int kind)
 {
     static unsigned char d[0xcc + 8 + 20];
     memset(d, 0, sizeof d);
@@ -176,6 +178,13 @@ static void ap_data(void)
     memcpy(d + 0xac + 16, "\x02\x11\x22\x33\x44\x55", 6);
     memcpy(d + 0xcc, "\xaa\xaa\x03\x00\x00\x00\x08\x00", 8);
     d[0xcc + 8] = 0x45, d[0xcc + 8 + 3] = 20;
+    if (kind == AP_DECIPHERED)
+        d[0x94 + 7] = RX_DECIPHERED;
+    if (kind == AP_EAPOL) {
+        memcpy(d + 0xac + 4, own, 6);
+        d[0xcc + 6] = 0x88, d[0xcc + 7] = 0x8e;
+        d[0xcc + 8] = 2, d[0xcc + 9] = 3, d[0xcc + 10] = 0, d[0xcc + 11] = 0; /* 802.1X, Key, no body */
+    }
     rx_station(d, sizeof d);
 }
 
@@ -451,21 +460,21 @@ int main(void)
     joined(0, -50, 800000);
     for (t = 800001; t < 800000 + WIFI_BEACON_LOSS_MS; t++) {
         if (t % 100 == 0)
-            ap_data();
+            ap_data(AP_CLEAR);
         wifi_poll(t);
     }
     /* no beacon for WIFI_BEACON_LOSS_MS, data until now: the link stays, the first probe goes out */
     assert(state == WIFI_UP && !wifi_event_next(&e) && probes_sent() == 0);
     for (; t < 800000 + WIFI_BEACON_LOSS_MS + 3 * WIFI_LOSS_PROBE_MS - 1; t++) {
         if (t % 100 == 0)
-            ap_data();
+            ap_data(AP_CLEAR);
         wifi_poll(t);
     }
     assert(state == WIFI_UP && !wifi_event_next(&e) && probes_sent() == WIFI_LOSS_PROBES);
     /* none answered: the link is lost one interval after the last, within the bound */
     for (; state == WIFI_UP && t < 800000 + WIFI_BEACON_LOSS_MAX_MS + 10; t++) {
         if (t % 100 == 0)
-            ap_data();
+            ap_data(AP_CLEAR);
         wifi_poll(t);
     }
     assert(state == WIFI_FAILED && t - 1 - 800000 == WIFI_BEACON_LOSS_MS + WIFI_LOSS_PROBES * WIFI_LOSS_PROBE_MS &&
@@ -477,7 +486,7 @@ int main(void)
     joined(0, -50, 900000);
     for (t = 900001; t < 900000 + 30000; t++) {
         if (t % 100 == 0)
-            ap_data();
+            ap_data(AP_CLEAR);
         wifi_poll(t);
         if (probes_sent() == 1 && t < 900000 + WIFI_BEACON_LOSS_MS + 100)
             joined_beacon(0x50, 0x11); /* the probe response */
@@ -489,19 +498,59 @@ int main(void)
     tx_reclaim();
     assert(txnfree == NTXFBUF);
 
-    /* keyed, frames from the access point's address that did not pass the receive checks (not
-     * deciphered: unprotected, or forged) are no sign of life: lost after WIFI_BEACON_LOSS_MS */
+    /* keyed, frames from the access point's address that the core did not decipher are no sign of
+     * life: unprotected data (dropped), and EAPOL to us in the clear, which the supplicant still
+     * takes but anyone can send: lost after WIFI_BEACON_LOSS_MS, no probe */
+    memcpy(own, "\x02\x00\x00\x00\x00\x01", 6);
+    for (int kind = AP_CLEAR; kind <= AP_EAPOL; kind += AP_EAPOL - AP_CLEAR) {
+        tx_frames();
+        joined(0, -50, 950000);
+        keyed = 1;
+        for (t = 950001; state == WIFI_UP && t < 950000 + WIFI_BEACON_LOSS_MAX_MS; t++) {
+            if (t % 100 == 0)
+                ap_data(kind);
+            wifi_poll(t);
+        }
+        keyed = 0;
+        assert(state == WIFI_FAILED && t - 1 - 950000 == WIFI_BEACON_LOSS_MS && probes_sent() == 0 &&
+               wifi_event_next(&e) && e.type == WIFI_EV_BEACON_LOSS);
+    }
+    /* keyed, data the core deciphered is: the link outlives WIFI_BEACON_LOSS_MS and probes */
     tx_frames();
-    joined(0, -50, 950000);
+    joined(0, -50, 960000);
     keyed = 1;
-    for (t = 950001; state == WIFI_UP && t < 950000 + WIFI_BEACON_LOSS_MAX_MS; t++) {
+    for (t = 960001; t <= 960000 + WIFI_BEACON_LOSS_MS + 500; t++) {
         if (t % 100 == 0)
-            ap_data();
+            ap_data(AP_DECIPHERED);
         wifi_poll(t);
     }
     keyed = 0;
-    assert(state == WIFI_FAILED && t - 1 - 950000 == WIFI_BEACON_LOSS_MS && probes_sent() == 0 &&
-           wifi_event_next(&e) && e.type == WIFI_EV_BEACON_LOSS);
+    assert(state == WIFI_UP && !wifi_event_next(&e) && probes_sent() == 1);
+
+    /* the probe waits while a background scan drains the TX buffers before leaving the channel */
+    tx_frames();
+    joined(0, -50, 970000);
+    for (t = 970001; t < 970000 + WIFI_BEACON_LOSS_MS; t++) {
+        if (t % 100 == 0)
+            ap_data(AP_CLEAR);
+        wifi_poll(t);
+    }
+    now = t, bg_phase = BG_DRAIN, tx_hold = TX_DRAIN;
+    assert(!beacon_lost() && probes_sent() == 0 && loss_probes == 0);
+    bg_phase = BG_HOME, tx_hold = TX_OPEN;
+    assert(!beacon_lost() && probes_sent() == 1 && loss_probes == 1);
+    /* back home from a channel visit: the time away counts for neither the beacons nor the data,
+     * and the probes sent stay counted, the last one given a full interval again */
+    cmd_ring();
+    last_beacon = now - 9000, last_ap_rx = now - 300, off_since = now - 200, loss_probes = 2;
+    unsigned was = now;
+    assert(go_home());
+    assert(last_beacon == was - 8800 && last_ap_rx == was - 100 && loss_probes == 2 && loss_probe_t == was);
+    /* a stamp from 24.8 days back or more reads as the future: a new link starts its data clock */
+    tx_frames();
+    last_ap_rx = 1000000 + 0x80000000u + 5000;
+    joined(0, -50, 1000000);
+    assert(last_ap_rx == 1000000);
 
     /* no beacon and no data either: lost after WIFI_BEACON_LOSS_MS as before, no probe needed */
     tx_frames();
@@ -516,7 +565,7 @@ int main(void)
     joined(0, -50, 1100000);
     for (t = 1100001; state == WIFI_UP && t < 1100000 + 2 * WIFI_BEACON_LOSS_MAX_MS; t++) {
         if (t % 100 == 0)
-            ap_data();
+            ap_data(AP_CLEAR);
         if (t == 1100000 + WIFI_BEACON_LOSS_MS - 1)
             txnfree = 0, wifi_tx_ok++; /* buffers all out, the core still completing (no TX wedge) */
         if (t > 1100000 + WIFI_BEACON_LOSS_MS)

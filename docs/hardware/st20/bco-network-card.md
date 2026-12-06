@@ -167,7 +167,11 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   heard from the target during the join that disagrees ends it on security before the
   authentication, or before the association with a deauthentication; the association response
   must agree (Privacy for WEP and WPA, none for an open network); joined, three beacons or
-  probe responses in a row that disagree end the link with link event 7 (a single one does not). The driver refuses a connect to a BSS whose cached
+  probe responses in a row that disagree end the link with link event 7 (a single one does not).
+  Known limit: beacons are not authenticated, so this stops a single odd or forged frame, not a
+  burst. Three forged beacons with an interval of 512 TU or more all pass the core's thinning and
+  still end the link, also under PMF; only beacon protection would stop that. Each mismatch logs
+  `link privacy mismatch` (frame control, capability, channel, count) and its length. The driver refuses a connect to a BSS whose cached
   Privacy bit disagrees.
 - A hidden network leaves its SSID out of the beacon. The scan's second pass sends a probe request
   naming the profile's SSID (the core's probe from payload bytes 6 onward), the access point
@@ -287,9 +291,12 @@ has a capability bit and the driver uses it only when HELLO announces it.
   and 2 disassociated (with the access point's reason code), 3 beacon loss (no beacon for 8 s,
   `WIFI_BEACON_LOSS_MS`, counted from the join, and no data from the access point in that time
   either; the core passes about two beacons a second of the joined access point up, by its beacon
-  interval, so an access point that goes dark without a deauthentication is noticed. While its
-  data still comes, the app sends it up to three probe requests a second apart and reports beacon
-  loss when none is answered, 11 s after the last beacon, and at the latest after 12 s), 4 the transmitter wedged and the core was rebooted, 5 roamed, 6 a roam
+  interval, so an access point that goes dark without a deauthentication is noticed. Data counts only
+  when it was deciphered (by the core, or by the app for TKIP and WEP), or on an open link. While its data still comes, the app sends it up
+  to three probe requests a second apart, only while home with the SCM's frames flowing, and
+  reports beacon loss when none is answered; the core keeps the joined access point's probe
+  response to us outside a scan and ACKs it only when kept, so a full queue makes it retry. Beacon
+  loss then comes 11 s after the last beacon, and at the latest after 12 s), 4 the transmitter wedged and the core was rebooted, 5 roamed, 6 a roam
   failed, 7 the access point's beacon changed its Privacy bit (three beacons or probe responses in a
   row, `WIFI_SEC_MISMATCHES`; the app deauthenticated and left it;
   reported as locally generated). The app keeps the newest four; a report the link cannot take is sent again. The driver
