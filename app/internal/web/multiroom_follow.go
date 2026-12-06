@@ -229,7 +229,7 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 
 	if host != "" {
 		// A follower leads nobody, so it must not come back from a restart as a leader.
-		s.unmarkLeading(false)
+		s.unmarkLeading()
 	}
 
 	committed := s.commitFollow(ctx, host, reservation)

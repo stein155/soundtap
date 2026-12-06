@@ -94,7 +94,7 @@ func (s *Server) WatchLeader(ctx context.Context, every time.Duration) {
 		fails = s.checkLeader(ctx, fails)
 
 		if s.leadMarked.Load() && !s.leads(ctx) {
-			s.unmarkLeading(true)
+			s.unmarkIdleLeading()
 		}
 	}
 }
@@ -307,23 +307,9 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			if s.listenReservations == nil {
-				s.listenReservations = make(map[string]time.Time)
-			}
-
-			// Anyone on the LAN may post here: drop what expired, and refuse past a cap.
-			now := time.Now()
-			for old, until := range s.listenReservations {
-				if now.After(until) {
-					delete(s.listenReservations, old)
-				}
-			}
-
-			if len(s.listenReservations) >= maxListenReservations {
+			if !s.reserveLocked(token) {
 				return
 			}
-
-			s.listenReservations[token] = now.Add(listenReservationHold)
 		} else {
 			s.noteListen()
 		}
@@ -368,6 +354,33 @@ const listenHold = 45 * time.Second
 // maxListenReservations bounds the pending reservations; a real group has a few followers.
 const maxListenReservations = 16
 
+// leadingFileMode is the leading marker's mode; it is empty, so only who may remove it matters.
+const leadingFileMode = 0o600
+
+// reserveLocked holds the leader role for token, or refuses past maxListenReservations.
+// Anyone on the LAN may post a reservation, so what expired goes first. The caller holds
+// listenMu.
+func (s *Server) reserveLocked(token string) bool {
+	if s.listenReservations == nil {
+		s.listenReservations = make(map[string]time.Time)
+	}
+
+	now := time.Now()
+	for old, until := range s.listenReservations {
+		if now.After(until) {
+			delete(s.listenReservations, old)
+		}
+	}
+
+	if len(s.listenReservations) >= maxListenReservations {
+		return false
+	}
+
+	s.listenReservations[token] = now.Add(listenReservationHold)
+
+	return true
+}
+
 // noteListen records that a follower asked to listen now, and marks this speaker as
 // leading in the settings directory, so that a restart still knows (see WatchLeader).
 func (s *Server) noteListen() {
@@ -392,7 +405,7 @@ func (s *Server) noteListen() {
 	}
 
 	// A boolean, not a time: after a power cut the clock may read 2015 until NTP sets it.
-	err := os.WriteFile(path, nil, 0o600)
+	err := os.WriteFile(path, nil, leadingFileMode)
 	if err != nil && s.log != nil {
 		s.log.Warn("multiroom: leading marker not written", "err", err)
 	}
@@ -424,16 +437,29 @@ func (s *Server) leadingMarked() bool {
 	return true
 }
 
-// unmarkLeading removes the leading marker. With idle set, it does so only if no follower
-// asked within listenHold, checked again under leadMu so an ask that just came in wins.
-func (s *Server) unmarkLeading(idle bool) {
+// unmarkIdleLeading removes the leading marker unless a follower asked within listenHold,
+// checked again under leadMu so an ask that just came in wins.
+func (s *Server) unmarkIdleLeading() {
 	s.leadMu.Lock()
 	defer s.leadMu.Unlock()
 
-	if idle && time.Since(time.Unix(0, s.lastListen.Load())) < listenHold {
+	if time.Since(time.Unix(0, s.lastListen.Load())) < listenHold {
 		return
 	}
 
+	s.removeLeadingLocked()
+}
+
+// unmarkLeading removes the leading marker.
+func (s *Server) unmarkLeading() {
+	s.leadMu.Lock()
+	defer s.leadMu.Unlock()
+
+	s.removeLeadingLocked()
+}
+
+// removeLeadingLocked removes the leading marker. The caller holds leadMu.
+func (s *Server) removeLeadingLocked() {
 	s.leadMarked.Store(false)
 
 	path := s.leadingPath()

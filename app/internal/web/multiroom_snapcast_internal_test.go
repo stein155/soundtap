@@ -934,6 +934,7 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 	if !leader.leads(t.Context()) {
 		t.Fatal("committed follower not counted")
 	}
+
 	_, err := os.Stat(filepath.Join(leader.homeDir, "multiroom-leading"))
 	if err != nil {
 		t.Fatalf("committed follower left no leading marker: %v", err)
@@ -963,7 +964,7 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 
 	// A tick with no follower left removes the marker.
 	restarted.lastListen.Store(0)
-	restarted.unmarkLeading(true)
+	restarted.unmarkIdleLeading()
 
 	_, err = os.Stat(filepath.Join(leader.homeDir, "multiroom-leading"))
 	if !errors.Is(err, os.ErrNotExist) {
