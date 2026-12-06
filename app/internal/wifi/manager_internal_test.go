@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -294,7 +295,7 @@ func TestSupplicantStartsWithoutPMF(t *testing.T) {
 func TestStoppingAStalePidFileSignalsNoOtherProcess(t *testing.T) {
 	bench := newRig(t, "rhino")
 	path := bench.m.pid("wpa")
-	pid := bench.sys.spawn(path, "sh")
+	pid := bench.sys.spawn(path, "sh", nil)
 
 	bench.m.stopDaemon(t.Context(), "wpa")
 
@@ -307,13 +308,55 @@ func TestStoppingAStalePidFileSignalsNoOtherProcess(t *testing.T) {
 	}
 }
 
+// A Wi-Fi udhcpc pid file whose pid the wired udhcpc has by now (init.d starts it on eth0 with
+// a pid file of its own) sends the wired one no signal, and the stale pid file goes.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestStoppingDHCPLeavesTheWiredUdhcpcAlone(t *testing.T) {
+	bench := newRig(t, "rhino")
+	path := bench.m.pid("udhcpc")
+	pid := bench.sys.spawn("", "udhcpc", []string{"-i", "eth0", "-p", "/run/soundtap-udhcpc-eth0.pid", "-b"})
+	_ = os.WriteFile(path, []byte(strconv.Itoa(pid)+"\n"), 0o644)
+
+	bench.m.stopDaemon(t.Context(), "udhcpc")
+
+	if sig := bench.sys.Signals(); len(sig) != 0 {
+		t.Errorf("signals %q reached the wired udhcpc at pid %d", sig, pid)
+	}
+
+	if exists(path) {
+		t.Error("the stale pid file stayed")
+	}
+}
+
+// A daemon that could not be pinned (no pidfd: ENOSYS, EMFILE) is not signalled by its bare
+// pid, and its pid file stays for the next cleanup.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestADaemonThatCannotBePinnedIsNotSignalled(t *testing.T) {
+	bench := newRig(t, "rhino")
+	path := bench.m.pid("wpa")
+	pid := bench.sys.spawn(path, "wpa_supplicant", []string{"-B", "-P", path})
+	bench.sys.findErr = syscall.EMFILE
+
+	bench.m.stopDaemon(t.Context(), "wpa")
+
+	if sig := bench.sys.Signals(); len(sig) != 0 {
+		t.Errorf("signals %q reached pid %d without a pidfd", sig, pid)
+	}
+
+	if !exists(path) {
+		t.Error("the pid file went with the daemon still running")
+	}
+}
+
 // A pid reused while the stopped daemon is waited for gets no SIGKILL: the signals go to the
 // process found at the start, not to its pid.
 //
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestAPidReusedAfterSIGTERMIsNotKilled(t *testing.T) {
 	bench := newRig(t, "rhino")
-	pid := bench.sys.spawn(bench.m.pid("wpa"), "wpa_supplicant")
+	pid := bench.sys.spawn(bench.m.pid("wpa"), "wpa_supplicant", []string{"-B", "-P", bench.m.pid("wpa")})
 	bench.sys.onTerm = func(p int) { bench.sys.reuse(p, "sh") }
 
 	bench.m.stopDaemon(t.Context(), "wpa")
@@ -335,7 +378,7 @@ func TestStoppingADaemonEndsWithTheTransition(t *testing.T) {
 	bench := newRig(t, "rhino")
 	bench.m.cfg.Timing.Gone = 5 * time.Second
 	path := bench.m.pid("wpa")
-	pid := bench.sys.spawn(path, "wpa_supplicant")
+	pid := bench.sys.spawn(path, "wpa_supplicant", []string{"-B", "-P", path})
 	bench.sys.onTerm = func(p int) { // it outlives SIGTERM
 		bench.sys.mu.Lock()
 		bench.sys.alive[p] = true

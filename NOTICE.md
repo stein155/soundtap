@@ -133,6 +133,7 @@ soundtapd takes it under the latter.
 | github.com/gorilla/websocket | BSD-2-Clause |
 | golang.org/x/net | BSD-3-Clause |
 | golang.org/x/sync | BSD-3-Clause |
+| golang.org/x/sys | BSD-3-Clause |
 
 ## This project's own packages
 

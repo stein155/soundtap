@@ -40,9 +40,10 @@ type Sys interface {
 	Signal(pid int, sig syscall.Signal) error
 	// HasIPv4 reports whether iface holds an IPv4 address.
 	HasIPv4(iface string) bool
-	// Find pins pid when it is the daemon name, for stopDaemon: an error when it has ended or
-	// its pid is another process's by now.
-	Find(pid int, name string) (Proc, error)
+	// Find pins pid when it is this instance of the daemon name (arg among its arguments), for
+	// stopDaemon: os.ErrProcessDone when it has ended, errNotDaemon when its pid is another
+	// process's by now, another error when it could not be pinned.
+	Find(pid int, name, arg string) (Proc, error)
 }
 
 // Proc is one process Sys.Find pinned: its signals reach that process, never another that
@@ -992,17 +993,33 @@ func (m *Manager) stopDaemon(ctx context.Context, daemon string) {
 		return
 	}
 
-	name := daemon
-	if name == "wpa" {
-		name = "wpa_supplicant" // the other pid files carry their program's name
+	// What tells this daemon from another of the same program: its pid file, or for the two
+	// whose pid file the manager writes, its configuration.
+	name, arg := daemon, path
+
+	switch daemon {
+	case "wpa":
+		name = "wpa_supplicant"
+	case "udhcpd", "dnsd":
+		arg = filepath.Join(m.cfg.Paths.Tmp, daemon+".conf")
+	default:
+		// udhcpc and hostapd are started with their pid file
 	}
 
-	proc, err := m.cfg.Sys.Find(pid, name)
-	if err != nil {
+	proc, err := m.cfg.Sys.Find(pid, name, arg)
+	if errors.Is(err, os.ErrProcessDone) || errors.Is(err, errNotDaemon) {
 		remove(path) // ended, or its pid is another process's: nothing of ours to stop
 
 		return
 	}
+
+	if err != nil {
+		// Not pinned, so not signalled: the pid file stays for the next cleanup.
+		m.log.Warn("daemon not stopped", "daemon", daemon, "pid", pid, "err", err)
+
+		return
+	}
+
 	defer proc.Release()
 
 	if proc.Signal(syscall.SIGTERM) != nil || m.gone(ctx, proc) {

@@ -10,9 +10,6 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -91,53 +88,6 @@ func (OS) Signal(pid int, sig syscall.Signal) error {
 
 // errNotDaemon is a pid that belongs to another process than the daemon its pid file names.
 var errNotDaemon = errors.New("the pid is another process's")
-
-// Find pins pid when it is the daemon name: its command name or the program it was started as
-// is name. The process is pinned by a pidfd (os.FindProcess), so the signals reach it and never
-// a process that gets its pid after it ends; the name is checked after the pidfd is open, and
-// the process confirmed alive after the check, so the check is about the pinned process too.
-func (OS) Find(pid int, name string) (Proc, error) { //nolint:ireturn // as Sys.Find, which a fake stands in for
-	process, err := os.FindProcess(pid)
-	if err != nil {
-		return nil, fmt.Errorf("find %d: %w", pid, err)
-	}
-
-	dir := "/proc/" + strconv.Itoa(pid)
-	comm, _ := os.ReadFile(dir + "/comm")
-	cmdline, _ := os.ReadFile(dir + "/cmdline")
-	argv0, _, _ := strings.Cut(string(cmdline), "\x00")
-
-	if strings.TrimSpace(string(comm)) != name && filepath.Base(argv0) != name {
-		_ = process.Release()
-
-		return nil, fmt.Errorf("%d is not %s: %w", pid, name, errNotDaemon)
-	}
-
-	proc := osProc{p: process}
-
-	err = proc.Signal(0)
-	if err != nil {
-		_ = process.Release()
-
-		return nil, err
-	}
-
-	return proc, nil
-}
-
-// osProc is a process OS.Find pinned.
-type osProc struct{ p *os.Process }
-
-func (o osProc) Signal(sig syscall.Signal) error {
-	err := o.p.Signal(sig)
-	if err != nil {
-		return fmt.Errorf("signal %d: %w", o.p.Pid, err)
-	}
-
-	return nil
-}
-
-func (o osProc) Release() { _ = o.p.Release() }
 
 // HasIPv4 reports whether iface holds an IPv4 address.
 func (OS) HasIPv4(iface string) bool {
