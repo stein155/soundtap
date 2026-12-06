@@ -1022,9 +1022,12 @@ func TestFollowRefusedWhenTheTargetFollows(t *testing.T) {
 
 	srv := httptest.NewServer(target.Handler())
 	defer srv.Close()
-	defer func(p string) { downstreamPort = p }(downstreamPort)
+	defer func(p string, f func(context.Context, string) string) {
+		downstreamPort, peerLeader = p, f
+	}(downstreamPort, peerLeader)
 
 	downstreamPort = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	peerLeader = realPeerLeader
 
 	s := new(Server)
 	s.homeDir = t.TempDir()
