@@ -5,6 +5,8 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -165,9 +167,50 @@ func listenAsk(host string) func(context.Context) {
 
 var errListenStatus = errors.New("listen request refused")
 
-// requestListen confirms the leader has recorded the listener, bounded by peerAskTimeout.
+// listenTimeout leaves room for the firewall operation's two second deadline.
+const listenTimeout = 4 * time.Second
+const listenReservationHold = 15 * time.Second
+const listenReservationHeader = "X-Soundtap-Listen-Reservation"
+const listenCommitHeader = "X-Soundtap-Listen-Commit"
+
+// requestListen confirms the leader has recorded the listener.
 func requestListen(ctx context.Context, host string) error {
-	ctx, cancel := context.WithTimeout(ctx, peerAskTimeout)
+	return sendListen(ctx, host, "", false)
+}
+
+// getListenCapabilities lets a new follower avoid creating a stale long hold on an old leader.
+func (s *Server) getListenCapabilities(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set(listenReservationHeader, "1")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func reserveListen(ctx context.Context, host string) (string, error) {
+	probeCtx, cancel := context.WithTimeout(ctx, listenTimeout)
+	defer cancel()
+	url := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/multiroom/listen-capabilities"
+	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, http.NoBody)
+	if err != nil {
+		return "", fmt.Errorf("create listen capability request: %w", err)
+	}
+	resp, err := inviteClient.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("send listen capability request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent || resp.Header.Get(listenReservationHeader) != "1" {
+		return "", errListenStatus
+	}
+	var bytes [16]byte
+	_, err = rand.Read(bytes[:])
+	if err != nil {
+		return "", fmt.Errorf("create listen reservation: %w", err)
+	}
+	token := hex.EncodeToString(bytes[:])
+	return token, sendListen(ctx, host, token, false)
+}
+
+func sendListen(ctx context.Context, host, token string, commit bool) error {
+	ctx, cancel := context.WithTimeout(ctx, listenTimeout)
 	defer cancel()
 
 	url := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/multiroom/listen"
@@ -177,13 +220,21 @@ func requestListen(ctx context.Context, host string) error {
 		return fmt.Errorf("create listen request: %w", err)
 	}
 
+	if token != "" {
+		if commit {
+			req.Header.Set(listenCommitHeader, token)
+		} else {
+			req.Header.Set(listenReservationHeader, token)
+		}
+	}
+
 	resp, err := inviteClient.Do(req) //nolint:gosec // G704: as above
 	if err != nil {
 		return fmt.Errorf("send listen request: %w", err)
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusNoContent {
+	if resp.StatusCode != http.StatusNoContent || (token != "" && resp.Header.Get(listenReservationHeader) != token) {
 		return fmt.Errorf("%w: %s", errListenStatus, resp.Status)
 	}
 
@@ -196,7 +247,52 @@ func requestListen(ctx context.Context, host string) error {
 func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 	// Noted before the firewall rule: adding it can take a while, and a follower that has
 	// just joined must count from its ask, not from when the rule is in.
-	s.noteListen()
+	token := r.Header.Get(listenReservationHeader)
+	commit := r.Header.Get(listenCommitHeader)
+	accepted := false
+	s.group.WithRoleLock(func() {
+		if s.followedHost() != "" {
+			return
+		}
+		s.listenMu.Lock()
+		defer s.listenMu.Unlock()
+		if commit != "" {
+			until, found := s.listenReservations[commit]
+			if !found || time.Now().After(until) {
+				return
+			}
+			delete(s.listenReservations, commit)
+			s.noteListen()
+		} else if token != "" {
+			if len(token) != 32 {
+				return
+			}
+			if s.listenReservations == nil {
+				s.listenReservations = make(map[string]time.Time)
+			}
+			s.listenReservations[token] = time.Now().Add(listenReservationHold)
+		} else {
+			s.noteListen()
+		}
+		accepted = true
+	})
+	if !accepted {
+		apiError(w, http.StatusConflict, "listen reservation refused")
+
+		return
+	}
+	if token != "" {
+		w.Header().Set(listenReservationHeader, token)
+	}
+	if commit != "" {
+		w.Header().Set(listenReservationHeader, commit)
+	}
+
+	if commit != "" {
+		w.WriteHeader(http.StatusNoContent)
+
+		return
+	}
 
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil {
@@ -206,6 +302,10 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// A leader restart loses these in-memory reservations and lastListen; until a
+// follower reconnects or its watchdog asks again, snapcast may not show it.
+// Closing that gap requires persistent membership or a recovery barrier, neither
+// of which can be inferred from a failed peer request.
 // listenHold is how long after a follower's last ask this speaker still counts as leading
 // without a snapclient of it connected: a follower asks on every join and then on every
 // leader watch tick (30 s), and its snapclient may take longer than that to connect, or not
@@ -218,7 +318,18 @@ func (s *Server) noteListen() { s.lastListen.Store(time.Now().UnixNano()) }
 // leads reports whether this speaker leads a group: a follower connected to its snapserver,
 // or one that asked to listen less than listenHold ago.
 func (s *Server) leads(ctx context.Context) bool {
-	return time.Since(time.Unix(0, s.lastListen.Load())) < listenHold || multiroom.Leads(ctx, s.groupEnv())
+	s.listenMu.Lock()
+	reserved := false
+	for token, until := range s.listenReservations {
+		if time.Now().Before(until) {
+			reserved = true
+		} else {
+			delete(s.listenReservations, token)
+		}
+	}
+	s.listenMu.Unlock()
+
+	return reserved || time.Since(time.Unix(0, s.lastListen.Load())) < listenHold || multiroom.Leads(ctx, s.groupEnv())
 }
 
 // checkLeader runs one WatchLeader tick and returns the failure count for the next; see

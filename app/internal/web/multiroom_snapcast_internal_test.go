@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -626,11 +627,11 @@ func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps 
 	t.Cleanup(func() { confirmListen = orig })
 
 	started, release := make(chan struct{}), make(chan struct{})
-	confirmListen = func(context.Context, string) error {
+	confirmListen = func(context.Context, string) (string, error) {
 		close(started)
 		<-release
 
-		return nil
+		return "test", nil
 	}
 
 	srv := new(Server)
@@ -668,7 +669,7 @@ func TestFollowFailsWhenListenIsNotConfirmed(t *testing.T) { //nolint:parallelte
 
 	t.Cleanup(func() { confirmListen = orig })
 
-	confirmListen = func(context.Context, string) error { return context.DeadlineExceeded }
+	confirmListen = func(context.Context, string) (string, error) { return "", context.DeadlineExceeded }
 	srv := new(Server)
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
@@ -721,6 +722,141 @@ func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest
 	err = requestListen(ctx, "127.0.0.1")
 	if err == nil {
 		t.Fatal("listen accepted a canceled request")
+	}
+}
+
+// A later leave or a listener arriving while confirmation is delayed wins over the join.
+func TestDelayedFollowDoesNotOverrideLeaveOrNewListener(t *testing.T) { //nolint:paralleltest // swaps package hooks
+	original := confirmListen
+	t.Cleanup(func() { confirmListen = original })
+
+	for _, leave := range []bool{true, false} {
+		t.Run(fmt.Sprint(leave), func(t *testing.T) {
+			started, release := make(chan struct{}), make(chan struct{})
+			confirmListen = func(context.Context, string) (string, error) {
+				close(started)
+				<-release
+				return "test", nil
+			}
+			srv := new(Server)
+			srv.homeDir = t.TempDir()
+			srv.log = slog.New(slog.DiscardHandler)
+			done := make(chan int, 1)
+			go func() {
+				w := httptest.NewRecorder()
+				req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/multiroom/follow",
+					strings.NewReader(`{"host":"10.0.1.126"}`))
+				srv.postMultiroomFollow(w, req)
+				done <- w.Code
+			}()
+			<-started
+			if leave {
+				w := httptest.NewRecorder()
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
+					strings.NewReader(`{"host":""}`))
+				srv.postMultiroomFollow(w, req)
+				if w.Code != http.StatusOK {
+					t.Fatalf("leave returned %d", w.Code)
+				}
+			} else {
+				srv.group.WithRoleLock(srv.noteListen)
+			}
+			close(release)
+			if code := <-done; code != http.StatusConflict {
+				t.Fatalf("delayed follow returned %d", code)
+			}
+			if host, _ := srv.Follow(); host != "" {
+				t.Fatalf("followed %q", host)
+			}
+		})
+	}
+}
+
+// A real invite invokes the follower, which calls back to the leader to reserve and commit.
+func TestInviteLeaveAndReinviteWithRealCallback(t *testing.T) { //nolint:paralleltest // swaps peer hooks
+	oldConfirm, oldCommit, oldAllow, oldPort := confirmListen, commitListen, allowFollower, downstreamPort
+	t.Cleanup(func() {
+		confirmListen, commitListen, allowFollower, downstreamPort = oldConfirm, oldCommit, oldAllow, oldPort
+	})
+	confirmListen = reserveListen
+	commitListen = func(ctx context.Context, host, token string) error { return sendListen(ctx, host, token, true) }
+	allowFollower = func(context.Context, string) {}
+	leader := new(Server)
+	leader.homeDir = t.TempDir()
+	leader.log = slog.New(slog.DiscardHandler)
+	leader.selfAddress = func(context.Context) string { return "127.0.0.1" }
+	leaderHTTP := httptest.NewServer(leader.Handler())
+	defer leaderHTTP.Close()
+	downstreamPort = leaderHTTP.URL[strings.LastIndex(leaderHTTP.URL, ":")+1:]
+	follower := new(Server)
+	follower.homeDir = t.TempDir()
+	follower.log = slog.New(slog.DiscardHandler)
+	followerHTTP := httptest.NewServer(follower.Handler())
+	defer followerHTTP.Close()
+	for range 2 {
+		w := httptest.NewRecorder()
+		body := `{"ip":"` + strings.TrimPrefix(followerHTTP.URL, "http://") + `"}`
+		leader.postMultiroomInvite(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+			"/api/multiroom/invite", strings.NewReader(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("invite: %d %s", w.Code, w.Body)
+		}
+		if host, _ := follower.Follow(); host != "127.0.0.1" {
+			t.Fatalf("followed %q", host)
+		}
+		w = httptest.NewRecorder()
+		follower.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+			"/api/multiroom/follow", strings.NewReader(`{"host":""}`)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("leave: %d %s", w.Code, w.Body)
+		}
+	}
+}
+
+// A reservation protects the leader while a join is pending, then expires if it is abandoned.
+func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:paralleltest // swaps package hook
+	orig := allowFollower
+	t.Cleanup(func() { allowFollower = orig })
+	allowFollower = func(context.Context, string) {}
+	leader := new(Server)
+	leader.homeDir = t.TempDir()
+	leader.log = slog.New(slog.DiscardHandler)
+	token := strings.Repeat("a", 32)
+	post := func(header string) int {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/listen", nil)
+		req.Header.Set(header, token)
+		leader.postMultiroomListen(w, req)
+		return w.Code
+	}
+	if code := post(listenReservationHeader); code != http.StatusNoContent || !leader.leads(t.Context()) {
+		t.Fatalf("reserve returned %d or did not protect the leader", code)
+	}
+	leader.listenMu.Lock()
+	leader.listenReservations[token] = time.Now().Add(-time.Second)
+	leader.listenMu.Unlock()
+	if leader.leads(t.Context()) {
+		t.Fatal("abandoned reservation still protects the leader")
+	}
+	if code := post(listenCommitHeader); code != http.StatusConflict {
+		t.Fatalf("expired commit: %d", code)
+	}
+	if code := post(listenReservationHeader); code != http.StatusNoContent {
+		t.Fatalf("reserve: %d", code)
+	}
+	if code := post(listenCommitHeader); code != http.StatusNoContent {
+		t.Fatalf("commit: %d", code)
+	}
+	if !leader.leads(t.Context()) {
+		t.Fatal("committed follower not counted")
+	}
+	// The current protocol has no persistent membership: a restarted leader without a
+	// connected snapclient cannot know about a follower until that follower asks again.
+	restarted := new(Server)
+	restarted.homeDir = leader.homeDir
+	restarted.log = slog.New(slog.DiscardHandler)
+	if restarted.leads(t.Context()) {
+		t.Fatal("restart unexpectedly retained an in-memory marker")
 	}
 }
 

@@ -238,7 +238,9 @@ type Server struct {
 	standbyWatched atomic.Bool
 	// lastListen is when a follower last asked for the stream port or took this speaker's
 	// invite, in Unix nanoseconds (noteListen).
-	lastListen atomic.Int64
+	lastListen         atomic.Int64
+	listenMu           sync.Mutex
+	listenReservations map[string]time.Time
 	// group is this speaker's place in a multiroom group: whom it follows (multiroom_follow.go).
 	group multiroom.Group
 	// volumeMu makes the read-old-level/set-new-level pair in setVolume, and the

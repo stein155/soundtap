@@ -85,6 +85,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("POST /api/multiroom/follow", s.postMultiroomFollow)
 	mux.HandleFunc("POST /api/multiroom/invite", s.postMultiroomInvite)
 	mux.HandleFunc("POST /api/multiroom/listen", s.postMultiroomListen)
+	mux.HandleFunc("GET /api/multiroom/listen-capabilities", s.getListenCapabilities)
 	mux.HandleFunc("GET /api/multiroom/downstream", s.getMultiroomDownstream)
 	mux.HandleFunc("GET /api/multiroom/leader", s.getMultiroomLeader)
 	mux.HandleFunc("GET /api/settings", s.getSettings)

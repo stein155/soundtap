@@ -84,6 +84,8 @@ type Group struct {
 	// source switch, one step: a slow WatchLeader check acts only if the follow it
 	// checked is still the current one.
 	mu sync.Mutex
+	// intent invalidates a delayed follow when another change takes precedence.
+	intent uint64
 	// keep is the deadline (unix nanos) of the standby SyncLeaderPower is entering, 0
 	// for none, see KeepFollow.
 	keep atomic.Int64
@@ -176,6 +178,44 @@ func (e *JoinError) Error() string {
 
 func (e *JoinError) Unwrap() []error { return []error{e.Step, e.Err} }
 
+// BeginFollow orders an API follow against later follow and leave operations.
+func (g *Group) BeginFollow() uint64 {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.intent++
+	return g.intent
+}
+
+// WithRoleLock serializes a listener's arrival with a change of this speaker's role.
+func (g *Group) WithRoleLock(fn func()) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	fn()
+}
+
+var ErrSuperseded = errors.New("follow superseded by a later operation")
+var ErrLeading = errors.New("this speaker leads a group; ungroup it first")
+
+// JoinChecked rejects a delayed follow or one that became a leader while waiting.
+//
+//nolint:gocritic // exported; web passes Env by value
+func (g *Group) JoinChecked(ctx context.Context, env Env, host, deviceID string, intent uint64, leads func() bool) (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("follow timed out: %w", err)
+	}
+
+	if g.intent != intent {
+		return "", ErrSuperseded
+	}
+	if host != "" && leads() {
+		return "", ErrLeading
+	}
+	return g.joinLocked(ctx, env, host, deviceID)
+}
+
 // Join makes this speaker follow host (deviceID is the leader's, "" if unknown), or
 // with an empty host puts it back on its own, and returns whom it followed before. The
 // caller has already checked that host may be followed.
@@ -185,6 +225,11 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
+	return g.joinLocked(ctx, env, host, deviceID)
+}
+
+//nolint:gocritic // internal helper for Join and JoinChecked
+func (g *Group) joinLocked(ctx context.Context, env Env, host, deviceID string) (string, error) {
 	prevHost, prevID := ReadFollow(env.Path)
 
 	g.endJoin()
@@ -557,6 +602,7 @@ func restartSnapclient(env *Env) {
 // endJoin stops the retries of the last follow's call to its leader: a speaker that moved
 // on must not be put into the group it left. The caller holds g.mu.
 func (g *Group) endJoin() {
+	g.intent++
 	if g.joinCancel != nil {
 		g.joinCancel()
 		g.joinCancel = nil
