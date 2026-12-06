@@ -83,3 +83,12 @@ SoundTap's U-Boot, as stock's does: two reads 50 ms apart must agree (`rt_single
 
 - That the button reads low when held, and that the gesture runs.
 - Which input sourceSelect 1–3 picks.
+- The amplifier start: that init's sequence (ampstby low, the reset pulse, ampstby raised
+  later by soundtapd) brings the controller up and the amplifier on. The sequence and the
+  lines are stock's; nobody has run it on an SA-5.
+- The reset pulse itself. Bose's gpiodev boots with ampstby at 1 and stm32reset at 0, so on
+  stock ampstby is high while the controller is held in reset, until this sequence runs. On
+  SoundTap stm32reset is an undriven input from power-on until the init step, at whatever
+  level the board gives it.
+- ampstby as soundtapd's power line. SoundTap puts the amplifier in standby 50 ms after the
+  mute (100 ms at shutdown) where stock waits 1 s. Whether that pops is not known.

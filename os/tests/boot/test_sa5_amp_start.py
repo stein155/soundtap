@@ -55,6 +55,10 @@ class SA5AmpStart(unittest.TestCase):
         """The script calls it once, behind the variant burns: no other board's lines are touched."""
         calls = [line.strip() for line in INIT.read_text().splitlines() if "sa5_amp_start " in line and not line.lstrip().startswith("#")]
         self.assertEqual(calls, ['[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != burns ] || sa5_amp_start "${gpio2_base}"'])
+        for name in ("CMD_VARIANT", "PROC_VARIANT"):
+            for variant in ("", "rhino", "spotty", "binky", "ginger", "burns2", "Burns", "burns x", "burns"):
+                r = self.init.run(f"sa5_amp_start() {{ echo ran; }}\ngpio2_base={BASE}\nunset CMD_VARIANT PROC_VARIANT\n{name}='{variant}'\n{calls[0]}\necho end")
+                self.assertEqual(r.stdout.split(), ["ran", "end"] if variant == "burns" else ["end"], (name, variant))
 
     def test_the_tree_leaves_the_reset_line_to_init(self) -> None:
         """A hog on stm32reset would keep init from the line; the pad stays muxed as a GPIO."""
