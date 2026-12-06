@@ -25,6 +25,7 @@ import (
 type Link struct {
 	sourcePath string // the source the bar last played, across a restart of the module
 	choiceDir  string // each choice's last value
+	rebootPath string // the last bar reboot soundtapd sent (rebootMark)
 	version    string // the app version the module reports to the processor
 
 	// The processor's latest speaker list and tone, nil until it has sent them. send,
@@ -64,6 +65,7 @@ func New(home, version string) *Link {
 	link := &Link{
 		sourcePath: filepath.Join(home, "bar-source"),
 		choiceDir:  home,
+		rebootPath: filepath.Join(home, "lpm-reboot"),
 		version:    version,
 		bar:        atomic.Pointer[speaker.Soundbar]{},
 		now:        atomic.Pointer[speaker.Tone]{},

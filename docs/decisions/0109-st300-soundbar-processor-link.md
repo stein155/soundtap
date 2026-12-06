@@ -65,12 +65,24 @@ Alternatives that lost:
   routes as the other models.
 - CEC and HDMI selection have code paths; auto power-down and screensaver reports are read, with
   no setting exposed. ADAPTiQ and tone frames are implemented but never run on the bench bar, and
-  implementation is not evidence that calibration works. op `0x08` is never sent: it reboots the
-  processor. Nor is a line for the processor's console (op `0x09`, stock's TAP passthrough).
-  A processor that gave the module up after missing its health messages stays so until the bar
-  is powered off and on; soundtapd keeps sending the health message and logs it, as stock's
-  heartbeat timer only logs and marks the link down. It never reboots the bar for it: a bar
-  that restarts can switch the TV on over HDMI-CEC.
+  implementation is not evidence that calibration works. No line for the processor's console
+  (op `0x09`, stock's TAP passthrough) is sent.
+- The processor is the module's watchdog (stock ginger.bin 1.16.7, W41): after one unanswered
+  health ask it asks every second, and after 60 more misses, about a minute, it gives the module
+  up (orange lamps) and ignores health messages until the bar is reset. Stock avoids that state
+  with a small process that only answers, and reboots the module when it dies. soundtapd answers
+  health and echo in the link's reader goroutine, before any other handling and behind nothing
+  playback holds; the tty stays open through a graceful shutdown; and on the ST300 init.d kills a
+  soundtapd whose link heartbeat (`/run/soundtap/lpm.alive`) stops counting for 20 s.
+- When the processor has said nothing for two minutes anyway, soundtapd sends stock's reboot
+  request (op `0x08`, `SendRebootRequest`). The processor takes it as a reboot of the whole bar,
+  which power-cycles the module (a cold boot) and can switch the TV on over HDMI-CEC. So it is
+  written to the `lpm-reboot` mark (synced) before it goes out, goes out at most once an hour,
+  and not again until the processor answered after the last one. Not yet proven on the bar.
+- Op `0xa4` with byte 5 = 1 (the power microcontroller's "module power on", which rearms the
+  processor's watchdog) might bring the processor back without a reboot. It is unverified and
+  not stock behaviour: soundtapd sends it only on `POST /debug/lpm/rearm` on the alpha image's
+  loopback debug port, for an owner-approved bench test.
 - Do not derive a fixed link timeout from an estimate; the processor's health cadence is recorded
   in the [install records](../hardware/install-records.md#soundtouch-300). Tests on the bar follow
   [the ST300 candidate validation](../hardware/hardware-test.md#soundtouch-300-candidate-validation).

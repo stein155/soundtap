@@ -59,9 +59,21 @@ func pprofWanted(profileFile string) bool {
 }
 
 // pprofHandler is net/http/pprof on a mux of its own: the package also registers on
-// http.DefaultServeMux, which nothing in soundtapd serves.
-func pprofHandler() http.Handler {
+// http.DefaultServeMux, which nothing in soundtapd serves. On the same loopback port,
+// POST /debug/lpm/rearm runs the ST300's bench rearm (lpm.Link.BenchRearm): an
+// unverified frame, for an owner-approved bench test only.
+func pprofHandler(log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /debug/lpm/rearm", func(w http.ResponseWriter, _ *http.Request) {
+		err := soundbar.BenchRearm(log)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+
+			return
+		}
+
+		_, _ = w.Write([]byte("sent\n"))
+	})
 	mux.HandleFunc("/debug/pprof/", pprof.Index)
 	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
 	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
@@ -89,7 +101,7 @@ func startPprof(ctx context.Context, log *slog.Logger) string {
 		return ""
 	}
 	// A CPU profile or trace runs for its ?seconds=, so no write deadline.
-	srv := &http.Server{Handler: pprofHandler(), ReadHeaderTimeout: pprofHeaderTimeout}
+	srv := &http.Server{Handler: pprofHandler(log), ReadHeaderTimeout: pprofHeaderTimeout}
 
 	log.Info("pprof on loopback (alpha image)", "addr", listener.Addr().String())
 	goSafe("pprof", func() {

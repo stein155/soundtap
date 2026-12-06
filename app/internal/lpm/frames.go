@@ -179,16 +179,16 @@ func lpmRadioStatusFrame(mhz int, netStatus byte) []byte {
 // lpmRadioRefresh is how often the radio status goes out again unchanged.
 const lpmRadioRefresh = time.Minute
 
-// lpmGiveUp is how long a processor that has talked before may stay silent, health messages
-// and all, before soundtapd logs that it gave the module up. A processor that missed the
-// module's health messages for too long gives the module up and stays so until the bar is
-// powered off and on (2026-11-10). soundtapd never reboots the bar for it: stock's own
-// heartbeat timer only logs and marks the link down, and a reboot of the bar can wake the
-// TV over HDMI-CEC.
+// lpmGiveUp is how long the processor may stay silent, health messages and all, before
+// soundtapd takes it that it gave the module up. It does so ~1 minute after its first
+// unanswered health ask (recovery.go) and stays so until the bar is reset; while it runs it
+// asks every ~5 s, so two minutes of silence is no pause. soundtapd then reboots the bar
+// (lpmReboot, rebootBar), which power-cycles the module too and can wake the TV over
+// HDMI-CEC, so at most once an hour and never again while the last one brought no answer.
 const lpmGiveUp = 2 * time.Minute
 
 // lpmSilence is how long the processor may say nothing before soundtapd sends its health
-// message unasked and logs the silence. The processor asks for it every 5 s while it runs.
+// message unasked and logs the silence. The processor asks for it every ~5 s while it runs.
 const lpmSilence = 10 * time.Second
 
 // lpmNetStatus is the network value the processor's Wi-Fi lamp reads: 0 none (off), 1 setup

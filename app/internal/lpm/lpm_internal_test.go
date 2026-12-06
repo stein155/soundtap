@@ -710,47 +710,6 @@ func TestLPMNetWiredValue(t *testing.T) {
 	}
 }
 
-// A processor that gave the module up is never rebooted: soundtapd only keeps sending its
-// health message, in this session and the next.
-func TestCheckSilenceNeverRebootsTheBar(t *testing.T) {
-	t.Parallel()
-
-	link := New(t.TempDir(), "0123456789abcd")
-
-	var sent []string
-
-	giveUp := func() {
-		sess := &session{
-			l: link, spk: nil, keys: nil, log: slog.New(slog.DiscardHandler),
-			send: func(what string, frame []byte) {
-				sent = append(sent, what)
-				if frame[1] != lpmHealth {
-					t.Errorf("sent %q, op %#x, want only the health message", what, frame[1])
-				}
-			},
-			fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
-			quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
-			lastFrame: atomic.Int64{}, seen: nil, silent: false,
-		}
-
-		for range 2 { // the processor talked, then said nothing past lpmGiveUp
-			sess.lastFrame.Store(time.Now().Add(-lpmGiveUp - time.Second).UnixNano())
-			sess.checkSilence()
-
-			if got := sess.lastFrame.Load(); got != 0 {
-				t.Fatalf("lastFrame = %d after a give-up, want 0", got)
-			}
-		}
-	}
-
-	giveUp()
-	giveUp() // a new session, as after the link is opened again
-
-	if len(sent) != 4 {
-		t.Fatalf("sent %q, want the health message once per check", sent)
-	}
-}
-
 // A choice whose save failed is saved again by the next report of the same value: the
 // value in memory alone said it was kept, and the file stayed stale until the bar
 // changed it.
@@ -1000,6 +959,7 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 		l: New(t.TempDir(), "test"), spk: spk, keys: nil, log: slog.New(slog.DiscardHandler), send: send,
 		fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
 		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
-		lastFrame: atomic.Int64{}, seen: nil, silent: false,
+		lastFrame: atomic.Int64{}, started: time.Now().UnixNano(), readerDone: atomic.Bool{},
+		seen: nil, silent: false, rebootTried: false, dropping: false,
 	}
 }
