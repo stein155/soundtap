@@ -123,8 +123,13 @@ for 1.0 by the owner's decision; their earlier results stay in the install recor
 
 ## Wanted before the first release
 
-- [ ] First install from Bose software older than 27.0.6. The installers' minimums stay the
-      oldest recorded install per model ([versions.json](../installer/versions.json)).
+- [ ] First install from Bose software older than 27.0.6 on the current install code. Recorded
+      so far, both on 2026-11-14 with a development build from before 0.1.0-alpha.1: the
+      Wireless Link from 20.0.6 and the ST10 from 22.0.3
+      ([install records](../hardware/install-records.md)). The ST20 and the ST300 have only been
+      installed from 27.0.6. The installers check no Bose version;
+      [versions.json](../installer/versions.json) and the [install guide](install.md) name the
+      oldest recorded install per model.
 - [ ] Tests that fail by timing under load, on the CI runner as well as the machines tried
       so far.
 - [ ] Multiroom sync ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md)) checked by ear
