@@ -1521,8 +1521,9 @@ static int ap_tx_eth(const unsigned char *f, unsigned n)
  * security under the link (sec_changed). One alone did not: a single odd frame dropped a good link
  * (hardware 2026-12-06, back after 6 s; which frame it was, the log line below shows next time).
  * Beacons are not authenticated, so this stops a single forged frame, not a burst: three forged
- * beacons with an interval of 512 TU or more all pass the core's thinning (bco/wild/fw mac.c) and
- * still end the link, also under PMF. */
+ * beacons with an interval of 512 TU or more all pass the core's thinning (bco/wild/fw mac.c), and
+ * three forged probe responses to us are not thinned at all; either still ends the link, also
+ * under PMF. */
 static void cur_beacon(const volatile unsigned char *b, unsigned n)
 {
     if (!have_cur || !same(b + 0xac + 16, cur.bssid, 6))
@@ -1534,10 +1535,13 @@ static void cur_beacon(const volatile unsigned char *b, unsigned n)
     if (n <= 0xac + RXBODY + 11)
         return;
     if (!(b[0xac + RXBODY + 10] & 0x10) != (prof_sec == WIFI_SEC_OPEN)) {
-        /* frame control, capability's low byte, channel scanned (0 home), count; then the length */
+#ifdef BCO_DEBUG_TRACE
+        /* frame control, capability's low byte, channel scanned (0 home), count; then the length.
+         * Trace build only: the shipped one stays quiet on the UART while the link is up. */
         hex("link privacy mismatch ", (unsigned)b[0xac] << 24 | (unsigned)b[0xac + RXBODY + 10] << 16 |
                                           (scan_chan & 0xff) << 8 | ((sec_bad + 1) & 0xff));
         hex("link privacy mismatch len ", n);
+#endif
         if (++sec_bad >= WIFI_SEC_MISMATCHES)
             sec_changed = 1;
     } else {
@@ -1585,7 +1589,9 @@ static int beacon_lost(void)
     /* Only while the radio is home and the SCM's frames flow: not while a background scan drains
      * the TX buffers before it leaves the channel, where the answer would come once it is gone. */
     if (tx_hold == TX_OPEN && (bg_phase == BG_IDLE || bg_phase == BG_HOME) && send_loss_probe()) {
+#ifdef BCO_DEBUG_TRACE
         hex("link beacons gone, probe ", loss_probes);
+#endif
         loss_probes++, loss_probe_t = now;
     }
     return 0;

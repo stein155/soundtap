@@ -543,6 +543,7 @@ int main(void)
      * and the probes sent stay counted, the last one given a full interval again */
     cmd_ring();
     last_beacon = now - 9000, last_ap_rx = now - 300, off_since = now - 200, loss_probes = 2;
+    loss_probe_t = now - 1200; /* the last probe went out before the visit */
     unsigned was = now;
     assert(go_home());
     assert(last_beacon == was - 8800 && last_ap_rx == was - 100 && loss_probes == 2 && loss_probe_t == was);

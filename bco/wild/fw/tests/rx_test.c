@@ -454,12 +454,12 @@ static void home_probe_response(void)
     struct rxd d;
     unsigned len;
     setup(0);
+    memcpy(join_bssid, BSSID, 6);                   /* as left by a join that ended */
     len = mgmt_frame(0x50, OWN, 12);
     air_rx(fbuf, len, ST_IN | ST_ADDR);
     CHECK(rxq_in == 0, "before the join: not kept");
     acked();
     joined = 1;
-    memcpy(join_bssid, BSSID, 6);
     air_rx(fbuf, len, ST_IN | ST_ADDR);
     CHECK(rxq_in == 1 && acked(), "joined: kept and ACKed");
     int got = delivered(&d);
@@ -474,6 +474,21 @@ static void home_probe_response(void)
     hdr(fbuf, 0x50, 0, OWN, OTHER, OTHER);
     air_rx(fbuf, len, ST_IN | ST_ADDR);
     CHECK(rxq_in == 1, "another BSS: not kept");
+    hdr(fbuf, 0x50, 0, OWN, BSSID, OTHER);
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1, "the BSSID as sender only, another BSS in A3: not kept");
+    /* in a passive listen a probe response is no scan result and not ours to keep; in an active
+     * one it is a scan result, ACKed as before also when the queue is full */
+    len = mgmt_frame(0x50, OWN, 12);
+    dwell_state = 4;
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1, "passive listen: not kept");
+    acked();
+    dwell_state = 6;
+    rxq_out = rxq_in - RXQ;
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1 && acked(), "active listen, queue full: not kept, still ACKed");
+    rxq_out = out, dwell_state = 0;
     acked();
     len = mgmt_frame(0x50, OTHER, 12);
     air_rx(fbuf, len, ST_IN | ST_ADDR);

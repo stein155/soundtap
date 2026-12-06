@@ -169,9 +169,11 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   must agree (Privacy for WEP and WPA, none for an open network); joined, three beacons or
   probe responses in a row that disagree end the link with link event 7 (a single one does not).
   Known limit: beacons are not authenticated, so this stops a single odd or forged frame, not a
-  burst. Three forged beacons with an interval of 512 TU or more all pass the core's thinning and
-  still end the link, also under PMF; only beacon protection would stop that. Each mismatch logs
-  `link privacy mismatch` (frame control, capability, channel, count) and its length. The driver refuses a connect to a BSS whose cached
+  burst. Three forged beacons with an interval of 512 TU or more all pass the core's thinning, and
+  three forged probe responses to the speaker are not thinned at all; either still ends the link,
+  also under PMF; only beacon protection would stop that. The trace build (`link-own-trace`) logs
+  each mismatch as `link privacy mismatch` (frame control, capability, channel, count) and its
+  length; the shipped build stays quiet on the UART. The driver refuses a connect to a BSS whose cached
   Privacy bit disagrees.
 - A hidden network leaves its SSID out of the beacon. The scan's second pass sends a probe request
   naming the profile's SSID (the core's probe from payload bytes 6 onward), the access point

@@ -6,7 +6,8 @@
  *
  * - the shipped build writes nothing to the UART while the link is up or a scan runs: say()
  *   busy-waits per character, and USB and the RX rings go unserviced meanwhile. Those lines
- *   belong to the trace build (-DBCO_DEBUG_TRACE, link-own-trace);
+ *   belong to the trace build (-DBCO_DEBUG_TRACE, link-own-trace). Also not for a beacon with
+ *   the wrong Privacy bit, nor for the probes sent while beacons stop and data still comes;
  * - a scan's last pass probes for the profile's SSID, so a hidden network answers; the first
  *   pass stays a wildcard;
  * - the join takes the strongest matching BSS, on a tie the one heard last, and carries its
@@ -96,6 +97,18 @@ static void set_bss(unsigned i, const char *ssid, unsigned last, signed char rss
     memcpy(b->ies, ap_rates, sizeof ap_rates), b->ielen = sizeof ap_rates;
 }
 
+/* Host-side TX frame buffers and the management frame ring, as wifi_join_test.c. */
+static unsigned char txmem[NTXFBUF * TXFBUF] __attribute__((aligned(8)));
+static unsigned frmbuf[28 * 6];
+static void tx_frames(void)
+{
+    memset(frmbuf, 0, sizeof frmbuf);
+    wr_init(&frm[2], 0, (uintptr_t)frmbuf, 28, 0x18, 5);
+    txfbase = (unsigned)(uintptr_t)txmem;
+    for (txnfree = 0; txnfree < NTXFBUF; txnfree++)
+        txfbuf[txnfree] = txfbase + txnfree * TXFBUF, txbusy[txnfree] = 0;
+}
+
 int main(void)
 {
     /* ---- quiet while up: no heartbeat, no per-state trace ---- */
@@ -105,6 +118,7 @@ int main(void)
     THR = 0;
     poll_quiet(1, 10000, "up");
     assert(state == WIFI_UP);
+
 
     /* ---- a whole scan, quiet, with the last pass directed at "Lab" ---- */
     cmd_ring();
@@ -168,6 +182,38 @@ int main(void)
     assert(state == WIFI_JOINING && jstep == J_SETUP);
     assert(!memcmp(cur.bssid, bsstab[2].bssid, 6) && cur.caps == 0x0431);
 
-    printf("ok: the shipped build is quiet on the UART, probes the profile's SSID and joins the strongest BSS\n");
+    /* a beacon of the joined access point with the wrong Privacy bit, short of leaving: quiet */
+    static const unsigned char ap[6] = {0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0x01};
+    copy(cur.bssid, ap, 6), prof_sec = WIFI_SEC_PSK;
+    state = WIFI_UP, now = 40000, THR = 0;
+    link_up();
+    static unsigned char f[0xcc + 16];
+    f[0x94] = 0x18, f[0xac] = 0x80, f[0xcc + 10] = 0x01; /* ESS, no Privacy */
+    memcpy(f + 0xac + 10, ap, 6), memcpy(f + 0xac + 16, ap, 6);
+    cur_beacon(f, sizeof f);
+    assert(sec_bad == 1 && !sec_changed && !THR);
+
+    /* beacons stop while the access point's data still comes: probes go out, quietly */
+    tx_frames();
+    copy(own, (const unsigned char *)"\x02\x00\x00\x00\x00\x02", 6);
+    static unsigned char d[0xcc + 8 + 20];
+    d[0x94] = 0x18, d[0x97] = 0xc4, d[0xac] = 0x08, d[0xac + 1] = 0x02; /* data, FromDS */
+    memset(d + 0xac + 4, 0xff, 6), memcpy(d + 0xac + 10, ap, 6);
+    memcpy(d + 0xcc, "\xaa\xaa\x03\x00\x00\x00\x08\x00", 8);
+    d[0xcc + 8] = 0x45, d[0xcc + 8 + 3] = 20;
+    unsigned sent = wifi_tx_frames;
+    last_beacon = now, link_up();
+    for (unsigned t = now + 1, t0 = now; t < t0 + WIFI_BEACON_LOSS_MS + 2 * WIFI_LOSS_PROBE_MS + 500; t++) {
+        if (t % 100 == 0)
+            rx_station(d, sizeof d);
+        wifi_poll(t);
+        if (THR) {
+            fprintf(stderr, "wifi_poll: UART output at %u ms while probing\n", t);
+            exit(1);
+        }
+    }
+    assert(state == WIFI_UP && loss_probes == 3 && wifi_tx_frames == sent + 3);
+
+    printf("ok: the shipped build is quiet on the UART (also on a Privacy mismatch and while probing), probes the profile's SSID and joins the strongest BSS\n");
     return 0;
 }
