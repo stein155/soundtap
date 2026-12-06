@@ -69,7 +69,7 @@ APConfig-taigan has no PowerAmp object, and stock never puts the amplifiers in s
 device tree holds ampstby (gpio1_23) high from boot.
 
 Stock settings:
-- volume 50 by default, range 30–70;
+- volume 50 by default, wake thresholds 30 and 70;
 - chime 50;
 - mute delays 1000/1000 ms;
 - stereo pairs possible.

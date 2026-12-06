@@ -242,7 +242,8 @@ func TestSeriesIIIIsTheST10Module(t *testing.T) {
 	}
 }
 
-// Stock starts the ST10 and the Wireless Link at 50 and the rest at 30 (BoseApp-<variant>.xml).
+// Stock starts the ST10, the Wireless Link and the Portable at 50 and the rest at 30
+// (BoseApp-<variant>.xml, for an adapter BoseApp-<host>.xml).
 func TestDefaultVolumeIsStocks(t *testing.T) {
 	t.Parallel()
 
@@ -257,10 +258,54 @@ func TestDefaultVolumeIsStocks(t *testing.T) {
 		"st300":           {st300(), 30},
 		"st20 series III": {seriesIII("spotty3"), 30},
 		"st30 series III": {seriesIII("mojo3"), 30},
+		"sa5":             {sa5(), 30},
+		"portable":        {portable(), 50},
+		"adapter sm2":     {adapter(), 30},
+		"adapter scm":     {adapterSCM(), 30},
 	} {
 		if testCase.profile.DefaultVolume != testCase.want {
 			t.Errorf("%s = %d, want %d", name, testCase.profile.DefaultVolume, testCase.want)
 		}
+	}
+}
+
+// A wake comes back between stock's thresholdLow and thresholdHigh for the board: 10 and 70
+// on the speakers, 30 and 70 on the Portable, 0 and 100 behind every adapter's host, 10 and
+// 100 on the Wireless Link (BoseApp-<variant>.xml of Bose's 27.0.6 packages).
+func TestWakeBoundsAreStocks(t *testing.T) {
+	t.Parallel()
+
+	for name, testCase := range map[string]struct {
+		profile   Model
+		low, high int
+	}{
+		"st10":        {st10(), 10, 70},
+		"st20":        {st20(), 10, 70},
+		"st30":        {st30(), 10, 70},
+		"wla":         {wla(), 10, 100},
+		"sa5":         {sa5(), 10, 70},
+		"portable":    {portable(), 30, 70},
+		"adapter sm2": {adapter(), 0, 100},
+		"adapter scm": {adapterSCM(), 0, 100},
+	} {
+		if testCase.profile.WakeVolumeMin != testCase.low || testCase.profile.WakeVolumeMax != testCase.high {
+			t.Errorf("%s wakes between %d and %d, want %d and %d", name,
+				testCase.profile.WakeVolumeMin, testCase.profile.WakeVolumeMax, testCase.low, testCase.high)
+		}
+	}
+}
+
+// Stock's burns_sm2 tree has its bose,shelby-ir disabled, so the SA-5's profile names no
+// device and reports no infrared.
+func TestSA5HasNoInfraredReceiver(t *testing.T) {
+	t.Parallel()
+
+	if got := sa5().IRDev; got != "" {
+		t.Errorf("sa5().IRDev = %q, want none", got)
+	}
+
+	if caps := sa5().Capabilities(); slices.Contains(caps, "ir") {
+		t.Errorf("sa5().Capabilities() = %q, want no ir", caps)
 	}
 }
 

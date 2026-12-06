@@ -273,10 +273,14 @@ func seriesIII(variant string) Model {
 // the controller at 0x1d on I2C1 and two lamps (the Series III's), and its audio runs as the
 // ST10's: McASP0 at 46875 Hz into the AIC3256, which feeds the amplifier board. The controller
 // reports the amplifier's state, faults and a thermal gain the host applies (APConfig-burns
-// AUDIO_DEVICE_TYPE_SHELBY_STM32, PowerAmpWithStatus). Chime 25 is stock's.
+// AUDIO_DEVICE_TYPE_SHELBY_STM32, PowerAmpWithStatus). Chime 25 and volume 30 are stock's
+// (BoseApp-burns.xml defaultValue; its thresholds are the ST10's), and there is no infrared
+// receiver: stock's burns_sm2 tree has its bose,shelby-ir disabled.
 func sa5() Model {
 	profile := st10()
 	profile.Type = "SoundTouch SA-5"
+	profile.IRDev = ""
+	profile.DefaultVolume = 30
 	profile.AICConfig = "burns_sm2_normal.cfg"
 	profile.LEDDir = ledClassDir
 	profile.STM32Amp = true
@@ -291,7 +295,8 @@ func sa5() Model {
 // the host plays it: SoundTap selects the adapter on the host, which applies the volume, over
 // the Bose link on UART0 (APConfig-<host> hasAIC=false, hasABL=true, VOLUME_FORWARD_ABL).
 // There is no amplifier, IR receiver or panel, and the mute is the host's (ABLMute): the
-// device tree holds the converter enabled and mute_out where stock leaves it.
+// device tree holds the converter enabled and mute_out where stock leaves it. Every host's
+// BoseApp-<host>.xml starts at volume 30 with thresholds 0 and 100, so a wake keeps the level.
 func adapter() Model {
 	profile := st10()
 	profile.Type = "SoundTouch adapter"
@@ -302,6 +307,8 @@ func adapter() Model {
 	profile.IRDev = ""
 	profile.LEDDir = ledClassDir
 	profile.HostLink, profile.HostLinkDev = true, "/dev/ttyS0"
+	profile.DefaultVolume = 30
+	profile.WakeVolumeMax, profile.WakeVolumeMin = 100, 0
 
 	return profile
 }
@@ -310,6 +317,7 @@ func adapter() Model {
 // board with UART0 as the Bose link instead of the IR receiver. Unlike the SM2 adapter it keeps
 // the codec (APConfig-<host> on scm: hasAIC=true, lisa_scm_normal.cfg); the host still applies
 // the volume, so the codec runs at unity once the host is known. No amplifier, IR or panel.
+// The volume start and thresholds are the SM2 adapter's: the same BoseApp-<host>.xml.
 func adapterSCM() Model {
 	profile := st20()
 	profile.Type = "SoundTouch adapter"
@@ -321,6 +329,7 @@ func adapterSCM() Model {
 	// ttyS0 is the BCO's UART on every SCM tree (the ST20's serial0 alias); the adapter's
 	// tree names UART0 serial1.
 	profile.HostLink, profile.HostLinkDev = true, "/dev/ttyS1"
+	profile.WakeVolumeMax, profile.WakeVolumeMin = 100, 0
 
 	return profile
 }
@@ -329,7 +338,8 @@ func adapterSCM() Model {
 // taigan_scm and spotty_scm device trees differ in four things only: the battery gauge at
 // 0x0b on I2C0, the RTC alarm's interrupt, the codec script and no sync-out. APConfig-taigan
 // has no PowerAmp object, so the amplifiers are never put in standby (the device tree holds
-// ampstby high) and a stereo pair is possible; volume 50 and chime 50 are stock's.
+// ampstby high) and a stereo pair is possible; volume 50 and chime 50 are stock's, and so is
+// the wake floor of 30 (BoseApp-taigan.xml thresholdLow).
 func portable() Model {
 	profile := st20()
 	profile.Type = "SoundTouch Portable"
@@ -338,6 +348,7 @@ func portable() Model {
 	profile.Battery = true
 	profile.ChimeVolume = 50 // APConfig-taigan.xml
 	profile.DefaultVolume = 50
+	profile.WakeVolumeMin = 30
 
 	return profile
 }
