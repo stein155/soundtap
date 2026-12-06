@@ -97,26 +97,6 @@ func (s *Speaker) MarkMuted() {
 	}
 }
 
-// Unmute lifts a mute that something other than this daemon ended, the soundbar's
-// processor reporting its level unmuted: SetVolume alone keeps a mute on any level that
-// is not higher.
-func (s *Speaker) Unmute() {
-	s.lock()
-	before, changed := s.outputLocked(), s.muted
-	s.muted = false
-	notify := s.onPlayChange
-	volChanged := s.volumeHookLocked(before)
-	s.unlock()
-
-	if volChanged != nil {
-		volChanged()
-	}
-
-	if changed && notify != nil {
-		notify()
-	}
-}
-
 // volumeHookLocked returns the notification to fire once the lock is dropped, or nil
 // when the volume did not change. Call with s.mu held, invoke the result after
 // unlocking: hooks must never run under the state mutex.

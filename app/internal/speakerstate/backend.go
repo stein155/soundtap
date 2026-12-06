@@ -132,18 +132,33 @@ func (s *Speaker) Volume(ctx context.Context) (int, error) {
 // Control Center and the phone's hardware keys all drive it. A browser showing
 // the speaker must follow that, not sit on a stale number until its next poll.
 func (s *Speaker) SetVolume(ctx context.Context, level int) error {
-	return s.setVolume(ctx, level, false)
+	return s.writeVolume(ctx, level, raiseFromStored)
 }
 
 // SetHeardVolume is SetVolume for a controller that was shown the level heard, 0 while
 // muted (the Home tile, Spotify): to it any level above 0 on a muted speaker is a raise,
 // so it unmutes, even below the level stored for the unmute.
 func (s *Speaker) SetHeardVolume(ctx context.Context, level int) error {
-	return s.setVolume(ctx, level, true)
+	return s.writeVolume(ctx, level, raiseFromHeard)
 }
 
-//nolint:revive // flag-parameter: heard picks the level a raise is measured from
-func (s *Speaker) setVolume(ctx context.Context, level int, heard bool) error {
+// SetUnmutedVolume sets a level that plays unmuted, whatever it is: one the soundbar's
+// processor or the adapter's host reported unmuted, or the alarm's. The level and the
+// end of the mute are one step, so a mute pressed meanwhile is not lost.
+func (s *Speaker) SetUnmutedVolume(ctx context.Context, level int) error {
+	return s.writeVolume(ctx, level, playUnmuted)
+}
+
+// unmuteRule is when a level written to a muted speaker ends the mute.
+type unmuteRule int
+
+const (
+	raiseFromStored unmuteRule = iota // a level above the one stored for the unmute
+	raiseFromHeard                    // a level above the one heard, 0 while muted
+	playUnmuted                       // any level: it is played unmuted
+)
+
+func (s *Speaker) writeVolume(ctx context.Context, level int, rule unmuteRule) error {
 	err := live(ctx)
 	if err != nil {
 		return err
@@ -152,13 +167,13 @@ func (s *Speaker) setVolume(ctx context.Context, level int, heard bool) error {
 	level = clamp(level, 0, maxVolume)
 
 	s.lock()
-	before, from := s.outputLocked(), s.volume
+	before := s.outputLocked()
 
-	if heard {
-		from = before
-	}
+	// The level a raise is measured from; -1 makes any level end the mute.
+	from := map[unmuteRule]int{raiseFromStored: s.volume, raiseFromHeard: before, playUnmuted: -1}[rule]
 
 	unmute := s.muted && level > from // turning it up is asking to hear it
+
 	changed := level != s.volume || unmute
 	s.volume, s.muted = level, s.muted && !unmute
 	notify := s.onPlayChange

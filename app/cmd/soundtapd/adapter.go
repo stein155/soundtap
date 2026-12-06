@@ -50,8 +50,7 @@ func (a adapterSpeaker) Volume() int { return a.speaker.StatusSnapshot().Volume 
 // SetVolume takes a level the host reported unmuted: the host plays it, so SoundTap's mute
 // ends too, also when the level is below the one stored for the unmute.
 func (a adapterSpeaker) SetVolume(level int) {
-	_ = a.speaker.SetVolume(a.ctx, level)
-	a.speaker.Unmute()
+	_ = a.speaker.SetUnmutedVolume(a.ctx, level)
 }
 
 // HostLeft follows the host to its own source or off, as stock does: SoundTap stops.

@@ -108,16 +108,25 @@ func TestSetVolumeUnmutesOnlyOnARaise(t *testing.T) {
 	}
 }
 
-// Unmute lifts the mute and the level is heard again.
-func TestUnmute(t *testing.T) {
+// SetUnmutedVolume ends the mute also on a lower level, and not when the context is done.
+func TestSetUnmutedVolume(t *testing.T) {
 	t.Parallel()
 
 	spk := speakerstate.New()
 	spk.ApplyKey("MUTE")
-	spk.Unmute()
 
-	if st := spk.StatusSnapshot(); st.Muted || st.Output() != 30 {
-		t.Fatalf("after Unmute: %+v, want 30 heard", st)
+	done, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	err := spk.SetUnmutedVolume(done, 20)
+	if err == nil || !spk.Muted() {
+		t.Fatalf("cancelled: err %v muted %v, want an error and still muted", err, spk.Muted())
+	}
+
+	_ = spk.SetUnmutedVolume(context.Background(), 20)
+
+	if st := spk.StatusSnapshot(); st.Muted || st.Output() != 20 {
+		t.Fatalf("after SetUnmutedVolume(20): %+v, want 20 heard", st)
 	}
 }
 
@@ -273,7 +282,7 @@ func TestMarkMutedKeepsTheLevelAndSendsNoVolume(t *testing.T) {
 		t.Fatalf("muted=%v volume=%d hooks=%d", st.Muted, st.Volume, fired)
 	}
 
-	spk.Unmute()
+	_ = spk.SetUnmutedVolume(context.Background(), 6)
 
 	if st := spk.StatusSnapshot(); st.Muted || st.Output() != 6 {
 		t.Fatalf("after unmute muted=%v output=%d", st.Muted, st.Output())

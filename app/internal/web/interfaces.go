@@ -76,10 +76,11 @@ type MuteReporter interface {
 	Muted() bool
 }
 
-// MuteLifter is a Backend that can end a mute outright, and set a level measured from the
-// level heard (0 while muted) for a controller that was shown that, such as Spotify.
+// MuteLifter is a Backend that can set a level that plays unmuted in one step, and a level
+// measured from the level heard (0 while muted) for a controller that was shown that, such
+// as Spotify.
 type MuteLifter interface {
-	Unmute()
+	SetUnmutedVolume(ctx context.Context, level int) error
 	SetHeardVolume(ctx context.Context, level int) error
 }
 

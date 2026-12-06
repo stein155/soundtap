@@ -141,6 +141,13 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if body.Source == sourceSpotify && s.spotify != nil {
+		if s.spotify.Echo(volume) {
+			// SoundTap's own level coming back from librespot, not a change in the app.
+			writeJSON(w, http.StatusOK, map[string]int{"volume": volume})
+
+			return
+		}
+
 		s.spotify.NoteVolume(volume)
 	}
 

@@ -391,7 +391,7 @@ type unmutedBetween struct {
 func (u unmutedBetween) Muted() bool {
 	muted := u.Speaker.Muted()
 	if u.reads.Add(1) == 2 {
-		u.Unmute()
+		_ = u.Key(context.Background(), "MUTE") // muted: the press unmutes
 	}
 
 	return muted
@@ -1943,5 +1943,61 @@ func TestFollowRefusesAMistypedKey(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status %d, want 400: a typo must not leave the group", rec.Code)
+	}
+}
+
+// librespot reports back the levels SoundTap sends it: the 0 sent on MUTE, and late, the
+// level before it. Neither is a change in a Spotify app, so neither overwrites the stored
+// level or lifts the mute.
+func TestSpotifyEchoOfSoundTapsOwnLevelIsDropped(t *testing.T) {
+	t.Parallel()
+
+	srv, spk, _ := radioServer(t)
+	sent := make(chan string, 8)
+	ctl := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+
+		sent <- r.URL.Query().Get("percent")
+	}))
+	t.Cleanup(ctl.Close)
+
+	client := &spotify.Client{Ctl: ctl.URL, HTTP: ctl.Client(), DiscoveryDir: ""}
+
+	srv.AttachForTest(func(h *Attached) { h.Spotify.Client, h.Spotify.Account = client, nil })
+
+	spk.OnVolume(client.FollowVolume(t.Context()))
+
+	handler := srv.Handler()
+	await := func(want string) {
+		t.Helper()
+
+		select {
+		case got := <-sent:
+			if got != want {
+				t.Fatalf("sent %s to librespot, want %s", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s never sent to librespot", want)
+		}
+	}
+
+	radioDo(t, handler, http.MethodPost, "/api/volume", `{"volume":40}`)
+	await("40")
+
+	_ = spk.Key(context.Background(), "MUTE")
+
+	await("0")
+
+	radioDo(t, handler, http.MethodPost, "/api/volume", `{"volume":0,"source":"SPOTIFY"}`)
+	radioDo(t, handler, http.MethodPost, "/api/volume", `{"volume":40,"source":"SPOTIFY"}`)
+
+	if st := spk.StatusSnapshot(); st.Volume != 40 || !st.Muted {
+		t.Fatalf("after the echoes: %+v, want 40 muted", st)
+	}
+
+	_ = spk.Key(context.Background(), "MUTE")
+
+	if st := spk.StatusSnapshot(); st.Muted || st.Output() != 40 {
+		t.Fatalf("after MUTE again: %+v, want 40 heard", st)
 	}
 }

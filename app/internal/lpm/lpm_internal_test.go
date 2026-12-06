@@ -822,7 +822,7 @@ func TestStandbyKeepsTheSpeakersVolume(t *testing.T) {
 			t.Fatalf("in standby: volume %d muted %v, want 3 muted", v, spk.Muted())
 		}
 
-		spk.Unmute()
+		_ = spk.SetUnmutedVolume(ctx, 3)
 
 		run, cancel := context.WithCancel(ctx)
 		go sess.followPlayback(run)

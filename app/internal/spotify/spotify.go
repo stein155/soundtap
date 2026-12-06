@@ -53,6 +53,9 @@ const (
 	maxCtlBody = 8 << 20
 	// volumeTimeout bounds handing one volume level to librespot.
 	volumeTimeout = 2 * time.Second
+	// echoWindow is how long a level sent to librespot may still come back as its own
+	// volume_changed report.
+	echoWindow = 5 * time.Second
 )
 
 // Client talks to librespot's control API, and through it to Spotify's own client
@@ -68,10 +71,29 @@ type Client struct {
 	// FollowVolume does not send it back: while the app's slider moves, that echo
 	// arrives stale and dragged the slider back and forth.
 	heard atomic.Int64
+
+	// sent is each level FollowVolume handed librespot lately, and when. librespot reports
+	// it back as volume_changed, late and out of order with a burst; Echo drops those.
+	sentMu sync.Mutex
+	sent   map[int]time.Time
 }
 
 // NoteVolume records a level that came from Spotify, so FollowVolume skips its echo.
 func (c *Client) NoteVolume(level int) { c.heard.Store(int64(level) + 1) }
+
+// Echo reports whether level is librespot handing back a level SoundTap sent it within
+// echoWindow, not a change made in a Spotify app. Each send is matched once. The 0 sent on
+// MUTE would otherwise overwrite the stored level, and a stale echo of an earlier level
+// would count as a raise and lift the mute.
+func (c *Client) Echo(level int) bool {
+	c.sentMu.Lock()
+	defer c.sentMu.Unlock()
+
+	at, ok := c.sent[level]
+	delete(c.sent, level)
+
+	return ok && time.Since(at) < echoWindow
+}
 
 // New returns a client for the librespot control API on CtlAddr.
 func New() *Client {
@@ -82,6 +104,8 @@ func New() *Client {
 		DiscoveryDir: "/run/soundtap/spotify",
 		cache:        metaCache{mu: sync.Mutex{}, order: nil, byKey: nil},
 		heard:        atomic.Int64{},
+		sentMu:       sync.Mutex{},
+		sent:         nil,
 	}
 }
 
@@ -323,6 +347,8 @@ func (c *Client) FollowVolume(ctx context.Context) func(int) {
 			case <-ctx.Done():
 				return
 			case level := <-latest:
+				c.noteSent(level)
+
 				sendCtx, cancel := context.WithTimeout(ctx, volumeTimeout)
 				_, _ = c.ctl(sendCtx, http.MethodPost, "/volume", url.Values{"percent": {strconv.Itoa(level)}})
 
@@ -540,4 +566,22 @@ func (c *Client) loadQuery(ctx context.Context, uri, contextURI string) (url.Val
 	}
 
 	return query, nil
+}
+
+// noteSent records a level handed to librespot, for Echo, and forgets the expired ones.
+func (c *Client) noteSent(level int) {
+	c.sentMu.Lock()
+	defer c.sentMu.Unlock()
+
+	if c.sent == nil {
+		c.sent = make(map[int]time.Time)
+	}
+
+	for l, at := range c.sent {
+		if time.Since(at) >= echoWindow {
+			delete(c.sent, l)
+		}
+	}
+
+	c.sent[level] = time.Now()
 }

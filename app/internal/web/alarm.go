@@ -268,9 +268,10 @@ func (s *Server) alarmVolume(ctx context.Context) {
 	// mute again a speaker someone unmuted in between.
 	target := max(volume, alarmMinVolume)
 
-	err = s.backend.SetVolume(ctx, target)
-	if l, ok := s.backend.(MuteLifter); ok && err == nil {
-		l.Unmute()
+	if l, ok := s.backend.(MuteLifter); ok {
+		err = l.SetUnmutedVolume(ctx, target)
+	} else {
+		err = s.backend.SetVolume(ctx, target)
 	}
 
 	if err != nil {
