@@ -343,6 +343,7 @@ var anchor = multiroom.NewAnchorDemand(multiroom.AnchorHold, pokeSnapclient)
 // restartSnapclient makes snapclient re-read which server it follows, starting it if it
 // is parked and now wanted.
 func restartSnapclient() {
+	chainSession.Add(1) // a new follow session: runChainMeter forgets the old chain
 	pokeSnapclient()
 	mediaDaemons.Restart(snapclient)
 }
