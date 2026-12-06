@@ -90,6 +90,7 @@ nav:
       - Install records: hardware/install-records.md
       - Stock MPU clock: hardware/stock-mpu-clock.md
       - Co-processor facts: hardware/coprocessor-facts.md
+      - ST30 sync-out clock: hardware/st30-sync-out.md
       - SoundTouch 10:
           - hardware/st10/README.md
           - Hardware contract: hardware/st10/hardware-contract.md

@@ -1000,6 +1000,28 @@ sa5_amp_start() {
 		log "ERROR: SA-5 amplifier controller not reset: ${sa5_amp##*/} or ${sa5_reset##*/} cannot be driven"
 	fi
 }
+# st30_sync_out: start the ST30 Series III's sync-out clock, which stock's sync_out.ko runs
+# on the ST30 only (run = 1 in mojo_sm2.dtb; 0 in spotty_sm2 and rhino_sm2). The timer and
+# its pad are the sync-out-pwm node of the Series III tree; the values are that tree's
+# comment's. 333 ns is 8 ticks of the 24 MHz system clock (stock's divider 8) and 125 ns is
+# 3 ticks, which gives the kernel's driver stock's match register (0xfffffffa, NOT 5).
+# What the clock feeds and which half of it is high are not known, and nobody has run this
+# on an ST30: a failure is logged and the boot goes on.
+st30_sync_out() {
+	for sync_chip in "${SYS_DIR}"/class/pwm/pwmchip*; do
+		[ "$(tr -d '\000' <"${sync_chip}/device/of_node/name" 2>/dev/null)" = sync-out-pwm ] || continue  # a chip with no tree node is not ours
+		echo 0 >"${sync_chip}/export" 2>/dev/null || true  # already exported (EBUSY)
+		if echo 333 >"${sync_chip}/pwm0/period" && echo 125 >"${sync_chip}/pwm0/duty_cycle" &&
+			echo 1 >"${sync_chip}/pwm0/enable"; then
+			sync_read="period $(cat "${sync_chip}/pwm0/period") ns, duty $(cat "${sync_chip}/pwm0/duty_cycle") ns"
+			log "ST30 sync-out clock on (${sync_chip##*/}: ${sync_read}, enable $(cat "${sync_chip}/pwm0/enable"))"
+		else
+			log "ERROR: ST30 sync-out clock not started: ${sync_chip##*/} refused the period, the duty cycle or the enable"
+		fi
+		return 0
+	done
+	log "ERROR: ST30 sync-out clock not started: no PWM chip of sync-out-pwm"
+}
 select_audio_output() {
 # shellcheck disable=SC2250 # os/tests/hardware/test_wla_audio.py matches this text as written
 if [ "${MODEL}" = st20 ]; then
@@ -1292,6 +1314,8 @@ grant 0660 "${DEV_DIR}"/watchdog "${DEV_DIR}"/watchdog0 "${DEV_DIR}"/lirc0 "${DE
 	"${DEV_DIR}"/shelby-leds/* "${DEV_DIR}"/fb0
 # The SCM adapter's Bose link: ttyS0 is its BCO, as on every SCM board, and UART0 is ttyS1.
 [ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != lisa ] || grant 0660 "${DEV_DIR}"/ttyS1
+# The ST30 Series III's sync-out clock: mojo3 only, as stock.
+[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != mojo3 ] || st30_sync_out
 # NAND read-only: the readback of every write, fw_printenv, the serial and the Wi-Fi
 # calibration. A write needs soundtap-root.
 grant 0640 "${DEV_DIR}"/mtd[0-9]*

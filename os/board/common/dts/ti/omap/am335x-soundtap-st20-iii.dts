@@ -20,6 +20,14 @@
  *   the board (rmii-clock-ext). So this tree takes the ST300's mac_sw, mdio and cpsw_port nodes,
  *   which took a lease on the ST300 on 2026-11-16, and init.d/soundtap loads the CPSW modules
  *   and runs the eth0 watcher for spotty3 and mojo3 as for the ST300. Not seen on a Series III.
+ * - Sync-out: stock muxes DM timer 7's output on xdma_event_intr1 in both trees
+ *   (timer7_pins_default, <0x1b4 0x04>) and its sync_out.ko programs the timer from the
+ *   /sync_out node: run 0 in spotty_sm2, and run 1, divider 8, match 5 in mojo_sm2. The driver
+ *   (disassembled) takes clock source 0, the system clock, loads -divider, sets the match
+ *   register to NOT match, and has the output toggle on overflow and on match. Here the
+ *   kernel's own PWM driver holds the timer with the same source and the same toggle mode,
+ *   stopped, as on a stock SoundTouch 20; init.d/soundtap starts it for mojo3 alone. What the
+ *   clock feeds and which half is high are not known.
  */
 #include "am335x-soundtap-st10.dts"
 
@@ -29,6 +37,15 @@
 
 	chosen {
 		bootargs = "console=ttyS3,115200n8 root=ubi0:rootfs ro rootfstype=ubifs ubi.mtd=9,2048 rootwait init=/init mem=128M cma=8M panic=10 omap_wdt.early_enable=1 variant=spotty3 module_type=sm2 country=GB region=GB soundtap.nandroot=1 soundtap.watchdog=90";
+	};
+
+	sync_out_pwm: sync-out-pwm {
+		compatible = "ti,omap-dmtimer-pwm";
+		#pwm-cells = <3>;
+		ti,timers = <&timer7>;
+		ti,clock-source = <0x00>; /* the system clock: sync_out.ko's omap_dm_timer_set_source(timer, 0) */
+		pinctrl-names = "default";
+		pinctrl-0 = <&sync_out_pins>;
 	};
 
 	leds {
@@ -45,6 +62,13 @@
 	wifi_amber_pins: pinmux-wifi-amber-pins {
 		pinctrl-single,pins = <
 			AM33XX_PADCONF(AM335X_PIN_LCD_DATA11, PIN_OUTPUT_PULLDOWN, MUX_MODE7) /* gpio2_17 wifi amber */
+		>;
+	};
+
+	/* Stock timer7_pins_default: <0x1b4 0x04>. */
+	sync_out_pins: pinmux-sync-out-pins {
+		pinctrl-single,pins = <
+			AM33XX_PADCONF(AM335X_PIN_XDMA_EVENT_INTR1, PIN_OUTPUT_PULLDOWN, MUX_MODE4) /* timer7 */
 		>;
 	};
 
