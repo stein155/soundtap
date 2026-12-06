@@ -231,3 +231,17 @@ func TestScrubNumericSerial(t *testing.T) {
 		t.Fatalf("unexpected redaction: %s", got)
 	}
 }
+
+// The device id is a hardware MAC. Under an all-digit OUI it is twelve digits, which the
+// bare-id scan keeps as a counter; the speaker's own id goes anyway.
+func TestScrubNumericDeviceID(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+	red.learnDeviceID("001830123456")
+
+	got := red.scrub("device id: 001830123456 uptime: 123456789012")
+	if got != "device id: <mac-1> uptime: 123456789012" {
+		t.Fatalf("unexpected redaction: %s", got)
+	}
+}

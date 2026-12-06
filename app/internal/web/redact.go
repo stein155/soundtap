@@ -507,10 +507,12 @@ func (r *redactor) idPlaceholder(id string) string {
 }
 
 // learnDeviceID numbers the speaker's own device id first, so its numbering does not
-// depend on which spelling the bundle shows first.
+// depend on which spelling the bundle shows first. It is known to be an id, so it skips
+// isID's counter test: the device id is a hardware MAC (the AM335x's own, or Ethernet or
+// Wi-Fi by model and fallback), and a MAC under an all-digit OUI can be twelve digits.
 func (r *redactor) learnDeviceID(id string) {
 	id = strings.TrimSpace(id)
-	if bareID.FindString(id) == id && isID(id) {
+	if id != "" && len(id) != 36 && bareID.FindString(id) == id {
 		r.idPlaceholder(id)
 	}
 }
