@@ -56,6 +56,11 @@ func (s *Server) Follow() (string, string) { return multiroom.ReadFollow(s.multi
 //nolint:gochecknoglobals // a variable so tests can replace it
 var listenInBackground = listenAsk
 
+// confirmListen is replaceable in tests; real follows require a leader response.
+//
+//nolint:gochecknoglobals // a variable so tests can replace peer requests
+var confirmListen = requestListen
+
 func (s *Server) restartFollowing() {
 	if host := s.followedHost(); host != "" {
 		listen := listenInBackground(host)
@@ -180,6 +185,14 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		leaderID = ""
 	}
 
+	// Do not change the follow until the leader confirms it has recorded us.
+	if host != "" {
+		if err := confirmListen(r.Context(), host); err != nil {
+			apiError(w, http.StatusBadGateway, "leader did not confirm listen")
+			return
+		}
+	}
+
 	prevHost, err := s.group.Join(r.Context(), s.groupEnv(), host, leaderID)
 
 	var failed *multiroom.JoinError
@@ -192,13 +205,6 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, failed.Step.Error(), failed.Err)
 
 		return
-	}
-
-	// The restart asks asynchronously, but a successful follow response must not
-	// outrun the leader recording this listener. Keep the restart ask for other
-	// restart paths and wait for an additional best-effort ask here.
-	if host != "" {
-		listenInBackground(host)(r.Context())
 	}
 
 	if host != "" && host != prevHost {

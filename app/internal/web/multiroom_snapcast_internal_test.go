@@ -619,15 +619,15 @@ func TestFollowRefusedRightAfterAFollowerJoined(t *testing.T) {
 	}
 }
 
-// The follow response waits for the leader to receive a listen ask, even if the
-// restart's background ask has not run yet.
+// A follow must wait for the leader to confirm the listen request.
 func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps package hook
-	orig := listenInBackground
-	t.Cleanup(func() { listenInBackground = orig })
-	started := make(chan struct{}, 2)
-	release := make(chan struct{})
-	listenInBackground = func(string) func(context.Context) {
-		return func(context.Context) { started <- struct{}{}; <-release }
+	orig := confirmListen
+	t.Cleanup(func() { confirmListen = orig })
+	started, release := make(chan struct{}), make(chan struct{})
+	confirmListen = func(context.Context, string) error {
+		close(started)
+		<-release
+		return nil
 	}
 	s := new(Server)
 	s.homeDir = t.TempDir()
@@ -648,6 +648,46 @@ func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps 
 	close(release)
 	if code := <-done; code != http.StatusOK {
 		t.Fatalf("follow returned %d", code)
+	}
+}
+
+func TestFollowFailsWhenListenIsNotConfirmed(t *testing.T) { //nolint:paralleltest // swaps package hook
+	orig := confirmListen
+	t.Cleanup(func() { confirmListen = orig })
+	confirmListen = func(context.Context, string) error { return context.DeadlineExceeded }
+	s := new(Server)
+	s.homeDir = t.TempDir()
+	s.log = slog.New(slog.DiscardHandler)
+	w := httptest.NewRecorder()
+	s.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow", strings.NewReader(`{"host":"10.0.1.126"}`)))
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("follow returned %d, want 502", w.Code)
+	}
+	if host, _ := s.Follow(); host != "" {
+		t.Fatalf("failed follow changed leader to %q", host)
+	}
+}
+
+func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest // swaps downstream port
+	status := http.StatusNoContent
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+	}))
+	defer server.Close()
+	oldPort := downstreamPort
+	t.Cleanup(func() { downstreamPort = oldPort })
+	downstreamPort = server.URL[strings.LastIndex(server.URL, ":")+1:]
+	if err := requestListen(t.Context(), "127.0.0.1"); err != nil {
+		t.Fatalf("confirmed listen: %v", err)
+	}
+	status = http.StatusServiceUnavailable
+	if err := requestListen(t.Context(), "127.0.0.1"); err == nil {
+		t.Fatal("listen accepted an error response")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := requestListen(ctx, "127.0.0.1"); err == nil {
+		t.Fatal("listen accepted a canceled request")
 	}
 }
 

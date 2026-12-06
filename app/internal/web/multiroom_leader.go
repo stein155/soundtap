@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -158,24 +159,31 @@ func askListen(ctx context.Context, host string) { listenAsk(host)(ctx) }
 // listenAsk reads the leader's address now and returns the request to make, so a caller
 // can run it on the side without touching package state later.
 func listenAsk(host string) func(context.Context) {
+	return func(ctx context.Context) { _ = requestListen(ctx, host) }
+}
+
+// requestListen confirms the leader has recorded the listener, bounded by peerAskTimeout.
+func requestListen(ctx context.Context, host string) error {
+	ctx, cancel := context.WithTimeout(ctx, peerAskTimeout)
+	defer cancel()
+
 	url := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/multiroom/listen"
-	client := inviteClient
-
-	return func(ctx context.Context) {
-		ctx, cancel := context.WithTimeout(ctx, peerAskTimeout)
-		defer cancel()
-
-		// G704: the leader this speaker follows; inviteClient refuses loopback.
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, http.NoBody) //nolint:gosec // G704: see above
-		if err != nil {
-			return
-		}
-
-		resp, err := client.Do(req) //nolint:gosec // G704: as above
-		if err == nil {
-			_ = resp.Body.Close()
-		}
+	// G704: the leader this speaker follows; inviteClient refuses loopback.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, http.NoBody) //nolint:gosec // G704: see above
+	if err != nil {
+		return err
 	}
+
+	resp, err := inviteClient.Do(req) //nolint:gosec // G704: as above
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("listen request returned %s", resp.Status)
+	}
+
+	return nil
 }
 
 // postMultiroomListen lets the caller reach the stream port: a follower that comes back on
