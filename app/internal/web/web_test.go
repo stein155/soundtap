@@ -982,7 +982,7 @@ func TestPreviewModelSaysSo(t *testing.T) {
 			decodeBody(t, rec, &got)
 
 			value, sent := got["preview"]
-			if sent != want || (want && value != true) {
+			if on, _ := value.(bool); sent != want || on != want {
 				t.Errorf("GET %s: preview = %v (sent %v), want sent %v", path, value, sent, want)
 			}
 		}
