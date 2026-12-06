@@ -98,7 +98,7 @@ func TestWakeRaisesTheVolumeToTheFloor(t *testing.T) {
 		{10, 3, 10},
 		{10, 0, 0},
 		{10, 40, 40},
-		{0, 3, 3}, // the WLA: no floor
+		{0, 3, 3}, // the ST300: no floor (the WLA has 10)
 	} {
 		spk := New()
 		spk.SetWakeVolumeMin(test.min)
