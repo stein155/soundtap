@@ -227,7 +227,7 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if host != "" {
+	if reservation != "" {
 		err = commitListen(ctx, host, reservation)
 		if err != nil {
 			apiError(w, http.StatusBadGateway, "leader did not confirm the follow")
