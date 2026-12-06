@@ -105,7 +105,8 @@ func routeAccess() map[string]string {
 
 		// Hooks for the player, the receivers and bt.sh on the speaker itself.
 		"POST /api/source": loopback, "POST /api/nowplaying": loopback, "POST /api/position": loopback,
-		"POST /api/bluetooth/connected": loopback, "GET /api/speaker/audio/{name}": loopback,
+		"POST /api/bluetooth/connected": loopback, "POST /api/bluetooth/volume": loopback,
+		"GET /api/speaker/audio/{name}": loopback,
 	}
 }
 

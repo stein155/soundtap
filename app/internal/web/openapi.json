@@ -8,6 +8,7 @@
       "POST /api/nowplaying",
       "POST /api/position",
       "POST /api/bluetooth/connected",
+      "POST /api/bluetooth/volume",
       "GET /api/speaker/audio/{name}",
       "GET /",
       "GET /manifest.webmanifest"

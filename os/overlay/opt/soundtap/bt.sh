@@ -189,7 +189,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 	streaming=0
 	sel=0
 	meta=
-	btvol= btsync= btwin= btrw= btbase= btstale= btecho= btelo= behi= btfail=
+	btvol= btsent= btsent_t= btfirst=1 pcm=
 	restarts=0
 	# The loop wakes on events instead of every 3 s: bluealsa-cli monitor says
 	# when a phone's PCM comes or goes and when its Volume changes, dbus-monitor when
@@ -223,142 +223,82 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		[ -z "${BT_WATCH_PIDS}" ] || kill ${BT_WATCH_PIDS} 2>/dev/null
 		BT_WATCH_PIDS=
 	}
-	# The speaker's volume to the phone: stock sends it over AVRCP so the phone's
-	# slider follows Vol+/Vol-, and without it the phone's next step jumps back. A speaker
-	# volume other than the one last synced either way is written to the PCM property,
-	# 0-127 against our 0-100; the +50 rounds so the read below maps it back to the same
-	# value, and btvol is set to it so that property change is not posted back. The first
-	# sync of a connection (btvol empty) goes this way too: as stock answers a phone's volume
-	# registration with the speaker's level, a phone left at 100% does not blast the room.
-	# Whole seconds since boot, for the window: it does not jump with the clock.
+	# Volume between the phone and the speaker. AVRCP absolute volume is a level, 0-127,
+	# not a step, and is handled as one: each phone event maps straight to a speaker level
+	# (0-127 against our 0-100), applied at once.
+	#   btvol    the speaker's level as last synced either way; empty until the first sync
+	#            of a connection, and phone events count only after it.
+	#   btsent   the raw levels SoundTap itself wrote to the phone, at btsent_t (seconds
+	#            since boot). bluealsa reports our own write as a change, and the phone
+	#            answers it: an event equal to one of them within btecho_s is that echo.
+	#            Any other level is the phone's own and ends the run: from then on an equal
+	#            level is a real step again.
+	#   btfirst  set until the first phone event of a connection, which may not raise the
+	#            level: a phone left at 100% does not blast the room, as on stock.
+	# soundtapd caps every raise from the phone (POST /api/bluetooth/volume) and applies it
+	# only while its level is still btvol, so a speaker key or the app wins over a stale
+	# phone event. A capped or refused level is written back, so the phone's slider shows
+	# what plays.
+	btecho_s=3
+	# Whole seconds since boot, for the echo window: it does not jump with the clock.
 	uptime_s() {
 		read -r up _ </proc/uptime
 		echo "${up%%.*}"
 	}
+	# send_phone_level writes speaker level $1 to the phone and remembers it as synced and
+	# sent. The +50 rounds so the phone's echo maps back to the same level.
+	send_phone_level() {
+		bt127=$((($1 * 127 + 50) / 100))
+		bluealsa-cli volume "${pcm}" "${bt127}" >/dev/null 2>&1 || return 0 # PCM gone; the next pass retries
+		btvol=$1
+		t_now=$(uptime_s)
+		[ -n "${btsent_t}" ] && [ $((t_now - btsent_t)) -le "${btecho_s}" ] || btsent=
+		btsent="${btsent} ${bt127}" btsent_t=${t_now}
+	}
+	# The speaker's level to the phone: stock sends it over AVRCP so the phone's slider
+	# follows Vol+/Vol-. Sent when it differs from the one last synced, and as the first
+	# sync of a connection (btvol empty), as stock answers a phone's volume registration
+	# with the speaker's level.
 	push_speaker_volume() {
 		cur=$(wget -qO- -T 2 http://127.0.0.1/api/volume 2>/dev/null | sed -n 's/.*"volume": *\([0-9][0-9]*\).*/\1/p') # soundtapd restarting: keep the last volume
 		case "${cur}" in '' | *[!0-9]*) return 0 ;; *) ;; esac
-		[ "${cur}" != "${btvol}" ] || return 0
-		bt127=$(((cur * 127 + 50) / 100))
-		# The first sync of a connection opens a window (btwin, its start in seconds): the
-		# phone answers the write later, and a read before that is the phone's old level, not
-		# a key press. btsync is what was written until the PCM reads it back; btbase is the
-		# speaker's level from before the connection, which the phone may not exceed in the
-		# window. Later writes (the speaker's own keys) wait for nothing.
-		if [ -z "${btvol}" ] && [ -z "${btwin}" ]; then
-			bluealsa-cli volume "${pcm}" "${bt127}" >/dev/null 2>&1 && btvol=${cur} btsync=${bt127} btwin=$(uptime_s) btrw=0 btbase=${cur}
-		else
-			# Every later write is tracked: a repeat (ignore_phone_volume, btvol empty) is
-			# answered too, and the phone's echo of any write is not a phone move. Keys can
-			# come faster than the phone answers: the echoes in flight lie between the lowest
-			# and the highest write not answered yet.
-			if bluealsa-cli volume "${pcm}" "${bt127}" >/dev/null 2>&1; then
-				btvol=${cur}
-				[ -z "${btsync}" ] || btsync=${bt127}
-				if [ -z "${btecho}" ]; then
-					btelo=${bt127} behi=${bt127}
-				else
-					[ "${bt127}" -ge "${btelo}" ] || btelo=${bt127}
-					[ "${bt127}" -le "${behi}" ] || behi=${bt127}
-				fi
-				btecho=${bt127}
-			fi
-		fi
-		return 0
+		[ "${cur}" = "${btvol}" ] || send_phone_level "${cur}"
 	}
-	# A level not posted: the speaker's own level is written to the phone again (btvol empty
-	# makes push_speaker_volume do it), btrw_max times.
-	ignore_phone_volume() {
-		btstale=${1}
-		if [ "${btrw}" -lt "${btrw_max}" ]; then
-			btrw=$((btrw + 1))
-			btvol=
+	# phone_volume takes one line from the wake FIFO; a Volume change of the PCM being
+	# synced moves the speaker. bluealsa-cli monitor prints it as
+	# "PropertyChanged <pcm> Volume 0xLLRR": left channel in the high byte, its top bit the
+	# mute flag. Only the left channel is read: the speaker has one volume.
+	phone_volume() {
+		case ${1} in "PropertyChanged ${pcm} Volume 0x"*) ;; *) return 0 ;; esac
+		hex=${1##* 0x}
+		case ${hex} in *[!0-9A-Fa-f]* | ?????*) return 0 ;; ????) ;; *) return 0 ;; esac
+		raw=$(((0x${hex} >> 8) & 127))
+		# Not before the first sync, nor while Bluetooth is not what plays.
+		[ -n "${btvol}" ] && [ "${streaming}" = 1 ] && bt_selected || return 0
+		if [ -n "${btsent}" ] && [ $(($(uptime_s) - btsent_t)) -le "${btecho_s}" ]; then
+			case "${btsent} " in *" ${raw} "*) return 0 ;; *) ;; esac
 		fi
-	}
-	# The phone's level, raw 0-127 on the PCM, to the speaker; see the poll loop. In the first
-	# sync's window (btwin_max s) the speaker's own level has to come back first: a phone at
-	# 100% set the speaker to 100 for the moments before that (2026-12-03). A read within one
-	# phone step (btstep, raw: phones round to 15 or 16 steps) of what was written is the
-	# answer; one that is not is not posted, and the write is repeated, btrw_max times.
-	# btstale is the phone's level as the speaker last knew it: the answer, and then every
-	# level taken over. From the answer on the phone moves the speaker by the change in its
-	# level, never to the level itself (a phone at 127 stepping down to 119 is not a request
-	# for 94), and in the window by no more than a phone step above btbase (the speaker's
-	# level from before the connection).
-	post_phone_volume() {
-		raw=${1}
-		btwin_max=2 btrw_max=3 btstep=9
-		stepv=$(((btstep * 100 + 63) / 127))
-		t_now=$(uptime_s)
-		if [ -n "${btwin}" ] && [ "${btwin}" != - ] && [ $((t_now - btwin)) -ge "${btwin_max}" ]; then
-			btwin=-
-		fi
-		if [ -n "${btsync}" ]; then
-			diff=$((raw - btsync))
-			[ "${diff}" -ge 0 ] || diff=$((0 - diff))
-			if [ "${diff}" -le "${btstep}" ]; then
-				btstale=${raw} btecho=${btsync} btelo=${btsync} behi=${btsync}
-				btsync=
-
-				return 0
-			elif [ "${btrw}" -lt "${btrw_max}" ]; then
-				ignore_phone_volume "${raw}"
-
-				return 0
-			fi
-			# The repeats are used up: what the phone reads now is where it stays.
-			btsync= btstale=${raw}
-
-			return 0
-		fi
-		if [ -n "${btecho}" ]; then
-			# The phone's echo of a key press on the speaker, rounded to its steps, is its
-			# new level and not a move; until it comes the phone reads its old level. Any
-			# level near the writes still unanswered is an echo in flight; the run is over
-			# when one is near the last write.
-			if [ "${raw}" = "${btstale}" ]; then
-				[ "${raw}" != "${btecho}" ] || btecho= btelo= behi=
-
-				return 0
-			fi
-			if [ "${raw}" -ge $((btelo - btstep)) ] && [ "${raw}" -le $((behi + btstep)) ]; then
-				btstale=${raw}
-				diff=$((raw - btecho))
-				[ "${diff}" -ge 0 ] || diff=$((0 - diff))
-				[ "${diff}" -gt "${btstep}" ] || btecho= btelo= behi=
-
-				return 0
-			fi
-			btecho= btelo= behi=
-		fi
-		[ "${raw}" != "${btstale}" ] || return 0
+		btsent=
 		want=$(((raw * 100 + 63) / 127))
-		if [ -n "${btstale}" ]; then
-			want=$((${cur:-${btbase:-0}} + (raw - btstale) * 100 / 127))
-			[ "${want}" -ge 0 ] || want=0
-			[ "${want}" -le 100 ] || want=100
-		fi
-		btstale=${raw}
-		if [ -n "${btwin}" ] && [ "${btwin}" != - ] && [ "${want}" -gt $((btbase + stepv)) ]; then
-			ignore_phone_volume "${raw}"
-
-			return 0
-		fi
-		# Not before the first sync: a phone's level does not count until the speaker's
-		# went out, which the next poll tries again.
-		# shellcheck disable=SC2250 # os/tests/playback/test_bt_volume_sync.py matches this text as written
-		if [ -n "$btvol" ] && [ "$want" != "$btvol" ]; then
-			# BusyBox wget, like the other hooks: the image has no curl.
-			# Remembered only once soundtapd took it: a failed push is tried again
-			# on the next poll, not lost until the phone changes volume.
-			if wget -qO /dev/null -T 2 --header='Content-Type: application/json' \
-				--post-data="{\"volume\":${want}}" http://127.0.0.1/api/volume >/dev/null 2>&1; then
-				btvol=${want}
-			elif [ "${want}" != "${btfail}" ]; then
-				btfail=${want} # one log line per value, not one per poll
-				log "bluetooth volume ${want} could not be applied"
-			fi
-		fi
+		first=false
+		[ -z "${btfirst}" ] || first=true
+		btfirst=
+		[ "${want}" != "${btvol}" ] || return 0
+		got=$(wget -qO- -T 2 --header='Content-Type: application/json' \
+			--post-data="{\"volume\":${want},\"expected\":${btvol},\"first\":${first}}" \
+			http://127.0.0.1/api/bluetooth/volume 2>/dev/null | sed -n 's/.*"volume": *\([0-9][0-9]*\).*/\1/p') # refused or soundtapd away: resynced below
+		case "${got}" in
+		'' | *[!0-9]*)
+			# The speaker's level moved meanwhile (409), or soundtapd is away: the speaker
+			# wins, and its level goes to the phone.
+			btvol=
+			push_speaker_volume
+			;;
+		*)
+			btvol=${got}
+			[ "${got}" = "${want}" ] || send_phone_level "${got}"
+			;;
+		esac
 	}
 	start_bt_watchers
 	while :; do
@@ -405,7 +345,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			[ "${n}" = 0 ] || timeout 60 /opt/soundtap/bt-ctl.sh trim || true # bounded; keeps the eight newest pairings
 			prev=${n}
 			meta=
-			btvol= btsync= btwin= btrw= btbase= btstale= btecho= btelo= behi=
+			btvol= btsent= btsent_t= btfirst=1
 			streaming=0
 		fi
 		# Streaming: any PCM whose transport is active. Metadata and volume below wait for
@@ -428,7 +368,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			# shellcheck disable=SC2250 # os/tests/playback/test_bt_source_on_stream.py matches this text as written
 			streaming=$s
 			meta=
-			btvol= btsync= btwin= btrw= btbase= btstale= btecho= btelo= behi=
+			btvol= btsent= btsent_t= btfirst=1
 		fi
 		# What the phone is playing. BlueZ already has it -- AVRCP fills a MediaPlayer1
 		# object with title, artist, album and play status -- and nothing was reading it,
@@ -443,32 +383,26 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			if [ -n "${now}" ] && [ "${now}" != "${meta}" ]; then
 				/opt/soundtap/bt-nowplaying.sh --push "${now}" >/dev/null 2>&1 && meta=${now}
 			fi
-			# Volume from the phone. AVRCP absolute volume arrives as the PCM's Volume
-			# property, 0-127 for A2DP; bluealsa-cli prints it as "Volume: L: n R: n" for
-			# a stereo PCM and "Volume: n" for mono. Only the left channel is read: the
-			# speaker has one volume and a phone sends one value to both channels.
-			#
-			# Pushed only on a change. The speaker's own volume keys go the other way in
-			# push_speaker_volume.
+			# The speaker's level to the phone; the phone's level comes as events, below.
 			pcm=$(bluealsa-cli list-pcms 2>/dev/null | head -1)
 			push_speaker_volume
-			raw=$(bluealsa-cli volume "${pcm}" 2>/dev/null | # PCM went away; the next event retries
-				sed -n 's/^Volume: L: \([0-9][0-9]*\).*/\1/p; s/^Volume: \([0-9][0-9]*\)$/\1/p' |
-				head -1)
-			case "${raw}" in
-			'' | *[!0-9]*) ;;
-			*) post_phone_volume "${raw}" ;;
-			esac
 		fi
-		# Wait for the next event; then let a burst (dbus-monitor prints several lines
-		# per signal) settle so it costs one pass, not one per line. The selection is
-		# followed at once on every line, not after the burst: a source change waits on
-		# it, and a phone that pauses as it is left sends a burst of its own.
+		# Wait for the next event. A phone's volume is applied on its own event, at once; the
+		# rest of the pass (metadata, streaming, the speaker's level to the phone) waits for a
+		# burst to settle so it costs one pass, not one per line (dbus-monitor prints several
+		# per signal), and for at most 20 lines, so key presses cannot hold it off. The
+		# selection is followed at once on every line: a source change waits on it.
 		# shellcheck disable=SC3045 # BusyBox ash has read -t
-		if read -r -t 10 _ <&8; then
+		if read -r -t 10 line <&8; then
 			follow_selection
+			phone_volume "${line}"
+			lines=0
 			# shellcheck disable=SC3045 # BusyBox ash has read -t
-			while read -r -t 1 _ <&8; do follow_selection; done
+			while [ "${lines}" -lt 20 ] && read -r -t 1 line <&8; do
+				follow_selection
+				phone_volume "${line}"
+				lines=$((lines + 1))
+			done
 		fi
 	done
 else
