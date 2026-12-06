@@ -3,6 +3,7 @@
   "x-soundtap-internal": {
     "description": "Routes the server registers that are not part of the stable API (ADR 0108): loopback hooks for the co-located player and receivers, the UI itself. They may change or vanish in any release.",
     "routes": [
+      "GET /api/multiroom/listen-capabilities",
       "POST /api/source",
       "POST /api/nowplaying",
       "POST /api/position",

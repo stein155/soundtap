@@ -182,7 +182,9 @@ func (e *JoinError) Unwrap() []error { return []error{e.Step, e.Err} }
 func (g *Group) BeginFollow() uint64 {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
 	g.intent++
+
 	return g.intent
 }
 
@@ -190,29 +192,37 @@ func (g *Group) BeginFollow() uint64 {
 func (g *Group) WithRoleLock(fn func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
 	fn()
 }
 
-var ErrSuperseded = errors.New("follow superseded by a later operation")
-var ErrLeading = errors.New("this speaker leads a group; ungroup it first")
+var (
+	ErrSuperseded = errors.New("follow superseded by a later operation")
+	ErrLeading    = errors.New("this speaker leads a group; ungroup it first")
+)
 
 // JoinChecked rejects a delayed follow or one that became a leader while waiting.
 //
 //nolint:gocritic // exported; web passes Env by value
-func (g *Group) JoinChecked(ctx context.Context, env Env, host, deviceID string, intent uint64, leads func() bool) (string, error) {
+func (g *Group) JoinChecked(
+	ctx context.Context, env Env, host, deviceID string, intent uint64, leads func() bool,
+) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	if err := ctx.Err(); err != nil {
+	err := ctx.Err()
+	if err != nil {
 		return "", fmt.Errorf("follow timed out: %w", err)
 	}
 
 	if g.intent != intent {
 		return "", ErrSuperseded
 	}
+
 	if host != "" && leads() {
 		return "", ErrLeading
 	}
+
 	return g.joinLocked(ctx, env, host, deviceID)
 }
 
@@ -228,7 +238,7 @@ func (g *Group) Join(ctx context.Context, env Env, host, deviceID string) (strin
 	return g.joinLocked(ctx, env, host, deviceID)
 }
 
-//nolint:gocritic // internal helper for Join and JoinChecked
+//nolint:gocritic,funcorder // shared internal helper for Join and JoinChecked
 func (g *Group) joinLocked(ctx context.Context, env Env, host, deviceID string) (string, error) {
 	prevHost, prevID := ReadFollow(env.Path)
 
