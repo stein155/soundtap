@@ -176,6 +176,28 @@ what the one-blob build writes and that every broken header is refused with noth
 OOB bytes `nanddump -o` does on every board, or that U-Boot itself behaves as the model does;
 those take a speaker.
 
+## Preview boards
+
+`plan.PREVIEW` holds the boards nobody here owns, by the RAM U-Boot's board code: the tested
+model whose boot chain each takes, its module, the name in its manufacturing data and its title.
+They are identified, read and backed up like the four tested boards, but their SYSBOOT straps are
+unknown, so `identify` reports the strap and does not hold it against a read. `writable_board`
+refuses a preview board unless `--preview-board` was given, which only `rescue` and `restore`
+pass on; with it, it still refuses another unit's backup (`--other-board`) and a board whose
+strap is the other module's known value (an sm2 code reading 0x12, an scm code reading 0x0B).
+`install` never passes it.
+
+Two known gaps, both older than the preview rows:
+
+- On the scm module the board code comes from the variant resistor. When no count was sampled
+  and the saved environment has no `soundtap_args` (a board still on Bose's software), the RAM
+  U-Boot falls back to `spotty` (`rt_scm_variant`). A SoundTouch 30, Portable or scm adapter in
+  that state reads as a tested ST20 and is written without `--preview-board`. The tool cannot
+  see this; `ST20_WARNING` tells the person to confirm the speaker is a SoundTouch 20.
+- On the sm2 module the manufacturing name is checked only when its pages arrived
+  (`check_mfg`): a write does not require it. Requiring it would change what the tool does on
+  the ST10 and the Wireless Link, so it is left as it is.
+
 ## Open
 
 The writing commands have run on a Wireless Link: `restore`, `install` of a SoundTap `.stu`

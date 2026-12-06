@@ -376,6 +376,17 @@ class Install(Board):
             self.go(self.board("wla", blob_board="rhino"), lambda: write.install(self.rig(), self.stu))
         self.assertIn("not the one this run read", str(caught.exception))
 
+    def test_a_stu_is_not_installed_on_a_preview_board(self) -> None:
+        """Install of a .stu refuses a preview board before the word is asked, and has no switch for it."""
+        self.stu.write_bytes(bose_stu())
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("burns"), lambda: write.install(self.rig(), self.stu))
+        self.assertIn("a preview board", str(caught.exception))
+        self.assertEqual(self.served(), [])
+        self.assertEqual(self.words, ["write"])  # never asked
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(["install", str(self.stu), "--preview-board"])
+
     def test_the_command_line_installs_a_stu(self) -> None:
         """Run install FILE.stu as the whole install; --erase-env goes only with the boot chain."""
         self.stu.write_bytes(bose_stu())
@@ -415,6 +426,40 @@ class Rescue(Board):
         done = self.go(self.board("wla"), lambda: write.rescue(self.rig(), self.backup))
         self.assertEqual(done["partitions"], ["NAND.SPL", "NAND.U-Boot", "NAND.Kernel-Ping"])
         self.assertEqual(self.labels(), {"NAND.SPL", "NAND.U-Boot", "NAND.Kernel-Ping"})
+
+    def test_a_preview_board_is_rescued_only_from_its_own_backup_with_the_flag(self) -> None:
+        """Rescue of a preview board needs --preview-board, and refuses another unit's backup and the other module's straps."""
+        own = self.dir / "own"
+        self.run_with(self.board("burns"), lambda: commands.backup(self.rig(), own))
+        self.calls.unlink()
+        for board, kwargs, text in ((self.board("burns"), {}, "a preview board"),
+                                    (self.board("burns", salt=1), {"preview_board": True, "other_board": True}, "--other-board is refused"),
+                                    (self.board("burns", sysboot=0x00400312), {"preview_board": True}, "the other module's")):
+            with self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(board, lambda kwargs=kwargs: write.rescue(self.rig(), own, **kwargs))
+            self.assertIn(text, str(caught.exception))
+            self.assertIn("Nothing was written", str(caught.exception))
+        self.assertEqual(self.served(), [])
+        self.assertEqual(self.words, ["write"])  # never asked
+        done = self.go(self.board("burns"), lambda: write.rescue(self.rig(), own, preview_board=True))
+        self.assertEqual(done["partitions"], ["NAND.SPL", "NAND.U-Boot", "NAND.Kernel-Ping"])
+        self.assertTrue(any("preview board" in line for line in self.said))
+
+    def test_the_command_line_writes_a_preview_board_only_with_its_switch(self) -> None:
+        """Rescue and restore through main: refused without --preview-board, done with it."""
+        own = self.dir / "own"
+        self.run_with(self.board("burns"), lambda: commands.backup(self.rig(), own))
+        common = ["--bundle", str(self.dir / "bundle"), "--loader", str(FAKE_LOADER), "--wait", "1"]
+        quiet = {"lister": lambda: ROM, "sleep": lambda _s: None, "ask": lambda _p: "write"}
+        for argv in (["rescue", str(own)], ["restore", str(own), "--partition", "mtd2"]):
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                code = self.go(self.board("burns"), lambda argv=argv: cli.main([*argv, *common], **quiet))
+            self.assertEqual(code, 1)
+            self.assertIn("--preview-board", err.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                code = self.go(self.board("burns"), lambda argv=argv: cli.main([*argv, "--preview-board", *common], **quiet))
+            self.assertEqual(code, 0, err.getvalue())
 
     def test_rescue_keeps_the_same_unit_gate_and_the_bad_block_stop(self) -> None:
         """Another unit's backup needs --other-board; a block that went bad since the backup refuses before the word."""

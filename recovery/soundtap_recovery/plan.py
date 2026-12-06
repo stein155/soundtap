@@ -46,8 +46,8 @@ BOARDS = {
 # The boards nobody here owns (os/models.json "preview"), as the RAM U-Boot's board code names
 # them: the tested model whose boot chain each takes, its module, the name its manufacturing
 # data carries, and what it is. They are read and backed up like any board. Their SYSBOOT
-# straps are not known, so a strap is reported and never held against them, and nothing is
-# written to one unless the person says so (write.py).
+# straps are not known, so a strap is reported and not held against a read; nothing is written
+# to one unless the person says so, and never when its strap is the other module's (write.py).
 PREVIEW = {
     "spotty3": ("st10", "sm2", "spotty", "SoundTouch 20 Series III"),
     "mojo3": ("st10", "sm2", "mojo", "SoundTouch 30 Series III"),

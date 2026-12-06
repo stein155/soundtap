@@ -103,6 +103,19 @@ the speaker: the tool runs `CMD off` and `CMD on` itself.
 | The speaker did not get as far as telling who it is | On a speaker that might be an ST20, hold the BUSY pad first. Otherwise switch it off and try again. |
 | A piece failed its checksum | Run `backup` again with the same folder. A second fail points at the cable or the port. |
 
+## Preview models
+
+The tool also reads the models SoundTap carries as previews: the SoundTouch 20 and 30 Series
+III, the SoundTouch 30, the SA-5, the Portable and the SoundTouch adapters. `detect` names the
+model and says it is a preview; `backup` takes its NAND as for any other speaker. Nobody has
+written one of these with this tool, and whether such a speaker comes back into ROM USB mode
+after a failed write is not known. So `install` refuses them, and `rescue` and `restore` write
+one only with `--preview-board`, and only from that speaker's own backup.
+
+A speaker the tool calls a SoundTouch 20 can be a SoundTouch 30, a Portable or an older adapter
+that still runs Bose's software: the tool cannot always tell these apart. Before a write, check
+that the speaker in front of you is a SoundTouch 20.
+
 ## What it has been tried on
 
 The four models share the same processor and the same ROM, so by the project's decision a run
