@@ -5,7 +5,7 @@
 
 The real functions run against a model of soundtapd: GET /api/volume reads the speaker's
 level, POST /api/bluetooth/volume applies the phone's level only while the speaker is still
-at the expected one, and caps the raise (none at all on a connection's first event), as
+at the expected one, and caps the raise (to one phone step on a connection's first event), as
 speakerstate.SetBluetoothVolume does.
 """
 import os
@@ -37,7 +37,7 @@ case "$*" in
   exp=$(echo "$body" | sed -n 's/.*"expected":\\([0-9]*\\).*/\\1/p')
   spk=$(cat $D/spk)
   [ "$exp" = "$spk" ] || exit 1
-  hi=$((spk + 10)); case "$body" in *'"first":true'*) hi=$spk ;; esac
+  hi=$((spk + 10)); case "$body" in *'"first":true'*) hi=$((spk + 5)) ;; esac
   [ $hi -le 100 ] || hi=100
   [ "$want" -le $hi ] || want=$hi
   echo "$want" >$D/spk
@@ -110,11 +110,16 @@ class PhoneLevelToSpeaker(unittest.TestCase):
         self.assertEqual(out["spk"], level(IPHONE[9]))
         self.assertLess(out["levels"][-1], out["levels"][-2])
 
-    def test_a_connect_at_127_does_not_raise(self) -> None:
-        """The phone's 127 before and after the first sync leaves the speaker at its level, and the phone is told that level."""
+    def test_a_connect_at_127_does_not_jump(self) -> None:
+        """The phone's 127 before and after the first sync raises the speaker one phone step at most, and the phone is told the level."""
         out = run("ev 127\npass\nev 127\n", spk=30)
-        self.assertEqual(out["spk"], 30)
-        self.assertEqual(out["sent"], [38, 38])
+        self.assertEqual(out["spk"], 35)
+        self.assertEqual(out["sent"], [38, 44])
+
+    def test_a_vol_up_right_after_a_connect_counts(self) -> None:
+        """One phone step up as the first event of a connection raises the speaker by that step."""
+        out = run("pass\nev 44\n", spk=30)
+        self.assertEqual((out["spk"], out["sent"]), (35, [38]))
 
     def test_a_connect_may_lower(self) -> None:
         """The first event of a connection may turn the speaker down."""
@@ -132,6 +137,13 @@ class PhoneLevelToSpeaker(unittest.TestCase):
         self.assertEqual((out["spk"], out["sent"]), (40, [38, 64, 51]))
         out = run("pass\nbtfirst=\nkey 50\npass\nev 64\nev 72\nev 64\n", spk=30)
         self.assertEqual(out["levels"][-3:], [50, 57, 50])
+
+    def test_only_the_last_two_writes_are_echoes(self) -> None:
+        """After three speaker key writes, a phone level equal to the oldest is the phone's own step."""
+        out = run("pass\nbtfirst=\nkey 50\npass\nkey 55\npass\nkey 60\npass\nev 64\n", spk=30)
+        self.assertEqual((out["spk"], out["sent"]), (50, [38, 64, 70, 76]))
+        out = run("pass\nbtfirst=\nkey 50\npass\nkey 55\npass\nkey 60\npass\nev 70\n", spk=30)
+        self.assertEqual(out["spk"], 60)
 
     def test_an_echo_counts_only_in_its_window(self) -> None:
         """A level equal to one written long ago is the phone's own."""
@@ -213,9 +225,14 @@ class WaitLoop(unittest.TestCase):
         """The settle after a burst stops after twenty lines, so a stream of events cannot hold off the pass."""
         self.assertIn('while [ "${lines}" -lt 20 ] && read -r -t 1 line <&8; do', self.WAIT.group(0))
 
+    def test_another_pcm_starts_anew(self) -> None:
+        """A second phone's PCM gets a first sync and first-event protection of its own."""
+        self.assertIn('[ "${running}" = "${pcm}" ] || btvol= btsent= btsent_t= btfirst=1\n\t\t\tpcm=${running}\n', BT)
+        self.assertIn("grep -q '^Running: true' && s=1 running=${p} && break", BT)
+
     def test_the_pass_finds_the_pcm_before_pushing(self) -> None:
         """The speaker's level goes to the PCM the pass found."""
-        self.assertLess(BT.index("pcm=$(bluealsa-cli list-pcms"), BT.index("\t\t\tpush_speaker_volume\n\t\tfi\n"))
+        self.assertLess(BT.index("\t\t\tpcm=${running}\n"), BT.index('[ -z "${pcm}" ] || push_speaker_volume\n\t\tfi\n'))
 
 
 if __name__ == "__main__":

@@ -228,13 +228,17 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 	# (0-127 against our 0-100), applied at once.
 	#   btvol    the speaker's level as last synced either way; empty until the first sync
 	#            of a connection, and phone events count only after it.
-	#   btsent   the raw levels SoundTap itself wrote to the phone, at btsent_t (seconds
-	#            since boot). bluealsa reports our own write as a change, and the phone
-	#            answers it: an event equal to one of them within btecho_s is that echo.
-	#            Any other level is the phone's own and ends the run: from then on an equal
-	#            level is a real step again.
-	#   btfirst  set until the first phone event of a connection, which may not raise the
-	#            level: a phone left at 100% does not blast the room, as on stock.
+	#   btsent   the last two raw levels SoundTap itself wrote to the phone, the newest at
+	#            btsent_t (seconds since boot). bluealsa reports our own write as a change,
+	#            and the phone answers it, the one before still in flight after a quick
+	#            second key press: an event equal to one of them within btecho_s is that
+	#            echo. Only two, so a real phone step after a run of speaker keys still
+	#            counts. Any other level is the phone's own and ends the run: from then on
+	#            an equal level is a real step again.
+	#   btfirst  set until the first phone event of a connection or a stream resume, which
+	#            may raise the level by one phone step only: a phone left at 100% does not
+	#            blast the room, as on stock, and a deliberate Vol+ still counts.
+	#   pcm      the phone's PCM that streams; another one starts all of the above anew.
 	# soundtapd caps every raise from the phone (POST /api/bluetooth/volume) and applies it
 	# only while its level is still btvol, so a speaker key or the app wins over a stale
 	# phone event. A capped or refused level is written back, so the phone's slider shows
@@ -253,7 +257,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		btvol=$1
 		t_now=$(uptime_s)
 		[ -n "${btsent_t}" ] && [ $((t_now - btsent_t)) -le "${btecho_s}" ] || btsent=
-		btsent="${btsent} ${bt127}" btsent_t=${t_now}
+		btsent="${btsent##* } ${bt127}" btsent_t=${t_now}
 	}
 	# The speaker's level to the phone: stock sends it over AVRCP so the phone's slider
 	# follows Vol+/Vol-. Sent when it differs from the one last synced, and as the first
@@ -277,7 +281,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		[ -n "${btvol}" ] && [ "${streaming}" = 1 ] && bt_selected || return 0
 		t_now=$(uptime_s)
 		if [ -n "${btsent}" ] && [ $((t_now - btsent_t)) -le "${btecho_s}" ]; then
-			case "${btsent} " in *" ${raw} "*) return 0 ;; *) ;; esac
+			case " ${btsent} " in *" ${raw} "*) return 0 ;; *) ;; esac
 		fi
 		btsent=
 		want=$(((raw * 100 + 63) / 127))
@@ -358,9 +362,9 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		# standby that was just chosen.
 		if bt_selected; then nsel=1; else nsel=0; fi
 		[ "${nsel}" = "${sel}" ] || { [ "${nsel}" = 0 ] || streaming=0; sel=${nsel}; }
-		s=0
+		s=0 running=
 		for p in ${pcms}; do
-			bluealsa-cli info "${p}" 2>/dev/null | grep -q '^Running: true' && s=1 && break # PCM went away between list and info
+			bluealsa-cli info "${p}" 2>/dev/null | grep -q '^Running: true' && s=1 running=${p} && break # PCM went away between list and info
 		done
 		if [ "${s}" != "${streaming}" ]; then
 			# Idle again while still connected: the phone paused. Without an AVRCP player
@@ -385,8 +389,10 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 				/opt/soundtap/bt-nowplaying.sh --push "${now}" >/dev/null 2>&1 && meta=${now}
 			fi
 			# The speaker's level to the phone; the phone's level comes as events, below.
-			pcm=$(bluealsa-cli list-pcms 2>/dev/null | head -1)
-			push_speaker_volume
+			# Another phone's PCM is a connection of its own: first sync and first event again.
+			[ "${running}" = "${pcm}" ] || btvol= btsent= btsent_t= btfirst=1
+			pcm=${running}
+			[ -z "${pcm}" ] || push_speaker_volume
 		fi
 		# Wait for the next event. A phone's volume is applied on its own event, at once; the
 		# rest of the pass (metadata, streaming, the speaker's level to the phone) waits for a

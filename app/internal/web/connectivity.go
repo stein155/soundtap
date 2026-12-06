@@ -194,13 +194,13 @@ func (s *Server) bluetoothConnected(w http.ResponseWriter, r *http.Request) {
 
 // bluetoothVolumeSetter is a Backend that takes a phone's AVRCP volume conditionally.
 type bluetoothVolumeSetter interface {
-	SetBluetoothVolume(ctx context.Context, expected, level int, noRaise bool) (int, bool, error)
+	SetBluetoothVolume(ctx context.Context, expected, level int, first bool) (int, bool, error)
 }
 
 // bluetoothVolume is bt.sh passing on a phone's volume (loopback only):
 // {"volume":N,"expected":M,"first":true}. It applies only while the speaker's level is
 // still the expected one, so a speaker key or the app wins over a stale phone event (409);
-// the speaker caps the raise, none at all on the first event of a connection. It answers
+// the speaker caps the raise, to one phone step on the first event of a connection. It answers
 // with the level set, which bt.sh sends back to the phone when it differs.
 func (s *Server) bluetoothVolume(w http.ResponseWriter, r *http.Request) {
 	if !s.loopbackOnly(w, r) {
@@ -230,7 +230,11 @@ func (s *Server) bluetoothVolume(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
 	defer cancel()
 
+	// Under the lock setVolume takes, so a group step measured meanwhile is not lost.
+	s.volumeMu.Lock()
 	level, applied, err := setter.SetBluetoothVolume(ctx, *body.Expected, *body.Volume, body.First)
+	s.volumeMu.Unlock()
+
 	if err != nil {
 		s.fail(w, "set volume failed", err)
 

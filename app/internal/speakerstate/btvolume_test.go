@@ -22,8 +22,8 @@ func TestBluetoothVolumeIsConditionalAndCapped(t *testing.T) {
 		want            int
 		ok              bool
 	}{
-		{"a first event does not raise", 30, 100, true, 30, true},
-		{"a first event may lower", 30, 20, true, 20, true},
+		{"a first event raises one phone step at most", 30, 100, true, 35, true},
+		{"a first event may lower", 35, 20, true, 20, true},
 		{"a raise is capped per event", 20, 100, false, 30, true},
 		{"a lower is not capped", 30, 0, false, 0, true},
 		{"a stale base loses", 30, 25, false, 0, false},

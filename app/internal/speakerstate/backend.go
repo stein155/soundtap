@@ -159,14 +159,31 @@ const (
 )
 
 func (s *Speaker) writeVolume(ctx context.Context, level int, rule unmuteRule) error {
+	_, _, err := s.writeVolumeIf(ctx, rule, func(int) (int, bool) { return level, true })
+
+	return err
+}
+
+// writeVolumeIf is writeVolume with the level decided under the lock from the stored one:
+// decide returns the level, or false to leave the volume alone. It returns the level set.
+func (s *Speaker) writeVolumeIf(
+	ctx context.Context, rule unmuteRule, decide func(stored int) (int, bool),
+) (int, bool, error) {
 	err := live(ctx)
 	if err != nil {
-		return err
+		return 0, false, err
+	}
+
+	s.lock()
+
+	level, ok := decide(s.volume)
+	if !ok {
+		s.unlock()
+
+		return 0, false, nil
 	}
 
 	level = clamp(level, 0, maxVolume)
-
-	s.lock()
 	before := s.outputLocked()
 
 	// The level a raise is measured from; -1 makes any level end the mute.
@@ -188,7 +205,7 @@ func (s *Speaker) writeVolume(ctx context.Context, level int, rule unmuteRule) e
 		notify()
 	}
 
-	return nil
+	return level, true, nil
 }
 
 func (s *Speaker) Bass(ctx context.Context) (*speaker.Bass, error) {
