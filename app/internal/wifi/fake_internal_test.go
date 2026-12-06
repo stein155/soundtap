@@ -277,6 +277,10 @@ type fakeSys struct {
 	signals []string
 	alive   map[int]bool
 	nextPid int
+	// names is the program each pid runs, as Find checks it; gens counts each pid's processes,
+	// so a process Find pinned is told apart from a later one that got its pid (reuse)
+	names   map[int]string
+	gens    map[int]int
 	sup     *supplicant
 	where   map[string]string
 	sec     map[string]string // SSID -> the air's security: "open", "wep" or "psk"; absent: any, WPA2 in a scan
@@ -309,6 +313,11 @@ type fakeSys struct {
 	// (the ST20's waits on the BCO for its disconnect), and keeps its control socket until
 	// SIGKILL; a wpa_supplicant started meanwhile finds the socket in use and exits 255
 	lingers bool
+	// killDelay is how long a process takes to end after SIGKILL (0: at once), as the kernel
+	// tears a process down after the signal is sent
+	killDelay time.Duration
+	// onTerm, when set, runs after a SIGTERM reached pid, outside the lock
+	onTerm func(pid int)
 }
 
 func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
@@ -316,6 +325,7 @@ func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
 
 	return &fakeSys{
 		t: t, p: *paths, mu: sync.Mutex{}, calls: nil, signals: nil, alive: map[int]bool{}, nextPid: 1000,
+		names: map[int]string{}, gens: map[int]int{}, killDelay: 0, onTerm: nil,
 		sup: nil, where: map[string]string{}, sec: map[string]string{}, scan: nil, dhcp: false, noIP: false,
 		apMode: true, fail: map[string]bool{}, bssIE: "", iwPhy: "", iwScan: "",
 		station: "", keys: map[string]string{}, env: "",
@@ -369,7 +379,7 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 		}
 
 		s.t.Cleanup(srv.Close)
-		pid := s.spawn(arg(args, "-P"))
+		pid := s.spawn(arg(args, "-P"), "wpa_supplicant")
 		s.mu.Lock()
 		s.servers[pid] = srv
 		s.mu.Unlock()
@@ -380,7 +390,7 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 
 		return []byte(s.env), nil
 	case name == "hostapd":
-		s.spawn(arg(args, "-P"))
+		s.spawn(arg(args, "-P"), "hostapd")
 	case line == "iw phy":
 		if s.iwPhy != "" {
 			return []byte(s.iwPhy), nil
@@ -431,10 +441,10 @@ func (s *fakeSys) Start(name string, args ...string) (int, <-chan struct{}, erro
 	if s.failing(line) {
 		close(exited)
 
-		return s.spawn(""), exited, nil
+		return s.spawn("", name), exited, nil
 	}
 
-	pid := s.spawn(arg(args, "-p"))
+	pid := s.spawn(arg(args, "-p"), name)
 
 	s.mu.Lock()
 	s.exits[pid] = exited
@@ -451,9 +461,10 @@ func (s *fakeSys) Start(name string, args ...string) (int, <-chan struct{}, erro
 
 func (s *fakeSys) Signal(pid int, sig syscall.Signal) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 
 	if !s.alive[pid] {
+		s.mu.Unlock()
+
 		return syscall.ESRCH
 	}
 
@@ -462,17 +473,69 @@ func (s *fakeSys) Signal(pid int, sig syscall.Signal) error {
 	}
 
 	_, holdsSocket := s.servers[pid]
-	if sig == syscall.SIGKILL || (sig == syscall.SIGTERM && (!s.lingers || !holdsSocket)) {
-		delete(s.alive, pid)
 
-		if srv, ok := s.servers[pid]; ok {
-			srv.Close() // wpa_supplicant exits and takes its socket along
-			delete(s.servers, pid)
-		}
+	switch {
+	case sig == syscall.SIGKILL && s.killDelay > 0:
+		gen := s.gens[pid]
+		time.AfterFunc(s.killDelay, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+
+			if s.gens[pid] == gen {
+				s.die(pid)
+			}
+		})
+	case sig == syscall.SIGKILL || (sig == syscall.SIGTERM && (!s.lingers || !holdsSocket)):
+		s.die(pid)
+	default:
+		// 0, or a SIGTERM a lingering wpa_supplicant outlives
+	}
+
+	onTerm := s.onTerm
+	s.mu.Unlock()
+
+	if sig == syscall.SIGTERM && onTerm != nil {
+		onTerm(pid)
 	}
 
 	return nil
 }
+
+// fakeProc is a process Find pinned: once its pid ended or went to another process, its
+// signals fail.
+type fakeProc struct {
+	s   *fakeSys
+	pid int
+	gen int
+}
+
+func (s *fakeSys) Find(pid int, name string) (Proc, error) { //nolint:ireturn // as Sys.Find
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	switch {
+	case !s.alive[pid]:
+		return nil, os.ErrProcessDone
+	case s.names[pid] != name:
+		return nil, errNotDaemon
+	default:
+		return &fakeProc{s: s, pid: pid, gen: s.gens[pid]}, nil
+	}
+}
+
+func (p *fakeProc) Signal(sig syscall.Signal) error {
+	p.s.mu.Lock()
+	same := p.s.alive[p.pid] && p.s.gens[p.pid] == p.gen
+	p.s.mu.Unlock()
+
+	if !same {
+		return os.ErrProcessDone
+	}
+
+	return p.s.Signal(p.pid, sig)
+}
+
+func (*fakeProc) Release() {}
 
 func (s *fakeSys) HasIPv4(iface string) bool {
 	s.mu.Lock()
@@ -501,6 +564,26 @@ func (s *fakeSys) Signals() []string {
 	defer s.mu.Unlock()
 
 	return append([]string(nil), s.signals...)
+}
+
+// die ends pid's process: wpa_supplicant takes its control socket along. s.mu is held.
+func (s *fakeSys) die(pid int) {
+	delete(s.alive, pid)
+
+	if srv, ok := s.servers[pid]; ok {
+		srv.Close()
+		delete(s.servers, pid)
+	}
+}
+
+// reuse gives pid to a new process running name, as the kernel does once the old one ended.
+func (s *fakeSys) reuse(pid int, name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.die(pid)
+	s.alive[pid], s.names[pid] = true, name
+	s.gens[pid]++
 }
 
 func (s *fakeSys) record(line string) {
@@ -580,13 +663,13 @@ func (s *fakeSys) rejectsConf(path string) bool {
 	return slices.Contains(strings.Split(string(b), "\n"), bad)
 }
 
-func (s *fakeSys) spawn(pidfile string) int {
+func (s *fakeSys) spawn(pidfile, name string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.nextPid++
 
-	s.alive[s.nextPid] = true
+	s.alive[s.nextPid], s.names[s.nextPid] = true, name
 	if pidfile != "" {
 		_ = os.WriteFile(pidfile, []byte(strconv.Itoa(s.nextPid)+"\n"), 0o644)
 	}

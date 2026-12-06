@@ -163,8 +163,8 @@ func (m *Manager) openAP(ctx context.Context, reason string) error {
 // stationForAP stops the station and keeps wlan0 managed and up for the scan the setup
 // page shows, and returns that scan.
 func (m *Manager) stationForAP(ctx context.Context) (string, error) {
-	m.stopPidfile(m.pid("wpa"))
-	m.stopPidfile(m.pid("udhcpc"))
+	m.stopDaemon(ctx, "wpa")
+	m.stopDaemon(ctx, "udhcpc")
 	// Only global addresses: Linux brings an interface's fe80 address back only when the
 	// interface goes down and up, and without it avahi announces no AAAA record.
 	m.runLogged(ctx, "ip", "addr", "flush", "dev", m.cfg.STA, "scope", "global")
@@ -225,7 +225,7 @@ func (m *Manager) startHostapd(ctx context.Context, ssid, scan string) (func(), 
 	m.log.Info("hostapd up", "ssid", ssid, "channel", channel)
 
 	stopAP := func() {
-		m.stopPidfile(m.pid("hostapd"))
+		m.stopDaemon(ctx, "hostapd")
 		delAP()
 	}
 
@@ -261,7 +261,7 @@ func (m *Manager) startPortal(ctx context.Context, stopAP func()) error {
 
 	stopHostapd := stopAP
 	stopAP = func() {
-		m.stopPidfile(m.pid("dnsd"))
+		m.stopDaemon(ctx, "dnsd")
 		stopHostapd()
 	}
 

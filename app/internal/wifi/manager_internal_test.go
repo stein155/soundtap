@@ -287,6 +287,115 @@ func TestSupplicantStartsWithoutPMF(t *testing.T) {
 	}
 }
 
+// A pid file whose pid is another program's by now (the daemon ended, its pid was reused)
+// sends that process no signal, and the stale pid file goes.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestStoppingAStalePidFileSignalsNoOtherProcess(t *testing.T) {
+	bench := newRig(t, "rhino")
+	path := bench.m.pid("wpa")
+	pid := bench.sys.spawn(path, "sh")
+
+	bench.m.stopDaemon(t.Context(), "wpa")
+
+	if sig := bench.sys.Signals(); len(sig) != 0 {
+		t.Errorf("signals %q reached pid %d, which is sh's", sig, pid)
+	}
+
+	if exists(path) {
+		t.Error("the stale pid file stayed")
+	}
+}
+
+// A pid reused while the stopped daemon is waited for gets no SIGKILL: the signals go to the
+// process found at the start, not to its pid.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestAPidReusedAfterSIGTERMIsNotKilled(t *testing.T) {
+	bench := newRig(t, "rhino")
+	pid := bench.sys.spawn(bench.m.pid("wpa"), "wpa_supplicant")
+	bench.sys.onTerm = func(p int) { bench.sys.reuse(p, "sh") }
+
+	bench.m.stopDaemon(t.Context(), "wpa")
+
+	if slices.Contains(bench.sys.Signals(), fmt.Sprintf("%d %s", pid, syscall.SIGKILL)) {
+		t.Errorf("pid %d, sh's by then, got SIGKILL: signals %q", pid, bench.sys.Signals())
+	}
+
+	if bench.sys.Signal(pid, 0) != nil {
+		t.Errorf("sh at pid %d did not survive", pid)
+	}
+}
+
+// A daemon stopped while the transition is cancelled does not hold the cancel up for
+// Timing.Gone, gets no SIGKILL, and keeps its pid file for the next cleanup.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestStoppingADaemonEndsWithTheTransition(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.m.cfg.Timing.Gone = 5 * time.Second
+	path := bench.m.pid("wpa")
+	pid := bench.sys.spawn(path, "wpa_supplicant")
+	bench.sys.onTerm = func(p int) { // it outlives SIGTERM
+		bench.sys.mu.Lock()
+		bench.sys.alive[p] = true
+		bench.sys.mu.Unlock()
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(50*time.Millisecond, cancel)
+
+	start := time.Now()
+
+	bench.m.stopDaemon(ctx, "wpa")
+
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("stopping took %v after the cancel", took)
+	}
+
+	if slices.Contains(bench.sys.Signals(), fmt.Sprintf("%d %s", pid, syscall.SIGKILL)) {
+		t.Errorf("pid %d got SIGKILL after the cancel", pid)
+	}
+
+	if !exists(path) {
+		t.Error("the pid file went with the daemon still running")
+	}
+}
+
+// A lingering wpa_supplicant that takes a while to end after SIGKILL (the kernel tears it down
+// after the signal) is waited for, so starting over still joins without the setup AP.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestStartingOverWaitsForAKilledSupplicantToEnd(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.m.cfg.Timing.Gone = 300 * time.Millisecond
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.sys.killDelay = 100 * time.Millisecond
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+
+	bench.sys.mu.Lock()
+	bench.sys.lingers = true
+	sup := bench.sys.sup
+	bench.sys.mu.Unlock()
+
+	sup.mu.Lock()
+	sup.stuck, sup.connected, sup.state = true, false, "SCANNING"
+	sup.mu.Unlock()
+
+	bench.eventually("the join after starting over", func() bool { return bench.joinCount() == 2 })
+
+	if n := countPrefix(bench.sys.Calls(), "wpa_supplicant"); n != 2 {
+		t.Errorf("wpa_supplicant started %d times, want 2 (once, and once after the kill)", n)
+	}
+
+	if n := countPrefix(bench.sys.Calls(), "hostapd"); n != 0 {
+		t.Errorf("the setup AP opened %d times with the saved network in range", n)
+	}
+}
+
 // A wpa_supplicant start that fails for a reason of the moment (the interface not up yet)
 // joins without pmf that once, but the next start offers them again: only
 // a refusal that names them is kept.

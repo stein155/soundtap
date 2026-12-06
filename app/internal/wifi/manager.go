@@ -40,6 +40,18 @@ type Sys interface {
 	Signal(pid int, sig syscall.Signal) error
 	// HasIPv4 reports whether iface holds an IPv4 address.
 	HasIPv4(iface string) bool
+	// Find pins pid when it is the daemon name, for stopDaemon: an error when it has ended or
+	// its pid is another process's by now.
+	Find(pid int, name string) (Proc, error)
+}
+
+// Proc is one process Sys.Find pinned: its signals reach that process, never another that
+// gets its pid after it ended.
+type Proc interface {
+	// Signal sends sig; 0 asks whether it lives. An error once it has ended.
+	Signal(sig syscall.Signal) error
+	// Release lets go of the process.
+	Release()
 }
 
 // Paths is where the manager reads and writes. A test points them into a temp tree.
@@ -823,7 +835,7 @@ func (m *Manager) waitIface(ctx context.Context) bool {
 // from nothing.
 func (m *Manager) cleanup(ctx context.Context) {
 	for _, d := range []string{"wpa", "udhcpc", "hostapd", "udhcpd", "dnsd"} {
-		m.stopPidfile(m.pid(d))
+		m.stopDaemon(ctx, d)
 	}
 
 	if exists(filepath.Join(m.cfg.Paths.SysNet, m.cfg.AP)) {
@@ -960,37 +972,75 @@ func (m *Manager) alive(pidfile string) bool {
 	return pid > 0 && m.cfg.Sys.Signal(pid, 0) == nil
 }
 
-// stopPidfile stops the daemon a pid file names and waits for it to go, so the next one does
-// not find its socket or interface still taken. One still there after Timing.Gone is killed:
-// on the ST20 a wpa_supplicant waits on the BCO for its disconnect, and one that outlived the
-// wait kept its control socket, so the next one exited 255 and the setup AP took the radio
-// with the saved network in range (2026-12-05).
-func (m *Manager) stopPidfile(path string) {
-	pid := readPid(path)
-	remove(path)
+// stopDaemon stops the daemon whose pid file pid(daemon) names and waits for it to go, so the
+// next one does not find its socket or interface still taken. The pid is signalled only while
+// it is still that daemon (Sys.Find), and the same pinned process gets every signal: a stale pid
+// file, or a pid reused during the wait, never sends a signal to another process. One still
+// there after Timing.Gone is killed: on the ST20 a wpa_supplicant waits on the BCO for its
+// disconnect, and one that outlived the wait kept its control socket, so the next one exited 255
+// and the setup AP took the radio with the saved network in range (2026-12-05).
+//
+// The waits end with ctx, so a Restart, OpenSetup or shutdown does not wait for them; the pid
+// file then stays, and the next transition's cleanup finishes the stop.
+func (m *Manager) stopDaemon(ctx context.Context, daemon string) {
+	path := m.pid(daemon)
 
-	if pid == 0 || m.cfg.Sys.Signal(pid, syscall.SIGTERM) != nil || m.gone(pid) {
+	pid := readPid(path)
+	if pid == 0 {
+		remove(path)
+
 		return
 	}
 
-	m.log.Warn("daemon still running after SIGTERM; killing it", "pidfile", filepath.Base(path), "pid", pid)
+	name := daemon
+	if name == "wpa" {
+		name = "wpa_supplicant" // the other pid files carry their program's name
+	}
 
-	_ = m.cfg.Sys.Signal(pid, syscall.SIGKILL)
+	proc, err := m.cfg.Sys.Find(pid, name)
+	if err != nil {
+		remove(path) // ended, or its pid is another process's: nothing of ours to stop
 
-	if !m.gone(pid) {
-		m.log.Warn("daemon still running after SIGKILL", "pidfile", filepath.Base(path), "pid", pid)
+		return
+	}
+	defer proc.Release()
+
+	if proc.Signal(syscall.SIGTERM) != nil || m.gone(ctx, proc) {
+		remove(path)
+
+		return
+	}
+
+	if ctx.Err() != nil {
+		return
+	}
+
+	m.log.Warn("daemon still running after SIGTERM; killing it", "daemon", daemon, "pid", pid)
+
+	if proc.Signal(syscall.SIGKILL) != nil || m.gone(ctx, proc) {
+		remove(path)
+
+		return
+	}
+
+	if ctx.Err() == nil {
+		m.log.Warn("daemon still running after SIGKILL", "daemon", daemon, "pid", pid)
 	}
 }
 
-// gone waits up to Timing.Gone for pid to end and reports whether it did.
-func (m *Manager) gone(pid int) bool {
-	deadline := time.Now().Add(m.cfg.Timing.Gone)
-	for m.cfg.Sys.Signal(pid, 0) == nil {
-		if !time.Now().Before(deadline) {
-			return false
-		}
+// gone waits up to Timing.Gone, or until ctx ends, for proc to end and reports whether it did.
+func (m *Manager) gone(ctx context.Context, proc Proc) bool {
+	timer := time.NewTimer(m.cfg.Timing.Gone)
+	defer timer.Stop()
 
-		time.Sleep(pidPoll)
+	for proc.Signal(0) == nil {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer.C:
+			return false
+		case <-time.After(pidPoll):
+		}
 	}
 
 	return true
