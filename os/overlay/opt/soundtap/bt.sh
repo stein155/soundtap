@@ -275,7 +275,8 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		raw=$(((0x${hex} >> 8) & 127))
 		# Not before the first sync, nor while Bluetooth is not what plays.
 		[ -n "${btvol}" ] && [ "${streaming}" = 1 ] && bt_selected || return 0
-		if [ -n "${btsent}" ] && [ $(($(uptime_s) - btsent_t)) -le "${btecho_s}" ]; then
+		t_now=$(uptime_s)
+		if [ -n "${btsent}" ] && [ $((t_now - btsent_t)) -le "${btecho_s}" ]; then
 			case "${btsent} " in *" ${raw} "*) return 0 ;; *) ;; esac
 		fi
 		btsent=

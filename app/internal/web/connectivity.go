@@ -220,7 +220,7 @@ func (s *Server) bluetoothVolume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	b, ok := s.backend.(bluetoothVolumeSetter)
+	setter, ok := s.backend.(bluetoothVolumeSetter)
 	if !ok {
 		apiError(w, http.StatusNotImplemented, "no Bluetooth volume")
 
@@ -230,7 +230,7 @@ func (s *Server) bluetoothVolume(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
 	defer cancel()
 
-	level, applied, err := b.SetBluetoothVolume(ctx, *body.Expected, *body.Volume, body.First)
+	level, applied, err := setter.SetBluetoothVolume(ctx, *body.Expected, *body.Volume, body.First)
 	if err != nil {
 		s.fail(w, "set volume failed", err)
 

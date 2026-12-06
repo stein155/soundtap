@@ -45,6 +45,7 @@ func TestBluetoothVolumeUnmutesOnlyOnARaise(t *testing.T) {
 
 	spk := speakerstate.New() // 30
 	ctx := t.Context()
+
 	spk.ApplyKey("MUTE")
 
 	if _, ok, _ := spk.SetBluetoothVolume(ctx, 30, 24, false); !ok || !spk.Muted() {

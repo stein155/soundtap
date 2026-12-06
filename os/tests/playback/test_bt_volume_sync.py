@@ -21,9 +21,10 @@ BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
 
 
 def func(name: str, indent: str = "\t") -> str:
-    """The text of one shell function in bt.sh."""
+    """Return the text of one shell function in bt.sh."""
     m = re.search(rf"^{indent}{name}\(\) \{{\n.*?^{indent}\}}\n", BT, re.DOTALL | re.MULTILINE)
-    assert m, name
+    if not m:
+        raise LookupError(name)
     return m.group(0)
 
 
@@ -78,12 +79,13 @@ def run(script: str, spk: int = 30) -> dict[str, object]:
             p = dd / name
             return [int(x) for x in p.read_text().split()] if p.exists() else []
 
-        assert not (dd / "errors").exists(), (dd / "errors").read_text()
+        if (dd / "errors").exists():
+            raise AssertionError((dd / "errors").read_text())
         return {"spk": int((dd / "spk").read_text()), "sent": lines("sent"), "levels": lines("levels")}
 
 
 def level(raw: int) -> int:
-    """The speaker level a phone's raw 0-127 maps to."""
+    """Map a phone's raw 0-127 to a speaker level."""
     return (raw * 100 + 63) // 127
 
 

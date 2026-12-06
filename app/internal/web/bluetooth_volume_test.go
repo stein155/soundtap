@@ -15,7 +15,8 @@ func TestBluetoothVolumeLetsTheSpeakerWin(t *testing.T) {
 
 	handler, spk := newServer(t) // 30
 	post := func(from, body string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/bluetooth/volume", strings.NewReader(body))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/bluetooth/volume",
+			strings.NewReader(body))
 		req.Host, req.RemoteAddr = "127.0.0.1:8000", from+":1234"
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -23,7 +24,8 @@ func TestBluetoothVolumeLetsTheSpeakerWin(t *testing.T) {
 		return rec
 	}
 
-	if rec := post("127.0.0.1", `{"volume":100,"expected":30}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"volume":40`) {
+	rec := post("127.0.0.1", `{"volume":100,"expected":30}`)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"volume":40`) {
 		t.Fatalf("capped raise: %d %s", rec.Code, rec.Body)
 	}
 
