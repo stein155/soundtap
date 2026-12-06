@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -162,6 +163,8 @@ func listenAsk(host string) func(context.Context) {
 	return func(ctx context.Context) { _ = requestListen(ctx, host) }
 }
 
+var errListenStatus = errors.New("listen request refused")
+
 // requestListen confirms the leader has recorded the listener, bounded by peerAskTimeout.
 func requestListen(ctx context.Context, host string) error {
 	ctx, cancel := context.WithTimeout(ctx, peerAskTimeout)
@@ -171,16 +174,17 @@ func requestListen(ctx context.Context, host string) error {
 	// G704: the leader this speaker follows; inviteClient refuses loopback.
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, http.NoBody) //nolint:gosec // G704: see above
 	if err != nil {
-		return err
+		return fmt.Errorf("create listen request: %w", err)
 	}
 
 	resp, err := inviteClient.Do(req) //nolint:gosec // G704: as above
 	if err != nil {
-		return err
+		return fmt.Errorf("send listen request: %w", err)
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("listen request returned %s", resp.Status)
+		return fmt.Errorf("%w: %s", errListenStatus, resp.Status)
 	}
 
 	return nil

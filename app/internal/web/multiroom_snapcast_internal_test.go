@@ -622,30 +622,42 @@ func TestFollowRefusedRightAfterAFollowerJoined(t *testing.T) {
 // A follow must wait for the leader to confirm the listen request.
 func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps package hook
 	orig := confirmListen
+
 	t.Cleanup(func() { confirmListen = orig })
+
 	started, release := make(chan struct{}), make(chan struct{})
 	confirmListen = func(context.Context, string) error {
 		close(started)
 		<-release
+
 		return nil
 	}
-	s := new(Server)
-	s.homeDir = t.TempDir()
-	s.log = slog.New(slog.DiscardHandler)
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = slog.New(slog.DiscardHandler)
 	done := make(chan int, 1)
+
 	go func() {
 		w := httptest.NewRecorder()
-		s.postMultiroomFollow(w, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/multiroom/follow", strings.NewReader(`{"host":"10.0.1.126"}`)))
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/multiroom/follow",
+			strings.NewReader(`{"host":"10.0.1.126"}`))
+		srv.postMultiroomFollow(w, req)
+
 		done <- w.Code
 	}()
+
 	<-started
+
 	select {
 	case code := <-done:
 		close(release)
 		t.Fatalf("follow returned %d before the listen ask completed", code)
 	case <-time.After(100 * time.Millisecond):
 	}
+
 	close(release)
+
 	if code := <-done; code != http.StatusOK {
 		t.Fatalf("follow returned %d", code)
 	}
@@ -653,40 +665,57 @@ func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps 
 
 func TestFollowFailsWhenListenIsNotConfirmed(t *testing.T) { //nolint:paralleltest // swaps package hook
 	orig := confirmListen
+
 	t.Cleanup(func() { confirmListen = orig })
+
 	confirmListen = func(context.Context, string) error { return context.DeadlineExceeded }
-	s := new(Server)
-	s.homeDir = t.TempDir()
-	s.log = slog.New(slog.DiscardHandler)
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = slog.New(slog.DiscardHandler)
 	w := httptest.NewRecorder()
-	s.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow", strings.NewReader(`{"host":"10.0.1.126"}`)))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
+		strings.NewReader(`{"host":"10.0.1.126"}`))
+	srv.postMultiroomFollow(w, req)
+
 	if w.Code != http.StatusBadGateway {
 		t.Fatalf("follow returned %d, want 502", w.Code)
 	}
-	if host, _ := s.Follow(); host != "" {
+
+	if host, _ := srv.Follow(); host != "" {
 		t.Fatalf("failed follow changed leader to %q", host)
 	}
 }
 
 func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest // swaps downstream port
-	status := http.StatusNoContent
+	var status atomic.Int32
+
+	status.Store(http.StatusNoContent)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(status)
+		w.WriteHeader(int(status.Load()))
 	}))
+
 	defer server.Close()
+
 	oldPort := downstreamPort
+
 	t.Cleanup(func() { downstreamPort = oldPort })
+
 	downstreamPort = server.URL[strings.LastIndex(server.URL, ":")+1:]
-	if err := requestListen(t.Context(), "127.0.0.1"); err != nil {
+	err := requestListen(t.Context(), "127.0.0.1")
+	if err != nil {
 		t.Fatalf("confirmed listen: %v", err)
 	}
-	status = http.StatusServiceUnavailable
-	if err := requestListen(t.Context(), "127.0.0.1"); err == nil {
+
+	status.Store(http.StatusServiceUnavailable)
+	err = requestListen(t.Context(), "127.0.0.1")
+	if err == nil {
 		t.Fatal("listen accepted an error response")
 	}
+
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := requestListen(ctx, "127.0.0.1"); err == nil {
+	err = requestListen(ctx, "127.0.0.1")
+	if err == nil {
 		t.Fatal("listen accepted a canceled request")
 	}
 }

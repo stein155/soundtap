@@ -187,8 +187,10 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 
 	// Do not change the follow until the leader confirms it has recorded us.
 	if host != "" {
-		if err := confirmListen(r.Context(), host); err != nil {
+		err = confirmListen(r.Context(), host)
+		if err != nil {
 			apiError(w, http.StatusBadGateway, "leader did not confirm listen")
+
 			return
 		}
 	}
