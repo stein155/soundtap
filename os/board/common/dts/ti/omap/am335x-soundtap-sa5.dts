@@ -14,7 +14,11 @@
  * - Two lamps: uledw on DM timer 4 (the ST10's wifi-white PWM) and uledy on gpio2_17 (the
  *   ST10's wifi-amber), as on the Series III.
  * - The codec script (variant= below): burns_sm2_normal.cfg, the speaker's own.
- * - UART0 is off, and McASP1's pads are parked on a disabled McASP1 as stock parks them.
+ * - No infrared receiver: stock's burns tree keeps the bose,shelby-ir node on UART0 but
+ *   disables it, so its uart0_pins_default group (0x170, 0x174) is never applied. The ST10's
+ *   receiver node, its two pads and the ir_power hog that drives the transmit pad high are
+ *   deleted here. What those pads reach on the amplifier board is not known.
+ * - McASP1's pads are parked on a disabled McASP1 as stock parks them.
  */
 #include "am335x-soundtap-st10.dts"
 
@@ -25,6 +29,8 @@
 	chosen {
 		bootargs = "console=ttyS3,115200n8 root=ubi0:rootfs ro rootfstype=ubifs ubi.mtd=9,2048 rootwait init=/init mem=128M cma=8M panic=10 omap_wdt.early_enable=1 variant=burns module_type=sm2 country=GB region=GB soundtap.nandroot=1 soundtap.watchdog=90";
 	};
+
+	/delete-node/ ir-receiver;
 
 	leds {
 		pinctrl-0 = <&wifi_amber_pins>;
@@ -37,6 +43,8 @@
 };
 
 &am33xx_pinmux {
+	/delete-node/ pinmux-ir-pins;
+
 	wifi_amber_pins: pinmux-wifi-amber-pins {
 		pinctrl-single,pins = <
 			AM33XX_PADCONF(AM335X_PIN_LCD_DATA11, PIN_OUTPUT_PULLDOWN, MUX_MODE7) /* gpio2_17 wifi amber */
@@ -73,6 +81,10 @@
 			AM33XX_PADCONF(AM335X_PIN_MDC, PIN_OUTPUT_PULLUP, MUX_MODE0)
 		>;
 	};
+};
+
+&gpio1 {
+	/delete-node/ ir-power-hog;
 };
 
 &gpio2 {

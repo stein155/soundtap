@@ -13,6 +13,9 @@ these changes:
   `stm32reset` is gpio2_6.
 - **Lamps:** two, the Series III's. White is PWM on DM timer 4, amber is gpio2_17.
 - **Codec scripts:** `burns_sm2_normal.cfg`, plus `burns_sm2_mono.cfg`.
+- **Infrared receiver:** disabled. Stock keeps the ST10's `bose,shelby-ir` node on UART0 but
+  sets it to `disabled`, so the UART0 pads are never muxed. The SA-5 has no remote in SoundTap
+  either; what those pads reach on the amplifier board is unknown.
 
 SoundTap's U-Boot knows it by the manufacturing name `burns`. Its stock package is the SA-5's own
 (device id 0x093A).
