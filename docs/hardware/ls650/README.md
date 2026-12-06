@@ -1,7 +1,7 @@
 # Lifestyle 600/650 SoundTouch module (`bardeen` / sm2)
 
-Preview. Nothing on this page was seen on a Lifestyle. It comes from the stock packages
-([ADR 0133](../../decisions/0133-more-soundtouch-models-from-stock.md)).
+Refused: not supported, and not a preview. Nothing on this page was seen on a Lifestyle. It
+comes from the stock packages ([ADR 0133](../../decisions/0133-more-soundtouch-models-from-stock.md)).
 
 The installers refuse it: it has no way back ([Open](#open)). The code still carries the board.
 

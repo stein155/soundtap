@@ -501,7 +501,9 @@ func forVariants(variants []string) (Model, error) {
 	}
 
 	for _, name := range variants {
-		if v, ok := modeltable.VariantNamed(name); ok && v.Preview {
+		// Spelled as install.ModelFromVariants reads a variant: lowercase, trimmed.
+		v, ok := modeltable.VariantNamed(strings.ToLower(strings.TrimSpace(name)))
+		if ok && v.Preview {
 			profile.Preview = true
 		}
 	}

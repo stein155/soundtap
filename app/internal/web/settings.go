@@ -40,7 +40,10 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		out["model"] = info.Type // device model, e.g. "SoundTouch 10"
 	}
 
-	out["preview"] = s.opts.Speaker.Preview
+	// Only a preview model sends the key, so a tested model answers as it always has.
+	if s.opts.Speaker.Preview {
+		out["preview"] = true
+	}
 
 	b, err := s.backend.Bass(ctx)
 	if err == nil {

@@ -59,6 +59,13 @@ func newServerSrv(t *testing.T) (*web.Server, *speakerstate.Speaker, string) {
 func newServerAt(t *testing.T, dir string) (*web.Server, *speakerstate.Speaker, string) {
 	t.Helper()
 
+	return newServerWith(t, dir, func(*web.Options) {})
+}
+
+// newServerWith is newServerAt with the options changed by tweak before the server is made.
+func newServerWith(t *testing.T, dir string, tweak func(*web.Options)) (*web.Server, *speakerstate.Speaker, string) {
+	t.Helper()
+
 	spk := speakerstate.New()
 	spk.DeviceID, spk.IP = "000000000000", "192.168.1.42" // set by soundtapd before serving
 	control := spk
@@ -104,6 +111,7 @@ func newServerAt(t *testing.T, dir string) (*web.Server, *speakerstate.Speaker, 
 	opts.Update, opts.NowPlaying = update.New("test", log), nowplaying.New(control, tunein.New())
 	opts.Home, opts.Log = dir, log
 	opts.Setup.SetupMode = func() error { return nil }
+	tweak(&opts)
 	srv := web.New(opts)
 	// tests never run iptables.
 	return srv, spk, dir
@@ -958,6 +966,29 @@ func TestSetupModeNeedsConfirmation(t *testing.T) {
 	}
 }
 
+// A preview model says so on /api/info and /api/settings; a tested model sends no such key.
+func TestPreviewModelSaysSo(t *testing.T) {
+	t.Parallel()
+
+	preview, _, _ := newServerWith(t, t.TempDir(), func(opts *web.Options) { opts.Speaker.Preview = true })
+	tested, _ := newServer(t)
+
+	for _, path := range []string{"/api/info", "/api/settings"} {
+		for handler, want := range map[http.Handler]bool{preview.Handler(): true, tested: false} {
+			rec := do(t, handler, "GET", path, "")
+
+			var got map[string]any
+
+			decodeBody(t, rec, &got)
+
+			value, sent := got["preview"]
+			if sent != want || (want && value != true) {
+				t.Errorf("GET %s: preview = %v (sent %v), want sent %v", path, value, sent, want)
+			}
+		}
+	}
+}
+
 func TestDeviceSettingsRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -1164,8 +1195,8 @@ func TestInfo(t *testing.T) {
 	}
 	decodeBody(t, rec, &got)
 
-	if got.Preview == nil || *got.Preview {
-		t.Errorf("preview = %v, want false on a tested model", got.Preview)
+	if got.Preview != nil {
+		t.Errorf("preview = %v, want the key absent on a tested model", *got.Preview)
 	}
 
 	if got.DeviceID != "000000000000" || got.Name != "SoundTouch" || got.Model != "SoundTouch 10" ||

@@ -117,7 +117,10 @@ The new trees differ from stock only in those same places. Ethernet, UART0 (the 
 - **A preview says so on the speaker.** `os/models.json` marks each such variant `preview`;
   `/api/info` and `/api/settings` report it, and the speaker's settings page warns that
   SoundTap was never tested on the model and that the way back to Bose's software is
-  unproven. The mark comes off a variant only with that board's hardware record.
+  unproven. The mark comes off a variant only with that board's hardware record. The
+  Lifestyle 600/650 module (`bardeen`) carries no mark: it is not a preview, the STU installer
+  refuses it and it never runs SoundTap. Both adapters (`lisa`, `lisa2`) are previews and carry
+  the mark; on a Lifestyle the installers on the owner's computer offer the scm adapter only.
 - **Recovery exists only in code.** The stick and button gestures below are implemented in SoundTap's
   U-Boot and have never run on any of these boards. An implemented route is not a proven one
   ([the contract](../../CONTRIBUTING.md#recovery-invariant)): nothing in the documentation may present them as a way

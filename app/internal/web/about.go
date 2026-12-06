@@ -112,14 +112,19 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	out := map[string]any{
 		"id":       s.Identity(info.DeviceID),
 		"deviceId": info.DeviceID,
 		"name":     info.Name,
 		"model":    info.Type,
 		"ip":       info.IP,
-		"preview":  s.opts.Speaker.Preview,
-	})
+	}
+	// Only a preview model sends the key, so a tested model answers as it always has.
+	if s.opts.Speaker.Preview {
+		out["preview"] = true
+	}
+
+	writeJSON(w, http.StatusOK, out)
 }
 
 // Identity is what this speaker is called by anything that has to remember it across a

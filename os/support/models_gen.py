@@ -67,6 +67,9 @@ def load(path: str | Path = TABLE) -> Table:
         if set(variant) - {"stock_only", "preview"} != VARIANT_KEYS:
             msg = f"variant {name}: keys {sorted(variant)}, want {sorted(VARIANT_KEYS)}"
             raise ValueError(msg)
+        if not isinstance(variant.get("preview", False), bool):
+            msg = f"variant {name}: preview {variant['preview']!r} is not true or false"
+            raise TypeError(msg)
         if variant["model"] not in models:
             msg = f"variant {name}: unknown model {variant['model']}"
             raise ValueError(msg)

@@ -62,7 +62,7 @@ the preview feed once its owner confirmed it.
 | SoundTouch 30 Series III | `mojo3` / sm2 | as the ST20 Series III | implemented, unproven: Volume Down + Preset 4 | [hardware](../hardware/README.md) |
 | SoundTouch Portable | `taigan` / scm | ST20, with its battery on `/api/health` | implemented, unproven: Volume Down + Preset 4 | [portable](../hardware/portable/README.md) |
 | SoundTouch SA-5 | `burns` / sm2 | ST10, with its amplifier controller and Ethernet | implemented, unproven: its one button at power-on (SoundTap's U-Boot) | [sa5](../hardware/sa5/README.md) |
-| Lifestyle 600/650 module | `bardeen` / sm2 | ST300 | none, and none in stock either: not offered by the installers | [ls650](../hardware/ls650/README.md) |
+| Lifestyle 600/650 module | `bardeen` / sm2 | nothing: refused, not a preview (the code carries the ST300's tree for it) | none, and none in stock either: the installers and the STU installer refuse it | [ls650](../hardware/ls650/README.md) |
 | SoundTouch adapter: SA-4, Stereo JC, Wave, CineMate, Lifestyle 135–535 and VideoWave (on a Lifestyle the installers offer the scm adapter only) | `lisa` / scm, `lisa2` / sm2 | ST20 (scm) or ST10 (sm2) board, master of the Bose link to the host | implemented, unproven: its one button at power-on (SoundTap's U-Boot) | [lisa](../hardware/lisa/README.md) |
 
 ## Features

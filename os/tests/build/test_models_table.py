@@ -28,6 +28,7 @@ build-stu.py passes to require_kernel_model, and post-image.sh's per-model kerne
 """
 import importlib
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -490,6 +491,16 @@ class PackageTable(unittest.TestCase):
         body = source.split("static int preview_board(void)")[1].split("\n}")[0]
         named = set(re.findall(r'"(\w+)"', body)) - {"sm2"}
         self.assertEqual(named - {"spotty"}, {name for name, v in VARIANTS.items() if v.get("preview")})
+
+    def test_a_preview_mark_must_be_true_or_false(self) -> None:
+        """A preview mark of another type is refused, not read as true."""
+        table = json.loads(models_gen.TABLE.read_text())
+        table["variants"]["mojo"]["preview"] = "false"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "models.json"
+            path.write_text(json.dumps(table))
+            with self.assertRaisesRegex(TypeError, "mojo: preview"):
+                models_gen.load(path)
 
     def test_release_approval(self) -> None:
         """The release approval's devices are the table's models."""

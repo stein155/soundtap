@@ -123,3 +123,18 @@ func TestModelTable(t *testing.T) {
 		t.Error("install.KnownModel takes a model the table does not name")
 	}
 }
+
+// The preview mark is found however the variant is spelled, as the profile itself is.
+func TestPreviewMarkIgnoresCaseAndSpace(t *testing.T) {
+	t.Parallel()
+
+	profile, err := forVariants([]string{" MOJO3\n"})
+	if err != nil || !profile.Preview {
+		t.Errorf("forVariants(\" MOJO3\\n\") preview = %v, err %v; want a preview", profile.Preview, err)
+	}
+
+	profile, err = forVariants([]string{" RHINO\n"})
+	if err != nil || profile.Preview {
+		t.Errorf("forVariants(\" RHINO\\n\") preview = %v, err %v; want none", profile.Preview, err)
+	}
+}
