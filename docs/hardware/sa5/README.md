@@ -44,6 +44,10 @@ inverted). The STM32 is not in the digital audio path.
 
 The interrupt line (gpio0_16) sits on a pad stock muxes elsewhere, so stock polls instead.
 
+**Stock at boot** (`shelby_sound start`, variant burns): ampstby (gpio2_11) low, 200 ms,
+stm32reset (gpio2_6) low, 200 ms, stm32reset high. Stock's gpiodev holds stm32reset low until
+then.
+
 **Stock order:**
 1. Clocks valid = 1.
 2. ampstby = 1.
@@ -52,7 +56,9 @@ The interrupt line (gpio0_16) sits on a pad stock muxes elsewhere, so stock poll
 
 Stopping runs the other way: mute, wait 1 s, standby, wait 1 s, clocks valid = 0.
 
-**SoundTap** (`internal/hw/stm32amp`, `cmd/soundtapd/sa5.go`):
+**SoundTap** (`init.d/soundtap`, `internal/hw/stm32amp`, `cmd/soundtapd/sa5.go`):
+- runs stock's boot sequence once in init (`sa5_amp_start`), then hands ampstby to soundtapd
+  as its amplifier power line, so the line goes high when the speaker plays, as stock's;
 - sets clocks valid when it starts;
 - polls the state and fault, and mutes on a fault;
 - unmutes only 100 ms after ampState reads 1, as stock;
@@ -66,7 +72,7 @@ Stopping runs the other way: mute, wait 1 s, standby, wait 1 s, clocks valid = 0
   without firmware.
 - The driver's `update` flag, and `STM32SoftwareUpdate`.
 - Registers 0x04, 0x05, 0x10, 0x12, 0x14, 0x15 or any other unknown register.
-- Toggling stm32reset at runtime.
+- Toggling stm32reset after init's one pulse at boot.
 
 ## Recovery
 

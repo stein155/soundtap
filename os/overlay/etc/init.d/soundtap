@@ -979,6 +979,27 @@ st20_codec() {
 		log "WARNING: ST20 ALSA playback device unavailable"
 	fi
 }
+# sa5_amp_start <gpio2 base>: start the SA-5's amplifier controller as stock's shelby_sound
+# does on variant burns: ampstby (gpio2_11, Bose's gpio75) low, 200 ms, stm32reset (gpio2_6,
+# Bose's gpio70) low, 200 ms, stm32reset high. The STM32 then starts with the amplifier in
+# standby, and soundtapd takes ampstby through AMP_POWER_GPIO, as stock's APServer drives it
+# (PowerAmpWithStatus in APConfig-burns.xml): without that nothing ever raised the line, and
+# the controller's ampState, which gates the unmute, had no reason to read 1. Not seen on an
+# SA-5: the sequence and the lines are stock's, their effect is not measured.
+sa5_amp_start() {
+	sa5_amp="${SYS_DIR}/class/gpio/gpio$(($1 + 11))"
+	sa5_reset="${SYS_DIR}/class/gpio/gpio$(($1 + 6))"
+	echo "$(($1 + 11))" >"${SYS_DIR}/class/gpio/export" 2>/dev/null || true  # already exported (EBUSY)
+	echo "$(($1 + 6))" >"${SYS_DIR}/class/gpio/export" 2>/dev/null || true  # already exported (EBUSY)
+	if echo low >"${sa5_amp}/direction" && sleep 0.2 && echo low >"${sa5_reset}/direction" && sleep 0.2 &&
+		echo high >"${sa5_reset}/direction"; then
+		AMP_POWER_GPIO=${sa5_amp}/value
+		export AMP_POWER_GPIO
+		log "SA-5 amplifier controller reset, amplifier in standby (${sa5_amp##*/}=0 ${sa5_reset##*/}=1)"
+	else
+		log "ERROR: SA-5 amplifier controller not reset: ${sa5_amp##*/} or ${sa5_reset##*/} cannot be driven"
+	fi
+}
 select_audio_output() {
 # shellcheck disable=SC2250 # os/tests/hardware/test_wla_audio.py matches this text as written
 if [ "${MODEL}" = st20 ]; then
@@ -1033,6 +1054,7 @@ else
 	if [ -n "${gpio2_base:-}" ]; then
 		MUTE_GPIO=/sys/class/gpio/gpio$((gpio2_base + 8))/value
 		export MUTE_GPIO
+		[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != burns ] || sa5_amp_start "${gpio2_base}"
 	fi
 	# The ST10's codec needs its supply and 9000-odd register writes from rhino_sm2_normal.cfg
 	# before anything opens the card; AUDIO_EXTERNAL_INIT tells soundtapd that is not its job.
