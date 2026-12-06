@@ -355,9 +355,13 @@ static unsigned assoc_caps; /* the capability field of the AP's accepting associ
 static unsigned fail_step, fail_code;
 #define JOIN_TRIES 5u /* auth/assoc attempts per join: a band-steering AP ignores the first few */
 static unsigned last_beacon;
+/* The last data frame from the joined access point that passed the receive checks, and the probe
+ * requests sent to it since its beacons stopped (loss_probes, the last at loss_probe_t). */
+static unsigned last_ap_rx, loss_probes, loss_probe_t;
 /* The joined access point's beacon or probe response no longer has the Privacy bit the profile
- * needs (set for WEP and WPA, clear for an open network): the BSS changed its security. */
-static unsigned sec_changed;
+ * needs (set for WEP and WPA, clear for an open network): the BSS changed its security. Set after
+ * WIFI_SEC_MISMATCHES such frames in a row (sec_bad counts them); one that matches starts over. */
+static unsigned sec_changed, sec_bad;
 
 /* scan: pass 0 passive (0xc1) channels 1..13, pass 1 wildcard probe (0xc2), then 0xe4 */
 static unsigned scan_pass, scan_chan, scan_next;
@@ -464,7 +468,8 @@ static unsigned bg_list, bg_list_restart;
  * got here is reported. */
 static void link_up(void)
 {
-    rssi_avg16 = 0, weak = 0, sec_changed = 0;
+    rssi_avg16 = 0, weak = 0, sec_changed = sec_bad = 0;
+    last_ap_rx = now, loss_probes = 0;
     bg_phase = BG_IDLE, tx_hold = TX_OPEN, bg_list = bg_list_restart = 0;
     bg_interval = BG_SHORT_MS;
     if (roaming)
@@ -1050,6 +1055,8 @@ static void rx_station(const volatile unsigned char *b, unsigned len)
     }
     if (keyed && dec && same(h + 4, own, 6))
         ap_keyed = 1; /* a group frame proves only the GTK, which the AP uses regardless */
+    if (!keyed || dec)
+        last_ap_rx = now; /* the access point is still there, whatever its beacons do */
     rx_data(h + 4, h + 16, pl, n);
 }
 
@@ -1510,7 +1517,9 @@ static int ap_tx_eth(const unsigned char *f, unsigned n)
 
 /* A beacon or probe response (record b, n bytes) from the access point joined or being joined: its
  * heartbeat and level, and while joined its capability bit 4, Privacy, which must stay what the
- * profile needs; otherwise the access point changed its security under the link (sec_changed). */
+ * profile needs; WIFI_SEC_MISMATCHES in a row that do not mean the access point changed its
+ * security under the link (sec_changed). One alone did not: a frame received with a bad bit, or
+ * one forged, then dropped a good link (hardware 2026-12-06, back after 6 s). */
 static void cur_beacon(const volatile unsigned char *b, unsigned n)
 {
     if (!have_cur || !same(b + 0xac + 16, cur.bssid, 6))
@@ -1519,8 +1528,58 @@ static void cur_beacon(const volatile unsigned char *b, unsigned n)
     if (state != WIFI_UP)
         return;
     rssi_track((signed char)b[0xac + RXRSSI]);
-    if (n > 0xac + RXBODY + 11 && !(b[0xac + RXBODY + 10] & 0x10) != (prof_sec == WIFI_SEC_OPEN))
-        sec_changed = 1;
+    if (n <= 0xac + RXBODY + 11)
+        return;
+    if (!(b[0xac + RXBODY + 10] & 0x10) != (prof_sec == WIFI_SEC_OPEN)) {
+        if (++sec_bad >= WIFI_SEC_MISMATCHES)
+            sec_changed = 1;
+    } else {
+        sec_bad = 0;
+    }
+}
+
+/* A probe request to the joined access point alone (addr1 its BSSID), for its SSID: its probe
+ * response reaches cur_beacon as a beacon does. 0 while no TX buffer is free. */
+static int send_loss_probe(void)
+{
+    unsigned char body[2 + 32 + 2 + 8] = {0};
+    static const unsigned char sup[8] = {0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24};
+    unsigned a = tx_buf(), n = 2 + cur.ssidlen;
+    if (!a)
+        return 0;
+    body[1] = (unsigned char)cur.ssidlen;
+    copy(body + 2, cur.ssid, cur.ssidlen);
+    body[n] = 1, body[n + 1] = sizeof sup;
+    copy(body + n + 2, sup, sizeof sup);
+    n += 2 + sizeof sup;
+    if (wframe((volatile uint8_t *)a, TXFBUF, 0x40, cur.bssid, own, cur.bssid, rates, 0, body, n) <= 0)
+        return 0;
+    tx_push(a, n, PEER_NONE, 0xffff);
+    return 1;
+}
+
+/* Whether the joined access point is gone, from wifi_poll while the link is up and the radio home.
+ * No beacon for WIFI_BEACON_LOSS_MS is loss only when no data came from it either: beacons alone
+ * dropped a link still carrying data. While data still comes, probe requests ask the access point
+ * itself; once WIFI_LOSS_PROBES went unanswered, or WIFI_BEACON_LOSS_MAX_MS passed without a
+ * beacon or probe response, it is gone. */
+static int beacon_lost(void)
+{
+    if (!due(last_beacon + WIFI_BEACON_LOSS_MS)) {
+        loss_probes = 0;
+        return 0;
+    }
+    if (due(last_ap_rx + WIFI_BEACON_LOSS_MS) || due(last_beacon + WIFI_BEACON_LOSS_MAX_MS))
+        return 1;
+    if (loss_probes && !due(loss_probe_t + WIFI_LOSS_PROBE_MS))
+        return 0;
+    if (loss_probes >= WIFI_LOSS_PROBES)
+        return 1;
+    if (send_loss_probe()) {
+        hex("link beacons gone, probe ", loss_probes);
+        loss_probes++, loss_probe_t = now;
+    }
+    return 0;
 }
 
 static void rx_frames(void)
@@ -2369,6 +2428,9 @@ static int go_home(void)
     scan_chan = 0;
     if ((int)(off_since - last_beacon) >= 0)
         last_beacon += now - off_since;
+    if ((int)(off_since - last_ap_rx) >= 0)
+        last_ap_rx += now - off_since;
+    loss_probes = 0; /* a probe's answer may have come while away: ask again */
     tx_hold = TX_OPEN;
     return 1;
 }
@@ -2739,8 +2801,9 @@ void wifi_poll(unsigned t)
         break;
     case WIFI_UP:
         /* The AP sent us away, or went quiet: no beacon of it since the join or the last one, the
-         * core passing about two a second up (bco/wild/fw mac.c), and not judged while a background
-         * scan has the radio on another channel. The SCM hears of it at once (ADR 0135). */
+         * core passing about two a second up (bco/wild/fw mac.c), and no data or no answer to a
+         * probe either (beacon_lost); not judged while a background scan has the radio on another
+         * channel. The SCM hears of it at once (ADR 0135). */
         saq_check();
         if (sec_changed && !kicked) {
             /* The access point's beacon no longer asks for the profile's privacy: a WEP or WPA
@@ -2753,7 +2816,7 @@ void wifi_poll(unsigned t)
             drop_link();
             state = WIFI_FAILED;
             bg_phase = BG_IDLE, tx_hold = TX_OPEN, bg_list = bg_list_restart = 0;
-        } else if (kicked || (bg_phase != BG_OFF && due(last_beacon + WIFI_BEACON_LOSS_MS))) {
+        } else if (kicked || (bg_phase != BG_OFF && beacon_lost())) {
             hex("link lost kicked ", kicked);
             if (kicked)
                 post(kick_sub == 0xc0 ? WIFI_EV_DEAUTH : WIFI_EV_DISASSOC, kick_reason);

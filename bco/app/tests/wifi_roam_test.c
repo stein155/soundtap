@@ -16,7 +16,11 @@
  *   profile without the roam flag never leaves its channel;
  * - a SCAN while joined sweeps every channel with a wildcard probe the same way, the own one too,
  *   and lists what it heard and the joined BSS, not what older scans left in the table;
- * - a joined access point whose beacon changes the Privacy bit the profile needs is left.
+ * - a joined access point whose beacons change the Privacy bit the profile needs is left, after
+ *   WIFI_SEC_MISMATCHES of them in a row, not on a single one;
+ * - beacons that stop while the access point's data still comes do not drop the link at once:
+ *   probe requests ask the access point, and only unanswered ones (or WIFI_BEACON_LOSS_MAX_MS)
+ *   end it.
  *
  * As in wifi_poll_test.c, the test links without PIE and maps the pages wifi.c reaches by
  * address. Nothing here talks to a speaker. */
@@ -133,6 +137,71 @@ static void joined(unsigned flags, signed char level, unsigned t)
     rssi_avg16 = 16 * level;
     last_beacon = t, kicked = 0, txnfree = NTXFBUF, txready = 1; /* as join_done */
     while (wifi_event_next(&(struct wifi_event){0})) {}
+}
+
+/* Host-side TX frame buffers and the management frame ring, as wifi_join_test.c. */
+static unsigned char txmem[NTXFBUF * TXFBUF] __attribute__((aligned(8)));
+static unsigned frmbuf[28 * 6];
+static void tx_frames(void)
+{
+    memset(frmbuf, 0, sizeof frmbuf);
+    wr_init(&frm[2], 0, (uintptr_t)frmbuf, 28, 0x18, 5);
+    txfbase = (unsigned)(uintptr_t)txmem;
+    for (txnfree = 0; txnfree < NTXFBUF; txnfree++)
+        txfbuf[txnfree] = txfbase + txnfree * TXFBUF, txbusy[txnfree] = 0;
+}
+
+/* The core hands every TX buffer back (wifi_join_test.c). */
+static void core_returns_frames(void)
+{
+    while (wr_avail(&frm[2], 1)) {
+        volatile unsigned *e = wr_reserve(&frm[2], 1, 1);
+        e[1] = e[0], e[3] = 0;
+        wr_commit(&frm[2], 1, 1);
+        wr_reserve(&frm[2], 2, 1);
+        wr_commit(&frm[2], 2, 1);
+    }
+}
+
+/* A broadcast data frame from the joined access point (fromDS, LLC/SNAP IPv4), as the core hands
+ * it up: it proves the access point is still there. */
+static void ap_data(void)
+{
+    static unsigned char d[0xcc + 8 + 20];
+    memset(d, 0, sizeof d);
+    d[0x94] = 0x18, d[0x97] = 0xc4;
+    d[0xac] = 0x08, d[0xac + 1] = 0x02;
+    memset(d + 0xac + 4, 0xff, 6);
+    memcpy(d + 0xac + 10, cur.bssid, 6);
+    memcpy(d + 0xac + 16, "\x02\x11\x22\x33\x44\x55", 6);
+    memcpy(d + 0xcc, "\xaa\xaa\x03\x00\x00\x00\x08\x00", 8);
+    d[0xcc + 8] = 0x45, d[0xcc + 8 + 3] = 20;
+    rx_station(d, sizeof d);
+}
+
+/* A beacon (fc 0x80) or probe response (0x50) of the joined access point with capability caps. */
+static void joined_beacon(unsigned fc, unsigned caps)
+{
+    static unsigned char f[0xcc + 16];
+    memset(f, 0, sizeof f);
+    f[0x94] = 0x18, f[0xac] = (unsigned char)fc;
+    memcpy(f + 0xac + 10, cur.bssid, 6), memcpy(f + 0xac + 16, cur.bssid, 6);
+    f[0xcc + 10] = (unsigned char)caps;
+    cur_beacon(f, sizeof f);
+}
+
+/* The probe requests to the joined access point among the TX frames since tx_frames(). */
+static unsigned probes_sent(void)
+{
+    unsigned n = 0;
+    for (unsigned i = 0; i < NTXFBUF; i++) {
+        const unsigned char *d = txmem + i * TXFBUF + 8;
+        if (txbusy[i] && d[0x18] == 0x40 && !memcmp(d + 0x1c, cur.bssid, 6) &&
+            d[WSTATION_ASSOC_HDR] == 0 && d[WSTATION_ASSOC_HDR + 1] == cur.ssidlen &&
+            !memcmp(d + WSTATION_ASSOC_HDR + 2, cur.ssid, cur.ssidlen))
+            n++;
+    }
+    return n;
 }
 
 int main(void)
@@ -374,6 +443,75 @@ int main(void)
     for (unsigned ch = 1; ch <= 13; ch++)
         assert(seen_ch[ch] == 1);
 
+    /* ---- beacons stop, the access point's data keeps coming: probe it before leaving ---- */
+    set_bss(0, "Lab", 1, 6, -50);
+    nbss = 1;
+    cmd_ring();
+    tx_frames();
+    joined(0, -50, 800000);
+    for (t = 800001; t < 800000 + WIFI_BEACON_LOSS_MS; t++) {
+        if (t % 100 == 0)
+            ap_data();
+        wifi_poll(t);
+    }
+    /* no beacon for WIFI_BEACON_LOSS_MS, data until now: the link stays, the first probe goes out */
+    assert(state == WIFI_UP && !wifi_event_next(&e) && probes_sent() == 0);
+    for (; t < 800000 + WIFI_BEACON_LOSS_MS + 3 * WIFI_LOSS_PROBE_MS - 1; t++) {
+        if (t % 100 == 0)
+            ap_data();
+        wifi_poll(t);
+    }
+    assert(state == WIFI_UP && !wifi_event_next(&e) && probes_sent() == WIFI_LOSS_PROBES);
+    /* none answered: the link is lost one interval after the last, within the bound */
+    for (; state == WIFI_UP && t < 800000 + WIFI_BEACON_LOSS_MAX_MS + 10; t++) {
+        if (t % 100 == 0)
+            ap_data();
+        wifi_poll(t);
+    }
+    assert(state == WIFI_FAILED && t - 1 - 800000 == WIFI_BEACON_LOSS_MS + WIFI_LOSS_PROBES * WIFI_LOSS_PROBE_MS &&
+           t - 1 - 800000 <= WIFI_BEACON_LOSS_MAX_MS);
+    assert(wifi_event_next(&e) && e.type == WIFI_EV_BEACON_LOSS && !wifi_event_next(&e));
+
+    /* the same, but the access point answers the first probe and its beacons come back: no loss */
+    tx_frames();
+    joined(0, -50, 900000);
+    for (t = 900001; t < 900000 + 30000; t++) {
+        if (t % 100 == 0)
+            ap_data();
+        wifi_poll(t);
+        if (probes_sent() == 1 && t < 900000 + WIFI_BEACON_LOSS_MS + 100)
+            joined_beacon(0x50, 0x11); /* the probe response */
+        if (t >= 900000 + WIFI_BEACON_LOSS_MS + 500 && t % 500 == 0)
+            joined_beacon(0x80, 0x11);
+    }
+    assert(state == WIFI_UP && !wifi_event_next(&e) && probes_sent() == 1 && loss_probes == 0);
+    core_returns_frames();
+    tx_reclaim();
+    assert(txnfree == NTXFBUF);
+
+    /* no beacon and no data either: lost after WIFI_BEACON_LOSS_MS as before, no probe needed */
+    tx_frames();
+    joined(0, -50, 1000000);
+    for (t = 1000001; state == WIFI_UP && t < 1000000 + WIFI_BEACON_LOSS_MAX_MS; t++)
+        wifi_poll(t);
+    assert(state == WIFI_FAILED && t - 1 - 1000000 == WIFI_BEACON_LOSS_MS && probes_sent() == 0 &&
+           wifi_event_next(&e) && e.type == WIFI_EV_BEACON_LOSS);
+
+    /* data still comes but no TX buffer is ever free for a probe: lost at WIFI_BEACON_LOSS_MAX_MS */
+    tx_frames();
+    joined(0, -50, 1100000);
+    for (t = 1100001; state == WIFI_UP && t < 1100000 + 2 * WIFI_BEACON_LOSS_MAX_MS; t++) {
+        if (t % 100 == 0)
+            ap_data();
+        if (t == 1100000 + WIFI_BEACON_LOSS_MS - 1)
+            txnfree = 0, wifi_tx_ok++; /* buffers all out, the core still completing (no TX wedge) */
+        if (t > 1100000 + WIFI_BEACON_LOSS_MS)
+            wifi_tx_ok++;
+        wifi_poll(t);
+    }
+    assert(state == WIFI_FAILED && t - 1 - 1100000 == WIFI_BEACON_LOSS_MAX_MS && probes_sent() == 0 &&
+           wifi_event_next(&e) && e.type == WIFI_EV_BEACON_LOSS);
+
     /* ---- the joined access point drops the Privacy bit under the link: leave, the SCM hears it ---- */
     static unsigned char rb[0xcc + 16];
     memset(rb, 0, sizeof rb);
@@ -387,20 +525,44 @@ int main(void)
     cur_beacon(rb, sizeof rb);
     wifi_poll(600001);
     assert(state == WIFI_UP && !wifi_event_next(&e));
-    rb[0xcc + 10] = 0x01; /* ESS alone: the network turned open */
+    /* one frame without Privacy (a bad one, or forged), then fewer than WIFI_SEC_MISMATCHES in a
+     * row with a good one between: the link stays (hardware 2026-12-06 left on the first) */
+    rb[0xcc + 10] = 0x01; /* ESS alone */
     cur_beacon(rb, sizeof rb);
     wifi_poll(600002);
+    assert(state == WIFI_UP && !wifi_event_next(&e));
+    for (unsigned k = 1; k < WIFI_SEC_MISMATCHES - 1; k++) {
+        cur_beacon(rb, sizeof rb);
+        wifi_poll(600002 + k);
+        assert(state == WIFI_UP && !wifi_event_next(&e));
+    }
+    rb[0xcc + 10] = 0x11;
+    rb[0xac] = 0x50; /* a probe response counts as a beacon does */
+    cur_beacon(rb, sizeof rb);
+    rb[0xac] = 0x80;
+    rb[0xcc + 10] = 0x01;
+    for (unsigned k = 0; k < WIFI_SEC_MISMATCHES - 1; k++) {
+        cur_beacon(rb, sizeof rb);
+        wifi_poll(600010 + k);
+        assert(state == WIFI_UP && !wifi_event_next(&e));
+    }
+    /* the network turned open: WIFI_SEC_MISMATCHES in a row, leave */
+    cur_beacon(rb, sizeof rb);
+    wifi_poll(600020);
     assert(state == WIFI_FAILED && fail_step == WIFI_FAIL_SECURITY && wifi_event_next(&e) &&
            e.type == WIFI_EV_SECURITY && !memcmp(e.bssid, bsstab[0].bssid, 6));
-    /* an open profile on a network that turned protected leaves as well */
+    /* an open profile on a network that turned protected leaves as well, not on the first beacon */
     joined(0, -50, 700000);
     prof_sec = WIFI_SEC_OPEN;
     rb[0xcc + 10] = 0x11;
-    cur_beacon(rb, sizeof rb);
-    wifi_poll(700001);
+    for (unsigned k = 0; k < WIFI_SEC_MISMATCHES; k++) {
+        assert(state == WIFI_UP && !wifi_event_next(&e));
+        cur_beacon(rb, sizeof rb);
+        wifi_poll(700001 + k);
+    }
     assert(state == WIFI_FAILED && wifi_event_next(&e) && e.type == WIFI_EV_SECURITY);
 
     printf("ok: link events, regulatory channels, the SCAN's SSID, the profile's BSSID, roaming, a SCAN while "
-           "joined and a network that changes its security under the link\n");
+           "joined, beacons that stop while data still comes and a network that changes its security under the link\n");
     return 0;
 }

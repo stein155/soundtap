@@ -32,7 +32,7 @@ asks, so an older app with a newer driver and the other way round work as before
 
 - **Link events** (`BCOLINK_CAP_EVENTS`). Switched on with `EVENTS`, the app sends an unasked
   control message the moment it drops the link: deauthenticated or disassociated (with the access
-  point's reason code), beacon loss (8 s without a beacon), a wedged transmitter, a roam, a
+  point's reason code), beacon loss (8 s without a beacon and without data, or unanswered probe requests), a wedged transmitter, a roam, a
   failed roam, and an access point whose beacon changed the Privacy bit the profile needs (the app
   left it, [ADR 0136](0136-every-network-stock-joined-and-wpa3.md)). The driver runs its STATUS poll at once and reports `cfg80211_disconnected` with the
   access point's reason, or beacon loss as locally generated, and takes the carrier down. The

@@ -166,8 +166,8 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
 - The Privacy bit decides as the profile says at every step (ADR 0136): a beacon or probe response
   heard from the target during the join that disagrees ends it on security before the
   authentication, or before the association with a deauthentication; the association response
-  must agree (Privacy for WEP and WPA, none for an open network); joined, a beacon that
-  disagrees ends the link with link event 7. The driver refuses a connect to a BSS whose cached
+  must agree (Privacy for WEP and WPA, none for an open network); joined, three beacons or
+  probe responses in a row that disagree end the link with link event 7 (a single one does not). The driver refuses a connect to a BSS whose cached
   Privacy bit disagrees.
 - A hidden network leaves its SSID out of the beacon. The scan's second pass sends a probe request
   naming the profile's SSID (the core's probe from payload bytes 6 onward), the access point
@@ -285,9 +285,13 @@ has a capability bit and the driver uses it only when HELLO announces it.
 - **Link events.** With `EVENTS` on, the app sends `type 15 | 0x80`, seq 0, payload `status 0,
   event, le16 reason, bssid[6], channel, rssi` the moment it drops the link: 1 deauthenticated
   and 2 disassociated (with the access point's reason code), 3 beacon loss (no beacon for 8 s,
-  `WIFI_BEACON_LOSS_MS`, counted from the join; the core passes about two beacons a second of the
-  joined access point up, by its beacon interval, so an access point that goes dark without a deauthentication is noticed), 4 the transmitter wedged and the core was rebooted, 5 roamed, 6 a roam
-  failed, 7 the access point's beacon changed its Privacy bit (the app deauthenticated and left it;
+  `WIFI_BEACON_LOSS_MS`, counted from the join, and no data from the access point in that time
+  either; the core passes about two beacons a second of the joined access point up, by its beacon
+  interval, so an access point that goes dark without a deauthentication is noticed. While its
+  data still comes, the app sends it up to three probe requests a second apart and reports beacon
+  loss when none is answered, 11 s after the last beacon, and at the latest after 12 s), 4 the transmitter wedged and the core was rebooted, 5 roamed, 6 a roam
+  failed, 7 the access point's beacon changed its Privacy bit (three beacons or probe responses in a
+  row, `WIFI_SEC_MISMATCHES`; the app deauthenticated and left it;
   reported as locally generated). The app keeps the newest four; a report the link cannot take is sent again. The driver
   runs its STATUS poll at once and reports `cfg80211_disconnected` with the access point's reason
   (not locally generated) or, for beacon loss, `WLAN_REASON_DISASSOC_DUE_TO_INACTIVITY` (locally

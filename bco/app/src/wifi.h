@@ -68,7 +68,17 @@ struct wifi_event {
     unsigned short reason;
     signed char rssi;
 };
-#define WIFI_BEACON_LOSS_MS 8000u /* no beacon from the joined access point this long: link lost */
+/* No beacon from the joined access point this long: the link is lost when nothing else came from
+ * it in that time either. While its data still comes, the station asks it with up to
+ * WIFI_LOSS_PROBES probe requests WIFI_LOSS_PROBE_MS apart and leaves when none is answered, and
+ * after WIFI_BEACON_LOSS_MAX_MS without a beacon or probe response it leaves regardless. */
+#define WIFI_BEACON_LOSS_MS 8000u
+#define WIFI_LOSS_PROBES 3u
+#define WIFI_LOSS_PROBE_MS 1000u
+#define WIFI_BEACON_LOSS_MAX_MS (WIFI_BEACON_LOSS_MS + (WIFI_LOSS_PROBES + 1) * WIFI_LOSS_PROBE_MS)
+/* Beacons or probe responses in a row from the joined access point whose Privacy bit is not the
+ * profile's before the link is left as changed security (WIFI_EV_SECURITY); a single one is noise. */
+#define WIFI_SEC_MISMATCHES 3u
 /* The oldest queued event into o; 0 when there is none. The queue keeps the newest few. */
 int wifi_event_next(struct wifi_event *o);
 
