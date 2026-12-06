@@ -437,13 +437,18 @@ func (s *Server) leadingMarked() bool {
 	return true
 }
 
-// unmarkIdleLeading removes the leading marker unless a follower asked within listenHold,
-// checked again under leadMu so an ask that just came in wins.
+// unmarkIdleLeading removes the leading marker unless a follower asked within listenHold.
+// leadMarked drops before that check, so an ask that lands after it takes leadMu in
+// noteListen and writes the marker again once this is done.
 func (s *Server) unmarkIdleLeading() {
 	s.leadMu.Lock()
 	defer s.leadMu.Unlock()
 
+	s.leadMarked.Store(false)
+
 	if time.Since(time.Unix(0, s.lastListen.Load())) < listenHold {
+		s.leadMarked.Store(true)
+
 		return
 	}
 
