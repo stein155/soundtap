@@ -321,6 +321,8 @@ type fakeSys struct {
 	onTerm func(pid int)
 	// findErr, when set, is what Find returns: a process that could not be pinned
 	findErr error
+	// signalErr, when set, is what a pinned process's SIGTERM and SIGKILL return
+	signalErr error
 }
 
 func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
@@ -331,7 +333,7 @@ func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
 		names: map[int]string{}, argv: map[int][]string{}, gens: map[int]int{}, killDelay: 0, onTerm: nil, findErr: nil,
 		sup: nil, where: map[string]string{}, sec: map[string]string{}, scan: nil, dhcp: false, noIP: false,
 		apMode: true, fail: map[string]bool{}, bssIE: "", iwPhy: "", iwScan: "",
-		station: "", keys: map[string]string{}, env: "",
+		station: "", keys: map[string]string{}, env: "", signalErr: nil,
 		servers: map[int]*wpactrltest.Server{}, exits: map[int]chan struct{}{}, refuse: nil, badConf: "", busy: 0,
 		powerSave: "", regGet: "", lingers: false,
 	}
@@ -535,6 +537,10 @@ func (p *fakeProc) Signal(sig syscall.Signal) error {
 
 	if !same {
 		return os.ErrProcessDone
+	}
+
+	if sig != 0 && p.s.signalErr != nil {
+		return p.s.signalErr
 	}
 
 	return p.s.Signal(p.pid, sig)

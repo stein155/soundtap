@@ -350,6 +350,23 @@ func TestADaemonThatCannotBePinnedIsNotSignalled(t *testing.T) {
 	}
 }
 
+// A daemon whose signal fails for another reason than its end (EPERM) may still run, so its
+// pid file stays for the next cleanup.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestADaemonThatCouldNotBeSignalledKeepsItsPidFile(t *testing.T) {
+	bench := newRig(t, "rhino")
+	path := bench.m.pid("wpa")
+	bench.sys.spawn(path, "wpa_supplicant", []string{"-B", "-P", path})
+	bench.sys.signalErr = syscall.EPERM
+
+	bench.m.stopDaemon(t.Context(), "wpa")
+
+	if !exists(path) {
+		t.Error("the pid file went with the daemon still running")
+	}
+}
+
 // A pid reused while the stopped daemon is waited for gets no SIGKILL: the signals go to the
 // process found at the start, not to its pid.
 //

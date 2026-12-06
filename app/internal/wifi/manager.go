@@ -1022,8 +1022,16 @@ func (m *Manager) stopDaemon(ctx context.Context, daemon string) {
 
 	defer proc.Release()
 
-	if proc.Signal(syscall.SIGTERM) != nil || m.gone(ctx, proc) {
+	ended, err := m.end(ctx, proc, syscall.SIGTERM)
+	if ended {
 		remove(path)
+
+		return
+	}
+
+	if err != nil {
+		// Not signalled, so maybe still running: the pid file stays for the next cleanup.
+		m.log.Warn("daemon not stopped", "daemon", daemon, "pid", pid, "err", err)
 
 		return
 	}
@@ -1034,8 +1042,15 @@ func (m *Manager) stopDaemon(ctx context.Context, daemon string) {
 
 	m.log.Warn("daemon still running after SIGTERM; killing it", "daemon", daemon, "pid", pid)
 
-	if proc.Signal(syscall.SIGKILL) != nil || m.gone(ctx, proc) {
+	ended, err = m.end(ctx, proc, syscall.SIGKILL)
+	if ended {
 		remove(path)
+
+		return
+	}
+
+	if err != nil {
+		m.log.Warn("daemon not killed", "daemon", daemon, "pid", pid, "err", err)
 
 		return
 	}
@@ -1043,6 +1058,21 @@ func (m *Manager) stopDaemon(ctx context.Context, daemon string) {
 	if ctx.Err() == nil {
 		m.log.Warn("daemon still running after SIGKILL", "daemon", daemon, "pid", pid)
 	}
+}
+
+// end sends sig to proc and waits (gone) for it to end, and reports whether it did. An error
+// other than its end leaves it maybe running.
+func (m *Manager) end(ctx context.Context, proc Proc, sig syscall.Signal) (bool, error) {
+	err := proc.Signal(sig)
+	if errors.Is(err, os.ErrProcessDone) {
+		return true, nil
+	}
+
+	if err != nil {
+		return false, err //nolint:wrapcheck // Proc.Signal names the pid; the caller logs it with the daemon
+	}
+
+	return m.gone(ctx, proc), nil
 }
 
 // gone waits up to Timing.Gone, or until ctx ends, for proc to end and reports whether it did.
