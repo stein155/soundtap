@@ -280,6 +280,7 @@ type fakeSys struct {
 	// names is the program each pid runs, as Find checks it; gens counts each pid's processes,
 	// so a process Find pinned is told apart from a later one that got its pid (reuse)
 	names   map[int]string
+	argv    map[int][]string
 	gens    map[int]int
 	sup     *supplicant
 	where   map[string]string
@@ -318,6 +319,8 @@ type fakeSys struct {
 	killDelay time.Duration
 	// onTerm, when set, runs after a SIGTERM reached pid, outside the lock
 	onTerm func(pid int)
+	// findErr, when set, is what Find returns: a process that could not be pinned
+	findErr error
 }
 
 func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
@@ -325,7 +328,7 @@ func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
 
 	return &fakeSys{
 		t: t, p: *paths, mu: sync.Mutex{}, calls: nil, signals: nil, alive: map[int]bool{}, nextPid: 1000,
-		names: map[int]string{}, gens: map[int]int{}, killDelay: 0, onTerm: nil,
+		names: map[int]string{}, argv: map[int][]string{}, gens: map[int]int{}, killDelay: 0, onTerm: nil, findErr: nil,
 		sup: nil, where: map[string]string{}, sec: map[string]string{}, scan: nil, dhcp: false, noIP: false,
 		apMode: true, fail: map[string]bool{}, bssIE: "", iwPhy: "", iwScan: "",
 		station: "", keys: map[string]string{}, env: "",
@@ -379,7 +382,7 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 		}
 
 		s.t.Cleanup(srv.Close)
-		pid := s.spawn(arg(args, "-P"), "wpa_supplicant")
+		pid := s.spawn(arg(args, "-P"), "wpa_supplicant", args)
 		s.mu.Lock()
 		s.servers[pid] = srv
 		s.mu.Unlock()
@@ -390,7 +393,7 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 
 		return []byte(s.env), nil
 	case name == "hostapd":
-		s.spawn(arg(args, "-P"), "hostapd")
+		s.spawn(arg(args, "-P"), "hostapd", args)
 	case line == "iw phy":
 		if s.iwPhy != "" {
 			return []byte(s.iwPhy), nil
@@ -441,10 +444,10 @@ func (s *fakeSys) Start(name string, args ...string) (int, <-chan struct{}, erro
 	if s.failing(line) {
 		close(exited)
 
-		return s.spawn("", name), exited, nil
+		return s.spawn("", name, args), exited, nil
 	}
 
-	pid := s.spawn(arg(args, "-p"), name)
+	pid := s.spawn(arg(args, "-p"), name, args)
 
 	s.mu.Lock()
 	s.exits[pid] = exited
@@ -509,14 +512,16 @@ type fakeProc struct {
 	gen int
 }
 
-func (s *fakeSys) Find(pid int, name string) (Proc, error) { //nolint:ireturn // as Sys.Find
+func (s *fakeSys) Find(pid int, name, arg string) (Proc, error) { //nolint:ireturn // as Sys.Find
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	switch {
+	case s.findErr != nil:
+		return nil, s.findErr
 	case !s.alive[pid]:
 		return nil, os.ErrProcessDone
-	case s.names[pid] != name:
+	case s.names[pid] != name || !slices.Contains(s.argv[pid], arg):
 		return nil, errNotDaemon
 	default:
 		return &fakeProc{s: s, pid: pid, gen: s.gens[pid]}, nil
@@ -582,7 +587,7 @@ func (s *fakeSys) reuse(pid int, name string) {
 	defer s.mu.Unlock()
 
 	s.die(pid)
-	s.alive[pid], s.names[pid] = true, name
+	s.alive[pid], s.names[pid], s.argv[pid] = true, name, []string{name}
 	s.gens[pid]++
 }
 
@@ -663,13 +668,13 @@ func (s *fakeSys) rejectsConf(path string) bool {
 	return slices.Contains(strings.Split(string(b), "\n"), bad)
 }
 
-func (s *fakeSys) spawn(pidfile, name string) int {
+func (s *fakeSys) spawn(pidfile, name string, args []string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.nextPid++
 
-	s.alive[s.nextPid], s.names[s.nextPid] = true, name
+	s.alive[s.nextPid], s.names[s.nextPid], s.argv[s.nextPid] = true, name, append([]string{name}, args...)
 	if pidfile != "" {
 		_ = os.WriteFile(pidfile, []byte(strconv.Itoa(s.nextPid)+"\n"), 0o644)
 	}
