@@ -27,7 +27,7 @@ type Model struct {
 	Name string
 	Type string // human product name reported by /api/info (e.g. "SoundTouch 20")
 	// Preview is a board worked out from Bose's software and never run on hardware (ADR
-	// 0140): /api/info says so and the web UI warns.
+	// 0133): /api/info says so and the web UI warns.
 	Preview bool
 	// ListenAddr is the API address: :80 on every model (ADR 0001).
 	ListenAddr    string

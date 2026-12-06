@@ -5151,7 +5151,7 @@ export interface components {
             name: string;
             model: string;
             ip: string;
-            /** @description True on a model SoundTap has never run on (ADR 0140); the UI warns. */
+            /** @description True on a model SoundTap has never run on (ADR 0133); the UI warns. */
             preview?: boolean;
         };
         Version: {
@@ -5410,7 +5410,7 @@ export interface components {
             name?: string;
             /** @description Absent when the speaker could not be asked. */
             model?: string;
-            /** @description True on a model SoundTap has never run on (ADR 0140); the UI warns. */
+            /** @description True on a model SoundTap has never run on (ADR 0133); the UI warns. */
             preview?: boolean;
             bass?: components["schemas"]["BassCaps"];
             /** @description Soundbars only; null until the processor has answered. */

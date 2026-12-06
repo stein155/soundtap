@@ -16,7 +16,7 @@
     "/boot; dts the source tree the dtb is built from; codec_script the speaker's own codec script,",
     "null on a board without a codec; stock_only a name only stock firmware reports, which no recipe",
     "of ours writes, so it has no dtb, kernel or tree. preview a board worked out from Bose's",
-    "software and never run on hardware (ADR 0140): the web UI warns on it. detect is how our U-Boot tells the board apart",
+    "software and never run on hardware (ADR 0133): the web UI warns on it. detect is how our U-Boot tells the board apart",
     "before any environment says what it is, as stock's 2014.07 does: {\"mfg\": name} for the product",
     "name at 0x170 of NAND.Manufacturing-Data (SM2 boards), {\"variant_raw\": [lo, hi]} for the decimal",
     "range of the variant resistor on ADC channel 1 (SCM boards), null when it is not detected.",

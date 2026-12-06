@@ -60,7 +60,7 @@ type SpeakerOptions struct {
 	// a speaker is called moves: the name is editable, the IP comes from the router, and
 	// DeviceID is the Wi-Fi MAC. soundtapd reads it out of NAND.Manufacturing-Data.
 	Serial string
-	// Preview is a model never run on hardware (ADR 0140): /api/info reports it and the UI
+	// Preview is a model never run on hardware (ADR 0133): /api/info reports it and the UI
 	// warns.
 	Preview bool
 	// Port is the API port /api/devices reports for this speaker; 0 means 80.

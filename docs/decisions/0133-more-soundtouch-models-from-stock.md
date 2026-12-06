@@ -114,6 +114,10 @@ The new trees differ from stock only in those same places. Ethernet, UART0 (the 
 
 - Every new board is a preview. Nothing here is a hardware observation, and none of it may be
   marked Observed or shipped without that board's column of the checklist.
+- **A preview says so on the speaker.** `os/models.json` marks each such variant `preview`;
+  `/api/info` and `/api/settings` report it, and the speaker's settings page warns that
+  SoundTap was never tested on the model and that the way back to Bose's software is
+  unproven. The mark comes off a variant only with that board's hardware record.
 - **Recovery exists only in code.** The stick and button gestures below are implemented in SoundTap's
   U-Boot and have never run on any of these boards. An implemented route is not a proven one
   ([the contract](../../CONTRIBUTING.md#recovery-invariant)): nothing in the documentation may present them as a way

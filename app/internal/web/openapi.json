@@ -5198,7 +5198,7 @@
           },
           "preview": {
             "type": "boolean",
-            "description": "True on a model SoundTap has never run on (ADR 0140); the UI warns."
+            "description": "True on a model SoundTap has never run on (ADR 0133); the UI warns."
           }
         },
         "required": [
@@ -6022,7 +6022,7 @@
           },
           "preview": {
             "type": "boolean",
-            "description": "True on a model SoundTap has never run on (ADR 0140); the UI warns."
+            "description": "True on a model SoundTap has never run on (ADR 0133); the UI warns."
           },
           "bass": {
             "$ref": "#/components/schemas/BassCaps"
