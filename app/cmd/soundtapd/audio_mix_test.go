@@ -946,3 +946,34 @@ func TestDelayWriterFadesEveryJump(t *testing.T) {
 		t.Fatalf("no delay again: %v", got)
 	}
 }
+
+// A radio station with a small connect burst sits in BUFFERING_STATE for up to 8 s while
+// its read-ahead fills, longer than sourceStartHold. Switching to it from a playing source
+// must not mute the amp and unmute it when the station plays.
+func TestRadioStartDoesNotToggleTheMute(t *testing.T) {
+	t.Parallel()
+
+	mute := muteDelay{muted: false, wantSince: time.Time{}} // the previous source was playing
+	start := time.Unix(0, 0)
+	toggles := 0
+
+	for since := time.Duration(0); since < 12*time.Second; since += 50 * time.Millisecond {
+		flowing := since >= 10*time.Second // the read-ahead let go after 8 s, sound 2 s later
+		status := playBuffering
+
+		if flowing {
+			status = playPlaying
+		}
+
+		starting := holdForStart(false, mute.muted, stillStarting(false, status), since)
+
+		want := shouldMute(false, false, true, flowing || starting, true)
+		if was := mute.muted; mute.step(want, false, start.Add(since)) != was {
+			toggles++
+		}
+	}
+
+	if toggles != 0 {
+		t.Errorf("mute changed %d times while the station buffered, want 0", toggles)
+	}
+}

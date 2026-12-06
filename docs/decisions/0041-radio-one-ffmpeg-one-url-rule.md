@@ -59,8 +59,29 @@ For a station that is plain, endless HTTP(S) audio, soundtapd opens the connecti
 - A live station sends in real time after its connect burst, so the queue only gets ahead of
   ffmpeg while ffmpeg waits. At the start, and after a stall that ran the queue dry, ffmpeg
   gets nothing until the queue holds 10 s of audio (at the station's `icy-br`, else 128 kbps)
-  or for at most 3 s. A station whose burst holds 10 s starts at once; any other has its
-  burst plus up to 3 s read ahead, which bridges a stall of about 5 s.
+  or for 3 s, and past those 3 s on until it holds 8 s, for at most 8 s in all. The 8 s are
+  counted at the station's `icy-br`, held to 8 to 2000 kbps, or at 320 kbps without one, so a
+  station without the header that sends less waits the full 8 s. A station whose burst holds
+  10 s starts at once; one that sends in real time starts after 8 s with about 8 s read
+  ahead; one that sends slower than its `icy-br` starts after 8 s with less. A station's
+  burst is sized in bytes, so at 320 kbps the burst plus 3 s held only about 3 s, and a 5 s
+  stall ran dry on the SoundTouch 300 (2026-12-06). The 8 s cost no memory: the queue holds
+  1 MiB, 26 s at 320 kbps; above about 1000 kbps it holds less than 8 s, and the floor stops
+  there.
+- Depth alone does not bridge a 5 s stall. The speaker only receives, so after a network
+  drop only the server's retransmit timer restarts the connection, and that timer doubles:
+  a 5 s drop read as 5 to about 10 s without data, and 9.4 s read ahead still ran dry on the
+  SoundTouch 300. A connection silent for 3 s whose queue has run empty therefore gets a
+  second one beside it. Only then: a new connection carries only the station's burst, so a
+  stall the queue still covers stays on the first connection, which delivers everything it
+  missed when it resumes, while ffmpeg's pipe and the Mixer still hold seconds of audio for
+  the second to connect. A new try starts every second while the first stays silent, without
+  waiting for the last, each with 3 s to answer, and the first try that answers while the
+  first connection is still silent takes over through the burst scan below, which then gives
+  up after 500 ms without a match; the first connection is closed. A try that fails keeps the
+  first; a station that answers a try with an HTTP error or a playlist is not asked again
+  until the next connection. Every gap of more than 2 s is logged (`radio read-ahead: data
+  again`, `gap_ms`) with what was still queued.
 - Most of what is read ahead does not stay in the queue: ffmpeg's stdin pipe and the Mixer's
   jitter buffer take it as fast as they can: the 64 KiB pipe, and 3 s of PCM in the Mixer, 7 s
   behind the ST20's 6 s prebuffer. So an empty queue is not a stall the listener hears. The reader counts the audio
@@ -68,7 +89,10 @@ For a station that is plain, endless HTTP(S) audio, soundtapd opens the connecti
   once that has played out as well (and at least 2 s after it emptied). The count stops at 8 s,
   what those buffers can hold, so a station sending more than its `icy-br` says cannot push it
   up until no stall is ever called dry. Only then does the
-  player show buffering and hold ffmpeg back until the queue holds 10 s again, or for 3 s.
+  player show buffering and hold ffmpeg back for 10 s again the same way, so the silence
+  after a stall that ran dry can last up to 8 s (it was 3 s). While the player shows
+  buffering the amplifier stays open, as during the first 5 s of any new source, so a
+  station that starts slowly is not muted and unmuted on the way.
 - No byte for 15 s drops the connection; the reader reconnects with a 250 ms to 5 s backoff.
   After 60 s without data it ends the stream, ffmpeg exits, and the player's supervisor starts
   over, resolving the station URL again.

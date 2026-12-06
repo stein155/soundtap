@@ -35,7 +35,8 @@ func testCfg() *readahead.Config {
 		Limit: 64 << 10, IdleTimeout: 200 * time.Millisecond, MaxOutage: 5 * time.Second,
 		BackoffMin: 10 * time.Millisecond, BackoffMax: 50 * time.Millisecond,
 		ScanWait: 100 * time.Millisecond, ScanMax: 0, DryAfter: 0, Dry: nil,
-		Target: 0, FillWait: time.Millisecond, MaxLead: 0,
+		Target: 0, FillWait: time.Millisecond, MinLead: time.Millisecond, MaxLead: 0,
+		StallAfter: time.Hour,
 	}
 }
 
@@ -714,4 +715,470 @@ func waitFor(t *testing.T, d time.Duration, cond func() bool) {
 	}
 
 	t.Fatal("condition not reached in time")
+}
+
+// A 320 kbps station whose connect burst is small sends in real time after it. FillWait
+// running out must not start the decoder on that burst: it waits on until the queue
+// holds MinLead, so a stall shorter than that is bridged. Started on its burst plus
+// FillWait, the ST300 held about 3 s and a 5 s stall ran dry (2026-12-06).
+func TestStartWaitsForMinLeadAtAHighBitrate(t *testing.T) {
+	t.Parallel()
+
+	rest := make(chan struct{})
+	srv := station(t, "320", func(w http.ResponseWriter, r *http.Request) {
+		send(w, gen(0, 12000)) // 0.3 s, below the 1 s floor
+
+		if until(r, rest) {
+			send(w, gen(12000, 60000))
+		}
+	})
+
+	cfg := testCfg()
+	cfg.IdleTimeout = 5 * time.Second
+	cfg.Target = time.Second
+	cfg.FillWait = 50 * time.Millisecond
+	cfg.MinLead = time.Second // 40000 bytes
+	cfg.Limit = 1 << 20
+
+	stream, out := play(t, cfg, srv.URL)
+
+	waitFor(t, time.Second, func() bool { return stream.Buffered() == 12000 })
+	time.Sleep(4 * cfg.FillWait) // FillWait is out; MinLead is not
+
+	if got := out.Len(); got != 0 {
+		t.Fatalf("decoder has %d bytes before the queue held MinLead", got)
+	}
+
+	close(rest)
+	waitFor(t, 2*time.Second, func() bool { return out.Len() == 60000 })
+}
+
+// A station sending an eighth of the bit rate its icy-br says fills the floor late: it must
+// still start once MinLead is out, not wait for audio that does not come.
+func TestStartWaitsAtMostMinLead(t *testing.T) {
+	t.Parallel()
+
+	srv := station(t, "320", func(w http.ResponseWriter, r *http.Request) {
+		for at := 0; ; at += 500 { // 5000 bytes a second
+			send(w, gen(at, at+500))
+
+			select {
+			case <-time.After(100 * time.Millisecond):
+			case <-r.Context().Done():
+				return
+			}
+		}
+	})
+
+	cfg := testCfg()
+	cfg.IdleTimeout = 5 * time.Second
+	cfg.Target = time.Second
+	cfg.FillWait = 50 * time.Millisecond
+	cfg.MinLead = 500 * time.Millisecond // a floor of 20000 bytes, 4 s of this station
+	cfg.Limit = 1 << 20
+
+	start := time.Now()
+	_, out := play(t, cfg, srv.URL)
+
+	waitFor(t, 2500*time.Millisecond, func() bool { return out.Len() > 0 })
+
+	if took := time.Since(start); took < cfg.MinLead {
+		t.Fatalf("started after %s, before MinLead with less than the floor queued", took)
+	}
+}
+
+// A stall that ran the queue dry builds the floor up again before playing on, not only
+// FillWait's worth: the next stall would run dry just as fast.
+func TestDryStallWaitsForMinLead(t *testing.T) {
+	t.Parallel()
+
+	more, rest := make(chan struct{}), make(chan struct{})
+	srv := station(t, "320", func(w http.ResponseWriter, r *http.Request) {
+		send(w, gen(0, 80000)) // the floor: 2 s at 40000 bytes a second
+
+		if !until(r, more) {
+			return
+		}
+
+		send(w, gen(80000, 84000))
+
+		if until(r, rest) {
+			send(w, gen(84000, 164000))
+		}
+	})
+
+	dry := make(chan bool, 16)
+	cfg := testCfg()
+	cfg.IdleTimeout = 5 * time.Second
+	cfg.DryAfter = 50 * time.Millisecond
+	cfg.MaxLead = 50 * time.Millisecond
+	cfg.Target = 3 * time.Second
+	cfg.FillWait = 10 * time.Millisecond
+	cfg.MinLead = 2 * time.Second
+	cfg.Limit = 1 << 20
+	cfg.Dry = func(d bool) { dry <- d }
+
+	_, out := play(t, cfg, srv.URL)
+
+	waitFor(t, 3*time.Second, func() bool { return out.Len() == 80000 })
+
+	if !nextDry(t, dry) {
+		t.Fatal("want Dry(true) first")
+	}
+
+	close(more)
+
+	select {
+	case d := <-dry:
+		t.Fatalf("Dry(%v) on 0.1 s of audio, below the 2 s floor", d)
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	close(rest)
+
+	if nextDry(t, dry) {
+		t.Fatal("want Dry(false) once the floor is queued")
+	}
+
+	waitFor(t, 3*time.Second, func() bool { return out.Len() == 164000 })
+}
+
+// Without an icy-br the floor is counted at 320 kbps, not at the 128 kbps the target
+// assumes: a 320 kbps station without the header started on 3 s of audio.
+func TestFloorWithoutIcyBrAssumes320Kbps(t *testing.T) {
+	t.Parallel()
+
+	rest := make(chan struct{})
+	srv := station(t, "", func(w http.ResponseWriter, r *http.Request) {
+		send(w, gen(0, 30000)) // above 1 s at 128 kbps (16000), below 1 s at 320 (40000)
+
+		if until(r, rest) {
+			send(w, gen(30000, 50000))
+		}
+	})
+
+	cfg := testCfg()
+	cfg.IdleTimeout = 5 * time.Second
+	cfg.Target = time.Second
+	cfg.FillWait = 20 * time.Millisecond
+	cfg.MinLead = time.Second
+	cfg.Limit = 1 << 20
+
+	stream, out := play(t, cfg, srv.URL)
+
+	waitFor(t, time.Second, func() bool { return stream.Buffered() == 30000 })
+	time.Sleep(10 * cfg.FillWait)
+
+	if got := out.Len(); got != 0 {
+		t.Fatalf("decoder has %d bytes below a 320 kbps floor", got)
+	}
+
+	close(rest)
+	waitFor(t, 2*time.Second, func() bool { return out.Len() == 50000 })
+}
+
+func TestByteRateClamps(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		icyBr string
+		rate  int
+		known bool
+	}{
+		{"128", 16000, true},
+		{"320,320", 40000, true},
+		{"1", 1000, true},            // 8 kbps at least
+		{"2147483647", 250000, true}, // 2000 kbps at most, no overflow on 32 bits
+		{"", 16000, false},           // 128 kbps for the target
+		{"-5", 16000, false},
+		{"abc", 16000, false},
+	} {
+		if rate, known := readahead.ByteRate(row.icyBr); rate != row.rate || known != row.known {
+			t.Errorf("byteRate(%q) = %d, %v, want %d, %v", row.icyBr, rate, known, row.rate, row.known)
+		}
+	}
+}
+
+// After a network drop only the server's retransmit timer restarts a connection, and it
+// doubles: a 5 s drop read as up to 10 s without data (ST300, 2026-12-06). A connection
+// silent for StallAfter gets a second one, long before IdleTimeout, and the output goes
+// on byte-exact through the tail scan.
+func TestStallSwitchesToASecondConnection(t *testing.T) {
+	t.Parallel()
+
+	var conns atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+
+		switch conns.Add(1) {
+		case 1:
+			send(w, gen(0, 100000))
+			<-r.Context().Done() // silent until the client closes it
+		case 2:
+			send(w, gen(70000, 150000)) // burst on connect, 30000 bytes already received
+			time.Sleep(50 * time.Millisecond)
+			send(w, gen(150000, 200000))
+			<-r.Context().Done()
+		default:
+			<-r.Context().Done()
+		}
+	}))
+	t.Cleanup(srv.Close) // after play's stream.Close
+
+	cfg := testCfg()
+	cfg.IdleTimeout = time.Minute
+	cfg.StallAfter = 200 * time.Millisecond
+	cfg.Limit = 1 << 20
+
+	_, out := play(t, cfg, srv.URL)
+
+	waitFor(t, 3*time.Second, func() bool { return out.Len() == 200000 })
+
+	if !bytes.Equal(out.Bytes(), gen(0, 200000)) {
+		t.Fatal("output is not the station's stream once each, in order")
+	}
+
+	if n := conns.Load(); n != 2 {
+		t.Fatalf("%d connections, want 2", n)
+	}
+}
+
+// A second connection the station refuses leaves the first one in place, and the station
+// is not asked again in that session: when the first comes back, its data plays on.
+func TestRefusedSecondConnectionKeepsTheFirst(t *testing.T) {
+	t.Parallel()
+
+	var conns atomic.Int32
+
+	back := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if conns.Add(1) > 1 {
+			http.Error(w, "full", http.StatusServiceUnavailable)
+
+			return
+		}
+
+		w.Header().Set("Content-Type", "audio/mpeg")
+		send(w, gen(0, 50000))
+
+		if until(r, back) {
+			send(w, gen(50000, 80000))
+		}
+
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close) // after play's stream.Close
+
+	cfg := testCfg()
+	cfg.IdleTimeout = time.Minute
+	cfg.StallAfter = 100 * time.Millisecond
+	cfg.Limit = 1 << 20
+
+	_, out := play(t, cfg, srv.URL)
+
+	waitFor(t, 3*time.Second, func() bool { return conns.Load() == 2 })
+	time.Sleep(1500 * time.Millisecond) // longer than a try's interval: room for another
+
+	if n := conns.Load(); n != 2 {
+		t.Fatalf("%d connections after a refused second one, want 2", n)
+	}
+
+	close(back)
+	waitFor(t, 3*time.Second, func() bool { return out.Len() == 80000 })
+
+	if !bytes.Equal(out.Bytes(), gen(0, 80000)) {
+		t.Fatal("output is not the first connection's stream")
+	}
+}
+
+// A stall the queue still covers stays on the first connection: a second one carries only
+// the burst, which may not reach back to what was received. It is tried once the queue
+// has run empty.
+func TestStallCoveredByTheQueueWaitsForItToEmpty(t *testing.T) {
+	t.Parallel()
+
+	var conns atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+
+		if conns.Add(1) == 1 {
+			send(w, gen(0, 50000))
+		} else {
+			send(w, gen(40000, 90000)) // its burst holds the tail
+		}
+
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close) // after the stream's Close
+
+	cfg := testCfg()
+	cfg.IdleTimeout = time.Minute
+	cfg.StallAfter = 100 * time.Millisecond
+	cfg.Limit = 1 << 20
+
+	stream, err := readahead.Open(t.Context(), t.Context(), cfg, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(stream.Close)
+
+	waitFor(t, time.Second, func() bool { return stream.Buffered() == 50000 })
+	time.Sleep(600 * time.Millisecond) // six times StallAfter, with nothing read from the queue
+
+	if n := conns.Load(); n != 1 {
+		t.Fatalf("%d connections while the queue covered the stall, want 1", n)
+	}
+
+	out := &syncBuf{mu: sync.Mutex{}, buf: bytes.Buffer{}}
+
+	go func() { _, _ = stream.WriteTo(out) }()
+
+	waitFor(t, 3*time.Second, func() bool { return out.Len() == 90000 })
+
+	if !bytes.Equal(out.Bytes(), gen(0, 90000)) {
+		t.Fatal("output is not the station's stream once each, in order")
+	}
+}
+
+// A second connection whose burst does not reach back to the tail is queued as it comes,
+// after at most switchScanMax: the queue is empty and the listener waits. Held for ScanMax
+// (2 s here), the audio came back too late for a 5 s stall.
+func TestSwitchWithoutTheTailPlaysOnSoon(t *testing.T) {
+	t.Parallel()
+
+	var (
+		conns    atomic.Int32
+		secondAt atomic.Int64
+	)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+
+		if conns.Add(1) == 1 {
+			send(w, gen(0, 100000))
+			<-r.Context().Done()
+
+			return
+		}
+
+		secondAt.Store(time.Now().UnixNano())
+
+		for at := 300000; ; at += 4000 { // a station that never goes quiet
+			send(w, gen(at, at+4000))
+
+			select {
+			case <-time.After(20 * time.Millisecond):
+			case <-r.Context().Done():
+				return
+			}
+		}
+	}))
+	t.Cleanup(srv.Close) // after play's stream.Close
+
+	cfg := testCfg()
+	cfg.IdleTimeout = time.Minute
+	cfg.StallAfter = 100 * time.Millisecond
+	cfg.ScanWait = time.Second
+	cfg.ScanMax = 2 * time.Second
+	cfg.Limit = 1 << 20
+
+	_, out := play(t, cfg, srv.URL)
+
+	waitFor(t, 3*time.Second, func() bool { return out.Len() > 100000 })
+
+	if took := time.Since(time.Unix(0, secondAt.Load())); took > 1500*time.Millisecond {
+		t.Fatalf("the second connection's audio came after %s, want about 500 ms", took)
+	}
+
+	got := out.Bytes()
+	if !bytes.Equal(got[:100000], gen(0, 100000)) || !bytes.Equal(got[100000:], gen(300000, 300000+len(got)-100000)) {
+		t.Fatal("output is not the first connection's stream followed by the second's")
+	}
+}
+
+// While the network is away a try hangs until probeTimeout. The next starts a second
+// later without waiting for it, and the first to answer takes over.
+func TestTriesDoNotWaitForAHangingOne(t *testing.T) {
+	t.Parallel()
+
+	var conns atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch conns.Add(1) {
+		case 1:
+			w.Header().Set("Content-Type", "audio/mpeg")
+			send(w, gen(0, 100000))
+		case 2: // no answer, as on a network that is away
+		default:
+			w.Header().Set("Content-Type", "audio/mpeg")
+			send(w, gen(70000, 150000))
+		}
+
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close) // after play's stream.Close
+
+	cfg := testCfg()
+	cfg.IdleTimeout = time.Minute
+	cfg.StallAfter = 100 * time.Millisecond
+	cfg.Limit = 1 << 20
+
+	_, out := play(t, cfg, srv.URL)
+
+	// The hanging try gives up after 3 s; the next one answers about 1 s in.
+	waitFor(t, 2500*time.Millisecond, func() bool { return out.Len() == 150000 })
+
+	if !bytes.Equal(out.Bytes(), gen(0, 150000)) {
+		t.Fatal("output is not the station's stream once each, in order")
+	}
+}
+
+// station serves body as an endless audio stream with the given icy-br ("" for none).
+func station(t *testing.T, icyBr string, body func(http.ResponseWriter, *http.Request)) *httptest.Server {
+	t.Helper()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+
+		if icyBr != "" {
+			w.Header().Set("Icy-Br", icyBr)
+		}
+
+		body(w, r)
+		<-r.Context().Done()
+	}))
+	t.Cleanup(srv.Close)
+
+	return srv
+}
+
+// until waits for ch; false when the request ended first.
+func until(r *http.Request, ch <-chan struct{}) bool {
+	select {
+	case <-ch:
+		return true
+	case <-r.Context().Done():
+		return false
+	}
+}
+
+// play opens url and copies it to a buffer, as the decoder does.
+func play(t *testing.T, cfg *readahead.Config, url string) (*readahead.Stream, *syncBuf) {
+	t.Helper()
+
+	stream, err := readahead.Open(t.Context(), t.Context(), cfg, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(stream.Close)
+
+	out := &syncBuf{mu: sync.Mutex{}, buf: bytes.Buffer{}}
+
+	go func() { _, _ = stream.WriteTo(out) }()
+
+	return stream, out
 }

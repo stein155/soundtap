@@ -709,7 +709,7 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 		feed, err = readahead.Open(ctx, dial, &readahead.Config{
 			Client: readAheadClient, Trace: trace, Log: l.log, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: dry,
-			Target: 0, FillWait: 0, MaxLead: 0,
+			Target: 0, FillWait: 0, MinLead: 0, MaxLead: 0, StallAfter: 0,
 		}, url)
 		if err != nil {
 			return "", fmt.Errorf("open station: %w", err)

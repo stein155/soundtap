@@ -41,6 +41,9 @@ var ErrNotDirect = errors.New("readahead: not a plain audio stream")
 // errIdle ends a session that received nothing for IdleTimeout.
 var errIdle = errors.New("no data")
 
+// errNoAnswer is a second connection that sent no response headers in probeTimeout.
+var errNoAnswer = errors.New("no answer")
+
 // Config holds the bounds. Zero values take the defaults below.
 type Config struct {
 	Client      *http.Client  // nil: the shared client, which keeps TLS sessions between stations
@@ -68,13 +71,24 @@ type Config struct {
 	Target time.Duration
 	// FillWait is how long the decoder waits for Target, at the start and after a stall
 	// that ran dry; default 3 s. A station whose connect burst holds Target starts at
-	// once; any other plays on with its burst plus FillWait of audio read ahead.
+	// once; any other then waits on for MinLead.
 	FillWait time.Duration
+	// MinLead is how much audio the queue must hold once FillWait is out before the
+	// decoder gets more, at the start and after a stall that ran dry; default 8 s, at
+	// the station's icy-br, or at floorKbps without one. The whole wait ends MinLead
+	// after it began, so a station that sends slower than that starts with less: the
+	// floor is a wait, not a promise. A station's connect burst is sized in bytes, so at
+	// 320 kbps it plus FillWait held about 3 s, and a 5 s stall ran dry (ST300,
+	// 2026-12-06). Silence after a dry stall can last up to MinLead.
+	MinLead time.Duration
 	// MaxLead caps the audio counted as still playing downstream (see lead): what
 	// ffmpeg's pipe and the Mixer's jitter buffer can hold; default 8 s. Without it, a
 	// station sending more than its icy-br said would keep the count growing, and a
 	// stall would never be reported dry.
 	MaxLead time.Duration
+	// StallAfter is how long a connection may send nothing before a second one is
+	// opened beside it (see session); default 3 s.
+	StallAfter time.Duration
 }
 
 const (
@@ -93,6 +107,20 @@ const (
 	headerTimeout = 10 * time.Second
 	// sessionCacheSize is how many stations' TLS sessions the shared client keeps.
 	sessionCacheSize = 32
+	// probeTimeout bounds a second connection's wait for response headers; a dropped
+	// network makes a connect hang, and the next try should not wait behind it.
+	probeTimeout = 3 * time.Second
+	// probeEvery is how often a new second connection is tried while the first stays
+	// silent, without waiting for the last try to end; at most maxTries are in flight.
+	probeEvery = time.Second
+	maxTries   = int(probeTimeout/probeEvery) + 1
+	// queueCheck is how often a silent connection looks again for an empty queue.
+	queueCheck = 500 * time.Millisecond
+	// switchScanMax ends the tail scan of a connection that took over after a stall: a
+	// burst that held the tail has shown it by then, and the queue is empty.
+	switchScanMax = 500 * time.Millisecond
+	// logGap is the silence on the connection worth a log line once data comes again.
+	logGap = 2 * time.Second
 )
 
 // The defaults of Config.
@@ -107,9 +135,18 @@ const (
 	defaultDryAfter    = 2 * time.Second
 	defaultTarget      = 10 * time.Second
 	defaultFillWait    = 3 * time.Second
+	defaultMinLead     = 8 * time.Second
 	defaultMaxLead     = 8 * time.Second
+	defaultStallAfter  = 3 * time.Second
 	// defaultKbps turns Target into bytes for a station that sends no icy-br header.
 	defaultKbps = 128
+	// floorKbps turns MinLead into bytes for such a station: the highest common radio
+	// bit rate, so its floor holds at least MinLead whatever it sends.
+	floorKbps = 320
+	// minKbps and maxKbps bound an icy-br: a huge one overflowed the byte rate on the
+	// 32-bit speakers. At 2000 kbps the 1 MiB queue still holds 4 s.
+	minKbps = 8
+	maxKbps = 2000
 	// bytesPerKbit is a kilobit in bytes.
 	bytesPerKbit = 1000 / 8
 )
@@ -136,7 +173,9 @@ func (c *Config) defaults() {
 		{&c.DryAfter, defaultDryAfter},
 		{&c.Target, defaultTarget},
 		{&c.FillWait, defaultFillWait},
+		{&c.MinLead, defaultMinLead},
 		{&c.MaxLead, defaultMaxLead},
+		{&c.StallAfter, defaultStallAfter},
 	} {
 		if *field.value <= 0 {
 			*field.value = field.fallback
@@ -180,10 +219,10 @@ func Warm(ctx context.Context, url string) {
 		cfg: Config{
 			Client: sharedClient, Trace: nil, Log: nil, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: nil,
-			Target: 0, FillWait: 0, MaxLead: 0,
+			Target: 0, FillWait: 0, MinLead: 0, MaxLead: 0, StallAfter: 0,
 		},
-		url: url, cancel: nil, q: nil, tail: nil, target: 0, rate: 0, started: false,
-		ahead: 0, aheadAt: time.Time{},
+		url: url, cancel: nil, q: nil, tail: nil, target: 0, floor: 0, rate: 0, started: false,
+		ahead: 0, aheadAt: time.Time{}, lastByte: time.Time{},
 	}
 
 	resp, err := stream.connect(ctx)
@@ -224,6 +263,7 @@ type Stream struct {
 	q      *queue
 	tail   []byte // last bytes handed to the queue, only touched by the fetch goroutine
 	target int    // Target in bytes, at the station's bitrate
+	floor  int    // MinLead in bytes, at the station's icy-br or floorKbps
 	rate   int    // the station's bytes per second, at its icy-br or defaultKbps
 	// started is set once the decoder asked for its first chunk (WriteTo's goroutine only).
 	started bool
@@ -231,6 +271,8 @@ type Stream struct {
 	// far as the wall clock tells (WriteTo's goroutine only).
 	ahead   time.Duration
 	aheadAt time.Time
+	// lastByte is when the last byte came in, on any connection (the fetch goroutine only).
+	lastByte time.Time
 }
 
 // Open connects to url and starts reading. It returns ErrNotDirect (or the connect
@@ -244,8 +286,8 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 
 	streamCtx, cancel := context.WithCancel(ctx)
 	stream := &Stream{
-		cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit), tail: nil, target: 0, rate: 0,
-		started: false, ahead: 0, aheadAt: time.Time{},
+		cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit), tail: nil, target: 0, floor: 0, rate: 0,
+		started: false, ahead: 0, aheadAt: time.Time{}, lastByte: time.Time{},
 	}
 	stop := context.AfterFunc(dial, cancel)
 
@@ -261,9 +303,18 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 		return nil, err
 	}
 
-	stream.rate = byteRate(resp.Header.Get("Icy-Br"))
+	rate, known := byteRate(resp.Header.Get("Icy-Br"))
+	stream.rate = rate
 	// A chunk below Limit, which the queue could never hold.
-	stream.target = max(min(int(conf.Target.Seconds()*float64(stream.rate)), conf.Limit-chunkSize), 0)
+	stream.target = min(int(conf.Target.Seconds()*float64(rate)), conf.Limit-chunkSize)
+	// Without an icy-br the floor is sized at floorKbps: a 320 kbps station counted at
+	// 128 kbps would start on 3 s of audio. A slower station then waits out MinLead.
+	floorRate := rate
+	if !known {
+		floorRate = floorKbps * bytesPerKbit
+	}
+
+	stream.floor = min(int(conf.MinLead.Seconds()*float64(floorRate)), conf.Limit-chunkSize)
 
 	safego.Go("readahead.run", func() { stream.run(streamCtx, resp) })
 
@@ -271,16 +322,16 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 }
 
 // byteRate is the station's bytes per second at its icy-br (kbps, "128" or "128,128"),
-// or at defaultKbps without one.
-func byteRate(icyBr string) int {
+// held to minKbps..maxKbps, and true; or at defaultKbps and false without a usable one.
+func byteRate(icyBr string) (int, bool) {
 	first, _, _ := strings.Cut(icyBr, ",")
 
 	kbps, err := strconv.Atoi(strings.TrimSpace(first))
 	if err != nil || kbps <= 0 {
-		kbps = defaultKbps
+		return defaultKbps * bytesPerKbit, false
 	}
 
-	return kbps * bytesPerKbit
+	return min(max(kbps, minKbps), maxKbps) * bytesPerKbit, true
 }
 
 // Offline reports a connect error that says the network is away (a failed DNS lookup,
@@ -355,12 +406,12 @@ func (s *Stream) Buffered() int { return s.q.len() }
 
 // waitChunk is the next chunk. When the queue stays empty for DryAfter, and for as
 // long as the audio handed out before can still be playing, Dry hears it, and hears
-// again when audio plays on: once the queue holds the target again, or after FillWait.
+// again when audio plays on: once fill lets go (the target, or the floor by MinLead).
 // The first chunk waits for the target the same way.
 func (s *Stream) waitChunk() ([]byte, error) {
 	if !s.started {
 		s.started = true
-		s.q.fill(s.target, s.cfg.FillWait)
+		s.fill()
 		s.cfg.Log.Info("radio read-ahead: playing", "buffered", s.q.len(), "kbps", s.rate/bytesPerKbit)
 	}
 
@@ -370,6 +421,15 @@ func (s *Stream) waitChunk() ([]byte, error) {
 	}
 
 	return chunk, err
+}
+
+// fill waits for the target for at most FillWait, then on while the queue holds less
+// than the floor, until MinLead after it began.
+func (s *Stream) fill() {
+	began := time.Now()
+
+	s.q.fill(s.target, s.cfg.FillWait)
+	s.q.fill(s.floor, s.cfg.MinLead-time.Since(began))
 }
 
 // lead is the audio handed out that the decoder and the Mixer downstream still hold:
@@ -410,7 +470,7 @@ func (s *Stream) nextChunk() ([]byte, error) {
 		if err == nil {
 			// The stall used up what was read ahead. Build it up again before playing on,
 			// or the next stall runs dry just as fast (WLA, 2026-11-30).
-			s.q.fill(s.target, s.cfg.FillWait)
+			s.fill()
 			s.cfg.Dry(false)
 		}
 	}
@@ -457,39 +517,67 @@ func (s *Stream) run(ctx context.Context, resp *http.Response) {
 	backoff := s.cfg.BackoffMin
 	lastData := time.Now()
 
+	scanMax := s.cfg.ScanMax
+
 	for {
-		if resp != nil {
-			queued, err := s.session(ctx, resp)
-			_ = resp.Body.Close()
-
-			if ctx.Err() != nil {
-				s.q.finish(nil)
-
-				return
-			}
-
-			s.cfg.Log.Warn("radio read-ahead: connection lost", "bytes", queued, "buffered", s.q.len(), "err", err)
-			// Silent for IdleTimeout with nothing left to play: the listener already
-			// hears silence, while the player still says PLAY_STATE. End the stream now
-			// so the player shows buffering and starts over, instead of a minute later.
-			if errors.Is(err, errIdle) && s.q.len() == 0 {
-				s.cfg.Log.Warn("radio read-ahead: stalled with nothing buffered, ending the stream")
-				s.q.finish(io.ErrUnexpectedEOF)
-
-				return
-			}
-
-			if queued > 0 {
-				lastData = time.Now()
-				backoff = s.cfg.BackoffMin
-			}
-		}
-
-		resp = s.reconnect(ctx, lastData, &backoff)
-		if resp == nil {
+		next, end := s.read(ctx, resp, scanMax, &lastData, &backoff) //nolint:bodyclose // read closes resp
+		if end {
 			return
 		}
+
+		scanMax = s.cfg.ScanMax
+		if next != nil { // it took over after a stall: the queue is empty, the listener waits
+			scanMax = min(scanMax, switchScanMax)
+		} else {
+			next = s.reconnect(ctx, lastData, &backoff) //nolint:bodyclose // the next read closes it
+			if next == nil {
+				return
+			}
+		}
+
+		resp = next
 	}
+}
+
+// read runs one connection's session and closes it. It returns the second connection
+// to go on with, if one took over, and true once the stream has ended.
+func (s *Stream) read(ctx context.Context, resp *http.Response, scanMax time.Duration, lastData *time.Time,
+	backoff *time.Duration,
+) (*http.Response, bool) {
+	queued, next, err := s.session(ctx, resp, scanMax)
+	_ = resp.Body.Close()
+
+	if ctx.Err() != nil {
+		if next != nil {
+			_ = next.Body.Close()
+		}
+
+		s.q.finish(nil)
+
+		return nil, true
+	}
+
+	if queued > 0 {
+		*lastData = time.Now()
+		*backoff = s.cfg.BackoffMin
+	}
+
+	if next != nil { // the second connection answered while this one stayed silent
+		return next, false
+	}
+
+	s.cfg.Log.Warn("radio read-ahead: connection lost", "bytes", queued, "buffered", s.q.len(), "err", err)
+	// Silent for IdleTimeout with nothing left to play: the listener already
+	// hears silence, while the player still says PLAY_STATE. End the stream now
+	// so the player shows buffering and starts over, instead of a minute later.
+	if errors.Is(err, errIdle) && s.q.len() == 0 {
+		s.cfg.Log.Warn("radio read-ahead: stalled with nothing buffered, ending the stream")
+		s.q.finish(io.ErrUnexpectedEOF)
+
+		return nil, true
+	}
+
+	return nil, false
 }
 
 // reconnect connects again, backing off between failures. It returns nil when the stream
@@ -646,7 +734,22 @@ func (in *intake) push(chunk []byte) bool {
 // that never goes quiet: a burst comes at link speed, so it is in well within 2 s, while
 // waiting for Limit at the stream's own rate held the audio back for a minute (WLA,
 // 2026-11-15).
-func (s *Stream) session(ctx context.Context, resp *http.Response) (int, error) {
+//
+// A connection silent for StallAfter with an empty queue gets a second one beside it. The
+// station sends to a listener that only receives, so after a network drop only the
+// server's retransmit timer restarts the old connection, and that timer doubles: a 5 s
+// drop read as 5 to 10 s without data (ST300, 2026-12-06). A new connection answers as
+// soon as the network is back, but carries only the station's burst, so it is tried only
+// once the queue has run empty: a stall the queue covers stays byte-exact on the first
+// connection, which delivers all it missed when it resumes. ffmpeg's pipe and the Mixer
+// still hold seconds of audio then. A new try starts every probeEvery, each with
+// probeTimeout to answer, and the first that answers while the old one is still silent is
+// returned, to be read next through the tail scan above (with scanMax at switchScanMax),
+// and the old one is closed. A station that refuses the
+// second connection with something other than a plain stream is not asked again in this
+// session.
+func (s *Stream) session(ctx context.Context, resp *http.Response, scanMax time.Duration,
+) (int, *http.Response, error) {
 	readCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -661,36 +764,193 @@ func (s *Stream) session(ctx context.Context, resp *http.Response) (int, error) 
 		scan:     nil,
 		tail:     bytes.Clone(s.tail),
 		scanning: len(s.tail) >= minScanTail,
-		end:      time.Now().Add(s.cfg.ScanMax),
+		end:      time.Now().Add(scanMax),
 	}
 
 	timer := time.NewTimer(s.cfg.IdleTimeout)
 	defer timer.Stop()
 
+	second := &standby{
+		stream: s, stall: time.NewTimer(s.cfg.StallAfter), answers: make(chan probe, maxTries), pending: 0,
+		refused: false,
+	}
+	defer second.stop()
+
 	for {
 		select {
 		case <-readCtx.Done():
-			return fed.queued, fmt.Errorf("readahead: session: %w", readCtx.Err())
+			return fed.queued, nil, fmt.Errorf("readahead: session: %w", readCtx.Err())
 		case <-timer.C:
 			err := fed.quiet(scan, s.cfg.IdleTimeout)
 			if err != nil {
-				return fed.queued, err
+				return fed.queued, nil, err
 			}
 
 			timer.Reset(s.cfg.IdleTimeout)
+		case <-second.stall.C:
+			second.silent(ctx)
+		case got := <-second.answers:
+			if next := second.answered(got, scan, fed); next != nil {
+				return fed.queued, next, nil
+			}
 		case got, open := <-frames:
 			if !open {
-				return fed.queued, io.EOF
+				return fed.queued, nil, io.EOF
 			}
 
-			wait, err := fed.receive(got, scan, &s.cfg)
+			wait, err := s.take(got, scan, fed)
 			if err != nil {
-				return fed.queued, err
+				return fed.queued, nil, err
 			}
 
 			timer.Reset(wait)
+			second.stall.Reset(s.cfg.StallAfter)
 		}
 	}
+}
+
+// take queues one read from the socket through the scan, noting when bytes came.
+func (s *Stream) take(got frame, scan *burst, fed *intake) (time.Duration, error) {
+	if got.err == nil {
+		s.heard()
+	}
+
+	wait, err := fed.receive(got, scan, &s.cfg)
+	if err == nil && got.err == nil {
+		s.lastByte = time.Now() // a full queue may have held the bytes back: not a gap
+	}
+
+	return wait, err
+}
+
+// standby is a session's second connection: the stall timer that tries it and the tries'
+// outcomes.
+type standby struct {
+	stream  *Stream
+	stall   *time.Timer
+	answers chan probe // every try's outcome; room for maxTries, so no try waits
+	pending int        // tries still out
+	refused bool       // the station answered a try with something other than a stream
+}
+
+// silent tries a second connection once the first has sent nothing for StallAfter and
+// the queue is empty, and again every probeEvery while that lasts.
+func (b *standby) silent(ctx context.Context) {
+	stream := b.stream
+
+	switch quiet := time.Since(stream.lastByte); {
+	case quiet < stream.cfg.StallAfter:
+		b.stall.Reset(stream.cfg.StallAfter - quiet) // a full queue held the reader back
+	case stream.q.len() > 0: // the queue still covers the stall
+		b.stall.Reset(queueCheck)
+	case b.refused:
+	case b.pending < maxTries:
+		b.pending++
+		stream.probe(ctx, b.answers)
+		b.stall.Reset(probeEvery)
+	default:
+		b.stall.Reset(probeEvery)
+	}
+}
+
+// answered takes one try's outcome: the connection to read next when the first is still
+// silent, or nil to keep the first. A queue that takes no more is closing, and the
+// session ends on its context.
+func (b *standby) answered(got probe, scan *burst, fed *intake) *http.Response {
+	b.pending--
+	stream := b.stream
+
+	switch {
+	case got.err != nil:
+		b.refused = b.refused || errors.Is(got.err, ErrNotDirect)
+		stream.cfg.Log.Warn("radio read-ahead: second connection failed, keeping the first", "err", got.err,
+			"asking_again", !b.refused)
+
+		return nil
+	case time.Since(stream.lastByte) < stream.cfg.StallAfter, // the first one came back meanwhile
+		scan.scanning && !fed.push(scan.stop()):
+		got.drop()
+
+		return nil
+	default:
+		stream.cfg.Log.Info("radio read-ahead: switching to a second connection",
+			"silent_ms", time.Since(stream.lastByte).Milliseconds())
+
+		return got.resp
+	}
+}
+
+// stop ends the stall timer and closes the tries still on their way.
+func (b *standby) stop() {
+	b.stall.Stop()
+
+	if pending, answers := b.pending, b.answers; pending > 0 {
+		safego.Go("readahead.drop", func() {
+			for range pending {
+				(<-answers).drop()
+			}
+		})
+	}
+}
+
+// heard logs a gap of more than logGap since the last byte, on any connection, so a
+// hardware run shows when the data really came back.
+func (s *Stream) heard() {
+	if gap := time.Since(s.lastByte); !s.lastByte.IsZero() && gap > logGap {
+		s.cfg.Log.Info("radio read-ahead: data again", "gap_ms", gap.Milliseconds(), "buffered", s.q.len())
+	}
+}
+
+// probe is the second connection's outcome.
+type probe struct {
+	resp *http.Response
+	err  error
+}
+
+func (p probe) drop() {
+	if p.resp != nil {
+		_ = p.resp.Body.Close()
+	}
+}
+
+// probe opens a second connection to the station, giving up after probeTimeout without
+// response headers. The result arrives on out, which must have room for it.
+func (s *Stream) probe(ctx context.Context, out chan<- probe) {
+	safego.Go("readahead.probe", func() {
+		connCtx, cancel := context.WithCancel(ctx)
+		timer := time.AfterFunc(probeTimeout, cancel)
+
+		resp, err := s.connect(connCtx)
+		if !timer.Stop() && err == nil {
+			_ = resp.Body.Close()
+			err = fmt.Errorf("readahead: second connection: %w in %s", errNoAnswer, probeTimeout)
+		}
+
+		if err != nil {
+			cancel()
+
+			out <- probe{resp: nil, err: err}
+
+			return
+		}
+
+		resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel}
+		out <- probe{resp: resp, err: nil}
+	})
+}
+
+// cancelOnClose ends the second connection's context with its body.
+type cancelOnClose struct {
+	io.ReadCloser
+
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnClose) Close() error {
+	err := c.ReadCloser.Close()
+	c.cancel()
+
+	return err //nolint:wrapcheck // the body's own error, passed through
 }
 
 // quiet handles a connection that sent nothing for the timer's wait. A scan still

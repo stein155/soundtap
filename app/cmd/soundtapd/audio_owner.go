@@ -260,6 +260,7 @@ func (tr *ownershipTracker) tick(snap *speakerstate.StatusSnapshot) time.Duratio
 		idle:       idle,
 		ampIdle:    idle && !announcing && tr.ampDemand.Load() == 0,
 		announcing: announcing,
+		starting:   stillStarting(tr.arb.Held(), snap.PlayStatus),
 		now:        time.Now(),
 	}
 
@@ -285,6 +286,7 @@ func (tr *ownershipTracker) tick(snap *speakerstate.StatusSnapshot) time.Duratio
 // nothing to do, whether an announcement plays, and when the step is.
 type ownershipMoment struct {
 	idle, ampIdle, announcing bool
+	starting                  bool // the source says it is still starting (see stillStarting)
 	now                       time.Time
 }
 
@@ -321,7 +323,7 @@ func (tr *ownershipTracker) driveAmp(moment ownershipMoment) ownershipAmp {
 	codecReady := codecOutputReady()
 	tr.notificationReady.Store(ampReady && codecReady && !ampFault)
 
-	starting := holdForStart(moment.idle, tr.mute.muted, tr.arb.Held(), moment.now.Sub(tr.changedAt))
+	starting := holdForStart(moment.idle, tr.mute.muted, moment.starting, moment.now.Sub(tr.changedAt))
 	// A muted amp opens on sound that keeps coming, not on its first block: after the
 	// pump's rest the DAC can still run dry once while it starts (an ST20 underrun
 	// right after the unmute, heard as a pop on 2026-11-22).
@@ -498,6 +500,13 @@ func (s *sinkSettle) step(sinkBlocks, xruns uint64) bool {
 	}
 
 	return sinkBlocks-s.base >= unmuteSettleBlocks
+}
+
+// stillStarting reports a source that is starting for longer than sourceStartHold: a
+// multiroom follower held until it is in sync, or a source in BUFFERING_STATE, such as a
+// radio station whose read-ahead waits for up to 8 s of audio before it plays.
+func stillStarting(held bool, playStatus string) bool {
+	return held || playStatus == playBuffering
 }
 
 // holdForStart reports whether a source that has not produced sound yet still counts as
