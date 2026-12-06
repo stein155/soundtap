@@ -87,7 +87,8 @@ const ja: Messages = {
   aboutLicense: 'GPL-3.0ライセンスのオープンソースです。',
   aboutNotBose:
     'SoundTapは独立したプロジェクトであり、Boseとは関係ありません。BoseおよびSoundTouchはBose Corporationの商標です。',
-  previewModel: 'SoundTapはこのモデルでテストされたことがありません。動作しない機能があるかもしれず、Boseのソフトウェアに戻す方法も確認されていません。',
+  previewModel:
+    'SoundTapはこのモデルでテストされたことがありません。動作しない機能があるかもしれず、Boseのソフトウェアに戻す方法も確認されていません。',
   yourStations: 'プリセット',
   presetsAndFavorites: 'プリセットとお気に入り',
   play: '再生',
