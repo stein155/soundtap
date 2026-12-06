@@ -86,6 +86,8 @@ const cs: Messages = {
   aboutLicense: 'Software s otevřeným zdrojovým kódem pod licencí GPL-3.0.',
   aboutNotBose:
     'SoundTap je nezávislý projekt, který není nijak spojen se společností Bose. Bose a SoundTouch jsou ochranné známky společnosti Bose Corporation.',
+  previewModel:
+    'SoundTap nebyl na tomto modelu nikdy vyzkoušen. Něco nemusí fungovat a cesta zpět k softwaru Bose není ověřená.',
   yourStations: 'Předvolby',
   presetsAndFavorites: 'Předvolby a oblíbené',
   play: 'Přehrát',

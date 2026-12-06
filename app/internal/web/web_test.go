@@ -1160,8 +1160,13 @@ func TestInfo(t *testing.T) {
 		Name     string `json:"name"`
 		Model    string `json:"model"`
 		IP       string `json:"ip"`
+		Preview  *bool  `json:"preview"`
 	}
 	decodeBody(t, rec, &got)
+
+	if got.Preview == nil || *got.Preview {
+		t.Errorf("preview = %v, want false on a tested model", got.Preview)
+	}
 
 	if got.DeviceID != "000000000000" || got.Name != "SoundTouch" || got.Model != "SoundTouch 10" ||
 		got.IP != "192.168.1.42" {

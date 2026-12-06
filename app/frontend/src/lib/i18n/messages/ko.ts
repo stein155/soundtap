@@ -85,6 +85,8 @@ const ko: Messages = {
   aboutLicense: 'GPL-3.0 라이선스의 오픈 소스입니다.',
   aboutNotBose:
     'SoundTap은 독립 프로젝트이며 Bose와 관련이 없습니다. Bose 및 SoundTouch는 Bose Corporation의 상표입니다.',
+  previewModel:
+    'SoundTap은 이 모델에서 테스트된 적이 없습니다. 일부 기능이 작동하지 않을 수 있으며, Bose 소프트웨어로 되돌리는 방법도 검증되지 않았습니다.',
   yourStations: '사전 설정',
   presetsAndFavorites: '사전 설정 및 즐겨찾기',
   play: '재생',

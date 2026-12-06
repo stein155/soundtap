@@ -15,7 +15,8 @@
     "runs as; product the name /api/info reports; dtb and kernel what the slot recipes load from",
     "/boot; dts the source tree the dtb is built from; codec_script the speaker's own codec script,",
     "null on a board without a codec; stock_only a name only stock firmware reports, which no recipe",
-    "of ours writes, so it has no dtb, kernel or tree. detect is how our U-Boot tells the board apart",
+    "of ours writes, so it has no dtb, kernel or tree. preview a board worked out from Bose's",
+    "software and never run on hardware (ADR 0140): the web UI warns on it. detect is how our U-Boot tells the board apart",
     "before any environment says what it is, as stock's 2014.07 does: {\"mfg\": name} for the product",
     "name at 0x170 of NAND.Manufacturing-Data (SM2 boards), {\"variant_raw\": [lo, hi]} for the decimal",
     "range of the variant resistor on ADC channel 1 (SCM boards), null when it is not detected.",
@@ -84,7 +85,8 @@
       "kernel": "uImage-rhino",
       "dts": "am335x-soundtap-st20-iii",
       "codec_script": "spotty_sm2_normal.cfg",
-      "detect": {"mfg": "spotty"}
+      "detect": {"mfg": "spotty"},
+      "preview": true
     },
     "mojo3": {
       "model": "st10",
@@ -94,7 +96,8 @@
       "kernel": "uImage-rhino",
       "dts": "am335x-soundtap-st20-iii",
       "codec_script": "mojo_sm2_normal.cfg",
-      "detect": {"mfg": "mojo"}
+      "detect": {"mfg": "mojo"},
+      "preview": true
     },
     "burns": {
       "model": "st10",
@@ -104,7 +107,8 @@
       "kernel": "uImage-rhino",
       "dts": "am335x-soundtap-sa5",
       "codec_script": "burns_sm2_normal.cfg",
-      "detect": {"mfg": "burns"}
+      "detect": {"mfg": "burns"},
+      "preview": true
     },
     "spotty": {
       "model": "st20",
@@ -124,7 +128,8 @@
       "kernel": "uImage-spotty",
       "dts": "am335x-soundtap-st20",
       "codec_script": "mojo_scm_normal.cfg",
-      "detect": {"variant_raw": [2047, 2867]}
+      "detect": {"variant_raw": [2047, 2867]},
+      "preview": true
     },
     "taigan": {
       "model": "st20",
@@ -134,7 +139,8 @@
       "kernel": "uImage-spotty",
       "dts": "am335x-soundtap-portable",
       "codec_script": "taigan_scm_normal.cfg",
-      "detect": {"variant_raw": [2868, 3481]}
+      "detect": {"variant_raw": [2868, 3481]},
+      "preview": true
     },
     "lisa": {
       "model": "st20",
@@ -144,7 +150,8 @@
       "kernel": "uImage-spotty",
       "dts": "am335x-soundtap-lisa-scm",
       "codec_script": "lisa_scm_normal.cfg",
-      "detect": {"variant_raw": [100, 1024]}
+      "detect": {"variant_raw": [100, 1024]},
+      "preview": true
     },
     "lisa2": {
       "model": "st10",
@@ -154,7 +161,8 @@
       "kernel": "uImage-rhino",
       "dts": "am335x-soundtap-lisa",
       "codec_script": null,
-      "detect": {"mfg": "lisa"}
+      "detect": {"mfg": "lisa"},
+      "preview": true
     },
     "binky": {
       "model": "wla",

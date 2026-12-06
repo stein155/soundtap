@@ -86,6 +86,8 @@ const hu: Messages = {
   aboutLicense: 'Nyílt forráskódú, GPL-3.0 licenc alatt.',
   aboutNotBose:
     'A SoundTap független projekt, nem áll kapcsolatban a Bose-zal. A Bose és a SoundTouch a Bose Corporation védjegye.',
+  previewModel:
+    'A SoundTapet ezen a modellen még soha nem tesztelték. Előfordulhat, hogy nem minden működik, és a Bose szoftveréhez visszavezető út nincs kipróbálva.',
   yourStations: 'Programhelyek',
   presetsAndFavorites: 'Programhelyek és kedvencek',
   play: 'Lejátszás',

@@ -80,6 +80,8 @@ const th: Messages = {
   aboutLicense: 'โอเพนซอร์สภายใต้ใบอนุญาต GPL-3.0',
   aboutNotBose:
     'SoundTap เป็นโครงการอิสระ ไม่มีส่วนเกี่ยวข้องกับ Bose Bose และ SoundTouch เป็นเครื่องหมายการค้าของ Bose Corporation',
+  previewModel:
+    'SoundTap ไม่เคยผ่านการทดสอบกับรุ่นนี้ บางอย่างอาจใช้งานไม่ได้ และวิธีกลับไปใช้ซอฟต์แวร์ของ Bose ยังไม่ได้รับการพิสูจน์',
   yourStations: 'พรีเซ็ต',
   presetsAndFavorites: 'พรีเซ็ตและรายการโปรด',
   play: 'เล่น',

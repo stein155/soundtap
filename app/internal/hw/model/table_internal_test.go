@@ -29,6 +29,10 @@ func TestModelTable(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			if profile.Preview != variant.Preview {
+				t.Errorf("profile preview is %v, the table says %v", profile.Preview, variant.Preview)
+			}
+
 			if profile.Name != variant.Model || profile.Type != variant.Product ||
 				profile.AICConfig != variant.CodecScript {
 				t.Errorf("profile is %s %q codec %q, the table says %s %q codec %q",

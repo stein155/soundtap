@@ -89,6 +89,8 @@ const el: Messages = {
   aboutLicense: 'Ανοιχτός κώδικας με άδεια GPL-3.0.',
   aboutNotBose:
     'Το SoundTap είναι ανεξάρτητο έργο και δεν συνδέεται με την Bose. Οι ονομασίες Bose και SoundTouch είναι εμπορικά σήματα της Bose Corporation.',
+  previewModel:
+    'Το SoundTap δεν έχει δοκιμαστεί ποτέ σε αυτό το μοντέλο. Κάποια πράγματα ίσως δεν λειτουργούν, και η επιστροφή στο λογισμικό της Bose δεν έχει επαληθευτεί.',
   yourStations: 'Προεπιλογές',
   presetsAndFavorites: 'Προεπιλογές και αγαπημένα',
   play: 'Αναπαραγωγή',

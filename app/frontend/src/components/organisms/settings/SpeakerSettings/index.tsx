@@ -101,6 +101,7 @@ function useSpeakerActions(page: Page, onRenamed: () => void) {
 // with the factory reset apart at the bottom. A switch, slider or choice goes to the
 // speaker at once; the name and the alarm, which are typed, have their own Save.
 export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): ReactElement {
+  const { t } = useI18n();
   const speaker = speakerArg(room);
   const page = useSpeakerSettings(speaker, room.name);
   const section = useAccordionGroup<Section>();
@@ -117,6 +118,11 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
   return (
     <>
       <CrashNotice speaker={speaker} enabled={crashOn ?? settings.crashReports} />
+      {settings.preview === true && (
+        <Hint error role="status">
+          {t('previewModel')}
+        </Hint>
+      )}
       {error && (
         <Hint error role="alert">
           {error}

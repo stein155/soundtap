@@ -88,6 +88,8 @@ const pt: Messages = {
   aboutLicense: 'Código aberto sob a licença GPL-3.0.',
   aboutNotBose:
     'O SoundTap é um projeto independente, sem vínculo com a Bose. Bose e SoundTouch são marcas registradas da Bose Corporation.',
+  previewModel:
+    'O SoundTap nunca foi testado neste modelo. Algumas coisas podem não funcionar, e o regresso ao software da Bose não está comprovado.',
   yourStations: 'Predefinições',
   presetsAndFavorites: 'Predefinições e favoritos',
   play: 'Reproduzir',

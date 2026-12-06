@@ -118,6 +118,7 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 		"name":     info.Name,
 		"model":    info.Type,
 		"ip":       info.IP,
+		"preview":  s.opts.Speaker.Preview,
 	})
 }
 

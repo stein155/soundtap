@@ -64,7 +64,7 @@ def load(path: str | Path = TABLE) -> Table:
                 msg = f"model {name}: {key} {model[key]} is not a variant SoundTap boots"
                 raise ValueError(msg)
     for name, variant in variants.items():
-        if set(variant) - {"stock_only"} != VARIANT_KEYS:
+        if set(variant) - {"stock_only", "preview"} != VARIANT_KEYS:
             msg = f"variant {name}: keys {sorted(variant)}, want {sorted(VARIANT_KEYS)}"
             raise ValueError(msg)
         if variant["model"] not in models:
@@ -125,7 +125,8 @@ def go_source(table: Table) -> str:
             f"\t{{Name: {go_string(name)}, Model: {go_string(v['model'])}, "
             f"Product: {go_string(v['product'])}, ModuleType: {go_string(v['module_type'])}, "
             f"DTB: {go_string(v['dtb'])}, Kernel: {go_string(v['kernel'])}, "
-            f"CodecScript: {go_string(v['codec_script'])}, StockOnly: {str(bool(v.get('stock_only'))).lower()}}},")
+            f"CodecScript: {go_string(v['codec_script'])}, StockOnly: {str(bool(v.get('stock_only'))).lower()}, "
+            f"Preview: {str(bool(v.get('preview'))).lower()}}},")
     lines += ["}", "", "// The largest ubi.img Bose's own installer has streamed to each model.", "const ("]
     width = max(len(name) for name in table["models"])
     for name, m in table["models"].items():

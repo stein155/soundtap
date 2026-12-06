@@ -85,6 +85,8 @@ const tr: Messages = {
   aboutLicense: 'GPL-3.0 lisansı altında açık kaynak.',
   aboutNotBose:
     'SoundTap bağımsız bir projedir, Bose ile bağlantılı değildir. Bose ve SoundTouch, Bose Corporation’ın ticari markalarıdır.',
+  previewModel:
+    'SoundTap bu modelde hiç test edilmedi. Bazı şeyler çalışmayabilir ve Bose yazılımına dönüş yolu kanıtlanmış değil.',
   yourStations: 'Ön ayarlar',
   presetsAndFavorites: 'Ön ayarlar ve favoriler',
   play: 'Çal',

@@ -86,6 +86,8 @@ const ru: Messages = {
   aboutLicense: 'Открытый исходный код по лицензии GPL-3.0.',
   aboutNotBose:
     'SoundTap — независимый проект, не связанный с Bose. Bose и SoundTouch являются товарными знаками Bose Corporation.',
+  previewModel:
+    'SoundTap никогда не проверялся на этой модели. Что-то может не работать, а возврат к программному обеспечению Bose не проверен.',
   yourStations: 'Предустановки',
   presetsAndFavorites: 'Предустановки и избранное',
   play: 'Воспроизвести',

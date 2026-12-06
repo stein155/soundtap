@@ -5195,6 +5195,10 @@
           },
           "ip": {
             "type": "string"
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "True on a model SoundTap has never run on (ADR 0140); the UI warns."
           }
         },
         "required": [
@@ -6015,6 +6019,10 @@
           "model": {
             "type": "string",
             "description": "Absent when the speaker could not be asked."
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "True on a model SoundTap has never run on (ADR 0140); the UI warns."
           },
           "bass": {
             "$ref": "#/components/schemas/BassCaps"

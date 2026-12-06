@@ -86,6 +86,8 @@ const en = {
   aboutLicense: 'Open source under the GPL-3.0 licence.',
   aboutNotBose:
     'SoundTap is an independent project, not affiliated with Bose. Bose and SoundTouch are trademarks of Bose Corporation.',
+  previewModel:
+    'SoundTap has never been tested on this model. Things may not work, and the way back to the Bose software is unproven.',
   yourStations: 'Presets',
   presetsAndFavorites: 'Presets & favorites',
   play: 'Play',

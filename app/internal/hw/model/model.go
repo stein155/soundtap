@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/install"
+	"github.com/stein155/soundtap/app/internal/modeltable"
 )
 
 // Model is a speaker's hardware profile, so the runtime isn't hard-wired to the ST10.
@@ -25,6 +26,9 @@ import (
 type Model struct {
 	Name string
 	Type string // human product name reported by /api/info (e.g. "SoundTouch 20")
+	// Preview is a board worked out from Bose's software and never run on hardware (ADR
+	// 0140): /api/info says so and the web UI warns.
+	Preview bool
 	// ListenAddr is the API address: :80 on every model (ADR 0001).
 	ListenAddr    string
 	AudioDev      string // raw S16_LE PCM sink
@@ -114,6 +118,7 @@ func st10() Model {
 		Name:          ST10,
 		UserSources:   []string{sourceAux, sourceBluetooth},
 		Type:          "SoundTouch 10",
+		Preview:       false,
 		ListenAddr:    listenAddr,
 		AudioDev:      "/dev/snd/snd_shelby", // devtmpfs node; DEVNAME snd/snd_shelby (maj 242), confirmed on-box
 		ShelbySource:  "/sys/class/sound/snd_shelby/source",
@@ -431,6 +436,7 @@ func Unknown() Model {
 	return Model{
 		Name:            "unknown",
 		Type:            "Unknown SoundTouch hardware",
+		Preview:         false,
 		ListenAddr:      listenAddr,
 		AudioDev:        "",
 		ShelbySource:    "",
@@ -489,6 +495,22 @@ func ForVariant(variant string) (Model, error) { return forVariants([]string{var
 // forVariants is the profile of a board whose immutable identity names these variants, or
 // Unknown and why when they do not name one model.
 func forVariants(variants []string) (Model, error) {
+	profile, err := profileFor(variants)
+	if err != nil {
+		return profile, err
+	}
+
+	for _, name := range variants {
+		if v, ok := modeltable.VariantNamed(name); ok && v.Preview {
+			profile.Preview = true
+		}
+	}
+
+	return profile, nil
+}
+
+// profileFor is the hardware profile of the board these variants name.
+func profileFor(variants []string) (Model, error) {
 	name, err := install.ModelFromVariants(variants...)
 	if err != nil {
 		return Unknown(), err

@@ -39,6 +39,8 @@ type Variant struct {
 	CodecScript string
 	// StockOnly marks a name only stock firmware reports: no recipe of ours writes it.
 	StockOnly bool
+	// Preview marks a board worked out from Bose's software and never run on hardware.
+	Preview bool
 }
 
 // ModelNamed is the model MODEL calls name.

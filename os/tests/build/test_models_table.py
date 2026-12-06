@@ -484,6 +484,13 @@ class PackageTable(unittest.TestCase):
                 self.assertEqual(tool.IMAGE_PATHS[m["spl"]], TABLE["boot_images"]["spl"][m["spl"]])
                 self.assertEqual(tool.IMAGE_PATHS["uboot"], TABLE["boot_images"]["uboot"][m["uboot"]])
 
+    def test_installer_names_the_preview_boards(self) -> None:
+        """installer.c's preview boards are the table's; spotty is one only on an sm2 module."""
+        source = (ROOT / "os/installer/module/installer.c").read_text(encoding="utf-8")
+        body = source.split("static int preview_board(void)")[1].split("\n}")[0]
+        named = set(re.findall(r'"(\w+)"', body)) - {"sm2"}
+        self.assertEqual(named - {"spotty"}, {name for name, v in VARIANTS.items() if v.get("preview")})
+
     def test_release_approval(self) -> None:
         """The release approval's devices are the table's models."""
         release_approval = importlib.import_module("release_approval")

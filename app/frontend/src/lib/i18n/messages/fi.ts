@@ -86,6 +86,8 @@ const fi: Messages = {
   aboutLicense: 'Avoin lähdekoodi GPL-3.0-lisenssillä.',
   aboutNotBose:
     'SoundTap on itsenäinen projekti, jolla ei ole yhteyttä Boseen. Bose ja SoundTouch ovat Bose Corporationin tavaramerkkejä.',
+  previewModel:
+    'SoundTapia ei ole koskaan testattu tällä mallilla. Kaikki ei ehkä toimi, eikä paluuta Bosen ohjelmistoon ole varmistettu.',
   yourStations: 'Esiasetukset',
   presetsAndFavorites: 'Esiasetukset ja suosikit',
   play: 'Toista',

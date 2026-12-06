@@ -89,6 +89,8 @@ const it: Messages = {
   aboutLicense: 'Open source con licenza GPL-3.0.',
   aboutNotBose:
     'SoundTap è un progetto indipendente, non affiliato a Bose. Bose e SoundTouch sono marchi di Bose Corporation.',
+  previewModel:
+    'SoundTap non è mai stato provato su questo modello. Alcune cose potrebbero non funzionare e il ritorno al software Bose non è verificato.',
   yourStations: 'Preset',
   presetsAndFavorites: 'Preset e preferiti',
   play: 'Riproduci',

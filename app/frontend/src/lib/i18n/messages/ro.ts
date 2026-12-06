@@ -87,6 +87,8 @@ const ro: Messages = {
   aboutLicense: 'Open source sub licența GPL-3.0.',
   aboutNotBose:
     'SoundTap este un proiect independent, fără legătură cu Bose. Bose și SoundTouch sunt mărci comerciale ale Bose Corporation.',
+  previewModel:
+    'SoundTap nu a fost testat niciodată pe acest model. Unele lucruri s-ar putea să nu funcționeze, iar întoarcerea la software-ul Bose nu este verificată.',
   yourStations: 'Presetări',
   presetsAndFavorites: 'Presetări și favorite',
   play: 'Redare',

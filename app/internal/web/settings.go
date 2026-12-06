@@ -40,6 +40,8 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		out["model"] = info.Type // device model, e.g. "SoundTouch 10"
 	}
 
+	out["preview"] = s.opts.Speaker.Preview
+
 	b, err := s.backend.Bass(ctx)
 	if err == nil {
 		out["bass"] = b

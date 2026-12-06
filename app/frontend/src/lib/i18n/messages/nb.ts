@@ -85,6 +85,8 @@ const nb: Messages = {
   aboutLicense: 'Åpen kildekode under GPL-3.0-lisensen.',
   aboutNotBose:
     'SoundTap er et uavhengig prosjekt uten tilknytning til Bose. Bose og SoundTouch er varemerker tilhørende Bose Corporation.',
+  previewModel:
+    'SoundTap har aldri blitt testet på denne modellen. Noe virker kanskje ikke, og veien tilbake til Bose-programvaren er ikke utprøvd.',
   yourStations: 'Forhåndsinnstillinger',
   presetsAndFavorites: 'Forhåndsinnstillinger og favoritter',
   play: 'Spill av',

@@ -591,6 +591,18 @@ describe('App integration', () => {
     expect(screen.queryByRole('slider', { name: 'Bass' })).not.toBeInTheDocument();
   }, 30000);
 
+  // A model nobody has run SoundTap on says so on its own page (ADR 0140).
+  it('warns on a speaker whose model was never tested', async () => {
+    api.getSettings.mockResolvedValue(
+      settingsFixture({ name: 'Kitchen', model: 'SoundTouch 30', preview: true })
+    );
+    render(<App />);
+    await openSettings();
+    const sheet = await screen.findByRole('region', { name: 'Settings' });
+    await userEvent.click(within(sheet).getByRole('button', { name: /Kitchen/u }));
+    expect(await screen.findByText(/never been tested on this model/u)).toBeInTheDocument();
+  }, 30000);
+
   // Leaving a page with unsaved edits asks first; cancelling keeps them.
   it('asks before back throws away unsaved settings', async () => {
     await openSpeakerSection(/^Alarm/u);
