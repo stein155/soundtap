@@ -759,13 +759,13 @@ func TestDelayedFollowDoesNotOverrideLeaveOrNewListener(t *testing.T) {
 			<-started
 
 			if leave {
-				w := httptest.NewRecorder()
+				rec := httptest.NewRecorder()
 				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
 					strings.NewReader(`{"host":""}`))
-				srv.postMultiroomFollow(w, req)
+				srv.postMultiroomFollow(rec, req)
 
-				if w.Code != http.StatusOK {
-					t.Fatalf("leave returned %d", w.Code)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("leave returned %d", rec.Code)
 				}
 			} else {
 				srv.group.WithRoleLock(srv.noteListen)
@@ -781,6 +781,58 @@ func TestDelayedFollowDoesNotOverrideLeaveOrNewListener(t *testing.T) {
 				t.Fatalf("followed %q", host)
 			}
 		})
+	}
+}
+
+// A later regroup must not be overwritten when an older leader answers late.
+func TestDelayedFollowDoesNotOverrideRegroup(t *testing.T) { //nolint:paralleltest // swaps package hook
+	original := confirmListen
+
+	t.Cleanup(func() { confirmListen = original })
+
+	started, release := make(chan struct{}), make(chan struct{})
+	confirmListen = func(_ context.Context, host string) (string, error) {
+		if host == "10.0.1.126" {
+			close(started)
+			<-release
+		}
+
+		return "test", nil
+	}
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = slog.New(slog.DiscardHandler)
+
+	post := func(host string) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/multiroom/follow",
+			strings.NewReader(`{"host":"`+host+`"}`))
+		srv.postMultiroomFollow(rec, req)
+
+		return rec.Code
+	}
+
+	done := make(chan int, 1)
+
+	go func() { done <- post("10.0.1.126") }()
+
+	<-started
+
+	if code := post("10.0.1.127"); code != http.StatusOK {
+		close(release)
+		<-done
+		t.Fatalf("newer follow returned %d", code)
+	}
+
+	close(release)
+
+	if code := <-done; code != http.StatusConflict {
+		t.Fatalf("older follow returned %d", code)
+	}
+
+	if host, _ := srv.Follow(); host != "10.0.1.127" {
+		t.Fatalf("followed %q, want newer leader", host)
 	}
 }
 

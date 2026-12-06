@@ -223,6 +223,11 @@ func (g *Group) JoinChecked(
 		return "", ErrLeading
 	}
 
+	err = ctx.Err()
+	if err != nil {
+		return "", fmt.Errorf("follow timed out: %w", err)
+	}
+
 	return g.joinLocked(ctx, env, host, deviceID)
 }
 
