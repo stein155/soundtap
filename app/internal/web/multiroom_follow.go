@@ -227,20 +227,18 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if reservation != "" {
-		err = commitListen(ctx, host, reservation)
-		if err != nil {
-			apiError(w, http.StatusBadGateway, "leader did not confirm the follow")
-
-			return
-		}
+	if host != "" {
+		// A follower leads nobody, so it must not come back from a restart as a leader.
+		s.unmarkLeading(false)
 	}
+
+	committed := s.commitFollow(ctx, host, reservation)
 
 	if host != "" && host != prevHost {
 		s.chimeEvent("grouped.wav")
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"following": host})
+	writeJSON(w, http.StatusOK, map[string]any{"following": host, "committed": committed})
 }
 
 // followResolveTimeout bounds the lookup of a follow target's name.
@@ -394,3 +392,25 @@ func (s *Server) KeepFollow() bool { return s.group.KeepFollow(s.groupEnv()) }
 // LeaveFollow ends the follow of host and id after the source left MULTIROOM; see
 // multiroom.Group.LeaveFollow.
 func (s *Server) LeaveFollow(host, id string) { s.group.LeaveFollow(s.groupEnv(), host, id) }
+
+// commitFollow confirms a follow that has taken effect to the leader that reserved it. The
+// follow stands either way: a failed commit leaves the leader held by the reservation until
+// this speaker's next watch tick asks to listen again. The commit gets its own deadline, not
+// what the join left of the request's.
+func (s *Server) commitFollow(ctx context.Context, host, reservation string) bool {
+	if reservation == "" {
+		return true
+	}
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), listenTimeout)
+	defer cancel()
+
+	err := commitListen(ctx, host, reservation)
+	if err != nil {
+		s.log.Warn("multiroom: leader did not confirm the follow", "host", host, "err", err)
+
+		return false
+	}
+
+	return true
+}

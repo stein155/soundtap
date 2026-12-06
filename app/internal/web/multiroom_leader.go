@@ -13,6 +13,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
@@ -70,11 +72,10 @@ func (s *Server) getMultiroomLeader(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) WatchLeader(ctx context.Context, every time.Duration) {
 	// A restart forgets lastListen and the reservations, and after a reboot the firewall
 	// keeps the followers' snapclients out until they ask again, so nothing would show this
-	// speaker leads and it could follow another, chaining its group. Each follower asks on
-	// its next watch tick, within every (< listenHold), so counting as leading for one
-	// listenHold from now covers that gap. A follower does not lead, so it needs no hold.
-	// The cost: a speaker on its own cannot join a group in the first listenHold after start.
-	if s.followedHost() == "" {
+	// speaker leads and it could follow another, chaining its group. A speaker that led
+	// before the restart left the leading marker behind: it counts as leading for one
+	// listenHold, and each follower asks again within every (< listenHold).
+	if s.followedHost() == "" && s.leadingMarked() {
 		s.noteListen()
 	}
 
@@ -91,6 +92,10 @@ func (s *Server) WatchLeader(ctx context.Context, every time.Duration) {
 		}
 
 		fails = s.checkLeader(ctx, fails)
+
+		if s.leadMarked.Load() && !s.leads(ctx) {
+			s.unmarkLeading(true)
+		}
 	}
 }
 
@@ -306,7 +311,19 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 				s.listenReservations = make(map[string]time.Time)
 			}
 
-			s.listenReservations[token] = time.Now().Add(listenReservationHold)
+			// Anyone on the LAN may post here: drop what expired, and refuse past a cap.
+			now := time.Now()
+			for old, until := range s.listenReservations {
+				if now.After(until) {
+					delete(s.listenReservations, old)
+				}
+			}
+
+			if len(s.listenReservations) >= maxListenReservations {
+				return
+			}
+
+			s.listenReservations[token] = now.Add(listenReservationHold)
 		} else {
 			s.noteListen()
 		}
@@ -348,8 +365,87 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 // connect at all while the leader is in standby.
 const listenHold = 45 * time.Second
 
-// noteListen records that a follower asked to listen now.
-func (s *Server) noteListen() { s.lastListen.Store(time.Now().UnixNano()) }
+// maxListenReservations bounds the pending reservations; a real group has a few followers.
+const maxListenReservations = 16
+
+// noteListen records that a follower asked to listen now, and marks this speaker as
+// leading in the settings directory, so that a restart still knows (see WatchLeader).
+func (s *Server) noteListen() {
+	s.lastListen.Store(time.Now().UnixNano())
+
+	if s.leadMarked.Load() {
+		return
+	}
+
+	s.leadMu.Lock()
+	defer s.leadMu.Unlock()
+
+	if s.leadMarked.Load() {
+		return
+	}
+
+	s.leadMarked.Store(true)
+
+	path := s.leadingPath()
+	if path == "" {
+		return
+	}
+
+	// A boolean, not a time: after a power cut the clock may read 2015 until NTP sets it.
+	err := os.WriteFile(path, nil, 0o600)
+	if err != nil && s.log != nil {
+		s.log.Warn("multiroom: leading marker not written", "err", err)
+	}
+}
+
+// leadingPath is the marker that this speaker leads a group, "" without a settings dir.
+func (s *Server) leadingPath() string {
+	if s.homeDir == "" {
+		return ""
+	}
+
+	return filepath.Join(s.homeDir, "multiroom-leading")
+}
+
+// leadingMarked reports whether the marker is there, and remembers that it is.
+func (s *Server) leadingMarked() bool {
+	path := s.leadingPath()
+	if path == "" {
+		return false
+	}
+
+	_, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+
+	s.leadMarked.Store(true)
+
+	return true
+}
+
+// unmarkLeading removes the leading marker. With idle set, it does so only if no follower
+// asked within listenHold, checked again under leadMu so an ask that just came in wins.
+func (s *Server) unmarkLeading(idle bool) {
+	s.leadMu.Lock()
+	defer s.leadMu.Unlock()
+
+	if idle && time.Since(time.Unix(0, s.lastListen.Load())) < listenHold {
+		return
+	}
+
+	s.leadMarked.Store(false)
+
+	path := s.leadingPath()
+	if path == "" {
+		return
+	}
+
+	err := os.Remove(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) && s.log != nil {
+		s.log.Warn("multiroom: leading marker not removed", "err", err)
+	}
+}
 
 // leads reports whether this speaker leads a group: a follower connected to its snapserver,
 // or one that asked to listen less than listenHold ago.

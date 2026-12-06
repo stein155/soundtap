@@ -241,6 +241,9 @@ type Server struct {
 	lastListen         atomic.Int64
 	listenMu           sync.Mutex
 	listenReservations map[string]time.Time
+	// leadMarked mirrors the multiroom-leading marker file; leadMu orders its writes.
+	leadMarked atomic.Bool
+	leadMu     sync.Mutex
 	// group is this speaker's place in a multiroom group: whom it follows (multiroom_follow.go).
 	group multiroom.Group
 	// volumeMu makes the read-old-level/set-new-level pair in setVolume, and the

@@ -934,8 +934,13 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 	if !leader.leads(t.Context()) {
 		t.Fatal("committed follower not counted")
 	}
-	// A restart loses the markers; until its followers ask again on their next watch tick,
-	// the start of WatchLeader holds the role so no follow slips in.
+	_, err := os.Stat(filepath.Join(leader.homeDir, "multiroom-leading"))
+	if err != nil {
+		t.Fatalf("committed follower left no leading marker: %v", err)
+	}
+
+	// A restart loses lastListen and the reservations; the marker on flash makes the start
+	// of WatchLeader hold the role until the followers ask again, so no follow slips in.
 	restarted := new(Server)
 	restarted.homeDir = leader.homeDir
 	restarted.log = slog.New(slog.DiscardHandler)
@@ -954,6 +959,58 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("follow right after restart returned %d", rec.Code)
+	}
+
+	// A tick with no follower left removes the marker.
+	restarted.lastListen.Store(0)
+	restarted.unmarkLeading(true)
+
+	_, err = os.Stat(filepath.Join(leader.homeDir, "multiroom-leading"))
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("idle leader kept its marker: %v", err)
+	}
+}
+
+// A speaker that led nobody before its restart may follow at once.
+func TestRestartWithoutLeadingMarkerFollowsAtOnce(t *testing.T) { //nolint:paralleltest // like the tests above
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = slog.New(slog.DiscardHandler)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	srv.WatchLeader(ctx, time.Hour)
+
+	rec := httptest.NewRecorder()
+	srv.postMultiroomFollow(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+		"/api/multiroom/follow", strings.NewReader(`{"host":"10.0.1.126"}`)))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("follow right after an unmarked restart returned %d: %s", rec.Code, rec.Body)
+	}
+}
+
+// A follow whose commit fails still stands: the reservation and the next ask cover it.
+func TestFollowStandsWhenCommitFails(t *testing.T) { //nolint:paralleltest // swaps package hook
+	orig := commitListen
+
+	t.Cleanup(func() { commitListen = orig })
+
+	commitListen = func(context.Context, string, string) error { return context.DeadlineExceeded }
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = slog.New(slog.DiscardHandler)
+
+	rec := httptest.NewRecorder()
+	srv.postMultiroomFollow(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+		"/api/multiroom/follow", strings.NewReader(`{"host":"10.0.1.126"}`)))
+
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"committed":false`) {
+		t.Fatalf("follow with a failed commit returned %d: %s", rec.Code, rec.Body)
+	}
+
+	if host, _ := srv.Follow(); host != "10.0.1.126" {
+		t.Fatalf("followed %q", host)
 	}
 }
 
