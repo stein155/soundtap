@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Changed
+
+- Mute: a muted speaker now stays muted when its volume is set to the same or a lower level, from the app, the API, the remote's volume down button, AirPlay or a controller; only turning the volume up lifts the mute, as on Bose's own firmware. The level set while muted is the one the speaker comes back at. The volume up button still unmutes at the level the speaker had, and the alarm still unmutes the speaker.
+
 ### Fixed
 
 - SoundTouch 300: the soundbar no longer gives the speaker module up (lamps blinking orange, the remote and the TV volume no longer reaching SoundTap) when SoundTap is busy: the soundbar's health checks are answered at once, apart from everything else, and also while SoundTap restarts. A SoundTap that hangs is restarted within about half a minute, before the soundbar's one-minute limit.

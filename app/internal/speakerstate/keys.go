@@ -99,7 +99,7 @@ func (s *Speaker) pressKey(key string) {
 	}()
 
 	switch key {
-	case keyMute, "VOLUME_UP", "VOLUME_DOWN":
+	case keyMute, keyVolumeUp, "VOLUME_DOWN":
 		notify = s.volumeKeyLocked(key)
 	case keyPause, keyPlay, keyPlayPause, keyStop:
 		notify = s.transportKeyLocked(key)
@@ -133,14 +133,15 @@ func (s *Speaker) volumeKeyLocked(key string) func() {
 		// Unlike the volume ramp (which repeats while a button is held) this is one
 		// discrete event, so pushing it costs nothing and the UI stays honest.
 		return s.onPlayChange
-	case s.muted:
-		// Either button on a muted speaker only unmutes, back at the level it had: a
-		// step from a level the user cannot hear would be a guess. The ramp repeats while
-		// a button is held, so only the unmute, one discrete event, is pushed.
+	case s.muted && key == keyVolumeUp:
+		// Up on a muted speaker only unmutes, back at the level it had: a step from a
+		// level the user cannot hear would be a guess. The ramp repeats while a button is
+		// held, so only the unmute, one discrete event, is pushed. Down steps the level
+		// and stays muted, as SetVolume does for a lower level.
 		s.muted = false
 
 		return s.onPlayChange
-	case key == "VOLUME_UP":
+	case key == keyVolumeUp:
 		s.volume = clamp(s.volume+1, 0, maxVolume)
 	default:
 		s.volume = clamp(s.volume-1, 0, maxVolume)

@@ -84,13 +84,33 @@ func (s *Speaker) Muted() bool {
 
 // MarkMuted records that something other than this daemon silenced the output, the soundbar's
 // processor. The processor already did the muting, so no volume hook fires: one would send it
-// level 0. The next SetVolume ends it.
+// level 0. Unmute, a raise or the MUTE key ends it.
 func (s *Speaker) MarkMuted() {
 	s.lock()
 	changed := !s.muted
 	s.muted = true
 	notify := s.onPlayChange
 	s.unlock()
+
+	if changed && notify != nil {
+		notify()
+	}
+}
+
+// Unmute lifts a mute that something other than this daemon ended, the soundbar's
+// processor reporting its level unmuted: SetVolume alone keeps a mute on any level that
+// is not higher.
+func (s *Speaker) Unmute() {
+	s.lock()
+	before, changed := s.outputLocked(), s.muted
+	s.muted = false
+	notify := s.onPlayChange
+	volChanged := s.volumeHookLocked(before)
+	s.unlock()
+
+	if volChanged != nil {
+		volChanged()
+	}
 
 	if changed && notify != nil {
 		notify()

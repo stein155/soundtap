@@ -822,7 +822,7 @@ func TestStandbyKeepsTheSpeakersVolume(t *testing.T) {
 			t.Fatalf("in standby: volume %d muted %v, want 3 muted", v, spk.Muted())
 		}
 
-		_ = spk.SetVolume(ctx, 3) // unmuted
+		spk.Unmute()
 
 		run, cancel := context.WithCancel(ctx)
 		go sess.followPlayback(run)
@@ -961,5 +961,33 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
 		base: time.Now(), lastFrame: atomic.Int64{}, silenceBeat: atomic.Int64{}, writing: atomic.Int64{},
 		readerDone: atomic.Bool{}, seen: nil, silent: false, rebootTried: false, dropping: false,
+	}
+}
+
+// The bar's remote unmutes at a level lower than SoundTap's: the processor plays it
+// unmuted, so SoundTap follows the level and the unmute, though SetVolume alone keeps a
+// mute on a lower level.
+func TestBarUnmuteAtALowerLevelUnmutes(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	spk := speakerstate.New()
+	sess := newTestSession(t, spk, func(string, []byte) {})
+
+	spk.ApplyKey("POWER")
+
+	if spk.IsStandby() {
+		t.Fatal("still in standby after POWER")
+	}
+
+	_ = spk.SetVolume(ctx, 6)
+	spk.MarkMuted()
+
+	report := make([]byte, lpmFrameLen)
+	binary.BigEndian.PutUint32(report[lpmPayloadAt:], 4)
+	sess.volumeInfo(ctx, report)
+
+	if v, _ := spk.Volume(ctx); v != 4 || spk.Muted() {
+		t.Fatalf("after the bar's unmute at 4: volume %d muted %v, want 4 unmuted", v, spk.Muted())
 	}
 }

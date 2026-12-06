@@ -263,11 +263,15 @@ func (s *Server) alarmVolume(ctx context.Context) {
 	if err != nil || (volume >= alarmMinVolume && !muted(s.backend)) {
 		return
 	}
-	// Setting a level unmutes, and Volume() keeps reporting the level a muted speaker
-	// returns to, so a muted speaker above the floor is set to that same level.
+	// Volume() keeps reporting the level a muted speaker returns to. Only a raise lifts
+	// the mute, so a muted speaker at or above the floor is unmuted with the MUTE key.
 	target := max(volume, alarmMinVolume)
 
 	err = s.backend.SetVolume(ctx, target)
+	if err == nil && muted(s.backend) {
+		err = s.backend.Key(ctx, "MUTE")
+	}
+
 	if err != nil {
 		s.log.Warn("alarm: could not raise the volume", "err", err)
 

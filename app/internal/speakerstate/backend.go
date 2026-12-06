@@ -123,7 +123,9 @@ func (s *Speaker) Volume(ctx context.Context) (int, error) {
 	return s.volume, nil
 }
 
-// SetVolume sets the master volume as a percentage, clamped to 0..100.
+// SetVolume sets the master volume as a percentage, clamped to 0..100. It lifts a mute
+// only when the level goes up, as stock SetTargetVolume does: the same or a lower level
+// on a muted speaker is stored for the unmute and stays silent.
 //
 // A change is pushed to listeners, because this is not only the web UI's own
 // slider: AirPlay senders carry their own volume control, and the Home app,
@@ -139,8 +141,9 @@ func (s *Speaker) SetVolume(ctx context.Context, level int) error {
 
 	s.lock()
 	before := s.outputLocked()
-	changed := before != level || s.muted
-	s.volume, s.muted = level, false // setting a level is asking to hear it
+	unmute := s.muted && level > s.volume // turning it up is asking to hear it
+	changed := level != s.volume || unmute
+	s.volume, s.muted = level, s.muted && !unmute
 	notify := s.onPlayChange
 	volChanged := s.volumeHookLocked(before)
 	s.unlock()

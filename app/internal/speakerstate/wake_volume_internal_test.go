@@ -229,3 +229,32 @@ func TestMutedWakeKeepsQuietLevel(t *testing.T) {
 		t.Fatalf("muted wake volume = %d, want 3", got)
 	}
 }
+
+// W37: the test preflight sets the level after the mute. That keeps the mute now, so the
+// wake that follows neither unmutes the speaker nor raises it to the floor.
+func TestSameLevelAfterMuteKeepsMuteThroughWake(t *testing.T) {
+	t.Parallel()
+
+	spk := New()
+	spk.SetWakeVolumeMin(10)
+	selectX(t, spk)
+
+	err := spk.SetVolume(bg(), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	spk.ApplyKey("MUTE")
+
+	err = spk.SetVolume(bg(), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	spk.ApplyKey("POWER")
+	spk.ApplyKey("POWER")
+
+	if got, _ := spk.Volume(bg()); got != 3 || !spk.Muted() {
+		t.Fatalf("woken: volume %d muted %v, want 3 muted", got, spk.Muted())
+	}
+}

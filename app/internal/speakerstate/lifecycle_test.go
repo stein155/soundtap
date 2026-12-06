@@ -503,9 +503,9 @@ func TestOnVolumeFiresImmediately(t *testing.T) {
 	before = len(got())
 
 	spk.ApplyKey("MUTE")
-	spk.ApplyKey("VOLUME_DOWN") // unmutes at the level, without a step
+	spk.ApplyKey("VOLUME_UP") // unmutes at the level, without a step
 
 	if levels := got()[before:]; len(levels) != 2 || levels[0] != 0 || levels[1] != 100 {
-		t.Errorf("mute then Vol- hook levels = %v, want [0 100]", levels)
+		t.Errorf("mute then Vol+ hook levels = %v, want [0 100]", levels)
 	}
 }

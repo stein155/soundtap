@@ -21,5 +21,6 @@ const (
 	keyStop         = "STOP"
 	keyPause        = "PAUSE"
 	keyMute         = "MUTE"
+	keyVolumeUp     = "VOLUME_UP"
 	wifiModeBCO     = "bco"
 )

@@ -945,6 +945,8 @@ the leader's volume at the next read; it is silent while muted.
 
 On 2026-11-30, SoundTouch 10, 0.1.0-alpha.9, a preset started after volume 3 was set read 10 after three seconds while playing, consistent with this documented wake floor. A later run read volume 3 muted, then after power on read 10 muted; setting volume 3 returned it to 3 unmuted.
 
+After 0.1.0-alpha.18, as on stock, a volume write lifts the mute only when it raises the level; the same or a lower level is kept for the unmute and the speaker stays muted. To prepare a silent test, set the volume first and mute after it, or mute and then set the same or a lower level: both leave the speaker muted at that level, and a muted wake keeps it there. A reboot still clears the mute, as on stock.
+
 ## Report back
 
 For each item record pass/fail, artifact SHA-256, the support archive with its previous-boot

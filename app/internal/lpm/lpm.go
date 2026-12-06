@@ -774,6 +774,7 @@ func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 
 		s.fromLPM.Store(int64(level))
 		_ = s.spk.SetVolume(ctx, level)
+		s.spk.Unmute() // the processor plays it unmuted; SetVolume keeps a mute on a lower level
 	default:
 		// Outside the processor's scale: not a level to follow.
 	}
