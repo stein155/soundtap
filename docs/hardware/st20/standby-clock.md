@@ -43,12 +43,17 @@ install from stock soundtapd takes these over once
 
 ## SoundTap
 
-SoundTap's clock (`app/internal/panel/clock.go`) does not walk the panel as stock's does: it
-is dim, grey 7 of 15, and every minute moves to the next of nine places no more than 4 px from
-the middle (`driftPath` in `app/internal/panel/panel.go`). Like stock it shows the time alone,
-with AM/PM under it on a 12-hour clock: no date and no weather, which would light more pixels
-for the whole of standby ([ADR 0111](../../decisions/0111-st20-standby-clock.md)). Its digits are
-Montserrat 600, a lighter weight than the panel's titles, nearer stock's thin clock.
+SoundTap's clock (`app/internal/panel/clock.go`) does not walk the panel as stock's does: it is
+dim, grey 4 of 15, and every minute moves to the next of nine places no more than 4 px from the
+middle (`driftPath` in `app/internal/panel/panel.go`). Over a day the pixel that wears most gets
+about as much drive as stock's worst one: stock's full-white digits (19×22 bitmaps, a 3 px
+stroke) spread their wear by walking the whole panel, SoundTap's spread it over a few pixels and
+make up for that with the lower level. At grey 7 that pixel wore about twice as fast as stock's;
+a wider drift barely helps, as the 4 px stroke covers the same pixels from every nearby place.
+Like stock it shows the time alone, with AM/PM under it on a 12-hour clock: no date and no
+weather, which would light more pixels for the whole of standby
+([ADR 0111](../../decisions/0111-st20-standby-clock.md)). Its digits are Montserrat 600, a
+lighter weight than the panel's titles, nearer stock's thin clock.
 
 While music plays the panel has no status bar: no clock, source or room is drawn, as those
 would stay lit in one place for as long as something plays. A pause or stop icon, a preset's

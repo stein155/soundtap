@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Changed
+
+- SoundTouch 20: the standby clock is dimmer (grey 4 of 15 instead of 7), so the panel's most-used pixels wear no faster than under Bose's own clock. It still moves only a few pixels around its place.
+
 ## [app-v0.1.0-alpha.17] - 2026-12-06
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.17 carries; what it changes is listed under that release.

@@ -94,9 +94,10 @@ func clockScreenEvery(
 	}
 }
 
-// standbyFrame is the standby clock: the time alone at grey 7, as stock's, so as few pixels
-// as possible stay lit on the OLED. A 12-hour clock has no room for AM/PM beside it on the
-// panel, so that goes on the line under it.
+// standbyFrame is the standby clock: the time alone at grey 4, so as few pixels as possible
+// stay lit on the OLED and those that do wear no faster than stock's walking full-white clock
+// wears its own (docs/hardware/st20/standby-clock.md). A 12-hour clock has no room for AM/PM
+// beside it on the panel, so that goes on the line under it.
 //
 // Against burn-in the clock moves to the next place of driftPath every minute, never more
 // than 4 px from the middle: every lit pixel of a digit is dark for most of the time. The

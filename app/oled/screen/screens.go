@@ -381,7 +381,7 @@ func Ambient(titleText string, driftX, driftY int) *Frame {
 	return frame
 }
 
-// Standby is the standby clock at grey 7, with AM/PM under it on a 12-hour clock (marker;
+// Standby is the standby clock at grey 4, with AM/PM under it on a 12-hour clock (marker;
 // "" for none), moved by (dx, dy) from its place against burn-in.
 //
 //nolint:mnd // the design's coordinates and sizes (design-screens.js clock())
@@ -394,10 +394,10 @@ func Standby(clock, marker string, driftX, driftY int) *Frame {
 	}
 
 	x, y := centreX+float64(driftX), baseline+float64(driftY)
-	frame.Text(clock, x, y, Font{Face: "m600-30", Level: 7, Align: Center, Max: 0})
+	frame.Text(clock, x, y, Font{Face: "m600-30", Level: 4, Align: Center, Max: 0})
 
 	if marker != "" {
-		frame.Text(marker, x, y+14, Font{Face: montserrat(smallWeight, smallSize), Level: 7, Align: Center, Max: 0})
+		frame.Text(marker, x, y+14, Font{Face: montserrat(smallWeight, smallSize), Level: 4, Align: Center, Max: 0})
 	}
 
 	return frame

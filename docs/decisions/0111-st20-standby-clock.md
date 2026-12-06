@@ -1,6 +1,6 @@
 # 0111. The ST20 standby screen shows the time alone
 
-Status: accepted — 2026-11-19, revised 2026-11-24 and 2026-11-28
+Status: accepted — 2026-11-19, revised 2026-11-24, 2026-11-28 and 2026-12-06
 
 ## Context
 
@@ -19,7 +19,7 @@ day, ages those pixels first. Stock's clock is the time alone and walks over the
 
 The standby screen shows the time alone, in the zone of the browser that saved the settings.
 
-- **What it shows.** The time at grey 7 of 15; on a 12-hour clock AM/PM on a line under it.
+- **What it shows.** The time at grey 4 of 15; on a 12-hour clock AM/PM on a line under it.
   No date, no weather. Every minute the group moves to the next of nine places no more than
   4 px from the middle, so every lit pixel of a digit is dark most of the time while the clock
   stays where the eye expects it. Stock's walks over the whole panel at full white instead; the
