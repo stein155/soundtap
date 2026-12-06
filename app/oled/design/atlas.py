@@ -3,7 +3,7 @@
 
 """Bake the ST20 panel faces into one glyph atlas for app/oled/screen.
 
-The design draws text with Montserrat (600-800) and Silkscreen at fixed pixel sizes. The
+The design draws text with Montserrat (400-800) and Silkscreen at fixed pixel sizes. The
 speaker has no font rasteriser, so every size the design uses is rendered here once, with
 FreeType's light hinting and unhinted advances, as Chromium on Linux renders canvas text;
 golden.sh checks the Go side against Chromium.
@@ -47,7 +47,8 @@ TITLE_SIZES = [11, 12, 13, 14, 16, 18, 20]
 FACES = [
     *[(f"m700-{size}", "Montserrat.ttf", 700, size, TEXT) for size in TITLE_SIZES],
     ("m600-11", "Montserrat.ttf", 600, 11, TEXT),
-    ("m600-30", "Montserrat.ttf", 600, 30, DIGITS),  # the standby clock
+    ("m400-30", "Montserrat.ttf", 400, 30, DIGITS),  # the standby clock
+    ("m400-11", "Montserrat.ttf", 400, 11, [*map(ord, "PM")]),  # and its PM
     ("m800-17", "Montserrat.ttf", 800, 17, [*range(0x20, 0x7F)]),  # the setup network's address
     ("m800-22", "Montserrat.ttf", 800, 22, [*DIGITS, ord("%")]),  # an install's percentage
     ("m800-24", "Montserrat.ttf", 800, 24, DIGITS),  # the number in a ring

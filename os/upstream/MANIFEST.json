@@ -46,8 +46,8 @@
   "version": "see app/oled/design/atlas.py",
   "license": "SIL OFL 1.1 (app/oled/screen/assets/OFL.txt)",
   "files": {
-   "app/oled/screen/assets/st20-atlas.png": "9448899faa7ea47cae4771f28a58c4a8bdfe695ee7f874314fce2e64a6b40830",
-   "app/oled/screen/assets/st20-atlas.txt.gz": "7ed5c449617f69373c2f495a0c2788a0bce994d1f5c3fb26df9cfa7934d57666"
+   "app/oled/screen/assets/st20-atlas.png": "d741b4490a0397412c3ac864efec5b168dc1523817e594286111584b368e5991",
+   "app/oled/screen/assets/st20-atlas.txt.gz": "d089fc87b6e5d228f2390fd2575c98ecf9980fa43373da786f6ff39fe0a8c745"
   }
  },
  {

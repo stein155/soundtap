@@ -17,7 +17,7 @@
 <script src="golden-cases.js"></script>
 <script>
 (async () => {
-  for (const w of [600, 700, 800]) {
+  for (const w of [400, 600, 700, 800]) {
     await document.fonts.load(`${w} 10px 'Montserrat'`);
     await document.fonts.load(`${w} 10px 'Manrope'`, 'Ε');
     for (const f of ['Noto Sans Thai', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans TC'])

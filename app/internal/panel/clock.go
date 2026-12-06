@@ -20,6 +20,9 @@ import (
 // catch the minute rollover promptly.
 const clockScreenTick = time.Second
 
+// noon is the hour from which a 12-hour clock is marked PM.
+const noon = 12
+
 // RunClockScreen drives the ST20 standby screen: the time alone, shown while the speaker is
 // in standby (the display manager only paints standby content in standby). No-op without
 // the panel.
@@ -94,10 +97,10 @@ func clockScreenEvery(
 	}
 }
 
-// standbyFrame is the standby clock: the time alone at grey 4, so as few pixels as possible
-// stay lit on the OLED and those that do wear no faster than stock's walking full-white clock
-// wears its own (docs/hardware/st20/standby-clock.md). A 12-hour clock has no room for AM/PM
-// beside it on the panel, so that goes on the line under it.
+// standbyFrame is the standby clock: the time alone, so as few pixels as possible stay lit on
+// the OLED, at full white in a thin face, as bright as stock's
+// (docs/hardware/st20/standby-clock.md). A 12-hour clock has no room for PM beside it on the
+// panel, so that goes on the line under it.
 //
 // Against burn-in the clock moves to the next place of driftPath every minute, never more
 // than 4 px from the middle: every lit pixel of a digit is dark for most of the time. The
@@ -108,9 +111,11 @@ func clockScreenEvery(
 func standbyFrame(now time.Time, hour12 bool) (func() []byte, string) {
 	clock := clockText(now, hour12)
 
+	// Stock marks the afternoon alone (it has a PM bitmap and none for AM). An AM that is
+	// lit all morning where PM is lit all afternoon would keep their shared M lit all day.
 	marker := ""
-	if hour12 {
-		marker = now.Format("PM")
+	if hour12 && now.Hour() >= noon {
+		marker = "PM"
 	}
 
 	step := int(now.Unix() / int64(time.Minute/time.Second))

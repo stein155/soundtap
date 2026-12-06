@@ -1,6 +1,6 @@
 # 0111. The ST20 standby screen shows the time alone
 
-Status: accepted — 2026-11-19, revised 2026-11-24, 2026-11-28 and 2026-12-06
+Status: accepted — 2026-11-19, revised 2026-11-24, 2026-11-28 and 2026-12-06 (twice)
 
 ## Context
 
@@ -19,11 +19,13 @@ day, ages those pixels first. Stock's clock is the time alone and walks over the
 
 The standby screen shows the time alone, in the zone of the browser that saved the settings.
 
-- **What it shows.** The time at grey 4 of 15; on a 12-hour clock AM/PM on a line under it.
-  No date, no weather. Every minute the group moves to the next of nine places no more than
-  4 px from the middle, so every lit pixel of a digit is dark most of the time while the clock
-  stays where the eye expects it. Stock's walks over the whole panel at full white instead; the
-  panel's design keeps the clock dim and in place, and there is no setting for its brightness.
+- **What it shows.** The time in thin full-white digits, as bright as stock's
+  ([standby clock](../hardware/st20/standby-clock.md)); on a 12-hour clock PM on a line
+  under it in the afternoon and nothing in the morning, as on stock. No date, no weather.
+  Every minute the group moves to the next of nine places no more than 4 px from the middle,
+  so every lit pixel of a digit is dark part of the time while the clock stays where the eye
+  expects it. Stock's walks over the whole panel instead; there
+  is no setting for the clock's brightness.
 - **The zone.** Stock shows its clock without a place, so SoundTap's does too: the web UI stores the
   zone of the browser that opens the speaker's settings for a panel that has none yet, and
   again with every display save. A first install from stock takes stock's clock settings and
@@ -44,8 +46,14 @@ Alternatives that lost:
 - **Locating the speaker by its IP address.** The speaker would call a lookup service by itself
   and often get the wrong town.
 - **Stock's walk over the whole panel**, which 0.1.0 alphas did, one pixel diagonally every
-  5 s: the clock wandered into the corners, and at full white it lit the dark room more than a
-  dim clock that keeps its place.
+  5 s: the clock wandered into the corners.
+- **A dim clock** (grey 7 of 15, then grey 4, in a heavier face), so that its most-used pixel
+  wore no faster than stock's: it looked much darker than stock's clock. The clock in its place
+  at stock's brightness wears that pixel about four and a half times as fast as stock's walk
+  does on a 24-hour clock (0.34 to 0.36 of a white pixel's daily drive against 0.07 to 0.08)
+  and about four times on a 12-hour clock (0.28 to 0.30).
+- **AM as well as PM under a 12-hour clock.** The M the two share would be lit all day, and its
+  worst pixel would get 0.59 of a white pixel's drive.
 - **A timezone picker.** One more setting for the case of a browser in another zone than the
   speaker; saving the display settings from a browser at home puts it right.
 

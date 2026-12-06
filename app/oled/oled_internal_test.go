@@ -178,3 +178,25 @@ func TestDrivenHighReadsTheLine(t *testing.T) {
 		}
 	}
 }
+
+// The panel is set up exactly as stock's kernel does it for the ST20's panel (oled_type 0, the
+// ssd_spi driver's first table, 48 bytes at 0x5f2eac of the unpacked 27.0.6 kernel): the same
+// contrast (0x85), phase lengths, second precharge and grey table. Stock sends no contrast
+// after it, in standby or anywhere else, so a grey level is as bright on SoundTap as on stock
+// (docs/hardware/st20/standby-clock.md).
+func TestInitIsStocks(t *testing.T) {
+	t.Parallel()
+
+	stock := []byte{
+		0xae, 0x15, 0x00, 0x3f, 0x75, 0x00, 0x63, 0x81, 0x85, 0xa0, 0x53, 0xa2, 0x1c, 0xa1, 0x00, 0xa4,
+		0xa8, 0x63, 0xab, 0x01, 0xb1, 0x16, 0xb3, 0x90, 0xb6, 0x0f, 0xbc, 0x07, 0xbe, 0x00, 0xd5, 0x63,
+		0xb8, 0x03, 0x06, 0x08, 0x0b, 0x0e, 0x12, 0x16, 0x1b, 0x1f, 0x24, 0x29, 0x2e, 0x33, 0x39, 0x3f,
+	}
+	if got := oledInit(); !bytes.Equal(got, stock) {
+		t.Errorf("init % x\nstock's % x", got, stock)
+	}
+
+	if contrastFor(0) != 0x85 {
+		t.Errorf("an unfaded frame has contrast %#x, stock's is 0x85", contrastFor(0))
+	}
+}

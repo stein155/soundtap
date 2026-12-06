@@ -98,7 +98,7 @@ func goldenScreens() map[string]func() *Frame {
 		},
 		"key-updating":  func() *Frame { return noticeOf(IconLock, "Bijwerken", "Laat de stekker erin", false, 0) },
 		"standby":       func() *Frame { return Standby("08:42", "", 0, 0) },
-		"standby-12h":   func() *Frame { return Standby("8:42", "AM", 0, 0) },
+		"standby-12h":   func() *Frame { return Standby("8:42", "PM", 0, 0) },
 		"standby-moved": func() *Frame { return Standby("08:42", "", -3, -3) },
 		"updating":      func() *Frame { return Progress("Bijwerken", 42, "Laat de stekker erin") },
 		"netcard":       func() *Frame { return Netcard(0.32, 64) },

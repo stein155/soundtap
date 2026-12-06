@@ -178,10 +178,11 @@ function block(c, s, cx, cy, w, o = {}) {
 function preset(c, word, n, name) { clr(c); pix(c, word, 64, 12, 15, 'center'); txt(c, String(n), 64, 58, { size: 46, weight: 800, align: 'center' }); block(c, name, 64, 82, 120, { sizes: [16] }); quant(c); }
 function presetEmpty(c, n, word) { clr(c); txt(c, String(n), 64, 52, { size: 40, weight: 800, align: 'center', level: 6 }); block(c, word, 64, 80, 120, { sizes: [16] }); quant(c); }
 function ambient(c, title, dx, dy) { clr(c); block(c, title, 64 + dx, 52 + dy, 112, { sizes: [16, 14], level: 8 }); quant(c); }
-function clock(c, s, ampm, dx, dy) {
-  clr(c); const y = (ampm ? 54 : 60) + dy;
-  txt(c, s, 64 + dx, y, { size: 30, weight: 600, level: 4, align: 'center' });
-  if (ampm) txt(c, ampm, 64 + dx, y + 14, { size: 11, weight: 600, level: 4, align: 'center' });
+const CLOCK_LEVEL = 15; // the standby clock's grey level: stock's, full white
+function clock(c, s, pm, dx, dy) {
+  clr(c); const y = (pm ? 54 : 60) + dy;
+  txt(c, s, 64 + dx, y, { size: 30, weight: 400, level: CLOCK_LEVEL, align: 'center' });
+  if (pm) txt(c, pm, 64 + dx, y + 14, { size: 11, weight: 400, level: CLOCK_LEVEL, align: 'center' });
   quant(c);
 }
 function progress(c, title, pct, line) {

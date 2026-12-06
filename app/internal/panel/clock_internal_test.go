@@ -131,14 +131,14 @@ func TestStandbyClockDrifts(t *testing.T) {
 	}
 }
 
-// The standby screen is the time alone, as stock's: on a 12-hour clock AM/PM sits under
-// it and nothing else is drawn.
+// The standby screen is the time alone, as stock's: on a 12-hour clock PM sits under it in
+// the afternoon and nothing else is drawn. The morning has no marker, as on stock.
 func TestStandbyIsTheTimeAlone(t *testing.T) {
 	t.Parallel()
 
-	at := time.Date(2026, 9, 25, 20, 42, 0, 0, time.UTC)
-	draw24, key24 := standbyFrame(at, false)
-	draw12, key12 := standbyFrame(at, true)
+	evening := time.Date(2026, 9, 25, 20, 42, 0, 0, time.UTC)
+	draw24, key24 := standbyFrame(evening, false)
+	draw12, key12 := standbyFrame(evening, true)
 	tall24 := litBox(draw24()).Dy()
 
 	tall12 := litBox(draw12()).Dy()
@@ -148,6 +148,13 @@ func TestStandbyIsTheTimeAlone(t *testing.T) {
 
 	if !strings.Contains(key12, "PM") || strings.Contains(key24, "PM") {
 		t.Errorf("keys: 24-hour %q, 12-hour %q", key24, key12)
+	}
+
+	morning := evening.Add(-12 * time.Hour)
+	drawAM, keyAM := standbyFrame(morning, true)
+
+	if tallAM := litBox(drawAM()).Dy(); tallAM != tall24 || strings.Contains(keyAM, "M") {
+		t.Errorf("12-hour morning clock %d rows tall (key %q), 24-hour %d: want no marker", tallAM, keyAM, tall24)
 	}
 }
 
