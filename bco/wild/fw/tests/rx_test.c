@@ -446,6 +446,46 @@ static void home_beacons(void)
     }
 }
 
+/* The joined BSS's probe response to us outside a scan (the answer to the app's probe when its
+ * beacons stop): kept and ACKed; with the queue full neither, so the access point retries it.
+ * One from another BSS, to another station, before the join or in ap_mode is not kept. */
+static void home_probe_response(void)
+{
+    struct rxd d;
+    unsigned len;
+    setup(0);
+    len = mgmt_frame(0x50, OWN, 12);
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 0, "before the join: not kept");
+    acked();
+    joined = 1;
+    memcpy(join_bssid, BSSID, 6);
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1 && acked(), "joined: kept and ACKed");
+    int got = delivered(&d);
+    CHECK(got && !memcmp(d.buf + 0xac, fbuf, 24), "delivered");
+    if (got)
+        recycle(&d);
+    unsigned out = rxq_out;
+    rxq_out = rxq_in - RXQ;
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1 && !acked(), "queue full: neither kept nor ACKed");
+    rxq_out = out;
+    hdr(fbuf, 0x50, 0, OWN, OTHER, OTHER);
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1, "another BSS: not kept");
+    acked();
+    len = mgmt_frame(0x50, OTHER, 12);
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1 && !acked(), "to another station: not kept, not ACKed");
+    len = mgmt_frame(0x50, OWN, 12);
+    ap_mode = 1;
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(rxq_in == 1, "ap_mode: not kept");
+    ap_mode = 0, joined = 0;
+    acked();
+}
+
 static int deliver_ccmp(struct rxd *d, unsigned st, unsigned long long pn, unsigned body)
 {
     unsigned len = data_frame(OWN, BSSID, 1, 0, pn, body);
@@ -868,6 +908,7 @@ int main(void)
     ack_unicast_data();
     group_leave();
     home_beacons();
+    home_probe_response();
     read_pointer();
     record_fields();
     ccmp();

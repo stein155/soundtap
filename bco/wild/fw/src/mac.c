@@ -281,11 +281,18 @@ void mac_fiq(void)
         int home_beacon = fc == 0x80 && joined && !ap_mode && group && dwell_state != 4 &&
                           dwell_state != 6 && same_mac(e + 18, join_bssid) && same_mac(e + 24, join_bssid) &&
                           (home_tu += bint ? bint : HOME_BEACON_TU) >= HOME_BEACON_TU;
+        /* The joined BSS's probe response to us (A1 ours, A2 and A3 its BSSID) outside a scan's
+         * listen: the answer to the app's probe when the access point's beacons stop coming while
+         * its data does (wifi.c beacon_lost). Before, it was ACKed and dropped, so the probe could
+         * never be answered. ACKed only when kept, so one that finds the queue full is retried. */
+        int home_presp = fc == 0x50 && joined && !ap_mode && ra_us && dwell_state != 4 &&
+                         dwell_state != 6 && same_mac(e + 18, join_bssid) && same_mac(e + 24, join_bssid);
+        int kept = 0;
         /* Keep beacons during BOTH a passive (4) and an active (6) scan dwell: on hardware the
          * active-scan probe TX is unreliable, but APs beacon every ~100 ms regardless, so capturing
          * them passively during the active dwell makes the scan robust instead of probe-dependent. */
         int keep = fc == 0x80 ? (dwell_state == 4 || dwell_state == 6 || home_beacon)
-                 : fc == 0x50 ? dwell_state == 6
+                 : fc == 0x50 ? (dwell_state == 6 || home_presp)
                  : (mgmt || data || qdata || probe || apdata || pspoll);
         unsigned room = rxq_in - rxq_out < RXQ;
         if (apdata && !(fc & 0x40)) {   /* diag: a client's frame with a body, its rate and level */
@@ -306,6 +313,7 @@ void mac_fiq(void)
             len >= minlen && len <= sizeof rxarea - RX_WRAP && (e[8] & 0xfc) == fc) {
             if (home_beacon)
                 home_tu = 0;
+            kept = 1;
             rxq[rxq_in % RXQ] = (unsigned)e;
             rxq_len[rxq_in % RXQ] = len;
             __asm__ volatile("" ::: "memory");  /* the entry is stored before rxq_in shows it */
@@ -324,7 +332,7 @@ void mac_fiq(void)
          * Nor is a frame to another station (A1 not our address) that the open filter of a scan
          * passed: a background scan while joined ACKed other networks' unicast data, and an
          * active scan other stations' probe responses, on top of their own receivers' ACKs. */
-        if (hit && ra_us && len >= minlen && (fc == 0x50 || (mgmt && room) || ack_data || pspoll))
+        if (hit && ra_us && len >= minlen && ((fc == 0x50 && (!home_presp || kept)) || (mgmt && room) || ack_data || pspoll))
             send_ack(e);
         /* An RTS to us (RA = own address; the setup AP, or the station once joined) gets a CTS a
          * SIFS later, to its TA, at the control-response rate, with the RTS's duration less the
@@ -338,7 +346,7 @@ void mac_fiq(void)
             send_resp(e, 0xc4, dur & 0x8000 || dur <= cost ? 0 : dur - cost);
             rec[RC_CTS]++;
         }
-        if (keep && fc == 0x50 && (st & 0x40000))
+        if (keep && fc == 0x50 && dwell_state == 6 && (st & 0x40000))
             dwell_extend();
     } else if ((st & 4) && ap_mode) {
         /* diag: a frame to us that arrived damaged (bad FCS): how often, at what rate and
