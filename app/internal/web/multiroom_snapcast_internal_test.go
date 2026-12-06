@@ -619,6 +619,38 @@ func TestFollowRefusedRightAfterAFollowerJoined(t *testing.T) {
 	}
 }
 
+// The follow response waits for the leader to receive a listen ask, even if the
+// restart's background ask has not run yet.
+func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps package hook
+	orig := listenInBackground
+	t.Cleanup(func() { listenInBackground = orig })
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	listenInBackground = func(string) func(context.Context) {
+		return func(context.Context) { started <- struct{}{}; <-release }
+	}
+	s := new(Server)
+	s.homeDir = t.TempDir()
+	s.log = slog.New(slog.DiscardHandler)
+	done := make(chan int, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		s.postMultiroomFollow(w, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/multiroom/follow", strings.NewReader(`{"host":"10.0.1.126"}`)))
+		done <- w.Code
+	}()
+	<-started
+	select {
+	case code := <-done:
+		close(release)
+		t.Fatalf("follow returned %d before the listen ask completed", code)
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	if code := <-done; code != http.StatusOK {
+		t.Fatalf("follow returned %d", code)
+	}
+}
+
 // A leader counts as leading from the moment a follower's ask arrives, while the firewall
 // rule for that follower is still being added.
 //
