@@ -489,6 +489,20 @@ int main(void)
     tx_reclaim();
     assert(txnfree == NTXFBUF);
 
+    /* keyed, frames from the access point's address that did not pass the receive checks (not
+     * deciphered: unprotected, or forged) are no sign of life: lost after WIFI_BEACON_LOSS_MS */
+    tx_frames();
+    joined(0, -50, 950000);
+    keyed = 1;
+    for (t = 950001; state == WIFI_UP && t < 950000 + WIFI_BEACON_LOSS_MAX_MS; t++) {
+        if (t % 100 == 0)
+            ap_data();
+        wifi_poll(t);
+    }
+    keyed = 0;
+    assert(state == WIFI_FAILED && t - 1 - 950000 == WIFI_BEACON_LOSS_MS && probes_sent() == 0 &&
+           wifi_event_next(&e) && e.type == WIFI_EV_BEACON_LOSS);
+
     /* no beacon and no data either: lost after WIFI_BEACON_LOSS_MS as before, no probe needed */
     tx_frames();
     joined(0, -50, 1000000);
@@ -561,6 +575,16 @@ int main(void)
         wifi_poll(700001 + k);
     }
     assert(state == WIFI_FAILED && wifi_event_next(&e) && e.type == WIFI_EV_SECURITY);
+    /* a new join starts the count over: mismatches left from the last link do not count */
+    joined(0, -50, 710000);
+    prof_sec = WIFI_SEC_PSK;
+    rb[0xcc + 10] = 0x01;
+    for (unsigned k = 0; k < WIFI_SEC_MISMATCHES - 1; k++)
+        cur_beacon(rb, sizeof rb);
+    joined(0, -50, 720000);
+    cur_beacon(rb, sizeof rb);
+    wifi_poll(720001);
+    assert(state == WIFI_UP && !wifi_event_next(&e));
 
     printf("ok: link events, regulatory channels, the SCAN's SSID, the profile's BSSID, roaming, a SCAN while "
            "joined, beacons that stop while data still comes and a network that changes its security under the link\n");
