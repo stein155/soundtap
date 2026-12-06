@@ -34,5 +34,8 @@ Which features work on which model is in the [compatibility matrix](../owners/co
   and the developer recovery tools.
 - [Stock MPU clock](stock-mpu-clock.md): the clock and reboot path of Bose's own firmware, which
   SoundTap's SPL follows.
+- [Co-processor facts](coprocessor-facts.md): what stock's own binaries say about the SA-5
+  amplifier controller, the Portable's battery and the adapter's host link, and the tests that
+  pin it.
 - [Infrared contract](st10/remote-control.md#the-infrared-contract): receive only, for the ST10
   and the ST20.
