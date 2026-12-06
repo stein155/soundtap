@@ -95,6 +95,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("POST "+bluetoothForgetPath, s.forgetBluetooth)
 	mux.HandleFunc("POST /api/bluetooth/pair", s.pairBluetooth)
 	mux.HandleFunc("POST /api/bluetooth/connected", s.bluetoothConnected)
+	mux.HandleFunc("POST /api/bluetooth/volume", s.bluetoothVolume)
 	mux.HandleFunc("POST /api/wifi/scan", s.wifiScan)
 	mux.HandleFunc("POST /api/wifi", s.setWifi)
 	mux.HandleFunc("GET /api/wifi/saved", s.savedWifi)

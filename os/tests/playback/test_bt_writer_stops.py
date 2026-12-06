@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
 SELECTED = re.search(r"^bt_selected\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
 FUNCS = re.search(r"^follow_selection\(\) \{\n.*?^\}\n.*?^stop_aplay\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
-WAIT = re.search(r"^\t\tif read -r -t 10 _ <&8; then\n.*?^\t\tfi\n", BT, re.DOTALL | re.MULTILINE)
+WAIT = re.search(r"^\t\tif read -r -t 10 line <&8; then\n.*?^\t\tfi\n", BT, re.DOTALL | re.MULTILINE)
 
 
 def run(script: str, root: Path, *, writer: str = "exec sleep 30") -> str:
@@ -85,7 +85,7 @@ class WriterStops(unittest.TestCase):
     def test_a_wake_is_followed_before_the_burst_settles(self) -> None:
         """The poll loop follows the selection on the wake itself, not one second later."""
         self.assertIn("then\n\t\t\tfollow_selection\n", WAIT.group(0))
-        self.assertIn("do follow_selection; done", WAIT.group(0))
+        self.assertIn("do\n\t\t\t\tfollow_selection\n", WAIT.group(0))
 
 
 if __name__ == "__main__":

@@ -192,6 +192,61 @@ func (s *Server) bluetoothConnected(w http.ResponseWriter, r *http.Request) {
 	writeOK(w)
 }
 
+// bluetoothVolumeSetter is a Backend that takes a phone's AVRCP volume conditionally.
+type bluetoothVolumeSetter interface {
+	SetBluetoothVolume(ctx context.Context, expected, level int, noRaise bool) (int, bool, error)
+}
+
+// bluetoothVolume is bt.sh passing on a phone's volume (loopback only):
+// {"volume":N,"expected":M,"first":true}. It applies only while the speaker's level is
+// still the expected one, so a speaker key or the app wins over a stale phone event (409);
+// the speaker caps the raise, none at all on the first event of a connection. It answers
+// with the level set, which bt.sh sends back to the phone when it differs.
+func (s *Server) bluetoothVolume(w http.ResponseWriter, r *http.Request) {
+	if !s.loopbackOnly(w, r) {
+		return
+	}
+
+	var body struct {
+		Volume   *int `json:"volume"`
+		Expected *int `json:"expected"`
+		First    bool `json:"first"`
+	}
+
+	err := decodeJSON(w, r, volumeMaxBody, &body)
+	if err != nil || body.Volume == nil || body.Expected == nil || *body.Volume < 0 || *body.Volume > maxVolume {
+		s.badRequest(w, "volume 0..100 and expected required", err)
+
+		return
+	}
+
+	b, ok := s.backend.(bluetoothVolumeSetter)
+	if !ok {
+		apiError(w, http.StatusNotImplemented, "no Bluetooth volume")
+
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
+	defer cancel()
+
+	level, applied, err := b.SetBluetoothVolume(ctx, *body.Expected, *body.Volume, body.First)
+	if err != nil {
+		s.fail(w, "set volume failed", err)
+
+		return
+	}
+
+	if !applied {
+		apiError(w, http.StatusConflict, "the volume changed meanwhile")
+
+		return
+	}
+
+	s.hub.nudge()
+	writeJSON(w, http.StatusOK, map[string]int{"volume": level})
+}
+
 // pairBluetooth opens the Bluetooth pairing window (ADR 0055).
 func (s *Server) pairBluetooth(w http.ResponseWriter, r *http.Request) {
 	if s.btPair == nil {
