@@ -461,8 +461,8 @@ func (s *fakeSys) Signal(pid int, sig syscall.Signal) error {
 		s.signals = append(s.signals, fmt.Sprintf("%d %s", pid, sig))
 	}
 
-	_, supplicant := s.servers[pid]
-	if sig == syscall.SIGKILL || sig == syscall.SIGTERM && !(s.lingers && supplicant) {
+	_, holdsSocket := s.servers[pid]
+	if sig == syscall.SIGKILL || (sig == syscall.SIGTERM && (!s.lingers || !holdsSocket)) {
 		delete(s.alive, pid)
 
 		if srv, ok := s.servers[pid]; ok {
