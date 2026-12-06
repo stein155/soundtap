@@ -259,39 +259,34 @@ func TestRebootBarNeedsPersistentStorage(t *testing.T) {
 	}
 }
 
-// Key frames are never dropped: with the handler stuck they wait, in order, and go out once
-// there is room.
+// Key frames have a queue of their own: with the other queue full and the handler busy, a
+// press and its release still get through, in order.
 func TestReadKeepsKeyFramesInOrder(t *testing.T) {
 	t.Parallel()
 
 	sess := newTestSession(t, nil, func(string, []byte) {})
-	queue, keys := make(chan []byte), make(chan []byte, 1)
+	queue, keys := make(chan []byte), make(chan []byte, lpmKeyQueue)
 
 	sent := make([][]byte, 0, 3)
 
 	for i := range 3 {
 		key := lpmFrame(lpmProcessor, lpmKey, []byte{byte(i)})
 		sent = append(sent, key)
+
+		sess.read(context.Background(), lpmFrame(lpmProcessor, lpmStatus, nil), queue, keys) // dropped
 		sess.read(context.Background(), key, queue, keys)
 	}
 
-	got := make([][]byte, 0, 3)
-	got = append(got, <-keys)
-
-	sess.read(context.Background(), lpmFrame(lpmProcessor, lpmStatus, nil), queue, keys) // any frame flushes
-	got = append(got, <-keys)
-	sess.flushKeys(keys)
-	got = append(got, <-keys)
-
 	for i := range sent {
-		if !bytes.Equal(got[i], sent[i]) {
+		if got := <-keys; !bytes.Equal(got, sent[i]) {
 			t.Fatalf("key %d out of order or lost", i)
 		}
 	}
 }
 
-// stuck names a stopped reader, a hanging tty write and a radio loop that stopped turning,
-// and nothing for a link that works or one shutting down.
+// stuck names a hanging tty write, a silence loop that stopped turning and a reader that
+// stopped after the processor talked, and nothing for a link that works, one shutting down,
+// or a reader that failed before the processor said anything.
 func TestStuck(t *testing.T) {
 	t.Parallel()
 
@@ -299,7 +294,7 @@ func TestStuck(t *testing.T) {
 	defer cancel()
 
 	sess := newTestSession(t, nil, func(string, []byte) {})
-	sess.radioBeat.Store(sess.mono())
+	sess.silenceBeat.Store(sess.mono())
 
 	if why := sess.stuck(ctx); why != "" {
 		t.Fatalf("stuck = %q on a working link", why)
@@ -314,8 +309,8 @@ func TestStuck(t *testing.T) {
 
 	sess.writing.Store(0)
 
-	if why := sess.stuck(ctx); why != "radio loop stopped" {
-		t.Fatalf("stuck = %q, want the radio loop", why)
+	if why := sess.stuck(ctx); why != "silence loop stopped" {
+		t.Fatalf("stuck = %q, want the silence loop", why)
 	}
 
 	cancel()
@@ -325,6 +320,12 @@ func TestStuck(t *testing.T) {
 	}
 
 	sess.readerDone.Store(true)
+
+	if why := sess.stuck(ctx); why != "" {
+		t.Fatalf("stuck = %q for a tty that failed before the processor talked", why)
+	}
+
+	sess.lastFrame.Store(sess.mono())
 
 	if why := sess.stuck(ctx); why != "reader stopped" {
 		t.Fatalf("stuck = %q, want the reader", why)

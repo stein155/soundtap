@@ -72,11 +72,13 @@ Alternatives that lost:
   up (orange lamps) and ignores health messages until the bar is reset. Stock avoids that state
   with a small process that only answers, and reboots the module when it dies. soundtapd answers
   health and echo in the link's reader goroutine, before any other handling and behind nothing
-  playback holds; other frames wait in a queue that drops them when full, except key frames,
-  which are never dropped. The tty stays open through a graceful shutdown. The link counts up in
-  `/run/soundtap/lpm.alive` every 5 s only while it can still answer (its reader runs, no tty
-  write hangs over 10 s, its radio loop turns), and on the ST300 init.d kills a soundtapd whose
-  count stays the same for 20 s.
+  playback holds; other frames wait in a queue that drops them when full, key frames in one of
+  their own, 1024 deep, so a release is not lost behind a busy handler. The tty stays open
+  through a graceful shutdown. The link counts up in `/run/soundtap/lpm.alive` every 5 s only
+  while it can still answer: no tty write hangs over 10 s, its silence check turns (apart from
+  the radio status, whose Wi-Fi reads may be slow), and its reader runs, if the processor talked
+  in that run (a tty that fails from the start must not get every run killed). On the ST300
+  init.d kills a soundtapd whose count stays the same for 20 s.
 - When the processor has said nothing for two minutes anyway, soundtapd sends stock's reboot
   request (op `0x08`, `SendRebootRequest`). The processor takes it as a reboot of the whole bar,
   which power-cycles the module (a cold boot) and can switch the TV on over HDMI-CEC. So it is

@@ -34,8 +34,10 @@ const (
 	lpmPowerReport = 0xa4
 	// lpmAliveEvery is how often the link writes lpmAlivePath.
 	lpmAliveEvery = 5 * time.Second
-	// lpmQueue is how many frames wait for the handler before the reader drops them.
-	lpmQueue = 64
+	// lpmQueue is how many frames wait for the handler before the reader drops them, and
+	// lpmKeyQueue how many key frames (a press and its release are two).
+	lpmQueue    = 64
+	lpmKeyQueue = 1024
 	// rebootMarkMode is the reboot mark's file mode.
 	rebootMarkMode = 0o644
 )
