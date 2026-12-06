@@ -15,7 +15,8 @@ import (
 func TestMain(m *testing.M) {
 	// An ask left running past its test would race the next test's package state.
 	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
-	confirmListen = func(context.Context, string) error { return nil }
+	confirmListen = func(context.Context, string) (string, error) { return "test", nil }
+	commitListen = func(context.Context, string, string) error { return nil }
 	// Fake peers in these tests are httptest servers on loopback.
 	peerIPAllowed = func(ip net.IP) bool { return ip.IsLoopback() || privatePeerIP(ip) }
 	// Tests run on hosts without an adapter; most of them describe a speaker that has one.

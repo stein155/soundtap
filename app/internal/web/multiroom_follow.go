@@ -59,7 +59,10 @@ var listenInBackground = listenAsk
 // confirmListen is replaceable in tests; real follows require a leader response.
 //
 //nolint:gochecknoglobals // a variable so tests can replace peer requests
-var confirmListen = requestListen
+var confirmListen = reserveListen
+
+//nolint:gochecknoglobals // a variable so tests can replace peer requests
+var commitListen = func(ctx context.Context, host, token string) error { return sendListen(ctx, host, token, true) }
 
 func (s *Server) restartFollowing() {
 	if host := s.followedHost(); host != "" {
@@ -174,8 +177,14 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Bound the entire pending join so its leader reservation cannot expire while
+	// this request waits behind another group operation.
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
 	host, leaderID := strings.TrimSpace(body.Host), strings.TrimSpace(body.ID)
-	if code, msg := s.followRefusal(r.Context(), host, leaderID); code != 0 {
+	intent := s.group.BeginFollow()
+	if code, msg := s.followRefusal(ctx, host, leaderID); code != 0 {
 		apiError(w, code, msg)
 
 		return
@@ -185,9 +194,10 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		leaderID = ""
 	}
 
-	// Do not change the follow until the leader confirms it has recorded us.
+	// Reserve the leader role before changing the follow.
+	var reservation string
 	if host != "" {
-		err = confirmListen(r.Context(), host)
+		reservation, err = confirmListen(ctx, host)
 		if err != nil {
 			apiError(w, http.StatusBadGateway, "leader did not confirm listen")
 
@@ -195,18 +205,31 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	prevHost, err := s.group.Join(r.Context(), s.groupEnv(), host, leaderID)
+	prevHost, err := s.group.JoinChecked(ctx, s.groupEnv(), host, leaderID, intent, func() bool { return s.leads(ctx) })
 
 	var failed *multiroom.JoinError
 	switch {
-	case errors.Is(err, multiroom.ErrChained):
-		apiError(w, http.StatusConflict, multiroom.ErrChained.Error())
+	case errors.Is(err, multiroom.ErrChained), errors.Is(err, multiroom.ErrSuperseded), errors.Is(err, multiroom.ErrLeading):
+		apiError(w, http.StatusConflict, err.Error())
 
 		return
 	case errors.As(err, &failed):
 		s.fail(w, failed.Step.Error(), failed.Err)
 
 		return
+	case err != nil:
+		s.fail(w, "follow failed", err)
+
+		return
+	}
+
+	if host != "" {
+		err = commitListen(ctx, host, reservation)
+		if err != nil {
+			apiError(w, http.StatusBadGateway, "leader did not confirm the follow")
+
+			return
+		}
 	}
 
 	if host != "" && host != prevHost {

@@ -16,7 +16,7 @@ import (
 )
 
 // inviteTimeout bounds asking a peer to join this speaker's group.
-const inviteTimeout = 10 * time.Second
+const inviteTimeout = 20 * time.Second
 
 // inviteHostOK is followHostOK plus an optional port.
 var inviteHostOK = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.-]{0,253}(:\d{1,5})?$`)
