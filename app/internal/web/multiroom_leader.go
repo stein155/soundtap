@@ -257,7 +257,7 @@ func sendListen(ctx context.Context, host, token string, commit bool) error {
 // its own (leader reboot, restart) asks before it dials. It is as open as the rest of the
 // LAN API, so what it keeps out is passive listeners.
 //
-//nolint:gocognit,gocritic // the reservation and commit cases share the role lock
+//nolint:gocognit,gocritic,nestif // the reservation and commit cases share the role lock
 func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 	// Noted before the firewall rule: adding it can take a while, and a follower that has
 	// just joined must count from its ask, not from when the rule is in.
