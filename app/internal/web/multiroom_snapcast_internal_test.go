@@ -672,13 +672,13 @@ func TestFollowFailsWhenListenIsNotConfirmed(t *testing.T) { //nolint:parallelte
 	srv := new(Server)
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
-	w := httptest.NewRecorder()
+	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
 		strings.NewReader(`{"host":"10.0.1.126"}`))
-	srv.postMultiroomFollow(w, req)
+	srv.postMultiroomFollow(rec, req)
 
-	if w.Code != http.StatusBadGateway {
-		t.Fatalf("follow returned %d, want 502", w.Code)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("follow returned %d, want 502", rec.Code)
 	}
 
 	if host, _ := srv.Follow(); host != "" {
@@ -690,6 +690,7 @@ func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest
 	var status atomic.Int32
 
 	status.Store(http.StatusNoContent)
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(int(status.Load()))
 	}))
@@ -701,12 +702,14 @@ func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest
 	t.Cleanup(func() { downstreamPort = oldPort })
 
 	downstreamPort = server.URL[strings.LastIndex(server.URL, ":")+1:]
+
 	err := requestListen(t.Context(), "127.0.0.1")
 	if err != nil {
 		t.Fatalf("confirmed listen: %v", err)
 	}
 
 	status.Store(http.StatusServiceUnavailable)
+
 	err = requestListen(t.Context(), "127.0.0.1")
 	if err == nil {
 		t.Fatal("listen accepted an error response")
@@ -714,6 +717,7 @@ func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
+
 	err = requestListen(ctx, "127.0.0.1")
 	if err == nil {
 		t.Fatal("listen accepted a canceled request")
