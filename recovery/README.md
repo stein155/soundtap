@@ -21,7 +21,7 @@ recovery/soundtap-recovery rescue  DIR            # write a whole backup back, b
 recovery/soundtap-recovery restore DIR --partition P   # write chosen partitions of a backup back (erases NAND)
 ```
 
-detect, backup and verify write no NAND; install, rescue and restore write it, never the manufacturing data. They have been run on a Wireless Link only (2026-12-05: boot-chain install, install of a `.stu`, restore and rescue back to a SoundTap backup each ended with the speaker starting; a rescue to a stock Bose backup restored the NAND byte for byte, but a stock Bose boot was not observed); the other models are open, and a run needs several tries on a loaded host. The owner page is
+detect, backup and verify write no NAND; install, rescue and restore write it, never the manufacturing data. They have been run on a Wireless Link only (2026-12-05: boot-chain install, install of a `.stu`, restore and rescue back to a SoundTap backup each ended with the speaker starting; a rescue to a stock Bose backup restored the NAND byte for byte, but a stock Bose boot was not observed); the other models are open, and a run needs several tries on a loaded host. The preview boards (Series III, SA-5, Portable, SoundTouch 30, the adapters) are read: detect names them and reports their SYSBOOT value, which nobody has confirmed, and backup takes their NAND. Nothing is written to one unless rescue or restore is given `--preview-board`, and then only its own backup; install never writes one. The owner page is
 [Backing up over USB](../docs/owners/usb-backup.md), the design is in the
 [contributor note](../docs/contributors/recovery-tool.md). A bundle of RAM images comes from
 `scripts/build-bundle.sh`.

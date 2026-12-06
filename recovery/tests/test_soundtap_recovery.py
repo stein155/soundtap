@@ -46,6 +46,16 @@ BOARDS = {
     "st300": {"rt_b": "ginger", "rt_m": "sm2", "sysboot": 0x0040030B, "mfg_name": "ginger"},
     "st20": {"rt_b": "spotty", "rt_m": "scm", "sysboot": 0x00420312},
 }
+# The boards nobody owns, as the RAM U-Boot names them. Their straps are not known: the SCM ones are given a value no tested board has.
+PREVIEW = {
+    "spotty3": {"rt_b": "spotty3", "rt_m": "sm2", "sysboot": 0x0040030B, "mfg_name": "spotty"},
+    "mojo3": {"rt_b": "mojo3", "rt_m": "sm2", "sysboot": 0x0040030B, "mfg_name": "mojo"},
+    "burns": {"rt_b": "burns", "rt_m": "sm2", "sysboot": 0x0040030B, "mfg_name": "burns"},
+    "lisa2": {"rt_b": "lisa2", "rt_m": "sm2", "sysboot": 0x0040030B, "mfg_name": "lisa"},
+    "mojo": {"rt_b": "mojo", "rt_m": "scm", "sysboot": 0x00420312},
+    "taigan": {"rt_b": "taigan", "rt_m": "scm", "sysboot": 0x00400317},
+    "lisa": {"rt_b": "lisa", "rt_m": "scm", "sysboot": 0x00400317},
+}
 
 
 def make_bundle(folder: Path) -> bundle.Bundle:
@@ -78,7 +88,7 @@ class Fixture(unittest.TestCase):
 
     def board(self, model: str = "wla", **extra: object) -> dict:
         """Return a FAKE_BOARD for a model, with extra properties."""
-        return {**BOARDS[model], "mfg_piece": plan.detect_pieces()[0].name, **extra}
+        return {**(BOARDS | PREVIEW)[model], "mfg_piece": plan.detect_pieces()[0].name, **extra}
 
     def rig(self, lister: Callable | None = None) -> session.Rig:
         """Return a rig on the fake loader that sleeps for nothing."""
@@ -164,8 +174,9 @@ class Detect(Fixture):
     def test_unknown_boards_are_refused(self) -> None:
         """A board code this tool does not know, one on the wrong module, wrong straps or a contradicting name stop it."""
         cases = {
-            "unknown board": ({"rt_b": "spotty3", "rt_m": "sm2", "sysboot": 0x0040030B}, "unknown board 'spotty3'"),
-            "other scm board": ({"rt_b": "lisa", "rt_m": "scm", "sysboot": 0x00420312}, "unknown board 'lisa'"),
+            "unknown board": ({"rt_b": "bardeen", "rt_m": "sm2", "sysboot": 0x0040030B}, "unknown board 'bardeen'"),
+            "preview board on the wrong module": ({"rt_b": "lisa", "rt_m": "sm2", "sysboot": 0x0040030B}, "unknown board 'lisa' on module 'sm2'"),
+            "preview name contradicts": ({"rt_b": "spotty3", "mfg_name": "rhino"}, "manufacturing data names 'rhino'"),
             "wrong module": ({"rt_b": "binky", "rt_m": "scm", "sysboot": 0x0040030B}, "unknown board 'binky' on module 'scm'"),
             "st20 with sm2 straps": ({"rt_b": "spotty", "rt_m": "scm", "sysboot": 0x0040030B}, "SYSBOOT"),
             "sm2 with st20 straps": ({"rt_b": "binky", "rt_m": "sm2", "sysboot": 0x00420312}, "SYSBOOT"),
@@ -175,6 +186,22 @@ class Detect(Fixture):
             with self.subTest(name), self.assertRaises(bundle.RecoveryError) as caught:
                 self.run_with({**self.board("wla"), **change}, lambda: commands.detect(self.rig()))
             self.assertIn(text, str(caught.exception))
+
+    def test_each_preview_board_is_read_as_what_it_is(self) -> None:
+        """A preview board is named by its board code, marked preview, and its straps are reported, not judged."""
+        self.assertEqual(set(PREVIEW), set(plan.PREVIEW))
+        self.assertEqual(set(plan.PREVIEW) & set(plan.BOARDS), set())
+        for code, (model, module, _name, title) in plan.PREVIEW.items():
+            with self.subTest(board=code):
+                found = self.run_with(self.board(code), lambda: commands.detect(self.rig()))
+                self.assertEqual((found["model"], found["board"], found["module"], found["title"], found["preview"]), (model, code, module, title, True))
+                self.assertEqual(found["sysboot"], f"{PREVIEW[code]['sysboot']:#010x}")
+
+    def test_the_four_tested_boards_are_not_preview_and_keep_their_rows(self) -> None:
+        """The rows of the boards this tool writes are what they were, and none is marked preview."""
+        self.assertEqual(plan.BOARDS, {"rhino": ("st10", "sm2"), "binky": ("wla", "sm2"), "ginger": ("st300", "sm2"), "spotty": ("st20", "scm")})
+        for model in BOARDS:
+            self.assertFalse(self.run_with(self.board(model), lambda: commands.detect(self.rig()))["preview"])
 
     def test_a_silent_board_is_refused(self) -> None:
         """No identity in the console means no model: nothing is guessed."""
@@ -285,8 +312,17 @@ class Backup(Fixture):
     def test_an_unknown_board_is_refused_before_anything_is_kept(self) -> None:
         """The first session already refuses an unknown board."""
         with self.assertRaises(bundle.RecoveryError):
-            self.backup({**self.board(), "rt_b": "burns"})
+            self.backup({**self.board(), "rt_b": "bardeen"})
         self.assertEqual(list((self.dir / "backup/.partial").glob("mtd*")), [])
+
+    def test_a_preview_board_is_backed_up_under_its_own_name(self) -> None:
+        """The backup of a preview board names the board, and verify takes it."""
+        manifest = self.backup(self.board("burns"))
+        self.assertEqual((manifest["model"], manifest["board"], manifest["module"], manifest["title"]), ("st10", "burns", "sm2", "SoundTouch SA-5"))
+        self.assertEqual(commands.verify(self.dir / "backup"), [])
+        manifest = self.backup(self.board("taigan"), self.dir / "portable")
+        self.assertEqual((manifest["board"], manifest["sysboot"]), ("taigan", "0x00400317"))
+        self.assertEqual(commands.verify(self.dir / "portable"), [])
 
     def test_an_existing_folder_is_not_reused(self) -> None:
         """A folder that is not an unfinished backup, or a finished one, is refused untouched."""
@@ -478,6 +514,30 @@ class Write(Fixture):
             with self.subTest(mode=mode), self.assertRaises(bundle.RecoveryError) as caught:
                 self.go(self.board("wla", blob=mode), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
             self.assertIn(text, str(caught.exception))
+
+    def test_a_preview_board_is_written_only_when_asked_and_only_from_its_own_backup(self) -> None:
+        """A restore refuses a preview board without --preview-board, install always; with it, its own backup goes back."""
+        own = self.dir / "own"
+        self.run_with(self.board("burns"), lambda: commands.backup(self.rig(), own))
+        images = self.dir / "images"
+        write_images(images, make_mlo(1), make_uboot())
+        self.calls.unlink()
+        for call in (lambda: write.restore(self.rig(), own, ["Kernel-Ping"]), lambda: write.install(self.rig(), images=images)):
+            with self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(self.board("burns"), call)
+            self.assertIn("a preview board", str(caught.exception))
+            self.assertIn("Nothing was written", str(caught.exception))
+        self.assertEqual(self.writes(), [])
+        self.assertEqual(self.words, ["write"])  # never asked
+        with self.assertRaises(bundle.RecoveryError) as caught:  # the Wireless Link's backup, on purpose or not
+            self.go(self.board("burns"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"], preview_board=True))
+        self.assertIn("not writing one over the other", str(caught.exception))
+        self.assertEqual(self.writes(), [])
+        done = self.go(self.board("burns"), lambda: write.restore(self.rig(), own, ["Kernel-Ping"], preview_board=True))
+        self.assertEqual((done["model"], done["partitions"]), ("st10", ["NAND.Kernel-Ping"]))
+        self.assertEqual(len(self.writes()), done["sessions"])
+        self.assertIn(b"itest.s x${rt_b} == xburns;", (self.saved / "blob0").read_bytes())
+        self.assertTrue(any("preview board" in line for line in self.said))
 
     def test_install_writes_the_release_boot_chain(self) -> None:
         """The boot chain of the images is planned, the board read, the word asked, and every session served as its own blob."""

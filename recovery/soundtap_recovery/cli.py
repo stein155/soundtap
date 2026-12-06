@@ -45,10 +45,12 @@ def parser() -> argparse.ArgumentParser:
     resc = sub.add_parser("rescue", parents=[common], help="write a whole backup back, boot chain included, to the speaker it came from (erases and writes NAND)")
     resc.add_argument("folder", type=Path, help="a backup folder made by `soundtap-recovery backup`")
     resc.add_argument("--other-board", action="store_true", help="(expert) write another unit's backup of the same model; this speaker keeps its manufacturing data and settings")
+    resc.add_argument("--preview-board", action="store_true", help="(expert) write to a preview board, which this tool has never written and whose SYSBOOT straps are not confirmed")
     rest = sub.add_parser("restore", parents=[common], help="write partitions of a backup back to the speaker it came from (erases and writes NAND)")
     rest.add_argument("folder", type=Path, help="a backup folder made by `soundtap-recovery backup`")
     rest.add_argument("--partition", action="append", required=True, metavar="NAME", help="a partition to write back (mtdN or a label such as NAND.Kernel-Ping); repeatable")
     rest.add_argument("--other-board", action="store_true", help="write partitions of a backup of another unit of this model (never its manufacturing data)")
+    rest.add_argument("--preview-board", action="store_true", help="(expert) write to a preview board, which this tool has never written and whose SYSBOOT straps are not confirmed")
     check = sub.add_parser("verify", help="check a backup folder against its manifest")
     check.add_argument("folder", type=Path)
     check.add_argument("--json", action="store_true", help="print the answer as JSON")
@@ -105,9 +107,10 @@ def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
             print(json.dumps(found, indent=2))
         else:
             print(f"model: {found['model']} ({found['title']})\nboard: {found['board']} on {found['module']}, SYSBOOT {found['sysboot']}\n"
-                  f"bad blocks: {', '.join(found['bad_blocks']) or 'none'}")
+                  f"bad blocks: {', '.join(found['bad_blocks']) or 'none'}"
+                  + ("\npreview board: nobody has run SoundTap or this tool's writes on one. It can be backed up; its SYSBOOT value above is worth reporting" if found["preview"] else ""))
     elif args.command == "restore":
-        done = write.restore(rig(args, lister, sleep, ask), args.folder, args.partition, other_board=args.other_board)
+        done = write.restore(rig(args, lister, sleep, ask), args.folder, args.partition, other_board=args.other_board, preview_board=args.preview_board)
         print(f"wrote {', '.join(done['partitions'])} in {done['sessions']} session(s); the board said it was done and reset itself. "
               f"Back it up again to compare: soundtap-recovery backup NEWFOLDER")
     elif args.command == "install":
@@ -116,7 +119,7 @@ def run(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
                 if "kind" in done else "the release's boot chain")
         print(f"wrote {what} in {done['sessions']} session(s); the board said each was done. {DONE}")
     elif args.command == "rescue":
-        done = write.rescue(rig(args, lister, sleep, ask), args.folder, other_board=args.other_board)
+        done = write.rescue(rig(args, lister, sleep, ask), args.folder, other_board=args.other_board, preview_board=args.preview_board)
         print(f"wrote the backup back ({len(done['partitions'])} partitions) in {done['sessions']} session(s); the board said each was done. {DONE}")
     elif args.command == "backup":
         commands.private_umask()

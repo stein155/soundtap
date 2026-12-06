@@ -43,6 +43,30 @@ BOARDS = {
     "ginger": ("st300", "sm2"),
     "spotty": ("st20", "scm"),
 }
+# The boards nobody here owns (os/models.json "preview"), as the RAM U-Boot's board code names
+# them: the tested model whose boot chain each takes, its module, the name its manufacturing
+# data carries, and what it is. They are read and backed up like any board. Their SYSBOOT
+# straps are not known, so a strap is reported and never held against them, and nothing is
+# written to one unless the person says so (write.py).
+PREVIEW = {
+    "spotty3": ("st10", "sm2", "spotty", "SoundTouch 20 Series III"),
+    "mojo3": ("st10", "sm2", "mojo", "SoundTouch 30 Series III"),
+    "burns": ("st10", "sm2", "burns", "SoundTouch SA-5"),
+    "lisa2": ("st10", "sm2", "lisa", "SoundTouch adapter"),
+    "mojo": ("st20", "scm", "mojo", "SoundTouch 30"),
+    "taigan": ("st20", "scm", "taigan", "SoundTouch Portable"),
+    "lisa": ("st20", "scm", "lisa", "SoundTouch adapter"),
+}
+
+
+def row(rt_b: str | None) -> tuple[str, str] | None:
+    """Return the model and module of a board code, tested or preview, or None for a board this tool does not know."""
+    return BOARDS.get(rt_b) or (PREVIEW[rt_b][:2] if rt_b in PREVIEW else None)
+
+
+def mfg_name(rt_b: str) -> str:
+    """Return the product name the manufacturing data of a board carries: its board code, but for the Series III and the SM2 adapter."""
+    return PREVIEW[rt_b][2] if rt_b in PREVIEW else rt_b
 
 
 @dataclass(frozen=True)

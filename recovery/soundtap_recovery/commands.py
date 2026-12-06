@@ -51,14 +51,14 @@ def identify(board: plan.Board, mfg_raw: bytes | None = None) -> str:
     if board.rt_b is None or board.rt_m is None or board.sysboot is None:
         msg = "the board did not say what it is (rt_b, rt_m or SYSBOOT missing from its console): not touching it"
         raise RecoveryError(msg)
-    known = plan.BOARDS.get(board.rt_b)
+    known = plan.row(board.rt_b)
     if known is None or known[1] != board.rt_m:
         msg = (f"unknown board '{board.rt_b}' on module '{board.rt_m}': this tool knows "
-               f"{', '.join(f'{b} ({m[0]})' for b, m in plan.BOARDS.items())}")
+               f"{', '.join(f'{b} ({m[0]})' for b, m in plan.BOARDS.items())} and, to read only, {', '.join(plan.PREVIEW)}")
         raise RecoveryError(msg)
     model, module = known
     strap = board.sysboot & plan.SYSBOOT_MASK
-    if strap != (plan.SYSBOOT_SCM if module == "scm" else plan.SYSBOOT_SM2):
+    if board.rt_b not in plan.PREVIEW and strap != (plan.SYSBOOT_SCM if module == "scm" else plan.SYSBOOT_SM2):
         msg = f"the {model} identity does not fit its SYSBOOT straps ({board.sysboot:#010x}): not touching it"
         raise RecoveryError(msg)
     if not board.geometry_ok:
@@ -73,9 +73,14 @@ def check_mfg(rt_b: str, module: str, mfg_raw: bytes | None) -> None:
     if mfg_raw is None or module != "sm2":
         return
     name = mfg_raw[plan.MFG_NAME_AT:plan.MFG_NAME_AT + 32].split(b"\0", 1)[0].decode("ascii", "replace")
-    if name != rt_b:
+    if name != plan.mfg_name(rt_b):
         msg = f"its manufacturing data names '{name}' but the board code says '{rt_b}': not touching it"
         raise RecoveryError(msg)
+
+
+def title(rt_b: str, model: str) -> str:
+    """Return what a board is called: a preview board by its own name, a tested one by its model's."""
+    return plan.PREVIEW[rt_b][3] if rt_b in plan.PREVIEW else session.ENTRY[model].title
 
 
 def harvest(text: str, group: list[plan.Piece], work: Path) -> tuple[list[plan.Piece], list[str]]:
@@ -131,7 +136,7 @@ def detect_with_identity(rig: session.Rig, work: Path | None = None) -> tuple[di
         good, _ = harvest(text, [mfg], folder)
         raw = (folder / mfg.name).read_bytes() if good else None
         model = identify(board, raw)
-        found = {"model": model, "title": session.ENTRY[model].title, "board": board.rt_b, "module": board.rt_m,
+        found = {"model": model, "title": title(board.rt_b, model), "board": board.rt_b, "module": board.rt_m, "preview": board.rt_b in plan.PREVIEW,
                  "sysboot": f"{board.sysboot:#010x}" if board.sysboot is not None else None,
                  "bad_blocks": [f"{b:#x}" for b in board.bad_blocks], "manufacturing_data_checked": raw is not None}
         return found, raw
@@ -199,7 +204,7 @@ def backup(rig: session.Rig, out: Path) -> dict:
         else:
             raise fail(log, f"session {number}: {'; '.join(bad)} (the pieces that did arrive are kept: run the same command again)")
     ident = state["identity"]
-    check_mfg(ident["board"], plan.BOARDS[ident["board"]][1], (partial / plan.detect_pieces()[0].name).read_bytes())
+    check_mfg(ident["board"], plan.row(ident["board"])[1], (partial / plan.detect_pieces()[0].name).read_bytes())
     return finish(out, partial, state)
 
 
@@ -221,8 +226,8 @@ def finish(out: Path, partial: Path, state: dict) -> dict:
     model = state["model"]
     ident = state["identity"]
     manifest = {"format": FORMAT, "tool": "soundtap-recovery", "version": __version__,
-                "created": datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": model, "title": session.ENTRY[model].title,
-                "board": ident["board"], "module": plan.BOARDS[ident["board"]][1], "sysboot": f"{ident['sysboot']:#010x}",
+                "created": datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "model": model, "title": title(ident["board"], model),
+                "board": ident["board"], "module": plan.row(ident["board"])[1], "sysboot": f"{ident['sysboot']:#010x}",
                 "nand": dict(plan.GEOMETRY), "bad_blocks": [f"{b:#x}" for b in ident["bad_blocks"]],
                 "format_note": "mtdN-<Label>.oob: every 2048-byte page followed by its 64 OOB bytes, as rom-usb-restore.py reads them",
                 "partitions": entries}
@@ -252,7 +257,7 @@ def verify(out: Path) -> list[str]:
     problems = []
     if manifest.get("format") != FORMAT or manifest.get("tool") != "soundtap-recovery":
         problems.append("the manifest is not a soundtap-recovery manifest this version reads")
-    known = plan.BOARDS.get(manifest.get("board"))
+    known = plan.row(manifest.get("board"))
     if known is None or known[0] != manifest.get("model"):
         problems.append(f"the manifest's board {manifest.get('board')!r} and model {manifest.get('model')!r} do not go together")
     listed = manifest.get("partitions", [])

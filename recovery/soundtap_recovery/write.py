@@ -80,7 +80,7 @@ BOSE_ENV = (
 SLOT = {"soundtap": "Pong", "bose": "Ping"}
 
 
-def writable_board(rig: session.Rig) -> tuple[dict, bytes | None]:
+def writable_board(rig: session.Rig, *, preview_board: bool = False) -> tuple[dict, bytes | None]:
     """Read what the board is, and return it with its manufacturing pages; nothing is erased here.
 
     Every model this tool reads is written. This follows the owner's ruling: a ROM-USB recovery
@@ -88,8 +88,20 @@ def writable_board(rig: session.Rig) -> tuple[dict, bytes | None]:
     proof per model. The ST20 differs only in how it enters ROM USB (its R/B# pad), and its
     RAM SPL path has not run on hardware (scripts/rom-usb-restore.py MODELS["st20"]), which the
     person is told before the plan.
+
+    A preview board (plan.PREVIEW) is not one of those: nobody has written one, and whether its
+    straps let it come back into ROM USB after a failed write is not known. It is refused unless
+    preview_board says the person asked for it, which only rescue and restore pass on: its own
+    backup is the one thing this tool can say belongs on it.
     """
     found, identity = commands.detect_with_identity(rig)
+    if found["preview"] and not preview_board:
+        msg = (f"the speaker is a {found['title']} (board code {found['board']}), a preview board: this tool has never written one, and its "
+               f"SYSBOOT straps ({found['sysboot']}) are not confirmed to bring it back into ROM USB after a failed write. Nothing was written. "
+               "detect and backup read it; rescue and restore write its own backup back with --preview-board; install does not write a preview board")
+        raise RecoveryError(msg)
+    if found["preview"]:
+        rig.say(PREVIEW_WARNING.format(title=found["title"], sysboot=found["sysboot"]))
     if found["model"] == "st20":
         rig.say(ST20_WARNING)
     return found, identity
@@ -98,6 +110,10 @@ def writable_board(rig: session.Rig) -> tuple[dict, bytes | None]:
 ST20_WARNING = ("Warning: on the SoundTouch 20 this tool's RAM SPL path over ROM USB has not run on hardware yet "
                 "(it lacks the product SPL's timer2 clock select and microbsel drive). Have this speaker's own "
                 "backup in hand, and hold its R/B# pad for every session.")
+
+
+PREVIEW_WARNING = ("Warning: the {title} is a preview board. This tool has never written one, and its SYSBOOT straps ({sysboot}) "
+                   "are not confirmed to bring it back into ROM USB if a write fails half way.")
 
 
 BOSE_WARNING = ("Warning: this tool has written Bose's own firmware to a speaker and read it back, but a speaker has "
@@ -253,7 +269,7 @@ def backup_sessions(backup: Path, labels: list[str], manifest: dict) -> list:
     return numbered(R.split(units), "the board's own backup")
 
 
-def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bool = False) -> dict:
+def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bool = False, preview_board: bool = False) -> dict:
     """Write partitions of a soundtap-recovery backup back to the speaker it came from.
 
     A backup of another unit is refused unless other_board says otherwise, and even then its
@@ -266,7 +282,7 @@ def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bo
     manifest = json.loads((backup / commands.MANIFEST).read_text())
     labels = list(dict.fromkeys(refused(lambda n=n: R.partition_by_name(n)) for n in names))
     sessions = backup_sessions(backup, labels, manifest)
-    found, identity = writable_board(rig)
+    found, identity = writable_board(rig, preview_board=preview_board)
     if (found["board"], found["model"]) != (manifest["board"], manifest["model"]):
         msg = f"the speaker is a {found['board']} and the backup is of a {manifest['board']}: not writing one over the other"
         raise RecoveryError(msg)
@@ -285,14 +301,14 @@ def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bo
     return {"model": found["model"], "sessions": len(sessions), "partitions": labels}
 
 
-def rescue(rig: session.Rig, backup: Path, *, other_board: bool = False) -> dict:
+def rescue(rig: session.Rig, backup: Path, *, other_board: bool = False, preview_board: bool = False) -> dict:
     """Write a backup back whole, the boot chain included: the way back to the speaker's own NAND.
 
     NAND.Manufacturing-Data is never written. With other_board (another unit's backup) the
     speaker's own settings in NAND.Persistent-Storage are kept too.
     """
     skip = {MFG, *(UNIT_OWN if other_board else ())}
-    return restore(rig, backup, [label for label, _, _ in R.PARTITIONS if label not in skip], other_board=other_board)
+    return restore(rig, backup, [label for label, _, _ in R.PARTITIONS if label not in skip], other_board=other_board, preview_board=preview_board)
 
 
 def signature(path: Path, data: bytes) -> str:
