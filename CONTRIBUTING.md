@@ -387,7 +387,9 @@ read-only hardware evidence for that model exists.
 - Never send a line for the processor's console (op `0x09`), and never send LPM op `0x08` (a
   reboot of the whole bar, module included) except in one case, by the owner's decision:
   `rebootBar` after two minutes of processor silence, at most once an hour and never again
-  while the last one brought no answer (the `lpm-reboot` mark on `/mnt/nv`). Op `0xa4` goes out
+  while the last one brought no answer (the `lpm-reboot` mark on `/mnt/nv`, which then blocks
+  every later reboot until the owner powers the bar off and on), and never on a volatile
+  `/mnt/nv`. Op `0xa4` goes out
   only through the alpha image's loopback bench endpoint, for a test the owner approved. The
   processor's firmware is never written.
 - ADAPTiQ and tone-control frames are never sent to a bar without its owner's explicit permission

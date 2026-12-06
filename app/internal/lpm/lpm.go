@@ -281,18 +281,26 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 		quiet:       atomic.Int64{},
 		wakeHold:    atomic.Int64{},
 		radioResend: atomic.Bool{},
+		base:        time.Now(),
 		lastFrame:   atomic.Int64{},
-		started:     time.Now().UnixNano(),
+		radioBeat:   atomic.Int64{},
+		writing:     atomic.Int64{},
 		readerDone:  atomic.Bool{},
 		seen:        nil,
 		silent:      false,
 		rebootTried: false,
 		dropping:    false,
+		keyBacklog:  nil,
 	}
 	sess.send = func(what string, frame []byte) {
 		log.Debug("lpm send", "what", what, "frame", hex.EncodeToString(frame))
 
+		sess.writing.Store(sess.mono())
+
 		_, err := tty.Write(frame)
+
+		sess.writing.Store(0)
+
 		if err != nil {
 			log.Error("lpm "+what, "err", err)
 		}
@@ -300,12 +308,13 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 	sess.start(ctx)
 
 	queue := make(chan []byte, lpmQueue)
+	keyQueue := make(chan []byte, lpmQueue)
 
-	safego.Go("lpmAlive", func() { keepAlive(lpmAlivePath, log) })
+	safego.Go("lpmAlive", func() { keepAlive(lpmAlivePath, log, func() string { return sess.stuck(ctx) }) })
 	safego.Go("lpmRadio", func() { sess.radioLoop(ctx) })
-	safego.Go("lpmHandler", func() { sess.handle(ctx, queue) })
+	safego.Go("lpmHandler", func() { sess.handle(ctx, queue, keyQueue) })
 	safego.Go("lpmReader", func() {
-		err := lpmFrames(tty, func(frame []byte) { sess.read(ctx, frame, queue) })
+		err := lpmFrames(tty, func(frame []byte) { sess.read(ctx, frame, queue, keyQueue) })
 
 		sess.readerDone.Store(true)
 
@@ -338,9 +347,15 @@ type session struct {
 	quiet         atomic.Int64
 	wakeHold      atomic.Int64 // until when volumeInfo takes over no unmuted level (lpmWakeHold)
 	radioResend   atomic.Bool
-	// lastFrame is when the processor last said anything; started when this run began.
+	// base is when this run began, with its monotonic reading: the times below are mono()
+	// values against it (0 for never), so a step of the wall clock (restore_clock, then
+	// NTP) cannot make a talking processor look silent. lastFrame is when the processor
+	// last said anything, radioBeat radioLoop's last turn, writing the start of the write
+	// to the tty in progress.
+	base      time.Time
 	lastFrame atomic.Int64
-	started   int64
+	radioBeat atomic.Int64
+	writing   atomic.Int64
 	// readerDone is set once the reader stopped: the silence is then the module's own.
 	readerDone atomic.Bool
 	// seen holds the ops whose first frame was logged; the handler's alone.
@@ -349,8 +364,20 @@ type session struct {
 	// this run tried rebootBar; radioLoop's alone.
 	silent      bool
 	rebootTried bool
-	// dropping is whether the reader is dropping frames for a busy handler; the reader's alone.
-	dropping bool
+	// dropping is whether the reader is dropping frames for a busy handler, and keyBacklog
+	// the key frames waiting for room in the key queue; the reader's alone.
+	dropping   bool
+	keyBacklog [][]byte
+}
+
+// mono is now as a time against s.base; never 0.
+func (s *session) mono() int64 {
+	return int64(time.Since(s.base)) + 1
+}
+
+// since is how long ago t, a mono() value, was; 0 counts as s.base.
+func (s *session) since(t int64) time.Duration {
+	return time.Since(s.base) - time.Duration(max(t, 1)-1)
 }
 
 // start sets the session up before the reader runs: the volume hand-over, the saved
@@ -481,6 +508,7 @@ func (s *session) radioLoop(ctx context.Context) {
 	}
 
 	for {
+		s.radioBeat.Store(s.mono())
 		s.checkSilence()
 
 		if frame, news := radio.tick(time.Now(), s.radioResend.Swap(false)); news {
@@ -505,14 +533,14 @@ func (s *session) checkSilence() {
 	// asks for nothing; stock sends one at start, and a processor that rebooted
 	// later never got another. So while it is quiet, tell it again.
 	last := s.lastFrame.Load()
-	quiet := time.Since(time.Unix(0, max(last, s.started)))
+	quiet := s.since(last)
 
 	if last == 0 || quiet > lpmSilence {
 		s.send("health", lpmHealthAnswer(lpmProcessor, "SoundTap "+s.l.version))
 	}
 
 	if last != 0 && quiet > lpmSilence && !s.silent {
-		s.log.Warn("lpm processor silent", "since", time.Unix(0, last).UTC().Format(time.RFC3339))
+		s.log.Warn("lpm processor silent", "since", time.Now().Add(-quiet).UTC().Format(time.RFC3339))
 	}
 
 	s.silent = quiet > lpmSilence
@@ -525,9 +553,11 @@ func (s *session) checkSilence() {
 
 // read is the reader's own part of a frame: it answers the processor's health and echo
 // asks at once, behind nothing playback holds, and queues the frame for handle. A full
-// queue drops it: the processor must never wait for the module's other work.
-func (s *session) read(ctx context.Context, frame []byte, queue chan<- []byte) {
-	s.lastFrame.Store(time.Now().UnixNano())
+// queue drops it, as the processor must never wait for the module's other work; key
+// frames are never dropped, as a lost release would leave a key held: they wait in order
+// in keyBacklog for room in their own queue.
+func (s *session) read(ctx context.Context, frame []byte, queue, keys chan<- []byte) {
+	s.lastFrame.Store(s.mono())
 
 	switch frame[1] {
 	case lpmEcho:
@@ -538,6 +568,16 @@ func (s *session) read(ctx context.Context, frame []byte, queue chan<- []byte) {
 	}
 
 	if ctx.Err() != nil {
+		return
+	}
+
+	if frame[1] == lpmKey {
+		s.keyBacklog = append(s.keyBacklog, frame)
+	}
+
+	s.flushKeys(keys)
+
+	if frame[1] == lpmKey {
 		return
 	}
 
@@ -553,15 +593,48 @@ func (s *session) read(ctx context.Context, frame []byte, queue chan<- []byte) {
 	}
 }
 
+// flushKeys moves the waiting key frames to keys, in order, as far as there is room.
+func (s *session) flushKeys(keys chan<- []byte) {
+	for len(s.keyBacklog) > 0 {
+		select {
+		case keys <- s.keyBacklog[0]:
+			s.keyBacklog = s.keyBacklog[1:]
+		default:
+			return
+		}
+	}
+}
+
 // handle takes the queued frames until ctx ends.
-func (s *session) handle(ctx context.Context, queue <-chan []byte) {
+func (s *session) handle(ctx context.Context, queue, keys <-chan []byte) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case frame := <-queue:
 			s.frame(ctx, frame)
+		case frame := <-keys:
+			s.frame(ctx, frame)
 		}
+	}
+}
+
+// lpmStuckWrite is how long one write to the tty may take before the link counts as hung.
+const lpmStuckWrite = 10 * time.Second
+
+// stuck says why the link can no longer answer the processor, or "" while it can: its
+// reader stopped, a write to the tty hangs, or radioLoop stopped turning before ctx ended.
+// keepAlive stops the heartbeat then, and init.d restarts soundtapd.
+func (s *session) stuck(ctx context.Context) string {
+	switch writing := s.writing.Load(); {
+	case s.readerDone.Load():
+		return "reader stopped"
+	case writing != 0 && s.since(writing) > lpmStuckWrite:
+		return "tty write hangs"
+	case ctx.Err() == nil && s.since(s.radioBeat.Load()) > 3*lpmRadioTick:
+		return "radio loop stopped"
+	default:
+		return ""
 	}
 }
 

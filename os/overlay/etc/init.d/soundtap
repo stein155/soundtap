@@ -572,8 +572,8 @@ fi
 # again at 2 s.
 # On the ST300 the soundbar processor gives the module up for good after ~60 s without
 # health answers (orange lamps until the bar is reset), far within the liveness check
-# below. soundtapd's link to it counts up in ${LPM_ALIVE} every 5 s for as long as the
-# process runs; once it has, a count that stays the same for 20 s (four looks 5 s apart)
+# below. soundtapd's link to it counts up in ${LPM_ALIVE} every 5 s while it can still
+# answer (its reader runs, no tty write hangs, its radio loop turns); once it has, a count that stays the same for 20 s (four looks 5 s apart)
 # means a hung soundtapd, and it is killed so the loop starts it again in time. A
 # soundtapd that never writes the file (another model, or an older app) is not watched.
 LPM_ALIVE=${RUN_DIR}/lpm.alive

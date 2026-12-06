@@ -9,23 +9,39 @@ import (
 	"encoding/binary"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 )
 
-// silentFor makes sess's processor silent for silence in a run that began then: it talked at
-// the start, or never (last 0).
+// silentFor makes sess's processor silent for silence in a run that began then: it talked
+// at the start (last nonzero), or never (last 0).
 func silentFor(sess *session, silence time.Duration, last int64) {
-	since := time.Now().Add(-silence).UnixNano()
-	sess.started = since
+	sess.base = time.Now().Add(-silence)
 
 	if last != 0 {
-		last = since
+		last = 1
 	}
 
 	sess.lastFrame.Store(last)
+}
+
+// persistentLink is a link whose /mnt/nv counts as persistent.
+func persistentLink(t *testing.T) *Link {
+	t.Helper()
+
+	link := New(t.TempDir(), "test")
+	link.persistentPath = filepath.Join(t.TempDir(), "persistent-storage")
+
+	err := os.WriteFile(link.persistentPath, nil, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return link
 }
 
 // A processor silent past lpmGiveUp gets one bar reboot (op 0x08, no payload) per run, and
@@ -35,8 +51,7 @@ func TestCheckSilenceRebootsTheBarOncePerRun(t *testing.T) {
 
 	for _, last := range []int64{1, 0} {
 		talked := last != 0
-		home := t.TempDir()
-		link := New(home, "test")
+		link := persistentLink(t)
 
 		var reboots int
 
@@ -130,7 +145,7 @@ func TestRebootMarkAllows(t *testing.T) {
 func TestRebootBarAcrossBoots(t *testing.T) {
 	t.Parallel()
 
-	link := New(t.TempDir(), "test")
+	link := persistentLink(t)
 	log := slog.New(slog.DiscardHandler)
 
 	var reboots int
@@ -164,7 +179,7 @@ func TestReadAnswersWhileTheHandlerIsStuck(t *testing.T) {
 	var sent []byte
 
 	sess := newTestSession(t, nil, func(_ string, frame []byte) { sent = append(sent, frame[1]) })
-	queue := make(chan []byte) // nobody receives: a stuck handler
+	queue, keys := make(chan []byte), make(chan []byte) // nobody receives: a stuck handler
 
 	ping := lpmFrame(lpmProcessor, lpmEcho, nil)
 	ping[0] = lpmProcessor<<lpmAddrBits | lpmModule
@@ -175,8 +190,8 @@ func TestReadAnswersWhileTheHandlerIsStuck(t *testing.T) {
 
 	go func() {
 		for range 3 {
-			sess.read(context.Background(), ping, queue)
-			sess.read(context.Background(), ask, queue)
+			sess.read(context.Background(), ping, queue, keys)
+			sess.read(context.Background(), ask, queue, keys)
 		}
 
 		close(done)
@@ -227,5 +242,91 @@ func TestBenchRearm(t *testing.T) {
 
 	if binary.BigEndian.Uint32(frames[0][lpmPayloadAt:])>>16 != 1 || frames[0][0] != 0x62 {
 		t.Fatalf("0xa4 head % x", frames[0][:8])
+	}
+}
+
+// On a volatile /mnt/nv (no persistent-storage mark from init.d) the bar is never rebooted:
+// the mark would not outlive the reboot.
+func TestRebootBarNeedsPersistentStorage(t *testing.T) {
+	t.Parallel()
+
+	link := New(t.TempDir(), "test")
+	link.persistentPath = filepath.Join(t.TempDir(), "absent")
+
+	sent := false
+	if link.rebootBar(slog.New(slog.DiscardHandler), lpmGiveUp, true, func(string, []byte) { sent = true }) || sent {
+		t.Fatal("rebooted the bar on a volatile /mnt/nv")
+	}
+}
+
+// Key frames are never dropped: with the handler stuck they wait, in order, and go out once
+// there is room.
+func TestReadKeepsKeyFramesInOrder(t *testing.T) {
+	t.Parallel()
+
+	sess := newTestSession(t, nil, func(string, []byte) {})
+	queue, keys := make(chan []byte), make(chan []byte, 1)
+
+	sent := make([][]byte, 0, 3)
+
+	for i := range 3 {
+		key := lpmFrame(lpmProcessor, lpmKey, []byte{byte(i)})
+		sent = append(sent, key)
+		sess.read(context.Background(), key, queue, keys)
+	}
+
+	got := make([][]byte, 0, 3)
+	got = append(got, <-keys)
+
+	sess.read(context.Background(), lpmFrame(lpmProcessor, lpmStatus, nil), queue, keys) // any frame flushes
+	got = append(got, <-keys)
+	sess.flushKeys(keys)
+	got = append(got, <-keys)
+
+	for i := range sent {
+		if !bytes.Equal(got[i], sent[i]) {
+			t.Fatalf("key %d out of order or lost", i)
+		}
+	}
+}
+
+// stuck names a stopped reader, a hanging tty write and a radio loop that stopped turning,
+// and nothing for a link that works or one shutting down.
+func TestStuck(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	sess := newTestSession(t, nil, func(string, []byte) {})
+	sess.radioBeat.Store(sess.mono())
+
+	if why := sess.stuck(ctx); why != "" {
+		t.Fatalf("stuck = %q on a working link", why)
+	}
+
+	sess.writing.Store(1)
+	sess.base = sess.base.Add(-time.Minute)
+
+	if why := sess.stuck(ctx); why != "tty write hangs" {
+		t.Fatalf("stuck = %q, want a hanging write", why)
+	}
+
+	sess.writing.Store(0)
+
+	if why := sess.stuck(ctx); why != "radio loop stopped" {
+		t.Fatalf("stuck = %q, want the radio loop", why)
+	}
+
+	cancel()
+
+	if why := sess.stuck(ctx); why != "" {
+		t.Fatalf("stuck = %q while shutting down", why)
+	}
+
+	sess.readerDone.Store(true)
+
+	if why := sess.stuck(ctx); why != "reader stopped" {
+		t.Fatalf("stuck = %q, want the reader", why)
 	}
 }

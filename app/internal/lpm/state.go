@@ -27,6 +27,8 @@ type Link struct {
 	choiceDir  string // each choice's last value
 	rebootPath string // the last bar reboot soundtapd sent (rebootMark)
 	version    string // the app version the module reports to the processor
+	// persistentPath is init.d's mark that /mnt/nv is the flash, not the tmpfs fallback.
+	persistentPath string
 
 	// The processor's latest speaker list and tone, nil until it has sent them. send,
 	// once the link is open, writes a frame to it; the settings page asks for a fresh list
@@ -79,7 +81,8 @@ func New(home, version string) *Link {
 		CECModes:   nil,
 		HDMIInputs: nil,
 
-		lipSyncSaved: 0,
+		lipSyncSaved:   0,
+		persistentPath: "/run/soundtap/persistent-storage",
 	}
 	link.AudioModes = &Choice{
 		link: link, what: "audio mode", op: lpmAudioMode, wide: true, file: "bar-audio-mode",

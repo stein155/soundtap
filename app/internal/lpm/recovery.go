@@ -41,8 +41,9 @@ const (
 )
 
 // lpmAlivePath is the heartbeat init.d/soundtap watches on the ST300: a counter the link
-// writes every lpmAliveEvery for as long as the process runs. A soundtapd that stops
-// writing it is killed and started again well within the processor's ~60 s.
+// writes every lpmAliveEvery while it can still answer the processor (session.stuck). A
+// soundtapd that stops counting is killed and started again well within the processor's
+// ~60 s.
 //
 //nolint:gochecknoglobals // a test seam: tests write it in a temp dir
 var lpmAlivePath = "/run/soundtap/lpm.alive"
@@ -59,7 +60,9 @@ type rebootMark struct {
 // allows says whether another lpmReboot may go out at now: never while the last one has
 // not brought the processor back (another reboot is another cold boot, and maybe the TV
 // switching on over HDMI-CEC, each boot), and not within lpmRebootEvery of it. A clock
-// behind the mark reads as within it.
+// behind the mark reads as within it. An unanswered mark blocks every later reboot until
+// the processor answers again, which in practice takes the owner powering the bar off and
+// on (or removing /mnt/nv/soundtap/lpm-reboot by hand).
 func (m rebootMark) allows(now time.Time) bool {
 	if m.Sent.IsZero() {
 		return true
@@ -85,6 +88,15 @@ func (l *Link) loadRebootMark() (rebootMark, error) {
 // whether it sent it.
 func (l *Link) rebootBar(log *slog.Logger, silent time.Duration, talked bool, send func(string, []byte)) bool {
 	now := time.Now()
+
+	// On a volatile /mnt/nv the mark would not outlive the reboot it records, and a
+	// processor that stays silent would get one every boot.
+	_, err := os.Stat(l.persistentPath)
+	if err != nil {
+		log.Error("lpm processor gave up on the module; not rebooting the bar: /mnt/nv is not persistent")
+
+		return false
+	}
 
 	mark, err := l.loadRebootMark()
 	if err != nil {
@@ -156,13 +168,26 @@ func (l *Link) BenchRearm(log *slog.Logger) error {
 	return nil
 }
 
-// keepAlive writes a growing counter to path every lpmAliveEvery until the process ends.
-func keepAlive(path string, log *slog.Logger) {
-	for n := 1; ; n++ {
-		err := os.WriteFile(path, []byte(strconv.Itoa(n)+"\n"), rebootMarkMode)
-		if err != nil && n == 1 {
-			log.Warn("lpm heartbeat", "err", err)
+// keepAlive counts up in path every lpmAliveEvery for as long as stuck says nothing,
+// until the process ends: a run whose link can no longer answer stops counting, and
+// init.d kills it.
+func keepAlive(path string, log *slog.Logger, stuck func() string) {
+	count, stopped := 0, ""
+
+	for {
+		why := stuck()
+		if why == "" {
+			count++
+
+			err := os.WriteFile(path, []byte(strconv.Itoa(count)+"\n"), rebootMarkMode)
+			if err != nil && count == 1 {
+				log.Warn("lpm heartbeat", "err", err)
+			}
+		} else if why != stopped {
+			log.Error("lpm heartbeat stopped", "why", why)
 		}
+
+		stopped = why
 
 		time.Sleep(lpmAliveEvery)
 	}
