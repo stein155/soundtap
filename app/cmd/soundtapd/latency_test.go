@@ -4,11 +4,15 @@
 package main
 
 import (
+	"log/slog"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/multiroom"
 )
 
 func TestAlsaDelayReadsTheRing(t *testing.T) {
@@ -189,6 +193,331 @@ func TestLeaderTrimIsWhatTheBlocksMiss(t *testing.T) {
 
 	if leader != follower {
 		t.Fatalf("leader sounds at +%v, follower at +%v", leader, follower)
+	}
+}
+
+// The filter keeps a window's noise out of what the leader sets: alternating windows 15 ms
+// apart, as an ST10 follower measured, move the smoothed latency by less than a
+// multiroom.LatencyStep, while a real jump is taken at once.
+func TestChainFilterSmoothsNoiseAndTakesJumps(t *testing.T) {
+	t.Parallel()
+
+	milli := time.Millisecond
+
+	var filter chainFilter
+
+	base := chainSample{sink: 300 * milli, upstream: 60 * milli, backlog: 0}
+	first := followerLatency(filter.take(base))
+
+	for window := range 40 {
+		noisy := base
+		if window%2 == 0 {
+			noisy.upstream += 15 * milli
+		}
+
+		if got := followerLatency(filter.take(noisy)); (got - first).Abs() >= 10*milli {
+			t.Fatalf("window %d moved the latency %v from %v", window, got, first)
+		}
+	}
+
+	jumped := base
+	jumped.upstream += 60 * milli
+
+	if got := filter.take(jumped); got != jumped {
+		t.Fatalf("a 60 ms jump was smoothed to %+v", got)
+	}
+
+	held := base
+	held.upstream += 15 * milli
+
+	filter.held = true
+	if got := filter.take(held); got != held {
+		t.Fatalf("a held follower acts on its raw window, got %+v", got)
+	}
+
+	filter.held = false
+	if got := filter.take(base); got != base {
+		t.Fatalf("after the hold the first window is taken as is, got %+v", got)
+	}
+}
+
+// meterPair is a leader and one follower as runChainMeter runs them, with the latency the
+// leader's SyncLatencies set on the follower.
+type meterPair struct {
+	leader, follower       chainState
+	blocks                 atomic.Int64
+	leaderOut, followerOut chainReport
+	tapOn                  atomic.Bool
+	delay                  *leaderDelay
+	applied                int // ms, what the follower's snapclient was set to
+	changes                int
+}
+
+func newMeterPair(leaderWindow chainSample) *meterPair {
+	pair := new(meterPair)
+	pair.delay = newLeaderDelay(&pair.tapOn, &pair.blocks)
+	pair.delay.on()
+	_, gen := pair.delay.state()
+	pair.leader.observe(chainSignals{held: false, tap: true, tapGen: gen, session: 1})
+	pair.follower.observe(chainSignals{held: false, tap: false, tapGen: 0, session: 1})
+	pair.blocks.Store(leaderDelayBlocks(leaderWindow))
+
+	return pair
+}
+
+// window publishes one window on each speaker, lets the leader correct the follower as
+// SyncLatencies does, and returns how far apart the two then sound.
+func (p *meterPair) window(leaderWindow, followerWindow, leaderTrue, followerTrue chainSample) time.Duration {
+	quiet := slog.New(slog.DiscardHandler)
+	p.leader.publish(leaderWindow,
+		chainOut{unhold: func() {}, delay: p.delay, downstream: &p.leaderOut, log: quiet})
+	p.follower.publish(followerWindow,
+		chainOut{unhold: func() {}, delay: new(leaderDelay), downstream: &p.followerOut, log: quiet})
+
+	latency := multiroom.FollowerLatency(int(p.followerOut.Read()/time.Millisecond), p.leaderOut.Trim())
+	if diff := latency - p.applied; diff <= -multiroom.LatencyStep || diff >= multiroom.LatencyStep {
+		p.applied = latency
+		p.changes++
+	}
+
+	needed := followerLatency(followerTrue) + leaderTrim(leaderTrue, p.blocks.Load())
+
+	return needed - time.Duration(p.applied)*time.Millisecond
+}
+
+// chainStep is a change of the chain TestChainMeterKeepsLeaderAndFollowerClose runs.
+type chainStep struct {
+	name              string
+	follower, backlog time.Duration // sustained change of the follower's chain, the leader's tap
+	ramp              bool          // reached over 20 windows instead of at once
+	still             bool          // no window noise
+	apart             int           // windows more than 20 ms apart allowed in a row
+}
+
+// chainSeeds is how many runs of window noise TestChainMeterKeepsLeaderAndFollowerClose
+// tries per change.
+const chainSeeds = 1000
+
+// The bound chainJump and chainDrift document, over chainSeeds runs of window noise of up
+// to ±6 ms on each speaker: leader and follower are more than the sync test's 20 ms apart
+// (docs/hardware/hardware-test.md) for at most the window that saw a change of 20 ms or
+// more in either speaker's part and one more; for at most 8 windows (40 s) when smaller
+// changes come on both at once or as a slow ramp. The latency changes at most 10 times in
+// 120 windows (10 min) in every run, which a ramp of 80 ms in all needs 8 of.
+func TestChainMeterKeepsLeaderAndFollowerClose(t *testing.T) {
+	t.Parallel()
+
+	milli := time.Millisecond
+	steps := []chainStep{
+		{"follower +38 ms", 38 * milli, 0, false, false, 1},
+		{"follower +19 ms", 19 * milli, 0, false, false, 1},
+		{"leader -25 ms", 0, -25 * milli, false, false, 1},
+		{"follower +60 ms", 60 * milli, 0, false, false, 1},
+		{"both +19 ms", 19 * milli, 19 * milli, false, false, 1},
+		{"both +11 ms, no noise", 11 * milli, 11 * milli, false, true, 1},
+		{"both +11 ms", 11 * milli, 11 * milli, false, false, 8},
+		{"both +15 ms", 15 * milli, 15 * milli, false, false, 8},
+		{"opposite 18 ms", 18 * milli, -18 * milli, false, false, 8},
+		{"both ramp 40 ms", 40 * milli, 40 * milli, true, false, 8},
+		{"no change", 0, 0, false, false, 0},
+	}
+
+	for _, step := range steps {
+		worst, worstSeed, changes := 0, uint64(0), 0
+
+		for seed := range uint64(chainSeeds) {
+			apart, run := runChainPair(seed, step)
+			if apart > worst {
+				worst, worstSeed = apart, seed
+			}
+
+			changes = max(changes, run)
+		}
+
+		t.Logf("%s: %d windows apart (seed %d), %d changes", step.name, worst, worstSeed, changes)
+
+		if worst > step.apart {
+			t.Errorf("%s: more than 20 ms apart for %d windows after a publish (seed %d), allowed %d",
+				step.name, worst, worstSeed, step.apart)
+		}
+
+		if changes > 10 {
+			t.Errorf("%s: the follower's latency changed %d times in 120 windows", step.name, changes)
+		}
+	}
+}
+
+// runChainPair runs a leader and a follower for 120 windows with noise from seed, the change
+// coming at window 60. It returns the most windows in a row the two were more than 20 ms
+// apart after a publish and how often the follower's latency changed.
+func runChainPair(seed uint64, step chainStep) (int, int) {
+	milli := time.Millisecond
+	noise := rand.New(rand.NewPCG(seed, 2))
+	jitter := func() time.Duration {
+		if step.still {
+			return 0
+		}
+
+		return time.Duration(noise.IntN(13)-6) * milli
+	}
+
+	leaderBase := chainSample{sink: 310 * milli, upstream: 0, backlog: 15 * milli}
+	followerBase := chainSample{sink: 300 * milli, upstream: 60 * milli, backlog: 0}
+	pair := newMeterPair(leaderBase)
+	apart, worst := 0, 0
+
+	for window := range 120 {
+		leaderTrue, followerTrue := leaderBase, followerBase
+
+		if window >= 60 {
+			reached, over := int64(1), int64(1)
+			if step.ramp {
+				reached, over = int64(min(window-59, 20)), 20
+			}
+
+			followerTrue.upstream += time.Duration(int64(step.follower) * reached / over)
+			leaderTrue.backlog += time.Duration(int64(step.backlog) * reached / over)
+		}
+
+		leaderSeen, followerSeen := leaderTrue, followerTrue
+		leaderSeen.backlog += jitter()
+		followerSeen.upstream += jitter()
+
+		offset := pair.window(leaderSeen, followerSeen, leaderTrue, followerTrue)
+		if window < 10 {
+			continue // the first windows only seed the latency
+		}
+
+		if offset.Abs() > 20*milli {
+			apart++
+			worst = max(worst, apart)
+		} else {
+			apart = 0
+		}
+	}
+
+	return worst, pair.changes
+}
+
+// What runChainMeter publishes is the smoothed chain, not the raw window, and a hold, a
+// new follow session (a handover to another leader, a leave and rejoin) or a leader's tap
+// opening or closing starts the mean over from the next window.
+func TestChainMeterPublishesTheSmoothedChainPerSession(t *testing.T) {
+	t.Parallel()
+
+	milli := time.Millisecond
+	quiet := slog.New(slog.DiscardHandler)
+
+	var (
+		state  chainState
+		report chainReport
+		tapOn  atomic.Bool
+		blocks atomic.Int64
+	)
+
+	out := chainOut{unhold: func() {}, delay: newLeaderDelay(&tapOn, &blocks), downstream: &report, log: quiet}
+	base := chainSample{sink: 300 * milli, upstream: 60 * milli, backlog: 0}
+	noisy := base
+	noisy.upstream += 15 * milli
+
+	state.observe(chainSignals{held: false, tap: false, tapGen: 0, session: 1})
+	state.publish(base, out)
+
+	first := report.Read()
+
+	state.publish(noisy, out)
+
+	if got := report.Read(); got == followerLatency(noisy) || (got-first).Abs() >= 5*milli {
+		t.Fatalf("published %v for a 15 ms noisy window after %v: not smoothed", got, first)
+	}
+
+	// Another chain, 15 ms off: neither a jump nor a drift, yet it is taken at once. Each
+	// row changes one signal only.
+	other := base
+	other.upstream += 15 * milli
+
+	for _, change := range []struct {
+		name     string
+		from, to chainSignals
+	}{
+		{"handover to another leader", chainSignals{false, false, 0, 1}, chainSignals{false, false, 0, 2}},
+		{"leave and rejoin", chainSignals{false, false, 0, 2}, chainSignals{false, false, 0, 4}},
+		{"hold", chainSignals{false, false, 0, 4}, chainSignals{true, false, 0, 4}},
+		{"tap opens", chainSignals{false, false, 0, 4}, chainSignals{false, true, 1, 4}},
+		{"tap closes", chainSignals{false, true, 1, 4}, chainSignals{false, false, 2, 4}},
+		{"last member leaves, next joins", chainSignals{false, true, 1, 4}, chainSignals{false, true, 3, 4}},
+	} {
+		state.observe(change.from)
+		tapOn.Store(change.from.tap)
+		state.publish(base, out)
+		state.publish(base, out)
+
+		if !state.observe(change.to) {
+			t.Fatalf("%s: the samples so far were kept", change.name)
+		}
+
+		tapOn.Store(change.to.tap)
+		state.publish(other, out)
+
+		if got := report.Read(); got != followerLatency(other) {
+			t.Fatalf("%s: published %v, want the new chain's %v", change.name, got, followerLatency(other))
+		}
+	}
+
+	if state.observe(chainSignals{held: false, tap: true, tapGen: 3, session: 4}) {
+		t.Fatal("an unchanged session dropped its samples")
+	}
+}
+
+// A leader's tap that closes after the window's last look keeps the delay closing it took
+// away: the pump plays every block through it, with nobody left to wait for.
+func TestChainMeterLeavesAClosedTapWithoutDelay(t *testing.T) {
+	t.Parallel()
+
+	var (
+		state  chainState
+		report chainReport
+		tapOn  atomic.Bool
+		blocks atomic.Int64
+	)
+
+	delay := newLeaderDelay(&tapOn, &blocks)
+	out := chainOut{unhold: func() {}, delay: delay, downstream: &report, log: slog.New(slog.DiscardHandler)}
+	window := chainSample{sink: 310 * time.Millisecond, upstream: 0, backlog: 15 * time.Millisecond}
+
+	delay.on()
+
+	tap, gen := delay.state()
+	state.observe(chainSignals{held: false, tap: tap, tapGen: gen, session: 1})
+	state.publish(window, out)
+
+	if blocks.Load() == 0 || report.Trim() == 0 {
+		t.Fatalf("a leading speaker has no delay (%d blocks) or trim (%v)", blocks.Load(), report.Trim())
+	}
+
+	delay.off() // after the window's last look: the meter still sees the tap on
+	state.publish(window, out)
+
+	if blocks.Load() != 0 || report.Trim() != 0 {
+		t.Fatalf("a closed tap got back %d blocks of delay, trim %v", blocks.Load(), report.Trim())
+	}
+
+	// The last member leaves and a new one joins between two looks: the tap is on at both,
+	// but the window belongs to the last group and must not move the next one's first guess.
+	delay.on()
+
+	guess := blocks.Load()
+
+	state.publish(window, out)
+
+	if blocks.Load() != guess || report.Trim() != 0 {
+		t.Fatalf("the last group's window moved the next one's delay from %d to %d blocks, trim %v",
+			guess, blocks.Load(), report.Trim())
+	}
+
+	tap, gen = delay.state()
+	if !state.observe(chainSignals{held: false, tap: tap, tapGen: gen, session: 1}) {
+		t.Fatal("a tap closed and opened again between two looks counts as the same tap")
 	}
 }
 

@@ -129,6 +129,8 @@ func setupArbiter(
 
 	var downstream chainReport // from the source bus to the DAC
 
+	delay := newLeaderDelay(&tapOn, &delayBlocks)
+
 	arb := audio.NewArbiter(mix, func(old string) {
 		// Preempt the previous source so two daemons never write the bus at once.
 		// Log-only until it is confirmed on hardware which signal each daemon
@@ -165,7 +167,7 @@ func setupArbiter(
 	speaker.OnStandby(announcements.Stop)
 
 	pipes := chainPipes{bus: bus, tap: os.Getenv("AUDIO_TAP"), tapBytesPerSecond: sinkBytesPerSecond}
-	go runChainMeter(ctx, mix, pipes, &tapOn, &delayBlocks, &downstream, log)
+	go runChainMeter(ctx, mix, pipes, delay, &downstream, log)
 	go runTVShare(ctx, speaker, os.Getenv("AUDIO_TAP"), &tapOn, log)
 
 	flags := ownershipFlags{shuttingDown: &shuttingDown, ampDemand: &ampDemand, notificationReady: &notificationReady}
@@ -182,10 +184,16 @@ func setupArbiter(
 			shuttingDown.Store(true)
 			fadeOutAndPowerDown(speaker, arb, &delayBlocks, log)
 		},
-		SetMultiroom: multiroomDelaySwitch(&tapOn, &delayBlocks),
-		SetChannel:   mix.SetChannel,
-		Downstream:   downstream.Read,
-		LeaderTrim:   downstream.Trim,
+		SetMultiroom: func(enabled bool) {
+			if enabled {
+				delay.on()
+			} else {
+				delay.off()
+			}
+		},
+		SetChannel: mix.SetChannel,
+		Downstream: downstream.Read,
+		LeaderTrim: downstream.Trim,
 	}
 }
 
@@ -212,23 +220,75 @@ func newArbiterMixer(speaker *speakerstate.Speaker) (*audio.Mixer, int) {
 	return mix, audio.BytesPerSecond / audio.SampleRate * outputRate
 }
 
-// multiroomDelaySwitch turns the snapserver tap and the leader's delay on and off.
-func multiroomDelaySwitch(tapOn *atomic.Bool, delayBlocks *atomic.Int64) func(bool) {
-	return func(enabled bool) {
-		// Called on every WatchMultiroom tick: only a change resets the delay, or the
-		// chain meter's correction would be undone every 3 s.
-		if tapOn.Swap(enabled) == enabled {
-			return
-		}
+// leaderDelay is the snapserver tap and the leader's delay, which switch together. The
+// chain meter moves the delay only under the same lock and only while the tap is on: a
+// tap that closed after the meter's last look must not get back the hundreds of ms of
+// delay that closing it took away, as the pump plays every block through it. Nor may a
+// window of the last group move the delay of the next one: the last member leaving and a
+// new one joining between two looks closes and opens the tap again, and gen tells the
+// meter it is another tap.
+type leaderDelay struct {
+	mu     sync.Mutex
+	tapOn  *atomic.Bool
+	blocks *atomic.Int64
+	gen    uint64 // counts the tap's edges, under mu
+}
 
-		if enabled {
-			// A first guess (740 ms + the ST10's ~260 ms ring = snapcastBuffer) until
-			// runChainMeter has measured this speaker's chain.
-			delayBlocks.Store(int64((snapcastBuffer - ringFirstGuess) / blockDuration))
-		} else {
-			delayBlocks.Store(0)
-		}
+// newLeaderDelay switches tapOn and blocks together.
+func newLeaderDelay(tapOn *atomic.Bool, blocks *atomic.Int64) *leaderDelay {
+	d := new(leaderDelay)
+	d.tapOn, d.blocks = tapOn, blocks
+
+	return d
+}
+
+// on opens the snapserver tap with a first guess at the leader's delay. Called on every
+// WatchMultiroom tick: only a change sets the delay, or the chain meter's correction would
+// be undone every 3 s.
+func (d *leaderDelay) on() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if !d.tapOn.Swap(true) {
+		d.gen++
+		// A first guess (740 ms + the ST10's ~260 ms ring = snapcastBuffer) until
+		// runChainMeter has measured this speaker's chain.
+		d.blocks.Store(int64((snapcastBuffer - ringFirstGuess) / blockDuration))
 	}
+}
+
+// off closes the snapserver tap and drops the leader's delay.
+func (d *leaderDelay) off() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.tapOn.Swap(false) {
+		d.gen++
+		d.blocks.Store(0)
+	}
+}
+
+// state is whether the tap is on, and which opening or closing of it this is.
+func (d *leaderDelay) state() (bool, uint64) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return d.tapOn.Load(), d.gen
+}
+
+// whileOn runs move with the delay while the tap is on and still the opening gen, and
+// reports whether it ran.
+func (d *leaderDelay) whileOn(gen uint64, move func(blocks *atomic.Int64)) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if !d.tapOn.Load() || d.gen != gen {
+		return false
+	}
+
+	move(d.blocks)
+
+	return true
 }
 
 // moveVolumeToCodec moves the volume from the PCM into the codec, once the codec takes the

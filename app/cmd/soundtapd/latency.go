@@ -263,7 +263,7 @@ type chainPipes struct {
 // leader held a fixed 340 ms and followers counted their chain as zero; on the WLA, ST10
 // and ST20 that left them 50 to 400 ms apart (2026-10-09).
 func runChainMeter(ctx context.Context, mix *audio.Mixer, pipes chainPipes,
-	tapOn *atomic.Bool, delayBlocks *atomic.Int64, downstream *chainReport, log *slog.Logger,
+	delay *leaderDelay, downstream *chainReport, log *slog.Logger,
 ) {
 	busMeter := openPipeMeter(pipes.bus, audio.BytesPerSecond)
 	tapMeter := openPipeMeter(pipes.tap, pipes.tapBytesPerSecond)
@@ -284,10 +284,8 @@ func runChainMeter(ctx context.Context, mix *audio.Mixer, pipes chainPipes,
 
 	var (
 		samples []chainSample
-		hold    followerHold
+		state   chainState
 	)
-
-	held := false
 
 	for {
 		select {
@@ -296,18 +294,21 @@ func runChainMeter(ctx context.Context, mix *audio.Mixer, pipes chainPipes,
 		case <-timer.C:
 		}
 
-		if nowHeld := mix.Held(); nowHeld != held {
-			held, hold, samples = nowHeld, followerHold{windows: 0, settled: false}, samples[:0]
-			clock.reset(time.Now(), pace[held].every)
+		// A window must not mix two pacings, two sessions or a tap edge.
+		tap, tapGen := delay.state()
+		if state.observe(chainSignals{held: mix.Held(), tap: tap, tapGen: tapGen, session: chainSession.Load()}) {
+			samples = samples[:0]
+
+			clock.reset(time.Now(), pace[state.held].every)
 		}
 
 		timer.Reset(clock.next(time.Now()))
 		// The leader polls every 3 s; once it has read a settled chain there is nothing
 		// left to wait for.
-		if held && hold.settled && downstream.applied(time.Now()) {
+		if state.held && state.hold.settled && downstream.applied(time.Now()) {
 			mix.Unhold()
 			log.Info("multiroom follower in sync",
-				"downstream", time.Duration(downstream.value.Load()), "windows", hold.windows)
+				"downstream", time.Duration(downstream.value.Load()), "windows", state.hold.windows)
 		}
 
 		samples = append(samples, chainSample{
@@ -315,32 +316,207 @@ func runChainMeter(ctx context.Context, mix *audio.Mixer, pipes chainPipes,
 			upstream: busMeter.delay() + time.Duration(mix.Queued())*blockDuration,
 			backlog:  tapMeter.delay(),
 		})
-		if len(samples) < pace[held].window {
+		if len(samples) < pace[state.held].window {
 			continue
 		}
 
-		mean := meanSample(samples)
+		window := meanSample(samples)
 		samples = samples[:0]
-		latency := followerLatency(mean)
-		prev := downstream.publish(latency)
-		// A chain that never settles is still played after followerHoldMax: late sound
-		// beats none.
-		if !held || mean.sink == 0 {
-			hold = followerHold{windows: 0, settled: false}
-		} else if hold.window(latency, prev) {
-			mix.Unhold()
-			log.Info("multiroom follower not settled, playing anyway", "downstream", latency)
-		}
 
-		switch {
-		case !tapOn.Load():
-			downstream.trim.Store(0) // a stale residual must not shift the next group
-		case mean.sink != 0:
-			adjustLeaderDelay(mean, delayBlocks, log)
-			downstream.trim.Store(int64(leaderTrim(mean, delayBlocks.Load())))
-		default: // a leader with its sink closed keeps the residual it had
+		state.publish(window, chainOut{unhold: mix.Unhold, delay: delay, downstream: downstream, log: log})
+	}
+}
+
+// chainSession counts snapclient restarts: a join, a leave, a direct handover from one
+// leader to another. Each starts a new follow session whose chain owes nothing to the
+// last one, so runChainMeter forgets its smoothed history.
+//
+//nolint:gochecknoglobals // process-wide: restartSnapclient bumps it, runChainMeter reads it
+var chainSession atomic.Uint64
+
+// chainSignals are what runChainMeter checks before each sample: the follower's hold, the
+// leader's tap and which opening or closing of it this is, and the follow session.
+type chainSignals struct {
+	held, tap       bool
+	tapGen, session uint64
+}
+
+// chainState is what runChainMeter carries from one window to the next.
+type chainState struct {
+	chainSignals
+
+	hold   followerHold
+	steady chainFilter
+}
+
+// chainOut is where a window's result goes.
+type chainOut struct {
+	unhold     func()
+	delay      *leaderDelay
+	downstream *chainReport
+	log        *slog.Logger
+}
+
+// observe takes the signals before a sample. A change of any of them forgets the smoothed
+// chain: a hold has its own raw windows, and a new session or a tap that just opened or
+// closed is another chain. It reports whether the samples so far must be dropped.
+func (st *chainState) observe(now chainSignals) bool {
+	if now == st.chainSignals {
+		return false
+	}
+
+	if now.held != st.held || now.session != st.session {
+		st.hold = followerHold{windows: 0, settled: false}
+	}
+
+	var fresh chainFilter
+
+	fresh.held = now.held
+	st.chainSignals, st.steady = now, fresh
+
+	return true
+}
+
+// publish acts on one window: it publishes the downstream a leader reads, decides a held
+// follower's hold and, while this speaker leads, moves its delay and trim.
+func (st *chainState) publish(window chainSample, out chainOut) {
+	mean := st.steady.take(window)
+
+	latency := followerLatency(mean)
+	prev := out.downstream.publish(latency)
+	// A chain that never settles is still played after followerHoldMax: late sound
+	// beats none.
+	if !st.held || mean.sink == 0 {
+		st.hold = followerHold{windows: 0, settled: false}
+	} else if st.hold.window(latency, prev) {
+		out.unhold()
+		out.log.Info("multiroom follower not settled, playing anyway", "downstream", latency)
+	}
+
+	switch {
+	case !st.tap:
+		out.downstream.trim.Store(0) // a stale residual must not shift the next group
+	case mean.sink != 0:
+		moved := out.delay.whileOn(st.tapGen, func(blocks *atomic.Int64) {
+			adjustLeaderDelay(mean, blocks, out.log)
+			out.downstream.trim.Store(int64(leaderTrim(mean, blocks.Load())))
+		})
+		if !moved { // the tap closed, or closed and opened again, after this window's last look
+			out.downstream.trim.Store(0)
+		}
+	default: // a leader with its sink closed keeps the residual it had
+	}
+}
+
+// chainSmoothing is how many windows chainFilter averages over, as an exponential mean. A
+// window's mean still wandered by 6 ms (sd) on an ST10 following an ST20, and the leader's
+// residual by about as much; the sum crossed multiroom.LatencyStep every 12 s or so, and
+// every crossing was a new latency and a hard resync on the follower: 51 in ten minutes
+// of TuneIn (2026-12-06). Over 8 windows (40 s) the noise is a third of that.
+const chainSmoothing = 8
+
+// A change of the chain is real, not noise, when one window is chainJump off the mean,
+// or two windows in a row are chainDrift off the mean from before the first of them, on
+// the same side (the first one's update must not move the mark the second is held to).
+// The filter then starts again from them instead of walking there over 40 s.
+//
+// What that holds to, with window noise of up to ±6 ms on each speaker
+// (TestChainMeterKeepsLeaderAndFollowerClose, 1000 runs of noise per change): leader and
+// follower are more than the sync test's 20 ms apart (docs/hardware/hardware-test.md) for
+// at most one window after a change of 20 ms or more in either speaker's part, the
+// follower's chain or the leader's residual. Smaller changes on both at once, or a slow
+// ramp, can hide in the noise from both tests, and the mean walks there instead: up to 8
+// windows (40 s) more than 20 ms apart. Without noise two changes of 10 ms or more are
+// taken in the second window. A filter that caught those sooner also took the noise for a
+// change: at 6 ms sd it moved the latency several times a minute, each a hard resync.
+const (
+	chainJump  = 20 * time.Millisecond
+	chainDrift = 10 * time.Millisecond
+)
+
+// chainFilter smooths the windows of a speaker that plays steadily: a follower once it is
+// heard, and a leader. A held follower uses its raw windows, which the hold compares.
+type chainFilter struct {
+	mean, last chainSample // the smoothed chain and the window before
+	base       chainSample // the mean before last was taken in
+	ok, lastOK bool
+	held       bool // the follower is held: its raw windows count
+}
+
+// chainParts are the two numbers a window feeds into a follower's latency: its own
+// chain, and the part of a leader's residual the window measures.
+func chainParts(s chainSample) [2]time.Duration {
+	return [2]time.Duration{followerLatency(s), s.backlog - s.sink}
+}
+
+// take returns the chain to act on for window: the window itself while the follower is
+// held or the sink is closed, which also starts the mean over, and the smoothed chain
+// otherwise.
+func (f *chainFilter) take(window chainSample) chainSample {
+	if f.held || window.sink == 0 {
+		f.ok, f.lastOK = false, false
+
+		return window
+	}
+
+	return f.next(window)
+}
+
+// next takes a window and returns the smoothed chain.
+func (f *chainFilter) next(window chainSample) chainSample {
+	jumped, drifted := f.jumped(window), f.drifted(window)
+	before := f.mean
+
+	if !f.ok {
+		before = window
+	}
+
+	switch {
+	case !f.ok || jumped:
+		f.mean = window
+	case drifted:
+		f.mean = meanSample([]chainSample{f.last, window})
+	default:
+		toward := func(m, x time.Duration) time.Duration { return m + (x-m)/chainSmoothing }
+		f.mean = chainSample{
+			sink: toward(f.mean.sink, window.sink), upstream: toward(f.mean.upstream, window.upstream),
+			backlog: toward(f.mean.backlog, window.backlog),
 		}
 	}
+
+	f.ok, f.last, f.lastOK, f.base = true, window, true, before
+
+	return f.mean
+}
+
+// jumped reports whether window is chainJump or more off the mean in either part.
+func (f *chainFilter) jumped(window chainSample) bool {
+	now, mean := chainParts(window), chainParts(f.mean)
+	for i := range now {
+		if (now[i] - mean[i]).Abs() >= chainJump {
+			return true
+		}
+	}
+
+	return false
+}
+
+// drifted reports whether window and the one before it are both chainDrift or more off,
+// on the same side in either part, the mean from before the one before was taken in.
+func (f *chainFilter) drifted(window chainSample) bool {
+	if !f.ok || !f.lastOK {
+		return false
+	}
+
+	now, before, mean := chainParts(window), chainParts(f.last), chainParts(f.base)
+	for i := range now {
+		a, b := now[i]-mean[i], before[i]-mean[i]
+		if (a >= chainDrift && b >= chainDrift) || (a <= -chainDrift && b <= -chainDrift) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // sampleClock times runChainMeter's looks: one per interval, at a random point in it.

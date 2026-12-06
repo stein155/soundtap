@@ -15,6 +15,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 - SoundTouch 300: the soundbar no longer gives the speaker module up (lamps blinking orange, the remote and the TV volume no longer reaching SoundTap) when SoundTap is busy: the soundbar's health checks are answered at once, apart from everything else, and also while SoundTap restarts. A SoundTap that hangs is restarted within about half a minute, before the soundbar's one-minute limit.
 - SoundTouch 300: a soundbar that gave the module up anyway comes back without being unplugged: after two minutes of silence SoundTap restarts the whole bar once, which also restarts the module and may switch the TV on. It does so at most once an hour, and not again while the last restart did not bring the soundbar back: then the soundbar waits for its owner to unplug it and plug it back in.
 - Support bundles: the speaker's own device id is redacted also when it is all digits, which a hardware MAC under an all-digit vendor prefix can be.
+- Multiroom: a follower no longer skips or repeats a few ms of audio every few seconds. The measured delay of each speaker wanders by a few ms, and every 10 ms it moved set a new latency on the follower, which then resynced: about five times a minute, now about once every ten minutes. A real change of 20 ms or more is followed within about 5 seconds; smaller changes on both speakers at once, or a slow drift, can leave them slightly more than 20 ms apart for up to about 40 seconds.
 
 ## [app-v0.1.0-alpha.18] - 2026-12-06
 
