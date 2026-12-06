@@ -1,0 +1,287 @@
+{
+ "comment": "Bose's own SoundTouch 27.0.6 update packages: the module chain and sizes read from each package's headers, the SHA-256 of the whole file. Fetched 2026-12-06. The packages themselves are not in this repository.",
+ "source": "https://downloads.bose.com/ced/soundtouch/downloads_stockholm/",
+ "packages": [
+  {
+   "name": "sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.sm2.stu",
+   "size": 99445800,
+   "sha256": "ecd3f316ad53292b9841c94e2f81cfa15ef81dc12ad79376514ea1d130ee61e2",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "SCMReset_Update", "size": 1395228},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89653248},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564}
+   ]
+  },
+  {
+   "name": "scm",
+   "file": "Update_ti_27.0.6.46330.5043500.scm.stu",
+   "size": 105879988,
+   "sha256": "9cdff040f7e2f4d001d1ec1cab28ce27b3606814ff60e0a45f49d5f8c5cf5ab6",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "CC2540_Update", "size": 1601900},
+    {"name": "SMSC_Update", "size": 2993772},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "SCMReset_Update", "size": 1395228},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 84279296},
+    {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
+    {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
+    {"name": "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "size": 5407744},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564}
+   ]
+  },
+  {
+   "name": "rhino.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.rhino.sm2.stu",
+   "size": 95906856,
+   "sha256": "c384719d9b7704ff4569a33a524411a6d6c54d9c97bc053be3134d187664fe96",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "SCMReset_Update", "size": 1395228},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 86114304},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564}
+   ]
+  },
+  {
+   "name": "burns.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.burns.sm2.stu",
+   "size": 100957944,
+   "sha256": "ce04c2bf9cbd195eb6fa8b523f5978e89677be72ce42796fd661af53c031ad1d",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "STM32SoftwareUpdate", "size": 1417436},
+    {"name": "SCMReset_Update", "size": 1395228},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89653248},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "STM32_Burns_v1.0.2.182.hex", "size": 94124}
+   ]
+  },
+  {
+   "name": "lisa.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.lisa.sm2.stu",
+   "size": 98921512,
+   "sha256": "1cb74176f79a42d52888fb7f49dea5b12dca2ba400742e0455e54f47710acfb5",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "SCMReset_Update", "size": 1395228},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564}
+   ]
+  },
+  {
+   "name": "lisa.scm",
+   "file": "Update_ti_27.0.6.46330.5043500.lisa.scm.stu",
+   "size": 110991796,
+   "sha256": "569a4821559aa9ad3430592566162bdc3380ea091afdf873f8b345a7f496fb0b",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "CC2540_Update", "size": 1601900},
+    {"name": "SMSC_Update", "size": 2993772},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "SCMReset_Update", "size": 1395228},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89391104},
+    {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
+    {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
+    {"name": "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "size": 5407744},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564}
+   ]
+  },
+  {
+   "name": "ginger.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.ginger.sm2.stu",
+   "size": 102384736,
+   "sha256": "fc39a620d67025eb4b06080b9d96cd6ce4eeff36c96639cbecd8b4044c9069f6",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "STP_Update", "size": 1726028},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89653248},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "ginger_1.16.7.5043495.bos", "size": 2607844}
+   ]
+  },
+  {
+   "name": "nelson.scm",
+   "file": "Update_ti_27.0.6.46330.5043500.nelson.scm.stu",
+   "size": 112367416,
+   "sha256": "1cfc430da11c468cc4faad349a94ede0159c292442d285f06a5151ec6fd98d4f",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "CC2540_Update", "size": 1601900},
+    {"name": "SMSC_Update", "size": 2993772},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "ABL_Update", "size": 1709692},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89391104},
+    {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
+    {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
+    {"name": "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "size": 5407744},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "SEN_FW_update.bos", "size": 1060864}
+   ]
+  },
+  {
+   "name": "nelson.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.nelson.sm2.stu",
+   "size": 100297132,
+   "sha256": "978057168e689c8aef5fa190ed0d0a9f01316cb7f57acdcc211680f25e21b444",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "ABL_Update", "size": 1709692},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "SEN_FW_update.bos", "size": 1060864}
+   ]
+  },
+  {
+   "name": "triode.scm",
+   "file": "Update_ti_27.0.6.46330.5043500.triode.scm.stu",
+   "size": 114125624,
+   "sha256": "a60a86f7f09e7086fd1258d8a3af96941d8d2a00120d715d9c889b5b42bfa290",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "CC2540_Update", "size": 1601900},
+    {"name": "SMSC_Update", "size": 2993772},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "ABL_Update", "size": 1709692},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
+    {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
+    {"name": "App_BD_DMP 3.x-3_8_0-9423_ER_NoAP.bcd", "size": 5024768},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "TRI_shelby_update.tri", "size": 3464192}
+   ]
+  },
+  {
+   "name": "triode.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.triode.sm2.stu",
+   "size": 102700460,
+   "sha256": "7f8ac1759a14b63dac63059371f1b17baad9ed413242045e4d56128b0056d716",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "ABL_Update", "size": 1709692},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "TRI_shelby_update.tri", "size": 3464192}
+   ]
+  },
+  {
+   "name": "marconiprod.scm",
+   "file": "Update_ti_27.0.6.46330.5043500.marconiprod.scm.stu",
+   "size": 215402464,
+   "sha256": "29f8221899a3deedcd6829937ea15631e8980b6d55208d6797c38f82aca5240b",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "CC2540_Update", "size": 1601900},
+    {"name": "SMSC_Update", "size": 2993772},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "MarconiUpdate", "size": 1735852},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
+    {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
+    {"name": "App_BD_DMP 3.x-3_8_0-9423_ER_NoAP.bcd", "size": 5024768},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "DEF_CON_02.21.00.r13184.bos", "size": 104714872}
+   ]
+  },
+  {
+   "name": "marconiprod.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.marconiprod.sm2.stu",
+   "size": 203977300,
+   "sha256": "fed1c3685ee91e06f7f413fa3c4183a0a760f32644c24a5a1f9bb87ed600a5e1",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "MarconiUpdate", "size": 1735852},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "DEF_CON_02.21.00.r13184.bos", "size": 104714872}
+   ]
+  },
+  {
+   "name": "marconidev.scm",
+   "file": "Update_ti_27.0.6.46330.5043500.marconidev.scm.stu",
+   "size": 215402464,
+   "sha256": "2924516dc444e63df66b40294eb5e5c33d34cb686247758d8d2c986f28216ab2",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "CC2540_Update", "size": 1601900},
+    {"name": "SMSC_Update", "size": 2993772},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "MarconiUpdate", "size": 1735852},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
+    {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
+    {"name": "App_BD_DMP 3.x-3_8_0-9423_ER_NoAP.bcd", "size": 5024768},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "DEF_CON_02.21.AA.r13184.bos", "size": 104714872}
+   ]
+  },
+  {
+   "name": "marconidev.sm2",
+   "file": "Update_ti_27.0.6.46330.5043500.marconidev.sm2.stu",
+   "size": 203977300,
+   "sha256": "ebd051c1faa62f862e2659af09f770dcdc731fd8bd989924f9503ea7b5a1d6e3",
+   "modules": [
+    {"name": "SoftwareUpdateInstaller", "size": 1885708},
+    {"name": "ARMUpdate", "size": 1419276},
+    {"name": "UbootUpdate", "size": 1422900},
+    {"name": "MarconiUpdate", "size": 1735852},
+    {"name": "linuxPatched", "size": 3211264},
+    {"name": "ubi.img", "size": 89128960},
+    {"name": "MLO", "size": 30256},
+    {"name": "u-boot.img", "size": 425564},
+    {"name": "DEF_CON_02.21.AA.r13184.bos", "size": 104714872}
+   ]
+  }
+ ]
+}

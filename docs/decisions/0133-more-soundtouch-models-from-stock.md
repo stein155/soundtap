@@ -122,6 +122,10 @@ The new trees differ from stock only in those same places. Ethernet, UART0 (the 
     U-Boot.
   - The SA-5 and the adapter take their stock gesture, their one button at power-on
     (gpio0_27 on the SM2, gpio0_29 on the SCM).
+  - The web UI's firmware page of a preview board that runs SoundTap takes Bose's own 27.0.6
+    package for that board and no other (`stu.BoardRootfs`). That is the firmware page only:
+    the USB-stick way back lives in U-Boot, is unchanged, and may still refuse Bose's larger
+    file on these boards.
   - The Lifestyle 600/650 module has no recovery gesture, in stock or in SoundTap's. The code still
     carries the board, but the installers and the STU installer refuse it: its way back must be
     proven before any write. An SM2 Lifestyle adapter (`lisa2`) reports what the installers

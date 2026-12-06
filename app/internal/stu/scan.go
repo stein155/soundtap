@@ -29,6 +29,7 @@ var (
 	errRootfsNAND    = errors.New("ubi.img is larger than the 96 MiB rootfs partition")
 	errRootfsEarly   = errors.New("ubi.img appeared before the package target was established")
 	errRootfsStock   = errors.New("ubi.img is larger than any package Bose's installer has streamed")
+	errRootfsBoard   = errors.New("ubi.img is not the size of Bose's 27.0.6 package for this speaker")
 )
 
 type scanner struct {
@@ -43,12 +44,14 @@ type scanner struct {
 	kernelTarget string
 	read         int64 // bytes consumed, to hold the package against its own size field
 	candidates   map[string]profile
+	registry     map[string]profile // the profiles of the board this scan is for
+	ownRootfs    int64              // BoardRootfs of that board
 }
 
 func (s *scanner) run() error { //nolint:gocognit,cyclop // moved unchanged
 	s.head = make([]byte, headerSize)
 	s.pkgCRC = crc32.NewIEEE()
-	registry := profiles()
+	registry := s.registry
 	s.candidates = make(map[string]profile, len(registry))
 	maxModules := 0
 
@@ -148,7 +151,7 @@ func (s *scanner) module(index int) (bool, error) {
 		Native: s.pkg.Native,
 	}
 
-	err = checkSize(module)
+	err = checkSize(module, s.registry, s.ownRootfs)
 	if err != nil {
 		return false, err
 	}
@@ -462,7 +465,9 @@ func MainlineTarget(head []byte) string {
 }
 
 // checkSize holds a rootfs module to the partition and to what Bose's installer streams.
-func checkSize(module Module) error {
+// On a preview board with a package of its own (ownRootfs, else zero) Bose's ubi.img is taken
+// at exactly that size, whatever the model's ceiling.
+func checkSize(module Module, registry map[string]profile, ownRootfs int64) error {
 	if module.Name != modUBI && module.Name != modRootfs {
 		return nil
 	}
@@ -470,11 +475,17 @@ func checkSize(module Module) error {
 	if module.Size > nandRootfsSize {
 		return errRootfsNAND
 	}
+
+	if ownRootfs != 0 && module.Name == modUBI {
+		if module.Size != ownRootfs {
+			return errRootfsBoard
+		}
+
+		return nil
+	}
 	// While more than one model still matches, the loosest of their ceilings is
 	// all this can enforce; the exact one belongs to the hardware and is checked
 	// with RootfsLimit once the model is known.
-	registry := profiles()
-
 	limit := registry[module.Target].maxRootfs
 	for _, target := range module.Targets {
 		if got := registry[target].maxRootfs; got > limit {

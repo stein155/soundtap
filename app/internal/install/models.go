@@ -49,14 +49,15 @@ func noModule() stu.Module {
 // The refusals of a package or a model. A message with values reads them around its
 // sentinel, as it always has.
 var (
-	errNotSupported   = errors.New("firmware installation is not supported on")
-	errCannotInstall  = errors.New("firmware cannot be installed on")
-	errLargerThanBose = errors.New("larger than any")
-	errNoRootfs       = errors.New("package has no rootfs module")
-	errKernelCannot   = errors.New("kernel cannot be installed on")
-	errHalfChain      = errors.New("package must carry SPL and U-Boot: a half-restored boot chain has no way back")
-	errUnknownVariant = errors.New("unknown immutable hardware variant")
-	errNoOneModel     = errors.New("cannot establish one immutable hardware model for firmware install")
+	errNotSupported     = errors.New("firmware installation is not supported on")
+	errCannotInstall    = errors.New("firmware cannot be installed on")
+	errLargerThanBose   = errors.New("larger than any")
+	errNotBoardsPackage = errors.New("not the size of Bose's 27.0.6 package for the")
+	errNoRootfs         = errors.New("package has no rootfs module")
+	errKernelCannot     = errors.New("kernel cannot be installed on")
+	errHalfChain        = errors.New("package must carry SPL and U-Boot: a half-restored boot chain has no way back")
+	errUnknownVariant   = errors.New("unknown immutable hardware variant")
+	errNoOneModel       = errors.New("cannot establish one immutable hardware model for firmware install")
 )
 
 // SuffixedKernelModels lists the speakers a universal package carries a kernel for: every
@@ -119,6 +120,13 @@ func KnownModel(variant string) error {
 // What keeps an install safe is that flash.Plan writes only the slot the speaker is
 // not running from, and refuses outright when it cannot tell which that is.
 func ModelRefusal(variant string, module stu.Module) error {
+	return BoardRefusal(variant, LiveBoard(), module)
+}
+
+// BoardRefusal is ModelRefusal for a speaker on board: a preview board with a Bose package of
+// its own (stu.BoardRootfs) takes Bose's ubi.img at exactly that package's size. Our own
+// rootfs is held to the model's ceiling on every board.
+func BoardRefusal(variant, board string, module stu.Module) error {
 	err := KnownModel(variant)
 	if err != nil {
 		return err
@@ -137,6 +145,14 @@ func ModelRefusal(variant string, module stu.Module) error {
 	}
 	// A rootfs bigger than anything Bose has streamed to this exact model is not
 	// something the timed installer has ever been shown to survive.
+	if own := stu.BoardRootfs(board); own != 0 && ModelForVariant(board) == variant && module.Name == "ubi.img" {
+		if module.Size != own {
+			return fmt.Errorf("ubi.img is %d bytes, %w %s (%d bytes)", module.Size, errNotBoardsPackage, board, own)
+		}
+
+		return nil
+	}
+
 	if (module.Name == "ubi.img" || module.Name == "soundtap-rootfs") && module.Size > stu.RootfsLimit(variant) {
 		return fmt.Errorf("ubi.img is %d bytes, %w %s package Bose has streamed",
 			module.Size, errLargerThanBose, variant)
@@ -211,6 +227,28 @@ func LiveVariants() []string {
 	}
 
 	return variants
+}
+
+// LiveBoard is the one board every source of LiveVariants names, and empty when they name
+// none or disagree: a preview board's own package size is taken only for a board they agree on.
+func LiveBoard() string {
+	return BoardFromVariants(LiveVariants()...)
+}
+
+// BoardFromVariants is the variant the given names agree on, as the model table spells it.
+func BoardFromVariants(variants ...string) string {
+	board := ""
+
+	for _, variant := range variants {
+		name := strings.ToLower(strings.TrimSpace(variant))
+		if _, known := modeltable.VariantNamed(name); !known || (board != "" && name != board) {
+			return ""
+		}
+
+		board = name
+	}
+
+	return board
 }
 
 // ModelFromVariants accepts the variants only when they all name one known model.

@@ -192,14 +192,16 @@ func TestProfileRegistryRequiresEarlyUniqueChains(t *testing.T) {
 func TestOfficialStockUBISizeIsAccepted(t *testing.T) {
 	t.Parallel()
 
-	err := checkSize(Module{Name: "ubi.img", Size: stockST10UBIModuleSize, Target: "st10", Targets: nil, Native: false})
+	err := checkSize(Module{
+		Name: "ubi.img", Size: stockST10UBIModuleSize, Target: "st10", Targets: nil, Native: false,
+	}, profiles(), 0)
 	if err != nil {
 		t.Fatalf("official stock UBI size rejected: %v", err)
 	}
 
 	err = checkSize(Module{
 		Name: "ubi.img", Size: stockST10UBIModuleSize + 1, Target: "st10", Targets: nil, Native: false,
-	})
+	}, profiles(), 0)
 	if err == nil {
 		t.Fatal("UBI larger than official stock image accepted")
 	}

@@ -43,6 +43,7 @@ const (
 	modSWInstaller = "SoftwareUpdateInstaller"
 	modMLO         = "MLO"
 	modARMUpdate   = "ARMUpdate"
+	modSCMReset    = "SCMReset_Update"
 )
 
 // The module chains, in order. Any other chain is not a package this speaker knows how to
@@ -52,14 +53,14 @@ const (
 var (
 	// Expected is the stock chain of the ST10 and the Wireless Link.
 	Expected = []string{
-		modSWInstaller, modARMUpdate, modUbootUpdate, "SCMReset_Update",
+		modSWInstaller, modARMUpdate, modUbootUpdate, modSCMReset,
 		modLinux, modUBI, modMLO, modUboot,
 	}
 
 	// ExpectedST20 is the ST20's stock chain.
 	ExpectedST20 = []string{
 		modSWInstaller, modARMUpdate, "CC2540_Update", "SMSC_Update",
-		modUbootUpdate, "SCMReset_Update", modLinux, modUBI,
+		modUbootUpdate, modSCMReset, modLinux, modUBI,
 		"SCMBLC_CC2540_6.0.18.738.bin",
 		"Bootloader_CE2_Release_8MB_3.x-3_8_0-942",
 		"App_BD_DMP 3.x-3_8_0-9423_ER.bcd", modMLO, modUboot,
@@ -84,7 +85,47 @@ var (
 		modSWInstaller, modARMUpdate, modUbootUpdate, "STP_Update",
 		modLinux, modUBI, modMLO, modUboot, "ginger_1.16.7.5043495.bos",
 	}
+
+	// ExpectedSA5 is the SA-5's stock chain (burns). The STM32 updater and its .hex are never
+	// written, as the ST300's processor modules are not.
+	ExpectedSA5 = []string{
+		modSWInstaller, modARMUpdate, modUbootUpdate, "STM32SoftwareUpdate", modSCMReset,
+		modLinux, modUBI, modMLO, modUboot, "STM32_Burns_v1.0.2.182.hex",
+	}
 )
+
+// The ubi.img of Bose's own 27.0.6 package for the preview boards whose model has a smaller
+// ceiling (testdata/bose-packages.json names each package and its sizes).
+const (
+	stockGenericSM2UBIModuleSize = 89653248 // the Series III take the generic sm2 package
+	stockSA5UBIModuleSize        = 89653248
+	stockLisaSM2UBIModuleSize    = 89128960
+	stockLisaSCMUBIModuleSize    = 89391104
+
+	// boardSA5 is the one preview board with a stock chain of its own.
+	boardSA5 = "burns"
+)
+
+// BoardRootfs is the size of the ubi.img in Bose's own 27.0.6 package for a preview board whose
+// model's ceiling refuses it, and zero for every other board: the boards their model's
+// ceiling serves (mojo, taigan) and the four tested ones, for which nothing changes. Such a
+// board takes a ubi.img of exactly this size and no other: a smaller one is another board's
+// package, whose root file system lacks this board's audio scripts. Without it a preview
+// board that runs SoundTap could not take Bose's software back through the web UI.
+func BoardRootfs(board string) int64 {
+	switch board {
+	case "spotty3", "mojo3":
+		return stockGenericSM2UBIModuleSize
+	case boardSA5:
+		return stockSA5UBIModuleSize
+	case "lisa2":
+		return stockLisaSM2UBIModuleSize
+	case "lisa":
+		return stockLisaSCMUBIModuleSize
+	default:
+		return 0
+	}
+}
 
 // BaseModuleName strips a model suffix, whoever the module is for. Use it where the
 // question is what kind of payload this is; ModuleForModel is for whose it is.
@@ -152,6 +193,19 @@ func profiles() map[string]profile {
 		// Bose's own, the ST300's way back. STP_Update and the .bos are never written.
 		modelST300: stockProfile(ExpectedST300, stockST300UBIModuleSize, modelST300),
 	}
+}
+
+// profilesFor is the table a speaker on board scans with: profiles(), and on the SA-5 its own
+// chain as well. Any other board, the empty one included, gets profiles() as it is.
+func profilesFor(board string) map[string]profile {
+	registry := profiles()
+
+	if board == boardSA5 {
+		variant, _ := modeltable.VariantNamed(board)
+		registry[boardSA5] = stockProfile(ExpectedSA5, BoardRootfs(board), variant.Model)
+	}
+
+	return registry
 }
 
 // stockProfile is a chain Bose's updater runs, under BOSE magic.

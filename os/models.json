@@ -20,6 +20,7 @@
     "name at 0x170 of NAND.Manufacturing-Data (SM2 boards), {\"variant_raw\": [lo, hi]} for the decimal",
     "range of the variant resistor on ADC channel 1 (SCM boards), null when it is not detected.",
     "spl and uboot are also the suffix of the package modules soundtap-spl.<suffix> and soundtap-uboot.<suffix>. The values binky and spotty are frozen for alpha.12 and older, whose app scans a Core by exact module names (ADR 0008); a later release can change them.",
+    "The ubi.img sizes of Bose's own packages for the preview boards are not here: they are constants in app/internal/stu/profiles.go (BoardRootfs), held to app/internal/stu/testdata/bose-packages.json by a test.",
     "boot_images: where the build leaves each SPL and U-Boot, by suffix, under output/os/images."
   ],
   "models": {

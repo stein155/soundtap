@@ -141,14 +141,27 @@ const Overlap = overlap
 // as unverified until Scan returns without error. That is exactly why an installer
 // writes the inactive slot and confirms it before making it bootable.
 func Scan(src io.Reader, sink Sink) (*Package, error) {
-	err := validateProfileRegistry(profiles())
+	return ScanBoard(src, sink, "")
+}
+
+// ScanBoard is Scan on a speaker whose board is known: a preview board also takes Bose's own
+// package for it, and of Bose's packages only that one (profilesFor, BoardRootfs). An empty or
+// any other board scans exactly as Scan does.
+func ScanBoard(src io.Reader, sink Sink, board string) (*Package, error) {
+	return scanWith(src, sink, profilesFor(board), BoardRootfs(board))
+}
+
+// scanWith is ScanBoard given the board's profiles and the size of its own Bose rootfs.
+func scanWith(src io.Reader, sink Sink, registry map[string]profile, ownRootfs int64) (*Package, error) {
+	err := validateProfileRegistry(registry)
 	if err != nil {
 		return nil, err
 	}
 
 	state := &scanner{
 		r: nil, sink: sink, head: nil, carried: false, pkgCRC: nil,
-		mainline: false, kernelTarget: "", read: 0, candidates: nil,
+		mainline: false, kernelTarget: "", read: 0, candidates: nil, registry: registry,
+		ownRootfs: ownRootfs,
 		pkg: Package{
 			Size: 0, Modules: nil, Target: "", Targets: nil, Mainline: false, KernelTarget: "", Native: false,
 		},

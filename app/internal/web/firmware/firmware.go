@@ -194,7 +194,7 @@ func (s *Handler) postFirmware(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		pkg, err := stu.Scan(r.Body, nil)
+		pkg, err := stu.ScanBoard(r.Body, nil, install.LiveBoard())
 		if err != nil {
 			s.rejectPackage(w, err)
 

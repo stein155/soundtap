@@ -132,7 +132,7 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 	defer files.remove()
 
 	job := s.newInstallJob(&req, files)
-	pkg, scanErr := stu.Scan(body, job.writerFor)
+	pkg, scanErr := stu.ScanBoard(body, job.writerFor, install.LiveBoard())
 
 	writeErr := job.finishRootfs(scanErr)
 	if s.refuseScan(w, job, pkg, scanErr, writeErr) {
