@@ -59,6 +59,9 @@ type supplicant struct {
 	connected bool
 	srv       *wpactrltest.Server
 	scan      []string // SSIDs in SCAN_RESULTS
+	// stuck is a supplicant that lost its link and does not get it back, whatever the air says:
+	// the ST20 on 2026-12-05, whose BCO kept failing to rejoin until a new wpa_supplicant came
+	stuck bool
 }
 
 func (f *supplicant) handle(cmd string) string {
@@ -159,6 +162,10 @@ func (f *supplicant) setNetwork(words []string) string {
 // network that is in range decides.
 func (f *supplicant) step() {
 	f.steps++
+	if f.stuck {
+		return
+	}
+
 	if f.connected || f.steps < 2 {
 		if f.state == "" {
 			f.state = "SCANNING"
@@ -298,6 +305,10 @@ type fakeSys struct {
 	powerSave string
 	// regGet is what `iw reg get` prints
 	regGet string
+	// lingers is a wpa_supplicant that outlives SIGTERM, still letting go of the interface
+	// (the ST20's waits on the BCO for its disconnect), and keeps its control socket until
+	// SIGKILL; a wpa_supplicant started meanwhile finds the socket in use and exits 255
+	lingers bool
 }
 
 func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
@@ -309,7 +320,7 @@ func newFakeSys(t *testing.T, paths *Paths) *fakeSys {
 		apMode: true, fail: map[string]bool{}, bssIE: "", iwPhy: "", iwScan: "",
 		station: "", keys: map[string]string{}, env: "",
 		servers: map[int]*wpactrltest.Server{}, exits: map[int]chan struct{}{}, refuse: nil, badConf: "", busy: 0,
-		powerSave: "", regGet: "",
+		powerSave: "", regGet: "", lingers: false,
 	}
 }
 
@@ -330,6 +341,10 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 	}
 
 	switch {
+	case name == "wpa_supplicant" && s.socketInUse():
+		return []byte("ctrl_iface exists and seems to be in use - cannot override it\n" +
+			"Failed to initialize control interface '" + s.p.CtrlDir + "'.\n" +
+			"wlan0: CTRL-EVENT-DSCP-POLICY clear_all"), errExitStatus
 	case name == "wpa_supplicant" && s.busyNow():
 		return []byte("nl80211: Could not set interface 'wlan0' UP\nwlan0: Failed to initialize driver interface"),
 			errExitStatus
@@ -340,7 +355,7 @@ func (s *fakeSys) Run(_ context.Context, name string, args ...string) ([]byte, e
 		s.mu.Lock()
 		sup := &supplicant{
 			mu: sync.Mutex{}, sys: s, nets: map[int]*fakeNet{}, nextID: 0, steps: 0, state: "", current: 0,
-			connected: false, srv: nil, scan: s.scan,
+			connected: false, srv: nil, scan: s.scan, stuck: false,
 		}
 		s.sup = sup
 		s.mu.Unlock()
@@ -446,7 +461,8 @@ func (s *fakeSys) Signal(pid int, sig syscall.Signal) error {
 		s.signals = append(s.signals, fmt.Sprintf("%d %s", pid, sig))
 	}
 
-	if sig == syscall.SIGTERM {
+	_, supplicant := s.servers[pid]
+	if sig == syscall.SIGKILL || sig == syscall.SIGTERM && !(s.lingers && supplicant) {
 		delete(s.alive, pid)
 
 		if srv, ok := s.servers[pid]; ok {
@@ -512,6 +528,25 @@ func (s *fakeSys) refuses(variable, value string) bool {
 	defer s.mu.Unlock()
 
 	return s.refuse != nil && s.refuse(variable, value)
+}
+
+// socketInUse reports whether a lingering wpa_supplicant (lingers) still holds the control
+// socket.
+func (s *fakeSys) socketInUse() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !s.lingers {
+		return false
+	}
+
+	for pid := range s.servers {
+		if s.alive[pid] {
+			return true
+		}
+	}
+
+	return false
 }
 
 // busyNow reports whether this wpa_supplicant start fails for a reason of the moment, and

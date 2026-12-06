@@ -1316,6 +1316,59 @@ func TestJoinedSpeakerThatLosesItsAddressOpensTheSetupAP(t *testing.T) {
 	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
 }
 
+// A joined speaker that starts over after a lost link does not leave the old wpa_supplicant
+// behind it. On the ST20 one outlived its SIGTERM, letting go of the BCO, and held its control
+// socket past Timing.Gone; the new one exited 255 and the setup AP took the radio for a minute
+// with the saved network in range (2026-12-05). It is killed, and the new one joins.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestStartingOverKillsASupplicantThatLingers(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+
+	bench.sys.mu.Lock()
+	bench.sys.lingers = true
+	sup := bench.sys.sup
+	old := slices.Collect(maps.Keys(bench.sys.servers))
+	bench.sys.mu.Unlock()
+
+	sup.mu.Lock()
+	sup.stuck, sup.connected, sup.state = true, false, "SCANNING"
+	sup.mu.Unlock()
+
+	bench.eventually("the join after starting over", func() bool { return bench.joinCount() == 2 })
+
+	if n := countPrefix(bench.sys.Calls(), "hostapd"); n != 0 {
+		t.Errorf("the setup AP opened %d times with the saved network in range", n)
+	}
+
+	if len(old) != 1 || !slices.Contains(bench.sys.Signals(), fmt.Sprintf("%d %s", old[0], syscall.SIGKILL)) {
+		t.Errorf("the lingering wpa_supplicant %v was not killed: signals %q", old, bench.sys.Signals())
+	}
+}
+
+// A wpa_supplicant start that fails for a reason of the moment (the interface not up yet) is
+// tried once more before the setup AP takes the radio from the saved network.
+//
+//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
+func TestSupplicantStartFailingOnceIsTriedBeforeTheSetupAP(t *testing.T) {
+	bench := newRig(t, "rhino")
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.sys.busy = 2 // the pmf=1 start and the bare one
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+
+	if n := countPrefix(bench.sys.Calls(), "hostapd"); n != 0 {
+		t.Errorf("the setup AP opened %d times for one failed start", n)
+	}
+}
+
 // A wpa_supplicant that dies after the join is brought up again and joins again.
 //
 //nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
