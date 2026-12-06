@@ -68,6 +68,16 @@ func (s *Server) getMultiroomLeader(w http.ResponseWriter, _ *http.Request) {
 // that stays gone, its API silent too, for LeaderGiveUp ticks is let go: this speaker goes
 // to STANDBY instead of sitting on MULTIROOM, silent, retrying forever.
 func (s *Server) WatchLeader(ctx context.Context, every time.Duration) {
+	// A restart forgets lastListen and the reservations, and after a reboot the firewall
+	// keeps the followers' snapclients out until they ask again, so nothing would show this
+	// speaker leads and it could follow another, chaining its group. Each follower asks on
+	// its next watch tick, within every (< listenHold), so counting as leading for one
+	// listenHold from now covers that gap. A follower does not lead, so it needs no hold.
+	// The cost: a speaker on its own cannot join a group in the first listenHold after start.
+	if s.followedHost() == "" {
+		s.noteListen()
+	}
+
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 
@@ -204,6 +214,12 @@ func reserveListen(ctx context.Context, host string) (string, error) {
 	}
 	defer resp.Body.Close()
 
+	// A leader from before reservations has no such route: ask it the old way, which it
+	// records as a listen at once, and skip the commit it would not understand.
+	if resp.StatusCode == http.StatusNotFound {
+		return "", requestListen(ctx, host)
+	}
+
 	if resp.StatusCode != http.StatusNoContent || resp.Header.Get(listenReservationHeader) != "1" {
 		return "", errListenStatus
 	}
@@ -325,10 +341,6 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// A leader restart loses these in-memory reservations and lastListen; until a
-// follower reconnects or its watchdog asks again, snapcast may not show it.
-// Closing that gap requires persistent membership or a recovery barrier, neither
-// of which can be inferred from a failed peer request.
 // listenHold is how long after a follower's last ask this speaker still counts as leading
 // without a snapclient of it connected: a follower asks on every join and then on every
 // leader watch tick (30 s), and its snapclient may take longer than that to connect, or not

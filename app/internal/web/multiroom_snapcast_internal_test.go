@@ -934,14 +934,54 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 	if !leader.leads(t.Context()) {
 		t.Fatal("committed follower not counted")
 	}
-	// The current protocol has no persistent membership: a restarted leader without a
-	// connected snapclient cannot know about a follower until that follower asks again.
+	// A restart loses the markers; until its followers ask again on their next watch tick,
+	// the start of WatchLeader holds the role so no follow slips in.
 	restarted := new(Server)
 	restarted.homeDir = leader.homeDir
-
 	restarted.log = slog.New(slog.DiscardHandler)
-	if restarted.leads(t.Context()) {
-		t.Fatal("restart unexpectedly retained an in-memory marker")
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	restarted.WatchLeader(ctx, time.Hour)
+
+	if !restarted.leads(t.Context()) {
+		t.Fatal("restarted leader does not hold its role until followers ask again")
+	}
+
+	rec := httptest.NewRecorder()
+	restarted.postMultiroomFollow(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+		"/api/multiroom/follow", strings.NewReader(`{"host":"10.0.1.126"}`)))
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("follow right after restart returned %d", rec.Code)
+	}
+}
+
+// A leader from before reservations is asked the old way, with no commit to follow.
+func TestReserveListenFallsBackForOldLeader(t *testing.T) { //nolint:paralleltest // swaps downstreamPort
+	oldPort := downstreamPort
+
+	t.Cleanup(func() { downstreamPort = oldPort })
+
+	var listens atomic.Int32
+
+	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/multiroom/listen" {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		listens.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer old.Close()
+
+	downstreamPort = old.URL[strings.LastIndex(old.URL, ":")+1:]
+
+	token, err := reserveListen(t.Context(), "127.0.0.1")
+	if err != nil || token != "" || listens.Load() != 1 {
+		t.Fatalf("token %q, err %v, listens %d", token, err, listens.Load())
 	}
 }
 
