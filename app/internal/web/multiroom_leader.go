@@ -182,12 +182,14 @@ func listenAsk(host string) func(context.Context) {
 // its own (leader reboot, restart) asks before it dials. It is as open as the rest of the
 // LAN API, so what it keeps out is passive listeners.
 func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
+	// Noted before the firewall rule: adding it can take a while, and a follower that has
+	// just joined must count from its ask, not from when the rule is in.
+	s.noteListen()
+
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil {
 		allowFollower(r.Context(), host)
 	}
-
-	s.noteListen()
 
 	w.WriteHeader(http.StatusNoContent)
 }

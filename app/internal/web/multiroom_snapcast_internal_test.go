@@ -516,6 +516,38 @@ func TestInviteOpensTheStreamPortOnlyAfterTheInviteIsTaken(t *testing.T) {
 	}
 }
 
+// A speaker counts as leading from the moment its invite was taken, while the firewall rule
+// for the invited speaker is still being added.
+//
+//nolint:paralleltest // it swaps the package-level follower hook
+func TestInviteCountsBeforeTheFirewallRule(t *testing.T) {
+	orig := allowFollower
+
+	t.Cleanup(func() { allowFollower = orig })
+
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{})
+	}))
+	defer other.Close()
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = slog.New(slog.DiscardHandler)
+	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
+
+	ledDuringAllow := false
+	allowFollower = func(ctx context.Context, _ string) { ledDuringAllow = srv.leads(ctx) }
+
+	rec := httptest.NewRecorder()
+	srv.postMultiroomInvite(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+		"/api/multiroom/invite", strings.NewReader(`{"ip":"`+strings.TrimPrefix(other.URL, "http://")+`"}`)))
+
+	if rec.Code != http.StatusOK || !ledDuringAllow {
+		t.Fatalf("invite returned %d, led while the firewall rule was added: %v; want 200 and true",
+			rec.Code, ledDuringAllow)
+	}
+}
+
 // A speaker others listen to refuses to follow (no loops, no chains); leaving is always
 // allowed.
 func TestFollowRefusedWhileLeadingListeners(t *testing.T) {
@@ -584,6 +616,31 @@ func TestFollowRefusedRightAfterAFollowerJoined(t *testing.T) {
 
 	if leader.leads(t.Context()) {
 		t.Fatal("a follower's ask still counts after listenHold")
+	}
+}
+
+// A leader counts as leading from the moment a follower's ask arrives, while the firewall
+// rule for that follower is still being added.
+//
+//nolint:paralleltest // it swaps the package-level follower hook
+func TestListenCountsBeforeTheFirewallRule(t *testing.T) {
+	orig := allowFollower
+
+	t.Cleanup(func() { allowFollower = orig })
+
+	leader := new(Server)
+	leader.homeDir = t.TempDir()
+	leader.log = slog.New(slog.DiscardHandler)
+
+	ledDuringAllow := false
+	allowFollower = func(ctx context.Context, _ string) { ledDuringAllow = leader.leads(ctx) }
+
+	listen := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/listen", nil)
+	listen.RemoteAddr = "192.168.1.9:51000"
+	leader.postMultiroomListen(httptest.NewRecorder(), listen)
+
+	if !ledDuringAllow {
+		t.Fatal("the leader did not count as leading while the follower's firewall rule was added")
 	}
 }
 

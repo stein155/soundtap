@@ -223,14 +223,15 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
+	// The speaker that took the invite follows from now on, so this one leads from now on
+	// too, not from when the firewall rules below are in.
+	s.noteListen()
 	// The stream port opens only to a speaker that took the invite, at the addresses
 	// checked above: the name is not looked up again. It dials after its answer, and
 	// snapclient retries until the address is in.
 	for _, addr := range addrs {
 		allowFollower(r.Context(), addr.String())
 	}
-
-	s.noteListen()
 
 	writeJSON(w, http.StatusOK, map[string]string{"invited": target, "following": self})
 }
