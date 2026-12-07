@@ -1009,12 +1009,15 @@ sa5_amp_start() {
 # on an ST30: a failure is logged and the boot goes on.
 st30_sync_out() {
 	for sync_chip in "${SYS_DIR}"/class/pwm/pwmchip*; do
-		[ "$(tr -d '\000' <"${sync_chip}/device/of_node/name" 2>/dev/null)" = sync-out-pwm ] || continue  # a chip with no tree node is not ours
+		sync_node=$(tr -d '\000' <"${sync_chip}/device/of_node/name" 2>/dev/null) || continue  # a chip with no tree node is not ours
+		[ "${sync_node}" = sync-out-pwm ] || continue
 		echo 0 >"${sync_chip}/export" 2>/dev/null || true  # already exported (EBUSY)
 		if echo 333 >"${sync_chip}/pwm0/period" && echo 125 >"${sync_chip}/pwm0/duty_cycle" &&
 			echo 1 >"${sync_chip}/pwm0/enable"; then
-			sync_read="period $(cat "${sync_chip}/pwm0/period") ns, duty $(cat "${sync_chip}/pwm0/duty_cycle") ns"
-			log "ST30 sync-out clock on (${sync_chip##*/}: ${sync_read}, enable $(cat "${sync_chip}/pwm0/enable"))"
+			read -r sync_period <"${sync_chip}/pwm0/period" || sync_period=unread
+			read -r sync_duty <"${sync_chip}/pwm0/duty_cycle" || sync_duty=unread
+			read -r sync_on <"${sync_chip}/pwm0/enable" || sync_on=unread
+			log "ST30 sync-out clock on (${sync_chip##*/}: period ${sync_period} ns, duty ${sync_duty} ns, enable ${sync_on})"
 		else
 			log "ERROR: ST30 sync-out clock not started: ${sync_chip##*/} refused the period, the duty cycle or the enable"
 		fi
