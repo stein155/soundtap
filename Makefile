@@ -434,10 +434,16 @@ lint-python:
 # U-Boot's patched code calls and whose bytes are the bootloader an update writes to mtd0-mtd4;
 # and four style notes in the codec loader, whose sources os/package/soundtap-aic3256-loader
 # pins by hash.
+#
+# One run on one core, twelve to eighteen minutes on a CI runner: most of it is the WiLD and
+# Wi-Fi tests, which include the sources they test and are checked once per configuration.
+# With -j this cppcheck loses suppressions: it ignores an inline unusedFunction one, and
+# reports one as unmatched when its finding shows only where a test includes the file. So
+# the run is not quiet instead: each file and configuration it starts is the progress.
 lint-c:
 	@git -C "$(ROOT)" ls-files -z '*.c' ':(exclude)app/vendor/**' | xargs -0 docker run --rm -v "$(ROOT):/w" -w /w $(ALPINE_IMAGE) \
 		sh -c 'apk add -q --no-progress cppcheck=$(CPPCHECK_VERSION) >/dev/null && \
-		cppcheck -q --enable=all --inconclusive --check-level=exhaustive --inline-suppr --error-exitcode=1 \
+		cppcheck --enable=all --inconclusive --check-level=exhaustive --inline-suppr --error-exitcode=1 \
 		-I bco/app/src -I bco/wild/fw/src \
 		--suppress=assertWithSideEffect --suppress=subtractPointers \
 		--suppress=missingIncludeSystem --suppress=checkersReport \
