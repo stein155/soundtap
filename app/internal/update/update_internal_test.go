@@ -64,8 +64,9 @@ type fakeApp struct {
 	staging   string
 	installed []byte
 	err       error
-	// room is what AppRoom answers.
-	room error
+	// room and limit are what AppRoom answers.
+	room  error
+	limit int64
 	// progress, when set, is read as the install step runs.
 	progress func() (int, bool)
 	pct      int
@@ -74,11 +75,13 @@ type fakeApp struct {
 
 // newFakeApp is an install step that stages at staging and succeeds.
 func newFakeApp(staging string) *fakeApp {
-	return &fakeApp{staging: staging, installed: nil, err: nil, room: nil, progress: nil, pct: 0, pctOK: false}
+	return &fakeApp{
+		staging: staging, installed: nil, err: nil, room: nil, limit: 1 << 20, progress: nil, pct: 0, pctOK: false,
+	}
 }
 
-func (a *fakeApp) StagingPath() string { return a.staging }
-func (a *fakeApp) AppRoom(int64) error { return a.room }
+func (a *fakeApp) StagingPath() string          { return a.staging }
+func (a *fakeApp) AppRoom(int64) (int64, error) { return a.limit, a.room }
 func (a *fakeApp) InstallApp(path string) error {
 	a.installed, _ = os.ReadFile(path)
 	if a.progress != nil {
@@ -195,7 +198,7 @@ func TestStartInstallsTheSignedAppRelease(t *testing.T) {
 	mgr.client, mgr.download = &http.Client{Transport: hub}, &http.Client{Transport: hub}
 	mgr.SetAppInstaller(app)
 
-	err := mgr.installRelease(context.Background(), "app-v0.2.0", false)
+	err := mgr.installRelease(context.Background(), "app-v0.2.0", false, 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +211,7 @@ func TestStartInstallsTheSignedAppRelease(t *testing.T) {
 
 	app.installed = nil
 
-	err = mgr.installRelease(context.Background(), "app-v0.2.0", false)
+	err = mgr.installRelease(context.Background(), "app-v0.2.0", false, 1<<20)
 	if err == nil || app.installed != nil {
 		t.Fatalf("a tampered download reached the install step: %v", err)
 	}
@@ -218,7 +221,7 @@ func TestStartInstallsTheSignedAppRelease(t *testing.T) {
 		t.Fatal("the refused download was left in the staging path")
 	}
 
-	err = mgr.installRelease(context.Background(), "os-v1.0.0", true)
+	err = mgr.installRelease(context.Background(), "os-v1.0.0", true, 1<<20)
 	if err == nil {
 		t.Fatal("an OS tag was treated as an app release")
 	}
@@ -250,7 +253,7 @@ func TestAppUpdateProgress(t *testing.T) {
 		t.Fatal("progress before an update")
 	}
 
-	err := mgr.installRelease(context.Background(), "app-v0.2.0", false)
+	err := mgr.installRelease(context.Background(), "app-v0.2.0", false, 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +269,7 @@ func TestAppUpdateProgress(t *testing.T) {
 		t.Fatal("lock held")
 	}
 
-	mgr.install(context.Background(), "app-v0.2.0", false)
+	mgr.install(context.Background(), "app-v0.2.0", false, 1<<20)
 
 	deadline := time.Now().Add(5 * time.Second)
 	for !mgr.mu.TryLock() {
@@ -313,7 +316,7 @@ func TestInstallReleaseNeedsTheTagsStatement(t *testing.T) {
 		mgr.client, mgr.download = &http.Client{Transport: hub}, &http.Client{Transport: hub}
 		mgr.SetAppInstaller(app)
 		// Even with the press that lets an older release in.
-		err := mgr.installRelease(context.Background(), "app-v0.2.0", true)
+		err := mgr.installRelease(context.Background(), "app-v0.2.0", true, 1<<20)
 		if err == nil || app.installed != nil {
 			t.Errorf("%s: installed (%v)", name, err)
 		}
@@ -925,4 +928,40 @@ func TestStartRefusesAnAppWithoutRoom(t *testing.T) {
 	}
 
 	mgr.mu.Unlock()
+}
+
+// A release larger than AppRoom left room for is cut off and removed, never installed:
+// the download is on tmpfs and would eat into the reserve.
+func TestAppDownloadStopsAtTheRoomThereIs(t *testing.T) {
+	t.Setenv("SOUNDTAP_FIRMWARE", "1")
+
+	pub, priv, _ := ed25519.GenerateKey(nil)
+
+	bin := []byte("new app")
+	asset := "/" + Repo + "/releases/download/app-v0.2.0/SoundTap-app-0.2.0-armv7.bin"
+	hub := github{
+		"releases":     `[{"tag_name":"app-v0.2.0"}]`,
+		asset:          string(bin),
+		asset + ".sig": signApp(t, priv, "0.2.0", bin),
+	}
+	app := newFakeApp(filepath.Join(t.TempDir(), "soundtapd.new"))
+	mgr := testManager(t)
+	mgr.keys = []string{base64.StdEncoding.EncodeToString(pub)}
+	mgr.client, mgr.download = &http.Client{Transport: hub}, &http.Client{Transport: hub}
+	mgr.SetAppInstaller(app)
+
+	err := mgr.installRelease(context.Background(), "app-v0.2.0", false, int64(len(bin))-1)
+	if !errors.Is(err, errNoRoomForApp) || app.installed != nil {
+		t.Fatalf("a download past the room: %v, installed %q", err, app.installed)
+	}
+
+	_, err = os.Stat(app.staging)
+	if !os.IsNotExist(err) {
+		t.Fatal("the cut-off download was left in the staging path")
+	}
+
+	err = mgr.installRelease(context.Background(), "app-v0.2.0", false, int64(len(bin)))
+	if err != nil || string(app.installed) != "new app" {
+		t.Fatalf("a download that fits the room: %v, installed %q", err, app.installed)
+	}
 }

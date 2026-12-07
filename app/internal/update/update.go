@@ -59,6 +59,7 @@ var (
 	errNotCoreRelease       = errors.New("is not a Core release")
 	errSignedAs             = errors.New("is signed as")
 	errSignatureTooLarge    = errors.New("signature too large")
+	errNoRoomForApp         = errors.New("the app is larger than the speaker has free memory for")
 )
 
 // coreDownloadTimeout bounds a Core package's download and install together, as the
@@ -141,8 +142,9 @@ type AppInstaller interface {
 	// filesystem with room for it (/tmp is too small on these speakers).
 	StagingPath() string
 	// AppRoom refuses, before the download, an app of size bytes (-1 when unknown) that
-	// the speaker has no RAM for next to the running one.
-	AppRoom(size int64) error
+	// the speaker has no RAM for next to the running one, and otherwise says how many
+	// bytes the download may take.
+	AppRoom(size int64) (int64, error)
 	// InstallApp checks, stores and starts the binary at path. On success the process
 	// restarts shortly after it returns.
 	InstallApp(path string) error
@@ -277,8 +279,9 @@ func (m *Manager) Start(ctx context.Context, tag string) (string, bool, error) {
 	}
 	// The download goes to tmpfs, so RAM, next to the running app: refused here, where the
 	// caller hears why, rather than risking an out-of-memory panic halfway. GitHub's size
-	// is not known yet; the running app's stands in for it.
-	err = m.app.AppRoom(-1)
+	// is not known yet; the running app's stands in for it, and the download stops at the
+	// room there is.
+	limit, err := m.app.AppRoom(-1)
 	if err != nil {
 		m.mu.Unlock()
 
@@ -286,7 +289,7 @@ func (m *Manager) Start(ctx context.Context, tag string) (string, bool, error) {
 	}
 	// Only a named tag may be older, a signed release like any other, so without a press
 	// (ADR 0048, ADR 0118); the tagless update, also Home Assistant's, never goes back.
-	m.install(ctx, target, tag != "")
+	m.install(ctx, target, tag != "", limit)
 
 	return target, false, nil
 }
@@ -707,12 +710,13 @@ func (m *Manager) isOffered(ctx context.Context, tag string) (bool, error) {
 // releases it when the install fails. On success the process restarts with it held.
 // allowOlder lets a release older than the running app in; only a request naming its tag sets it.
 // The install outlives the request that started it: ctx gives it no deadline or cancel.
-func (m *Manager) install(ctx context.Context, target string, allowOlder bool) {
+// limit is the most bytes the download may take (AppRoom).
+func (m *Manager) install(ctx context.Context, target string, allowOlder bool, limit int64) {
 	from := m.version
 	ctx = context.WithoutCancel(ctx)
 
 	safego.Go("update.install", func() {
-		err := m.installRelease(ctx, target, allowOlder)
+		err := m.installRelease(ctx, target, allowOlder, limit)
 		if err != nil {
 			m.progress.Store(0)
 			m.mu.Unlock()
@@ -756,7 +760,7 @@ func (m *Manager) admitApp(statement release.Statement, tag string, allowOlder b
 	}
 }
 
-func (m *Manager) installRelease(ctx context.Context, tag string, allowOlder bool) error {
+func (m *Manager) installRelease(ctx context.Context, tag string, allowOlder bool, limit int64) error {
 	asset, ok := appAsset(tag)
 	if !ok {
 		return UnknownTagError{Tag: tag}
@@ -769,7 +773,7 @@ func (m *Manager) installRelease(ctx context.Context, tag string, allowOlder boo
 
 	base := "https://github.com/" + Repo + "/releases/download/" + tag + "/" + asset
 
-	err := m.downloadApp(ctx, base, path)
+	err := m.downloadApp(ctx, base, path, limit)
 	if err != nil {
 		_ = os.Remove(path)
 
@@ -824,17 +828,32 @@ func (m *Manager) downloadFile(ctx context.Context, target, path string, mode fs
 	return nil
 }
 
-// downloadApp is downloadFile for the app binary, with its percentage for Progress.
-func (m *Manager) downloadApp(ctx context.Context, target, path string) error {
+// downloadApp is downloadFile for the app binary, with its percentage for Progress. It
+// stops at limit bytes, or before the first when the server announces more: the file is
+// on tmpfs, so RAM, and an app larger than AppRoom allowed for would eat into the reserve.
+func (m *Manager) downloadApp(ctx context.Context, target, path string, limit int64) error {
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
 
+	ctx, cut := context.WithCancelCause(ctx)
+	defer cut(nil)
+
 	err := safehttp.DownloadWatched(ctx, m.download, "SoundTap/"+m.version, target, path, appFileMode,
 		func(done, total int64) {
+			if done > limit || total > limit {
+				cut(errNoRoomForApp)
+			}
+
 			if total > 0 {
 				m.progress.Store(min(done*percent/total, maxProgress) + 1)
 			}
 		})
+	if errors.Is(context.Cause(ctx), errNoRoomForApp) {
+		_ = os.Remove(path)
+
+		return fmt.Errorf("download %s: %w (%d bytes)", target, errNoRoomForApp, limit)
+	}
+
 	if err != nil {
 		return fmt.Errorf("download %s: %w", target, err)
 	}

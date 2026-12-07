@@ -267,6 +267,12 @@ func (s *Handler) receiveFailed(w http.ResponseWriter, err error) {
 		return
 	}
 
+	if errors.Is(err, errUploadTooLarge) {
+		apiErrorCode(w, http.StatusRequestEntityTooLarge, apierror.TooLarge, err.Error())
+
+		return
+	}
+
 	if failed, ok := errors.AsType[installError](err); ok {
 		s.fail(w, failed.msg, failed.err)
 
@@ -337,32 +343,42 @@ func (u *soundtapdUpdate) room(size int64) (int64, error) {
 
 		size = info.Size()
 	}
-	// A declared size over the limit is receiveSoundTapd's to refuse, as too large.
-	size = min(size, soundtapdMaxSize)
-	limit := int64(soundtapdMaxSize)
 	// Without /proc/meminfo or statfs this is not a speaker: nothing to protect.
-	avail, ok := memAvailable(u.meminfo)
-	if ok {
-		limit = avail - appReserve
+	avail, known := memAvailable(u.meminfo)
+	if known && size > avail-appReserve {
+		return 0, fmt.Errorf("%w: installing it takes %d MiB of RAM and %d MiB is available; "+
+			"restart the speaker and try again", ErrLowMemory, (size+appReserve)/mebibyte, max(avail, 0)/mebibyte)
 	}
+
+	limit := int64(soundtapdMaxSize)
+	if known {
+		limit = min(limit, avail-appReserve)
+	}
+
+	dir := filepath.Dir(u.run)
 
 	var stat syscall.Statfs_t
-	if syscall.Statfs(filepath.Dir(u.run), &stat) == nil {
+	if syscall.Statfs(dir, &stat) == nil {
 		// Bavail is a uint64, and Bsize's type differs by OS.
-		limit = min(limit, int64(stat.Bavail)*int64(stat.Bsize)) //nolint:gosec,unconvert // see above
+		free := int64(stat.Bavail) * int64(stat.Bsize) //nolint:gosec,unconvert // see above
+		if size > free {
+			return 0, fmt.Errorf("%w: it takes %d MiB in %s and %d MiB is free there; "+
+				"restart the speaker and try again", ErrLowMemory, size/mebibyte, dir, free/mebibyte)
+		}
+
+		limit = min(limit, free)
 	}
 
-	if size > limit {
-		return 0, fmt.Errorf("%w: installing it takes %d MiB of RAM and %d MiB is free; "+
-			"restart the speaker and try again",
-			ErrLowMemory, (size+appReserve)/mebibyte, max(limit+appReserve, 0)/mebibyte)
-	}
-
-	return min(limit, soundtapdMaxSize), nil
+	return limit, nil
 }
 
 // receive takes an upload into tmp if the speaker has room for it (room, receiveSoundTapd).
+// A declared size over soundtapdMaxSize is too large, whatever the room.
 func (u *soundtapdUpdate) receive(r *http.Request, tmp string) (string, error) {
+	if r.ContentLength > soundtapdMaxSize {
+		return "", fmt.Errorf("%w %d bytes", errUploadTooLarge, soundtapdMaxSize)
+	}
+
 	limit, err := u.room(r.ContentLength)
 	if err != nil {
 		return "", err
@@ -390,11 +406,10 @@ func memAvailable(path string) (int64, bool) {
 }
 
 // AppRoom refuses with ErrLowMemory, before the download, an app self-update of size bytes
-// (-1 when unknown) that the speaker has no RAM for (room).
-func (s *Handler) AppRoom(size int64) error {
-	_, err := s.soundtapd.room(size)
-
-	return err
+// (-1 when unknown) that the speaker has no RAM for, and otherwise returns the most bytes
+// the download may take (room).
+func (s *Handler) AppRoom(size int64) (int64, error) {
+	return s.soundtapd.room(size)
 }
 
 // StagingPath is where the app self-update downloads to (update.AppInstaller), on the

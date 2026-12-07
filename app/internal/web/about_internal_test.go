@@ -20,9 +20,9 @@ import (
 
 type stagedApp struct{ dir string }
 
-func (a stagedApp) StagingPath() string   { return filepath.Join(a.dir, "soundtapd.new") }
-func (stagedApp) AppRoom(int64) error     { return nil }
-func (stagedApp) InstallApp(string) error { return nil }
+func (a stagedApp) StagingPath() string        { return filepath.Join(a.dir, "soundtapd.new") }
+func (stagedApp) AppRoom(int64) (int64, error) { return 1 << 20, nil }
+func (stagedApp) InstallApp(string) error      { return nil }
 
 // Before NTP has set the clock the speaker does not ask GitHub, and says why: the UI
 // shows "clock not set" rather than a TLS failure or a generic "unreachable".

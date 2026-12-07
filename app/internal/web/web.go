@@ -285,14 +285,14 @@ func (s *Server) Nudge() { s.hub.nudge() }
 func (s *Server) StagingPath() string { return s.fw.StagingPath() }
 
 // AppRoom refuses, with firmware.ErrLowMemory, an app download of size bytes (-1 when
-// unknown) that the speaker has no RAM for.
-func (s *Server) AppRoom(size int64) error {
-	err := s.fw.AppRoom(size)
+// unknown) that the speaker has no RAM for, and otherwise says how many bytes it may take.
+func (s *Server) AppRoom(size int64) (int64, error) {
+	limit, err := s.fw.AppRoom(size)
 	if err != nil {
-		return fmt.Errorf("app update: %w", err)
+		return 0, fmt.Errorf("app update: %w", err)
 	}
 
-	return nil
+	return limit, nil
 }
 
 // InstallApp installs the app binary at path as the next soundtapd.

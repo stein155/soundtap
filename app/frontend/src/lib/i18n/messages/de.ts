@@ -514,7 +514,7 @@ const de: Messages = {
   errBootUnconfirmed: 'der Lautsprecher prüft noch sein letztes Update',
   errStorageFull: 'der Speicher des Lautsprechers ist voll',
   errLowMemory:
-    'der Lautsprecher hat zu wenig freien Arbeitsspeicher; starte ihn neu und versuche es erneut',
+    'der Lautsprecher hat zu wenig freien Arbeitsspeicher; starten Sie ihn neu und versuchen Sie es erneut',
   crashTitle: 'Etwas ist schiefgelaufen',
   crashHint:
     'Auf dieser Seite ist ein Problem aufgetreten. Laden Sie sie neu, um es noch einmal zu versuchen.',

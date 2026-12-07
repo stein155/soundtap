@@ -340,8 +340,9 @@ there reboots the speaker halfway through the update. So both ways in, an upload
 Update button's download, first ask `room` in `internal/web/firmware/soundtapd.go`: the app's
 size (the Content-Length, or the running app's when unknown) plus a 12 MiB reserve must fit in
 `MemAvailable`, and the app in the tmpfs' free space. Otherwise the speaker answers 503
-`low_memory` before the first byte; an upload without a Content-Length is cut off where the
-room ends. The reserve, measured with a 19.5 MB app: the `-os-api` probe takes about 2.5 MiB,
+`low_memory` before the first byte, naming the limit it hit (RAM or the tmpfs); an upload
+without a Content-Length, and a download larger than the running app, is cut off where the
+room ends and removed. A declared size over 32 MiB is `too_large` whatever the room. The reserve, measured with a 19.5 MB app: the `-os-api` probe takes about 2.5 MiB,
 then the gzip writer 0.8 MiB and the 9.4 MiB compressed copy can wait in the page cache until
 its fsync; 1.8 MiB is left for the media daemons. An ST20 at its usual 35-40 MiB available
 installs; one under about 31 MiB refuses until it is restarted.

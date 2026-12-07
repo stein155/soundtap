@@ -153,7 +153,7 @@ func TestSoundTapdUploadRefusals(t *testing.T) {
 	}{
 		"unconfirmed":   {nil, "", "", 400},
 		"not an ELF":    {[]byte("#!/bin/sh\n"), confirmSoundTapd, "", 422},
-		"too big":       {make([]byte, soundtapdMaxSize+1), confirmSoundTapd, "", 400},
+		"too big":       {make([]byte, soundtapdMaxSize+1), confirmSoundTapd, "", 413},
 		"other program": {nil, confirmSoundTapd, "example.com/other", 422},
 	}
 	for name, tcase := range cases {
@@ -529,12 +529,17 @@ func TestAppRoomKeepsTheReserve(t *testing.T) {
 			if tcase.ok != (err == nil) || (err != nil && !errors.Is(err, ErrLowMemory)) {
 				t.Fatalf("room(%d) at %d KiB: %v, want ok %v", tcase.size, tcase.availKB, err, tcase.ok)
 			}
+			// The refusal says which limit it hit: here RAM, not the tmpfs.
+			if err != nil && !strings.Contains(err.Error(), "of RAM") {
+				t.Errorf("refusal %q does not name the RAM limit", err)
+			}
 
 			if tcase.ok && limit != tcase.availKB<<10-appReserve {
 				t.Errorf("limit %d, want MemAvailable less the %d reserve", limit, appReserve)
 			}
 
-			if tcase.ok != (handler.AppRoom(tcase.size) == nil) {
+			got, err := handler.AppRoom(tcase.size)
+			if tcase.ok != (err == nil) || got != limit {
 				t.Errorf("AppRoom(%d) disagrees with room", tcase.size)
 			}
 		})
@@ -573,5 +578,19 @@ func TestSoundTapdUploadRefusedWithoutRoom(t *testing.T) {
 				t.Errorf("chunked %v: the refused upload left %s", chunked, path)
 			}
 		}
+	}
+}
+
+// A declared size over soundtapdMaxSize is too large, also on a speaker low on memory:
+// no room would make it fit.
+func TestSoundTapdUploadTooLargeBeforeLowMemory(t *testing.T) {
+	t.Parallel()
+
+	app := soundtapdServer(t)
+	app.update.meminfo = writeMeminfo(t, 0)
+
+	rec := postSoundTapd(t, app.handler, make([]byte, soundtapdMaxSize+1), confirmSoundTapd)
+	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), `"too_large"`) {
+		t.Fatalf("status %d %s, want 413 too_large", rec.Code, rec.Body)
 	}
 }
