@@ -4,6 +4,7 @@
 package safehttp_test
 
 import (
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -74,7 +75,7 @@ func TestDownloadWatchedReportsBytes(t *testing.T) {
 
 	dst := filepath.Join(t.TempDir(), "out")
 
-	err := safehttp.DownloadWatched(t.Context(), server.Client(), "test", server.URL, dst, 0o644,
+	err := safehttp.DownloadWatched(t.Context(), server.Client(), "test", server.URL, dst, 0o644, 6,
 		func(done, total int64) { seen = append(seen, [2]int64{done, total}) })
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +83,76 @@ func TestDownloadWatchedReportsBytes(t *testing.T) {
 
 	if len(seen) < 2 || seen[0] != [2]int64{0, 6} || seen[len(seen)-1] != [2]int64{6, 6} {
 		t.Fatalf("seen %v, want from 0 of 6 to 6 of 6", seen)
+	}
+}
+
+// A body without a Content-Length that runs past the limit is cut off: dst never holds
+// more than the limit and the one byte that showed it, and is removed.
+func TestDownloadWatchedStopsAtTheLimit(t *testing.T) {
+	t.Parallel()
+
+	const limit = 100 << 10
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = http.NewResponseController(w).Flush() // headers out first: no Content-Length
+		_, _ = w.Write(make([]byte, 4<<20))
+	}))
+	defer server.Close()
+
+	var largest, total int64
+
+	dst := filepath.Join(t.TempDir(), "out")
+
+	err := safehttp.DownloadWatched(t.Context(), server.Client(), "test", server.URL, dst, 0o644, limit,
+		func(_, announced int64) {
+			total = announced
+
+			info, statErr := os.Stat(dst)
+			if statErr == nil {
+				largest = max(largest, info.Size())
+			}
+		})
+	if !errors.Is(err, safehttp.ErrTooLarge) || total != -1 {
+		t.Fatalf("a body past the limit: %v with %d announced, want ErrTooLarge and no length", err, total)
+	}
+
+	if largest != limit+1 {
+		t.Errorf("dst grew to %d bytes, want it to stop at %d", largest, limit+1)
+	}
+
+	_, err = os.Stat(dst)
+	if !os.IsNotExist(err) {
+		t.Errorf("the cut-off download was left behind: %v", err)
+	}
+}
+
+// A server that announces more than the limit is refused before dst is touched, however
+// little it then sends.
+func TestDownloadWatchedRefusesAnAnnouncedSizePastTheLimit(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "7")
+		_, _ = w.Write([]byte("BIN"))
+	}))
+	defer server.Close()
+
+	dst := filepath.Join(t.TempDir(), "out")
+
+	err := os.WriteFile(dst, []byte("old"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = safehttp.DownloadWatched(t.Context(), server.Client(), "test", server.URL, dst, 0o644, 6,
+		func(done, total int64) { t.Errorf("seen(%d, %d) for a refused download", done, total) })
+	if !errors.Is(err, safehttp.ErrTooLarge) {
+		t.Fatalf("7 bytes announced against a limit of 6: %v, want ErrTooLarge", err)
+	}
+
+	got, err := os.ReadFile(dst)
+	if err != nil || string(got) != "old" {
+		t.Errorf("dst after the refusal: %q, %v; want it untouched", got, err)
 	}
 }
 

@@ -828,29 +828,21 @@ func (m *Manager) downloadFile(ctx context.Context, target, path string, mode fs
 	return nil
 }
 
-// downloadApp is downloadFile for the app binary, with its percentage for Progress. It
-// stops at limit bytes, or before the first when the server announces more: the file is
-// on tmpfs, so RAM, and an app larger than AppRoom allowed for would eat into the reserve.
+// downloadApp is downloadFile for the app binary, with its percentage for Progress. The
+// file is on tmpfs, so RAM, and an app larger than AppRoom allowed for would eat into the
+// reserve: a server that announces more than limit bytes is refused before the first one
+// is written, and a body that runs past limit is cut off one byte later and removed.
 func (m *Manager) downloadApp(ctx context.Context, target, path string, limit int64) error {
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
 
-	ctx, cut := context.WithCancelCause(ctx)
-	defer cut(nil)
-
-	err := safehttp.DownloadWatched(ctx, m.download, "SoundTap/"+m.version, target, path, appFileMode,
+	err := safehttp.DownloadWatched(ctx, m.download, "SoundTap/"+m.version, target, path, appFileMode, limit,
 		func(done, total int64) {
-			if done > limit || total > limit {
-				cut(errNoRoomForApp)
-			}
-
 			if total > 0 {
 				m.progress.Store(min(done*percent/total, maxProgress) + 1)
 			}
 		})
-	if errors.Is(context.Cause(ctx), errNoRoomForApp) {
-		_ = os.Remove(path)
-
+	if errors.Is(err, safehttp.ErrTooLarge) {
 		return fmt.Errorf("download %s: %w (%d bytes)", target, errNoRoomForApp, limit)
 	}
 

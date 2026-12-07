@@ -546,6 +546,29 @@ func TestAppRoomKeepsTheReserve(t *testing.T) {
 	}
 }
 
+// An app the tmpfs has no space for is refused as well, and the refusal names the tmpfs
+// and not a restart: one does not make a tmpfs larger.
+func TestAppRoomNamesAFullTmpfs(t *testing.T) {
+	t.Parallel()
+
+	const size = 1 << 50 // more than any test host's disk has free
+
+	handler := New(slog.New(slog.DiscardHandler), "")
+	run := filepath.Join(t.TempDir(), "soundtapd")
+	handler.EnableSoundTapdUpdate(run, "", t.TempDir(), "", func() {})
+	handler.soundtapd.meminfo = writeMeminfo(t, size>>10*2) // RAM is not the limit here
+
+	_, err := handler.soundtapd.room(size)
+	if !errors.Is(err, ErrLowMemory) {
+		t.Fatalf("room(%d) = %v, want ErrLowMemory", size, err)
+	}
+
+	msg := err.Error()
+	if !strings.Contains(msg, "on the tmpfs at "+filepath.Dir(run)) || strings.Contains(msg, "restart") {
+		t.Errorf("refusal %q, want the tmpfs named and no advice to restart", msg)
+	}
+}
+
 // An upload the speaker has no room for is refused with low_memory before a byte reaches
 // tmpfs; one without a Content-Length is cut off where the room ends.
 func TestSoundTapdUploadRefusedWithoutRoom(t *testing.T) {

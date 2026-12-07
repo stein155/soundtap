@@ -362,8 +362,8 @@ func (u *soundtapdUpdate) room(size int64) (int64, error) {
 		// Bavail is a uint64, and Bsize's type differs by OS.
 		free := int64(stat.Bavail) * int64(stat.Bsize) //nolint:gosec,unconvert // see above
 		if size > free {
-			return 0, fmt.Errorf("%w: it takes %d MiB in %s and %d MiB is free there; "+
-				"restart the speaker and try again", ErrLowMemory, size/mebibyte, dir, free/mebibyte)
+			return 0, fmt.Errorf("%w: it takes %d MiB on the tmpfs at %s and %d MiB is free there",
+				ErrLowMemory, size/mebibyte, dir, free/mebibyte)
 		}
 
 		limit = min(limit, free)

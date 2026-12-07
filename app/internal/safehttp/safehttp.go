@@ -51,8 +51,8 @@ var (
 	clockWaitLimit    = 30 * time.Second
 )
 
-// errTooLarge: a download went past maxArtifact.
-var errTooLarge = errors.New("artifact exceeds size limit")
+// ErrTooLarge: a download is larger than its limit.
+var ErrTooLarge = errors.New("artifact exceeds size limit")
 
 // errNotPublic: the dialer refused an address that is not globally reachable.
 var errNotPublic = errors.New("refusing to connect to non-public address")
@@ -159,15 +159,19 @@ func GetJSON(ctx context.Context, client *http.Client, userAgent, url string, ou
 // Download fetches url into dst with the given file mode, using client. A partial
 // download is removed rather than left behind.
 func Download(ctx context.Context, client *http.Client, userAgent, url, dst string, mode fs.FileMode) error {
-	return DownloadWatched(ctx, client, userAgent, url, dst, mode, nil)
+	return DownloadWatched(ctx, client, userAgent, url, dst, mode, maxArtifact, nil)
 }
 
 // DownloadWatched is Download that tells seen, when not nil, how many bytes are in dst so
 // far and how many the server announced (-1 when it did not say): once before the first
-// byte and after every write.
+// byte and after every write. It refuses a body of more than limit bytes (maxArtifact at
+// most) with ErrTooLarge: before it touches dst when the server announces more, and
+// otherwise at byte limit+1, the last one that reaches dst before dst is removed.
 func DownloadWatched(ctx context.Context, client *http.Client, userAgent, url, dst string, mode fs.FileMode,
-	seen func(done, total int64),
+	limit int64, seen func(done, total int64),
 ) error {
+	limit = min(limit, maxArtifact)
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return fmt.Errorf("new request: %w", err)
@@ -186,6 +190,10 @@ func DownloadWatched(ctx context.Context, client *http.Client, userAgent, url, d
 		return HTTPStatusError{URL: url, Status: resp.StatusCode}
 	}
 
+	if resp.ContentLength > limit {
+		return fmt.Errorf("%s: %w", url, ErrTooLarge)
+	}
+
 	file, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 	if err != nil {
 		return fmt.Errorf("download: %w", err)
@@ -198,9 +206,9 @@ func DownloadWatched(ctx context.Context, client *http.Client, userAgent, url, d
 		out = &watchedWriter{w: file, done: 0, total: resp.ContentLength, seen: seen}
 	}
 
-	n, copyErr := io.Copy(out, io.LimitReader(resp.Body, maxArtifact+1))
-	if copyErr == nil && n > maxArtifact {
-		copyErr = fmt.Errorf("%s: %w", url, errTooLarge)
+	n, copyErr := io.Copy(out, io.LimitReader(resp.Body, limit+1))
+	if copyErr == nil && n > limit {
+		copyErr = fmt.Errorf("%s: %w", url, ErrTooLarge)
 	}
 
 	closeErr := file.Close()
