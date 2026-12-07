@@ -4,10 +4,11 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/xml"
 	"errors"
 	"io"
 	"log/slog"
@@ -37,16 +38,17 @@ const airplayMetaPipe = "/tmp/shairport-sync-metadata"
 //nolint:gochecknoglobals // process-wide state: the metadata reader fills it, the web server serves it
 var airplayArt = airplayart.New("/tmp/soundtap-airplay-art")
 
+// mdItem is one item of the metadata pipe: its type and code as shairport-sync writes them
+// (hex), and its data, decoded.
 type mdItem struct {
-	Type string `xml:"type"`
-	Code string `xml:"code"`
-	Data mdData `xml:"data"`
-}
-
-// mdData is an item's payload and how shairport encoded it.
-type mdData struct {
-	Encoding string `xml:"encoding,attr"`
-	Value    string `xml:",chardata"`
+	Type, Code string
+	data       []byte
+	// length is the size of the data as shairport-sync states it.
+	length int
+	// over: the item was bigger than airplayItemMax and its data was skipped.
+	over bool
+	// bad: the data was not the base64 it claimed to be.
+	bad bool
 }
 
 const (
@@ -97,18 +99,9 @@ func decodeTag(s string) string {
 	return string(b)
 }
 
-// itemPayload returns an item's data, decoding the base64 shairport uses for
-// anything that is not plain ASCII.
+// itemPayload returns an item's data as text.
 func itemPayload(it mdItem) string {
-	val := it.Data.Value
-	if strings.EqualFold(it.Data.Encoding, "base64") {
-		b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(val))
-		if err == nil {
-			return string(b)
-		}
-	}
-
-	return val
+	return string(it.data)
 }
 
 // AirPlay's volume scale, from shairport-sync's metadata/core.c: `pvol` carries
@@ -194,53 +187,170 @@ type airplayBundle struct {
 	art string
 }
 
-// airplayItemMax is the most the pipe may hold for one item: the biggest cover the store
-// takes, in base64, inside a now-playing list. The decoder keeps a whole item in memory,
-// and shairport-sync passes on whatever size a sender posts.
-const airplayItemMax = 4 << 20
+// airplayItemMax is the most of one item that is kept: the biggest cover the store takes,
+// in base64, and what a now-playing list puts around it. shairport-sync passes on whatever
+// size a sender posts; what is over the limit is read past, not held.
+const (
+	airplayItemMax  = (airplayart.MaxBytes+2)/3*4 + airplayItemRoom //nolint:mnd // base64: 4 characters for 3 bytes
+	airplayItemRoom = 64 << 10
+	// airplayItemHead is what is kept of an item over the limit: its type, code and length.
+	airplayItemHead = 256
+)
 
-var errAirplayItemTooBig = errors.New("metadata item over the size limit")
+//nolint:gochecknoglobals // constant markers of the pipe's format
+var (
+	itemStart     = []byte("<item>")
+	itemEnd       = []byte("</item>")
+	itemLengthEnd = []byte("</length>")
+)
 
-// itemLimitReader fails once more than left bytes were read; parseAirplayMeta resets left
-// after each item.
-type itemLimitReader struct {
-	r    io.Reader
-	left int
+// readAirplayItem reads the next item of the pipe, up to its </item>. It never holds more
+// than airplayItemMax: of a bigger item only the head is kept and the rest is read past, so
+// the items after it are still read. An item's start drops whatever came before it, which
+// is the tail of an item the reader joined halfway or one shairport-sync left unfinished.
+func readAirplayItem(reader *bufio.Reader) (mdItem, error) {
+	var (
+		raw, end []byte
+		over     bool
+	)
+
+	for {
+		chunk, err := reader.ReadSlice('>') // every tag ends a chunk; a long one comes in parts
+		if err != nil && !errors.Is(err, bufio.ErrBufferFull) {
+			return mdItem{}, err //nolint:wrapcheck // the pipe's own error, EOF included
+		}
+
+		end = append(end, chunk...)
+		if len(end) > len(itemEnd) {
+			end = append(end[:0], end[len(end)-len(itemEnd):]...)
+		}
+
+		if bytes.HasSuffix(end, itemStart) {
+			raw, over = append(raw[:0], itemStart...), false
+
+			continue
+		}
+
+		if !over && len(raw)+len(chunk) > airplayItemMax {
+			raw, over = bytes.Clone(raw[:min(len(raw), airplayItemHead)]), true
+		}
+
+		if !over {
+			raw = appendItemChunk(raw, chunk)
+		}
+
+		if bytes.Equal(end, itemEnd) && over {
+			item := parseAirplayHead(raw)
+			item.over = true
+
+			return item, nil
+		}
+
+		if bytes.Equal(end, itemEnd) {
+			return parseAirplayItem(raw), nil
+		}
+	}
 }
 
-func (l *itemLimitReader) Read(p []byte) (int, error) {
-	if l.left <= 0 {
-		return 0, errAirplayItemTooBig
+// appendItemChunk adds chunk to an item. After the head's length it makes room for the data
+// that announces, so that a cover is not copied several times while it grows. The length
+// is the sender's word: it only sizes the buffer when the item would fit the limit.
+func appendItemChunk(raw, chunk []byte) []byte {
+	raw = append(raw, chunk...)
+	if !bytes.HasSuffix(chunk, itemLengthEnd) {
+		return raw
 	}
 
-	n, err := l.r.Read(p)
-	l.left -= n
+	length, err := strconv.Atoi(string(tagText(raw, "length")))
+	if err != nil || length <= 0 || length > airplayart.MaxBytes+airplayItemRoom {
+		return raw
+	}
 
-	return n, err //nolint:wrapcheck // the pipe's own error, EOF included
+	room := base64.StdEncoding.EncodedLen(length) + airplayItemHead
+	if len(raw)+room > airplayItemMax {
+		return raw
+	}
+
+	// Not slices.Grow: a race build allocates its argument a second time.
+	grown := make([]byte, len(raw), len(raw)+room)
+	copy(grown, raw)
+
+	return grown
+}
+
+// tagText is the text between <name> and </name> in raw, nil without them.
+func tagText(raw []byte, name string) []byte {
+	_, rest, _ := bytes.Cut(raw, []byte("<"+name+">"))
+	text, _, _ := bytes.Cut(rest, []byte("</"+name+">"))
+
+	return text
+}
+
+// parseAirplayHead takes the type, code and stated length out of an item's head.
+func parseAirplayHead(raw []byte) mdItem {
+	item := mdItem{
+		Type: string(tagText(raw, "type")), Code: string(tagText(raw, "code")),
+		data: nil, length: 0, over: false, bad: false,
+	}
+	item.length, _ = strconv.Atoi(string(tagText(raw, "length")))
+
+	return item
+}
+
+// parseAirplayItem takes the type, code and data out of an item as shairport-sync writes it:
+// <item><type>hex</type><code>hex</code><length>n</length><data encoding="base64">...</data></item>,
+// the data element only when there is data.
+func parseAirplayItem(raw []byte) mdItem {
+	item := parseAirplayHead(raw)
+
+	_, rest, found := bytes.Cut(raw, []byte("<data"))
+	if !found {
+		return item
+	}
+
+	attr, body, _ := bytes.Cut(rest, []byte(">"))
+	body, _, _ = bytes.Cut(body, []byte("</data>"))
+	body = bytes.TrimSpace(body)
+
+	if !bytes.Contains(attr, []byte("base64")) {
+		item.data = bytes.Clone(body) // raw is let go
+
+		return item
+	}
+
+	data := make([]byte, base64.StdEncoding.DecodedLen(len(body)))
+
+	size, err := base64.StdEncoding.Decode(data, body)
+	if err != nil {
+		item.bad = true
+
+		return item
+	}
+
+	item.data = data[:size]
+
+	return item
 }
 
 // parseAirplayMeta streams <item> elements and calls SetTrackMeta once per bundle.
 func parseAirplayMeta(ctx context.Context, r io.Reader, speaker *speakerstate.Speaker, log *slog.Logger) {
-	limited := &itemLimitReader{r: r, left: airplayItemMax}
-	dec := xml.NewDecoder(limited)
+	reader := bufio.NewReader(r)
 
 	var bundle airplayBundle
 
 	for ctx.Err() == nil {
-		var item mdItem
-
-		err := dec.Decode(&item)
+		item, err := readAirplayItem(reader)
 		if err != nil {
-			if errors.Is(err, errAirplayItemTooBig) {
-				log.Warn("airplay metadata item dropped", "err", err, "limit", airplayItemMax)
-			}
-
-			return // EOF (shairport closed the session), an oversized item or a malformed tail
+			return // EOF (shairport closed the session) or an unfinished tail
 		}
 
-		limited.left = airplayItemMax
-
 		typ, code := decodeTag(item.Type), decodeTag(item.Code)
+		if item.over && code != "PICT" && code != "copl" { // those two say so themselves
+			log.Warn("airplay metadata item dropped", "type", typ, "code", code, "limit", airplayItemMax)
+
+			continue
+		}
+
 		switch typ {
 		case "ssnc":
 			if !airplaySessionItem(ctx, speaker, code, item, &bundle, log) {
@@ -270,9 +380,7 @@ func airplaySessionItem(
 		airplayArt.Clear()
 		speaker.SetArt(sourceAirPlay, "") // /api/now must not name the cover just removed
 	case "copl": // AirPlay 2: the sender's now-playing info (airplay_plist.go), or the Home tile's MediaRemote
-		if !airplayMediaRemote(ctx, itemPayload(item)) {
-			airplayNowPlaying(ctx, speaker, itemPayload(item), bundle, log)
-		}
+		airplayCommandItem(ctx, speaker, item, bundle, log)
 	case "PICT": // the cover the classic way; pcst and pcen around it only carry its RTP time
 		airplayPicture(speaker, item, bundle, log)
 	case "mdst": // metadata bundle start — reset
@@ -392,13 +500,12 @@ func airplayNowPlaying(
 		}
 	}
 
-	if art, has := info["kMRMediaRemoteNowPlayingInfoArtworkData"]; has {
-		if addr := plistAirplayArt(art, log); addr != "" {
-			bundle.art = addr
-		}
+	art, hasArt := info["kMRMediaRemoteNowPlayingInfoArtworkData"]
+	if hasArt {
+		bundle.art = plistAirplayArt(art, log) // "" when refused: not the last track's cover
 	}
 
-	if replace && bundle.art == "" {
+	if (replace || hasArt) && bundle.art == "" {
 		airplayArt.Clear() // the track the replace ended took its cover with it
 	}
 
@@ -448,45 +555,55 @@ func plistAirplayArt(art any, log *slog.Logger) string {
 	return storeAirplayArt("copl", pic, log)
 }
 
-// airplayPicture takes the cover from a picture item. A sender without a cover for the
-// track sends an empty one, which takes the last track's cover away; a picture the store
-// refuses leaves the cover as it was.
-func airplayPicture(speaker *speakerstate.Speaker, item mdItem, bundle *airplayBundle, log *slog.Logger) {
-	val := strings.TrimSpace(item.Data.Value)
-
-	switch {
-	case val == "":
-		log.Debug("airplay artwork", "type", "ssnc", "code", "PICT", "length", 0, "result", "empty: cover cleared")
+// airplayCommandItem handles an AirPlay 2 /command body: the Home tile's MediaRemote or the
+// sender's now-playing list. Only artwork makes one bigger than the limit, and that
+// artwork is refused as any other.
+func airplayCommandItem(
+	ctx context.Context, speaker *speakerstate.Speaker, item mdItem, bundle *airplayBundle, log *slog.Logger,
+) {
+	if item.over {
+		log.Debug("airplay artwork", "type", "ssnc", "code", "copl", "length", item.length,
+			"result", "rejected: over the size limit")
 
 		bundle.art = ""
 
 		airplayArt.Clear()
-	case base64.StdEncoding.DecodedLen(len(val)) > airplayart.MaxBytes+base64Slack:
-		// Not decoded: a picture this big is refused anyway, and decoding would copy it.
-		log.Debug("airplay artwork", "type", "ssnc", "code", "PICT",
-			"length", base64.StdEncoding.DecodedLen(len(val)), "result", "rejected: over the size limit")
+		speaker.SetArt(sourceAirPlay, "")
 
 		return
+	}
+
+	if !airplayMediaRemote(ctx, itemPayload(item)) {
+		airplayNowPlaying(ctx, speaker, itemPayload(item), bundle, log)
+	}
+}
+
+// airplayPicture takes the cover from a picture item. A picture belongs to the track that
+// plays now, so one that cannot be shown takes the last track's cover away, as the empty
+// picture does that a sender sends for a track without a cover.
+func airplayPicture(speaker *speakerstate.Speaker, item mdItem, bundle *airplayBundle, log *slog.Logger) {
+	result := ""
+
+	switch {
+	case item.over:
+		result = "rejected: over the size limit"
+	case item.bad:
+		result = "rejected: not base64"
+	case len(item.data) == 0:
+		result = "empty: cover cleared"
 	default:
-		pic, err := base64.StdEncoding.DecodeString(val)
-		if err != nil || !strings.EqualFold(item.Data.Encoding, "base64") {
-			log.Debug("airplay artwork", "type", "ssnc", "code", "PICT", "length", len(val),
-				"result", "rejected: not base64")
+		bundle.art = storeAirplayArt("PICT", item.data, log)
+	}
 
-			return
-		}
+	if result != "" {
+		log.Debug("airplay artwork", "type", "ssnc", "code", "PICT", "length", item.length, "result", result)
 
-		addr := storeAirplayArt("PICT", pic, log)
-		if addr == "" {
-			return
-		}
+		bundle.art = ""
+	}
 
-		bundle.art = addr
+	if bundle.art == "" {
+		airplayArt.Clear()
 	}
 
 	speaker.SetArt(sourceAirPlay, bundle.art)
 }
-
-// base64Slack covers the padding and line breaks DecodedLen counts as data; the store's own
-// limit is the exact one.
-const base64Slack = airplayart.MaxBytes / 16

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -14,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -252,51 +254,127 @@ func TestAirplayArtworkFromPictureItem(t *testing.T) {
 	}
 }
 
-// A picture that is no JPEG or PNG, one over the store's limit and one that is not base64
-// are refused, and the cover shown stays.
+// A picture that is no JPEG or PNG, one over the store's limit, one over the pipe's limit
+// and one that is not base64 are refused. Each belongs to the track that plays now, so
+// the last track's cover goes: it must not show for this one.
 //
 //nolint:paralleltest // swaps the package's cover store
 func TestAirplayPictureItemRefused(t *testing.T) {
-	useTempArt(t)
-
+	file := useTempArt(t)
 	speaker := airplaySpeaker(t)
-	art := playStream(t, speaker, pictItem(testJPEG(3000)))
 
 	notBase64 := fmt.Sprintf(`<item><type>%s</type><code>%s</code><data encoding="base64">!!!</data></item>`,
 		tag("ssnc"), tag("PICT"))
 
 	for name, stream := range map[string]string{
-		"not a picture": pictItem([]byte("<html><script>alert(1)</script></html>")),
-		"too big":       pictItem(testJPEG(airplayart.MaxBytes + 1)),
-		"not base64":    notBase64,
+		"not a picture":      pictItem([]byte("<html><script>alert(1)</script></html>")),
+		"over the store":     pictItem(testJPEG(airplayart.MaxBytes + 1)),
+		"over the pipe item": pictItem(testJPEG(3 * airplayart.MaxBytes)),
+		"not base64":         notBase64,
 	} {
-		if after := playStream(t, speaker, stream); after != art {
-			t.Fatalf("%s: art = %q, want the cover kept", name, after)
+		if art := playStream(t, speaker, pictItem(testJPEG(3000))); art == "" {
+			t.Fatalf("%s: no cover to start from", name)
 		}
 
-		if rec := serveArt(art); rec.Body.Len() != 3000 {
-			t.Fatalf("%s: the stored cover changed: %d bytes", name, rec.Body.Len())
+		if after := playStream(t, speaker, stream); after != "" {
+			t.Fatalf("%s: art = %q, want the last track's cover gone", name, after)
+		}
+
+		_, err := os.Stat(file)
+		if err == nil {
+			t.Fatalf("%s: the last track's cover is still on disk", name)
 		}
 	}
 
 	// The biggest cover the store takes fits in one item.
-	if after := playStream(t, speaker, pictItem(testJPEG(airplayart.MaxBytes))); after == art || after == "" {
-		t.Fatalf("a cover of the limit's size was refused: %q", after)
+	if art := playStream(t, speaker, pictItem(testJPEG(airplayart.MaxBytes))); art == "" {
+		t.Fatal("a cover of the limit's size was refused")
 	}
 }
 
-// An item bigger than any cover ends the read instead of being held in memory, and what
-// follows it in that stream is not used.
+// An item bigger than any cover is read past, not held and not the end of the stream: the
+// title and the cover that follow it are used.
 //
 //nolint:paralleltest // swaps the package's cover store
-func TestAirplayOversizedItemEndsTheStream(t *testing.T) {
+func TestAirplayOversizedItemIsSkipped(t *testing.T) {
 	useTempArt(t)
 
+	ctx := context.Background()
 	speaker := airplaySpeaker(t)
-	stream := pictItem(testJPEG(airplayItemMax)) + pictItem(testJPEG(3000))
+	track := ssncItem("mdst") + coreItem("minm", "Na de grote") + coreItem("asar", "Artiest") + ssncItem("mden")
 
-	if art := playStream(t, speaker, stream); art != "" {
-		t.Fatalf("art = %q after an oversized item", art)
+	// The session of the review: a cover, then a 6 MiB picture, then the next track's title.
+	art := playStream(t, speaker, ssncItem("pbeg")+pictItem(testJPEG(3000))+pictItem(testJPEG(6<<20))+track)
+	if art != "" {
+		t.Fatalf("art = %q, want the cover gone with the picture that was too big", art)
+	}
+
+	if now, _ := speaker.NowPlaying(ctx); now.Track != "Na de grote" || now.Artist != "Artiest" {
+		t.Fatalf("the title after an oversized item was lost: %q / %q", now.Track, now.Artist)
+	}
+
+	if after := playStream(t, speaker, pictItem(testJPEG(3000))); after == "" {
+		t.Fatal("the cover after an oversized item was lost")
+	}
+
+	// An oversized now-playing list can only be artwork: the cover goes too.
+	big := fmt.Sprintf(`<item><type>%s</type><code>%s</code><length>%d</length>`+
+		`<data encoding="base64">%s</data></item>`, tag("ssnc"), tag("copl"), 6<<20, strings.Repeat("A", 8<<20))
+	if after := playStream(t, speaker, big+track); after != "" {
+		t.Fatalf("art = %q after an oversized now-playing list", after)
+	}
+}
+
+// The reader can join the pipe halfway an item, and shairport-sync can leave an item
+// unfinished: the next item's start drops what came before it, and that item is used.
+//
+//nolint:paralleltest // swaps the package's cover store
+func TestAirplayUnfinishedItemDoesNotSwallowTheNext(t *testing.T) {
+	useTempArt(t)
+
+	ctx := context.Background()
+	speaker := airplaySpeaker(t)
+	whole := pictItem(testJPEG(3000))
+	tail := whole[len(whole)/2:] // the rest of an item whose start was read by nobody
+	unfinished := fmt.Sprintf(`<item><type>%s</type><code>%s</code><length>9000</length>`+
+		"\n<data encoding=\"base64\">\n%s", tag("ssnc"), tag("PICT"), strings.Repeat("QUJD", 1000))
+	track := ssncItem("mdst") + coreItem("minm", "Titel") + coreItem("asar", "Artiest") + ssncItem("mden")
+
+	art := playStream(t, speaker, tail+unfinished+track+pictItem(testJPEG(3000)))
+	if art == "" {
+		t.Fatal("the cover after an unfinished item was lost")
+	}
+
+	if now, _ := speaker.NowPlaying(ctx); now.Track != "Titel" {
+		t.Fatalf("the title after an unfinished item was lost: %q", now.Track)
+	}
+}
+
+// A cover is not held several times over while it is read: reading the biggest one takes
+// about its base64 and its bytes, not a multiple.
+//
+//nolint:paralleltest // measures allocations
+func TestAirplayItemReadIsBounded(t *testing.T) {
+	reader := bufio.NewReader(strings.NewReader(pictItem(testJPEG(airplayart.MaxBytes))))
+
+	var before, after runtime.MemStats
+
+	runtime.ReadMemStats(&before)
+
+	item, err := readAirplayItem(reader)
+	for err == nil && decodeTag(item.Code) != "PICT" {
+		item, err = readAirplayItem(reader)
+	}
+
+	runtime.ReadMemStats(&after)
+
+	if err != nil || len(item.data) != airplayart.MaxBytes {
+		t.Fatalf("read %d bytes, err %v", len(item.data), err)
+	}
+
+	// The base64 (2.8 MiB) and the picture (2 MiB), with room for the reader's own buffers.
+	if total := after.TotalAlloc - before.TotalAlloc; total > 6<<20 {
+		t.Fatalf("reading a 2 MiB cover allocated %d bytes in all", total)
 	}
 }
 
