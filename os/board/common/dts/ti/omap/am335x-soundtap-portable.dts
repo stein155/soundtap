@@ -10,7 +10,8 @@
  *   (internal/hw/battery); no kernel driver binds. Stock's i2c0_pins_default.
  * - The RTC alarm's interrupt: stock's naps wake on it. am33xx.dtsi already wires it.
  * - The codec script, taigan_scm_normal.cfg (the variant= below; the speaker's own file).
- * - No sync-out (divider and match 0): the ST20 tree has no sync-out node to turn off.
+ * - No sync-out clock (divider and match 0): the ST20 tree's timer 7 on uart0_ctsn stays
+ *   stopped, as in stock's taigan_scm, which muxes the pad the same way.
  *
  * The charger lines are the ST20's gpiodev entries, unused there: dcpresent gpio0_27 (low with
  * DC) and charge_enable gpio3_8. soundtapd drives charge_enable by stock's rules, so the

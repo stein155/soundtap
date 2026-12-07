@@ -1000,13 +1000,13 @@ sa5_amp_start() {
 		log "ERROR: SA-5 amplifier controller not reset: ${sa5_amp##*/} or ${sa5_reset##*/} cannot be driven"
 	fi
 }
-# st30_sync_out: start the ST30 Series III's sync-out clock, which stock's sync_out.ko runs
-# on the ST30 only (run = 1 in mojo_sm2.dtb; 0 in spotty_sm2 and rhino_sm2). The timer and
-# its pad are the sync-out-pwm node of the Series III tree; the values are that tree's
-# comment's. 333 ns is 8 ticks of the 24 MHz system clock (stock's divider 8) and 125 ns is
-# 3 ticks, which gives the kernel's driver stock's match register (0xfffffffa, NOT 5).
-# What the clock feeds and which half of it is high are not known, and nobody has run this
-# on an ST30: a failure is logged and the boot goes on.
+# st30_sync_out: start the ST30's sync-out clock, which stock's sync_out.ko runs on the ST30
+# only (run = 1 in mojo_scm.dtb and mojo_sm2.dtb; 0 in the spotty and rhino trees). The timer
+# and its pad are the sync-out-pwm node of the tree the board boots, the ST20's or the
+# Series III's; the values are that node's comment's. 333 ns is 8 ticks of the 24 MHz system
+# clock (stock's divider 8) and 125 ns is 3 ticks, which gives the kernel's driver stock's
+# match register (0xfffffffa, NOT 5). What the clock feeds and which half of it is high are
+# not known, and nobody has run this on an ST30: a failure is logged and the boot goes on.
 st30_sync_out() {
 	for sync_chip in "${SYS_DIR}"/class/pwm/pwmchip*; do
 		sync_node=$(tr -d '\000' <"${sync_chip}/device/of_node/name" 2>/dev/null) || continue  # a chip with no tree node is not ours
@@ -1317,8 +1317,9 @@ grant 0660 "${DEV_DIR}"/watchdog "${DEV_DIR}"/watchdog0 "${DEV_DIR}"/lirc0 "${DE
 	"${DEV_DIR}"/shelby-leds/* "${DEV_DIR}"/fb0
 # The SCM adapter's Bose link: ttyS0 is its BCO, as on every SCM board, and UART0 is ttyS1.
 [ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != lisa ] || grant 0660 "${DEV_DIR}"/ttyS1
-# The ST30 Series III's sync-out clock: mojo3 only, as stock.
-[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != mojo3 ] || st30_sync_out
+# The ST30's sync-out clock: mojo and mojo3 only, as stock. A mojo whose variant resistor
+# was not read is a spotty to U-Boot and gets none.
+case "${CMD_VARIANT:-${PROC_VARIANT:-}}" in mojo|mojo3) st30_sync_out ;; *) ;; esac
 # NAND read-only: the readback of every write, fw_printenv, the serial and the Wi-Fi
 # calibration. A write needs soundtap-root.
 grant 0640 "${DEV_DIR}"/mtd[0-9]*

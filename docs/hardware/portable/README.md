@@ -12,7 +12,8 @@ The ST20's SCM board. Stock's `taigan_scm` and `spotty_scm` trees differ in four
   userspace over `/dev/i2c-0`.
 - **RTC alarm interrupt:** stock's sleep naps wake on it.
 - **Codec script:** `taigan_scm_normal.cfg`.
-- **Sync-out:** none.
+- **Sync-out:** no clock. Timer 7 is muxed on `uart0_ctsn` but left stopped (run, divider and
+  match 0). SoundTap's `am335x-soundtap-portable` tree, built on the ST20's, holds it the same way.
 
 SoundTap's U-Boot knows it by the variant resistor: `variant_raw` 2868–3481. It installs from the
 ST20/30/Portable package (device id 0x0925) and recovers like the ST20.

@@ -88,6 +88,24 @@
 		pinctrl-0 = <&wifi_amber_pwm_pins>;
 	};
 
+	/*
+	 * Sync-out: stock muxes DM timer 7's output on uart0_ctsn in every scm tree and its
+	 * sync_out.ko programs the timer from the /sync_out node: run 0 in spotty_scm, so on a
+	 * SoundTouch 20 the timer stands still, and run 1, divider 8, match 5 in mojo_scm, the
+	 * SoundTouch 30, which boots this tree. The driver (disassembled) takes clock source 0,
+	 * the system clock, and has the output toggle on overflow and on match. The kernel's PWM
+	 * driver holds the timer here with that source and that mode, stopped: nothing in this
+	 * tree consumes it, and init.d/soundtap starts it for the variant mojo alone.
+	 */
+	sync_out_pwm: sync-out-pwm {
+		compatible = "ti,omap-dmtimer-pwm";
+		#pwm-cells = <3>;
+		ti,timers = <&timer7>;
+		ti,clock-source = <0x00>; /* the system clock: sync_out.ko's omap_dm_timer_set_source(timer, 0) */
+		pinctrl-names = "default";
+		pinctrl-0 = <&sync_out_pins>;
+	};
+
 	pwm-leds {
 		compatible = "pwm-leds";
 
@@ -299,6 +317,13 @@
 	wifi_amber_pwm_pins: pinmux-wifi-amber-pwm-pins {
 		pinctrl-single,pins = <
 			AM33XX_PADCONF(0x948, 0x00, MUX_MODE1) /* mdio_data timer6, wifi amber */
+		>;
+	};
+
+	/* Stock timer7_pins_default on every scm tree: <0x168 0x05>. */
+	sync_out_pins: pinmux-sync-out-pins {
+		pinctrl-single,pins = <
+			AM33XX_PADCONF(0x968, 0x00, MUX_MODE5) /* uart0_ctsn timer7 */
 		>;
 	};
 

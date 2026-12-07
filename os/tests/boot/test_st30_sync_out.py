@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The ST30 Series III's sync-out clock is started with stock's values, and only on mojo3.
+"""The ST30's sync-out clock is started with stock's values, and only on mojo and mojo3.
 
-Stock's sync_out.ko on mojo_sm2: DM timer 7 from the system clock, load -8, match NOT 5,
+Stock's sync_out.ko on mojo_scm and mojo_sm2: DM timer 7 from the system clock, load -8, match NOT 5,
 output toggling on overflow and on match. Here the kernel's PWM driver holds the timer and
 init sets a period and a duty cycle through sysfs, which is a fake one in these tests.
 """
@@ -67,28 +67,34 @@ class ST30SyncOut(unittest.TestCase):
         self.assertIn("went-on", r.stdout)
         self.assertIn("ERROR: ST30 sync-out clock not started: no PWM chip of sync-out-pwm", self.init.log.read_text())
 
-    def test_only_mojo3_runs_it(self) -> None:
-        """The script calls it once, behind the exact variant mojo3, from the command line or from /proc."""
-        calls = [line.strip() for line in INIT.read_text().splitlines() if line.strip().endswith("st30_sync_out")]
-        self.assertEqual(calls, ['[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != mojo3 ] || st30_sync_out'])
+    def test_only_the_st30_runs_it(self) -> None:
+        """The script calls it once, behind the exact variants mojo and mojo3, from the command line or from /proc."""
+        calls = [line.strip() for line in INIT.read_text().splitlines() if "st30_sync_out ;;" in line]
+        self.assertEqual(calls, ['case "${CMD_VARIANT:-${PROC_VARIANT:-}}" in mojo|mojo3) st30_sync_out ;; *) ;; esac'])
         for name in ("CMD_VARIANT", "PROC_VARIANT"):
-            for variant in ("", "mojo", "spotty3", "spotty", "rhino", "binky", "ginger", "burns", "mojo33", "Mojo3", "mojo3 x", "xmojo3", "mojo3"):
+            for variant in ("", "spotty", "spotty3", "taigan", "lisa", "rhino", "binky", "ginger", "burns", "mojo33", "Mojo3", "MOJO",
+                            "mojo3 x", "mojo x", "xmojo", "mojo|mojo3", "mojo2", "mojo", "mojo3"):
                 r = self.init.run(f"st30_sync_out() {{ echo ran; }}\nunset CMD_VARIANT PROC_VARIANT\n{name}='{variant}'\n{calls[0]}\necho end")
-                self.assertEqual(r.stdout.split(), ["ran", "end"] if variant == "mojo3" else ["end"], (name, variant))
+                self.assertEqual(r.stdout.split(), ["ran", "end"] if variant in ("mojo", "mojo3") else ["end"], (name, variant))
 
-    def test_only_the_series_iii_tree_has_the_timer(self) -> None:
-        """Timer 7 and its pad are in the Series III tree: no tree a tested model boots, and no shared file, names them."""
-        for name in ("st10.dts", "st20.dts", "st300.dts", "wla.dts", "nand.dtsi", "ramoops.dtsi"):
+    def test_the_timer_is_in_the_two_trees_an_st30_boots_and_stands_still_there(self) -> None:
+        """Timer 7 is in the ST20's and the Series III's tree, stopped: nothing consumes the PWM, so only init can start it."""
+        for name in ("st10.dts", "st300.dts", "wla.dts", "nand.dtsi", "ramoops.dtsi"):
             text = (TREES / f"am335x-soundtap-{name}").read_text()
-            for word in ("timer7", "sync-out", "sync_out", "XDMA_EVENT_INTR1"):
+            for word in ("timer7", "sync-out", "sync_out", "XDMA_EVENT_INTR1", "0x9b4"):
                 self.assertNotIn(word, text, name)
-            # The pad by its number: only the ST20 has it, as its keypad strobe, a GPIO.
-            self.assertEqual([line.strip() for line in text.splitlines() if "0x9b4" in line],
-                             ["AM33XX_PADCONF(0x9b4, 0x08, MUX_MODE7) /* strobe  gpio0_20 */"] if name == "st20.dts" else [], name)
-        tree = (TREES / "am335x-soundtap-st20-iii.dts").read_text()
-        self.assertIn("ti,timers = <&timer7>;", tree)
-        self.assertIn("ti,clock-source = <0x00>;", tree)
-        self.assertIn("AM33XX_PADCONF(AM335X_PIN_XDMA_EVENT_INTR1, PIN_OUTPUT_PULLDOWN, MUX_MODE4)", tree)
+        for name, pad in (("st20.dts", "AM33XX_PADCONF(0x968, 0x00, MUX_MODE5) /* uart0_ctsn timer7 */"),
+                          ("st20-iii.dts", "AM33XX_PADCONF(AM335X_PIN_XDMA_EVENT_INTR1, PIN_OUTPUT_PULLDOWN, MUX_MODE4) /* timer7 */")):
+            tree = (TREES / f"am335x-soundtap-{name}").read_text()
+            self.assertEqual(tree.count("ti,timers = <&timer7>;"), 1, name)
+            self.assertIn("ti,clock-source = <0x00>;", tree)
+            self.assertEqual([line.strip() for line in tree.splitlines() if "timer7 */" in line], [pad])
+            self.assertEqual(tree.count("&sync_out_pwm"), 0, name)  # no pwms = <&sync_out_pwm ...>: no driver turns it on
+            self.assertEqual(tree.count("&sync_out_pins"), 1, name)
+        # The ST20's keypad strobe stays where it is, on the other pad, as a GPIO.
+        st20 = (TREES / "am335x-soundtap-st20.dts").read_text()
+        self.assertEqual([line.strip() for line in st20.splitlines() if "0x9b4" in line],
+                         ["AM33XX_PADCONF(0x9b4, 0x08, MUX_MODE7) /* strobe  gpio0_20 */"])
 
 
 if __name__ == "__main__":

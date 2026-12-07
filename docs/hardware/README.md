@@ -38,6 +38,6 @@ Which features work on which model is in the [compatibility matrix](../owners/co
   amplifier controller, the Portable's battery and the adapter's host link, and the tests that
   pin it.
 - [ST30 sync-out clock](st30-sync-out.md): the clock Bose runs on the SoundTouch 30 alone, and
-  what SoundTap does about it on the Series III. Unproven on hardware.
+  what SoundTap does about it. Unproven on hardware.
 - [Infrared contract](st10/remote-control.md#the-infrared-contract): receive only, for the ST10
   and the ST20.

@@ -24,7 +24,8 @@ The stock `lisa_scm` tree is `spotty_scm` with five changes:
 - The codec script is `lisa_scm_normal.cfg`.
 - USB0 is peripheral only.
 - `spidev@0` loses its status line but stays enabled.
-- There is no sync-out.
+- There is no sync-out clock: timer 7 is muxed on `uart0_ctsn` but left stopped (run, divider
+  and match 0). SoundTap's `am335x-soundtap-lisa-scm` tree, built on the ST20's, holds it the same way.
 
 So on the SCM the adapter has the ST20's BCO network, codec and panel nodes, no Bluetooth,
 and the same host link. Its rootfs shares every binary with `lisa.sm2`; only the product XMLs

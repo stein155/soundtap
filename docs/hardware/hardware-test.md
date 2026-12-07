@@ -681,7 +681,7 @@ prohibited and historical results are not silently counted as pending executable
 | Audio goes through the bus only (the Mixer is the one audio path, no legacy direct path): TuneIn plus AirPlay or Bluetooth play in turn at volume 3 and the sound is clean, `/api/debug` shows the bus fifo ok and asound on the bus config, the speaker goes back to standby afterwards | open |
 | Init boots the mainline kernel only (no stock-kernel branch): the speaker boots to the confirm, the init log (`/tmp/soundtap.log`) has no missing-variable stop under `set -u`, and the audio path and Wi-Fi come up, volume at most 3, standby afterwards | open |
 
-### ST20 (76 open)
+### ST20 (77 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -774,6 +774,7 @@ prohibited and historical results are not silently counted as pending executable
 | ROM-USB restore of the release's boot chain (`recovery/scripts/rom-usb-restore.py`, [recovery tools](install-records.md#repairing-the-boot-chain-over-rom-usb)): busy pad held, the RAM SPL of the tool's U-Boot build from the ROM | open |
 | Audio path is the bus only, checked without sound: `/api/debug` shows the bus fifo ok and asound on the bus config; no playback unless the owner says so | open |
 | Init boots the mainline kernel only (no stock-kernel branch): the speaker boots to the confirm, the init log (`/tmp/soundtap.log`) has no missing-variable stop under `set -u`, and the audio path and Wi-Fi come up, checked without sound (no playback unless the owner says so) | open |
+| Sync-out pad on the ST20 ([ST30 sync-out](st30-sync-out.md)), silent, no playback: as root, `devmem 0x44e10968 32` reads `0x00000005` (`uart0_ctsn` as timer 7, as stock); `/sys/class/pwm` has a chip whose `device/of_node/name` is `sync-out-pwm`, with no `pwm0` exported; the init log has no `ST30 sync-out` line; the keypad, the panel and the Wi-Fi lamp work as before, and the audio path comes up, checked without sound | open |
 
 ### WLA (52 open)
 

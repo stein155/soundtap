@@ -13,7 +13,8 @@
  * - The codec script, lisa_scm_normal.cfg (variant= below; the speaker's own). Unlike the SM2
  *   adapter this one keeps the ST20's AIC3256.
  * - USB0 is peripheral only, as the ST20 tree already has it.
- * - spidev@0 and the sync-out: no change that matters here.
+ * - spidev@0 and the sync-out: no change that matters here. The ST20 tree's timer 7 on
+ *   uart0_ctsn stays stopped, as in stock's lisa_scm (run 0, divider and match 0).
  * The network is the ST20's: the BCO runs SoundTap's own BCO app (ADR 0031).
  */
 #include "am335x-soundtap-st20.dts"

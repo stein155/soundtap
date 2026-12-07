@@ -27,20 +27,29 @@ module (pad 0x168).
 
 ## What SoundTap does
 
-- **SoundTouch 30 Series III (`mojo3`).** The Series III tree gives timer 7 and its pad to the
-  kernel's PWM driver, with the system clock as its source and the same toggle mode as stock.
-  The timer stays stopped, as on a stock SoundTouch 20 Series III. On `mojo3`, and on no other
-  variant, init sets a period of 333 ns and a duty cycle of 125 ns and turns it on: at 24 MHz
-  that is 8 ticks and 3 ticks, which gives the load and match registers stock writes. Init
-  logs what it set; if the PWM is missing or refuses, it logs an error and the boot goes on.
-- **SoundTouch 30, first and second series (`mojo`).** No clock. This board boots the
-  SoundTouch 20's tree, which does not mux the pad, and the pad cannot be muxed from outside
-  the kernel: the AM335x takes writes to its pad registers only in privileged mode. Giving
-  the pad to the kernel means a change to the tree a tested SoundTouch 20 boots, which has
-  not been decided.
+Both trees an ST30 can boot give timer 7 and its pad to the kernel's PWM driver, with the
+system clock as its source and the same toggle mode as stock. Nothing in either tree uses
+that PWM, so the timer stays stopped, as it does on a stock SoundTouch 20. On the variants
+`mojo` and `mojo3`, and on no other, init sets a period of 333 ns and a duty cycle of 125 ns
+and turns it on: at 24 MHz that is 8 ticks and 3 ticks, which gives the load and match
+registers stock writes. Init logs what it set; if the PWM is missing or refuses, it logs an
+error and the boot goes on.
 
-  A `mojo` whose variant resistor could not be read is taken for a `spotty` by U-Boot, so
-  nothing keyed on `mojo` would run on it either.
+- **SoundTouch 30 Series III (`mojo3`).** The Series III tree, pad `xdma_event_intr1`.
+- **SoundTouch 30, first and second series (`mojo`).** The SoundTouch 20's tree, pad
+  `uart0_ctsn`. A `mojo` whose variant resistor could not be read is taken for a `spotty` by
+  U-Boot, so it gets no clock.
+
+### What this changes on a SoundTouch 20
+
+The SoundTouch 20 boots the same tree as the first ST30, so one pad changes on it:
+`uart0_ctsn` (pad 0x168) was not muxed by SoundTap at all, and is now the output of timer 7,
+which stands still. That is what Bose's own software does on a SoundTouch 20. Nothing in
+SoundTap used the pad before, and the keypad strobe is on another pad (`xdma_event_intr1`,
+as a GPIO), which is untouched. The Portable (`taigan`, `am335x-soundtap-portable`) and the scm
+adapter (`lisa`, `am335x-soundtap-lisa-scm`) boot trees built on the SoundTouch 20's and get
+the same pad and the same stopped timer, as Bose has it on them too (run 0 in `taigan_scm`
+and `lisa_scm`).
 
 ## Open on hardware
 
@@ -48,4 +57,6 @@ module (pad 0x168).
 - Which part of the cycle is high. The driver's toggle mode gives one part of 2 or 3 ticks
   and one of the rest of the 8; the code does not say which is the high one.
 - Whether a SoundTouch 30 plays cleanly, or at all, without the clock, and whether SoundTap's
-  clock on `mojo3` is the one the board expects. Nobody has run any of this on a SoundTouch 30.
+  clock is the one the board expects. Nobody has run any of this on a SoundTouch 30.
+- On a SoundTouch 20: that the pad as a stopped timer output changes nothing. It is stock's
+  state, and it has to be seen once on a SoundTouch 20 running SoundTap.
