@@ -467,6 +467,7 @@ const zhHant: Messages = {
   errClockNotSet: '揚聲器的時鐘尚未校準',
   errBootUnconfirmed: '揚聲器仍在檢查上次更新',
   errStorageFull: '揚聲器儲存空間已滿',
+  errLowMemory: '揚聲器可用記憶體不足；請重新啟動後再試',
   crashTitle: '發生問題',
   crashHint: '此頁面發生問題。請重新載入後再試一次。',
   crashReportsSetting: '提供當機報告',

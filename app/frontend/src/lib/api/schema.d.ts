@@ -4211,7 +4211,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Code clock_not_set: NTP has not set the speaker's clock since boot, so it does not ask GitHub yet. */
+                /** @description Code clock_not_set: NTP has not set the speaker's clock since boot, so it does not ask GitHub yet. Code low_memory: the new app would not fit in RAM next to the running one; nothing was downloaded. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -4415,6 +4415,13 @@ export interface paths {
                 };
                 /** @description This build cannot replace soundtapd. */
                 501: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Code low_memory: the app would not fit in RAM next to the running one. Refused before the first byte, or once a body without a Content-Length grows past the room there is. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5088,7 +5095,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), storage_full (507), internal (500). */
+        /** @description The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), storage_full (507), low_memory (503, an app install refused before its first byte: the new app would not fit in RAM next to the running one), internal (500). */
         Error: {
             /** @description What went wrong, in English, for a person. Its wording may change in any release. */
             error: string;
@@ -5096,7 +5103,7 @@ export interface components {
              * @description What went wrong, for a program: stable across releases, so a client says it in its own language. The list is open: treat a code you do not know as the generic failure the status says.
              * @enum {string}
              */
-            code: "invalid_request" | "not_found" | "method_not_allowed" | "forbidden" | "signature_invalid" | "confirm_required" | "not_confirmed" | "confirm_superseded" | "busy" | "conflict" | "timeout" | "too_large" | "package_rejected" | "precondition_failed" | "unsupported" | "unavailable" | "clock_not_set" | "boot_unconfirmed" | "upstream_failed" | "storage_full" | "internal";
+            code: "invalid_request" | "not_found" | "method_not_allowed" | "forbidden" | "signature_invalid" | "confirm_required" | "not_confirmed" | "confirm_superseded" | "busy" | "conflict" | "timeout" | "too_large" | "package_rejected" | "precondition_failed" | "unsupported" | "unavailable" | "clock_not_set" | "boot_unconfirmed" | "upstream_failed" | "storage_full" | "low_memory" | "internal";
         };
         Preset: {
             slot: number;

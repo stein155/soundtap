@@ -498,6 +498,7 @@ const sv: Messages = {
   errClockNotSet: 'högtalarens klocka är inte ställd än',
   errBootUnconfirmed: 'högtalaren kontrollerar fortfarande sin senaste uppdatering',
   errStorageFull: 'högtalarens lagring är full',
+  errLowMemory: 'högtalaren har för lite ledigt minne; starta om den och försök igen',
   crashTitle: 'Något gick fel',
   crashHint: 'Sidan stötte på ett problem. Läs in den igen för att försöka på nytt.',
   crashReportsSetting: 'Erbjud kraschrapporter',

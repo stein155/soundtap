@@ -504,6 +504,7 @@ const ja: Messages = {
   errClockNotSet: 'スピーカーの時計がまだ合っていません',
   errBootUnconfirmed: 'スピーカーは前回の更新をまだ確認しています',
   errStorageFull: 'スピーカーのストレージがいっぱいです',
+  errLowMemory: 'スピーカーの空きメモリが不足しています。再起動してからもう一度お試しください',
   crashTitle: '問題が発生しました',
   crashHint: 'このページで問題が発生しました。再読み込みしてもう一度お試しください。',
   crashReportsSetting: 'クラッシュレポートを用意する',

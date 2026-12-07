@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -74,6 +75,7 @@ func soundtapdServer(t *testing.T) appFixture {
 	handler := New(slog.New(slog.DiscardHandler), "")
 	handler.EnableSoundTapdUpdate(run, base, dir, "", func() { restarted <- struct{}{} })
 	handler.soundtapd.main = info.Path
+	handler.soundtapd.meminfo = writeMeminfo(t, 1<<30) // the test host's own RAM must not decide
 
 	return appFixture{handler: handler, update: handler.soundtapd, restarted: restarted, bin: bin}
 }
@@ -375,17 +377,19 @@ func TestReceiveSoundTapdTellsWhoFailed(t *testing.T) {
 
 	var failed installError
 
-	_, err := receiveSoundTapd(strings.NewReader("x"), filepath.Join(t.TempDir(), "missing", "run.new"))
+	_, err := receiveSoundTapd(strings.NewReader("x"), filepath.Join(t.TempDir(), "missing", "run.new"),
+		soundtapdMaxSize)
 	if !errors.As(err, &failed) || strings.Contains(failed.msg, "missing") {
 		t.Errorf("unwritable path: %v, want an installError without the path in its message", err)
 	}
 
-	_, err = receiveSoundTapd(iotest.ErrReader(io.ErrUnexpectedEOF), filepath.Join(t.TempDir(), "run.new"))
+	_, err = receiveSoundTapd(iotest.ErrReader(io.ErrUnexpectedEOF), filepath.Join(t.TempDir(), "run.new"),
+		soundtapdMaxSize)
 	if err == nil || errors.As(err, &failed) {
 		t.Errorf("failing body: %v, want a client error", err)
 	}
 
-	sum, err := receiveSoundTapd(strings.NewReader("x"), filepath.Join(t.TempDir(), "run.new"))
+	sum, err := receiveSoundTapd(strings.NewReader("x"), filepath.Join(t.TempDir(), "run.new"), soundtapdMaxSize)
 	if err != nil || sum != "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" {
 		t.Errorf("good body: %q, %v", sum, err)
 	}
@@ -463,5 +467,111 @@ func TestSoundTapdNeedsRetriesABusyUpload(t *testing.T) {
 
 	if busy != 1 {
 		t.Fatalf("the probe found the upload busy %d times, want once", busy)
+	}
+}
+
+// writeMeminfo is a /proc/meminfo with MemAvailable at availKB.
+func writeMeminfo(t *testing.T, availKB int64) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "meminfo")
+	text := "MemTotal:         113124 kB\nMemFree:           11296 kB\nMemAvailable:   " +
+		strconv.FormatInt(availKB, 10) + " kB\nBuffers:               0 kB\n"
+
+	err := os.WriteFile(path, []byte(text), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+// An ST20 has no swap and panics on OOM, so room keeps appReserve free beside the new app
+// on tmpfs. The numbers are the ST20's: app 5615ab0 is 19,464,354 bytes; 35,216 KiB was
+// available the morning an app install with extra copies panicked it, and a streamed one
+// went in at 40 MiB.
+func TestAppRoomKeepsTheReserve(t *testing.T) {
+	t.Parallel()
+
+	const app = 19_464_354
+
+	cases := map[string]struct {
+		availKB int64
+		size    int64
+		ok      bool
+	}{
+		"ST20 after the panic, size unknown": {35_216, -1, true},
+		"ST20 after the panic, size known":   {35_216, app, true},
+		"30 MiB, size unknown":               {30 << 10, -1, false},
+		"30 MiB, size known":                 {30 << 10, app, false},
+		"a smaller app at 30 MiB":            {30 << 10, 17 << 20, true},
+		"nothing free":                       {0, app, false},
+	}
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			handler := New(slog.New(slog.DiscardHandler), "")
+			run := filepath.Join(t.TempDir(), "soundtapd")
+			handler.EnableSoundTapdUpdate(run, "", t.TempDir(), "", func() {})
+			handler.soundtapd.meminfo = writeMeminfo(t, tcase.availKB)
+
+			err := os.WriteFile(run, nil, 0o600)
+			if err == nil {
+				err = os.Truncate(run, app) // sparse: only its size counts
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			limit, err := handler.soundtapd.room(tcase.size)
+			if tcase.ok != (err == nil) || (err != nil && !errors.Is(err, ErrLowMemory)) {
+				t.Fatalf("room(%d) at %d KiB: %v, want ok %v", tcase.size, tcase.availKB, err, tcase.ok)
+			}
+
+			if tcase.ok && limit != tcase.availKB<<10-appReserve {
+				t.Errorf("limit %d, want MemAvailable less the %d reserve", limit, appReserve)
+			}
+
+			if tcase.ok != (handler.AppRoom(tcase.size) == nil) {
+				t.Errorf("AppRoom(%d) disagrees with room", tcase.size)
+			}
+		})
+	}
+}
+
+// An upload the speaker has no room for is refused with low_memory before a byte reaches
+// tmpfs; one without a Content-Length is cut off where the room ends.
+func TestSoundTapdUploadRefusedWithoutRoom(t *testing.T) {
+	t.Parallel()
+
+	for _, chunked := range []bool{false, true} {
+		app := soundtapdServer(t)
+		upload := append(append([]byte{}, app.bin...), make([]byte, 64<<10)...)
+		// Room for the running app's size and the reserve, not for the 64 KiB more.
+		app.update.meminfo = writeMeminfo(t, (int64(len(app.bin))+appReserve)>>10+1)
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, soundtapdUpdatePath,
+			bytes.NewReader(upload))
+		req.Header.Set("X-SoundTap-Confirm", confirmSoundTapd)
+
+		if chunked {
+			req.ContentLength = -1
+		}
+
+		rec := httptest.NewRecorder()
+		app.handler.postSoundTapd(rec, req)
+
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"low_memory"`) {
+			t.Fatalf("chunked %v: status %d %s, want 503 low_memory", chunked, rec.Code, rec.Body)
+		}
+
+		for _, path := range []string{app.update.run + ".new", app.update.override + ".gz"} {
+			_, err := os.Stat(path)
+			if err == nil {
+				t.Errorf("chunked %v: the refused upload left %s", chunked, path)
+			}
+		}
 	}
 }

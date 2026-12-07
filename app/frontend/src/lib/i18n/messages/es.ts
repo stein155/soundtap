@@ -501,6 +501,7 @@ const es: Messages = {
   errClockNotSet: 'el reloj del altavoz aún no está en hora',
   errBootUnconfirmed: 'el altavoz aún está comprobando su última actualización',
   errStorageFull: 'el almacenamiento del altavoz está lleno',
+  errLowMemory: 'al altavoz le falta memoria; reinícialo y vuelve a intentarlo',
   crashTitle: 'Algo ha salido mal',
   crashHint: 'Esta página ha tenido un problema. Recárgala para volver a intentarlo.',
   crashReportsSetting: 'Ofrecer informes de fallos',

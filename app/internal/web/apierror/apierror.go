@@ -67,6 +67,8 @@ const (
 	UpstreamFailed Code = "upstream_failed"
 	// StorageFull is a write that failed because the speaker's storage is full.
 	StorageFull Code = "storage_full"
+	// LowMemory is an install the speaker has too little free RAM for at the moment.
+	LowMemory Code = "low_memory"
 	// Internal is any other failure on the speaker's side.
 	Internal Code = "internal"
 )
@@ -77,7 +79,7 @@ func Codes() []Code {
 		InvalidRequest, NotFound, MethodNotAllowed, Forbidden, SignatureInvalid,
 		ConfirmRequired, NotConfirmed, ConfirmSuperseded, Busy, Conflict, Timeout, TooLarge,
 		PackageRejected, PreconditionFailed, Unsupported, Unavailable, ClockNotSet, BootUnconfirmed,
-		UpstreamFailed, StorageFull, Internal,
+		UpstreamFailed, StorageFull, LowMemory, Internal,
 	}
 }
 

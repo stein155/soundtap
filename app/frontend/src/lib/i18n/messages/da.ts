@@ -497,6 +497,7 @@ const da: Messages = {
   errClockNotSet: 'højttalerens ur er ikke stillet endnu',
   errBootUnconfirmed: 'højttaleren kontrollerer stadig sin seneste opdatering',
   errStorageFull: 'højttalerens lager er fuldt',
+  errLowMemory: 'højttaleren har for lidt ledig hukommelse; genstart den, og prøv igen',
   crashTitle: 'Noget gik galt',
   crashHint: 'Siden løb ind i et problem. Genindlæs den for at prøve igen.',
   crashReportsSetting: 'Tilbyd nedbrudsrapporter',

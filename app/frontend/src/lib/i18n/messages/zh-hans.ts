@@ -466,6 +466,7 @@ const zhHans: Messages = {
   errClockNotSet: '扬声器的时钟尚未校准',
   errBootUnconfirmed: '扬声器仍在检查上次更新',
   errStorageFull: '扬声器存储空间已满',
+  errLowMemory: '扬声器可用内存不足；请重启后再试',
   crashTitle: '出现问题',
   crashHint: '此页面遇到问题。请重新加载后再试。',
   crashReportsSetting: '提供崩溃报告',

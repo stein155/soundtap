@@ -504,6 +504,7 @@ const hu: Messages = {
   errClockNotSet: 'a hangszóró órája még nincs beállítva',
   errBootUnconfirmed: 'a hangszóró még ellenőrzi a legutóbbi frissítését',
   errStorageFull: 'a hangszóró tárhelye megtelt',
+  errLowMemory: 'a hangszórónak kevés a szabad memóriája; indítsa újra, és próbálja meg újra',
   crashTitle: 'Hiba történt',
   crashHint: 'Ezen az oldalon hiba lépett fel. Töltse be újra, és próbálja meg ismét.',
   crashReportsSetting: 'Összeomlási jelentések felajánlása',

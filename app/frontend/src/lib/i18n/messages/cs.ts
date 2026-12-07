@@ -499,6 +499,7 @@ const cs: Messages = {
   errClockNotSet: 'hodiny reproduktoru ještě nejsou nastavené',
   errBootUnconfirmed: 'reproduktor ještě kontroluje poslední aktualizaci',
   errStorageFull: 'úložiště reproduktoru je plné',
+  errLowMemory: 'reproduktor má málo volné paměti; restartujte ho a zkuste to znovu',
   crashTitle: 'Něco se pokazilo',
   crashHint: 'Na této stránce došlo k chybě. Načtěte ji znovu a zkuste to ještě jednou.',
   crashReportsSetting: 'Nabízet hlášení o pádech',

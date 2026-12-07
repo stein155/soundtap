@@ -500,6 +500,7 @@ const sl: Messages = {
   errClockNotSet: 'ura zvočnika še ni nastavljena',
   errBootUnconfirmed: 'zvočnik še preverja zadnjo posodobitev',
   errStorageFull: 'shramba zvočnika je polna',
+  errLowMemory: 'zvočnik ima premalo prostega pomnilnika; znova ga zaženite in poskusite znova',
   crashTitle: 'Nekaj je šlo narobe',
   crashHint: 'Na tej strani je prišlo do težave. Znova jo naložite in poskusite znova.',
   crashReportsSetting: 'Ponujaj poročila o sesutjih',

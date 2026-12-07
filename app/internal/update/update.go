@@ -140,6 +140,9 @@ type AppInstaller interface {
 	// StagingPath is where the download goes: next to the copy that runs, on a
 	// filesystem with room for it (/tmp is too small on these speakers).
 	StagingPath() string
+	// AppRoom refuses, before the download, an app of size bytes (-1 when unknown) that
+	// the speaker has no RAM for next to the running one.
+	AppRoom(size int64) error
 	// InstallApp checks, stores and starts the binary at path. On success the process
 	// restarts shortly after it returns.
 	InstallApp(path string) error
@@ -271,6 +274,15 @@ func (m *Manager) Start(ctx context.Context, tag string) (string, bool, error) {
 		m.mu.Unlock()
 
 		return target, false, fmt.Errorf("%s %w", target, ErrBelowFloor)
+	}
+	// The download goes to tmpfs, so RAM, next to the running app: refused here, where the
+	// caller hears why, rather than risking an out-of-memory panic halfway. GitHub's size
+	// is not known yet; the running app's stands in for it.
+	err = m.app.AppRoom(-1)
+	if err != nil {
+		m.mu.Unlock()
+
+		return target, false, fmt.Errorf("%s: %w", target, err)
 	}
 	// Only a named tag may be older, a signed release like any other, so without a press
 	// (ADR 0048, ADR 0118); the tagless update, also Home Assistant's, never goes back.

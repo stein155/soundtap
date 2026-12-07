@@ -284,6 +284,17 @@ func (s *Server) Nudge() { s.hub.nudge() }
 // StagingPath is where a downloaded app update waits for InstallApp.
 func (s *Server) StagingPath() string { return s.fw.StagingPath() }
 
+// AppRoom refuses, with firmware.ErrLowMemory, an app download of size bytes (-1 when
+// unknown) that the speaker has no RAM for.
+func (s *Server) AppRoom(size int64) error {
+	err := s.fw.AppRoom(size)
+	if err != nil {
+		return fmt.Errorf("app update: %w", err)
+	}
+
+	return nil
+}
+
 // InstallApp installs the app binary at path as the next soundtapd.
 func (s *Server) InstallApp(path string) error {
 	err := s.fw.InstallApp(path)
@@ -481,6 +492,9 @@ func (s *Server) updateApp(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, update.ErrBelowFloor):
 		// An older release than this route installs: the upload with the press takes it.
 		apiErrorCode(w, http.StatusConflict, apierror.Conflict, err.Error())
+	case errors.Is(err, firmware.ErrLowMemory):
+		// Refused before the download: the new app would not fit in RAM next to this one.
+		apiErrorCode(w, http.StatusServiceUnavailable, apierror.LowMemory, err.Error())
 	case errors.Is(err, update.ErrClockNotSet):
 		apiErrorCode(w, http.StatusServiceUnavailable, apierror.ClockNotSet, update.ErrClockNotSet.Error())
 	case err != nil:

@@ -503,6 +503,7 @@ const af: Messages = {
   errClockNotSet: 'die luidspreker se horlosie is nog nie gestel nie',
   errBootUnconfirmed: 'die luidspreker kontroleer nog sy laaste opdatering',
   errStorageFull: 'die luidspreker se geheue is vol',
+  errLowMemory: 'die luidspreker het te min vrye werkgeheue; herbegin dit en probeer weer',
   crashTitle: 'Iets het skeefgeloop',
   crashHint: 'Hierdie bladsy het ’n probleem teëgekom. Herlaai dit om weer te probeer.',
   crashReportsSetting: 'Bied ineenstortingsverslae aan',

@@ -327,10 +327,24 @@ The SoundTap app (soundtapd with the UI) also has its own lane ([ADR 0035](../de
 ```mermaid
 flowchart LR
   REL["release.yml lane=app<br/>app-vX.Y.Z: SoundTap-app-X.Y.Z-armv7.bin"] --> UI[Updates page: App] --> API["POST /api/soundtapd"]
-  API --> CHK{"ELF + Go main +<br/>app -os-api &le; /etc/soundtap/os-api?"}
+  API --> MEM{"MemAvailable &ge; app + 12 MiB<br/>and room on tmpfs?"}
+  MEM -->|no| LOW[refused: low_memory, nothing received]
+  MEM -->|yes| CHK{"ELF + Go main +<br/>app -os-api &le; /etc/soundtap/os-api?"}
   CHK -->|no| REF[refused, nothing stored]
   CHK -->|yes| NV["/mnt/nv override (.gz, .base, .trial)"] --> RS[restart into the new app]
 ```
+
+The new app lands on the tmpfs `/run/audio-bin`, so in RAM, next to the running one (about
+19 MB each), on boards with 128 MiB, no swap and `vm/panic_on_oom=2`: running out of memory
+there reboots the speaker halfway through the update. So both ways in, an upload and the
+Update button's download, first ask `room` in `internal/web/firmware/soundtapd.go`: the app's
+size (the Content-Length, or the running app's when unknown) plus a 12 MiB reserve must fit in
+`MemAvailable`, and the app in the tmpfs' free space. Otherwise the speaker answers 503
+`low_memory` before the first byte; an upload without a Content-Length is cut off where the
+room ends. The reserve, measured with a 19.5 MB app: the `-os-api` probe takes about 2.5 MiB,
+then the gzip writer 0.8 MiB and the 9.4 MiB compressed copy can wait in the page cache until
+its fsync; 1.8 MiB is left for the media daemons. An ST20 at its usual 35-40 MiB available
+installs; one under about 31 MiB refuses until it is restarted.
 
 The override survives restarts and reboots while its recorded Core base still matches.
 A failed trial, repeated failures, a changed base or `DELETE /api/soundtapd` returns to the

@@ -506,6 +506,7 @@ const nl: Messages = {
   errClockNotSet: 'de klok van de luidspreker is nog niet ingesteld',
   errBootUnconfirmed: 'de luidspreker controleert de laatste update nog',
   errStorageFull: 'de opslag van de luidspreker is vol',
+  errLowMemory: 'de luidspreker heeft te weinig vrij geheugen; herstart hem en probeer het opnieuw',
   crashTitle: 'Er ging iets mis',
   crashHint: 'Deze pagina liep tegen een probleem aan. Herlaad hem om het opnieuw te proberen.',
   crashReportsSetting: 'Crashrapporten aanbieden',

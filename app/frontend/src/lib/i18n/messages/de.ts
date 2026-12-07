@@ -513,6 +513,8 @@ const de: Messages = {
   errClockNotSet: 'die Uhr des Lautsprechers ist noch nicht gestellt',
   errBootUnconfirmed: 'der Lautsprecher prüft noch sein letztes Update',
   errStorageFull: 'der Speicher des Lautsprechers ist voll',
+  errLowMemory:
+    'der Lautsprecher hat zu wenig freien Arbeitsspeicher; starte ihn neu und versuche es erneut',
   crashTitle: 'Etwas ist schiefgelaufen',
   crashHint:
     'Auf dieser Seite ist ein Problem aufgetreten. Laden Sie sie neu, um es noch einmal zu versuchen.',

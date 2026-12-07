@@ -498,6 +498,7 @@ const tr: Messages = {
   errClockNotSet: 'hoparlörün saati henüz ayarlanmadı',
   errBootUnconfirmed: 'hoparlör son güncellemeyi hâlâ denetliyor',
   errStorageFull: 'hoparlörün depolama alanı dolu',
+  errLowMemory: 'hoparlörün boş belleği az; yeniden başlatıp tekrar deneyin',
   crashTitle: 'Bir şeyler ters gitti',
   crashHint: 'Bu sayfada bir sorun oluştu. Yeniden denemek için sayfayı yeniden yükleyin.',
   crashReportsSetting: 'Çökme raporları öner',

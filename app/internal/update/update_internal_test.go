@@ -53,6 +53,9 @@ func syncedManager(version string) *Manager {
 	return mgr
 }
 
+// errLowMemory is an install step without RAM for the app.
+var errLowMemory = errors.New("low on memory")
+
 // errNoRoom is an install step that fails.
 var errNoRoom = errors.New("no room")
 
@@ -61,6 +64,8 @@ type fakeApp struct {
 	staging   string
 	installed []byte
 	err       error
+	// room is what AppRoom answers.
+	room error
 	// progress, when set, is read as the install step runs.
 	progress func() (int, bool)
 	pct      int
@@ -69,10 +74,11 @@ type fakeApp struct {
 
 // newFakeApp is an install step that stages at staging and succeeds.
 func newFakeApp(staging string) *fakeApp {
-	return &fakeApp{staging: staging, installed: nil, err: nil, progress: nil, pct: 0, pctOK: false}
+	return &fakeApp{staging: staging, installed: nil, err: nil, room: nil, progress: nil, pct: 0, pctOK: false}
 }
 
 func (a *fakeApp) StagingPath() string { return a.staging }
+func (a *fakeApp) AppRoom(int64) error { return a.room }
 func (a *fakeApp) InstallApp(path string) error {
 	a.installed, _ = os.ReadFile(path)
 	if a.progress != nil {
@@ -895,4 +901,28 @@ func TestClockGateOnlyOnASpeaker(t *testing.T) {
 	if err != nil || latest != "app-v0.2.0" {
 		t.Fatalf("Latest off a speaker = %q, %v; want app-v0.2.0", latest, err)
 	}
+}
+
+// An app the speaker has no RAM for is refused before the download, where the caller hears
+// why, and leaves the lock free.
+func TestStartRefusesAnAppWithoutRoom(t *testing.T) {
+	t.Setenv("SOUNDTAP_FIRMWARE", "1")
+
+	hub := github{"releases": `[{"tag_name":"app-v0.2.0"}]`}
+	mgr := testManager(t)
+	mgr.client, mgr.download = &http.Client{Transport: hub}, &http.Client{Transport: hub}
+	app := newFakeApp(filepath.Join(t.TempDir(), "soundtapd.new"))
+	app.room = errLowMemory
+	mgr.SetAppInstaller(app)
+
+	_, _, err := mgr.Start(context.Background(), "")
+	if !errors.Is(err, errLowMemory) {
+		t.Fatalf("Start = %v, want the install step's low-memory refusal", err)
+	}
+
+	if !mgr.mu.TryLock() {
+		t.Fatal("a refused app left the update lock held")
+	}
+
+	mgr.mu.Unlock()
 }

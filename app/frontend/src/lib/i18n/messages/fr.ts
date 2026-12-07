@@ -507,6 +507,7 @@ const fr: Messages = {
   errClockNotSet: 'l’horloge de l’enceinte n’est pas encore réglée',
   errBootUnconfirmed: 'l’enceinte vérifie encore sa dernière mise à jour',
   errStorageFull: 'le stockage de l’enceinte est plein',
+  errLowMemory: 'l’enceinte manque de mémoire vive ; redémarrez-la et réessayez',
   crashTitle: 'Un problème est survenu',
   crashHint: 'Cette page a rencontré un problème. Rechargez-la pour réessayer.',
   crashReportsSetting: 'Proposer des rapports de plantage',

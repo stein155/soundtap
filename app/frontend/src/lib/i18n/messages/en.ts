@@ -495,6 +495,7 @@ const en = {
   errClockNotSet: 'the speaker’s clock is not set yet',
   errBootUnconfirmed: 'the speaker is still checking its last update',
   errStorageFull: 'the speaker’s storage is full',
+  errLowMemory: 'the speaker is low on memory; restart it and try again',
   crashTitle: 'Something went wrong',
   crashHint: 'This page ran into a problem. Reload it to try again.',
   crashReportsSetting: 'Offer crash reports',

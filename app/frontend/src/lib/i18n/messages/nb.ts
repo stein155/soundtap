@@ -496,6 +496,7 @@ const nb: Messages = {
   errClockNotSet: 'høyttalerens klokke er ikke stilt ennå',
   errBootUnconfirmed: 'høyttaleren kontrollerer fortsatt den siste oppdateringen',
   errStorageFull: 'høyttalerens lagringsplass er full',
+  errLowMemory: 'høyttaleren har for lite ledig minne; start den på nytt og prøv igjen',
   crashTitle: 'Noe gikk galt',
   crashHint: 'Siden fikk et problem. Last den inn på nytt for å prøve igjen.',
   crashReportsSetting: 'Tilby krasjrapporter',

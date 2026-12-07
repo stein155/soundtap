@@ -504,6 +504,7 @@ const pt: Messages = {
   errClockNotSet: 'o relógio do alto-falante ainda não está acertado',
   errBootUnconfirmed: 'o alto-falante ainda está verificando a última atualização',
   errStorageFull: 'o armazenamento do alto-falante está cheio',
+  errLowMemory: 'o alto-falante está com pouca memória; reinicie-o e tente novamente',
   crashTitle: 'Algo deu errado',
   crashHint: 'Esta página encontrou um problema. Recarregue-a para tentar novamente.',
   crashReportsSetting: 'Oferecer relatórios de falha',

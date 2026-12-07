@@ -503,6 +503,8 @@ const fi: Messages = {
   errClockNotSet: 'kaiuttimen kelloa ei ole vielä asetettu',
   errBootUnconfirmed: 'kaiutin tarkistaa vielä viimeisintä päivitystään',
   errStorageFull: 'kaiuttimen tallennustila on täynnä',
+  errLowMemory:
+    'kaiuttimella on liian vähän vapaata muistia; käynnistä se uudelleen ja yritä uudelleen',
   crashTitle: 'Jokin meni vikaan',
   crashHint: 'Tällä sivulla tapahtui virhe. Lataa se uudelleen ja yritä uudestaan.',
   crashReportsSetting: 'Tarjoa kaatumisraportteja',

@@ -505,6 +505,7 @@ const ro: Messages = {
   errClockNotSet: 'ceasul difuzorului nu este încă setat',
   errBootUnconfirmed: 'difuzorul încă verifică ultima actualizare',
   errStorageFull: 'spațiul de stocare al difuzorului este plin',
+  errLowMemory: 'difuzorul are prea puțină memorie liberă; reporniți-l și încercați din nou',
   crashTitle: 'Ceva nu a mers bine',
   crashHint: 'Această pagină a întâmpinat o problemă. Reîncărcați-o pentru a încerca din nou.',
   crashReportsSetting: 'Oferă rapoarte de blocare',

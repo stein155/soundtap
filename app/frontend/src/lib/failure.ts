@@ -24,6 +24,7 @@ const REASONS: Partial<Record<ApiErrorCode, I18nKey>> = {
   clock_not_set: 'errClockNotSet',
   boot_unconfirmed: 'errBootUnconfirmed',
   storage_full: 'errStorageFull',
+  low_memory: 'errLowMemory',
 };
 
 // The reason for a code as the speaker sent it: any string, a newer speaker's too.

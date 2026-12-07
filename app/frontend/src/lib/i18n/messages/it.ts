@@ -505,6 +505,7 @@ const it: Messages = {
   errClockNotSet: 'l’orologio del diffusore non è ancora impostato',
   errBootUnconfirmed: 'il diffusore sta ancora verificando l’ultimo aggiornamento',
   errStorageFull: 'la memoria del diffusore è piena',
+  errLowMemory: 'il diffusore ha poca memoria libera; riavvialo e riprova',
   crashTitle: 'Qualcosa è andato storto',
   crashHint: 'Questa pagina ha riscontrato un problema. Ricaricala per riprovare.',
   crashReportsSetting: 'Proponi segnalazioni di arresti anomali',

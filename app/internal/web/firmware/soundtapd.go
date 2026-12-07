@@ -34,8 +34,27 @@ import (
 // STU is installed. init.d/soundtap owns the boot side and the rollback; see there.
 const soundtapdUpdatePath = "/api/soundtapd"
 
-// soundtapdMaxSize bounds the upload. A soundtapd is about 9 MB.
+// soundtapdMaxSize bounds the upload. A soundtapd is about 19 MB.
 const soundtapdMaxSize = 32 << 20
+
+// appReserve is the RAM an app install needs beside the new binary's own bytes on tmpfs,
+// measured with app 5615ab0 (19,464,354 bytes): the -os-api probe takes about 2.5 MiB of its
+// own (its code is the tmpfs file's pages), and after it the gzip writer takes 0.8 MiB and
+// the 9.4 MiB compressed copy can sit in the page cache as dirty pages until its fsync.
+// The other 1.8 MiB is room for the media daemons, which do not stop for an install. The
+// speakers have no swap and panic on OOM (vm/panic_on_oom=2 in init.d/soundtap), so an
+// install that could run out of memory is refused instead: an ST20 at its usual 35-40 MiB
+// available has room for a 19 MB app; one under 31 MiB has not.
+const appReserve = 12 << 20
+
+// kibibyte and mebibyte are /proc/meminfo's kB and the unit the refusals count in.
+const (
+	kibibyte = 1 << 10
+	mebibyte = 1 << 20
+)
+
+// ErrLowMemory refuses an app install the speaker has no RAM for now.
+var ErrLowMemory = errors.New("the speaker has too little free memory to install the app")
 
 const (
 	// executableMode is the mode of an app binary: the upload, its stored copy and the
@@ -100,6 +119,7 @@ type soundtapdUpdate struct {
 	override string // the stored upload, without its .gz/.base/.trial suffixes
 	main     string // the Go main package an upload must have been built from
 	osAPI    string // the SoundTap Core level file (osapi.Path)
+	meminfo  string // /proc/meminfo, for MemAvailable
 	version  string // the running app's version, to tell an older upload
 	restart  func()
 	// probeBusy, when set, is called each time the probe finds the upload busy; a test lets
@@ -116,6 +136,7 @@ func (s *Handler) EnableSoundTapdUpdate(run, base, home, version string, restart
 		override:  filepath.Join(home, "soundtapd.override"),
 		main:      "github.com/stein155/soundtap/app/cmd/soundtapd",
 		osAPI:     osapi.Path,
+		meminfo:   "/proc/meminfo",
 		version:   strings.TrimPrefix(version, "app-v"),
 		restart:   restart,
 		probeBusy: nil,
@@ -191,7 +212,7 @@ func (s *Handler) postSoundTapd(w http.ResponseWriter, r *http.Request) {
 
 	tmp := update.run + ".new"
 
-	sum, err := receiveSoundTapd(r.Body, tmp)
+	sum, err := update.receive(r, tmp)
 	if err != nil {
 		_ = os.Remove(tmp)
 
@@ -240,6 +261,12 @@ func (s *Handler) postSoundTapd(w http.ResponseWriter, r *http.Request) {
 // receiveFailed answers an upload receiveSoundTapd could not take: the speaker's own
 // failure with a 500 (the path stays in the log), the client's with a 400.
 func (s *Handler) receiveFailed(w http.ResponseWriter, err error) {
+	if errors.Is(err, ErrLowMemory) {
+		apiErrorCode(w, http.StatusServiceUnavailable, apierror.LowMemory, err.Error())
+
+		return
+	}
+
 	if failed, ok := errors.AsType[installError](err); ok {
 		s.fail(w, failed.msg, failed.err)
 
@@ -294,6 +321,80 @@ func (u *soundtapdUpdate) restartSoon() {
 		time.Sleep(time.Second)
 		u.restart()
 	})
+}
+
+// room is how many bytes an app upload or download may write to tmpfs: what is left of
+// MemAvailable after appReserve, and no more than the tmpfs has free. It refuses with
+// ErrLowMemory when an app of size bytes does not fit; size is the Content-Length, -1 when
+// unknown, which counts as the running app's size: a new app is about as large. Both
+// routes ask before the first byte: POST /api/soundtapd and the self-update (AppRoom).
+func (u *soundtapdUpdate) room(size int64) (int64, error) {
+	if size < 0 {
+		info, err := os.Stat(u.run)
+		if err != nil {
+			return 0, installError{"sizing the running soundtapd failed", err}
+		}
+
+		size = info.Size()
+	}
+	// A declared size over the limit is receiveSoundTapd's to refuse, as too large.
+	size = min(size, soundtapdMaxSize)
+	limit := int64(soundtapdMaxSize)
+	// Without /proc/meminfo or statfs this is not a speaker: nothing to protect.
+	avail, ok := memAvailable(u.meminfo)
+	if ok {
+		limit = avail - appReserve
+	}
+
+	var stat syscall.Statfs_t
+	if syscall.Statfs(filepath.Dir(u.run), &stat) == nil {
+		// Bavail is a uint64, and Bsize's type differs by OS.
+		limit = min(limit, int64(stat.Bavail)*int64(stat.Bsize)) //nolint:gosec,unconvert // see above
+	}
+
+	if size > limit {
+		return 0, fmt.Errorf("%w: installing it takes %d MiB of RAM and %d MiB is free; "+
+			"restart the speaker and try again",
+			ErrLowMemory, (size+appReserve)/mebibyte, max(limit+appReserve, 0)/mebibyte)
+	}
+
+	return min(limit, soundtapdMaxSize), nil
+}
+
+// receive takes an upload into tmp if the speaker has room for it (room, receiveSoundTapd).
+func (u *soundtapdUpdate) receive(r *http.Request, tmp string) (string, error) {
+	limit, err := u.room(r.ContentLength)
+	if err != nil {
+		return "", err
+	}
+
+	return receiveSoundTapd(r.Body, tmp, limit)
+}
+
+// memAvailable reads MemAvailable from a /proc/meminfo, in bytes.
+func memAvailable(path string) (int64, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, false
+	}
+
+	for line := range strings.Lines(string(data)) {
+		if rest, found := strings.CutPrefix(line, "MemAvailable:"); found {
+			kb, err := strconv.ParseInt(strings.TrimSuffix(strings.TrimSpace(rest), " kB"), 10, 64)
+
+			return kb * kibibyte, err == nil
+		}
+	}
+
+	return 0, false
+}
+
+// AppRoom refuses with ErrLowMemory, before the download, an app self-update of size bytes
+// (-1 when unknown) that the speaker has no RAM for (room).
+func (s *Handler) AppRoom(size int64) error {
+	_, err := s.soundtapd.room(size)
+
+	return err
 }
 
 // StagingPath is where the app self-update downloads to (update.AppInstaller), on the
@@ -363,10 +464,12 @@ func (s *Handler) deleteSoundTapd(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// receiveSoundTapd writes the request body to path and returns its SHA-256. A failure on
-// the speaker's side is an installError, answered with a 500 that keeps the path in the
-// log; anything else is the client's and gets a 400.
-func receiveSoundTapd(body io.Reader, path string) (string, error) {
+// receiveSoundTapd writes the request body to path, at most limit bytes (room), and returns
+// its SHA-256. A failure on the speaker's side is an installError, answered with a 500 that
+// keeps the path in the log; a body past a limit under soundtapdMaxSize is ErrLowMemory: an
+// upload without a Content-Length that turns out larger than the speaker has room for.
+// Anything else is the client's and gets a 400.
+func receiveSoundTapd(body io.Reader, path string, limit int64) (string, error) {
 	// Executable: it is probed with -os-api and then runs as the new app.
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, executableMode)
 	if err != nil {
@@ -377,7 +480,7 @@ func receiveSoundTapd(body io.Reader, path string) (string, error) {
 	// A failed write is the speaker's (a full tmpfs, say), a failed read the client's.
 	dst := &writeRecorder{w: io.MultiWriter(file, hasher), err: nil}
 
-	written, err := io.Copy(dst, io.LimitReader(body, soundtapdMaxSize+1))
+	written, err := io.Copy(dst, io.LimitReader(body, limit+1))
 
 	cerr := file.Close()
 	if dst.err == nil && err == nil && cerr != nil {
@@ -392,7 +495,11 @@ func receiveSoundTapd(body io.Reader, path string) (string, error) {
 		return "", fmt.Errorf("upload: %w", err)
 	}
 
-	if written > soundtapdMaxSize {
+	if written > limit && limit < soundtapdMaxSize {
+		return "", fmt.Errorf("%w: the upload is larger than the %d MiB it has room for", ErrLowMemory, limit/mebibyte)
+	}
+
+	if written > limit {
 		return "", fmt.Errorf("%w %d bytes", errUploadTooLarge, soundtapdMaxSize)
 	}
 
