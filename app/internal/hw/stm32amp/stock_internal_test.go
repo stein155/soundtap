@@ -6,8 +6,9 @@ package stm32amp
 import "testing"
 
 // TestRegistersAreStocks pins the register numbers, sizes and bus timing to what stock's
-// snd-burnspa.ko holds (docs/hardware/coprocessor-facts.md): a change here is a change away
-// from the driver the controller was built for.
+// snd-burnspa.ko holds, and the address to stock's device tree (burnspa@1d in
+// burns_sm2.dts); see docs/hardware/coprocessor-facts.md. A change here is a change away from
+// the driver the controller was built for.
 func TestRegistersAreStocks(t *testing.T) {
 	t.Parallel()
 
@@ -33,7 +34,29 @@ func TestRegistersAreStocks(t *testing.T) {
 	for reg := range 0x100 {
 		want := reg == 0x06 || reg == 0x11
 		if writable(byte(reg)) != want {
-			t.Errorf("writable(%#02x) = %v, stock writes only 0x06 and 0x11", reg, !want)
+			t.Errorf("writable(%#02x) = %v: stock's driver can write 0x04, 0x05, 0x06, 0x10, "+
+				"0x11, 0x12, 0x14 and 0x15, and SoundTap chose to write only 0x06 and 0x11", reg, !want)
 		}
+	}
+}
+
+// TestFiveRoundsAndNoMore holds Read to stock's max_retry: a read whose pointer write is
+// refused four times still succeeds in the fifth round, five refusals fail it.
+func TestFiveRoundsAndNoMore(t *testing.T) {
+	t.Parallel()
+
+	amp, bus := newAmp(map[byte][]byte{RegAmpState: {1}})
+	bus.fail = maxRounds - 1
+
+	ampOn, err := amp.On()
+	if err != nil || !ampOn {
+		t.Fatalf("On = %v, %v after %d NACKs", ampOn, err, maxRounds-1)
+	}
+
+	bus.fail = maxRounds
+
+	_, err = amp.On()
+	if err == nil {
+		t.Fatalf("%d NACKs did not fail", maxRounds)
 	}
 }

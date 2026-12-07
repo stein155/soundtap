@@ -42,9 +42,18 @@ The module keeps its symbols. Its register table gives, per register, the number
 - In interruptStatus, bit 0 is the amplifier-state notice and bit 4 the amplifier fault.
 - The probe drives gpio75 low, waits 200 ms, drives gpio70 low, waits 200 ms and drives gpio70
   high.
+- Writes go through sysfs: one store function per register calls a shared one that ends in
+  `i2c_master_send`. Stock can write 0x04 ampState, 0x05 disableDCOffsetCheck, 0x06
+  i2sClocksValid, 0x10 thermalAttenuation, 0x11 sourceSelect, 0x12 interruptStatus, 0x14
+  muteState and 0x15 powerState.
+- The address, 0x1d, is not in the module: it comes from stock's device tree (`burnspa@1d` in
+  `burns_sm2.dts`).
+
+SoundTap writes only 0x06 and 0x11. That is SoundTap's own choice, not stock's limit.
 
 Pinned by `TestRegistersAreStocks` in `app/internal/hw/stm32amp`, for the registers SoundTap
-uses, the two sizes, the delay, the retry count and the two registers that may be written.
+uses, the two sizes, the delay, the retry count and SoundTap's two writable registers.
+`TestFiveRoundsAndNoMore` checks that a read gives up after the fifth round and not before.
 
 ## Portable battery (`BatteryMonitor`)
 
@@ -57,13 +66,18 @@ the values below are the same in both.
 - **Hold before SHIP.** In the HighVoltageFault state it compares the seconds since the state
   began with a personality value, which is 1 (0x2b4c0, 0x2b5e0), and ships when at least that
   many have passed ("HighVoltageFault state waited %d sec; now going to SHIP mode!").
-- **Critically discharged.** In the Discharging state `MonitorCharge` (0x2aad8) goes to
-  CriticallyDischarged when a 16-bit reading is 1 or less. That reading is taken to be RSOC:
-  it sits beside the voltage reading and the next log line is "Battery is fully discharged".
+- **Critically discharged.** In the Discharging state, a stripped function whose log lines
+  name `ChargeMonitor::MonitorCharge` loads a 16-bit reading and compares it with 1 (the `ldrh`
+  and `cmp #1` at 0x2aad8 to 0x2aadc, not the start of the function), and goes to
+  CriticallyDischarged when it is 1 or less. That
+  reading is taken to be RSOC: it sits beside the voltage reading and the next log line is
+  "Battery is fully discharged".
 - **Deep sleep.** The usage text gives the defaults: a nap of 30 minutes, and SHIP mode after
   8 days asleep. The personality tables hold 30 and 11520 (8 days in minutes).
 
 Pinned by `TestThresholdsAreStocks` in `app/internal/hw/battery`: 13000 mV, 1 s and 1 %.
+`TestStockBoundaries` checks the edges: on DC, 13000 mV held for the second does not ship the
+pack and 13001 mV does; on battery, 2 % does not and 1 % does.
 
 Not traced in this reading, so still as first written down and not pinned: the low-battery warning
 at 20 %, the four read tries 5 ms apart, the one-second poll (a personality value of 1000 may
@@ -84,6 +98,8 @@ The module keeps its symbols. The lisa.sm2 and lisa.scm packages carry the same 
   0.4 ms.
 - The table for 19200 also holds 150 and 600. What they time was not worked out.
 
-Pinned by `TestTimingIsStocks` in `app/internal/abl`: the sync gap and the reply slot. SoundTap
+Pinned by `TestTimingIsStocks` in `app/internal/abl`: the sync gap and the reply slot.
+`TestOwnFrameWaitsTheReplySlot` checks that the master waits the 4 ticks between polling its
+own room and sending its own frame. SoundTap
 drives this bus from userspace, so it cannot keep these times as a kernel timer does; whether a
 host product accepts that is not known.

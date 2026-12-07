@@ -9,10 +9,10 @@
 // read pointer with [0x00, reg], then reads the register's size in a separate message (a
 // STOP between, not a repeated start), 200 us after each step, up to five rounds.
 //
-// Stock writes two registers and reads the rest: i2sClocksValid (0x06) and sourceSelect
-// (0x11). Write refuses every other register. The STM32's own bootloader at 0x1e, its update
-// flag and every register stock never writes are out of reach: a half-run flash leaves the
-// amplifier without firmware.
+// SoundTap writes two registers and reads the rest: i2sClocksValid (0x06) and sourceSelect
+// (0x11). Stock's driver can write more through sysfs; keeping to two is SoundTap's own
+// choice, and Write refuses every other register. The STM32's own bootloader at 0x1e and its
+// update flag are out of reach: a half-run flash leaves the amplifier without firmware.
 package stm32amp
 
 import (
@@ -54,7 +54,7 @@ const (
 	byteLen        = 1  // every other register
 )
 
-// writable reports whether stock writes reg; Write refuses all others.
+// writable reports whether SoundTap writes reg; Write refuses all others.
 func writable(reg byte) bool {
 	return reg == RegI2SClocksValid || reg == RegSourceSelect
 }
@@ -73,7 +73,7 @@ func size(reg byte) (int, bool) {
 	}
 }
 
-// ErrNotWritable is a write to a register stock never writes.
+// ErrNotWritable is a write to a register SoundTap does not write.
 var ErrNotWritable = errors.New("stm32amp: register not writable")
 
 // errUnknownRegister is a read of a register outside the register table.
@@ -128,7 +128,7 @@ func (a *Amp) Read(reg byte) ([]byte, error) {
 	return nil, fmt.Errorf("stm32amp: reading 0x%02x: %w", reg, err)
 }
 
-// Write sets one of the registers stock writes.
+// Write sets one of the two registers SoundTap writes.
 func (a *Amp) Write(reg, value byte) error {
 	if !writable(reg) {
 		return fmt.Errorf("%w: 0x%02x", ErrNotWritable, reg)

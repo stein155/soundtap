@@ -91,7 +91,7 @@ func TestReadRetries(t *testing.T) {
 	}
 }
 
-func TestOnlyStocksRegistersAreWritable(t *testing.T) {
+func TestOnlySoundTapsTwoRegistersAreWritable(t *testing.T) {
 	t.Parallel()
 
 	amp, bus := newAmp(map[byte][]byte{})
