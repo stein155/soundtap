@@ -95,39 +95,104 @@ func TestClockOffClearsStandbyFrame(t *testing.T) {
 	wait("the clock frame to go", func() bool { return !disp.HasStandby() })
 }
 
-// The standby clock moves to the next place of driftPath every minute, never more than 4 px
-// from the middle, and the same moment always lands on the same place.
-func TestStandbyClockDrifts(t *testing.T) {
+// The standby clock walks as stock's does: one pixel in x and one in y every walkStep, back
+// on the axis that reaches an edge (staying a step at the bottom), over the whole of its area.
+// A moment always lands on the same place, so a restart does not jump.
+func TestStandbyClockWalksLikeStock(t *testing.T) {
 	t.Parallel()
 
-	for _, at := range driftPath {
-		if abs(at[0]) > 4 || abs(at[1]) > 4 {
-			t.Errorf("drift %v is more than 4 px from the middle", at)
-		}
+	if walkStep != 4920*time.Millisecond {
+		t.Errorf("walk step %v, stock's is 41 ticks of 120 ms", walkStep)
 	}
 
-	base := time.Date(2026, 9, 25, 23, 40, 0, 0, time.UTC)
-	places := map[[2]int]bool{}
+	for _, hour12 := range []bool{false, true} {
+		area := walkFor(hour12)
+		lastX, lastY := area.at(0)
+		seenX, seenY := map[int]bool{lastX: true}, map[int]bool{lastY: true}
 
-	for minute := range driftPath {
-		when := base.Add(time.Duration(minute)*time.Minute + 30*time.Second)
-		draw, key := standbyFrame(when, false)
-		driftX, driftY := driftAt(int(when.Unix() / 60))
+		for step := 1; step < 4*(area.right-area.left)*(area.bottom-area.top); step++ {
+			col, row := area.at(step)
+			if col < area.left || col > area.right || row < area.top || row > area.bottom {
+				t.Fatalf("step %d: (%d, %d) is outside %+v", step, col, row, area)
+			}
 
-		if !bytes.Equal(draw(), screen.Standby(when.Format("15:04"), "", driftX, driftY).Pix(fullLevel)) {
-			t.Errorf("minute %d: the clock is not at drift (%d, %d)", minute, driftX, driftY)
+			if abs(col-lastX) != 1 || (abs(row-lastY) != 1 && (row != area.bottom || lastY != area.bottom)) {
+				t.Fatalf("step %d: (%d, %d) to (%d, %d) is not one diagonal step", step, lastX, lastY, col, row)
+			}
+
+			lastX, lastY, seenX[col], seenY[row] = col, row, true, true
 		}
 
-		if again, againKey := standbyFrame(when.Add(-20*time.Second), false); againKey != key ||
-			!bytes.Equal(again(), draw()) {
-			t.Errorf("minute %d: the same minute drew a different place: a restart would jump", minute)
+		if len(seenX) != area.right-area.left+1 || len(seenY) != area.bottom-area.top+1 {
+			t.Errorf("%+v: the walk used %d columns and %d rows", area, len(seenX), len(seenY))
 		}
 
-		places[[2]int{driftX, driftY}] = true
+		start := time.Date(2026, 9, 25, 23, 40, 0, 0, time.UTC).UnixMilli()
+		base := time.UnixMilli(start - start%walkStep.Milliseconds()).UTC()
+
+		for step := range 30 {
+			when := base.Add(time.Duration(step) * walkStep)
+			draw, key := standbyFrame(when, hour12)
+			col, row := area.at(int(when.UnixMilli() / walkStep.Milliseconds()))
+			marker := ""
+
+			if hour12 && when.Hour() >= noon {
+				marker = "PM"
+			}
+
+			if !bytes.Equal(draw(), screen.Standby(clockText(when, hour12), marker, col, row).Pix(fullLevel)) {
+				t.Errorf("step %d: the clock is not at (%d, %d)", step, col, row)
+			}
+
+			later := when.Add(walkStep - time.Millisecond)
+			if again, againKey := standbyFrame(later, hour12); later.Minute() == when.Minute() &&
+				(againKey != key || !bytes.Equal(again(), draw())) {
+				t.Errorf("step %d: the same step drew a different place: a restart would jump", step)
+			}
+		}
 	}
+}
 
-	if len(places) != len(driftPath) {
-		t.Errorf("the clock stood in %d places over %d minutes", len(places), len(driftPath))
+// The walk takes the clock as far as stock's goes and no further: whatever the time, and
+// with PM, no lit pixel leaves columns 3 to 124 and rows 7 to 99 (stock's clock group at
+// the ends of its walk), so the clock never leaves the panel, and the widest and tallest
+// times reach each of those edges.
+func TestStandbyWalkStaysInStocksArea(t *testing.T) {
+	t.Parallel()
+
+	stock := image.Rect(3, 7, 124, 99)
+	day := time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC)
+
+	for _, hour12 := range []bool{false, true} {
+		area := walkFor(hour12)
+		reach := image.Rectangle{Min: image.Pt(oled.Width, oled.Height), Max: image.Pt(-1, -1)}
+
+		for minute := range 24 * 60 {
+			when := day.Add(time.Duration(minute) * time.Minute)
+			marker := ""
+
+			if hour12 && when.Hour() >= noon {
+				marker = "PM"
+			}
+
+			for _, corner := range [][2]int{{area.left, area.top}, {area.right, area.bottom}} {
+				frame := screen.Standby(clockText(when, hour12), marker, corner[0], corner[1]).Pix(fullLevel)
+				box := litBox(frame)
+
+				if box.Min.X < stock.Min.X || box.Max.X > stock.Max.X ||
+					box.Min.Y < stock.Min.Y || box.Max.Y > stock.Max.Y {
+					t.Fatalf("%s at (%d, %d) lights %v, outside stock's %v", when.Format("15:04"), corner[0], corner[1],
+						box, stock)
+				}
+
+				reach = image.Rect(min(reach.Min.X, box.Min.X), min(reach.Min.Y, box.Min.Y),
+					max(reach.Max.X, box.Max.X), max(reach.Max.Y, box.Max.Y))
+			}
+		}
+
+		if reach != stock {
+			t.Errorf("hour12 %v: the walk reaches %v, stock's %v", hour12, reach, stock)
+		}
 	}
 }
 

@@ -9,12 +9,22 @@ The stock clock in standby is drawn by BoseApp (`CClockScreenTO`, moved by
 
 - **Path.** The clock group (four digits and the colon, plus the PM marker or the music cue
   when shown) moves one pixel in x and one in y together, diagonally, and turns back on the
-  axis that reaches an edge. The first direction is one of the four diagonals at random.
-- **Area.** y runs over 0 to 71 and x over 0 to 122 minus the group's width, with the group
-  drawn 3 pixels right and 7 down of that place: over time it covers columns 3 to 124 and
-  rows 7 to 99. A one-digit hour on a 12-hour clock shifts x to keep the group in place.
-- **Speed.** One step about every 4.9 s (a 5000 ms interval counted on a 120 ms animation
-  tick): a vertical round trip takes about 12 minutes.
+  axis that reaches an edge: at once at the left, right and top, and after a second step on
+  the bottom row (the step routine at `0x481edc` of BoseApp 27.0.6 tests `x >= right` but
+  `y > bottom`). The first direction is one of the four diagonals at random: `srand(time())`,
+  then `rand() & 3` indexes the table at `0x5cc228`, (-1,-1), (-1,1), (1,1), (1,-1)
+  (`0x481e90` to `0x481ebe`). The walk starts from the place the clock screen hands over,
+  which a CLI command can set (`HandleCliClockSetCoordinates`).
+- **Area.** y runs over 0 to 71 (`0x481ec6`) and x over 0 to 122 minus the group's width
+  (`0x481f76`): 82 for the time alone, 99 with the PM or the cue. The draw routine
+  (`0x482098`) puts the digits at x+3, +22, +47 and +66 and the colon at x+41, all at y+7, the
+  cue (17×15) at x+85, y+7 and the PM (17×7) at x+85, y+22: right of the minutes, its foot on
+  the digits' foot, moving with them. Over time the group covers columns 3 to 124 and rows 7
+  to 99. A one-digit hour on a 12-hour clock drops the first digit and narrows the group by
+  19; x moves 19 the other way, so the other digits stay where they were.
+- **Speed.** One step about every 4.9 s: the 5000 ms interval (set at `0x466122`) is counted
+  as `interval / 120` ticks (`0x4820da`) of the 120 ms animation tick, 41 ticks. A vertical
+  round trip takes about 12 minutes.
 - **No dimming.** The clock's brightness setting (0 to 100, default 70) only switches the
   clock off at 0; any other value draws the same full-white digits. Nothing in userspace
   changes the panel's contrast, precharge or grey-scale table, and there is no night
@@ -78,18 +88,39 @@ the light of 317 against stock's 325. Tests hold both clocks there (`TestInitIsS
 `app/oled`, `TestStandbyIsAsBrightAsStock` in `app/oled/screen`). The level is one constant,
 `standbyLevel` in `app/oled/screen/screens.go` (`CLOCK_LEVEL` in the design).
 
-It does not walk the panel as stock's does: every minute it moves to the next of nine places no
-more than 4 px from the middle (`driftPath` in `app/internal/panel/panel.go`). That costs wear.
-Stock spreads its wear over most of the panel, and over a day the most-used pixel of its 24-hour
-clock gets 0.07 to 0.08 of the drive of a pixel that is white all day. SoundTap's gets 0.34 to
-0.36 on a 24-hour clock (it depends on which of the nine places a minute of the day falls on),
-about four and a half times as much, and 0.28 to 0.30 on a 12-hour clock, about four times.
-An AM marker would make that worse: AM in the morning and PM in the afternoon keep the M they
-share lit all day, 0.59 for its worst pixel, which is one more reason to mark the afternoon
-alone. From 2026-12-06 the clock was grey 4 of 15 in Montserrat 600 for the wear's sake (0.09
-on a 24-hour clock, about level with stock), which lit each pixel with a pulse of 11 against
-stock's 63 and looked far darker than stock's clock. A clock that is both as bright as stock's
-and wears as little needs stock's walk.
+It walks the panel as stock's does (`walkFor` in `clock.go`): one pixel in x and one in y
+every 4.92 s (`walkStep`, stock's 41 ticks of 120 ms), back at once at the left, right and top,
+a step longer on the bottom row, over the same area: no lit pixel leaves columns 3 to 124 and
+rows 7 to 99, and the widest and tallest times reach each of those edges
+(`TestStandbyWalkStaysInStocksArea`). The PM moves with the time. Where it differs, by choice:
+
+- **The place follows from the time.** The step is the wall clock's milliseconds divided by
+  4920, folded into the round trips, so a restart or a repaint lands on the same pixel. Stock
+  starts from the place it was handed and picks its first diagonal at random; SoundTap starts
+  nowhere in particular and goes the same way round. Over a day both cover the area alike.
+- **One area for each clock.** The group is SoundTap's own and centred, so its width varies
+  with the digits. The walk is sized once for the widest time of each clock (and its PM line)
+  rather than for the time on show, as stock does: dx from -19 to 18 and dy from -26 to 46 on
+  a 24-hour clock, dx from -22 to 23 and dy from -26 to 32 on a 12-hour one. So the clock does
+  not jump when the width changes, and at noon it does not clamp as stock's does when its PM
+  narrows the walk.
+- **PM under the time, not beside it.** The time keeps its line with or without the PM, so a
+  12-hour clock no longer drops 6 px in the morning and jumps back at noon; the morning simply
+  leaves the PM line dark.
+
+Wear, as a share of the drive a pixel gets when it is white all day, for the most-used pixel,
+over 40 days from 2026-12-07 (the walk's phase in the day moves from day to day):
+
+| Clock | SoundTap | Stock |
+| --- | --- | --- |
+| 24-hour | 0.072 to 0.077 | 0.071 to 0.080 |
+| 12-hour | 0.096 to 0.101 | 0.068 |
+
+The 24-hour clock wears as stock's does. The 12-hour clock wears about one and a half times as
+fast as stock's: its walk is sized for "12:59" with its PM line under it, while stock's widens
+by a digit for a one-digit hour and has its PM beside the time. That is still a third of what
+the clock got when it stayed within 4 px of the middle (0.28 to 0.30; 0.34 to 0.36 on a 24-hour
+clock). An AM marker would add wear: AM and PM share the M, which would be lit all day.
 
 Like stock it shows the time alone, with PM under it in the afternoon on a 12-hour clock: no
 date and no weather, which would light more pixels for the whole of standby
@@ -103,4 +134,4 @@ would stay lit in one place for as long as something plays. A pause or stop icon
 number, the radio's badge, a stereo pair's L or R and the Portable's battery are drawn only
 when they apply. The playing screen orbits: every minute it moves one pixel around its place
 and back (`orbitFrame`). Thirty seconds after the last key it keeps only its title, at grey 8,
-drifting as the clock does.
+drifting a few pixels about its place (`driftPath`).

@@ -386,19 +386,16 @@ func Ambient(titleText string, driftX, driftY int) *Frame {
 const standbyLevel = maxLevel
 
 // Standby is the standby clock, with a marker (PM) under it on a 12-hour clock ("" for
-// none), moved by (dx, dy) from its place against burn-in. It is as bright as stock's: full
-// white, in a face with stock's thin stroke (docs/hardware/st20/standby-clock.md).
+// none), moved by (dx, dy) from its place as it walks the panel against burn-in. It is as
+// bright as stock's: full white, in a face with stock's thin stroke
+// (docs/hardware/st20/standby-clock.md). The time keeps its line with or without a marker,
+// so a 12-hour clock does not jump at noon and midnight.
 //
 //nolint:mnd // the design's coordinates and sizes (design-screens.js clock())
 func Standby(clock, marker string, driftX, driftY int) *Frame {
 	frame := newFrame()
 
-	baseline := 60.0
-	if marker != "" {
-		baseline = 54
-	}
-
-	x, y := centreX+float64(driftX), baseline+float64(driftY)
+	x, y := centreX+float64(driftX), 54+float64(driftY)
 	frame.Text(clock, x, y, Font{Face: "m400-30", Level: standbyLevel, Align: Center, Max: 0})
 
 	if marker != "" {

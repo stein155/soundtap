@@ -604,8 +604,8 @@ const orbitStep = time.Minute
 // orbitPath is the playing screen's offsets, one per orbitStep: a pixel around its place
 // and back. The layout stays where it is to the eye, yet no edge of a letter, the progress
 // bar or a badge lights the same pixels for more than a minute at a time: the OLED's
-// burn-in comes from what stays lit in one place. The dim title and the standby clock drift
-// further (driftPath).
+// burn-in comes from what stays lit in one place. The dim title drifts further (driftPath),
+// and the standby clock walks the panel (walkFor).
 //
 //nolint:gochecknoglobals // a constant table
 var orbitPath = [...][2]int{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}
@@ -638,7 +638,7 @@ func orbitFrame(pix []byte, step int) []byte {
 	return out
 }
 
-// driftPath is where the dim title and the standby clock stand, one place a minute: never
+// driftPath is where the dim title stands, one place a minute: never
 // more than 4 px from the middle, so the layout stays put to the eye while every lit pixel
 // moves on.
 //

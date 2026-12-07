@@ -180,7 +180,7 @@ function presetEmpty(c, n, word) { clr(c); txt(c, String(n), 64, 52, { size: 40,
 function ambient(c, title, dx, dy) { clr(c); block(c, title, 64 + dx, 52 + dy, 112, { sizes: [16, 14], level: 8 }); quant(c); }
 const CLOCK_LEVEL = 15; // the standby clock's grey level: stock's, full white
 function clock(c, s, pm, dx, dy) {
-  clr(c); const y = (pm ? 54 : 60) + dy;
+  clr(c); const y = 54 + dy; // the time keeps its line with or without PM
   txt(c, s, 64 + dx, y, { size: 30, weight: 400, level: CLOCK_LEVEL, align: 'center' });
   if (pm) txt(c, pm, 64 + dx, y + 14, { size: 11, weight: 400, level: CLOCK_LEVEL, align: 'center' });
   quant(c);

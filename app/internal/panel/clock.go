@@ -97,15 +97,56 @@ func clockScreenEvery(
 	}
 }
 
+// walkStep is how long the standby clock stays put before it takes the next step of its walk:
+// stock's, an interval of 5000 ms counted in whole ticks of 120 ms, 41 of them.
+const walkStep = 4920 * time.Millisecond
+
+// walkArea is how far the standby clock walks from its place, in pixels: dx from left to
+// right, dy from top to bottom.
+type walkArea struct{ left, right, top, bottom int }
+
+// walkFor is the standby clock's walk for a 12-hour or a 24-hour clock: as far as the widest
+// and tallest time of that clock (and its PM) can go without a lit pixel leaving stock's
+// area, columns 3 to 124 and rows 7 to 99 (TestStandbyWalkStaysInStocksArea holds it there).
+//
+//nolint:mnd,revive // the bounds TestStandbyWalkStaysInStocksArea measures; hour12 is the owner's setting
+func walkFor(hour12 bool) walkArea {
+	if hour12 {
+		return walkArea{left: -22, right: 23, top: -26, bottom: 32}
+	}
+
+	return walkArea{left: -19, right: 18, top: -26, bottom: 46}
+}
+
+// at is where the clock stands at the step-th step of its walk. As stock's
+// (CWalkingClockItem in BoseApp), it moves one pixel in x and one in y each step and turns
+// back on the axis that reaches an edge; at the bottom it stays a step, as stock's does.
+func (area walkArea) at(step int) (int, int) {
+	width, height := area.right-area.left, area.bottom-area.top
+
+	return area.left + bounce(step, width+width), area.top + bounce(step, height+height+1)
+}
+
+// bounce is step folded into a round trip of period steps: up from 0, then back down. An odd
+// period stays two steps at the top.
+func bounce(step, period int) int {
+	if period == 0 {
+		return 0
+	}
+
+	step = (step%period + period) % period
+
+	return min(step, period-step)
+}
+
 // standbyFrame is the standby clock: the time alone, so as few pixels as possible stay lit on
 // the OLED, at full white in a thin face, as bright as stock's
-// (docs/hardware/st20/standby-clock.md). A 12-hour clock has no room for PM beside it on the
-// panel, so that goes on the line under it.
+// (docs/hardware/st20/standby-clock.md). A 12-hour clock puts PM on the line under it.
 //
-// Against burn-in the clock moves to the next place of driftPath every minute, never more
-// than 4 px from the middle: every lit pixel of a digit is dark for most of the time. The
-// place follows from the minute alone: a restart or a repaint lands on the same pixel. It
-// returns the frame as a func, so the caller draws it only when key changed.
+// Against burn-in it walks the panel as stock's does, one pixel diagonally every walkStep
+// over the whole of its walkFor area. Its place follows from the time alone: a restart or a
+// repaint lands on the same pixel. It returns the frame as a func, so the caller draws it
+// only when key changed.
 //
 //nolint:revive // flag-parameter: hour12 is the owner's clock setting, passed through as data
 func standbyFrame(now time.Time, hour12 bool) (func() []byte, string) {
@@ -118,9 +159,8 @@ func standbyFrame(now time.Time, hour12 bool) (func() []byte, string) {
 		marker = "PM"
 	}
 
-	step := int(now.Unix() / int64(time.Minute/time.Second))
-	key := clock + "|" + marker + "|" + strconv.Itoa(step%len(driftPath))
-	dx, dy := driftAt(step)
+	dx, dy := walkFor(hour12).at(int(now.UnixMilli() / walkStep.Milliseconds()))
+	key := clock + "|" + marker + "|" + strconv.Itoa(dx) + "," + strconv.Itoa(dy)
 
 	return func() []byte { return screen.Standby(clock, marker, dx, dy).Pix(fullLevel) }, key
 }

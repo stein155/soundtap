@@ -69,9 +69,9 @@ func TestPanelStates(t *testing.T) {
 	marking := bootAt(hw.LinkUp)
 	marking.mark = 3 * time.Second
 	mark, _, _ := bootOverlay(marking)
-	standbyDraw, _ := standbyFrame(time.Date(2026, 9, 25, 8, 42, 0, 0, time.UTC), false)
-	standby12Draw, _ := standbyFrame(time.Date(2026, 9, 25, 20, 42, 0, 0, time.UTC), true)
-	standby, standby12 := standbyDraw(), standby12Draw()
+	evening := time.Date(2026, 9, 25, 20, 42, 0, 0, time.UTC)
+	standby := screen.Standby(clockText(evening.Add(-12*time.Hour), false), "", 0, 0).Pix(fullLevel)
+	standby12 := screen.Standby(clockText(evening, true), "PM", 0, 0).Pix(fullLevel)
 	pairing := playingInfo("BLUETOOTH", "", "", "", "STOP_STATE")
 
 	pairing.pairing = true
