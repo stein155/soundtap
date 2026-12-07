@@ -125,7 +125,7 @@ const (
 var errShairportNoGeneral = errors.New("no general section")
 
 // shairportConf writes base with the AirPlay device ID pinned to the speaker's device ID
-// and returns its path; on any failure it returns base. Unpinned, shairport-sync takes the
+// and cover art switched on, and returns its path; on any failure it returns base. Unpinned, shairport-sync takes the
 // MAC of the first interface it finds. On the ST20 that is bcolink0, whose MAC is new
 // every boot, so Music Assistant and iOS saw a new AirPlay speaker after each reboot. On
 // the ST10 and WLA the device ID is that same MAC, so their AirPlay ID stays as it was.
@@ -145,6 +145,10 @@ func shairportConf(base, out, deviceID string, log *slog.Logger) string {
 	if err == nil {
 		pin := fmt.Sprintf("general = {\n\tairplay_device_id = 0x%012XL;", deviceNumber)
 		pinned := strings.Replace(string(conf), "general = {", pin, 1)
+
+		// An image from before the cover came as a picture item has it switched off, and
+		// the app can be newer than the image.
+		pinned = strings.Replace(pinned, `include_cover_art = "no"`, `include_cover_art = "yes"`, 1)
 
 		if shairportHomeState != "" {
 			pinned = strings.Replace(pinned, `/airplay/homekit"`, `/airplay/homekit`+shairportHomeState+`"`, 1)

@@ -182,7 +182,10 @@ func TestShairportConfPinsTheDeviceID(t *testing.T) {
 
 	base, out := filepath.Join(dir, "base.conf"), filepath.Join(dir, "run.conf")
 
-	err := os.WriteFile(base, []byte("general = {\n\tname = \"SoundTap\";\n};\n"), 0o644)
+	// An older image's file: cover art off.
+	conf := "general = {\n\tname = \"SoundTap\";\n};\nmetadata = {\n\tinclude_cover_art = \"no\";\n};\n"
+
+	err := os.WriteFile(base, []byte(conf), 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,11 +195,16 @@ func TestShairportConfPinsTheDeviceID(t *testing.T) {
 		t.Fatalf("conf = %q, want %q", got, out)
 	}
 
-	b, _ := os.ReadFile(out)
+	pinned, _ := os.ReadFile(out)
 	want := "general = {\n\tairplay_device_id = 0x020000E5F640L;\n\tname = \"SoundTap\";"
 
-	if !strings.HasPrefix(string(b), want) {
-		t.Fatalf("pinned conf:\n%s", b)
+	if !strings.HasPrefix(string(pinned), want) {
+		t.Fatalf("pinned conf:\n%s", pinned)
+	}
+
+	// Without it shairport-sync drops the picture a sender posts.
+	if !strings.Contains(string(pinned), `include_cover_art = "yes"`) {
+		t.Fatalf("cover art is not switched on:\n%s", pinned)
 	}
 
 	for _, bad := range []string{"", "0C8AB72138", "not-a-mac!!!"} {
