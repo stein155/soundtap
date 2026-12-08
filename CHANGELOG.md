@@ -10,6 +10,10 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Fixed
+
+- Factory reset: a speaker that was factory reset in SoundTap, went back to Bose's software and gets SoundTap installed again takes over the name, presets and Wi-Fi network Bose's software holds, as on a first install. Before, the reset kept a note that this had been done once, so the speaker came back unnamed, without presets and on its setup network. A factory reset alone still brings nothing of Bose's back while SoundTap stays installed, and without a factory reset SoundTap's own settings still win when it is installed again. It needs the reset and the new install to both be done with this release or later.
+
 ## [app-v0.1.0-alpha.19] - 2026-12-08
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.19 carries; what it changes is listed under that release.

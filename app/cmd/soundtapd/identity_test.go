@@ -534,6 +534,30 @@ func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 	if name, n := start(); name != "SoundTap ST10" || n != 0 {
 		t.Fatalf("start after reset: name %q, %d presets; want SoundTap ST10 and none", name, n)
 	}
+
+	// While SoundTap stays installed nothing of stock's comes back, at any later start and
+	// whatever stock's file holds: the reset left nothing to compare stock's presets with.
+	must(t, os.WriteFile(stockPresetsPath, []byte(stockXML("1", "2")), 0o600))
+
+	if name, n := start(); name != "SoundTap ST10" || n != 0 {
+		t.Fatalf("second start after reset: name %q, %d presets; want SoundTap ST10 and none", name, n)
+	}
+
+	// The installer, under Bose's software, removes the marker a reset left and only that
+	// one (end_reset in installer.c): the start after that install is a first start again,
+	// and the default name the starts after the reset stored gives way to stock's.
+	marker := filepath.Join(home, stockTakenName)
+
+	data, err := os.ReadFile(marker)
+	if err != nil || string(data) != stockResetMarker {
+		t.Fatalf("marker after a reset = %q, %v; want %q for the installer to remove", data, err, stockResetMarker)
+	}
+
+	must(t, os.Remove(marker))
+
+	if name, n := start(); name != "Woonkamer" || n != 2 {
+		t.Fatalf("install from stock after a reset: name %q, %d presets; want Woonkamer and 2", name, n)
+	}
 }
 
 // The speaker reports this device and this build, never a stock speaker's identity:

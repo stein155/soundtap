@@ -1,6 +1,6 @@
 # 0129. A first install keeps the speaker's name, presets, Wi-Fi and clock
 
-Status: accepted — 2026-11-11, revised 2026-11-28
+Status: accepted — 2026-11-11, revised 2026-11-28 and 2026-12-07
 
 ## Context
 
@@ -128,9 +128,20 @@ A factory reset leaves `BoseApp-Persistence/` as it is. It is Bose's software's 
 which the way back to Bose ([ADR 0048](0048-signed-updates.md), the USB stick of
 [ADR 0130](0130-usb-stick-recovery.md)) boots with, and no read-only evidence shows how Bose's
 software starts without it or with part of it gone. SoundTap does not take it over again after
-a reset: `.stock-imported` stays, and the Wi-Fi, presets and name SoundTap took from it go with
-the rest of SoundTap's state. Bose's own factory reset, once Bose's software is back, is the
-route that clears it.
+a reset while it stays installed: the Wi-Fi, presets and name SoundTap took from it go with the
+rest of SoundTap's state, and `.stock-imported` stays, now reading `reset`, which keeps stock's
+files out at every start, whatever they hold. Bose's own factory reset, once Bose's software is
+back, is the route that clears them.
+
+A reset does end the takeover's "once" (2026-12-07): an owner who resets SoundTap, goes back to
+Bose's software and installs SoundTap again has nothing of SoundTap's left, so that install is a
+first install again. Nothing on `/mnt/nv` tells soundtapd that Bose's software ran in between
+(stock's files can be unchanged), so the installer does: it runs only under Bose's software, and
+once the install is written it removes a `.stock-imported` that reads `reset`, and with it a
+`wifi.conf` that names no network (the empty one the reset wrote; one the owner saved after the
+reset stays). The first boot then takes the name, presets, Wi-Fi and clock over as above; the
+default name the starts after the reset stored counts as no name. Without a reset the marker
+reads otherwise and stays: SoundTap's own settings win on a reinstall, as before.
 
 Alternatives that lost: shipping the key and IV in SoundTap's source (simpler, but it puts Bose-derived
 bytes in git); the owner typing the password again after the install; removing `BoseApp-Persistence/` in a
@@ -163,6 +174,8 @@ files Bose's software was never seen to start without).
   passphrase or a WEP key that is not one, or a missing file leaves the speaker on its setup
   network.
 - An update between SoundTap versions finds `wifi.conf` and does none of this.
+- A factory reset followed by a return to Bose's software and a new install brings stock's
+  name, presets and Wi-Fi back; a factory reset alone, or a reinstall without one, does not.
 - After a SoundTap factory reset stock's files, the networks stock saved among them, stay on
   `/mnt/nv` until Bose's own factory reset; no API serves them.
 - An ST20 installed from stock shows its clock, in stock's zone, without the settings first being
@@ -173,12 +186,13 @@ files Bose's software was never seen to start without).
 ## Code
 
 - `os/installer/module/installer.c`: `stock_wifi_key` and the `--stock-wifi-key` self-test.
+  `end_reset` and the `--end-reset` self-test.
 - `app/cmd/soundtapd/stock_wifi.go`: `adoptStockWifi`, `readStockNetwork`,
   `decryptStockPassphrase`, and `adoptStockBCOWifi` for the ST20 with its retry bounds.
 - `app/internal/bco/stockprofile.go`: `ReadStockProfile`, the settings log walk and
   `stockLayout9423`; `ErrStockProfileNotImportable` marks the definitive answer.
 - `app/cmd/soundtapd/identity.go`: `stockDeviceName`, `stockPresets`, `stockClock`,
-  `takeStockClock` and `takeStockOnce`.
+  `takeStockClock` and `takeStockOnce`; `stockResetMarker`, what a factory reset leaves.
 - `app/cmd/soundtapd/stock_radiobrowser.go`: `recordPendingStockPresets` and `stockLookups`,
   the lookups of stock's Radio Browser presets; `app/cmd/soundtapd/stock_byname.go`:
   `takeOverByName`, `tuneInMatch` and `radioBrowserMatch`, the search by name;

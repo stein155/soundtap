@@ -425,9 +425,17 @@ func readStockDeviceName() (string, error) {
 }
 
 // stockTakenName marks a home whose first start after an install from stock is behind it.
-// A factory reset removes presets and settings but keeps this file, so the next start does
-// not take the reset for that first start and bring stock's name and presets back.
+// A factory reset removes presets and settings and leaves this file as stockResetMarker, so
+// the next start does not take the reset for that first start and bring stock's name and
+// presets back.
 const stockTakenName = ".stock-imported"
+
+// stockResetMarker is the marker's content after a factory reset. Stock's files stay on the
+// volume (ADR 0129), so while SoundTap stays installed the marker still keeps them out, at
+// every start. The installer, which only ever runs under Bose's software, removes a marker
+// that reads so (end_reset in installer.c): the first start after that install from stock
+// takes stock's name, presets, Wi-Fi and clock over as on a speaker that never ran SoundTap.
+const stockResetMarker = "reset\n"
 
 // stockLeftovers reads what stock left behind for this start to take over: its name, its
 // presets and its clock settings. Each is nil when there is nothing to take over. home is
@@ -581,6 +589,10 @@ func stockReturnTakeover(home string, log *slog.Logger) stockLeftovers {
 		return none
 	}
 
+	if string(data) == stockResetMarker {
+		return none // nothing of stock's comes back until the next install from stock
+	}
+
 	if len(data) == 0 {
 		err = markStockTaken(home)
 		if err != nil {
@@ -666,6 +678,16 @@ func markStockTaken(home string) error {
 	err := os.WriteFile(filepath.Join(home, stockTakenName), []byte(stockMarker()), stockTakenMode)
 	if err != nil {
 		return fmt.Errorf("mark stock taken over: %w", err)
+	}
+
+	return nil
+}
+
+// markStockReset leaves the marker as a factory reset does: see stockResetMarker.
+func markStockReset(home string) error {
+	err := os.WriteFile(filepath.Join(home, stockTakenName), []byte(stockResetMarker), stockTakenMode)
+	if err != nil {
+		return fmt.Errorf("mark stock reset: %w", err)
 	}
 
 	return nil
@@ -903,7 +925,10 @@ func takeStockClock(set *settings.Store, fromStock func() (settings.Display, boo
 // initialName gives a new speaker its name and returns the one it goes by. stockName reads
 // stock's name on the first start after an install from Bose's software, and is nil otherwise.
 func initialName(set *settings.Store, serial, name string, stockName func() string, log *slog.Logger) string {
-	if shouldInitializeName(&board, set.Get().Name, serial) {
+	// A name equal to the default was never chosen by anyone: the starts after a factory
+	// reset store it, and the first start after the next install from stock replaces it.
+	stored := set.Get().Name
+	if shouldInitializeName(&board, stored, serial) || (stockName != nil && stored == name) {
 		// Not fatal: a full or read-only /mnt/nv must not crash-loop soundtapd before
 		// the boot is confirmed. The speaker runs under the default name instead.
 		// The first boot after an install from Bose's software keeps stock's name.

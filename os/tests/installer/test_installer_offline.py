@@ -518,6 +518,53 @@ class TestStockWifiKey(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), "(none)")
 
 
+class TestEndReset(unittest.TestCase):
+    """An install from stock ends a SoundTap factory reset, and only that.
+
+    The reset leaves "reset" in the marker and an empty wifi.conf; stock's files stay on the
+    volume, so only the installer, which runs under stock, may let them be taken over again.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Build the installer binary this class runs, in a scratch directory."""
+        cls.tmp = scratch_dir()
+        cls.binary = build_installer(cls.tmp.name)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        """Remove the scratch directory."""
+        cls.tmp.cleanup()
+
+    def end(self, marker: str | None, wifi: str | None) -> tuple[str, bool, bool]:
+        """Run the installer's step on a marker and wifi.conf; say what it printed and kept."""
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as tmp:
+            marker_path, wifi_path = Path(tmp) / ".stock-imported", Path(tmp) / "wifi.conf"
+            if marker is not None:
+                marker_path.write_text(marker)
+            if wifi is not None:
+                wifi_path.write_text(wifi)
+            out = subprocess.run([str(self.binary), "--end-reset", str(marker_path), str(wifi_path)],
+                                 check=False, capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            return out.stdout.strip(), marker_path.exists(), wifi_path.exists()
+
+    def test_a_reset_gives_way_to_stock(self) -> None:
+        """The marker a reset left goes, with the empty wifi.conf the reset wrote."""
+        self.assertEqual(self.end("reset\n", "SSID_B64=\nPSK_B64=\n"), ("reset ended", False, False))
+        self.assertEqual(self.end("reset\n", None), ("reset ended", False, False))
+
+    def test_a_network_saved_after_the_reset_stays(self) -> None:
+        """A wifi.conf that names a network is the owner's and stays."""
+        self.assertEqual(self.end("reset\n", "SSID_B64=VGh1aXM=\nPSK_B64=\n"), ("reset ended", False, True))
+
+    def test_without_a_reset_nothing_changes(self) -> None:
+        """A takeover's marker, an earlier build's empty one and no marker keep everything."""
+        for marker in ("1 0f3a\n", "none", "", "reset", "reset\n1 0f3a\n"):
+            self.assertEqual(self.end(marker, "SSID_B64=\nPSK_B64=\n"), ("kept", True, True), marker)
+        self.assertEqual(self.end(None, "SSID_B64=\nPSK_B64=\n"), ("kept", False, True))
+
+
 class TestEnvelopeParser(unittest.TestCase):
     """Malformed coordinator frames must be refused cleanly, never reach memcpy."""
 

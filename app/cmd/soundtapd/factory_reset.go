@@ -33,10 +33,11 @@ import (
 // shutdown's last volume, a preset write) can recreate a file the reset removed.
 func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, terminate func(), stores ...io.Closer) {
 	log.Warn("factory reset requested")
-	// Before anything goes: a reset is not the first start after an install from stock.
-	err := markStockTaken(home)
+	// Before anything goes: a reset is not the first start after an install from stock, and
+	// the next install from stock is one again (stockResetMarker).
+	err := markStockReset(home)
 	if err != nil {
-		log.Error("factory reset: record stock takeover", "err", err)
+		log.Error("factory reset: record the reset for the next install from stock", "err", err)
 	}
 
 	// The stream cache too: a station resolved meanwhile would write its file back.
