@@ -1,0 +1,65 @@
+From: SoundTap contributors
+Subject: [PATCH] Bound the RTSP request body and the cover picture
+
+A request body was held whole at whatever size its Content-Length said,
+so one request could ask the speaker, with 128 MiB of RAM for
+everything, for any amount. A body over 8 MiB is now refused before
+anything is allocated for it, and the connection is closed. The biggest
+body a sender posts with reason is a now-playing list with its artwork,
+which soundtapd bounds at 8 MiB as well.
+
+A cover picture (ssnc PICT) went to the metadata pipe at any size,
+while soundtapd keeps one of at most 2 MiB. A bigger picture is no
+longer passed on: an empty picture takes its place, so the last
+track's cover is cleared, as soundtapd does with a refused one.
+
+Upstream: SoundTap-specific
+
+diff --git a/rtsp.c b/rtsp.c
+index 5ea5a80..87f2635 100644
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -588,6 +588,15 @@ void set_client_as_ptp_clock(rtsp_conn_info *conn) {
+ }
+ #endif
+ 
++// SoundTap: the speaker has 128 MiB of RAM for everything. A request body is held whole, so a
++// bigger one is refused before it is allocated, and the connection is closed. The biggest body
++// a sender has a reason to post is a now-playing list with its artwork (soundtapd bounds that
++// at 8 MiB too).
++#define RTSP_CONTENT_MAX (8 * 1024 * 1024)
++// SoundTap: soundtapd keeps a cover of at most 2 MiB (airplayart.MaxBytes). A bigger picture is
++// not passed on; an empty picture goes in its place, so the last track's cover is cleared.
++#define PICT_MAX (2 * 1024 * 1024)
++
+ enum rtsp_read_request_response rtsp_read_request(rtsp_conn_info *conn, rtsp_message **the_packet) {
+   enum rtsp_read_request_response reply = rtsp_read_request_response_pending;
+   *the_packet = NULL; // need this for error handling
+@@ -686,7 +695,11 @@ enum rtsp_read_request_response rtsp_read_request(rtsp_conn_info *conn, rtsp_mes
+           get_absolute_time_in_ns() + ((uint64_t)15000000000); // i.e. fifteen seconds from now
+       int warning_message_sent = 0;
+ 
+-      if (msg_size > buflen) {
++      if (msg_size > RTSP_CONTENT_MAX) {
++        warn("Connection %d: refused a request body of %d bytes, the limit is %d.",
++             conn->connection_number, msg_size, RTSP_CONTENT_MAX);
++        reply = rtsp_read_request_response_error;
++      } else if (msg_size > buflen) {
+         buf = realloc(buf, msg_size + 1);
+         if (buf == NULL) {
+           warn("Connection %d: too much content.", conn->connection_number);
+@@ -3470,7 +3483,13 @@ static void handle_set_parameter(rtsp_conn_info *conn, rtsp_message *req, rtsp_m
+           send_metadata('ssnc', 'pcst', NULL, 0, NULL,
+                         0); // picture starting, if rtptime is not available
+ 
+-        send_metadata('ssnc', 'PICT', req->content, req->contentlength, req, 1);
++        if (req->contentlength > PICT_MAX) {
++          debug(1, "Connection %d: dropped a picture of %u bytes, the limit is %d.",
++                conn->connection_number, req->contentlength, PICT_MAX);
++          send_metadata('ssnc', 'PICT', NULL, 0, NULL, 1); // empty: the cover is cleared
++        } else {
++          send_metadata('ssnc', 'PICT', req->content, req->contentlength, req, 1);
++        }
+ 
+         if (p)
+           send_metadata('ssnc', 'pcen', p + 1, strlen(p + 1), req, 1); // picture ending
