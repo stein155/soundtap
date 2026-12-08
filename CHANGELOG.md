@@ -19,7 +19,7 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ### Fixed
 
-- AirPlay: a cover picture over 2 MiB, more than SoundTap shows, is no longer passed on inside the speaker; the last track's cover is cleared instead, as before. A sender's request bigger than 8 MiB is refused before the speaker sets memory aside for it, so one request cannot take the speaker's RAM. Unproven on hardware.
+- AirPlay: a cover picture over 2 MiB, more than SoundTap shows, is no longer passed on inside the speaker; the last track's cover is cleared instead, as before. A sender's request bigger than 8 MiB is read past without the speaker setting memory aside for it, so one request cannot take the speaker's RAM, and playback goes on. Unproven on hardware.
 - Factory reset: a speaker that was factory reset in SoundTap, went back to Bose's software and gets SoundTap installed again takes over the name, presets and Wi-Fi network Bose's software holds, as on a first install. Before, the reset kept a note that this had been done once, so the speaker came back unnamed, without presets and on its setup network. A factory reset alone still brings nothing of Bose's back while SoundTap stays installed, and without a factory reset SoundTap's own settings still win when it is installed again. It needs the reset and the new install to both be done with this release or later.
 
 ## [app-v0.1.0-alpha.19] - 2026-12-08
