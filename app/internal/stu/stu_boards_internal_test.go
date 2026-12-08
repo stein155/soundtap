@@ -26,8 +26,9 @@ type bosePackage struct {
 
 // boseModule is one module of a package: its name and the size its header gives.
 type boseModule struct {
-	Name string `json:"name"`
-	Size int64  `json:"size"`
+	Name  string `json:"name"`
+	Size  int64  `json:"size"`
+	Stamp string `json:"stamp"` // the version and boards in the header, on ubi.img
 }
 
 // boseTable is testdata/bose-packages.json.
@@ -64,12 +65,12 @@ func takes(t *testing.T, board string, pkg *bosePackage) bool {
 	t.Helper()
 
 	names := make([]string, len(pkg.Modules))
-	ubi := int64(0)
+	ubi, stamp := int64(0), ""
 
 	for i, module := range pkg.Modules {
 		names[i] = module.Name
 		if module.Name == modUBI {
-			ubi = module.Size
+			ubi, stamp = module.Size, module.Stamp
 		}
 	}
 
@@ -80,25 +81,31 @@ func takes(t *testing.T, board string, pkg *bosePackage) bool {
 
 	variant, _ := modeltable.VariantNamed(board)
 	module := Module{
-		Name: modUBI, Size: ubi, Target: scanned.Target, Targets: scanned.Targets, Native: false, Boards: 0,
+		Name: modUBI, Size: ubi, Target: scanned.Target, Targets: scanned.Targets, Native: false,
+		Boards: BoardsStamped(stamp),
 	}
+	// After the size of a preview board's own package, the boards Bose stamped the rootfs for,
+	// as install.BoardRefusal holds them (its boardStamp).
+	own := BoardRootfs(board) != 0
 
 	return checkSize(module, profilesFor(board), BoardRootfs(board)) == nil && module.Installable(variant.Model) &&
-		(BoardRootfs(board) != 0 || ubi <= RootfsLimit(variant.Model))
+		(own || (ubi <= RootfsLimit(variant.Model) && module.Boards.Takes(board)))
 }
 
 // Every board takes Bose's own package for it: the four tested boards exactly what they took
 // before the preview boards got a package of their own, and a preview board with such a
 // package that one only. A smaller ubi.img of the same chain is another board's: lisa.sm2
 // carries only the adapter's audio script, rhino.sm2 only the ST10's, and the generic sm2 and
-// scm none for an adapter. The SA-5 takes burns.sm2 and the generic sm2, whose root file
-// systems hold the same. A host product's package (nelson, triode, marconi) is taken nowhere:
+// scm none for an adapter. Bose's stamp says so too, which is what keeps rhino.sm2 (@sm2/rhino)
+// and lisa.sm2 (@sm2/lisa) off the Wireless Link, whose ceiling both pass. The SA-5 takes
+// burns.sm2 and the generic sm2, whose root file systems hold the same, by size before any
+// stamp (install.BoardRefusal says why). A host product's package (nelson, triode, marconi) is taken nowhere:
 // the adapter goes back with its own lisa package, and stock updates the host from there.
 func TestEachBoardTakesItsOwnBosePackage(t *testing.T) {
 	t.Parallel()
 
 	own := map[string][]string{
-		"rhino": {"rhino.sm2"}, "binky": {"rhino.sm2", "sm2", "lisa.sm2"}, "ginger": {"ginger.sm2"},
+		"rhino": {"rhino.sm2"}, "binky": {"sm2"}, "ginger": {"ginger.sm2"},
 		"spotty": {"scm"}, "mojo": {"scm"}, "taigan": {"scm"},
 		"spotty3": {"sm2"}, "mojo3": {"sm2"}, "burns": {"sm2", "burns.sm2"},
 		"lisa2": {"lisa.sm2"}, "lisa": {"lisa.scm"},

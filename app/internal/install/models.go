@@ -178,10 +178,20 @@ func BoardRefusal(variant, board string, module stu.Module) error {
 // one. The ST10 and the Wireless Link share one module chain, and the rootfs ceiling alone
 // took the ST10's package on the Wireless Link (its ceiling is the larger); the stamp is what
 // tells Bose's packages for them apart. A speaker that cannot name its board is taken to be
-// its model's own. Our soundtap-rootfs carries the generic sm2 stamp for stock's sake and is
-// not held to it; an ubi.img without a stamp is held to the ceiling alone, as before.
+// its model's own. A stamp that names only boards the model table does not know is refused
+// too (stu.BoardSet.Takes): such a package is for a board other than this one. Our
+// soundtap-rootfs carries the generic sm2 stamp for stock's sake and is not held to it; an
+// ubi.img without a stamp is held to the ceiling alone, as before.
+//
+// A preview board with a Bose package of its own (stu.BoardRootfs) never gets here: BoardRefusal
+// takes Bose's ubi.img of exactly that size first, as it did before the stamp was read. That
+// is a choice, not an oversight: the stamp agrees with the size for spotty3, mojo3, lisa2 and
+// lisa, and only the SA-5 (burns) differs, which keeps taking the generic sm2 package (same
+// size as its own, with the same root file system for it) although the generic stamp does not
+// name it and U-Boot's USB recovery refuses that pairing. Changing a preview board's way back
+// waits for one on hardware.
 func boardStamp(variant, board string, module stu.Module) error {
-	if module.Name != modUBI || !module.Boards.Stamped() {
+	if module.Name != modUBI {
 		return nil
 	}
 
@@ -190,11 +200,18 @@ func boardStamp(variant, board string, module stu.Module) error {
 		board = model.Variant
 	}
 
-	if module.Boards.Has(board) {
+	if module.Boards.Takes(board) {
 		return nil
 	}
 
+	own, _ := modeltable.VariantNamed(board)
+
 	names := module.Boards.Names()
+	if len(names) == 0 {
+		return fmt.Errorf("%w boards SoundTap does not know, and this speaker is a %s (%s): "+
+			"it takes Bose's package for its own model", ErrAnotherBoardsPackage, own.Product, board)
+	}
+
 	products := make([]string, 0, len(names))
 
 	for _, name := range names {
@@ -203,8 +220,6 @@ func boardStamp(variant, board string, module stu.Module) error {
 			products = append(products, v.Product)
 		}
 	}
-
-	own, _ := modeltable.VariantNamed(board)
 
 	return fmt.Errorf("%w the %s (%s), and this speaker is a %s (%s): it takes Bose's package for its own model",
 		ErrAnotherBoardsPackage, strings.Join(products, ", "), strings.Join(names, ", "), own.Product, board)

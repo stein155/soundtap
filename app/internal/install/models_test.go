@@ -155,6 +155,10 @@ func TestBoardRefusalHoldsBosesRootfsToTheBoardsItIsStampedFor(t *testing.T) {
 		{"st20", "spotty", 84279296, "27.0.6.46330.5043500@scm/spotty+mojo+taigan", nil},
 		{"st10", "spotty3", 89653248, generic, nil},
 		{"st10", "rhino", 86114304, "27.0.6.46330.5043500", nil}, // no stamp: the ceiling alone
+		// Only boards SoundTap does not know: for none of these speakers.
+		{"st10", "rhino", 86114304, "27.0.6.46330.5043500@sm2/foo", []string{
+			"for boards SoundTap does not know", "SoundTouch 10 (rhino)",
+		}},
 	} {
 		module := stu.Module{
 			Name: "ubi.img", Size: test.size, Target: test.model, Targets: []string{test.model}, Native: false,

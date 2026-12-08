@@ -1,5 +1,5 @@
 {
- "comment": "Bose's own SoundTouch 27.0.6 update packages: the module chain and sizes read from each package's headers, the SHA-256 of the whole file. Fetched 2026-12-06. The packages themselves are not in this repository.",
+ "comment": "Bose's own SoundTouch 27.0.6 update packages: the module chain and sizes read from each package's headers, the SHA-256 of the whole file, and the version and boards Bose stamps in the ubi.img header (at 0xA8). Fetched 2026-12-06. The packages themselves are not in this repository.",
  "source": "https://downloads.bose.com/ced/soundtouch/downloads_stockholm/",
  "packages": [
   {
@@ -13,7 +13,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "SCMReset_Update", "size": 1395228},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89653248},
+    {"name": "ubi.img", "size": 89653248, "stamp": "27.0.6.46330.5043500@sm2/spotty+mojo+binky"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564}
    ]
@@ -31,7 +31,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "SCMReset_Update", "size": 1395228},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 84279296},
+    {"name": "ubi.img", "size": 84279296, "stamp": "27.0.6.46330.5043500@scm/spotty+mojo+taigan"},
     {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
     {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
     {"name": "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "size": 5407744},
@@ -50,7 +50,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "SCMReset_Update", "size": 1395228},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 86114304},
+    {"name": "ubi.img", "size": 86114304, "stamp": "27.0.6.46330.5043500@sm2/rhino"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564}
    ]
@@ -67,7 +67,7 @@
     {"name": "STM32SoftwareUpdate", "size": 1417436},
     {"name": "SCMReset_Update", "size": 1395228},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89653248},
+    {"name": "ubi.img", "size": 89653248, "stamp": "27.0.6.46330.5043500@sm2/burns"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564},
     {"name": "STM32_Burns_v1.0.2.182.hex", "size": 94124}
@@ -84,7 +84,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "SCMReset_Update", "size": 1395228},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@sm2/lisa"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564}
    ]
@@ -102,7 +102,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "SCMReset_Update", "size": 1395228},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89391104},
+    {"name": "ubi.img", "size": 89391104, "stamp": "27.0.6.46330.5043500@scm/lisa"},
     {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
     {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
     {"name": "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "size": 5407744},
@@ -121,7 +121,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "STP_Update", "size": 1726028},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89653248},
+    {"name": "ubi.img", "size": 89653248, "stamp": "27.0.6.46330.5043500@sm2/ginger"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564},
     {"name": "ginger_1.16.7.5043495.bos", "size": 2607844}
@@ -140,7 +140,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "ABL_Update", "size": 1709692},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89391104},
+    {"name": "ubi.img", "size": 89391104, "stamp": "27.0.6.46330.5043500@scm/lisa"},
     {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
     {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
     {"name": "App_BD_DMP 3.x-3_8_0-9423_ER.bcd", "size": 5407744},
@@ -160,7 +160,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "ABL_Update", "size": 1709692},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@sm2/lisa"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564},
     {"name": "SEN_FW_update.bos", "size": 1060864}
@@ -179,7 +179,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "ABL_Update", "size": 1709692},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@scm/lisa"},
     {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
     {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
     {"name": "App_BD_DMP 3.x-3_8_0-9423_ER_NoAP.bcd", "size": 5024768},
@@ -199,7 +199,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "ABL_Update", "size": 1709692},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@sm2/lisa"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564},
     {"name": "TRI_shelby_update.tri", "size": 3464192}
@@ -218,7 +218,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "MarconiUpdate", "size": 1735852},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@scm/lisa"},
     {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
     {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
     {"name": "App_BD_DMP 3.x-3_8_0-9423_ER_NoAP.bcd", "size": 5024768},
@@ -238,7 +238,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "MarconiUpdate", "size": 1735852},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@sm2/lisa"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564},
     {"name": "DEF_CON_02.21.00.r13184.bos", "size": 104714872}
@@ -257,7 +257,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "MarconiUpdate", "size": 1735852},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@scm/lisa"},
     {"name": "SCMBLC_CC2540_6.0.18.738.bin", "size": 251904},
     {"name": "Bootloader_CE2_Release_8MB_3.x-3_8_0-942", "size": 1551360},
     {"name": "App_BD_DMP 3.x-3_8_0-9423_ER_NoAP.bcd", "size": 5024768},
@@ -277,7 +277,7 @@
     {"name": "UbootUpdate", "size": 1422900},
     {"name": "MarconiUpdate", "size": 1735852},
     {"name": "linuxPatched", "size": 3211264},
-    {"name": "ubi.img", "size": 89128960},
+    {"name": "ubi.img", "size": 89128960, "stamp": "27.0.6.46330.5043500@sm2/lisa"},
     {"name": "MLO", "size": 30256},
     {"name": "u-boot.img", "size": 425564},
     {"name": "DEF_CON_02.21.AA.r13184.bos", "size": 104714872}

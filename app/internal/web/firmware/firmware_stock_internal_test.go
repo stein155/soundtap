@@ -1194,6 +1194,8 @@ func stampRootfs(t *testing.T, data []byte, chain []string, stamp string) {
 
 		if name == "ubi.img" {
 			header := data[off : off+stuHeaderSize]
+			// Bose sets the "carries a version" flag at 0x14 on every module it stamps
+			// (os/installer/build-stu.py, MODULE_VERSION_FLAG_OFF); the scan reads only the string.
 			binary.BigEndian.PutUint32(header[0x14:], 1)
 			copy(header[0xa8:], stamp)
 			binary.BigEndian.PutUint32(header[stuHeaderCRCOff:], crc32.ChecksumIEEE(header[stuOverlap:stuHeaderCRCOff]))

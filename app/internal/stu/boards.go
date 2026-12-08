@@ -63,6 +63,11 @@ func (b BoardSet) Has(board string) bool {
 	return false
 }
 
+// Takes reports whether Bose's payload with this set is for board: an unstamped one is for any
+// board, a stamped one only for the boards it names. A stamp naming no board the model table
+// knows is for none of them: a board SoundTap does not know is not this one.
+func (b BoardSet) Takes(board string) bool { return !b.Stamped() || b.Has(board) }
+
 // Names lists the set's boards as the model table names them.
 func (b BoardSet) Names() []string {
 	var names []string
