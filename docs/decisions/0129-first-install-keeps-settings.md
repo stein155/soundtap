@@ -129,18 +129,29 @@ which the way back to Bose ([ADR 0048](0048-signed-updates.md), the USB stick of
 [ADR 0130](0130-usb-stick-recovery.md)) boots with, and no read-only evidence shows how Bose's
 software starts without it or with part of it gone. SoundTap does not take it over again after
 a reset while it stays installed: the Wi-Fi, presets and name SoundTap took from it go with the
-rest of SoundTap's state, and `.stock-imported` stays, now reading `reset`, which keeps stock's
-files out at every start, whatever they hold. Bose's own factory reset, once Bose's software is
+rest of SoundTap's state, and `.stock-imported` stays, now with `reset` as its first line, which
+keeps stock's files out at every start, whatever they hold. The marker stays that way for as long
+as SoundTap stays installed, also after the owner has set the speaker up again: nothing but the
+installer ends it. Bose's own factory reset, once Bose's software is
 back, is the route that clears them.
 
 A reset does end the takeover's "once" (2026-12-07): an owner who resets SoundTap, goes back to
 Bose's software and installs SoundTap again has nothing of SoundTap's left, so that install is a
 first install again. Nothing on `/mnt/nv` tells soundtapd that Bose's software ran in between
 (stock's files can be unchanged), so the installer does: it runs only under Bose's software, and
-once the install is written it removes a `.stock-imported` that reads `reset`, and with it a
-`wifi.conf` that names no network (the empty one the reset wrote; one the owner saved after the
+once the install is written it removes a `.stock-imported` that starts with `reset`, and with it
+a `wifi.conf` that names no network (the empty one the reset wrote; one the owner saved after the
 reset stays). The first boot then takes the name, presets, Wi-Fi and clock over as above; the
-default name the starts after the reset stored counts as no name. Without a reset the marker
+default name the starts after the reset stored counts as no name. So the networks Bose's software
+saved, which the reset removed from SoundTap, are joined again after such an install: a reset
+does not make the speaker forget them for good, since Bose's software still holds them.
+
+After its first line the reset's marker records stock's presets as a takeover does. The builds
+released before this (0.1.0-alpha.16 to alpha.19) know no `reset` line: one of them started after
+a reset (a rollback, a downgrade) skips the line, finds stock's presets as recorded and takes
+nothing over, where a bare `reset` would read to it as every slot changed and stock's old presets
+would replace the owner's. The reset writes the marker through a temp file with fsync and rename,
+since it does not reboot and a power cut must not leave the marker empty or missing. Without a reset the marker
 reads otherwise and stays: SoundTap's own settings win on a reinstall, as before.
 
 Alternatives that lost: shipping the key and IV in SoundTap's source (simpler, but it puts Bose-derived
@@ -175,7 +186,12 @@ files Bose's software was never seen to start without).
   network.
 - An update between SoundTap versions finds `wifi.conf` and does none of this.
 - A factory reset followed by a return to Bose's software and a new install brings stock's
-  name, presets and Wi-Fi back; a factory reset alone, or a reinstall without one, does not.
+  name, presets and Wi-Fi back, the networks the reset removed among them; a factory reset
+  alone, or a reinstall without one, does not.
+- After a factory reset the marker keeps reading `reset` while SoundTap stays installed, however
+  long and whatever the owner sets up since. At the next install from stock only what SoundTap
+  lacks is taken: stock's name over a default name, stock's presets when no preset was ever
+  stored, stock's networks when `wifi.conf` names none.
 - After a SoundTap factory reset stock's files, the networks stock saved among them, stay on
   `/mnt/nv` until Bose's own factory reset; no API serves them.
 - An ST20 installed from stock shows its clock, in stock's zone, without the settings first being

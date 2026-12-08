@@ -1601,14 +1601,14 @@ static void carry_stock_wifi(void)
     swu_log("kept stock's Wi-Fi key for SoundTap's first boot");
 }
 
-/* SoundTap's factory reset leaves "reset" in its marker of stock's settings taken over
- * (stockResetMarker in app/cmd/soundtapd/identity.go) and an empty wifi.conf. Stock's files
- * stay on /mnt/nv, so the marker keeps them out while SoundTap stays installed. The installer
- * only runs under stock: it removes such a marker, and a wifi.conf that names no network, so
- * the first boot takes stock's name, presets and Wi-Fi over as on a speaker that never ran
- * SoundTap. A marker that reads otherwise stays: without a reset SoundTap's settings win.
- * Returns 1 when it ended a reset. */
-
+/* SoundTap's factory reset leaves "reset" as the first line of its marker of stock's settings
+ * taken over (stockResetMarker in app/cmd/soundtapd/identity.go; the lines after it are for
+ * older builds) and an empty wifi.conf. Stock's files stay on /mnt/nv, so the marker keeps
+ * them out while SoundTap stays installed. The installer only runs under stock: it removes
+ * such a marker, and a wifi.conf that names no network, so the first boot takes stock's name,
+ * presets and Wi-Fi over as on a speaker that never ran SoundTap. A marker that starts
+ * otherwise stays: without a reset SoundTap's settings win. Returns 1 when the marker is gone;
+ * the log says what happened to each file. */
 static int end_reset(const char *marker, const char *wifi_conf)
 {
     char buf[1024];
@@ -1617,7 +1617,7 @@ static int end_reset(const char *marker, const char *wifi_conf)
     size_t n = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
     buf[n] = 0;
-    if (strcmp(buf, "reset\n") != 0) return 0;
+    if (strncmp(buf, "reset\n", 6) != 0) return 0;
 
     int named = 0;   /* a network the owner saved after the reset stays */
     f = fopen(wifi_conf, "r");
@@ -1628,8 +1628,24 @@ static int end_reset(const char *marker, const char *wifi_conf)
         }
         fclose(f);
     }
-    if (!named) unlink(wifi_conf);
-    unlink(marker);
+    /* The marker first: with it gone and wifi.conf left, the first boot still takes stock's
+     * name and presets over; the other way round nothing would say why the network went. */
+    if (unlink(marker) != 0) {
+        swu_log("SoundTap was factory reset, but its marker stays (errno=%d): "
+                "its first boot takes nothing of stock's over", errno);
+        return 0;
+    }
+    if (named)
+        swu_log("SoundTap was factory reset: its first boot takes stock's name and presets over "
+                "again and keeps the network saved since");
+    else if (unlink(wifi_conf) == 0)
+        swu_log("SoundTap was factory reset: its first boot takes stock's settings over again; "
+                "removed the reset's empty wifi.conf");
+    else if (errno == ENOENT)
+        swu_log("SoundTap was factory reset: its first boot takes stock's settings over again");
+    else
+        swu_log("SoundTap was factory reset: its first boot takes stock's name and presets over "
+                "again, but the empty wifi.conf stays (errno=%d): it opens its setup network", errno);
     return 1;
 }
 
@@ -1823,8 +1839,7 @@ int main(int argc, char **argv)
         swu_failure(&link);
         return 1;
     }
-    if (end_reset(STOCK_TAKEN_MARKER, SOUNDTAP_WIFI_CONF))
-        swu_log("SoundTap was factory reset: its first boot takes stock's settings over again");
+    end_reset(STOCK_TAKEN_MARKER, SOUNDTAP_WIFI_CONF);
     carry_stock_wifi();
     /* Armed before the last status is sent, not after: everything from here on must end in a
      * reboot, including a kill arriving while we are still talking to stock. */

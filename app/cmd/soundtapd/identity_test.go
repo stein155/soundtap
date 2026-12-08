@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -526,6 +527,20 @@ func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 	}}, time.Now(), log)
 	factoryReset(t.Context(), home, filepath.Join(dir, "wifi.conf"), log, func() {})
 
+	// The installer removes the marker a reset left by its first line (end_reset in
+	// installer.c). The rest records stock's presets as a takeover does: a build from before
+	// the reset line (a rollback after the reset) then finds no slot changed and takes none.
+	marker := filepath.Join(home, stockTakenName)
+
+	data, err := os.ReadFile(marker)
+	if err != nil || !strings.HasPrefix(string(data), stockResetMarker) {
+		t.Fatalf("marker after a reset = %q, %v; want it to start with %q", data, err, stockResetMarker)
+	}
+
+	if recorded := parseStockMarker(string(data)); !maps.Equal(recorded, stockSums()) || len(recorded) != 1 {
+		t.Fatalf("marker after a reset records %v, want stock's presets %v", recorded, stockSums())
+	}
+
 	_, err = os.Stat(pendingPath)
 	if !os.IsNotExist(err) {
 		t.Fatalf("the pending stock presets survive a factory reset: %v", err)
@@ -543,14 +558,12 @@ func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 		t.Fatalf("second start after reset: name %q, %d presets; want SoundTap ST10 and none", name, n)
 	}
 
-	// The installer, under Bose's software, removes the marker a reset left and only that
-	// one (end_reset in installer.c): the start after that install is a first start again,
-	// and the default name the starts after the reset stored gives way to stock's.
-	marker := filepath.Join(home, stockTakenName)
-
-	data, err := os.ReadFile(marker)
-	if err != nil || string(data) != stockResetMarker {
-		t.Fatalf("marker after a reset = %q, %v; want %q for the installer to remove", data, err, stockResetMarker)
+	// Those starts left the marker as the reset wrote it. The installer, under Bose's
+	// software, removes it: the start after that install is a first start again, and the
+	// default name the starts after the reset stored gives way to stock's.
+	after, err := os.ReadFile(marker)
+	if err != nil || !bytes.Equal(after, data) {
+		t.Fatalf("marker after the starts that followed the reset = %q, %v; want %q", after, err, data)
 	}
 
 	must(t, os.Remove(marker))

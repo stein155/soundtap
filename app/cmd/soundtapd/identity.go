@@ -430,11 +430,14 @@ func readStockDeviceName() (string, error) {
 // presets back.
 const stockTakenName = ".stock-imported"
 
-// stockResetMarker is the marker's content after a factory reset. Stock's files stay on the
-// volume (ADR 0129), so while SoundTap stays installed the marker still keeps them out, at
-// every start. The installer, which only ever runs under Bose's software, removes a marker
-// that reads so (end_reset in installer.c): the first start after that install from stock
+// stockResetMarker is the first line of the marker after a factory reset. Stock's files stay
+// on the volume (ADR 0129), so while SoundTap stays installed the marker still keeps them out,
+// at every start. The installer, which only ever runs under Bose's software, removes a marker
+// that starts so (end_reset in installer.c): the first start after that install from stock
 // takes stock's name, presets, Wi-Fi and clock over as on a speaker that never ran SoundTap.
+// The lines after it are stockMarker's: a build from before this line existed (a rollback or
+// a downgrade after the reset) skips the line, finds stock's presets as recorded and takes
+// nothing over, where a bare "reset" would read to it as every slot changed.
 const stockResetMarker = "reset\n"
 
 // stockLeftovers reads what stock left behind for this start to take over: its name, its
@@ -589,7 +592,7 @@ func stockReturnTakeover(home string, log *slog.Logger) stockLeftovers {
 		return none
 	}
 
-	if string(data) == stockResetMarker {
+	if strings.HasPrefix(string(data), stockResetMarker) {
 		return none // nothing of stock's comes back until the next install from stock
 	}
 
@@ -683,9 +686,12 @@ func markStockTaken(home string) error {
 	return nil
 }
 
-// markStockReset leaves the marker as a factory reset does: see stockResetMarker.
+// markStockReset leaves the marker as a factory reset does: see stockResetMarker. Written
+// whole and synced: the reset does not reboot, and a power cut soon after it must not leave
+// an empty marker (the reset forgotten) or none (stock taken over at the next start).
 func markStockReset(home string) error {
-	err := os.WriteFile(filepath.Join(home, stockTakenName), []byte(stockResetMarker), stockTakenMode)
+	err := atomicjson.WriteFile(filepath.Join(home, stockTakenName), []byte(stockResetMarker+stockMarker()),
+		stockTakenMode)
 	if err != nil {
 		return fmt.Errorf("mark stock reset: %w", err)
 	}

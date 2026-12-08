@@ -536,33 +536,74 @@ class TestEndReset(unittest.TestCase):
         """Remove the scratch directory."""
         cls.tmp.cleanup()
 
-    def end(self, marker: str | None, wifi: str | None) -> tuple[str, bool, bool]:
-        """Run the installer's step on a marker and wifi.conf; say what it printed and kept."""
+    SUMS = "1 0f3a\n2 77c1\n"   # what the reset records after its first line, for older builds
+    EMPTY = "SSID_B64=\nPSK_B64=\n"   # the wifi.conf a reset writes
+
+    def end(self, marker: str | None, wifi: str | None, *, marker_dir: bool = False) -> tuple[str, bool, bool, str]:
+        """Run the installer's step on a marker and wifi.conf; say what it printed, kept and logged."""
         with tempfile.TemporaryDirectory(dir=self.tmp.name) as tmp:
             marker_path, wifi_path = Path(tmp) / ".stock-imported", Path(tmp) / "wifi.conf"
-            if marker is not None:
-                marker_path.write_text(marker)
+            if marker_dir:
+                marker_path.mkdir()
+            elif marker is not None:
+                marker_path.write_bytes(marker.encode())
             if wifi is not None:
-                wifi_path.write_text(wifi)
+                wifi_path.write_bytes(wifi.encode())
             out = subprocess.run([str(self.binary), "--end-reset", str(marker_path), str(wifi_path)],
                                  check=False, capture_output=True, text=True)
             self.assertEqual(out.returncode, 0, out.stderr)
-            return out.stdout.strip(), marker_path.exists(), wifi_path.exists()
+            return out.stdout.strip(), marker_path.exists(), wifi_path.exists(), out.stderr
 
     def test_a_reset_gives_way_to_stock(self) -> None:
         """The marker a reset left goes, with the empty wifi.conf the reset wrote."""
-        self.assertEqual(self.end("reset\n", "SSID_B64=\nPSK_B64=\n"), ("reset ended", False, False))
-        self.assertEqual(self.end("reset\n", None), ("reset ended", False, False))
+        for marker in ("reset\n" + self.SUMS, "reset\nnone", "reset\n"):
+            said, marker_kept, wifi_kept, log = self.end(marker, self.EMPTY)
+            self.assertEqual((said, marker_kept, wifi_kept), ("reset ended", False, False), marker)
+            self.assertIn("removed the reset's empty wifi.conf", log)
+        said, marker_kept, wifi_kept, log = self.end("reset\n" + self.SUMS, None)
+        self.assertEqual((said, marker_kept, wifi_kept), ("reset ended", False, False))
+        self.assertNotIn("wifi.conf", log)
+
+    def test_a_marker_longer_than_one_read_is_judged_by_its_first_line(self) -> None:
+        """Only the first line counts, however much follows it."""
+        long = "".join(f"{slot} {'ab' * 32}\n" for slot in range(1, 40))
+        self.assertGreater(len(long), 2048)
+        self.assertEqual(self.end("reset\n" + long, self.EMPTY)[:3], ("reset ended", False, False))
+        self.assertEqual(self.end(long + "reset\n", self.EMPTY)[:3], ("kept", True, True))
 
     def test_a_network_saved_after_the_reset_stays(self) -> None:
-        """A wifi.conf that names a network is the owner's and stays."""
-        self.assertEqual(self.end("reset\n", "SSID_B64=VGh1aXM=\nPSK_B64=\n"), ("reset ended", False, True))
+        """A wifi.conf that names a network is the owner's and stays, and the log says so."""
+        said, marker_kept, wifi_kept, log = self.end("reset\n" + self.SUMS, "SSID_B64=VGh1aXM=\nPSK_B64=\n")
+        self.assertEqual((said, marker_kept, wifi_kept), ("reset ended", False, True))
+        self.assertIn("keeps the network saved since", log)
+
+    def test_a_marker_that_cannot_be_removed_is_reported(self) -> None:
+        """A marker that stays is not called an ended reset, and wifi.conf stays with it."""
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as tmp:
+            home = Path(tmp) / "soundtap"
+            home.mkdir()
+            marker_path, wifi_path = home / ".stock-imported", Path(tmp) / "wifi.conf"
+            marker_path.write_text("reset\n" + self.SUMS)
+            wifi_path.write_text(self.EMPTY)
+            home.chmod(0o500)
+            try:
+                if os.access(home, os.W_OK):
+                    self.skipTest("this user writes to a read-only directory")
+                out = subprocess.run([str(self.binary), "--end-reset", str(marker_path), str(wifi_path)],
+                                     check=False, capture_output=True, text=True)
+            finally:
+                home.chmod(0o700)
+            self.assertEqual(out.stdout.strip(), "kept")
+            self.assertIn("its marker stays", out.stderr)
+            self.assertTrue(marker_path.exists() and wifi_path.exists())
 
     def test_without_a_reset_nothing_changes(self) -> None:
-        """A takeover's marker, an earlier build's empty one and no marker keep everything."""
-        for marker in ("1 0f3a\n", "none", "", "reset", "reset\n1 0f3a\n"):
-            self.assertEqual(self.end(marker, "SSID_B64=\nPSK_B64=\n"), ("kept", True, True), marker)
-        self.assertEqual(self.end(None, "SSID_B64=\nPSK_B64=\n"), ("kept", False, True))
+        """A takeover's marker, an earlier build's empty one and no marker keep everything, silently."""
+        for marker in (self.SUMS, "none", "", "reset", "reset\r\n" + self.SUMS, " reset\n", "resets\n",
+                       self.SUMS + "reset\n"):
+            self.assertEqual(self.end(marker, self.EMPTY), ("kept", True, True, ""), marker)
+        self.assertEqual(self.end(None, self.EMPTY), ("kept", False, True, ""))
+        self.assertEqual(self.end(None, self.EMPTY, marker_dir=True), ("kept", True, True, ""))
 
 
 class TestEnvelopeParser(unittest.TestCase):
