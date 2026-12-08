@@ -4,6 +4,9 @@
 package install_test
 
 import (
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stein155/soundtap/app/internal/install"
@@ -94,6 +97,7 @@ func TestBoardRefusalHoldsARootfsToTheBoardsOwnPackage(t *testing.T) {
 	} {
 		module := stu.Module{
 			Name: "ubi.img", Size: test.size, Target: test.model, Targets: []string{test.model}, Native: false,
+			Boards: 0,
 		}
 
 		err := install.BoardRefusal(test.model, test.board, module)
@@ -105,7 +109,7 @@ func TestBoardRefusalHoldsARootfsToTheBoardsOwnPackage(t *testing.T) {
 
 	for size, refused := range map[int64]bool{86114304: false, 86114305: true, 89653248: true} {
 		native := stu.Module{
-			Name: "soundtap-rootfs", Size: size, Target: "st10", Targets: []string{"st10"}, Native: true,
+			Name: "soundtap-rootfs", Size: size, Target: "st10", Targets: []string{"st10"}, Native: true, Boards: 0,
 		}
 
 		for _, board := range []string{"spotty3", "rhino"} {
@@ -115,5 +119,78 @@ func TestBoardRefusalHoldsARootfsToTheBoardsOwnPackage(t *testing.T) {
 					board, size, err, refused)
 			}
 		}
+	}
+}
+
+// Bose stamps its ubi.img with the boards it is for, and that is what tells apart the ST10's
+// and the Wireless Link's packages: one module chain, and a ceiling on the Wireless Link that
+// the ST10's smaller rootfs passes. The stamps are those of Bose's own 27.0.6 packages.
+func TestBoardRefusalHoldsBosesRootfsToTheBoardsItIsStampedFor(t *testing.T) {
+	t.Parallel()
+
+	const (
+		generic = "27.0.6.46330.5043500@sm2/spotty+mojo+binky"
+		rhino   = "27.0.6.46330.5043500@sm2/rhino"
+		ginger  = "27.0.6.46330.5043500@sm2/ginger"
+		wla     = "SoundTouch Wireless Link Adapter (binky)"
+	)
+
+	for _, test := range []struct {
+		model, board string
+		size         int64
+		stamp        string
+		refusal      []string // what the refusal names, nil when the package is taken
+	}{
+		{"wla", "binky", 86114304, rhino, []string{"SoundTouch 10 (rhino)", wla}},
+		{"wla", "", 86114304, rhino, []string{"SoundTouch 10 (rhino)", wla}},
+		{"st10", "rhino", 89653248, generic, []string{
+			"SoundTouch 20, SoundTouch 30, SoundTouch Wireless Link Adapter (spotty3, mojo3, binky)",
+			"SoundTouch 10 (rhino)",
+		}},
+		{"st300", "bardeen", 89653248, ginger, []string{"SoundTouch 300 (ginger)", "Lifestyle 650 (bardeen)"}},
+		{"st20", "spotty", 84279296, "27.0.6.46330.5043500@scm/lisa", []string{"SoundTouch adapter (lisa)"}},
+		{"wla", "binky", 89653248, generic, nil},
+		{"st10", "rhino", 86114304, rhino, nil},
+		{"st300", "ginger", 89653248, ginger, nil},
+		{"st20", "spotty", 84279296, "27.0.6.46330.5043500@scm/spotty+mojo+taigan", nil},
+		{"st10", "spotty3", 89653248, generic, nil},
+		{"st10", "rhino", 86114304, "27.0.6.46330.5043500", nil}, // no stamp: the ceiling alone
+	} {
+		module := stu.Module{
+			Name: "ubi.img", Size: test.size, Target: test.model, Targets: []string{test.model}, Native: false,
+			Boards: stu.BoardsStamped(test.stamp),
+		}
+		call := fmt.Sprintf("install.BoardRefusal(%s, %q, %q)", test.model, test.board, test.stamp)
+
+		err := install.BoardRefusal(test.model, test.board, module)
+		if test.refusal == nil {
+			if err != nil {
+				t.Errorf("%s = %v, want it taken", call, err)
+			}
+
+			continue
+		}
+
+		if !errors.Is(err, install.ErrAnotherBoardsPackage) {
+			t.Errorf("%s = %v, want another board's package refused", call, err)
+
+			continue
+		}
+
+		for _, want := range test.refusal {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s = %q, want it to name %q", call, err, want)
+			}
+		}
+	}
+	// Our own rootfs wears the generic stamp for stock's sake and is for every board.
+	native := stu.Module{
+		Name: "soundtap-rootfs", Size: 1 << 20, Target: "st10", Targets: []string{"st10"}, Native: true,
+		Boards: stu.BoardsStamped(generic),
+	}
+
+	err := install.BoardRefusal("st10", "rhino", native)
+	if err != nil {
+		t.Errorf("install.BoardRefusal(st10, rhino, our rootfs) = %v, want it taken", err)
 	}
 }

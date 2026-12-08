@@ -451,9 +451,15 @@ func TestInstallRefusedWhenTheSlotIsUnknown(t *testing.T) {
 func TestFirmwareInstallRequiresMatchingKnownModel(t *testing.T) {
 	t.Parallel()
 
-	shared := stu.Module{Name: "ubi.img", Size: 1 << 20, Target: "", Targets: []string{"st10", "wla"}, Native: false}
-	st20 := stu.Module{Name: "ubi.img", Size: 1 << 20, Target: "st20", Targets: []string{"st20"}, Native: false}
-	st300 := stu.Module{Name: "ubi.img", Size: 1 << 20, Target: "st300", Targets: []string{"st300"}, Native: false}
+	shared := stu.Module{
+		Name: "ubi.img", Size: 1 << 20, Target: "", Targets: []string{"st10", "wla"}, Native: false, Boards: 0,
+	}
+	st20 := stu.Module{
+		Name: "ubi.img", Size: 1 << 20, Target: "st20", Targets: []string{"st20"}, Native: false, Boards: 0,
+	}
+	st300 := stu.Module{
+		Name: "ubi.img", Size: 1 << 20, Target: "st300", Targets: []string{"st300"}, Native: false, Boards: 0,
+	}
 
 	err := install.ModelRefusal("st20", st20)
 	if err != nil {
@@ -500,6 +506,7 @@ func TestFirmwareInstallRequiresMatchingKnownModel(t *testing.T) {
 	// Each model keeps its own ceiling, even though they share a module chain.
 	big := stu.Module{
 		Name: "ubi.img", Size: stu.RootfsLimit("wla"), Target: "", Targets: []string{"st10", "wla"}, Native: false,
+		Boards: 0,
 	}
 
 	err = install.ModelRefusal("st10", big)
@@ -598,7 +605,9 @@ func TestWLAInstallContractGates(t *testing.T) {
 
 	pkg := &stu.Package{
 		Size: 0, Target: "", Targets: nil, Mainline: true, KernelTarget: "st10", Native: false,
-		Modules: []stu.Module{{Name: "soundtap-rootfs", Size: 1 << 20, Target: "wla", Targets: nil, Native: false}},
+		Modules: []stu.Module{
+			{Name: "soundtap-rootfs", Size: 1 << 20, Target: "wla", Targets: nil, Native: false, Boards: 0},
+		},
 	}
 
 	err := install.PackageRefusal("wla", pkg)
@@ -614,7 +623,9 @@ func TestST10AndWLAAcceptTheTriPackage(t *testing.T) {
 
 	mods := make([]stu.Module, 0, len(stu.ExpectedSoundTapTri))
 	for _, name := range stu.ExpectedSoundTapTri {
-		mods = append(mods, stu.Module{Name: name, Size: 1 << 16, Target: "wla", Targets: nil, Native: false})
+		mods = append(mods, stu.Module{
+			Name: name, Size: 1 << 16, Target: "wla", Targets: nil, Native: false, Boards: 0,
+		})
 	}
 
 	pkg := &stu.Package{
@@ -1232,7 +1243,7 @@ func TestRootfsRefusedWhileTheCodecScriptIsOnlyInTheOtherSlot(t *testing.T) {
 	request.model = modelST10
 	job := handler.newInstallJob(&request, stagedFiles{kernel: nil, mlo: nil, uboot: nil})
 
-	module := stu.Module{Name: "soundtap-rootfs", Size: 1 << 16, Target: "", Targets: nil, Native: false}
+	module := stu.Module{Name: "soundtap-rootfs", Size: 1 << 16, Target: "", Targets: nil, Native: false, Boards: 0}
 	if sink := job.writerFor(module); sink != nil || job.refusal == nil ||
 		!strings.Contains(job.refusal.Error(), "only copy") {
 		t.Fatalf("writer=%v refusal=%v", sink, job.refusal)

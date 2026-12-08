@@ -148,7 +148,7 @@ func (s *scanner) module(index int) (bool, error) {
 
 	module := Module{
 		Name: name, Size: size, Target: s.pkg.Target, Targets: s.pkg.Targets,
-		Native: s.pkg.Native,
+		Native: s.pkg.Native, Boards: BoardsStamped(string(headerVersion(s.head[versionOff:imageCRCOff]))),
 	}
 
 	err = checkSize(module, s.registry, s.ownRootfs)
@@ -502,6 +502,13 @@ func checkSize(module Module, registry map[string]profile, ownRootfs int64) erro
 	}
 
 	return nil
+}
+
+// headerVersion is the NUL-terminated string in a header's version field.
+func headerVersion(field []byte) []byte {
+	value, _, _ := bytes.Cut(field, []byte{0})
+
+	return value
 }
 
 // moduleName reads the NUL-terminated ASCII name out of a module header. Anything

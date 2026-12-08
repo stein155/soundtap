@@ -102,7 +102,7 @@ func TestModelTable(t *testing.T) {
 			for _, s := range []string{"rhino", "binky", "spotty"} {
 				for _, base := range []string{"soundtap-kernel", "soundtap-spl", "soundtap-uboot"} {
 					pkg.Modules = append(pkg.Modules, stu.Module{
-						Name: base + "." + s, Size: 0, Target: "", Targets: nil, Native: false,
+						Name: base + "." + s, Size: 0, Target: "", Targets: nil, Native: false, Boards: 0,
 					})
 				}
 			}

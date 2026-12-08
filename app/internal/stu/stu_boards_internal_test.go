@@ -79,7 +79,9 @@ func takes(t *testing.T, board string, pkg *bosePackage) bool {
 	}
 
 	variant, _ := modeltable.VariantNamed(board)
-	module := Module{Name: modUBI, Size: ubi, Target: scanned.Target, Targets: scanned.Targets, Native: false}
+	module := Module{
+		Name: modUBI, Size: ubi, Target: scanned.Target, Targets: scanned.Targets, Native: false, Boards: 0,
+	}
 
 	return checkSize(module, profilesFor(board), BoardRootfs(board)) == nil && module.Installable(variant.Model) &&
 		(BoardRootfs(board) != 0 || ubi <= RootfsLimit(variant.Model))

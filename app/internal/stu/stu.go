@@ -34,6 +34,7 @@ const (
 	overlap      = 0x14
 	sizeOff      = 0x98
 	imageCRCOff  = 0x12c
+	versionOff   = 0xa8
 	headerCRCOff = 0x134
 	nameOff      = 0x18
 	nameLen      = 0x28
@@ -69,6 +70,7 @@ type Module struct {
 	Target  string   // the one model the chain selects, empty if it selects several
 	Targets []string // every model whose chain this package matches, sorted
 	Native  bool     // one of our chains, not a stock updater chain
+	Boards  BoardSet // the boards Bose stamped the header for (BoardsStamped)
 }
 
 // Installable reports whether a package matching this module chain may be
@@ -109,7 +111,7 @@ func (p *Package) Module(name string) (Module, bool) {
 		}
 	}
 
-	return Module{Name: "", Size: 0, Target: "", Targets: nil, Native: false}, false
+	return Module{Name: "", Size: 0, Target: "", Targets: nil, Native: false, Boards: 0}, false
 }
 
 // ErrSink means the package was fine but the writer it was being streamed into

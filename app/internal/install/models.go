@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/stein155/soundtap/app/internal/flash"
@@ -20,6 +21,9 @@ import (
 
 // modelWLA is the Wireless Link's model name.
 const modelWLA = "wla"
+
+// modUBI is the name of Bose's rootfs module.
+const modUBI = "ubi.img"
 
 // PackageModule finds a module the way this speaker would take it: by its name with the
 // model suffix stripped, and only when the suffix is this speaker's own or absent. A
@@ -43,8 +47,12 @@ func moduleWithSuffix(pkg *stu.Package, name, suffix string) (stu.Module, bool) 
 
 // noModule is the zero module a failed lookup returns.
 func noModule() stu.Module {
-	return stu.Module{Name: "", Size: 0, Target: "", Targets: nil, Native: false}
+	return stu.Module{Name: "", Size: 0, Target: "", Targets: nil, Native: false, Boards: 0}
 }
+
+// ErrAnotherBoardsPackage refuses Bose's rootfs stamped for other boards than this one. The
+// install answers it with its text: it says whose package it is and what this speaker is.
+var ErrAnotherBoardsPackage = errors.New("this is Bose's package for")
 
 // The refusals of a package or a model. A message with values reads them around its
 // sentinel, as it always has.
@@ -145,7 +153,7 @@ func BoardRefusal(variant, board string, module stu.Module) error {
 	}
 	// A rootfs bigger than anything Bose has streamed to this exact model is not
 	// something the timed installer has ever been shown to survive.
-	if own := stu.BoardRootfs(board); own != 0 && ModelForVariant(board) == variant && module.Name == "ubi.img" {
+	if own := stu.BoardRootfs(board); own != 0 && ModelForVariant(board) == variant && module.Name == modUBI {
 		if module.Size != own {
 			return fmt.Errorf("ubi.img is %d bytes, %w %s (%d bytes)", module.Size, errNotBoardsPackage, board, own)
 		}
@@ -153,7 +161,12 @@ func BoardRefusal(variant, board string, module stu.Module) error {
 		return nil
 	}
 
-	if (module.Name == "ubi.img" || module.Name == "soundtap-rootfs") && module.Size > stu.RootfsLimit(variant) {
+	err = boardStamp(variant, board, module)
+	if err != nil {
+		return err
+	}
+
+	if (module.Name == modUBI || module.Name == "soundtap-rootfs") && module.Size > stu.RootfsLimit(variant) {
 		return fmt.Errorf("ubi.img is %d bytes, %w %s package Bose has streamed",
 			module.Size, errLargerThanBose, variant)
 	}
@@ -161,9 +174,45 @@ func BoardRefusal(variant, board string, module stu.Module) error {
 	return nil
 }
 
+// boardStamp refuses Bose's ubi.img when the boards Bose stamped it for do not include this
+// one. The ST10 and the Wireless Link share one module chain, and the rootfs ceiling alone
+// took the ST10's package on the Wireless Link (its ceiling is the larger); the stamp is what
+// tells Bose's packages for them apart. A speaker that cannot name its board is taken to be
+// its model's own. Our soundtap-rootfs carries the generic sm2 stamp for stock's sake and is
+// not held to it; an ubi.img without a stamp is held to the ceiling alone, as before.
+func boardStamp(variant, board string, module stu.Module) error {
+	if module.Name != modUBI || !module.Boards.Stamped() {
+		return nil
+	}
+
+	if board == "" {
+		model, _ := modeltable.ModelNamed(variant)
+		board = model.Variant
+	}
+
+	if module.Boards.Has(board) {
+		return nil
+	}
+
+	names := module.Boards.Names()
+	products := make([]string, 0, len(names))
+
+	for _, name := range names {
+		v, _ := modeltable.VariantNamed(name)
+		if !slices.Contains(products, v.Product) {
+			products = append(products, v.Product)
+		}
+	}
+
+	own, _ := modeltable.VariantNamed(board)
+
+	return fmt.Errorf("%w the %s (%s), and this speaker is a %s (%s): it takes Bose's package for its own model",
+		ErrAnotherBoardsPackage, strings.Join(products, ", "), strings.Join(names, ", "), own.Product, board)
+}
+
 // PackageRefusal judges a whole package against the hardware variant.
 func PackageRefusal(variant string, pkg *stu.Package) error {
-	ubi, found := pkg.Module("ubi.img")
+	ubi, found := pkg.Module(modUBI)
 	if !found {
 		ubi, found = pkg.Module("soundtap-rootfs")
 	}

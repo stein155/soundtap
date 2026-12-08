@@ -707,6 +707,18 @@ func (j *installJob) finishRootfs(scanErr error) error {
 	return j.rootfsWait()
 }
 
+// refusePackage answers a package this speaker refused. Bose's package for another board is
+// the owner's to fix with the right download, so its refusal says whose it is.
+func (s *Handler) refusePackage(w http.ResponseWriter, err error) {
+	if errors.Is(err, install.ErrAnotherBoardsPackage) {
+		s.rejectPackage(w, err)
+
+		return
+	}
+
+	s.fail(w, "the package was not installed", err)
+}
+
 // refuseScan answers w when the scan, the package or the rootfs write failed, and
 // reports whether it did.
 func (s *Handler) refuseScan(w http.ResponseWriter, job *installJob, pkg *stu.Package, scanErr, writeErr error) bool {
@@ -736,7 +748,7 @@ func (s *Handler) refuseScan(w http.ResponseWriter, job *installJob, pkg *stu.Pa
 
 	err := install.PackageRefusal(job.req.model, pkg)
 	if err != nil {
-		s.fail(w, "the package was not installed", err)
+		s.refusePackage(w, err)
 
 		return true
 	}
@@ -754,7 +766,7 @@ func (s *Handler) refuseScan(w http.ResponseWriter, job *installJob, pkg *stu.Pa
 	}
 
 	if job.refusal != nil {
-		s.fail(w, "the package was not installed", job.refusal)
+		s.refusePackage(w, job.refusal)
 
 		return true
 	}

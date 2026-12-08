@@ -637,7 +637,7 @@ func TestWLAPackageMustCarryABootChain(t *testing.T) {
 	err := install.PackageRefusal("wla", &stu.Package{
 		Size: 0, Target: "", Targets: nil, Mainline: false, KernelTarget: "", Native: false,
 		Modules: []stu.Module{
-			{Name: "ubi.img", Size: 0x200, Target: "", Targets: []string{"st10", "wla"}, Native: false},
+			{Name: "ubi.img", Size: 0x200, Target: "", Targets: []string{"st10", "wla"}, Native: false, Boards: 0},
 		},
 	})
 	if err == nil || !strings.Contains(err.Error(), "SPL and U-Boot") {
@@ -653,7 +653,9 @@ func TestStockPackageOnEveryModelNeedsItsBootChain(t *testing.T) {
 
 	for _, tcase := range []struct{ model, target string }{{"st10", "st10"}, {"st20", "st20"}} {
 		module := func(name string) stu.Module {
-			return stu.Module{Name: name, Size: 0x200, Target: "", Targets: []string{tcase.target}, Native: false}
+			return stu.Module{
+				Name: name, Size: 0x200, Target: "", Targets: []string{tcase.target}, Native: false, Boards: 0,
+			}
 		}
 		rootfs := module("ubi.img")
 
@@ -1174,5 +1176,79 @@ func TestST300InstallsBosePackageWithoutTouchingTheProcessor(t *testing.T) {
 		if strings.Contains(joined, forbidden) {
 			t.Errorf("the install touched %s:\n%s", forbidden, joined)
 		}
+	}
+}
+
+// stampRootfs stamps the ubi.img of a stock package built by stockPackage the way Bose stamps
+// its own: the version, then the boards the rootfs is for.
+func stampRootfs(t *testing.T, data []byte, chain []string, stamp string) {
+	t.Helper()
+
+	off := 0
+
+	for _, name := range chain {
+		size := 0x200
+		if name == "MLO" || name == "u-boot.img" {
+			size = 0x400
+		}
+
+		if name == "ubi.img" {
+			header := data[off : off+stuHeaderSize]
+			binary.BigEndian.PutUint32(header[0x14:], 1)
+			copy(header[0xa8:], stamp)
+			binary.BigEndian.PutUint32(header[stuHeaderCRCOff:], crc32.ChecksumIEEE(header[stuOverlap:stuHeaderCRCOff]))
+
+			return
+		}
+
+		off += stuHeaderSize + size - stuOverlap
+	}
+
+	t.Fatal("no ubi.img in the chain")
+}
+
+// The ST10's Bose package has the Wireless Link's module chain and a rootfs under the Wireless
+// Link's ceiling: only the boards Bose stamped its ubi.img for tell the two apart. A Wireless
+// Link must refuse it, on the probe and on the install, before its alternate slot is touched,
+// and say whose package it is and what this speaker is.
+func TestWLARefusesTheST10sStockPackage(t *testing.T) {
+	t.Parallel()
+
+	st10 := stockWLAPackage(t)
+	stampRootfs(t, st10, stu.Expected, "27.0.6.46330.5043500@sm2/rhino")
+
+	nand := newFakeFlash()
+	handler := wlaInstallServer(t, nand, "root=ubi0:rootfs ubi.mtd=9,2048")
+
+	probe := httptest.NewRecorder()
+	handler.postFirmware(probe, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/firmware",
+		bytes.NewReader(st10)))
+
+	for _, want := range []string{
+		`"installable":false`, "SoundTouch 10 (rhino)", "SoundTouch Wireless Link Adapter (binky)",
+	} {
+		if !strings.Contains(probe.Body.String(), want) {
+			t.Errorf("probe of the ST10's package on a Wireless Link = %d %s, want %s", probe.Code, probe.Body, want)
+		}
+	}
+
+	rec := installStock(t, handler, st10)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "SoundTouch 10 (rhino)") {
+		t.Fatalf("install of the ST10's package on a Wireless Link = %d %s", rec.Code, rec.Body)
+	}
+
+	joined := strings.Join(nand.cmds, "\n")
+	for _, forbidden := range []string{"ubiformat", "nandwrite", "flash_erase"} {
+		if strings.Contains(joined, forbidden) {
+			t.Errorf("a refused package reached NAND (%s):\n%s", forbidden, joined)
+		}
+	}
+	// The Wireless Link's own package, stamped as Bose stamps it, still goes in.
+	own := stockWLAPackage(t)
+	stampRootfs(t, own, stu.Expected, "27.0.6.46330.5043500@sm2/spotty+mojo+binky")
+
+	rec = installStock(t, wlaInstallServer(t, newFakeFlash(), "root=ubi0:rootfs ubi.mtd=9,2048"), own)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("the Wireless Link's own package = %d %s", rec.Code, rec.Body)
 	}
 }
