@@ -10,6 +10,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+## [app-v0.1.0-alpha.19] - 2026-12-08
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.19 carries; what it changes is listed under that release.
+
+## [os-v0.1.0-alpha.19] - 2026-12-08
+
 ### Added
 
 - Preview models: the speaker's settings page warns that SoundTap was never tested on the model and that the way back to Bose's software is unproven. The warning appears on preview models only; tested models are unchanged.
