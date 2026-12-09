@@ -403,7 +403,7 @@ func advertisedPorts(opt options) (string, uint16) {
 // updateFailedFor is how long the panel says an install failed.
 const updateFailedFor = 10 * time.Second
 
-// startFirmwareLane starts what only a flashed speaker runs beside its routes: app updates
+// startFirmwareLane starts what only a flashed speaker runs beside its routes: Core updates
 // through the server, the BCO's LAN watch and its flash.
 func startFirmwareLane(
 	ctx context.Context, webSrv *web.Server, upd *update.Manager, gate *bootGate, home string, log *slog.Logger,

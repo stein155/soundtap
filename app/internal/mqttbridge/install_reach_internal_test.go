@@ -36,7 +36,7 @@ func TestNoMQTTCommandReachesTheInstall(t *testing.T) {
 			t.Errorf("the MQTT bridge depends on internal/%s, which writes the U-Boot environment", pkg)
 		}
 	}
-	// What the bridge acts on: volume, power, mute, a preset, the app update and the
+	// What the bridge acts on: volume, power, mute, a preset, the Core update and the
 	// transport buttons. Nothing else is subscribed to.
 	buttons := transportButtons()
 

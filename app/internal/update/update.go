@@ -47,7 +47,7 @@ type Release struct {
 	Draft       bool   `json:"draft"`
 }
 
-// ErrNotUpdatable means this instance can't self-update (not an installed speaker).
+// ErrNotUpdatable means this instance can't install a Core release (not an installed speaker).
 var ErrNotUpdatable = errors.New("updates are only available on an installed speaker")
 
 // ErrClockNotSet means NTP has not set the speaker's clock since this boot, so it does not
@@ -114,7 +114,7 @@ func (m *Manager) SetCoreInstaller(core CoreInstaller) { m.core = core }
 // Version returns the running version the Manager was built with.
 func (m *Manager) Version() string { return m.version }
 
-// Update modes, reported to the UI so it can say why self-update is off.
+// Update modes, reported to the UI so it can say why Core updates are off.
 const (
 	// ModeFirmware: soundtapd runs from a flashed SoundTap image.
 	ModeFirmware = "firmware"

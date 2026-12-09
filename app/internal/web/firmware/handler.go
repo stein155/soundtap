@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package firmware is the install lane of the speaker's HTTP API (ADR 0091): STU
-// uploads and NAND installs (/api/firmware), app updates (/api/soundtapd), reboot and
+// uploads and NAND installs (/api/firmware), soundtapd uploads (/api/soundtapd), reboot and
 // boot confirmation. internal/web owns the router and hands these routes to a Handler.
 package firmware
 

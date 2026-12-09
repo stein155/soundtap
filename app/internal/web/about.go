@@ -59,7 +59,7 @@ func (s *Server) versionData() map[string]any {
 		// app names its own commit in version (dev-<sha>).
 		"commit":    osCommit,
 		"updatable": s.update.Updatable(),
-		// updateMode lets the UI say why self-update is unavailable instead of
+		// updateMode lets the UI say why Core updates are unavailable instead of
 		// assuming the only reason is "not a speaker".
 		"updateMode": s.update.Mode(),
 		"api":        APILevel,

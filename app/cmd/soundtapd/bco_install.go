@@ -71,7 +71,7 @@ func wireBCOFlash(
 		return err == nil
 	}
 	// The operations lock, not a one-time look at firmwareActive: a Core install, reboot
-	// or app update starting during a flash must be refused.
+	// or soundtapd upload starting during a flash must be refused.
 	var operation oplock.Lock
 
 	lock := func() (func(), bool) {
@@ -149,7 +149,7 @@ func rebootAfterBCOInstall(ctx context.Context, gate *bootGate, log *slog.Logger
 // keepBCOInstalled runs attempt (bco.AutoInstall) until it needs no retry: once when the
 // BCO runs our app, and again after bco.RetryDelay for as long as it runs none, since then
 // the speaker has no network to protect and gets none without it. Each attempt holds the
-// operations lock, so a Core install, reboot or app update meanwhile is refused; between
+// operations lock, so a Core install, reboot or soundtapd upload meanwhile is refused; between
 // attempts they can run. A busy lock is waited out the same way, or, with our app on the
 // BCO, left for the next boot. An image that was written but whose app did not come up
 // (bco.ErrAppNotUp) is not retried while guarded: the trial guard decides about the slot.

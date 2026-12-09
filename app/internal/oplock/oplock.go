@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package oplock is the one lock behind every operation that rewrites the speaker: a
-// firmware install, an app update, a soundtapd swap, a backup restore and a factory reset
+// firmware install, a soundtapd upload, a backup restore and a factory reset
 // (ADR 0052).
 //
 // It is an flock on Path, not only a mutex, so it outlives this process: the mtd-utils

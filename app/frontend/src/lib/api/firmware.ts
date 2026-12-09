@@ -6,7 +6,7 @@ import { contract, deadline, httpError, getJSON, send } from './http';
 import type { VersionInfo, Releases, FirmwareReport } from '../types';
 
 // getVersion returns { version, updatable }. updatable is true only on an installed
-// speaker (where SoundTap can replace its own binary). Returns null if unreachable.
+// speaker (where SoundTap can install a Core release). Returns null if unreachable.
 export async function getVersion(speaker?: string): Promise<VersionInfo | null> {
   try {
     return await getJSON<VersionInfo>('/api/version', speaker);
@@ -15,9 +15,9 @@ export async function getVersion(speaker?: string): Promise<VersionInfo | null> 
   }
 }
 
-// getReleases returns what the speaker can update to:
-// { current, updatable, stable: {tag,name}|null }. Returns null
-// if unreachable (e.g. offline) so the UI can fall back to the plain Update button.
+// getReleases returns the Core releases the speaker can update to:
+// { current, updatable, core: {latest, ...} }, with unavailable when the release list could
+// not be reached. Returns null if the speaker is unreachable.
 export async function getReleases(speaker?: string): Promise<Releases | null> {
   try {
     return await getJSON<Releases>('/api/releases', speaker);

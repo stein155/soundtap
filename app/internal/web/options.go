@@ -118,7 +118,7 @@ type FirmwareOptions struct {
 	Failed   func()
 }
 
-// New builds a Server from o. Update performs self-updates and NowPlaying enriches
+// New builds a Server from o. Update installs Core releases and NowPlaying enriches
 // now-playing with live track metadata; the server only maps them onto HTTP.
 func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd passes Options by value
 	sub, err := fs.Sub(distFS, "dist")

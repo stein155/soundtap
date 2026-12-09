@@ -183,7 +183,7 @@ func (s *Server) writeDebugResources(out *strings.Builder, r *http.Request) {
 	fmt.Fprintf(out, "disk       : %s free of %s on %s\n",
 		humanBytes(health.Disk.FreeBytes), humanBytes(health.Disk.TotalBytes), health.Disk.Path)
 	// What fills the persistent volume, by top-level entry: production has no shell to
-	// look with, and a full volume silently breaks app updates and settings.
+	// look with, and a full volume silently breaks updates and settings.
 	for _, u := range largestEntries(filepath.Dir(s.homeDir), debugLargestEntries) {
 		size := uint64(u.Bytes) //nolint:gosec // G115: a file size is never negative
 		fmt.Fprintf(out, "disk usage : %s %s\n", humanBytes(size), u.Path)
