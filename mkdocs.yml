@@ -22,6 +22,7 @@ exclude_docs: |
 not_in_nav: |
   /decisions/0*.md
   /decisions/template.md
+  /press.md
 hooks:
   - docs/tools/root_pages.py
   - docs/tools/github_links.py
