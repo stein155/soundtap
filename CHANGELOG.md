@@ -10,6 +10,12 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+## [app-v0.1.0-alpha.20] - 2026-12-09
+
+- The SoundTap app that SoundTap Core 0.1.0-alpha.20 carries; what it changes is listed under that release.
+
+## [os-v0.1.0-alpha.20] - 2026-12-09
+
 ### Changed
 
 - The installer page at [`/installer/`](https://stein155.github.io/soundtap/installer/) is the
