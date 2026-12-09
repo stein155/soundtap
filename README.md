@@ -29,7 +29,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.png">
-    <img src="docs/assets/features-light.png" alt="What SoundTouch never had. AirPlay 2 on every speaker: play from iPhone, iPad and Mac, straight to any SoundTouch. In Apple Home: add your speaker to the Home app as an AirPlay speaker. Multiroom with anything: every speaker in sync, and a Raspberry Pi or any Snapcast player joins too. Home Assistant built in, over MQTT: power, volume, presets and what's playing. Your own music from a NAS or media server, or from BubbleUPnP and VLC. No cloud, no account, no box: open soundtap.local on any phone. Updates that keep coming, signed and only kept once they work.">
+    <img src="docs/assets/features-light.png" alt="What SoundTouch never had. AirPlay 2 on every speaker: now on the SoundTouch 20 too, play from iPhone, iPad and Mac to any SoundTouch. In Apple Home: add your speaker to the Home app as an AirPlay speaker. Multiroom with anything: every speaker in sync, and a Raspberry Pi or any Snapcast player joins too. Home Assistant built in, over MQTT: power, volume, presets and what's playing. Your own music from a NAS or media server, or from BubbleUPnP and VLC. No cloud, no account, no box: open soundtap.local on any phone. Updates that keep coming, signed and only kept once they work.">
   </picture>
 </p>
 

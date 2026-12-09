@@ -114,7 +114,7 @@ const features = (t) => {
       big: true,
       icon: "airplay",
       title: "AirPlay 2 on every speaker.",
-      text: "Play from iPhone, iPad and Mac, straight to any SoundTouch.",
+      text: "Now on the SoundTouch 20 too. Play from iPhone, iPad and Mac to any SoundTouch.",
       art: `<div style="position:absolute;right:-30px;bottom:-40px">${model("st10", 300, t.disc)}</div>`,
     },
     {
