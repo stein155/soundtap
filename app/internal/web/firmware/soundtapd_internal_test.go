@@ -21,7 +21,6 @@ import (
 	"testing/iotest"
 	"time"
 
-	"github.com/stein155/soundtap/app/internal/oplock"
 	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
@@ -411,43 +410,6 @@ func TestReceiveSoundTapdTellsWhoFailed(t *testing.T) {
 	}
 }
 
-// The self-update and a manual upload stage into different files, so neither can touch
-// the other's bytes.
-func TestSelfUpdateStagesApartFromAManualUpload(t *testing.T) {
-	t.Parallel()
-
-	app := soundtapdServer(t)
-	if app.handler.StagingPath() == app.update.run+".new" {
-		t.Fatalf("self-update stages into the upload's file %s", app.handler.StagingPath())
-	}
-}
-
-// update.Manager holds the operations lock across the install. It is a flock, so a
-// second Lock in this process would be refused and no update could ever land.
-//
-//nolint:paralleltest // it points the process-wide oplock.Path at its own lock file
-func TestSelfUpdateInstallsUnderTheManagersLock(t *testing.T) {
-	app := soundtapdServer(t)
-	oplock.Path = filepath.Join(t.TempDir(), "operation.lock")
-	t.Cleanup(func() { oplock.Path = "" })
-
-	var manager oplock.Lock
-	if !manager.TryLock() {
-		t.Fatal("lock not free")
-	}
-	defer manager.Unlock()
-
-	err := testexec.WriteFile(app.handler.StagingPath(), app.bin, 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = app.handler.InstallApp(app.handler.StagingPath())
-	if err != nil {
-		t.Fatalf("install under the manager's lock: %v", err)
-	}
-}
-
 // A fork elsewhere in the process can hold the upload open for writing until its exec, so
 // the probe finds it busy; it asks again instead of refusing a good upload.
 //
@@ -552,11 +514,6 @@ func TestAppRoomKeepsTheReserve(t *testing.T) {
 
 			if tcase.ok && limit != tcase.availKB<<10-appReserve {
 				t.Errorf("limit %d, want MemAvailable less the %d reserve", limit, appReserve)
-			}
-
-			got, err := handler.AppRoom(tcase.size)
-			if tcase.ok != (err == nil) || got != limit {
-				t.Errorf("AppRoom(%d) disagrees with room", tcase.size)
 			}
 		})
 	}

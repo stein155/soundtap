@@ -304,7 +304,7 @@ func TestGuardProtectsDestructiveEndpoints(t *testing.T) {
 	handler := srv.Guard(ok)
 
 	paths := []string{
-		"/api/update", "/api/firmware", "/api/reboot", "/api/restore",
+		"/api/core-update", "/api/firmware", "/api/reboot", "/api/restore",
 		"/api/factory-reset", "/api/wifi", "/api/setup", "/api/backup",
 		"/api/debug", "/api/settings", "/api/presets/1", "/api/presets/move",
 	}

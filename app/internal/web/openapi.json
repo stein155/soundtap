@@ -3833,73 +3833,6 @@
         ]
       }
     },
-    "/api/update": {
-      "post": {
-        "tags": [
-          "Firmware"
-        ],
-        "summary": "Update to a release",
-        "description": "confirm must be true. 202 with status updating when started; 200 with status current when already up to date.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "tag": {
-                    "type": "string"
-                  },
-                  "confirm": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "confirm"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Update started."
-          },
-          "409": {
-            "description": "Another update is running, this speaker cannot update itself, or code conflict: the release is older than the oldest app this route installs without a press (upload it with its .sig and the press instead)."
-          },
-          "502": {
-            "description": "Release check failed."
-          },
-          "503": {
-            "description": "Code clock_not_set: NTP has not set the speaker's clock since boot, so it does not ask GitHub yet. Code low_memory: the new app would not fit in RAM next to the running one; nothing was downloaded."
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Request"
-          }
-        ]
-      }
-    },
     "/api/core-update": {
       "post": {
         "tags": [
@@ -5264,7 +5197,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 99,
-            "description": "How far an update under way is, in percent: an app release downloading to the speaker (POST /api/update), or a Core package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte."
+            "description": "How far an update under way is, in percent: a Core package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte."
           }
         },
         "required": [

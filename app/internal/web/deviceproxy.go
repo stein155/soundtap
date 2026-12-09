@@ -80,9 +80,7 @@ func proxyTimeout(route string) time.Duration {
 		return ConfirmWindow + uploadReadTimeout + pressSlack
 	case route == "/api/wifi/scan":
 		return wifiScanDeadline + proxyMargin
-	case route == "/api/debug", route == "/api/update":
-		// /api/update needs no press, but it asks GitHub for the release list before it
-		// answers; the margin covers a slow one.
+	case route == "/api/debug":
 		return ConfirmWindow + pressSlack
 	case strings.HasPrefix(route, "/api/spotify/"):
 		return spotifyDeadline + proxyMargin

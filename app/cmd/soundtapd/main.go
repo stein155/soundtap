@@ -58,8 +58,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/web"
 )
 
-// version is the app release this binary is, as its tag (app-vX.Y.Z). The Core build and
-// the app release both stamp it from app/VERSION; a plain `go build` says "dev".
+// version is stamped from os/VERSION with the app-v prefix; a plain `go build` says "dev".
 var version = "dev"
 
 // bcoImage is the BCO image Core ships (os/board/rootfs/post-build.sh, ADR 0031).

@@ -245,7 +245,7 @@ func TestCoreThatMissesItsDigestLeavesNoRootfs(t *testing.T) {
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/core-update", nil)
 
-	err := handler.InstallStream(rec, req, func() (io.ReadCloser, int64, string, error) {
+	err := handler.InstallStream(req.Context(), rec, func() (io.ReadCloser, int64, string, error) {
 		return io.NopCloser(bytes.NewReader(pkg)), int64(len(pkg)), sig, nil
 	})
 	if err != nil {
@@ -298,7 +298,7 @@ func TestCoreCutAfterItsRootfsLeavesNoRootfs(t *testing.T) {
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/core-update", nil)
 
-	err := handler.InstallStream(rec, req, func() (io.ReadCloser, int64, string, error) {
+	err := handler.InstallStream(req.Context(), rec, func() (io.ReadCloser, int64, string, error) {
 		return io.NopCloser(bytes.NewReader(cut)), int64(len(cut)), sig, nil
 	})
 	if err != nil {

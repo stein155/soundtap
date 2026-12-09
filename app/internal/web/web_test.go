@@ -103,7 +103,7 @@ func newServerWith(t *testing.T, dir string, tweak func(*web.Options)) (*web.Ser
 	log := slog.New(slog.DiscardHandler)
 
 	// homeDir is a temp dir with no "soundtap" binary, so updatable() is false:
-	// /api/version reports updatable:false and /api/update returns 409 without
+	// /api/version reports updatable:false and /api/core-update returns 409 without
 	// ever reaching GitHub.
 	var opts web.Options
 
@@ -1202,37 +1202,6 @@ func TestInfo(t *testing.T) {
 	if got.DeviceID != "000000000000" || got.Name != "SoundTouch" || got.Model != "SoundTouch 10" ||
 		got.IP != "192.168.1.42" {
 		t.Errorf("info = %+v", got)
-	}
-}
-
-func TestUpdateUnavailable(t *testing.T) {
-	t.Parallel()
-
-	handler, _ := newServer(t)
-	// Not an installed speaker -> 409 Conflict, without ever contacting GitHub.
-	rec := do(t, handler, "POST", "/api/update", `{"confirm":true}`)
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("POST update: %d, want 409", rec.Code)
-	}
-
-	var got struct {
-		Error string `json:"error"`
-	}
-	decodeBody(t, rec, &got)
-
-	if got.Error == "" {
-		t.Errorf("expected error message, got %q", rec.Body.String())
-	}
-}
-
-func TestUpdateNeedsConfirmation(t *testing.T) {
-	t.Parallel()
-
-	handler, _ := newServer(t)
-	for _, body := range []string{"{}", `{"confirm":false}`, "not json"} {
-		if rec := do(t, handler, "POST", "/api/update", body); rec.Code != http.StatusBadRequest {
-			t.Errorf("POST update body %q = %d, want 400", body, rec.Code)
-		}
 	}
 }
 

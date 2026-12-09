@@ -12,7 +12,7 @@
 //	button  play/pause/…  transport keys
 //	sensor  station/…     current channel, track, artist, play status
 //	sensor  sw_version    speaker software version + model
-//	button  ota           trigger a SoundTap self-update (optional)
+//	button  ota           install the offered SoundTap release (optional)
 //
 // The bridge publishes MQTT discovery so the device appears in discovering hubs
 // automatically, mirrors the speaker's state on a poll, and routes command topics

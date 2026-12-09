@@ -46,7 +46,7 @@ func TestInstallStreamIsTheUploadInstall(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/core-update", nil)
 
-		err := handler.InstallStream(rec, req, func() (io.ReadCloser, int64, string, error) {
+		err := handler.InstallStream(req.Context(), rec, func() (io.ReadCloser, int64, string, error) {
 			return io.NopCloser(bytes.NewReader(pkg)), int64(len(pkg)), sig, nil
 		})
 		if err != nil {
@@ -88,7 +88,7 @@ func TestInstallStreamRefusesAnUnsignedPackage(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/core-update", nil)
 	rec := httptest.NewRecorder()
 
-	err := s.InstallStream(rec, req, func() (io.ReadCloser, int64, string, error) {
+	err := s.InstallStream(req.Context(), rec, func() (io.ReadCloser, int64, string, error) {
 		return io.NopCloser(bytes.NewReader(pkg)), int64(len(pkg)), "", nil
 	})
 	if !errors.Is(err, errUnsigned) || len(nand.cmds) != 0 {
@@ -104,7 +104,9 @@ func TestInstallStreamAnswersNothingItDidNotStart(t *testing.T) {
 	upstream := errGitHubDown
 	rec := httptest.NewRecorder()
 
-	err := handler.InstallStream(rec, req, func() (io.ReadCloser, int64, string, error) { return nil, 0, "", upstream })
+	err := handler.InstallStream(req.Context(), rec, func() (io.ReadCloser, int64, string, error) {
+		return nil, 0, "", upstream
+	})
 	if !errors.Is(err, upstream) || rec.Body.Len() != 0 {
 		t.Fatalf("open failed: err %v, body %q", err, rec.Body)
 	}
@@ -116,7 +118,7 @@ func TestInstallStreamAnswersNothingItDidNotStart(t *testing.T) {
 
 	opened := false
 
-	err = handler.InstallStream(rec, req, func() (io.ReadCloser, int64, string, error) {
+	err = handler.InstallStream(req.Context(), rec, func() (io.ReadCloser, int64, string, error) {
 		opened = true
 
 		return nil, 0, "", nil
@@ -167,7 +169,7 @@ func TestInstallStreamRestartsOnlyAfterASuccessfulInstall(t *testing.T) {
 
 		sig := signed(t, priv, release.KindCore, release.ProfileProduction, tcase.version, sum[:])
 
-		err := handler.InstallStream(rec, req, func() (io.ReadCloser, int64, string, error) {
+		err := handler.InstallStream(req.Context(), rec, func() (io.ReadCloser, int64, string, error) {
 			return io.NopCloser(bytes.NewReader(pkg)), int64(len(pkg)), sig, nil
 		})
 		if err != nil {

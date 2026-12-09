@@ -750,7 +750,6 @@ func TestConfirmPrompt(t *testing.T) {
 		"POST /api/core-update":         "Install?",
 		"POST /api/soundtapd":           "Install?",
 		"DELETE /api/soundtapd":         "Install?",
-		"POST /api/update":              "Install?",
 		"GET /api/debug":                "Share logs?",
 		"GET /api/debug/pprof/heap":     "Share logs?",
 		"POST /api/crash-report/enable": "Share logs?",

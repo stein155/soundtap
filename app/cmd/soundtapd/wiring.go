@@ -148,13 +148,9 @@ func runsFromTmpfs(exe string) bool {
 	return exe == "/run/audio-bin/app/soundtapd" || exe == "/run/audio-bin/soundtapd"
 }
 
-// wireFirmwareLane starts the app lane's updates and the BCO's LAN watch.
+// wireFirmwareLane starts Core updates and the BCO's LAN watch.
 func wireFirmwareLane(ctx context.Context, webSrv *web.Server, upd *update.Manager, home string, log *slog.Logger) {
-	exe, err := os.Executable()
-	if err == nil && runsFromTmpfs(exe) {
-		// The app lane updates itself from app-v* releases through the same step (ADR 0035).
-		upd.SetAppInstaller(webSrv)
-	}
+	upd.SetCoreInstaller(webSrv)
 
 	if cmdline, _ := os.ReadFile("/proc/cmdline"); strings.Contains(string(cmdline), "module_type=scm") {
 		lanLog := log

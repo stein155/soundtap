@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -28,7 +27,6 @@ func TestNeedsPress(t *testing.T) {
 		{"POST", "/api/bluetooth/pair", false},
 		{"POST", "/api/restore", true},
 		{"POST", "/api/setup", true},
-		{"POST", "/api/update", false}, // updateApp presses only for a picked tag
 		{"POST", "/api/firmware?install=1", true},
 		{"POST", "/api/core-update", false}, // a fetched, signed release: no press (ADR 0048)
 		{"POST", "/api/firmware", false},
@@ -134,38 +132,6 @@ func TestPressRefusalsCarryTheirCode(t *testing.T) {
 				testCase.code,
 			)
 		}
-	}
-}
-
-// ADR 0048: a release is signed, so neither the Update button nor a picked release, an
-// older one included, waits for a press.
-func TestUpdateTagNeedsNoPress(t *testing.T) {
-	t.Parallel()
-
-	srv := new(Server)
-	asked := 0
-
-	srv.ReconfigureForTest(func(o *Options) {
-		o.Panel.Confirm = func(context.Context, string, string) error {
-			asked++
-
-			return ErrNotConfirmed
-		}
-	})
-
-	rec := httptest.NewRecorder()
-	srv.updateApp(
-		rec,
-		httptest.NewRequestWithContext(
-			context.Background(),
-			"POST",
-			"/api/update",
-			strings.NewReader(`{"confirm":true,"tag":"v0.0.1"}`),
-		),
-	)
-
-	if asked != 0 || rec.Code == http.StatusForbidden {
-		t.Fatalf("picked tag: asked=%d code=%d, want no press asked", asked, rec.Code)
 	}
 }
 

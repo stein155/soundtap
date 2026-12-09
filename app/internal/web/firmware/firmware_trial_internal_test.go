@@ -89,7 +89,7 @@ func TestInstallRefusedWhileTheRunningSlotIsOnTrial(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/core-update", nil)
 
-	err := handler.InstallStream(rec, req,
+	err := handler.InstallStream(req.Context(), rec,
 		func() (io.ReadCloser, int64, string, error) {
 			return io.NopCloser(bytes.NewReader(pkg)), int64(len(pkg)),
 				signed(t, priv, release.KindCore, release.ProfileProduction, "0.2.0", sum[:]), nil

@@ -51,7 +51,7 @@ func (s *Server) versionData() map[string]any {
 
 	data := map[string]any{
 		keyVersion: s.version,
-		// The two lanes as people read them: "SoundTap Core 0.1.0 · app 0.1.0". os is empty
+		// Keep both version fields for API compatibility. os is empty
 		// off a speaker; app drops the tag prefix.
 		"os":  osVersion,
 		"app": strings.TrimPrefix(s.version, "app-v"),
@@ -79,16 +79,9 @@ func (s *Server) versionData() map[string]any {
 	return data
 }
 
-// updateProgress is how far an update under way is, in percent: an app release downloading
-// (POST /api/update) or a Core package streaming into the spare slot (POST /api/core-update,
+// updateProgress is how far a Core package streaming into the spare slot (POST /api/core-update,
 // an upload). false when none runs or its size is unknown: the page then shows no number.
 func (s *Server) updateProgress() (int, bool) {
-	if s.update != nil {
-		if pct, ok := s.update.Progress(); ok {
-			return pct, true
-		}
-	}
-
 	if s.fw != nil {
 		return s.fw.Progress()
 	}
@@ -139,8 +132,7 @@ func (s *Server) Identity(deviceID string) string {
 	return deviceID
 }
 
-// releases lists what the app and Core can update to: the latest release this speaker is
-// offered on each lane.
+// releases lists what the speaker can update to: the latest release it is offered.
 func (s *Server) releases(w http.ResponseWriter, r *http.Request) {
 	osVersion, _ := osBuild()
 	core := map[string]any{"current": osVersion, "latest": nil}
@@ -179,17 +171,8 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	// "stable" is the highest app release this speaker is offered: a release, or on a
-	// speaker that runs an alpha also a newer alpha (ADR 0035). The list is cached.
-	var stable map[string]any
 
-	latest, err := s.update.LatestRelease(r.Context())
-	if err == nil && latest != nil {
-		stable = map[string]any{
-			"tag": strings.TrimSpace(latest.TagName), "name": strings.TrimSpace(latest.Name),
-			"notes": releaseNotes(latest.Body), "publishedAt": latest.PublishedAt,
-		}
-	}
+	stable := core["latest"]
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"current":   s.version,

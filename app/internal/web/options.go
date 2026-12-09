@@ -38,7 +38,7 @@ type Options struct {
 	TuneIn     *tunein.Client
 	Backend    Backend
 	Settings   *settings.Store
-	Update     *update.Manager      // self-update: release lookup, install, restart
+	Update     *update.Manager      // release lookup and the Core install
 	NowPlaying *nowplaying.Enricher // live track/artist/cover for playing stations
 	Home       string               // the state directory
 	Log        *slog.Logger

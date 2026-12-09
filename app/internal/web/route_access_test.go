@@ -92,12 +92,11 @@ func routeAccess() map[string]string {
 		// What runs on the speaker, wiping it, taking it off the network, reading its memory.
 		"POST /api/wifi": press, "POST /api/setup": press, "POST /api/reboot": press,
 		"POST /api/restore": press, "POST /api/factory-reset": press,
-		// The Update button installs the latest signed release, a picked older one too.
+		// The Update button installs the latest signed release.
 		// A fetched release is signed: no press (ADR 0048). Every upload waits for one, signed
 		// or not.
-		"POST /api/update": open, "POST /api/core-update": open,
-		"POST /api/firmware": press, "POST /api/soundtapd": press, "DELETE /api/soundtapd": press,
-		"GET /api/debug": press,
+		"POST /api/core-update": open, "POST /api/firmware": press, "POST /api/soundtapd": press,
+		"DELETE /api/soundtapd": press, "GET /api/debug": press,
 		// Crash reports, once on, quote traces and log lines to the home network.
 		"POST /api/crash-report/enable": press,
 		// Pairing an API client grants it the press for good; a client may unpair itself.

@@ -116,7 +116,6 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("GET "+pairPath, s.listPairedClients)
 	mux.HandleFunc("POST "+pairPath, s.pairClient)
 	mux.HandleFunc("DELETE "+pairPath+"/{id}", s.unpairClient)
-	mux.HandleFunc("POST /api/update", s.updateApp)
 	mux.HandleFunc("POST "+coreUpdatePath, s.updateCore)
 	s.fw.Register(mux)
 

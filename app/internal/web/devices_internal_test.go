@@ -394,10 +394,6 @@ func TestProxiedRoutesKeepTheirLimits(t *testing.T) {
 	if proxyTimeout("/api/play/1") <= 12*time.Second || proxyTimeout("/api/bluetooth/clear") <= 30*time.Second {
 		t.Fatal("the proxy gives up before the peer's own deadline")
 	}
-	// A picked release waits for a press on the peer.
-	if proxyTimeout("/api/update") <= ConfirmWindow {
-		t.Fatal("a proxied picked-release update times out before the press window")
-	}
 }
 
 func TestRedactSecretsCatchesJSONAndUnderscoredKeys(t *testing.T) {

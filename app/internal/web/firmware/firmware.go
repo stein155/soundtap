@@ -569,7 +569,7 @@ var ErrInstallBusy = errors.New("another firmware operation is in progress")
 // Once the new slot is written and selected and the report saved, the speaker restarts
 // into it on its own, after the answer, so one tap in the web interface updates it. It
 // never restarts after a failure; the boot confirmation keeps the way back (ADR 0010).
-func (s *Handler) InstallStream(w http.ResponseWriter, r *http.Request,
+func (s *Handler) InstallStream(ctx context.Context, w http.ResponseWriter,
 	open func() (body io.ReadCloser, size int64, signature string, err error),
 ) error {
 	if !s.firmware.mu.TryLock() {
@@ -594,12 +594,16 @@ func (s *Handler) InstallStream(w http.ResponseWriter, r *http.Request,
 		return errUnsigned
 	}
 
-	in := r.Clone(r.Context())
-	in.Header.Set(signatureHeader, signature)
-	in.Header.Set("X-SoundTap-Confirm", confirmInstall)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, firmwareUploadPath+"?install=1", body)
+	if err != nil {
+		return fmt.Errorf("install request: %w", err)
+	}
 
-	in.Body, in.ContentLength = body, size
-	if s.install(w, in, s.rebootFn != nil) {
+	request.Header.Set(signatureHeader, signature)
+	request.Header.Set("X-SoundTap-Confirm", confirmInstall)
+
+	request.ContentLength = size
+	if s.install(w, request, s.rebootFn != nil) {
 		// The lock stays held until the restart: no other install starts in between.
 		unlock = false
 

@@ -30,8 +30,8 @@ const maxRequestBody = 64 << 10
 // still needs: it blocks DNS-rebinding (a Host that isn't this speaker) and CSRF (a
 // cross-origin mutating request), and bounds request bodies. Without these, a web
 // page a LAN user merely visits could drive POST/PUT endpoints — e.g. repoint the
-// speaker at an attacker's MQTT broker via PUT /api/settings, or force a downgrade
-// via POST /api/update — from a single drive-by.
+// speaker at an attacker's MQTT broker via PUT /api/settings, or reflash it
+// via POST /api/firmware — from a single drive-by.
 //
 // It is also put in front of a handler served beside the API on the same port: the UPnP
 // renderer's routes, which a rebound page could otherwise drive.

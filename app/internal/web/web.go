@@ -80,7 +80,7 @@ type Server struct {
 	mdns         Hostnamer
 	mdnsMu       sync.Mutex // guards mdns (set after serving starts, once the IP is known)
 	mqtt         MQTTBridge
-	update       *update.Manager        // self-update: release lookup, install, restart
+	update       *update.Manager        // release lookup and the Core install
 	np           *nowplaying.Enricher   // live track/artist/cover for playing stations
 	spotifyTrack atomic.Pointer[string] // the URI of what Spotify plays, from librespot's hook
 	log          *slog.Logger
@@ -281,29 +281,38 @@ func (s *Server) SetMDNS(h Hostnamer) {
 // changes outside an HTTP request (a buffering station reaching PLAY_STATE).
 func (s *Server) Nudge() { s.hub.nudge() }
 
-// StagingPath is where a downloaded app update waits for InstallApp.
-func (s *Server) StagingPath() string { return s.fw.StagingPath() }
+// CoreVersion reports the installed image version to Home Assistant.
+func (*Server) CoreVersion() string {
+	version, _ := osBuild()
 
-// AppRoom refuses, with firmware.ErrLowMemory, an app download of size bytes (-1 when
-// unknown) that the speaker has no RAM for, and otherwise says how many bytes it may take.
-func (s *Server) AppRoom(size int64) (int64, error) {
-	limit, err := s.fw.AppRoom(size)
-	if err != nil {
-		return 0, fmt.Errorf("app update: %w", err)
-	}
-
-	return limit, nil
+	return version
 }
 
-// InstallApp installs the app binary at path as the next soundtapd.
-func (s *Server) InstallApp(path string) error {
-	err := s.fw.InstallApp(path)
-	if err != nil {
-		return fmt.Errorf("install app: %w", err)
-	}
+// InstallCore starts the same verified install as the Updates page, for Home Assistant. It
+// returns at once: the download and the slot write take minutes, and the MQTT command worker
+// must not wait for them. The install's report goes to the log.
+func (s *Server) InstallCore(ctx context.Context) error {
+	safego.Go("web.core-update", func() {
+		report := &coreReport{header: make(http.Header), status: http.StatusOK}
+
+		err := s.streamCore(context.WithoutCancel(ctx), report)
+		if (err != nil && !errors.Is(err, update.ErrCoreCurrent)) || report.status >= http.StatusBadRequest {
+			s.log.Warn("core update from Home Assistant failed", "status", report.status, "err", err)
+		}
+	})
 
 	return nil
 }
+
+// coreReport keeps the status of an install report nobody waits for.
+type coreReport struct {
+	header http.Header
+	status int
+}
+
+func (r *coreReport) Header() http.Header       { return r.header }
+func (r *coreReport) WriteHeader(status int)    { r.status = status }
+func (*coreReport) Write(p []byte) (int, error) { return len(p), nil }
 
 // ConfirmBoot tells the boot guard this boot worked.
 func (s *Server) ConfirmBoot() error {
@@ -452,62 +461,6 @@ func reachedOverLAN(r *http.Request) bool {
 	return !local.IsLoopback() && !local.IsLinkLocalUnicast() && local.String() != speakerstate.SetupAPAddress
 }
 
-// updateApp maps POST /api/update onto the update manager: an optional
-// {"tag": "..."} body targets a specific release; an empty body
-// means "latest stable", the default Update button. Neither waits for a press: a picked
-// tag may be older, but it installs only with a .sig that verifies, and never one below the
-// security floor (update.NoPressFloor; ADR 0048, ADR 0118).
-func (s *Server) updateApp(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Tag     string `json:"tag"`
-		Confirm bool   `json:"confirm"`
-	}
-
-	err := decodeJSON(w, r, maxRequestBody, &body)
-	if err != nil {
-		s.badRequest(w, "bad body", err)
-
-		return
-	}
-
-	if !body.Confirm {
-		s.badRequest(w, "confirm must be true", nil)
-
-		return
-	}
-	// No press, a picked older release included: the speaker installs only a release whose
-	// .sig verifies (ADR 0048, ADR 0118).
-	target, current, err := s.update.Start(r.Context(), body.Tag)
-
-	var unknown update.UnknownTagError
-	switch {
-	case errors.Is(err, update.ErrNotUpdatable):
-		apiError(w, http.StatusConflict, err.Error())
-	case errors.Is(err, update.ErrBusy):
-		// The error shape, plus the status the UI already reads.
-		writeJSON(w, http.StatusConflict,
-			map[string]string{"error": err.Error(), "code": string(apierror.Busy), "status": "updating"})
-	case errors.As(err, &unknown):
-		apiError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, update.ErrBelowFloor):
-		// An older release than this route installs: the upload with the press takes it.
-		apiErrorCode(w, http.StatusConflict, apierror.Conflict, err.Error())
-	case errors.Is(err, firmware.ErrLowMemory):
-		// Refused before the download: the new app would not fit in RAM next to this one.
-		apiErrorCode(w, http.StatusServiceUnavailable, apierror.LowMemory, err.Error())
-	case errors.Is(err, update.ErrClockNotSet):
-		apiErrorCode(w, http.StatusServiceUnavailable, apierror.ClockNotSet, update.ErrClockNotSet.Error())
-	case err != nil:
-		// The release list lives on GitHub: an upstream failure.
-		s.log.Warn("release check failed", "err", err)
-		apiError(w, http.StatusBadGateway, "release check failed")
-	case current:
-		writeJSON(w, http.StatusOK, map[string]string{"status": "current", keyVersion: s.version})
-	default:
-		writeJSON(w, http.StatusAccepted, map[string]string{"status": "updating", "from": s.version, "to": target})
-	}
-}
-
 func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second+s.offSlack)
 	defer cancel()
@@ -533,6 +486,24 @@ const (
 
 // coreUpdatePath installs the newest SoundTap Core release the speaker finds.
 const coreUpdatePath = "/api/core-update"
+
+// streamCore downloads the newest Core release newer than the running one and streams it
+// into the install lane, which writes its report to w (firmware.Handler.InstallStream).
+func (s *Server) streamCore(ctx context.Context, w http.ResponseWriter) error {
+	running, _ := osBuild()
+
+	//nolint:wrapcheck // updateCore matches these errors and shows their text
+	return s.fw.InstallStream(ctx, w, func() (io.ReadCloser, int64, string, error) {
+		pkg, openErr := s.update.OpenCore(ctx, running)
+		if openErr != nil {
+			return nil, 0, "", openErr //nolint:wrapcheck // its text is the 409's message
+		}
+
+		s.log.Info("core update", "from", running, "to", pkg.Tag)
+
+		return pkg.Body, pkg.Size, pkg.Signature, nil
+	})
+}
 
 // updateCore maps POST /api/core-update onto the update manager and the install lane:
 // the speaker downloads the newest Core release that is newer than the one running and
@@ -561,18 +532,7 @@ func (s *Server) updateCore(w http.ResponseWriter, r *http.Request) {
 	running, _ := osBuild()
 	// The download is the speaker's own: a browser closed halfway must not cut off a
 	// package that is already streaming into the spare slot.
-	ctx := context.WithoutCancel(r.Context())
-
-	err = s.fw.InstallStream(w, r.WithContext(ctx), func() (io.ReadCloser, int64, string, error) {
-		pkg, openErr := s.update.OpenCore(ctx, running)
-		if openErr != nil {
-			return nil, 0, "", openErr //nolint:wrapcheck // its text is the 409's message
-		}
-
-		s.log.Info("core update", "from", running, "to", pkg.Tag)
-
-		return pkg.Body, pkg.Size, pkg.Signature, nil
-	})
+	err = s.streamCore(context.WithoutCancel(r.Context()), w)
 	switch {
 	case err == nil:
 	case errors.Is(err, firmware.ErrInstallBusy):

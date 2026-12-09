@@ -74,12 +74,8 @@ const (
 	flagExitCode = 2
 )
 
-var (
-	// errUploadTooLarge refuses an app upload over soundtapdMaxSize.
-	errUploadTooLarge = errors.New("upload larger than")
-	// errNotStagingPath refuses an InstallApp of anything but StagingPath.
-	errNotStagingPath = errors.New("is not the staging path")
-)
+// errUploadTooLarge refuses an app upload over soundtapdMaxSize.
+var errUploadTooLarge = errors.New("upload larger than")
 
 // wrongCPUError refuses an executable built for another CPU than the speaker's.
 type wrongCPUError struct {
@@ -330,11 +326,11 @@ func (u *soundtapdUpdate) restartSoon() {
 	})
 }
 
-// room is how many bytes an app upload or download may write to tmpfs: what is left of
+// room is how many bytes an app upload may write to tmpfs: what is left of
 // MemAvailable after appReserve, and no more than the tmpfs has free. It refuses with
 // ErrLowMemory when an app of size bytes does not fit; size is the Content-Length, -1 when
-// unknown, which counts as the running app's size: a new app is about as large. Both
-// routes ask before the first byte: POST /api/soundtapd and the self-update (AppRoom).
+// unknown, which counts as the running app's size: a new app is about as large. POST
+// /api/soundtapd asks before the first byte.
 func (u *soundtapdUpdate) room(size int64) (int64, error) {
 	if size < 0 {
 		info, err := os.Stat(u.run)
@@ -404,42 +400,6 @@ func memAvailable(path string) (int64, bool) {
 	}
 
 	return 0, false
-}
-
-// AppRoom refuses with ErrLowMemory, before the download, an app self-update of size bytes
-// (-1 when unknown) that the speaker has no RAM for, and otherwise returns the most bytes
-// the download may take (room).
-func (s *Handler) AppRoom(size int64) (int64, error) {
-	return s.soundtapd.room(size)
-}
-
-// StagingPath is where the app self-update downloads to (update.AppInstaller), on the
-// tmpfs the new binary runs from. Not the upload's ".new": the self-update downloads
-// and verifies before it takes the operations lock, and a shared file let it and a
-// manual upload overwrite or delete each other's bytes. Only the self-update,
-// one at a time under update.Manager's lock, writes this one.
-func (s *Handler) StagingPath() string { return s.soundtapd.run + ".update" }
-
-// InstallApp installs a downloaded app release whose signature update has verified,
-// through the same steps as an upload, and restarts into it. update.Manager holds the
-// operations lock from before the download, so this takes none: a second Lock on the same
-// file would never get it. The lock stays held: the restart ends this process.
-func (s *Handler) InstallApp(path string) error {
-	update := s.soundtapd
-	if path != s.StagingPath() {
-		_ = os.Remove(path)
-
-		return fmt.Errorf("%s %w", path, errNotStagingPath)
-	}
-
-	err := update.install(context.Background(), path)
-	if err != nil {
-		return err
-	}
-
-	update.restartSoon()
-
-	return nil
 }
 
 // deleteSoundTapd goes back to the firmware's own soundtapd.
