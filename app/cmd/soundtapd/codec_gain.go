@@ -235,6 +235,8 @@ func fileExists(path string) bool {
 // value: a drag or held key then costs a few coefficient flips, not one per step.
 type codecVolume struct {
 	want chan float64
+	// applied holds the bits of the gain the last finished write set; NaN before any.
+	applied atomic.Uint64
 	// done is closed when the writer has stopped.
 	done chan struct{}
 }
@@ -244,7 +246,8 @@ const codecVolumeGap = 250 * time.Millisecond
 func newCodecVolume(
 	ctx context.Context, command []string, health audioHealth, failed func(), log *slog.Logger,
 ) *codecVolume {
-	volume := &codecVolume{want: make(chan float64, 1), done: make(chan struct{})}
+	volume := &codecVolume{want: make(chan float64, 1), applied: atomic.Uint64{}, done: make(chan struct{})}
+	volume.applied.Store(math.Float64bits(math.NaN()))
 
 	go func() {
 		defer close(volume.done)
@@ -266,7 +269,13 @@ func newCodecVolume(
 				}
 
 				last = gain
-				if !clockFor(ctx, &ranUnder, health, log) || !writeAndRest(ctx, command, gain, health, failed, log) {
+				landed := func() { volume.applied.Store(math.Float64bits(gain)) }
+
+				if !clockFor(ctx, &ranUnder, health, log) {
+					return
+				}
+
+				if !writeAndRest(ctx, command, gain, health, failed, landed, log) {
 					return
 				}
 			}
@@ -279,7 +288,7 @@ func newCodecVolume(
 // writeAndRest writes gain, then holds off codecVolumeGap. False ends the writer: ctx is
 // done, or the write failed codecWriteTries times and the volume went back to the PCM.
 func writeAndRest(
-	ctx context.Context, command []string, gain float64, health audioHealth, failed func(), log *slog.Logger,
+	ctx context.Context, command []string, gain float64, health audioHealth, failed, landed func(), log *slog.Logger,
 ) bool {
 	err := writeCodecGainTries(ctx, command, gain, codecWriteTries, health, log)
 	if err != nil {
@@ -289,6 +298,7 @@ func writeAndRest(
 		return false
 	}
 
+	landed()
 	log.Debug("codec volume", "gain", gain)
 
 	select {
@@ -387,6 +397,10 @@ func writeCodecGain(ctx context.Context, command []string, gain float64) error {
 
 	return nil
 }
+
+// Applied is the gain the last finished write set, NaN before the first. A clip louder
+// than master waits for it (audio.AppliedCodecVolume).
+func (c *codecVolume) Applied() float64 { return math.Float64frombits(c.applied.Load()) }
 
 func (c *codecVolume) SetGain(gain float64) {
 	for {

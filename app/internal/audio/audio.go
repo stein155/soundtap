@@ -149,11 +149,14 @@ type Mixer struct {
 	ann      <-chan []byte // blocks of the active announcement, nil when none
 	annStop  chan struct{} // closed to retire the reader behind ann
 	annBegun bool          // first block of the current clip has been taken
-	annGain  float64
-	srcTrim  float64 // SetSourceGain: the current source's fixed input gain
-	target   float64 // source-bus gain the ramp is heading toward (1.0 or duckLevel)
-	curGain  float64 // current source-bus gain
-	master   float64 // user volume 0..1, applied to the source bus (all sources)
+	// annHeldSince is when the current clip started waiting for the codec to be turned
+	// up (holdForBoostLocked); zero when it is not waiting.
+	annHeldSince time.Time
+	annGain      float64
+	srcTrim      float64 // SetSourceGain: the current source's fixed input gain
+	target       float64 // source-bus gain the ramp is heading toward (1.0 or duckLevel)
+	curGain      float64 // current source-bus gain
+	master       float64 // user volume 0..1, applied to the source bus (all sources)
 	// curMaster glides toward master a block at a time, so a big volume jump or a mute is a
 	// short fade rather than a step the amp reproduces as a click. volumeSet is
 	// false until the first SetVolume, which is taken at once: the start-up volume must
@@ -211,6 +214,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		ann:                 nil,
 		annStop:             nil,
 		annBegun:            false,
+		annHeldSince:        time.Time{},
 		annGain:             0,
 		srcTrim:             1.0,
 		target:              1.0,

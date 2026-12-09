@@ -113,3 +113,94 @@ func TestCodecVolumeBoostsForALouderAnnouncement(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// slowCodec is a codec whose writes land only when the test says so, as the ST20's
+// bit-banged writes land well after they are asked for.
+type slowCodec struct {
+	codecGains
+
+	landed float64
+}
+
+func (c *slowCodec) Applied() float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.landed
+}
+
+func (c *slowCodec) land() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.landed = c.gains[len(c.gains)-1]
+}
+
+// A clip louder than master is not mixed before the codec has been turned up for it:
+// mixed earlier, its start played at master, and from a muted speaker not at all.
+func TestCodecVolumeHoldsTheClipUntilTheBoostLands(t *testing.T) {
+	t.Parallel()
+
+	codec := &slowCodec{codecGains: codecGains{mu: sync.Mutex{}, gains: nil}, landed: 0}
+	mixer := NewMixer(nil, true)
+	mixer.SetVolume(0)
+	mixer.SetCodecVolume(codec, func() time.Duration { return 0 })
+	mixer.Announce(bytes.NewReader(bytes.Repeat(pcm(1, 1000), 4*blockFrames)), stockVolumeGain(30))
+
+	// The boost is asked for at once, but the clip waits for it.
+	for wait := time.Now().Add(5 * time.Second); codec.last() != stockVolumeGain(30); {
+		block, _, _ := mixer.stepInto(make([]byte, blockBytes), nil, nil, true)
+		if sampleAt(block, 0) != 0 {
+			t.Fatal("clip mixed before the codec was turned up")
+		}
+
+		if time.Now().After(wait) {
+			t.Fatalf("codec gain = %g, boost never asked for", codec.last())
+		}
+
+		time.Sleep(time.Millisecond)
+	}
+
+	codec.land()
+
+	var first int16
+	for wait := time.Now().Add(5 * time.Second); first == 0; time.Sleep(time.Millisecond) {
+		block, _, _ := mixer.stepInto(make([]byte, blockBytes), nil, nil, true)
+		first = sampleAt(block, 0)
+
+		if time.Now().After(wait) {
+			t.Fatal("the clip never played after the boost landed")
+		}
+	}
+
+	if first != 1000 {
+		t.Fatalf("first clip sample = %d, want 1000 (the clip's start at full scale)", first)
+	}
+}
+
+// A codec write that never reports back does not swallow the clip.
+func TestCodecVolumeHoldGivesUp(t *testing.T) {
+	t.Parallel()
+
+	codec := &slowCodec{codecGains: codecGains{mu: sync.Mutex{}, gains: nil}, landed: 0}
+	mixer := NewMixer(nil, true)
+	mixer.SetVolume(0)
+	mixer.SetCodecVolume(codec, func() time.Duration { return 0 })
+	mixer.Announce(bytes.NewReader(bytes.Repeat(pcm(1, 1000), 4*blockFrames)), stockVolumeGain(30))
+
+	mixer.mu.Lock()
+	held := mixer.holdForBoostLocked(time.Now())
+	mixer.mu.Unlock()
+
+	if !held {
+		t.Fatal("clip not held while the boost is out")
+	}
+
+	mixer.mu.Lock()
+	held = mixer.holdForBoostLocked(time.Now().Add(boostHoldMax))
+	mixer.mu.Unlock()
+
+	if held {
+		t.Fatal("clip still held after boostHoldMax")
+	}
+}

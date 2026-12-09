@@ -5,6 +5,7 @@ package audio
 
 import (
 	"io"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/safego"
 )
@@ -50,7 +51,7 @@ func (m *Mixer) Announce(clip io.Reader, annGain float64) {
 
 	m.mu.Lock()
 	prev := m.annStop
-	m.ann, m.annStop, m.annBegun = blocks, stop, false
+	m.ann, m.annStop, m.annBegun, m.annHeldSince = blocks, stop, false, time.Time{}
 	m.annGain = annGain
 	m.target = duckLevel
 	m.mu.Unlock()

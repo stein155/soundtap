@@ -32,7 +32,7 @@ func (m *Mixer) stepInto( //nolint:revive // deferGain is the sink's kind; where
 ) ([]byte, float64, bool) {
 	m.mu.Lock()
 
-	ann := m.takeAnnouncementLocked()
+	ann := m.takeClipLocked(deferGain)
 
 	m.curGain = rampToward(m.curGain, m.target, gainStep)
 	m.curMaster = glide(m.curMaster, m.master)
@@ -111,6 +111,16 @@ func deferredGains(srcGain, annGain float64, ann []byte) (float64, float64, floa
 	}
 
 	return gain, srcGain, annGain
+}
+
+// takeClipLocked is takeAnnouncementLocked, except while a clip waits for the codec to be
+// turned up for it (holdForBoostLocked). m.mu is held.
+func (m *Mixer) takeClipLocked(deferGain bool) []byte { //nolint:revive // deferGain is the sink's kind, as in stepInto
+	if deferGain && m.codec != nil && m.holdForBoostLocked(time.Now()) {
+		return nil
+	}
+
+	return m.takeAnnouncementLocked()
 }
 
 // takeAnnouncementLocked takes the active announcement's next block: nil when there is
