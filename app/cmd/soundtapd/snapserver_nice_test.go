@@ -118,3 +118,14 @@ func TestLibrespotRunsNicedWithPrivateUmask(t *testing.T) {
 		t.Fatal("librespot is not niced")
 	}
 }
+
+func TestShairportPriority(t *testing.T) {
+	t.Parallel()
+
+	got := shairportCommand("/tmp/shairport.conf", "speaker")
+
+	want := append([]string{"-n", mediaNice, "shairport-sync"}, shairportArgs("/tmp/shairport.conf", "speaker")...)
+	if !slices.Equal(got, want) {
+		t.Errorf("shairport command = %q, want %q", got, want)
+	}
+}

@@ -167,19 +167,24 @@ func runSubprocesses(ctx context.Context, name, deviceID string, names <-chan st
 // runShairport supervises shairport-sync until ctx ends, once nqptp listens or after
 // nqptpWait.
 func runShairport(ctx context.Context, conf, name string, log *slog.Logger) {
-	args := shairportArgs(conf, name)
+	args := shairportCommand(conf, name)
 
 	if !waitUntil(ctx, nqptpWait, func() bool { return udpListening(procNetUDP, nqptpControlPort) }) {
 		log.Warn("nqptp not ready; AirPlay 2 may fall back to Classic", "after", nqptpWait)
 	}
 
-	shairport := daemon("shairport-sync", "shairport-sync", func() []string { return args })
+	shairport := daemon("shairport-sync", "nice", func() []string { return args })
 
 	if shairportVerbosity != "" {
 		shairport.Out = os.Stderr // the debug output whole, not capped as a child's
 	}
 
 	supervise.Run(ctx, log, receivers, sourceAirPlay, shairport)
+}
+
+// shairportCommand places AirPlay decoding below the mixer and DAC sink.
+func shairportCommand(conf, name string) []string {
+	return append([]string{"-n", mediaNice, "shairport-sync"}, shairportArgs(conf, name)...)
 }
 
 // runLibrespot supervises librespot until ctx ends, once its state is its user's own and
@@ -310,7 +315,7 @@ func runMediaDaemons(ctx context.Context, home string, source func() string, log
 }
 
 // mediaNice is the niceness of the media daemons that feed the Mixer or the group but are
-// not on the path to the DAC: snapserver, the decoder (player.DecoderNice) and librespot
+// not on the path to the DAC: shairport, snapserver, the decoder (player.DecoderNice) and librespot
 // (librespotCommand). On the ST20's one CPU, a multiroom leader at full priority let
 // snapserver and ffmpeg take the CPU aplay needed, and aplay ran dry ("underrun!!!", heard
 // as a pop, 2026-11-24). All keep seconds of buffer behind them; aplay keeps a ring of a
