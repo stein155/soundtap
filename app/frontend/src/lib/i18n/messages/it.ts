@@ -18,8 +18,6 @@ const it: Messages = {
   bluetoothFindableHint:
     'Visibile per cinque minuti: associalo ora dal telefono scegliendo {name}.',
   whatsNew: 'Novità',
-  updateVerified:
-    'Il download viene controllato prima di sostituire qualsiasi cosa e non si installa mai da solo.',
   offline: 'Offline',
   offlineHelpPower:
     'Controlla che il diffusore sia alimentato e che questo telefono o computer sia sulla stessa rete Wi-Fi.',

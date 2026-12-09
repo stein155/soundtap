@@ -17,8 +17,6 @@ const nl: Messages = {
   bluetoothFindable: 'Nu vindbaar',
   bluetoothFindableHint: 'Vijf minuten vindbaar: koppel nu vanaf je telefoon en kies {name}.',
   whatsNew: 'Wat is er nieuw',
-  updateVerified:
-    'De download wordt gecontroleerd voordat er iets wordt vervangen, en wordt nooit vanzelf geïnstalleerd.',
   offline: 'Offline',
   offlineHelpPower:
     'Controleer of de luidspreker stroom heeft en of deze telefoon of computer op hetzelfde wifi-netwerk zit.',

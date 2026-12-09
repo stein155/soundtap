@@ -4,7 +4,6 @@
 import { getVersion, startCoreUpdate } from '../lib/api';
 import { failureText, reportReason } from '../lib/failure';
 import { useI18n } from '../lib/i18n';
-import { UPDATE_MAX_POLLS, UPDATE_POLL_MS } from './useSelfUpdate';
 import {
   isCurrentRun,
   nextRun,
@@ -17,6 +16,10 @@ import {
   type UpdatePhase,
   type UpdateStage,
 } from './updates';
+
+// How often the page asks whether the speaker is back, and for how long at most.
+export const UPDATE_POLL_MS = 4000;
+export const UPDATE_MAX_POLLS = (11 * 60_000) / UPDATE_POLL_MS;
 
 // The speaker answers POST /api/core-update once the new slot is written and selected, and
 // restarts into it on its own a moment later (ADR 0048). It is away while it restarts and
@@ -31,11 +34,11 @@ export interface CoreUpdate {
   progress: number | null;
 }
 
-// install updates SoundTap Core (the card asks once first): the speaker downloads the release itself, installs it,
-// restarts into it, and this page follows it away and back (as useSelfUpdate does for the
-// app). target is the Core version on offer ("0.2.0"). A report without a restart, or a
-// failure, ends in text on the card; the speaker never restarts after a failure. While the
-// speaker downloads and writes the release, progress is how far it says it is.
+// install updates SoundTap (the card asks once first): the speaker downloads the release
+// itself, installs it, restarts into it, and this page follows it away and back. target is
+// the version on offer ("0.2.0"). A report without a restart, or a failure, ends in text on
+// the card; the speaker never restarts after a failure. While the speaker downloads and
+// writes the release, progress is how far it says it is.
 export function useCoreUpdate(speaker: string, target: string): CoreUpdate {
   const { t } = useI18n();
   const run = useUpdateRun(speaker);

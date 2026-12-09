@@ -3,7 +3,7 @@
 
 import { apiFetch, apiURL, PRESS_TIMEOUT_MS, whilePress } from '../base';
 import { contract, deadline, httpError, getJSON, send } from './http';
-import type { VersionInfo, Releases, UpdateResult, FirmwareReport } from '../types';
+import type { VersionInfo, Releases, FirmwareReport } from '../types';
 
 // getVersion returns { version, updatable }. updatable is true only on an installed
 // speaker (where SoundTap can replace its own binary). Returns null if unreachable.
@@ -24,31 +24,6 @@ export async function getReleases(speaker?: string): Promise<Releases | null> {
   } catch {
     return null;
   }
-}
-
-// startUpdate asks the speaker to fetch a release and replace itself. With no tag
-// it installs the latest stable; pass a release tag to install that one instead. On a real update the speaker restarts, so the next
-// /api/version may briefly fail until it comes back — the caller polls for that.
-export async function startUpdate(tag?: string, speaker?: string): Promise<UpdateResult> {
-  // The tag also rides in the query, as the speaker's logs show it; no press either way.
-  const path = tag ? `/api/update?tag=${encodeURIComponent(tag)}` : '/api/update';
-  const r = await apiFetch(apiURL(path, speaker), {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ tag, confirm: true }),
-    // The speaker answers before it downloads.
-    signal: deadline(PRESS_TIMEOUT_MS),
-  });
-  let body: UpdateResult['body'] | null = null;
-  try {
-    body = await contract<UpdateResult['body']>(r.json());
-  } catch {
-    /* ignore */
-  }
-  return { ok: r.ok, status: r.status, body: body ?? {} };
 }
 
 interface Upload {

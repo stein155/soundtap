@@ -17,8 +17,6 @@ const af: Messages = {
   bluetoothFindable: 'Nou vindbaar',
   bluetoothFindableHint: 'Vyf minute lank vindbaar: koppel nou van jou foon af en kies {name}.',
   whatsNew: 'Wat is nuut',
-  updateVerified:
-    'Die aflaai word teen die vrystelling se kontrolesom nagegaan voordat enigiets vervang word, en installeer nooit vanself nie.',
   offline: 'Vanlyn',
   offlineHelpPower:
     'Kyk of die luidspreker krag het en of hierdie foon of rekenaar op dieselfde Wi-Fi is.',

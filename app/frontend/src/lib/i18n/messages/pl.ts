@@ -17,8 +17,6 @@ const pl: Messages = {
   bluetoothFindable: 'Teraz widoczny',
   bluetoothFindableHint: 'Widoczny przez pięć minut: sparuj teraz z telefonu i wybierz {name}.',
   whatsNew: 'Co nowego',
-  updateVerified:
-    'Zanim cokolwiek zostanie zastąpione, pobrany plik jest sprawdzany z sumą kontrolną wydania. Aktualizacja nigdy nie instaluje się sama.',
   offline: 'Niedostępny',
   offlineHelpPower:
     'Sprawdź, czy głośnik ma zasilanie i czy ten telefon lub komputer jest w tej samej sieci Wi-Fi.',

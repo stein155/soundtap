@@ -74,8 +74,6 @@ describe('apiFetch', () => {
 describe('needsPress', () => {
   it('leaves signed fetched updates alone and keeps the upload', () => {
     expect(needsPress('POST', '/api/core-update')).toBe(false);
-    expect(needsPress('POST', '/api/update?tag=app-v0.1.0')).toBe(false);
-    expect(needsPress('POST', '/api/update')).toBe(false);
     expect(needsPress('POST', '/api/firmware?install=1')).toBe(true);
     expect(needsPress('POST', '/api/firmware')).toBe(false);
     expect(needsPress('POST', '/api/soundtapd')).toBe(true);

@@ -18,8 +18,6 @@ const pt: Messages = {
   bluetoothFindableHint:
     'Visível por cinco minutos: emparelhe agora pelo celular e escolha {name}.',
   whatsNew: 'Novidades',
-  updateVerified:
-    'O download é verificado antes de qualquer substituição e nunca é instalado sozinho.',
   offline: 'Off-line',
   offlineHelpPower:
     'Verifique se o alto-falante está ligado à energia e se este celular ou computador está na mesma rede Wi-Fi.',

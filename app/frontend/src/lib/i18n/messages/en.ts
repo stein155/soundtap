@@ -19,8 +19,6 @@ const en = {
   bluetoothFindable: 'Findable now',
   bluetoothFindableHint: 'Findable for five minutes: pair from your phone now and choose {name}.',
   whatsNew: 'What’s new',
-  updateVerified:
-    'The download is checked against the release checksum before anything is replaced, and never installs on its own.',
   offline: 'Offline',
   offlineHelpPower:
     'Check that the speaker has power and that this phone or computer is on the same Wi-Fi.',

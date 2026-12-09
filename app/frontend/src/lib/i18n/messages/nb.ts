@@ -17,8 +17,6 @@ const nb: Messages = {
   bluetoothFindable: 'Kan finnes nå',
   bluetoothFindableHint: 'Kan finnes i fem minutter: koble sammen fra telefonen nå og velg {name}.',
   whatsNew: 'Nytt',
-  updateVerified:
-    'Nedlastingen kontrolleres mot utgivelsens sjekksum før noe byttes ut, og installeres aldri av seg selv.',
   offline: 'Frakoblet',
   offlineHelpPower:
     'Sjekk at høyttaleren har strøm, og at denne telefonen eller datamaskinen er på samme Wi-Fi.',

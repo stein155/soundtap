@@ -18,8 +18,6 @@ const fi: Messages = {
   bluetoothFindableHint:
     'Löydettävissä viiden minuutin ajan: muodosta pari puhelimestasi nyt ja valitse {name}.',
   whatsNew: 'Uutta',
-  updateVerified:
-    'Lataus tarkistetaan julkaisun tarkistussummaa vasten ennen kuin mitään korvataan, eikä sitä koskaan asenneta itsestään.',
   offline: 'Ei yhteyttä',
   offlineHelpPower:
     'Tarkista, että kaiuttimessa on virta ja että tämä puhelin tai tietokone on samassa Wi-Fi-verkossa.',

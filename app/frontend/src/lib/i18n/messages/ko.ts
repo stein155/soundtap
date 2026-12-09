@@ -18,8 +18,6 @@ const ko: Messages = {
   bluetoothFindableHint:
     '5분 동안 휴대폰에서 이 스피커를 찾을 수 있습니다. 지금 휴대폰에서 {name}을(를) 선택해 페어링하십시오.',
   whatsNew: '새로운 기능',
-  updateVerified:
-    '다운로드한 파일은 교체하기 전에 릴리스 체크섬으로 확인되며, 저절로 설치되지 않습니다.',
   offline: '오프라인',
   offlineHelpPower:
     '스피커에 전원이 연결되어 있고 이 휴대폰이나 컴퓨터가 같은 Wi-Fi에 연결되어 있는지 확인하십시오.',

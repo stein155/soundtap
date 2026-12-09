@@ -18,8 +18,6 @@ const hu: Messages = {
   bluetoothFindableHint:
     'Öt percig látható: párosítsa most a telefonjáról, és válassza ezt: {name}.',
   whatsNew: 'Újdonságok',
-  updateVerified:
-    'A letöltést a rendszer ellenőrzi a kiadás ellenőrző összegével, mielőtt bármit lecserélne, és magától soha nem telepít.',
   offline: 'Nincs kapcsolat',
   offlineHelpPower:
     'Ellenőrizze, hogy a hangszóró kap-e áramot, és hogy ez a telefon vagy számítógép ugyanazon a Wi-Fi-n van-e.',

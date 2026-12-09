@@ -17,8 +17,6 @@ const da: Messages = {
   bluetoothFindable: 'Kan findes nu',
   bluetoothFindableHint: 'Kan findes i fem minutter: par fra din telefon nu, og vælg {name}.',
   whatsNew: 'Nyheder',
-  updateVerified:
-    'Overførslen kontrolleres mod udgivelsens checksum, før noget udskiftes, og installeres aldrig af sig selv.',
   offline: 'Offline',
   offlineHelpPower:
     'Tjek, at højttaleren har strøm, og at denne telefon eller computer er på samme Wi-Fi.',

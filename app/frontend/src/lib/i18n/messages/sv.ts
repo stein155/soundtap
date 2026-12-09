@@ -18,8 +18,6 @@ const sv: Messages = {
   bluetoothFindableHint:
     'Går att hitta i fem minuter: para ihop från din telefon nu och välj {name}.',
   whatsNew: 'Nyheter',
-  updateVerified:
-    'Nedladdningen kontrolleras mot utgåvans kontrollsumma innan något ersätts och installeras aldrig av sig själv.',
   offline: 'Offline',
   offlineHelpPower:
     'Kontrollera att högtalaren har ström och att den här telefonen eller datorn är på samma Wi-Fi.',

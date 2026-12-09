@@ -18,8 +18,6 @@ const ro: Messages = {
   bluetoothFindableHint:
     'Vizibil timp de cinci minute: asociați-l acum de pe telefon și alegeți {name}.',
   whatsNew: 'Noutăți',
-  updateVerified:
-    'Descărcarea este verificată cu suma de control a versiunii înainte de a înlocui ceva și nu se instalează niciodată de la sine.',
   offline: 'Neconectat',
   offlineHelpPower:
     'Verificați dacă difuzorul este alimentat și dacă acest telefon sau computer este în aceeași rețea Wi-Fi.',

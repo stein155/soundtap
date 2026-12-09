@@ -3,8 +3,7 @@
 
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { UPDATE_POLL_MS } from './useSelfUpdate';
-import { useCoreUpdate } from './useCoreUpdate';
+import { UPDATE_POLL_MS, useCoreUpdate } from './useCoreUpdate';
 import * as api from '../lib/api';
 import { version } from './testFixtures';
 import type { VersionInfo } from '../lib/types';

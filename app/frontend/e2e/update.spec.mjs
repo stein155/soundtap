@@ -14,7 +14,7 @@ async function updateWoonkamer(page, request) {
     .getByRole('button', { name: 'Settings' })
     .click();
   await page.getByRole('button', { name: /^Updates/u }).click();
-  const card = page.getByRole('region', { name: 'SoundTap app 0.2.0' });
+  const card = page.getByRole('region', { name: 'SoundTap 0.2.0' });
   await card.getByRole('button', { name: 'Update' }).click();
   await page.getByRole('dialog', { name: 'Update' }).getByRole('button', { name: 'Start' }).click();
   await expect.poll(async () => (await demoState(request)).updating).toEqual({ woonkamer: true });

@@ -41,32 +41,12 @@ const page = (version: VersionInfo = running) =>
 describe('UpdateSettings', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('offers a newer app in the card drawn for a new version, asks once, no press', async () => {
-    vi.mocked(api.getReleases).mockResolvedValue(releases('app-v0.2.0'));
-    vi.mocked(api.startUpdate).mockResolvedValue({
-      ok: true,
-      status: 202,
-      body: { status: 'updating', to: '0.2.0' },
-    });
-    const { findByRole, getByRole, getByText } = page();
-    const card = await findByRole('region', { name: 'SoundTap app 0.2.0' });
-    expect(card.textContent).toContain('New version');
-    expect(getByText('Now: 0.1.0 · app 0.1.0 · signed')).toBeTruthy();
-    fireEvent.click(getByRole('button', { name: 'What’s new' }));
-    expect(getByText('Faster setup')).toBeTruthy();
-    fireEvent.click(getByRole('button', { name: 'Update' }));
-    expect(await findByRole('dialog', { name: 'Update' })).toBeTruthy();
-    expect(api.startUpdate).not.toHaveBeenCalled();
-    fireEvent.click(getByRole('button', { name: 'Start' }));
-    await waitFor(() => expect(api.startUpdate).toHaveBeenCalledWith(undefined, 'Kitchen'));
-  });
-
   it('shows the version it runs when nothing newer is out', async () => {
-    vi.mocked(api.getReleases).mockResolvedValue(releases('app-v0.1.0'));
+    vi.mocked(api.getReleases).mockResolvedValue(releases(null));
     const { findByRole, getByRole, queryByText } = page();
-    expect(await findByRole('region', { name: 'SoundTap Core 0.1.0 · app 0.1.0' })).toBeTruthy();
-    expect(getByRole('status').textContent).toBe('Not checked yet');
-    expect(getByRole('button', { name: 'Update now' })).toBeTruthy();
+    expect(await findByRole('region', { name: 'SoundTap 0.1.0' })).toBeTruthy();
+    fireEvent.click(getByRole('button', { name: 'Update now' }));
+    await waitFor(() => expect(api.getReleases).toHaveBeenCalledTimes(2));
     expect(queryByText('New version')).toBeNull();
   });
 
@@ -79,7 +59,7 @@ describe('UpdateSettings', () => {
       },
     });
     const { findByRole, queryByRole, getAllByRole } = page();
-    expect(await findByRole('region', { name: 'SoundTap Core 0.2.0' })).toBeTruthy();
+    expect(await findByRole('region', { name: 'SoundTap 0.2.0' })).toBeTruthy();
     expect(queryByRole('region', { name: 'SoundTap app 0.2.0' })).toBeNull();
     expect(getAllByRole('button', { name: 'Update' })).toHaveLength(1);
   });
@@ -99,7 +79,7 @@ describe('UpdateSettings', () => {
 
   it('only shows the version where the speaker cannot update itself', () => {
     const { getByRole, queryByRole, getByText } = page({ ...running, updateMode: 'unmanaged' });
-    expect(getByRole('region', { name: 'SoundTap Core 0.1.0 · app 0.1.0' })).toBeTruthy();
+    expect(getByRole('region', { name: 'SoundTap 0.1.0' })).toBeTruthy();
     expect(getByText('Updates are only available on the speaker itself.')).toBeTruthy();
     expect(queryByRole('button', { name: /^Upload a file/u })).toBeNull();
     expect(api.getReleases).not.toHaveBeenCalled();

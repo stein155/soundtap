@@ -17,7 +17,6 @@ const zhHant: Messages = {
   bluetoothFindable: '現在可被找到',
   bluetoothFindableHint: '五分鐘內可被找到：現在用手機配對，並選擇 {name}。',
   whatsNew: '新功能',
-  updateVerified: '取代前會先以發行版的檢查碼檢查下載的檔案，且不會自動安裝。',
   offline: '離線',
   offlineHelpPower: '請確認揚聲器已通電，並且這支手機或電腦連接的是同一個 Wi-Fi。',
   offlineHelpReplug: '拔下揚聲器電源，等待十秒後重新插上。大約一分鐘後即可恢復。',

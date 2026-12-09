@@ -18,7 +18,6 @@ const es: Messages = {
   bluetoothFindableHint:
     'Visible durante cinco minutos: empareja ahora desde tu teléfono y elige {name}.',
   whatsNew: 'Novedades',
-  updateVerified: 'La descarga se comprueba antes de sustituir nada y nunca se instala sola.',
   offline: 'Sin conexión',
   offlineHelpPower:
     'Comprueba que el altavoz tiene corriente y que este teléfono u ordenador está en la misma red Wi-Fi.',

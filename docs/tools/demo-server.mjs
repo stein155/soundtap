@@ -13,7 +13,7 @@
 //   POST /api/demo/away   the speaker goes away: every /api call fails, streams drop
 //   POST /api/demo/back   it answers again
 //   POST /api/demo/reset  back to the state it started in
-//   POST /api/demo/offer-update  every speaker offers app 0.2.0; one asked to update then
+//   POST /api/demo/offer-update  every speaker offers SoundTap 0.2.0; one asked to update then
 //                         downloads it for ever, 42% of the way (an update the page follows)
 //   GET  /api/demo/state  what the page has sent: volumes, names, the Wi-Fi it joined,
 //                         the speakers asked to update
@@ -263,7 +263,7 @@ let muted; // speaker id -> true while muted; its volume stays the level it retu
 let joined;
 let away;
 let leaders; // follower id -> the id of the speaker it plays along with
-let offer; // whether the speakers offer a newer app (/api/demo/offer-update)
+let offer; // whether the speakers offer a newer release (/api/demo/offer-update)
 let updating; // speaker id -> true once asked to update
 function reset() {
   devices = DEVICES.map((d) => ({ ...d }));
@@ -425,9 +425,9 @@ function api(path, dev, url) {
   }
   if (path === "/api/releases") {
     const stable = offer
-      ? { tag: "app-v0.2.0", name: "", notes: "", publishedAt: "" }
+      ? { tag: "os-v0.2.0", name: "", notes: "", publishedAt: "" }
       : null;
-    return { current: "0.1.0", updatable: offer, stable, betas: [] };
+    return { current: "0.1.0", updatable: offer, stable, core: { current: "0.1.0", latest: stable } };
   }
   if (path === "/api/multiroom") return followers(dev);
   if (path === "/api/soundbar/tone") return dev === "tv" ? TONE : null;
@@ -593,14 +593,10 @@ createServer(async (req, res) => {
     if (routed) path = routed[2];
     if (path === "/api/events") return stream(req, res, dev);
     if (path.includes("/events")) return send(404, "text/plain", "no stream");
-    // An offered update the speaker takes on: it answers before it downloads.
-    if (path === "/api/update" && req.method === "POST" && offer) {
+    // Keep the Core download in progress so the page can follow it.
+    if (path === "/api/core-update" && req.method === "POST" && offer) {
       updating[dev] = true;
-      return send(
-        202,
-        "application/json",
-        JSON.stringify({ status: "updating", to: "0.2.0" }),
-      );
+      return;
     }
     if (req.method !== "GET")
       return send(

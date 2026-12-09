@@ -18,8 +18,6 @@ const de: Messages = {
   bluetoothFindableHint:
     'Fünf Minuten lang sichtbar: Koppeln Sie jetzt von Ihrem Smartphone aus und wählen Sie {name}.',
   whatsNew: 'Was ist neu',
-  updateVerified:
-    'Der Download wird geprüft, bevor etwas ersetzt wird, und nie von selbst installiert.',
   offline: 'Offline',
   offlineHelpPower:
     'Prüfen Sie, ob der Lautsprecher Strom hat und ob dieses Smartphone oder dieser Computer im selben WLAN ist.',

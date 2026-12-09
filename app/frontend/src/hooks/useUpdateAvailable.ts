@@ -4,7 +4,6 @@
 import { useEffect, useState } from 'react';
 import { getReleases } from '../lib/api';
 import type { VersionInfo } from '../lib/types';
-import { updateAvailable } from '../lib/version';
 
 // Whether a newer stable release is out for this speaker, for the Updates row's summary.
 // The speaker caches its release list, so opening settings does not hit GitHub each time.
@@ -15,7 +14,7 @@ export function useUpdateAvailable(speaker: string, version: VersionInfo | null)
     if (!updatable) return undefined;
     let current = true;
     void getReleases(speaker).then((r) => {
-      if (current && r && updateAvailable(r.current, r.stable?.tag)) setFound(speaker);
+      if (current && r && !!r.core?.latest) setFound(speaker);
     });
     return () => {
       current = false;

@@ -17,8 +17,6 @@ const ja: Messages = {
   bluetoothFindable: 'ペアリング待機中',
   bluetoothFindableHint: '5分間ペアリングできます。今すぐスマートフォンで{name}を選んでください。',
   whatsNew: '新機能',
-  updateVerified:
-    'ダウンロードしたファイルは、置き換える前にリリースのチェックサムで確認され、自動ではインストールされません。',
   offline: 'オフライン',
   offlineHelpPower:
     'スピーカーに電源が入っていること、このスマートフォンまたはパソコンが同じWi-Fiに接続していることを確認してください。',

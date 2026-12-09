@@ -15,20 +15,32 @@ import { useUpdateConfirm } from './UpdateConfirm';
 // The newest SoundTap Core when it is newer than the speaker's, else null; enabled only
 // where the speaker updates its own firmware. A switch to another speaker drops what the
 // previous one was still answering.
-export function useCoreLatest(speaker: string, enabled = true): ReleaseRef | null {
-  const [latest, setLatest] = useState<{ speaker: string; ref: ReleaseRef } | null>(null);
+interface CoreLatest {
+  speaker: string;
+  ref: ReleaseRef | null;
+  failed: boolean;
+  clockNotSet: boolean;
+}
+
+export function useCoreLatest(speaker: string, enabled = true, check = 0): CoreLatest | null {
+  const [result, setResult] = useState<CoreLatest | null>(null);
   useEffect(() => {
     if (!enabled) return undefined;
     let current = true;
     void getReleases(speaker).then((r) => {
-      const ref = r?.core?.latest;
-      if (current) setLatest(ref ? { speaker, ref } : null);
+      if (!current) return;
+      setResult({
+        speaker,
+        ref: r?.core?.latest ?? null,
+        failed: !r || !!r.unavailable,
+        clockNotSet: r?.unavailableCode === 'clock_not_set',
+      });
     });
     return () => {
       current = false;
     };
-  }, [speaker, enabled]);
-  return enabled && latest?.speaker === speaker ? latest.ref : null;
+  }, [speaker, enabled, check]);
+  return enabled && result?.speaker === speaker ? result : null;
 }
 
 // A newer SoundTap Core than the speaker runs, in the card drawn for a new version. Update
@@ -59,7 +71,7 @@ export function CoreUpdate({
       <VersionCard
         offer
         kicker={t('updatesNewVersion')}
-        title={`SoundTap Core ${number}`}
+        title={`SoundTap ${number}`}
         meta={[now && t('updatesNow', { version: now }), t('updatesSigned')]
           .filter(Boolean)
           .join(' · ')}

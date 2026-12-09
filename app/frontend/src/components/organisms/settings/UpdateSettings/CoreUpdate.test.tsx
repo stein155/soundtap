@@ -24,7 +24,7 @@ const newer = {
     current: '0.1.0',
     latest: {
       tag: 'os-v0.2.0',
-      name: 'SoundTap Core 0.2.0',
+      name: 'SoundTap 0.2.0',
       notes: 'Kernel fixes',
       publishedAt: '',
     },
@@ -58,7 +58,7 @@ function Core({ speaker }: { readonly speaker: string }) {
   const latest = useCoreLatest(speaker);
   return (
     <>
-      {latest && <CoreUpdate speaker={speaker} latest={latest} version={running} />}
+      {latest?.ref && <CoreUpdate speaker={speaker} latest={latest.ref} version={running} />}
       <UpdateScreen rooms={[room({ id: speaker, name: 'Kitchen', model: 'st10' })]} />
     </>
   );
@@ -93,9 +93,9 @@ describe('CoreUpdate', () => {
     const { findByRole, getByRole, getByText, queryByText, queryByRole } = renderWithI18n(
       <Core speaker="Kitchen" />
     );
-    const card = await findByRole('region', { name: 'SoundTap Core 0.2.0' });
+    const card = await findByRole('region', { name: 'SoundTap 0.2.0' });
     expect(card.textContent).toContain('New version');
-    expect(getByText('Now: 0.1.0 · app 0.1.0 · signed')).toBeTruthy();
+    expect(getByText('Now: 0.1.0 · signed')).toBeTruthy();
     // The notes wait behind "What's new".
     expect(queryByText('Kernel fixes')).toBeNull();
     fireEvent.click(getByRole('button', { name: 'What’s new' }));

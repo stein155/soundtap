@@ -18,8 +18,6 @@ const cs: Messages = {
   bluetoothFindableHint:
     'Viditelný po dobu pěti minut: spárujte teď telefon a vyberte v něm {name}.',
   whatsNew: 'Co je nového',
-  updateVerified:
-    'Stažený soubor se před jakoukoli změnou ověří kontrolním součtem vydání a nikdy se nenainstaluje sám.',
   offline: 'Offline',
   offlineHelpPower:
     'Zkontrolujte, že je reproduktor napájený a že je tento telefon nebo počítač ve stejné síti Wi-Fi.',

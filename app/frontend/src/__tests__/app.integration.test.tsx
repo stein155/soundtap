@@ -474,7 +474,7 @@ describe('App integration', () => {
       restarting: true,
     });
     await openSpeakerSection(/^Updates/u);
-    const card = await screen.findByRole('region', { name: 'SoundTap Core 0.2.0' });
+    const card = await screen.findByRole('region', { name: 'SoundTap 0.2.0' });
     await userEvent.click(within(card).getByRole('button', { name: 'Update' }));
     expect(api.startCoreUpdate).not.toHaveBeenCalled();
     const ask = await screen.findByRole('dialog', { name: 'Update' });

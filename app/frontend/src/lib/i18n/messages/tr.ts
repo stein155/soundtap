@@ -18,8 +18,6 @@ const tr: Messages = {
   bluetoothFindableHint:
     'Beş dakika boyunca görünür: şimdi telefonunuzdan eşleştirin ve {name} cihazını seçin.',
   whatsNew: 'Yenilikler',
-  updateVerified:
-    'İndirilen dosya, herhangi bir şey değiştirilmeden önce sürüm sağlama toplamıyla denetlenir ve asla kendiliğinden kurulmaz.',
   offline: 'Çevrimdışı',
   offlineHelpPower:
     'Hoparlörün prize takılı olduğunu ve bu telefonun veya bilgisayarın aynı Wi-Fi ağında olduğunu kontrol edin.',

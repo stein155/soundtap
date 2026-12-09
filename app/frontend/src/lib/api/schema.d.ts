@@ -4147,86 +4147,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Update to a release
-         * @description confirm must be true. 202 with status updating when started; 200 with status current when already up to date.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        tag?: string;
-                        confirm: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                /** @description Update started. */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Another update is running, this speaker cannot update itself, or code conflict: the release is older than the oldest app this route installs without a press (upload it with its .sig and the press instead). */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Release check failed. */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Code clock_not_set: NTP has not set the speaker's clock since boot, so it does not ask GitHub yet. Code low_memory: the new app would not fit in RAM next to the running one; nothing was downloaded. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/core-update": {
         parameters: {
             query?: never;
@@ -5180,7 +5100,7 @@ export interface components {
              * @enum {string}
              */
             confirm?: "waiting" | "confirmed" | "expired";
-            /** @description How far an update under way is, in percent: an app release downloading to the speaker (POST /api/update), or a Core package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
+            /** @description How far an update under way is, in percent: a Core package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
             updateProgress?: number;
         };
         /** @description The running boot, for bench scripts without a shell (tools/hil/, ADR 0119). */

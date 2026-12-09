@@ -166,13 +166,6 @@ export interface ApiError extends Error {
   code?: string;
 }
 
-// startUpdate resolves to the raw response shape (not thrown on non-2xx).
-export interface UpdateResult {
-  ok: boolean;
-  status: number;
-  body: { [k: string]: unknown; status?: string; to?: string; error?: string };
-}
-
 // UPnP ContentDirectory discovery — /api/upnp/servers and /api/upnp/browse.
 export type UPnPServer = Schemas['UPnPServer'];
 

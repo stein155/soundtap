@@ -18,8 +18,6 @@ const fr: Messages = {
   bluetoothFindableHint:
     'Visible pendant cinq minutes : associez-la maintenant depuis votre téléphone en choisissant {name}.',
   whatsNew: 'Nouveautés',
-  updateVerified:
-    'Le téléchargement est vérifié avant tout remplacement et ne s’installe jamais tout seul.',
   offline: 'Hors ligne',
   offlineHelpPower:
     'Vérifiez que l’enceinte est alimentée et que ce téléphone ou cet ordinateur est connecté au même Wi-Fi.',

@@ -44,7 +44,10 @@ describe('SettingsOverview', () => {
     vi.mocked(getReleases).mockImplementation(async (speaker) =>
       releases({
         current: speaker ? '1.0.0' : '1.1.0',
-        stable: releaseRef({ tag: 'app-v1.1.0' }),
+        core: {
+          current: speaker ? '1.0.0' : '1.1.0',
+          latest: speaker ? releaseRef({ tag: 'os-v1.1.0' }) : null,
+        },
       })
     );
     const rooms = [
@@ -75,12 +78,12 @@ describe('SettingsOverview', () => {
     );
     const { getByRole, findAllByText, rerender } = renderWithI18n(ui(rooms()));
     fireEvent.click(getByRole('button', { name: /About SoundTap/u }));
-    expect(await findAllByText('SoundTap Core 0.2.0 · app 0.2.0')).toHaveLength(2);
+    expect(await findAllByText('SoundTap 0.2.0')).toHaveLength(2);
     const asked = vi.mocked(getVersion).mock.calls.length;
     // The page renders again with the same rooms in a new array, as it does on every push.
     rerender(ui(rooms()));
     rerender(ui(rooms()));
     expect(vi.mocked(getVersion).mock.calls.length).toBe(asked);
-    expect(await findAllByText('SoundTap Core 0.2.0 · app 0.2.0')).toHaveLength(2);
+    expect(await findAllByText('SoundTap 0.2.0')).toHaveLength(2);
   });
 });

@@ -17,8 +17,6 @@ const sl: Messages = {
   bluetoothFindable: 'Zdaj je viden',
   bluetoothFindableHint: 'Viden je pet minut: zdaj ga poiščite v telefonu in izberite {name}.',
   whatsNew: 'Novosti',
-  updateVerified:
-    'Preden se kar koli zamenja, se prenos preveri s kontrolno vsoto izdaje. Nikoli se ne namesti sam.',
   offline: 'Brez povezave',
   offlineHelpPower:
     'Preverite, ali je zvočnik priključen na elektriko in ali je ta telefon oziroma računalnik v istem omrežju Wi-Fi.',

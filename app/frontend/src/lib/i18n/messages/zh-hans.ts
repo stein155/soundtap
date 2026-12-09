@@ -17,7 +17,6 @@ const zhHans: Messages = {
   bluetoothFindable: '现在可被找到',
   bluetoothFindableHint: '五分钟内可被找到：现在用手机配对，并选择 {name}。',
   whatsNew: '新功能',
-  updateVerified: '替换前会先用发布版校验和检查下载的文件，且不会自动安装。',
   offline: '离线',
   offlineHelpPower: '请确认扬声器已通电，并且这台手机或电脑连接的是同一个 Wi-Fi。',
   offlineHelpReplug: '拔下扬声器电源，等待十秒后重新插上。大约一分钟后即可恢复。',
