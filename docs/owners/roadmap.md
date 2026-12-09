@@ -1,10 +1,10 @@
 # Road to 1.0
 
 > [!NOTE]
-> This is the pre-1.0 tracking page. It is removed after the 0.1.0 release; from then on the
+> This is the pre-1.0 tracking page. It is removed after the 1.0.0 release; from then on the
 > [changelog](../../CHANGELOG.md) says what each release brings.
 
-SoundTap starts again at 0.1.0 ([ADR 0035](../decisions/0035-releases.md)). This page lists what
+SoundTap is on the 0.1.0 alpha series; the first stable release will be 1.0.0 ([ADR 0140](../decisions/0140-one-soundtap-release.md)). This page lists what
 stands between today's alpha and a first release a stranger can install on their own speaker. A
 design choice is closed by an ADR, not by this page.
 
@@ -113,7 +113,7 @@ results are in [compatibility](compatibility.md) and the
 - [ ] **The automated release flow.** `release-all.yml` builds the candidate from `main`, checks
       it, signs the drafts and publishes them after the owner's `rollout` approval
       ([RELEASING.md](../../RELEASING.md)); alpha.16 and alpha.18 went this way. Still
-      open: the 0.1.0 release itself has not run.
+      open: the 1.0.0 release itself has not run.
 - [x] **A last pass over the OS packages' known CVEs** (`make os-cves`) on the candidate. Release
       all runs it on every candidate's SBOM and refuses on an open CVE scoring 7.0 or more, or one
       without a score, so the 1.0 candidate gets it automatically. alpha.18 had none.

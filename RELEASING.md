@@ -1,28 +1,17 @@
 # Releasing
 
-This repository releases on two lanes ([ADR 0035](docs/decisions/0035-releases.md)):
-
-- **SoundTap Core**, the universal STU `SoundTap-Core-X.Y.Z.stu`. The same package installs on the
-  SoundTouch 10, the Wireless Link, the SoundTouch 20 and the SoundTouch 300. Each version is a GitHub release
-  "SoundTap Core X.Y.Z", tag `os-vX.Y.Z`, with the package and its SHA-256. The steps below are
-  for this lane.
-- **SoundTap app**, soundtapd with the UI: `gh workflow run release.yml -f lane=app` builds it
-  from the commit and creates a draft "SoundTap app X.Y.Z" (`app-vX.Y.Z`,
-  `SoundTap-app-X.Y.Z-armv7.bin`). It is installed from the speaker's Updates page and refused
-  on a Core whose `/etc/soundtap/os-api` is lower than the app needs.
-
-The version numbers live in the repository ([ADR 0035](docs/decisions/0035-releases.md)):
-`os/VERSION` for SoundTap Core, `app/VERSION` for the app. Raise the one you release in a PR
-first; the Release workflow reads it and refuses a tag that already exists. Release notes are
-generated per lane by `tools/release/notes.py`. A version `X.Y.Z-alpha.N` is an **alpha**, a
-GitHub prerelease published before the release's hardware approval ([Alphas](#alphas)).
+SoundTap ships one release from `os/VERSION`, titled `SoundTap X.Y.Z` and tagged
+`os-vX.Y.Z`. Its `SoundTap-Core-X.Y.Z.stu` and preview package contain the whole system;
+there is no separate app release. The first stable release will be `1.0.0`.
+Raise the version in a PR before releasing. An `X.Y.Z-alpha.N` version is a GitHub
+prerelease published before hardware approval ([Alphas](#alphas)).
 
 ## Changelog
 
 [`CHANGELOG.md`](CHANGELOG.md) tells owners what changed, in Keep a Changelog style. Every tag,
-on either lane, gets its own section, written for owners rather than copied from commit
+gets its own section, written for owners rather than copied from commit
 subjects. Changes collect under `## [Unreleased]` as they merge; the PR that raises
-`os/VERSION` or `app/VERSION` moves the ones that ship into a section headed by the tag and the
+`os/VERSION` moves the ones that ship into a section headed by the tag and the
 release date:
 
 ```md
@@ -32,9 +21,9 @@ release date:
 An alpha's tag gets its own section the same way (`## [os-v0.1.0-alpha.1] - 2026-11-23`).
 `tools/release/changelog.py check <tag>` refuses a tag without that section, without a date
 or without a `- ` entry. `dry-run.sh` runs it for the candidate's `os-vX.Y.Z` on the commit it
-checks, and both lanes of `release.yml` run it before they create the draft.
+checks, and `release.yml` runs it before it creates the draft.
 
-Both lanes publish only a commit on which CI (`build-stu.yml`) passed on `main`
+The release publishes only a commit on which CI (`build-stu.yml`) passed on `main`
 ([ADR 0035](docs/decisions/0035-releases.md)).
 
 ## Route to public
@@ -89,7 +78,7 @@ All of these hold on the commit that is released:
   partial SBOM fails. It asks NVD over the network. A CVE that does not apply to us goes into
   the package's `<PKG>_IGNORE_CVES` in `os/ignore-cves.mk`, one per line, with its reason in a
   form `os/support/ignore_cves.py` checks (the file's header lists them);
-- the version is real: `os/VERSION` (and `app/VERSION` for an app release) raised in a PR to a
+- the version is real: `os/VERSION` raised in a PR to a
   number never released before, `X.Y.Z` or for an alpha `X.Y.Z-alpha.N`. The build writes
   `os/VERSION` into the image (`os/board/image/post-build.sh`) and `sign.sh` into the `.sig`;
   `dry-run.sh` fails on a malformed version or an existing `os-v<version>` tag;
@@ -101,7 +90,7 @@ All of these hold on the commit that is released:
 
 The first public release is cut from a new public repository that starts from one commit; the
 development history stays private. Releases are built by GitHub Actions: Build, CI
-(`build-stu.yml`) and both Release lanes run on GitHub-hosted `ubuntu-24.04` runners
+(`build-stu.yml`) and Release runs on GitHub-hosted `ubuntu-24.04` runners
 ([ADR 0011](docs/decisions/0011-one-buildroot-pipeline.md)). Fork PRs use read-only
 permissions and no secrets. Development builds run the same entry points
 (`tools/ci/run-build.sh`) on any Linux machine with Docker.
@@ -114,7 +103,7 @@ UI from the checkout (`make web`), serves it with a fake speaker, photographs it
 Chromium ([`docs/tools/`](docs/tools/)) and rewrites the hero, features, screens, speakers and
 social-preview images in `docs/assets/`. Next to them it writes `docs/assets/screenshots.source`, the git
 trees of `app/frontend` and `docs/tools` they were made from; it refuses uncommitted changes
-under either. Look at the images, then commit `docs/assets`. Both lanes of `release.yml` and
+under either. Look at the images, then commit `docs/assets`. Both `release.yml` and
 `dry-run.sh` refuse a commit whose `app/frontend` or `docs/tools` differs from that record
 (`tools/release/screenshots.py check`), so a UI fix during the soak needs `make screenshots`
 again. The check proves which UI the images come from, not that they look right.
@@ -192,7 +181,7 @@ again. The check proves which UI the images come from, not that they look right.
 make screenshots    # once the UI is final; commit docs/assets in a PR, merge it
 gh workflow run build.yml -f profile=production
 # ...hardware test; the reports and evidence in releases/os-vX.Y.Z/ in a PR, not merged yet...
-gh workflow run release.yml -f lane=os
+gh workflow run release.yml
 # ...merge the reports PR...
 gh workflow run sign.yml -f tag=os-vX.Y.Z
 gh release download os-vX.Y.Z -p 'SoundTap-Core-*' -D ~/soundtap-stage/os-vX.Y.Z
@@ -200,22 +189,13 @@ gh release download os-vX.Y.Z -p 'SoundTap-Core-*' -D ~/soundtap-stage/os-vX.Y.Z
 gh workflow run sign.yml -f tag=os-vX.Y.Z -f publish=true
 ```
 
-An app draft is signed separately with `gh workflow run sign.yml -f tag=app-vX.Y.Z`, which
-signs it as app `X.Y.Z` (kind `app`, the tag's version); a speaker installs an app release
-only with that statement. It follows the same staged order: install
-`SoundTap-app-X.Y.Z-armv7.bin` with its `.sig` on the maintainer's bench speakers (Updates page,
-`POST /api/soundtapd`), then `gh workflow run sign.yml -f tag=app-vX.Y.Z -f publish=true`. The
-signing does not require the Core reports for that lane; this is not an exemption from the release approval
-or applicable hardware validation for changes carried by the app.
-
 If `main` moves between steps 1 and 4, the Release workflow refuses to publish. Run
 step 1 again.
 
 ## Alphas
 
 An alpha is a release published before its hardware approval: version `X.Y.Z-alpha.N` in
-`os/VERSION` and `app/VERSION` (N from 1 up, no leading zero), tag `os-vX.Y.Z-alpha.N` or
-`app-vX.Y.Z-alpha.N`, published on GitHub as a **prerelease** and never as latest
+`os/VERSION` (N from 1 up, no leading zero), tag `os-vX.Y.Z-alpha.N`, published on GitHub as a **prerelease** and never as latest
 ([ADR 0035](docs/decisions/0035-releases.md#alphas-prereleases-before-the-hardware-approval)).
 It follows the [Steps](#steps) above with two differences:
 
@@ -231,13 +211,13 @@ It follows the [Steps](#steps) above with two differences:
 An alpha is a production image like a release; it has nothing to do with the alpha *profile*
 (root SSH, bench builds), which is never published.
 
-What speakers are offered: a speaker on a release is never offered an alpha, on either lane. A
+What speakers are offered: a speaker on a release is never offered an alpha. A
 speaker on an alpha is offered the highest newer alpha or release, so the release that follows
-moves it off the alpha line. Versions order as semver: `0.1.0-alpha.1 < 0.1.0-alpha.2 < 0.1.0`,
+moves it off the alpha line. Versions order as semver: `0.1.0-alpha.1 < 0.1.0-alpha.2 < 1.0.0`,
 so installing an older alpha over a newer one, or an alpha over its release, is a downgrade.
 
 ```sh
-# set os/VERSION and app/VERSION to X.Y.Z-alpha.N with CHANGELOG.md sections for both tags, merge
+# set os/VERSION to X.Y.Z-alpha.N with a CHANGELOG.md section, merge
 gh workflow run release-all.yml    # at once: it builds next to CI. Approve "rollout" when your speakers took the drafts
 ```
 
@@ -247,25 +227,25 @@ OK; the one thing that stays a person's is the staged rollout (Step 6), which wa
 approval of the `rollout` environment instead of a second dispatch:
 
 1. **Preflight**, in a minute and before the hours of build: the run is on `main`;
-   `os/VERSION` and `app/VERSION` are valid and both alphas or both releases; neither tag exists;
-   `CHANGELOG.md` has a dated section with entries for each tag; the README screenshots come from
+   `os/VERSION` is valid and the tag does not exist;
+   `CHANGELOG.md` has a dated section with entries for the tag; the README screenshots come from
    this commit's UI; and the `rollout` environment really has a required reviewer and takes
    deployments from `main` only (see [The rollout environment](#the-rollout-environment)).
    The run summary states the hardware reports: **skipped for an alpha** (ADR 0035), whose bench
    speakers are the rollout approval.
 2. **Build** (`build.yml`, production). It starts at once, next to CI on the commit.
-3. **Release** (`release.yml`) for both lanes. Its CI check waits for CI on this commit and fails
-   when CI fails, so neither lane publishes a commit CI has not passed. The os lane publishes the
-   candidate of this very run, byte for byte. An alpha's drafts are signed there.
-4. **Rollout.** The run summary lists the commands for the signed drafts. Install them on your own
+3. **Release** (`release.yml`) for the release. Its CI check waits for CI on this commit and fails
+   when CI fails, so the workflow never publishes a commit CI has not passed. It publishes the
+   candidate of this very run, byte for byte. An alpha's draft is signed there.
+4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own
    speakers, then approve the **rollout** deployment of the run.
-5. **Publish**: `sign.yml` with `publish` for both tags. For the Core release that step also
+5. **Publish**: `sign.yml` with `publish` for the tag. That step also
    attaches its two first-install feeds, written from the signed bytes and checked, to the draft
    before it goes public (Step 8). Nothing is committed to `main`: a feed belongs to its release.
 
 A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
 candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/os-vX.Y.Z` on `main`. Merge
-the reports, then `gh workflow run sign.yml -f tag=os-vX.Y.Z` (and `app-vX.Y.Z`), install, and
+the reports, then `gh workflow run sign.yml -f tag=os-vX.Y.Z`, install, and
 `-f publish=true`. `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
 is what Steps 1-8 above describe. A push of a `chore(release)` commit does not start the alpha-profile Build, because this
 run builds that commit as production; for a release commit that is not released at once, dispatch
@@ -295,8 +275,7 @@ and files stay, so it is clear what was out there and why it went.
 3. **Release the fix** as a new, higher version through the normal route.
 
 What soundtapd does with it (`internal/update`): a release whose notes have a `Withdrawn:`
-line is handled as if it were not there, on both lanes. It is never "latest", not installed
-by its tag (`POST /api/update` answers that the release is unknown), not offered as a Core
+line is handled as if it were not there. It is never "latest", not offered as a Core
 update, and the Updates page and Home Assistant's update entity do not show it. soundtapd
 caches the release list for ten minutes, so a speaker can still offer it for that long. A
 release that disappears entirely (deleted, or turned back into a draft) is treated the same
@@ -317,26 +296,10 @@ What withdrawing does not do:
   within the limits of [what revocation does](#what-revocation-does-and-does-not-do). Short
   of that, the fix release's higher version is what keeps speakers from being offered it.
 
-## Raising the security floor
+## Security fixes
 
-A speaker installs an app from the project's releases without a press, an older one too when
-the caller names its tag ([ADR 0118](docs/decisions/0118-update-button-without-press.md)),
-but never one older than `update.NoPressFloor` in `app/internal/update/update.go`
-([ADR 0048](docs/decisions/0048-signed-updates.md)). An app release that fixes a security
-problem raises the floor to its own version:
-
-1. In the PR that sets `app/VERSION` to the fix's version, set `NoPressFloor` to that same
-   version and say so in the release's CHANGELOG.md section. `go test ./internal/update`
-   refuses a floor above `app/VERSION`.
-2. Release it as usual. From the speaker that runs it on, `POST /api/update` refuses every
-   older app with 409, by its tag too; an owner who needs one uploads it with its `.sig`, and
-   presses once on the speaker.
-3. If the hole is bad enough that no speaker should take the older releases at all,
-   [withdraw](#withdrawing-a-release) them too: the floor guards only speakers that run an app
-   carrying it, and withdrawing takes the releases off the list every speaker fetches from.
-
-The floor never goes down, and a release that fixes no security problem leaves it alone. The
-`.sig` format does not change for it.
+Ship a security fix as the next release. The automatic update installs only a newer signed
+Core release; withdraw affected releases when appropriate.
 
 ## The first-install feed
 
@@ -641,9 +604,6 @@ Dropping a key from `release.go` revokes it only in the software that is replace
 speaker the key list lives in several places, and each keeps the old list until it is
 rewritten:
 
-- **The app override.** An app release with the new list revokes the key for the running
-  soundtapd. The soundtapd built into the Core image still has the old list and runs again
-  when the override is rolled back or removed.
 - **Both Core slots.** A Core release writes only the inactive slot. The other slot keeps the
   old soundtapd until the next Core install overwrites it, and a boot fallback to it brings
   the old list back.

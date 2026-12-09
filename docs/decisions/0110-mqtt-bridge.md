@@ -1,5 +1,7 @@
 # 0110. Home automation goes through one optional MQTT bridge with discovery
 
+The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
+
 Status: accepted — 2026-11-20
 
 ## Context

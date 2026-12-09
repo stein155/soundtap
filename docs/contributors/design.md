@@ -83,10 +83,10 @@ in the [hardware checklist](../hardware/hardware-test.md).
 Out of scope: a HomeKit bridge, Google Cast and Sonos
 ([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)), and Sendspin.
 
-The documented HTTP API becomes stable with the first public release, 0.1.0 (decided
+The documented HTTP API becomes stable with the first public release, 1.0.0 (originally decided
 2026-11-13), under the API-level and deprecation rules of
 [ADR 0108](../decisions/0108-http-api-compatibility-for-1-0.md). Alpha builds before that
-release could still change it; the promise starts at 0.1.0, not at 1.0.
+release could still change it; the promise starts at 1.0.0.
 
 ### Stock behaviour is the baseline
 
@@ -322,31 +322,17 @@ stock BCO app's settings log before replacing that app, and holds the BCO instal
 read gave an answer or ran out of tries ([ADR 0008](../decisions/0008-one-universal-stu.md),
 [ADR 0129](../decisions/0129-first-install-keeps-settings.md)).
 Operator steps per model: [the install guide](../owners/install.md).
-The SoundTap app (soundtapd with the UI) also has its own lane ([ADR 0035](../decisions/0035-releases.md)):
+A SoundTap release contains the whole system ([ADR 0140](../decisions/0140-one-soundtap-release.md)):
 
 ```mermaid
 flowchart LR
-  REL["release.yml lane=app<br/>app-vX.Y.Z: SoundTap-app-X.Y.Z-armv7.bin"] --> UI[Updates page: App] --> API["POST /api/soundtapd"]
-  API --> MEM{"MemAvailable &ge; app + 12 MiB<br/>and room on tmpfs?"}
-  MEM -->|no| LOW[refused: low_memory, nothing received]
-  MEM -->|yes| CHK{"ELF + Go main +<br/>app -os-api &le; /etc/soundtap/os-api?"}
-  CHK -->|no| REF[refused, nothing stored]
-  CHK -->|yes| NV["/mnt/nv override (.gz, .base, .trial)"] --> RS[restart into the new app]
+  REL["release.yml: os-vX.Y.Z, SoundTap-Core-X.Y.Z.stu"] --> UI[Updates page]
+  UI --> API["POST /api/core-update"] --> SLOT[Verified stream into the spare slot] --> REBOOT[Restart]
 ```
 
-The new app lands on the tmpfs `/run/audio-bin`, so in RAM, next to the running one (about
-19 MB each), on boards with 128 MiB, no swap and `vm/panic_on_oom=2`: running out of memory
-there reboots the speaker halfway through the update. So both ways in, an upload and the
-Update button's download, first ask `room` in `internal/web/firmware/soundtapd.go`: the app's
-size (the Content-Length, or the running app's when unknown) plus a 12 MiB reserve must fit in
-`MemAvailable`, and the app in the tmpfs' free space. Otherwise the speaker answers 503
-`low_memory` before the first byte, naming the limit it hit (RAM or the tmpfs); an upload
-without a Content-Length, and a download larger than the room, is cut off where the room
-ends (a download one byte past it) and removed. A declared size over 32 MiB is `too_large`
-whatever the room. The reserve, measured with a 19.5 MB app: the `-os-api` probe takes
-about 2.5 MiB, then the gzip writer 0.8 MiB and the 9.4 MiB compressed copy can wait in the page cache until
-its fsync; 1.8 MiB is left for the media daemons. An ST20 at its usual 35-40 MiB available
-installs; one under about 31 MiB refuses until it is restarted.
+A developer can upload a soundtapd build separately with a press on the speaker. That upload
+stages the app in RAM, so it checks available memory and tmpfs space first; a Core release
+streams into the spare slot and does not stage an app in RAM.
 
 The override survives restarts and reboots while its recorded Core base still matches.
 A failed trial, repeated failures, a changed base or `DELETE /api/soundtapd` returns to the
@@ -354,7 +340,7 @@ bundled app ([ADR 0052](../decisions/0052-soundtapd-lifecycle.md)). `internal/os
 contract: the OS installs it as `/etc/soundtap/os-api`, the app embeds it. Raise it in any commit that
 changes something the app relies on in the OS.
 
-Both lanes find their releases on GitHub, over TLS, and so only once NTP has set the clock
+The speaker finds its release on GitHub, over TLS, and so only once NTP has set the clock
 since boot: before that the check answers "clock not set" (`clock_not_set`) instead of asking.
 The time comes from the DHCP lease's NTP servers, then the owner's list or Cloudflare's and
 Google's public services, never the NTP Pool's default zone
@@ -480,21 +466,19 @@ flowchart LR
   main --> CB[build.yml profile=production<br/>fresh output, downloads + ccache]
   main --> REPRO[reproducible.yml weekly: make repro-check<br/>two clean builds, same SHA256SUMS and STU]
   CB --> HW[hardware test on ST10, WLA, ST20, ST300]
-  HW --> REL[release.yml lane=os: tag os-vX.Y.Z, draft exact bytes]
+  HW --> REL[release.yml: tag os-vX.Y.Z, draft exact bytes]
   HW --> REP["hardware reports PR: releases/os-vX.Y.Z/"]
   CB -. alpha X.Y.Z-alpha.N: no hardware reports, a prerelease .-> REL
-  main --> APP[release.yml lane=app: tag app-vX.Y.Z, draft soundtapd + UI]
-  REL & APP --> SIGN[sign.yml in the release environment, main only:<br/>release key secret, still a draft]
+  REL --> SIGN[sign.yml in the release environment, main only:<br/>release key secret, still a draft]
   REP -. a Core release X.Y.Z: the four reports on main .-> SIGN
   SIGN --> OWN[maintainer's bench speakers: signed upload]
-  OWN --> PUB[sign.yml publish=true; Core: update feeds PR]
+  OWN --> PUB[sign.yml publish=true; release carries update feeds]
   LINT -. must have passed on the commit .-> REL
-  LINT -. must have passed on the commit .-> APP
 ```
 
 - Every workflow runs on GitHub-hosted runners and calls the repository's own entry points, `tools/ci/run-ci.sh` and `tools/ci/run-build.sh`, which a developer's own build machine runs too ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)).
 - Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a Core release is signed against its four hardware reports in `releases/os-vX.Y.Z/` ([ADR 0035](../decisions/0035-releases.md)).
-- Speakers trust two compiled release keys, the active one and a reserve, in soundtapd; the USB stick at power-on checks no signature ([ADR 0130](../decisions/0130-usb-stick-recovery.md)). Only a signed release the speaker fetches itself installs without anyone at the speaker, in one tap on the Updates page, and no app older than the security floor `update.NoPressFloor`, which a security fix raises; every upload, signed or not, waits for the hold on the speaker, and an own build or any other `.stu` installs unsigned that way on any profile. The first-install feed `updates/soundtouch` and the preview models' `updates/soundtouch-preview` are held to a signed release by code-owner review and `feed.yml` ([ADR 0048](../decisions/0048-signed-updates.md), [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), [RELEASING.md](../../RELEASING.md#the-first-install-feed)).
+- Speakers trust two compiled release keys, the active one and a reserve, in soundtapd; the USB stick at power-on checks no signature ([ADR 0130](../decisions/0130-usb-stick-recovery.md)). Only a signed release the speaker fetches itself installs without anyone at the speaker, in one tap on the Updates page, and only a release newer than the running one; every upload, signed or not, waits for the hold on the speaker, and an own build or any other `.stu` installs unsigned that way on any profile. The first-install feed `updates/soundtouch` and the preview models' `updates/soundtouch-preview` are held to a signed release by code-owner review and `feed.yml` ([ADR 0048](../decisions/0048-signed-updates.md), [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), [RELEASING.md](../../RELEASING.md#the-first-install-feed)).
 - One pipeline: Buildroot, one profile `os/configs/soundtap_defconfig` ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)). `make os` builds it, `make stu` packages it with
   `os/installer/build-universal-stu.sh`. Neither the repository nor the STU holds Bose files
   ([ADR 0049](../decisions/0049-no-stock-bytes.md)).
@@ -508,16 +492,16 @@ flowchart LR
   release: build outputs are artifacts of their run, rebuilt once expired, and `release.yml`
   takes the `candidate` artifact of the Build run on its commit
   ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)).
-- The OS lane publishes only a production-profile candidate from a fresh hosted Buildroot output
+- The release publishes only a production-profile candidate from a fresh hosted Buildroot output
   tree, with downloads and compiler cache restored; pushes to `main`
   build an alpha candidate with the same fresh-output policy ([ADR 0035](../decisions/0035-releases.md)).
-- Both release lanes publish only a commit CI passed on ([ADR 0035](../decisions/0035-releases.md)).
+- The release publishes only a commit CI passed on ([ADR 0035](../decisions/0035-releases.md)).
 - A build is reproducible: the same commit and `SOURCE_DATE_EPOCH` give the same images and STU,
   so anyone can check a release against its source. The kernel signs no modules for that reason;
   init closes module loading after boot instead. `reproducible.yml` builds twice and compares
   ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md), [ADR 0048](../decisions/0048-signed-updates.md)).
-- Releases are named **SoundTap Core X.Y.Z** and **SoundTap app X.Y.Z**; the numbers come from `os/VERSION`
-  and `app/VERSION`, and every image reports both through `/api/version`
+- Releases are named **SoundTap X.Y.Z**; the version comes from `os/VERSION`
+  and every image reports both OS and app versions through `/api/version`
   ([ADR 0035](../decisions/0035-releases.md)). A version `X.Y.Z-alpha.N` is an alpha: a production
   build published as a GitHub prerelease and signed without the per-model hardware reports. Only a
   speaker that runs an alpha is offered one; it moves on to newer alphas and to the release.

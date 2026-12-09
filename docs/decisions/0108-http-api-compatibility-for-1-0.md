@@ -12,7 +12,8 @@ in one go, without shims ([ADR 0091](0091-web-api-split-into-lanes.md)).
 
 ## Decision
 
-**When it binds.** The rules below bind from the first public release, 0.1.0, not from 1.0.
+**When it binds.** The rules below bind from the first public release, 1.0.0
+([ADR 0140](0140-one-soundtap-release.md)).
 Unreleased alpha builds before it remain mutable.
 
 **Stable and internal.** The stable API is exactly what `app/internal/web/openapi.json` documents
@@ -56,7 +57,7 @@ present, not by parsing version strings.
 documented route and method, every success response field with its type, and the request fields
 a route requires. `TestAPIContract` fails a change that removes or retypes one of them, or makes
 a request field required, unless `web.APILevel` rises and the new level's contract is recorded.
-Additions pass. Before 0.1.0 level 1 may be re-recorded; from then on a level's file stays.
+Additions pass. Before 1.0.0 level 1 may be re-recorded; from then on a level's file stays.
 
 **Deprecation window.** A stable route or field is marked `deprecated: true` in `openapi.json` and
 keeps working for at least one full minor release and at least 90 days before a release removes it

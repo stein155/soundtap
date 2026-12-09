@@ -1,5 +1,7 @@
 # 0035. Releases: two lanes, versioned in the repo, built cold, signed in a protected environment
 
+The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
+
 Status: accepted — 2026-11-20
 
 ## Context
@@ -54,11 +56,11 @@ everywhere (prose, UI strings, `os-release` `NAME` and `PRETTY_NAME`, release to
 identifiers, the `os/` directory, the `os-v` tags, `/etc/soundtap/os-api`, `os/VERSION` and JSON
 fields keep "os".
 
-The versions live in the repository: `os/VERSION` for Core and `app/VERSION` for the app. A release
+The versions live in the repository: `os/VERSION` for Core and app/VERSION for the app. A release
 is cut by raising the file in a PR; `release.yml` reads it, takes no version input, and refuses a
 tag that already exists. Every build says what it is: the image writes the Core version to
 `/etc/soundtap/os-version` and `/etc/os-release` and stamps soundtapd with `app-v` plus
-`app/VERSION`; `/api/version` returns `os` and `app`, and the UI shows "SoundTap Core X.Y.Z · app
+app/VERSION; `/api/version` returns `os` and `app`, and the UI shows "SoundTap Core X.Y.Z · app
 X.Y.Z". A plain `go build` says `dev`. Release notes are generated per lane by
 `tools/release/notes.py`.
 
@@ -133,7 +135,7 @@ as if it were not there ([RELEASING.md](../../RELEASING.md#withdrawing-a-release
 
 ### Alphas: prereleases before the hardware approval
 
-A version may carry one prerelease suffix, `X.Y.Z-alpha.N`, in `os/VERSION` and `app/VERSION`
+A version may carry one prerelease suffix, `X.Y.Z-alpha.N`, in `os/VERSION` and app/VERSION
 alike: N is a positive number of at most nine digits without a leading zero, and no other suffix
 is a version. Versions order by semver precedence, an alpha before the release of its number:
 `0.1.0-alpha.1 < 0.1.0-alpha.2 < 0.1.0 < 0.1.1-alpha.1`. soundtapd (`release.Version`), the
@@ -224,11 +226,11 @@ Alternatives that lost:
 - `app/internal/osapi/osapi.go`: the Core level (`osapi.Path`, `osapi.Need`, `osapi.Have`).
 - `app/cmd/soundtapd/main.go:checkOSAPI` and `app/internal/web/firmware/soundtapd.go`: an app built
   for a higher level is refused.
-- `os/package/soundtapd/soundtapd.mk`: installs the level and stamps soundtapd with `app/VERSION`.
+- `os/package/soundtapd/soundtapd.mk`: installs the level and stamps soundtapd with app/VERSION.
 - `os/board/image/post-build.sh`: `/etc/soundtap/os-version` and `os-release`.
 - `app/internal/web/about.go:osBuild`: the versions `/api/version` reports;
   `app/frontend/src/lib/version.ts`: the label the UI shows.
-- `os/VERSION`, `app/VERSION`, `tools/release/notes.py`.
+- `os/VERSION`, app/VERSION, `tools/release/notes.py`.
 - `app/internal/release/version.go`: `release.Version`, the version grammar and its order;
   `app/internal/update/update.go:offered`: what a speaker is offered.
 - `.github/workflows/release.yml`: the `ci-passed` gate, the candidate checks, the drafts and the

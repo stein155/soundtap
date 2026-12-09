@@ -187,8 +187,7 @@ leaving the close to BlueZ's `DiscoverableTimeout` (the controller keeps answeri
   the press GETs under the Origin check.
 - `app/internal/web/deviceproxy.go:peerVerified`: the peer identity check.
 - `app/internal/web/confirm.go`: `needsPress`, `Server.onDevice`, `web.DeviceConfirm`,
-  `web.ErrConfirmSuperseded`, `web.DeviceTokenHeader`; `app/internal/web/web.go:Server.updateApp`
-  asks only when a tag is named.
+  `web.ErrConfirmSuperseded`, `web.DeviceTokenHeader`.
 - `app/internal/web/pair.go`: `pairedClients`, `web.ClientTokenHeader`, the `/api/pair` routes;
   `Server.pressed` checks a paired token before it waits.
 - `app/cmd/soundtapd/confirm.go`: `deviceConfirm` (the lane, the token, the panel text) and

@@ -34,7 +34,7 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
   SoundTap. The ST20 then replaces its BCO network app and restarts again. The update server
   starts answering with the first public release. It has so far been proven on ST10, ST20,
   Wireless Link and ST300 with test feeds.
-- **Packages.** The first public release (`os-v0.1.0`) is still going through its per-model
+- **Packages.** The first stable release (`os-v1.0.0`) is still going through its per-model
   hardware gates, including the ST300. Until it is out, packages are development candidates
   for testers.
 - **Upload to port 17008.** A first request has sometimes returned HTTP 500. This can also

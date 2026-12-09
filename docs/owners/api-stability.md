@@ -14,9 +14,9 @@ says what you can rely on. `GET /api/openapi.json` on a speaker lists every rout
 
 ## Before the first public release
 
-Until then, routes can change without notice. The promise below starts at 0.1.0, not at 1.0.
+Until then, routes can change without notice. The promise below starts at 1.0.0.
 
-## From the first public release (0.1.0)
+## From the first public release (1.0.0)
 
 - Every route in the document is stable within one `api` version: it keeps its path, method and
   fields, and a client that ignores unknown fields keeps working.
@@ -30,5 +30,5 @@ Until then, routes can change without notice. The promise below starts at 0.1.0,
 ## Outside this promise
 
 Log lines and the update package's layout can change in any release. Files on the speaker can
-change format too, but from 0.1.0 on an update carries what they hold over
+change format too, but from 1.0.0 on an update carries what they hold over
 ([ADR 0120](../decisions/0120-on-box-state-migrates.md)).

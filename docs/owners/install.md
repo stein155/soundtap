@@ -174,7 +174,7 @@ parts that belong to it. A [preview](#1-which-speaker-you-have) takes
    with the one in the `.sha256` file.
 
 > [!NOTE]
-> Until the first release (`os-v0.1.0`) is out, the newest package is an alpha: a prerelease,
+> Until the first release (`os-v1.0.0`) is out, the newest package is an alpha: a prerelease,
 > signed like a release, that has not yet passed every model's hardware test.
 
 ### 2. Put the speaker in setup mode
@@ -380,7 +380,7 @@ with exactly what you did.
 
 ## Updating
 
-SoundTap updates in two parts, each from the speaker's *Settings → Updates* page:
+SoundTap updates as one system from the speaker's *Settings → Updates* page:
 
 - **SoundTap Core** (`SoundTap-Core-X.Y.Z.stu`): the whole system. It is written into the *other*
   half of the speaker's storage while the current one keeps running. The new version has to
@@ -390,10 +390,8 @@ SoundTap updates in two parts, each from the speaker's *Settings → Updates* pa
   SoundTouch 10, 20 and Wireless Link with an earlier setting; the current one, and the
   SoundTouch 300, are not tested yet. The check is designed not to
   need your network; that has not been tested on a speaker yet.
-- **SoundTap app** (`SoundTap-app-X.Y.Z-armv7.bin`): the player and this web page, without
-  touching the system.
 
-When a newer SoundTap Core or app is out, the Updates page says so and shows what is new. One
+When a newer SoundTap release is out, the Updates page says so and shows what is new. One
 tap on *Update* is all it takes: the speaker downloads the signed release itself, with no button
 on the speaker, writes it into the other half and restarts into it by itself. A page over the
 app follows it until it is back. This takes several minutes; keep the speaker plugged in. You
@@ -417,10 +415,10 @@ speaker you mean:
 
 ```sh
 SPEAKER=soundtap-st10-a1b2c3.local
-curl --fail -X POST --data-binary @SoundTap-Core-0.1.0.stu \
+curl --fail -X POST --data-binary @SoundTap-Core-1.0.0.stu \
      -H 'Content-Type: application/octet-stream' \
      -H 'X-SoundTap-Confirm: install' \
-     -H "X-SoundTap-Signature: $(cat SoundTap-Core-0.1.0.stu.sig)" \
+     -H "X-SoundTap-Signature: $(cat SoundTap-Core-1.0.0.stu.sig)" \
      "http://$SPEAKER/api/firmware?install=1" && \
 curl --fail -X POST -d '{"confirm":true}' "http://$SPEAKER/api/reboot"
 ```

@@ -42,11 +42,10 @@ Include what you found, the SoundTap Core and app versions (Settings → Updates
 
 ## Supported versions
 
-As [ADR 0108](docs/decisions/0108-http-api-compatibility-for-1-0.md) sets out. SoundTap Core
-and the SoundTap app release separately, and each lane is supported on its own:
+As [ADR 0108](docs/decisions/0108-http-api-compatibility-for-1-0.md) sets out:
 
 | Version | Security fixes |
 | --- | --- |
-| Latest release of each lane | Yes |
+| Latest release | Yes |
 | 0.x: anything older | No; update from the speaker's settings page |
 | From 1.0: the previous minor release | For 90 days after the next minor release, as a patch release |

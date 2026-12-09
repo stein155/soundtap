@@ -319,8 +319,7 @@ and installing SoundTap needs no original Bose STU.
   around the signature or the press on the speaker ([ADR 0055](docs/decisions/0055-household-token-and-windows.md)).
 - One rule, alpha or release, alpha or production image alike: a release the speaker fetches
   itself installs **without a press**, only when its `.sig` verifies against a release key
-  (`POST /api/update` with or without a tag, an older release included, `POST /api/core-update`,
-  Home Assistant, MQTT), so updating is one tap on the Updates page; after a successful
+  (`POST /api/core-update`, Home Assistant, MQTT), so updating is one tap on the Updates page; after a successful
   `POST /api/core-update` the speaker restarts into the new slot on its own, never after a
   failure. **Every upload** (`POST /api/firmware?install=1`, `POST /api/soundtapd`,
   `DELETE /api/soundtapd`) waits for one press on the speaker, signed or not: a release's `.sig`
@@ -433,11 +432,11 @@ board it resembles.
   workflow names it.
 - Credentials are inert data: never source user-controlled files. Credentials stay on `/mnt/nv`
   (0600) and never reach the browser, logs or diagnostics.
-- From 0.1.0 on-box state survives every update ([ADR 0120](docs/decisions/0120-on-box-state-migrates.md)):
+- From 1.0.0 on-box state survives every update ([ADR 0120](docs/decisions/0120-on-box-state-migrates.md)):
   a format change to a file on `/mnt/nv` ships, in the same PR, its migration and a test loading the
   previous release's fixture in `app/testdata/nv-<release>/`; [`docs/contributors/nv-state.md`](docs/contributors/nv-state.md)
   lists every file. The HTTP API ([ADR 0108](docs/decisions/0108-http-api-compatibility-for-1-0.md))
-  and the `.sig` format hold from 0.1.0 too.
+  and the `.sig` format hold from 1.0.0 too.
 - Pins: Buildroot packages by version and hash, container images by digest, workflow actions by
   commit SHA.
 - `NOTICE.md` and `os/stock/PROVENANCE.md` are release inputs.
@@ -478,7 +477,7 @@ generated `SHA256SUMS`, never from Markdown. The install gate is not hardware ap
 
 ### Where things are
 
-[ADR 0040](docs/decisions/0040-repository-layout.md): `app/` (soundtapd and the web UI, `app/VERSION`),
+[ADR 0040](docs/decisions/0040-repository-layout.md): `app/` (soundtapd and the web UI),
 `os/` (the Buildroot external tree, `os/VERSION`; `os/support/` checkers, `os/tests/` tests),
 `bco/` (the ST20's BCO app and WiLD core), `docs/`, and `tools/` (CI entry points in `tools/ci/`,
 `tools/release/`, bench scripts in `tools/hil/`), which ships nothing, and `recovery/` (the ROM-USB loader, `soundtap-recovery` and the recovery scripts, which ship nothing either).
@@ -497,6 +496,6 @@ Production work lands on `main`.
 - Shell runs the boot and recovery paths; decisions live in Go
   ([ADR 0115](docs/decisions/0115-shell-only-for-boot.md)); soundtapd supervises the media daemons
   ([ADR 0121](docs/decisions/0121-one-supervisor-per-process.md)).
-- Updates between SoundTap versions are signed (ADR 0048); releases run on two lanes
+- Updates between SoundTap versions are signed (ADR 0048); releases carry the whole system
   ([ADR 0035](docs/decisions/0035-releases.md)).
 - AUX and Bluetooth routing remain unproven work, not production features.

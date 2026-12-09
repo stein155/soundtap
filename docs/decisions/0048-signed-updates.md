@@ -1,5 +1,7 @@
 # 0048. A release the speaker fetches installs signed without a press; every upload waits for one
 
+The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
+
 Status: accepted — 2026-11-25, revised 2026-11-28
 
 ## Context
@@ -77,7 +79,7 @@ soundtap-package v1 kind=core profile=production version=0.1.0 sha256=<64 hex> s
 - `version` is `MAJOR.MINOR.PATCH` in decimal digits, `MAJOR.MINOR.PATCH-alpha.N` for an alpha
   ([ADR 0035](0035-releases.md); an alpha is older than the release of its number), or `stock`
   for a Bose package signed for the way back (core only). `sign.sh` takes it from
-  `SOUNDTAP_PACKAGE_VERSION`, by default `os/VERSION` or `app/VERSION`; `sign-release.sh` takes
+  `SOUNDTAP_PACKAGE_VERSION`, by default `os/VERSION` or app/VERSION; `sign-release.sh` takes
   it from the tag.
 - `sha256` is the asset's SHA-256 in lowercase hex.
 - `sig` is the ed25519 signature, padded standard base64, over the exact bytes before ` sig=`.
@@ -105,10 +107,10 @@ Three rules hold for every signed statement:
   `X-SoundTap-Confirm: downgrade` (and the press), `POST /api/update` with its tag (no press).
   The tagless update and Home Assistant never go back, and `POST /api/core-update` takes only
   the newest release.
-- **Security floor.** `POST /api/update` installs no app older than `update.NoPressFloor`,
+- **Security floor.** `POST /api/update` installs no app older than `NoPressFloor`,
   compiled into the app, by its tag or otherwise; it answers 409 before anything is fetched.
   The release that fixes a security problem raises the floor to its own version
-  ([RELEASING.md](../../RELEASING.md#raising-the-security-floor)), so that from then on nobody
+  ([RELEASING.md](../../RELEASING.md#security-fixes)), so that from then on nobody
   on the LAN can put the hole back without a press. An older app goes in only as an upload,
   behind the press. The floor holds on a speaker running an app that carries it, and the
   `.sig` format does not change.
@@ -130,7 +132,7 @@ warning and sends that confirmation.
 | `POST /api/core-update` (no press, restarts itself after a successful install, [ADR 0118](0118-update-button-without-press.md)) | core | production | newest release only, with `install` | no | no | no | no |
 | `POST /api/soundtapd` (upload; always the press) | app | any | `soundtapd` | `soundtapd` | `downgrade` | no | yes, any image: `soundtapd` |
 | `POST /api/update` without a tag, Home Assistant (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no | no | no | no |
-| `POST /api/update` with a tag (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no (current) | yes, down to `update.NoPressFloor` | no | no |
+| `POST /api/update` with a tag (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no (current) | yes, down to `NoPressFloor` | no | no |
 | USB stick, `Update.stu` (gesture at power-on, U-Boot; no statement, [ADR 0130](0130-usb-stick-recovery.md)) | any | any | yes | yes | yes | yes (Bose's file for this model) | yes |
 
 "Press" is the confirmation on the speaker of [ADR 0055](0055-household-token-and-windows.md).
@@ -265,7 +267,7 @@ file, not SoundTap's signature over it).
 - `app/internal/web/firmware/soundtapd.go`: `soundtapdConfirm` (the app upload's policy).
 - `app/cmd/soundtapd/factory_reset.go:removeRetiredFiles` (`allow-unsigned`);
   `app/internal/flash/bootselect.go:retiredEnvKeys`, which every environment write removes.
-- `app/internal/update/update.go:admitApp` and `app/internal/update/update.go:OpenCore`: the
+- `admitApp` and `app/internal/update/update.go:OpenCore`: the
   release routes' policy.
 - `os/bootloader/uboot/uboot-2026.07-usb-recovery.patch`: the stick, which checks no
   statement; `os/bootloader/uboot/soundtap-sig.c` and `soundtap-keys.h` are not compiled into

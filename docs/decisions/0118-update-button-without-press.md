@@ -1,5 +1,7 @@
 # 0118. A speaker updates itself from the project's releases, without a press
 
+The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
+
 Status: accepted — 2026-11-25, revised 2026-11-28
 
 ## Context
@@ -30,7 +32,7 @@ offered is "latest": a prerelease only when the running app is an alpha itself
 `SoundTap-app-<version>-armv7.bin` and its `.sig` and checks the statement before anything
 else: `kind=app`, `profile=production`, and the tag's own version.
 
-The verified binary goes through the install step of an upload (`firmware.Handler.InstallApp`):
+The verified binary goes through the install step of an upload (`Handler.InstallApp`):
 the ELF and module check, the Core-level contract ([ADR 0035](0035-releases.md)), the gzipped
 override on `/mnt/nv` and the init script's trial and rollback
 ([ADR 0121](0121-one-supervisor-per-process.md)). There is one install path, whichever way the
@@ -42,7 +44,7 @@ file; `/tmp` is too small.
 - With a tag it may install an older release, also **without a press**: the speaker fetches
   it from the project's releases itself and installs it only when its `.sig` verifies
   ([ADR 0048](0048-signed-updates.md)). Naming the tag is what asks for the older one. Not
-  below the security floor `update.NoPressFloor`, which a security fix raises: an older tag is
+  below the security floor `NoPressFloor`, which a security fix raises: an older tag is
   refused with 409 before anything is fetched, and goes in only as an upload with the press.
 
 ### SoundTap Core
@@ -102,7 +104,7 @@ behind its own press (a release should update after one question in the app); no
   further question. Someone on the LAN can start that at a bad moment too.
 - Anyone on the LAN can install any published, not withdrawn release, an older one included,
   with nobody at the speaker ([ADR 0113](0113-threat-model.md)), down to the security floor.
-  Raising the floor is a release step ([RELEASING.md](../../RELEASING.md#raising-the-security-floor)).
+  Raising the floor is a release step ([RELEASING.md](../../RELEASING.md#security-fixes)).
 - A release the owner has not published (a draft, signed or not) or has withdrawn is never
   offered.
 - Speakers see releases anonymously only while the repository is public; otherwise the release
@@ -116,7 +118,7 @@ behind its own press (a release should update after one question in the app); no
 - `app/internal/web/web.go`: `updateApp` (`POST /api/update`) and `updateCore`
   (`POST /api/core-update`).
 - `app/internal/web/about.go:releases`: `GET /api/releases`.
-- `app/internal/web/firmware/soundtapd.go:InstallApp` and
+- `InstallApp` and
   `app/internal/web/firmware/firmware.go:InstallStream`: the shared install steps, and
   `restartAfterInstall`, the restart after a Core update.
 - `app/frontend/src/hooks/useCoreUpdate.ts`, `useSelfUpdate.ts`: the updates the Updates page

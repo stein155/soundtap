@@ -1,7 +1,7 @@
 # State on `/mnt/nv`
 
 `/mnt/nv` is the speaker's persistent volume (`mtd10`, `ubi1:persistent_volume`). Updates and
-the slot switch leave it alone, so every build reads what the one before it wrote. From 0.1.0
+the slot switch leave it alone, so every build reads what the one before it wrote. From 1.0.0
 on, a format change to any file below that holds user state ships a migration and a test that
 loads the previous release's file ([ADR 0120](../decisions/0120-on-box-state-migrates.md)).
 A PR that adds a file here or changes a format updates this page.
@@ -23,7 +23,7 @@ stores") has a line per store, and a factory reset removes the `.corrupt` copies
 A file soundtapd replaces atomically (`atomicjson`) is first written as a temporary
 `.<name>.tmp-<digits>` beside it and then renamed; a temporary file a power cut left behind is removed at the next start, before anything is
 written, from soundtapd's home, the volume root, `soundtap/snapserver` and `soundtap/codec`.
-Before 0.1.0, fixture files describe the current development format; the 0.1.0 tag freezes
+Before 1.0.0, fixture files describe the current development format; the 1.0.0 tag freezes
 them ([ADR 0120](../decisions/0120-on-box-state-migrates.md)).
 
 **Ownership.** soundtapd runs as the user `soundtapd`

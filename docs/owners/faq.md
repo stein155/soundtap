@@ -371,7 +371,7 @@ through the speaker's notify API. MQTT has been tested on hardware on the SoundT
 | `<base>/mute/set` | command | `ON` / `OFF` (anything else is ignored) |
 | `<base>/preset/set` | command | the name of one of the six presets |
 | `<base>/transport/<key>/set` | command | any payload; `<key>` is `play`, `pause`, `stop`, `next` or `previous` |
-| `<base>/update/install` | command | any payload; installs the latest stable SoundTap app, not Core |
+| `<base>/update/install` | command | any payload; installs the latest offered SoundTap release |
 
 The retained discovery configs go under the *discovery prefix* (default
 `homeassistant`, the prefix compatible hubs listen on; change it if your hub uses another).

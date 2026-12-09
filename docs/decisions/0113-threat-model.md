@@ -61,7 +61,7 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   speaker, an alpha included. Someone on the LAN can so put back a release with a bug a newer
   one fixed. The owner accepted this (2026-11-25): a release is the
   project's word that a package is SoundTap, and updating needs no press. Not below the security
-  floor (`update.NoPressFloor`): the release that fixes a security problem raises it to its own
+  floor (`NoPressFloor`): the release that fixes a security problem raises it to its own
   version, so that route never puts a fixed hole back; an older app then needs the upload and
   the press. A withdrawn release is not
   fetched by its tag any more, and a key rotation stops every release signed with the retired

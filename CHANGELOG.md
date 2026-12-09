@@ -2,13 +2,14 @@
 
 What changed for owners of a speaker running SoundTap, release by release. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). SoundTap releases on two lanes
-([RELEASING.md](RELEASING.md)), SoundTap Core (the `.stu` package) and the SoundTap app, so
-each section is headed by the release's tag: `os-vX.Y.Z` or `app-vX.Y.Z`, and for an alpha,
-a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N` or
-`app-vX.Y.Z-alpha.N`.
+[Semantic Versioning](https://semver.org/). SoundTap releases use the `os-vX.Y.Z` tag;
+earlier releases also had separate `app-vX.Y.Z` sections.
 
 ## [Unreleased]
+
+### Changed
+
+- SoundTap now ships as one update. Speakers updated only through Home Assistant will see the first combined release on their Updates page, not in Home Assistant; after installing it, Home Assistant follows SoundTap updates. `POST /api/update` is gone: `POST /api/core-update` installs the release.
 
 ## [app-v0.1.0-alpha.20] - 2026-12-09
 

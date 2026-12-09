@@ -3,7 +3,7 @@
 What works on which speaker, and how certain that is. One universal STU installs on the ST10, the
 ST20, the Wireless Link and the SoundTouch 300 ([install records](../hardware/install-records.md)).
 It also carries [previews](#previews) for other SoundTouch models, none of them ever run on hardware.
-SoundTap Core 0.1.0 is out as an alpha; no candidate is release-approved yet. The API contract begins at public 0.1.0;
+SoundTap 0.1.0 is out as alphas; no candidate is release-approved yet. The API contract begins at public 1.0.0;
 its stable/internal split, deprecation and maintenance rules are in
 [ADR 0108](../decisions/0108-http-api-compatibility-for-1-0.md).
 

@@ -19,7 +19,7 @@ tested with:
 
 | Directory | What it is |
 | --- | --- |
-| `app/` | The SoundTap app: `soundtapd` (Go) and its React frontend. `app/VERSION`. `app/oled/design/` holds the ST20 panel's design and the tools that bake its atlas and goldens. |
+| `app/` | The SoundTap app: `soundtapd` (Go) and its React frontend. `app/oled/design/` holds the ST20 panel's design and the tools that bake its atlas and goldens. |
 | `os/` | SoundTap Core, and the Buildroot external tree (`BR2_EXTERNAL=os`). `os/VERSION`. |
 | `bco/` | The ST20's BCO network processor: SoundTap's app (`app/`), WiLD core (`wild/`) and image packer (`tools/`). |
 | `recovery/` | `soundtap-recovery` and the developer recovery tools: the ROM-USB loader (`loader/`, C), the commands (`soundtap_recovery/`, Python), the NAND backup and restore scripts (`scripts/`) and their tests (`tests/`). It ships nothing into the image. |

@@ -10,7 +10,7 @@ SoundTouch, using it, and going back to Bose.
 - [FAQ](faq.md): the project, the speakers, installing, everyday use and security.
 - [Compatibility](compatibility.md): which models and features work, with the evidence.
 - [Music Assistant](music-assistant.md): using SoundTap speakers from Music Assistant.
-- [API stability](api-stability.md): what the HTTP API promises from 0.1.0 on.
+- [API stability](api-stability.md): what the HTTP API promises from 1.0.0 on.
 - [Road to 1.0](roadmap.md): what is still open before the first release.
 
 Teaching a remote, Apple Home and Snapcast clients are in the [runbook](../../RUNBOOK.md); what
