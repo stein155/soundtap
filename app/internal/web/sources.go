@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"sync"
@@ -189,15 +190,24 @@ func (s *Server) setSource(w http.ResponseWriter, r *http.Request) {
 	// handoff runs for it. Its boundary already flushed synchronously; a second,
 	// asynchronous flush here would discard the new track's opening after the producer
 	// resumes.
-	s.claim(ctx, body.Source, body.Event)
+	err = s.claim(ctx, body.Source, body.Event)
 
 	s.hub.nudge()
+
+	if err != nil {
+		// A daemon told 200 here believes it owns the amp; a failure lets its post retry.
+		s.fail(w, "source claim failed", err)
+
+		return
+	}
+
 	writeJSON(w, http.StatusOK, map[string]string{"source": body.Source})
 }
 
 // claim makes source own the amp: the recent-list snapshot and the hardware handoff when it
-// is a change, then the new source or standby.
-func (s *Server) claim(ctx context.Context, source, event string) {
+// is a change, then the new source or standby. The error is the backend's refusal of that
+// source or standby.
+func (s *Server) claim(ctx context.Context, source, event string) error {
 	np, err := s.backend.NowPlaying(ctx)
 	switched := err != nil || np.Source != source
 
@@ -210,9 +220,13 @@ func (s *Server) claim(ctx context.Context, source, event string) {
 	}
 
 	if source == standbySource {
-		_ = s.backend.EnterStandby(ctx)
+		err = s.backend.EnterStandby(ctx)
 	} else {
-		_ = s.backend.SetSource(ctx, source)
+		err = s.backend.SetSource(ctx, source)
+	}
+
+	if err != nil {
+		return fmt.Errorf("%s: %w", source, err)
 	}
 
 	// A phone that has just paired holds the source paused until it streams; one that pairs
@@ -220,6 +234,8 @@ func (s *Server) claim(ctx context.Context, source, event string) {
 	if pb, ok := s.backend.(PauseRecorder); ok && switched && event == "paired" {
 		pb.SetPaused(source, true)
 	}
+
+	return nil
 }
 
 // sourceEvent handles what a running source reports about itself; false means the request
