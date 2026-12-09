@@ -89,6 +89,40 @@ func SuffixedKernelModels(pkg *stu.Package) []string {
 	return models
 }
 
+// StockModels names the models Bose's package is for, as the install probe reports them. A
+// ubi.img stamped for boards (stu.BoardsStamped) is for the models of the boards it names, as
+// boardStamp refuses it: the ST10's rhino.sm2 reads ST10 and the generic sm2 package WLA,
+// although both match the shared eight-module chain under both ceilings. The chain and size
+// answer (pkg.Targets) stays for an unstamped ubi.img, for a stamp naming only preview boards or
+// boards the model table does not know, and on a preview board with a Bose package of its own
+// (stu.BoardRootfs), which BoardRefusal decides by that package's size before the stamp.
+func StockModels(pkg *stu.Package, board string) []string {
+	targets := make([]string, 0, len(pkg.Targets))
+	for _, target := range pkg.Targets {
+		targets = append(targets, strings.ToUpper(target))
+	}
+
+	ubi, found := pkg.Module(modUBI)
+	if !found || !ubi.Boards.Stamped() || stu.BoardRootfs(board) != 0 {
+		return targets
+	}
+
+	var models []string
+
+	for _, name := range ubi.Boards.Names() {
+		variant, _ := modeltable.VariantNamed(name)
+		if model := strings.ToUpper(variant.Model); !variant.Preview && !slices.Contains(models, model) {
+			models = append(models, model)
+		}
+	}
+
+	if len(models) == 0 {
+		return targets
+	}
+
+	return models
+}
+
 // BootloaderModules names the SPL and U-Boot modules in whichever chain this
 // package uses: SoundTap's own universal chain, or the stock BOSE one it goes back to.
 // The model table (os/models.json) says whose chain each model takes: the ST10 and the ST300

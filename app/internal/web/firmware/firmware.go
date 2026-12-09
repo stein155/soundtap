@@ -238,12 +238,9 @@ func (*Handler) rejectPackage(w http.ResponseWriter, err error) {
 
 func (s *Handler) describe(pkg *stu.Package) Report {
 	rep := Report{
-		Size: pkg.Size, Modules: nil, Kernel: "stock", Models: make([]string, len(pkg.Targets)),
+		Size: pkg.Size, Modules: nil, Kernel: "stock", Models: install.StockModels(pkg, install.LiveBoard()),
 		Installable: false, Installed: false, Restarting: false, Slot: "", RunningSlot: "",
 		Bootloaders: nil, Reason: "", ReasonCode: "", ReasonDetail: "", Version: "", Confirm: "",
-	}
-	for i, model := range pkg.Targets {
-		rep.Models[i] = strings.ToUpper(model)
 	}
 
 	if pkg.Mainline {

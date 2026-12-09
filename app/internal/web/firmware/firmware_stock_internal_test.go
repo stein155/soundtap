@@ -1254,3 +1254,27 @@ func TestWLARefusesTheST10sStockPackage(t *testing.T) {
 		t.Fatalf("the Wireless Link's own package = %d %s", rec.Code, rec.Body)
 	}
 }
+
+// The probe names the models Bose stamped a stock package's ubi.img for, as the refusal does:
+// the ST10's package and the generic sm2 package match the same chain under both ceilings, so
+// without the stamp both read [ST10 WLA].
+func TestProbeModelsFollowTheStamp(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct{ stamp, want string }{
+		{"27.0.6.46330.5043500@sm2/rhino", "ST10"},
+		{"27.0.6.46330.5043500@sm2/spotty+mojo+binky", "WLA"},
+	} {
+		data := stockWLAPackage(t)
+		stampRootfs(t, data, stu.Expected, test.stamp)
+
+		pkg, err := stu.Scan(bytes.NewReader(data), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := strings.Join(New(nil, "").describe(pkg).Models, ","); got != test.want {
+			t.Errorf("probe models of the package stamped %s = %s, want %s", test.stamp, got, test.want)
+		}
+	}
+}
