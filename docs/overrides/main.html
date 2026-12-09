@@ -1,0 +1,37 @@
+{#-
+  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-FileCopyrightText: 2026 SoundTap contributors
+-#}
+{#-
+  Every page: the link preview that chat apps, forums and social sites show for a shared link
+  (Open Graph and Twitter cards), with docs/assets/social-preview.png as the picture. The landing
+  pages (home.html) extend this template and use their own title.
+-#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  {%- if t is defined and t.title %}
+    {%- set og_title = "SoundTap · " ~ t.title %}
+  {%- elif page and page.title and not page.is_homepage %}
+    {%- set og_title = page.title ~ " · SoundTap" %}
+  {%- else %}
+    {%- set og_title = "SoundTap · " ~ config.site_description %}
+  {%- endif %}
+  {%- set og_description = (page.meta.description if page and page.meta and page.meta.description else config.site_description) %}
+  {%- set og_image = config.site_url ~ "assets/social-preview.png" %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SoundTap">
+  <meta property="og:title" content="{{ og_title | striptags }}">
+  <meta property="og:description" content="{{ og_description | striptags }}">
+  {%- if page and page.canonical_url %}
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  {%- endif %}
+  <meta property="og:image" content="{{ og_image }}">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ og_title | striptags }}">
+  <meta name="twitter:description" content="{{ og_description | striptags }}">
+  <meta name="twitter:image" content="{{ og_image }}">
+{% endblock %}
