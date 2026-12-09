@@ -7,6 +7,8 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 ## [Unreleased]
 
+## [os-v0.1.0-alpha.21] - 2026-12-10
+
 ### Changed
 
 - SoundTap now ships as one update. Speakers updated only through Home Assistant will see the first combined release on their Updates page, not in Home Assistant; after installing it, Home Assistant follows SoundTap updates. `POST /api/update` is gone: `POST /api/core-update` installs the release.
