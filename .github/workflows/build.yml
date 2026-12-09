@@ -205,20 +205,18 @@ jobs:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: make os-cves SBOM=sbom/sbom.cdx.json
 
-  # Install-gate layer 1 (docs/contributors/testing/install-gate.md) on every Build, one job per model:
-  # the candidate streams over the real HTTP path into a simulated NAND (nandsim in a QEMU
-  # guest) with the model's geometry, in both slots, on a clean and a worn chip, with a
-  # power cut on the ST10 and ST20. A truncated copy is refused, the U-Boot environment
-  # selects the installed slot, the kernel and UBI volume equal the image's, nothing else
-  # moved. The hosted x64 runner has /dev/kvm, so a cell takes seconds.
+  # Install-gate layer 1 (docs/contributors/testing/install-gate.md) on every Build, one job:
+  # the candidate streams over the real HTTP path into a simulated NAND (nandsim in QEMU
+  # guests) with the model's geometry. The full cells (both slots, a clean and a worn chip,
+  # the power cut) run once per module family (sm2, scm), and every model of os/models.json
+  # gets a cell of its own: os/support/gate_cells.py. A truncated copy is refused, the U-Boot
+  # environment selects the installed slot, the kernel and UBI volume equal the image's,
+  # nothing else moved. The hosted x64 runner has /dev/kvm, so the guests, all booted side
+  # by side, take under a minute.
   install-gate:
     needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        model: [st10, st20, wla, st300]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -227,7 +225,17 @@ jobs:
         with:
           name: candidate
           path: dist
-      - name: Install the STU into simulated NAND (${{ matrix.model }})
+      # The guest image: its packages come from the Ubuntu snapshot archive, which took up to
+      # 27 minutes and failed whole Builds on a DNS hiccup. The script loads it from here when
+      # the tarball's name (snapshot date, arch, hash of its setup) matches, and saves it when
+      # it had to build it. Keyed on the script, so an edit to it saves a fresh copy; the
+      # restore key still finds the last one, which loads when its setup is unchanged.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/soundtap-nandsim
+          key: nandsim-guest-${{ runner.arch }}-${{ hashFiles('os/tests/installer/nandsim-install-test.sh') }}
+          restore-keys: nandsim-guest-${{ runner.arch }}-
+      - name: Install the STU into simulated NAND
         env:
-          MODELS: ${{ matrix.model }}
+          NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
         run: tools/ci/run-build.sh gate

@@ -13,8 +13,8 @@
 #          package SoundTap-Core-<os/VERSION>-preview.stu (ADR 0133), each with its .sha256,
 #          the commit and profile it was built from, SHA256SUMS and kernel.config
 #   run    install-gate layer 2: the shipped soundtapd from the candidate's own rootfs
-#   gate   install-gate layer 1: the candidate into simulated NAND. MODELS picks the models
-#          (default: all four, two cells each); SCENARIOS, when set, names the cells instead
+#   gate   install-gate layer 1: the candidate into simulated NAND, in the cells the model
+#          table gives (os/support/gate_cells.py); SCENARIOS, when set, names the cells instead
 #
 # --reuse keeps what tools/ci/buildroot-reuse.sh allows of a previous Buildroot tree:
 # a build host's warm tree, minutes instead of an hour. CI never passes it: a hosted runner
@@ -28,18 +28,6 @@ MAKE=${MAKE:-make}
 reuse=
 if [ "${1:-}" = --reuse ]; then reuse=1; shift; fi
 steps=${*:-os stu}
-
-# The cells of docs/contributors/testing/install-gate.md: per model both slots, a clean and a worn chip,
-# and on the ST10 and ST20 the power cut.
-cells() {
-	case $1 in
-	st10) echo st10/8/none st10/9/some/cut ;;
-	st20) echo st20/8/none st20/9/some/cut ;;
-	wla) echo wla/8/some wla/9/none ;;
-	st300) echo st300/8/none st300/9/some ;;
-	*) echo "unknown model $1; models: st10 st20 wla st300" >&2; return 2 ;;
-	esac
-}
 
 for step in ${steps}; do
 	case ${step} in
@@ -82,13 +70,7 @@ for step in ${steps}; do
 		sh os/tests/installer/rootfs-run-test.sh "${stu}"
 		;;
 	gate)
-		if [ -z "${SCENARIOS:-}" ]; then
-			SCENARIOS=
-			for model in ${MODELS:-st10 st20 wla st300}; do
-				SCENARIOS="${SCENARIOS} $(cells "${model}")"
-			done
-		fi
-		SCENARIOS=${SCENARIOS} sh os/tests/installer/nandsim-install-test.sh "${stu}"
+		sh os/tests/installer/nandsim-install-test.sh "${stu}"
 		;;
 	*) ;;
 	esac

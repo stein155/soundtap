@@ -28,7 +28,7 @@ release_all = (root / ".github/workflows/release-all.yml").read_text()
 codeowners = (root / ".github/CODEOWNERS").read_text()
 
 ci = (root / ".github/workflows/build-stu.yml").read_text()
-# The package job: everything before the install gate's matrix.
+# The package job: everything before the install gate.
 package_job = workflow.split("\n  install-gate:\n")[0]
 
 
@@ -38,11 +38,15 @@ class ReleaseShapeTest(unittest.TestCase):
     def test_one_buildroot_tree_builds_everything(self) -> None:
         """One Buildroot tree builds kernel, rootfs and bootloaders (ADR 0011), with no script leg left.
 
-        The only matrix is the install gate's, one job per model, after the one package job.
-        The build goes through the entry script a build host runs too (test_ci_entry.py runs it).
+        No matrix: the install gate is one job after the one package job, its guest image built
+        once (or loaded from the cache) for every cell. The build goes through the entry script a
+        build host runs too (test_ci_entry.py runs it).
         """
-        self.assertNotIn("matrix", package_job)
-        self.assertIn("model: [st10, st20, wla, st300]", workflow)
+        self.assertNotIn("matrix", workflow)
+        gate = workflow.split("\n  install-gate:\n")[1]
+        self.assertIn("hashFiles('os/tests/installer/nandsim-install-test.sh')", gate)
+        self.assertIn("NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim", gate)
+        self.assertIn("path: ${{ runner.temp }}/soundtap-nandsim", gate)
         self.assertNotIn("os/bootloader/build-nand.sh", workflow)
         self.assertNotIn("build-nand-rootfs.sh", workflow)
         self.assertNotIn("build-uboot.sh", workflow)

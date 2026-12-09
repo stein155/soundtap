@@ -54,6 +54,7 @@ ignore = [
 "os/support/check_uboot_ram.py" = ["T201"]
 # PTH115: the digest hashes the raw link text; Path.readlink() normalises "./x" and a trailing "/".
 "os/support/content_digest.py" = ["PTH115", "T201"]
+"os/support/gate_cells.py" = ["T201"]
 "os/support/ignore_cves.py" = ["T201"]
 "os/support/kernel_config_check.py" = ["T201"]
 "os/support/models_gen.py" = ["T201"]

@@ -38,8 +38,9 @@
 # Usage: os/tests/installer/nandsim-install-test.sh <package.stu> [more.stu ...]
 #
 # Env:
-#   SCENARIOS   space-separated model/slot/badblocks[/flag...] (default: st10/8/none)
-#                 model      st10 | wla | st20 | st300
+#   SCENARIOS   space-separated model/slot/badblocks[/flag...] (default: the cells
+#               os/support/gate_cells.py derives from the model table, os/models.json)
+#                 model      a model of os/models.json (st10, st20, wla, st300, ...)
 #                 slot       8 or 9: the slot the guest pretends to be running from
 #                            (8/PING installs into PONG; 9 is the mirror image)
 #                 badblocks  none | some | eraseblock numbers joined with + . "some"
@@ -50,11 +51,14 @@
 #                 cut        literal word "cut": add the power-cut case
 #   MODEL, SLOT, BADBLOCKS   one scenario in the old spelling (BADBLOCKS comma-separated)
 #   NODE_IMAGE  image that builds the web UI (default node:24)
+#   NANDSIM_IMAGE_CACHE  directory that keeps the guest image as a docker save tarball between
+#               runs (CI restores it with actions/cache), so its packages are fetched only when
+#               the setup below changes
 # Works from any directory; scratch files go to output/nandsim.* in this checkout.
 set -eu
 
 test "$#" -ge 1 || { echo "usage: nandsim-install-test.sh <package.stu> [more.stu ...]" >&2; exit 1; }
-if [ -z "${SCENARIOS:-}" ]; then
+if [ -z "${SCENARIOS:-}" ] && [ -n "${MODEL:-}" ]; then
   SCENARIOS="${MODEL:-st10}/${SLOT:-8}/$(printf '%s' "${BADBLOCKS:-none}" | tr , +)"
 fi
 for f in "$@"; do
@@ -119,15 +123,24 @@ done
 mkdir -p "${REPO}/app/internal/web/dist"
 docker run --rm --user "${HOST_UID}:${HOST_GID}" -e HOME=/tmp -e GOPATH=/tmp/go -e GOCACHE=/tmp/gocache \
   -e GOARCH="${GOARCH}" -v "${REPO}/app":/src:ro -v "${WORK}/web":/src/internal/web/dist:ro -v "${WORK}":/out \
-  -v "${REPO}/os/support":/repo/os/support:ro -v "${REPO}/os/board":/repo/os/board:ro -w /src "${GO_IMAGE}" \
+  -v "${REPO}/os/support":/repo/os/support:ro -v "${REPO}/os/board":/repo/os/board:ro \
+  -v "${REPO}/os/models.json":/repo/os/models.json:ro -w /src "${GO_IMAGE}" \
   sh -euc 'CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/soundtapd ./cmd/soundtapd
-    python3 /repo/os/support/stu_expect.py /out/update1.stu rhino binky spotty ginger >/out/first.env
+    python3 /repo/os/support/gate_cells.py >/out/models.env
+    . /out/models.env
+    python3 /repo/os/support/stu_expect.py /out/update1.stu $VARIANTS >/out/first.env
     grep -E "^EXP_(ROOTFS_OFF|ROOTFS_LEN)" /out/first.env | sed "s/^EXP_/FIRST_/" >/out/expect.env
-    python3 /repo/os/support/stu_expect.py /out/update'"${n}"'.stu rhino binky spotty ginger >>/out/expect.env
+    python3 /repo/os/support/stu_expect.py /out/update'"${n}"'.stu $VARIANTS >>/out/expect.env
     env -u GOARCH go run ./internal/ubootenv/envfixture/gen >/out/factory-env.bin'
 
+# The model table's cells, unless the caller named its own.
+CELLS=
+# shellcheck source=/dev/null # written by os/support/gate_cells.py above
+. "${WORK}/models.env"
+SCENARIOS=${SCENARIOS:-${CELLS}}
 echo "== assemble the guest (scenarios: ${SCENARIOS})"
 {
+  grep '^M_' "${WORK}/models.env"
   echo "PKGS=\"${PKGS}\""
   echo "SCENARIOS=\"${SCENARIOS}\""
   cat "${WORK}/expect.env"
@@ -194,25 +207,17 @@ PARTS=1,1,1,1,15,1,40,40,768,768,304,92,2
 # 7 Kernel-Pong (60-99), 8 FS-Ping (100-867), 9 FS-Pong (868-1635), 10 Persistent,
 # 11 Update-Staging, 12 Manufacturing-Data.
 
+# The model's row of os/support/gate_cells.py (from os/models.json): variant, module type,
+# device tree and the four chip ID bytes nandsim takes. Every model has the same geometry
+# (2 KiB pages, 128 KiB blocks, 64 B OOB) and the stock partition table.
 model_setup() {
-  case $1 in
-    # Micron MT29F2G08, 2 KiB pages, 128 KiB blocks, 64 B OOB. Geometry per the
-    # stock table; the ID bytes are the 3.3 V part the harness has always used.
-    st10) VARIANT=rhino; MTYPE=sm2; DTB=rhino_sm2.dtb
-      ID="first_id_byte=0x2c second_id_byte=0xda third_id_byte=0x90 fourth_id_byte=0x95" ;;
-    # READID 2c aa 90 15 06 read off the WLA:
-    # the 1.8 V part. nandsim takes four ID bytes.
-    wla) VARIANT=binky; MTYPE=sm2; DTB=binky_sm2.dtb
-      ID="first_id_byte=0x2c second_id_byte=0xaa third_id_byte=0x90 fourth_id_byte=0x15" ;;
-    # The repo documents the ST20 as the same 256 MiB chip and table as the ST10
-    # (os/tests/fixtures/st20-*/hardware-facts.md) but holds no READID for it.
-    st20) VARIANT=spotty; MTYPE=scm; DTB=spotty_scm.dtb
-      ID="first_id_byte=0x2c second_id_byte=0xda third_id_byte=0x90 fourth_id_byte=0x95" ;;
-    # READID 2c aa read off the ST300 (dmesg, 2026-11-07), with the WLA's partition table.
-    st300) VARIANT=ginger; MTYPE=sm2; DTB=ginger_sm2.dtb
-      ID="first_id_byte=0x2c second_id_byte=0xaa third_id_byte=0x90 fourth_id_byte=0x15" ;;
-    *) fail "unknown model $1" ;;
-  esac
+  case $1 in *[!a-z0-9]* | "") fail "unknown model $1" ;; esac
+  eval "row=\${M_$1:-}"
+  [ -n "$row" ] || fail "unknown model $1: not in os/models.json"
+  # shellcheck disable=SC2086 # the row is words
+  set -- $row
+  VARIANT=$1 MTYPE=$2 DTB=$3
+  ID="first_id_byte=$4 second_id_byte=$5 third_id_byte=$6 fourth_id_byte=$7"
 }
 
 # mtd4 without its last eraseblock: that one holds an environment copy, which penv checks.
@@ -592,8 +597,18 @@ APTCONF
 # https needs certificates, which this image lacks; bootstrap them from the default
 # source (the archive signs its own metadata, so this only supplies trust anchors),
 # then freeze everything else.
-apt-get -qq update >/dev/null
-apt-get -qq install -y --no-install-recommends ca-certificates >/dev/null
+# Each apt-get gets a time limit and three tries (2026-12-09: three Builds failed on one DNS
+# hiccup or hung fetch in this setup).
+apt_try() {
+  for try in 1 2 3; do
+    timeout 900 apt-get -qq "$@" >/dev/null && return 0
+    echo "apt-get $1 failed (try $try)" >&2
+    sleep 20
+  done
+  return 1
+}
+apt_try update
+apt_try install -y --no-install-recommends ca-certificates
 rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
 cat >/etc/apt/sources.list.d/snapshot.sources <<EOF
 Types: deb
@@ -606,6 +621,8 @@ EOF
 # take the same packages from the live archive rather than fail the gate.
 live_archive() {
   echo "WARNING: snapshot.ubuntu.com failed after retries; using archive.ubuntu.com" >&2
+  # Not the snapshot's bytes: the host must not cache this image under the snapshot's name.
+  : >/etc/soundtap-live-archive
   rm -rf /var/lib/apt/lists/*
   cat >/etc/apt/sources.list.d/snapshot.sources <<EOF
 Types: deb
@@ -623,19 +640,27 @@ EOF
 }
 rm -rf /var/lib/apt/lists/*
 fetch() {
-  apt-get -qq update >/dev/null &&
+  apt_try update &&
   { if [ "$GUEST_ARCH" = amd64 ]; then QEMU=qemu-system-x86; else QEMU=qemu-system-arm; fi; } &&
-  apt-get -qq install -y --no-install-recommends linux-image-generic busybox-static mtd-utils \
-    libubootenv-tool cpio zstd kmod "$QEMU" >/dev/null &&
+  apt_try install -y --no-install-recommends linux-image-generic busybox-static mtd-utils \
+    libubootenv-tool cpio zstd kmod "$QEMU" &&
   KVER=$(ls /lib/modules | head -1) &&
-  apt-get -qq install -y --no-install-recommends "linux-modules-extra-$KVER" >/dev/null
+  apt_try install -y --no-install-recommends "linux-modules-extra-$KVER"
 }
 fetch || { live_archive; fetch; }
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 SETUP
 # shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
-GUEST_IMAGE=soundtap-nandsim-guest:$APT_SNAPSHOT-$GUEST_ARCH-$(sha256sum <"$WORK/setup.sh" | cut -c1-12)
+# The base image is part of the name too: a new RUNNER_IMAGE pin must build a new guest, not load
+# the cached one.
+GUEST_IMAGE=soundtap-nandsim-guest:$APT_SNAPSHOT-$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum | cut -c1-12)
+# A hosted runner starts without it: NANDSIM_IMAGE_CACHE carries it from the last run, as a
+# tarball named after the image, so a tarball of another setup is never loaded.
+CACHED=${NANDSIM_IMAGE_CACHE:+${NANDSIM_IMAGE_CACHE}/$(printf %s "${GUEST_IMAGE}" | tr : _).tar}
+if ! docker image inspect "${GUEST_IMAGE}" >/dev/null 2>&1 && [ -n "${CACHED}" ] && [ -f "${CACHED}" ]; then
+  docker load -i "${CACHED}" || echo "WARNING: cached guest image did not load; building it" >&2
+fi
 # shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
 if ! docker image inspect "$GUEST_IMAGE" >/dev/null 2>&1; then
   c=soundtap-nandsim-setup-$$
@@ -643,6 +668,16 @@ if ! docker image inspect "$GUEST_IMAGE" >/dev/null 2>&1; then
     "${RUNNER_IMAGE}" sh -s <"${WORK}/setup.sh" || { docker rm -f "${c}" >/dev/null; exit 1; }
   docker commit "${c}" "${GUEST_IMAGE}" >/dev/null
   docker rm "${c}" >/dev/null
+fi
+if [ -n "${CACHED}" ] && [ ! -f "${CACHED}" ]; then
+  if docker run --rm "${GUEST_IMAGE}" test -e /etc/soundtap-live-archive; then
+    echo "WARNING: the guest's packages came from the live archive; the image is not cached" >&2
+  else
+    # Only this setup's tarball: the cache must not grow with every setup it has seen.
+    mkdir -p "${NANDSIM_IMAGE_CACHE}"
+    find "${NANDSIM_IMAGE_CACHE}" -maxdepth 1 -name '*.tar' -delete
+    docker save -o "${CACHED}" "${GUEST_IMAGE}"
+  fi
 fi
 
 # ubi.mtd= is not on the kernel command line any more: nandsim is a module, so no kernel

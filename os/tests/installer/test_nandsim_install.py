@@ -4,6 +4,7 @@
 """Layer 1 of the install gate: what it expects and how its guest is set up."""
 import hashlib
 import importlib.util
+import json
 import struct
 import subprocess
 import sys
@@ -15,6 +16,10 @@ ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("build_stu", ROOT / "os/installer/build-stu.py")
 build = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(build)
+sys.path.insert(0, str(ROOT / "os/support"))
+import gate_cells  # noqa: E402
+import models_gen  # noqa: E402
+
 PEB = build.UBI_PEB
 LAYOUT_VOL = 0x7FFFEFFF
 VID_OFF, DATA_OFF = 2048, 4096
@@ -73,6 +78,45 @@ class StuExpectation(unittest.TestCase):
         self.assertEqual(data[start:start + length], rootfs)
 
 
+class GateCells(unittest.TestCase):
+    """os/support/gate_cells.py: the gate's models and cells come from the model table."""
+
+    def test_every_model_gets_a_cell_and_every_family_the_full_cells(self) -> None:
+        """Each model has its table row and a cell; the first model of each module family has the full cells."""
+        table = models_gen.load()
+        env = dict(line.split("=", 1) for line in gate_cells.lines(table))
+        cells = env.pop("CELLS").strip('"').split()
+        variants = env.pop("VARIANTS").strip('"').split()
+        families: dict[str, list[str]] = {}
+        for name, model in table["models"].items():
+            variant = table["variants"][model["variant"]]
+            row = env.pop(f"M_{name}").strip('"').split()
+            self.assertEqual(row[:3], [model["variant"], variant["module_type"], variant["dtb"]])
+            self.assertEqual(len(row), 7)  # and four chip ID bytes
+            self.assertIn(model["variant"], variants)
+            own = [c for c in cells if c.split("/")[0] == name]
+            self.assertTrue(own, name)
+            families.setdefault(variant["module_type"], []).extend(own)
+        self.assertEqual(env, {})
+        own_types = {table["variants"][m["variant"]]["module_type"] for m in table["models"].values()}
+        self.assertEqual(sorted(families), sorted(own_types))
+        # A misspelt CHIP_ID key would silently give that model the 3.3 V part.
+        self.assertLessEqual(set(gate_cells.CHIP_ID), set(table["models"]))
+        for family, own in families.items():
+            slots = {c.split("/")[1] for c in own}
+            self.assertEqual(slots, {"8", "9"}, family)
+            self.assertTrue(any(c.split("/")[2] == "none" for c in own), family)
+            self.assertTrue(any(c.split("/")[2] == "some" for c in own), family)
+            self.assertEqual(len([c for c in own if c.endswith("/cut")]), 1, family)
+
+    def test_the_guest_names_no_model(self) -> None:
+        """No model is spelled in the gate script: a model added to the table needs no edit there."""
+        script = (ROOT / "os/tests/installer/nandsim-install-test.sh").read_text()
+        for name in json.loads((ROOT / "os/models.json").read_text())["models"]:
+            self.assertNotRegex(script, rf"\b{name}\)", name)
+        self.assertNotIn("rhino binky spotty ginger", script)
+
+
 class GuestSetup(unittest.TestCase):
     """The install gate's guest setup is pinned and hermetic.
 
@@ -107,8 +151,11 @@ class GuestSetup(unittest.TestCase):
 
     def test_guest_packages_are_fetched_once_per_setup(self) -> None:
         """Guest packages are fetched once into a cached image, never inside the container script."""
-        self.assertIn("GUEST_IMAGE=soundtap-nandsim-guest:$APT_SNAPSHOT-$GUEST_ARCH-$(sha256sum",
+        self.assertIn('GUEST_IMAGE=soundtap-nandsim-guest:$APT_SNAPSHOT-$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum',
                       self.script)
+        # An image fetched from the live archive is not the snapshot's: it is never cached.
+        self.assertIn(": >/etc/soundtap-live-archive", self.script)
+        self.assertIn('docker run --rm "${GUEST_IMAGE}" test -e /etc/soundtap-live-archive', self.script)
         self.assertIn('docker image inspect "$GUEST_IMAGE"', self.script)
         self.assertIn('"$GUEST_IMAGE" sh /work/container.sh', self.script)
         container = self.script[self.script.index('cat >"$WORK/container.sh"'):

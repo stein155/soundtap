@@ -6,7 +6,7 @@ hardware paths work, so the gate has three layers, each proving something the on
 cannot. This page says what each layer proves, which of the ten gaps of the old harness it
 closes, and what is still open.
 
-Layers 1 and 2 run in every Build of `main`, layer 1 on all four models. Layer 3 is a
+Layers 1 and 2 run in every Build of `main`, layer 1 on every model of `os/models.json`. Layer 3 is a
 separately authorised session by hand (ADR 0117), not a CI task. Its gaps close only with
 recorded evidence for that model and candidate; automation is not the criterion for a
 hardware pass.
@@ -20,13 +20,13 @@ hardware pass.
 ## Layer 1: simulation
 
 Script: [`os/tests/installer/nandsim-install-test.sh`](../../../os/tests/installer/nandsim-install-test.sh), run by
-`tools/ci/run-build.sh gate` in the `install-gate` jobs of
+`tools/ci/run-build.sh gate` in the `install-gate` job of
 [`build.yml`](../../../.github/workflows/build.yml). It also runs on a laptop with Docker, from any
 directory; its scratch files go to `output/nandsim.*` in the checkout:
 
 ```sh
-tools/ci/run-build.sh gate                      # all eight cells below
-MODELS=wla tools/ci/run-build.sh gate           # one model's two cells
+tools/ci/run-build.sh gate                      # the cells below, from the model table
+SCENARIOS="wla/8/none" tools/ci/run-build.sh gate   # any cells you name
 SCENARIOS="st10/8/none wla/9/some/cut" os/tests/installer/nandsim-install-test.sh dist/SoundTap-Core-*.stu
 ```
 
@@ -35,7 +35,7 @@ web UI) runs inside a QEMU guest with a stock Ubuntu kernel. The kernel's `nands
 provides an MTD device with the speakers' NAND geometry and the stock partition table;
 `mtd-utils` and `libubootenv` are the same tools the speaker image carries. The test
 uploads the package over HTTP, exactly as the web UI does, and then looks at the flash.
-One guest boots once and runs every scenario in turn, reloading `nandsim` between them.
+One guest per scenario boots from the same initramfs, all side by side.
 
 **What it proves, per scenario** (`model/slot/badblocks[/cut]`):
 
@@ -68,37 +68,47 @@ One guest boots once and runs every scenario in turn, reloading `nandsim` betwee
    (`internal/flash/recipes.go`), no entry outside the slot switch and those recipes
    changed, and a second install over the new chain leaves mtd0-mtd4 byte-identical.
 
-**Matrix.** Slot 8 (install from PING into PONG) and slot 9 (the mirror image); no bad
-blocks and "some": a fixed set in the target kernel and rootfs, in the running slot's first
-kernel block and in the last block of U-Boot next to the environment; the power cut in two
-cells; the four models. The full matrix is eight cells (one guest boot, the scenarios in turn):
+**Matrix.** The cells come from the model table (`os/models.json`) through
+[`os/support/gate_cells.py`](../../../os/support/gate_cells.py), so the script names no model
+and a model added to the table is gated with no edit to the gate. Slot 8 (install from PING
+into PONG) and slot 9 (the mirror image); no bad blocks and "some": a fixed set in the target
+kernel and rootfs, in the running slot's first kernel block and in the last block of U-Boot
+next to the environment. The partition table, the slot handling and the bad-block handling
+are the same on every model, so the full cells run once per module family (sm2, scm), on the
+family's first model in the table: both slots, a clean and a worn chip, the power cut. Every
+other model gets one cell of its own, on a worn chip in the mirror slot, which installs and
+checks everything a cell checks for its own variant, module type, device tree, kernel and
+chip ID. Today that is six cells:
 
-| Cell | Running slot | Bad blocks | Power cut |
-| --- | --- | --- | --- |
-| `st10/8/none` | PING | none | no |
-| `st10/9/some/cut` | PONG | some | yes |
-| `wla/8/some` | PING | some | no |
-| `wla/9/none` | PONG | none | no |
-| `st20/8/none` | PING | none | no |
-| `st20/9/some/cut` | PONG | some | yes |
-| `st300/8/none` | PING | none | no |
-| `st300/9/some` | PONG | some | no |
+| Cell | Why | Running slot | Bad blocks | Power cut |
+| --- | --- | --- | --- | --- |
+| `st10/8/none` | sm2 family, full | PING | none | no |
+| `st10/9/some/cut` | sm2 family, full | PONG | some | yes |
+| `st20/8/none` | scm family, full | PING | none | no |
+| `st20/9/some/cut` | scm family, full | PONG | some | yes |
+| `wla/9/some` | its own model | PONG | some | no |
+| `st300/9/some` | its own model | PONG | some | no |
 
-Every model sees both slots, and every slot sees both a clean and a worn chip. Run any
-other cell locally with `SCENARIOS="wla/8/none/cut" os/tests/installer/nandsim-install-test.sh <package.stu>`.
+Every cell also runs the truncated package and the second install over the new chain.
+Run any other cell locally with `SCENARIOS="wla/8/none/cut" os/tests/installer/nandsim-install-test.sh <package.stu>`.
 
-**What CI runs.** Every Build on `main` runs the full matrix as four jobs, one per model with
-its two cells, after the package job; nothing decides per change whether it runs. The hosted
-x64 runner has `/dev/kvm` (ADR 0011), and the script uses it when it is there. Without KVM, as
-on the self-hosted runner the Build used before, a cell takes 8 to 13 minutes (measured
-2026-10-26). A pull request builds the image and the package but runs no layer 1; run the
-cells of the models a change is about locally before merging a change to the installer, the
-environment handling or the flash code.
+**What CI runs.** Every Build on `main` runs these cells in one `install-gate` job after the
+package job: the guest is built once and one guest per cell boots, all side by side;
+nothing decides per change whether it runs. The hosted x64 runner has `/dev/kvm` (ADR 0011),
+and the script uses it when it is there. Without KVM, as on the self-hosted runner the Build
+used before, a cell takes 8 to 13 minutes (measured 2026-10-26). A pull request builds the
+image and the package but runs no layer 1; run the cells of the models a change is about
+locally before merging a change to the installer, the environment handling or the flash
+code.
 
-**Cost.** With KVM a scenario takes 10 s (17 s with the power cut), so the eight cells are
-about 100 s of guest time. The rest is setup that does not grow with the matrix: building
-the web UI and soundtapd, and installing the guest's packages from the snapshot (minutes on
-a cold runner).
+**Cost.** With KVM a scenario takes 10 s (17 s with the power cut), and the guests run side
+by side. The rest is setup: building the web UI and soundtapd, and the guest image with its
+packages from the snapshot archive, which took 20 to 27 minutes on a hosted runner (2026-12-09)
+and failed whole Builds on a DNS hiccup. So the job keeps that image in the Actions cache
+(`NANDSIM_IMAGE_CACHE`, a `docker save` tarball named after the snapshot date, the arch and the
+hash of the base image and the setup), and fetches the packages only when those change, each
+`apt-get` with a time limit and three tries. An image whose packages came from the live archive,
+because the snapshot stayed down, is used for that run and never cached.
 
 **Geometry per model.** The four scenario models share one 256 MiB chip layout and one partition
 table: 2048-byte pages, 128 KiB eraseblocks, 64 bytes OOB, partitions as in
@@ -112,8 +122,9 @@ same table). What differs is the chip ID.
 | ST20 | `spotty`, scm | `2c da 90 95` (same as ST10) | the repo documents the same 256 MiB chip and table as the ST10 (`os/tests/fixtures/st20-stock/hardware-facts.md`) but holds no READID; the ID is borrowed, the geometry is not invented |
 | ST300 | `ginger`, sm2 | `2c aa 90 15` (same as WLA) | `2c aa` from the ST300's dmesg (2026-11-07); the other two bytes follow the WLA and are not an independently captured READID |
 
-nandsim takes four ID bytes, so the fifth (`06` on the WLA) is not modelled. If a READID
-for the ST10, ST20 or ST300 is recorded, update `model_setup` and its source evidence together.
+nandsim takes four ID bytes, so the fifth (`06` on the WLA) is not modelled. The chip IDs
+live in `CHIP_ID` of `os/support/gate_cells.py`; a model without one gets the 3.3 V part. If a
+READID for the ST10, ST20 or ST300 is recorded, update it there with its source evidence.
 
 **Reproducible.** The images are pinned by digest. The guest's packages (kernel, QEMU,
 `mtd-utils`, `libubootenv-tool`, BusyBox) come from `snapshot.ubuntu.com` at one fixed
@@ -295,8 +306,9 @@ behaviour that depends on them.
 
 ## Changing the gate
 
-- A new model or a different chip: `model_setup` and the matrix in `build.yml`; record the
-  source of every ID byte in the table above.
+- A new model: add it to `os/models.json`; the gate picks it up. A new module family gets
+  the full cells by itself. A chip with a recorded READID is one line in `CHIP_ID`
+  (`os/support/gate_cells.py`); record the source of every ID byte in the table above.
 - Anything that changes what an install writes (the environment, slot selection, the
   rootfs format) changes the expectations in the script or in `stu_expect.py`. They are
   deliberately written down twice, in the installer and in the test.

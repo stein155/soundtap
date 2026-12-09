@@ -3,8 +3,8 @@
 
 """The CI entry points, run against a fake tree with a stub `make` (ADR 0011).
 
-tools/ci/run-ci.sh and tools/ci/run-build.sh are what every CI job and a build host call, so what they hand to make, which candidate they name and which install-gate cells
-they run is what CI does. Each test copies the script into a temporary tree, so its logs and
+tools/ci/run-ci.sh and tools/ci/run-build.sh are what every CI job and a build host call, so what they hand to make, which candidate they name and what they hand the install gate
+is what CI does. Each test copies the script into a temporary tree, so its logs and
 dist/ land there, and puts stubs where make and the gate scripts would be.
 """
 
@@ -60,7 +60,7 @@ class EntryTree:
     def run(self, script: str, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
         """Run tools/ci/script with args and the extra environment env."""
         full = {k: v for k, v in os.environ.items()
-                if k not in ("SCENARIOS", "MODELS", "SOUNDTAP_COMMIT", "SOUNDTAP_PROFILE")}
+                if k not in ("SCENARIOS", "SOUNDTAP_COMMIT", "SOUNDTAP_PROFILE")}
         full.update(MAKE=str(self.make), TREE=str(self.tree), FAIL="")
         full.update(env)
         return subprocess.run(["sh", str(self.tree / "tools/ci" / script), *args], check=False, env=full,
@@ -167,34 +167,22 @@ class RunBuildTest(unittest.TestCase):
             self.assertNotEqual(t.run("run-build.sh", "--reuse", "os", FAIL="os").returncode, 0)
             self.assertEqual([c.split()[1] for c in t.calls("scripts.calls")], ["auto"])
 
-    def test_gate_runs_two_cells_per_model_on_the_versioned_candidate(self) -> None:
-        """The gate runs two cells per model on the versioned candidate."""
+    def test_gate_runs_the_table_cells_on_the_versioned_candidate(self) -> None:
+        """The gate runs on the versioned candidate; the cells come from the model table unless SCENARIOS names them."""
         with tempfile.TemporaryDirectory() as tmp:
             t = EntryTree(tmp)
-            result = t.run("run-build.sh", "gate", MODELS="wla st300")
+            result = t.run("run-build.sh", "gate")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            (call,) = t.calls("scripts.calls")
-            name, package, scenarios = call.split(" ", 2)
-            self.assertEqual(name, "nandsim-install-test.sh")
-            self.assertEqual(package, "dist/SoundTap-Core-0.3.1.stu")
-            self.assertEqual(scenarios.split("=", 1)[1].split(),
-                             ["wla/8/some", "wla/9/none", "st300/8/none", "st300/9/some"])
+            result = t.run("run-build.sh", "gate", SCENARIOS="wla/8/none")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(t.calls("scripts.calls"), [
+                "nandsim-install-test.sh dist/SoundTap-Core-0.3.1.stu SCENARIOS=",
+                "nandsim-install-test.sh dist/SoundTap-Core-0.3.1.stu SCENARIOS=wla/8/none"])
 
-    def test_gate_covers_all_four_models_unless_told_otherwise(self) -> None:
-        """The gate covers all four models unless MODELS says otherwise."""
+    def test_unknown_steps_are_refused(self) -> None:
+        """An unknown step is refused before anything runs."""
         with tempfile.TemporaryDirectory() as tmp:
             t = EntryTree(tmp)
-            self.assertEqual(t.run("run-build.sh", "gate").returncode, 0)
-            cells = t.calls("scripts.calls")[0].split("SCENARIOS=", 1)[1].split()
-            self.assertEqual(sorted({c.split("/")[0] for c in cells}), ["st10", "st20", "st300", "wla"])
-            self.assertEqual(len(cells), 8)
-            self.assertEqual(len([c for c in cells if c.endswith("/cut")]), 2)
-
-    def test_unknown_models_and_steps_are_refused(self) -> None:
-        """An unknown model or step is refused before anything runs."""
-        with tempfile.TemporaryDirectory() as tmp:
-            t = EntryTree(tmp)
-            self.assertNotEqual(t.run("run-build.sh", "gate", MODELS="st30").returncode, 0)
             self.assertEqual(t.run("run-build.sh", "os", "flash").returncode, 2)
             self.assertEqual(t.calls("scripts.calls") + t.calls("make.calls"), [])
 

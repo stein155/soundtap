@@ -23,12 +23,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import models_gen
 import stu_check
 
 PEB = stu_check.UBI_PEB
 LAYOUT_VOL = 0x7FFFEFFF
-# The ST300 (ginger) takes the Wireless Link's kernel (install.VariantForModel).
-KERNEL_OF = {"ginger": "binky"}
 
 
 def pick(found: list[tuple[int, int, int, str]], *names: str) -> tuple[int, int]:
@@ -77,9 +76,13 @@ def main(argv: list[str]) -> None:
     """Print the expected kernel and rootfs values for the package and variants named."""
     data = Path(argv[0]).read_bytes()
     found = stu_check.modules(data)
+    # The kernel module each variant takes, as the model table has it: the ST300 (ginger) takes
+    # the Wireless Link's (install.VariantForModel). Read here, not on import: rootfs-run-test.sh
+    # imports this file for its UBI reader alone, without the table.
+    kernel_of = {m["variant"]: m["module_suffix"] for m in models_gen.load()["models"].values()}
     for variant in argv[1:]:
         start, size = pick(found, f"soundtap-kernel.{variant}",
-                           f"soundtap-kernel.{KERNEL_OF.get(variant, variant)}",
+                           f"soundtap-kernel.{kernel_of.get(variant, variant)}",
                            "soundtap-kernel", "linuxPatched")
         kernel = data[start:start + size - stu_check.OVERLAP]
         print(f"EXP_KERNEL_LEN_{variant}={len(kernel)}")
