@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -80,6 +81,13 @@ func wireBCOFlash(
 
 		return operation.Unlock, true
 	}
+	// A trial boot U-Boot counts has the trial guard for an image whose app does not come
+	// up: it reboots towards the fallback, so writing the image again only wears the flash.
+	guarded := func() bool {
+		trial, err := onTrial()
+
+		return err == nil && trial && ubootCounts()
+	}
 	first, wasOwn := true, true
 	attempt := func(ctx context.Context) (bool, error) {
 		if first {
@@ -93,7 +101,7 @@ func wireBCOFlash(
 			}
 		}
 
-		return bco.AutoInstall(ctx, bcoImage, bcoImageMarker, ownBCOApp, flashBCO, os.Stderr)
+		return bco.AutoInstall(ctx, bcoImage, bcoImageMarker, ownBCOApp, flashBCO, guarded, os.Stderr)
 	}
 	// A trial boot whose BCO app never comes up rolls back (ADR 0010).
 	goSafe("bcoTrialGuard", func() {
@@ -109,7 +117,7 @@ func wireBCOFlash(
 
 		defer bcoUpdateNotice(!ownBCOApp())()
 
-		flashed := keepBCOInstalled(ctx, lock, attempt, ownBCOApp, sleepCtx, log)
+		flashed := keepBCOInstalled(ctx, lock, attempt, ownBCOApp, guarded, sleepCtx, log)
 
 		gate.bcoDone()
 		// This boot found stock's BCO, so init.d/soundtap set up stock's static eth0 and no
@@ -143,12 +151,15 @@ func rebootAfterBCOInstall(ctx context.Context, gate *bootGate, log *slog.Logger
 // the speaker has no network to protect and gets none without it. Each attempt holds the
 // operations lock, so a Core install, reboot or app update meanwhile is refused; between
 // attempts they can run. A busy lock is waited out the same way, or, with our app on the
-// BCO, left for the next boot. flashed says whether a new image went in.
+// BCO, left for the next boot. An image that was written but whose app did not come up
+// (bco.ErrAppNotUp) is not retried while guarded: the trial guard decides about the slot.
+// flashed says whether a new image went in.
 func keepBCOInstalled(
 	ctx context.Context,
 	lock func() (unlock func(), ok bool),
 	attempt func(context.Context) (bool, error),
 	ownApp func() bool,
+	guarded func() bool,
 	wait func(context.Context, time.Duration) bool,
 	log *slog.Logger,
 ) bool {
@@ -162,7 +173,7 @@ func keepBCOInstalled(
 				log.Warn("BCO image install", "err", err)
 			}
 
-			if !bco.RetryInstall(err, ownApp) {
+			if !retryBCOInstall(err, ownApp, guarded, log) {
 				return flashed
 			}
 		} else {
@@ -180,4 +191,21 @@ func keepBCOInstalled(
 			return false
 		}
 	}
+}
+
+// retryBCOInstall says whether keepBCOInstalled tries again after err (bco.RetryInstall),
+// except for an image written whose app did not come up while guarded: the trial guard
+// decides about that slot, and writing the image again only wears the BCO flash.
+func retryBCOInstall(err error, ownApp, guarded func() bool, log *slog.Logger) bool {
+	if !bco.RetryInstall(err, ownApp) {
+		return false
+	}
+
+	if errors.Is(err, bco.ErrAppNotUp) && guarded() {
+		log.Warn("BCO image written but its app did not come up; leaving it to the trial guard")
+
+		return false
+	}
+
+	return true
 }

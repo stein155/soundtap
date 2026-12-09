@@ -28,7 +28,7 @@ var (
 func autoInstall(
 	image, marker string, ownApp func() bool, flash func(context.Context, []byte) (string, error),
 ) (bool, error) {
-	flashed, err := bco.AutoInstall(context.Background(), image, marker, ownApp, flash, io.Discard)
+	flashed, err := bco.AutoInstall(context.Background(), image, marker, ownApp, flash, nil, io.Discard)
 	if err != nil {
 		return flashed, fmt.Errorf("AutoInstall: %w", err)
 	}
@@ -185,4 +185,171 @@ func markerSum(t *testing.T, image string) string {
 	sum := sha256.Sum256(b)
 
 	return hex.EncodeToString(sum[:])
+}
+
+// RC row 758: a trial boot whose new BCO app never brought up its link wrote the same image
+// again and again, about three times per boot, until the trial guard rebooted. An image the
+// bootloader confirmed as written is not written again while the trial guard answers for
+// it; unguarded, or after a flash that genuinely failed, it still is.
+func TestAutoInstallLeavesWrittenImageToTheGuard(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	image, marker := filepath.Join(dir, "app.bcd"), filepath.Join(dir, "nv", "bco-image")
+
+	err := os.WriteFile(image, []byte("own image"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	none := func() bool { return false }
+	calls := 0
+	hung := func(context.Context, []byte) (string, error) {
+		calls++
+
+		return "", fmt.Errorf("%w: BCO: no \"netcard up\"", bco.ErrAppNotUp)
+	}
+	install := func(guarded bool) error {
+		_, ierr := bco.AutoInstall(context.Background(), image, marker, none, hung,
+			func() bool { return guarded }, io.Discard)
+		if ierr != nil {
+			return fmt.Errorf("AutoInstall: %w", ierr)
+		}
+
+		return nil
+	}
+
+	// The first boot writes it once; the app hangs.
+	err = install(true)
+	if !errors.Is(err, bco.ErrAppNotUp) || calls != 1 {
+		t.Fatalf("first install: calls=%d err=%v", calls, err)
+	}
+
+	if b, _ := os.ReadFile(marker); string(b) != markerSum(t, image)+" written\n" {
+		t.Fatalf("marker after a written image: %q", b)
+	}
+	// Retries on this trial boot and the next ones leave the flash alone.
+	for range 3 {
+		err = install(true)
+		if !errors.Is(err, bco.ErrAppNotUp) || calls != 1 {
+			t.Fatalf("guarded retry wrote the image again: calls=%d err=%v", calls, err)
+		}
+	}
+	// No guard (a confirmed slot, or a boot U-Boot does not count): written again.
+	err = install(false)
+	if !errors.Is(err, bco.ErrAppNotUp) || calls != 2 {
+		t.Fatalf("unguarded retry: calls=%d err=%v", calls, err)
+	}
+
+	// A flash that failed before the write was confirmed is still retried while guarded.
+	err = os.WriteFile(marker, []byte(markerSum(t, image)+" 1\n"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cut := func(context.Context, []byte) (string, error) {
+		calls++
+
+		return "", errCutOff
+	}
+
+	_, err = bco.AutoInstall(context.Background(), image, marker, none, cut, func() bool { return true }, io.Discard)
+	if !errors.Is(err, errCutOff) || calls != 3 || !bco.RetryInstall(err, none) {
+		t.Fatalf("failed flash while guarded: calls=%d err=%v", calls, err)
+	}
+}
+
+// A " written" marker whose app runs after all (it came up late, or a shutdown cut the
+// flash short after the write) becomes " ok", so that losing the app later installs the
+// image again even on a guarded boot.
+func TestAutoInstallPromotesWrittenWhenTheAppRuns(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	image, marker := filepath.Join(dir, "app.bcd"), filepath.Join(dir, "bco-image")
+
+	err := os.WriteFile(image, []byte("own image"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, note := range []string{" written", " dead"} {
+		err = os.WriteFile(marker, []byte(markerSum(t, image)+note+"\n"), 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		never := func(context.Context, []byte) (string, error) {
+			t.Fatal("flashed while the own app runs")
+
+			return "", errNoBCO
+		}
+
+		flashed, ierr := bco.AutoInstall(context.Background(), image, marker, func() bool { return true }, never,
+			func() bool { return true }, io.Discard)
+		if flashed || ierr != nil {
+			t.Fatalf("%s: flashed=%v err=%v", note, flashed, ierr)
+		}
+
+		if b, _ := os.ReadFile(marker); string(b) != markerSum(t, image)+" ok\n" {
+			t.Fatalf("%s: marker %q, want ok", note, b)
+		}
+	}
+}
+
+// An app the BCO's loader refuses (ErrAppDead) gets one more write, also on a guarded
+// boot, in case one flash cell was bad; refused again, it is left to the trial guard.
+func TestAutoInstallRewritesARefusedAppOnce(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	image, marker := filepath.Join(dir, "app.bcd"), filepath.Join(dir, "bco-image")
+
+	err := os.WriteFile(image, []byte("own image"), 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	none, guarded := func() bool { return false }, func() bool { return true }
+	calls := 0
+	refused := func(context.Context, []byte) (string, error) {
+		calls++
+
+		return "", fmt.Errorf("%w: %w", bco.ErrAppNotUp, bco.ErrAppDead)
+	}
+	install := func() error {
+		_, ierr := bco.AutoInstall(context.Background(), image, marker, none, refused, guarded, io.Discard)
+		if ierr != nil {
+			return fmt.Errorf("AutoInstall: %w", ierr)
+		}
+
+		return nil
+	}
+
+	err = install()
+	if errors.Is(err, bco.ErrAppNotUp) || !errors.Is(err, bco.ErrAppDead) || !bco.RetryInstall(err, none) ||
+		calls != 1 {
+		t.Fatalf("first refusal: calls=%d err=%v", calls, err)
+	}
+
+	if b, _ := os.ReadFile(marker); string(b) != markerSum(t, image)+" dead\n" {
+		t.Fatalf("marker after the first refusal: %q", b)
+	}
+
+	err = install()
+	if !errors.Is(err, bco.ErrAppNotUp) || calls != 2 {
+		t.Fatalf("second refusal: calls=%d err=%v", calls, err)
+	}
+
+	if b, _ := os.ReadFile(marker); string(b) != markerSum(t, image)+" written\n" {
+		t.Fatalf("marker after the second refusal: %q", b)
+	}
+
+	err = install()
+	if !errors.Is(err, bco.ErrAppNotUp) || calls != 2 {
+		t.Fatalf("third try wrote again: calls=%d err=%v", calls, err)
+	}
 }

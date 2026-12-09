@@ -149,7 +149,13 @@ network path. The boot confirmation waits for this step and for `bcolink0`
 and that has not confirmed yet, `bcolink0` still missing 30 minutes in (two flash attempts'
 bound, never during an attempt) reboots the ST20 so that U-Boot counts the boot and in the end
 falls back to the slot that booted before, whose soundtapd flashes its own image back. A confirmed
-slot is never rebooted for it. The image is trusted because it came with
+slot is never rebooted for it. An image the BCO bootloader confirmed as written whose app then does
+not come up is marked ` written` and, on such a trial boot, not written again, on that boot or the
+next: rewriting it only wears the BCO flash and delays the fallback (RC row 758, where it was
+written about three times per trial boot). The trial guard decides. Without a trial boot U-Boot
+counts, such an image is retried like a failed flash. An app the BCO loader refuses (a failed
+checksum) is first marked ` dead` and written once more, so that a one-off bad flash cell gets a
+second write; a written image whose app runs after all is marked ` ok`. The image is trusted because it came with
 the signed SoundTap Core, not because it matches a stock size.
 
 `/api/firmware` does not flash BCO payloads. Going back to stock means restoring the matching

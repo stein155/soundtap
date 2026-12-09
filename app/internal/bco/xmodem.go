@@ -66,7 +66,7 @@ func (f *Flasher) XmodemApp(ctx context.Context, image []byte) (string, error) {
 
 	cons.notef("XMODEM download done, rebooting the BCO")
 
-	return cons.boot(ctx)
+	return cons.bootWritten(ctx)
 }
 
 const (

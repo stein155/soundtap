@@ -51,25 +51,32 @@ type fakeBCO struct {
 	on       bool
 	state    string // off, level1, menu1, level2, upload, done
 	dead     bool   // the flashed app refuses to start
+	hung     bool   // the flashed app starts and then says nothing
 	own      bool   // the flashed app is our own: it prints "netcard up", not the stock shell
 	sent     []byte // every key the flasher typed outside Ctrl-A
 	uploaded []byte
 	xbuf     []byte // XMODEM packet being received
 	xdata    []byte
 	tftpFail bool // the TFTP upload fails, as on 2026-10-02
+	progFail bool // level 2 does not program the XMODEM download
 }
 
 // newFakeBCO is a BCO that is off, with nothing flashed.
 func newFakeBCO() *fakeBCO {
 	return &fakeBCO{
 		mu: sync.Mutex{}, out: bytes.Buffer{}, on: false, state: "", dead: false, own: false,
-		sent: nil, uploaded: nil, xbuf: nil, xdata: nil, tftpFail: false,
+		hung: false, sent: nil, uploaded: nil, xbuf: nil, xdata: nil, tftpFail: false, progFail: false,
 	}
 }
 
 func (b *fakeBCO) Read(buf []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+
+	if b.state == "programming" && b.progFail {
+		b.out.WriteString("Application: invalid image\r\n" + level2Menu)
+		b.state = "level2"
+	}
 
 	if b.state == "programming" && b.out.Len() == 0 {
 		b.out.WriteString("BCD decryption error = Data not encrypted\r\ndownload passed\r\n" + level2Menu)
@@ -200,6 +207,10 @@ func (b *fakeBCO) boot() {
 		return
 	}
 
+	if b.hung {
+		return
+	}
+
 	if b.own {
 		b.out.WriteString("wild id rf0 00000123\r\nnetcard wifi 00000000\r\nnetcard up\r\n")
 
@@ -295,6 +306,42 @@ func TestFlashAppReportsDeadApp(t *testing.T) {
 
 	if !fake.on {
 		t.Fatal("BCO left powered off")
+	}
+}
+
+// An image the bootloader confirmed as written is ErrAppNotUp when its app then does not
+// come up, over either path; a write that failed is not (RC row 758).
+func TestFlashAppTellsAppNotUpFromFailedWrite(t *testing.T) {
+	t.Parallel()
+
+	img := allowedImage(t)
+
+	for _, scenario := range []struct {
+		name            string
+		dead, hung, bad bool
+		xmodem          bool
+		want            bool
+	}{
+		{name: "dead", dead: true, hung: false, bad: false, xmodem: false, want: true},
+		{name: "hung", dead: false, hung: true, bad: false, xmodem: false, want: true},
+		{name: "hung after XMODEM", dead: false, hung: true, bad: false, xmodem: true, want: true},
+		{name: "TFTP failed", dead: false, hung: false, bad: true, xmodem: false, want: false},
+		{name: "XMODEM not programmed", dead: false, hung: false, bad: true, xmodem: true, want: false},
+	} {
+		fake := newFakeBCO()
+		fake.dead, fake.hung = scenario.dead, scenario.hung
+		fake.tftpFail, fake.progFail = scenario.bad && !scenario.xmodem, scenario.bad && scenario.xmodem
+
+		var err error
+		if scenario.xmodem {
+			_, err = fake.flasher().XmodemApp(context.Background(), img)
+		} else {
+			_, err = fake.flasher().FlashApp(context.Background(), img)
+		}
+
+		if err == nil || errors.Is(err, ErrAppNotUp) != scenario.want {
+			t.Fatalf("%s: err = %v, want ErrAppNotUp %v", scenario.name, err, scenario.want)
+		}
 	}
 }
 

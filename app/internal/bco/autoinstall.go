@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,7 +19,8 @@ import (
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 )
 
-// The marker file: "<sha256> <attempts>" or "<sha256> ok", and its modes.
+// The marker file: "<sha256> <attempts>", "<sha256> dead", "<sha256> written" or
+// "<sha256> ok", and its modes.
 const (
 	markerFields  = 2
 	markerDirMode = 0o755
@@ -36,12 +38,23 @@ const firstRetryDelay = 5 * time.Minute
 // after the erase, or still stock), on this boot and later ones, without a limit: without
 // our app the ST20 has no network at all. A flash that worked is marked " ok"; if
 // ownApp then says the BCO no longer runs it (stock was flashed back in the meantime), the
-// image is installed again. The image is trusted because it came with the signed OS, not
-// because it is on the allowlist. The bool says whether the BCO now runs a newly written
-// image.
+// image is installed again.
+//
+// A flash the bootloader confirmed as written whose app then did not come up
+// (ErrAppNotUp) is marked " written". An app the BCO's loader refused (ErrAppDead, a
+// checksum that failed) is first marked " dead" and written once more, so that a one-off
+// fault in a flash cell gets its second write; refused again, it counts as written. While
+// guarded says that something else answers for a written image (on the ST20, the trial
+// guard of a boot U-Boot counts), that image is not written again, on this boot or a later
+// one: AutoInstall returns ErrAppNotUp without a flash. Unguarded, it is tried again like
+// a failed flash, the speaker's only way back to a network. A nil guarded is never
+// guarded.
+//
+// The image is trusted because it came with the signed OS, not because it is on the
+// allowlist. The bool says whether the BCO now runs a newly written image.
 func AutoInstall(
 	ctx context.Context, image, marker string, ownApp func() bool,
-	flash func(context.Context, []byte) (string, error), log io.Writer,
+	flash func(context.Context, []byte) (string, error), guarded func() bool, log io.Writer,
 ) (bool, error) {
 	img, err := os.ReadFile(image)
 	if err != nil {
@@ -50,27 +63,15 @@ func AutoInstall(
 
 	sum := sha256.Sum256(img)
 	want := hex.EncodeToString(sum[:])
-	tried := 0
 
 	state := readMarker(marker, want)
-	switch {
-	case state.installed:
-		if ownApp() {
-			return false, nil
-		}
 
-		fmt.Fprint(log, "[bco] BCO no longer runs the own app\n")
-	case state.tried:
-		tried = state.attempts
-
-		if ownApp() {
-			return false, nil
-		}
-
-		fmt.Fprintf(log, "[bco] BCO runs no own app after %d failed flash(es); trying again\n", tried)
-	default:
-		// Never tried, or another image: install it.
+	again, err := state.flashAgain(marker, want, ownApp, guarded, log)
+	if !again {
+		return false, err
 	}
+
+	tried := state.attempts
 
 	err = os.MkdirAll(filepath.Dir(marker), markerDirMode)
 	if err != nil {
@@ -93,7 +94,7 @@ func AutoInstall(
 
 	ver, err := flash(ctx, img)
 	if err != nil {
-		return false, fmt.Errorf("BCO image %s: %w", want[:16], err)
+		return false, failedFlash(marker, want, state, err, log)
 	}
 
 	fmt.Fprintf(log, "[bco] BCO runs %s\n", ver)
@@ -109,8 +110,79 @@ func AutoInstall(
 // markerState is what the marker records about one image.
 type markerState struct {
 	installed bool // flashed and marked " ok"
+	written   bool // written, but its app did not come up: marked " written"
+	dead      bool // written once, and the loader refused the app: marked " dead"
 	tried     bool // flashed before without success
-	attempts  int  // how often, when tried
+	attempts  int  // how often, when tried; 0 otherwise
+}
+
+// flashAgain says whether AutoInstall writes the image whose sha256 is want, given what
+// the marker records about it, and why not when that is an error. A written image whose
+// app runs after all (it came up late, or the flash was cut short by a shutdown after the
+// write) is marked " ok", so that a later loss of the app is installed again.
+func (s markerState) flashAgain(
+	marker, want string, ownApp, guarded func() bool, log io.Writer,
+) (bool, error) {
+	if (s.written || s.dead) && ownApp() {
+		err := atomicjson.WriteFile(marker, []byte(want+" ok\n"), markerMode)
+		if err != nil {
+			return false, fmt.Errorf("BCO image marker: %w", err)
+		}
+
+		return false, nil
+	}
+
+	switch {
+	case s.installed:
+		if ownApp() {
+			return false, nil
+		}
+
+		fmt.Fprint(log, "[bco] BCO no longer runs the own app\n")
+	case s.tried:
+		if ownApp() {
+			return false, nil
+		}
+
+		fmt.Fprintf(log, "[bco] BCO runs no own app after %d failed flash(es); trying again\n", s.attempts)
+	case s.dead:
+		fmt.Fprint(log, "[bco] the BCO refused the app once; writing it again\n")
+	case s.written:
+		if guarded != nil && guarded() {
+			return false, fmt.Errorf("BCO image %s already written: %w", want[:16], ErrAppNotUp)
+		}
+
+		fmt.Fprint(log, "[bco] BCO runs no own app after its image was written; writing it again\n")
+	default:
+		// Never tried, or another image: install it.
+	}
+
+	return true, nil
+}
+
+// failedFlash records in marker what a flash that failed with err left, and returns the
+// error AutoInstall reports. before is what the marker said before the flash.
+func failedFlash(marker, want string, before markerState, err error, log io.Writer) error {
+	note := ""
+
+	switch {
+	case errors.Is(err, ErrAppDead) && !before.dead:
+		// Not ErrAppNotUp yet: the image gets one more write.
+		note, err = " dead", ErrAppDead
+	case errors.Is(err, ErrAppNotUp):
+		note = " written"
+	default:
+		// Not written: the marker keeps the attempt count.
+	}
+
+	if note != "" {
+		merr := atomicjson.WriteFile(marker, []byte(want+note+"\n"), markerMode)
+		if merr != nil {
+			fmt.Fprintf(log, "[bco] BCO image marker: %v\n", merr)
+		}
+	}
+
+	return fmt.Errorf("BCO image %s: %w", want[:16], err)
 }
 
 // readMarker reads marker for the image whose sha256 is want. A missing marker, or one
@@ -121,7 +193,11 @@ func readMarker(marker, want string) markerState {
 
 	switch {
 	case len(fields) == markerFields && fields[0] == want && fields[1] == "ok":
-		return markerState{installed: true, tried: false, attempts: 0}
+		return markerState{installed: true, written: false, dead: false, tried: false, attempts: 0}
+	case len(fields) == markerFields && fields[0] == want && fields[1] == "written":
+		return markerState{installed: false, written: true, dead: false, tried: false, attempts: 0}
+	case len(fields) == markerFields && fields[0] == want && fields[1] == "dead":
+		return markerState{installed: false, written: false, dead: true, tried: false, attempts: 0}
 	case len(fields) >= 1 && fields[0] == want:
 		attempts := 1 // a marker from before the count
 
@@ -132,9 +208,9 @@ func readMarker(marker, want string) markerState {
 			}
 		}
 
-		return markerState{installed: false, tried: true, attempts: attempts}
+		return markerState{installed: false, written: false, dead: false, tried: true, attempts: attempts}
 	default:
-		return markerState{installed: false, tried: false, attempts: 0}
+		return markerState{installed: false, written: false, dead: false, tried: false, attempts: 0}
 	}
 }
 

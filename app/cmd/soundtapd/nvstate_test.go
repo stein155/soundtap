@@ -263,7 +263,7 @@ func writeNV(t *testing.T, nvDir string) {
 	flashed, err := bco.AutoInstall(context.Background(), nvBCOImageFile(t), filepath.Join(home, "bco-image"),
 		func() bool { return true },
 		func(context.Context, []byte) (string, error) { return "fixture", nil },
-		io.Discard)
+		nil, io.Discard)
 	if err != nil || !flashed {
 		t.Fatalf("bco.AutoInstall = %v, %v", flashed, err)
 	}
@@ -559,7 +559,7 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 			t.Error("bco-image: an installed image was flashed again")
 
 			return "", errNVNoFlash
-		}, io.Discard)
+		}, nil, io.Discard)
 	now, _ = os.ReadFile(marker)
 	check("bco-image", []any{flashed, err, string(now)}, []any{false, nil, string(old)})
 

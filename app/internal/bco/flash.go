@@ -60,6 +60,13 @@ var (
 // to bootloader level 2. Flash a known-good image (stock 9423) next.
 var ErrAppDead = errors.New("BCO app does not start: bootloader level 1 forced level 2")
 
+// ErrAppNotUp means the bootloader confirmed the image as written, and then the new app did
+// not come up: it was refused (ErrAppDead), hung before it said it was ready, or the boot
+// after the write failed. Writing the same image again would only wear the BCO flash; what
+// the image does is the slot's question, not the flash's (soundtapd's trial guard).
+// AutoInstall still gives an app the loader refused (ErrAppDead) one more write.
+var ErrAppNotUp = errors.New("BCO image written, but its app did not come up")
+
 // ErrUpload means the TFTP download into level 2 failed or was not confirmed; the app slot
 // may be empty. Level 2's XMODEM download over the UART does not depend on that path.
 var ErrUpload = errors.New("BCO TFTP download failed")
@@ -224,7 +231,7 @@ func (c *console) flashTFTP(ctx context.Context, image []byte) (string, error) {
 
 	c.notef("download confirmed, rebooting the BCO")
 
-	return c.boot(ctx)
+	return c.bootWritten(ctx)
 }
 
 // enterLevel2 power-cycles the BCO, stops it in level 1 and starts level 2 from its menu.
@@ -245,6 +252,17 @@ func (c *console) enterLevel2(ctx context.Context) error {
 	}
 
 	return c.send(ctx, key)
+}
+
+// bootWritten is boot for an image the bootloader confirmed as written: a failure from
+// here on is the app's, not the write's (ErrAppNotUp).
+func (c *console) bootWritten(ctx context.Context) (string, error) {
+	ver, err := c.boot(ctx)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrAppNotUp, err)
+	}
+
+	return ver, nil
 }
 
 // boot power-cycles the BCO into the freshly written app and returns its version.

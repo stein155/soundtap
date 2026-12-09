@@ -18,7 +18,9 @@ import (
 // Wi-Fi (stockBCOImportLimit), is over within about 21 minutes, and its first retry,
 // 5 minutes after a failure (bco.RetryDelay), starts before the limit. The guard never cuts
 // an attempt short: it takes the operations lock, which each attempt holds, so a retry
-// that started before the limit runs to its own end (bcoFlashLimit) first.
+// that started before the limit runs to its own end (bcoFlashLimit) first. Only a flash
+// that failed is retried: an image written whose app did not come up is left to the guard
+// (bco.ErrAppNotUp).
 const bcoTrialLimit = 2 * bcoFlashLimit
 
 // bootTraceMode is the boot trace's mode when soundtapd creates it.
@@ -46,9 +48,9 @@ var bootTrace = "/mnt/nv/soundtap-boot.log"
 // bcoTrialGuard reboots an ST20 trial boot whose BCO app never brought up bcolink0, the
 // link without which its boot confirmation never comes (bootGate.checks). Without it such
 // a slot stayed up unconfirmed and unreachable for good: init's boot watchdog is disarmed
-// once soundtapd binds its listener, and keepBCOInstalled retries for as long as soundtapd
-// runs. The reboot is the one soundtapd's crash loop gets from init: on an unconfirmed boot
-// only, so that U-Boot counts it.
+// once soundtapd binds its listener, and keepBCOInstalled retries a failed flash for as
+// long as soundtapd runs. The reboot is the one soundtapd's crash loop gets from init: on
+// an unconfirmed boot only, so that U-Boot counts it.
 //
 // Never on a confirmed slot. There a reboot leads back into the same slot, and rebooting
 // it for the network would be the network watchdog ADR 0031 forbids: on a confirmed boot

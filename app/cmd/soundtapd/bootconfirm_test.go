@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/bco"
 	"github.com/stein155/soundtap/app/internal/counters"
 )
 
@@ -267,6 +269,7 @@ var (
 // fakeBCO is the BCO install step's world for keepBCOInstalled.
 type fakeBCO struct {
 	own     bool
+	guarded bool    // a trial guard answers for an image whose app does not come up
 	results []error // one per attempt; past the end, success
 	busy    int     // how many lock attempts find it busy
 	tries   int
@@ -301,14 +304,15 @@ func (f *fakeBCO) wait(_ context.Context, d time.Duration) bool {
 }
 
 func (f *fakeBCO) run() bool {
-	return keepBCOInstalled(context.Background(), f.lock, f.attempt, func() bool { return f.own }, f.wait, quietLog())
+	return keepBCOInstalled(context.Background(), f.lock, f.attempt, func() bool { return f.own },
+		func() bool { return f.guarded }, f.wait, quietLog())
 }
 
 //nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestKeepBCOInstalledRetriesWithoutOwnApp(t *testing.T) {
 	cut := errFakeCutOff
 
-	fake := &fakeBCO{own: false, results: []error{cut, cut, cut, cut}, busy: 0, tries: 0, waits: nil}
+	fake := &fakeBCO{guarded: false, own: false, results: []error{cut, cut, cut, cut}, busy: 0, tries: 0, waits: nil}
 	if !fake.run() || fake.tries != 5 {
 		t.Fatalf("flashed after %d tries, want the fifth", fake.tries)
 	}
@@ -328,17 +332,17 @@ func TestKeepBCOInstalledRetriesWithoutOwnApp(t *testing.T) {
 //nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestKeepBCOInstalledLeavesOwnAppAlone(t *testing.T) {
 	// A failed flash that left our own app running is not retried: the LAN runs through it.
-	fake := &fakeBCO{own: true, results: []error{errFakeTFTP}, busy: 0, tries: 0, waits: nil}
+	fake := &fakeBCO{guarded: false, own: true, results: []error{errFakeTFTP}, busy: 0, tries: 0, waits: nil}
 	if fake.run() || fake.tries != 1 || len(fake.waits) != 0 {
 		t.Fatalf("tries=%d waits=%v", fake.tries, fake.waits)
 	}
 	// Busy with our app on the BCO: next boot.
-	fake = &fakeBCO{own: true, results: nil, busy: 1, tries: 0, waits: nil}
+	fake = &fakeBCO{guarded: false, own: true, results: nil, busy: 1, tries: 0, waits: nil}
 	if fake.run() || fake.tries != 0 {
 		t.Fatalf("busy lock: tries=%d", fake.tries)
 	}
 	// Busy without it: waited out, then installed.
-	fake = &fakeBCO{own: false, results: nil, busy: 2, tries: 0, waits: nil}
+	fake = &fakeBCO{guarded: false, own: false, results: nil, busy: 2, tries: 0, waits: nil}
 	if !fake.run() || fake.tries != 1 || len(fake.waits) != 2 {
 		t.Fatalf("busy without own app: tries=%d waits=%v", fake.tries, fake.waits)
 	}
@@ -346,12 +350,37 @@ func TestKeepBCOInstalledLeavesOwnAppAlone(t *testing.T) {
 
 //nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestKeepBCOInstalledStopsWithTheDaemon(t *testing.T) {
-	fake := &fakeBCO{own: false, results: []error{errFakeCutOff}, busy: 0, tries: 0, waits: nil}
+	fake := &fakeBCO{guarded: false, own: false, results: []error{errFakeCutOff}, busy: 0, tries: 0, waits: nil}
 
 	stopped := func(context.Context, time.Duration) bool { return false }
 	ownApp := func() bool { return fake.own }
 
-	if keepBCOInstalled(context.Background(), fake.lock, fake.attempt, ownApp, stopped, quietLog()) || fake.tries != 1 {
+	never := func() bool { return false }
+	if keepBCOInstalled(context.Background(), fake.lock, fake.attempt, ownApp, never, stopped, quietLog()) ||
+		fake.tries != 1 {
 		t.Fatalf("tries=%d after the daemon stopped", fake.tries)
+	}
+}
+
+// RC row 758: on a trial boot, an image that was written but whose app does not come up is
+// not written again; the trial guard decides about the slot. Without the guard it is.
+//
+//nolint:paralleltest // changes package-wide state other tests read: confirmPending
+func TestKeepBCOInstalledLeavesWrittenImageToTheGuard(t *testing.T) {
+	notUp := fmt.Errorf("%w: hung", bco.ErrAppNotUp)
+
+	fake := &fakeBCO{guarded: true, own: false, results: []error{notUp, notUp, notUp}, busy: 0, tries: 0, waits: nil}
+	if fake.run() || fake.tries != 1 || len(fake.waits) != 0 {
+		t.Fatalf("guarded: tries=%d waits=%v, want one try", fake.tries, fake.waits)
+	}
+
+	fake = &fakeBCO{guarded: false, own: false, results: []error{notUp, notUp}, busy: 0, tries: 0, waits: nil}
+	if !fake.run() || fake.tries != 3 {
+		t.Fatalf("unguarded: tries=%d, want the third", fake.tries)
+	}
+	// A failed flash is still retried on a guarded boot.
+	fake = &fakeBCO{guarded: true, own: false, results: []error{errFakeTFTP}, busy: 0, tries: 0, waits: nil}
+	if !fake.run() || fake.tries != 2 {
+		t.Fatalf("failed flash, guarded: tries=%d, want the second", fake.tries)
 	}
 }
