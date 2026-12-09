@@ -4,6 +4,7 @@
 [Why does it exist?](#why-does-it-exist) ·
 [Is it really built from scratch?](#is-it-really-built-from-scratch) ·
 [How is it different from other SoundTouch projects?](#how-is-it-different-from-other-soundtouch-projects) ·
+[Why a whole new system?](#why-a-whole-new-system) ·
 [Is it affiliated with Bose?](#is-it-affiliated-with-bose) ·
 [Is it open source?](#is-it-open-source) ·
 [What does it cost?](#what-does-it-cost) ·
@@ -29,6 +30,7 @@
 [Google Cast and Sonos](#why-no-google-cast-google-home-or-sonos) ·
 [Alexa](#alexa) ·
 [MQTT](#mqtt) ·
+[Home Assistant](#i-used-home-assistants-soundtouch-integration) ·
 [Multiroom](#multiroom) ·
 [Remote](#does-my-remote-work) ·
 [Buttons](#what-do-the-buttons-do) ·
@@ -89,9 +91,26 @@ keep Bose's software on the speaker, which is a sensible choice if you want to c
 as possible.
 
 SoundTap replaces the **whole operating system** instead. That is more work, but it lets
-SoundTap add things the speaker never had (AirPlay 2, Snapcast multiroom, UPnP/DLNA, MQTT, a
-new web page), fix problems in the system itself, and keep receiving updates without Bose
+SoundTap add things the speaker never had (Snapcast multiroom, UPnP/DLNA, MQTT, a new web
+page, AirPlay 2 on the SoundTouch 20), fix problems in the system itself, and keep receiving updates without Bose
 code.
+
+### Why a whole new system?
+
+Bose's software stopped changing when Bose stopped. A program added on top of it can change
+what the speaker does, but not the system underneath. What replacing it changes:
+
+| | Bose's software | SoundTap |
+| --- | --- | --- |
+| Kernel | Linux 3.14 on the ST10 and ST20, no further updates | mainline Linux 6.12 LTS |
+| TLS and certificates | as Bose last shipped them | OpenSSL and CA certificates from Buildroot; every release is checked for known CVEs |
+| Updates | none | signed, into a second slot, kept only once they work ([ADR 0048](../decisions/0048-signed-updates.md)) |
+| Radio formats | as Bose last shipped them | ffmpeg 9: MP3, AAC, HLS, Ogg Vorbis, Opus and FLAC streams |
+| AirPlay 2 | ST10, ST300 and Wireless Link | every supported model, through shairport-sync |
+| Multiroom | SoundTouch speakers only | Snapcast, with any Snapcast player |
+
+If you want to change as little as possible on the speaker, a project that adds to Bose's
+software is the simpler choice; see [How is it different](#how-is-it-different-from-other-soundtouch-projects).
 
 ### Is it affiliated with Bose?
 
@@ -300,7 +319,8 @@ still causes a short delay before a change is heard, especially in multiroom.
 ### Does AirPlay work? And Apple Home?
 
 **AirPlay 2** is built in on every supported model, for iPhone, iPad and Mac, and you can add
-the speaker to the **Home** app as an AirPlay speaker. It is not a HomeKit accessory. While
+the speaker to the **Home** app as an AirPlay speaker. The ST10, ST300 and Wireless Link already
+had AirPlay 2 with Bose's software; SoundTap keeps it and adds it to the SoundTouch 20. It is not a HomeKit accessory. While
 the speaker plays its own sources (radio, Spotify, Bluetooth, DLNA, AUX), the Home tile shows
 what plays and its play/pause and skip buttons work, with skip stepping through the radio
 presets ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)). During AirPlay
@@ -355,6 +375,13 @@ through the speaker's notify API. MQTT has been tested on hardware on the SoundT
 
 The retained discovery configs go under the *discovery prefix* (default
 `homeassistant`, the prefix compatible hubs listen on; change it if your hub uses another).
+
+### I used Home Assistant's SoundTouch integration
+
+That integration talks to Bose's API on port 8090, which SoundTap does not have. Add the speaker
+with Home Assistant's **DLNA Digital Media Renderer** integration for a media player, and turn on
+[MQTT](#mqtt) for power, volume, presets and what is playing. A SoundTap integration for Home
+Assistant is planned; it will be optional.
 
 ### Multiroom?
 

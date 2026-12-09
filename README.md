@@ -53,10 +53,14 @@ proven: the [compatibility page](docs/owners/compatibility.md) says what has run
 |  | Bose app today | Cloud replacements | **SoundTap** |
 | --- | :---: | :---: | :---: |
 | Presets and radio | — | ✓ | ✓ |
-| AirPlay 2 and Apple Home | — | — | ✓ |
+| AirPlay 2 and Apple Home | ST10, ST300 and Wireless Link | ST10, ST300 and Wireless Link | **every model, the ST20 too** |
 | Multiroom with other players | — | — | ✓ |
 | Needs an extra device running | no | usually | **no** |
 | New updates | — | for the server | **for the speaker** |
+| Open source down to the bootloader | — | — | ✓ |
+
+Why replace the whole system instead of adding to Bose's? See
+[the FAQ](docs/owners/faq.md#why-a-whole-new-system).
 
 <p align="center">
   <picture>

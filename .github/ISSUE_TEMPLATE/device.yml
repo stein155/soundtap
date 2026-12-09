@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 name: 🔬 Support for another model
-description: Help bring SoundTap to a SoundTouch we do not support yet (SoundTouch 30, 300, Portable, SA-5, …).
+description: Help bring SoundTap to a SoundTouch we do not support yet (SoundTouch 30, Portable, SA-5, …).
 labels: [enhancement]
 body:
   - type: markdown
