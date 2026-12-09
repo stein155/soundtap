@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/multiroom"
 )
 
 // snapcastBuffer is snapserver.conf's [stream] buffer: a chunk the server reads at t is
@@ -415,30 +416,12 @@ func (st *chainState) publish(window chainSample, out chainOut) {
 // of TuneIn (2026-12-06). Over 8 windows (40 s) the noise is a third of that.
 const chainSmoothing = 8
 
-// A change of the chain is real, not noise, when one window is chainJump off the mean,
-// or two windows in a row are chainDrift off the mean from before the first of them, on
-// the same side (the first one's update must not move the mark the second is held to).
-// The filter then starts again from them instead of walking there over 40 s.
-//
-// What that holds to (TestChainMeterKeepsLeaderAndFollowerClose, 1000 runs of noise per
-// change). With window noise uniform in ±6 ms (3.7 ms sd) on each speaker: leader and
-// follower are more than the sync test's 20 ms apart (docs/hardware/hardware-test.md) for
-// at most one window after a change of 20 ms or more in either speaker's part, the
-// follower's chain or the leader's residual. Smaller changes on both at once, or a slow
-// ramp, can hide in the noise from both tests, and the mean walks there instead: up to 8
-// windows (40 s) more than 20 ms apart. The latency changes at most 10 times in 10 minutes.
-// Without noise two changes of 10 ms or more are taken in the second window.
-//
-// With gaussian noise of 6 ms sd, as measured on an ST10 following an ST20, the noise
-// itself now and then makes a window 20 ms off: the latency changes 4 to 5 times in 10
-// minutes on average with no real change, up to about 20, and the two can be more than
-// 20 ms apart for up to 7 windows (35 s). Before this filter it was 51 times in 10
-// minutes. A filter that caught small changes sooner took even more of the noise for a
-// change, each a hard resync.
-const (
-	chainJump  = 20 * time.Millisecond
-	chainDrift = 10 * time.Millisecond
-)
+// Two consecutive windows at least chainDrift off the earlier mean on the same side
+// confirm a change. The 150-minute ST20/ST10 soak saw 161 latency changes, 22 of
+// the 37 changes of at least 20 ms undone within 15 s: isolated jumps caused resyncs.
+// With simulated heavy-tailed noise, confirmation reduces changes per 120 windows
+// from 11.2 to 4.3 on average, and the maximum from 29 to 13 across 1000 seeds.
+const chainDrift = 10 * time.Millisecond
 
 // chainFilter smooths the windows of a speaker that plays steadily: a follower once it is
 // heard, and a leader. A held follower uses its raw windows, which the hold compares.
@@ -470,7 +453,7 @@ func (f *chainFilter) take(window chainSample) chainSample {
 
 // next takes a window and returns the smoothed chain.
 func (f *chainFilter) next(window chainSample) chainSample {
-	jumped, drifted := f.jumped(window), f.drifted(window)
+	drifted := f.drifted(window)
 	before := f.mean
 
 	if !f.ok {
@@ -478,15 +461,18 @@ func (f *chainFilter) next(window chainSample) chainSample {
 	}
 
 	switch {
-	case !f.ok || jumped:
+	case !f.ok:
 		f.mean = window
 	case drifted:
 		f.mean = meanSample([]chainSample{f.last, window})
 	default:
-		toward := func(m, x time.Duration) time.Duration { return m + (x-m)/chainSmoothing }
-		f.mean = chainSample{
-			sink: toward(f.mean.sink, window.sink), upstream: toward(f.mean.upstream, window.upstream),
-			backlog: toward(f.mean.backlog, window.backlog),
+		// Keep extreme windows for confirmation without moving the mean by a whole step.
+		if !f.extreme(window) {
+			toward := func(m, x time.Duration) time.Duration { return m + (x-m)/chainSmoothing }
+			f.mean = chainSample{
+				sink: toward(f.mean.sink, window.sink), upstream: toward(f.mean.upstream, window.upstream),
+				backlog: toward(f.mean.backlog, window.backlog),
+			}
 		}
 	}
 
@@ -495,11 +481,12 @@ func (f *chainFilter) next(window chainSample) chainSample {
 	return f.mean
 }
 
-// jumped reports whether window is chainJump or more off the mean in either part.
-func (f *chainFilter) jumped(window chainSample) bool {
+// extreme reports whether one smoothed window could move either part by a full
+// latency step. Wait for confirmation before allowing such a window into the mean.
+func (f *chainFilter) extreme(window chainSample) bool {
 	now, mean := chainParts(window), chainParts(f.mean)
 	for i := range now {
-		if (now[i] - mean[i]).Abs() >= chainJump {
+		if (now[i] - mean[i]).Abs() >= chainSmoothing*time.Duration(multiroom.LatencyStep)*time.Millisecond {
 			return true
 		}
 	}

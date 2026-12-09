@@ -198,7 +198,7 @@ func TestLeaderTrimIsWhatTheBlocksMiss(t *testing.T) {
 
 // The filter keeps a window's noise out of what the leader sets: alternating windows 15 ms
 // apart, as an ST10 follower measured, move the smoothed latency by less than a
-// multiroom.LatencyStep, while a real jump is taken at once.
+// multiroom.LatencyStep, while a real jump is confirmed by a second window.
 func TestChainFilterSmoothsNoiseAndTakesJumps(t *testing.T) {
 	t.Parallel()
 
@@ -223,8 +223,12 @@ func TestChainFilterSmoothsNoiseAndTakesJumps(t *testing.T) {
 	jumped := base
 	jumped.upstream += 60 * milli
 
+	if got := filter.take(jumped); got == jumped {
+		t.Fatalf("one noisy window was taken as a jump: %+v", got)
+	}
+
 	if got := filter.take(jumped); got != jumped {
-		t.Fatalf("a 60 ms jump was smoothed to %+v", got)
+		t.Fatalf("a sustained 60 ms jump was smoothed to %+v", got)
 	}
 
 	held := base
@@ -285,6 +289,52 @@ func (p *meterPair) window(leaderWindow, followerWindow, leaderTrue, followerTru
 	return needed - time.Duration(p.applied)*time.Millisecond
 }
 
+// A single extreme window must not move the configured follower latency.
+func TestChainMeterRejectsSingleExtremeWindow(t *testing.T) {
+	t.Parallel()
+
+	milli := time.Millisecond
+	leader := chainSample{sink: 310 * milli, upstream: 0, backlog: 15 * milli}
+	follower := chainSample{sink: 300 * milli, upstream: 60 * milli, backlog: 0}
+
+	for _, magnitude := range []time.Duration{-160 * milli, -80 * milli, 80 * milli, 160 * milli} {
+		for _, onLeader := range []bool{false, true} {
+			pair := newMeterPair(leader)
+			pair.window(leader, follower, leader, follower)
+			changes := pair.changes
+
+			seenLeader, seenFollower := leader, follower
+
+			if onLeader {
+				seenLeader.backlog += magnitude
+			} else {
+				seenFollower.upstream += magnitude
+			}
+
+			pair.window(seenLeader, seenFollower, leader, follower)
+			pair.window(leader, follower, leader, follower)
+
+			if pair.changes != changes {
+				t.Errorf("outlier %v on leader=%t caused %d latency changes", magnitude, onLeader, pair.changes-changes)
+			}
+
+			var filter chainFilter
+
+			base, changed := follower, seenFollower
+			if onLeader {
+				base, changed = leader, seenLeader
+			}
+
+			filter.take(base)
+			filter.take(changed)
+
+			if got := filter.take(changed); got != changed {
+				t.Errorf("sustained change %v on leader=%t was smoothed to %+v", magnitude, onLeader, got)
+			}
+		}
+	}
+}
+
 // chainStep is a change of the chain TestChainMeterKeepsLeaderAndFollowerClose runs.
 type chainStep struct {
 	name              string
@@ -302,6 +352,7 @@ type chainNoise int
 const (
 	noiseUniform6 chainNoise = iota // uniform in ±6 ms: 3.7 ms sd
 	noiseNone
+	noiseHeavy  // gaussian with occasional large outliers
 	noiseGauss6 // gaussian, 6 ms sd: what a window wandered by on an ST10 following an ST20
 )
 
@@ -309,17 +360,10 @@ const (
 // tries per change.
 const chainSeeds = 1000
 
-// The bounds chainJump and chainDrift document, over chainSeeds runs of noise per change.
-// With window noise uniform in ±6 ms (3.7 ms sd) on each speaker, leader and follower are
-// more than the sync test's 20 ms apart (docs/hardware/hardware-test.md) for at most the
-// window that saw a change of 20 ms or more in either speaker's part and one more, and for
-// at most 8 windows (40 s) when smaller changes come on both at once or as a slow ramp; the
-// latency changes at most 10 times in 120 windows (10 min), which a ramp of 80 ms in all
-// needs 8 of. With gaussian noise of 6 ms sd, as measured on an ST10 following an ST20,
-// the noise alone moves the latency 5.6 times in 120 windows on average (one of them the
-// first setting) and up to 21 times, and a run with no change at all can keep the two
-// more than 20 ms apart for up to 6 windows (30 s): its rare windows of 20 ms off are
-// taken as a jump. That is still far from the 51 in 10 minutes before the filter.
+// Across 1000 seeds, heavy-tailed noise alone changed latency 11.2 times per 120
+// windows on average (maximum 29) with one-window jumps, versus 4.3 (maximum 13)
+// with confirmation. Uniform noise keeps changes of 20 ms or more within one window;
+// smaller changes and ramps can take up to 8 windows to get within 20 ms.
 func TestChainMeterKeepsLeaderAndFollowerClose(t *testing.T) {
 	t.Parallel()
 
@@ -336,10 +380,13 @@ func TestChainMeterKeepsLeaderAndFollowerClose(t *testing.T) {
 		{"opposite 18 ms", 18 * milli, -18 * milli, false, noiseUniform6, 8, 10, 0},
 		{"both ramp 40 ms", 40 * milli, 40 * milli, true, noiseUniform6, 8, 10, 0},
 		{"no change", 0, 0, false, noiseUniform6, 0, 10, 0},
-		{"no change, 6 ms sd", 0, 0, false, noiseGauss6, 6, 21, 6},
-		{"follower +38 ms, 6 ms sd", 38 * milli, 0, false, noiseGauss6, 6, 23, 0},
-		{"both +15 ms, 6 ms sd", 15 * milli, 15 * milli, false, noiseGauss6, 7, 19, 0},
-		{"both ramp 40 ms, 6 ms sd", 40 * milli, 40 * milli, true, noiseGauss6, 6, 20, 0},
+		{"no change, heavy tails", 0, 0, false, noiseHeavy, 10, 15, 5},
+		// With 6 ms sd noise, the worst time over 20 ms apart rose from 6 or 7
+		// to 9 windows (45 s), an accepted cost of rejecting isolated jumps.
+		{"no change, 6 ms sd", 0, 0, false, noiseGauss6, 9, 21, 6},
+		{"follower +38 ms, 6 ms sd", 38 * milli, 0, false, noiseGauss6, 9, 23, 0},
+		{"both +15 ms, 6 ms sd", 15 * milli, 15 * milli, false, noiseGauss6, 9, 19, 0},
+		{"both ramp 40 ms, 6 ms sd", 40 * milli, 40 * milli, true, noiseGauss6, 9, 20, 0},
 	}
 
 	for _, step := range steps {
@@ -380,6 +427,15 @@ func runChainPair(seed uint64, step chainStep) (int, int) {
 	jitter := func() time.Duration {
 		if step.noise == noiseNone {
 			return 0
+		}
+
+		if step.noise == noiseHeavy {
+			scale := 5.0
+			if noise.IntN(20) == 0 {
+				scale = 25
+			}
+
+			return time.Duration(noise.NormFloat64() * scale * float64(milli))
 		}
 
 		if step.noise == noiseGauss6 {
