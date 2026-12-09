@@ -17,10 +17,11 @@ COPY = "cp /opt/soundtap/soundtapd /run/audio-bin/app/soundtapd.new"
 
 
 def run_loop(daemon_body: str, uptime_step: int, *, cp_fails_once: bool = False,
-             fails: str | None = None) -> tuple[list[str], str, list[str]]:
+             fails: str | None = None, unwritable: bool = False) -> tuple[list[str], str, list[str]]:
     """Run soundtapd_loop with an override installed; return (calls, log, override files left).
 
-    fails is the override's .fails count from earlier boots, if any.
+    fails is the override's .fails count from earlier boots, if any; unwritable makes every
+    write of the count fail, as on a full or read-only /mnt/nv.
     """
     with tempfile.TemporaryDirectory() as d:
         init = InitScript(d)
@@ -30,6 +31,8 @@ def run_loop(daemon_body: str, uptime_step: int, *, cp_fails_once: bool = False,
             override.with_name(override.name + ext).touch()
         if fails is not None:
             override.with_name(override.name + ".fails").write_text(fails)
+        if unwritable:
+            override.with_name(override.name + ".fails.tmp").mkdir()  # no write gets through, root or not
         init.stub("sleep")
         # The probe misses only while the daemon is up and the built-in binary is not in yet.
         # The stubbed sleep makes the watchdog instant: without this it could kill a daemon
@@ -247,6 +250,26 @@ class SoundtapdRollback(unittest.TestCase):
     def test_ten_minutes_of_answers_clear_the_count(self) -> None:
         """An override that answers for 10 minutes starts again from no failures."""
         self.assertEqual(run_healthy("2\n"), ["soundtapd.override.base", "soundtapd.override.gz"])
+
+    def test_unwritable_count_still_drops_a_crash_loop(self) -> None:
+        """With .fails unwritable (a full or read-only /mnt/nv) the count in memory still drops the override."""
+        calls, log, left = run_loop("exit 1", 10, unwritable=True)
+        self.assertIn("soundtapd override failure 1 not kept on /mnt/nv", log)
+        self.assertIn("soundtapd override dropped: it failed 3 times in a row", log)
+        self.assertEqual(calls.count(RESTORE), 1)
+        self.assertEqual(calls.count("soundtapd -home /mnt/nv/soundtap"), 4)
+        self.assertEqual(left, ["soundtapd.override.fails.tmp"])
+
+    def test_restart_into_a_new_app_is_not_a_failure(self) -> None:
+        """An upload or delete swaps the binary and restarts soundtapd within seconds: not a quick exit."""
+        swap = ('/bin/cp "$0" "$0.new" && /bin/mv "$0.new" "$0"\n'
+                'n=$(($(cat "$0.runs" 2>/dev/null || echo 0) + 1)); echo $n >"$0.runs"\n'
+                '[ $n -lt 5 ] || kill $PPID\nexit 0')
+        calls, log, left = run_loop(swap, 10)
+        self.assertEqual(log.count("restarted into a new app, not counted as a failure"), 4)
+        self.assertNotIn("override dropped", log)
+        self.assertEqual(calls.count(RESTORE), 0)
+        self.assertEqual(left, ["soundtapd.override.base", "soundtapd.override.gz", "soundtapd.override.trial"])
 
 
 if __name__ == "__main__":

@@ -263,7 +263,7 @@ fi
 # every model runs the same boot chain.
 unconfirmed_boot_guard() {
 if [ "${NANDROOT}" = 1 ]; then
-	scratch2=$(devmem 0x44e3e068 2>/dev/null || echo 0)  # devmem absent outside dev builds: 0
+	scratch2=$(devmem 0x44e3e068 2>/dev/null || echo 0)  # /dev/mem refused or no such register: 0
 	case "${scratch2}" in
 	0x????01B0|0x????01b0)
 		count=$(( (scratch2 >> 24 & 0xff) | (scratch2 >> 8 & 0xff00) ))
@@ -635,6 +635,9 @@ soundtapd_loop() {
 	delay=2
 	while true; do
 		t0=$(cut -d. -f1 /proc/uptime)
+		# An upload or DELETE /api/soundtapd renames a new file over this one and restarts
+		# soundtapd: a new inode at the exit is that restart, not a quick exit.
+		bin_id=$(ls -i "${SOUNDTAPD_BIN}") || bin_id=""
 		rm -f "${WATCHDOG_DISARM}" "${LPM_ALIVE}"
 		# shellcheck disable=SC2086 # SOUNDTAPD_EXEC is a command and its word, or nothing
 		# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
@@ -685,14 +688,18 @@ soundtapd_loop() {
 		log "soundtapd exited (${rc}), restarting in ${delay}s"
 		[ ! -e "${ROOT_RUN_DIR}/soundtapd.healthy" ] || fails=0
 		override_failed=0
-		if [ -e "${ROOT_RUN_DIR}/soundtapd.hung" ] || [ "${ran}" -lt 120 ]; then
+		if [ ! -e "${ROOT_RUN_DIR}/soundtapd.hung" ] && [ -n "${bin_id}" ] \
+			&& [ "$(ls -i "${SOUNDTAPD_BIN}" || true)" != "${bin_id}" ]; then
+			log "soundtapd: restarted into a new app, not counted as a failure"
+		elif [ -e "${ROOT_RUN_DIR}/soundtapd.hung" ] || [ "${ran}" -lt 120 ]; then
 			fails=$((fails + 1))
 			[ ! -f "${SOUNDTAPD_OVERRIDE}.base" ] || override_failed=$(count_override_failure)
 		fi
 		rm -f "${ROOT_RUN_DIR}/soundtapd.healthy" "${ROOT_RUN_DIR}/soundtapd.hung"
 		# The built-in copy goes in first: dropping the override first would take .base, and
-		# with it every retry, should this copy fail.
-		if [ "${override_failed}" -ge 3 ] && [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
+		# with it every retry, should this copy fail. The count in memory drops it too: on a
+		# full or read-only /mnt/nv .fails never grows.
+		if { [ "${fails}" -ge 3 ] || [ "${override_failed}" -ge 3 ]; } && [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
 			if soundtapd_base; then
 				drop_soundtapd_override "it failed 3 times in a row"
 				fails=0

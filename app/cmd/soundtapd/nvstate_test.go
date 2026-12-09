@@ -91,6 +91,8 @@ func nvFileReasons() map[string]string {
 			"its fallbacks are tested in app/internal/web/firmware",
 		"soundtap/soundtapd.override.trial": "an uploaded executable; " +
 			"its fallbacks are tested in app/internal/web/firmware",
+		"soundtap/soundtapd.override.fails": "the init script's failure count of an uploaded executable; " +
+			"tested in os/tests/boot/test_soundtapd_rollback.py",
 		"soundtap-clock": "machine state the init script reads; lost, the clock waits for NTP",
 		"model": "machine state nothing of ours writes; " +
 			"os/tests/boot/test_detect_model.py reads one",
