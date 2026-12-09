@@ -89,13 +89,16 @@ func SuffixedKernelModels(pkg *stu.Package) []string {
 	return models
 }
 
-// StockModels names the models Bose's package is for, as the install probe reports them. A
-// ubi.img stamped for boards (stu.BoardsStamped) is for the models of the boards it names, as
-// boardStamp refuses it: the ST10's rhino.sm2 reads ST10 and the generic sm2 package WLA,
-// although both match the shared eight-module chain under both ceilings. The chain and size
-// answer (pkg.Targets) stays for an unstamped ubi.img, for a stamp naming only preview boards or
-// boards the model table does not know, and on a preview board with a Bose package of its own
-// (stu.BoardRootfs), which BoardRefusal decides by that package's size before the stamp.
+// StockModels names the models Bose's package is for, as the install probe reports them, out of
+// those whose chain it matches (pkg.Targets). A ubi.img stamped for boards (stu.BoardsStamped) is
+// for the models of the tested boards it names, as boardStamp holds it: the ST10's rhino.sm2
+// reads ST10 and the generic sm2 package WLA, although both match the shared eight-module chain
+// under both ceilings. A stamp naming only preview boards (lisa.sm2, burns.sm2) is for their
+// models, and one naming only boards the model table does not know is for none. An unstamped
+// ubi.img keeps the chain's answer, and so does a preview board with a Bose package of its own
+// (stu.BoardRootfs), which BoardRefusal decides by that package's size before the stamp. Last,
+// this speaker's own model is listed exactly when BoardRefusal takes the package on board, so the
+// field never says a package is for this speaker while the install refuses it, or the reverse.
 func StockModels(pkg *stu.Package, board string) []string {
 	targets := make([]string, 0, len(pkg.Targets))
 	for _, target := range pkg.Targets {
@@ -103,24 +106,54 @@ func StockModels(pkg *stu.Package, board string) []string {
 	}
 
 	ubi, found := pkg.Module(modUBI)
-	if !found || !ubi.Boards.Stamped() || stu.BoardRootfs(board) != 0 {
+	if !found {
 		return targets
 	}
 
-	var models []string
+	models := targets
 
-	for _, name := range ubi.Boards.Names() {
-		variant, _ := modeltable.VariantNamed(name)
-		if model := strings.ToUpper(variant.Model); !variant.Preview && !slices.Contains(models, model) {
-			models = append(models, model)
+	if ubi.Boards.Stamped() && stu.BoardRootfs(board) == 0 {
+		models = stampedModels(ubi.Boards, targets)
+	}
+
+	live := ModelForVariant(board)
+	if own := strings.ToUpper(live); live != "" && slices.Contains(targets, own) {
+		taken, listed := BoardRefusal(live, board, ubi) == nil, slices.Contains(models, own)
+		if taken && !listed {
+			models = append(slices.Clone(models), own)
+		}
+
+		if !taken && listed {
+			models = slices.DeleteFunc(slices.Clone(models), func(m string) bool { return m == own })
 		}
 	}
 
-	if len(models) == 0 {
-		return targets
+	return models
+}
+
+// stampedModels is the models of the tested boards in boards, else of its preview boards, out
+// of targets: none for a stamp naming only boards the model table does not know.
+func stampedModels(boards stu.BoardSet, targets []string) []string {
+	tested, preview := []string{}, []string{}
+
+	for _, name := range boards.Names() {
+		variant, _ := modeltable.VariantNamed(name)
+		model, list := strings.ToUpper(variant.Model), &tested
+
+		if variant.Preview {
+			list = &preview
+		}
+
+		if slices.Contains(targets, model) && !slices.Contains(*list, model) {
+			*list = append(*list, model)
+		}
 	}
 
-	return models
+	if len(tested) == 0 {
+		return preview
+	}
+
+	return tested
 }
 
 // BootloaderModules names the SPL and U-Boot modules in whichever chain this
