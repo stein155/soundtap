@@ -436,25 +436,40 @@ lint-python:
 # and four style notes in the codec loader, whose sources os/package/soundtap-aic3256-loader
 # pins by hash.
 #
-# One run on one core, twelve to eighteen minutes on a CI runner: most of it is the WiLD and
-# Wi-Fi tests, which include the sources they test and are checked once per configuration.
-# With -j this cppcheck loses suppressions: it ignores an inline unusedFunction one, and
-# reports one as unmatched when its finding shows only where a test includes the file. So
-# the run is not quiet instead: each file and configuration it starts is the progress.
+# Two runs side by side, five to ten minutes on a CI runner where one run on one core took
+# fourteen to twenty-three: most of the work is the WiLD and Wi-Fi tests, which include the
+# sources they test and are checked once per configuration. The first run has every check but
+# unusedFunction, on every core (-j; the build dir keeps the whole-program checks), and finds
+# what the one-core run found. With -j this cppcheck breaks unusedFunction: it ignores inline
+# suppressions and names the wrong file for a function a test includes. So the second run is
+# that check alone on one core, its value flow cut short (the check reads names, not values;
+# under a minute), and it fails only on an unused function or a stale unusedFunction
+# suppression: its other checks are off, so their suppressions match nothing there.
+# The one thing -j cannot do: match tune.c's inline suppressions, whose findings show only
+# where tune_test.c includes it, so those three alone are exempt from the unmatched check.
+CPPCHECK_ARGS := --inconclusive --inline-suppr -I bco/app/src -I bco/wild/fw/src \
+	--suppress=assertWithSideEffect --suppress=subtractPointers \
+	--suppress=missingIncludeSystem --suppress=checkersReport \
+	--suppress=variableScope:os/bootloader/uboot/tweetnacl.c \
+	--suppress=variableScope:os/bootloader/uboot/soundtap-sig.c \
+	--suppress=unusedFunction:os/bootloader/uboot/soundtap-sig.c \
+	--suppress=constVariablePointer:os/drivers/aic3256-bitbang.c:22 \
+	--suppress=constParameterPointer:os/drivers/aic3256-bitbang.c:98 \
+	--suppress=variableScope:os/drivers/aic3256-loader.c:40 \
+	--suppress=variableScope:os/drivers/aic3256-loader.c:61
 lint-c:
 	@git -C "$(ROOT)" ls-files -z '*.c' ':(exclude)app/vendor/**' | xargs -0 docker run --rm -v "$(ROOT):/w" -w /w $(ALPINE_IMAGE) \
-		sh -c 'apk add -q --no-progress cppcheck=$(CPPCHECK_VERSION) >/dev/null && \
-		cppcheck --enable=all --inconclusive --check-level=exhaustive --inline-suppr --error-exitcode=1 \
-		-I bco/app/src -I bco/wild/fw/src \
-		--suppress=assertWithSideEffect --suppress=subtractPointers \
-		--suppress=missingIncludeSystem --suppress=checkersReport \
-		--suppress=variableScope:os/bootloader/uboot/tweetnacl.c \
-		--suppress=variableScope:os/bootloader/uboot/soundtap-sig.c \
-		--suppress=unusedFunction:os/bootloader/uboot/soundtap-sig.c \
-		--suppress=constVariablePointer:os/drivers/aic3256-bitbang.c:22 \
-		--suppress=constParameterPointer:os/drivers/aic3256-bitbang.c:98 \
-		--suppress=variableScope:os/drivers/aic3256-loader.c:40 \
-		--suppress=variableScope:os/drivers/aic3256-loader.c:61 "$$@"' cppcheck
+		sh -c 'apk add -q --no-progress cppcheck=$(CPPCHECK_VERSION) >/dev/null || exit; mkdir /tmp/build; \
+		cppcheck -q $(CPPCHECK_ARGS) --enable=unusedFunction,information,missingInclude --check-level=normal \
+			--valueflow-max-iterations=1 --performance-valueflow-max-if-count=1 \
+			--suppress=checkLevelNormal --suppress=normalCheckLevelMaxBranches \
+			--template="{file}:{line}: {severity}: {message} [{id}]" "$$@" >/tmp/unused 2>&1 & \
+		cppcheck $(CPPCHECK_ARGS) --enable=all --disable=unusedFunction --check-level=exhaustive --error-exitcode=1 \
+			-j "$$(nproc)" --cppcheck-build-dir=/tmp/build \
+			--suppress=unmatchedSuppression:bco/wild/fw/src/tune.c "$$@"; all=$$?; \
+		wait $$! || { cat /tmp/unused; exit 1; }; \
+		sed "/ unusedFunction \[unmatchedSuppression\]$$/b; /\[unmatchedSuppression\]$$/d" /tmp/unused >/tmp/left; \
+		cat /tmp/left; [ "$$all" = 0 ] && [ ! -s /tmp/left ]' cppcheck
 
 # actionlint checks the workflows' syntax, expressions and run scripts (SC2086 and SC2016
 # fire on deliberately empty arguments and on sed patterns); zizmor their security: pinned
