@@ -345,11 +345,13 @@ type mixerPump struct {
 // when the sink or the bus fails.
 func runMixerPump(ctx context.Context, pump mixerPump) {
 	dev, log := pump.dev, pump.log
-	// The Mixer loop gets a real-time thread of its own, so the web server and the decoders
-	// cannot starve what feeds the sink. Never unlocked: the thread ends with the pump. Only
-	// this goroutine runs on it: the bus reader and everything else stay on normal threads.
-	// It never takes a lock an HTTP handler holds for long (Mixer.mu guards a few fields),
-	// and logs only on a pump or sink restart. Go's garbage collector can still stop it.
+	// The Mixer loop gets a real-time thread of its own, so other processes (decoders, network
+	// daemons, a login) cannot starve what feeds the sink. It does not outrank soundtapd's own
+	// HTTP work: with GOMAXPROCS=1 the thread still waits for the one P, which a goroutine on a
+	// normal-priority thread may hold. Go's garbage collector can stop it too. Never unlocked:
+	// the thread ends with the pump. Only this goroutine runs on it: the bus reader and
+	// everything else stay on normal threads. It never takes a lock an HTTP handler holds for
+	// long (Mixer.mu guards a few fields), and logs only on a pump or sink restart.
 	runtime.LockOSThread()
 	raiseMixerThread(log)
 
@@ -397,9 +399,10 @@ func runMixerPump(ctx context.Context, pump mixerPump) {
 }
 
 // mixerRTPriority is the SCHED_FIFO priority of the Mixer's thread: the lowest real-time one.
-// Any real-time priority runs before soundtapd's HTTP work, the decoders and the network
-// daemons, which on one core starved the Mixer that feeds aplay (ST20, opening the web app,
-// 2026-12-09). init.d/soundtap allows soundtapd exactly this much.
+// Any real-time priority runs before the processes at normal priority (decoders, network
+// daemons), which on one core can starve the Mixer that feeds aplay. It does not order the
+// Mixer before soundtapd's own goroutines (see runMixerPump). init.d/soundtap allows
+// soundtapd exactly this much.
 const mixerRTPriority = 1
 
 // setFIFO is schedFIFO; a test swaps it to fail.
