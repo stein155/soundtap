@@ -86,6 +86,9 @@ Why replace the whole system instead of adding to Bose's? See
 The [install guide](docs/owners/install.md) has every route in detail and the way back to
 Bose's software.
 
+Own a SoundTouch 30, Portable, SA-5 or another model SoundTap does not support yet? It needs
+testers: see [Testers wanted](https://github.com/stein155/soundtap/discussions/8).
+
 > [!WARNING]
 > SoundTap is **alpha** software. It runs every day on the maintainer's speakers, but its web page has
 > no login yet: anyone on your network can control the speaker. Use it on a network you trust.
