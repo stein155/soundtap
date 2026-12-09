@@ -10,6 +10,13 @@ a prerelease published before a release's hardware approval, `os-vX.Y.Z-alpha.N`
 
 ## [Unreleased]
 
+### Changed
+
+- The installer page at [`/installer/`](https://stein155.github.io/soundtap/installer/) is the
+  step-by-step wizard again, in 25 languages: it asks for your speaker, shows only its steps and
+  the way back to Bose, and leads you to the install command or the upload page. It no longer
+  starts an install itself; the site's install buttons open it.
+
 ### Fixed
 
 - Factory reset: a speaker that was factory reset in SoundTap, went back to Bose's software and gets SoundTap installed again takes over the name, presets and Wi-Fi network Bose's software holds, as on a first install. Before, the reset kept a note that this had been done once, so the speaker came back unnamed, without presets and on its setup network. A factory reset alone still brings nothing of Bose's back while SoundTap stays installed, and without a factory reset SoundTap's own settings still win when it is installed again. It needs the reset and the new install to both be done with this release or later.

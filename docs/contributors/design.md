@@ -526,7 +526,7 @@ flowchart LR
   supported yet, whatever their Bose software version
   ([ADR 0008](../decisions/0008-one-universal-stu.md)).
 - The documentation is also a site, <https://stein155.github.io/soundtap/> (`mkdocs.yml`,
-  `.github/workflows/docs.yml`): a plain page at `/installer/` with the two install commands (`docs/installer/`,
+  `.github/workflows/docs.yml`): the installer wizard at `/installer/`, which leads to the install commands or the upload page and starts no install itself (`docs/installer/`,
   which also serves `install.sh` and `install.ps1`; their URLs are public, so they stay where
   they are), a landing page (`docs/overrides/home.html`, in the web UI's 25 languages from
   `docs/overrides/landing/`), and the README as its Overview with the changelog, runbook and

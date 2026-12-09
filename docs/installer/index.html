@@ -1,25 +1,1102 @@
 <!doctype html>
-<!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 SoundTap contributors -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Install SoundTap</title>
 <link rel="icon" href="../assets/logo.svg">
+<script id="wizard-mode">document.documentElement.classList.add('wizard');</script>
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 2rem 1rem; color: #111; background: #fff; }
-  pre { background: #f0f0f0; padding: .75rem 1rem; overflow-x: auto; border-radius: 6px; }
-  @media (prefers-color-scheme: dark) { body { color: #eee; background: #111; } pre { background: #222; } a { color: #8ab4ff; } }
+  /* Between the site and the web UI. Around the steps the site's frame (docs/stylesheets/site.css,
+     docs/overrides/partials/header.html and footer.html): its colours, its translucent top bar with
+     the app icon, its footer, and on the welcome screen its hero and pills. The steps themselves in
+     the web UI's Stockholm look (app/frontend/src/theme/GlobalStyle.ts, the Button atom,
+     SheetGroup's section bar, the SetupPage): grey section bars, white lists, black filled controls,
+     radius 7/4, small capitals on buttons, Montserrat. No external CSS or JS: the page and its
+     strings (i18n/<language>.json) are all served from this directory.
+     With JavaScript the page is a wizard, one screen at a time (html.wizard); without it every
+     screen shows, one under the other. */
+  @font-face {
+    font-family: 'Montserrat Variable'; font-style: normal; font-display: swap;
+    font-weight: 100 900; src: url(../assets/fonts/montserrat-latin-wght.woff2) format('woff2');
+  }
+  /* The site's colours (site.css --st-*): page, card, band, soft, ink, sub, line. */
+  :root {
+    color-scheme: light;
+    --bg: #f9f9f9; --surface: #fff; --surface-2: #f0f0f0; --surface-3: #e5e5e5;
+    --section-bar: #ebebeb; --border: rgba(22, 24, 27, .08); --border-strong: rgba(22, 24, 27, .14);
+    --ink: #111; --ink-2: #333; --ink-3: #5e5e5e; --accent: #111; --on-accent: #fff;
+    --site-bar: rgba(255, 255, 255, .86);
+    --ok: #1d7a3e; --danger: #b90000; --warn-bg: #fff4e5; --warn-line: #e8b56a; --warn-ink: #4a3208;
+    --radius: 7px; --radius-sm: 4px; --ease: cubic-bezier(0, .4, .4, 1);
+    --tracking-title: -.018em; --site-header: 64px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #000; --surface: #111; --surface-2: #1c1c1e; --surface-3: #2c2c2e;
+      --section-bar: #1c1c1e; --border: rgba(255, 255, 255, .1); --border-strong: rgba(255, 255, 255, .18);
+      --ink: #f5f5f7; --ink-2: #d1d1d6; --ink-3: #a1a1a6; --accent: #f5f5f7; --on-accent: #111;
+      --site-bar: rgba(22, 22, 23, .8);
+      --ok: #6cc28b; --danger: #ff6b60; --warn-bg: #2b2215; --warn-line: #7a5a2a; --warn-ink: #f3dcb4;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); scroll-padding-top: calc(var(--site-header) + 76px); }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 'Montserrat Variable', -apple-system, system-ui, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  }
+  [hidden] { display: none !important; }
+  a { color: inherit; text-underline-offset: 2px; }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible,
+  label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  p { margin: 0; }
+  code { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  kbd {
+    font: 600 12px/1 inherit; padding: 2px 6px; border-radius: var(--radius-sm);
+    background: var(--surface-2); border: 1px solid var(--border-strong);
+  }
+  .muted { color: var(--ink-3); font-size: 13px; line-height: 1.45; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+
+  /* The site's top bar (site.css .st-header): the app icon and name back to the site, the
+     language on the right. Translucent and blurred over the page, as on every page of the site. */
+  .site-bar {
+    position: sticky; top: 0; z-index: 3; padding-top: env(safe-area-inset-top);
+    background: var(--site-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .site-bar-row {
+    max-width: 1440px; height: var(--site-header); margin: 0 auto; padding: 0 32px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); text-decoration: none;
+    font-size: 17px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap;
+  }
+  .mark { width: 24px; height: 24px; flex: none; }
+  .lang {
+    display: flex; align-items: center; gap: 4px; padding-left: 10px; border-radius: 999px; color: var(--ink-3);
+    transition: background .2s var(--ease), color .2s var(--ease);
+  }
+  .lang:hover { background: var(--surface-2); color: var(--ink); }
+  .lang svg { width: 18px; height: 18px; flex: none; }
+  .lang select {
+    font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; max-width: 9.5rem; padding: 0 8px 0 4px;
+    border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer;
+  }
+  .lang:has(select:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .lang select:focus-visible { outline: none; }
+  @media (max-width: 59.984em) { .site-bar-row { padding: 0 16px; } }
+
+  /* The column: the web UI's, a little wider than a phone, centred on the site's page. */
+  .app { width: 100%; max-width: 36rem; margin: 0 auto; flex: 1; display: flex; flex-direction: column; }
+
+  /* The step bar under the site's: back, the step, the progress. Not on the welcome screen. */
+  .bar { position: sticky; top: calc(var(--site-header) + env(safe-area-inset-top)); z-index: 2; background: var(--bg); }
+  .app:has(#welcome.on) .bar { display: none; }
+  .bar-row { height: 52px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 4px; padding: 0 6px; }
+  .icon-button {
+    width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius);
+    background: transparent; color: var(--ink); cursor: pointer;
+  }
+  .icon-button:hover { background: var(--surface-2); }
+  .icon-button svg { width: 22px; height: 22px; }
+  .step-label {
+    text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-3);
+  }
+  .progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0 16px 12px; }
+  .progress span { height: 3px; border-radius: 2px; background: var(--surface-3); transition: background .3s var(--ease); }
+  .progress span.on { background: var(--accent); }
+  html:not(.wizard) .bar, html:not(.wizard) .lang, html:not(.wizard) .actions .nav-only { display: none; }
+
+  /* A screen: its head on the page, then its lists as the web UI's cards, its actions at the bottom. */
+  .screen { display: flex; flex-direction: column; flex: 1; }
+  html.wizard .screen:not(.on) { display: none; }
+  html:not(.wizard) .screen + .screen { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 24px; }
+  .screen.on { animation: enter .35s var(--ease); }
+  @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { .screen.on { animation: none; } .progress span { transition: none; } }
+  .head { padding: 10px 16px 22px; }
+  .head h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: var(--tracking-title); text-wrap: balance; }
+  .head h1:focus { outline: none; }
+  html:lang(ja) :is(h1, h2, h3) { word-break: auto-phrase; }
+  .head > p { margin-top: 8px; font-size: 15px; color: var(--ink-3); text-wrap: pretty; }
+  .model-head { display: flex; align-items: center; gap: 14px; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+  .model-head h1 { margin-top: 4px; }
+
+  /* The welcome screen as the site's hero (site.css .st-hero): the drawing, a large bold title,
+     the lead in the sub colour, rising into place as the landing's blocks do. */
+  .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 48px 16px 36px; }
+  .hero h1 {
+    margin-top: 26px; font-size: clamp(36px, 8vw, 54px); font-weight: 800; line-height: 1.04; letter-spacing: -.035em;
+  }
+  .hero > p { max-width: 30rem; margin-top: 16px; font-size: clamp(17px, 2.4vw, 20px); font-weight: 500; line-height: 1.45; }
+  @media (prefers-reduced-motion: no-preference) {
+    html.wizard #welcome.on .hero > * { animation: rise .7s cubic-bezier(.2, .7, .2, 1) both; }
+    html.wizard #welcome.on .hero > :nth-child(2) { animation-delay: .07s; }
+    html.wizard #welcome.on .hero > :nth-child(3) { animation-delay: .14s; }
+    html.wizard #welcome.on .hero ~ * { animation: rise .7s cubic-bezier(.2, .7, .2, 1) .2s both; }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+
+  /* SoundTap's own drawings of the speakers (app/frontend/src/components/molecules/ModelArt), on a grey disc. */
+  .disc { display: block; flex: none; border-radius: 50%; background: var(--surface-2); }
+  .head .disc { background: var(--section-bar); }
+  .disc svg { display: block; width: 100%; height: 100%; }
+  .disc.big { width: 172px; height: 172px; padding: 26px; }
+  .disc.big svg { filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .18)); }
+  .disc.small { width: 64px; height: 64px; padding: 8px; }
+
+  /* Stockholm's section bar and list, as one card in the column. */
+  h2.section-bar { margin: 0 16px; }
+  .section-bar {
+    min-height: 43px; display: flex; align-items: center; padding: 4px 16px; background: var(--section-bar);
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-size: 13px; font-weight: 700; letter-spacing: .5px; color: var(--ink-2);
+  }
+  .rows + .section-bar { margin-top: 16px; }
+  .rows, ol.steps, ul.plain {
+    margin: 0 16px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 0 0 1px var(--border);
+  }
+  .section-bar + .rows { border-radius: 0 0 var(--radius) var(--radius); }
+  .rows { overflow: hidden; }
+  .row { display: flex; gap: 14px; padding: 14px 16px; }
+  .row + .row { border-top: 1px solid var(--border); }
+  .row > svg { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+  .row-title { font-size: 15px; font-weight: 600; }
+  .row .muted { margin-top: 3px; }
+  .row.warn-row { background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); color: var(--warn-ink); }
+  .row.warn-row .muted { color: var(--warn-ink); }
+  .row.warn-row + .row { border-top: 0; }
+  .check {
+    display: flex; gap: 12px; align-items: flex-start; padding: 16px; font-size: 14px; font-weight: 500; line-height: 1.45; cursor: pointer;
+  }
+  .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
+  .check.boxed, .refused { scroll-margin-bottom: 110px; }
+  .check.boxed { margin: 12px 16px 0; padding: 14px; border-radius: var(--radius); background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); color: var(--warn-ink); }
+
+  /* Step 1: a tile per supported model, rows for the previews and another model. */
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 16px; }
+  .tile {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 10px 14px;
+    background: var(--surface); border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--border-strong);
+    text-align: center; font-size: 14px; font-weight: 600; line-height: 1.3; cursor: pointer;
+  }
+  .tile .disc { width: 92px; height: 92px; padding: 12px; }
+  .tile input, .pick-row input { position: absolute; opacity: 0; pointer-events: none; }
+  .tile:has(input:checked), .pick-row:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+  .tick {
+    position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent); display: none; place-items: center;
+  }
+  .tick svg { width: 12px; height: 12px; }
+  .tile:has(input:checked) .tick, .pick-row:has(input:checked) .tick { display: grid; }
+  .picks-list { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px; }
+  .picks-list .muted { padding: 0 2px 4px; }
+  .pick-row {
+    position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 44px 10px 14px;
+    background: var(--surface); border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--border);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .pick-row .tick { top: 50%; margin-top: -11px; right: 12px; }
+  .pick-row.other { color: var(--ink-3); font-weight: 500; }
+  .picks-title { padding: 8px 2px 0; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-3); }
+  .refused { margin: 0 16px 16px; padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .refused .line { font-weight: 600; color: var(--danger); margin-bottom: 6px; }
+
+  /* Step 3: the routes, one tap each. */
+  .choices { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+  .choice {
+    display: flex; align-items: center; gap: 14px; padding: 16px 14px; background: var(--surface); border-radius: var(--radius);
+    box-shadow: inset 0 0 0 1px var(--border-strong); text-decoration: none; color: var(--ink);
+  }
+  .choice.first { box-shadow: inset 0 0 0 2px var(--ink); }
+  .choice:active { box-shadow: inset 0 0 0 3px var(--ink); }
+  .choice .glyph { width: 48px; height: 48px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; flex: none; }
+  .choice .glyph svg { width: 24px; height: 24px; }
+  .choice > svg { width: 18px; height: 18px; flex: none; color: var(--ink-3); }
+  .choice-text { flex: 1; min-width: 0; }
+  .choice-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; font-weight: 600; }
+  .choice-text .muted { display: block; margin-top: 4px; }
+  .badge {
+    padding: 3px 7px; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent);
+    font-size: 10px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+  }
+  .note { margin: 0 16px 16px; display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--section-bar); color: var(--ink-2); font-size: 13px; line-height: 1.45; }
+  .note svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--ink-3); }
+  .note.warn { background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); color: var(--warn-ink); }
+  .note.warn svg { color: currentColor; }
+
+  /* Numbered steps. */
+  ol.steps { list-style: none; padding: 0; counter-reset: step; }
+  ol.steps > li { counter-increment: step; position: relative; padding: 16px 16px 16px 56px; font-size: 14px; }
+  ol.steps > li + li { border-top: 1px solid var(--border); }
+  ol.steps > li::before {
+    content: counter(step); position: absolute; left: 16px; top: 15px; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; display: grid; place-items: center;
+  }
+  ol.steps .muted { display: block; margin-top: 6px; }
+  ul.plain { list-style: none; padding: 0; }
+  ul.plain > li { padding: 14px 16px; font-size: 14px; }
+  ul.plain > li + li { border-top: 1px solid var(--border); }
+  ul.plain > li.warn { font-weight: 600; color: var(--danger); }
+
+  /* The operating systems, as a segmented control. */
+  .segments {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 16px 18px; padding: 3px;
+    border-radius: var(--radius); background: var(--section-bar);
+  }
+  .segments button {
+    min-height: 42px; border: 0; border-radius: 5px; background: transparent; font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--ink-3); cursor: pointer;
+  }
+  .segments button[aria-pressed=true] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(31, 24, 20, .12); }
+
+  /* Buttons: Stockholm has one, flat, 54 px, radius 7, small capitals; outlined thickens inset. */
+  .button, button.primary {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; padding: 11px;
+    border: 0; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); cursor: pointer;
+    font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .2px; text-transform: uppercase; text-decoration: none; text-align: center;
+  }
+  .button:active, button.primary:active:not(:disabled) { opacity: .7; }
+  button:disabled { opacity: .4; cursor: default; }
+  .button.outline { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .button.outline:active { opacity: 1; box-shadow: inset 0 0 0 3px var(--ink); }
+  .button.quiet { background: var(--surface-2); color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; }
+  .text-link {
+    display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px;
+    font-size: 13px; font-weight: 600; color: var(--ink-3);
+  }
+  .actions { margin-top: auto; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+  .actions.sticky { position: sticky; bottom: 0; z-index: 1; background: linear-gradient(to bottom, transparent, var(--bg) 16px); }
+  .actions .links { display: flex; justify-content: center; flex-wrap: wrap; }
+
+  /* Commands and checksums. */
+  .cmd { display: flex; gap: 8px; align-items: stretch; margin-top: 10px; }
+  .cmd code {
+    flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; overflow-wrap: normal; padding: 12px;
+    border-radius: var(--radius-sm); background: var(--surface-2); line-height: 20px;
+  }
+  .cmd button {
+    min-width: 5.5rem; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent);
+    font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .2px; text-transform: uppercase; cursor: pointer;
+  }
+  pre {
+    margin: 8px 0 0; overflow-x: auto; padding: 12px; border-radius: var(--radius-sm);
+    background: var(--surface-2); font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  }
+  .release { margin-top: 10px; }
+  .release .button { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); min-height: 48px; }
+  .release .meta { margin-top: 6px; }
+  .sum { margin-top: 10px; }
+  details { margin: 12px 16px 0; padding: 0 14px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+  ol.steps details { margin: 8px 0 0; padding: 0; box-shadow: none; }
+  details > summary { cursor: pointer; font-size: 13px; font-weight: 600; min-height: 44px; display: flex; align-items: center; gap: 8px; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::after {
+    content: ''; width: 7px; height: 7px; margin: -3px 2px 0 auto; flex: none;
+    border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s var(--ease);
+  }
+  details[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); }
+  details[open] { padding-bottom: 14px; }
+  details > p + p { margin-top: 10px; }
+  .upload { margin: 10px 0 0; }
+  .upload .button code { font-size: 13px; }
+
+
+  .foot { padding: 4px 16px 0; text-align: center; }
+  .foot p + p { margin-top: 4px; }
+
+  /* The welcome screen's action as the site's pill (site.css .st-pill), centred. */
+  #welcome .actions { align-items: center; gap: 14px; padding-top: 8px; }
+  #welcome button.primary {
+    width: 100%; max-width: 20rem; min-height: 54px; padding: 0 30px; border-radius: 999px;
+    font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  }
+  #welcome button.primary:hover:not(:disabled) { opacity: .86; }
+
+  /* The site's footer (site.css .st-footer), kept small: the mark and name, a few links. */
+  .site-foot { margin-top: 40px; border-top: 1px solid var(--border); color: var(--ink-3); font-size: 14px; line-height: 1.7; }
+  .site-foot-row {
+    max-width: 1440px; margin: 0 auto; padding: 28px 32px calc(36px + env(safe-area-inset-bottom));
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px;
+  }
+  .site-foot .brand { font-size: 16px; min-height: 0; }
+  .site-foot .mark { width: 22px; height: 22px; }
+  .site-foot ul { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; padding: 0; list-style: none; }
+  .site-foot ul a { color: var(--ink-3); text-decoration: none; }
+  .site-foot ul a:hover, .site-foot ul a:focus-visible { color: var(--ink); }
+  @media (max-width: 59.984em) { .site-foot-row { padding-left: 16px; padding-right: 16px; } }
 </style>
 </head>
 <body>
-<h1>Install SoundTap</h1>
-<p>Run one command on a computer on the same Wi-Fi as the speaker. It finds speakers that still run Bose's software, asks which ones get SoundTap and changes only those.</p>
-<h2>macOS and Linux</h2>
-<pre>curl -fsSL https://stein155.github.io/soundtap/installer/install.sh | sh</pre>
-<h2>Windows (PowerShell)</h2>
-<pre>irm https://stein155.github.io/soundtap/installer/install.ps1 | iex</pre>
-<p>Read <a href="../owners/install/">the install guide</a> first: it has the supported models, the way back to Bose and what to do when something goes wrong.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2f32"/><stop offset="1" stop-color="#36373b"/></linearGradient>
+  <linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#555658"/><stop offset="1" stop-color="#47484a"/></linearGradient>
+  <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset="1" stop-color="#3a3a3a"/></linearGradient>
+  <linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#121212"/></linearGradient>
+  <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3c3e"/><stop offset="1" stop-color="#0a0a0a"/></linearGradient>
+  <linearGradient id="gs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d8d8d"/><stop offset=".5" stop-color="#e4e4e4"/><stop offset="1" stop-color="#8d8d8d"/></linearGradient>
+  <pattern id="grille" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><circle cx=".8" cy=".8" r=".35" fill="#000" opacity=".35"/></pattern>
+</defs></svg>
+<!-- The site's top bar (docs/overrides/partials/header.html): the app icon and name lead back to the site. -->
+<header class="site-bar">
+  <div class="site-bar-row">
+    <a class="brand" href="../"><svg class="mark" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect x="1" y="1" width="254" height="254" rx="55" fill="#ffffff" stroke="#111111" stroke-opacity=".12" stroke-width="2"/><g fill="none" stroke="#111111" stroke-width="16" stroke-linecap="round"><circle cx="96" cy="176" r="28"/><path d="M124 176V60"/></g><g fill="#111111"><circle cx="152" cy="76" r="8"/><circle cx="168" cy="100" r="8"/><circle cx="176" cy="128" r="8"/><g fill-opacity=".6"><circle cx="172" cy="48" r="8"/><circle cx="196" cy="76" r="8"/><circle cx="210" cy="108" r="8"/><circle cx="214" cy="142" r="8"/></g></g></svg><span>SoundTap</span></a>
+    <label class="lang">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
+      <select id="lang" aria-label="Language" data-i18n-label="lang.label"></select>
+    </label>
+  </div>
+</header>
+<div class="app">
+  <div class="bar">
+    <div class="bar-row">
+      <button type="button" class="icon-button" id="navBack" aria-label="Back" data-i18n-label="nav.back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <p class="step-label" id="stepLabel" aria-live="polite"></p>
+    </div>
+    <div class="progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <main>
+  <!-- Welcome: what this is, the risk, the way back, and the one agreement. -->
+  <section class="screen" id="welcome" data-step="0">
+    <div class="head hero">
+      <span class="disc big" id="heroArt"></span>
+      <h1 tabindex="-1" data-i18n="hero.title">Install SoundTap</h1>
+      <p data-i18n="welcome.intro">From Bose's software to SoundTap, in a few short steps. The install itself takes about five minutes.</p>
+    </div>
+    <h2 class="section-bar" data-i18n="welcome.before">Before you start</h2>
+    <div class="rows">
+      <div class="row warn-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>
+        <div><p class="row-title" data-i18n="welcome.alphaTitle">SoundTap is alpha software</p>
+          <p class="muted" data-i18n="welcome.alphaText">It replaces everything on the speaker, including the part that starts it.</p></div>
+      </div>
+      <div class="row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>
+        <div><p class="row-title" data-i18n="welcome.backTitle">There is a way back to Bose</p>
+          <p class="muted" data-i18n="welcome.backText" data-href="#back">It needs Bose's own update file for your model, saved before you start. <a href="#back">How the way back works</a></p>
+          <p class="muted" style="margin-top:6px" data-i18n="back.archive" data-href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">No copy yet? Bose's update files are kept in a public <a href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">archive on archive.org</a>, run by neither Bose nor SoundTap.</p></div>
+      </div>
+      <div class="row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <div><p class="row-title" data-i18n="welcome.workTitle">The speaker does the work itself</p>
+          <p class="muted" data-i18n="welcome.workText">It writes SoundTap and restarts. Keep it powered until it is back.</p></div>
+      </div>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="agree">
+      <span data-i18n="welcome.agree">I understand that SoundTap is alpha software that replaces everything on the speaker, and I have read how to go back to Bose.</span>
+    </label>
+    <div class="actions">
+      <button type="button" class="primary nav-only" id="startButton" data-go="speaker" disabled data-i18n="nav.start">Start</button>
+      <div class="foot muted">
+        <p data-i18n="foot.guide" data-href="../owners/install/">The <a href="../owners/install/">installation guide</a> has every step in more detail, with troubleshooting.</p>
+        <p data-i18n="foot.source" data-href="https://github.com/stein155/soundtap">SoundTap is open source: <a href="https://github.com/stein155/soundtap">view it on GitHub</a>. Not affiliated with Bose Corporation.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 1: the speaker, from versions.json. -->
+  <section class="screen" id="speaker" data-step="1">
+    <div class="head">
+      <h1 tabindex="-1" id="model-title" data-i18n="s1.title">Which speaker do you have?</h1>
+      <p data-i18n="speaker.intro">Pick your model. You then see only the steps that apply to it.</p>
+    </div>
+    <div class="tiles" id="picks" role="radiogroup" aria-labelledby="model-title">
+      <!-- Filled from versions.json: the supported models. -->
+    </div>
+    <div class="picks-list" id="previewPicks" role="radiogroup" aria-labelledby="previews-title" hidden>
+      <p class="picks-title" id="previews-title" data-i18n="speaker.previews">Previews</p>
+      <p class="muted" data-i18n="speaker.previewsText">Worked out from Bose's own software: nobody has run SoundTap on these yet.</p>
+      <!-- Filled from versions.json: the preview models. -->
+    </div>
+    <label class="check boxed" id="previewCheck" hidden>
+      <input type="checkbox" id="previewAgree">
+      <span data-i18n="br.previewAgree">This model is a preview: SoundTap is worked out from Bose's own software and nobody has run it on this model yet. It may not play, and its way back may be unproven. I install it anyway.</span>
+    </label>
+    <div class="picks-list" id="otherPicks" role="radiogroup" aria-label="Another model" data-i18n-label="model.other">
+      <!-- Another model. -->
+    </div>
+    <input type="hidden" id="model" value="">
+    <div class="refused" id="pickNote" role="status" hidden>
+      <p class="line" id="pickLine"></p>
+      <p class="muted" data-i18n="s1.otherHelp" data-href="https://github.com/stein155/soundtap/issues/new?template=device.yml">Have another model? <a href="https://github.com/stein155/soundtap/issues/new?template=device.yml">Help bring SoundTap to it</a>: it starts with reading a few details from the speaker, which changes nothing.</p>
+    </div>
+    <div class="actions sticky nav-only">
+      <button type="button" class="primary" id="speakerNext" data-go="prepare" disabled data-i18n="nav.next">Next</button>
+    </div>
+  </section>
+
+  <!-- Step 2: what the speaker needs, and the file for the way back. -->
+  <section class="screen" id="prepare" data-step="2">
+    <div class="head">
+      <div class="model-head">
+        <span class="disc small" id="prepareArt" hidden></span>
+        <div><p class="eyebrow" id="prepareModel"></p>
+          <h1 tabindex="-1" data-i18n="s2.title">What you need</h1></div>
+      </div>
+    </div>
+    <h2 class="section-bar" data-i18n="prep.speaker">The speaker</h2>
+    <div class="rows">
+      <div class="row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v6M8 4v4M16 4v4"/><rect x="6" y="8" width="12" height="7" rx="2"/><path d="M12 15v7"/></svg>
+        <p data-i18n="need.speaker">The speaker plugged in and still running Bose's software.</p>
+      </div>
+    </div>
+    <h2 class="section-bar" data-i18n="prep.wayBack">For the way back</h2>
+    <div class="rows">
+      <div class="row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+        <div><p data-i18n="need.boseFile" data-href="../owners/install/#save-boses-update-file">For the way back: Bose's own update file for your model (<code>Update.stu</code>), saved before you start. <a href="../owners/install/#save-boses-update-file">Read more</a></p>
+          <p class="muted" style="margin-top:6px" data-i18n="back.archive" data-href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">No copy yet? Bose's update files are kept in a public <a href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">archive on archive.org</a>, run by neither Bose nor SoundTap.</p>
+          <p class="muted" id="prepSt300" style="margin-top:6px" data-i18n="back.st300">On a SoundTouch 300 the soundbar's own processor keeps its firmware, so this is not a full soundbar restore, and it has no proven rescue if SoundTap no longer starts.</p>
+          <p class="muted" id="prepSt20" style="margin-top:6px" data-i18n="back.st20">On a SoundTouch 20 the network chip keeps SoundTap's app at first; Bose's software puts its own back there by itself once it runs.</p>
+          <p class="muted" style="margin-top:6px" data-href="#back" data-i18n="prep.readBack">Read <a href="#back">the way back</a> before you start.</p></div>
+      </div>
+    </div>
+    <div class="actions nav-only">
+      <button type="button" class="primary" data-go="route" data-i18n="nav.next">Next</button>
+    </div>
+  </section>
+
+  <!-- Step 3: the route. -->
+  <section class="screen" id="route" data-step="3">
+    <div class="head">
+      <h1 tabindex="-1" data-i18n="route.title">How do you want to install?</h1>
+    </div>
+    <div class="note" style="margin-top:16px" id="mobileNote" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>
+      <p data-i18n="route.mobile">This looks like a phone or tablet. The computer route needs a computer: choose one of the other two.</p>
+    </div>
+    <nav class="choices" aria-label="How do you want to install?" data-i18n-label="route.title">
+      <a class="choice first" id="routeComputer" href="#computer">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
+        <span class="choice-text">
+          <span class="choice-title"><span data-i18n="route.computer">With a computer</span><span class="badge" data-i18n="s3.badge">Easiest</span></span>
+          <span class="muted" data-i18n="route.computerText">One line in a terminal finds your speakers and installs. Mac, Windows or Linux; the speaker needs internet.</span>
+        </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+      <a class="choice" href="#offline">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/></svg></span>
+        <span class="choice-text">
+          <span class="choice-title"><span data-i18n="route.offline">Without internet</span></span>
+          <span class="muted" data-i18n="route.offlineText">Upload the file over the speaker's own network. A phone is enough.</span>
+        </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+    </nav>
+  </section>
+
+  <!-- Step 4, the first route: one command on a computer. -->
+  <section class="screen" id="computer" data-step="4">
+    <div class="head">
+      <h1 tabindex="-1" data-i18n="s3.title">Install automatically</h1>
+      <p data-i18n="s3.what">One line on your computer finds the SoundTouch speakers on your network that still run Bose's software and asks which ones get SoundTap. Each speaker you pick downloads SoundTap itself and installs it.</p>
+    </div>
+    <div class="head" style="padding-top:0">
+      <div class="segments" id="osTabs" role="group" aria-label="Your computer" data-i18n-label="os.label" style="margin:0">
+        <button type="button" data-os="mac" aria-pressed="false">Mac</button>
+        <button type="button" data-os="windows" aria-pressed="false">Windows</button>
+        <button type="button" data-os="linux" aria-pressed="false">Linux</button>
+      </div>
+    </div>
+    <ol class="steps">
+      <li id="os1"></li>
+      <li><span id="os2"></span>
+        <div class="cmd"><code id="cmd"></code><button type="button" data-copy="cmd" data-i18n="copy">Copy</button></div></li>
+      <li data-i18n="os.3">A list of your speakers appears. Answer its questions: each speaker you pick then installs SoundTap, and its setup page opens when it is done.</li>
+    </ol>
+    <p class="muted" style="padding:14px 16px 0" data-i18n="s3.safe" data-href="install.sh install.ps1">Nothing is installed on your computer, and only the speakers you pick are changed. Curious? Read <a href="install.sh">install.sh</a> or <a href="install.ps1">install.ps1</a>.</p>
+    <div class="actions nav-only">
+      <button type="button" class="primary" data-go="done" data-i18n="nav.started">It is running</button>
+      <div class="links"><a class="text-link" href="#route" data-i18n="nav.otherRoute">Nothing after ten minutes? Choose another route</a></div>
+    </div>
+  </section>
+
+  <!-- Step 4, the third route: upload the file over the speaker's own network. -->
+  <section class="screen" id="offline" data-step="4">
+    <div class="head">
+      <h1 tabindex="-1" data-i18n="s4.title">Without internet: upload the file</h1>
+      <p data-i18n="off.intro">Use this when the speaker has no internet, or when the other routes did not work. A phone with a browser is enough.</p>
+    </div>
+    <div class="note warn" style="margin-top:16px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>
+      <p data-i18n="next.noPower">Do not pull the power while it is busy, and do not send the file again.</p>
+    </div>
+    <ol class="steps">
+      <li><span data-i18n="s4.step1">Download the SoundTap file. The same file works on every model.</span>
+        <div class="release" id="release" aria-live="polite">
+          <p class="muted" data-i18n="dl.loading">Looking up the latest release…</p>
+        </div>
+        <details>
+          <summary data-i18n="dl.checkHow">Check the download (optional)</summary>
+          <p class="muted" data-i18n="dl.checkText">Compare the checksum above with the one your computer prints for the file:</p>
+          <pre>shasum -a 256 SoundTap-Core-*.stu                   # macOS
+sha256sum SoundTap-Core-*.stu                       # Linux
+certutil -hashfile SoundTap-Core-X.Y.Z.stu SHA256   # Windows</pre>
+        </details></li>
+      <li><span data-i18n="s4.step2">Put the speaker in setup mode.</span>
+        <span class="muted" id="setupHow" data-i18n="setup.any">SoundTouch 10 or 20: hold <b>Preset 2</b> and <b>Volume −</b> together until the speaker opens its setup network. Other models: start setup mode as Bose's manual describes.</span></li>
+      <li data-i18n="s4.step3">Join the speaker's Wi-Fi network, named <i>Bose …</i>, with the phone or computer that has the file.</li>
+      <li><span data-i18n="s4.step4">Open the speaker's upload page in the browser:</span>
+        <div class="upload" id="uploadOthers"><span class="muted" data-i18n="s4.forOthers">SoundTouch 10, Wireless Link adapter and SoundTouch 300:</span>
+          <a class="button quiet" href="http://192.0.2.1:17008/update.html" target="_blank" rel="noopener"><code>192.0.2.1:17008/update.html</code></a></div>
+        <div class="upload" id="uploadSt20"><span class="muted" data-i18n="s4.forSt20">SoundTouch 20:</span>
+          <a class="button quiet" href="http://192.168.1.1:17008/update.html" target="_blank" rel="noopener"><code>192.168.1.1:17008/update.html</code></a></div>
+        <span class="muted" data-i18n="s4.gateway">The speaker is the router of its own network: a SoundTouch 20 at <code>192.168.1.1</code>, the other models at <code>192.0.2.1</code>. If the page does not open, use the router address your phone or computer shows.</span></li>
+      <li><span data-i18n="s4.step5">Choose the <code>.stu</code> file and send it. The upload takes two to three minutes: keep the page open until it answers.</span>
+        <span class="muted" data-i18n="s4.http500">A first upload has sometimes answered with an error (HTTP 500). Do not send the file again: keep the speaker powered and wait ten minutes. If it has not restarted as SoundTap by then, it is not installing, and you can send the file once more.</span></li>
+    </ol>
+    <details>
+      <summary data-i18n="off.trouble">The speaker is already on your Wi-Fi</summary>
+      <p class="muted" data-i18n="s4.onWifi">Is the speaker already on your Wi-Fi with Bose's software? Then setup mode is not needed: open the same page on the speaker's own IP address, for example <code>http://192.168.1.23:17008/update.html</code>.</p>
+    </details>
+    <div class="actions nav-only">
+      <button type="button" class="primary" data-go="done" data-i18n="nav.sent">The file is sent</button>
+      <div class="links"><a class="text-link" href="#route" data-i18n="nav.otherRoute">Nothing after ten minutes? Choose another route</a></div>
+    </div>
+  </section>
+
+  <!-- Step 5: what happens next. -->
+  <section class="screen" id="done" data-step="5">
+    <div class="head">
+      <h1 tabindex="-1" data-i18n="s5.title">What happens next</h1>
+    </div>
+    <div class="note warn" style="margin-top:16px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>
+      <p data-i18n="next.noPower">Do not pull the power while it is busy, and do not send the file again.</p>
+    </div>
+    <ul class="plain">
+      <li data-i18n="next.wait"><b>Leave the speaker alone and keep it powered.</b> It writes SoundTap, restarts and comes up as SoundTap in about four to six minutes.</li>
+      <li id="nextSt20" data-i18n="next.st20">A SoundTouch 20 shows the SoundTap splash on its display a few seconds after it restarts. It then updates its network chip and restarts once more, so allow extra time.</li>
+      <li id="nextSt10" data-i18n="next.st10">A SoundTouch 10 sweeps its lights from side to side while it starts.</li>
+      <li data-i18n="next.wifi">Afterwards the speaker joins the Wi-Fi Bose's software was on. If it does not, it opens its own setup network, named after the speaker (for example <i>SoundTap ST10 A1B2C3</i>): join it, and the setup page lets you pick your Wi-Fi. A SoundTouch 20 needs a 2.4 GHz network; WPA2, WPA and WEP networks have been tested on it, WPA3 not yet. On a SoundTouch 20 a phone has joined this setup network, but picking your Wi-Fi there has not been tested yet.</li>
+      <li data-i18n="next.open" data-href="http://soundtap.local">Then open <a href="http://soundtap.local">http://soundtap.local</a> on any phone, tablet or computer on the same network. Updates later come from the speaker's own page.</li>
+      <li data-i18n="next.stuck" data-href="../owners/install/#when-something-goes-wrong">Not back after ten minutes? Keep it powered and see <a href="../owners/install/#when-something-goes-wrong">When something goes wrong</a>.</li>
+    </ul>
+    <div class="actions">
+      <a class="button" href="http://soundtap.local" data-i18n="nav.open">Open SoundTap</a>
+      <div class="links nav-only"><a class="text-link" href="#back" data-i18n="nav.wayBack">The way back to Bose</a></div>
+    </div>
+  </section>
+
+  <!-- The way back to Bose: reachable from the welcome screen and the last step. -->
+  <section class="screen" id="back" data-step="0">
+    <div class="head">
+      <h1 tabindex="-1" data-i18n="s6.title">The way back to Bose</h1>
+    </div>
+    <ul class="plain">
+      <li data-i18n="back.how">On the speaker's own page, open <b>Settings → Updates</b>, choose Bose's <code>Update.stu</code> (the file you saved) and confirm. Hold a button on the speaker for two seconds when it asks, and leave it powered while it writes and restarts.</li>
+      <li class="muted" data-i18n="back.archive" data-href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">No copy yet? Bose's update files are kept in a public <a href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">archive on archive.org</a>, run by neither Bose nor SoundTap.</li>
+      <li class="muted" data-i18n="back.notReset">It is not a factory reset: Bose's software goes back, but not every byte SoundTap wrote is removed.</li>
+      <li class="muted" data-i18n="back.st20">On a SoundTouch 20 the network chip keeps SoundTap's app at first; Bose's software puts its own back there by itself once it runs.</li>
+      <li class="muted" data-i18n="back.rescue" data-href="../owners/install/#going-back-to-bose">A USB stick route is built in for when SoundTap no longer starts. So far it has only put SoundTap back on a SoundTouch 10; it has not taken any model back to Bose yet. The <a href="../owners/install/#going-back-to-bose">install guide</a> has the details and every exception.</li>
+      <li class="muted" id="backSt300" data-i18n="back.st300">On a SoundTouch 300 the soundbar's own processor keeps its firmware, so this is not a full soundbar restore, and it has no proven rescue if SoundTap no longer starts.</li>
+      <li class="muted" data-i18n="back.help" data-href="https://github.com/stein155/soundtap/issues/new?template=install.yml">Stuck? Open an <a href="https://github.com/stein155/soundtap/issues/new?template=install.yml">install or recovery issue</a>: help is always better than a speaker in a drawer.</li>
+    </ul>
+    <div class="actions nav-only">
+      <button type="button" class="primary" id="backDone" data-i18n="nav.back">Back</button>
+    </div>
+  </section>
+  </main>
+</div>
+<!-- The site's footer (docs/overrides/partials/footer.html), kept small; its links are the site's English pages. -->
+<footer class="site-foot">
+  <div class="site-foot-row">
+    <p class="brand"><svg class="mark" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><rect x="1" y="1" width="254" height="254" rx="55" fill="#ffffff" stroke="#111111" stroke-opacity=".12" stroke-width="2"/><g fill="none" stroke="#111111" stroke-width="16" stroke-linecap="round"><circle cx="96" cy="176" r="28"/><path d="M124 176V60"/></g><g fill="#111111"><circle cx="152" cy="76" r="8"/><circle cx="168" cy="100" r="8"/><circle cx="176" cy="128" r="8"/><g fill-opacity=".6"><circle cx="172" cy="48" r="8"/><circle cx="196" cy="76" r="8"/><circle cx="210" cy="108" r="8"/><circle cx="214" cy="142" r="8"/></g></g></svg><span>SoundTap</span></p>
+    <nav aria-label="SoundTap" lang="en">
+      <ul>
+        <li><a href="../owners/install/">Install guide</a></li>
+        <li><a href="../owners/faq/">FAQ</a></li>
+        <li><a href="../owners/compatibility/">Compatibility</a></li>
+        <li><a href="https://github.com/stein155/soundtap">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  'use strict';
+  // Strings and the model table, shared by the page script below. This page installs nothing
+  // itself: it leads the owner to the command (install.sh, install.ps1) or the upload page.
+
+  // Strings: i18n/<language>.json beside this page. English is always loaded, as the
+  // fallback for a language that lacks a string; the second script picks the language.
+  const I18N = { en: null, strings: null };
+  function t(key, vars) {
+    const s = (I18N.strings && I18N.strings[key]) || (I18N.en && I18N.en[key]) || key;
+    return vars ? s.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)) : s;
+  }
+  const loadStrings = (lang) => fetch('i18n/' + lang + '.json')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
+  const englishLoaded = loadStrings('en').then((s) => { I18N.en = s; }, () => {});
+
+  const $ = (id) => document.getElementById(id);
+  const model = $('model');
+
+  // versions.json beside this page names the models SoundTap installs on: the one table
+  // install.sh and install.ps1 read too. The model is the hidden #model field: s<i> a
+  // supported rule, p<i> a preview rule, u<i> an unsupported one, "other" none of them.
+  let table = null;
+  const tableLoaded = Promise.all([
+    fetch('versions.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))),
+    englishLoaded,
+  ]).then(([tab]) => {
+    if (!Array.isArray(tab.supported) || !Array.isArray(tab.unsupported)) throw new Error('no table');
+    if (!Array.isArray(tab.preview)) tab.preview = [];
+    table = tab;
+  }).catch(() => {});
+
+  // What the table says about a rule (null: a model it does not name): ok, preview (allowed
+  // once its own box is ticked) or no (not supported yet), as install.sh and install.ps1 say it.
+  function judge(rule) {
+    if (!rule || !(rule.supported || rule.preview)) {
+      return { status: 'no', text: rule ? t('judge.noModel', { model: rule.model }) : t('judge.no') };
+    }
+    if (rule.preview) return { status: 'preview', text: t('judge.preview', { model: rule.model }) };
+    return { status: 'ok', text: '' };
+  }
+  function chosenRule() {
+    const kind = model.value.charAt(0), i = Number(model.value.slice(1));
+    if (!table) return null;
+    return (kind === 's' ? table.supported[i] : kind === 'p' ? table.preview[i]
+      : kind === 'u' ? table.unsupported[i] : null) || null;
+  }
+  // The SoundTouch 20 (Series I or II), not its Series III preview: its setup network has its
+  // own address.
+  const isSt20 = (rule = chosenRule()) => !!rule && !!rule.supported && rule.type === 'SoundTouch 20';
+
+  // A preview model goes on only with its own confirmation ticked. The box confirms one model:
+  // whatever changes the model clears it, so it never carries over to another preview.
+  let confirmedModel = '';
+  function refresh() {
+    if (model.value !== confirmedModel) {
+      confirmedModel = model.value;
+      $('previewAgree').checked = false;
+    }
+  }
+  model.addEventListener('change', refresh);
+</script>
+
+<script>
+  'use strict';
+  // The page around the installer: language, the wizard's screens, the model choice, the
+  // command for this computer and the current release's download.
+  (() => {
+    // The web UI's languages, each named in itself (app/frontend/src/lib/i18n/index.ts);
+    // os/tests/docs/test_installer_i18n.py holds the two lists and the string files equal.
+    const LANGS = [
+      ['af', 'Afrikaans'], ['cs', 'Čeština'], ['da', 'Dansk'], ['de', 'Deutsch'],
+      ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['it', 'Italiano'],
+      ['hu', 'Magyar'], ['nl', 'Nederlands'], ['nb', 'Norsk'], ['pl', 'Polski'],
+      ['pt', 'Português'], ['ro', 'Română'], ['sl', 'Slovenščina'], ['fi', 'Suomi'],
+      ['sv', 'Svenska'], ['tr', 'Türkçe'], ['el', 'Ελληνικά'], ['ru', 'Русский'],
+      ['th', 'ไทย'], ['ja', '日本語'], ['ko', '한국어'], ['zh-hans', '简体中文'], ['zh-hant', '繁體中文'],
+    ];
+    const STORE = 'soundtap.installer.lang';
+    const SITE = 'https://stein155.github.io/soundtap/installer/';
+    const REPO = 'stein155/soundtap';
+    const $ = (id) => document.getElementById(id);
+    const known = (code) => LANGS.some(([c]) => c === code);
+    // A browser language tag as SoundTap's, as the web UI reads it: Norwegian is Bokmål, plain
+    // zh and the mainland read simplified.
+    function langOfTag(tag) {
+      const [base, region] = String(tag || '').toLowerCase().split('-');
+      if (base === 'no' || base === 'nn') return 'nb';
+      if (base !== 'zh') return base;
+      return !region || ['cn', 'sg', 'hans'].includes(region) ? 'zh-hans' : 'zh-hant';
+    }
+    function initialLang() {
+      try {
+        const saved = localStorage.getItem(STORE);
+        if (saved && known(saved)) return saved;
+      } catch { /* No storage: fall through to the browser's languages. */ }
+      for (const tag of [...(navigator.languages || []), navigator.language]) {
+        const lang = langOfTag(tag);
+        if (known(lang)) return lang;
+      }
+      return 'en';
+    }
+
+    // A string with its few allowed tags (b, i, code, kbd, a) as markup and everything else
+    // as text. Each <a> takes the next address of the element's data-href.
+    function render(el, text) {
+      const hrefs = (el.dataset.href || '').split(' ').filter(Boolean);
+      const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      let n = 0;
+      el.innerHTML = esc
+        .replace(/&lt;(\/?)(b|i|code|kbd)&gt;/g, '<$1$2>')
+        .replace(/&lt;\/a&gt;/g, '</a>')
+        .replace(/&lt;a&gt;/g, () => '<a href="' + (hrefs[n++] || '#').replace(/"/g, '&quot;') + '">');
+    }
+    // An element whose string has values: kept on the element, so a language change redraws it.
+    function show(el, key, vars) {
+      el.dataset.i18n = key;
+      el.i18nVars = vars;
+      render(el, t(key, vars));
+    }
+    function applyStrings() {
+      document.title = t('page.title');
+      document.querySelectorAll('[data-i18n]').forEach((el) => render(el, t(el.dataset.i18n, el.i18nVars)));
+      document.querySelectorAll('[data-i18n-label]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nLabel)));
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+    }
+
+    let lang = 'en';
+    // Only the newest pick may land: a slower load of an earlier one must not flip it back.
+    let picks = 0;
+    async function setLang(code) {
+      const pick = ++picks;
+      let strings = null, shown = code;
+      try {
+        if (code !== 'en') strings = await loadStrings(code);
+      } catch {
+        shown = 'en';
+      }
+      if (pick !== picks) return;
+      I18N.strings = strings;
+      lang = shown;
+      document.documentElement.lang = lang.replace(/-(han[st])$/, (m, s) => '-H' + s.slice(1));
+      $('lang').value = lang;
+      await englishLoaded;
+      if (pick !== picks) return;
+      applyStrings();
+      personalize();
+      showOs(currentOs);
+      showRelease();
+      showStep();
+      refresh();
+    }
+    const picker = $('lang');
+    for (const [code, name] of LANGS) {
+      const o = document.createElement('option');
+      o.value = code;
+      o.textContent = name;
+      picker.append(o);
+    }
+    picker.addEventListener('change', () => {
+      try { localStorage.setItem(STORE, picker.value); } catch { /* Remembered for this visit only. */ }
+      setLang(picker.value);
+    });
+
+    // SoundTap's own drawings of the speakers (app/frontend/src/components/molecules/ModelArt),
+    // filled from the gradients at the top of the page.
+    const BUTTONS = [0, 1, 2, 3].map((i) => '<circle cx="' + (40.25 + i * 6.5) + '" cy="14.5" r=".8"/>').join('');
+    const ST20_BODY = 'M8 24q0-3 3-3h78q3 0 3 3l.7 25.5-.7 25.5q0 3-3 3H11q-3 0-3-3L7.3 49.5Z';
+    const ST300_FRONT = 'M3 51.9h94v9.6q0 1.5-1.5 1.5h-91q-1.5 0-1.5-1.5Z';
+    const WLA_TOP = 'M26 21h48q9 0 11 8l6 21q1 5-5 5H14q-6 0-5-5l6-21q2-8 11-8Z';
+    const DRAWINGS = {
+      st10: '<rect x="23" y="8" width="54" height="84" rx="3.5" fill="url(#gb)"/>' +
+        '<rect x="23" y="8" width="54" height="84" rx="3.5" fill="url(#grille)"/>' +
+        '<path d="M23 11.5a3.5 3.5 0 0 1 3.5-3.5h47a3.5 3.5 0 0 1 3.5 3.5V32H23Z" fill="url(#gt)"/>' +
+        '<path d="M38 8h24v2.4a1 1 0 0 1-1 1H39a1 1 0 0 1-1-1Z" fill="#7a7b7e"/>' +
+        '<g fill="#8a8a8a">' + BUTTONS + '</g><rect x="23" y="32" width="54" height="2.4" fill="url(#gs)"/>',
+      st20: '<path d="' + ST20_BODY + '" fill="url(#gb)"/><path d="' + ST20_BODY + '" fill="url(#grille)"/>' +
+        '<path d="M11 21h78q3 0 3 3v2.4H8V24q0-3 3-3Z" fill="url(#gs)"/>' +
+        '<rect x="36" y="22.3" width="28" height="2" rx="1" fill="#2a2a2a"/>' +
+        '<rect x="43" y="31.5" width="14.5" height="37.5" rx="1.6" fill="url(#gp)"/>' +
+        '<rect x="44.5" y="65.5" width="11.5" height="2" rx=".6" fill="url(#gs)"/>' +
+        '<circle cx="50.2" cy="36" r=".7" fill="#cfcfcf"/>',
+      st300: '<path d="M9 40h82l6 11H3Z" fill="url(#gp)"/><path d="M30 40h40l-18 11H6Z" fill="#fff" opacity=".07"/>' +
+        '<path d="M3 51h94v.9H3Z" fill="#7a7a7a"/><path d="' + ST300_FRONT + '" fill="url(#gb)"/>' +
+        '<path d="' + ST300_FRONT + '" fill="url(#grille)"/>',
+      wla: '<path d="M9 52h82l-.5 17q-.5 10-10 10H19.5q-9.5 0-10-10Z" fill="url(#gf)"/>' +
+        '<path d="' + WLA_TOP + '" fill="url(#gw)"/>' +
+        '<path d="' + WLA_TOP + '" fill="none" stroke="#8a8a8a" stroke-opacity=".55" stroke-width=".7"/>' +
+        '<rect x="43" y="36" width="14" height="5" rx="2.5" fill="#2b2b2b"/>' +
+        '<path d="M14 55h72" stroke="#262626" stroke-width=".8"/>' +
+        '<circle cx="50" cy="60.5" r=".8" fill="#e6e6e6"/><circle cx="50" cy="69" r=".8" fill="#e6e6e6"/>',
+    };
+    function draw(el, kind) {
+      el.hidden = !DRAWINGS[kind];
+      el.innerHTML = DRAWINGS[kind] ? '<svg viewBox="0 0 100 100" aria-hidden="true">' + DRAWINGS[kind] + '</svg>' : '';
+    }
+    draw($('heroArt'), 'st20');
+    const TICK = '<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>';
+
+    // Step 1: the supported models as tiles, the previews and "another model" as rows, all
+    // from versions.json.
+    const ORDER = ['st10', 'st20', 'st300', 'wla'];
+    function kindOf(rule) {
+      if (!rule) return '';
+      const name = rule.type || rule.typeContains || '';
+      return /Wireless Link/.test(name) ? 'wla' : name === 'SoundTouch 10' ? 'st10'
+        : name === 'SoundTouch 20' ? 'st20' : name === 'SoundTouch 300' ? 'st300' : '';
+    }
+    function pickCard(value, label, className, kind) {
+      const card = document.createElement('label');
+      card.className = className;
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'pick';
+      input.value = value;
+      input.addEventListener('change', () => {
+        $('model').value = value;
+        personalize();
+        refresh();
+        gate();
+        // What the choice asks for next (the preview box, or why it stops here) sits under
+        // the lists: bring it into view.
+        const ask = !$('previewCheck').hidden ? $('previewCheck') : !$('pickNote').hidden ? $('pickNote') : null;
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (ask) ask.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      });
+      card.append(input);
+      if (kind) {
+        const disc = document.createElement('span');
+        disc.className = 'disc';
+        draw(disc, kind);
+        card.append(disc);
+      }
+      const span = document.createElement('span');
+      if (value === 'other') span.dataset.i18n = 'model.other';
+      span.textContent = label;
+      card.append(span);
+      card.insertAdjacentHTML('beforeend', TICK);
+      return card;
+    }
+    tableLoaded.then(() => {
+      if (!table) return;
+      table.supported.map((rule, i) => [rule, i])
+        .sort((a, b) => ORDER.indexOf(kindOf(a[0])) - ORDER.indexOf(kindOf(b[0])))
+        .forEach(([rule, i]) => $('picks').append(pickCard('s' + i, rule.model, 'tile', kindOf(rule))));
+      table.preview.forEach((rule, i) => $('previewPicks').append(pickCard('p' + i, rule.model, 'pick-row')));
+      $('previewPicks').hidden = !table.preview.length;
+      $('otherPicks').append(pickCard('other', t('model.other'), 'pick-row other'));
+    });
+
+    // What the chosen model changes: the version it needs, how it enters setup mode, what
+    // it shows while it starts. An unsupported model goes no further than step 1.
+    function personalize() {
+      const value = $('model').value, rule = chosenRule(), kind = kindOf(rule);
+      const supported = !!(rule && (rule.supported || rule.preview));
+      const refused = !!value && !supported;
+      $('pickNote').hidden = !refused;
+      $('previewCheck').hidden = !(rule && rule.preview);
+      if (refused) $('pickLine').textContent = judge(rule).text;
+      $('prepareModel').textContent = rule ? rule.model : '';
+      draw($('prepareArt'), rule && !rule.preview ? kind : '');
+      $('prepSt20').hidden = kind !== 'st20';
+      $('prepSt300').hidden = kind !== 'st300';
+      $('backSt300').hidden = !!kind && kind !== 'st300';
+      show($('setupHow'), kind === 'st10' || kind === 'st20' ? 'setup.st1020' : kind ? 'setup.manual' : 'setup.any');
+      $('nextSt20').hidden = !!kind && kind !== 'st20';
+      $('nextSt10').hidden = !!kind && kind !== 'st10';
+      // Only the chosen model's upload page; both for a preview or no model.
+      const known = !!rule && !!rule.supported;
+      $('uploadSt20').hidden = known && !isSt20(rule);
+      $('uploadOthers').hidden = known && isSt20(rule);
+      gate();
+    }
+
+    // The wizard: one screen at a time, each its own address (#speaker, #route…), so the
+    // browser's back button and a shared link work. Older links named the routes: #command
+    // and #upload; #browser, a route this page no longer has, opens the choice of route.
+    const ALIAS = { command: 'computer', upload: 'offline', browser: 'route' };
+    const PARENT = { speaker: 'welcome', prepare: 'speaker', route: 'prepare', computer: 'route',
+      offline: 'route', done: 'route', back: 'welcome' };
+    const screens = [...document.querySelectorAll('.screen')];
+    let current = '', previous = '';
+    const agreed = () => $('agree').checked;
+    function modelChosen() {
+      const rule = chosenRule();
+      return !!(rule && (rule.supported || (rule.preview && $('previewAgree').checked)));
+    }
+    // A screen past the agreement or the model shows only once they are given: anything
+    // else lands on the screen that asks for them.
+    function allowed(name) {
+      if (!screens.some((s) => s.id === name)) return 'welcome';
+      if (name === 'welcome' || name === 'back') return name;
+      if (!agreed()) return 'welcome';
+      if (name !== 'speaker' && !modelChosen()) return 'speaker';
+      return name;
+    }
+    function gate() {
+      $('startButton').disabled = !agreed();
+      $('speakerNext').disabled = !modelChosen();
+    }
+    function showStep() {
+      const screen = $(current);
+      if (!screen) return;
+      const step = Number(screen.dataset.step);
+      $('navBack').style.visibility = current === 'welcome' ? 'hidden' : '';
+      if (step) show($('stepLabel'), 'nav.step', { n: step, total: 5 });
+      else { $('stepLabel').textContent = ''; delete $('stepLabel').dataset.i18n; }
+      [...$('progress').children].forEach((bar, i) => bar.classList.toggle('on', i < step));
+      $('progress').style.visibility = step ? '' : 'hidden';
+    }
+    function open(wanted, first) {
+      const name = allowed(ALIAS[wanted] || wanted || 'welcome');
+      if (name !== wanted) history.replaceState(null, '', '#' + name);
+      if (name === current) { window.scrollTo(0, 0); return; }
+      previous = current;
+      current = name;
+      screens.forEach((s) => s.classList.toggle('on', s.id === name));
+      showStep();
+      // The screens are the page's anchors too: the browser would scroll to the section.
+      window.scrollTo(0, 0);
+      if (!first) {
+        const heading = $(name).querySelector('h1');
+        if (heading) heading.focus({ preventScroll: true });
+      }
+    }
+    // Moving between screens through the history, not by jumping to an anchor: the browser
+    // would scroll to the section first.
+    const go = (name) => {
+      if (name === current) return;
+      history.pushState(null, '', '#' + name);
+      open(name);
+    };
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    // At load the browser scrolls to the screen the address names, under the sticky bar.
+    window.addEventListener('load', () => requestAnimationFrame(() => window.scrollTo(0, 0)), { once: true });
+    window.addEventListener('popstate', () => open(location.hash.slice(1)));
+    window.addEventListener('hashchange', () => {
+      open(location.hash.slice(1));
+      // A typed or shared link jumps to the section first; undo that after the jump.
+      requestAnimationFrame(() => window.scrollTo(0, 0));
+    });
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a[href^="#"]');
+      const name = link && link.getAttribute('href').slice(1);
+      if (!name || !$(name) || !$(name).classList.contains('screen')) return;
+      e.preventDefault();
+      go(name);
+    });
+    document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+    $('navBack').addEventListener('click', () => go(current === 'back' && previous ? previous : PARENT[current] || 'welcome'));
+    $('backDone').addEventListener('click', () => go(previous && previous !== 'back' ? previous : 'welcome'));
+    $('agree').addEventListener('change', gate);
+    $('previewAgree').addEventListener('change', gate);
+
+    // Step 4, the first route: the command for this computer, with the other systems one tap
+    // away. On a phone the computer route is not the first choice.
+    const COMMANDS = {
+      mac: 'curl -fsSL ' + SITE + 'install.sh | sh',
+      windows: 'irm ' + SITE + 'install.ps1 | iex',
+      linux: 'curl -fsSL ' + SITE + 'install.sh | sh',
+    };
+    const ua = navigator.userAgent;
+    const platform = (navigator.userAgentData && navigator.userAgentData.platform) || ua;
+    let currentOs = /Win/.test(platform) ? 'windows' : /Mac|iPhone|iPad/.test(platform) ? 'mac' : 'linux';
+    const mobile = /Android|iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+    $('mobileNote').hidden = !mobile;
+    $('routeComputer').classList.toggle('first', !mobile);
+    function showOs(os) {
+      currentOs = os;
+      document.querySelectorAll('[data-os]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.os === os)));
+      show($('os1'), 'os.' + os + '.1');
+      show($('os2'), 'os.' + os + '.2');
+      $('cmd').textContent = COMMANDS[os];
+    }
+    document.querySelectorAll('[data-os]').forEach((b) => b.addEventListener('click', () => showOs(b.dataset.os)));
+
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-copy]');
+      if (!b) return;
+      try {
+        await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+        b.textContent = t('copied');
+      } catch { b.textContent = t('copyFail'); }
+      setTimeout(() => { b.textContent = t('copy'); }, 2000);
+    });
+
+    // Step 4, the third route: the newest published SoundTap Core release (os-v*, not a draft
+    // or withdrawn, as soundtapd's update check reads them) and its package's checksum. A
+    // prerelease (an alpha, ADR 0035) only while no release is out: until then the alpha is
+    // what new owners install.
+    let release; // undefined while looking, null when there is none, false when the lookup failed
+    fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=50', {
+      headers: { Accept: 'application/vnd.github+json' }, credentials: 'omit',
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+      .then((list) => {
+        let alpha = null;
+        release = null;
+        for (const r of Array.isArray(list) ? list : []) {
+          if (r.draft || !/^os-v/.test(r.tag_name || '') || /^Withdrawn:/m.test(r.body || '')) continue;
+          const assets = Array.isArray(r.assets) ? r.assets : [];
+          // The release's own package by name: beside it is the preview package (ADR 0133),
+          // which this download is not.
+          const stu = assets.find((a) => a.name === 'SoundTap-Core-' + r.tag_name.slice('os-v'.length) + '.stu');
+          if (!stu) continue;
+          const digest = /^sha256:([0-9a-f]{64})$/.exec(stu.digest || '');
+          const found = {
+            version: r.tag_name.slice('os-v'.length), date: r.published_at, stu,
+            sum: assets.find((a) => a.name === stu.name + '.sha256'), digest: digest && digest[1],
+          };
+          if (!r.prerelease && !/-alpha\./.test(r.tag_name)) { release = found; break; }
+          alpha = alpha || found;
+        }
+        release = release || alpha;
+      })
+      .catch(() => { release = false; })
+      .then(showRelease);
+
+    function showRelease() {
+      const box = $('release');
+      box.textContent = '';
+      const p = (key, vars, href, cls = 'muted') => {
+        const el = document.createElement('p');
+        el.className = cls;
+        if (href) el.dataset.href = href;
+        show(el, key, vars);
+        box.append(el);
+        return el;
+      };
+      if (release === undefined) { p('dl.loading'); return; }
+      if (release === null) { p('dl.none', null, 'https://github.com/' + REPO + '/releases'); return; }
+      if (release === false) { p('dl.error', null, 'https://github.com/' + REPO + '/releases'); return; }
+      const a = document.createElement('a');
+      a.className = 'button';
+      a.href = release.stu.browser_download_url;
+      show(a, 'dl.button', { file: release.stu.name });
+      box.append(a);
+      let date = '';
+      try { date = new Date(release.date).toLocaleDateString(lang, { dateStyle: 'medium' }); } catch { /* No date. */ }
+      const size = (release.stu.size / 1e6).toLocaleString(lang, { maximumFractionDigits: 0 });
+      p('dl.released', { version: release.version, size, date }, '', 'muted meta');
+      if (release.digest) {
+        const sum = document.createElement('div');
+        sum.className = 'sum';
+        const label = document.createElement('p');
+        label.className = 'muted';
+        show(label, 'dl.checksum');
+        const cmd = document.createElement('div');
+        cmd.className = 'cmd';
+        const code = document.createElement('code');
+        code.id = 'sha';
+        code.textContent = release.digest;
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.dataset.copy = 'sha';
+        show(copy, 'copy');
+        cmd.append(code, copy);
+        sum.append(label, cmd);
+        box.append(sum);
+      } else if (release.sum) {
+        p('dl.sha256Only', null, release.sum.browser_download_url);
+      }
+    }
+
+    open(location.hash.slice(1), true);
+    gate();
+    // Every string waits for English, so the page never shows a bare key.
+    setLang(initialLang());
+  })();
+</script>
 </body>
 </html>

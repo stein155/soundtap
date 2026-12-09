@@ -9,7 +9,7 @@ Owners start at the [README](../README.md), developers at the
 | [`contributors/`](contributors/README.md) | People who change the code |
 | [`hardware/`](hardware/README.md) | Per-model facts, release testing and recovery |
 | [`decisions/`](decisions/README.md) | The decision records: why it works the way it does |
-| `installer/` | A plain page with the install commands, and the `install.sh` / `install.ps1` scripts the site serves |
+| `installer/` | The installer wizard (`index.html`, strings in `i18n/`), which leads to the install command or the upload page, and the `install.sh` / `install.ps1` scripts the site serves |
 | [`assets/`](assets/) | The logo and the README's images |
 | [`tools/`](tools/) | What builds the site and the README's images |
 

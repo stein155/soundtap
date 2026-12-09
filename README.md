@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://stein155.github.io/soundtap/owners/install/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-button-dark.svg"><img src="docs/assets/install-button-light.svg" alt="Install SoundTap" width="248" height="54"></picture></a>
+  <a href="https://stein155.github.io/soundtap/installer/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-button-dark.svg"><img src="docs/assets/install-button-light.svg" alt="Install SoundTap" width="248" height="54"></picture></a>
 </p>
 
 <p align="center">
@@ -77,8 +77,8 @@ Why replace the whole system instead of adding to Bose's? See
 
 <table>
   <tr>
-    <td valign="top" width="33%"><b>1. Run one command</b><br>In Terminal or PowerShell on a computer on the same Wi-Fi as the speaker. The <a href="https://stein155.github.io/soundtap/owners/install/">install guide</a> has it.</td>
-    <td valign="top" width="33%"><b>2. Pick your speaker</b><br>It lists the speakers it finds and installs only on the ones you pick.</td>
+    <td valign="top" width="33%"><b>1. Open the <a href="https://stein155.github.io/soundtap/installer/">installer</a></b><br>On a computer or phone on the same Wi-Fi as the speaker.</td>
+    <td valign="top" width="33%"><b>2. Pick your speaker</b><br>It shows only the steps for your model, in 25 languages.</td>
     <td valign="top" width="33%"><b>3. Open soundtap.local</b><br>That's it. Updates come from there too.</td>
   </tr>
 </table>

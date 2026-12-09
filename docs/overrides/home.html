@@ -62,7 +62,7 @@
       <h1 id="st-hero-title">{{ t.hero_title }}</h1>
       <p class="st-lead">{{ t.hero_lead }}</p>
       <p class="st-actions">
-        <a class="st-pill" href="{{ 'owners/install/' | url }}"><svg class="st-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{{ t.install }}</a>
+        <a class="st-pill" href="{{ 'installer/' | url }}"><svg class="st-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{{ t.install }}</a>
         <a class="st-more" href="{{ 'changelog/' | url }}">{{ t.whats_new }}</a>
       </p>
     </div>
@@ -171,7 +171,8 @@
       <li><h3>{{ t.step3_title }}</h3><p>{{ t.step3_text }}</p></li>
     </ol>
     <p class="st-actions st-actions--center">
-      <a class="st-pill" href="{{ 'owners/install/' | url }}"><svg class="st-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{{ t.install_guide }}</a>
+      <a class="st-pill" href="{{ 'installer/' | url }}"><svg class="st-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{{ t.start_installer }}</a>
+      <a class="st-more" href="{{ 'owners/install/' | url }}">{{ t.install_guide }}</a>
     </p>
     <p class="st-note"><strong>{{ t.alpha_label }}</strong> {{ t.alpha_text }} <a class="st-more" href="{{ 'owners/roadmap/' | url }}">{{ t.roadmap }}</a></p>
   </section>
