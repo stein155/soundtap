@@ -25,9 +25,6 @@ export function formatBass(level: number): string {
   return '0';
 }
 
-// "Bose SoundTouch 10" from the model the speaker reports; the brand is not translated.
-export const modelLabel = (model?: string): string => (model ? `Bose ${model}` : '');
-
 // The line drawing of a speaker's model, for lists of speakers; any other model gets the
 // generic speaker.
 export const modelIcon = (model?: string): 'st10' | 'st20' | 'st300' | 'wla' | 'speaker' => {

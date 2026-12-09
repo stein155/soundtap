@@ -146,3 +146,13 @@ func FuzzParseHMS(f *testing.F) {
 		}
 	})
 }
+
+// parseBrowseResponse extracts the items of a SOAP Browse response.
+func parseBrowseResponse(data []byte) ([]Item, error) {
+	page, err := readBrowseResponse(data)
+	if err != nil {
+		return nil, err
+	}
+
+	return parseDIDL([]byte(page.result))
+}

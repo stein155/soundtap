@@ -41,7 +41,7 @@ func TestPollReply(t *testing.T) {
 
 	reply, err := ParsePollReply(frame)
 	if err != nil || reply.Zone != 2 || reply.Room != 3 || !reply.Muted || reply.Volume != 42 ||
-		!reply.AdapterSelected() {
+		!adapterZone(reply.Zone) {
 		t.Fatalf("reply %+v, %v", reply, err)
 	}
 
@@ -79,10 +79,6 @@ func TestHostsAndVolumes(t *testing.T) {
 		if got := AttenuationArg(test.host, test.v); got != test.want {
 			t.Fatalf("%v volume %d -> %d, want %d", test.host, test.v, got, test.want)
 		}
-	}
-
-	if BaudFor(0x0003) != 19200 || BaudFor(0x0e0f) != 460800 || BaudFor(0x0400) != 460800 || BaudFor(0x0800) != 230400 {
-		t.Fatal("baud")
 	}
 
 	if OwnsInitialVolume(HostColin) || !OwnsInitialVolume(HostLuke) {

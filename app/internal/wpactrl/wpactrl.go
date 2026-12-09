@@ -334,11 +334,6 @@ func (c *Conn) EnableNetwork(ctx context.Context, id int) error {
 	return c.OK(ctx, fmt.Sprintf("ENABLE_NETWORK %d", id))
 }
 
-// SelectNetwork enables network id alone and disables every other one.
-func (c *Conn) SelectNetwork(ctx context.Context, id int) error {
-	return c.OK(ctx, fmt.Sprintf("SELECT_NETWORK %d", id))
-}
-
 // RemoveNetwork forgets network id.
 func (c *Conn) RemoveNetwork(ctx context.Context, id int) error {
 	return c.OK(ctx, fmt.Sprintf("REMOVE_NETWORK %d", id))
@@ -396,25 +391,6 @@ func (c *Conn) RemoveAllNetworks(ctx context.Context) error {
 	return c.OK(ctx, "REMOVE_NETWORK all")
 }
 
-// Scan asks for a new scan; the results follow with CTRL-EVENT-SCAN-RESULTS. A scan
-// already running answers FAIL-BUSY, which is reported as nil: its results come too.
-func (c *Conn) Scan(ctx context.Context) error {
-	reply, err := c.Request(ctx, "SCAN")
-	if err != nil {
-		return err
-	}
-
-	switch strings.TrimSpace(reply) {
-	case "OK", "FAIL-BUSY":
-		return nil
-	default:
-		return &replyError{verb: "SCAN", reply: firstLine(reply)}
-	}
-}
-
-// Reconfigure makes wpa_supplicant read its configuration file again.
-func (c *Conn) Reconfigure(ctx context.Context) error { return c.OK(ctx, "RECONFIGURE") }
-
 // BSS is one row of SCAN_RESULTS.
 type BSS struct {
 	BSSID  string
@@ -460,16 +436,6 @@ func ParseScanResults(out string) []BSS {
 	}
 
 	return res
-}
-
-// SignalPoll is SIGNAL_POLL as key=value pairs: RSSI, LINKSPEED, FREQUENCY.
-func (c *Conn) SignalPoll(ctx context.Context) (map[string]string, error) {
-	r, err := c.Request(ctx, "SIGNAL_POLL")
-	if err != nil {
-		return nil, err
-	}
-
-	return ParseKV(r), nil
 }
 
 // ParseKV reads key=value lines. Values keep inner spaces; leading indentation goes.

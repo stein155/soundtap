@@ -943,9 +943,6 @@ func MessageScreen(text string) *screen.Frame {
 	return screen.Message(text)
 }
 
-// Message is MessageScreen as the display manager takes it.
-func Message(text string) []byte { return MessageScreen(text).Pix(fullLevel) }
-
 // retick moves t to want when that differs from the period it runs at; an unchanged
 // period leaves the ticker's phase alone.
 func retick(t *time.Ticker, every *time.Duration, want time.Duration) {

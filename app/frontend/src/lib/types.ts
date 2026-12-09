@@ -144,10 +144,6 @@ export type SpeakerDevice = Pick<
 
 export type MultiroomClient = Schemas['MultiroomClient'];
 
-// updateMode: 'firmware' is a speaker running SoundTap Core, where updatable says whether
-// the app can fetch its own releases; 'unmanaged' is not an installed instance at all.
-export type UpdateMode = VersionInfo['updateMode'];
-
 export type VersionInfo = Schemas['Version'];
 
 export type FirmwareReport = Schemas['FirmwareReport'];

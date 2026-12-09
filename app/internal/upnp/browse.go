@@ -174,16 +174,6 @@ func readBrowseResponse(data []byte) (browseResponse, error) {
 	return page, nil
 }
 
-// parseBrowseResponse extracts the items of a SOAP Browse response.
-func parseBrowseResponse(data []byte) ([]Item, error) {
-	page, err := readBrowseResponse(data)
-	if err != nil {
-		return nil, err
-	}
-
-	return parseDIDL([]byte(page.result))
-}
-
 // parseDIDL parses a DIDL-Lite document and returns Item list.
 func parseDIDL(data []byte) ([]Item, error) {
 	var doc didlDoc

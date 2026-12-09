@@ -5,16 +5,6 @@ package audio
 
 import "time"
 
-// step consumes one source block and produces one mixed output block. It pulls the
-// announcement block itself (so the duck/EOF/restore state machine is synchronous
-// and unit-testable). src may be short/nil (underrun -> silence).
-func (m *Mixer) step(src []byte) []byte {
-	out, _, _ := m.stepInto(make([]byte, blockBytes), nil, src, false)
-	m.applyBass(out)
-
-	return out
-}
-
 // stepInto is step writing into a caller-owned block. Run reuses one output buffer
 // for the life of the pump: allocating two 3840-byte blocks 50 times a second was
 // ~576 KB/s of garbage, and a GC assist landing in the mix loop is exactly what

@@ -165,9 +165,6 @@ func ParsePollReply(frame []byte) (PollReply, error) {
 	}, nil
 }
 
-// AdapterSelected reports whether the host's zone nibble says it plays the adapter.
-func (r PollReply) AdapterSelected() bool { return r.Zone == ZoneAdapter || r.Zone == ZoneAdapter2 }
-
 // InternetChecksum is the datagram layer's 16-bit one's-complement sum over big-endian words,
 // an odd byte padded with zero.
 func InternetChecksum(data []byte) uint16 {
@@ -291,21 +288,3 @@ func AttenuationArg(host Host, volume int) byte {
 // OwnsInitialVolume reports whether the host keeps its own volume at power-on (stock
 // productOwnsInitialVolume: false only for the SA-4).
 func OwnsInitialVolume(h Host) bool { return h != HostColin }
-
-// BaudFor is the link speed stock switches to for a host's capability flags: 460800 with bit
-// 0x400, 230400 with 0x800, else the 19200 every host starts at (old hosts have no flags).
-func BaudFor(capabilities uint16) int {
-	const (
-		capFast, capMedium              = 0x400, 0x800
-		baudFast, baudMedium, baudStart = 460800, 230400, 19200
-	)
-
-	switch {
-	case capabilities&capFast != 0:
-		return baudFast
-	case capabilities&capMedium != 0:
-		return baudMedium
-	default:
-		return baudStart
-	}
-}

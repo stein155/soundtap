@@ -43,19 +43,15 @@ func TestRequestsGetTheirReplies(t *testing.T) {
 			ids++
 
 			return string(rune('0'+ids-1)) + "\n"
-		case strings.HasPrefix(cmd, "SET_NETWORK 0 ssid "), cmd == "ENABLE_NETWORK 0", cmd == "SELECT_NETWORK 0",
-			cmd == "REMOVE_NETWORK all", cmd == "REMOVE_NETWORK 0", cmd == "RECONFIGURE":
+		case strings.HasPrefix(cmd, "SET_NETWORK 0 ssid "), cmd == "ENABLE_NETWORK 0",
+			cmd == "REMOVE_NETWORK all", cmd == "REMOVE_NETWORK 0":
 			return "OK\n"
 		case strings.HasPrefix(cmd, "SET_NETWORK"):
 			return "FAIL\n"
-		case cmd == "SCAN":
-			return "FAIL-BUSY\n"
 		case cmd == "SCAN_RESULTS":
 			return "bssid / frequency / signal level / flags / ssid\n" +
 				"aa:bb:cc:dd:ee:01\t2437\t-50\t[WPA2-PSK-CCMP][ESS]\thome net \n" +
 				"aa:bb:cc:dd:ee:02\t2412\tx\t[ESS]\tbroken\n"
-		case cmd == "SIGNAL_POLL":
-			return "RSSI=-61\nLINKSPEED=65\nNOISE=9999\nFREQUENCY=2437\n"
 		}
 
 		return ""
@@ -88,9 +84,8 @@ func TestRequestsGetTheirReplies(t *testing.T) {
 
 	for _, call := range []func(context.Context) error{
 		func(ctx context.Context) error { return conn.EnableNetwork(ctx, 0) },
-		func(ctx context.Context) error { return conn.SelectNetwork(ctx, 0) },
 		func(ctx context.Context) error { return conn.RemoveNetwork(ctx, 0) },
-		conn.RemoveAllNetworks, conn.Reconfigure, conn.Scan,
+		conn.RemoveAllNetworks,
 	} {
 		err = call(ctx)
 		if err != nil {
@@ -101,11 +96,6 @@ func TestRequestsGetTheirReplies(t *testing.T) {
 	bss, err := conn.ScanResults(ctx)
 	if err != nil || len(bss) != 1 || bss[0].SSID != "home net " || bss[0].Signal != -50 || bss[0].Freq != 2437 {
 		t.Fatalf("scan results = %+v, %v", bss, err)
-	}
-
-	sig, err := conn.SignalPoll(ctx)
-	if err != nil || sig["RSSI"] != "-61" {
-		t.Fatalf("signal = %q, %v", sig, err)
 	}
 
 	if !conn.Ping(ctx) {

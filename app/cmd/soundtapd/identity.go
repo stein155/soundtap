@@ -396,13 +396,6 @@ func speakerIdentity(serial, deviceID string) string {
 	return deviceID
 }
 
-// stockDeviceName is the name stock knew the speaker by, or "" when there is none.
-func stockDeviceName() string {
-	name, _ := readStockDeviceName()
-
-	return name
-}
-
 // readStockDeviceName reads the name from stock's SystemConfigurationDB.xml: "" with the
 // reason when there is none (fs.ErrNotExist for no file), "" and nil for an empty name.
 func readStockDeviceName() (string, error) {
@@ -721,14 +714,6 @@ type stockPresetSet struct {
 	// replace is set only after a return to stock: the slots to clear first, which stock's
 	// presets here then fill. nil on the first start, which keeps the presets it finds.
 	replace []int
-}
-
-// stockPresets reads the radio presets stock left behind. Only TuneIn and Radio Browser
-// stations: stock's other sources need its accounts or cloud, so those slots stay empty.
-func stockPresets() stockPresetSet {
-	presets, _, _ := readStockPresets()
-
-	return presets
 }
 
 // stockSkip is a preset in stock's file that is not taken over, and why.

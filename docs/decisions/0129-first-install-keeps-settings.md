@@ -207,7 +207,7 @@ files Bose's software was never seen to start without).
   `decryptStockPassphrase`, and `adoptStockBCOWifi` for the ST20 with its retry bounds.
 - `app/internal/bco/stockprofile.go`: `ReadStockProfile`, the settings log walk and
   `stockLayout9423`; `ErrStockProfileNotImportable` marks the definitive answer.
-- `app/cmd/soundtapd/identity.go`: `stockDeviceName`, `stockPresets`, `stockClock`,
+- `app/cmd/soundtapd/identity.go`: `readStockDeviceName`, `readStockPresets`, `stockClock`,
   `takeStockClock` and `takeStockOnce`; `stockResetMarker`, what a factory reset leaves.
 - `app/cmd/soundtapd/stock_radiobrowser.go`: `recordPendingStockPresets` and `stockLookups`,
   the lookups of stock's Radio Browser presets; `app/cmd/soundtapd/stock_byname.go`:

@@ -9,7 +9,6 @@ import type { SelectedRoom } from './useSelectedRoom';
 import type {
   MultiroomClient,
   NowPlaying,
-  PlayerStation,
   Preset,
   RecentEntry,
   ReleaseRef,
@@ -103,15 +102,6 @@ export const station = (over: Partial<Station> = {}): Station => ({
   genre: '',
   country: '',
   logo: '',
-  ...over,
-});
-
-export const playerStation = (over: Partial<PlayerStation> = {}): PlayerStation => ({
-  name: 'Jazz',
-  art: '',
-  tuneInId: 's1',
-  track: '',
-  artist: '',
   ...over,
 });
 

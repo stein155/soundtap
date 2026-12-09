@@ -1279,7 +1279,8 @@ func Text(english string, arg ...string) string {
 }
 
 // Untranslated lists the languages that have no words for en, a text the panel shows;
-// none when en is one of the English table's own words (the design's capitals).
+// none when en is one of the English table's own words (the design's capitals). Only tests
+// call it: it is the oracle that holds every panel text to a translation.
 func Untranslated(english string) []string {
 	if _, ok := st20English().words[english]; ok {
 		return nil

@@ -187,12 +187,8 @@ func (c *Config) defaults() {
 	}
 }
 
-// NewClient is the production client: public addresses only (safehttp), a bound on the
+// clientWith is the station client: public addresses only (safehttp), a bound on the
 // response headers, and no overall timeout, because the body is a stream that never ends.
-func NewClient() *http.Client {
-	return clientWith(nil)
-}
-
 func clientWith(tlsCfg *tls.Config) *http.Client {
 	transport := safehttp.SafeTransport()
 	transport.ResponseHeaderTimeout = headerTimeout
@@ -400,9 +396,6 @@ func (s *Stream) Close() {
 	s.cancel()
 	s.q.abort()
 }
-
-// Buffered reports the queued bytes (for tests and logs).
-func (s *Stream) Buffered() int { return s.q.len() }
 
 // waitChunk is the next chunk. When the queue stays empty for DryAfter, and for as
 // long as the audio handed out before can still be playing, Dry hears it, and hears

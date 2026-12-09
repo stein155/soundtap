@@ -81,16 +81,6 @@ func Config(args []string) ([]Copy, error) {
 	return copies, nil
 }
 
-// Device is the MTD device of the config's first copy.
-func Device(args []string) (string, error) {
-	copies, err := Config(args)
-	if err != nil {
-		return "", err
-	}
-
-	return copies[0].Dev, nil
-}
-
 // read returns the copy's bytes, erased flash past what the device holds.
 func read(nand map[string][]byte, place Copy) []byte {
 	out := bytes.Repeat([]byte{0xff}, place.Size)

@@ -1177,3 +1177,6 @@ func TestWakeFloorShowsNoVolumeOverlay(t *testing.T) {
 		t.Fatal("no volume overlay for a change made while awake")
 	}
 }
+
+// Message is MessageScreen as pixels, to compare with what Say draws.
+func Message(text string) []byte { return MessageScreen(text).Pix(fullLevel) }

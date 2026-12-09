@@ -2065,3 +2065,13 @@ func TestFlushWaitDropsOldPartialBlockAndFIFO(t *testing.T) {
 		t.Fatal(ctx.Err())
 	}
 }
+
+// step consumes one source block and produces one mixed output block. It pulls the
+// announcement block itself (so the duck/EOF/restore state machine is synchronous
+// and unit-testable). src may be short/nil (underrun -> silence).
+func (m *Mixer) step(src []byte) []byte {
+	out, _, _ := m.stepInto(make([]byte, blockBytes), nil, src, false)
+	m.applyBass(out)
+
+	return out
+}

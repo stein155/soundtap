@@ -200,3 +200,15 @@ func TestInitIsStocks(t *testing.T) {
 		t.Errorf("an unfaded frame has contrast %#x, stock's is 0x85", contrastFor(0))
 	}
 }
+
+// packFrame converts an 8-bit grayscale frame to the panel's wire format: two
+// horizontally-adjacent pixels per byte, each as the high nibble of its level.
+// The even pixel lands in the low nibble, the odd pixel in the high nibble.
+func packFrame(pix []byte) []byte {
+	wire := make([]byte, len(pix)/pixelsPerByte)
+	for i := range wire {
+		wire[i] = pix[pixelsPerByte*i]>>nibbleBits | pix[pixelsPerByte*i+1]&highNibble
+	}
+
+	return wire
+}

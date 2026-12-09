@@ -233,6 +233,11 @@ func TestStockDeviceName(t *testing.T) {
 	t.Cleanup(func() { stockConfigPath = old })
 
 	stockConfigPath = filepath.Join(dir, "SystemConfigurationDB.xml")
+	stockDeviceName := func() string {
+		name, _ := readStockDeviceName()
+
+		return name
+	}
 
 	if got := stockDeviceName(); got != "" {
 		t.Fatalf("no file gave %q", got)
@@ -858,4 +863,11 @@ func TestReturnToStockReplacesOnlyChangedSlots(t *testing.T) {
 	if want := map[int]string{1: "s7", 2: "s9", 3: "s6"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("presets after the takeover = %v, want %v", names, want)
 	}
+}
+
+// stockPresets is readStockPresets without the skipped presets and the reason.
+func stockPresets() stockPresetSet {
+	presets, _, _ := readStockPresets()
+
+	return presets
 }
