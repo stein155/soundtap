@@ -16,6 +16,7 @@ import (
 	"image/png"
 	"io"
 	"math"
+	"slices"
 	"sync"
 )
 
@@ -477,20 +478,132 @@ type glyph struct {
 type face struct {
 	phases int
 	glyphs map[rune][]glyph
-	kern   map[[2]rune]int // pair adjustment in font units
-	scale  float64         // pixels per font unit
+	kern   *kernTable // pair adjustments in font units; nil for none
+	scale  float64    // pixels per font unit
 	// thai holds the other forms of Thai marks by {tall consonant, upper vowel, mark}
 	// (see thaiForm); a mark without one here is drawn as glyphs has it.
 	thai map[[3]rune][]glyph
+}
+
+// kernTable is a font's kerning pairs: start[a] to start[a+1] is left rune a's run in pairs,
+// each the right rune in bits 16-31 and the adjustment in font units as an int16 in bits 0-15,
+// sorted. As a map the 81,000 pairs took 1.7 MiB of the heap; here they take 0.3, and a
+// lookup searches only its left rune's run (75 pairs on average).
+type kernTable struct {
+	start []uint32
+	pairs []uint32
+}
+
+const (
+	nibbleBits    = 4 // bits a packed atlas pixel takes
+	pixelsPerByte = 2 // packed atlas pixels a byte holds
+)
+
+const (
+	kernRuneBits  = 16                  // bits a rune takes in a kerning pair
+	kernMaxRune   = 1<<kernRuneBits - 1 // the highest rune a kerning pair can hold
+	kernLeftShift = 2 * kernRuneBits    // where fontKern keeps the left rune
+	kernValueMask = 0xffff              // the adjustment's bits in a pair
+)
+
+// adjust is the pair adjustment between left and right, in font units; 0 for a pair without
+// one, and for every pair of a font without kerning (t nil).
+func (t *kernTable) adjust(left, right rune) int {
+	if t == nil || left < 0 || int(left) >= len(t.start)-1 || right < 0 || right > kernMaxRune {
+		return 0 // no pair starts with a rune past the table's last (Thai, Greek)
+	}
+
+	run := t.pairs[t.start[left]:t.start[left+1]]
+	key := uint32(right) << kernRuneBits
+
+	i, _ := slices.BinarySearch(run, key)
+	if i < len(run) && run[i]&^kernValueMask == key {
+		return int(int16(uint16(run[i]))) //nolint:gosec // the low 16 bits are an int16 by construction
+	}
+
+	return 0
+}
+
+// fontKern collects a font's kerning lines as they are read, and builds its kernTable once
+// for every face of the font. atlas.py writes a font's kerning before the faces of it.
+type fontKern struct {
+	raw   []uint64 // left<<32 | right<<16 | adjustment, in the order read
+	table *kernTable
+}
+
+func (k *fontKern) add(a, b rune, units float64) {
+	if a < 0 || a > kernMaxRune || b < 0 || b > kernMaxRune {
+		panic("st20 atlas: a kerning pair past U+FFFF")
+	}
+
+	k.raw = append(k.raw, uint64(a)<<kernLeftShift|uint64(b)<<kernRuneBits|
+		uint64(uint16(int16(units)))) //nolint:gosec // the int16's bits, as kernTable keeps them
+}
+
+// build is the font's kernTable, shared by its faces; nil for a font without kerning.
+func (k *fontKern) build() *kernTable {
+	if k == nil || (k.table == nil && len(k.raw) == 0) {
+		return nil
+	}
+
+	if k.table == nil {
+		slices.Sort(k.raw)
+
+		last := k.raw[len(k.raw)-1] >> kernLeftShift
+		table := &kernTable{
+			start: make([]uint32, last+2), //nolint:mnd // a run's start for every left rune, and the last run's end
+			pairs: make([]uint32, len(k.raw)),
+		}
+
+		for i, e := range k.raw {
+			table.pairs[i] = uint32(e) //nolint:gosec // the right rune and adjustment, the low 32 bits
+			table.start[e>>kernLeftShift+1]++
+		}
+
+		for a := 1; a < len(table.start); a++ {
+			table.start[a] += table.start[a-1]
+		}
+
+		k.table, k.raw = table, nil
+	}
+
+	return k.table
 }
 
 // fontAtlas is the embedded glyph atlas and its faces, decoded on first use.
 //
 //nolint:gochecknoglobals // the embedded atlas, decoded once and shared by every frame
 var fontAtlas struct {
-	once  sync.Once
-	img   *image.Gray
-	faces map[string]face
+	once   sync.Once
+	pix    []byte // the atlas at the panel's 16 levels, two pixels a byte (packAtlas)
+	stride int    // bytes a row of pix
+	faces  map[string]face
+}
+
+// packAtlas keeps the 8-bit atlas at 4 bits a pixel, the left pixel of a pair in the high
+// nibble. The panel shows 16 levels, so a glyph's coverage moves by at most half a level,
+// and the atlas takes 4.2 MiB of the heap for good instead of 8.3.
+func packAtlas(gray *image.Gray) ([]byte, int) {
+	width, height := gray.Rect.Dx(), gray.Rect.Dy()
+	stride := (width + pixelsPerByte - 1) / pixelsPerByte
+	pix := make([]byte, stride*height)
+
+	for y := range height {
+		row := gray.Pix[y*gray.Stride : y*gray.Stride+width]
+		for x, v := range row {
+			nibble := byte((int(v) + levelStep/2) / levelStep) //nolint:gosec // 0..15, rounded
+			pix[y*stride+x/pixelsPerByte] |= nibble << (nibbleBits * (1 - x%pixelsPerByte))
+		}
+	}
+
+	return pix, stride
+}
+
+// atlasAlpha is the atlas's coverage at x, y, 0 to fullScale.
+func atlasAlpha(x, y int) uint8 {
+	b := fontAtlas.pix[y*fontAtlas.stride+x/pixelsPerByte]
+
+	return (b >> (nibbleBits * (1 - x%pixelsPerByte)) & maxLevel) * levelStep
 }
 
 func loadAtlas() {
@@ -514,7 +627,8 @@ func loadAtlas() {
 		panic("st20 atlas: " + err.Error())
 	}
 
-	fontAtlas.img, fontAtlas.faces = gray, map[string]face{}
+	fontAtlas.pix, fontAtlas.stride = packAtlas(gray)
+	fontAtlas.faces = map[string]face{}
 
 	parseMetrics(txt, fontAtlas.faces)
 }
@@ -527,10 +641,10 @@ const metricFields = 11
 func parseMetrics(txt []byte, faces map[string]face) {
 	var cur face
 
-	kerns, upems := map[string]map[[2]rune]int{}, map[string]float64{}
+	kerns, upems := map[string]*fontKern{}, map[string]float64{}
 
 	var (
-		kern map[[2]rune]int
+		kern *fontKern
 		cols [metricFields][]byte
 	)
 
@@ -545,16 +659,16 @@ func parseMetrics(txt []byte, faces map[string]face) {
 		count := fields(line, &cols)
 		switch {
 		case count == 4 && cols[0][0] == 'w': // w <font file> <weight> <units per em>
-			kern = map[[2]rune]int{}
+			kern = &fontKern{raw: nil, table: nil}
 			kerns[string(cols[1])+string(cols[2])] = kern
 			upems[string(cols[1])+string(cols[2])] = number(cols[3])
 		case count == 4 && cols[0][0] == 'k': // k <left> <right> <font units>
-			kern[[2]rune{hex(cols[1]), hex(cols[2])}] = int(number(cols[3]))
+			kern.add(hex(cols[1]), hex(cols[2]), number(cols[3]))
 		case count == 6 && cols[0][0] == 'f': // f <name> <phases> <font file> <weight> <pixel size>
 			cur = face{
 				phases: max(1, int(number(cols[2]))),
 				glyphs: map[rune][]glyph{},
-				kern:   kerns[string(cols[3])+string(cols[4])],
+				kern:   kerns[string(cols[3])+string(cols[4])].build(),
 				scale:  0,
 				thai:   map[[3]rune][]glyph{},
 			}

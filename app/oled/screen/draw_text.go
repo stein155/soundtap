@@ -46,7 +46,7 @@ func Has(faceName string, r rune) bool {
 
 // kerning is the pair adjustment in pixels between a and b.
 func (fc face) kerning(a, b rune) float64 {
-	return float64(fc.kern[[2]rune{a, b}]) * fc.scale
+	return float64(fc.kern.adjust(a, b)) * fc.scale
 }
 
 // glyphFor is r at sub-pixel phase 0..phases-1; a rune the face lacks draws as '?'.
@@ -168,7 +168,7 @@ func (f *Frame) Text(text string, anchorX, baseline float64, font Font) {
 	faceOf(font.Face).layout(text, anchorX, baseline, func(_ rune, drawn glyph, originX, originY int) {
 		for row := range drawn.h {
 			for col := range drawn.w {
-				alpha := fontAtlas.img.GrayAt(drawn.x+col, drawn.y+row).Y
+				alpha := atlasAlpha(drawn.x+col, drawn.y+row)
 				f.paint(originX+col, originY+row, font.Level, float64(alpha)/fullScale)
 			}
 		}

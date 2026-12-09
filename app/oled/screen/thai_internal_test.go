@@ -70,7 +70,7 @@ func markClashes(fontFace face, text string) int {
 
 		for row := range drawn.h {
 			for col := range drawn.w {
-				if fontAtlas.img.GrayAt(drawn.x+col, drawn.y+row).Y >= inkLevel {
+				if atlasAlpha(drawn.x+col, drawn.y+row) >= inkLevel {
 					ink[[2]int{originX + col, originY + row}] = true
 				}
 			}

@@ -11,6 +11,10 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 - SoundTap now ships as one update. Speakers updated only through Home Assistant will see the first combined release on their Updates page, not in Home Assistant; after installing it, Home Assistant follows SoundTap updates. `POST /api/update` is gone: `POST /api/core-update` installs the release.
 
+### Fixed
+
+- SoundTouch 20 and SoundTouch 20/30 Series III: the display's fonts take 6.4 MiB of the speaker's memory instead of 11.9, with the text looking the same. That leaves more room on a speaker with little RAM to spare. Unproven on hardware.
+
 ## [app-v0.1.0-alpha.20] - 2026-12-09
 
 - The SoundTap app that SoundTap Core 0.1.0-alpha.20 carries; what it changes is listed under that release.
