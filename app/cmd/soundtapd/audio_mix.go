@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -344,6 +345,14 @@ type mixerPump struct {
 // when the sink or the bus fails.
 func runMixerPump(ctx context.Context, pump mixerPump) {
 	dev, log := pump.dev, pump.log
+	// The Mixer loop gets a real-time thread of its own, so the web server and the decoders
+	// cannot starve what feeds the sink. Never unlocked: the thread ends with the pump. Only
+	// this goroutine runs on it: the bus reader and everything else stay on normal threads.
+	// It never takes a lock an HTTP handler holds for long (Mixer.mu guards a few fields),
+	// and logs only on a pump or sink restart. Go's garbage collector can still stop it.
+	runtime.LockOSThread()
+	raiseMixerThread(log)
+
 	dacMissing := false
 
 	for ctx.Err() == nil {
@@ -385,6 +394,35 @@ func runMixerPump(ctx context.Context, pump mixerPump) {
 			return
 		}
 	}
+}
+
+// mixerRTPriority is the SCHED_FIFO priority of the Mixer's thread: the lowest real-time one.
+// Any real-time priority runs before soundtapd's HTTP work, the decoders and the network
+// daemons, which on one core starved the Mixer that feeds aplay (ST20, opening the web app,
+// 2026-12-09). init.d/soundtap allows soundtapd exactly this much.
+const mixerRTPriority = 1
+
+// setFIFO is schedFIFO; a test swaps it to fail.
+//
+//nolint:gochecknoglobals // test seam and the once-per-run warning
+var (
+	setFIFO     = schedFIFO
+	mixerRTWarn sync.Once
+)
+
+// raiseMixerThread puts the calling thread in SCHED_FIFO. Without the privilege the Mixer
+// runs on at normal priority, and that is logged once per run, not on every pump start.
+func raiseMixerThread(log *slog.Logger) {
+	tid := threadID()
+
+	err := setFIFO(tid, mixerRTPriority)
+	if err != nil {
+		mixerRTWarn.Do(func() { log.Warn("mixer thread stays at normal priority", "err", err) })
+
+		return
+	}
+
+	log.Info("mixer thread real-time", "tid", tid, "priority", mixerRTPriority)
 }
 
 // dacAbsent reports whether dev is a device node that does not exist (yet). An ALSA
