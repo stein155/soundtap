@@ -11,7 +11,8 @@ name: Build
 on:
   # Every merge to main builds the image, so a broken build shows up on the PR that broke
   # it rather than at release time. Merges of only docs or of a release's hardware reports
-  # skip it.
+  # skip it. A release commit (chore(release)) is built as production: that run is the one
+  # build of the release, which release-all.yml publishes (RELEASING.md, Release all).
   push:
     branches: [main]
     paths-ignore: ['docs/**', '**/*.md', 'releases/**']
@@ -22,17 +23,6 @@ on:
         type: choice
         default: alpha
         options: [alpha, production]
-  # release-all.yml builds the production candidate as the first job of one release run.
-  workflow_call:
-    inputs:
-      profile:
-        description: "Buildroot profile (ADR 0011); release.yml publishes only production"
-        type: string
-        default: alpha
-    secrets:
-      NVD_API_KEY:
-        description: Optional; without it the CVE check keeps to NVD's keyless rate limit
-        required: false
 
 permissions:
   contents: read
@@ -42,14 +32,11 @@ permissions:
 # profile is part of the group so a production build for a release never waits behind the
 # alpha build of the commit before it.
 concurrency:
-  group: buildroot-nand-${{ github.ref }}-${{ inputs.profile || 'alpha' }}
+  group: buildroot-nand-${{ github.ref }}-${{ inputs.profile || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release)') && 'production') || 'alpha' }}
   cancel-in-progress: false
 
 jobs:
   package:
-    # A release commit is built by the production build a release dispatches for it, so the
-    # alpha build of the same push would only compile it twice (and was cancelled for it).
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'chore(release)')
     # A GitHub-hosted x64 runner (ADR 0011): an empty machine every run, so every build
     # starts from no Buildroot tree.
     runs-on: ubuntu-24.04
@@ -63,8 +50,9 @@ jobs:
       id-token: write
       attestations: write
     env:
-      # Pushes to main build alpha, the bring-up image our own speakers run.
-      SOUNDTAP_PROFILE: ${{ inputs.profile || 'alpha' }}
+      # Pushes to main build alpha, the bring-up image our own speakers run; a release
+      # commit builds production, the profile release.yml publishes.
+      SOUNDTAP_PROFILE: ${{ inputs.profile || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release)') && 'production') || 'alpha' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

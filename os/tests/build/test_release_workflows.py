@@ -28,6 +28,10 @@ release_all = (root / ".github/workflows/release-all.yml").read_text()
 codeowners = (root / ".github/CODEOWNERS").read_text()
 
 ci = (root / ".github/workflows/build-stu.yml").read_text()
+# The Buildroot profile of a Build: what a dispatch asks for, production for the push of a
+# release commit, alpha for every other push.
+PROFILE = ("${{ inputs.profile || (github.event_name == 'push' && "
+           "startsWith(github.event.head_commit.message, 'chore(release)') && 'production') || 'alpha' }}")
 # The package job: everything before the install gate.
 package_job = workflow.split("\n  install-gate:\n")[0]
 
@@ -180,19 +184,34 @@ class ReleaseShapeTest(unittest.TestCase):
 class ReleaseAllTest(unittest.TestCase):
     """release-all.yml: one dispatch from the production build to the signed drafts, with the gates of the three workflows it calls."""
 
-    def test_one_dispatch_runs_build_then_both_lanes(self) -> None:
-        """The checks come first, then the production build, which starts at once; both lanes wait for it, and the os lane takes this run's candidate."""
-        self.assertIn("uses: ./.github/workflows/build.yml\n    with:\n      profile: production\n", release_all)
+    def test_one_dispatch_takes_the_push_build_then_releases(self) -> None:
+        """The checks come first, then the wait for the green push Build of this commit; the release waits for it and takes that run's candidate.
+
+        No second build: the release commit's push Build is the production one (build.yml).
+        """
+        self.assertNotIn("uses: ./.github/workflows/build.yml", release_all)
         self.assertIn("  build:\n    needs: preflight\n", release_all)
+        block = release_all.split("\n  build:\n", 1)[1].split("\n\n  release-os:", 1)[0]
+        self.assertIn('-w build.yml --commit "$GITHUB_SHA"', block)
+        self.assertIn("--branch main", block)
+        self.assertIn('select(.conclusion == "success")', block)
+        self.assertIn('echo "run=$run" >> "$GITHUB_OUTPUT"', block)
+        # Only a production Build: the step that runs on that profile alone, by its name in build.yml.
+        step = "License texts, sources and SBOM"
+        self.assertIn(f'.name == "{step}"', block)
+        self.assertIn(f"- name: {step}\n        if: env.SOUNDTAP_PROFILE == 'production'\n", workflow)
+        # The wait (340 minutes plus one last poll) ends well before the job's own limit.
+        self.assertIn("end=$((SECONDS + 340 * 60))", block)
+        self.assertGreaterEqual(int(re.search(r"timeout-minutes: (\d+)", block).group(1)), 350)
         for job in ("release-os",):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn("needs: build\n", block, job)
             self.assertIn("uses: ./.github/workflows/release.yml\n", block, job)
             self.assertNotIn("lane:", block, job)
-        self.assertIn("build-run: ${{ github.run_id }}", release_all)
+        self.assertIn("build-run: ${{ needs.build.outputs.run }}", release_all)
         self.assertNotIn("needs:", release_all.split("\n  preflight:\n", 1)[1].split("\n\n", 1)[0])
         self.assertNotIn("inputs:", release_all.split("\njobs:")[0])
-        self.assertIn("workflow_call:", workflow)
+        self.assertNotIn("workflow_call:", workflow)
         self.assertIn("workflow_call:", release)
 
     def test_preflight_checks_the_release_before_the_build(self) -> None:
@@ -272,15 +291,16 @@ class ReleaseAllTest(unittest.TestCase):
 
     def test_a_production_build_never_queues_behind_an_alpha(self) -> None:
         """The profile is part of Build's concurrency group, so a release's build starts at once."""
-        self.assertIn("group: buildroot-nand-${{ github.ref }}-${{ inputs.profile || 'alpha' }}", workflow)
+        self.assertIn("group: buildroot-nand-${{ github.ref }}-" + PROFILE, workflow)
 
 
 class CveJobTest(unittest.TestCase):
     """The CVE check and the release commit's push build, in build.yml."""
 
-    def test_a_release_commit_is_not_built_twice(self) -> None:
-        """The push build skips a chore(release) commit: the production build of its release is the one that counts."""
-        self.assertIn("!startsWith(github.event.head_commit.message, 'chore(release)')", package_job)
+    def test_a_release_commit_is_built_once_as_production(self) -> None:
+        """The push Build of a chore(release) commit builds production: the one build its release publishes."""
+        self.assertIn("SOUNDTAP_PROFILE: " + PROFILE, package_job)
+        self.assertNotIn("\n    if:", package_job.split("\n  package:\n", 1)[1].split("\n    steps:", 1)[0])
 
     def test_the_cve_check_is_a_job_of_its_own(self) -> None:
         """The NVD query runs next to the install gate, from the build's SBOM, and still decides the run."""

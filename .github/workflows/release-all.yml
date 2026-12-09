@@ -7,8 +7,9 @@ name: Release all
 # one thing left for a person is the staged rollout on the maintainer's own speakers, which
 # waits on an approval of the `rollout` environment instead of a second dispatch.
 #   preflight   versions, CHANGELOG sections, README screenshots and, for an alpha, that the
-#               rollout approval exists, all before the hours of build
-#   build       the production candidate (build.yml), started at once, next to CI
+#               rollout approval exists, all before the wait for the Build
+#   build       waits for the push Build of this release commit, which builds it as
+#               production with its install gate and CVE check: the one build of a release
 #   release-os  the draft (release.yml); ci-passed waits for CI on this commit; an
 #               alpha's draft is signed there, as ever
 #   rollout     waits for the maintainer: install the signed draft on the bench speakers
@@ -92,20 +93,54 @@ jobs:
           { [ "$custom" = true ] && [ "$names" = main ]; } ||
             { echo "environment 'rollout' must allow deployments from main only (RELEASING.md, The rollout environment)" >&2; exit 1; }
 
+  # No build of its own: the push of a chore(release) commit already builds it as production
+  # (build.yml), so a release is built once, and a second dispatch of this run builds nothing.
+  # A green run is the whole Build: package, install gate and CVE check. release.yml checks
+  # that the candidate is production and was built from this very commit.
   build:
     needs: preflight
-    # What build.yml's package job asks for.
+    runs-on: ubuntu-24.04
+    # The Build takes about an hour; its package job may take up to 350 minutes.
+    timeout-minutes: 355
     permissions:
-      actions: write
-      contents: read
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/build.yml
-    with:
-      profile: production
-    # The one secret the build reads: the CVE check's optional NVD key.
-    secrets:
-      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      actions: read
+    outputs:
+      run: ${{ steps.build.outputs.run }}
+    steps:
+      - name: The Build of this commit passed
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 340 minutes at most, so the hint below prints before the job's own limit.
+          end=$((SECONDS + 340 * 60)) i=0
+          while [ "$SECONDS" -lt "$end" ]; do
+            i=$((i + 1))
+            runs=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml --commit "$GITHUB_SHA" \
+              --branch main --json databaseId,event,status,conclusion \
+              -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")]')
+            # Only a production Build: its package job ran the production-only sources step. An
+            # alpha Build of the same commit (a dispatch with the default profile) is passed over.
+            run=
+            for id in $(jq -r '.[] | select(.conclusion == "success") | .databaseId' <<<"$runs"); do
+              prod=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+                -q '[.jobs[].steps[]? | select(.name == "License texts, sources and SBOM" and .conclusion == "success")] | length')
+              if [ "$prod" -gt 0 ]; then run=$id; break; fi
+            done
+            if [ -n "$run" ]; then
+              echo "Build run $run built $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # No run yet counts as pending for the first 5 minutes: the push may be seconds old.
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            if [ "$pending" -eq 0 ] && { [ "$(jq length <<<"$runs")" -gt 0 ] || [ "$i" -gt 5 ]; }; then
+              break
+            fi
+            sleep 60
+          done
+          echo "no green production Build of $GITHUB_SHA: re-run its failed jobs, or dispatch build.yml with profile=production on main, then dispatch this again" >&2
+          exit 1
 
   release-os:
     needs: build
@@ -114,7 +149,7 @@ jobs:
       contents: write
     uses: ./.github/workflows/release.yml
     with:
-      build-run: ${{ github.run_id }}
+      build-run: ${{ needs.build.outputs.run }}
     secrets: inherit
 
   # Alphas only. The drafts are signed; they stay drafts until the deployment below is approved.

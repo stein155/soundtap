@@ -218,7 +218,7 @@ so installing an older alpha over a newer one, or an alpha over its release, is 
 
 ```sh
 # set os/VERSION to X.Y.Z-alpha.N with a CHANGELOG.md section, merge
-gh workflow run release-all.yml    # at once: it builds next to CI. Approve "rollout" when your speakers took the drafts
+gh workflow run release-all.yml    # at once: it waits for the Build of the push. Approve "rollout" when your speakers took the drafts
 ```
 
 **Release all** (`release-all.yml`) is every per-release step of [Steps](#steps) for an
@@ -233,10 +233,13 @@ approval of the `rollout` environment instead of a second dispatch:
    deployments from `main` only (see [The rollout environment](#the-rollout-environment)).
    The run summary states the hardware reports: **skipped for an alpha** (ADR 0035), whose bench
    speakers are the rollout approval.
-2. **Build** (`build.yml`, production). It starts at once, next to CI on the commit.
+2. **Build**: the push of the release commit builds it as production (`build.yml`), next to CI,
+   with the install gate and the CVE check in the same run. This run waits for that Build to be
+   green and takes its candidate, so a release is built once, and a second dispatch (after a
+   failed step) builds nothing.
 3. **Release** (`release.yml`) for the release. Its CI check waits for CI on this commit and fails
    when CI fails, so the workflow never publishes a commit CI has not passed. It publishes the
-   candidate of this very run, byte for byte. An alpha's draft is signed there.
+   candidate of that Build, byte for byte. An alpha's draft is signed there.
 4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own
    speakers, then approve the **rollout** deployment of the run.
 5. **Publish**: `sign.yml` with `publish` for the tag. That step also
@@ -247,9 +250,9 @@ A release (not an alpha) stops after Step 3: its hardware reports come from the 
 candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/os-vX.Y.Z` on `main`. Merge
 the reports, then `gh workflow run sign.yml -f tag=os-vX.Y.Z`, install, and
 `-f publish=true`. `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
-is what Steps 1-8 above describe. A push of a `chore(release)` commit does not start the alpha-profile Build, because this
-run builds that commit as production; for a release commit that is not released at once, dispatch
-Build by hand.
+is what Steps 1-8 above describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
+Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs
+(or dispatch Build with `profile=production` on `main`) before Release all.
 
 The first-install feed may name an alpha: new owners install it while no release is out. The
 install scripts install the newest release, and the newest alpha only while there is none.
