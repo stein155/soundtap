@@ -8,6 +8,8 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -335,6 +337,40 @@ func TestChainMeterRejectsSingleExtremeWindow(t *testing.T) {
 	}
 }
 
+// Replays the follower latency that the 150-minute ST20/ST10 soak of 36f8dd3b sampled
+// every 5 s as the follower's windows, one per sample, while the leader stays put. The
+// soak did not log raw windows, so the published latency stands in for them; replayed
+// through the 36f8dd3b filter it gives 84 changes, against 90 on the speakers. Its 10-19
+// ms swings, each a snapclient hard resync, must reach the follower at most twice per 10
+// minutes.
+func TestChainMeterReplaysSoakLatency(t *testing.T) {
+	t.Parallel()
+
+	text, err := os.ReadFile("../../testdata/multiroom-soak-36f8dd3b.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	milli := time.Millisecond
+	leader := chainSample{sink: 310 * milli, upstream: 0, backlog: 15 * milli}
+	samples := strings.Fields(string(text))
+	pair := newMeterPair(leader)
+
+	for _, field := range samples {
+		ms, err := strconv.Atoi(field)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		follower := chainSample{sink: 300 * milli, upstream: time.Duration(ms-265) * milli, backlog: 0}
+		pair.window(leader, follower, leader, follower)
+	}
+
+	if per10 := float64(pair.changes) * 120 / float64(len(samples)); per10 > 2 {
+		t.Errorf("%d latency changes over %d windows, %.1f per 10 min", pair.changes, len(samples), per10)
+	}
+}
+
 // chainStep is a change of the chain TestChainMeterKeepsLeaderAndFollowerClose runs.
 type chainStep struct {
 	name              string
@@ -361,32 +397,34 @@ const (
 const chainSeeds = 1000
 
 // Across 1000 seeds, heavy-tailed noise alone changed latency 11.2 times per 120
-// windows on average (maximum 29) with one-window jumps, versus 4.3 (maximum 13)
-// with confirmation. Uniform noise keeps changes of 20 ms or more within one window;
-// smaller changes and ramps can take up to 8 windows to get within 20 ms.
+// windows on average (maximum 29) with one-window jumps, 4.3 (maximum 13) with
+// confirmation over 10 ms, and 2.3 (maximum 7) with confirmation over 20 ms. A change
+// of 30 ms or more in one part is still taken within one window with uniform noise, and
+// within up to 3 windows (38 ms) or 9 windows (30 ms) with 6 ms sd noise; smaller ones
+// and ramps go through the mean and take up to 12 windows, 23 for a ramp on both speakers.
 func TestChainMeterKeepsLeaderAndFollowerClose(t *testing.T) {
 	t.Parallel()
 
 	milli := time.Millisecond
 	steps := []chainStep{
 		{"follower +38 ms", 38 * milli, 0, false, noiseUniform6, 1, 10, 0},
-		{"follower +19 ms", 19 * milli, 0, false, noiseUniform6, 1, 10, 0},
-		{"leader -25 ms", 0, -25 * milli, false, noiseUniform6, 1, 10, 0},
+		{"follower +19 ms", 19 * milli, 0, false, noiseUniform6, 7, 10, 0},
+		{"leader -25 ms", 0, -25 * milli, false, noiseUniform6, 7, 10, 0},
 		{"follower +60 ms", 60 * milli, 0, false, noiseUniform6, 1, 10, 0},
-		{"both +19 ms", 19 * milli, 19 * milli, false, noiseUniform6, 1, 10, 0},
-		{"both +11 ms, no noise", 11 * milli, 11 * milli, false, noiseNone, 1, 10, 0},
+		{"leader -30 ms", 0, -30 * milli, false, noiseUniform6, 1, 10, 0},
+		{"both +19 ms", 19 * milli, 19 * milli, false, noiseUniform6, 12, 10, 0},
+		{"both +11 ms, no noise", 11 * milli, 11 * milli, false, noiseNone, 4, 10, 0},
 		{"both +11 ms", 11 * milli, 11 * milli, false, noiseUniform6, 8, 10, 0},
-		{"both +15 ms", 15 * milli, 15 * milli, false, noiseUniform6, 8, 10, 0},
+		{"both +15 ms", 15 * milli, 15 * milli, false, noiseUniform6, 10, 10, 0},
 		{"opposite 18 ms", 18 * milli, -18 * milli, false, noiseUniform6, 8, 10, 0},
-		{"both ramp 40 ms", 40 * milli, 40 * milli, true, noiseUniform6, 8, 10, 0},
+		{"both ramp 40 ms", 40 * milli, 40 * milli, true, noiseUniform6, 23, 10, 0},
 		{"no change", 0, 0, false, noiseUniform6, 0, 10, 0},
-		{"no change, heavy tails", 0, 0, false, noiseHeavy, 10, 15, 5},
-		// With 6 ms sd noise, the worst time over 20 ms apart rose from 6 or 7
-		// to 9 windows (45 s), an accepted cost of rejecting isolated jumps.
-		{"no change, 6 ms sd", 0, 0, false, noiseGauss6, 9, 21, 6},
-		{"follower +38 ms, 6 ms sd", 38 * milli, 0, false, noiseGauss6, 9, 23, 0},
-		{"both +15 ms, 6 ms sd", 15 * milli, 15 * milli, false, noiseGauss6, 9, 19, 0},
-		{"both ramp 40 ms, 6 ms sd", 40 * milli, 40 * milli, true, noiseGauss6, 9, 20, 0},
+		{"no change, heavy tails", 0, 0, false, noiseHeavy, 5, 7, 2.5},
+		{"no change, 6 ms sd", 0, 0, false, noiseGauss6, 0, 6, 2},
+		{"follower +38 ms, 6 ms sd", 38 * milli, 0, false, noiseGauss6, 3, 6, 0},
+		{"follower -30 ms, 6 ms sd", -30 * milli, 0, false, noiseGauss6, 9, 6, 0},
+		{"both +15 ms, 6 ms sd", 15 * milli, 15 * milli, false, noiseGauss6, 11, 7, 0},
+		{"both ramp 40 ms, 6 ms sd", 40 * milli, 40 * milli, true, noiseGauss6, 23, 12, 0},
 	}
 
 	for _, step := range steps {

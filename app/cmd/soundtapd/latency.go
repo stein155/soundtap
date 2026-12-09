@@ -417,11 +417,12 @@ func (st *chainState) publish(window chainSample, out chainOut) {
 const chainSmoothing = 8
 
 // Two consecutive windows at least chainDrift off the earlier mean on the same side
-// confirm a change. The 150-minute ST20/ST10 soak saw 161 latency changes, 22 of
-// the 37 changes of at least 20 ms undone within 15 s: isolated jumps caused resyncs.
-// With simulated heavy-tailed noise, confirmation reduces changes per 120 windows
-// from 11.2 to 4.3 on average, and the maximum from 29 to 13 across 1000 seeds.
-const chainDrift = 10 * time.Millisecond
+// confirm a change, which the mean then takes at once; anything smaller goes through the
+// mean. At 10 ms, a 5 s window's noise on an ST10 following an ST20 confirmed 10-19 ms
+// changes about once every 100 s, each a hard resync, and the next pair often undid it:
+// 83 of the 90 changes in the 150-minute soak of 36f8dd3b. Replaying that soak's latency
+// at 20 ms gives 19 changes instead of 84 (TestChainMeterReplaysSoakLatency).
+const chainDrift = 20 * time.Millisecond
 
 // chainFilter smooths the windows of a speaker that plays steadily: a follower once it is
 // heard, and a leader. A held follower uses its raw windows, which the hold compares.
