@@ -16,14 +16,20 @@ RESTORE = "mv /run/audio-bin/app/soundtapd.new /run/audio-bin/app/soundtapd"
 COPY = "cp /opt/soundtap/soundtapd /run/audio-bin/app/soundtapd.new"
 
 
-def run_loop(daemon_body: str, uptime_step: int, *, cp_fails_once: bool = False) -> tuple[list[str], str, list[str]]:
-    """Run soundtapd_loop with an override installed; return (calls, log, override files left)."""
+def run_loop(daemon_body: str, uptime_step: int, *, cp_fails_once: bool = False,
+             fails: str | None = None) -> tuple[list[str], str, list[str]]:
+    """Run soundtapd_loop with an override installed; return (calls, log, override files left).
+
+    fails is the override's .fails count from earlier boots, if any.
+    """
     with tempfile.TemporaryDirectory() as d:
         init = InitScript(d)
         override = init.nv / "soundtap/soundtapd.override"
         override.parent.mkdir()
         for ext in (".gz", ".base", ".trial"):
             override.with_name(override.name + ext).touch()
+        if fails is not None:
+            override.with_name(override.name + ".fails").write_text(fails)
         init.stub("sleep")
         # The probe misses only while the daemon is up and the built-in binary is not in yet.
         # The stubbed sleep makes the watchdog instant: without this it could kill a daemon
@@ -34,7 +40,8 @@ def run_loop(daemon_body: str, uptime_step: int, *, cp_fails_once: bool = False)
                          f'echo $n >"{d}/uptime"\necho $n')
         init.stub("cp", f'[ -e "{d}/cp-failed" ] || {{ : >"{d}/cp-failed"; exit 1; }}' if cp_fails_once else "")
         init.stub("chmod")
-        init.stub("mv")
+        init.stub("mv", 'case "$1" in *.fails.tmp) /bin/mv "$@" ;; esac')  # the count is real
+        init.stub("sync")
         init.stub("devmem", "echo 0x00000000")  # a confirmed boot: no crash-loop reboot
         init.stub("reboot")
         init.stub("soundtapd", f'! grep -qx "{RESTORE}" "{init.calls_file}" || {{ kill $PPID; exit 0; }}\n'
@@ -102,6 +109,56 @@ def run_trial(*, usable: bool) -> tuple[list[str], str, list[str]]:
         return init.calls(), init.log.read_text(), left
 
 
+def boot_check(*, reset_status: str | None, fails: str | None) -> tuple[str, list[str], str | None]:
+    """Run check_soundtapd_override on a confirmed override (no .trial) of this firmware.
+
+    reset_status is what record_reset_cause kept of PRM_RSTST, fails the override's .fails.
+    Returns (log, override files left, .fails content).
+    """
+    with tempfile.TemporaryDirectory() as d:
+        init = InitScript(d)
+        override = init.nv / "soundtap/soundtapd.override"
+        override.parent.mkdir()
+        override.with_name(override.name + ".gz").touch()
+        override.with_name(override.name + ".base").write_text("f00d")
+        if fails is not None:
+            override.with_name(override.name + ".fails").write_text(fails)
+        if reset_status is not None:
+            (init.run_dir / "reset-status").write_text(reset_status + "\n")
+        init.stub("sha256sum", 'echo "f00d  $1"')
+        init.stub("gunzip")
+        init.stub("chmod")
+        init.stub("mv", '/bin/mv "$@"')
+        init.stub("sync")
+        init.run(f'APP_DIR="{init.app}" SOUNDTAPD_BIN="{init.app}/soundtapd" BOOT_TRACE="{d}/boot-trace"\n'
+                 'check_soundtapd_override')
+        left = sorted(p.name for p in override.parent.iterdir())
+        count = override.with_name(override.name + ".fails")
+        return init.log.read_text(), left, count.read_text() if count.exists() else None
+
+
+def run_healthy(fails: str) -> list[str]:
+    """Run soundtapd_loop on a confirmed override that answers for 10 minutes; return the override files left."""
+    with tempfile.TemporaryDirectory() as d:
+        init = InitScript(d)
+        override = init.nv / "soundtap/soundtapd.override"
+        override.parent.mkdir()
+        for ext in (".gz", ".base"):
+            override.with_name(override.name + ext).touch()
+        override.with_name(override.name + ".fails").write_text(fails)
+        init.stub("sleep")
+        init.stub("wget")
+        init.stub("cut", "echo 1000")
+        init.stub("sync")
+        init.stub("devmem", "echo 0x00000000")
+        init.stub("soundtapd", f'while [ ! -e "{init.root_run}/soundtapd.healthy" ]; do /bin/sleep 0.05; done\n'
+                               'kill $PPID')
+        init.run(f'APP_DIR=/run/audio-bin/app SOUNDTAPD_BIN="{init.bin}/soundtapd" SOUNDTAPD_OVERRIDE="{override}"\n'
+                 f'WATCHDOG_DISARM="{init.run_dir}/booted" CRASH_REBOOT= BOOT_TRACE="{d}/boot-trace"\n'
+                 'soundtapd_loop', check=False)
+        return sorted(p.name for p in override.parent.iterdir())
+
+
 class SoundtapdRollback(unittest.TestCase):
     """soundtapd_loop's restarts and override rollback."""
 
@@ -150,6 +207,46 @@ class SoundtapdRollback(unittest.TestCase):
         self.assertEqual(calls.count("soundtapd -home /mnt/nv/soundtap"), 5)
         self.assertNotIn("reboot -f", calls)
         self.assertEqual(left, [])
+
+    def test_watchdog_resets_drop_a_confirmed_override(self) -> None:
+        """A confirmed override that ends in a watchdog reset each boot is dropped at the third.
+
+        W40 on the ST300: a soundtapd whose HTTP hangs stops feeding the hardware watchdog,
+        which resets the board before the third liveness kill. Before, the boot after found
+        no .trial and ran the same override again, a reset every few minutes for ever.
+        """
+        log, left, count = boot_check(reset_status="0x00000010", fails=None)
+        self.assertIn("running the uploaded override", log)
+        self.assertEqual(count, "1\n")
+        log, left, count = boot_check(reset_status="0x00000010", fails="1\n")
+        self.assertIn("running the uploaded override", log)
+        self.assertEqual(count, "2\n")
+        log, left, count = boot_check(reset_status="0x00000010", fails="2\n")
+        self.assertIn("soundtapd override dropped: it failed 3 times in a row (the last a watchdog reset)", log)
+        self.assertNotIn("running the uploaded override", log)
+        self.assertEqual(left, [])
+
+    def test_other_resets_do_not_count(self) -> None:
+        """A cold start or a reboot leaves the count as it was; an unreadable count reads as 0."""
+        for status in (None, "0x00000001", "0x00000002"):
+            log, _, count = boot_check(reset_status=status, fails="2\n")
+            self.assertIn("running the uploaded override", log)
+            self.assertEqual(count, "2\n")
+        log, _, count = boot_check(reset_status="0x00000012", fails="09\n")
+        self.assertIn("running the uploaded override", log)
+        self.assertEqual(count, "1\n")
+
+    def test_kills_and_watchdog_resets_add_up(self) -> None:
+        """Two watchdog resets and then a liveness kill drop the override: the count is kept on /mnt/nv."""
+        calls, log, left = run_loop("exec /bin/sleep 600", 200, fails="2\n")
+        self.assertEqual(log.count("no answer on /api/info 5 times"), 1)
+        self.assertIn("soundtapd override dropped: it failed 3 times in a row", log)
+        self.assertEqual(calls.count(RESTORE), 1)
+        self.assertEqual(left, [])
+
+    def test_ten_minutes_of_answers_clear_the_count(self) -> None:
+        """An override that answers for 10 minutes starts again from no failures."""
+        self.assertEqual(run_healthy("2\n"), ["soundtapd.override.base", "soundtapd.override.gz"])
 
 
 if __name__ == "__main__":

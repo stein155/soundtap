@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -666,9 +667,15 @@ func (u *soundtapdUpdate) store(path string) error {
 		return fmt.Errorf("storing the compressed upload: %w", err)
 	}
 	// The old override is gone from here on: a failure leaves none, not a half one.
+	// .fails is init's count of the old one's failures (liveness kills, watchdog resets);
+	// a new upload starts at none.
 	// .trial is written by the boot that runs it too, but this process restarts it now,
 	// and a hang from here on must also be undone by the next boot.
-	err = os.WriteFile(u.override+".trial", nil, storedMode)
+	err = os.Remove(u.override + ".fails")
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		err = os.WriteFile(u.override+".trial", nil, storedMode)
+	}
+
 	if err == nil {
 		err = atomicjson.WriteFile(u.override+".base", []byte(baseSum), storedMode)
 	}
@@ -683,7 +690,7 @@ func (u *soundtapdUpdate) store(path string) error {
 }
 
 func (u *soundtapdUpdate) clear() {
-	for _, suffix := range []string{".base", ".gz", ".trial"} {
+	for _, suffix := range []string{".base", ".gz", ".trial", ".fails"} {
 		_ = os.Remove(u.override + suffix)
 	}
 }

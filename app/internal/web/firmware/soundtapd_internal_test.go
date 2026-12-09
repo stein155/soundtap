@@ -100,9 +100,20 @@ func TestSoundTapdUploadRunsAndIsKeptForTheNextBoot(t *testing.T) {
 	app := soundtapdServer(t)
 	update := app.update
 
+	// init's failure count of an override uploaded before this one.
+	err := os.WriteFile(update.override+".fails", []byte("2\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	upload := append(append([]byte{}, app.bin...), 0) // differs from base, still the same ELF
 	if rec := postSoundTapd(t, app.handler, upload, confirmSoundTapd); rec.Code != 200 {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+
+	_, err = os.Stat(update.override + ".fails")
+	if err == nil {
+		t.Error(".fails kept: the new upload starts with the old one's failures")
 	}
 
 	if got, _ := os.ReadFile(update.run); !bytes.Equal(got, upload) {
@@ -201,6 +212,11 @@ func TestSoundTapdDeleteGoesBackToTheFirmwaresOwn(t *testing.T) {
 	<-app.restarted
 	app.handler.firmware.mu.Unlock() // the restart would have ended the process
 
+	err := os.WriteFile(app.update.override+".fails", []byte("1\n"), 0o600) // init counted a failure
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodDelete, soundtapdUpdatePath, http.NoBody)
 	req.Header.Set("X-SoundTap-Confirm", "soundtapd")
 
@@ -215,7 +231,7 @@ func TestSoundTapdDeleteGoesBackToTheFirmwaresOwn(t *testing.T) {
 		t.Error("the running copy is not the firmware's")
 	}
 
-	for _, suffix := range []string{".gz", ".base", ".trial"} {
+	for _, suffix := range []string{".gz", ".base", ".trial", ".fails"} {
 		_, err := os.Stat(app.update.override + suffix)
 		if err == nil {
 			t.Errorf("%s left behind", suffix)

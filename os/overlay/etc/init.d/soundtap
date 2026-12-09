@@ -524,7 +524,36 @@ soundtapd_base() {
 drop_soundtapd_override() {
 	log "soundtapd override dropped: $*"
 	bootmark "soundtapd override dropped: $*"
-	rm -f "${SOUNDTAPD_OVERRIDE}.gz" "${SOUNDTAPD_OVERRIDE}.base" "${SOUNDTAPD_OVERRIDE}.trial"
+	rm -f "${SOUNDTAPD_OVERRIDE}.gz" "${SOUNDTAPD_OVERRIDE}.base" "${SOUNDTAPD_OVERRIDE}.trial" \
+		"${SOUNDTAPD_OVERRIDE}.fails"
+}
+# .fails counts an override's failures since it last ran 10 minutes in a row: liveness
+# kills, quick exits and the watchdog resets of boots that ran it. It lives on /mnt/nv
+# because a hung soundtapd stops feeding the hardware watchdog (ADR 0052), whose reset
+# comes before the third liveness kill and would lose a count kept in memory; the boot
+# after a reset would run the same override again, for ever. The count goes up by a
+# synced write to a new name and a rename, so a reset leaves the old count or the new
+# one. An upload removes it (a new override starts at 0), as does a drop.
+override_fails() {
+	n=$(cat "${SOUNDTAPD_OVERRIDE}.fails" 2>/dev/null) || n=0  # none yet: 0
+	case "${n}" in '' | *[!0-9]* | 0?* | ?????????*) n=0 ;; *) ;; esac  # junk, octal or too long for sh: 0
+	echo $((n + 0))
+}
+# count_override_failure: add one to .fails; prints the new count.
+count_override_failure() {
+	n=$(($(override_fails) + 1))
+	# rm first: the directory is soundtapd's, and root writes no file through a link in it.
+	rm -f "${SOUNDTAPD_OVERRIDE}.fails.tmp"
+	{ printf '%s\n' "${n}" >"${SOUNDTAPD_OVERRIDE}.fails.tmp" && sync \
+		&& mv "${SOUNDTAPD_OVERRIDE}.fails.tmp" "${SOUNDTAPD_OVERRIDE}.fails" && sync; } \
+		|| log "WARNING: soundtapd override failure ${n} not kept on /mnt/nv" >&2  # stdout is the count
+	echo "${n}"
+}
+# WDT1 (PRM_RSTST bit 4, record_reset_cause) reset the board before this boot.
+watchdog_reset() {
+	rstst=$(cat "${RUN_DIR}/reset-status" 2>/dev/null) || return 1  # not read: no reset known
+	case "${rstst}" in 0x*) ;; *) return 1 ;; esac
+	[ $((rstst & 0x10)) -ne 0 ]
 }
 # app_usable says whether the owner can still get out of a running app: its web page loads,
 # and an empty POST to the app and firmware update routes gets a 4xx refusal (not 404,
@@ -538,7 +567,7 @@ app_usable() {
 	done
 }
 check_soundtapd_override() {
-SOUNDTAPD_OVERRIDE=/mnt/nv/soundtap/soundtapd.override
+SOUNDTAPD_OVERRIDE=${NV_DIR}/soundtap/soundtapd.override
 if [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
 	if [ "${SOUNDTAPD_BIN}" != "${APP_DIR}/soundtapd" ]; then
 		drop_soundtapd_override "no /run/audio-bin"
@@ -546,6 +575,8 @@ if [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
 		drop_soundtapd_override "it never ran 60 s"
 	elif [ "$(sha256sum /opt/soundtap/soundtapd | cut -d' ' -f1 || true)" != "$(cat "${SOUNDTAPD_OVERRIDE}.base" || true)" ]; then
 		drop_soundtapd_override "made for other firmware"
+	elif watchdog_reset && override_failed=$(count_override_failure) && [ "${override_failed}" -ge 3 ]; then
+		drop_soundtapd_override "it failed 3 times in a row (the last a watchdog reset)"
 	elif : >"${SOUNDTAPD_OVERRIDE}.trial" \
 		&& rm -f "${APP_DIR}/soundtapd.new" \
 		&& gunzip -c "${SOUNDTAPD_OVERRIDE}.gz" >"${APP_DIR}/soundtapd.new" \
@@ -560,9 +591,11 @@ fi
 }
 # Keeps soundtapd running. An override that fails three times in a row is replaced by
 # the firmware's own copy, even after it was confirmed, so one that crashes every minute
-# or so cannot live forever. A failure is an exit within 120 s of starting, or a
-# liveness kill however long the process lived: a kill comes 210 s after the start at
-# the earliest, past that window. Only 10 minutes of answers in a row clear the count.
+# or so cannot live forever. A failure is an exit within 120 s of starting, a
+# liveness kill however long the process lived (a kill comes 210 s after the start at
+# the earliest, past that window), or a watchdog reset of a boot that ran it (counted by
+# check_soundtapd_override). Only 10 minutes of answers in a row clear the count, which
+# .fails keeps across resets.
 # An override is confirmed once it answers GET /api/info after 60 s and app_usable
 # holds; a bound listener alone would confirm one that hangs. One that answers /api/info for five
 # minutes but never passes app_usable is replaced by the built-in copy. From then on the same request every 30 s is the liveness
@@ -626,7 +659,10 @@ soundtapd_loop() {
 							exit 0
 						fi
 					fi
-					[ "${ok}" -ne 20 ] || : >"${ROOT_RUN_DIR}/soundtapd.healthy"
+					if [ "${ok}" -eq 20 ]; then
+						: >"${ROOT_RUN_DIR}/soundtapd.healthy"
+						rm -f "${SOUNDTAPD_OVERRIDE}.fails" && sync
+					fi
 				else
 					ok=0
 					miss=$((miss + 1))
@@ -648,13 +684,15 @@ soundtapd_loop() {
 		[ "${ran}" -le 60 ] || delay=2
 		log "soundtapd exited (${rc}), restarting in ${delay}s"
 		[ ! -e "${ROOT_RUN_DIR}/soundtapd.healthy" ] || fails=0
+		override_failed=0
 		if [ -e "${ROOT_RUN_DIR}/soundtapd.hung" ] || [ "${ran}" -lt 120 ]; then
 			fails=$((fails + 1))
+			[ ! -f "${SOUNDTAPD_OVERRIDE}.base" ] || override_failed=$(count_override_failure)
 		fi
 		rm -f "${ROOT_RUN_DIR}/soundtapd.healthy" "${ROOT_RUN_DIR}/soundtapd.hung"
 		# The built-in copy goes in first: dropping the override first would take .base, and
 		# with it every retry, should this copy fail.
-		if [ "${fails}" -ge 3 ] && [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
+		if [ "${override_failed}" -ge 3 ] && [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
 			if soundtapd_base; then
 				drop_soundtapd_override "it failed 3 times in a row"
 				fails=0
