@@ -17,14 +17,15 @@
 
 #include "../src/ring.c"
 /* A test may watch src/sta.c's copies (an interrupt in the middle of a key install): it defines
- * SIM_STA_COPY as the name of its own copy function, declared before this header. */
-#ifdef SIM_STA_COPY
+ * SIM_STA_COPY as the name of its own copy function, declared before this header. Otherwise the
+ * name stays copy_bytes, a default rather than an #ifdef, so cppcheck checks no test a second
+ * time with SIM_STA_COPY set to a name no test declares. */
+#ifndef SIM_STA_COPY
+#define SIM_STA_COPY copy_bytes
+#endif
 #define copy_bytes SIM_STA_COPY
-#endif
 #include "../src/sta.c"
-#ifdef SIM_STA_COPY
 #undef copy_bytes
-#endif
 #include "../src/mac.c"
 #include "../src/scan.c"
 #include "../src/xport.c"
