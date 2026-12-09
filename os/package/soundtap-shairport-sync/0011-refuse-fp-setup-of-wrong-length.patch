@@ -1,0 +1,35 @@
+From: SoundTap contributors
+Subject: [PATCH] Refuse an fp-setup of the wrong length
+
+handle_fp_setup read fixed offsets of the request body and, for the
+second setup message, copied the body's last 20 bytes into its reply,
+without looking at the body's length. A short or empty body made it
+read stale bytes of the buffer, and a body under 20 bytes made it send
+back 20 bytes read from before the buffer.
+
+The two FairPlay setup messages are 16 and 164 bytes. A body of any
+other length is now answered 400 and nothing is read from it.
+
+Upstream: not yet reported
+
+diff --git a/rtsp.c b/rtsp.c
+index 77f2b61..d591e48 100644
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -1997,6 +1997,16 @@ void handle_fp_setup(__attribute__((unused)) rtsp_conn_info *conn, rtsp_message
+         conn->ap2_client_name);
+   debug_log_rtsp_message_conn(conn, 2, "fp-setup request", req);
+ 
++  // SoundTap: a FairPlay setup message is 16 bytes (setup 1) or 164 bytes (setup 2). The reply
++  // reads fixed offsets of the body and, for setup 2, its last 20 bytes, so a body of any other
++  // length is refused before anything is read from it.
++  if ((req->contentlength != 16) && (req->contentlength != 164)) {
++    debug(1, "Connection %d: refused an fp-setup of %u bytes.", conn->connection_number,
++          req->contentlength);
++    resp->respcode = 400;
++    return;
++  }
++
+   /* Fairplay magic */
+   static uint8_t server_fp_reply1[] =
+       "\x46\x50\x4c\x59\x03\x01\x02\x00\x00\x00\x00\x82\x02\x00\x0f\x9f\x3f\x9e\x0a"

@@ -153,7 +153,7 @@ index 4d2ce52..e786906 100644
    }
  
 diff --git a/utilities/rtsp_message_utilities.h b/utilities/rtsp_message_utilities.h
-index c01f197..c7f17ee 100644
+index c01f197..d1888e6 100644
 --- a/utilities/rtsp_message_utilities.h
 +++ b/utilities/rtsp_message_utilities.h
 @@ -4,6 +4,9 @@
@@ -162,7 +162,7 @@ index c01f197..c7f17ee 100644
  rtsp_message *msg_init(void);
 +// msg_handle_line returns -1 while headers follow, then the body's length, or this for a
 +// Content-Length that is not a plain decimal that fits an int (SoundTap).
-+#define MSG_BAD_CONTENT_LENGTH -2
++#define MSG_BAD_CONTENT_LENGTH (-2)
  int msg_handle_line(rtsp_message **pmsg, char *line);
  int msg_add_header(rtsp_message *msg, char *name, char *value);
  char *msg_get_header(rtsp_message *msg, char *name);
