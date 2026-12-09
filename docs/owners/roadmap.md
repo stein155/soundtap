@@ -133,8 +133,15 @@ for 1.0 by the owner's decision; their earlier results stay in the install recor
       so far.
 - [ ] Multiroom sync ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md)) checked by ear
       and by recording: followers within about 20 ms of the leader.
+- [ ] An optional login for the web page and the API: off unless the owner turns it on, and
+      offered during setup.
 
 ## After the first release
+
+- [ ] A Home Assistant integration (`soundtap`, through HACS) with a full media player, so a
+      speaker needs neither DLNA nor MQTT in Home Assistant. Optional: both keep working.
+- [ ] A Sendspin player, so Music Assistant plays to SoundTap speakers in sync.
+- [ ] An Android app that finds the speakers and installs SoundTap from the phone.
 
 - [ ] PR CI under 15 minutes, and a cold `build.yml` under an hour on a GitHub-hosted runner.
       CI takes 6 to 13 minutes per push to `main` and `build.yml` 29 to 82 minutes with its
