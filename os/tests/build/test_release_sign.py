@@ -113,7 +113,6 @@ class SignStatementTest(unittest.TestCase):
         release.mkdir(parents=True)
         (release / "release.go").write_text(
             f'package release\n\nconst PublicKey = "{base64.b64encode(der[-32:]).decode()}"\n')
-        (self.tmp / "app/VERSION").write_text("0.7.0\n")
         (self.tmp / "os").mkdir()
         (self.tmp / "os/VERSION").write_text("0.4.0\n")
 
@@ -162,9 +161,9 @@ class SignStatementTest(unittest.TestCase):
         """A package is Core, at os/VERSION, and alpha by default."""
         self.assertEqual(self.statement(b"BOSE package"), ("core", "alpha", "0.4.0"))
 
-    def test_an_elf_is_an_app_from_app_version(self) -> None:
-        """An ELF is an app, at app/VERSION."""
-        self.assertEqual(self.statement(b"\x7fELF binary"), ("app", "alpha", "0.7.0"))
+    def test_an_elf_is_an_app_from_os_version(self) -> None:
+        """An ELF is an app, at os/VERSION."""
+        self.assertEqual(self.statement(b"\x7fELF binary"), ("app", "alpha", "0.4.0"))
 
     def test_a_release_names_kind_version_and_profile(self) -> None:
         """A release names its kind, version and profile, an alpha included."""

@@ -61,7 +61,7 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertNotIn("self-hosted", workflow)
         self.assertNotIn("dist/reuse", workflow)
         self.assertNotIn("dist/reuse", release)
-        self.assertEqual(release.count("runs-on: ubuntu-24.04"), 3)
+        self.assertEqual(release.count("runs-on: ubuntu-24.04"), 2)
         self.assertEqual(set(re.findall(r"runs-on: (\S+)", ci)), {"ubuntu-24.04"})
         for path in (root / ".github/workflows").glob("*.yml"):
             text = path.read_text()
@@ -98,10 +98,9 @@ class ReleaseShapeTest(unittest.TestCase):
         """ADR 0035: tags and names come from the VERSION files, never from a typed input."""
         self.assertNotIn("version:", release.split("jobs:")[0])
         self.assertIn("tag=os-v$version stu=SoundTap-Core-$version.stu", release)
-        self.assertIn("tag=app-v$version bin=SoundTap-app-$version-armv7.bin", release)
-        self.assertIn('--title "SoundTap Core $version"', release)
-        self.assertIn('--title "SoundTap app $version"', release)
-        self.assertEqual(release.count("tools/release/notes.py"), 2)
+        self.assertNotIn("tag=app-v", release)
+        self.assertIn('--title "SoundTap $version"', release)
+        self.assertEqual(release.count("tools/release/notes.py"), 1)
 
     def test_release_publishes_the_build_of_this_commit(self) -> None:
         """Release downloads the candidate the Build run made from this very commit."""
@@ -115,9 +114,9 @@ class ReleaseShapeTest(unittest.TestCase):
 
         HostedDraftTest runs the Core lane's script with both.
         """
-        self.assertEqual(release.count('if [[ "$version" == *-alpha.* ]]; then pre=(--prerelease); fi'), 2)
-        self.assertEqual(release.count('--draft "${pre[@]}"'), 2)
-        self.assertEqual(release.count("--prerelease"), 2)
+        self.assertEqual(release.count('if [[ "$version" == *-alpha.* ]]; then pre=(--prerelease); fi'), 1)
+        self.assertEqual(release.count('--draft "${pre[@]}"'), 1)
+        self.assertEqual(release.count("--prerelease"), 1)
 
     def test_neither_lane_publishes_a_commit_ci_has_not_passed(self) -> None:
         """ADR 0035: neither lane publishes a commit CI has not passed on.
@@ -125,7 +124,7 @@ class ReleaseShapeTest(unittest.TestCase):
         Both lanes wait on the README screenshots of the released UI (test_screenshots.py).
         """
         self.assertIn('-w build-stu.yml --commit "$GITHUB_SHA"', release)
-        self.assertEqual(release.count("needs: ci-passed"), 2)
+        self.assertEqual(release.count("needs: ci-passed"), 1)
         self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', release.split("\n  release:")[0])
 
     def test_release_never_sees_the_release_key(self) -> None:
@@ -138,7 +137,7 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertNotIn("sign.sh", release)
         self.assertNotIn("secrets.", release)
         self.assertNotIn("environment:", release)
-        self.assertEqual(release.count("--draft"), 2)
+        self.assertEqual(release.count("--draft"), 1)
         sign_release = (root / "tools/release/sign-release.sh").read_text()
         self.assertIn("sign.sh", sign_release)
         self.assertIn("--draft=false", sign_release)
@@ -149,14 +148,29 @@ class ReleaseShapeTest(unittest.TestCase):
         GitHub gives a called workflow no secret, its environment's included, unless the caller
         inherits them; release.yml's own jobs still read none.
         """
-        for job, needs in (("sign-os", "release"), ("sign-app", "app")):
+        for job, needs in (("sign-os", "release"),):
             block = release.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn(f"needs: {needs}\n", block, job)
             self.assertIn(f"if: contains(needs.{needs}.outputs.tag, '-alpha.')\n", block, job)
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
             self.assertNotIn("publish", block, job)
             self.assertIn("    secrets: inherit", block.splitlines(), job)
-        self.assertEqual(release.count('echo "tag=$tag" >> "$GITHUB_OUTPUT"'), 2)
+        self.assertEqual(release.count('echo "tag=$tag" >> "$GITHUB_OUTPUT"'), 1)
+
+
+    def test_field_contract(self) -> None:
+        """Releases keep the shape every speaker since alpha.1 updates from (ADR 0140).
+
+        The tag os-v<version>, its SoundTap-Core-<version>.stu and a kind=core .sig of the tag's version.
+        """
+        update = (root / "app/internal/update/update.go").read_text()
+        sign_release = (root / "tools/release/sign-release.sh").read_text()
+        self.assertIn('return "SoundTap-Core-" + strings.TrimPrefix(tag, "os-v") + ".stu", true', update)
+        self.assertIn("release.Verify(m.keys, sig, release.KindCore)", update)
+        self.assertIn('statement.Version != strings.TrimPrefix(tag, "os-v")', update)
+        self.assertIn("tag=os-v$version stu=SoundTap-Core-$version.stu", release)
+        self.assertIn("os-v*) kind=core version=${tag#os-v}", sign_release)
+        self.assertIn('[ "${asset}" = "SoundTap-Core-${version}.stu" ]', sign_release)
 
 
 class ReleaseAllTest(unittest.TestCase):
@@ -166,11 +180,11 @@ class ReleaseAllTest(unittest.TestCase):
         """The checks come first, then the production build, which starts at once; both lanes wait for it, and the os lane takes this run's candidate."""
         self.assertIn("uses: ./.github/workflows/build.yml\n    with:\n      profile: production\n", release_all)
         self.assertIn("  build:\n    needs: preflight\n", release_all)
-        for job, lane in (("release-os", "os"), ("release-app", "app")):
+        for job in ("release-os",):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn("needs: build\n", block, job)
             self.assertIn("uses: ./.github/workflows/release.yml\n", block, job)
-            self.assertIn(f"lane: {lane}\n", block, job)
+            self.assertNotIn("lane:", block, job)
         self.assertIn("build-run: ${{ github.run_id }}", release_all)
         self.assertNotIn("needs:", release_all.split("\n  preflight:\n", 1)[1].split("\n\n", 1)[0])
         self.assertNotIn("inputs:", release_all.split("\njobs:")[0])
@@ -182,7 +196,8 @@ class ReleaseAllTest(unittest.TestCase):
         block = release_all.split("\n  preflight:\n", 1)[1].split("\n\n  build:\n", 1)[0]
         self.assertIn('test "$GITHUB_REF" = refs/heads/main', block)
         self.assertIn('python3 tools/release/changelog.py check "$tag"', block)
-        self.assertIn("os/VERSION and app/VERSION must both be alphas or both releases", block)
+        self.assertIn("os/VERSION", block)
+        self.assertNotIn("app/VERSION", block)
         self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', block)
         self.assertIn("Hardware reports: SKIPPED for an alpha (ADR 0035)", block)
         self.assertIn("sign.yml refuses until releases/os-v", block)
@@ -196,8 +211,8 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("    environment: rollout\n", release_all)
         self.assertIn("required_reviewers", release_all)
         self.assertIn("  rollout:\n    needs: announce\n", release_all)
-        self.assertIn("  announce:\n    needs: [preflight, release-os, release-app]\n    if: needs.preflight.outputs.alpha == 'true'", release_all)
-        for job, needs in (("publish-os", "release-os"), ("publish-app", "release-app")):
+        self.assertIn("  announce:\n    needs: [preflight, release-os]\n    if: needs.preflight.outputs.alpha == 'true'", release_all)
+        for job, needs in (("publish-os", "release-os"),):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn(f"needs: [{needs}, rollout]\n", block, job)
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
@@ -276,7 +291,7 @@ class CveJobTest(unittest.TestCase):
 def core_release_script() -> str:
     """Return the workflow's actual Core draft script, to run against local candidate fixtures."""
     section = release.split("      - name: Publish the candidate built from this commit\n", 1)[1]
-    block = section.split("        run: |\n", 1)[1].split("\n  app:", 1)[0]
+    block = section.split("        run: |\n", 1)[1].split("\n  # An alpha needs", 1)[0]
     return textwrap.dedent(block)
 
 
@@ -404,7 +419,7 @@ esac
         result, created, _ = self.draft("success", version="0.1.0-alpha.1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--prerelease", created)
-        self.assertIn("SoundTap Core 0.1.0-alpha.1", created)
+        self.assertIn("SoundTap 0.1.0-alpha.1", created)
         for scenario in ("alpha", "missing-tar", "commit"):
             with self.subTest(scenario=scenario):
                 result, created, _ = self.draft(scenario, version="0.1.0-alpha.1")
@@ -430,7 +445,7 @@ esac
                 result, _, notes = self.draft("success", version=version,
                                               tags=tags if previous else "os-v0.1.0-alpha.1\n")
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(notes[4:notes.index("--preview")], [previous] if previous else [])
+                self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
                 self.assertEqual(notes[notes.index("--preview") + 1], f"SoundTap-Core-{version}-preview.stu")
 
 
@@ -601,7 +616,7 @@ exit {1 if fail else 0}
 
     def test_an_alpha_is_signed_without_reports_and_the_key_removed(self) -> None:
         """An alpha or an app is signed without reports, the key reaching openssl intact and removed after."""
-        for tag in ("os-v0.1.0-alpha.1", "app-v0.1.0-alpha.1", "app-v0.1.0"):
+        for tag in ("os-v0.1.0-alpha.1",):
             with self.subTest(tag=tag):
                 results, log, temp = self.run_job(tag)
                 self.assertTrue(all(done.returncode == 0 for _, done in results), results)
@@ -642,7 +657,7 @@ exit {1 if fail else 0}
 
     def test_a_failed_signature_removes_the_key_and_publishes_nothing(self) -> None:
         """A failed signature still removes the key and publishes nothing."""
-        results, log, temp = self.run_job("app-v0.1.0", publish=True, fail=True)
+        results, log, temp = self.run_job("os-v0.1.0-alpha.1", publish=True, fail=True)
         self.assertNotEqual(results[-2][1].returncode, 0)
         self.assertEqual(results[-1][0], "Remove the release key")
         self.assertNotIn("--publish", log)
@@ -657,6 +672,7 @@ exit {1 if fail else 0}
                          ("candidate-abc", "refs/heads/main"),
                          ("os-v0.1.0; echo pwned", "refs/heads/main"),
                          ("os-v0.1.0\nos-v0.2.0", "refs/heads/main"),
+                         ("app-v0.1.0", "refs/heads/main"),
                          ("app-v$(id)", "refs/heads/main")):
             with self.subTest(tag=tag, ref=ref):
                 results, log, temp = self.run_job(tag, ref=ref, reports=True)
@@ -666,7 +682,7 @@ exit {1 if fail else 0}
 
     def test_an_empty_key_secret_is_refused(self) -> None:
         """An empty key secret is refused."""
-        results, log, temp = self.run_job("app-v0.1.0", key="")
+        results, log, temp = self.run_job("os-v0.1.0-alpha.1", key="")
         self.assertIn("no SOUNDTAP_RELEASE_KEY", results[-2][1].stderr)
         self.assertEqual(log, "")
         self.assertEqual(list(temp.iterdir()), [])

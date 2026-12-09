@@ -30,8 +30,8 @@ SOUNDTAPD_BUILD_TARGETS = ./cmd/soundtapd ./cmd/soundtap-root $(if $(BR2_PACKAGE
 SOUNDTAPD_INSTALL_BINS = soundtapd soundtap-root
 SOUNDTAPD_GOMOD = github.com/stein155/soundtap/app
 SOUNDTAPD_GO_ENV = CGO_ENABLED=0
-# The app in an OS image is the app release of the same commit (ADR 0035), and says so.
-SOUNDTAPD_LDFLAGS = -X main.version=app-v$(strip $(file < $(BR2_EXTERNAL_SOUNDTAP_PATH)/../app/VERSION))
+# The image stamps soundtapd from the same version as the system.
+SOUNDTAPD_LDFLAGS = -X main.version=app-v$(strip $(file < $(BR2_EXTERNAL_SOUNDTAP_PATH)/../os/VERSION))
 SOUNDTAPD_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
 	--delete \
 	--exclude .stamp_* \

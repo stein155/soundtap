@@ -28,14 +28,11 @@ step "version (ADR 0035)"
 git -C "${root}" rev-parse --verify -q "${commit}^{commit}" >/dev/null ||
 	{ echo "dry-run.sh: unknown commit ${commit}" >&2; exit 1; }
 version=$(git -C "${root}" show "${commit}:os/VERSION" | tr -d ' \n')
-app=$(git -C "${root}" show "${commit}:app/VERSION" | tr -d ' \n')
-for v in "${version}" "${app}"; do
-	printf '%s\n' "${v}" | grep -Eqx '[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?' ||
-		{ echo "dry-run.sh: bad version '${v}'" >&2; exit 1; }
-done
+printf '%s\n' "${version}" | grep -Eqx '[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?' ||
+	{ echo "dry-run.sh: bad version '${version}'" >&2; exit 1; }
 [ -z "$(git -C "${root}" tag -l "os-v${version}" || true)" ] ||
 	{ echo "dry-run.sh: tag os-v${version} exists: raise os/VERSION first" >&2; exit 1; }
-echo "SoundTap Core ${version}, app ${app}, tag os-v${version} is free"
+echo "SoundTap ${version}, tag os-v${version} is free"
 case ${version} in
 *-alpha.*) echo "an alpha (ADR 0035): a GitHub prerelease, signed without the four hardware reports" ;;
 *) ;;

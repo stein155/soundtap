@@ -3,15 +3,7 @@
 
 name: Release
 
-# Two release lanes, named and numbered per ADR 0035:
-#   os:  SoundTap Core, the universal STU, tagged os-vX.Y.Z from os/VERSION. It publishes the
-#        package build.yml built for the commit being released, byte for byte; it never
-#        rebuilds. Run build.yml on that commit first. Beside it goes the preview package
-#        (ADR 0133), the same payloads with the preview build of the installer, with its own
-#        checksum and, from sign.yml, its own .sig.
-#   app: the SoundTap app, soundtapd with the UI embedded, tagged app-vX.Y.Z from
-#        app/VERSION. Installed through the speaker's app upload (/api/soundtapd), which
-#        refuses it on a Core whose /etc/soundtap/os-api is below what the app needs.
+# The production STU built from this commit is published as os-vX.Y.Z.
 # The version is never typed in: it is the VERSION file of the commit, raised in a PR.
 # X.Y.Z-alpha.N is an alpha: its draft is a GitHub prerelease, and everything else here
 # (CI, the candidate, production, checksums, sources, SBOM) is required as for a release.
@@ -22,42 +14,28 @@ name: Release
 # stays a draft until the maintainer's own speakers took it and sign.yml publishes it.
 on:
   workflow_dispatch:
-    inputs:
-      lane:
-        description: What to release
-        required: true
-        type: choice
-        options: [os, app]
-        default: os
-  # release-all.yml: one run builds the production candidate, then releases both lanes. The
-  # candidate is then an artifact of that run, not of a Build run found by commit.
   workflow_call:
     inputs:
-      lane:
-        required: true
-        type: string
       build-run:
-        description: Run id whose candidate artifact the os lane publishes
+        description: Run id whose candidate artifact the release publishes
         required: false
         type: string
         default: ""
     outputs:
       tag:
         description: The draft's tag
-        value: ${{ jobs.release.outputs.tag || jobs.app.outputs.tag }}
+        value: ${{ jobs.release.outputs.tag }}
 
 permissions:
   contents: read
 
-# One release per lane at a time; the two lanes touch different tags and assets, so a run
-# that releases both does not queue one behind the other.
+# Serialize release drafts.
 concurrency:
-  group: release-${{ inputs.lane }}
+  group: release
   cancel-in-progress: false
 
 jobs:
-  # Neither lane publishes a commit CI has not passed on (ADR 0035): the app lane builds
-  # straight from the commit, and build.yml, which the Core lane publishes, runs no tests.
+  # The candidate is released only after CI passes on its commit.
   ci-passed:
     runs-on: ubuntu-24.04
     # The CI wait below (40 minutes at most), the checkout and the screenshot check.
@@ -90,7 +68,7 @@ jobs:
           done
           echo "CI (build-stu.yml) has not passed on $GITHUB_SHA" >&2
           exit 1
-      # Both lanes ship this commit's web UI; the README must show that UI (RELEASING.md, Steps).
+      # The release ships this commit's web UI; the README must show that UI (RELEASING.md, Steps).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -99,7 +77,6 @@ jobs:
 
   release:
     needs: ci-passed
-    if: inputs.lane == 'os'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # Creates the draft and fetches Build's candidate artifact.
@@ -118,7 +95,7 @@ jobs:
         id: draft
         env:
           GH_TOKEN: ${{ github.token }}
-          # Set by release-all.yml; empty when this lane is dispatched by hand.
+          # Set by release-all.yml; empty when this workflow is dispatched by hand.
           BUILD_RUN: ${{ inputs.build-run }}
         run: |
           version=$(tr -d ' \n' < os/VERSION)
@@ -157,69 +134,17 @@ jobs:
           # the newest tag, for a release the previous release, whose owners saw no alpha.
           previous=$(git -c versionsort.suffix=-alpha. tag -l 'os-v*' --sort=-v:refname |
             { if ((${#pre[@]})); then cat; else grep -v -e -alpha. || true; fi; } | head -1)
-          python3 tools/release/notes.py os "$version" "$stu" \
+          python3 tools/release/notes.py "$version" "$stu" \
             "$(cut -d ' ' -f 1 "dist/$stu.sha256")" $previous \
             --preview "$preview" "$(cut -d ' ' -f 1 "dist/$preview.sha256")" > dist/notes.md
           # The GPL's sources and the SBOM travel with every release that ships the binaries.
           for f in "SoundTap-Core-$version-sources.tar" "SoundTap-Core-$version.cdx.json"; do
             test -s "dist/$f" || { echo "candidate lacks $f: Build with profile=production makes it" >&2; exit 1; }
           done
-          gh release create "$tag" --target "$GITHUB_SHA" --title "SoundTap Core $version" \
+          gh release create "$tag" --target "$GITHUB_SHA" --title "SoundTap $version" \
             --notes-file dist/notes.md --draft "${pre[@]}" \
             "dist/$stu" "dist/$stu.sha256" "dist/$preview" "dist/$preview.sha256" \
             "dist/SoundTap-Core-$version-sources.tar" "dist/SoundTap-Core-$version.cdx.json"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-  app:
-    needs: ci-passed
-    if: inputs.lane == 'app'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: write
-    outputs:
-      tag: ${{ steps.draft.outputs.tag }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app/frontend/package-lock.json
-      - run: npm ci --ignore-scripts && npm run build
-        working-directory: app/frontend
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: app/go.mod
-          cache-dependency-path: app/go.mod
-      - name: Build and publish the app
-        id: draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(tr -d ' \n' < app/VERSION)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[1-9][0-9]*)?$ ]] ||
-            { echo "app/VERSION must be X.Y.Z or X.Y.Z-alpha.N" >&2; exit 2; }
-          tag=app-v$version bin=SoundTap-app-$version-armv7.bin
-          pre=()
-          if [[ "$version" == *-alpha.* ]]; then pre=(--prerelease); fi
-          ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null ||
-            { echo "$tag exists: raise app/VERSION first" >&2; exit 1; }
-          python3 tools/release/changelog.py check "$tag"
-          mkdir -p dist
-          (cd app && CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath \
-            -ldflags "-s -w -X main.version=$tag" -o "../dist/$bin" ./cmd/soundtapd)
-          (cd dist && sha256sum "$bin" > "$bin.sha256")
-          level=$(cat app/internal/osapi/level)
-          previous=$(git -c versionsort.suffix=-alpha. tag -l 'app-v*' --sort=-v:refname |
-            { if ((${#pre[@]})); then cat; else grep -v -e -alpha. || true; fi; } | head -1)
-          python3 tools/release/notes.py app "$version" "$bin" \
-            "$(cut -d ' ' -f 1 "dist/$bin.sha256")" $previous --os-api "$level" > dist/notes.md
-          gh release create "$tag" --target "$GITHUB_SHA" --title "SoundTap app $version" \
-            --notes-file dist/notes.md --draft "${pre[@]}" "dist/$bin" "dist/$bin.sha256"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   # An alpha needs no hardware reports (ADR 0035), so its draft is signed right away, in the
@@ -235,13 +160,3 @@ jobs:
     # A called workflow sees no secret the caller does not pass, the environment's included.
     secrets: inherit
 
-  sign-app:
-    needs: app
-    if: contains(needs.app.outputs.tag, '-alpha.')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/sign.yml
-    with:
-      tag: ${{ needs.app.outputs.tag }}
-    # A called workflow sees no secret the caller does not pass, the environment's included.
-    secrets: inherit

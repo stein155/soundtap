@@ -62,7 +62,6 @@ class SectionTest(unittest.TestCase):
     def test_a_tag_with_a_dated_section_of_entries_passes(self) -> None:
         """A tag with a dated section of entries passes, an alpha's included."""
         self.assertEqual(changelog.section(TEXT, "os-v0.1.0"), "### Added\n\n- The first release.\n")
-        self.assertIn("alarm", changelog.section(TEXT, "app-v0.1.1"))
         # An alpha (ADR 0035) has its own section like any tag.
         self.assertEqual(changelog.section(TEXT, "os-v0.1.0-alpha.1"), "- The first alpha.\n")
 
@@ -72,7 +71,7 @@ class SectionTest(unittest.TestCase):
                            ("os-v0.1.0-alpha.2", "no '## [os-v0.1.0-alpha.2]"),
                            ("os-v0.1.0-beta.1", "not a release tag"),
                            ("os-v0.1.0-alpha.0", "not a release tag"),
-                           ("app-v0.1.0", "lists no changes"),
+                           ("app-v0.1.0", "not a release tag"),
                            ("os-v0.0.9", "release date"),
                            ("v0.1.0", "not a release tag"),
                            ("Unreleased", "not a release tag")):
@@ -122,6 +121,8 @@ class RepositoryChangelogTest(unittest.TestCase):
         self.assertTrue(headings, "CHANGELOG.md has no '## [...]' sections")
         self.assertEqual(headings[0].group("tag"), "Unreleased")
         for m in headings[1:]:
+            if not m.group("tag").startswith("os-v"):
+                continue
             with self.subTest(tag=m.group("tag")):
                 changelog.section(text, m.group("tag"))
 
@@ -130,7 +131,7 @@ class RepositoryChangelogTest(unittest.TestCase):
         self.assertIn('changelog.py" check "os-v$version" --commit "$commit"',
                       (ROOT / "tools/release/dry-run.sh").read_text())
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
-        self.assertEqual(workflow.count('python3 tools/release/changelog.py check "$tag"'), 2)
+        self.assertEqual(workflow.count('python3 tools/release/changelog.py check "$tag"'), 1)
 
 
 if __name__ == "__main__":

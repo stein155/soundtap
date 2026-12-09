@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Draft to sign: os-vX.Y.Z or app-vX.Y.Z, an alpha with -alpha.N"
+        description: "Draft to sign: os-vX.Y.Z, an alpha with -alpha.N"
         required: true
         type: string
       publish:
@@ -62,8 +62,8 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           test "$GITHUB_REF" = refs/heads/main || { echo "sign only from main, not $GITHUB_REF" >&2; exit 1; }
-          [[ "$TAG" =~ ^(os|app)-v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?$ ]] ||
-            { echo "tag must be os-vX.Y.Z or app-vX.Y.Z, an alpha with -alpha.N" >&2; exit 2; }
+          [[ "$TAG" =~ ^os-v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?$ ]] ||
+            { echo "tag must be os-vX.Y.Z, an alpha with -alpha.N" >&2; exit 2; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -96,10 +96,7 @@ jobs:
           SOUNDTAP_RELEASE_KEY_PASSPHRASE: ${{ secrets.SOUNDTAP_RELEASE_KEY_PASSPHRASE }}
         run: |
           reports=()
-          case $TAG in
-          app-v*) ;;
-          *) if [ -d "releases/$TAG" ]; then reports=("releases/$TAG"); fi ;;
-          esac
+          if [ -d "releases/$TAG" ]; then reports=("releases/$TAG"); fi
           # openssl reads the passphrase from the environment; it never is an argument.
           SOUNDTAP_RELEASE_KEY_FILE="$RUNNER_TEMP/release-key.pem" \
             SOUNDTAP_RELEASE_KEY_PASSIN=env:SOUNDTAP_RELEASE_KEY_PASSPHRASE \

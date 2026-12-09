@@ -4,12 +4,11 @@
 
 """Write the release notes for one SoundTap release (ADR 0035).
 
-    notes.py os  0.1.0 SoundTap-Core-0.1.0.stu  <sha256> [previous-tag]
+    notes.py 0.1.0 SoundTap-Core-0.1.0.stu  <sha256> [previous-tag]
                  [--preview SoundTap-Core-0.1.0-preview.stu <sha256>]
-    notes.py app 0.1.0 SoundTap-app-0.1.0-armv7.bin <sha256> [previous-tag] --os-api N
 
 The notes say what the release is, how to install it, its checksum, and what changed since
-the previous release of the same lane, grouped from the commit subjects.
+the previous release, grouped from the commit subjects.
 """
 import argparse
 import re
@@ -32,11 +31,9 @@ class Release:
     preview: (asset, sha256) of the preview package (ADR 0133), on the os lane.
     """
 
-    lane: str
     version: str
     asset: str
     sha256: str
-    os_api: str | None = None
     preview: Sequence[str] | None = None
 
 
@@ -61,34 +58,21 @@ def changes(previous: str, paths: list[str]) -> list[str]:
 
 def render(release: Release, previous: str, subjects: list[str]) -> str:
     """Return the Markdown notes for release, with the changes since previous."""
-    lane, version, asset, sha256 = release.lane, release.version, release.asset, release.sha256
-    os_api, preview = release.os_api, release.preview
-    if lane == "os":
-        title = f"SoundTap Core {version}"
-        intro = ("One update for every supported speaker: the Bose SoundTouch 10, the SoundTouch 20 "
-                 "and the SoundTouch Wireless Link Adapter. It replaces the whole system on the "
-                 "speaker and restarts it once.")
-        install = [
-            f"1. Download **{asset}** and **{asset}.sig** below. The speaker refuses a package "
-            "without its signature.",
-            "2. Open the speaker's SoundTap page in a browser (`http://<speaker>/`), go to "
-            "**Settings → Updates → SoundTap Core** and choose both files together.",
-            "3. The speaker installs, restarts and comes back on the new version. Your settings stay.",
-            "",
-            "Still on Bose firmware? Follow "
-            "[installing the universal package](../../blob/main/docs/owners/install.md).",
-        ]
-    else:
-        title = f"SoundTap app {version}"
-        intro = ("The SoundTap app on its own: the player and the web page, without a new system. "
-                 "It installs in seconds and needs no restart of the speaker.")
-        install = [
-            f"1. Download **{asset}** and **{asset}.sig** below. The speaker refuses an app "
-            "without its signature.",
-            "2. Open the speaker's SoundTap page, go to **Settings → Updates → App** and choose "
-            "both files together.",
-            f"3. It needs SoundTap Core level {os_api} or newer; the speaker refuses it otherwise.",
-        ]
+    version, asset, sha256, preview = release.version, release.asset, release.sha256, release.preview
+    title = f"SoundTap {version}"
+    intro = ("One update for every supported speaker: the Bose SoundTouch 10, the SoundTouch 20 "
+             "and the SoundTouch Wireless Link Adapter. It replaces the whole system on the "
+             "speaker and restarts it once.")
+    install = [
+        f"1. Download **{asset}** and **{asset}.sig** below. The speaker refuses a package "
+        "without its signature.",
+        "2. Open the speaker's SoundTap page in a browser (`http://<speaker>/`), go to "
+        "**Settings → Updates** and choose both files together.",
+        "3. The speaker installs, restarts and comes back on the new version. Your settings stay.",
+        "",
+        "Still on Bose firmware? Follow "
+        "[installing the universal package](../../blob/main/docs/owners/install.md).",
+    ]
     if "-alpha." in version:
         # ADR 0035: published before the hardware approval of a release, as a prerelease.
         intro += ("\n\n**This is an alpha**, a prerelease: it is signed like a release but has not "
@@ -97,7 +81,7 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
     lines = [f"## {title}", "", intro, "", "### Install", "", *install, ""]
     lines += ["### What changed", ""]
     if not previous:
-        lines.append(f"The first {'SoundTap Core' if lane == 'os' else 'SoundTap app'} release in this numbering.")
+        lines.append("The first SoundTap release in this numbering.")
     elif not subjects:
         lines.append(f"Nothing since {previous}.")
     else:
@@ -125,18 +109,14 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
 def main() -> None:
     """Print the notes for the release given on the command line."""
     p = argparse.ArgumentParser()
-    p.add_argument("lane", choices=["os", "app"])
     p.add_argument("version")
     p.add_argument("asset")
     p.add_argument("sha256")
     p.add_argument("previous", nargs="?", default="")
-    p.add_argument("--os-api")
     p.add_argument("--preview", nargs=2, metavar=("ASSET", "SHA256"))
     a = p.parse_args()
-    # The app lane only changes with soundtap/; Core carries everything.
-    paths = ["app"] if a.lane == "app" else ["."]
-    release = Release(a.lane, a.version, a.asset, a.sha256, os_api=a.os_api, preview=a.preview)
-    print(render(release, a.previous, changes(a.previous, paths)))
+    release = Release(a.version, a.asset, a.sha256, preview=a.preview)
+    print(render(release, a.previous, changes(a.previous, ["."])))
 
 
 if __name__ == "__main__":

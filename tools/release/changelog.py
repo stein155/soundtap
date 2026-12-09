@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-TAG = re.compile(r"^(os|app)-v\d+\.\d+\.\d+(-alpha\.[1-9]\d*)?$")
+TAG = re.compile(r"^os-v\d+\.\d+\.\d+(-alpha\.[1-9]\d*)?$")
 HEADING = re.compile(r"^## \[(?P<tag>[^\]]+)\](?: - (?P<date>\S+))?\s*$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -27,7 +27,7 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def section(text: str, tag: str) -> str:
     """Return the body of tag's section; raise ValueError when it is missing, undated or empty."""
     if not TAG.match(tag):
-        msg = f"{tag!r} is not a release tag (os-vX.Y.Z or app-vX.Y.Z, with -alpha.N for an alpha)"
+        msg = f"{tag!r} is not a release tag (os-vX.Y.Z, with -alpha.N for an alpha)"
         raise ValueError(msg)
     lines = text.splitlines()
     starts = [(n, HEADING.match(line)) for n, line in enumerate(lines)]

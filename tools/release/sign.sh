@@ -22,8 +22,7 @@
 #
 # kind: SOUNDTAP_PACKAGE_KIND, by default app for an ELF binary and core for anything else.
 # A speaker installs a package only through the route of its kind.
-# version: SOUNDTAP_PACKAGE_VERSION, by default os/VERSION for core and app/VERSION for an
-# app; sign-release.sh takes it from the tag. Sign a Bose package for the way back to
+# version: SOUNDTAP_PACKAGE_VERSION, by default os/VERSION; sign-release.sh takes it from the tag. Sign a Bose package for the way back to
 # stock with SOUNDTAP_PACKAGE_VERSION=stock (core only).
 # profile: SOUNDTAP_SIGN_PROFILE, alpha unless it says production (sign-release.sh sets
 # it). An upload takes either as signed, on any image; a route that fetches a release from
@@ -48,11 +47,7 @@ describe() {
 		k=core
 		[ "$(head -c 4 "$1" | od -An -tx1 | tr -d ' \n' || true)" = 7f454c46 ] && k=app
 	fi
-	if [ "${k}" = app ]; then
-		v=${SOUNDTAP_PACKAGE_VERSION:-$(tr -d ' \n' <"${here}/../../app/VERSION")}
-	else
-		v=${SOUNDTAP_PACKAGE_VERSION:-$(tr -d ' \n' <"${here}/../../os/VERSION")}
-	fi
+	v=${SOUNDTAP_PACKAGE_VERSION:-$(tr -d ' \n' <"${here}/../../os/VERSION")}
 	if [ "${v}" = stock ]; then
 		[ "${k}" = core ] || { echo "sign.sh: only a core package is signed as stock" >&2; return 1; }
 	elif ! printf '%s\n' "${v}" | grep -Eqx '[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?'; then

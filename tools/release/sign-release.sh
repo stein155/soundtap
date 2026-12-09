@@ -10,7 +10,7 @@
 # first (RELEASING.md, "Steps").
 #
 # sign-release.sh --publish <tag>: makes that signed draft public, once the own speakers took
-# it. An OS release becomes "latest"; an app release never does (ADR 0035). An alpha, a tag
+# it. A stable release becomes "latest" (ADR 0035). An alpha, a tag
 # whose version is X.Y.Z-alpha.N, is published as a GitHub prerelease and never as latest.
 # An OS release gets its two first-install feeds, `soundtouch` and `soundtouch-preview`, as assets
 # in the same step, built from the signed bytes and checked, before the draft goes public.
@@ -42,8 +42,7 @@ trap 'rm -rf "$dir"' EXIT
 # tell an older release from a newer one and an app from a Core package (ADR 0048).
 case ${tag} in
 os-v*) kind=core version=${tag#os-v} latest=--latest ;;
-app-v*) kind=app version=${tag#app-v} latest=--latest=false ;;
-*) echo "sign-release.sh: ${tag} is neither os-v* nor app-v*" >&2; exit 1 ;;
+*) echo "sign-release.sh: ${tag} is not os-v*" >&2; exit 1 ;;
 esac
 # An alpha (ADR 0035): a GitHub prerelease, never latest. sign.sh checks the version itself.
 alpha=
@@ -60,8 +59,10 @@ assets=$(cd "${dir}" && ls ./*.sha256 | sed 's|^\./||; s|\.sha256$||')
 asset=$(printf '%s\n' "${assets}" | grep -v -e '-preview\.stu$' || true)
 [ -n "${asset}" ] && [ "$(echo "${asset}" | wc -l || true)" -eq 1 ] ||
 	{ echo "sign-release.sh: expected exactly one asset with a .sha256 in ${tag}" >&2; exit 1; }
+[ "${asset}" = "SoundTap-Core-${version}.stu" ] ||
+	{ echo "sign-release.sh: unexpected asset ${asset}" >&2; exit 1; }
 # The preview package (ADR 0133): on an OS release exactly the main asset's -preview twin,
-# nothing on an app release.
+# with the same version.
 preview=
 case ${kind} in
 core)

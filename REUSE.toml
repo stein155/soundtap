@@ -15,7 +15,6 @@ path = [
   ".gitmodules",
   ".github/CODEOWNERS",
   "ruff.toml",
-  "app/VERSION",
   "os/VERSION",
   "updates/soundtouch",
   "updates/soundtouch-preview",

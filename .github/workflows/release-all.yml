@@ -9,13 +9,13 @@ name: Release all
 #   preflight   versions, CHANGELOG sections, README screenshots and, for an alpha, that the
 #               rollout approval exists, all before the hours of build
 #   build       the production candidate (build.yml), started at once, next to CI
-#   release-*   both lanes' drafts (release.yml); ci-passed waits for CI on this commit; an
-#               alpha's drafts are signed there, as ever
-#   rollout     waits for the maintainer: install the signed drafts on the bench speakers
+#   release-os  the draft (release.yml); ci-passed waits for CI on this commit; an
+#               alpha's draft is signed there, as ever
+#   rollout     waits for the maintainer: install the signed draft on the bench speakers
 #               (the run summary says how), then approve the deployment
-#   publish-*   sign.yml with publish, for both tags; the Core release gets its two
+#   publish-os  sign.yml with publish, for the tag; the release gets its two
 #               first-install feeds as assets in that step, checked, before it goes public
-# An alpha runs all of it. A release (X.Y.Z) stops after the drafts: its hardware reports come
+# An alpha runs all of it. A release (X.Y.Z) stops after the draft: its hardware reports come
 # from the soak of that very candidate, so sign.yml refuses until releases/os-vX.Y.Z is on main
 # (RELEASING.md, Steps 5 and 7); then sign.yml with publish finishes it.
 # build.yml, release.yml and sign.yml each stay dispatchable on their own.
@@ -50,19 +50,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$GITHUB_REF" = refs/heads/main || { echo "release only from main, not $GITHUB_REF" >&2; exit 1; }
-          os=$(tr -d ' \n' < os/VERSION) app=$(tr -d ' \n' < app/VERSION)
+          os=$(tr -d ' \n' < os/VERSION)
           re='^[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[1-9][0-9]*)?$'
-          [[ "$os" =~ $re && "$app" =~ $re ]] ||
-            { echo "os/VERSION and app/VERSION must be X.Y.Z or X.Y.Z-alpha.N" >&2; exit 1; }
-          alpha=false app_alpha=false
+          [[ "$os" =~ $re ]] || { echo "invalid os/VERSION" >&2; exit 1; }
+          alpha=false
           if [[ "$os" == *-alpha.* ]]; then alpha=true; fi
-          if [[ "$app" == *-alpha.* ]]; then app_alpha=true; fi
-          [ "$alpha" = "$app_alpha" ] ||
-            { echo "os/VERSION and app/VERSION must both be alphas or both releases" >&2; exit 1; }
-          for tag in "os-v$os" "app-v$app"; do
-            ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "$tag exists: raise its VERSION first" >&2; exit 1; }
-            python3 tools/release/changelog.py check "$tag"
-          done
+          tag="os-v$os"
+          ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "$tag exists" >&2; exit 1; }
+          python3 tools/release/changelog.py check "$tag"
           echo "alpha=$alpha" >> "$GITHUB_OUTPUT"
       - name: README screenshots were made from this commit's web UI
         run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
@@ -119,23 +114,12 @@ jobs:
       contents: write
     uses: ./.github/workflows/release.yml
     with:
-      lane: os
       build-run: ${{ github.run_id }}
-    secrets: inherit
-
-  release-app:
-    needs: build
-    permissions:
-      actions: read
-      contents: write
-    uses: ./.github/workflows/release.yml
-    with:
-      lane: app
     secrets: inherit
 
   # Alphas only. The drafts are signed; they stay drafts until the deployment below is approved.
   announce:
-    needs: [preflight, release-os, release-app]
+    needs: [preflight, release-os]
     if: needs.preflight.outputs.alpha == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -143,16 +127,14 @@ jobs:
       - name: What to do before approving
         env:
           OS_TAG: ${{ needs.release-os.outputs.tag }}
-          APP_TAG: ${{ needs.release-app.outputs.tag }}
         run: |
           {
             echo "### Staged rollout"
-            echo "The drafts $OS_TAG and $APP_TAG are signed. Install them on your own speakers (Updates page, the file with its .sig):"
+            echo "The draft $OS_TAG is signed. Install it on your own speakers (Updates page, the file with its .sig):"
             echo '```'
             echo "gh release download $OS_TAG -p 'SoundTap-Core-*' -D ~/soundtap-stage/$OS_TAG"
-            echo "gh release download $APP_TAG -p 'SoundTap-app-*' -D ~/soundtap-stage/$APP_TAG"
             echo '```'
-            echo "Then approve the **rollout** deployment of this run: it publishes both, and the Core release carries its own first-install feeds."
+            echo "Then approve the **rollout** deployment of this run: it publishes the release with its first-install feeds."
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   rollout:
@@ -174,12 +156,3 @@ jobs:
       publish: true
     secrets: inherit
 
-  publish-app:
-    needs: [release-app, rollout]
-    permissions:
-      contents: write
-    uses: ./.github/workflows/sign.yml
-    with:
-      tag: ${{ needs.release-app.outputs.tag }}
-      publish: true
-    secrets: inherit

@@ -67,7 +67,7 @@ def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, str] |
             checks[fail[1]] = "fail"
         report = {
             "schema_version": 2, "target": model, "completed_at": "2026-10-24T12:00:00Z",
-            "artifact": {"name": "Update-soundtap.stu", "sha256": asset_sha},
+            "artifact": {"name": "SoundTap-Core-1.0.0.stu", "sha256": asset_sha},
             "device": spec["device"], "checks": checks, "evidence": evidence,
         }
         (d / f"hardware-{model}.json").write_text(json.dumps(report))
@@ -92,7 +92,7 @@ class RunOptions(TypedDict, total=False):
 class SignReleaseTests(unittest.TestCase):
     """sign-release.sh against stubbed gh and sign.sh."""
 
-    def run_sign(self, tag: str, reports: Path | None,
+    def run_sign(self, tag: str, reports: Path | None,  # noqa: PLR0915
                  **options: Unpack[RunOptions]) -> tuple[subprocess.CompletedProcess[str], bool]:
         """Run sign-release.sh for tag; return the run and whether it published.
 
@@ -109,22 +109,24 @@ class SignReleaseTests(unittest.TestCase):
         tmp = Path(self.make_temp_dir())
         release = tmp / "release"
         release.mkdir()
-        (release / "Update-soundtap.stu").write_bytes(ASSET)
-        (release / "Update-soundtap.stu.sha256").write_text(
-            f"{sha(ASSET)}  Update-soundtap.stu\n")
+        version = tag.removeprefix("os-v")
+        asset = f"SoundTap-Core-{version}.stu"
+        preview_name = f"SoundTap-Core-{version}-preview.stu"
+        (release / asset).write_bytes(ASSET)
+        (release / (asset + ".sha256")).write_text(f"{sha(ASSET)}  {asset}\n")
         if sig is not None:
-            (release / "Update-soundtap.stu.sig").write_text(sig)
+            (release / (asset + ".sig")).write_text(sig)
         if tag.startswith("os-v") and preview != "missing":
             data = PREVIEW if preview != "other" else package(
                 **{"soundtap-installer": b"preview", "soundtap-rootfs": b"another rootfs" * 5})
-            names = ["Update-soundtap-preview.stu", *(["Other-preview.stu"] if preview == "extra" else [])]
+            names = [preview_name, *(["Other-preview.stu"] if preview == "extra" else [])]
             for name in names:
                 (release / name).write_bytes(data)
                 (release / f"{name}.sha256").write_text(f"{sha(data)}  {name}\n")
             if preview_sig is None and sig:
                 preview_sig = sig.replace(sha(ASSET), sha(data))
             if preview_sig is not None:
-                (release / "Update-soundtap-preview.stu.sig").write_text(preview_sig)
+                (release / (preview_name + ".sig")).write_text(preview_sig)
         bin_ = tmp / "bin"
         bin_.mkdir()
         log = tmp / "gh.log"
@@ -245,18 +247,12 @@ esac
         self.assertIn("hash mismatch", done.stderr)
         self.assertFalse(self.uploaded)
 
-    def test_app_release_needs_no_reports(self) -> None:
-        """An app release needs no reports."""
+    def test_app_release_is_refused(self) -> None:
+        """The retired app tag can never be signed."""
         done, published = self.run_sign("app-v1.0.0", None)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(self.uploaded)
+        self.assertNotEqual(done.returncode, 0)
         self.assertFalse(published)
-
-    def test_app_release_is_signed_as_the_app_of_its_tag(self) -> None:
-        """An app release is signed as the app at its tag's version, not os/VERSION (ADR 0048)."""
-        done, _ = self.run_sign("app-v2.3.4", None)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.signed, "app production 2.3.4\n")
+        self.assertFalse(self.uploaded)
 
     def test_other_tags_are_not_signed(self) -> None:
         """A tag that is no release's is not signed."""
@@ -288,23 +284,6 @@ esac
             self.assertIn('HTTPHOST="https://github.com"', feed)
             self.assertIn('URLPATH="stein155/soundtap/releases/download/os-v1.0.0"', feed)
 
-    def test_publish_of_an_app_attaches_no_feed(self) -> None:
-        """An app release has no first-install feed."""
-        done, published = self.run_sign("app-v2.3.4", None, publish=True,
-                                        sig=statement(kind="app", version="2.3.4"))
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(published)
-        self.assertEqual(self.uploads, [])
-        self.assertEqual(self.feed_checks, [])
-
-    def test_publish_of_an_app_is_never_latest(self) -> None:
-        """A published app release is never latest."""
-        done, published = self.run_sign("app-v2.3.4", None, publish=True,
-                                        sig=statement(kind="app", version="2.3.4"))
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(published)
-        self.assertIn("--latest=false", self.calls)
-
     def test_an_alpha_is_signed_without_reports_and_says_so(self) -> None:
         """ADR 0035: an alpha (X.Y.Z-alpha.N) is signed as a production release without the four hardware reports, and says so."""
         done, published = self.run_sign("os-v1.0.0-alpha.1", None)
@@ -329,7 +308,7 @@ esac
 
     def test_publish_of_an_alpha_is_a_prerelease_never_latest(self) -> None:
         """A published alpha is a prerelease, never latest."""
-        for tag, kind in (("os-v1.0.0-alpha.2", "core"), ("app-v1.0.0-alpha.2", "app")):
+        for tag, kind in (("os-v1.0.0-alpha.2", "core"),):
             done, published = self.run_sign(tag, None, publish=True,
                                             sig=statement(kind=kind, version="1.0.0-alpha.2"))
             self.assertEqual(done.returncode, 0, done.stderr)
@@ -377,10 +356,10 @@ esac
                 done, published = self.run_sign(tag, reports)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(self.signed, f"core production {tag[4:]}\n")
-                self.assertEqual(self.signed_files, ["Update-soundtap.stu", "Update-soundtap-preview.stu"])
+                self.assertEqual(self.signed_files, [f"SoundTap-Core-{tag[4:]}.stu", f"SoundTap-Core-{tag[4:]}-preview.stu"])
                 upload = next(line for line in self.calls.splitlines() if line.startswith("release upload"))
-                self.assertIn("Update-soundtap.stu.sig", upload)
-                self.assertIn("Update-soundtap-preview.stu.sig", upload)
+                self.assertIn(f"SoundTap-Core-{tag[4:]}.stu.sig", upload)
+                self.assertIn(f"SoundTap-Core-{tag[4:]}-preview.stu.sig", upload)
                 self.assertFalse(published)
 
     def test_an_os_release_without_its_preview_package_is_not_signed(self) -> None:
@@ -401,12 +380,6 @@ esac
         self.assertEqual(self.signed, "")
         self.assertFalse(self.uploaded)
 
-    def test_an_app_release_carries_no_preview_package(self) -> None:
-        """An app release carries no preview package."""
-        done, _ = self.run_sign("app-v2.3.4", None)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.signed_files, ["Update-soundtap.stu"])
-
     def test_publish_needs_the_preview_packages_statement_too(self) -> None:
         """Publishing an OS release needs the preview package's own statement too."""
         for name, preview_sig in {
@@ -419,7 +392,7 @@ esac
                 done, published = self.run_sign("os-v1.0.0", None, publish=True, sig=statement(),
                                                 preview_sig=preview_sig or "")
                 self.assertNotEqual(done.returncode, 0, name)
-                self.assertIn("Update-soundtap-preview.stu.sig", done.stderr)
+                self.assertIn("SoundTap-Core-1.0.0-preview.stu.sig", done.stderr)
                 self.assertFalse(published, name)
 
 
