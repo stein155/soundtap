@@ -5,6 +5,9 @@ SoundTap ships one version, recorded in `os/VERSION`, as a GitHub release titled
 `SoundTap-Core-X.Y.Z.stu` names and `kind=core` signatures so existing speakers and
 installers can discover and verify them. The first stable release is 1.0.0; the API promise in ADR 0108 begins there.
 
+0.1.0-alpha.22 is the last `os-v` release and reads both tag forms; it is never withdrawn,
+since older speakers read only the first page of 100 releases and reach later ones through it.
+
 This supersedes the two release lanes in ADR 0035 and the release app update path in
 ADRs 0048 and 0118. A release updates the whole system and reboots into the other slot;
 the signed upload and developer override remain available with a physical press.

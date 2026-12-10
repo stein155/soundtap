@@ -92,6 +92,13 @@ type Manager struct {
 
 const releasesTTL = 10 * time.Minute
 
+// releasesPerPage is GitHub's largest page; releasePages pages hold every release.
+// ponytail: 500 releases at most, raise releasePages when the repo nears that.
+const (
+	releasesPerPage = 100
+	releasePages    = 5
+)
+
 // CoreInstaller supplies the running image and installs the offered Core release.
 type CoreInstaller interface {
 	CoreVersion() string
@@ -390,18 +397,27 @@ func (m *Manager) allReleases(ctx context.Context) ([]Release, error) {
 		return m.rels, nil
 	}
 
-	var rels []Release
-
-	err = m.getJSON(ctx, "https://api.github.com/repos/"+Repo+"/releases?per_page=100", &rels)
-	if err != nil {
-		return nil, err
-	}
-
 	kept := []Release{}
 
-	for _, rel := range rels {
-		if !rel.Draft && !rel.Withdrawn() {
-			kept = append(kept, rel)
+	// Page through: a speaker that reads only the first page loses the release it must
+	// move to once enough newer ones follow it (the os-v bridge, 0.1.0-alpha.22).
+	for page := 1; page <= releasePages; page++ {
+		var rels []Release
+
+		err = m.getJSON(ctx, fmt.Sprintf("https://api.github.com/repos/%s/releases?per_page=%d&page=%d",
+			Repo, releasesPerPage, page), &rels)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, rel := range rels {
+			if !rel.Draft && !rel.Withdrawn() {
+				kept = append(kept, rel)
+			}
+		}
+
+		if len(rels) < releasesPerPage {
+			break
 		}
 	}
 

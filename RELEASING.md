@@ -262,6 +262,9 @@ install scripts install the newest release, and the newest alpha only while ther
 A published release that turns out bad is withdrawn, not deleted: its page, notes, checksum
 and files stay, so it is clear what was out there and why it went.
 
+Never withdraw or delete `os-v0.1.0-alpha.22`: speakers on 0.1.0-alpha.21 or older see only
+`os-v` releases, on the first page of 100 releases, and reach the `v` releases through it alone.
+
 1. **Mark it.** Edit the release notes on GitHub and add, at the top, a line that starts with
    `Withdrawn:` followed by the reason, for example
    `Withdrawn: the SoundTouch 20 loses Wi-Fi after a reboot; use 0.2.1`. The marker must

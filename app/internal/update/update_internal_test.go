@@ -98,9 +98,6 @@ func TestLatestCore(t *testing.T) {
 	}
 }
 
-// ADR 0035: a speaker on a release is never offered a prerelease, on either lane; a speaker
-// on an alpha is offered newer alphas and releases, the highest first. A prerelease is an
-// X.Y.Z-alpha.N tag or one GitHub marks as a prerelease.
 // The 0.1.0-alpha.22 bridge: tags were os-v<version> with SoundTap-Core-<version>.stu up to
 // it and are v<version> with SoundTap-<version>.stu after it; both lines are one line.
 func TestTagsAcrossTheBridge(t *testing.T) {
@@ -128,6 +125,42 @@ func TestTagsAcrossTheBridge(t *testing.T) {
 	}
 }
 
+// The release list is read page by page: the bridge stays in reach however many releases
+// follow it.
+func TestReleasesArePaged(t *testing.T) {
+	t.Parallel()
+
+	page := func(from, to int) string {
+		rels := []string{}
+		for n := from; n >= to; n-- {
+			rels = append(rels, fmt.Sprintf(`{"tag_name":"v0.1.0-alpha.%d","draft":true}`, n))
+		}
+
+		return "[" + strings.Join(rels, ",") + "]"
+	}
+	pages := map[string]string{
+		"1": page(200, 101),
+		"2": `[{"tag_name":"os-v0.1.0-alpha.22","prerelease":true}]`,
+	}
+	mgr := syncedManager("dev")
+	mgr.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		body := pages[r.URL.Query().Get("page")]
+
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
+			Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: r,
+		}, nil
+	})}
+
+	rel, err := mgr.LatestCore(context.Background(), "0.1.0-alpha.21")
+	if err != nil || rel == nil || rel.TagName != "os-v0.1.0-alpha.22" {
+		t.Fatalf("LatestCore past page 1 = %+v, %v; want os-v0.1.0-alpha.22", rel, err)
+	}
+}
+
+// ADR 0035: a speaker on a release is never offered a prerelease, on either lane; a speaker
+// on an alpha is offered newer alphas and releases, the highest first. A prerelease is an
+// X.Y.Z-alpha.N tag or one GitHub marks as a prerelease.
 func TestPrereleasesOnlyForAlphaSpeakers(t *testing.T) {
 	// The app: what the Updates page and Home Assistant offer, the running app when
 	// nothing newer is.
@@ -306,6 +339,23 @@ func TestOpenCore(t *testing.T) {
 	_, err = mgr.OpenCore(context.Background(), "0.1.0")
 	if err == nil {
 		t.Fatal("an oversized .sig was accepted")
+	}
+
+	// After the 0.1.0-alpha.22 bridge: a v tag with SoundTap-<version>.stu.
+	next := "/" + Repo + "/releases/download/v0.3.0/SoundTap-0.3.0.stu"
+	nextSig := core(release.ProfileProduction, "0.3.0")
+	hub["releases"] = `[{"tag_name":"v0.3.0"},{"tag_name":"os-v0.2.0"}]`
+	hub[next], hub[next+".sig"] = "package bytes", nextSig
+	mgr.rels = nil
+
+	pkg, err = mgr.OpenCore(context.Background(), "0.2.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = pkg.Body.Close()
+	if pkg.Tag != "v0.3.0" || pkg.Signature != nextSig {
+		t.Fatalf("OpenCore of a v tag = %+v", pkg)
 	}
 }
 
