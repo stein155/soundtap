@@ -103,12 +103,14 @@ code.
 
 **Cost.** With KVM a scenario takes 10 s (17 s with the power cut), and the guests run side
 by side. The rest is setup: building the web UI and soundtapd, and the guest image with its
-packages from the snapshot archive, which took 20 to 27 minutes on a hosted runner (2026-12-09)
-and failed whole Builds on a DNS hiccup. So the job keeps that image in the Actions cache
-(`NANDSIM_IMAGE_CACHE`, a `docker save` tarball named after the snapshot date, the arch and the
-hash of the base image and the setup), and fetches the packages only when those change, each
-`apt-get` with a time limit and three tries. An image whose packages came from the live archive,
-because the snapshot stayed down, is used for that run and never cached.
+packages. Those came from a dated snapshot archive until 2026-12-10, which took 20 to 40
+minutes on a hosted runner where the live archive takes 0.5 to 2, and ran a Build on main out of
+time; most of the bytes were firmware of `linux-image-generic` the guest never loads. The guest
+now installs `linux-image-virtual` (the same kernel, about 250 MB instead of 900 MB) from the
+base image's own sources, all `apt-get` tries within 15 minutes together, so a hanging archive
+fails the setup well inside the job's 45 minutes. The job keeps the image in the Actions cache
+(`NANDSIM_IMAGE_CACHE`, a `docker save` tarball named after the arch and the hash of the base
+image and the setup), and fetches the packages only when those change or the entry expires.
 
 **Geometry per model.** The four scenario models share one 256 MiB chip layout and one partition
 table: 2048-byte pages, 128 KiB eraseblocks, 64 bytes OOB, partitions as in
@@ -127,9 +129,11 @@ live in `CHIP_ID` of `os/support/gate_cells.py`; a model without one gets the 3.
 READID for the ST10, ST20 or ST300 is recorded, update it there with its source evidence.
 
 **Reproducible.** The images are pinned by digest. The guest's packages (kernel, QEMU,
-`mtd-utils`, `libubootenv-tool`, BusyBox) come from `snapshot.ubuntu.com` at one fixed
-timestamp (`APT_SNAPSHOT` in the script); the run prints the exact versions. Move the date
-deliberately, in a commit of its own.
+`mtd-utils`, `libubootenv-tool`, BusyBox) are test tooling, nothing of them ships: they come from
+the live Ubuntu archive when the cached image is built and then stay as cached, so they only move
+when the setup or the base image changes or the cache entry expires (7 days unused). The run
+prints the exact versions (`guest package:` lines); a gate that turns red with no change to the
+installer after a fresh image build points at them.
 
 **What it cannot show.** The flash is simulated, the CPU is not an AM335x, nothing is
 booted, and the RTC is missing. See the gaps below. The "some" cells set factory bad blocks
@@ -300,7 +304,7 @@ behaviour that depends on them.
 | 5 | `SLOT=9` never runs in CI. | **Closed by layer 1:** both slots run in every Build. |
 | 6 | Only ST10 geometry. | **Closed by layer 1** for the partition table and chip geometry of ST10, WLA and ST20 (one shared table). Chip ID bytes are modelled for the WLA only; the ST10 and ST20 use the ID the harness has always used because the repo records no READID for them (table above). |
 | 7 | `soundtapd` is built for the runner's architecture, not the armv7 binary that ships. | **Closed by layer 2** for the binary: the shipped armv7 `soundtapd` runs from the package's rootfs in every Build. The shipped kernel and init stay **layer 3**. |
-| 8 | apt pulls the kernel and QEMU unpinned. | **Closed by layer 1:** Ubuntu snapshot at a fixed timestamp, versions printed in the log. |
+| 8 | apt pulls the kernel and QEMU unpinned. | **Partly closed by layer 1:** the guest image is built once per setup and base image and then cached, and its versions are printed in the log. A new build takes the live archive's current versions (the dated snapshot was too slow for the job, 2026-12-10). |
 | 9 | The new slot is only mounted, its content is not compared with the image. | **Closed by layer 1:** kernel bytes and the whole UBI volume are compared with values derived from the package; running slot and Manufacturing-Data are compared before and after. |
 | 10 | One truncation point, no power cut. | **Closed by layer 1** for a software cut: the truncation case stays, and the `cut` cells SIGKILL `soundtapd` and the flash tools mid-rootfs. nandsim has no torn page, so a cut in the middle of a page program is not modelled; the real thing is **layer 3**. |
 

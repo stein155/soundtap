@@ -83,10 +83,6 @@ NODE_IMAGE=${NODE_IMAGE:-node:24@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a
 # Ubuntu, not Debian: Debian's arm64 kernel builds no nandsim, Ubuntu's ships it in
 # linux-modules-extra on both architectures. The guest runs the runner's own arch.
 RUNNER_IMAGE=ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
-# Every package the guest installs comes from this frozen state of the Ubuntu archive
-# (https://snapshot.ubuntu.com), so the kernel, QEMU and mtd-utils are the same bytes
-# on every run until someone moves the date.
-APT_SNAPSHOT=20261020T000000Z
 case $(docker info --format '{{.Architecture}}') in
 	x86_64|amd64) GUEST_ARCH=amd64; LIB_ARCH=x86_64; GOARCH=amd64 ;;
 	aarch64|arm64) GUEST_ARCH=arm64; LIB_ARCH=aarch64; GOARCH=arm64 ;;
@@ -506,8 +502,8 @@ cat >"$WORK/container.sh" <<'CONTAINER'
 set -eu
 trap 'chown -R "$HOST_UID:$HOST_GID" /work 2>/dev/null || true' EXIT
 if [ "$GUEST_ARCH" = amd64 ]; then QEMU=qemu-system-x86; else QEMU=qemu-system-arm; fi
-KVER=$(ls /lib/modules | head -1)
-dpkg-query -W linux-image-generic mtd-utils libubootenv-tool "$QEMU" | sed 's/^/pinned: /'
+KVER=$(ls /lib/modules | sort -V | tail -1)
+dpkg-query -W linux-image-virtual "linux-image-$KVER" mtd-utils libubootenv-tool "$QEMU" | sed 's/^/guest package: /'
 root=/work/guest; rm -rf "$root"
 # No brace expansion: this shell is dash, and {bin,sbin} would be one directory.
 for d in bin sbin proc sys dev run mnt lib/modules lib/$LIB_ARCH-linux-gnu lib64; do
@@ -580,9 +576,12 @@ done
 wait
 CONTAINER
 
-# The guest's packages come from a dated snapshot that can take half an hour to fetch
-# (28 minutes once on the build host, which ran the gate out of time). They are installed once
-# into a local image named after this setup script and reused by every later run.
+# The guest's packages (kernel, QEMU, mtd-utils: test tooling, nothing of it ships) are
+# installed once into a local image named after this setup script and reused by every later
+# run; the cache keeps that image, so the versions only move when the setup or the base image
+# changes or the cache entry expires. They come from the base image's own sources, the live
+# archive, which took 0.5 to 2 minutes where the dated snapshot took 20 to 40 (2026-12-09) and
+# ran a Build on main out of time (2026-12-10).
 cat >"${WORK}/setup.sh" <<'SETUP'
 set -eu
 export DEBIAN_FRONTEND=noninteractive
@@ -594,67 +593,36 @@ Acquire::Retries::Delay "true";
 Acquire::http::Timeout "60";
 Acquire::https::Timeout "60";
 APTCONF
-# https needs certificates, which this image lacks; bootstrap them from the default
-# source (the archive signs its own metadata, so this only supplies trust anchors),
-# then freeze everything else.
-# Each apt-get gets a time limit and three tries (2026-12-09: three Builds failed on one DNS
-# hiccup or hung fetch in this setup).
+# Up to three tries per apt-get, all within 15 minutes together, so a hanging archive fails
+# the setup well inside the job's limit. A try cut off while dpkg runs leaves it half done;
+# the next try finishes that first.
+DEADLINE=$(($(date +%s) + 15 * 60))
 apt_try() {
   for try in 1 2 3; do
-    timeout 900 apt-get -qq "$@" >/dev/null && return 0
+    left=$((DEADLINE - $(date +%s)))
+    [ "$left" -gt 0 ] || break
+    dpkg --configure -a >/dev/null 2>&1 || true
+    timeout "$left" apt-get -qq "$@" >/dev/null && return 0
     echo "apt-get $1 failed (try $try)" >&2
-    sleep 20
+    sleep 10
   done
   return 1
 }
+if [ "$GUEST_ARCH" = amd64 ]; then QEMU=qemu-system-x86; else QEMU=qemu-system-arm; fi
 apt_try update
-apt_try install -y --no-install-recommends ca-certificates
-rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
-cat >/etc/apt/sources.list.d/snapshot.sources <<EOF
-Types: deb
-URIs: https://snapshot.ubuntu.com/ubuntu/$APT_SNAPSHOT/
-Suites: noble noble-updates
-Components: main universe
-Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-EOF
-# Test-only container, nothing from it ships: if the snapshot stays down after the retries,
-# take the same packages from the live archive rather than fail the gate.
-live_archive() {
-  echo "WARNING: snapshot.ubuntu.com failed after retries; using archive.ubuntu.com" >&2
-  # Not the snapshot's bytes: the host must not cache this image under the snapshot's name.
-  : >/etc/soundtap-live-archive
-  rm -rf /var/lib/apt/lists/*
-  cat >/etc/apt/sources.list.d/snapshot.sources <<EOF
-Types: deb
-URIs: http://archive.ubuntu.com/ubuntu/
-Suites: noble noble-updates
-Components: main universe
-Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-
-Types: deb
-URIs: http://security.ubuntu.com/ubuntu/
-Suites: noble-security
-Components: main universe
-Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-EOF
-}
-rm -rf /var/lib/apt/lists/*
-fetch() {
-  apt_try update &&
-  { if [ "$GUEST_ARCH" = amd64 ]; then QEMU=qemu-system-x86; else QEMU=qemu-system-arm; fi; } &&
-  apt_try install -y --no-install-recommends linux-image-generic busybox-static mtd-utils \
-    libubootenv-tool cpio zstd kmod "$QEMU" &&
-  KVER=$(ls /lib/modules | head -1) &&
-  apt_try install -y --no-install-recommends "linux-modules-extra-$KVER"
-}
-fetch || { live_archive; fetch; }
+# linux-image-virtual: the same kernel as linux-image-generic without its 650 MB of firmware,
+# which the guest never loads.
+apt_try install -y --no-install-recommends linux-image-virtual busybox-static mtd-utils \
+  libubootenv-tool cpio zstd kmod "$QEMU"
+KVER=$(ls /lib/modules | sort -V | tail -1)
+apt_try install -y --no-install-recommends "linux-modules-extra-$KVER"
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 SETUP
 # shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
 # The base image is part of the name too: a new RUNNER_IMAGE pin must build a new guest, not load
 # the cached one.
-GUEST_IMAGE=soundtap-nandsim-guest:$APT_SNAPSHOT-$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum | cut -c1-12)
+GUEST_IMAGE=soundtap-nandsim-guest:$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum | cut -c1-12)
 # A hosted runner starts without it: NANDSIM_IMAGE_CACHE carries it from the last run, as a
 # tarball named after the image, so a tarball of another setup is never loaded.
 CACHED=${NANDSIM_IMAGE_CACHE:+${NANDSIM_IMAGE_CACHE}/$(printf %s "${GUEST_IMAGE}" | tr : _).tar}
@@ -664,20 +632,16 @@ fi
 # shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
 if ! docker image inspect "$GUEST_IMAGE" >/dev/null 2>&1; then
   c=soundtap-nandsim-setup-$$
-  docker run -i --name "${c}" -e GUEST_ARCH="${GUEST_ARCH}" -e APT_SNAPSHOT="${APT_SNAPSHOT}" \
+  docker run -i --name "${c}" -e GUEST_ARCH="${GUEST_ARCH}" \
     "${RUNNER_IMAGE}" sh -s <"${WORK}/setup.sh" || { docker rm -f "${c}" >/dev/null; exit 1; }
   docker commit "${c}" "${GUEST_IMAGE}" >/dev/null
   docker rm "${c}" >/dev/null
 fi
 if [ -n "${CACHED}" ] && [ ! -f "${CACHED}" ]; then
-  if docker run --rm "${GUEST_IMAGE}" test -e /etc/soundtap-live-archive; then
-    echo "WARNING: the guest's packages came from the live archive; the image is not cached" >&2
-  else
-    # Only this setup's tarball: the cache must not grow with every setup it has seen.
-    mkdir -p "${NANDSIM_IMAGE_CACHE}"
-    find "${NANDSIM_IMAGE_CACHE}" -maxdepth 1 -name '*.tar' -delete
-    docker save -o "${CACHED}" "${GUEST_IMAGE}"
-  fi
+  # Only this setup's tarball: the cache must not grow with every setup it has seen.
+  mkdir -p "${NANDSIM_IMAGE_CACHE}"
+  find "${NANDSIM_IMAGE_CACHE}" -maxdepth 1 -name '*.tar' -delete
+  docker save -o "${CACHED}" "${GUEST_IMAGE}"
 fi
 
 # ubi.mtd= is not on the kernel command line any more: nandsim is a module, so no kernel
@@ -685,7 +649,7 @@ fi
 # guest builds per scenario.
 # shellcheck disable=SC2086,SC2250 # KVM is empty or the --device option for /dev/kvm; os/tests/installer/test_nandsim_install.py matches this text as written
 docker run --rm --name "${GUEST}" ${KVM} -e QEMU_AUDIO_DRV=none -e GUEST_ARCH="${GUEST_ARCH}" -e LIB_ARCH="${LIB_ARCH}" \
-  -e HOST_UID="${HOST_UID}" -e HOST_GID="${HOST_GID}" -e APT_SNAPSHOT="${APT_SNAPSHOT}" \
+  -e HOST_UID="${HOST_UID}" -e HOST_GID="${HOST_GID}" \
   -e GUEST_TIMEOUT="${GUEST_TIMEOUT:-2400}" -e SCENARIOS="${SCENARIOS}" \
   -v "$WORK":/work "$GUEST_IMAGE" sh /work/container.sh | tee "$WORK/guest.log"
 

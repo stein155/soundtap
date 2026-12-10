@@ -5,6 +5,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -144,18 +145,29 @@ class GuestSetup(unittest.TestCase):
         # The work directory is in the checkout, where any docker daemon can mount it.
         self.assertIn('WORK=$(mktemp -d "$REPO/output/nandsim.XXXXXX")', self.script)
 
-    def test_guest_packages_come_from_a_frozen_archive(self) -> None:
-        """Guest packages come from a dated Ubuntu snapshot."""
-        self.assertRegex(self.script, r"APT_SNAPSHOT=\d{8}T\d{6}Z")
-        self.assertIn("https://snapshot.ubuntu.com/ubuntu/$APT_SNAPSHOT/", self.script)
+    def test_a_hanging_archive_fits_the_job(self) -> None:
+        """The guest's apt-get tries share one deadline that leaves the gate job 15 minutes for the rest."""
+        setup = self.script[self.script.index("<<'SETUP'"):self.script.index("\nSETUP\n")]
+        budget = int(re.search(r"^DEADLINE=\$\(\(\$\(date \+%s\) \+ (\d+) \* 60\)\)$", setup, re.MULTILINE).group(1))
+        self.assertIn('timeout "$left" apt-get', setup)
+        build = (ROOT / ".github/workflows/build.yml").read_text()
+        gate = build.split("\n  install-gate:\n", 1)[1].split("\n\n", 1)[0]
+        limit = int(re.search(r"timeout-minutes: (\d+)", gate).group(1))
+        self.assertLessEqual(budget + 15, limit)
+        # The base image's own sources (the live archive), not the slow dated snapshot.
+        self.assertNotIn("snapshot.ubuntu.com/ubuntu/", setup)
+        self.assertNotIn("sources", setup)
+        # The same kernel as linux-image-generic, without the firmware the guest never loads.
+        self.assertIn("linux-image-virtual busybox-static", setup)
+        self.assertNotIn("recommends linux-image-generic", self.script)
+        # The newest kernel when more than one is installed, in the setup and in the guest.
+        self.assertEqual(self.script.count("KVER=$(ls /lib/modules | sort -V | tail -1)"), 2)
+        self.assertNotIn("/lib/modules | head", self.script)
 
     def test_guest_packages_are_fetched_once_per_setup(self) -> None:
         """Guest packages are fetched once into a cached image, never inside the container script."""
-        self.assertIn('GUEST_IMAGE=soundtap-nandsim-guest:$APT_SNAPSHOT-$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum',
+        self.assertIn('GUEST_IMAGE=soundtap-nandsim-guest:$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum',
                       self.script)
-        # An image fetched from the live archive is not the snapshot's: it is never cached.
-        self.assertIn(": >/etc/soundtap-live-archive", self.script)
-        self.assertIn('docker run --rm "${GUEST_IMAGE}" test -e /etc/soundtap-live-archive', self.script)
         self.assertIn('docker image inspect "$GUEST_IMAGE"', self.script)
         self.assertIn('"$GUEST_IMAGE" sh /work/container.sh', self.script)
         container = self.script[self.script.index('cat >"$WORK/container.sh"'):
