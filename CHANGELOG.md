@@ -7,6 +7,8 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 ## [Unreleased]
 
+## [os-v0.1.0-alpha.22] - 2026-12-10
+
 ### Added
 
 - Notifications: `"volume": -1` on `/api/speaker/notify` (or `?volume=-1` with an uploaded clip) plays the clip at the speaker's own volume, at 10 or more, so a doorbell is as loud as the music it interrupts.
