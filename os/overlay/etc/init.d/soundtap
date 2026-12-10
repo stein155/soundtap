@@ -633,11 +633,6 @@ lpm_alive_watch() {
 soundtapd_loop() {
 	fails=0
 	delay=2
-	# soundtapd runs its Mixer thread in SCHED_FIFO 1 (audio_mix.go mixerRTPriority) so the web
-	# server and the decoders cannot starve the sink's feed on one core. This loop runs in its own
-	# subshell, so the limit reaches soundtapd and what it starts, not the rest of the boot.
-	# shellcheck disable=SC3045 # BusyBox ash has ulimit -r
-	ulimit -r 1 2>/dev/null || log "WARNING: no real-time priority for soundtapd; audio sinks run at normal priority"
 	while true; do
 		t0=$(cut -d. -f1 /proc/uptime)
 		# An upload or DELETE /api/soundtapd renames a new file over this one and restarts

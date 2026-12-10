@@ -17,6 +17,10 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 - The speaker and the installer call it SoundTap, no longer SoundTap Core.
 
+### Fixed
+
+- A plop with about two thirds of a second of silence during playback, now and then after a station or track starts, new in 0.1.0-alpha.21. The audio mixer runs at normal priority again: at real-time priority it could lock up the speaker's single core for a second while the app cleaned up memory.
+
 ## [os-v0.1.0-alpha.21] - 2026-12-10
 
 ### Changed

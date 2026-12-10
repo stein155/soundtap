@@ -9,7 +9,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -345,15 +344,12 @@ type mixerPump struct {
 // when the sink or the bus fails.
 func runMixerPump(ctx context.Context, pump mixerPump) {
 	dev, log := pump.dev, pump.log
-	// The Mixer loop gets a real-time thread of its own, so other processes (decoders, network
-	// daemons, a login) cannot starve what feeds the sink. It does not outrank soundtapd's own
-	// HTTP work: with GOMAXPROCS=1 the thread still waits for the one P, which a goroutine on a
-	// normal-priority thread may hold. Go's garbage collector can stop it too. Never unlocked:
-	// the thread ends with the pump. Only this goroutine runs on it: the bus reader and
-	// everything else stay on normal threads. It never takes a lock an HTTP handler holds for
-	// long (Mixer.mu guards a few fields), and logs only on a pump or sink restart.
-	runtime.LockOSThread()
-	raiseMixerThread(log)
+	// The Mixer runs at normal priority, on whatever thread the Go scheduler gives it. A
+	// SCHED_FIFO thread (alpha.21) livelocked on one core: when the Mixer's write to aplay
+	// returned while the garbage collector, on a normal-priority thread, was scanning the
+	// Mixer's stack, exitsyscall spun on the scan bit with sched_yield, which never yields to
+	// a normal task. The collector got the CPU only after the kernel's real-time budget
+	// (950 ms a second) ran out, so aplay starved for about 1 s: a 630 ms xrun.
 
 	dacMissing := false
 
@@ -396,36 +392,6 @@ func runMixerPump(ctx context.Context, pump mixerPump) {
 			return
 		}
 	}
-}
-
-// mixerRTPriority is the SCHED_FIFO priority of the Mixer's thread: the lowest real-time one.
-// Any real-time priority runs before the processes at normal priority (decoders, network
-// daemons), which on one core can starve the Mixer that feeds aplay. It does not order the
-// Mixer before soundtapd's own goroutines (see runMixerPump). init.d/soundtap allows
-// soundtapd exactly this much.
-const mixerRTPriority = 1
-
-// setFIFO is schedFIFO; a test swaps it to fail.
-//
-//nolint:gochecknoglobals // test seam and the once-per-run warning
-var (
-	setFIFO     = schedFIFO
-	mixerRTWarn sync.Once
-)
-
-// raiseMixerThread puts the calling thread in SCHED_FIFO. Without the privilege the Mixer
-// runs on at normal priority, and that is logged once per run, not on every pump start.
-func raiseMixerThread(log *slog.Logger) {
-	tid := threadID()
-
-	err := setFIFO(tid, mixerRTPriority)
-	if err != nil {
-		mixerRTWarn.Do(func() { log.Warn("mixer thread stays at normal priority", "err", err) })
-
-		return
-	}
-
-	log.Info("mixer thread real-time", "tid", tid, "priority", mixerRTPriority)
 }
 
 // dacAbsent reports whether dev is a device node that does not exist (yet). An ALSA
