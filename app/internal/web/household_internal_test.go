@@ -60,7 +60,10 @@ func TestHouseholdStreamMergesPeers(t *testing.T) {
 
 	vol := 30
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
-		return snapshot{Volume: &vol, Now: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}, true
+		snap := noSnapshot()
+		snap.Volume = &vol
+
+		return snap, true
 	}, slog.Default())
 	srv.household = newHousehold(&srv, slog.Default())
 	srv.SetDevice(Device{

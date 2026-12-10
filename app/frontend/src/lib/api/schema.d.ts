@@ -50,7 +50,7 @@ export interface paths {
         };
         /**
          * Live state stream
-         * @description Server-sent events: a state snapshot is pushed whenever playback, volume or power changes. Reconnect delay is 3 s. Capped number of concurrent streams (503 when full).
+         * @description Server-sent events: a state snapshot is pushed whenever playback, volume or power changes. A snapshot names the speaker this one follows in leader (its host, as GET /api/multiroom/leader gives it), and leaves leader out when it follows none. Reconnect delay is 3 s. Capped number of concurrent streams (503 when full).
          */
         get: {
             parameters: {
@@ -2831,7 +2831,7 @@ export interface paths {
         put?: never;
         /**
          * Play a clip over the current source
-         * @description Smart-home hubs post doorbells here. For a URL, SoundTap reads the start of the clip before accepting the notification. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An appKey or app_key, in the body or as a query parameter, is accepted and ignored.
+         * @description Smart-home hubs post doorbells here. For a URL, SoundTap reads the start of the clip before accepting the notification. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An uploaded clip takes volume, artist, album and track as query parameters. An appKey or app_key, in the body or as a query parameter, is accepted and ignored.
          */
         post: {
             parameters: {
@@ -2848,6 +2848,14 @@ export interface paths {
                     "application/json": {
                         /** @description http(s) URL, not loopback or link-local. */
                         url: string;
+                        /** @description Level of the clip on the music's curve. 0 or absent: 50. -1: the speaker's current volume. The clip plays at 10 or more, and at most 70 (100 on the Wireless Link). */
+                        volume?: number;
+                        /** @description Shown as the artist while the clip plays. */
+                        artist?: string;
+                        /** @description Shown as the album while the clip plays. */
+                        album?: string;
+                        /** @description Shown as the track while the clip plays. */
+                        track?: string;
                         /** @description Ignored. Accepted, like app_key, so clients written for Bose's SoundTouch API keep working. */
                         appKey?: string;
                     };
@@ -2861,6 +2869,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            ok?: boolean;
+                            /** @description Not written: the answer is ok. Listed since API level 1 (ADR 0108). */
                             status?: string;
                         };
                     };

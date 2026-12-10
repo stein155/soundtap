@@ -120,6 +120,15 @@ type snapshot struct {
 	// Followers is omitted when this speaker's snapserver could not be read.
 	Followers *[]string `json:"followers,omitempty"`
 	Devices   string    `json:"devices,omitempty"`
+	// Leader is the host of the speaker this one follows, as GET /api/multiroom/leader
+	// gives it; omitted when it follows none. A client sees a follower join or leave a
+	// group without asking.
+	Leader string `json:"leader,omitempty"`
+}
+
+// noSnapshot is the snapshot of a poll that could not read the speaker.
+func noSnapshot() snapshot {
+	return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: "", Leader: ""}
 }
 
 // hub fans one speaker poll loop out to every connected SSE client.
@@ -273,12 +282,12 @@ func (s *Server) pollState(ctx context.Context) (snapshot, bool) {
 
 	playing, err := s.backend.NowPlaying(pollCtx)
 	if err != nil {
-		return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}, false
+		return noSnapshot(), false
 	}
 
 	s.enrichNow(playing) //nolint:contextcheck // the metadata refresh runs on its own, past this poll
 
-	snap := snapshot{Now: playing, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}
+	snap := snapshot{Now: playing, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: "", Leader: ""}
 
 	v, err := s.backend.Volume(pollCtx)
 	if err == nil {
@@ -292,6 +301,7 @@ func (s *Server) pollState(ctx context.Context) (snapshot, bool) {
 	}
 
 	s.addHouseholdState(pollCtx, &snap)
+	snap.Leader = s.followedHost()
 
 	return snap, true
 }

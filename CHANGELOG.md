@@ -7,6 +7,11 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 ## [Unreleased]
 
+### Added
+
+- Notifications: `"volume": -1` on `/api/speaker/notify` (or `?volume=-1` with an uploaded clip) plays the clip at the speaker's own volume, at 10 or more, so a doorbell is as loud as the music it interrupts.
+- The live state stream `/api/events` names the speaker this one follows in `leader`, so a client such as the Home Assistant integration sees a speaker join or leave a group without asking.
+
 ### Changed
 
 - The speaker and the installer call it SoundTap, no longer SoundTap Core.
@@ -36,6 +41,7 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 ### Fixed
 
+- Notifications louder than the listening volume no longer lose their start. The clip waits until the speaker's volume has been turned up for it, at most 2 seconds; before, the start played at the old volume, and on a muted SoundTouch 20 the first second of a doorbell was silent. Unproven on hardware.
 - AirPlay: a cover picture over 2 MiB, more than SoundTap shows, is no longer passed on inside the speaker; the last track's cover is cleared instead, as before. A sender's request bigger than 8 MiB is read past without the speaker setting memory aside for it, so one request cannot take the speaker's RAM, and playback goes on. Unproven on hardware.
 - Factory reset: a speaker that was factory reset in SoundTap, went back to Bose's software and gets SoundTap installed again takes over the name, presets and Wi-Fi network Bose's software holds, as on a first install. Before, the reset kept a note that this had been done once, so the speaker came back unnamed, without presets and on its setup network. A factory reset alone still brings nothing of Bose's back while SoundTap stays installed, and without a factory reset SoundTap's own settings still win when it is installed again. It needs the reset and the new install to both be done with this release or later.
 

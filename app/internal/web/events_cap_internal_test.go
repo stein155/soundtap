@@ -25,7 +25,7 @@ func TestHubCapsSubscribers(t *testing.T) {
 	t.Parallel()
 
 	hub := newHub(func(context.Context) (snapshot, bool) {
-		return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}, false
+		return noSnapshot(), false
 	}, slog.New(slog.DiscardHandler))
 
 	stops := make([]func(), 0, maxSubscribers)
@@ -59,7 +59,7 @@ func TestHubSlowSubscriberEndsOnLatestState(t *testing.T) {
 	t.Parallel()
 
 	hub := newHub(func(context.Context) (snapshot, bool) {
-		return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}, false
+		return noSnapshot(), false
 	}, slog.New(slog.DiscardHandler))
 
 	frames, stop, _ := hub.subscribe()
@@ -88,7 +88,7 @@ func TestHubReplayNeverFollowsANewerState(t *testing.T) {
 	t.Parallel()
 
 	hub := newHub(func(context.Context) (snapshot, bool) {
-		return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}, false
+		return noSnapshot(), false
 	}, slog.New(slog.DiscardHandler))
 	for index := range 2000 {
 		hub.broadcast([]byte(strconv.Itoa(2 * index)))
@@ -212,7 +212,7 @@ func TestEventStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 	var srv Server
 
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
-		return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}, false
+		return noSnapshot(), false
 	}, slog.New(slog.DiscardHandler))
 
 	client := stalledClient(t, jsonRouterErrors(http.HandlerFunc(srv.events)), "/api/events")
@@ -233,7 +233,7 @@ func TestHouseholdStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 	var srv Server
 
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
-		return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: ""}, false
+		return noSnapshot(), false
 	}, slog.New(slog.DiscardHandler))
 	srv.household = household.New(slog.New(slog.DiscardHandler), 1, peerIdleTimeout, peerTransport,
 		func(int) map[string]string { return nil },

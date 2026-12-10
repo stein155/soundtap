@@ -427,3 +427,29 @@ func TestPutSettingsTurnsMQTTOffWithoutAHost(t *testing.T) {
 		t.Fatalf("MQTT off without a host: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// volume -1 plays the clip at the speaker's own volume, with the floor that keeps a
+// notification audible.
+func TestSpeakerNotifyAtTheCurrentVolume(t *testing.T) {
+	t.Parallel()
+
+	for _, level := range []struct{ current, want int }{{35, 35}, {3, 10}} {
+		srv, spk, _ := newServerSrv(t)
+		srv.ReconfigureForTest(func(o *web.Options) { o.Speaker.NotifyBaseURL = "http://127.0.0.1:8000" })
+
+		err := spk.SetVolume(t.Context(), level.current)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		rec := doLoopbackCT(t, srv.Handler(), "POST", "/api/speaker/notify?volume=-1",
+			"audio/mpeg", "ID3fake-mp3-bytes")
+		if rec.Code != 200 {
+			t.Fatalf("status = %d, body %q; want 200", rec.Code, rec.Body.String())
+		}
+
+		if n := spk.LastNotification(); n == nil || n.Volume != level.want {
+			t.Errorf("at volume %d: notification = %+v, want volume %d", level.current, n, level.want)
+		}
+	}
+}

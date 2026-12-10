@@ -33,6 +33,8 @@ const (
 	defaultNotificationVolume = 50
 	// minNotificationVolume keeps a notification audible.
 	minNotificationVolume = 10
+	// currentNotificationVolume asks for the clip at the speaker's own volume.
+	currentNotificationVolume = -1
 )
 
 // notifyAudioMax caps an uploaded notification clip. SoundTap holds clips in RAM on a
@@ -265,11 +267,25 @@ func readClip(r *http.Request) ([]byte, error) {
 // playNotification runs the /speaker call and writes the HTTP response. It reports
 // whether the request succeeded so callers can clean up on failure.
 func (s *Server) playNotification(w http.ResponseWriter, r *http.Request, note speaker.Notification) bool {
-	note.Volume = s.notificationVolume(note.Volume)
 	// Notifications interrupt playback and can wake the speaker, so allow more room
 	// than the default 4s speaker timeout.
 	ctx, cancel := context.WithTimeout(r.Context(), notificationTimeout)
 	defer cancel()
+
+	if note.Volume == currentNotificationVolume {
+		// A clip at the listening volume: a doorbell as loud as the music it interrupts.
+		// The floor still holds, so a muted or nearly silent speaker is heard.
+		current, err := s.backend.Volume(ctx)
+		if err != nil {
+			s.fail(w, "notification failed", err)
+
+			return false
+		}
+
+		note.Volume = max(current, minNotificationVolume)
+	}
+
+	note.Volume = s.notificationVolume(note.Volume)
 
 	err := s.backend.PlayNotification(ctx, note)
 	if err != nil {

@@ -87,7 +87,7 @@
           "Playback"
         ],
         "summary": "Live state stream",
-        "description": "Server-sent events: a state snapshot is pushed whenever playback, volume or power changes. Reconnect delay is 3 s. Capped number of concurrent streams (503 when full).",
+        "description": "Server-sent events: a state snapshot is pushed whenever playback, volume or power changes. A snapshot names the speaker this one follows in leader (its host, as GET /api/multiroom/leader gives it), and leaves leader out when it follows none. Reconnect delay is 3 s. Capped number of concurrent streams (503 when full).",
         "responses": {
           "200": {
             "description": "Server-sent event stream.",
@@ -2655,7 +2655,7 @@
           "Notifications"
         ],
         "summary": "Play a clip over the current source",
-        "description": "Smart-home hubs post doorbells here. For a URL, SoundTap reads the start of the clip before accepting the notification. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An appKey or app_key, in the body or as a query parameter, is accepted and ignored.",
+        "description": "Smart-home hubs post doorbells here. For a URL, SoundTap reads the start of the clip before accepting the notification. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An uploaded clip takes volume, artist, album and track as query parameters. An appKey or app_key, in the body or as a query parameter, is accepted and ignored.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2666,6 +2666,22 @@
                   "url": {
                     "type": "string",
                     "description": "http(s) URL, not loopback or link-local."
+                  },
+                  "volume": {
+                    "type": "integer",
+                    "description": "Level of the clip on the music's curve. 0 or absent: 50. -1: the speaker's current volume. The clip plays at 10 or more, and at most 70 (100 on the Wireless Link)."
+                  },
+                  "artist": {
+                    "type": "string",
+                    "description": "Shown as the artist while the clip plays."
+                  },
+                  "album": {
+                    "type": "string",
+                    "description": "Shown as the album while the clip plays."
+                  },
+                  "track": {
+                    "type": "string",
+                    "description": "Shown as the track while the clip plays."
                   },
                   "appKey": {
                     "type": "string",
@@ -2687,8 +2703,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
                     "status": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Not written: the answer is ok. Listed since API level 1 (ADR 0108)."
                     }
                   }
                 }
