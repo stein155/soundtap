@@ -244,7 +244,7 @@ const sl: Messages = {
   mqttTls: 'Uporabi TLS',
   mqttConnected: 'Povezano z brokerjem',
   mqttDisconnected: 'Ni povezave',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Izberite datoteko .stu in njeno datoteko .sig, če jo ima. Zvočnik jo najprej preveri; nato potrdite z enim pritiskom na zvočniku.',
   firmwarePick: 'Izberi datoteko .stu',
@@ -288,7 +288,7 @@ const sl: Messages = {
     'Nameščeno v {slot} in izbrano. Zvočnik se zdaj znova zažene vanjo; {running} še vsebuje vdelano programsko opremo, ki teče zdaj.',
   firmwareResultUnsaved:
     'Nameščeno v {slot} in izbrano. Za zagon znova zaženite; {running} še vsebuje vdelano programsko opremo, ki teče zdaj. Stanje za obnovitev ni bilo shranjeno.',
-  coreInstallFailed: 'SoundTap Core ni bilo mogoče namestiti.',
+  coreInstallFailed: 'SoundTap ni bilo mogoče namestiti.',
   upnpBrowseFailed: 'Tega strežnika ni bilo mogoče prebrati.',
   upnpPlayFailed: 'Zvočnik je zavrnil to skladbo.',
   playFailed: 'Tega ni bilo mogoče predvajati. Izberite kaj drugega.',

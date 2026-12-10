@@ -243,7 +243,7 @@ const en = {
   mqttTls: 'Use TLS',
   mqttConnected: 'Connected to the broker',
   mqttDisconnected: 'Not connected',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Choose a .stu file, with its .sig file if it has one. The speaker checks it first; you then confirm with one press on the speaker.',
   firmwarePick: 'Choose .stu file',
@@ -286,7 +286,7 @@ const en = {
     'Installed into {slot} and selected it. The speaker restarts into it now; {running} still holds the firmware you are running now.',
   firmwareResultUnsaved:
     'Installed into {slot} and selected it. Reboot to run it; {running} still holds the firmware you are running now. Recovery status was not saved.',
-  coreInstallFailed: 'SoundTap Core couldn’t be installed.',
+  coreInstallFailed: 'SoundTap couldn’t be installed.',
   upnpBrowseFailed: 'Couldn’t read this server.',
   upnpPlayFailed: 'The speaker refused this track.',
   playFailed: 'This couldn’t be played. Choose something else.',

@@ -249,7 +249,7 @@ const it: Messages = {
   mqttTls: 'Usa TLS',
   mqttConnected: 'Connesso al broker',
   mqttDisconnected: 'Non connesso',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Scegli un file .stu, con il suo file .sig se c’è. Il diffusore lo controlla prima; poi confermi premendo una volta sul diffusore.',
   firmwarePick: 'Scegli il file .stu',
@@ -293,7 +293,7 @@ const it: Messages = {
     'Installato in {slot} e selezionato. Il diffusore ora si riavvia con esso; {running} contiene ancora il firmware in esecuzione ora.',
   firmwareResultUnsaved:
     'Installato in {slot} e selezionato. Riavvia per eseguirlo; {running} contiene ancora il firmware in esecuzione ora. Lo stato di ripristino non è stato salvato.',
-  coreInstallFailed: 'Impossibile installare SoundTap Core.',
+  coreInstallFailed: 'Impossibile installare SoundTap.',
   upnpBrowseFailed: 'Impossibile leggere questo server.',
   upnpPlayFailed: 'Il diffusore ha rifiutato questo brano.',
   playFailed: 'Impossibile riprodurlo. Scegli qualcos’altro.',

@@ -4157,7 +4157,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Install the newest SoundTap Core release
+         * Install the newest SoundTap release
          * @description No press: the speaker fetches the release itself and installs it only when its .sig verifies (ADR 0048). The speaker downloads the newest stable Core release that is newer than the running one and streams it into the same install as POST /api/firmware?install=1, signature and version checks included. confirm must be true. The answer is the install's report; once the new slot is written, selected and the report saved, the speaker restarts into it on its own (restarting true), never after a failure. 200 with status current when no newer release exists.
          */
         post: {
@@ -5083,7 +5083,7 @@ export interface components {
         };
         Version: {
             version: string;
-            /** @description SoundTap Core version; empty off a speaker. */
+            /** @description SoundTap version; empty off a speaker. */
             os: string;
             app: string;
             /** @description Commit the image was built from; empty off a speaker. */
@@ -5374,7 +5374,7 @@ export interface components {
             /** @description Whether the web UI offers to report a crash it finds on the speaker (ADR 0126); off by default. */
             crashReports: boolean;
         };
-        /** @description SoundTap Core: the running version and, on a speaker, the newest stable Core release when it is newer. POST /api/core-update installs it. */
+        /** @description SoundTap: the running version and, on a speaker, the newest stable release when it is newer. POST /api/core-update installs it. */
         CoreReleases: {
             /** @description The running Core version; empty off a speaker. */
             current: string;

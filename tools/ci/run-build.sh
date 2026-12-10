@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# Build SoundTap Core, package it and put it through the install gate: the steps Build
+# Build SoundTap, package it and put it through the install gate: the steps Build
 # (build.yml), the OS build of a pull request (build-stu.yml) and a build host or laptop
 # run, from this one script (ADR 0011).
 #

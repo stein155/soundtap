@@ -109,13 +109,13 @@ holds at most about 125 distinct blocks.
 
 One argument. The file is read once, and every check and image comes from those bytes. The tool checks every CRC the container carries (the package header's, then each
 module's header and image CRC, and that the chain ends where the file does) before it touches
-the board. A `FILE.stu.sig` next to it must be a SoundTap Core statement over the file's sha256
+the board. A `FILE.stu.sig` next to it must be a SoundTap statement over the file's sha256
 that verifies with `release.PublicKey` or `release.ReservePublicKey` (ed25519 checked in plain
 Python, `sig.py`); with none the plan says the package is unsigned and goes on, as the USB stick
 does. Then the board is read and the package sorted the way the stick's U-Boot sorts one
 (`rt_classify`, ADR 0130):
 
-- **SoundTap Core** (carries `soundtap-rootfs`): the model's `soundtap-kernel.<suffix>`
+- **SoundTap** (carries `soundtap-rootfs`): the model's `soundtap-kernel.<suffix>`
   (`os/models.json` `module_suffix`) to `NAND.Kernel-Pong`, the UBI image to
   `NAND.File-System-Pong`, both environment copies erased, then the SPL
   (`soundtap-spl.binky`, or `.spotty` on the ST20) to the four SPL copies and

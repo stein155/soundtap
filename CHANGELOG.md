@@ -7,6 +7,10 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 ## [Unreleased]
 
+### Changed
+
+- The speaker and the installer call it SoundTap, no longer SoundTap Core.
+
 ## [os-v0.1.0-alpha.21] - 2026-12-10
 
 ### Changed

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""List the known CVEs of the packages in SoundTap Core.
+"""List the known CVEs of the packages in SoundTap.
 
     os_cves.py output/os/sbom.cdx.json
 

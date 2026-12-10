@@ -246,7 +246,7 @@ const fi: Messages = {
   mqttTls: 'Käytä TLS:ää',
   mqttConnected: 'Yhdistetty brokeriin',
   mqttDisconnected: 'Ei yhdistetty',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Valitse .stu-tiedosto ja sen .sig-tiedosto, jos sellainen on. Kaiutin tarkistaa sen ensin; sitten vahvistat painamalla kerran kaiuttimen painiketta.',
   firmwarePick: 'Valitse .stu-tiedosto',
@@ -290,7 +290,7 @@ const fi: Messages = {
     'Asennettu kohteeseen {slot} ja valittu. Kaiutin käynnistyy nyt siihen; {running} sisältää yhä nyt käytössä olevan laiteohjelmiston.',
   firmwareResultUnsaved:
     'Asennettu kohteeseen {slot} ja valittu. Käynnistä uudelleen ottaaksesi sen käyttöön; {running} sisältää yhä nyt käytössä olevan laiteohjelmiston. Palautustilaa ei tallennettu.',
-  coreInstallFailed: 'SoundTap Corea ei voitu asentaa.',
+  coreInstallFailed: 'SoundTapia ei voitu asentaa.',
   upnpBrowseFailed: 'Palvelinta ei voitu lukea.',
   upnpPlayFailed: 'Kaiutin hylkäsi tämän kappaleen.',
   playFailed: 'Tätä ei voitu toistaa. Valitse jotain muuta.',

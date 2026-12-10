@@ -54,7 +54,7 @@ const ReservePublicKey = ""
 // PublicKeys are the keys a release asset may be signed with: the active and the reserve.
 func PublicKeys() []string { return []string{PublicKey, ReservePublicKey} }
 
-// What a package is: a SoundTap Core STU or a SoundTap app binary. A route takes only
+// What a package is: a SoundTap STU or a SoundTap app binary. A route takes only
 // its own kind, so a signed app is never a firmware image and the other way round.
 const (
 	KindCore = "core"

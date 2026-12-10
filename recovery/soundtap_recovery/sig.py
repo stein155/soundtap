@@ -97,7 +97,7 @@ def check(text: str, digest: str, keys: tuple[str, ...] | None = None) -> dict:
         msg = "the .sig is not a SoundTap package statement"
         raise ValueError(msg)
     if found["kind"] != "core":
-        msg = f"the .sig is for a package of kind {found['kind']}, not a SoundTap Core .stu"
+        msg = f"the .sig is for a package of kind {found['kind']}, not a SoundTap .stu"
         raise ValueError(msg)
     if found["sha256"] != digest:
         msg = "the .sig names another file: its sha256 is not this .stu's"

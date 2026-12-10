@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# Known CVEs that do not reach SoundTap Core. Buildroot lists <PKG>_IGNORE_CVES in the
+# Known CVEs that do not reach SoundTap. Buildroot lists <PKG>_IGNORE_CVES in the
 # SBOM's vulnerabilities and `make os-cves` clears them. NVD matches on the version alone, so
 # most of these are code we do not build, or kernel fixes NVD has not recorded for 6.12.
 #

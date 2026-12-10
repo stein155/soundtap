@@ -245,7 +245,7 @@ const ru: Messages = {
   mqttTls: 'Использовать TLS',
   mqttConnected: 'Подключено к брокеру',
   mqttDisconnected: 'Не подключено',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Выберите файл .stu и его файл .sig, если он есть. Динамик сначала проверяет файл; затем установку нужно подтвердить одним нажатием кнопки на динамике.',
   firmwarePick: 'Выбрать файл .stu',
@@ -287,7 +287,7 @@ const ru: Messages = {
     'Установлено в {slot} и выбрано. Колонка сейчас перезагрузится в неё; в {running} остаётся прошивка, которая работает сейчас.',
   firmwareResultUnsaved:
     'Установлено в {slot} и выбрано. Перезагрузите, чтобы запустить; в {running} остаётся прошивка, которая работает сейчас. Состояние восстановления не сохранено.',
-  coreInstallFailed: 'Не удалось установить SoundTap Core.',
+  coreInstallFailed: 'Не удалось установить SoundTap.',
   upnpBrowseFailed: 'Не удалось открыть этот сервер.',
   upnpPlayFailed: 'Динамик отклонил этот трек.',
   playFailed: 'Не удалось воспроизвести. Выберите что-нибудь другое.',

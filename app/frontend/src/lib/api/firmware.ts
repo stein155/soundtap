@@ -108,7 +108,7 @@ export async function uploadFirmware(
   }
 }
 
-// startCoreUpdate has the speaker download the newest SoundTap Core release and install it
+// startCoreUpdate has the speaker download the newest SoundTap release and install it
 // into its spare slot; the speaker fetches it itself and it is signed, so no press. It answers
 // when the install is done: with the install's report, after which the speaker restarts into
 // the new slot on its own (restarting), or with status current when there is nothing newer.

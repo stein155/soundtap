@@ -108,7 +108,7 @@ under either. Look at the images, then commit `docs/assets`. Both `release.yml` 
 (`tools/release/screenshots.py check`), so a UI fix during the soak needs `make screenshots`
 again. The check proves which UI the images come from, not that they look right.
 
-1. On `main`, run **Build** (`build.yml`) with `profile=production`. It builds SoundTap Core (`make os`)
+1. On `main`, run **Build** (`build.yml`) with `profile=production`. It builds SoundTap (`make os`)
    (kernel, root filesystem, WLA and ST20 bootloaders) and packages it with `make stu`, which
    also builds the preview package `SoundTap-Core-X.Y.Z-preview.stu`: the same payloads with
    the preview build of the installer, the only package a preview model installs from

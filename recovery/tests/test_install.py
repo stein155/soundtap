@@ -64,7 +64,7 @@ def statement(data: bytes, seed: bytes = SEED, kind: str = "core") -> str:
 
 
 def soundtap_stu(kernels: tuple[str, ...] = ("binky", "rhino", "spotty"), rootfs_blocks: int = 2) -> bytes:
-    """Return a SoundTap Core package as build-stu.py lays it out."""
+    """Return a SoundTap package as build-stu.py lays it out."""
     mods = [("soundtap-installer", b"#!/bin/sh\n" * 8, "")]
     mods += [(f"soundtap-kernel.{k}", make_kernel(f"SoundTap {k}".encode()), "") for k in kernels]
     mods += [("soundtap-rootfs", make_ubi(rootfs_blocks), "0.1.0"), ("soundtap-spl.binky", make_mlo(1) + b"\xff" * 0x14, ""),

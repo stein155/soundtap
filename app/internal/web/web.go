@@ -484,7 +484,7 @@ const (
 
 // The install lane's exported calls, kept on Server for soundtapd.
 
-// coreUpdatePath installs the newest SoundTap Core release the speaker finds.
+// coreUpdatePath installs the newest SoundTap release the speaker finds.
 const coreUpdatePath = "/api/core-update"
 
 // streamCore downloads the newest Core release newer than the running one and streams it

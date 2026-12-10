@@ -125,9 +125,9 @@ data, without its QoS control; protected QoS data and A-MSDUs are not kept, and 
 announces neither WMM nor HT. It never ACKs a frame addressed to a group, and it passes a
 deauthentication or disassociation to every station from the joined BSS to the app.
 
-### The image ships with SoundTap Core, and soundtapd installs it
+### The image ships with SoundTap, and soundtapd installs it
 
-The ST20 part of SoundTap Core carries one BCO image, built by `bco/tools/bco-pack` from SoundTap's code
+The ST20 part of SoundTap carries one BCO image, built by `bco/tools/bco-pack` from SoundTap's code
 alone: SoundTap's first stage, which the stock loader BFL starts and which does the PLL and SDRAM init,
 and SoundTap's app with its WiLD core. The register values the first stage writes are hardware facts read
 from stock; the code is SoundTap's. The rootfs carries it as `/usr/share/soundtap/bco-app.bcd`. BFL and
@@ -156,7 +156,7 @@ written about three times per trial boot). The trial guard decides. Without a tr
 counts, such an image is retried like a failed flash. An app the BCO loader refuses (a failed
 checksum) is first marked ` dead` and written once more, so that a one-off bad flash cell gets a
 second write; a written image whose app runs after all is marked ` ok`. The image is trusted because it came with
-the signed SoundTap Core, not because it matches a stock size.
+the signed SoundTap, not because it matches a stock size.
 
 `/api/firmware` does not flash BCO payloads. Going back to stock means restoring the matching
 stock BCO app separately with the `bcoflash` development tool before booting the stock SCM image;
@@ -204,7 +204,7 @@ Alternatives that lost:
 - **Management over the BCO UART.** About 42 ms per character, and the UART is the debug console.
 - **SoundTap's stage 2 inside the speaker's own stock container, packed on the speaker.** The release
   would stay Bose-free, but the BCO would still run Bose's first stage.
-- **Keeping the BCO app out of SoundTap Core.** The driver and the app drift apart, and a
+- **Keeping the BCO app out of SoundTap.** The driver and the app drift apart, and a
   converted speaker never gets the network card.
 - **Leaving the buffers' state to the BCO alone.** Dropped frames cost a TCP retransmission
   each: about one segment in ten of a multiroom leader's upload (alpha.3, ST20), and the follower

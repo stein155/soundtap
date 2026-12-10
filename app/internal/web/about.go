@@ -19,7 +19,7 @@ import (
 // infoTimeout bounds the backend reads behind GET /api/info.
 const infoTimeout = 5 * time.Second
 
-// osVersionFile holds the SoundTap Core version the running image was built as (ADR 0035).
+// osVersionFile holds the SoundTap version the running image was built as (ADR 0035).
 //
 //nolint:gochecknoglobals // a variable so tests can replace it
 var osVersionFile = "/etc/soundtap/os-version"
@@ -160,7 +160,7 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	// A newer SoundTap Core, installed through POST /api/core-update. Only on a
+	// A newer SoundTap, installed through POST /api/core-update. Only on a
 	// speaker: anywhere else there is no Core to replace.
 	if s.update.Mode() == update.ModeFirmware {
 		rel, coreErr := s.update.LatestCore(r.Context(), osVersion)

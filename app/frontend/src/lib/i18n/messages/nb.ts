@@ -243,7 +243,7 @@ const nb: Messages = {
   mqttTls: 'Bruk TLS',
   mqttConnected: 'Koblet til brokeren',
   mqttDisconnected: 'Ikke tilkoblet',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Velg en .stu-fil, sammen med .sig-filen hvis den har en. Høyttaleren kontrollerer den først; deretter bekrefter du med ett trykk på høyttaleren.',
   firmwarePick: 'Velg .stu-fil',
@@ -287,7 +287,7 @@ const nb: Messages = {
     'Installert i {slot} og valgt. Høyttaleren starter nå på nytt i den; {running} har fortsatt fastvaren som kjører nå.',
   firmwareResultUnsaved:
     'Installert i {slot} og valgt. Start på nytt for å kjøre den; {running} har fortsatt fastvaren som kjører nå. Gjenopprettingsstatusen ble ikke lagret.',
-  coreInstallFailed: 'SoundTap Core kunne ikke installeres.',
+  coreInstallFailed: 'SoundTap kunne ikke installeres.',
   upnpBrowseFailed: 'Kunne ikke lese denne serveren.',
   upnpPlayFailed: 'Høyttaleren avviste dette sporet.',
   playFailed: 'Dette kunne ikke spilles av. Velg noe annet.',

@@ -247,7 +247,7 @@ const af: Messages = {
   mqttTls: 'Gebruik TLS',
   mqttConnected: 'Verbind met die broker',
   mqttDisconnected: 'Nie verbind nie',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Kies ’n .stu-lêer, met sy .sig-lêer as daar een is. Die luidspreker kontroleer dit eers; dan bevestig jy met een druk op die luidspreker.',
   firmwarePick: 'Kies .stu-lêer',
@@ -290,7 +290,7 @@ const af: Messages = {
     'Geïnstalleer in {slot} en gekies. Die luidspreker herbegin nou daarin; {running} bevat nog die fermware wat nou loop.',
   firmwareResultUnsaved:
     'Geïnstalleer in {slot} en gekies. Herbegin om dit te laat loop; {running} bevat nog die fermware wat nou loop. Die herstelstatus is nie gestoor nie.',
-  coreInstallFailed: 'SoundTap Core kon nie geïnstalleer word nie.',
+  coreInstallFailed: 'SoundTap kon nie geïnstalleer word nie.',
   upnpBrowseFailed: 'Kon nie hierdie bediener lees nie.',
   upnpPlayFailed: 'Die luidspreker het hierdie snit geweier.',
   playFailed: 'Dit kon nie gespeel word nie. Kies iets anders.',

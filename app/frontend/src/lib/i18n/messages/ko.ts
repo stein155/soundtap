@@ -242,7 +242,7 @@ const ko: Messages = {
   mqttTls: 'TLS 사용',
   mqttConnected: '브로커에 연결됨',
   mqttDisconnected: '연결되지 않음',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     '.stu 파일을 선택하십시오. .sig 파일이 있으면 함께 선택합니다. 스피커가 먼저 파일을 검사한 후, 스피커의 버튼을 한 번 눌러 확인합니다.',
   firmwarePick: '.stu 파일 선택',
@@ -285,7 +285,7 @@ const ko: Messages = {
     '{slot}에 설치하고 선택했습니다. 스피커가 지금 이 펌웨어로 다시 시작합니다. {running}에는 지금 실행 중인 펌웨어가 남아 있습니다.',
   firmwareResultUnsaved:
     '{slot}에 설치하고 선택했습니다. 실행하려면 다시 시작하세요. {running}에는 지금 실행 중인 펌웨어가 남아 있습니다. 복구 상태는 저장되지 않았습니다.',
-  coreInstallFailed: 'SoundTap Core를 설치하지 못했습니다.',
+  coreInstallFailed: 'SoundTap을 설치하지 못했습니다.',
   upnpBrowseFailed: '이 서버를 읽을 수 없습니다.',
   upnpPlayFailed: '스피커가 이 트랙을 거부했습니다.',
   playFailed: '재생할 수 없습니다. 다른 항목을 선택하십시오.',

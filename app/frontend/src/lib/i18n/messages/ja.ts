@@ -248,7 +248,7 @@ const ja: Messages = {
   mqttTls: 'TLSを使用',
   mqttConnected: 'ブローカーに接続しました',
   mqttDisconnected: '未接続',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     '.stuファイルを選んでください。.sigファイルがあれば一緒に選びます。スピーカーが最初にファイルを確認し、そのあとスピーカーのボタンを1回押して確定します。',
   firmwarePick: '.stuファイルを選択',
@@ -292,7 +292,7 @@ const ja: Messages = {
     '{slot} にインストールして選択しました。スピーカーはこれから再起動して切り替わります。{running} には現在実行中のファームウェアが残っています。',
   firmwareResultUnsaved:
     '{slot} にインストールして選択しました。再起動すると実行されます。{running} には現在実行中のファームウェアが残っています。復旧状態は保存されませんでした。',
-  coreInstallFailed: 'SoundTap Coreをインストールできませんでした。',
+  coreInstallFailed: 'SoundTapをインストールできませんでした。',
   upnpBrowseFailed: 'このサーバーを読み込めませんでした。',
   upnpPlayFailed: 'スピーカーがこのトラックを受け付けませんでした。',
   playFailed: '再生できませんでした。別のものを選んでください。',

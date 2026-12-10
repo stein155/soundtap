@@ -76,7 +76,7 @@ for f in uImage-rhino uImage-binky uImage-ginger uImage-spotty rhino_sm2.dtb bin
 	test -s "${target}/boot/${f}" || { echo "post-build: /boot/${f} missing" >&2; exit 1; }
 done
 
-# SoundTap Core names itself (ADR 0035): the version from os/VERSION, in
+# SoundTap names itself (ADR 0035): the version from os/VERSION, in
 # /etc/soundtap/os-version for soundtapd and in os-release for everything else. Buildroot's
 # own version stays readable as BUILDROOT_VERSION.
 os_version=$(tr -d ' \n' <"$(dirname "$0")/../../VERSION")
@@ -88,11 +88,11 @@ commit=${SOUNDTAP_COMMIT:?the build sets SOUNDTAP_COMMIT}
 printf '%s\n' "${commit}" >"${target}/etc/soundtap/os-commit"
 br_version=$(sed -n 's/^VERSION_ID=//p' "${target}/usr/lib/os-release")
 cat >"${target}/usr/lib/os-release" <<EOF
-NAME="SoundTap Core"
+NAME="SoundTap"
 VERSION="${os_version}"
 ID=soundtap
 VERSION_ID=${os_version}
-PRETTY_NAME="SoundTap Core ${os_version}"
+PRETTY_NAME="SoundTap ${os_version}"
 HOME_URL="https://github.com/stein155/soundtap"
 BUILDROOT_VERSION=${br_version}
 BUILD_ID=${commit}

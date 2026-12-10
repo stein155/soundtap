@@ -247,7 +247,7 @@ const hu: Messages = {
   mqttTls: 'TLS használata',
   mqttConnected: 'Csatlakozva a brokerhez',
   mqttDisconnected: 'Nincs kapcsolat',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Válasszon egy .stu fájlt, és ha van hozzá, a .sig fájlját is. A hangszóró először ellenőrzi, majd Ön egy gombnyomással megerősíti a hangszórón.',
   firmwarePick: '.stu fájl kiválasztása',
@@ -291,7 +291,7 @@ const hu: Messages = {
     'Telepítve ide: {slot}, és kiválasztva. A hangszóró most erre indul újra; a(z) {running} továbbra is a most futó firmware-t tartalmazza.',
   firmwareResultUnsaved:
     'Telepítve ide: {slot}, és kiválasztva. Indítsa újra a futtatásához; a(z) {running} továbbra is a most futó firmware-t tartalmazza. A helyreállítási állapot nem lett elmentve.',
-  coreInstallFailed: 'A SoundTap Core telepítése nem sikerült.',
+  coreInstallFailed: 'A SoundTap telepítése nem sikerült.',
   upnpBrowseFailed: 'Ezt a szervert nem sikerült beolvasni.',
   upnpPlayFailed: 'A hangszóró elutasította ezt a számot.',
   playFailed: 'Ezt nem sikerült lejátszani. Válasszon valami mást.',

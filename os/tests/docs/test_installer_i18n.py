@@ -73,7 +73,7 @@ class InstallerLanguagesTest(unittest.TestCase):
     def test_translations_are_not_left_in_english(self) -> None:
         """No language leaves prose in English.
 
-        A string that is nothing but names and values ("SoundTap Core {version} · {size} MB")
+        A string that is nothing but names and values ("SoundTap {version} · {size} MB")
         can read the same; prose cannot.
         """
         for path in sorted(I18N.glob("*.json")):

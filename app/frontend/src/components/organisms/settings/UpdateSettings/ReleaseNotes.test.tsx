@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ReleaseNotes } from './ReleaseNotes';
 
 const body = [
-  '## SoundTap Core 0.1.0-alpha.7',
+  '## SoundTap 0.1.0-alpha.7',
   '',
   '**This is an alpha**, a prerelease.',
   '',

@@ -248,7 +248,7 @@ const fr: Messages = {
   mqttTls: 'Utiliser TLS',
   mqttConnected: 'Connecté au broker',
   mqttDisconnected: 'Non connecté',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Choisissez un fichier .stu, avec son fichier .sig s’il en a un. L’enceinte le vérifie d’abord ; vous confirmez ensuite en appuyant une fois sur l’enceinte.',
   firmwarePick: 'Choisir un fichier .stu',
@@ -292,7 +292,7 @@ const fr: Messages = {
     "Installé dans {slot} et sélectionné. L'enceinte redémarre maintenant dessus ; {running} contient toujours le micrologiciel utilisé actuellement.",
   firmwareResultUnsaved:
     "Installé dans {slot} et sélectionné. Redémarrez pour le lancer ; {running} contient toujours le micrologiciel utilisé actuellement. L'état de récupération n'a pas été enregistré.",
-  coreInstallFailed: 'SoundTap Core n’a pas pu être installé.',
+  coreInstallFailed: 'SoundTap n’a pas pu être installé.',
   upnpBrowseFailed: 'Impossible de lire ce serveur.',
   upnpPlayFailed: 'L’enceinte a refusé ce morceau.',
   playFailed: 'Lecture impossible. Choisissez autre chose.',

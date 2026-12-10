@@ -248,7 +248,7 @@ const nl: Messages = {
   mqttTls: 'TLS gebruiken',
   mqttConnected: 'Verbonden met de broker',
   mqttDisconnected: 'Niet verbonden',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Kies een .stu-bestand, met het .sig-bestand als dat er is. De luidspreker controleert het eerst; daarna bevestig je met één druk op de luidspreker.',
   firmwarePick: 'Kies .stu-bestand',
@@ -293,7 +293,7 @@ const nl: Messages = {
     'Geïnstalleerd in {slot} en geselecteerd. De luidspreker herstart er nu in; {running} bevat nog de firmware die nu draait.',
   firmwareResultUnsaved:
     'Geïnstalleerd in {slot} en geselecteerd. Herstart om die te gebruiken; {running} bevat nog de firmware die nu draait. De herstelstatus is niet opgeslagen.',
-  coreInstallFailed: 'SoundTap Core kon niet worden geïnstalleerd.',
+  coreInstallFailed: 'SoundTap kon niet worden geïnstalleerd.',
   upnpBrowseFailed: 'Deze server kon niet worden gelezen.',
   upnpPlayFailed: 'De luidspreker kan dit nummer niet afspelen.',
   playFailed: 'Dit kon niet worden afgespeeld. Kies iets anders.',

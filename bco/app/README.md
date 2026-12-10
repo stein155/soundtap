@@ -3,7 +3,7 @@
 The ST20's BCO (DM870) runs this app as the SCM's network card
 ([ADR 0031](../../docs/decisions/0031-bco-network-card.md)): our own first stage, stage 2 and
 WiLD core, with no Bose bytes. The stock BFL and BSL stay untouched. The image ships with
-SoundTap Core at `/usr/share/soundtap/bco-app.bcd`, and soundtapd installs it on the BCO
+SoundTap at `/usr/share/soundtap/bco-app.bcd`, and soundtapd installs it on the BCO
 itself, once per image. `bcoflash` is the development tool for a manual flash.
 
 ## Build

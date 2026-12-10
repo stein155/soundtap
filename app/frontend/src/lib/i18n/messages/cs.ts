@@ -246,7 +246,7 @@ const cs: Messages = {
   mqttTls: 'Použít TLS',
   mqttConnected: 'Připojeno k brokeru',
   mqttDisconnected: 'Nepřipojeno',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Vyberte soubor .stu a s ním jeho soubor .sig, pokud ho má. Reproduktor ho nejdřív zkontroluje; pak instalaci potvrdíte jedním stiskem tlačítka na reproduktoru.',
   firmwarePick: 'Vybrat soubor .stu',
@@ -288,7 +288,7 @@ const cs: Messages = {
     'Nainstalováno do {slot} a vybráno. Reproduktor se do něj teď restartuje; v {running} zůstává firmware, který běží teď.',
   firmwareResultUnsaved:
     'Nainstalováno do {slot} a vybráno. Spustí se po restartu; v {running} zůstává firmware, který běží teď. Stav pro obnovení se neuložil.',
-  coreInstallFailed: 'SoundTap Core se nepodařilo nainstalovat.',
+  coreInstallFailed: 'SoundTap se nepodařilo nainstalovat.',
   upnpBrowseFailed: 'Tento server se nepodařilo načíst.',
   upnpPlayFailed: 'Reproduktor tuto skladbu odmítl.',
   playFailed: 'Toto nelze přehrát. Vyberte něco jiného.',

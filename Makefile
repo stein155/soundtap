@@ -85,7 +85,7 @@ help:
 	@printf '%s\n' \
 		'SoundTap build interface' \
 		'' \
-		'  make / make os   Build SoundTap Core for every speaker, in Docker (output/os/images)' \
+		'  make / make os   Build SoundTap for every speaker, in Docker (output/os/images)' \
 		'  make stu         Package it as the universal STU (dist/)' \
 		'  make legal-info  License texts, sources and SBOM for a release (output/os)' \
 		'  make sbom        Only the SBOM, after make os (output/os/sbom.cdx.json)' \

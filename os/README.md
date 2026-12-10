@@ -1,4 +1,4 @@
-# SoundTap Core
+# SoundTap
 
 Everything that boots: SPL and U-Boot, Linux 6.12, drivers and the root filesystem, for every
 supported speaker in one image. This directory is a Buildroot external tree
@@ -9,7 +9,7 @@ make os         # build it in Docker: output/os/images
 make stu        # package it as the universal STU, with the install dry runs
 ```
 
-`VERSION` is the SoundTap Core version (ADR 0035). The app the image carries comes from `../app`.
+`VERSION` is the SoundTap version (ADR 0035). The app the image carries comes from `../app`.
 
 | Directory | What |
 | --- | --- |

@@ -243,7 +243,7 @@ const tr: Messages = {
   mqttTls: 'TLS kullan',
   mqttConnected: 'Broker’a bağlı',
   mqttDisconnected: 'Bağlı değil',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Bir .stu dosyası ve varsa .sig dosyasını seçin. Hoparlör önce dosyayı denetler; ardından hoparlörde bir kez düğmeye basarak onaylarsınız.',
   firmwarePick: '.stu dosyasını seç',
@@ -287,7 +287,7 @@ const tr: Messages = {
     '{slot} bölümüne kuruldu ve seçildi. Hoparlör şimdi onunla yeniden başlıyor; {running} şu anda çalışan bellenimi hâlâ tutuyor.',
   firmwareResultUnsaved:
     '{slot} bölümüne kuruldu ve seçildi. Çalıştırmak için yeniden başlatın; {running} şu anda çalışan bellenimi hâlâ tutuyor. Kurtarma durumu kaydedilmedi.',
-  coreInstallFailed: 'SoundTap Core kurulamadı.',
+  coreInstallFailed: 'SoundTap kurulamadı.',
   upnpBrowseFailed: 'Bu sunucu okunamadı.',
   upnpPlayFailed: 'Hoparlör bu parçayı reddetti.',
   playFailed: 'Bu çalınamadı. Başka bir şey seçin.',

@@ -144,7 +144,7 @@ The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not downlo
 2. Go on with [What happens next](#5-what-happens-next).
 
 > [!NOTE]
-> The update server answers with the newest published SoundTap Core, an alpha until the first
+> The update server answers with the newest published SoundTap, an alpha until the first
 > release is out.
 
 ## 4. Without internet: upload the file
@@ -382,7 +382,7 @@ with exactly what you did.
 
 SoundTap updates as one system from the speaker's *Settings → Updates* page:
 
-- **SoundTap Core** (`SoundTap-Core-X.Y.Z.stu`): the whole system. It is written into the *other*
+- **SoundTap** (`SoundTap-Core-X.Y.Z.stu`): the whole system. It is written into the *other*
   half of the speaker's storage while the current one keeps running. The new version has to
   stay up for a minute before the speaker keeps it (a SoundTouch 20 also waits until its
   network chip runs SoundTap's app, longer when that app is new); if it does not, the
@@ -397,7 +397,7 @@ on the speaker, writes it into the other half and restarts into it by itself. A 
 app follows it until it is back. This takes several minutes; keep the speaker plugged in. You
 can close that page and go on using the app, your other speakers too; a notice above the player
 shows how far the update is, and a tap on it opens the page again. If the install fails, the
-speaker does not restart and keeps running what it had. This one-tap update of SoundTap Core has
+speaker does not restart and keeps running what it had. This one-tap update of SoundTap has
 not yet been tested on a speaker; uploading the file (below) has, on all four models.
 
 To install a file you downloaded, or to go back to an older version, upload it instead.

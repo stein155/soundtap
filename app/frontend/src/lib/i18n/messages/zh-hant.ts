@@ -226,7 +226,7 @@ const zhHant: Messages = {
   mqttTls: '使用 TLS',
   mqttConnected: '已連線到代理伺服器',
   mqttDisconnected: '未連線',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     '請選擇 .stu 檔案；如果有對應的 .sig 檔案，請一併選擇。揚聲器會先檢查檔案，然後您在揚聲器上按一下按鈕即可確認。',
   firmwarePick: '選擇 .stu 檔案',
@@ -267,7 +267,7 @@ const zhHant: Messages = {
     '已安裝到 {slot} 並選取。喇叭現在重新啟動進入新韌體；{running} 仍保留目前執行的韌體。',
   firmwareResultUnsaved:
     '已安裝到 {slot} 並選取。重新啟動後執行；{running} 仍保留目前執行的韌體。復原狀態未儲存。',
-  coreInstallFailed: '無法安裝 SoundTap Core。',
+  coreInstallFailed: '無法安裝 SoundTap。',
   upnpBrowseFailed: '無法讀取此伺服器。',
   upnpPlayFailed: '揚聲器拒絕了此曲目。',
   playFailed: '無法播放。請選擇其他內容。',

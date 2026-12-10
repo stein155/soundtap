@@ -451,7 +451,7 @@ describe('App integration', () => {
 
   // A newer Core installs after one confirmation, as stock asks: no press, no reboot button.
   // The speaker restarts on its own and the page over the app follows it (ADR 0048).
-  it('updates SoundTap Core after one confirmation and follows the restart', async () => {
+  it('updates SoundTap after one confirmation and follows the restart', async () => {
     api.getVersion.mockResolvedValue(
       version({ version: '1.2.3', os: '0.1.0', app: '', updatable: false })
     );

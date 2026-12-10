@@ -227,7 +227,7 @@ const th: Messages = {
   mqttTls: 'ใช้ TLS',
   mqttConnected: 'เชื่อมต่อกับโบรกเกอร์แล้ว',
   mqttDisconnected: 'ไม่ได้เชื่อมต่อ',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'เลือกไฟล์ .stu พร้อมไฟล์ .sig หากมี ลำโพงจะตรวจสอบไฟล์ก่อน จากนั้นให้ยืนยันด้วยการกดปุ่มบนลำโพงหนึ่งครั้ง',
   firmwarePick: 'เลือกไฟล์ .stu',
@@ -268,7 +268,7 @@ const th: Messages = {
     'ติดตั้งลงใน {slot} และเลือกแล้ว ลำโพงกำลังรีสตาร์ตเข้าสู่เฟิร์มแวร์นี้ ส่วน {running} ยังเก็บเฟิร์มแวร์ที่ทำงานอยู่ตอนนี้',
   firmwareResultUnsaved:
     'ติดตั้งลงใน {slot} และเลือกแล้ว รีบูตเพื่อใช้งาน ส่วน {running} ยังเก็บเฟิร์มแวร์ที่ทำงานอยู่ตอนนี้ ไม่ได้บันทึกสถานะการกู้คืน',
-  coreInstallFailed: 'ไม่สามารถติดตั้ง SoundTap Core ได้',
+  coreInstallFailed: 'ไม่สามารถติดตั้ง SoundTap ได้',
   upnpBrowseFailed: 'อ่านเซิร์ฟเวอร์นี้ไม่ได้',
   upnpPlayFailed: 'ลำโพงปฏิเสธเพลงนี้',
   playFailed: 'เล่นรายการนี้ไม่ได้ เลือกรายการอื่น',

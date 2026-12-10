@@ -3838,7 +3838,7 @@
         "tags": [
           "Firmware"
         ],
-        "summary": "Install the newest SoundTap Core release",
+        "summary": "Install the newest SoundTap release",
         "description": "No press: the speaker fetches the release itself and installs it only when its .sig verifies (ADR 0048). The speaker downloads the newest stable Core release that is newer than the running one and streams it into the same install as POST /api/firmware?install=1, signature and version checks included. confirm must be true. The answer is the install's report; once the new slot is written, selected and the report saved, the speaker restarts into it on its own (restarting true), never after a failure. 200 with status current when no newer release exists.",
         "requestBody": {
           "required": true,
@@ -5154,7 +5154,7 @@
           },
           "os": {
             "type": "string",
-            "description": "SoundTap Core version; empty off a speaker."
+            "description": "SoundTap version; empty off a speaker."
           },
           "app": {
             "type": "string"
@@ -6091,7 +6091,7 @@
       },
       "CoreReleases": {
         "type": "object",
-        "description": "SoundTap Core: the running version and, on a speaker, the newest stable Core release when it is newer. POST /api/core-update installs it.",
+        "description": "SoundTap: the running version and, on a speaker, the newest stable release when it is newer. POST /api/core-update installs it.",
         "properties": {
           "current": {
             "type": "string",

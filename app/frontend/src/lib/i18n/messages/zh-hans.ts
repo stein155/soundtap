@@ -226,7 +226,7 @@ const zhHans: Messages = {
   mqttTls: '使用 TLS',
   mqttConnected: '已连接到代理',
   mqttDisconnected: '未连接',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     '请选择 .stu 文件；如果有对应的 .sig 文件，请一并选择。扬声器会先检查文件，然后您在扬声器上按一下按钮即可确认。',
   firmwarePick: '选择 .stu 文件',
@@ -266,7 +266,7 @@ const zhHans: Messages = {
     '已安装到 {slot} 并选中。音箱现在重启进入新固件；{running} 仍保留当前运行的固件。',
   firmwareResultUnsaved:
     '已安装到 {slot} 并选中。重启后运行；{running} 仍保留当前运行的固件。恢复状态未保存。',
-  coreInstallFailed: '无法安装 SoundTap Core。',
+  coreInstallFailed: '无法安装 SoundTap。',
   upnpBrowseFailed: '无法读取此服务器。',
   upnpPlayFailed: '扬声器拒绝了此曲目。',
   playFailed: '无法播放。请选择其他内容。',

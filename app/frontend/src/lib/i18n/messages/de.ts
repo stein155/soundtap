@@ -253,7 +253,7 @@ const de: Messages = {
   mqttTls: 'TLS verwenden',
   mqttConnected: 'Mit dem Broker verbunden',
   mqttDisconnected: 'Nicht verbunden',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Wählen Sie eine .stu-Datei, zusammen mit ihrer .sig-Datei, falls vorhanden. Der Lautsprecher prüft sie zuerst; dann bestätigen Sie mit einem Tastendruck am Lautsprecher.',
   firmwarePick: '.stu-Datei auswählen',
@@ -297,7 +297,7 @@ const de: Messages = {
     'In {slot} installiert und ausgewählt. Der Lautsprecher startet jetzt damit neu; {running} enthält weiterhin die Firmware, die jetzt läuft.',
   firmwareResultUnsaved:
     'In {slot} installiert und ausgewählt. Zum Starten neu starten; {running} enthält weiterhin die Firmware, die jetzt läuft. Der Wiederherstellungsstatus wurde nicht gespeichert.',
-  coreInstallFailed: 'SoundTap Core konnte nicht installiert werden.',
+  coreInstallFailed: 'SoundTap konnte nicht installiert werden.',
   upnpBrowseFailed: 'Dieser Server konnte nicht gelesen werden.',
   upnpPlayFailed: 'Der Lautsprecher hat diesen Titel abgelehnt.',
   playFailed: 'Das konnte nicht abgespielt werden. Wählen Sie etwas anderes.',

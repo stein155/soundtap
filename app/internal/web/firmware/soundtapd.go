@@ -95,19 +95,19 @@ type wrongMainError struct{ path, want string }
 
 func (e wrongMainError) Error() string { return fmt.Sprintf("built from %s, not %s", e.path, e.want) }
 
-// coreLevelError refuses an app that needs a newer SoundTap Core than the speaker has.
+// coreLevelError refuses an app that needs a newer SoundTap than the speaker has.
 type coreLevelError struct{ need, have int }
 
 func (e coreLevelError) Error() string {
-	return fmt.Sprintf("this app needs SoundTap Core level %d, the speaker has level %d: "+
-		"install a newer SoundTap Core first", e.need, e.have)
+	return fmt.Sprintf("this app needs SoundTap level %d, the speaker has level %d: "+
+		"install a newer SoundTap first", e.need, e.have)
 }
 
 // coreLevelAnswerError refuses an app whose answer to -os-api is not a level.
 type coreLevelAnswerError struct{ answer string }
 
 func (e coreLevelAnswerError) Error() string {
-	return fmt.Sprintf("the app answered %q for its SoundTap Core level", e.answer)
+	return fmt.Sprintf("the app answered %q for its SoundTap level", e.answer)
 }
 
 type soundtapdUpdate struct {
@@ -115,7 +115,7 @@ type soundtapdUpdate struct {
 	base     string // the firmware's own: /opt/soundtap/soundtapd
 	override string // the stored upload, without its .gz/.base/.trial suffixes
 	main     string // the Go main package an upload must have been built from
-	osAPI    string // the SoundTap Core level file (osapi.Path)
+	osAPI    string // the SoundTap level file (osapi.Path)
 	meminfo  string // /proc/meminfo, for MemAvailable
 	version  string // the running app's version, to tell an older upload
 	restart  func()
@@ -540,7 +540,7 @@ func (u *soundtapdUpdate) check(ctx context.Context, path string) error {
 	return nil
 }
 
-// needs asks the upload which SoundTap Core level it was built for (ADR 0035). Only a build
+// needs asks the upload which SoundTap level it was built for (ADR 0035). Only a build
 // from before the contract, which Go's flag package turns away with exit status 2 and
 // this message, needs nothing. Any other failure refuses the upload: a crash or a hang
 // must not pass as "no requirement".
@@ -582,7 +582,7 @@ func (u *soundtapdUpdate) needs(ctx context.Context, path string) (int, error) {
 	}
 
 	if err != nil {
-		return 0, fmt.Errorf("asking the app which SoundTap Core level it needs: %w", err)
+		return 0, fmt.Errorf("asking the app which SoundTap level it needs: %w", err)
 	}
 
 	level, err := strconv.Atoi(strings.TrimSpace(string(out)))

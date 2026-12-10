@@ -158,7 +158,7 @@ against ADR 0012); a larger Snapcast buffer (every play and group change would s
 - The ST20 depends on SoundTap's BCO app for this, as for everything else on the network.
 - The leader does the source work and the snapserver FLAC encode for the whole group; every
   follower and the leader's anchor decode. Both are estimates until measured (above).
-- A follower on an older SoundTap Core, whose snapclient is built without FLAC, cannot play a
+- A follower on an older SoundTap, whose snapclient is built without FLAC, cannot play a
   FLAC leader: by the 0.35 source its snapclient stops at the stream's codec header
   (`codec not supported: "flac"`), soundtapd restarts it with backoff
   ([ADR 0121](0121-one-supervisor-per-process.md)), and the follower stays silent while the

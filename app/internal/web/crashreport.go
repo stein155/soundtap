@@ -384,7 +384,7 @@ func crashHead(what, crashID string, facts crashFacts) string {
 	}
 
 	return fmt.Sprintf("**What happened:** %s\n\n"+
-		"- SoundTap app: %s\n- SoundTap Core: %s\n- Model: %s\n- Uptime: %s\n- Crash id: %s\n\n",
+		"- SoundTap app: %s\n- SoundTap: %s\n- Model: %s\n- Uptime: %s\n- Crash id: %s\n\n",
 		what, facts.app, facts.core, facts.model, facts.uptime, crashID)
 }
 

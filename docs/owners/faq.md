@@ -391,7 +391,7 @@ remote change only the speaker they belong to; play, pause and skip on a grouped
 on the whole group. Any SoundTap speaker can lead; the leader
 serves Snapcast on port 1704, so any Snapcast client (a Raspberry Pi, a laptop) can join when you give it the speaker's address; the speakers do not announce Snapcast over mDNS.
 The stream is lossless FLAC, which Snapcast clients play as built upstream. Keep every speaker
-on the same SoundTap Core: one on an older Core stays silent when it follows an updated one.
+on the same SoundTap version: one on an older version stays silent when it follows an updated one.
 SoundTap speakers do not group with speakers that still run Bose's software. On hardware, the
 SoundTouch 10, SoundTouch 20 and Wireless Link have each led the other two (2026-11-14), and the
 SoundTouch 300 has followed (2026-11-15); a SoundTouch 300 leading a group has not been tested yet.
@@ -514,7 +514,7 @@ meanwhile, it replaces the first, and the first request's page says so. Everythi
 as volume, sources and presets, works without a hold.
 
 Updates the speaker fetches itself need no hold: *Update now*, *Update* on a newer app or
-SoundTap Core (it asks once, then the speaker updates and restarts by itself; for SoundTap
+SoundTap (it asks once, then the speaker updates and restarts by itself; for SoundTap
 Core not yet tested on a speaker), and choosing a specific release (an older one included). Every file you upload asks for the hold, with or
 without its `.sig`: your own build, Bose's update file, or a release you downloaded. These are
 the production rules; on alpha images a device confirmation token can stand in for the hold.

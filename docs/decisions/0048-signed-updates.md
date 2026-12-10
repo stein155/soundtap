@@ -73,7 +73,7 @@ them to `release.PublicKeys`. A speaker trusts no other key.
 soundtap-package v1 kind=core profile=production version=0.1.0 sha256=<64 hex> sig=<base64>
 ```
 
-- `kind` is `core` (a SoundTap Core STU) or `app` (a soundtapd binary).
+- `kind` is `core` (a SoundTap STU) or `app` (a soundtapd binary).
 - `profile` is `production` (a release, an alpha release included; `sign-release.sh` signs
   only these) or `alpha` (a bench build, `sign.sh`'s default).
 - `version` is `MAJOR.MINOR.PATCH` in decimal digits, `MAJOR.MINOR.PATCH-alpha.N` for an alpha

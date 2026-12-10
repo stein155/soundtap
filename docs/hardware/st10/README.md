@@ -1,6 +1,6 @@
 # SoundTouch 10
 
-The ST10 (`rhino`, TI AM335x `sm2` module) runs SoundTap Core on its one CPU. It has a serial
+The ST10 (`rhino`, TI AM335x `sm2` module) runs SoundTap on its one CPU. It has a serial
 console, an infrared receiver and a keypad that userspace polls. Its USB-stick recovery is
 **Volume Down + Preset 4** at power-on ([install guide](../../owners/install.md#usb-stick)).
 

@@ -64,16 +64,16 @@ var version = "dev"
 // bcoImage is the BCO image Core ships (os/board/rootfs/post-build.sh, ADR 0031).
 const bcoImage = "/usr/share/soundtap/bco-app.bcd"
 
-// errOSAPITooOld is an app built for a newer SoundTap Core than the one it runs on.
-var errOSAPITooOld = errors.New("SoundTap Core is too old for this app")
+// errOSAPITooOld is an app built for a newer SoundTap than the one it runs on.
+var errOSAPITooOld = errors.New("SoundTap is too old for this app")
 
-// checkOSAPI refuses an app built for a newer SoundTap Core than the one at path (ADR 0035).
+// checkOSAPI refuses an app built for a newer SoundTap than the one at path (ADR 0035).
 // The upload is checked too, but only init's .base match keeps an override on the OS it
 // was checked against; this does not depend on that. The exit is what init.d/soundtap
 // acts on: three quick exits put the firmware's own soundtapd back, which always matches.
 func checkOSAPI(path string) error {
 	if need, have := osapi.Need(), osapi.Have(path); need > have {
-		return fmt.Errorf("%w: this app needs SoundTap Core level %d, Core has level %d", errOSAPITooOld, need, have)
+		return fmt.Errorf("%w: this app needs SoundTap level %d, this one has level %d", errOSAPITooOld, need, have)
 	}
 
 	return nil
@@ -556,7 +556,7 @@ func defineOptions(defaultName, defaultDeviceID string) *options {
 	flag.BoolVar(&opt.printIdentity, "print-identity", false,
 		"print this speaker's stable identity and exit")
 	flag.BoolVar(&opt.printOSAPI, "os-api", false,
-		"print the SoundTap Core level this build needs and exit (ADR 0035)")
+		"print the SoundTap level this build needs and exit (ADR 0035)")
 
 	return &opt
 }

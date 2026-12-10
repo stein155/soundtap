@@ -248,7 +248,7 @@ const pt: Messages = {
   mqttTls: 'Usar TLS',
   mqttConnected: 'Conectado ao broker',
   mqttDisconnected: 'Não conectado',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Escolha um arquivo .stu, com o arquivo .sig dele, se houver. O alto-falante o verifica primeiro; depois você confirma pressionando um botão no alto-falante.',
   firmwarePick: 'Escolher arquivo .stu',
@@ -291,7 +291,7 @@ const pt: Messages = {
     'Instalado em {slot} e selecionado. O alto-falante reinicia nele agora; {running} ainda contém o firmware em execução agora.',
   firmwareResultUnsaved:
     'Instalado em {slot} e selecionado. Reinicie para usá-lo; {running} ainda contém o firmware em execução agora. O estado de recuperação não foi salvo.',
-  coreInstallFailed: 'Não foi possível instalar o SoundTap Core.',
+  coreInstallFailed: 'Não foi possível instalar o SoundTap.',
   upnpBrowseFailed: 'Não foi possível ler este servidor.',
   upnpPlayFailed: 'O alto-falante recusou esta faixa.',
   playFailed: 'Não foi possível reproduzir. Escolha outra coisa.',

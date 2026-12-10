@@ -240,7 +240,7 @@ func TestSoundTapdDeleteGoesBackToTheFirmwaresOwn(t *testing.T) {
 	<-app.restarted
 }
 
-// ADR 0035: an app built for a newer SoundTap Core than the speaker runs is refused. The test
+// ADR 0035: an app built for a newer SoundTap than the speaker runs is refused. The test
 // binary needs level 0 (it does not know -os-api), so an OS below 0 stands in for an old one.
 //
 //nolint:paralleltest // it runs an uploaded binary: a parallel fork can hold the file open (ETXTBSY)
@@ -254,7 +254,7 @@ func TestSoundTapdUploadRefusesAnAppForANewerOS(t *testing.T) {
 	}
 
 	rec := postSoundTapd(t, app.handler, app.bin, confirmSoundTapd)
-	if rec.Code != 422 || !bytes.Contains(rec.Body.Bytes(), []byte("SoundTap Core level")) {
+	if rec.Code != 422 || !bytes.Contains(rec.Body.Bytes(), []byte("SoundTap level")) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 

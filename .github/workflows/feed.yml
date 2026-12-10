@@ -5,7 +5,7 @@ name: Update feed
 
 # A speaker still on Bose's software installs whatever updates/soundtouch on main names, and
 # checks only the length and CRC the index states. This holds the index to a published,
-# not withdrawn SoundTap Core release whose .sig verifies with the keys compiled into
+# not withdrawn SoundTap release whose .sig verifies with the keys compiled into
 # soundtapd (tools/release/feed_check.py; RELEASING.md, "The first-install feed"). The preview
 # feed updates/soundtouch-preview (ADR 0133) is held the same way to that release's preview
 # package, for the preview models only.

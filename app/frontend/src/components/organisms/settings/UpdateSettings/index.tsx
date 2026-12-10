@@ -68,7 +68,7 @@ function OtherWays({ speaker }: { readonly speaker: string }) {
 
 // The Updates page: what an update does under its title, then this speaker's version in one
 // card, every speaker at once, and the other ways (a file of your own, Bose's file to go
-// back). A newer SoundTap Core on offer is the card: Core carries the app, so the app's own
+// back). A newer SoundTap on offer is the card: Core carries the app, so the app's own
 // card waits until the speaker runs the newest Core. Otherwise the app's card offers a newer
 // app or shows the one it runs. Coming back here while the speaker updates shows the update
 // screen again.

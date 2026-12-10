@@ -245,7 +245,7 @@ const pl: Messages = {
   mqttTls: 'Użyj TLS',
   mqttConnected: 'Połączono z brokerem',
   mqttDisconnected: 'Brak połączenia',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Wybierz plik .stu razem z jego plikiem .sig, jeśli go ma. Głośnik najpierw go sprawdza; potem potwierdzasz jednym naciśnięciem przycisku na głośniku.',
   firmwarePick: 'Wybierz plik .stu',
@@ -290,7 +290,7 @@ const pl: Messages = {
     'Zainstalowano w {slot} i wybrano. Głośnik uruchamia się teraz ponownie z tego oprogramowania; {running} nadal zawiera działające teraz oprogramowanie.',
   firmwareResultUnsaved:
     'Zainstalowano w {slot} i wybrano. Uruchom ponownie, aby z niego korzystać; {running} nadal zawiera działające teraz oprogramowanie. Nie zapisano stanu odzyskiwania.',
-  coreInstallFailed: 'Nie udało się zainstalować SoundTap Core.',
+  coreInstallFailed: 'Nie udało się zainstalować SoundTap.',
   upnpBrowseFailed: 'Nie można odczytać tego serwera.',
   upnpPlayFailed: 'Głośnik odrzucił ten utwór.',
   playFailed: 'Nie udało się tego odtworzyć. Wybierz coś innego.',

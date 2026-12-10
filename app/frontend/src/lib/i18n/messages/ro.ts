@@ -248,7 +248,7 @@ const ro: Messages = {
   mqttTls: 'Utilizare TLS',
   mqttConnected: 'Conectat la broker',
   mqttDisconnected: 'Neconectat',
-  firmware: 'SoundTap Core',
+  firmware: 'SoundTap',
   firmwarePickHint:
     'Alegeți un fișier .stu, împreună cu fișierul său .sig, dacă are unul. Difuzorul îl verifică mai întâi; apoi confirmați cu o apăsare pe difuzor.',
   firmwarePick: 'Alegeți fișierul .stu',
@@ -292,7 +292,7 @@ const ro: Messages = {
     'Instalat în {slot} și selectat. Boxa repornește acum cu el; {running} păstrează firmware-ul care rulează acum.',
   firmwareResultUnsaved:
     'Instalat în {slot} și selectat. Reporniți pentru a-l rula; {running} păstrează firmware-ul care rulează acum. Starea de recuperare nu a fost salvată.',
-  coreInstallFailed: 'SoundTap Core nu a putut fi instalat.',
+  coreInstallFailed: 'SoundTap nu a putut fi instalat.',
   upnpBrowseFailed: 'Acest server nu a putut fi citit.',
   upnpPlayFailed: 'Difuzorul a refuzat această piesă.',
   playFailed: 'Nu a putut fi redat. Alegeți altceva.',
