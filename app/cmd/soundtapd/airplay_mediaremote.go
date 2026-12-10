@@ -498,6 +498,8 @@ func airplayMediaRemote(ctx context.Context, body string) bool {
 
 // handle answers what iOS sent.
 func (b *mrpBridge) handle(ctx context.Context, data []byte) {
+	ctx = speaker.WithOrigin(ctx, "airplay remote", "") // the Home tile, Control Center
+
 	msgs, err := mediaremote.Decode(data)
 	if err != nil {
 		b.log.Debug("home tile: bad message", "err", err)

@@ -4,6 +4,7 @@
 package speakerstate
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -12,9 +13,20 @@ import (
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
-// ApplyKey applies a key press (e.g. "POWER", "PRESET_3") directly.
+// ApplyKey applies a press of a key on the speaker or its remote (e.g. "POWER", "PRESET_3").
 func (s *Speaker) ApplyKey(key string) {
-	s.pressKey(key)
+	s.pressKey(key, speaker.Origin{Name: "key", Client: ""})
+}
+
+// WithOrigin is speaker.WithOrigin, for a caller whose speakerstate.Speaker is named speaker.
+func WithOrigin(ctx context.Context, name, client string) context.Context {
+	return speaker.WithOrigin(ctx, name, client)
+}
+
+// ApplyKeyFrom is ApplyKey for a key that comes from elsewhere, origin: the soundbar's
+// processor or the adapter's host.
+func (s *Speaker) ApplyKeyFrom(origin, key string) {
+	s.pressKey(key, speaker.Origin{Name: origin, Client: ""})
 }
 
 // OnForwardKey registers the hook that sends a follower's keys to its leader.
@@ -58,7 +70,7 @@ const (
 	transportQueue    = 16
 )
 
-func (s *Speaker) pressKey(key string) {
+func (s *Speaker) pressKey(key string, origin speaker.Origin) {
 	if s.forwardsKey(key) {
 		return
 	}
@@ -78,6 +90,7 @@ func (s *Speaker) pressKey(key string) {
 	var notify func() // fired after the lock is released, never under it
 
 	s.lock()
+	s.origin = origin
 
 	volBefore, wasStandby := s.outputLocked(), s.source == sourceStandby
 	defer func() {

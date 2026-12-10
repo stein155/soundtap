@@ -11,6 +11,7 @@ earlier releases also had separate `app-vX.Y.Z` sections.
 
 - Notifications: `"volume": -1` on `/api/speaker/notify` (or `?volume=-1` with an uploaded clip) plays the clip at the speaker's own volume, at 10 or more, so a doorbell is as loud as the music it interrupts.
 - The live state stream `/api/events` names the speaker this one follows in `leader`, so a client such as the Home Assistant integration sees a speaker join or leave a group without asking.
+- The speaker's log names where every volume and mute change came from, with the old and new level: the web app (with the client's address), UPnP, AirPlay and the Home app, Spotify, Bluetooth, the keys or remote, the soundbar or the adapter's host, MQTT, the alarm, or SoundTap itself. A volume jump nobody remembers can now be traced.
 
 ### Changed
 

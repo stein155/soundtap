@@ -23,6 +23,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -467,7 +468,7 @@ func (s *session) follow(ctx context.Context, source uint32) {
 		// The bar's own Bluetooth input is the module's: SoundTap's Bluetooth plays it,
 		// and selecting it wakes the speaker as the BLUETOOTH key does on the other models.
 		if status.Source != sourceBluetooth {
-			spk.ApplyKey(sourceBluetooth)
+			spk.ApplyKeyFrom("lpm", sourceBluetooth)
 		}
 	case lpmSourceModule:
 		if status.Source == SourceProduct {
@@ -476,7 +477,7 @@ func (s *session) follow(ctx context.Context, source uint32) {
 		}
 
 		if status.Standby {
-			spk.ApplyKey("POWER")
+			spk.ApplyKeyFrom("lpm", "POWER")
 		}
 	default:
 		if source != lpmSourceADAPTiQ { // waking must not start a calibration again
@@ -733,7 +734,7 @@ func (s *session) content(frame []byte) {
 			s.log.Error("lpm store preset", "key", key, "err", err)
 		}
 	case key != "":
-		s.spk.ApplyKey(key)
+		s.spk.ApplyKeyFrom("lpm", key)
 	default:
 		// Nothing SoundTap acts on.
 	}
@@ -773,7 +774,8 @@ func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 		}
 
 		s.fromLPM.Store(int64(level))
-		_ = s.spk.SetUnmutedVolume(ctx, level) // the processor plays it unmuted, also a lower level
+		// The processor plays it unmuted, also a lower level.
+		_ = s.spk.SetUnmutedVolume(speaker.WithOrigin(ctx, "lpm", ""), level)
 	default:
 		// Outside the processor's scale: not a level to follow.
 	}

@@ -87,6 +87,7 @@ func (s *Speaker) Muted() bool {
 // level 0. Unmute, a raise or the MUTE key ends it.
 func (s *Speaker) MarkMuted() {
 	s.lock()
+	s.origin.Name = "lpm"
 	changed := !s.muted
 	s.muted = true
 	notify := s.onPlayChange

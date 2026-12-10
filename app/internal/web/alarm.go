@@ -259,6 +259,8 @@ const alarmMinVolume = 20
 
 // The raise lasts as long as the alarm: dismissing it puts the owner's level back.
 func (s *Server) alarmVolume(ctx context.Context) {
+	ctx = speaker.WithOrigin(ctx, "alarm", "")
+
 	volume, err := s.backend.Volume(ctx)
 	if err != nil || (volume >= alarmMinVolume && !muted(s.backend)) {
 		return
@@ -295,7 +297,7 @@ func (s *Server) alarmVolume(ctx context.Context) {
 // the speaker up or down while it rang: then their level is the one they want. It runs
 // on its own goroutine, because standby reaches dismissAlarm on the backend's.
 func (s *Server) restoreAlarmVolume(ctx context.Context, from int) {
-	ctx, cancel := context.WithTimeout(ctx, alarmRestoreTimeout)
+	ctx, cancel := context.WithTimeout(speaker.WithOrigin(ctx, "alarm", ""), alarmRestoreTimeout)
 	defer cancel()
 
 	v, err := s.backend.Volume(ctx)

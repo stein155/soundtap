@@ -175,6 +175,7 @@ func (s *Speaker) writeVolumeIf(
 	}
 
 	s.lock()
+	s.origin = speaker.OriginOf(ctx)
 
 	level, ok := decide(s.volume)
 	if !ok {
@@ -408,7 +409,7 @@ func (s *Speaker) Key(ctx context.Context, key string) error {
 		return err
 	}
 
-	s.pressKey(key)
+	s.pressKey(key, speaker.OriginOf(ctx))
 
 	return nil
 }

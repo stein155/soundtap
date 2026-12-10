@@ -3,6 +3,12 @@
 
 package speakerstate
 
+import (
+	"log/slog"
+
+	"github.com/stein155/soundtap/app/internal/speaker"
+)
+
 // Loops that follow the speaker's state (the player, source routing, amp ownership) used
 // to poll it every 20 to 50 ms, in standby too: over 200 wakeups a second on a single
 // core, each taking the lock (ADR 0056). They now wait on Changed instead.
@@ -31,7 +37,9 @@ func (s *Speaker) lock() {
 }
 
 func (s *Speaker) unlock() {
-	moved := s.stateKey() != s.lockedKey
+	was, now, origin, log := s.lockedKey, s.stateKey(), s.origin, s.log
+	s.origin = speaker.Origin{Name: "", Client: ""}
+	moved := now != was
 	s.mu.Unlock()
 
 	if moved {
@@ -41,6 +49,11 @@ func (s *Speaker) unlock() {
 			s.changed = nil
 		}
 		s.sigMu.Unlock()
+	}
+
+	// Last: a log write that stalls must not hold up the loops waiting on Changed.
+	if now.volume != was.volume || now.muted != was.muted {
+		logVolumeChange(log, &was, &now, origin)
 	}
 }
 
@@ -56,4 +69,35 @@ func (s *Speaker) Changed() <-chan struct{} {
 	}
 
 	return s.changed
+}
+
+// logVolumeChange logs one volume or mute change with what it came from, so a jump can be
+// traced to the app, a controller, a key or SoundTap itself. Every change of the two
+// passes unlock, so none goes unlogged; one without a tagged origin is "internal".
+func logVolumeChange(log *slog.Logger, was, now *playKey, origin speaker.Origin) {
+	if log == nil {
+		log = slog.Default()
+	}
+
+	if origin.Name == "" {
+		origin.Name = "internal"
+	}
+
+	attrs := []any{"from", was.volume, "to", now.volume, "muted", now.muted, "origin", origin.Name}
+	if now.muted != was.muted {
+		attrs = append(attrs, "was_muted", was.muted)
+	}
+
+	if origin.Client != "" {
+		attrs = append(attrs, "client", origin.Client)
+	}
+
+	log.Info("volume change", attrs...)
+}
+
+// SetLog sets the logger volume and mute changes go to; nil is slog.Default.
+func (s *Speaker) SetLog(log *slog.Logger) {
+	s.lock()
+	s.log = log
+	s.unlock()
 }

@@ -126,7 +126,7 @@ func (b *Bridge) handle(
 	ctx context.Context, client *mqtt.Client, cache *stateCache, topics topicTree, disc string, info *speaker.Info,
 	topic, payload string,
 ) {
-	callCtx, cancel := context.WithTimeout(ctx, commandTimeout)
+	callCtx, cancel := context.WithTimeout(speaker.WithOrigin(ctx, "mqtt", ""), commandTimeout)
 	defer cancel()
 
 	switch {

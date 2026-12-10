@@ -141,6 +141,8 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if body.Source == sourceSpotify && s.spotify != nil {
+		ctx = speaker.WithOrigin(ctx, "spotify", "") // librespot's hook, over loopback
+
 		if s.spotify.Echo(volume) {
 			// SoundTap's own level coming back from librespot, not a change in the app.
 			writeJSON(w, http.StatusOK, map[string]int{"volume": volume})
@@ -254,4 +256,14 @@ func (s *Server) setMute(w http.ResponseWriter, r *http.Request) {
 
 	s.hub.nudge() // push the mute to other browsers at once
 	writeJSON(w, http.StatusOK, map[string]any{"volume": volume, "muted": muted(s.backend)})
+}
+
+// webOrigin tags each request with the web API as the origin of the changes it makes, and
+// its client's address, for the speaker's volume log. A handler for a loopback hook
+// (Spotify, Bluetooth) names its own.
+func webOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := speaker.WithOrigin(r.Context(), "web", speaker.ClientHost(r.RemoteAddr))
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }

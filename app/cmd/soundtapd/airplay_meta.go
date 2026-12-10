@@ -430,11 +430,11 @@ func airplayPauseItem(speaker *speakerstate.Speaker, code string, bundle *airpla
 }
 
 // airplayVolumeItem applies the sender's volume slider; false when the speaker refused it.
-func airplayVolumeItem(ctx context.Context, speaker *speakerstate.Speaker, payload string, log *slog.Logger) bool {
+func airplayVolumeItem(ctx context.Context, spk *speakerstate.Speaker, payload string, log *slog.Logger) bool {
 	// A pvol read after another source took over is stale; it must not
 	// move that source's volume. Standby stays open: a session's first
 	// pvol can land before the source flips to AIRPLAY.
-	src := speaker.StatusSnapshot().Source
+	src := spk.StatusSnapshot().Source
 	if src != sourceAirPlay && src != "STANDBY" {
 		return true
 	}
@@ -444,7 +444,7 @@ func airplayVolumeItem(ctx context.Context, speaker *speakerstate.Speaker, paylo
 		return true
 	}
 
-	err := speaker.SetVolume(ctx, pct)
+	err := spk.SetVolume(speakerstate.WithOrigin(ctx, "airplay", ""), pct)
 	if err != nil {
 		return false
 	}

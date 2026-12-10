@@ -50,7 +50,7 @@ func (a adapterSpeaker) Volume() int { return a.speaker.StatusSnapshot().Volume 
 // SetVolume takes a level the host reported unmuted: the host plays it, so SoundTap's mute
 // ends too, also when the level is below the one stored for the unmute.
 func (a adapterSpeaker) SetVolume(level int) {
-	_ = a.speaker.SetUnmutedVolume(a.ctx, level)
+	_ = a.speaker.SetUnmutedVolume(speakerstate.WithOrigin(a.ctx, "host link", ""), level)
 }
 
 // HostLeft follows the host to its own source or off, as stock does: SoundTap stops.
@@ -80,7 +80,8 @@ func runAdapterLink(ctx context.Context, speaker *speakerstate.Speaker, btPair f
 		if preset > 0 {
 			_ = speaker.PlayPreset(ctx, preset)
 		} else if speaker.StatusSnapshot().Standby {
-			speaker.ApplyKey("POWER") // wakes into the last source, as stock's TellBoseAppToSelectLastSoundtouchSource
+			// Wakes into the last source, as stock's TellBoseAppToSelectLastSoundtouchSource.
+			speaker.ApplyKeyFrom("host link", "POWER")
 		}
 	}
 	// The hook's level is 0 while muted: the host gets the volume itself and the mute apart.
@@ -114,7 +115,7 @@ func adapterKey(
 		// Not cut short when the link ends: the owner asked for the pairings to go.
 		clearBluetoothPairings(context.WithoutCancel(ctx), log)
 	case hostKey.key != "":
-		speaker.ApplyKey(hostKey.key)
+		speaker.ApplyKeyFrom("host link", hostKey.key)
 	default: // no key and no preset: nothing to do
 	}
 }

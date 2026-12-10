@@ -227,7 +227,8 @@ func (s *Server) bluetoothVolume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
+	// bt.sh over loopback, for the phone's AVRCP absolute volume.
+	ctx, cancel := context.WithTimeout(speaker.WithOrigin(r.Context(), "bluetooth", ""), backendCallTimeout)
 	defer cancel()
 
 	// Under the lock setVolume takes, so a group step measured meanwhile is not lost.

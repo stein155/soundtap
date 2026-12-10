@@ -8,6 +8,7 @@ package speakerstate
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -170,6 +171,11 @@ type Speaker struct {
 	emptySlot int
 	// transportAckUntil is set for one blink when a transport key is handled.
 	transportAckUntil time.Time
+
+	// origin is what the change made under the lock came from; unlock logs it with a
+	// volume or mute change and clears it.
+	origin speaker.Origin
+	log    *slog.Logger // nil logs to slog.Default
 }
 
 // Notification is an audio-notification request the speaker received.
@@ -220,7 +226,7 @@ func New() *Speaker {
 		volumeSeq: 0, volumeHookMu: sync.Mutex{}, volumeDelivered: 0, onStandby: nil, pendTrack: "",
 		pendArtist: "", pendArt: "", pendAlbum: "", zoneMaster: "", zoneSenders: "", zoneMembers: nil,
 		lastNotification: nil, notifyUntil: time.Time{}, onNotify: nil, emptyPresetUntil: time.Time{}, emptySlot: 0,
-		transportAckUntil: time.Time{},
+		transportAckUntil: time.Time{}, origin: speaker.Origin{Name: "", Client: ""}, log: nil,
 	}
 }
 
@@ -231,6 +237,7 @@ func (s *Speaker) SetStartVolume(level int) {
 	}
 
 	s.lock()
+	s.origin.Name = "boot"
 	s.volume = level
 	s.unlock()
 }
@@ -507,6 +514,10 @@ func (s *Speaker) boundWakeVolumeLocked() {
 	// every track change, over the level the controller had just set.
 	if time.Since(s.releasedAt) < controllerRestartWindow {
 		return
+	}
+
+	if s.origin.Name == "" {
+		s.origin.Name = "wake"
 	}
 
 	if s.wakeVolumeMax > 0 {

@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
 type fakeBackend struct {
@@ -28,6 +30,7 @@ type fakeBackend struct {
 	volume     int
 	muted      bool
 	at         time.Duration
+	origin     speaker.Origin // of the last SetVolume or SetMute
 }
 
 // Errors the fakes answer with.
@@ -43,6 +46,7 @@ func newFakeBackend(state string, volume int) *fakeBackend {
 
 	return &fakeBackend{
 		uri: "", title: "", meta: none, stopped: false, state: state, stopErr: nil, volume: volume, muted: false, at: 0,
+		origin: speaker.Origin{Name: "", Client: ""},
 	}
 }
 
@@ -94,7 +98,8 @@ func (f *fakeBackend) Pause(context.Context) error {
 }
 func (f *fakeBackend) TransportState(context.Context) string { return f.state }
 func (f *fakeBackend) Volume(context.Context) (int, error)   { return f.volume, nil }
-func (f *fakeBackend) SetVolume(_ context.Context, v int) error {
+func (f *fakeBackend) SetVolume(ctx context.Context, v int) error {
+	f.origin = speaker.OriginOf(ctx)
 	f.volume, f.muted = v, false // setting a level is asking to hear it, as the speaker does
 
 	return nil
@@ -103,7 +108,8 @@ func (f *fakeBackend) SetVolume(_ context.Context, v int) error {
 func (f *fakeBackend) Muted() bool { return f.muted }
 
 // SetMute keeps the level, as the speaker's mute key does.
-func (f *fakeBackend) SetMute(_ context.Context, on bool) error {
+func (f *fakeBackend) SetMute(ctx context.Context, on bool) error {
+	f.origin = speaker.OriginOf(ctx)
 	f.muted = on
 
 	return nil
@@ -141,6 +147,11 @@ func TestRenderingControlVolumeAndMute(t *testing.T) {
 	rec = send("SetVolume", "<Channel>Master</Channel><DesiredVolume>55</DesiredVolume>")
 	if rec.Code != 200 || backend.volume != 55 {
 		t.Fatalf("SetVolume = %d, volume %d", rec.Code, backend.volume)
+	}
+
+	// The speaker logs the change with the controller's address (httptest's RemoteAddr).
+	if want := (speaker.Origin{Name: "upnp", Client: "192.0.2.1"}); backend.origin != want {
+		t.Fatalf("SetVolume origin %+v, want %+v", backend.origin, want)
 	}
 
 	for _, bad := range []string{"<DesiredVolume>101</DesiredVolume>", "<DesiredVolume>x</DesiredVolume>", ""} {

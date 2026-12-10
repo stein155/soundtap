@@ -137,7 +137,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("GET /manifest.webmanifest", s.manifest)
 	mux.HandleFunc("GET /", s.serveUI)
 	s.routes = mux.patterns
-	guarded := s.Guard(s.replays.replay(s.onDevice(jsonRouterErrors(mux))))
+	guarded := s.Guard(s.replays.replay(s.onDevice(jsonRouterErrors(webOrigin(mux)))))
 	s.local = guarded
 
 	captive := http.NewServeMux()

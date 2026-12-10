@@ -14,6 +14,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/btctl"
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -47,7 +48,7 @@ func restoreAudioPrefs(ctx context.Context, state *speakerstate.Speaker, set *se
 		return // nothing saved yet: keep the built-in defaults
 	}
 
-	err := state.SetVolume(ctx, saved.Volume)
+	err := state.SetVolume(speaker.WithOrigin(ctx, "restore", ""), saved.Volume)
 	if err != nil {
 		log.Warn("restore volume", "err", err)
 	}

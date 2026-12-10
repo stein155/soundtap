@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
 // cmControl is ConnectionManager: one fixed connection that sinks what ffmpeg can play.
@@ -48,7 +50,7 @@ func (r *Renderer) rcControl(w http.ResponseWriter, req *http.Request) { //nolin
 		return
 	}
 
-	ctx := req.Context()
+	ctx := speaker.WithOrigin(req.Context(), "upnp", speaker.ClientHost(req.RemoteAddr))
 
 	if ch := firstGroup(reChannel, body); ch != "" && ch != "Master" {
 		soapFail(w, faultInvalidArgs)
