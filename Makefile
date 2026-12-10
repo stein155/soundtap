@@ -275,7 +275,7 @@ sbom-build: configure
 # SBOM= takes another one, such as a release candidate's SoundTap-Core-X.Y.Z.cdx.json.
 SBOM ?= $(OUTPUT)/sbom.cdx.json
 os-cves:
-	@$(DOCKER) run --rm --env NVD_API_KEY -v "$(ROOT)/tools/release:/r:ro" -v "$(abspath $(SBOM)):/sbom.json:ro" \
+	@$(DOCKER) run --rm --env NVD_API_KEY --env NVD_OUTAGE_WARNS -v "$(ROOT)/tools/release:/r:ro" -v "$(abspath $(SBOM)):/sbom.json:ro" \
 		$(PYTHON_IMAGE) python3 -I /r/os_cves.py /sbom.json
 
 # The universal package from the image, through the packager and its install dry runs.

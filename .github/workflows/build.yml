@@ -175,11 +175,14 @@ jobs:
   # the query waits on NVD for minutes and needs no build tree. It stays part of the run, so
   # Release takes only a green run; a red CVE check still leaves the candidate to install and
   # fix. The NVD_API_KEY secret is optional: without it os_cves.py keeps to NVD's keyless
-  # rate limit, which takes minutes longer.
+  # rate limit, which takes minutes longer. Each lookup waits out 7.5 minutes of NVD outage;
+  # a longer one fails a production run (a release must be checked) but only warns on an
+  # alpha run, unless a CVE found before the outage already fails it. 45 minutes: the 7 to 11
+  # of a keyless run plus outage waits, and it still ends with the install gate.
   cves:
     needs: package
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -191,6 +194,7 @@ jobs:
       - name: Known CVEs of the OS packages
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          NVD_OUTAGE_WARNS: ${{ (inputs.profile || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release)') && 'production') || 'alpha') != 'production' && '1' || '' }}
         run: make os-cves SBOM=sbom/sbom.cdx.json
 
   # Install-gate layer 1 (docs/contributors/testing/install-gate.md) on every Build, one job:

@@ -6,9 +6,13 @@
 import contextlib
 import importlib.util
 import io
+import json
+import os
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location(
     "os_cves", Path(__file__).parents[3] / "tools/release/os_cves.py")
@@ -156,6 +160,80 @@ class OsCves(unittest.TestCase):
 
         self.assertEqual(len(os_cves.cves(AVAHI, get)), 3)
         self.assertEqual(starts, [0, os_cves.PAGE, 2 * os_cves.PAGE])
+
+
+def unavailable() -> urllib.error.HTTPError:
+    """Return NVD's 503, as fetch raises it."""
+    return urllib.error.HTTPError(os_cves.NVD, 503, "Service Unavailable", None, None)
+
+
+def nvd_down_for(down: set[str]) -> os_cves.Lookup:
+    """Answer like NVD, with a 503 for the CPEs in down, as fetch raises it once its retries are spent."""
+    def get(cpe: str, _start: int) -> dict[str, object]:
+        if cpe in down:
+            raise unavailable()
+        return NVD[cpe]
+    return get
+
+
+class NvdOutage(unittest.TestCase):
+    """An NVD outage: retried with growing waits, fails closed by default, warns only when asked."""
+
+    def run_main(self, get: os_cves.Lookup, env: dict[str, str]) -> tuple[int, str]:
+        """Run main on SBOM with the given NVD and environment; return the exit code and stdout."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sbom.json"
+            path.write_text(json.dumps(dict(SBOM, vulnerabilities=[])))
+            out = io.StringIO()
+            real = os_cves.check
+            with (mock.patch.dict(os.environ, env, clear=True),
+                  mock.patch.object(os_cves, "check", lambda sbom, pause: real(sbom, get=get, pause=pause, out=out)),
+                  mock.patch.object(os_cves.time, "sleep"),
+                  contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO())):
+                code = os_cves.main(["os_cves.py", str(path)])
+            return code, out.getvalue()
+
+    def test_fetch_backs_off_then_gives_up(self) -> None:
+        """Fetch waits 30, 60, 120 and 240 s on a 503 and then raises it."""
+        err = unavailable()
+        with (mock.patch.object(os_cves.urllib.request, "urlopen", side_effect=err) as urlopen,
+              mock.patch.object(os_cves.time, "sleep") as sleep, self.assertRaises(urllib.error.HTTPError)):
+            os_cves.fetch(AVAHI, 0)
+        self.assertEqual(urlopen.call_count, os_cves.ATTEMPTS)
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [30, 60, 120, 240])
+
+    def test_fetch_recovers_within_the_retries(self) -> None:
+        """An outage shorter than the retries is not seen."""
+        err = unavailable()
+        body = io.BytesIO(json.dumps(NVD[AVAHI]).encode())
+        with (mock.patch.object(os_cves.urllib.request, "urlopen", side_effect=[err, err, err, body]),
+              mock.patch.object(os_cves.time, "sleep")):
+            self.assertEqual(os_cves.fetch(AVAHI, 0), NVD[AVAHI])
+
+    def test_outage_fails_closed_by_default(self) -> None:
+        """Without NVD_OUTAGE_WARNS, as on a release build, an unreadable NVD exits 2."""
+        for env in ({}, {"NVD_OUTAGE_WARNS": ""}, {"NVD_OUTAGE_WARNS": "0"}):
+            with self.subTest(env=env):
+                code, text = self.run_main(nvd_down_for({AVAHI}), env)
+                self.assertEqual(code, 2)
+                self.assertNotIn("::warning", text)
+                self.assertIn("NVD unreadable (HTTP Error 503: Service Unavailable), not checked: "
+                              "avahi 0.8, busybox 1.38.0, soundtap-bootloaders 2026.07\n", text)
+
+    def test_outage_warns_on_alpha(self) -> None:
+        """With NVD_OUTAGE_WARNS=1 an unreadable NVD warns and passes when nothing serious was found before it."""
+        code, text = self.run_main(nvd_down_for({AVAHI}), {"NVD_OUTAGE_WARNS": "1"})
+        self.assertEqual(code, 0)
+        self.assertIn("::warning title=CVE check incomplete::NVD unreadable", text)
+
+    def test_serious_cve_before_outage_still_fails(self) -> None:
+        """A CVE of 7.0 or more found before the outage fails the check, warnings asked for or not."""
+        for env in ({}, {"NVD_OUTAGE_WARNS": "1"}):
+            with self.subTest(env=env):
+                code, text = self.run_main(nvd_down_for({BUSYBOX}), env)  # avahi's 7.8 comes first
+                self.assertEqual(code, 1)
+                self.assertIn("  CVE-2021-26720   7.8", text)
+                self.assertNotIn("::warning", text)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,11 @@ packages without a CPE are listed as not checked. CVEs Buildroot marks as ignore
 package (<PKG>_IGNORE_CVES, listed in the SBOM's `vulnerabilities`) are cleared and printed
 apart. Exits 1 when an open CVE scores MIN_SCORE or more, 2 when the SBOM is empty or
 malformed or NVD cannot be read. Set NVD_API_KEY for the faster rate limit.
+
+NVD has outages: each lookup is retried for 7.5 minutes before NVD counts as unreadable.
+With NVD_OUTAGE_WARNS=1 (the Build's alpha runs) an unreadable NVD prints a warning and exits
+0 instead of 2, unless a CVE found before the outage already fails the check. Release builds
+leave it unset and fail closed.
 """
 import json
 import os
@@ -31,7 +36,10 @@ PAGE = 2000
 # NVD allows 5 requests per 30 s without a key and 50 with one.
 PAUSE = (0.7, 6.5)
 METRICS = ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2")
+# Waits of 30, 60, 120 and 240 s: 7.5 minutes of outage per lookup. NVD's 503 spells run
+# past the 2 minutes the old fixed 30 s waits covered.
 ATTEMPTS = 5
+BACKOFF = 30
 RETRIED = (403, 429, 500, 502, 503, 504)
 HTTP_NOT_FOUND = 404
 ARGV_LENGTH = 2  # the program and the SBOM
@@ -47,6 +55,15 @@ Lookup = Callable[[str, int], Json | None]
 
 class MalformedSbomError(ValueError):
     """The SBOM cannot be a real build's."""
+
+
+class NvdUnreadableError(Exception):
+    """NVD could not be read after the retries; count is the open serious CVEs found before."""
+
+    def __init__(self, count: int) -> None:
+        """Keep the count of serious CVEs found before NVD went away."""
+        super().__init__(f"{count} open CVE(s) found before NVD went away")
+        self.count = count
 
 
 def shipped(sbom: object) -> list[Json]:
@@ -132,7 +149,7 @@ def fetch(cpe: str, start: int) -> Json | None:
         except (urllib.error.URLError, TimeoutError):
             if attempt == ATTEMPTS - 1:
                 raise
-        time.sleep(30)
+        time.sleep(BACKOFF * 2**attempt)
     msg = "unreachable"
     raise AssertionError(msg)
 
@@ -159,8 +176,14 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
     done, unknown = [], []
     print(f"{len(checked)} package(s) checked: {', '.join(sorted(n for n, _, _ in checked.values()))}", file=out)
     print(f"No CPE, not checked: {', '.join(uncovered(sbom)) or 'none'}", file=out)
-    for cpe, (name, version, ref) in sorted(checked.items(), key=lambda kv: kv[1]):
-        listed = cves(cpe, get, pause)
+    order = sorted(checked.items(), key=lambda kv: kv[1])
+    for i, (cpe, (name, version, ref)) in enumerate(order):
+        try:
+            listed = cves(cpe, get, pause)
+        except (urllib.error.URLError, OSError) as err:
+            print(f"NVD unreadable ({err}), not checked: {', '.join(f'{n} {v}' for _, (n, v, _) in order[i:])}", file=out)
+            print(f"{count} open CVE(s) scoring {MIN_SCORE} or more, or not scored yet, before that", file=out)
+            raise NvdUnreadableError(count) from err
         time.sleep(pause)
         if listed is None:
             unknown.append(f"{name} {version}")
@@ -200,8 +223,14 @@ def main(argv: list[str]) -> int:
     pause = PAUSE[0] if os.environ.get("NVD_API_KEY") else PAUSE[1]
     try:
         return 1 if check(sbom, pause=pause) else 0
-    except (urllib.error.URLError, OSError) as err:
-        print(f"NVD: {err}", file=sys.stderr)
+    except NvdUnreadableError as err:
+        if err.count:
+            return 1
+        if os.environ.get("NVD_OUTAGE_WARNS") == "1":
+            # A workflow command: GitHub shows it as an annotation on the run.
+            print(f"::warning title=CVE check incomplete::NVD unreadable ({err.__cause__}); not a release build, so the check passes unfinished")
+            return 0
+        print(f"NVD: {err.__cause__}", file=sys.stderr)
         return 2
 
 
