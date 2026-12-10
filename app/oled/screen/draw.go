@@ -12,11 +12,10 @@ import (
 	"compress/gzip"
 	_ "embed"
 	"fmt"
-	"image"
-	"image/png"
 	"io"
 	"math"
 	"slices"
+	"strconv"
 	"sync"
 )
 
@@ -310,7 +309,7 @@ func (f *Frame) fill(area box, grey int, class func(cx, cy float64) int, inside 
 
 func (f *Frame) fillMask(mask []covered, grey int) {
 	for _, c := range mask {
-		f.paint(c.x, c.y, grey, c.cover)
+		f.paint(int(c.x), int(c.y), grey, float64(c.samples)*sampleWeight)
 	}
 }
 
@@ -326,11 +325,12 @@ func (f *Frame) fillCached(
 		mask = coverage(area, class, inside)
 
 		strokes.Lock()
-		if strokes.m == nil || len(strokes.m) > maxCachedShapes {
-			strokes.m = map[string][]covered{}
+		if strokes.m == nil || len(strokes.m) >= maxCachedShapes || strokes.pixels+len(mask) > maxCachedPixels {
+			strokes.m, strokes.pixels = map[string][]covered{}, 0
 		}
 
 		strokes.m[key] = mask
+		strokes.pixels += len(mask)
 		strokes.Unlock()
 	}
 
@@ -341,6 +341,10 @@ func level(grey int) float64 { return float64(grey * levelStep) }
 
 // superSamples is the supersampling grid per axis for shapes.
 const superSamples = 8
+
+// sampleWeight is one sample's share of a pixel: a power of two, so multiplying by it is
+// exactly dividing by superSamples², without a division per pixel.
+const sampleWeight = 1.0 / (superSamples * superSamples)
 
 // Pixel classes for fill's quick test: wholly outside, sampled, wholly inside.
 const (
@@ -358,14 +362,21 @@ const sampleReach = math.Sqrt2 * sampleInset
 // box is the area a shape is drawn in, in panel pixels.
 type box struct{ minX, minY, maxX, maxY float64 }
 
-// covered is one pixel of a shape and how much of it the shape covers.
+// covered is one pixel of a shape and how many of its superSamples² samples the shape
+// covers. 6 bytes, not the 16 of two ints and a float64: the stroke cache holds thousands.
 type covered struct {
-	x, y  int
-	cover float64
+	x, y    int16 // inside the frame: coverage clips to it
+	samples uint8
 }
 
-// maxCachedShapes bounds the stroke cache, crudely: progress bars add one shape per width.
+// maxCachedShapes bounds the stroke cache's shapes: progress bars add one shape per width.
 const maxCachedShapes = 256
+
+// maxCachedPixels bounds the pixels the stroke cache holds, about 100 KB. An animation adds
+// a shape a frame that no other screen draws (the boot bar filling, the mark drawing
+// itself): a power-on left 158 shapes, 0.6 MB, on the heap for good. A screen's own
+// shapes take a few thousand at most (TestStrokeCacheHoldsEveryScreen).
+const maxCachedPixels = 16384
 
 // strokes keeps the coverage of the icons' strokes and rounded bars: the same few shapes
 // on every screen, and the slowest thing the ST20 draws (a Bluetooth logo took ~80 ms).
@@ -374,7 +385,8 @@ const maxCachedShapes = 256
 var strokes struct {
 	sync.Mutex
 
-	m map[string][]covered
+	m      map[string][]covered
+	pixels int // the covered pixels m holds
 }
 
 // samples counts the pixel's samples inside the shape, of superSamples squared.
@@ -393,11 +405,17 @@ func samples(pixX, pixY int, inside func(x, y float64) bool) int {
 	return count
 }
 
+// coverage is the pixels of the frame inside area that the shape covers; paint draws none
+// outside the frame.
 func coverage(area box, class func(cx, cy float64) int, inside func(x, y float64) bool) []covered {
 	var mask []covered
 
-	for pixY := int(math.Floor(area.minY)); pixY < int(math.Ceil(area.maxY)); pixY++ {
-		for pixX := int(math.Floor(area.minX)); pixX < int(math.Ceil(area.maxX)); pixX++ {
+	minX, maxX := max(int(math.Floor(area.minX)), 0), min(int(math.Ceil(area.maxX)), frameWidth)
+	minY, maxY := max(int(math.Floor(area.minY)), 0), min(int(math.Ceil(area.maxY)), frameHeight)
+
+	for pixY := minY; pixY < maxY; pixY++ {
+		for pixX := minX; pixX < maxX; pixX++ {
+			pixel := covered{x: int16(pixX), y: int16(pixY), samples: 0} //nolint:gosec // inside the 128x100 frame
 			if class != nil {
 				kind := class(float64(pixX)+half, float64(pixY)+half)
 				if kind == pxOut {
@@ -405,14 +423,16 @@ func coverage(area box, class func(cx, cy float64) int, inside func(x, y float64
 				}
 
 				if kind == pxIn {
-					mask = append(mask, covered{pixX, pixY, 1})
+					pixel.samples = superSamples * superSamples
+					mask = append(mask, pixel)
 
 					continue
 				}
 			}
 
 			if count := samples(pixX, pixY, inside); count > 0 {
-				mask = append(mask, covered{pixX, pixY, float64(count) / (superSamples * superSamples)})
+				pixel.samples = uint8(count) //nolint:gosec // at most superSamples², 64
+				mask = append(mask, pixel)
 			}
 		}
 	}
@@ -462,27 +482,46 @@ func bounds(pts []Pt, pad float64) box {
 
 // --- text -----------------------------------------------------------------------------
 
-//go:embed assets/st20-atlas.png
-var atlasPNG []byte
+// atlasPix is the glyph atlas, atlasWidth pixels wide, at the panel's 16 levels: two pixels
+// a byte, the left one in the high nibble. It is read where it is embedded, so it takes no
+// heap. Decoded from a PNG into the heap it took 4.2 MiB for good, about as much again of GC
+// headroom at GOGC 100, a 30 MB heap peak while it loaded, and seconds of the ST20's CPU.
+//
+//go:embed assets/st20-atlas.4bit
+var atlasPix string
 
 //go:embed assets/st20-atlas.txt.gz
 var atlasTxt []byte
 
+// glyph is a glyph's place and size in the atlas and how it sits on the pen, in pixels.
 type glyph struct {
 	x, y, w, h, left, top int
 	adv                   float64 // pixels
+}
+
+// atlasGlyph is a glyph as a face keeps it: 20 bytes on the speaker instead of 32, for the
+// 51,000 the faces hold. Every place and size in the atlas fits an int16 (coord checks).
+type atlasGlyph struct {
+	x, y, w, h, left, top int16
+	adv                   float64 // pixels
+}
+
+func (g atlasGlyph) glyph() glyph {
+	return glyph{
+		x: int(g.x), y: int(g.y), w: int(g.w), h: int(g.h), left: int(g.left), top: int(g.top), adv: g.adv,
+	}
 }
 
 // face holds each glyph at phases sub-pixel offsets: glyph i of a rune is drawn i/phases
 // of a pixel to the right.
 type face struct {
 	phases int
-	glyphs map[rune][]glyph
+	glyphs map[rune][]atlasGlyph
 	kern   *kernTable // pair adjustments in font units; nil for none
 	scale  float64    // pixels per font unit
 	// thai holds the other forms of Thai marks by {tall consonant, upper vowel, mark}
 	// (see thaiForm); a mark without one here is drawn as glyphs has it.
-	thai map[[3]rune][]glyph
+	thai map[[3]rune][]atlasGlyph
 }
 
 // kernTable is a font's kerning pairs: start[a] to start[a+1] is left rune a's run in pairs,
@@ -495,8 +534,10 @@ type kernTable struct {
 }
 
 const (
-	nibbleBits    = 4 // bits a packed atlas pixel takes
-	pixelsPerByte = 2 // packed atlas pixels a byte holds
+	nibbleBits    = 4                          // bits an atlas pixel takes
+	pixelsPerByte = 2                          // atlas pixels a byte holds
+	atlasWidth    = 1024                       // the atlas's width in pixels (atlas.py WIDTH)
+	atlasStride   = atlasWidth / pixelsPerByte // bytes a row of atlasPix
 )
 
 const (
@@ -570,51 +611,26 @@ func (k *fontKern) build() *kernTable {
 	return k.table
 }
 
-// fontAtlas is the embedded glyph atlas and its faces, decoded on first use.
+// fontAtlas is the atlas's faces, read from the embedded metrics on first use.
 //
-//nolint:gochecknoglobals // the embedded atlas, decoded once and shared by every frame
+//nolint:gochecknoglobals // the embedded metrics, read once and shared by every frame
 var fontAtlas struct {
-	once   sync.Once
-	pix    []byte // the atlas at the panel's 16 levels, two pixels a byte (packAtlas)
-	stride int    // bytes a row of pix
-	faces  map[string]face
-}
-
-// packAtlas keeps the 8-bit atlas at 4 bits a pixel, the left pixel of a pair in the high
-// nibble. The panel shows 16 levels, so a glyph's coverage moves by at most half a level,
-// and the atlas takes 4.2 MiB of the heap for good instead of 8.3.
-func packAtlas(gray *image.Gray) ([]byte, int) {
-	width, height := gray.Rect.Dx(), gray.Rect.Dy()
-	stride := (width + pixelsPerByte - 1) / pixelsPerByte
-	pix := make([]byte, stride*height)
-
-	for y := range height {
-		row := gray.Pix[y*gray.Stride : y*gray.Stride+width]
-		for x, v := range row {
-			nibble := byte((int(v) + levelStep/2) / levelStep) //nolint:gosec // 0..15, rounded
-			pix[y*stride+x/pixelsPerByte] |= nibble << (nibbleBits * (1 - x%pixelsPerByte))
-		}
-	}
-
-	return pix, stride
+	once  sync.Once
+	faces map[string]face
 }
 
 // atlasAlpha is the atlas's coverage at x, y, 0 to fullScale.
-func atlasAlpha(x, y int) uint8 {
-	b := fontAtlas.pix[y*fontAtlas.stride+x/pixelsPerByte]
+func atlasAlpha(x, y int) uint8 { return nibbleAt(atlasPix, atlasStride, x, y) * levelStep }
 
-	return (b >> (nibbleBits * (1 - x%pixelsPerByte)) & maxLevel) * levelStep
+// nibbleAt is the level, 0 to 15, of pixel x, y of pix: rows stride bytes long, two pixels a
+// byte, the left one in the high nibble.
+func nibbleAt(pix string, stride, x, y int) uint8 {
+	return pix[y*stride+x/pixelsPerByte] >> (nibbleBits * (1 - x%pixelsPerByte)) & maxLevel
 }
 
 func loadAtlas() {
-	img, err := png.Decode(bytes.NewReader(atlasPNG))
-	if err != nil {
-		panic("st20 atlas: " + err.Error())
-	}
-
-	gray, ok := img.(*image.Gray)
-	if !ok {
-		panic("st20 atlas is not greyscale")
+	if atlasPix == "" || len(atlasPix)%atlasStride != 0 {
+		panic("st20 atlas: not whole rows of " + strconv.Itoa(atlasWidth) + " pixels")
 	}
 
 	zr, err := gzip.NewReader(bytes.NewReader(atlasTxt))
@@ -627,7 +643,6 @@ func loadAtlas() {
 		panic("st20 atlas: " + err.Error())
 	}
 
-	fontAtlas.pix, fontAtlas.stride = packAtlas(gray)
 	fontAtlas.faces = map[string]face{}
 
 	parseMetrics(txt, fontAtlas.faces)
@@ -667,10 +682,10 @@ func parseMetrics(txt []byte, faces map[string]face) {
 		case count == 6 && cols[0][0] == 'f': // f <name> <phases> <font file> <weight> <pixel size>
 			cur = face{
 				phases: max(1, int(number(cols[2]))),
-				glyphs: map[rune][]glyph{},
+				glyphs: map[rune][]atlasGlyph{},
 				kern:   kerns[string(cols[3])+string(cols[4])].build(),
 				scale:  0,
-				thai:   map[[3]rune][]glyph{},
+				thai:   map[[3]rune][]atlasGlyph{},
 			}
 			if u := upems[string(cols[3])+string(cols[4])]; u > 0 {
 				cur.scale = number(cols[5]) / u
@@ -679,15 +694,14 @@ func parseMetrics(txt []byte, faces map[string]face) {
 			faces[string(cols[1])] = cur
 		case count == 10 && cols[0][0] == 'g': // g <rune> <phase> <x> <y> <w> <h> <left> <top> <advance>
 			r := hex(cols[1])
-			cur.glyphs[r] = append(cur.glyphs[r], glyph{
-				int(number(cols[3])), int(number(cols[4])), int(number(cols[5])),
-				int(number(cols[6])), int(number(cols[7])), int(number(cols[8])), number(cols[9]),
+			cur.glyphs[r] = append(cur.glyphs[r], atlasGlyph{
+				coord(cols[3]), coord(cols[4]), coord(cols[5]), coord(cols[6]), coord(cols[7]), coord(cols[8]),
+				number(cols[9]),
 			})
 		case count == 11 && cols[0][0] == 'v': // v <tall> <upper vowel> <mark> <phase> <x> <y> <w> <h> <left> <top>
 			key := [3]rune{hex(cols[1]), hex(cols[2]), hex(cols[3])}
-			cur.thai[key] = append(cur.thai[key], glyph{
-				int(number(cols[5])), int(number(cols[6])), int(number(cols[7])),
-				int(number(cols[8])), int(number(cols[9])), int(number(cols[10])), 0,
+			cur.thai[key] = append(cur.thai[key], atlasGlyph{
+				coord(cols[5]), coord(cols[6]), coord(cols[7]), coord(cols[8]), coord(cols[9]), coord(cols[10]), 0,
 			})
 		default: // a line of no kind above: nothing to read
 		}
@@ -755,6 +769,16 @@ func number(digits []byte) float64 {
 	return value / scale
 }
 
+// coord reads a glyph's place or size, a whole number of pixels that an int16 holds.
+func coord(digits []byte) int16 {
+	value := number(digits)
+	if value != math.Trunc(value) || value < math.MinInt16 || value > math.MaxInt16 {
+		panic("st20 atlas: glyph coordinate " + string(digits) + " is not an int16")
+	}
+
+	return int16(value)
+}
+
 func hex(digits []byte) rune {
 	var value rune
 
@@ -777,10 +801,11 @@ func faceOf(name string) face {
 	return fontAtlas.faces[name]
 }
 
-// LoadFonts decodes the font atlas now rather than at the first text drawn. On the ST20 that
-// takes seconds, and the first text of a power-on is the mark's "SoundTap": decoded there, it
-// stalled the boot screen past the whole name (2026-11-28). The boot screen calls it in the
-// background while the bar runs.
+// LoadFonts reads the atlas's metrics now rather than at the first text drawn. Decoding the
+// atlas took seconds on the ST20, and the first text of a power-on is the mark's "SoundTap":
+// decoded there, it stalled the boot screen past the whole name (2026-11-28). The atlas is now
+// read where it is embedded, but the metrics still take a moment, so the boot screen calls it
+// in the background while the bar runs.
 func LoadFonts() {
 	fontAtlas.once.Do(loadAtlas)
 }

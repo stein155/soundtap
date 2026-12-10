@@ -8,7 +8,7 @@ speaker has no font rasteriser, so every size the design uses is rendered here o
 FreeType's light hinting and unhinted advances, as Chromium on Linux renders canvas text;
 golden.sh checks the Go side against Chromium.
 
-usage: atlas.py <font dir> <out dir> [words file]   (writes st20-atlas.png and st20-atlas.txt.gz)
+usage: atlas.py <font dir> <out dir> [words file]   (writes st20-atlas.4bit and st20-atlas.txt.gz)
 
 Thai, Japanese, Korean and Chinese letters are baked only as far as the words file (the
 panel's translations) uses them: the whole of those scripts would not fit the binary.
@@ -57,7 +57,8 @@ FACES = [
     ("m800-46", "Montserrat.ttf", 800, 46, DIGITS),  # a preset's number
     ("pix-8", "Silkscreen-Regular.ttf", 0, 8, TEXT),
 ]
-WIDTH = 1024
+WIDTH = 1024  # even: a row of st20-atlas.4bit is whole bytes
+LEVEL_STEP = 17  # a panel grey level's byte value: level 15 is 255
 # Kerning is kept for pairs of these: what station, track and room names are made of.
 KERN = [*range(0x20, 0x7F), *range(0xC0, 0x180)]
 # A shaped pair that stays two glyphs (no ligature) can carry kerning.
@@ -241,8 +242,19 @@ def thai_glyphs(fontdir: str, file: str, weight: int, size: float,
             yield key, phase, img, g.bitmap_left, g.bitmap_top + round(dy * px)
 
 
+def pack_levels(atlas: Image.Image) -> bytes:
+    """Pack the atlas at the panel's 16 levels, two pixels a byte, the left one in the high nibble.
+
+    The panel shows no more levels, and the speaker reads the glyphs where they are embedded:
+    no PNG decode, and nothing of the atlas on soundtapd's heap.
+    """
+    levels = bytes((v + LEVEL_STEP // 2) // LEVEL_STEP for v in range(256))
+    pix = atlas.tobytes().translate(levels)
+    return bytes(left << 4 | right for left, right in zip(pix[0::2], pix[1::2], strict=True))
+
+
 def main(fontdir: str, outdir: str, words: str | None = None) -> None:
-    """Write st20-atlas.png and st20-atlas.txt.gz to `outdir` from the fonts in `fontdir`."""
+    """Write st20-atlas.4bit and st20-atlas.txt.gz to `outdir` from the fonts in `fontdir`."""
     text = ""
     if words:
         with Path(words).open(encoding="utf-8") as f:
@@ -278,7 +290,8 @@ def main(fontdir: str, outdir: str, words: str | None = None) -> None:
     atlas = Image.new("L", (WIDTH, y + row + 1))
     for img, px, py in placed:
         atlas.paste(img, (px, py))
-    atlas.save(f"{outdir}/st20-atlas.png", optimize=True)
+    with Path(f"{outdir}/st20-atlas.4bit").open("wb") as f:
+        f.write(pack_levels(atlas))
     with gzip.open(f"{outdir}/st20-atlas.txt.gz", "wt", compresslevel=9) as f:
         f.write("\n".join(lines) + "\n")
 

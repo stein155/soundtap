@@ -60,7 +60,7 @@ func (fc face) glyphFor(r rune, phase int) glyph {
 		return glyph{x: 0, y: 0, w: 0, h: 0, left: 0, top: 0, adv: 0}
 	}
 
-	return phased[phase]
+	return phased[phase].glyph()
 }
 
 // thaiContext is what the form of a Thai mark depends on: the tall consonant it sits on
@@ -122,7 +122,7 @@ func (fc face) thaiForm(ctx *thaiContext, char rune, phase int) glyph {
 		return plain
 	}
 
-	drawn := form[phase]
+	drawn := form[phase].glyph()
 	drawn.adv = plain.adv
 
 	return drawn

@@ -33,5 +33,5 @@ docker run --rm -e HINT -e PHASES -v "${work}:/w" -w /w python:3.13-slim@sha256:
    chromium --headless --no-sandbox --disable-gpu --allow-file-access-from-files \
      --virtual-time-budget=10000 --dump-dom file:///w/golden.html > dom.html &&
    python3 -I golden_png.py dom.html golden'
-cp "${work}/st20-atlas.png" "${work}/st20-atlas.txt.gz" "${work}/OFL.txt" "${root}/app/oled/screen/assets/"
+cp "${work}/st20-atlas.4bit" "${work}/st20-atlas.txt.gz" "${work}/OFL.txt" "${root}/app/oled/screen/assets/"
 [ -n "${ATLAS_ONLY:-}" ] || { mkdir -p "${root}/app/oled/screen/testdata"; cp "${work}"/golden/*.png "${root}/app/oled/screen/testdata/"; }

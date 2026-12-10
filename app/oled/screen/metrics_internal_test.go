@@ -4,8 +4,6 @@
 package screen
 
 import (
-	"bytes"
-	"image"
 	"strconv"
 	"testing"
 )
@@ -60,16 +58,112 @@ func TestKernTable(t *testing.T) {
 	}
 }
 
-// packAtlas keeps two pixels a byte at the panel's 16 levels, rounded (8 is level 0, 9 is
-// level 1), each row starting on a byte of its own.
-func TestPackAtlas(t *testing.T) {
+// nibbleAt reads the left pixel of a byte from its high nibble, each row starting on a byte of
+// its own, as atlas.py packs them.
+func TestNibbleAt(t *testing.T) {
 	t.Parallel()
 
-	gray := image.NewGray(image.Rect(0, 0, 3, 2))
-	copy(gray.Pix, []byte{0, 136, 255, 8, 9, 26})
+	pix := "\x08\xf0\x01\x20" // rows of 3 pixels, 2 bytes: 0 8 15, 0 1 2
+	want := [2][3]uint8{{0, 8, 15}, {0, 1, 2}}
 
-	pix, stride := packAtlas(gray)
-	if want := []byte{0x08, 0xf0, 0x01, 0x20}; stride != 2 || !bytes.Equal(pix, want) {
-		t.Errorf("packAtlas = %x, stride %d; want %x, stride 2", pix, stride, want)
+	for y, row := range want {
+		for x, level := range row {
+			if got := nibbleAt(pix, 2, x, y); got != level {
+				t.Errorf("nibbleAt(%d, %d) = %d, want %d", x, y, got, level)
+			}
+		}
+	}
+}
+
+// The embedded atlas is whole rows of atlasWidth pixels, and its glyphs lie inside it.
+func TestAtlasHoldsGlyphs(t *testing.T) {
+	t.Parallel()
+
+	LoadFonts()
+
+	rows := len(atlasPix) / atlasStride
+	if len(atlasPix)%atlasStride != 0 {
+		t.Fatalf("atlas is %d bytes, not whole rows of %d", len(atlasPix), atlasStride)
+	}
+
+	for name, fc := range fontAtlas.faces {
+		for r, gs := range fc.glyphs {
+			for _, packed := range gs {
+				g := packed.glyph()
+				if g.x < 0 || g.y < 0 || g.x+g.w > atlasWidth || g.y+g.h > rows {
+					t.Fatalf("%s %U: glyph at %d,%d %dx%d is outside the %dx%d atlas",
+						name, r, g.x, g.y, g.w, g.h, atlasWidth, rows)
+				}
+			}
+		}
+	}
+}
+
+// coord reads whole pixels an int16 holds and refuses the rest: a glyph past them would be
+// drawn from the wrong place in the atlas.
+func TestCoord(t *testing.T) {
+	t.Parallel()
+
+	for _, s := range []string{"0", "-11", "8485", "32767"} {
+		want, _ := strconv.Atoi(s)
+		if got := coord([]byte(s)); int(got) != want {
+			t.Errorf("coord(%q) = %d, want %d", s, got, want)
+		}
+	}
+
+	for _, bad := range []string{"32768", "-32769", "1.5"} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("coord(%q) did not panic", bad)
+				}
+			}()
+
+			coord([]byte(bad))
+		}()
+	}
+}
+
+// Every screen's cached shapes fit the stroke cache twice over, so drawing a screen again
+// finds them all, and an animation that adds a shape a frame never holds more than its bound.
+//
+//nolint:paralleltest // reads the process-wide stroke cache, which parallel tests fill
+func TestStrokeCacheHoldsEveryScreen(t *testing.T) {
+	reset := func() {
+		strokes.Lock()
+		strokes.m, strokes.pixels = nil, 0
+		strokes.Unlock()
+	}
+	held := func() (int, int) {
+		strokes.Lock()
+		defer strokes.Unlock()
+
+		return len(strokes.m), strokes.pixels
+	}
+
+	for name, draw := range goldenScreens() {
+		reset()
+		draw()
+
+		shapes, pixels := held()
+		if pixels > maxCachedPixels/2 {
+			t.Errorf("%s: %d cached pixels, more than half of %d", name, pixels, maxCachedPixels)
+		}
+
+		draw()
+
+		if again, _ := held(); again != shapes {
+			t.Errorf("%s: drawn again, the cache went from %d shapes to %d", name, shapes, again)
+		}
+	}
+
+	reset()
+
+	for step := range 400 {
+		Boot(float64(step) / 400)
+
+		if _, pixels := held(); pixels > maxCachedPixels {
+			t.Fatalf("boot bar at %d/400: the cache holds %d pixels, past %d", step, pixels, maxCachedPixels)
+		}
 	}
 }
