@@ -28,7 +28,7 @@ const Repo = "stein155/soundtap"
 const apiTimeout = 12 * time.Second
 
 var (
-	errNotCoreRelease    = errors.New("is not a Core release")
+	errNotCoreRelease    = errors.New("is not a SoundTap release")
 	errSignedAs          = errors.New("is signed as")
 	errSignatureTooLarge = errors.New("signature too large")
 )
@@ -158,8 +158,9 @@ func (m *Manager) UpdateInfo(ctx context.Context) (string, string, string, bool,
 	}
 
 	tag := strings.TrimSpace(rel.TagName)
+	latest, _ := tagVersion(tag)
 
-	return installed, strings.TrimPrefix(tag, "os-v"), "https://github.com/" + Repo + "/releases/tag/" + tag, true, nil
+	return installed, latest, "https://github.com/" + Repo + "/releases/tag/" + tag, true, nil
 }
 
 // UpdateToLatest installs the offered Core release.
@@ -170,7 +171,7 @@ func (m *Manager) UpdateToLatest(ctx context.Context) error {
 
 	err := m.core.InstallCore(ctx)
 	if err != nil {
-		return fmt.Errorf("install Core: %w", err)
+		return fmt.Errorf("install release: %w", err)
 	}
 
 	return nil
@@ -205,11 +206,22 @@ func (r Release) Withdrawn() bool {
 }
 
 // ErrCoreCurrent means no published Core release is newer than the running one.
-var ErrCoreCurrent = errors.New("no newer SoundTap Core release")
+var ErrCoreCurrent = errors.New("no newer SoundTap release")
 
-// coreVersion parses an os-v<version> tag (release.yml tags Core from os/VERSION).
-func coreVersion(tag string) (release.Version, bool) {
+// tagVersion is the version in a release tag: v<version>, or os-v<version> up to the
+// 0.1.0-alpha.22 bridge.
+func tagVersion(tag string) (string, bool) {
 	number, ok := strings.CutPrefix(tag, "os-v")
+	if !ok {
+		number, ok = strings.CutPrefix(tag, "v")
+	}
+
+	return number, ok
+}
+
+// coreVersion parses a release tag (release.yml tags it from os/VERSION).
+func coreVersion(tag string) (release.Version, bool) {
+	number, ok := tagVersion(tag)
 	if !ok {
 		var none release.Version
 
@@ -219,13 +231,18 @@ func coreVersion(tag string) (release.Version, bool) {
 	return release.ParseVersion(number)
 }
 
-// coreAsset names the package a Core release carries: os-v1.2.3 has SoundTap-Core-1.2.3.stu.
+// coreAsset names the package a release carries: v1.2.3 has SoundTap-1.2.3.stu, and an
+// os-v tag (up to the 0.1.0-alpha.22 bridge) has SoundTap-Core-1.2.3.stu.
 func coreAsset(tag string) (string, bool) {
 	if _, ok := coreVersion(tag); !ok {
 		return "", false
 	}
 
-	return "SoundTap-Core-" + strings.TrimPrefix(tag, "os-v") + ".stu", true
+	if number, ok := strings.CutPrefix(tag, "os-v"); ok {
+		return "SoundTap-Core-" + number + ".stu", true
+	}
+
+	return "SoundTap-" + strings.TrimPrefix(tag, "v") + ".stu", true
 }
 
 // LatestCore returns the highest Core release this speaker is offered (offered) if it is
@@ -312,7 +329,8 @@ func (m *Manager) OpenCore(ctx context.Context, running string) (CorePackage, er
 		return CorePackage{}, fmt.Errorf("verify %s: %w", tag, err)
 	}
 
-	if statement.Profile != release.ProfileProduction || statement.Version != strings.TrimPrefix(tag, "os-v") {
+	version, _ := tagVersion(tag)
+	if statement.Profile != release.ProfileProduction || statement.Version != version {
 		return CorePackage{}, fmt.Errorf("%s %w %s %s", tag, errSignedAs, statement.Profile, statement.Version)
 	}
 

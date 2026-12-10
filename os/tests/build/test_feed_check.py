@@ -223,7 +223,7 @@ class FeedCheckTest(unittest.TestCase):
         files = {
             f"https://api.github.com/repos/{REPO}/releases/tags/os-v{VERSION}":
                 json.dumps(release or {"tag_name": f"os-v{VERSION}", "draft": False,
-                                       "body": "## SoundTap Core 0.4.0"}).encode(),
+                                       "body": "## SoundTap 0.4.0"}).encode(),
             URL: (self.assets / NAME).read_bytes(),
             URL + ".sig": (self.assets / f"{NAME}.sig").read_bytes(),
         }
@@ -252,7 +252,7 @@ class FeedCheckTest(unittest.TestCase):
         """A withdrawn or draft release is refused before anything is downloaded."""
         for release, why in [
             ({"draft": True}, "draft"),
-            ({"draft": False, "body": "Withdrawn: the ST20 loses Wi-Fi\n\n## SoundTap Core"}, "withdrawn"),
+            ({"draft": False, "body": "Withdrawn: the ST20 loses Wi-Fi\n\n## SoundTap"}, "withdrawn"),
         ]:
             patch, fetched = self.downloads(release)
             with patch, self.assertRaises(feed_check.FeedError) as e:
@@ -262,31 +262,40 @@ class FeedCheckTest(unittest.TestCase):
             self.assertNotIn(URL, fetched)
 
     def test_an_alpha_release_passes(self) -> None:
-        """ADR 0035: the feed may name an alpha, a published GitHub prerelease signed like a release; a suffix that is not -alpha.N is no version."""
-        version = "0.1.0-alpha.1"
-        name = f"SoundTap-Core-{version}.stu"
-        urlpath = f"{REPO}/releases/download/os-v{version}"
-        url = f"https://github.com/{urlpath}/{name}"
-        (self.assets / name).write_bytes(PACKAGE)
-        self.sign(self.active, version=version)
-        (self.assets / f"{NAME}.sig").rename(self.assets / f"{name}.sig")
-        self.write_index(urlpath=urlpath, package=self.assets / name)
-        self.assertEqual(self.check(), (url, version))
-        files = {
-            f"https://api.github.com/repos/{REPO}/releases/tags/os-v{version}":
-                json.dumps({"tag_name": f"os-v{version}", "draft": False, "prerelease": True}).encode(),
-            url: PACKAGE,
-            url + ".sig": (self.assets / f"{name}.sig").read_bytes(),
-        }
-        with mock.patch.object(feed_check, "fetch", lambda u, _limit: files[u]):
-            self.assertEqual(self.check(assets=False), (url, version))
-        for other in ("0.1.0-beta.1", "0.1.0-alpha.0", "0.1.0-alpha"):
-            other_name = f"SoundTap-Core-{other}.stu"
-            shutil.copy(self.assets / name, self.assets / other_name)
-            self.write_index(urlpath=f"{REPO}/releases/download/os-v{other}",
-                             package=self.assets / other_name)
-            with self.assertRaises(feed_check.FeedError, msg=other):
-                self.check()
+        """ADR 0035: the feed may name an alpha, a published GitHub prerelease signed like a release; a suffix that is not -alpha.N is no version.
+
+        Tags are v<version> with SoundTap-<version>.stu after the 0.1.0-alpha.22 bridge and
+        os-v<version> with SoundTap-Core-<version>.stu up to it; a mixed pair is refused.
+        """
+        for prefix, stem, version in (("os-v", "SoundTap-Core-", "0.1.0-alpha.22"),
+                                      ("v", "SoundTap-", "0.1.0-alpha.23")):
+            name = f"{stem}{version}.stu"
+            urlpath = f"{REPO}/releases/download/{prefix}{version}"
+            url = f"https://github.com/{urlpath}/{name}"
+            (self.assets / name).write_bytes(PACKAGE)
+            self.sign(self.active, version=version)
+            (self.assets / f"{NAME}.sig").rename(self.assets / f"{name}.sig")
+            self.write_index(urlpath=urlpath, package=self.assets / name)
+            self.assertEqual(self.check(), (url, version))
+            files = {
+                f"https://api.github.com/repos/{REPO}/releases/tags/{prefix}{version}":
+                    json.dumps({"tag_name": f"{prefix}{version}", "draft": False, "prerelease": True}).encode(),
+                url: PACKAGE,
+                url + ".sig": (self.assets / f"{name}.sig").read_bytes(),
+            }
+            with mock.patch.object(feed_check, "fetch", lambda u, _limit, files=files: files[u]):
+                self.assertEqual(self.check(assets=False), (url, version))
+            for other in ("0.1.0-beta.1", "0.1.0-alpha.0", "0.1.0-alpha"):
+                other_name = f"{stem}{other}.stu"
+                shutil.copy(self.assets / name, self.assets / other_name)
+                self.write_index(urlpath=f"{REPO}/releases/download/{prefix}{other}",
+                                 package=self.assets / other_name)
+                with self.assertRaises(feed_check.FeedError, msg=other):
+                    self.check()
+        mixed = self.assets / "SoundTap-Core-0.1.0-alpha.23.stu"
+        shutil.copy(self.assets / "SoundTap-0.1.0-alpha.23.stu", mixed)
+        self.write_index(urlpath=f"{REPO}/releases/download/v0.1.0-alpha.23", package=mixed)
+        self.refused("not SoundTap-0.1.0-alpha.23.stu")
 
     def test_nothing_is_fetched_from_a_url_that_is_not_a_release(self) -> None:
         """Nothing is fetched from a URL that is not a release."""

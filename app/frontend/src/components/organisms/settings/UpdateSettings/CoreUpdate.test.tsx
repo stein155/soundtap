@@ -23,7 +23,7 @@ const newer = {
   core: {
     current: '0.1.0',
     latest: {
-      tag: 'os-v0.2.0',
+      tag: 'v0.2.0',
       name: 'SoundTap 0.2.0',
       notes: 'Kernel fixes',
       publishedAt: '',
@@ -128,7 +128,7 @@ describe('CoreUpdate', () => {
     fireEvent.click(await findByRole('button', { name: 'Update' }));
     fireEvent.click(await findByRole('button', { name: 'Start' }));
     expect((await findByRole('alert')).textContent).toBe(
-      'SoundTap Core couldn’t be installed. (nobody held a button on the speaker in time)'
+      'SoundTap couldn’t be installed. (nobody held a button on the speaker in time)'
     );
     expect(queryByRole('alertdialog')).toBeNull();
   });

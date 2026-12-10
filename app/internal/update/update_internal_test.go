@@ -101,6 +101,33 @@ func TestLatestCore(t *testing.T) {
 // ADR 0035: a speaker on a release is never offered a prerelease, on either lane; a speaker
 // on an alpha is offered newer alphas and releases, the highest first. A prerelease is an
 // X.Y.Z-alpha.N tag or one GitHub marks as a prerelease.
+// The 0.1.0-alpha.22 bridge: tags were os-v<version> with SoundTap-Core-<version>.stu up to
+// it and are v<version> with SoundTap-<version>.stu after it; both lines are one line.
+func TestTagsAcrossTheBridge(t *testing.T) {
+	t.Parallel()
+
+	for tag, want := range map[string]string{
+		"os-v0.1.0-alpha.22": "SoundTap-Core-0.1.0-alpha.22.stu",
+		"v0.1.0-alpha.23":    "SoundTap-0.1.0-alpha.23.stu",
+		"v1.0.0":             "SoundTap-1.0.0.stu",
+		"app-v1.0.0":         "",
+		"vbeta":              "",
+	} {
+		if got, _ := coreAsset(tag); got != want {
+			t.Errorf("coreAsset(%q) = %q, want %q", tag, got, want)
+		}
+	}
+
+	mgr := syncedManager("dev")
+	mgr.client = &http.Client{Transport: github{"releases": `[{"tag_name":"os-v0.1.0-alpha.22","prerelease":true},` +
+		`{"tag_name":"v0.1.0-alpha.23","prerelease":true}]`}}
+
+	rel, err := mgr.LatestCore(context.Background(), "0.1.0-alpha.22")
+	if err != nil || rel == nil || rel.TagName != "v0.1.0-alpha.23" {
+		t.Fatalf("LatestCore from the bridge = %+v, %v; want v0.1.0-alpha.23", rel, err)
+	}
+}
+
 func TestPrereleasesOnlyForAlphaSpeakers(t *testing.T) {
 	// The app: what the Updates page and Home Assistant offer, the running app when
 	// nothing newer is.
@@ -166,10 +193,10 @@ func TestWithdrawnReleasesAreNotOffered(t *testing.T) {
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
 	rels := `[{"tag_name":"app-v0.3.0","body":"Withdrawn: Spotify does not start\n\n## SoundTap app 0.3.0"},` +
-		`{"tag_name":"os-v0.3.0","body":"## SoundTap Core 0.3.0\r\nWithdrawn: the ST20 loses Wi-Fi\r\n"},` +
+		`{"tag_name":"os-v0.3.0","body":"## SoundTap 0.3.0\r\nWithdrawn: the ST20 loses Wi-Fi\r\n"},` +
 		`{"tag_name":"app-v0.2.0","body":"## SoundTap app 0.2.0\n\n- docs: say what Withdrawn: means` +
 		`\n Withdrawn: indented"},` +
-		`{"tag_name":"os-v0.2.0","body":"## SoundTap Core 0.2.0"}]`
+		`{"tag_name":"os-v0.2.0","body":"## SoundTap 0.2.0"}]`
 
 	mgr := testManager(t)
 

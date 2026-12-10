@@ -170,12 +170,15 @@ class ReleaseShapeTest(unittest.TestCase):
         """Releases keep the shape every speaker since alpha.1 updates from (ADR 0140).
 
         The tag os-v<version>, its SoundTap-Core-<version>.stu and a kind=core .sig of the tag's version.
+        The speaker also reads the v<version> tag with SoundTap-<version>.stu that follows the
+        0.1.0-alpha.22 bridge.
         """
         update = (root / "app/internal/update/update.go").read_text()
         sign_release = (root / "tools/release/sign-release.sh").read_text()
-        self.assertIn('return "SoundTap-Core-" + strings.TrimPrefix(tag, "os-v") + ".stu", true', update)
+        self.assertIn('if number, ok := strings.CutPrefix(tag, "os-v"); ok {\n\t\treturn "SoundTap-Core-" + number + ".stu", true', update)
+        self.assertIn('return "SoundTap-" + strings.TrimPrefix(tag, "v") + ".stu", true', update)
         self.assertIn("release.Verify(m.keys, sig, release.KindCore)", update)
-        self.assertIn('statement.Version != strings.TrimPrefix(tag, "os-v")', update)
+        self.assertIn("statement.Version != version", update)
         self.assertIn("tag=os-v$version stu=SoundTap-Core-$version.stu", release)
         self.assertIn("os-v*) kind=core version=${tag#os-v}", sign_release)
         self.assertIn('[ "${asset}" = "SoundTap-Core-${version}.stu" ]', sign_release)

@@ -542,8 +542,8 @@
         <details>
           <summary data-i18n="dl.checkHow">Check the download (optional)</summary>
           <p class="muted" data-i18n="dl.checkText">Compare the checksum above with the one your computer prints for the file:</p>
-          <pre>shasum -a 256 SoundTap-Core-*.stu                   # macOS
-sha256sum SoundTap-Core-*.stu                       # Linux
+          <pre>shasum -a 256 SoundTap-*[0-9].stu                   # macOS
+sha256sum SoundTap-*[0-9].stu                       # Linux
 certutil -hashfile SoundTap-Core-X.Y.Z.stu SHA256   # Windows</pre>
         </details></li>
       <li><span data-i18n="s4.step2">Put the speaker in setup mode.</span>
@@ -1014,7 +1014,7 @@ certutil -hashfile SoundTap-Core-X.Y.Z.stu SHA256   # Windows</pre>
       setTimeout(() => { b.textContent = t('copy'); }, 2000);
     });
 
-    // Step 4, the third route: the newest published SoundTap Core release (os-v*, not a draft
+    // Step 4, the third route: the newest published SoundTap release (v* or os-v*, not a draft
     // or withdrawn, as soundtapd's update check reads them) and its package's checksum. A
     // prerelease (an alpha, ADR 0035) only while no release is out: until then the alpha is
     // what new owners install.
@@ -1027,15 +1027,16 @@ certutil -hashfile SoundTap-Core-X.Y.Z.stu SHA256   # Windows</pre>
         let alpha = null;
         release = null;
         for (const r of Array.isArray(list) ? list : []) {
-          if (r.draft || !/^os-v/.test(r.tag_name || '') || /^Withdrawn:/m.test(r.body || '')) continue;
+          const tag = /^(os-)?v(.+)$/.exec(r.tag_name || '');
+          if (r.draft || !tag || /^Withdrawn:/m.test(r.body || '')) continue;
           const assets = Array.isArray(r.assets) ? r.assets : [];
           // The release's own package by name: beside it is the preview package (ADR 0133),
-          // which this download is not.
-          const stu = assets.find((a) => a.name === 'SoundTap-Core-' + r.tag_name.slice('os-v'.length) + '.stu');
+          // which this download is not. An os-v tag (up to 0.1.0-alpha.22) named it SoundTap-Core-.
+          const stu = assets.find((a) => a.name === (tag[1] ? 'SoundTap-Core-' : 'SoundTap-') + tag[2] + '.stu');
           if (!stu) continue;
           const digest = /^sha256:([0-9a-f]{64})$/.exec(stu.digest || '');
           const found = {
-            version: r.tag_name.slice('os-v'.length), date: r.published_at, stu,
+            version: tag[2], date: r.published_at, stu,
             sum: assets.find((a) => a.name === stu.name + '.sha256'), digest: digest && digest[1],
           };
           if (!r.prerelease && !/-alpha\./.test(r.tag_name)) { release = found; break; }

@@ -254,6 +254,9 @@ RELEASE_CASES = [
     ([rel("os-v0.1.0-alpha.15"), rel("os-v0.1.5", assets=[])], None),
     # A stable release older than a page of alphas is still found, on the second page.
     ([rel(f"os-v0.1.0-alpha.{n}") for n in range(120, 0, -1)] + [rel("os-v0.1.5")], "os-v0.1.5"),
+    # Tags are v<version> after the 0.1.0-alpha.22 bridge, os-v<version> up to it.
+    ([rel("v0.1.0-alpha.23"), rel("os-v0.1.0-alpha.22")], "v0.1.0-alpha.23"),
+    ([rel("os-v0.1.0-alpha.24"), rel("v0.1.0"), rel("os-v0.1.0-alpha.22")], "v0.1.0"),
 ]
 
 

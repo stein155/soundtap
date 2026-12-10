@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The first-install feeds name a published, signed SoundTap Core release.
+"""The first-install feeds name a published, signed SoundTap release.
 
 A speaker still on Bose's software installs whatever `updates/soundtouch` on main names, and
 Bose's updater checks only the length and the CRC32 the index states (ADR 0048: the first
@@ -10,8 +10,8 @@ install is unchanged). Whoever changes the index chooses the software. This chec
 index to one release:
 
 - every DEVICE of the supported models offers the same image;
-- its URL is `https://github.com/<Repo>/releases/download/os-vX.Y.Z/SoundTap-Core-X.Y.Z.stu`,
-  with `Repo` from `internal/update`;
+- its URL is `https://github.com/<Repo>/releases/download/vX.Y.Z/SoundTap-X.Y.Z.stu`, or
+  `os-vX.Y.Z/SoundTap-Core-X.Y.Z.stu` up to 0.1.0-alpha.22, with `Repo` from `internal/update`;
 - LENGTH and CRC are those of the asset;
 - `<asset>.sig` states kind core, profile production, version X.Y.Z and the asset's SHA-256,
   and its signature verifies with a key compiled into soundtapd (`release.PublicKey` or
@@ -22,9 +22,10 @@ the feed may name, signed like any other.
 
 With --preview it checks the preview feed, `updates/soundtouch-preview` (ADR 0133), the same
 way: its devices are the preview models, and its image is that release's preview package,
-`SoundTap-Core-X.Y.Z-preview.stu`, the only one a Preview board installs from, with a .sig of
-its own. Neither feed may list a device of the other: the installer in the main package
-refuses a Preview board, and a supported model has no business in the preview feed.
+`SoundTap-X.Y.Z-preview.stu` (`SoundTap-Core-X.Y.Z-preview.stu` up to 0.1.0-alpha.22), the
+only one a Preview board installs from, with a .sig of its own. Neither feed may list a device
+of the other: the installer in the main package refuses a Preview board, and a supported model
+has no business in the preview feed.
 
     feed_check.py <index> [--preview] [--assets DIR]
 
@@ -132,12 +133,12 @@ def read_index(path: str | Path, repo: str, *, preview: bool = False) -> tuple[s
         msg = "the devices do not all offer the same image"
         raise FeedError(msg)
     host, urlpath, name, length, crc = offers.pop()
-    m = re.fullmatch(rf"{re.escape(repo)}/releases/download/os-v({VERSION})", urlpath or "")
+    m = re.fullmatch(rf"{re.escape(repo)}/releases/download/(os-)?v({VERSION})", urlpath or "")
     if host != HOST or not m:
         msg = f"the index points at {host}/{urlpath}, not a release of {repo} on {HOST}"
         raise FeedError(msg)
-    version = m.group(1)
-    want_name = f"SoundTap-Core-{version}{'-preview' if preview else ''}.stu"
+    version = m.group(2)
+    want_name = f"SoundTap-{'Core-' if m.group(1) else ''}{version}{'-preview' if preview else ''}.stu"
     if name != want_name:
         msg = f"the index names {name}, not {want_name}"
         raise FeedError(msg)
@@ -168,7 +169,7 @@ def verify_ed25519(keys: list[str], message: bytes, signature: bytes) -> bool:
 
 
 def check_signature(sig_text: str, version: str, data: bytes, keys: list[str]) -> None:
-    """Check that the .sig is the production Core statement for version over data, signed by a key."""
+    """Check that the .sig is the production statement (kind=core) for version over data, signed by a key."""
     if len(sig_text) > SIG_MAX:
         msg = "the .sig is too long to be a statement"
         raise FeedError(msg)
@@ -202,9 +203,8 @@ def fetch(url: str, limit: int) -> bytes:
     return body
 
 
-def check_published(repo: str, version: str) -> None:
-    """Check that GitHub has os-v<version> as a published release that is not withdrawn."""
-    tag = f"os-v{version}"
+def check_published(repo: str, tag: str) -> None:
+    """Check that GitHub has tag as a published release that is not withdrawn."""
     rel = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/tags/{tag}", 1 << 20))
     if rel.get("draft"):
         msg = f"{tag} is a draft"
@@ -221,7 +221,7 @@ def check(index: str | Path, assets: str | Path | None = None, root: Path = ROOT
     keys = release_keys(root)
     url, version, name, length, crc = read_index(index, repo, preview=preview)
     if assets is None:
-        check_published(repo, version)
+        check_published(repo, url.split("/")[-2])
         data = fetch(url, length)
         sig = fetch(url + ".sig", SIG_MAX).decode("utf-8", "replace")
     else:
@@ -259,7 +259,7 @@ def main(argv: list[str]) -> int:
         print(f"feed_check.py: {e}", file=sys.stderr)
         return 1
     what = "preview package" if args.preview else "feed"
-    print(f"{what} OK: SoundTap Core {version}, {url}, signed with a compiled release key")
+    print(f"{what} OK: SoundTap {version}, {url}, signed with a compiled release key")
     return 0
 
 

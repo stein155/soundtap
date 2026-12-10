@@ -265,7 +265,7 @@ function Get-ReleaseFeeds {
             if (-not $list) { break }
             foreach ($r in $list) {
                 if ($r.draft -or $r.body -match '(?m)^Withdrawn:') { continue }
-                $m = [regex]::Match([string]$r.tag_name, '^os-v(\d+)\.(\d+)\.(\d+)(-alpha\.(\d+))?$')
+                $m = [regex]::Match([string]$r.tag_name, '^(?:os-)?v(\d+)\.(\d+)\.(\d+)(-alpha\.(\d+))?$')
                 if (-not $m.Success) { continue }
                 $main = @($r.assets | Where-Object { $_.name -ceq 'soundtouch' })
                 $preview = @($r.assets | Where-Object { $_.name -ceq 'soundtouch-preview' })

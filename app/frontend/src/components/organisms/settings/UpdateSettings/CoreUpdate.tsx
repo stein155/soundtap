@@ -12,7 +12,7 @@ import type { ReleaseRef, VersionInfo } from '../../../../lib/types';
 import { VersionCard } from './VersionCard';
 import { useUpdateConfirm } from './UpdateConfirm';
 
-// The newest SoundTap Core when it is newer than the speaker's, else null; enabled only
+// The newest SoundTap when it is newer than the speaker's, else null; enabled only
 // where the speaker updates its own firmware. A switch to another speaker drops what the
 // previous one was still answering.
 interface CoreLatest {
@@ -43,7 +43,7 @@ export function useCoreLatest(speaker: string, enabled = true, check = 0): CoreL
   return enabled && result?.speaker === speaker ? result : null;
 }
 
-// A newer SoundTap Core than the speaker runs, in the card drawn for a new version. Update
+// A newer SoundTap than the speaker runs, in the card drawn for a new version. Update
 // asks once, as stock does, and then the speaker downloads it itself into its spare slot, without a press (a
 // signed release it fetches, ADR 0048), restarts into it on its own, and the update screen
 // (UpdateScreen) follows it away and back. The parent keys it by speaker, so a switch
@@ -58,7 +58,7 @@ export function CoreUpdate({
   readonly version: VersionInfo | null;
 }): ReactElement {
   const { t } = useI18n();
-  const number = latest.tag.replace(/^os-v/u, '');
+  const number = latest.tag.replace(/^(?:os-)?v/u, '');
   const update = useCoreUpdate(speaker, number);
   const confirm = useUpdateConfirm(() => {
     void update.install();

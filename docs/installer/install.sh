@@ -35,11 +35,11 @@ release_feeds() {
 		_found="${_found}
 $(printf '%s\n' "${_list}" | while read -r _rel; do
 			case ${_rel} in '"tag_name"'*) ;; *) continue ;; esac
-			_tag=$(printf '%s' "${_rel}" | sed -n 's/^"tag_name": *"os-v\([0-9]*\.[0-9]*\.[0-9]*\(-alpha\.[0-9]*\)\{0,1\}\)".*/\1/p')
+			_tag=$(printf '%s' "${_rel}" | sed -n 's/^"tag_name": *"\(os-\)\{0,1\}v\([0-9]*\.[0-9]*\.[0-9]*\(-alpha\.[0-9]*\)\{0,1\}\)".*/\2/p')
 			[ -n "${_tag}" ] || continue
 			printf '%s' "${_rel}" | grep -Eq '"draft": *true|("body": *"|\\n)Withdrawn:' && continue
-			_url=$(printf '%s' "${_rel}" | sed -n 's|.*"browser_download_url": *"\([^"]*/releases/download/os-v'"${_tag}"'/soundtouch\)".*|\1|p')
-			printf '%s' "${_rel}" | grep -q "/releases/download/os-v${_tag}/soundtouch-preview\"" || _url=
+			_url=$(printf '%s' "${_rel}" | sed -n 's|.*"browser_download_url": *"\([^"]*/releases/download/\(os-\)\{0,1\}v'"${_tag}"'/soundtouch\)".*|\1|p')
+			printf '%s' "${_rel}" | grep -Eq "/releases/download/(os-)?v${_tag}/soundtouch-preview\"" || _url=
 			case ${_tag} in *-alpha.*) _kind=A ;; *) _kind=S ;; esac
 			case ${_kind}${_url} in A) continue ;; *) ;; esac # an alpha without the feeds is no candidate
 			printf '%s %s %s\n' "${_kind}" "$(printf '%s' "${_tag}" | sed 's/-alpha\././' || true)" "${_url:--}"
