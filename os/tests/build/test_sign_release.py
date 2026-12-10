@@ -67,7 +67,7 @@ def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, str] |
             checks[fail[1]] = "fail"
         report = {
             "schema_version": 2, "target": model, "completed_at": "2026-10-24T12:00:00Z",
-            "artifact": {"name": "SoundTap-Core-1.0.0.stu", "sha256": asset_sha},
+            "artifact": {"name": "SoundTap-1.0.0.stu", "sha256": asset_sha},
             "device": spec["device"], "checks": checks, "evidence": evidence,
         }
         (d / f"hardware-{model}.json").write_text(json.dumps(report))
@@ -109,14 +109,14 @@ class SignReleaseTests(unittest.TestCase):
         tmp = Path(self.make_temp_dir())
         release = tmp / "release"
         release.mkdir()
-        version = tag.removeprefix("os-v")
-        asset = f"SoundTap-Core-{version}.stu"
-        preview_name = f"SoundTap-Core-{version}-preview.stu"
+        version = tag.removeprefix("v")
+        asset = f"SoundTap-{version}.stu"
+        preview_name = f"SoundTap-{version}-preview.stu"
         (release / asset).write_bytes(ASSET)
         (release / (asset + ".sha256")).write_text(f"{sha(ASSET)}  {asset}\n")
         if sig is not None:
             (release / (asset + ".sig")).write_text(sig)
-        if tag.startswith("os-v") and preview != "missing":
+        if tag.startswith("v") and preview != "missing":
             data = PREVIEW if preview != "other" else package(
                 **{"soundtap-installer": b"preview", "soundtap-rootfs": b"another rootfs" * 5})
             names = [preview_name, *(["Other-preview.stu"] if preview == "extra" else [])]
@@ -195,7 +195,7 @@ esac
 
     def test_all_four_models_pass(self) -> None:
         """With passing reports for all four models the release is signed, uploaded and left a draft."""
-        done, published = self.run_sign("os-v1.0.0", self.reports())
+        done, published = self.run_sign("v1.0.0", self.reports())
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.signed, "core production 1.0.0\n")
         self.assertTrue(self.uploaded)
@@ -204,38 +204,38 @@ esac
 
     def test_os_release_without_reports_is_refused(self) -> None:
         """An OS release without reports is refused."""
-        done, published = self.run_sign("os-v1.0.0", None)
+        done, published = self.run_sign("v1.0.0", None)
         self.assertNotEqual(done.returncode, 0)
         self.assertFalse(self.uploaded)
         self.assertFalse(published)
 
     def test_missing_wla_report_is_refused(self) -> None:
         """A missing WLA report is refused."""
-        done, _published = self.run_sign("os-v1.0.0", self.reports(skip="wla"))
+        done, _published = self.run_sign("v1.0.0", self.reports(skip="wla"))
         self.assertIn("no wla hardware report", done.stderr)
         self.assertFalse(self.uploaded)
 
     def test_missing_st300_report_is_refused(self) -> None:
         """A missing ST300 report is refused."""
-        done, _published = self.run_sign("os-v1.0.0", self.reports(skip="st300"))
+        done, _published = self.run_sign("v1.0.0", self.reports(skip="st300"))
         self.assertIn("no st300 hardware report", done.stderr)
         self.assertFalse(self.uploaded)
 
     def test_failed_st300_tv_input_is_refused(self) -> None:
         """A failed ST300 TV input check is refused."""
-        done, _published = self.run_sign("os-v1.0.0", self.reports(fail=("st300", "tv-input")))
+        done, _published = self.run_sign("v1.0.0", self.reports(fail=("st300", "tv-input")))
         self.assertIn("tv-input", done.stderr)
         self.assertFalse(self.uploaded)
 
     def test_failed_wla_rf_check_is_refused(self) -> None:
         """A failed WLA RF configuration check is refused."""
-        done, _published = self.run_sign("os-v1.0.0", self.reports(fail=("wla", "rf-config")))
+        done, _published = self.run_sign("v1.0.0", self.reports(fail=("wla", "rf-config")))
         self.assertIn("rf-config", done.stderr)
         self.assertFalse(self.uploaded)
 
     def test_report_for_other_bytes_is_refused(self) -> None:
         """A report made against other bytes is refused."""
-        done, _published = self.run_sign("os-v1.0.0", self.reports(asset_sha=sha(b"other")))
+        done, _published = self.run_sign("v1.0.0", self.reports(asset_sha=sha(b"other")))
         self.assertIn("other bytes", done.stderr)
         self.assertFalse(self.uploaded)
 
@@ -243,7 +243,7 @@ esac
         """Evidence changed after the report is refused."""
         d = self.reports()
         (d / "hardware-st20-dmesg.txt").write_text("edited afterwards\n")
-        done, _published = self.run_sign("os-v1.0.0", d)
+        done, _published = self.run_sign("v1.0.0", d)
         self.assertIn("hash mismatch", done.stderr)
         self.assertFalse(self.uploaded)
 
@@ -263,7 +263,7 @@ esac
 
     def test_publish_makes_the_signed_draft_public(self) -> None:
         """--publish makes the signed draft public and latest, signing and uploading nothing."""
-        done, published = self.run_sign("os-v1.0.0", None, publish=True, sig=statement())
+        done, published = self.run_sign("v1.0.0", None, publish=True, sig=statement())
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(published)
         self.assertIn("--latest\n", self.calls)
@@ -273,7 +273,7 @@ esac
 
     def test_publish_attaches_the_feeds_before_the_release_goes_public(self) -> None:
         """An OS release carries its two feeds, named for its own tag and checked, as assets."""
-        done, published = self.run_sign("os-v1.0.0", None, publish=True, sig=statement())
+        done, published = self.run_sign("v1.0.0", None, publish=True, sig=statement())
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(published)
         self.assertLess(self.calls.index("release upload"), self.calls.index("--draft=false"))
@@ -282,11 +282,11 @@ esac
         for name in ("soundtouch", "soundtouch-preview"):
             feed = self.feeds[name]
             self.assertIn('HTTPHOST="https://github.com"', feed)
-            self.assertIn('URLPATH="stein155/soundtap/releases/download/os-v1.0.0"', feed)
+            self.assertIn('URLPATH="stein155/soundtap/releases/download/v1.0.0"', feed)
 
     def test_an_alpha_is_signed_without_reports_and_says_so(self) -> None:
         """ADR 0035: an alpha (X.Y.Z-alpha.N) is signed as a production release without the four hardware reports, and says so."""
-        done, published = self.run_sign("os-v1.0.0-alpha.1", None)
+        done, published = self.run_sign("v1.0.0-alpha.1", None)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.signed, "core production 1.0.0-alpha.1\n")
         self.assertIn("WITHOUT the four hardware reports", done.stderr)
@@ -295,20 +295,20 @@ esac
 
     def test_reports_given_for_an_alpha_are_still_checked(self) -> None:
         """Reports given for an alpha are still checked."""
-        done, _ = self.run_sign("os-v1.0.0-alpha.1", self.reports(fail=("st20", "wifi")))
+        done, _ = self.run_sign("v1.0.0-alpha.1", self.reports(fail=("st20", "wifi")))
         self.assertNotEqual(done.returncode, 0)
         self.assertFalse(self.uploaded)
 
     def test_only_an_alpha_suffix_skips_the_reports(self) -> None:
         """Other suffixes still need the reports (and the real sign.sh refuses their version)."""
-        for tag in ("os-v1.0.0-alpha", "os-v1.0.0-beta.1", "os-v1.0.0-rc.1"):
+        for tag in ("v1.0.0-alpha", "v1.0.0-beta.1", "v1.0.0-rc.1"):
             done, _ = self.run_sign(tag, None)
             self.assertIn("needs the hardware reports", done.stderr, tag)
             self.assertFalse(self.uploaded, tag)
 
     def test_publish_of_an_alpha_is_a_prerelease_never_latest(self) -> None:
         """A published alpha is a prerelease, never latest."""
-        for tag, kind in (("os-v1.0.0-alpha.2", "core"),):
+        for tag, kind in (("v1.0.0-alpha.2", "core"),):
             done, published = self.run_sign(tag, None, publish=True,
                                             sig=statement(kind=kind, version="1.0.0-alpha.2"))
             self.assertEqual(done.returncode, 0, done.stderr)
@@ -317,13 +317,13 @@ esac
 
     def test_publish_of_a_release_is_not_a_prerelease(self) -> None:
         """A published release is not a prerelease."""
-        done, _published = self.run_sign("os-v1.0.0", None, publish=True, sig=statement())
+        done, _published = self.run_sign("v1.0.0", None, publish=True, sig=statement())
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("--draft=false --prerelease=false --latest\n", self.calls)
 
     def test_publish_of_an_alpha_needs_the_alphas_statement(self) -> None:
         """Publishing an alpha needs the alpha's own statement."""
-        done, published = self.run_sign("os-v1.0.0-alpha.2", None, publish=True,
+        done, published = self.run_sign("v1.0.0-alpha.2", None, publish=True,
                                         sig=statement(version="1.0.0"))
         self.assertNotEqual(done.returncode, 0)
         self.assertFalse(published)
@@ -338,35 +338,35 @@ esac
             "alpha": statement(profile="alpha"),
             "other bytes": statement(data=b"other"),
         }.items():
-            done, published = self.run_sign("os-v1.0.0", None, publish=True, sig=sig)
+            done, published = self.run_sign("v1.0.0", None, publish=True, sig=sig)
             self.assertNotEqual(done.returncode, 0, name)
             self.assertFalse(published, name)
 
     def test_publish_needs_a_draft(self) -> None:
         """Publishing needs a draft."""
-        done, published = self.run_sign("os-v1.0.0", None, publish=True, sig=statement(),
+        done, published = self.run_sign("v1.0.0", None, publish=True, sig=statement(),
                                         draft=False)
         self.assertIn("not a draft", done.stderr)
         self.assertFalse(published)
 
     def test_the_preview_package_is_signed_with_the_release(self) -> None:
         """ADR 0133: the preview package is signed with the release, as the same kind, profile and version over its own bytes."""
-        for tag, reports in (("os-v1.0.0", self.reports()), ("os-v1.0.0-alpha.1", None)):
+        for tag, reports in (("v1.0.0", self.reports()), ("v1.0.0-alpha.1", None)):
             with self.subTest(tag=tag):
                 done, published = self.run_sign(tag, reports)
                 self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertEqual(self.signed, f"core production {tag[4:]}\n")
-                self.assertEqual(self.signed_files, [f"SoundTap-Core-{tag[4:]}.stu", f"SoundTap-Core-{tag[4:]}-preview.stu"])
+                self.assertEqual(self.signed, f"core production {tag[1:]}\n")
+                self.assertEqual(self.signed_files, [f"SoundTap-{tag[1:]}.stu", f"SoundTap-{tag[1:]}-preview.stu"])
                 upload = next(line for line in self.calls.splitlines() if line.startswith("release upload"))
-                self.assertIn(f"SoundTap-Core-{tag[4:]}.stu.sig", upload)
-                self.assertIn(f"SoundTap-Core-{tag[4:]}-preview.stu.sig", upload)
+                self.assertIn(f"SoundTap-{tag[1:]}.stu.sig", upload)
+                self.assertIn(f"SoundTap-{tag[1:]}-preview.stu.sig", upload)
                 self.assertFalse(published)
 
     def test_an_os_release_without_its_preview_package_is_not_signed(self) -> None:
         """An OS release without exactly one preview package is not signed."""
         for preview in ("missing", "extra"):
             with self.subTest(preview=preview):
-                done, _ = self.run_sign("os-v1.0.0", self.reports(), preview=preview)
+                done, _ = self.run_sign("v1.0.0", self.reports(), preview=preview)
                 self.assertNotEqual(done.returncode, 0)
                 self.assertIn("preview package", done.stderr)
                 self.assertEqual(self.signed, "")
@@ -374,7 +374,7 @@ esac
 
     def test_a_preview_package_with_other_payloads_is_not_signed(self) -> None:
         """A preview package that differs beyond its installer is not signed."""
-        done, _ = self.run_sign("os-v1.0.0", self.reports(), preview="other")
+        done, _ = self.run_sign("v1.0.0", self.reports(), preview="other")
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("only its installer swapped", done.stderr)
         self.assertEqual(self.signed, "")
@@ -389,10 +389,10 @@ esac
             "alpha": statement(profile="alpha", data=PREVIEW),
         }.items():
             with self.subTest(name=name):
-                done, published = self.run_sign("os-v1.0.0", None, publish=True, sig=statement(),
+                done, published = self.run_sign("v1.0.0", None, publish=True, sig=statement(),
                                                 preview_sig=preview_sig or "")
                 self.assertNotEqual(done.returncode, 0, name)
-                self.assertIn("SoundTap-Core-1.0.0-preview.stu.sig", done.stderr)
+                self.assertIn("SoundTap-1.0.0-preview.stu.sig", done.stderr)
                 self.assertFalse(published, name)
 
 

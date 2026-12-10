@@ -11,11 +11,11 @@ name: Sign
 #   SOUNDTAP_RELEASE_KEY_PASSPHRASE  its passphrase
 # tools/release/sign-release.sh does the work, as on a maintainer's machine: it checks the
 # draft's digest, signs with sign.sh and uploads <asset>.sig, and the release stays a draft.
-# A Core draft also holds the preview package (ADR 0133), SoundTap-Core-X.Y.Z-preview.stu: it
+# A draft also holds the preview package (ADR 0133), SoundTap-X.Y.Z-preview.stu: it
 # gets its own .sig, the same statement fields over its own digest, only when its bytes after
 # module 0 are the main package's.
-# A Core release X.Y.Z is signed only against the four hardware reports committed in
-# releases/os-vX.Y.Z/; an alpha needs none. Install the signed draft on your own speakers,
+# A release X.Y.Z is signed only against the four hardware reports committed in
+# releases/vX.Y.Z/; an alpha needs none. Install the signed draft on your own speakers,
 # then dispatch again with publish=true: ed25519 signs the same statement to the same bytes,
 # so the .sig is the one the speakers took, and sign-release.sh --publish makes it public.
 # release.yml calls this for an alpha right after its draft (never with publish).
@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Draft to sign: os-vX.Y.Z, an alpha with -alpha.N"
+        description: "Draft to sign: vX.Y.Z, an alpha with -alpha.N"
         required: true
         type: string
       publish:
@@ -62,20 +62,20 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           test "$GITHUB_REF" = refs/heads/main || { echo "sign only from main, not $GITHUB_REF" >&2; exit 1; }
-          [[ "$TAG" =~ ^os-v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?$ ]] ||
-            { echo "tag must be os-vX.Y.Z, an alpha with -alpha.N" >&2; exit 2; }
+          [[ "$TAG" =~ ^v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?$ ]] ||
+            { echo "tag must be vX.Y.Z, an alpha with -alpha.N" >&2; exit 2; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A Core release is signed only against reports committed on main; an alpha's are
+      # A release is signed only against reports committed on main; an alpha's are
       # checked when there are any.
       - name: Hardware reports from the repository
         env:
           TAG: ${{ inputs.tag }}
         run: |
           case $TAG in
-          os-v*-alpha.*) ;;
-          os-v*)
+          v*-alpha.*) ;;
+          v*)
             test -d "releases/$TAG" || {
               echo "no releases/$TAG on main: commit the four hardware reports first (RELEASING.md)" >&2
               exit 1

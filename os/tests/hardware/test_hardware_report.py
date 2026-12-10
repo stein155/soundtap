@@ -4,7 +4,7 @@
 """tools/release/hardware_report.py writes reports release_approval.py accepts, and nothing else.
 
 Each test fills a results file from the tool's own template, saves a fake support archive as
-GET /api/debug?download=1 returns it and builds the report into a releases/os-vX.Y.Z
+GET /api/debug?download=1 returns it and builds the report into a releases/vX.Y.Z
 directory; the full approval then runs over the four reports. The candidate is a few bytes:
 the approval checks its name and digest, not its modules.
 """
@@ -90,9 +90,9 @@ class Bench:
     def __init__(self, root: Path) -> None:
         """Write the candidate and the release directory under root."""
         self.root = root
-        self.stu = root / "SoundTap-Core-0.1.0.stu"
+        self.stu = root / "SoundTap-0.1.0.stu"
         self.stu.write_bytes(b"the candidate package")
-        self.out = root / "releases" / f"os-v{VERSION}"
+        self.out = root / "releases" / f"v{VERSION}"
 
     def results(self, model: str, **verdicts: str) -> Path:
         """Return a results file from the tool's template, every check passed except those given."""
@@ -208,12 +208,12 @@ class HardwareReportTests(unittest.TestCase):
             hr.build(args)
 
     def test_an_archive_from_another_model_or_core_is_refused(self) -> None:
-        """The archive must come from this model, running the release's Core version."""
+        """The archive must come from this model, running the release's version."""
         args = self.bench.args("st20", bundle=self.bench.bundle("st20", bundle_files("st10")))
         with self.assertRaisesRegex(hr.ReportError, "variant rhino, not the st20's spotty"):
             hr.build(args)
         args = self.bench.args("st20", bundle=self.bench.bundle("st20", bundle_files("st20", "0.0.9")))
-        with self.assertRaisesRegex(hr.ReportError, "Core 0.0.9, not the candidate 0.1.0"):
+        with self.assertRaisesRegex(hr.ReportError, "SoundTap 0.0.9, not the candidate 0.1.0"):
             hr.build(args)
 
     def test_an_archive_without_the_evidence_is_refused(self) -> None:

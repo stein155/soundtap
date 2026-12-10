@@ -119,8 +119,8 @@ jobs:
         run: |
           make legal-info
           v=$(tr -d ' \n' < os/VERSION)
-          tar -C output/os -cf "dist/SoundTap-Core-$v-sources.tar" legal-info
-          cp output/os/sbom.cdx.json "dist/SoundTap-Core-$v.cdx.json"
+          tar -C output/os -cf "dist/SoundTap-$v-sources.tar" legal-info
+          cp output/os/sbom.cdx.json "dist/SoundTap-$v.cdx.json"
 
       # Signed statement of which workflow run built the package from which commit
       # (https://slsa.dev). GitHub offers it to public repositories on every plan.
@@ -128,7 +128,7 @@ jobs:
         if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/SoundTap-Core-*.stu
+          subject-path: dist/SoundTap-*.stu
 
       # An artifact of this run (ADR 0011): the install gate below, release.yml and the
       # hardware test fetch it with `gh run download <run> -n candidate`. A failed upload
@@ -139,14 +139,14 @@ jobs:
           retention-days: 30
           if-no-files-found: error
           path: |
-            dist/SoundTap-Core-*.stu
-            dist/SoundTap-Core-*.stu.sha256
+            dist/SoundTap-*.stu
+            dist/SoundTap-*.stu.sha256
             dist/commit
             dist/profile
             dist/SHA256SUMS
             dist/kernel.config
-            dist/SoundTap-Core-*-sources.tar
-            dist/SoundTap-Core-*.cdx.json
+            dist/SoundTap-*-sources.tar
+            dist/SoundTap-*.cdx.json
 
       # The production package set's legal-info on every other Build too, so a package
       # missing from NOTICE.md (production adds nftables, libmnl and libnftnl), a licence

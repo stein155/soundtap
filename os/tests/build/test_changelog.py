@@ -38,7 +38,7 @@ TEXT = """# Changelog
 
 - The alarm rings again.
 
-## [os-v0.1.0] - 2026-12-01
+## [v0.1.0] - 2026-12-01
 
 ### Added
 
@@ -46,11 +46,11 @@ TEXT = """# Changelog
 
 ## [app-v0.1.0] - 2026-12-01
 
-## [os-v0.1.0-alpha.1] - 2026-11-23
+## [v0.1.0-alpha.1] - 2026-11-23
 
 - The first alpha.
 
-## [os-v0.0.9]
+## [v0.0.9]
 
 - Undated.
 """
@@ -61,19 +61,19 @@ class SectionTest(unittest.TestCase):
 
     def test_a_tag_with_a_dated_section_of_entries_passes(self) -> None:
         """A tag with a dated section of entries passes, an alpha's included."""
-        self.assertEqual(changelog.section(TEXT, "os-v0.1.0"), "### Added\n\n- The first release.\n")
+        self.assertEqual(changelog.section(TEXT, "v0.1.0"), "### Added\n\n- The first release.\n")
         # An alpha (ADR 0035) has its own section like any tag.
-        self.assertEqual(changelog.section(TEXT, "os-v0.1.0-alpha.1"), "- The first alpha.\n")
+        self.assertEqual(changelog.section(TEXT, "v0.1.0-alpha.1"), "- The first alpha.\n")
 
     def test_missing_empty_undated_and_unknown_tags_are_refused(self) -> None:
         """A missing, empty or undated section, or a tag that is not a release's, is refused."""
-        for tag, error in (("os-v0.2.0", "no '## [os-v0.2.0]"),
-                           ("os-v0.1.0-alpha.2", "no '## [os-v0.1.0-alpha.2]"),
-                           ("os-v0.1.0-beta.1", "not a release tag"),
-                           ("os-v0.1.0-alpha.0", "not a release tag"),
+        for tag, error in (("v0.2.0", "no '## [v0.2.0]"),
+                           ("v0.1.0-alpha.2", "no '## [v0.1.0-alpha.2]"),
+                           ("v0.1.0-beta.1", "not a release tag"),
+                           ("v0.1.0-alpha.0", "not a release tag"),
                            ("app-v0.1.0", "not a release tag"),
-                           ("os-v0.0.9", "release date"),
-                           ("v0.1.0", "not a release tag"),
+                           ("v0.0.9", "release date"),
+                           ("os-v0.1.0", "not a release tag"),
                            ("Unreleased", "not a release tag")):
             with self.subTest(tag=tag), self.assertRaisesRegex(ValueError, re.escape(error)):
                 changelog.section(TEXT, tag)
@@ -81,7 +81,7 @@ class SectionTest(unittest.TestCase):
     def test_a_tag_listed_twice_is_refused(self) -> None:
         """A tag with two sections is refused."""
         with self.assertRaisesRegex(ValueError, "2 sections"):
-            changelog.section(TEXT + "\n## [os-v0.1.0] - 2026-12-02\n\n- Again.\n", "os-v0.1.0")
+            changelog.section(TEXT + "\n## [v0.1.0] - 2026-12-02\n\n- Again.\n", "v0.1.0")
 
     def test_the_section_is_read_from_the_named_commit(self) -> None:
         """With --commit the section is read from that commit, not the working tree."""
@@ -103,12 +103,12 @@ class SectionTest(unittest.TestCase):
                 return subprocess.run([sys.executable, "-I", str(SCRIPT), "check", *args,
                                        "--root", tmp], check=False, env=ENV, capture_output=True, text=True)
 
-            ok = run("os-v0.1.0", "--commit", first)
+            ok = run("v0.1.0", "--commit", first)
             self.assertEqual(ok.returncode, 0, ok.stderr)
-            self.assertNotEqual(run("os-v0.1.0").returncode, 0)
-            missing = run("os-v0.2.0", "--commit", first)
+            self.assertNotEqual(run("v0.1.0").returncode, 0)
+            missing = run("v0.2.0", "--commit", first)
             self.assertEqual(missing.returncode, 1)
-            self.assertIn("no '## [os-v0.2.0]", missing.stderr)
+            self.assertIn("no '## [v0.2.0]", missing.stderr)
 
 
 class RepositoryChangelogTest(unittest.TestCase):
@@ -121,14 +121,14 @@ class RepositoryChangelogTest(unittest.TestCase):
         self.assertTrue(headings, "CHANGELOG.md has no '## [...]' sections")
         self.assertEqual(headings[0].group("tag"), "Unreleased")
         for m in headings[1:]:
-            if not m.group("tag").startswith("os-v"):
+            if not changelog.TAG.match(m.group("tag")):
                 continue
             with self.subTest(tag=m.group("tag")):
                 changelog.section(text, m.group("tag"))
 
     def test_dry_run_and_both_release_lanes_check_the_section(self) -> None:
         """The dry run and both release lanes check the section; the order matters less than that each asks."""
-        self.assertIn('changelog.py" check "os-v$version" --commit "$commit"',
+        self.assertIn('changelog.py" check "v$version" --commit "$commit"',
                       (ROOT / "tools/release/dry-run.sh").read_text())
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertEqual(workflow.count('python3 tools/release/changelog.py check "$tag"'), 1)

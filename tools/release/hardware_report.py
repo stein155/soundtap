@@ -6,7 +6,7 @@ r"""Write a release's hardware report for one model, as release_approval.py chec
 
 The tester fills one results file per model, every check of that model with its verdict, the
 date it passed and a note, against the exact candidate package. This writes
-releases/os-vX.Y.Z/hardware-<model>.json and its evidence files from that file, the
+releases/vX.Y.Z/hardware-<model>.json and its evidence files from that file, the
 candidate, the speaker's support archive (GET /api/debug?download=1, one press on the
 speaker) and its serial log, redacted before anything is hashed, and checks the result
 with release_approval.py's own checks before anything lands in the directory
@@ -17,11 +17,11 @@ log is the candidate's own previous-boot kernel console as ramoops kept it
 (--serial-log-from-bundle: last-boot/console-ramoops-* of an archive taken after a warm reboot
 of the candidate). Someone with a console passes its capture with --serial-log instead.
 
-    hardware_report.py template --model st10 --stu SoundTap-Core-X.Y.Z.stu -o results-st10.json
-    hardware_report.py build --model st10 --stu SoundTap-Core-X.Y.Z.stu --results results-st10.json \
+    hardware_report.py template --model st10 --stu SoundTap-X.Y.Z.stu -o results-st10.json
+    hardware_report.py build --model st10 --stu SoundTap-X.Y.Z.stu --results results-st10.json \
         --bundle soundtap-support-st10.zip --serial-log-from-bundle \
-        --out releases/os-vX.Y.Z [--redact Kitchen]
-    hardware_report.py check --stu SoundTap-Core-X.Y.Z.stu --reports releases/os-vX.Y.Z
+        --out releases/vX.Y.Z [--redact Kitchen]
+    hardware_report.py check --stu SoundTap-X.Y.Z.stu --reports releases/vX.Y.Z
 
 A report records what was tested; it never authorises a hardware action.
 """
@@ -89,7 +89,7 @@ CHECK_HINTS = {
 
 VERDICTS = ("pass", "fail", "")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-RELEASE_DIR = re.compile(r"os-v(\d+\.\d+\.\d+)")
+RELEASE_DIR = re.compile(r"v(\d+\.\d+\.\d+)")
 
 # What release_approval.py calls each evidence, and the file this writes it to.
 EVIDENCE_FILES = {
@@ -309,7 +309,7 @@ def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], v
         raise ReportError(msg)
     core = debug_field(debug, "core").split()
     if version is not None and (not core or core[0] != version):
-        msg = f"the support archive's speaker runs Core {core[0] if core else 'unknown'}, not the candidate {version}"
+        msg = f"the support archive's speaker runs SoundTap {core[0] if core else 'unknown'}, not the candidate {version}"
         raise ReportError(msg)
     mounts = require(files, "system/mounts", "mounts")
     texts = {
@@ -487,7 +487,7 @@ def main() -> None:
                         help="the serial log is the bundle's previous-boot kernel console (ramoops); take the bundle after a warm reboot")
     serial.add_argument("--serial-log", type=Path, help="a console capture, for whoever has a console")
     bld.add_argument("--serial-log-source", help="with --serial-log: where the capture comes from, written into its file")
-    bld.add_argument("--out", required=True, type=Path, help="releases/os-vX.Y.Z")
+    bld.add_argument("--out", required=True, type=Path, help="releases/vX.Y.Z")
     bld.add_argument("--redact", action="append", default=[], help="a literal to replace, such as the speaker's name; repeatable")
     bld.add_argument("--completed-at", help="YYYY-MM-DDTHH:MM:SSZ, default now")
     bld.add_argument("--replace", action="store_true", help="overwrite this model's files in --out")

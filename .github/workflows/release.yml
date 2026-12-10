@@ -3,7 +3,7 @@
 
 name: Release
 
-# The production STU built from this commit is published as os-vX.Y.Z.
+# The production STU built from this commit is published as vX.Y.Z.
 # The version is never typed in: it is the VERSION file of the commit, raised in a PR.
 # X.Y.Z-alpha.N is an alpha: its draft is a GitHub prerelease, and everything else here
 # (CI, the candidate, production, checksums, sources, SBOM) is required as for a release.
@@ -101,7 +101,7 @@ jobs:
           version=$(tr -d ' \n' < os/VERSION)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[1-9][0-9]*)?$ ]] ||
             { echo "os/VERSION must be X.Y.Z or X.Y.Z-alpha.N" >&2; exit 2; }
-          tag=os-v$version stu=SoundTap-Core-$version.stu preview=SoundTap-Core-$version-preview.stu
+          tag=v$version stu=SoundTap-$version.stu preview=SoundTap-$version-preview.stu
           pre=()
           if [[ "$version" == *-alpha.* ]]; then pre=(--prerelease); fi
           ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null ||
@@ -132,19 +132,20 @@ jobs:
           python3 os/support/stu_check.py same-payloads "dist/$stu" "dist/$preview"
           # The tag the notes compare with, alphas sorted before their release: for an alpha
           # the newest tag, for a release the previous release, whose owners saw no alpha.
-          previous=$(git -c versionsort.suffix=-alpha. tag -l 'os-v*' --sort=-v:refname |
+          # Tags up to 0.1.0-alpha.22 are os-v<version>; they sort after every v tag.
+          previous=$(git -c versionsort.suffix=-alpha. tag -l 'v*' 'os-v*' --sort=-v:refname |
             { if ((${#pre[@]})); then cat; else grep -v -e -alpha. || true; fi; } | head -1)
           python3 tools/release/notes.py "$version" "$stu" \
             "$(cut -d ' ' -f 1 "dist/$stu.sha256")" $previous \
             --preview "$preview" "$(cut -d ' ' -f 1 "dist/$preview.sha256")" > dist/notes.md
           # The GPL's sources and the SBOM travel with every release that ships the binaries.
-          for f in "SoundTap-Core-$version-sources.tar" "SoundTap-Core-$version.cdx.json"; do
+          for f in "SoundTap-$version-sources.tar" "SoundTap-$version.cdx.json"; do
             test -s "dist/$f" || { echo "candidate lacks $f: Build with profile=production makes it" >&2; exit 1; }
           done
           gh release create "$tag" --target "$GITHUB_SHA" --title "SoundTap $version" \
             --notes-file dist/notes.md --draft "${pre[@]}" \
             "dist/$stu" "dist/$stu.sha256" "dist/$preview" "dist/$preview.sha256" \
-            "dist/SoundTap-Core-$version-sources.tar" "dist/SoundTap-Core-$version.cdx.json"
+            "dist/SoundTap-$version-sources.tar" "dist/SoundTap-$version.cdx.json"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   # An alpha needs no hardware reports (ADR 0035), so its draft is signed right away, in the

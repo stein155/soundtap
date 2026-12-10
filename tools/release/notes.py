@@ -4,8 +4,8 @@
 
 """Write the release notes for one SoundTap release (ADR 0035).
 
-    notes.py 0.1.0 SoundTap-Core-0.1.0.stu  <sha256> [previous-tag]
-                 [--preview SoundTap-Core-0.1.0-preview.stu <sha256>]
+    notes.py 0.1.0 SoundTap-0.1.0.stu  <sha256> [previous-tag]
+                 [--preview SoundTap-0.1.0-preview.stu <sha256>]
 
 The notes say what the release is, how to install it, its checksum, and what changed since
 the previous release, grouped from the commit subjects.

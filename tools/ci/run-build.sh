@@ -9,8 +9,8 @@
 #   tools/ci/run-build.sh [--reuse] [step ...]      steps in order; default: os stu
 #
 #   os     make os: kernel, root filesystem and bootloaders in output/os/images
-#   stu    make stu, then the candidate in dist/: SoundTap-Core-<os/VERSION>.stu, the preview
-#          package SoundTap-Core-<os/VERSION>-preview.stu (ADR 0133), each with its .sha256,
+#   stu    make stu, then the candidate in dist/: SoundTap-<os/VERSION>.stu, the preview
+#          package SoundTap-<os/VERSION>-preview.stu (ADR 0133), each with its .sha256,
 #          the commit and profile it was built from, SHA256SUMS and kernel.config
 #   run    install-gate layer 2: the shipped soundtapd from the candidate's own rootfs
 #   gate   install-gate layer 1: the candidate into simulated NAND, in the cells the model
@@ -43,8 +43,8 @@ if command -v flock >/dev/null 2>&1; then
 fi
 
 version=$(tr -d ' \n' <os/VERSION)
-stu=dist/SoundTap-Core-${version}.stu
-preview=dist/SoundTap-Core-${version}-preview.stu
+stu=dist/SoundTap-${version}.stu
+preview=dist/SoundTap-${version}-preview.stu
 for step in ${steps}; do
 	echo "== run-build: ${step}"
 	case ${step} in

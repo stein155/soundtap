@@ -18,10 +18,10 @@ class ReleaseNotes(unittest.TestCase):
 
     def test_first_os_release(self) -> None:
         """The first Core release says so and names its package and checksum."""
-        text = notes.render(notes.Release("0.1.0", "SoundTap-Core-0.1.0.stu", "ab" * 32), "", [])
+        text = notes.render(notes.Release("0.1.0", "SoundTap-0.1.0.stu", "ab" * 32), "", [])
         self.assertIn("## SoundTap 0.1.0", text)
         self.assertIn("The first SoundTap release", text)
-        self.assertIn("SoundTap-Core-0.1.0.stu", text)
+        self.assertIn("SoundTap-0.1.0.stu", text)
         self.assertIn("ab" * 32, text)
 
     def test_an_alpha_says_it_is_one(self) -> None:
@@ -33,27 +33,27 @@ class ReleaseNotes(unittest.TestCase):
     def test_groups(self) -> None:
         """Commit subjects are grouped, other changes first, against the previous tag."""
         subjects = ["Fix the preset start", "ci: cache ccache", "docs: README", "Add a sleep timer"]
-        text = notes.render(notes.Release("0.2.0", "a.stu", "00"), "os-v0.1.0", subjects)
+        text = notes.render(notes.Release("0.2.0", "a.stu", "00"), "v0.1.0", subjects)
         for head in ("**Changes**", "**Fixes**", "**Build and CI**", "**Documentation**"):
             self.assertIn(head, text)
         self.assertLess(text.index("**Changes**"), text.index("**Fixes**"))
-        self.assertIn("Compared with os-v0.1.0.", text)
+        self.assertIn("Compared with v0.1.0.", text)
 
     def test_install_steps_name_the_signature(self) -> None:
         """A production speaker refuses an upload without its .sig."""
-        asset = "SoundTap-Core-0.1.0.stu"
+        asset = "SoundTap-0.1.0.stu"
         text = notes.render(notes.Release("0.1.0", asset, "00"), "", [])
         self.assertIn(f"**{asset}.sig**", text)
         self.assertIn("both files together", text)
 
     def test_the_preview_package_has_its_section_and_checksum(self) -> None:
         """ADR 0133: the preview package is an asset of its own, with its own signature."""
-        preview = ("SoundTap-Core-0.1.0-preview.stu", "cd" * 32)
-        text = notes.render(notes.Release("0.1.0", "SoundTap-Core-0.1.0.stu", "ab" * 32, preview=preview),
+        preview = ("SoundTap-0.1.0-preview.stu", "cd" * 32)
+        text = notes.render(notes.Release("0.1.0", "SoundTap-0.1.0.stu", "ab" * 32, preview=preview),
                             "", [])
         self.assertIn("### Preview package", text)
-        self.assertIn("**SoundTap-Core-0.1.0-preview.stu.sig**", text)
-        self.assertIn(f"`{'cd' * 32}  SoundTap-Core-0.1.0-preview.stu`", text)
+        self.assertIn("**SoundTap-0.1.0-preview.stu.sig**", text)
+        self.assertIn(f"`{'cd' * 32}  SoundTap-0.1.0-preview.stu`", text)
         self.assertNotIn("Preview package", notes.render(notes.Release("0.1.0", "a", "00"), "", []))
 
 

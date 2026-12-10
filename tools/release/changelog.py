@@ -4,13 +4,13 @@
 
 """Refuse a release whose tag has no section in CHANGELOG.md (RELEASING.md, Changelog).
 
-    changelog.py check os-v0.1.0 [--commit <sha>] [--root <checkout>]
+    changelog.py check v0.1.0 [--commit <sha>] [--root <checkout>]
 
 Every tag, on either lane, gets its own section, headed by the tag and the release date:
 
-    ## [os-v0.1.0] - 2026-12-01
+    ## [v0.1.0] - 2026-12-01
 
-with at least one `- ` entry under it. An alpha's tag (`os-v0.1.0-alpha.1`) gets its own too. With --commit the file is read from that commit, as
+with at least one `- ` entry under it. An alpha's tag (`v0.1.0-alpha.1`) gets its own too. With --commit the file is read from that commit, as
 dry-run.sh does; without it, from the working tree.
 """
 import argparse
@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-TAG = re.compile(r"^os-v\d+\.\d+\.\d+(-alpha\.[1-9]\d*)?$")
+TAG = re.compile(r"^v\d+\.\d+\.\d+(-alpha\.[1-9]\d*)?$")
 HEADING = re.compile(r"^## \[(?P<tag>[^\]]+)\](?: - (?P<date>\S+))?\s*$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -27,7 +27,7 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def section(text: str, tag: str) -> str:
     """Return the body of tag's section; raise ValueError when it is missing, undated or empty."""
     if not TAG.match(tag):
-        msg = f"{tag!r} is not a release tag (os-vX.Y.Z, with -alpha.N for an alpha)"
+        msg = f"{tag!r} is not a release tag (vX.Y.Z, with -alpha.N for an alpha)"
         raise ValueError(msg)
     lines = text.splitlines()
     starts = [(n, HEADING.match(line)) for n, line in enumerate(lines)]

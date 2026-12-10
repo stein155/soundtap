@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 # dry-run.sh <package.stu> <commit> [sbom.cdx.json [package.stu.sig]]: every pre-publish
-# check of a Core release on one machine, stopping before anything is published. The preview
+# check of a release on one machine, stopping before anything is published. The preview
 # package (ADR 0133) is read from beside the package, <package>-preview.stu, and its .sig
 # from beside the .sig; a missing one is reported like a missing .sig.
 # Never reads the private key (signing stays tools/release/sign.sh, run by the reviewer) and
@@ -30,18 +30,18 @@ git -C "${root}" rev-parse --verify -q "${commit}^{commit}" >/dev/null ||
 version=$(git -C "${root}" show "${commit}:os/VERSION" | tr -d ' \n')
 printf '%s\n' "${version}" | grep -Eqx '[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alpha\.[1-9][0-9]{0,8})?' ||
 	{ echo "dry-run.sh: bad version '${version}'" >&2; exit 1; }
-[ -z "$(git -C "${root}" tag -l "os-v${version}" || true)" ] ||
-	{ echo "dry-run.sh: tag os-v${version} exists: raise os/VERSION first" >&2; exit 1; }
-echo "SoundTap ${version}, tag os-v${version} is free"
+[ -z "$(git -C "${root}" tag -l "v${version}" || true)" ] ||
+	{ echo "dry-run.sh: tag v${version} exists: raise os/VERSION first" >&2; exit 1; }
+echo "SoundTap ${version}, tag v${version} is free"
 case ${version} in
 *-alpha.*) echo "an alpha (ADR 0035): a GitHub prerelease, signed without the four hardware reports" ;;
 *) ;;
 esac
-echo "package name for the release: SoundTap-Core-${version}.stu"
+echo "package name for the release: SoundTap-${version}.stu"
 
 step "CHANGELOG section (RELEASING.md, Changelog)"
 # shellcheck disable=SC2250 # os/tests/build/test_changelog.py matches this text as written
-python3 -I "$here/changelog.py" check "os-v$version" --commit "$commit"
+python3 -I "$here/changelog.py" check "v$version" --commit "$commit"
 
 step "README screenshots (RELEASING.md, Steps)"
 # Made by make screenshots from this commit's web UI, or the release would show an older one.
@@ -54,7 +54,7 @@ step "preview package (ADR 0133)"
 if [ -f "${preview}" ]; then
 	python3 "${root}/os/support/stu_check.py" accept "${preview}"
 	python3 "${root}/os/support/stu_check.py" same-payloads "${stu}" "${preview}"
-	echo "package name for the release: SoundTap-Core-${version}-preview.stu"
+	echo "package name for the release: SoundTap-${version}-preview.stu"
 else
 	echo "INCOMPLETE: no ${preview}; make stu builds it beside the package"
 	incomplete=1
@@ -66,7 +66,7 @@ step "SBOM against known CVEs"
 if [ -n "${sbom}" ]; then
 	python3 -I "${here}/os_cves.py" "${sbom}"
 else
-	echo "SKIPPED: no SBOM given (make legal-info writes SoundTap-Core-${version}.cdx.json)"
+	echo "SKIPPED: no SBOM given (make legal-info writes SoundTap-${version}.cdx.json)"
 	incomplete=1
 fi
 
@@ -87,7 +87,7 @@ if [ -n "${sig}" ]; then
 	# An ed25519 public key in DER is this fixed prefix plus the 32 raw bytes.
 	python3 -I -c 'import base64, sys; sys.stdout.buffer.write(bytes.fromhex("302a300506032b6570032100") + base64.b64decode(sys.argv[1]))' "${key}" |
 		openssl pkey -pubin -inform DER -out "${tmp}/pub.pem"
-	# verify <package> <sig>: the one statement a Core release may carry (ADR 0048): these
+	# verify <package> <sig>: the one statement a release may carry (ADR 0048): these
 	# bytes, this version, production. The preview package carries the same over its own.
 	verify() {
 		openssl dgst -sha256 -binary "$1" >"${tmp}/digest"
@@ -120,7 +120,7 @@ step "static update feed (into ${tmp}/updates)"
 mkdir "${tmp}/updates"
 python3 "${root}/tools/release/mock_update_server.py" --serve "${stu}" \
 	--write-index "${tmp}/updates/soundtouch" --host https://github.com \
-	--urlpath "stein155/soundtap/releases/download/os-v${version}"
+	--urlpath "stein155/soundtap/releases/download/v${version}"
 python3 -I - "${tmp}/updates/soundtouch" "${stu}" <<'PY'
 import os, sys, xml.etree.ElementTree as ET, zlib
 tree = ET.parse(sys.argv[1])
@@ -144,7 +144,7 @@ fi
 if [ -n "${preview}" ]; then
 	python3 "${root}/tools/release/mock_update_server.py" --serve "${preview}" --preview \
 		--write-index "${tmp}/updates/soundtouch-preview" --host https://github.com \
-		--urlpath "stein155/soundtap/releases/download/os-v${version}"
+		--urlpath "stein155/soundtap/releases/download/v${version}"
 	echo "preview feed written: $(grep -c '<DEVICE ' "${tmp}/updates/soundtouch-preview" || true) devices"
 	if [ -n "${preview_sig}" ]; then
 		name=$(basename "${preview}")

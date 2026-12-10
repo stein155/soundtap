@@ -105,7 +105,7 @@ class ReleaseShapeTest(unittest.TestCase):
     def test_tags_and_names_come_from_the_version_files(self) -> None:
         """ADR 0035: tags and names come from the VERSION files, never from a typed input."""
         self.assertNotIn("version:", release.split("jobs:")[0])
-        self.assertIn("tag=os-v$version stu=SoundTap-Core-$version.stu", release)
+        self.assertIn("tag=v$version stu=SoundTap-$version.stu", release)
         self.assertNotIn("tag=app-v", release)
         self.assertIn('--title "SoundTap $version"', release)
         self.assertEqual(release.count("tools/release/notes.py"), 1)
@@ -167,11 +167,11 @@ class ReleaseShapeTest(unittest.TestCase):
 
 
     def test_field_contract(self) -> None:
-        """Releases keep the shape every speaker since alpha.1 updates from (ADR 0140).
+        """Releases keep the shape every speaker since 0.1.0-alpha.22 updates from (ADR 0140).
 
-        The tag os-v<version>, its SoundTap-Core-<version>.stu and a kind=core .sig of the tag's version.
-        The speaker also reads the v<version> tag with SoundTap-<version>.stu that follows the
-        0.1.0-alpha.22 bridge.
+        The tag v<version>, its SoundTap-<version>.stu and a kind=core .sig of the tag's version.
+        The speaker still reads the os-v<version> tags with SoundTap-Core-<version>.stu up to
+        the 0.1.0-alpha.22 bridge.
         """
         update = (root / "app/internal/update/update.go").read_text()
         sign_release = (root / "tools/release/sign-release.sh").read_text()
@@ -179,9 +179,9 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertIn('return "SoundTap-" + strings.TrimPrefix(tag, "v") + ".stu", true', update)
         self.assertIn("release.Verify(m.keys, sig, release.KindCore)", update)
         self.assertIn("statement.Version != version", update)
-        self.assertIn("tag=os-v$version stu=SoundTap-Core-$version.stu", release)
-        self.assertIn("os-v*) kind=core version=${tag#os-v}", sign_release)
-        self.assertIn('[ "${asset}" = "SoundTap-Core-${version}.stu" ]', sign_release)
+        self.assertIn("tag=v$version stu=SoundTap-$version.stu", release)
+        self.assertIn("v*) kind=core version=${tag#v}", sign_release)
+        self.assertIn('[ "${asset}" = "SoundTap-${version}.stu" ]', sign_release)
 
 
 class ReleaseAllTest(unittest.TestCase):
@@ -226,7 +226,7 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertNotIn("app/VERSION", block)
         self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', block)
         self.assertIn("Hardware reports: SKIPPED for an alpha (ADR 0035)", block)
-        self.assertIn("sign.yml refuses until releases/os-v", block)
+        self.assertIn("sign.yml refuses until releases/v", block)
 
     def test_publishing_waits_for_the_rollout_approval_and_only_alphas_run_on(self) -> None:
         """The staged rollout is an environment approval, not a dispatch: publish starts only after it.
@@ -340,13 +340,13 @@ class HostedDraftTest(unittest.TestCase):
             (base / "os/VERSION").write_text(version + "\n")
             candidate = base / "candidate"
             candidate.mkdir()
-            stu = f"SoundTap-Core-{version}.stu"
+            stu = f"SoundTap-{version}.stu"
             data = b"local candidate fixture; not firmware"
             (candidate / stu).write_bytes(data)
             digest = hashlib.sha256(data).hexdigest()
             (candidate / (stu + ".sha256")).write_text(f"{digest}  {stu}\n")
             # The preview package (ADR 0133) travels with the candidate, with its own checksum.
-            preview = f"SoundTap-Core-{version}-preview.stu"
+            preview = f"SoundTap-{version}-preview.stu"
             if scenario != "missing-preview":
                 pdata = b"local preview fixture; not firmware"
                 (candidate / preview).write_bytes(pdata)
@@ -356,7 +356,7 @@ class HostedDraftTest(unittest.TestCase):
                 (candidate / preview).write_bytes(b"changed")
             (candidate / "commit").write_text("other" if scenario == "commit" else "candidate-sha")
             (candidate / "profile").write_text("alpha" if scenario == "alpha" else "production")
-            for asset in (f"SoundTap-Core-{version}-sources.tar", f"SoundTap-Core-{version}.cdx.json"):
+            for asset in (f"SoundTap-{version}-sources.tar", f"SoundTap-{version}.cdx.json"):
                 if scenario != "missing-" + asset.rsplit(".", 1)[1]:
                     (candidate / asset).write_text("fixture")
             if scenario == "checksum":
@@ -378,8 +378,8 @@ elif args[:2] == ['run', 'download']:
 elif args[:2] == ['release', 'create']:
     assert '--draft' in args
     assert args[args.index('--target') + 1] == 'candidate-sha'
-    for stu in ('SoundTap-Core-' + os.environ['VERSION'] + '.stu',
-                'SoundTap-Core-' + os.environ['VERSION'] + '-preview.stu'):
+    for stu in ('SoundTap-' + os.environ['VERSION'] + '.stu',
+                'SoundTap-' + os.environ['VERSION'] + '-preview.stu'):
         assert (base / 'dist' / stu).read_bytes() == (base / 'candidate' / stu).read_bytes()
         assert 'dist/' + stu in args and 'dist/' + stu + '.sha256' in args, args
 else:
@@ -410,7 +410,7 @@ esac
                 "pathlib.Path('notes-args').write_text(json.dumps(sys.argv[1:]))\n"
                 "print('fixture release notes')\n")
             shutil.copy(root / "tools/release/changelog.py", base / "tools/release/changelog.py")
-            tag = "os-v0.0.9" if scenario == "no-changelog" else f"os-v{version}"
+            tag = "v0.0.9" if scenario == "no-changelog" else f"v{version}"
             (base / "CHANGELOG.md").write_text(f"# Changelog\n\n## [Unreleased]\n\n## [{tag}] - 2026-12-01\n\n- First.\n")
             for command in bin_dir.iterdir():
                 command.chmod(0o755)
@@ -422,7 +422,7 @@ esac
                                     cwd=base, env=env, text=True, capture_output=True, check=False)
             # The tag goes to the job's outputs, for sign.yml to sign an alpha right away.
             if result.returncode == 0:
-                self.assertEqual((base / "output").read_text(), f"tag=os-v{version}\n")
+                self.assertEqual((base / "output").read_text(), f"tag=v{version}\n")
             calls_file = base / "calls"  # Absent when the script stops before it asks gh anything.
             calls = [json.loads(line) for line in calls_file.read_text().splitlines()] if calls_file.exists() else []
             created = next((call for call in calls if call[:2] == ["release", "create"]), None)
@@ -466,16 +466,19 @@ esac
 
     @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
     def test_the_notes_compare_with_the_previous_tag_of_their_kind(self) -> None:
-        """An alpha's notes compare with the newest tag; a release's with the previous release, since its owners never saw the alphas."""
-        tags = "os-v0.2.0-alpha.1\nos-v0.1.0\nos-v0.1.0-alpha.2\nos-v0.1.0-alpha.1\n"
-        for version, previous in (("0.2.0", "os-v0.1.0"), ("0.2.0-alpha.2", "os-v0.2.0-alpha.1"),
+        """An alpha's notes compare with the newest tag; a release's with the previous release, since its owners never saw the alphas.
+
+        The os-v tags up to the 0.1.0-alpha.22 bridge count as older than every v tag.
+        """
+        tags = "v0.2.0-alpha.1\nos-v0.1.0\nos-v0.1.0-alpha.2\nos-v0.1.0-alpha.1\n"
+        for version, previous in (("0.2.0", "os-v0.1.0"), ("0.2.0-alpha.2", "v0.2.0-alpha.1"),
                                   ("0.1.0", None)):
             with self.subTest(version=version):
                 result, _, notes = self.draft("success", version=version,
-                                              tags=tags if previous else "os-v0.1.0-alpha.1\n")
+                                              tags=tags if previous else "v0.1.0-alpha.1\n")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
-                self.assertEqual(notes[notes.index("--preview") + 1], f"SoundTap-Core-{version}-preview.stu")
+                self.assertEqual(notes[notes.index("--preview") + 1], f"SoundTap-{version}-preview.stu")
 
 
 def sign_steps() -> list[dict]:
@@ -645,7 +648,7 @@ exit {1 if fail else 0}
 
     def test_an_alpha_is_signed_without_reports_and_the_key_removed(self) -> None:
         """An alpha or an app is signed without reports, the key reaching openssl intact and removed after."""
-        for tag in ("os-v0.1.0-alpha.1",):
+        for tag in ("v0.1.0-alpha.1",):
             with self.subTest(tag=tag):
                 results, log, temp = self.run_job(tag)
                 self.assertTrue(all(done.returncode == 0 for _, done in results), results)
@@ -661,32 +664,32 @@ exit {1 if fail else 0}
 
     def test_a_core_release_is_signed_against_the_committed_reports(self) -> None:
         """A Core release is signed against the committed reports, an alpha's too when there are any."""
-        results, log, temp = self.run_job("os-v0.1.0", reports=True)
+        results, log, temp = self.run_job("v0.1.0", reports=True)
         self.assertTrue(all(done.returncode == 0 for _, done in results), results)
-        self.assertIn("args os-v0.1.0 releases/os-v0.1.0\n", log)
+        self.assertIn("args v0.1.0 releases/v0.1.0\n", log)
         self.assertEqual(list(temp.iterdir()), [])
         # An alpha's reports, when there are any, are checked as well.
-        _, log, _ = self.run_job("os-v0.1.0-alpha.2", reports=True)
-        self.assertIn("args os-v0.1.0-alpha.2 releases/os-v0.1.0-alpha.2\n", log)
+        _, log, _ = self.run_job("v0.1.0-alpha.2", reports=True)
+        self.assertIn("args v0.1.0-alpha.2 releases/v0.1.0-alpha.2\n", log)
 
     def test_a_core_release_without_reports_never_touches_the_key(self) -> None:
         """A Core release without committed reports never touches the key."""
-        results, log, temp = self.run_job("os-v0.1.0")
-        self.assertIn("no releases/os-v0.1.0 on main", results[-2][1].stderr)
+        results, log, temp = self.run_job("v0.1.0")
+        self.assertIn("no releases/v0.1.0 on main", results[-2][1].stderr)
         self.assertEqual(log, "")
         self.assertEqual(list(temp.iterdir()), [])
 
     def test_publish_comes_after_the_key_is_gone(self) -> None:
         """Publishing comes after the key is removed."""
-        results, log, temp = self.run_job("os-v0.1.0-alpha.1", publish=True)
+        results, log, temp = self.run_job("v0.1.0-alpha.1", publish=True)
         self.assertTrue(all(done.returncode == 0 for _, done in results), results)
         self.assertEqual([name for name, _ in results][-2:], ["Remove the release key", "Publish the signed draft"])
-        self.assertTrue(log.endswith("args --publish os-v0.1.0-alpha.1\n"), log)
+        self.assertTrue(log.endswith("args --publish v0.1.0-alpha.1\n"), log)
         self.assertEqual(list(temp.iterdir()), [])
 
     def test_a_failed_signature_removes_the_key_and_publishes_nothing(self) -> None:
         """A failed signature still removes the key and publishes nothing."""
-        results, log, temp = self.run_job("os-v0.1.0-alpha.1", publish=True, fail=True)
+        results, log, temp = self.run_job("v0.1.0-alpha.1", publish=True, fail=True)
         self.assertNotEqual(results[-2][1].returncode, 0)
         self.assertEqual(results[-1][0], "Remove the release key")
         self.assertNotIn("--publish", log)
@@ -694,13 +697,13 @@ exit {1 if fail else 0}
 
     def test_only_main_and_only_release_tags(self) -> None:
         """Only main signs, and only a release tag, before the key is touched."""
-        for tag, ref in (("os-v0.1.0-alpha.1", "refs/heads/feature"),
-                         ("os-v0.1.0-alpha.1", "refs/tags/os-v0.1.0-alpha.1"),
-                         ("os-v0.1.0-beta.1", "refs/heads/main"),
-                         ("os-v0.1.0-alpha.0", "refs/heads/main"),
+        for tag, ref in (("v0.1.0-alpha.1", "refs/heads/feature"),
+                         ("v0.1.0-alpha.1", "refs/tags/v0.1.0-alpha.1"),
+                         ("v0.1.0-beta.1", "refs/heads/main"),
+                         ("v0.1.0-alpha.0", "refs/heads/main"),
                          ("candidate-abc", "refs/heads/main"),
-                         ("os-v0.1.0; echo pwned", "refs/heads/main"),
-                         ("os-v0.1.0\nos-v0.2.0", "refs/heads/main"),
+                         ("v0.1.0; echo pwned", "refs/heads/main"),
+                         ("v0.1.0\nos-v0.2.0", "refs/heads/main"),
                          ("app-v0.1.0", "refs/heads/main"),
                          ("app-v$(id)", "refs/heads/main")):
             with self.subTest(tag=tag, ref=ref):
@@ -711,7 +714,7 @@ exit {1 if fail else 0}
 
     def test_an_empty_key_secret_is_refused(self) -> None:
         """An empty key secret is refused."""
-        results, log, temp = self.run_job("os-v0.1.0-alpha.1", key="")
+        results, log, temp = self.run_job("v0.1.0-alpha.1", key="")
         self.assertIn("no SOUNDTAP_RELEASE_KEY", results[-2][1].stderr)
         self.assertEqual(log, "")
         self.assertEqual(list(temp.iterdir()), [])

@@ -41,8 +41,8 @@ trap 'rm -rf "$dir"' EXIT
 # The statement in the .sig names the kind and the version from the tag, so a speaker can
 # tell an older release from a newer one and an app from a Core package (ADR 0048).
 case ${tag} in
-os-v*) kind=core version=${tag#os-v} latest=--latest ;;
-*) echo "sign-release.sh: ${tag} is not os-v*" >&2; exit 1 ;;
+v*) kind=core version=${tag#v} latest=--latest ;;
+*) echo "sign-release.sh: ${tag} is not v*" >&2; exit 1 ;;
 esac
 # An alpha (ADR 0035): a GitHub prerelease, never latest. sign.sh checks the version itself.
 alpha=
@@ -59,7 +59,7 @@ assets=$(cd "${dir}" && ls ./*.sha256 | sed 's|^\./||; s|\.sha256$||')
 asset=$(printf '%s\n' "${assets}" | grep -v -e '-preview\.stu$' || true)
 [ -n "${asset}" ] && [ "$(echo "${asset}" | wc -l || true)" -eq 1 ] ||
 	{ echo "sign-release.sh: expected exactly one asset with a .sha256 in ${tag}" >&2; exit 1; }
-[ "${asset}" = "SoundTap-Core-${version}.stu" ] ||
+[ "${asset}" = "SoundTap-${version}.stu" ] ||
 	{ echo "sign-release.sh: unexpected asset ${asset}" >&2; exit 1; }
 # The preview package (ADR 0133): on an OS release exactly the main asset's -preview twin,
 # with the same version.
@@ -117,7 +117,7 @@ if [ -n "${publish}" ]; then
 fi
 
 case ${tag} in
-os-v*)
+v*)
 	if [ -n "${alpha}" ] && [ -z "${reports}" ]; then
 		echo "sign-release.sh: ${tag} is an alpha: signing it WITHOUT the four hardware reports;" \
 			"it is published as a prerelease, never latest (ADR 0035)" >&2

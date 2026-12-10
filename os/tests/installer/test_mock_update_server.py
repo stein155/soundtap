@@ -95,7 +95,7 @@ class MockUpdateServer(unittest.TestCase):
     def test_static_feed_lists_every_model(self) -> None:
         """One static index lists every model, as Bose's own index is one file for all."""
         with tempfile.TemporaryDirectory() as tmp:
-            package = Path(tmp) / "SoundTap-Core-0.1.0.stu"
+            package = Path(tmp) / "SoundTap-0.1.0.stu"
             package.write_bytes(b"y" * 10)
             out = Path(tmp) / "index.xml"
             mock_main(["--serve", str(package), "--write-index", str(out),
@@ -107,7 +107,7 @@ class MockUpdateServer(unittest.TestCase):
             release = d.find("HARDWARE/RELEASE")
             self.assertEqual(release.get("HTTPHOST"), "https://github.com")
             self.assertEqual(release.get("URLPATH"), "o/r/releases/download/t")
-            self.assertEqual(release.find("IMAGE").get("FILENAME"), "SoundTap-Core-0.1.0.stu")
+            self.assertEqual(release.find("IMAGE").get("FILENAME"), "SoundTap-0.1.0.stu")
 
     def test_fetch_route(self) -> None:
         """The device's feed request names a URL the server answers with the package itself."""

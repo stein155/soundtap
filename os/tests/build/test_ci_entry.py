@@ -128,19 +128,19 @@ class RunBuildTest(unittest.TestCase):
             result = t.run("run-build.sh", "stu", SOUNDTAP_COMMIT="c0ffee", SOUNDTAP_PROFILE="production")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             dist = t.tree / "dist"
-            stu = dist / "SoundTap-Core-0.3.1.stu"
+            stu = dist / "SoundTap-0.3.1.stu"
             self.assertEqual(stu.read_bytes(), b"package bytes")
             self.assertFalse((dist / "Update-soundtap-buildroot.stu").exists())
             digest = hashlib.sha256(b"package bytes").hexdigest()
-            self.assertEqual((dist / "SoundTap-Core-0.3.1.stu.sha256").read_text(),
-                             f"{digest}  SoundTap-Core-0.3.1.stu\n")
+            self.assertEqual((dist / "SoundTap-0.3.1.stu.sha256").read_text(),
+                             f"{digest}  SoundTap-0.3.1.stu\n")
             # The preview package beside it, named after the same version, with its own sum.
-            preview = dist / "SoundTap-Core-0.3.1-preview.stu"
+            preview = dist / "SoundTap-0.3.1-preview.stu"
             self.assertEqual(preview.read_bytes(), b"preview bytes")
             self.assertFalse((dist / "Update-soundtap-buildroot-preview.stu").exists())
             digest = hashlib.sha256(b"preview bytes").hexdigest()
-            self.assertEqual((dist / "SoundTap-Core-0.3.1-preview.stu.sha256").read_text(),
-                             f"{digest}  SoundTap-Core-0.3.1-preview.stu\n")
+            self.assertEqual((dist / "SoundTap-0.3.1-preview.stu.sha256").read_text(),
+                             f"{digest}  SoundTap-0.3.1-preview.stu\n")
             self.assertEqual((dist / "commit").read_text(), "c0ffee\n")
             self.assertEqual((dist / "profile").read_text(), "production\n")
             self.assertEqual((dist / "SHA256SUMS").read_text(), "sums\n")
@@ -176,8 +176,8 @@ class RunBuildTest(unittest.TestCase):
             result = t.run("run-build.sh", "gate", SCENARIOS="wla/8/none")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(t.calls("scripts.calls"), [
-                "nandsim-install-test.sh dist/SoundTap-Core-0.3.1.stu SCENARIOS=",
-                "nandsim-install-test.sh dist/SoundTap-Core-0.3.1.stu SCENARIOS=wla/8/none"])
+                "nandsim-install-test.sh dist/SoundTap-0.3.1.stu SCENARIOS=",
+                "nandsim-install-test.sh dist/SoundTap-0.3.1.stu SCENARIOS=wla/8/none"])
 
     def test_unknown_steps_are_refused(self) -> None:
         """An unknown step is refused before anything runs."""

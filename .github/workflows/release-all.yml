@@ -17,7 +17,7 @@ name: Release all
 #   publish-os  sign.yml with publish, for the tag; the release gets its two
 #               first-install feeds as assets in that step, checked, before it goes public
 # An alpha runs all of it. A release (X.Y.Z) stops after the draft: its hardware reports come
-# from the soak of that very candidate, so sign.yml refuses until releases/os-vX.Y.Z is on main
+# from the soak of that very candidate, so sign.yml refuses until releases/vX.Y.Z is on main
 # (RELEASING.md, Steps 5 and 7); then sign.yml with publish finishes it.
 # build.yml, release.yml and sign.yml each stay dispatchable on their own.
 on:
@@ -56,7 +56,7 @@ jobs:
           [[ "$os" =~ $re ]] || { echo "invalid os/VERSION" >&2; exit 1; }
           alpha=false
           if [[ "$os" == *-alpha.* ]]; then alpha=true; fi
-          tag="os-v$os"
+          tag="v$os"
           ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "$tag exists" >&2; exit 1; }
           python3 tools/release/changelog.py check "$tag"
           echo "alpha=$alpha" >> "$GITHUB_OUTPUT"
@@ -72,7 +72,7 @@ jobs:
           if [ "$ALPHA" = true ]; then
             echo "Hardware reports: SKIPPED for an alpha (ADR 0035); the maintainer's bench speakers are the rollout approval below." | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            echo "Hardware reports: not checked here. This run stops after the drafts; sign.yml refuses until releases/os-v$(tr -d ' \n' < os/VERSION) holds the four reports on main." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Hardware reports: not checked here. This run stops after the drafts; sign.yml refuses until releases/v$(tr -d ' \n' < os/VERSION) holds the four reports on main." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       # An environment that does not exist is created without protection by the first job that
       # names it, and the publish would then run without anyone's approval: refuse that now.
@@ -167,7 +167,7 @@ jobs:
             echo "### Staged rollout"
             echo "The draft $OS_TAG is signed. Install it on your own speakers (Updates page, the file with its .sig):"
             echo '```'
-            echo "gh release download $OS_TAG -p 'SoundTap-Core-*' -D ~/soundtap-stage/$OS_TAG"
+            echo "gh release download $OS_TAG -p 'SoundTap-*' -D ~/soundtap-stage/$OS_TAG"
             echo '```'
             echo "Then approve the **rollout** deployment of this run: it publishes the release with its first-install feeds."
           } | tee -a "$GITHUB_STEP_SUMMARY"

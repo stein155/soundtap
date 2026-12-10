@@ -77,7 +77,7 @@ class HilScriptTest(unittest.TestCase):
         self.token = self.dir / "confirm-token"
         # A production image: nothing listens on port 22.
         self.stub_ssh("exit 255")
-        self.stu = self.dir / "SoundTap-Core-0.2.0.stu"
+        self.stu = self.dir / "SoundTap-0.2.0.stu"
         self.stu.write_text("0.2.0\n")
         Path(str(self.stu) + ".sig").write_text("c2lnbmF0dXJl\n")
 

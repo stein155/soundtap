@@ -6,8 +6,8 @@ import { splitSignature } from './signature';
 
 describe('splitSignature', () => {
   it('takes the .sig next to the image, whatever the pick order', async () => {
-    const stu = new File(['stu'], 'SoundTap-Core-0.1.0.stu');
-    const sig = new File(['c2ln\n'], 'SoundTap-Core-0.1.0.stu.sig');
+    const stu = new File(['stu'], 'SoundTap-0.1.0.stu');
+    const sig = new File(['c2ln\n'], 'SoundTap-0.1.0.stu.sig');
     expect(await splitSignature([sig, stu])).toEqual({ file: stu, signature: 'c2ln' });
   });
 
