@@ -51,16 +51,14 @@ func (fc face) kerning(a, b rune) float64 {
 
 // glyphFor is r at sub-pixel phase 0..phases-1; a rune the face lacks draws as '?'.
 func (fc face) glyphFor(r rune, phase int) glyph {
-	phased, ok := fc.glyphs[r]
+	start, ok := fc.glyphs[r]
 	if !ok {
-		phased = fc.glyphs['?']
+		if start, ok = fc.glyphs['?']; !ok {
+			return glyph{x: 0, y: 0, w: 0, h: 0, left: 0, top: 0, adv: 0}
+		}
 	}
 
-	if phase >= len(phased) {
-		return glyph{x: 0, y: 0, w: 0, h: 0, left: 0, top: 0, adv: 0}
-	}
-
-	return phased[phase].glyph()
+	return fc.at(start, phase)
 }
 
 // thaiContext is what the form of a Thai mark depends on: the tall consonant it sits on
@@ -113,16 +111,16 @@ func (fc face) thaiForm(ctx *thaiContext, char rune, phase int) glyph {
 		return plain
 	}
 
-	form, ok := fc.thai[[3]rune{ctx.tall, ctx.above, char}]
+	start, ok := fc.thai[[3]rune{ctx.tall, ctx.above, char}]
 	if isThaiAbove(char) {
 		ctx.above = char
 	}
 
-	if !ok || phase >= len(form) {
+	if !ok || phase >= fc.phases {
 		return plain
 	}
 
-	drawn := form[phase].glyph()
+	drawn := fc.at(start, phase)
 	drawn.adv = plain.adv
 
 	return drawn

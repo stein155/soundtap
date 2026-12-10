@@ -141,13 +141,14 @@ func TestThaiFormsKeepWidths(t *testing.T) {
 
 	for _, name := range thaiFaces() {
 		fontFace := faceOf(name)
-		for key, form := range fontFace.thai {
+		for key, start := range fontFace.thai {
 			if !isThaiMark(key[2]) || key[0] == 0 && key[1] == 0 {
 				t.Errorf("%s: a form for %U after %U %U", name, key[2], key[0], key[1])
 			}
 
-			if len(form) != fontFace.phases {
-				t.Errorf("%s: %d phases of %U, want %d", name, len(form), key[2], fontFace.phases)
+			if int(start)+fontFace.phases > len(fontFace.forms) {
+				t.Errorf("%s: the phases of %U at %d run past the face's %d glyphs",
+					name, key[2], start, len(fontFace.forms))
 			}
 		}
 	}

@@ -86,14 +86,17 @@ func TestAtlasHoldsGlyphs(t *testing.T) {
 		t.Fatalf("atlas is %d bytes, not whole rows of %d", len(atlasPix), atlasStride)
 	}
 
-	for name, fc := range fontAtlas.faces {
-		for r, gs := range fc.glyphs {
-			for _, packed := range gs {
-				g := packed.glyph()
-				if g.x < 0 || g.y < 0 || g.x+g.w > atlasWidth || g.y+g.h > rows {
-					t.Fatalf("%s %U: glyph at %d,%d %dx%d is outside the %dx%d atlas",
-						name, r, g.x, g.y, g.w, g.h, atlasWidth, rows)
-				}
+	for name, fontFace := range fontAtlas.faces {
+		if want := fontFace.phases * (len(fontFace.glyphs) + len(fontFace.thai)); len(fontFace.forms) != want {
+			t.Errorf("%s: %d glyphs, want %d phases of %d runes and %d Thai forms",
+				name, len(fontFace.forms), fontFace.phases, len(fontFace.glyphs), len(fontFace.thai))
+		}
+
+		for i, packed := range fontFace.forms {
+			g := packed.glyph()
+			if g.x < 0 || g.y < 0 || g.x+g.w > atlasWidth || g.y+g.h > rows {
+				t.Fatalf("%s glyph %d at %d,%d %dx%d is outside the %dx%d atlas",
+					name, i, g.x, g.y, g.w, g.h, atlasWidth, rows)
 			}
 		}
 	}
@@ -165,5 +168,41 @@ func TestStrokeCacheHoldsEveryScreen(t *testing.T) {
 		if _, pixels := held(); pixels > maxCachedPixels {
 			t.Fatalf("boot bar at %d/400: the cache holds %d pixels, past %d", step, pixels, maxCachedPixels)
 		}
+	}
+}
+
+// A face keeps a rune's phases one after another; an atlas that writes them otherwise is
+// refused rather than drawn from the wrong glyphs.
+func TestParseMetricsPhases(t *testing.T) {
+	t.Parallel()
+
+	faces := map[string]face{}
+	parseMetrics([]byte("f x 2 F.ttf 400 10\ng 41 0 1 2 3 4 0 4 5\ng 41 1 9 2 3 4 0 4 5\ng 42 0 5 6 1 1 0 1 2\n"+
+		"g 42 1 7 6 1 1 0 1 2\n"), faces)
+
+	parsed := faces["x"]
+	if got := parsed.glyphFor('A', 1); got.x != 9 || got.adv != 5 {
+		t.Errorf("A phase 1 = %+v, want x 9 advance 5", got)
+	}
+
+	if got := parsed.glyphFor('B', 0); got.x != 5 || len(parsed.forms) != 4 || cap(parsed.forms) != 4 {
+		t.Errorf("B phase 0 = %+v with %d forms (cap %d), want x 5 of 4", got, len(parsed.forms), cap(parsed.forms))
+	}
+
+	for _, broken := range []string{
+		"g 41 1 1 2 3 4 0 4 5\n", // a rune that starts past phase 0
+		"g 41 0 1 2 3 4 0 4 5\ng 42 0 1 2 3 4 0 4 5\ng 41 1 1 2 3 4 0 4 5\n", // a rune's phases apart
+		"g 41 0 1 2 3 4 0 4 5\ng 42 0 1 2 3 4 0 4 5\ng 42 1 1 2 3 4 0 4 5\n", // a rune without its last phase
+		"g 41 0 1 2 3 4 0 4 5\ng 41 1 1 2 3 4 0 4 5\ng 42 0 1 2 3 4 0 4 5\n", // the face's last rune short
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("an atlas with broken phases was read: %q", broken)
+				}
+			}()
+
+			parseMetrics([]byte("f y 2 F.ttf 400 10\n"+broken), map[string]face{})
+		}()
 	}
 }

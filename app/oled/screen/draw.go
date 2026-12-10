@@ -513,15 +513,73 @@ func (g atlasGlyph) glyph() glyph {
 }
 
 // face holds each glyph at phases sub-pixel offsets: glyph i of a rune is drawn i/phases
-// of a pixel to the right.
+// of a pixel to the right. Nothing in it but kern holds a pointer, so the GC does not scan
+// its 12,000 runes: as a map of slices they took most of a GC cycle's mark work on the ST20.
 type face struct {
 	phases int
-	glyphs map[rune][]atlasGlyph
-	kern   *kernTable // pair adjustments in font units; nil for none
-	scale  float64    // pixels per font unit
-	// thai holds the other forms of Thai marks by {tall consonant, upper vowel, mark}
-	// (see thaiForm); a mark without one here is drawn as glyphs has it.
-	thai map[[3]rune][]atlasGlyph
+	forms  []atlasGlyph   // every glyph of the face, the phases of each one after another
+	glyphs map[rune]int32 // where a rune's phases start in forms
+	kern   *kernTable     // pair adjustments in font units; nil for none
+	scale  float64        // pixels per font unit
+	// thai holds where the other forms of Thai marks start in forms, by {tall consonant,
+	// upper vowel, mark} (see thaiForm); a mark without one here is drawn as glyphs has it.
+	thai map[[3]rune]int32
+}
+
+// at is the glyph of phase at start in forms, as glyphs and thai give the start; the zero
+// glyph for a phase the face does not have.
+func (fc face) at(start int32, phase int) glyph {
+	if phase < 0 || phase >= fc.phases {
+		return glyph{x: 0, y: 0, w: 0, h: 0, left: 0, top: 0, adv: 0}
+	}
+
+	return fc.forms[int(start)+phase].glyph()
+}
+
+// addForm appends the glyph of phase to forms under key in starts. atlas.py writes all of a
+// rune's phases in order, one after another; anything else is a broken atlas, which at would
+// read another rune's glyphs from.
+func addForm[K comparable](fontFace *face, starts map[K]int32, key K, phase int, form atlasGlyph) {
+	start, ok := starts[key]
+	if !ok {
+		wholeRunes(fontFace.forms, fontFace.phases)
+
+		start = int32(len(fontFace.forms)) //nolint:gosec // a face holds tens of thousands of glyphs
+		starts[key] = start
+	}
+
+	if phase >= fontFace.phases || int(start)+phase != len(fontFace.forms) {
+		panic("st20 atlas: a glyph's phases are not in order")
+	}
+
+	fontFace.forms = append(fontFace.forms, form)
+}
+
+// wholeRunes panics unless every rune read so far into forms has all phases.
+func wholeRunes(forms []atlasGlyph, phases int) {
+	if len(forms)%phases != 0 {
+		panic("st20 atlas: a glyph lacks some of its phases")
+	}
+}
+
+// newFace is the face an f line names: f <name> <phases> <font file> <weight> <pixel size>,
+// with its font's kerning and units per em as the w and k lines before it gave them.
+func newFace(cols *[metricFields][]byte, kerns map[string]*fontKern, upems map[string]float64) *face {
+	font := string(cols[3]) + string(cols[4])
+	fontFace := &face{
+		phases: max(1, int(number(cols[2]))),
+		forms:  nil,
+		glyphs: map[rune]int32{},
+		kern:   kerns[font].build(),
+		scale:  0,
+		thai:   map[[3]rune]int32{},
+	}
+
+	if u := upems[font]; u > 0 {
+		fontFace.scale = number(cols[5]) / u
+	}
+
+	return fontFace
 }
 
 // kernTable is a font's kerning pairs: start[a] to start[a+1] is left rune a's run in pairs,
@@ -654,7 +712,19 @@ const metricFields = 11
 // parseMetrics reads the atlas metrics into faces: ~91,000 lines, which strings.Fields and
 // strconv took 1.7 s to parse on the ST20, so it splits and converts the bytes itself.
 func parseMetrics(txt []byte, faces map[string]face) {
-	var cur face
+	var (
+		cur  *face
+		name string
+	)
+
+	done := func() { // the face read so far, its forms without append's spare room
+		if cur != nil {
+			wholeRunes(cur.forms, cur.phases)
+			cur.forms = slices.Clone(cur.forms)
+			faces[name] = *cur
+		}
+	}
+	defer done()
 
 	kerns, upems := map[string]*fontKern{}, map[string]float64{}
 
@@ -680,27 +750,17 @@ func parseMetrics(txt []byte, faces map[string]face) {
 		case count == 4 && cols[0][0] == 'k': // k <left> <right> <font units>
 			kern.add(hex(cols[1]), hex(cols[2]), number(cols[3]))
 		case count == 6 && cols[0][0] == 'f': // f <name> <phases> <font file> <weight> <pixel size>
-			cur = face{
-				phases: max(1, int(number(cols[2]))),
-				glyphs: map[rune][]atlasGlyph{},
-				kern:   kerns[string(cols[3])+string(cols[4])].build(),
-				scale:  0,
-				thai:   map[[3]rune][]atlasGlyph{},
-			}
-			if u := upems[string(cols[3])+string(cols[4])]; u > 0 {
-				cur.scale = number(cols[5]) / u
-			}
+			done()
 
-			faces[string(cols[1])] = cur
+			name, cur = string(cols[1]), newFace(&cols, kerns, upems)
 		case count == 10 && cols[0][0] == 'g': // g <rune> <phase> <x> <y> <w> <h> <left> <top> <advance>
-			r := hex(cols[1])
-			cur.glyphs[r] = append(cur.glyphs[r], atlasGlyph{
+			addForm(cur, cur.glyphs, hex(cols[1]), int(number(cols[2])), atlasGlyph{
 				coord(cols[3]), coord(cols[4]), coord(cols[5]), coord(cols[6]), coord(cols[7]), coord(cols[8]),
 				number(cols[9]),
 			})
 		case count == 11 && cols[0][0] == 'v': // v <tall> <upper vowel> <mark> <phase> <x> <y> <w> <h> <left> <top>
 			key := [3]rune{hex(cols[1]), hex(cols[2]), hex(cols[3])}
-			cur.thai[key] = append(cur.thai[key], atlasGlyph{
+			addForm(cur, cur.thai, key, int(number(cols[4])), atlasGlyph{
 				coord(cols[5]), coord(cols[6]), coord(cols[7]), coord(cols[8]), coord(cols[9]), coord(cols[10]), 0,
 			})
 		default: // a line of no kind above: nothing to read
