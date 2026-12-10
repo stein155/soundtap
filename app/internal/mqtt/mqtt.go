@@ -18,6 +18,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/url"
 	"sync"
@@ -206,6 +207,9 @@ func pahoOptions(
 		SetConnectTimeout(hsTimeout).
 		SetWriteTimeout(writeWait).
 		SetOrderMatters(true).
+		// Paho 1.5.2 formats every debug line for a logger that throws it away; this one is
+		// never enabled, so the single core does not pay for it.
+		SetLogger(slog.New(slog.DiscardHandler)).
 		SetConnectionLostHandler(func(_ paho.Client, err error) {
 			if err == nil {
 				err = errConnectionLost
