@@ -16,8 +16,10 @@ malformed or NVD cannot be read. Set NVD_API_KEY for the faster rate limit.
 
 NVD has outages: each lookup is retried for 7.5 minutes before NVD counts as unreadable.
 With NVD_OUTAGE_WARNS=1 (the Build's alpha runs) an unreadable NVD prints a warning and exits
-0 instead of 2, unless a CVE found before the outage already fails the check. Release builds
-leave it unset and fail closed.
+0 instead of 2, unless a CVE found before the outage already fails the check; the package
+whose lookup failed and all packages after it are then not checked. Release builds leave it
+unset and fail closed. Only the HTTP codes in RETRIED and network errors count as an outage:
+any other HTTP error (a 400 for a malformed CPE, say) exits 2 either way.
 """
 import json
 import os
@@ -181,6 +183,8 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
         try:
             listed = cves(cpe, get, pause)
         except (urllib.error.URLError, OSError) as err:
+            if isinstance(err, urllib.error.HTTPError) and err.code not in RETRIED:
+                raise
             print(f"NVD unreadable ({err}), not checked: {', '.join(f'{n} {v}' for _, (n, v, _) in order[i:])}", file=out)
             print(f"{count} open CVE(s) scoring {MIN_SCORE} or more, or not scored yet, before that", file=out)
             raise NvdUnreadableError(count) from err
@@ -223,15 +227,18 @@ def main(argv: list[str]) -> int:
     pause = PAUSE[0] if os.environ.get("NVD_API_KEY") else PAUSE[1]
     try:
         return 1 if check(sbom, pause=pause) else 0
-    except NvdUnreadableError as err:
-        if err.count:
+    except NvdUnreadableError as outage:
+        if outage.count:
             return 1
+        err = outage.__cause__
         if os.environ.get("NVD_OUTAGE_WARNS") == "1":
             # A workflow command: GitHub shows it as an annotation on the run.
-            print(f"::warning title=CVE check incomplete::NVD unreadable ({err.__cause__}); not a release build, so the check passes unfinished")
+            print(f"::warning title=CVE check incomplete::NVD unreadable ({err}); not a release build, so the check passes unfinished")
             return 0
-        print(f"NVD: {err.__cause__}", file=sys.stderr)
-        return 2
+    except (urllib.error.URLError, OSError) as other:  # an HTTP error that is no outage
+        err = other
+    print(f"NVD: {err}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

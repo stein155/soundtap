@@ -235,6 +235,18 @@ class NvdOutage(unittest.TestCase):
                 self.assertIn("  CVE-2021-26720   7.8", text)
                 self.assertNotIn("::warning", text)
 
+    def test_other_http_errors_are_no_outage(self) -> None:
+        """An HTTP error NVD is not retried for exits 2, warnings asked for or not."""
+        def bad_request(_cpe: str, _start: int) -> dict[str, object]:
+            raise urllib.error.HTTPError(os_cves.NVD, 400, "Bad Request", None, None)
+
+        for env in ({}, {"NVD_OUTAGE_WARNS": "1"}):
+            with self.subTest(env=env):
+                code, text = self.run_main(bad_request, env)
+                self.assertEqual(code, 2)
+                self.assertNotIn("::warning", text)
+                self.assertNotIn("NVD unreadable", text)
+
 
 if __name__ == "__main__":
     unittest.main()

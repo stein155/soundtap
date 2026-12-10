@@ -312,6 +312,8 @@ class CveJobTest(unittest.TestCase):
         self.assertIn("needs: package\n", block)
         self.assertIn("run: make os-cves SBOM=sbom/sbom.cdx.json", block)
         self.assertIn("NVD_API_KEY: ${{ secrets.NVD_API_KEY }}", block)
+        # Only a production Build fails closed on an NVD outage: the same profile, compared with production.
+        self.assertIn("NVD_OUTAGE_WARNS: ${{ (" + PROFILE.removeprefix("${{ ").removesuffix(" }}") + ") != 'production' && '1' || '' }}\n", block)
         self.assertIn("name: sbom", package_job)
 
 
