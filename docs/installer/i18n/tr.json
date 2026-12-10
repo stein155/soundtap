@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256 doğrulama kodu",
   "dl.sha256Only": "Doğrulama kodu, yanındaki <a>.sha256 dosyasında</a> bulunur.",
   "dl.none": "Henüz bir SoundTap sürümü yayınlanmadı. Test sürümleri <a>sürümler sayfasında</a>.",
-  "dl.error": "En son sürüm bulunamadı. <code>SoundTap-Core-X.Y.Z.stu</code> dosyasını <a>en son sürümden</a> indirin.",
+  "dl.error": "En son sürüm bulunamadı. <code>SoundTap-X.Y.Z.stu</code> dosyasını <a>en son sürümden</a> indirin.",
   "dl.checkHow": "İndirmeyi kontrol edin (isteğe bağlı)",
   "dl.checkText": "Yukarıdaki doğrulama kodunu, bilgisayarınızın dosya için gösterdiği kodla karşılaştırın:",
   "s4.step2": "Hoparlörü kurulum moduna alın.",

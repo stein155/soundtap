@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256-tarkistussumma",
   "dl.sha256Only": "Tarkistussumma on viereisessä <a>.sha256-tiedostossa</a>.",
   "dl.none": "SoundTapista ei ole vielä julkaistu yhtään versiota. Testiversiot ovat <a>julkaisusivulla</a>.",
-  "dl.error": "Uusinta versiota ei voitu hakea. Lataa <code>SoundTap-Core-X.Y.Z.stu</code> <a>uusimmasta julkaisusta</a>.",
+  "dl.error": "Uusinta versiota ei voitu hakea. Lataa <code>SoundTap-X.Y.Z.stu</code> <a>uusimmasta julkaisusta</a>.",
   "dl.checkHow": "Tarkista ladattu tiedosto (valinnainen)",
   "dl.checkText": "Vertaa yllä olevaa tarkistussummaa siihen, jonka tietokoneesi näyttää tiedostolle:",
   "s4.step2": "Aseta kaiutin asetustilaan.",

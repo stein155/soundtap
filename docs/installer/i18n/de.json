@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256-Prüfsumme",
   "dl.sha256Only": "Die Prüfsumme steht in der <a>.sha256-Datei</a> daneben.",
   "dl.none": "Es wurde noch keine Version von SoundTap veröffentlicht. Testversionen gibt es auf der <a>Seite mit den Veröffentlichungen</a>.",
-  "dl.error": "Die neueste Version konnte nicht ermittelt werden. Laden Sie <code>SoundTap-Core-X.Y.Z.stu</code> aus der <a>neuesten Veröffentlichung</a> herunter.",
+  "dl.error": "Die neueste Version konnte nicht ermittelt werden. Laden Sie <code>SoundTap-X.Y.Z.stu</code> aus der <a>neuesten Veröffentlichung</a> herunter.",
   "dl.checkHow": "Download prüfen (optional)",
   "dl.checkText": "Vergleichen Sie die Prüfsumme oben mit der, die Ihr Computer für die Datei anzeigt:",
   "s4.step2": "Versetzen Sie den Lautsprecher in den Einrichtungsmodus.",

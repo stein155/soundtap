@@ -1,7 +1,7 @@
 # Releasing
 
 SoundTap ships one release from `os/VERSION`, titled `SoundTap X.Y.Z` and tagged
-`os-vX.Y.Z`. Its `SoundTap-Core-X.Y.Z.stu` and preview package contain the whole system;
+`vX.Y.Z`. Its `SoundTap-X.Y.Z.stu` and preview package contain the whole system;
 there is no separate app release. The first stable release will be `1.0.0`.
 Raise the version in a PR before releasing. An `X.Y.Z-alpha.N` version is a GitHub
 prerelease published before hardware approval ([Alphas](#alphas)).
@@ -15,12 +15,12 @@ subjects. Changes collect under `## [Unreleased]` as they merge; the PR that rai
 release date:
 
 ```md
-## [os-v0.1.0] - 2026-12-01
+## [v0.1.0] - 2026-12-01
 ```
 
-An alpha's tag gets its own section the same way (`## [os-v0.1.0-alpha.1] - 2026-11-23`).
+An alpha's tag gets its own section the same way (`## [v0.1.0-alpha.1] - 2026-11-23`).
 `tools/release/changelog.py check <tag>` refuses a tag without that section, without a date
-or without a `- ` entry. `dry-run.sh` runs it for the candidate's `os-vX.Y.Z` on the commit it
+or without a `- ` entry. `dry-run.sh` runs it for the candidate's `vX.Y.Z` on the commit it
 checks, and `release.yml` runs it before it creates the draft.
 
 The release publishes only a commit on which CI (`build-stu.yml`) passed on `main`
@@ -49,7 +49,7 @@ Approval is needed to start the soak, to sign, and to publish; each is a separat
 
 ```sh
 # in a checkout of the candidate's commit
-tools/release/dry-run.sh SoundTap-Core-X.Y.Z.stu <commit> SoundTap-Core-X.Y.Z.cdx.json SoundTap-Core-X.Y.Z.stu.sig
+tools/release/dry-run.sh SoundTap-X.Y.Z.stu <commit> SoundTap-X.Y.Z.cdx.json SoundTap-X.Y.Z.stu.sig
 ```
 
 It checks the version and the tag's [CHANGELOG section](#changelog), runs `stu_check.py accept` on the package, runs `os_cves.py` on the
@@ -71,7 +71,7 @@ All of these hold on the commit that is released:
   `npm audit --omit=dev --audit-level=high` for the UI, `make vuln`);
 - the security audit closed;
 - `BUILDROOT_COMMIT` in the `Makefile` is the newest point release of its Buildroot LTS
-  branch, and `make os-cves SBOM=SoundTap-Core-X.Y.Z.cdx.json` on the candidate's SBOM passes:
+  branch, and `make os-cves SBOM=SoundTap-X.Y.Z.cdx.json` on the candidate's SBOM passes:
   no open CVE scoring 7.0 or more, or not scored yet, in an OS package. That includes the
   host packages whose output ships (SPL/U-Boot and the BCO app); shipped packages without a
   CPE, and those whose CPE NVD does not know, are listed as not checked, and an empty or
@@ -81,7 +81,7 @@ All of these hold on the commit that is released:
 - the version is real: `os/VERSION` raised in a PR to a
   number never released before, `X.Y.Z` or for an alpha `X.Y.Z-alpha.N`. The build writes
   `os/VERSION` into the image (`os/board/image/post-build.sh`) and `sign.sh` into the `.sig`;
-  `dry-run.sh` fails on a malformed version or an existing `os-v<version>` tag;
+  `dry-run.sh` fails on a malformed version or an existing `v<version>` tag;
 - `CHANGELOG.md` has the release's dated section ([Changelog](#changelog));
 - `release.ReservePublicKey` holds the reserve key's public half, not the empty placeholder
   (see [Release keys](#release-keys));
@@ -110,7 +110,7 @@ again. The check proves which UI the images come from, not that they look right.
 
 1. On `main`, run **Build** (`build.yml`) with `profile=production`. It builds SoundTap (`make os`)
    (kernel, root filesystem, WLA and ST20 bootloaders) and packages it with `make stu`, which
-   also builds the preview package `SoundTap-Core-X.Y.Z-preview.stu`: the same payloads with
+   also builds the preview package `SoundTap-X.Y.Z-preview.stu`: the same payloads with
    the preview build of the installer, the only package a preview model installs from
    ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). The result is the run's `candidate` artifact,
    together with the commit it was built from and its profile. Release refuses an alpha
@@ -120,13 +120,13 @@ again. The check proves which UI the images come from, not that they look right.
    package build directories or a previous root filesystem. "Cold" here means a fresh
    output tree, not an empty compiler cache. Source hashes and ccache's input keys govern
    reuse; this is not proof of equivalence with a cache-free build. A production build also
-   runs `make legal-info`: `SoundTap-Core-X.Y.Z-sources.tar` (license texts and the exact source
+   runs `make legal-info`: `SoundTap-X.Y.Z-sources.tar` (license texts and the exact source
    of every package, which the GPL requires next to the binaries; for the BCO firmware, the
    bootloaders and the kernel's ST10 audio driver, the repository files their recipes read sit
    under `soundtap-inputs/` at their repository paths, and `make legal-info` fails without them) and
-   `SoundTap-Core-X.Y.Z.cdx.json` (CycloneDX SBOM). Release refuses a candidate without them and
+   `SoundTap-X.Y.Z.cdx.json` (CycloneDX SBOM). Release refuses a candidate without them and
    publishes both. The build also attests the package's
-   provenance (`gh attestation verify SoundTap-Core-X.Y.Z.stu -R stein155/soundtap`).
+   provenance (`gh attestation verify SoundTap-X.Y.Z.stu -R stein155/soundtap`).
 2. Install that exact candidate on the ST10, ST20, WLA and ST300 (see
    [`docs/owners/install.md`](docs/owners/install.md)) and run `docs/hardware/hardware-test.md`.
    Test the exact bytes you will publish. Do not rebuild or rename them. Every applicable
@@ -135,7 +135,7 @@ again. The check proves which UI the images come from, not that they look right.
    explicit limitations for the maintainer to resolve in release scope, never implied passes.
 3. Write one schema 2 report per model, `hardware-st10.json`, `hardware-st20.json`,
    `hardware-wla.json` and `hardware-st300.json`, with its evidence files, into
-   `releases/os-vX.Y.Z/` and open a PR with them (see [Hardware approval](#hardware-approval)).
+   `releases/vX.Y.Z/` and open a PR with them (see [Hardware approval](#hardware-approval)).
    Merge it only after step 4: it moves `main`, and step 4 releases the candidate's own commit.
 4. Run **Release** (`release.yml`) on the same `main` commit. It checks that the candidate
    was built from that commit, verifies the checksums and the STU structure, checks that the
@@ -147,12 +147,12 @@ again. The check proves which UI the images come from, not that they look right.
 5. Sign: merge the reports PR, then run **Sign** (`sign.yml`) on `main` with the tag. In the
    [release environment](#the-release-environment) it runs `tools/release/sign-release.sh`,
    which downloads the draft, checks the digests, refuses to sign unless all four reports in
-   `releases/os-vX.Y.Z/` pass against those exact bytes and uploads `<asset>.sig`. It signs
+   `releases/vX.Y.Z/` pass against those exact bytes and uploads `<asset>.sig`. It signs
    the preview package too, with the same statement fields over its own digest, once
    `stu_check.py same-payloads` shows its payloads are the package's, and uploads its `.sig`.
    The release stays a **draft**: no speaker but the maintainer's can see it.
 6. **Staged rollout: the maintainer's bench speakers first.** Download the signed draft
-   (`gh release download os-vX.Y.Z -p 'SoundTap-Core-*'`) and install it on each of the
+   (`gh release download vX.Y.Z -p 'SoundTap-*'`) and install it on each of the
    maintainer's bench speakers through its Updates page, choosing the `.stu` and its `.sig`
    together: that is `POST /api/firmware` with the release's own signature, the route an
    owner uses, which a soak candidate installed over SSH or unsigned does not exercise. Each
@@ -171,7 +171,7 @@ again. The check proves which UI the images come from, not that they look right.
    the release, checks them with `tools/release/feed_check.py` against those bytes and their
    `.sig`, and attaches them to the draft as assets, so they become public together with the
    release and never differ from it. The installers read the newest
-   published Core release from GitHub's release list and send the speaker to that release's
+   published release from GitHub's release list and send the speaker to that release's
    feed (see [The first-install feed](#the-first-install-feed)). The repository has to be public
    for this route to work. To look at a feed before a release, `tools/release/dry-run.sh` writes
    and checks both for a candidate.
@@ -180,13 +180,13 @@ again. The check proves which UI the images come from, not that they look right.
 # raise os/VERSION and give the tag its CHANGELOG.md section in a PR, merge it
 make screenshots    # once the UI is final; commit docs/assets in a PR, merge it
 gh workflow run build.yml -f profile=production
-# ...hardware test; the reports and evidence in releases/os-vX.Y.Z/ in a PR, not merged yet...
+# ...hardware test; the reports and evidence in releases/vX.Y.Z/ in a PR, not merged yet...
 gh workflow run release.yml
 # ...merge the reports PR...
-gh workflow run sign.yml -f tag=os-vX.Y.Z
-gh release download os-vX.Y.Z -p 'SoundTap-Core-*' -D ~/soundtap-stage/os-vX.Y.Z
+gh workflow run sign.yml -f tag=vX.Y.Z
+gh release download vX.Y.Z -p 'SoundTap-*' -D ~/soundtap-stage/vX.Y.Z
 # ...install the .stu with its .sig on each of your own speakers through its Updates page...
-gh workflow run sign.yml -f tag=os-vX.Y.Z -f publish=true
+gh workflow run sign.yml -f tag=vX.Y.Z -f publish=true
 ```
 
 If `main` moves between steps 1 and 4, the Release workflow refuses to publish. Run
@@ -195,13 +195,13 @@ step 1 again.
 ## Alphas
 
 An alpha is a release published before its hardware approval: version `X.Y.Z-alpha.N` in
-`os/VERSION` (N from 1 up, no leading zero), tag `os-vX.Y.Z-alpha.N`, published on GitHub as a **prerelease** and never as latest
+`os/VERSION` (N from 1 up, no leading zero), tag `vX.Y.Z-alpha.N`, published on GitHub as a **prerelease** and never as latest
 ([ADR 0035](docs/decisions/0035-releases.md#alphas-prereleases-before-the-hardware-approval)).
 It follows the [Steps](#steps) above with two differences:
 
 - **No hardware reports.** Steps 2 and 3 are not required, so `release.yml` has `sign.yml`
   sign the draft right after making it, without reports, saying that it does; reports in
-  `releases/os-vX.Y.Z-alpha.N/` would still be checked. It stays a draft. Everything else
+  `releases/vX.Y.Z-alpha.N/` would still be checked. It stays a draft. Everything else
   holds: the release criteria, CI on the commit, a `profile=production` candidate from Build on
   that commit with its sources and SBOM, the CHANGELOG section, the release key under its
   passphrase, and the maintainer's own speakers before publishing.
@@ -247,8 +247,8 @@ approval of the `rollout` environment instead of a second dispatch:
    before it goes public (Step 8). Nothing is committed to `main`: a feed belongs to its release.
 
 A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
-candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/os-vX.Y.Z` on `main`. Merge
-the reports, then `gh workflow run sign.yml -f tag=os-vX.Y.Z`, install, and
+candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
+the reports, then `gh workflow run sign.yml -f tag=vX.Y.Z`, install, and
 `-f publish=true`. `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
 is what Steps 1-8 above describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
 Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs
@@ -270,18 +270,18 @@ Never withdraw or delete `os-v0.1.0-alpha.22`: speakers on 0.1.0-alpha.21 or old
    `Withdrawn: the SoundTouch 20 loses Wi-Fi after a reboot; use 0.2.1`. The marker must
    start the line; the generated notes list their changes as `- ` items, so they never do.
    If it was GitHub's latest release, make the previous good one latest
-   (`gh release edit os-vPREV --latest`).
+   (`gh release edit vPREV --latest`).
 2. **The update feeds.** A feed is an asset of its release, so marking the release is enough:
    the installers skip a release whose notes have a `Withdrawn:` line and send speakers to the
    feed of the newest release that is not withdrawn. Until its next release exists that is the
    previous good one. The files `updates/soundtouch` and `updates/soundtouch-preview` on `main`
    (the fallback, see [The first-install feed](#the-first-install-feed)) may still name the
    withdrawn release: the feed check refuses an index that does, so point them at the previous
-   good Core release in a PR.
+   good release in a PR.
 3. **Release the fix** as a new, higher version through the normal route.
 
 What soundtapd does with it (`internal/update`): a release whose notes have a `Withdrawn:`
-line is handled as if it were not there. It is never "latest", not offered as a Core
+line is handled as if it were not there. It is never "latest", not offered as an
 update, and the Updates page and Home Assistant's update entity do not show it. soundtapd
 caches the release list for ten minutes, so a speaker can still offer it for that long. A
 release that disappears entirely (deleted, or turned back into a draft) is treated the same
@@ -305,7 +305,7 @@ What withdrawing does not do:
 ## Security fixes
 
 Ship a security fix as the next release. The automatic update installs only a newer signed
-Core release; withdraw affected releases when appropriate.
+release; withdraw affected releases when appropriate.
 
 ## The first-install feed
 
@@ -314,7 +314,7 @@ Bose's updater checks only the length and CRC32 the index states (ADR 0048), not
 Whoever controls that index chooses the software every speaker started from the installers
 gets, so the feed is the one input that reaches a speaker without our signature.
 
-**The feed belongs to its release.** Every Core release carries two assets next to its package:
+**The feed belongs to its release.** Every release carries two assets next to its package:
 `soundtouch` (the supported models) and `soundtouch-preview` (the preview models, which the
 installers send a speaker to only after its owner confirmed the preview, [ADR
 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). `sign-release.sh --publish`
@@ -323,15 +323,15 @@ writes them from the signed bytes of the release, checks them with
 release is still a draft, so they go public with it and nothing is committed to `main` (a token
 that could commit there would let any workflow with `contents: write` rewrite the feed). The
 feed check holds each index to one release: every supported model gets the same image, its URL is
-`https://github.com/stein155/soundtap/releases/download/os-vX.Y.Z/SoundTap-Core-X.Y.Z.stu`
+`https://github.com/stein155/soundtap/releases/download/vX.Y.Z/SoundTap-X.Y.Z.stu`
 (`X.Y.Z` may be an alpha's `X.Y.Z-alpha.N`, a published prerelease), its length and CRC are that
-asset's, and the asset's `.sig` states production Core `X.Y.Z` over its SHA-256 and verifies
+asset's, and the asset's `.sig` states production `kind=core` `X.Y.Z` over its SHA-256 and verifies
 with a key compiled into soundtapd. The preview feed gets the same check with `--preview`: the
-preview models only, and the release's `SoundTap-Core-X.Y.Z-preview.stu` with its own `.sig`.
+preview models only, and the release's `SoundTap-X.Y.Z-preview.stu` with its own `.sig`.
 Neither feed may list a model of the other.
 
 **Who reads it.** `install.sh` and `install.ps1` page through GitHub's release list (app and OS
-releases mixed, newest first) until they meet a stable `os-v*` release and take that release's
+releases mixed, newest first) until they meet a stable `v*` release and take that release's
 feeds. A stable release beats any alpha, even an older one: alphas count only while no stable OS
 release exists at all, and then only one that has the feeds. Versions go by number (alpha.10 is
 newer than alpha.9), and a draft or a release whose notes have a `Withdrawn:` line never counts.
@@ -406,7 +406,7 @@ expired.
 # From the repository root on Linux/GNU host tools. Tests do not build a release candidate.
 tools/ci/run-ci.sh    # make lint, make test and make vuln, side by side
 # After the cold production build, select the one intended artifact explicitly.
-python3 os/support/stu_check.py accept dist/SoundTap-Core-X.Y.Z.stu
+python3 os/support/stu_check.py accept dist/SoundTap-X.Y.Z.stu
 python3 os/support/rootfs_check.py --security-only --profile production output/os/target
 ```
 
@@ -424,7 +424,7 @@ Confirm on the installed candidate that nothing listens on port 22.
 
 ## Signing
 
-Each installable Core STU or app binary gets `<asset>.sig` (ADR 0048). The signing script
+Each installable STU or app binary gets `<asset>.sig` (ADR 0048). The signing script
 selects the one asset with a companion `.sha256`; it does not create separate signatures
 for the source archive or SBOM. `release.yml` never holds the key: it only makes a draft.
 **Sign** (`sign.yml`) signs it, in the [release environment](#the-release-environment), from
@@ -550,7 +550,7 @@ carries the same keys for the USB stick in `os/bootloader/uboot/soundtap-keys.h`
 from `release.go`: after a change to either key, run
 `UPDATE_UBOOT_KEYS=1 go test -run TestUbootKeys ./internal/release` in `app/` and commit the
 header in the same PR (`TestUbootKeysAreTheReleaseKeys` fails until then). A new key list
-changes `u-boot.img`, so the next Core release writes `NAND.U-Boot` on every speaker.
+changes `u-boot.img`, so the next release writes `NAND.U-Boot` on every speaker.
 
 Each private half has its own offline copy under its own passphrase, on separate media in
 separate places, so that one loss or theft does not take both. The active key, still under its
@@ -584,7 +584,7 @@ differs. None of it has been exercised yet.
    into `ReservePublicKey`, and regenerate U-Boot's key header. The retired active key is
    no longer in the list.
 3. Set the [release environment](#the-release-environment)'s two secrets to the old reserve,
-   now the active key, and its passphrase. Release Core and the app from that commit as usual.
+   now the active key, and its passphrase. Release SoundTap from that commit as usual.
    `sign.sh` checks the key against the `PublicKey` of the checkout it runs from, so `sign.yml`
    on `main` from that commit on signs with the old reserve. Speakers in the field accept it
    because they already trust the reserve.
@@ -610,22 +610,22 @@ Dropping a key from `release.go` revokes it only in the software that is replace
 speaker the key list lives in several places, and each keeps the old list until it is
 rewritten:
 
-- **Both Core slots.** A Core release writes only the inactive slot. The other slot keeps the
-  old soundtapd until the next Core install overwrites it, and a boot fallback to it brings
+- **Both slots.** A release writes only the inactive slot. The other slot keeps the
+  old soundtapd until the next install overwrites it, and a boot fallback to it brings
   the old list back.
 - **Not U-Boot.** The USB stick at power-on checks no signature (ADR 0130), so U-Boot holds no
   key list and a revoked key changes nothing there: whoever holds the speaker's keys at
   power-on can install from a stick, with or without a key.
 
-So a revoked key stays usable against a speaker until it has installed two Core releases
+So a revoked key stays usable against a speaker until it has installed two releases
 carrying the new list (one per slot); until then someone holding the key and with the
 speaker on their network or in their hands can still give it software.
 
 ## Hardware approval
 
-`sign-release.sh` refuses a Core release, an [alpha](#alphas) excepted, unless
+`sign-release.sh` refuses a release, an [alpha](#alphas) excepted, unless
 `tools/release/release_approval.py` accepts the reports directory, which `sign.yml` takes from
-`releases/os-vX.Y.Z/` on `main`: one report per model (`hardware-st10.json`, `hardware-st20.json`,
+`releases/vX.Y.Z/` on `main`: one report per model (`hardware-st10.json`, `hardware-st20.json`,
 `hardware-wla.json`, `hardware-st300.json`), each schema 2, naming the exact asset and its SHA-256, the device
 (ST10 `rhino`/`sm2`, ST20 `spotty`/`scm`, WLA `binky`/`sm2`, ST300 `ginger`/`sm2`), every check of that model as
 `pass`, and evidence files whose hashes still match. Every model passes the USB stick at
@@ -644,7 +644,7 @@ ramoops and the support archive carries it (`last-boot/console-ramoops-0`), from
 taken after a warm reboot of the candidate. Whoever does have a console may give its capture
 instead, named by its source.
 
-`releases/os-vX.Y.Z/` holds the four reports and their evidence files side by side, each
+`releases/vX.Y.Z/` holds the four reports and their evidence files side by side, each
 evidence file named `hardware-<model>-<what>` as its report names it. They are public. Redact
 them before their hashes go into the report, as recorded hardware evidence is redacted
 (`os/tests/fixtures/`): no credentials or account identifiers, serials as `SERIAL0000000000A`,
@@ -668,13 +668,13 @@ A green QEMU job on its own does not approve a release.
 ### Writing the reports
 
 `tools/release/hardware_report.py` writes one model's report and its evidence files, and checks
-them as `release_approval.py` does before anything lands in `releases/os-vX.Y.Z/`. Per model:
+them as `release_approval.py` does before anything lands in `releases/vX.Y.Z/`. Per model:
 
 1. Install the exact candidate (step 2 of [Steps](#steps)) and make a results file for it, kept
    outside the repository until it is done:
 
    ```sh
-   tools/release/hardware_report.py template --model st10 --stu SoundTap-Core-X.Y.Z.stu -o ~/hw/results-st10.json
+   tools/release/hardware_report.py template --model st10 --stu SoundTap-X.Y.Z.stu -o ~/hw/results-st10.json
    ```
 
    It lists every check of that model, empty, each with a hint at its section of
@@ -698,16 +698,16 @@ them as `release_approval.py` does before anything lands in `releases/os-vX.Y.Z/
 4. Write the report:
 
    ```sh
-   tools/release/hardware_report.py build --model st10 --stu SoundTap-Core-X.Y.Z.stu \
+   tools/release/hardware_report.py build --model st10 --stu SoundTap-X.Y.Z.stu \
      --results ~/hw/results-st10.json --bundle ~/hw/bundle-st10.zip \
      --serial-log-from-bundle \
-     --out releases/os-vX.Y.Z --redact "<the speaker's name>"
+     --out releases/vX.Y.Z --redact "<the speaker's name>"
    ```
 
    With a console capture of a boot of the candidate, give `--serial-log <file>
    --serial-log-source "<what it is>"` instead of `--serial-log-from-bundle`.
    It refuses while a check has not passed (and names it), when the results were filled for other
-   bytes, when the archive comes from another model or another Core version than the directory's
+   bytes, when the archive comes from another model or another SoundTap version than the directory's
    or holds no previous-boot console,
    when `/mnt/nv` is not `ubi1:persistent_volume`, and on the WLA when a board configuration is
    not the pinned one ([ADR 0047](docs/decisions/0047-wilink8-firmware-and-conf.md)). Before it
@@ -715,6 +715,6 @@ them as `release_approval.py` does before anything lands in `releases/os-vX.Y.Z/
    private and link-local addresses with `192.0.2.N` and `fe80::N`, and each `--redact` value
    with `<redacted>`; read the files before committing them. It writes `hardware-<model>.json`,
    its evidence files and `hardware-<model>-results.json`, the filled results with their notes.
-5. `tools/release/hardware_report.py check --stu SoundTap-Core-X.Y.Z.stu --reports releases/os-vX.Y.Z`
-   names each model still missing or failing; once it passes, commit `releases/os-vX.Y.Z/` in the
+5. `tools/release/hardware_report.py check --stu SoundTap-X.Y.Z.stu --reports releases/vX.Y.Z`
+   names each model still missing or failing; once it passes, commit `releases/vX.Y.Z/` in the
    reports PR of step 3.

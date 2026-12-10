@@ -272,7 +272,7 @@ sbom-build: configure
 	@$(BUILDROOT_MAKE) -s --no-print-directory show-info | "$(BUILDROOT)/utils/generate-cyclonedx" >"$(OUTPUT)/sbom.cdx.json"
 
 # The SBOM's packages against NVD; fails on an open CVE scoring 7.0 or more.
-# SBOM= takes another one, such as a release candidate's SoundTap-Core-X.Y.Z.cdx.json.
+# SBOM= takes another one, such as a release candidate's SoundTap-X.Y.Z.cdx.json.
 SBOM ?= $(OUTPUT)/sbom.cdx.json
 os-cves:
 	@$(DOCKER) run --rm --env NVD_API_KEY --env NVD_OUTAGE_WARNS -v "$(ROOT)/tools/release:/r:ro" -v "$(abspath $(SBOM)):/sbom.json:ro" \

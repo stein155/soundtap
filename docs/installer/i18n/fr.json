@@ -36,7 +36,7 @@
   "dl.checksum": "Somme de contrôle SHA-256",
   "dl.sha256Only": "Sa somme de contrôle se trouve dans le <a>fichier .sha256</a> juste à côté.",
   "dl.none": "Aucune version de SoundTap n’a encore été publiée. Les versions de test se trouvent sur la <a>page des versions</a>.",
-  "dl.error": "Impossible de trouver la dernière version. Téléchargez <code>SoundTap-Core-X.Y.Z.stu</code> depuis la <a>dernière version</a>.",
+  "dl.error": "Impossible de trouver la dernière version. Téléchargez <code>SoundTap-X.Y.Z.stu</code> depuis la <a>dernière version</a>.",
   "dl.checkHow": "Vérifier le téléchargement (facultatif)",
   "dl.checkText": "Comparez la somme de contrôle ci-dessus avec celle que votre ordinateur affiche pour le fichier :",
   "s4.step2": "Mettez l’enceinte en mode de configuration.",

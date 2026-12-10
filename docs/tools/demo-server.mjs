@@ -425,7 +425,7 @@ function api(path, dev, url) {
   }
   if (path === "/api/releases") {
     const stable = offer
-      ? { tag: "os-v0.2.0", name: "", notes: "", publishedAt: "" }
+      ? { tag: "v0.2.0", name: "", notes: "", publishedAt: "" }
       : null;
     return { current: "0.1.0", updatable: offer, stable, core: { current: "0.1.0", latest: stable } };
   }

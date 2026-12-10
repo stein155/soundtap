@@ -36,7 +36,7 @@
   "dl.checksum": "Sumă de control SHA-256",
   "dl.sha256Only": "Suma de control se află în <a>fișierul .sha256</a> de lângă el.",
   "dl.none": "Nu a fost publicată încă nicio versiune SoundTap. Versiunile de test sunt pe <a>pagina de versiuni</a>.",
-  "dl.error": "Cea mai recentă versiune nu a putut fi găsită. Descărcați <code>SoundTap-Core-X.Y.Z.stu</code> din <a>cea mai recentă versiune</a>.",
+  "dl.error": "Cea mai recentă versiune nu a putut fi găsită. Descărcați <code>SoundTap-X.Y.Z.stu</code> din <a>cea mai recentă versiune</a>.",
   "dl.checkHow": "Verificați fișierul descărcat (opțional)",
   "dl.checkText": "Comparați suma de control de mai sus cu cea pe care computerul o afișează pentru fișier:",
   "s4.step2": "Puneți difuzorul în modul de configurare.",

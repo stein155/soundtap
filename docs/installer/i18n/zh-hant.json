@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256 檢查碼",
   "dl.sha256Only": "它的檢查碼在旁邊的 <a>.sha256 檔案</a>裡。",
   "dl.none": "尚未發布任何 SoundTap 版本。測試版在<a>版本發布頁面</a>上。",
-  "dl.error": "查不到最新版本。請從<a>最新版本</a>下載 <code>SoundTap-Core-X.Y.Z.stu</code>。",
+  "dl.error": "查不到最新版本。請從<a>最新版本</a>下載 <code>SoundTap-X.Y.Z.stu</code>。",
   "dl.checkHow": "檢查下載的檔案（選用）",
   "dl.checkText": "將上方的檢查碼與您的電腦為該檔案顯示的檢查碼比對：",
   "s4.step2": "讓揚聲器進入設定模式。",

@@ -70,7 +70,7 @@ working way back. The installers list them as previews and need Bose software 27
   `preview`.
 
 Once confirmed, the installers send the speaker to the preview feed, which names the release's
-preview package, `SoundTap-Core-X.Y.Z-preview.stu`: the same system with an installer that also
+preview package, `SoundTap-X.Y.Z-preview.stu`: the same system with an installer that also
 installs on previews, while the plain package refuses them.
 
 The installers refuse the Lifestyle 600/650 module. The code carries it, but it has no
@@ -157,24 +157,24 @@ enough. The release page below has the package and its SHA-256 checksum.
 
 ### 1. Download and check the package
 
-SoundTap comes as one file for every model, `SoundTap-Core-X.Y.Z.stu`. The speaker picks the
+SoundTap comes as one file for every model, `SoundTap-X.Y.Z.stu`. The speaker picks the
 parts that belong to it. A [preview](#1-which-speaker-you-have) takes
-`SoundTap-Core-X.Y.Z-preview.stu` from the same release instead, with its own `.sha256`.
+`SoundTap-X.Y.Z-preview.stu` from the same release instead, with its own `.sha256`.
 
 1. Open the [newest release](https://github.com/stein155/soundtap/releases) and
-   download `SoundTap-Core-X.Y.Z.stu` and `SoundTap-Core-X.Y.Z.stu.sha256`.
+   download `SoundTap-X.Y.Z.stu` and `SoundTap-X.Y.Z.stu.sha256`.
 2. Check that the download is complete and unchanged:
 
    ```sh
-   sha256sum -c SoundTap-Core-*.stu.sha256          # Linux
-   shasum -a 256 -c SoundTap-Core-*.stu.sha256      # macOS
+   sha256sum -c SoundTap-*.stu.sha256          # Linux
+   shasum -a 256 -c SoundTap-*.stu.sha256      # macOS
    ```
 
-   On Windows, `certutil -hashfile SoundTap-Core-X.Y.Z.stu SHA256` prints the hash; compare it
+   On Windows, `certutil -hashfile SoundTap-X.Y.Z.stu SHA256` prints the hash; compare it
    with the one in the `.sha256` file.
 
 > [!NOTE]
-> Until the first release (`os-v1.0.0`) is out, the newest package is an alpha: a prerelease,
+> Until the first release (`v1.0.0`) is out, the newest package is an alpha: a prerelease,
 > signed like a release, that has not yet passed every model's hardware test.
 
 ### 2. Put the speaker in setup mode
@@ -194,7 +194,7 @@ No cable and no computer are needed: a phone with a browser will do.
    `http://192.168.1.1:17008/update.html`, on the other models
    `http://192.0.2.1:17008/update.html`. If it does not open, use the gateway address your
    phone or computer shows for that network.
-2. Bose's update page shows an upload form. Choose `SoundTap-Core-X.Y.Z.stu` and send it.
+2. Bose's update page shows an upload form. Choose `SoundTap-X.Y.Z.stu` and send it.
 
 Uploading takes about two to three minutes; keep the page open until it answers.
 
@@ -206,7 +206,7 @@ From a terminal the same upload is one command (on a SoundTouch 20 use `192.168.
 of `192.0.2.1`):
 
 ```sh
-curl -X POST -H 'Expect:' -F 'filename=@SoundTap-Core-X.Y.Z.stu;type=application/octet-stream' http://192.0.2.1:17008/update.html
+curl -X POST -H 'Expect:' -F 'filename=@SoundTap-X.Y.Z.stu;type=application/octet-stream' http://192.0.2.1:17008/update.html
 ```
 
 If it answers HTTP 500, do not send the package again straight away: wait until you are sure
@@ -382,7 +382,7 @@ with exactly what you did.
 
 SoundTap updates as one system from the speaker's *Settings → Updates* page:
 
-- **SoundTap** (`SoundTap-Core-X.Y.Z.stu`): the whole system. It is written into the *other*
+- **SoundTap** (`SoundTap-X.Y.Z.stu`): the whole system. It is written into the *other*
   half of the speaker's storage while the current one keeps running. The new version has to
   stay up for a minute before the speaker keeps it (a SoundTouch 20 also waits until its
   network chip runs SoundTap's app, longer when that app is new); if it does not, the
@@ -415,10 +415,10 @@ speaker you mean:
 
 ```sh
 SPEAKER=soundtap-st10-a1b2c3.local
-curl --fail -X POST --data-binary @SoundTap-Core-1.0.0.stu \
+curl --fail -X POST --data-binary @SoundTap-1.0.0.stu \
      -H 'Content-Type: application/octet-stream' \
      -H 'X-SoundTap-Confirm: install' \
-     -H "X-SoundTap-Signature: $(cat SoundTap-Core-1.0.0.stu.sig)" \
+     -H "X-SoundTap-Signature: $(cat SoundTap-1.0.0.stu.sig)" \
      "http://$SPEAKER/api/firmware?install=1" && \
 curl --fail -X POST -d '{"confirm":true}' "http://$SPEAKER/api/reboot"
 ```

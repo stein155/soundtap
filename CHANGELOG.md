@@ -2,8 +2,8 @@
 
 What changed for owners of a speaker running SoundTap, release by release. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). SoundTap releases use the `os-vX.Y.Z` tag;
-earlier releases also had separate `app-vX.Y.Z` sections.
+[Semantic Versioning](https://semver.org/). SoundTap releases use the `vX.Y.Z` tag
+(`os-vX.Y.Z` up to 0.1.0-alpha.22); earlier releases also had separate `app-vX.Y.Z` sections.
 
 ## [Unreleased]
 

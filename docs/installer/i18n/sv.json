@@ -36,7 +36,7 @@
   "dl.checksum": "Kontrollsumma (SHA-256)",
   "dl.sha256Only": "Kontrollsumman finns i <a>.sha256-filen</a> bredvid.",
   "dl.none": "Ingen version av SoundTap har publicerats än. Testversioner finns på <a>versionssidan</a>.",
-  "dl.error": "Det gick inte att hitta den senaste versionen. Ladda ner <code>SoundTap-Core-X.Y.Z.stu</code> från <a>den senaste versionen</a>.",
+  "dl.error": "Det gick inte att hitta den senaste versionen. Ladda ner <code>SoundTap-X.Y.Z.stu</code> från <a>den senaste versionen</a>.",
   "dl.checkHow": "Kontrollera nedladdningen (valfritt)",
   "dl.checkText": "Jämför kontrollsumman ovan med den som din dator visar för filen:",
   "s4.step2": "Sätt högtalaren i installationsläge.",

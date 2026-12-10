@@ -36,7 +36,7 @@
   "dl.checksum": "Suma de comprobación SHA-256",
   "dl.sha256Only": "Su suma de comprobación está en el <a>archivo .sha256</a> que hay al lado.",
   "dl.none": "Todavía no se ha publicado ninguna versión de SoundTap. Las versiones de prueba están en la <a>página de versiones</a>.",
-  "dl.error": "No se pudo consultar cuál es la última versión. Descarga <code>SoundTap-Core-X.Y.Z.stu</code> desde la <a>última versión publicada</a>.",
+  "dl.error": "No se pudo consultar cuál es la última versión. Descarga <code>SoundTap-X.Y.Z.stu</code> desde la <a>última versión publicada</a>.",
   "dl.checkHow": "Comprobar el archivo descargado (opcional)",
   "dl.checkText": "Compara la suma de comprobación de arriba con la que muestra tu ordenador para el archivo:",
   "s4.step2": "Pon el altavoz en modo de configuración.",

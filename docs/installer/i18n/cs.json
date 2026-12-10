@@ -36,7 +36,7 @@
   "dl.checksum": "Kontrolní součet SHA-256",
   "dl.sha256Only": "Kontrolní součet najdete v <a>souboru .sha256</a> vedle něj.",
   "dl.none": "Zatím nevyšla žádná verze SoundTap. Testovací sestavení najdete na <a>stránce vydání</a>.",
-  "dl.error": "Nejnovější verzi se nepodařilo zjistit. Stáhněte si <code>SoundTap-Core-X.Y.Z.stu</code> z <a>nejnovějšího vydání</a>.",
+  "dl.error": "Nejnovější verzi se nepodařilo zjistit. Stáhněte si <code>SoundTap-X.Y.Z.stu</code> z <a>nejnovějšího vydání</a>.",
   "dl.checkHow": "Ověření staženého souboru (volitelné)",
   "dl.checkText": "Porovnejte kontrolní součet výše s tím, který pro soubor ukáže váš počítač:",
   "s4.step2": "Přepněte reproduktor do režimu nastavení.",

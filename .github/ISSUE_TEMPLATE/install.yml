@@ -34,7 +34,7 @@ body:
     attributes:
       label: Package and its SHA-256
       description: File name and `sha256sum` of the .stu you installed.
-      placeholder: SoundTap-Core-0.1.0.stu  3f9a…
+      placeholder: SoundTap-0.1.0.stu  3f9a…
     validations:
       required: true
   - type: textarea

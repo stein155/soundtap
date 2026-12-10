@@ -286,12 +286,12 @@ into the speaker:
 
 ```mermaid
 flowchart LR
-  CI[build.yml] --> STU[SoundTap-Core-X.Y.Z.stu]
-  CI --> PRE["SoundTap-Core-X.Y.Z-preview.stu<br/>same payloads, preview installer"]
+  CI[build.yml] --> STU[SoundTap-X.Y.Z.stu]
+  CI --> PRE["SoundTap-X.Y.Z-preview.stu<br/>same payloads, preview installer"]
   STU -->|first install| S17[stock updater :17008] --> INST[soundtap-installer]
   PRE -->|first install, preview models only| S17
   STU -->|upload, key held on the speaker| API["POST /api/firmware"] --> TRIAL{"running slot<br/>on trial?"}
-  STU -->|newer signed os-v release, one confirmation, no key| CORE["POST /api/core-update<br/>downloads and streams"] --> TRIAL
+  STU -->|newer signed release, one confirmation, no key| CORE["POST /api/core-update<br/>downloads and streams"] --> TRIAL
   TRIAL -->|yes| WAIT["409 boot_unconfirmed<br/>nothing written"]
   TRIAL -->|no| INST
   INST --> SLOT[inactive slot] --> RB["reboot<br/>core-update: by itself"] --> CONF{"alive after 60 s?<br/>ST20: BCO link up"}
@@ -326,7 +326,7 @@ A SoundTap release contains the whole system ([ADR 0140](../decisions/0140-one-s
 
 ```mermaid
 flowchart LR
-  REL["release.yml: os-vX.Y.Z, SoundTap-Core-X.Y.Z.stu"] --> UI[Updates page]
+  REL["release.yml: vX.Y.Z, SoundTap-X.Y.Z.stu"] --> UI[Updates page]
   UI --> API["POST /api/core-update"] --> SLOT[Verified stream into the spare slot] --> REBOOT[Restart]
 ```
 
@@ -466,8 +466,8 @@ flowchart LR
   main --> CB[build.yml profile=production<br/>fresh output, downloads + ccache]
   main --> REPRO[reproducible.yml weekly: make repro-check<br/>two clean builds, same SHA256SUMS and STU]
   CB --> HW[hardware test on ST10, WLA, ST20, ST300]
-  HW --> REL[release.yml: tag os-vX.Y.Z, draft exact bytes]
-  HW --> REP["hardware reports PR: releases/os-vX.Y.Z/"]
+  HW --> REL[release.yml: tag vX.Y.Z, draft exact bytes]
+  HW --> REP["hardware reports PR: releases/vX.Y.Z/"]
   CB -. alpha X.Y.Z-alpha.N: no hardware reports, a prerelease .-> REL
   REL --> SIGN[sign.yml in the release environment, main only:<br/>release key secret, still a draft]
   REP -. a Core release X.Y.Z: the four reports on main .-> SIGN
@@ -477,7 +477,7 @@ flowchart LR
 ```
 
 - Every workflow runs on GitHub-hosted runners and calls the repository's own entry points, `tools/ci/run-ci.sh` and `tools/ci/run-build.sh`, which a developer's own build machine runs too ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)).
-- Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a Core release is signed against its four hardware reports in `releases/os-vX.Y.Z/` ([ADR 0035](../decisions/0035-releases.md)).
+- Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a Core release is signed against its four hardware reports in `releases/vX.Y.Z/` ([ADR 0035](../decisions/0035-releases.md)).
 - Speakers trust two compiled release keys, the active one and a reserve, in soundtapd; the USB stick at power-on checks no signature ([ADR 0130](../decisions/0130-usb-stick-recovery.md)). Only a signed release the speaker fetches itself installs without anyone at the speaker, in one tap on the Updates page, and only a release newer than the running one; every upload, signed or not, waits for the hold on the speaker, and an own build or any other `.stu` installs unsigned that way on any profile. The first-install feed `updates/soundtouch` and the preview models' `updates/soundtouch-preview` are held to a signed release by code-owner review and `feed.yml` ([ADR 0048](../decisions/0048-signed-updates.md), [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), [RELEASING.md](../../RELEASING.md#the-first-install-feed)).
 - One pipeline: Buildroot, one profile `os/configs/soundtap_defconfig` ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)). `make os` builds it, `make stu` packages it with
   `os/installer/build-universal-stu.sh`. Neither the repository nor the STU holds Bose files

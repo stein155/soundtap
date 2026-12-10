@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256-kontrolsum",
   "dl.sha256Only": "Kontrolsummen står i <a>.sha256-filen</a> ved siden af.",
   "dl.none": "Der er endnu ikke udgivet nogen version af SoundTap. Testversioner ligger på <a>udgivelsessiden</a>.",
-  "dl.error": "Den nyeste version kunne ikke findes. Hent <code>SoundTap-Core-X.Y.Z.stu</code> fra den <a>nyeste udgivelse</a>.",
+  "dl.error": "Den nyeste version kunne ikke findes. Hent <code>SoundTap-X.Y.Z.stu</code> fra den <a>nyeste udgivelse</a>.",
   "dl.checkHow": "Tjek den hentede fil (valgfrit)",
   "dl.checkText": "Sammenlign kontrolsummen ovenfor med den, din computer viser for filen:",
   "s4.step2": "Sæt højttaleren i opsætningstilstand.",

@@ -36,7 +36,7 @@
   "dl.checksum": "Kontrolna vsota SHA-256",
   "dl.sha256Only": "Njena kontrolna vsota je v <a>datoteki .sha256</a> poleg nje.",
   "dl.none": "Nobena izdaja SoundTap še ni bila objavljena. Preizkusne različice so na <a>strani z izdajami</a>.",
-  "dl.error": "Najnovejše izdaje ni bilo mogoče najti. Prenesite <code>SoundTap-Core-X.Y.Z.stu</code> iz <a>najnovejše izdaje</a>.",
+  "dl.error": "Najnovejše izdaje ni bilo mogoče najti. Prenesite <code>SoundTap-X.Y.Z.stu</code> iz <a>najnovejše izdaje</a>.",
   "dl.checkHow": "Preverite prenos (neobvezno)",
   "dl.checkText": "Primerjajte zgornjo kontrolno vsoto s tisto, ki jo za datoteko prikaže vaš računalnik:",
   "s4.step2": "Zvočnik preklopite v način nastavitve.",

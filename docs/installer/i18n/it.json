@@ -36,7 +36,7 @@
   "dl.checksum": "Checksum SHA-256",
   "dl.sha256Only": "Il suo checksum si trova nel <a>file .sha256</a> accanto.",
   "dl.none": "Non è ancora stata pubblicata nessuna versione di SoundTap. Le versioni di prova si trovano nella <a>pagina delle versioni</a>.",
-  "dl.error": "Impossibile trovare l’ultima versione. Scarica <code>SoundTap-Core-X.Y.Z.stu</code> dall’<a>ultima versione pubblicata</a>.",
+  "dl.error": "Impossibile trovare l’ultima versione. Scarica <code>SoundTap-X.Y.Z.stu</code> dall’<a>ultima versione pubblicata</a>.",
   "dl.checkHow": "Verifica il download (facoltativo)",
   "dl.checkText": "Confronta il checksum qui sopra con quello che il tuo computer mostra per il file:",
   "s4.step2": "Metti il diffusore in modalità di configurazione.",

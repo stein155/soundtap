@@ -8,6 +8,9 @@ installers can discover and verify them. The first stable release is 1.0.0; the 
 0.1.0-alpha.22 is the last `os-v` release and reads both tag forms; it is never withdrawn,
 since older speakers read only the first page of 100 releases and reach later ones through it.
 
+Revised 2026-12-10: from the release after 0.1.0-alpha.22 the tag is `vX.Y.Z` and the
+packages are `SoundTap-X.Y.Z.stu` and `SoundTap-X.Y.Z-preview.stu`, still signed `kind=core`.
+
 This supersedes the two release lanes in ADR 0035 and the release app update path in
 ADRs 0048 and 0118. A release updates the whole system and reboots into the other slot;
 the signed upload and developer override remain available with a physical press.

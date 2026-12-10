@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256 校验和",
   "dl.sha256Only": "它的校验和在旁边的 <a>.sha256 文件</a>里。",
   "dl.none": "尚未发布任何 SoundTap 版本。测试版在<a>版本发布页面</a>上。",
-  "dl.error": "无法查到最新版本。请从<a>最新版本</a>下载 <code>SoundTap-Core-X.Y.Z.stu</code>。",
+  "dl.error": "无法查到最新版本。请从<a>最新版本</a>下载 <code>SoundTap-X.Y.Z.stu</code>。",
   "dl.checkHow": "检查下载的文件（可选）",
   "dl.checkText": "将上面的校验和与您的电脑为该文件显示的校验和进行比较：",
   "s4.step2": "让扬声器进入设置模式。",

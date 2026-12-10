@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256 checksum",
   "dl.sha256Only": "Its checksum is in the <a>.sha256 file</a> next to it.",
   "dl.none": "No SoundTap release has been published yet. Test builds are on the <a>releases page</a>.",
-  "dl.error": "The latest release could not be looked up. Download <code>SoundTap-Core-X.Y.Z.stu</code> from the <a>latest release</a>.",
+  "dl.error": "The latest release could not be looked up. Download <code>SoundTap-X.Y.Z.stu</code> from the <a>latest release</a>.",
   "dl.checkHow": "Check the download (optional)",
   "dl.checkText": "Compare the checksum above with the one your computer prints for the file:",
   "s4.step2": "Put the speaker in setup mode.",

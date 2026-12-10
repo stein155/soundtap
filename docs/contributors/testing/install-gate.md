@@ -27,7 +27,7 @@ directory; its scratch files go to `output/nandsim.*` in the checkout:
 ```sh
 tools/ci/run-build.sh gate                      # the cells below, from the model table
 SCENARIOS="wla/8/none" tools/ci/run-build.sh gate   # any cells you name
-SCENARIOS="st10/8/none wla/9/some/cut" os/tests/installer/nandsim-install-test.sh dist/SoundTap-Core-*.stu
+SCENARIOS="st10/8/none wla/9/some/cut" os/tests/installer/nandsim-install-test.sh dist/SoundTap-*.stu
 ```
 
 **How it works.** `soundtapd` (built for the runner's architecture, with the production
@@ -148,7 +148,7 @@ Script: [`os/tests/installer/rootfs-run-test.sh`](../../../os/tests/installer/ro
 [`build.yml`](../../../.github/workflows/build.yml), about a minute once its image is cached:
 
 ```sh
-os/tests/installer/rootfs-run-test.sh dist/SoundTap-Core-*.stu
+os/tests/installer/rootfs-run-test.sh dist/SoundTap-*.stu
 ```
 
 Layer 1 runs a `soundtapd` built for the runner's architecture. This layer runs the one
@@ -196,10 +196,10 @@ What an owner runs, step by step, on a production candidate:
 
 | Step | Command | At the speaker |
 | --- | --- | --- |
-| Install the candidate, prove it boots from the other slot and confirms | `tools/hil/install-candidate.sh <ip> SoundTap-Core-X.Y.Z.stu` | two holds: the install, the reboot |
+| Install the candidate, prove it boots from the other slot and confirms | `tools/hil/install-candidate.sh <ip> SoundTap-X.Y.Z.stu` | two holds: the install, the reboot |
 | Try a soundtapd build without a Core install | `tools/hil/install-app.sh <ip> output/app/soundtapd` | one hold |
-| Soak: installs, warm reboots, cold boots | `tools/hil/boot-soak.sh <ip> SoundTap-Core-X.Y.Z.stu 5 3 3` | two holds per install, one per warm reboot, a power cut per cold boot |
-| Rollback by boot count | `tools/hil/rollback-check.sh <ip> SoundTap-Core-X.Y.Z.stu` | three holds (the install, the reboot into it, the final reboot) and four power cuts, each at once |
+| Soak: installs, warm reboots, cold boots | `tools/hil/boot-soak.sh <ip> SoundTap-X.Y.Z.stu 5 3 3` | two holds per install, one per warm reboot, a power cut per cold boot |
+| Rollback by boot count | `tools/hil/rollback-check.sh <ip> SoundTap-X.Y.Z.stu` | three holds (the install, the reboot into it, the final reboot) and four power cuts, each at once |
 
 `install-candidate.sh` installs through `POST /api/firmware?install=1` (shared bootloaders
 written when different), reboots through `POST /api/reboot` like the web UI, and with
@@ -210,7 +210,7 @@ With the candidate of 2026-10-26 it passed on the WLA and caught a stalled warm 
 on the ST20. `SOUNDTAP_CONFIRM=downgrade` installs a bench build over a newer release.
 
 ```sh
-tools/hil/install-candidate.sh 192.0.2.126 SoundTap-Core-0.1.0.stu
+tools/hil/install-candidate.sh 192.0.2.126 SoundTap-0.1.0.stu
 ```
 
 When only soundtapd changed, a Core build is not needed to try it on a speaker. `make app`
@@ -257,7 +257,7 @@ The rollback by boot count has its own script,
 boot-counting U-Boot, including the SCM ST20 (ADR 0009/0010):
 
 ```sh
-tools/hil/rollback-check.sh 192.0.2.126 SoundTap-Core-X.Y.Z.stu
+tools/hil/rollback-check.sh 192.0.2.126 SoundTap-X.Y.Z.stu
 ```
 
 It keeps every boot of the slot under test from confirming, then checks that U-Boot falls back

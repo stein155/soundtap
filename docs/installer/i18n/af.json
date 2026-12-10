@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256-kontrolesom",
   "dl.sha256Only": "Die kontrolesom is in die <a>.sha256-lêer</a> daarnaas.",
   "dl.none": "Daar is nog geen SoundTap-weergawe uitgereik nie. Toetsweergawes is op die <a>vrystellingsbladsy</a>.",
-  "dl.error": "Die nuutste weergawe kon nie opgesoek word nie. Laai <code>SoundTap-Core-X.Y.Z.stu</code> af van die <a>nuutste vrystelling</a>.",
+  "dl.error": "Die nuutste weergawe kon nie opgesoek word nie. Laai <code>SoundTap-X.Y.Z.stu</code> af van die <a>nuutste vrystelling</a>.",
   "dl.checkHow": "Kontroleer die afgelaaide lêer (opsioneel)",
   "dl.checkText": "Vergelyk die kontrolesom hierbo met die een wat jou rekenaar vir die lêer wys:",
   "s4.step2": "Sit die luidspreker in opstelmodus.",

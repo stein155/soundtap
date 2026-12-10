@@ -28,7 +28,7 @@ Each speaker's AIC3256 codec script is copied from that speaker's own stock firm
 ## Third-party components in the image
 
 Every package in the image, by its Buildroot name. The exact source of each, with its patches,
-is in the `SoundTap-Core-X.Y.Z-sources.tar` published next to each release (`make legal-info`;
+is in the `SoundTap-X.Y.Z-sources.tar` published next to each release (`make legal-info`;
 `legal-info/manifest.csv` there has the version and licence files). `make legal-info` fails
 when a package in that manifest is missing from these tables.
 

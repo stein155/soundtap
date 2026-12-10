@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256 체크섬",
   "dl.sha256Only": "체크섬은 옆에 있는 <a>.sha256 파일</a>에 있습니다.",
   "dl.none": "아직 게시된 SoundTap 릴리스가 없습니다. 테스트 버전은 <a>릴리스 페이지</a>에 있습니다.",
-  "dl.error": "최신 릴리스를 찾을 수 없습니다. <a>최신 릴리스</a>에서 <code>SoundTap-Core-X.Y.Z.stu</code>를 다운로드하십시오.",
+  "dl.error": "최신 릴리스를 찾을 수 없습니다. <a>최신 릴리스</a>에서 <code>SoundTap-X.Y.Z.stu</code>를 다운로드하십시오.",
   "dl.checkHow": "다운로드 확인(선택 사항)",
   "dl.checkText": "위의 체크섬을 컴퓨터가 이 파일에 대해 표시하는 체크섬과 비교하십시오:",
   "s4.step2": "스피커를 설정 모드로 전환하십시오.",

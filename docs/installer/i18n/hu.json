@@ -36,7 +36,7 @@
   "dl.checksum": "SHA-256 ellenőrzőösszeg",
   "dl.sha256Only": "Az ellenőrzőösszege a mellette lévő <a>.sha256 fájlban</a> található.",
   "dl.none": "Még nem jelent meg SoundTap kiadás. A tesztverziók a <a>kiadások oldalán</a> vannak.",
-  "dl.error": "A legújabb kiadást nem sikerült lekérdezni. Töltse le a <code>SoundTap-Core-X.Y.Z.stu</code> fájlt a <a>legújabb kiadásból</a>.",
+  "dl.error": "A legújabb kiadást nem sikerült lekérdezni. Töltse le a <code>SoundTap-X.Y.Z.stu</code> fájlt a <a>legújabb kiadásból</a>.",
   "dl.checkHow": "A letöltés ellenőrzése (nem kötelező)",
   "dl.checkText": "Hasonlítsa össze a fenti ellenőrzőösszeget azzal, amelyet a számítógépe kiír a fájlhoz:",
   "s4.step2": "Kapcsolja a hangszórót beállítási módba.",

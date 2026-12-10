@@ -440,7 +440,7 @@ with that board's NAND backup, and an install needs a separately authorised sess
 Run the same install, reboot, persistent-state, recovery and rollback gates as above on the
 ST20, with OLED and BCO networking in place of ST10 LEDs/SCM Wi-Fi. Record the device as
 model `SoundTouch 20`, variant `spotty`, module type `scm` (what SoundTap reports), and put the
-completed `hardware-st20.json` with the other reports in `releases/os-vX.Y.Z/`, which `sign.yml`
+completed `hardware-st20.json` with the other reports in `releases/vX.Y.Z/`, which `sign.yml`
 signs against ([RELEASING.md](../../RELEASING.md)).
 
 Owner run, 2026-11-29 evening: a SoundTouch 20 Series II (second generation) ran

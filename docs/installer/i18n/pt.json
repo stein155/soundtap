@@ -36,7 +36,7 @@
   "dl.checksum": "Soma de verificação SHA-256",
   "dl.sha256Only": "A soma de verificação está no <a>arquivo .sha256</a> ao lado dele.",
   "dl.none": "Nenhuma versão do SoundTap foi publicada ainda. Versões de teste estão na <a>página de versões</a>.",
-  "dl.error": "Não foi possível encontrar a versão mais recente. Baixe <code>SoundTap-Core-X.Y.Z.stu</code> da <a>versão mais recente</a>.",
+  "dl.error": "Não foi possível encontrar a versão mais recente. Baixe <code>SoundTap-X.Y.Z.stu</code> da <a>versão mais recente</a>.",
   "dl.checkHow": "Verificar o download (opcional)",
   "dl.checkText": "Compare a soma de verificação acima com a que seu computador mostra para o arquivo:",
   "s4.step2": "Coloque o alto-falante no modo de configuração.",

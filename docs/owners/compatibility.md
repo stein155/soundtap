@@ -52,7 +52,7 @@ implemented route is not a proven one. The installers offer a preview only when 
 it by name and confirms it as one ([installing](install.md#1-which-speaker-you-have)); they do
 not offer the Lifestyle 600/650 module, which has no way back, nor a Lifestyle's newer (SM2)
 adapter, which they cannot tell apart from that module. A preview installs only from the
-release's preview package, `SoundTap-Core-X.Y.Z-preview.stu`, which the installers fetch through
+release's preview package, `SoundTap-X.Y.Z-preview.stu`, which the installers fetch through
 the preview feed once its owner confirmed it.
 
 | Model | Variant | Runs as | Recovery | Page |
