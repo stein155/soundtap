@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.23] - 2026-12-11
+
 ### Changed
 
 - The update file is now `SoundTap-X.Y.Z.stu`. A speaker on 0.1.0-alpha.21 or older updates to 0.1.0-alpha.22 first and then to this release, or you upload this `.stu` with its `.sig` on its Updates page.
