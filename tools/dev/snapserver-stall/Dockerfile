@@ -5,6 +5,7 @@
 FROM debian:bookworm@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake patch pkg-config \
     libboost-dev libsoxr-dev ca-certificates curl python3 && rm -rf /var/lib/apt/lists/*
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 WORKDIR /src
 RUN curl -fsSL -o snapcast.tar.gz https://github.com/badaix/snapcast/archive/v0.35.0.tar.gz && \
     echo "cb75a71479bf52910bf5f47ae8120ec41c89459b0d77d7cd560e674e437ef050  snapcast.tar.gz" | sha256sum -c && \

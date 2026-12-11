@@ -17,8 +17,11 @@ import sys
 import termios
 import threading
 import time
+from pathlib import Path
 
 FIFO = "/tmp/tap.pcm"
+CONF = Path("/tmp/snapserver.conf")
+LOG = Path("/tmp/snapserver.log")
 RATE, FRAME = 46875, 4
 BLOCK = RATE * FRAME // 50  # 20 ms, under PIPE_BUF, so a write is whole or EAGAIN
 PIPE_BYTES = 262144  # audio.TapPipeBytes
@@ -27,12 +30,16 @@ DRAINED = 0.15  # s: a writer burst plus a chunk
 LIMIT = 1.0  # s a stall may take to drain
 
 
-def ms(b):
+def ms(b: int) -> float:
+    """Bytes of audio as milliseconds."""
     return b * 1000 / (RATE * FRAME)
 
 
 class Tap(threading.Thread):
-    def __init__(self):
+    """soundtapd's tap: writes in real time without blocking and counts what did not fit."""
+
+    def __init__(self) -> None:
+        """Open the FIFO's write end at the tap's pipe size."""
         super().__init__(daemon=True)
         self.fd = os.open(FIFO, os.O_WRONLY | os.O_NONBLOCK)
         fcntl.fcntl(self.fd, F_SETPIPE_SZ, PIPE_BYTES)
@@ -40,7 +47,8 @@ class Tap(threading.Thread):
         self.paused = threading.Event()
         self.block = os.urandom(BLOCK)
 
-    def run(self):
+    def run(self) -> None:
+        """Write a block every 20 ms unless paused."""
         due = time.monotonic()
         while True:
             due += 0.02
@@ -53,11 +61,12 @@ class Tap(threading.Thread):
                 self.dropped += BLOCK
 
 
-def backlog(meter):
+def backlog(meter: int) -> float:
+    """Seconds of audio queued in the FIFO."""
     return struct.unpack("i", fcntl.ioctl(meter, termios.FIONREAD, b"\0\0\0\0"))[0] / (RATE * FRAME)
 
 
-def watch(meter, secs):
+def watch(meter: int, secs: float) -> list[tuple[float, float]]:
     """[(t, backlog s)] every 20 ms for secs."""
     out, t0 = [], time.monotonic()
     while time.monotonic() - t0 < secs:
@@ -66,23 +75,23 @@ def watch(meter, secs):
     return out
 
 
-def main():
+def main() -> int:
+    """Run the stalls and the writer pause; 0 when every one passed."""
     os.mkfifo(FIFO)
     meter = os.open(FIFO, os.O_RDONLY | os.O_NONBLOCK)
     tap = Tap()
-    with open("/tmp/snapserver.conf", "w") as conf:
-        conf.write(
-            "[server]\nthreads = 0\nmdns_enabled = false\n[http]\nenabled = false\n"
-            f"[stream]\nsource = pipe://{FIFO}?name=T&mode=read&sampleformat={RATE}:16:2&codec=pcm&chunk_ms=20\n"
-            "buffer = 1000\n[logging]\nfilter = *:info\nsink = stdout\n"
-        )
-    log = open("/tmp/snapserver.log", "w")
-    srv = subprocess.Popen(["snapserver", "-c", "/tmp/snapserver.conf"], stdout=log, stderr=subprocess.STDOUT)
+    CONF.write_text(
+        "[server]\nthreads = 0\nmdns_enabled = false\n[http]\nenabled = false\n"
+        f"[stream]\nsource = pipe://{FIFO}?name=T&mode=read&sampleformat={RATE}:16:2&codec=pcm&chunk_ms=20\n"
+        "buffer = 1000\n[logging]\nfilter = *:info\nsink = stdout\n",
+    )
+    with LOG.open("w") as log:
+        srv = subprocess.Popen(["snapserver", "-c", str(CONF)], stdout=log, stderr=subprocess.STDOUT)
     tap.start()
     time.sleep(4)
     ok = True
 
-    def stall(label, secs):
+    def stall(label: str, secs: float) -> None:
         nonlocal ok
         dropped0 = tap.dropped
         srv.send_signal(signal.SIGSTOP)
@@ -108,12 +117,12 @@ def main():
 
     # A writer pause: the read after it is late with almost nothing queued, which is new
     # audio and must be read, not dropped.
-    drops = open("/tmp/snapserver.log").read().count("too late for")
+    drops = LOG.read_text().count("too late for")
     tap.paused.set()
     time.sleep(1.5)
     tap.paused.clear()
     trace = watch(meter, 2)
-    dropped_after_pause = open("/tmp/snapserver.log").read().count("too late for") - drops
+    dropped_after_pause = LOG.read_text().count("too late for") - drops
     good = dropped_after_pause == 0 and max(b for _, b in trace) < DRAINED
     ok &= good
     print(f"writer pause 1.5 s: backlog at most {max(b for _, b in trace) * 1000:.0f} ms after it, "
@@ -121,7 +130,7 @@ def main():
 
     srv.terminate()
     srv.wait(5)
-    for line in open("/tmp/snapserver.log"):
+    for line in LOG.read_text().splitlines():
         if "too late for" in line or "resync" in line.lower():
             print("  snapserver:", line.strip())
     print("PASS" if ok else "FAIL")

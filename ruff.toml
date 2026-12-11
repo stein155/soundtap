@@ -44,6 +44,8 @@ ignore = [
 # A standalone check run in its own container: INP001, no package; S108, shairport-sync's fixed
 # FIFO path in /tmp; T201, its report.
 "tools/dev/mrp-relay-stall/stall.py" = ["INP001", "S108", "T201"]
+# The same for snapserver's stall check, which starts the snapserver on its container's PATH (S603, S607).
+"tools/dev/snapserver-stall/stall.py" = ["INP001", "S108", "S603", "S607", "T201"]
 "os/support/buildroot_wla_nand_check.py" = ["T201"]
 "os/support/check_dts_memory.py" = ["T201"]
 "os/support/check_provenance.py" = ["S603", "S607", "T201"]
