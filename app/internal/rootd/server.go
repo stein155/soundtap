@@ -414,6 +414,18 @@ func descriptors(req *Request, files []*os.File) (*os.File, []*os.File, error) {
 	return input, extra, nil
 }
 
+// readMcASP answers mcasp.read: GBLCTLX in Value, or Out "idle" for an unclocked module.
+func (s *Server) readMcASP() (Response, error) {
+	gblctlx, idle, err := s.McASP()
+
+	resp := Response{Out: "", Value: gblctlx, Exit: 0, Error: ""}
+	if idle {
+		resp.Out = "idle"
+	}
+
+	return resp, err
+}
+
 // doOther carries out every request that is not a NAND one.
 func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 	switch req.Op {
@@ -436,12 +448,7 @@ func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 
 		return answer(""), nil
 	case OpMcASPRead:
-		gblctlx, idle, err := s.McASP()
-		if idle {
-			return answer("idle"), err
-		}
-
-		return Response{Out: "", Value: gblctlx, Exit: 0, Error: ""}, err
+		return s.readMcASP()
 	case OpBCOPower:
 		return Response{}, s.BCOPower(req.On)
 	case OpHostname:

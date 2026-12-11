@@ -18,7 +18,7 @@ import (
 func TestMcASPClocksStopped(t *testing.T) {
 	t.Parallel()
 
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		gblctlx uint32
 		idle    bool
 		want    string
@@ -28,8 +28,8 @@ func TestMcASPClocksStopped(t *testing.T) {
 		{0, false, "clocks in reset"}, // stopped without it
 		{0x1300, true, "module idle"},
 	} {
-		if got := mcaspClocksStopped(c.gblctlx, c.idle); got != c.want {
-			t.Errorf("%#x idle %v: %q, want %q", c.gblctlx, c.idle, got, c.want)
+		if got := mcaspClocksStopped(tc.gblctlx, tc.idle); got != tc.want {
+			t.Errorf("%#x idle %v: %q, want %q", tc.gblctlx, tc.idle, got, tc.want)
 		}
 	}
 }
@@ -54,17 +54,24 @@ func TestWatchMcASPClocksAfterUnderrun(t *testing.T) {
 	go func() {
 		defer close(done)
 
-		watchMcASPClocks(ctx, func() (uint32, bool, error) { reads.Add(1); return 0, false, nil }, xruns, log)
+		read := func() (uint32, bool, error) {
+			reads.Add(1)
+
+			return 0, false, nil
+		}
+		watchMcASPClocks(ctx, read, xruns, log)
 	}()
 
 	for range 2 {
 		_, _ = stderr.Write([]byte("underrun!!! (at least 40.1 ms long)\n"))
+
 		for deadline := time.Now().Add(2 * time.Second); len(xruns) > 0 && time.Now().Before(deadline); {
 			time.Sleep(time.Millisecond)
 		}
 	}
 
 	_, _ = stderr.Write([]byte("no xrun here\n"))
+
 	cancel()
 	<-done
 

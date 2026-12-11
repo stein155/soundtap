@@ -44,7 +44,7 @@ type xrunSignal struct {
 
 func (x xrunSignal) Write(p []byte) (int, error) {
 	before := x.count.Load()
-	n, err := x.w.Write(p)
+	written, err := x.w.Write(p)
 
 	if x.count.Load() != before {
 		select {
@@ -53,7 +53,7 @@ func (x xrunSignal) Write(p []byte) (int, error) {
 		}
 	}
 
-	return n, err //nolint:wrapcheck // a pass-through writer
+	return written, err //nolint:wrapcheck // a pass-through writer
 }
 
 // mcaspXruns carries the sink's underruns to watchMcASPClocks; nil where nothing watches.
@@ -73,36 +73,58 @@ func mcaspClocksStopped(gblctlx uint32, idle bool) string {
 	}
 }
 
+// startMcASPWatch starts watchMcASPClocks where McASP0 clocks a codec and the root helper
+// can read it.
+func startMcASPWatch(ctx context.Context, log *slog.Logger) {
+	if rootHelper == nil || !mcaspI2S() {
+		return
+	}
+
+	mcaspXruns = make(chan struct{}, 1)
+
+	go watchMcASPClocks(ctx, rootHelper.McASP0, mcaspXruns, log)
+}
+
+// mcaspCheck reads the transmit control and logs each outcome once per moment.
+type mcaspCheck struct {
+	read     func() (uint32, bool, error)
+	log      *slog.Logger
+	reported map[string]bool
+}
+
+// once reports whether key is new, and marks it seen.
+func (c *mcaspCheck) once(key string) bool {
+	if c.reported[key] {
+		return false
+	}
+
+	c.reported[key] = true
+
+	return true
+}
+
+func (c *mcaspCheck) check(when string) {
+	gblctlx, idle, err := c.read()
+
+	switch why := mcaspClocksStopped(gblctlx, idle); {
+	case err != nil:
+		if c.once("read") {
+			c.log.Warn("McASP clock check unavailable", "err", err)
+		}
+	case why != "":
+		if c.once(when) {
+			c.log.Error("McASP transmit clocks stopped: the codec loses its clocks and the speaker plops",
+				"when", when, "why", why, "gblctlx", gblctlx)
+		}
+	case c.once("ok " + when):
+		c.log.Info("McASP transmit clocks kept", "when", when, "gblctlx", gblctlx)
+	}
+}
+
 // watchMcASPClocks reads McASP0's transmit control after every underrun and each time the
 // pump has rested, and logs an error the first time of each that the clocks had stopped.
 func watchMcASPClocks(ctx context.Context, read func() (uint32, bool, error), xruns <-chan struct{}, log *slog.Logger) {
-	reported := map[string]bool{}
-	check := func(when string) {
-		gblctlx, idle, err := read()
-		if err != nil {
-			if !reported["read"] {
-				reported["read"] = true
-
-				log.Warn("McASP clock check unavailable", "err", err)
-			}
-
-			return
-		}
-
-		why := mcaspClocksStopped(gblctlx, idle)
-		if why == "" && !reported["ok "+when] {
-			reported["ok "+when] = true
-
-			log.Info("McASP transmit clocks kept", "when", when, "gblctlx", gblctlx)
-		}
-
-		if why != "" && !reported[when] {
-			reported[when] = true
-
-			log.Error("McASP transmit clocks stopped: the codec loses its clocks and the speaker plops",
-				"when", when, "why", why, "gblctlx", gblctlx)
-		}
-	}
+	check := &mcaspCheck{read: read, log: log, reported: map[string]bool{}}
 
 	for {
 		_, _, changed := pumpRest.state()
@@ -110,12 +132,12 @@ func watchMcASPClocks(ctx context.Context, read func() (uint32, bool, error), xr
 		case <-ctx.Done():
 			return
 		case <-xruns:
-			check("underrun")
+			check.check("underrun")
 		case <-changed:
 			// The pump closes aplay when it rests; give it time, then look.
 			if rest, _, _ := pumpRest.state(); rest && sleepUnlessDone(ctx, mcaspRestCheckAfter) {
 				if still, _, _ := pumpRest.state(); still {
-					check("standby")
+					check.check("standby")
 				}
 			}
 		}

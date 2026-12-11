@@ -91,7 +91,7 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 			fmt.Sprintf("--buffer-time=%d", timing.bufferMicros),
 			fmt.Sprintf("--period-time=%d", timing.periodMicros))
 		// aplay says "underrun!!!" for every xrun; /api/health counts them (ADR 0127).
-		var stderr io.Writer = counters.Matches(supervise.ChildLog("aplay"), "underrun!!!", &counters.ALSAUnderruns)
+		stderr := counters.Matches(supervise.ChildLog("aplay"), "underrun!!!", &counters.ALSAUnderruns)
 		if mcaspXruns != nil {
 			stderr = xrunSignal{w: stderr, count: &counters.ALSAUnderruns, ch: mcaspXruns}
 		}

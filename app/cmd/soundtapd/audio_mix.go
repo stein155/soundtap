@@ -139,10 +139,7 @@ func setupArbiter(
 		log.Info("preempt source", "old", old)
 	})
 
-	if rootHelper != nil && mcaspI2S() {
-		mcaspXruns = make(chan struct{}, 1)
-		go watchMcASPClocks(ctx, rootHelper.McASP0, mcaspXruns, log)
-	}
+	startMcASPWatch(ctx, log)
 
 	go runMixerPump(ctx, mixerPump{mix: mix, dev: dev, bus: bus, delayBlocks: &delayBlocks, tapOn: &tapOn, log: log})
 
