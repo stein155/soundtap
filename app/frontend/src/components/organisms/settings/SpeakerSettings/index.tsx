@@ -9,6 +9,7 @@ import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
 import { useAccordionGroup } from '../../../molecules/Accordion';
 import { SaveBar } from '../../../molecules/SaveBar';
+import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { StatusCard } from '../../../molecules/StatusCard';
 import { FactoryReset } from '../SystemSettings';
 import { CrashNotice } from '../CrashReport';
@@ -115,8 +116,10 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
   const [crashOn, setCrashOn] = useState<boolean | null>(null);
   const { error, commit, onBass, saveBar } = useSpeakerActions(page, onRenamed);
 
-  if (settings === undefined) return <StatusCard busy />;
-  if (!settings || !form) return <OfflineSpeaker />;
+  if (settings === null) return <OfflineSpeaker />;
+  // The form follows the first answer a render later: until then the page still loads,
+  // where it said for one frame that the speaker did not answer.
+  if (!settings || !form) return <SettingsLoading hero groups={[4, 4]} />;
 
   const model = settings.model || room.model;
   return (

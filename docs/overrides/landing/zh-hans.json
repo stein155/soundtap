@@ -14,7 +14,7 @@
   "home_text": "将扬声器作为 AirPlay 扬声器添加到“家庭”应用。",
   "multiroom_title": "多房间，随心搭配。",
   "multiroom_text": "所有扬声器同步播放，音量各自调节。Raspberry Pi 或任何 Snapcast 播放器也能加入。",
-  "ha_title": "内置 Home Assistant 支持。",
+  "ha_title": "通过一个集成接入 Home Assistant。",
   "ha_text": "通过 SoundTap 集成：电源、音量、预设和正在播放的内容。其他中枢可用 MQTT。",
   "music_title": "您自己的音乐。",
   "music_text": "浏览您的 NAS 或媒体服务器，或从 BubbleUPnP 和 VLC 推送播放。",

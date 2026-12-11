@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement, ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { useAboveDock } from '../../../ui/aboveDock';
 import { Flush } from '../../../ui/flush';
 import { mark } from '../../../ui/mark';
 import { asDiv, bleed, color, gutter, pullBottom, safeBottom, sticky } from '../../../ui/tokens';
@@ -14,8 +15,7 @@ import { asDiv, bleed, color, gutter, pullBottom, safeBottom, sticky } from '../
 const s = StyleSheet.create({
   bar: {
     ...asDiv,
-    ...sticky,
-    bottom: pullBottom(32),
+    ...sticky(pullBottom(32)),
     zIndex: 2,
     marginTop: 'auto',
     marginHorizontal: bleed,
@@ -26,6 +26,20 @@ const s = StyleSheet.create({
     backgroundColor: color.surface,
     boxShadow: `0 -1px 0 ${color.border}`,
   },
+  // Above the docked bars, which keep clear of the home indicator themselves.
+  docked: { ...sticky(-32), marginBottom: -32, paddingBottom: 28 },
+  // In the app: what comes before the bar keeps 18 points from it once the page is long,
+  // as the web's [data-sheet-body] :has(+ [data-save-bar]) rule keeps it (theme/marks.ts).
+  // The app has no selectors, so the bar stands in a clear box that holds that distance
+  // above it and takes over its margins; the bar keeps its look.
+  lead: {
+    marginTop: 'auto',
+    marginHorizontal: bleed,
+    marginBottom: pullBottom(32),
+    paddingTop: 18,
+  },
+  leadDocked: { marginBottom: -32 },
+  inLead: { marginTop: 0, marginHorizontal: 0, marginBottom: 0 },
   // Two actions side by side (Skip and Next), each half the width.
   row: { flexDirection: 'row', gap: 10 },
 });
@@ -41,9 +55,22 @@ export function Frame({
   readonly row?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
-  return (
-    <View {...mark('save-bar')} style={[s.bar, row && s.row, gap !== undefined && { gap }]}>
+  const docked = useAboveDock();
+  const web = Platform.OS === 'web';
+  const bar = (
+    <View
+      {...mark('save-bar')}
+      style={[
+        s.bar,
+        docked && s.docked,
+        !web && s.inLead,
+        row && s.row,
+        gap !== undefined && { gap },
+      ]}
+    >
       <Flush.Provider value>{children}</Flush.Provider>
     </View>
   );
+  if (web) return bar;
+  return <View style={[s.lead, docked && s.leadDocked]}>{bar}</View>;
 }

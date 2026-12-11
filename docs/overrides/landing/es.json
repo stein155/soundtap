@@ -14,7 +14,7 @@
   "home_text": "Añade tu altavoz a la app Casa como altavoz AirPlay.",
   "multiroom_title": "Multiroom con lo que quieras.",
   "multiroom_text": "Todos los altavoces sincronizados, cada uno con su volumen. También se puede sumar una Raspberry Pi o cualquier reproductor Snapcast.",
-  "ha_title": "Home Assistant, de serie.",
+  "ha_title": "Home Assistant, con una integración.",
   "ha_text": "Con la integración de SoundTap: encendido, volumen, preselecciones y lo que está sonando. MQTT para otros hubs.",
   "music_title": "Tu propia música.",
   "music_text": "Explora tu NAS o tu servidor multimedia, o envía música desde BubbleUPnP y VLC.",

@@ -14,7 +14,7 @@
   "home_text": "Aggiungi il tuo diffusore all’app Casa come diffusore AirPlay.",
   "multiroom_title": "Multiroom con qualsiasi dispositivo.",
   "multiroom_text": "Tutti i diffusori in sincrono, ognuno con il suo volume. Può unirsi anche un Raspberry Pi o qualsiasi player Snapcast.",
-  "ha_title": "Home Assistant, già integrato.",
+  "ha_title": "Home Assistant, con un’integrazione.",
   "ha_text": "Con l’integrazione SoundTap: accensione, volume, preset e cosa è in riproduzione. MQTT per gli altri hub.",
   "music_title": "La tua musica.",
   "music_text": "Sfoglia il tuo NAS o server multimediale, oppure invia la musica da BubbleUPnP e VLC.",

@@ -14,7 +14,7 @@
   "home_text": "Lisää kaiutin Koti-sovellukseen AirPlay-kaiuttimena.",
   "multiroom_title": "Multiroom minkä tahansa kanssa.",
   "multiroom_text": "Kaikki kaiuttimet samassa tahdissa, kukin omalla äänenvoimakkuudellaan. Mukaan pääsee myös Raspberry Pi tai mikä tahansa Snapcast-soitin.",
-  "ha_title": "Home Assistant valmiina.",
+  "ha_title": "Home Assistant yhdellä integraatiolla.",
   "ha_text": "SoundTap-integraation kautta: virta, äänenvoimakkuus, esiasetukset ja mitä soi. MQTT muille keskittimille.",
   "music_title": "Omaa musiikkiasi.",
   "music_text": "Selaa NAS-laitettasi tai mediapalvelinta tai lähetä musiikkia BubbleUPnP:stä ja VLC:stä.",

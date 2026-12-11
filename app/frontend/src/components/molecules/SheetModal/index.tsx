@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useEscape } from '../../../hooks/useEscape';
+import { AboveDock } from '../../../ui/aboveDock';
 import { useInsets } from '../../../ui/insets';
 import { useReducedMotion } from '../../../ui/motion';
 import { color, dim, radius } from '../../../ui/tokens';
@@ -63,6 +64,10 @@ const s = StyleSheet.create({
     backgroundColor: color.surface,
     boxShadow: '10px 0 30px rgba(0, 0, 0, 0.18)',
   },
+  // Until the layer is on the screen. Android lays an app's window out a few frames short of
+  // the screen at first (without the status and navigation bars), and a sheet moved off the
+  // foot of the full screen showed its top edge over the dock for those frames.
+  unseen: { opacity: 0 },
   // The dialog takes the focus itself as it opens; its controls keep their rings.
   box: { outlineWidth: 0 },
 });
@@ -87,9 +92,10 @@ function moved(variant: SheetVariant, size: number, motion: LayerMotion) {
   }[variant];
 }
 
-// Whether the layer is drawn, and its entrance and exit: it stays drawn while it leaves,
-// until its exit has run, and its entrance starts once it is on the screen.
-function useShown(open: boolean, motion: LayerMotion): [boolean, () => void] {
+// Whether the layer is drawn, whether it is on the screen yet, and its entrance and exit:
+// it stays drawn while it leaves, until its exit has run, and its entrance starts once it
+// is on the screen.
+function useShown(open: boolean, motion: LayerMotion): [boolean, boolean, () => void] {
   const reduced = useReducedMotion();
   const [shown, setShown] = useState(open);
   const [drawn, setDrawn] = useState(false);
@@ -105,7 +111,7 @@ function useShown(open: boolean, motion: LayerMotion): [boolean, () => void] {
     });
     return () => run.stop();
   }, [open, drawn, reduced, motion]);
-  return [shown, () => setDrawn(true)];
+  return [shown, drawn, () => setDrawn(true)];
 }
 
 // A layer over the page: a sheet from the bottom, a full-height one, the drawer from the
@@ -134,7 +140,7 @@ export function SheetModal({
   useEffect(() => {
     motion.configure({ variant, size, onClose });
   }, [motion, variant, size, onClose]);
-  const [shown, onShown] = useShown(open, motion);
+  const [shown, drawn, onShown] = useShown(open, motion);
   const wide = widthFor(desktop, frame);
   const look = {
     sheet: [s.sheet, { height: sheetHeight, maxWidth: wide }],
@@ -146,7 +152,9 @@ export function SheetModal({
   const body = typeof children === 'function' ? children(onClose) : children;
   return (
     <LayerHost visible={shown} onShown={onShown} onBack={onClose}>
-      <View style={[s.overlay, drawer && s.left, variant === 'dialog' && s.center]}>
+      <View
+        style={[s.overlay, drawer && s.left, variant === 'dialog' && s.center, !drawn && s.unseen]}
+      >
         {variant !== 'page' && (
           <Animated.View style={[s.dim, { opacity: motion.shade }]}>
             <Pressable
@@ -170,7 +178,9 @@ export function SheetModal({
           ]}
           {...motion.pan.panHandlers}
         >
-          <SheetScroll.Provider value={motion.report}>{body}</SheetScroll.Provider>
+          <SheetScroll.Provider value={motion.report}>
+            <AboveDock.Provider value={false}>{body}</AboveDock.Provider>
+          </SheetScroll.Provider>
         </Animated.View>
       </View>
     </LayerHost>

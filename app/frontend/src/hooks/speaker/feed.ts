@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, useEffect, useCallback, useRef, type RefObject } from 'react';
+import { useState, useEffect, useRef, type RefObject } from 'react';
 import { subscribeState } from '../../lib/events';
 import { POLL_IDLE_MS, pollDelay } from '../../lib/speakerPlayer';
 import type { NowPlaying, PlayerStatus } from '../../lib/types';
@@ -62,6 +62,9 @@ function usePoll(
       reading = true;
       try {
         const answered = await refresh();
+        // A loop for a speaker no longer shown (one just picked in Settings): its read was
+        // cut off, which says nothing about the speaker now on screen.
+        if (cancelled) return;
         missesRef.current = answered ? 0 : missesRef.current + 1;
         setUnreachable(missesRef.current >= UNREACHABLE_MISSES);
       } finally {
@@ -95,7 +98,6 @@ function usePoll(
 
 export interface SpeakerFeed {
   unreachable: boolean;
-  resetUnreachable: () => void;
 }
 
 // The feed side of useSpeaker: the live SSE push, the poll that backs it up, and the
@@ -115,7 +117,12 @@ export function useSpeakerFeed({
     // Nothing to wake until the feed's effect has started.
   });
   const [unreachable, setUnreachable] = useState(false);
-  // A new speaker starts without misses.
+  // A new speaker starts without misses, and in reach until it is found not to be.
+  const [shown, setShown] = useState(speaker);
+  if (shown !== speaker) {
+    setShown(speaker);
+    setUnreachable(false);
+  }
   useEffect(() => {
     missesRef.current = 0;
   }, [refresh]);
@@ -176,6 +183,5 @@ export function useSpeakerFeed({
   }, [visible, refresh, refreshPresets]);
 
   usePoll(refresh, status, visible, { missesRef, connectedRef, kickRef, setUnreachable });
-  const resetUnreachable = useCallback(() => setUnreachable(false), []);
-  return { unreachable, resetUnreachable };
+  return { unreachable };
 }

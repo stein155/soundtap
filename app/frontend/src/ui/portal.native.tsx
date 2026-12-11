@@ -21,6 +21,11 @@ export interface PortalLayer {
 }
 
 const hide = { display: 'none' } as const;
+// What is shown stretches down the page's column, as the web's stylesheet stretches a box
+// that holds a Save bar ([data-sheet-body] :has([data-save-bar]), theme/marks.ts): the bar
+// at the end of a short page then sits at the bottom of the screen. The app has no
+// selectors, so every such box stretches; one without a bar shows nothing of it.
+const fill = { flexGrow: 1 } as const;
 
 export function Portal({
   into,
@@ -57,7 +62,7 @@ export function PortalHost({
     return () => onLayer(null);
   }, [onLayer]);
   return (
-    <View style={hidden ? hide : undefined}>
+    <View style={hidden ? hide : fill}>
       {[...nodes].map(([key, node]) => (
         <Fragment key={key}>{node}</Fragment>
       ))}
@@ -72,5 +77,5 @@ export function Hideable({
   readonly hidden: boolean;
   readonly children: ReactNode;
 }): ReactElement {
-  return <View style={hidden ? hide : undefined}>{children}</View>;
+  return <View style={hidden ? hide : fill}>{children}</View>;
 }

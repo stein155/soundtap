@@ -14,7 +14,7 @@
   "home_text": "Voeg jou luidspreker as ’n AirPlay-luidspreker by die Home-toep.",
   "multiroom_title": "Multiroom met enigiets.",
   "multiroom_text": "Elke luidspreker speel gelyk, elkeen op sy eie volume. ’n Raspberry Pi of enige Snapcast-speler kan ook aansluit.",
-  "ha_title": "Home Assistant, ingebou.",
+  "ha_title": "Home Assistant, met een integrasie.",
   "ha_text": "Deur die SoundTap-integrasie: aan en af, volume, voorinstellings en wat nou speel. MQTT vir ander hubs.",
   "music_title": "Jou eie musiek.",
   "music_text": "Blaai deur jou NAS of mediabediener, of stuur musiek vanaf BubbleUPnP en VLC.",

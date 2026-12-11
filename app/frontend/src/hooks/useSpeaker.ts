@@ -119,7 +119,6 @@ export function useSpeaker(speaker = ''): SpeakerLive {
     setLoading(true);
     play.reset();
     vol.resetVolume();
-    feed.resetUnreachable();
   }
 
   return {

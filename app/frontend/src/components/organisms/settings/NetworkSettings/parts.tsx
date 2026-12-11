@@ -79,8 +79,7 @@ const s = StyleSheet.create({
   // and its bottom padding.
   dock: {
     ...asDiv,
-    ...sticky,
-    bottom: 0,
+    ...sticky(0),
     zIndex: 1,
     gap: 12,
     marginTop: 'auto',

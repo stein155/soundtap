@@ -4,6 +4,7 @@
 import { useState, type ReactElement } from 'react';
 import { Icon } from '../../../atoms/Icon';
 import { SubPage } from '../../../molecules/Accordion';
+import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { StatusCard } from '../../../molecules/StatusCard';
 import { useReportDirty } from '../../../../hooks/useReportDirty';
 import {
@@ -79,7 +80,7 @@ export function Mqtt({
   const [open, setOpen] = useState<Open>(null);
   useReportDirty(mqtt.dirty, onDirty);
   const { form, stored } = mqtt;
-  if (mqtt.loading) return <StatusCard busy />;
+  if (mqtt.loading) return <SettingsLoading groups={[3]} titled={false} />;
   if (mqtt.loadFailed || !form)
     return <StatusCard icon={<Icon.globe width="22" height="22" />}>{t('offline')}</StatusCard>;
 

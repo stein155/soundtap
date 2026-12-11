@@ -10,8 +10,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { AboveDock } from '../../../ui/aboveDock';
 import { useEnter } from '../../../ui/motion';
-import { appFrame, asDiv, color, noLayer, noScrollbar, safeBottomPad } from '../../../ui/tokens';
+import { appFrame, asDiv, color, dockRoom, noLayer, noScrollbar } from '../../../ui/tokens';
 
 const s = StyleSheet.create({
   frame: {
@@ -24,12 +25,12 @@ const s = StyleSheet.create({
   },
   middle: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 },
   scroller: { ...noScrollbar, ...noLayer },
-  // Leaves room below the content for the docked player and speaker bars.
+  // Leaves room below the content for the docked player and speaker bars (dockRoom).
   scroll: { paddingBottom: 32 },
-  scrollDocked: { paddingBottom: safeBottomPad(158, 16) },
-  // A page that scrolls itself, above the docked bars (128px, see .minibar and .spkbar).
+  scrollDocked: { paddingBottom: dockRoom(30) },
+  // A page that scrolls itself ends at the docked bars.
   main: { ...asDiv, flexDirection: 'column' },
-  mainDocked: { paddingBottom: safeBottomPad(128, 16) },
+  mainDocked: { paddingBottom: dockRoom(0) },
 });
 
 // The main part, fading in each time the page changes between the start page and another:
@@ -71,7 +72,7 @@ export function AppShell({
     <View style={s.frame}>
       {hasPage ? (
         <FadeIn key="page" style={[s.main, s.middle, docked && s.mainDocked]}>
-          {page}
+          <AboveDock.Provider value={docked}>{page}</AboveDock.Provider>
         </FadeIn>
       ) : (
         <>

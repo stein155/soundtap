@@ -43,8 +43,12 @@ export const color = {
 
 // Pinned to the window, not to what it sits in (the app has only the screen).
 export const fixed = { position: 'fixed' };
-// Held at the edge of the visible part of its scroller while its place scrolls past.
-export const sticky = { position: 'sticky' };
+// Held `bottom` px from the foot of the visible part of its scroller while its place
+// scrolls past. The offset belongs to the sticking alone (tokens.native.ts).
+export const sticky = (bottom: number | string): { position: string; bottom: number | string } => ({
+  position: 'sticky',
+  bottom,
+});
 
 // Text only a screen reader reads.
 export const readerOnly = {
@@ -80,6 +84,15 @@ export const pullBottom = (px: number): string =>
   css(`calc(-${px}px - env(safe-area-inset-bottom))`);
 export const insetTop = css('env(safe-area-inset-top)');
 export const insetBottom = css('env(safe-area-inset-bottom)');
+
+// The docked player and speaker bars: over the foot of the page, pinned to the bottom of
+// the app's frame. What scrolls above them leaves room for them under its content
+// (dockRoom).
+export const docked = { position: 'absolute', left: 0, right: 0, bottom: 0 };
+// The room under a page's content that keeps it clear of the docked bars: their 128 px
+// (the player's 64 and the speaker bar's, see Dock and SpeakerBar) and the part of the safe
+// area the speaker bar pads, plus `px`.
+export const dockRoom = (px: number): string => safeBottomPad(128 + px, 16);
 
 // Whether a blurred backdrop with no picture keeps its tint (not on the dark theme).
 export const blurEmptyTint = css('var(--blur-empty-tint)');
@@ -258,3 +271,8 @@ export const underlineOffset = (px: number): Record<string, number> => ({
 
 // A CSS filter the page draws; the app draws its own (a picture's blur, ui/Picture).
 export const pageFilter = (filter: string): Record<string, string> => ({ filter });
+
+// A box between a page's body and the Save bar at its foot (a row's own page): the web's
+// stylesheet stretches it when it holds one ([data-sheet-body] :has([data-save-bar]),
+// theme/marks.ts).
+export const toFoot = {};

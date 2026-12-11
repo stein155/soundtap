@@ -76,9 +76,10 @@ export const color = isDark ? dark : light;
 export const dim = isDark ? 'rgba(0, 0, 0, 0.6)' : 'rgba(17, 17, 17, 0.45)';
 
 // The app has only the screen to pin to, and no sticky place: the element stays where
-// it stands.
+// it stands. Not its offset either: on a box that is not pinned, React Native moves it by
+// that much (a Save bar's pulled the bar 56 points down, behind the dock).
 export const fixed = { position: 'absolute' as const };
-export const sticky = {};
+export const sticky = (_bottom: number | string): Record<string, never> => ({});
 
 // Text only a screen reader reads.
 export const readerOnly = {
@@ -135,6 +136,13 @@ export const safeTop = (px: number) => px + insetTop;
 export const safeBottom = (px: number) => px + insetBottom;
 export const safeBottomPad = (px: number, clear: number) => px + Math.max(0, insetBottom - clear);
 export const pullBottom = (px: number) => -px - insetBottom;
+
+// The docked bars stand in the app's column, under the page: the page ends at their top,
+// whatever height they have (a 62 or 64 point player, the speaker bar, the safe area under
+// it), where a page padded by the web's 128 px ended a little off it. Nothing to leave
+// room for beyond `px` (tokens.ts).
+export const docked = {};
+export const dockRoom = (px: number) => px;
 
 export const blurEmptyTint = isDark ? 0 : 1;
 
@@ -242,3 +250,8 @@ export const ownLayer: never[] = [];
 export const underlineOffset = (_px: number) => ({});
 
 export const pageFilter = (_filter: string) => ({});
+
+// A box between a page's body and the Save bar at its foot: the app has no selectors to
+// find the one that holds a bar (tokens.ts), so each stretches down the page, which shows
+// only where a bar sits at its end.
+export const toFoot = { flexGrow: 1 };

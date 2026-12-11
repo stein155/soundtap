@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { ModelArt } from '../../molecules/ModelArt';
 import { useDrawingDisc } from '../../molecules/ModelArt/disc';
@@ -11,6 +11,7 @@ import { describePlayback } from '../../../lib/playback';
 import { groupName } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import { shownProgress, type UpdateRun } from '../../../hooks/updates';
+import { useBreathe } from '../../../ui/motion';
 import { Tap } from '../../../ui/Tap';
 import { color, fade, safeBottomPad, weight } from '../../../ui/tokens';
 
@@ -68,6 +69,14 @@ const s = StyleSheet.create({
   text: { flexDirection: 'column', minWidth: 0, flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   name: { ...weight(700), fontSize: 14, color: color.ink },
   sub: { ...weight(400), fontSize: 12, color: color.ink3 },
+  // What it does, while its first answer is on its way: the line's shape in grey.
+  subLoading: {
+    width: '45%',
+    height: 10,
+    marginVertical: 3,
+    borderRadius: 4,
+    backgroundColor: color.surface3,
+  },
   up: {
     width: 44,
     height: 44,
@@ -131,6 +140,23 @@ function Avatar({
   );
 }
 
+// What the speaker is doing, or its shape in grey while its first answer is on its way.
+function SpeakerLine({
+  waiting,
+  status,
+}: {
+  readonly waiting: boolean;
+  readonly status: string;
+}): ReactElement {
+  const breathe = useBreathe(1800);
+  if (waiting) return <Animated.View aria-hidden style={[s.subLoading, breathe]} />;
+  return (
+    <Text numberOfLines={1} style={s.sub}>
+      {status}
+    </Text>
+  );
+}
+
 // The speaker you are controlling: its drawing, its name (a group's names), what it is
 // doing, and whether it is muted. Opens the speaker's card.
 export function SpeakerBar({
@@ -138,6 +164,7 @@ export function SpeakerBar({
   members,
   update = null,
   unreachable = false,
+  waiting = false,
   onPress,
   onVolume,
   shadow = false,
@@ -149,6 +176,9 @@ export function SpeakerBar({
   readonly update?: UpdateRun | null | undefined;
   // The speaker does not answer: the line says so instead of its last known state.
   readonly unreachable?: boolean | undefined;
+  // Its first answer is on its way (a room just picked): its line waits in grey rather
+  // than say what was seen of it before.
+  readonly waiting?: boolean | undefined;
   readonly onPress: () => void;
   // Opens the volume panel from the icon; without it the icon only shows the state.
   readonly onVolume?: (() => void) | undefined;
@@ -178,9 +208,7 @@ export function SpeakerBar({
           <Text numberOfLines={1} style={s.name}>
             {name}
           </Text>
-          <Text numberOfLines={1} style={s.sub}>
-            {status}
-          </Text>
+          <SpeakerLine waiting={waiting} status={status} />
         </View>
         {!onVolume && (
           <View style={s.up}>

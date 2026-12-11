@@ -13,6 +13,7 @@ import { useEscape } from '../../../hooks/useEscape';
 import { useFocusMemory } from '../../../hooks/useFocusMemory';
 import { useScrollMemory } from '../../../hooks/useScrollMemory';
 import { useI18n } from '../../../lib/i18n';
+import { useAboveDock } from '../../../ui/aboveDock';
 import { mark } from '../../../ui/mark';
 import { asDiv, color, gutterOf, safeBottom, thinScrollbar } from '../../../ui/tokens';
 import { useDesktop } from '../../../ui/useDesktop';
@@ -30,6 +31,8 @@ const s = StyleSheet.create({
   // A column down to the bottom of the screen: a Save bar sits at the bottom of a short page
   // (its margin-top: auto) and sticks there on a long one.
   content: { flexGrow: 1, paddingBottom: safeBottom(32) },
+  // Above the docked bars, which keep clear of the home indicator themselves.
+  contentDocked: { paddingBottom: 32 },
   inner: { ...asDiv, flexGrow: 1, flexDirection: 'column' },
 });
 
@@ -55,6 +58,7 @@ export function Sheet({
   const report = useSheetScroll();
   const memory = useScrollMemory(scrollKey);
   const desktop = useDesktop();
+  const docked = useAboveDock();
   const [width, setWidth] = useState(0);
   const gutter = desktop ? Math.max(GUTTER, (width - COLUMN) / 2) : GUTTER;
   // The same stack of back handlers as the layers', so a layer opened over this page takes
@@ -92,7 +96,11 @@ export function Sheet({
           memory.ref(el);
         }}
         style={s.body}
-        contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}
+        contentContainerStyle={[
+          s.content,
+          docked && s.contentDocked,
+          { paddingHorizontal: gutter },
+        ]}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}

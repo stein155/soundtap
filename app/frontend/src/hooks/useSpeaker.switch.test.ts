@@ -4,7 +4,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { useSpeaker } from './useSpeaker';
-import { setVolume } from '../lib/api';
+import { getNowPlaying, setVolume } from '../lib/api';
+import type { NowPlaying } from '../lib/types';
 
 vi.mock('../lib/api', () => ({
   getNowPlaying: vi.fn(async (s: string) => (s === 'dead' ? null : { standby: true })),
@@ -41,6 +42,40 @@ describe('useSpeaker on a room switch', () => {
     expect(result.current.loading).toBe(false);
     expect(result.current.unreachable).toBe(false);
     vi.useRealTimers();
+  });
+  it('does not count a read of the room left behind as a miss of the room picked', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const original = vi.mocked(getNowPlaying).getMockImplementation();
+    // The old room's poll read is under way when the other room is picked, and comes back
+    // empty, cut off; the new room then misses one read of its own.
+    let cutOff: (np: NowPlaying | null) => void = vi.fn();
+    vi.mocked(getNowPlaying).mockImplementation(async (s?: string) => {
+      if (s === 'bedroom') return null;
+      return new Promise<NowPlaying | null>((resolve) => {
+        cutOff = resolve;
+      });
+    });
+    try {
+      const { result, rerender } = renderHook(({ s }) => useSpeaker(s), {
+        initialProps: { s: 'kitchen' },
+      });
+      cutOff({ standby: true });
+      // The poll's first tick: its read hangs until the switch.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8000);
+      });
+      rerender({ s: 'bedroom' });
+      await act(async () => {
+        cutOff(null);
+        await vi.advanceTimersByTimeAsync(8000);
+      });
+      expect(vi.mocked(getNowPlaying)).toHaveBeenLastCalledWith('bedroom');
+      // One miss of its own: not yet out of reach.
+      expect(result.current.unreachable).toBe(false);
+    } finally {
+      vi.mocked(getNowPlaying).mockImplementation(original ?? (async () => null));
+      vi.useRealTimers();
+    }
   });
   it('does not count a failed volume change again on coming back to its room', async () => {
     vi.mocked(setVolume).mockRejectedValueOnce(new Error('offline'));

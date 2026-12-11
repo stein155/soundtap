@@ -36,6 +36,17 @@ function liveNowPlaying(raw: NowPlaying | null, player: Player): NowPlaying {
   return reported ? { ...reported, playStatus: 'STOP_STATE' } : { standby: true };
 }
 
+// Whether the live speaker has said what it plays yet, or a tap put a station on screen.
+export function heardFrom(live: Pick<SpeakerLive, 'nowPlaying' | 'player'>): boolean {
+  return live.nowPlaying !== null || live.player.station !== null;
+}
+
+// The selected speaker's first answer is still on its way (a cold start, a room just
+// picked): what the page shows of it would be what was seen of it before, or nothing.
+export function waitingFor(live: Pick<SpeakerLive, 'loading' | 'nowPlaying' | 'player'>): boolean {
+  return live.loading && !heardFrom(live);
+}
+
 // A grouped room plays on its leader.
 function leaderOf(rooms: Room[], room: Room): Room {
   return (room.linkedTo && rooms.find((r) => r.id === room.linkedTo)) || room;
@@ -102,7 +113,7 @@ export function useSelectedRoom(): SelectedRoom {
 
   // Until the live speaker first answers, the lead shows what this browser last saw of
   // it (a cold start, a room switch) rather than standby at a made-up volume.
-  const heard = live.nowPlaying !== null || live.player.station !== null;
+  const heard = heardFrom(live);
   const rooms: Room[] = polled.map((r) =>
     r.id === lead?.id && heard ? { ...r, now, volume: live.volume } : r
   );

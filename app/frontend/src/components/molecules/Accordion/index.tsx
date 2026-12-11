@@ -14,10 +14,10 @@ import { Animated, StyleSheet } from 'react-native';
 import { mark } from '../../../ui/mark';
 import { PageBoxes, PageBoxesContext } from '../../../ui/pageSlot';
 import { useEnter } from '../../../ui/motion';
-import { asDiv } from '../../../ui/tokens';
+import { asDiv, toFoot } from '../../../ui/tokens';
 import { Portal } from '../../../ui/portal';
 
-const s = StyleSheet.create({ body: { ...asDiv, flexDirection: 'column', gap: 12 } });
+const s = StyleSheet.create({ body: { ...asDiv, ...toFoot, flexDirection: 'column', gap: 12 } });
 
 // A row's own page: its fields and cards straight on the sheet, like any other page. It
 // slides in as it opens, as iOS pushes a page. Its boxes say what they are, and each stands

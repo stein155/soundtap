@@ -14,7 +14,7 @@
   "home_text": "Lägg till högtalaren i Hem-appen som AirPlay-högtalare.",
   "multiroom_title": "Multiroom med vad som helst.",
   "multiroom_text": "Alla högtalare i takt, var och en med sin egen volym. En Raspberry Pi eller vilken Snapcast-spelare som helst kan vara med.",
-  "ha_title": "Home Assistant, inbyggt.",
+  "ha_title": "Home Assistant, med en integration.",
   "ha_text": "Via SoundTap-integrationen: av/på, volym, förval och vad som spelas. MQTT för andra hubbar.",
   "music_title": "Din egen musik.",
   "music_text": "Bläddra i din NAS eller medieserver, eller skicka musik från BubbleUPnP och VLC.",

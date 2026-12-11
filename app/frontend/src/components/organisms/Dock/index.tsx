@@ -8,6 +8,7 @@ import { Tap } from '../../../ui/Tap';
 import {
   asDiv,
   color,
+  docked,
   ellipsis,
   inheritFont,
   noWrap,
@@ -18,9 +19,10 @@ import {
 import { Spinner } from '../../atoms/Spinner';
 import { Icon } from '../../atoms/Icon';
 import { Blur, PlayArt, artLook } from '../../molecules/Art';
+import { BarLoading } from '../../molecules/SheetLoading';
 import { TransportGlyph } from '../../molecules/TransportGlyph';
 import { useI18n } from '../../../lib/i18n';
-import { artSrc, describePlayback, sourceLine } from '../../../lib/playback';
+import { artSrc, describePlayback, sourceLine, type PlaybackView } from '../../../lib/playback';
 import { groupName, roomOn } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { UpdateRun } from '../../../hooks/updates';
@@ -29,10 +31,7 @@ import { SpeakerBar, updatingLine } from '../SpeakerBar';
 const s = StyleSheet.create({
   dock: {
     ...asDiv,
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...docked,
     flexDirection: 'column',
     zIndex: 5,
   },
@@ -146,6 +145,9 @@ interface Props {
   readonly lead: Room;
   readonly members: Room[];
   readonly starting: boolean;
+  // The speaker's first answer is on its way (a room just picked): the bars wait in grey
+  // rather than show what was seen of it before.
+  readonly waiting?: boolean | undefined;
   // The speaker stopped answering: what it last said it played is no longer known.
   readonly unreachable: boolean;
   // The speaker's update while the page follows it: its controls wait meanwhile.
@@ -162,8 +164,6 @@ interface Props {
   readonly onVolume: () => void;
 }
 
-// What the selected room plays, as a bar (tap for the full player) with its transport
-// button, or an invitation to pick something; and under it the speaker bar.
 // Nothing plays: the bar asks for something to play.
 function ChooseSomething({
   off,
@@ -188,10 +188,71 @@ function ChooseSomething({
   );
 }
 
+// What plays, on its own artwork blurred, tap for the full player; a station has its
+// transport button beside it.
+function MiniPlayer({
+  view,
+  name,
+  line,
+  starting,
+  off,
+  onPlayer,
+  onTransport,
+}: {
+  readonly view: PlaybackView;
+  readonly name: string;
+  readonly line: string;
+  readonly starting: boolean;
+  // The transport waits: the speaker does not answer, or it updates.
+  readonly off: boolean;
+  readonly onPlayer: () => void;
+  readonly onTransport: () => void;
+}): ReactElement {
+  const { t } = useI18n();
+  return (
+    <RingColour.Provider value="#fff">
+      <View style={s.mini}>
+        <Blur src={artSrc(view)} tint="rgba(0, 0, 0, 0.5)" />
+        <Tap label={t('openPlayer', { name: view.title })} onPress={onPlayer} style={s.open}>
+          {starting ? (
+            <View style={s.waiting}>
+              <Spinner />
+            </View>
+          ) : (
+            <PlayArt artwork={view.artwork} name={view.title} look={artLook.mini} />
+          )}
+          <View style={s.text}>
+            <Text numberOfLines={1} style={s.title}>
+              {view.title}
+            </Text>
+            <Text numberOfLines={1} style={s.line}>
+              {line}
+            </Text>
+          </View>
+        </Tap>
+        {view.artwork.kind === 'station' && (
+          <Tap
+            label={`${t(view.transport)} · ${name}`}
+            disabled={off}
+            onPress={onTransport}
+            style={s.control}
+            pressedStyle={s.dim}
+          >
+            <TransportGlyph action={view.transport} size={24} color="#fff" />
+          </Tap>
+        )}
+      </View>
+    </RingColour.Provider>
+  );
+}
+
+// What the selected room plays, as a bar (tap for the full player) with its transport
+// button, or an invitation to pick something; and under it the speaker bar.
 export function Dock({
   lead,
   members,
   starting,
+  waiting = false,
   unreachable,
   update = null,
   notice,
@@ -203,56 +264,33 @@ export function Dock({
 }: Props): ReactElement {
   const { t } = useI18n();
   const view = describePlayback(lead.now, t, speakerArg(lead));
-  const name = groupName(lead, members);
   let miniLine = sourceLine(view, t);
   if (starting) miniLine = t('connecting');
   if (unreachable) miniLine = t('offline');
   if (update) miniLine = updatingLine(update, t);
+  let now = <ChooseSomething off={!!update} onPress={onChoose} />;
+  if (roomOn(lead))
+    now = (
+      <MiniPlayer
+        view={view}
+        name={groupName(lead, members)}
+        line={miniLine}
+        starting={starting}
+        off={unreachable || !!update}
+        onPlayer={onPlayer}
+        onTransport={onTransport}
+      />
+    );
   return (
     <View testID="dock" role="contentinfo" style={s.dock}>
       {notice}
-      {roomOn(lead) ? (
-        <RingColour.Provider value="#fff">
-          <View style={s.mini}>
-            <Blur src={artSrc(view)} tint="rgba(0, 0, 0, 0.5)" />
-            <Tap label={t('openPlayer', { name: view.title })} onPress={onPlayer} style={s.open}>
-              {starting ? (
-                <View style={s.waiting}>
-                  <Spinner />
-                </View>
-              ) : (
-                <PlayArt artwork={view.artwork} name={view.title} look={artLook.mini} />
-              )}
-              <View style={s.text}>
-                <Text numberOfLines={1} style={s.title}>
-                  {view.title}
-                </Text>
-                <Text numberOfLines={1} style={s.line}>
-                  {miniLine}
-                </Text>
-              </View>
-            </Tap>
-            {view.artwork.kind === 'station' && (
-              <Tap
-                label={`${t(view.transport)} · ${name}`}
-                disabled={unreachable || !!update}
-                onPress={onTransport}
-                style={s.control}
-                pressedStyle={s.dim}
-              >
-                <TransportGlyph action={view.transport} size={24} color="#fff" />
-              </Tap>
-            )}
-          </View>
-        </RingColour.Provider>
-      ) : (
-        <ChooseSomething off={!!update} onPress={onChoose} />
-      )}
+      {waiting ? <BarLoading /> : now}
       <SpeakerBar
         lead={lead}
         members={members}
         update={update}
         unreachable={unreachable}
+        waiting={waiting}
         onPress={onSpeaker}
         onVolume={onVolume}
         shadow

@@ -9,8 +9,7 @@ import { asDiv, color, radius, shadow, sticky } from '../../../ui/tokens';
 const s = StyleSheet.create({
   float: {
     ...asDiv,
-    ...sticky,
-    bottom: 8,
+    ...sticky(8),
     zIndex: 2,
     marginTop: 12,
     paddingVertical: 10,

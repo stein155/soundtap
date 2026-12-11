@@ -147,8 +147,7 @@ export const st = StyleSheet.create({
   // negative margins undo the body's gutter and bottom padding.
   foot: {
     ...asDiv,
-    ...sticky,
-    bottom: 0,
+    ...sticky(0),
     zIndex: 1,
     marginTop: 'auto',
     marginHorizontal: -16,

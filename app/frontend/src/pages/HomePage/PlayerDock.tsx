@@ -10,7 +10,7 @@ import { groupName } from '../../lib/rooms';
 import type { Room } from '../../hooks/useRooms';
 import type { useRoomVolume } from '../../hooks/useRoomVolume';
 import type { Playback } from '../../hooks/usePlayback';
-import type { SelectedRoom } from '../../hooks/useSelectedRoom';
+import { waitingFor, type SelectedRoom } from '../../hooks/useSelectedRoom';
 import type { Layers } from './useLayers';
 
 interface PlayerDockProps {
@@ -40,6 +40,7 @@ export function PlayerDock({
         lead={lead}
         members={members}
         starting={starting}
+        waiting={waitingFor(live)}
         unreachable={live.unreachable}
         update={update}
         notice={<UpdateNotice rooms={rooms} />}

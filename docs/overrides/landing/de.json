@@ -14,7 +14,7 @@
   "home_text": "Fügen Sie Ihren Lautsprecher als AirPlay-Lautsprecher zur Home-App hinzu.",
   "multiroom_title": "Multiroom mit allem.",
   "multiroom_text": "Alle Lautsprecher im Takt, jeder mit eigener Lautstärke. Auch ein Raspberry Pi oder jeder andere Snapcast-Player kann mitspielen.",
-  "ha_title": "Home Assistant, schon an Bord.",
+  "ha_title": "Home Assistant, mit einer Integration.",
   "ha_text": "Über die SoundTap-Integration: Ein und Aus, Lautstärke, Presets und was gerade läuft. MQTT für andere Hubs.",
   "music_title": "Ihre eigene Musik.",
   "music_text": "Stöbern Sie in Ihrem NAS oder Medienserver, oder schicken Sie Musik aus BubbleUPnP und VLC.",
