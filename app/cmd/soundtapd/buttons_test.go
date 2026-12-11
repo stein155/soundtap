@@ -767,10 +767,10 @@ func (f *fakeChordPanel) counts() (int, int) {
 //nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordCountNamesTheCombo(t *testing.T) {
 	for _, testCase := range []struct{ preset, want string }{
-		{"PRESET_1", "Factory reset"}, {"PRESET_2", "Setup mode"},
+		{"PRESET_1", "Factory reset"}, {"PRESET_2", "Setup mode"}, {"PRESET_4", "Updating"},
 	} {
 		nop := func() {}
-		handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler), recoveryChords(nop, nop)...)
+		handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler), recoveryChords(nop, nop, nop)...)
 		show := newFakeChordPanel()
 		handler.chordShow = show
 		handler.Handle(1, true, "VOLUME_DOWN")
@@ -929,7 +929,7 @@ func TestTwoKeyChordOpensSetupWithoutSourceChange(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
 
-		chords := recoveryChords(fired.record("reset"), fired.record("setup"))
+		chords := recoveryChords(fired.record("reset"), fired.record("setup"), nil)
 		actor := newFakeActor(true)
 		handler := newButtonHandler(actor, slog.New(slog.DiscardHandler), chords...)
 		handler.auxHoldBT = true
@@ -1008,5 +1008,94 @@ func TestChordRefusedWhileAnOperationHoldsTheLock(t *testing.T) {
 
 	if !ran || install.TryLock() {
 		t.Fatalf("reset ran %v; the lock was free after it: want it held", ran)
+	}
+}
+
+// Stock's runtime VOLUME DOWN + PRESET 4 starts the update after the chord's hold, and a
+// tap of preset 4 still plays it. Without an update action (the Wireless Link) the keys
+// are no chord at all.
+//
+//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
+func TestUpdateChord(t *testing.T) {
+	for _, testCase := range []struct {
+		name   string
+		update bool
+		want   []string
+	}{{"with presets", true, []string{"update"}}, {"Wireless Link", false, nil}} {
+		t.Run(testCase.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var fired firedChords
+
+				var update func()
+				if testCase.update {
+					update = fired.record("update")
+				}
+
+				actor := newFakeActor(false)
+				handler := newButtonHandler(actor, slog.New(slog.DiscardHandler),
+					recoveryChords(fired.record("reset"), fired.record("setup"), update)...)
+				handler.Handle(1, true, "VOLUME_DOWN")
+				handler.Handle(2, true, "PRESET_4")
+				time.Sleep(chordHold + time.Second)
+				synctest.Wait()
+				handler.Handle(2, false, "PRESET_4")
+				handler.Handle(1, false, "VOLUME_DOWN")
+				synctest.Wait()
+
+				if got := fired.list(); !slices.Equal(got, testCase.want) {
+					t.Fatalf("fired %v, want %v", got, testCase.want)
+				}
+
+				handler.Handle(2, true, "PRESET_4")
+				handler.Handle(2, false, "PRESET_4")
+				synctest.Wait()
+
+				if actor.count("PRESET_4") == 0 {
+					t.Fatal("a tap of preset 4 did not play it")
+				}
+			})
+		})
+	}
+}
+
+// fakeUpdater is the update manager as the update chord sees it.
+type fakeUpdater struct {
+	installed, latest string
+	updatable         bool
+	err               error
+	installs          int
+}
+
+func (f *fakeUpdater) UpdateInfo(context.Context) (string, string, string, bool, error) {
+	return f.installed, f.latest, "", f.updatable, f.err
+}
+
+func (f *fakeUpdater) UpdateToLatest(context.Context) error {
+	f.installs++
+
+	return nil
+}
+
+// The update chord installs only a newer release, and with no release list or no way to
+// update it only logs.
+func TestUpdateChordInstallsOnlyANewerRelease(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		name string
+		upd  fakeUpdater
+		want int
+	}{
+		{"newer", fakeUpdater{installed: "0.1.0-alpha.25", latest: "0.1.0-alpha.26", updatable: true}, 1},
+		{"current", fakeUpdater{installed: "0.1.0-alpha.25", latest: "0.1.0-alpha.25", updatable: true}, 0},
+		{"no network", fakeUpdater{installed: "0.1.0-alpha.25", updatable: true, err: context.DeadlineExceeded}, 0},
+		{"not updatable", fakeUpdater{installed: "dev", latest: "dev"}, 0},
+	} {
+		upd := testCase.upd
+		updateChord(t.Context(), &upd, slog.New(slog.DiscardHandler))
+
+		if upd.installs != testCase.want {
+			t.Errorf("%s: %d installs, want %d", testCase.name, upd.installs, testCase.want)
+		}
 	}
 }

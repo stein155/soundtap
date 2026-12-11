@@ -309,6 +309,7 @@ type audioWiring struct {
 	tc          *tunein.Client
 	disp        *display.Manager
 	mux         *http.ServeMux
+	upd         mqttbridge.Updater // the Updates page's online update, for the update chord
 	home, port  string
 	identity    string
 	nameUpdates <-chan string
@@ -477,6 +478,11 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 		log.Info("chord ignored: another speaker operation is in progress")
 		feedback("Updating")
 	}
+	// The Wireless Link has no presets to hold.
+	var update func()
+	if board.Name != model.WLA && wiring.upd != nil {
+		update = func() { updateChord(ctx, wiring.upd, log.With("comp", "update")) }
+	}
 
 	return recoveryChords(
 		exclusiveKept(&resetLock, refused, func() {
@@ -503,7 +509,33 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 				log.Error("chord setup mode", "err", err)
 			}
 		}),
+		update,
 	)
+}
+
+// updateChord is stock's runtime VOLUME DOWN + PRESET 4: the online update of the Updates
+// page (ADR 0118, ADR 0140), the newest signed release when there is a newer one. No newer
+// release, no network or a speaker that cannot update itself: a log line and nothing else.
+func updateChord(ctx context.Context, upd mqttbridge.Updater, log *slog.Logger) {
+	log.Info("update chord: checking for update")
+
+	installed, latest, _, updatable, err := upd.UpdateInfo(ctx)
+
+	switch {
+	case !updatable:
+		log.Info("update chord: this speaker does not update itself")
+	case err != nil:
+		log.Warn("update chord: no release list", "err", err)
+	case latest == installed:
+		log.Info("update chord: no newer release", "version", installed)
+	default:
+		log.Info("update chord: installing", "from", installed, "to", latest)
+
+		err = upd.UpdateToLatest(ctx)
+		if err != nil {
+			log.Warn("update chord: install did not start", "err", err)
+		}
+	}
 }
 
 // setupWillClose says the setup chord closes the setup AP rather than opening it, as

@@ -349,7 +349,7 @@ func TestChordKeyDownBeforeTheRequestDoesNotConfirm(t *testing.T) {
 		var fired atomic.Bool
 
 		handler := newButtonHandler(newFakeActor(true), quietLog(),
-			recoveryChords(func() { fired.Store(true) }, func() {})...)
+			recoveryChords(func() { fired.Store(true) }, func() {}, nil)...)
 		handler.chordShow = newFakeChordPanel()
 		handler.confirms = true
 

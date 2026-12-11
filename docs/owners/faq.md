@@ -413,7 +413,7 @@ infrared remote can be taught key by key ([runbook](../../RUNBOOK.md#teaching-th
   which turns the network off, is not supported, because the speaker could then no longer be
   reached or woken from the app.
 - **Volume −** with **Preset 1** for ten seconds resets the speaker; with **Preset 2** it
-  opens the setup network.
+  opens the setup network; with **Preset 4** it installs a newer release if there is one.
 
 ### Bluetooth and AUX?
 

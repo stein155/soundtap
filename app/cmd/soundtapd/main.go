@@ -293,7 +293,7 @@ func runDaemon(opt options, serial string, log *slog.Logger) {
 
 	pump := startAudioSide(ctx, opt, &audioWiring{
 		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
-		tc: tuneinClient, disp: disp, mux: mux, home: opt.home, port: port, identity: identity,
+		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: identity,
 		nameUpdates: nameUpdates, receiverUpdates: receiverUpdates,
 		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, log: log,
 		chime: nil, eventChime: nil, // wireChimes sets them

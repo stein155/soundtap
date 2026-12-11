@@ -1,6 +1,6 @@
 # 0130. A button chord at power-on installs Update.stu from USB, SoundTap's or Bose's, in SoundTap's U-Boot
 
-Status: accepted — 2026-11-20, changed 2026-11-24 (no signature; Bose's file goes back to stock)
+Status: accepted — 2026-11-20, changed 2026-11-24 (no signature; Bose's file goes back to stock), 2026-12-11 (the runtime chord updates online)
 
 ## Context
 
@@ -11,8 +11,10 @@ gesture is the recovery an owner knows, and it goes away when `NAND.U-Boot` beco
 route (ROM USB loaders, NAND restore scripts) is development tooling.
 
 At runtime, stock maps VOLUME DOWN + PRESET 1..5 to factory reset, setup mode, Wi-Fi toggle, a
-cloud update check and a test screen. A cloud update check has no source on SoundTap, so PRESET 4
-gets the power-on behaviour, not the runtime one.
+cloud update check and a test screen. SoundTap keeps both meanings of PRESET 4: held at power-on
+it is this recovery; held after boot it starts the online update of the Updates page
+([ADR 0118](0118-update-button-without-press.md), [ADR 0140](0140-one-soundtap-release.md)), the
+newest signed release when there is a newer one (changed 2026-12-11).
 
 The Wireless Link has no preset keys. It has two buttons, Bluetooth and AUX
 ([`docs/hardware/wla/buttons.md`](../hardware/wla/buttons.md)), and its micro-B is usb0, the
@@ -156,6 +158,7 @@ half stock, until a later Bose update).
 - `os/bootloader/uboot/uboot-2026.07-usb-recovery.patch`: the gesture, the host switch, the two
   passes, the SoundTap and the Bose install, the save and `soundtap.recovery`.
 - `app/internal/hw/keypad.go`: the keypad scan the U-Boot one follows.
+- `app/cmd/soundtapd/buttons.go:recoveryChords` and `wiring.go:updateChord`: the runtime chord.
 - `os/tests/boot/test_uboot_usb_recovery.py`: the copied numbers match their sources, a stick that
   does not check out selects nothing, the slot written is never the one the coming boot runs (a
   saved environment's or the built-in `bootcmd`'s, every power cut walked), and the Bose install

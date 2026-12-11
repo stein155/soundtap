@@ -48,9 +48,14 @@ const (
 	chordMeant = time.Second
 )
 
-// recoveryChords are front-panel escape hatches for when the network is unreachable.
-func recoveryChords(factoryReset, setupMode func()) []chord {
-	return []chord{
+// chordUpdate names the runtime update chord.
+const chordUpdate = "update"
+
+// recoveryChords are front-panel escape hatches for when the network is unreachable, and
+// stock's runtime update check. A nil update leaves that chord out: the Wireless Link has
+// no presets.
+func recoveryChords(factoryReset, setupMode, update func()) []chord {
+	chords := []chord{
 		// Stock: preset 1 + volume down, ten seconds.
 		{name: "factory-reset", keys: []string{"PRESET_1", keyVolumeDown}, hold: chordHold, action: factoryReset},
 		// Stock: preset 2 + volume down, held until the light turns amber.
@@ -62,6 +67,15 @@ func recoveryChords(factoryReset, setupMode func()) []chord {
 			hold: chordHold, action: setupMode,
 		},
 	}
+	// Stock: preset 4 + volume down after boot asks for an update. Held at power-on, the
+	// same keys are the USB stick recovery of ADR 0130, which runs before soundtapd.
+	if update != nil {
+		chords = append(chords, chord{
+			name: chordUpdate, keys: []string{"PRESET_4", keyVolumeDown}, hold: chordHold, action: update,
+		})
+	}
+
+	return chords
 }
 
 // resetLock is the operations lock a physical factory reset takes and never gives back:
@@ -174,6 +188,7 @@ type confirmHeld struct {
 const (
 	chordSetupMode    = "Setup mode"
 	chordFactoryReset = "Factory reset"
+	chordUpdating     = "Updating"
 )
 
 // chordPanel is the panel's side of a chord: frontPanel on the speaker, a fake in tests.
@@ -661,8 +676,11 @@ func (h *buttonHandler) armChord() bool {
 		h.log.Info("chord held, counting down", "chord", name, "hold", chordDef.hold)
 
 		text := chordSetupMode
-		if name == "factory-reset" {
+		switch name {
+		case "factory-reset":
 			text = chordFactoryReset
+		case chordUpdate:
+			text = chordUpdating
 		}
 		// The panel counts the seconds down with a bar, above the volume overlay the
 		// chord's volume key brings up, and stays until the chord fires or is let go.

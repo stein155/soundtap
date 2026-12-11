@@ -442,9 +442,11 @@ has no recorded run. Hold both buttons for **ten seconds**:
 | --- | --- |
 | **Preset 1 + Volume −** | Factory reset: presets, settings and Wi-Fi are cleared and the setup network comes back. |
 | **Preset 2 + Volume −** | Setup mode: opens the setup network so you can move the speaker to another network. It keeps the saved one: hold again, restart the speaker, or leave the setup network unused for 5 minutes to go back. |
+| **Preset 4 + Volume −** | Update: checks for a newer SoundTap release and installs it, as **Update** on the Updates page does. With no newer release or no internet nothing happens. |
 
-Letting go early cancels. These gestures clear user state or change setup mode; they do
-not replace firmware. A factory reset also clears the speaker's logs. It leaves the settings
+Letting go early cancels. The reset and setup gestures clear user state or change setup mode;
+they do not replace firmware. Held while the speaker powers on, Preset 4 + Volume − is the USB
+stick recovery instead (below). A factory reset also clears the speaker's logs. It leaves the settings
 Bose's software kept on the speaker, for the way back to Bose; Bose's own factory reset clears
 those once Bose's software is back. They are not available from the remote. On the Wireless Link, hold
 **both buttons for ten seconds** to enter or leave setup mode. Bluetooth pairing is separate
