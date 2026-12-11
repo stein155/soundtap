@@ -122,6 +122,13 @@ func (c *Client) ReadScratch2() (uint32, error) {
 // ClearScratch2 clears SCRATCH2 (flash.RTC).
 func (c *Client) ClearScratch2() error { return c.simple(request(OpBootCountClear)) }
 
+// McASP0 reads McASP0's GBLCTLX; idle is a module that is not clocked.
+func (c *Client) McASP0() (uint32, bool, error) {
+	resp, err := c.Do(request(OpMcASPRead))
+
+	return resp.Value, resp.Out == "idle", err
+}
+
 // BCOPower switches the ST20 BCO's supply.
 func (c *Client) BCOPower(powered bool) error {
 	r := request(OpBCOPower)

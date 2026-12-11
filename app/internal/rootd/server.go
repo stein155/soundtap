@@ -104,6 +104,7 @@ type Server struct {
 	Run         func(ctx context.Context, c *Command) (string, error)
 	Layout      func() (Layout, error)
 	RTC         flash.RTC
+	McASP       func() (gblctlx uint32, idle bool, err error)
 	BCOPower    func(on bool) error
 	SetHostname func(name string) error
 	PeerUID     func(c *net.UnixConn) (int, error)
@@ -126,6 +127,7 @@ func NewServer(log *slog.Logger, uid, gid int) *Server {
 		Run:         runCommand,
 		Layout:      liveLayout,
 		RTC:         flash.DevRTC{},
+		McASP:       readMcASP0,
 		BCOPower:    bcoPower,
 		SetHostname: sethostname,
 		PeerUID:     peerUID,
@@ -433,6 +435,13 @@ func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 		}
 
 		return answer(""), nil
+	case OpMcASPRead:
+		gblctlx, idle, err := s.McASP()
+		if idle {
+			return answer("idle"), err
+		}
+
+		return Response{Out: "", Value: gblctlx, Exit: 0, Error: ""}, err
 	case OpBCOPower:
 		return Response{}, s.BCOPower(req.On)
 	case OpHostname:

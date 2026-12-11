@@ -153,6 +153,7 @@ helper never opens a path soundtapd names and runs no shell. Each request is log
 | `slot.mount`, `slot.umount` | `ubi7:rootfs` read-only on `/run/soundtap-root/verify-rootfs` | — (a fixed place only root writes) |
 | `env.set` | `fw_setenv` over a `fw_env.config` the helper writes from the checked copies, with the passed script | a copy is not `NAND.U-Boot-Env` at 0 or `NAND.U-Boot` at the redundant offset, or not an environment size; the script names an entry `flash.EnvKeys` does not |
 | `reboot`, `bootcount.read`, `bootcount.clear`, `bco.power` | reboot; read SCRATCH2; clear it; the BCO's supply on or off | — |
+| `mcasp.read` | read McASP0's `GBLCTLX` through `/dev/mem`, or answer `idle` when its module is not clocked (an unclocked read faults); read only, so soundtapd can check the codec's clocks keep running (kernel patch 0012) | — |
 | `hostname.set` | `sethostname` | not one lowercase DNS label |
 | `gpio.export` | export the line and hand its attributes to soundtapd | not one of the keypad, ST20 amplifier and panel lines soundtapd drives |
 | `spotify.forget` | `/mnt/nv/spotify/system/credentials.json` removed, without leaving `/mnt/nv`; none there is a success | — |

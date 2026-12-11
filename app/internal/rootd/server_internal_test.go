@@ -89,6 +89,13 @@ func newFakeHelper(t *testing.T) *fakeHelper {
 			return nil
 		},
 		RTC: fakeRTC{helper},
+		McASP: func() (uint32, bool, error) {
+			var gblctlx uint32
+
+			helper.with(func() { gblctlx = helper.rtc })
+
+			return gblctlx, gblctlx == 0, nil
+		},
 		Chown: func(p string, _, _ int) error {
 			helper.with(func() { helper.chowns = append(helper.chowns, strings.TrimPrefix(p, dir)) })
 
@@ -512,6 +519,26 @@ func TestBootCountThroughTheHelper(t *testing.T) {
 	err = confirm(0, func(bool) error { return nil })
 	if err != nil || rtcOf(helper) != 0 {
 		t.Errorf("err %v, SCRATCH2 %#x", err, rtcOf(helper))
+	}
+}
+
+// mcasp.read answers GBLCTLX, or idle for an unclocked module (here: the fake's 0).
+func TestMcASPThroughTheHelper(t *testing.T) {
+	t.Parallel()
+
+	helper := newFakeHelper(t)
+	helper.with(func() { helper.rtc = 0x1300 })
+
+	gblctlx, idle, err := helper.client.McASP0()
+	if err != nil || idle || gblctlx != 0x1300 {
+		t.Errorf("got %#x idle %v err %v", gblctlx, idle, err)
+	}
+
+	helper.with(func() { helper.rtc = 0 })
+
+	_, idle, err = helper.client.McASP0()
+	if err != nil || !idle {
+		t.Errorf("idle %v err %v", idle, err)
 	}
 }
 

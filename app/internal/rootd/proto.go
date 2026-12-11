@@ -57,6 +57,7 @@ const (
 	OpBTCtl          = "bt.ctl"          // /opt/soundtap/bt-ctl.sh Name
 	OpNVReset        = "nv.reset"        // the factory reset of state other users own
 	OpSpotifyForget  = "spotify.forget"  // remove librespot's stored login
+	OpMcASPRead      = "mcasp.read"      // McASP0's GBLCTLX in Value, Out "idle" when unclocked
 )
 
 // Request is one operation and its arguments. Fields an operation does not use must be
@@ -89,7 +90,7 @@ type EnvCopy struct {
 }
 
 // Response is the answer: Error is empty on success. Out is the command's output, Value
-// SCRATCH2 for bootcount.read, Exit a script's exit status for bt.ctl.
+// SCRATCH2 for bootcount.read or GBLCTLX for mcasp.read, Exit a script's exit status for bt.ctl.
 type Response struct {
 	Out   string `json:"out,omitempty"`
 	Value uint32 `json:"value,omitempty"`
