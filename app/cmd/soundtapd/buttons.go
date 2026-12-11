@@ -676,6 +676,7 @@ func (h *buttonHandler) armChord() bool {
 		h.log.Info("chord held, counting down", "chord", name, "hold", chordDef.hold)
 
 		var text string
+
 		switch name {
 		case "factory-reset":
 			text = chordFactoryReset
