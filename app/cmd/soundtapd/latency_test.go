@@ -723,3 +723,42 @@ func TestSampleClockMeasuresTheTrueMeanOfABeat(t *testing.T) {
 		t.Fatalf("fixed ticker mean = %v, want 43 ms: 18 ms off the true 25", mean)
 	}
 }
+
+// A leader's window on the ST20 leading the ST300, 2026-12-11: the tap holds 30 ms right
+// after each read, and snapserver stalls for about a second in the middle of the window,
+// so three of the ten looks see the pipe filling up before it catches up. The median
+// keeps the leader's delay where it was; the mean moved it by 9 blocks (180 ms).
+func TestWindowBacklogIgnoresAReaderStall(t *testing.T) {
+	t.Parallel()
+
+	milli := time.Millisecond
+	backlogs := []int{30, 35, 28, 420, 830, 610, 32, 30, 36, 29}
+	samples := make([]chainSample, 0, len(backlogs))
+
+	for i, b := range backlogs {
+		sink := time.Duration(290+i) * milli
+		samples = append(samples, chainSample{sink: sink, upstream: 0, backlog: time.Duration(b) * time.Millisecond})
+	}
+
+	window := windowSample(samples)
+	if window.backlog != 33500*time.Microsecond {
+		t.Fatalf("backlog = %v, want the median 33.5 ms", window.backlog)
+	}
+
+	if mean := meanSample(samples); window.sink != mean.sink || window.upstream != mean.upstream {
+		t.Fatalf("sink and upstream are still the mean: %+v, mean %+v", window, mean)
+	}
+
+	steady := windowSample(samples[6:])
+	if got, want := leaderDelayBlocks(window), leaderDelayBlocks(steady); got != want {
+		t.Fatalf("a stall moved the leader's delay: %d blocks, %d without it", got, want)
+	}
+
+	if got, quiet := leaderDelayBlocks(meanSample(samples)), leaderDelayBlocks(steady); got-quiet < leaderDelayStep {
+		t.Fatalf("the mean should have moved it (%d vs %d blocks): the test no longer shows the stall", got, quiet)
+	}
+
+	if got := windowSample(nil); got != (chainSample{sink: 0, upstream: 0, backlog: 0}) {
+		t.Fatalf("no looks: %+v", got)
+	}
+}

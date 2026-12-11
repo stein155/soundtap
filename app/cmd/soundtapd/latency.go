@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -223,6 +224,34 @@ func (h *followerHold) window(chain, prev time.Duration) bool {
 	return h.windows >= followerHoldMax
 }
 
+// windowSample is one window's chain: the mean of the sink and upstream, and the median of
+// the backlog. snapserver stamps each chunk by its read schedule, not by when the read
+// happened (snapcast's PcmStream::chunkEncoded), and catches a late read up (patch 0001 of
+// soundtap-snapcast), so a stall of its reader fills the pipe for a moment without moving
+// what the followers play. A mean counted every such stall: on an ST20 leading an ST300
+// through Spotify and volume changes, the window's backlog swung by hundreds of ms and the
+// leader moved its own delay 25 times in 13 minutes, each a skip or a gap in its sound
+// (2026-12-11). A stall that takes less than half the window leaves the median alone.
+func windowSample(samples []chainSample) chainSample {
+	window := meanSample(samples)
+	if len(samples) == 0 {
+		return window
+	}
+
+	backlog := make([]time.Duration, len(samples))
+	for i, s := range samples {
+		backlog[i] = s.backlog
+	}
+
+	slices.Sort(backlog)
+
+	// the middle one or two, and their mean
+	lo, hi := backlog[(len(backlog)-1)/2], backlog[len(backlog)/2]
+	window.backlog = (lo + hi) / 2 //nolint:mnd // their mean
+
+	return window
+}
+
 // meanSample averages: the DAC ring alone swings by a whole period (80 ms) between looks.
 func meanSample(samples []chainSample) chainSample {
 	var sum chainSample
@@ -321,7 +350,7 @@ func runChainMeter(ctx context.Context, mix *audio.Mixer, pipes chainPipes,
 			continue
 		}
 
-		window := meanSample(samples)
+		window := windowSample(samples)
 		samples = samples[:0]
 
 		state.publish(window, chainOut{unhold: mix.Unhold, delay: delay, downstream: downstream, log: log})
