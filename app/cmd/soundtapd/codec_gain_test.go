@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -348,5 +349,48 @@ func stopCodecVolume(t *testing.T, cancel context.CancelFunc, volume *codecVolum
 	case <-volume.done:
 	case <-time.After(30 * time.Second):
 		t.Fatal("the codec volume writer did not stop")
+	}
+}
+
+// A cut mutes the DAC at once and unmutes it once the queued PCM has played out; a second
+// cut before then moves the unmute, and the writer starts by unmuting what an earlier run
+// left muted.
+func TestCodecVolumeCutMutesTheDACUntilTheQueuePlayedOut(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	out, tool := filepath.Join(dir, "writes"), filepath.Join(dir, "tool")
+
+	err := os.WriteFile(tool, []byte("#!/bin/sh\necho \"$1=$2\" >> "+out+"\n"), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lines := func() []string {
+		b, _ := os.ReadFile(out)
+
+		return strings.Fields(string(b))
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+
+	volume := newCodecVolume(ctx, []string{tool, "--volume"}, nil, func() {}, slog.Default())
+	defer stopCodecVolume(t, cancel, volume)
+
+	waitFor(t, "the unmute at start", func() bool { return len(lines()) == 1 })
+
+	cut := time.Now()
+	volume.Cut(cut.Add(200 * time.Millisecond))
+	waitFor(t, "the mute", func() bool { return len(lines()) == 2 })
+	volume.Cut(cut.Add(400 * time.Millisecond))
+	waitFor(t, "the unmute", func() bool { return len(lines()) == 3 })
+
+	if held := time.Since(cut); held < 400*time.Millisecond {
+		t.Fatalf("unmuted after %v, before the second cut's end", held)
+	}
+
+	want := []string{"--dac-mute=0", "--dac-mute=1", "--dac-mute=0"}
+	if got := lines(); !slices.Equal(got, want) {
+		t.Fatalf("writes %v, want %v", got, want)
 	}
 }

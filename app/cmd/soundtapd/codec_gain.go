@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -239,6 +240,8 @@ type codecVolume struct {
 	applied atomic.Uint64
 	// done is closed when the writer has stopped.
 	done chan struct{}
+	// cut holds the newest end of a DAC mute (Cut).
+	cut chan time.Time
 }
 
 const codecVolumeGap = 250 * time.Millisecond
@@ -246,8 +249,12 @@ const codecVolumeGap = 250 * time.Millisecond
 func newCodecVolume(
 	ctx context.Context, command []string, health audioHealth, failed func(), log *slog.Logger,
 ) *codecVolume {
-	volume := &codecVolume{want: make(chan float64, 1), applied: atomic.Uint64{}, done: make(chan struct{})}
+	volume := &codecVolume{
+		want: make(chan float64, 1), applied: atomic.Uint64{}, done: make(chan struct{}), cut: make(chan time.Time, 1),
+	}
 	volume.applied.Store(math.Float64bits(math.NaN()))
+
+	go volume.runDACMute(ctx, command[0], log)
 
 	go func() {
 		defer close(volume.done)
@@ -373,11 +380,26 @@ func writeCodecGainTries(
 const codecWriteNice = 10
 
 func writeCodecGain(ctx context.Context, command []string, gain float64) error {
+	args := append(slices.Clone(command[1:]), codecGainHex(gain))
+
+	return runCodecTool(ctx, command[0], args...)
+}
+
+// codecBus keeps codec writes apart: each sets the register page it writes on, so a volume
+// step and a DAC mute running at once could write into each other's page.
+//
+//nolint:gochecknoglobals // process-wide state: one codec, written by the volume and the DAC mute
+var codecBus sync.Mutex
+
+// runCodecTool runs one codec write, niced, alone on the codec, bounded by codecWriteTimeout.
+func runCodecTool(ctx context.Context, tool string, args ...string) error {
+	codecBus.Lock()
+	defer codecBus.Unlock()
+
 	wctx, cancel := context.WithTimeout(ctx, codecWriteTimeout)
 	defer cancel()
 
-	args := append(slices.Clone(command[1:]), codecGainHex(gain))
-	cmd := exec.CommandContext(wctx, command[0], args...)
+	cmd := exec.CommandContext(wctx, tool, args...)
 
 	var out bytes.Buffer
 
@@ -398,6 +420,25 @@ func writeCodecGain(ctx context.Context, command []string, gain float64) error {
 	return nil
 }
 
+// Cut mutes the DAC at once and unmutes it at until, or at a later until a newer Cut asks
+// for. A source switch and a power-off call it: the PCM already past the Mixer (aplay's
+// ring, the pipe, a leader's delay) is still the old source, up to half a second of it, and
+// the Mixer cannot take it back. The codec soft-steps the mute, about 3 ms, so it does not
+// click (aic3256-loader --dac-mute). Never blocks; the newest until wins.
+func (c *codecVolume) Cut(until time.Time) {
+	for {
+		select {
+		case c.cut <- until:
+			return
+		default:
+			select {
+			case <-c.cut:
+			default:
+			}
+		}
+	}
+}
+
 // Applied is the gain the last finished write set, NaN before the first. A clip louder
 // than master waits for it (audio.AppliedCodecVolume).
 func (c *codecVolume) Applied() float64 { return math.Float64frombits(c.applied.Load()) }
@@ -414,6 +455,74 @@ func (c *codecVolume) SetGain(gain float64) {
 			}
 		}
 	}
+}
+
+// runDACMute writes the DAC mutes Cut asks for, with tool. It first unmutes, which also
+// undoes a mute an earlier run of the daemon left behind; a tool that refuses that predates
+// --dac-mute, and then a cut leaves the DAC alone. An unmute that fails is tried again every
+// dacUnmuteRetry: the DAC must not stay muted.
+func (c *codecVolume) runDACMute(ctx context.Context, tool string, log *slog.Logger) {
+	err := runCodecTool(ctx, tool, "--dac-mute", "0")
+	if err != nil {
+		log.Warn("codec tool has no DAC mute; a source switch plays out the PCM queued for the DAC", "err", err)
+
+		return
+	}
+
+	muted, until := false, time.Time{}
+
+	for {
+		var unmute <-chan time.Time
+		if muted {
+			unmute = time.After(time.Until(until))
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case end := <-c.cut:
+			until = later(until, end)
+
+			if muted {
+				continue
+			}
+
+			err := runCodecTool(ctx, tool, "--dac-mute", "1")
+			if err != nil {
+				log.Warn("DAC mute failed", "err", err)
+
+				continue
+			}
+
+			muted = true
+
+			log.Info("DAC muted for the PCM queued past the Mixer", "for_ms", time.Until(until).Milliseconds())
+		case <-unmute:
+			err := runCodecTool(ctx, tool, "--dac-mute", "0")
+			if err != nil {
+				log.Error("DAC unmute failed; trying again", "err", err)
+
+				until = time.Now().Add(dacUnmuteRetry)
+
+				continue
+			}
+
+			muted = false
+
+			log.Info("DAC unmuted")
+		}
+	}
+}
+
+// dacUnmuteRetry is how soon a failed unmute is tried again.
+const dacUnmuteRetry = time.Second
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+
+	return a
 }
 
 // codecGainHex is gain as words 0 and 1 of the DSP's volume block, as the tools take them

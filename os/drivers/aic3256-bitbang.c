@@ -231,12 +231,16 @@ int main(int argc, char **argv)
 	int reset_base = gpio_base("481ae000");
 	struct gpio g;
 	int volume_only = argc >= 2 && strcmp(argv[1], "--volume") == 0;
+	/* --dac-mute 0|1: as aic3256-loader's, page 0 register 0x40. */
+	int dac_mute = argc == 3 && strcmp(argv[1], "--dac-mute") == 0 &&
+		       (strcmp(argv[2], "0") == 0 || strcmp(argv[2], "1") == 0);
 	const char *config = argc == 2 && !volume_only ? argv[1] : NULL;
 	/* --volume alone is full scale; --volume HEX48 is one volume step. */
 	unsigned long long gain = argc == 3 ? strtoull(argv[2], NULL, 16) : 0x400000000000ULL;
 
-	if (argc > 3 || (argc == 3 && !volume_only) || gain > 0xffffffffffffULL) {
-		fprintf(stderr, "usage: %s [CONFIG|--volume [HEX48]]\n", argv[0]);
+	if (argc > 3 || (argc == 3 && !volume_only && !dac_mute) ||
+	    (volume_only && gain > 0xffffffffffffULL)) {
+		fprintf(stderr, "usage: %s [CONFIG|--volume [HEX48]|--dac-mute 0|1]\n", argv[0]);
 		return 1;
 	}
 
@@ -251,6 +255,12 @@ int main(int argc, char **argv)
 	if (g.clk < 0 || g.mosi < 0 || g.miso < 0 || g.cs < 0) {
 		perror("GPIO setup");
 		return 1;
+	}
+	if (dac_mute) {
+		write_register(&g, 0x00, 0x00, 1);
+		write_register(&g, 0x40, argv[2][0] == '1' ? 0x8c : 0x80, 1);
+		printf("AIC3256_BITBANG_DAC_MUTE=%s\n", argv[2]);
+		return 0;
 	}
 	write_register(&g, 0x00, 1, 1);
 	printf("AIC3256_BITBANG mode=1 page1=0x%02x", read_register(&g, 0x00, 1));

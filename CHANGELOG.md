@@ -15,7 +15,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
-- Music that played on for two to three seconds after the speaker was turned off, or after a preset was picked while Spotify played, until the new station had buffered. The previous source's queued audio is now dropped the moment it is left, so the speaker goes quiet at once while the next source starts. Grouped speakers go quiet with it.
+- Music that played on for two to three seconds after the speaker was turned off, or after a preset was picked while Spotify played, until the new station had buffered. The previous source's queued audio is now dropped the moment it is left, so the speaker goes quiet at once while the next source starts. Grouped speakers go quiet with it. On the SoundTouch 10, 20 and 30 the codec also fades out the last half second already on its way to the speaker, in about 3 ms; the Wireless Link Adapter and the SoundTouch 300 still play that last half second.
 
 ## [v0.1.0-alpha.27] - 2026-12-11
 

@@ -246,6 +246,20 @@ static int set_volume_full(int fd, bool blind)
 	return 0;
 }
 
+/*
+ * --dac-mute 0|1: the DAC channel's own mute, page 0 register 0x40 bits 3 and 2. Every
+ * stock script leaves soft-stepping on (register 0x3F bits 1-0 = 00, 0.5 dB a sample), so
+ * the codec ramps the level out in about 3 ms instead of cutting it: soundtapd mutes at a
+ * source switch or power-off, so the PCM still queued in the ALSA ring is not heard, and
+ * unmutes once that ring has played out. 0x80 is every stock script's value for the
+ * register (bit 7: the right modulator plays the inverted left). Writes only, so it works
+ * on a board that does not answer reads.
+ */
+static int set_dac_mute(int fd, bool muted)
+{
+	return spi_write_reg(fd, 0, 0x00) || spi_write_reg(fd, 0x40, muted ? 0x8c : 0x80) ? -1 : 0;
+}
+
 static int load_config(int fd, FILE *config, unsigned int min_writes)
 {
 	char line[4096];
@@ -362,6 +376,7 @@ int main(int argc, char **argv)
 	bool volume_blind = (argc == 2 || argc == 3) && !strcmp(argv[1], "--volume-blind");
 	bool probe_only = argc >= 2 && !strcmp(argv[1], "--probe-only");
 	bool probe_sweep = argc >= 2 && !strcmp(argv[1], "--probe-sweep");
+	bool dac_mute = argc == 3 && !strcmp(argv[1], "--dac-mute");
 	/*
 	 * --blind: write the configuration without reading anything back.
 	 *
@@ -433,10 +448,15 @@ int main(int argc, char **argv)
 			fprintf(stderr, "--volume takes a 48-bit hex coefficient\n");
 			return 2;
 		}
+	} else if (dac_mute) {
+		if (strcmp(argv[2], "0") && strcmp(argv[2], "1")) {
+			fprintf(stderr, "--dac-mute takes 0 or 1\n");
+			return 2;
+		}
 	} else if ((argc > 2 && !probe_device && !dsp_word) ||
 		   (argc == 2 && !volume_only && !volume_blind && !probe_only && !probe_sweep && !blind)) {
 		fprintf(stderr,
-		    "usage: %s [--probe-only [/dev/spidevN.M]|--probe-sweep [/dev/spidevN.M]|--blind|--volume [HEX48]|--volume-blind [HEX48]|--dsp-word 0..7 HEX24|--mode 0..3]\n",
+		    "usage: %s [--probe-only [/dev/spidevN.M]|--probe-sweep [/dev/spidevN.M]|--blind|--volume [HEX48]|--volume-blind [HEX48]|--dsp-word 0..7 HEX24|--dac-mute 0|1|--mode 0..3]\n",
 		    argv[0]);
 		return 2;
 	}
@@ -448,6 +468,15 @@ int main(int argc, char **argv)
 	    ioctl(fd, SPI_IOC_WR_MAX_SPEED_HZ, &speed)) {
 		perror(spi_device);
 		return 1;
+	}
+	if (dac_mute) {
+		if (set_dac_mute(fd, argv[2][0] == '1')) {
+			perror("AIC3256 DAC mute");
+			return 1;
+		}
+		close(fd);
+		printf("AIC3256_DAC_MUTE=%s\n", argv[2]);
+		return 0;
 	}
 	/*
 	 * --probe-sweep: every clock phase and both transfer shapes, in one run.

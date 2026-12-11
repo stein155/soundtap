@@ -64,9 +64,12 @@ func busPath() string {
 // audioTap is what the rest of the daemon may do to the running Mixer: drop the audio
 // queued between the bus writers and the DAC, and read PCM flow counters.
 type audioTap struct {
-	FlushWait     func(context.Context) error
-	Flush         func()
-	Queued        func() int // blocks in the jitter buffer
+	FlushWait func(context.Context) error
+	Flush     func()
+	Queued    func() int // blocks in the jitter buffer
+	// CutDAC mutes the DAC until the PCM queued past the Mixer has played out; a no-op
+	// without a codec that takes the mute (codecVolume.Cut).
+	CutDAC        func()
 	Health        audioHealth
 	SetMultiroom  func(bool)
 	SetChannel    func(audio.Channel)
@@ -88,6 +91,7 @@ func noopTap() audioTap {
 		FlushWait:     func(context.Context) error { return errMixerUnavailable },
 		Flush:         func() {},
 		Queued:        func() int { return 0 },
+		CutDAC:        func() {},
 		Health:        nil,
 		SetMultiroom:  func(bool) {},
 		SetChannel:    func(audio.Channel) {},
@@ -127,9 +131,9 @@ func setupArbiter(
 		notificationReady atomic.Bool
 		delayBlocks       atomic.Int64
 		tapOn             atomic.Bool
+		codec             atomic.Pointer[codecVolume]
+		downstream        chainReport // from the source bus to the DAC
 	)
-
-	var downstream chainReport // from the source bus to the DAC
 
 	delay := newLeaderDelay(&tapOn, &delayBlocks)
 
@@ -152,7 +156,7 @@ func setupArbiter(
 	// first write and keeps the volume in the PCM. A write that fails only for want of the
 	// clock is tried again, as the gain pass is.
 	go applyCodecGain(ctx, mix.Health, log, func(command []string) {
-		moveVolumeToCodec(ctx, mix, command, &delayBlocks, log)
+		moveVolumeToCodec(ctx, mix, command, &delayBlocks, &codec, log)
 	})
 
 	// Volume is pushed, not polled. trackOwnership still reconciles it every 50 ms as
@@ -183,7 +187,7 @@ func setupArbiter(
 
 	return audioTap{
 		FlushWait: mix.FlushWait, Flush: mix.Flush, Queued: mix.Queued, Health: mix.Health,
-		StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
+		CutDAC: cutDAC(&codec, &delayBlocks), StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
 		FadeOut: func() {
 			shuttingDown.Store(true)
 			fadeOutAndPowerDown(speaker, arb, &delayBlocks, log)
@@ -296,9 +300,11 @@ func (d *leaderDelay) whileOn(gen uint64, move func(blocks *atomic.Int64)) bool 
 }
 
 // moveVolumeToCodec moves the volume from the PCM into the codec, once the codec takes the
-// first write; otherwise the volume stays in the PCM.
+// first write; otherwise the volume stays in the PCM. The writer goes into codec, for the
+// DAC mute at a source switch.
 func moveVolumeToCodec(
-	ctx context.Context, mix *audio.Mixer, command []string, delayBlocks *atomic.Int64, log *slog.Logger,
+	ctx context.Context, mix *audio.Mixer, command []string, delayBlocks *atomic.Int64,
+	codec *atomic.Pointer[codecVolume], log *slog.Logger,
 ) {
 	err := writeCodecGainTries(ctx, command, 1, codecGainAttempts, mix.Health, log)
 	if err != nil {
@@ -308,10 +314,22 @@ func moveVolumeToCodec(
 	}
 
 	failed := func() { mix.SetCodecVolume(nil, nil) }
-	mix.SetCodecVolume(newCodecVolume(ctx, command, mix.Health, failed, log), func() time.Duration {
+	volume := newCodecVolume(ctx, command, mix.Health, failed, log)
+	codec.Store(volume)
+	mix.SetCodecVolume(volume, func() time.Duration {
 		return afterMixer(delayBlocks.Load())
 	})
 	log.Info("volume in the codec DSP")
+}
+
+// cutDAC is audioTap.CutDAC: the DAC stays muted until what is queued past the Mixer now
+// has reached it, with fadeMargin for the estimate.
+func cutDAC(codec *atomic.Pointer[codecVolume], delayBlocks *atomic.Int64) func() {
+	return func() {
+		if c := codec.Load(); c != nil {
+			c.Cut(time.Now().Add(afterMixer(delayBlocks.Load()) + fadeMargin))
+		}
+	}
 }
 
 // fadeOutAndPowerDown ramps the volume to silence, waits for the faded blocks to reach the

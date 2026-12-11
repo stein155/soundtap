@@ -178,6 +178,7 @@ func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, tap *a
 	// second once the old writer went quiet.
 	flush := func() {
 		dropped := time.Duration(tap.Queued()) * blockDuration
+		tap.CutDAC()
 		tap.Flush()
 		log.Info("old source audio dropped", "dropped_ms", dropped.Milliseconds())
 	}
