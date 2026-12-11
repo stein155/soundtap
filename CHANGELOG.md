@@ -7,6 +7,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- The web UI is rebuilt as the same React Native UI as the new Android and iOS apps, with a calmer design: a card when a speaker stops answering, outlined secondary buttons, a progress ring while updating, and lighter speaker drawings in dark mode.
+- Bluetooth shows pairing first and keeps the paired devices folded away; forgetting one asks first. MQTT is set up step by step. Media servers say what to check when none are found.
+- Home Assistant is reached through the SoundTap integration for Home Assistant, which Settings › Integrations links to; MQTT is for other hubs.
+
 ## [v0.1.0-alpha.27] - 2026-12-11
 
 ### Removed
