@@ -541,14 +541,18 @@ const (
 const busQuietPolls = 4
 
 // waitBusQuiet returns once no source has written to the bus for quiet, or after maxWait.
+// It watches the bus itself, not the playout: SourceBytes keeps moving while the jitter
+// buffer plays what an already stopped writer left, so every handoff waited its full
+// maxWait with the old source still audible (2026-12-11). A full jitter buffer stops the
+// feeder reading, so call it after a Flush.
 func waitBusQuiet(health func() audio.Health, quiet, maxWait time.Duration) {
 	poll := quiet / busQuietPolls
 
-	last, still := health().SourceBytes, time.Duration(0)
+	last, still := health().BusBytes, time.Duration(0)
 	for end := time.Now().Add(maxWait); time.Now().Before(end) && still < quiet; {
 		time.Sleep(poll)
 
-		if b := health().SourceBytes; b != last {
+		if b := health().BusBytes; b != last {
 			last, still = b, 0
 		} else {
 			still += poll

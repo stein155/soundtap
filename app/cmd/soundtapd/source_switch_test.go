@@ -50,7 +50,9 @@ func (p *published) last() string {
 }
 
 func newTestSwitch(processes *supervise.Processes, busQuiet func(), pub *published) *sourceSwitch {
-	return &sourceSwitch{mu: sync.Mutex{}, processes: processes, busQuiet: busQuiet, publish: pub.add, handedTo: ""}
+	return &sourceSwitch{
+		mu: sync.Mutex{}, processes: processes, busQuiet: busQuiet, flush: nil, publish: pub.add, handedTo: "",
+	}
 }
 
 // Every source, however it is left, is stopped by the switch: by a claim, and by a change
@@ -247,6 +249,38 @@ func TestNoSourceStartsWhileTheBusIsHeld(t *testing.T) {
 
 	if <-second {
 		t.Fatal("a second switch went through while Bluetooth still wrote the bus")
+	}
+}
+
+// Leaving a source drops what it queued for the DAC before its daemon is even told to
+// stop: queued, it played on for 2-3 s after a power-off or a radio preset (2026-12-11).
+// Coming out of standby has nothing to drop.
+func TestHandoffDropsTheOldSourceAtOnce(t *testing.T) {
+	t.Parallel()
+
+	var flushes, flushedBeforeStop atomic.Int32
+
+	processes := supervise.NewProcesses()
+	processes.Register(sourceSpotify, func() { flushedBeforeStop.Store(flushes.Load()) }, nil)
+
+	pub := &published{mu: sync.Mutex{}, sources: nil}
+	testSwitch := newTestSwitch(processes, nil, pub)
+	testSwitch.flush = func() { flushes.Add(1) }
+
+	testSwitch.Handoff(sourceStandby, sourceSpotify)
+
+	if n := flushes.Load(); n != 0 {
+		t.Fatalf("leaving standby flushed %d times", n)
+	}
+
+	testSwitch.Handoff(sourceSpotify, sourceStandby)
+
+	if flushedBeforeStop.Load() == 0 {
+		t.Fatal("Spotify was stopped before its queued audio was dropped")
+	}
+
+	if n := flushes.Load(); n != 2 {
+		t.Fatalf("flushed %d times; want once at once and once after the bus went quiet", n)
 	}
 }
 

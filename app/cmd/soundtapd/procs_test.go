@@ -478,7 +478,7 @@ func TestMediaDaemonsHaveImageUsers(t *testing.T) {
 // written, and nothing else counted.
 func audioHealthOf(source, mixed uint64) audio.Health {
 	return audio.Health{
-		SourceBytes: source, SourceNonzeroBlocks: 0, MixedBytes: mixed, MixedNonzeroBlocks: 0,
+		BusBytes: source, SourceBytes: source, SourceNonzeroBlocks: 0, MixedBytes: mixed, MixedNonzeroBlocks: 0,
 		SinkBytes: 0, SinkNonzeroBlocks: 0, Underruns: 0,
 	}
 }

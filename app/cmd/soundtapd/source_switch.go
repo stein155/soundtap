@@ -33,6 +33,7 @@ type sourceSwitch struct {
 	mu        sync.Mutex
 	processes *supervise.Processes
 	busQuiet  func()              // waits, bounded, until nothing writes the bus; nil without a Mixer
+	flush     func()              // drops the audio queued for the DAC; nil without a Mixer
 	publish   func(source string) // tells the scripts the selected source; nil off the speaker
 	handedTo  string              // the source the bus was last handed to
 }
@@ -40,7 +41,9 @@ type sourceSwitch struct {
 // switcher is soundtapd's source switch, over the receivers' stop hooks.
 //
 //nolint:gochecknoglobals // process-wide state: one bus, one switch, as receivers
-var switcher = &sourceSwitch{mu: sync.Mutex{}, processes: receivers, busQuiet: nil, publish: nil, handedTo: ""}
+var switcher = &sourceSwitch{
+	mu: sync.Mutex{}, processes: receivers, busQuiet: nil, flush: nil, publish: nil, handedTo: "",
+}
 
 // Handoff hands the bus from previous to next and returns once next may write it. One
 // handoff runs at a time, so a rapid second switch waits for the first to be over. The
@@ -64,19 +67,32 @@ func (s *sourceSwitch) Handoff(previous, next string) {
 	if previous == next {
 		return
 	}
-
+	// The previous source is over from here: drop what it has queued for the DAC now, not
+	// after its daemon stopped. Left in the jitter buffer it played on through the stop and
+	// the wait below, 2-3 s of Spotify after a power-off or a radio preset (2026-12-11).
+	// A flush fades to silence and keeps the McASP clocks running, so the cut does not click.
+	s.flushQueued(previous)
 	s.processes.Preempt(previous, next)
 
 	if s.busQuiet != nil && !idleSource(previous) {
 		s.busQuiet()
 	}
+	// What the stopping writer still put on the bus is the old stream's tail as well.
+	s.flushQueued(previous)
 }
 
-// wire sets how the switch waits for the bus and publishes the source. Call it before
+// flushQueued drops the queued audio of a previous source that played.
+func (s *sourceSwitch) flushQueued(previous string) {
+	if s.flush != nil && !idleSource(previous) {
+		s.flush()
+	}
+}
+
+// wire sets how the switch waits for the bus, drops queued audio and publishes the source. Call it before
 // anything hands off.
-func (s *sourceSwitch) wire(busQuiet func(), publish func(string)) {
+func (s *sourceSwitch) wire(busQuiet, flush func(), publish func(string)) {
 	s.mu.Lock()
-	s.busQuiet, s.publish = busQuiet, publish
+	s.busQuiet, s.flush, s.publish = busQuiet, flush, publish
 	s.mu.Unlock()
 }
 
@@ -138,12 +154,12 @@ func writeSelectedSource(path, source string) error {
 }
 
 // wireSourceSwitch sets the switch up for this speaker and starts following its source.
-// health is the Mixer's, nil without one; the selected source is published on the speaker
-// only, where bt.sh reads it, and every change wakes bt.sh.
-func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, health audioHealth, log *slog.Logger) {
+// tap is the Mixer's, with a nil Health without one; the selected source is published on
+// the speaker only, where bt.sh reads it, and every change wakes bt.sh.
+func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, tap *audioTap, log *slog.Logger) {
 	var busQuiet func()
-	if health != nil {
-		busQuiet = func() { waitBusQuiet(health, spotifyDrainQuiet, switchBusMax) }
+	if tap.Health != nil {
+		busQuiet = func() { waitBusQuiet(tap.Health, spotifyDrainQuiet, switchBusMax) }
 	}
 
 	var publish func(string)
@@ -158,6 +174,6 @@ func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, health
 		}
 	}
 
-	switcher.wire(busQuiet, publish)
+	switcher.wire(busQuiet, tap.Flush, publish)
 	goSafe("sourceSwitch", func() { switcher.follow(ctx, speaker) })
 }

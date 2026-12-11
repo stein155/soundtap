@@ -311,7 +311,7 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wiring.chime, wiring.eventChime = wireChimes(ctx, wiring.web, wiring.sp, wiring.port)
 	tap := wireAudioPath(ctx, wiring)
 	wireSpotify(ctx, wiring, &tap)
-	wireSourceSwitch(ctx, wiring.sp, tap.Health, wiring.log)
+	wireSourceSwitch(ctx, wiring.sp, &tap, wiring.log)
 	wireBluetoothYield()
 	receivers.Register(sourceMultiroom, func() {
 		yieldFollow(func() string { return wiring.sp.StatusSnapshot().Source })

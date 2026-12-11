@@ -13,6 +13,11 @@ import (
 // Health is a cumulative PCM flow snapshot. Nonzero block counts distinguish real
 // audio from the silence Run emits to keep the hardware clock alive.
 type Health struct {
+	// BusBytes is what the feeder read off the source bus: what the bus writers wrote,
+	// even while Run plays nothing of it. SourceBytes moves only as Run plays the
+	// jitter buffer, so with seconds queued it kept moving long after every writer had
+	// stopped.
+	BusBytes            uint64
 	SourceBytes         uint64
 	SourceNonzeroBlocks uint64
 	MixedBytes          uint64
@@ -25,6 +30,7 @@ type Health struct {
 // Health reports PCM crossing the FIFO reader, mixer, and sink writer respectively.
 func (m *Mixer) Health() Health {
 	return Health{
+		BusBytes:            m.busBytes.Load(),
 		SourceBytes:         m.sourceBytes.Load(),
 		SourceNonzeroBlocks: m.sourceNonzeroBlocks.Load(),
 		MixedBytes:          m.mixedBytes.Load(),

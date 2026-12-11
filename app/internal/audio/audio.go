@@ -123,6 +123,7 @@ type Mixer struct {
 	paced      bool // true => pace the loop with a timer (sink doesn't block, e.g. QEMU)
 	outputRate int  // measured physical rate; nominal source bus always stays 48 kHz
 
+	busBytes            atomic.Uint64
 	sourceBytes         atomic.Uint64
 	sourceNonzeroBlocks atomic.Uint64
 	mixedBytes          atomic.Uint64
@@ -189,6 +190,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		sink:                sink,
 		paced:               paced,
 		outputRate:          SampleRate,
+		busBytes:            atomic.Uint64{},
 		sourceBytes:         atomic.Uint64{},
 		sourceNonzeroBlocks: atomic.Uint64{},
 		mixedBytes:          atomic.Uint64{},

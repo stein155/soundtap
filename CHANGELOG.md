@@ -13,6 +13,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Bluetooth shows pairing first and keeps the paired devices folded away; forgetting one asks first. MQTT is set up step by step. Media servers say what to check when none are found.
 - Home Assistant is reached through the SoundTap integration for Home Assistant, which Settings › Integrations links to; MQTT is for other hubs.
 
+### Fixed
+
+- Music that played on for two to three seconds after the speaker was turned off, or after a preset was picked while Spotify played, until the new station had buffered. The previous source's queued audio is now dropped the moment it is left, so the speaker goes quiet at once while the next source starts. Grouped speakers go quiet with it.
+
 ## [v0.1.0-alpha.27] - 2026-12-11
 
 ### Removed

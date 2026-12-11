@@ -53,6 +53,7 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 		// only; a trailing partial frame is dropped rather than sliced at a negative
 		// offset.
 		read -= read % frameBytes
+		m.busBytes.Add(uint64(read))
 
 		if gen := m.flushGen.Load(); gen != seen {
 			// The flush landed during this read: the block is (at least partly) old.
