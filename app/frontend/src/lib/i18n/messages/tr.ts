@@ -452,7 +452,7 @@ const tr: Messages = {
   mqttNoAnswer:
     'Henüz bağlantı yok. Adresi, bağlantı noktasını ve oturum bilgilerini kontrol edin.',
   mqttNotSaved: 'Hoparlörler ayarları almadı. Yeniden deneyin.',
-  mqttDone: 'Bitti',
+  done: 'Bitti',
   mqttLinkUp: 'Bağlı',
   mqttNoLogin: 'Yok',
   mqttAdvanced: 'Gelişmiş',

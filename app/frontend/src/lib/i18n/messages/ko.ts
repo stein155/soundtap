@@ -445,7 +445,7 @@ const ko: Messages = {
   mqttConnecting: '{host}에 연결 중…',
   mqttNoAnswer: '아직 연결되지 않았습니다. 주소, 포트, 로그인 정보를 확인하십시오.',
   mqttNotSaved: '스피커가 설정을 받지 못했습니다. 다시 시도하십시오.',
-  mqttDone: '완료',
+  done: '완료',
   mqttLinkUp: '연결됨',
   mqttNoLogin: '없음',
   mqttAdvanced: '고급',

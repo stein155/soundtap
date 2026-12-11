@@ -245,7 +245,7 @@ export function ConnectStep({
       {phase.kind === 'done' && (
         <Frame>
           <Button wide variant="stockholm" onPress={onDone}>
-            {t('mqttDone')}
+            {t('done')}
           </Button>
         </Frame>
       )}

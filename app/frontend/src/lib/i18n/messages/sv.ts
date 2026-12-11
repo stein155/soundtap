@@ -451,7 +451,7 @@ const sv: Messages = {
   mqttConnecting: 'Ansluter till {host}…',
   mqttNoAnswer: 'Ingen anslutning än. Kontrollera adressen, porten och inloggningen.',
   mqttNotSaved: 'Högtalarna tog inte emot inställningarna. Försök igen.',
-  mqttDone: 'Klar',
+  done: 'Klar',
   mqttLinkUp: 'Ansluten',
   mqttNoLogin: 'Ingen',
   mqttAdvanced: 'Avancerat',

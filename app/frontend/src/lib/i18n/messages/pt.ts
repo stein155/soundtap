@@ -456,7 +456,7 @@ const pt: Messages = {
   mqttConnecting: 'Conectando a {host}…',
   mqttNoAnswer: 'Ainda sem conexão. Verifique o endereço, a porta e o acesso.',
   mqttNotSaved: 'As caixas de som não aceitaram as configurações. Tente de novo.',
-  mqttDone: 'Pronto',
+  done: 'Pronto',
   mqttLinkUp: 'Conectado',
   mqttNoLogin: 'Nenhum',
   mqttAdvanced: 'Avançado',

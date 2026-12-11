@@ -454,7 +454,7 @@ const sl: Messages = {
   mqttConnecting: 'Povezovanje z {host}…',
   mqttNoAnswer: 'Povezave še ni. Preverite naslov, vrata in prijavo.',
   mqttNotSaved: 'Zvočniki nastavitev niso prevzeli. Poskusite znova.',
-  mqttDone: 'Končano',
+  done: 'Končano',
   mqttLinkUp: 'Povezano',
   mqttNoLogin: 'Brez',
   mqttAdvanced: 'Napredno',

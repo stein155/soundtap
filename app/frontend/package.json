@@ -76,6 +76,12 @@
     "vitest": "^5.1.1"
   },
   "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.8"
+    },
+    "css-select": {
+      "css-what": "^8.1.0"
+    },
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
     },

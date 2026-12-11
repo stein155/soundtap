@@ -458,7 +458,7 @@ const ja: Messages = {
   mqttConnecting: '{host} に接続中…',
   mqttNoAnswer: 'まだ接続できていません。アドレス、ポート、ログイン情報を確認してください。',
   mqttNotSaved: 'スピーカーが設定を受け付けませんでした。もう一度お試しください。',
-  mqttDone: '完了',
+  done: '完了',
   mqttLinkUp: '接続済み',
   mqttNoLogin: 'なし',
   mqttAdvanced: '詳細設定',

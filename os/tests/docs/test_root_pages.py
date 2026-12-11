@@ -85,7 +85,7 @@ class RootPagesTest(unittest.TestCase):
         The languages are the web app's, in its order; a text left in English, a key missing or
         extra, or HTML that differs from the English fails.
         """
-        index = (ROOT / "app/frontend/src/lib/i18n/index.ts").read_text(encoding="utf-8")
+        index = (ROOT / "app/frontend/src/lib/i18n/langs.ts").read_text(encoding="utf-8")
         ui = re.findall(r"\{ code: '([a-z-]+)', label: '([^']+)'", index)
         self.assertEqual([c for c, _ in ui], list(root_pages.HREFLANG))
         landing = ROOT / "docs" / root_pages.LANDING

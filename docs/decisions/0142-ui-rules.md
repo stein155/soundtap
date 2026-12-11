@@ -71,7 +71,7 @@ uses it); rules per platform (the point of one UI is that the web and the apps l
 - `app/frontend/src/components/atoms/Button/index.tsx`, `app/frontend/src/components/atoms/TextButton/index.tsx`:
   the three kinds of action (rule 2).
 - `app/frontend/src/components/organisms/SpeakersSheet/`: the rows and their ··· sheet
-  (`Actions.tsx`) (rules 3 and 4); `app/frontend/src/hooks/playback/rooms.ts:roomPowerer`.
+  (`Actions.tsx`) (rules 3 and 4); `roomPowerer` in `app/frontend/src/hooks/playback/rooms.ts`.
 - `app/frontend/src/components/molecules/SetItem/index.tsx`, `app/frontend/src/components/atoms/Icon/`:
   rows and their icons (rule 5).
 - `app/frontend/src/components/molecules/FieldRow/index.tsx`: name and value (rule 6).
@@ -80,5 +80,5 @@ uses it); rules per platform (the point of one UI is that the web and the apps l
 - `app/frontend/src/components/molecules/SaveBar/Frame.tsx`: the bottom bar (rule 9).
 - `app/frontend/src/components/atoms/Note/index.tsx`: the explanation at the top (rule 10).
 - `app/frontend/src/components/molecules/SheetEmpty/index.tsx`: the empty list (rule 11).
-- `app/frontend/src/components/molecules/SheetLoading/index.tsx:ListLoading`: the loading list (rule 12).
+- `ListLoading` in `app/frontend/src/components/molecules/SheetLoading/index.tsx`: the loading list (rule 12).
 - `app/frontend/src/theme/layers.ts`: the sheet's column on a wide window (rule 14).

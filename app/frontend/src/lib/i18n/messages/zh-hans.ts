@@ -423,7 +423,7 @@ const zhHans: Messages = {
   mqttConnecting: '正在连接 {host}…',
   mqttNoAnswer: '尚未连接。请检查地址、端口和登录信息。',
   mqttNotSaved: '音箱未接受这些设置。请重试。',
-  mqttDone: '完成',
+  done: '完成',
   mqttLinkUp: '已连接',
   mqttNoLogin: '无',
   mqttAdvanced: '高级',

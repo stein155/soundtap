@@ -456,7 +456,7 @@ const fi: Messages = {
   mqttConnecting: 'Yhdistetään: {host}…',
   mqttNoAnswer: 'Ei vielä yhteyttä. Tarkista osoite, portti ja kirjautuminen.',
   mqttNotSaved: 'Kaiuttimet eivät ottaneet asetuksia vastaan. Yritä uudelleen.',
-  mqttDone: 'Valmis',
+  done: 'Valmis',
   mqttLinkUp: 'Yhdistetty',
   mqttNoLogin: 'Ei mitään',
   mqttAdvanced: 'Lisäasetukset',

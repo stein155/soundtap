@@ -43,7 +43,7 @@ SITE = {site: repo for repo, site in PAGES.items()}
 HOME = "index.md"
 HOME_MARKDOWN = "---\ntemplate: home.html\ntitle: A second life for your Bose SoundTouch\n---\n"
 LANDING = "overrides/landing"
-# The web UI's languages (app/frontend/src/lib/i18n/index.ts), in its order, with the BCP 47 tag
+# The web UI's languages (app/frontend/src/lib/i18n/langs.ts), in its order, with the BCP 47 tag
 # a page in that language carries.
 HREFLANG = {"af": "af", "cs": "cs", "da": "da", "de": "de", "en": "en", "es": "es", "fr": "fr",
             "it": "it", "hu": "hu", "nl": "nl", "nb": "nb", "pl": "pl", "pt": "pt-BR", "ro": "ro",

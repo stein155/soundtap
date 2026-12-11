@@ -449,7 +449,7 @@ const nb: Messages = {
   mqttConnecting: 'Kobler til {host}…',
   mqttNoAnswer: 'Ingen tilkobling ennå. Sjekk adressen, porten og påloggingen.',
   mqttNotSaved: 'Høyttalerne tok ikke imot innstillingene. Prøv igjen.',
-  mqttDone: 'Ferdig',
+  done: 'Ferdig',
   mqttLinkUp: 'Tilkoblet',
   mqttNoLogin: 'Ingen',
   mqttAdvanced: 'Avansert',

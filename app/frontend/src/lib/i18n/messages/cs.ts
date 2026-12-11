@@ -451,7 +451,7 @@ const cs: Messages = {
   mqttConnecting: 'Připojování k {host}…',
   mqttNoAnswer: 'Zatím bez spojení. Zkontrolujte adresu, port a přihlášení.',
   mqttNotSaved: 'Reproduktory nastavení nepřevzaly. Zkuste to znovu.',
-  mqttDone: 'Hotovo',
+  done: 'Hotovo',
   mqttLinkUp: 'Připojeno',
   mqttNoLogin: 'Žádné',
   mqttAdvanced: 'Pokročilé',

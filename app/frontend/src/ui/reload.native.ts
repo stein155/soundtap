@@ -6,6 +6,11 @@
 // build too, where DevSettings.reload does nothing.
 const listeners = new Set<() => void>();
 
+// A speaker's update leaves the app's own UI as it is: nothing to load anew (see reload.ts).
+export function updateBringsUi(): boolean {
+  return false;
+}
+
 export function onReload(fn: () => void): () => void {
   listeners.add(fn);
   return () => {

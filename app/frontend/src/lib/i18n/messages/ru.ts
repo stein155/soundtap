@@ -451,7 +451,7 @@ const ru: Messages = {
   mqttConnecting: 'Подключение к {host}…',
   mqttNoAnswer: 'Подключения пока нет. Проверьте адрес, порт и данные для входа.',
   mqttNotSaved: 'Колонки не приняли настройки. Попробуйте ещё раз.',
-  mqttDone: 'Готово',
+  done: 'Готово',
   mqttLinkUp: 'Подключено',
   mqttNoLogin: 'Нет',
   mqttAdvanced: 'Дополнительно',

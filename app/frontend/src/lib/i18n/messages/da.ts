@@ -451,7 +451,7 @@ const da: Messages = {
   mqttConnecting: 'Forbinder til {host}…',
   mqttNoAnswer: 'Ingen forbindelse endnu. Tjek adressen, porten og login.',
   mqttNotSaved: 'Højttalerne tog ikke imod indstillingerne. Prøv igen.',
-  mqttDone: 'Færdig',
+  done: 'Færdig',
   mqttLinkUp: 'Forbundet',
   mqttNoLogin: 'Ingen',
   mqttAdvanced: 'Avanceret',

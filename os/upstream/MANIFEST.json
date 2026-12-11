@@ -80,7 +80,11 @@
    "app/frontend/public/splash/430x932@3-dark.png": "4a896d7720e6ff83326d52e9475e283c63e87904df1713b871ad185bb6ade83b",
    "app/frontend/public/splash/430x932@3-light.png": "0dc23b5adcdd55b55a1e72940da1fba4d166dc328f54b4eb37ccbea33eb178f7",
    "app/frontend/public/splash/440x956@3-dark.png": "3f0c73c4745420c4981e8549fc108e62930018f249389571648ddb99f7865fba",
-   "app/frontend/public/splash/440x956@3-light.png": "0669285186f3ce939771c5de0fc5c7d941999b1ac2546f058e3e511634d72b8a"
+   "app/frontend/public/splash/440x956@3-light.png": "0669285186f3ce939771c5de0fc5c7d941999b1ac2546f058e3e511634d72b8a",
+   "app/frontend/assets/adaptive-icon.png": "5413747f1789c11f77bc12de5ff1d89f925dc0a41fcdfc5bb926782d36583655",
+   "app/frontend/assets/icon.png": "2422612f924164d04bc6452e3e916f5e24a5ffcb618ce501b66dcdd85c5b6109",
+   "app/frontend/assets/monochrome-icon.png": "8c5fa9d7890f2a708da7e9e58c3045b2778994c80064f5f4d029d61eba1c203e",
+   "app/frontend/assets/splash-icon.png": "4fe5711b8cbee2c2a74b196678d432382f7b9a6369105852679b4f939fb82eee"
   }
  },
  {
@@ -105,6 +109,15 @@
    "docs/assets/screens/*.png",
    "docs/assets/speakers-*.png",
    "docs/assets/social-preview.png"
+  ]
+ },
+ {
+  "origin": "generated",
+  "source": "photographed from the web UI in Chromium by make update-e2e-screens, the reference shots make test-e2e compares against",
+  "version": "n/a",
+  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "globs": [
+   "app/frontend/e2e/screenshots/*.png"
   ]
  },
  {

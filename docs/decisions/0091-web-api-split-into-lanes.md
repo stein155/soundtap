@@ -89,4 +89,4 @@ the day two levels must be served at once).
 - `app/internal/web/apierror/apierror.go`: `Code`, `Codes`, `ForStatus` and `Write`;
   `app/internal/web/respond.go`: `apiError`, `apiErrorCode` and `Server.fail`.
 - `app/internal/web/about.go:APILevel`.
-- `app/frontend/src/ErrorBoundary.tsx`: the UI's error boundary.
+- `app/frontend/src/Crash.tsx`: the UI's error boundary.

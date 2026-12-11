@@ -457,7 +457,7 @@ const nl: Messages = {
   mqttConnecting: 'Verbinden met {host}…',
   mqttNoAnswer: 'Nog geen verbinding. Controleer het adres, de poort en de inlog.',
   mqttNotSaved: 'De speakers namen de instellingen niet over. Probeer het opnieuw.',
-  mqttDone: 'Klaar',
+  done: 'Klaar',
   mqttLinkUp: 'Verbonden',
   mqttNoLogin: 'Geen',
   mqttAdvanced: 'Geavanceerd',

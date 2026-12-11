@@ -456,7 +456,7 @@ const af: Messages = {
   mqttConnecting: 'Verbind met {host}…',
   mqttNoAnswer: 'Nog geen verbinding nie. Kontroleer die adres, die poort en die aanmelding.',
   mqttNotSaved: 'Die luidsprekers het die instellings nie aanvaar nie. Probeer weer.',
-  mqttDone: 'Klaar',
+  done: 'Klaar',
   mqttLinkUp: 'Gekoppel',
   mqttNoLogin: 'Geen',
   mqttAdvanced: 'Gevorderd',

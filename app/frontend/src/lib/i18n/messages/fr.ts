@@ -460,7 +460,7 @@ const fr: Messages = {
   mqttConnecting: 'Connexion à {host}…',
   mqttNoAnswer: 'Pas encore de connexion. Vérifiez l’adresse, le port et les identifiants.',
   mqttNotSaved: 'Les enceintes n’ont pas pris les réglages. Réessayez.',
-  mqttDone: 'Terminé',
+  done: 'Terminé',
   mqttLinkUp: 'Connecté',
   mqttNoLogin: 'Aucun',
   mqttAdvanced: 'Avancé',

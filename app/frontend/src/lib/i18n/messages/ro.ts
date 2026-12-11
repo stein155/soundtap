@@ -457,7 +457,7 @@ const ro: Messages = {
   mqttConnecting: 'Conectare la {host}…',
   mqttNoAnswer: 'Încă nicio conexiune. Verificați adresa, portul și autentificarea.',
   mqttNotSaved: 'Boxele nu au preluat setările. Încercați din nou.',
-  mqttDone: 'Gata',
+  done: 'Gata',
   mqttLinkUp: 'Conectat',
   mqttNoLogin: 'Niciuna',
   mqttAdvanced: 'Avansat',

@@ -23,7 +23,7 @@ MAX_NAME_WORDS = 2
 
 def ui_languages() -> list[tuple[str, str]]:
     """Return (code, native name) of the web UI's language picker."""
-    source = (ROOT / "app/frontend/src/lib/i18n/index.ts").read_text()
+    source = (ROOT / "app/frontend/src/lib/i18n/langs.ts").read_text()
     return re.findall(r"\{ code: '([\w-]+)', label: '([^']+)'", source)
 
 

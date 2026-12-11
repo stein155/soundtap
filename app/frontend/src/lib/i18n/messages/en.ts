@@ -447,7 +447,7 @@ const en = {
   mqttConnecting: 'Connecting to {host}…',
   mqttNoAnswer: 'No connection yet. Check the address, the port and the login.',
   mqttNotSaved: 'The speakers didn’t take the settings. Try again.',
-  mqttDone: 'Done',
+  done: 'Done',
   mqttLinkUp: 'Connected',
   mqttNoLogin: 'None',
   mqttAdvanced: 'Advanced',

@@ -424,7 +424,7 @@ const zhHant: Messages = {
   mqttConnecting: '正在連線至 {host}…',
   mqttNoAnswer: '尚未連線。請檢查位址、連接埠和登入資訊。',
   mqttNotSaved: '喇叭未接受這些設定。請重試。',
-  mqttDone: '完成',
+  done: '完成',
   mqttLinkUp: '已連線',
   mqttNoLogin: '無',
   mqttAdvanced: '進階',

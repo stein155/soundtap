@@ -456,7 +456,7 @@ const it: Messages = {
   mqttConnecting: 'Connessione a {host}…',
   mqttNoAnswer: 'Ancora nessuna connessione. Controlla indirizzo, porta e accesso.',
   mqttNotSaved: 'I diffusori non hanno accettato le impostazioni. Riprova.',
-  mqttDone: 'Fine',
+  done: 'Fine',
   mqttLinkUp: 'Connesso',
   mqttNoLogin: 'Nessuno',
   mqttAdvanced: 'Avanzate',

@@ -455,7 +455,7 @@ const pl: Messages = {
   mqttConnecting: 'Łączenie z {host}…',
   mqttNoAnswer: 'Jeszcze brak połączenia. Sprawdź adres, port i dane logowania.',
   mqttNotSaved: 'Głośniki nie przyjęły ustawień. Spróbuj ponownie.',
-  mqttDone: 'Gotowe',
+  done: 'Gotowe',
   mqttLinkUp: 'Połączono',
   mqttNoLogin: 'Brak',
   mqttAdvanced: 'Zaawansowane',

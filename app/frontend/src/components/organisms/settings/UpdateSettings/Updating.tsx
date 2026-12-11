@@ -14,7 +14,7 @@ import { paragraph } from '../../../../ui/roles';
 import { Tap } from '../../../../ui/Tap';
 import { color } from '../../../../ui/tokens';
 import { look } from './look';
-import { reload } from '../../../../ui/reload';
+import { reload, updateBringsUi } from '../../../../ui/reload';
 
 // What happens now, in one line. Downloading and installing are one step from outside: the
 // speaker installs as soon as it has the update.
@@ -45,6 +45,21 @@ function Bar({ name, onClose }: { readonly name: string; readonly onClose: () =>
 // checks in and the page reloads into it (or now, on request). The update goes on without
 // it: Close (or Escape, or the phone's back) leaves the page for the rest of the app, and
 // Choose another speaker goes on to the speakers.
+// Done: the web loads the page anew for the speaker's new UI; the app, which carries its own,
+// just closes.
+function DoneButton({ onClose }: { readonly onClose: () => void }): ReactElement {
+  const { t } = useI18n();
+  return updateBringsUi() ? (
+    <Button variant="stockholm" onPress={() => reload()}>
+      {t('reloadNow')}
+    </Button>
+  ) : (
+    <Button variant="stockholm" onPress={onClose}>
+      {t('done')}
+    </Button>
+  );
+}
+
 export function Updating({
   name,
   model,
@@ -88,11 +103,7 @@ export function Updating({
         )}
       </View>
       <View style={look.actions}>
-        {done && (
-          <Button variant="stockholm" onPress={() => reload()}>
-            {t('reloadNow')}
-          </Button>
-        )}
+        {done && <DoneButton onClose={onClose} />}
         {onOther && (
           <Button variant="ghost" style={look.other} onPress={onOther}>
             {t('offlineOther')}

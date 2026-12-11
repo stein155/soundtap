@@ -136,11 +136,9 @@ gets read-only permissions and no secrets. The steps:
   strictness flag (`app/frontend/tsconfig.json`: `strict`, `noUncheckedIndexedAccess`,
   `exactOptionalPropertyTypes` and the rest), ESLint with every rule of ESLint,
   typescript-eslint, eslint-plugin-react and React's hooks plugin and jsx-a11y strict
-  (`app/frontend/eslint.config.mjs`), and Stylelint with stylelint-config-standard and
-  stricter limits (`app/frontend/stylelint.config.mjs`). An option that fits a deliberate idiom,
-  and each of the few rules that are off, says why beside it. Where the code is right and a
-  rule is not, an inline `eslint-disable-next-line` or `stylelint-disable` says why on its
-  line;
+  (`app/frontend/eslint.config.mjs`). An option that fits a deliberate idiom, and each of
+  the few rules that are off, says why beside it. Where the code is right and a rule is not,
+  an inline `eslint-disable-next-line` says why on its line;
 - `vuln` (`make vuln`: `govulncheck` and `npm audit`).
 
 A pull request that touches `os/`, `bco/`, the build or the installer also builds the image

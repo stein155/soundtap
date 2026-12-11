@@ -455,7 +455,7 @@ const es: Messages = {
   mqttConnecting: 'Conectando con {host}…',
   mqttNoAnswer: 'Aún no hay conexión. Revisa la dirección, el puerto y el inicio de sesión.',
   mqttNotSaved: 'Los altavoces no aceptaron los ajustes. Inténtalo de nuevo.',
-  mqttDone: 'Listo',
+  done: 'Listo',
   mqttLinkUp: 'Conectado',
   mqttNoLogin: 'Ninguno',
   mqttAdvanced: 'Avanzado',

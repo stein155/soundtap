@@ -425,7 +425,7 @@ const th: Messages = {
   mqttConnecting: 'กำลังเชื่อมต่อกับ {host}…',
   mqttNoAnswer: 'ยังเชื่อมต่อไม่ได้ ตรวจสอบที่อยู่ พอร์ต และการเข้าสู่ระบบ',
   mqttNotSaved: 'ลำโพงไม่รับการตั้งค่า ลองอีกครั้ง',
-  mqttDone: 'เสร็จสิ้น',
+  done: 'เสร็จสิ้น',
   mqttLinkUp: 'เชื่อมต่อแล้ว',
   mqttNoLogin: 'ไม่มี',
   mqttAdvanced: 'ขั้นสูง',

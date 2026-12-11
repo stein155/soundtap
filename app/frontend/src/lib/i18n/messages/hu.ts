@@ -458,7 +458,7 @@ const hu: Messages = {
   mqttConnecting: 'Csatlakozás ehhez: {host}…',
   mqttNoAnswer: 'Még nincs kapcsolat. Ellenőrizze a címet, a portot és a bejelentkezést.',
   mqttNotSaved: 'A hangszórók nem vették át a beállításokat. Próbálja újra.',
-  mqttDone: 'Kész',
+  done: 'Kész',
   mqttLinkUp: 'Csatlakozva',
   mqttNoLogin: 'Nincs',
   mqttAdvanced: 'Speciális',

@@ -465,7 +465,7 @@ const de: Messages = {
   mqttNoAnswer: 'Noch keine Verbindung. Prüfen Sie Adresse, Port und Anmeldung.',
   mqttNotSaved:
     'Die Lautsprecher haben die Einstellungen nicht übernommen. Versuchen Sie es erneut.',
-  mqttDone: 'Fertig',
+  done: 'Fertig',
   mqttLinkUp: 'Verbunden',
   mqttNoLogin: 'Keine',
   mqttAdvanced: 'Erweitert',
