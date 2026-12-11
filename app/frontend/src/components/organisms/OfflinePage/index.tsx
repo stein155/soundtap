@@ -2,86 +2,117 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement } from 'react';
-import { Heading } from 'react-aria-components';
-import { Icon } from '../../atoms/Icon';
-import { Spinner } from '../../atoms/Spinner';
-import { ModelArt } from '../../molecules/ModelArt';
-import { SetMenu } from '../../molecules/SetMenu';
-import { SheetModal } from '../../molecules/SheetModal';
+import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../../atoms/Button';
+import { useEscape } from '../../../hooks/useEscape';
 import { useI18n } from '../../../lib/i18n';
+import { useEnter } from '../../../ui/motion';
+import { reload } from '../../../ui/reload';
+import { paragraph } from '../../../ui/roles';
+import {
+  asDiv,
+  asTextBlock,
+  color,
+  inheritFont,
+  leading,
+  noOutline,
+  safeTop,
+  shadowLg,
+  weight,
+} from '../../../ui/tokens';
+import { useCardFocus } from './focus';
+
+const s = StyleSheet.create({
+  // The home page under the card, faded: what it shows is from before the speaker went.
+  // The bar above it stays as it is.
+  dim: {
+    position: 'absolute',
+    top: safeTop(56),
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: color.bg,
+    opacity: 0.55,
+    pointerEvents: 'auto',
+  },
+  card: {
+    ...asDiv,
+    ...shadowLg,
+    position: 'absolute',
+    top: safeTop(68),
+    right: 16,
+    left: 16,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+    paddingBottom: 16,
+    borderRadius: 14,
+    backgroundColor: color.surface,
+    pointerEvents: 'auto',
+  },
+  title: {
+    ...asTextBlock,
+    ...inheritFont,
+    ...weight(700),
+    fontSize: 16,
+    color: color.ink,
+  },
+  text: {
+    ...asTextBlock,
+    ...inheritFont,
+    marginTop: 6,
+    fontSize: 13,
+    lineHeight: leading(13, 1.5),
+    color: color.ink3,
+  },
+  actions: { ...asDiv, gap: 8, marginTop: 16 },
+  other: { width: '100%' },
+});
+
+const clock = (at: number, lang: string): string =>
+  new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 
 interface Props {
-  readonly open: boolean;
   readonly name: string;
-  readonly model?: string | undefined;
-  // Away with the page until the speaker is lost again (the banner stays meanwhile).
+  // When the speaker last answered: what the page under the card shows is from then.
+  readonly since: number;
+  // Away with the card until the speaker is lost again (the banner stays meanwhile).
   readonly onClose: () => void;
   // Another speaker to control instead (the speakers sheet).
   readonly onOther: () => void;
 }
 
-// What to look at, with the line drawing the design gives each.
-const TIPS = [
-  ['offlineTipPower', 'plug'],
-  ['offlineTipWifi', 'wifi'],
-  ['offlineTipRouter', 'clock'],
-] as const;
-
-// What the page shows once the speaker it controls has not answered for a while, as the
-// design's "Speaker weg": the speaker greyed out, that this page keeps trying and goes on
-// where it was, what to check, and a way to another speaker. It closes by itself once the
-// speaker answers again; the button only tries at once.
-export function OfflinePage({ open, name, model, onClose, onOther }: Props): ReactElement {
-  const { t } = useI18n();
+// What the home page shows once the speaker it controls has not answered for a while, as
+// the design's "Speaker weg" (23B): a card over the faded home page, that the speaker does
+// not answer and what the page shows is from before, a try now and a way to another speaker.
+// The page keeps trying by itself and the card goes once the speaker answers; Escape, or
+// the phone's back, leaves it for the banner.
+export function OfflineCard({ name, since, onClose, onOther }: Props): ReactElement {
+  const { t, lang } = useI18n();
+  const card = useCardFocus(true);
+  useEscape(true, onClose);
+  const popIn = useEnter({ opacity: 0, translateY: -8 }, 'base');
+  const title = t('offlineNamed', { name });
   return (
-    <SheetModal open={open} onClose={onClose} label={t('offlineTitle')} variant="full">
-      {(close) => (
-        <div className="off-page" role="alert">
-          <div className="off-bar">
-            <button type="button" className="off-x" aria-label={t('close')} onClick={close}>
-              <Icon.close />
-            </button>
-          </div>
-          <div className="off-head">
-            <span className="off-disc" aria-hidden="true">
-              <ModelArt model={model} />
-              <span className="off-badge">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-                  <path
-                    strokeLinecap="round"
-                    d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M12 19.5h.01M3 3l18 18"
-                  />
-                </svg>
-              </span>
-            </span>
-            <p className="off-name">{name}</p>
-            <Heading slot="title" className="off-title">
-              {t('offlineTitle')}
-            </Heading>
-            <p className="off-text">{t('offlineRetrying')}</p>
-          </div>
-          <SetMenu title={t('offlineCheck')}>
-            {TIPS.map(([key, icon]) => {
-              const Glyph = Icon[icon];
-              return (
-                <p key={key} className="off-row">
-                  <Glyph aria-hidden="true" />
-                  <span>{t(key)}</span>
-                </p>
-              );
-            })}
-          </SetMenu>
-          <div className="off-actions">
-            <button type="button" className="off-primary" onClick={() => window.location.reload()}>
-              <Spinner small />
+    <>
+      <View aria-hidden style={s.dim} />
+      <Animated.View style={[s.card, popIn]}>
+        <View ref={card} tabIndex={-1} role="alertdialog" aria-label={title} style={noOutline}>
+          <Text role="heading" aria-level={2} style={s.title}>
+            {title}
+          </Text>
+          <Text {...paragraph} style={s.text}>
+            {t('offlineSince', { time: clock(since, lang) })}
+          </Text>
+          <View style={s.actions}>
+            <Button variant="stockholm" onPress={reload}>
               {t('offlineRetry')}
-            </button>
-            <button type="button" className="off-link" onClick={onOther}>
+            </Button>
+            <Button variant="ghost" style={s.other} onPress={onOther}>
               {t('offlineOther')}
-            </button>
-          </div>
-        </div>
-      )}
-    </SheetModal>
+            </Button>
+          </View>
+        </View>
+      </Animated.View>
+    </>
   );
 }

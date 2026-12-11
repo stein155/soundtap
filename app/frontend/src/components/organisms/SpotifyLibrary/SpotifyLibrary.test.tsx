@@ -91,9 +91,10 @@ describe('SpotifyLibrary', () => {
     const l = library({ hold });
     render(<SpotifyLibrary library={l} />);
     const row = screen.getByText('My Name');
-    fireEvent.pointerDown(row);
+    // react-native-web's press responder: a held mouse button, released after the hold.
+    fireEvent.mouseDown(row, { button: 0 });
     vi.advanceTimersByTime(600);
-    fireEvent.pointerUp(row);
+    fireEvent.mouseUp(row, { button: 0 });
     fireEvent.click(row);
     vi.useRealTimers();
     expect(hold).toHaveBeenCalledWith({

@@ -1,22 +1,125 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactNode, ReactElement } from 'react';
-import { Button } from 'react-aria-components';
-import { Icon } from '../../atoms/Icon';
+import type { ReactElement, ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Icon, type IconName } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
+import { Tap } from '../../../ui/Tap';
+import { color, fade, insetTop, safeTop, weight } from '../../../ui/tokens';
 
 interface Props {
   readonly onMenu: () => void;
   readonly onPresets: () => void;
   // What the page shows; left out, the start page.
-  readonly icon?: ReactNode | undefined;
+  readonly icon?: IconName | undefined;
+  // The icon as TuneIn's logo in a small badge of its own colours (the search's title).
+  readonly badge?: boolean | undefined;
   readonly title?: string | undefined;
   // One level up, in place of the menu.
   readonly onBack?: (() => void) | undefined;
   // A search field in a strip under the bar; the back chevron then leaves the search.
   readonly field?: ReactNode | undefined;
-  readonly onCloseField?: () => void;
+  readonly onCloseField?: (() => void) | undefined;
+}
+
+const s = StyleSheet.create({
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    // A long name ends before the icons, also at 320 px.
+    gap: 8,
+    height: safeTop(56),
+    paddingTop: insetTop,
+    paddingHorizontal: 6,
+    backgroundColor: color.surface,
+    flexShrink: 0,
+  },
+  btn: {
+    flexShrink: 0,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    cursor: 'pointer',
+    ...fade,
+  },
+  pressed: { opacity: 0.6 },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    margin: 0,
+    minWidth: 0,
+  },
+  title: {
+    ...weight(700),
+    fontSize: 14,
+    color: color.ink,
+  },
+  badge: {
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1c203c',
+  },
+  field: {
+    flexShrink: 0,
+    paddingTop: 0,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    backgroundColor: color.surface,
+  },
+});
+
+// The bar's buttons draw their icons at 22px with round caps and joins.
+const BAR_ICON = {
+  width: 22,
+  height: 22,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  style: { display: 'block', color: color.ink },
+} as const;
+
+function BarButton({
+  label,
+  onPress,
+  children,
+}: {
+  readonly label: string;
+  readonly onPress: (() => void) | undefined;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Tap label={label} onPress={onPress} style={s.btn} pressedStyle={s.pressed}>
+      {children}
+    </Tap>
+  );
+}
+
+// What the page shows, before its title: an 18px icon, or TuneIn's logo in its badge.
+function BrandIcon({ name, badge }: { readonly name: IconName; readonly badge: boolean }) {
+  const Drawing = Icon[name];
+  if (badge) {
+    return (
+      <View aria-hidden style={s.badge}>
+        <Drawing width={30} height={13} style={{ display: 'block', color: '#63d3c6' }} />
+      </View>
+    );
+  }
+  // TuneIn's logo is a wide word: where other services show a square icon it runs wider.
+  const wide = name === 'tuneinMark';
+  return (
+    <Drawing
+      width={wide ? 36 : 18}
+      height={wide ? 16 : 18}
+      style={{ display: 'block', flex: 'none', color: color.ink }}
+    />
+  );
 }
 
 // The bar above every main page, as in Stockholm: the menu, what the page shows, the presets.
@@ -24,6 +127,7 @@ export function TopBar({
   onMenu,
   onPresets,
   icon,
+  badge = false,
   title,
   onBack,
   field,
@@ -34,30 +138,32 @@ export function TopBar({
   const hasField = field !== undefined && field !== null && field !== false;
   const back = hasField ? onCloseField : onBack;
   const bar = (
-    <header className="top">
+    <View role="banner" style={s.top}>
       {back ? (
-        <Button className="top-btn" aria-label={t('back')} onPress={back}>
-          <Icon.back />
-        </Button>
+        <BarButton label={t('back')} onPress={back}>
+          <Icon.back {...BAR_ICON} />
+        </BarButton>
       ) : (
-        <Button className="top-btn" aria-label={t('menu')} onPress={onMenu}>
-          <Icon.menu />
-        </Button>
+        <BarButton label={t('menu')} onPress={onMenu}>
+          <Icon.menu {...BAR_ICON} />
+        </BarButton>
       )}
-      <h1 className="brand">
-        {icon ?? <Icon.clock />}
-        <span>{title ?? t('justForYou')}</span>
-      </h1>
-      <Button className="top-btn" aria-label={t('yourStations')} onPress={onPresets}>
-        <Icon.presets />
-      </Button>
-    </header>
+      <View role="heading" aria-level={1} style={s.brand}>
+        <BrandIcon name={icon ?? 'clock'} badge={badge} />
+        <Text numberOfLines={1} style={s.title}>
+          {title ?? t('justForYou')}
+        </Text>
+      </View>
+      <BarButton label={t('yourStations')} onPress={onPresets}>
+        <Icon.presets {...BAR_ICON} />
+      </BarButton>
+    </View>
   );
   if (!hasField) return bar;
   return (
     <>
       {bar}
-      <div className="top-field">{field}</div>
+      <View style={s.field}>{field}</View>
     </>
   );
 }

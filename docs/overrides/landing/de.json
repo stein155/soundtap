@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom mit allem.",
   "multiroom_text": "Alle Lautsprecher im Takt, jeder mit eigener Lautstärke. Auch ein Raspberry Pi oder jeder andere Snapcast-Player kann mitspielen.",
   "ha_title": "Home Assistant, schon an Bord.",
-  "ha_text": "MQTT ab Werk: Ein und Aus, Lautstärke, Presets und was gerade läuft.",
+  "ha_text": "Über die SoundTap-Integration: Ein und Aus, Lautstärke, Presets und was gerade läuft. MQTT für andere Hubs.",
   "music_title": "Ihre eigene Musik.",
   "music_text": "Stöbern Sie in Ihrem NAS oder Medienserver, oder schicken Sie Musik aus BubbleUPnP und VLC.",
   "cloud_title": "Keine Cloud. Kein Konto. Keine Box.",

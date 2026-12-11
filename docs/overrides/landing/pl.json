@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom z dowolnym sprzętem.",
   "multiroom_text": "Wszystkie głośniki grają synchronicznie, każdy z własną głośnością. Dołączyć może też Raspberry Pi albo dowolny odtwarzacz Snapcast.",
   "ha_title": "Home Assistant w standardzie.",
-  "ha_text": "MQTT od razu: zasilanie, głośność, ustawienia wstępne i to, co właśnie gra.",
+  "ha_text": "Przez integrację SoundTap: zasilanie, głośność, ustawienia wstępne i to, co właśnie gra. MQTT dla innych hubów.",
   "music_title": "Twoja własna muzyka.",
   "music_text": "Przeglądaj swój NAS lub serwer multimediów albo wysyłaj muzykę z BubbleUPnP i VLC.",
   "cloud_title": "Bez chmury. Bez konta. Bez dodatkowego sprzętu.",

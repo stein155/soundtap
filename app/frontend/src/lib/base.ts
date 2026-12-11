@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import { absolute } from './origin';
 import { PREF, readPref, removePref, writePref } from './storage';
 
 // The speaker this page drives. Empty is the one that served it; any other id is reached
@@ -174,10 +175,10 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   const write = method !== 'GET' && method !== 'HEAD';
   const id = requestID();
   const once = async (): Promise<Response> => {
-    if (!write) return fetch(url, init);
+    if (!write) return fetch(absolute(url), init);
     const headers = new Headers(init.headers);
     headers.set(REQUEST_HEADER, id);
-    return fetch(url, { ...init, headers });
+    return fetch(absolute(url), { ...init, headers });
   };
   const go = async () => {
     try {

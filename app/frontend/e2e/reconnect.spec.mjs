@@ -12,7 +12,7 @@ test('says when the speaker is gone and follows it live again when it is back', 
   request,
 }) => {
   await openHome(page);
-  const banner = page.getByText('Can’t reach Woonkamer. Reconnecting…');
+  const banner = page.getByText('Woonkamer is not responding. Reconnecting…');
   await expect(banner).toHaveCount(0);
 
   await request.post('/api/demo/away');
@@ -30,7 +30,7 @@ test('says when the speaker is gone and follows it live again when it is back', 
   // up the page polls only every 30 s, so only the push can bring it within seconds.
   await page.getByRole('button', { name: 'Volume Woonkamer' }).click();
   const slider = page.getByRole('slider', { name: 'Volume' }).first();
-  await expect(slider).toHaveValue('28');
+  await expect(slider).toHaveAttribute('aria-valuenow', '28');
   await request.post('/api/volume', { data: { volume: 60 } });
-  await expect(slider).toHaveValue('60', { timeout: 3000 });
+  await expect(slider).toHaveAttribute('aria-valuenow', '60', { timeout: 3000 });
 });

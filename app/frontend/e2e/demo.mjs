@@ -24,3 +24,21 @@ export async function openHome(page) {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Speaker: Woonkamer' })).toBeVisible();
 }
+
+// Waits until an element stands still: a layer slides in with React Native's Animated,
+// which the page's animation list does not show, so its box is read until two readings
+// a frame apart agree.
+export async function settled(locator) {
+  let last = null;
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await locator.boundingBox());
+        const still = box === last;
+        last = box;
+        return still;
+      },
+      { intervals: [50, 50, 100] }
+    )
+    .toBe(true);
+}

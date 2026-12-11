@@ -13,7 +13,7 @@ import type { Block, Notify, ReportFailure } from './useErrorReporter';
 import type { SelectedRoom } from './useSelectedRoom';
 import { useSettling, type PlaybackContext } from './playback/context';
 import { presetStores } from './playback/presets';
-import { roomTransporter, useSourcePicks } from './playback/rooms';
+import { roomPowerer, roomTransporter, useSourcePicks } from './playback/rooms';
 import { starters } from './playback/starters';
 import { transports } from './playback/transport';
 
@@ -36,6 +36,7 @@ export interface Playback {
   setSource: (source: Source) => Promise<void>;
   power: (on: boolean) => Promise<void>;
   roomTransport: (room: Room) => Promise<'empty' | undefined>;
+  roomPower: (room: Room, on: boolean) => Promise<void>;
 }
 
 // Everything that starts, stops or changes what a room plays. The selected room goes
@@ -76,6 +77,7 @@ export function usePlayback(
   const { storeSpotify, canStore, storeCurrent } = presetStores(c);
   const setSource = useSourcePicks(c, stop);
   const roomTransport = roomTransporter(c, { transport, playSlot });
+  const roomPower = roomPowerer(c, { power });
 
   // A station played, or stored when held onto a slot. Storing does not also play: that cut
   // off whatever the room was playing.
@@ -106,5 +108,6 @@ export function usePlayback(
     setSource,
     power,
     roomTransport,
+    roomPower,
   };
 }

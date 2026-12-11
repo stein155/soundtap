@@ -1,31 +1,50 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import styled from 'styled-components';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
 import { SheetModal } from '../SheetModal';
 import type { ReactElement } from 'react';
+import { asDiv, color, inheritFont, leading, safeBottom } from '../../../ui/tokens';
 
-const Body = styled.div`
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
-`;
-
-const Message = styled.div`
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  font-size: 15px;
-  line-height: 1.5;
-  text-align: center;
-`;
+const s = StyleSheet.create({
+  grab: {
+    width: 36,
+    height: 4,
+    marginTop: 8,
+    marginBottom: 2,
+    alignSelf: 'center',
+    borderRadius: 2,
+    backgroundColor: color.grip,
+  },
+  body: {
+    ...asDiv,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
+    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingBottom: safeBottom(28),
+  },
+  message: {
+    ...asDiv,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+  },
+  text: {
+    ...inheritFont,
+    fontSize: 15,
+    lineHeight: leading(15, 1.5),
+    color: color.ink,
+    textAlign: 'center',
+  },
+});
 
 // A sheet over the app for a failure that stopped what was asked, as Stockholm's: almost the
 // whole height, with its grip, what went wrong, and one button at the bottom. A toast stays
@@ -41,19 +60,19 @@ export function ErrorPage({
 }): ReactElement {
   const { t } = useI18n();
   return (
-    <SheetModal open={open} onClose={onClose} label={message} className="errpage">
+    <SheetModal open={open} onClose={onClose} label={message} frame="error">
       {(close) => (
         <>
-          <span className="ract-grab" aria-hidden="true" />
-          <Body role="alert">
-            <Message>
-              <Icon.info width="36" height="36" />
-              {message}
-            </Message>
-            <Button variant="ghost" wide onClick={close}>
+          <View aria-hidden style={s.grab} />
+          <View role="alert" style={s.body}>
+            <View style={s.message}>
+              <Icon.info width={36} height={36} style={{ display: 'block', color: color.ink }} />
+              <Text style={s.text}>{message}</Text>
+            </View>
+            <Button variant="stockholm" wide onPress={close}>
               {t('close')}
             </Button>
-          </Body>
+          </View>
         </>
       )}
     </SheetModal>

@@ -5,9 +5,8 @@ import type { ReactNode, ReactElement } from 'react';
 import { Accordion, SubPage, type useAccordionGroup } from '../../../molecules/Accordion';
 import { SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
-import { ModelArt } from '../../../molecules/ModelArt';
-import { Icon } from '../../../atoms/Icon';
-import { Disc, Hero, Meta as HeroMeta, Name, Pencil, Text as HeroText } from './styled';
+import { Hero } from './Hero';
+
 import { NameRow } from './NameRow';
 import { AlarmSettings } from '../AlarmSettings';
 import { DisplaySettings } from '../DisplaySettings';
@@ -61,24 +60,13 @@ export function SpeakerHeader({
   const { t } = useI18n();
   return (
     <>
-      <Hero type="button" onClick={open.onToggle} aria-label={`${t('name')}: ${name}`}>
-        <Disc aria-hidden="true">
-          <ModelArt model={model} />
-        </Disc>
-        <HeroText>
-          <Name>{name}</Name>
-          <HeroMeta>
-            {[model, versionLabel(page.version)]
-              .filter((line) => line !== '')
-              .map((line) => (
-                <span key={line}>{line}</span>
-              ))}
-          </HeroMeta>
-        </HeroText>
-        <Pencil aria-hidden="true">
-          <Icon.pencil width="20" height="20" />
-        </Pencil>
-      </Hero>
+      <Hero
+        label={`${t('name')}: ${name}`}
+        name={name}
+        lines={[model, versionLabel(page.version)]}
+        model={model}
+        onPress={open.onToggle}
+      />
       <SubPage open={open.open} onBack={open.onToggle} title={t('name')}>
         <NameRow
           label={t('name')}

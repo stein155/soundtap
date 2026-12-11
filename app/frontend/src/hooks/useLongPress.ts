@@ -4,7 +4,7 @@
 import { useEffect, useRef } from 'react';
 import type * as React from 'react';
 
-const HOLD_MS = 550;
+export const HOLD_MS = 550;
 
 export interface LongPress {
   onKeyDown: (e: React.KeyboardEvent) => void;

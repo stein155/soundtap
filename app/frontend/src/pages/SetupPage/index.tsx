@@ -2,19 +2,24 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
 import { Icon } from '../../components/atoms/Icon';
 import { Note } from '../../components/atoms/Note';
 import { TextField } from '../../components/atoms/TextField';
 import { LabeledField } from '../../components/molecules/LabeledField';
 import { ModelArt } from '../../components/molecules/ModelArt';
+import { Picker } from '../../components/molecules/SelectField/Picker';
 import { WifiPicker } from '../../components/organisms/settings/NetworkSettings';
 import { AppShell } from '../../components/templates/AppShell';
 import { getSettings, getWifiJoinFailed, saveSettings } from '../../lib/api';
 import { LANGS, useI18n, type I18nKey } from '../../lib/i18n';
 import { NAME_MAX_LENGTH } from '../../lib/limits';
 import { clean } from '../../lib/text';
-import './setup.css';
+import { paragraph } from '../../ui/roles';
+import { usedKeyboard } from '../../ui/Tap';
+import { color } from '../../ui/tokens';
+import { st } from './look';
 
 // The speaker that served the page (an empty target addresses it, see lib/base.ts).
 const LOCAL = '';
@@ -33,46 +38,56 @@ const JOIN_FAILED: Record<string, I18nKey> = {
 const STEPS = 2;
 
 // The bar over both steps: which step this is, the language, and a line per step.
-function StepBar({ step }: { readonly step: number }) {
+function StepBar({ step }: { readonly step: number }): ReactElement {
   const { t, lang, setLang } = useI18n();
+  const [ring, setRing] = useState(false);
   return (
     <>
-      <div className="setup-bar">
-        <span />
-        <p>{t('setupStep', { n: step, total: STEPS })}</p>
-        <label className="setup-lang">
-          <span>{LANGS.find((l) => l.code === lang)?.label}</span>
-          <select aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value)}>
-            {LANGS.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="setup-steps" aria-hidden="true">
+      <View style={st.bar}>
+        <View style={st.side} />
+        <Text {...paragraph} style={st.step}>
+          {t('setupStep', { n: step, total: STEPS })}
+        </Text>
+        <View style={[st.lang, ring && st.langRing]}>
+          <Text style={st.langText}>{LANGS.find((l) => l.code === lang)?.label}</Text>
+          <Picker
+            label={t('language')}
+            value={lang}
+            options={LANGS.map((l) => ({ value: l.code, label: l.label }))}
+            onChange={setLang}
+            style={st.langPick}
+            focusedStyle={null}
+            onFocusChange={(on) => setRing(on && usedKeyboard())}
+          />
+        </View>
+      </View>
+      <View aria-hidden style={st.steps}>
         {Array.from({ length: STEPS }, (_, i) => (
-          <span key={i} data-done={i < step || undefined} />
+          <View key={i} style={[st.stepLine, i < step && st.done]} />
         ))}
-      </div>
+      </View>
     </>
   );
 }
 
 // What to know before Connect: the phone loses the speaker, and where to find it after.
-function PhoneNotice({ host }: { readonly host: string }) {
+function PhoneNotice({ host }: { readonly host: string }): ReactElement {
   const { t } = useI18n();
   const [before, after] = t('setupPhoneLoses').split('{host}');
   return (
-    <div className="setup-notice">
-      <Icon.info width="18" height="18" aria-hidden="true" />
-      <p>
+    <View style={st.notice}>
+      <Icon.info
+        width={18}
+        height={18}
+        aria-hidden="true"
+        style={{ display: 'block', flexShrink: 0, marginTop: 1, color: color.ink3 }}
+      />
+      <Text {...paragraph} style={st.noticeText}>
         {before}
-        <b>{host}</b>
+        <Text style={st.bold}>{host}</Text>
         {after}
-      </p>
-    </div>
+      </Text>
+    </View>
   );
 }
 
@@ -118,57 +133,83 @@ function useSetupSpeaker() {
 type Speaker = ReturnType<typeof useSetupSpeaker>;
 
 // Step 1: the speaker, and its name.
-function NameStep({ speaker, onNext }: { readonly speaker: Speaker; readonly onNext: () => void }) {
+function NameStep({
+  speaker,
+  onNext,
+}: {
+  readonly speaker: Speaker;
+  readonly onNext: () => void;
+}): ReactElement {
   const { t } = useI18n();
   return (
     <>
-      <header className="setup-head">
+      <View role="banner" style={st.head}>
         <StepBar step={1} />
-        <div className="setup-intro setup-welcome">
-          <div className="setup-disc">
-            <ModelArt model={speaker.model} />
-          </div>
-          <h1>{t('setupWelcome')}</h1>
-          <p>{t('setupTagline')}</p>
-        </div>
-      </header>
-      <div className="setup-body">
-        <LabeledField id="setup-name" label={t('name')}>
-          <TextField
-            id="setup-name"
-            value={speaker.name}
-            onChange={(e) => speaker.type(e.target.value)}
-            placeholder={t('namePlaceholder')}
-            maxLength={NAME_MAX_LENGTH}
-            autoComplete="off"
-          />
-        </LabeledField>
-        <div className="setup-foot">
-          <Button variant="stockholm" wide onClick={onNext}>
+        <View style={[st.intro, st.welcome]}>
+          <View style={st.disc}>
+            <View style={st.drawing}>
+              <ModelArt model={speaker.model} />
+            </View>
+          </View>
+          <Text role="heading" aria-level={1} style={[st.title, st.welcomeTitle]}>
+            {t('setupWelcome')}
+          </Text>
+          <Text {...paragraph} style={[st.text, st.center]}>
+            {t('setupTagline')}
+          </Text>
+        </View>
+      </View>
+      <View style={st.body}>
+        <View style={st.first}>
+          <LabeledField id="setup-name" label={t('name')}>
+            <TextField
+              id="setup-name"
+              value={speaker.name}
+              onChangeText={(text) => speaker.type(text)}
+              placeholder={t('namePlaceholder')}
+              maxLength={NAME_MAX_LENGTH}
+              autoComplete="off"
+            />
+          </LabeledField>
+        </View>
+        <View style={st.foot}>
+          <Button variant="stockholm" wide onPress={onNext}>
             {t('setupNext')}
           </Button>
-        </div>
-      </div>
+        </View>
+      </View>
     </>
   );
 }
 
 // Step 2: the home network. Nothing here may need the internet.
-function WifiStep({ speaker }: { readonly speaker: Speaker }) {
+function WifiStep({ speaker }: { readonly speaker: Speaker }): ReactElement {
   const { t } = useI18n();
   const host = speaker.host || 'soundtap.local';
   return (
     <>
-      <header className="setup-head">
+      <View role="banner" style={st.head}>
         <StepBar step={2} />
-        <div className="setup-intro">
-          {speaker.name && <p className="setup-name">{speaker.name}</p>}
-          <h1>{t('setupWifiTitle')}</h1>
-          <p>{t('setupWifiBody', { host })}</p>
-        </div>
-      </header>
-      <div className="setup-body">
-        {speaker.joinFailed && <Note>{t(speaker.joinFailed)}</Note>}
+        <View style={st.intro}>
+          {speaker.name && (
+            <Text numberOfLines={1} {...paragraph} style={st.name}>
+              {speaker.name}
+            </Text>
+          )}
+          <Text role="heading" aria-level={1} style={st.title}>
+            {t('setupWifiTitle')}
+          </Text>
+          <Text {...paragraph} style={st.text}>
+            {t('setupWifiBody', { host })}
+          </Text>
+        </View>
+      </View>
+      <View style={st.body}>
+        {speaker.joinFailed && (
+          <View style={st.first}>
+            <Note>{t(speaker.joinFailed)}</Note>
+          </View>
+        )}
         <WifiPicker
           network={null}
           speaker={LOCAL}
@@ -183,7 +224,7 @@ function WifiStep({ speaker }: { readonly speaker: Speaker }) {
             </>
           }
         />
-      </div>
+      </View>
     </>
   );
 }
@@ -197,13 +238,13 @@ export function SetupPage(): ReactElement {
   return (
     <AppShell
       page={
-        <div className="setup-page">
+        <ScrollView style={st.page} contentContainerStyle={st.pageIn}>
           {step === 1 ? (
             <NameStep speaker={speaker} onNext={() => setStep(2)} />
           ) : (
             <WifiStep speaker={speaker} />
           )}
-        </div>
+        </ScrollView>
       }
     />
   );

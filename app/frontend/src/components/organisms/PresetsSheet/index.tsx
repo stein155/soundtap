@@ -2,18 +2,15 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactElement } from 'react';
-import { Button, Heading } from 'react-aria-components';
-import { EqualizerBars } from '../../atoms/EqualizerBars';
-import { Spinner } from '../../atoms/Spinner';
-import { Icon } from '../../atoms/Icon';
+import { Animated, Text, View } from 'react-native';
+import { useBreathe } from '../../../ui/motion';
 import { Favorites, type FavoriteActions } from './Favorites';
-import { Art } from '../../molecules/Art';
 import { SheetModal } from '../../molecules/SheetModal';
-import { useLongPress } from '../../../hooks/useLongPress';
 import { useI18n } from '../../../lib/i18n';
-import { logoURL } from '../../../lib/artwork';
 import { activePresetIndex } from '../../../lib/station';
 import type { Player, Preset } from '../../../lib/types';
+import { p } from './look';
+import { EmptyPreset, PageHead, PresetRow, SectionBar, SheetList } from './parts';
 
 interface Props {
   readonly open: boolean;
@@ -31,79 +28,51 @@ interface Props {
   readonly favorites: FavoriteActions;
 }
 
-interface RowProps {
-  readonly slot: number;
-  readonly preset: Preset | null;
-  readonly speaker: string;
-  readonly state: 'idle' | 'starting' | 'playing';
-  readonly canStore: boolean;
-  readonly onPlay: () => void;
-  readonly onEmpty: () => void;
-  readonly onStore: () => void;
-}
+// The six places while they load: the slot's number, a grey tile and two grey lines, as on
+// the design's "Presets laden"; they breathe while they wait.
+const GHOST_WIDTHS = ['56%', '44%', '64%', '48%', '60%', '40%'] as const;
 
-// One preset: tap plays it (an empty one says how to fill it), a long press stores what
-// plays, as in Stockholm.
-function PresetRow({ slot, preset, speaker, state, canStore, onPlay, onEmpty, onStore }: RowProps) {
-  const { t } = useI18n();
-  const press = useLongPress(canStore ? onStore : null, preset ? onPlay : onEmpty);
-  const name = preset?.name.trim() || '?';
+function PresetSkeletons({ count }: { readonly count: number }) {
+  const breathe = useBreathe(1800);
   return (
-    <li className={`prow${preset ? '' : ' empty'}`} data-active={state !== 'idle' || undefined}>
-      <button type="button" className="prow-main" {...press}>
-        <span className="pnum">{slot}</span>
-        {preset ? (
-          <Art src={logoURL(preset, speaker)} name={name} className="part" />
-        ) : (
-          <span className="part pempty" aria-hidden="true" />
-        )}
-        <span className="ptext">
-          <span className="pname">{preset ? name : t('presetOpen')}</span>
-          {preset && (
-            <span className="psrc">{preset.source === 'SPOTIFY' ? 'Spotify' : 'TuneIn'}</span>
-          )}
-        </span>
-        {state === 'playing' && <EqualizerBars />}
-        {state === 'starting' && <Spinner small />}
-      </button>
-    </li>
+    <Animated.View aria-hidden style={breathe}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[p.skeleton, i > 0 && p.between]}>
+          <Text style={[p.num, p.ghost]}>{i + 1}</Text>
+          <View style={p.ghostTile} />
+          <View style={p.ghostText}>
+            <View style={[p.ghostBar, { width: GHOST_WIDTHS[i % GHOST_WIDTHS.length] ?? '50%' }]} />
+            <View style={[p.ghostBar, p.ghostSub]} />
+          </View>
+        </View>
+      ))}
+    </Animated.View>
   );
 }
 
-// What a tap on an empty preset says, on a page of its own as in Stockholm.
-function EmptyPreset({ open, onClose }: { readonly open: boolean; readonly onClose: () => void }) {
-  const { t } = useI18n();
+// The six presets, or their places while they load.
+function PresetList({
+  presets,
+  loading,
+  row,
+}: {
+  readonly presets: (Preset | null)[];
+  readonly loading: boolean;
+  readonly row: (preset: Preset | null, i: number) => ReactElement;
+}) {
   return (
-    <SheetModal open={open} onClose={onClose} label={t('presetEmptyTitle')} variant="page">
-      <div className="pblank">
-        <Icon.info width="26" height="26" />
-        <Heading slot="title" className="pblank-title">
-          {t('presetEmptyTitle')}
-        </Heading>
-        <p>{t('presetEmptyHint')}</p>
-        <Button className="pblank-ok" onPress={onClose}>
-          {t('ok')}
-        </Button>
-      </div>
-    </SheetModal>
-  );
-}
-
-// The sheet's grip and title, with its X.
-function PageHead({ close }: { readonly close: () => void }) {
-  const { t } = useI18n();
-  return (
-    <>
-      <span className="ract-grab" aria-hidden="true" />
-      <div className="phead">
-        <Heading slot="title" className="phead-title">
-          {t('presetsAndFavorites')}
-        </Heading>
-        <Button className="top-btn" aria-label={t('close')} onPress={close}>
-          <Icon.close />
-        </Button>
-      </div>
-    </>
+    <View
+      role="list"
+      aria-labelledby="pbar-presets"
+      aria-busy={loading || undefined}
+      style={p.rows}
+    >
+      {loading ? (
+        <PresetSkeletons count={presets.length} />
+      ) : (
+        presets.map((preset, i) => row(preset, i))
+      )}
+    </View>
   );
 }
 
@@ -135,23 +104,22 @@ export function PresetsSheet({
   const hint = saving ? `${t('spotifySaveTo')}: ${saving}` : null;
   const activeState = playingState(player.status);
   return (
-    <SheetModal open={open} onClose={onClose} label={t('presetsAndFavorites')} className="psheet">
+    <SheetModal open={open} onClose={onClose} label={t('presetsAndFavorites')} frame="presets">
       {(close) => (
         <>
           <PageHead close={close} />
-          <div className="plist">
+          <SheetList>
             {hint && (
-              <p className="phint" role="status">
+              <Text role="status" style={p.hint}>
                 {hint}
-              </p>
+              </Text>
             )}
-            <h2 className="pbar" id="pbar-presets">
-              {t('yourStations')}
-            </h2>
-            <ol className="prows" aria-labelledby="pbar-presets" aria-busy={loading || undefined}>
-              {presets.map((preset, i) => {
+            <SectionBar id="pbar-presets" title={t('yourStations')} />
+            <PresetList
+              presets={presets}
+              loading={loading}
+              row={(preset, i) => {
                 const slot = i + 1;
-                if (loading) return <li key={slot} className="prow skeleton" aria-hidden="true" />;
                 return (
                   <PresetRow
                     key={slot}
@@ -176,8 +144,8 @@ export function PresetsSheet({
                     onStore={() => onStore(slot)}
                   />
                 );
-              })}
-            </ol>
+              }}
+            />
             <Favorites
               {...favorites}
               speaker={speaker}
@@ -185,7 +153,7 @@ export function PresetsSheet({
               saving={!!saving}
               close={close}
             />
-          </div>
+          </SheetList>
           <EmptyPreset open={emptyTapped} onClose={() => setEmptyTapped(false)} />
         </>
       )}

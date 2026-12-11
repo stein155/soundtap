@@ -5,13 +5,24 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import { Updating } from './Updating';
-import { must } from '../../../../test/must';
 
 const close = () => vi.fn();
 
 describe('Updating', () => {
-  it('marks the steps before the one under way as done', () => {
-    const { getByRole, getAllByRole } = renderWithI18n(
+  it('says in one line what happens now', () => {
+    const { getByRole, rerender } = renderWithI18n(
+      <Updating
+        name="Kitchen"
+        model="SoundTouch 10"
+        stage="download"
+        done={false}
+        onClose={close()}
+      />
+    );
+    expect(getByRole('alertdialog', { name: 'The speaker is updating itself' })).toBeTruthy();
+    expect(getByRole('heading', { name: 'Updating Kitchen' })).toBeTruthy();
+    expect(getByRole('status').textContent).toBe('Installing the update…');
+    rerender(
       <Updating
         name="Kitchen"
         model="SoundTouch 10"
@@ -20,10 +31,7 @@ describe('Updating', () => {
         onClose={close()}
       />
     );
-    expect(getByRole('alertdialog', { name: 'The speaker is updating itself' })).toBeTruthy();
-    const steps = getAllByRole('listitem');
-    expect(steps.map((s) => s.getAttribute('aria-current'))).toEqual([null, null, 'step', null]);
-    expect(must(steps[2], 'the third step').textContent).toBe('Restarting');
+    expect(getByRole('status').textContent).toBe('Restarting…');
   });
 
   it('offers to reload once the new version answers', () => {
@@ -46,7 +54,7 @@ describe('Updating', () => {
 
   it('shows how far it is only when the speaker says', () => {
     const onClose = close();
-    const { queryByText, getByText, rerender } = renderWithI18n(
+    const { getByRole, queryByText, getByText, rerender } = renderWithI18n(
       <Updating
         name="Kitchen"
         model="SoundTouch 10"
@@ -55,7 +63,9 @@ describe('Updating', () => {
         onClose={onClose}
       />
     );
-    expect(queryByText(/% done/u)).toBeNull();
+    const ring = () => getByRole('progressbar', { name: 'The speaker is updating itself' });
+    expect(ring().getAttribute('aria-valuenow')).toBeNull();
+    expect(queryByText(/%$/u)).toBeNull();
     rerender(
       <Updating
         name="Kitchen"
@@ -66,7 +76,8 @@ describe('Updating', () => {
         onClose={onClose}
       />
     );
-    expect(getByText('62% done')).toBeTruthy();
+    expect(ring().getAttribute('aria-valuenow')).toBe('62');
+    expect(getByText('62%')).toBeTruthy();
     rerender(
       <Updating
         name="Kitchen"
@@ -77,7 +88,7 @@ describe('Updating', () => {
         onClose={onClose}
       />
     );
-    expect(getByText('0% done')).toBeTruthy();
+    expect(ring().getAttribute('aria-valuenow')).toBe('0');
   });
 
   // Stock warns that the soundbar's last step can sit a while; only the ST300 says so.

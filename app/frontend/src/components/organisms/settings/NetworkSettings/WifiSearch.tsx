@@ -4,7 +4,6 @@
 import { useState, type ReactElement } from 'react';
 import { Icon } from '../../../atoms/Icon';
 import { Hint } from '../../../atoms/Hint';
-import { Spinner } from '../../../atoms/Spinner';
 import { SubPage } from '../../../molecules/Accordion';
 import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
@@ -12,7 +11,9 @@ import { useI18n } from '../../../../lib/i18n';
 import type { WifiNetwork } from '../../../../lib/types';
 import { JoinSheet, type SheetTarget } from './JoinSheet';
 import { SignalGlyph } from './SignalGlyph';
-import { Glyph, PickRow, Searching, Text, Trail } from './styled';
+import { Glyph, PickRow, RowText, Trail } from './parts';
+import { color } from '../../../../ui/tokens';
+import { Searching } from './Searching';
 import { useWifiSurvey } from './useWifiSurvey';
 
 // One network nearby: its signal, its name, a lock when it has a password.
@@ -25,16 +26,27 @@ function NetworkRow({
 }) {
   const { t } = useI18n();
   return (
-    <PickRow onClick={onPick}>
-      <Glyph aria-hidden="true">
-        <SignalGlyph signal={network.signal ?? ''} />
+    <PickRow onPress={onPick}>
+      <Glyph>
+        <SignalGlyph signal={network.signal ?? ''} size={22} strokeWidth={1.8} color={color.ink3} />
       </Glyph>
-      <Text>{network.ssid}</Text>
+      <RowText>{network.ssid}</RowText>
       <Trail>
         {network.secure && (
-          <Icon.lock width="16" height="16" role="img" aria-label={t('wifiSecured')} />
+          <Icon.lock
+            width={16}
+            height={16}
+            role="img"
+            aria-label={t('wifiSecured')}
+            style={{ display: 'block', color: color.ink3 }}
+          />
         )}
-        <Icon.chevron width="18" height="18" aria-hidden="true" />
+        <Icon.chevron
+          width={18}
+          height={18}
+          aria-hidden="true"
+          style={{ display: 'block', color: color.ink3 }}
+        />
       </Trail>
     </PickRow>
   );
@@ -50,13 +62,7 @@ function Nearby({
 }) {
   const { t } = useI18n();
   const networks = survey.networks ?? [];
-  if (survey.scanning && networks.length === 0)
-    return (
-      <Searching role="status">
-        <Spinner />
-        {t('wifiSearching')}
-      </Searching>
-    );
+  if (survey.scanning && networks.length === 0) return <Searching>{t('wifiSearching')}</Searching>;
   return (
     <>
       {survey.failed && <Hint>{t('wifiScanFailed')}</Hint>}
@@ -106,7 +112,7 @@ export function WifiSearch({
     >
       <Nearby survey={visible} onPick={(network) => setTarget({ network })} />
       <SetMenu>
-        <SetItem label={t('wifiOther')} onClick={() => setTarget({ other: true })} />
+        <SetItem icon="plus" label={t('wifiOther')} onPress={() => setTarget({ other: true })} />
       </SetMenu>
       <JoinSheet target={target} speaker={speaker} onClose={() => setTarget(null)} />
     </SubPage>

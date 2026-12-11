@@ -89,7 +89,10 @@ const SCREENS = {
   },
   search: async (page) => {
     await openHome(page);
-    await page.getByRole('option', { name: /^TuneIn/u }).click();
+    await page
+      .getByRole('button', { name: /^TuneIn/u })
+      .first()
+      .click();
     await button(page, 'Search TuneIn').click();
     await page.keyboard.type('jazz');
     await expect(page.getByText('Jazz24').first()).toBeVisible();
@@ -114,7 +117,7 @@ const SCREENS = {
   'speaker gone': async (page, request) => {
     await openHome(page);
     await request.post('/api/demo/away');
-    await expect(page.getByRole('heading', { name: 'The speaker does not answer' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Woonkamer is not responding' })).toBeVisible({
       timeout: 30000,
     });
   },

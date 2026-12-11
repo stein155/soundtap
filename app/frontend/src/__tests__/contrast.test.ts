@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import css from '../theme/GlobalStyle?raw';
-import homeCss from '../pages/HomePage/home.css?raw';
+import layersCss from '../theme/layers?raw';
 
 // Contrast is the one accessibility rule that can be checked without a browser: it
 // is arithmetic on the tokens themselves. Everything else about the UI on a phone
@@ -92,6 +92,6 @@ it('dark slider thumb stands out from the card and the rail', () => {
 });
 
 // Fixed black text vanishes on the dark theme: the drawer's rows read at 1.1:1. Text takes an ink token.
-it('home.css sets no translucent black text', () => {
-  expect(homeCss).not.toMatch(/(?:^|[\s;{])color:\s*rgba\(0,\s*0,\s*0/mu);
+it('the layers set no translucent black text', () => {
+  expect(layersCss).not.toMatch(/(?:^|[\s;{])color:\s*rgba\(0,\s*0,\s*0/mu);
 });

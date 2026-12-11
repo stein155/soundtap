@@ -36,7 +36,8 @@ cloud and no account. It is free and open source under GPL-3.0.
 - **It runs on the speaker.** No server, phone or computer has to stay on: each speaker serves
   its own app at `soundtap.local`.
 - **It adds what SoundTouch never had.** AirPlay 2 on the SoundTouch 20 too, Apple Home,
-  multiroom with any Snapcast player, Home Assistant over MQTT, and music from a NAS.
+  multiroom with any Snapcast player, Home Assistant through its SoundTap integration, MQTT
+  for other hubs, and music from a NAS.
 
 ## Please get these right
 

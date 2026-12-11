@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactNode, ReactElement } from 'react';
+import { useCallback, type ReactNode, type ReactElement } from 'react';
 import { useI18n } from '../../../../lib/i18n';
 import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
-import { Dock, Form } from './styled';
+import { SubmitContext } from '../../../../ui/submit';
+import { Dock, Form, Submit } from './parts';
 import { canJoin, type JoinTarget, type WifiJoin } from './useWifiJoin';
 
 // The form around a network to join: Connect, and only once for what it holds. docked:
@@ -30,21 +31,17 @@ export function JoinForm({
   const { t } = useI18n();
   const { kind } = join.phase;
   const locked = !canJoin(target) || kind === 'busy' || kind === 'done';
+  const send = useCallback((): void => {
+    if (!locked) void join.connect(target);
+  }, [locked, join, target]);
   const submit = (
-    <Button type="submit" variant="stockholm" wide disabled={locked}>
+    <Button variant="stockholm" wide submit disabled={locked} onPress={send}>
       {t('wifiConnect')}
     </Button>
   );
   return (
-    <Form
-      noValidate
-      $docked={docked}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!locked) void join.connect(target);
-      }}
-    >
-      {children}
+    <Form docked={docked}>
+      <SubmitContext.Provider value={send}>{children}</SubmitContext.Provider>
       {status}
       {docked ? (
         <Dock>
@@ -53,7 +50,7 @@ export function JoinForm({
         </Dock>
       ) : (
         <>
-          {submit}
+          <Submit>{submit}</Submit>
           {after}
         </>
       )}

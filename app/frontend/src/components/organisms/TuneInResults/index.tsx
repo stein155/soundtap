@@ -3,12 +3,11 @@
 
 import type { ReactElement } from 'react';
 import { Button } from '../../atoms/Button';
-import { Stack } from '../../atoms/Stack';
 import { StationLogo } from '../../atoms/StationLogo';
 import { ListRow } from '../../molecules/ListRow';
 import { SheetEmpty } from '../../molecules/SheetEmpty';
 import { SheetGroup } from '../../molecules/SheetGroup';
-import { SheetLoading } from '../../molecules/SheetLoading';
+import { ListLoading } from '../../molecules/SheetLoading';
 import { useI18n } from '../../../lib/i18n';
 import { initials, logoURL } from '../../../lib/artwork';
 import type { Station } from '../../../lib/types';
@@ -33,29 +32,37 @@ export function TuneInResults({ tunein, speaker, onPick, onHold }: Props): React
         art={<StationLogo src={logoURL(station, speaker)} initials={initials(station.name)} />}
         title={station.name}
         subtitle={[station.genre, station.tagline || station.country].filter(Boolean).join(' · ')}
-        onClick={() => onPick(station)}
+        onPress={() => onPick(station)}
         onHold={onHold && (() => onHold(station))}
       />
     ));
 
-  if (searching || (!query.trim() && browsing)) return <SheetLoading />;
+  if (searching || (!query.trim() && browsing)) return <ListLoading />;
   if (failed)
     return (
-      <SheetEmpty>
-        {t('tuneinError')}
-        <Stack offset={12}>
-          <Button variant="ghost" onClick={tunein.retry}>
+      <SheetEmpty
+        icon="wifiOff"
+        title="TuneIn"
+        action={
+          <Button variant="stockholm" onPress={tunein.retry}>
             {t('reconnect')}
           </Button>
-        </Stack>
+        }
+      >
+        {t('tuneinError')}
       </SheetEmpty>
     );
   if (query.trim()) {
-    if (results.length === 0) return <SheetEmpty query={query}>{t('noStations')}</SheetEmpty>;
+    if (results.length === 0)
+      return (
+        <SheetEmpty icon="search" query={query}>
+          {t('noStations')}
+        </SheetEmpty>
+      );
     return <SheetGroup>{stationRows(results)}</SheetGroup>;
   }
   if (level.categories.length === 0 && level.stations.length === 0)
-    return <SheetEmpty>{t('noStations')}</SheetEmpty>;
+    return <SheetEmpty icon="radio">{t('noStations')}</SheetEmpty>;
   // Stations first: a genre is opened to find something to play, and TuneIn lists its
   // sub-folders before the stations, which pushed them below the fold.
   return (
@@ -66,7 +73,7 @@ export function TuneInResults({ tunein, speaker, onPick, onHold }: Props): React
           {level.more && (
             <ListRow
               title={level.more.title}
-              onClick={() => level.more && tunein.open(level.more)}
+              onPress={() => level.more && tunein.open(level.more)}
             />
           )}
         </SheetGroup>
@@ -77,7 +84,7 @@ export function TuneInResults({ tunein, speaker, onPick, onHold }: Props): React
             <ListRow
               key={category.path}
               title={category.title}
-              onClick={() => tunein.open(category)}
+              onPress={() => tunein.open(category)}
             />
           ))}
         </SheetGroup>

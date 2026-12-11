@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom bármivel.",
   "multiroom_text": "Minden hangszóró együtt szól, mindegyik a saját hangerején. Egy Raspberry Pi vagy bármilyen Snapcast-lejátszó is csatlakozhat.",
   "ha_title": "Home Assistant, beépítve.",
-  "ha_text": "MQTT azonnal: be- és kikapcsolás, hangerő, programhelyek és az, ami éppen szól.",
+  "ha_text": "A SoundTap-integráción át: be- és kikapcsolás, hangerő, programhelyek és az, ami éppen szól. MQTT más hubokhoz.",
   "music_title": "A saját zenéje.",
   "music_text": "Böngésszen a NAS-án vagy a médiaszerverén, vagy küldjön zenét a BubbleUPnP-ből és a VLC-ből.",
   "cloud_title": "Nincs felhő. Nincs fiók. Nincs doboz.",

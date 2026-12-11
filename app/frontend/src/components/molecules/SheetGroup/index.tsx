@@ -2,8 +2,34 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactNode, ReactElement } from 'react';
-import { Eyebrow } from '../../atoms/Eyebrow';
-import { Group, Head, Rows } from './styled';
+import { StyleSheet, Text, View } from 'react-native';
+import { asDiv, bleed, color, gutter, inheritFont, weight } from '../../../ui/tokens';
+import { RowList } from '../SetMenu';
+
+const s = StyleSheet.create({
+  // Groups stack as the design's sections do: the next bar right under the last row.
+  group: { ...asDiv },
+  // Stockholm's section bar: grey, edge to edge.
+  head: {
+    ...asDiv,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 51,
+    marginHorizontal: bleed,
+    paddingVertical: 4,
+    paddingHorizontal: gutter,
+    backgroundColor: color.sectionBar,
+  },
+  title: {
+    ...inheritFont,
+    fontSize: 13,
+    ...weight(700),
+    letterSpacing: 0.5,
+    color: color.ink2,
+  },
+  rows: { ...asDiv, flexDirection: 'column' },
+});
 
 // A group of rows in a sheet, with a title when it has one.
 export function SheetGroup({
@@ -14,13 +40,15 @@ export function SheetGroup({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <Group>
-      {title && (
-        <Head>
-          <Eyebrow>{title}</Eyebrow>
-        </Head>
+    <View style={s.group}>
+      {title !== undefined && title !== '' && (
+        <View style={s.head}>
+          <Text style={s.title}>{title}</Text>
+        </View>
       )}
-      <Rows>{children}</Rows>
-    </Group>
+      <View style={s.rows}>
+        <RowList>{children}</RowList>
+      </View>
+    </View>
   );
 }

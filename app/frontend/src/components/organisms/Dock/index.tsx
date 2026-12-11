@@ -2,17 +2,145 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement, ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { RingColour } from '../../../ui/ring';
+import { Tap } from '../../../ui/Tap';
+import {
+  asDiv,
+  color,
+  ellipsis,
+  inheritFont,
+  noWrap,
+  radiusSm,
+  textShade,
+  weight,
+} from '../../../ui/tokens';
 import { Spinner } from '../../atoms/Spinner';
-import { Button } from 'react-aria-components';
 import { Icon } from '../../atoms/Icon';
-import { Blur, PlayArt } from '../../molecules/Art';
+import { Blur, PlayArt, artLook } from '../../molecules/Art';
 import { TransportGlyph } from '../../molecules/TransportGlyph';
-import { ModelArt } from '../../molecules/ModelArt';
 import { useI18n } from '../../../lib/i18n';
 import { artSrc, describePlayback, sourceLine } from '../../../lib/playback';
 import { groupName, roomOn } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
-import { shownProgress, type UpdateRun } from '../../../hooks/updates';
+import type { UpdateRun } from '../../../hooks/updates';
+import { SpeakerBar, updatingLine } from '../SpeakerBar';
+
+const s = StyleSheet.create({
+  dock: {
+    ...asDiv,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'column',
+    zIndex: 5,
+  },
+  // What plays, on its own artwork blurred and darkened.
+  mini: {
+    ...asDiv,
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 62,
+    width: '100%',
+    overflow: 'hidden',
+  },
+  open: {
+    ...asDiv,
+    position: 'relative',
+    zIndex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
+    minWidth: 0,
+    height: '100%',
+    paddingLeft: 12,
+    cursor: 'pointer',
+  },
+  waiting: {
+    ...asDiv,
+    width: 44,
+    height: 44,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radiusSm,
+    backgroundColor: color.logoPlate,
+  },
+  text: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
+  title: {
+    ...inheritFont,
+    ...noWrap,
+    ...ellipsis,
+    fontSize: 14,
+    ...weight(700),
+    color: '#fff',
+    ...textShade(1, 6, 0.4),
+  },
+  line: {
+    ...inheritFont,
+    ...noWrap,
+    ...ellipsis,
+    fontSize: 12,
+    ...weight(400),
+    color: '#fff',
+    opacity: 0.85,
+    ...textShade(1, 6, 0.4),
+  },
+  control: {
+    ...asDiv,
+    position: 'relative',
+    zIndex: 1,
+    flexShrink: 0,
+    width: 44,
+    height: 44,
+    marginHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+    cursor: 'pointer',
+  },
+  dim: { opacity: 0.6 },
+  // Nothing plays: an invitation to pick something.
+  idle: {
+    ...asDiv,
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    height: 64,
+    width: '100%',
+    overflow: 'hidden',
+    paddingLeft: 16,
+    paddingRight: 12,
+    backgroundColor: color.surface2,
+    cursor: 'pointer',
+  },
+  idlePressed: { backgroundColor: color.surface3 },
+  off: { opacity: 0.4, cursor: 'default' },
+  idleText: {
+    ...inheritFont,
+    fontSize: 14,
+    ...weight(400),
+    letterSpacing: -0.1,
+    color: color.ink3,
+  },
+  badge: {
+    ...asDiv,
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderStyle: 'solid',
+    borderColor: color.ink3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
 
 interface Props {
   readonly lead: Room;
@@ -34,16 +162,32 @@ interface Props {
   readonly onVolume: () => void;
 }
 
-// "Updating… 42% done": a speaker's line while it updates.
-export function updatingLine(update: UpdateRun, t: ReturnType<typeof useI18n>['t']): string {
-  const progress = shownProgress(update);
-  return progress === null
-    ? t('updatingShort')
-    : `${t('updatingShort')} ${t('updatingProgress', { percent: progress })}`;
-}
-
 // What the selected room plays, as a bar (tap for the full player) with its transport
 // button, or an invitation to pick something; and under it the speaker bar.
+// Nothing plays: the bar asks for something to play.
+function ChooseSomething({
+  off,
+  onPress,
+}: {
+  readonly off: boolean;
+  readonly onPress: () => void;
+}): ReactElement {
+  const { t } = useI18n();
+  return (
+    <Tap
+      disabled={off}
+      onPress={onPress}
+      style={[s.idle, off && s.off]}
+      pressedStyle={s.idlePressed}
+    >
+      <View style={s.badge}>
+        <Icon.play width={11} height={11} style={{ display: 'block', color: color.ink3 }} />
+      </View>
+      <Text style={s.idleText}>{t('chooseSomething')}</Text>
+    </Tap>
+  );
+}
+
 export function Dock({
   lead,
   members,
@@ -65,118 +209,54 @@ export function Dock({
   if (unreachable) miniLine = t('offline');
   if (update) miniLine = updatingLine(update, t);
   return (
-    <footer className="dock">
+    <View testID="dock" role="contentinfo" style={s.dock}>
       {notice}
       {roomOn(lead) ? (
-        <div className="minibar">
-          <Blur src={artSrc(view)} />
-          <Button
-            className="mini-open"
-            onPress={onPlayer}
-            aria-label={t('openPlayer', { name: view.title })}
-          >
-            {starting ? (
-              <span className="art mini-art">
-                <Spinner />
-              </span>
-            ) : (
-              <PlayArt artwork={view.artwork} name={view.title} className="mini-art" />
+        <RingColour.Provider value="#fff">
+          <View style={s.mini}>
+            <Blur src={artSrc(view)} tint="rgba(0, 0, 0, 0.5)" />
+            <Tap label={t('openPlayer', { name: view.title })} onPress={onPlayer} style={s.open}>
+              {starting ? (
+                <View style={s.waiting}>
+                  <Spinner />
+                </View>
+              ) : (
+                <PlayArt artwork={view.artwork} name={view.title} look={artLook.mini} />
+              )}
+              <View style={s.text}>
+                <Text numberOfLines={1} style={s.title}>
+                  {view.title}
+                </Text>
+                <Text numberOfLines={1} style={s.line}>
+                  {miniLine}
+                </Text>
+              </View>
+            </Tap>
+            {view.artwork.kind === 'station' && (
+              <Tap
+                label={`${t(view.transport)} · ${name}`}
+                disabled={unreachable || !!update}
+                onPress={onTransport}
+                style={s.control}
+                pressedStyle={s.dim}
+              >
+                <TransportGlyph action={view.transport} size={24} color="#fff" />
+              </Tap>
             )}
-            <span className="mini-text">
-              <span className="mini-title">{view.title}</span>
-              <span className="mini-line">{miniLine}</span>
-            </span>
-          </Button>
-          {view.artwork.kind === 'station' && (
-            <Button
-              className="mini-ctl"
-              isDisabled={unreachable || !!update}
-              onPress={onTransport}
-              aria-label={`${t(view.transport)} · ${name}`}
-            >
-              <TransportGlyph action={view.transport} />
-            </Button>
-          )}
-        </div>
+          </View>
+        </RingColour.Provider>
       ) : (
-        <Button className="idlebar" onPress={onChoose} isDisabled={!!update}>
-          <span className="idle-badge">
-            <Icon.play />
-          </span>
-          {t('chooseSomething')}
-        </Button>
+        <ChooseSomething off={!!update} onPress={onChoose} />
       )}
       <SpeakerBar
         lead={lead}
         members={members}
         update={update}
+        unreachable={unreachable}
         onPress={onSpeaker}
         onVolume={onVolume}
+        shadow
       />
-    </footer>
-  );
-}
-
-// The speaker you are controlling: its drawing, its name (a group's names), what it is
-// doing, and whether it is muted. Opens the speaker's card.
-export function SpeakerBar({
-  lead,
-  members,
-  update = null,
-  onPress,
-  onVolume,
-}: {
-  readonly lead: Room;
-  readonly members: Room[];
-  // The speaker's update while the page follows it: the line says so, the volume waits.
-  readonly update?: UpdateRun | null | undefined;
-  readonly onPress: () => void;
-  // Opens the volume panel from the icon; without it the icon only shows the state.
-  readonly onVolume?: () => void;
-}): ReactElement {
-  const { t } = useI18n();
-  const view = describePlayback(lead.now, t, speakerArg(lead));
-  const name = groupName(lead, members);
-  const on = lead.now ? !lead.now.standby : false;
-  // On the page: what plays and how loud. Under the player, which already shows the
-  // volume: that it plays, and a sign that the bar opens the speakers.
-  let status = t('standby');
-  if (on) {
-    status = onVolume
-      ? `${view.status} · ${t('volumeLevel', { n: lead.volume })}`
-      : t('playingWhat', { name: view.status });
-  }
-  if (update) status = updatingLine(update, t);
-  const icon = lead.volume === 0 ? <Icon.mute /> : <Icon.volume />;
-  return (
-    <div className="spkbar-wrap">
-      <Button className="spkbar" onPress={onPress} aria-label={`${t('speaker')}: ${name}`}>
-        <span className="avatar">
-          <span className="av-glyph">
-            <ModelArt model={lead.model} />
-          </span>
-          {members.length > 0 && <b>+{members.length}</b>}
-        </span>
-        <span className="spk-text">
-          <span className="spk-name">{name}</span>
-          <span className="spk-sub">{status}</span>
-        </span>
-        {!onVolume && (
-          <span className="spk-vol spk-up">
-            <Icon.chevronUp />
-          </span>
-        )}
-      </Button>
-      {onVolume && (
-        <Button
-          className="spk-vol tap"
-          aria-label={`${t('volume')} ${name}`}
-          onPress={onVolume}
-          isDisabled={!!update}
-        >
-          {icon}
-        </Button>
-      )}
-    </div>
+    </View>
   );
 }

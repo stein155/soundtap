@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom cu orice.",
   "multiroom_text": "Toate difuzoarele sincronizate, fiecare cu volumul lui. Se poate alătura și un Raspberry Pi sau orice player Snapcast.",
   "ha_title": "Home Assistant, inclus.",
-  "ha_text": "MQTT gata de folosit: pornire/oprire, volum, presetări și ce se redă acum.",
+  "ha_text": "Prin integrarea SoundTap: pornire/oprire, volum, presetări și ce se redă acum. MQTT pentru alte huburi.",
   "music_title": "Muzica dvs.",
   "music_text": "Răsfoiți NAS-ul sau serverul media ori trimiteți muzică din BubbleUPnP și VLC.",
   "cloud_title": "Fără cloud. Fără cont. Fără aparate în plus.",

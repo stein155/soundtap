@@ -336,7 +336,7 @@ describe('App integration', () => {
     render(<App />);
     await openTuneIn();
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.queryByText(/Couldn’t reach TuneIn/u)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/TuneIn isn’t reachable/u)).toBeNull());
     expect(api.browseTuneIn.mock.calls.length).toBeGreaterThanOrEqual(2);
   }, 30000);
 
@@ -668,11 +668,14 @@ describe('App integration', () => {
   it("opens the selected speaker's own settings from the speakers sheet", async () => {
     render(<App />);
     const speakers = await openSpeakers();
-    await userEvent.click(within(speakers).getByRole('button', { name: 'Settings' }));
+    // From the ··· on the speaker's own row.
+    await userEvent.click(within(speakers).getByRole('button', { name: /^More for /u }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     const sheet = await screen.findByRole('region', { name: 'Settings' });
     // Its page, not the overview: one level down, so there is a way back.
     expect(within(sheet).getByRole('button', { name: 'Back' })).toBeInTheDocument();
-    expect(within(sheet).getByRole('heading', { name: 'Kitchen' })).toBeInTheDocument();
+    // Kitchen's page: its name is on its picture at the top (the bar says "Speaker").
+    expect(await within(sheet).findByRole('button', { name: 'Name: Kitchen' })).toBeVisible();
   }, 30000);
 
   // The speakers sheet lists every speaker; a tap makes it the one this page controls.
@@ -788,8 +791,7 @@ describe('App integration', () => {
     await openSettings();
     await userEvent.click(await screen.findByRole('button', { name: /Integrations/u }));
     await userEvent.click(await screen.findByRole('button', { name: /MQTT/u }));
-    await userEvent.click(await screen.findByRole('switch', { name: /Connect MQTT/u }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn off MQTT' }));
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(2));
     expect(api.saveSettings).toHaveBeenCalledWith(
       { mqtt: expect.objectContaining({ enabled: false }) },
@@ -812,15 +814,15 @@ describe('App integration', () => {
     await openSettings();
     await userEvent.click(await screen.findByRole('button', { name: /Integrations/u }));
     await userEvent.click(await screen.findByRole('button', { name: /MQTT/u }));
-    await userEvent.click(await screen.findByRole('button', { name: 'More options' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Broker/u }));
     const port = await screen.findByLabelText('Port');
     await userEvent.clear(port);
     await userEvent.type(port, '70000');
     expect(screen.getByText(/Enter a port from 1 to 65535/u)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     await userEvent.clear(port);
     expect(screen.queryByText(/Enter a port from 1 to 65535/u)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
   }, 30000);
 
   // Escape with a typed search clears it instead of closing the sheet.

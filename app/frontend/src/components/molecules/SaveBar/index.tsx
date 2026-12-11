@@ -4,7 +4,9 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button } from '../../atoms/Button';
 import { useI18n } from '../../../lib/i18n';
-import { Bar } from './styled';
+import { Frame } from './Frame';
+
+export { Frame } from './Frame';
 
 const SAVED_MS = 2000;
 
@@ -39,16 +41,16 @@ export function SaveBar({ dirty, onSave }: Props): ReactElement | null {
   // like Wi-Fi or updates, no longer sit above a greyed-out Save.
   if (!dirty && !saved && !busy) return null;
   return (
-    <Bar>
+    <Frame>
       <Button
         wide
         disabled={!dirty || busy}
-        onClick={() => {
+        onPress={() => {
           void save();
         }}
       >
         {saved && !dirty ? t('saved') : t('save')}
       </Button>
-    </Bar>
+    </Frame>
   );
 }

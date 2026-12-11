@@ -2,14 +2,20 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement } from 'react';
-import { Button } from '../../../atoms/Button';
 import { FormSection } from '../../../atoms/FormSection';
 import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
+import { TextButton } from '../../../atoms/TextButton';
 import { useI18n } from '../../../../lib/i18n';
 import { formatBytes } from '../../../../lib/format';
 import { ReportCard } from './ReportCard';
-import { Progress } from './styled';
+import { Progress } from '../../../../ui/Progress';
+import { color, css } from '../../../../ui/tokens';
+
+const bar = { width: '100%', marginTop: 12, accentColor: css(color.accentFill) };
+// Picking a file is a side step before the install the report offers: a link, with room
+// for a finger.
+const pick = { minHeight: 44, marginTop: 4 } as const;
 import { useFirmwareUpload } from './useFirmwareUpload';
 
 // Install a firmware image on a flashed speaker: pick a .stu, let the speaker check it,
@@ -43,18 +49,17 @@ export function FirmwareUpload({ speaker }: { readonly speaker: string }): React
           void onChange(e);
         }}
       />
-      <Button
-        variant="ghost"
-        wide
-        onClick={() => inputRef.current?.click()}
+      <TextButton
+        style={pick}
+        onPress={() => inputRef.current?.click()}
         disabled={progress !== null}
       >
         {file ? t('firmwarePickAnother') : t('firmwarePick')}
-      </Button>
+      </TextButton>
       {file && <Hint>{`${file.name} (${formatBytes(file.size, lang)})`}</Hint>}
       {progress !== null && (
         <>
-          <Progress value={progress} max={100} />
+          <Progress value={progress} max={100} style={bar} />
           <Hint role="status">{`${t(installing ? 'firmwareInstalling' : 'firmwareUploading')}: ${progress}%`}</Hint>
         </>
       )}

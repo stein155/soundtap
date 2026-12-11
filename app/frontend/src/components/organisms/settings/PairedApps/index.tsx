@@ -7,7 +7,7 @@ import { TextButton } from '../../../atoms/TextButton';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { useI18n } from '../../../../lib/i18n';
 import { getPairedClients, unpairClient, type PairedClient } from '../../../../lib/api';
-import { Forget, Name, Row } from '../BluetoothSettings/styled';
+import { Forget, Name, Row } from '../BluetoothSettings/parts';
 
 // The API clients the owner paired with a press (ADR 0055), each with its own Remove,
 // which waits for a press too. There is no pair button: a client pairs itself.
@@ -54,7 +54,7 @@ export function PairedApps({ speaker }: { readonly speaker: string }): ReactElem
             <Name>{c.name}</Name>
             <Forget>
               <TextButton
-                onClick={() => {
+                onPress={() => {
                   void remove(c);
                 }}
               >

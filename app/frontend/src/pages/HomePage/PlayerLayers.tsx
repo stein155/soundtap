@@ -9,7 +9,7 @@ import { GroupSheet } from '../../components/organisms/GroupSheet';
 import type { RecentItem } from '../../lib/recent';
 import type { useFavorites } from '../../hooks/useFavorites';
 import type { useGrouping } from '../../hooks/useGrouping';
-import type { usePlayback } from '../../hooks/usePlayback';
+import type { Playback } from '../../hooks/usePlayback';
 import type { useRoomVolume } from '../../hooks/useRoomVolume';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import type { useSleepTimer } from '../../hooks/useSleepTimer';
@@ -20,7 +20,7 @@ import type { Layers } from './useLayers';
 interface PlayerLayersProps {
   readonly layers: Layers;
   readonly selected: SelectedRoom;
-  readonly playback: ReturnType<typeof usePlayback>;
+  readonly playback: Playback;
   readonly grouping: ReturnType<typeof useGrouping>;
   readonly volume: ReturnType<typeof useRoomVolume>;
   readonly sleep: ReturnType<typeof useSleepTimer>;
@@ -125,6 +125,7 @@ export function PlayerLayers({
         selected={selected}
         playback={playback}
         onSettings={(room) => showSettings(room.id)}
+        onGroup={() => show('group')}
       />
       <GroupSheet
         open={open.group}

@@ -54,10 +54,11 @@ describe('SearchSheet', () => {
   it('folds the help for a stream that does not play away until asked for', async () => {
     renderSearch();
     await userEvent.click(screen.getByRole('button', { name: /^Play from a link/u }));
-    const help = (await screen.findByText('Stream not working?')).closest('details');
-    expect(help?.open).toBe(false);
-    await userEvent.click(screen.getByText('Stream not working?'));
-    expect(help?.open).toBe(true);
+    const help = await screen.findByRole('button', { name: 'Stream not working?' });
+    expect(help).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Wrong link')).not.toBeInTheDocument();
+    await userEvent.click(help);
+    expect(help).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Wrong link')).toBeVisible();
   });
 });

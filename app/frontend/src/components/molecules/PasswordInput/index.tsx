@@ -2,20 +2,46 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactElement } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
-import { RowInput } from '../FieldRow';
+import { TextField } from '../../atoms/TextField';
 import { useI18n } from '../../../lib/i18n';
-import { Toggle, Wrap } from './styled';
+import { Tap } from '../../../ui/Tap';
+import { asDiv, color, currentColour, fadeColours, radius } from '../../../ui/tokens';
 
 interface Props {
   readonly id: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly placeholder?: string;
-  readonly autoComplete?: string;
+  readonly autoComplete?: 'off' | 'new-password';
 }
 
-// A password field with a show/hide toggle, for use inside a FieldRow.
+// The eye sits inside the field on its right, a finger's size, as on the first-run page.
+const EYE = 44;
+
+const s = StyleSheet.create({
+  wrap: { ...asDiv, position: 'relative' },
+  toggle: {
+    ...asDiv,
+    position: 'absolute',
+    top: '50%',
+    right: 2,
+    width: EYE,
+    height: EYE,
+    marginTop: -EYE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius,
+    ...currentColour(color.ink3),
+    cursor: 'pointer',
+    ...fadeColours,
+  },
+  shown: currentColour(color.accent),
+  hovered: currentColour(color.ink),
+});
+
+// A password field with a show/hide eye inside it, in a LabeledField.
 export function PasswordInput({
   id,
   value,
@@ -25,25 +51,33 @@ export function PasswordInput({
 }: Props): ReactElement {
   const { t } = useI18n();
   const [visible, setVisible] = useState(false);
+  const Eye = visible ? Icon.eyeOff : Icon.eye;
+  // The web takes the icon's colour from the button (which a pointer over it changes);
+  // the app gives it.
+  const tint = visible ? color.accent : color.ink3;
+  const iconColour = Platform.OS === 'web' ? undefined : tint;
   return (
-    <Wrap>
-      <RowInput
+    <View style={s.wrap}>
+      <TextField
         id={id}
-        type={visible ? 'text' : 'password'}
+        padRight={EYE + 8}
+        secure={!visible}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChangeText={onChange}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        exact
       />
-      <Toggle
-        type="button"
-        $visible={visible}
-        onClick={() => setVisible((v) => !v)}
-        aria-label={t('showPw')}
-        aria-pressed={visible}
+      <Tap
+        label={t('showPw')}
+        pressed={visible}
+        keepFocus
+        onPress={() => setVisible((v) => !v)}
+        style={[s.toggle, visible && s.shown]}
+        hoveredStyle={s.hovered}
       >
-        {visible ? <Icon.eyeOff width="18" height="18" /> : <Icon.eye width="18" height="18" />}
-      </Toggle>
-    </Wrap>
+        <Eye width={20} height={20} style={{ display: 'block', color: iconColour }} />
+      </Tap>
+    </View>
   );
 }

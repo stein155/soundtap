@@ -19,11 +19,11 @@ export function NameRow({
   readonly onChange: (name: string) => void;
 }): ReactElement {
   return (
-    <LabeledField id="speaker-name" label={label}>
+    <LabeledField id="speaker-name" label={label} lead>
       <TextField
         id="speaker-name"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChangeText={(text) => onChange(text)}
         placeholder={placeholder}
         maxLength={NAME_MAX_LENGTH}
         autoComplete="off"

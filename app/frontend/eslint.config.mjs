@@ -19,7 +19,19 @@ const allReactHooks = Object.fromEntries(
 
 export default tseslint.config(
   // schema.d.ts is generated from openapi.json (npm run api-types).
-  { ignores: ['dist/', 'node_modules/', '*.config.js', 'src/lib/api/schema.d.ts'] },
+  {
+    ignores: [
+      'dist/',
+      'node_modules/',
+      '*.config.js',
+      'metro.config.js',
+      'src/lib/api/schema.d.ts',
+      // The phone app and the app's side of a shared component: tsconfig.app.json checks them.
+      'src/native/',
+      'src/**/*.native.ts',
+      'src/**/*.native.tsx',
+    ],
+  },
   js.configs.all,
   ...tseslint.configs.all,
   {
@@ -236,6 +248,12 @@ export default tseslint.config(
     // Run by Node: the bundle budget, and the end-to-end tests in the Playwright image.
     files: ['scripts/**/*.mjs', 'e2e/**/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    // The web's side of a twin whose app side draws (Splash.native.tsx): Metro picks a twin
+    // by its extension before its platform, so both are .tsx even where the web's has no JSX.
+    files: ['src/shell/Splash.tsx', 'src/shell/SystemBars.tsx'],
+    rules: { 'react/jsx-filename-extension': 'off' },
   },
   {
     files: ['src/lib/i18n/messages/*.ts'],

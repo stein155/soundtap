@@ -1,37 +1,48 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactNode, ReactElement } from 'react';
+import type { ReactElement } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Checkbox } from '../../atoms/Checkbox';
-import { Description, Row, Text, Title } from './styled';
+import { Tap } from '../../../ui/Tap';
+import { asDiv, color, inheritFont, weight } from '../../../ui/tokens';
 
 interface Props {
   readonly on: boolean;
   readonly title: string;
-  readonly desc?: ReactNode;
   readonly disabled?: boolean;
   readonly onToggle: () => void;
-  // The bare row, for a card that adds more below it (the speakers sheet).
-  readonly plain?: boolean;
 }
 
-// Something that is on or off: a checkbox, a title and what it means. The whole row is
-// the target.
-export function CheckRow({ on, title, desc, disabled, onToggle, plain }: Props): ReactElement {
+const s = StyleSheet.create({
+  row: {
+    ...asDiv,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 40,
+    cursor: 'pointer',
+  },
+  off: { opacity: 0.5, cursor: 'default' },
+  title: { ...inheritFont, fontSize: 14, ...weight(400), color: color.ink },
+});
+
+// Something that is on or off, under a field (show the password): a checkbox and what
+// it does. The whole row is the target.
+export function CheckRow({ on, title, disabled = false, onToggle }: Props): ReactElement {
   return (
-    <Row
-      type="button"
+    <Tap
       role="checkbox"
-      aria-checked={on}
+      checked={on}
       disabled={disabled}
-      onClick={onToggle}
-      $plain={plain}
+      onPress={onToggle}
+      style={[s.row, disabled && s.off]}
     >
-      <Checkbox checked={on} strong={plain} />
-      <Text>
-        <Title>{title}</Title>
-        {Boolean(desc) && <Description>{desc}</Description>}
-      </Text>
-    </Row>
+      <Checkbox checked={on} strong />
+      <View style={asDiv}>
+        <Text style={s.title}>{title}</Text>
+      </View>
+    </Tap>
   );
 }

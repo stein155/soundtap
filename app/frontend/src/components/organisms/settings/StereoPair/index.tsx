@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useState, type ReactElement } from 'react';
-import { Button } from '../../../atoms/Button';
+import { PairButton } from './PairButton';
 import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
 import { ChoiceList } from '../../../molecules/ChoiceList';
@@ -20,7 +20,72 @@ import {
   type Channel,
 } from '../../../../lib/api';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
-import { Footer, Letter, SideBox, SideButton, Sides, Then } from './styled';
+import { StyleSheet, Text, View } from 'react-native';
+import { Tap } from '../../../../ui/Tap';
+import { paragraph } from '../../../../ui/roles';
+import {
+  asDiv,
+  asTextBlock,
+  color,
+  gutter,
+  inheritFont,
+  leading,
+  radius,
+  weight,
+} from '../../../../ui/tokens';
+
+// The side this speaker plays, under its bar: two halves in a grey track, the chosen one
+// filled.
+const st = StyleSheet.create({
+  box: { ...asDiv, paddingTop: 14, paddingHorizontal: gutter, paddingBottom: 16 },
+  sides: {
+    ...asDiv,
+    flexDirection: 'row',
+    gap: 3,
+    padding: 3,
+    borderRadius: radius,
+    backgroundColor: color.surface2,
+  },
+  side: {
+    ...asDiv,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 44,
+    borderRadius: 5,
+    cursor: 'pointer',
+  },
+  sideOn: { backgroundColor: color.accentFill },
+  sideText: { ...inheritFont, fontSize: 14, ...weight(600), color: color.ink2 },
+  sideTextOn: { color: color.onAccentFill },
+  // The side's letter in a small white disc.
+  letter: {
+    ...asDiv,
+    width: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+    backgroundColor: color.surface,
+    boxShadow: `inset 0 0 0 1px ${color.borderStrong}`,
+  },
+  letterOn: { boxShadow: 'none' },
+  letterText: { ...inheritFont, fontSize: 11, ...weight(700), color: color.ink2 },
+  letterTextOn: { color: color.ink },
+  then: {
+    ...asTextBlock,
+    ...inheritFont,
+    marginTop: 12,
+    fontSize: 13,
+    lineHeight: leading(13, 1.45),
+    color: color.ink3,
+  },
+});
 
 type Side = Extract<Channel, 'left' | 'right'>;
 const other = (side: Side): Side => (side === 'left' ? 'right' : 'left');
@@ -139,33 +204,37 @@ function SidePicker({
   const title = t('stereoPairThis', { name });
   return (
     <SetMenu title={title}>
-      <SideBox>
-        <Sides role="radiogroup" aria-label={title}>
-          {sides.map((s, i) => (
-            <SideButton
-              key={s}
-              type="button"
-              role="radio"
-              aria-checked={s === side}
-              tabIndex={keys.tabIndex(i)}
-              $on={s === side}
-              onClick={() => onChange(s)}
-              onKeyDown={keys.onKeyDown}
-            >
-              <Letter $on={s === side} aria-hidden="true">
-                {label[s].charAt(0).toUpperCase()}
-              </Letter>
-              {label[s]}
-            </SideButton>
-          ))}
-        </Sides>
-        <Then>
+      <View style={st.box}>
+        <View role="radiogroup" aria-label={title} style={st.sides}>
+          {sides.map((s, i) => {
+            const on = s === side;
+            return (
+              <Tap
+                key={s}
+                role="radio"
+                checked={on}
+                tabIndex={keys.tabIndex(i)}
+                onKeyDown={keys.onKeyDown}
+                onPress={() => onChange(s)}
+                style={[st.side, on && st.sideOn]}
+              >
+                <View aria-hidden style={[st.letter, on && st.letterOn]}>
+                  <Text style={[st.letterText, on && st.letterTextOn]}>
+                    {label[s].charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <Text style={[st.sideText, on && st.sideTextOn]}>{label[s]}</Text>
+              </Tap>
+            );
+          })}
+        </View>
+        <Text {...paragraph} style={st.then}>
           {t('stereoPairOther', {
             name: partner,
             side: side === 'left' ? t('stereo_right') : t('stereo_left'),
           })}
-        </Then>
-      </SideBox>
+        </Text>
+      </View>
     </SetMenu>
   );
 }
@@ -188,7 +257,7 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
   if (paired)
     return (
       <>
-        <Note>
+        <Note intro>
           {partner
             ? t('stereoPairWith', { name: partner.name, side: sideLabel[channel] })
             : t('stereoPairAlone', { side: sideLabel[channel] })}
@@ -204,10 +273,10 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
       </>
     );
   const chosen = candidates.find((r) => r.id === pick) ?? candidates.at(0);
-  if (!chosen) return <Note>{t('noOtherSpeakers')}</Note>;
+  if (!chosen) return <Note intro>{t('noOtherSpeakers')}</Note>;
   return (
     <>
-      <Note>{t('stereoPairHint')}</Note>
+      <Note intro>{t('stereoPairHint')}</Note>
       <ChoiceList
         label={t('stereoPairPartner')}
         title={t('stereoPairPartner')}
@@ -225,36 +294,8 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
         label={t('stereoPairStart')}
         busy={busy}
         error={error}
-        onClick={async () => pair(chosen)}
+        onPress={async () => pair(chosen)}
       />
     </>
-  );
-}
-
-function PairButton({
-  label,
-  busy,
-  error,
-  onClick,
-}: {
-  readonly label: string;
-  readonly busy: boolean;
-  readonly error: string;
-  readonly onClick: () => Promise<void>;
-}) {
-  return (
-    <Footer>
-      {error && <Hint error>{error}</Hint>}
-      <Button
-        wide
-        variant="stockholm"
-        disabled={busy}
-        onClick={() => {
-          void onClick();
-        }}
-      >
-        {label}
-      </Button>
-    </Footer>
   );
 }

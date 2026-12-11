@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { apiFetch, apiURL, PRESS_TIMEOUT_MS, whilePress } from '../base';
+import { absolute } from '../origin';
 import { contract, deadline, httpError, getJSON, send } from './http';
 import type { VersionInfo, Releases, FirmwareReport } from '../types';
 
@@ -41,7 +42,7 @@ type UploadOutcome =
 async function upload(u: Upload): Promise<UploadOutcome> {
   return new Promise((resolve) => {
     const req = new XMLHttpRequest();
-    req.open('POST', u.url);
+    req.open('POST', absolute(u.url));
     req.withCredentials = true;
     req.timeout = u.timeoutMs;
     for (const [name, value] of Object.entries(u.headers)) req.setRequestHeader(name, value);

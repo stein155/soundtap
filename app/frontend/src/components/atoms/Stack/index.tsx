@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactNode, ReactElement } from 'react';
-import { Column } from './styled';
+import type { ReactElement, ReactNode } from 'react';
+import { View } from 'react-native';
+import { asDiv } from '../../../ui/tokens';
 
 // Children in a column with an even gap; `offset` is the space above it.
 export function Stack({
@@ -15,8 +16,6 @@ export function Stack({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <Column $gap={gap} $offset={offset}>
-      {children}
-    </Column>
+    <View style={[asDiv, { flexDirection: 'column', gap, marginTop: offset }]}>{children}</View>
   );
 }

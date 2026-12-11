@@ -326,7 +326,7 @@ const settings = {
   auxName: "",
   mqtt: {
     enabled: true,
-    host: "homeassistant.local",
+    host: "broker.local",
     port: 1883,
     username: "",
     hasPassword: false,

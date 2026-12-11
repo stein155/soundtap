@@ -8,10 +8,20 @@ import { LabeledField } from '../../../molecules/LabeledField';
 import { SelectField } from '../../../molecules/SelectField';
 import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
-import { TextField } from '../../../atoms/TextField';
+import { TimeField } from '../../../atoms/TextField/TimeField';
 import { useI18n } from '../../../../lib/i18n';
 import type { AlarmConfig, Preset } from '../../../../lib/types';
-import { Fields } from './styled';
+import { View } from 'react-native';
+import { asDiv, gutter } from '../../../../ui/tokens';
+
+// The card with the time and the preset: labelled fields with room around them.
+const fields = {
+  ...asDiv,
+  flexDirection: 'column',
+  gap: 18,
+  paddingVertical: 18,
+  paddingHorizontal: gutter,
+} as const;
 
 interface Props {
   readonly alarm: AlarmConfig;
@@ -44,7 +54,7 @@ export function AlarmSettings({ alarm, presets, speakerName, onChange }: Props):
   const shown = { ...alarm, slot: slot ?? alarm.slot };
   return (
     <>
-      <Note>{t('alarmIntro')}</Note>
+      <Note intro>{t('alarmIntro')}</Note>
       <SetMenu>
         <SetSwitch
           icon="alarm"
@@ -60,14 +70,14 @@ export function AlarmSettings({ alarm, presets, speakerName, onChange }: Props):
       {stored.length === 0 && <Hint>{t('alarmNeedsPreset')}</Hint>}
       {alarm.enabled && slot !== undefined && (
         <SetMenu title={t('alarmWhen')}>
-          <Fields>
+          <View style={fields}>
             <LabeledField id="alarm-time" label={t('alarmTime')}>
-              <TextField
+              <TimeField
+                big
                 id="alarm-time"
-                type="time"
                 value={alarm.time}
-                onChange={(e) => {
-                  if (e.target.value) onChange({ ...shown, time: e.target.value });
+                onChangeText={(text) => {
+                  if (text) onChange({ ...shown, time: text });
                 }}
               />
             </LabeledField>
@@ -80,7 +90,7 @@ export function AlarmSettings({ alarm, presets, speakerName, onChange }: Props):
                 onChange={(v) => onChange({ ...shown, slot: Number(v) })}
               />
             </LabeledField>
-          </Fields>
+          </View>
         </SetMenu>
       )}
     </>

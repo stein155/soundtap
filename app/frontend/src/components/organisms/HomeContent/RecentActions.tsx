@@ -2,14 +2,18 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactNode, type ReactElement } from 'react';
-import { Button, Heading } from 'react-aria-components';
+import { Text, View } from 'react-native';
+import { Grip } from '../../atoms/Grip';
 import { Icon } from '../../atoms/Icon';
-import { Art } from '../../molecules/Art';
+import { Art, artLook } from '../../molecules/Art';
 import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import { timeAgo, type RecentItem } from '../../../lib/recent';
+import { Tap } from '../../../ui/Tap';
+import { color } from '../../../ui/tokens';
+import { glyph, rl } from './look';
 
 const SERVICE: Record<string, string> = { TUNEIN: 'TuneIn', SPOTIFY: 'Spotify' };
 
@@ -38,18 +42,19 @@ function Action({
   onPress,
   children,
 }: {
-  readonly icon: ReactNode;
+  readonly icon: (c: string) => ReactNode;
   readonly danger?: boolean;
   readonly more?: boolean;
   readonly onPress: () => void;
   readonly children: string;
-}) {
+}): ReactElement {
+  const ink = danger === true ? color.danger : color.ink;
   return (
-    <Button className={`ract-row${danger === true ? ' danger' : ''}`} onPress={onPress}>
-      {icon}
-      <span>{children}</span>
-      {more === true && <Icon.chevron className="ract-more" aria-hidden="true" />}
-    </Button>
+    <Tap onPress={onPress} style={rl.action} pressedStyle={rl.pressed} focusStyle={rl.inside}>
+      {icon(ink)}
+      <Text style={[rl.actionText, danger === true && rl.danger]}>{children}</Text>
+      {more === true && <Icon.chevron aria-hidden="true" {...glyph(18, color.ink3)} />}
+    </Tap>
   );
 }
 
@@ -69,28 +74,30 @@ export function RecentActions({
   if (item && item !== shown) setShown(item);
   const name = shown ? recentSpotifyName(shown.spotifyUri, shown.name, t) : '';
   return (
-    <SheetModal open={!!item} onClose={onClose} label={name} className="ract">
+    <SheetModal open={!!item} onClose={onClose} label={name} frame="actions">
       {(close) =>
         shown && (
           <>
-            <span className="ract-grab" aria-hidden="true" />
-            <div className="ract-head">
+            <Grip />
+            <View style={rl.head}>
               <Art
                 src={logoURL({ logo: shown.art, tuneInId: shown.tuneInId }, speaker)}
                 name={name}
-                className="ract-art"
+                look={artLook.row}
               />
-              <span className="ract-text">
-                <Heading slot="title">{name}</Heading>
-                <small>{recentLine(shown, lang)}</small>
-              </span>
-              <Button className="top-btn" aria-label={t('close')} onPress={close}>
-                <Icon.close />
-              </Button>
-            </div>
-            <div className="ract-list">
+              <View style={rl.headText}>
+                <Text numberOfLines={1} role="heading" aria-level={2} style={rl.title}>
+                  {name}
+                </Text>
+                <Text style={rl.sub}>{recentLine(shown, lang)}</Text>
+              </View>
+              <Tap label={t('close')} onPress={close} style={rl.close} pressedStyle={rl.dim}>
+                <Icon.close {...glyph(22, color.ink)} />
+              </Tap>
+            </View>
+            <View style={rl.actions}>
               <Action
-                icon={<Icon.play />}
+                icon={(c) => <Icon.play {...glyph(22, c)} />}
                 onPress={() => {
                   close();
                   onPlay(shown);
@@ -100,7 +107,7 @@ export function RecentActions({
               </Action>
               {onHold && (
                 <Action
-                  icon={<Icon.presets />}
+                  icon={(c) => <Icon.presets {...glyph(22, c)} />}
                   more
                   onPress={() => {
                     close();
@@ -111,7 +118,7 @@ export function RecentActions({
                 </Action>
               )}
               <Action
-                icon={<Icon.trash />}
+                icon={(c) => <Icon.trash {...glyph(22, c)} />}
                 danger
                 onPress={() => {
                   close();
@@ -120,7 +127,7 @@ export function RecentActions({
               >
                 {t('recentRemove')}
               </Action>
-            </div>
+            </View>
           </>
         )
       }

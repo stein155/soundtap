@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom with anything.",
   "multiroom_text": "Every speaker in sync, each at its own volume. A Raspberry Pi or any Snapcast player can join.",
   "ha_title": "Home Assistant, built in.",
-  "ha_text": "MQTT out of the box: power, volume, presets and what’s playing.",
+  "ha_text": "Through its SoundTap integration: power, volume, presets and what’s playing. MQTT for other hubs.",
   "music_title": "Your own music.",
   "music_text": "Browse your NAS or media server, or push from BubbleUPnP and VLC.",
   "cloud_title": "No cloud. No account. No box.",

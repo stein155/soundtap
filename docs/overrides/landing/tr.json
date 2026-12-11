@@ -15,7 +15,7 @@
   "multiroom_title": "Her şeyle multiroom.",
   "multiroom_text": "Tüm hoparlörler uyum içinde, her biri kendi ses düzeyinde. Bir Raspberry Pi ya da herhangi bir Snapcast oynatıcı da katılabilir.",
   "ha_title": "Home Assistant, yerleşik.",
-  "ha_text": "Kutudan çıktığı gibi MQTT: güç, ses düzeyi, ön ayarlar ve şu an çalan.",
+  "ha_text": "SoundTap entegrasyonuyla: güç, ses düzeyi, ön ayarlar ve şu an çalan. Diğer hub’lar için MQTT.",
   "music_title": "Kendi müziğiniz.",
   "music_text": "NAS’ınıza veya medya sunucunuza göz atın ya da BubbleUPnP ve VLC’den gönderin.",
   "cloud_title": "Bulut yok. Hesap yok. Ek cihaz yok.",

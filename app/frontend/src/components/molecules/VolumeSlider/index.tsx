@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { Button, Slider, SliderOutput, SliderThumb, SliderTrack } from 'react-aria-components';
+import { useState, type ReactElement } from 'react';
+import { Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
-import type { ReactElement } from 'react';
+import { useRingColour } from '../../../ui/ring';
+import { ring, Tap, usedKeyboard } from '../../../ui/Tap';
+import { color } from '../../../ui/tokens';
+import { partsFor, v, type VolumeLook } from './look';
+import { coarse, useVolumePointer } from './pointer';
+
+export type { VolumeLook } from './look';
 
 interface Props {
   readonly value: number;
@@ -14,50 +21,103 @@ interface Props {
   readonly onMute?: (() => void) | undefined;
   // Drawn on a dark picture (now playing) instead of a card.
   readonly light?: boolean | undefined;
+  // Where else it sits, when not on a card.
+  readonly look?: VolumeLook | undefined;
   // The level as a number at the slider's end, as on now playing.
   readonly showValue?: boolean;
 }
 
-// A volume slider with the speaker icon at its start, which mutes and unmutes.
+const glyph = (size: number, c: string) =>
+  ({ width: size, height: size, style: { display: 'block', color: c } }) as const;
+
+// The speaker icon at the slider's start, which mutes and unmutes.
+function MuteIcon({
+  look,
+  muted,
+  onMute,
+}: {
+  readonly look: VolumeLook;
+  readonly muted: boolean;
+  readonly onMute?: (() => void) | undefined;
+}): ReactElement | null {
+  const { t } = useI18n();
+  if (look === 'member') return null;
+  const ink = look === 'dark' ? '#fff' : color.ink;
+  const size = look === 'dark' || look === 'all' ? 20 : 22;
+  const icon = muted ? <Icon.mute {...glyph(size, ink)} /> : <Icon.volume {...glyph(size, ink)} />;
+  const place = [
+    v.ico,
+    look === 'panel' && v.panelIco,
+    (look === 'dark' || look === 'all') && v.edgeIco,
+  ];
+  if (!onMute)
+    return (
+      <View aria-hidden style={[place, v.still]}>
+        {icon}
+      </View>
+    );
+  return (
+    <Tap label={t('mute')} pressed={muted} onPress={onMute} style={place}>
+      {icon}
+    </Tap>
+  );
+}
+
+// A volume slider with the speaker icon at its start. A mouse sets the level on the bar;
+// on a touch screen only the knob drags (pointer.ts).
 export function VolumeSlider({
   value,
   onChange,
   label,
   onMute,
   light = false,
+  look: given,
   showValue = false,
 }: Props): ReactElement {
-  const { t } = useI18n();
-  const muted = value === 0;
-  const icon = muted ? <Icon.mute /> : <Icon.volume />;
+  const look: VolumeLook = given ?? (light ? 'dark' : 'card');
+  const parts = partsFor(look);
+  const pointer = useVolumePointer(value, onChange);
+  const [focused, setFocused] = useState(false);
+  const ringColour = useRingColour();
+  const pct = Math.max(0, Math.min(100, value));
   return (
-    <Slider
-      className={`vol${light ? ' on-dark' : ''}`}
-      value={value}
-      onChange={onChange}
-      minValue={0}
-      maxValue={100}
-      step={1}
-      aria-label={label}
-    >
-      {onMute ? (
-        <Button className="vol-ico" aria-label={t('mute')} aria-pressed={muted} onPress={onMute}>
-          {icon}
-        </Button>
-      ) : (
-        <span className="vol-ico" aria-hidden="true">
-          {icon}
-        </span>
+    <View role="group" aria-label={label} style={parts.vol}>
+      <MuteIcon look={look} muted={value === 0} onMute={onMute} />
+      <View
+        {...pointer.track}
+        testID="volume-track"
+        pointerEvents={coarse ? 'box-none' : 'auto'}
+        style={parts.track}
+      >
+        <View style={parts.rail} />
+        <View style={[parts.fill, { width: `${pct}%` }]} />
+        <View
+          {...pointer.thumb}
+          role="slider"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={value}
+          aria-valuetext={String(value)}
+          focusable
+          onFocus={() => setFocused(usedKeyboard())}
+          onBlur={() => setFocused(false)}
+          style={[
+            parts.thumb,
+            pointer.dragging && v.held,
+            { left: `${pct}%` },
+            focused && ring,
+            focused && ringColour !== undefined && { outlineColor: ringColour },
+          ]}
+        >
+          {coarse && <View style={v.reach} />}
+        </View>
+      </View>
+      {showValue && (
+        <Text aria-hidden style={parts.value}>
+          {value}
+        </Text>
       )}
-      <SliderTrack className="vtrack">
-        {({ state }) => (
-          <>
-            <div className="vfill" style={{ width: `${state.getThumbPercent(0) * 100}%` }} />
-            <SliderThumb className="vthumb" />
-          </>
-        )}
-      </SliderTrack>
-      {showValue && <SliderOutput className="vval" />}
-    </Slider>
+    </View>
   );
 }

@@ -57,8 +57,8 @@ export function ConfirmAction({
           variant={destructive ? 'delete' : 'primary'}
           wide
           disabled={disabled || busy}
-          aria-busy={busy}
-          onClick={ask}
+          busy={busy}
+          onPress={ask}
         >
           {label}
         </Button>

@@ -44,8 +44,9 @@ describe('UpdateScreen', () => {
     downloading('kitchen');
     act(() => openUpdateScreen('kitchen'));
     expect(getByRole('alertdialog', title)).toBeTruthy();
-    expect(getByText('Update · Kitchen')).toBeTruthy();
-    expect(getByText('42% done')).toBeTruthy();
+    expect(getByRole('heading', { name: 'Updating Kitchen' })).toBeTruthy();
+    expect(getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42');
+    expect(getByText('42%')).toBeTruthy();
   });
 
   // Leaving the screen leaves the update running: the notice says how far it is, and

@@ -3,3 +3,16 @@ dist/
 .env
 .env.local
 .DS_Store
+
+# The phone app (Expo, src/native): what Expo and its native builds generate
+.expo/
+web-build/
+expo-env.d.ts
+/ios
+/android
+.metro-health-check*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision

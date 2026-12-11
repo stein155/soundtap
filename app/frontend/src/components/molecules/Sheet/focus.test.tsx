@@ -12,7 +12,6 @@ function Levels() {
     <Sheet
       onBack={level === 'list' ? undefined : () => setLevel('list')}
       backLabel="Back"
-      eyebrow=""
       headline="Page"
       scrollKey={level}
     >

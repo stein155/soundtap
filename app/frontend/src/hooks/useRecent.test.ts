@@ -32,6 +32,43 @@ describe('useRecent', () => {
     vi.useRealTimers();
   });
 
+  it('reads a switched-to room at once, and shows a room switched back to as last read', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getRecent)
+      .mockReset()
+      .mockResolvedValueOnce([recentEntry({ name: 'Jazz' })])
+      .mockResolvedValueOnce([recentEntry({ name: 'Rock' }), recentEntry({ name: 'Pop' })])
+      .mockReturnValue(new Promise(vi.fn()));
+    const { result, rerender } = renderHook(({ s }) => useRecent(s, ''), {
+      initialProps: { s: 'Kitchen' },
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.items).toHaveLength(1);
+    rerender({ s: 'Bedroom' });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.items).toHaveLength(2);
+    rerender({ s: 'Kitchen' }); // its read never answers here
+    expect(result.current).toMatchObject({ loaded: true, items: [{ name: 'Jazz' }] });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(api.getRecent).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+
+  it('waits for the speaker to record what stopped before reading again', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getRecent).mockReset().mockResolvedValue([]);
+    const { rerender } = renderHook(({ p }) => useRecent('Kitchen', p), {
+      initialProps: { p: 'a' },
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    rerender({ p: 'b' });
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(api.getRecent).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(api.getRecent).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('keeps the shown history through a failed read and reads again', async () => {
     vi.useFakeTimers();
     vi.mocked(api.getRecent)

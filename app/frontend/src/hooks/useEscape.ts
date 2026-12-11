@@ -35,11 +35,23 @@ function guard() {
   guarded = true;
 }
 
+const handled = new WeakSet<KeyboardEvent>();
+
 function onKeyDown(e: KeyboardEvent) {
   const top = stack.at(-1);
-  if (e.key !== 'Escape' || !top) return;
+  if (e.key !== 'Escape' || !top || handled.has(e)) return;
+  handled.add(e);
   e.preventDefault();
   top.run();
+}
+
+// A text field (React Native's TextInput) keeps its keys from bubbling up, so Escape typed
+// in one is taken on its way down instead.
+const isField = (target: EventTarget | null): boolean =>
+  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
+function onFieldKeyDown(e: KeyboardEvent) {
+  if (isField(e.target)) onKeyDown(e);
 }
 
 function onPopState() {
@@ -57,12 +69,18 @@ function register(run: () => void) {
     listening = true;
     window.addEventListener('popstate', onPopState);
   }
-  if (stack.length === 0) window.addEventListener('keydown', onKeyDown);
+  if (stack.length === 0) {
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onFieldKeyDown, true);
+  }
   stack.push(entry);
   guard();
   return () => {
     stack.splice(stack.indexOf(entry), 1);
-    if (stack.length === 0) window.removeEventListener('keydown', onKeyDown);
+    if (stack.length === 0) {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onFieldKeyDown, true);
+    }
   };
 }
 

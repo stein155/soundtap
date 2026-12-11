@@ -7,7 +7,7 @@ import { Hint } from '../../../atoms/Hint';
 import { useI18n } from '../../../../lib/i18n';
 import { failureText } from '../../../../lib/failure';
 import { getLipSync, setLipSync } from '../../../../lib/api/settings';
-import { Card, Head, Level, Name, Scale } from './styled';
+import { Card, Head, Level, Name, Scale } from './parts';
 import { useTrailingSend } from './useTrailingSend';
 
 // How long the soundbar's sound waits for the TV picture. Sent shortly after the
@@ -41,7 +41,7 @@ export function SoundbarLipSync({
     <Card>
       <Head>
         <Name>{t('lipSync')}</Name>
-        <Level $changed={ms !== 0}>{ms} ms</Level>
+        <Level changed={ms !== 0}>{ms} ms</Level>
       </Head>
       <Slider
         tall
@@ -54,10 +54,7 @@ export function SoundbarLipSync({
         origin={0}
         valueText={`${ms} ms`}
       />
-      <Scale>
-        <span>0 ms</span>
-        <span>{delay.max} ms</span>
-      </Scale>
+      <Scale low="0 ms" high={`${delay.max} ms`} />
       {error && <Hint error>{error}</Hint>}
     </Card>
   );

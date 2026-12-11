@@ -9,14 +9,14 @@ import { useRoomUpdate } from '../../hooks/updates';
 import { groupName } from '../../lib/rooms';
 import type { Room } from '../../hooks/useRooms';
 import type { useRoomVolume } from '../../hooks/useRoomVolume';
-import type { usePlayback } from '../../hooks/usePlayback';
+import type { Playback } from '../../hooks/usePlayback';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import type { Layers } from './useLayers';
 
 interface PlayerDockProps {
   readonly layers: Layers;
   readonly selected: SelectedRoom;
-  readonly playback: ReturnType<typeof usePlayback>;
+  readonly playback: Playback;
   readonly starting: boolean;
   readonly volume: ReturnType<typeof useRoomVolume>;
   readonly onMute: (room: Room) => void;

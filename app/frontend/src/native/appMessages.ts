@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+// What only the app says: the web page is served by a speaker and never has to find one.
+// English is the fallback for a language without its own line yet.
+export const appEn = {
+  findingSpeakers: 'Looking for speakers',
+  sameWifi: 'Speakers on this Wi-Fi network show up here by themselves.',
+  noSpeakersFound: 'None found yet. Is this phone on the same Wi-Fi network as your speakers?',
+  addByAddress: 'Enter the address yourself',
+  addressTitle: 'What is your speaker’s address?',
+  addressText: 'Your router shows it with the connected devices.',
+  back: 'Back',
+  connect: 'Connect',
+  notASpeaker: 'No SoundTap speaker responds at this address.',
+  welcomeTitle: 'Your SoundTouch speakers, yours again',
+  welcomeText:
+    'SoundTap is new software for Bose SoundTouch speakers. They keep working, also without Bose.',
+  welcomeMusic: 'Radio, Spotify and your own music',
+  welcomeMusicText: 'All from this app.',
+  welcomeHome: 'Simply at home',
+  welcomeHomeText:
+    'The app talks to your speakers directly on your own network. No account needed.',
+  welcomeEach: 'Speaker by speaker',
+  welcomeEachText: 'You choose which speakers get SoundTap.',
+  next: 'Next',
+  permTitle: 'Find speakers on your network',
+  permText:
+    'To find your speakers, your phone asks next for access to devices on your local network. Choose Allow there.',
+  permNote: 'The app only looks for speakers. Nothing leaves your network.',
+  permGo: 'Continue',
+  deniedTitle: 'Without access the app finds no speakers',
+  deniedText: 'Allow SoundTap access to the local network in your phone’s settings, and come back.',
+  openSettings: 'Open settings',
+  yourSpeakers: 'Your speakers',
+  searching: 'Searching your Wi-Fi network…',
+  withBose: 'Still with Bose’s software',
+  install: 'Install',
+  boseOnlyNote: 'No speaker with SoundTap yet. Install SoundTap on a speaker to begin.',
+  notListed: 'Is your speaker not listed?',
+  opensAtOnce:
+    'If the app finds a speaker with SoundTap, it opens it at once. Speakers with Bose’s software you can then install from the speaker list.',
+};
+
+export type AppKey = keyof typeof appEn;
+
+const nl: Record<AppKey, string> = {
+  findingSpeakers: 'Speakers zoeken',
+  sameWifi: 'Speakers op dit wifi-netwerk verschijnen hier vanzelf.',
+  noSpeakersFound:
+    'Nog niets gevonden. Zit deze telefoon op hetzelfde wifi-netwerk als je speakers?',
+  addByAddress: 'Adres zelf invullen',
+  addressTitle: 'Welk adres heeft je speaker?',
+  addressText: 'Je router laat het zien bij de aangesloten apparaten.',
+  back: 'Terug',
+  connect: 'Verbinden',
+  notASpeaker: 'Op dit adres antwoordt geen SoundTap-speaker.',
+  welcomeTitle: 'Je SoundTouch-speakers, weer van jou',
+  welcomeText:
+    'SoundTap is nieuwe software voor Bose SoundTouch-speakers. Ze blijven werken, ook zonder Bose.',
+  welcomeMusic: 'Radio, Spotify en je eigen muziek',
+  welcomeMusicText: 'Alles vanuit deze app.',
+  welcomeHome: 'Gewoon thuis',
+  welcomeHomeText:
+    'De app praat rechtstreeks met je speakers in je eigen netwerk. Geen account nodig.',
+  welcomeEach: 'Per speaker',
+  welcomeEachText: 'Je kiest zelf op welke speakers SoundTap komt.',
+  next: 'Verder',
+  permTitle: 'Speakers in je netwerk vinden',
+  permText:
+    'Om je speakers te vinden, vraagt je telefoon zo om toestemming voor apparaten in je lokale netwerk. Kies daar Toestaan.',
+  permNote: 'De app kijkt alleen naar speakers. Er gaat niets naar buiten.',
+  permGo: 'Doorgaan',
+  deniedTitle: 'Zonder toestemming vindt de app geen speakers',
+  deniedText:
+    'Zet in de instellingen van je telefoon Lokaal netwerk aan voor SoundTap en kom terug.',
+  openSettings: 'Naar instellingen',
+  yourSpeakers: 'Je speakers',
+  searching: 'Zoeken op je wifi-netwerk…',
+  withBose: 'Nog met Bose-software',
+  install: 'Installeren',
+  boseOnlyNote: 'Nog geen speaker met SoundTap. Installeer SoundTap op een speaker om te beginnen.',
+  notListed: 'Staat je speaker er niet bij?',
+  opensAtOnce:
+    'Vindt de app een speaker met SoundTap, dan opent hij die meteen. Speakers met Bose-software kun je daarna vanuit de speakerlijst installeren.',
+};
+
+const messages: Record<string, Partial<Record<AppKey, string>>> = { en: appEn, nl };
+
+export function appT(lang: string): (key: AppKey) => string {
+  return (key) => messages[lang]?.[key] ?? appEn[key];
+}

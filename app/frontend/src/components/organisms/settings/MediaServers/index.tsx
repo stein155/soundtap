@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { Icon } from '../../../atoms/Icon';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../../atoms/Button';
+import { Spinner } from '../../../atoms/Spinner';
+import { Frame } from '../../../molecules/SaveBar';
 import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { SheetModal } from '../../../molecules/SheetModal';
-import { StatusCard } from '../../../molecules/StatusCard';
 import { useI18n } from '../../../../lib/i18n';
 import {
   browseUPnP,
@@ -16,8 +17,39 @@ import {
   searchUPnPServers,
 } from '../../../../lib/api';
 import type { UPnPServer } from '../../../../lib/types';
+import { paragraph } from '../../../../ui/roles';
+import { asDiv, color, gutter, inheritFont, leading, weight } from '../../../../ui/tokens';
+import { Tile } from '../BluetoothSettings/parts';
 import { FolderPage } from './Folder';
-import { Intro, SearchAgain } from './styled';
+
+const s = StyleSheet.create({
+  searching: {
+    ...asDiv,
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: gutter,
+  },
+  searchingText: { ...inheritFont, fontSize: 14, color: color.ink },
+  empty: {
+    ...asDiv,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+    paddingVertical: 20,
+    paddingHorizontal: gutter,
+  },
+  emptyText: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
+  emptyTitle: { ...inheritFont, fontSize: 15, ...weight(700), color: color.ink },
+  emptyBody: {
+    ...inheritFont,
+    marginTop: 4,
+    fontSize: 13,
+    lineHeight: leading(13, 1.5),
+    color: color.ink3,
+  },
+});
 
 // The servers on the network: read once, and searched for again on request.
 function useServers(speaker: string) {
@@ -61,6 +93,71 @@ function useRootFolders(speaker: string, servers: UPnPServer[] | null | undefine
   return folders;
 }
 
+// Nothing to open: the speaker found no server, or did not answer. Only a search that
+// found nothing says what to check.
+function NoServers({ title, hint }: { readonly title: string; readonly hint: boolean }) {
+  const { t } = useI18n();
+  return (
+    <SetMenu>
+      <View style={s.empty}>
+        <Tile icon="server" size={48} />
+        <View style={s.emptyText}>
+          <Text role="heading" aria-level={2} style={s.emptyTitle}>
+            {title}
+          </Text>
+          {hint && (
+            <Text {...paragraph} style={s.emptyBody}>
+              {t('msNoneHint')}
+            </Text>
+          )}
+        </View>
+      </View>
+    </SetMenu>
+  );
+}
+
+// What the search found: still looking, nothing (or no answer), or the servers to open.
+// The line under a server is the only thing the speaker can say about it: the folders at
+// its top (useRootFolders).
+function ServerList({
+  servers,
+  folders,
+  unreachable,
+  onOpen,
+}: {
+  readonly servers: UPnPServer[] | null | undefined;
+  readonly folders: Record<string, string | undefined>;
+  readonly unreachable: string;
+  readonly onOpen: (server: UPnPServer) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  if (servers === undefined)
+    return (
+      <SetMenu>
+        <View role="status" style={s.searching}>
+          <Spinner />
+          <Text style={s.searchingText}>{t('msSearching')}</Text>
+        </View>
+      </SetMenu>
+    );
+  if (servers === null) return <NoServers title={unreachable} hint={false} />;
+  if (servers.length === 0) return <NoServers title={t('msNone')} hint />;
+  return (
+    <SetMenu title={t('msFound')}>
+      {servers.map((server) => (
+        <SetItem
+          key={server.usn}
+          icon="server"
+          tile
+          label={server.friendlyName}
+          desc={folders[server.usn]}
+          onPress={() => onOpen(server)}
+        />
+      ))}
+    </SetMenu>
+  );
+}
+
 // Media servers (UPnP/DLNA, a NAS) on the network, as a list: a tap opens a server on a page
 // of its own, where folders open deeper and tracks play on this speaker. speakerName names
 // the speaker when it does not answer. onExit leaves the media servers altogether.
@@ -77,38 +174,23 @@ export function MediaServers({
   const { servers, search } = useServers(speaker);
   const folders = useRootFolders(speaker, servers);
   const [opened, setOpened] = useState<UPnPServer | null>(null);
-  // While there is no list: still searching, the speaker did not answer, or it found none.
-  let status = t('msNone');
-  if (servers === undefined) status = t('msSearching');
-  else if (servers === null) status = t('msUnreachable', { name: speakerName });
   return (
     <>
-      <Intro>{t('msDesc')}</Intro>
-      {servers && servers.length > 0 ? (
-        <SetMenu title={t('msFound')}>
-          {servers.map((server) => (
-            <SetItem
-              key={server.usn}
-              icon="server"
-              label={server.friendlyName}
-              desc={folders[server.usn]}
-              onClick={() => setOpened(server)}
-            />
-          ))}
-        </SetMenu>
-      ) : (
-        <StatusCard busy={servers === undefined} icon={<Icon.search width="22" height="22" />}>
-          {status}
-        </StatusCard>
-      )}
+      <ServerList
+        servers={servers}
+        folders={folders}
+        unreachable={t('msUnreachable', { name: speakerName })}
+        onOpen={setOpened}
+      />
       {/* A NAS that comes online later must be findable without leaving the page, and a
-          speaker that did not answer is asked again by the same button. */}
-      <SearchAgain>
-        <Button variant="ghost" wide disabled={servers === undefined} onClick={search}>
-          <Icon.search width="16" height="16" aria-hidden="true" />
-          {t('msSearch')}
-        </Button>
-      </SearchAgain>
+          speaker that did not answer is asked again the same way. Not while it searches. */}
+      {servers !== undefined && (
+        <Frame>
+          <Button wide variant="ghost" onPress={search}>
+            {t('msSearch')}
+          </Button>
+        </Frame>
+      )}
       <SheetModal
         open={!!opened}
         onClose={() => setOpened(null)}

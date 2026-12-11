@@ -12,16 +12,45 @@
     "api-types": "openapi-typescript ../internal/web/openapi.json -o src/lib/api/schema.d.ts",
     "typecheck": "npm run api-types -- --check && tsc --noEmit",
     "test": "vitest run",
-    "lint": "eslint . && stylelint \"src/**/*.css\"",
+    "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "app": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "typecheck:app": "tsc --noEmit -p tsconfig.app.json",
+    "prebuild": "expo prebuild --clean"
   },
   "dependencies": {
+    "@expo-google-fonts/montserrat": "^0.4.2",
+    "@expo/vector-icons": "^15.0.2",
     "@fontsource-variable/montserrat": "^5.3.0",
+    "@formatjs/intl-locale": "^5.5.3",
+    "@formatjs/intl-pluralrules": "^7.2.1",
+    "@formatjs/intl-relativetimeformat": "^13.0.6",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/slider": "5.2.1",
+    "@react-navigation/native": "^7.5.2",
+    "@react-navigation/native-stack": "^7.21.1",
+    "expo": "~58.1.0",
+    "expo-build-properties": "~58.0.12",
+    "expo-font": "~58.0.12",
+    "expo-image": "~58.0.19",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-localization": "~58.0.5",
+    "expo-network": "~58.0.6",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "fflate": "^0.8.4",
     "react": "^19.3.1",
-    "react-aria-components": "^1.22.1",
     "react-dom": "^19.3.1",
-    "styled-components": "^6.7.0"
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-sse": "^1.2.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
+    "react-native-zeroconf": "^0.17.7"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",
@@ -41,8 +70,6 @@
     "jsdom": "^31.0.0",
     "openapi-typescript": "7.13.0",
     "prettier": "^3.10.1",
-    "stylelint": "18.1.0",
-    "stylelint-config-standard": "41.1.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.0",
@@ -58,5 +85,6 @@
     "openapi-typescript": {
       "typescript": "$typescript"
     }
-  }
+  },
+  "main": "src/native/index.ts"
 }

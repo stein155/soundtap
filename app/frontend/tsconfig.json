@@ -26,7 +26,11 @@
     "allowUnusedLabels": false,
     "noUncheckedSideEffectImports": true,
 
-    "types": ["vitest/globals", "@testing-library/jest-dom/vitest"]
+    "types": ["vitest/globals", "@testing-library/jest-dom/vitest"],
+    "paths": {
+      "react-native": ["./src/ui/react-native.d.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/native", "src/**/*.native.ts", "src/**/*.native.tsx"]
 }

@@ -8,11 +8,11 @@ import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
 import { Icon } from '../../../atoms/Icon';
-import { Spinner } from '../../../atoms/Spinner';
 import { TextButton } from '../../../atoms/TextButton';
 import { ChoiceList } from '../../../molecules/ChoiceList';
 import { SignalGlyph } from './SignalGlyph';
-import { Form, NoNetworks, NoNetworksTitle, Refresh, Searching } from './styled';
+import { Form, NoNetworks, Refresh } from './parts';
+import { Searching } from './Searching';
 import { JoinForm, JoinStatus } from './JoinForm';
 import { useWifiSurvey } from './useWifiSurvey';
 import { badPassword, useWifiJoin, type Security, type WifiJoin } from './useWifiJoin';
@@ -30,21 +30,20 @@ function NothingFound({
 }) {
   const { t } = useI18n();
   return (
-    <Form as="div">
+    <Form join={false}>
       {failed ? (
         <Hint>{t('wifiScanFailed')}</Hint>
       ) : (
-        <NoNetworks>
-          <NoNetworksTitle>{t('wifiNoNetworks')}</NoNetworksTitle>
+        <NoNetworks title={t('wifiNoNetworks')}>
           {onRefresh && <Note>{t('wifiNoNetworksBody')}</Note>}
         </NoNetworks>
       )}
       {onRefresh && (
-        <Button variant="stockholm" wide onClick={onRefresh}>
+        <Button variant="stockholm" wide onPress={onRefresh}>
           {t('wifiRescan')}
         </Button>
       )}
-      <Button variant="ghost" wide onClick={onManual}>
+      <Button variant="ghost" wide onPress={onManual}>
         {t('wifiManualSetup')}
       </Button>
     </Form>
@@ -129,13 +128,7 @@ function SurveyForm({
   const password = typed.ssid === chosen?.ssid ? typed.password : '';
   const busy = join.phase.kind === 'busy';
   const refresh = fixedSurvey || busy ? undefined : survey.refresh;
-  if (survey.scanning)
-    return (
-      <Searching role="status">
-        <Spinner />
-        {t('wifiSearching')}
-      </Searching>
-    );
+  if (survey.scanning) return <Searching>{t('wifiSearching')}</Searching>;
   if (!chosen)
     return <NothingFound failed={survey.failed} onRefresh={refresh} onManual={onSwitch} />;
   const pick = (ssid: string) => {
@@ -160,7 +153,7 @@ function SurveyForm({
       {survey.failed && <Hint>{t('wifiScanFailed')}</Hint>}
       {refresh && (
         <Refresh>
-          <TextButton onClick={refresh}>{t('wifiRescan')}</TextButton>
+          <TextButton onPress={refresh}>{t('wifiRescan')}</TextButton>
         </Refresh>
       )}
       {chosen.secure && (
@@ -193,7 +186,7 @@ function ManualForm({ join, onSwitch, docked, status }: FormProps) {
       docked={docked}
       status={status}
       after={
-        <Button variant="ghost" wide disabled={join.phase.kind === 'busy'} onClick={onSwitch}>
+        <Button variant="ghost" wide disabled={join.phase.kind === 'busy'} onPress={onSwitch}>
           {t('back')}
         </Button>
       }
@@ -247,7 +240,7 @@ export function WifiPicker({
   const join = useWifiJoin(speaker, beforeConnect);
   const [manual, setManual] = useState(false);
   const toggle = () => {
-    setManual(!manual);
+    setManual((m) => !m);
     join.reset();
   };
   const status = <JoinStatus join={join} fixedSurvey={fixedSurvey} host={host} />;

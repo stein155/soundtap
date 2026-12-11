@@ -35,11 +35,9 @@ describe('DrawerMenu', () => {
     vi.useRealTimers();
   });
 
-  // The pick waits for the drawer's exit (--dur-exit), and not at all with less motion.
+  // The pick waits for the drawer's exit, and not at all with less motion.
   it('waits as long as the drawer takes to leave', () => {
     vi.useFakeTimers();
-    const root = document.documentElement;
-    root.style.setProperty('--dur-exit', '220ms');
     const on = {
       onRecent: vi.fn(),
       onSpotify: vi.fn(),
@@ -58,14 +56,17 @@ describe('DrawerMenu', () => {
     });
     expect(on.onSettings).toHaveBeenCalledTimes(1);
 
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('reduce'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     fireEvent.click(view.getByText('Spotify'));
     act(() => {
       vi.advanceTimersByTime(0);
     });
     expect(on.onSpotify).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
-    root.style.removeProperty('--dur-exit');
     vi.useRealTimers();
   });
 

@@ -5,8 +5,8 @@
 // track's progress is a line on it with the times under it, shuffle and repeat sit on the
 // outside of the transport, and nothing scrolls. The demo speaker plays radio; for a
 // Spotify track the page's answers about what plays are put in here.
-/* global document, getComputedStyle, window */
-import { expect, openHome, test } from './demo.mjs';
+/* global getComputedStyle, window */
+import { expect, openHome, settled, test } from './demo.mjs';
 
 const SPOTIFY = {
   source: 'SPOTIFY',
@@ -48,17 +48,13 @@ async function openPlayer(page) {
   const sheet = page.getByRole('dialog');
   await expect(sheet).toBeVisible();
   // The sheet slides in: measure once it stands still.
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity)
-  );
+  await settled(sheet);
   return sheet;
 }
 
 // Nothing in now playing scrolls, and every control is on the screen.
 async function fitsOneScreen(page, sheet) {
-  const body = sheet.locator('.np-body');
+  const body = sheet.getByTestId('np-body');
   expect(
     await body.evaluate((el) => ({
       over: el.scrollHeight - el.clientHeight,
@@ -70,7 +66,7 @@ async function fitsOneScreen(page, sheet) {
     [
       sheet.getByRole('slider', { name: 'Volume' }),
       sheet.getByRole('button', { name: 'Group' }),
-      sheet.locator('.spkbar'),
+      sheet.getByTestId('spkbar'),
     ].map((control) => control.boundingBox())
   );
   for (const box of boxes) expect(box.y + box.height).toBeLessThanOrEqual(height);
@@ -88,8 +84,8 @@ for (const [w, h, big] of [
     // Progress: a line on the artwork, with the time played and left under it.
     const bar = sheet.getByRole('progressbar', { name: 'Position in track' });
     await expect(bar).toHaveAttribute('aria-valuemax', '214000');
-    await expect(sheet.locator('.np-times')).toContainText('−');
-    const frame = await sheet.locator('.np-frame').boundingBox();
+    await expect(sheet.getByTestId('np-times')).toContainText('−');
+    const frame = await sheet.getByTestId('np-frame').boundingBox();
     const line = await bar.boundingBox();
     expect(line.height).toBeLessThanOrEqual(4);
     expect(line.y + line.height).toBeCloseTo(frame.y + frame.height, 0);
@@ -101,7 +97,7 @@ for (const [w, h, big] of [
     else expect(frame.width).toBeGreaterThan(120);
 
     // Shuffle and repeat on the outside of the transport; repeat is on, shuffle off.
-    const row = sheet.locator('.np-ctl').getByRole('button');
+    const row = sheet.getByTestId('np-ctl').getByRole('button');
     await expect(row).toHaveCount(5);
     const names = await row.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
     expect(names[0]).toBe('Shuffle');

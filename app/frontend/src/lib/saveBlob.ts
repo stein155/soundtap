@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // saveBlob hands a downloaded file to the browser as if a link had been clicked.
-export function saveBlob(blob: Blob, name: string): void {
+export async function saveBlob(blob: Blob, name: string): Promise<void> {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -11,4 +11,5 @@ export function saveBlob(blob: Blob, name: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+  await Promise.resolve();
 }

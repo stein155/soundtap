@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The SoundTap mark (docs/assets/logo.svg) on a square: iOS rounds the corners itself. -->
+  <rect width="256" height="256" fill="#ffffff"/>
+  <g fill="none" stroke="#111111" stroke-width="16" stroke-linecap="round"><circle cx="96" cy="176" r="28"/><path d="M124 176V60"/></g><g fill="#111111"><circle cx="152" cy="76" r="8"/><circle cx="168" cy="100" r="8"/><circle cx="176" cy="128" r="8"/><g fill-opacity=".6"><circle cx="172" cy="48" r="8"/><circle cx="196" cy="76" r="8"/><circle cx="210" cy="108" r="8"/><circle cx="214" cy="142" r="8"/></g></g>
+</svg>

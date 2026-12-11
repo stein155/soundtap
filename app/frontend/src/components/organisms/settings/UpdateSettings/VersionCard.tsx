@@ -5,7 +5,45 @@ import { useId, useState, type ReactNode, type ReactElement } from 'react';
 import { TextButton } from '../../../atoms/TextButton';
 import { useI18n } from '../../../../lib/i18n';
 import { ReleaseNotes } from './ReleaseNotes';
-import { Actions, Card, Kicker, Meta, Title } from './styled';
+import { StyleSheet, Text, View } from 'react-native';
+import { placed } from '../../../../ui/placed';
+import { PageBoxesContext, usePageBox } from '../../../../ui/pageSlot';
+import { paragraph } from '../../../../ui/roles';
+import { asDiv, color, inheritFont, radius, weight, wrapAnywhere } from '../../../../ui/tokens';
+
+// A version on a white card; one on offer is outlined in ink.
+const s = StyleSheet.create({
+  card: {
+    ...asDiv,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    padding: 16,
+    borderRadius: radius,
+    backgroundColor: color.surface,
+    boxShadow: `inset 0 0 0 1px ${color.border}`,
+  },
+  offer: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  kicker: {
+    ...inheritFont,
+    fontSize: 12,
+    ...weight(700),
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: color.ink3,
+  },
+  title: {
+    ...inheritFont,
+    ...wrapAnywhere,
+    marginTop: 6,
+    fontSize: 18,
+    ...weight(600),
+    color: color.ink,
+  },
+  meta: { ...inheritFont, marginTop: 4, fontSize: 13, color: color.ink3 },
+  more: { marginTop: 8 },
+  // The card's buttons and what they report, full width under the rest.
+  actions: { ...asDiv, alignSelf: 'stretch', flexDirection: 'column', gap: 8, marginTop: 14 },
+});
 
 // Whether a slot holds something to draw: what is not there, false or an empty line is not.
 const shows = (node: ReactNode): boolean =>
@@ -32,22 +70,39 @@ export function VersionCard({
   const { t } = useI18n();
   const [showNotes, setShowNotes] = useState(false);
   const notesId = useId();
+  const { own, margin, onY } = usePageBox('card');
   return (
-    <Card $offer={offer} aria-label={title}>
-      <Kicker>{kicker}</Kicker>
-      <Title>{title}</Title>
-      {shows(meta) && <Meta>{meta}</Meta>}
-      {notes && (
-        <TextButton
-          aria-expanded={showNotes}
-          aria-controls={notesId}
-          onClick={() => setShowNotes(!showNotes)}
-        >
-          {t('whatsNew')}
-        </TextButton>
-      )}
-      {notes && showNotes && <ReleaseNotes id={notesId} md={notes} />}
-      {shows(children) && <Actions>{children}</Actions>}
-    </Card>
+    <View
+      role="region"
+      {...placed(onY)}
+      aria-label={title}
+      style={[s.card, offer === true && s.offer, own && { marginTop: margin }]}
+    >
+      <PageBoxesContext.Provider value={null}>
+        <Text {...paragraph} style={s.kicker}>
+          {kicker}
+        </Text>
+        <Text {...paragraph} style={s.title}>
+          {title}
+        </Text>
+        {shows(meta) && (
+          <Text {...paragraph} style={s.meta}>
+            {meta}
+          </Text>
+        )}
+        {notes && (
+          <TextButton
+            expanded={showNotes}
+            controls={notesId}
+            onPress={() => setShowNotes((shown) => !shown)}
+            style={s.more}
+          >
+            {t('whatsNew')}
+          </TextButton>
+        )}
+        {notes && showNotes && <ReleaseNotes id={notesId} md={notes} />}
+        {shows(children) && <View style={s.actions}>{children}</View>}
+      </PageBoxesContext.Provider>
+    </View>
   );
 }

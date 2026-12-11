@@ -3,8 +3,9 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithI18n } from '../../../test/render';
-import { room, selectedRoom } from '../../../hooks/testFixtures';
+import { nowPlaying, room, selectedRoom } from '../../../hooks/testFixtures';
 import { setRun } from '../../../hooks/updates';
 import type { Playback } from '../../../hooks/usePlayback';
 import { SpeakersSheet } from '.';
@@ -12,8 +13,8 @@ import { SpeakersSheet } from '.';
 const kitchen = room({ id: 'kitchen', name: 'Kitchen' });
 const office = room({ id: 'office', name: 'Office' });
 
-const sheet = (lead = kitchen) => {
-  const selected = selectedRoom({ rooms: [kitchen, office], lead });
+const sheet = (lead = kitchen, rooms = [kitchen, office]) => {
+  const selected = selectedRoom({ rooms, lead });
   const playback: Playback = {
     playSlot: vi.fn(),
     pick: vi.fn(),
@@ -26,17 +27,21 @@ const sheet = (lead = kitchen) => {
     setSource: vi.fn(),
     power: vi.fn(),
     roomTransport: vi.fn(),
+    roomPower: vi.fn(),
   };
+  const onSettings = vi.fn();
+  const onGroup = vi.fn();
   const view = renderWithI18n(
     <SpeakersSheet
       open
       onClose={vi.fn()}
       selected={selected}
       playback={playback}
-      onSettings={vi.fn()}
+      onSettings={onSettings}
+      onGroup={onGroup}
     />
   );
-  return { ...view, selected, playback };
+  return { ...view, selected, playback, onSettings, onGroup };
 };
 
 describe('SpeakersSheet', () => {
@@ -54,12 +59,51 @@ describe('SpeakersSheet', () => {
     expect(selected.select).toHaveBeenCalledWith('office');
   });
 
-  it('holds the power of the selected speaker while it updates', () => {
+  it('holds the power of a speaker while it updates', async () => {
     act(() => setRun('kitchen', { phase: 'busy', stage: 'restart', progress: null, text: '' }));
     const { getByRole, unmount } = sheet();
-    expect(getByRole('button', { name: 'Turn Kitchen on' })).toBeDisabled();
+    await userEvent.click(getByRole('button', { name: 'More for Kitchen' }));
+    expect(getByRole('button', { name: 'Turn on' })).toBeDisabled();
     unmount();
     const other = sheet(office);
-    expect(other.getByRole('button', { name: 'Turn Office on' })).toBeEnabled();
+    await userEvent.click(other.getByRole('button', { name: 'More for Office' }));
+    expect(other.getByRole('button', { name: 'Turn on' })).toBeEnabled();
+  });
+
+  // The speaker's settings and power sit behind the ··· on its own row, not under the list.
+  it('opens a speaker’s settings from its ···', async () => {
+    const { getByRole, queryByRole, onSettings } = sheet();
+    expect(queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+    await userEvent.click(getByRole('button', { name: 'More for Office' }));
+    expect(getByRole('dialog', { name: 'Office' })).toBeInTheDocument();
+    await userEvent.click(getByRole('button', { name: 'Settings' }));
+    expect(onSettings).toHaveBeenCalledWith(office);
+  });
+
+  it('turns another speaker off without selecting it', async () => {
+    const playing = room({ id: 'office', name: 'Office', now: nowPlaying() });
+    const { getByRole, selected, playback } = sheet(kitchen, [kitchen, playing]);
+    await userEvent.click(getByRole('button', { name: 'More for Office' }));
+    const off = getByRole('button', { name: /^Turn off/u });
+    expect(off).toHaveTextContent('Goes to standby; a preset turns it back on');
+    await userEvent.click(off);
+    expect(playback.roomPower).toHaveBeenCalledWith(playing, false);
+    expect(selected.select).not.toHaveBeenCalled();
+  });
+
+  // The group sheet is the selected speaker's: grouping another makes it the selected one.
+  it('groups from a speaker by selecting it first', async () => {
+    const { getByRole, selected, onGroup } = sheet();
+    await userEvent.click(getByRole('button', { name: 'More for Office' }));
+    await userEvent.click(getByRole('button', { name: 'Group' }));
+    expect(selected.select).toHaveBeenCalledWith('office');
+    expect(onGroup).toHaveBeenCalled();
+  });
+
+  it('marks the selected speaker without a tick, and has no ··· for one that is offline', () => {
+    const away = room({ id: 'office', name: 'Office', online: false });
+    const { getByRole, queryByRole } = sheet(kitchen, [kitchen, away]);
+    expect(getByRole('radio', { name: /Kitchen/u })).toBeChecked();
+    expect(queryByRole('button', { name: 'More for Office' })).not.toBeInTheDocument();
   });
 });

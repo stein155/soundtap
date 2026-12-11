@@ -86,7 +86,7 @@ export function CoreUpdate({
           </Hint>
         )}
         {update.phase !== 'done' && (
-          <Button variant="stockholm" wide disabled={following} onClick={confirm.ask}>
+          <Button variant="stockholm" wide disabled={following} onPress={confirm.ask}>
             {t('updateInstall')}
           </Button>
         )}

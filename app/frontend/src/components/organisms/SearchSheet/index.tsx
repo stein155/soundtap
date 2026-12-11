@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import type * as React from 'react';
-import { Icon } from '../../atoms/Icon';
+import type { IconName } from '../../atoms/Icon';
 import { EntryRow, SearchEntry } from '../../molecules/SearchEntry';
 import { Sheet } from '../../molecules/Sheet';
 import { SheetModal } from '../../molecules/SheetModal';
@@ -17,7 +16,7 @@ import { useTuneInBrowser } from '../../../hooks/useTuneInBrowser';
 import { useSpotifyLibrary } from '../../../hooks/useSpotifyLibrary';
 import { useI18n } from '../../../lib/i18n';
 import type { Station } from '../../../lib/types';
-import { ClearButton, LinkRow, LinkText, SearchBox, SearchInput } from './styled';
+import { LinkRow, SearchBox, type Focusable } from './parts';
 
 export type Service = 'tunein' | 'spotify';
 // Which service the page opens on. `search` opens straight on the search field instead of the
@@ -42,17 +41,10 @@ interface Props {
 
 const serviceOf = (mode: SearchMode): Service => mode.service ?? 'tunein';
 
-const BRANDS = {
-  tunein: { label: 'TuneIn', icon: <Icon.tuneinMark /> },
-  spotify: { label: 'Spotify', icon: <Icon.spotifyMark /> },
+const BRANDS: Record<Service, { label: string; icon: IconName }> = {
+  tunein: { label: 'TuneIn', icon: 'tuneinMark' },
+  spotify: { label: 'Spotify', icon: 'spotifyMark' },
 };
-
-// The search's title: TuneIn's logo as a small badge before the word.
-const searchIcon = (
-  <span className="tunein-badge" aria-hidden="true">
-    <Icon.tuneinMark />
-  </span>
-);
 
 // Where the page keeps its scroll position: one per level of whichever tree is open.
 function scrollKeyOf(
@@ -73,42 +65,20 @@ function SearchField({
   query,
   setQuery,
 }: {
-  readonly input: React.RefObject<HTMLInputElement | null>;
+  readonly input: RefObject<Focusable | null>;
   readonly query: string;
   readonly setQuery: (query: string) => void;
 }) {
   const { t } = useI18n();
   return (
-    <form
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        input.current?.blur();
-      }}
-    >
-      <SearchBox>
-        <Icon.search aria-hidden="true" />
-        <SearchInput
-          ref={input}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('searchPlaceholder')}
-          aria-label={t('searchPlaceholder')}
-          type="search"
-          enterKeyHint="search"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-        {query && (
-          <ClearButton type="button" onClick={() => setQuery('')} aria-label={t('clear')}>
-            <span>
-              <Icon.close width="10" height="10" strokeWidth="3.5" />
-            </span>
-          </ClearButton>
-        )}
-      </SearchBox>
-    </form>
+    <SearchBox
+      inputRef={input}
+      value={query}
+      onChangeText={setQuery}
+      onClear={() => setQuery('')}
+      placeholder={t('searchPlaceholder')}
+      clearLabel={t('clear')}
+    />
   );
 }
 
@@ -117,7 +87,7 @@ function SearchField({
 function useOpening(mode: SearchMode) {
   const [service, setService] = useState<Service>(serviceOf(mode));
   const [searching, setSearching] = useState(mode.search === true);
-  const input = useRef<HTMLInputElement | null>(null);
+  const input = useRef<Focusable | null>(null);
   // The field goes away while it holds focus: the bar it opened from takes focus.
   const [leftSearch, setLeftSearch] = useState(false);
   const [openedFor, setOpenedFor] = useState(mode);
@@ -183,16 +153,7 @@ function CustomStationPage({
 // The way out of a search that found nothing to play: the station's own stream.
 function PlayFromLinkRow({ onPress }: { readonly onPress: () => void }) {
   const { t } = useI18n();
-  return (
-    <LinkRow type="button" onClick={onPress}>
-      <Icon.link aria-hidden="true" />
-      <LinkText>
-        {t('playFromLink')}
-        <small>{t('playFromLinkSub')}</small>
-      </LinkText>
-      <Icon.chevron aria-hidden="true" />
-    </LinkRow>
-  );
+  return <LinkRow onPress={onPress} title={t('playFromLink')} sub={t('playFromLinkSub')} />;
 }
 
 // TuneIn's page: the search row over the categories, or the results of a search with the
@@ -291,7 +252,9 @@ export function SearchSheet({
         <TopBar
           onMenu={onMenu}
           onPresets={onPresets}
-          icon={inSearch ? searchIcon : BRANDS[service].icon}
+          // The search's title: TuneIn's logo as a small badge before the word.
+          icon={inSearch ? 'tuneinMark' : BRANDS[service].icon}
+          badge={inSearch}
           title={inSearch ? t('searchTitle') : BRANDS[service].label}
           // Back and Escape leave the search, and what was typed, before the page.
           onBack={up}

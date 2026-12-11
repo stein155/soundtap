@@ -21,6 +21,14 @@ const outDir = process.env.SOUNDTAP_WEB_OUT_DIR || '../internal/web/dist';
 export default defineConfig({
   plugins: [react()],
   base: './',
+  // Shared React Native components draw on the web through react-native-web.
+  resolve: { alias: { 'react-native': 'react-native-web' } },
+  define: {
+    __DEV__: JSON.stringify(process.env.NODE_ENV !== 'production'),
+    // react-native-web's Animated reads Node's `global` (requestAnimationFrame, performance);
+    // a browser has only globalThis.
+    global: 'globalThis',
+  },
   // Use the automatic JSX runtime everywhere (incl. Vitest's transform) so test
   // files need not import React explicitly.
   esbuild: { jsx: 'automatic' },
@@ -30,17 +38,17 @@ export default defineConfig({
     outDir,
     emptyOutDir: true,
     assetsDir: 'assets',
-    // React and React Aria change only with a dependency bump: kept apart from the app's own
-    // code, an app update leaves them in the browser's cache. scripts/bundle-budget.mjs holds
-    // every chunk, and what the first page loads, to a size (npm run build).
+    // React and react-native-web change only with a dependency bump: kept apart from the app's
+    // own code, an app update leaves them in the browser's cache. scripts/bundle-budget.mjs
+    // holds every chunk, and what the first page loads, to a size (npm run build).
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             {
-              name: 'aria',
-              test: /node_modules[\\/](@react-aria|@react-stately|@react-types|@internationalized|react-aria|react-aria-components|react-stately|@swc[\\/]helpers|clsx)[\\/]/,
+              name: 'rnw',
+              test: /node_modules[\\/](react-native-web|@react-native[\\/]normalize-colors|inline-style-prefixer|css-in-js-utils|hyphenate-style-name|styleq|postcss-value-parser|fbjs|memoize-one|nullthrows)[\\/]/,
             },
           ],
         },

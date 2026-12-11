@@ -15,7 +15,7 @@
   "multiroom_title": "なんでもつながるマルチルーム。",
   "multiroom_text": "すべてのスピーカーが同期して鳴り、音量はそれぞれ個別に。Raspberry PiやSnapcastプレーヤーも参加できます。",
   "ha_title": "Home Assistantに標準対応。",
-  "ha_text": "MQTTにすぐ対応。電源、音量、プリセット、再生中の曲まで。",
+  "ha_text": "SoundTap 統合で、電源、音量、プリセット、再生中の曲まで。ほかのハブには MQTT。",
   "music_title": "あなたの音楽を。",
   "music_text": "NASやメディアサーバーの曲を探したり、BubbleUPnPやVLCから送ったり。",
   "cloud_title": "クラウドなし。アカウントなし。追加機器なし。",

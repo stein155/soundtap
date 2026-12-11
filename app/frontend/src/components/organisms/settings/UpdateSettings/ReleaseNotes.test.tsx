@@ -32,7 +32,7 @@ describe('ReleaseNotes', () => {
       'Bluetooth titles with control characters, see the guide',
     ]);
     expect(container.textContent).not.toMatch(/\*\*|##|`|\]\(|Download|alpha/u);
-    expect(container.querySelector('code')?.textContent).toBe('control');
+    expect(screen.getByText('control')).toBeInTheDocument();
   });
 
   it('keeps notes without a What changed part whole', () => {

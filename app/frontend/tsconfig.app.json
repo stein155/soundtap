@@ -1,0 +1,12 @@
+{
+  // The phone app (src/native, ADR 0141): the shared components with React Native's own
+  // types and the app's side of each (`.native.tsx`), as Metro resolves them.
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "moduleSuffixes": [".native", ""],
+    "types": []
+  },
+  "files": ["src/native/index.ts", "src/native/converted.ts", "src/css-vars.d.ts"]
+}

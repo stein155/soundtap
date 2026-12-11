@@ -3,23 +3,29 @@
 
 import { line, type IconSpec } from './svg';
 
+const spotify = (disc: string, waves: string): IconSpec => ({
+  svg: { viewBox: '0 0 24 24' },
+  body: (
+    <>
+      <circle cx="12" cy="12" r="10" fill={disc} />
+      <path
+        d="M6.8 9.3c3.7-1 7.3-.7 10.4 1M7.3 12.6c3-.8 5.9-.5 8.6.9M7.8 15.7c2.4-.6 4.6-.4 6.7.7"
+        fill="none"
+        stroke={waves}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+});
+
 export const sourcesIcons = {
-  // The two services as one-colour marks, for the tiles on the home page.
-  spotifyMark: {
-    svg: { viewBox: '0 0 24 24' },
-    body: (
-      <>
-        <circle cx="12" cy="12" r="10" fill="var(--spotify-disc, #1db954)" />
-        <path
-          d="M6.8 9.3c3.7-1 7.3-.7 10.4 1M7.3 12.6c3-.8 5.9-.5 8.6.9M7.8 15.7c2.4-.6 4.6-.4 6.7.7"
-          fill="none"
-          stroke="var(--spotify-waves, #000)"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-      </>
-    ),
-  },
+  // Spotify's mark in the colours of where it stands: its own green and black, white on
+  // the home page's green tile, and green with white waves in the menu. React Native draws
+  // no CSS variables, so each is a mark of its own.
+  spotifyMark: spotify('#1db954', '#000'),
+  spotifyOnGreen: spotify('#fff', '#1db954'),
+  spotifyInMenu: spotify('#1ed760', '#fff'),
   // TuneIn's own logo, in the colour around it.
   tuneinMark: {
     svg: { className: 'tunein-logo', viewBox: '56 56 200 88', fill: 'currentColor' },

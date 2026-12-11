@@ -3,51 +3,24 @@
 
 import type { ReactElement } from 'react';
 import { Icon } from '../../atoms/Icon';
-import { Art } from '../../molecules/Art';
+import { View } from 'react-native';
+import { Card, Rail, SectionRow } from '../../molecules/Rail';
+import { r as railLook } from '../../molecules/Rail/look';
 import { ConfirmAction } from '../../molecules/ConfirmAction';
 import { EntryRow, SearchEntry } from '../../molecules/SearchEntry';
 import { SetItem } from '../../molecules/SetItem';
 import { SetMenu } from '../../molecules/SetMenu';
-import { SheetLoading } from '../../molecules/SheetLoading';
-import { useLongPress } from '../../../hooks/useLongPress';
+import { ListLoading } from '../../molecules/SheetLoading';
 import type { SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import { useI18n } from '../../../lib/i18n';
 import { SPOTIFY_SEARCH_URL, artworkURL, recentSpotifyName } from '../../../lib/spotify';
-import { Account, AccountName, LinkButton } from './styled';
+import { Account, LinkButton } from './parts';
+import { color } from '../../../ui/tokens';
 
 interface TileItem {
   uri: string;
   name: string;
   artwork?: string;
-}
-
-function Tile({
-  item,
-  sub,
-  round,
-  onOpen,
-  onHold,
-}: {
-  readonly item: TileItem;
-  readonly sub?: string | undefined;
-  readonly round?: boolean | undefined;
-  readonly onOpen: () => void;
-  readonly onHold?: (() => void) | undefined;
-}) {
-  const press = useLongPress(onHold ?? null, onOpen);
-  return (
-    <li className={round === true ? 'card round' : 'card'}>
-      <button type="button" className="card-play" {...press}>
-        <Art src={artworkURL(item.artwork)} name={item.name} className="card-art" />
-        <span className="card-label">
-          <span>
-            {item.name}
-            {sub && <small>{sub}</small>}
-          </span>
-        </span>
-      </button>
-    </li>
-  );
 }
 
 // A titled row of tiles that scrolls sideways, as Stockholm shows each part of Spotify.
@@ -69,21 +42,22 @@ export function Ribbon<T extends TileItem>({
 }): ReactElement | null {
   if (items.length === 0) return null;
   return (
-    <section className="ribbon">
-      <h2 className="h-row">{title}</h2>
-      <ul className="rail" aria-label={title}>
+    <View style={railLook.ribbon}>
+      <SectionRow title={title} ribbon />
+      <Rail label={title} ribbon>
         {items.map((item) => (
-          <Tile
+          <Card
             key={item.uri}
-            item={item}
+            name={item.name}
             sub={sub?.(item)}
-            round={round}
-            onOpen={() => onOpen(item)}
-            onHold={onHold && (() => onHold(item))}
+            src={artworkURL(item.artwork)}
+            size={round === true ? 'round' : 'ribbon'}
+            onPress={() => onOpen(item)}
+            onLongPress={onHold && (() => onHold(item))}
           />
         ))}
-      </ul>
-    </section>
+      </Rail>
+    </View>
   );
 }
 
@@ -103,7 +77,7 @@ export function Home({ library }: { readonly library: Library }): ReactElement {
     return (
       <>
         {search}
-        <SheetLoading />
+        <ListLoading />
       </>
     );
   return (
@@ -135,7 +109,7 @@ export function Home({ library }: { readonly library: Library }): ReactElement {
         <SetItem
           icon="heart"
           label={t('spotifyLiked')}
-          onClick={() => library.open({ kind: 'liked', title: t('spotifyLiked') })}
+          onPress={() => library.open({ kind: 'liked', title: t('spotifyLiked') })}
         />
       </SetMenu>
       <ConfirmAction
@@ -145,12 +119,17 @@ export function Home({ library }: { readonly library: Library }): ReactElement {
         confirmLabel={t('spDisconnect')}
         onConfirm={library.disconnect}
         trigger={(ask) => (
-          <Account>
-            <AccountName>
-              <Icon.spotify width="16" height="16" />
-              {t('spConnected')}
-            </AccountName>
-            <LinkButton onClick={ask}>{t('spDisconnect')}</LinkButton>
+          <Account
+            icon={
+              <Icon.spotify
+                width={16}
+                height={16}
+                style={{ display: 'block', color: color.ink3 }}
+              />
+            }
+            name={t('spConnected')}
+          >
+            <LinkButton onPress={ask}>{t('spDisconnect')}</LinkButton>
           </Account>
         )}
       />

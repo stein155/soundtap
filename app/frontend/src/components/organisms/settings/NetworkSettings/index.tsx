@@ -14,10 +14,11 @@ import {
   type SavedWifi,
 } from '../../../../lib/api';
 import { Hint } from '../../../atoms/Hint';
-import { useI18n, type I18nKey } from '../../../../lib/i18n';
+import { useI18n, type I18nKey, type TranslateFn } from '../../../../lib/i18n';
 import type { NetworkInfo } from '../../../../lib/types';
 import { SignalGlyph } from './SignalGlyph';
-import { Current, Detail, Glyph, Row, Text } from './styled';
+import { GLYPH, Glyph, Row, RowText } from './parts';
+import { color } from '../../../../ui/tokens';
 import { WifiPicker } from './WifiPicker';
 import { WifiSearch } from './WifiSearch';
 
@@ -41,18 +42,14 @@ const WIFI_FAIL: Partial<Record<string, I18nKey>> = {
 };
 
 // "Signal good · 192.0.2.21": the signal in words and the address, each when known.
-function statusLine(n: NetworkInfo, t: ReturnType<typeof useI18n>['t']): string {
+function statusLine(n: NetworkInfo, t: TranslateFn): string {
   const word = n.signal && SIGNAL_LABEL[n.signal];
   const signal = word ? t('wifiSignalIs', { level: t(word).toLocaleLowerCase() }) : '';
   return [n.type === 'ethernet' ? t('ethernetLabel') : signal, n.ip].filter(Boolean).join(' · ');
 }
 
 // The connection's name: wired, or the Wi-Fi network it is on.
-function connectionName(
-  network: NetworkInfo,
-  wired: boolean,
-  t: ReturnType<typeof useI18n>['t']
-): string {
+function connectionName(network: NetworkInfo, wired: boolean, t: TranslateFn): string {
   if (wired) return t('ethernetLabel');
   return network.ssid || t('wifiLabel');
 }
@@ -79,13 +76,21 @@ function NetworkStatus({ network }: { readonly network: NetworkInfo | null }) {
     <>
       <SetMenu title={t('wifiConnectedTo')}>
         <Row>
-          <Glyph aria-hidden="true">
-            {wired ? <Icon.link /> : <SignalGlyph signal={network?.signal ?? ''} />}
+          <Glyph>
+            {wired ? (
+              <Icon.link {...GLYPH} style={{ display: 'block', color: color.ink3 }} />
+            ) : (
+              <SignalGlyph
+                signal={network?.signal ?? ''}
+                size={22}
+                strokeWidth={1.8}
+                color={color.ink3}
+              />
+            )}
           </Glyph>
-          <Text>
-            <Current>{network ? connectionName(network, wired, t) : t('notConnected')}</Current>
-            {network && <Detail>{statusLine(network, t)}</Detail>}
-          </Text>
+          <RowText current detail={network ? statusLine(network, t) : undefined}>
+            {network ? connectionName(network, wired, t) : t('notConnected')}
+          </RowText>
         </Row>
       </SetMenu>
       {network?.ip ? (
@@ -99,7 +104,7 @@ function NetworkStatus({ network }: { readonly network: NetworkInfo | null }) {
 
 // New settings that did not join: the speaker went back to its last network, and says why
 // once, until dismissed.
-export function FellBackNotice({ speaker }: { readonly speaker: string }): ReactElement | null {
+function FellBackNotice({ speaker }: { readonly speaker: string }): ReactElement | null {
   const { t } = useI18n();
   const [reason, setReason] = useState('');
   useEffect(() => {
@@ -117,10 +122,10 @@ export function FellBackNotice({ speaker }: { readonly speaker: string }): React
   };
   return (
     <>
-      <Hint error role="status">
+      <Hint error role="status" followed>
         {t('wifiFellBack')} {t(why)}
       </Hint>
-      <TextButton onClick={dismiss}>{t('close')}</TextButton>
+      <TextButton onPress={dismiss}>{t('close')}</TextButton>
     </>
   );
 }
@@ -168,13 +173,14 @@ function SavedNetworks({
       <SetMenu title={t('wifiSavedNetworks')}>
         {others.map((n) => (
           <Row key={n.id}>
-            <Glyph aria-hidden="true">
-              <Icon.home />
+            <Glyph>
+              <Icon.home {...GLYPH} style={{ display: 'block', color: color.ink3 }} />
             </Glyph>
-            <Text>{n.ssid}</Text>
+            <RowText>{n.ssid}</RowText>
             <TextButton
-              aria-label={`${t('wifiForget')} ${n.ssid}`}
-              onClick={() => {
+              style={{ alignSelf: 'center' }}
+              label={`${t('wifiForget')} ${n.ssid}`}
+              onPress={() => {
                 void forget(n.id);
               }}
             >
@@ -215,7 +221,7 @@ export function NetworkSettings({
       <NetworkStatus network={network} />
       <SavedNetworks network={network} speaker={speaker} speakerName={speakerName} />
       <SetMenu>
-        <SetItem icon="plus" label={t('wifiFind')} onClick={() => setFinding(true)} />
+        <SetItem icon="plus" label={t('wifiFind')} onPress={() => setFinding(true)} />
       </SetMenu>
     </>
   );

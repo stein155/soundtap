@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type ReactElement } from 'react';
-import { Button, Heading, ToggleButton } from 'react-aria-components';
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { TransportGlyph } from '../../molecules/TransportGlyph';
 import { useI18n } from '../../../lib/i18n';
@@ -19,6 +19,13 @@ import { setUPnPRepeat, setUPnPShuffle, upnpModes } from '../../../lib/api/upnp'
 import type { NowPlaying } from '../../../lib/types';
 import { sourceName, type PlaybackView, type Transport } from '../../../lib/playback';
 import { usePageVisible } from '../../../hooks/usePageVisible';
+import { Tap } from '../../../ui/Tap';
+import { np } from './look';
+
+// The top bar's glyphs: 22 px, white.
+const GLYPH = { width: 22, height: 22, style: { display: 'block', color: '#fff' } } as const;
+const white = (size: number) =>
+  ({ width: size, height: size, style: { display: 'block', color: '#fff' } }) as const;
 
 interface TopBarProps {
   readonly view: PlaybackView;
@@ -32,17 +39,17 @@ interface TopBarProps {
 export function TopBar({ view, name, onClose, onPresets }: TopBarProps): ReactElement {
   const { t } = useI18n();
   return (
-    <div className="np-top">
-      <Button className="top-btn" aria-label={t('close')} onPress={onClose}>
-        <Icon.chevronDown />
-      </Button>
-      <Heading slot="title" className="np-src">
+    <View style={np.top}>
+      <Tap label={t('close')} onPress={onClose} style={np.topButton} pressedStyle={np.dim}>
+        <Icon.chevronDown {...GLYPH} />
+      </Tap>
+      <Text numberOfLines={1} role="heading" aria-level={2} style={np.source}>
         {sourceName(view, t)} · {name}
-      </Heading>
-      <Button className="top-btn" aria-label={t('yourStations')} onPress={onPresets}>
-        <Icon.presets />
-      </Button>
-    </div>
+      </Text>
+      <Tap label={t('yourStations')} onPress={onPresets} style={np.topButton} pressedStyle={np.dim}>
+        <Icon.presets {...GLYPH} />
+      </Tap>
+    </View>
   );
 }
 
@@ -71,26 +78,50 @@ export function TransportControls({
   modes,
 }: TransportProps): ReactElement {
   const { t } = useI18n();
+  const skip = [np.skip, modes && np.skipNarrow];
   return (
-    <div className={modes ? 'np-ctl np-ctl-modes' : 'np-ctl'}>
+    <View testID="np-ctl" style={[np.controls, modes && np.withModes]}>
       {modes?.shuffle}
       {skips && (
-        <Button className="skip" aria-label={t('prevTrack')} onPress={() => onSkip('previous')}>
-          <Icon.skipPrev />
-        </Button>
+        <Tap label={t('prevTrack')} onPress={() => onSkip('previous')} style={skip}>
+          <Icon.skipPrev {...white(28)} />
+        </Tap>
       )}
       {canControl && (
-        <Button className="big" aria-label={label} onPress={onPress}>
-          <TransportGlyph action={action} />
-        </Button>
+        <Tap label={label} onPress={onPress} style={np.big} pressedStyle={np.bigPressed}>
+          <TransportGlyph action={action} size={40} color="#111" />
+        </Tap>
       )}
       {skips && (
-        <Button className="skip" aria-label={t('nextTrack')} onPress={() => onSkip('next')}>
-          <Icon.skipNext />
-        </Button>
+        <Tap label={t('nextTrack')} onPress={() => onSkip('next')} style={skip}>
+          <Icon.skipNext {...white(28)} />
+        </Tap>
       )}
       {modes?.repeat}
-    </div>
+    </View>
+  );
+}
+
+// A toggle of now playing (like, shuffle, repeat): dimmed while off, and a dot under it
+// while on, so on does not lean on the contrast alone.
+function ModeButton({
+  label,
+  on,
+  onPress,
+  style,
+  children,
+}: {
+  readonly label: string;
+  readonly on: boolean;
+  readonly onPress: () => void;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Tap label={label} pressed={on} onPress={onPress} style={[np.mode, on && np.modeOn, style]}>
+      {children}
+      {on && <View style={np.dot} />}
+    </Tap>
   );
 }
 
@@ -132,14 +163,14 @@ export function LikeButton({
     setSpotifyLiked(on, speaker).catch(() => setState((s) => ({ ...s, liked: !on })));
   };
   return (
-    <ToggleButton
-      className="np-mode"
-      aria-label={t('spotifyLiked')}
-      isSelected={state.liked}
-      onChange={toggle}
+    <ModeButton
+      label={t('spotifyLiked')}
+      on={state.liked}
+      onPress={() => toggle(!state.liked)}
+      style={np.like}
     >
-      {state.liked ? <Icon.check /> : <Icon.plus />}
-    </ToggleButton>
+      {state.liked ? <Icon.check {...white(26)} /> : <Icon.plus {...white(26)} />}
+    </ModeButton>
   );
 }
 
@@ -232,24 +263,18 @@ function ModeButtons({
   const repeatsTrack = modes.repeat === 'track';
   const buttons: TransportModes = {
     shuffle: (
-      <ToggleButton
-        className="np-mode"
-        aria-label={t('shuffle')}
-        isSelected={modes.shuffle}
-        onChange={shuffle}
-      >
-        <Icon.shuffle />
-      </ToggleButton>
+      <ModeButton label={t('shuffle')} on={modes.shuffle} onPress={() => shuffle(!modes.shuffle)}>
+        <Icon.shuffle {...white(26)} />
+      </ModeButton>
     ),
     repeat: (
-      <ToggleButton
-        className="np-mode"
-        aria-label={repeatsTrack ? t('repeatTrack') : t('repeat')}
-        isSelected={modes.repeat !== 'off'}
-        onChange={repeat}
+      <ModeButton
+        label={repeatsTrack ? t('repeatTrack') : t('repeat')}
+        on={modes.repeat !== 'off'}
+        onPress={repeat}
       >
-        {repeatsTrack ? <Icon.repeatTrack /> : <Icon.repeat />}
-      </ToggleButton>
+        {repeatsTrack ? <Icon.repeatTrack {...white(26)} /> : <Icon.repeat {...white(26)} />}
+      </ModeButton>
     ),
   };
   return <>{render(buttons)}</>;

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import styled from 'styled-components';
+import { StyleSheet, Text, View } from 'react-native';
+import { paragraph } from '../../../../ui/roles';
+import { asDiv, color, inheritFont, leading } from '../../../../ui/tokens';
 import { useEffect, useEffectEvent, useState, type ReactElement } from 'react';
 import { Hint } from '../../../atoms/Hint';
-import { Accordion, useAccordionGroup } from '../../../molecules/Accordion';
+import type { IconName } from '../../../atoms/Icon';
+import { Note } from '../../../atoms/Note';
+import { Accordion, PageBody, useAccordionGroup } from '../../../molecules/Accordion';
 import { ChoiceList } from '../../../molecules/ChoiceList';
 import { SetItem, SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
@@ -49,7 +53,7 @@ export function SettingsOverview({ rooms, onSpeaker, onIntegrations }: Props): R
           icon="link"
           label={t('integrations')}
           meta={integrationsSummary(prefs, t('off'))}
-          onClick={onIntegrations}
+          onPress={onIntegrations}
         />
       </SetMenu>
       <SetMenu title={t('thisApp')}>
@@ -102,25 +106,16 @@ function SpeakerRow({ room, onOpen }: { readonly room: Room; readonly onOpen: ()
       label={room.name}
       desc={room.online ? model : t('offline')}
       badge={newer ? t('updateBadge') : undefined}
-      onClick={onOpen}
+      onPress={onOpen}
     />
   );
 }
 
 // A text page's type, as Stockholm's About: under the speakers, apart from them.
-const AboutText = styled.div`
-  padding-top: 4px;
-  font-size: 14px;
-  line-height: 1.5;
-
-  p {
-    margin: 0;
-  }
-
-  p + p {
-    margin-top: 10px;
-  }
-`;
+const about = StyleSheet.create({
+  box: { ...asDiv, gap: 10, paddingTop: 4 },
+  text: { ...inheritFont, fontSize: 14, lineHeight: leading(14, 1.5), color: color.ink },
+});
 
 // Every speaker as Stockholm's About lists them, each under its name: model, IP address and
 // the software it runs; then the licence, and that SoundTap is not Bose's.
@@ -163,10 +158,14 @@ function About({ rooms }: { readonly rooms: Room[] }) {
           )}
         </SetMenu>
       ))}
-      <AboutText>
-        <p>{t('aboutLicense')}</p>
-        <p>{t('aboutNotBose')}</p>
-      </AboutText>
+      <View style={about.box}>
+        <Text {...paragraph} style={about.text}>
+          {t('aboutLicense')}
+        </Text>
+        <Text {...paragraph} style={about.text}>
+          {t('aboutNotBose')}
+        </Text>
+      </View>
     </>
   );
 }
@@ -189,6 +188,16 @@ function integrationsSummary(
 // row says on or off and opens a page of its own.
 export type Receiver = 'spotify' | 'airplay' | 'applehome';
 
+// Where Home Assistant's SoundTap integration lives.
+const HA_INTEGRATION = 'https://github.com/stein155/soundtap-ha';
+
+// Each receiver's glyph, the same on its row in the list and on its switch.
+const RECEIVER_ICON: Record<Receiver, IconName> = {
+  spotify: 'spotify',
+  airplay: 'airplay',
+  applehome: 'home',
+};
+
 export function Integrations({
   rooms,
   onOpen,
@@ -203,34 +212,50 @@ export function Integrations({
     <>
       <SetMenu title={t('services')}>
         <SetItem
+          icon={RECEIVER_ICON.spotify}
           label="Spotify Connect"
           meta={state(integrations?.spotify)}
-          onClick={() => onOpen('spotify')}
+          onPress={() => onOpen('spotify')}
         />
         <SetItem
+          icon={RECEIVER_ICON.airplay}
           label="AirPlay"
           meta={state(integrations?.airplay)}
-          onClick={() => onOpen('airplay')}
+          onPress={() => onOpen('airplay')}
         />
       </SetMenu>
       <SetMenu title={t('integrationsMore')}>
         <SetItem
+          icon={RECEIVER_ICON.applehome}
           label="Apple Home"
           meta={state(integrations?.airplay)}
-          onClick={() => onOpen('applehome')}
+          onPress={() => onOpen('applehome')}
+        />
+        {/* Home Assistant talks to the speakers through its own SoundTap integration, which
+            is installed in Home Assistant: the row opens that project in the browser. */}
+        <SetItem
+          icon="homeAssistant"
+          label="Home Assistant"
+          desc={t('haIntegrationDesc')}
+          plain
+          href={HA_INTEGRATION}
         />
         <SetItem
+          icon="mqtt"
           label={t('page_mqtt')}
           meta={mqttHost || t('off')}
-          onClick={() => onOpen('mqtt')}
+          desc={t('mqttHubsDesc')}
+          plain
+          onPress={() => onOpen('mqtt')}
         />
       </SetMenu>
     </>
   );
 }
 
-// One receiver's page: its switch and what switching it off does. Apple Home finds the
-// speakers through the AirPlay receiver, so its page holds the AirPlay switch.
+// One receiver's page: what switching it off does, at the top as every page's explanation,
+// then its switch. Apple Home finds the speakers through the AirPlay receiver, so its page
+// holds the AirPlay switch.
 export function Integration({
   rooms,
   which,
@@ -249,14 +274,18 @@ export function Integration({
     applehome: 'appleHomeHint',
   } as const;
   return (
-    <SetMenu note={t(hint[which])}>
-      <SetSwitch
-        label={{ spotify: 'Spotify Connect', airplay: 'AirPlay', applehome: 'Apple Home' }[which]}
-        on={integrations[key]}
-        onToggle={() => {
-          void prefs.saveIntegrations({ ...integrations, [key]: !integrations[key] });
-        }}
-      />
-    </SetMenu>
+    <PageBody>
+      <Note intro>{t(hint[which])}</Note>
+      <SetMenu>
+        <SetSwitch
+          icon={RECEIVER_ICON[which]}
+          label={{ spotify: 'Spotify Connect', airplay: 'AirPlay', applehome: 'Apple Home' }[which]}
+          on={integrations[key]}
+          onToggle={() => {
+            void prefs.saveIntegrations({ ...integrations, [key]: !integrations[key] });
+          }}
+        />
+      </SetMenu>
+    </PageBody>
   );
 }

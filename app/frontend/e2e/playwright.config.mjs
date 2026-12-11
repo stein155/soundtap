@@ -25,6 +25,8 @@ export default defineConfig({
   timeout: 45000,
   expect: { timeout: 10000 },
   reporter: [['list']],
+  // The reference shots of visual.spec.mjs, the same on every platform the image runs.
+  snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
   use: {
     baseURL: 'http://127.0.0.1:8080',
     browserName: 'chromium',

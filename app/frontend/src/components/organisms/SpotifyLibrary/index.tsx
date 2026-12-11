@@ -9,7 +9,8 @@ import { Spinner } from '../../atoms/Spinner';
 import { StationLogo } from '../../atoms/StationLogo';
 import { ListRow } from '../../molecules/ListRow';
 import { SheetGroup } from '../../molecules/SheetGroup';
-import { SheetLoading } from '../../molecules/SheetLoading';
+import { ListLoading } from '../../molecules/SheetLoading';
+import { PageLoading } from './Loading';
 import { useI18n, type I18nKey } from '../../../lib/i18n';
 import { initials } from '../../../lib/artwork';
 import {
@@ -21,7 +22,8 @@ import {
 } from '../../../lib/spotify';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import { Home, Ribbon } from './Home';
-import { Cover, Hero, HeroText, Heading, Invitation, LinkButton, Text } from './styled';
+import { Hero, Invitation, LinkButton, Sentence, playStyle } from './parts';
+import { color } from '../../../ui/tokens';
 
 const NOT_READY: Record<Exclude<SpotifyView, 'ready'>, I18nKey> = {
   pair: 'spotifyPair',
@@ -48,11 +50,12 @@ const holdable = (
 function NotReady({ view }: { readonly view: Exclude<SpotifyView, 'ready'> }) {
   const { t } = useI18n();
   return (
-    <Invitation>
-      <Icon.spotify width="56" height="56" />
-      {/* "Connect your account" over "Spotify isn't running" contradicted itself. */}
-      <Heading>{t(view === 'unavailable' ? 'spUnavailableTitle' : 'spConnectTitle')}</Heading>
-      <Text>{t(NOT_READY[view])}</Text>
+    // "Connect your account" over "Spotify isn't running" contradicted itself.
+    <Invitation
+      icon={<Icon.spotify width={56} height={56} style={{ display: 'block', color: color.ink }} />}
+      title={t(view === 'unavailable' ? 'spUnavailableTitle' : 'spConnectTitle')}
+    >
+      <Sentence>{t(NOT_READY[view])}</Sentence>
       {view === 'connecting' && <Spinner />}
     </Invitation>
   );
@@ -71,7 +74,7 @@ function PageArtists({ library, page }: { readonly library: Library; readonly pa
           key={artist.uri}
           art={art(artist.name)}
           title={artist.name}
-          onClick={() => library.open({ kind: 'artist', uri: artist.uri, title: artist.name })}
+          onPress={() => library.open({ kind: 'artist', uri: artist.uri, title: artist.name })}
         />
       ))}
     </SheetGroup>
@@ -115,26 +118,22 @@ function PageView({ library, page }: { readonly library: Library; readonly page:
   const cover = artworkURL(page.artwork);
   return (
     <>
-      <Hero>
-        {cover && <Cover src={cover} alt="" />}
-        <HeroText>
-          <Heading>{page.title}</Heading>
-          {page.sub && <Text>{page.sub}</Text>}
-          <Button
-            variant="primary"
-            small
-            onClick={() => {
-              void library.play(undefined, page.context, {
-                uri: page.context,
-                name: page.title,
-                artwork: page.artwork,
-              });
-            }}
-          >
-            <Icon.play width="12" height="12" aria-hidden="true" />
-            {t('spotifyPlayAll')}
-          </Button>
-        </HeroText>
+      <Hero cover={cover} title={page.title} sub={page.sub}>
+        <Button
+          variant="primary"
+          small
+          style={playStyle}
+          onPress={() => {
+            void library.play(undefined, page.context, {
+              uri: page.context,
+              name: page.title,
+              artwork: page.artwork,
+            });
+          }}
+        >
+          <Icon.play width="12" height="12" aria-hidden="true" />
+          {t('spotifyPlayAll')}
+        </Button>
       </Hero>
       <SheetGroup title={t('spotifyTracks')}>
         {page.tracks.map((track) => (
@@ -144,7 +143,7 @@ function PageView({ library, page }: { readonly library: Library; readonly page:
             small
             title={track.name}
             subtitle={artistNames(track.artists)}
-            onClick={() =>
+            onPress={() =>
               // A track starts its list, which then plays on: the list is what is playing and
               // what a held preset key stores. Naming the track kept its title up after it
               // ended.
@@ -166,8 +165,8 @@ function PageView({ library, page }: { readonly library: Library; readonly page:
         <Button
           variant="dashed"
           disabled={library.loadingMore}
-          aria-label={library.loadingMore ? t('loading') : undefined}
-          onClick={() => {
+          label={library.loadingMore ? t('loading') : undefined}
+          onPress={() => {
             void library.loadMore();
           }}
         >
@@ -179,19 +178,19 @@ function PageView({ library, page }: { readonly library: Library; readonly page:
 }
 
 // What the library shows: its home, an opened page, a retry after a failed load, or the
-// spinner while a page loads.
+// page's skeleton while it loads.
 function LibraryBody({ library }: { readonly library: Library }): ReactElement {
   const { t } = useI18n();
   if (library.trail.length === 0) return <Home library={library} />;
   if (library.page) return <PageView library={library} page={library.page} />;
   // The load failed and is over: offer it again instead of a spinner.
-  if (library.error) return <LinkButton onClick={library.retry}>{t('reconnect')}</LinkButton>;
-  return <SheetLoading />;
+  if (library.error) return <LinkButton onPress={library.retry}>{t('reconnect')}</LinkButton>;
+  return <PageLoading />;
 }
 
 // The Spotify tab's body.
 export function SpotifyLibrary({ library }: { readonly library: Library }): ReactElement {
-  if (!library.statusLoaded) return <SheetLoading />;
+  if (!library.statusLoaded) return <ListLoading />;
   if (library.view !== 'ready') return <NotReady view={library.view} />;
   return (
     <>

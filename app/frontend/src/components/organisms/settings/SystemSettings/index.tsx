@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactElement } from 'react';
-import styled from 'styled-components';
+import { View } from 'react-native';
+import { Flush } from '../../../../ui/flush';
+import { asDiv, gutter } from '../../../../ui/tokens';
 import { Icon } from '../../../atoms/Icon';
 import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
@@ -17,14 +19,7 @@ import { saveBlob } from '../../../../lib/saveBlob';
 import { factoryReset, getSupportBundle } from '../../../../lib/api';
 
 // The card's inside, with room around the button.
-const Pad = styled.div`
-  display: grid;
-  padding: 16px var(--page-gutter, 16px);
-
-  & > button {
-    margin-top: 0;
-  }
-`;
+const pad = { ...asDiv, paddingVertical: 16, paddingHorizontal: gutter } as const;
 
 // The support bundle: one zip for a bug report. A fetch rather than a link, so the page
 // can say that the speaker waits for a press (ADR 0055) and say so when it was refused.
@@ -38,7 +33,7 @@ function SupportBundle({ speaker }: { readonly speaker: string }) {
     setError('');
     try {
       const { blob, name } = await getSupportBundle(speaker);
-      saveBlob(blob, name);
+      await saveBlob(blob, name);
     } catch (e) {
       // A failure is a passing message: the page's toast, as everywhere else.
       const text = failureText(e, t('supportBundleFailed'), t);
@@ -50,27 +45,29 @@ function SupportBundle({ speaker }: { readonly speaker: string }) {
   };
   return (
     <SetMenu title={t('supportBundle')}>
-      <Pad>
-        <Button
-          variant="ghost"
-          wide
-          onClick={() => {
-            void download();
-          }}
-          disabled={busy}
-          aria-busy={busy}
-        >
-          <Icon.download width="18" height="18" />
-          {t('supportDownload')}
-        </Button>
-        <Hint>{t('supportContents')}</Hint>
-        <StatusCard icon={<Icon.press width="22" height="22" />}>{t('supportPress')}</StatusCard>
-        {error && (
-          <Hint error role="alert">
-            {error}
-          </Hint>
-        )}
-      </Pad>
+      <View style={pad}>
+        <Flush.Provider value>
+          <Button
+            variant="stockholm"
+            wide
+            onPress={() => {
+              void download();
+            }}
+            disabled={busy}
+            aria-busy={busy}
+          >
+            <Icon.download width="18" height="18" />
+            {t('supportDownload')}
+          </Button>
+          <Hint followed>{t('supportContents')}</Hint>
+          <StatusCard icon={<Icon.press width="22" height="22" />}>{t('supportPress')}</StatusCard>
+          {error && (
+            <Hint error role="alert">
+              {error}
+            </Hint>
+          )}
+        </Flush.Provider>
+      </View>
     </SetMenu>
   );
 }
@@ -104,7 +101,7 @@ export function FactoryReset({ speaker }: { readonly speaker: string }): ReactEl
           warning={t('factoryResetHint')}
           confirmLabel={t('eraseAllBtn')}
           onConfirm={reset}
-          trigger={(ask) => <SetItem danger label={t('eraseAllBtn')} onClick={ask} />}
+          trigger={(ask) => <SetItem danger icon="trash" label={t('eraseAllBtn')} onPress={ask} />}
         />
       </SetMenu>
       {result && (

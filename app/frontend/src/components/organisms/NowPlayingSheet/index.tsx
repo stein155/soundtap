@@ -2,13 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactNode, ReactElement } from 'react';
-import { Button } from 'react-aria-components';
+import { Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
-import { WashedBlur, PlayArt } from '../../molecules/Art';
+import { Spinner } from '../../atoms/Spinner';
+import { WashedBlur, PlayArt, artLook } from '../../molecules/Art';
 import { SheetModal } from '../../molecules/SheetModal';
 import { SleepMenu } from '../../molecules/SleepMenu';
 import { VolumeSlider } from '../../molecules/VolumeSlider';
-import { SpeakerBar } from '../Dock';
+import { SpeakerBar } from '../SpeakerBar';
 import { useI18n } from '../../../lib/i18n';
 import {
   artSrc,
@@ -22,6 +23,10 @@ import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { SleepTimer } from '../../../hooks/useSleepTimer';
 import { LikeButton, ModesFor, TopBar, TransportControls } from './parts';
 import { ArtFrame, TrackTime } from './TrackTime';
+import { np } from './look';
+import { mark } from '../../../ui/mark';
+import { paragraph } from '../../../ui/roles';
+import { Tap } from '../../../ui/Tap';
 
 const average = (rooms: Room[]) =>
   Math.round(rooms.reduce((sum, r) => sum + r.volume, 0) / rooms.length);
@@ -71,24 +76,60 @@ function Titles({
   if (!track) {
     return (
       <>
-        <h2 className="np-title">{title}</h2>
-        <p className="np-line">{line}</p>
+        <Text role="heading" aria-level={2} style={np.title}>
+          {title}
+        </Text>
+        <Text {...paragraph} style={np.line}>
+          {line}
+        </Text>
       </>
     );
   }
   return (
     <>
-      {eyebrow && <p className="np-eyebrow">{eyebrow}</p>}
-      <h2 className="np-title">{track}</h2>
-      {artist && <p className="np-line">{artist}</p>}
+      {eyebrow && (
+        <Text {...paragraph} style={np.eyebrow}>
+          {eyebrow}
+        </Text>
+      )}
+      <Text role="heading" aria-level={2} style={np.title}>
+        {track}
+      </Text>
+      {artist && (
+        <Text {...paragraph} style={np.line}>
+          {artist}
+        </Text>
+      )}
     </>
   );
 }
 
 // The artwork, with how far the track is for what plays from a service or station (an
 // input has no track).
-function Cover({ lead, view }: { readonly lead: Room; readonly view: PlaybackView }) {
-  const art = <PlayArt artwork={view.artwork} name={view.title} className="np-art" />;
+// While the speaker connects or buffers, the cover dims under a turning ring, as Stockholm's.
+function Buffering(): ReactElement {
+  return (
+    <View testID="np-buffering" style={np.buffering}>
+      <Spinner big light />
+    </View>
+  );
+}
+
+function Cover({
+  lead,
+  view,
+  starting,
+}: {
+  readonly lead: Room;
+  readonly view: PlaybackView;
+  readonly starting: boolean;
+}) {
+  const art = (
+    <>
+      <PlayArt artwork={view.artwork} name={view.title} look={artLook.nowPlaying} />
+      {starting && <Buffering />}
+    </>
+  );
   if (view.artwork.kind !== 'station') return <ArtFrame>{art}</ArtFrame>;
   return (
     <TrackTime
@@ -105,13 +146,13 @@ function Cover({ lead, view }: { readonly lead: Room; readonly view: PlaybackVie
 function Extras({ sleep, onGroup }: { readonly sleep: ReactNode; readonly onGroup: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="np-pills">
+    <View style={np.pills}>
       {sleep}
-      <Button className="np-pill" onPress={onGroup}>
-        <Icon.group aria-hidden="true" />
-        {t('group')}
-      </Button>
-    </div>
+      <Tap onPress={onGroup} style={np.pill} pressedStyle={np.dim}>
+        <Icon.group width={16} height={16} style={{ display: 'block', color: '#fff' }} />
+        <Text style={np.pillText}>{t('group')}</Text>
+      </Tap>
+    </View>
   );
 }
 
@@ -140,16 +181,16 @@ export function NowPlayingSheet({
       onClose={onClose}
       label={`${t('playingIn')} ${name}`}
       variant="full"
-      className="np"
+      frame="player"
     >
       {(close) => (
         <>
           <WashedBlur src={artSrc(view)} />
           <TopBar view={view} name={name} onClose={close} onPresets={cb.onPresets} />
-          <div className="np-body">
-            {on && <Cover lead={lead} view={view} />}
-            <div className="np-head">
-              <div className="np-titles">
+          <View testID="np-body" {...mark('np-body')} style={np.body}>
+            {on && <Cover lead={lead} view={view} starting={starting} />}
+            <View style={np.head}>
+              <View style={np.titles}>
                 <Titles
                   eyebrow={eyebrowOf(lead.now, view)}
                   title={view.title}
@@ -157,11 +198,11 @@ export function NowPlayingSheet({
                   artist={lead.now?.artist}
                   line={starting ? t('connecting') : detailLine(view, t)}
                 />
-              </div>
+              </View>
               {on && lead.now?.source === 'SPOTIFY' && (
                 <LikeButton speaker={speakerArg(lead)} track={lead.now.track} />
               )}
-            </div>
+            </View>
             <ModesFor now={on ? lead.now : null} speaker={speakerArg(lead)}>
               {(modes) => (
                 <TransportControls
@@ -187,8 +228,8 @@ export function NowPlayingSheet({
               sleep={<SleepMenu light timer={sleepTimer} onChange={cb.onSleep} />}
               onGroup={cb.onGroup}
             />
-          </div>
-          <SpeakerBar lead={lead} members={members} onPress={cb.onSpeaker} />
+          </View>
+          <SpeakerBar lead={lead} members={members} onPress={cb.onSpeaker} raised />
         </>
       )}
     </SheetModal>

@@ -8,7 +8,7 @@ import { ConfirmAction } from '../../../molecules/ConfirmAction';
 import { FieldCard } from '../../../molecules/FieldCard';
 import { FieldRow } from '../../../molecules/FieldRow';
 import { reportReason } from '../../../../lib/failure';
-import { useI18n } from '../../../../lib/i18n';
+import { useI18n, type TranslateFn } from '../../../../lib/i18n';
 import type { FirmwareReport } from '../../../../lib/types';
 
 interface Props {
@@ -21,7 +21,7 @@ interface Props {
 }
 
 // An older release or Bose's firmware says so before it asks.
-function installWording(report: FirmwareReport, t: ReturnType<typeof useI18n>['t']) {
+function installWording(report: FirmwareReport, t: TranslateFn) {
   if (report.confirm === 'stock')
     return { warning: t('firmwareStockWarn'), confirmLabel: t('firmwareStockConfirm') };
   if (report.confirm === 'downgrade')

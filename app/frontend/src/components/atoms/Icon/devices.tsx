@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { line, type IconSpec } from './svg';
+import { capped, line, type IconSpec } from './svg';
 
 export const devicesIcons = {
+  // A speaker that does not answer: Wi-Fi, struck through (the offline page's badge).
+  wifiOff: {
+    svg: capped('2.4'),
+    body: <path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M12 19.5h.01M3 3l18 18" />,
+  },
   speaker: {
     svg: line(),
     body: (

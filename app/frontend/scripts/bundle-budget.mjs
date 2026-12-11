@@ -16,12 +16,14 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 export const LIMITS = {
-  // Any one script, minified: React alone is 219 kB, the largest on 2026-11-20.
-  chunk: 250_000,
+  // Any one script, minified: the app's own index is 251 kB, the largest on 2026-12-11,
+  // with React (218 kB) and react-native-web (214 kB) in chunks of their own.
+  chunk: 260_000,
   // The scripts the first page loads (index.html's entry and its preloads), gzipped as a
-  // browser receives them: 186 kB on 2026-11-20, from 216 kB before settings, the search
-  // and the setup page loaded on demand.
-  initialGzip: 210_000,
+  // browser receives them: 210.5 kB on 2026-12-11, react-native-web's share included
+  // (ADR 0141). It was 186 kB on 2026-11-20, from 216 kB before settings, the search and the
+  // setup page loaded on demand.
+  initialGzip: 215_000,
 };
 
 const kB = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;

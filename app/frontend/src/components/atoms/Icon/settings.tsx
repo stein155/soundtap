@@ -226,6 +226,46 @@ export const settingsIcons = {
       </>
     ),
   },
+  // A broker and three clients that talk through it: MQTT, the smart home's message hub.
+  hub: {
+    svg: line('1.8'),
+    body: (
+      <>
+        <circle cx="12" cy="13" r="2.5" />
+        <circle cx="5" cy="5" r="2" />
+        <circle cx="19" cy="5" r="2" />
+        <circle cx="12" cy="21" r="1.5" />
+        <path d="m6.5 6.5 3.7 4.5M17.5 6.5l-3.7 4.5M12 15.5v4" />
+      </>
+    ),
+  },
+  // MQTT: a message going out in rings, as the protocol's own mark draws it.
+  mqtt: {
+    svg: line('1.8'),
+    body: <path d="M4 6a14 14 0 0 1 14 14M4 11a9 9 0 0 1 9 9M4 16a4 4 0 0 1 4 4" />,
+  },
+  // Home Assistant: a house with a node in it, not Apple Home's plain house.
+  homeAssistant: {
+    svg: line('1.8'),
+    body: (
+      <>
+        <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+        <circle cx="12" cy="14" r="2.2" />
+        <path d="M12 16.2V21" />
+      </>
+    ),
+  },
+  // More for one thing in a list (a paired phone): three dots in a row.
+  more: {
+    svg: solid,
+    body: (
+      <>
+        <circle cx="5" cy="12" r="1.8" />
+        <circle cx="12" cy="12" r="1.8" />
+        <circle cx="19" cy="12" r="1.8" />
+      </>
+    ),
+  },
   code: {
     svg: line('1.8'),
     body: <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />,

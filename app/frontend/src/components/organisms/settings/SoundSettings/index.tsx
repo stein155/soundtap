@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useState, type ReactElement } from 'react';
+import { View } from 'react-native';
 import { Slider } from '../../../atoms/Slider';
 import { Hint } from '../../../atoms/Hint';
 import { SetSwitch } from '../../../molecules/SetItem';
@@ -14,7 +15,7 @@ import { ConfirmAction } from '../../../molecules/ConfirmAction';
 import { getTone, setTone, startAdaptiq } from '../../../../lib/api/settings';
 import { getChannel, setChannel, type Channel } from '../../../../lib/api/multiroom';
 import type { BassCaps, Soundbar, Tone } from '../../../../lib/types';
-import { Card, Head, Inset, Level, Name, Scale } from './styled';
+import { Card, Head, Inset, Level, Name, Scale } from './parts';
 import { AudioModeChoice, TvChoices } from './SoundbarChoices';
 import { SoundbarLipSync } from './SoundbarLipSync';
 import { useTrailingSend } from './useTrailingSend';
@@ -97,10 +98,7 @@ export function SoundSettings({
                 valueText={formatBass(bass)}
               />
             </Inset>
-            <Scale>
-              <span>{formatBass(caps.min)}</span>
-              <span>{formatBass(caps.max)}</span>
-            </Scale>
+            <Scale low={formatBass(caps.min)} high={formatBass(caps.max)} />
           </Card>
         </SetMenu>
       )}
@@ -166,11 +164,11 @@ function SoundbarSpeakers({ bar }: { readonly bar: Soundbar }) {
     <Card>
       <Head>
         <Name>{t('soundbarBass')}</Name>
-        <Level $changed={bar.bassConnected}>{state(bar.bassPaired, bar.bassConnected)}</Level>
+        <Level changed={bar.bassConnected}>{state(bar.bassPaired, bar.bassConnected)}</Level>
       </Head>
       <Head>
         <Name>{t('soundbarRears')}</Name>
-        <Level $changed={bar.rearsConnected}>{state(bar.rearsPaired, bar.rearsConnected)}</Level>
+        <Level changed={bar.rearsConnected}>{state(bar.rearsPaired, bar.rearsConnected)}</Level>
       </Head>
     </Card>
   );
@@ -235,7 +233,7 @@ function SoundbarTone({ speaker }: { readonly speaker?: string | undefined }) {
           <Card key={key}>
             <Head>
               <Name>{t(label)}</Name>
-              <Level $changed={c.value !== 0}>{formatBass(c.value)}</Level>
+              <Level changed={c.value !== 0}>{formatBass(c.value)}</Level>
             </Head>
             <Slider
               tall
@@ -248,10 +246,7 @@ function SoundbarTone({ speaker }: { readonly speaker?: string | undefined }) {
               origin={0}
               valueText={formatBass(c.value)}
             />
-            <Scale>
-              <span>{formatBass(c.min)}</span>
-              <span>{formatBass(c.max)}</span>
-            </Scale>
+            <Scale low={formatBass(c.min)} high={formatBass(c.max)} />
           </Card>
         );
       })}
@@ -262,11 +257,7 @@ function SoundbarTone({ speaker }: { readonly speaker?: string | undefined }) {
 
 // Stereo or mono, saved on the speaker at once like the stereo pair: a row of the Sound
 // group. Half of a pair plays one channel already, so the switch is not shown there.
-export function MonoSwitch({
-  speaker,
-}: {
-  readonly speaker?: string | undefined;
-}): ReactElement | null {
+function MonoSwitch({ speaker }: { readonly speaker?: string | undefined }): ReactElement | null {
   const { t } = useI18n();
   const [channel, setOwn] = useState<Channel | null>(null);
   const [error, setError] = useState('');
@@ -292,8 +283,9 @@ export function MonoSwitch({
     }
   };
   return (
-    <div>
+    <View>
       <SetSwitch
+        icon="stereo"
         label={t('mono')}
         desc={t('monoHint')}
         on={channel === 'stereo'}
@@ -306,6 +298,6 @@ export function MonoSwitch({
           <Hint error>{error}</Hint>
         </Card>
       )}
-    </div>
+    </View>
   );
 }

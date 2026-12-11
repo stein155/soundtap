@@ -2,13 +2,50 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement } from 'react';
-import { Button } from 'react-aria-components';
+import { StyleSheet, Text, View } from 'react-native';
+import { Grip } from '../../atoms/Grip';
 import { Icon } from '../../atoms/Icon';
 import { SheetModal } from '../../molecules/SheetModal';
 import { CardVolumes } from '../SpeakerCard/CardVolumes';
 import { useI18n } from '../../../lib/i18n';
 import type { Room } from '../../../hooks/useRooms';
 import type { useRoomVolume } from '../../../hooks/useRoomVolume';
+import { Tap } from '../../../ui/Tap';
+import { asDiv, color, fade, inheritFont, weight } from '../../../ui/tokens';
+
+const s = StyleSheet.create({
+  top: {
+    ...asDiv,
+    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 52,
+    borderBottomWidth: 1,
+    borderStyle: 'solid',
+    borderColor: color.border,
+  },
+  title: { ...inheritFont, ...weight(700), fontSize: 15, letterSpacing: 0.5, color: color.ink },
+  close: {
+    ...fade,
+    position: 'absolute',
+    right: 6,
+    top: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+    cursor: 'pointer',
+  },
+  dim: { opacity: 0.6 },
+});
+
+const closeGlyph = {
+  width: 22,
+  height: 22,
+  style: { display: 'block', color: color.ink },
+} as const;
 
 interface Props {
   readonly open: boolean;
@@ -26,16 +63,18 @@ interface Props {
 export function VolumePanel({ open, onClose, name, group, volume, onMute }: Props): ReactElement {
   const { t } = useI18n();
   return (
-    <SheetModal open={open} onClose={onClose} label={`${t('volume')} ${name}`} className="volpanel">
+    <SheetModal open={open} onClose={onClose} label={`${t('volume')} ${name}`} frame="volume">
       {(close) => (
         <>
-          <span className="ract-grab" aria-hidden="true" />
-          <div className="volpanel-top">
-            <h2>{name}</h2>
-            <Button className="top-btn" aria-label={t('close')} onPress={close}>
-              <Icon.close />
-            </Button>
-          </div>
+          <Grip />
+          <View style={s.top}>
+            <Text role="heading" aria-level={2} style={s.title}>
+              {name}
+            </Text>
+            <Tap label={t('close')} onPress={close} style={s.close} pressedStyle={s.dim}>
+              <Icon.close {...closeGlyph} />
+            </Tap>
+          </View>
           <CardVolumes group={group} volume={volume} onMute={onMute} />
         </>
       )}

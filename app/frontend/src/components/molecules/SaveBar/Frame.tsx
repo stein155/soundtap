@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import type { ReactElement, ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Flush } from '../../../ui/flush';
+import { mark } from '../../../ui/mark';
+import { asDiv, bleed, color, gutter, pullBottom, safeBottom, sticky } from '../../../ui/tokens';
+
+// Sticks to the bottom of the sheet's scrolling body: a white bar with a hairline above,
+// clear of the phone's home indicator. The negative margins undo the body's own gutter and
+// bottom padding; the sheet's body is a column down to it, so marginTop auto puts it at
+// the bottom of a short page (see Sheet's Body).
+const s = StyleSheet.create({
+  bar: {
+    ...asDiv,
+    ...sticky,
+    bottom: pullBottom(32),
+    zIndex: 2,
+    marginTop: 'auto',
+    marginHorizontal: bleed,
+    marginBottom: pullBottom(32),
+    paddingTop: 12,
+    paddingHorizontal: gutter,
+    paddingBottom: safeBottom(28),
+    backgroundColor: color.surface,
+    boxShadow: `0 -1px 0 ${color.border}`,
+  },
+  // Two actions side by side (Skip and Next), each half the width.
+  row: { flexDirection: 'row', gap: 10 },
+});
+
+// The white bar at the bottom of a settings page that holds its Save, or another page's
+// own action (pair, connect), `gap` apart. `row` sets two actions side by side.
+export function Frame({
+  gap,
+  row = false,
+  children,
+}: {
+  readonly gap?: number;
+  readonly row?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <View {...mark('save-bar')} style={[s.bar, row && s.row, gap !== undefined && { gap }]}>
+      <Flush.Provider value>{children}</Flush.Provider>
+    </View>
+  );
+}

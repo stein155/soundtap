@@ -5,12 +5,16 @@
 // other speakers controlled meanwhile, and the screen found again while the update goes on.
 import { demoState, expect, openHome, test } from './demo.mjs';
 
-// Woonkamer's own settings, from the speakers sheet, its Updates page and the update it
-// offers, started after the one question.
+// Woonkamer's own settings, from its ··· in the speakers sheet, its Updates page and the
+// update it offers, started after the one question.
 async function updateWoonkamer(page, request) {
   await page.getByRole('button', { name: 'Speaker: Woonkamer' }).click();
   await page
     .getByRole('dialog', { name: 'Speakers' })
+    .getByRole('button', { name: 'More for Woonkamer' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Woonkamer' })
     .getByRole('button', { name: 'Settings' })
     .click();
   await page.getByRole('button', { name: /^Updates/u }).click();
@@ -34,7 +38,7 @@ async function turnUpKeuken(page, request) {
 
   await page.getByRole('button', { name: 'Volume Keuken' }).click();
   const slider = page.getByRole('slider', { name: 'Volume' }).first();
-  await expect(slider).toHaveValue('18');
+  await expect(slider).toHaveAttribute('aria-valuenow', '18');
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await expect.poll(async () => (await demoState(request)).volumes.keuken).toBe(19);
@@ -52,7 +56,9 @@ test('leaves the update screen, controls another speaker and comes back to it', 
   // The update screen, with how far the speaker says it is and the warning.
   const screen = page.getByRole('alertdialog', { name: 'The speaker is updating itself' });
   await expect(screen).toBeVisible();
-  await expect(screen.getByText('42% done')).toBeVisible({ timeout: 20000 });
+  const ring = screen.getByRole('progressbar', { name: 'The speaker is updating itself' });
+  await expect(ring).toHaveAttribute('aria-valuenow', '42', { timeout: 20000 });
+  await expect(screen.getByText('42%')).toBeVisible();
   await expect(screen.getByText('Keep it plugged in.')).toBeVisible();
 
   // Close: the app is there again, and Woonkamer's controls wait for it.
@@ -67,6 +73,6 @@ test('leaves the update screen, controls another speaker and comes back to it', 
   // The notice brings the update screen back, the update still under way.
   await notice.click();
   await expect(screen).toBeVisible();
-  await expect(screen.getByText('Update · Woonkamer')).toBeVisible();
-  await expect(screen.getByText('42% done')).toBeVisible();
+  await expect(screen.getByRole('heading', { name: 'Updating Woonkamer' })).toBeVisible();
+  await expect(ring).toHaveAttribute('aria-valuenow', '42');
 });

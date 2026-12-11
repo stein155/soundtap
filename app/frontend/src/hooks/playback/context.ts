@@ -2,12 +2,18 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useRef } from 'react';
-import type { useI18n } from '../../lib/i18n';
+import type { TranslateFn } from '../../lib/i18n';
 import type { Notify, ReportFailure } from '../useErrorReporter';
 import type { SelectedRoom } from '../useSelectedRoom';
 
+// The duplicate-tap guard: begin is false while the same target is still on its way.
+export interface Settling {
+  begin: (key: string) => boolean;
+  settle: (key: string) => void;
+}
+
 // What every part of usePlayback works with.
-export interface PlaybackContext {
+export interface PlaybackContext extends Settling {
   live: SelectedRoom['live'];
   speaker: string;
   lead: SelectedRoom['lead'];
@@ -16,15 +22,7 @@ export interface PlaybackContext {
   // failed, said of the selected group's lead.
   leadFailed: ReturnType<ReportFailure>;
   notify?: Notify | undefined;
-  t: ReturnType<typeof useI18n>['t'];
-  // The duplicate-tap guard: begin is false while the same target is still on its way.
-  begin: (key: string) => boolean;
-  settle: (key: string) => void;
-}
-
-export interface Settling {
-  begin: (key: string) => boolean;
-  settle: (key: string) => void;
+  t: TranslateFn;
 }
 
 // A tap can register twice (touch then click, or an impatient double-tap), firing two

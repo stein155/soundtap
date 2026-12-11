@@ -9,11 +9,66 @@ import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { Sheet } from '../../../molecules/Sheet';
 import { SheetEmpty } from '../../../molecules/SheetEmpty';
-import { SheetLoading } from '../../../molecules/SheetLoading';
+import { ListLoading } from '../../../molecules/SheetLoading';
 import { useI18n } from '../../../../lib/i18n';
 import { browseUPnP, isUPnPContainer, playUPnP } from '../../../../lib/api';
 import type { UPnPItem, UPnPServer } from '../../../../lib/types';
-import { Crumbs, FolderHead, FolderTitle, Track, TrackGlyph } from './styled';
+import { StyleSheet, Text, View } from 'react-native';
+import { Tap } from '../../../../ui/Tap';
+import { paragraph } from '../../../../ui/roles';
+import {
+  asDiv,
+  bleed,
+  color,
+  ellipsis,
+  gutter,
+  inheritFont,
+  noWrap,
+  weight,
+} from '../../../../ui/tokens';
+
+const s = StyleSheet.create({
+  // Where in the server the page is: the way down to it, small, at the top of the body.
+  head: {
+    ...asDiv,
+    marginHorizontal: bleed,
+    paddingTop: 6,
+    paddingHorizontal: gutter,
+    paddingBottom: 14,
+    backgroundColor: color.surface,
+  },
+  crumbs: {
+    ...inheritFont,
+    ...noWrap,
+    ...ellipsis,
+    overflow: 'hidden',
+    fontSize: 13,
+    color: color.ink3,
+  },
+  track: {
+    ...asDiv,
+    width: '100%',
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: gutter,
+    cursor: 'pointer',
+  },
+  busy: { cursor: 'default' },
+  pressed: { backgroundColor: color.surface2 },
+  trackText: { ...inheritFont, flexShrink: 1, fontSize: 15, ...weight(400), color: color.ink },
+  playing: weight(600),
+  // A track's play sign is drawn in outline, as the design's; the playing one has its bars.
+  glyph: {
+    ...asDiv,
+    width: 22,
+    height: 22,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
 
 interface Folder {
   id: string;
@@ -71,8 +126,8 @@ function FolderBody({ folder }: { readonly folder: ReturnType<typeof useFolder> 
   const tracks = items?.filter((item) => !isUPnPContainer(item)) ?? [];
   return (
     <>
-      {items === null && <SheetLoading />}
-      {items?.length === 0 && <SheetEmpty>{t('upnpEmptyFolder')}</SheetEmpty>}
+      {items === null && <ListLoading rows={5} />}
+      {items?.length === 0 && <SheetEmpty icon="folder">{t('upnpEmptyFolder')}</SheetEmpty>}
       {folders.length > 0 && (
         <SetMenu title={t('msFolders')}>
           {folders.map((item) => (
@@ -80,7 +135,7 @@ function FolderBody({ folder }: { readonly folder: ReturnType<typeof useFolder> 
               key={item.id}
               icon="folder"
               label={item.title}
-              onClick={() => {
+              onPress={() => {
                 if (!busy)
                   void folder.browse([...folder.trail, { id: item.id, title: item.title }]);
               }}
@@ -91,24 +146,34 @@ function FolderBody({ folder }: { readonly folder: ReturnType<typeof useFolder> 
       {tracks.length > 0 && (
         <SetMenu title={t('spotifyTracks')}>
           {tracks.map((item) => (
-            <Track
+            <Tap
               key={item.id}
-              type="button"
               disabled={busy}
-              $playing={folder.playing === item.id}
-              onClick={() => {
+              onPress={() => {
                 void folder.play(item);
               }}
+              style={[s.track, busy && s.busy]}
+              pressedStyle={s.pressed}
             >
-              <TrackGlyph aria-hidden="true">
+              <View aria-hidden style={s.glyph}>
                 {folder.playing === item.id ? (
                   <EqualizerBars />
                 ) : (
-                  <Icon.play width="14" height="14" />
+                  <Icon.play
+                    width={14}
+                    height={14}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinejoin="round"
+                    style={{ display: 'block', color: color.ink }}
+                  />
                 )}
-              </TrackGlyph>
-              {item.title}
-            </Track>
+              </View>
+              <Text style={[s.trackText, folder.playing === item.id && s.playing]}>
+                {item.title}
+              </Text>
+            </Tap>
           ))}
         </SetMenu>
       )}
@@ -149,15 +214,17 @@ export function FolderPage({
           : onBack
       }
       onExit={onExit}
-      eyebrow={server.friendlyName}
-      ownHero
+      headline={title}
       label={title}
       scrollKey={trail.map((f) => f.id).join('>')}
     >
-      <FolderHead>
-        {trail.length > 1 && <Crumbs>{trail.map((f) => f.title).join(' › ')}</Crumbs>}
-        <FolderTitle>{title}</FolderTitle>
-      </FolderHead>
+      {trail.length > 0 && (
+        <View style={s.head}>
+          <Text numberOfLines={1} {...paragraph} style={s.crumbs}>
+            {[server.friendlyName, ...trail.map((f) => f.title)].join(' › ')}
+          </Text>
+        </View>
+      )}
       <FolderBody folder={folder} />
       {folder.error && <FloatingHint error>{folder.error}</FloatingHint>}
     </Sheet>

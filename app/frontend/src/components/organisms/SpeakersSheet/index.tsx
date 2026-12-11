@@ -2,189 +2,157 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactElement } from 'react';
-import { Button, Heading } from 'react-aria-components';
+import { Text, View } from 'react-native';
 import { EqualizerBars } from '../../atoms/EqualizerBars';
 import { Icon } from '../../atoms/Icon';
-import { ChoiceList } from '../../molecules/ChoiceList';
-import { ModelArt } from '../../molecules/ModelArt';
 import { PairAlone } from '../SpeakerCard/PairAlone';
 import { SetMenu } from '../../molecules/SetMenu';
-import { SetItem } from '../../molecules/SetItem';
+import { SheetHead } from '../../molecules/SheetHead';
 import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { describePlayback } from '../../../lib/playback';
-import { sourceOf, sourcesOf, type Source } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { SelectedRoom } from '../../../hooks/useSelectedRoom';
-import type { usePlayback } from '../../../hooks/usePlayback';
+import type { Playback } from '../../../hooks/usePlayback';
 import { useRoomUpdate } from '../../../hooks/updates';
-import { updatingLine } from '../Dock';
+import { updatingLine } from '../SpeakerBar';
+import { Tap } from '../../../ui/Tap';
+import { color } from '../../../ui/tokens';
+import { sp } from './look';
+import { SpeakerActions } from './Actions';
+import { Disc, SheetBody } from './parts';
+
+const moreGlyph = { display: 'block', color: color.ink3 } as const;
 
 interface Props {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly selected: SelectedRoom;
-  readonly playback: ReturnType<typeof usePlayback>;
+  readonly playback: Pick<Playback, 'roomPower' | 'setSource'>;
   readonly onSettings: (room: Room) => void;
+  // Now playing's Group sheet, for the selected speaker.
+  readonly onGroup: () => void;
 }
 
 // One speaker: its drawing, its name, what it plays (or that it is offline, or how far its
-// update is), and a tick on the one this page controls. A tap makes it the one.
+// update is), and a bar on the left of the one this page controls. A tap makes it the one;
+// its ··· holds the rest.
 function SpeakerRow({
   room,
   on,
+  first,
   onSelect,
+  onMore,
 }: {
   readonly room: Room;
   readonly on: boolean;
+  readonly first: boolean;
   readonly onSelect: () => void;
-}) {
+  readonly onMore: () => void;
+}): ReactElement {
   const { t } = useI18n();
   const view = describePlayback(room.now, t, speakerArg(room));
   const update = useRoomUpdate(room);
   let status = room.online ? view.status : t('offline');
   if (update) status = updatingLine(update, t);
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={on}
-      className="spks-row"
-      disabled={!room.online}
-      onClick={onSelect}
-    >
-      <span className="spks-disc" aria-hidden="true">
-        <ModelArt model={room.model} />
-      </span>
-      <span className="spks-text">
-        <span className="spks-name">{room.name}</span>
-        <span className="spks-now">
-          {room.online && view.live && !update && <EqualizerBars size={9} />}
-          {status}
-        </span>
-      </span>
-      {on && (
-        <span className="spks-tick" aria-hidden="true">
-          <Icon.check />
-        </span>
-      )}
-    </button>
-  );
-}
-
-// The selected speaker itself: its source (when it has more than one), its settings, and
-// its power.
-function Lead({
-  lead,
-  playback,
-  onSettings,
-}: {
-  readonly lead: Room;
-  readonly playback: Props['playback'];
-  readonly onSettings: () => void;
-}) {
-  const { t } = useI18n();
-  const [choosing, setChoosing] = useState(false);
-  const sources = sourcesOf(lead.sources);
-  const current = sourceOf(lead.now);
-  const on = !!lead.now && !lead.now.standby;
-  // Power waits while the speaker updates.
-  const updating = useRoomUpdate(lead) !== null;
-  return (
-    <>
-      <SetMenu title={lead.name}>
-        {sources.length > 1 && (
-          <SetItem
-            icon="wifi"
-            label={t('source')}
-            meta={t(`src_${current}`)}
-            onClick={() => setChoosing(!choosing)}
-          />
-        )}
-        {choosing && (
-          <div className="spks-choice">
-            <ChoiceList<Source>
-              label={t('source')}
-              value={current}
-              options={sources.map((s) => ({ value: s, label: t(`src_${s}`) }))}
-              onChange={(s) => {
-                setChoosing(false);
-                void playback.setSource(s);
-              }}
-            />
-          </div>
-        )}
-        <SetItem icon="settings" label={t('settings')} onClick={onSettings} />
-      </SetMenu>
-      <PairAlone room={lead} grouped={false} />
-      <div className="spks-actions">
-        <Button
-          className="spks-power"
-          isDisabled={updating}
-          onPress={() => {
-            void playback.power(!on);
-          }}
+    <View style={[sp.item, !first && sp.between, on && sp.chosen, !room.online && sp.off]}>
+      <Tap
+        role="radio"
+        checked={on}
+        disabled={!room.online}
+        onPress={onSelect}
+        style={[sp.pick, !room.online && sp.offPick]}
+      >
+        <Disc model={room.model} />
+        <View style={sp.text}>
+          <Text style={sp.name}>{room.name}</Text>
+          <View style={sp.now}>
+            {room.online && view.live && !update && <EqualizerBars size={9} />}
+            <Text numberOfLines={1} style={sp.nowText}>
+              {status}
+            </Text>
+          </View>
+        </View>
+      </Tap>
+      {/* A speaker that does not answer can be neither grouped nor switched. */}
+      {room.online && (
+        <Tap
+          label={t('moreFor', { name: room.name })}
+          popup="dialog"
+          onPress={onMore}
+          style={sp.more}
+          pressedStyle={sp.morePressed}
         >
-          <Icon.power aria-hidden="true" />
-          {t(on ? 'powerOffName' : 'powerOnName', { name: lead.name })}
-        </Button>
-      </div>
-    </>
+          <Icon.more width={20} height={20} style={moreGlyph} />
+        </Tap>
+      )}
+    </View>
   );
 }
 
 // Which speaker this page controls, as the design's "Speaker wisselen": every speaker as a
-// row (its drawing, what it plays, a tick on the one selected), then the selected one's
-// source, settings and power. Grouping has its own sheet, from now playing's Group.
+// row (its drawing, what it plays, a bar on the one selected), each with a ··· for its
+// settings, its group and its power.
 export function SpeakersSheet({
   open,
   onClose,
   selected,
   playback,
   onSettings,
+  onGroup,
 }: Props): ReactElement {
   const { t } = useI18n();
   const { rooms, lead } = selected;
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Read from the rooms each time, so the sheet shows what the speaker does now.
+  const menuRoom = rooms.find((r) => r.id === menuFor) ?? null;
   return (
-    <SheetModal open={open} onClose={onClose} label={t('speakers')} className="spks-modal">
+    <SheetModal open={open} onClose={onClose} label={t('speakers')} frame="speakers">
       {(close) => (
         <>
-          <span className="ract-grab" aria-hidden="true" />
-          <div className="sheet-head">
-            <Heading slot="title" className="sheet-title">
-              {t('speakers')}
-            </Heading>
-            <Button className="x-btn" aria-label={t('close')} onPress={close}>
-              <Icon.close />
-            </Button>
-          </div>
-          <div className="spks-sheet">
+          <SheetHead title={t('speakers')} onClose={close} />
+          <SheetBody>
             <SetMenu title={t('speakersControl')}>
-              <div role="radiogroup" aria-label={t('speakersControl')} className="spks-rows">
-                {rooms.map((room) => (
+              <View role="radiogroup" aria-label={t('speakersControl')} style={sp.rows}>
+                {rooms.map((room, i) => (
                   <SpeakerRow
                     key={room.id}
                     room={room}
+                    first={i === 0}
                     on={room.id === lead?.id}
                     onSelect={() => {
                       selected.select(room.id);
                       close();
                     }}
+                    onMore={() => setMenuFor(room.id)}
                   />
                 ))}
-              </div>
+              </View>
             </SetMenu>
-            {lead && (
-              <Lead
-                lead={lead}
-                playback={playback}
-                onSettings={() => {
-                  close();
-                  onSettings(lead);
-                }}
-              />
-            )}
-          </div>
+            {lead && <PairAlone room={lead} grouped={false} />}
+          </SheetBody>
+          <SpeakerActions
+            room={menuRoom}
+            selected={menuRoom !== null && menuRoom.id === lead?.id}
+            onClose={() => setMenuFor(null)}
+            onSettings={(room) => {
+              close();
+              onSettings(room);
+            }}
+            onGroup={(room) => {
+              // The group sheet is the selected speaker's: another one becomes it first.
+              if (room.id !== lead?.id) selected.select(room.id);
+              close();
+              onGroup();
+            }}
+            onPower={(room, on) => {
+              void playback.roomPower(room, on);
+            }}
+            onSource={(source) => {
+              void playback.setSource(source);
+            }}
+          />
         </>
       )}
     </SheetModal>

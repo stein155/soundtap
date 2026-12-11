@@ -2,20 +2,28 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import styled from 'styled-components';
+import { StyleSheet, Text } from 'react-native';
 import { useSpeakerResource } from '../../../hooks/speaker/resource';
 import { ensureResource } from '../../../hooks/speaker/store';
 import { getVersion } from '../../../lib/api';
 import { onPressWait, settlePress, type PressWait } from '../../../lib/base';
 import { modelIcon } from '../../../lib/format';
 import { useI18n } from '../../../lib/i18n';
-import { Bubble, Text } from '../Toast/styled';
+import { Bubble } from '../Toast';
+import { color, inheritFont, weight } from '../../../ui/tokens';
 
-// Pinned to the window rather than the TopLayer: it has to show on the setup page too.
-const Pinned = styled(Bubble)`
-  position: fixed;
-  z-index: 90;
-`;
+const s = StyleSheet.create({
+  text: {
+    ...inheritFont,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
+    minWidth: 0,
+    fontSize: 13.5,
+    ...weight(600),
+    color: color.onInk,
+  },
+});
 
 // How often the speaker is asked whether it has seen the press.
 const PRESS_POLL_MS = 1000;
@@ -59,8 +67,9 @@ function Prompt({ wait }: { readonly wait: PressWait }): ReactElement {
   const asking = remote ? 'pressToConfirmRemote' : 'pressToConfirm';
   const key = { waiting: asking, confirmed: 'pressConfirmed', expired: 'pressExpired' } as const;
   return (
-    <Pinned role="status">
-      <Text>{t(key[phase])}</Text>
-    </Pinned>
+    // Pinned to the window rather than the TopLayer: it has to show on the setup page too.
+    <Bubble role="status" pinned>
+      <Text style={s.text}>{t(key[phase])}</Text>
+    </Bubble>
   );
 }

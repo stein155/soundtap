@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type * as React from 'react';
-import { Fill, OriginMark, Rail, Thumb, Track } from './styled';
-import { clamp, useSliderPointer } from './useSliderPointer';
 import type { ReactElement } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { asDiv, color, easeTransform, panY } from '../../../ui/tokens';
+import { useSliderPointer } from './useSliderPointer';
 
 interface Props {
   readonly value: number;
@@ -23,7 +23,53 @@ interface Props {
   readonly tall?: boolean;
 }
 
-// The design's drag slider, as a real slider: a pointer drag anywhere on the track
+const s = StyleSheet.create({
+  track: {
+    ...asDiv,
+    position: 'relative',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 24,
+    cursor: 'pointer',
+    ...panY,
+  },
+  tall: { height: 22 },
+  bar: {
+    position: 'absolute',
+    top: '50%',
+    height: 4,
+    borderRadius: 2,
+    transform: [{ translateY: '-50%' }],
+  },
+  rail: { left: 0, right: 0, backgroundColor: color.rail },
+  fill: { backgroundColor: color.accentFill },
+  originMark: {
+    position: 'absolute',
+    top: '50%',
+    width: 2,
+    height: 14,
+    borderRadius: 999,
+    backgroundColor: color.borderStrong,
+    transform: [{ translateX: '-50%' }, { translateY: '-50%' }],
+  },
+  thumb: {
+    position: 'absolute',
+    top: '50%',
+    width: 22,
+    height: 22,
+    borderRadius: 999,
+    backgroundColor: color.thumb,
+    boxShadow: `0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px ${color.borderStrong}`,
+    transform: [{ translateX: '-50%' }, { translateY: '-50%' }],
+    ...easeTransform,
+  },
+  held: { transform: [{ translateX: '-50%' }, { translateY: '-50%' }, { scale: 1.18 }] },
+});
+
+// The design's drag slider, as a real slider: a drag anywhere on the track
 // (useSliderPointer), arrow keys and Home/End, and role="slider" for screen readers.
 export function Slider({
   value,
@@ -36,39 +82,31 @@ export function Slider({
   valueText,
   tall,
 }: Props): ReactElement {
-  const { track, handlers } = useSliderPointer({ value, min, max, onChange });
+  const { active, props } = useSliderPointer({ value, min, max, step, onChange });
   const span = Math.max(1, max - min);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[e.key];
-    const jump = { Home: min, End: max }[e.key];
-    if (delta === undefined && jump === undefined) return;
-    e.preventDefault();
-    onChange(jump ?? clamp(value + (delta ?? 0), min, max));
-  };
-
   const pct = ((value - min) / span) * 100;
   const originPct = ((origin - min) / span) * 100;
   return (
-    <Track
-      ref={track}
-      $tall={tall}
+    <View
+      {...props}
       role="slider"
-      tabIndex={0}
       aria-label={label}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
       aria-valuetext={valueText}
-      {...handlers}
-      onKeyDown={onKeyDown}
+      style={[s.track, tall === true && s.tall]}
     >
-      <Rail />
-      {origin !== min && <OriginMark style={{ left: `${originPct}%` }} />}
-      <Fill
-        style={{ left: `${Math.min(originPct, pct)}%`, width: `${Math.abs(pct - originPct)}%` }}
+      <View style={[s.bar, s.rail]} />
+      {origin !== min && <View style={[s.originMark, { left: `${originPct}%` }]} />}
+      <View
+        style={[
+          s.bar,
+          s.fill,
+          { left: `${Math.min(originPct, pct)}%`, width: `${Math.abs(pct - originPct)}%` },
+        ]}
       />
-      <Thumb style={{ left: `${pct}%` }} />
-    </Track>
+      <View style={[s.thumb, active && s.held, { left: `${pct}%` }]} />
+    </View>
   );
 }

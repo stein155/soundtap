@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { useRef, useState, type ReactElement } from 'react';
+import { Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { useMinutesLeft } from '../../../hooks/useMinutesLeft';
 import { useI18n } from '../../../lib/i18n';
-import type { ReactElement } from 'react';
-
-const CHOICES = [0, 15, 30, 60, 90];
+import { measure, type Box, type Measured } from '../../../ui/measure';
+import { Tap } from '../../../ui/Tap';
+import { color } from '../../../ui/tokens';
+import { sl } from './look';
+import { SleepChoices } from './Menu';
 
 interface Props {
   // The running timer's length and end (ms since epoch), or null when none runs.
@@ -17,22 +20,29 @@ interface Props {
   readonly light?: boolean | undefined;
 }
 
+const glyph = (size: number, c: string) =>
+  ({ width: size, height: size, style: { display: 'block', color: c, flexShrink: 0 } }) as const;
+
 // What the button says: on now playing a chip, "Sleep timer off" or the time left with a
 // chevron to the menu above it; on a card a row with its value on the right.
 function TriggerText({
-  light = false,
+  light,
   left,
 }: {
-  readonly light?: boolean | undefined;
+  readonly light: boolean;
   readonly left: number | null;
-}) {
+}): ReactElement {
   const { t } = useI18n();
-  if (light && left === null) return <span className="sl-l">{t('sleepTimerOff')}</span>;
+  const text = light ? sl.chipText : sl.rowText;
+  const ink = light ? '#fff' : color.ink3;
+  if (light && left === null) return <Text style={text}>{t('sleepTimerOff')}</Text>;
   return (
     <>
-      <span className="sl-l">{t('sleepTimer')}</span>
-      <span className="sl-v">{left === null ? t('off') : t('sleepMinutes', { n: left })}</span>
-      {light ? <Icon.chevronUp /> : <Icon.chevron />}
+      <Text style={[text, !light && sl.grow]}>{t('sleepTimer')}</Text>
+      <Text style={[text, light && sl.soft]}>
+        {left === null ? t('off') : t('sleepMinutes', { n: left })}
+      </Text>
+      {light ? <Icon.chevronUp {...glyph(14, ink)} /> : <Icon.chevron {...glyph(14, ink)} />}
     </>
   );
 }
@@ -42,43 +52,30 @@ function TriggerText({
 export function SleepMenu({ timer, onChange, light = false }: Props): ReactElement {
   const { t } = useI18n();
   const left = useMinutesLeft(timer?.endsAt ?? null);
-  const selected = String(timer?.minutes ?? 0);
+  const trigger = useRef<Measured>(null);
+  const [at, setAt] = useState<Box | null>(null);
+  const open = () => measure(trigger.current, setAt);
   return (
-    <MenuTrigger>
-      <Button className={`sleeprow${light ? ' on-dark' : ''}`} aria-label={t('sleepTimer')}>
-        <Icon.moon />
+    <View ref={trigger} style={light ? null : { width: '100%' }}>
+      <Tap
+        label={t('sleepTimer')}
+        popup="menu"
+        expanded={at !== null}
+        onPress={open}
+        style={[light ? sl.chip : sl.row, light && at !== null && sl.chipOpen]}
+      >
+        {light && <View style={sl.reach} />}
+        <Icon.moon {...glyph(light ? 16 : 18, light ? '#fff' : color.ink3)} />
         <TriggerText light={light} left={timer ? left : null} />
-      </Button>
-      <Popover className="sl-pop" placement={light ? 'top start' : 'top end'}>
-        <Menu
-          className="sl-menu"
-          aria-label={t('sleepTimer')}
-          selectionMode="single"
-          disallowEmptySelection
-          selectedKeys={[selected]}
-          onSelectionChange={(keys) => {
-            if (keys === 'all') return; // single selection: never every item
-            const value = [...keys].at(0);
-            if (value !== undefined) onChange(Number(value));
-          }}
-        >
-          {CHOICES.map((minutes) => (
-            <MenuItem
-              key={minutes}
-              id={String(minutes)}
-              className="sl-item"
-              textValue={minutes === 0 ? t('off') : t('sleepMinutes', { n: minutes })}
-            >
-              {({ isSelected }) => (
-                <>
-                  {minutes === 0 ? t('off') : t('sleepMinutes', { n: minutes })}
-                  {isSelected && <Icon.check width="16" height="16" aria-hidden="true" />}
-                </>
-              )}
-            </MenuItem>
-          ))}
-        </Menu>
-      </Popover>
-    </MenuTrigger>
+      </Tap>
+      <SleepChoices
+        at={at}
+        start={light}
+        selected={timer?.minutes ?? 0}
+        trigger={trigger}
+        onClose={() => setAt(null)}
+        onChange={onChange}
+      />
+    </View>
   );
 }

@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ProgressBar } from 'react-aria-components';
+import { StyleSheet, Text, View } from 'react-native';
+import { asDiv, inheritFont, radius, weight } from '../../../ui/tokens';
+import { CoverBox, TIMES_H } from './CoverBox';
 import { useI18n } from '../../../lib/i18n';
 import { trackPosition, type TrackPosition } from '../../../lib/api/playback';
 import { usePageVisible } from '../../../hooks/usePageVisible';
@@ -68,8 +70,48 @@ function useTrackPosition(
 const hasEnd = (time: TrackPosition | null): time is TrackPosition =>
   time !== null && time.durationMs > 0 && !Number.isNaN(time.durationMs);
 
+const s = StyleSheet.create({
+  // The shadow on a box of its own: Android clips a view's own shadow with its overflow.
+  shade: {
+    ...asDiv,
+    borderRadius: radius,
+    boxShadow: '0 22px 50px -16px rgba(0, 0, 0, 0.6)',
+  },
+  frame: {
+    ...asDiv,
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: radius,
+  },
+  line: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 4,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  },
+  fill: { height: '100%', backgroundColor: '#fff' },
+  times: {
+    ...asDiv,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    height: TIMES_H,
+    paddingTop: 6,
+    opacity: 0.75,
+  },
+  time: {
+    ...inheritFont,
+    ...weight(600),
+    fontSize: 11,
+    lineHeight: 16,
+    fontVariant: ['tabular-nums'],
+    color: '#fff',
+  },
+});
+
 // The artwork as now playing shows it: a square that takes the height the controls leave
-// (home.css), with how far the track is as a thin line inside its bottom edge and the time
+// (CoverBox), with how far the track is as a thin line inside its bottom edge and the time
 // played and left under it. Only shown, not dragged.
 export function ArtFrame({
   time,
@@ -82,34 +124,34 @@ export function ArtFrame({
   const read = time ?? null;
   const timed = hasEnd(read) ? read : null;
   const left = timed ? Math.max(0, timed.durationMs - timed.positionMs) : 0;
+  const part = timed ? Math.min(1, timed.positionMs / timed.durationMs) : 0;
   return (
-    <div className="np-cover">
-      <div className="np-cover-in">
-        <div className="np-frame">
+    <CoverBox>
+      <View style={s.shade}>
+        <View testID="np-frame" style={s.frame}>
           {children}
           {timed && (
-            <ProgressBar
-              className="np-progress"
+            <View
+              role="progressbar"
               aria-label={t('trackPosition')}
-              value={timed.positionMs}
-              minValue={0}
-              maxValue={timed.durationMs}
-              valueLabel={`${clock(timed.positionMs)} / ${clock(timed.durationMs)}`}
+              aria-valuenow={timed.positionMs}
+              aria-valuemin={0}
+              aria-valuemax={timed.durationMs}
+              aria-valuetext={`${clock(timed.positionMs)} / ${clock(timed.durationMs)}`}
+              style={s.line}
             >
-              {({ percentage }) => (
-                <span className="np-progress-fill" style={{ width: `${percentage ?? 0}%` }} />
-              )}
-            </ProgressBar>
+              <View style={[s.fill, { width: `${part * 100}%` }]} />
+            </View>
           )}
-        </div>
-        {timed && (
-          <div className="np-times" aria-hidden="true">
-            <span>{clock(timed.positionMs)}</span>
-            <span>{`−${clock(left)}`}</span>
-          </div>
-        )}
-      </div>
-    </div>
+        </View>
+      </View>
+      {timed && (
+        <View testID="np-times" aria-hidden style={s.times}>
+          <Text style={s.time}>{clock(timed.positionMs)}</Text>
+          <Text style={s.time}>{`−${clock(left)}`}</Text>
+        </View>
+      )}
+    </CoverBox>
   );
 }
 

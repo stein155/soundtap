@@ -66,6 +66,15 @@ const UNITS: Unit[] = [['day', 86400], ['hour', 3600], ['minute', 60], SECONDS];
 export function timeAgo(stoppedAt: string, lang: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(stoppedAt)) / 1000));
   if (Number.isNaN(seconds)) return '';
+  // An engine without a relative format (the app's Hermes fills it in: native/intl.ts):
+  // the time of day, or the date for longer ago, in the same language.
+  if (typeof Intl.RelativeTimeFormat !== 'function') return clockTime(stoppedAt, lang, seconds);
   const [unit, size] = UNITS.find(([, s]) => seconds >= s) ?? SECONDS;
   return new Intl.RelativeTimeFormat(lang).format(-Math.floor(seconds / size), unit);
+}
+
+function clockTime(stoppedAt: string, lang: string, seconds: number): string {
+  const options: Intl.DateTimeFormatOptions =
+    seconds < 86400 ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short' };
+  return new Intl.DateTimeFormat(lang, options).format(new Date(stoppedAt));
 }

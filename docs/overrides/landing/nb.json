@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom med alt.",
   "multiroom_text": "Alle høyttalerne i takt, hver med sitt eget volum. En Raspberry Pi eller en hvilken som helst Snapcast-spiller kan bli med.",
   "ha_title": "Home Assistant, innebygd.",
-  "ha_text": "MQTT rett ut av esken: av og på, volum, forhåndsinnstillinger og det som spilles.",
+  "ha_text": "Via SoundTap-integrasjonen: av og på, volum, forhåndsinnstillinger og det som spilles. MQTT for andre huber.",
   "music_title": "Din egen musikk.",
   "music_text": "Bla gjennom NAS-en eller medieserveren din, eller send musikk fra BubbleUPnP og VLC.",
   "cloud_title": "Ingen sky. Ingen konto. Ingen boks.",

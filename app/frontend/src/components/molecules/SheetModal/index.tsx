@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, type ReactNode, type ReactElement } from 'react';
-import { Dialog, Modal, ModalOverlay } from 'react-aria-components';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useEscape } from '../../../hooks/useEscape';
-import { settleExit } from './motion';
-import { swipeToClose } from './swipe';
+import { useInsets } from '../../../ui/insets';
+import { useReducedMotion } from '../../../ui/motion';
+import { color, dim, radius } from '../../../ui/tokens';
+import { useDesktop } from '../../../ui/useDesktop';
+import { frameStyle, type SheetFrame } from './frames';
+import { LayerMotion } from './gesture';
+import { LayerHost } from './host';
+import { SheetScroll } from './scroll';
+import type { SheetVariant } from './variant';
 
-export type SheetVariant = 'sheet' | 'full' | 'page' | 'drawer' | 'dialog';
+export { SheetScroll, useSheetScroll } from './scroll';
+export type { SheetFrame } from './frames';
+export type { SheetVariant } from './variant';
 
 interface Props {
   readonly open: boolean;
@@ -15,95 +24,155 @@ interface Props {
   // The dialog's accessible name.
   readonly label: string;
   readonly variant?: SheetVariant;
-  // Extra classes on the sheet itself (a background, a layout).
-  readonly className?: string;
+  // How the layer is framed beyond its variant (frames.ts).
+  readonly frame?: SheetFrame | undefined;
   // The content, or a function of the sheet's own close.
   readonly children: ReactNode | ((close: () => void) => ReactNode);
 }
 
+// As wide as the widest phone; a wide window keeps a layer a column of reading width in the
+// middle, with the app still around it. Now playing keeps the app's width: it is a picture.
+const PHONE = 440;
+const COLUMN = 560;
+const SHELL = 1024;
+
+const s = StyleSheet.create({
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  left: { alignItems: 'flex-start', justifyContent: 'flex-start' },
+  center: { justifyContent: 'center', padding: 24 },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: dim },
+  sheet: {
+    width: '100%',
+    backgroundColor: color.bg,
+    borderTopLeftRadius: radius,
+    borderTopRightRadius: radius,
+    overflow: 'hidden',
+  },
+  full: { borderRadius: 0 },
+  dialog: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 14,
+    backgroundColor: color.surface,
+    boxShadow: '0 10px 40px rgba(0, 0, 0, 0.3)',
+  },
+  drawer: {
+    width: '85%',
+    maxWidth: 332,
+    height: '100%',
+    backgroundColor: color.surface,
+    boxShadow: '10px 0 30px rgba(0, 0, 0, 0.18)',
+  },
+  // The dialog takes the focus itself as it opens; its controls keep their rings.
+  box: { outlineWidth: 0 },
+});
+
+function widthFor(desktop: boolean, frame: SheetFrame | undefined): number {
+  if (!desktop) return PHONE;
+  return frame === 'player' ? SHELL : COLUMN;
+}
+
+// How the layer moves with its motion: a sheet slides, the drawer comes from the left, a
+// page fades, a dialog pops.
+function moved(variant: SheetVariant, size: number, motion: LayerMotion) {
+  const by = (to: number) => motion.away.interpolate({ inputRange: [0, 1], outputRange: [0, to] });
+  const fade = motion.away.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const pop = motion.away.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] });
+  return {
+    sheet: { transform: [{ translateY: by(size) }] },
+    full: { transform: [{ translateY: by(size) }] },
+    drawer: { transform: [{ translateX: by(-size) }] },
+    page: { opacity: fade },
+    dialog: { opacity: fade, transform: [{ scale: pop }] },
+  }[variant];
+}
+
+// Whether the layer is drawn, and its entrance and exit: it stays drawn while it leaves,
+// until its exit has run, and its entrance starts once it is on the screen.
+function useShown(open: boolean, motion: LayerMotion): [boolean, () => void] {
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(open);
+  const [drawn, setDrawn] = useState(false);
+  if (open && !shown) setShown(true);
+  useEffect(() => {
+    if (open && !drawn) return undefined;
+    const run = motion.move(open, reduced);
+    run.start(({ finished }) => {
+      if (finished && !open) {
+        setShown(false);
+        setDrawn(false);
+      }
+    });
+    return () => run.stop();
+  }, [open, drawn, reduced, motion]);
+  return [shown, () => setDrawn(true)];
+}
+
 // A layer over the page: a sheet from the bottom, a full-height one, the drawer from the
-// left, a plain page from the right, as Stockholm's settings, or a dialog in the middle for
-// a question. It traps focus, closes on
-// Escape and on the phone's back, and animates in and out (the styles are in
-// pages/HomePage/home.css). All but the page also dim what is under them and close on a tap
-// outside and on a swipe (a sheet down, the drawer left).
+// left, a plain page that replaces the app (Stockholm's settings: it fades), or a dialog in
+// the middle for a question (gesture.ts moves them). Escape and the device's back close it,
+// one level at a time, and so does a press on the dim. Where it lives is the platform's
+// (host.tsx).
 export function SheetModal({
   open,
   onClose,
   label,
   variant = 'sheet',
-  className,
+  frame,
   children,
 }: Props): ReactElement {
-  // Only useEscape closes on Escape, one level at a time: the overlay's own handling would
-  // take the key first and close every level at once.
+  // On the back stack below the pages it holds, so back steps out of a page first and
+  // closes the layer last.
   useEscape(open, onClose, true);
-  const cls = {
-    sheet: 'sheet',
-    full: 'sheet full',
-    page: 'sheet full page',
-    drawer: 'drawer',
-    dialog: 'sheet dialog',
-  };
-  const overlay = { sheet: '', full: '', page: ' bare', drawer: ' left', dialog: ' center' };
-  return (
-    <ModalOverlay
-      className={`overlay${overlay[variant]}`}
-      isDismissable
-      isKeyboardDismissDisabled
-      isOpen={open}
-      // A layer closed while it was still coming in leaves from where it was.
-      onExit={settleExit}
-      onOpenChange={(v) => {
-        if (!v) onClose();
-      }}
-    >
-      <Modal className={`${cls[variant]}${className ? ` ${className}` : ''}`}>
-        <Dialog className="dlg" aria-label={label}>
-          {({ close }): ReactNode => {
-            const body = typeof children === 'function' ? children(close) : children;
-            if (variant === 'page' || variant === 'dialog') return body;
-            return (
-              <SwipeClose drawer={variant === 'drawer'} onClose={close}>
-                {body}
-              </SwipeClose>
-            );
-          }}
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
-  );
-}
-
-// SwipeClose lets a finger drag a sheet down, or the drawer to the left, and closes it
-// when let go far or fast enough; otherwise it springs back. The direction locks after
-// a few pixels: a sideways swipe stays the speaker tray's or a slider's, and a swipe that
-// starts in a list scrolled away from its top stays the list's. While the layer follows
-// the finger its moves are not passive, so nothing under it scrolls along. The wrapper is
-// display: contents, so the layout is the layer's own, and the exit animation runs on
-// from where the finger let go.
-function SwipeClose({
-  drawer,
-  onClose,
-  children,
-}: {
-  readonly drawer: boolean;
-  readonly onClose: () => void;
-  readonly children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
+  const { width, height } = useWindowDimensions();
+  const { top, bottom } = useInsets();
+  const desktop = useDesktop();
+  const [motion] = useState(() => new LayerMotion());
+  const drawer = variant === 'drawer';
+  const sheetHeight = variant === 'sheet' ? height - Math.max(56, top + 8) : height;
+  const size = drawer ? Math.min(width * 0.85, 332) : sheetHeight;
   useEffect(() => {
-    close.current = onClose;
-  });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    return swipeToClose(el, drawer, () => close.current());
-  }, [drawer]);
+    motion.configure({ variant, size, onClose });
+  }, [motion, variant, size, onClose]);
+  const [shown, onShown] = useShown(open, motion);
+  const wide = widthFor(desktop, frame);
+  const look = {
+    sheet: [s.sheet, { height: sheetHeight, maxWidth: wide }],
+    full: [s.sheet, s.full, { height, maxWidth: wide }],
+    page: [s.sheet, s.full, { height, maxWidth: wide }],
+    drawer: [s.drawer, desktop && { marginLeft: Math.max(0, (width - SHELL) / 2) }],
+    dialog: [s.dialog],
+  }[variant];
+  const body = typeof children === 'function' ? children(onClose) : children;
   return (
-    <div ref={ref} style={{ display: 'contents' }}>
-      {children}
-    </div>
+    <LayerHost visible={shown} onShown={onShown} onBack={onClose}>
+      <View style={[s.overlay, drawer && s.left, variant === 'dialog' && s.center]}>
+        {variant !== 'page' && (
+          <Animated.View style={[s.dim, { opacity: motion.shade }]}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={onClose}
+              aria-label={label}
+              tabIndex={-1}
+            />
+          </Animated.View>
+        )}
+        <Animated.View
+          role="dialog"
+          aria-modal
+          aria-label={label}
+          tabIndex={-1}
+          style={[
+            look,
+            s.box,
+            frame && frameStyle(frame, { height, top, bottom }),
+            moved(variant, size, motion),
+          ]}
+          {...motion.pan.panHandlers}
+        >
+          <SheetScroll.Provider value={motion.report}>{body}</SheetScroll.Provider>
+        </Animated.View>
+      </View>
+    </LayerHost>
   );
 }

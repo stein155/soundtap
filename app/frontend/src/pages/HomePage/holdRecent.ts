@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { usePlayback } from '../../hooks/usePlayback';
+import type { Playback } from '../../hooks/usePlayback';
 import { spotifyEntry, stationEntry } from '../../lib/favorites';
 import type { RecentItem } from '../../lib/recent';
 import type { Layers } from './useLayers';
@@ -10,7 +10,7 @@ import type { Layers } from './useLayers';
 // a result, so the presets open and a tap on a slot stores it there.
 export function holdRecent(
   layers: Pick<Layers, 'holdForPreset'>,
-  playback: Pick<ReturnType<typeof usePlayback>, 'pick' | 'storeSpotify'>,
+  playback: Pick<Playback, 'pick' | 'storeSpotify'>,
   item: RecentItem
 ): void {
   if (item.tuneInId) {

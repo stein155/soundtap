@@ -14,9 +14,10 @@ import { useDiscardConfirm } from '../../../molecules/ConfirmSheet';
 import { Integration, Integrations, SettingsOverview, type Receiver } from '../SettingsOverview';
 import { SpeakerSettings } from '../SpeakerSettings';
 import { Mqtt } from '../Mqtt';
-import { useI18n, type I18nKey } from '../../../../lib/i18n';
+import { useI18n, type I18nKey, type TranslateFn } from '../../../../lib/i18n';
 import type { Room } from '../../../../hooks/useRooms';
 import { SubPageContext, type SubPage } from '../../../../hooks/useSubPage';
+import { Hideable, PortalHost, type PortalLayer } from '../../../../ui/portal';
 
 interface Props {
   readonly rooms: Room[];
@@ -54,22 +55,14 @@ interface Location {
 }
 const OVERVIEW: Location = { speakerId: null, page: null };
 
-type T = ReturnType<typeof useI18n>['t'];
-
-// The small line above the headline.
-function eyebrowOf(t: T, sub: SubPage | null, room: Room | null, page: Page | null) {
-  if (sub) return sub.eyebrow || room?.name || t('settings');
-  if (room) return page ? room.name : t('speaker');
-  return page ? t('settings') : null;
-}
-
-function headlineOf(t: T, sub: SubPage | null, room: Room | null, page: Page | null) {
+function headlineOf(t: TranslateFn, sub: SubPage | null, room: Room | null, page: Page | null) {
   if (sub) return sub.title;
   if (page !== null) {
     const title = PAGE_TITLE[page];
     return typeof title === 'string' ? t(title) : title.brand;
   }
-  return room ? room.name : t('settings');
+  // A speaker's own page shows its name by its picture.
+  return room ? t('speaker') : t('settings');
 }
 
 // The Integrations list and the pages below it; null for any other page.
@@ -101,7 +94,7 @@ export function SettingsSheet({
   const [at, setAt] = useState<Location>({ speakerId, page: null });
   // A row's own page (language, Wi-Fi, ...), drawn over the list it came from.
   const [sub, setSub] = useState<SubPage | null>(null);
-  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  const [layer, setLayer] = useState<PortalLayer | null>(null);
   const host = useMemo(() => ({ layer, show: setSub }), [layer]);
 
   // Whether the page on screen holds unsaved edits: leaving it asks first.
@@ -156,18 +149,16 @@ export function SettingsSheet({
     <Sheet
       bar={deep ? undefined : bar}
       onExit={exit}
-      ownHero={!!room && !at.page && !sub}
       scrollKey={`${String(at.speakerId)}|${String(at.page)}|${String(sub?.title)}`}
       onBack={deep ? back : undefined}
       backLabel={t('back')}
-      eyebrow={eyebrowOf(t, sub, room, at.page)}
       headline={headlineOf(t, sub, room, at.page)}
       label={t('settings')}
       action={sub?.action}
     >
       <SubPageContext.Provider value={host}>
-        <div hidden={!!sub}>{body}</div>
-        <div ref={setLayer} hidden={!sub} />
+        <Hideable hidden={!!sub}>{body}</Hideable>
+        <PortalHost onLayer={setLayer} hidden={!sub} />
       </SubPageContext.Provider>
       {discard.sheet}
     </Sheet>

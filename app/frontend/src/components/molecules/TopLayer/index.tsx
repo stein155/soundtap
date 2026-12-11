@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 // action taken in a sheet can still be read and undone from there.
 export function TopLayer({ children }: { children: ReactNode }): ReactElement {
   return createPortal(
-    <div className="top-layer" data-react-aria-top-layer="true">
+    <div className="top-layer" data-top-layer="true">
       <div className="top-layer-frame">{children}</div>
     </div>,
     document.body

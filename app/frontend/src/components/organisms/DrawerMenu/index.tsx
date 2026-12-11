@@ -2,41 +2,53 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, type ReactNode, type ReactElement } from 'react';
-import { Button } from 'react-aria-components';
+import { Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { SheetModal } from '../../molecules/SheetModal';
-import { exitDuration } from '../../molecules/SheetModal/motion';
+import { exitDuration } from '../../molecules/SheetModal/exit';
 import { useI18n } from '../../../lib/i18n';
+import { Tap } from '../../../ui/Tap';
+import { color } from '../../../ui/tokens';
+import { m } from './look';
 
 function Row({
   icon,
-  color,
-  active,
+  source,
+  active = false,
   onPress,
   children,
 }: {
   readonly icon: ReactNode;
   // A source's own colour, for the bar of the active row.
-  readonly color?: string;
+  readonly source?: string;
   readonly active?: boolean;
   readonly onPress: () => void;
   readonly children: string;
-}) {
+}): ReactElement {
   return (
-    <Button
-      className="mrow"
-      // React Aria's Button takes no undefined style or aria-current: a prop it does not
-      // get stays off, as undefined would.
-      {...(color && { style: { '--source': color } })}
-      data-active={active === true || undefined}
-      {...(active === true && { 'aria-current': 'page' as const })}
+    <Tap
+      current={active}
       onPress={onPress}
+      style={[m.row, active && { boxShadow: `inset 5px 0 0 ${source ?? color.ink}` }]}
+      pressedStyle={m.pressed}
+      focusStyle={m.inside}
     >
-      <span className="mico">{icon}</span>
-      {children}
-    </Button>
+      <View style={[m.icon, !active && m.grey]}>{icon}</View>
+      <Text style={[m.text, active && m.on]}>{children}</Text>
+    </Tap>
   );
 }
+
+// An icon drawn in the row's own ink, 22 px square unless it says otherwise.
+const mark = (width = 22, height = 22) =>
+  ({
+    width,
+    height,
+    style: {
+      display: 'block',
+      color: color.ink,
+    },
+  }) as const;
 
 // The main pages the menu goes to, besides the start page (Just for You).
 export type DrawerPage = 'spotify' | 'tunein' | 'mediaservers' | 'settings';
@@ -84,38 +96,42 @@ export function DrawerMenu({
   };
   return (
     <SheetModal open={open} onClose={onClose} label={t('menu')} variant="drawer">
-      <nav className="menu">
-        <Row icon={<Icon.clock />} active={!at} onPress={() => go(onRecent)}>
+      <View role="navigation" style={m.menu}>
+        <Row icon={<Icon.clock {...mark()} />} active={!at} onPress={() => go(onRecent)}>
           {t('justForYou')}
         </Row>
         <Row
-          icon={<Icon.spotifyMark />}
-          color="#1ed760"
+          icon={<Icon.spotifyInMenu {...mark()} />}
+          source="#1ed760"
           active={at === 'spotify'}
           onPress={() => go(onSpotify)}
         >
           Spotify
         </Row>
         <Row
-          icon={<Icon.tuneinMark />}
-          color="#1c203c"
+          icon={<Icon.tuneinMark {...mark(36, 16)} />}
+          source="#1c203c"
           active={at === 'tunein'}
           onPress={() => go(onTuneIn)}
         >
           TuneIn
         </Row>
         <Row
-          icon={<Icon.folder />}
+          icon={<Icon.folder {...mark()} />}
           active={at === 'mediaservers'}
           onPress={() => go(onMediaServers)}
         >
           {t('page_mediaservers')}
         </Row>
-        <hr />
-        <Row icon={<Icon.settings />} active={at === 'settings'} onPress={() => go(onSettings)}>
+        <View role="separator" style={m.rule} />
+        <Row
+          icon={<Icon.settings {...mark()} />}
+          active={at === 'settings'}
+          onPress={() => go(onSettings)}
+        >
           {t('settings')}
         </Row>
-      </nav>
+      </View>
     </SheetModal>
   );
 }

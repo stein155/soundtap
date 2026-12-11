@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom met alles.",
   "multiroom_text": "Alle luidsprekers spelen precies gelijk, elk op zijn eigen volume. Een Raspberry Pi of een andere Snapcast-speler kan meedoen.",
   "ha_title": "Home Assistant, ingebouwd.",
-  "ha_text": "MQTT werkt meteen: aan en uit, volume, presets en wat er speelt.",
+  "ha_text": "Via de SoundTap-integratie: aan en uit, volume, presets en wat er speelt. MQTT voor andere hubs.",
   "music_title": "Je eigen muziek.",
   "music_text": "Blader door je NAS of mediaserver, of stuur muziek vanuit BubbleUPnP en VLC.",
   "cloud_title": "Geen cloud. Geen account.",

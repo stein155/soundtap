@@ -11,7 +11,7 @@ import {
   setSoundbarChoice,
   type SoundbarChoice,
 } from '../../../../lib/api/settings';
-import { Card, Head, Name } from './styled';
+import { Card, Head, Name } from './parts';
 
 const AUDIO_MODES = [
   ['normal', 'audioModeNormal'],

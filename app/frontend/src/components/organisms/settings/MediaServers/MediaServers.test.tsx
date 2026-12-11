@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import * as api from '../../../../lib/api';
 import type { UPnPItem } from '../../../../lib/types';
@@ -96,10 +96,32 @@ describe('MediaServers', () => {
     const { findByText, getByRole, queryByText } = renderWithI18n(
       <MediaServers speaker="Kitchen" speakerName="Kitchen" />
     );
-    expect(await findByText('Couldn’t reach Kitchen. Try again.')).toBeTruthy();
+    expect(await findByText('Kitchen isn’t reachable. Try again.')).toBeTruthy();
     expect(queryByText('No media servers found')).toBeNull();
     fireEvent.click(getByRole('button', { name: 'Search again' }));
     expect(await findByText('No media servers found')).toBeTruthy();
     expect(api.searchUPnPServers).toHaveBeenCalledWith('Kitchen');
+  });
+
+  it('says it is searching, with no search again until it is done', async () => {
+    let answer: (servers: []) => void = vi.fn();
+    vi.mocked(api.getUPnPServers).mockReturnValueOnce(
+      new Promise((r) => {
+        answer = r;
+      })
+    );
+    const { getByRole, queryByRole, findByText } = renderWithI18n(
+      <MediaServers speaker="" speakerName="Kitchen" />
+    );
+    expect(getByRole('status').textContent).toBe('Searching for media servers…');
+    expect(queryByRole('button', { name: 'Search again' })).toBeNull();
+    await act(async () => answer([]));
+    expect(await findByText('No media servers found')).toBeTruthy();
+    expect(
+      await findByText(
+        'Turn on the media server on your NAS or computer, on the same Wi-Fi network.'
+      )
+    ).toBeTruthy();
+    expect(getByRole('button', { name: 'Search again' })).toBeTruthy();
   });
 });

@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { getRecent, removeRecent } from '../lib/api';
 import { recentItems, type RecentItem } from '../lib/recent';
 
-// The speaker records an entry when a station stops or is replaced; give it a moment.
+// The speaker records an entry when a station stops or is replaced; give it a moment. A
+// switch to another speaker reads its list at once: nothing changed on it to wait for.
 const RECORD_DELAY_MS = 800;
 // After a failed read, the list shown stays and the read is tried again.
 const RETRY_MS = 15000;
@@ -15,6 +16,8 @@ const removalOf = (speaker: string, item: RecentItem) => `${speaker} ${item.key}
 
 export interface Recent {
   items: RecentItem[];
+  // False until the selected speaker's list was read once (the home page's skeleton).
+  loaded: boolean;
   remove: (item: RecentItem) => Promise<void>;
 }
 
@@ -27,11 +30,16 @@ export function useRecent(
 ): Recent {
   // Kept with the speaker it belongs to: after a switch the previous room's history is not
   // shown, or played, under the new one while its own is still loading.
-  const [read, setRead] = useState<{ speaker: string; items: RecentItem[] }>({
+  const [read, setRead] = useState<{ speaker: string; items: RecentItem[]; loaded?: boolean }>({
     speaker,
     items: [],
   });
+  // Each speaker's list as last read: switched back to, it shows at once while it is read
+  // again, instead of an empty rail and a skeleton.
+  const [known, setKnown] = useState<Partial<Record<string, RecentItem[]>>>({});
   const [generation, setGeneration] = useState(0);
+  // The speaker the last read was for, to tell a switch from a change on the same one.
+  const readFor = useRef<string | null>(null);
   // Entries being removed: a read that started before the DELETE must not bring them back.
   const removing = useRef(new Set<string>());
   useEffect(() => {
@@ -41,16 +49,19 @@ export function useRecent(
       id = setTimeout(() => {
         void getRecent(speaker).then((list) => {
           if (!live) return;
-          if (list)
-            setRead({
-              speaker,
-              items: recentItems(list).filter((i) => !removing.current.has(removalOf(speaker, i))),
-            });
-          else load(RETRY_MS);
+          if (list) {
+            const items = recentItems(list).filter(
+              (i) => !removing.current.has(removalOf(speaker, i))
+            );
+            setRead({ speaker, loaded: true, items });
+            setKnown((k) => ({ ...k, [speaker]: items }));
+          } else load(RETRY_MS);
         });
       }, after);
     };
-    load(RECORD_DELAY_MS);
+    const switched = readFor.current !== speaker;
+    readFor.current = speaker;
+    load(switched ? 0 : RECORD_DELAY_MS);
     return () => {
       live = false;
       clearTimeout(id);
@@ -70,5 +81,7 @@ export function useRecent(
     if (failure) onFail?.(failure.reason);
     setGeneration((g) => g + 1);
   };
-  return { items: read.speaker === speaker ? read.items : [], remove };
+  if (read.speaker === speaker) return { items: read.items, loaded: read.loaded === true, remove };
+  const before = known[speaker];
+  return { items: before ?? [], loaded: before !== undefined, remove };
 }

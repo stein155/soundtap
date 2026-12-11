@@ -105,7 +105,7 @@ function audit(band) {
   const found = new Set();
   if (!ins[band]) return [];
   for (const [el, kind] of targets()) {
-    if (!shown(el) || (band === 'bottom' && el.closest('.spkbar-wrap'))) continue;
+    if (!shown(el) || (band === 'bottom' && el.closest('[data-testid="spkbar-wrap"]'))) continue;
     const box = clip(el, kind === 'control' ? el.getBoundingClientRect() : textBox(el));
     if (box && onTopWithin(el, box, from, to)) found.add(`${kind} ${describe(el)}`);
   }
@@ -175,7 +175,7 @@ function sides() {
 
 // The docked speaker bar: under its 64 px of content, max(0, inset - 16px) and no more.
 function bars() {
-  return [...document.querySelectorAll('.spkbar')]
+  return [...document.querySelectorAll('[data-testid="spkbar"]')]
     .filter((el) => shown(el) && el.getBoundingClientRect().top < innerHeight)
     .map((el) => {
       const r = el.getBoundingClientRect();
@@ -197,10 +197,10 @@ function edges() {
   const off = (a, b) => Math.abs(a - b) > 0.5;
   const body = document.body.getBoundingClientRect();
   if (off(body.bottom, H)) out.push(`the page ends ${Math.round(H - body.bottom)} px short`);
-  for (const el of document.querySelectorAll('.dock, .sheet:not(.dialog)')) {
+  for (const el of document.querySelectorAll('[data-testid="dock"], .sheet:not(.dialog)')) {
     if (!shown(el)) continue;
     const r = el.getBoundingClientRect();
-    const name = `.${el.className.trim().split(/\s+/u).join('.')}`;
+    const name = el.className ? `.${el.className.trim().split(/\s+/u).join('.')}` : 'the dock';
     if (off(r.bottom, H)) out.push(`${name} ends ${Math.round(H - r.bottom)} px short`);
     if (el.matches('.sheet.full') && off(r.top, 0)) out.push(`${name} starts at ${r.top}`);
   }

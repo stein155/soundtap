@@ -60,7 +60,7 @@ describe('SettingsOverview', () => {
     );
     const living = getByRole('button', { name: /Living room.*SoundTouch 10/u });
     expect(living.textContent).not.toMatch(/this speaker/u);
-    expect(getByRole('button', { name: /Kitchen.*Offline/u })).toBeTruthy();
+    expect(getByRole('button', { name: /Kitchen.*Not responding/u })).toBeTruthy();
     expect(await findByRole('button', { name: /Bedroom.*Wireless Link.*Update/u })).toBeTruthy();
     expect(getByRole('button', { name: /Living room/u }).textContent).not.toMatch(/Update/u);
   });

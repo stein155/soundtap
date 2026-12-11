@@ -13,6 +13,7 @@
 
 import { normalizeNowPlaying } from './api/playback';
 import { apiURL } from './base';
+import { absolute } from './origin';
 import type { NowPlaying } from './types';
 
 // An event's JSON object, or null when it is no JSON or no object: such an event is skipped.
@@ -69,7 +70,7 @@ function watched(
   };
   function open() {
     if (closed) return;
-    const source = new EventSource(url);
+    const source = new EventSource(absolute(url));
     es = source;
     // A callback already queued when this stream was closed or replaced belongs to the
     // speaker or connection before: it must not reach the one shown now.

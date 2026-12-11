@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useState, type ReactElement } from 'react';
+import { Text } from 'react-native';
 import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
@@ -15,6 +16,7 @@ import { useI18n } from '../../../../lib/i18n';
 import { versionLabel } from '../../../../lib/version';
 import type { VersionInfo } from '../../../../lib/types';
 import { VersionCard } from './VersionCard';
+import { InlineLink } from '../../../../ui/InlineLink';
 
 // Bose's own update files, kept by others: the link the installer gives too.
 const BOSE_ARCHIVE = 'https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/';
@@ -26,9 +28,7 @@ function ArchiveNote() {
   return (
     <>
       {before}
-      <a href={BOSE_ARCHIVE} target="_blank" rel="noreferrer">
-        {t('updatesArchiveLink')}
-      </a>
+      <InlineLink href={BOSE_ARCHIVE}>{t('updatesArchiveLink')}</InlineLink>
       {after}
     </>
   );
@@ -93,16 +93,16 @@ export function UpdateSettings({
   if (result?.clockNotSet === true) status += ` (${t('errClockNotSet')})`;
   return (
     <>
-      <Note>{t('updatesIntro')}</Note>
+      <Note intro>{t('updatesIntro')}</Note>
       {core && <CoreUpdate key={speaker} speaker={speaker} latest={core} version={version} />}
       {!core && (
         <VersionCard
           kicker={t('upFirmware')}
           title={versionLabel(version) || '—'}
-          meta={firmware ? <span role="status">{status}</span> : undefined}
+          meta={firmware ? <Text role="status">{status}</Text> : undefined}
         >
           {firmware && (
-            <Button variant="ghost" wide onClick={() => setCheck(check + 1)}>
+            <Button variant="stockholm" wide onPress={() => setCheck(check + 1)}>
               {t('updateNow')}
             </Button>
           )}

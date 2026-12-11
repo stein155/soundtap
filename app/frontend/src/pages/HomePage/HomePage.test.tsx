@@ -92,10 +92,13 @@ describe('HomePage', () => {
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: /^Speaker: /u }));
     const sheet = await screen.findByRole('dialog', { name: 'Speakers' });
-    await userEvent.click(within(sheet).getByRole('button', { name: /^Source/u }));
+    // Both sit behind the ··· on the speaker's own row.
+    await userEvent.click(within(sheet).getByRole('button', { name: /^More for /u }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Source/u }));
     await userEvent.click(await screen.findByRole('radio', { name: 'AUX' }));
     await waitFor(() => expect(api.selectUserSource).toHaveBeenCalledWith('AUX', ''));
-    await userEvent.click(within(sheet).getByRole('button', { name: /^Turn .* off$/u }));
+    await userEvent.click(within(sheet).getByRole('button', { name: /^More for /u }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Turn off/u }));
     await waitFor(() => expect(api.setPower).toHaveBeenCalledWith(false, ''));
   }, 30000);
 
@@ -126,7 +129,7 @@ describe('HomePage', () => {
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: /^Volume /u }));
     const panel = await screen.findByRole('dialog', { name: /^Volume /u });
-    expect(panel.querySelector('input[type="range"]')).not.toBeNull();
+    expect(within(panel).getAllByRole('slider')).not.toHaveLength(0);
     expect(screen.queryByRole('button', { name: /^Power/u })).toBeNull();
   });
 });

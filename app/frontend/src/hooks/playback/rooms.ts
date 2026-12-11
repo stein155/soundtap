@@ -2,7 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useRef } from 'react';
-import { getPresets, playPreset, selectUserSource, setPaused, stopPlayback } from '../../lib/api';
+import {
+  getPresets,
+  playPreset,
+  selectUserSource,
+  setPaused,
+  setPower,
+  stopPlayback,
+} from '../../lib/api';
 import { roomOn, sourceOf, stationOf, type Source } from '../../lib/rooms';
 import { speakerArg, type Room } from '../useRooms';
 import type { ReportFailure } from '../useErrorReporter';
@@ -43,6 +50,29 @@ export function useSourcePicks(
   };
 }
 
+// Another room, asked directly. Going to standby shows at once; a refusal puts back what the
+// room was doing and says so: the household stream keeps the poll quiet, so nothing else
+// would undo it.
+async function askRoom(
+  {
+    room,
+    roomsState,
+    roomFailed,
+  }: {
+    room: Room;
+    roomsState: PlaybackContext['roomsState'];
+    roomFailed: ReturnType<ReportFailure>;
+  },
+  toStandby: boolean,
+  request: () => Promise<unknown>
+): Promise<void> {
+  if (toStandby) roomsState.patch(room.id, { now: { standby: true } });
+  await request().catch((err: unknown) => {
+    roomsState.patch(room.id, { now: room.now });
+    roomFailed(err);
+  });
+}
+
 // The transport button on another room's card: asked directly and re-read a moment later.
 async function otherRoomTransport(
   room: Room,
@@ -55,12 +85,7 @@ async function otherRoomTransport(
   if (station?.spotify === true) {
     await setPaused(!station.paused, target).catch(roomFailed);
   } else if (roomOn(room)) {
-    roomsState.patch(room.id, { now: { standby: true } });
-    // The household stream keeps the poll quiet, so nothing else would undo this.
-    await stopPlayback(target).catch((err: unknown) => {
-      roomsState.patch(room.id, { now: room.now });
-      roomFailed(err);
-    });
+    await askRoom({ room, roomsState, roomFailed }, true, async () => stopPlayback(target));
   } else {
     const presets = await getPresets(target);
     const first = presets?.findIndex(Boolean) ?? -1;
@@ -94,6 +119,31 @@ export function roomTransporter(
     if (!begin(key)) return undefined;
     try {
       return await otherRoomTransport(room, roomsState, failed);
+    } finally {
+      settle(key);
+    }
+  };
+}
+
+// Any room's power, from its row in the speakers sheet. The selected room goes through its
+// own optimistic state; another is asked directly, shown in standby at once when it goes
+// off, and re-read a moment later.
+export function roomPowerer(
+  { lead, roomsState, failed, begin, settle }: PlaybackContext,
+  own: { power: (on: boolean) => Promise<void> }
+): (room: Room, on: boolean) => Promise<void> {
+  return async (room: Room, on: boolean): Promise<void> => {
+    if (room.id === lead?.id) {
+      await own.power(on);
+      return;
+    }
+    const key = `power:${room.id}`;
+    if (!begin(key)) return;
+    try {
+      await askRoom({ room, roomsState, roomFailed: failed(room.name) }, !on, async () =>
+        setPower(on, speakerArg(room))
+      );
+      setTimeout(roomsState.loadState, REREAD_MS);
     } finally {
       settle(key);
     }

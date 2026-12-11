@@ -1,44 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { Heading } from 'react-aria-components';
-import styled from 'styled-components';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../atoms/Button';
 import { SheetModal } from '../SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { paragraph } from '../../../ui/roles';
+import { asDiv, color, inheritFont, leading, weight } from '../../../ui/tokens';
 
-const Body = styled.div`
-  padding: 24px 20px 20px;
-  display: grid;
-  gap: 12px;
-  text-align: center;
-
-  h2 {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--ink);
-  }
-
-  p {
-    margin: 0;
-    color: var(--ink-2);
-    line-height: 1.45;
-  }
-`;
-
-// The buttons under each other, the one that goes on top: a long label fits whole.
-const Actions = styled.div`
-  display: grid;
-  gap: 10px;
-  margin-top: 8px;
-
-  & > button {
-    width: 100%;
-    margin: 0;
-  }
-`;
+const s = StyleSheet.create({
+  body: {
+    ...asDiv,
+    gap: 12,
+    paddingTop: 24,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  title: { ...inheritFont, fontSize: 17, ...weight(700), color: color.ink, textAlign: 'center' },
+  text: {
+    ...inheritFont,
+    fontSize: 16,
+    lineHeight: leading(16, 1.45),
+    color: color.ink2,
+    textAlign: 'center',
+  },
+  // The buttons under each other, the one that goes on top: a long label fits whole.
+  actions: { ...asDiv, gap: 10, marginTop: 8 },
+  button: { width: '100%' },
+});
 
 // A short question in a dialog in the middle of the screen before something that takes a
 // while or erases something starts, as stock asks: what happens, then go or Cancel.
@@ -65,24 +55,29 @@ export function ConfirmSheet({
   return (
     <SheetModal open={open} onClose={onClose} label={title} variant="dialog">
       {(close) => (
-        <Body>
-          <Heading slot="title">{title}</Heading>
-          <p>{body}</p>
-          <Actions>
+        <View style={s.body}>
+          <Text role="heading" aria-level={2} style={s.title}>
+            {title}
+          </Text>
+          <Text {...paragraph} style={s.text}>
+            {body}
+          </Text>
+          <View style={s.actions}>
             <Button
               variant={destructive ? 'danger' : 'stockholm'}
-              onClick={() => {
+              style={s.button}
+              onPress={() => {
                 close();
                 onConfirm();
               }}
             >
               {confirmLabel}
             </Button>
-            <Button variant="ghost" onClick={close}>
+            <Button variant="ghost" onPress={close} style={s.button}>
               {t('cancel')}
             </Button>
-          </Actions>
-        </Body>
+          </View>
+        </View>
       )}
     </SheetModal>
   );

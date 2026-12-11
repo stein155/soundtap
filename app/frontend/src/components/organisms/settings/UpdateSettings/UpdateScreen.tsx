@@ -17,7 +17,11 @@ import {
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
 import { useI18n } from '../../../../lib/i18n';
 import { Updating } from './Updating';
-import { Pill } from './styled/updating';
+import { Text } from 'react-native';
+import { Tap } from '../../../../ui/Tap';
+import { color } from '../../../../ui/tokens';
+import { look } from './look';
+import { reload } from '../../../../ui/reload';
 
 // After a finished update this page still runs the old bundle; reload into the new one.
 // Only while the update screen is on show: an owner busy with another speaker is not
@@ -56,7 +60,7 @@ export function UpdateScreen({
   const done = shown && run.phase === 'updated';
   useEffect(() => {
     if (!done) return undefined;
-    const id = setTimeout(() => window.location.reload(), RELOAD_MS);
+    const id = setTimeout(() => reload(), RELOAD_MS);
     return () => clearTimeout(id);
   }, [done]);
   if (speaker === null || !shown || !run.stage) return null;
@@ -81,7 +85,7 @@ export function UpdateScreen({
 }
 
 // "Update · Kitchen · 42% done": how far a speaker's update is, or that it is done.
-export function useUpdateLine(): (name: string, run: UpdateRun) => string {
+function useUpdateLine(): (name: string, run: UpdateRun) => string {
   const { t } = useI18n();
   return (name, run) => {
     const progress = shownProgress(run);
@@ -102,13 +106,18 @@ export function UpdateNotice({ rooms }: { readonly rooms: readonly Room[] }): Re
   if (!first || onShow(screen, screen === null ? undefined : runs.get(screen))) return null;
   const { room, run } = first;
   return (
-    <Pill type="button" onClick={() => openUpdateScreen(speakerArg(room))}>
+    <Tap onPress={() => openUpdateScreen(speakerArg(room))} style={look.pill}>
       {run.phase === 'updated' ? (
-        <Icon.check width="14" height="14" aria-hidden="true" />
+        <Icon.check
+          width={14}
+          height={14}
+          aria-hidden="true"
+          style={{ display: 'block', flexShrink: 0, color: color.onInk }}
+        />
       ) : (
         <Spinner small />
       )}
-      <span>{line(room.name, run)}</span>
-    </Pill>
+      <Text style={look.pillText}>{line(room.name, run)}</Text>
+    </Tap>
   );
 }

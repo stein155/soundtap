@@ -14,7 +14,6 @@ import {
 } from '../../../../lib/api';
 import type { NetworkInfo } from '../../../../lib/types';
 import { NetworkSettings, WifiPicker } from '.';
-import { must } from '../../../../test/must';
 
 vi.mock('../../../../lib/api');
 
@@ -78,9 +77,9 @@ describe('WifiPicker', () => {
     vi.mocked(scanWifi).mockResolvedValue([{ ssid: 'Home', secure: true, signal: 'good' }]);
     const { findByLabelText, getByRole } = renderWithI18n(<WifiPicker network={null} />);
     const pw = await findByLabelText('Password for Home');
-    expect(pw.getAttribute('type')).toBe('text');
+    expect(pw).toHaveProperty('type', 'text');
     fireEvent.click(getByRole('checkbox', { name: 'Show password' }));
-    expect(pw.getAttribute('type')).toBe('password');
+    expect(pw).toHaveProperty('type', 'password');
   });
 
   // The first-run page, as drawn: an eye in the field, the password hidden to start.
@@ -90,12 +89,12 @@ describe('WifiPicker', () => {
       <WifiPicker network={null} fixedSurvey docked />
     );
     const pw = await findByLabelText('Password for Home');
-    expect(pw.getAttribute('type')).toBe('password');
+    expect(pw).toHaveProperty('type', 'password');
     expect(queryByRole('checkbox', { name: 'Show password' })).toBeNull();
     const eye = getByRole('button', { name: 'Show password' });
     expect(eye.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(eye);
-    expect(pw.getAttribute('type')).toBe('text');
+    expect(pw).toHaveProperty('type', 'text');
     expect(eye.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -269,14 +268,13 @@ describe('WifiPicker', () => {
     const { findByRole, getByRole } = renderWithI18n(<WifiPicker network={null} speaker="" />);
     fireEvent.click(await findByRole('button', { name: 'Connect' }));
     await waitFor(() => expect(setWifi).toHaveBeenCalledTimes(1));
-    fireEvent.submit(
-      must(getByRole('button', { name: 'Connect' }).closest('form'), 'the join form')
-    );
+    // Connect again, as a second tap or Enter would: the join under way is not sent twice.
+    fireEvent.click(getByRole('button', { name: 'Connect' }));
     await new Promise((r) => {
       setTimeout(r, 0);
     });
     expect(setWifi).toHaveBeenCalledTimes(1);
-    expect(getByRole('radio', { name: /NetB/u })).toBeDisabled();
+    expect(getByRole('radio', { name: /NetB/u })).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

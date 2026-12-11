@@ -2,22 +2,93 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactElement } from 'react';
-import { Button, ListBox, ListBoxItem } from 'react-aria-components';
+import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
-import { Art } from '../../molecules/Art';
-import { useLongPress } from '../../../hooks/useLongPress';
+import { Card, Rail, SectionRow } from '../../molecules/Rail';
+import { RailLoading } from '../../molecules/Rail/RailLoading';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
 import type { SearchMode } from '../SearchSheet';
 import { RecentActions, serviceName } from './RecentActions';
+import { Tap } from '../../../ui/Tap';
+import { asDiv, color, inheritFont, radius, weight } from '../../../ui/tokens';
+
+const s = StyleSheet.create({
+  list: { ...asDiv, backgroundColor: color.surface },
+  row: {
+    ...asDiv,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 68,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    cursor: 'pointer',
+  },
+  between: { borderTopWidth: 1, borderStyle: 'solid', borderColor: color.border },
+  pressed: { backgroundColor: color.press },
+  tile: {
+    width: 44,
+    height: 44,
+    flexShrink: 0,
+    borderRadius: radius,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spotify: { backgroundColor: '#1db954' },
+  tunein: { backgroundColor: '#1c203c' },
+  text: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
+  name: { ...inheritFont, ...weight(600), fontSize: 15, color: color.ink },
+  sub: { ...inheritFont, ...weight(400), marginTop: 2, fontSize: 12, color: color.ink3 },
+  home: { ...asDiv },
+});
+
+// Spotify's mark on its green: the disc white, the waves green.
+const SPOTIFY_MARK = {
+  width: '46%',
+  height: '46%',
+  style: { display: 'block' },
+} as const;
+const TUNEIN_MARK = { width: '72%', style: { display: 'block', color: '#63d3c6' } } as const;
+const CHEVRON = { width: 18, height: 18, style: { display: 'block', color: color.ink3 } } as const;
+
+// One service: its tile, its name and what it offers.
+function Service({
+  tile,
+  name,
+  sub,
+  first,
+  onPress,
+}: {
+  readonly tile: ReactElement;
+  readonly name: string;
+  readonly sub: string;
+  readonly first: boolean;
+  readonly onPress: () => void;
+}) {
+  return (
+    <View role="listitem">
+      <Tap onPress={onPress} style={[s.row, !first && s.between]} pressedStyle={s.pressed}>
+        {tile}
+        <View style={s.text}>
+          <Text style={s.name}>{name}</Text>
+          <Text style={s.sub}>{sub}</Text>
+        </View>
+        <Icon.chevron {...CHEVRON} />
+      </Tap>
+    </View>
+  );
+}
 
 // The rail shows the newest few; the heading opens them all.
 const RAIL_ITEMS = 10;
 
 interface Props {
   readonly recent: RecentItem[];
+  // True while the speaker's history is still being read: the rail shows its skeleton.
+  readonly recentLoading?: boolean;
   readonly speaker: string;
   // The room's name, for the "pick it in the Spotify app" hint.
   readonly speakerName: string;
@@ -38,41 +109,33 @@ function Services({
 }: Pick<Props, 'spotifyReady' | 'speakerName' | 'onSearch'>) {
   const { t } = useI18n();
   return (
-    <section aria-labelledby="home-services">
-      <h2 className="h-row" id="home-services">
-        {t('services')}
-      </h2>
-      <ListBox
-        className="svc-list"
-        aria-labelledby="home-services"
-        layout="stack"
-        selectionMode="none"
-        onAction={(key) => onSearch(key === 'spotify' ? { service: 'spotify' } : {})}
-      >
-        <ListBoxItem id="spotify" textValue="Spotify" className="svc-row">
-          <span className="svc spotify" aria-hidden="true">
-            <Icon.spotifyMark />
-          </span>
-          <span className="svc-text">
-            Spotify
-            <small>
-              {spotifyReady ? t('spBrowseSub') : t('spConnectShort', { name: speakerName })}
-            </small>
-          </span>
-          <Icon.chevron aria-hidden="true" />
-        </ListBoxItem>
-        <ListBoxItem id="tunein" textValue={t('findNew')} className="svc-row">
-          <span className="svc tunein" aria-hidden="true">
-            <Icon.tuneinMark />
-          </span>
-          <span className="svc-text">
-            {t('findNew')}
-            <small>{t('findNewSub')}</small>
-          </span>
-          <Icon.chevron aria-hidden="true" />
-        </ListBoxItem>
-      </ListBox>
-    </section>
+    <View role="region" aria-labelledby="home-services">
+      <SectionRow id="home-services" title={t('services')} />
+      <View role="list" aria-labelledby="home-services" style={s.list}>
+        <Service
+          first
+          tile={
+            <View aria-hidden style={[s.tile, s.spotify]}>
+              <Icon.spotifyOnGreen {...SPOTIFY_MARK} />
+            </View>
+          }
+          name="Spotify"
+          sub={spotifyReady ? t('spBrowseSub') : t('spConnectShort', { name: speakerName })}
+          onPress={() => onSearch({ service: 'spotify' })}
+        />
+        <Service
+          first={false}
+          tile={
+            <View aria-hidden style={[s.tile, s.tunein]}>
+              <Icon.tuneinMark {...TUNEIN_MARK} />
+            </View>
+          }
+          name={t('findNew')}
+          sub={t('findNewSub')}
+          onPress={() => onSearch({})}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -91,29 +154,15 @@ function RecentCard({
 }) {
   const { t } = useI18n();
   const name = recentSpotifyName(item.spotifyUri, item.name, t);
-  const press = useLongPress(onMore, onPlay);
   return (
-    <li className="card">
-      <button type="button" className="card-play" {...press}>
-        <Art
-          src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
-          name={name}
-          className="card-art"
-        />
-        <span className="card-label">
-          <span>{name}</span>
-          <small>{serviceName(item)}</small>
-        </span>
-      </button>
-      <Button
-        className="card-more"
-        aria-label={t('moreFor', { name })}
-        aria-haspopup="dialog"
-        onPress={onMore}
-      >
-        <Icon.dots />
-      </Button>
-    </li>
+    <Card
+      name={name}
+      sub={serviceName(item)}
+      src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
+      onPress={onPlay}
+      onLongPress={onMore}
+      more={{ label: t('moreFor', { name }), onPress: onMore }}
+    />
   );
 }
 
@@ -122,6 +171,7 @@ function RecentCard({
 // bar's button.
 export function HomeContent({
   recent,
+  recentLoading = false,
   speaker,
   speakerName,
   spotifyReady,
@@ -134,16 +184,18 @@ export function HomeContent({
   const { t } = useI18n();
   const [actionsFor, setActionsFor] = useState<RecentItem | null>(null);
   return (
-    <div className="home">
+    <View style={s.home}>
+      {recent.length === 0 && recentLoading && (
+        <View role="region" aria-labelledby="home-recent">
+          <SectionRow id="home-recent" title={t('recentlyPlayed')} />
+          <RailLoading />
+        </View>
+      )}
       {recent.length > 0 && (
-        <section aria-labelledby="home-recent">
-          <h2 className="h-link" id="home-recent">
-            <Button className="h-row" onPress={onAllRecent}>
-              {t('recentlyPlayed')} <Icon.chevron />
-            </Button>
-          </h2>
-          {/* A list of its own, not a ListBox: each card holds two buttons, play and ⋯. */}
-          <ul className="rail" aria-labelledby="home-recent">
+        <View role="region" aria-labelledby="home-recent">
+          <SectionRow id="home-recent" title={t('recentlyPlayed')} onPress={onAllRecent} />
+          {/* A list of its own: each card holds two buttons, play and ⋯. */}
+          <Rail labelledBy="home-recent">
             {recent.slice(0, RAIL_ITEMS).map((item) => (
               <RecentCard
                 key={item.key}
@@ -153,8 +205,8 @@ export function HomeContent({
                 onMore={() => setActionsFor(item)}
               />
             ))}
-          </ul>
-        </section>
+          </Rail>
+        </View>
       )}
 
       <Services spotifyReady={spotifyReady} speakerName={speakerName} onSearch={onSearch} />
@@ -166,6 +218,6 @@ export function HomeContent({
         onHold={onHoldRecent}
         onRemove={onRemoveRecent}
       />
-    </div>
+    </View>
   );
 }

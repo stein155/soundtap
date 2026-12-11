@@ -15,7 +15,7 @@
   "multiroom_title": "Več prostorov s čimer koli.",
   "multiroom_text": "Vsi zvočniki igrajo usklajeno, vsak s svojo glasnostjo. Pridruži se lahko tudi Raspberry Pi ali kateri koli predvajalnik Snapcast.",
   "ha_title": "Home Assistant, že vgrajen.",
-  "ha_text": "MQTT takoj pripravljen: vklop/izklop, glasnost, prednastavitve in kaj se predvaja.",
+  "ha_text": "Prek integracije SoundTap: vklop/izklop, glasnost, prednastavitve in kaj se predvaja. MQTT za druga središča.",
   "music_title": "Vaša glasba.",
   "music_text": "Brskajte po NAS-u ali predstavnostnem strežniku ali pošljite glasbo iz BubbleUPnP in VLC.",
   "cloud_title": "Brez oblaka. Brez računa. Brez dodatkov.",

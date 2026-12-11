@@ -8,8 +8,28 @@ import { TextField } from '../../../atoms/TextField';
 import { CheckRow } from '../../../molecules/CheckRow';
 import { LabeledField } from '../../../molecules/LabeledField';
 import { SelectField } from '../../../molecules/SelectField';
-import { Reveal } from './styled';
+import { StyleSheet, View } from 'react-native';
+import { Tap } from '../../../../ui/Tap';
+import { asDiv, color } from '../../../../ui/tokens';
+import { UnderField } from './parts';
 import { badSsid, SSID_MAX_LENGTH, type Security } from './useWifiJoin';
+
+// A password field with its eye inside it, on the right (the first-run page).
+const s = StyleSheet.create({
+  reveal: { ...asDiv },
+  eye: {
+    ...asDiv,
+    position: 'absolute',
+    top: '50%',
+    right: 2,
+    width: 44,
+    height: 44,
+    marginTop: -22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+  },
+});
 
 export function ManualFields({
   ssid,
@@ -33,7 +53,7 @@ export function ManualFields({
         <TextField
           id="wifi-ssid"
           value={ssid}
-          onChange={(e) => onSsid(e.target.value)}
+          onChangeText={(text) => onSsid(text)}
           placeholder={`*${t('requiredField')}`}
           maxLength={SSID_MAX_LENGTH}
           autoComplete="off"
@@ -77,16 +97,16 @@ export function PasswordField({
 }): ReactElement {
   const { t } = useI18n();
   const [shown, setShown] = useState(!eye);
+  const Eye = shown ? Icon.eyeOff : Icon.eye;
   const field = (
     <TextField
       id="wifi-pw"
-      type={shown ? 'text' : 'password'}
+      padRight={eye ? 52 : undefined}
+      secure={!shown}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChangeText={(text) => onChange(text)}
       autoComplete="off"
-      autoCapitalize="none"
-      autoCorrect="off"
-      spellCheck={false}
+      exact
     />
   );
   return (
@@ -97,24 +117,31 @@ export function PasswordField({
         error={tooShort ? t(wep ? 'wifiWepKeyLength' : 'wifiPasswordLength') : null}
       >
         {eye ? (
-          <Reveal>
+          <View style={s.reveal}>
             {field}
-            <button
-              type="button"
-              aria-label={t('showPw')}
-              aria-pressed={shown}
-              // Keeps the field focused, so a phone's keyboard stays up.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setShown(!shown)}
+            <Tap
+              label={t('showPw')}
+              pressed={shown}
+              keepFocus
+              onPress={() => setShown((v) => !v)}
+              style={s.eye}
             >
-              {shown ? <Icon.eyeOff width="20" height="20" /> : <Icon.eye width="20" height="20" />}
-            </button>
-          </Reveal>
+              <Eye
+                width={20}
+                height={20}
+                style={{ display: 'block', color: shown ? color.ink : color.ink3 }}
+              />
+            </Tap>
+          </View>
         ) : (
           field
         )}
       </LabeledField>
-      {!eye && <CheckRow plain on={shown} title={t('showPw')} onToggle={() => setShown(!shown)} />}
+      {!eye && (
+        <UnderField>
+          <CheckRow on={shown} title={t('showPw')} onToggle={() => setShown((v) => !v)} />
+        </UnderField>
+      )}
     </>
   );
 }

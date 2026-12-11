@@ -2,12 +2,49 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactNode, ReactElement } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Hint } from '../../atoms/Hint';
-import { Bar, Card, Group, Note } from './styled';
+import { placed } from '../../../ui/placed';
+import { PageBoxesContext, usePageBox } from '../../../ui/pageSlot';
+import { asDiv, asTextBlock, bleed, color, gutter, inheritFont, weight } from '../../../ui/tokens';
+import { Rows } from './Rows';
 
-// One group of settings rows: an optional title in a grey bar above the card, the rows in it, and an
-// optional note under it that explains the group (never a row of its own). A group set
-// apart (the factory reset) has a firmer line above and below it.
+export { RowList, Rows, useAfterRow } from './Rows';
+
+const s = StyleSheet.create({
+  // A group with its title above and its note below. The space between two groups comes
+  // from the web UI's CSS ([data-group]) until the pages around them are converted.
+  group: { ...asDiv, flexDirection: 'column' },
+  // Stockholm's section bar, as in the installer: grey, edge to edge, the group's title.
+  bar: {
+    ...asTextBlock,
+    ...inheritFont,
+    display: 'flex',
+    alignItems: 'center',
+    minHeight: 51,
+    marginHorizontal: bleed,
+    paddingVertical: 4,
+    paddingHorizontal: gutter,
+    // A Text is no flex box in the app: its line is centred in the bar by this.
+    textAlignVertical: 'center',
+    backgroundColor: color.sectionBar,
+    fontSize: 13,
+    ...weight(700),
+    letterSpacing: 0.5,
+    color: color.ink2,
+  },
+  // A group set apart (the factory reset) has a firmer line above and below it.
+  apart: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderStyle: 'solid',
+    borderColor: color.borderStrong,
+  },
+  note: { ...asDiv },
+});
+
+// One group of settings rows: an optional title in a grey bar above the card, the rows in
+// it, and an optional note under it that explains the group (never a row of its own).
 export function SetMenu({
   title,
   note,
@@ -19,15 +56,28 @@ export function SetMenu({
   readonly apart?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
+  const { own, margin, onY } = usePageBox(title ? 'group' : 'card');
   return (
-    <Group aria-label={title}>
-      {title && <Bar>{title}</Bar>}
-      <Card $apart={apart}>{children}</Card>
-      {Boolean(note) && (
-        <Note>
-          <Hint>{note}</Hint>
-        </Note>
-      )}
-    </Group>
+    <View
+      role="region"
+      {...placed(onY)}
+      aria-label={title}
+      style={[s.group, own && { marginTop: margin }]}
+    >
+      <PageBoxesContext.Provider value={null}>
+        {title && (
+          <Text role="heading" aria-level={2} style={s.bar}>
+            {title}
+          </Text>
+        )}
+        <Rows style={apart === true && s.apart}>{children}</Rows>
+        {Boolean(note) && (
+          // The hint's own 12 px above it, as the design's notes.
+          <View style={s.note}>
+            <Hint>{note}</Hint>
+          </View>
+        )}
+      </PageBoxesContext.Provider>
+    </View>
   );
 }

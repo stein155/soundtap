@@ -7,6 +7,7 @@ import {
   isSupportedLang,
   loadLanguage,
   makeT,
+  setCurrentLang,
   shownLang,
   type I18n,
 } from '../lib/i18n';
@@ -26,7 +27,8 @@ export function useLanguage(): I18n {
   const [langFailed, setLangFailed] = useState(false);
   const t = useMemo(() => makeT(lang), [lang]);
   useEffect(() => {
-    document.documentElement.lang = lang;
+    setCurrentLang(lang);
+    if (typeof document !== 'undefined') document.documentElement.lang = lang;
   }, [lang]);
   // main.tsx stops waiting for a slow chunk so the page can open in the fallback. When the
   // chunk still arrives the page moves to it, unless a pick came first.

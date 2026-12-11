@@ -51,7 +51,7 @@ describe('PairAlone', () => {
     );
     await findByText(/plays only right/u);
     fireEvent.click(getByRole('button', { name: 'Unpair' }));
-    expect((await findByRole('alert')).textContent).toBe('Couldn’t reach Kitchen');
+    expect((await findByRole('alert')).textContent).toBe('Kitchen is not responding');
     expect(getByRole('button', { name: 'Unpair' })).toBeTruthy();
   });
 });

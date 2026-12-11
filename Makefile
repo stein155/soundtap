@@ -77,7 +77,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 
 .PHONY: all lint-license-hashes help os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
 	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
-	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e test-shell test-python test-firewall test-bco vuln dev
+	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
 all: os
 
@@ -102,6 +102,7 @@ help:
 		'  make test-go-race  Go: go test -race (app/)' \
 		'  make test-web    Frontend: lint, format, typecheck, vitest, build' \
 		'  make test-e2e    Frontend end to end: Playwright against the demo speaker (docs/tools)' \
+		'  make update-e2e-screens  New reference shots for test-e2e'"'"'s screenshot comparison' \
 		'  make test-shell  Python and shell tests in os/tests: test-python, test-firewall' \
 		'  make test-bco    C: the BCO app'"'"'s and WiLD core'"'"'s host tests, the first stage (bco/)' \
 		'                   Test map: docs/contributors/testing/README.md' \
@@ -185,12 +186,21 @@ screenshots:
 
 # The end-to-end tests (app/frontend/e2e): the web UI this tree builds (`make web`) in the
 # screenshots' pinned Chromium, against the demo speaker in docs/tools: Wi-Fi setup, the
-# speaker going away and coming back, switching speakers, a volume slider. @playwright/test
-# comes from the network, at the image's version.
+# speaker going away and coming back, switching speakers, a volume slider, and every screen
+# compared pixel for pixel with its reference shot (visual.spec.mjs, ADR 0141).
+# @playwright/test comes from the network, at the image's version.
 test-e2e: web
 	$(DOCKER) run --rm --init --ipc=host --user "$$(id -u):$$(id -g)" --env HOME=/tmp \
 		--env npm_config_update_notifier=false \
 		--volume "$(ROOT)/app/frontend/e2e:/e2e:ro" --volume "$(ROOT)/docs/tools:/tools:ro" \
+		--volume "$(ROOT)/output/web/dist:/dist:ro" "$(PLAYWRIGHT_IMAGE)" sh /e2e/in-container.sh
+
+# New reference shots for that comparison, after a change that is meant to show: the web UI
+# this tree builds, in the same image, into app/frontend/e2e/screenshots.
+update-e2e-screens: web
+	$(DOCKER) run --rm --init --ipc=host --user "$$(id -u):$$(id -g)" --env HOME=/tmp \
+		--env npm_config_update_notifier=false --env UPDATE_SCREENS=1 \
+		--volume "$(ROOT)/app/frontend/e2e:/e2e" --volume "$(ROOT)/docs/tools:/tools:ro" \
 		--volume "$(ROOT)/output/web/dist:/dist:ro" "$(PLAYWRIGHT_IMAGE)" sh /e2e/in-container.sh
 
 # The developer loop (CONTRIBUTING.md): soundtapd -dev on the simulated speaker at
@@ -327,7 +337,7 @@ test-web:
 		cp -a /work/app/frontend /tmp/frontend && cd /tmp/frontend && rm -rf node_modules && \
 		mkdir -p /tmp/internal/web && cp /work/app/internal/web/openapi.json /tmp/internal/web/ && \
 		npm ci --ignore-scripts --no-audit --no-fund && npm run lint && npm run format:check && \
-		npm run typecheck && npm test && npm run build'
+		npm run typecheck && npm run typecheck:app && npm test && npm run build'
 
 test-shell: test-python test-firewall
 

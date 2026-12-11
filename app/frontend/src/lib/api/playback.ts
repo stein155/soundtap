@@ -2,15 +2,15 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { clean } from '../text';
-import { makeT } from '../i18n';
+import { currentLang, makeT } from '../i18n';
 import { LIKED_CONTEXT } from '../spotify';
 import { contract, getJSON, send } from './http';
 import type { NowPlaying, Preset } from '../types';
 
 // Liked Songs has no name of its own: Spotify, and presets saved in another language, name
-// it in theirs. It is named in the page's language (useLanguage keeps it on <html lang>).
+// it in theirs. It is named in the page's language (useLanguage keeps it).
 export const likedName = (uri: unknown, name: string): string =>
-  uri === LIKED_CONTEXT ? makeT(document.documentElement.lang)('spotifyLiked') : name;
+  uri === LIKED_CONTEXT ? makeT(currentLang())('spotifyLiked') : name;
 
 // The now-playing fields as they arrive: JSON, each one checked before it is used.
 interface RawNowPlaying {

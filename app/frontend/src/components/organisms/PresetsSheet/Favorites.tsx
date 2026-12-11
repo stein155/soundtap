@@ -2,12 +2,17 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement } from 'react';
-import { Art } from '../../molecules/Art';
+import { Art, artLook } from '../../molecules/Art';
 import { Icon } from '../../atoms/Icon';
-import { useLongPress } from '../../../hooks/useLongPress';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import type { RecentItem } from '../../../lib/recent';
+import { Text, View } from 'react-native';
+import { paragraph } from '../../../ui/roles';
+import { Tap } from '../../../ui/Tap';
+import { color } from '../../../ui/tokens';
+import { SectionBar } from './parts';
+import { p } from './look';
 
 export interface FavoriteActions {
   // The speaker's list; the first is the favorite, anything after it is from before the list
@@ -44,7 +49,8 @@ export function Favorites({
     onAdd();
     if (saving) close();
   };
-  const press = useLongPress(canAdd && !saving ? save : null, () => {
+  const hold = canAdd && !saving ? save : undefined;
+  const tap = () => {
     if (saving) {
       save();
       return;
@@ -52,42 +58,48 @@ export function Favorites({
     if (!item) return;
     onPlay(item);
     close();
-  });
+  };
   return (
-    <section className="pfav" aria-labelledby="pfav-title">
-      <h2 className="pbar" id="pfav-title">
-        {t('favorite')}
-      </h2>
-      <ul className="pfav-list" aria-labelledby="pfav-title">
-        <li className={`pfav-row${item ? '' : ' empty'}`}>
-          <button type="button" className="pfav-main" {...press}>
+    <View role="region" aria-labelledby="pfav-title">
+      <SectionBar id="pfav-title" title={t('favorite')} />
+      <View role="list" aria-labelledby="pfav-title" style={p.rows}>
+        <View role="listitem" style={p.row}>
+          <Tap
+            onPress={tap}
+            onLongPress={hold}
+            style={[p.main, p.favMain]}
+            pressedStyle={p.pressed}
+          >
             {item ? (
               <Art
                 src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
                 name={item.name}
-                className="pfav-art"
+                look={artLook.favourite}
               />
             ) : (
-              <span className="pfav-art pempty" aria-hidden="true" />
+              <View aria-hidden style={[p.empty, { width: 48, height: 48 }]} />
             )}
-            <span className="ptext">
-              <span className="pname">{item ? item.name : t('presetOpen')}</span>
-              {item && <span className="psrc">{item.spotifyUri ? 'Spotify' : 'TuneIn'}</span>}
-            </span>
-          </button>
+            <View style={p.text}>
+              <Text numberOfLines={1} style={[p.name, !item && p.open]}>
+                {item ? item.name : t('presetOpen')}
+              </Text>
+              {item && <Text style={p.source}>{item.spotifyUri ? 'Spotify' : 'TuneIn'}</Text>}
+            </View>
+          </Tap>
           {item && !saving && (
-            <button
-              type="button"
-              className="pfav-remove"
-              aria-label={`${t('remove')} ${item.name}`}
-              onClick={() => onRemove(item)}
+            <Tap
+              label={`${t('remove')} ${item.name}`}
+              onPress={() => onRemove(item)}
+              style={p.remove}
             >
-              <Icon.close />
-            </button>
+              <Icon.close width={18} height={18} style={{ display: 'block', color: color.ink3 }} />
+            </Tap>
           )}
-        </li>
-      </ul>
-      <p className="pnote">{t('favoriteNote')}</p>
-    </section>
+        </View>
+      </View>
+      <Text {...paragraph} style={p.note}>
+        {t('favoriteNote')}
+      </Text>
+    </View>
   );
 }

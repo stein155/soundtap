@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useMemo, useRef, useState, type ReactNode, type ReactElement } from 'react';
-import { createPortal } from 'react-dom';
 import { SetItem } from '../SetItem';
 import {
   SubPageContext,
@@ -11,7 +10,33 @@ import {
   type SubPageAction,
 } from '../../../hooks/useSubPage';
 import type { IconName } from '../../atoms/Icon';
-import { Body } from './styled';
+import { Animated, StyleSheet } from 'react-native';
+import { mark } from '../../../ui/mark';
+import { PageBoxes, PageBoxesContext } from '../../../ui/pageSlot';
+import { useEnter } from '../../../ui/motion';
+import { asDiv } from '../../../ui/tokens';
+import { Portal } from '../../../ui/portal';
+
+const s = StyleSheet.create({ body: { ...asDiv, flexDirection: 'column', gap: 12 } });
+
+// A row's own page: its fields and cards straight on the sheet, like any other page. It
+// slides in as it opens, as iOS pushes a page. Its boxes say what they are, and each stands
+// off the one before it (ui/pageSlot.ts). A page that is not a row's (an integration's) uses
+// it too, so its explanation opens it the same way.
+export function PageBody({ children }: { readonly children: ReactNode }): ReactElement {
+  const pushIn = useEnter({ opacity: 0, translateX: 16 }, 'base', 'enter');
+  return (
+    <Animated.View {...mark('page-body')} style={[s.body, pushIn]}>
+      <Boxes>{children}</Boxes>
+    </Animated.View>
+  );
+}
+
+// The boxes on the page, in order, each standing off the one before it (ui/pageSlot.ts).
+function Boxes({ children }: { readonly children: ReactNode }): ReactElement {
+  const [boxes] = useState(() => new PageBoxes());
+  return <PageBoxesContext.Provider value={boxes}>{children}</PageBoxesContext.Provider>;
+}
 
 interface PageProps {
   readonly open: boolean;
@@ -51,22 +76,21 @@ export function SubPage({ open, onBack, title, action, children }: PageProps): R
     show(self);
     return () => show(null);
   }, [open, self, show]);
-  // A page opened from this page names this one above its title, and hands the header
-  // back when it closes.
+  // A page opened from this page hands the header back when it closes.
   const within = useMemo(
     () => ({
       layer,
-      show: (page: Page | null) => show(page ? { eyebrow: title, ...page } : self),
+      show: (page: Page | null) => show(page ?? self),
     }),
-    [layer, show, self, title]
+    [layer, show, self]
   );
   const page = (
     <SubPageContext.Provider value={within}>
-      <Body>{children}</Body>
+      <PageBody>{children}</PageBody>
     </SubPageContext.Provider>
   );
   if (!open) return null;
-  return layer ? createPortal(page, layer) : page;
+  return layer ? <Portal into={layer}>{page}</Portal> : page;
 }
 
 interface Props {
@@ -105,7 +129,7 @@ export function Accordion({
         disc={!!desc}
         badge={badge}
         inkBadge
-        onClick={onToggle}
+        onPress={onToggle}
       />
       <SubPage open={open} onBack={onToggle} title={title}>
         {children}
@@ -114,19 +138,19 @@ export function Accordion({
   );
 }
 
-// Keeps at most one row of a group open (initially the one given, if any); returns the
-// props for each one.
 export interface AccordionRow {
   open: boolean;
   onToggle: () => void;
 }
 
+// Keeps at most one row of a group open (initially the one given, if any); returns the
+// props for each one.
 export function useAccordionGroup<Id extends string>(
   initial: Id | null = null
 ): (id: Id) => AccordionRow {
   const [openId, setOpenId] = useState<Id | null>(initial);
   return (id: Id) => ({
     open: openId === id,
-    onToggle: () => setOpenId(openId === id ? null : id),
+    onToggle: () => setOpenId((current) => (current === id ? null : id)),
   });
 }

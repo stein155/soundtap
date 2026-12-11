@@ -8,12 +8,11 @@ import { SettingsSheet } from '../../components/organisms/settings/SettingsSheet
 import { useDiscardConfirm } from '../../components/molecules/ConfirmSheet';
 import { useState } from 'react';
 import { TopBar } from '../../components/organisms/TopBar';
-import { Icon } from '../../components/atoms/Icon';
 import { useEscape } from '../../hooks/useEscape';
 import { useI18n } from '../../lib/i18n';
 import { RecentPage } from '../../components/organisms/HomeContent/RecentPage';
 import { SearchSheet } from '../../components/organisms/SearchSheet';
-import type { usePlayback } from '../../hooks/usePlayback';
+import type { Playback } from '../../hooks/usePlayback';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import { spotifyEntry, stationEntry } from '../../lib/favorites';
 import type { RecentItem } from '../../lib/recent';
@@ -23,7 +22,7 @@ import type { Layers } from './useLayers';
 interface SourcePageProps {
   readonly layers: Layers;
   readonly selected: SelectedRoom;
-  readonly playback: ReturnType<typeof usePlayback>;
+  readonly playback: Playback;
   readonly recent: RecentItem[];
   readonly onRemoveRecent: (item: RecentItem) => void;
   // Whether a long press can hold a result for a preset: there is a room to store it on.
@@ -44,7 +43,8 @@ function MediaServersPage({
 }): ReactElement {
   const { t } = useI18n();
   const back = () => layers.setMediaServers(false);
-  useEscape(true, back);
+  // A layer, under the folder pages it holds (see the settings page below).
+  useEscape(true, back, true);
   return (
     <Sheet
       label={t('page_mediaservers')}
@@ -53,7 +53,7 @@ function MediaServersPage({
           onMenu={() => layers.show('drawer')}
           onBack={back}
           onPresets={() => layers.show('presets')}
-          icon={<Icon.folder />}
+          icon="folder"
           title={t('page_mediaservers')}
         />
       }
@@ -82,7 +82,8 @@ function SettingsPage({
       layers.hide('settings');
     });
   };
-  useEscape(true, exit);
+  // A layer: the settings pages inside it go back a step first, and only then is it closed.
+  useEscape(true, exit, true);
   return (
     <>
       <SettingsSheet
@@ -95,7 +96,7 @@ function SettingsPage({
           <TopBar
             onMenu={() => layers.show('drawer')}
             onPresets={() => layers.show('presets')}
-            icon={<Icon.settings />}
+            icon="settings"
             title={t('settings')}
           />
         }

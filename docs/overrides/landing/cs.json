@@ -15,7 +15,7 @@
   "multiroom_title": "Multiroom s čímkoli.",
   "multiroom_text": "Všechny reproduktory hrají souběžně, každý s vlastní hlasitostí. Přidat se může i Raspberry Pi nebo jakýkoli přehrávač Snapcast.",
   "ha_title": "Home Assistant v základu.",
-  "ha_text": "MQTT hned po vybalení: zapnutí, hlasitost, předvolby a to, co právě hraje.",
+  "ha_text": "Přes integraci SoundTap: zapnutí, hlasitost, předvolby a to, co právě hraje. MQTT pro ostatní huby.",
   "music_title": "Vaše vlastní hudba.",
   "music_text": "Procházejte svůj NAS nebo mediální server, nebo pošlete hudbu z BubbleUPnP a VLC.",
   "cloud_title": "Žádný cloud. Žádný účet. Žádná krabička.",

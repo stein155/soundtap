@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type * as React from 'react';
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -9,29 +9,38 @@ export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo,
 const DRAG_SLOP = 6;
 const TAP_STEP = 10;
 
-interface Range {
+export interface Range {
   value: number;
   min: number;
   max: number;
+  // Arrow-key step.
+  step: number;
   onChange: (value: number) => void;
 }
 
-type PointerHandler = (e: React.PointerEvent<HTMLDivElement>) => void;
+type PointerHandler = (e: React.PointerEvent<HTMLElement>) => void;
 
 export interface SliderPointer {
-  track: React.RefObject<HTMLDivElement | null>;
-  handlers: {
+  // Held down: the thumb grows, as it did on :active.
+  active: boolean;
+  // What the track takes: on the web its element and its pointer and key handlers;
+  // useSliderPointer.native.ts gives the app's.
+  props: {
+    ref: React.RefObject<HTMLElement | null>;
+    focusable: true;
     onPointerDown: PointerHandler;
     onPointerMove: PointerHandler;
     onPointerUp: PointerHandler;
     onPointerCancel: () => void;
+    onKeyDown: (e: React.KeyboardEvent) => void;
   };
 }
 
-// The slider's pointer handling: a mouse drag anywhere on the track (captured, so it keeps
+// The slider's pointer and key handling: arrow keys and Home/End, a mouse drag anywhere on the track (captured, so it keeps
 // tracking outside the element), and a finger that only drags when it moves sideways.
-export function useSliderPointer({ value, min, max, onChange }: Range): SliderPointer {
-  const track = useRef<HTMLDivElement | null>(null);
+export function useSliderPointer({ value, min, max, step, onChange }: Range): SliderPointer {
+  const track = useRef<HTMLElement | null>(null);
+  const [active, setActive] = useState(false);
   const span = Math.max(1, max - min);
 
   const valueAt = (clientX: number) => {
@@ -51,6 +60,7 @@ export function useSliderPointer({ value, min, max, onChange }: Range): SliderPo
   // far end of a volume slider used to go from 30 straight to 90).
   const touch = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
   const onPointerDown: PointerHandler = (e) => {
+    setActive(true);
     if (e.pointerType === 'touch' || e.pointerType === 'pen') {
       touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
       return;
@@ -80,6 +90,7 @@ export function useSliderPointer({ value, min, max, onChange }: Range): SliderPo
       seek(e.clientX);
   };
   const onPointerUp: PointerHandler = (e) => {
+    setActive(false);
     const t = touch.current;
     touch.current = null;
     if (t?.id !== e.pointerId || t.dragging) return;
@@ -88,8 +99,28 @@ export function useSliderPointer({ value, min, max, onChange }: Range): SliderPo
       onChange(clamp(value + clamp(target - value, -TAP_STEP, TAP_STEP), min, max));
   };
   const onPointerCancel = () => {
+    setActive(false);
     touch.current = null;
   };
 
-  return { track, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel } };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[e.key];
+    const jump = { Home: min, End: max }[e.key];
+    if (delta === undefined && jump === undefined) return;
+    e.preventDefault();
+    onChange(jump ?? clamp(value + (delta ?? 0), min, max));
+  };
+
+  return {
+    active,
+    props: {
+      ref: track,
+      focusable: true,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel,
+      onKeyDown,
+    },
+  };
 }

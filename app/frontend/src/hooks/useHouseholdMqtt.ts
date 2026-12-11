@@ -111,6 +111,8 @@ function useBrokerLinks(online: Room[], key: string) {
 
 export interface HouseholdMqtt {
   form: MqttForm | null;
+  // What the speakers have stored, as the form last read or saved it.
+  stored: MqttForm | null;
   loading: boolean;
   loadFailed: boolean;
   setForm: Dispatch<SetStateAction<MqttForm | null>>;
@@ -119,7 +121,9 @@ export interface HouseholdMqtt {
   links: Partial<Record<string, BrokerLink>>;
   failedOn: string[];
   online: Room[];
-  save: () => Promise<void>;
+  // Saves the form, or `next` in its place (a step of the set-up that edits and saves at
+  // once).
+  save: (next?: MqttForm) => Promise<void>;
 }
 
 // The MQTT broker settings, for every speaker at once. Each speaker runs its
@@ -172,9 +176,10 @@ export function useHouseholdMqtt(rooms: Room[]): HouseholdMqtt {
 
   // Writes the form to every online speaker. Rejects when none took it; the speakers
   // that did not are listed in failedOn, and the form is kept for a retry.
-  const save = async () => {
-    if (!form) return;
-    const submitted = form;
+  const save = async (next?: MqttForm) => {
+    const submitted = next ?? form;
+    if (!submitted) return;
+    if (next) setForm(next);
     const patch = toPatch(submitted);
     const results = await Promise.all(
       online.map(async (r) =>
@@ -203,6 +208,7 @@ export function useHouseholdMqtt(rooms: Room[]): HouseholdMqtt {
 
   return {
     form,
+    stored: saved ?? null,
     loading: saved === undefined,
     loadFailed: saved === null,
     setForm,

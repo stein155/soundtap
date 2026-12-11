@@ -12,7 +12,10 @@ test('switches to another speaker and shows what it plays', async ({ page }) => 
   await page.getByRole('button', { name: 'Speaker: Woonkamer' }).click();
   await page.getByRole('radio', { name: /Keuken/u }).click();
   await page.getByRole('button', { name: 'Volume Keuken' }).click();
-  await expect(page.getByRole('slider', { name: 'Volume' }).first()).toHaveValue('18');
+  await expect(page.getByRole('slider', { name: 'Volume' }).first()).toHaveAttribute(
+    'aria-valuenow',
+    '18'
+  );
   await page.keyboard.press('Escape');
 
   await expect(page.getByRole('button', { name: 'Speaker: Keuken' })).toBeVisible();
@@ -28,31 +31,31 @@ test('a volume slider sets the speaker’s volume', async ({ page, request }) =>
   await openHome(page);
   await page.getByRole('button', { name: 'Volume Woonkamer' }).click();
   const slider = page.getByRole('slider', { name: 'Volume' }).first();
-  await expect(slider).toHaveValue('28');
+  await expect(slider).toHaveAttribute('aria-valuenow', '28');
 
   // By keyboard, a step of 1 at a time.
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveValue('31');
+  await expect(slider).toHaveAttribute('aria-valuenow', '31');
   await expect.poll(async () => (await demoState(request)).volumes.woonkamer).toBe(31);
 
   // By pointer: a tap halfway along the track. The locator's click waits for the track to
   // stand still: the sheet slides in for 350 ms, and a point measured during that slide
   // missed the track once the sheet had arrived, so the tap set nothing.
   const track = page
-    .locator('.vol', { has: page.getByRole('slider', { name: 'Volume', exact: true }) })
+    .getByRole('group', { name: 'Volume', exact: true })
     .filter({ visible: true })
     .first()
-    .locator('.vtrack');
+    .getByTestId('volume-track');
   await track.click();
   await expect
     .poll(async () => (await demoState(request)).volumes.woonkamer)
     .toBeGreaterThanOrEqual(44);
   const set = (await demoState(request)).volumes.woonkamer;
   expect(set).toBeLessThanOrEqual(56);
-  await expect(slider).toHaveValue(String(set));
+  await expect(slider).toHaveAttribute('aria-valuenow', String(set));
 
   // Another room's volume is its own.
   expect((await demoState(request)).volumes.keuken).toBe(18);

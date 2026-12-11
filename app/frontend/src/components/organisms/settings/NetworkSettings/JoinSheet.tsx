@@ -2,29 +2,15 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactElement } from 'react';
-import { Button, Heading } from 'react-aria-components';
-import { createGlobalStyle } from 'styled-components';
-import { Icon } from '../../../atoms/Icon';
 import { Hint } from '../../../atoms/Hint';
+import { SheetHead } from '../../../molecules/SheetHead';
 import { SheetModal } from '../../../molecules/SheetModal';
 import { useI18n } from '../../../../lib/i18n';
 import type { WifiNetwork } from '../../../../lib/types';
-import { SheetBody } from './styled';
+import { SheetBody } from './parts';
 import { badPassword, useWifiJoin, type Security, type WifiJoin } from './useWifiJoin';
 import { ManualFields, PasswordField } from './WifiFields';
 import { JoinForm } from './JoinForm';
-
-// The sheet is as tall as its form, not the page.
-const FitSheet = createGlobalStyle`
-  .sheet.wifi-join {
-    height: auto;
-    max-height: calc(var(--app-h) - max(56px, env(safe-area-inset-top) + 8px));
-    overflow-y: auto;
-    border-radius: 14px 14px 0 0;
-    background: var(--surface);
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
-  }
-`;
 
 // What the sheet joins: a network from the survey, or one typed in.
 export type SheetTarget = { network: WifiNetwork } | { other: true };
@@ -125,29 +111,18 @@ export function JoinSheet({
   const { t } = useI18n();
   const title = target && 'network' in target ? target.network.ssid : t('wifiOther');
   return (
-    <>
-      <FitSheet />
-      <SheetModal
-        open={!!target}
-        onClose={onClose}
-        label={t('wifiJoinNamed', { name: title })}
-        className="wifi-join"
-      >
-        {(close) => (
-          <>
-            <span className="ract-grab" aria-hidden="true" />
-            <div className="sheet-head">
-              <Heading slot="title" className="sheet-title">
-                {title}
-              </Heading>
-              <Button className="x-btn" aria-label={t('close')} onPress={close}>
-                <Icon.close />
-              </Button>
-            </div>
-            {target && <JoinBody key={title} target={target} speaker={speaker} />}
-          </>
-        )}
-      </SheetModal>
-    </>
+    <SheetModal
+      open={!!target}
+      onClose={onClose}
+      label={t('wifiJoinNamed', { name: title })}
+      frame="form"
+    >
+      {(close) => (
+        <>
+          <SheetHead title={title} onClose={close} />
+          {target && <JoinBody key={title} target={target} speaker={speaker} />}
+        </>
+      )}
+    </SheetModal>
   );
 }

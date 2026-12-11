@@ -1,145 +1,48 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, type ReactNode, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+} from 'react-native';
+import { useEscape } from '../../../hooks/useEscape';
 import { useFocusMemory } from '../../../hooks/useFocusMemory';
 import { useScrollMemory } from '../../../hooks/useScrollMemory';
-import { Icon } from '../../atoms/Icon';
-import { useEscape } from '../../../hooks/useEscape';
 import { useI18n } from '../../../lib/i18n';
-import type { SubPageAction } from '../../../hooks/useSubPage';
-import {
-  Body,
-  Header,
-  HeaderField,
-  Headline,
-  Hero,
-  HiddenHeadline,
-  IconButton,
-  Kicker,
-  Page,
-  Right,
-  Titles,
-} from './styled';
+import { mark } from '../../../ui/mark';
+import { asDiv, color, gutterOf, safeBottom, thinScrollbar } from '../../../ui/tokens';
+import { useDesktop } from '../../../ui/useDesktop';
+import { useSheetScroll } from '../SheetModal/scroll';
+import { SheetHeader } from './Header';
+import type { SheetProps } from './types';
 
-interface Props {
-  // The X on the right: leaves the whole page.
-  readonly onExit?: (() => void) | undefined;
-  // The back chevron on the left, only when there is a level to go up to.
-  readonly onBack?: (() => void) | undefined;
-  readonly backLabel?: string;
-  // Where the page sits ("Woonkamer"), small in the bar; the headline is then the page's
-  // own large title at the top of the body, with intro under it.
-  readonly eyebrow?: ReactNode;
-  readonly headline?: ReactNode;
-  readonly intro?: ReactNode;
-  // The page draws its own title (a speaker's name by its picture): no large headline.
-  readonly ownHero?: boolean | undefined;
-  readonly label?: string;
-  // A bar of the page's own in place of this header (the source pages' top bar).
-  readonly bar?: ReactNode;
-  // Takes the place of the title, as Stockholm's search does: the X then steps back.
-  readonly field?: ReactNode | undefined;
-  // Rows between the header and the scrolling body (tabs).
-  readonly toolbar?: ReactNode;
-  // A button of the page's own beside the X (Wi-Fi's search again).
-  readonly action?: SubPageAction | undefined;
-  // Where in a nested list the body is (a browse level). Each one keeps its own scroll
-  // position: going back lands where you were, going deeper starts at the top.
-  readonly scrollKey?: string;
-  readonly children: ReactNode;
-}
+// The page's side margin, and the readable column a wide window keeps the page in.
+const GUTTER = 16;
+const COLUMN = 640;
 
-interface HeaderProps {
-  readonly field?: ReactNode | undefined;
-  readonly eyebrow?: ReactNode;
-  readonly ownHero?: boolean | undefined;
-  readonly headline?: ReactNode;
-  readonly back?: (() => void) | undefined;
-  readonly backLabel: string;
-  readonly exit?: (() => void) | undefined;
-  readonly action?: SubPageAction | undefined;
-}
-
-// The bar's middle: the page's title, or where it sits when the page has a large title of
-// its own below.
-function HeaderTitle({
-  eyebrow,
-  ownHero,
-  headline,
-}: Pick<HeaderProps, 'eyebrow' | 'ownHero' | 'headline'>) {
-  const kicker = Boolean(eyebrow);
-  return (
-    <Titles>
-      {kicker ? <Kicker>{eyebrow}</Kicker> : <Headline>{headline}</Headline>}
-      {kicker && ownHero === true && <HiddenHeadline>{headline}</HiddenHeadline>}
-    </Titles>
-  );
-}
-
-// Back, title and X; a field takes the place of the title and its X steps back.
-function SheetHeader({
-  field,
-  eyebrow,
-  ownHero,
-  headline,
-  back,
-  backLabel,
-  exit,
-  action,
-}: HeaderProps) {
-  const { t } = useI18n();
-  const hasField = Boolean(field);
-  const Glyph = action && !hasField ? Icon[action.icon] : null;
-  return (
-    <Header $wide={!!Glyph}>
-      {back && !hasField && (
-        <IconButton $side="left" onClick={back} aria-label={backLabel}>
-          <Icon.back width="22" height="22" strokeWidth="2" />
-        </IconButton>
-      )}
-      {hasField ? (
-        <HeaderField>{field}</HeaderField>
-      ) : (
-        <HeaderTitle eyebrow={eyebrow} ownHero={ownHero} headline={headline} />
-      )}
-      {(exit ?? Glyph) && (
-        <Right>
-          {action && Glyph && (
-            <IconButton
-              $side="right"
-              onClick={action.onPress}
-              disabled={action.disabled}
-              aria-label={action.label}
-            >
-              <Glyph width="22" height="22" />
-            </IconButton>
-          )}
-          {exit && (
-            <IconButton
-              $side="right"
-              onClick={hasField ? (back ?? exit) : exit}
-              aria-label={t('close')}
-            >
-              <Icon.close width="22" height="22" strokeWidth="2" />
-            </IconButton>
-          )}
-        </Right>
-      )}
-    </Header>
-  );
-}
+const s = StyleSheet.create({
+  page: { ...asDiv, flex: 1, minHeight: 0, flexDirection: 'column', backgroundColor: color.bg },
+  body: { flex: 1, minHeight: 0, ...thinScrollbar },
+  // A column down to the bottom of the screen: a Save bar sits at the bottom of a short page
+  // (its margin-top: auto) and sticks there on a long one.
+  content: { flexGrow: 1, paddingBottom: safeBottom(32) },
+  inner: { ...asDiv, flexGrow: 1, flexDirection: 'column' },
+});
 
 // The page every list and browse view uses: one shared header (back, title, close) over a
-// scrolling body. It fills what holds it. Escape does what the back chevron does.
+// scrolling body. It fills what holds it. Escape and the phone's back do what the back
+// chevron does. Each browse level (scrollKey) keeps its own scroll position: going back
+// lands where you were, going deeper starts at the top. A wide window keeps the body in a
+// readable column in the middle.
 export function Sheet({
   onExit,
   onBack,
   backLabel,
-  eyebrow,
   headline,
-  intro,
-  ownHero,
   label,
   bar,
   field,
@@ -147,28 +50,34 @@ export function Sheet({
   scrollKey,
   action,
   children,
-}: Props): ReactElement {
+}: SheetProps): ReactElement {
   const { t } = useI18n();
-  const [bodyRef, onBodyScroll] = useScrollMemory(scrollKey);
+  const report = useSheetScroll();
+  const memory = useScrollMemory(scrollKey);
+  const desktop = useDesktop();
+  const [width, setWidth] = useState(0);
+  const gutter = desktop ? Math.max(GUTTER, (width - COLUMN) / 2) : GUTTER;
+  // The same stack of back handlers as the layers', so a layer opened over this page takes
+  // Escape and the phone's back first.
   useEscape(!!onBack, () => onBack?.());
   const name = label || (typeof headline === 'string' ? headline : undefined);
-  // The row that opened this page is gone or covered: without this, focus falls to the body
-  // and a keyboard or screen reader starts over from the top of the app.
-  const pageRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    pageRef.current?.focus({ preventScroll: true });
-  }, []);
-  const onBodyFocus = useFocusMemory(true, scrollKey, pageRef, bodyRef);
-  // A large title of the page's own, under no custom bar or field.
-  const covered = Boolean(bar) || Boolean(field);
-  const hero = Boolean(eyebrow) && !covered && ownHero !== true;
+  const page = useRef<unknown>(null);
+  const body = useRef<ScrollViewInstance | null>(null);
+  // The keyboard's place on the page across its levels (the web's).
+  useFocusMemory(true, scrollKey, page, body);
   return (
-    <Page ref={pageRef} tabIndex={-1} aria-label={name}>
+    <View
+      ref={(el) => {
+        page.current = el;
+      }}
+      tabIndex={-1}
+      role="region"
+      aria-label={name}
+      style={s.page}
+    >
       {bar ?? (
         <SheetHeader
           field={field}
-          eyebrow={eyebrow}
-          ownHero={ownHero}
           headline={headline}
           back={onBack}
           backLabel={backLabel || t('back')}
@@ -177,15 +86,26 @@ export function Sheet({
         />
       )}
       {toolbar}
-      <Body ref={bodyRef} onScroll={onBodyScroll} onFocus={onBodyFocus}>
-        {hero && (
-          <Hero>
-            <h1>{headline}</h1>
-            {Boolean(intro) && <p>{intro}</p>}
-          </Hero>
-        )}
-        {children}
-      </Body>
-    </Page>
+      <ScrollView
+        ref={(el) => {
+          body.current = el;
+          memory.ref(el);
+        }}
+        style={s.body}
+        contentContainerStyle={[s.content, { paddingHorizontal: gutter }]}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+        onContentSizeChange={memory.onContentSizeChange}
+        onScroll={(e) => {
+          memory.onScroll(e);
+          report(e.nativeEvent.contentOffset.y);
+        }}
+      >
+        <View {...mark('sheet-body')} style={[s.inner, gutterOf(GUTTER)]}>
+          {children}
+        </View>
+      </ScrollView>
+    </View>
   );
 }

@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement } from 'react';
-import { Button, Heading } from 'react-aria-components';
-import { Icon } from '../../atoms/Icon';
-import { ModelArt } from '../../molecules/ModelArt';
+import { Text, View } from 'react-native';
 import { SetMenu } from '../../molecules/SetMenu';
+import { SheetHead } from '../../molecules/SheetHead';
 import { SheetModal } from '../../molecules/SheetModal';
 import { VolumeSlider } from '../../molecules/VolumeSlider';
 import { useI18n } from '../../../lib/i18n';
@@ -13,6 +12,9 @@ import type { Room } from '../../../hooks/useRooms';
 import type { SelectedRoom } from '../../../hooks/useSelectedRoom';
 import type { useGrouping } from '../../../hooks/useGrouping';
 import type { useRoomVolume } from '../../../hooks/useRoomVolume';
+import { Tap } from '../../../ui/Tap';
+import { sp } from '../SpeakersSheet/look';
+import { Disc, SheetBody } from '../SpeakersSheet/parts';
 
 interface Props {
   readonly open: boolean;
@@ -30,41 +32,38 @@ const average = (rooms: Room[]) =>
 function Member({
   room,
   member,
+  first,
   onToggle,
   onVolume,
 }: {
   readonly room: Room;
   readonly member: boolean;
+  readonly first: boolean;
   readonly onToggle: () => void;
   readonly onVolume: (v: number) => void;
-}) {
+}): ReactElement {
   const { t } = useI18n();
   return (
-    <div className="grp-member">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={member}
-        className="grp-row"
-        onClick={onToggle}
-      >
-        <span className="spks-disc" aria-hidden="true">
-          <ModelArt model={room.model} />
-        </span>
-        <span className="grp-name">{room.name}</span>
-        <span className="grp-switch" data-on={member || undefined} aria-hidden="true" />
-      </button>
+    <View style={[sp.member, !first && sp.between]}>
+      <Tap role="switch" checked={member} onPress={onToggle} style={[sp.row, sp.memberRow]}>
+        <Disc model={room.model} small />
+        <Text style={sp.memberName}>{room.name}</Text>
+        <View aria-hidden style={[sp.switch, member && sp.switchOn]}>
+          <View style={[sp.knob, member && sp.knobOn]} />
+        </View>
+      </Tap>
       {member && (
-        <div className="grp-vol">
+        <View style={sp.vol}>
           <VolumeSlider
+            look="member"
             label={`${room.name} ${t('volume')}`}
             value={room.volume}
             onChange={onVolume}
             showValue
           />
-        </div>
+        </View>
       )}
-    </div>
+    </View>
   );
 }
 
@@ -80,29 +79,29 @@ function GroupActions({
 }): ReactElement {
   const { t } = useI18n();
   return (
-    <div className="spks-actions">
+    <View style={sp.actions}>
       {joinable.length > 0 ? (
-        <Button
-          className="spks-primary"
+        <Tap
           onPress={() => {
             void grouping.linkMany(joinable);
           }}
+          style={sp.primary}
         >
-          {t('playOnAll')}
-        </Button>
+          <Text style={sp.primaryText}>{t('playOnAll')}</Text>
+        </Tap>
       ) : (
         joined.length > 0 && (
-          <Button
-            className="spks-power"
+          <Tap
             onPress={() => {
               void grouping.unlinkMany(joined);
             }}
+            style={sp.power}
           >
-            {t('stopPlayOnAll')}
-          </Button>
+            <Text style={sp.powerText}>{t('stopPlayOnAll')}</Text>
+          </Tap>
         )
       )}
-    </div>
+    </View>
   );
 }
 
@@ -126,35 +125,29 @@ export function GroupSheet({
   const joined = free.filter((r) => r.linkedTo === lead.id);
   const joinable = free.filter((r) => r.linkedTo !== lead.id);
   return (
-    <SheetModal open={open} onClose={onClose} label={t('group')} className="spks-modal">
+    <SheetModal open={open} onClose={onClose} label={t('group')} frame="speakers">
       {(close) => (
         <>
-          <span className="ract-grab" aria-hidden="true" />
-          <div className="sheet-head">
-            <Heading slot="title" className="sheet-title">
-              {t('group')}
-            </Heading>
-            <Button className="x-btn" aria-label={t('close')} onPress={close}>
-              <Icon.close />
-            </Button>
-          </div>
-          <div className="spks-sheet">
+          <SheetHead title={t('group')} onClose={close} />
+          <SheetBody>
             {joined.length > 0 && (
               <SetMenu title={t('grpVolume')}>
-                <div className="grp-vol grp-all">
+                <View style={[sp.vol, sp.allVol]}>
                   <VolumeSlider
+                    look="all"
                     label={t('grpVolume')}
                     value={average([lead, ...joined])}
                     onChange={volume.setGroupVolume}
                     showValue
                   />
-                </div>
+                </View>
               </SetMenu>
             )}
             <SetMenu title={t('playTogetherWith', { name: lead.name })}>
-              {free.map((r) => (
+              {free.map((r, i) => (
                 <Member
                   key={r.id}
+                  first={i === 0}
                   room={r}
                   member={r.linkedTo === lead.id}
                   onToggle={() => {
@@ -165,7 +158,7 @@ export function GroupSheet({
               ))}
             </SetMenu>
             <GroupActions grouping={grouping} joinable={joinable} joined={joined} />
-          </div>
+          </SheetBody>
         </>
       )}
     </SheetModal>

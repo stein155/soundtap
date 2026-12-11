@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { lazy, Suspense, type ComponentProps, type ReactElement } from 'react';
+import { Suspense, type ComponentProps, type ReactElement } from 'react';
 import { AppShell } from '../../components/templates/AppShell';
 import { HomeContent } from '../../components/organisms/HomeContent';
-import { SheetLoading } from '../../components/molecules/SheetLoading';
 import { TopBar } from '../../components/organisms/TopBar';
 import { useSelectedRoom, type SelectedRoom } from '../../hooks/useSelectedRoom';
 import { useFailedPlay } from '../../hooks/useFailedPlay';
@@ -24,18 +23,14 @@ import { useI18n } from '../../lib/i18n';
 import { describePlayback } from '../../lib/playback';
 import { speakerArg, type Room } from '../../hooks/useRooms';
 import { HomeOverlays } from './HomeOverlays';
+import { PageLoading } from './PageLoading';
+import { SourcePage } from './loadSourcePage';
 import { PlayerDock } from './PlayerDock';
 import { PlayerLayers } from './PlayerLayers';
 import { holdRecent } from './holdRecent';
 import { useLayers, type Layers } from './useLayers';
 import { NotifyContext } from '../../hooks/useNotify';
 import { useVolumeFailures } from './useVolumeFailures';
-import './home.css';
-
-// The search and the whole recent list load when first opened, not with the home page.
-const SourcePage = lazy(async () =>
-  import('./SourcePage').then((m) => ({ default: m.SourcePage }))
-);
 
 // The home page: the start page under a top bar, with the selected room's player
 // and speaker docked at the bottom; the presets, the menu, the
@@ -55,7 +50,7 @@ function MainPage({
   readonly reloadInfo: () => void;
 }): ReactElement {
   return (
-    <Suspense fallback={<SheetLoading />}>
+    <Suspense fallback={<PageLoading layers={props.layers} />}>
       <SourcePage
         {...props}
         onRenamed={() => {
@@ -105,11 +100,7 @@ export function HomePage(): ReactElement {
     errors.failed(leadName)()
   );
   useVolumeFailures(live.volumeFailures, errors.failed, leadName);
-  const { items: recent, remove: removeRecent } = useRecent(
-    speaker,
-    live.player.station?.name || '',
-    errors.failed(leadName)
-  );
+  const history = useRecent(speaker, live.player.station?.name || '', errors.failed(leadName));
   const favorites = useFavorites(speaker, errors.failed(leadName));
   useDocumentTitle(leadName);
 
@@ -118,9 +109,9 @@ export function HomePage(): ReactElement {
   const ctx = { layers, selected, playback };
   const ready = !!view;
   const onRemoveRecent = (item: RecentItem) => {
-    void removeRecent(item);
+    void history.remove(item);
   };
-  const main = { recent, onRemoveRecent, canHold: ready, reloadInfo: info.reload };
+  const main = { recent: history.items, onRemoveRecent, canHold: ready, reloadInfo: info.reload };
 
   return (
     <AppShell
@@ -150,7 +141,8 @@ export function HomePage(): ReactElement {
       }
     >
       <HomeContent
-        recent={recent}
+        recent={history.items}
+        recentLoading={!history.loaded}
         speaker={speaker}
         speakerName={leadName}
         onPlayRecent={(item) => {

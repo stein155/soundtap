@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import type { ReactElement, ReactNode } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { Icon } from '../../atoms/Icon';
+import { Art, artLook } from '../Art';
+import { Tap } from '../../../ui/Tap';
+import { color, noLayer, noScrollbar } from '../../../ui/tokens';
+import { r } from './look';
+
+const chevron = {
+  width: 16,
+  height: 16,
+  strokeWidth: 2,
+  style: { display: 'block', color: color.ink3 },
+} as const;
+
+// A section's bar with its title, which names what follows (nativeID); with onPress the whole
+// bar opens it, the chevron at its end.
+export function SectionRow({
+  id,
+  title,
+  ribbon = false,
+  onPress,
+}: {
+  readonly id?: string;
+  readonly title: string;
+  readonly ribbon?: boolean;
+  readonly onPress?: () => void;
+}): ReactElement {
+  const style = [r.row, ribbon && r.ribbonRow];
+  if (!onPress)
+    return (
+      <View style={style}>
+        <Text role="heading" aria-level={2} nativeID={id} style={r.rowText}>
+          {title}
+        </Text>
+      </View>
+    );
+  return (
+    <View role="heading" aria-level={2} nativeID={id}>
+      <Tap onPress={onPress} style={[style, r.link]}>
+        <Text style={r.rowText}>{title}</Text>
+        <Icon.chevron {...chevron} />
+      </Tap>
+    </View>
+  );
+}
+
+// A row of cards that scrolls sideways, named by its heading.
+export function Rail({
+  labelledBy,
+  label,
+  ribbon = false,
+  children,
+}: {
+  readonly labelledBy?: string;
+  readonly label?: string;
+  readonly ribbon?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[r.rail, noLayer, noScrollbar]}
+      contentContainerStyle={noLayer}
+    >
+      <View
+        role="list"
+        aria-labelledby={labelledBy}
+        aria-label={label}
+        style={[r.railIn, ribbon && r.ribbonRail]}
+      >
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+
+export type CardSize = 'home' | 'ribbon' | 'round';
+
+// A tile: the artwork with its name and a second line under it. A tap opens or plays it, a
+// long press does what else it offers; `more` is the same for the keyboard, a ⋯ only it finds.
+export function Card({
+  name,
+  sub,
+  src,
+  size = 'home',
+  onPress,
+  onLongPress,
+  more,
+}: {
+  readonly name: string;
+  readonly sub?: string | undefined;
+  readonly src?: string | null | undefined;
+  readonly size?: CardSize;
+  readonly onPress: () => void;
+  readonly onLongPress?: (() => void) | undefined;
+  readonly more?: { readonly label: string; readonly onPress: () => void } | undefined;
+}): ReactElement {
+  const look = { home: artLook.card, ribbon: artLook.ribbon, round: artLook.round }[size];
+  return (
+    <View
+      role="listitem"
+      style={[r.card, size === 'ribbon' && r.small, size === 'round' && r.round]}
+    >
+      <Tap onPress={onPress} onLongPress={onLongPress} style={r.play} pressedStyle={r.pressed}>
+        <Art src={src} name={name} look={look} />
+        <View style={[r.label, size !== 'home' && r.smallLabel]}>
+          <Text numberOfLines={1} style={[r.name, size === 'round' && r.roundName]}>
+            {name}
+          </Text>
+          {sub && (
+            <Text numberOfLines={1} style={[r.sub, size === 'round' && r.roundName]}>
+              {sub}
+            </Text>
+          )}
+        </View>
+      </Tap>
+      {more && (
+        <Tap
+          label={more.label}
+          popup="dialog"
+          onPress={more.onPress}
+          style={r.more}
+          focusStyle={r.shown}
+        >
+          <Icon.dots width={18} height={18} style={{ display: 'block', color: color.ink2 }} />
+        </Tap>
+      )}
+    </View>
+  );
+}

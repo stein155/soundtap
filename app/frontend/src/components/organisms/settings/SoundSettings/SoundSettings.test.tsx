@@ -175,7 +175,7 @@ describe('SoundSettings ADAPTiQ', () => {
     api.getSoundbarChoice.mockResolvedValue(null);
     api.startAdaptiq.mockRejectedValue(new TypeError('Failed to fetch'));
     const view = renderWithI18n(<SoundSettings {...props} speaker="TV" name="TV" />);
-    expect((await start(view)).textContent).toBe('Couldn’t reach TV');
+    expect((await start(view)).textContent).toBe('TV is not responding');
   });
 
   it('says the bar refused, and why, when it said no', async () => {

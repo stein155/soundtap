@@ -2,13 +2,31 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { VolumeSlider } from '../../molecules/VolumeSlider';
 import { useI18n } from '../../../lib/i18n';
 import type { Room } from '../../../hooks/useRooms';
 import type { useRoomVolume } from '../../../hooks/useRoomVolume';
+import { paragraph } from '../../../ui/roles';
+import { asDiv, asTextBlock, color, inheritFont, weight } from '../../../ui/tokens';
 
 const average = (rooms: Room[]) =>
   Math.round(rooms.reduce((sum, r) => sum + r.volume, 0) / rooms.length);
+
+const s = StyleSheet.create({
+  vols: { ...asDiv, paddingTop: 20, paddingHorizontal: 16 },
+  name: {
+    ...asTextBlock,
+    ...inheritFont,
+    marginTop: 18,
+    marginBottom: 4,
+    textAlign: 'center',
+    fontSize: 15,
+    letterSpacing: -0.2,
+    color: color.ink,
+  },
+  title: { ...weight(700), marginTop: 0 },
+});
 
 interface Props {
   // The speaker first, then the ones playing along with it.
@@ -23,35 +41,42 @@ export function CardVolumes({ group, volume, onMute }: Props): ReactElement {
   const [room] = group;
   if (room && group.length === 1) {
     return (
-      <div className="line vols">
+      <View style={s.vols}>
         <VolumeSlider
+          look="panel"
           label={t('volume')}
           value={room.volume}
           onChange={(v) => volume.setRoomVolume(room, v)}
           onMute={() => onMute(room)}
         />
-      </div>
+      </View>
     );
   }
   return (
-    <div className="line vols">
-      <p className="vtitle">{t('grpVolume')}</p>
+    <View style={s.vols}>
+      <Text {...paragraph} style={[s.name, s.title]}>
+        {t('grpVolume')}
+      </Text>
       <VolumeSlider
+        look="panel"
         label={t('grpVolume')}
         value={average(group)}
         onChange={volume.setGroupVolume}
       />
       {group.map((member) => (
-        <div key={member.id}>
-          <p className="vname">{member.name}</p>
+        <View key={member.id} style={asDiv}>
+          <Text {...paragraph} style={s.name}>
+            {member.name}
+          </Text>
           <VolumeSlider
+            look="panel"
             label={`${t('volume')} ${member.name}`}
             value={member.volume}
             onChange={(v) => volume.setRoomVolume(member, v)}
             onMute={() => onMute(member)}
           />
-        </div>
+        </View>
       ))}
-    </div>
+    </View>
   );
 }

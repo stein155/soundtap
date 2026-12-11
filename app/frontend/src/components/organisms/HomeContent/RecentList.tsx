@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { SheetEmpty } from '../../molecules/SheetEmpty';
 import { useState, type ReactElement } from 'react';
-import { Button } from 'react-aria-components';
+import { Text, View } from 'react-native';
+import { SheetEmpty } from '../../molecules/SheetEmpty';
 import { Icon } from '../../atoms/Icon';
-import { Art } from '../../molecules/Art';
-import { useLongPress } from '../../../hooks/useLongPress';
+import { Art, artLook } from '../../molecules/Art';
+import { HOLD_MS } from '../../../hooks/useLongPress';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
+import { Tap } from '../../../ui/Tap';
+import { color } from '../../../ui/tokens';
 import { RecentActions, recentLine } from './RecentActions';
+import { glyph, rl } from './look';
 
 interface Props {
   readonly recent: RecentItem[];
@@ -24,38 +27,51 @@ interface Props {
 
 interface RowProps {
   readonly item: RecentItem;
+  readonly first: boolean;
   readonly speaker: string;
   readonly onPlay: () => void;
   readonly onMore: () => void;
 }
 
 // One entry: a tap plays it again, a long press or the ⋯ opens what else can be done.
-function RecentRow({ item, speaker, onPlay, onMore }: RowProps) {
+function RecentRow({ item, first, speaker, onPlay, onMore }: RowProps): ReactElement {
   const { t, lang } = useI18n();
   const name = recentSpotifyName(item.spotifyUri, item.name, t);
-  const press = useLongPress(onMore, onPlay);
   return (
-    <li className="recent-row">
-      <button type="button" className="recent-play" {...press}>
+    <View role="listitem" style={[rl.row, !first && rl.between]}>
+      <Tap
+        onPress={onPlay}
+        onLongPress={onMore}
+        delayLongPress={HOLD_MS}
+        style={rl.play}
+        pressedStyle={rl.pressed}
+        focusStyle={rl.inside}
+      >
         <Art
           src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
           name={name}
-          className="recent-art"
+          look={artLook.row}
         />
-        <span className="recent-text">
-          <span>{name}</span>
-          <small>{recentLine(item, lang)}</small>
-        </span>
-      </button>
-      <Button
-        className="recent-more"
-        aria-label={t('moreFor', { name })}
-        aria-haspopup="dialog"
+        <View style={rl.text}>
+          <Text numberOfLines={1} style={rl.name}>
+            {name}
+          </Text>
+          <Text numberOfLines={1} style={rl.line}>
+            {recentLine(item, lang)}
+          </Text>
+        </View>
+      </Tap>
+      <Tap
+        label={t('moreFor', { name })}
+        popup="dialog"
         onPress={onMore}
+        style={rl.more}
+        pressedStyle={rl.pressed}
+        focusStyle={rl.inside}
       >
-        <Icon.more />
-      </Button>
-    </li>
+        <Icon.more {...glyph(18, color.ink3)} />
+      </Tap>
+    </View>
   );
 }
 
@@ -69,20 +85,22 @@ export function RecentList({
 }: Props): ReactElement {
   const { t } = useI18n();
   const [actionsFor, setActionsFor] = useState<RecentItem | null>(null);
-  if (recent.length === 0) return <SheetEmpty>{t('recentlyPlayedEmpty')}</SheetEmpty>;
+  // The section or page above already says what list this is: no heading of its own.
+  if (recent.length === 0) return <SheetEmpty icon="clock">{t('recentlyPlayedEmpty')}</SheetEmpty>;
   return (
     <>
-      <ul className="recent" aria-label={t('recentlyPlayed')}>
-        {recent.map((item) => (
+      <View role="list" aria-label={t('recentlyPlayed')} style={rl.list}>
+        {recent.map((item, i) => (
           <RecentRow
             key={item.key}
             item={item}
+            first={i === 0}
             speaker={speaker}
             onPlay={() => onPlayRecent(item)}
             onMore={() => setActionsFor(item)}
           />
         ))}
-      </ul>
+      </View>
       <RecentActions
         item={actionsFor}
         speaker={speaker}

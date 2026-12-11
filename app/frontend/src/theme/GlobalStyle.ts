@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { createGlobalStyle } from 'styled-components';
+import { useInsertionEffect } from 'react';
+import { layers } from './layers';
+import { marks } from './marks';
 import { desktop } from './media';
 
 // Design tokens and the document-wide reset. Components read the tokens as CSS custom
@@ -12,7 +14,7 @@ import { desktop } from './media';
 // black filled controls (white in the dark theme), small corner radii and open letter
 // spacing. --ink-3 is the design's light grey darkened until it passes WCAG AA on every
 // surface (contrast.test.ts holds every token to it).
-export const GlobalStyle = createGlobalStyle`
+export const globalCss = `
   :root {
     --bg: #f9f9f9;
     --surface: #ffffff;
@@ -36,6 +38,9 @@ export const GlobalStyle = createGlobalStyle`
     --switch-on: #111111;
     /* The plate behind station logos: light enough for dark lettering, softer than white. */
     --logo-plate: #f1efec;
+    /* Behind a blurred picture that is not there (yet), and whether its tint still shows. */
+    --blur-plate: #8d8680;
+    --blur-empty-tint: 1;
     --shimmer: rgba(255, 255, 255, 0.55);
     --tracking-title: -0.018em;
     /* Motion. --ease is Stockholm's curve for small changes: a press, a fade, a switch.
@@ -90,9 +95,20 @@ export const GlobalStyle = createGlobalStyle`
     }
   }
 
+  /* What ui/insets.ts reads the screen's insets off. */
+  .inset-probe {
+    position: fixed;
+    visibility: hidden;
+    pointer-events: none;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
   /* Dark theme: the same cool greys inverted, the accent brightened so it still reads.
      Set on <html> before paint (index.html) and at runtime (theme/themeMode.ts). */
   [data-theme='dark'] {
+    --blur-plate: #3a3734;
+    --blur-empty-tint: 0;
     --bg: #121212;
     --bg-grey: #161618;
     --section-bar: #2a2a2c;
@@ -196,6 +212,11 @@ export const GlobalStyle = createGlobalStyle`
     outline: none;
   }
 
+  ${marks}
+
+  ${layers}
+
+
   ::selection {
     background: var(--accent);
     color: var(--on-accent);
@@ -215,3 +236,16 @@ export const GlobalStyle = createGlobalStyle`
     }
   }
 `;
+
+// The rules above, in a <style> at the end of <head>: after react-native-web's own sheet, so
+// a rule here wins a tie with a component's style, as it did as a styled-components global.
+export function GlobalStyle(): null {
+  useInsertionEffect(() => {
+    const style = document.createElement('style');
+    style.dataset['soundtap'] = 'global';
+    style.textContent = globalCss;
+    document.head.append(style);
+    return () => style.remove();
+  }, []);
+  return null;
+}
