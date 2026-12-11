@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stein Milder <info@steinmilder.nl>
+Date: Fri, 11 Dec 2026 10:04:49 +0100
+Subject: [PATCH] ASoC: davinci-mcasp: keep the transmit clocks on a stop
+
+On the SoundTouch 20 the McASP is the clock master for the aic3256: it drives
+MCLK on AHCLKX, BCLK on ACLKX and WCLK on AFSX. Every trigger stop, and so
+every ALSA underrun, writes GBLCTLX to 0 and turns those pins into inputs.
+ACLKX and AHCLKX have no pull on this board, so for the length of the
+underrun the codec sees floating clocks and no frame sync, and the speaker
+gives a loud plop when the stream starts again.
+
+Upstream already keeps the transmit clocks and frame sync running on a
+playback stop when the McASP is synchronous and capture is still open. Add a
+ti,keep-tx-clocks property that does the same on every playback stop. The
+serializer and state machine are still reset and the data pin is still
+released, so the codec gets clocked frames of zeros until playback restarts.
+A tree without the property behaves as before.
+
+Upstream: Not applicable (SoundTap hardware support)
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+---
+ sound/soc/ti/davinci-mcasp.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
+--- a/sound/soc/ti/davinci-mcasp.c
++++ b/sound/soc/ti/davinci-mcasp.c
+@@ -104,6 +104,7 @@ struct davinci_mcasp {
+ 	u32	auxclk_fs_ratio;
+ 	bool	tx_clock_only;
+ 	bool	dit_rx;
++	bool	keep_tx_clocks;
+ 
+ 	unsigned long pdir; /* Pin direction bitfield */
+ 
+@@ -332,9 +333,12 @@ static void mcasp_stop_tx(struct davinci_mcasp *mcasp)
+ 
+ 	/*
+ 	 * In synchronous mode keep TX clocks running if the capture stream is
+-	 * still running.
++	 * still running. A board that asks for it keeps them running on every
++	 * stop: its converter then sees a short run of silent frames on an
++	 * underrun instead of losing its clocks.
+ 	 */
+-	if (mcasp_is_synchronous(mcasp) && mcasp->streams)
++	if ((mcasp_is_synchronous(mcasp) && mcasp->streams) ||
++	    mcasp->keep_tx_clocks)
+ 		val =  TXHCLKRST | TXCLKRST | TXFSRST;
+ 	else
+ 		mcasp_set_clk_pdir(mcasp, false);
+@@ -2027,6 +2031,7 @@ static int davinci_mcasp_get_config(struct davinci_mcasp *mcasp,
+ 
+ 	mcasp->tx_clock_only = of_property_read_bool(np, "ti,tx-clock-only");
+ 	mcasp->dit_rx = of_property_read_bool(np, "ti,dit-rx-i2s");
++	mcasp->keep_tx_clocks = of_property_read_bool(np, "ti,keep-tx-clocks");
+ 
+ 	if (of_property_read_u32(np, "dismod", &val) == 0) {
+ 		if (val == 0 || val == 2 || val == 3) {
