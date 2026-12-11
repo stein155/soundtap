@@ -65,4 +65,3 @@ not use).
   `app/cmd/soundtapd/network.go:listenAddrs`.
 - `app/internal/hw/model/model.go:Current`: the model from the kernel variant or `MODEL`.
 - `app/internal/modeltable`: the per-model data.
-- `app/internal/web/firmware/soundtapd.go`: `POST /api/soundtapd` and the override.

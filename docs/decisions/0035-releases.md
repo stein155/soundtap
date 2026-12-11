@@ -226,8 +226,7 @@ Alternatives that lost:
 ## Code
 
 - `app/internal/osapi/osapi.go`: the Core level (`osapi.Path`, `osapi.Need`, `osapi.Have`).
-- `app/cmd/soundtapd/main.go:checkOSAPI` and `app/internal/web/firmware/soundtapd.go`: an app built
-  for a higher level is refused.
+- `app/cmd/soundtapd/main.go:checkOSAPI`: an app built for a higher level is refused.
 - `os/package/soundtapd/soundtapd.mk`: installs the level and stamps soundtapd with app/VERSION.
 - `os/board/image/post-build.sh`: `/etc/soundtap/os-version` and `os-release`.
 - `app/internal/web/about.go:osBuild`: the versions `/api/version` reports;

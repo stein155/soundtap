@@ -59,58 +59,6 @@ func runningVersionFile(t *testing.T, version string) string {
 	return path
 }
 
-// ADR 0048: a signed upload runs only when its signature verifies; an unsigned one runs on
-// the press its route waits for, on any profile.
-//
-//nolint:paralleltest // it runs an uploaded binary: a parallel fork can hold the file open (ETXTBSY)
-func TestSoundTapdUploadSignatureMustVerify(t *testing.T) {
-	keys, priv := testKeys(t)
-	app := soundtapdServer(t)
-	handler := app.handler
-	handler.releaseKeys = keys
-
-	upload := append(append([]byte{}, app.bin...), 0)
-	sum := sha256.Sum256(upload)
-	post := func(sig string) int {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, soundtapdUpdatePath,
-			bytes.NewReader(upload))
-		req.Header.Set("X-SoundTap-Confirm", "soundtapd")
-
-		if sig != "" {
-			req.Header.Set(signatureHeader, sig)
-		}
-
-		rec := httptest.NewRecorder()
-		handler.postSoundTapd(rec, req)
-
-		return rec.Code
-	}
-
-	other := sha256.Sum256([]byte("another file"))
-	if code := post(signed(t, priv, release.KindApp, release.ProfileProduction, "0.1.0", other[:])); code != 403 {
-		t.Errorf("signature of another file: status %d, want 403", code)
-	}
-
-	if code := post(signed(t, priv, release.KindCore, release.ProfileProduction, "0.1.0", sum[:])); code != 403 {
-		t.Errorf("signed as a Core package: status %d, want 403", code)
-	}
-
-	if code := post(base64.StdEncoding.EncodeToString(ed25519.Sign(priv, sum[:]))); code != 403 {
-		t.Errorf("digest-only signature: status %d, want 403", code)
-	}
-
-	if code := post(signed(t, priv, release.KindApp, release.ProfileProduction, "0.1.0", sum[:])); code != 200 {
-		t.Errorf("signed: status %d, want 200", code)
-	}
-
-	handler = soundtapdServer(t).handler
-	handler.releaseKeys = keys
-
-	if code := post(""); code != 200 {
-		t.Errorf("unsigned: status %d, want 200", code)
-	}
-}
-
 // untouchedBody fails the test if the install reads a byte of the upload.
 type untouchedBody struct{ t *testing.T }
 
@@ -176,52 +124,6 @@ func TestFirmwareCheckRefusesASigThatDoesNotVerify(t *testing.T) {
 
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("status %d, want 403 for an app .sig on the firmware check", rec.Code)
-	}
-}
-
-// An older app installs only with the downgrade confirmation.
-//
-//nolint:paralleltest // it runs an uploaded binary: a parallel fork can hold the file open (ETXTBSY)
-func TestSoundTapdUploadOlderNeedsDowngrade(t *testing.T) {
-	keys, priv := testKeys(t)
-	upload := func(t *testing.T) (*Handler, []byte) {
-		t.Helper()
-
-		app := soundtapdServer(t)
-		app.handler.releaseKeys = keys
-		app.update.version = "0.2.0"
-
-		return app.handler, append(append([]byte{}, app.bin...), 0)
-	}
-	sigFor := func(body []byte, version string) string {
-		sum := sha256.Sum256(body)
-
-		return signed(t, priv, release.KindApp, release.ProfileProduction, version, sum[:])
-	}
-
-	post := func(handler *Handler, body []byte, sig, confirm string) int {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, soundtapdUpdatePath, bytes.NewReader(body))
-		req.Header.Set("X-SoundTap-Confirm", confirm)
-		req.Header.Set(signatureHeader, sig)
-
-		rec := httptest.NewRecorder()
-		handler.postSoundTapd(rec, req)
-
-		return rec.Code
-	}
-	for _, tcase := range []struct {
-		version, confirm string
-		want             int
-	}{
-		{"0.1.0", "soundtapd", http.StatusPreconditionRequired},
-		{"0.1.0", "downgrade", http.StatusOK},
-		{"0.2.0", "soundtapd", http.StatusOK},
-		{"0.3.0", "downgrade", http.StatusBadRequest},
-	} {
-		handler, body := upload(t)
-		if got := post(handler, body, sigFor(body, tcase.version), tcase.confirm); got != tcase.want {
-			t.Errorf("signed %q, confirm %s: status %d, want %d", tcase.version, tcase.confirm, got, tcase.want)
-		}
 	}
 }
 

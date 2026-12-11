@@ -85,7 +85,8 @@ class GrantSoundtapd(unittest.TestCase):
             self.assertTrue((init.run_dir / f).is_file())
             self.assertIn(f"chmod 0664 {init.run_dir / f}", calls)
         self.assertIn(f"chmod 0664 {init.tmp}/resolv.conf", calls)
-        self.assertIn(f"chown -R soundtapd:soundtapd {init.app}", calls)
+        # The tmpfs copy soundtapd runs from stays root's: nothing replaces it at runtime.
+        self.assertNotIn(f"chown -R soundtapd:soundtapd {init.app}", calls)
         # The tap stays root's: soundtapd writes it through its group (protected_fifos=2).
         self.assertIn(f"chgrp soundtapd {init.run_dir}/snapcast.pcm", calls)
         self.assertIn(f"chmod 0664 {init.run_dir}/snapcast.pcm", calls)

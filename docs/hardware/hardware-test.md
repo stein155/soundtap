@@ -613,7 +613,7 @@ An open row can be fulfilled in the same approved session as another row, provid
 specific assertions and model are recorded. Counts below cover `open` rows only; unavailable,
 prohibited and historical results are not silently counted as pending executable tests.
 
-### ST10 (57 open)
+### ST10 (56 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -678,7 +678,7 @@ prohibited and historical results are not silently counted as pending executable
 | Audio goes through the bus only (the Mixer is the one audio path, no legacy direct path): TuneIn plus AirPlay or Bluetooth play in turn at volume 3 and the sound is clean, `/api/debug` shows the bus fifo ok and asound on the bus config, the speaker goes back to standby afterwards | open |
 | Init boots the mainline kernel only (no stock-kernel branch): the speaker boots to the confirm, the init log (`/tmp/soundtap.log`) has no missing-variable stop under `set -u`, and the audio path and Wi-Fi come up, volume at most 3, standby afterwards | open |
 
-### ST20 (77 open)
+### ST20 (76 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -840,7 +840,7 @@ prohibited and historical results are not silently counted as pending executable
 | Audio goes through the bus only (the Mixer is the one audio path, no legacy direct path): TuneIn plus AirPlay or Bluetooth play in turn at volume 3 and the sound is clean, `/api/debug` shows the bus fifo ok and asound on the bus config, the speaker goes back to standby afterwards | open |
 | Init boots the mainline kernel only (no stock-kernel branch): the speaker boots to the confirm, the init log (`/tmp/soundtap.log`) has no missing-variable stop under `set -u`, and the audio path and Wi-Fi come up, volume at most 3, standby afterwards | open |
 
-### ST300 (34 open)
+### ST300 (33 open)
 
 | Prove on the speaker | Status |
 |---|---|

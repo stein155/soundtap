@@ -266,7 +266,6 @@ file, not SoundTap's signature over it).
   an unsigned stream and restarts the speaker after a successful install
   (`restartAfterInstall`); `app/internal/web/confirm.go:needsPress`.
 - `app/internal/web/firmware/version.go`: `versionConfirm`, `versionRefusal`.
-- `app/internal/web/firmware/soundtapd.go`: `soundtapdConfirm` (the app upload's policy).
 - `app/cmd/soundtapd/factory_reset.go:removeRetiredFiles` (`allow-unsigned`);
   `app/internal/flash/bootselect.go:retiredEnvKeys`, which every environment write removes.
 - `admitApp` and `app/internal/update/update.go:OpenCore`: the

@@ -4,12 +4,9 @@
 package firmware
 
 import (
-	"crypto/ed25519"
 	"crypto/sha256"
-	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/stein155/soundtap/app/internal/release"
@@ -115,57 +112,6 @@ func TestAlphaStatementIsASignatureOnEveryImage(t *testing.T) {
 		if !admitted || got.unsigned {
 			t.Errorf("%s %s: admitted %v (status %d, %s), unsigned %v; want admitted as signed",
 				tcase.profile, tcase.version, admitted, rec.Code, rec.Body, got.unsigned)
-		}
-	}
-}
-
-// The app upload holds the same rules: kind app, any profile, and an older
-// version only with the downgrade confirmation. soundtapdConfirm decides before the
-// body is read, so this runs where the ELF upload tests cannot.
-func TestSoundTapdConfirm(t *testing.T) {
-	t.Parallel()
-
-	keys, priv := testKeys(t)
-	sum := sha256.Sum256([]byte("soundtapd"))
-	app := func(version string) string {
-		return signed(t, priv, release.KindApp, release.ProfileProduction, version, sum[:])
-	}
-
-	good := app("0.2.0")
-	for _, tcase := range []struct {
-		name, sig, confirm, want string
-		code                     int
-	}{
-		{"newer", app("0.3.0"), "soundtapd", "soundtapd", 0},
-		{"same", good, "soundtapd", "soundtapd", 0},
-		{"older", app("0.1.0"), "soundtapd", "", http.StatusPreconditionRequired},
-		{"older confirmed", app("0.1.0"), "downgrade", "downgrade", 0},
-		{
-			"signed as Core", signed(t, priv, release.KindCore, release.ProfileProduction, "0.3.0", sum[:]),
-			"soundtapd", "", http.StatusForbidden,
-		},
-		{
-			"alpha profile, signed", signed(t, priv, release.KindApp, release.ProfileAlpha, "0.3.0", sum[:]),
-			"soundtapd", "soundtapd", 0,
-		},
-		{"an older alpha release", app("0.1.0-alpha.1"), "soundtapd", "", http.StatusPreconditionRequired},
-		{"truncated", good[:strings.LastIndex(good, " sig=")], "soundtapd", "", http.StatusForbidden},
-		{
-			"digest only", base64.StdEncoding.EncodeToString(ed25519.Sign(priv, sum[:])),
-			"soundtapd", "", http.StatusForbidden,
-		},
-	} {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, soundtapdUpdatePath, nil)
-		req.Header.Set("X-SoundTap-Confirm", tcase.confirm)
-		req.Header.Set(signatureHeader, tcase.sig)
-
-		handler := New(nil, "")
-		handler.releaseKeys = keys
-
-		got, code, err := handler.soundtapdConfirm(req, "0.2.0")
-		if got != tcase.want || code != tcase.code || (tcase.code != 0) != (err != nil) {
-			t.Errorf("%s: soundtapdConfirm = %q, %d, %v; want %q, %d",
-				tcase.name, got, code, err, tcase.want, tcase.code)
 		}
 	}
 }
