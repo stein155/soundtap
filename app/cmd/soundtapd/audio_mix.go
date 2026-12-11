@@ -66,6 +66,7 @@ func busPath() string {
 type audioTap struct {
 	FlushWait     func(context.Context) error
 	Flush         func()
+	Queued        func() int // blocks in the jitter buffer
 	Health        audioHealth
 	SetMultiroom  func(bool)
 	SetChannel    func(audio.Channel)
@@ -86,6 +87,7 @@ func noopTap() audioTap {
 	return audioTap{
 		FlushWait:     func(context.Context) error { return errMixerUnavailable },
 		Flush:         func() {},
+		Queued:        func() int { return 0 },
 		Health:        nil,
 		SetMultiroom:  func(bool) {},
 		SetChannel:    func(audio.Channel) {},
@@ -180,7 +182,7 @@ func setupArbiter(
 	log.Info("audio arbiter up", "dev", dev, "bus", bus)
 
 	return audioTap{
-		FlushWait: mix.FlushWait, Flush: mix.Flush, Health: mix.Health,
+		FlushWait: mix.FlushWait, Flush: mix.Flush, Queued: mix.Queued, Health: mix.Health,
 		StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
 		FadeOut: func() {
 			shuttingDown.Store(true)

@@ -174,6 +174,14 @@ func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, tap *a
 		}
 	}
 
-	switcher.wire(busQuiet, tap.Flush, publish)
+	// Logged, so the cut can be timed from the log: the first line comes at the switch, the
+	// second once the old writer went quiet.
+	flush := func() {
+		dropped := time.Duration(tap.Queued()) * blockDuration
+		tap.Flush()
+		log.Info("old source audio dropped", "dropped_ms", dropped.Milliseconds())
+	}
+
+	switcher.wire(busQuiet, flush, publish)
 	goSafe("sourceSwitch", func() { switcher.follow(ctx, speaker) })
 }
