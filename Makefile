@@ -10,7 +10,7 @@ BUILDROOT_COMMIT := 2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
 # the package's .mk where we need a newer release than the LTS carries; each tarball hash is in
 # os/board/common/patches/<package>/<package>.hash. Go stays on the release soundtapd is
 # tested with (the LTS moved to 1.27). Drop an override once the LTS carries that version.
-SOUNDTAP_GO_VERSION := 1.26.11
+SOUNDTAP_GO_VERSION := 1.26.12
 # Rust 1.96.1: librespot 0.8 needs 1.85 (edition 2024), the LTS has 1.82. mtd-utils 2.3.1: our
 # mkfs.ubifs/ubiformat patches are against it.
 # Buildroot checks a licence file against every hash file of the package, and 1.96.1's
@@ -311,7 +311,7 @@ kernel-config-check:
 # The tests that need no speaker and no built image. tools/ci/run-ci.sh runs each as one CI
 # step (docs/contributors/testing/README.md); CI's jobs call the same script. Images are overridable for a
 # machine that lacks the pinned ones.
-GO_IMAGE := golang:$(SOUNDTAP_GO_VERSION)-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0
+GO_IMAGE := golang:$(SOUNDTAP_GO_VERSION)-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff
 GOVULNCHECK_VERSION := v1.9.0
 test: test-go test-go-race test-web test-e2e test-shell test-bco
 

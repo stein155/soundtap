@@ -2,7 +2,7 @@ module github.com/stein155/soundtap/app
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/eclipse/paho.mqtt.golang v1.5.2

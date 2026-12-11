@@ -28,7 +28,7 @@ ip=${1:?usage: swap-soundtapd.sh <speaker-ip> [rollback]}
 action=${2:-install}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 WEB_DIST=${WEB_DIST:-${ROOT}/output/web/dist}
-GO_IMAGE=${GO_IMAGE:-golang:1.26.11-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0}
+GO_IMAGE=${GO_IMAGE:-golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff}
 SWAP_CACHE=${SWAP_CACHE:-${TMPDIR:-/tmp}/soundtap-swap-$(id -u)}
 
 work=$(mktemp -d)
