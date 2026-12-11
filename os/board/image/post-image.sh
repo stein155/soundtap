@@ -24,6 +24,10 @@ cp "${BUILD_DIR}/linux-${kver}/.config" "${images}/kernel.config"
 for opt in CONFIG_MODULES=y CONFIG_RTC_DRV_OMAP=y CONFIG_I2C_OMAP=y CONFIG_LEDS_PWM=y; do
 	grep -qx "${opt}" "${images}/kernel.config" || { echo "kernel lacks ${opt}" >&2; exit 1; }
 done
+# Kernel patch 0012 and ti,keep-tx-clocks in every I2S tree: without them an underrun
+# plops the codec, and a kernel bump or a new tree could drop either without a test noticing.
+python3 "${BR2_EXTERNAL_SOUNDTAP_PATH:?}/support/keep_tx_clocks_check.py" \
+	"${BUILD_DIR}/linux-${kver}/vmlinux" "${BUILD_DIR}/linux-${kver}/scripts/dtc/dtc" "${images}"/*.dtb
 grep -qx 'CONFIG_CMDLINE=""' "${images}/kernel.config" \
 	|| ! grep -q '^CONFIG_CMDLINE=' "${images}/kernel.config" \
 	|| { echo "kernel carries a built-in command line" >&2; exit 1; }
