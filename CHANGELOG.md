@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- A plop or crackle from the ST20, ST10 and Wireless Link Adapter (and the models built on them) when the audio briefly ran short, for example while the speaker led a group with Spotify, and when a stream stopped or started. The speaker kept stopping the codec's clocks at those moments; it now keeps them running, so a short gap is silent. The speaker's log says so with an error if the clocks stop anyway.
+
 ## [v0.1.0-alpha.23] - 2026-12-11
 
 ### Changed
