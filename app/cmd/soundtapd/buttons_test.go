@@ -21,6 +21,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/panel"
 )
 
 // fakeActor records what the button layer asks the speaker to do.
@@ -770,7 +771,8 @@ func TestChordCountNamesTheCombo(t *testing.T) {
 		{"PRESET_1", "Factory reset"}, {"PRESET_2", "Setup mode"}, {"PRESET_4", "Updating"},
 	} {
 		nop := func() {}
-		handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler), recoveryChords(nop, nop, nop)...)
+		handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler),
+			recoveryChords(nop, nop, nop)...)
 		show := newFakeChordPanel()
 		handler.chordShow = show
 		handler.Handle(1, true, "VOLUME_DOWN")
@@ -1066,6 +1068,7 @@ type fakeUpdater struct {
 	installs          int
 }
 
+//nolint:revive // function-result-limit: implements mqttbridge.Updater, whose five results are fixed
 func (f *fakeUpdater) UpdateInfo(context.Context) (string, string, string, bool, error) {
 	return f.installed, f.latest, "", f.updatable, f.err
 }
@@ -1077,25 +1080,41 @@ func (f *fakeUpdater) UpdateToLatest(context.Context) error {
 }
 
 // The update chord installs only a newer release, and with no release list or no way to
-// update it only logs.
+// update it only logs. The panel says the check, then what came of it, in words it has.
 func TestUpdateChordInstallsOnlyANewerRelease(t *testing.T) {
 	t.Parallel()
+
+	const running = "0.1.0-alpha.25"
 
 	for _, testCase := range []struct {
 		name string
 		upd  fakeUpdater
 		want int
+		said string
 	}{
-		{"newer", fakeUpdater{installed: "0.1.0-alpha.25", latest: "0.1.0-alpha.26", updatable: true}, 1},
-		{"current", fakeUpdater{installed: "0.1.0-alpha.25", latest: "0.1.0-alpha.25", updatable: true}, 0},
-		{"no network", fakeUpdater{installed: "0.1.0-alpha.25", updatable: true, err: context.DeadlineExceeded}, 0},
-		{"not updatable", fakeUpdater{installed: "dev", latest: "dev"}, 0},
+		{"newer", fakeUpdater{running, "0.1.0-alpha.26", true, nil, 0}, 1, sayUpdateStarting},
+		{"current", fakeUpdater{running, running, true, nil, 0}, 0, sayNoUpdate},
+		{"no network", fakeUpdater{running, "", true, context.DeadlineExceeded, 0}, 0, sayNoConnection},
+		{"not updatable", fakeUpdater{"dev", "dev", false, nil, 0}, 0, sayNoUpdate},
 	} {
+		var said []string
+
 		upd := testCase.upd
-		updateChord(t.Context(), &upd, slog.New(slog.DiscardHandler))
+		updateChord(t.Context(), &upd, func(text string, _ time.Duration) { said = append(said, text) },
+			slog.New(slog.DiscardHandler))
 
 		if upd.installs != testCase.want {
 			t.Errorf("%s: %d installs, want %d", testCase.name, upd.installs, testCase.want)
+		}
+
+		if want := []string{sayUpdateCheck, testCase.said}; !slices.Equal(said, want) {
+			t.Errorf("%s: the panel said %q, want %q", testCase.name, said, want)
+		}
+
+		for _, text := range said {
+			for _, lang := range panel.Untranslated(text) {
+				t.Errorf("%s has no words for %q", lang, text)
+			}
 		}
 	}
 }

@@ -675,12 +675,14 @@ func (h *buttonHandler) armChord() bool {
 		h.chordArmed, h.chordSince = name, time.Now()
 		h.log.Info("chord held, counting down", "chord", name, "hold", chordDef.hold)
 
-		text := chordSetupMode
+		var text string
 		switch name {
 		case "factory-reset":
 			text = chordFactoryReset
 		case chordUpdate:
 			text = chordUpdating
+		default:
+			text = chordSetupMode
 		}
 		// The panel counts the seconds down with a bar, above the volume overlay the
 		// chord's volume key brings up, and stays until the chord fires or is let go.

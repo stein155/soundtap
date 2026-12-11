@@ -32,6 +32,10 @@ var sayings = map[string]saying{
 	"Can't connect":      {icon: screen.IconBluetoothOff, iconLevel: 0, line: "", small: true, dots: 0},
 	"Update failed":      {icon: screen.IconCross, iconLevel: 0, line: "", small: false, dots: 0},
 	"Updating":           {icon: screen.IconLock, iconLevel: 0, line: "Do not unplug", small: false, dots: 0},
+	"Software update": {
+		icon: screen.IconNone, iconLevel: 0, line: "", small: false, dots: workingDot,
+	},
+	"No update": {icon: screen.IconCheck, iconLevel: 0, line: "", small: false, dots: 0},
 	"Resetting": {
 		icon: screen.IconNone, iconLevel: 0, line: "Do not unplug", small: false, dots: workingDot,
 	},

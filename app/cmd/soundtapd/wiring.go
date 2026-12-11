@@ -479,9 +479,9 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 		feedback("Updating")
 	}
 	// The Wireless Link has no presets to hold.
-	var update func()
+	var updateNow func()
 	if board.Name != model.WLA && wiring.upd != nil {
-		update = func() { updateChord(ctx, wiring.upd, log.With("comp", "update")) }
+		updateNow = func() { updateChord(ctx, wiring.upd, panelSay, log.With("comp", "update")) }
 	}
 
 	return recoveryChords(
@@ -509,31 +509,54 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 				log.Error("chord setup mode", "err", err)
 			}
 		}),
-		update,
+		updateNow,
 	)
 }
+
+// panelSay shows one of soundtapd's messages on the panel for d, through the panel's own
+// overlays as the setup chord's result: a transient lost to the volume overlay.
+func panelSay(text string, d time.Duration) {
+	frontPanel.Show(d, func() *screen.Frame { return panel.SayScreen(text) })
+}
+
+// The update chord's panel texts. The check shows until its answer replaces it, at most
+// panelCheckShown; an install's own progress screen follows "Updating".
+const (
+	sayUpdateCheck    = "Software update"
+	sayNoUpdate       = "No update"
+	sayNoConnection   = "No connection"
+	sayUpdateStarting = "Updating"
+	panelCheckShown   = 30 * time.Second
+)
 
 // updateChord is stock's runtime VOLUME DOWN + PRESET 4: the online update of the Updates
 // page (ADR 0118, ADR 0140), the newest signed release when there is a newer one. No newer
 // release, no network or a speaker that cannot update itself: a log line and nothing else.
-func updateChord(ctx context.Context, upd mqttbridge.Updater, log *slog.Logger) {
+// The panel says what it does: the check, then the install's progress, or why nothing happens.
+func updateChord(ctx context.Context, upd mqttbridge.Updater, say func(string, time.Duration), log *slog.Logger) {
 	log.Info("update chord: checking for update")
+	say(sayUpdateCheck, panelCheckShown)
 
 	installed, latest, _, updatable, err := upd.UpdateInfo(ctx)
 
 	switch {
 	case !updatable:
 		log.Info("update chord: this speaker does not update itself")
+		say(sayNoUpdate, panelFeedbackShown)
 	case err != nil:
 		log.Warn("update chord: no release list", "err", err)
+		say(sayNoConnection, panelFeedbackShown)
 	case latest == installed:
 		log.Info("update chord: no newer release", "version", installed)
+		say(sayNoUpdate, panelFeedbackShown)
 	default:
 		log.Info("update chord: installing", "from", installed, "to", latest)
+		say(sayUpdateStarting, panelFeedbackShown)
 
 		err = upd.UpdateToLatest(ctx)
 		if err != nil {
 			log.Warn("update chord: install did not start", "err", err)
+			say("Update failed", panelFeedbackShown)
 		}
 	}
 }

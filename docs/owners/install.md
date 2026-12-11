@@ -442,7 +442,7 @@ has no recorded run. Hold both buttons for **ten seconds**:
 | --- | --- |
 | **Preset 1 + Volume −** | Factory reset: presets, settings and Wi-Fi are cleared and the setup network comes back. |
 | **Preset 2 + Volume −** | Setup mode: opens the setup network so you can move the speaker to another network. It keeps the saved one: hold again, restart the speaker, or leave the setup network unused for 5 minutes to go back. |
-| **Preset 4 + Volume −** | Update: checks for a newer SoundTap release and installs it, as **Update** on the Updates page does. With no newer release or no internet nothing happens. |
+| **Preset 4 + Volume −** | Update: checks for a newer SoundTap release and installs it, as **Update** on the Updates page does. With no newer release or no internet nothing happens; a speaker with a display says so. |
 
 Letting go early cancels. The reset and setup gestures clear user state or change setup mode;
 they do not replace firmware. Held while the speaker powers on, Preset 4 + Volume − is the USB
