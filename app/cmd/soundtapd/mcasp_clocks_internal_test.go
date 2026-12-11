@@ -18,7 +18,7 @@ import (
 func TestMcASPClocksStopped(t *testing.T) {
 	t.Parallel()
 
-	for _, tc := range []struct {
+	for _, row := range []struct {
 		gblctlx uint32
 		idle    bool
 		want    string
@@ -28,8 +28,8 @@ func TestMcASPClocksStopped(t *testing.T) {
 		{0, false, "clocks in reset"}, // stopped without it
 		{0x1300, true, "module idle"},
 	} {
-		if got := mcaspClocksStopped(tc.gblctlx, tc.idle); got != tc.want {
-			t.Errorf("%#x idle %v: %q, want %q", tc.gblctlx, tc.idle, got, tc.want)
+		if got := mcaspClocksStopped(row.gblctlx, row.idle); got != row.want {
+			t.Errorf("%#x idle %v: %q, want %q", row.gblctlx, row.idle, got, row.want)
 		}
 	}
 }

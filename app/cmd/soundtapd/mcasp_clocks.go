@@ -105,18 +105,25 @@ func (c *mcaspCheck) once(key string) bool {
 
 func (c *mcaspCheck) check(when string) {
 	gblctlx, idle, err := c.read()
-
-	switch why := mcaspClocksStopped(gblctlx, idle); {
-	case err != nil:
+	if err != nil {
 		if c.once("read") {
 			c.log.Warn("McASP clock check unavailable", "err", err)
 		}
-	case why != "":
+
+		return
+	}
+
+	why := mcaspClocksStopped(gblctlx, idle)
+	if why != "" {
 		if c.once(when) {
 			c.log.Error("McASP transmit clocks stopped: the codec loses its clocks and the speaker plops",
 				"when", when, "why", why, "gblctlx", gblctlx)
 		}
-	case c.once("ok " + when):
+
+		return
+	}
+
+	if c.once("ok " + when) {
 		c.log.Info("McASP transmit clocks kept", "when", when, "gblctlx", gblctlx)
 	}
 }
