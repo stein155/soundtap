@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.27] - 2026-12-11
+
 ### Removed
 
 - The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`), a developer tool. soundtapd now comes only with a SoundTap release; files a previous upload left behind are removed at start. The `install-app.sh` and `swap-soundtapd.sh` tools and `make app` are gone with it.
