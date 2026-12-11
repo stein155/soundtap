@@ -1,0 +1,52 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Log in again as soon as the session dies
+
+When Spotify closes the session, or its keep-alive times out after a
+network drop, the spirc loop only notices at its next event: 26 s after
+"Connection to server closed" on 2026-12-11, and longer when idle. Until
+then the control API took a load into the dead session, answered 200 and
+nothing played, so a Spotify preset failed. main now polls the session
+once a second, drops a spirc whose session is dead and logs in again, and
+the control API answers 503 "reconnecting" for a dead session so
+soundtapd waits for the new one.
+
+diff --git a/src/main.rs b/src/main.rs
+index 3fe3720..df7a817 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -2100,7 +2100,19 @@ async fn main() {
+             },
+             _ = async {
+                 if let Some(task) = spirc_task.as_mut() {
+-                    task.await;
++                    // A session Spotify closed, or one whose keep-alive timed out after a
++                    // network drop, does not wake the spirc loop: it only notices at its
++                    // next event, which took 26 s and up to minutes idle. Until then a
++                    // load went into the dead session and nothing played. Polled, the
++                    // dead session ends the spirc here and we log in again at once.
++                    tokio::select! {
++                        _ = task => {},
++                        _ = async {
++                            while !session.is_invalid() {
++                                tokio::time::sleep(Duration::from_secs(1)).await;
++                            }
++                        } => warn!("Spotify session lost; reconnecting"),
++                    }
+                 }
+             }, if spirc_task.is_some() && !connecting => {
+                 spirc_task = None;
+diff --git a/src/soundtap_ctl.rs b/src/soundtap_ctl.rs
+index ee3d0dc..5d9cd50 100644
+--- a/src/soundtap_ctl.rs
++++ b/src/soundtap_ctl.rs
+@@ -173,6 +173,10 @@ async fn route(
+     q: &HashMap<String, String>,
+ ) -> (&'static str, Vec<u8>) {
+     let (session, spirc, state) = ctl.get();
++    // A dead session takes commands without error and plays nothing. main logs in again
++    // within a second; until then the caller is told to wait for the reconnect.
++    let session = session.filter(|s| !s.is_invalid());
++    let state = if session.is_none() && state == "connected" { "reconnecting" } else { state };
+     if path == "/status" {
+         let user = session.as_ref().map(|s| s.username()).unwrap_or_default();
+         let country = session.as_ref().map(|s| s.country()).unwrap_or_default();

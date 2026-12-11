@@ -175,8 +175,10 @@ func wireSpotify(ctx context.Context, a *audioWiring, tap *audioTap) {
 // spotifyPauseTimeout bounds the pause sent to librespot when another source takes over.
 const spotifyPauseTimeout = 2 * time.Second
 
-// spotifyLoadTimeout bounds one preset load sent to librespot.
-const spotifyLoadTimeout = 15 * time.Second
+// spotifyLoadTimeout bounds one preset load sent to librespot, a wait for its reconnect
+// included: after Spotify closed the session or the network dropped, librespot logs in
+// again, or is restarted, before it takes the load.
+const spotifyLoadTimeout = 30 * time.Second
 
 // wireSpotifyPresets loads a Spotify preset on request and drops it again if it never
 // starts or was left before it did. It returns the retry for a load librespot stopped
@@ -196,6 +198,8 @@ func wireSpotifyPresets(
 
 		pctx, cancel := context.WithTimeout(ctx, spotifyLoadTimeout)
 		defer cancel()
+
+		receivers.Wake(sourceSpotify)
 
 		err := spot.Play(pctx, track, contextURI)
 		if err != nil {
@@ -222,6 +226,9 @@ func wireSpotifyPresets(
 		mu.Unlock()
 
 		began := time.Now()
+
+		// librespot may be waiting out a crash backoff after the network was gone.
+		receivers.Wake(sourceSpotify)
 
 		err := spot.Play(pctx, track, contextURI)
 		if err != nil {

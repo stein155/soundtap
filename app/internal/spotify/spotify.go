@@ -56,6 +56,8 @@ const (
 	// echoWindow is how long a level sent to librespot may still come back as its own
 	// volume_changed report.
 	echoWindow = 5 * time.Second
+	// reconnectPoll is how often Play asks again while librespot reconnects.
+	reconnectPoll = 500 * time.Millisecond
 )
 
 // Client talks to librespot's control API, and through it to Spotify's own client
@@ -295,22 +297,23 @@ const LikedContext = "spotify:collection"
 // Play starts uri (a track) and/or context (album, playlist, artist or Liked Songs)
 // on this speaker, making it the active Connect device. A track with a context starts
 // the context at that track, so next/previous and ordering stay the context's.
+//
+// While librespot reconnects (Spotify closed the session, the network dropped, or it is
+// restarting), Play waits for the new session until ctx ends instead of failing: a
+// preset pressed in that window used to fail at once (2026-12-11).
 func (c *Client) Play(ctx context.Context, uri, contextURI string) error {
-	query, err := c.loadQuery(ctx, uri, contextURI)
-	if err != nil {
-		return err
-	}
-
-	_, err = c.ctl(ctx, http.MethodPost, "/load", query)
-	if err != nil {
-		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrNotConnected) || errors.Is(err, ErrNotAuthenticated) {
+	err := c.load(ctx, uri, contextURI)
+	for errors.Is(err, ErrNotConnected) {
+		select {
+		case <-ctx.Done():
 			return err
+		case <-time.After(reconnectPoll):
 		}
 
-		return fmt.Errorf("%w: %w", ErrPlayback, err)
+		err = c.load(ctx, uri, contextURI)
 	}
 
-	return nil
+	return err
 }
 
 // Command sends play, pause, next or prev.
@@ -462,6 +465,25 @@ func (c *Client) Seek(ctx context.Context, ms int) error {
 	_, err := c.ctl(ctx, http.MethodPost, "/seek", url.Values{"ms": {strconv.Itoa(ms)}})
 
 	return err
+}
+
+// load sends one /load to librespot.
+func (c *Client) load(ctx context.Context, uri, contextURI string) error {
+	query, err := c.loadQuery(ctx, uri, contextURI)
+	if err != nil {
+		return err
+	}
+
+	_, err = c.ctl(ctx, http.MethodPost, "/load", query)
+	if err != nil {
+		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrNotConnected) || errors.Is(err, ErrNotAuthenticated) {
+			return err
+		}
+
+		return fmt.Errorf("%w: %w", ErrPlayback, err)
+	}
+
+	return nil
 }
 
 func (c *Client) ctlStatus(ctx context.Context) (ctlStatus, error) {

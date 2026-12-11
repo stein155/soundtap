@@ -4,6 +4,7 @@
 package spotify
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -459,5 +460,57 @@ func TestPlayingContextKeepsWhatAPresetCanHold(t *testing.T) {
 		if uri != test.want || known != test.known {
 			t.Errorf("%q: got %q, %v", test.context, uri, known)
 		}
+	}
+}
+
+// A preset pressed while librespot logs in again after Spotify closed the session waits
+// for the new session and plays; it failed at once before (2026-12-11). A rejected
+// login is no reconnect: it fails at once, and a reconnect that never ends gives up
+// at the caller's deadline.
+func TestPlayWaitsForReconnect(t *testing.T) {
+	t.Parallel()
+
+	const track = "spotify:track:4uLU6hMCjMI75M1A2tKUQC"
+
+	ctl := newCtl("reconnecting", "listener", nil)
+	client := newTest(t, ctl)
+
+	time.AfterFunc(2*reconnectPoll, func() {
+		ctl.mu.Lock()
+		ctl.state = "connected"
+		ctl.mu.Unlock()
+	})
+
+	err := client.Play(t.Context(), "", LikedContext)
+	if err != nil {
+		t.Fatalf("Play across a reconnect = %v", err)
+	}
+
+	ctl.mu.Lock()
+	calls := strings.Join(ctl.calls, "\n")
+	ctl.state = "auth_required"
+	ctl.mu.Unlock()
+
+	if calls != "POST /load?context=spotify%3Auser%3Alistener%3Acollection" {
+		t.Fatalf("calls = %q", calls)
+	}
+
+	began := time.Now()
+
+	err = client.Play(t.Context(), track, "")
+	if !errors.Is(err, ErrNotAuthenticated) || time.Since(began) >= reconnectPoll {
+		t.Fatalf("Play with a rejected login = %v after %v, want ErrNotAuthenticated at once", err, time.Since(began))
+	}
+
+	ctl.mu.Lock()
+	ctl.state = "connecting"
+	ctl.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 3*reconnectPoll)
+	defer cancel()
+
+	err = client.Play(ctx, track, "")
+	if !errors.Is(err, ErrNotConnected) {
+		t.Fatalf("Play with no session by the deadline = %v, want ErrNotConnected", err)
 	}
 }
