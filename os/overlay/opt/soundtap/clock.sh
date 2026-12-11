@@ -53,6 +53,9 @@ credible_clock() {
 }
 
 sync_clock() {
+	# The long-running ntpd keeps the clock once it runs: a one-shot beside it (the sync
+	# after a Wi-Fi rejoin) would only step the clock again under the running audio.
+	clock_kept && return 0
 	waited=0
 	while ! ip route | grep -q '^default'; do
 		[ "${waited}" -ge "${CLOCK_ROUTE_WAIT_SECONDS:-90}" ] && return 1
@@ -70,12 +73,17 @@ sync_clock() {
 	return 1
 }
 
+# clock_kept: the long-running ntpd keep_clock started still runs.
+clock_kept() {
+	pid=$(cat "${NTPD_PID}" 2>/dev/null) # not started yet
+	[ -n "${pid}" ] && [ "$(cat "/proc/${pid}/comm" 2>/dev/null || true)" = ntpd ]
+}
+
 # The one-shot sync steps the clock once; after it a long-running ntpd keeps it, so weeks
 # of uptime do not drift the alarm and the standby clock. Started once: the sync after a
 # Wi-Fi join runs again on every rejoin.
 keep_clock() {
-	pid=$(cat "${NTPD_PID}" 2>/dev/null) # not started yet
-	[ -n "${pid}" ] && [ "$(cat "/proc/${pid}/comm" 2>/dev/null || true)" = ntpd ] && return 0 # gone = restart it
+	clock_kept && return 0 # gone = restart it
 	# Two syncs can finish together (the one after a Wi-Fi join and init's); the mkdir is the
 	# claim, so only one of them starts the daemon.
 	mkdir "${NTPD_PID}.claim" 2>/dev/null || return 0

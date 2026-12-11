@@ -6,6 +6,7 @@
 import contextlib
 import os
 import pathlib
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -49,6 +50,29 @@ class KeepClockTest(unittest.TestCase):
             n, pid_file = self.run_keep(tmp, claimed=True)
             self.assertEqual(n, 0)
             self.assertFalse(pid_file.exists())
+
+    def test_a_sync_beside_the_running_daemon_runs_no_one_shot(self) -> None:
+        """While the long-running ntpd runs, a sync succeeds without a one-shot ntpd."""
+        with tempfile.TemporaryDirectory() as tmp:
+            daemon_dir, bin_dir = pathlib.Path(tmp, "daemon"), pathlib.Path(tmp, "bin")
+            daemon_dir.mkdir()
+            bin_dir.mkdir()
+            daemon = daemon_dir / "ntpd"  # its comm reads ntpd
+            shutil.copy(shutil.which("sleep") or "/bin/sleep", daemon)
+            calls = pathlib.Path(tmp, "calls")
+            for name in ("ntpd", "ip"):
+                stub = bin_dir / name
+                stub.write_text(f"#!/bin/sh\necho {name} >>{calls}\n")
+                stub.chmod(0o755)
+            pid_file = pathlib.Path(tmp, "ntpd.pid")
+            with subprocess.Popen([str(daemon), "30"]) as proc:
+                try:
+                    pid_file.write_text(f"{proc.pid}\n")
+                    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", NTPD_PID=str(pid_file))
+                    subprocess.run(["sh", "-c", f". {CLOCK}; sync_clock"], env=env, check=True)
+                finally:
+                    proc.kill()
+            self.assertFalse(calls.exists())
 
 
 NV_FIXTURE = ROOT / "app/testdata/nv-0.1.0/ntp-servers"
