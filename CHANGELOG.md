@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.25] - 2026-12-11
+
 ### Fixed
 
 - Grouped speakers that drift apart or jump out of step after a while, mostly with a busy leader such as an ST20 playing Spotify while its volume changes. A pause of the leader's group stream of more than a second, up to about 1.4 seconds, no longer delays that stream for good, so the leader's buffer does not run full and drop audio the other speakers then miss, and the leader no longer moves its own sound with every short pause.
