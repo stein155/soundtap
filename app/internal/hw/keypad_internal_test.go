@@ -50,6 +50,8 @@ type fakePanel struct {
 	asserted [3]bool
 	// down is keyed by scancode, the same strobe*4+switchin space the stock driver uses.
 	down map[int]bool
+	// ops counts the reads and writes of every line: a syscall each on sysfs.
+	ops int
 }
 
 func newFakePanel() *fakePanel {
@@ -64,6 +66,7 @@ type fakeStrobe struct {
 func (*fakeStrobe) Close() error { return nil }
 func (f *fakeStrobe) num() int   { return 100 + f.i }
 func (f *fakeStrobe) write(v int) error {
+	f.p.ops++
 	f.p.strobes[f.i] = v
 	f.p.asserted[f.i] = v == 1
 
@@ -71,6 +74,8 @@ func (f *fakeStrobe) write(v int) error {
 }
 func (f *fakeStrobe) read() (int, error) { return f.p.strobes[f.i], nil }
 func (f *fakeStrobe) direction(v string) error {
+	f.p.ops++
+
 	switch v {
 	case "in":
 		f.p.asserted[f.i] = false
@@ -96,6 +101,8 @@ func (*fakeSwitchin) write(int) error        { return nil }
 func (*fakeSwitchin) direction(string) error { return nil }
 
 func (f *fakeSwitchin) read() (int, error) {
+	f.p.ops++
+
 	if f.j == 3 { // directly wired key: no strobe involved
 		if f.p.down[keypadDirectIndex] {
 			return 0, nil
@@ -561,5 +568,143 @@ func TestSysfsGPIODirectionUsesOpenFile(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(dir, "direction.open"))
 	if err != nil || string(got) != "low" {
 		t.Fatalf("direction = %q, %v; want low", got, err)
+	}
+}
+
+// sweeps runs n looks at the panel the way scanKeypad does.
+func sweeps(t *testing.T, s *keypadScanner, n int) {
+	t.Helper()
+
+	for range n {
+		err := s.sweep()
+		if err != nil {
+			t.Fatalf("sweep: %v", err)
+		}
+	}
+}
+
+// An idle panel costs four reads a sweep once its strobes are parked, against sixteen
+// syscalls for a full sweep, on both drive styles.
+func TestIdleSweepReadsTheParkedPanel(t *testing.T) {
+	t.Parallel()
+
+	for name, st20 := range map[string]bool{"st10": false, "st20": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			panel := newFakePanel()
+			matrix := panel.matrix()
+			if st20 {
+				matrix = panel.st20Matrix()
+			}
+
+			keys := newRecordKeys()
+			scanner := newKeypadScanner(matrix, keys, defaultKeymap(), slog.New(slog.DiscardHandler))
+			sweeps(t, scanner, 2) // settles, then parks
+
+			panel.ops = 0
+
+			sweeps(t, scanner, 10)
+
+			if panel.ops != 10*len(matrix.switchins) {
+				t.Fatalf("10 idle sweeps took %d line operations, want %d", panel.ops, 10*len(matrix.switchins))
+			}
+
+			for i, asserted := range panel.asserted {
+				if !asserted {
+					t.Fatalf("strobe %d not parked while idle", i)
+				}
+			}
+		})
+	}
+}
+
+// Through the parked panel every key is still reported after keypadDebounce sweeps, as
+// the full sweep reported it, and released as fast.
+func TestParkedPanelReportsEveryKeyAsBefore(t *testing.T) {
+	t.Parallel()
+
+	for code, want := range defaultKeymap() {
+		for name, st20 := range map[string]bool{"st10": false, "st20": true} {
+			t.Run(fmt.Sprintf("%s/code%d", name, code), func(t *testing.T) {
+				t.Parallel()
+
+				panel := newFakePanel()
+				matrix := panel.matrix()
+				if st20 {
+					matrix = panel.st20Matrix()
+				}
+
+				keys := newRecordKeys()
+				scanner := newKeypadScanner(matrix, keys, defaultKeymap(), slog.New(slog.DiscardHandler))
+				sweeps(t, scanner, 3)
+
+				panel.down[code] = true
+
+				sweeps(t, scanner, keypadDebounce)
+
+				panel.down[code] = false
+
+				sweeps(t, scanner, keypadDebounce)
+
+				if got := strings.Join(keys.got(), " "); got != "+"+want+" -"+want {
+					t.Fatalf("scancode %d produced %q, want +%s -%s", code, got, want, want)
+				}
+			})
+		}
+	}
+}
+
+// A one-sweep glitch seen on the parked panel is still debounced away, and the panel
+// parks again after it.
+func TestParkedPanelDebouncesAGlitch(t *testing.T) {
+	t.Parallel()
+
+	panel := newFakePanel()
+	keys := newRecordKeys()
+	scanner := newKeypadScanner(panel.matrix(), keys, defaultKeymap(), slog.New(slog.DiscardHandler))
+	sweeps(t, scanner, 3)
+
+	panel.down[6] = true
+
+	sweeps(t, scanner, 1)
+
+	panel.down[6] = false
+
+	sweeps(t, scanner, 3)
+
+	if got := keys.got(); len(got) != 0 {
+		t.Fatalf("glitch produced %v, want nothing", got)
+	}
+
+	if !scanner.m.parked {
+		t.Fatal("panel not parked again after the glitch")
+	}
+}
+
+// The recovery chords hold two keys for 10 s: through the parked panel both are pressed
+// once and stay down, with no release, until they are let go.
+func TestParkedPanelHoldsATenSecondChord(t *testing.T) {
+	t.Parallel()
+
+	panel := newFakePanel()
+	keys := newRecordKeys()
+	scanner := newKeypadScanner(panel.matrix(), keys, defaultKeymap(), slog.New(slog.DiscardHandler))
+	sweeps(t, scanner, 3)
+
+	panel.down[4], panel.down[10] = true, true // VOLUME_DOWN + PRESET_4
+
+	sweeps(t, scanner, int(11*time.Second/keypadSweepStep))
+
+	if got := strings.Join(keys.got(), " "); got != "+VOLUME_DOWN +PRESET_4" && got != "+PRESET_4 +VOLUME_DOWN" {
+		t.Fatalf("held chord produced %q", got)
+	}
+
+	panel.down[4], panel.down[10] = false, false
+
+	sweeps(t, scanner, keypadDebounce)
+
+	if len(keys.got()) != 4 {
+		t.Fatalf("chord release produced %v", keys.got())
 	}
 }

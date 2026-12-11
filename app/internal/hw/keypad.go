@@ -92,6 +92,9 @@ type keypadMatrix struct {
 	switchins   []gpioLine
 	activeLevel int
 	releaseToIn bool
+	// parked: every strobe is asserted, so one read of each switch-in tells whether any
+	// key is down (idle).
+	parked bool
 }
 
 type keypadGeometry struct {
@@ -199,7 +202,66 @@ func (m *keypadMatrix) release(g gpioLine) error {
 	return g.write(0)
 }
 
+// assert drives one strobe.
+func (m *keypadMatrix) assert(g gpioLine) error {
+	if m.releaseToIn {
+		return g.direction("low")
+	}
+
+	return g.write(m.activeLevel)
+}
+
+// park asserts every strobe, for idle to read the whole panel at once.
+func (m *keypadMatrix) park() error {
+	for _, g := range m.strobes {
+		err := m.assert(g)
+		if err != nil {
+			return err
+		}
+	}
+
+	m.parked = true
+
+	return nil
+}
+
+// unpark releases every strobe again, for step to drive one at a time.
+func (m *keypadMatrix) unpark() error {
+	m.parked = false
+
+	for _, g := range m.strobes {
+		err := m.release(g)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// idle reports whether no key is down, from the parked panel: with every strobe asserted
+// a key anywhere pulls its switch-in low. Four reads instead of a sweep's sixteen syscalls,
+// which were a fifth of soundtapd's CPU on an ST20 leading a group (2026-12-11). The
+// direct key is read with the strobes asserted too; the matrix keys sit on the other
+// three switch-ins, so no strobe reaches its line.
+func (m *keypadMatrix) idle() (bool, error) {
+	for _, g := range m.switchins {
+		level, err := g.read()
+		if err != nil {
+			return false, err
+		}
+
+		if level == 0 {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
 func (m *keypadMatrix) close() {
+	m.parked = false
+
 	for _, g := range m.strobes {
 		_ = m.release(g) // never leave a strobe driving the panel
 		_ = g.Close()
@@ -227,13 +289,7 @@ type keyRead struct {
 func (m *keypadMatrix) step(strobe int, into []keyRead) ([]keyRead, error) {
 	out := into[:0]
 
-	var drive error
-	if m.releaseToIn {
-		drive = m.strobes[strobe].direction("low")
-	} else {
-		drive = m.strobes[strobe].write(m.activeLevel)
-	}
-
+	drive := m.assert(m.strobes[strobe])
 	if drive != nil {
 		return nil, drive
 	}
@@ -373,6 +429,63 @@ func (s *keypadScanner) tick() error {
 	return nil
 }
 
+// sweep reads the whole panel once. While nothing is down or debouncing it only checks the
+// parked panel for a key; a key found there, or one still settling, gets the full sweep
+// in the same tick, so a press is reported as soon as before.
+func (s *keypadScanner) sweep() error {
+	if s.quiet() {
+		if !s.m.parked {
+			err := s.m.park()
+			if err != nil {
+				return err
+			}
+		}
+
+		idle, err := s.m.idle()
+		if err != nil || idle {
+			return err
+		}
+	}
+
+	if s.m.parked {
+		err := s.m.unpark()
+		if err != nil {
+			return err
+		}
+	}
+
+	for range s.m.strobes {
+		err := s.tick()
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// quiet reports whether a sweep reading idle would change nothing: the panel has settled,
+// no key is reported down and none is part way through its debounce.
+func (s *keypadScanner) quiet() bool {
+	if !s.settled || s.next != 0 {
+		return false
+	}
+
+	for _, down := range s.state {
+		if down {
+			return false
+		}
+	}
+
+	for _, n := range s.seen {
+		if n != 0 {
+			return false
+		}
+	}
+
+	return true
+}
+
 // noteHeld collects the keys down in one step of the sweep in progress.
 func (s *keypadScanner) noteHeld(reads []keyRead) {
 	for _, read := range reads {
@@ -489,11 +602,9 @@ func scanKeypad(
 		case <-ticker.C:
 		}
 
-		for range matrix.strobes {
-			err := scanner.tick()
-			if err != nil {
-				return err
-			}
+		err := scanner.sweep()
+		if err != nil {
+			return err
 		}
 
 		retick(ticker, &every, keypadSweepEvery(standby()))
