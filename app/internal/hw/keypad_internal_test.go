@@ -55,7 +55,7 @@ type fakePanel struct {
 }
 
 func newFakePanel() *fakePanel {
-	return &fakePanel{strobes: [3]int{}, asserted: [3]bool{}, down: map[int]bool{}}
+	return &fakePanel{strobes: [3]int{}, asserted: [3]bool{}, down: map[int]bool{}, ops: 0}
 }
 
 type fakeStrobe struct {
@@ -121,7 +121,7 @@ func (f *fakeSwitchin) read() (int, error) {
 }
 
 func (p *fakePanel) matrix() *keypadMatrix {
-	matrix := &keypadMatrix{strobes: nil, switchins: nil, activeLevel: 1, releaseToIn: false}
+	matrix := &keypadMatrix{strobes: nil, switchins: nil, activeLevel: 1, releaseToIn: false, parked: false}
 	for i := range 3 {
 		matrix.strobes = append(matrix.strobes, &fakeStrobe{p: p, i: i})
 	}
@@ -593,6 +593,7 @@ func TestIdleSweepReadsTheParkedPanel(t *testing.T) {
 			t.Parallel()
 
 			panel := newFakePanel()
+
 			matrix := panel.matrix()
 			if st20 {
 				matrix = panel.st20Matrix()
@@ -630,6 +631,7 @@ func TestParkedPanelReportsEveryKeyAsBefore(t *testing.T) {
 				t.Parallel()
 
 				panel := newFakePanel()
+
 				matrix := panel.matrix()
 				if st20 {
 					matrix = panel.st20Matrix()

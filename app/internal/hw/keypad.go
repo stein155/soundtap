@@ -162,6 +162,7 @@ func openKeypadMatrix(modelName string) (*keypadMatrix, error) {
 		switchins:   make([]gpioLine, 0, len(geom.switchOffsets)),
 		activeLevel: geom.activeLevel,
 		releaseToIn: geom.releaseToIn,
+		parked:      false,
 	}
 
 	initial := "low"
