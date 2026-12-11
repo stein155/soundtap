@@ -8,9 +8,9 @@ package panel
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -560,8 +560,20 @@ func (s *seenStatus) overlays(front *Panel, status *speakerstate.StatusSnapshot)
 // playingMemo keeps the last playing screen: the ST20 takes milliseconds to draw one, so
 // it is drawn again only when what it shows changes.
 type playingMemo struct {
-	key string
-	pix []byte
+	key     playingKey
+	presets []speaker.Preset
+	pix     []byte
+}
+
+// playingKey is what the playing screen is drawn from, the presets apart, as a comparable
+// value. A key formatted with fmt.Sprintf on every frame was 8% of soundtapd's CPU on an
+// ST20 leading a group (2026-12-11).
+type playingKey struct {
+	np               speaker.NowPlaying
+	pairing, calling bool
+	corner           screen.Corner
+	posMs, durMs     int
+	look             view
 }
 
 func (m *playingMemo) playing(info *npInfo, corner *screen.Corner, posMs, durMs int, at *view) []byte {
@@ -580,9 +592,11 @@ func (m *playingMemo) playing(info *npInfo, corner *screen.Corner, posMs, durMs 
 		look.dotStep = 0
 	}
 
-	key := fmt.Sprintf("%+v|%+v|%v|%v|%+v|%d|%d|%+v",
-		*info.np, info.presets, info.pairing, info.calling, *corner, posMs, durMs, look)
-	if key != m.key {
+	key := playingKey{
+		np: *info.np, pairing: info.pairing, calling: info.calling, corner: *corner,
+		posMs: posMs, durMs: durMs, look: look,
+	}
+	if m.pix == nil || key != m.key || !slices.Equal(info.presets, m.presets) {
 		var frame []byte
 
 		if look.dimmed {
@@ -592,7 +606,7 @@ func (m *playingMemo) playing(info *npInfo, corner *screen.Corner, posMs, durMs 
 			frame = orbitFrame(playingScreen(info, corner, posMs, durMs, &look).Pix(fullLevel), look.orbit)
 		}
 
-		m.pix, m.key = frame, key
+		m.pix, m.key, m.presets = frame, key, slices.Clone(info.presets)
 	}
 
 	return m.pix
