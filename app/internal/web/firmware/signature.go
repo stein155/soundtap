@@ -39,8 +39,9 @@ func (s *Handler) verifyStatement(r *http.Request, kind string) (release.Stateme
 // back to, so a signature checked only at the end of the stream came too late to keep
 // that slot. checkSignature then holds the real digest to the signed one. An upload
 // without a signature passes: the upload route that reaches here, POST /api/firmware?install=1,
-// waited for the press on the speaker (needsPress in internal/web), signed or not, and that press is what an unsigned package installs on (ADR 0048). The
-// press also keeps a replayed .sig with another body from wiping the fallback slot.
+// waited for the press on the speaker (needsPress in internal/web), signed or not, and that
+// press is what an unsigned package installs on (ADR 0048). The press also keeps a replayed
+// .sig with another body from wiping the fallback slot.
 func (s *Handler) signatureBeforeWrite(r *http.Request) error {
 	if r.Header.Get(signatureHeader) == "" {
 		return nil

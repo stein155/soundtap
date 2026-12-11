@@ -438,8 +438,9 @@ func quietForInstall(playing interface {
 	time.Sleep(installQuiet)
 }
 
-// firmwareOptions is the install lane: only a flashed speaker installs and reboots; every speaker shows an install on its lamps and panel. quiet runs as an
-// install starts, before its work.
+// firmwareOptions is the install lane: only a flashed speaker installs and reboots; every
+// speaker shows an install on its lamps and panel. quiet runs as an install starts, before
+// its work.
 func firmwareOptions(life *lifecycle, disp *display.Manager, quiet func()) web.FirmwareOptions {
 	opts := web.FirmwareOptions{
 		// firmwareLaneOptions fills these in on a flashed speaker.

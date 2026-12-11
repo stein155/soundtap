@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package firmware is the install lane of the speaker's HTTP API (ADR 0091): STU
-// uploads and NAND installs (/api/firmware), reboot and boot confirmation. internal/web owns the router and hands these routes to a Handler.
+// uploads and NAND installs (/api/firmware), reboot and boot confirmation.
+// internal/web owns the router and hands these routes to a Handler.
 package firmware
 
 import (
@@ -24,7 +25,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
-// Paths the router needs for its body limits and auth decisions.
+// UploadPath is the path the router needs for its body limits and auth decisions.
 const UploadPath = firmwareUploadPath
 
 // Handler serves the install lane. The zero value refuses every install: the

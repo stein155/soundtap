@@ -44,8 +44,8 @@ const (
 // from the disk one.
 const (
 	// What an update stages on the persistent volume: the kernel (~5 MB) plus the
-	// bootloaders for a firmware install; the rootfs streams straight to flash. 32 MiB was more than the whole 31.5 MiB volume,
-	// so the warning showed on every speaker all the time.
+	// bootloaders for a firmware install; the rootfs streams straight to flash. 32 MiB was
+	// more than the whole 31.5 MiB volume, so the warning showed on every speaker all the time.
 	diskLowBytes  = 16 << 20
 	diskLowPct    = 10
 	memLowBytes   = 8 << 20
