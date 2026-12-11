@@ -699,6 +699,11 @@
 	 */
 	ti,ahclkx-not-driven;
 	ti,tx-clock-only;
+	/*
+	 * An underrun must not stop the clocks the converter runs on: ACLKX and AFSX
+	 * have no pull here and would float for the gap (kernel patch 0012).
+	 */
+	ti,keep-tx-clocks;
 	tx-num-evt = <1>;
 	rx-num-evt = <1>;
 };

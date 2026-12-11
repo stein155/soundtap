@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""An ALSA underrun on the ST20 must not stop the clocks its McASP gives the aic3256."""
+"""An ALSA underrun must not stop the clocks a McASP gives its converter."""
 
 import unittest
 from pathlib import Path
@@ -27,15 +27,21 @@ class KeepTxClocks(unittest.TestCase):
                       "+\t    mcasp->keep_tx_clocks)\n"
                       " \t\tval =  TXHCLKRST | TXCLKRST | TXFSRST;", patch)
 
-    def test_st20_tree_asks_for_it(self) -> None:
-        """The ST20's McASP0 carries the property; the portable tree includes the ST20's."""
-        dts = (TREES / "am335x-soundtap-st20.dts").read_text()
-        node = dts[dts.index("&mcasp0 {"):]
-        node = node[:node.index("};")]
-        self.assertIn("ti,keep-tx-clocks;", node)
-        self.assertIn('#include "am335x-soundtap-st20.dts"',
-                      (TREES / "am335x-soundtap-portable.dts").read_text())
+    def test_i2s_trees_ask_for_it(self) -> None:
+        """Every McASP0 that clocks a converter over I2S carries the property.
 
+        The ST20, ST10 and WLA drive BCLK and WCLK with no pull on the pads. The portable
+        includes the ST20's tree, the SA5 and the ST20 Series III the ST10's. The ST300's
+        McASP0 and the WLA's McASP1 send S/PDIF, whose clocks never leave the board.
+        """
+        for name in ("st20", "st10", "wla"):
+            dts = (TREES / f"am335x-soundtap-{name}.dts").read_text()
+            node = dts[dts.index("&mcasp0 {"):]
+            node = node[:node.index("\n};")]
+            self.assertIn("ti,keep-tx-clocks;", node, name)
+        for name, base in (("portable", "st20"), ("sa5", "st10"), ("st20-iii", "st10")):
+            self.assertIn(f'#include "am335x-soundtap-{base}.dts"',
+                          (TREES / f"am335x-soundtap-{name}.dts").read_text(), name)
 
 if __name__ == "__main__":
     unittest.main()
