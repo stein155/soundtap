@@ -762,3 +762,18 @@ func TestWindowBacklogIgnoresAReaderStall(t *testing.T) {
 		t.Fatalf("no looks: %+v", got)
 	}
 }
+
+// The ST300's processor plays 55 ms after the DAC; a closed sink stays closed.
+func TestSoundAfterAddsTheOutputLatency(t *testing.T) {
+	t.Parallel()
+
+	milli := time.Millisecond
+
+	if got := soundAfter(300*milli, 55*milli); got != 355*milli {
+		t.Fatalf("soundAfter = %v, want 355 ms", got)
+	}
+
+	if got := soundAfter(0, 55*milli); got != 0 {
+		t.Fatalf("a closed sink became %v", got)
+	}
+}

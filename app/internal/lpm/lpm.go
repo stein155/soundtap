@@ -53,7 +53,9 @@ import (
 //     0x2c); stock then asks for tone (0x8b), CEC, HDMI, speakers (0xb3) and timeouts.
 //
 //   - Op 0xb0 is the processor's volume {level, muted, latency}: the remote and the TV
-//     change the volume there, and stock takes it over (SendVolumeMuteToAPServer).
+//     change the volume there, and stock takes it over (SendVolumeMuteToAPServer). The
+//     latency is the processor's own, from the module's audio to the speakers (55 ms);
+//     the chain meter adds it to the sink (OutputLatency).
 //
 //   - Op 0x50 from the processor is a source picked on the bar, its remote or the TV
 //     ({source}). Stock answers 0x51 {source, 0, 1} and follows it: standby, its own
@@ -664,6 +666,7 @@ func (s *session) frame(ctx context.Context, frame []byte) {
 	case lpmContent:
 		s.content(frame)
 	case lpmVolumeInfo:
+		link.noteOutputLatency(frame, s.log)
 		s.volumeInfo(ctx, frame)
 	case lpmTone:
 		tone := lpmToneOf(frame)

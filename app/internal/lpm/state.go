@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/speaker"
@@ -42,6 +43,9 @@ type Link struct {
 	ownsVolume atomic.Bool
 	// alive is set by the processor's first frame: before that nothing is sent to it.
 	alive atomic.Bool
+	// outputLatency is how long the processor takes from the module's audio to the
+	// speakers, in ms, as its 0xb0 reports it; 0 until one has.
+	outputLatency atomic.Int32
 	// lipSync is the delay the bar's audio waits for the picture, in ms plus one; 0 while
 	// neither a status nor the saved file has said.
 	lipSync atomic.Int32
@@ -65,21 +69,22 @@ type Link struct {
 // bar woke.
 func New(home, version string) *Link {
 	link := &Link{
-		sourcePath: filepath.Join(home, "bar-source"),
-		choiceDir:  home,
-		rebootPath: filepath.Join(home, "lpm-reboot"),
-		version:    version,
-		bar:        atomic.Pointer[speaker.Soundbar]{},
-		now:        atomic.Pointer[speaker.Tone]{},
-		send:       atomic.Pointer[func(what string, frame []byte)]{},
-		pick:       atomic.Pointer[func(source uint32)]{},
-		ownsVolume: atomic.Bool{},
-		alive:      atomic.Bool{},
-		lipSync:    atomic.Int32{},
-		lipSyncMu:  sync.Mutex{},
-		AudioModes: nil,
-		CECModes:   nil,
-		HDMIInputs: nil,
+		sourcePath:    filepath.Join(home, "bar-source"),
+		choiceDir:     home,
+		rebootPath:    filepath.Join(home, "lpm-reboot"),
+		version:       version,
+		bar:           atomic.Pointer[speaker.Soundbar]{},
+		now:           atomic.Pointer[speaker.Tone]{},
+		send:          atomic.Pointer[func(what string, frame []byte)]{},
+		pick:          atomic.Pointer[func(source uint32)]{},
+		ownsVolume:    atomic.Bool{},
+		outputLatency: atomic.Int32{},
+		alive:         atomic.Bool{},
+		lipSync:       atomic.Int32{},
+		lipSyncMu:     sync.Mutex{},
+		AudioModes:    nil,
+		CECModes:      nil,
+		HDMIInputs:    nil,
 
 		lipSyncSaved:   0,
 		persistentPath: "/run/soundtap/persistent-storage",
@@ -326,6 +331,21 @@ func (l *Link) LipSync() (int, bool) {
 	return int(v) - 1, v > 0
 }
 
+// OutputLatency is how much later than the module's DAC the bar's speakers sound, as the
+// processor last reported it: 55 ms on the ST300 (2026-12-11). The processor reports it
+// only with a volume change and at its own start, so a module that restarted on its own
+// takes lpmLatencyDefault until the next report. Zero on every speaker without a
+// soundbar processor. Stock forwards the same report to its multiroom server as the
+// product's output latency (A4VServer's APControlMsgOutputLatencyEvent).
+func (l *Link) OutputLatency() time.Duration {
+	ms := l.outputLatency.Load()
+	if ms == 0 && l.alive.Load() {
+		ms = lpmLatencyDefault
+	}
+
+	return time.Duration(ms) * time.Millisecond
+}
+
 // SetLipSync sends the delay the bar's audio waits for the picture.
 func (l *Link) SetLipSync(delay int) error {
 	if delay < 0 || delay > LipSyncMax {
@@ -477,4 +497,18 @@ func (l *Link) ask(what string, op byte) {
 func (l *Link) statusMode(status []byte) {
 	l.keepLipSync(int32(binary.BigEndian.Uint16(status[0x48:])))
 	l.AudioModes.report(uint32(status[0x3f]))
+}
+
+// noteOutputLatency takes the latency of a 0xb0. A report of 0 is not taken: the
+// processor's answer to a standby carried 0, with a level of its own, while every report
+// during playback carried 55.
+func (l *Link) noteOutputLatency(frame []byte, log *slog.Logger) {
+	latency := lpmLatencyOf(frame)
+	if latency == 0 || latency > lpmLatencyMax {
+		return
+	}
+
+	if l.outputLatency.Swap(int32(latency)) != int32(latency) {
+		log.Info("lpm output latency", "ms", latency)
+	}
 }

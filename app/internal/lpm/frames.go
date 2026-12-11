@@ -320,6 +320,20 @@ func lpmVolumeOf(frame []byte) (int, bool) {
 	return int(binary.BigEndian.Uint32(frame[4:])), binary.BigEndian.Uint32(frame[8:]) != 0
 }
 
+// lpmLatencyOf reads the latency of a 0xb0, in ms: the third field, after level and mute.
+func lpmLatencyOf(frame []byte) uint32 {
+	return binary.BigEndian.Uint32(frame[lpmPayloadAt+8:])
+}
+
+// lpmLatencyMax is the largest 0xb0 latency taken as one: a value past it is not a
+// latency the chain could use. lpmLatencyDefault is what every ST300 report during
+// playback carried (2026-12-11), for a link the processor has answered but not yet sent
+// one to.
+const (
+	lpmLatencyMax     = 500
+	lpmLatencyDefault = 55
+)
+
 // lpmSpeakers reads a 0xb4 frame: whether the bass module and the rears are paired, and
 // whether they are connected. Stock (HandleSpeakerListResponse) counts a paired speaker
 // as up when its state byte is 0 or 2; the bass module playing in the room reports 2

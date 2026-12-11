@@ -281,6 +281,19 @@ func afterMixer(delayBlocks int64) time.Duration {
 	return time.Duration(delayBlocks)*blockDuration + sinkPipe.Load().delay() + alsaDelay(alsaStatusDir())
 }
 
+// soundAfter is the sink as far as the sound: aplay's pipe and the DAC ring, plus what the
+// output adds after the DAC. On the ST300 that is the soundbar processor, which reports it
+// (lpm.Link.OutputLatency): 55 ms, which the chain left out, so the ST300 sounded that much
+// after the speakers it was grouped with, as follower and as leader. A closed sink stays 0:
+// that is how the chain meter tells it is closed.
+func soundAfter(pipeAndRing, output time.Duration) time.Duration {
+	if pipeAndRing == 0 {
+		return 0
+	}
+
+	return pipeAndRing + output
+}
+
 // chainPipes are the FIFOs runChainMeter measures: the source bus into the Mixer and the
 // snapserver tap out of it, with the tap's byte rate.
 type chainPipes struct {
@@ -342,7 +355,7 @@ func runChainMeter(ctx context.Context, mix *audio.Mixer, pipes chainPipes,
 		}
 
 		samples = append(samples, chainSample{
-			sink:     sinkPipe.Load().delay() + alsaDelay(alsaDir),
+			sink:     soundAfter(sinkPipe.Load().delay()+alsaDelay(alsaDir), soundbar.OutputLatency()),
 			upstream: busMeter.delay() + time.Duration(mix.Queued())*blockDuration,
 			backlog:  tapMeter.delay(),
 		})

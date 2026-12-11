@@ -991,3 +991,44 @@ func TestBarUnmuteAtALowerLevelUnmutes(t *testing.T) {
 		t.Fatalf("after the bar's unmute at 4: volume %d muted %v, want 4 unmuted", v, spk.Muted())
 	}
 }
+
+// The 0xb0 the ST300's processor sent at a start, 2026-12-11: level 0, muted, latency 55.
+// Its answer to a standby carried latency 0, which is not taken.
+func TestLPMOutputLatency(t *testing.T) {
+	t.Parallel()
+
+	link := New(t.TempDir(), "test")
+	log := slog.New(slog.DiscardHandler)
+
+	if got := link.OutputLatency(); got != 0 {
+		t.Fatalf("no processor: %v, want 0", got)
+	}
+
+	link.alive.Store(true)
+
+	if got := link.OutputLatency(); got != lpmLatencyDefault*time.Millisecond {
+		t.Fatalf("processor alive, no report: %v, want the default", got)
+	}
+
+	report := func(ms uint32) {
+		frame := make([]byte, lpmFrameLen)
+		frame[0], frame[1] = 0x26, lpmVolumeInfo
+		binary.BigEndian.PutUint32(frame[lpmPayloadAt+4:], 1)
+		binary.BigEndian.PutUint32(frame[lpmPayloadAt+8:], ms)
+		link.noteOutputLatency(frame, log)
+	}
+
+	report(0x37)
+
+	if got := link.OutputLatency(); got != 55*time.Millisecond {
+		t.Fatalf("after a report of 55: %v", got)
+	}
+
+	report(0)
+	report(lpmLatencyMax + 1)
+	report(70)
+
+	if got := link.OutputLatency(); got != 70*time.Millisecond {
+		t.Fatalf("0 and out-of-range reports must not count, a new one must: %v, want 70 ms", got)
+	}
+}
