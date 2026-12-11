@@ -33,7 +33,8 @@ func confirmOutcome(t *testing.T, bytesPerPoll uint64) (bool, string) {
 
 	health := func() audio.Health {
 		return audio.Health{
-			BusBytes: 0, SourceBytes: bytes.Add(bytesPerPoll), SourceNonzeroBlocks: 0, MixedBytes: 0, MixedNonzeroBlocks: 0,
+			BusBytes: 0, SourceBytes: bytes.Add(bytesPerPoll), SourceNonzeroBlocks: 0,
+			MixedBytes: 0, MixedNonzeroBlocks: 0,
 			SinkBytes: 0, SinkNonzeroBlocks: 0, Underruns: 0,
 		}
 	}
