@@ -12,9 +12,11 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The web UI is rebuilt as the same React Native UI as the new Android and iOS apps, with a calmer design: a card when a speaker stops answering, outlined secondary buttons, a progress ring while updating, and lighter speaker drawings in dark mode.
 - Bluetooth shows pairing first and keeps the paired devices folded away; forgetting one asks first. MQTT is set up step by step. Media servers say what to check when none are found.
 - Home Assistant is reached through the SoundTap integration for Home Assistant, which Settings › Integrations links to; MQTT is for other hubs.
+- The front-panel keys of a SoundTouch 10 or 20 cost less CPU while none is pressed, and the SoundTouch 20's display less while music plays. Presses, holds and the ten-second key combinations work as before.
 
 ### Fixed
 
+- A group whose leader's stream stopped for longer than about 1.4 seconds stayed delayed against the leader afterwards, so the leader moved its own sound and later short pauses dropped audio on the other speakers. The followers now pick up fresh audio and play in step again as soon as the stream runs.
 - Music that played on for two to three seconds after the speaker was turned off, or after a preset was picked while Spotify played, until the new station had buffered. The previous source's queued audio is now dropped the moment it is left, so the speaker goes quiet at once while the next source starts. Grouped speakers go quiet with it. On the SoundTouch 10, 20 and 30 the codec also fades out the last half second already on its way to the speaker, in about 3 ms; the Wireless Link Adapter and the SoundTouch 300 still play that last half second.
 - On a phone, a tap on a volume bar moves the volume towards the tap again, one step of at most 10 at a time, instead of doing nothing. Holding a preset no longer brings up the iPhone's menu for the picture, and pulling a sheet down on an iPhone no longer scrolls its list along.
 - An error outside a page (in the bars or prompts around it, or while the page starts) shows the error screen with Reload instead of a blank page.

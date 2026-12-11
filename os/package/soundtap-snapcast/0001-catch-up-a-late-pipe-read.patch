@@ -19,57 +19,108 @@ late read with an empty pipe is a pause of the writer, and still
 resyncs, as before. An earlier version of this patch caught up only
 reads late by less than a second.
 
+A stall longer than the pipe holds (1.4 s) cannot be caught up: the
+writer dropped audio meanwhile. The resync then kept the full pipe as a
+lasting delay of the stream against its writer, which the leader chased
+with a move of its own delay and every later stall overflowed again.
+Drop what waits in the pipe before such a resync, so the stream restarts
+on fresh audio with an empty pipe. A burst of at most 100 ms, which is
+what a writer resuming after a pause hands over, is kept.
+
 Upstream: Not yet submitted
 Signed-off-by: Stein Milder <info@steinmilder.nl>
 
 ---
 --- a/server/streamreader/asio_stream.hpp
 +++ b/server/streamreader/asio_stream.hpp
-@@ -30,6 +30,7 @@
+@@ -30,6 +30,10 @@
  #include <boost/asio/steady_timer.hpp>
  
  // standard headers
++#include <cerrno>
 +#include <sys/ioctl.h>
++#include <sys/stat.h>
++#include <unistd.h>
  
  
  namespace streamreader
-@@ -84,6 +85,10 @@
+@@ -84,6 +88,14 @@
      /// the stream
      std::unique_ptr<ReadStream> stream_;
  
 +    /// The pipe holds the audio of a read that is late by late, give or take the writer's
 +    /// bursts: a stall of this reader rather than a pause of the writer.
 +    bool late_audio_queued(std::chrono::nanoseconds late) const;
++    /// The whole frames waiting in the pipe; none for anything but a pipe.
++    int64_t queued_frames() const;
++    /// Drop the audio waiting in the pipe, before a resync that cannot catch it up.
++    void drop_backlog();
 +
      /// duration of the current silence period
      std::chrono::microseconds silence_{0ms};
      /// silence duration before switching the stream to idle
-@@ -184,6 +189,21 @@
+@@ -183,6 +195,56 @@
+ }
  
  
- template <typename ReadStream>
-+bool AsioStream<ReadStream>::late_audio_queued(std::chrono::nanoseconds late) const
++// The writer hands over up to 80 ms at once (one DAC period); allow that, plus a chunk.
++static constexpr auto writer_burst = 100ms;
++
++
++template <typename ReadStream>
++int64_t AsioStream<ReadStream>::queued_frames() const
 +{
-+    // The writer hands over up to 80 ms at once (one DAC period), so allow for that much
-+    // less than the lateness, plus a chunk.
-+    static constexpr auto writer_burst = 100ms;
++    struct stat st{};
 +    int queued = 0;
-+    if (::ioctl(stream_->native_handle(), FIONREAD, &queued) != 0 || queued < 0)
-+        return false;
-+    const auto frames = static_cast<int64_t>(queued) / sampleFormat_.frameSize();
-+    const auto queued_ns = std::chrono::nanoseconds(frames * 1000000000LL / sampleFormat_.rate());
-+    return queued_ns + writer_burst >= late;
++    const int fd = stream_->native_handle();
++    if (::fstat(fd, &st) != 0 || !S_ISFIFO(st.st_mode) || ::ioctl(fd, FIONREAD, &queued) != 0 || queued < 0)
++        return 0;
++    return static_cast<int64_t>(queued) / sampleFormat_.frameSize();
 +}
 +
 +
 +template <typename ReadStream>
++bool AsioStream<ReadStream>::late_audio_queued(std::chrono::nanoseconds late) const
++{
++    const auto queued = std::chrono::nanoseconds(queued_frames() * 1000000000LL / sampleFormat_.rate());
++    return queued + writer_burst >= late;
++}
++
++
++template <typename ReadStream>
++void AsioStream<ReadStream>::drop_backlog()
++{
++    const int64_t frames = queued_frames();
++    // A writer resuming after a pause hands over a burst at most: that is new audio, keep it.
++    if (frames * 1000 <= writer_burst.count() * sampleFormat_.rate())
++        return;
++    const int fd = stream_->native_handle();
++    const auto frame_size = static_cast<size_t>(sampleFormat_.frameSize());
++    auto left = static_cast<size_t>(frames) * frame_size;
++    char scratch[4096];
++    while (left > 0)
++    {
++        // Whole frames at a time, so the next read still starts on one.
++        const auto got = ::read(fd, scratch, std::min(left, sizeof(scratch) / frame_size * frame_size));
++        if (got < 0 && errno == EINTR)
++            continue;
++        if (got <= 0)
++            break;
++        left -= static_cast<size_t>(got);
++    }
++    LOG(INFO, "AsioStream") << "Stream '" << getName() << "' dropped " << frames * 1000 / sampleFormat_.rate()
++                            << " ms the reader was too late for\n";
++}
++
++
+ template <typename ReadStream>
  void AsioStream<ReadStream>::do_read()
  {
-     // Reset the silence timer
-@@ -269,6 +289,16 @@
+@@ -269,9 +331,23 @@
              });
              return;
          }
+-        // Read took longer, wait for the buffer to fill up
 +        // Late, but the audio we were late for is still in the pipe: read it now and keep
 +        // the schedule. Every chunk is stamped by the schedule, not by when it was read
 +        // (PcmStream::chunkEncoded), so a stall that is caught up moves nothing. A resync
@@ -80,6 +131,13 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 +        {
 +            do_read();
 +        }
-         // Read took longer, wait for the buffer to fill up
++        // Late for more than the pipe still holds: the writer dropped audio while this reader
++        // stalled, a gap the followers cannot get back. What still waits in the pipe is late
++        // too, and a resync would keep it for good as a delay against the writer, with the
++        // pipe that much fuller: drop it and restart the schedule on fresh audio.
          else
          {
++            drop_backlog();
+             resync(std::chrono::duration_cast<std::chrono::nanoseconds>(currentTick - nextTick_));
+             first_ = true;
+             do_read();
