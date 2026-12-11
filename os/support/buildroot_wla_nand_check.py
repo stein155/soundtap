@@ -40,7 +40,7 @@ UBI_LEB = 126_976
 # Linux's default UBI bad-PEB reserve, per 1024 PEBs, when the fragment sets none.
 DEFAULT_BEB_LIMIT = 20
 # Kernel patches the profile carries (check_kernel_patches lists them).
-KERNEL_PATCH_COUNT = 10
+KERNEL_PATCH_COUNT = 11
 # Splitting init.d/soundtap on the WLA amp branch gives at least the part before it and the branch.
 MIN_SPLIT_PARTS = 2
 
@@ -395,8 +395,9 @@ def check_kernel_patches() -> None:
     # Eight since 2026-10-26: omap_wdt keeps counting through a restart.
     # Nine since 2026-11-06: the McASP S/PDIF (DIT) path accepts 46875 Hz (ST300).
     # Ten since 2026-11-08: a DIT McASP can also receive I2S, the ST300's TV input.
+    # Eleven since 2026-12-11: an I2S McASP keeps the codec's clocks running when playback stops.
     if len(names) != KERNEL_PATCH_COUNT:
-        fail(f"the profile should carry ten kernel patches; it carries {len(names)}: {names}")
+        fail(f"the profile should carry eleven kernel patches; it carries {len(names)}: {names}")
 
 
 def main() -> int:
