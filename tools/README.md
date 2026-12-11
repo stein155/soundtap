@@ -21,7 +21,6 @@ environment code the installer must match live in `os/support/`, not here.
 | Tool | What it does |
 | --- | --- |
 | `dev.sh` | `make dev`: soundtapd on the simulated speaker with the Vite dev server. |
-| `swap-soundtapd.sh` | Builds this tree's soundtapd and swaps it on a bench speaker in seconds with a paired client's token, or rolls it back. |
 
 ## `hil/`: a speaker on the bench, by hand
 
@@ -32,7 +31,6 @@ No automated job runs these ([ADR 0117](../docs/decisions/0117-no-automated-spea
 | Tool | What it does |
 | --- | --- |
 | `install-candidate.sh` | Installs a signed STU and proves the speaker came up. |
-| `install-app.sh` | Replaces only soundtapd, without a Core install or a reboot. |
 | `rollback-check.sh` | Proves the boot-count rollback ([ADR 0010](../docs/decisions/0010-ab-slots-boot-confirm-rollback.md)). |
 | `boot-soak.sh` | Repeated installs and boots, without sound. |
 | `lib.sh` | What the scripts share. |

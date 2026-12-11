@@ -197,7 +197,6 @@ What an owner runs, step by step, on a production candidate:
 | Step | Command | At the speaker |
 | --- | --- | --- |
 | Install the candidate, prove it boots from the other slot and confirms | `tools/hil/install-candidate.sh <ip> SoundTap-X.Y.Z.stu` | two holds: the install, the reboot |
-| Try a soundtapd build without a Core install | `tools/hil/install-app.sh <ip> output/app/soundtapd` | one hold |
 | Soak: installs, warm reboots, cold boots | `tools/hil/boot-soak.sh <ip> SoundTap-X.Y.Z.stu 5 3 3` | two holds per install, one per warm reboot, a power cut per cold boot |
 | Rollback by boot count | `tools/hil/rollback-check.sh <ip> SoundTap-X.Y.Z.stu` | three holds (the install, the reboot into it, the final reboot) and four power cuts, each at once |
 
@@ -211,19 +210,6 @@ on the ST20. `SOUNDTAP_CONFIRM=downgrade` installs a bench build over a newer re
 
 ```sh
 tools/hil/install-candidate.sh 192.0.2.126 SoundTap-0.1.0.stu
-```
-
-When only soundtapd changed, a Core build is not needed to try it on a speaker. `make app`
-builds it with the UI embedded in about a minute, and
-[`tools/hil/install-app.sh`](../../../tools/hil/install-app.sh) installs it, signed the same
-way, through `POST /api/soundtapd`, and waits for `/api/version` to report the new build.
-The override is retained under `/mnt/nv` and runs from RAM at startup while its Core
-base hash matches; trial failure or a changed base drops it (ADR 0035). It does not replace
-production-candidate validation:
-
-```sh
-make app && tools/release/sign.sh output/app/soundtapd
-tools/hil/install-app.sh 192.0.2.126 output/app/soundtapd
 ```
 
 [`tools/hil/boot-soak.sh`](../../../tools/hil/boot-soak.sh) repeats the install and the boot,

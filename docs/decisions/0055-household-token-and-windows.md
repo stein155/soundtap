@@ -1,5 +1,7 @@
 # 0055. Who may change things: the home network, the Bluetooth window, a key held on the speaker
 
+The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
+
 Status: accepted — 2026-11-20
 
 ## Context

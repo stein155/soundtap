@@ -30,8 +30,7 @@ func TestNeedsPress(t *testing.T) {
 		{"POST", "/api/firmware?install=1", true},
 		{"POST", "/api/core-update", false}, // a fetched, signed release: no press (ADR 0048)
 		{"POST", "/api/firmware", false},
-		{"POST", "/api/soundtapd", true},
-		{"DELETE", "/api/soundtapd", true},
+		{"POST", "/api/soundtapd", false}, // gone: the app comes only with a SoundTap release
 		{"GET", "/api/debug", true},
 		{"POST", "/api/pair", true},
 		{"DELETE", "/api/pair/0a1b2c3d", true},
@@ -154,10 +153,7 @@ func TestASignedUploadWaitsForThePress(t *testing.T) {
 
 	for _, testCase := range []struct{ method, target, sig string }{
 		{"POST", "/api/firmware?install=1", "c2lnbmVk"},
-		{"POST", "/api/soundtapd", "c2lnbmVk"},
 		{"POST", "/api/firmware?install=1", ""},
-		{"POST", "/api/soundtapd", ""},
-		{"DELETE", "/api/soundtapd", "c2lnbmVk"},
 	} {
 		asked = 0
 		ran := false

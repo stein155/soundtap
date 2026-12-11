@@ -1,5 +1,7 @@
 # 0001. soundtapd is one Go daemon for every model, on :80
 
+The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
+
 Status: accepted — 2026-10-21
 
 ## Context

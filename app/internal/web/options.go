@@ -96,8 +96,7 @@ type MultiroomOptions struct {
 	LocalID string
 }
 
-// FirmwareOptions is the install lane of a flashed speaker: /api/firmware, /api/soundtapd,
-// /api/reboot and U-Boot's boot count.
+// FirmwareOptions is the install lane of a flashed speaker: /api/firmware, /api/reboot and U-Boot's boot count.
 type FirmwareOptions struct {
 	// Install lets POST /api/firmware?install=1 write NAND. Only a flashed speaker sets it:
 	// off-device there is no NAND to write, and a simulated install is worse than a refusal.
@@ -109,8 +108,6 @@ type FirmwareOptions struct {
 	// RootRun runs the lane's NAND and environment writes through soundtap-root when
 	// soundtapd runs as its own user (ADR 0066); nil runs them in soundtapd.
 	RootRun firmware.RootRun
-	// SoundTapd serves POST /api/soundtapd; nil leaves it off.
-	SoundTapd *SoundTapdUpdate
 	// Active hears true when an install begins writing to NAND and false when it
 	// finishes; Progress its percentage; Failed an install that started and then failed.
 	Active   func(bool)
@@ -200,10 +197,6 @@ func (s *Server) configureFirmware(firmwareOpts FirmwareOptions) {
 
 	if firmwareOpts.RootRun != nil {
 		s.fw.SetRootRun(firmwareOpts.RootRun)
-	}
-
-	if u := firmwareOpts.SoundTapd; u != nil {
-		s.fw.EnableSoundTapdUpdate(u.Run, u.Base, u.Home, s.version, u.Restart)
 	}
 
 	s.fw.SetActiveFn(firmwareOpts.Active)

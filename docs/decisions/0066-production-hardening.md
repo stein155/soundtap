@@ -1,5 +1,7 @@
 # 0066. Production hardening: read-only root, inbound filter, unprivileged daemons, bounded logs
 
+The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
+
 Status: accepted — 2026-10-21, revised 2026-11-28
 
 ## Context

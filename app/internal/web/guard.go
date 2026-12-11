@@ -153,8 +153,6 @@ func bodyLimit(path string) int64 {
 	switch path {
 	case firmwareUploadPath:
 		return stu.MaxSize // a firmware package, streamed and never stored; stu.Scan caps it too
-	case soundtapdUpdatePath:
-		return soundtapdMaxSize + 1
 	case restorePath:
 		return backupMaxBytes
 	case "/api/speaker/notify":
@@ -183,7 +181,7 @@ func boundBody(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit(path))
 	deadline := time.Now().Add(bodyReadTimeout)
 
-	if path == firmwareUploadPath || path == soundtapdUpdatePath {
+	if path == firmwareUploadPath {
 		// A client that stops sending but keeps the connection (a phone tab suspended
 		// when the screen locks) must not hold the install lock for the full window.
 		rc := http.NewResponseController(w)

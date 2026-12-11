@@ -149,7 +149,7 @@ func confirmPrompt(what string) string {
 		return "Setup mode?"
 	case "POST /api/bluetooth/clear", "POST /api/bluetooth/forget":
 		return "Unpair?"
-	case "POST /api/firmware", "POST /api/core-update", "POST /api/soundtapd", "DELETE /api/soundtapd":
+	case "POST /api/firmware", "POST /api/core-update":
 		return "Install?"
 	}
 

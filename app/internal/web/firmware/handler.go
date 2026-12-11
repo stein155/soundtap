@@ -2,8 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package firmware is the install lane of the speaker's HTTP API (ADR 0091): STU
-// uploads and NAND installs (/api/firmware), soundtapd uploads (/api/soundtapd), reboot and
-// boot confirmation. internal/web owns the router and hands these routes to a Handler.
+// uploads and NAND installs (/api/firmware), reboot and boot confirmation. internal/web owns the router and hands these routes to a Handler.
 package firmware
 
 import (
@@ -26,11 +25,7 @@ import (
 )
 
 // Paths the router needs for its body limits and auth decisions.
-const (
-	UploadPath    = firmwareUploadPath
-	AppUpdatePath = soundtapdUpdatePath
-	AppMaxSize    = soundtapdMaxSize
-)
+const UploadPath = firmwareUploadPath
 
 // Handler serves the install lane. The zero value refuses every install: the
 // speaker-only hooks are wired by soundtapd through the setters.
@@ -50,8 +45,7 @@ type Handler struct {
 	// 0 otherwise (Progress).
 	installPct atomic.Int64
 
-	firmware  firmwareState    // serialises .stu uploads
-	soundtapd *soundtapdUpdate // nil: POST /api/soundtapd refuses
+	firmware firmwareState // serialises .stu uploads
 
 	// bootConfirmed is set once ConfirmBoot succeeded in this process (GET /api/version).
 	bootConfirmed atomic.Bool
@@ -118,7 +112,6 @@ func New(log *slog.Logger, homeDir string) *Handler {
 		firmwareProgressFn: nil,
 		installPct:         atomic.Int64{},
 		firmware:           firmwareState{mu: oplock.Lock{}},
-		soundtapd:          nil,
 		bootConfirmed:      atomic.Bool{},
 		flashPlan:          nil,
 		firmwareModel:      nil,
@@ -146,8 +139,6 @@ type Mux interface {
 // Register adds the install lane's routes to mux.
 func (s *Handler) Register(mux Mux) {
 	mux.HandleFunc("POST "+firmwareUploadPath, s.postFirmware)
-	mux.HandleFunc("POST "+soundtapdUpdatePath, s.postSoundTapd)
-	mux.HandleFunc("DELETE "+soundtapdUpdatePath, s.deleteSoundTapd)
 	mux.HandleFunc("POST /api/reboot", s.reboot)
 }
 

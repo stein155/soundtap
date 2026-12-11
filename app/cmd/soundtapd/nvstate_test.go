@@ -83,16 +83,16 @@ func nvFileReasons() map[string]string {
 			"read by the init script and app/internal/bco",
 		"soundtap/codec/": "the speaker's own codec script: " +
 			"stock bytes, never committed (ADR 0012, ADR 0049)",
-		"soundtap/soundtapd.override": "an uploaded executable; " +
-			"its fallbacks are tested in app/internal/web/firmware",
-		"soundtap/soundtapd.override.gz": "an uploaded executable; " +
-			"its fallbacks are tested in app/internal/web/firmware",
-		"soundtap/soundtapd.override.base": "an uploaded executable; " +
-			"its fallbacks are tested in app/internal/web/firmware",
-		"soundtap/soundtapd.override.trial": "an uploaded executable; " +
-			"its fallbacks are tested in app/internal/web/firmware",
-		"soundtap/soundtapd.override.fails": "the init script's failure count of an uploaded executable; " +
-			"tested in os/tests/boot/test_soundtapd_rollback.py",
+		"soundtap/soundtapd.override": "left by an older release's soundtapd upload; " +
+			"removed at boot by the init script",
+		"soundtap/soundtapd.override.gz": "left by an older release's soundtapd upload; " +
+			"removed at boot by the init script",
+		"soundtap/soundtapd.override.base": "left by an older release's soundtapd upload; " +
+			"removed at boot by the init script",
+		"soundtap/soundtapd.override.trial": "left by an older release's soundtapd upload; " +
+			"removed at boot by the init script",
+		"soundtap/soundtapd.override.fails": "left by an older release's soundtapd upload; " +
+			"removed at boot by the init script",
 		"soundtap-clock": "machine state the init script reads; lost, the clock waits for NTP",
 		"model": "machine state nothing of ours writes; " +
 			"os/tests/boot/test_detect_model.py reads one",

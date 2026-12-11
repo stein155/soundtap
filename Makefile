@@ -75,7 +75,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 
 .DEFAULT_GOAL := all
 
-.PHONY: all lint-license-hashes help app os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
+.PHONY: all lint-license-hashes help os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
 	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
 	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e test-shell test-python test-firewall test-bco vuln dev
 
@@ -93,7 +93,6 @@ help:
 		'  make repro-check Build twice from a clean tree and compare the images (hours)' \
 		'  make web         Build the frontend that soundtapd embeds (output/web/dist)' \
 		'  make screenshots Remake the README screenshots from that frontend (docs/assets)' \
-		'  make app         Build soundtapd for the speakers, UI embedded (output/app/soundtapd)' \
 		'  make dev         soundtapd on a simulated speaker plus the UI with hot reload, no speaker' \
 		'                   (MODEL=st10|st20|st300|wla; CONTRIBUTING.md, Develop without a speaker)' \
 		'  make source      Download every source the build needs' \
@@ -193,17 +192,6 @@ test-e2e: web
 		--env npm_config_update_notifier=false \
 		--volume "$(ROOT)/app/frontend/e2e:/e2e:ro" --volume "$(ROOT)/docs/tools:/tools:ro" \
 		--volume "$(ROOT)/output/web/dist:/dist:ro" "$(PLAYWRIGHT_IMAGE)" sh /e2e/in-container.sh
-
-# The app alone, for POST /api/soundtapd (tools/hil/install-app.sh): a minute instead of
-# a Core build when only soundtapd changed.
-app: web
-	$(DOCKER) run --rm --user "$$(id -u):$$(id -g)" --env HOME=/tmp \
-		--env GOCACHE=/work/.cache/go-build --env GOMODCACHE=/work/.cache/gomod \
-		--env CGO_ENABLED=0 --env GOOS=linux --env GOARCH=arm --env GOARM=7 \
-		--volume "$(ROOT):/work" --volume "$(ROOT)/output/web/dist:/work/app/internal/web/dist:ro" \
-		--workdir /work/app $(GO_IMAGE) \
-		go build -trimpath -ldflags "-s -w -X main.version=dev-$$(git -C "$(ROOT)" rev-parse --short=7 HEAD)" \
-		-o /work/output/app/soundtapd ./cmd/soundtapd
 
 # The developer loop (CONTRIBUTING.md): soundtapd -dev on the simulated speaker at
 # 127.0.0.1:8080, home in output/dev-home, and Vite with hot reload at localhost:5173. The

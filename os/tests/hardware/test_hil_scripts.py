@@ -169,20 +169,6 @@ class HilScriptTest(unittest.TestCase):
         self.assertIn("U-Boot SPL 2026.01", log.read_text())
         self.assertNotIn("PASS", run.stdout)
 
-    def test_install_app(self) -> None:
-        """install-app.sh installs soundtapd after one hold and leaves the volume as it was."""
-        sp, addr = self.speaker()
-        app = self.dir / "soundtapd"
-        app.write_text("0.2.1\n")
-        Path(str(app) + ".sig").write_text("c2ln\n")
-        sp.volume = 7
-        run = Run(sp, "install-app.sh", addr, str(app), env=self.env())
-        self.assertEqual(run.code, 0, run.stderr + run.stdout)
-        self.assertIn('"app": "0.2.1"', run.stdout)
-        self.assertEqual(run.prompts, 1)
-        self.assertEqual(self.gated(sp), [("/api/soundtapd", "hold")])
-        self.assertEqual(sp.volume, 7)
-
     def test_boot_soak(self) -> None:
         """boot-soak.sh reports the install, each warm reboot and the cold boot, then passes."""
         sp, addr = self.speaker()

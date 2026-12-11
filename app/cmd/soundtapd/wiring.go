@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
@@ -101,10 +100,7 @@ func wireWeb(webSrv *web.Server, sp *speakerstate.Speaker) {
 	webSrv.WatchStandby(sp)
 }
 
-// rebootSpeaker is POST /api/reboot's hook: sound off, then reboot. It leaves an uploaded
-// app's .trial alone: only init.d/soundtap confirms one, after 60 s up with its listener
-// bound. A reboot inside that minute is no proof, so the next boot drops the upload as
-// it would after a hang.
+// rebootSpeaker is POST /api/reboot's hook: sound off, then reboot.
 func rebootSpeaker(audioOff func(), reboot func() error) func() error {
 	return func() error {
 		audioOff()
@@ -113,9 +109,9 @@ func rebootSpeaker(audioOff func(), reboot func() error) func() error {
 	}
 }
 
-// firmwareLaneOptions turns on what only a flashed speaker can do: installs, reboot, app
-// updates and U-Boot's boot count.
-func firmwareLaneOptions(opts *web.FirmwareOptions, audioOff func(), home string) {
+// firmwareLaneOptions turns on what only a flashed speaker can do: installs, reboot and
+// U-Boot's boot count.
+func firmwareLaneOptions(opts *web.FirmwareOptions, audioOff func()) {
 	// /run/soundtap is tmpfs: the lock is gone after a reboot, and kept by an
 	// install's children across a soundtapd restart (ADR 0052).
 	oplock.Path = "/run/soundtap/operation.lock"
@@ -123,14 +119,6 @@ func firmwareLaneOptions(opts *web.FirmwareOptions, audioOff func(), home string
 	// install needs. init.d/soundtap is what sets this.
 	opts.Install = true
 	opts.Reboot = rebootSpeaker(audioOff, rebootSystem)
-	// Only where init.d/soundtap runs soundtapd from tmpfs: it swaps the file there and
-	// restarts this process, and owns the boot-time side of the override.
-	exe, err := os.Executable()
-	if err == nil && runsFromTmpfs(exe) {
-		opts.SoundTapd = &web.SoundTapdUpdate{Run: exe, Base: "/opt/soundtap/soundtapd", Home: home, Restart: func() {
-			_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
-		}}
-	}
 	// U-Boot's own boot count (ADR 0010). A board without one reads no magic in
 	// SCRATCH2 and nothing is written.
 	opts.BootGuard = flash.ConfirmBootCount
@@ -139,13 +127,6 @@ func firmwareLaneOptions(opts *web.FirmwareOptions, audioOff func(), home string
 		opts.BootGuard = flash.ConfirmBootCountVia(rootHelper)
 		opts.RootRun = rootHelper.Run
 	}
-}
-
-// runsFromTmpfs says whether exe is the copy init.d/soundtap runs from tmpfs and swaps for
-// an uploaded app: in /run/audio-bin/app, a directory soundtapd's user owns and no PATH
-// names, when soundtap-root starts it; in /run/audio-bin under an OS that runs it as root.
-func runsFromTmpfs(exe string) bool {
-	return exe == "/run/audio-bin/app/soundtapd" || exe == "/run/audio-bin/soundtapd"
 }
 
 // wireFirmwareLane starts Core updates and the BCO's LAN watch.

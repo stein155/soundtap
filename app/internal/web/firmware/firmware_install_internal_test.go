@@ -974,56 +974,6 @@ func TestRebootNeedsConfirmationAndAHook(t *testing.T) {
 	}
 }
 
-// Only init.d/soundtap confirms an uploaded app, after 60 s up with its listener bound;
-// a reboot inside that minute proves nothing about a hang that comes later, so the
-// route leaves the upload on trial and the next boot drops it.
-func TestRebootLeavesAnUploadOnTrial(t *testing.T) {
-	t.Parallel()
-
-	home := t.TempDir()
-	handler := New(nil, home)
-	handler.EnableSoundTapdUpdate(filepath.Join(home, "run"), filepath.Join(home, "base"), home, "app-v1.0.0",
-		func() {})
-
-	override := filepath.Join(home, "soundtapd.override")
-	for _, suffix := range []string{".gz", ".base", ".trial"} {
-		err := os.WriteFile(override+suffix, []byte("x"), 0o644)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	called := make(chan struct{}, 1)
-
-	handler.SetReboot(func() error {
-		called <- struct{}{}
-
-		return nil
-	})
-	handler.SetBootGuard(func(uint32, func(bool) error) error { return nil })
-
-	rec := httptest.NewRecorder()
-	handler.reboot(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/reboot",
-		strings.NewReader(`{"confirm":true}`)))
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("reboot = %d %s", rec.Code, rec.Body)
-	}
-
-	select {
-	case <-called:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the reboot hook never ran")
-	}
-
-	for _, suffix := range []string{".gz", ".base", ".trial"} {
-		_, err := os.Stat(override + suffix)
-		if err != nil {
-			t.Errorf("reboot changed the upload's %s: %v", suffix, err)
-		}
-	}
-}
-
 func TestFirmwareInstallNeedsExplicitConfirmation(t *testing.T) {
 	t.Parallel()
 

@@ -21,7 +21,7 @@ INIT_SCRIPT=/etc/init.d/soundtap
 DEV_DIR=/dev
 TMP_DIR=/tmp
 # soundtap-root, the root helper soundtapd asks (ADR 0066): its directory and socket, and
-# where soundtapd runs from tmpfs, a directory its own user owns and no PATH names.
+# where soundtapd runs from tmpfs, a directory no PATH names.
 ROOT_HELPER=/usr/bin/soundtap-root
 ROOT_RUN_DIR=/run/soundtap-root
 VAR_RUN=/run
@@ -196,10 +196,7 @@ grep -qw 'soundtap\.nandroot=1' "${PROC_DIR}/cmdline" 2>/dev/null && NANDROOT=1 
 # Keep the realtime path off xz-compressed USB: cold page faults there underrun the DAC
 # whenever a receiver or decoder starts. From NAND they do not, and RAM copies would pin
 # 20 MB more and push the kernel into direct reclaim, so on NAND only soundtapd is
-# copied, which /api/soundtapd swaps in place.
-# 48m, not the 27 MB these fill: swapping soundtapd through /api/soundtapd holds a
-# second copy of it (about 9 MB) until the old process has gone. tmpfs only takes
-# what is used, so the headroom costs no RAM.
+# copied. tmpfs only takes what is used, so the 48m limit costs no RAM.
 audio_bins="/usr/bin/librespot /usr/bin/ffmpeg /usr/bin/mpg123 /usr/bin/aplay /usr/bin/shairport-sync /usr/bin/snapserver /usr/bin/snapclient"
 [ "${NANDROOT}" = 0 ] || audio_bins=
 mkdir -p /run/audio-bin
@@ -209,9 +206,7 @@ if mount -t tmpfs -o mode=0755,size=48m tmpfs /run/audio-bin 2>/dev/null; then  
 	done
 	PATH=/run/audio-bin:${PATH}
 	export PATH
-	# soundtapd's own copy sits apart, in a directory grant_soundtapd hands to its user:
-	# /api/soundtapd swaps it there, and a file soundtapd could write must not be on
-	# root's PATH.
+	# soundtapd's own copy sits apart, off root's PATH.
 	mkdir -p "${APP_DIR}" && cp /opt/soundtap/soundtapd "${APP_DIR}/" && SOUNDTAPD_BIN=${APP_DIR}/soundtapd
 fi
 }
@@ -509,97 +504,10 @@ netwatch() {
 	) &
 }
 
-# A soundtapd uploaded through POST /api/soundtapd replaces the firmware's own copy in
-# $APP_DIR (/run/audio-bin/app). It is only valid on top of the firmware it was uploaded
-# to: .base holds that firmware's soundtapd sha256, so installing another STU retires it.
-# .trial is there until an override has run 60 s with its listener up; still there at boot
-# means the last one never did (a hang, or a crash loop cut short by a reboot), and it goes.
-soundtapd_base() {
-	# rm first: the directory is soundtapd's, and root writes no file through a link in it.
-	rm -f "${APP_DIR}/soundtapd.new"
-	cp /opt/soundtap/soundtapd "${APP_DIR}/soundtapd.new" \
-		&& chmod 755 "${APP_DIR}/soundtapd.new" \
-		&& mv "${APP_DIR}/soundtapd.new" "${APP_DIR}/soundtapd"
-}
-drop_soundtapd_override() {
-	log "soundtapd override dropped: $*"
-	bootmark "soundtapd override dropped: $*"
-	rm -f "${SOUNDTAPD_OVERRIDE}.gz" "${SOUNDTAPD_OVERRIDE}.base" "${SOUNDTAPD_OVERRIDE}.trial" \
-		"${SOUNDTAPD_OVERRIDE}.fails"
-}
-# .fails counts an override's failures since it last ran 10 minutes in a row: liveness
-# kills, quick exits and the watchdog resets of boots that ran it. It lives on /mnt/nv
-# because a hung soundtapd stops feeding the hardware watchdog (ADR 0052), whose reset
-# comes before the third liveness kill and would lose a count kept in memory; the boot
-# after a reset would run the same override again, for ever. The count goes up by a
-# synced write to a new name and a rename, so a reset leaves the old count or the new
-# one. An upload removes it (a new override starts at 0), as does a drop.
-override_fails() {
-	n=$(cat "${SOUNDTAPD_OVERRIDE}.fails" 2>/dev/null) || n=0  # none yet: 0
-	case "${n}" in '' | *[!0-9]* | 0?* | ?????????*) n=0 ;; *) ;; esac  # junk, octal or too long for sh: 0
-	echo $((n + 0))
-}
-# count_override_failure: add one to .fails; prints the new count.
-count_override_failure() {
-	n=$(($(override_fails) + 1))
-	# rm first: the directory is soundtapd's, and root writes no file through a link in it.
-	rm -f "${SOUNDTAPD_OVERRIDE}.fails.tmp"
-	{ printf '%s\n' "${n}" >"${SOUNDTAPD_OVERRIDE}.fails.tmp" && sync \
-		&& mv "${SOUNDTAPD_OVERRIDE}.fails.tmp" "${SOUNDTAPD_OVERRIDE}.fails" && sync; } \
-		|| log "WARNING: soundtapd override failure ${n} not kept on /mnt/nv" >&2  # stdout is the count
-	echo "${n}"
-}
-# WDT1 (PRM_RSTST bit 4, record_reset_cause) reset the board before this boot.
-watchdog_reset() {
-	rstst=$(cat "${RUN_DIR}/reset-status" 2>/dev/null) || return 1  # not read: no reset known
-	case "${rstst}" in 0x*) ;; *) return 1 ;; esac
-	[ $((rstst & 0x10)) -ne 0 ]
-}
-# app_usable says whether the owner can still get out of a running app: its web page loads,
-# and an empty POST to the app and firmware update routes gets a 4xx refusal (not 404,
-# not a 5xx or a dropped connection). An uploaded app is kept only once this holds, so an
-# upload that breaks those routes cannot leave the owner without a way to replace it.
-app_usable() {
-	wget -q -T 10 -O- http://127.0.0.1/ 2>/dev/null | grep -qi '<html' || return 1  # a refusal fails the grep
-	for route in update firmware; do
-		wget -T 10 -O /dev/null --header 'Content-Type: application/json' --post-data '{}' \
-			"http://127.0.0.1/api/${route}" 2>&1 | grep 'HTTP/1.1 4[0-9][0-9]' | grep -qv ' 404 ' || return 1
-	done
-}
-check_soundtapd_override() {
-SOUNDTAPD_OVERRIDE=${NV_DIR}/soundtap/soundtapd.override
-if [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
-	if [ "${SOUNDTAPD_BIN}" != "${APP_DIR}/soundtapd" ]; then
-		drop_soundtapd_override "no /run/audio-bin"
-	elif [ -f "${SOUNDTAPD_OVERRIDE}.trial" ]; then
-		drop_soundtapd_override "it never ran 60 s"
-	elif [ "$(sha256sum /opt/soundtap/soundtapd | cut -d' ' -f1 || true)" != "$(cat "${SOUNDTAPD_OVERRIDE}.base" || true)" ]; then
-		drop_soundtapd_override "made for other firmware"
-	elif watchdog_reset && override_failed=$(count_override_failure) && [ "${override_failed}" -ge 3 ]; then
-		drop_soundtapd_override "it failed 3 times in a row (the last a watchdog reset)"
-	elif : >"${SOUNDTAPD_OVERRIDE}.trial" \
-		&& rm -f "${APP_DIR}/soundtapd.new" \
-		&& gunzip -c "${SOUNDTAPD_OVERRIDE}.gz" >"${APP_DIR}/soundtapd.new" \
-		&& chmod 755 "${APP_DIR}/soundtapd.new" \
-		&& mv "${APP_DIR}/soundtapd.new" "${APP_DIR}/soundtapd"; then
-		log "soundtapd: running the uploaded override"
-	else
-		rm -f "${APP_DIR}/soundtapd.new"
-		drop_soundtapd_override "unreadable"
-	fi
-fi
-}
-# Keeps soundtapd running. An override that fails three times in a row is replaced by
-# the firmware's own copy, even after it was confirmed, so one that crashes every minute
-# or so cannot live forever. A failure is an exit within 120 s of starting, a
-# liveness kill however long the process lived (a kill comes 210 s after the start at
-# the earliest, past that window), or a watchdog reset of a boot that ran it (counted by
-# check_soundtapd_override). Only 10 minutes of answers in a row clear the count, which
-# .fails keeps across resets.
-# An override is confirmed once it answers GET /api/info after 60 s and app_usable
-# holds; a bound listener alone would confirm one that hangs. One that answers /api/info for five
-# minutes but never passes app_usable is replaced by the built-in copy. From then on the same request every 30 s is the liveness
-# check: five misses in a row (10 s timeout each, so minutes, not one slow NAND write)
+# Keeps soundtapd running. A failure is an exit within 120 s of starting or a liveness
+# kill however long the process lived (a kill comes 210 s after the start at the earliest,
+# past that window); 10 minutes of answers in a row clear the count. From 60 s after the
+# start GET /api/info every 30 s is the liveness check: five misses in a row (10 s timeout each, so minutes, not one slow NAND write)
 # and the process is killed. It never gives up, but a restart waits 2 s, doubling to
 # 30 s while runs stay short, so a crash loop does not burn the CPU; a run over 60 s starts
 # again at 2 s.
@@ -635,9 +543,6 @@ soundtapd_loop() {
 	delay=2
 	while true; do
 		t0=$(cut -d. -f1 /proc/uptime)
-		# An upload or DELETE /api/soundtapd renames a new file over this one and restarts
-		# soundtapd: a new inode at the exit is that restart, not a quick exit.
-		bin_id=$(ls -i "${SOUNDTAPD_BIN}") || bin_id=""
 		rm -f "${WATCHDOG_DISARM}" "${LPM_ALIVE}"
 		# shellcheck disable=SC2086 # SOUNDTAPD_EXEC is a command and its word, or nothing
 		# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
@@ -652,20 +557,7 @@ soundtapd_loop() {
 				if wget -q -T 10 -O /dev/null http://127.0.0.1/api/info 2>/dev/null; then  # refused or no answer counts as a miss
 					miss=0
 					ok=$((ok + 1))
-					if [ -f "${SOUNDTAPD_OVERRIDE}.trial" ]; then
-						if app_usable; then
-							rm -f "${SOUNDTAPD_OVERRIDE}.trial"
-						elif [ "${ok}" -ge 10 ] && soundtapd_base; then
-							# Five minutes of answers on /api/info, but no way out of it from the UI.
-							drop_soundtapd_override "its web page or update routes do not answer"
-							kill "${pid}" 2>/dev/null  # may already have exited
-							exit 0
-						fi
-					fi
-					if [ "${ok}" -eq 20 ]; then
-						: >"${ROOT_RUN_DIR}/soundtapd.healthy"
-						rm -f "${SOUNDTAPD_OVERRIDE}.fails" && sync
-					fi
+					[ "${ok}" -ne 20 ] || : >"${ROOT_RUN_DIR}/soundtapd.healthy"
 				else
 					ok=0
 					miss=$((miss + 1))
@@ -687,27 +579,10 @@ soundtapd_loop() {
 		[ "${ran}" -le 60 ] || delay=2
 		log "soundtapd exited (${rc}), restarting in ${delay}s"
 		[ ! -e "${ROOT_RUN_DIR}/soundtapd.healthy" ] || fails=0
-		override_failed=0
-		if [ ! -e "${ROOT_RUN_DIR}/soundtapd.hung" ] && [ -n "${bin_id}" ] \
-			&& [ "$(ls -i "${SOUNDTAPD_BIN}" || true)" != "${bin_id}" ]; then
-			log "soundtapd: restarted into a new app, not counted as a failure"
-		elif [ -e "${ROOT_RUN_DIR}/soundtapd.hung" ] || [ "${ran}" -lt 120 ]; then
+		if [ -e "${ROOT_RUN_DIR}/soundtapd.hung" ] || [ "${ran}" -lt 120 ]; then
 			fails=$((fails + 1))
-			[ ! -f "${SOUNDTAPD_OVERRIDE}.base" ] || override_failed=$(count_override_failure)
 		fi
 		rm -f "${ROOT_RUN_DIR}/soundtapd.healthy" "${ROOT_RUN_DIR}/soundtapd.hung"
-		# The built-in copy goes in first: dropping the override first would take .base, and
-		# with it every retry, should this copy fail. The count in memory drops it too: on a
-		# full or read-only /mnt/nv .fails never grows.
-		if { [ "${fails}" -ge 3 ] || [ "${override_failed}" -ge 3 ]; } && [ -f "${SOUNDTAPD_OVERRIDE}.base" ]; then
-			if soundtapd_base; then
-				drop_soundtapd_override "it failed 3 times in a row"
-				fails=0
-			else
-				rm -f "${APP_DIR}/soundtapd.new"
-				log "ERROR: restoring the firmware's soundtapd failed, retrying after the next failure"
-			fi
-		fi
 		# A soundtapd that keeps dying never reaches its boot confirm, but as long as it binds
 		# its listener first the boot watchdog is disarmed and no reboot comes, so U-Boot
 		# never counts this slot out. Stock reboots when its main applications die too.
@@ -1345,7 +1220,6 @@ mkdir -p "${VAR_RUN}/lock" && shared_file "${VAR_RUN}/lock/fw_printenv.lock" && 
 { mkdir -p "$ROOT_RUN_DIR" && chgrp "$SOUNDTAPD_USER" "$ROOT_RUN_DIR" && chmod 0750 "$ROOT_RUN_DIR"; } || log "ERROR: $ROOT_RUN_DIR not reachable for soundtapd"
 for f in ntp-servers lan-net.eth0 lan-net.wlan0 lan-net.wlan1; do shared_file "${RUN_DIR}/${f}"; done
 shared_file "${TMP_DIR}/resolv.conf"
-[ ! -d "${APP_DIR}" ] || chown -R "${SOUNDTAPD_USER}:${SOUNDTAPD_USER}" "${APP_DIR}" || log "ERROR: ${APP_DIR} not soundtapd's; /api/soundtapd cannot swap it"
 # The tap stays root's and soundtapd writes it as its group. Owned by soundtapd, it would be
 # a FIFO root does not own in a group-writable sticky directory: protected_fifos=2 then
 # refuses root the O_CREAT open of start_snapserver's exec 6<>, and a failed redirection
@@ -1663,7 +1537,8 @@ main() {
 	start_clock_saver
 	rotate_boot_logs
 	mark_storage_ready
-	check_soundtapd_override
+	# The soundtapd upload is gone; a speaker that had one still has its files.
+	rm -f "${NV_DIR}/soundtap/soundtapd.override".* 2>/dev/null || true  # read-only flash: nothing to clean
 	set_audio_defaults
 	detect_model
 	copy_codec_script

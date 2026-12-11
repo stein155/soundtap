@@ -38,9 +38,8 @@ func (s *Handler) verifyStatement(r *http.Request, kind string) (release.Stateme
 // unless its statement verifies. The rootfs streams into the slot the speaker would fall
 // back to, so a signature checked only at the end of the stream came too late to keep
 // that slot. checkSignature then holds the real digest to the signed one. An upload
-// without a signature passes: the upload routes that reach here, POST /api/firmware?install=1
-// and POST /api/soundtapd, waited for the press on the speaker (needsPress in internal/web),
-// signed or not, and that press is what an unsigned package installs on (ADR 0048). The
+// without a signature passes: the upload route that reaches here, POST /api/firmware?install=1,
+// waited for the press on the speaker (needsPress in internal/web), signed or not, and that press is what an unsigned package installs on (ADR 0048). The
 // press also keeps a replayed .sig with another body from wiping the fallback slot.
 func (s *Handler) signatureBeforeWrite(r *http.Request) error {
 	if r.Header.Get(signatureHeader) == "" {
@@ -68,8 +67,8 @@ func (s *Handler) checkSignature(r *http.Request, kind string, digest []byte) er
 		return err
 	}
 
-	// As in verifyStatement: the refusal is the answer to POST /api/soundtapd as worded.
-	return statement.Matches(digest) //nolint:wrapcheck // the text is the API's 403 for an app upload
+	// As in verifyStatement: the refusal is the API's answer as worded.
+	return statement.Matches(digest) //nolint:wrapcheck // the text is the API's 403
 }
 
 // errNeedsStock refuses Bose's firmware sent without a signature under the plain

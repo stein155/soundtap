@@ -76,7 +76,7 @@ describe('needsPress', () => {
     expect(needsPress('POST', '/api/core-update')).toBe(false);
     expect(needsPress('POST', '/api/firmware?install=1')).toBe(true);
     expect(needsPress('POST', '/api/firmware')).toBe(false);
-    expect(needsPress('POST', '/api/soundtapd')).toBe(true);
+    expect(needsPress('POST', '/api/soundtapd')).toBe(false);
     expect(needsPress('POST', '/api/pair')).toBe(true);
     expect(needsPress('DELETE', '/api/pair/0a1b2c3d')).toBe(true);
     expect(needsPress('GET', '/api/pair')).toBe(false);

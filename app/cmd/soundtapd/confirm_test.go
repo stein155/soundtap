@@ -748,8 +748,6 @@ func TestConfirmPrompt(t *testing.T) {
 		"POST /api/bluetooth/clear":     "Unpair?",
 		"POST /api/firmware":            "Install?",
 		"POST /api/core-update":         "Install?",
-		"POST /api/soundtapd":           "Install?",
-		"DELETE /api/soundtapd":         "Install?",
 		"GET /api/debug":                "Share logs?",
 		"GET /api/debug/pprof/heap":     "Share logs?",
 		"POST /api/crash-report/enable": "Share logs?",

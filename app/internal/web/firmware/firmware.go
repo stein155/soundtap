@@ -60,8 +60,8 @@ var errNoHome = errors.New("firmware recovery state has no home")
 // firmwareState serialises uploads. Two 96 MB streams at once on this box is not
 // a race to reason about, it is an out-of-memory — and two installs at once is
 // two writers on one flash partition.
-// mu is the speaker-wide operations lock (ADR 0052), shared with the soundtapd upload,
-// restore and factory reset through its lock file. Uploads that only ask what a package is
+// mu is the speaker-wide operations lock (ADR 0052), shared with restore and
+// factory reset through its lock file. Uploads that only ask what a package is
 // take no lock: a probe is open to the LAN and may trickle in for its whole read deadline,
 // so a lock would let one stranger hold off the install and the UI's check.
 // A probe is scanned as it streams and never stored, so any number stay small.

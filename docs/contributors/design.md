@@ -330,13 +330,9 @@ flowchart LR
   UI --> API["POST /api/core-update"] --> SLOT[Verified stream into the spare slot] --> REBOOT[Restart]
 ```
 
-A developer can upload a soundtapd build separately with a press on the speaker. That upload
-stages the app in RAM, so it checks available memory and tmpfs space first; a Core release
-streams into the spare slot and does not stage an app in RAM.
-
-The override survives restarts and reboots while its recorded Core base still matches.
-A failed trial, repeated failures, a changed base or `DELETE /api/soundtapd` returns to the
-bundled app ([ADR 0052](../decisions/0052-soundtapd-lifecycle.md)). `internal/osapi/level` is the
+soundtapd ships only inside a Core release: there is no separate app upload, and the init
+script removes override files an older release left in `/mnt/nv/soundtap`
+([ADR 0052](../decisions/0052-soundtapd-lifecycle.md)). `internal/osapi/level` is the
 contract: the OS installs it as `/etc/soundtap/os-api`, the app embeds it. Raise it in any commit that
 changes something the app relies on in the OS.
 

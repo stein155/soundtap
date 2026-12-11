@@ -2,6 +2,8 @@
 
 The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
 
+The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
+
 Status: accepted — 2026-11-20
 
 ## Context

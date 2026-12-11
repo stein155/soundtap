@@ -321,8 +321,7 @@ and installing SoundTap needs no original Bose STU.
   itself installs **without a press**, only when its `.sig` verifies against a release key
   (`POST /api/core-update`, Home Assistant, MQTT), so updating is one tap on the Updates page; after a successful
   `POST /api/core-update` the speaker restarts into the new slot on its own, never after a
-  failure. **Every upload** (`POST /api/firmware?install=1`, `POST /api/soundtapd`,
-  `DELETE /api/soundtapd`) waits for one press on the speaker, signed or not: a release's `.sig`
+  failure. **Every upload** (`POST /api/firmware?install=1`) waits for one press on the speaker, signed or not: a release's `.sig`
   can be replayed with another body, which would wipe the fallback slot. An unsigned package
   (an own build, Bose's file through the `stock` route) installs only by such an upload or by
   the USB stick ([installing your own builds](RELEASING.md#installing-your-own-builds)). A

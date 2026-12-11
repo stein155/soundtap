@@ -52,14 +52,14 @@ func needsPress(r *http.Request) bool {
 		// the speaker. Turning crash reports on opens a view of the logs and traces to the
 		// home network, which the support bundle keeps behind the press.
 		case "/api/factory-reset", "/api/restore", "/api/reboot", "/api/wifi", "/api/setup",
-			"/api/bluetooth/clear", bluetoothForgetPath, soundtapdUpdatePath, crashReportsOnPath, pairPath:
+			"/api/bluetooth/clear", bluetoothForgetPath, crashReportsOnPath, pairPath:
 			return true
 		case firmwareUploadPath:
 			// Without ?install=1 it only says what a package is.
 			return r.URL.Query().Get("install") == "1"
 		}
 	case http.MethodDelete:
-		return path == soundtapdUpdatePath || strings.HasPrefix(path, pairPath+"/")
+		return strings.HasPrefix(path, pairPath+"/")
 	default:
 		// Anything else needs nothing here.
 	}

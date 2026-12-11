@@ -11,7 +11,7 @@ It answers what a production image answers to the scripts, and nothing else:
 - GET /api/health with the running boot (id, slot, confirmed, previous) and GET
   /api/version with the running slot's build;
 - GET/POST /api/volume;
-- POST /api/firmware?install=1, /api/soundtapd and /api/reboot, which wait for a key held
+- POST /api/firmware?install=1 and /api/reboot, which wait for a key held
   on the speaker (press()) or carry the one-time token (token_file), as ADR 0055 says.
 
 The boot follows our U-Boot and soundtapd (ADR 0010): a reboot takes the speaker off the
@@ -74,7 +74,6 @@ class FakeSpeaker:
         self.running, self.boot_id = slot, str(uuid.uuid4())
         self.booted_at = time.monotonic() - self.confirm_after
         self.confirmed, self.previous = True, "reboot"
-        self.app = None
         self.volume = 12
         # A reset in progress: off the network from down_from to up_at, then booting.
         self.down_from = self.up_at = None
@@ -182,7 +181,7 @@ class FakeSpeaker:
 
     def version(self) -> dict[str, object]:
         """Return the /api/version body with the running slot's build."""
-        app = self.app or self.builds[self.running]
+        app = self.builds[self.running]
         return {"version": "app-v" + app, "os": self.builds[self.running], "app": app,
                 "commit": "0123abcd", "updatable": True, "updateMode": "firmware", "api": 1}
 
@@ -197,7 +196,7 @@ class FakeSpeaker:
 
     def post(self, path: str, query: str, headers: Headers, body: bytes) -> Answer:
         """Answer POST path: (status, JSON body). A dangerous one waits for the hold first."""
-        gated = path in ("/api/reboot", "/api/soundtapd") or (
+        gated = path == "/api/reboot" or (
             path == "/api/firmware" and parse_qs(query).get("install") == ["1"])
         how = self.gate(headers.get("X-SoundTap-Device-Token")) if gated else "open"
         self.tick()  # the boot went on while the request waited for the hold
@@ -206,7 +205,7 @@ class FakeSpeaker:
             return 403, {"error": "hold a button on the speaker to confirm", "code": "not_confirmed"}
         answers: dict[str, Callable[[Headers, bytes], Answer]] = {
             "/api/volume": self._post_volume, "/api/reboot": self._post_reboot,
-            "/api/firmware": self._post_firmware, "/api/soundtapd": self._post_soundtapd}
+            "/api/firmware": self._post_firmware}
         if path not in answers:
             return 404, {"error": "not found"}
         return answers[path](headers, body)
@@ -231,11 +230,6 @@ class FakeSpeaker:
         self.unconfirmed, self.count = True, 0
         return 200, {"slot": target, "runningSlot": self.running}
 
-    def _post_soundtapd(self, headers: Headers, body: bytes) -> Answer:
-        if not headers.get("X-SoundTap-Signature"):
-            return 400, {"error": "unsigned"}
-        self.app = body.decode().strip()
-        return 200, {"status": "restarting"}
 
 
 def make_handler(sp: FakeSpeaker) -> type[BaseHTTPRequestHandler]:

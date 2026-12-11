@@ -70,10 +70,9 @@ func proxyTimeout(route string) time.Duration {
 	case route == restorePath, route == "/api/factory-reset":
 		return ConfirmWindow + restoreDeadline + pressSlack
 	case needsPress(&http.Request{Method: http.MethodPost, URL: &url.URL{Path: route}}) &&
-		route != firmwareUploadPath && route != soundtapdUpdatePath && route != coreUpdatePath:
+		route != firmwareUploadPath && route != coreUpdatePath:
 		return ConfirmWindow + pressSlack
-	case route == firmwareUploadPath, route == soundtapdUpdatePath,
-		route == "/api/speaker/notify":
+	case route == firmwareUploadPath, route == "/api/speaker/notify":
 		return uploadReadTimeout
 	case route == coreUpdatePath:
 		// The speaker downloads and writes the package before it answers.

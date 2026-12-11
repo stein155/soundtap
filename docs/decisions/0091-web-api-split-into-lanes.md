@@ -1,5 +1,7 @@
 # 0091. The install lane is its own package; the API has one error shape and a level
 
+The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
+
 Status: accepted — 2026-10-23
 
 ## Context

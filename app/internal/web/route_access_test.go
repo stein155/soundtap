@@ -95,8 +95,7 @@ func routeAccess() map[string]string {
 		// The Update button installs the latest signed release.
 		// A fetched release is signed: no press (ADR 0048). Every upload waits for one, signed
 		// or not.
-		"POST /api/core-update": open, "POST /api/firmware": press, "POST /api/soundtapd": press,
-		"DELETE /api/soundtapd": press, "GET /api/debug": press,
+		"POST /api/core-update": open, "POST /api/firmware": press, "GET /api/debug": press,
 		// Crash reports, once on, quote traces and log lines to the home network.
 		"POST /api/crash-report/enable": press,
 		// Pairing an API client grants it the press for good; a client may unpair itself.

@@ -141,7 +141,7 @@ type Server struct {
 	// selfAddress is this speaker's own address on the network, for the one case it has to
 	// tell another speaker where to find it. nil off-device.
 	selfAddress func(context.Context) string
-	// fw is the install lane: /api/firmware, /api/soundtapd, /api/reboot.
+	// fw is the install lane: /api/firmware, /api/reboot.
 	fw *firmware.Handler
 	// Spotify browsing and playback through the receiver's own session. nil off-device.
 	spotify        *spotify.Client
@@ -476,11 +476,7 @@ func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
 }
 
 // The install lane's paths, for the body limits and the proxy rules.
-const (
-	firmwareUploadPath  = firmware.UploadPath
-	soundtapdUpdatePath = firmware.AppUpdatePath
-	soundtapdMaxSize    = firmware.AppMaxSize
-)
+const firmwareUploadPath = firmware.UploadPath
 
 // The install lane's exported calls, kept on Server for soundtapd.
 

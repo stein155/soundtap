@@ -68,9 +68,6 @@ const bcoImage = "/usr/share/soundtap/bco-app.bcd"
 var errOSAPITooOld = errors.New("SoundTap is too old for this app")
 
 // checkOSAPI refuses an app built for a newer SoundTap than the one at path (ADR 0035).
-// The upload is checked too, but only init's .base match keeps an override on the OS it
-// was checked against; this does not depend on that. The exit is what init.d/soundtap
-// acts on: three quick exits put the firmware's own soundtapd back, which always matches.
 func checkOSAPI(path string) error {
 	if need, have := osapi.Need(), osapi.Have(path); need > have {
 		return fmt.Errorf("%w: this app needs SoundTap level %d, this one has level %d", errOSAPITooOld, need, have)
@@ -262,7 +259,7 @@ func runDaemon(opt options, serial string, log *slog.Logger) {
 			Firewall: firewall,
 		},
 		Multiroom: multiroomOptions(),
-		Firmware:  firmwareOptions(life, disp, opt.home, func() { quietForInstall(speakerState) }),
+		Firmware:  firmwareOptions(life, disp, func() { quietForInstall(speakerState) }),
 		Setup:     setupOptions(life, opt.home, wifiConf, log, stockLookups, set, presets),
 		Bluetooth: bluetoothOptions(ctx, log),
 		Panel:     panelOptions(disp, log),
@@ -441,13 +438,12 @@ func quietForInstall(playing interface {
 	time.Sleep(installQuiet)
 }
 
-// firmwareOptions is the install lane: only a flashed speaker installs, reboots and
-// updates its app; every speaker shows an install on its lamps and panel. quiet runs as an
+// firmwareOptions is the install lane: only a flashed speaker installs and reboots; every speaker shows an install on its lamps and panel. quiet runs as an
 // install starts, before its work.
-func firmwareOptions(life *lifecycle, disp *display.Manager, home string, quiet func()) web.FirmwareOptions {
+func firmwareOptions(life *lifecycle, disp *display.Manager, quiet func()) web.FirmwareOptions {
 	opts := web.FirmwareOptions{
 		// firmwareLaneOptions fills these in on a flashed speaker.
-		Install: false, Reboot: nil, BootGuard: nil, RootRun: nil, SoundTapd: nil,
+		Install: false, Reboot: nil, BootGuard: nil, RootRun: nil,
 		Active: func(active bool) {
 			if active && !firmwareActive.Load() {
 				quiet()
@@ -462,7 +458,7 @@ func firmwareOptions(life *lifecycle, disp *display.Manager, home string, quiet 
 		},
 	}
 	if onFirmware() {
-		firmwareLaneOptions(&opts, life.audioOff, home)
+		firmwareLaneOptions(&opts, life.audioOff)
 	}
 
 	return opts

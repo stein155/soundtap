@@ -1,5 +1,7 @@
 # 0113. What a stranger can do to a production speaker, and what SoundTap accepts
 
+The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
+
 Status: accepted — 2026-11-21, revised 2026-11-28
 
 ## Context

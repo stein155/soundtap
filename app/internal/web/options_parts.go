@@ -9,12 +9,6 @@ import (
 	"github.com/stein155/soundtap/app/internal/btctl"
 )
 
-// SoundTapdUpdate is where an uploaded app binary goes; see firmware.Handler.
-type SoundTapdUpdate struct {
-	Run, Base, Home string
-	Restart         func()
-}
-
 // SetupOptions are the network setup and reset hooks.
 type SetupOptions struct {
 	SetupMode    func() error                  // drop into provisioning / setup AP

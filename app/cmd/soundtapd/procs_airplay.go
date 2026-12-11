@@ -91,16 +91,15 @@ func waitUntil(ctx context.Context, limit time.Duration, ready func() bool) bool
 }
 
 // shairportVerbosity is extra shairport-sync flags for a bench build only, such as -vv,
-// set with -ldflags "-X main.shairportVerbosity=-vv" (tools/dev/swap-soundtapd.sh's
-// SHAIRPORT_VERBOSITY). Release and Core builds leave it empty.
+// set with -ldflags "-X main.shairportVerbosity=-vv". Release and Core builds leave it empty.
 var shairportVerbosity = "" //nolint:gochecknoglobals // set only by -ldflags -X, as version
 
 // shairportHomeState, for a bench build only, moves shairport-sync's Apple Home state to
 // home_state_file plus this suffix, so the speaker starts as never added to a home. That
 // unblocks a speaker the Home app removed while it was unreachable: it still advertises
 // "set up for HomeKit" (status bit 10) with the old controllers, and iOS then refuses to
-// add it again. Set with -ldflags "-X main.shairportHomeState=-2" (swap-soundtapd.sh's
-// SHAIRPORT_HOME_STATE). Release and Core builds leave it empty.
+// add it again. Set with -ldflags "-X main.shairportHomeState=-2". Release and Core builds
+// leave it empty.
 var shairportHomeState = "" //nolint:gochecknoglobals // set only by -ldflags -X, as version
 
 func shairportArgs(conf, name string) []string {
