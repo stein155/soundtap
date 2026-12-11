@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.26] - 2026-12-11
+
 ### Added
 
 - On a SoundTouch 10 or 20, holding Volume − and Preset 4 for ten seconds while the speaker runs checks for a newer SoundTap release and installs it, as the Updates page does, like Bose's software did. Held at power-on, the same keys are still the USB stick recovery.
