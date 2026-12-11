@@ -2,14 +2,22 @@ From: SoundTap contributors <soundtap@localhost>
 Subject: [PATCH] Catch up a late pipe read instead of resyncing
 
 When a read finishes after its scheduled tick, AsioStream resyncs: it
-restarts the schedule from now. The time it was late is never caught up,
-so on a busy speaker (an ST10 leading a group runs at ~85 % CPU) the
-reader runs about 1 % slower than the writer. The pipe backlog grows to
-the pipe size, and the writer, which must not block the DAC, drops
-audio that every follower then hears as a click.
+restarts the schedule from now. Chunks are stamped by the schedule, not
+by when they are read, so the time it was late is never caught up and
+the stream runs that much later against its writer from then on. On a
+busy speaker (an ST10 leading a group runs at ~85 % CPU) the reader ran
+about 1 % slower than the writer. On an ST20 leading an ST300 with
+Spotify, one stall of a little over a second left a second of backlog in
+the 1.4 s pipe for good (2026-12-11): every later stall of 0.4 s filled
+the pipe, and the writer, which must not block the DAC, dropped audio
+that the followers heard as holes and that moved the stream against the
+leader's own output each time.
 
-Read the backlog right away when the read is late by less than a second
-and keep the schedule. Longer gaps still resync, as before.
+Read the backlog right away, keeping the schedule, whenever the pipe
+still holds the audio the read was late for: a stall of this reader. A
+late read with an empty pipe is a pause of the writer, and still
+resyncs, as before. An earlier version of this patch caught up only
+reads late by less than a second.
 
 Upstream: Not yet submitted
 Signed-off-by: Stein Milder <info@steinmilder.nl>
@@ -17,15 +25,58 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 ---
 --- a/server/streamreader/asio_stream.hpp
 +++ b/server/streamreader/asio_stream.hpp
-@@ -269,6 +269,14 @@
+@@ -30,6 +30,7 @@
+ #include <boost/asio/steady_timer.hpp>
+ 
+ // standard headers
++#include <sys/ioctl.h>
+ 
+ 
+ namespace streamreader
+@@ -84,6 +85,10 @@
+     /// the stream
+     std::unique_ptr<ReadStream> stream_;
+ 
++    /// The pipe holds the audio of a read that is late by late, give or take the writer's
++    /// bursts: a stall of this reader rather than a pause of the writer.
++    bool late_audio_queued(std::chrono::nanoseconds late) const;
++
+     /// duration of the current silence period
+     std::chrono::microseconds silence_{0ms};
+     /// silence duration before switching the stream to idle
+@@ -184,6 +189,21 @@
+ 
+ 
+ template <typename ReadStream>
++bool AsioStream<ReadStream>::late_audio_queued(std::chrono::nanoseconds late) const
++{
++    // The writer hands over up to 80 ms at once (one DAC period), so allow for that much
++    // less than the lateness, plus a chunk.
++    static constexpr auto writer_burst = 100ms;
++    int queued = 0;
++    if (::ioctl(stream_->native_handle(), FIONREAD, &queued) != 0 || queued < 0)
++        return false;
++    const auto frames = static_cast<int64_t>(queued) / sampleFormat_.frameSize();
++    const auto queued_ns = std::chrono::nanoseconds(frames * 1000000000LL / sampleFormat_.rate());
++    return queued_ns + writer_burst >= late;
++}
++
++
++template <typename ReadStream>
+ void AsioStream<ReadStream>::do_read()
+ {
+     // Reset the silence timer
+@@ -269,6 +289,16 @@
              });
              return;
          }
-+        // Late by less than a second: the audio we were late for is still in the pipe, so
-+        // read it now and keep the schedule. A resync restarts the schedule from now, so
-+        // the time we were late is never caught up; on a busy speaker the backlog grows
-+        // until the pipe is full and the writer drops audio.
-+        else if (currentTick - nextTick_ < std::chrono::seconds(1))
++        // Late, but the audio we were late for is still in the pipe: read it now and keep
++        // the schedule. Every chunk is stamped by the schedule, not by when it was read
++        // (PcmStream::chunkEncoded), so a stall that is caught up moves nothing. A resync
++        // restarts the schedule from now with the backlog still in the pipe: the stream
++        // then runs that much later against its writer for good, and the pipe has that
++        // much less room before the writer, which must not block the DAC, drops audio.
++        else if (late_audio_queued(currentTick - nextTick_))
 +        {
 +            do_read();
 +        }
