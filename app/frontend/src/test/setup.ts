@@ -26,6 +26,8 @@ afterEach(async () => {
   (await import('../hooks/speaker/store')).resetSpeakerResources();
   // Nor an update the page was following.
   (await import('../hooks/updates')).resetUpdates();
+  // Nor what a speaker said about its releases.
+  (await import('../hooks/useReleases')).resetReleases();
 });
 
 // jsdom doesn't implement these; several components touch them.

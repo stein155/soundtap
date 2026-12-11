@@ -7,7 +7,8 @@ import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import type { RecentItem } from '../../../lib/recent';
-import { Text, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
+import { useBreathe } from '../../../ui/motion';
 import { paragraph } from '../../../ui/roles';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
@@ -18,6 +19,8 @@ export interface FavoriteActions {
   // The speaker's list; the first is the favorite, anything after it is from before the list
   // offered one and stays out of sight.
   readonly items: RecentItem[];
+  // The speaker has not said yet which favorite it has.
+  readonly loading?: boolean;
   // Saves what is held, or else what plays, in place of the favorite.
   readonly onAdd: () => void;
   readonly onPlay: (item: RecentItem) => void;
@@ -33,8 +36,27 @@ interface Props extends FavoriteActions {
 
 // The one favorite beside the six presets. A tap plays it; a long press saves what plays in
 // its place, as on a preset; while a browse list holds something, a tap saves that.
+const GHOST_TILE = { width: 48, height: 48 };
+const GHOST_NAME = { width: '48%' } as const;
+
+// The favorite's place while the speaker has not answered, as the presets' own: grey in the
+// shape of the row, where it said Empty for a moment after another speaker was picked.
+function FavoriteLoading() {
+  const breathe = useBreathe(1800);
+  return (
+    <Animated.View aria-hidden style={[p.main, p.favMain, breathe]}>
+      <View style={[p.ghostTile, GHOST_TILE]} />
+      <View style={p.ghostText}>
+        <View style={[p.ghostBar, GHOST_NAME]} />
+        <View style={[p.ghostBar, p.ghostSub]} />
+      </View>
+    </Animated.View>
+  );
+}
+
 export function Favorites({
   items,
+  loading = false,
   speaker,
   canAdd,
   saving,
@@ -62,30 +84,39 @@ export function Favorites({
   return (
     <View role="region" aria-labelledby="pfav-title">
       <SectionBar id="pfav-title" title={t('favorite')} />
-      <View role="list" aria-labelledby="pfav-title" style={p.rows}>
+      <View
+        role="list"
+        aria-labelledby="pfav-title"
+        aria-busy={loading || undefined}
+        style={p.rows}
+      >
         <View role="listitem" style={p.row}>
-          <Tap
-            onPress={tap}
-            onLongPress={hold}
-            style={[p.main, p.favMain]}
-            pressedStyle={p.pressed}
-          >
-            {item ? (
-              <Art
-                src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
-                name={item.name}
-                look={artLook.favourite}
-              />
-            ) : (
-              <View aria-hidden style={[p.empty, { width: 48, height: 48 }]} />
-            )}
-            <View style={p.text}>
-              <Text numberOfLines={1} style={[p.name, !item && p.open]}>
-                {item ? item.name : t('presetOpen')}
-              </Text>
-              {item && <Text style={p.source}>{item.spotifyUri ? 'Spotify' : 'TuneIn'}</Text>}
-            </View>
-          </Tap>
+          {loading ? (
+            <FavoriteLoading />
+          ) : (
+            <Tap
+              onPress={tap}
+              onLongPress={hold}
+              style={[p.main, p.favMain]}
+              pressedStyle={p.pressed}
+            >
+              {item ? (
+                <Art
+                  src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
+                  name={item.name}
+                  look={artLook.favourite}
+                />
+              ) : (
+                <View aria-hidden style={[p.empty, { width: 48, height: 48 }]} />
+              )}
+              <View style={p.text}>
+                <Text numberOfLines={1} style={[p.name, !item && p.open]}>
+                  {item ? item.name : t('presetOpen')}
+                </Text>
+                {item && <Text style={p.source}>{item.spotifyUri ? 'Spotify' : 'TuneIn'}</Text>}
+              </View>
+            </Tap>
+          )}
           {item && !saving && (
             <Tap
               label={`${t('remove')} ${item.name}`}

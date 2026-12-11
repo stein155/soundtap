@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Slider } from '../../../atoms/Slider';
 import { Hint } from '../../../atoms/Hint';
 import { useI18n } from '../../../../lib/i18n';
 import { failureText } from '../../../../lib/failure';
-import { getLipSync, setLipSync } from '../../../../lib/api/settings';
+import { setLipSync } from '../../../../lib/api/settings';
 import { Card, Head, Level, Name, Scale } from './parts';
 import { useTrailingSend } from './useTrailingSend';
 
@@ -14,20 +14,16 @@ import { useTrailingSend } from './useTrailingSend';
 // last move, like the tone levels; 0 until the bar has said.
 export function SoundbarLipSync({
   speaker,
+  initial,
 }: {
   readonly speaker?: string | undefined;
+  // What the bar said, read with the rest of the page (useSoundReads); null without one.
+  readonly initial: { ms: number | null; max: number } | null;
 }): ReactElement | null {
   const { t } = useI18n();
-  const [delay, setOwn] = useState<{ ms: number | null; max: number } | null>(null);
+  const [delay, setOwn] = useState(initial);
   const [error, setError] = useState('');
   const later = useTrailingSend(300);
-  useEffect(() => {
-    let alive = true;
-    void getLipSync(speaker).then((got) => alive && setOwn(got));
-    return () => {
-      alive = false;
-    };
-  }, [speaker]);
   if (!delay) return null;
   const ms = delay.ms ?? 0;
   const change = (next: number) => {

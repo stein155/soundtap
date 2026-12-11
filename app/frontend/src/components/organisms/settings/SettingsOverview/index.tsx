@@ -12,6 +12,7 @@ import { Accordion, PageBody, useAccordionGroup } from '../../../molecules/Accor
 import { ChoiceList } from '../../../molecules/ChoiceList';
 import { SetItem, SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { useHouseholdPrefs } from '../../../../hooks/useHouseholdPrefs';
 import { useUpdateAvailable } from '../../../../hooks/useUpdateAvailable';
 import { useI18n, LANGS } from '../../../../lib/i18n';
@@ -105,7 +106,7 @@ function SpeakerRow({ room, onOpen }: { readonly room: Room; readonly onOpen: ()
       art={<ModelArt model={room.model} />}
       label={room.name}
       desc={room.online ? model : t('offline')}
-      badge={newer ? t('updateBadge') : undefined}
+      badge={newer === true ? t('updateBadge') : undefined}
       onPress={onOpen}
     />
   );
@@ -198,6 +199,10 @@ const RECEIVER_ICON: Record<Receiver, IconName> = {
   applehome: 'home',
 };
 
+// The Integrations page's groups, by how many rows each has: the receivers, then the rest.
+const INTEGRATION_ROWS: readonly number[] = [2, 3];
+const ONE_ROW: readonly number[] = [1];
+
 export function Integrations({
   rooms,
   onOpen,
@@ -207,20 +212,22 @@ export function Integrations({
 }): ReactElement {
   const { t } = useI18n();
   const { integrations, mqttHost } = useHouseholdPrefs(rooms);
-  const state = (on?: boolean) => (on === true ? t('stateOn') : t('off'));
+  const state = (on: boolean) => (on ? t('stateOn') : t('off'));
+  // Every row said Off until the speaker had answered.
+  if (!integrations) return <SettingsLoading groups={INTEGRATION_ROWS} />;
   return (
     <>
       <SetMenu title={t('services')}>
         <SetItem
           icon={RECEIVER_ICON.spotify}
           label="Spotify Connect"
-          meta={state(integrations?.spotify)}
+          meta={state(integrations.spotify)}
           onPress={() => onOpen('spotify')}
         />
         <SetItem
           icon={RECEIVER_ICON.airplay}
           label="AirPlay"
-          meta={state(integrations?.airplay)}
+          meta={state(integrations.airplay)}
           onPress={() => onOpen('airplay')}
         />
       </SetMenu>
@@ -228,7 +235,7 @@ export function Integrations({
         <SetItem
           icon={RECEIVER_ICON.applehome}
           label="Apple Home"
-          meta={state(integrations?.airplay)}
+          meta={state(integrations.airplay)}
           onPress={() => onOpen('applehome')}
         />
         {/* Home Assistant talks to the speakers through its own SoundTap integration, which
@@ -262,11 +269,10 @@ export function Integration({
 }: {
   readonly rooms: Room[];
   readonly which: Receiver;
-}): ReactElement | null {
+}): ReactElement {
   const { t } = useI18n();
   const prefs = useHouseholdPrefs(rooms);
   const { integrations } = prefs;
-  if (!integrations) return null;
   const key = which === 'spotify' ? 'spotify' : 'airplay';
   const hint = {
     spotify: 'spotifyHint',
@@ -276,16 +282,23 @@ export function Integration({
   return (
     <PageBody>
       <Note intro>{t(hint[which])}</Note>
-      <SetMenu>
-        <SetSwitch
-          icon={RECEIVER_ICON[which]}
-          label={{ spotify: 'Spotify Connect', airplay: 'AirPlay', applehome: 'Apple Home' }[which]}
-          on={integrations[key]}
-          onToggle={() => {
-            void prefs.saveIntegrations({ ...integrations, [key]: !integrations[key] });
-          }}
-        />
-      </SetMenu>
+      {/* The switch waits for the speaker's answer: it is not known to be on or off before. */}
+      {integrations ? (
+        <SetMenu>
+          <SetSwitch
+            icon={RECEIVER_ICON[which]}
+            label={
+              { spotify: 'Spotify Connect', airplay: 'AirPlay', applehome: 'Apple Home' }[which]
+            }
+            on={integrations[key]}
+            onToggle={() => {
+              void prefs.saveIntegrations({ ...integrations, [key]: !integrations[key] });
+            }}
+          />
+        </SetMenu>
+      ) : (
+        <SettingsLoading groups={ONE_ROW} titled={false} />
+      )}
     </PageBody>
   );
 }

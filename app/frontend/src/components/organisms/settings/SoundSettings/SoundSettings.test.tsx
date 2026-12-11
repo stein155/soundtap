@@ -7,10 +7,15 @@ import { renderWithI18n } from '../../../../test/render';
 import type { Tone } from '../../../../lib/types';
 import { SoundSettings } from '.';
 
+// A bar whose tone has no range to set: no tone cards, and no second read after a first one
+// that said nothing.
+const flat = { value: 0, min: 0, max: 0, step: 1 };
+const FLAT: Tone = { bass: flat, treble: flat, centre: flat, rear: flat };
+
 const api = vi.hoisted(() => ({
   getSoundbarChoice: vi.fn(),
   setSoundbarChoice: vi.fn(),
-  getTone: vi.fn(async (): Promise<Tone | null> => null),
+  getTone: vi.fn(async (): Promise<Tone | null> => FLAT),
   setTone: vi.fn(),
   startAdaptiq: vi.fn(),
   getLipSync: vi.fn(async (): Promise<{ ms: number | null; max: number } | null> => null),
@@ -165,7 +170,7 @@ describe('SoundSettings ADAPTiQ', () => {
   beforeEach(() => vi.clearAllMocks());
 
   const start = async (view: ReturnType<typeof renderWithI18n>) => {
-    fireEvent.click(view.getByRole('button', { name: 'Run ADAPTiQ' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Run ADAPTiQ' }));
     await view.findByRole('dialog');
     fireEvent.click(view.getByRole('button', { name: 'Start' }));
     return view.findByRole('alert');
@@ -185,6 +190,48 @@ describe('SoundSettings ADAPTiQ', () => {
     );
     const view = renderWithI18n(<SoundSettings {...props} speaker="TV" name="TV" />);
     expect((await start(view)).textContent).toMatch(/^TV refused that \(.+\)$/u);
+  });
+});
+
+describe('SoundSettings loading', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('shows the page once every read has answered, not card by card', async () => {
+    let lipSync: (delay: { ms: number; max: number }) => void = vi.fn();
+    api.getSoundbarChoice.mockImplementation(async (c: string) =>
+      c === 'audio-mode' ? 'normal' : null
+    );
+    api.getLipSync.mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          lipSync = resolve;
+        })
+    );
+    const view = render();
+    await waitFor(() => expect(api.getLipSync).toHaveBeenCalled());
+    await waitFor(() => expect(api.getSoundbarChoice).toHaveBeenCalledTimes(3));
+    // The audio mode has answered; the page still waits for the lip sync.
+    expect(view.getByRole('status')).toHaveTextContent('Loading');
+    expect(view.queryByRole('radiogroup', { name: 'Audio mode' })).toBeNull();
+    expect(view.queryByText('Tone')).toBeNull();
+    lipSync({ ms: 40, max: 300 });
+    expect(await view.findByRole('radiogroup', { name: 'Audio mode' })).toBeTruthy();
+    expect(view.getByRole('slider', { name: 'Lip sync (sound delay)' })).toBeTruthy();
+    expect(view.queryByRole('status')).toBeNull();
+  });
+
+  it('waits for the second read of a tone the first did not have', async () => {
+    const level = (value: number) => ({ value, min: -10, max: 10, step: 1 });
+    api.getSoundbarChoice.mockResolvedValue(null);
+    api.getTone.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      bass: level(2),
+      treble: level(0),
+      centre: level(0),
+      rear: level(0),
+    });
+    const view = render();
+    expect(await view.findByRole('slider', { name: 'Bass' })).toBeTruthy();
+    expect(api.getTone).toHaveBeenCalledTimes(2);
   });
 });
 

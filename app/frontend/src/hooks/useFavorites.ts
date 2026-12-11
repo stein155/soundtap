@@ -11,16 +11,16 @@ const RETRY_MS = 15000;
 
 export interface Favorites {
   items: RecentItem[];
+  // The speaker has not said yet what its favorite is: none is not known to be there.
+  loading: boolean;
   add: (entry: FavoriteEntry) => Promise<void>;
   remove: (item: RecentItem) => Promise<void>;
 }
 
 // The selected speaker's favorites, kept with the speaker they belong to as useRecent does.
 export function useFavorites(speaker: string, failed: () => void): Favorites {
-  const [read, setRead] = useState<{ speaker: string; items: RecentItem[] }>({
-    speaker,
-    items: [],
-  });
+  // null until the first answer: an empty list is the speaker's answer, not a wait for one.
+  const [read, setRead] = useState<{ speaker: string; items: RecentItem[] } | null>(null);
   // Only the newest read may land: an older one holds a list from before a later change,
   // or the list of the speaker selected before this one.
   const newest = useRef(0);
@@ -59,5 +59,6 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
     await removeFavorite(item.source, location, speaker).catch(failed);
     await load();
   };
-  return { items: read.speaker === speaker ? read.items : [], add, remove };
+  const known = read?.speaker === speaker;
+  return { items: known ? read.items : [], loading: !known, add, remove };
 }

@@ -287,7 +287,8 @@ describe('saved networks', () => {
     const { findByRole, getByRole, queryByRole } = renderWithI18n(
       <NetworkSettings network={net} speaker="Kitchen" speakerName="Kitchen" />
     );
-    expect(await findByRole('status')).toHaveTextContent('went back to its previous network');
+    await findByRole('button', { name: 'Close' });
+    expect(getByRole('status')).toHaveTextContent('went back to its previous network');
     expect(getByRole('status')).toHaveTextContent('password was not accepted');
     fireEvent.click(getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(dismissWifiFellBack).toHaveBeenCalledWith('Kitchen'));
@@ -322,6 +323,28 @@ describe('saved networks', () => {
     expect(getByRole('button', { name: 'Forget Cafe' })).toBeInTheDocument();
   });
 
+  it('shows the page once the speaker has said what it remembers, not a row at a time', async () => {
+    let answer: (list: { id: string; ssid: string }[]) => void = vi.fn();
+    vi.mocked(getSavedWifi).mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    const net = { type: 'wifi', ssid: 'Home', ip: '10.0.0.2' } as NetworkInfo;
+    const { findByRole, getByRole, queryByRole, queryByText } = renderWithI18n(
+      <NetworkSettings network={net} speaker="Kitchen" speakerName="Kitchen" />
+    );
+    await waitFor(() => expect(getWifiFellBack).toHaveBeenCalledWith('Kitchen'));
+    expect(getByRole('status')).toHaveTextContent('Loading');
+    expect(queryByText('Home')).toBeNull();
+    expect(queryByRole('button', { name: 'Find a network' })).toBeNull();
+    answer([{ id: 'Y2FmZQ==', ssid: 'Cafe' }]);
+    expect(await findByRole('button', { name: 'Forget Cafe' })).toBeInTheDocument();
+    expect(getByRole('button', { name: 'Find a network' })).toBeInTheDocument();
+    expect(queryByRole('status')).toBeNull();
+  });
+
   it('says what it is connected to: the network, its signal and address', async () => {
     vi.mocked(getSavedWifi).mockResolvedValue([]);
     const net = { type: 'wifi', ssid: 'Home', ip: '10.0.0.2', signal: 'good' } as NetworkInfo;
@@ -346,7 +369,7 @@ describe('finding a network', () => {
     const { getByRole, findByRole, queryByRole, findByLabelText } = renderWithI18n(
       <NetworkSettings network={net} speaker="Kitchen" speakerName="Kitchen" />
     );
-    fireEvent.click(getByRole('button', { name: 'Find a network' }));
+    fireEvent.click(await findByRole('button', { name: 'Find a network' }));
     fireEvent.click(await findByRole('button', { name: /Guest/u }));
     expect(queryByRole('button', { name: /^Home/u })).toBeNull();
     const dialog = await findByRole('dialog', { name: 'Connect to Guest' });
@@ -369,7 +392,7 @@ describe('finding a network', () => {
     const { getByRole, findByRole, findByLabelText, getByLabelText } = renderWithI18n(
       <NetworkSettings network={null} speaker="Kitchen" speakerName="Kitchen" />
     );
-    fireEvent.click(getByRole('button', { name: 'Find a network' }));
+    fireEvent.click(await findByRole('button', { name: 'Find a network' }));
     fireEvent.click(await findByRole('button', { name: 'Other network' }));
     fireEvent.change(await findByLabelText('Wireless Network'), { target: { value: 'Hidden' } });
     fireEvent.change(getByLabelText('Password'), { target: { value: 'abcdefgh' } });

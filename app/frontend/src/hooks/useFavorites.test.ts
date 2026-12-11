@@ -38,6 +38,28 @@ describe('useFavorites', () => {
     return { read, answer: (list: RecentEntry[] | null) => answer(list) };
   };
 
+  it('is loading until the speaker has answered, and again for a speaker just picked', async () => {
+    const later = held();
+    vi.mocked(api.getFavorites).mockReset();
+    vi.mocked(api.getFavorites).mockResolvedValueOnce([]).mockReturnValueOnce(later.read);
+    const { result, rerender } = renderHook(({ speaker }) => useFavorites(speaker, vi.fn()), {
+      initialProps: { speaker: 'Kitchen' },
+    });
+    expect(result.current.loading).toBe(true);
+    await act(async () => Promise.resolve());
+    // An empty list is an answer: the place is empty, not loading.
+    expect(result.current.loading).toBe(false);
+    rerender({ speaker: 'Living' });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.items).toHaveLength(0);
+    await act(async () => {
+      later.answer([recentEntry({ name: 'Jazz' })]);
+      await Promise.resolve();
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.items).toHaveLength(1);
+  });
+
   it('keeps a late read of the old speaker off the new one', async () => {
     const late = held();
     vi.mocked(api.removeFavorite).mockResolvedValue(undefined);

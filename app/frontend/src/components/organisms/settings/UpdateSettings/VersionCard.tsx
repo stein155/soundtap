@@ -5,11 +5,20 @@ import { useId, useState, type ReactNode, type ReactElement } from 'react';
 import { TextButton } from '../../../atoms/TextButton';
 import { useI18n } from '../../../../lib/i18n';
 import { ReleaseNotes } from './ReleaseNotes';
-import { StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
+import { useBreathe, useEnter } from '../../../../ui/motion';
 import { placed } from '../../../../ui/placed';
 import { PageBoxesContext, usePageBox } from '../../../../ui/pageSlot';
 import { paragraph } from '../../../../ui/roles';
-import { asDiv, color, inheritFont, radius, weight, wrapAnywhere } from '../../../../ui/tokens';
+import {
+  asDiv,
+  color,
+  inheritFont,
+  radius,
+  readerOnly,
+  weight,
+  wrapAnywhere,
+} from '../../../../ui/tokens';
 
 // A version on a white card; one on offer is outlined in ink.
 const s = StyleSheet.create({
@@ -43,6 +52,15 @@ const s = StyleSheet.create({
   more: { marginTop: 8 },
   // The card's buttons and what they report, full width under the rest.
   actions: { ...asDiv, alignSelf: 'stretch', flexDirection: 'column', gap: 8, marginTop: 14 },
+  // The card while it loads: grey in the place of its lines and its button, each as tall as
+  // what comes, so the page does not move when it does.
+  ghost: { alignSelf: 'stretch' },
+  bar: { borderRadius: 4, backgroundColor: color.surface3 },
+  ghostKicker: { width: '22%', height: 11, marginVertical: 3 },
+  ghostTitle: { width: '58%', height: 18, marginTop: 9, marginBottom: 3 },
+  ghostMeta: { width: '40%', height: 12, marginTop: 7, marginBottom: 2 },
+  ghostButton: { height: 54, marginTop: 14, borderRadius: radius },
+  hidden: { ...readerOnly },
 });
 
 // Whether a slot holds something to draw: what is not there, false or an empty line is not.
@@ -104,5 +122,30 @@ export function VersionCard({
         {shows(children) && <View style={s.actions}>{children}</View>}
       </PageBoxesContext.Provider>
     </View>
+  );
+}
+
+// A version card while the speaker's answer is on its way: the card's shapes in grey,
+// breathing as the lists' skeletons, where it said "Not checked yet" over the version and
+// swapped for a newer one a moment later. A fast answer never shows it.
+export function VersionCardLoading(): ReactElement {
+  const { t } = useI18n();
+  const { own, margin, onY } = usePageBox('card');
+  const late = useEnter({ opacity: 0 }, 'base', 'ease', 250);
+  const breathe = useBreathe(1800);
+  return (
+    <Animated.View
+      role="status"
+      {...placed(onY)}
+      style={[s.card, own && { marginTop: margin }, late]}
+    >
+      <Text style={s.hidden}>{t('loading')}</Text>
+      <Animated.View aria-hidden style={[s.ghost, breathe]}>
+        <View style={[s.bar, s.ghostKicker]} />
+        <View style={[s.bar, s.ghostTitle]} />
+        <View style={[s.bar, s.ghostMeta]} />
+        <View style={[s.bar, s.ghostButton]} />
+      </Animated.View>
+    </Animated.View>
   );
 }

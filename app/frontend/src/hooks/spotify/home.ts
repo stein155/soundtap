@@ -70,26 +70,34 @@ export interface SpotifyHome {
   following: SpotifyArtist[];
 }
 
+interface Extras {
+  recent: SpotifyRecent[];
+  following: SpotifyArtist[];
+}
+
 // The home list: the playlists, and as extras the recent plays and followed artists. A
-// failed extra hides its group; the rest of the library still works.
+// failed extra hides its group; the rest of the library still works. The list counts as
+// loaded once the extras have answered too: the recent plays came in above the playlists,
+// and the artists below them, after the page had shown, and pushed it about.
 export function useSpotifyHome(ready: boolean): SpotifyHome {
   const { playlists, homeLoaded } = usePlaylists(ready);
-  const [recent, setRecent] = useState<SpotifyRecent[]>([]);
-  const [following, setFollowing] = useState<SpotifyArtist[]>([]);
+  const [extras, setExtras] = useState<Extras | null>(null);
   useEffect(() => {
     if (!ready) return undefined;
     let alive = true;
-    spotifyRecent().then(
-      (r) => alive && setRecent(r),
-      () => alive && setRecent([])
-    );
-    spotifyFollowing().then(
-      (r) => alive && setFollowing(r),
-      () => alive && setFollowing([])
+    void Promise.all([spotifyRecent().catch(() => []), spotifyFollowing().catch(() => [])]).then(
+      ([recent, following]) => {
+        if (alive) setExtras({ recent, following });
+      }
     );
     return () => {
       alive = false;
     };
   }, [ready]);
-  return { playlists, homeLoaded, recent, following };
+  return {
+    playlists,
+    homeLoaded: homeLoaded && extras !== null,
+    recent: extras?.recent ?? [],
+    following: extras?.following ?? [],
+  };
 }

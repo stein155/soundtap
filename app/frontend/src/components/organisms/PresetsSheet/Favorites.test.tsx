@@ -61,6 +61,13 @@ describe('Favorites', () => {
     expect(p.close).toHaveBeenCalled();
   });
 
+  it('says nothing of an empty slot while the speaker has not answered', () => {
+    const p = { ...props(), items: [], loading: true };
+    render(<Favorites {...p} />);
+    expect(screen.queryByText('Empty')).not.toBeInTheDocument();
+    expect(screen.getByRole('list')).toHaveAttribute('aria-busy', 'true');
+  });
+
   it('shows an empty slot while there is no favorite', () => {
     const p = { ...props(), items: [] };
     render(<Favorites {...p} />);

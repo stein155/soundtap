@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { TextButton } from '../../../atoms/TextButton';
 import { Icon } from '../../../atoms/Icon';
 import {
@@ -104,16 +105,15 @@ function NetworkStatus({ network }: { readonly network: NetworkInfo | null }) {
 
 // New settings that did not join: the speaker went back to its last network, and says why
 // once, until dismissed.
-function FellBackNotice({ speaker }: { readonly speaker: string }): ReactElement | null {
+function FellBackNotice({
+  speaker,
+  initial,
+}: {
+  readonly speaker: string;
+  readonly initial: string;
+}): ReactElement | null {
   const { t } = useI18n();
-  const [reason, setReason] = useState('');
-  useEffect(() => {
-    let current = true;
-    void getWifiFellBack(speaker).then((r) => current && setReason(r));
-    return () => {
-      current = false;
-    };
-  }, [speaker]);
+  const [reason, setReason] = useState(initial);
   const why = WIFI_FAIL[reason];
   if (!why) return null;
   const dismiss = () => {
@@ -136,21 +136,16 @@ function SavedNetworks({
   network,
   speaker,
   speakerName,
+  initial,
 }: {
   readonly network: NetworkInfo | null;
   readonly speaker: string;
   readonly speakerName: string;
+  readonly initial: SavedWifi[];
 }) {
   const { t } = useI18n();
-  const [saved, setSaved] = useState<SavedWifi[]>([]);
+  const [saved, setSaved] = useState(initial);
   const [error, setError] = useState('');
-  useEffect(() => {
-    let current = true;
-    void getSavedWifi(speaker).then((list) => current && setSaved(list));
-    return () => {
-      current = false;
-    };
-  }, [speaker]);
   const others = saved.filter((n) => n.ssid !== network?.ssid);
   if (others.length === 0) return null;
   const forget = async (id: string) => {
@@ -198,8 +193,37 @@ function SavedNetworks({
   );
 }
 
+// What the speaker remembers of its networks: the ones it joins on its own, and why new
+// settings did not take, if they did not. undefined until it has said.
+interface Remembered {
+  networks: SavedWifi[];
+  fellBack: string;
+}
+
+function useRemembered(speaker: string): Remembered | undefined {
+  const [read, setRead] = useState<{ speaker: string; remembered: Remembered } | null>(null);
+  useEffect(() => {
+    let current = true;
+    void Promise.all([getSavedWifi(speaker), getWifiFellBack(speaker)]).then(
+      ([networks, fellBack]) => {
+        if (current) setRead({ speaker, remembered: { networks, fellBack } });
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [speaker]);
+  return read?.speaker === speaker ? read.remembered : undefined;
+}
+
+// The page while the speaker's answer is on its way: what it is on, then a group of rows.
+const LOADING_ROWS: readonly number[] = [1, 1];
+
 // The Wi-Fi page of a speaker: what it is on, the networks it remembers and a row that
-// opens the page for finding another network. No survey runs until it is opened.
+// opens the page for finding another network. No survey runs until it is opened. The page
+// shows once the speaker has said what it remembers: the saved networks came in between
+// the network in use and the row below it, and pushed that row down, a moment after the
+// page opened; why new settings did not take came in above everything.
 export function NetworkSettings({
   network,
   speaker,
@@ -211,15 +235,22 @@ export function NetworkSettings({
 }): ReactElement {
   const { t } = useI18n();
   const [finding, setFinding] = useState(false);
+  const remembered = useRemembered(speaker);
   if (finding)
     return (
       <WifiSearch speaker={speaker} current={network?.ssid} onBack={() => setFinding(false)} />
     );
+  if (!remembered) return <SettingsLoading groups={LOADING_ROWS} />;
   return (
     <>
-      <FellBackNotice speaker={speaker} />
+      <FellBackNotice speaker={speaker} initial={remembered.fellBack} />
       <NetworkStatus network={network} />
-      <SavedNetworks network={network} speaker={speaker} speakerName={speakerName} />
+      <SavedNetworks
+        network={network}
+        speaker={speaker}
+        speakerName={speakerName}
+        initial={remembered.networks}
+      />
       <SetMenu>
         <SetItem icon="plus" label={t('wifiFind')} onPress={() => setFinding(true)} />
       </SetMenu>

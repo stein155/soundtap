@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { Hint } from '../../../atoms/Hint';
 import { SegmentedControl } from '../../../molecules/SegmentedControl';
 import { useI18n, type I18nKey } from '../../../../lib/i18n';
 import { failureText } from '../../../../lib/failure';
-import {
-  getSoundbarChoice,
-  setSoundbarChoice,
-  type SoundbarChoice,
-} from '../../../../lib/api/settings';
+import { setSoundbarChoice, type SoundbarChoice } from '../../../../lib/api/settings';
 import { Card, Head, Name } from './parts';
 
 const AUDIO_MODES = [
@@ -43,23 +39,19 @@ function SoundbarChoiceCard({
   choice,
   title,
   options,
+  initial,
 }: {
   readonly speaker?: string | undefined;
   readonly choice: SoundbarChoice;
   readonly title: I18nKey;
   readonly options: readonly (readonly [string, I18nKey | null])[];
+  // What the bar said, read with the rest of the page (useSoundReads).
+  readonly initial: string | null;
 }) {
   const { t } = useI18n();
-  const [mode, setOwn] = useState<string | null>(null);
+  const [mode, setOwn] = useState(initial);
   const [error, setError] = useState('');
   const latest = useRef(0); // only the newest choice may undo itself on a failure
-  useEffect(() => {
-    let alive = true;
-    void getSoundbarChoice(choice, speaker).then((got) => alive && setOwn(got));
-    return () => {
-      alive = false;
-    };
-  }, [choice, speaker]);
   if (mode === null) return null;
   const choose = async (next: string) => {
     const was = mode;
@@ -93,11 +85,13 @@ function SoundbarChoiceCard({
   );
 }
 
-// The soundbar's audio mode, hidden until the bar has reported it.
+// The soundbar's audio mode, hidden where the bar did not report it.
 export function AudioModeChoice({
   speaker,
+  initial,
 }: {
   readonly speaker?: string | undefined;
+  readonly initial: string | null;
 }): ReactElement {
   return (
     <SoundbarChoiceCard
@@ -105,20 +99,37 @@ export function AudioModeChoice({
       choice="audio-mode"
       title="audioMode"
       options={AUDIO_MODES}
+      initial={initial}
     />
   );
 }
 
-// The soundbar's HDMI-CEC mode and HDMI input button, each hidden until the bar has reported it.
-export function TvChoices({ speaker }: { readonly speaker?: string | undefined }): ReactElement {
+// The soundbar's HDMI-CEC mode and HDMI input button, each hidden where the bar did not
+// report it.
+export function TvChoices({
+  speaker,
+  cec,
+  hdmi,
+}: {
+  readonly speaker?: string | undefined;
+  readonly cec: string | null;
+  readonly hdmi: string | null;
+}): ReactElement {
   return (
     <>
-      <SoundbarChoiceCard speaker={speaker} choice="cec-mode" title="cecMode" options={CEC_MODES} />
+      <SoundbarChoiceCard
+        speaker={speaker}
+        choice="cec-mode"
+        title="cecMode"
+        options={CEC_MODES}
+        initial={cec}
+      />
       <SoundbarChoiceCard
         speaker={speaker}
         choice="hdmi-input"
         title="hdmiInput"
         options={HDMI_INPUTS}
+        initial={hdmi}
       />
     </>
   );

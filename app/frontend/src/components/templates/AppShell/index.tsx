@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { AboveDock } from '../../../ui/aboveDock';
 import { useEnter } from '../../../ui/motion';
+import { PageEnter } from '../../../ui/pageEnter';
 import { appFrame, asDiv, color, dockRoom, noLayer, noScrollbar } from '../../../ui/tokens';
 
 const s = StyleSheet.create({
@@ -33,8 +34,8 @@ const s = StyleSheet.create({
   mainDocked: { paddingBottom: dockRoom(0) },
 });
 
-// The main part, fading in each time the page changes between the start page and another:
-// keyed by which one it is, so its entrance runs again for the one that comes.
+// The start page's middle, fading in each time it comes back: keyed, so its entrance runs
+// again. Another page fades its own body in (ui/pageEnter.ts).
 function FadeIn({
   style,
   children,
@@ -71,9 +72,11 @@ export function AppShell({
   return (
     <View style={s.frame}>
       {hasPage ? (
-        <FadeIn key="page" style={[s.main, s.middle, docked && s.mainDocked]}>
-          <AboveDock.Provider value={docked}>{page}</AboveDock.Provider>
-        </FadeIn>
+        <View key="page" role="main" style={[s.main, s.middle, docked && s.mainDocked]}>
+          <PageEnter.Provider value>
+            <AboveDock.Provider value={docked}>{page}</AboveDock.Provider>
+          </PageEnter.Provider>
+        </View>
       ) : (
         <>
           {header}

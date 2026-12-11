@@ -12,10 +12,10 @@ import { FirmwareUpload } from '../FirmwareUpload';
 import { Accordion, useAccordionGroup } from '../../../molecules/Accordion';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { following, openUpdateScreen, runOf } from '../../../../hooks/updates';
-import { useI18n } from '../../../../lib/i18n';
+import { useI18n, type TranslateFn } from '../../../../lib/i18n';
 import { versionLabel } from '../../../../lib/version';
 import type { VersionInfo } from '../../../../lib/types';
-import { VersionCard } from './VersionCard';
+import { VersionCard, VersionCardLoading } from './VersionCard';
 import { InlineLink } from '../../../../ui/InlineLink';
 
 // Bose's own update files, kept by others: the link the installer gives too.
@@ -66,6 +66,13 @@ function OtherWays({ speaker }: { readonly speaker: string }) {
   );
 }
 
+// What the check found: up to date, or no answer. A clock NTP has not set yet is the one
+// reason worth naming: it passes on its own.
+function checked(result: { failed: boolean; clockNotSet: boolean }, t: TranslateFn): string {
+  const said = result.failed ? t('updateUnavailable') : t('upLatest');
+  return result.clockNotSet ? `${said} (${t('errClockNotSet')})` : said;
+}
+
 // The Updates page: what an update does under its title, then this speaker's version in one
 // card, every speaker at once, and the other ways (a file of your own, Bose's file to go
 // back). A newer SoundTap on offer is the card: Core carries the app, so the app's own
@@ -85,21 +92,21 @@ export function UpdateSettings({
   }, [speaker]);
   const firmware = version?.updateMode === 'firmware';
   const [check, setCheck] = useState(0);
-  const result = useCoreLatest(speaker, firmware, check);
+  const result = useCoreLatest(speaker, firmware, check, version);
   const core = result?.ref;
-  // A clock NTP has not set yet is the one reason worth naming: it passes on its own.
-  let status = t('upIdle');
-  if (result) status = result.failed ? t('updateUnavailable') : t('upLatest');
-  if (result?.clockNotSet === true) status += ` (${t('errClockNotSet')})`;
+  // The speaker's own card waits for the answer: it said "Not checked yet" until then, and
+  // gave way to a newer version a moment later.
+  const asking = firmware && result === null;
   return (
     <>
       <Note intro>{t('updatesIntro')}</Note>
       {core && <CoreUpdate key={speaker} speaker={speaker} latest={core} version={version} />}
-      {!core && (
+      {asking && <VersionCardLoading />}
+      {!core && !asking && (
         <VersionCard
           kicker={t('upFirmware')}
           title={versionLabel(version) || '—'}
-          meta={firmware ? <Text role="status">{status}</Text> : undefined}
+          meta={firmware && result ? <Text role="status">{checked(result, t)}</Text> : undefined}
         >
           {firmware && (
             <Button variant="stockholm" wide onPress={() => setCheck(check + 1)}>

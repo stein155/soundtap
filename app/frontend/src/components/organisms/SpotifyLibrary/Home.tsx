@@ -10,7 +10,6 @@ import { ConfirmAction } from '../../molecules/ConfirmAction';
 import { EntryRow, SearchEntry } from '../../molecules/SearchEntry';
 import { SetItem } from '../../molecules/SetItem';
 import { SetMenu } from '../../molecules/SetMenu';
-import { ListLoading } from '../../molecules/SheetLoading';
 import type { SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import { useI18n } from '../../../lib/i18n';
 import { SPOTIFY_SEARCH_URL, artworkURL, recentSpotifyName } from '../../../lib/spotify';
@@ -73,13 +72,6 @@ export function Home({ library }: { readonly library: Library }): ReactElement {
       <SearchEntry label={t('searchSpotifyApp')} href={SPOTIFY_SEARCH_URL} />
     </EntryRow>
   );
-  if (!library.homeLoaded)
-    return (
-      <>
-        {search}
-        <ListLoading />
-      </>
-    );
   return (
     <>
       {search}

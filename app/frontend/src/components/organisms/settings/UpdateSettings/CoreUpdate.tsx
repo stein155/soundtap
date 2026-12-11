@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
 import { useCoreUpdate } from '../../../../hooks/useCoreUpdate';
-import { getReleases } from '../../../../lib/api';
+import { useReleases } from '../../../../hooks/useReleases';
 import { useI18n } from '../../../../lib/i18n';
 import { shortVersionLabel } from '../../../../lib/version';
 import type { ReleaseRef, VersionInfo } from '../../../../lib/types';
@@ -13,34 +13,27 @@ import { VersionCard } from './VersionCard';
 import { useUpdateConfirm } from './UpdateConfirm';
 
 // The newest SoundTap when it is newer than the speaker's, else null; enabled only
-// where the speaker updates its own firmware. A switch to another speaker drops what the
-// previous one was still answering.
+// where the speaker updates its own firmware. null as a whole while nothing is known yet:
+// no page read the release list of the version it runs, and the answer is on its way.
 interface CoreLatest {
-  speaker: string;
   ref: ReleaseRef | null;
   failed: boolean;
   clockNotSet: boolean;
 }
 
-export function useCoreLatest(speaker: string, enabled = true, check = 0): CoreLatest | null {
-  const [result, setResult] = useState<CoreLatest | null>(null);
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let current = true;
-    void getReleases(speaker).then((r) => {
-      if (!current) return;
-      setResult({
-        speaker,
-        ref: r?.core?.latest ?? null,
-        failed: !r || !!r.unavailable,
-        clockNotSet: r?.unavailableCode === 'clock_not_set',
-      });
-    });
-    return () => {
-      current = false;
-    };
-  }, [speaker, enabled, check]);
-  return enabled && result?.speaker === speaker ? result : null;
+export function useCoreLatest(
+  speaker: string,
+  enabled = true,
+  check = 0,
+  version: VersionInfo | null = null
+): CoreLatest | null {
+  const releases = useReleases(speaker, version, enabled, check);
+  if (releases === undefined) return null;
+  return {
+    ref: releases?.core?.latest ?? null,
+    failed: !releases || !!releases.unavailable,
+    clockNotSet: releases?.unavailableCode === 'clock_not_set',
+  };
 }
 
 // A newer SoundTap than the speaker runs, in the card drawn for a new version. Update

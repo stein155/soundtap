@@ -3,6 +3,7 @@
 
 import { useRef, useState, type ReactElement } from 'react';
 import {
+  Animated,
   ScrollView,
   StyleSheet,
   View,
@@ -15,6 +16,8 @@ import { useScrollMemory } from '../../../hooks/useScrollMemory';
 import { useI18n } from '../../../lib/i18n';
 import { useAboveDock } from '../../../ui/aboveDock';
 import { mark } from '../../../ui/mark';
+import { useEnter } from '../../../ui/motion';
+import { PageEnter, usePageEnter } from '../../../ui/pageEnter';
 import { asDiv, color, gutterOf, safeBottom, thinScrollbar } from '../../../ui/tokens';
 import { useDesktop } from '../../../ui/useDesktop';
 import { useSheetScroll } from '../SheetModal/scroll';
@@ -59,6 +62,9 @@ export function Sheet({
   const memory = useScrollMemory(scrollKey);
   const desktop = useDesktop();
   const docked = useAboveDock();
+  // The app's main page fades its body in as it comes; its bar stays.
+  const enters = usePageEnter();
+  const bodyIn = useEnter({ opacity: 0 }, 'base');
   const [width, setWidth] = useState(0);
   const gutter = desktop ? Math.max(GUTTER, (width - COLUMN) / 2) : GUTTER;
   // The same stack of back handlers as the layers', so a layer opened over this page takes
@@ -110,9 +116,12 @@ export function Sheet({
           report(e.nativeEvent.contentOffset.y);
         }}
       >
-        <View {...mark('sheet-body')} style={[s.inner, gutterOf(GUTTER)]}>
-          {children}
-        </View>
+        <Animated.View
+          {...mark('sheet-body')}
+          style={[s.inner, gutterOf(GUTTER), enters && bodyIn]}
+        >
+          <PageEnter.Provider value={false}>{children}</PageEnter.Provider>
+        </Animated.View>
       </ScrollView>
     </View>
   );

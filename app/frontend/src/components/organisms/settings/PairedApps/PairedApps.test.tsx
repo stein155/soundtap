@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import * as api from '../../../../lib/api';
 import { PairedApps } from '.';
@@ -27,9 +27,13 @@ describe('PairedApps', () => {
   it('shows nothing for a speaker without the list', async () => {
     vi.mocked(api.getPairedClients).mockRejectedValue(new Error('404'));
     const { container } = renderWithI18n(<PairedApps speaker="" />);
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(container.textContent).toBe('');
+    await waitFor(() => expect(container.textContent).toBe(''));
+  });
+
+  it('holds the place of the list while the speaker has not answered', () => {
+    vi.mocked(api.getPairedClients).mockReturnValue(new Promise(vi.fn()));
+    const { getByRole, queryByText } = renderWithI18n(<PairedApps speaker="Kitchen" />);
+    expect(getByRole('status')).toHaveTextContent('Loading');
+    expect(queryByText('No apps paired')).toBeNull();
   });
 });

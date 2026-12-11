@@ -188,9 +188,12 @@ function LibraryBody({ library }: { readonly library: Library }): ReactElement {
   return <PageLoading />;
 }
 
-// The Spotify tab's body.
+// The Spotify tab's body. One skeleton stands from the opening until the home list is
+// there: the session's and the list's each had one of their own, and the second started
+// over, blank for a moment, under the search row that came in above it.
 export function SpotifyLibrary({ library }: { readonly library: Library }): ReactElement {
-  if (!library.statusLoaded) return <ListLoading />;
+  const homeWaits = library.view === 'ready' && library.trail.length === 0 && !library.homeLoaded;
+  if (!library.statusLoaded || homeWaits) return <ListLoading />;
   if (library.view !== 'ready') return <NotReady view={library.view} />;
   return (
     <>

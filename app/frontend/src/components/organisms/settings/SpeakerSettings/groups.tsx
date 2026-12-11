@@ -238,8 +238,9 @@ export function SystemGroups({
         {...section('updates')}
         icon="refresh"
         title={t('page_updates')}
-        summary={newer ? undefined : versionLabel(page.version)}
-        badge={newer ? t('updatesNewBadge') : undefined}
+        // Neither the version nor the badge while it is not known which of the two it is.
+        summary={newer === false ? versionLabel(page.version) : undefined}
+        badge={newer === true ? t('updatesNewBadge') : undefined}
       >
         <UpdateSettings speaker={speaker} version={page.version} />
       </Accordion>

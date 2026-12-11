@@ -9,6 +9,7 @@ import { ChoiceList } from '../../../molecules/ChoiceList';
 import { ConfirmAction } from '../../../molecules/ConfirmAction';
 import { ModelArt } from '../../../molecules/ModelArt';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { useRadioKeys } from '../../../../hooks/useRadioKeys';
 import { useI18n } from '../../../../lib/i18n';
 import { failureText } from '../../../../lib/failure';
@@ -120,7 +121,8 @@ interface Props {
 function useStereoPair(room: Room, rooms: Room[], side: Side, onChanged: () => void) {
   const { t } = useI18n();
   const speaker = speakerArg(room);
-  const [channel, setOwn] = useState<Channel | null>(null);
+  // undefined until the speaker has said which channel it plays; null when it did not say.
+  const [channel, setOwn] = useState<Channel | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -253,6 +255,8 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
   const sideLabel: Record<Side, string> = { left: t('stereo_left'), right: t('stereo_right') };
   const paired = channel === 'left' || channel === 'right';
 
+  // The page was blank until the speaker answered, then filled at once.
+  if (channel === undefined) return <SettingsLoading groups={[Math.max(candidates.length, 1)]} />;
   if (channel === null) return null;
   if (paired)
     return (

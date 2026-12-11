@@ -36,6 +36,7 @@ const favoriteActions = (
   entry: () => ReturnType<typeof playingEntry> | undefined
 ) => ({
   items: favorites.items,
+  loading: favorites.loading,
   onAdd: () => {
     const e = entry();
     if (e) void favorites.add(e);

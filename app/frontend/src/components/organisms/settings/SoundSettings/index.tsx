@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Slider } from '../../../atoms/Slider';
 import { Hint } from '../../../atoms/Hint';
 import { SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { useI18n } from '../../../../lib/i18n';
 import { formatBass } from '../../../../lib/format';
 import { hasBass } from '../../../../lib/summaries';
 import { failureText } from '../../../../lib/failure';
 import { ConfirmAction } from '../../../molecules/ConfirmAction';
-import { getTone, setTone, startAdaptiq } from '../../../../lib/api/settings';
-import { getChannel, setChannel, type Channel } from '../../../../lib/api/multiroom';
+import { setTone, startAdaptiq } from '../../../../lib/api/settings';
+import { setChannel, type Channel } from '../../../../lib/api/multiroom';
 import type { BassCaps, Soundbar, Tone } from '../../../../lib/types';
 import { Card, Head, Inset, Level, Name, Scale } from './parts';
 import { AudioModeChoice, TvChoices } from './SoundbarChoices';
 import { SoundbarLipSync } from './SoundbarLipSync';
+import { useSoundReads, type SoundReads } from './useSoundReads';
 import { useTrailingSend } from './useTrailingSend';
 
 // Whether a speaker has anything for the Sound page: a soundbar, a bass range or the
@@ -27,6 +29,11 @@ export const hasSound = (
   soundbar: Soundbar | null | undefined,
   mono: boolean
 ): boolean => soundbar !== undefined || hasBass(caps) || mono;
+
+// The Sound page's groups while it loads, by how many rows each has: a soundbar's tone, TV,
+// extra speakers and ADAPTiQ; elsewhere the bass and the output switch.
+const SOUNDBAR_ROWS: readonly number[] = [3, 2, 1, 1];
+const MONO_ROWS: readonly number[] = [1, 1];
 
 // The Sound page, opened from the Speaker group of every speaker that has one: on a
 // soundbar its tone and audio mode, the TV, its extra speakers and room calibration;
@@ -53,31 +60,10 @@ export function SoundSettings({
 }): ReactElement | null {
   const { t } = useI18n();
   const bar = soundbar !== undefined;
+  const reads = useSoundReads(speaker, bar, mono);
   if (!hasSound(caps, soundbar, mono)) return null;
-  // Keyed by speaker: a card must not show or write one bar's value on the next one's
-  // screen while its own read is on the way.
-  const key = String(speaker);
-  if (bar)
-    return (
-      <>
-        <SetMenu title={t('soundTone')}>
-          <SoundbarTone key={`tone-${key}`} speaker={speaker} />
-          <AudioModeChoice key={`mode-${key}`} speaker={speaker} />
-        </SetMenu>
-        <SetMenu title={t('soundTv')}>
-          <TvChoices key={`tv-${key}`} speaker={speaker} />
-          <SoundbarLipSync key={`lipsync-${key}`} speaker={speaker} />
-        </SetMenu>
-        {soundbar && (
-          <SetMenu title={t('soundExtras')}>
-            <SoundbarSpeakers bar={soundbar} />
-          </SetMenu>
-        )}
-        <SetMenu title="ADAPTiQ">
-          <SoundbarAdaptiq speaker={speaker} name={name} />
-        </SetMenu>
-      </>
-    );
+  if (!reads) return <SettingsLoading groups={bar ? SOUNDBAR_ROWS : MONO_ROWS} />;
+  if (bar) return <SoundbarPage speaker={speaker} soundbar={soundbar} name={name} reads={reads} />;
   return (
     <>
       {hasBass(caps) && (
@@ -104,9 +90,47 @@ export function SoundSettings({
       )}
       {mono && (
         <SetMenu title={t('soundOutput')}>
-          <MonoSwitch key={`mono-${key}`} speaker={speaker} />
+          <MonoSwitch key={String(speaker)} speaker={speaker} initial={reads.channel} />
         </SetMenu>
       )}
+    </>
+  );
+}
+
+// A soundbar's Sound page: its tone and audio mode, the TV, its extra speakers and room
+// calibration. Keyed by speaker: a card starts from its own bar's answer, never from what it
+// held of the bar before.
+function SoundbarPage({
+  speaker,
+  soundbar,
+  name,
+  reads,
+}: {
+  readonly speaker?: string | undefined;
+  readonly soundbar: Soundbar | null;
+  readonly name: string;
+  readonly reads: SoundReads;
+}): ReactElement {
+  const { t } = useI18n();
+  const key = String(speaker);
+  return (
+    <>
+      <SetMenu title={t('soundTone')}>
+        <SoundbarTone key={`tone-${key}`} speaker={speaker} initial={reads.tone} />
+        <AudioModeChoice key={`mode-${key}`} speaker={speaker} initial={reads.audioMode} />
+      </SetMenu>
+      <SetMenu title={t('soundTv')}>
+        <TvChoices key={`tv-${key}`} speaker={speaker} cec={reads.cecMode} hdmi={reads.hdmiInput} />
+        <SoundbarLipSync key={`lipsync-${key}`} speaker={speaker} initial={reads.lipSync} />
+      </SetMenu>
+      {soundbar && (
+        <SetMenu title={t('soundExtras')}>
+          <SoundbarSpeakers bar={soundbar} />
+        </SetMenu>
+      )}
+      <SetMenu title="ADAPTiQ">
+        <SoundbarAdaptiq speaker={speaker} name={name} />
+      </SetMenu>
     </>
   );
 }
@@ -184,28 +208,17 @@ const TONE_CONTROLS = [
 // The soundbar's bass, treble, centre and rear levels, within the ranges it reports. Sent
 // to the soundbar shortly after the last move, not saved with the form. A control whose
 // range is empty is not shown.
-function SoundbarTone({ speaker }: { readonly speaker?: string | undefined }) {
+function SoundbarTone({
+  speaker,
+  initial,
+}: {
+  readonly speaker?: string | undefined;
+  readonly initial: Tone | null;
+}) {
   const { t } = useI18n();
-  const [tone, setOwn] = useState<Tone | null>(null);
+  const [tone, setOwn] = useState(initial);
   const [error, setError] = useState('');
   const later = useTrailingSend(300);
-  useEffect(() => {
-    // The first read only wakes the soundbar's answer, so ask again once if it had none.
-    let alive = true;
-    let again: number | undefined;
-    const load = (retry: boolean) => {
-      void getTone(speaker).then((got) => {
-        if (!alive) return;
-        if (got || !retry) setOwn(got);
-        else again = window.setTimeout(() => load(false), 1500);
-      });
-    };
-    load(true);
-    return () => {
-      alive = false;
-      window.clearTimeout(again);
-    };
-  }, [speaker]);
   if (!tone) return null;
   const change = (key: keyof Tone, value: number) => {
     const c = tone[key];
@@ -257,20 +270,16 @@ function SoundbarTone({ speaker }: { readonly speaker?: string | undefined }) {
 
 // Stereo or mono, saved on the speaker at once like the stereo pair: a row of the Sound
 // group. Half of a pair plays one channel already, so the switch is not shown there.
-function MonoSwitch({ speaker }: { readonly speaker?: string | undefined }): ReactElement | null {
+function MonoSwitch({
+  speaker,
+  initial,
+}: {
+  readonly speaker?: string | undefined;
+  readonly initial: Channel | null;
+}): ReactElement | null {
   const { t } = useI18n();
-  const [channel, setOwn] = useState<Channel | null>(null);
+  const [channel, setOwn] = useState(initial);
   const [error, setError] = useState('');
-  useEffect(() => {
-    // An answer for the speaker before, or after leaving, does not count.
-    let alive = true;
-    void getChannel(speaker).then((got) => {
-      if (alive) setOwn(got);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [speaker]);
   if (channel !== 'stereo' && channel !== 'mono') return null;
   const toggle = async () => {
     const next = channel === 'mono' ? 'stereo' : 'mono';
