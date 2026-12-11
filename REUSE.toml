@@ -162,6 +162,12 @@ SPDX-FileCopyrightText = "2026 SoundTap contributors"
 SPDX-License-Identifier = "GPL-2.0-only"
 
 [[annotations]]
+path = "os/board/common/patches/busybox/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 SoundTap contributors"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
 path = "os/package/soundtap-ffmpeg/*.patch"
 precedence = "override"
 SPDX-FileCopyrightText = "BapToutatis"

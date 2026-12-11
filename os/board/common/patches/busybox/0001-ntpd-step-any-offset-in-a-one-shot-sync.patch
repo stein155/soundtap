@@ -1,0 +1,24 @@
+ntpd: step any offset in a one-shot sync (-q)
+
+A one-shot sync exits without touching the clock when the offset is under
+STEP_THRESHOLD (1 s). The daemon started after it then slews that offset
+away, which runs CLOCK_MONOTONIC up to 500 ppm off for minutes: audio
+scheduled on the monotonic clock against a crystal-driven DAC drifts by
+the whole offset (about 300 ms after a cold boot). Stepping only moves
+CLOCK_REALTIME.
+
+--- a/networking/ntpd.c
++++ b/networking/ntpd.c
+@@ -1501,8 +1501,11 @@
+ 
+ 	/* There are two main regimes: when the
+ 	 * offset exceeds the step threshold and when it does not.
++	 * A one-shot sync (-q) steps any offset: slewing it away instead would
++	 * leave it to the daemon started next, whose slew changes the rate of
++	 * CLOCK_MONOTONIC for minutes.
+ 	 */
+-	if (abs_offset > STEP_THRESHOLD) {
++	if (abs_offset > STEP_THRESHOLD || (option_mask32 & OPT_q)) {
+ 		/* Step the time and clamp down the poll interval.
+ 		 *
+ 		 * In NSET state an initial frequency correction is
