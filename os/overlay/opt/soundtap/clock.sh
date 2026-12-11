@@ -76,7 +76,7 @@ sync_clock() {
 # clock_kept: the long-running ntpd keep_clock started still runs.
 clock_kept() {
 	pid=$(cat "${NTPD_PID}" 2>/dev/null) # not started yet
-	[ -n "${pid}" ] && [ "$(cat "/proc/${pid}/comm" 2>/dev/null || true)" = ntpd ]
+	[ -n "${pid}" ] && [ "$(cat "/proc/${pid}/comm" 2>/dev/null || true)" = ntpd ] # gone: not kept
 }
 
 # The one-shot sync steps the clock once; after it a long-running ntpd keeps it, so weeks
