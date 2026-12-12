@@ -371,6 +371,123 @@ func TestChainMeterReplaysSoakLatency(t *testing.T) {
 	}
 }
 
+// replaySoak feeds a soak's sampled follower latency through a meter pair as the
+// follower's windows, one per sample, with the leader steady, and returns the latency the
+// leader set after each window.
+func replaySoak(t *testing.T, name string) []int {
+	t.Helper()
+
+	text, err := os.ReadFile("../../testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	milli := time.Millisecond
+	leader := chainSample{sink: 310 * milli, upstream: 0, backlog: 15 * milli}
+	pair := newMeterPair(leader)
+
+	var applied []int
+
+	for _, field := range strings.Fields(string(text)) {
+		ms, err := strconv.Atoi(field)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		follower := chainSample{sink: 300 * milli, upstream: time.Duration(ms-265) * milli, backlog: 0}
+		pair.window(leader, follower, leader, follower)
+		applied = append(applied, pair.applied)
+	}
+
+	return applied
+}
+
+// latencyChange is one change of the latency the leader set: at which window, by how much.
+type latencyChange struct{ window, by int }
+
+func latencyChanges(applied []int) []latencyChange {
+	var changes []latencyChange
+
+	for i := 1; i < len(applied); i++ {
+		if applied[i] != applied[i-1] {
+			changes = append(changes, latencyChange{i, applied[i] - applied[i-1]})
+		}
+	}
+
+	return changes
+}
+
+// Replays the follower latency of the alpha.27 soak (2026-12-11), sampled every 5 s, as in
+// TestChainMeterReplaysSoakLatency. With the WLA leading, the ST10's latency jumped by
+// 23-28 ms three times and the next change, 15-16 s later, undid it; replayed through the
+// filter of alpha.27 the same three pairs come out. No change of 20 ms or more may now be
+// undone by the next one. With the ST10 leading, the WLA's latency rose 40 ms at once and
+// stayed there; that must still be taken by the next window, as before.
+func TestChainMeterReplaysAlpha27Soak(t *testing.T) {
+	t.Parallel()
+
+	changes := latencyChanges(replaySoak(t, "multiroom-soak-alpha27-wla-st10.txt"))
+	for i := 1; i < len(changes); i++ {
+		a, b := changes[i-1], changes[i]
+		if max(a.by, -a.by) >= 20 && max(a.by+b.by, -a.by-b.by) < multiroom.LatencyStep && (a.by > 0) != (b.by > 0) {
+			t.Errorf("a %+d ms change at window %d was undone by %+d ms at window %d", a.by, a.window, b.by, b.window)
+		}
+	}
+
+	if len(changes) > 5 {
+		t.Errorf("WLA leading: %d latency changes in 75 minutes, want at most 5: %v", len(changes), changes)
+	}
+
+	const stepAt = 436 // the first window of the WLA's 40 ms rise
+
+	applied := replaySoak(t, "multiroom-soak-alpha27-st10-wla.txt")
+	if got := applied[stepAt+1] - applied[stepAt-1]; got < 30 {
+		t.Errorf("ST10 leading: the 40 ms rise moved the latency by %d ms after one window, want 30 or more", got)
+	}
+}
+
+// A follower's chain that stands 25-28 ms off for three windows, as in the alpha.27 soak,
+// and comes back moves the latency by less than a step; held for chainPersist windows it
+// is taken in full.
+func TestChainFilterWaitsOutAShortExcursion(t *testing.T) {
+	t.Parallel()
+
+	milli := time.Millisecond
+	base := chainSample{sink: 300 * milli, upstream: 60 * milli, backlog: 0}
+
+	for _, off := range []time.Duration{25 * milli, 28 * milli, -28 * milli} {
+		var filter chainFilter
+
+		for range 10 {
+			filter.take(base)
+		}
+
+		away := base
+		away.upstream += off
+
+		for window := range 3 {
+			if got := filter.take(away); (followerLatency(got) - followerLatency(base)).Abs() >= 10*milli {
+				t.Fatalf("%v off for %d windows moved the latency to %v", off, window+1, followerLatency(got))
+			}
+		}
+
+		for window := range 10 {
+			if got := filter.take(base); (followerLatency(got) - followerLatency(base)).Abs() >= 10*milli {
+				t.Fatalf("%v off and back: window %d after has the latency at %v", off, window+1, followerLatency(got))
+			}
+		}
+
+		for range chainPersist {
+			filter.take(away)
+		}
+
+		if got := filter.take(away); (followerLatency(got) - followerLatency(away)).Abs() >= 5*milli {
+			t.Fatalf("%v off for %d windows was smoothed to %v, want %v",
+				off, chainPersist+1, followerLatency(got), followerLatency(away))
+		}
+	}
+}
+
 // chainStep is a change of the chain TestChainMeterKeepsLeaderAndFollowerClose runs.
 type chainStep struct {
 	name              string
@@ -399,19 +516,20 @@ const chainSeeds = 1000
 // Across 1000 seeds, heavy-tailed noise alone changed latency 11.2 times per 120
 // windows on average (maximum 29) with one-window jumps, 4.3 (maximum 13) with
 // confirmation over 10 ms, and 2.3 (maximum 7) with confirmation over 20 ms. A change
-// of 30 ms or more in one part is still taken within one window with uniform noise, and
-// within up to 3 windows (38 ms) or 9 windows (30 ms) with 6 ms sd noise; smaller ones
-// and ramps go through the mean and take up to 12 windows, 23 for a ramp on both speakers.
+// of 60 ms in one part is still taken within one window. Since a change under chainJump
+// must hold for chainPersist windows, one of 30-38 ms takes up to 4 windows with uniform
+// noise (1 before) and up to 6 with 6 ms sd noise; smaller ones and ramps go through the
+// mean as before and take up to 12 windows, 23 for a ramp on both speakers.
 func TestChainMeterKeepsLeaderAndFollowerClose(t *testing.T) {
 	t.Parallel()
 
 	milli := time.Millisecond
 	steps := []chainStep{
-		{"follower +38 ms", 38 * milli, 0, false, noiseUniform6, 1, 10, 0},
+		{"follower +38 ms", 38 * milli, 0, false, noiseUniform6, 4, 10, 0},
 		{"follower +19 ms", 19 * milli, 0, false, noiseUniform6, 7, 10, 0},
 		{"leader -25 ms", 0, -25 * milli, false, noiseUniform6, 7, 10, 0},
 		{"follower +60 ms", 60 * milli, 0, false, noiseUniform6, 1, 10, 0},
-		{"leader -30 ms", 0, -30 * milli, false, noiseUniform6, 1, 10, 0},
+		{"leader -30 ms", 0, -30 * milli, false, noiseUniform6, 4, 10, 0},
 		{"both +19 ms", 19 * milli, 19 * milli, false, noiseUniform6, 12, 10, 0},
 		{"both +11 ms, no noise", 11 * milli, 11 * milli, false, noiseNone, 4, 10, 0},
 		{"both +11 ms", 11 * milli, 11 * milli, false, noiseUniform6, 8, 10, 0},
@@ -419,12 +537,12 @@ func TestChainMeterKeepsLeaderAndFollowerClose(t *testing.T) {
 		{"opposite 18 ms", 18 * milli, -18 * milli, false, noiseUniform6, 8, 10, 0},
 		{"both ramp 40 ms", 40 * milli, 40 * milli, true, noiseUniform6, 23, 10, 0},
 		{"no change", 0, 0, false, noiseUniform6, 0, 10, 0},
-		{"no change, heavy tails", 0, 0, false, noiseHeavy, 5, 7, 2.5},
+		{"no change, heavy tails", 0, 0, false, noiseHeavy, 6, 7, 2.5},
 		{"no change, 6 ms sd", 0, 0, false, noiseGauss6, 0, 6, 2},
-		{"follower +38 ms, 6 ms sd", 38 * milli, 0, false, noiseGauss6, 3, 6, 0},
+		{"follower +38 ms, 6 ms sd", 38 * milli, 0, false, noiseGauss6, 5, 7, 0},
 		{"follower -30 ms, 6 ms sd", -30 * milli, 0, false, noiseGauss6, 9, 6, 0},
-		{"both +15 ms, 6 ms sd", 15 * milli, 15 * milli, false, noiseGauss6, 11, 7, 0},
-		{"both ramp 40 ms, 6 ms sd", 40 * milli, 40 * milli, true, noiseGauss6, 23, 12, 0},
+		{"both +15 ms, 6 ms sd", 15 * milli, 15 * milli, false, noiseGauss6, 11, 8, 0},
+		{"both ramp 40 ms, 6 ms sd", 40 * milli, 40 * milli, true, noiseGauss6, 23, 13, 0},
 	}
 
 	for _, step := range steps {

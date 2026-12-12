@@ -458,27 +458,102 @@ func (st *chainState) publish(window chainSample, out chainOut) {
 // of TuneIn (2026-12-06). Over 8 windows (40 s) the noise is a third of that.
 const chainSmoothing = 8
 
-// Two consecutive windows at least chainDrift off the earlier mean on the same side
-// confirm a change, which the mean then takes at once; anything smaller goes through the
-// mean. At 10 ms, a 5 s window's noise on an ST10 following an ST20 confirmed 10-19 ms
-// changes about once every 100 s, each a hard resync, and the next pair often undid it:
-// 83 of the 90 changes in the 150-minute soak of 36f8dd3b. Replaying that soak's latency
-// at 20 ms gives 19 changes instead of 84 (TestChainMeterReplaysSoakLatency).
-const chainDrift = 20 * time.Millisecond
+// A window chainDrift or more off the mean starts a run on its side, and the run goes on
+// while each window stays at least half that far off the mean from before the run, on the
+// same side. A run of chainPersist windows that are chainDrift off on average confirms a
+// change, and so do two windows in a row chainJump or more off: the mean then takes the
+// change at once. Anything smaller or shorter goes through the mean.
+//
+// At 10 ms, a 5 s window's noise on an ST10 following an ST20 confirmed 10-19 ms changes
+// about once every 100 s, each a hard resync, and the next pair often undid it: 83 of the
+// 90 changes in the 150-minute soak of 36f8dd3b. Replaying that soak's latency at 20 ms
+// gives 19 changes instead of 84 (TestChainMeterReplaysSoakLatency).
+//
+// Two windows of 20 ms were still not enough: in the 75-minute soak of alpha.27 with a
+// WLA leading an ST10, three times a follower's chain stood about 25 ms off for some 15 s
+// and came back. Two windows confirmed each, and the return was confirmed 15 s later:
+// six hard resyncs for nothing (2026-12-11). A change under chainJump must now hold for
+// 25 s, and one that does not moves the mean by under a step (TestChainMeterReplaysAlpha27Soak).
+// A drift goes through the mean as before, and a jump of chainJump or more is still taken
+// after two windows.
+const (
+	chainDrift   = 20 * time.Millisecond
+	chainJump    = 35 * time.Millisecond
+	chainPersist = 5
+)
 
 // chainFilter smooths the windows of a speaker that plays steadily: a follower once it is
 // heard, and a leader. A held follower uses its raw windows, which the hold compares.
 type chainFilter struct {
-	mean, last chainSample // the smoothed chain and the window before
-	base       chainSample // the mean before last was taken in
-	ok, lastOK bool
-	held       bool // the follower is held: its raw windows count
+	mean   chainSample                 // the smoothed chain
+	recent []chainSample               // the last chainPersist windows, oldest first
+	runs   [len(chainParts{})]driftRun // a run off the mean per part
+	ok     bool
+	held   bool // the follower is held: its raw windows count
 }
 
 // chainParts are the two numbers a window feeds into a follower's latency: its own
 // chain, and the part of a leader's residual the window measures.
-func chainParts(s chainSample) [2]time.Duration {
-	return [2]time.Duration{followerLatency(s), s.backlog - s.sink}
+type chainParts [2]time.Duration
+
+// partsOf is a window's chainParts.
+func partsOf(s chainSample) chainParts {
+	return chainParts{followerLatency(s), s.backlog - s.sink}
+}
+
+// driftRun is a run of windows off the mean on one side, in one part.
+type driftRun struct {
+	from time.Duration // the part's mean when the run began
+	side int           // +1 above it, -1 below it, 0 no run
+	n    int           // windows in the run
+	big  int           // the last windows of the run in a row chainJump or more off from
+}
+
+// sideOf is the side of the mean off is on, 0 when it is less than limit off.
+func sideOf(off, limit time.Duration) int {
+	switch {
+	case off >= limit:
+		return 1
+	case off <= -limit:
+		return -1
+	default:
+		return 0
+	}
+}
+
+// next takes a window's part now against the part's mean. A run starts at a window
+// chainDrift off the mean and goes on while each window stays at least half that off the
+// mean from before it, on the same side, so one window of noise does not end it.
+func (r *driftRun) next(now, mean time.Duration) {
+	if r.side == 0 || sideOf(now-r.from, chainDrift/2) != r.side { //nolint:mnd // half
+		*r = driftRun{from: mean, side: sideOf(now-mean, chainDrift), n: 0, big: 0}
+		if r.side == 0 {
+			return
+		}
+	}
+
+	r.n++
+
+	if sideOf(now-r.from, chainJump) == r.side {
+		r.big++
+	} else {
+		r.big = 0
+	}
+}
+
+// confirmed reports how many of the last windows confirm a change, 0 for none: two in a
+// row chainJump off, or chainPersist that are chainDrift off on average (avg, their part).
+func (r *driftRun) confirmed(avg func(n int) time.Duration) int {
+	switch {
+	case r.side == 0:
+		return 0
+	case r.big >= 2: //nolint:mnd // two windows in a row
+		return 2 //nolint:mnd // the two
+	case r.n >= chainPersist && sideOf(avg(chainPersist)-r.from, chainDrift) == r.side:
+		return chainPersist
+	default:
+		return 0
+	}
 }
 
 // take returns the chain to act on for window: the window itself while the follower is
@@ -486,7 +561,7 @@ func chainParts(s chainSample) [2]time.Duration {
 // otherwise.
 func (f *chainFilter) take(window chainSample) chainSample {
 	if f.held || window.sink == 0 {
-		f.ok, f.lastOK = false, false
+		f.ok = false
 
 		return window
 	}
@@ -496,30 +571,39 @@ func (f *chainFilter) take(window chainSample) chainSample {
 
 // next takes a window and returns the smoothed chain.
 func (f *chainFilter) next(window chainSample) chainSample {
-	drifted := f.drifted(window)
-	before := f.mean
-
 	if !f.ok {
-		before = window
+		f.mean, f.recent, f.runs, f.ok = window, append(f.recent[:0], window), [len(chainParts{})]driftRun{}, true
+
+		return f.mean
+	}
+
+	f.recent = append(f.recent, window)
+	if len(f.recent) > chainPersist {
+		f.recent = f.recent[1:]
+	}
+
+	confirmed := 0
+	now, mean := partsOf(window), partsOf(f.mean)
+
+	for i := range now {
+		f.runs[i].next(now[i], mean[i])
+		confirmed = max(confirmed, f.runs[i].confirmed(func(n int) time.Duration {
+			return partsOf(meanSample(f.recent[len(f.recent)-n:]))[i]
+		}))
 	}
 
 	switch {
-	case !f.ok:
-		f.mean = window
-	case drifted:
-		f.mean = meanSample([]chainSample{f.last, window})
-	default:
+	case confirmed > 0:
+		f.mean = meanSample(f.recent[len(f.recent)-min(confirmed, len(f.recent)):])
+		f.runs = [len(chainParts{})]driftRun{}
+	case !f.extreme(window):
 		// Keep extreme windows for confirmation without moving the mean by a whole step.
-		if !f.extreme(window) {
-			toward := func(m, x time.Duration) time.Duration { return m + (x-m)/chainSmoothing }
-			f.mean = chainSample{
-				sink: toward(f.mean.sink, window.sink), upstream: toward(f.mean.upstream, window.upstream),
-				backlog: toward(f.mean.backlog, window.backlog),
-			}
+		toward := func(m, x time.Duration) time.Duration { return m + (x-m)/chainSmoothing }
+		f.mean = chainSample{
+			sink: toward(f.mean.sink, window.sink), upstream: toward(f.mean.upstream, window.upstream),
+			backlog: toward(f.mean.backlog, window.backlog),
 		}
 	}
-
-	f.ok, f.last, f.lastOK, f.base = true, window, true, before
 
 	return f.mean
 }
@@ -527,27 +611,9 @@ func (f *chainFilter) next(window chainSample) chainSample {
 // extreme reports whether one smoothed window could move either part by a full
 // latency step. Wait for confirmation before allowing such a window into the mean.
 func (f *chainFilter) extreme(window chainSample) bool {
-	now, mean := chainParts(window), chainParts(f.mean)
+	now, mean := partsOf(window), partsOf(f.mean)
 	for i := range now {
 		if (now[i] - mean[i]).Abs() >= chainSmoothing*time.Duration(multiroom.LatencyStep)*time.Millisecond {
-			return true
-		}
-	}
-
-	return false
-}
-
-// drifted reports whether window and the one before it are both chainDrift or more off,
-// on the same side in either part, the mean from before the one before was taken in.
-func (f *chainFilter) drifted(window chainSample) bool {
-	if !f.ok || !f.lastOK {
-		return false
-	}
-
-	now, before, mean := chainParts(window), chainParts(f.last), chainParts(f.base)
-	for i := range now {
-		a, b := now[i]-mean[i], before[i]-mean[i]
-		if (a >= chainDrift && b >= chainDrift) || (a <= -chainDrift && b <= -chainDrift) {
 			return true
 		}
 	}
