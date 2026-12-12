@@ -4,6 +4,7 @@
 package audio
 
 import (
+	"context"
 	"io"
 	"testing"
 	"time"
@@ -145,5 +146,74 @@ func TestNewSourceEndsWithItsFirstBlock(t *testing.T) {
 
 	if got := startsAfter(m, &state, true); got != trackRestartBlocks {
 		t.Fatalf("track change after the new source played after %d blocks, want %d", got, trackRestartBlocks)
+	}
+}
+
+// writeLate writes blocks into w as the owner's first Spotify play came in on 2026-12-12:
+// at half of real time for its first two seconds, then at four times, until ctx ends.
+func writeLate(ctx context.Context, w io.Writer) {
+	block := pcm(blockFrames, 1000)
+	start := time.Now()
+
+	for ctx.Err() == nil {
+		gap := blockDuration * 2
+		if time.Since(start) > 2*time.Second {
+			gap = blockDuration / 4
+		}
+
+		_, err := w.Write(block)
+		if err != nil {
+			return
+		}
+
+		time.Sleep(gap)
+	}
+}
+
+// A late source through the whole Mixer: after a track-change flush it ran dry and
+// stuttered, after a source switch it waits until it has caught up and plays without one.
+func TestLateNewSourcePlaysWithoutAnUnderrun(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name      string
+		flush     func(m *Mixer)
+		underruns bool
+	}{
+		{"track change", (*Mixer).Flush, true},
+		{"source switch", (*Mixer).NewSource, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := NewMixer(io.Discard, true)
+			ctx, cancel := context.WithCancel(t.Context())
+			pr, pw := io.Pipe()
+			done := make(chan struct{})
+
+			go func() { _ = m.Run(ctx, pr); close(done) }()
+
+			time.Sleep(100 * time.Millisecond) // Run is filling for its start
+			tc.flush(m)
+			time.Sleep(100 * time.Millisecond) // and has seen the flush
+
+			go writeLate(ctx, pw)
+
+			time.Sleep(5 * time.Second) // the source still writes, four times faster than it plays
+
+			got := m.Health().Underruns
+
+			cancel()
+			_ = pw.Close()
+			<-done
+
+			if tc.underruns && got == 0 {
+				t.Fatal("no underrun after a track-change flush: the test no longer feeds a late source")
+			}
+
+			if !tc.underruns && got != 0 {
+				t.Fatalf("%d underruns in a late new source's first five seconds, want 0", got)
+			}
+		})
 	}
 }
