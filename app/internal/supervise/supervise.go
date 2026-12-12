@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/childproc"
@@ -204,6 +205,12 @@ func (s *supervisor) runOnce(ctx context.Context) (time.Duration, bool) {
 	}
 
 	cmd.Stdout, cmd.Stderr = s.out, s.out
+	// Stopped, a process gets SIGTERM and stopGrace to exit, then SIGKILL. WaitDelay also
+	// bounds the wait for its output pipe: a child it left behind keeps that pipe open,
+	// and librespot's pause hook sleeps 60 s, so a Spotify switch-off took 59 s to apply.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = stopGrace
+
 	s.log.Info("start", "bin", name)
 
 	err := cmd.Start()
@@ -252,20 +259,35 @@ func (s *supervisor) runOnce(ctx context.Context) (time.Duration, bool) {
 	case done := <-s.stop:
 		// A deliberate stop (a follow change, a preempt) starts the next run at once
 		// and forgets earlier crashes: only an unexpected exit waits out the backoff.
-		_ = cmd.Process.Kill()
-
-		s.log.Debug("stopped", "bin", name, "err", <-exited)
+		s.log.Debug("stopped", "bin", name, "err", terminate(cmd, exited))
 		close(done)
 
 		s.restarts = freshRestarts()
 
 		return -1, true
 	case <-ctx.Done():
-		_ = cmd.Process.Kill()
-
-		s.log.Debug("stopped", "bin", name, "err", <-exited)
+		s.log.Debug("stopped", "bin", name, "err", terminate(cmd, exited))
 
 		return 0, false
+	}
+}
+
+// stopGrace is how long a stopped process has to exit after SIGTERM before SIGKILL, and
+// how long its output pipe may stay open after it exited.
+const stopGrace = time.Second
+
+// terminate stops cmd with SIGTERM, then SIGKILL after stopGrace, and returns its Wait
+// error from exited.
+func terminate(cmd *exec.Cmd, exited <-chan error) error {
+	_ = cmd.Process.Signal(syscall.SIGTERM)
+
+	select {
+	case err := <-exited:
+		return err
+	case <-time.After(stopGrace):
+		_ = cmd.Process.Kill()
+
+		return <-exited
 	}
 }
 

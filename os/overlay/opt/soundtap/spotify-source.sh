@@ -86,7 +86,7 @@ case "${PLAYER_EVENT:-}" in
           [ "$(cat "${PAUSE_STAMP}" 2>/dev/null || true)" = "${pause_token}" ] || exit 0 # removed = playback resumed
           post /api/source '{"source":"SPOTIFY","event":"stop"}'
           rm -f "${PAUSE_STAMP}"
-        ) &
+        ) </dev/null >/dev/null 2>&1 & # not librespot's output: a stopped librespot waited on it
         ;;
       *) ;;
     esac

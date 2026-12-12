@@ -24,6 +24,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - While the speaker is offline, the play button in the bar at the bottom is greyed out again.
 - A screen reader calls the dimmed area behind a sheet or the menu "Dismiss" again, instead of a second button named after the sheet.
 - The eye that shows a password lights up again under the mouse.
+- Switching Spotify or AirPlay off or on in the settings took up to a minute to apply after Spotify had been paused, and a Spotify preset pressed in that minute did not start. It now applies within a few seconds.
 - A Spotify preset that did not start when Spotify had just closed the speaker's session, which it does now and then, or shortly after a network drop. The speaker now logs in to Spotify again within a second of losing the session, and a preset pressed meanwhile waits for the new session and then plays.
 
 ## [v0.1.0-alpha.27] - 2026-12-11

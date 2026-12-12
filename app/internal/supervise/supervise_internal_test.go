@@ -393,3 +393,60 @@ func writeBin(t *testing.T, path string, content []byte) {
 func testSpec(name, bin string) Spec {
 	return Spec{Name: name, Bin: bin, Args: func() []string { return nil }, Env: nil, User: "", Caps: nil, Out: nil}
 }
+
+// A stop must not wait on a process that ignores SIGTERM, nor on a child it left behind
+// holding its output pipe: librespot's pause hook sleeps 60 s in the background, and a
+// Spotify switch-off took 59 s to apply (2026-12-12).
+func TestStopIsBoundedByTheGrace(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	starts := filepath.Join(dir, "starts")
+	bin := filepath.Join(dir, "daemon")
+
+	writeBin(t, bin, []byte("#!/bin/sh\ntrap '' TERM\necho start >>"+starts+"\nsleep 60 &\nexec sleep 60\n"))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	procs := NewProcesses()
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		Run(ctx, slog.New(slog.DiscardHandler), procs, "daemon", testSpec("daemon", bin))
+	}()
+
+	started := func() bool {
+		b, _ := os.ReadFile(starts)
+
+		return len(b) > 0
+	}
+	for deadline := time.Now().Add(5 * time.Second); !started(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("daemon did not start")
+		}
+	}
+
+	limit := 3*stopGrace + time.Second
+
+	began := time.Now()
+
+	procs.Restart("daemon")
+
+	if took := time.Since(began); took > limit {
+		t.Errorf("restart took %v, want under %v", took, limit)
+	}
+
+	began = time.Now()
+
+	cancel()
+
+	select {
+	case <-done:
+		if took := time.Since(began); took > limit {
+			t.Errorf("stop took %v, want under %v", took, limit)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Run did not return after its context ended")
+	}
+}
