@@ -354,14 +354,18 @@ func stopCodecVolume(t *testing.T, cancel context.CancelFunc, volume *codecVolum
 
 // A cut mutes the DAC at once and unmutes it once the queued PCM has played out; a second
 // cut before then moves the unmute, and the writer starts by unmuting what an earlier run
-// left muted.
+// left muted. The mutes run at the daemon's own priority, not reniced as a volume step is:
+// at nice 10 the mute landed up to 225 ms after the cut on the ST20 (2026-12-12).
 func TestCodecVolumeCutMutesTheDACUntilTheQueuePlayedOut(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
 	out, tool := filepath.Join(dir, "writes"), filepath.Join(dir, "tool")
 
-	err := os.WriteFile(tool, []byte("#!/bin/sh\necho \"$1=$2\" >> "+out+"\n"), 0o700)
+	// It looks at its own nice a moment after it started, after any renice.
+	script := "#!/bin/sh\nsleep 0.1\necho \"$1=$2@$(ps -o nice= -p $$ | tr -d ' ')\" >> " + out + "\n"
+
+	err := os.WriteFile(tool, []byte(script), 0o700)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +393,9 @@ func TestCodecVolumeCutMutesTheDACUntilTheQueuePlayedOut(t *testing.T) {
 		t.Fatalf("unmuted after %v, before the second cut's end", held)
 	}
 
-	want := []string{"--dac-mute=0", "--dac-mute=1", "--dac-mute=0"}
+	own := strconv.Itoa(processNice(t, os.Getpid()))
+
+	want := []string{"--dac-mute=0@" + own, "--dac-mute=1@" + own, "--dac-mute=0@" + own}
 	if got := lines(); !slices.Equal(got, want) {
 		t.Fatalf("writes %v, want %v", got, want)
 	}

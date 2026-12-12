@@ -60,23 +60,25 @@ func (s *sourceSwitch) Handoff(previous, next string) {
 	}
 
 	s.handedTo = next
-	// First: a script woken by the preempt (bt.sh) reads it to see it must stop.
+	// The previous source is over from here, and its cut comes before anything else: the DAC
+	// mute over what already left the Mixer lands a codec write later. Then what it queued
+	// for the DAC is dropped now, not after its daemon stopped: left in the jitter buffer it
+	// played on through the stop and the wait below, 2-3 s of Spotify after a power-off or a
+	// radio preset (2026-12-11). A flush fades to silence and keeps the McASP clocks running,
+	// so the cut does not click. Until the handoff ends nothing off the bus plays: what the
+	// stopping writer still puts on it (librespot, for half a second after its pause) is the
+	// old stream's tail as well.
+	if previous != next && s.drop != nil && !idleSource(previous) {
+		s.drop(true)
+		defer s.drop(false)
+	}
+	// A script woken by the preempt (bt.sh) reads it to see it must stop.
 	if s.publish != nil {
 		s.publish(next)
 	}
 
 	if previous == next {
 		return
-	}
-	// The previous source is over from here: drop what it has queued for the DAC now, not
-	// after its daemon stopped. Left in the jitter buffer it played on through the stop and
-	// the wait below, 2-3 s of Spotify after a power-off or a radio preset (2026-12-11).
-	// A flush fades to silence and keeps the McASP clocks running, so the cut does not click.
-	// Until the handoff ends nothing off the bus plays: what the stopping writer still puts on
-	// it (librespot, for half a second after its pause) is the old stream's tail as well.
-	if s.drop != nil && !idleSource(previous) {
-		s.drop(true)
-		defer s.drop(false)
 	}
 
 	s.processes.Preempt(previous, next)

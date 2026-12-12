@@ -275,19 +275,23 @@ func TestHandoffDropsTheOldSourceAtOnce(t *testing.T) {
 
 	pub := &published{mu: sync.Mutex{}, sources: nil}
 	testSwitch := newTestSwitch(processes, func() { step("quiet") }, pub)
+	testSwitch.publish = func(string) { step("publish") }
 	testSwitch.drop = func(begin bool) { step(map[bool]string{true: "cut", false: "play"}[begin]) }
 
 	testSwitch.Handoff(sourceStandby, sourceSpotify)
 
-	if len(steps) != 0 {
-		t.Fatalf("leaving standby: %v", steps)
+	if got := strings.Join(steps, " "); got != "publish" {
+		t.Fatalf("leaving standby: %q, want only %q", got, "publish")
 	}
 
+	steps = nil
+
 	testSwitch.Handoff(sourceSpotify, sourceTuneIn)
-	// The bus plays nothing from the cut until the old writer went quiet: what librespot
-	// writes after its pause reached the DAC after the cut's mute had ended (ST20, 2026-12-12).
-	if got := strings.Join(steps, " "); got != "cut stop quiet play" {
-		t.Fatalf("handoff steps %q, want %q", got, "cut stop quiet play")
+	// The cut comes first, so the DAC mute lands as early as it can. The bus plays nothing
+	// from the cut until the old writer went quiet: what librespot writes after its pause
+	// reached the DAC after the cut's mute had ended (ST20, 2026-12-12).
+	if got := strings.Join(steps, " "); got != "cut publish stop quiet play" {
+		t.Fatalf("handoff steps %q, want %q", got, "cut publish stop quiet play")
 	}
 }
 
