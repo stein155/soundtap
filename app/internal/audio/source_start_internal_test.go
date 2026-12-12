@@ -10,20 +10,38 @@ import (
 	"time"
 )
 
+// lateStart is how far a late source's first block is moved back: its blocks then came in
+// at a fraction of real time.
+const lateStart = 10 * time.Second
+
+// newFillState is a Run state with room for queue blocks.
+func newFillState(queue int) mixRun {
+	var state mixRun
+
+	state.ch, state.seenFlush, state.fillGrew = make(chan pcmBlock, queue), 0, time.Now()
+
+	return state
+}
+
+// queueBlock queues one block of the current flush generation and lets checkFill look.
+func queueBlock(mixer *Mixer, state *mixRun) {
+	state.ch <- pcmBlock{pcm: pcm(blockFrames, 1000), gen: mixer.flushGen.Load(), end: nil}
+
+	mixer.checkFill(state)
+}
+
 // startsAfter fills the queue a block at a time after a flush and reports how many blocks
-// were queued when the Mixer let the stream play. A late source's blocks came in over
-// ten seconds; the others at once.
-func startsAfter(m *Mixer, state *mixRun, late bool) int {
-	m.noteFlush(state)
+// were queued when the Mixer let the stream play. A new source's first block is moved
+// back by earlier, so its blocks came in that much later than real time.
+func startsAfter(mixer *Mixer, state *mixRun, earlier time.Duration) int {
+	mixer.noteFlush(state)
 	state.forceGap = false
 
 	for queued := 1; queued <= cap(state.ch); queued++ {
-		state.ch <- pcmBlock{pcm: pcm(blockFrames, 1000), gen: m.flushGen.Load(), end: nil}
+		queueBlock(mixer, state)
 
-		m.checkFill(state)
-
-		if late && queued == 1 && state.newSource {
-			state.firstQueued = state.firstQueued.Add(-10 * time.Second)
+		if queued == 1 && state.newSource {
+			state.firstQueued = state.firstQueued.Add(-earlier)
 		}
 
 		if !state.filling {
@@ -32,6 +50,12 @@ func startsAfter(m *Mixer, state *mixRun, late bool) int {
 	}
 
 	return -1
+}
+
+// switchThenFlush is a source switch and the plain flush that can follow it.
+func switchThenFlush(mixer *Mixer) {
+	mixer.NewSource()
+	mixer.Flush()
 }
 
 // A Spotify preset pressed while radio played, or after a power-off, started behind the
@@ -46,34 +70,32 @@ func TestNewSourceWaitsForThePrebufferOnlyWhenLate(t *testing.T) {
 
 	prebuffer := int(st20 / blockDuration)
 
-	for _, tc := range []struct {
-		name  string
-		flush func(m *Mixer)
-		late  bool
-		want  int
+	for _, scenario := range []struct {
+		name    string
+		flush   func(mixer *Mixer)
+		earlier time.Duration
+		want    int
 	}{
-		{"track change", (*Mixer).Flush, false, trackRestartBlocks},
-		{"late track change", (*Mixer).Flush, true, trackRestartBlocks},
-		{"source switch", (*Mixer).NewSource, false, trackRestartBlocks},
-		{"late source switch", (*Mixer).NewSource, true, prebuffer},
+		{"track change", (*Mixer).Flush, 0, trackRestartBlocks},
+		{"late track change", (*Mixer).Flush, lateStart, trackRestartBlocks},
+		{"source switch", (*Mixer).NewSource, 0, trackRestartBlocks},
+		{"late source switch", (*Mixer).NewSource, lateStart, prebuffer},
 		// The switch's later plain flush (the claim's, or a track flush before the new
 		// source played) must not make it a track change.
-		{"late source switch, then a flush", func(m *Mixer) { m.NewSource(); m.Flush() }, true, prebuffer},
+		{"late source switch, then a flush", switchThenFlush, lateStart, prebuffer},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(scenario.name, func(t *testing.T) {
 			t.Parallel()
 
-			m := NewMixer(io.Discard, true)
-			m.SetPrebuffer(st20)
+			mixer := NewMixer(io.Discard, true)
+			mixer.SetPrebuffer(st20)
 
-			var state mixRun
+			state := newFillState(prebuffer + sourceBufferBlocks)
 
-			state.ch, state.seenFlush, state.fillGrew = make(chan pcmBlock, prebuffer+sourceBufferBlocks), 0, time.Now()
+			scenario.flush(mixer)
 
-			tc.flush(m)
-
-			if got := startsAfter(m, &state, tc.late); got != tc.want {
-				t.Fatalf("played after %d blocks queued, want %d", got, tc.want)
+			if got := startsAfter(mixer, &state, scenario.earlier); got != scenario.want {
+				t.Fatalf("played after %d blocks queued, want %d", got, scenario.want)
 			}
 		})
 	}
@@ -84,29 +106,25 @@ func TestNewSourceWaitsForThePrebufferOnlyWhenLate(t *testing.T) {
 func TestLateNewSourceWaitsThroughAStall(t *testing.T) {
 	t.Parallel()
 
-	m := NewMixer(io.Discard, true)
+	mixer := NewMixer(io.Discard, true)
+	state := newFillState(sourceBufferBlocks)
 
-	var state mixRun
+	mixer.NewSource()
+	mixer.noteFlush(&state)
 
-	state.ch, state.seenFlush, state.fillGrew = make(chan pcmBlock, sourceBufferBlocks), 0, time.Now()
-
-	m.NewSource()
-	m.noteFlush(&state)
 	state.forceGap = false
 
-	queue := func(n int) {
-		for range n {
-			state.ch <- pcmBlock{pcm: pcm(blockFrames, 1000), gen: m.flushGen.Load(), end: nil}
-		}
-
-		m.checkFill(&state)
+	for range trackRestartBlocks - 1 {
+		queueBlock(mixer, &state)
 	}
 
-	queue(trackRestartBlocks - 1)
 	state.firstQueued = state.firstQueued.Add(-5 * time.Second)
-	queue(1)
+
+	queueBlock(mixer, &state)
+
 	state.fillGrew = state.fillGrew.Add(-time.Second)
-	m.checkFill(&state)
+
+	mixer.checkFill(&state)
 
 	if !state.filling {
 		t.Fatal("a late new source played half a second after a stall")
@@ -122,36 +140,33 @@ func TestLateNewSourceWaitsThroughAStall(t *testing.T) {
 func TestNewSourceEndsWithItsFirstBlock(t *testing.T) {
 	t.Parallel()
 
-	m := NewMixer(io.Discard, true)
+	mixer := NewMixer(io.Discard, true)
+	state := newFillState(sourceBufferBlocks)
 
-	var state mixRun
+	mixer.NewSource()
 
-	state.ch, state.seenFlush, state.fillGrew = make(chan pcmBlock, sourceBufferBlocks), 0, time.Now()
-
-	m.NewSource()
-
-	if got := startsAfter(m, &state, true); got != prebufferBlocks {
+	if got := startsAfter(mixer, &state, lateStart); got != prebufferBlocks {
 		t.Fatalf("late new source played after %d blocks, want %d", got, prebufferBlocks)
 	}
 
-	if block, _ := m.takeSource(t.Context(), &state); len(block) == 0 {
+	if block, _ := mixer.takeSource(t.Context(), &state); len(block) == 0 {
 		t.Fatal("no block after the fill")
 	}
 
-	m.Flush()
+	mixer.Flush()
 
 	for len(state.ch) > 0 {
 		<-state.ch
 	}
 
-	if got := startsAfter(m, &state, true); got != trackRestartBlocks {
+	if got := startsAfter(mixer, &state, lateStart); got != trackRestartBlocks {
 		t.Fatalf("track change after the new source played after %d blocks, want %d", got, trackRestartBlocks)
 	}
 }
 
-// writeLate writes blocks into w as the owner's first Spotify play came in on 2026-12-12:
+// writeLate writes blocks into bus as the owner's first Spotify play came in on 2026-12-12:
 // at half of real time for its first two seconds, then at four times, until ctx ends.
-func writeLate(ctx context.Context, w io.Writer) {
+func writeLate(ctx context.Context, bus io.Writer) {
 	block := pcm(blockFrames, 1000)
 	start := time.Now()
 
@@ -161,7 +176,7 @@ func writeLate(ctx context.Context, w io.Writer) {
 			gap = blockDuration / 4
 		}
 
-		_, err := w.Write(block)
+		_, err := bus.Write(block)
 		if err != nil {
 			return
 		}
@@ -170,50 +185,55 @@ func writeLate(ctx context.Context, w io.Writer) {
 	}
 }
 
+// underrunsWithLateSource runs a Mixer, flushes it with flush and feeds it writeLate's
+// source; it reports the underruns in the source's first five seconds.
+func underrunsWithLateSource(t *testing.T, flush func(mixer *Mixer)) uint64 {
+	t.Helper()
+
+	mixer := NewMixer(io.Discard, true)
+	ctx, cancel := context.WithCancel(t.Context())
+	busReader, busWriter := io.Pipe()
+	done := make(chan struct{})
+
+	go func() { _ = mixer.Run(ctx, busReader); close(done) }()
+
+	time.Sleep(100 * time.Millisecond) // Run is filling for its start
+	flush(mixer)
+	time.Sleep(100 * time.Millisecond) // and has seen the flush
+
+	go writeLate(ctx, busWriter)
+
+	time.Sleep(5 * time.Second) // the source still writes, four times faster than it plays
+
+	got := mixer.Health().Underruns
+
+	cancel()
+
+	_ = busWriter.Close()
+
+	<-done
+
+	return got
+}
+
 // A late source through the whole Mixer: after a track-change flush it ran dry and
 // stuttered, after a source switch it waits until it has caught up and plays without one.
 func TestLateNewSourcePlaysWithoutAnUnderrun(t *testing.T) {
 	t.Parallel()
 
-	for _, tc := range []struct {
-		name      string
-		flush     func(m *Mixer)
-		underruns bool
-	}{
-		{"track change", (*Mixer).Flush, true},
-		{"source switch", (*Mixer).NewSource, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
+	t.Run("track change", func(t *testing.T) {
+		t.Parallel()
 
-			m := NewMixer(io.Discard, true)
-			ctx, cancel := context.WithCancel(t.Context())
-			pr, pw := io.Pipe()
-			done := make(chan struct{})
+		if underrunsWithLateSource(t, (*Mixer).Flush) == 0 {
+			t.Fatal("no underrun after a track-change flush: the test no longer feeds a late source")
+		}
+	})
 
-			go func() { _ = m.Run(ctx, pr); close(done) }()
+	t.Run("source switch", func(t *testing.T) {
+		t.Parallel()
 
-			time.Sleep(100 * time.Millisecond) // Run is filling for its start
-			tc.flush(m)
-			time.Sleep(100 * time.Millisecond) // and has seen the flush
-
-			go writeLate(ctx, pw)
-
-			time.Sleep(5 * time.Second) // the source still writes, four times faster than it plays
-
-			got := m.Health().Underruns
-
-			cancel()
-			_ = pw.Close()
-			<-done
-
-			if tc.underruns && got == 0 {
-				t.Fatal("no underrun after a track-change flush: the test no longer feeds a late source")
-			}
-
-			if !tc.underruns && got != 0 {
-				t.Fatalf("%d underruns in a late new source's first five seconds, want 0", got)
-			}
-		})
-	}
+		if got := underrunsWithLateSource(t, (*Mixer).NewSource); got != 0 {
+			t.Fatalf("%d underruns in a late new source's first five seconds, want 0", got)
+		}
+	})
 }

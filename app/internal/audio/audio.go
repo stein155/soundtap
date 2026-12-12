@@ -83,6 +83,10 @@ const (
 	// a block every 20 ms, so it never trips this.
 	fillStall = 500 * time.Millisecond
 
+	// inTimeSlack: a new source whose blocks came in at least at 1 - 1/inTimeSlack of real
+	// time keeps up (newSourceReady).
+	inTimeSlack = 10
+
 	// blockDuration is how long one block plays.
 	blockDuration = blockFrames * time.Second / SampleRate
 
@@ -203,6 +207,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		sinkNonzeroBlocks:   atomic.Uint64{},
 		underruns:           atomic.Uint64{},
 		flushGen:            atomic.Uint64{},
+		sourceFlush:         atomic.Uint64{},
 		flushAck:            atomic.Uint64{},
 		flushWaitMu:         sync.Mutex{},
 		flushWakeMu:         sync.Mutex{},
@@ -513,9 +518,10 @@ func (m *Mixer) newSourceReady(state *mixRun, queued int, stalled bool, now time
 		state.firstQueued = now
 	}
 
-	// What came in against the time it took, the first block's 20 ms included, with a tenth
-	// of slack for a source paced at real time whose blocks arrive in bursts.
-	inTime := time.Duration(queued)*blockDuration*10 >= now.Sub(state.firstQueued)*9
+	// What came in against the time it took, the first block's 20 ms included, with
+	// inTimeSlack for a source paced at real time whose blocks arrive in bursts.
+	took := now.Sub(state.firstQueued)
+	inTime := time.Duration(queued)*blockDuration >= took-took/inTimeSlack
 
 	return queued >= m.refillTarget() || inTime && (queued >= trackRestartBlocks || stalled)
 }
