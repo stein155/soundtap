@@ -1,26 +1,34 @@
-Bose wyłączył aplikację i chmurę SoundTouch. SoundTap utrzymuje Twoje głośniki przy życiu: ta aplikacja instaluje SoundTap, otwarte oprogramowanie układowe, na Twoich głośnikach SoundTouch, a potem znów odtwarzasz na nich muzykę.
+SoundTouch taki, jaki powinien być.
 
-Z Bose na SoundTap
+SoundTap to nowe oprogramowanie dla Twojego głośnika Bose SoundTouch. Zastępuje oprogramowanie Bose bezpośrednio na głośniku, dzięki czemu głośnik działa dalej bez aplikacji i chmury Bose, bez konta, i potrafi więcej, niż SoundTouch kiedykolwiek potrafił.
+
+Dlaczego: w maju 2026 roku Bose wyłączył chmurę SoundTouch. SoundTap daje Twojemu głośnikowi drugie życie.
+
+Zainstaluj z tej aplikacji
 • Aplikacja znajduje głośniki SoundTouch w Twojej sieci Wi-Fi
-• Jedno dotknięcie instaluje SoundTap; głośnik zrobi resztę w kilka minut
-• Powrót do Bose pozostaje możliwy
+• Jedno dotknięcie instaluje SoundTap; resztę głośnik zrobi sam w kilka minut
+• Powrót do Bose nadal jest możliwy
 
-Słuchaj muzyki
-• Radio (TuneIn), Spotify, AirPlay, Bluetooth i własne serwery multimediów
-• Sześć ustawień wstępnych na przyciskach głośnika i na pilocie
-• Grupuj głośniki, aby grały równo, każdy z własną głośnością
-• Wyłącznik czasowy, budzik, ustawienia dźwięku i wyświetlacza, Wi-Fi i aktualizacje
+Czego SoundTouch nigdy nie miał
+• AirPlay 2 na każdym głośniku, teraz także na SoundTouch 20
+• Multiroom z dowolnym sprzętem: wszystkie głośniki grają synchronicznie, każdy z własną głośnością
+• Wbudowany Home Assistant, przez MQTT
+• Twoja własna muzyka z NAS-a lub serwera multimediów
+• Aktualizacje, które wciąż przychodzą, podpisane i zachowywane dopiero wtedy, gdy działają
 
-Bez konta, bez chmury, bez reklam, bez śledzenia. Aplikacja komunikuje się tylko z Twoimi głośnikami w Twojej własnej sieci.
+Wszystko, co znasz, nadal tu jest
+Sześć ustawień wstępnych i przyciski na głośniku, pilot, radio internetowe, Spotify Connect, budzik i wyłącznik czasowy, zegar w SoundTouch 20, Bluetooth i AUX.
+
+Bez chmury, bez konta, bez reklam, bez śledzenia. Aplikacja komunikuje się tylko z Twoimi głośnikami w Twojej własnej sieci.
 
 Wczesny dostęp
-SoundTap jest w wersji alfa: działa codziennie na naszych własnych głośnikach i wciąż się rozwija. Daj nam znać przez stronę internetową, na co trafisz.
+SoundTap jest w wersji alfa: nie każda funkcja została już przetestowana na każdym modelu. Strona zgodności w witrynie pokazuje, co działało na którym głośniku.
 
 Cena dla wspierających
-SoundTap jest darmowy i open source (GPL-3.0). Każdy głośnik udostępnia też własne sterowanie w Twojej przeglądarce, bez opłat. Kupując aplikację, wspierasz tę pracę: dochód trafia na wersję na iOS, a z czasem na to, by ta aplikacja stała się darmowa.
+SoundTap jest darmowy i otwartoźródłowy (GPL-3.0). Każdy głośnik udostępnia też własne sterowanie w Twojej przeglądarce, bezpłatnie. Kupując aplikację, wspierasz tę pracę: dochód trafi na wersję na iOS, a z czasem na to, by ta aplikacja stała się darmowa.
 
-Działa z SoundTouch 10, 20 i 300 oraz z adapterem Wireless Link (zobacz listę zgodności na stronie internetowej).
+Dla SoundTouch 10, 20 i 300 oraz adaptera Wireless Link. Obsługa pozostałych głośników SoundTouch jest planowana, a wersja zapoznawcza dla nich jest już dostępna.
 
-SoundTap to niezależny projekt, niepowiązany z firmą Bose ani przez nią niezatwierdzony. SoundTouch jest znakiem towarowym Bose Corporation, wymienionym tutaj wyłącznie po to, by wskazać, z którymi głośnikami działa.
+SoundTap to niezależny projekt, niepowiązany z firmą Bose ani przez nią niezatwierdzony. SoundTouch jest znakiem towarowym Bose Corporation, wymienionym tu tylko po to, by wskazać, z jakimi głośnikami działa.
 
-Kod źródłowy, dokumentacja i pomoc: https://github.com/stein155/soundtap
+Instrukcja instalacji, obsługiwane głośniki i pomoc: https://stein155.github.io/soundtap/

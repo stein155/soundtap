@@ -1,26 +1,34 @@
-A Bose leállította SoundTouch alkalmazását és felhőjét. A SoundTap életben tartja hangszóróit: ez az alkalmazás felteszi SoundTouch hangszóróira a SoundTapet, egy nyílt firmware-t, és utána újra zenét hallgathat rajtuk.
+SoundTouch, ahogy lennie kellett volna.
 
-A Bose-tól a SoundTapig
-• Az alkalmazás megtalálja a SoundTouch hangszórókat a Wi-Fi-hálózatán
-• Egy koppintás telepíti a SoundTapet; a többit néhány perc alatt elvégzi a hangszóró
-• A visszatérés a Bose-hoz továbbra is lehetséges
+A SoundTap új szoftver a Bose SoundTouch hangszórójához. Magán a hangszórón váltja le a Bose szoftverét, így a hangszóró a Bose appja és felhője nélkül, fiók nélkül is tovább működik, és többet tud, mint a SoundTouch valaha.
 
-Zenehallgatás
-• Rádió (TuneIn), Spotify, AirPlay, Bluetooth és saját médiaszerverei
-• A hat programhely a hangszóró gombjain és a távirányítón
-• Hangszórók csoportosítása, hogy együtt szóljanak, mindegyik a saját hangerején
-• Elalvásidőzítő, ébresztő, hang- és kijelzőbeállítások, Wi-Fi és frissítések
+Miért: 2026 májusában a Bose lekapcsolta a SoundTouch-felhőt. A SoundTap második életet ad a hangszórójának.
 
-Nincs fiók, nincs felhő, nincsenek hirdetések, nincs követés. Az alkalmazás csak az Ön hangszóróival kommunikál, az Ön saját hálózatán.
+Telepítse ebből az appból
+• Az app megkeresi a SoundTouch hangszórókat a Wi-Fi-hálózatán
+• Egy koppintással települ a SoundTap; a többit néhány perc alatt elvégzi a hangszóró
+• A visszatérés a Bose szoftveréhez továbbra is lehetséges
+
+Amit a SoundTouch sosem tudott
+• AirPlay 2 minden hangszórón, most már a SoundTouch 20-on is
+• Multiroom bármivel: minden hangszóró együtt szól, mindegyik a saját hangerején
+• Beépített Home Assistant, MQTT-n keresztül
+• A saját zenéje NAS-ról vagy médiaszerverről
+• Frissítések, amelyek továbbra is érkeznek: alá vannak írva, és csak akkor maradnak meg, ha működnek
+
+Minden megmaradt, ami eddig is megvolt
+A hat programhely és a hangszóró gombjai, a távirányító, az internetes rádió, a Spotify Connect, az ébresztő és az elalvásidőzítő, a SoundTouch 20 órája, a Bluetooth és az AUX.
+
+Nincs felhő, nincs fiók, nincsenek hirdetések, nincs követés. Az app csak az Ön hangszóróival kommunikál, a saját hálózatán.
 
 Korai hozzáférés
-A SoundTap alfa állapotban van: minden nap működik a saját hangszóróinkon, és folyamatosan fejlődik. A weboldalon keresztül jelezze, mit tapasztal.
+A SoundTap alfa állapotban van: még nem minden funkciót teszteltek minden modellen. A weboldal kompatibilitási oldala megmutatja, mi melyik hangszórón futott már.
 
 Támogatói ár
-A SoundTap ingyenes és nyílt forráskódú (GPL-3.0). Minden hangszóró a saját vezérlőit is elérhetővé teszi az Ön böngészőjében, díjmentesen. Az alkalmazás megvásárlásával a munkát támogatja: a bevétel egy iOS-verzióra, idővel pedig arra megy, hogy ez az alkalmazás ingyenes legyen.
+A SoundTap ingyenes és nyílt forráskódú (GPL-3.0). Minden hangszóró a saját vezérlőit is elérhetővé teszi az Ön böngészőjében, díjmentesen. Az app megvásárlásával a munkát támogatja: a bevétel egy iOS-verzióra, idővel pedig arra fordítódik, hogy ez az app ingyenes legyen.
 
-Működik a SoundTouch 10, 20 és 300 hangszórókkal, valamint a Wireless Link adapterrel (lásd a kompatibilitási listát a weboldalon).
+A SoundTouch 10, 20 és 300 hangszórókhoz, valamint a Wireless Link adapterhez. A többi SoundTouch hangszóró támogatása tervben van, és ezekhez már elérhető egy előzetes verzió.
 
-A SoundTap független projekt, nem áll kapcsolatban a Bose-zal, és a Bose nem hagyta jóvá. A SoundTouch a Bose Corporation védjegye, és itt csak annak jelzésére szerepel, hogy mely hangszórókkal működik.
+A SoundTap független projekt, nem kapcsolódik a Bose-hoz, és a Bose nem hagyta jóvá. A SoundTouch a Bose Corporation védjegye, és itt csak azért szerepel, hogy jelezze, mely hangszórókkal működik.
 
-Forráskód, dokumentáció és támogatás: https://github.com/stein155/soundtap
+Telepítési útmutató, támogatott hangszórók és súgó: https://stein155.github.io/soundtap/

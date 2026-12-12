@@ -1,26 +1,34 @@
-Bose a oprit aplicația și cloudul SoundTouch. SoundTap vă ține difuzoarele în funcțiune: această aplicație instalează SoundTap, un firmware deschis, pe difuzoarele dumneavoastră SoundTouch, iar apoi puteți asculta din nou muzică pe ele.
+SoundTouch, așa cum trebuia să fie.
 
-De la Bose la SoundTap
-• Aplicația găsește difuzoarele SoundTouch din rețeaua Wi-Fi
+SoundTap este software nou pentru difuzorul dumneavoastră Bose SoundTouch. Înlocuiește software-ul Bose chiar pe difuzor, astfel încât difuzorul continuă să funcționeze fără aplicația și cloudul Bose, fără cont, și face mai mult decât a făcut vreodată SoundTouch.
+
+De ce: în mai 2026, Bose a oprit cloudul SoundTouch. SoundTap îi dă difuzorului dumneavoastră o a doua viață.
+
+Instalați-l din această aplicație
+• Aplicația găsește difuzoarele SoundTouch din rețeaua dumneavoastră Wi-Fi
 • O singură atingere instalează SoundTap; difuzorul face restul în câteva minute
 • Revenirea la Bose rămâne posibilă
 
-Ascultați muzică
-• Radio (TuneIn), Spotify, AirPlay, Bluetooth și propriile servere media
-• Cele șase presetări, pe butoanele difuzorului și pe telecomandă
-• Grupați difuzoarele ca să cânte sincronizat, fiecare la propriul volum
-• Temporizator de oprire, alarmă, setări de sunet și afișaj, Wi-Fi și actualizări
+Ce n-a avut niciodată SoundTouch
+• AirPlay 2 pe fiecare difuzor, acum și pe SoundTouch 20
+• Multiroom cu orice: toate difuzoarele sincronizate, fiecare cu volumul lui
+• Home Assistant integrat, prin MQTT
+• Muzica dumneavoastră de pe un NAS sau un server media
+• Actualizări care vin în continuare, semnate și păstrate doar după ce funcționează
 
-Fără cont, fără cloud, fără reclame, fără urmărire. Aplicația comunică doar cu difuzoarele dumneavoastră, în propria rețea.
+Tot ce aveați e încă acolo
+Cele șase presetări și butoanele de pe difuzor, telecomanda, radioul pe internet, Spotify Connect, alarma și temporizatorul de oprire, ceasul de pe SoundTouch 20, Bluetooth și AUX.
+
+Fără cloud, fără cont, fără reclame, fără urmărire. Aplicația comunică doar cu difuzoarele dumneavoastră, în propria rețea.
 
 Acces timpuriu
-SoundTap este în faza alfa: funcționează zilnic pe propriile noastre difuzoare și încă se dezvoltă. Spuneți-ne prin intermediul site-ului ce descoperiți.
+SoundTap este în stadiu alfa: nu toate funcțiile au fost încă testate pe fiecare model. Pagina de compatibilitate de pe site arată ce a rulat pe ce difuzor.
 
 Preț de susținător
-SoundTap este gratuit și open source (GPL-3.0). Fiecare difuzor oferă și propriile comenzi în browser, fără niciun cost. Cumpărând aplicația, susțineți munca: veniturile merg către o versiune pentru iOS și, în timp, către a face această aplicație gratuită.
+SoundTap este gratuit și open source (GPL-3.0). Fiecare difuzor își oferă și propriile comenzi în browserul dumneavoastră, fără costuri. Cumpărând aplicația susțineți munca: încasările merg către o versiune pentru iOS și, cu timpul, către a face această aplicație gratuită.
 
-Funcționează cu SoundTouch 10, 20 și 300 și cu adaptorul Wireless Link (consultați lista de compatibilitate de pe site).
+Pentru SoundTouch 10, 20 și 300 și adaptorul Wireless Link. Suportul pentru celelalte difuzoare SoundTouch este planificat, iar o versiune de previzualizare pentru ele este deja disponibilă.
 
-SoundTap este un proiect independent, neafiliat cu Bose și neaprobat de Bose. SoundTouch este o marcă comercială a Bose Corporation, menționată aici doar pentru a arăta cu ce difuzoare funcționează.
+SoundTap este un proiect independent, neafiliat cu Bose și neaprobat de Bose. SoundTouch este o marcă comercială a Bose Corporation, menționată aici doar pentru a indica difuzoarele cu care funcționează SoundTap.
 
-Cod sursă, documentație și asistență: https://github.com/stein155/soundtap
+Ghid de instalare, difuzoare compatibile și ajutor: https://stein155.github.io/soundtap/
