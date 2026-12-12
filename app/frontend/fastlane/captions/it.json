@@ -1,8 +1,6 @@
 {
-  "found": "Il tuo diffusore Bose, trovato sul Wi-Fi",
-  "confirm": "Un tocco e passa a SoundTap",
-  "installing": "Il diffusore lo installa da solo",
-  "done": "Fatto: il diffusore è di nuovo tuo",
+  "intro": "Ridai vita al tuo altoparlante SoundTouch",
+  "introSub": "Installa SoundTap sull’altoparlante direttamente dall’app",
   "home": "Radio, Spotify e la tua musica",
   "now": "Riproduci, raggruppa e regola il volume"
 }

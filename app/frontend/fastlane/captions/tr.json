@@ -1,8 +1,6 @@
 {
-  "found": "Bose hoparlörünüz Wi-Fi'da bulundu",
-  "confirm": "Tek dokunuşla SoundTap'e geçer",
-  "installing": "Hoparlör kurulumu kendisi yapar",
-  "done": "Bitti: hoparlörünüz yine sizin",
+  "intro": "SoundTouch hoparlörünüze yeniden hayat verin",
+  "introSub": "SoundTap'i doğrudan uygulamadan hoparlörünüze kurun",
   "home": "Radyo, Spotify ve kendi müziğiniz",
   "now": "Çalın, gruplayın, sesi ayarlayın"
 }

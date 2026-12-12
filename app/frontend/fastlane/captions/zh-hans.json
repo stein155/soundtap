@@ -1,8 +1,6 @@
 {
-  "found": "在 Wi-Fi 中找到扬声器",
-  "confirm": "轻点一下，迁移到 SoundTap",
-  "installing": "扬声器自行完成安装",
-  "done": "完成：扬声器重归您所有",
+  "intro": "让你的 SoundTouch 音箱重获新生",
+  "introSub": "直接从 App 把 SoundTap 安装到音箱上",
   "home": "电台、Spotify 和您的音乐",
   "now": "播放、分组、调节音量"
 }

@@ -1,8 +1,6 @@
 {
-  "found": "Twój głośnik Bose, znaleziony w Wi-Fi",
-  "confirm": "Jednym dotknięciem na SoundTap",
-  "installing": "Głośnik sam wszystko instaluje",
-  "done": "Gotowe: głośnik znów jest Twój",
+  "intro": "Przywróć do życia swój głośnik SoundTouch",
+  "introSub": "Zainstaluj SoundTap na głośniku prosto z aplikacji",
   "home": "Radio, Spotify i Twoja muzyka",
   "now": "Odtwarzaj, grupuj, ustawiaj głośność"
 }

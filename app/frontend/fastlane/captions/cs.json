@@ -1,8 +1,6 @@
 {
-  "found": "Váš reproduktor Bose nalezený na Wi-Fi",
-  "confirm": "Jedním klepnutím přejde na SoundTap",
-  "installing": "Reproduktor si ho nainstaluje sám",
-  "done": "Hotovo: reproduktor je zase váš",
+  "intro": "Vdechněte svému reproduktoru SoundTouch nový život",
+  "introSub": "Nainstalujte SoundTap do reproduktoru přímo z této aplikace",
   "home": "Rádio, Spotify a vaše vlastní hudba",
   "now": "Přehrávání, skupiny a hlasitost"
 }

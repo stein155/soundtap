@@ -1,8 +1,6 @@
 {
-  "found": "Zvočnik Bose, najden v omrežju Wi-Fi",
-  "confirm": "En dotik ga prenese na SoundTap",
-  "installing": "Zvočnik namestitev opravi sam",
-  "done": "Končano: zvočnik je spet vaš",
+  "intro": "Obudite svoj zvočnik SoundTouch v novo življenje",
+  "introSub": "Namestite SoundTap na zvočnik kar iz aplikacije",
   "home": "Radio, Spotify in vaša glasba",
   "now": "Predvajanje, skupine in glasnost"
 }

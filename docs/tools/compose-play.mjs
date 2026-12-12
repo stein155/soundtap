@@ -40,15 +40,13 @@ const PLAY = {
   "zh-hant": "zh-TW",
 };
 
-// In the order the store shows them: from Bose to SoundTap first, then the music (the speaker
-// search and the installed notice are left out: they say little on their own). Each on
-// its colour: Stockholm's grey and white for the install, black where SoundTap has taken
-// over, and the now-playing slide on its own dark wash.
+// In the order the store shows them: SoundTap introduced over the question to install it,
+// then the music. Each on its colour: Stockholm's grey for the install, black where SoundTap
+// has taken over, and the now-playing slide on its own dark wash.
 const SCREENS = [
-  { name: "confirm", bg: "#ebebeb", ink: "#111", logo: true },
-  { name: "installing", bg: "#fff", ink: "#111" },
-  { name: "home", bg: "#111", ink: "#f5f5f7" },
-  { name: "now", bg: "linear-gradient(#3a2a24, #0b0b0c 70%)", ink: "#f5f5f7" },
+  { name: "confirm", caption: "intro", sub: "introSub", bg: "#ebebeb", ink: "#111", logo: true },
+  { name: "home", caption: "home", bg: "#111", ink: "#f5f5f7" },
+  { name: "now", caption: "now", bg: "linear-gradient(#3a2a24, #0b0b0c 70%)", ink: "#f5f5f7" },
 ];
 
 const font = readFileSync("/assets/fonts/montserrat-latin-wght.woff2").toString("base64");
@@ -83,18 +81,20 @@ for (const lang of readdirSync("/shots")) {
 body{width:1080px;height:1920px;overflow:hidden;background:${s.bg};color:${s.ink};
   font-family:Montserrat,"Noto Sans","Noto Sans CJK SC","WenQuanYi Zen Hei","IPAGothic",
   "TlwgTypo","Loma",sans-serif;-webkit-font-smoothing:antialiased;position:relative}
-.head{position:absolute;left:0;right:0;top:0;height:${s.logo ? 600 : 520}px;display:flex;
-  flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:0 70px}
+.head{position:absolute;left:0;right:0;top:0;height:${s.sub ? 760 : 520}px;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:${s.sub ? 26 : 34}px;padding:0 70px}
 .brand{display:flex;align-items:center;gap:14px;font-weight:800;font-size:44px;
   letter-spacing:-.02em}
-h1{text-align:center;font-weight:800;font-size:${caps ? 84 : 92}px;line-height:1.04;
+h1{text-align:center;font-weight:800;font-size:${s.sub ? (caps ? 64 : 72) : caps ? 84 : 92}px;line-height:1.04;
   letter-spacing:${caps ? "-.01em" : "0"};${caps ? "text-transform:uppercase;" : ""}
   text-wrap:balance}
-.phone{position:absolute;left:50%;top:${s.logo ? 640 : 560}px;width:840px;
+p{text-align:center;font-weight:500;font-size:${caps ? 40 : 44}px;line-height:1.3;opacity:.75;
+  max-width:860px;text-wrap:balance}
+.phone{position:absolute;left:50%;top:${s.sub ? 780 : 560}px;width:840px;
   transform:translateX(-50%);padding:24px 24px 0;border-radius:96px 96px 0 0;background:#0b0b0c;
   box-shadow:0 0 0 3px rgba(255,255,255,.08),0 50px 100px -30px rgba(0,0,0,.45)}
 .phone img{display:block;width:100%;border-radius:74px 74px 0 0}
-</style><div class="head">${s.logo ? logo(s.ink) : ""}<h1>${esc(captions[s.name])}</h1></div>
+</style><div class="head">${s.logo ? logo(s.ink) : ""}<h1>${esc(captions[s.caption])}</h1>${s.sub ? `<p>${esc(captions[s.sub])}</p>` : ""}</div>
 <div class="phone"><img src="${png(shot)}"></div>`);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: `${dir}/${n}.png` });

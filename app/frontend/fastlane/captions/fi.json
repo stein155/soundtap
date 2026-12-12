@@ -1,8 +1,6 @@
 {
-  "found": "Bose-kaiuttimesi löytyi Wi-Fi-verkosta",
-  "confirm": "Yksi napautus siirtää sen SoundTapiin",
-  "installing": "Kaiutin asentaa sen itse",
-  "done": "Valmis: kaiutin on taas sinun",
+  "intro": "Herätä SoundTouch-kaiuttimesi henkiin",
+  "introSub": "Asenna SoundTap kaiuttimeen suoraan tästä sovelluksesta",
   "home": "Radio, Spotify ja oma musiikkisi",
   "now": "Toisto, ryhmät ja äänenvoimakkuus"
 }

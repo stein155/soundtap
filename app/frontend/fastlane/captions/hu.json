@@ -1,8 +1,6 @@
 {
-  "found": "Bose hangszórója megvan a Wi-Fi-n",
-  "confirm": "Egy koppintás, és SoundTapre vált",
-  "installing": "A hangszóró magától telepíti",
-  "done": "Kész: a hangszóró újra az Öné",
+  "intro": "Keltse új életre SoundTouch hangszóróját",
+  "introSub": "Telepítse a SoundTapet a hangszóróra közvetlenül az alkalmazásból",
   "home": "Rádió, Spotify és saját zenéi",
   "now": "Lejátszás, csoportok, hangerő"
 }

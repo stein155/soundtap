@@ -1,8 +1,6 @@
 {
-  "found": "Din Bose-højttaler, fundet på dit Wi-Fi",
-  "confirm": "Ét tryk flytter den til SoundTap",
-  "installing": "Højttaleren installerer det selv",
-  "done": "Færdig: din højttaler er din igen",
+  "intro": "Giv din SoundTouch-højttaler nyt liv",
+  "introSub": "Installer SoundTap på din højttaler direkte fra appen",
   "home": "Radio, Spotify og din egen musik",
   "now": "Spil, gruppér og styr lydstyrken"
 }

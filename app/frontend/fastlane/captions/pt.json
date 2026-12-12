@@ -1,8 +1,6 @@
 {
-  "found": "Seu alto-falante Bose, achado no Wi-Fi",
-  "confirm": "Um toque e ele passa para o SoundTap",
-  "installing": "O alto-falante instala tudo sozinho",
-  "done": "Pronto: seu alto-falante é seu de novo",
+  "intro": "Dê nova vida à sua caixa de som SoundTouch",
+  "introSub": "Instale o SoundTap na caixa de som direto pelo app",
   "home": "Rádio, Spotify e sua própria música",
   "now": "Toque, agrupe e ajuste o volume"
 }

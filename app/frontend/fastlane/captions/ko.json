@@ -1,8 +1,6 @@
 {
-  "found": "Wi-Fi에서 찾은 Bose 스피커",
-  "confirm": "한 번 탭으로 SoundTap 전환",
-  "installing": "설치는 스피커가 알아서",
-  "done": "완료: 스피커가 다시 내 것으로",
+  "intro": "SoundTouch 스피커에 새 생명을",
+  "introSub": "앱에서 바로 스피커에 SoundTap을 설치하세요",
   "home": "라디오, Spotify, 내 음악까지",
   "now": "재생, 그룹, 볼륨 조절"
 }

@@ -1,8 +1,6 @@
 {
-  "found": "Jou Bose-luidspreker, gevind op Wi-Fi",
-  "confirm": "Een tik skuif dit na SoundTap",
-  "installing": "Die luidspreker installeer dit self",
-  "done": "Klaar: jou luidspreker is weer joune",
+  "intro": "Bring jou SoundTouch-luidspreker weer tot lewe",
+  "introSub": "Installeer SoundTap reguit vanaf die toep op jou luidspreker",
   "home": "Radio, Spotify en jou eie musiek",
   "now": "Speel, groepeer en stel die volume"
 }

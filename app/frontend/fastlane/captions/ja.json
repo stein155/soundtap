@@ -1,8 +1,6 @@
 {
-  "found": "Wi-Fi上のBoseスピーカーを発見",
-  "confirm": "ワンタップでSoundTapへ",
-  "installing": "インストールはスピーカーにおまかせ",
-  "done": "完了：スピーカーが再びあなたのものに",
+  "intro": "SoundTouchスピーカーをよみがえらせよう",
+  "introSub": "このアプリからスピーカーにSoundTapを直接インストール",
   "home": "ラジオ、Spotify、手持ちの音楽も",
   "now": "再生、グループ化、音量調整"
 }
