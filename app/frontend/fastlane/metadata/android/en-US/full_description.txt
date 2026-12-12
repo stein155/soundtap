@@ -1,6 +1,8 @@
 SoundTouch, the way it should have been.
 
-In May 2026 Bose switched off the SoundTouch cloud. SoundTap gives your speaker a second life: new software that runs on the speaker itself, with no Bose software, no cloud and no account, and that does more than SoundTouch ever did.
+SoundTap is new software for your Bose SoundTouch speaker. It replaces Bose's software on the speaker itself, so the speaker keeps working without Bose's app and cloud, with no account, and does more than SoundTouch ever did.
+
+Why: in May 2026 Bose switched off the SoundTouch cloud. SoundTap gives your speaker a second life.
 
 Install it from this app
 • The app finds the SoundTouch speakers on your Wi-Fi
@@ -25,8 +27,8 @@ SoundTap is in alpha: not every feature has been tested on every model yet. The 
 Supporter price
 SoundTap is free and open source (GPL-3.0). Every speaker also serves its own controls in your browser, at no cost. Buying the app supports the work: the proceeds go to an iOS version and, in time, to making this app free.
 
-For the SoundTouch 10, 20 and 300 and the Wireless Link adapter.
+For the SoundTouch 10, 20 and 300 and the Wireless Link adapter. Support for the other SoundTouch speakers is planned, and a preview for them is already available.
 
 SoundTap is an independent project, not affiliated with or endorsed by Bose. SoundTouch is a trademark of Bose Corporation, named here only to say which speakers it works with.
 
-Source, documentation and support: https://github.com/stein155/soundtap
+Install guide, supported speakers and help: https://stein155.github.io/soundtap/

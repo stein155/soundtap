@@ -1,1 +1,1 @@
-De eerste publieke alfa van de SoundTap-app: zet je SoundTouch-speakers over van Bose naar SoundTap, en speel er muziek op.
+De eerste openbare alpha van SoundTap: nieuwe software voor je Bose SoundTouch-speaker, nu Bose zijn cloud heeft uitgezet. Deze app installeert SoundTap op je speakers, en daarna speel je er weer muziek op af.

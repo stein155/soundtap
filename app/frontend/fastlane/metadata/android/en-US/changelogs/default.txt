@@ -1,1 +1,1 @@
-The first public alpha of the SoundTap app: move your SoundTouch speakers from Bose to SoundTap, and play music on them.
+The first public alpha of SoundTap: new software for your Bose SoundTouch speaker, now that Bose has switched off its cloud. This app installs SoundTap on your speakers, and then you play music on them again.
