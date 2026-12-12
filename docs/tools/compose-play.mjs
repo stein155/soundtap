@@ -40,13 +40,13 @@ const PLAY = {
   "zh-hant": "zh-TW",
 };
 
-// In the order the store shows them: from Bose to SoundTap first, then the music. Each on
+// In the order the store shows them: from Bose to SoundTap first, then the music (the speaker
+// search is left out: an empty list of skeletons says little). Each on
 // its colour: Stockholm's grey and white for the install, black where SoundTap has taken
 // over, and the now-playing slide on its own dark wash.
 const SCREENS = [
-  { name: "found", bg: "#ebebeb", ink: "#111", logo: true },
-  { name: "confirm", bg: "#fff", ink: "#111" },
-  { name: "installing", bg: "#ebebeb", ink: "#111" },
+  { name: "confirm", bg: "#ebebeb", ink: "#111", logo: true },
+  { name: "installing", bg: "#fff", ink: "#111" },
   { name: "done", bg: "#111", ink: "#f5f5f7" },
   { name: "home", bg: "#fff", ink: "#111" },
   { name: "now", bg: "linear-gradient(#3a2a24, #0b0b0c 70%)", ink: "#f5f5f7" },

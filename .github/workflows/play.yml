@@ -76,16 +76,15 @@ jobs:
           npx expo prebuild --clean --platform android --no-install
           (cd android && ./gradlew --no-daemon bundleRelease)
           rm -f "$RUNNER_TEMP/upload.jks"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with:
-          ruby-version: "3.4"
       - name: Hand it to Google Play
         env:
           PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           TRACK: ${{ inputs.track }}
           WHAT: ${{ inputs.what }}
         run: |
-          gem install fastlane -v 2.243.0 --no-document
+          # The runner's own Ruby: this repository allows only GitHub's own actions.
+          gem install --user-install fastlane -v 2.243.0 --no-document
+          PATH="$(ruby -e 'print Gem.user_dir')/bin:$PATH"
           printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
           if [ "$WHAT" = release ]; then
             app=(--aab android/app/build/outputs/bundle/release/app-release.aab --track "$TRACK")
