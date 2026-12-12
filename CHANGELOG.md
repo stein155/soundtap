@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.29] - 2026-12-12
+
 ### Added
 
 - The Android app speaks all 25 of SoundTap's languages from its first screen on: the welcome, the speaker search and installing SoundTap on a speaker with Bose's software, which were in English and Dutch only.
