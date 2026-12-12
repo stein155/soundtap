@@ -1,0 +1,18 @@
+SoundTap is open firmware that keeps SoundTouch speakers going now that the original app and cloud are gone. This app controls the speakers on your home network that run it.
+
+• Play radio (TuneIn), Spotify, AirPlay, Bluetooth and your own media servers
+• Set the six presets, with the buttons on the speaker and the remote
+• Group speakers so they play in step, and set each one's volume
+• Sleep timer, alarm, sound and display settings, Wi-Fi and updates
+• Install SoundTap on a stock speaker, step by step
+
+No account, no cloud, no ads, no tracking. The app talks only to your speakers on your own network.
+
+Supporter price
+SoundTap is free and open source (GPL-3.0). Every speaker serves the same interface as this app in your browser, at no cost, and you can build the app yourself. Buying it here is for the convenience, and it supports the work: the proceeds go to an iOS version and, in time, to making this app free.
+
+Works with the SoundTouch 10, 20 and 300 and the Wireless Link adapter running SoundTap (see the compatibility list on the website).
+
+SoundTap is an independent project, not affiliated with or endorsed by Bose. SoundTouch is a trademark of Bose Corporation, named here only to say which speakers it works with.
+
+Source, documentation and support: https://github.com/stein155/soundtap

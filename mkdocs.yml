@@ -68,6 +68,7 @@ nav:
       - Backing up over USB: owners/usb-backup.md
       - FAQ: owners/faq.md
       - Compatibility: owners/compatibility.md
+      - Privacy: owners/privacy.md
       - Runbook: runbook.md
       - Music Assistant: owners/music-assistant.md
       - API stability: owners/api-stability.md

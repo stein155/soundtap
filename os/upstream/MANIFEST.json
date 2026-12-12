@@ -121,6 +121,16 @@
   ]
  },
  {
+  "origin": "generated",
+  "source": "the Google Play store listing: the icon and feature graphic rendered from app/frontend/assets/icon.svg in Montserrat, the screenshots taken from the app on an Android emulator",
+  "version": "n/a",
+  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "globs": [
+   "app/frontend/fastlane/metadata/android/*/images/*.png",
+   "app/frontend/fastlane/metadata/android/*/images/phoneScreenshots/*.png"
+  ]
+ },
+ {
   "origin": "upstream",
   "source": "https://github.com/fontsource/font-files (@fontsource-variable/montserrat, files/montserrat-latin-wght-normal.woff2)",
   "version": "5.3.0",
