@@ -343,7 +343,6 @@ const zhHant: Messages = {
   pairedAppsRemoveFailed: '無法移除 {name}',
   upModel: '型號',
   upFirmware: '版本',
-  upIdle: '尚未檢查',
   upLatest: '已是最新版本',
   updateAvailable: '有可用更新',
   updateUnavailable: '目前無法檢查更新',

@@ -25,6 +25,8 @@ const FIELDS = ['name', 'bass', 'autoOff', 'auxName', 'alarm', 'display'] as con
 
 // How often an open page rereads what the speaker reports.
 const REFRESH_MS = 15000;
+// How long the page waits for its other reads before it shows without them.
+const REST_WAIT_MS = 2500;
 
 const differs = (a: SpeakerForm, b: SpeakerForm, field: keyof SpeakerForm) =>
   JSON.stringify(a[field]) !== JSON.stringify(b[field]);
@@ -76,12 +78,26 @@ function useReads(speaker: string) {
           : r
       );
     };
-    void refreshResource('settings', speaker).then(answered);
-    void refreshResource('presets', speaker);
-    void refreshResource('bluetooth', speaker);
-    void refreshResource('version', speaker);
+    // The page shows once the rest has come too (the Bluetooth row, the version, the
+    // presets, a crash to report), so nothing pops in; a slow one is waited for only so long.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const rest = Promise.race([
+      Promise.allSettled([
+        refreshResource('presets', speaker),
+        refreshResource('bluetooth', speaker),
+        refreshResource('version', speaker),
+        refreshResource('crash', speaker),
+      ]),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, REST_WAIT_MS);
+      }),
+    ]);
+    void Promise.all([refreshResource('settings', speaker), rest]).then(([ok]) => {
+      answered(ok);
+    });
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [speaker]);
   // Signal and address change while a page sits open, so it reads them again; a hidden page

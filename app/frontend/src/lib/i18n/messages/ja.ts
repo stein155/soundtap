@@ -376,7 +376,6 @@ const ja: Messages = {
   pairedAppsRemoveFailed: '{name} を削除できませんでした',
   upModel: 'モデル',
   upFirmware: 'バージョン',
-  upIdle: 'まだ確認していません',
   upLatest: '最新の状態です',
   updateAvailable: '更新があります',
   updateUnavailable: '現在更新を確認できません',

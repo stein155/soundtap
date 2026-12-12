@@ -344,7 +344,6 @@ const th: Messages = {
   pairedAppsRemoveFailed: 'ลบ {name} ไม่ได้',
   upModel: 'รุ่น',
   upFirmware: 'เวอร์ชัน',
-  upIdle: 'ยังไม่ได้ตรวจสอบ',
   upLatest: 'เป็นเวอร์ชันล่าสุดแล้ว',
   updateAvailable: 'มีอัปเดตใหม่',
   updateUnavailable: 'ไม่สามารถตรวจสอบการอัปเดตได้ในขณะนี้',

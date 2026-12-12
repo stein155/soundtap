@@ -8,13 +8,9 @@ import { Note } from '../../../atoms/Note';
 import { SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { useI18n } from '../../../../lib/i18n';
-import {
-  enableCrashReports,
-  getCrashReport,
-  recordCrashReport,
-  saveSettings,
-} from '../../../../lib/api';
-import type { CrashReport } from '../../../../lib/types';
+import { useSpeakerResource } from '../../../../hooks/speaker/resource';
+import { ensureResource } from '../../../../hooks/speaker/store';
+import { enableCrashReports, recordCrashReport, saveSettings } from '../../../../lib/api';
 import { placed } from '../../../../ui/placed';
 import { PageBoxesContext, usePageBox } from '../../../../ui/pageSlot';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -143,20 +139,20 @@ export function CrashNotice({
   readonly enabled: boolean;
 }): ReactElement | null {
   const { t } = useI18n();
-  const [crash, setCrash] = useState<CrashReport | null>(null);
-  const [previewing, setPreviewing] = useState(false);
+  // Read with the rest of the speaker page (useSpeakerSettings), so it is there when the page
+  // shows instead of pushing it down a moment later.
+  const held = useSpeakerResource('crash', speaker);
+  // Shown on its own, it asks itself; with the page's read under way, that read is shared.
   useEffect(() => {
-    if (!enabled) return undefined;
-    let current = true;
-    void getCrashReport(speaker).then((c) => current && setCrash(c));
-    return () => {
-      current = false;
-    };
+    if (enabled) void ensureResource('crash', speaker);
   }, [speaker, enabled]);
+  const [handled, setHandled] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const { own, margin, onY } = usePageBox('card');
-  if (!enabled || !crash) return null;
+  const crash = held?.report;
+  if (!enabled || !crash || crash.id === handled) return null;
   const done = (outcome: 'reported' | 'dismissed') => {
-    setCrash(null);
+    setHandled(crash.id);
     setPreviewing(false);
     // On failure the speaker offers it again next time, which is the safe side.
     void recordCrashReport(crash.id, outcome, speaker).catch(() => undefined);

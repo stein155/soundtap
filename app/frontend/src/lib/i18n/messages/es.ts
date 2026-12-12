@@ -372,7 +372,6 @@ const es: Messages = {
   pairedAppsRemoveFailed: 'No se pudo quitar {name}',
   upModel: 'Modelo',
   upFirmware: 'Versión',
-  upIdle: 'Aún no comprobado',
   upLatest: 'Tienes la última versión',
   updateAvailable: 'Actualización disponible',
   updateUnavailable: 'No se pueden buscar actualizaciones ahora',

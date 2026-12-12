@@ -380,7 +380,6 @@ const el: Messages = {
   pairedAppsRemoveFailed: 'Δεν ήταν δυνατή η κατάργηση του {name}',
   upModel: 'Μοντέλο',
   upFirmware: 'Έκδοση',
-  upIdle: 'Δεν έχει γίνει έλεγχος ακόμα',
   upLatest: 'Έχετε την τελευταία έκδοση',
   updateAvailable: 'Υπάρχει διαθέσιμη ενημέρωση',
   updateUnavailable: 'Δεν είναι δυνατός ο έλεγχος για ενημερώσεις αυτή τη στιγμή',

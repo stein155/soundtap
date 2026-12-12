@@ -376,7 +376,6 @@ const ro: Messages = {
   pairedAppsRemoveFailed: '{name} nu a putut fi eliminată',
   upModel: 'Model',
   upFirmware: 'Versiune',
-  upIdle: 'Încă nu s-a verificat',
   upLatest: 'Sunteți la zi',
   updateAvailable: 'Actualizare disponibilă',
   updateUnavailable: 'Nu se pot căuta actualizări acum',

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { getBluetooth, getPresets, getSettings, getVersion } from '../../lib/api';
+import { getBluetooth, getCrashReport, getPresets, getSettings, getVersion } from '../../lib/api';
 import type { BluetoothStatus } from '../../lib/api';
-import type { Preset, Settings, VersionInfo } from '../../lib/types';
+import type { CrashReport, Preset, Settings, VersionInfo } from '../../lib/types';
 
 // The slow-changing reads of one speaker, held once for the whole page: the home page, the
 // settings page and the sections inside it read the same entry, so a save or a poll on one
@@ -14,6 +14,8 @@ export interface SpeakerResources {
   version: VersionInfo;
   presets: (Preset | null)[];
   bluetooth: BluetoothStatus;
+  // The crash the speaker holds for its owner to send or dismiss; report null when none.
+  crash: { report: CrashReport | null };
 }
 export type ResourceKind = keyof SpeakerResources;
 
@@ -24,6 +26,7 @@ const READ: { [K in ResourceKind]: (speaker: string) => Promise<SpeakerResources
   version: async (speaker) => getVersion(speaker),
   presets: async (speaker) => getPresets(speaker),
   bluetooth: async (speaker) => getBluetooth(speaker),
+  crash: async (speaker) => ({ report: await getCrashReport(speaker) }),
 };
 
 // undefined until the first answer; null when the speaker did not answer and nothing it
@@ -46,6 +49,7 @@ const entries: Entries = {
   version: new Map(),
   presets: new Map(),
   bluetooth: new Map(),
+  crash: new Map(),
 };
 const held = <K extends ResourceKind>(kind: K): Entries[K] => entries[kind];
 

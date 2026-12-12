@@ -370,7 +370,6 @@ const sv: Messages = {
   pairedAppsRemoveFailed: 'Det gick inte att ta bort {name}',
   upModel: 'Modell',
   upFirmware: 'Version',
-  upIdle: 'Inte kontrollerat än',
   upLatest: 'Du har den senaste versionen',
   updateAvailable: 'Uppdatering tillgänglig',
   updateUnavailable: 'Det går inte att söka efter uppdateringar just nu',

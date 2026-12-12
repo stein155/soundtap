@@ -370,7 +370,6 @@ const ru: Messages = {
   pairedAppsRemoveFailed: 'Не удалось удалить {name}',
   upModel: 'Модель',
   upFirmware: 'Версия',
-  upIdle: 'Еще не проверялось',
   upLatest: 'У вас последняя версия',
   updateAvailable: 'Доступно обновление',
   updateUnavailable: 'Сейчас невозможно проверить обновления',

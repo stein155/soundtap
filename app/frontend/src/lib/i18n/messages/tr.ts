@@ -370,7 +370,6 @@ const tr: Messages = {
   pairedAppsRemoveFailed: '{name} kaldırılamadı',
   upModel: 'Model',
   upFirmware: 'Sürüm',
-  upIdle: 'Henüz denetlenmedi',
   upLatest: 'Güncelsiniz',
   updateAvailable: 'Güncelleme mevcut',
   updateUnavailable: 'Güncellemeler şu anda denetlenemiyor',

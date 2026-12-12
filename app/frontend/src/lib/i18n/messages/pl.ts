@@ -374,7 +374,6 @@ const pl: Messages = {
   pairedAppsRemoveFailed: 'Nie można usunąć {name}',
   upModel: 'Model',
   upFirmware: 'Wersja',
-  upIdle: 'Jeszcze nie sprawdzono',
   upLatest: 'Masz najnowszą wersję',
   updateAvailable: 'Dostępna aktualizacja',
   updateUnavailable: 'Nie można teraz sprawdzić aktualizacji',

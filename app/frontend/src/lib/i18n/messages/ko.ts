@@ -364,7 +364,6 @@ const ko: Messages = {
   pairedAppsRemoveFailed: '{name}을(를) 제거할 수 없습니다',
   upModel: '모델',
   upFirmware: '버전',
-  upIdle: '아직 확인하지 않음',
   upLatest: '최신 버전입니다',
   updateAvailable: '업데이트 가능',
   updateUnavailable: '지금은 업데이트를 확인할 수 없습니다',

@@ -342,7 +342,6 @@ const zhHans: Messages = {
   pairedAppsRemoveFailed: '无法移除 {name}',
   upModel: '型号',
   upFirmware: '版本',
-  upIdle: '尚未检查',
   upLatest: '已是最新版本',
   updateAvailable: '有可用更新',
   updateUnavailable: '目前无法检查更新',

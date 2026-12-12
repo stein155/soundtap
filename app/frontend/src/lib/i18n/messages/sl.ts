@@ -373,7 +373,6 @@ const sl: Messages = {
   pairedAppsRemoveFailed: '{name} ni bilo mogoče odstraniti',
   upModel: 'Model',
   upFirmware: 'Različica',
-  upIdle: 'Še ni preverjeno',
   upLatest: 'Imate najnovejšo različico',
   updateAvailable: 'Na voljo je posodobitev',
   updateUnavailable: 'Trenutno ni mogoče preveriti posodobitev',

@@ -376,7 +376,6 @@ const nl: Messages = {
   pairedAppsRemoveFailed: '{name} kon niet worden verwijderd',
   upModel: 'Model',
   upFirmware: 'Versie',
-  upIdle: 'Nog niet gecontroleerd',
   upLatest: 'Je hebt de nieuwste versie',
   updateAvailable: 'Update beschikbaar',
   updateUnavailable: 'Kan nu niet op updates controleren',

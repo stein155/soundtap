@@ -376,7 +376,6 @@ const hu: Messages = {
   pairedAppsRemoveFailed: '{name} nem távolítható el',
   upModel: 'Típus',
   upFirmware: 'Verzió',
-  upIdle: 'Még nincs ellenőrizve',
   upLatest: 'Naprakész',
   updateAvailable: 'Frissítés érhető el',
   updateUnavailable: 'A frissítések most nem ellenőrizhetők',

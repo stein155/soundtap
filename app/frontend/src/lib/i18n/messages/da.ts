@@ -370,7 +370,6 @@ const da: Messages = {
   pairedAppsRemoveFailed: '{name} kunne ikke fjernes',
   upModel: 'Model',
   upFirmware: 'Version',
-  upIdle: 'Ikke kontrolleret endnu',
   upLatest: 'Du har den nyeste version',
   updateAvailable: 'Opdatering tilgængelig',
   updateUnavailable: 'Kan ikke søge efter opdateringer lige nu',

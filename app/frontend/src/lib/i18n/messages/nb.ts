@@ -368,7 +368,6 @@ const nb: Messages = {
   pairedAppsRemoveFailed: 'Kunne ikke fjerne {name}',
   upModel: 'Modell',
   upFirmware: 'Versjon',
-  upIdle: 'Ikke sjekket ennå',
   upLatest: 'Du har den nyeste versjonen',
   updateAvailable: 'Oppdatering tilgjengelig',
   updateUnavailable: 'Kan ikke se etter oppdateringer akkurat nå',

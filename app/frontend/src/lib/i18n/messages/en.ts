@@ -367,7 +367,6 @@ const en = {
   pairedAppsRemoveFailed: 'Couldn’t remove {name}',
   upModel: 'Model',
   upFirmware: 'Version',
-  upIdle: 'Not checked yet',
   upLatest: 'You’re up to date',
   updateAvailable: 'Update available',
   updateUnavailable: 'Can’t check for updates right now',

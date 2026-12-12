@@ -375,7 +375,6 @@ const fi: Messages = {
   pairedAppsRemoveFailed: 'Sovellusta {name} ei voitu poistaa',
   upModel: 'Malli',
   upFirmware: 'Versio',
-  upIdle: 'Ei vielä tarkistettu',
   upLatest: 'Ohjelmisto on ajan tasalla',
   updateAvailable: 'Päivitys saatavilla',
   updateUnavailable: 'Päivityksiä ei voi tarkistaa juuri nyt',

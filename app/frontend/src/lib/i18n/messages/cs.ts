@@ -370,7 +370,6 @@ const cs: Messages = {
   pairedAppsRemoveFailed: '{name} nelze odebrat',
   upModel: 'Model',
   upFirmware: 'Verze',
-  upIdle: 'Zatím nezkontrolováno',
   upLatest: 'Máte aktuální verzi',
   updateAvailable: 'Je k dispozici aktualizace',
   updateUnavailable: 'Aktualizace teď nelze zkontrolovat',

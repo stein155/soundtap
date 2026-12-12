@@ -373,7 +373,6 @@ const af: Messages = {
   pairedAppsRemoveFailed: 'Kon nie {name} verwyder nie',
   upModel: 'Model',
   upFirmware: 'Weergawe',
-  upIdle: 'Nog nie nagegaan nie',
   upLatest: 'Jy het die nuutste weergawe',
   updateAvailable: 'Opdatering beskikbaar',
   updateUnavailable: 'Kan nie nou vir opdaterings kyk nie',
