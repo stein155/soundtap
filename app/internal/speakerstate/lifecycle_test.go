@@ -285,6 +285,38 @@ func TestStoreCurrentAsPreset(t *testing.T) {
 	}
 }
 
+// In standby nothing plays: a held key stores nothing, though a station was playing before.
+func TestStoreCurrentAsPresetRefusedInStandby(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	spk := speakerstate.New()
+	_ = spk.Select(ctx, "TUNEIN", "", "/station/s6712", "Radio 2", "", "logo")
+	_ = spk.EnterStandby(ctx)
+
+	if spk.CanStorePreset() {
+		t.Fatal("standby offers a preset store")
+	}
+
+	stored, err := spk.StoreCurrentAsPreset("PRESET_5")
+	if err != nil || stored {
+		t.Fatalf("store in standby = %v, %v; want refused", stored, err)
+	}
+
+	presets, _ := spk.Presets(ctx)
+	for _, p := range presets {
+		if p.Slot == 5 {
+			t.Fatalf("standby stored preset 5: %+v", p)
+		}
+	}
+
+	_ = spk.Key(ctx, "POWER")
+
+	if !spk.CanStorePreset() {
+		t.Fatal("the woken station cannot be stored")
+	}
+}
+
 func TestStoreCurrentUPnPAsPreset(t *testing.T) {
 	t.Parallel()
 

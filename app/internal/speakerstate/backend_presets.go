@@ -254,6 +254,22 @@ func (s *Speaker) FollowSpotify(uri string) {
 	}
 }
 
+// CanStorePreset reports whether a held preset key would store what plays now. In
+// standby nothing plays, so a held key there only plays its preset, as a tap does.
+func (s *Speaker) CanStorePreset() bool {
+	s.lock()
+	defer s.unlock()
+
+	return s.storableLocked()
+}
+
+// storableLocked: a station, a UPnP item or Spotify with a locator plays. Standby,
+// push-only/AUX sources and Spotify started from a phone have no recallable locator.
+// Caller holds s.mu.
+func (s *Speaker) storableLocked() bool {
+	return (s.source == sourceTuneIn || s.source == sourceUPnP || s.source == sourceSpotify) && s.location != ""
+}
+
 // StoreCurrentAsPreset saves the currently-playing content to the slot named by key
 // ("PRESET_1".."PRESET_6"), mirroring stock's press-and-hold "store". No-op unless a
 // storable source (TuneIn or UPnP with a location) is playing. Returns true only
@@ -266,10 +282,10 @@ func (s *Speaker) StoreCurrentAsPreset(key string) (bool, error) {
 
 	s.lock()
 
-	if (s.source != sourceTuneIn && s.source != sourceUPnP && s.source != sourceSpotify) || s.location == "" {
+	if !s.storableLocked() {
 		s.unlock()
 
-		return false, nil // push-only/AUX sources, and Spotify started from a phone, have no recallable locator
+		return false, nil
 	}
 
 	itemType := "stationurl"

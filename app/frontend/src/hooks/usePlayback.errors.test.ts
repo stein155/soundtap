@@ -81,3 +81,34 @@ describe('usePlayback stop failure', () => {
     expect(room.live.refreshNowPlaying).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('usePlayback storing what plays', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('stores nothing in standby, though a station is still named', async () => {
+    const room = selected();
+    room.live.player = {
+      status: 'idle',
+      station: { name: 'Jazz', art: '', tuneInId: 's1', track: '', artist: '' },
+    };
+    const { result } = renderHook(() => usePlayback(room, () => vi.fn()));
+    expect(result.current.canStore).toBe(false);
+    await act(async () => result.current.storeCurrent(2));
+    expect(api.storePreset).not.toHaveBeenCalled();
+  });
+
+  it('stores the station that plays', async () => {
+    const room = selected();
+    room.live.player = {
+      status: 'playing',
+      station: { name: 'Jazz', art: '', tuneInId: 's1', track: '', artist: '' },
+    };
+    const { result } = renderHook(() => usePlayback(room, () => vi.fn()));
+    await act(async () => result.current.storeCurrent(2));
+    expect(api.storePreset).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({ tuneInId: 's1' }),
+      'kitchen'
+    );
+  });
+});

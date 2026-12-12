@@ -115,6 +115,7 @@ func exclusiveKept(op *oplock.Lock, refused, action func()) func() {
 type keyActor interface {
 	ApplyKey(key string)
 	StoreCurrentAsPreset(key string) (bool, error)
+	CanStorePreset() bool
 }
 
 // buttonHandler turns press/release edges into speaker actions.
@@ -781,18 +782,18 @@ func contains(chords []chord, name, action string) bool {
 	return false
 }
 
-// armHold starts a hold timer for a key, replacing any timer that key already has.
+// armHold starts a holdToStore timer for a key, replacing any timer that key already has.
 // The keypad is polled over sysfs, so a release edge can be missed (startRepeat says
 // the same about volume ramps); without stopping the old timer first, a second press
 // would leave the first one armed and it would fire on its own later. For a preset
 // that stores a slot nobody asked to store; for SOURCE_TOGGLE it switches to
 // Bluetooth; for the Bluetooth key it opens the pairing window.
-func (h *buttonHandler) armHold(index int, d time.Duration, fn func()) {
+func (h *buttonHandler) armHold(index int, fn func()) {
 	if t := h.holds[index]; t != nil {
 		t.Stop()
 	}
 
-	h.holds[index] = time.AfterFunc(d, fn)
+	h.holds[index] = time.AfterFunc(holdToStore, fn)
 }
 
 // releaseHold takes the hold timer for a key off the map and reports whether it was
@@ -812,11 +813,19 @@ func presetNumber(action string) int {
 	return preset
 }
 
-// presetPressed arms the store of a preset held for holdToStore.
+// presetPressed arms the store of a preset held for holdToStore. With nothing to store
+// (standby, AUX, Bluetooth, AirPlay) a held key plays its preset as a tap does, as stock's
+// does, and the panel offers no "Save as preset".
 func (h *buttonHandler) presetPressed(index int, action string) {
+	if !h.sp.CanStorePreset() {
+		h.armHold(index, func() { h.playPreset(action, "button play (held, nothing to store)") })
+
+		return
+	}
+
 	// The panel shows the "storing" bar once the key is held a moment (panelState).
 	frontPanel.PresetDown(presetNumber(action))
-	h.armHold(index, holdToStore, func() {
+	h.armHold(index, func() {
 		stored, err := h.sp.StoreCurrentAsPreset(action)
 
 		switch {
@@ -831,22 +840,17 @@ func (h *buttonHandler) presetPressed(index int, action string) {
 			if h.chime != nil {
 				h.chime()
 			}
-		default:
-			h.log.Info("button store: nothing storable", "key", action)
-			frontPanel.PresetUp()
-			h.show("Nothing to store")
+		default: // what played stopped during the hold
+			h.playPreset(action, "button play (held, nothing to store)")
 		}
 	})
 }
 
 // presetReleased plays a preset tapped shorter than holdToStore.
 func (h *buttonHandler) presetReleased(index int, action string) {
-	// A pending timer means the store never fired, so this is a short tap. As stock shows
-	// the preset's number at once: a station can take seconds to start.
+	// A pending timer means the store never fired, so this is a short tap.
 	if h.releaseHold(index) {
-		h.log.Info("button play", "key", action)
-		frontPanel.PresetTapped(presetNumber(action))
-		h.sp.ApplyKey(action)
+		h.playPreset(action, "button play")
 
 		return
 	}
@@ -854,11 +858,19 @@ func (h *buttonHandler) presetReleased(index int, action string) {
 	frontPanel.PresetUp()
 }
 
+// playPreset plays a preset key. As stock, the panel shows the preset's number at once: a
+// station can take seconds to start.
+func (h *buttonHandler) playPreset(action, msg string) {
+	h.log.Info(msg, "key", action)
+	frontPanel.PresetTapped(presetNumber(action))
+	h.sp.ApplyKey(action)
+}
+
 // sourceToggleHold is stock's source key: a tap toggles the source, a press-and-hold
 // selects Bluetooth (BoseApp: "KEY_VAL_AUX_INPUT pressed in PnH"). Pairings are cleared
 // on the web page only. The hold timer is keyed by device index like preset holds.
 func (h *buttonHandler) sourceTogglePressed(index int) {
-	h.armHold(index, holdToStore, func() {
+	h.armHold(index, func() {
 		h.log.Info("source hold: selecting Bluetooth")
 		h.sp.ApplyKey(sourceBluetooth)
 	})
@@ -877,7 +889,7 @@ func (h *buttonHandler) sourceToggleReleased(index int) {
 // bluetoothHold is the Bluetooth key: a tap selects Bluetooth, a press-and-hold opens the
 // pairing window, as the stock key does.
 func (h *buttonHandler) bluetoothPressed(index int) {
-	h.armHold(index, holdToStore, func() {
+	h.armHold(index, func() {
 		h.log.Info("bluetooth hold: opening the pairing window")
 		h.sp.ApplyKey(sourceBluetooth)
 		h.btPair()

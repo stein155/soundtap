@@ -67,7 +67,8 @@ export function presetStores({
   };
 
   const storeCurrent = async (slot: number) => {
-    const entry = playingEntry(live.player.station);
+    // Only what canStore offers: a speaker in standby plays nothing to store.
+    const entry = canStore ? playingEntry(live.player.station) : null;
     if (!entry) return;
     const prev = live.presets[slot - 1] ?? null;
     try {

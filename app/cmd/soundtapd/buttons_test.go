@@ -50,6 +50,13 @@ func (f *fakeActor) StoreCurrentAsPreset(key string) (bool, error) {
 	return f.storable, f.storeErr
 }
 
+func (f *fakeActor) CanStorePreset() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.storable
+}
+
 func (f *fakeActor) count(key string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -134,6 +141,65 @@ func TestPresetHoldStoresAndSwallowsTheRelease(t *testing.T) {
 		if len(keys) != 0 {
 			t.Fatalf("keys = %v, want none: the release ends a store, it does not play", keys)
 		}
+	})
+}
+
+// Held with nothing to store (standby, AUX), a preset key never offers or tries a store:
+// the panel shows no "Save as preset" bar, and the hold plays the preset as a tap does.
+//
+//nolint:paralleltest // changes package-wide state other tests read: frontPanel and more
+func TestPresetHoldWithNothingToStorePlays(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		was := frontPanel
+		frontPanel = newFrontPanel()
+
+		t.Cleanup(func() { frontPanel = was })
+
+		handler, actor := testHandler()
+		actor.storable = false
+
+		handler.Handle(6, true, "PRESET_2")
+
+		// Well past the moment a storable press shows its bar, short of the store.
+		time.Sleep(holdToStore / 2)
+
+		if overlay, _ := frontPanel.Current(time.Now()); overlay != nil {
+			t.Fatal("the panel offers a store with nothing to store")
+		}
+
+		time.Sleep(holdToStore)
+		handler.Handle(6, false, "PRESET_2")
+
+		keys, stored := actor.snapshot()
+		if len(stored) != 0 {
+			t.Fatalf("stored = %v, want no store attempt", stored)
+		}
+
+		if len(keys) != 1 || keys[0] != "PRESET_2" {
+			t.Fatalf("keys = %v, want PRESET_2 played once", keys)
+		}
+	})
+}
+
+// The same hold with a station playing shows the bar: the test above can tell them apart.
+//
+//nolint:paralleltest // changes package-wide state other tests read: frontPanel and more
+func TestPresetHoldWithAStationShowsTheBar(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		was := frontPanel
+		frontPanel = newFrontPanel()
+
+		t.Cleanup(func() { frontPanel = was })
+
+		handler, _ := testHandler()
+		handler.Handle(6, true, "PRESET_2")
+		time.Sleep(holdToStore / 2)
+
+		if overlay, _ := frontPanel.Current(time.Now()); overlay == nil {
+			t.Fatal("no storing bar while a station plays")
+		}
+
+		handler.Handle(6, false, "PRESET_2")
 	})
 }
 
