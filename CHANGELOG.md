@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.30] - 2026-12-12
+
 ### Fixed
 
 - When you close the update screen, the speaker and its TV row stop showing “Updating…” and the controls work again as soon as the speaker returns on the new version.
