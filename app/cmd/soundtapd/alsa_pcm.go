@@ -307,48 +307,39 @@ func (a *alsaPCM) Cut(hold time.Duration) time.Duration {
 	var queued uintptr
 
 	err := pcmIoctl(a.fd, ioctlDelay, unsafe.Pointer(&queued))
-	if err != nil {
-		return 0
-	}
-
-	keep := a.keep
-	if queued <= keep || uint64(queued) > a.ringFrames {
+	if err != nil || queued <= a.keep || uint64(queued) > a.ringFrames {
 		return 0 // nothing worth taking back, or a negative delay
 	}
 
-	asked := queued - keep
+	asked := queued - a.keep
+	// The refill is ready before the rewind: from the rewind on, only a.keep is left ahead
+	// of the DMA, and building it after (40 ms on the WLA, with a log line) ran it dry.
+	// It is what the frames taken back were, faded from the gain they were written at.
+	refill := make([]byte, 0, int(asked)*pcmFrameBytes)
+	for i := range uint64(asked) {
+		at := (a.written - uint64(asked) + i) % a.ringFrames * pcmFrameBytes
+		refill = append(refill, a.hist[at:at+pcmFrameBytes]...)
+	}
+
+	gain := a.gain
+	a.ramp(refill, 0)
+
 	back := asked
 
 	err = pcmIoctl(a.fd, ioctlRewind, unsafe.Pointer(&back))
 	if err != nil || back == 0 {
+		a.gain = gain
+
 		return 0
 	}
 
-	var after uintptr
-
-	afterErr := pcmIoctl(a.fd, ioctlDelay, unsafe.Pointer(&after))
-	a.log.Info("DAC rewind", "queued_frames", queued, "asked_frames", asked, "back_frames", back,
-		"queued_after", after, "err_after", afterErr)
-
 	a.written -= uint64(back)
-	// The frames taken back, from the first, faded from the gain they were written at.
-	refill := make([]byte, 0, int(back)*pcmFrameBytes)
-	for i := range uint64(back) {
-		at := (a.written + i) % a.ringFrames * pcmFrameBytes
-		refill = append(refill, a.hist[at:at+pcmFrameBytes]...)
-	}
+	// The kernel takes back less only when the DMA already passed: then the newest frames.
+	refill = refill[(asked-back)*pcmFrameBytes:]
 
-	a.ramp(refill, 0)
-
-	for len(refill) > 0 {
-		frames, err := a.writei(refill)
-		if err != nil || frames == 0 {
-			a.log.Warn("DAC refill after a cut fell short", "left_frames", len(refill)/pcmFrameBytes, "err", err)
-
-			break
-		}
-
-		refill = refill[frames*pcmFrameBytes:]
+	short := a.writeAll(refill)
+	if short != nil {
+		a.log.Warn("DAC refill after a cut fell short", "err", short)
 	}
 
 	return time.Duration(back) * time.Second / time.Duration(a.rate)
@@ -378,6 +369,24 @@ func (a *alsaPCM) Close() error {
 	err := unix.Close(a.fd)
 	if err != nil {
 		return fmt.Errorf("close DAC: %w", err)
+	}
+
+	return nil
+}
+
+// writeAll writes buf to the ring at once, without waiting.
+func (a *alsaPCM) writeAll(buf []byte) error {
+	for len(buf) > 0 {
+		frames, err := a.writei(buf)
+		if err != nil {
+			return err
+		}
+
+		if frames == 0 {
+			return unix.EAGAIN
+		}
+
+		buf = buf[frames*pcmFrameBytes:]
 	}
 
 	return nil
