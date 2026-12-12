@@ -151,6 +151,9 @@ func writeSelectedSource(path, source string) error {
 	return err //nolint:wrapcheck // the caller logs it with the path
 }
 
+// msPerSecond turns the bus's bytes a second into its bytes a millisecond.
+const msPerSecond = 1000
+
 // wireSourceSwitch sets the switch up for this speaker and starts following its source.
 // tap is the Mixer's, with a nil Health without one; the selected source is published on
 // the speaker only, where bt.sh reads it, and every change wakes bt.sh.
@@ -197,14 +200,14 @@ func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, tap *a
 			return
 		}
 
-		var discarded time.Duration
+		var discardedMs uint64
 		if tap.Health != nil {
-			discarded = time.Duration(tap.Health().BusBytes-busAtCut) * time.Second / audio.BytesPerSecond
+			discardedMs = (tap.Health().BusBytes - busAtCut) * msPerSecond / audio.BytesPerSecond
 		}
 
 		tap.Discard(false)
 		tap.NewSource()
-		log.Info("old source audio dropped", "dropped_ms", dropped.Milliseconds(), "discarded_ms", discarded.Milliseconds())
+		log.Info("old source audio dropped", "dropped_ms", dropped.Milliseconds(), "discarded_ms", discardedMs)
 	}
 
 	switcher.wire(busQuiet, drop, publish)

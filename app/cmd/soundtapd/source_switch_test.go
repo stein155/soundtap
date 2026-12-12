@@ -265,6 +265,7 @@ func TestHandoffDropsTheOldSourceAtOnce(t *testing.T) {
 
 	step := func(name string) {
 		mu.Lock()
+
 		steps = append(steps, name)
 		mu.Unlock()
 	}
