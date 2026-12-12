@@ -55,9 +55,10 @@ const (
 	// pcmFade is how long a cut fades the sound out, and the sound after it in: short
 	// enough to be no tail, long enough to be no click.
 	pcmFade = 10 * time.Millisecond
-	// pcmKeep is what a cut leaves in the ring past the period the DMA is in: the pointer
-	// moves a period at a time (the WLA's first cuts, which left only pcmKeep, all ran dry).
-	pcmKeep = 5 * time.Millisecond
+	// pcmKeep is what a cut leaves in the ring past the period the DMA is in. The WLA has
+	// one core, busy at a source switch: between the delay read and the refill soundtapd
+	// can wait 40 ms for it, and cuts that left 5 ms all ran the ring dry.
+	pcmKeep = 50 * time.Millisecond
 	// pcmPeriodMicros is the period soundtapd asks for at most. A cut leaves a period of the
 	// old source to play, so it is short; AUX plays on the same period through aplay.
 	pcmPeriodMicros = 10_000
@@ -291,7 +292,7 @@ func (a *alsaPCM) Write(pcm []byte) (int, error) {
 
 // Cut takes the sound in the ring back, all but a period and pcmKeep ahead of the DMA,
 // and puts there what was there faded out over pcmFade, then silence: the old source
-// stops within about 25 ms. What is written until hold has passed is silenced too (a block the
+// stops within about 70 ms. What is written until hold has passed is silenced too (a block the
 // Mixer was writing, a leader's delay), and the sound after it fades in. The ring stays
 // as full as it was, so the stream runs on as before. It reports what it took back.
 func (a *alsaPCM) Cut(hold time.Duration) time.Duration {
