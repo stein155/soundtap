@@ -133,6 +133,7 @@ type Mixer struct {
 	underruns           atomic.Uint64
 	flushGen            atomic.Uint64
 	flushAck            atomic.Uint64
+	sourceFlush         atomic.Uint64 // the flush generation of the last NewSource
 	flushWaitMu         sync.Mutex
 	flushWakeMu         sync.Mutex
 	bus                 atomic.Pointer[os.File]
@@ -309,7 +310,7 @@ func (m *Mixer) Run(ctx context.Context, src io.Reader) error {
 
 		m.noteFlush(&state)
 
-		state.checkFill()
+		m.checkFill(&state)
 
 		block, done := m.takeSource(ctx, &state)
 		if done {
@@ -368,6 +369,9 @@ type mixRun struct {
 	// carry is the first block of a new stream, taken from the queue by a flush.
 	carry   pcmBlock
 	carried bool
+	// newSource: a source switch flushed (NewSource) and the next source has not played
+	// yet. It fills to refillTarget, read at each check, as SetLive may come after the flush.
+	newSource bool
 }
 
 // currentSink snapshots the output for one Run.
@@ -407,6 +411,11 @@ func (m *Mixer) noteFlush(state *mixRun) {
 		return
 	}
 
+	// A source switch since the last flush Run saw: what comes next is a new source.
+	if m.sourceFlush.Load() > state.seenFlush {
+		state.newSource = true
+	}
+
 	state.seenFlush = gen
 	state.carried = false // a second skip also retires a carried block
 	// Drop the old stream only. A source that writes right after its flush (librespot
@@ -435,6 +444,14 @@ func (m *Mixer) noteFlush(state *mixRun) {
 
 	state.forceGap = true
 	state.settling = trackSettleBlocks
+	// A new source starts as Run does, behind the full prebuffer (checkFill), and refills
+	// it after an underrun. librespot's first play after a cold start delivers slower than
+	// real time for seconds: behind trackRestartBlocks it played half a second, ran dry,
+	// refilled half a second and so on, a stutter for the first seconds (ST20 2026-12-12:
+	// 2 underruns, none on the second play).
+	if state.newSource {
+		state.settling = 0
+	}
 }
 
 // mixedBlock is what stepInto made of one block, on its way to the sink.
@@ -445,11 +462,15 @@ type mixedBlock struct {
 }
 
 // checkFill ends filling once enough is queued, and notes that the stream resumes.
-func (state *mixRun) checkFill() {
+func (m *Mixer) checkFill(state *mixRun) {
 	state.resuming = false
 
 	if !state.filling || state.forceGap {
 		return
+	}
+
+	if state.newSource {
+		state.bufferTarget = m.refillTarget()
 	}
 
 	queued := len(state.ch)
@@ -518,8 +539,12 @@ func (m *Mixer) takeSource(ctx context.Context, state *mixRun) ([]byte, bool) {
 		}
 	}
 
-	if len(block) > 0 && state.settling > 0 {
-		state.settling--
+	if len(block) > 0 {
+		state.newSource = false
+
+		if state.settling > 0 {
+			state.settling--
+		}
 	}
 
 	return block, false

@@ -169,6 +169,17 @@ func (m *Mixer) Flush() {
 	m.flushGen.Add(1)
 }
 
+// NewSource is Flush for a source switch: the next audio is another source starting, not
+// the next track of the same one. It starts behind the full prebuffer, as after Run's start,
+// instead of the short trackRestartBlocks a track change gets; a flush before its first
+// block (Flush, FlushWait) does not shorten that.
+func (m *Mixer) NewSource() {
+	m.flushWakeMu.Lock()
+	defer m.flushWakeMu.Unlock()
+
+	m.sourceFlush.Store(m.flushGen.Add(1))
+}
+
 // errBusNotRunning is FlushWait's answer while no feeder reads the source bus.
 var errBusNotRunning = errors.New("audio bus is not running")
 

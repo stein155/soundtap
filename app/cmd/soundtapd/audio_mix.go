@@ -66,6 +66,9 @@ func busPath() string {
 type audioTap struct {
 	FlushWait func(context.Context) error
 	Flush     func()
+	// NewSource is Flush for a source switch: the next source starts behind the full
+	// prebuffer (audio.Mixer.NewSource).
+	NewSource func()
 	Queued    func() int // blocks in the jitter buffer
 	// CutDAC mutes the DAC until the PCM queued past the Mixer has played out; a no-op
 	// without a codec that takes the mute (codecVolume.Cut).
@@ -90,6 +93,7 @@ func noopTap() audioTap {
 	return audioTap{
 		FlushWait:     func(context.Context) error { return errMixerUnavailable },
 		Flush:         func() {},
+		NewSource:     func() {},
 		Queued:        func() int { return 0 },
 		CutDAC:        func() {},
 		Health:        nil,
@@ -186,7 +190,7 @@ func setupArbiter(
 	log.Info("audio arbiter up", "dev", dev, "bus", bus)
 
 	return audioTap{
-		FlushWait: mix.FlushWait, Flush: mix.Flush, Queued: mix.Queued, Health: mix.Health,
+		FlushWait: mix.FlushWait, Flush: mix.Flush, NewSource: mix.NewSource, Queued: mix.Queued, Health: mix.Health,
 		CutDAC: cutDAC(&codec, &delayBlocks), StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
 		FadeOut: func() {
 			shuttingDown.Store(true)
