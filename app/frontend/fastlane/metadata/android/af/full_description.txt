@@ -1,0 +1,26 @@
+Bose het sy SoundTouch-toep en -wolk gestaak. SoundTap hou jou luidsprekers aan die gang: hierdie toep sit SoundTap, oop fermware, op jou SoundTouch-luidsprekers, en daarna speel jy weer musiek daarop.
+
+Van Bose na SoundTap
+• Die toep vind die SoundTouch-luidsprekers op jou Wi-Fi
+• Een tik installeer SoundTap; die luidspreker doen die res in ’n paar minute
+• Terug na Bose bly moontlik
+
+Speel musiek
+• Radio (TuneIn), Spotify, AirPlay, Bluetooth en jou eie mediabedieners
+• Die ses voorinstellings, op die luidspreker se knoppies en die afstandbeheer
+• Groepeer luidsprekers sodat hulle gelyk speel, elkeen op sy eie volume
+• Slaaptydhouer, wekker, klank- en skerminstellings, Wi-Fi en opdaterings
+
+Geen rekening, geen wolk, geen advertensies, geen opsporing nie. Die toep praat net met jou luidsprekers op jou eie netwerk.
+
+Vroeë toegang
+SoundTap is in alfa: dit werk elke dag op ons eie luidsprekers en groei nog. Laat weet ons via die webwerf wat jy teëkom.
+
+Ondersteunersprys
+SoundTap is gratis en oopbron (GPL-3.0). Elke luidspreker bied ook self sy kontroles in jou blaaier aan, kosteloos. As jy die toep koop, ondersteun jy die werk: die opbrengs gaan na ’n iOS-weergawe en, mettertyd, daarna om hierdie toep gratis te maak.
+
+Werk met die SoundTouch 10, 20 en 300 en die Wireless Link-adapter (sien die versoenbaarheidslys op die webwerf).
+
+SoundTap is ’n onafhanklike projek, nie verbonde aan of onderskryf deur Bose nie. SoundTouch is ’n handelsmerk van Bose Corporation, hier slegs genoem om te sê met watter luidsprekers dit werk.
+
+Bronkode, dokumentasie en ondersteuning: https://github.com/stein155/soundtap

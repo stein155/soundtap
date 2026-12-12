@@ -1,0 +1,26 @@
+Bose je ukinil aplikacijo in oblak SoundTouch. SoundTap ohranja vaše zvočnike pri življenju: ta aplikacija na vaše zvočnike SoundTouch namesti SoundTap, odprto vdelano programsko opremo, nato pa na njih spet predvajate glasbo.
+
+Z Bose na SoundTap
+• Aplikacija poišče zvočnike SoundTouch v vašem omrežju Wi-Fi
+• En dotik namesti SoundTap; zvočnik v nekaj minutah opravi ostalo
+• Vrnitev na Bose ostaja mogoča
+
+Predvajanje glasbe
+• Radio (TuneIn), Spotify, AirPlay, Bluetooth in vaši lastni predstavnostni strežniki
+• Šest prednastavitev na gumbih zvočnika in na daljinskem upravljalniku
+• Združite zvočnike v skupino, da igrajo usklajeno, vsak s svojo glasnostjo
+• Časovnik za izklop, budilka, nastavitve zvoka in zaslona, Wi-Fi in posodobitve
+
+Brez računa, brez oblaka, brez oglasov, brez sledenja. Aplikacija komunicira samo z vašimi zvočniki v vašem lastnem omrežju.
+
+Zgodnji dostop
+SoundTap je v različici alfa: vsak dan deluje na naših lastnih zvočnikih in še raste. Prek spletnega mesta nam sporočite, kaj opazite.
+
+Podporniška cena
+SoundTap je brezplačen in odprtokoden (GPL-3.0). Vsak zvočnik tudi sam ponuja svoje upravljanje v vašem brskalniku, brez stroškov. Z nakupom aplikacije podprete delo: izkupiček gre za različico za iOS in sčasoma za to, da bo ta aplikacija postala brezplačna.
+
+Deluje z zvočniki SoundTouch 10, 20 in 300 ter z adapterjem Wireless Link (glejte seznam združljivosti na spletnem mestu).
+
+SoundTap je neodvisen projekt, ki ni povezan z družbo Bose in ga ta ne podpira. SoundTouch je blagovna znamka družbe Bose Corporation, tu omenjena le zato, da je jasno, s katerimi zvočniki deluje.
+
+Izvorna koda, dokumentacija in podpora: https://github.com/stein155/soundtap

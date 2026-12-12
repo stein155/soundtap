@@ -1,6 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import af from './lang/af';
+import cs from './lang/cs';
+import da from './lang/da';
+import de from './lang/de';
+import el from './lang/el';
+import es from './lang/es';
+import fi from './lang/fi';
+import fr from './lang/fr';
+import hu from './lang/hu';
+import it from './lang/it';
+import ja from './lang/ja';
+import ko from './lang/ko';
+import nb from './lang/nb';
+import pl from './lang/pl';
+import pt from './lang/pt';
+import ro from './lang/ro';
+import ru from './lang/ru';
+import sl from './lang/sl';
+import sv from './lang/sv';
+import th from './lang/th';
+import tr from './lang/tr';
+import zhhans from './lang/zh-hans';
+import zhhant from './lang/zh-hant';
+
 // What only the app says: the web page is served by a speaker and never has to find one.
 // English is the fallback for a language without its own line yet.
 export const appEn = {
@@ -85,7 +109,34 @@ const nl: Record<AppKey, string> = {
     'Vindt de app een speaker met SoundTap, dan opent hij die meteen. Speakers met Bose-software kun je daarna vanuit de speakerlijst installeren.',
 };
 
-const messages: Record<string, Partial<Record<AppKey, string>>> = { en: appEn, nl };
+// The other languages, one file each in lang/, as the app's own (lib/i18n).
+const messages: Record<string, Partial<Record<AppKey, string>>> = {
+  en: appEn,
+  nl,
+  af,
+  cs,
+  da,
+  de,
+  el,
+  es,
+  fi,
+  fr,
+  hu,
+  it,
+  ja,
+  ko,
+  nb,
+  pl,
+  pt,
+  ro,
+  ru,
+  sl,
+  sv,
+  th,
+  tr,
+  'zh-hans': zhhans,
+  'zh-hant': zhhant,
+};
 
 export function appT(lang: string): (key: AppKey) => string {
   return (key) => messages[lang]?.[key] ?? appEn[key];

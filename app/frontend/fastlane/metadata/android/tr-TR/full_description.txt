@@ -1,0 +1,26 @@
+Bose, SoundTouch uygulamasını ve bulut hizmetini kapattı. SoundTap hoparlörlerinizi yaşatır: bu uygulama, açık bir donanım yazılımı olan SoundTap'i SoundTouch hoparlörlerinize yükler; ardından onlarla yeniden müzik çalarsınız.
+
+Bose'tan SoundTap'e
+• Uygulama, Wi-Fi ağınızdaki SoundTouch hoparlörleri bulur
+• Tek dokunuşla SoundTap yüklenir; gerisini hoparlör birkaç dakikada halleder
+• Bose'a geri dönmek her zaman mümkün
+
+Müzik çalın
+• Radyo (TuneIn), Spotify, AirPlay, Bluetooth ve kendi medya sunucularınız
+• Hoparlörün tuşlarında ve uzaktan kumandada altı ön ayar
+• Hoparlörleri gruplayın; uyum içinde, her biri kendi ses seviyesinde çalsın
+• Uyku zamanlayıcısı, alarm, ses ve ekran ayarları, Wi-Fi ve güncellemeler
+
+Hesap yok, bulut yok, reklam yok, takip yok. Uygulama yalnızca kendi ağınızdaki hoparlörlerinizle konuşur.
+
+Erken erişim
+SoundTap alfa aşamasında: her gün kendi hoparlörlerimizde çalışıyor ve hâlâ gelişiyor. Karşılaştıklarınızı web sitesi üzerinden bize bildirin.
+
+Destekçi fiyatı
+SoundTap ücretsiz ve açık kaynaklıdır (GPL-3.0). Her hoparlör ayrıca kendi kontrollerini tarayıcınızda ücretsiz olarak sunar. Uygulamayı satın alarak bu çalışmayı desteklersiniz: gelir bir iOS sürümüne ve zamanla bu uygulamanın ücretsiz hâle gelmesine gider.
+
+SoundTouch 10, 20 ve 300 ile Wireless Link adaptörüyle çalışır (uyumluluk listesi için web sitesine bakın).
+
+SoundTap bağımsız bir projedir; Bose ile bağlantılı değildir ve Bose tarafından onaylanmamıştır. SoundTouch, Bose Corporation'ın ticari markasıdır ve burada yalnızca hangi hoparlörlerle çalıştığını belirtmek için anılmaktadır.
+
+Kaynak kod, belgeler ve destek: https://github.com/stein155/soundtap

@@ -23,7 +23,13 @@ import { useI18n } from '../../lib/i18n';
 import { Spinner } from '../../components/atoms/Spinner';
 import { Tap } from '../../ui/Tap';
 import { color, inheritFont, leading, weight } from '../../ui/tokens';
-import { ports, stockInfo, type StockSpeaker, type UpdateState } from '../../lib/install/stock';
+import {
+  ports,
+  stockInfo,
+  webBase,
+  type StockSpeaker,
+  type UpdateState,
+} from '../../lib/install/stock';
 import { findUploadPage, install, type Phase } from './flow';
 import { installT, type InstallKey, type InstallT } from './messages';
 import { Consent, Installed, SetupMode } from './parts';
@@ -537,7 +543,7 @@ export function InstallWizard({
           )}
           {phase?.kind === 'done' && (
             <>
-              <Tap onPress={() => onDone(`http://${phase.ip}`)} style={o.primary}>
+              <Tap onPress={() => onDone(webBase(phase.ip))} style={o.primary}>
                 <Text style={o.primaryText}>{t('openSpeaker')}</Text>
               </Tap>
               <Button variant="ghost" style={s.other} onPress={onClose}>

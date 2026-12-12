@@ -1,0 +1,26 @@
+Bose ukončil svou aplikaci a cloud SoundTouch. SoundTap udrží vaše reproduktory v provozu: tato aplikace nahraje do vašich reproduktorů SoundTouch SoundTap, otevřený firmware, a pak na nich znovu přehrajete hudbu.
+
+Z Bose na SoundTap
+• Aplikace najde reproduktory SoundTouch ve vaší síti Wi-Fi
+• Jedním klepnutím nainstalujete SoundTap; zbytek reproduktor zvládne za pár minut
+• Návrat k Bose zůstává možný
+
+Přehrávání hudby
+• Rádio (TuneIn), Spotify, AirPlay, Bluetooth a vaše vlastní mediální servery
+• Šest předvoleb na tlačítkách reproduktoru i na dálkovém ovladači
+• Seskupte reproduktory, aby hrály souběžně, každý s vlastní hlasitostí
+• Časovač vypnutí, budík, nastavení zvuku a displeje, Wi-Fi a aktualizace
+
+Žádný účet, žádný cloud, žádné reklamy, žádné sledování. Aplikace komunikuje jen s vašimi reproduktory ve vaší vlastní síti.
+
+Předběžný přístup
+SoundTap je ve verzi alfa: každý den funguje na našich vlastních reproduktorech a dál se rozvíjí. Na co narazíte, nám dejte vědět přes web.
+
+Cena pro podporovatele
+SoundTap je zdarma a s otevřeným zdrojovým kódem (GPL-3.0). Každý reproduktor navíc nabízí vlastní ovládání ve vašem prohlížeči, bez poplatků. Koupí aplikace podpoříte práci: výtěžek jde na verzi pro iOS a časem na to, aby tato aplikace byla zdarma.
+
+Funguje se SoundTouch 10, 20 a 300 a s adaptérem Wireless Link (viz seznam kompatibility na webu).
+
+SoundTap je nezávislý projekt, který není přidružen k Bose ani jím schválen. SoundTouch je ochranná známka společnosti Bose Corporation, uvedená zde pouze pro označení reproduktorů, se kterými aplikace funguje.
+
+Zdrojový kód, dokumentace a podpora: https://github.com/stein155/soundtap

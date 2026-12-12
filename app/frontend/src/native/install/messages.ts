@@ -1,6 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import af from './lang/af';
+import cs from './lang/cs';
+import da from './lang/da';
+import de from './lang/de';
+import el from './lang/el';
+import es from './lang/es';
+import fi from './lang/fi';
+import fr from './lang/fr';
+import hu from './lang/hu';
+import it from './lang/it';
+import ja from './lang/ja';
+import ko from './lang/ko';
+import nb from './lang/nb';
+import pl from './lang/pl';
+import pt from './lang/pt';
+import ro from './lang/ro';
+import ru from './lang/ru';
+import sl from './lang/sl';
+import sv from './lang/sv';
+import th from './lang/th';
+import tr from './lang/tr';
+import zhhans from './lang/zh-hans';
+import zhhant from './lang/zh-hant';
+
 // The install wizard's words. {x} is filled in. The owner sees no ports, addresses or file
 // names: this is simply the install. The log lines stay for a failure's reason.
 const en = {
@@ -168,7 +192,34 @@ const nl: Record<InstallKey, string> = {
   joinNetwork: 'Kies het netwerk {network}. Er is geen wachtwoord nodig.',
 };
 
-const all: Record<string, Record<InstallKey, string>> = { en, nl };
+// The other languages, one file each in lang/, in the app's languages (lib/i18n).
+const all: Record<string, Record<InstallKey, string>> = {
+  en,
+  nl,
+  af,
+  cs,
+  da,
+  de,
+  el,
+  es,
+  fi,
+  fr,
+  hu,
+  it,
+  ja,
+  ko,
+  nb,
+  pl,
+  pt,
+  ro,
+  ru,
+  sl,
+  sv,
+  th,
+  tr,
+  'zh-hans': zhhans,
+  'zh-hant': zhhant,
+};
 
 export type InstallT = (key: InstallKey, args?: Record<string, string | number>) => string;
 

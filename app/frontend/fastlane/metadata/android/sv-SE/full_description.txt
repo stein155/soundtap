@@ -1,0 +1,26 @@
+Bose har lagt ned SoundTouch-appen och molnet. SoundTap håller dina högtalare igång: den här appen installerar SoundTap, öppen firmware, på dina SoundTouch-högtalare, och sedan spelar du musik på dem igen.
+
+Från Bose till SoundTap
+• Appen hittar SoundTouch-högtalarna på ditt Wi-Fi
+• Ett tryck installerar SoundTap; högtalaren sköter resten på några minuter
+• Det går fortfarande att gå tillbaka till Bose
+
+Spela musik
+• Radio (TuneIn), Spotify, AirPlay, Bluetooth och dina egna mediaservrar
+• De sex förvalen, på högtalarens knappar och fjärrkontrollen
+• Gruppera högtalare så att de spelar i takt, var och en med egen volym
+• Insomningstimer, alarm, ljud- och skärminställningar, Wi-Fi och uppdateringar
+
+Inget konto, inget moln, ingen reklam, ingen spårning. Appen pratar bara med dina högtalare i ditt eget nätverk.
+
+Tidig åtkomst
+SoundTap är i alfa: den körs varje dag på våra egna högtalare och växer fortfarande. Berätta vad du hittar via webbplatsen.
+
+Supporterpris
+SoundTap är gratis och öppen källkod (GPL-3.0). Varje högtalare erbjuder också sina egna kontroller i din webbläsare, utan kostnad. När du köper appen stöder du arbetet: intäkterna går till en iOS-version och, med tiden, till att göra den här appen gratis.
+
+Fungerar med SoundTouch 10, 20 och 300 och Wireless Link-adaptern (se kompatibilitetslistan på webbplatsen).
+
+SoundTap är ett oberoende projekt, inte knutet till eller godkänt av Bose. SoundTouch är ett varumärke som tillhör Bose Corporation och nämns här bara för att ange vilka högtalare det fungerar med.
+
+Källkod, dokumentation och support: https://github.com/stein155/soundtap

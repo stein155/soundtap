@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Google Play
+
+# Builds the Android app from main, signs it with the Play upload key and hands it to Google
+# Play with fastlane supply, together with the store listing in app/frontend/fastlane
+# (texts, icon, feature graphic and screenshots in every language). Started by hand.
+#
+# The version is the latest vX.Y.Z tag (app.config.js), so a new release on Play needs a
+# new SoundTap release first: Play refuses a version code it already has.
+#
+# Secrets, in the google-play environment:
+#   PLAY_SERVICE_ACCOUNT_JSON      the key of a service account with release rights on the app
+#   ANDROID_UPLOAD_KEYSTORE_BASE64 the upload keystore, base64
+#   ANDROID_UPLOAD_STORE_PASSWORD  its password
+#   ANDROID_UPLOAD_KEY_PASSWORD    the key's password (alias soundtap-upload)
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Where the release goes: internal, beta (the open test) or production"
+        type: choice
+        options: [internal, beta, production]
+        default: internal
+      what:
+        description: "release: the app and the listing; listing: only texts and images"
+        type: choice
+        options: [release, listing]
+        default: release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play
+  cancel-in-progress: false
+
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: google-play
+    defaults:
+      run:
+        working-directory: app/frontend
+    steps:
+      - name: Only main goes to Play
+        working-directory: .
+        run: test "$GITHUB_REF" = refs/heads/main || { echo "Play only from main, not $GITHUB_REF" >&2; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tags: the version is the latest release's.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.what == 'release'
+        with:
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: inputs.what == 'release'
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build the app bundle
+        if: inputs.what == 'release'
+        env:
+          CI: "1"
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ORG_GRADLE_PROJECT_SOUNDTAP_UPLOAD_KEY_ALIAS: soundtap-upload
+          ORG_GRADLE_PROJECT_SOUNDTAP_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_SOUNDTAP_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          base64 -d <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/upload.jks"
+          export ORG_GRADLE_PROJECT_SOUNDTAP_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"
+          npm ci --no-audit --no-fund
+          npx expo prebuild --clean --platform android --no-install
+          (cd android && ./gradlew --no-daemon bundleRelease)
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: "3.4"
+      - name: Hand it to Google Play
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.track }}
+          WHAT: ${{ inputs.what }}
+        run: |
+          gem install fastlane -v 2.243.0 --no-document
+          printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
+          if [ "$WHAT" = release ]; then
+            app=(--aab android/app/build/outputs/bundle/release/app-release.aab --track "$TRACK")
+          else
+            app=(--skip_upload_aab true --skip_upload_changelogs true)
+          fi
+          fastlane supply --package_name app.soundtap --json_key "$RUNNER_TEMP/play.json" \
+            --metadata_path fastlane/metadata/android --sync_image_upload true "${app[@]}"
+          rm -f "$RUNNER_TEMP/play.json"

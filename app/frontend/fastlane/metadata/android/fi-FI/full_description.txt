@@ -1,0 +1,26 @@
+Bose on lopettanut SoundTouch-sovelluksensa ja -pilvensä. SoundTap pitää kaiuttimesi käytössä: tämä sovellus asentaa SoundTouch-kaiuttimiisi SoundTapin, avoimen laiteohjelmiston, ja sen jälkeen voit taas soittaa niillä musiikkia.
+
+Bosesta SoundTapiin
+• Sovellus löytää SoundTouch-kaiuttimet Wi-Fi-verkostasi
+• Yksi napautus asentaa SoundTapin; kaiutin hoitaa loput muutamassa minuutissa
+• Paluu Boseen on edelleen mahdollinen
+
+Kuuntele musiikkia
+• Radio (TuneIn), Spotify, AirPlay, Bluetooth ja omat mediapalvelimesi
+• Kuusi esiasetusta kaiuttimen painikkeissa ja kaukosäätimessä
+• Ryhmitä kaiuttimet soimaan tahdissa, kukin omalla äänenvoimakkuudellaan
+• Uniajastin, herätys, ääni- ja näyttöasetukset, Wi-Fi ja päivitykset
+
+Ei tiliä, ei pilveä, ei mainoksia, ei seurantaa. Sovellus keskustelee vain kaiuttimiesi kanssa omassa verkossasi.
+
+Ennakkokäyttö
+SoundTap on alfavaiheessa: se toimii joka päivä omilla kaiuttimillamme ja kehittyy yhä. Kerro verkkosivuston kautta, mitä huomaat.
+
+Tukijan hinta
+SoundTap on ilmainen ja avointa lähdekoodia (GPL-3.0). Jokainen kaiutin tarjoaa myös omat ohjaimensa selaimessasi maksutta. Ostamalla sovelluksen tuet työtä: tuotot käytetään iOS-versioon ja aikanaan siihen, että tästä sovelluksesta tulee ilmainen.
+
+Toimii SoundTouch 10-, 20- ja 300-kaiuttimien sekä Wireless Link -sovittimen kanssa (katso yhteensopivuusluettelo verkkosivustolta).
+
+SoundTap on itsenäinen projekti, joka ei ole sidoksissa Boseen eikä Bosen hyväksymä. SoundTouch on Bose Corporationin tavaramerkki, ja se mainitaan tässä vain kertomaan, minkä kaiuttimien kanssa sovellus toimii.
+
+Lähdekoodi, dokumentaatio ja tuki: https://github.com/stein155/soundtap

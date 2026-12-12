@@ -18,7 +18,7 @@ export const ports = { stock: 8090, upload: 17008, web: 80 };
 
 export const stockBase = (ip: string): string => `http://${ip}:${ports.stock}`;
 export const uploadURL = (ip: string): string => `http://${ip}:${ports.upload}/update.html`;
-const webBase = (ip: string): string =>
+export const webBase = (ip: string): string =>
   ports.web === 80 ? `http://${ip}` : `http://${ip}:${ports.web}`;
 
 export type UpdateState =

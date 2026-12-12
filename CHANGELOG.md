@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- The Android app speaks all 25 of SoundTap's languages from its first screen on: the welcome, the speaker search and installing SoundTap on a speaker with Bose's software, which were in English and Dutch only.
+
 ### Changed
 
 - A speaker that leads a group now notices when the group's stream stalls on its way out. Each stall is logged with how long it lasted, how late the audio was and how much of it the other speakers never got, and the speaker's health report (and the support bundle) counts the stalls and the lost and late audio. Before, the other speakers could miss seconds of music without a trace in the leader's log.

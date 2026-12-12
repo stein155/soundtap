@@ -1,0 +1,26 @@
+Bose ha cerrado su app y su nube SoundTouch. SoundTap mantiene tus altavoces en marcha: esta app instala SoundTap, un firmware abierto, en tus altavoces SoundTouch, y después vuelves a escuchar música en ellos.
+
+De Bose a SoundTap
+• La app encuentra los altavoces SoundTouch en tu Wi-Fi
+• Un toque instala SoundTap; el altavoz hace el resto en unos minutos
+• Volver a Bose sigue siendo posible
+
+Escucha música
+• Radio (TuneIn), Spotify, AirPlay, Bluetooth y tus propios servidores multimedia
+• Las seis preselecciones, en los botones del altavoz y en el mando a distancia
+• Agrupa altavoces para que suenen sincronizados, cada uno con su propio volumen
+• Temporizador de apagado, alarma, ajustes de sonido y pantalla, Wi-Fi y actualizaciones
+
+Sin cuenta, sin nube, sin anuncios, sin rastreo. La app solo se comunica con tus altavoces en tu propia red.
+
+Acceso anticipado
+SoundTap está en fase alfa: funciona a diario en nuestros propios altavoces y sigue creciendo. Cuéntanos lo que encuentres a través de la web.
+
+Precio de apoyo
+SoundTap es gratuito y de código abierto (GPL-3.0). Además, cada altavoz ofrece sus propios controles en tu navegador, sin coste. Al comprar la app apoyas el trabajo: lo recaudado se destina a una versión para iOS y, con el tiempo, a que esta app sea gratuita.
+
+Funciona con los SoundTouch 10, 20 y 300 y el adaptador Wireless Link (consulta la lista de compatibilidad en la web).
+
+SoundTap es un proyecto independiente, no afiliado a Bose ni respaldado por Bose. SoundTouch es una marca comercial de Bose Corporation, mencionada aquí solo para indicar con qué altavoces funciona.
+
+Código fuente, documentación y soporte: https://github.com/stein155/soundtap

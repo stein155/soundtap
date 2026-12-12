@@ -1,0 +1,26 @@
+Bose hat seine SoundTouch-App und -Cloud eingestellt. SoundTap hält Ihre Lautsprecher am Laufen: Diese App spielt SoundTap, eine offene Firmware, auf Ihre SoundTouch-Lautsprecher, und danach hören Sie darauf wieder Musik.
+
+Von Bose zu SoundTap
+• Die App findet die SoundTouch-Lautsprecher in Ihrem WLAN
+• Ein Tippen installiert SoundTap; den Rest erledigt der Lautsprecher in wenigen Minuten
+• Der Weg zurück zu Bose bleibt offen
+
+Musik hören
+• Radio (TuneIn), Spotify, AirPlay, Bluetooth und Ihre eigenen Medienserver
+• Die sechs Presets, auf den Tasten des Lautsprechers und der Fernbedienung
+• Lautsprecher gruppieren, sodass sie synchron spielen, jeder mit eigener Lautstärke
+• Sleeptimer, Wecker, Klang- und Displayeinstellungen, WLAN und Updates
+
+Kein Konto, keine Cloud, keine Werbung, kein Tracking. Die App spricht nur mit Ihren Lautsprechern in Ihrem eigenen Netzwerk.
+
+Early Access
+SoundTap ist in der Alphaphase: Es läuft jeden Tag auf unseren eigenen Lautsprechern und wächst weiter. Teilen Sie uns über die Website mit, was Ihnen auffällt.
+
+Unterstützerpreis
+SoundTap ist kostenlos und Open Source (GPL-3.0). Jeder Lautsprecher bietet außerdem seine eigene Bedienung im Browser an, ohne Kosten. Mit dem Kauf der App unterstützen Sie die Arbeit: Der Erlös fließt in eine iOS-Version und mit der Zeit in das Ziel, diese App kostenlos zu machen.
+
+Funktioniert mit SoundTouch 10, 20 und 300 sowie dem Wireless Link-Adapter (siehe Kompatibilitätsliste auf der Website).
+
+SoundTap ist ein unabhängiges Projekt, weder mit Bose verbunden noch von Bose gebilligt. SoundTouch ist eine Marke der Bose Corporation und wird hier nur genannt, um anzugeben, mit welchen Lautsprechern es funktioniert.
+
+Quellcode, Dokumentation und Support: https://github.com/stein155/soundtap

@@ -1,0 +1,26 @@
+Bose 已停止 SoundTouch 應用程式和雲端服務。SoundTap 讓您的揚聲器繼續運作：此應用程式會將開放韌體 SoundTap 安裝到您的 SoundTouch 揚聲器上，之後您就能再次用它們播放音樂。
+
+從 Bose 轉移到 SoundTap
+• 應用程式會在您的 Wi-Fi 中找到 SoundTouch 揚聲器
+• 輕觸一下即可安裝 SoundTap，揚聲器會在幾分鐘內自行完成其餘步驟
+• 仍可隨時改回 Bose
+
+播放音樂
+• 電台 (TuneIn)、Spotify、AirPlay、Bluetooth 以及您自己的媒體伺服器
+• 六個預設，可透過揚聲器按鍵和遙控器使用
+• 將揚聲器分組同步播放，每台音量可個別調整
+• 睡眠定時器、鬧鐘、聲音和顯示設定、Wi-Fi 及更新
+
+無需帳戶，沒有雲端，沒有廣告，沒有追蹤。應用程式只與您自己網路中的揚聲器通訊。
+
+搶先體驗
+SoundTap 目前處於 Alpha 階段：它每天都在我們自己的揚聲器上運作，並持續改進中。如有任何發現，請透過網站告訴我們。
+
+支持者價格
+SoundTap 免費且開放原始碼 (GPL-3.0)。每台揚聲器也會在您的瀏覽器中免費提供自己的控制介面。購買此應用程式即是支持這項工作：收入將用於開發 iOS 版本，並在未來讓此應用程式免費。
+
+適用於 SoundTouch 10、20 和 300 以及 Wireless Link 轉接器（相容清單請見網站）。
+
+SoundTap 是一個獨立專案，與 Bose 沒有關聯，也未獲 Bose 認可。SoundTouch 是 Bose Corporation 的商標，此處提及僅為說明其適用於哪些揚聲器。
+
+原始碼、說明文件和支援：https://github.com/stein155/soundtap

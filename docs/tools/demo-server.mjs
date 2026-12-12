@@ -414,7 +414,7 @@ function api(path, dev, url) {
     };
   }
   if (path === "/api/version") {
-    const v = { version: "0.1.0", os: "0.1.0", app: "0.1.0", updatable: false };
+    const v = { version: "0.1.0", os: "0.1.0", app: "0.1.0", api: 1, updatable: false };
     if (!offer) return v;
     return {
       ...v,
