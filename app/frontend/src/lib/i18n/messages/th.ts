@@ -166,6 +166,7 @@ const th: Messages = {
   noStations: 'ไม่พบสถานี',
   clear: 'ล้าง',
   close: 'ปิด',
+  dismiss: 'ยกเลิก',
   ok: 'ตกลง',
   stop: 'หยุด',
   mute: 'ปิดเสียง',

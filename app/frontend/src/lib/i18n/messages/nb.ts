@@ -182,6 +182,7 @@ const nb: Messages = {
   noStations: 'Fant ingen stasjoner.',
   clear: 'Tøm',
   close: 'Lukk',
+  dismiss: 'Lukk',
   ok: 'OK',
   stop: 'Stopp',
   mute: 'Demp',

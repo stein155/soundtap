@@ -186,6 +186,7 @@ const af: Messages = {
   noStations: 'Geen stasies gevind nie.',
   clear: 'Vee uit',
   close: 'Maak toe',
+  dismiss: 'Wys af',
   ok: 'OK',
   stop: 'Stop',
   mute: 'Demp',

@@ -184,6 +184,7 @@ const fi: Messages = {
   noStations: 'Asemia ei löytynyt.',
   clear: 'Tyhjennä',
   close: 'Sulje',
+  dismiss: 'Hylkää',
   ok: 'OK',
   stop: 'Pysäytä',
   mute: 'Mykistä',

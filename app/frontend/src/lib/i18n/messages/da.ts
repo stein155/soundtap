@@ -183,6 +183,7 @@ const da: Messages = {
   noStations: 'Ingen stationer fundet.',
   clear: 'Ryd',
   close: 'Luk',
+  dismiss: 'Luk',
   ok: 'OK',
   stop: 'Stop',
   mute: 'Slå lyden fra',

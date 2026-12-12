@@ -186,6 +186,7 @@ const pt: Messages = {
   noStations: 'Nenhuma estação encontrada.',
   clear: 'Limpar',
   close: 'Fechar',
+  dismiss: 'Descartar',
   ok: 'OK',
   stop: 'Parar',
   mute: 'Silenciar',

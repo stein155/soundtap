@@ -7,6 +7,7 @@ import { Button } from './components/atoms/Button';
 import { o } from './components/organisms/OfflinePage/look';
 import { getSupportBundle } from './lib/api/settings';
 import { failureText } from './lib/failure';
+import { dismissLaunchScreen } from './lib/launchScreen';
 import { currentLang } from './lib/i18n/langs';
 import { makeT, type TranslateFn } from './lib/i18n';
 import { saveBlob } from './lib/saveBlob';
@@ -28,6 +29,8 @@ export class Crash extends Component<{ children: ReactNode }, { error?: Error }>
 
   public override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(error, info.componentStack);
+    // A crash before the first render leaves index.html's launch screen over this page.
+    if (typeof document !== 'undefined') dismissLaunchScreen();
   }
 
   public override render(): ReactNode {

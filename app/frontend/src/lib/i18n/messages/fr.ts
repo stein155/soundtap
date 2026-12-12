@@ -186,6 +186,7 @@ const fr: Messages = {
   noStations: 'Aucune station trouvée.',
   clear: 'Effacer',
   close: 'Fermer',
+  dismiss: 'Rejeter',
   ok: 'OK',
   stop: 'Arrêter',
   mute: 'Couper le son',

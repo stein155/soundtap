@@ -187,6 +187,7 @@ const it: Messages = {
   noStations: 'Nessuna stazione trovata.',
   clear: 'Cancella',
   close: 'Chiudi',
+  dismiss: 'Ignora',
   ok: 'OK',
   stop: 'Interrompi',
   mute: 'Disattiva audio',

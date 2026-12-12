@@ -181,6 +181,7 @@ const tr: Messages = {
   noStations: 'İstasyon bulunamadı.',
   clear: 'Temizle',
   close: 'Kapat',
+  dismiss: 'Kapat',
   ok: 'OK',
   stop: 'Durdur',
   mute: 'Sesi kapat',

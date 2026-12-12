@@ -180,6 +180,7 @@ const ko: Messages = {
   noStations: '방송국을 찾을 수 없습니다.',
   clear: '삭제',
   close: '닫기',
+  dismiss: '무시',
   ok: '확인',
   stop: '정지',
   mute: '음소거',

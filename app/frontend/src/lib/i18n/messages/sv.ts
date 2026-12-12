@@ -182,6 +182,7 @@ const sv: Messages = {
   noStations: 'Inga stationer hittades.',
   clear: 'Rensa',
   close: 'Stäng',
+  dismiss: 'Avvisa',
   ok: 'OK',
   stop: 'Stoppa',
   mute: 'Ljud av',

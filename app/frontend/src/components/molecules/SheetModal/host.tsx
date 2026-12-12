@@ -6,11 +6,22 @@ import { createPortal } from 'react-dom';
 import type { HostProps } from './hostProps';
 import { hideOutside, keepTab } from './layer';
 
+// Whether something between where a touch began and the layer has scrolled from its top.
+function scrolled(target: EventTarget | null, layer: HTMLElement): boolean {
+  for (let n = target instanceof Element ? target : null; n && n !== layer; n = n.parentElement)
+    if (n.scrollTop > 0) return true;
+  return false;
+}
+
 // The web page's layer: an element of its own over the page (host.native.tsx is the app's
 // window). While it is there the rest of the page is hidden from screen readers, Tab stays
 // inside its dialog, and the focus moves in; it comes back to where it was once the layer
 // has gone. Escape and the browser's back are useEscape's.
-export function LayerHost({ visible, onShown, children }: HostProps): ReactElement | null {
+//
+// A finger on it: the layer learns whether the list under the finger has scrolled from its
+// top (the web reads scrollTop itself), and a pull toward closing is kept from that list, as
+// Safari would scroll it along with the layer.
+export function LayerHost({ visible, onShown, children, motion }: HostProps): ReactElement | null {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -22,9 +33,24 @@ export function LayerHost({ visible, onShown, children }: HostProps): ReactEleme
     const key = (e: KeyboardEvent) => {
       if (dialog) keepTab(dialog, e);
     };
+    let from: { x: number; y: number } | null = null;
+    const touchStart = (e: TouchEvent) => {
+      const [p] = e.touches;
+      from = e.touches.length === 1 && p ? { x: p.clientX, y: p.clientY } : null;
+      if (from) motion.report(!scrolled(e.target, el));
+    };
+    const touchMove = (e: TouchEvent) => {
+      const [p] = e.touches;
+      if (from && p && e.cancelable && motion.pulling(p.clientX - from.x, p.clientY - from.y))
+        e.preventDefault();
+    };
     el.addEventListener('keydown', key);
+    el.addEventListener('touchstart', touchStart, { passive: true });
+    el.addEventListener('touchmove', touchMove, { passive: false });
     return () => {
       el.removeEventListener('keydown', key);
+      el.removeEventListener('touchstart', touchStart);
+      el.removeEventListener('touchmove', touchMove);
       unhide();
       const now = document.activeElement;
       if (
@@ -34,7 +60,7 @@ export function LayerHost({ visible, onShown, children }: HostProps): ReactEleme
       )
         before.focus({ preventScroll: true });
     };
-  }, [visible]);
+  }, [visible, motion]);
   const shown = useRef(onShown);
   useEffect(() => {
     shown.current = onShown;

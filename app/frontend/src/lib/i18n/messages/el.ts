@@ -186,6 +186,7 @@ const el: Messages = {
   noStations: 'Δεν βρέθηκαν σταθμοί.',
   clear: 'Εκκαθάριση',
   close: 'Κλείσιμο',
+  dismiss: 'Απόρριψη',
   ok: 'OK',
   stop: 'Διακοπή',
   mute: 'Σίγαση',

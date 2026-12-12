@@ -45,6 +45,27 @@ describe('SheetModal', () => {
     expect(moved('drawer', gesture(-200, 0))).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a pull toward closing from the list under it, from 2 px, only at its top', () => {
+    const motion = new LayerMotion();
+    motion.configure({ variant: 'sheet', size: 600, onClose: vi.fn() });
+    expect(motion.pulling(0, 2)).toBe(false);
+    expect(motion.pulling(0, 3)).toBe(true);
+    expect(motion.pulling(10, 3)).toBe(false);
+    motion.report(false);
+    expect(motion.pulling(0, 30)).toBe(false);
+  });
+
+  it('names the dim behind it Dismiss, not after the layer', () => {
+    render(
+      <SheetModal open onClose={vi.fn()} label="Menu" variant="drawer">
+        <p>Inside</p>
+      </SheetModal>
+    );
+    expect(screen.getByLabelText('Dismiss')).toBeInTheDocument();
+    // The layer alone carries its own name.
+    expect(screen.getAllByLabelText('Menu')).toEqual([screen.getByRole('dialog')]);
+  });
+
   it('leaves a page and a dialog to their buttons', () => {
     expect(moved('page', gesture(0, 300))).not.toHaveBeenCalled();
   });

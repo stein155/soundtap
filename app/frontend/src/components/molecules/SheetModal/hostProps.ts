@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactNode } from 'react';
+import type { LayerMotion } from './gesture';
 
 // What a layer's host (host.tsx, host.native.tsx) is given.
 export interface HostProps {
@@ -11,4 +12,6 @@ export interface HostProps {
   // The device's back, where it comes to the layer itself (the app's).
   readonly onBack: () => void;
   readonly children: ReactNode;
+  // The layer's motion, for the web page's touches (host.tsx).
+  readonly motion: Pick<LayerMotion, 'report' | 'pulling'>;
 }

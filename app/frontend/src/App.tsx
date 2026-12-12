@@ -39,7 +39,7 @@ function Root(): ReactElement {
   );
 }
 
-export default function App(): ReactElement {
+function Shell(): ReactElement {
   const ready = useBoot();
   // reload() mounts everything afresh where the platform cannot load the page anew.
   const [round, setRound] = useState(0);
@@ -55,5 +55,15 @@ export default function App(): ReactElement {
         <Splash ready={ready} />
       </View>
     </SafeArea>
+  );
+}
+
+// Crash once more around everything, so an error outside the pages (the bars, the prompts,
+// the language or the start itself) still shows the crash page instead of a blank one.
+export default function App(): ReactElement {
+  return (
+    <Crash>
+      <Shell />
+    </Crash>
   );
 }

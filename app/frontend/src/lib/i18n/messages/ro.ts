@@ -185,6 +185,7 @@ const ro: Messages = {
   noStations: 'Niciun post găsit.',
   clear: 'Ștergere',
   close: 'Închidere',
+  dismiss: 'Revocare',
   ok: 'OK',
   stop: 'Oprire',
   mute: 'Fără sunet',

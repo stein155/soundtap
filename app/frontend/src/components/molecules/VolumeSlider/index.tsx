@@ -64,7 +64,7 @@ function MuteIcon({
 }
 
 // A volume slider with the speaker icon at its start. A mouse sets the level on the bar;
-// on a touch screen only the knob drags (pointer.ts).
+// on a touch screen only the knob drags and a tap on the bar nudges it (pointer.ts).
 export function VolumeSlider({
   value,
   onChange,
@@ -83,12 +83,7 @@ export function VolumeSlider({
   return (
     <View role="group" aria-label={label} style={parts.vol}>
       <MuteIcon look={look} muted={value === 0} onMute={onMute} />
-      <View
-        {...pointer.track}
-        testID="volume-track"
-        pointerEvents={coarse ? 'box-none' : 'auto'}
-        style={parts.track}
-      >
+      <View {...pointer.track} testID="volume-track" style={[parts.track, coarse && v.tapTrack]}>
         <View style={parts.rail} />
         <View style={[parts.fill, { width: `${pct}%` }]} />
         <View

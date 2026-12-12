@@ -184,6 +184,7 @@ const hu: Messages = {
   noStations: 'Nem található állomás.',
   clear: 'Törlés',
   close: 'Bezárás',
+  dismiss: 'Elutasítás',
   ok: 'OK',
   stop: 'Leállítás',
   mute: 'Némítás',

@@ -183,6 +183,7 @@ const sl: Messages = {
   noStations: 'Ni najdenih postaj.',
   clear: 'Počisti',
   close: 'Zapri',
+  dismiss: 'Opusti',
   ok: 'OK',
   stop: 'Ustavi',
   mute: 'Utišaj',

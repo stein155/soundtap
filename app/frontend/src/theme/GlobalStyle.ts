@@ -171,9 +171,11 @@ export const globalCss = `
 
   body {
     background: var(--bg);
-    /* The app is a control surface: a long press on a tile must not select its text. */
+    /* The app is a control surface: a long press on a tile must not select its text, nor
+       raise iOS's menu for a picture or a link (holding a preset stores it). */
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   /* A link in running text is underlined ink, as in Stockholm; never the browser's blue,
@@ -198,6 +200,7 @@ export const globalCss = `
     color: inherit;
     user-select: text;
     -webkit-user-select: text;
+    -webkit-touch-callout: default;
   }
 
   /* Keyboard focus has to be visible, and only for the keyboard: every control here is
@@ -231,8 +234,11 @@ export const globalCss = `
     *,
     *::before,
     *::after {
+      /* stylelint-disable declaration-no-important, time-min-milliseconds -- less motion
+         wins over every component's own, at once */
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
+      /* stylelint-enable declaration-no-important, time-min-milliseconds */
     }
   }
 `;

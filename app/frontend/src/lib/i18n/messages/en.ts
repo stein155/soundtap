@@ -182,6 +182,8 @@ const en = {
   noStations: 'No stations found.',
   clear: 'Clear',
   close: 'Close',
+  // The dim behind a layer, which closes it (as react-aria named it).
+  dismiss: 'Dismiss',
   ok: 'OK',
   stop: 'Stop',
   mute: 'Mute',

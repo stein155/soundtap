@@ -182,6 +182,7 @@ const ru: Messages = {
   noStations: 'Станции не найдены.',
   clear: 'Очистить',
   close: 'Закрыть',
+  dismiss: 'Пропустить',
   ok: 'ОК',
   stop: 'Стоп',
   mute: 'Без звука',

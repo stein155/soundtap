@@ -166,6 +166,7 @@ const zhHant: Messages = {
   noStations: '找不到電台。',
   clear: '清除',
   close: '關閉',
+  dismiss: '關閉',
   ok: '確定',
   stop: '停止',
   mute: '靜音',

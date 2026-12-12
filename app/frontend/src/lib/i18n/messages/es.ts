@@ -185,6 +185,7 @@ const es: Messages = {
   noStations: 'No se encontraron emisoras.',
   clear: 'Borrar',
   close: 'Cerrar',
+  dismiss: 'Descartar',
   ok: 'OK',
   stop: 'Detener',
   mute: 'Silenciar',

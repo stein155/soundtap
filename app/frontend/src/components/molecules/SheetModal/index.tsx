@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useEscape } from '../../../hooks/useEscape';
+import { useI18n } from '../../../lib/i18n';
 import { AboveDock } from '../../../ui/aboveDock';
 import { useInsets } from '../../../ui/insets';
 import { useReducedMotion } from '../../../ui/motion';
@@ -130,6 +131,7 @@ export function SheetModal({
   // On the back stack below the pages it holds, so back steps out of a page first and
   // closes the layer last.
   useEscape(open, onClose, true);
+  const { t } = useI18n();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useInsets();
   const desktop = useDesktop();
@@ -151,7 +153,7 @@ export function SheetModal({
   }[variant];
   const body = typeof children === 'function' ? children(onClose) : children;
   return (
-    <LayerHost visible={shown} onShown={onShown} onBack={onClose}>
+    <LayerHost visible={shown} onShown={onShown} onBack={onClose} motion={motion}>
       <View
         style={[s.overlay, drawer && s.left, variant === 'dialog' && s.center, !drawn && s.unseen]}
       >
@@ -160,7 +162,7 @@ export function SheetModal({
             <Pressable
               style={StyleSheet.absoluteFill}
               onPress={onClose}
-              aria-label={label}
+              aria-label={t('dismiss')}
               tabIndex={-1}
             />
           </Animated.View>

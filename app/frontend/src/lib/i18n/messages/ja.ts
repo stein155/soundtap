@@ -185,6 +185,7 @@ const ja: Messages = {
   noStations: 'ステーションが見つかりません。',
   clear: '消去',
   close: '閉じる',
+  dismiss: '閉じる',
   ok: 'OK',
   stop: '停止',
   mute: 'ミュート',

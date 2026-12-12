@@ -188,6 +188,7 @@ const de: Messages = {
   noStations: 'Keine Sender gefunden.',
   clear: 'Löschen',
   close: 'Schließen',
+  dismiss: 'Schließen',
   ok: 'OK',
   stop: 'Stopp',
   mute: 'Stumm',

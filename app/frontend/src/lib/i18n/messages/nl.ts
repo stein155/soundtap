@@ -184,6 +184,7 @@ const nl: Messages = {
   noStations: 'Geen zenders gevonden.',
   clear: 'Wissen',
   close: 'Sluiten',
+  dismiss: 'Negeren',
   ok: 'OK',
   stop: 'Stop',
   mute: 'Dempen',

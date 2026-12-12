@@ -235,7 +235,7 @@ function MiniPlayer({
             label={`${t(view.transport)} · ${name}`}
             disabled={off}
             onPress={onTransport}
-            style={s.control}
+            style={[s.control, off && s.off]}
             pressedStyle={s.dim}
           >
             <TransportGlyph action={view.transport} size={24} color="#fff" />

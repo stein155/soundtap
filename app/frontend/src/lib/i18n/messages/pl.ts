@@ -183,6 +183,7 @@ const pl: Messages = {
   noStations: 'Nie znaleziono stacji.',
   clear: 'Wyczyść',
   close: 'Zamknij',
+  dismiss: 'Zignoruj',
   ok: 'OK',
   stop: 'Zatrzymaj',
   mute: 'Wycisz',

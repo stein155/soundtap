@@ -38,7 +38,7 @@ const s = StyleSheet.create({
     ...fadeColours,
   },
   shown: currentColour(color.accent),
-  hovered: currentColour(color.ink),
+  hovered: { ...currentColour(color.ink), backgroundColor: color.surface3 },
 });
 
 // A password field with a show/hide eye inside it, in a LabeledField.

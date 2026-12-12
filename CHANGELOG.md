@@ -16,6 +16,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Music that played on for two to three seconds after the speaker was turned off, or after a preset was picked while Spotify played, until the new station had buffered. The previous source's queued audio is now dropped the moment it is left, so the speaker goes quiet at once while the next source starts. Grouped speakers go quiet with it. On the SoundTouch 10, 20 and 30 the codec also fades out the last half second already on its way to the speaker, in about 3 ms; the Wireless Link Adapter and the SoundTouch 300 still play that last half second.
+- On a phone, a tap on a volume bar moves the volume towards the tap again, one step of at most 10 at a time, instead of doing nothing. Holding a preset no longer brings up the iPhone's menu for the picture, and pulling a sheet down on an iPhone no longer scrolls its list along.
+- An error outside a page (in the bars or prompts around it, or while the page starts) shows the error screen with Reload instead of a blank page.
+- In the browser and the home-screen app, what used to move moves again: the bars of a playing speaker, the spinners, the placeholders while a page loads, a page sliding in, a message rising. Less motion, when the phone or computer asks for it, still keeps them still.
+- While the speaker is offline, the play button in the bar at the bottom is greyed out again.
+- A screen reader calls the dimmed area behind a sheet or the menu "Dismiss" again, instead of a second button named after the sheet.
+- The eye that shows a password lights up again under the mouse.
 
 ## [v0.1.0-alpha.27] - 2026-12-11
 

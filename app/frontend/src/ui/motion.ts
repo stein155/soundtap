@@ -5,6 +5,20 @@
 // before React Native; motion.native.ts drives the same with Animated. Nothing moves for
 // people who asked their system for less motion.
 import { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+
+// react-native-web writes a style's keyframes only from StyleSheet.create: given inline,
+// animationKeyframes is dropped and nothing moves. Each motion is compiled once, by value.
+const made = new Map<string, Record<string, unknown>>();
+function sheet(style: Record<string, unknown>): Record<string, unknown> {
+  const key = JSON.stringify(style);
+  let one = made.get(key);
+  if (!one) {
+    one = StyleSheet.create({ s: style }).s;
+    made.set(key, one);
+  }
+  return one;
+}
 
 const QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -28,24 +42,24 @@ export function useReducedMotion(): boolean {
 export function useSpin(ms: number): Record<string, unknown> {
   const reduced = useReducedMotion();
   if (reduced) return {};
-  return {
+  return sheet({
     animationKeyframes: [{ to: { transform: 'rotate(360deg)' } }],
     animationDuration: `${ms}ms`,
     animationTimingFunction: 'linear',
     animationIterationCount: 'infinite',
-  };
+  });
 }
 
 // Fading to half and back every `ms`: a placeholder that waits (a skeleton row).
 export function useBreathe(ms: number): Record<string, unknown> {
   const reduced = useReducedMotion();
   if (reduced) return {};
-  return {
+  return sheet({
     animationKeyframes: [{ '0%': { opacity: 1 }, '50%': { opacity: 0.5 }, '100%': { opacity: 1 } }],
     animationDuration: `${ms}ms`,
     animationTimingFunction: 'ease-in-out',
     animationIterationCount: 'infinite',
-  };
+  });
 }
 
 // Up to full height and back down to 40% every `ms`, from the bottom, starting `delay` ms
@@ -54,7 +68,7 @@ export function useBounce(ms: number, delay: number): Record<string, unknown> {
   const reduced = useReducedMotion();
   const base = { transformOrigin: 'bottom' };
   if (reduced) return base;
-  return {
+  return sheet({
     ...base,
     animationKeyframes: [
       {
@@ -66,7 +80,7 @@ export function useBounce(ms: number, delay: number): Record<string, unknown> {
     animationTimingFunction: 'ease-in-out',
     animationIterationCount: 'infinite',
     animationDelay: `${delay}ms`,
-  };
+  });
 }
 
 // The web UI's durations and curves (theme/GlobalStyle.ts), by name.
@@ -104,12 +118,12 @@ export function useEnter(
   curve: Curve = 'ease',
   delay = 0
 ): Record<string, unknown> {
-  return {
+  return sheet({
     animationKeyframes: [{ from: fromCss(from) }],
     animationDuration: `var(--dur-${pace})`,
     animationTimingFunction: curve === 'ease' ? 'var(--ease)' : `var(--ease-${curve})`,
     ...(delay > 0 ? { animationDelay: `${delay}ms`, animationFillMode: 'backwards' } : {}),
-  };
+  });
 }
 
 // A number that eases to each new value. On the web the style's CSS transition does the

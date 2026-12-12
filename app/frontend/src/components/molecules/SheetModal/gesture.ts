@@ -26,6 +26,7 @@ const ease = (
 // What the layer's responder answers, each with how far the finger has gone (gesture).
 type Pull = (e: unknown, g: PanResponderGestureState) => boolean;
 type Step = (e: unknown, g: PanResponderGestureState) => void;
+type Moved = Pick<PanResponderGestureState, 'dx' | 'dy'>;
 interface LayerHandlers {
   onMoveShouldSetPanResponderCapture: Pull;
   onMoveShouldSetPanResponder: Pull;
@@ -88,6 +89,12 @@ export class LayerMotion {
     this.atTop = top;
   };
 
+  // The web's (host.tsx): whether a touch that has moved this far pulls the layer toward
+  // closing. Safari lets a move be cancelled only until a list under it starts to scroll,
+  // so the page claims it from 2 px, before the responder's 8.
+  public readonly pulling = (dx: number, dy: number): boolean =>
+    this.swipes() && this.along({ dx, dy }) > 2 && this.pulls({ dx, dy });
+
   public configure(setup: Setup): void {
     this.setup = setup;
   }
@@ -118,16 +125,16 @@ export class LayerMotion {
   }
 
   // How far the finger has gone toward closing, and across that.
-  private along(g: PanResponderGestureState): number {
+  private along(g: Moved): number {
     return this.drawer() ? -g.dx : g.dy;
   }
 
-  private across(g: PanResponderGestureState): number {
+  private across(g: Moved): number {
     return this.drawer() ? g.dy : g.dx;
   }
 
   // Whether a touch the layer holds moves toward closing (across moves nothing).
-  private pulls(g: PanResponderGestureState): boolean {
+  private pulls(g: Moved): boolean {
     return this.along(g) > Math.abs(this.across(g)) && (this.drawer() || this.atTop);
   }
 

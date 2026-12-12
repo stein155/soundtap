@@ -6,7 +6,8 @@
 // Playwright image through e2e/in-container.sh, which starts the server. pwa.spec.mjs runs
 // as the home-screen app on phones instead: an iPhone in WebKit, an Android phone and the
 // narrowest screen in Chromium, each the size of its whole screen with its own insets; the
-// iPhones (ios) also with the short viewport units iOS gives a home-screen app.
+// iPhones (ios) also with the short viewport units iOS gives a home-screen app. touch.spec.mjs
+// runs as Safari on an iPhone, in WebKit: the finger's paths a mouse never takes.
 import { defineConfig, devices } from '@playwright/test';
 
 // A device as a home-screen app: no browser bar, so the page has the whole screen.
@@ -35,7 +36,13 @@ export default defineConfig({
     colorScheme: 'light',
   },
   projects: [
-    { name: 'chromium', testIgnore: 'pwa.spec.mjs' },
+    { name: 'chromium', testIgnore: ['pwa.spec.mjs', 'touch.spec.mjs'] },
+    // A finger in Safari: an iPhone in WebKit, in the browser rather than from the home screen.
+    {
+      name: 'webkit',
+      testMatch: 'touch.spec.mjs',
+      use: { ...devices['iPhone 15'], browserName: 'webkit' },
+    },
     {
       // Notch above, home indicator below.
       name: 'iphone',

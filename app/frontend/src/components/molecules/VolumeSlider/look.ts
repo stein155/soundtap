@@ -36,6 +36,9 @@ export const v = StyleSheet.create({
     touchAction: 'none',
     cursor: 'pointer',
   },
+  // On a touch screen the bar leaves swipes to the page (pinch-zoom too); the knob keeps
+  // its finger.
+  tapTrack: { touchAction: 'manipulation' },
   panelTrack: { marginRight: 11 },
   bar: {
     position: 'absolute',
@@ -57,6 +60,7 @@ export const v = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: color.thumb,
     boxShadow: '0 1px 4px rgba(0, 0, 0, 0.35)',
+    touchAction: 'none',
     transform: [{ translateX: '-50%' }, { translateY: '-50%' }],
     ...easeTransform,
   },

@@ -184,6 +184,7 @@ const cs: Messages = {
   noStations: 'Nebyly nalezeny žádné stanice.',
   clear: 'Vymazat',
   close: 'Zavřít',
+  dismiss: 'Odstranit',
   ok: 'OK',
   stop: 'Zastavit',
   mute: 'Ztlumit',
