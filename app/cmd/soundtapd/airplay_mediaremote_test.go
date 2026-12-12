@@ -436,7 +436,7 @@ func TestHomeTileKeuken(t *testing.T) {
 	spk := speakerstate.New()
 	spk.OnSpotifyPreset(func(string) {})
 
-	for i, p := range []struct{ source, kind, location, name string }{
+	for index, preset := range []struct{ source, kind, location, name string }{
 		{sourceTuneIn, "station", "s346477", "Radio 538 Netherland"},
 		{sourceTuneIn, "station", "s87683", "Qmusic"},
 		{sourceTuneIn, "station", "s346477", "Radio 538 Netherland"},
@@ -444,18 +444,21 @@ func TestHomeTileKeuken(t *testing.T) {
 		{sourceTuneIn, "station", "s182221", "Radio Starfighter"},
 		{sourceSpotify, "uri", "spotify:collection", "Nummers die je leuk vindt"},
 	} {
-		if err := spk.StorePreset(ctx, i+1, p.source, p.kind, p.location, p.name, ""); err != nil {
+		err := spk.StorePreset(ctx, index+1, preset.source, preset.kind, preset.location, preset.name, "")
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	// Start on the second copy of Radio 538 before Home connects.
-	if err := spk.PlayPreset(ctx, 3); err != nil {
+	err := spk.PlayPreset(ctx, 3)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	bridge := newBridge(spk, spk.NowPlaying, nil, nil, slog.New(slog.DiscardHandler))
 	bridge.handle(ctx, mrpRun("open", mediaremote.TypeGetState, 0, nil))
+
 	if !bytes.Contains(drainTile(t, bridge).raw, []byte("Preset 3 · Radio 538")) {
 		t.Fatal("Home lost the selected copy of Radio 538")
 	}
@@ -476,7 +479,8 @@ func TestHomeTileKeuken(t *testing.T) {
 	step(mediaremote.Next, 4, 5, 6, 1, 2, 3, 4)
 	step(mediaremote.Previous, 3, 2, 1, 6, 5, 4)
 
-	if err := spk.RemovePreset(ctx, 5); err != nil {
+	err = spk.RemovePreset(ctx, 5)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -508,6 +512,7 @@ func TestHomeTileCoverOnOpenAndReconnect(t *testing.T) {
 
 	for _, id := range []string{"open", "reconnect"} {
 		bridge.handle(ctx, mrpRun(id, mediaremote.TypeDeviceInfo, 0, nil))
+
 		if !bytes.Contains(drainTile(t, bridge).raw, cover) {
 			t.Errorf("%s did not send the cover", id)
 		}

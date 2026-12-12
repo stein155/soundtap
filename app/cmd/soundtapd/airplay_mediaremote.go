@@ -443,14 +443,15 @@ func fetchArt(ctx context.Context, client *http.Client, url string) []byte {
 func presetOf(presets []speaker.Preset, playing *speaker.NowPlaying, selected int) speaker.Preset {
 	var match speaker.Preset
 
-	for _, p := range presets {
-		if (playing.Location != "" && p.Location == playing.Location) ||
-			(playing.StationID != "" && p.StationID == playing.StationID) {
-			if p.Slot == selected {
-				return p
+	for _, preset := range presets {
+		if (playing.Location != "" && preset.Location == playing.Location) ||
+			(playing.StationID != "" && preset.StationID == playing.StationID) {
+			if preset.Slot == selected {
+				return preset
 			}
+
 			if match.Slot == 0 {
-				match = p
+				match = preset
 			}
 		}
 	}

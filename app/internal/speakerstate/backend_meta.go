@@ -229,6 +229,7 @@ func (s *Speaker) applySourceLocked(source, location, name, art string) {
 	}
 
 	s.selectedSlot = 0
+
 	s.source = next
 	if fn := s.onBluetoothSelect; fn != nil && s.source == sourceBT && prev != sourceBT {
 		safego.Go("speakerstate.bluetoothSelect", func() { fn() })
