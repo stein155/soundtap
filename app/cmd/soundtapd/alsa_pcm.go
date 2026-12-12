@@ -231,7 +231,8 @@ func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.
 	}
 
 	log.Info("DAC opened by soundtapd", "device", device, "rate", rate,
-		"period_frames", period, "buffer_frames", ring)
+		"period_frames", period, "buffer_frames", ring, "info", fmt.Sprintf("%#x", params.info),
+		"fifo_frames", params.fifoSize)
 
 	return &alsaPCM{
 		mu: sync.Mutex{}, fd: pcmFD, closed: false, log: log,
@@ -315,12 +316,19 @@ func (a *alsaPCM) Cut(hold time.Duration) time.Duration {
 		return 0 // nothing worth taking back, or a negative delay
 	}
 
-	back := queued - keep
+	asked := queued - keep
+	back := asked
 
 	err = pcmIoctl(a.fd, ioctlRewind, unsafe.Pointer(&back))
 	if err != nil || back == 0 {
 		return 0
 	}
+
+	var after uintptr
+
+	afterErr := pcmIoctl(a.fd, ioctlDelay, unsafe.Pointer(&after))
+	a.log.Info("DAC rewind", "queued_frames", queued, "asked_frames", asked, "back_frames", back,
+		"queued_after", after, "err_after", afterErr)
 
 	a.written -= uint64(back)
 	// The frames taken back, from the first, faded from the gain they were written at.
