@@ -249,7 +249,7 @@ func blocksHealth(source, sink uint64) audio.Health {
 		BusBytes: 0, SourceBytes: 0, SourceNonzeroBlocks: source,
 		MixedBytes: 0, MixedNonzeroBlocks: 0,
 		SinkBytes: 0, SinkNonzeroBlocks: sink,
-		Underruns: 0,
+		Underruns: 0, NewSourceStarts: 0,
 	}
 }
 

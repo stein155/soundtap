@@ -25,6 +25,9 @@ type Health struct {
 	SinkBytes           uint64
 	SinkNonzeroBlocks   uint64
 	Underruns           uint64 // times the jitter buffer ran dry and silence was emitted
+	// NewSourceStarts counts new sources whose first audio left the jitter buffer: the
+	// old source's queued blocks, still playing until the switch's flush, do not count.
+	NewSourceStarts uint64
 }
 
 // Health reports PCM crossing the FIFO reader, mixer, and sink writer respectively.
@@ -38,6 +41,7 @@ func (m *Mixer) Health() Health {
 		SinkBytes:           m.sinkBytes.Load(),
 		SinkNonzeroBlocks:   m.sinkNonzeroBlocks.Load(),
 		Underruns:           m.underruns.Load(),
+		NewSourceStarts:     m.newSourceStarts.Load(),
 	}
 }
 

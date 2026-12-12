@@ -138,6 +138,7 @@ type Mixer struct {
 	sinkBytes           atomic.Uint64
 	sinkNonzeroBlocks   atomic.Uint64
 	underruns           atomic.Uint64
+	newSourceStarts     atomic.Uint64 // first blocks played of a new source after NewSource
 	flushGen            atomic.Uint64
 	flushAck            atomic.Uint64
 	sourceFlush         atomic.Uint64 // the flush generation of the last NewSource
@@ -208,6 +209,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		underruns:           atomic.Uint64{},
 		flushGen:            atomic.Uint64{},
 		sourceFlush:         atomic.Uint64{},
+		newSourceStarts:     atomic.Uint64{},
 		flushAck:            atomic.Uint64{},
 		flushWaitMu:         sync.Mutex{},
 		flushWakeMu:         sync.Mutex{},
@@ -578,14 +580,24 @@ func (m *Mixer) takeSource(ctx context.Context, state *mixRun) ([]byte, bool) {
 	}
 
 	if len(block) > 0 {
-		state.newSource = false
-
-		if state.settling > 0 {
-			state.settling--
-		}
+		m.notePlayed(state)
 	}
 
 	return block, false
+}
+
+// notePlayed counts down a flush's settling for a played block of audio, and ends a new
+// source's start with its first.
+func (m *Mixer) notePlayed(state *mixRun) {
+	if state.newSource {
+		m.newSourceStarts.Add(1)
+	}
+
+	state.newSource = false
+
+	if state.settling > 0 {
+		state.settling--
+	}
 }
 
 // shapeSource counts the source block and fades it in after a gap, or fades the last

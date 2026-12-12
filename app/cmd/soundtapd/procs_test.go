@@ -479,7 +479,7 @@ func TestMediaDaemonsHaveImageUsers(t *testing.T) {
 func audioHealthOf(source, mixed uint64) audio.Health {
 	return audio.Health{
 		BusBytes: source, SourceBytes: source, SourceNonzeroBlocks: 0, MixedBytes: mixed, MixedNonzeroBlocks: 0,
-		SinkBytes: 0, SinkNonzeroBlocks: 0, Underruns: 0,
+		SinkBytes: 0, SinkNonzeroBlocks: 0, Underruns: 0, NewSourceStarts: 0,
 	}
 }
 

@@ -185,9 +185,9 @@ func writeLate(ctx context.Context, bus io.Writer) {
 	}
 }
 
-// underrunsWithLateSource runs a Mixer, flushes it with flush and feeds it writeLate's
-// source; it reports the underruns in the source's first five seconds.
-func underrunsWithLateSource(t *testing.T, flush func(mixer *Mixer)) uint64 {
+// lateSourceHealth runs a Mixer, flushes it with flush and feeds it writeLate's
+// source; it reports the Mixer's health after the source's first five seconds.
+func lateSourceHealth(t *testing.T, flush func(mixer *Mixer)) Health {
 	t.Helper()
 
 	mixer := NewMixer(io.Discard, true)
@@ -205,7 +205,7 @@ func underrunsWithLateSource(t *testing.T, flush func(mixer *Mixer)) uint64 {
 
 	time.Sleep(5 * time.Second) // the source still writes, four times faster than it plays
 
-	got := mixer.Health().Underruns
+	got := mixer.Health()
 
 	cancel()
 
@@ -224,16 +224,26 @@ func TestLateNewSourcePlaysWithoutAnUnderrun(t *testing.T) {
 	t.Run("track change", func(t *testing.T) {
 		t.Parallel()
 
-		if underrunsWithLateSource(t, (*Mixer).Flush) == 0 {
+		got := lateSourceHealth(t, (*Mixer).Flush)
+		if got.Underruns == 0 {
 			t.Fatal("no underrun after a track-change flush: the test no longer feeds a late source")
+		}
+
+		if got.NewSourceStarts != 0 {
+			t.Errorf("a track change counted %d new-source starts, want 0", got.NewSourceStarts)
 		}
 	})
 
 	t.Run("source switch", func(t *testing.T) {
 		t.Parallel()
 
-		if got := underrunsWithLateSource(t, (*Mixer).NewSource); got != 0 {
-			t.Fatalf("%d underruns in a late new source's first five seconds, want 0", got)
+		got := lateSourceHealth(t, (*Mixer).NewSource)
+		if got.Underruns != 0 {
+			t.Fatalf("%d underruns in a late new source's first five seconds, want 0", got.Underruns)
+		}
+		// soundtapd's "source audio plays" line waits for this count, not for any audio
+		if got.NewSourceStarts != 1 {
+			t.Errorf("%d new-source starts counted, want 1", got.NewSourceStarts)
 		}
 	})
 }

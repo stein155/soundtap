@@ -304,7 +304,9 @@ func (tr *ownershipTracker) followSound(source string) {
 	}
 	// Timed from the switch, before any volume or mute: a muted speaker at volume 0 says
 	// how long a preset took to start too, which the DAC line cannot.
-	if !idleSource(source) && !tr.playLogged && tr.health().SourceNonzeroBlocks > tr.flowBase.SourceNonzeroBlocks {
+	// The old source's queued audio plays on until the switch's flush, so this waits for the
+	// Mixer's own count of new sources that started.
+	if !idleSource(source) && !tr.playLogged && tr.health().NewSourceStarts > tr.flowBase.NewSourceStarts {
 		tr.playLogged = true
 
 		tr.log.Info("source audio plays", "source", source, "after_ms", time.Since(tr.changedAt).Milliseconds())
