@@ -12,6 +12,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A Spotify preset pressed after the speaker was off, or while another source played, could stutter for its first seconds, most of all on a SoundTouch 20 the first time Spotify played. Since alpha.28 a source switch started the next source after half a second of buffer, as a track change does, even when it came in slower than it plays. A new source that keeps up still starts after half a second; one that comes in late now waits for the speaker's full start-up buffer.
 - Add to Home Screen on an iPhone suggests "SoundTap" as the name again, instead of the room shown at that moment. The browser tab still names the room, as in "Keuken · SoundTap".
 - Holding a preset key while the speaker is in standby, or while it plays something a preset cannot keep (AUX, Bluetooth, AirPlay), no longer shows "Save as preset" on the SoundTouch 20 and then "Nothing to store". The speaker turns on and plays that preset, as a short press does. A preset is still saved by holding its key while a station, a media-server track or a Spotify list from the SoundTap page plays.
+- In a group, a follower's sync could jump by about 25 ms and jump back some 15 seconds later, each jump a short audible skip on that speaker. A change of under 35 ms is now only made once it has held for 25 seconds, so a brief swing no longer moves it; slow drift and larger jumps are followed as quickly as before.
 
 ## [v0.1.0-alpha.28] - 2026-12-12
 
