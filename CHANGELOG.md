@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Add to Home Screen on an iPhone suggests "SoundTap" as the name again, instead of the room shown at that moment. The browser tab still names the room, as in "Keuken · SoundTap".
+
 ## [v0.1.0-alpha.28] - 2026-12-12
 
 ### Changed

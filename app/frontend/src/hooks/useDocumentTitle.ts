@@ -3,13 +3,10 @@
 
 import { useEffect } from 'react';
 
-// The tab title, and the label iOS gives a home-screen shortcut ("Keuken", not
-// "SoundTap"), follow the selected room.
+// The tab title follows the selected room ("Keuken · SoundTap"). The home-screen label
+// does not: iOS takes it from apple-mobile-web-app-title in index.html, always "SoundTap".
 function showTitle(name: string) {
   document.title = name ? `${name} · SoundTap` : 'SoundTap';
-  document
-    .querySelector('meta[name="apple-mobile-web-app-title"]')
-    ?.setAttribute('content', name || 'SoundTap');
 }
 
 export function useDocumentTitle(name: string): void {

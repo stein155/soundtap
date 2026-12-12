@@ -1608,9 +1608,9 @@ func TestOversizeBodyIs413(t *testing.T) {
 	}
 }
 
-// Each speaker's manifest carries its own name, so two speakers installed from the same
-// browser do not both end up labelled "SoundTap".
-func TestManifestNamesTheSpeaker(t *testing.T) {
+// The manifest is named "SoundTap" whatever the speaker is called: a phone offers its name
+// as the home-screen label.
+func TestManifestIsNamedSoundTap(t *testing.T) {
 	t.Parallel()
 
 	h, spk := newServer(t)
@@ -1631,7 +1631,7 @@ func TestManifestNamesTheSpeaker(t *testing.T) {
 
 	icons, _ := doc["icons"].([]any)
 
-	named := doc["name"] == "Keuken · SoundTap" && doc["short_name"] == "Keuken"
+	named := doc["name"] == "SoundTap" && doc["short_name"] == "SoundTap"
 	if !named || doc["display"] != "standalone" || len(icons) < 2 {
 		t.Fatalf("manifest = %v", doc)
 	}
