@@ -47,7 +47,7 @@ func TestPCMCutFadesOutAndBackIn(t *testing.T) {
 
 	fade := int(pcmFade.Seconds() * rate)
 	pcm := &alsaPCM{
-		mu: sync.Mutex{}, fd: -1, closed: false, log: nil, rate: rate, ringFrames: 0,
+		mu: sync.Mutex{}, fd: -1, closed: false, log: nil, rate: rate, ringFrames: 0, keep: 0,
 		hist: nil, written: 0, gain: 1, mutedUntil: time.Time{}, scratch: nil,
 	}
 

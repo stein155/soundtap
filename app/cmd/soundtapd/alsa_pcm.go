@@ -35,6 +35,8 @@ type alsaPCM struct {
 
 	rate       int
 	ringFrames uint64
+	// keep is what a cut leaves ahead of the hardware pointer, in frames.
+	keep uintptr
 	// hist holds the last ringFrames frames written, each at its ring position (frame
 	// number modulo ringFrames), so a cut can fade out what it takes back.
 	hist    []byte
@@ -53,8 +55,12 @@ const (
 	// pcmFade is how long a cut fades the sound out, and the sound after it in: short
 	// enough to be no tail, long enough to be no click.
 	pcmFade = 10 * time.Millisecond
-	// pcmKeep is what a cut leaves in the ring ahead of the DMA, which may have read it.
-	pcmKeep = 10 * time.Millisecond
+	// pcmKeep is what a cut leaves in the ring past the period the DMA is in: the pointer
+	// moves a period at a time (the WLA's first cuts, which left only pcmKeep, all ran dry).
+	pcmKeep = 5 * time.Millisecond
+	// pcmPeriodMicros is the period soundtapd asks for at most. A cut leaves a period of the
+	// old source to play, so it is short; AUX plays on the same period through aplay.
+	pcmPeriodMicros = 10_000
 	// pcmPollMillis bounds one wait for room in the ring, so a Close is seen.
 	pcmPollMillis = 200
 	// pcmCloseWaitMax bounds how long Close lets the faded ring play.
@@ -173,7 +179,7 @@ func hwDevice(name string) (string, bool) {
 var errNotHW = errors.New("not an hw device")
 
 // openALSAPCM opens device for S32_LE stereo at rate, with a ring of at most bufferMicros
-// and periods of at least periodMicros.
+// and periods of at least periodMicros, or pcmPeriodMicros if that is shorter.
 func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.Logger) (*alsaPCM, error) {
 	node, ok := hwDevice(device)
 	if !ok {
@@ -191,7 +197,7 @@ func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.
 	params.masks[paramSubformat] = maskOf(subformatStd)
 	params.intervals[paramChannels-firstInterval] = sndInterval{minV: pcmChannels, maxV: pcmChannels, flags: 0}
 	//nolint:gosec // a sample rate and two microsecond counts
-	rate32, period32, buffer32 := uint32(rate), uint32(periodMicros), uint32(bufferMicros)
+	rate32, period32, buffer32 := uint32(rate), uint32(min(periodMicros, pcmPeriodMicros)), uint32(bufferMicros)
 	params.intervals[paramRate-firstInterval] = sndInterval{minV: rate32, maxV: rate32, flags: 0}
 	// The kernel picks the shortest period, then the longest ring, inside these bounds.
 	params.intervals[paramPeriodTime-firstInterval].minV = period32
@@ -229,7 +235,7 @@ func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.
 
 	return &alsaPCM{
 		mu: sync.Mutex{}, fd: pcmFD, closed: false, log: log,
-		rate: rate, ringFrames: uint64(ring),
+		rate: rate, ringFrames: uint64(ring), keep: uintptr(period) + uintptr(pcmKeep.Seconds()*float64(rate)),
 		hist: make([]byte, int(ring)*pcmFrameBytes), written: 0,
 		gain: 1, mutedUntil: time.Time{}, scratch: nil,
 	}, nil
@@ -282,9 +288,9 @@ func (a *alsaPCM) Write(pcm []byte) (int, error) {
 	return len(pcm), nil
 }
 
-// Cut takes the sound in the ring back, all but pcmKeep ahead of the DMA, and puts there
-// what was there faded out over pcmFade, then silence: the old source stops within
-// pcmKeep+pcmFade. What is written until hold has passed is silenced too (a block the
+// Cut takes the sound in the ring back, all but a period and pcmKeep ahead of the DMA,
+// and puts there what was there faded out over pcmFade, then silence: the old source
+// stops within about 25 ms. What is written until hold has passed is silenced too (a block the
 // Mixer was writing, a leader's delay), and the sound after it fades in. The ring stays
 // as full as it was, so the stream runs on as before. It reports what it took back.
 func (a *alsaPCM) Cut(hold time.Duration) time.Duration {
@@ -304,7 +310,7 @@ func (a *alsaPCM) Cut(hold time.Duration) time.Duration {
 		return 0
 	}
 
-	keep := uintptr(pcmKeep.Seconds() * float64(a.rate))
+	keep := a.keep
 	if queued <= keep || uint64(queued) > a.ringFrames {
 		return 0 // nothing worth taking back, or a negative delay
 	}
@@ -329,6 +335,8 @@ func (a *alsaPCM) Cut(hold time.Duration) time.Duration {
 	for len(refill) > 0 {
 		frames, err := a.writei(refill)
 		if err != nil || frames == 0 {
+			a.log.Warn("DAC refill after a cut fell short", "left_frames", len(refill)/pcmFrameBytes, "err", err)
+
 			break
 		}
 
