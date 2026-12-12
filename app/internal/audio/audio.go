@@ -83,6 +83,9 @@ const (
 	// a block every 20 ms, so it never trips this.
 	fillStall = 500 * time.Millisecond
 
+	// blockDuration is how long one block plays.
+	blockDuration = blockFrames * time.Second / SampleRate
+
 	// SinkBufferMicros and SinkPeriodMicros size the sink. Everything downstream of the
 	// jitter buffer is audio a Flush can no longer reach, and the master volume is applied
 	// before it too, so its depth is how late a volume key is heard. With aplay's defaults (500 ms ring drained in
@@ -372,6 +375,8 @@ type mixRun struct {
 	// newSource: a source switch flushed (NewSource) and the next source has not played
 	// yet. It fills to refillTarget, read at each check, as SetLive may come after the flush.
 	newSource bool
+	// firstQueued is when the new source's first block was queued.
+	firstQueued time.Time
 }
 
 // currentSink snapshots the output for one Run.
@@ -416,6 +421,8 @@ func (m *Mixer) noteFlush(state *mixRun) {
 		state.newSource = true
 	}
 
+	state.firstQueued = time.Time{}
+
 	state.seenFlush = gen
 	state.carried = false // a second skip also retires a carried block
 	// Drop the old stream only. A source that writes right after its flush (librespot
@@ -444,11 +451,11 @@ func (m *Mixer) noteFlush(state *mixRun) {
 
 	state.forceGap = true
 	state.settling = trackSettleBlocks
-	// A new source starts as Run does, behind the full prebuffer (checkFill), and refills
-	// it after an underrun. librespot's first play after a cold start delivers slower than
-	// real time for seconds: behind trackRestartBlocks it played half a second, ran dry,
-	// refilled half a second and so on, a stutter for the first seconds (ST20 2026-12-12:
-	// 2 underruns, none on the second play).
+	// A new source refills the full prebuffer after an underrun, and starts behind it when
+	// it comes in slower than real time (newSourceReady). librespot's first play after a
+	// cold start does for seconds: behind trackRestartBlocks it played half a second, ran
+	// dry, refilled half a second and so on, a stutter for the first seconds (ST20
+	// 2026-12-12: 2 underruns, none on the second play).
 	if state.newSource {
 		state.settling = 0
 	}
@@ -469,23 +476,48 @@ func (m *Mixer) checkFill(state *mixRun) {
 		return
 	}
 
-	if state.newSource {
-		state.bufferTarget = m.refillTarget()
-	}
-
 	queued := len(state.ch)
 	if state.carried {
 		queued++
 	}
 
+	now := time.Now()
 	if queued != state.fillLen {
-		state.fillLen, state.fillGrew = queued, time.Now()
+		state.fillLen, state.fillGrew = queued, now
 	}
 
-	if queued >= state.bufferTarget || queued > 0 && time.Since(state.fillGrew) >= fillStall {
+	stalled := queued > 0 && now.Sub(state.fillGrew) >= fillStall
+	release := queued >= state.bufferTarget || stalled
+
+	if state.newSource {
+		release = m.newSourceReady(state, queued, stalled, now)
+	}
+
+	if release {
 		state.filling = false
 		state.resuming = true
 	}
+}
+
+// newSourceReady is checkFill's answer for a new source. One that comes in at least at
+// real time plays after trackRestartBlocks, as a track change does: a preset must not
+// wait seconds. One that comes in slower, as librespot's first play after a cold start,
+// waits for the full prebuffer, read now as SetLive may come after the flush, or until it
+// has caught up with real time; behind half a second it ran dry again at once.
+func (m *Mixer) newSourceReady(state *mixRun, queued int, stalled bool, now time.Time) bool {
+	if queued == 0 {
+		return false
+	}
+
+	if state.firstQueued.IsZero() {
+		state.firstQueued = now
+	}
+
+	// What came in against the time it took, the first block's 20 ms included, with a tenth
+	// of slack for a source paced at real time whose blocks arrive in bursts.
+	inTime := time.Duration(queued)*blockDuration*10 >= now.Sub(state.firstQueued)*9
+
+	return queued >= m.refillTarget() || inTime && (queued >= trackRestartBlocks || stalled)
 }
 
 // takeSource takes the next source block unless Run is filling; done is ctx ending.

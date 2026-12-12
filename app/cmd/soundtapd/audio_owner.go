@@ -234,6 +234,7 @@ type ownershipTracker struct {
 	changedAt    time.Time    // when the source last changed
 	audioFlowing bool         // the source's PCM reached the sink since the change
 	soundLogged  bool
+	playLogged   bool // the source's first audio left the jitter buffer since the change
 	settle       sinkSettle
 	amp          ampSequence
 	mute         muteDelay
@@ -300,6 +301,13 @@ type ownershipAmp struct {
 func (tr *ownershipTracker) followSound(source string) {
 	if !idleSource(source) && !tr.audioFlowing {
 		tr.audioFlowing = pcmFlowStarted(tr.flowBase, tr.health())
+	}
+	// Timed from the switch, before any volume or mute: a muted speaker at volume 0 says
+	// how long a preset took to start too, which the DAC line cannot.
+	if !idleSource(source) && !tr.playLogged && tr.health().SourceNonzeroBlocks > tr.flowBase.SourceNonzeroBlocks {
+		tr.playLogged = true
+
+		tr.log.Info("source audio plays", "source", source, "after_ms", time.Since(tr.changedAt).Milliseconds())
 	}
 	// A held follower's sink carries only the join chime, not the source: its sound
 	// reaches the DAC once the hold ends.
@@ -381,7 +389,7 @@ func (tr *ownershipTracker) switchSource(source string) {
 
 	tr.flowBase = tr.health()
 	tr.changedAt = time.Now()
-	tr.audioFlowing, tr.soundLogged = false, false
+	tr.audioFlowing, tr.soundLogged, tr.playLogged = false, false, false
 	tr.settle = sinkSettle{started: false, base: 0, xruns: 0}
 
 	if idleSource(source) {
