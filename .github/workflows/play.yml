@@ -88,7 +88,8 @@ jobs:
           if [ "$WHAT" = release ]; then
             app=(--aab android/app/build/outputs/bundle/release/app-release.aab --track "$TRACK")
           else
-            app=(--skip_upload_aab true --skip_upload_changelogs true)
+            # supply ties the listing to a release in a track; the internal track always has one.
+            app=(--skip_upload_apk true --skip_upload_aab true --skip_upload_changelogs true --track internal)
           fi
           docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP/play.json:/play.json:ro" -w /w \
             ruby:3.4-slim@sha256:d1495ff8630c2f86d61f9bda1b8951851f90274aa840c7e62e97876f7c4b3130 \
