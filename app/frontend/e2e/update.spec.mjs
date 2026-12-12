@@ -3,26 +3,7 @@
 
 // A speaker updating itself does not hold the whole app: the update screen can be left, the
 // other speakers controlled meanwhile, and the screen found again while the update goes on.
-import { demoState, expect, openHome, test } from './demo.mjs';
-
-// Woonkamer's own settings, from its ··· in the speakers sheet, its Updates page and the
-// update it offers, started after the one question.
-async function updateWoonkamer(page, request) {
-  await page.getByRole('button', { name: 'Speaker: Woonkamer' }).click();
-  await page
-    .getByRole('dialog', { name: 'Speakers' })
-    .getByRole('button', { name: 'More for Woonkamer' })
-    .click();
-  await page
-    .getByRole('dialog', { name: 'Woonkamer' })
-    .getByRole('button', { name: 'Settings' })
-    .click();
-  await page.getByRole('button', { name: /^Updates/u }).click();
-  const card = page.getByRole('region', { name: 'SoundTap 0.2.0' });
-  await card.getByRole('button', { name: 'Update' }).click();
-  await page.getByRole('dialog', { name: 'Update' }).getByRole('button', { name: 'Start' }).click();
-  await expect.poll(async () => (await demoState(request)).updating).toEqual({ woonkamer: true });
-}
+import { demoState, expect, openHome, test, updateWoonkamer } from './demo.mjs';
 
 // Another speaker: its row says nothing of an update, Woonkamer's says how far it is; picked,
 // it is controlled as ever.
@@ -51,7 +32,8 @@ test('leaves the update screen, controls another speaker and comes back to it', 
 }) => {
   await request.post('/api/demo/offer-update');
   await openHome(page);
-  await updateWoonkamer(page, request);
+  await updateWoonkamer(page);
+  await expect.poll(async () => (await demoState(request)).updating).toEqual({ woonkamer: true });
 
   // The update screen, with how far the speaker says it is and the warning.
   const screen = page.getByRole('alertdialog', { name: 'The speaker is updating itself' });

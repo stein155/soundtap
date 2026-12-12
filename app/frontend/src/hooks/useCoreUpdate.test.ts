@@ -3,7 +3,8 @@
 
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { UPDATE_POLL_MS, useCoreUpdate } from './useCoreUpdate';
+import { useRoomUpdate } from './updates';
+import { UPDATE_MAX_POLLS, UPDATE_POLL_MS, useCoreUpdate } from './useCoreUpdate';
 import * as api from '../lib/api';
 import { version } from './testFixtures';
 import type { VersionInfo } from '../lib/types';
@@ -37,18 +38,37 @@ describe('useCoreUpdate', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(core('0.2.0'));
     const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0'));
+    const room = renderHook(() => useRoomUpdate({ id: 'Kitchen', self: false }));
     expect(result.current.stage).toBeNull();
     await act(async () => result.current.install());
     expect(api.startCoreUpdate).toHaveBeenCalledWith('Kitchen');
     expect(result.current.phase).toBe('busy');
-    expect(result.current.stage).toBe('restart');
+    expect(room.result.current?.stage).toBe('restart');
     await act(async () => vi.advanceTimersByTimeAsync(6000));
     expect(result.current.phase).toBe('busy');
     await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS));
     expect(result.current.stage).toBe('restart');
     await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS));
+    expect(room.result.current).toBeNull();
     expect(result.current.stage).toBe('check');
     expect(result.current.phase).toBe('updated');
+  });
+
+  it('releases the local room when the speaker never returns', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
+      ...report,
+      installed: true,
+      restarting: true,
+    });
+    vi.mocked(api.getVersion).mockResolvedValue(null);
+    const { result } = renderHook(() => useCoreUpdate('', '0.2.0'));
+    const room = renderHook(() => useRoomUpdate({ id: 'Kitchen', self: true }));
+    await act(async () => result.current.install());
+    expect(room.result.current?.phase).toBe('busy');
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_MAX_POLLS * UPDATE_POLL_MS));
+    expect(result.current.phase).toBe('error');
+    expect(room.result.current).toBeNull();
   });
 
   it('shows how far the speaker says it is while it downloads and writes the release', async () => {

@@ -42,3 +42,21 @@ export async function settled(locator) {
     )
     .toBe(true);
 }
+
+// Woonkamer's own settings, from its ··· in the speakers sheet, its Updates page and the
+// update it offers, started after the one question.
+export async function updateWoonkamer(page) {
+  await page.getByRole('button', { name: 'Speaker: Woonkamer' }).click();
+  await page
+    .getByRole('dialog', { name: 'Speakers' })
+    .getByRole('button', { name: 'More for Woonkamer' })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Woonkamer' })
+    .getByRole('button', { name: 'Settings' })
+    .click();
+  await page.getByRole('button', { name: /^Updates/u }).click();
+  const card = page.getByRole('region', { name: 'SoundTap 0.2.0' });
+  await card.getByRole('button', { name: 'Update' }).click();
+  await page.getByRole('dialog', { name: 'Update' }).getByRole('button', { name: 'Start' }).click();
+}

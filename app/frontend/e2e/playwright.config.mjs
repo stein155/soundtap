@@ -40,13 +40,13 @@ export default defineConfig({
     // A finger in Safari: an iPhone in WebKit, in the browser rather than from the home screen.
     {
       name: 'webkit',
-      testMatch: 'touch.spec.mjs',
+      testMatch: ['touch.spec.mjs', 'update-return.spec.mjs'],
       use: { ...devices['iPhone 15'], browserName: 'webkit' },
     },
     {
       // Notch above, home indicator below.
       name: 'iphone',
-      testMatch: 'pwa.spec.mjs',
+      testMatch: ['pwa.spec.mjs', 'update-return.spec.mjs'],
       use: standalone('iPhone 15', 'webkit'),
       metadata: { insets: { top: 59, bottom: 34, left: 0, right: 0 }, ios: true },
     },

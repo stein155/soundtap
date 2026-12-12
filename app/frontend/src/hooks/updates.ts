@@ -118,11 +118,11 @@ export function useUpdateScreen(): string | null {
   return useSyncExternalStore(subscribe, () => screen);
 }
 
-// A room's update while the page follows it (under way or just finished), else null: its
-// controls wait meanwhile, and losing it while it restarts is no reason for alarm.
+// Only an active update holds the room's controls. The notice and update screen can
+// still show success until the owner reloads the page.
 export function useRoomUpdate(
   room: { id: string; self: boolean } | null | undefined
 ): UpdateRun | null {
   const run = useSyncExternalStore(subscribe, () => (room ? runOf(speakerArg(room)) : IDLE));
-  return following(run) ? run : null;
+  return run.phase === 'busy' ? run : null;
 }
