@@ -386,9 +386,9 @@ func replaySoak(t *testing.T, name string) []int {
 	leader := chainSample{sink: 310 * milli, upstream: 0, backlog: 15 * milli}
 	pair := newMeterPair(leader)
 
-	var applied []int
+	applied := make([]int, 0, strings.Count(string(text), "\n"))
 
-	for _, field := range strings.Fields(string(text)) {
+	for field := range strings.FieldsSeq(string(text)) {
 		ms, err := strconv.Atoi(field)
 		if err != nil {
 			t.Fatal(err)

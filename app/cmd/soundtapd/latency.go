@@ -603,6 +603,7 @@ func (f *chainFilter) next(window chainSample) chainSample {
 			sink: toward(f.mean.sink, window.sink), upstream: toward(f.mean.upstream, window.upstream),
 			backlog: toward(f.mean.backlog, window.backlog),
 		}
+	default: // an extreme window waits for a run to confirm it
 	}
 
 	return f.mean
