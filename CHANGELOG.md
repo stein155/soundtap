@@ -24,6 +24,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Holding a preset key while the speaker is in standby, or while it plays something a preset cannot keep (AUX, Bluetooth, AirPlay), no longer shows "Save as preset" on the SoundTouch 20 and then "Nothing to store". The speaker turns on and plays that preset, as a short press does. A preset is still saved by holding its key while a station, a media-server track or a Spotify list from the SoundTap page plays.
 - In a group, a follower's sync could jump by about 25 ms and jump back some 15 seconds later, each jump a short audible skip on that speaker. A change of under 35 ms is now only made once it has held for 25 seconds, so a brief swing no longer moves it; slow drift and larger jumps are followed as quickly as before.
 - About half a second of Spotify could still be heard after a radio preset was picked while Spotify played, most on a SoundTouch 20: what Spotify wrote after it was paused played on while the speaker waited for it to stop. Nothing of the previous source plays from the switch on now.
+- On the Wireless Link Adapter, about half a second of the previous source still played after the speaker was turned off or another source was picked, because it was already on its way to the speaker. That half second is now taken back and faded out, so the old source stops within about a tenth of a second.
 
 ## [v0.1.0-alpha.28] - 2026-12-12
 
