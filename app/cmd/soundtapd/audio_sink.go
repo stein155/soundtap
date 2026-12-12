@@ -86,6 +86,10 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 		}
 
 		device, format, rate := alsaSinkFormat(target)
+		if sink, ok := openOwnPCM(format, rate, timing, log); ok {
+			return sink, nil
+		}
+
 		cmd := exec.CommandContext(ctx, "aplay", "-q", "-D", device, "-t", "raw",
 			"-f", format, "-r", strconv.Itoa(rate), "-c", "2",
 			fmt.Sprintf("--buffer-time=%d", timing.bufferMicros),
@@ -144,6 +148,29 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 	}
 
 	return openedSink{w: file, paced: true, close: file.Close}, nil
+}
+
+// openOwnPCM opens card 0 for soundtapd to play itself (alsaPCM) where ownsPCM says so.
+// It reports false otherwise and on a failure: aplay plays then.
+func openOwnPCM(format string, rate int, timing sinkTiming, log *slog.Logger) (openedSink, bool) {
+	if !ownsPCM(format) {
+		return openedSink{w: nil, paced: false, close: nil}, false
+	}
+
+	pcm, err := openALSAPCM("hw:0,0", rate, timing.bufferMicros, timing.periodMicros, log)
+	if err != nil {
+		log.Warn("DAC not opened by soundtapd; aplay plays it", "err", err)
+
+		return openedSink{w: nil, paced: false, close: nil}, false
+	}
+
+	sinkPCM.Store(pcm)
+
+	return openedSink{w: audio.NewS32Writer(pcm, rate), paced: false, close: func() error {
+		sinkPCM.CompareAndSwap(pcm, nil)
+
+		return pcm.Close()
+	}}, true
 }
 
 // mcaspCardRate is the rate the mainline ST10 and ST20 McASP links clock: 46875 Hz,

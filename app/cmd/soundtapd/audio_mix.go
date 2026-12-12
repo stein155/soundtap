@@ -198,7 +198,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 	return audioTap{
 		FlushWait: mix.FlushWait, Flush: mix.Flush, NewSource: mix.NewSource, Discard: mix.Discard,
 		Queued: mix.Queued, Health: mix.Health, SetChannel: mix.SetChannel,
-		CutDAC: cutDAC(&codec, &delayBlocks), StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
+		CutDAC: cutDAC(&codec, &delayBlocks, log), StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
 		FadeOut: func() {
 			shuttingDown.Store(true)
 			fadeOutAndPowerDown(speaker, arb, &delayBlocks, log)
@@ -333,11 +333,17 @@ func moveVolumeToCodec(
 }
 
 // cutDAC is audioTap.CutDAC: the DAC stays muted until what is queued past the Mixer now
-// has reached it, with fadeMargin for the estimate.
-func cutDAC(codec *atomic.Pointer[codecVolume], delayBlocks *atomic.Int64) func() {
+// has reached it, with fadeMargin for the estimate. Where soundtapd plays the DAC itself,
+// it takes the ring back instead, and silences what the leader's delay still holds.
+func cutDAC(codec *atomic.Pointer[codecVolume], delayBlocks *atomic.Int64, log *slog.Logger) func() {
 	return func() {
 		if c := codec.Load(); c != nil {
 			c.Cut(time.Now().Add(afterMixer(delayBlocks.Load()) + fadeMargin))
+		}
+
+		if p := sinkPCM.Load(); p != nil {
+			back := p.Cut(time.Duration(delayBlocks.Load())*blockDuration + fadeMargin)
+			log.Info("DAC ring taken back", "ms", back.Milliseconds())
 		}
 	}
 }

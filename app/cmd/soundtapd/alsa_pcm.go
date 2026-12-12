@@ -1,0 +1,496 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package main
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"os"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/stein155/soundtap/app/internal/counters"
+	"github.com/stein155/soundtap/app/internal/hw/model"
+)
+
+// alsaPCM plays S32_LE stereo on an ALSA hw device that soundtapd opens itself, instead of
+// through aplay. It exists for Cut: a source switch takes back what is already in the DAC
+// ring (REWIND) and fades the last few ms out, where aplay's ring and pipe played up to
+// 0.4 s of the old source to the end. The ST10 and ST20 mute the codec's DAC for that; the
+// Wireless Link has no codec on a control bus. A cut never stops the stream, so the McASP
+// clocks keep running (keep_tx_clocks).
+type alsaPCM struct {
+	mu     sync.Mutex
+	fd     int
+	closed bool
+	log    *slog.Logger
+
+	rate       int
+	ringFrames uint64
+	// hist holds the last ringFrames frames written, each at its ring position (frame
+	// number modulo ringFrames), so a cut can fade out what it takes back.
+	hist    []byte
+	written uint64
+	// gain is the output gain, ramping toward 1, or toward 0 until mutedUntil. scratch is
+	// the frames of one write with the gain applied.
+	gain       float64
+	mutedUntil time.Time
+	scratch    []byte
+}
+
+const (
+	// pcmChannels and pcmFrameBytes: stereo S32_LE.
+	pcmChannels   = 2
+	pcmFrameBytes = 8
+	// pcmFade is how long a cut fades the sound out, and the sound after it in: short
+	// enough to be no tail, long enough to be no click.
+	pcmFade = 10 * time.Millisecond
+	// pcmKeep is what a cut leaves in the ring ahead of the DMA, which may have read it.
+	pcmKeep = 10 * time.Millisecond
+	// pcmPollMillis bounds one wait for room in the ring, so a Close is seen.
+	pcmPollMillis = 200
+	// pcmCloseWaitMax bounds how long Close lets the faded ring play.
+	pcmCloseWaitMax = time.Second
+)
+
+// ALSA's ioctl ABI (include/uapi/sound/asound.h). C long is uintptr on Linux.
+type sndInterval struct {
+	minV, maxV uint32
+	flags      uint32 // openmin:1 openmax:1 integer:1 empty:1
+}
+
+const maskWordBits = 32
+
+type sndMask struct{ bits [8]uint32 }
+
+type sndHWParams struct {
+	flags     uint32
+	masks     [3]sndMask
+	mres      [5]sndMask
+	intervals [12]sndInterval
+	ires      [9]sndInterval
+	rmask     uint32
+	cmask     uint32
+	info      uint32
+	msbits    uint32
+	rateNum   uint32
+	rateDen   uint32
+	fifoSize  uintptr
+	sync      [16]byte
+	reserved  [48]byte
+}
+
+type sndSWParams struct {
+	tstampMode       int32
+	periodStep       uint32
+	sleepMin         uint32
+	availMin         uintptr
+	xferAlign        uintptr
+	startThreshold   uintptr
+	stopThreshold    uintptr
+	silenceThreshold uintptr
+	silenceSize      uintptr
+	boundary         uintptr
+	proto            uint32
+	tstampType       uint32
+	reserved         [56]byte
+}
+
+type sndXferi struct {
+	result uintptr
+	buf    unsafe.Pointer
+	frames uintptr
+}
+
+const (
+	paramAccess     = 0
+	paramFormat     = 1
+	paramSubformat  = 2
+	paramChannels   = 10
+	paramRate       = 11
+	paramPeriodTime = 12
+	paramPeriodSize = 13
+	paramBufferTime = 16
+	paramBufferSize = 17
+	firstInterval   = 8
+
+	accessRWInterleaved = 3
+	formatS32LE         = 10
+	subformatStd        = 0
+
+	iocNone, iocWrite, iocRead, iocReadWrite = 0, 1, 2, 3
+
+	nrHWParams = 0x11
+	nrSWParams = 0x13
+	nrDelay    = 0x21
+	nrPrepare  = 0x40
+	nrRewind   = 0x46
+	nrWritei   = 0x50
+)
+
+func iocNum(dir, nr, size uintptr) uintptr { return dir<<30 | size<<16 | 'A'<<8 | nr }
+
+//nolint:gochecknoglobals // ioctl numbers, sized for this architecture
+var (
+	ioctlHWParams = iocNum(iocReadWrite, nrHWParams, unsafe.Sizeof(*(*sndHWParams)(nil)))
+	ioctlSWParams = iocNum(iocReadWrite, nrSWParams, unsafe.Sizeof(*(*sndSWParams)(nil)))
+	ioctlDelay    = iocNum(iocRead, nrDelay, unsafe.Sizeof(uintptr(0)))
+	ioctlPrepare  = iocNum(iocNone, nrPrepare, 0)
+	ioctlRewind   = iocNum(iocWrite, nrRewind, unsafe.Sizeof(uintptr(0)))
+	ioctlWritei   = iocNum(iocWrite, nrWritei, unsafe.Sizeof(*(*sndXferi)(nil)))
+)
+
+func pcmIoctl(fd int, req uintptr, arg unsafe.Pointer) error {
+	_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), req, uintptr(arg))
+	if errno != 0 {
+		return fmt.Errorf("pcm ioctl %#x: %w", req, errno)
+	}
+
+	return nil
+}
+
+// hwDevice is the /dev/snd node of an "hw:C,D" name.
+func hwDevice(name string) (string, bool) {
+	var card, dev int
+
+	_, err := fmt.Sscanf(name, "hw:%d,%d", &card, &dev)
+	if err != nil {
+		return "", false
+	}
+
+	return fmt.Sprintf("/dev/snd/pcmC%dD%dp", card, dev), true
+}
+
+// errNotHW refuses a device that is not "hw:C,D".
+var errNotHW = errors.New("not an hw device")
+
+// openALSAPCM opens device for S32_LE stereo at rate, with a ring of at most bufferMicros
+// and periods of at least periodMicros.
+func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.Logger) (*alsaPCM, error) {
+	node, ok := hwDevice(device)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", errNotHW, device)
+	}
+
+	pcmFD, err := unix.Open(node, unix.O_RDWR|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", node, err)
+	}
+
+	params := anyHWParams()
+	params.masks[paramAccess] = maskOf(accessRWInterleaved)
+	params.masks[paramFormat] = maskOf(formatS32LE)
+	params.masks[paramSubformat] = maskOf(subformatStd)
+	params.intervals[paramChannels-firstInterval] = sndInterval{minV: pcmChannels, maxV: pcmChannels, flags: 0}
+	//nolint:gosec // a sample rate and two microsecond counts
+	rate32, period32, buffer32 := uint32(rate), uint32(periodMicros), uint32(bufferMicros)
+	params.intervals[paramRate-firstInterval] = sndInterval{minV: rate32, maxV: rate32, flags: 0}
+	// The kernel picks the shortest period, then the longest ring, inside these bounds.
+	params.intervals[paramPeriodTime-firstInterval].minV = period32
+	params.intervals[paramBufferTime-firstInterval].maxV = buffer32
+
+	err = pcmIoctl(pcmFD, ioctlHWParams, unsafe.Pointer(&params))
+	if err != nil {
+		_ = unix.Close(pcmFD)
+
+		return nil, fmt.Errorf("hw params %s: %w", node, err)
+	}
+
+	period := params.intervals[paramPeriodSize-firstInterval].minV
+	ring := params.intervals[paramBufferSize-firstInterval].minV
+	// Like aplay: start once the ring is full, stop when it runs dry.
+	swp := sndSWParams{
+		tstampMode: 0, periodStep: 1, sleepMin: 0, availMin: uintptr(period), xferAlign: 1,
+		startThreshold: uintptr(ring), stopThreshold: uintptr(ring),
+		silenceThreshold: 0, silenceSize: 0, boundary: 0, proto: 0, tstampType: 0, reserved: [56]byte{},
+	}
+
+	err = pcmIoctl(pcmFD, ioctlSWParams, unsafe.Pointer(&swp))
+	if err == nil {
+		err = pcmIoctl(pcmFD, ioctlPrepare, nil)
+	}
+
+	if err != nil {
+		_ = unix.Close(pcmFD)
+
+		return nil, fmt.Errorf("sw params %s: %w", node, err)
+	}
+
+	log.Info("DAC opened by soundtapd", "device", device, "rate", rate,
+		"period_frames", period, "buffer_frames", ring)
+
+	return &alsaPCM{
+		mu: sync.Mutex{}, fd: pcmFD, closed: false, log: log,
+		rate: rate, ringFrames: uint64(ring),
+		hist: make([]byte, int(ring)*pcmFrameBytes), written: 0,
+		gain: 1, mutedUntil: time.Time{}, scratch: nil,
+	}, nil
+}
+
+func anyHWParams() sndHWParams {
+	var params sndHWParams
+	for i := range params.masks {
+		for j := range params.masks[i].bits {
+			params.masks[i].bits[j] = math.MaxUint32
+		}
+	}
+
+	for i := range params.intervals {
+		params.intervals[i] = sndInterval{minV: 0, maxV: math.MaxUint32, flags: 0}
+	}
+
+	params.rmask = math.MaxUint32
+
+	return params
+}
+
+func maskOf(bit uint) sndMask {
+	var mask sndMask
+
+	mask.bits[bit/maskWordBits] = 1 << (bit % maskWordBits)
+
+	return mask
+}
+
+// errPCMClosed is a Write after Close.
+var errPCMClosed = errors.New("DAC closed")
+
+// Write plays pcm, whole S32_LE stereo frames, waiting for room in the ring.
+func (a *alsaPCM) Write(pcm []byte) (int, error) {
+	done := 0
+	for done+pcmFrameBytes <= len(pcm) {
+		took, err := a.writeSome(pcm[done:])
+		if err != nil {
+			return done, err
+		}
+
+		done += took
+		if took == 0 {
+			fds := []unix.PollFd{{Fd: int32(a.fd), Events: unix.POLLOUT, Revents: 0}} //nolint:gosec // an fd
+			_, _ = unix.Poll(fds, pcmPollMillis)
+		}
+	}
+
+	return len(pcm), nil
+}
+
+// Cut takes the sound in the ring back, all but pcmKeep ahead of the DMA, and puts there
+// what was there faded out over pcmFade, then silence: the old source stops within
+// pcmKeep+pcmFade. What is written until hold has passed is silenced too (a block the
+// Mixer was writing, a leader's delay), and the sound after it fades in. The ring stays
+// as full as it was, so the stream runs on as before. It reports what it took back.
+func (a *alsaPCM) Cut(hold time.Duration) time.Duration {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.closed {
+		return 0
+	}
+
+	a.mutedUntil = time.Now().Add(hold)
+
+	var queued uintptr
+
+	err := pcmIoctl(a.fd, ioctlDelay, unsafe.Pointer(&queued))
+	if err != nil {
+		return 0
+	}
+
+	keep := uintptr(pcmKeep.Seconds() * float64(a.rate))
+	if queued <= keep || uint64(queued) > a.ringFrames {
+		return 0 // nothing worth taking back, or a negative delay
+	}
+
+	back := queued - keep
+
+	err = pcmIoctl(a.fd, ioctlRewind, unsafe.Pointer(&back))
+	if err != nil || back == 0 {
+		return 0
+	}
+
+	a.written -= uint64(back)
+	// The frames taken back, from the first, faded from the gain they were written at.
+	refill := make([]byte, 0, int(back)*pcmFrameBytes)
+	for i := range uint64(back) {
+		at := (a.written + i) % a.ringFrames * pcmFrameBytes
+		refill = append(refill, a.hist[at:at+pcmFrameBytes]...)
+	}
+
+	a.ramp(refill, 0)
+
+	for len(refill) > 0 {
+		frames, err := a.writei(refill)
+		if err != nil || frames == 0 {
+			break
+		}
+
+		refill = refill[frames*pcmFrameBytes:]
+	}
+
+	return time.Duration(back) * time.Second / time.Duration(a.rate)
+}
+
+// Close fades out what is in the ring, lets it play, and closes the device.
+func (a *alsaPCM) Close() error {
+	a.Cut(0)
+
+	var queued uintptr
+
+	a.mu.Lock()
+	_ = pcmIoctl(a.fd, ioctlDelay, unsafe.Pointer(&queued))
+	a.mu.Unlock()
+
+	time.Sleep(min(time.Duration(queued)*time.Second/time.Duration(a.rate), pcmCloseWaitMax))
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.closed {
+		return nil
+	}
+
+	a.closed = true
+
+	err := unix.Close(a.fd)
+	if err != nil {
+		return fmt.Errorf("close DAC: %w", err)
+	}
+
+	return nil
+}
+
+// writeSome writes what fits now, with the gain applied, and reports the bytes of pcm it
+// took.
+func (a *alsaPCM) writeSome(pcm []byte) (int, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.closed {
+		return 0, errPCMClosed
+	}
+
+	a.scratch = append(a.scratch[:0], pcm[:len(pcm)/pcmFrameBytes*pcmFrameBytes]...)
+
+	start, target := a.gain, 1.0
+	if time.Now().Before(a.mutedUntil) {
+		target = 0
+	}
+
+	a.ramp(a.scratch, target)
+
+	frames, err := a.writei(a.scratch)
+	// The gain is where the ramp got to after the frames that went out; the rest go again.
+	a.gain = rampGain(start, target, frames, a.rate)
+
+	switch {
+	case errors.Is(err, unix.EAGAIN):
+		return 0, nil
+	case errors.Is(err, unix.EPIPE):
+		a.underrun()
+
+		return 0, a.prepare()
+	case err != nil:
+		return 0, fmt.Errorf("write DAC: %w", err)
+	}
+
+	return frames * pcmFrameBytes, nil
+}
+
+// underrun counts an xrun the way aplay's "underrun!!!" was counted (ADR 0127).
+func (a *alsaPCM) underrun() {
+	counters.ALSAUnderruns.Add(1)
+
+	if mcaspXruns != nil {
+		select {
+		case mcaspXruns <- struct{}{}:
+		default:
+		}
+	}
+
+	a.log.Warn("DAC underrun")
+}
+
+// writei writes frames to the ring and to hist, and reports the frames written.
+func (a *alsaPCM) writei(buf []byte) (int, error) {
+	xfer := sndXferi{result: 0, buf: unsafe.Pointer(&buf[0]), frames: uintptr(len(buf) / pcmFrameBytes)}
+
+	err := pcmIoctl(a.fd, ioctlWritei, unsafe.Pointer(&xfer))
+	if err != nil {
+		return 0, err
+	}
+
+	frames := int(xfer.result)
+	a.remember(buf[:frames*pcmFrameBytes])
+
+	return frames, nil
+}
+
+// remember copies frames into hist at their ring positions.
+func (a *alsaPCM) remember(frames []byte) {
+	for len(frames) > 0 {
+		at := a.written % a.ringFrames * pcmFrameBytes
+		copied := copy(a.hist[at:], frames)
+		frames = frames[copied:]
+		a.written += uint64(copied / pcmFrameBytes) //nolint:gosec // a copy's length
+	}
+}
+
+func (a *alsaPCM) prepare() error {
+	err := pcmIoctl(a.fd, ioctlPrepare, nil)
+	if err != nil {
+		return fmt.Errorf("prepare DAC: %w", err)
+	}
+
+	return nil
+}
+
+// ramp applies the gain to frames in place, moving it toward target (0 or 1) by one step
+// a frame, so a full swing takes pcmFade.
+func (a *alsaPCM) ramp(frames []byte, target float64) {
+	if a.gain == target && target == 1 {
+		return
+	}
+
+	for i := 0; i+pcmFrameBytes <= len(frames); i += pcmFrameBytes {
+		a.gain = rampGain(a.gain, target, 1, a.rate)
+		scaleFrame(frames[i:i+pcmFrameBytes], a.gain)
+	}
+}
+
+// rampGain is gain after frames steps of the ramp toward target at rate.
+func rampGain(gain, target float64, frames, rate int) float64 {
+	move := float64(frames) / (pcmFade.Seconds() * float64(rate))
+	if target < gain {
+		return max(gain-move, target)
+	}
+
+	return min(gain+move, target)
+}
+
+func scaleFrame(frame []byte, gain float64) {
+	for s := 0; s < pcmFrameBytes; s += 4 {
+		v := int32(binary.LittleEndian.Uint32(frame[s:])) //nolint:gosec // a sample's bits
+		scaled := int32(math.Round(float64(v) * gain))
+		binary.LittleEndian.PutUint32(frame[s:], uint32(scaled)) //nolint:gosec // a sample's bits
+	}
+}
+
+// sinkPCM is the DAC soundtapd plays itself while that sink is open, for cutDAC.
+//
+//nolint:gochecknoglobals // process-wide state: the sink sets it, the source switch reads it
+var sinkPCM atomic.Pointer[alsaPCM]
+
+// ownsPCM reports whether this box plays its DAC itself rather than through aplay: the
+// Wireless Link on its mainline card (format S32_LE), which has no codec to mute at a cut.
+// SOUNDTAP_APLAY set in the environment puts aplay back.
+func ownsPCM(format string) bool {
+	return onFirmware() && board.Name == model.WLA && format == formatS32 && os.Getenv("SOUNDTAP_APLAY") == ""
+}
