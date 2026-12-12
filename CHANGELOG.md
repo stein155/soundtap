@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.28] - 2026-12-12
+
 ### Changed
 
 - The web UI is rebuilt as the same React Native UI as the new Android and iOS apps, with a calmer design: a card when a speaker stops answering, outlined secondary buttons, a progress ring while updating, and lighter speaker drawings in dark mode.
