@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - When you close the update screen, the speaker and its TV row stop showing “Updating…” and the controls work again as soon as the speaker returns on the new version.
+- Apple Home steps through every saved preset even when two buttons play the same station. Opening the speaker again retries a cover that failed to load.
 
 ## [v0.1.0-alpha.29] - 2026-12-12
 

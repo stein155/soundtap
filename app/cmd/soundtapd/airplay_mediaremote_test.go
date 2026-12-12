@@ -35,6 +35,8 @@ func (*fakeTileSpeaker) Changed() <-chan struct{} { return nil }
 
 func (f *fakeTileSpeaker) Presets(context.Context) ([]speaker.Preset, error) { return f.presets, nil }
 
+func (f *fakeTileSpeaker) SelectedSlot() int { return f.played }
+
 func (f *fakeTileSpeaker) PlayPreset(_ context.Context, slot int) error {
 	f.played = slot
 
@@ -424,5 +426,94 @@ func TestHomeTileStandbyStartsPreset(t *testing.T) {
 
 	if len(spk.keys) != 0 {
 		t.Errorf("standby pressed keys %v", spk.keys)
+	}
+}
+
+func TestHomeTileKeuken(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	spk := speakerstate.New()
+	spk.OnSpotifyPreset(func(string) {})
+
+	for i, p := range []struct{ source, kind, location, name string }{
+		{sourceTuneIn, "station", "s346477", "Radio 538 Netherland"},
+		{sourceTuneIn, "station", "s87683", "Qmusic"},
+		{sourceTuneIn, "station", "s346477", "Radio 538 Netherland"},
+		{sourceTuneIn, "station", "s47309", "NPO SterrenNL"},
+		{sourceTuneIn, "station", "s182221", "Radio Starfighter"},
+		{sourceSpotify, "uri", "spotify:collection", "Nummers die je leuk vindt"},
+	} {
+		if err := spk.StorePreset(ctx, i+1, p.source, p.kind, p.location, p.name, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Start on the second copy of Radio 538 before Home connects.
+	if err := spk.PlayPreset(ctx, 3); err != nil {
+		t.Fatal(err)
+	}
+
+	bridge := newBridge(spk, spk.NowPlaying, nil, nil, slog.New(slog.DiscardHandler))
+	bridge.handle(ctx, mrpRun("open", mediaremote.TypeGetState, 0, nil))
+	if !bytes.Contains(drainTile(t, bridge).raw, []byte("Preset 3 · Radio 538")) {
+		t.Fatal("Home lost the selected copy of Radio 538")
+	}
+
+	step := func(cmd mediaremote.Command, slots ...int) {
+		t.Helper()
+
+		for _, want := range slots {
+			bridge.handle(ctx, mrpRun("skip", mediaremote.TypeSendCommand, 6, mrpCommand(cmd)))
+			drainTile(t, bridge)
+
+			if got := spk.SelectedSlot(); got != want {
+				t.Fatalf("%v selected slot %d, want %d", cmd, got, want)
+			}
+		}
+	}
+
+	step(mediaremote.Next, 4, 5, 6, 1, 2, 3, 4)
+	step(mediaremote.Previous, 3, 2, 1, 6, 5, 4)
+
+	if err := spk.RemovePreset(ctx, 5); err != nil {
+		t.Fatal(err)
+	}
+
+	step(mediaremote.Next, 6, 1, 2, 3, 4)
+	step(mediaremote.Previous, 3, 2, 1, 6, 4)
+}
+
+func TestHomeTileCoverOnOpenAndReconnect(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	spk := &fakeTileSpeaker{snap: tileSnapshot(sourceTuneIn, false), presets: nil, played: 0, keys: nil, volume: 0}
+	playing := tileNowPlaying(sourceTuneIn, "Qmusic", "")
+	playing.Art = "https://logo.example/cover.jpg"
+	cover := []byte("\xff\xd8\xffcover")
+	attempts := 0
+	bridge := newBridge(spk, func(context.Context) (*speaker.NowPlaying, error) { return playing, nil }, nil,
+		func(context.Context, string) []byte {
+			attempts++
+			if attempts == 1 {
+				return nil // network unavailable at startup
+			}
+
+			return cover
+		}, slog.New(slog.DiscardHandler))
+
+	bridge.refresh(ctx, false, "")
+	drainTile(t, bridge)
+
+	for _, id := range []string{"open", "reconnect"} {
+		bridge.handle(ctx, mrpRun(id, mediaremote.TypeDeviceInfo, 0, nil))
+		if !bytes.Contains(drainTile(t, bridge).raw, cover) {
+			t.Errorf("%s did not send the cover", id)
+		}
+	}
+
+	if attempts != 2 {
+		t.Errorf("got %d downloads, want one failure and one success", attempts)
 	}
 }

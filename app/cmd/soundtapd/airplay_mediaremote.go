@@ -74,6 +74,7 @@ type mrpSpeaker interface {
 	StatusSnapshot() speakerstate.StatusSnapshot
 	Changed() <-chan struct{}
 	Presets(ctx context.Context) ([]speaker.Preset, error)
+	SelectedSlot() int
 	PlayPreset(ctx context.Context, slot int) error
 	Key(ctx context.Context, key string) error
 	SetHeardVolume(ctx context.Context, level int) error // the tile was shown Output()
@@ -185,6 +186,12 @@ func (b *mrpBridge) refresh(ctx context.Context, asked bool, reqID string) {
 
 	if !relayOn {
 		return
+	}
+
+	// A failed download during startup must not suppress the cover on
+	// every subsequent read. Keep background polls from retrying it.
+	if asked && len(b.artData) == 0 {
+		b.artURL = ""
 	}
 
 	state, err := b.state(ctx)
@@ -302,7 +309,7 @@ func (b *mrpBridge) state(ctx context.Context) (mediaremote.State, error) {
 	state.Title, state.Subtitle, state.Album = playing.Track, playing.Artist, playing.Album
 	state.CanSkip = playing.CanSkip
 
-	preset := presetOf(presets, playing)
+	preset := presetOf(presets, playing, b.spk.SelectedSlot())
 	if preset.Slot > 0 {
 		b.idle.Store(int64(preset.Slot))
 	}
@@ -433,15 +440,22 @@ func fetchArt(ctx context.Context, client *http.Client, url string) []byte {
 }
 
 // presetOf is the preset that holds what plays, Slot 0 when none does.
-func presetOf(presets []speaker.Preset, playing *speaker.NowPlaying) speaker.Preset {
+func presetOf(presets []speaker.Preset, playing *speaker.NowPlaying, selected int) speaker.Preset {
+	var match speaker.Preset
+
 	for _, p := range presets {
 		if (playing.Location != "" && p.Location == playing.Location) ||
 			(playing.StationID != "" && p.StationID == playing.StationID) {
-			return p
+			if p.Slot == selected {
+				return p
+			}
+			if match.Slot == 0 {
+				match = p
+			}
 		}
 	}
 
-	return speaker.Preset{Slot: 0, Name: "", StationID: "", Source: "", Type: "", Location: "", Logo: ""}
+	return match
 }
 
 // playablePresets are the slots that hold a station, in order.
@@ -629,7 +643,7 @@ func (b *mrpBridge) stepPresets(ctx context.Context, cmd mediaremote.Command) (i
 		return 0, fmt.Errorf("now playing: %w", err)
 	}
 
-	cur := presetOf(presets, playing).Slot
+	cur := presetOf(presets, playing, b.spk.SelectedSlot()).Slot
 	if cur == 0 && playing.Source != sourceTuneIn {
 		return 0, nil
 	}

@@ -254,6 +254,16 @@ func (s *Speaker) FollowSpotify(uri string) {
 	}
 }
 
+// SelectedSlot remembers which preset key started playback, even when several
+// slots hold the same station. Callers must still match it against the current
+// presets and now playing, since the owner can edit a slot during playback.
+func (s *Speaker) SelectedSlot() int {
+	s.lock()
+	defer s.unlock()
+
+	return s.selectedSlot
+}
+
 // CanStorePreset reports whether a held preset key would store what plays now. In
 // standby nothing plays, so a held key there only plays its preset, as a tap does.
 func (s *Speaker) CanStorePreset() bool {

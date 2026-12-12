@@ -267,6 +267,7 @@ func (s *Speaker) presetKeyLocked(key string) func() {
 	s.emptyPresetUntil = time.Time{} // clear any pending empty-slot feedback
 	if preset.Source != sourceSpotify {
 		s.applySourceLocked(preset.Source, preset.Location, preset.Name, preset.Art)
+		s.selectedSlot = slot
 
 		return nil
 	}
@@ -278,6 +279,7 @@ func (s *Speaker) presetKeyLocked(key string) func() {
 	// Claim the amp now: the old source stops and the panel shows the
 	// preset at once, instead of after librespot's ~2 s round trip.
 	s.applySourceLocked(sourceSpotify, preset.Location, preset.Name, preset.Art)
+	s.selectedSlot = slot
 	s.playStatus = stateBuffering // until librespot reports the first track
 	uri, changed := preset.Location, s.onPlayChange
 

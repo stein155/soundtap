@@ -60,7 +60,8 @@ type Speaker struct {
 	wifiLinkOK    bool
 	wifiLinkAt    time.Time
 
-	presets map[int]Preset
+	presets      map[int]Preset
+	selectedSlot int
 	// presetChange persists preset changes. It runs under presetMu, not mu: presetMu
 	// keeps disk and memory in the same order across concurrent writes, and a flash
 	// write no longer holds up StatusSnapshot (amp mute loop, LEDs, display).
@@ -195,20 +196,21 @@ const defaultVolume = 30
 // device before it serves (newSpeaker) and IP once the network has an address (maintainIP).
 func New() *Speaker {
 	return &Speaker{
-		Name:        "SoundTouch",
-		Type:        "SoundTouch 10",
-		volume:      defaultVolume,
-		bassTarget:  0,
-		bassActual:  0,
-		bassMin:     -9,
-		bassMax:     0,
-		bassDefault: 0,
-		wifiSSID:    "HomeWiFi",
-		presets:     map[int]Preset{},
-		source:      sourceStandby,
-		playStatus:  stateStop,
-		playGen:     1, // generation 0 is reserved for "not the current attempt"
-		DeviceID:    "", Software: "", IP: "", mu: sync.Mutex{},
+		Name:         "SoundTouch",
+		Type:         "SoundTouch 10",
+		volume:       defaultVolume,
+		bassTarget:   0,
+		bassActual:   0,
+		bassMin:      -9,
+		bassMax:      0,
+		bassDefault:  0,
+		wifiSSID:     "HomeWiFi",
+		presets:      map[int]Preset{},
+		selectedSlot: 0,
+		source:       sourceStandby,
+		playStatus:   stateStop,
+		playGen:      1, // generation 0 is reserved for "not the current attempt"
+		DeviceID:     "", Software: "", IP: "", mu: sync.Mutex{},
 		lockedKey: playKey{
 			bass: 0, ip: "", location: "", muted: false, playGen: 0, playStatus: "", selection: 0, source: "",
 			transportAck: 0, volume: 0,
