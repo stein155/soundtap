@@ -237,3 +237,67 @@ func TestLateNewSourcePlaysWithoutAnUnderrun(t *testing.T) {
 		}
 	})
 }
+
+// switchStorm calls NewSource and Flush from several goroutines for a second, as presets
+// pressed in a row and the plain flushes after them do, and fails if a call does not return.
+func switchStorm(t *testing.T, mixer *Mixer) {
+	t.Helper()
+
+	const callers = 4
+
+	returned := make(chan struct{})
+	stop := time.Now().Add(time.Second)
+
+	for range callers {
+		go func() {
+			for time.Now().Before(stop) {
+				switchThenFlush(mixer)
+				time.Sleep(time.Millisecond)
+			}
+
+			returned <- struct{}{}
+		}()
+	}
+
+	for range callers {
+		select {
+		case <-returned:
+		case <-time.After(5 * time.Second):
+			t.Fatal("NewSource or Flush did not return: the Mixer hangs")
+		}
+	}
+}
+
+// TestNewSourceStormDoesNotHang: source switches and flushes at any rate never block their
+// callers, and Run plays the source on after them.
+func TestNewSourceStormDoesNotHang(t *testing.T) {
+	t.Parallel()
+
+	mixer := NewMixer(io.Discard, true)
+	ctx, cancel := context.WithCancel(t.Context())
+	busReader, busWriter := io.Pipe()
+	done := make(chan struct{})
+
+	go func() { _ = mixer.Run(ctx, busReader); close(done) }()
+	go writeLate(ctx, busWriter)
+
+	switchStorm(t, mixer)
+
+	before := mixer.Health().SourceNonzeroBlocks
+
+	time.Sleep(3 * time.Second) // the last switch's source reaches its prebuffer and plays
+
+	if mixer.Health().SourceNonzeroBlocks == before {
+		t.Error("the Mixer played none of the source after the switches")
+	}
+
+	cancel()
+
+	_ = busWriter.Close()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not stop after its context ended")
+	}
+}
