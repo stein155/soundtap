@@ -4,9 +4,20 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
+	"io"
+	"log/slog"
 	"math"
+	"os"
+	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/counters"
 )
 
 // fullScale is n stereo frames at the edges of S16: left at +32767, right at -32768, then
@@ -89,5 +100,123 @@ func TestFadeReusesItsScratchSpace(t *testing.T) {
 
 	if allocs := testing.AllocsPerRun(10, func() { samples = fade(pcm, fadeToSilence, samples) }); allocs != 0 {
 		t.Errorf("fade allocated %v times with scratch space given", allocs)
+	}
+}
+
+// tapCounts is the tap's stall counters: stalls, dropped frames, late frames.
+func tapCounts() [3]uint64 {
+	return [3]uint64{counters.TapStalls.Load(), counters.TapDroppedFrames.Load(), counters.TapLateFrames.Load()}
+}
+
+// A stall counts once, at its start, adds what the full pipe dropped as it goes and logs one
+// line with its length when the reader has caught up. At 4000 B/s a byte is a quarter of a
+// millisecond, a frame one millisecond.
+//
+//nolint:paralleltest // changes package-wide state other tests read: the tap counters
+func TestTapStallCountsAndLogsOneLine(t *testing.T) {
+	var logged bytes.Buffer
+
+	stalls := newTapStalls(4000, slog.New(slog.NewTextHandler(&logged, nil)))
+	before := tapCounts()
+	t0 := time.Unix(1000, 0)
+	after := func(ms int) time.Time { return t0.Add(time.Duration(ms) * time.Millisecond) }
+
+	stalls.observe(after(0), 0, 400) // 100 ms waiting: a reader that keeps up
+
+	if got := tapCounts(); got != before || logged.Len() != 0 {
+		t.Fatalf("100 ms backlog: counts %v -> %v, log %q", before, got, logged.String())
+	}
+
+	stalls.observe(after(100), 0, 2000)    // 500 ms waiting: the reader stopped 400 ms before t0
+	stalls.observe(after(1000), 800, 4000) // full: 200 ms dropped
+	stalls.observe(after(1100), 0, 4000)
+
+	if got := tapCounts(); got != [3]uint64{before[0] + 1, before[1] + 200, before[2]} {
+		t.Fatalf("during the stall: counts %v -> %v", before, got)
+	}
+
+	if logged.Len() != 0 {
+		t.Fatalf("logged before the stall ended: %q", logged.String())
+	}
+
+	stalls.observe(after(1200), 0, 80) // caught up: 20 ms waiting
+	stalls.observe(after(1220), 0, 80)
+
+	if got := tapCounts(); got != [3]uint64{before[0] + 1, before[1] + 200, before[2] + 1000} {
+		t.Fatalf("after the stall: counts %v -> %v", before, got)
+	}
+
+	line := logged.String()
+	if strings.Count(line, "\n") != 1 ||
+		!strings.Contains(line, `msg="multiroom tap stall" lasted=1.6s late=1s dropped=200ms`) {
+		t.Fatalf("log %q, want one stall line of 1.6 s, 1 s late, 200 ms dropped", line)
+	}
+}
+
+// Through a real pipe nobody reads, writeTap drops what does not fit and counts it; once
+// the pipe is read empty, the next write ends the stall.
+//
+//nolint:paralleltest // changes package-wide state other tests read: the tap counters
+func TestWriteTapCountsWhatAFullPipeDrops(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+
+	wfd, rfd := int(writer.Fd()), int(reader.Fd()) // once: every Fd call puts the file back in blocking mode
+
+	for _, fd := range []int{wfd, rfd} {
+		nonblockErr := syscall.SetNonblock(fd, true)
+		if nonblockErr != nil {
+			t.Fatal(nonblockErr)
+		}
+	}
+
+	var logged bytes.Buffer
+
+	stalls := newTapStalls(audio.BytesPerSecond, slog.New(slog.NewTextHandler(&logged, nil)))
+	before := tapCounts()
+	block := make([]byte, 3840) // 20 ms
+
+	for range 100 { // 2 s, more than a default 64 KiB pipe holds
+		writeTap(wfd, block, stalls)
+	}
+
+	got := tapCounts()
+	if got[0] != before[0]+1 || got[1] == before[1] {
+		t.Fatalf("full pipe: counts %v -> %v, want one stall and dropped frames", before, got)
+	}
+
+	for buf := make([]byte, 65536); ; {
+		n, _ := syscall.Read(rfd, buf)
+		if n <= 0 {
+			break
+		}
+	}
+
+	writeTap(wfd, block, stalls)
+
+	if !strings.Contains(logged.String(), `msg="multiroom tap stall"`) {
+		t.Fatalf("no stall line once the pipe was read: %q", logged.String())
+	}
+}
+
+// A tap that stops writing, as when the last follower leaves, ends the stall it was in: left
+// open, it would end at the next group's first block, hours long.
+//
+//nolint:paralleltest // changes package-wide state other tests read: the tap counters
+func TestTapOffEndsItsStall(t *testing.T) {
+	var logged bytes.Buffer
+
+	stalls := newTapStalls(audio.BytesPerSecond, slog.New(slog.NewTextHandler(&logged, nil)))
+	tap := newTapWriter(io.Discard, -1, new(atomic.Bool), stalls)
+
+	stalls.observe(time.Now(), 3840, 65536)
+	tap.Tap(make([]byte, 3840)) // off: not written
+
+	if !stalls.since.IsZero() || !strings.Contains(logged.String(), `msg="multiroom tap stall"`) {
+		t.Fatalf("stall still on after the tap went off; log %q", logged.String())
 	}
 }

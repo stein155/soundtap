@@ -5374,6 +5374,12 @@ export interface components {
                 bcoFlashFailures: number;
                 /** @description Looks of the boot confirmation that found the boot not good yet (ADR 0010). */
                 bootConfirmRetries: number;
+                /** @description Stalls of snapserver's pipe reader the multiroom tap saw: more than 250 ms of audio waiting, or a block the full pipe had no room for. Each logs a multiroom tap stall line with its length. */
+                tapStalls: number;
+                /** @description Frames the multiroom tap's full pipe had no room for: audio the followers never got. */
+                tapDroppedFrames: number;
+                /** @description Each tap stall's largest backlog, in frames: audio the followers got late, or that snapserver dropped to catch up. */
+                tapLateFrames: number;
             };
         };
         /** @description A crash written up as a GitHub issue the owner opens and submits: the exact title and body the link carries, already redacted as the support bundle is. Nothing is sent by the speaker. */

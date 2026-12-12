@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/counters"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -110,7 +111,7 @@ func noopTap() audioTap {
 // setupArbiter builds the Mixer + Arbiter, starts the DAC pump, and wires the
 // notification hook and source-ownership tracker. Sink failures are supervised so
 // the daemon keeps serving the API and can recover audio later.
-func setupArbiter(
+func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after the other
 	ctx context.Context, speaker *speakerstate.Speaker, leaveMultiroom func(), log *slog.Logger,
 ) audioTap {
 	bus := busPath()
@@ -151,7 +152,10 @@ func setupArbiter(
 
 	startMcASPWatch(ctx, log)
 
-	go runMixerPump(ctx, mixerPump{mix: mix, dev: dev, bus: bus, delayBlocks: &delayBlocks, tapOn: &tapOn, log: log})
+	go runMixerPump(ctx, mixerPump{
+		mix: mix, dev: dev, bus: bus, delayBlocks: &delayBlocks, tapOn: &tapOn,
+		tapStalls: newTapStalls(sinkBytesPerSecond, log), log: log,
+	})
 
 	// The codec's gain pass needs the DAC clock the pump above provides — see codec_gain.go.
 	// Then the volume moves into the codec, where stock has it: a step is heard at once
@@ -363,6 +367,7 @@ type mixerPump struct {
 	dev, bus    string
 	delayBlocks *atomic.Int64
 	tapOn       *atomic.Bool
+	tapStalls   *tapStalls // kept across the pump's restarts: a stall outlives a reopened DAC
 	log         *slog.Logger
 }
 
@@ -492,7 +497,7 @@ func pumpOnce(ctx context.Context, pump mixerPump) error {
 			setPipeSize(tap, audio.TapPipeBytes, "snapserver tap", log)
 
 			primaryClose := closeSink
-			sink = newTapWriter(sink, int(tap.Fd()), pump.tapOn)
+			sink = newTapWriter(sink, int(tap.Fd()), pump.tapOn, pump.tapStalls)
 			closeSink = func() error {
 				_ = tap.Close()
 
@@ -594,7 +599,9 @@ func logPCMHealth(ctx context.Context, mix *audio.Mixer, arb *audio.Arbiter, sin
 					"mixed_Bps", perSec(health.MixedBytes-last.MixedBytes),
 					"sink_Bps", perSec(health.SinkBytes-last.SinkBytes),
 					"queued", mix.Queued(),
-					"tap_dropped", tapDropped.Load(),
+					"tap_stalls", counters.TapStalls.Load(),
+					"tap_dropped_frames", counters.TapDroppedFrames.Load(),
+					"tap_late_frames", counters.TapLateFrames.Load(),
 					"source_realtime_pct",
 					realtimePct(health.SourceBytes-last.SourceBytes, elapsed, audio.BytesPerSecond),
 					"sink_realtime_pct", realtimePct(health.SinkBytes-last.SinkBytes, elapsed, sinkBytesPerSecond),

@@ -198,13 +198,15 @@ func TestTapFailureDoesNotBreakPrimaryAudio(t *testing.T) {
 
 	pcm := []byte("pcm")
 
-	n, err := newTapWriter(&primary, -1, new(atomic.Bool)).Write(pcm)
+	stalls := newTapStalls(audio.BytesPerSecond, quietLog())
+
+	n, err := newTapWriter(&primary, -1, new(atomic.Bool), stalls).Write(pcm)
 	if err != nil || n != len(pcm) || !bytes.Equal(primary.Bytes(), pcm) {
 		t.Fatalf("write = (%d, %v, %q)", n, err, primary.Bytes())
 	}
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: tapDropped
+//nolint:paralleltest // changes package-wide state other tests read: the tap counters
 func TestTapCarriesAudioBeforeTheVolume(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -217,7 +219,7 @@ func TestTapCarriesAudioBeforeTheVolume(t *testing.T) {
 
 	var primary bytes.Buffer
 
-	tap := newTapWriter(&primary, int(writer.Fd()), new(atomic.Bool))
+	tap := newTapWriter(&primary, int(writer.Fd()), new(atomic.Bool), newTapStalls(audio.BytesPerSecond, quietLog()))
 	// Solo: the DAC gets its audio, the tap nothing.
 	tap.Tap([]byte{1, 2, 3, 4})
 
@@ -642,7 +644,7 @@ func TestFollowerStartDoesNotToggleTheMute(t *testing.T) {
 // Past tapSilenceHold of digital silence (a leader in standby) the tap stays quiet, and the
 // first block with sound goes out again at once.
 //
-//nolint:paralleltest // changes package-wide state other tests read: tapDropped
+//nolint:paralleltest // changes package-wide state other tests read: the tap counters
 func TestTapHoldsBackLongSilence(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -658,7 +660,7 @@ func TestTapHoldsBackLongSilence(t *testing.T) {
 		t.Fatal(nonblockErr)
 	}
 
-	tap := newTapWriter(io.Discard, int(writer.Fd()), new(atomic.Bool))
+	tap := newTapWriter(io.Discard, int(writer.Fd()), new(atomic.Bool), newTapStalls(audio.BytesPerSecond, quietLog()))
 	tap.on.Store(true)
 
 	block := make([]byte, 3840) // 20 ms

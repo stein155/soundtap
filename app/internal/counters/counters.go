@@ -32,6 +32,15 @@ var (
 	// BootConfirmRetries counts the boot confirmation's looks that found the boot not
 	// good yet (ADR 0010): each is another bootConfirmPoll before U-Boot hears of it.
 	BootConfirmRetries atomic.Uint64
+	// TapStalls counts the stalls of snapserver's pipe reader the multiroom tap saw: a
+	// backlog past soundtapd's tapLateAfter, or a block the full pipe had no room for.
+	TapStalls atomic.Uint64
+	// TapDroppedFrames counts the frames the tap's full pipe had no room for: audio the
+	// followers never got.
+	TapDroppedFrames atomic.Uint64
+	// TapLateFrames counts each stall's largest backlog in frames: audio the followers got
+	// late, or that snapserver dropped to catch up.
+	TapLateFrames atomic.Uint64
 )
 
 // CrashLoop is a media daemon that ended too soon too often in a row and was put to rest
@@ -109,6 +118,9 @@ type Snapshot struct {
 	InstallFailures    uint64            `json:"installFailures"`
 	BCOFlashFailures   uint64            `json:"bcoFlashFailures"`
 	BootConfirmRetries uint64            `json:"bootConfirmRetries"`
+	TapStalls          uint64            `json:"tapStalls"`
+	TapDroppedFrames   uint64            `json:"tapDroppedFrames"`
+	TapLateFrames      uint64            `json:"tapLateFrames"`
 }
 
 // Take reads every count.
@@ -121,6 +133,9 @@ func Take() Snapshot {
 		InstallFailures:    InstallFailures.Load(),
 		BCOFlashFailures:   BCOFlashFailures.Load(),
 		BootConfirmRetries: BootConfirmRetries.Load(),
+		TapStalls:          TapStalls.Load(),
+		TapDroppedFrames:   TapDroppedFrames.Load(),
+		TapLateFrames:      TapLateFrames.Load(),
 	}
 }
 
@@ -129,6 +144,7 @@ func Reset() {
 	for _, c := range []*atomic.Uint64{
 		&SoundtapdRestarts, &BufferUnderruns, &ALSAUnderruns,
 		&InstallFailures, &BCOFlashFailures, &BootConfirmRetries,
+		&TapStalls, &TapDroppedFrames, &TapLateFrames,
 	} {
 		c.Store(0)
 	}

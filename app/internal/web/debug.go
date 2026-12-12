@@ -214,12 +214,14 @@ func (s *Server) writeDebugResources(out *strings.Builder, r *http.Request) {
 		fmt.Fprintf(out, "log        : %s (%s)\n", lg.Path, humanBytes(size))
 	}
 
-	c := health.Counters
+	count := health.Counters
 	fmt.Fprintf(out, "counters   : since soundtapd started %s ago: soundtapd restarts %d (this boot), "+
 		"daemon restarts %v, buffer underruns %d, ALSA underruns %d, install failures %d, "+
-		"BCO flash failures %d, boot confirm retries %d\n",
-		time.Duration(c.SinceSeconds)*time.Second, c.SoundtapdRestarts, c.DaemonRestarts,
-		c.BufferUnderruns, c.ALSAUnderruns, c.InstallFailures, c.BCOFlashFailures, c.BootConfirmRetries)
+		"BCO flash failures %d, boot confirm retries %d, "+
+		"multiroom tap stalls %d (frames dropped %d, late %d)\n",
+		time.Duration(count.SinceSeconds)*time.Second, count.SoundtapdRestarts, count.DaemonRestarts,
+		count.BufferUnderruns, count.ALSAUnderruns, count.InstallFailures, count.BCOFlashFailures,
+		count.BootConfirmRetries, count.TapStalls, count.TapDroppedFrames, count.TapLateFrames)
 
 	for _, warn := range health.Warnings {
 		fmt.Fprintf(out, "WARNING    : %s\n", warn)

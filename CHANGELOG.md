@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- A speaker that leads a group now notices when the group's stream stalls on its way out. Each stall is logged with how long it lasted, how late the audio was and how much of it the other speakers never got, and the speaker's health report (and the support bundle) counts the stalls and the lost and late audio. Before, the other speakers could miss seconds of music without a trace in the leader's log.
+
 ### Fixed
 
 - A Spotify preset pressed after the speaker was off, or while another source played, could stutter for its first seconds, most of all on a SoundTouch 20 the first time Spotify played. Since alpha.28 a source switch started the next source after half a second of buffer, as a track change does, even when it came in slower than it plays. A new source that keeps up still starts after half a second; one that comes in late now waits for the speaker's full start-up buffer.

@@ -89,6 +89,9 @@ func TestHealthReportsCounters(t *testing.T) {
 	counters.InstallFailures.Add(1)
 	counters.BCOFlashFailures.Add(5)
 	counters.BootConfirmRetries.Add(6)
+	counters.TapStalls.Add(2)
+	counters.TapDroppedFrames.Add(70000)
+	counters.TapLateFrames.Add(90000)
 
 	h, _ := newServer(t)
 
@@ -103,6 +106,7 @@ func TestHealthReportsCounters(t *testing.T) {
 		), "soundtapdRestarts": float64(2), "daemonRestarts": map[string]any{"librespot": float64(1)},
 		"bufferUnderruns": float64(3), "alsaUnderruns": float64(4), "installFailures": float64(1),
 		"bcoFlashFailures": float64(5), "bootConfirmRetries": float64(6),
+		"tapStalls": float64(2), "tapDroppedFrames": float64(70000), "tapLateFrames": float64(90000),
 	}
 	if !reflect.DeepEqual(got.Counters, want) {
 		t.Errorf("counters %v, want %v", got.Counters, want)

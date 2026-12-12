@@ -78,7 +78,7 @@ func runTVShare(
 
 		log.Info("sharing the TV input with the group")
 
-		err := shareTV(shareCtx, tapPath)
+		err := shareTV(shareCtx, tapPath, log)
 		failed := shareCtx.Err() == nil
 
 		cancel()
@@ -95,7 +95,7 @@ func runTVShare(
 }
 
 // shareTV copies the capture into the tap until ctx ends or the capture fails.
-func shareTV(ctx context.Context, tapPath string) error {
+func shareTV(ctx context.Context, tapPath string, log *slog.Logger) error {
 	//nolint:gosec // AUDIO_TAP comes from the init script
 	tap, err := os.OpenFile(tapPath, os.O_WRONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -121,13 +121,14 @@ func shareTV(ctx context.Context, tapPath string) error {
 	defer tvSharing.Store(false)
 
 	chunk := make([]byte, tvCopyBuf)
+	stalls := newTapStalls(audio.BytesPerSecond, log)
 
 	var copyErr error
 
 	for {
 		n, err := io.ReadFull(out, chunk)
 		if n > 0 {
-			writeTap(int(tap.Fd()), chunk[:n-n%tvFrameBytes])
+			writeTap(int(tap.Fd()), chunk[:n-n%tvFrameBytes], stalls)
 		}
 
 		if err != nil {

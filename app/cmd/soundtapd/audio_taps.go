@@ -7,11 +7,14 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/counters"
 )
 
 type delayWriter struct {
@@ -211,13 +214,14 @@ type tapWriter struct {
 	primary io.Writer
 	tapFD   int
 	on      *atomic.Bool
+	stalls  *tapStalls
 	buf     []byte
 	quiet   int // bytes of digital silence in a row; only the Mixer's goroutine touches it
 }
 
 // newTapWriter writes to primary and, while on, taps every block into the pipe tapFD.
-func newTapWriter(primary io.Writer, tapFD int, on *atomic.Bool) *tapWriter {
-	return &tapWriter{primary: primary, tapFD: tapFD, on: on, buf: nil, quiet: 0}
+func newTapWriter(primary io.Writer, tapFD int, on *atomic.Bool, stalls *tapStalls) *tapWriter {
+	return &tapWriter{primary: primary, tapFD: tapFD, on: on, stalls: stalls, buf: nil, quiet: 0}
 }
 
 // tapSilenceHold is how much digital silence still goes to snapserver. The Mixer feeds the
@@ -244,29 +248,101 @@ func (w *tapWriter) WriteGain(pcm []byte, gain float64) (int, error) {
 func (w *tapWriter) Tap(pcm []byte) {
 	// While the ST300 shares its TV input, shareTV feeds the tap instead.
 	if !w.on.Load() || tvSharing.Load() {
+		w.stalls.stopNow()
+
 		return
 	}
 
 	if audio.AllZero(pcm) {
 		if w.quiet += len(pcm); w.quiet > tapSilenceHold {
+			w.stalls.stopNow()
+
 			return
 		}
 	} else {
 		w.quiet = 0
 	}
 
-	writeTap(w.tapFD, pcm)
+	writeTap(w.tapFD, pcm, w.stalls)
+}
+
+// tapLateAfter is how much audio may wait in the tap's pipe before the tap counts snapserver
+// as stalled. snapserver reads a chunk every 20 ms and the Mixer hands over up to a DAC
+// period (80 ms) at once, so a reader that keeps up leaves less than about 100 ms; more is
+// audio the followers get late, or never.
+const tapLateAfter = 250 * time.Millisecond
+
+// tapFrameBytes is one S16 stereo frame, the tap's format.
+const tapFrameBytes = 4
+
+// tapStalls follows the stalls of snapserver's pipe reader, as the tap sees them: a backlog
+// past tapLateAfter, or a block the full pipe had no room for. During a 3 s stall the
+// followers heard a hole and soundtapd's health lines showed nothing (2026-12-12). Each
+// stall counts in GET /api/health and logs one line with its length when it ends.
+// Only one goroutine writes through a tapStalls.
+type tapStalls struct {
+	bytesPerSecond int
+	log            *slog.Logger
+	since          time.Time // when the current stall began; zero while none is on
+	dropped, peak  int       // the current stall's dropped bytes and its largest backlog
+}
+
+func newTapStalls(bytesPerSecond int, log *slog.Logger) *tapStalls {
+	return &tapStalls{bytesPerSecond: bytesPerSecond, log: log, since: time.Time{}, dropped: 0, peak: 0}
+}
+
+// duration is bytes of tap audio as time.
+func (s *tapStalls) duration(bytes int) time.Duration {
+	return time.Duration(int64(bytes) * int64(time.Second) / int64(s.bytesPerSecond))
+}
+
+// observe takes one write at now: dropped bytes did not fit, queued bytes wait in the pipe
+// after it.
+func (s *tapStalls) observe(now time.Time, dropped, queued int) {
+	if dropped == 0 && s.duration(queued) <= tapLateAfter {
+		s.stop(now)
+
+		return
+	}
+
+	if s.since.IsZero() {
+		// The oldest byte waiting went in when the reader stopped taking them.
+		s.since = now.Add(-s.duration(queued))
+		counters.TapStalls.Add(1)
+	}
+
+	s.dropped += dropped
+	s.peak = max(s.peak, queued)
+
+	counters.TapDroppedFrames.Add(uint64(dropped / tapFrameBytes)) //nolint:gosec // dropped >= 0
+}
+
+// stop ends the current stall, if one is on: the reader caught up, or the tap stopped
+// writing, which leaves nothing more to wait for. A stall left open would end at the next
+// group's first block, hours long.
+func (s *tapStalls) stop(now time.Time) {
+	if s.since.IsZero() {
+		return
+	}
+
+	counters.TapLateFrames.Add(uint64(s.peak / tapFrameBytes)) //nolint:gosec // peak >= 0
+	s.log.Warn("multiroom tap stall", "lasted", now.Sub(s.since).Round(time.Millisecond),
+		"late", s.duration(s.peak).Round(time.Millisecond), "dropped", s.duration(s.dropped).Round(time.Millisecond))
+	s.since, s.dropped, s.peak = time.Time{}, 0, 0
+}
+
+// stopNow is stop at the time it is called. It reads the clock only with a stall on: the
+// tap calls it for every block it does not write.
+func (s *tapStalls) stopNow() {
+	if !s.since.IsZero() {
+		s.stop(time.Now())
+	}
 }
 
 // writeTap writes one block to the non-blocking tap. A full pipe drops the block: the
 // followers hear a hole.
-func writeTap(fd int, p []byte) {
-	if n, _ := syscall.Write(fd, p); n < len(p) {
-		tapDropped.Add(uint64(len(p) - max(n, 0))) //nolint:gosec // n <= len(p), so the difference is not negative
-	}
+func writeTap(fd int, p []byte, stalls *tapStalls) {
+	n, _ := syscall.Write(fd, p)
+	queued, _ := pipeQueued(uintptr(fd))
+	stalls.observe(time.Now(), len(p)-max(n, 0), queued)
 }
-
-// tapDropped counts the bytes the snapserver tap could not take.
-//
-//nolint:gochecknoglobals // process-wide state: the Mixer's tap adds, the health report reads
-var tapDropped atomic.Uint64
