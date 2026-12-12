@@ -236,6 +236,9 @@ const tr: Messages = {
   mqttTls: 'TLS kullan',
   mqttConnected: 'Broker’a bağlı',
   mqttDisconnected: 'Bağlı değil',
+  firmwareOnWeb:
+    'Dosya seçimi, bilgisayar veya telefondaki tarayıcıda hoparlörünün web sayfasından yapılır.',
+  firmwareOpenWeb: 'Web sayfasını aç',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Bir .stu dosyası ve varsa .sig dosyasını seçin. Hoparlör önce dosyayı denetler; ardından hoparlörde bir kez düğmeye basarak onaylarsınız.',

@@ -240,6 +240,9 @@ const es: Messages = {
   mqttTls: 'Usar TLS',
   mqttConnected: 'Conectado al broker',
   mqttDisconnected: 'No conectado',
+  firmwareOnWeb:
+    'Para elegir un archivo, usa la página web de tu altavoz, en un navegador del ordenador o del móvil.',
+  firmwareOpenWeb: 'Abrir la página web',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Elige un archivo .stu, con su archivo .sig si lo tiene. El altavoz lo comprueba primero; después confirmas pulsando una vez en el altavoz.',

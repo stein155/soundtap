@@ -235,6 +235,8 @@ const ko: Messages = {
   mqttTls: 'TLS 사용',
   mqttConnected: '브로커에 연결됨',
   mqttDisconnected: '연결되지 않음',
+  firmwareOnWeb: '파일 선택은 컴퓨터나 휴대폰 브라우저에서 스피커의 웹 페이지로 할 수 있어요.',
+  firmwareOpenWeb: '웹 페이지 열기',
   firmware: 'SoundTap',
   firmwarePickHint:
     '.stu 파일을 선택하십시오. .sig 파일이 있으면 함께 선택합니다. 스피커가 먼저 파일을 검사한 후, 스피커의 버튼을 한 번 눌러 확인합니다.',

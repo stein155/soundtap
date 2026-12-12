@@ -41,13 +41,22 @@ const page = (version: VersionInfo = running) =>
 describe('UpdateSettings', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('shows the version it runs when nothing newer is out', async () => {
+  it('shows the version it runs, with nothing to press, when nothing newer is out', async () => {
     vi.mocked(api.getReleases).mockResolvedValue(releases(null));
-    const { findByRole, getByRole, queryByText } = page();
+    const { findByRole, findByText, queryByRole, queryByText } = page();
     expect(await findByRole('region', { name: 'SoundTap 0.1.0' })).toBeTruthy();
-    fireEvent.click(getByRole('button', { name: 'Update now' }));
-    await waitFor(() => expect(api.getReleases).toHaveBeenCalledTimes(2));
+    expect(await findByText('You’re up to date')).toBeTruthy();
+    expect(queryByRole('button', { name: 'Update now' })).toBeNull();
+    expect(queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(queryByText('New version')).toBeNull();
+  });
+
+  it('offers to ask again when the check failed', async () => {
+    vi.mocked(api.getReleases).mockResolvedValueOnce(null);
+    vi.mocked(api.getReleases).mockResolvedValue(releases(null));
+    const { findByRole } = page();
+    fireEvent.click(await findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(api.getReleases).toHaveBeenCalledTimes(2));
   });
 
   it('shows a newer Core as the one card, not the app card beside it', async () => {

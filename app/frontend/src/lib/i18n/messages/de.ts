@@ -246,6 +246,9 @@ const de: Messages = {
   mqttTls: 'TLS verwenden',
   mqttConnected: 'Mit dem Broker verbunden',
   mqttDisconnected: 'Nicht verbunden',
+  firmwareOnWeb:
+    'Eine Datei wählst du auf der Webseite deines Lautsprechers, im Browser auf Computer oder Handy.',
+  firmwareOpenWeb: 'Webseite öffnen',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Wählen Sie eine .stu-Datei, zusammen mit ihrer .sig-Datei, falls vorhanden. Der Lautsprecher prüft sie zuerst; dann bestätigen Sie mit einem Tastendruck am Lautsprecher.',

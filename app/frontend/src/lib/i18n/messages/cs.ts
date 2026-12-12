@@ -239,6 +239,9 @@ const cs: Messages = {
   mqttTls: 'Použít TLS',
   mqttConnected: 'Připojeno k brokeru',
   mqttDisconnected: 'Nepřipojeno',
+  firmwareOnWeb:
+    'Soubor vyberete na webové stránce reproduktoru, v prohlížeči v počítači nebo telefonu.',
+  firmwareOpenWeb: 'Otevřít webovou stránku',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Vyberte soubor .stu a s ním jeho soubor .sig, pokud ho má. Reproduktor ho nejdřív zkontroluje; pak instalaci potvrdíte jedním stiskem tlačítka na reproduktoru.',

@@ -240,6 +240,9 @@ const hu: Messages = {
   mqttTls: 'TLS használata',
   mqttConnected: 'Csatlakozva a brokerhez',
   mqttDisconnected: 'Nincs kapcsolat',
+  firmwareOnWeb:
+    'Fájlt a hangszóró weboldalán választhatsz, a számítógéped vagy telefonod böngészőjében.',
+  firmwareOpenWeb: 'Weboldal megnyitása',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Válasszon egy .stu fájlt, és ha van hozzá, a .sig fájlját is. A hangszóró először ellenőrzi, majd Ön egy gombnyomással megerősíti a hangszórón.',

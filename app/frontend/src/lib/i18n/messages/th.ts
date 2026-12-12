@@ -221,6 +221,8 @@ const th: Messages = {
   mqttTls: 'ใช้ TLS',
   mqttConnected: 'เชื่อมต่อกับโบรกเกอร์แล้ว',
   mqttDisconnected: 'ไม่ได้เชื่อมต่อ',
+  firmwareOnWeb: 'การเลือกไฟล์ทำได้จากหน้าเว็บของลำโพง ในเบราว์เซอร์บนคอมพิวเตอร์หรือโทรศัพท์',
+  firmwareOpenWeb: 'เปิดหน้าเว็บ',
   firmware: 'SoundTap',
   firmwarePickHint:
     'เลือกไฟล์ .stu พร้อมไฟล์ .sig หากมี ลำโพงจะตรวจสอบไฟล์ก่อน จากนั้นให้ยืนยันด้วยการกดปุ่มบนลำโพงหนึ่งครั้ง',

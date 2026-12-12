@@ -238,6 +238,9 @@ const sv: Messages = {
   mqttTls: 'Använd TLS',
   mqttConnected: 'Ansluten till brokern',
   mqttDisconnected: 'Inte ansluten',
+  firmwareOnWeb:
+    'Du väljer en fil på högtalarens webbsida, i en webbläsare på datorn eller telefonen.',
+  firmwareOpenWeb: 'Öppna webbsidan',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Välj en .stu-fil, med sin .sig-fil om den har en. Högtalaren kontrollerar den först; sedan bekräftar du med ett tryck på högtalaren.',

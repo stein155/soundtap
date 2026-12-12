@@ -239,6 +239,9 @@ const pl: Messages = {
   mqttTls: 'Użyj TLS',
   mqttConnected: 'Połączono z brokerem',
   mqttDisconnected: 'Brak połączenia',
+  firmwareOnWeb:
+    'Plik wybierzesz na stronie internetowej głośnika, w przeglądarce na komputerze lub telefonie.',
+  firmwareOpenWeb: 'Otwórz stronę',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Wybierz plik .stu razem z jego plikiem .sig, jeśli go ma. Głośnik najpierw go sprawdza; potem potwierdzasz jednym naciśnięciem przycisku na głośniku.',

@@ -220,6 +220,8 @@ const zhHant: Messages = {
   mqttTls: '使用 TLS',
   mqttConnected: '已連線到代理伺服器',
   mqttDisconnected: '未連線',
+  firmwareOnWeb: '請在電腦或手機瀏覽器中開啟喇叭的網頁來選擇檔案。',
+  firmwareOpenWeb: '開啟網頁',
   firmware: 'SoundTap',
   firmwarePickHint:
     '請選擇 .stu 檔案；如果有對應的 .sig 檔案，請一併選擇。揚聲器會先檢查檔案，然後您在揚聲器上按一下按鈕即可確認。',

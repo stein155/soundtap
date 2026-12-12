@@ -220,6 +220,8 @@ const zhHans: Messages = {
   mqttTls: '使用 TLS',
   mqttConnected: '已连接到代理',
   mqttDisconnected: '未连接',
+  firmwareOnWeb: '请在电脑或手机浏览器中打开音箱的网页来选择文件。',
+  firmwareOpenWeb: '打开网页',
   firmware: 'SoundTap',
   firmwarePickHint:
     '请选择 .stu 文件；如果有对应的 .sig 文件，请一并选择。扬声器会先检查文件，然后您在扬声器上按一下按钮即可确认。',

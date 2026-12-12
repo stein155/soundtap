@@ -241,6 +241,9 @@ const nl: Messages = {
   mqttTls: 'TLS gebruiken',
   mqttConnected: 'Verbonden met je broker',
   mqttDisconnected: 'Niet verbonden',
+  firmwareOnWeb:
+    'Een bestand kiezen gaat via de webpagina van je speaker, in de browser op je computer of telefoon.',
+  firmwareOpenWeb: 'Webpagina openen',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Kies een .stu-bestand, met het .sig-bestand als dat er is. De speaker controleert het eerst; daarna bevestig je met één druk op de speaker.',

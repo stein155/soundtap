@@ -241,6 +241,9 @@ const ro: Messages = {
   mqttTls: 'Utilizare TLS',
   mqttConnected: 'Conectat la broker',
   mqttDisconnected: 'Neconectat',
+  firmwareOnWeb:
+    'Alegerea unui fișier se face din pagina web a boxei, într-un browser pe computer sau telefon.',
+  firmwareOpenWeb: 'Deschide pagina web',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Alegeți un fișier .stu, împreună cu fișierul său .sig, dacă are unul. Difuzorul îl verifică mai întâi; apoi confirmați cu o apăsare pe difuzor.',

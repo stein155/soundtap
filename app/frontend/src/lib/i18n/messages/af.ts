@@ -241,6 +241,9 @@ const af: Messages = {
   mqttTls: 'Gebruik TLS',
   mqttConnected: 'Verbind met die broker',
   mqttDisconnected: 'Nie verbind nie',
+  firmwareOnWeb:
+    'Om ’n lêer te kies werk vanaf jou luidspreker se webblad, in ’n blaaier op jou rekenaar of foon.',
+  firmwareOpenWeb: 'Maak die webblad oop',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Kies ’n .stu-lêer, met sy .sig-lêer as daar een is. Die luidspreker kontroleer dit eers; dan bevestig jy met een druk op die luidspreker.',

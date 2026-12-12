@@ -238,6 +238,9 @@ const da: Messages = {
   mqttTls: 'Brug TLS',
   mqttConnected: 'Forbundet til brokeren',
   mqttDisconnected: 'Ikke tilsluttet',
+  firmwareOnWeb:
+    'Du vælger en fil på din højttalers webside, i en browser på din computer eller telefon.',
+  firmwareOpenWeb: 'Åbn websiden',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Vælg en .stu-fil, sammen med dens .sig-fil, hvis den har en. Højttaleren kontrollerer den først; derefter bekræfter du med ét tryk på højttaleren.',

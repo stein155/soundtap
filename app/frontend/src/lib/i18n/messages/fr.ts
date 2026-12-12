@@ -241,6 +241,9 @@ const fr: Messages = {
   mqttTls: 'Utiliser TLS',
   mqttConnected: 'Connecté au broker',
   mqttDisconnected: 'Non connecté',
+  firmwareOnWeb:
+    'Le choix d’un fichier se fait sur la page web de ton enceinte, dans un navigateur sur ordinateur ou téléphone.',
+  firmwareOpenWeb: 'Ouvrir la page web',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Choisissez un fichier .stu, avec son fichier .sig s’il en a un. L’enceinte le vérifie d’abord ; vous confirmez ensuite en appuyant une fois sur l’enceinte.',

@@ -239,6 +239,9 @@ const fi: Messages = {
   mqttTls: 'Käytä TLS:ää',
   mqttConnected: 'Yhdistetty brokeriin',
   mqttDisconnected: 'Ei yhdistetty',
+  firmwareOnWeb:
+    'Tiedoston valinta tehdään kaiuttimen verkkosivulla, tietokoneen tai puhelimen selaimessa.',
+  firmwareOpenWeb: 'Avaa verkkosivu',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Valitse .stu-tiedosto ja sen .sig-tiedosto, jos sellainen on. Kaiutin tarkistaa sen ensin; sitten vahvistat painamalla kerran kaiuttimen painiketta.',

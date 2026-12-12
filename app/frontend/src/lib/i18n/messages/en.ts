@@ -238,6 +238,9 @@ const en = {
   mqttTls: 'Use TLS',
   mqttConnected: 'Connected to your broker',
   mqttDisconnected: 'Not connected',
+  firmwareOnWeb:
+    'Choosing a file works from your speaker’s web page, in a browser on your computer or phone.',
+  firmwareOpenWeb: 'Open the web page',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Choose a .stu file, with its .sig file if it has one. The speaker checks it first; you then confirm with one press on the speaker.',

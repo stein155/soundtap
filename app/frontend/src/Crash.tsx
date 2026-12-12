@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { Component, useState, type ErrorInfo, type ReactElement, type ReactNode } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { Button } from './components/atoms/Button';
 import { o } from './components/organisms/OfflinePage/look';
 import { getSupportBundle } from './lib/api/settings';
@@ -78,17 +78,21 @@ function CrashPage({
         <Tap onPress={reload} style={o.primary}>
           <Text style={o.primaryText}>{t('reloadNow')}</Text>
         </Tap>
-        <Button
-          variant="ghost"
-          style={o.other}
-          onPress={() => {
-            void download();
-          }}
-          disabled={busy}
-          busy={busy}
-        >
-          {t('diagnostics')}
-        </Button>
+        {/* The speaker's support bundle says what went wrong on the speaker; a crash of the
+            app's own code is not in it, so the app does not offer it. */}
+        {Platform.OS === 'web' && (
+          <Button
+            variant="ghost"
+            style={o.other}
+            onPress={() => {
+              void download();
+            }}
+            disabled={busy}
+            busy={busy}
+          >
+            {t('diagnostics')}
+          </Button>
+        )}
         {busy && (
           <Text role="status" style={o.text}>
             {t('pressToConfirm')}

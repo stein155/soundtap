@@ -242,6 +242,9 @@ const ja: Messages = {
   mqttTls: 'TLSを使用',
   mqttConnected: 'ブローカーに接続しました',
   mqttDisconnected: '未接続',
+  firmwareOnWeb:
+    'ファイルの選択は、パソコンやスマートフォンのブラウザでスピーカーのウェブページから行います。',
+  firmwareOpenWeb: 'ウェブページを開く',
   firmware: 'SoundTap',
   firmwarePickHint:
     '.stuファイルを選んでください。.sigファイルがあれば一緒に選びます。スピーカーが最初にファイルを確認し、そのあとスピーカーのボタンを1回押して確定します。',

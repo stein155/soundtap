@@ -108,9 +108,10 @@ export function UpdateSettings({
           title={versionLabel(version) || '—'}
           meta={firmware && result ? <Text role="status">{checked(result, t)}</Text> : undefined}
         >
-          {firmware && (
-            <Button variant="stockholm" wide onPress={() => setCheck(check + 1)}>
-              {t('updateNow')}
+          {/* Up to date: nothing to do. Only a check that failed is worth another try. */}
+          {firmware && result?.failed === true && (
+            <Button variant="ghost" wide onPress={() => setCheck(check + 1)}>
+              {t('offlineRetry')}
             </Button>
           )}
         </VersionCard>

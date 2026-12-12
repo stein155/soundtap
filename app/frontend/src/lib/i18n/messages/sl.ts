@@ -238,6 +238,9 @@ const sl: Messages = {
   mqttTls: 'Uporabi TLS',
   mqttConnected: 'Povezano z brokerjem',
   mqttDisconnected: 'Ni povezave',
+  firmwareOnWeb:
+    'Datoteko izbereš na spletni strani zvočnika, v brskalniku na računalniku ali telefonu.',
+  firmwareOpenWeb: 'Odpri spletno stran',
   firmware: 'SoundTap',
   firmwarePickHint:
     'Izberite datoteko .stu in njeno datoteko .sig, če jo ima. Zvočnik jo najprej preveri; nato potrdite z enim pritiskom na zvočniku.',
