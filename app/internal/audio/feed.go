@@ -60,7 +60,7 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 			continue
 		}
 
-		if read > 0 {
+		if read > 0 && !m.discard.Load() {
 			slot = (slot + 1) % len(ring)
 			// Tagged with the flush generation it was read under: a send blocked on a
 			// full channel can complete right after Run drained it for a flush, and

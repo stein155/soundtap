@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/supervise"
 )
@@ -33,7 +34,7 @@ type sourceSwitch struct {
 	mu        sync.Mutex
 	processes *supervise.Processes
 	busQuiet  func()              // waits, bounded, until nothing writes the bus; nil without a Mixer
-	flush     func()              // drops the audio queued for the DAC; nil without a Mixer
+	drop      func(begin bool)    // drops the old source's audio for the handoff; nil without a Mixer
 	publish   func(source string) // tells the scripts the selected source; nil off the speaker
 	handedTo  string              // the source the bus was last handed to
 }
@@ -42,7 +43,7 @@ type sourceSwitch struct {
 //
 //nolint:gochecknoglobals // process-wide state: one bus, one switch, as receivers
 var switcher = &sourceSwitch{
-	mu: sync.Mutex{}, processes: receivers, busQuiet: nil, flush: nil, publish: nil, handedTo: "",
+	mu: sync.Mutex{}, processes: receivers, busQuiet: nil, drop: nil, publish: nil, handedTo: "",
 }
 
 // Handoff hands the bus from previous to next and returns once next may write it. One
@@ -71,28 +72,25 @@ func (s *sourceSwitch) Handoff(previous, next string) {
 	// after its daemon stopped. Left in the jitter buffer it played on through the stop and
 	// the wait below, 2-3 s of Spotify after a power-off or a radio preset (2026-12-11).
 	// A flush fades to silence and keeps the McASP clocks running, so the cut does not click.
-	s.flushQueued(previous)
+	// Until the handoff ends nothing off the bus plays: what the stopping writer still puts on
+	// it (librespot, for half a second after its pause) is the old stream's tail as well.
+	if s.drop != nil && !idleSource(previous) {
+		s.drop(true)
+		defer s.drop(false)
+	}
+
 	s.processes.Preempt(previous, next)
 
 	if s.busQuiet != nil && !idleSource(previous) {
 		s.busQuiet()
 	}
-	// What the stopping writer still put on the bus is the old stream's tail as well.
-	s.flushQueued(previous)
 }
 
-// flushQueued drops the queued audio of a previous source that played.
-func (s *sourceSwitch) flushQueued(previous string) {
-	if s.flush != nil && !idleSource(previous) {
-		s.flush()
-	}
-}
-
-// wire sets how the switch waits for the bus, drops queued audio and publishes the source. Call it before
-// anything hands off.
-func (s *sourceSwitch) wire(busQuiet, flush func(), publish func(string)) {
+// wire sets how the switch waits for the bus, drops the old source's audio and publishes the
+// source. Call it before anything hands off.
+func (s *sourceSwitch) wire(busQuiet func(), drop func(bool), publish func(string)) {
 	s.mu.Lock()
-	s.busQuiet, s.flush, s.publish = busQuiet, flush, publish
+	s.busQuiet, s.drop, s.publish = busQuiet, drop, publish
 	s.mu.Unlock()
 }
 
@@ -174,15 +172,41 @@ func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, tap *a
 		}
 	}
 
+	// At the switch: the DAC is muted over what already left the Mixer, the jitter buffer is
+	// dropped and the bus is read unplayed. At the end: the bus plays again, and a block read
+	// across that edge is dropped. One cut only: the Mixer plays nothing old after it, and a
+	// second cut that came after the first one's unmute muted the new source as well.
 	// Logged, so the cut can be timed from the log: the first line comes at the switch, the
-	// second once the old writer went quiet.
-	flush := func() {
+	// second once the old writer went quiet; discarded_ms is what it wrote in between.
+	var busAtCut uint64
+
+	drop := func(begin bool) {
 		dropped := time.Duration(tap.Queued()) * blockDuration
-		tap.CutDAC()
+
+		if begin {
+			tap.CutDAC()
+			tap.Discard(true)
+			tap.NewSource()
+
+			if tap.Health != nil {
+				busAtCut = tap.Health().BusBytes
+			}
+
+			log.Info("old source audio dropped", "dropped_ms", dropped.Milliseconds())
+
+			return
+		}
+
+		var discarded time.Duration
+		if tap.Health != nil {
+			discarded = time.Duration(tap.Health().BusBytes-busAtCut) * time.Second / audio.BytesPerSecond
+		}
+
+		tap.Discard(false)
 		tap.NewSource()
-		log.Info("old source audio dropped", "dropped_ms", dropped.Milliseconds())
+		log.Info("old source audio dropped", "dropped_ms", dropped.Milliseconds(), "discarded_ms", discarded.Milliseconds())
 	}
 
-	switcher.wire(busQuiet, flush, publish)
+	switcher.wire(busQuiet, drop, publish)
 	goSafe("sourceSwitch", func() { switcher.follow(ctx, speaker) })
 }

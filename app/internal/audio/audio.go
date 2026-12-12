@@ -149,6 +149,7 @@ type Mixer struct {
 	live                atomic.Int32                  // SetLive refill target in blocks; 0 = not live
 	prebuffer           atomic.Int32                  // SetPrebuffer override; 0 = prebufferBlocks
 	held                atomic.Bool                   // live source kept silent until Unhold
+	discard             atomic.Bool                   // Discard: the bus is read and dropped, nothing queued
 	ended               atomic.Bool                   // SetStreamEnded: the source wrote its last block
 	endRequest          atomic.Pointer[chan struct{}]
 
@@ -218,6 +219,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		live:                atomic.Int32{},
 		prebuffer:           atomic.Int32{},
 		held:                atomic.Bool{},
+		discard:             atomic.Bool{},
 		ended:               atomic.Bool{},
 		endRequest:          atomic.Pointer[chan struct{}]{},
 		mu:                  sync.Mutex{},

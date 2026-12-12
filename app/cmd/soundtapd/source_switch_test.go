@@ -51,7 +51,7 @@ func (p *published) last() string {
 
 func newTestSwitch(processes *supervise.Processes, busQuiet func(), pub *published) *sourceSwitch {
 	return &sourceSwitch{
-		mu: sync.Mutex{}, processes: processes, busQuiet: busQuiet, flush: nil, publish: pub.add, handedTo: "",
+		mu: sync.Mutex{}, processes: processes, busQuiet: busQuiet, drop: nil, publish: pub.add, handedTo: "",
 	}
 }
 
@@ -258,29 +258,35 @@ func TestNoSourceStartsWhileTheBusIsHeld(t *testing.T) {
 func TestHandoffDropsTheOldSourceAtOnce(t *testing.T) {
 	t.Parallel()
 
-	var flushes, flushedBeforeStop atomic.Int32
+	var (
+		mu    sync.Mutex
+		steps []string
+	)
+
+	step := func(name string) {
+		mu.Lock()
+		steps = append(steps, name)
+		mu.Unlock()
+	}
 
 	processes := supervise.NewProcesses()
-	processes.Register(sourceSpotify, func() { flushedBeforeStop.Store(flushes.Load()) }, nil)
+	processes.Register(sourceSpotify, func() { step("stop") }, nil)
 
 	pub := &published{mu: sync.Mutex{}, sources: nil}
-	testSwitch := newTestSwitch(processes, nil, pub)
-	testSwitch.flush = func() { flushes.Add(1) }
+	testSwitch := newTestSwitch(processes, func() { step("quiet") }, pub)
+	testSwitch.drop = func(begin bool) { step(map[bool]string{true: "cut", false: "play"}[begin]) }
 
 	testSwitch.Handoff(sourceStandby, sourceSpotify)
 
-	if n := flushes.Load(); n != 0 {
-		t.Fatalf("leaving standby flushed %d times", n)
+	if len(steps) != 0 {
+		t.Fatalf("leaving standby: %v", steps)
 	}
 
-	testSwitch.Handoff(sourceSpotify, sourceStandby)
-
-	if flushedBeforeStop.Load() == 0 {
-		t.Fatal("Spotify was stopped before its queued audio was dropped")
-	}
-
-	if n := flushes.Load(); n != 2 {
-		t.Fatalf("flushed %d times; want once at once and once after the bus went quiet", n)
+	testSwitch.Handoff(sourceSpotify, sourceTuneIn)
+	// The bus plays nothing from the cut until the old writer went quiet: what librespot
+	// writes after its pause reached the DAC after the cut's mute had ended (ST20, 2026-12-12).
+	if got := strings.Join(steps, " "); got != "cut stop quiet play" {
+		t.Fatalf("handoff steps %q, want %q", got, "cut stop quiet play")
 	}
 }
 

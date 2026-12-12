@@ -184,6 +184,14 @@ func (m *Mixer) NewSource() {
 	m.sourceFlush.Store(m.flushGen.Add(1))
 }
 
+// Discard drops everything read off the bus while on, still counted in BusBytes, so a
+// handoff can wait for the old writer to go quiet without the Mixer playing what it wrote
+// meanwhile. After a Flush the Mixer plays new blocks after flushBufferBlocks, and
+// librespot writes for about half a second after its pause: that tail played between the
+// handoff's two flushes and reached the DAC after its mute had ended (ST20, 2026-12-12).
+// Turn it off before the handoff's last flush (NewSource), which drops a block read across the edge.
+func (m *Mixer) Discard(on bool) { m.discard.Store(on) }
+
 // errBusNotRunning is FlushWait's answer while no feeder reads the source bus.
 var errBusNotRunning = errors.New("audio bus is not running")
 

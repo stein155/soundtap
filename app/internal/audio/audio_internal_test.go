@@ -875,6 +875,53 @@ func TestFlushDropsTheWholeJitterBuffer(t *testing.T) {
 	}
 }
 
+// While a handoff waits for the old writer to go quiet, what that writer still puts on
+// the bus is read (BusBytes shows the wait when it stopped) and never queued: librespot's
+// half second after its pause played between the handoff's flushes (ST20, 2026-12-12).
+func TestDiscardReadsTheBusWithoutQueueing(t *testing.T) {
+	t.Parallel()
+
+	mixer := NewMixer(io.Discard, true)
+	blocks := make(chan pcmBlock, sourceBufferBlocks)
+
+	pr, pipeWriter := io.Pipe()
+	go mixer.feed(t.Context(), pr, blocks)
+
+	mixer.Discard(true)
+
+	const tail = 25 // 500 ms of the old source
+
+	_, err := pipeWriter.Write(pcm(blockFrames*tail, 6000))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for deadline := time.Now().Add(2 * time.Second); mixer.Health().BusBytes != tail*blockBytes; {
+		if time.Now().After(deadline) {
+			t.Fatalf("read %d bytes off the bus, want %d", mixer.Health().BusBytes, tail*blockBytes)
+		}
+
+		time.Sleep(time.Millisecond)
+	}
+
+	if n := len(blocks); n != 0 {
+		t.Fatalf("%d blocks of the old source queued while discarding", n)
+	}
+
+	mixer.Discard(false)
+
+	go func() { _, _ = pipeWriter.Write(pcm(blockFrames, 2222)) }()
+
+	select {
+	case block := <-blocks:
+		if got := int16(binary.LittleEndian.Uint16(block.pcm)); got != 2222 {
+			t.Fatalf("first queued sample %d, want the new source's 2222", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the bus did not play again after Discard(false)")
+	}
+}
+
 // A preset switch kills the old ffmpeg and flushes. Whatever it had already written into
 // the bus FIFO is the old station; it used to become the first blocks after the flush
 // and play as a short blip of the previous station ahead of the new one.
