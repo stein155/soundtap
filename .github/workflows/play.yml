@@ -81,6 +81,7 @@ jobs:
           PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           TRACK: ${{ inputs.track }}
           WHAT: ${{ inputs.what }}
+        # The changes wait in Play Console's publishing overview, to be sent for review there.
         # fastlane in Ruby's own image: it needs a newer Ruby than the runner's, and this
         # repository allows only GitHub's own actions.
         run: |
@@ -95,5 +96,6 @@ jobs:
             ruby:3.4-slim@sha256:d1495ff8630c2f86d61f9bda1b8951851f90274aa840c7e62e97876f7c4b3130 \
             sh -euc 'gem install fastlane -v 2.243.0 --no-document >/dev/null && exec fastlane supply "$@"' fastlane \
             --package_name app.soundtap --json_key /play.json \
-            --metadata_path fastlane/metadata/android --sync_image_upload true "${app[@]}"
+            --metadata_path fastlane/metadata/android --sync_image_upload true \
+            --changes_not_sent_for_review true "${app[@]}"
           rm -f "$RUNNER_TEMP/play.json"
