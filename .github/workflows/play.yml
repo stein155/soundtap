@@ -81,16 +81,18 @@ jobs:
           PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           TRACK: ${{ inputs.track }}
           WHAT: ${{ inputs.what }}
+        # fastlane in Ruby's own image: it needs a newer Ruby than the runner's, and this
+        # repository allows only GitHub's own actions.
         run: |
-          # The runner's own Ruby: this repository allows only GitHub's own actions.
-          gem install --user-install fastlane -v 2.243.0 --no-document
-          PATH="$(ruby -e 'print Gem.user_dir')/bin:$PATH"
           printf '%s' "$PLAY_JSON" > "$RUNNER_TEMP/play.json"
           if [ "$WHAT" = release ]; then
             app=(--aab android/app/build/outputs/bundle/release/app-release.aab --track "$TRACK")
           else
             app=(--skip_upload_aab true --skip_upload_changelogs true)
           fi
-          fastlane supply --package_name app.soundtap --json_key "$RUNNER_TEMP/play.json" \
+          docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP/play.json:/play.json:ro" -w /w \
+            ruby:3.4-slim@sha256:d1495ff8630c2f86d61f9bda1b8951851f90274aa840c7e62e97876f7c4b3130 \
+            sh -euc 'gem install fastlane -v 2.243.0 --no-document >/dev/null && exec fastlane supply "$@"' fastlane \
+            --package_name app.soundtap --json_key /play.json \
             --metadata_path fastlane/metadata/android --sync_image_upload true "${app[@]}"
           rm -f "$RUNNER_TEMP/play.json"
