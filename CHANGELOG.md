@@ -13,6 +13,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Changed
 
+- The Android app no longer asks for permission to draw over other apps or to read and write shared storage: it never used them.
+
 - A speaker that leads a group now notices when the group's stream stalls on its way out. Each stall is logged with how long it lasted, how late the audio was and how much of it the other speakers never got, and the speaker's health report (and the support bundle) counts the stalls and the lost and late audio. Before, the other speakers could miss seconds of music without a trace in the leader's log.
 
 ### Fixed

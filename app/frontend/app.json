@@ -25,7 +25,12 @@
       },
       "predictiveBackGestureEnabled": true,
       "package": "app.soundtap",
-      "permissions": ["android.permission.ACCESS_LOCAL_NETWORK", "android.permission.VIBRATE"]
+      "permissions": ["android.permission.ACCESS_LOCAL_NETWORK", "android.permission.VIBRATE"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       [
