@@ -2,7 +2,10 @@
 
 This guide takes a SoundTouch from Bose's software to SoundTap, gets it on your Wi-Fi, keeps
 it up to date, and takes it back to Bose if you ever want to. It is written for owners, not
-developers; you need a phone or a computer and about twenty minutes.
+developers. You need a phone or a computer and about twenty minutes.
+
+You do not need to download an app. Once SoundTap is on your speaker, open
+**http://soundtap.local** in any browser on the same Wi-Fi. That is the whole SoundTap app.
 
 > [!WARNING]
 > **SoundTap is alpha software (0.x).** Installing it replaces everything on the speaker,
@@ -17,7 +20,7 @@ developers; you need a phone or a computer and about twenty minutes.
 | --- | --- |
 | [1. Which speaker you have](#1-which-speaker-you-have) | The supported models and the Bose software each needs |
 | [2. What you need](#2-what-you-need) | The speaker, a computer or phone, and Bose's own update file for the way back |
-| [3. Install automatically](#3-install-automatically) | The easiest route: one line on a computer on the same Wi-Fi; the speaker downloads SoundTap itself |
+| [3. Install automatically](#3-install-automatically) | The Android app, the free web installer or one line on a computer |
 | [4. Without internet: upload the file](#4-without-internet-upload-the-file) | When the speaker has no internet or step 3 did not work: a phone and the package |
 | [5. What happens next](#5-what-happens-next) | Leave it powered; it joins your Wi-Fi and you open `http://soundtap.local` |
 | [6. Going back to Bose](#6-going-back-to-bose) | Bose's own update file on the speaker's Updates page |
@@ -86,8 +89,8 @@ that adapter too; only a Lifestyle with the older adapter is offered as a previe
   Bose software of [step 1](#which-bose-software) or newer. Other models are listed in the
   [compatibility matrix](compatibility.md#previews);
 - the speaker plugged in, with its power cable within reach;
-- for [step 3](#3-install-automatically): a computer (macOS, Windows or Linux) on the same Wi-Fi,
-  and a speaker that can reach the internet;
+- for [step 3](#3-install-automatically): a phone or computer on the same Wi-Fi as the speaker.
+  For the command below the speaker also needs internet access;
 - for [step 4](#4-without-internet-upload-the-file): a phone or computer with a web browser;
 - for [the way back](#6-going-back-to-bose): Bose's own update file for your model, saved
   before you start (below).
@@ -113,6 +116,19 @@ the speaker.
 
 <a id="route-1-the-installer"></a>
 <a id="install-from-the-update-server"></a>
+
+Both routes put the same SoundTap on your speaker.
+
+- The optional [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
+  is the easiest way to install and can control your speaker too. It is in alpha for now.
+- The [free web installer](https://stein155.github.io/soundtap/installer/) does the same job
+  from any phone or computer, including an iPhone.
+
+SoundTap and its apps are free.
+
+Follow the steps for your speaker, then go on with [What happens next](#5-what-happens-next).
+
+### From a computer on the same Wi-Fi
 
 The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not download a package.
 

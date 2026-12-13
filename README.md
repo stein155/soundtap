@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://stein155.github.io/soundtap/installer/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-button-dark.svg"><img src="docs/assets/install-button-light.svg" alt="Install SoundTap" width="248" height="54"></picture></a>
+  <a href="https://play.google.com/store/apps/details?id=app.soundtap">SoundTap on Google Play</a> ·
+  <a href="https://stein155.github.io/soundtap/installer/">Free web installer</a>
 </p>
 
 <p align="center">
@@ -75,10 +76,18 @@ Why replace the whole system instead of adding to Bose's? See
 
 ## Install in three steps
 
+There is nothing to install on your phone. The speaker itself serves the whole SoundTap app
+at **http://soundtap.local**. Open it in any browser on your phone, tablet or computer.
+
+The optional [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
+is the easiest way to install SoundTap on your speaker and can control it too. It is in alpha
+for now. The [free web installer](https://stein155.github.io/soundtap/installer/) does the
+same job from any phone or computer.
+
 <table>
   <tr>
-    <td valign="top" width="33%"><b>1. Open the <a href="https://stein155.github.io/soundtap/installer/">installer</a></b><br>On a computer or phone on the same Wi-Fi as the speaker.</td>
-    <td valign="top" width="33%"><b>2. Pick your speaker</b><br>It shows only the steps for your model, in 25 languages.</td>
+    <td valign="top" width="33%"><b>1. Open the Android app or the web installer</b><br>Use the same Wi-Fi as the speaker.</td>
+    <td valign="top" width="33%"><b>2. Pick your speaker</b><br>Follow the steps for your model.</td>
     <td valign="top" width="33%"><b>3. Open soundtap.local</b><br>That's it. Updates come from there too.</td>
   </tr>
 </table>

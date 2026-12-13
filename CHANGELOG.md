@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- You can now install SoundTap with the free Android app on Google Play or use the web installer as before.
+
 ## [v0.1.0-alpha.31] - 2026-12-13
 
 ### Changed
