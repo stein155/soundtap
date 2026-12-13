@@ -97,7 +97,8 @@
   "route.computerText": "Eine Zeile im Terminal findet Ihre Lautsprecher und installiert SoundTap. Mac, Windows oder Linux; der Lautsprecher braucht Internet.",
   "route.offline": "Ohne Internet",
   "route.offlineText": "Sie laden die Datei über das eigene Netzwerk des Lautsprechers hoch. Ein Smartphone genügt.",
-  "route.mobile": "Das sieht nach einem Smartphone oder Tablet aus. Für den Weg mit dem Computer brauchen Sie einen Computer: Wählen Sie einen der beiden anderen.",
+  "route.mobile": "Wählen Sie auf dem Smartphone oder Tablet „Ohne Internet“. Unter Android können Sie auch die App nutzen.",
+  "route.androidText": "Mit der kostenlosen SoundTap-App aus Google Play können Sie SoundTap installieren und Ihren Lautsprecher steuern.",
   "off.intro": "Nutzen Sie diesen Weg, wenn der Lautsprecher kein Internet hat oder wenn die anderen Wege nicht geklappt haben. Ein Smartphone mit Browser genügt.",
   "off.trouble": "Der Lautsprecher ist schon in Ihrem WLAN"
 }

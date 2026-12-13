@@ -97,7 +97,8 @@
   "route.computerText": "Una riga di comando in un terminale trova i tuoi diffusori e installa SoundTap. Mac, Windows o Linux; il diffusore deve essere connesso a Internet.",
   "route.offline": "Senza Internet",
   "route.offlineText": "Carica il file tramite la rete creata dal diffusore. Basta un telefono.",
-  "route.mobile": "Sembra che tu stia usando un telefono o un tablet. Per l’installazione con il computer serve un computer: scegli uno degli altri due metodi.",
+  "route.mobile": "Su telefono o tablet scegli «Senza Internet». Su Android puoi anche usare l’app.",
+  "route.androidText": "Installa SoundTap con l’app gratuita di Google Play. Puoi usarla anche per controllare il diffusore.",
   "off.intro": "Usa questo metodo se il diffusore non è connesso a Internet o se gli altri metodi non hanno funzionato. Basta un telefono con un browser.",
   "off.trouble": "Il diffusore è già connesso al tuo Wi-Fi"
 }

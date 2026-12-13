@@ -97,7 +97,8 @@
   "route.computerText": "Uma linha em um terminal encontra seus alto-falantes e instala. Mac, Windows ou Linux; o alto-falante precisa de internet.",
   "route.offline": "Sem internet",
   "route.offlineText": "Envie o arquivo pela rede do próprio alto-falante. Um celular basta.",
-  "route.mobile": "Parece que você está em um celular ou tablet. A instalação com um computador precisa de um computador: escolha uma das outras duas.",
+  "route.mobile": "No celular ou tablet, escolha “Sem internet”. No Android, você também pode usar o app.",
+  "route.androidText": "Instale com o app gratuito SoundTap do Google Play. Você também pode usá-lo para controlar o alto-falante.",
   "off.intro": "Use esta opção quando o alto-falante não tiver internet ou quando as outras formas não funcionarem. Um celular com navegador é suficiente.",
   "off.trouble": "O alto-falante já está no seu Wi-Fi"
 }

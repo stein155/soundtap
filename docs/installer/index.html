@@ -476,14 +476,16 @@
     </div>
     <div class="note" style="margin-top:16px" id="mobileNote" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>
-      <p data-i18n="route.mobile">This looks like a phone or tablet. The computer route needs a computer: choose one of the other two.</p>
+      <p data-i18n="route.mobile">On a phone or tablet, choose “Without internet”. On Android, you can also use the app.</p>
     </div>
     <nav class="choices" aria-label="How do you want to install?" data-i18n-label="route.title">
-      <a class="choice" href="https://play.google.com/store/apps/details?id=app.soundtap">
+      <a class="choice" href="https://play.google.com/store/apps/details?id=app.soundtap" target="_blank" rel="noopener">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
         <span class="choice-text">
-          <span class="choice-title">Android · Google Play <span class="badge" data-i18n="s3.badge">Easiest</span></span>
-          <span class="muted">SoundTap (alpha)</span>
+          <span class="choice-title"><span>Android · Google Play</span> <span class="badge" data-i18n="s3.badge">Easiest</span></span>
+          <span class="muted" data-i18n="route.androidText">Install with the free SoundTap app from Google Play. You can also use it to control your speaker.</span>
         </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M21 3 10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
       </a>
       <a class="choice first" id="routeComputer" href="#computer">
         <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>

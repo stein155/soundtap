@@ -97,7 +97,8 @@
   "route.computerText": "Terminalde tek bir satır hoparlörlerinizi bulur ve yükler. Mac, Windows veya Linux; hoparlörün internete bağlı olması gerekir.",
   "route.offline": "İnternet olmadan",
   "route.offlineText": "Dosyayı hoparlörün kendi ağı üzerinden gönderin. Bir telefon yeterlidir.",
-  "route.mobile": "Bu bir telefon ya da tablet gibi görünüyor. Bilgisayarla yükleme için bilgisayar gerekir: diğer iki yoldan birini seçin.",
+  "route.mobile": "Telefon veya tablette “İnternet olmadan” seçeneğini belirleyin. Android’de uygulamayı da kullanabilirsiniz.",
+  "route.androidText": "Google Play’deki ücretsiz SoundTap uygulamasıyla kurulum yapın. Uygulamayla hoparlörünüzü de kontrol edebilirsiniz.",
   "off.intro": "Hoparlörün interneti yoksa ya da diğer yollar işe yaramadıysa bu yolu kullanın. Tarayıcısı olan bir telefon yeterlidir.",
   "off.trouble": "Hoparlör zaten Wi-Fi ağınıza bağlı"
 }

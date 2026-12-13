@@ -97,7 +97,8 @@
   "route.computerText": "Yksi rivi päätteessä etsii kaiuttimesi ja asentaa SoundTapin. Mac, Windows tai Linux; kaiutin tarvitsee internetyhteyden.",
   "route.offline": "Ilman internetiä",
   "route.offlineText": "Lähetä tiedosto kaiuttimen omassa verkossa. Puhelin riittää.",
-  "route.mobile": "Tämä näyttää puhelimelta tai tabletilta. Tietokoneella asentamiseen tarvitaan tietokone: valitse jompikumpi kahdesta muusta.",
+  "route.mobile": "Valitse puhelimella tai tabletilla ”Ilman internetiä”. Androidilla voit käyttää myös sovellusta.",
+  "route.androidText": "Asenna SoundTap Google Playn maksuttomalla SoundTap-sovelluksella. Voit myös ohjata kaiutinta sillä.",
   "off.intro": "Käytä tätä tapaa, kun kaiuttimella ei ole internetyhteyttä tai kun muut tavat eivät toimineet. Puhelin, jossa on selain, riittää.",
   "off.trouble": "Kaiutin on jo Wi-Fi-verkossasi"
 }

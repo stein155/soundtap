@@ -97,7 +97,8 @@
   "route.computerText": "Jedno polecenie w terminalu znajduje Twoje głośniki i instaluje. Mac, Windows lub Linux; głośnik potrzebuje internetu.",
   "route.offline": "Bez internetu",
   "route.offlineText": "Prześlij plik przez sieć samego głośnika. Wystarczy telefon.",
-  "route.mobile": "Wygląda na to, że używasz telefonu lub tabletu. Do instalacji z komputera potrzebny jest komputer: wybierz jeden z dwóch pozostałych sposobów.",
+  "route.mobile": "Na telefonie lub tablecie wybierz „Bez internetu”. Na Androidzie możesz też użyć aplikacji.",
+  "route.androidText": "Zainstaluj SoundTap za pomocą bezpłatnej aplikacji z Google Play. Możesz nią też sterować głośnikiem.",
   "off.intro": "Skorzystaj z tego, gdy głośnik nie ma internetu albo gdy inne sposoby nie zadziałały. Wystarczy telefon z przeglądarką.",
   "off.trouble": "Głośnik jest już w Twojej sieci Wi-Fi"
 }

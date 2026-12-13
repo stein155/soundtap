@@ -97,7 +97,8 @@
   "route.computerText": "O singură linie într-un terminal găsește difuzoarele și instalează. Mac, Windows sau Linux; difuzorul are nevoie de internet.",
   "route.offline": "Fără internet",
   "route.offlineText": "Încărcați fișierul prin rețeaua difuzorului. Un telefon este suficient.",
-  "route.mobile": "Se pare că folosiți un telefon sau o tabletă. Pentru instalarea cu un computer aveți nevoie de un computer: alegeți una dintre celelalte două variante.",
+  "route.mobile": "Pe telefon sau tabletă, alegeți „Fără internet”. Pe Android puteți folosi și aplicația.",
+  "route.androidText": "Instalați SoundTap cu aplicația gratuită din Google Play. O puteți folosi și pentru a controla difuzorul.",
   "off.intro": "Folosiți această variantă când difuzorul nu are internet sau când celelalte variante nu au funcționat. Este suficient un telefon cu browser.",
   "off.trouble": "Difuzorul este deja în rețeaua Wi-Fi"
 }

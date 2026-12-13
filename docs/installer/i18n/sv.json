@@ -97,7 +97,8 @@
   "route.computerText": "En rad i en terminal hittar dina högtalare och installerar. Mac, Windows eller Linux; högtalaren behöver internet.",
   "route.offline": "Utan internet",
   "route.offlineText": "Ladda upp filen via högtalarens eget nätverk. En telefon räcker.",
-  "route.mobile": "Det här ser ut att vara en telefon eller surfplatta. För att installera med dator behövs en dator: välj något av de två andra sätten.",
+  "route.mobile": "Välj ”Utan internet” på en telefon eller surfplatta. På Android kan du också använda appen.",
+  "route.androidText": "Installera med den kostnadsfria SoundTap-appen från Google Play. Du kan även styra högtalaren med den.",
   "off.intro": "Använd det här sättet när högtalaren saknar internet, eller när de andra sätten inte fungerade. En telefon med webbläsare räcker.",
   "off.trouble": "Högtalaren är redan ansluten till ditt Wi-Fi"
 }

@@ -97,7 +97,8 @@
   "route.computerText": "Een reël in ’n terminaal soek jou luidsprekers en installeer. Mac, Windows of Linux; die luidspreker het internet nodig.",
   "route.offline": "Sonder internet",
   "route.offlineText": "Laai die lêer op oor die luidspreker se eie netwerk. ’n Foon is genoeg.",
-  "route.mobile": "Dit lyk na ’n foon of tablet. Vir die rekenaarroete het jy ’n rekenaar nodig: kies een van die ander twee.",
+  "route.mobile": "Kies “Sonder internet” op ’n foon of tablet. Op Android kan jy ook die toepassing gebruik.",
+  "route.androidText": "Installeer met die gratis SoundTap-toepassing van Google Play en beheer jou luidspreker.",
   "off.intro": "Gebruik dit wanneer die luidspreker nie internet het nie, of wanneer die ander roetes nie gewerk het nie. ’n Foon met ’n blaaier is genoeg.",
   "off.trouble": "Die luidspreker is reeds op jou Wi-Fi"
 }

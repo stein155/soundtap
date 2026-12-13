@@ -97,7 +97,8 @@
   "route.computerText": "Jeden řádek v terminálu najde vaše reproduktory a nainstaluje SoundTap. Mac, Windows nebo Linux; reproduktor potřebuje internet.",
   "route.offline": "Bez internetu",
   "route.offlineText": "Nahrajte soubor přes vlastní síť reproduktoru. Stačí telefon.",
-  "route.mobile": "Tohle vypadá jako telefon nebo tablet. K postupu s počítačem potřebujete počítač: zvolte jeden ze zbývajících dvou.",
+  "route.mobile": "Na telefonu nebo tabletu zvolte „Bez internetu“. Na Androidu můžete použít i aplikaci.",
+  "route.androidText": "Bezplatná aplikace SoundTap z Google Play umožňuje instalaci i ovládání reproduktoru.",
   "off.intro": "Tento postup použijte, když reproduktor nemá internet nebo když ostatní postupy nefungovaly. Stačí telefon s prohlížečem.",
   "off.trouble": "Reproduktor už je ve vaší síti Wi-Fi"
 }

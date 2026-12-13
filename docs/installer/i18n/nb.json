@@ -97,7 +97,8 @@
   "route.computerText": "Én kommandolinje i en terminal finner høyttalerne dine og installerer SoundTap. Mac, Windows eller Linux; høyttaleren må ha internett.",
   "route.offline": "Uten internett",
   "route.offlineText": "Last opp filen via høyttalerens eget nettverk. En telefon er nok.",
-  "route.mobile": "Det ser ut som du bruker en telefon eller et nettbrett. Installasjon med datamaskin krever en datamaskin: velg en av de to andre metodene.",
+  "route.mobile": "Velg «Uten internett» på en telefon eller et nettbrett. På Android kan du også bruke appen.",
+  "route.androidText": "Installer med den gratis SoundTap-appen fra Google Play. Du kan også styre høyttaleren med den.",
   "off.intro": "Bruk denne metoden når høyttaleren ikke har internett, eller når de andre metodene ikke virket. En telefon med nettleser er nok.",
   "off.trouble": "Høyttaleren er allerede koblet til Wi-Fi-nettverket ditt"
 }

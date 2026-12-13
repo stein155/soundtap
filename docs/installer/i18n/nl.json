@@ -97,7 +97,8 @@
   "route.computerText": "Eén regel in een terminal zoekt je luidsprekers en installeert. Mac, Windows of Linux; de luidspreker heeft internet nodig.",
   "route.offline": "Zonder internet",
   "route.offlineText": "Upload het bestand via het netwerk van de luidspreker zelf. Een telefoon is genoeg.",
-  "route.mobile": "Dit lijkt een telefoon of tablet. Voor installeren met een computer heb je een computer nodig: kies een van de andere twee.",
+  "route.mobile": "Kies op een telefoon of tablet ‘Zonder internet’. Op Android kun je ook de app gebruiken.",
+  "route.androidText": "Installeer met de gratis SoundTap-app uit Google Play. Met de app kun je ook je luidspreker bedienen.",
   "off.intro": "Gebruik dit als de luidspreker geen internet heeft, of als het op de andere manieren niet lukte. Een telefoon met een browser is genoeg.",
   "off.trouble": "De luidspreker zit al op je wifi"
 }

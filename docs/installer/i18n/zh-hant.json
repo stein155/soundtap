@@ -97,7 +97,8 @@
   "route.computerText": "在終端機中輸入一行指令，就能找到您的揚聲器並安裝。Mac、Windows 或 Linux；揚聲器需要連上網際網路。",
   "route.offline": "不使用網際網路",
   "route.offlineText": "透過揚聲器自己的網路上傳檔案。一支手機就夠了。",
-  "route.mobile": "您用的似乎是手機或平板電腦。使用電腦的方式需要一台電腦：請選擇另外兩種之一。",
+  "route.mobile": "在手機或平板電腦上，請選擇「不使用網際網路」。在 Android 上也可以使用應用程式安裝。",
+  "route.androidText": "使用 Google Play 上的免費 SoundTap 應用程式安裝，也能用它控制揚聲器。",
   "off.intro": "當揚聲器無法上網，或其他方式沒有成功時，請使用這個方式。一支有瀏覽器的手機就夠了。",
   "off.trouble": "揚聲器已經連上您的 Wi-Fi"
 }

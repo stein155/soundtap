@@ -97,7 +97,8 @@
   "route.computerText": "Una línea en un terminal busca tus altavoces e instala SoundTap. Mac, Windows o Linux; el altavoz necesita internet.",
   "route.offline": "Sin internet",
   "route.offlineText": "Envías el archivo a través de la propia red del altavoz. Basta con un teléfono.",
-  "route.mobile": "Esto parece un teléfono o una tableta. Para la opción con ordenador hace falta un ordenador: elige una de las otras dos.",
+  "route.mobile": "En un teléfono o una tableta, elige «Sin internet». En Android también puedes usar la app.",
+  "route.androidText": "Instala SoundTap con la app gratuita de Google Play. También puedes usarla para controlar tu altavoz.",
   "off.intro": "Usa esta opción cuando el altavoz no tenga internet o cuando las otras no hayan funcionado. Basta con un teléfono con navegador.",
   "off.trouble": "El altavoz ya está en tu Wi-Fi"
 }

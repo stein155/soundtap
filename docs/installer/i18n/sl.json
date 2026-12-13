@@ -97,7 +97,8 @@
   "route.computerText": "Ena vrstica v terminalu poišče vaše zvočnike in nanje namesti SoundTap. Mac, Windows ali Linux; zvočnik potrebuje internet.",
   "route.offline": "Brez interneta",
   "route.offlineText": "Datoteko pošljete prek omrežja samega zvočnika. Dovolj je telefon.",
-  "route.mobile": "Videti je, da uporabljate telefon ali tablico. Za namestitev z računalnikom potrebujete računalnik: izberite enega od drugih dveh načinov.",
+  "route.mobile": "Na telefonu ali tablici izberite »Brez interneta«. V sistemu Android lahko uporabite tudi aplikacijo.",
+  "route.androidText": "Namestite SoundTap z brezplačno aplikacijo iz trgovine Google Play. Z njo lahko tudi upravljate zvočnik.",
   "off.intro": "Ta način uporabite, ko zvočnik nima interneta ali ko drugi načini niso delovali. Dovolj je telefon z brskalnikom.",
   "off.trouble": "Zvočnik je že v vašem omrežju Wi-Fi"
 }

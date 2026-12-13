@@ -97,7 +97,8 @@
   "route.computerText": "Une seule ligne de commande dans un terminal trouve vos enceintes et y installe SoundTap. Mac, Windows ou Linux ; l’enceinte doit être connectée à Internet.",
   "route.offline": "Sans Internet",
   "route.offlineText": "Envoyez le fichier via le réseau créé par l’enceinte. Un téléphone suffit.",
-  "route.mobile": "Vous semblez utiliser un téléphone ou une tablette. L’installation avec un ordinateur nécessite un ordinateur : choisissez l’une des deux autres méthodes.",
+  "route.mobile": "Sur téléphone ou tablette, choisissez « Sans Internet ». Sur Android, vous pouvez aussi utiliser l’application.",
+  "route.androidText": "Installez SoundTap avec l’application gratuite de Google Play. Elle permet aussi de contrôler votre enceinte.",
   "off.intro": "Utilisez cette méthode si l’enceinte n’est pas connectée à Internet, ou si les autres méthodes n’ont pas fonctionné. Un téléphone avec un navigateur suffit.",
   "off.trouble": "L’enceinte est déjà connectée à votre Wi-Fi"
 }
