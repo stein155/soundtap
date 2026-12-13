@@ -534,11 +534,13 @@ func TestHomeTileVolumeSlider(t *testing.T) {
 		ctx := context.Background()
 
 		bridge.handle(ctx, mrpRun("ID-1", mediaremote.TypeSetVolume, 55, []byte{0x0d, 0, 0, 0x80, 0x3e})) // 0.25
+
 		if spk.volume != 25 {
 			t.Errorf("%s: volume %d, want 25", source, spk.volume)
 		}
 
 		bridge.handle(ctx, mrpRun("ID-2", mediaremote.TypeSetVolume, 55, []byte{0x0d, 0, 0, 0x80, 0x40})) // 4.0
+
 		if spk.volume != 100 {
 			t.Errorf("%s: volume %d, want 100 for an out of range level", source, spk.volume)
 		}

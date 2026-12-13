@@ -176,14 +176,18 @@ func TestStatesAnnounceAbsoluteVolume(t *testing.T) {
 	t.Parallel()
 
 	dev := mediaremote.Device{ID: "dev-uid", Name: "Kitchen", Model: "m", Build: "1"}
-	run := mediaremote.States("", dev, &mediaremote.State{Volume: 0.4}, 1)
+	state := mediaremote.State{
+		Playing: false, Title: "", Subtitle: "", Album: "", Station: "", Duration: 0, Elapsed: 0, Art: nil,
+		ArtMIME: "", ArtID: "", ArtWidth: 0, ArtHeight: 0, Volume: 0.4, CanSkip: false, CanSeek: false,
+	}
+	run := mediaremote.States("", dev, &state, 1)
 
 	if !bytes.Contains(run, []byte{0x08, 0x01, 0x10, 0x02}) {
 		t.Error("no available+absolute volume capabilities in the state push")
 	}
 
 	changed := mediaremote.VolumeCapabilitiesChanged(dev)
-	if !bytes.Contains(run, changed[bytes.IndexByte(changed, 0x08):][:2]) || !bytes.Contains(changed, []byte("dev-uid")) {
+	if !bytes.Contains(changed, []byte("dev-uid")) || !bytes.Contains(changed, []byte{0x08, 0x01, 0x10, 0x02}) {
 		t.Errorf("capabilities change lacks the output device: %x", changed)
 	}
 
