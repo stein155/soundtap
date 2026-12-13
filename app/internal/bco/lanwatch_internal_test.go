@@ -328,11 +328,11 @@ func TestDefaultGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := defaultGateway(path); got != "192.0.2.1" {
+	if got, dev := defaultGateway(path); got != "192.0.2.1" || dev != "wlan0" {
 		t.Fatalf("gateway = %q", got)
 	}
 
-	if got := defaultGateway(path + ".missing"); got != "" {
+	if got, dev := defaultGateway(path + ".missing"); got != "" || dev != "" {
 		t.Fatalf("missing file gateway = %q", got)
 	}
 }

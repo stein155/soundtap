@@ -2556,6 +2556,17 @@ int wifi_join(const unsigned char *ssid, unsigned ssid_len, unsigned sec, const 
 
 void wifi_leave(void)
 {
+    /* FORGET used to delete only our side of the association. Give the AP a chance to
+     * retire its station state before a fresh join. The protected frame needs the key
+     * drop_link wipes. As for an exhausted TX ring, never block local teardown. */
+    if (have_cur && state == WIFI_UP && !kicked && bg_phase != BG_OFF) {
+        if (pmf) {
+            const unsigned char leaving[2] = {3, 0};
+            send_protected(0xc0, leaving, sizeof leaving);
+        } else {
+            send_deauth(3);
+        }
+    }
     drop_link();
     for (unsigned i = 0; i < 32; i++)
         pmk[i] = seed[i] = 0;

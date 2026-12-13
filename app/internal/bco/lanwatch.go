@@ -107,7 +107,7 @@ func NewLANWatch(home string, log *slog.Logger) LANWatch {
 		Log:    log,
 		Held:   func() bool { return flashHeld(FlashHold, time.Now()) },
 		// A check every 20 s, cycle after 3 misses: a wedged BCO is back within ~2 min.
-		Radio:      radioCheck(lanAnswers, lanRxPackets),
+		Radio:      radioCheck(gatewayCheck(log), lanRxPackets),
 		Evidence:   wedgeEvidence,
 		RadioPolls: lanRadioPolls,
 		RadioMiss:  lanRadioMiss,
@@ -379,19 +379,8 @@ func ipWithin(args ...string) (string, error) {
 	return ip(ctx, args...)
 }
 
-// lanAnswers pings the default gateway when the own BCO link carries it. No gateway (setup
-// AP, no lease yet, stock BCO) is not a failure: there is nothing to judge.
-func lanAnswers() bool {
-	n := lanNetdev()
-	if n == "" || usbID(n) != ownLink {
-		return true
-	}
-
-	gateway := defaultGateway("/proc/net/route")
-	if gateway == "" {
-		return true
-	}
-
+// lanAnswers pings the default gateway.
+func lanAnswers(gateway string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
 	defer cancel()
 
@@ -499,15 +488,15 @@ const (
 )
 
 // defaultGateway is the IPv4 gateway of the first default route in a /proc/net/route file.
-func defaultGateway(path string) string {
+func defaultGateway(path string) (string, string) {
 	b, _ := os.ReadFile(path)
 	for l := range strings.SplitSeq(string(b), "\n") {
-		f := strings.Fields(l)
-		if len(f) < 3 || f[1] != "00000000" {
+		columns := strings.Fields(l)
+		if len(columns) < 3 || columns[1] != "00000000" {
 			continue
 		}
 
-		addr, err := strconv.ParseUint(f[2], 16, 32)
+		addr, err := strconv.ParseUint(columns[2], 16, 32)
 		if err != nil || addr == 0 {
 			continue
 		}
@@ -517,10 +506,10 @@ func defaultGateway(path string) string {
 			octets = append(octets, strconv.FormatUint(addr>>shift&octet, 10))
 		}
 
-		return strings.Join(octets, ".")
+		return strings.Join(octets, "."), columns[0]
 	}
 
-	return ""
+	return "", ""
 }
 
 func lanNetdev() string {

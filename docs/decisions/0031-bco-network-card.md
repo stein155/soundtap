@@ -170,8 +170,8 @@ The BCO app can wedge with its USB link alive and nothing on the air. soundtapd'
 switches the BCO's supply off and on, which takes the ST20 off the network for about a minute and
 stops playback, so a cycle needs evidence about the BCO itself:
 
-- A check, every 20 s, passes when the gateway answers a ping or when the BCO link's netdev
-  received frames since the previous check. A working radio on a live Wi-Fi always receives
+- A check, every 20 s, passes when the gateway answers a ping or when either port of the BCO link
+  (`wlan0` or `eth0`) received frames since the previous check. A working radio on a live Wi-Fi always receives
   something (ARP, mDNS, broadcasts, the answer to the failed ping's own ARP request); the wedge
   receives nothing.
 - Three failed checks in a row lead to a cycle. The threshold doubles after each cycle that did
@@ -179,6 +179,14 @@ stops playback, so a cycle needs evidence about the BCO itself:
 - There is no cycle while a BCO flash holds the watch (`/run/soundtap/bco-flash`), while there is
   no gateway (setup AP, no lease yet), or with stock BCO firmware.
 - Before each cycle the watch logs the BCO's UART and the netdev counters.
+
+A first Wi-Fi join can receive broadcasts and get a lease while unicast never works. During
+bring-up the watch allows one fresh association after three failed pings to the same Wi-Fi
+gateway, each with a growing station RX counter and an incomplete ARP entry for that gateway.
+A successful station ping or a resolved Wi-Fi neighbour retires that check. The supplicant
+stays running. Its disconnect tells the BCO to leave, which queues a departure for the AP
+(protected under PMF) before removing the keys. Reconnection uses the same profile and
+DHCP identity. The check never cycles power.
 
 The same watch power-cycles the BCO when its link misses the boot, a bounded number of times. No
 other watchdog reboots the SCM or restarts its networking because the gateway does not answer

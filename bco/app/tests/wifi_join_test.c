@@ -886,7 +886,14 @@ static void open_network(void)
     rxo[0xad] |= 0x40;
     rx_station(rxo, sizeof rxo);
     assert(wifi_rx_frames == before + 1);
+    tx_frames();
     wifi_leave();
+    d = last_frame() + 8;
+    assert(d[0x18] == 0xc0 && d[0x19] == 0 && !memcmp(d + 0x18 + 4, open_ap, 6));
+    assert(d[0xc4] == 3 && d[0xc5] == 0);
+    unsigned sent = wifi_tx_frames;
+    wifi_leave();
+    assert(sent == wifi_tx_frames);
     nbss = 0;
     printf("ok: an open network joins without a handshake and carries data in the clear\n");
 }
@@ -1597,7 +1604,14 @@ static void pmf_no_wpa3(void)
     pmf = 0;
     rx_station(rxm, rx_protected(0xc0, reason, 2, tk, 9));
     assert(!kicked);
+    /* A local leave is protected while the pairwise key is still available. */
+    pmf = 1;
+    tx_frames();
     wifi_leave();
+    d = last_frame() + 8;
+    assert(d[0x18] == 0xc0 && d[0x19] == 0x40 && !memcmp(d + 0x18 + 4, AP, 6));
+    memcpy(hq, d + 0x18, 24), memcpy(q, d + 0xc4, 18);
+    assert(wsec_ccmp_open(tk, hq, q, 18) == 2 && q[8] == 3 && q[9] == 0);
     nbss = 0, state = WIFI_IDLE;
     printf("ok: no WPA3, PMF with SA Query, CCMP and BIP on management frames\n");
 }
