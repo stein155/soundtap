@@ -87,6 +87,9 @@ uint64_t wsec_ccmp_pn(const uint8_t *f);
  * (wsec_ccmp_pn) against its replay counter first and takes it only when this succeeds. Returns
  * the plaintext length, the plaintext at f + WSEC_CCMP_HDR, or WSEC_BAD or WSEC_MIC_FAIL. */
 int wsec_ccmp_open(const uint8_t tk[16], const uint8_t hdr[24], uint8_t *f, unsigned n);
+/* The same for a QoS data frame: hdr is its first 24 bytes, tid its QoS control's TID (bits 0-3),
+ * f the body after the QoS control; tid -1 is wsec_ccmp_open. */
+int wsec_ccmp_open_qos(const uint8_t tk[16], const uint8_t hdr[24], int tid, uint8_t *f, unsigned n);
 
 /* --- BIP-CMAC-128 (IEEE 802.11-2020 12.5.4), group-addressed management frames under PMF --- */
 #define WSEC_MMIE_LEN 18u /* element 76: key id (2), IPN (6, little endian), MIC (8) */

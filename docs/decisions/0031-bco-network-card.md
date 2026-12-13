@@ -121,8 +121,10 @@ their ACK. Stock's transmit code stays unread. It ACKs every
 unicast data frame to the station once joined, null-data and QoS frames included (QoS only with the
 Normal Ack policy), also those it does not keep: an access point disassociates a station that does
 not answer its idle check. QoS data from the joined BSS that comes in the clear goes up as plain
-data, without its QoS control; protected QoS data and A-MSDUs are not kept, and the station
-announces neither WMM nor HT. It never ACKs a frame addressed to a group, and it passes a
+data, without its QoS control. Protected QoS data to the station goes up as it came and the app
+deciphers it in software, since its CCMP nonce and AAD take the TID (an AP may send it although
+the station announces no WMM: a UniFi U6+ sent the ST20 all unicast so, 2026-12-13). A-MSDUs are
+not kept, and the station announces neither WMM nor HT. It never ACKs a frame addressed to a group, and it passes a
 deauthentication or disassociation to every station from the joined BSS to the app.
 
 ### The image ships with SoundTap, and soundtapd installs it

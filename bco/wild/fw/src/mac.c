@@ -234,14 +234,15 @@ void mac_fiq(void)
          * group data on the channel is other networks' (our clients send to our address), and
          * keeping it filled the four-frame queue a client's frame needs room in. */
         int data = (fc & 0x8c) == 0x08 && joined && !ap_mode && len > 28;
-        /* QoS data from the BSS (fromDS) in the clear: kept too and passed up as plain data,
-         * without its QoS control (xport.c rx_deliver), as a setup AP client's. We announce no
-         * WMM, so an AP should send us none, but one that does is not lost. Not protected QoS data:
-         * its CCMP nonce and AAD take the QoS control's TID, and whether the cipher engine does
-         * that with a 26-byte header was never measured (it is ACKed and dropped, as before);
-         * not an A-MSDU (QoS control bit 7), which needs HT, which this radio is not shown to do. */
-        int qdata = (fc & 0xfc) == 0x88 && joined && !ap_mode && (e[9] & 0x43) == 0x02 &&
-                    len > 24 + 2 + 4 && !(e[8 + 24] & 0x80);
+        /* QoS data from the BSS (fromDS): kept too. We announce no WMM, so an AP should send us
+         * none, but some do: a UniFi U6+ sent the ST20 every unicast frame as protected QoS data,
+         * which was ACKed and dropped here, so the station had group frames but no unicast at all
+         * (2026-12-13). In the clear it goes up as plain data, without its QoS control (xport.c
+         * rx_deliver), as a setup AP client's; protected and to us it goes up as it came and the
+         * app deciphers it (wifi.c qos_open), since its CCMP nonce and AAD take the TID. Not an
+         * A-MSDU (QoS control bit 7), which needs HT, which this radio is not shown to do. */
+        int qdata = (fc & 0xfc) == 0x88 && joined && !ap_mode && (e[9] & 0x03) == 0x02 &&
+                    (!(e[9] & 0x40) || ra_us) && len > 24 + 2 + 4 && !(e[8 + 24] & 0x80);
         /* A client's data, null-data, QoS data and QoS-null to us (no CF subtypes): all kept,
          * the null frames for their power-management bit (the app buffers for a dozing
          * client), QoS data without its QoS control (xport.c rx_deliver). And its PS-Poll
@@ -252,8 +253,7 @@ void mac_fiq(void)
         /* Every unicast data frame to us is ACKed once joined, kept or not: data, null-data (0x48),
          * QoS data (0x88) and QoS-null (0xc8). APs probe an idle station with null-data and
          * disassociate one that does not ACK it (hostapd after ap_max_inactivity, reason 4), and
-         * QoS data that is not ACKed is retried until the AP gives up. Protected QoS data is still
-         * dropped here (not kept, qdata above); its ACK only stops the retries. A QoS frame whose ack policy (QoS
+         * QoS data that is not ACKed is retried until the AP gives up. A QoS frame whose ack policy (QoS
          * control bits 5-6, after a 3- or 4-address header) is not Normal Ack is not ACKed:
          * No Ack forbids it, and we hold no block-ack agreement. CF-Ack/CF-Poll subtypes are
          * not answered. */

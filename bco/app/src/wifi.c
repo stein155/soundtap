@@ -342,6 +342,14 @@ static unsigned pmf;
 static unsigned char mgmt_tk[16], igtk[16];
 static unsigned long long mgmt_pn, mgmt_rxpn, ipn;
 static unsigned igtk_id;
+/* Protected QoS data from the AP, which the core passes up undeciphered (xport.c): an AP may send
+ * it although we announce no WMM (a UniFi U6+ sent the ST20 all unicast so, 2026-12-13). The app
+ * deciphers it under the CCMP PTK's TK, with a replay counter per TID (IEEE 802.11-2020
+ * 12.5.3.4.4), apart from the core's for non-QoS data.
+ * ponytail: software AES, about 1 MB/s; the engine with a 26-byte header if that is measured. */
+static unsigned qos_keyed;
+static unsigned char qos_tk[16];
+static unsigned long long qos_rxpn[16];
 static unsigned saq_on, saq_sent, saq_deadline, saq_id, saq_sub, saq_reason;
 #define MGMT_PN0 (1ull << 40)
 #define SAQ_MS 1000u /* wpa_supplicant's SA Query limit: no protected answer in this long, the link is gone */
@@ -716,6 +724,26 @@ static int mgmt_open(const volatile unsigned char *h, const volatile unsigned ch
     return r;
 }
 
+/* Open protected QoS data to us (body: QoS control, CCMP header, ciphertext, MIC; n bytes) into
+ * secbuf. Returns the plaintext's length, -1 to drop. */
+static int qos_open(const volatile unsigned char *h, const volatile unsigned char *body, unsigned n)
+{
+    unsigned char hh[24];
+    unsigned long long pn;
+    unsigned tid;
+    int r;
+    if (!qos_keyed || !same(h + 4, own, 6) || n < 2 + WSEC_CCMP_HDR + WSEC_CCMP_MIC || n - 2 > sizeof secbuf)
+        return -1;
+    tid = body[0] & 0x0f;
+    copy(hh, h, 24);
+    copy(secbuf, body + 2, n - 2);
+    pn = wsec_ccmp_pn(secbuf);
+    if (pn <= qos_rxpn[tid] || (r = wsec_ccmp_open_qos(qos_tk, hh, (int)tid, secbuf, n - 2)) < 0)
+        return -1;
+    qos_rxpn[tid] = pn;
+    return r;
+}
+
 /* A group-addressed robust management frame under PMF: it must end in an MMIE whose MIC holds
  * under the IGTK, with a newer IPN. Returns the body's length without the MMIE, -1 to drop. */
 static int bip_open(const volatile unsigned char *h, const volatile unsigned char *body, unsigned n)
@@ -1038,7 +1066,14 @@ static void rx_station(const volatile unsigned char *b, unsigned len)
     int dec = b[0x94 + 7] == RX_DECIPHERED;
     unsigned n = len - 0xcc, off = 0;
     const volatile unsigned char *pl = body;
-    if ((fc & 0x4000) && b[0x94 + 7] == RX_SOFT) {
+    if ((fc & 0x4000) && b[0x94 + 7] == RX_SOFT && (sub & 0x80) && qos_keyed) {
+        int m = qos_open(h, body, n);
+        if (m < 0) {
+            wifi_rx_drop++;
+            return;
+        }
+        pl = secbuf + WSEC_CCMP_HDR, n = (unsigned)m, dec = 1;
+    } else if ((fc & 0x4000) && b[0x94 + 7] == RX_SOFT) {
         int m = sw_open(h, body, n, &off);
         if (m < 0) {
             wifi_rx_drop++;
@@ -2297,6 +2332,10 @@ static void install_keys(void)
         pmf = sm.mfp && sm.pairwise == WPA_CIPHER_CCMP;
         if (pmf)
             copy(mgmt_tk, sm.ptk + 32, 16), mgmt_pn = MGMT_PN0, mgmt_rxpn = 0;
+        qos_keyed = sm.pairwise == WPA_CIPHER_CCMP;
+        copy(qos_tk, sm.ptk + 32, 16);
+        for (unsigned i = 0; i < 16; i++)
+            qos_rxpn[i] = 0;
         sw_pair.cipher = 0;
         if (sm.pairwise == WPA_CIPHER_TKIP) {
             copy(sw_pair.key, sm.ptk + 32, 32);
@@ -2372,9 +2411,10 @@ static void drop_link(void)
         ((volatile unsigned char *)&sw_pair)[i] = 0;
     for (unsigned i = 0; i < sizeof sw_grp; i++)
         ((volatile unsigned char *)sw_grp)[i] = 0;
-    pmf = saq_on = 0;
+    pmf = saq_on = qos_keyed = 0;
     for (unsigned i = 0; i < 16; i++)
-        ((volatile unsigned char *)mgmt_tk)[i] = ((volatile unsigned char *)igtk)[i] = 0;
+        ((volatile unsigned char *)mgmt_tk)[i] = ((volatile unsigned char *)igtk)[i] =
+            ((volatile unsigned char *)qos_tk)[i] = 0;
 }
 
 /* ---- background scan and roam (ADR 0135) ---- */

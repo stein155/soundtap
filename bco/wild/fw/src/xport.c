@@ -130,6 +130,12 @@ static int rx_deliver(void)
     rx_peer = peer_slot(h + 10);        /* addr2 = the frame's transmitter */
     if ((h[0] & 0x0c) == 0x08 && (h[1] & 0x40)) {
         const unsigned char *cc = h + 24, *tk = 0;
+        /* Protected QoS data (mac.c qdata: to us only): the engine's nonce and AAD come from a
+         * 24-byte header, without the TID, so the app deciphers it (wifi.c qos_open) */
+        if (h[0] & 0x80) {
+            dec = RX_SOFT;
+            goto deliver;
+        }
         if (n >= 24 + 4 + 4 + 1)
             tk = sta_rxkey(rx_peer, (h[4] & 1) || !(cc[3] & 0x20), cc[3] >> 6, &last, &app_key);
         if (tk && app_key) {

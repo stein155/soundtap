@@ -225,16 +225,34 @@ static void ack_unicast_data(void)
     air_rx(fbuf, len, ST_IN | ST_ADDR);
     CHECK(acked() && rxq_in == 0, "unicast QoS-null ACKed, not kept");
     len = data_frame(OWN, BSSID, 0, 0, 0, 40);
-    fbuf[0] = 0x88, fbuf[1] |= 0x40; /* protected: not kept (station_qos keeps it in the clear) */
+    fbuf[0] = 0x88, fbuf[1] |= 0x40; /* protected: kept for the app to decipher (qos_open) */
     fbuf[24] = 5, fbuf[25] = 0;
+    REG(0xb18) = 0;                  /* the engine must not run: its nonce has no TID */
     air_rx(fbuf, len, ST_IN | ST_ADDR);
-    CHECK(acked() && rxq_in == 0, "unicast protected QoS data ACKed, not kept");
+    CHECK(acked() && rxq_in == 1, "unicast protected QoS data ACKed and kept");
+    CHECK(delivered(&d) && d.buf[0x94 + 7] == 2 && d.buf[0xac] == 0x88 && d.buf[0xac + 1] == 0x42,
+          "up as RX_SOFT, QoS and protected bits kept");
+    CHECK(!memcmp(d.buf + 0xcc, fbuf + 24, 40) && d.end == 0x94 + 24 + 24 + 40,
+          "body as on air from the QoS control on");
+    recycle(&d);
+    REG(0x670) = 0;
     fbuf[24] = 0x25; /* ack policy No Ack */
     air_rx(fbuf, len, ST_IN | ST_ADDR);
-    CHECK(!acked() && rxq_in == 0, "QoS No Ack policy: not ACKed");
+    CHECK(!acked() && rxq_in == 2, "QoS No Ack policy: kept, not ACKed");
     fbuf[24] = 0x65; /* ack policy Block Ack, without an agreement */
     air_rx(fbuf, len, ST_IN | ST_ADDR);
-    CHECK(!acked() && rxq_in == 0, "QoS block-ack policy: not ACKed");
+    CHECK(!acked() && rxq_in == 3, "QoS block-ack policy: not ACKed");
+    for (unsigned i = 0; i < 2; i++) {
+        CHECK(delivered(&d), "QoS frame %u delivered", i);
+        recycle(&d);
+    }
+    setup(0);
+    joined = 1;
+    len = data_frame(BCAST, BSSID, 0, 0, 0, 40);
+    fbuf[0] = 0x88, fbuf[1] |= 0x40;
+    fbuf[24] = 5, fbuf[25] = 0;
+    air_rx(fbuf, len, ST_IN | ST_ADDR);
+    CHECK(!acked() && rxq_in == 0, "group protected QoS data: not kept");
     data_frame(OWN, BSSID, 0, 0, 0, 0); /* cut to 28 bytes below: no room for the QoS control */
     fbuf[0] = 0xc8;
     air_rx(fbuf, 28, ST_IN | ST_ADDR);
@@ -730,11 +748,11 @@ static void station_qos(void)
     CHECK(rxq_in == 1, "not fromDS: not kept");
     fbuf[1] = 0x42;
     air_rx(fbuf, len, ST_IN | ST_ADDR);
-    CHECK(acked() && rxq_in == 1, "protected QoS data ACKed, not kept");
+    CHECK(acked() && rxq_in == 2, "protected QoS data to us ACKed and kept (for the app)");
     fbuf[1] = 0x02;
     joined = 0;
     air_rx(fbuf, len, ST_IN | ST_ADDR);
-    CHECK(!acked() && rxq_in == 1, "before the join: nothing");
+    CHECK(!acked() && rxq_in == 2, "before the join: nothing");
 }
 
 /* An RTS to us gets a CTS a SIFS later: the ACK's queue, frame control 0xc4, RA = the RTS's TA,

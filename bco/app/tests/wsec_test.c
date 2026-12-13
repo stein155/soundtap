@@ -249,6 +249,37 @@ static void pmf_vectors(void)
     printf("ccmp and bip ok\n");
 }
 
+/* Protected QoS data from an AP (fromDS, TID 5, Retry and PwrMgt set): nonce priority = TID, AAD
+ * with Order cleared and the QoS control's TID, against the same reference (pyca/cryptography). */
+static void ccmp_qos_vector(void)
+{
+    static const uint8_t a1[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55}, a2[6] = {0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0x01},
+                         a3[6] = {0x02, 0x33, 0x33, 0x33, 0x33, 0x33};
+    static const uint8_t want[44] = {0x0c, 0x0b, 0x00, 0x20, 0x0a, 0x00, 0x00, 0x00, 0x9c, 0x30, 0x65,
+                                     0xd3, 0x8b, 0xd3, 0x70, 0x95, 0xc7, 0xc7, 0xd8, 0x3c, 0xd8, 0x22,
+                                     0x93, 0xad, 0xf4, 0x01, 0xfc, 0xe8, 0xda, 0xff, 0xdc, 0x47, 0x11,
+                                     0xb3, 0x24, 0x2c, 0x38, 0x14, 0xdd, 0x0e, 0x61, 0x32, 0x85, 0xce};
+    uint8_t tk[16], hdr[24], f[44];
+    for (unsigned i = 0; i < 16; i++)
+        tk[i] = (uint8_t)(0x40 + i);
+    memset(hdr, 0, sizeof hdr);
+    hdr[0] = 0x88, hdr[1] = 0x4a;
+    memcpy(hdr + 4, a1, 6), memcpy(hdr + 10, a2, 6), memcpy(hdr + 16, a3, 6);
+    hdr[22] = 0x70, hdr[23] = 0x15;
+    memcpy(f, want, sizeof f);
+    assert(wsec_ccmp_pn(f) == 0x0a0b0cull);
+    assert(wsec_ccmp_open_qos(tk, hdr, 5, f, sizeof f) == 28);
+    assert(f[8] == 0xaa && f[9] == 0xaa && f[14] == 0x08 && f[16] == 3 && f[35] == (uint8_t)(19 * 7 + 3));
+    hdr[1] |= 0x80; /* Order: masked for QoS data */
+    memcpy(f, want, sizeof f);
+    assert(wsec_ccmp_open_qos(tk, hdr, 5, f, sizeof f) == 28);
+    memcpy(f, want, sizeof f);
+    assert(wsec_ccmp_open_qos(tk, hdr, 6, f, sizeof f) == WSEC_MIC_FAIL); /* another TID */
+    memcpy(f, want, sizeof f);
+    assert(wsec_ccmp_open(tk, hdr, f, sizeof f) == WSEC_MIC_FAIL); /* opened as non-QoS */
+    printf("ccmp qos ok\n");
+}
+
 int main(void)
 {
     rc4_vectors();
@@ -258,6 +289,7 @@ int main(void)
     wep_vectors();
     tkip_vectors();
     pmf_vectors();
+    ccmp_qos_vector();
     printf("wsec: all passed\n");
     return 0;
 }

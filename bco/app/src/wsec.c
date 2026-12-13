@@ -242,17 +242,19 @@ int wsec_tkip_open(const uint8_t tk[16], const uint8_t mic_key[8], const uint8_t
 }
 
 /* ============================ CCMP (software) ============================ */
-/* The nonce and the AAD of IEEE 802.11-2020 12.5.3.3.3-4 for a frame without QoS or a fourth
- * address: FC with Retry, PwrMgt and MoreData cleared and Protected set (a data frame's subtype
- * bits 4-6 cleared too), A1-A3, and the sequence control with only the fragment number left. */
-static void ws_ccmp_init(const uint8_t tk[16], const uint8_t hdr[24], uint64_t pn, unsigned n,
+/* The nonce and the AAD of IEEE 802.11-2020 12.5.3.3.3-4 for a frame without a fourth address:
+ * FC with Retry, PwrMgt and MoreData cleared and Protected set (a data frame's subtype bits 4-6
+ * cleared too), A1-A3, and the sequence control with only the fragment number left. A QoS data
+ * frame (tid >= 0) also has Order cleared, its TID as the nonce's priority, and the QoS control
+ * in the AAD with only the TID left. */
+static void ws_ccmp_init(const uint8_t tk[16], const uint8_t hdr[24], int tid, uint64_t pn, unsigned n,
                          uint8_t a0[16], uint8_t mac[16])
 {
-    uint8_t aad[2 + 22 + 8], b[16];
+    uint8_t aad[2 + 24 + 6], b[16];
     unsigned i, j;
     int mgmt = (hdr[0] & 0x0c) == 0;
     a0[0] = 0x01;
-    a0[1] = (uint8_t)(mgmt ? 0x10 : 0); /* nonce flags: priority 0, Management */
+    a0[1] = (uint8_t)(mgmt ? 0x10 : tid >= 0 ? tid & 0x0f : 0); /* nonce flags: priority, Management */
     for (i = 0; i < 6; i++)
         a0[2 + i] = hdr[10 + i];
     for (i = 0; i < 6; i++)
@@ -264,14 +266,16 @@ static void ws_ccmp_init(const uint8_t tk[16], const uint8_t hdr[24], uint64_t p
         b[i] = a0[i];
     b[14] = (uint8_t)(n >> 8), b[15] = (uint8_t)n;
     wpa_aes128_enc(tk, b, mac);
-    aad[0] = 0, aad[1] = 22;
+    for (i = 0; i < sizeof aad; i++)
+        aad[i] = 0;
+    aad[1] = tid >= 0 ? 24 : 22;
     aad[2] = (uint8_t)(hdr[0] & (mgmt ? 0xff : 0x8f));
-    aad[3] = (uint8_t)((hdr[1] & ~0x38) | 0x40);
+    aad[3] = (uint8_t)((hdr[1] & (tid >= 0 ? ~0xb8 : ~0x38)) | 0x40);
     for (i = 0; i < 18; i++)
         aad[4 + i] = hdr[4 + i];
-    aad[22] = hdr[22] & 0x0f, aad[23] = 0;
-    for (i = 24; i < sizeof aad; i++)
-        aad[i] = 0;
+    aad[22] = hdr[22] & 0x0f;
+    if (tid >= 0)
+        aad[24] = (uint8_t)(tid & 0x0f);
     for (j = 0; j < sizeof aad; j += 16) {
         for (i = 0; i < 16; i++)
             mac[i] ^= aad[j + i];
@@ -308,7 +312,7 @@ unsigned wsec_ccmp_protect(const uint8_t tk[16], const uint8_t hdr[24], uint64_t
     uint8_t a0[16], mac[16];
     f[0] = (uint8_t)pn, f[1] = (uint8_t)(pn >> 8), f[2] = 0, f[3] = 0x20;
     f[4] = (uint8_t)(pn >> 16), f[5] = (uint8_t)(pn >> 24), f[6] = (uint8_t)(pn >> 32), f[7] = (uint8_t)(pn >> 40);
-    ws_ccmp_init(tk, hdr, pn, n, a0, mac);
+    ws_ccmp_init(tk, hdr, -1, pn, n, a0, mac);
     ws_ccmp_run(tk, a0, mac, f + WSEC_CCMP_HDR, n, 1, f + WSEC_CCMP_HDR + n);
     return n + WSEC_CCMP_HDR + WSEC_CCMP_MIC;
 }
@@ -320,12 +324,17 @@ uint64_t wsec_ccmp_pn(const uint8_t *f)
 
 int wsec_ccmp_open(const uint8_t tk[16], const uint8_t hdr[24], uint8_t *f, unsigned n)
 {
+    return wsec_ccmp_open_qos(tk, hdr, -1, f, n);
+}
+
+int wsec_ccmp_open_qos(const uint8_t tk[16], const uint8_t hdr[24], int tid, uint8_t *f, unsigned n)
+{
     uint8_t a0[16], mac[16], tag[8];
     unsigned m, diff = 0;
     if (n < WSEC_CCMP_HDR + WSEC_CCMP_MIC || !(f[3] & 0x20))
         return WSEC_BAD;
     m = n - WSEC_CCMP_HDR - WSEC_CCMP_MIC;
-    ws_ccmp_init(tk, hdr, wsec_ccmp_pn(f), m, a0, mac);
+    ws_ccmp_init(tk, hdr, tid, wsec_ccmp_pn(f), m, a0, mac);
     ws_ccmp_run(tk, a0, mac, f + WSEC_CCMP_HDR, m, 0, tag);
     for (unsigned i = 0; i < 8; i++)
         diff |= tag[i] ^ f[WSEC_CCMP_HDR + m + i];

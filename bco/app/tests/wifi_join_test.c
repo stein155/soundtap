@@ -908,6 +908,67 @@ static unsigned rx_tkip(const unsigned char *da, const unsigned char *tk, const 
     return 0xcc + wsec_tkip_protect(tk, mic_key, keyid, tsc, AP, da, AP, rxt + 0xcc, 8 + 20);
 }
 
+/* Protected QoS data from the AP (a UniFi U6+ sent the ST20 all unicast so, though we announce no
+ * WMM): the core passes it up as RX_SOFT with its QoS control, and the app deciphers it under the
+ * CCMP PTK with a replay counter per TID. Bodies from wsec_test.c's reference (pyca/cryptography):
+ * own 02:11:22:33:44:55, AP as A2, Retry and PwrMgt set. */
+static void qos_frames(void)
+{
+    static const unsigned char own_mac[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55},
+                               a3[6] = {0x02, 0x33, 0x33, 0x33, 0x33, 0x33};
+    static const unsigned char tid5[44] = {0x0c, 0x0b, 0x00, 0x20, 0x0a, 0x00, 0x00, 0x00, 0x9c, 0x30, 0x65,
+                                           0xd3, 0x8b, 0xd3, 0x70, 0x95, 0xc7, 0xc7, 0xd8, 0x3c, 0xd8, 0x22,
+                                           0x93, 0xad, 0xf4, 0x01, 0xfc, 0xe8, 0xda, 0xff, 0xdc, 0x47, 0x11,
+                                           0xb3, 0x24, 0x2c, 0x38, 0x14, 0xdd, 0x0e, 0x61, 0x32, 0x85, 0xce};
+    static const unsigned char tid6[44] = {0x02, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0xaf, 0x6a, 0xcd,
+                                           0x8e, 0xba, 0xe0, 0xfa, 0x0b, 0x18, 0x65, 0xf3, 0x96, 0xb0, 0x71,
+                                           0xd9, 0xdc, 0x5c, 0x2b, 0x22, 0x04, 0x69, 0x12, 0x6b, 0xeb, 0x8f,
+                                           0x66, 0xc9, 0xa7, 0xde, 0x7e, 0xfe, 0xe1, 0xdd, 0x16, 0x8f, 0x01};
+    static unsigned char rq[0xcc + 2 + 44];
+    copy(own, own_mac, 6);
+    cmd_ring(63);
+    tx_frames();
+    memset(&sm, 0, sizeof sm);
+    copy(cur.bssid, AP, 6), have_cur = 1, state = WIFI_UP, prof_sec = WIFI_SEC_PSK, now = 40000;
+    keyed = ap_keyed = 0, eapol_buf = 0;
+    sm.pairwise = WPA_CIPHER_CCMP;
+    for (unsigned i = 0; i < 16; i++)
+        sm.ptk[32 + i] = (unsigned char)(0x40 + i);
+    keys_due = WPA_RX_INSTALL_PTK;
+    install_keys();
+    assert(keyed && qos_keyed);
+    memset(rq, 0, sizeof rq);
+    rq[0x94] = 0x18, rq[0x97] = 0xc4, rq[0x94 + 7] = RX_SOFT;
+    rq[0xac] = 0x88, rq[0xad] = 0x4a, rq[0xac + 22] = 0x70, rq[0xac + 23] = 0x15;
+    memcpy(rq + 0xac + 4, own_mac, 6), memcpy(rq + 0xac + 10, AP, 6), memcpy(rq + 0xac + 16, a3, 6);
+    unsigned before = wifi_rx_frames;
+    rq[0xcc] = 5;
+    memcpy(rq + 0xcc + 2, tid5, 44);
+    rx_station(rq, sizeof rq);
+    assert(wifi_rx_frames == before + 1 && ap_keyed);
+    memcpy(rq + 0xcc + 2, tid5, 44);
+    rx_station(rq, sizeof rq);
+    assert(wifi_rx_frames == before + 1); /* the same PN again: a replay */
+    rq[0xcc] = 6; /* another TID keeps its own counter: a lower PN there is new */
+    memcpy(rq + 0xcc + 2, tid6, 44);
+    rx_station(rq, sizeof rq);
+    assert(wifi_rx_frames == before + 2);
+    rq[0xcc] = 7; /* the QoS control's TID is in the nonce and the AAD */
+    memcpy(rq + 0xcc + 2, tid5, 44);
+    rq[0xcc + 2] = 0x0d;
+    rx_station(rq, sizeof rq);
+    assert(wifi_rx_frames == before + 2);
+    memset(rq + 0xac + 4, 0xff, 6); /* group-addressed: not under the PTK */
+    rq[0xcc] = 5;
+    memcpy(rq + 0xcc + 2, tid5, 44);
+    rq[0xcc + 2] = 0x0e;
+    rx_station(rq, sizeof rq);
+    assert(wifi_rx_frames == before + 2);
+    wifi_leave();
+    assert(!qos_keyed);
+    printf("ok: protected QoS data from the AP is deciphered in the app, replays per TID dropped\n");
+}
+
 /* TKIP in the app (ADR 0136): a mixed-mode router's TKIP group key is installed as the app's (the
  * core gets the cipher and no key bytes) and its broadcasts reach the SCM, a replayed TSC does not;
  * under a TKIP pairwise key frames go out enciphered by the app (TX_RAW, the STA-to-AP MIC key, the
@@ -1645,6 +1706,7 @@ int main(void)
     rekey_msg4_old_key();
     open_network();
     tkip_frames();
+    qos_frames();
     countermeasure_clock();
     choose_security();
     wep_network();

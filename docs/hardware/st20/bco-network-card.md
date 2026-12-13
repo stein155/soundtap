@@ -665,10 +665,15 @@ index has 16 values, all DSSS/CCK and OFDM rates (`rx_deliver` in `xport.c`), an
 MCS. So the association request announces no HT and no WMM (`wstation.h`), and an A-MSDU (which
 needs HT) is not kept. QoS data from the joined BSS that comes in the clear is kept and goes up as
 plain data without its QoS control, as a setup AP client's does (`qdata` in `mac.c`); an AP should
-send none to a station without WMM, but one that does is not lost. Protected QoS data is ACKed and
-dropped: CCMP takes the TID into its nonce and AAD, and whether the cipher engine does that with a
-26-byte header was never measured. WMM stays off until the transmit side sends QoS data (per-TID
-sequence numbers, EDCA) and the engine's QoS CCMP is measured.
+send none to a station without WMM, but one that does is not lost. Protected QoS data to the
+station is kept too and goes up as it came (`RX_SOFT`, QoS control and CCMP header included):
+CCMP takes the TID into its nonce and AAD, and whether the cipher engine does that with a 26-byte
+header was never measured, so the app deciphers it in software under the PTK's TK, with a replay
+counter per TID (`qos_open` in `wifi.c`), at about 1 MB/s. Before, it was ACKed and dropped: a
+UniFi U6+ sent the ST20 every unicast frame as protected QoS data, so the station got its DHCP
+lease and every broadcast but no ARP reply, ping or DNS answer (2026-12-13). Group-addressed
+protected QoS data is still not kept. WMM stays off until the transmit side sends QoS data
+(per-TID sequence numbers, EDCA) and the engine's QoS CCMP is measured.
 
 Limits: 24 Mb/s is the floor of the adaptation, because below it a frame outlasts `ACK_LATE`; a
 weaker link falls back to the basic rate on the last tries. 9 us assumes a BSS with short slots
