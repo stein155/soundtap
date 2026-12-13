@@ -64,7 +64,8 @@ func TestRunPlayerKeepsAFailingStationFailedWithItsReason(t *testing.T) {
 	}
 
 	// Past the first retry (after retryBackoffMin) and into the second attempt's resolve.
-	for end := time.Now().Add(retryBackoffMin + time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	end := time.Now().Add(retryBackoffMin + time.Second)
+	for ; time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		now, _ := speakerState.NowPlaying(t.Context())
 		if !now.Failed || now.PlayStatus != playStopped {
 			t.Fatalf("during the retries: failed=%v status=%s, want a failed STOP_STATE", now.Failed, now.PlayStatus)

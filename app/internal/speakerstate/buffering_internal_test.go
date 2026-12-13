@@ -427,7 +427,8 @@ func TestBeginRetryKeepsTheFailedState(t *testing.T) {
 
 	playing, _ = spk.NowPlaying(ctx)
 	if !playing.Failed || playing.PlayStatus != "STOP_STATE" || playing.FailReason != "cannot connect" {
-		t.Fatalf("during the retry: failed=%v status=%s reason=%q", playing.Failed, playing.PlayStatus, playing.FailReason)
+		t.Fatalf("during the retry: failed=%v status=%s reason=%q",
+			playing.Failed, playing.PlayStatus, playing.FailReason)
 	}
 
 	spk.FailPlaybackWhy(first, "stale") // a superseded attempt changes nothing

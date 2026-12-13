@@ -414,7 +414,8 @@ func TestBridgePublishesEnrichedTrack(t *testing.T) {
 	bridge.SetNowPlaying(func(context.Context) (*speaker.NowPlaying, error) {
 		return &speaker.NowPlaying{
 			Source: "TUNEIN", Track: "Song Y", Artist: "Artist Z", Album: "", Station: "Radio X", StationID: "",
-			Location: "", Art: "", PlayStatus: "PLAY_STATE", CanSkip: false, Failed: false, FailReason: "", Unheard: false,
+			Location: "", Art: "", PlayStatus: "PLAY_STATE", CanSkip: false, Failed: false,
+			FailReason: "", Unheard: false,
 		}, nil
 	})
 
@@ -623,7 +624,8 @@ func TestBridgePublishesEmptyStateOnConnect(t *testing.T) {
 	bridge.SetNowPlaying(func(context.Context) (*speaker.NowPlaying, error) {
 		return &speaker.NowPlaying{
 			Source: "STANDBY", Track: "", Artist: "", Album: "", Station: "", StationID: "",
-			Location: "", Art: "", PlayStatus: "STOP_STATE", CanSkip: false, Failed: false, FailReason: "", Unheard: false,
+			Location: "", Art: "", PlayStatus: "STOP_STATE", CanSkip: false, Failed: false,
+			FailReason: "", Unheard: false,
 		}, nil
 	})
 
