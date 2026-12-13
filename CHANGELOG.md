@@ -23,6 +23,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Station names with accents in the now-playing line, such as RONDÉ on Radio 538, no longer show as RONDÃ‰ in the web app and on the Apple Home tile.
 - An ST20 with a working Wi-Fi link is no longer restarted every ~12 minutes when the router does not answer ping. That dropped Wi-Fi, stopped playing radio and made the `soundtap.local` name flip between speakers.
 - The Terminal installer on macOS no longer stops with a syntax error before looking for speakers.
 - AirPlay starts at the sender’s volume and stays at zero while waiting for it. Connecting no longer briefly raises a muted speaker to volume 20.

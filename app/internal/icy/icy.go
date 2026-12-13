@@ -127,7 +127,7 @@ func parseStreamTitle(meta string) string {
 		return ""
 	}
 
-	title := strings.TrimSpace(decodeText(rest[:end]))
+	title := strings.TrimSpace(DecodeText(rest[:end]))
 	// Qmusic marks ad breaks with StreamTitle='commercial-in'; that is not a track.
 	if !strings.Contains(title, " - ") && strings.HasPrefix(strings.ToLower(title), "commercial") {
 		return ""
@@ -136,13 +136,18 @@ func parseStreamTitle(meta string) string {
 	return title
 }
 
-// decodeText normalises a StreamTitle value to UTF-8. The ICY spec nominally
-// wants UTF-8, but many stations send the block in Windows-1252 (or plain
-// Latin-1), so a byte like 0xE9 ("é") would otherwise be invalid UTF-8 and
-// render as the replacement character. Valid UTF-8 is returned untouched;
-// anything else is decoded byte-for-byte through Windows-1252.
-func decodeText(text string) string {
+// DecodeText normalises station metadata text to UTF-8, the one place every source
+// (ICY StreamTitle, TuneIn) goes through. Valid UTF-8 is kept, except text that was
+// UTF-8 already and got decoded as Windows-1252 on the way to us ("RONDÃ‰" for
+// "RONDÉ"), which is repaired. Anything that is not valid UTF-8 is read byte for byte
+// as Windows-1252: many stations send their ICY block that way, and a lone 0xE9 would
+// otherwise render as the replacement character.
+func DecodeText(text string) string {
 	if utf8.ValidString(text) {
+		if fixed, ok := undoMojibake(text); ok {
+			return fixed
+		}
+
 		return text
 	}
 
@@ -160,6 +165,49 @@ func decodeText(text string) string {
 	}
 
 	return out.String()
+}
+
+// undoMojibake reverses UTF-8 text that was decoded as Windows-1252: when every rune
+// maps back to a Windows-1252 byte and those bytes form different, valid UTF-8, that
+// was the text. ok is false for text that is not such a double encoding.
+func undoMojibake(text string) (string, bool) {
+	raw := make([]byte, 0, len(text))
+	wide := false
+
+	for _, r := range text {
+		switch {
+		case r < 0x80:
+			raw = append(raw, byte(r))
+		case r < 0x100 && (r < 0x80 || r > 0x9F):
+			raw = append(raw, byte(r))
+			wide = true
+		default:
+			code, found := win1252Byte(r)
+			if !found {
+				return "", false
+			}
+
+			raw = append(raw, code)
+			wide = true
+		}
+	}
+
+	if !wide || !utf8.Valid(raw) {
+		return "", false
+	}
+
+	return string(raw), true
+}
+
+// win1252Byte is the Windows-1252 byte for a rune of the 0x80–0x9F block.
+func win1252Byte(r rune) (byte, bool) {
+	for code, mapped := range win1252 {
+		if mapped == r {
+			return code, true
+		}
+	}
+
+	return 0, false
 }
 
 // win1252 holds the Windows-1252 code points that differ from Latin-1, all in

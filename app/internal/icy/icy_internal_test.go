@@ -29,6 +29,9 @@ func TestParseStreamTitle(t *testing.T) {
 		{"latin-1 é", "StreamTitle='Andr\xe9 Hazes Jr';", "André Hazes Jr"},
 		{"windows-1252 em dash", "StreamTitle='A \x96 B';", "A – B"},
 		{"utf-8 kept as-is", "StreamTitle='André';", "André"},
+		{"utf-8 É", "StreamTitle='RONDÉ - Song';", "RONDÉ - Song"},
+		{"utf-8 É read as windows-1252", "StreamTitle='RONDÃ\u2030 - Song';", "RONDÉ - Song"},
+		{"ascii", "StreamTitle='Artist - Title';", "Artist - Title"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -50,5 +53,27 @@ func TestParseStreamTitleDropsAdMarker(t *testing.T) {
 
 	if got := parseStreamTitle("StreamTitle='Commercials - The Band';"); got != "Commercials - The Band" {
 		t.Fatalf("real track dropped: %q", got)
+	}
+}
+
+func TestDecodeText(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct{ name, in, want string }{
+		{"ascii", "Artist - Title", "Artist - Title"},
+		{"utf-8", "RONDÉ", "RONDÉ"},
+		{"latin-1", "RONDE\xc9", "RONDEÉ"},
+		{"double-encoded", "RONDÃ\u2030", "RONDÉ"},
+		{"double-encoded, latin-1 range only", "AndrÃ©", "André"},
+		{"lone Ã is not repaired", "Ã", "Ã"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := DecodeText(tt.in); got != tt.want {
+				t.Errorf("DecodeText(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
 	}
 }

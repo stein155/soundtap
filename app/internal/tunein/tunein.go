@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/icy"
 	"github.com/stein155/soundtap/app/internal/safehttp"
 )
 
@@ -214,9 +215,9 @@ func (c *Client) NowPlaying(ctx context.Context, stationID string) (Track, error
 	}
 
 	return Track{
-		Song:   strings.TrimSpace(current.CurrentSong),
-		Artist: strings.TrimSpace(current.Artist),
-		Album:  strings.TrimSpace(current.Album),
+		Song:   strings.TrimSpace(icy.DecodeText(current.CurrentSong)),
+		Artist: strings.TrimSpace(icy.DecodeText(current.Artist)),
+		Album:  strings.TrimSpace(icy.DecodeText(current.Album)),
 		Art:    art,
 		Logo:   current.Logo,
 		IsLive: bool(current.IsMusic) || bool(current.HasSong),

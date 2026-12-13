@@ -229,6 +229,12 @@ func TestNowPlaying(t *testing.T) {
 			},
 		},
 		{
+			name:   "double-encoded accents are repaired",
+			body:   `{"body":[{"is_music":true,"current_song":"Song","current_artist":"RONDÃ\u2030"}]}`,
+			status: 200,
+			want:   Track{Song: "Song", Artist: "RONDÉ", Album: "", Art: "", Logo: "", IsLive: true},
+		},
+		{
 			name:   "not live: both flags false",
 			body:   `{"body":[{"is_music":"false","has_song":false,"current_song":"S","current_artist":"A"}]}`,
 			status: 200,
