@@ -579,10 +579,12 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	// station the user switched to in the meantime.
 	// A station that has not played yet and fails again stays shown as failed, with its
 	// reason, while the retry runs; a dropped stream (heard) shows buffering.
-	playGen := l.sp.BeginBuffering(src)
+	begin := l.sp.BeginBuffering
 	if !l.heard && !l.troubleAt.IsZero() {
-		playGen = l.sp.BeginRetry(src)
+		begin = l.sp.BeginRetry
 	}
+
+	playGen := begin(src)
 
 	beganAt := time.Now()
 	l.activePlayGen = playGen

@@ -31,10 +31,15 @@ func (r *countingResolver) StreamURLs(context.Context, string) ([]string, error)
 func TestRunPlayerKeepsAFailingStationFailedWithItsReason(t *testing.T) {
 	t.Parallel()
 
-	resolver := &countingResolver{err: &net.DNSError{Err: "server misbehaving", Name: "opml.radiotime.com"}}
+	resolver := &countingResolver{
+		err:   &net.DNSError{Err: "server misbehaving", Name: "opml.radiotime.com"},
+		calls: atomic.Int32{},
+	}
 	speakerState := startPlayer(t, resolver)
 
-	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", "/v1/playback/station/s12345", "Radio", "", "")
+	const loc = "/v1/playback/station/s12345"
+
+	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", loc, "Radio", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,17 +47,17 @@ func TestRunPlayerKeepsAFailingStationFailedWithItsReason(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 
 	for {
-		np, _ := speakerState.NowPlaying(t.Context())
-		if np.Failed {
-			if np.FailReason != reasonDNS {
-				t.Fatalf("failReason = %q, want %q", np.FailReason, reasonDNS)
+		now, _ := speakerState.NowPlaying(t.Context())
+		if now.Failed {
+			if now.FailReason != reasonDNS {
+				t.Fatalf("failReason = %q, want %q", now.FailReason, reasonDNS)
 			}
 
 			break
 		}
 
 		if time.Now().After(deadline) {
-			t.Fatalf("never failed: %s", np.PlayStatus)
+			t.Fatalf("never failed: %s", now.PlayStatus)
 		}
 
 		time.Sleep(10 * time.Millisecond)
@@ -60,9 +65,9 @@ func TestRunPlayerKeepsAFailingStationFailedWithItsReason(t *testing.T) {
 
 	// Past the first retry (after retryBackoffMin) and into the second attempt's resolve.
 	for end := time.Now().Add(retryBackoffMin + time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		np, _ := speakerState.NowPlaying(t.Context())
-		if !np.Failed || np.PlayStatus != playStopped {
-			t.Fatalf("during the retries: failed=%v status=%s, want a failed STOP_STATE", np.Failed, np.PlayStatus)
+		now, _ := speakerState.NowPlaying(t.Context())
+		if !now.Failed || now.PlayStatus != playStopped {
+			t.Fatalf("during the retries: failed=%v status=%s, want a failed STOP_STATE", now.Failed, now.PlayStatus)
 		}
 	}
 

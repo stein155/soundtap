@@ -61,8 +61,8 @@ func TestSyncLeaderPowerIgnoresStaleFollow(t *testing.T) {
 					Art:        "",
 					PlayStatus: "",
 					CanSkip:    false,
-					Failed:     false,
-					Unheard:    false,
+					Failed:     false, FailReason: "",
+					Unheard: false,
 				}, true
 			}
 
@@ -114,8 +114,8 @@ func TestFollowerBuffersWhileLeaderIsGone(t *testing.T) {
 				Art:        "",
 				PlayStatus: "",
 				CanSkip:    false,
-				Failed:     false,
-				Unheard:    false,
+				Failed:     false, FailReason: "",
+				Unheard: false,
 			}, step.ok
 		}
 
@@ -158,8 +158,8 @@ func TestFollowerMirrorsLeaderNowPlaying(t *testing.T) {
 			StationID:  "",
 			PlayStatus: "",
 			CanSkip:    false,
-			Failed:     false,
-			Unheard:    false,
+			Failed:     false, FailReason: "",
+			Unheard: false,
 		}, true
 	}
 
@@ -173,8 +173,8 @@ func TestFollowerMirrorsLeaderNowPlaying(t *testing.T) {
 		StationID: "",
 		Location:  "",
 		CanSkip:   false,
-		Failed:    false,
-		Unheard:   false,
+		Failed:    false, FailReason: "",
+		Unheard: false,
 	}
 	if *playing != want {
 		t.Fatalf("follower shows %+v, want %+v", *playing, want)

@@ -73,7 +73,7 @@ func tilePreset(slot int, station string) speaker.Preset {
 func tileNowPlaying(source, station, track string) *speaker.NowPlaying {
 	return &speaker.NowPlaying{
 		Source: source, Track: track, Artist: "", Album: "", Station: station, StationID: "", Location: "",
-		Art: "", PlayStatus: playPlaying, CanSkip: false, Failed: false, Unheard: false,
+		Art: "", PlayStatus: playPlaying, CanSkip: false, Failed: false, FailReason: "", Unheard: false,
 	}
 }
 

@@ -981,7 +981,7 @@ func litPixels(frame []byte) int {
 func playingNow(source, station, track, artist, status string) *speaker.NowPlaying {
 	return &speaker.NowPlaying{
 		Source: source, Track: track, Artist: artist, Album: "", Station: station, StationID: "", Location: "",
-		Art: "", PlayStatus: status, CanSkip: false, Failed: false, Unheard: false,
+		Art: "", PlayStatus: status, CanSkip: false, Failed: false, FailReason: "", Unheard: false,
 	}
 }
 

@@ -415,9 +415,9 @@ func TestBeginRetryKeepsTheFailedState(t *testing.T) {
 	first := spk.BeginBuffering("TUNEIN")
 	spk.FailPlaybackWhy(first, "cannot connect")
 
-	np, _ := spk.NowPlaying(ctx)
-	if !np.Failed || np.FailReason != "cannot connect" {
-		t.Fatalf("after the failure: failed=%v reason=%q", np.Failed, np.FailReason)
+	playing, _ := spk.NowPlaying(ctx)
+	if !playing.Failed || playing.FailReason != "cannot connect" {
+		t.Fatalf("after the failure: failed=%v reason=%q", playing.Failed, playing.FailReason)
 	}
 
 	retry := spk.BeginRetry("TUNEIN")
@@ -425,25 +425,25 @@ func TestBeginRetryKeepsTheFailedState(t *testing.T) {
 		t.Fatalf("retry generation %d after %d", retry, first)
 	}
 
-	np, _ = spk.NowPlaying(ctx)
-	if !np.Failed || np.PlayStatus != "STOP_STATE" || np.FailReason != "cannot connect" {
-		t.Fatalf("during the retry: failed=%v status=%s reason=%q", np.Failed, np.PlayStatus, np.FailReason)
+	playing, _ = spk.NowPlaying(ctx)
+	if !playing.Failed || playing.PlayStatus != "STOP_STATE" || playing.FailReason != "cannot connect" {
+		t.Fatalf("during the retry: failed=%v status=%s reason=%q", playing.Failed, playing.PlayStatus, playing.FailReason)
 	}
 
 	spk.FailPlaybackWhy(first, "stale") // a superseded attempt changes nothing
 
 	spk.FailPlaybackWhy(retry, "DNS lookup failed")
 
-	np, _ = spk.NowPlaying(ctx)
-	if np.FailReason != "DNS lookup failed" {
-		t.Fatalf("reason = %q, want the retry's", np.FailReason)
+	playing, _ = spk.NowPlaying(ctx)
+	if playing.FailReason != "DNS lookup failed" {
+		t.Fatalf("reason = %q, want the retry's", playing.FailReason)
 	}
 
 	spk.ConfirmPlaying(retry)
 
-	np, _ = spk.NowPlaying(ctx)
-	if np.Failed || np.PlayStatus != "PLAY_STATE" || np.FailReason != "" {
-		t.Fatalf("after audio: failed=%v status=%s reason=%q", np.Failed, np.PlayStatus, np.FailReason)
+	playing, _ = spk.NowPlaying(ctx)
+	if playing.Failed || playing.PlayStatus != "PLAY_STATE" || playing.FailReason != "" {
+		t.Fatalf("after audio: failed=%v status=%s reason=%q", playing.Failed, playing.PlayStatus, playing.FailReason)
 	}
 
 	// Not failed: BeginRetry is a plain buffering attempt.
