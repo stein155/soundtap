@@ -73,6 +73,9 @@ const hu: Messages = {
   language: 'Nyelv',
   languageFailed: 'Ezt a nyelvet nem sikerült betölteni. Próbálja újra.',
   about: 'A SoundTap névjegye',
+  donationPurpose:
+    'Az adományok a SoundTap és az Android-alkalmazás fejlesztését segítik. A következő cél egy iOS-alkalmazás az App Store-ban.',
+  supportSoundTap: 'A SoundTap támogatása',
   aboutLicense: 'Nyílt forráskódú, GPL-3.0 licenc alatt.',
   aboutNotBose:
     'A SoundTap független projekt, nem áll kapcsolatban a Bose-zal. A Bose és a SoundTouch a Bose Corporation védjegye.',

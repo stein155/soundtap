@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- The web app now has a “Support SoundTap” link under Settings → About SoundTap.
+
 ### Changed
 
 - The release guides and bootloader tools now use the same SoundTap name across models.
