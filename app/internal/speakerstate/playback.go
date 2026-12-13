@@ -121,9 +121,11 @@ func (s *Speaker) FailPlayback(gen uint64) { s.FailPlaybackWhy(gen, "") }
 // while the selection stays failed.
 func (s *Speaker) FailPlaybackWhy(gen uint64, reason string) {
 	s.lock()
+
 	if s.stillBufferingLocked(gen) {
 		s.failReason = reason
 	}
+
 	s.unlock()
 
 	s.setPlayStatusFor(gen, stateStop)

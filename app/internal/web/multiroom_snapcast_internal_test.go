@@ -1612,8 +1612,8 @@ func TestFollowerFollowsTheLeadersPower(t *testing.T) {
 				Art:        "",
 				PlayStatus: "",
 				CanSkip:    false,
-				Failed:     false,
-				Unheard:    false,
+				Failed:     false, FailReason: "",
+				Unheard: false,
 			}, leader.ok
 		}
 
@@ -1628,8 +1628,8 @@ func TestFollowerFollowsTheLeadersPower(t *testing.T) {
 			Art:        "",
 			PlayStatus: "",
 			CanSkip:    false,
-			Failed:     false,
-			Unheard:    false,
+			Failed:     false, FailReason: "",
+			Unheard: false,
 		}, leader.ok
 	}
 	ctx := context.Background()
@@ -1706,8 +1706,8 @@ func (b *powerBackend) NowPlaying(context.Context) (*speaker.NowPlaying, error) 
 			Art:        "",
 			PlayStatus: "",
 			CanSkip:    false,
-			Failed:     false,
-			Unheard:    false,
+			Failed:     false, FailReason: "",
+			Unheard: false,
 		}, nil
 	}
 
@@ -1722,8 +1722,8 @@ func (b *powerBackend) NowPlaying(context.Context) (*speaker.NowPlaying, error) 
 		Art:        "",
 		PlayStatus: "",
 		CanSkip:    false,
-		Failed:     false,
-		Unheard:    false,
+		Failed:     false, FailReason: "",
+		Unheard: false,
 	}, nil
 }
 

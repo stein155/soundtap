@@ -25,7 +25,7 @@ func seed(enricher *Enricher, stationID, song, artist, art string) {
 func playing(stationID, station, track, status string) *speaker.NowPlaying {
 	return &speaker.NowPlaying{
 		Source: "", Track: track, Artist: "", Album: "", Station: station, StationID: stationID,
-		Location: "", Art: "", PlayStatus: status, CanSkip: false, Failed: false, Unheard: false,
+		Location: "", Art: "", PlayStatus: status, CanSkip: false, Failed: false, FailReason: "", Unheard: false,
 	}
 }
 
