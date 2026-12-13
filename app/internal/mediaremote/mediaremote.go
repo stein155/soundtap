@@ -33,10 +33,12 @@ const (
 	TypeSetConnectionState = 38
 	TypeSetNowPlayingClnt  = 46
 	TypeSetNowPlayingPlyr  = 47
+	TypeGetVolumeCapabs    = 62
 	TypeGetVolume          = 49
 	TypeGetVolumeResult    = 50
 	TypeSetVolume          = 51
 	TypeVolumeDidChange    = 52
+	TypeVolumeCapabsChange = 64
 )
 
 // Extension field numbers on ProtocolMessage that carry each message's body.
@@ -51,6 +53,7 @@ const (
 	extGetVolumeResult    = 54
 	extSetVolume          = 55
 	extVolumeDidChange    = 56
+	extVolumeCapabsChange = 68
 )
 
 // Command is a MediaRemote transport command.
@@ -314,14 +317,32 @@ func States(reqID string, dev Device, info *State, now float64) []byte {
 	out = frame(out, TypeSetNowPlayingPlyr, "", extSetNowPlayingPlyr, player)
 	out = frame(out, TypeSetState, reqID, extSetState, setState(dev, info, now))
 
+	out = frame(out, TypeVolumeAvailability, "", extVolumeAvailability, volumeAvailability())
+	out = append(out, VolumeCapabilitiesChanged(dev)...)
+
+	return append(out, VolumeChanged(info.Volume, dev)...)
+}
+
+// volumeAvailability says the speaker's volume can be set to a level. Relative steps (HID
+// volume keys) are not handled, so they are not announced.
+func volumeAvailability() msg {
 	var avail msg
 
 	avail.flag(1)
-	avail.varint(2, 3) // Both: absolute and relative
+	avail.varint(2, 2) // Absolute
 
-	out = frame(out, TypeVolumeAvailability, "", extVolumeAvailability, avail)
+	return avail
+}
 
-	return append(out, VolumeChanged(info.Volume, dev)...)
+// VolumeCapabilitiesChanged announces volume control for the speaker's output device, the
+// message iOS keeps per output device next to the context-wide availability.
+func VolumeCapabilitiesChanged(dev Device) []byte {
+	var body msg
+
+	body.sub(1, volumeAvailability())
+	body.str(4, dev.ID) // outputDeviceUID
+
+	return frame(nil, TypeVolumeCapabsChange, "", extVolumeCapabsChange, body)
 }
 
 func setState(dev Device, info *State, now float64) msg {

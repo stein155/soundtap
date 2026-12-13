@@ -100,9 +100,12 @@ Alternatives that lost:
     the pairings and flag 10 in memory only, never sets flag 11, and announces `ShairportSync`.
   - The PoC patches shairport-sync for those three (`home_state_file`, `home_relay_flag`,
     `home_model`) and turns them on; the hardware checklist in `docs/contributors/` is the test.
-  - Volume: with the tile greyed, Home never sets the speaker's volume. The AirPlay picker,
-    Control Center and the phone's volume keys do while an Apple device streams (`pvol` on the
-    metadata pipe sets soundtapd's own volume), as do the speaker's keys, remote and app.
+  - Volume: the AirPlay picker, Control Center and the phone's volume keys set soundtapd's own
+    volume while an Apple device streams (`pvol` on the metadata pipe), as do the speaker's
+    keys, remote and app. The Home tile's slider needs the speaker to announce volume control:
+    `/info` carries `volumeControlType` and the relay announces absolute volume control, and the
+    slider then sets the master volume through MediaRemote
+    ([ADR 0139](0139-home-tile-through-mediaremote-relay.md)).
   - Spotify Connect, Bluetooth, AUX and presets reach the tile through a MediaRemote relay
     (`home_mrp_relay`, [ADR 0139](0139-home-tile-through-mediaremote-relay.md)); during AirPlay
     it shows what the sender plays.

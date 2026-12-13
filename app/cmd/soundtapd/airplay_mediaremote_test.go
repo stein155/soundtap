@@ -522,3 +522,36 @@ func TestHomeTileCoverOnOpenAndReconnect(t *testing.T) {
 		t.Errorf("got %d downloads, want one failure and one success", attempts)
 	}
 }
+
+// The slider moves the master volume whatever plays; a level outside 0..1 is clamped, and iOS
+// is answered. A capabilities query gets the announcement again.
+func TestHomeTileVolumeSlider(t *testing.T) {
+	t.Parallel()
+
+	for _, source := range []string{sourceTuneIn, sourceSpotify, sourceAirPlay, "BLUETOOTH", "AUX"} {
+		spk := &fakeTileSpeaker{snap: tileSnapshot(source, false), presets: nil, played: 0, keys: nil, volume: 0}
+		bridge := tileBridge(spk, tileNowPlaying(source, "", "Song"), new(time.Duration))
+		ctx := context.Background()
+
+		bridge.handle(ctx, mrpRun("ID-1", mediaremote.TypeSetVolume, 55, []byte{0x0d, 0, 0, 0x80, 0x3e})) // 0.25
+		if spk.volume != 25 {
+			t.Errorf("%s: volume %d, want 25", source, spk.volume)
+		}
+
+		bridge.handle(ctx, mrpRun("ID-2", mediaremote.TypeSetVolume, 55, []byte{0x0d, 0, 0, 0x80, 0x40})) // 4.0
+		if spk.volume != 100 {
+			t.Errorf("%s: volume %d, want 100 for an out of range level", source, spk.volume)
+		}
+
+		bridge.handle(ctx, mrpRun("ID-3", mediaremote.TypeGetVolumeCapabs, 0, nil))
+
+		types := map[int]int{}
+		for _, msg := range drainTile(t, bridge).msgs {
+			types[msg.Type]++
+		}
+
+		if types[mediaremote.TypeUnknown] < 3 || types[mediaremote.TypeVolumeCapabsChange] == 0 {
+			t.Errorf("%s: replies %v lack acks or the capabilities announcement", source, types)
+		}
+	}
+}

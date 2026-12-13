@@ -15,7 +15,7 @@ MediaRemote (MRP), Apple's now-playing protocol, as `POST /command` bodies (a bi
 `{params: {data}}` holding length-prefixed protobuf messages). A receiver that answers with
 device info, a now-playing state and command results gets a working tile and Control Center
 entry: title, station or artist, cover, duration and position, play/pause, next/previous, seek
-and volume (volume from the tile is not yet seen on hardware). Two details decide whether iOS
+and volume. Two details decide whether iOS
 listens: replies go out as `POST /command` on the event channel and carry the `X-Apple-StreamID`
 of the relay stream (untagged ones are ignored and the tile hangs on "Connecting"), and the flag
 must stay set while the speaker is paused, or the controls vanish on pause.
@@ -48,6 +48,33 @@ round; a Spotify preset does the same. In standby the tile offers the last prese
 paused: play starts it and next and previous start the one after or before it. Other sources
 use the speaker's transport keys; seek goes to Spotify or the DLNA
 renderer; volume goes to the master volume.
+
+### Volume
+
+The tile shows a slider only when the speaker announces volume control, and the owner saw none.
+The proof of concept sent `VOLUME_CONTROL_AVAILABILITY` with *both* absolute and relative control
+and never saw the iPhone send `SET_VOLUME`; patch 0006 then removed `volumeControlType` from
+`GET /info`, which shairport-sync documents as 0 meaning no volume controls. Three things are
+announced now:
+
+- `GET /info` carries `volumeControlType` again (patch 0013).
+- The state push carries `VOLUME_CONTROL_AVAILABILITY` and `VOLUME_CONTROL_CAPABILITIES_DID_CHANGE`
+  for the speaker's output device, both *absolute* only: SoundTap does not act on relative steps
+  (HID volume keys), so it does not claim them. A `GET_VOLUME_CONTROL_CAPABILITIES` is answered
+  with the announcement again.
+- `VOLUME_DID_CHANGE` follows every change of the master volume, whoever made it.
+
+A `SET_VOLUME` sets the master volume for every source, as the speaker's keys do
+(`SetHeardVolume`, the level the tile was shown, 0 while muted). The same level or a lower one on
+a muted speaker keeps the mute; a higher one is the owner turning it up and ends it. A level
+outside 0 to 1 is clamped, and a message that is not a number is ignored. A message the bridge
+does not know is logged at info level with its type, so a run on a phone shows what else the tile
+asks for.
+
+Which message the slider sends is not yet proven on hardware: the speaker logs `home tile volume`
+for each `SET_VOLUME` and `home tile: message not handled` for anything else. If Home shows the
+slider but nothing arrives, the slider uses an AirPlay `SET_PARAMETER` on the hub's connection,
+which reaches the same master volume through `pvol`.
 Any AirPlay client that has paired, a transient one included, can post MediaRemote messages
 and so start a preset or set the volume: no more than streaming audio to the speaker allows.
 
@@ -77,5 +104,7 @@ Alternatives that lost:
 - `os/package/soundtap-shairport-sync/0002-apple-home-mediaremote-relay.patch`: the relay stream,
   the FIFO reader and the `0x800` flag, behind `home_mrp_relay`.
 - `app/internal/mediaremote`: `Decode`, `DeviceInfo`, `States`, `CommandResult`.
+- `os/package/soundtap-shairport-sync/0013-apple-home-volume-control-type.patch`: `volumeControlType`
+  in `GET /info`.
 - `app/cmd/soundtapd/airplay_mediaremote.go`: `mrpBridge`, `airplayMediaRemote` (the `copl`
-  hook in `airplay_meta.go`), wired in `startPanelServices`.
+  hook in `airplay_meta.go`), `setVolume`, wired in `startPanelServices`.

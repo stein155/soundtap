@@ -1,0 +1,29 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: advertise the volume control type again
+
+Patch 0006 dropped volumeControlType from GET /info to answer as
+airplay-esp32 does. shairport-sync documents type 0 as "no volume controls
+on the sender's player", so the Home tile of the speaker may show no
+volume slider at all. Send the key in every mode; the value stays
+volume_control_type (3 unless set), whatever ignore_volume_control says.
+
+Upstream: SoundTap-specific
+
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -1191,10 +1191,12 @@
+       snprintf(senderAddress, sizeof(senderAddress), "%s:%u", conn->client_ip_string,
+                conn->client_rtsp_port);
+       plist_dict_set_item(response_plist, "senderAddress", plist_new_string(senderAddress));
+-      // Local volume handling must not affect the volume capability advertised to the sender.
+-      plist_dict_set_item(response_plist, "volumeControlType",
+-                          plist_new_uint(config.volumeControlType));
+     }
++    // Local volume handling must not affect the volume capability advertised to the sender.
++    // Type 0 means no volume controls on the sender's player, so a /info without the key
++    // may leave the Home tile without a slider.
++    plist_dict_set_item(response_plist, "volumeControlType",
++                        plist_new_uint(config.volumeControlType));
+     plist_dict_set_item(response_plist, "initialVolume", plist_new_real(suggested_volume(conn)));
+     plist_dict_set_item(response_plist, "vv", plist_new_uint(config.vv));
+     if (config.home_vv2) { // GET /info as airplay-esp32 answers it, key for key

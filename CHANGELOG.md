@@ -25,6 +25,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Station names with accents in the now-playing line, such as RONDÉ on Radio 538, no longer show as RONDÃ‰ in the web app and on the Apple Home tile.
 - An ST20 on some Wi-Fi access points (a UniFi U6+, for one) got an address but could not reach the router, the internet or the phone: radio kept buffering and `soundtap.local` did not answer. It now receives the frames such access points send with Wi-Fi quality of service.
+- The Apple Home tile of the speaker now announces volume control, so Home can show a volume slider, and moving it sets the speaker's volume for every source.
 - An ST20 with a working Wi-Fi link is no longer restarted every ~12 minutes when the router does not answer ping. That dropped Wi-Fi, stopped playing radio and made the `soundtap.local` name flip between speakers.
 - The Terminal installer on macOS no longer stops with a syntax error before looking for speakers.
 - AirPlay starts at the sender’s volume and stays at zero while waiting for it. Connecting no longer briefly raises a muted speaker to volume 20.

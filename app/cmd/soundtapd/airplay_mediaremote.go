@@ -535,18 +535,45 @@ func (b *mrpBridge) handle(ctx context.Context, data []byte) {
 		case mediaremote.TypeSendCommand:
 			b.runCommand(ctx, msg)
 		case mediaremote.TypeSetVolume:
-			_ = b.spk.SetHeardVolume(ctx, int(math.Round(float64(msg.Volume)*percent)))
+			b.setVolume(ctx, msg)
+		case mediaremote.TypeGetVolumeCapabs:
 			b.queue(mediaremote.Ack(msg.ID))
+			b.queue(mediaremote.VolumeCapabilitiesChanged(b.device(ctx)))
 		case mediaremote.TypeGetVolume:
 			volume := float32(b.spk.StatusSnapshot().Output()) / percent
 			b.queue(mediaremote.VolumeResult(msg.ID, volume))
 		case mediaremote.TypeSetConnectionState:
 		default:
+			b.log.Info("home tile: message not handled", "type", msg.Type)
+
 			if msg.ID != "" {
 				b.queue(mediaremote.Ack(msg.ID))
 			}
 		}
 	}
+}
+
+// setVolume moves the master volume to the tile's slider, the path the speaker's keys take,
+// whatever the source. The slider shows the level heard, so a level above it on a muted speaker
+// is the owner turning it up and ends the mute; the same level or a lower one leaves the mute.
+func (b *mrpBridge) setVolume(ctx context.Context, msg mediaremote.Message) {
+	if math.IsNaN(float64(msg.Volume)) {
+		b.queue(mediaremote.Ack(msg.ID))
+
+		return
+	}
+
+	level := int(math.Round(float64(min(max(msg.Volume, 0), 1)) * percent))
+
+	err := b.spk.SetHeardVolume(ctx, level)
+	if err != nil {
+		b.log.Info("home tile volume failed", "level", level, "err", err)
+	} else {
+		b.log.Info("home tile volume", "level", level)
+	}
+
+	b.queue(mediaremote.Ack(msg.ID))
+	b.refresh(ctx, false, "")
 }
 
 func (b *mrpBridge) runCommand(ctx context.Context, msg mediaremote.Message) {

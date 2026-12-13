@@ -88,10 +88,11 @@ func TestRepliesRoundTrip(t *testing.T) {
 
 	types := []int{
 		mediaremote.TypeDeviceInfo, mediaremote.TypeSetNowPlayingClnt, mediaremote.TypeSetNowPlayingPlyr,
-		mediaremote.TypeSetState, mediaremote.TypeVolumeAvailability, mediaremote.TypeVolumeDidChange,
+		mediaremote.TypeSetState, mediaremote.TypeVolumeAvailability, mediaremote.TypeVolumeCapabsChange,
+		mediaremote.TypeVolumeDidChange,
 		mediaremote.TypeSendCommandResult, mediaremote.TypeGetVolumeResult, mediaremote.TypeUnknown,
 	}
-	ids := []string{"ID-1", "", "", "ID-2", "", "", "ID-3", "ID-4", "ID-5"}
+	ids := []string{"ID-1", "", "", "ID-2", "", "", "", "ID-3", "ID-4", "ID-5"}
 
 	if len(got) != len(types) {
 		t.Fatalf("got %d messages, want %d", len(got), len(types))
@@ -166,5 +167,28 @@ func tileState(station string) mediaremote.State {
 	return mediaremote.State{
 		Playing: true, Title: station, Subtitle: "", Album: "", Station: station, Duration: 0, Elapsed: 0,
 		Art: nil, ArtMIME: "", ArtID: "", ArtWidth: 0, ArtHeight: 0, Volume: 0, CanSkip: true, CanSeek: false,
+	}
+}
+
+// The state push announces absolute volume control, in the context-wide availability and for the
+// speaker's own output device: available (field 1 = 1) and Absolute (field 2 = 2).
+func TestStatesAnnounceAbsoluteVolume(t *testing.T) {
+	t.Parallel()
+
+	dev := mediaremote.Device{ID: "dev-uid", Name: "Kitchen", Model: "m", Build: "1"}
+	run := mediaremote.States("", dev, &mediaremote.State{Volume: 0.4}, 1)
+
+	if !bytes.Contains(run, []byte{0x08, 0x01, 0x10, 0x02}) {
+		t.Error("no available+absolute volume capabilities in the state push")
+	}
+
+	changed := mediaremote.VolumeCapabilitiesChanged(dev)
+	if !bytes.Contains(run, changed[bytes.IndexByte(changed, 0x08):][:2]) || !bytes.Contains(changed, []byte("dev-uid")) {
+		t.Errorf("capabilities change lacks the output device: %x", changed)
+	}
+
+	got, err := mediaremote.Decode(changed)
+	if err != nil || len(got) != 1 || got[0].Type != mediaremote.TypeVolumeCapabsChange {
+		t.Errorf("capabilities change decodes as %+v, %v", got, err)
 	}
 }
