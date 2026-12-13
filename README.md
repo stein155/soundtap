@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://play.google.com/store/apps/details?id=app.soundtap">SoundTap on Google Play</a> ·
-  <a href="https://stein155.github.io/soundtap/installer/">Free web installer</a>
+  <a href="https://stein155.github.io/soundtap/installer/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-button-dark.svg"><img src="docs/assets/install-button-light.svg" alt="Install SoundTap" width="248" height="54"></picture></a>&emsp;
+  <a href="https://play.google.com/store/apps/details?id=app.soundtap"><img src="docs/assets/google-play.svg" alt="Get it on Google Play" width="182" height="54"></a>
 </p>
 
 <p align="center">
@@ -123,3 +123,5 @@ components keep their own licenses, listed in [NOTICE.md](NOTICE.md). SoundTap i
 independent project, **not affiliated with, endorsed by or sponsored by Bose Corporation**.
 *Bose* and *SoundTouch* are trademarks of Bose Corporation, used only to identify the speakers
 SoundTap runs on. Installing alternative firmware is at your own risk.
+
+<sub>Google Play and the Google Play logo are trademarks of Google LLC.</sub>

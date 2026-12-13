@@ -1,0 +1,6 @@
+Google Play badge
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+The unmodified English digital badge in docs/assets/google-play.svg is
+subject to Google's branding guidelines and terms of use:
+https://partnermarketinghub.withgoogle.com/brands/google-play/google-play/lockups-icons-badges/?folder=65627
