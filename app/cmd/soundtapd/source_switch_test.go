@@ -4,6 +4,7 @@
 package main
 
 import (
+	"log/slog"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
@@ -320,4 +322,44 @@ func TestWriteSelectedSourceReplacesTheFileWhole(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("left %d files behind", len(entries)-1)
 	}
+}
+
+func TestWireSourceSwitch(t *testing.T) {
+	t.Setenv("SOUNDTAP_FIRMWARE", "0")
+
+	original := switcher
+	defer func() { switcher = original }()
+
+	synctest.Test(t, func(t *testing.T) {
+		switcher = newTestSwitch(supervise.NewProcesses(), nil, nil)
+		speaker := speakerstate.New()
+
+		err := speaker.SetSource(t.Context(), sourceSpotify)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var steps []string
+
+		var tap audioTap
+
+		tap.Queued = func() int { return 0 }
+		tap.CutDAC = func() { steps = append(steps, "cut") }
+		tap.Discard = func(on bool) { steps = append(steps, map[bool]string{true: "discard", false: "play"}[on]) }
+		tap.NewSource = func() { steps = append(steps, "reset") }
+
+		wireSourceSwitch(t.Context(), speaker, &tap, slog.New(slog.DiscardHandler))
+		synctest.Wait()
+
+		err = speaker.SetSource(t.Context(), sourceTuneIn)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		synctest.Wait()
+
+		if got := strings.Join(steps, " "); got != "cut discard reset play reset" {
+			t.Fatalf("switch steps = %q", got)
+		}
+	})
 }

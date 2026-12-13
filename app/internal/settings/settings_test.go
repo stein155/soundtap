@@ -462,3 +462,30 @@ func TestResetRemovesCorruptCopies(t *testing.T) {
 		t.Fatalf("reset settings not written: %v", err)
 	}
 }
+
+func TestSetMQTTPersists(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := settings.Open(path)
+
+	err := store.SetLanguage("nl")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var cfg settings.MQTT
+
+	cfg.Enabled, cfg.Host, cfg.TLS = true, "broker.example", true
+	cfg.BaseTopic = "music/kitchen"
+
+	err = store.SetMQTT(&cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := settings.Open(path).Get()
+	if got.MQTT != cfg || got.Language != "nl" {
+		t.Errorf("reopened MQTT = %+v, language = %q", got.MQTT, got.Language)
+	}
+}

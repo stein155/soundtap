@@ -5,8 +5,10 @@ package firmware
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -102,5 +104,40 @@ func TestFirmwareReportSaysWhenTheSlotIsUnknown(t *testing.T) {
 
 	if !strings.Contains(rep.Reason, "slot") {
 		t.Errorf("reason = %q, want it to say the slot is the problem", rep.Reason)
+	}
+}
+
+func TestMissingFlashToolsOnEmptyPath(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+
+	want := []string{"flash_erase", "nandwrite", "ubiformat"}
+	if got := New(nil, "").missingFlashTools(); !slices.Equal(got, want) {
+		t.Errorf("missing tools = %v, want %v", got, want)
+	}
+}
+
+func TestEnableInstall(t *testing.T) {
+	t.Parallel()
+
+	handler := New(nil, "")
+	plan := func() (flash.Target, error) { return flash.Target{}, flash.ErrUnknownSlot }
+	handler.EnableInstall(plan)
+
+	if handler.wayBackPath != defaultWayBackMarker {
+		t.Errorf("default marker = %q, want %q", handler.wayBackPath, defaultWayBackMarker)
+	}
+
+	_, err := handler.flashPlan()
+	if !errors.Is(err, flash.ErrUnknownSlot) {
+		t.Fatalf("plan error = %v, want unknown slot", err)
+	}
+
+	const custom = "test-marker"
+
+	handler.wayBackPath = custom
+	handler.EnableInstall(plan)
+
+	if handler.wayBackPath != custom {
+		t.Errorf("overwrote custom marker with %q", handler.wayBackPath)
 	}
 }

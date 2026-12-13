@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- Added regression tests for firmware installation checks, saved MQTT settings, source switching and root helper startup.
+
 ## [v0.1.0-alpha.30] - 2026-12-12
 
 ### Fixed
