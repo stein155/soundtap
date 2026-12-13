@@ -32,9 +32,13 @@ type lifecycle struct {
 	savePrefs atomic.Pointer[func()]
 }
 
-// audioOff silences the speaker: the arbiter's fade when there is one, a mute and
-// the amplifier off before that.
+// audioOff saves preferences before silencing the speaker. The paired reboot
+// calls this directly and may reset the system without a shutdown signal.
 func (l *lifecycle) audioOff() {
+	if f := l.savePrefs.Load(); f != nil {
+		(*f)()
+	}
+
 	if f := l.fadeOut.Load(); f != nil {
 		(*f)()
 
@@ -48,10 +52,6 @@ func (l *lifecycle) audioOff() {
 
 func (l *lifecycle) shutdown() {
 	l.once.Do(func() {
-		if f := l.savePrefs.Load(); f != nil {
-			(*f)()
-		}
-
 		orderedShutdown(l.audioOff, l.cancel)
 	})
 }

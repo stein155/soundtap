@@ -43,22 +43,37 @@ func TestCheckOSAPIRefusesOlderOS(t *testing.T) {
 	}
 }
 
-// The reboot hook turns the sound off before the reboot, and leaves everything on disk
+// The reboot hook saves audio preferences and silences the speaker. It leaves confirmation
 // to the next boot: only init.d/soundtap confirms an uploaded app (web/firmware's
 // TestRebootLeavesAnUploadOnTrial runs the route).
 //
 //nolint:paralleltest // changes package-wide state other tests read: amplifier, chordCounting, confirmPending and more
-func TestRebootSpeakerSilencesFirst(t *testing.T) {
+func TestRebootSpeakerSavesBeforeFade(t *testing.T) {
 	var order []string
 
-	hook := rebootSpeaker(func() { order = append(order, "audio off") }, func() error {
+	var life lifecycle
+
+	life.cancel = func() { order = append(order, "cancel") }
+	save := func() { order = append(order, "save") }
+	fade := func() { order = append(order, "audio off") }
+	life.savePrefs.Store(&save)
+	life.fadeOut.Store(&fade)
+
+	hook := rebootSpeaker(life.audioOff, func() error {
 		order = append(order, "reboot")
 
 		return errRebootRefusedInTest
 	})
 
 	err := hook()
-	if err == nil || strings.Join(order, ",") != "audio off,reboot" {
+	if err == nil || strings.Join(order, ",") != "save,audio off,reboot" {
 		t.Fatalf("order %q, err %v", order, err)
+	}
+
+	order = nil
+	life.shutdown()
+
+	if strings.Join(order, ",") != "save,audio off,cancel" {
+		t.Fatalf("shutdown order %q", order)
 	}
 }

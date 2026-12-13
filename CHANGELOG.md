@@ -11,6 +11,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Added regression tests for firmware installation checks, saved MQTT settings, source switching and root helper startup.
 
+### Fixed
+
+- Restarting the speaker from the app now keeps the last volume and bass settings, even if you changed them seconds earlier.
+
 ## [v0.1.0-alpha.30] - 2026-12-12
 
 ### Fixed
