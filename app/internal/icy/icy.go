@@ -172,39 +172,40 @@ func DecodeText(text string) string {
 // was the text. ok is false for text that is not such a double encoding.
 func undoMojibake(text string) (string, bool) {
 	raw := make([]byte, 0, len(text))
-	wide := false
 
-	for _, r := range text {
-		switch {
-		case r < 0x80:
-			raw = append(raw, byte(r))
-		case r < 0x100 && (r < 0x80 || r > 0x9F):
-			raw = append(raw, byte(r))
-			wide = true
-		default:
-			code, found := win1252Byte(r)
-			if !found {
-				return "", false
-			}
-
-			raw = append(raw, code)
-			wide = true
+	for _, char := range text {
+		code, found := win1252Byte(char)
+		if !found {
+			return "", false
 		}
+
+		raw = append(raw, code)
 	}
 
-	if !wide || !utf8.Valid(raw) {
+	if string(raw) == text || !utf8.Valid(raw) {
 		return "", false
 	}
 
 	return string(raw), true
 }
 
-// win1252Byte is the Windows-1252 byte for a rune of the 0x80–0x9F block.
-func win1252Byte(r rune) (byte, bool) {
+// The end of Windows-1252's 0x80–0x9F block, and of Latin-1.
+const (
+	c1End     = 0x9F
+	latin1End = 0xFF
+)
+
+// win1252Byte is the Windows-1252 byte for a rune; found is false for runes the code
+// page does not have.
+func win1252Byte(char rune) (byte, bool) {
 	for code, mapped := range win1252 {
-		if mapped == r {
+		if mapped == char {
 			return code, true
 		}
+	}
+
+	if char < utf8.RuneSelf || (char > c1End && char <= latin1End) {
+		return byte(char & latin1End), true
 	}
 
 	return 0, false
