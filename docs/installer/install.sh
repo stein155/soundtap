@@ -16,6 +16,22 @@ FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouc
 # speaker is sent here only after its owner picked it and typed "preview".
 PREVIEW_FEED='https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch-preview'
 
+# Keep case patterns outside command substitutions. macOS sh (Bash 3.2)
+# mistakes a pattern's closing parenthesis for the end of the substitution.
+release_candidates() {
+	while read -r _rel; do
+		case ${_rel} in '"tag_name"'*) ;; *) continue ;; esac
+		_tag=$(printf '%s' "${_rel}" | sed -n 's/^"tag_name": *"\(os-\)\{0,1\}v\([0-9]*\.[0-9]*\.[0-9]*\(-alpha\.[0-9]*\)\{0,1\}\)".*/\2/p')
+		[ -n "${_tag}" ] || continue
+		printf '%s' "${_rel}" | grep -Eq '"draft": *true|("body": *"|\\n)Withdrawn:' && continue
+		_url=$(printf '%s' "${_rel}" | sed -n 's|.*"browser_download_url": *"\([^"]*/releases/download/\(os-\)\{0,1\}v'"${_tag}"'/soundtouch\)".*|\1|p')
+		printf '%s' "${_rel}" | grep -Eq "/releases/download/(os-)?v${_tag}/soundtouch-preview\"" || _url=
+		case ${_tag} in *-alpha.*) _kind=A ;; *) _kind=S ;; esac
+		case ${_kind}${_url} in A) continue ;; *) ;; esac # an alpha without the feeds is no candidate
+		printf '%s %s %s\n' "${_kind}" "$(printf '%s' "${_tag}" | sed 's/-alpha\././' || true)" "${_url:--}"
+	done
+}
+
 # The feeds belong to their release: every OS release carries its own two as assets (RELEASING.md).
 # The newest published stable OS release decides, found by paging GitHub's release list (it mixes
 # app and OS releases, newest first): its feeds replace the two files on main above, which stay
@@ -33,17 +49,7 @@ release_feeds() {
 		case ${_list} in *'"tag_name"'*) ;; *) break ;; esac
 		# One line per release: S (stable) or A (alpha), its version as a sort key, its feed or -.
 		_found="${_found}
-$(printf '%s\n' "${_list}" | while read -r _rel; do
-			case ${_rel} in '"tag_name"'*) ;; *) continue ;; esac
-			_tag=$(printf '%s' "${_rel}" | sed -n 's/^"tag_name": *"\(os-\)\{0,1\}v\([0-9]*\.[0-9]*\.[0-9]*\(-alpha\.[0-9]*\)\{0,1\}\)".*/\2/p')
-			[ -n "${_tag}" ] || continue
-			printf '%s' "${_rel}" | grep -Eq '"draft": *true|("body": *"|\\n)Withdrawn:' && continue
-			_url=$(printf '%s' "${_rel}" | sed -n 's|.*"browser_download_url": *"\([^"]*/releases/download/\(os-\)\{0,1\}v'"${_tag}"'/soundtouch\)".*|\1|p')
-			printf '%s' "${_rel}" | grep -Eq "/releases/download/(os-)?v${_tag}/soundtouch-preview\"" || _url=
-			case ${_tag} in *-alpha.*) _kind=A ;; *) _kind=S ;; esac
-			case ${_kind}${_url} in A) continue ;; *) ;; esac # an alpha without the feeds is no candidate
-			printf '%s %s %s\n' "${_kind}" "$(printf '%s' "${_tag}" | sed 's/-alpha\././' || true)" "${_url:--}"
-		done)"
+$(printf '%s\n' "${_list}" | release_candidates)"
 		# GitHub lists newest first, so the first page with a stable release has the newest one.
 		printf '%s\n' "${_found}" | grep -q '^S ' && break
 		_page=$((_page + 1))
