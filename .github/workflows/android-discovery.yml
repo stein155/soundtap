@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Android discovery
+on:
+  workflow_dispatch:
+  push:
+    branches: ["wip/android-roaming*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-discovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build a test APK with simulated Wi-Fi addresses
+        working-directory: app/frontend
+        env:
+          EXPO_PUBLIC_SOUNDTAP_NO_MDNS: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck:app
+          # Only substitute the phone address. The real subnet probes run through Android.
+          sed -i "s|getIpAddressAsync()|fetch('http://127.0.0.1:8800/ip').then(r => r.text())|g" src/native/discovery.ts src/shell/Gateway.native.tsx
+          npx expo prebuild --clean --platform android --no-install
+          cd android
+          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64
+      - name: Exercise discovery on a disposable Android emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          system_package="system-images;android-34;default;x86_64"
+          sdkmanager "platform-tools" "emulator" "$system_package"
+          echo no | avdmanager create avd -n discovery -k "$system_package" -d pixel_5
+          emulator -avd discovery -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect &
+          trap 'adb emu kill' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          node tools/ci/android-discovery.mjs

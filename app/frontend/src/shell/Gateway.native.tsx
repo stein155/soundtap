@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { AppState, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button } from '../components/atoms/Button';
 import { Spinner } from '../components/atoms/Spinner';
 import { Icon } from '../components/atoms/Icon';
@@ -10,36 +10,28 @@ import { ModelArt } from '../components/molecules/ModelArt';
 import { useDrawingDisc } from '../components/molecules/ModelArt/disc';
 import { o } from '../components/organisms/OfflinePage/look';
 import { useI18n } from '../lib/i18n';
+import { addNetworkStateListener, getIpAddressAsync } from 'expo-network';
+import { setTargetDevice } from '../lib/base';
 import { setGateway } from '../lib/origin';
-import { readPref, writePref } from '../lib/storage';
+import { PREF, readPref, removePref, writePref } from '../lib/storage';
 import { Tap } from '../ui/Tap';
-import { color, inheritFont, radius, shadow, weight } from '../ui/tokens';
+import { color, inheritFont, radius, weight } from '../ui/tokens';
 import { appT } from '../native/appMessages';
 import { stockInfo, type StockSpeaker } from '../lib/install/stock';
-import { browse, browseStock, scanStock, type Access } from '../native/discovery';
+import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
-// it; the app picks such a speaker first, its gateway. The last one used is kept, and the app
-// opens on it at once, as the web page opens on its speaker (an offline gateway shows the
-// home page's own offline page). Only the first time, or with none answering, it searches:
-// mDNS, for SoundTap speakers and for ones that still run Bose's software, which can get
-// SoundTap from here; else an address typed here. The very first start explains SoundTap and
-// the local-network permission first. EXPO_PUBLIC_SOUNDTAP_GATEWAY pins a development build
-// to one (the demo server), and then nothing else is looked for.
+// it. Here the last gateway is just one candidate alongside the current network's speakers.
+// EXPO_PUBLIC_SOUNDTAP_GATEWAY pins development builds to the demo server.
 const GATEWAY_PREF = 'soundtap.gateway';
 const WELCOMED_PREF = 'soundtap.welcomed';
 const PROBE_MS = 4000;
 // How long the search shows rows still being looked for.
 const PATIENCE_MS = 6000;
-// A kept gateway that has not answered yet: after QUIET_MS the home page dims under a
-// "searching" pill; after GONE_MS the search starts. Most starts answer before either.
-const QUIET_MS = 3000;
-const GONE_MS = 8000;
-const RETRY_MS = 1500;
-// How long mDNS may take to announce a Bose speaker before the network is scanned.
-const SCAN_AFTER_MS = 3000;
+const CHECK_MS = 15000;
+const SCAN_AFTER_MS = 1500;
 
 const s = StyleSheet.create({
   top: { paddingTop: 64, paddingBottom: 20, paddingHorizontal: 16, backgroundColor: color.surface },
@@ -120,28 +112,22 @@ const s = StyleSheet.create({
     color: color.ink,
   },
   error: { ...inheritFont, fontSize: 13, color: color.danger, textAlign: 'center' },
-  dim: { flex: 1, opacity: 0.45 },
-  pillAt: { position: 'absolute', top: 120, left: 0, right: 0, alignItems: 'center' },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 999,
-    backgroundColor: color.surface,
-    ...shadow,
-  },
-  pillText: { ...inheritFont, ...weight(600), fontSize: 15, color: color.ink },
 });
 
 // Whether a SoundTap speaker answers at origin.
-async function answers(origin: string): Promise<boolean> {
+async function answers(origin: string, ms = PROBE_MS): Promise<boolean> {
   const c = new AbortController();
-  const timer = setTimeout(() => c.abort(), PROBE_MS);
+  const timer = setTimeout(() => c.abort(), ms);
   try {
     const r = await fetch(`${origin}/api/version`, { signal: c.signal });
-    return r.ok;
+    if (!r.ok) return false;
+    const version: unknown = await r.json();
+    return (
+      !!version &&
+      typeof version === 'object' &&
+      'api' in version &&
+      typeof version.api === 'number'
+    );
   } catch {
     return false;
   } finally {
@@ -165,50 +151,38 @@ const pinned = process.env['EXPO_PUBLIC_SOUNDTAP_GATEWAY'];
 // where a fake Bose speaker answers).
 const noMdns = process.env['EXPO_PUBLIC_SOUNDTAP_NO_MDNS'] === '1';
 
-// The gateway to open on before any search: the pinned one, else the last one used.
-function cached(): string | null {
-  const known = pinned ?? readPref(GATEWAY_PREF);
-  if (known) setGateway(known);
-  return known ?? null;
-}
-
-type Quiet = 'no' | 'quiet';
-
-// A kept gateway is opened at once; meanwhile it is asked whether it answers. Quiet for a
-// while: the caller dims the page under a pill; quiet for long: the search starts.
-function useKept(kept: string | null, onGone: () => void): Quiet {
-  const [quiet, setQuiet] = useState<Quiet>('no');
+// Recheck on resume and while visible. A Wi-Fi to Wi-Fi move can leave the connection
+// type unchanged, and a speaker can go back to Bose without a network change at all.
+function useNetwork(active: string | null, restart: () => void): void {
   useEffect(() => {
-    if (!kept || pinned) return undefined;
-    let over = false;
-    let answered = false;
-    const ask = async () => {
-      while (!over && !answered) {
-        if (await answers(kept)) {
-          answered = true;
-          if (!over) setQuiet('no');
-          return;
-        }
-        await new Promise((r) => setTimeout(r, RETRY_MS));
+    if (pinned) return undefined;
+    let stopped = false;
+    let previous = '';
+    let checking = false;
+    const check = async () => {
+      if (checking || AppState.currentState !== 'active') return;
+      checking = true;
+      const ip = await getIpAddressAsync().catch(() => '');
+      if (stopped) return;
+      const moved = previous && ip && previous !== ip;
+      previous = ip || previous;
+      if (moved || (active && !(await answers(active)))) {
+        if (!stopped) restart();
       }
+      checking = false;
     };
-    const dim = setTimeout(() => {
-      if (!answered) setQuiet('quiet');
-    }, QUIET_MS);
-    const gone = setTimeout(() => {
-      if (answered) return;
-      over = true;
-      onGone();
-    }, GONE_MS);
-    void ask();
+    void check();
+    const timer = setInterval(() => void check(), CHECK_MS);
+    const network = addNetworkStateListener(() => void check());
+    const state = AppState.addEventListener('change', () => void check());
     return () => {
-      over = true;
-      clearTimeout(dim);
-      clearTimeout(gone);
+      stopped = true;
+      clearInterval(timer);
+      network.remove();
+      state.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per kept gateway
-  }, [kept]);
-  return quiet;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only updates state
+  }, [active]);
 }
 
 // A speaker that still runs Bose's software, as the search found it.
@@ -218,51 +192,69 @@ interface Stock {
   speaker: StockSpeaker | null;
 }
 
-function useGateway(searching: boolean): {
-  found: boolean;
-  slow: boolean;
-  quiet: Quiet;
-  stock: Stock[];
-  access: Access;
-  use: (origin: string) => void;
-} {
-  const [kept, setKept] = useState(cached);
-  const [found, setFound] = useState(() => kept !== null);
+function useGateway(searching: boolean) {
+  const [active, setActive] = useState<string | null>(pinned ?? null);
+  const [round, setRound] = useState(0);
   const [slow, setSlow] = useState(false);
   const [stock, setStock] = useState<Stock[]>([]);
   const [access, setAccess] = useState<Access>('unknown');
-  const quiet = useKept(kept, () => {
-    setKept(null);
-    setFound(false);
-  });
-  const use = (origin: string) => {
+  const [stale, setStale] = useState<string | null>(null);
+  const restart = () => {
+    setStock([]);
+    setSlow(false);
+    setStale(null);
+    setAccess('unknown');
+    setActive(null);
+    setRound((n) => n + 1);
+  };
+  useNetwork(active, restart);
+  const forget = () => {
+    removePref(GATEWAY_PREF);
+    removePref(PREF.rooms);
+    setTargetDevice('');
+    setStale(null);
+  };
+  const connect = (origin: string) => {
+    if (origin !== readPref(GATEWAY_PREF)) forget();
     setGateway(origin);
     writePref(GATEWAY_PREF, origin);
-    setFound(true);
+    setActive(origin);
   };
   useEffect(() => {
-    if (found || !searching || pinned) return undefined;
-    const timer = setTimeout(() => setSlow(true), PATIENCE_MS);
+    if (active || !searching || pinned) return undefined;
     let done = false;
+    const accept = (origin: string) => {
+      if (done) return;
+      done = true;
+      connect(origin);
+    };
+    const kept = readPref(GATEWAY_PREF);
+    if (kept) {
+      void answers(kept).then((ok) => {
+        if (ok) accept(kept);
+        else if (!done) setStale(kept);
+      });
+    }
+    const timer = setTimeout(() => {
+      setSlow(true);
+      if (kept && readPref(GATEWAY_PREF) === kept) setStale(kept);
+    }, PATIENCE_MS);
     const stop = noMdns
       ? () => undefined
       : browse({
           onFound: (sp) => {
             const origin = sp.port === 80 ? `http://${sp.ip}` : `http://${sp.ip}:${sp.port}`;
             void answers(origin).then((ok) => {
-              if (ok && !done) {
-                done = true;
-                use(origin);
-              }
+              if (ok) accept(origin);
             });
           },
           onLost: () => undefined,
-          onAccess: setAccess,
+          onAccess: (value) => {
+            if (!done) setAccess(value);
+          },
         });
-    let seen = 0;
     const add = (item: Stock) => {
-      if (done) return;
-      seen += 1;
+      if (done || !item.speaker) return;
       setStock((list) =>
         list.some(
           (x) =>
@@ -281,14 +273,14 @@ function useGateway(searching: boolean): {
           },
           onLost: (service) => setStock((list) => list.filter((x) => x.service !== service)),
         });
-    // Not every network passes mDNS on: with no Bose speaker announced soon, ask around.
     const scan = setTimeout(() => {
-      if (seen === 0) {
-        void scanStock(
-          (ip, speaker) => add({ service: `scan:${ip}`, ip, speaker }),
-          () => done
-        );
-      }
+      void scanNetwork(
+        (ip, speaker) => add({ service: `scan:${ip}`, ip, speaker }),
+        async (origin, ms) => {
+          if (await answers(origin, ms)) accept(origin);
+        },
+        () => done
+      );
     }, SCAN_AFTER_MS);
     return () => {
       done = true;
@@ -297,9 +289,9 @@ function useGateway(searching: boolean): {
       clearTimeout(timer);
       clearTimeout(scan);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one search, while none is known
-  }, [found, searching]);
-  return { found, slow, quiet: found ? quiet : 'no', stock, access, use };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one search per network or retry
+  }, [active, searching, round]);
+  return { active, slow, stock, access, connect, stale, forget, restart };
 }
 
 function Bone({ width, height }: { width: number; height: number }): ReactElement {
@@ -398,36 +390,19 @@ function AddressForm({ onFound }: { readonly onFound: (origin: string) => void }
 type Intro = 'welcome' | 'permission' | null;
 
 export function Gateway({ children }: { readonly children: ReactNode }): ReactElement {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const at = appT(lang);
   const [intro, setIntro] = useState<Intro>(() =>
-    pinned || cached() !== null || readPref(WELCOMED_PREF) ? null : 'welcome'
+    pinned || readPref(GATEWAY_PREF) || readPref(WELCOMED_PREF) ? null : 'welcome'
   );
-  const { found, slow, quiet, stock, access, use } = useGateway(intro === null);
   const [installing, setInstalling] = useState<InstallTarget | null>(null);
   const [typing, setTyping] = useState(false);
-  if (found) {
-    // One tree either way: the page keeps its state when the pill comes and goes.
-    const dimmed = quiet === 'quiet';
-    return (
-      <View style={{ flex: 1 }}>
-        <View
-          style={[{ flex: 1 }, dimmed && s.dim]}
-          pointerEvents={dimmed ? 'none' : 'auto'}
-          aria-hidden={dimmed}
-        >
-          {children}
-        </View>
-        {dimmed && (
-          <View style={s.pillAt} pointerEvents="none">
-            <View role="status" style={s.pill}>
-              <Spinner small />
-              <Text style={s.pillText}>{at('findingSpeakers')}…</Text>
-            </View>
-          </View>
-        )}
-      </View>
-    );
+  const { active, slow, stock, access, connect, stale, forget, restart } = useGateway(
+    intro === null && !installing && !typing
+  );
+  if (active) {
+    if (pinned) setGateway(pinned);
+    return <View style={{ flex: 1 }}>{children}</View>;
   }
   if (intro === 'welcome') return <Welcome onNext={() => setIntro('permission')} />;
   if (intro === 'permission') {
@@ -460,7 +435,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
             {at('addressText')}
           </Text>
         </View>
-        <AddressForm onFound={use} />
+        <AddressForm onFound={connect} />
       </ScrollView>
     );
   }
@@ -471,7 +446,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
       onClose={() => setInstalling(null)}
       onDone={(origin) => {
         setInstalling(null);
-        use(origin);
+        connect(origin);
       }}
     />
   );
@@ -481,11 +456,24 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
         <Text role="heading" aria-level={1} style={s.title}>
           {at('yourSpeakers')}
         </Text>
-        <View role="status" style={s.searching}>
-          <Spinner small />
-          <Text style={s.sub}>{at('searching')}</Text>
-        </View>
+        {!slow && (
+          <View role="status" style={s.searching}>
+            <Spinner small />
+            <Text style={s.sub}>{at('searching')}</Text>
+          </View>
+        )}
       </View>
+      {stale && (
+        <View style={s.row}>
+          <View style={s.rowText}>
+            <Text style={s.rowName}>{stale}</Text>
+            <Text style={s.rowSub}>{t('offline')}</Text>
+          </View>
+          <Button variant="ghost" onPress={forget}>
+            {t('wifiForget')}
+          </Button>
+        </View>
+      )}
       {stock.length > 0 && (
         <Text role="heading" aria-level={2} style={s.section}>
           {at('withBose')}
@@ -499,13 +487,18 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
           onInstall={() => setInstalling({ ip: item.ip, speaker: item.speaker })}
         />
       ))}
-      <Pending line={stock.length > 0} />
-      {stock.length === 0 && <Pending line />}
-      {stock.length === 0 && <Pending line />}
+      {!slow && <Pending line={stock.length > 0} />}
+      {!slow && stock.length === 0 && <Pending line />}
+      {!slow && stock.length === 0 && <Pending line />}
       <Text style={s.note}>
         {stock.length > 0 ? at('boseOnlyNote') : at(slow ? 'noSpeakersFound' : 'opensAtOnce')}
       </Text>
       <View style={[o.actions, { marginTop: 'auto', paddingHorizontal: 16, paddingBottom: 28 }]}>
+        {slow && (
+          <Button variant="ghost" style={o.other} onPress={restart}>
+            {t('wifiSearchAgain')}
+          </Button>
+        )}
         <Button variant="ghost" style={o.other} onPress={() => setInstalling('unseen')}>
           {at('notListed')}
         </Button>

@@ -120,14 +120,14 @@ export function browseStock({
   );
 }
 
-// When mDNS finds no Bose speaker (not every network passes it on), the app asks every
-// address of the phone's own /24 network for Bose's /info on 8090, as the installer does.
-// Read-only; SoundTap itself does not answer there. Stops when cancelled() holds.
-const SCAN_AT_ONCE = 32;
+// Re-read the phone address on every fallback. A Bose announcement does not guarantee
+// that SoundTap announcements make it through too, so check both endpoints.
+const SCAN_AT_ONCE = 16;
 const SCAN_MS = 1500;
 
-export async function scanStock(
+export async function scanNetwork(
   onFound: (ip: string, speaker: StockSpeaker) => void,
+  probe: (origin: string, ms: number) => Promise<void>,
   cancelled: () => boolean
 ): Promise<void> {
   let own: string;
@@ -136,15 +136,22 @@ export async function scanStock(
   } catch {
     return;
   }
-  const m = /^(?<net>(?:10|172|192)\.\d{1,3}\.\d{1,3})\.(?<host>\d{1,3})$/u.exec(own);
+  const m =
+    /^(?<net>(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3})\.(?<host>\d{1,3})$/u.exec(
+      own
+    );
   const net = m?.groups?.['net'];
   if (!net) return;
   const hosts = Array.from({ length: 254 }, (_, i) => `${net}.${i + 1}`).filter((h) => h !== own);
   for (let i = 0; i < hosts.length && !cancelled(); i += SCAN_AT_ONCE) {
     await Promise.all(
       hosts.slice(i, i + SCAN_AT_ONCE).map(async (ip) => {
-        const speaker = await stockInfo(ip, SCAN_MS);
-        if (speaker && !cancelled()) onFound(ip, speaker);
+        await Promise.all([
+          probe(`http://${ip}`, SCAN_MS),
+          stockInfo(ip, SCAN_MS).then((speaker) => {
+            if (speaker && !cancelled()) onFound(ip, speaker);
+          }),
+        ]);
       })
     );
   }
