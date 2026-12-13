@@ -479,7 +479,7 @@
       <p data-i18n="route.mobile">On a phone or tablet, choose “Without internet”. On Android, you can also use the app.</p>
     </div>
     <nav class="choices" aria-label="How do you want to install?" data-i18n-label="route.title">
-      <a class="choice" href="https://play.google.com/store/apps/details?id=app.soundtap" target="_blank" rel="noopener">
+      <a class="choice" id="routeAndroid" href="https://play.google.com/store/apps/details?id=app.soundtap" target="_blank" rel="noopener">
         <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
         <span class="choice-text">
           <span class="choice-title"><span>Android · Google Play</span> <span class="badge" data-i18n="s3.badge">Easiest</span></span>
@@ -1000,7 +1000,13 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
     const ua = navigator.userAgent;
     const platform = (navigator.userAgentData && navigator.userAgentData.platform) || ua;
     let currentOs = /Win/.test(platform) ? 'windows' : /Mac|iPhone|iPad/.test(platform) ? 'mac' : 'linux';
-    const mobile = /Android|iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+    const mobile = ios || /Android/.test(ua);
+    if (ios) {
+      const android = $('routeAndroid');
+      android.querySelector('.badge').hidden = true;
+      android.parentElement.append(android);
+    }
     $('mobileNote').hidden = !mobile;
     $('routeComputer').classList.toggle('first', !mobile);
     function showOs(os) {

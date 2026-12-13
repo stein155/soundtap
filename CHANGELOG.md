@@ -14,7 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Changed
 
 - The README now has side-by-side buttons for the web installer and Google Play.
-- The web installer now explains which options work on a phone or tablet and opens Google Play in a new tab.
+- The web installer now explains which options work on a phone or tablet and opens Google Play in a new tab. On iPhone and iPad, the Android app appears last.
 
 ## [v0.1.0-alpha.31] - 2026-12-13
 
