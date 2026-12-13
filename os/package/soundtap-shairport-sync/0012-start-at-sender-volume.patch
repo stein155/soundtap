@@ -1,0 +1,92 @@
+From: SoundTap contributors
+Subject: [PATCH] Start at this sender's volume or the configured minimum
+
+The initial pvol reaches SoundTap's mixer even with ignore_volume_control.
+Never borrow another connection's last level. Use the same lock for the
+initial metadata and live updates, including a pending SET_PARAMETER.
+
+Upstream: SoundTap-specific
+
+diff --git a/player.c b/player.c
+index 1be6975..ed00aea 100644
+--- a/player.c
++++ b/player.c
+@@ -3347,10 +3347,18 @@ void statistics_item(const char *heading, const char *format, ...) {
+   statistics_column++;
+ }
+ 
++static void apply_volume_locked(double airplay_volume, rtsp_conn_info *conn);
++
++static double connection_volume_locked(rtsp_conn_info *conn) {
++  return conn->own_airplay_volume_set ? conn->own_airplay_volume : config.default_airplay_volume;
++}
++
+ double suggested_volume(rtsp_conn_info *conn) {
+-  double response = config.airplay_volume;
+-  if ((conn != NULL) && (conn->own_airplay_volume_set != 0)) {
+-    response = conn->own_airplay_volume;
++  double response = config.default_airplay_volume;
++  if (conn != NULL) {
++    pthread_mutex_lock(&conn->volume_control_mutex);
++    response = connection_volume_locked(conn);
++    pthread_mutex_unlock(&conn->volume_control_mutex);
+   }
+   return response;
+ }
+@@ -3742,12 +3750,10 @@ void *player_thread_func(void *arg) {
+ 
+   pthread_setcancelstate(oldState, NULL);
+ 
+-  // if not already set, set the volume to the pending_airplay_volume, if any, or otherwise to the
+-  // suggested volume.
+-
+-  double initial_volume = suggested_volume(conn);
+-  debug(2, "Set initial volume to %.6f.", initial_volume);
+-  player_volume(initial_volume, conn); // will contain a cancellation point if asked to wait
++  // Serialize the initial pvol with SET_PARAMETER so a newer slider value always wins.
++  pthread_mutex_lock(&conn->volume_control_mutex);
++  apply_volume_locked(connection_volume_locked(conn), conn);
++  pthread_mutex_unlock(&conn->volume_control_mutex);
+ 
+   debug(2, "Play begin");
+ 
+@@ -5121,6 +5127,12 @@ static void player_send_volume_metadata(uint8_t vol_mode_both, double airplay_vo
+ 
+ void player_volume_without_notification(double airplay_volume, rtsp_conn_info *conn) {
+   pthread_mutex_lock(&conn->volume_control_mutex);
++  apply_volume_locked(airplay_volume, conn);
++  conn->own_airplay_volume_set = 1;
++  pthread_mutex_unlock(&conn->volume_control_mutex);
++}
++
++static void apply_volume_locked(double airplay_volume, rtsp_conn_info *conn) {
+   // first, see if we are hw only, sw only, both with hw attenuation on the top or both with sw
+   // attenuation on top
+ 
+@@ -5336,9 +5348,7 @@ void player_volume_without_notification(double airplay_volume, rtsp_conn_info *c
+           volume_mode, airplay_volume, software_attenuation / 100.0, hardware_attenuation / 100.0);
+   }
+   // here, store the volume for possible use in the future
+-  config.airplay_volume = airplay_volume;
+   conn->own_airplay_volume = airplay_volume;
+-  pthread_mutex_unlock(&conn->volume_control_mutex);
+ }
+ 
+ void player_volume(double airplay_volume, rtsp_conn_info *conn) {
+diff --git a/rtsp.c b/rtsp.c
+index d591e48..f263bc0 100644
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -3356,10 +3356,10 @@ void handle_set_parameter_parameter(rtsp_conn_info *conn, rtsp_message *req,
+         else
+           debug(1, "Connection %d: fail to set player volume to %.3f. Principal conn is NULL.",
+                 conn->connection_number, volume);
+-      }
+-      if (conn != NULL) {
++        pthread_mutex_lock(&conn->volume_control_mutex);
+         conn->own_airplay_volume = volume;
+         conn->own_airplay_volume_set = 1;
++        pthread_mutex_unlock(&conn->volume_control_mutex);
+       }
+       pthread_cleanup_pop(1); // release the principal_conn lock
+                               // #ifdef CONFIG_DBUS_INTERFACE

@@ -9,6 +9,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -94,6 +96,41 @@ func TestAirplayVolumePercent(t *testing.T) {
 		if ok != c.ok || (ok && got != c.want) {
 			t.Errorf("airplayVolumePercent(%q) = (%d,%v); want (%d,%v)", c.payload, got, ok, c.want, c.ok)
 		}
+	}
+}
+
+func TestAirplayStartupVolume(t *testing.T) {
+	t.Parallel()
+
+	conf, err := os.ReadFile("../../../os/overlay/etc/shairport-sync.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Shairport emits the configured default as pvol before a late sender volume.
+	match := regexp.MustCompile(`(?m)^\s*default_airplay_volume\s*=\s*(-?[0-9]+\.[0-9]+);`).FindSubmatch(conf)
+	if match == nil {
+		t.Fatal("missing AirPlay default, shairport would start at -24 dB")
+	}
+
+	ctx := context.Background()
+	spk := speakerstate.New()
+	if err := spk.SetVolume(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	spk.MarkMuted()
+	log := slog.New(slog.DiscardHandler)
+
+	for _, db := range []string{string(match[1]), "-144.00"} {
+		if !airplayVolumeItem(ctx, spk, db+",0,0,0", log) || !spk.Muted() || spk.StatusSnapshot().Volume != 0 {
+			t.Fatalf("startup pvol %s did not preserve muted zero", db)
+		}
+	}
+
+	// A genuine sender setting of 20 must still work.
+	if !airplayVolumeItem(ctx, spk, "-24.00,0,0,0", log) || spk.StatusSnapshot().Output() != 20 {
+		t.Fatal("sender volume 20 ignored")
 	}
 }
 
