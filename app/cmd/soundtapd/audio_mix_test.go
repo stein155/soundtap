@@ -675,6 +675,7 @@ func TestTapHoldsBackLongSilence(t *testing.T) {
 			drained += k
 		}
 	}
+
 	tap.Tap(block)
 
 	if n := drain(); n != 0 {
