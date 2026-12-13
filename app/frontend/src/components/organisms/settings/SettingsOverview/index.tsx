@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { InlineLink } from '../../../../ui/InlineLink';
 import { paragraph } from '../../../../ui/roles';
 import { asDiv, color, inheritFont, leading } from '../../../../ui/tokens';
 import { useEffect, useEffectEvent, useState, type ReactElement } from 'react';
@@ -166,6 +167,14 @@ function About({ rooms }: { readonly rooms: Room[] }) {
         <Text {...paragraph} style={about.text}>
           {t('aboutNotBose')}
         </Text>
+        {Platform.OS === 'web' && (
+          <Text {...paragraph} style={about.text}>
+            {t('donationPurpose')}{' '}
+            <InlineLink href="https://github.com/sponsors/stein155">
+              {t('supportSoundTap')}
+            </InlineLink>
+          </Text>
+        )}
       </View>
     </>
   );

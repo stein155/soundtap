@@ -73,6 +73,9 @@ const sv: Messages = {
   language: 'Språk',
   languageFailed: 'Språket kunde inte läsas in. Försök igen.',
   about: 'Om SoundTap',
+  donationPurpose:
+    'Donationer stöder SoundTap och Android-appen. Nästa mål är en iOS-app i App Store.',
+  supportSoundTap: 'Stöd SoundTap',
   aboutLicense: 'Öppen källkod under GPL-3.0-licensen.',
   aboutNotBose:
     'SoundTap är ett oberoende projekt utan koppling till Bose. Bose och SoundTouch är varumärken som tillhör Bose Corporation.',

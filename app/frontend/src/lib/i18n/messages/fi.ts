@@ -73,6 +73,9 @@ const fi: Messages = {
   language: 'Kieli',
   languageFailed: 'Kieltä ei voitu ladata. Yritä uudelleen.',
   about: 'Tietoja SoundTapista',
+  donationPurpose:
+    'Lahjoitukset tukevat SoundTapin ja Android-sovelluksen kehitystä. Seuraava tavoite on iOS-sovellus App Storessa.',
+  supportSoundTap: 'Tue SoundTapia',
   aboutLicense: 'Avoin lähdekoodi GPL-3.0-lisenssillä.',
   aboutNotBose:
     'SoundTap on itsenäinen projekti, jolla ei ole yhteyttä Boseen. Bose ja SoundTouch ovat Bose Corporationin tavaramerkkejä.',

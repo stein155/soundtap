@@ -74,6 +74,9 @@ const en = {
   language: 'Language',
   languageFailed: 'That language couldn’t be loaded. Try again.',
   about: 'About SoundTap',
+  donationPurpose:
+    'Donations fund SoundTap and its Android app. Next goal: an iOS app available in the App Store.',
+  supportSoundTap: 'Support SoundTap',
   aboutLicense: 'Open source under the GPL-3.0 licence.',
   aboutNotBose:
     'SoundTap is an independent project, not affiliated with Bose. Bose and SoundTouch are trademarks of Bose Corporation.',

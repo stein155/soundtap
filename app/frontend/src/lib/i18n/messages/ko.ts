@@ -72,6 +72,9 @@ const ko: Messages = {
   language: '언어',
   languageFailed: '이 언어를 불러올 수 없습니다. 다시 시도하십시오.',
   about: 'SoundTap 정보',
+  donationPurpose:
+    '후원금은 SoundTap과 Android 앱 개발에 쓰입니다. 다음 목표는 App Store에 iOS 앱을 출시하는 것입니다.',
+  supportSoundTap: 'SoundTap 후원하기',
   aboutLicense: 'GPL-3.0 라이선스의 오픈 소스입니다.',
   aboutNotBose:
     'SoundTap은 독립 프로젝트이며 Bose와 관련이 없습니다. Bose 및 SoundTouch는 Bose Corporation의 상표입니다.',

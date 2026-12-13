@@ -75,6 +75,9 @@ const fr: Messages = {
   language: 'Langue',
   languageFailed: 'Impossible de charger cette langue. Réessayez.',
   about: 'À propos de SoundTap',
+  donationPurpose:
+    'Les dons financent SoundTap et son app Android. Prochain objectif : une app iOS sur l’App Store.',
+  supportSoundTap: 'Soutenir SoundTap',
   aboutLicense: 'Open source sous licence GPL-3.0.',
   aboutNotBose:
     'SoundTap est un projet indépendant, sans lien avec Bose. Bose et SoundTouch sont des marques de Bose Corporation.',

@@ -72,6 +72,9 @@ const sl: Messages = {
   language: 'Jezik',
   languageFailed: 'Tega jezika ni bilo mogoče naložiti. Poskusite znova.',
   about: 'O SoundTapu',
+  donationPurpose:
+    'Donacije podpirajo SoundTap in aplikacijo za Android. Naslednji cilj je aplikacija za iOS v trgovini App Store.',
+  supportSoundTap: 'Podpri SoundTap',
   aboutLicense: 'Odprta koda pod licenco GPL-3.0.',
   aboutNotBose:
     'SoundTap je neodvisen projekt, ki ni povezan z družbo Bose. Bose in SoundTouch sta blagovni znamki družbe Bose Corporation.',

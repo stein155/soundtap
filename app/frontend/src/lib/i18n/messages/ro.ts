@@ -74,6 +74,9 @@ const ro: Messages = {
   language: 'Limbă',
   languageFailed: 'Această limbă nu a putut fi încărcată. Încercați din nou.',
   about: 'Despre SoundTap',
+  donationPurpose:
+    'Donațiile susțin SoundTap și aplicația pentru Android. Următorul obiectiv este o aplicație pentru iOS în App Store.',
+  supportSoundTap: 'Susține SoundTap',
   aboutLicense: 'Open source sub licența GPL-3.0.',
   aboutNotBose:
     'SoundTap este un proiect independent, fără legătură cu Bose. Bose și SoundTouch sunt mărci comerciale ale Bose Corporation.',

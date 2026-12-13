@@ -75,6 +75,9 @@ const ja: Messages = {
   language: '言語',
   languageFailed: 'この言語を読み込めませんでした。もう一度お試しください。',
   about: 'SoundTapについて',
+  donationPurpose:
+    '寄付は SoundTap と Android アプリの開発に役立ちます。次の目標は iOS アプリの App Store での公開です。',
+  supportSoundTap: 'SoundTap を支援する',
   aboutLicense: 'GPL-3.0ライセンスのオープンソースです。',
   aboutNotBose:
     'SoundTapは独立したプロジェクトであり、Boseとは関係ありません。BoseおよびSoundTouchはBose Corporationの商標です。',

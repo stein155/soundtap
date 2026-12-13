@@ -76,6 +76,9 @@ const el: Messages = {
   language: 'Γλώσσα',
   languageFailed: 'Δεν ήταν δυνατή η φόρτωση αυτής της γλώσσας. Δοκιμάστε ξανά.',
   about: 'Πληροφορίες για το SoundTap',
+  donationPurpose:
+    'Οι δωρεές στηρίζουν το SoundTap και την εφαρμογή Android. Επόμενος στόχος είναι μια εφαρμογή iOS στο App Store.',
+  supportSoundTap: 'Στηρίξτε το SoundTap',
   aboutLicense: 'Ανοιχτός κώδικας με άδεια GPL-3.0.',
   aboutNotBose:
     'Το SoundTap είναι ανεξάρτητο έργο και δεν συνδέεται με την Bose. Οι ονομασίες Bose και SoundTouch είναι εμπορικά σήματα της Bose Corporation.',
