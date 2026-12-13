@@ -108,18 +108,21 @@ func TestAirplayStartupVolume(t *testing.T) {
 	}
 
 	// Shairport emits the configured default as pvol before a late sender volume.
-	match := regexp.MustCompile(`(?m)^\s*default_airplay_volume\s*=\s*(-?[0-9]+\.[0-9]+);`).FindSubmatch(conf)
+	match := regexp.MustCompile(`(?m)^\s*default_airplay_volume\s*=\s*(-?\d+\.\d+);`).FindSubmatch(conf)
 	if match == nil {
 		t.Fatal("missing AirPlay default, shairport would start at -24 dB")
 	}
 
 	ctx := context.Background()
 	spk := speakerstate.New()
-	if err := spk.SetVolume(ctx, 0); err != nil {
+
+	err = spk.SetVolume(ctx, 0)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	spk.MarkMuted()
+
 	log := slog.New(slog.DiscardHandler)
 
 	for _, db := range []string{string(match[1]), "-144.00"} {
