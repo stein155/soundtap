@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, type ReactElement } from 'react';
-import { Text, View } from 'react-native';
+import { lazy, Suspense, useState, type ReactElement } from 'react';
+import { Platform, Text, View } from 'react-native';
 import { EqualizerBars } from '../../atoms/EqualizerBars';
 import { Icon } from '../../atoms/Icon';
 import { PairAlone } from '../SpeakerCard/PairAlone';
@@ -22,6 +22,7 @@ import { sp } from './look';
 import { SpeakerActions } from './Actions';
 import { Disc, SheetBody } from './parts';
 
+const AddSpeaker = lazy(async () => import('./AddSpeaker'));
 const moreGlyph = { display: 'block', color: color.ink3 } as const;
 
 interface Props {
@@ -131,6 +132,11 @@ export function SpeakersSheet({
               </View>
             </SetMenu>
             {lead && <PairAlone room={lead} grouped={false} />}
+            {Platform.OS === 'web' && (
+              <Suspense fallback={null}>
+                <AddSpeaker />
+              </Suspense>
+            )}
           </SheetBody>
           <SpeakerActions
             room={menuRoom}

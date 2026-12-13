@@ -192,6 +192,7 @@ type Server struct {
 	userSources []string
 	// devices is every other SoundTap speaker the discovery layer has seen; see devices.go.
 	devices deviceRegistry
+	stock   stockRegistry
 	// capabilities is what this speaker can do, handed over by soundtapd at startup.
 	capabilities   []string
 	notifyClient   *http.Client

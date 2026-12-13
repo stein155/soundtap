@@ -315,8 +315,10 @@ func (m *Manager) OpenCore(ctx context.Context, running string) (CorePackage, er
 		return CorePackage{}, ErrCoreCurrent
 	}
 
-	tag := strings.TrimSpace(rel.TagName)
+	return m.openTag(ctx, strings.TrimSpace(rel.TagName))
+}
 
+func (m *Manager) openTag(ctx context.Context, tag string) (CorePackage, error) {
 	asset, ok := coreAsset(tag)
 	if !ok {
 		return CorePackage{}, fmt.Errorf("release %q %w", tag, errNotCoreRelease)

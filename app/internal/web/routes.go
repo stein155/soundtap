@@ -26,6 +26,9 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("GET /api/docs", s.docs)
 	mux.HandleFunc("GET /api/openapi.json", s.openapi)
 	mux.HandleFunc("GET /api/devices", s.devicesHandler)
+	mux.HandleFunc("GET /api/stock", s.stockList)
+	mux.HandleFunc("GET /api/stock/{id}", s.stockStatus)
+	mux.HandleFunc("POST /api/stock/{id}", s.stockInstall)
 	// Control another speaker through this one; see deviceproxy.go for why this is a
 	// proxy rather than a CORS header.
 	// Per method rather than one method-less pattern: a pattern with no method

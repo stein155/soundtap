@@ -31,6 +31,7 @@ func routeAccess() map[string]string {
 		// Reading state. Nothing here returns a password: /api/backup leaves them out, and
 		// /api/wifi/saved lists names only.
 		"GET /api/info": open, "GET /api/docs": open, "GET /api/openapi.json": open,
+		"GET /api/stock": open, "GET /api/stock/{id}": open, "POST /api/stock/{id}": open,
 		"GET /api/devices": open, "GET /api/presets": open, "GET /api/recent": open,
 		"GET /api/favorites": open, "GET /api/sleep": open, "GET /api/user-sources": open,
 		"GET /api/now": open, "GET /api/position": open, "GET /api/events": open,

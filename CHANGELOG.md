@@ -9,6 +9,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Added
 
+- In Speakers at soundtap.local, you can now find another supported Bose SoundTouch on your network and install SoundTap on it.
+
 - You can now install SoundTap with the free Android app on Google Play or use the web installer as before.
 
 ### Changed

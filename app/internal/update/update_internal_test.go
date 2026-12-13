@@ -287,6 +287,36 @@ func TestOpenCore(t *testing.T) {
 
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
+	const feedPath = "/" + Repo + "/releases/download/os-v0.2.0/soundtouch"
+
+	const validFeed = `<INDEX><DEVICE><HARDWARE><RELEASE HTTPHOST="https://github.com"
+ URLPATH="` + Repo + `/releases/download/os-v0.2.0"><IMAGE FILENAME="SoundTap-Core-0.2.0.stu" LENGTH="13"/>
+ </RELEASE></HARDWARE></DEVICE></INDEX>`
+
+	hub[feedPath] = validFeed
+
+	feed, err := mgr.StockFeed(t.Context())
+	if err != nil || feed != "https://github.com/"+Repo+"/releases/download/os-v0.2.0/soundtouch" {
+		t.Fatalf("feed %q: %v", feed, err)
+	}
+
+	hub[feedPath] = strings.ReplaceAll(validFeed, "https://github.com", "https://example.org")
+
+	_, err = mgr.StockFeed(t.Context())
+	if !errors.Is(err, errStockFeed) {
+		t.Fatal("stock feed accepted a different origin")
+	}
+
+	hub[feedPath] = validFeed
+	hub[asset] = "changed"
+
+	_, err = mgr.StockFeed(t.Context())
+	if err == nil {
+		t.Fatal("stock feed accepted a different package")
+	}
+
+	hub[asset] = "package bytes"
+
 	pkg, err := mgr.OpenCore(context.Background(), "0.1.0")
 	if err != nil {
 		t.Fatal(err)
