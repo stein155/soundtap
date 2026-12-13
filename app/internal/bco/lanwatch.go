@@ -322,21 +322,46 @@ func radioCheck(ping func() bool, rxCount func() (uint64, bool)) func() bool {
 	}
 }
 
-// lanRxPackets is the received-frame counter of the own BCO link's netdev.
+// lanRxPackets is the received-frame counter of the BCO link's ports. On the own link the
+// radio's frames arrive on wlan0 and the wired port's on eth0: bcolink0, the USB netdev under
+// them, counts none (rx_packets stays 0 on a healthy ST20), so reading it left a working
+// radio without evidence and a failing ping power-cycled it every ~12 minutes. Any other link
+// is its own netdev.
 func lanRxPackets() (uint64, bool) {
-	n := lanNetdev()
-	if n == "" {
+	netdev := lanNetdev()
+	if netdev == "" {
 		return 0, false
 	}
 
-	b, err := os.ReadFile("/sys/class/net/" + n + "/statistics/rx_packets")
-	if err != nil {
-		return 0, false
+	if usbID(netdev) == ownLink {
+		return rxPackets("/sys/class/net", "wlan0", "eth0")
 	}
 
-	v, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
+	return rxPackets("/sys/class/net", netdev)
+}
 
-	return v, err == nil
+// rxPackets sums rx_packets under root over netdevs; found is false when none could be read.
+func rxPackets(root string, netdevs ...string) (uint64, bool) {
+	var (
+		sum   uint64
+		found bool
+	)
+
+	for _, n := range netdevs {
+		b, err := os.ReadFile(filepath.Join(root, n, "statistics", "rx_packets"))
+		if err != nil {
+			continue
+		}
+
+		v, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
+		if err != nil {
+			continue
+		}
+
+		sum, found = sum+v, true
+	}
+
+	return sum, found
 }
 
 // pingTimeout bounds lanAnswers' ping, whose own reply wait is 3 s (-W3).

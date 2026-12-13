@@ -398,6 +398,69 @@ func TestRadioCheckJudgesTheRadioNotTheGateway(t *testing.T) {
 	}
 }
 
+// On the own BCO link the frames arrive on wlan0 and eth0 while bcolink0 stays at 0, also on a
+// healthy ST20. A gateway that does not answer ping must not look like a wedge then: the
+// count has to follow wlan0, or a working radio is power-cycled every ~12 minutes.
+func TestRadioCheckCountsTheOwnLinksPortsNotBcolink0(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	setRx := func(netdev string, count uint64) {
+		t.Helper()
+
+		dir := filepath.Join(root, netdev, "statistics")
+
+		err := os.MkdirAll(dir, 0o700)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = os.WriteFile(filepath.Join(dir, "rx_packets"), []byte(strconv.FormatUint(count, 10)+"\n"), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	setRx("bcolink0", 0)
+	setRx("wlan0", 100)
+
+	noPing := func() bool { return false }
+	healthy := radioCheck(noPing, func() (uint64, bool) { return rxPackets(root, "wlan0", "eth0") })
+	healthy() // the first check has nothing to compare with
+
+	for i := range 5 {
+		setRx("wlan0", uint64(200+i))
+
+		if !healthy() {
+			t.Fatalf("check %d: a radio receiving on wlan0 failed because bcolink0 counts none", i)
+		}
+	}
+
+	// What lanRxPackets used to read: no evidence however much the radio receives.
+	if n, ok := rxPackets(root, "bcolink0"); !ok || n != 0 {
+		t.Fatalf("bcolink0 = %d, %v; the fixture is meant to keep it at 0", n, ok)
+	}
+
+	wedged := radioCheck(noPing, func() (uint64, bool) { return rxPackets(root, "wlan0", "eth0") })
+	wedged()
+
+	for i := range 5 {
+		if wedged() {
+			t.Fatalf("check %d: a radio that receives nothing on wlan0 or eth0 passed", i)
+		}
+	}
+
+	// The wired port counts too, and a port that is missing is not an error.
+	setRx("eth0", 3)
+
+	if got, ok := rxPackets(root, "wlan0", "eth0"); !ok || got != 204+3 {
+		t.Fatalf("rxPackets = %d, %v, want wlan0 + eth0", got, ok)
+	}
+
+	if _, ok := rxPackets(t.TempDir(), "wlan0", "eth0"); ok {
+		t.Fatal("no counters read, yet ok")
+	}
+}
+
 // A hung ip is given up after ipTimeout, so it cannot hold the LAN watch and its BCO power
 // cycle: both of the watch's routes to ip, the static address and the lease check, return.
 func TestLANWatchGivesUpOnAHungIP(t *testing.T) {
