@@ -56,6 +56,7 @@ func TestRebootSpeakerSavesBeforeFade(t *testing.T) {
 	life.cancel = func() { order = append(order, "cancel") }
 	save := func() { order = append(order, "save") }
 	fade := func() { order = append(order, "audio off") }
+
 	life.savePrefs.Store(&save)
 	life.fadeOut.Store(&fade)
 
@@ -71,6 +72,7 @@ func TestRebootSpeakerSavesBeforeFade(t *testing.T) {
 	}
 
 	order = nil
+
 	life.shutdown()
 
 	if strings.Join(order, ",") != "save,audio off,cancel" {
