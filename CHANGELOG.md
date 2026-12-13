@@ -20,6 +20,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - The Terminal installer on macOS no longer stops with a syntax error before looking for speakers.
 - AirPlay starts at the sender’s volume and stays at zero while waiting for it. Connecting no longer briefly raises a muted speaker to volume 20.
+- Multiroom diagnostics no longer count silence during startup as a playback stall.
 
 ## [v0.1.0-alpha.31] - 2026-12-13
 

@@ -675,6 +675,20 @@ func TestTapHoldsBackLongSilence(t *testing.T) {
 			drained += k
 		}
 	}
+	tap.Tap(block)
+
+	if n := drain(); n != 0 {
+		t.Fatalf("tap passed %d bytes of startup silence", n)
+	}
+
+	block[100] = 1
+	tap.Tap(block)
+
+	if n := drain(); n != len(block) {
+		t.Fatalf("tap passed %d bytes at startup, want %d", n, len(block))
+	}
+
+	block[100] = 0
 	sent := 0
 
 	for range 2 * tapSilenceHold / len(block) {

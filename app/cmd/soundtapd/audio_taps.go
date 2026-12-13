@@ -221,7 +221,9 @@ type tapWriter struct {
 
 // newTapWriter writes to primary and, while on, taps every block into the pipe tapFD.
 func newTapWriter(primary io.Writer, tapFD int, on *atomic.Bool, stalls *tapStalls) *tapWriter {
-	return &tapWriter{primary: primary, tapFD: tapFD, on: on, stalls: stalls, buf: nil, quiet: 0}
+	// Start with the silence hold exhausted. Until the first sound, a slow-starting
+	// snapserver would only drop standby silence and report a spurious stall.
+	return &tapWriter{primary: primary, tapFD: tapFD, on: on, stalls: stalls, buf: nil, quiet: tapSilenceHold}
 }
 
 // tapSilenceHold is how much digital silence still goes to snapserver. The Mixer feeds the
@@ -254,7 +256,8 @@ func (w *tapWriter) Tap(pcm []byte) {
 	}
 
 	if audio.AllZero(pcm) {
-		if w.quiet += len(pcm); w.quiet > tapSilenceHold {
+		w.quiet = min(w.quiet+len(pcm), tapSilenceHold+1)
+		if w.quiet > tapSilenceHold {
 			w.stalls.stopNow()
 
 			return

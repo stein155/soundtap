@@ -220,3 +220,28 @@ func TestTapOffEndsItsStall(t *testing.T) {
 		t.Fatalf("stall still on after the tap went off; log %q", logged.String())
 	}
 }
+
+//nolint:paralleltest // changes package-wide state other tests read: the tap counters
+func TestTapCountsDropsFromFirstSound(t *testing.T) {
+	tap := newTapWriter(io.Discard, -1, new(atomic.Bool), newTapStalls(audio.BytesPerSecond, quietLog()))
+	tap.on.Store(true)
+
+	before := tapCounts()
+	block := make([]byte, 3840)
+	tap.Tap(block)
+
+	if got := tapCounts(); got != before {
+		t.Fatalf("startup silence changed counts from %v to %v", before, got)
+	}
+
+	block[100] = 1
+	tap.Tap(block)
+
+	want := before
+	want[0]++
+	want[1] += uint64(len(block) / tapFrameBytes)
+
+	if got := tapCounts(); got != want {
+		t.Fatalf("first sound with failed write: counts %v, want %v", got, want)
+	}
+}
