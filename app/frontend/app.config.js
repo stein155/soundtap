@@ -4,7 +4,15 @@
 // The phone app's Expo config: app.json, with the version of the SoundTap release it is built
 // from, and release builds signed with the Play upload key when this machine holds one.
 const { execFileSync } = require('node:child_process');
-const { withAppBuildGradle } = require('expo/config-plugins');
+const { copyFileSync, mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const {
+  AndroidConfig,
+  withAndroidManifest,
+  withAppBuildGradle,
+  withDangerousMod,
+  withMainActivity,
+} = require('expo/config-plugins');
 
 // The newest release tag, e.g. 0.1.0-alpha.28; app.json's version where git has none (a copy
 // of the tree without its history).
@@ -61,11 +69,90 @@ function withUploadSigning(config) {
   });
 }
 
+// Google TV and Android TV (Play's TV requirements): a launcher activity the TV home screen
+// lists, a banner, and no hard need for a touch screen or the leanback UI, so the one APK
+// stays on phones and tablets.
+function withTelevision(config) {
+  config = withAndroidManifest(config, (mod) => {
+    const manifest = mod.modResults.manifest;
+    const features = manifest['uses-feature'] ?? [];
+    for (const name of ['android.hardware.touchscreen', 'android.software.leanback']) {
+      if (!features.some((f) => f.$['android:name'] === name))
+        features.push({ $: { 'android:name': name, 'android:required': 'false' } });
+    }
+    manifest['uses-feature'] = features;
+    const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    app.$['android:banner'] = '@drawable/tv_banner';
+    const main = AndroidConfig.Manifest.getMainActivityOrThrow(mod.modResults);
+    const filters = (main['intent-filter'] ??= []);
+    const tv = 'android.intent.category.LEANBACK_LAUNCHER';
+    if (!filters.some((f) => f.category?.some((c) => c.$['android:name'] === tv)))
+      filters.push({
+        action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }],
+        category: [{ $: { 'android:name': tv } }],
+      });
+    return mod;
+  });
+  // The banner is 320 x 180 dp: 640 x 360 px, the xhdpi bucket.
+  config = withDangerousMod(config, [
+    'android',
+    (mod) => {
+      const res = join(mod.modRequest.platformProjectRoot, 'app/src/main/res/drawable-xhdpi');
+      mkdirSync(res, { recursive: true });
+      copyFileSync(
+        join(mod.modRequest.projectRoot, 'assets/tv-banner.png'),
+        join(res, 'tv_banner.png')
+      );
+      return mod;
+    },
+  ]);
+  // The activity is locked to portrait for phones. A tablet turns, and a TV is always
+  // landscape.
+  return withMainActivity(config, (mod) => {
+    let kt = mod.modResults.contents;
+    if (!kt.includes('SoundTapScreen')) {
+      kt = kt.replace(
+        'import android.os.Bundle\n',
+        `import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.os.Bundle
+`
+      );
+      kt = kt.replace(
+        '    super.onCreate(null)\n  }\n',
+        `    super.onCreate(null)
+    // SoundTapScreen: phones stay in portrait, as the manifest says.
+    if (isTelevision(this) || isTablet()) {
+      requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+    }
+  }
+
+  // Android's own "large" screen class (at least 480 x 640 dp), which a 7-inch tablet is;
+  // smallestScreenWidthDp lands just under 600 on some of them.
+  private fun isTablet(): Boolean =
+    (resources.configuration.screenLayout and Configuration.SCREENLAYOUT_SIZE_MASK) >=
+      Configuration.SCREENLAYOUT_SIZE_LARGE
+
+  private fun isTelevision(context: Context): Boolean =
+    (context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType ==
+      Configuration.UI_MODE_TYPE_TELEVISION
+`
+      );
+    }
+    mod.modResults.contents = kt;
+    return mod;
+  });
+}
+
 module.exports = ({ config }) => {
   const version = releaseVersion(config.version);
-  return withUploadSigning({
-    ...config,
-    version,
-    android: { ...config.android, versionCode: versionCode(version) },
-  });
+  return withTelevision(
+    withUploadSigning({
+      ...config,
+      version,
+      android: { ...config.android, versionCode: versionCode(version) },
+    })
+  );
 };

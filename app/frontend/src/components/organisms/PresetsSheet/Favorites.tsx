@@ -3,6 +3,7 @@
 
 import type { ReactElement } from 'react';
 import { Art, artLook } from '../../molecules/Art';
+import { HoldKey } from '../../atoms/HoldKey';
 import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
@@ -54,6 +55,36 @@ function FavoriteLoading() {
   );
 }
 
+// The favorite's picture and name, or what an empty one says.
+function FavoriteLabel({
+  item,
+  speaker,
+}: {
+  readonly item: RecentItem | undefined;
+  readonly speaker: string;
+}): ReactElement {
+  const { t } = useI18n();
+  return (
+    <>
+      {item ? (
+        <Art
+          src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
+          name={item.name}
+          look={artLook.favourite}
+        />
+      ) : (
+        <View aria-hidden style={[p.empty, { width: 48, height: 48 }]} />
+      )}
+      <View style={p.text}>
+        <Text numberOfLines={1} style={[p.name, !item && p.open]}>
+          {item ? item.name : t('presetOpen')}
+        </Text>
+        {item && <Text style={p.source}>{item.spotifyUri ? 'Spotify' : 'TuneIn'}</Text>}
+      </View>
+    </>
+  );
+}
+
 export function Favorites({
   items,
   loading = false,
@@ -100,23 +131,10 @@ export function Favorites({
               style={[p.main, p.favMain]}
               pressedStyle={p.pressed}
             >
-              {item ? (
-                <Art
-                  src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
-                  name={item.name}
-                  look={artLook.favourite}
-                />
-              ) : (
-                <View aria-hidden style={[p.empty, { width: 48, height: 48 }]} />
-              )}
-              <View style={p.text}>
-                <Text numberOfLines={1} style={[p.name, !item && p.open]}>
-                  {item ? item.name : t('presetOpen')}
-                </Text>
-                {item && <Text style={p.source}>{item.spotifyUri ? 'Spotify' : 'TuneIn'}</Text>}
-              </View>
+              <FavoriteLabel item={item} speaker={speaker} />
             </Tap>
           )}
+          <HoldKey label={t('moreFor', { name: t('favorite') })} onPress={hold} style={p.remove} />
           {item && !saving && (
             <Tap
               label={`${t('remove')} ${item.name}`}

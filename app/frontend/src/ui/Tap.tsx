@@ -20,8 +20,9 @@ import { mark } from './mark';
 import { useRingColour } from './ring';
 import { color } from './tokens';
 
-// Whether the last input was a key: the ring shows for keyboard focus only.
-let keyboard = false;
+// Whether the last input was a key: the ring shows for keyboard focus only. In the app a
+// touch never focuses a button, so a focus is a remote's D-pad or a keyboard's arrow.
+let keyboard = Platform.OS !== 'web';
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   document.addEventListener(
     'keydown',

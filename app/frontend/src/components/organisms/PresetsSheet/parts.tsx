@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { EqualizerBars } from '../../atoms/EqualizerBars';
 import { Spinner } from '../../atoms/Spinner';
+import { HoldKey } from '../../atoms/HoldKey';
 import { Icon } from '../../atoms/Icon';
 import { Art, artLook } from '../../molecules/Art';
 import { SheetModal, useSheetScroll } from '../../molecules/SheetModal';
@@ -50,11 +51,12 @@ export function PresetRow({
   const { t } = useI18n();
   const name = preset?.name.trim() || '?';
   const active = state !== 'idle';
+  const store = canStore ? onStore : undefined;
   return (
     <View role="listitem" style={[p.row, slot > 1 && p.between, active && p.active]}>
       <Tap
         onPress={preset ? onPlay : onEmpty}
-        onLongPress={canStore ? onStore : undefined}
+        onLongPress={store}
         style={p.main}
         pressedStyle={p.pressed}
       >
@@ -75,6 +77,7 @@ export function PresetRow({
         {state === 'playing' && <EqualizerBars />}
         {state === 'starting' && <Spinner small />}
       </Tap>
+      <HoldKey label={t('moreFor', { name: String(slot) })} onPress={store} style={p.remove} />
     </View>
   );
 }

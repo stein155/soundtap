@@ -3,8 +3,11 @@
 
 import type { ReactNode, ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { HoldKey } from '../../atoms/HoldKey';
 import { Icon } from '../../atoms/Icon';
+import { useI18n } from '../../../lib/i18n';
 import { Tap } from '../../../ui/Tap';
+import { isTV } from '../../../ui/tv';
 import {
   asDiv,
   bleed,
@@ -96,6 +99,22 @@ const s = StyleSheet.create({
     ...weight(400),
     color: color.ink3,
   },
+  grow: { flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
+  withMore: {
+    ...asDiv,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: color.surface,
+  },
+  more: {
+    ...asDiv,
+    flexShrink: 0,
+    width: 52,
+    height: 52,
+    marginRight: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chevron: { ...asDiv, flexShrink: 0 },
 });
 
@@ -112,15 +131,18 @@ export function ListRow({
   onHold,
   small = false,
 }: Props): ReactElement {
+  const { t } = useI18n();
   const after = useAfterRow();
   const hasArt = Boolean(art);
   const folder = !hasArt;
-  return (
+  // A remote cannot hold a row: on a TV the hold's action is a button beside it.
+  const more = isTV() && onHold !== undefined;
+  const row = (
     <Tap
       onPress={onPress}
       onLongPress={onHold}
       delayLongPress={HOLD_MS}
-      style={[s.row, small && s.small, folder && s.folder, after && s.after]}
+      style={[s.row, small && s.small, folder && s.folder, after && s.after, more && s.grow]}
       hoveredStyle={s.hovered}
     >
       {hasArt && <View style={[s.art, small && s.smallArt]}>{art}</View>}
@@ -140,5 +162,12 @@ export function ListRow({
         </View>
       )}
     </Tap>
+  );
+  if (!more) return row;
+  return (
+    <View style={s.withMore}>
+      {row}
+      <HoldKey label={t('moreFor', { name: title })} onPress={onHold} style={s.more} />
+    </View>
   );
 }

@@ -4,6 +4,8 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { asDiv, color, easeTransform, panY } from '../../../ui/tokens';
+import { isTV } from '../../../ui/tv';
+import { Stepper } from '../Stepper';
 import { useSliderPointer } from './useSliderPointer';
 
 interface Props {
@@ -37,6 +39,7 @@ const s = StyleSheet.create({
     ...panY,
   },
   tall: { height: 22 },
+  withKeys: { ...asDiv, flexDirection: 'row', alignItems: 'center', gap: 8, flexGrow: 1 },
   bar: {
     position: 'absolute',
     top: '50%',
@@ -86,7 +89,7 @@ export function Slider({
   const span = Math.max(1, max - min);
   const pct = ((value - min) / span) * 100;
   const originPct = ((origin - min) / span) * 100;
-  return (
+  const track = (
     <View
       {...props}
       role="slider"
@@ -107,6 +110,13 @@ export function Slider({
         ]}
       />
       <View style={[s.thumb, active && s.held, { left: `${pct}%` }]} />
+    </View>
+  );
+  if (!isTV()) return track;
+  return (
+    <View style={s.withKeys}>
+      {track}
+      <Stepper value={value} onChange={onChange} label={label} min={min} max={max} step={step} />
     </View>
   );
 }

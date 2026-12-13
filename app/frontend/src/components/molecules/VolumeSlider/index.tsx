@@ -8,6 +8,8 @@ import { useI18n } from '../../../lib/i18n';
 import { useRingColour } from '../../../ui/ring';
 import { ring, Tap, usedKeyboard } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
+import { isTV } from '../../../ui/tv';
+import { Stepper } from '../../atoms/Stepper';
 import { partsFor, v, type VolumeLook } from './look';
 import { coarse, useVolumePointer } from './pointer';
 
@@ -94,7 +96,7 @@ export function VolumeSlider({
           aria-valuemax={100}
           aria-valuenow={value}
           aria-valuetext={String(value)}
-          focusable
+          focusable={!isTV()}
           onFocus={() => setFocused(usedKeyboard())}
           onBlur={() => setFocused(false)}
           style={[
@@ -108,6 +110,7 @@ export function VolumeSlider({
           {coarse && <View style={v.reach} />}
         </View>
       </View>
+      {isTV() && <Stepper value={value} onChange={onChange} label={label} />}
       {showValue && (
         <Text aria-hidden style={parts.value}>
           {value}

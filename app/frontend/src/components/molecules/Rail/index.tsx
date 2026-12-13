@@ -5,7 +5,9 @@ import type { ReactElement, ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { Art, artLook } from '../Art';
+import { useI18n } from '../../../lib/i18n';
 import { Tap } from '../../../ui/Tap';
+import { isTV } from '../../../ui/tv';
 import { color, noLayer, noScrollbar } from '../../../ui/tokens';
 import { r } from './look';
 
@@ -90,7 +92,7 @@ export function Card({
   size = 'home',
   onPress,
   onLongPress,
-  more,
+  more: given,
 }: {
   readonly name: string;
   readonly sub?: string | undefined;
@@ -100,7 +102,12 @@ export function Card({
   readonly onLongPress?: (() => void) | undefined;
   readonly more?: { readonly label: string; readonly onPress: () => void } | undefined;
 }): ReactElement {
+  const { t } = useI18n();
   const look = { home: artLook.card, ribbon: artLook.ribbon, round: artLook.round }[size];
+  // A remote cannot hold a tile, so on a TV its long press is the ⋯ too.
+  const more =
+    given ??
+    (isTV() && onLongPress ? { label: t('moreFor', { name }), onPress: onLongPress } : undefined);
   return (
     <View
       role="listitem"

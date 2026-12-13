@@ -13,6 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - You can now install SoundTap with the free Android app on Google Play or use the web installer as before.
 - USB recovery now shows progress and the result on the SoundTouch 20 display. The SoundTouch 10 signals recovery and the result with its Wi-Fi light.
+- The Android app now also runs on Google TV and Android TV, where you control your speakers with the remote's D-pad. Tablets turn to landscape and back.
 
 ### Changed
 
