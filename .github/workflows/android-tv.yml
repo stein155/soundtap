@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Android TV and tablets
+
+# Builds the Android app against the demo speaker and drives it on emulators: a Google TV
+# with the remote's keys (every control reachable and focused, back closing sheets), and a
+# 7-inch and a 10-inch tablet turned both ways. The screenshots and the focus log are the
+# run's artifacts. Started by hand, and by a push to a wip/android-tv* branch; the app
+# itself is built and shipped by play.yml.
+on:
+  push:
+    branches: ["wip/android-tv**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build the app and the demo speaker's page
+        env:
+          CI: "1"
+          # The demo speaker on the host, as the emulator sees it.
+          EXPO_PUBLIC_SOUNDTAP_GATEWAY: http://10.0.2.2:8080
+          EXPO_PUBLIC_SOUNDTAP_NO_MDNS: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          SOUNDTAP_WEB_OUT_DIR="$PWD/dist" npx vite build
+          npx expo prebuild --clean --platform android --no-install
+          (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86,x86_64)
+          cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/AndroidManifest.xml"
+          mkdir -p "$RUNNER_TEMP/apk" && cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/"
+          cp -r dist "$RUNNER_TEMP/apk/dist"
+          cp android/app/src/main/java/app/soundtap/MainActivity.kt "$RUNNER_TEMP/apk/"
+          cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/apk/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: ${{ runner.temp }}/apk
+          retention-days: 3
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: tv
+            kind: tv
+            avd: system-images;android-34;android-tv;x86
+            device: tv_1080p
+          - name: tablet7
+            kind: tablet
+            avd: system-images;android-34;google_apis;x86_64
+            device: Nexus 7 2013
+          - name: tablet10
+            kind: tablet
+            avd: system-images;android-34;google_apis;x86_64
+            device: Nexus 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+          path: apk
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the demo speaker
+        run: node docs/tools/demo-server.mjs apk/dist 8080 0.0.0.0 &
+      - name: Boot the emulator
+        timeout-minutes: 15
+        env:
+          IMAGE: ${{ matrix.avd }}
+          DEVICE: ${{ matrix.device }}
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" | tail -n 5
+          ls -l "$ANDROID_HOME/emulator/emulator"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n ci -k "$IMAGE" -d "$DEVICE" --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -verbose >emulator.log 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          ls -l /dev/kvm || true
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          sleep 60
+          pgrep -a qemu || pgrep -a emulator || echo "no emulator process"
+          tail -n 40 emulator.log
+          timeout 300 adb wait-for-device || true
+          for _ in $(seq 1 60); do
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 5
+          done
+          tail -n 40 emulator.log
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+      - name: Drive the app
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node docs/tools/android-check.mjs "${{ matrix.kind }}" "out/${{ matrix.name }}" apk/app-release.apk
+          adb logcat -d -t 400 >"out/${{ matrix.name }}/logcat.txt" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
