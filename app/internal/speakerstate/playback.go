@@ -115,7 +115,41 @@ func (s *Speaker) StallPlayback(gen uint64) bool {
 // FailPlayback drops a buffering source back to STOP_STATE when the stream never
 // produced audio (no stream URL, ffmpeg refused to start, watchdog expired), so the
 // UI shows "off" instead of spinning forever. Ignored unless gen is still current.
-func (s *Speaker) FailPlayback(gen uint64) { s.setPlayStatusFor(gen, stateStop) }
+func (s *Speaker) FailPlayback(gen uint64) { s.FailPlaybackWhy(gen, "") }
+
+// FailPlaybackWhy is FailPlayback with a few words on the cause, which now-playing shows
+// while the selection stays failed.
+func (s *Speaker) FailPlaybackWhy(gen uint64, reason string) {
+	s.lock()
+	if s.stillBufferingLocked(gen) {
+		s.failReason = reason
+	}
+	s.unlock()
+
+	s.setPlayStatusFor(gen, stateStop)
+}
+
+// BeginRetry starts another attempt at a selection that already failed without ever
+// playing. The selection stays failed, with its reason, while the attempt runs: showing
+// buffering again on every retry hid that nothing played. ConfirmPlaying(gen) still
+// promotes it, FailPlaybackWhy(gen, ...) updates the reason. Where the selection is not in
+// the failed state it is BeginBuffering.
+func (s *Speaker) BeginRetry(source string) uint64 {
+	s.lock()
+
+	if s.source == sourceStandby || s.source != source || s.playStatus != stateStop || s.failedGen != s.playGen {
+		s.unlock()
+
+		return s.BeginBuffering(source)
+	}
+
+	s.playGen++
+	s.failedGen, s.retryGen = s.playGen, s.playGen
+	gen := s.playGen
+	s.unlock()
+
+	return gen
+}
 
 // EndPlayback marks the current attempt finished: a UPnP track played to its end. Unlike
 // FailPlayback it also ends an attempt already confirmed as playing. Ignored unless gen
@@ -161,7 +195,16 @@ func (s *Speaker) StillBuffering(gen uint64) bool {
 }
 
 func (s *Speaker) stillBufferingLocked(gen uint64) bool {
-	return s.playGen == gen && s.source != sourceStandby && s.playStatus == stateBuffering
+	if s.playGen != gen || s.source == sourceStandby {
+		return false
+	}
+
+	return s.playStatus == stateBuffering || s.retryingLocked(gen)
+}
+
+// retryingLocked: gen is a retry (BeginRetry) that has not played yet, shown as failed.
+func (s *Speaker) retryingLocked(gen uint64) bool {
+	return s.retryGen == gen && s.failedGen == gen && s.playStatus == stateStop
 }
 
 func (s *Speaker) setPlayStatusFor(gen uint64, status string) {

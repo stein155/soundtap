@@ -338,14 +338,14 @@ func (l *loop) finishUPnP() {
 
 // fail records an attempt that produced no audio: tell the UI, unless a dropped stream
 // is still inside its buffering grace, and schedule a retry instead of wedging.
-func (l *loop) fail(playGen uint64) {
+func (l *loop) fail(playGen uint64, reason string) {
 	if l.troubleAt.IsZero() {
 		l.troubleAt = time.Now()
 	}
 
 	giveUp := time.Since(l.troubleAt) >= outageGiveUp
 	if !l.heard || giveUp || time.Since(l.troubleAt) >= outageBuffering {
-		l.sp.FailPlayback(playGen)
+		l.sp.FailPlaybackWhy(playGen, reason)
 	} else if attempt := l.sp.BeginBuffering(l.cur.src); attempt != 0 {
 		// Still buffering, under a new attempt: a late confirmation of the failed
 		// one must not show PLAY.
@@ -383,7 +383,7 @@ func (l *loop) wait(ctx context.Context) bool {
 	case failedGen := <-l.noAudio:
 		if failedGen == l.activePlayGen {
 			l.stop()
-			l.fail(failedGen)
+			l.fail(failedGen, reasonNoAudio)
 		}
 	}
 
@@ -439,7 +439,7 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 		l.backoff = 0
 	}
 
-	l.fail(l.activePlayGen)
+	l.fail(l.activePlayGen, reasonDecoderExit)
 }
 
 // pass acts on the state as it is now.
@@ -577,7 +577,13 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	// From here the UI shows "buffering" until PCM actually reaches the DAC.
 	// playGen names this attempt so a slow stream cannot report on behalf of the
 	// station the user switched to in the meantime.
+	// A station that has not played yet and fails again stays shown as failed, with its
+	// reason, while the retry runs; a dropped stream (heard) shows buffering.
 	playGen := l.sp.BeginBuffering(src)
+	if !l.heard && !l.troubleAt.IsZero() {
+		playGen = l.sp.BeginRetry(src)
+	}
+
 	beganAt := time.Now()
 	l.activePlayGen = playGen
 
@@ -601,7 +607,7 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 			l.log.Warn("no stream url", "src", src, "loc", safehttp.LogURL(loc), "err", err, "retry_in", l.backoff)
 		}
 
-		l.fail(playGen)
+		l.fail(playGen, failReason(err))
 
 		return
 	}
@@ -737,7 +743,7 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 			l.slowURL = url
 		}
 
-		l.fail(playGen)
+		l.fail(playGen, failReason(err))
 		l.log.Warn("radio read-ahead: network away, trying again", "url", safehttp.LogURL(url), "err", err,
 			"retry_in", l.backoff)
 
@@ -804,7 +810,7 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 
 		l.log.Error("ffmpeg start", "err", err, "retry_in", l.backoff)
 		l.cmd = nil
-		l.fail(playGen)
+		l.fail(playGen, reasonDecoderStart)
 
 		return
 	}

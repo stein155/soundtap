@@ -54,7 +54,7 @@ func (s *Speaker) NowPlaying(ctx context.Context) (*speaker.NowPlaying, error) {
 	if s.source == sourceStandby {
 		return &speaker.NowPlaying{
 			Source: sourceStandby, PlayStatus: s.playStatus, Track: "", Artist: "", Album: "", Station: "",
-			StationID: "", Location: "", Art: "", CanSkip: false, Failed: false, Unheard: false,
+			StationID: "", Location: "", Art: "", CanSkip: false, Failed: false, FailReason: "", Unheard: false,
 		}, nil
 	}
 
@@ -63,6 +63,13 @@ func (s *Speaker) NowPlaying(ctx context.Context) (*speaker.NowPlaying, error) {
 		if n := s.auxName(); n != "" {
 			station = n
 		}
+	}
+
+	failed := s.playStatus == stateStop && s.failedGen == s.playGen
+	reason := ""
+
+	if failed {
+		reason = s.failReason
 	}
 
 	return &speaker.NowPlaying{
@@ -75,7 +82,8 @@ func (s *Speaker) NowPlaying(ctx context.Context) (*speaker.NowPlaying, error) {
 		Location:   s.location,
 		Art:        s.art,
 		PlayStatus: s.playStatus,
-		Failed:     s.playStatus == stateStop && s.failedGen == s.playGen,
+		Failed:     failed,
+		FailReason: reason,
 		Unheard:    s.unheard,
 		CanSkip:    false,
 	}, nil

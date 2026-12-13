@@ -36,7 +36,7 @@ const maxBody = 256 * 1024
 
 // Errors a request can end in; the text after them names the station or status.
 var (
-	errNoPlayable  = errors.New("tunein: no playable stream")
+	ErrNoPlayable  = errors.New("tunein: no playable stream")
 	errForeignHost = errors.New("refusing non-TuneIn host")
 	errStatus      = errors.New("tunein status")
 )
@@ -333,7 +333,7 @@ func (c *Client) StreamURLs(ctx context.Context, stationID string) ([]string, er
 
 	out := PlayableURLs(urls)
 	if len(out) == 0 {
-		return nil, fmt.Errorf("%w for %s", errNoPlayable, stationID)
+		return nil, fmt.Errorf("%w for %s", ErrNoPlayable, stationID)
 	}
 
 	return out, nil

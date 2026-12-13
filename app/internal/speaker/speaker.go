@@ -45,6 +45,9 @@ type NowPlaying struct {
 	CanSkip bool `json:"canSkip,omitempty"`
 	// Failed: this attempt ended without ever playing, as opposed to the user stopping it.
 	Failed bool `json:"failed,omitempty"`
+	// FailReason is a few words on why a Failed selection failed (DNS, connect, TLS, no stream
+	// address); the player may still be retrying it in the background.
+	FailReason string `json:"failReason,omitempty"`
 	// Unheard: this selection has not played a sample yet, paused or not.
 	Unheard bool `json:"-"`
 }

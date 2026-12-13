@@ -5077,6 +5077,8 @@ export interface components {
             canSkip?: boolean;
             /** @description This selection ended without ever playing. */
             failed?: boolean;
+            /** @description A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address); the speaker may still be retrying it in the background. */
+            failReason?: string;
         };
         StoredPreset: {
             slot: number;

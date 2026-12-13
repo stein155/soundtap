@@ -5305,6 +5305,10 @@
           "failed": {
             "type": "boolean",
             "description": "This selection ended without ever playing."
+          },
+          "failReason": {
+            "type": "string",
+            "description": "A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address); the speaker may still be retrying it in the background."
           }
         },
         "required": [

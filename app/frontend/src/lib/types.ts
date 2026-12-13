@@ -25,6 +25,7 @@ export interface NowPlaying {
   tuneInId?: string | null;
   canSkip?: boolean; // next and previous work through the transport keys
   failed?: boolean; // this selection ended without ever playing
+  failReason?: string; // why a failed selection failed, in a few words
 }
 
 // One recently-played entry. location is empty for non-replayable sources

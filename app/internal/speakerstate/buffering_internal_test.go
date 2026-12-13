@@ -398,3 +398,57 @@ func TestStallPlaybackShowsBuffering(t *testing.T) {
 		t.Fatalf("after audio returned playStatus = %q, want PLAY_STATE", got)
 	}
 }
+
+// A retry of a station that never played stays failed, with its reason, until audio
+// flows; a plain buffering attempt is still buffering.
+func TestBeginRetryKeepsTheFailedState(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	spk := New()
+
+	err := spk.Select(ctx, "TUNEIN", "", "/station/s47309", "NPO Radio 2", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := spk.BeginBuffering("TUNEIN")
+	spk.FailPlaybackWhy(first, "cannot connect")
+
+	np, _ := spk.NowPlaying(ctx)
+	if !np.Failed || np.FailReason != "cannot connect" {
+		t.Fatalf("after the failure: failed=%v reason=%q", np.Failed, np.FailReason)
+	}
+
+	retry := spk.BeginRetry("TUNEIN")
+	if retry == first || retry == 0 {
+		t.Fatalf("retry generation %d after %d", retry, first)
+	}
+
+	np, _ = spk.NowPlaying(ctx)
+	if !np.Failed || np.PlayStatus != "STOP_STATE" || np.FailReason != "cannot connect" {
+		t.Fatalf("during the retry: failed=%v status=%s reason=%q", np.Failed, np.PlayStatus, np.FailReason)
+	}
+
+	spk.FailPlaybackWhy(first, "stale") // a superseded attempt changes nothing
+
+	spk.FailPlaybackWhy(retry, "DNS lookup failed")
+
+	np, _ = spk.NowPlaying(ctx)
+	if np.FailReason != "DNS lookup failed" {
+		t.Fatalf("reason = %q, want the retry's", np.FailReason)
+	}
+
+	spk.ConfirmPlaying(retry)
+
+	np, _ = spk.NowPlaying(ctx)
+	if np.Failed || np.PlayStatus != "PLAY_STATE" || np.FailReason != "" {
+		t.Fatalf("after audio: failed=%v status=%s reason=%q", np.Failed, np.PlayStatus, np.FailReason)
+	}
+
+	// Not failed: BeginRetry is a plain buffering attempt.
+	again := spk.BeginRetry("TUNEIN")
+	if status(spk) != "BUFFERING_STATE" || again == 0 {
+		t.Fatalf("retry of a playing station: %s", status(spk))
+	}
+}
