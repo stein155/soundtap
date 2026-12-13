@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,1933 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,2020 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -301,10 +301,87 @@ index 40f3f73ce..468db0c20 100644
 +	return fs_set_blk_dev("usb", rt_part, FS_TYPE_ANY) ? -ENODEV : 0;
 +}
 +
++enum rt_screen {
++	RT_START, RT_READ, RT_CHECK, RT_WRITE, RT_OK, RT_ABSENT, RT_WRONG, RT_ERROR,
++};
++
++static enum rt_screen rt_phase;
++static u32 rt_step, rt_fill;
++
++/* A whole frame costs at least 100 ms on bit-banged SPI. Send it only on a
++ * phase change, then address just the four rows of the progress bar. */
++static void rt_screen_show(enum rt_screen state)
++{
++#define RT_FRAME(name) { soundtap_##name##_rle, sizeof(soundtap_##name##_rle) }
++	static const struct {
++		const u8 *data;
++		unsigned int size;
++	} frames[] = {
++		RT_FRAME(start), RT_FRAME(read), RT_FRAME(check), RT_FRAME(write),
++		RT_FRAME(ok), RT_FRAME(absent), RT_FRAME(wrong), RT_FRAME(error),
++	};
++#undef RT_FRAME
++
++	rt_phase = state;
++	if (rt_panel_ready)
++		rt_frame(frames[state].data, frames[state].size);
++}
++
++/* Both passes walk the file in order. Count pairs of pixels, leaving
++ * the last one empty until the result replaces the progress bar. */
++static void rt_progress(u32 offset)
++{
++	static const u8 bar[] = { 0x15, 7, 56, 0x75, 88, 91 };
++	u32 fill;
++
++	if (!rt_panel_ready || !rt_step)
++		return;
++	fill = (rt_phase == RT_WRITE ? 25 : 0) + offset / rt_step;
++	if (fill == rt_fill || fill >= 50)
++		return;
++	rt_fill = fill;
++	rt_spi_cmd(bar, sizeof(bar));
++	rt_out(RT_GPIO1, 27, 1);
++	rt_out(RT_GPIO2, 24, 0);
++	for (int row = 0; row < 4; row++)
++		for (u32 x = 0; x < 50; x++)
++			rt_spi_byte(x < fill ? 0xff : 0x44);
++	rt_out(RT_GPIO2, 24, 1);
++}
++
++static void rt_result(int ret)
++{
++	if (!ret)
++		rt_screen_show(RT_OK);
++	else if (rt_phase == RT_ABSENT)
++		rt_screen_show(RT_ABSENT);
++	else if (ret == -ENOEXEC || rt_phase == RT_WRONG)
++		rt_screen_show(RT_WRONG);
++	else
++		rt_screen_show(RT_ERROR);
++
++	if (rt_st20()) {
++		mdelay(2000);
++	} else if (!ret) {
++		rt_lamp(false);
++		mdelay(300);
++		rt_lamp(true);
++		mdelay(2000);
++	} else if (rt_phase == RT_ABSENT) {
++		rt_lamp(false);
++		mdelay(2000);
++	} else if (rt_phase == RT_WRONG) {
++		rt_lamp_refused();
++	} else {
++		rt_lamp_fail();
++	}
++}
++
 +static int rt_read(void *buf, loff_t off, loff_t len)
 +{
 +	loff_t got;
 +
++	rt_progress(off);
 +	rt_kick();
 +	if (fs_set_blk_dev("usb", rt_part, FS_TYPE_ANY))
 +		return -ENODEV;
@@ -1441,6 +1518,7 @@ index 40f3f73ce..468db0c20 100644
 +		/* The environment in RAM names the new slot and the one on NAND does not: reset,
 +		 * so the boot reads what is saved, the slot that booted before. */
 +		printf("Update.stu: environment not saved (%d); resetting\n", ret);
++		rt_result(ret);
 +		do_reset(NULL, 0, 0, NULL);
 +		return ret;
 +	}
@@ -1577,6 +1655,7 @@ index 40f3f73ce..468db0c20 100644
 +		printf("Update.stu: Bose's environment not written (%d)\n", ret);
 +	else
 +		printf("Update.stu: Bose's firmware installed; starting it\n");
++	rt_result(ret);
 +	do_reset(NULL, 0, 0, NULL);
 +	return ret;
 +}
@@ -1614,9 +1693,13 @@ index 40f3f73ce..468db0c20 100644
 +			goto out;
 +	}
 +	ret = rt_find_stick();
-+	if (ret)
++	if (ret) {
++		rt_phase = RT_ABSENT;
 +		goto out;
++	}
++	rt_screen_show(RT_READ);
 +	if (fs_size(RT_STU_NAME, &file)) {
++		rt_phase = RT_WRONG;
 +		printf("USB UPDATE FILE NOT FOUND\n");
 +		ret = -ENOENT;
 +		goto out;
@@ -1632,6 +1715,9 @@ index 40f3f73ce..468db0c20 100644
 +	/* Pass one: nothing is erased before every CRC of Update.stu checks out. */
 +	printf("Update.stu: %lld bytes, %s, checking\n", file,
 +	       pkg.bose ? "Bose's firmware" : "SoundTap");
++	rt_screen_show(RT_CHECK);
++	rt_step = (u32)file / 25 + 1;
++	rt_fill = 50;
 +	sha256_starts(&ctx);
 +	ret = rt_check(buf, &pkg, &ctx, file);
 +	if (ret)
@@ -1699,6 +1785,7 @@ index 40f3f73ce..468db0c20 100644
 +	 * and nothing is selected. The spare slot is written by then, as an interrupted
 +	 * /api/firmware leaves it; the slot that boots is untouched.
 +	 */
++	rt_screen_show(RT_WRITE);
 +	printf("Update.stu: writing %s\n", pong ? "PING" : "PONG");
 +	sha256_starts(&ctx);
 +	for (pos = 0, i = 0; !ret && i < nw; pos = w[i]->off + w[i]->body, i++) {
@@ -1886,15 +1973,15 @@ index 40f3f73ce..468db0c20 100644
 +			return 0;
 +	}
 +	printf("Emergency Update from USB - preserve...\n");
++	rt_screen_show(RT_START);
++	rt_lamp(false);
++	mdelay(400);
 +	ret = rt_usb_update();
 +	usb_stop();
 +	if (ret) {
 +		printf("Emergency Update failed (%d); booting what the environment selects\n", ret);
-+		if (ret == -ENOEXEC)
-+			rt_lamp_refused();
-+		else
-+			rt_lamp_fail();
 +	}
++	rt_result(ret);
 +	rt_lamp(true);
 +	if (!ret)
 +		printf("Emergency Update done; booting it\n");

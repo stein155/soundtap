@@ -519,11 +519,13 @@ static unsigned long env_get_ulong(const char *k, int base, unsigned long dflt)
 static unsigned long bootcount = 7; /* the old slot kept failing: why recovery runs */
 static void bootcount_store(unsigned long n) { bootcount = n; }
 static unsigned long bootcount_load(void) { return bootcount; }
+static char screens[128];
 static int resets;
 static int do_reset(void *cmd, int flag, int argc, char *const argv[])
 {
 	(void)cmd; (void)flag; (void)argc; (void)argv;
 	ev("reset");
+	strcat(screens, "reset ");
 	return ++resets;
 }
 
@@ -566,10 +568,10 @@ static struct mtd_info *get_nand_dev_by_index(int i) { (void)i; return &nand; }
 static void *malloc_cache_aligned(size_t n) { return malloc(n); }
 static int rt_usb_host_start(void) { return 0; }
 static void rt_st20_microbsel(int high) { (void)high; }
-static int rt_find_stick(void) { return 0; }
+static int rt_find_stick(void) { return fail("absent") ? -ENODEV : 0; }
 static void usb_stop(void) {}
 static int usb_init(void) { return 0; }
-static int fs_size(const char *name, loff_t *size) { (void)name; *size = 64 << 20; return 0; }
+static int fs_size(const char *name, loff_t *size) { (void)name; *size = 64 << 20; return fail("missing"); }
 /* The manufacturing partition: MFG_NAME is the product name it holds ("" for an empty field). */
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 static int nand_read_skip_bad(struct mtd_info *mtd, loff_t off, size_t *len, size_t *actual, loff_t lim, u8 *buf)
@@ -762,7 +764,7 @@ int main(void)
 		if (env[i].val)
 			printf("env:%s=%s\n", env[i].key, env[i].val);
 	printf("cmdline=%s|", board_fdt_chosen_bootargs(NULL));
-	printf("lamp=%s|", lamp);
+	printf("lamp=%s|screens=%s|", lamp, screens);
 	printf("resets=%d|", resets);
 	printf("probed=%d|", probed);
 	printf("events=%s|", events);
@@ -1034,6 +1036,18 @@ class UsbRecoveryProbe(unittest.TestCase):
             patch_function(SCM_PATCH, "static const struct rt_board *rt_scm_saved(void)"),
             patch_function(SCM_PATCH, "static const struct rt_board *rt_scm_variant(const char *raw)"),
             patch_function(PATCH, "static bool rt_st20(void)"),
+            patch_block(PATCH, "enum rt_screen {"),
+            """
+static enum rt_screen rt_phase;
+static u32 rt_step, rt_fill;
+static void rt_screen_show(enum rt_screen state)
+{
+	rt_phase = state;
+	if (rt_st20())
+		strcat(screens, (const char *[]){ "start ", "read ", "check ", "write ", "ok ", "absent ", "wrong ", "error " }[state]);
+}
+""",
+            patch_function(PATCH, "static void rt_result("),
             patch_block(PATCH, "static const char *const rt_bose_chains[][RT_STU_MODULES] = {"),
             patch_block(PATCH, "static const struct rt_bose {"),
             patch_function(PATCH, "static struct rt_module *rt_module_named(struct rt_pkg *pkg, const char *name)"),
@@ -1427,6 +1441,61 @@ class UsbRecoveryProbe(unittest.TestCase):
         r = self.run_probe("st20", "", held=True, installed="run nand_boot2;", variant="spotty")
         self.assertEqual((r["written"], r["saves"], r["bootcmd"], r["lamp"]), ("Ping", "1", "run nand_boot;", "none"))
 
+        self.assertEqual(r["screens"], "start read check write ok ")
+
+    def test_progress_bar(self) -> None:
+        """A 100 by 4 pixel bar advances a half per pass, with no redraw inside a step."""
+        src = """
+#include <stdint.h>
+#include <stdbool.h>
+#include <assert.h>
+typedef uint32_t u32;
+typedef uint8_t u8;
+#define RT_GPIO1 1
+#define RT_GPIO2 2
+static bool rt_panel_ready;
+static u32 rt_step = 100, rt_fill = 50;
+static int bytes, white;
+static void rt_spi_byte(u8 b) { bytes++; white += b == 0xff; }
+static void rt_spi_cmd(const u8 *p, int n) { assert(n == 6 && p[2]-p[1] == 49 && p[5]-p[4] == 3); }
+static void rt_out(int a, int b, int c) { (void)a; (void)b; (void)c; }
+""" + patch_block(PATCH, "enum rt_screen {") + """
+static enum rt_screen rt_phase = RT_CHECK;
+""" + patch_function(PATCH, "static void rt_progress(") + """
+int main(void)
+{
+	rt_progress(0);
+	assert(bytes == 0);
+	rt_panel_ready = true;
+	rt_progress(0);
+	rt_progress(99);
+	assert(bytes == 200 && white == 0);
+	rt_progress(2499);
+	assert(bytes == 400 && white == 96);
+	rt_phase = RT_WRITE;
+	rt_progress(0);
+	rt_progress(2499);
+	assert(bytes == 800 && white == 392);
+	return 0;
+}
+"""
+        directory = cc(src)
+        try:
+            subprocess.run([f"{directory}/probe"], check=True)
+        finally:
+            shutil.rmtree(directory)
+
+    def test_recovery_feedback(self) -> None:
+        """Only a confirmed gesture paints recovery, including failures before the first write."""
+        self.assertEqual(self.run_probe("st20", "", held=False, variant="spotty")["screens"], "")
+        self.assertTrue(self.bose("st20")["screens"].startswith("start read check write ok reset "))
+        self.assertTrue(self.bose("st20", fail_at="legacy2")["screens"].startswith("start read check write error reset "))
+        for fault, screens in (("absent", "start absent "), ("missing", "start read wrong "),
+                               ("crc", "start read check error "), ("rt_write", "start read check write error ")):
+            with self.subTest(fault=fault):
+                r = self.run_probe("st20", "", held=True, installed="run nand_boot;", variant="spotty", fail_at=fault)
+                self.assertEqual(r["screens"], screens)
+
     # Bose's own package: the way back to stock (POST /api/firmware's route, from the stick).
     BOSE: ClassVar[dict[str, tuple[str, str, str]]] = {
         "st10": ("3630", "rhino", "bose-sm2"), "wla": ("2518", "binky", "bose-sm2"), "st20": ("", "spotty", "bose-st20")}
@@ -1597,7 +1666,7 @@ class UsbRecoveryProbe(unittest.TestCase):
                 ("st10", "3630", None, "bose-unknown", None)):              # not a stock family
             with self.subTest(board=board, pkg=pkg, mfg=mfg, tag=tag):
                 r = self.run_probe(board, raw, held=True, installed="run nand_boot;", pkg=pkg, mfg=mfg, bose_vars=True, tag=tag)
-                self.assertEqual((r["events"], r["saves"], r["bootcmd"], r["lamp"]), ([], "0", "run nand_boot;", "refused"))
+                self.assertEqual((r["events"], r["saves"], r["bootcmd"], r["lamp"]), ([], "0", "run nand_boot;", "none" if board == "st20" else "refused"))
                 self.assertTrue(r["cmdline"].endswith(" soundtap.recovery=-8"), r["cmdline"])
 
     def test_bose_refused_before_anything_is_written(self) -> None:

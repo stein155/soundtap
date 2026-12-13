@@ -110,11 +110,20 @@ recovery at `EVT_LAST_STAGE_INIT`:
   Bose's package is written. That copy holds only the entries Bose's U-Boot and the way back
   read, one list shared by U-Boot and soundtapd, so entries a speaker's history left behind
   cannot fill it; the debug page's USB stick section says how much of it the environment takes
-  and which entries stay out. Every code but -8 blinks the lamp fast ten times.
-- **What the owner sees.** On the ST10 the Wi-Fi lamp blinks once per megabyte read or written; a
-  failed install blinks it fast ten times, a refused stick slowly three times, then the old slot
-  boots. The ST20 shows nothing: its lamp pad is the BCO's clock, and the recovery does not drive
-  the OLED.
+  and which entries stay out.
+- **Feedback (2026-12-13).** The owner's ST20 installed Bose's Update.stu but showed only
+  the empty boot bar. After both gesture samples agree, show USB recovery before probing
+  the port, then Reading while walking the headers. Checking and Installing each cover
+  half a bar, by file offset in the two sequential passes. The bar stops short of full
+  until the result replaces it. Show Installed, No USB stick (no readable filesystem),
+  Wrong file (missing or refused package) or Update failed for two seconds, including
+  before the stock reset. Reuse [the splash](0131-st20-boot-frame.md) and its panel
+  generator. Send just the four bar rows between phase changes. Skip SPI if the splash
+  never initialized the panel. Keep the SCM clock pad untouched.
+- The ST10's existing Wi-Fi lamp goes dark for the gesture and toggles with each chunk.
+  It stays dark two seconds for no stick, blinks slowly three times for a missing or
+  refused file and quickly ten times for other errors. Success lights it steadily for
+  two seconds after a short dark interval. No new LED controller or keypad mux is needed.
 
 Alternatives that lost: a signed package only, Bose's file refused (the decision until
 2026-11-24: it left an owner without a browser and a working network no way back to Bose, and a
