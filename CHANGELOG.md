@@ -13,6 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Changed
 
+- A radio station that cannot start now stays shown as failed, with a short reason (DNS lookup failed, cannot connect, TLS failed, no stream address), while the speaker keeps retrying it in the background. It used to show buffering again on every retry.
 - The README now has side-by-side buttons for the web installer and Google Play.
 - The web installer now explains which options work on a phone or tablet and opens Google Play in a new tab. On iPhone and iPad, the Android app appears last.
 

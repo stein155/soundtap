@@ -5,11 +5,14 @@ package player
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
+	"net"
 	"os"
 	"slices"
 	"strings"
@@ -364,3 +367,40 @@ func ownStreamURLs(ctx context.Context, loc string) ([]string, error) {
 //
 //nolint:gochecknoglobals // a variable so tests can replace it
 var playlistClient = upnp.MediaClient(playlistTimeout)
+
+// The reasons a station that does not start is shown with (speaker.NowPlaying.FailReason).
+const (
+	reasonDNS          = "DNS lookup failed"
+	reasonTLS          = "TLS failed, check the speaker's clock"
+	reasonConnect      = "cannot connect"
+	reasonNoStream     = "no stream address"
+	reasonNoAudio      = "station sent no audio"
+	reasonDecoderExit  = "decoder stopped"
+	reasonDecoderStart = "decoder did not start"
+	reasonUnknown      = "station did not start"
+)
+
+// failReason names in a few words why err stopped a station from starting.
+func failReason(err error) string {
+	var (
+		dnsErr  *net.DNSError
+		certErr *tls.CertificateVerificationError
+		hdrErr  tls.RecordHeaderError
+		unknown x509.UnknownAuthorityError
+		invalid x509.CertificateInvalidError
+		opErr   *net.OpError
+	)
+
+	switch {
+	case errors.Is(err, tunein.ErrNoStreams), errors.Is(err, tunein.ErrNoPlayable):
+		return reasonNoStream
+	case errors.As(err, &dnsErr):
+		return reasonDNS
+	case errors.As(err, &certErr), errors.As(err, &hdrErr), errors.As(err, &unknown), errors.As(err, &invalid):
+		return reasonTLS
+	case errors.As(err, &opErr), errors.Is(err, context.DeadlineExceeded):
+		return reasonConnect
+	default:
+		return reasonUnknown
+	}
+}

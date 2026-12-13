@@ -108,7 +108,11 @@ type Speaker struct {
 	// from a superseded stream cannot resurrect a station the user already left.
 	playGen uint64
 	// failedGen is the attempt that never played; a new attempt moves playGen past it.
-	failedGen    uint64
+	failedGen uint64
+	// failReason says in a few words why failedGen failed; retryGen is a retry of it that runs
+	// on in the failed state, so the UI keeps the error while the player tries again.
+	failReason   string
+	retryGen     uint64
 	selectionGen uint64        // each explicit selection, even when source and URL are unchanged
 	startAt      time.Duration // how far into location the selection starts (UPnP seek)
 	upnp         localUPnPPlayback
@@ -221,7 +225,7 @@ func New() *Speaker {
 		presetMu: sync.Mutex{}, transport: nil, transportQ: nil, transportOnce: sync.Once{}, forwardKey: nil,
 		lastSource: "", spotifyItem: Preset{Art: "", Location: "", Name: "", Source: "", Type: ""}, track: "",
 		artist: "", album: "", station: "", location: "", art: "", unheard: false, posSource: "",
-		positionMs: 0, durationMs: 0, positionAt: time.Time{}, failedGen: 0, selectionGen: 0, startAt: 0,
+		positionMs: 0, durationMs: 0, positionAt: time.Time{}, failedGen: 0, failReason: "", retryGen: 0, selectionGen: 0, startAt: 0,
 		upnp:         localUPnPPlayback{active: false, ended: false, duration: 0, startedAt: time.Time{}},
 		onPlayChange: nil, onSpotifyPreset: nil, onBluetoothSelect: nil, btPaired: nil, auxName: nil,
 		wakeVolumeMax: 0, wakeVolumeMin: 0, releasedAt: time.Time{}, wakeStation: nil, onVolume: nil,
