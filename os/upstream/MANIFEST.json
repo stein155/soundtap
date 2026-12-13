@@ -122,12 +122,14 @@
  },
  {
   "origin": "generated",
-  "source": "the Google Play store listing: the icon and feature graphic rendered from app/frontend/assets/icon.svg in Montserrat, the screenshots taken from the app on an Android emulator",
+  "source": "the Google Play store listing: the icon and feature graphic rendered from app/frontend/assets/icon.svg in Montserrat, the phone screenshots taken from the app on an Android emulator, the TV banner and the TV and tablet screenshots rendered by docs/tools/compose-tv.mjs",
   "version": "n/a",
   "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
   "globs": [
    "app/frontend/fastlane/metadata/android/*/images/*.png",
-   "app/frontend/fastlane/metadata/android/*/images/phoneScreenshots/*.png"
+   "app/frontend/fastlane/metadata/android/*/images/phoneScreenshots/*.png",
+   "app/frontend/fastlane/metadata/android/*/images/*Screenshots/*.jpg",
+   "app/frontend/assets/tv-banner.png"
   ]
  },
  {
