@@ -72,6 +72,9 @@ const tr: Messages = {
   language: 'Dil',
   languageFailed: 'Bu dil yüklenemedi. Tekrar deneyin.',
   about: 'SoundTap hakkında',
+  donationPurpose:
+    'Bağışlar SoundTap ve Android uygulamasının geliştirilmesini destekler. Sıradaki hedefimiz App Store’da bir iOS uygulaması.',
+  supportSoundTap: 'SoundTap’i destekle',
   aboutLicense: 'GPL-3.0 lisansı altında açık kaynak.',
   aboutNotBose:
     'SoundTap bağımsız bir projedir, Bose ile bağlantılı değildir. Bose ve SoundTouch, Bose Corporation’ın ticari markalarıdır.',

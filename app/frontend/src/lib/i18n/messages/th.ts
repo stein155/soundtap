@@ -68,6 +68,9 @@ const th: Messages = {
   language: 'ภาษา',
   languageFailed: 'โหลดภาษานี้ไม่ได้ ลองอีกครั้ง',
   about: 'เกี่ยวกับ SoundTap',
+  donationPurpose:
+    'เงินบริจาคสนับสนุน SoundTap และแอป Android เป้าหมายต่อไปคือการเปิดตัวแอป iOS บน App Store',
+  supportSoundTap: 'สนับสนุน SoundTap',
   aboutLicense: 'โอเพนซอร์สภายใต้ใบอนุญาต GPL-3.0',
   aboutNotBose:
     'SoundTap เป็นโครงการอิสระ ไม่มีส่วนเกี่ยวข้องกับ Bose Bose และ SoundTouch เป็นเครื่องหมายการค้าของ Bose Corporation',

@@ -68,6 +68,9 @@ const zhHans: Messages = {
   language: '语言',
   languageFailed: '无法加载该语言，请重试。',
   about: '关于 SoundTap',
+  donationPurpose:
+    '捐款支持 SoundTap 和 Android 应用的开发。下一个目标是在 App Store 上架 iOS 应用。',
+  supportSoundTap: '支持 SoundTap',
   aboutLicense: '基于 GPL-3.0 许可证的开源软件。',
   aboutNotBose:
     'SoundTap 是独立项目，与 Bose 无关。Bose 和 SoundTouch 是 Bose Corporation 的商标。',

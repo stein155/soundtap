@@ -94,6 +94,8 @@ testers: see [Testers wanted](https://github.com/stein155/soundtap/discussions/8
 > no login yet: anyone on your network can control the speaker. Use it on a network you trust.
 > What is left before 1.0 is on the [road to 1.0](docs/owners/roadmap.md).
 
+SoundTap is free. Donations through [GitHub Sponsors](https://github.com/sponsors/stein155) keep SoundTap and its apps developing. Next goal: an iOS app available in the App Store.
+
 ## For developers
 
 One Go program on mainline Linux, with its own bootloader and signed A/B updates. Start with

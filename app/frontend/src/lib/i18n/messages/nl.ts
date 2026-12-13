@@ -74,6 +74,9 @@ const nl: Messages = {
   language: 'Taal',
   languageFailed: 'Die taal kon niet worden geladen. Probeer het opnieuw.',
   about: 'Over SoundTap',
+  donationPurpose:
+    'Donaties steunen SoundTap en de Android-app. Ons volgende doel is een iOS-app in de App Store.',
+  supportSoundTap: 'Steun SoundTap',
   aboutLicense: 'Open source, onder de GPL-3.0-licentie.',
   aboutNotBose:
     'SoundTap is een zelfstandig project en hoort niet bij Bose. Bose en SoundTouch zijn merken van Bose Corporation.',

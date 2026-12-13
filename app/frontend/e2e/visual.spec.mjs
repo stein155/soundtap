@@ -89,7 +89,13 @@ const SCENES = {
   'settings-mqtt': (p) => settings(p, /^Integrations/u, /^MQTT/u),
   'settings-airplay': (p) => settings(p, /^Integrations/u, /^AirPlay/u),
   'settings-language': (p) => settings(p, /^Language/u),
-  'settings-about': (p) => settings(p, /^About SoundTap/u),
+  'settings-about': async (p) => {
+    await settings(p, /^About SoundTap/u);
+    await expect(p.getByRole('link', { name: 'Support SoundTap' })).toHaveAttribute(
+      'href',
+      'https://github.com/sponsors/stein155'
+    );
+  },
 };
 
 const SIZES = {

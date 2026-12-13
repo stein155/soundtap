@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- The web app now has a “Support SoundTap” link under Settings → About SoundTap.
+
 ## [v0.1.0-alpha.31] - 2026-12-13
 
 ### Changed
