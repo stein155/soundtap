@@ -203,13 +203,14 @@ Two known gaps, both older than the preview rows:
 The writing commands have run on a Wireless Link: `restore`, `install` of a SoundTap `.stu`
 and `rescue` passed there. What is still open:
 
-- Stock Bose after a rescue: the rescue to a stock backup (2026-12-05) restored the NAND byte for byte
-  (apart from OOB bytes and 4 data bytes), but a stock Bose boot was not observed: no `:8090`, no ping and
-  no setup Wi-Fi in 384 s. The backup's environment has no `variant` or `module_type`, which `nand_boot`
-  uses; whether stock's U-Boot sets them is unproven on the Wireless Link.
-- `install` of Bose's `.stu`: the write and its read-back passed, but the speaker was not seen
-  to boot Bose's software, and going back to Bose by this route has failed. The tool says so
-  before the word is asked. A SoundTouch 10 can decide it.
+- Stock Bose after a rescue or a Bose install: the cause is known and fixed in the tool; the WLA run that shows it boot is
+  still to be recorded. Bose's U-Boot sets `variant` and `module_type` itself (the stock environments of the WLA and
+  ST300 save neither), but it reads the manufacturing data only from `${fs_manufacturing_address}`; without it the
+  magic check fails and it forces `variant=mfg`. The rescue of 2026-12-05 wrote back a backup of a way back that
+  predates the layout entries in the way back, whose 14 entries lack it, and the first `install` of Bose's `.stu` (2026-12-04) wrote an
+  environment without the NAND places too. `BOSE_ENV` now carries them (`LAYOUT`), a test holds it to the four
+  stock environments, and `rescue` and `restore` put the entries a Bose environment in the backup lacks back in
+  (`write.with_layout`, only missing keys, only a crc-checked Bose environment).
 - The loader's skip of an RNDIS message that is not a packet, and so the read sessions that
   died in a second piece, have not been run on a speaker since the fix.
 - The bad-block placement on a board that has a bad block in a slot.

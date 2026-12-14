@@ -57,10 +57,11 @@ STOCK_ARGS = ("run bootargs_defaults;setenv bootargs ${{bootargs}} root=ubi0:roo
 STOCK_RECIPE = ("echo Booting from nand {0}...; mtdparts default; ubi part NAND.File-System-{1} 2048; ubifsmount ubi0; "
                 "ubifsload ${{loadaddr}} /boot/${{variant}}_${{module_type}}.dtb; fdt addr ${{loadaddr}}; run {2}; "
                 "nboot.e ${{kloadaddr}} 0 ${{{3}}}; fixsig; bootm ${{kloadaddr}} - ${{loadaddr}}")
-BOSE_ENV = (
-    "loadaddr=0x82000000", "kloadaddr=0x80007fc0", "kernel0_nand_address=0x280000", "kernel1_nand_address=0x780000",
-    "console=ttyO3,115200n8", "bootargs_defaults=setenv bootargs console=${console} quiet ${optargs}", "rootfs_perms=ro",
-    "nand_root_fs_type=ubifs rootwait=1", "nand_args=" + STOCK_ARGS.format(8), "nand_args2=" + STOCK_ARGS.format(9),
+# Bose's NAND places its U-Boot reads itself (rt_stock_layout in the stick's U-Boot patch, stockLayout in
+# app/internal/flash/recipes.go), the same in the stock environment of all four models. Without
+# fs_manufacturing_address its board setup never reads the manufacturing data, the magic check fails and, where
+# the environment names no variant (WLA, ST300), it forces variant=mfg and loads a device tree stock does not ship.
+LAYOUT = (
     "fs_manufacturing_address=0xfe00000", "fs_manufacturing_size=0x40000",
     "fs_persistent_address=0xcc80000", "fs_persistent_size=0x2600000",
     "fs_swupdate_address=0xf280000", "fs_swupdate_size=0xb80000",
@@ -69,6 +70,12 @@ BOSE_ENV = (
     "mlo_nand_address=0", "uboot_nand_address=0x80000",
     "env_nand_address=0x260000", "env_nand_size=0x20000",
     "baudrate=115200",
+)
+BOSE_ENV = (
+    "loadaddr=0x82000000", "kloadaddr=0x80007fc0", "kernel0_nand_address=0x280000", "kernel1_nand_address=0x780000",
+    "console=ttyO3,115200n8", "bootargs_defaults=setenv bootargs console=${console} quiet ${optargs}", "rootfs_perms=ro",
+    "nand_root_fs_type=ubifs rootwait=1", "nand_args=" + STOCK_ARGS.format(8), "nand_args2=" + STOCK_ARGS.format(9),
+    *LAYOUT,
     "nand_boot=" + STOCK_RECIPE.format("ping", "Ping", "nand_args", "kernel0_nand_address"),
     "nand_boot2=" + STOCK_RECIPE.format("pong", "Pong", "nand_args2", "kernel1_nand_address"),
     "bootcmd=run nand_boot", "bootdelay=1",
@@ -272,12 +279,39 @@ def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: 
     shutil.rmtree(folder, ignore_errors=True)
 
 
+def with_layout(env: bytes) -> tuple[bytes, list[str]]:
+    """Return a Bose legacy environment with the LAYOUT entries it lacks added, and their names.
+
+    A backup of a speaker that SoundTap's way back rebuilt (before the way back wrote the layout entries) holds 14 entries and
+    none of them: put back as it is, Bose's U-Boot forces variant=mfg and stock never boots. Only
+    a crc-checked 8 KiB copy with Bose's own slot recipe is touched, and only for missing keys;
+    anything else, or an addition that does not fit, comes back unchanged.
+    """
+    head, body = env[:LEGACY_ENV_SIZE], env[4:LEGACY_ENV_SIZE]
+    if len(head) != LEGACY_ENV_SIZE or struct.unpack("<I", head[:4])[0] != R.crc32(body):
+        return env, []
+    entries = body.split(b"\0\0", 1)[0].split(b"\0")
+    have = {e.split(b"=", 1)[0] for e in entries}
+    if b"nand_boot" not in have:
+        return env, []
+    added = [e for e in LAYOUT if e.split("=", 1)[0].encode() not in have]
+    text = b"\0".join(entries + [e.encode() for e in added]) + b"\0\0"
+    if not added or len(text) > len(body):
+        return env, []
+    body = text.ljust(len(body), b"\0")
+    return struct.pack("<I", R.crc32(body)) + body + env[LEGACY_ENV_SIZE:], [e.split("=", 1)[0] for e in added]
+
+
 def backup_sessions(backup: Path, labels: list[str], manifest: dict) -> list:
-    """Return the sessions that write labels back from a backup; a block the board had marked bad when it was read is not written."""
+    """Return the sessions that write labels back from a backup; a block the board had marked bad when it was read is not written.
+
+    A Bose environment in it that lacks the NAND places Bose's U-Boot reads goes back with them (with_layout).
+    """
     units = refused(lambda: R.backup_units(backup, labels, with_boot_chain=False))
     was_bad = {int(b, 16) for b in manifest.get("bad_blocks", [])}
+    env_start = R.PART.get("NAND.U-Boot-Env", (None,))[0]
     for unit in units:
-        unit.blocks = [b for b in unit.blocks if b[0] not in was_bad]
+        unit.blocks = [(flash, with_layout(data)[0] if flash == env_start else data) for flash, data in unit.blocks if flash not in was_bad]
     return numbered(R.split(units), "the board's own backup")
 
 
@@ -295,6 +329,10 @@ def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bo
     labels = list(dict.fromkeys(refused(lambda n=n: R.partition_by_name(n)) for n in names))
     sessions = backup_sessions(backup, labels, manifest)
     found, identity = writable_board(rig, preview_board=preview_board, other_board=other_board)
+    if "NAND.U-Boot-Env" in labels:
+        added = with_layout(R.backup_data(backup, "NAND.U-Boot-Env"))[1]
+        if added:
+            rig.say("The backup's environment lacks " + ", ".join(added) + ", which Bose's U-Boot needs to read the manufacturing data and boot; they are added.")
     if (found["board"], found["model"]) != (manifest["board"], manifest["model"]):
         msg = f"the speaker is a {found['board']} and the backup is of a {manifest['board']}: not writing one over the other"
         raise RecoveryError(msg)

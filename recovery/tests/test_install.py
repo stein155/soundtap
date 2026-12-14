@@ -212,6 +212,77 @@ class Signature(Fixture):
                 self.assertIn(entry, write.BOSE_ENV, array)
 
 
+def stock_env(name: str) -> dict[str, str]:
+    """Return the entries of a pristine stock environment of the repository's test data (os/tests/boot/testdata/stock-env)."""
+    lines = (ROOT / "os/tests/boot/testdata/stock-env" / f"{name}.env").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def bare_env() -> bytes:
+    """Return the environment SoundTap's way back leaves: Bose's, with none of the NAND places (14 entries)."""
+    return write.legacy_env(tuple(e for e in write.BOSE_ENV if e not in write.LAYOUT))
+
+
+class Stock(Fixture):
+    """What the tool writes for Bose's U-Boot, held to what stock itself has."""
+
+    def test_the_bose_environment_agrees_with_every_stock_environment(self) -> None:
+        """Every entry install writes is, value for value, the one all four pristine stock environments hold; the WLA's and ST300's save no variant or module_type."""
+        entries = dict(e.split("=", 1) for e in write.BOSE_ENV)
+        for model in ("wla", "st10", "st20", "st300"):
+            stock = stock_env(model)
+            if model in ("wla", "st300"):  # no saved variant or module_type: Bose's U-Boot works them out from the board and the manufacturing data
+                self.assertNotIn("variant", stock, model)
+                self.assertNotIn("module_type", stock, model)
+            for key, value in entries.items():
+                if key in ("bootcmd", "bootdelay", "baudrate") or key.startswith(("nand_boot", "nand_args")):
+                    continue
+                self.assertEqual(stock.get(key), value, f"{model}: {key}")
+            self.assertEqual(stock["nand_boot"], entries["nand_boot"], model)
+            self.assertEqual(stock["nand_boot2"], entries["nand_boot2"], model)
+        self.assertIn("fs_manufacturing_address", entries)
+
+    def test_the_way_backs_bare_environment_gets_the_layout_and_nothing_else(self) -> None:
+        """14 entries become 29, the old ones as they were; a second pass changes nothing."""
+        bare = bare_env()
+        fixed, added = write.with_layout(bare)
+        self.assertEqual(added, [e.split("=")[0] for e in write.LAYOUT])
+        self.assertEqual(len(fixed), len(bare))
+        self.assertEqual(struct.unpack("<I", fixed[:4])[0], zlib.crc32(fixed[4:]) & 0xFFFFFFFF)
+        got = fixed[4:].split(b"\0\0", 1)[0].decode().split("\0")
+        self.assertEqual(set(got), set(write.BOSE_ENV))
+        self.assertEqual(got[:len(bare[4:].split(b"\0\0", 1)[0].split(b"\0"))], bare[4:].split(b"\0\0", 1)[0].decode().split("\0"))
+        self.assertEqual(write.with_layout(fixed), (fixed, []))
+
+    def test_an_own_value_a_stock_environment_and_a_foreign_one_are_left_alone(self) -> None:
+        """A key already there keeps its value; a whole stock environment and a SoundTap one come back unchanged."""
+        kept = tuple(e for e in write.BOSE_ENV if not e.startswith(("fs_swupdate", "fs_manufacturing_address")))
+        odd = write.legacy_env((*kept, "fs_manufacturing_address=0x1"))
+        fixed, added = write.with_layout(odd)
+        self.assertEqual(added, ["fs_swupdate_address", "fs_swupdate_size"])
+        self.assertIn(b"fs_manufacturing_address=0x1\0", fixed)
+        self.assertNotIn(b"fs_manufacturing_address=0xfe00000", fixed)
+        whole = write.legacy_env(write.BOSE_ENV)
+        self.assertEqual(write.with_layout(whole), (whole, []))
+        no_recipe = write.legacy_env(("bootcmd=run x", "a=b"))
+        self.assertEqual(write.with_layout(no_recipe), (no_recipe, []))
+        torn = bytearray(bare_env())
+        torn[100] ^= 1
+        self.assertEqual(write.with_layout(bytes(torn)), (bytes(torn), []))
+        self.assertEqual(write.with_layout(b"\xff" * 0x20000), (b"\xff" * 0x20000, []))
+
+    def test_rescue_writes_the_bare_environment_back_with_the_layout(self) -> None:
+        """The env block of a backup is planned with the entries Bose's U-Boot needs, the rest of the block as it was."""
+        block = bare_env() + b"\xff" * (R.BLOCK - 0x2000)
+        start = R.PART["NAND.U-Boot-Env"][0]
+        with mock.patch.object(R, "backup_data", return_value=block):
+            sessions = write.backup_sessions(self.dir, ["NAND.U-Boot-Env"], {})
+        sent = [data for s in sessions for flash, data in s.data_blocks() if flash == start]
+        self.assertEqual(len(sent), 1)
+        self.assertIn(b"fs_manufacturing_address=0xfe00000\0", sent[0])
+        self.assertEqual(sent[0][0x2000:], block[0x2000:])
+
+
 class Plan(Fixture):
     """What install writes where, around which blocks."""
 

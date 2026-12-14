@@ -28,6 +28,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A radio stream URL you typed in that cannot start now shows the same short reason as a TuneIn station (DNS lookup failed, cannot connect, TLS failed, no stream address, station sent no audio) instead of always "decoder stopped".
 - The song name of a radio stream URL you typed in now shows when the stream is on your home network, with accents and symbols intact.
 
+- The USB recovery tool's rescue of a backup taken after SoundTap's way back to Bose now leaves a speaker that boots Bose's software. That backup's environment lacked the places Bose's bootloader reads the manufacturing data from, so the Wireless Link started in manufacturing mode and never came up. The tool adds the missing entries when it writes the backup back.
+
 ### Security
 
 - The speaker's software now carries the upstream fixes for the security problems found since alpha.32 in its audio decoder (FFmpeg 9.1), its GLib library, its Avahi network-discovery daemon and its Linux kernel (6.12.121 plus one further fix). The ones that concern code SoundTap does not build are recorded as such in `os/ignore-cves.mk`.
