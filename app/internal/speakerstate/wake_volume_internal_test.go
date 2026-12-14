@@ -258,3 +258,47 @@ func TestSameLevelAfterMuteKeepsMuteThroughWake(t *testing.T) {
 		t.Fatalf("woken: volume %d muted %v, want 3 muted", got, spk.Muted())
 	}
 }
+
+// An AirPlay or Bluetooth wake never raises the volume to the floor; a radio wake still does.
+func TestWakeFloorSkipsAirPlayAndBluetooth(t *testing.T) {
+	t.Parallel()
+
+	for _, source := range []string{"AIRPLAY", "BLUETOOTH", "TUNEIN"} {
+		for _, muted := range []bool{false, true} {
+			for _, level := range []int{0, 3, 15} {
+				spk := New()
+				spk.SetWakeVolumeMin(10)
+				selectX(t, spk)
+
+				err := spk.SetVolume(bg(), level)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				if muted {
+					spk.ApplyKey("MUTE")
+				}
+
+				spk.ApplyKey("POWER")
+
+				err = spk.SetSource(bg(), source)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				want := level
+				if source != "AIRPLAY" && source != "BLUETOOTH" && !muted && level > 0 {
+					want = max(level, 10)
+				}
+
+				spk.lock()
+				got := spk.volume
+				spk.unlock()
+
+				if got != want {
+					t.Errorf("%s muted=%v: volume %d woke at %d, want %d", source, muted, level, got, want)
+				}
+			}
+		}
+	}
+}

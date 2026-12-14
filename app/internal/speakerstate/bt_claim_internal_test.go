@@ -38,11 +38,11 @@ func TestMayClaimBluetooth(t *testing.T) {
 	}
 }
 
-// The claim from standby is a wake: it leaves the stored volume alone except for stock's floor.
+// The claim from standby is a wake: it leaves the stored volume alone, with no floor (owner decision 2026-12-14).
 func TestBluetoothClaimFromStandbyKeepsTheStoredVolume(t *testing.T) {
 	t.Parallel()
 
-	for _, test := range []struct{ stored, want int }{{40, 40}, {3, 10}} {
+	for _, test := range []struct{ stored, want int }{{40, 40}, {3, 3}} {
 		spk := New()
 		spk.SetWakeVolumeMin(10)
 

@@ -225,7 +225,7 @@ func (s *Speaker) applySourceLocked(source, location, name, art string) {
 	// Joining a group is not a user wake: a follower keeps its own volume (ADR 0013),
 	// where the wake floor raised a follower left at 3 to 10 on every follow.
 	if prev == sourceStandby && next != sourceMultiroom {
-		s.boundWakeVolumeLocked()
+		s.boundWakeVolumeLocked(!keepsWakeVolume(next))
 	}
 
 	s.selectedSlot = 0
