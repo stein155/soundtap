@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Philip Withnall <pwithnall@gnome.org>
+Date: Sun, 29 Mar 2026 23:46:17 +0100
+Subject: [PATCH] gdatetime: Add missing range validation to
+ g_date_time_add_full()
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Otherwise it’s possible to create a non-`NULL` but invalid `GDateTime`,
+which breaks all kinds of internal assumptions.
+
+Spotted by linhlhq as #YWH-PGM9867-191. Thanks to them for providing a
+suggested fix and a test case, which I have adapted and validated.
+
+Signed-off-by: Philip Withnall <pwithnall@gnome.org>
+
+Fixes: #3917
+Upstream: https://gitlab.gnome.org/GNOME/glib/-/merge_requests/5131
+[backported to 2.82.5 for CVE-2026-58011: the source change only, at 2.82.5's line numbers]
+---
+ glib/gdatetime.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/glib/gdatetime.c b/glib/gdatetime.c
+index 871842f..446e69e 100644
+--- a/glib/gdatetime.c
++++ b/glib/gdatetime.c
+@@ -2082,7 +2082,9 @@ g_date_time_add_full (GDateTime *datetime,
+   new->days = full_time / USEC_PER_DAY;
+   new->usec = full_time % USEC_PER_DAY;
+ 
+-  /* XXX validate */
++  /* Validate it’s still in the range 0001-01-01 to 9999-12-31 */
++  if (new->days < MIN_DAYS || new->days > MAX_DAYS)
++    g_clear_pointer (&new, g_date_time_unref);
+ 
+   return new;
+ }
+-- 
+2.47.3
+

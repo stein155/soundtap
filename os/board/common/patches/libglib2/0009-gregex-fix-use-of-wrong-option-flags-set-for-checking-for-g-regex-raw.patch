@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Philip Withnall <pwithnall@gnome.org>
+Date: Tue, 31 Mar 2026 17:01:19 +0100
+Subject: [PATCH] gregex: Fix use of wrong option flags set for checking
+ for G_REGEX_RAW
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+`GRegex.compile_opts` contains the options using PCRE2’s flags;
+`GRegex.orig_compile_opts` contains them in `GRegexCompileFlags` format,
+and that’s what we want here.
+
+Spotted by linhlhq as #YWH-PGM9867-194. The suggested fix is theirs, and
+the unit test is adapted from their report.
+
+Signed-off-by: Philip Withnall <pwithnall@gnome.org>
+
+Fixes: #3919
+Upstream: https://gitlab.gnome.org/GNOME/glib/-/merge_requests/5133
+[backported to 2.82.5 for CVE-2026-58012: the source change only, at 2.82.5's line numbers]
+---
+ glib/gregex.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/glib/gregex.c b/glib/gregex.c
+index ce269ef..f6d0266 100644
+--- a/glib/gregex.c
++++ b/glib/gregex.c
+@@ -208,10 +208,10 @@
+ 
+ /* if the string is in UTF-8 use g_utf8_ functions, else use
+  * use just +/- 1. */
+-#define NEXT_CHAR(re, s) (((re)->compile_opts & G_REGEX_RAW) ? \
++#define NEXT_CHAR(re, s) (((re)->orig_compile_opts & G_REGEX_RAW) ? \
+                                 ((s) + 1) : \
+                                 g_utf8_next_char (s))
+-#define PREV_CHAR(re, s) (((re)->compile_opts & G_REGEX_RAW) ? \
++#define PREV_CHAR(re, s) (((re)->orig_compile_opts & G_REGEX_RAW) ? \
+                                 ((s) - 1) : \
+                                 g_utf8_prev_char (s))
+ 
+-- 
+2.47.3
+
