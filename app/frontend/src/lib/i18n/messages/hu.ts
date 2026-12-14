@@ -77,7 +77,7 @@ const hu: Messages = {
   aboutNotBose:
     'A SoundTap független projekt, nem áll kapcsolatban a Bose-zal. A Bose és a SoundTouch a Bose Corporation védjegye.',
   previewModel:
-    'A SoundTapet ezen a modellen még soha nem tesztelték. Előfordulhat, hogy nem minden működik, és a Bose szoftveréhez visszavezető út nincs kipróbálva.',
+    'A SoundTapet ezen a modellen még nem tesztelték. Előfordulhat, hogy nem minden működik, és a Bose szoftveréhez való visszatérést még nem próbálták ki.',
   yourStations: 'Programhelyek',
   presetsAndFavorites: 'Programhelyek és kedvencek',
   play: 'Lejátszás',
@@ -576,6 +576,59 @@ const hu: Messages = {
   volumeLevel: 'hangerő {n}',
   playingWhat: 'Most szól: {name}',
   crashReportsTitle: 'Összeomlási jelentések',
+  addSpeaker: 'Hangszóró hozzáadása',
+  addIntro:
+    'Tegye fel a SoundTapet egy másik otthoni Bose SoundTouchra. {name} megkeresi őket a Wi-Fi-hálózatán.',
+  addSearching: 'Keresés a Wi-Fi-hálózatán…',
+  addWithBose: 'Még Bose szoftverrel',
+  addWithSoundTap: 'Már SoundTappel',
+  addInstall: 'Telepítés',
+  addThisSpeaker: 'Ez a hangszóró',
+  addInSpeakers: 'A Hangszórók között',
+  addInSpeakersNote:
+    'Az ezen a Wi-Fi-hálózaton lévő, SoundTapet futtató hangszórók maguktól megjelennek a Hangszórók között. Nem kell hozzáadnia őket.',
+  addNotListed: 'A hangszóróm nincs a listán',
+  addNoneTitle: 'Nem található SoundTouch hangszóró',
+  addNoneText: 'Be van kapcsolva a hangszóró, és ugyanazon a Wi-Fi-hálózaton van, mint {name}?',
+  addSearchAgain: 'Keresés újra',
+  addKeepsPlaying: '{name} tovább szól.',
+  addOpen: 'Ugrás ide: {name}',
+  addAnother: 'Másik hangszóró hozzáadása',
+  addFailedClock:
+    '{name} órája nem jár pontosan, ezért nem tudja magától letölteni a SoundTapet. Semmi sem változott: továbbra is Bose szoftver fut rajta.',
+  addFailedOther:
+    '{name} nem kezdte el a SoundTap telepítését. Semmi sem változott: továbbra is Bose szoftver fut rajta.',
+  addOtherWays: 'Így sikerül',
+  addWithApp: 'A SoundTap alkalmazással',
+  addWithAppText: 'A hangszóró beállítási módján keresztül',
+  addWithComputer: 'Számítógéppel',
+  addWithComputerText: 'A telepítő a SoundTap weboldalán',
+  addPickOther: 'Másik hangszóró választása',
+  addSetupTitle: 'Kapcsolja a hangszórót beállítási módba',
+  addSetupText:
+    'Olyan hangszóróhoz, amely még nincs a Wi-Fi-hálózatán, például új vagy visszaállított hangszóróhoz.',
+  addSetupHold: 'Tartsa lenyomva a Preset 2 és a Hangerő − gombot 10 másodpercig.',
+  addSetupLight: 'A jelzőfény borostyánsárgán villog.',
+  addSetupSt300:
+    'A SoundTouch 300-on nincs erre gomb. Kapcsolja be: ha nem talál ismert Wi-Fi-hálózatot, körülbelül 2 percen belül saját hálózatot hoz létre.',
+  addSetupLink:
+    'Tartsa lenyomva mindkét gombot 10 másodpercig. A jelzőfény borostyánsárgán villog.',
+  addSetupJoin:
+    'Csatlakoztassa a telefonját a hangszóró hálózatához, SoundTap …, és ott válassza ki a Wi-Fi-hálózatát.',
+  addSetupBack: 'Ezután térjen vissza ide.',
+  addSetupWaiting: 'Az új hangszóró keresése…',
+  addSetupBose:
+    'Még Bose szoftver van rajta, és nincs Wi-Fi-je? Akkor telepítsen a SoundTap alkalmazással: az a hangszóró saját hálózatán keresztül működik.',
+  addSetupBoseApp:
+    'Még Bose szoftver van rajta, és nincs Wi-Fi-je? Akkor telepítsen a beállítási módon keresztül.',
+  addSetupBoseGo: 'Telepítés beállítási módban',
+  stationFailed: 'Nem működik',
+  failDNS: 'Az állomás nem található.',
+  failConnect: 'Nincs kapcsolat az állomással.',
+  failTLS: 'Nincs biztonságos kapcsolat. Ellenőrizze a hangszóró óráját.',
+  failNoStream: 'Az állomásnak nincs streamje.',
+  failNoAudio: 'Az állomás nem küld hangot.',
+  failOther: 'Az állomás nem indult el.',
 };
 
 export default hu;

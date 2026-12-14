@@ -37,6 +37,10 @@ export interface Layers {
   mediaServers: boolean;
   setMediaServers: (open: boolean) => void;
   openMediaServers: () => void;
+  // Adding a speaker: putting SoundTap on another SoundTouch, from the menu. A main page too.
+  addSpeaker: boolean;
+  setAddSpeaker: (open: boolean) => void;
+  openAddSpeaker: () => void;
   saving: Saving | null;
   setSaving: (saving: Saving | null) => void;
   holdForPreset: (entry: FavoriteEntry, store: (slot: number) => void) => void;
@@ -55,6 +59,7 @@ export function useLayers(): Layers {
   // The whole recently played list, a main page like the sources.
   const [allRecent, setAllRecent] = useState(false);
   const [mediaServers, setMediaServers] = useState(false);
+  const [addSpeaker, setAddSpeaker] = useState(false);
   // Settings is a main page too: the other layers close, the bars stay below it.
   const showSettings = (speakerId: string | null) => {
     setSettingsFor(speakerId);
@@ -62,6 +67,7 @@ export function useLayers(): Layers {
     setSearch(null);
     setAllRecent(false);
     setMediaServers(false);
+    setAddSpeaker(false);
   };
   const [saving, setSaving] = useState<Saving | null>(null);
   const holdForPreset = (entry: FavoriteEntry, store: (slot: number) => void) => {
@@ -73,13 +79,22 @@ export function useLayers(): Layers {
     setOpen(NONE);
     setAllRecent(false);
     setMediaServers(false);
+    setAddSpeaker(false);
     setSearch(mode);
   };
   const openMediaServers = () => {
     setOpen(NONE);
     setAllRecent(false);
     setSearch(null);
+    setAddSpeaker(false);
     setMediaServers(true);
+  };
+  const openAddSpeaker = () => {
+    setOpen(NONE);
+    setAllRecent(false);
+    setSearch(null);
+    setMediaServers(false);
+    setAddSpeaker(true);
   };
   return {
     open,
@@ -94,6 +109,9 @@ export function useLayers(): Layers {
     mediaServers,
     setMediaServers,
     openMediaServers,
+    addSpeaker,
+    setAddSpeaker,
+    openAddSpeaker,
     saving,
     setSaving,
     holdForPreset,

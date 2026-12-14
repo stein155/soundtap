@@ -81,7 +81,7 @@ const de: Messages = {
   aboutNotBose:
     'SoundTap ist ein unabhängiges Projekt und nicht mit Bose verbunden. Bose und SoundTouch sind Marken der Bose Corporation.',
   previewModel:
-    'SoundTap wurde auf diesem Modell nie getestet. Manches funktioniert möglicherweise nicht, und der Weg zurück zur Bose-Software ist nicht erprobt.',
+    'SoundTap wurde auf diesem Modell noch nicht getestet. Manches funktioniert möglicherweise nicht, und der Weg zurück zur Bose-Software wurde noch nicht ausprobiert.',
   yourStations: 'Presets',
   presetsAndFavorites: 'Presets & Favoriten',
   play: 'Abspielen',
@@ -590,6 +590,58 @@ const de: Messages = {
   volumeLevel: 'Lautstärke {n}',
   playingWhat: 'Spielt {name}',
   crashReportsTitle: 'Absturzberichte',
+  addSpeaker: 'Lautsprecher hinzufügen',
+  addIntro:
+    'Installieren Sie SoundTap auf einem weiteren Bose SoundTouch bei Ihnen zu Hause. {name} sucht danach in Ihrem WLAN.',
+  addSearching: 'Ihr WLAN wird durchsucht…',
+  addWithBose: 'Noch mit Bose-Software',
+  addWithSoundTap: 'Bereits mit SoundTap',
+  addInstall: 'Installieren',
+  addThisSpeaker: 'Dieser Lautsprecher',
+  addInSpeakers: 'Unter Lautsprecher',
+  addInSpeakersNote:
+    'Lautsprecher mit SoundTap in diesem WLAN erscheinen von selbst unter Lautsprecher. Sie müssen sie nicht hinzufügen.',
+  addNotListed: 'Mein Lautsprecher ist nicht dabei',
+  addNoneTitle: 'Keine SoundTouch-Lautsprecher gefunden',
+  addNoneText: 'Ist der Lautsprecher eingeschaltet und im selben WLAN wie {name}?',
+  addSearchAgain: 'Erneut suchen',
+  addKeepsPlaying: '{name} spielt einfach weiter.',
+  addOpen: 'Zu {name}',
+  addAnother: 'Weiteren Lautsprecher hinzufügen',
+  addFailedClock:
+    'Die Uhr von {name} geht falsch, deshalb kann er SoundTap nicht selbst herunterladen. Es hat sich nichts geändert: Er läuft weiter mit Bose-Software.',
+  addFailedOther:
+    '{name} hat die Installation von SoundTap nicht gestartet. Es hat sich nichts geändert: Er läuft weiter mit Bose-Software.',
+  addOtherWays: 'So klappt es',
+  addWithApp: 'Mit der SoundTap-App',
+  addWithAppText: 'Über den Einrichtungsmodus des Lautsprechers',
+  addWithComputer: 'Mit einem Computer',
+  addWithComputerText: 'Das Installationsprogramm auf der SoundTap-Website',
+  addPickOther: 'Anderen Lautsprecher wählen',
+  addSetupTitle: 'Lautsprecher in den Einrichtungsmodus versetzen',
+  addSetupText:
+    'Für einen Lautsprecher, der noch nicht in Ihrem WLAN ist, zum Beispiel einen neuen oder zurückgesetzten.',
+  addSetupHold: 'Halten Sie Preset 2 und Lautstärke − 10 Sekunden lang gedrückt.',
+  addSetupLight: 'Die Anzeige blinkt orange.',
+  addSetupSt300:
+    'Der SoundTouch 300 hat dafür keine Taste. Schalten Sie ihn ein: Findet er kein bekanntes WLAN, öffnet er innerhalb von etwa 2 Minuten ein eigenes Netzwerk.',
+  addSetupLink: 'Halten Sie beide Tasten 10 Sekunden lang gedrückt. Die Anzeige blinkt orange.',
+  addSetupJoin:
+    'Verbinden Sie Ihr Smartphone mit dem Netzwerk des Lautsprechers, SoundTap …, und wählen Sie dort Ihr WLAN.',
+  addSetupBack: 'Kehren Sie dann hierher zurück.',
+  addSetupWaiting: 'Der neue Lautsprecher wird gesucht…',
+  addSetupBose:
+    'Hat er noch Bose-Software und kein WLAN? Dann installieren Sie mit der SoundTap-App: Sie geht über das eigene Netzwerk des Lautsprechers.',
+  addSetupBoseApp:
+    'Hat er noch Bose-Software und kein WLAN? Dann installieren Sie über den Einrichtungsmodus.',
+  addSetupBoseGo: 'Über den Einrichtungsmodus installieren',
+  stationFailed: 'Klappt nicht',
+  failDNS: 'Der Sender wird nicht gefunden.',
+  failConnect: 'Keine Verbindung zum Sender.',
+  failTLS: 'Keine sichere Verbindung. Prüfen Sie die Uhr des Lautsprechers.',
+  failNoStream: 'Der Sender hat keinen Stream.',
+  failNoAudio: 'Der Sender sendet keinen Ton.',
+  failOther: 'Der Sender ist nicht gestartet.',
 };
 
 export default de;

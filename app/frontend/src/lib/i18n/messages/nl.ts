@@ -78,7 +78,7 @@ const nl: Messages = {
   aboutNotBose:
     'SoundTap is een zelfstandig project en hoort niet bij Bose. Bose en SoundTouch zijn merken van Bose Corporation.',
   previewModel:
-    'SoundTap is nooit op dit model getest. Mogelijk werkt niet alles, en de weg terug naar de Bose-software is niet beproefd.',
+    'SoundTap is nog niet op dit model getest. Sommige dingen werken misschien niet, en terug naar de Bose-software is nog niet geprobeerd.',
   yourStations: 'Presets',
   presetsAndFavorites: 'Presets en favorieten',
   play: 'Afspelen',
@@ -577,6 +577,55 @@ const nl: Messages = {
   offlineSince:
     'Staat hij aan en zit je telefoon op hetzelfde wifi-netwerk? Wat je hieronder ziet is van {time}.',
   updatingHeader: '{name} bijwerken',
+  addSpeaker: 'Speaker toevoegen',
+  addIntro: 'Zet SoundTap op een andere Bose SoundTouch in huis. {name} zoekt ze op je wifi.',
+  addSearching: 'Zoeken op je wifi-netwerk…',
+  addWithBose: 'Nog met Bose-software',
+  addWithSoundTap: 'Al met SoundTap',
+  addInstall: 'Installeren',
+  addThisSpeaker: 'Deze speaker',
+  addInSpeakers: 'Staat in Speakers',
+  addInSpeakersNote:
+    'Speakers met SoundTap op dit wifi-netwerk staan vanzelf in Speakers. Je hoeft ze niet toe te voegen.',
+  addNotListed: 'Mijn speaker staat er niet bij',
+  addNoneTitle: 'Geen SoundTouch-speakers gevonden',
+  addNoneText: 'Staat de speaker aan, en zit hij op hetzelfde wifi-netwerk als {name}?',
+  addSearchAgain: 'Opnieuw zoeken',
+  addKeepsPlaying: '{name} speelt gewoon door.',
+  addOpen: 'Naar {name}',
+  addAnother: 'Nog een speaker toevoegen',
+  addFailedClock:
+    'De klok van {name} staat niet goed, dus hij kan SoundTap niet zelf downloaden. Er is niets veranderd: hij draait nog Bose-software.',
+  addFailedOther:
+    '{name} is niet begonnen met SoundTap installeren. Er is niets veranderd: hij draait nog Bose-software.',
+  addOtherWays: 'Zo lukt het wel',
+  addWithApp: 'Met de SoundTap-app',
+  addWithAppText: 'Gaat via de instelmodus van de speaker',
+  addWithComputer: 'Met een computer',
+  addWithComputerText: 'De installer op de SoundTap-website',
+  addPickOther: 'Andere speaker kiezen',
+  addSetupTitle: 'Zet de speaker in instelmodus',
+  addSetupText: 'Voor een speaker die nog niet op je wifi zit, zoals een nieuwe of een geresette.',
+  addSetupHold: 'Houd Preset 2 en Volume − 10 seconden vast.',
+  addSetupLight: 'Het lampje knippert oranje.',
+  addSetupSt300:
+    'De SoundTouch 300 heeft hiervoor geen toets. Zet hem aan: vindt hij geen bekend wifi, dan maakt hij binnen ± 2 minuten zijn eigen netwerk.',
+  addSetupLink: 'Houd beide knoppen 10 seconden vast. Het lampje knippert oranje.',
+  addSetupJoin:
+    'Verbind je telefoon met het netwerk van de speaker, SoundTap …, en kies daar je wifi.',
+  addSetupBack: 'Kom hier terug.',
+  addSetupWaiting: 'Zoeken naar de nieuwe speaker…',
+  addSetupBose:
+    'Heeft hij nog Bose-software en geen wifi? Installeer dan met de SoundTap-app: die gaat via het netwerk van de speaker.',
+  addSetupBoseApp: 'Heeft hij nog Bose-software en geen wifi? Installeer dan via de instelmodus.',
+  addSetupBoseGo: 'Installeren via instelmodus',
+  stationFailed: 'Lukt niet',
+  failDNS: 'De zender is niet te vinden.',
+  failConnect: 'Geen verbinding met de zender.',
+  failTLS: 'Geen veilige verbinding. Kijk of de klok van de speaker goed staat.',
+  failNoStream: 'De zender heeft geen stream.',
+  failNoAudio: 'De zender stuurt geen geluid.',
+  failOther: 'De zender is niet gestart.',
 };
 
 export default nl;

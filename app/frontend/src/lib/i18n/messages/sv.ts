@@ -77,7 +77,7 @@ const sv: Messages = {
   aboutNotBose:
     'SoundTap är ett oberoende projekt utan koppling till Bose. Bose och SoundTouch är varumärken som tillhör Bose Corporation.',
   previewModel:
-    'SoundTap har aldrig testats på den här modellen. Allt kanske inte fungerar, och vägen tillbaka till Bose-programvaran är inte beprövad.',
+    'SoundTap har inte testats på den här modellen än. Allt kanske inte fungerar, och att gå tillbaka till Bose-programvaran har inte provats än.',
   yourStations: 'Förval',
   presetsAndFavorites: 'Förval och favoriter',
   play: 'Spela',
@@ -572,6 +572,57 @@ const sv: Messages = {
   volumeLevel: 'volym {n}',
   playingWhat: 'Spelar {name}',
   crashReportsTitle: 'Kraschrapporter',
+  addSpeaker: 'Lägg till högtalare',
+  addIntro:
+    'Sätt SoundTap på en annan Bose SoundTouch hemma. {name} letar efter dem på ditt Wi-Fi.',
+  addSearching: 'Söker på ditt Wi-Fi-nätverk …',
+  addWithBose: 'Fortfarande med Bose-programvara',
+  addWithSoundTap: 'Redan med SoundTap',
+  addInstall: 'Installera',
+  addThisSpeaker: 'Den här högtalaren',
+  addInSpeakers: 'I ”Högtalare”',
+  addInSpeakersNote:
+    'Högtalare med SoundTap på det här Wi-Fi-nätverket dyker upp i ”Högtalare” av sig själva. Du behöver inte lägga till dem.',
+  addNotListed: 'Min högtalare finns inte med',
+  addNoneTitle: 'Inga SoundTouch-högtalare hittades',
+  addNoneText: 'Är högtalaren på, och på samma Wi-Fi-nätverk som {name}?',
+  addSearchAgain: 'Sök igen',
+  addKeepsPlaying: '{name} fortsätter spela.',
+  addOpen: 'Gå till {name}',
+  addAnother: 'Lägg till en högtalare till',
+  addFailedClock:
+    'Klockan i {name} går fel, så den kan inte ladda ner SoundTap själv. Inget har ändrats: den kör fortfarande Bose-programvara.',
+  addFailedOther:
+    '{name} började inte installera SoundTap. Inget har ändrats: den kör fortfarande Bose-programvara.',
+  addOtherWays: 'Så här går det',
+  addWithApp: 'Med SoundTap-appen',
+  addWithAppText: 'Går via högtalarens installationsläge',
+  addWithComputer: 'Med en dator',
+  addWithComputerText: 'Installationsprogrammet på SoundTaps webbplats',
+  addPickOther: 'Välj en annan högtalare',
+  addSetupTitle: 'Sätt högtalaren i installationsläge',
+  addSetupText:
+    'För en högtalare som inte är på ditt Wi-Fi än, till exempel en ny eller återställd.',
+  addSetupHold: 'Håll in Preset 2 och Volym − i 10 sekunder.',
+  addSetupLight: 'Lampan blinkar orange.',
+  addSetupSt300:
+    'SoundTouch 300 har ingen knapp för det här. Slå på den: hittar den inget känt Wi-Fi skapar den sitt eget nätverk inom ungefär 2 minuter.',
+  addSetupLink: 'Håll in båda knapparna i 10 sekunder. Lampan blinkar orange.',
+  addSetupJoin: 'Anslut telefonen till högtalarens nätverk, ”SoundTap …”, och välj ditt Wi-Fi där.',
+  addSetupBack: 'Kom sedan tillbaka hit.',
+  addSetupWaiting: 'Letar efter den nya högtalaren …',
+  addSetupBose:
+    'Har den fortfarande Bose-programvara och inget Wi-Fi? Installera då med SoundTap-appen: den går via högtalarens eget nätverk.',
+  addSetupBoseApp:
+    'Har den fortfarande Bose-programvara och inget Wi-Fi? Installera då via installationsläget.',
+  addSetupBoseGo: 'Installera via installationsläge',
+  stationFailed: 'Fungerar inte',
+  failDNS: 'Stationen hittas inte.',
+  failConnect: 'Ingen anslutning till stationen.',
+  failTLS: 'Ingen säker anslutning. Kontrollera högtalarens klocka.',
+  failNoStream: 'Stationen har ingen ljudström.',
+  failNoAudio: 'Stationen sänder inget ljud.',
+  failOther: 'Stationen startade inte.',
 };
 
 export default sv;

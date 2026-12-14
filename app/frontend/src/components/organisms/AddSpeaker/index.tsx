@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Linking, Platform, Text, View } from 'react-native';
+import { Button } from '../../atoms/Button';
+import { Spinner } from '../../atoms/Spinner';
+import { ProgressRing } from '../../molecules/ProgressRing';
+import { ListLoading } from '../../molecules/SheetLoading';
+import { SheetEmpty } from '../../molecules/SheetEmpty';
+import { useI18n, type TranslateFn } from '../../../lib/i18n';
+import type { Room } from '../../../hooks/useRooms';
+import { Installed } from '../../../native/install/parts';
+import type { InstallT } from '../../../native/install/messages';
+import { AppInstall } from './appInstall';
+import type { AppTarget } from './appTarget';
+import { a } from './look';
+import { Confirm, Failed, FoundList, Head, INSTALL_PAGE, SetupSteps, named } from './parts';
+import { useAddSpeaker, type Found, type Step } from './useAddSpeaker';
+
+// The app installs through setup mode itself; a web page sends the owner to the app.
+const appInstalls = Platform.OS !== 'web';
+
+const openInstallPage = () => {
+  Linking.openURL(INSTALL_PAGE).catch(() => undefined);
+};
+
+interface Ctx {
+  t: TranslateFn;
+  it: InstallT;
+  rooms: Room[];
+  speakerName: string;
+  agreed: boolean;
+  setAgreed: (v: boolean) => void;
+  setApp: (target: AppTarget) => void;
+  onOpen: (p: Found) => void;
+  find: () => void;
+  start: (p: Found) => void;
+  confirm: (p: Found) => void;
+  setup: () => void;
+}
+
+interface Shown {
+  body: ReactNode;
+  actions?: ReactNode;
+}
+
+type Views = { [K in Step['kind']]: (step: Extract<Step, { kind: K }>, c: Ctx) => Shown };
+
+const notListed = (c: Ctx) => (
+  <Button variant="ghost" onPress={c.setup}>
+    {c.t('addNotListed')}
+  </Button>
+);
+
+const intro = (c: Ctx) => (
+  <Head title={c.t('addSpeaker')} text={c.t('addIntro', { name: c.speakerName })} />
+);
+
+const views: Views = {
+  search: (_, c) => ({
+    body: (
+      <>
+        {intro(c)}
+        <View role="status" style={a.waiting}>
+          <Spinner small />
+          <Text style={a.waitingText}>{c.t('addSearching')}</Text>
+        </View>
+        <ListLoading rows={3} />
+      </>
+    ),
+    actions: notListed(c),
+  }),
+  list: (step, c) => ({
+    body: (
+      <>
+        {intro(c)}
+        <FoundList
+          found={step.found}
+          rooms={c.rooms}
+          onInstall={(p) => {
+            c.setAgreed(false);
+            c.confirm(p);
+          }}
+        />
+      </>
+    ),
+    actions: notListed(c),
+  }),
+  none: (_, c) => ({
+    body: (
+      <SheetEmpty
+        icon="speakerAdd"
+        title={c.t('addNoneTitle')}
+        action={
+          <View style={{ gap: 8, alignSelf: 'stretch' }}>
+            <Button onPress={c.find}>{c.t('addSearchAgain')}</Button>
+            {notListed(c)}
+          </View>
+        }
+      >
+        {c.t('addNoneText', { name: c.speakerName })}
+      </SheetEmpty>
+    ),
+  }),
+  confirm: (step, c) => ({
+    body: <Confirm speaker={step.speaker} t={c.it} agreed={c.agreed} onAgree={c.setAgreed} />,
+    actions: (
+      <>
+        <Button disabled={!c.agreed} onPress={() => c.start(step.speaker)}>
+          {c.it('start')}
+        </Button>
+        <Button variant="ghost" onPress={c.find}>
+          {c.it('back')}
+        </Button>
+      </>
+    ),
+  }),
+  run: (step, c) => ({
+    body: (
+      <View style={a.run}>
+        <ProgressRing
+          model={step.speaker.type}
+          percent={step.percent}
+          eyebrow={named(step.speaker)}
+          status={c.it(step.status)}
+          label={c.it('title')}
+        >
+          {c.it('runText')}
+        </ProgressRing>
+        <Text style={[a.text, a.centred]}>{c.t('addKeepsPlaying', { name: c.speakerName })}</Text>
+      </View>
+    ),
+  }),
+  done: ({ speaker }, c) => ({
+    body: (
+      <Head
+        art={<Installed model={speaker.type} />}
+        eyebrow={speaker.name}
+        title={c.it('doneTitle')}
+        text={c.it('doneText')}
+      />
+    ),
+    actions: (
+      <>
+        <Button onPress={() => c.onOpen(speaker)}>{c.t('addOpen', { name: speaker.name })}</Button>
+        <Button variant="ghost" onPress={c.find}>
+          {c.t('addAnother')}
+        </Button>
+      </>
+    ),
+  }),
+  failed: ({ speaker, clock }, c) => ({
+    body: (
+      <Failed
+        speaker={speaker}
+        clock={clock}
+        it={c.it}
+        onApp={() => {
+          if (appInstalls) c.setApp({ ip: speaker.ip, speaker });
+          else openInstallPage();
+        }}
+      />
+    ),
+    actions: (
+      <>
+        <Button onPress={() => c.start(speaker)}>{c.it('retry')}</Button>
+        <Button variant="ghost" onPress={c.find}>
+          {c.t('addPickOther')}
+        </Button>
+      </>
+    ),
+  }),
+  setup: (_, c) => ({
+    body: (
+      <>
+        <SetupSteps t={c.it} />
+        <Text style={a.note}>{c.t(appInstalls ? 'addSetupBoseApp' : 'addSetupBose')}</Text>
+      </>
+    ),
+    actions: appInstalls ? (
+      <Button variant="ghost" onPress={() => c.setApp('unseen')}>
+        {c.t('addSetupBoseGo')}
+      </Button>
+    ) : (
+      <Button variant="ghost" onPress={openInstallPage}>
+        {c.t('addWithApp')}
+      </Button>
+    ),
+  }),
+};
+
+function show(step: Step, c: Ctx): Shown {
+  let shown: Shown;
+  switch (step.kind) {
+    case 'search':
+      shown = views.search(step, c);
+      break;
+    case 'list':
+      shown = views.list(step, c);
+      break;
+    case 'none':
+      shown = views.none(step, c);
+      break;
+    case 'confirm':
+      shown = views.confirm(step, c);
+      break;
+    case 'run':
+      shown = views.run(step, c);
+      break;
+    case 'done':
+      shown = views.done(step, c);
+      break;
+    case 'failed':
+      shown = views.failed(step, c);
+      break;
+    case 'setup':
+      shown = views.setup(step, c);
+      break;
+  }
+  return shown;
+}
+
+// A speaker that joins the Wi-Fi from setup mode shows up among the rooms: search again.
+function useJoined(rooms: Room[], waiting: boolean, find: () => void): void {
+  const known = useRef(new Set(rooms.map((r) => r.id)));
+  useEffect(() => {
+    if (!waiting) {
+      known.current = new Set(rooms.map((r) => r.id));
+      return;
+    }
+    if (rooms.some((r) => !known.current.has(r.id))) find();
+  }, [rooms, waiting, find]);
+}
+
+// Speaker toevoegen (the side menu): puts SoundTap on another SoundTouch. This speaker
+// searches its Wi-Fi for ones with Bose's software and installs SoundTap on one over the
+// network; one that is not on the Wi-Fi goes through setup mode.
+export function AddSpeaker({
+  rooms,
+  speakerName,
+  onOpen,
+}: {
+  readonly rooms: Room[];
+  // The speaker that searches: the one this page or app is connected to.
+  readonly speakerName: string;
+  // Goes to a speaker once SoundTap runs on it.
+  readonly onOpen: (p: Found) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  const { step, t: it, find, start, confirm, setup } = useAddSpeaker();
+  const [agreed, setAgreed] = useState(false);
+  const [app, setApp] = useState<AppTarget | null>(null);
+  useJoined(rooms, step.kind === 'setup', find);
+  const ctx: Ctx = {
+    t,
+    it,
+    rooms,
+    speakerName,
+    agreed,
+    setAgreed,
+    setApp,
+    onOpen,
+    find,
+    start,
+    confirm,
+    setup,
+  };
+  const { body, actions } = show(step, ctx);
+  return (
+    <View style={a.page}>
+      {body}
+      {actions !== undefined && <View style={a.actions}>{actions}</View>}
+      {app !== null && (
+        <AppInstall
+          target={app}
+          onClose={() => {
+            setApp(null);
+            find();
+          }}
+        />
+      )}
+    </View>
+  );
+}

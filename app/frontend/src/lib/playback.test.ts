@@ -6,6 +6,7 @@ import { makeT } from './i18n';
 import { likedName, normalizeNowPlaying } from './api/playback';
 import type { NowPlaying } from './types';
 import {
+  failText,
   describePlayback,
   artSrc,
   detailLine,
@@ -223,5 +224,30 @@ describe('AirPlay cover', () => {
     expect(artSrc(describePlayback(airplay, t, 'kitchen'))).toBe(
       '/api/devices/kitchen/api/airplay/art?v=abc123'
     );
+  });
+});
+
+describe('failText', () => {
+  it('says in plain words why a station did not start', () => {
+    const failed = (reason: string): NowPlaying => ({
+      standby: false,
+      failed: true,
+      failReason: reason,
+    });
+    expect(failText(failed('cannot connect'), t)).toBe('No connection with the station.');
+    expect(failText(failed('DNS lookup failed'), t)).toBe('The station cannot be found.');
+    expect(failText(failed("TLS failed, check the speaker's clock"), t)).toMatch(/clock/u);
+    expect(failText(failed('decoder stopped'), t)).toBe('The station did not start.');
+    expect(failText({ standby: false, failed: false }, t)).toBeNull();
+  });
+
+  it('reads the reason only from a failed selection', () => {
+    const now = normalizeNowPlaying({
+      source: 'TUNEIN',
+      failed: true,
+      failReason: 'cannot connect',
+    });
+    expect(now?.failReason).toBe('cannot connect');
+    expect(normalizeNowPlaying({ source: 'TUNEIN', failReason: 'x' })?.failReason).toBeUndefined();
   });
 });

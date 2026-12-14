@@ -79,7 +79,7 @@ const es: Messages = {
   aboutNotBose:
     'SoundTap es un proyecto independiente, sin relación con Bose. Bose y SoundTouch son marcas de Bose Corporation.',
   previewModel:
-    'SoundTap nunca se ha probado en este modelo. Puede que algunas cosas no funcionen, y la vuelta al software de Bose no está comprobada.',
+    'SoundTap aún no se ha probado en este modelo. Puede que algunas cosas no funcionen, y la vuelta al software de Bose aún no se ha probado.',
   yourStations: 'Preselecciones',
   presetsAndFavorites: 'Preselecciones y favoritos',
   play: 'Reproducir',
@@ -573,6 +573,55 @@ const es: Messages = {
   volumeLevel: 'volumen {n}',
   playingWhat: 'Reproduciendo {name}',
   crashReportsTitle: 'Informes de fallos',
+  addSpeaker: 'Añadir altavoz',
+  addIntro: 'Pon SoundTap en otro Bose SoundTouch de tu casa. {name} los busca en tu red Wi-Fi.',
+  addSearching: 'Buscando en tu red Wi-Fi…',
+  addWithBose: 'Todavía con software de Bose',
+  addWithSoundTap: 'Ya con SoundTap',
+  addInstall: 'Instalar',
+  addThisSpeaker: 'Este altavoz',
+  addInSpeakers: 'En Altavoces',
+  addInSpeakersNote:
+    'Los altavoces con SoundTap en esta red Wi-Fi aparecen solos en Altavoces. No hace falta añadirlos.',
+  addNotListed: 'Mi altavoz no aparece',
+  addNoneTitle: 'No se encontraron altavoces SoundTouch',
+  addNoneText: '¿Está el altavoz encendido y en la misma red Wi-Fi que {name}?',
+  addSearchAgain: 'Buscar de nuevo',
+  addKeepsPlaying: '{name} sigue sonando.',
+  addOpen: 'Ir a {name}',
+  addAnother: 'Añadir otro altavoz',
+  addFailedClock:
+    'El reloj de {name} no está en hora, así que no puede descargar SoundTap por sí mismo. No ha cambiado nada: sigue con el software de Bose.',
+  addFailedOther:
+    '{name} no empezó a instalar SoundTap. No ha cambiado nada: sigue con el software de Bose.',
+  addOtherWays: 'Así sí funciona',
+  addWithApp: 'Con la app SoundTap',
+  addWithAppText: 'A través del modo de configuración del altavoz',
+  addWithComputer: 'Con un ordenador',
+  addWithComputerText: 'El instalador del sitio web de SoundTap',
+  addPickOther: 'Elegir otro altavoz',
+  addSetupTitle: 'Pon el altavoz en modo de configuración',
+  addSetupText: 'Para un altavoz que aún no está en tu red Wi-Fi, como uno nuevo o restablecido.',
+  addSetupHold: 'Mantén pulsados Preset 2 y Volumen − durante 10 segundos.',
+  addSetupLight: 'La luz parpadea en ámbar.',
+  addSetupSt300:
+    'El SoundTouch 300 no tiene botón para esto. Enciéndelo: si no encuentra ninguna red Wi-Fi conocida, crea su propia red en unos 2 minutos.',
+  addSetupLink: 'Mantén pulsados ambos botones durante 10 segundos. La luz parpadea en ámbar.',
+  addSetupJoin: 'Conecta tu teléfono a la red del altavoz, SoundTap …, y elige allí tu red Wi-Fi.',
+  addSetupBack: 'Luego vuelve aquí.',
+  addSetupWaiting: 'Buscando el altavoz nuevo…',
+  addSetupBose:
+    '¿Todavía tiene software de Bose y no tiene Wi-Fi? Entonces instala con la app SoundTap: pasa por la propia red del altavoz.',
+  addSetupBoseApp:
+    '¿Todavía tiene software de Bose y no tiene Wi-Fi? Entonces instala mediante el modo de configuración.',
+  addSetupBoseGo: 'Instalar mediante el modo de configuración',
+  stationFailed: 'No funciona',
+  failDNS: 'No se encuentra la emisora.',
+  failConnect: 'No hay conexión con la emisora.',
+  failTLS: 'No hay conexión segura. Comprueba el reloj del altavoz.',
+  failNoStream: 'La emisora no tiene transmisión.',
+  failNoAudio: 'La emisora no envía sonido.',
+  failOther: 'La emisora no ha empezado.',
 };
 
 export default es;

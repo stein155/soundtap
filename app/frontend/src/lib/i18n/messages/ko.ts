@@ -76,7 +76,7 @@ const ko: Messages = {
   aboutNotBose:
     'SoundTap은 독립 프로젝트이며 Bose와 관련이 없습니다. Bose 및 SoundTouch는 Bose Corporation의 상표입니다.',
   previewModel:
-    'SoundTap은 이 모델에서 테스트된 적이 없습니다. 일부 기능이 작동하지 않을 수 있으며, Bose 소프트웨어로 되돌리는 방법도 검증되지 않았습니다.',
+    'SoundTap은 아직 이 모델에서 테스트되지 않았습니다. 일부 기능이 작동하지 않을 수 있으며, Bose 소프트웨어로 되돌리는 것도 아직 시도해 보지 않았습니다.',
   yourStations: '사전 설정',
   presetsAndFavorites: '사전 설정 및 즐겨찾기',
   play: '재생',
@@ -563,6 +563,57 @@ const ko: Messages = {
   volumeLevel: '볼륨 {n}',
   playingWhat: '재생 중: {name}',
   crashReportsTitle: '충돌 보고서',
+  addSpeaker: '스피커 추가',
+  addIntro:
+    '집에 있는 다른 Bose SoundTouch에 SoundTap을 설치합니다. {name}이(가) Wi-Fi에서 스피커를 찾습니다.',
+  addSearching: 'Wi-Fi 네트워크 검색 중…',
+  addWithBose: '아직 Bose 소프트웨어 사용 중',
+  addWithSoundTap: '이미 SoundTap 사용 중',
+  addInstall: '설치',
+  addThisSpeaker: '이 스피커',
+  addInSpeakers: '“스피커”에 있음',
+  addInSpeakersNote:
+    '이 Wi-Fi 네트워크에서 SoundTap을 사용하는 스피커는 자동으로 “스피커”에 표시됩니다. 따로 추가할 필요가 없습니다.',
+  addNotListed: '내 스피커가 목록에 없습니다',
+  addNoneTitle: 'SoundTouch 스피커를 찾을 수 없습니다',
+  addNoneText: '스피커가 켜져 있고 {name}과(와) 같은 Wi-Fi 네트워크에 있습니까?',
+  addSearchAgain: '다시 검색',
+  addKeepsPlaying: '{name}은(는) 계속 재생됩니다.',
+  addOpen: '{name}(으)로 이동',
+  addAnother: '다른 스피커 추가',
+  addFailedClock:
+    '{name}의 시계가 맞지 않아 SoundTap을 직접 다운로드할 수 없습니다. 바뀐 것은 없으며 여전히 Bose 소프트웨어로 작동합니다.',
+  addFailedOther:
+    '{name}에서 SoundTap 설치가 시작되지 않았습니다. 바뀐 것은 없으며 여전히 Bose 소프트웨어로 작동합니다.',
+  addOtherWays: '이렇게 하면 됩니다',
+  addWithApp: 'SoundTap 앱으로',
+  addWithAppText: '스피커의 설정 모드를 통해 설치합니다',
+  addWithComputer: '컴퓨터로',
+  addWithComputerText: 'SoundTap 웹사이트의 설치 프로그램',
+  addPickOther: '다른 스피커 선택',
+  addSetupTitle: '스피커를 설정 모드로 전환하십시오',
+  addSetupText: '새 스피커나 초기화한 스피커처럼 아직 Wi-Fi에 연결되지 않은 스피커용입니다.',
+  addSetupHold: 'Preset 2와 볼륨 − 버튼을 10초 동안 누르고 있으십시오.',
+  addSetupLight: '표시등이 주황색으로 깜박입니다.',
+  addSetupSt300:
+    'SoundTouch 300에는 이를 위한 버튼이 없습니다. 전원을 켜십시오. 알고 있는 Wi-Fi를 찾지 못하면 약 2분 안에 자체 네트워크를 만듭니다.',
+  addSetupLink: '두 버튼을 10초 동안 누르고 있으십시오. 표시등이 주황색으로 깜박입니다.',
+  addSetupJoin:
+    '휴대폰을 스피커의 네트워크 “SoundTap …”에 연결한 다음 거기서 Wi-Fi를 선택하십시오.',
+  addSetupBack: '그런 다음 여기로 돌아오십시오.',
+  addSetupWaiting: '새 스피커를 찾는 중…',
+  addSetupBose:
+    '아직 Bose 소프트웨어이고 Wi-Fi에 연결되지 않았습니까? 그러면 SoundTap 앱으로 설치하십시오. 스피커 자체 네트워크를 통해 설치됩니다.',
+  addSetupBoseApp:
+    '아직 Bose 소프트웨어이고 Wi-Fi에 연결되지 않았습니까? 그러면 설정 모드를 통해 설치하십시오.',
+  addSetupBoseGo: '설정 모드로 설치',
+  stationFailed: '재생되지 않음',
+  failDNS: '방송국을 찾을 수 없습니다.',
+  failConnect: '방송국에 연결할 수 없습니다.',
+  failTLS: '보안 연결을 할 수 없습니다. 스피커의 시계를 확인하십시오.',
+  failNoStream: '방송국에 스트림이 없습니다.',
+  failNoAudio: '방송국에서 소리가 나오지 않습니다.',
+  failOther: '방송국이 시작되지 않았습니다.',
 };
 
 export default ko;

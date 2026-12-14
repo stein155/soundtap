@@ -24,6 +24,7 @@ interface RawNowPlaying {
   art?: unknown;
   canSkip?: unknown;
   failed?: unknown;
+  failReason?: unknown;
 }
 
 // Now playing: soundtapd reports {source,track,artist,station,stationId,art,playStatus};
@@ -48,6 +49,7 @@ export function normalizeNowPlaying(np: unknown): NowPlaying | null {
     tuneInId: clean(raw.stationId) || null,
     canSkip: raw.canSkip === true,
     failed: raw.failed === true,
+    ...(raw.failed === true ? { failReason: clean(raw.failReason) } : {}),
   };
 }
 

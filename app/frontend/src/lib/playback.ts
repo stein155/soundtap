@@ -151,6 +151,19 @@ export function detailLine(view: PlaybackView, t: TranslateFn): string {
   return view.detail && !pausedRadio ? view.detail : sourceLine(view, t);
 }
 
+// Why a station did not start, in plain words, from the speaker's few words
+// (internal/player failReason); null while nothing failed.
+export function failText(now: NowPlaying | null | undefined, t: TranslateFn): string | null {
+  if (now?.failed !== true) return null;
+  const reason = now.failReason ?? '';
+  if (reason.startsWith('DNS')) return t('failDNS');
+  if (reason.startsWith('TLS')) return t('failTLS');
+  if (reason === 'cannot connect') return t('failConnect');
+  if (reason === 'no stream address') return t('failNoStream');
+  if (reason === 'station sent no audio') return t('failNoAudio');
+  return t('failOther');
+}
+
 // The small line above the song on the now playing page: the station for radio, and for
 // Spotify the playlist (when the speaker knows it) or else the album. Never the song itself:
 // a speaker that knows no station name stands in the song for it, and a single's album is

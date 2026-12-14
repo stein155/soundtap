@@ -4,6 +4,7 @@
 import type { ReactElement } from 'react';
 import { Sheet } from '../../components/molecules/Sheet';
 import { MediaServers } from '../../components/organisms/settings/MediaServers';
+import { AddSpeaker } from '../../components/organisms/AddSpeaker';
 import { SettingsSheet } from '../../components/organisms/settings/SettingsSheet';
 import { useDiscardConfirm } from '../../components/molecules/ConfirmSheet';
 import { useState } from 'react';
@@ -106,6 +107,45 @@ function SettingsPage({
   );
 }
 
+// Speaker toevoegen, from the side menu: SoundTap onto another SoundTouch. Going to a
+// speaker it put SoundTap on selects it, once it is among the rooms.
+function AddSpeakerPage({
+  layers,
+  selected,
+}: {
+  readonly layers: Layers;
+  readonly selected: SelectedRoom;
+}): ReactElement {
+  const { t } = useI18n();
+  const back = () => layers.setAddSpeaker(false);
+  useEscape(true, back, true);
+  return (
+    <Sheet
+      label={t('addSpeaker')}
+      bar={
+        <TopBar
+          onMenu={() => layers.show('drawer')}
+          onBack={back}
+          onPresets={() => layers.show('presets')}
+          icon="speakerAdd"
+          title={t('addSpeaker')}
+        />
+      }
+    >
+      <AddSpeaker
+        rooms={selected.rooms}
+        speakerName={selected.lead?.name || 'SoundTap'}
+        onOpen={(p) => {
+          const id = p.deviceID.toUpperCase();
+          const room = selected.rooms.find((r) => r.id.toUpperCase() === id || r.ip === p.ip);
+          if (room) selected.select(room.id);
+          back();
+        }}
+      />
+    </Sheet>
+  );
+}
+
 // The main page the sources open: the whole recently played list, the media servers, or a
 // search / browse.
 export function SourcePage({
@@ -121,6 +161,7 @@ export function SourcePage({
   const { search, allRecent, show, setAllRecent, setSearch, holdForPreset } = layers;
   if (layers.open.settings)
     return <SettingsPage layers={layers} selected={selected} onRenamed={onRenamed} />;
+  if (layers.addSpeaker) return <AddSpeakerPage layers={layers} selected={selected} />;
   if (layers.mediaServers)
     return (
       <MediaServersPage

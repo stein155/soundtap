@@ -14,6 +14,7 @@ describe('DrawerMenu', () => {
       onSpotify: vi.fn(),
       onTuneIn: vi.fn(),
       onMediaServers: vi.fn(),
+      onAddSpeaker: vi.fn(),
       onSettings: vi.fn(),
     };
     const view = renderWithI18n(<DrawerMenu open onClose={vi.fn()} {...on} />);
@@ -43,6 +44,7 @@ describe('DrawerMenu', () => {
       onSpotify: vi.fn(),
       onTuneIn: vi.fn(),
       onMediaServers: vi.fn(),
+      onAddSpeaker: vi.fn(),
       onSettings: vi.fn(),
     };
     const view = renderWithI18n(<DrawerMenu open onClose={vi.fn()} {...on} />);
@@ -76,6 +78,7 @@ describe('DrawerMenu', () => {
       onSpotify: vi.fn(),
       onTuneIn: vi.fn(),
       onMediaServers: vi.fn(),
+      onAddSpeaker: vi.fn(),
       onSettings: vi.fn(),
     };
     const current = (view: ReturnType<typeof renderWithI18n>) =>
@@ -87,6 +90,8 @@ describe('DrawerMenu', () => {
     expect(current(view)).toEqual(['Settings']);
     view.rerender(<DrawerMenu open onClose={vi.fn()} at="mediaservers" {...on} />);
     expect(current(view)).toEqual(['Media servers']);
+    view.rerender(<DrawerMenu open onClose={vi.fn()} at="addSpeaker" {...on} />);
+    expect(current(view)).toEqual(['Add speaker']);
     view.rerender(<DrawerMenu open onClose={vi.fn()} {...on} />);
     expect(current(view)).toEqual(['Just for You']);
   });

@@ -79,7 +79,7 @@ const af: Messages = {
   aboutNotBose:
     'SoundTap is ’n onafhanklike projek, nie verbonde aan Bose nie. Bose en SoundTouch is handelsmerke van Bose Corporation.',
   previewModel:
-    'SoundTap is nog nooit op hierdie model getoets nie. Dinge werk dalk nie, en die pad terug na die Bose-sagteware is onbewese.',
+    'SoundTap is nog nie op hierdie model getoets nie. Sommige dinge werk dalk nie, en terug na die Bose-sagteware is nog nie probeer nie.',
   yourStations: 'Voorinstellings',
   presetsAndFavorites: 'Voorinstellings en gunstelinge',
   play: 'Speel',
@@ -578,6 +578,57 @@ const af: Messages = {
   volumeLevel: 'volume {n}',
   playingWhat: 'Speel {name}',
   crashReportsTitle: 'Ineenstortingsverslae',
+  addSpeaker: 'Voeg luidspreker by',
+  addIntro: 'Sit SoundTap op nog ’n Bose SoundTouch in jou huis. {name} soek hulle op jou Wi-Fi.',
+  addSearching: 'Soek tans op jou Wi-Fi-netwerk…',
+  addWithBose: 'Nog met Bose-sagteware',
+  addWithSoundTap: 'Reeds met SoundTap',
+  addInstall: 'Installeer',
+  addThisSpeaker: 'Hierdie luidspreker',
+  addInSpeakers: 'In Luidsprekers',
+  addInSpeakersNote:
+    'Luidsprekers met SoundTap op hierdie Wi-Fi-netwerk verskyn vanself in Luidsprekers. Jy hoef hulle nie by te voeg nie.',
+  addNotListed: 'My luidspreker is nie op die lys nie',
+  addNoneTitle: 'Geen SoundTouch-luidsprekers gevind nie',
+  addNoneText: 'Is die luidspreker aan, en op dieselfde Wi-Fi-netwerk as {name}?',
+  addSearchAgain: 'Soek weer',
+  addKeepsPlaying: '{name} speel gewoon voort.',
+  addOpen: 'Gaan na {name}',
+  addAnother: 'Voeg nog ’n luidspreker by',
+  addFailedClock:
+    'Die horlosie van {name} is verkeerd, dus kan dit SoundTap nie self aflaai nie. Niks het verander nie: dit gebruik steeds Bose-sagteware.',
+  addFailedOther:
+    '{name} het nie begin om SoundTap te installeer nie. Niks het verander nie: dit gebruik steeds Bose-sagteware.',
+  addOtherWays: 'So werk dit wel',
+  addWithApp: 'Met die SoundTap-toep',
+  addWithAppText: 'Gaan deur die luidspreker se opstelmodus',
+  addWithComputer: 'Met ’n rekenaar',
+  addWithComputerText: 'Die installeerder op die SoundTap-webwerf',
+  addPickOther: 'Kies ’n ander luidspreker',
+  addSetupTitle: 'Sit die luidspreker in opstelmodus',
+  addSetupText:
+    'Vir ’n luidspreker wat nog nie op jou Wi-Fi is nie, soos ’n nuwe of teruggestelde een.',
+  addSetupHold: 'Hou Preset 2 en Volume − 10 sekondes lank in.',
+  addSetupLight: 'Die liggie flikker oranje.',
+  addSetupSt300:
+    'Die SoundTouch 300 het nie ’n knoppie hiervoor nie. Skakel dit aan: as dit geen bekende Wi-Fi vind nie, maak dit binne sowat 2 minute sy eie netwerk.',
+  addSetupLink: 'Hou albei knoppies 10 sekondes lank in. Die liggie flikker oranje.',
+  addSetupJoin:
+    'Koppel jou foon aan die luidspreker se netwerk, SoundTap …, en kies jou Wi-Fi daar.',
+  addSetupBack: 'Kom dan hierheen terug.',
+  addSetupWaiting: 'Soek tans na die nuwe luidspreker…',
+  addSetupBose:
+    'Het dit nog Bose-sagteware en geen Wi-Fi nie? Installeer dan met die SoundTap-toep: dit gaan deur die luidspreker se eie netwerk.',
+  addSetupBoseApp:
+    'Het dit nog Bose-sagteware en geen Wi-Fi nie? Installeer dan deur die opstelmodus.',
+  addSetupBoseGo: 'Installeer deur opstelmodus',
+  stationFailed: 'Werk nie',
+  failDNS: 'Die stasie kan nie gevind word nie.',
+  failConnect: 'Geen verbinding met die stasie nie.',
+  failTLS: 'Geen veilige verbinding nie. Kyk of die luidspreker se horlosie reg is.',
+  failNoStream: 'Die stasie het geen stroom nie.',
+  failNoAudio: 'Die stasie stuur geen klank nie.',
+  failOther: 'Die stasie het nie begin nie.',
 };
 
 export default af;

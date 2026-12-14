@@ -76,7 +76,7 @@ const sl: Messages = {
   aboutNotBose:
     'SoundTap je neodvisen projekt, ki ni povezan z družbo Bose. Bose in SoundTouch sta blagovni znamki družbe Bose Corporation.',
   previewModel:
-    'SoundTap na tem modelu še nikoli ni bil preizkušen. Kaj morda ne bo delovalo, pot nazaj na programsko opremo Bose pa ni preverjena.',
+    'SoundTap na tem modelu še ni bil preizkušen. Kaj morda ne bo delovalo, vrnitev na programsko opremo Bose pa še ni bila preizkušena.',
   yourStations: 'Prednastavitve',
   presetsAndFavorites: 'Prednastavitve in priljubljene',
   play: 'Predvajaj',
@@ -572,6 +572,57 @@ const sl: Messages = {
   volumeLevel: 'glasnost {n}',
   playingWhat: 'Predvaja: {name}',
   crashReportsTitle: 'Poročila o sesutjih',
+  addSpeaker: 'Dodaj zvočnik',
+  addIntro:
+    'Namestite SoundTap na drug zvočnik Bose SoundTouch doma. {name} jih išče v vašem omrežju Wi-Fi.',
+  addSearching: 'Iskanje v vašem omrežju Wi-Fi …',
+  addWithBose: 'Še s programsko opremo Bose',
+  addWithSoundTap: 'Že s SoundTap',
+  addInstall: 'Namesti',
+  addThisSpeaker: 'Ta zvočnik',
+  addInSpeakers: 'V razdelku „Zvočniki“',
+  addInSpeakersNote:
+    'Zvočniki s SoundTap v tem omrežju Wi-Fi se sami prikažejo v razdelku „Zvočniki“. Ni jih treba dodajati.',
+  addNotListed: 'Mojega zvočnika ni na seznamu',
+  addNoneTitle: 'Ni najdenih zvočnikov SoundTouch',
+  addNoneText: 'Ali je zvočnik vklopljen in v istem omrežju Wi-Fi kot {name}?',
+  addSearchAgain: 'Išči znova',
+  addKeepsPlaying: '{name} predvaja naprej.',
+  addOpen: 'Pojdi na {name}',
+  addAnother: 'Dodaj še en zvočnik',
+  addFailedClock:
+    'Ura na zvočniku {name} ni pravilna, zato ne more sam prenesti SoundTap. Nič se ni spremenilo: še vedno deluje s programsko opremo Bose.',
+  addFailedOther:
+    'Zvočnik {name} ni začel nameščati SoundTap. Nič se ni spremenilo: še vedno deluje s programsko opremo Bose.',
+  addOtherWays: 'Tako bo šlo',
+  addWithApp: 'Z aplikacijo SoundTap',
+  addWithAppText: 'Prek načina nastavitve zvočnika',
+  addWithComputer: 'Z računalnikom',
+  addWithComputerText: 'Namestitveni program na spletnem mestu SoundTap',
+  addPickOther: 'Izberi drug zvočnik',
+  addSetupTitle: 'Preklopite zvočnik v način nastavitve',
+  addSetupText: 'Za zvočnik, ki še ni v vašem omrežju Wi-Fi, na primer nov ali ponastavljen.',
+  addSetupHold: 'Držite Preset 2 in Glasnost − 10 sekund.',
+  addSetupLight: 'Lučka utripa oranžno.',
+  addSetupSt300:
+    'SoundTouch 300 za to nima tipke. Vklopite ga: če ne najde znanega omrežja Wi-Fi, v približno 2 minutah ustvari svoje omrežje.',
+  addSetupLink: 'Držite obe tipki 10 sekund. Lučka utripa oranžno.',
+  addSetupJoin:
+    'Povežite telefon z omrežjem zvočnika „SoundTap …“ in tam izberite svoje omrežje Wi-Fi.',
+  addSetupBack: 'Nato se vrnite sem.',
+  addSetupWaiting: 'Iskanje novega zvočnika …',
+  addSetupBose:
+    'Ima še programsko opremo Bose in nima Wi-Fi? Potem namestite z aplikacijo SoundTap: ta gre prek zvočnikovega lastnega omrežja.',
+  addSetupBoseApp:
+    'Ima še programsko opremo Bose in nima Wi-Fi? Potem namestite prek načina nastavitve.',
+  addSetupBoseGo: 'Namesti prek načina nastavitve',
+  stationFailed: 'Ne deluje',
+  failDNS: 'Postaje ni mogoče najti.',
+  failConnect: 'Ni povezave s postajo.',
+  failTLS: 'Ni varne povezave. Preverite uro zvočnika.',
+  failNoStream: 'Postaja nima pretoka.',
+  failNoAudio: 'Postaja ne pošilja zvoka.',
+  failOther: 'Postaja se ni zagnala.',
 };
 
 export default sl;

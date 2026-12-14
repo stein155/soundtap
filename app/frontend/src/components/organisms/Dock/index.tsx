@@ -22,7 +22,13 @@ import { Blur, PlayArt, artLook } from '../../molecules/Art';
 import { BarLoading } from '../../molecules/SheetLoading';
 import { TransportGlyph } from '../../molecules/TransportGlyph';
 import { useI18n } from '../../../lib/i18n';
-import { artSrc, describePlayback, sourceLine, type PlaybackView } from '../../../lib/playback';
+import {
+  artSrc,
+  describePlayback,
+  failText,
+  sourceLine,
+  type PlaybackView,
+} from '../../../lib/playback';
 import { groupName, roomOn } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { UpdateRun } from '../../../hooks/updates';
@@ -264,7 +270,7 @@ export function Dock({
 }: Props): ReactElement {
   const { t } = useI18n();
   const view = describePlayback(lead.now, t, speakerArg(lead));
-  let miniLine = sourceLine(view, t);
+  let miniLine = failText(lead.now, t) ?? sourceLine(view, t);
   if (starting) miniLine = t('connecting');
   if (unreachable) miniLine = t('offline');
   if (update) miniLine = updatingLine(update, t);

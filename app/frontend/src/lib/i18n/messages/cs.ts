@@ -77,7 +77,7 @@ const cs: Messages = {
   aboutNotBose:
     'SoundTap je nezávislý projekt, který není nijak spojen se společností Bose. Bose a SoundTouch jsou ochranné známky společnosti Bose Corporation.',
   previewModel:
-    'SoundTap nebyl na tomto modelu nikdy vyzkoušen. Něco nemusí fungovat a cesta zpět k softwaru Bose není ověřená.',
+    'SoundTap zatím nebyl na tomto modelu vyzkoušen. Něco nemusí fungovat a návrat k softwaru Bose se zatím nezkoušel.',
   yourStations: 'Předvolby',
   presetsAndFavorites: 'Předvolby a oblíbené',
   play: 'Přehrát',
@@ -570,6 +570,56 @@ const cs: Messages = {
   volumeLevel: 'hlasitost {n}',
   playingWhat: 'Hraje {name}',
   crashReportsTitle: 'Hlášení o pádech',
+  addSpeaker: 'Přidat reproduktor',
+  addIntro:
+    'Nainstalujte SoundTap do dalšího reproduktoru Bose SoundTouch u vás doma. {name} je hledá ve vaší síti Wi-Fi.',
+  addSearching: 'Hledání ve vaší síti Wi-Fi…',
+  addWithBose: 'Ještě má software Bose',
+  addWithSoundTap: 'Už má SoundTap',
+  addInstall: 'Nainstalovat',
+  addThisSpeaker: 'Tento reproduktor',
+  addInSpeakers: 'V části Reproduktory',
+  addInSpeakersNote:
+    'Reproduktory, které mají SoundTap a jsou v této síti Wi-Fi, se v části Reproduktory zobrazí samy. Nemusíte je přidávat.',
+  addNotListed: 'Můj reproduktor tu není',
+  addNoneTitle: 'Nebyly nalezeny žádné reproduktory SoundTouch',
+  addNoneText: 'Je reproduktor zapnutý a ve stejné síti Wi-Fi jako {name}?',
+  addSearchAgain: 'Hledat znovu',
+  addKeepsPlaying: '{name} hraje dál.',
+  addOpen: 'Přejít na {name}',
+  addAnother: 'Přidat další reproduktor',
+  addFailedClock:
+    '{name} má špatně nastavené hodiny, a proto si SoundTap nemůže stáhnout sám. Nic se nezměnilo: stále běží se softwarem Bose.',
+  addFailedOther:
+    '{name} nezačal instalovat SoundTap. Nic se nezměnilo: stále běží se softwarem Bose.',
+  addOtherWays: 'Takhle to půjde',
+  addWithApp: 'Pomocí aplikace SoundTap',
+  addWithAppText: 'Přes režim nastavení reproduktoru',
+  addWithComputer: 'Pomocí počítače',
+  addWithComputerText: 'Instalační program na webu SoundTap',
+  addPickOther: 'Vybrat jiný reproduktor',
+  addSetupTitle: 'Přepněte reproduktor do režimu nastavení',
+  addSetupText:
+    'Pro reproduktor, který ještě není ve vaší síti Wi-Fi, například nový nebo resetovaný.',
+  addSetupHold: 'Podržte Preset 2 a Hlasitost − po dobu 10 sekund.',
+  addSetupLight: 'Kontrolka bliká oranžově.',
+  addSetupSt300:
+    'SoundTouch 300 na to nemá tlačítko. Zapněte ho: pokud nenajde žádnou známou síť Wi-Fi, vytvoří asi do 2 minut vlastní síť.',
+  addSetupLink: 'Podržte obě tlačítka po dobu 10 sekund. Kontrolka bliká oranžově.',
+  addSetupJoin: 'Připojte telefon k síti reproduktoru, SoundTap …, a tam vyberte svou síť Wi-Fi.',
+  addSetupBack: 'Pak se vraťte sem.',
+  addSetupWaiting: 'Hledání nového reproduktoru…',
+  addSetupBose:
+    'Má ještě software Bose a nemá Wi-Fi? Pak instalujte pomocí aplikace SoundTap: ta jde přes vlastní síť reproduktoru.',
+  addSetupBoseApp: 'Má ještě software Bose a nemá Wi-Fi? Pak instalujte přes režim nastavení.',
+  addSetupBoseGo: 'Instalovat přes režim nastavení',
+  stationFailed: 'Nefunguje',
+  failDNS: 'Stanici nelze najít.',
+  failConnect: 'Se stanicí není spojení.',
+  failTLS: 'Nelze navázat zabezpečené spojení. Zkontrolujte hodiny reproduktoru.',
+  failNoStream: 'Stanice nemá žádný stream.',
+  failNoAudio: 'Stanice nevysílá žádný zvuk.',
+  failOther: 'Stanice se nespustila.',
 };
 
 export default cs;

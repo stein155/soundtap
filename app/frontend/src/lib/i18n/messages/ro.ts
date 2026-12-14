@@ -78,7 +78,7 @@ const ro: Messages = {
   aboutNotBose:
     'SoundTap este un proiect independent, fără legătură cu Bose. Bose și SoundTouch sunt mărci comerciale ale Bose Corporation.',
   previewModel:
-    'SoundTap nu a fost testat niciodată pe acest model. Unele lucruri s-ar putea să nu funcționeze, iar întoarcerea la software-ul Bose nu este verificată.',
+    'SoundTap nu a fost încă testat pe acest model. Unele lucruri s-ar putea să nu funcționeze, iar revenirea la software-ul Bose nu a fost încă încercată.',
   yourStations: 'Presetări',
   presetsAndFavorites: 'Presetări și favorite',
   play: 'Redare',
@@ -576,6 +576,58 @@ const ro: Messages = {
   volumeLevel: 'volum {n}',
   playingWhat: 'Se redă {name}',
   crashReportsTitle: 'Rapoarte de blocare',
+  addSpeaker: 'Adăugați un difuzor',
+  addIntro:
+    'Instalați SoundTap pe un alt Bose SoundTouch din casă. {name} le caută în rețeaua Wi-Fi.',
+  addSearching: 'Se caută în rețeaua Wi-Fi…',
+  addWithBose: 'Încă cu software Bose',
+  addWithSoundTap: 'Deja cu SoundTap',
+  addInstall: 'Instalați',
+  addThisSpeaker: 'Acest difuzor',
+  addInSpeakers: 'În „Difuzoare”',
+  addInSpeakersNote:
+    'Difuzoarele cu SoundTap din această rețea Wi-Fi apar singure în „Difuzoare”. Nu trebuie să le adăugați.',
+  addNotListed: 'Difuzorul meu nu este în listă',
+  addNoneTitle: 'Nu s-a găsit niciun difuzor SoundTouch',
+  addNoneText: 'Difuzorul este pornit și în aceeași rețea Wi-Fi ca {name}?',
+  addSearchAgain: 'Căutați din nou',
+  addKeepsPlaying: '{name} continuă să redea.',
+  addOpen: 'Mergeți la {name}',
+  addAnother: 'Adăugați încă un difuzor',
+  addFailedClock:
+    'Ceasul difuzorului {name} nu este corect, așa că nu poate descărca singur SoundTap. Nu s-a schimbat nimic: rulează în continuare software-ul Bose.',
+  addFailedOther:
+    '{name} nu a început instalarea SoundTap. Nu s-a schimbat nimic: rulează în continuare software-ul Bose.',
+  addOtherWays: 'Așa funcționează',
+  addWithApp: 'Cu aplicația SoundTap',
+  addWithAppText: 'Prin modul de configurare al difuzorului',
+  addWithComputer: 'Cu un computer',
+  addWithComputerText: 'Programul de instalare de pe site-ul SoundTap',
+  addPickOther: 'Alegeți alt difuzor',
+  addSetupTitle: 'Treceți difuzorul în modul de configurare',
+  addSetupText:
+    'Pentru un difuzor care nu este încă în rețeaua Wi-Fi, de exemplu unul nou sau resetat.',
+  addSetupHold: 'Țineți apăsat Preset 2 și Volum − timp de 10 secunde.',
+  addSetupLight: 'Lumina clipește portocaliu.',
+  addSetupSt300:
+    'SoundTouch 300 nu are un buton pentru asta. Porniți-l: dacă nu găsește o rețea Wi-Fi cunoscută, își creează propria rețea în aproximativ 2 minute.',
+  addSetupLink: 'Țineți apăsate ambele butoane timp de 10 secunde. Lumina clipește portocaliu.',
+  addSetupJoin:
+    'Conectați telefonul la rețeaua difuzorului, „SoundTap …”, și alegeți acolo rețeaua Wi-Fi.',
+  addSetupBack: 'Reveniți aici.',
+  addSetupWaiting: 'Se caută noul difuzor…',
+  addSetupBose:
+    'Are încă software Bose și nu are Wi-Fi? Atunci instalați cu aplicația SoundTap: trece prin rețeaua proprie a difuzorului.',
+  addSetupBoseApp:
+    'Are încă software Bose și nu are Wi-Fi? Atunci instalați prin modul de configurare.',
+  addSetupBoseGo: 'Instalați prin modul de configurare',
+  stationFailed: 'Nu funcționează',
+  failDNS: 'Postul nu poate fi găsit.',
+  failConnect: 'Nu există conexiune cu postul.',
+  failTLS: 'Nu există conexiune securizată. Verificați ceasul difuzorului.',
+  failNoStream: 'Postul nu are flux.',
+  failNoAudio: 'Postul nu transmite sunet.',
+  failOther: 'Postul nu a pornit.',
 };
 
 export default ro;

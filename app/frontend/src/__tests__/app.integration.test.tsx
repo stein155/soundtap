@@ -600,7 +600,7 @@ describe('App integration', () => {
     await openSettings();
     const sheet = await screen.findByRole('region', { name: 'Settings' });
     await userEvent.click(within(sheet).getByRole('button', { name: /Kitchen/u }));
-    expect(await screen.findByText(/never been tested on this model/u)).toBeInTheDocument();
+    expect(await screen.findByText(/not been tested on this model yet/u)).toBeInTheDocument();
   }, 30000);
 
   // Leaving a page with unsaved edits asks first; cancelling keeps them.

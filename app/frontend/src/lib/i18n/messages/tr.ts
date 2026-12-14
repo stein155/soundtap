@@ -76,7 +76,7 @@ const tr: Messages = {
   aboutNotBose:
     'SoundTap bağımsız bir projedir, Bose ile bağlantılı değildir. Bose ve SoundTouch, Bose Corporation’ın ticari markalarıdır.',
   previewModel:
-    'SoundTap bu modelde hiç test edilmedi. Bazı şeyler çalışmayabilir ve Bose yazılımına dönüş yolu kanıtlanmış değil.',
+    'SoundTap henüz bu modelde test edilmedi. Bazı şeyler çalışmayabilir ve Bose yazılımına geri dönmek henüz denenmedi.',
   yourStations: 'Ön ayarlar',
   presetsAndFavorites: 'Ön ayarlar ve favoriler',
   play: 'Çal',
@@ -570,6 +570,56 @@ const tr: Messages = {
   volumeLevel: 'ses düzeyi {n}',
   playingWhat: 'Çalıyor: {name}',
   crashReportsTitle: 'Çökme raporları',
+  addSpeaker: 'Hoparlör ekle',
+  addIntro:
+    'SoundTap’i evdeki başka bir Bose SoundTouch’a kurun. {name} onları Wi-Fi ağınızda arar.',
+  addSearching: 'Wi-Fi ağınızda aranıyor…',
+  addWithBose: 'Hâlâ Bose yazılımıyla',
+  addWithSoundTap: 'Zaten SoundTap ile',
+  addInstall: 'Kur',
+  addThisSpeaker: 'Bu hoparlör',
+  addInSpeakers: '“Hoparlörler” bölümünde',
+  addInSpeakersNote:
+    'Bu Wi-Fi ağında SoundTap kullanan hoparlörler “Hoparlörler” bölümünde kendiliğinden görünür. Onları eklemeniz gerekmez.',
+  addNotListed: 'Hoparlörüm listede yok',
+  addNoneTitle: 'SoundTouch hoparlörü bulunamadı',
+  addNoneText: 'Hoparlör açık mı ve {name} ile aynı Wi-Fi ağında mı?',
+  addSearchAgain: 'Yeniden ara',
+  addKeepsPlaying: '{name} çalmaya devam ediyor.',
+  addOpen: '{name} hoparlörüne git',
+  addAnother: 'Başka bir hoparlör ekle',
+  addFailedClock:
+    '{name} hoparlörünün saati doğru değil, bu yüzden SoundTap’i kendisi indiremiyor. Hiçbir şey değişmedi: hâlâ Bose yazılımıyla çalışıyor.',
+  addFailedOther:
+    '{name}, SoundTap’i kurmaya başlamadı. Hiçbir şey değişmedi: hâlâ Bose yazılımıyla çalışıyor.',
+  addOtherWays: 'Şöyle olur',
+  addWithApp: 'SoundTap uygulamasıyla',
+  addWithAppText: 'Hoparlörün kurulum modu üzerinden',
+  addWithComputer: 'Bilgisayarla',
+  addWithComputerText: 'SoundTap web sitesindeki yükleyici',
+  addPickOther: 'Başka bir hoparlör seç',
+  addSetupTitle: 'Hoparlörü kurulum moduna alın',
+  addSetupText:
+    'Henüz Wi-Fi ağınızda olmayan bir hoparlör için; örneğin yeni veya sıfırlanmış bir hoparlör.',
+  addSetupHold: 'Preset 2 ve Ses − düğmelerini 10 saniye basılı tutun.',
+  addSetupLight: 'Işık turuncu yanıp söner.',
+  addSetupSt300:
+    'SoundTouch 300’de bunun için bir tuş yok. Hoparlörü açın: bilinen bir Wi-Fi bulamazsa yaklaşık 2 dakika içinde kendi ağını oluşturur.',
+  addSetupLink: 'İki düğmeyi de 10 saniye basılı tutun. Işık turuncu yanıp söner.',
+  addSetupJoin: 'Telefonunuzu hoparlörün “SoundTap …” ağına bağlayın ve orada Wi-Fi ağınızı seçin.',
+  addSetupBack: 'Sonra buraya geri dönün.',
+  addSetupWaiting: 'Yeni hoparlör aranıyor…',
+  addSetupBose:
+    'Hâlâ Bose yazılımı var ve Wi-Fi yok mu? O zaman SoundTap uygulamasıyla kurun: hoparlörün kendi ağı üzerinden çalışır.',
+  addSetupBoseApp: 'Hâlâ Bose yazılımı var ve Wi-Fi yok mu? O zaman kurulum modu üzerinden kurun.',
+  addSetupBoseGo: 'Kurulum modu üzerinden kur',
+  stationFailed: 'Çalışmıyor',
+  failDNS: 'İstasyon bulunamıyor.',
+  failConnect: 'İstasyonla bağlantı yok.',
+  failTLS: 'Güvenli bağlantı yok. Hoparlörün saatini kontrol edin.',
+  failNoStream: 'İstasyonun yayını yok.',
+  failNoAudio: 'İstasyon ses göndermiyor.',
+  failOther: 'İstasyon başlamadı.',
 };
 
 export default tr;

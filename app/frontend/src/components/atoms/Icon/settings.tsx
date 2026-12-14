@@ -163,6 +163,17 @@ export const settingsIcons = {
       <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
     ),
   },
+  // A speaker with a plus beside it: the menu's way to add one (design: Speaker toevoegen).
+  speakerAdd: {
+    svg: line('1.8'),
+    body: (
+      <>
+        <rect x="4" y="3" width="11" height="18" rx="2" />
+        <circle cx="9.5" cy="14" r="3" />
+        <path d="M9.5 7h.01M19.5 8v6M16.5 11h6" />
+      </>
+    ),
+  },
   pencil: {
     svg: line('1.8'),
     body: <path d="M4 20h4L19 9l-4-4L4 16Z" />,

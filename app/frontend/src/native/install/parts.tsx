@@ -9,7 +9,6 @@ import { ModelArt } from '../../components/molecules/ModelArt';
 import { useDrawingDisc } from '../../components/molecules/ModelArt/disc';
 import { modelKey } from '../../components/molecules/ModelArt/model';
 import { Tap } from '../../ui/Tap';
-import { nativeSvg } from '../../ui/svg.native';
 import { color, inheritFont, leading, weight } from '../../ui/tokens';
 
 // The wizard's pieces, as the design's "Installeren" screens draw them.
@@ -140,14 +139,6 @@ export function Consent({
   );
 }
 
-// Volume down, as the key shows it.
-const volumeDown = nativeSvg(
-  <svg width="24" height="24" viewBox="0 0 24 24">
-    <path d="M5 9.5v5h3.5l4.5 3.8V5.7L8.5 9.5z" fill="#fff" />
-    <path d="M16 12h5" stroke="#fff" strokeWidth="2" />
-  </svg>
-);
-
 function Key({ face, label }: { readonly face: ReactElement; readonly label: string }) {
   return (
     <View style={s.keyCol}>
@@ -192,7 +183,10 @@ export function SetupMode({
       <View style={s.keys}>
         <Key face={<Text style={s.keyText}>2</Text>} label={labels.preset} />
         <Text style={s.plus}>+</Text>
-        <Key face={<>{volumeDown}</>} label={labels.volume} />
+        <Key
+          face={<Icon.volumeDown width={24} height={24} style={{ color: '#fff' }} />}
+          label={labels.volume}
+        />
       </View>
       <Text style={s.arrow}>→</Text>
       <View style={s.speakerCol}>

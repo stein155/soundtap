@@ -16,6 +16,7 @@ import {
   describePlayback,
   detailLine,
   eyebrowOf,
+  failText,
   type PlaybackView,
 } from '../../../lib/playback';
 import { groupName, roomOn } from '../../../lib/rooms';
@@ -156,6 +157,42 @@ function Extras({ sleep, onGroup }: { readonly sleep: ReactNode; readonly onGrou
   );
 }
 
+// The titles of what plays, or of a station that did not start: its name small above,
+// that it does not work, and why (design: Zender lukt niet).
+function NowTitles({
+  lead,
+  view,
+  starting,
+  track,
+}: {
+  readonly lead: Room;
+  readonly view: PlaybackView;
+  readonly starting: boolean;
+  readonly track: string | undefined;
+}): ReactElement {
+  const { t } = useI18n();
+  const failed = roomOn(lead) && view.artwork.kind === 'station' ? failText(lead.now, t) : null;
+  if (failed !== null && !starting)
+    return (
+      <Titles
+        eyebrow={view.title}
+        title={view.title}
+        track={t('stationFailed')}
+        artist={failed}
+        line=""
+      />
+    );
+  return (
+    <Titles
+      eyebrow={eyebrowOf(lead.now, view)}
+      title={view.title}
+      track={starting ? '' : track}
+      artist={lead.now?.artist}
+      line={starting ? t('connecting') : detailLine(view, t)}
+    />
+  );
+}
+
 export function NowPlayingSheet({
   open,
   onClose,
@@ -191,13 +228,7 @@ export function NowPlayingSheet({
             {on && <Cover lead={lead} view={view} starting={starting} />}
             <View style={np.head}>
               <View style={np.titles}>
-                <Titles
-                  eyebrow={eyebrowOf(lead.now, view)}
-                  title={view.title}
-                  track={starting ? '' : track}
-                  artist={lead.now?.artist}
-                  line={starting ? t('connecting') : detailLine(view, t)}
-                />
+                <NowTitles lead={lead} view={view} starting={starting} track={track} />
               </View>
               {on && lead.now?.source === 'SPOTIFY' && (
                 <LikeButton speaker={speakerArg(lead)} track={lead.now.track} />

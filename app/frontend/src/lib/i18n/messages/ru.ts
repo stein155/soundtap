@@ -77,7 +77,7 @@ const ru: Messages = {
   aboutNotBose:
     'SoundTap — независимый проект, не связанный с Bose. Bose и SoundTouch являются товарными знаками Bose Corporation.',
   previewModel:
-    'SoundTap никогда не проверялся на этой модели. Что-то может не работать, а возврат к программному обеспечению Bose не проверен.',
+    'SoundTap еще не проверялся на этой модели. Что-то может не работать, а возврат к программному обеспечению Bose еще не опробован.',
   yourStations: 'Предустановки',
   presetsAndFavorites: 'Предустановки и избранное',
   play: 'Воспроизвести',
@@ -569,6 +569,57 @@ const ru: Messages = {
   volumeLevel: 'громкость {n}',
   playingWhat: 'Играет: {name}',
   crashReportsTitle: 'Отчеты о сбоях',
+  addSpeaker: 'Добавить динамик',
+  addIntro:
+    'Установите SoundTap на другой Bose SoundTouch дома. {name} ищет их в вашей сети Wi-Fi.',
+  addSearching: 'Поиск в вашей сети Wi-Fi…',
+  addWithBose: 'Еще с программным обеспечением Bose',
+  addWithSoundTap: 'Уже с SoundTap',
+  addInstall: 'Установить',
+  addThisSpeaker: 'Этот динамик',
+  addInSpeakers: 'В разделе «Динамики»',
+  addInSpeakersNote:
+    'Динамики с SoundTap в этой сети Wi-Fi сами появляются в разделе «Динамики». Добавлять их не нужно.',
+  addNotListed: 'Моего динамика нет в списке',
+  addNoneTitle: 'Динамики SoundTouch не найдены',
+  addNoneText: 'Динамик включен и подключен к той же сети Wi-Fi, что и {name}?',
+  addSearchAgain: 'Искать снова',
+  addKeepsPlaying: '{name} продолжает играть.',
+  addOpen: 'Перейти к {name}',
+  addAnother: 'Добавить еще один динамик',
+  addFailedClock:
+    'На динамике {name} неверно установлены часы, поэтому он не может сам загрузить SoundTap. Ничего не изменилось: на нем по-прежнему программное обеспечение Bose.',
+  addFailedOther:
+    '{name} не начал установку SoundTap. Ничего не изменилось: на нем по-прежнему программное обеспечение Bose.',
+  addOtherWays: 'Так получится',
+  addWithApp: 'С приложением SoundTap',
+  addWithAppText: 'Через режим настройки динамика',
+  addWithComputer: 'С компьютера',
+  addWithComputerText: 'Установщик на сайте SoundTap',
+  addPickOther: 'Выбрать другой динамик',
+  addSetupTitle: 'Переведите динамик в режим настройки',
+  addSetupText:
+    'Для динамика, который еще не подключен к вашей сети Wi-Fi, например нового или сброшенного.',
+  addSetupHold: 'Удерживайте Preset 2 и Громкость − 10 секунд.',
+  addSetupLight: 'Индикатор мигает оранжевым.',
+  addSetupSt300:
+    'У SoundTouch 300 нет для этого кнопки. Включите его: если он не найдет знакомую сеть Wi-Fi, то примерно через 2 минуты создаст собственную сеть.',
+  addSetupLink: 'Удерживайте обе кнопки 10 секунд. Индикатор мигает оранжевым.',
+  addSetupJoin: 'Подключите телефон к сети динамика «SoundTap …» и выберите там свою сеть Wi-Fi.',
+  addSetupBack: 'Затем вернитесь сюда.',
+  addSetupWaiting: 'Поиск нового динамика…',
+  addSetupBose:
+    'На нем еще программное обеспечение Bose и нет Wi-Fi? Тогда установите через приложение SoundTap: оно работает через собственную сеть динамика.',
+  addSetupBoseApp:
+    'На нем еще программное обеспечение Bose и нет Wi-Fi? Тогда установите через режим настройки.',
+  addSetupBoseGo: 'Установить через режим настройки',
+  stationFailed: 'Не работает',
+  failDNS: 'Станция не найдена.',
+  failConnect: 'Нет соединения со станцией.',
+  failTLS: 'Нет защищенного соединения. Проверьте часы динамика.',
+  failNoStream: 'У станции нет потока.',
+  failNoAudio: 'Станция не передает звук.',
+  failOther: 'Станция не запустилась.',
 };
 
 export default ru;

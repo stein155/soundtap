@@ -79,7 +79,7 @@ const ja: Messages = {
   aboutNotBose:
     'SoundTapは独立したプロジェクトであり、Boseとは関係ありません。BoseおよびSoundTouchはBose Corporationの商標です。',
   previewModel:
-    'SoundTapはこのモデルでテストされたことがありません。動作しない機能があるかもしれず、Boseのソフトウェアに戻す方法も確認されていません。',
+    'SoundTapはまだこのモデルでテストされていません。動作しない機能があるかもしれません。Boseのソフトウェアに戻す方法もまだ試されていません。',
   yourStations: 'プリセット',
   presetsAndFavorites: 'プリセットとお気に入り',
   play: '再生',
@@ -579,6 +579,57 @@ const ja: Messages = {
   volumeLevel: '音量{n}',
   playingWhat: '再生中：{name}',
   crashReportsTitle: 'クラッシュレポート',
+  addSpeaker: 'スピーカーを追加',
+  addIntro:
+    'ご自宅の別のBose SoundTouchにSoundTapを入れます。{name}がWi-Fi上でスピーカーを探します。',
+  addSearching: 'Wi-Fiネットワークを探しています…',
+  addWithBose: 'Boseのソフトウェアのまま',
+  addWithSoundTap: 'SoundTap導入済み',
+  addInstall: 'インストール',
+  addThisSpeaker: 'このスピーカー',
+  addInSpeakers: '「スピーカー」に表示',
+  addInSpeakersNote:
+    'このWi-FiネットワークにあるSoundTapのスピーカーは、自動的に「スピーカー」に表示されます。追加する必要はありません。',
+  addNotListed: 'スピーカーが一覧にない',
+  addNoneTitle: 'SoundTouchスピーカーが見つかりません',
+  addNoneText: 'スピーカーの電源が入っていて、{name}と同じWi-Fiネットワークに接続していますか？',
+  addSearchAgain: 'もう一度探す',
+  addKeepsPlaying: '{name}はそのまま再生を続けます。',
+  addOpen: '{name}へ移動',
+  addAnother: '別のスピーカーを追加',
+  addFailedClock:
+    '{name}の時計が正しくないため、SoundTapを自分でダウンロードできません。何も変更されていません。Boseのソフトウェアのまま動作しています。',
+  addFailedOther:
+    '{name}でSoundTapのインストールが始まりませんでした。何も変更されていません。Boseのソフトウェアのまま動作しています。',
+  addOtherWays: 'こちらの方法をお試しください',
+  addWithApp: 'SoundTapアプリで',
+  addWithAppText: 'スピーカーのセットアップモードを使います',
+  addWithComputer: 'パソコンで',
+  addWithComputerText: 'SoundTapウェブサイトのインストーラー',
+  addPickOther: '別のスピーカーを選択',
+  addSetupTitle: 'スピーカーをセットアップモードにする',
+  addSetupText: '新品やリセットしたスピーカーなど、まだWi-Fiに接続していないスピーカー向けです。',
+  addSetupHold: 'Preset 2と音量−を10秒間長押しします。',
+  addSetupLight: 'ランプがオレンジ色に点滅します。',
+  addSetupSt300:
+    'SoundTouch 300にはこのためのボタンがありません。電源を入れてください。登録済みのWi-Fiが見つからない場合、約2分以内に独自のネットワークを作ります。',
+  addSetupLink: '両方のボタンを10秒間長押しします。ランプがオレンジ色に点滅します。',
+  addSetupJoin:
+    'スマートフォンをスピーカーのネットワーク（SoundTap …）に接続し、そこでご自宅のWi-Fiを選択します。',
+  addSetupBack: 'その後、ここに戻ってください。',
+  addSetupWaiting: '新しいスピーカーを探しています…',
+  addSetupBose:
+    'Boseのソフトウェアのままで、Wi-Fiに接続していませんか？その場合はSoundTapアプリでインストールしてください。スピーカー自身のネットワークを使います。',
+  addSetupBoseApp:
+    'Boseのソフトウェアのままで、Wi-Fiに接続していませんか？その場合はセットアップモードからインストールしてください。',
+  addSetupBoseGo: 'セットアップモードでインストール',
+  stationFailed: '再生できません',
+  failDNS: 'ステーションが見つかりません。',
+  failConnect: 'ステーションに接続できません。',
+  failTLS: '安全な接続ができません。スピーカーの時計を確認してください。',
+  failNoStream: 'このステーションにはストリームがありません。',
+  failNoAudio: 'ステーションから音声が届いていません。',
+  failOther: 'ステーションの再生が始まりませんでした。',
 };
 
 export default ja;

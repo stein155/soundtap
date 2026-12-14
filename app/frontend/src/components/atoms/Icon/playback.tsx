@@ -85,6 +85,16 @@ export const playbackIcons = {
       </>
     ),
   },
+  // The speaker's own Volume − key, as the setup-mode drawing shows it.
+  volumeDown: {
+    svg: line('2'),
+    body: (
+      <>
+        <path d="M4 10v4h3l4 3.5V6.5L7 10H4Z" />
+        <path d="M15 12h5" />
+      </>
+    ),
+  },
   mute: {
     svg: line(),
     body: (

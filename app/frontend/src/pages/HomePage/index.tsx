@@ -39,7 +39,11 @@ import { useVolumeFailures } from './useVolumeFailures';
 // A source page is open in place of the start page: recently played, a search or browse, or
 // the media servers.
 const mainPage = (layers: Layers): boolean =>
-  layers.allRecent || layers.search !== null || layers.mediaServers || layers.open.settings;
+  layers.allRecent ||
+  layers.search !== null ||
+  layers.mediaServers ||
+  layers.addSpeaker ||
+  layers.open.settings;
 
 // The source page in place of the start page, loaded when first opened. A rename in
 // Settings reads the speakers and this page's own name again.

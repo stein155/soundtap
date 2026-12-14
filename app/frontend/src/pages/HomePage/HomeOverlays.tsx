@@ -71,9 +71,10 @@ function Notices({
 }
 
 // The main page on screen, in the order SourcePage picks it: the menu marks its row.
-function drawerAt({ open, mediaServers, search }: Layers): DrawerPage | undefined {
+function drawerAt({ open, mediaServers, addSpeaker, search }: Layers): DrawerPage | undefined {
   if (open.settings) return 'settings';
   if (mediaServers) return 'mediaservers';
+  if (addSpeaker) return 'addSpeaker';
   if (search) return search.service || 'tunein';
   return undefined;
 }
@@ -93,6 +94,8 @@ export function HomeOverlays({
     setAllRecent,
     setMediaServers,
     openMediaServers,
+    openAddSpeaker,
+    setAddSpeaker,
     showSettings,
     openSearch,
   } = layers;
@@ -114,10 +117,12 @@ export function HomeOverlays({
           setSearch(null);
           setAllRecent(false);
           setMediaServers(false);
+          setAddSpeaker(false);
         }}
         onSpotify={() => openSearch({ service: 'spotify' })}
         onTuneIn={() => openSearch({})}
         onMediaServers={openMediaServers}
+        onAddSpeaker={openAddSpeaker}
         onSettings={() => showSettings(null)}
       />
       {children}

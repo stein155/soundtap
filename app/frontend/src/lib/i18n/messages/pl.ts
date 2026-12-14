@@ -76,7 +76,7 @@ const pl: Messages = {
   aboutNotBose:
     'SoundTap to niezależny projekt, niepowiązany z firmą Bose. Bose i SoundTouch są znakami towarowymi Bose Corporation.',
   previewModel:
-    'SoundTap nigdy nie był testowany na tym modelu. Coś może nie działać, a powrót do oprogramowania Bose nie został sprawdzony.',
+    'SoundTap nie był jeszcze testowany na tym modelu. Coś może nie działać, a powrotu do oprogramowania Bose jeszcze nie próbowano.',
   yourStations: 'Ustawienia wstępne',
   presetsAndFavorites: 'Ustawienia wstępne i ulubione',
   play: 'Odtwórz',
@@ -575,6 +575,57 @@ const pl: Messages = {
   volumeLevel: 'głośność {n}',
   playingWhat: 'Odtwarzanie: {name}',
   crashReportsTitle: 'Raporty o awariach',
+  addSpeaker: 'Dodaj głośnik',
+  addIntro:
+    'Zainstaluj SoundTap na innym głośniku Bose SoundTouch w domu. {name} szuka ich w Twojej sieci Wi-Fi.',
+  addSearching: 'Wyszukiwanie w Twojej sieci Wi-Fi…',
+  addWithBose: 'Nadal z oprogramowaniem Bose',
+  addWithSoundTap: 'Już z SoundTap',
+  addInstall: 'Zainstaluj',
+  addThisSpeaker: 'Ten głośnik',
+  addInSpeakers: 'W sekcji „Głośniki”',
+  addInSpeakersNote:
+    'Głośniki z SoundTap w tej sieci Wi-Fi same pojawiają się w sekcji „Głośniki”. Nie musisz ich dodawać.',
+  addNotListed: 'Mojego głośnika nie ma na liście',
+  addNoneTitle: 'Nie znaleziono głośników SoundTouch',
+  addNoneText: 'Czy głośnik jest włączony i jest w tej samej sieci Wi-Fi co {name}?',
+  addSearchAgain: 'Szukaj ponownie',
+  addKeepsPlaying: '{name} nadal gra.',
+  addOpen: 'Przejdź do: {name}',
+  addAnother: 'Dodaj kolejny głośnik',
+  addFailedClock:
+    'Zegar głośnika {name} jest źle ustawiony, więc nie może on sam pobrać SoundTap. Nic się nie zmieniło: nadal działa na oprogramowaniu Bose.',
+  addFailedOther:
+    'Głośnik {name} nie rozpoczął instalacji SoundTap. Nic się nie zmieniło: nadal działa na oprogramowaniu Bose.',
+  addOtherWays: 'Tak się uda',
+  addWithApp: 'W aplikacji SoundTap',
+  addWithAppText: 'Przez tryb konfiguracji głośnika',
+  addWithComputer: 'Na komputerze',
+  addWithComputerText: 'Instalator na stronie SoundTap',
+  addPickOther: 'Wybierz inny głośnik',
+  addSetupTitle: 'Przełącz głośnik w tryb konfiguracji',
+  addSetupText:
+    'Dla głośnika, który nie jest jeszcze w Twojej sieci Wi-Fi, np. nowego lub zresetowanego.',
+  addSetupHold: 'Przytrzymaj Preset 2 i Głośność − przez 10 sekund.',
+  addSetupLight: 'Lampka miga na pomarańczowo.',
+  addSetupSt300:
+    'SoundTouch 300 nie ma do tego przycisku. Włącz go: jeśli nie znajdzie znanej sieci Wi-Fi, w ciągu około 2 minut utworzy własną sieć.',
+  addSetupLink: 'Przytrzymaj oba przyciski przez 10 sekund. Lampka miga na pomarańczowo.',
+  addSetupJoin: 'Połącz telefon z siecią głośnika „SoundTap …” i wybierz tam swoją sieć Wi-Fi.',
+  addSetupBack: 'Wróć tutaj.',
+  addSetupWaiting: 'Szukanie nowego głośnika…',
+  addSetupBose:
+    'Nadal ma oprogramowanie Bose i nie ma Wi-Fi? Zainstaluj wtedy w aplikacji SoundTap: działa przez własną sieć głośnika.',
+  addSetupBoseApp:
+    'Nadal ma oprogramowanie Bose i nie ma Wi-Fi? Zainstaluj wtedy przez tryb konfiguracji.',
+  addSetupBoseGo: 'Zainstaluj przez tryb konfiguracji',
+  stationFailed: 'Nie działa',
+  failDNS: 'Nie można znaleźć stacji.',
+  failConnect: 'Brak połączenia ze stacją.',
+  failTLS: 'Brak bezpiecznego połączenia. Sprawdź zegar głośnika.',
+  failNoStream: 'Stacja nie ma strumienia.',
+  failNoAudio: 'Stacja nie nadaje dźwięku.',
+  failOther: 'Nie udało się uruchomić stacji.',
 };
 
 export default pl;

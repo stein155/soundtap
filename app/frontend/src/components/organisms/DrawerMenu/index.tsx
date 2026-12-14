@@ -51,7 +51,7 @@ const mark = (width = 22, height = 22) =>
   }) as const;
 
 // The main pages the menu goes to, besides the start page (Just for You).
-export type DrawerPage = 'spotify' | 'tunein' | 'mediaservers' | 'settings';
+export type DrawerPage = 'spotify' | 'tunein' | 'mediaservers' | 'addSpeaker' | 'settings';
 
 interface Props {
   readonly open: boolean;
@@ -63,6 +63,8 @@ interface Props {
   readonly onTuneIn: () => void;
   // The DLNA/UPnP servers on the network, a source like the others.
   readonly onMediaServers: () => void;
+  // Putting SoundTap on another SoundTouch (design: Speaker toevoegen, as in Bose's own menu).
+  readonly onAddSpeaker: () => void;
   readonly onSettings: () => void;
 }
 
@@ -77,6 +79,7 @@ export function DrawerMenu({
   onSpotify,
   onTuneIn,
   onMediaServers,
+  onAddSpeaker,
   onSettings,
 }: Props): ReactElement {
   const { t } = useI18n();
@@ -124,6 +127,13 @@ export function DrawerMenu({
           {t('page_mediaservers')}
         </Row>
         <View role="separator" style={m.rule} />
+        <Row
+          icon={<Icon.speakerAdd {...mark()} />}
+          active={at === 'addSpeaker'}
+          onPress={() => go(onAddSpeaker)}
+        >
+          {t('addSpeaker')}
+        </Row>
         <Row
           icon={<Icon.settings {...mark()} />}
           active={at === 'settings'}

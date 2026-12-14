@@ -79,7 +79,7 @@ const fr: Messages = {
   aboutNotBose:
     'SoundTap est un projet indépendant, sans lien avec Bose. Bose et SoundTouch sont des marques de Bose Corporation.',
   previewModel:
-    'SoundTap n’a jamais été testé sur ce modèle. Certaines fonctions peuvent ne pas fonctionner, et le retour au logiciel Bose n’est pas éprouvé.',
+    'SoundTap n’a pas encore été testé sur ce modèle. Certaines choses peuvent ne pas fonctionner, et le retour au logiciel Bose n’a pas encore été essayé.',
   yourStations: 'Présélections',
   presetsAndFavorites: 'Présélections et favoris',
   play: 'Écouter',
@@ -582,6 +582,59 @@ const fr: Messages = {
   volumeLevel: 'volume {n}',
   playingWhat: 'En lecture : {name}',
   crashReportsTitle: 'Rapports de plantage',
+  addSpeaker: 'Ajouter une enceinte',
+  addIntro:
+    'Installez SoundTap sur une autre Bose SoundTouch chez vous. {name} les recherche sur votre Wi-Fi.',
+  addSearching: 'Recherche sur votre réseau Wi-Fi…',
+  addWithBose: 'Encore avec le logiciel Bose',
+  addWithSoundTap: 'Déjà avec SoundTap',
+  addInstall: 'Installer',
+  addThisSpeaker: 'Cette enceinte',
+  addInSpeakers: 'Dans Enceintes',
+  addInSpeakersNote:
+    'Les enceintes avec SoundTap sur ce réseau Wi-Fi apparaissent d’elles-mêmes dans Enceintes. Vous n’avez pas besoin de les ajouter.',
+  addNotListed: 'Mon enceinte n’est pas dans la liste',
+  addNoneTitle: 'Aucune enceinte SoundTouch trouvée',
+  addNoneText: 'L’enceinte est-elle allumée et sur le même réseau Wi-Fi que {name} ?',
+  addSearchAgain: 'Rechercher à nouveau',
+  addKeepsPlaying: '{name} continue de jouer.',
+  addOpen: 'Aller à {name}',
+  addAnother: 'Ajouter une autre enceinte',
+  addFailedClock:
+    'L’horloge de {name} n’est pas à l’heure, elle ne peut donc pas télécharger SoundTap elle-même. Rien n’a changé : elle fonctionne toujours avec le logiciel Bose.',
+  addFailedOther:
+    '{name} n’a pas commencé l’installation de SoundTap. Rien n’a changé : elle fonctionne toujours avec le logiciel Bose.',
+  addOtherWays: 'Voici comment faire',
+  addWithApp: 'Avec l’app SoundTap',
+  addWithAppText: 'Passe par le mode configuration de l’enceinte',
+  addWithComputer: 'Avec un ordinateur',
+  addWithComputerText: 'Le programme d’installation sur le site SoundTap',
+  addPickOther: 'Choisir une autre enceinte',
+  addSetupTitle: 'Mettez l’enceinte en mode configuration',
+  addSetupText:
+    'Pour une enceinte qui n’est pas encore sur votre Wi-Fi, par exemple neuve ou réinitialisée.',
+  addSetupHold: 'Maintenez Preset 2 et Volume − enfoncés pendant 10 secondes.',
+  addSetupLight: 'Le voyant clignote en orange.',
+  addSetupSt300:
+    'La SoundTouch 300 n’a pas de bouton pour cela. Allumez-la : si elle ne trouve aucun Wi-Fi connu, elle crée son propre réseau en 2 minutes environ.',
+  addSetupLink:
+    'Maintenez les deux boutons enfoncés pendant 10 secondes. Le voyant clignote en orange.',
+  addSetupJoin:
+    'Connectez votre téléphone au réseau de l’enceinte, SoundTap …, puis choisissez-y votre Wi-Fi.',
+  addSetupBack: 'Revenez ensuite ici.',
+  addSetupWaiting: 'Recherche de la nouvelle enceinte…',
+  addSetupBose:
+    'Elle a encore le logiciel Bose et pas de Wi-Fi ? Installez alors avec l’app SoundTap : elle passe par le propre réseau de l’enceinte.',
+  addSetupBoseApp:
+    'Elle a encore le logiciel Bose et pas de Wi-Fi ? Installez alors via le mode configuration.',
+  addSetupBoseGo: 'Installer via le mode configuration',
+  stationFailed: 'Ne fonctionne pas',
+  failDNS: 'La station est introuvable.',
+  failConnect: 'Pas de connexion avec la station.',
+  failTLS: 'Pas de connexion sécurisée. Vérifiez l’horloge de l’enceinte.',
+  failNoStream: 'La station n’a pas de flux.',
+  failNoAudio: 'La station n’envoie aucun son.',
+  failOther: 'La station n’a pas démarré.',
 };
 
 export default fr;

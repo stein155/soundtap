@@ -77,7 +77,7 @@ const fi: Messages = {
   aboutNotBose:
     'SoundTap on itsenäinen projekti, jolla ei ole yhteyttä Boseen. Bose ja SoundTouch ovat Bose Corporationin tavaramerkkejä.',
   previewModel:
-    'SoundTapia ei ole koskaan testattu tällä mallilla. Kaikki ei ehkä toimi, eikä paluuta Bosen ohjelmistoon ole varmistettu.',
+    'SoundTapia ei ole vielä testattu tällä mallilla. Kaikki ei ehkä toimi, eikä paluuta Bosen ohjelmistoon ole vielä kokeiltu.',
   yourStations: 'Esiasetukset',
   presetsAndFavorites: 'Esiasetukset ja suosikit',
   play: 'Toista',
@@ -576,6 +576,58 @@ const fi: Messages = {
   volumeLevel: 'äänenvoimakkuus {n}',
   playingWhat: 'Toistetaan: {name}',
   crashReportsTitle: 'Kaatumisraportit',
+  addSpeaker: 'Lisää kaiutin',
+  addIntro:
+    'Asenna SoundTap toiseen kotisi Bose SoundTouchiin. {name} etsii niitä Wi-Fi-verkostasi.',
+  addSearching: 'Etsitään Wi-Fi-verkostasi…',
+  addWithBose: 'Vielä Bosen ohjelmistolla',
+  addWithSoundTap: 'Jo SoundTapilla',
+  addInstall: 'Asenna',
+  addThisSpeaker: 'Tämä kaiutin',
+  addInSpeakers: 'Kaiuttimet-kohdassa',
+  addInSpeakersNote:
+    'Tämän Wi-Fi-verkon SoundTap-kaiuttimet näkyvät Kaiuttimet-kohdassa itsestään. Sinun ei tarvitse lisätä niitä.',
+  addNotListed: 'Kaiuttimeni ei ole listalla',
+  addNoneTitle: 'SoundTouch-kaiuttimia ei löytynyt',
+  addNoneText: 'Onko kaiutin päällä ja samassa Wi-Fi-verkossa kuin {name}?',
+  addSearchAgain: 'Etsi uudelleen',
+  addKeepsPlaying: '{name} jatkaa toistoa.',
+  addOpen: 'Siirry: {name}',
+  addAnother: 'Lisää toinen kaiutin',
+  addFailedClock:
+    'Kaiuttimen {name} kello on väärässä, joten se ei voi ladata SoundTapia itse. Mikään ei muuttunut: siinä on yhä Bosen ohjelmisto.',
+  addFailedOther:
+    '{name} ei aloittanut SoundTapin asennusta. Mikään ei muuttunut: siinä on yhä Bosen ohjelmisto.',
+  addOtherWays: 'Näin se onnistuu',
+  addWithApp: 'SoundTap-sovelluksella',
+  addWithAppText: 'Kaiuttimen asetustilan kautta',
+  addWithComputer: 'Tietokoneella',
+  addWithComputerText: 'Asennusohjelma SoundTapin verkkosivuilla',
+  addPickOther: 'Valitse toinen kaiutin',
+  addSetupTitle: 'Aseta kaiutin asetustilaan',
+  addSetupText:
+    'Kaiuttimelle, joka ei ole vielä Wi-Fi-verkossasi, esimerkiksi uudelle tai nollatulle.',
+  addSetupHold: 'Pidä painettuna Preset 2 ja Äänenvoimakkuus − 10 sekunnin ajan.',
+  addSetupLight: 'Valo vilkkuu oranssina.',
+  addSetupSt300:
+    'SoundTouch 300:ssa ei ole tähän painiketta. Kytke se päälle: jos se ei löydä tuttua Wi-Fi-verkkoa, se luo oman verkkonsa noin 2 minuutissa.',
+  addSetupLink: 'Pidä molempia painikkeita painettuna 10 sekunnin ajan. Valo vilkkuu oranssina.',
+  addSetupJoin:
+    'Yhdistä puhelimesi kaiuttimen verkkoon, SoundTap …, ja valitse siellä Wi-Fi-verkkosi.',
+  addSetupBack: 'Palaa sitten tänne.',
+  addSetupWaiting: 'Etsitään uutta kaiutinta…',
+  addSetupBose:
+    'Onko siinä vielä Bosen ohjelmisto eikä Wi-Fi-yhteyttä? Asenna silloin SoundTap-sovelluksella: se toimii kaiuttimen oman verkon kautta.',
+  addSetupBoseApp:
+    'Onko siinä vielä Bosen ohjelmisto eikä Wi-Fi-yhteyttä? Asenna silloin asetustilan kautta.',
+  addSetupBoseGo: 'Asenna asetustilan kautta',
+  stationFailed: 'Ei toimi',
+  failDNS: 'Asemaa ei löydy.',
+  failConnect: 'Ei yhteyttä asemaan.',
+  failTLS: 'Ei suojattua yhteyttä. Tarkista kaiuttimen kello.',
+  failNoStream: 'Asemalla ei ole suoratoistoa.',
+  failNoAudio: 'Asema ei lähetä ääntä.',
+  failOther: 'Asema ei käynnistynyt.',
 };
 
 export default fi;

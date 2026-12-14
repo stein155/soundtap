@@ -80,7 +80,7 @@ const it: Messages = {
   aboutNotBose:
     'SoundTap è un progetto indipendente, non affiliato a Bose. Bose e SoundTouch sono marchi di Bose Corporation.',
   previewModel:
-    'SoundTap non è mai stato provato su questo modello. Alcune cose potrebbero non funzionare e il ritorno al software Bose non è verificato.',
+    'SoundTap non è ancora stato provato su questo modello. Alcune cose potrebbero non funzionare, e il ritorno al software Bose non è ancora stato provato.',
   yourStations: 'Preset',
   presetsAndFavorites: 'Preset e preferiti',
   play: 'Riproduci',
@@ -577,6 +577,58 @@ const it: Messages = {
   volumeLevel: 'volume {n}',
   playingWhat: 'In riproduzione: {name}',
   crashReportsTitle: 'Segnalazioni di arresti anomali',
+  addSpeaker: 'Aggiungi diffusore',
+  addIntro:
+    'Metti SoundTap su un altro Bose SoundTouch di casa. {name} li cerca sulla tua rete Wi-Fi.',
+  addSearching: 'Ricerca sulla tua rete Wi-Fi…',
+  addWithBose: 'Ancora con il software Bose',
+  addWithSoundTap: 'Già con SoundTap',
+  addInstall: 'Installa',
+  addThisSpeaker: 'Questo diffusore',
+  addInSpeakers: 'In Diffusori',
+  addInSpeakersNote:
+    'I diffusori con SoundTap su questa rete Wi-Fi compaiono da soli in Diffusori. Non serve aggiungerli.',
+  addNotListed: 'Il mio diffusore non c’è',
+  addNoneTitle: 'Nessun diffusore SoundTouch trovato',
+  addNoneText: 'Il diffusore è acceso e sulla stessa rete Wi-Fi di {name}?',
+  addSearchAgain: 'Cerca di nuovo',
+  addKeepsPlaying: '{name} continua a suonare.',
+  addOpen: 'Vai a {name}',
+  addAnother: 'Aggiungi un altro diffusore',
+  addFailedClock:
+    'L’orologio di {name} non è giusto, quindi non può scaricare SoundTap da solo. Non è cambiato nulla: funziona ancora con il software Bose.',
+  addFailedOther:
+    '{name} non ha iniziato a installare SoundTap. Non è cambiato nulla: funziona ancora con il software Bose.',
+  addOtherWays: 'Ecco come fare',
+  addWithApp: 'Con l’app SoundTap',
+  addWithAppText: 'Passa dalla modalità di configurazione del diffusore',
+  addWithComputer: 'Con un computer',
+  addWithComputerText: 'Il programma di installazione sul sito di SoundTap',
+  addPickOther: 'Scegli un altro diffusore',
+  addSetupTitle: 'Metti il diffusore in modalità di configurazione',
+  addSetupText:
+    'Per un diffusore che non è ancora sulla tua rete Wi-Fi, ad esempio nuovo o ripristinato.',
+  addSetupHold: 'Tieni premuti Preset 2 e Volume − per 10 secondi.',
+  addSetupLight: 'La spia lampeggia in arancione.',
+  addSetupSt300:
+    'Il SoundTouch 300 non ha un tasto per questo. Accendilo: se non trova nessuna rete Wi-Fi conosciuta, crea una propria rete entro circa 2 minuti.',
+  addSetupLink: 'Tieni premuti entrambi i tasti per 10 secondi. La spia lampeggia in arancione.',
+  addSetupJoin:
+    'Collega il telefono alla rete del diffusore, SoundTap …, e lì scegli la tua rete Wi-Fi.',
+  addSetupBack: 'Poi torna qui.',
+  addSetupWaiting: 'Ricerca del nuovo diffusore…',
+  addSetupBose:
+    'Ha ancora il software Bose e niente Wi-Fi? Allora installa con l’app SoundTap: passa dalla rete del diffusore stesso.',
+  addSetupBoseApp:
+    'Ha ancora il software Bose e niente Wi-Fi? Allora installa tramite la modalità di configurazione.',
+  addSetupBoseGo: 'Installa tramite modalità di configurazione',
+  stationFailed: 'Non funziona',
+  failDNS: 'Impossibile trovare la stazione.',
+  failConnect: 'Nessuna connessione con la stazione.',
+  failTLS: 'Nessuna connessione sicura. Controlla l’orologio del diffusore.',
+  failNoStream: 'La stazione non ha uno streaming.',
+  failNoAudio: 'La stazione non invia audio.',
+  failOther: 'La stazione non è partita.',
 };
 
 export default it;

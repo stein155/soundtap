@@ -78,7 +78,7 @@ const en = {
   aboutNotBose:
     'SoundTap is an independent project, not affiliated with Bose. Bose and SoundTouch are trademarks of Bose Corporation.',
   previewModel:
-    'SoundTap has never been tested on this model. Things may not work, and the way back to the Bose software is unproven.',
+    'SoundTap has not been tested on this model yet. Some things may not work, and going back to the Bose software has not been tried yet.',
   yourStations: 'Presets',
   presetsAndFavorites: 'Presets & favorites',
   play: 'Play',
@@ -568,6 +568,58 @@ const en = {
   offlineSince:
     'Is it on, and is your phone on the same Wi-Fi network? What you see below is from {time}.',
   updatingHeader: 'Updating {name}',
+  // Adding a speaker (the side menu's Speaker toevoegen): SoundTap onto another SoundTouch.
+  addSpeaker: 'Add speaker',
+  addIntro: 'Put SoundTap on another Bose SoundTouch at home. {name} looks for them on your Wi-Fi.',
+  addSearching: 'Searching your Wi-Fi network…',
+  addWithBose: 'Still with Bose software',
+  addWithSoundTap: 'Already with SoundTap',
+  addInstall: 'Install',
+  addThisSpeaker: 'This speaker',
+  addInSpeakers: 'In Speakers',
+  addInSpeakersNote:
+    'Speakers with SoundTap on this Wi-Fi network appear in Speakers by themselves. You don’t need to add them.',
+  addNotListed: 'My speaker is not listed',
+  addNoneTitle: 'No SoundTouch speakers found',
+  addNoneText: 'Is the speaker on, and on the same Wi-Fi network as {name}?',
+  addSearchAgain: 'Search again',
+  addKeepsPlaying: '{name} keeps playing.',
+  addOpen: 'Go to {name}',
+  addAnother: 'Add another speaker',
+  addFailedClock:
+    'The clock of {name} is not right, so it cannot download SoundTap itself. Nothing has changed: it still runs Bose software.',
+  addFailedOther:
+    '{name} did not start installing SoundTap. Nothing has changed: it still runs Bose software.',
+  addOtherWays: 'This way it works',
+  addWithApp: 'With the SoundTap app',
+  addWithAppText: 'Goes through the speaker’s setup mode',
+  addWithComputer: 'With a computer',
+  addWithComputerText: 'The installer on the SoundTap website',
+  addPickOther: 'Choose another speaker',
+  addSetupTitle: 'Put the speaker in setup mode',
+  addSetupText: 'For a speaker that is not on your Wi-Fi yet, such as a new or reset one.',
+  addSetupHold: 'Hold Preset 2 and Volume − for 10 seconds.',
+  addSetupLight: 'The light blinks orange.',
+  addSetupSt300:
+    'The SoundTouch 300 has no key for this. Turn it on: if it finds no known Wi-Fi, it makes its own network within about 2 minutes.',
+  addSetupLink: 'Hold both buttons for 10 seconds. The light blinks orange.',
+  addSetupJoin:
+    'Connect your phone to the speaker’s network, SoundTap …, and choose your Wi-Fi there.',
+  addSetupBack: 'Come back here.',
+  addSetupWaiting: 'Looking for the new speaker…',
+  addSetupBose:
+    'Does it still have Bose software and no Wi-Fi? Then install with the SoundTap app: it goes through the speaker’s own network.',
+  addSetupBoseApp:
+    'Does it still have Bose software and no Wi-Fi? Then install through its setup mode.',
+  addSetupBoseGo: 'Install through setup mode',
+  // A station that does not start: the now playing page says so, and why, while it retries.
+  stationFailed: 'Not working',
+  failDNS: 'The station cannot be found.',
+  failConnect: 'No connection with the station.',
+  failTLS: 'No secure connection. Check the speaker’s clock.',
+  failNoStream: 'The station has no stream.',
+  failNoAudio: 'The station sends no sound.',
+  failOther: 'The station did not start.',
 };
 
 export type I18nKey = keyof typeof en;
