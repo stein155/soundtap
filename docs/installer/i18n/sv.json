@@ -63,7 +63,7 @@
   "back.how": "Öppna <b>Inställningar → Uppdateringar</b> på högtalarens egen sida, välj Boses <code>Update.stu</code> (filen du sparade) och bekräfta. Håll in en knapp på högtalaren i två sekunder när den ber om det, och låt den vara inkopplad medan den installerar och startar om.",
   "back.notReset": "Det är ingen fabriksåterställning: Boses programvara kommer tillbaka, men inte allt som SoundTap har lagt på högtalaren tas bort.",
   "back.st20": "På en SoundTouch 20 behåller nätverkschipet först SoundTaps app; så snart Boses programvara körs lägger den själv tillbaka sin egen där.",
-  "back.rescue": "Det finns en inbyggd väg via USB-minne för när SoundTap inte längre startar. Hittills har den bara lagt tillbaka SoundTap på en SoundTouch 10; den har ännu inte tagit någon modell tillbaka till Bose. I <a>installationsguiden</a> finns detaljerna och alla undantag.",
+  "back.rescue": "En USB-minnesväg finns inbyggd för när SoundTap inte längre startar. Den har satt tillbaka SoundTap på en SoundTouch 10 och en SoundTouch 20 och tagit båda tillbaka till Bose. SoundTouch 300 har inte kört den ännu, och Wireless Link har ingen minnesväg: den återställs via ROM USB. <a>Installationsguiden</a> har detaljerna och alla undantag.",
   "back.st300": "På en SoundTouch 300 behåller soundbarens egen processor sin programvara, så soundbaren återställs inte helt, och det finns inget bevisat sätt att rädda den om SoundTap inte längre startar.",
   "back.help": "Har du kört fast? Skapa ett <a>ärende om installation eller återställning</a>: hjälp är alltid bättre än en högtalare i en byrålåda.",
   "foot.guide": "I <a>installationsguiden</a> beskrivs varje steg mer i detalj, tillsammans med felsökning.",

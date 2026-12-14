@@ -63,7 +63,7 @@
   "back.how": "Na página do próprio alto-falante, abra <b>Configurações → Atualizações</b>, escolha o <code>Update.stu</code> da Bose (o arquivo que você salvou) e confirme. Mantenha um botão do alto-falante pressionado por dois segundos quando ele pedir, e mantenha-o na tomada enquanto ele instala e reinicia.",
   "back.notReset": "Não é uma restauração de fábrica: o software da Bose volta, mas nem tudo o que o SoundTap gravou é removido.",
   "back.st20": "Em um SoundTouch 20, o chip de rede fica de início com o app do SoundTap; assim que o software da Bose está funcionando, ele mesmo coloca o seu de volta ali.",
-  "back.rescue": "Para quando o SoundTap não iniciar mais, há uma recuperação por pendrive USB já incluída. Até agora ela só recolocou o SoundTap em um SoundTouch 10; ainda não levou nenhum modelo de volta ao software da Bose. O <a>guia de instalação</a> tem os detalhes e todas as exceções.",
+  "back.rescue": "Há uma via por pen USB integrada para quando o SoundTap já não arranca. Repôs o SoundTap num SoundTouch 10 e num SoundTouch 20 e levou ambos de volta à Bose. O SoundTouch 300 ainda não a executou, e o Wireless Link não tem via por pen: recupera-se por ROM USB. O <a>guia de instalação</a> tem os detalhes e todas as exceções.",
   "back.st300": "Em um SoundTouch 300, o processador da própria soundbar mantém o firmware dele, então isto não é uma restauração completa da soundbar, e não há recuperação comprovada se o SoundTap não iniciar mais.",
   "back.help": "Não sabe como continuar? Abra um <a>chamado de instalação ou recuperação</a>: pedir ajuda é sempre melhor do que deixar um alto-falante numa gaveta.",
   "foot.guide": "O <a>guia de instalação</a> explica cada passo com mais detalhes, com solução de problemas.",

@@ -45,12 +45,20 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
   cannot tell whether it is still installing, keep it powered and use the support route.
 - **The same over USB.** On the SoundTouch 10 the exact micro-USB service connector is still
   being confirmed. The route has not been tested on Windows yet; reports are welcome.
-- **USB stick.** SoundTap's stick route has installed a SoundTap package on a SoundTouch 10
-  (2026-11-28); Bose's file on a stick was refused there, first by the board table and on alpha.12
-  by an environment too large for Bose's bootloader (both fixed since, not yet run again), and on
-  the Wireless Link the route did not take the stick, cause open. No run on the ST20 or the ST300. See
-  [USB stick runs](#usb-stick-runs). Bose's own stick gesture has not been proven as a first
-  install from Bose's software.
+- **USB stick.** SoundTouch 20: the SoundTap file and the way back to Bose both passed (owner,
+  2026-12-14, on 0.1.0-alpha.32's U-Boot). SoundTouch 10: the SoundTap file installed (2026-11-28,
+  alpha.7) and the way back to Bose passed on 2026-12-04, on a development build of alpha.13 with
+  the environment allow-list fix (before it, Bose's file was refused: by the board table, then
+  by an environment too large for Bose's bootloader); a rerun on the current U-Boot is planned.
+  SoundTouch 300: no stick run yet (its trigger is the remote). Wireless Link: no stick route
+  (dropped 2026-12-01); it recovers over ROM USB. See [USB stick runs](#usb-stick-runs). Bose's
+  own stick gesture has not been proven as a first install from Bose's software.
+- **ROM-USB recovery tool.** Proven on the Wireless Link: `detect`, `backup` of all 13
+  partitions and `verify` (2026-12-03), and the repair of the boot chain, a restore of a partition,
+  a `.stu` install and a rescue to a backup (2026-12-04). By the owner's decision of 2026-12-02 a
+  step that works on the Wireless Link counts for the ST10, ST20 and ST300 as well; the ST20
+  additionally needs its BUSY pad held to reach ROM USB mode. See
+  [Developer recovery tools](#developer-recovery-tools).
 - **Wi-Fi takeover.** A first install attempts to take over the saved Wi-Fi. Historical runs
   on [ST10, ST20 and Wireless Link](hardware-test.md#open-hardware-checks) recorded this
   working; they are not a guarantee for every firmware version or network. ST10/WLA can import
@@ -328,7 +336,7 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
   other slot and is selected after verification; SPL and U-Boot stay as they are. Bose's file
   for the model goes back to Bose, its bootloaders included. What has run is under
   [USB stick runs](#usb-stick-runs); prove the route on the exact model and candidate before
-  relying on it. ST300's remote-triggered path has no run. Stock ST10/ST20 USB recovery is a
+  relying on it. ST300's remote-triggered path has no run yet. Stock ST10/ST20 USB recovery is a
   different implementation; stock Wireless Link has no USB-stick update gesture.
 - **Slot limits:** a normal update preserves the running kernel/rootfs, but bootloaders and
   environment are shared. After another update both slots may hold SoundTap. A/B rollback
@@ -381,19 +389,24 @@ stick, no file, a CRC or read error is ten fast blinks.
   development builds left, are now removed at the environment's next write. An offline probe
   holds the copy the way back leaves to each model's stock environment, entry for entry, from the
   NAND backups of the WLA, ST10, ST20 and ST300: only bootcmd differs, naming the slot just
-  written. Open: run it again on a build with the fix, the Wireless Link first.
+  written. The rerun with the fix is the next entry.
+- **SoundTouch 10, Bose's file on a development build of alpha.13 with the allow-list fix
+  (2026-12-04): the way back to Bose passed.** Tested with the fix above, the allow-list for the
+  copy Bose's U-Boot reads. A rerun on the current U-Boot is planned.
 - **Wireless Link: a boot with both environment copies erased started PONG**, the slot U-Boot's
   built-in boot command tries first, and soundtapd confirmed it (0.1.0-alpha.8 candidate U-Boot
   with the lost-environment fix). The stick route itself was not taken in that run: with a
   SoundTap `Update.stu` on the stick and both buttons held at power-on, the speaker started
   normally and wrote nothing. A run with the stick in through an OTG adapter and both buttons
   held had `soundtap.recovery=-19` on its command line: U-Boot saw the gesture and found no USB
-  storage device. Why is open ([USB on the Wireless Link](wla/README.md#usb)).
-- **SoundTouch 20 (2026-12-14): stick route and the way back to Bose both work.** FAT32 stick
-  through an OTG adapter, Volume Down + Preset 4 at power-on, on 0.1.0-alpha.32's USB recovery.
-  The panel showed USB recovery, Reading, then Checking and Installing with a progress bar, then
-  Installed. With Bose's ST20 `Update.stu` on the stick the speaker went back to Bose. Tested by
-  the owner on his own ST20.
+  storage device ([USB on the Wireless Link](wla/README.md#usb)). The Wireless Link has no stick
+  route since 2026-12-01 (the owner's decision); it recovers over ROM USB, below.
+- **SoundTouch 20 (2026-12-14): the SoundTap file and the way back to Bose both passed.** FAT32
+  stick through an OTG adapter, Volume Down + Preset 4 at power-on, on 0.1.0-alpha.32's USB
+  recovery. The panel showed USB recovery, Reading, then Checking and Installing with a progress
+  bar, then Installed. With Bose's ST20 `Update.stu` on the stick the speaker went back to Bose.
+  Tested by the owner on his own ST20.
+- **SoundTouch 300: no stick run yet.** Its trigger is the remote combo.
 
 ## Developer recovery tools
 
@@ -445,38 +458,43 @@ recovery/scripts/rom-usb-restore.py --model wla --stu SoundTap-X.Y.Z.stu \
   (`recovery/scripts/rom-usb-read.sh`) before trusting them.
 - `rom-usb-read.sh <name> <offset> <length> <new-dir>` reads one range of at most 16 MiB and
   checks it against the CRC the board prints; it never writes NAND. It serves the sm2 SPL, so it
-  reads a WLA (and, unproven, an ST10), not an ST20. `ROM_USB_POWER_CYCLE` takes the same command
+  reads a WLA and an ST10 (the Wireless Link's run counts for the ST10 by the owner's decision of 2026-12-02), not an ST20. `ROM_USB_POWER_CYCLE` takes the same command
   as `--power-cycle`, and `ROM_USB_PROTECTED_BACKUP` names a directory, such as the board's
   backup, that it refuses to write into. Its header lists every setting.
 
-Every model is open in the [hardware checklist](hardware-test.md#open-hardware-checks) row
-"ROM-USB restore of the release's boot chain".
+The Wireless Link's runs of this script and of `soundtap-recovery` are in the
+[hardware checklist](hardware-test.md#open-hardware-checks) (rows "ROM-USB restore of the release's
+boot chain" and the `soundtap-recovery` rows, 2026-12-04). By the owner's decision of 2026-12-02 they
+count for the other models too, with no run of their own. Not seen on the Wireless Link: Bose's
+software starting after a ROM-USB install or rescue (2026-12-04 and 2026-12-05).
 
 #### SoundTouch 10
 
 Its ROM tries USB before NAND (SYSBOOT 01011b, measured 2026-09-19): a plain cable to the micro-B
 port, no OTG adapter, and power on ([ST10 notes](st10/usb-recovery-and-rom.md)). The ROM gets
-the RAM SPL of the tool's U-Boot build, the WLA's sm2 SPL. Unproven: anything past the ROM's
-enumeration on an ST10.
+the RAM SPL of the tool's U-Boot build, the WLA's sm2 SPL. No run of its own: by the owner's
+decision of 2026-12-02 the Wireless Link's runs of 2026-12-03 and 2026-12-04 count for the ST10.
 
 #### SoundTouch 20
 
 Its ROM boots NAND first; the busy pad held low at power-on sends it to USB
 ([ST20 ROM-USB recovery](st20/rom-usb-recovery.md#forcing-the-rom-to-usb0)). The ROM gets the
 RAM SPL of the tool's U-Boot build, as on the other models, which takes the tool's RAM U-Boot.
-Unproven: that SPL on the ST20 served by this loader, and the writes.
+No run of its own: by the owner's decision of 2026-12-02 the Wireless Link's runs of 2026-12-03 and
+2026-12-04 count for the ST20, which additionally needs its BUSY pad held.
 
 #### Wireless Link adapter
 
 Same straps as the ST10: the ROM takes USB first. The loader and the RAM U-Boot path were
 developed on this board ([loader notes](../../recovery/loader/README.md)); the restore
-script itself is unproven.
+script and `soundtap-recovery` ran on it on 2026-12-03 and 2026-12-04 (backup of all 13 partitions,
+verify, boot-chain install, restore of a partition, `.stu` install, rescue to a backup).
 
 #### SoundTouch 300
 
 The ROM enumerated as `AM335x USB` (RNDIS) on 2026-11-16 with a Pi connected to the
 micro-USB port. SYSBOOT read `0x0040030B`, matching the Wireless Link. On 2026-11-28 the
-owner chose to treat ROM-USB recovery like the Wireless Link and ST10, using the sm2 SPL.
-A full restore has not run on the ST300: prove it on a bar, and make that bar's NAND backup
-before relying on it. Disconnect micro-USB for normal reboots: with it
+owner chose to treat ROM-USB recovery like the Wireless Link and ST10, using the sm2 SPL, and
+on 2026-12-02 that a step that works on the Wireless Link counts for the ST300 with no run of its
+own. Make that bar's NAND backup before relying on it. Disconnect micro-USB for normal reboots: with it
 connected the bar stayed in ROM USB boot until mains power was removed.

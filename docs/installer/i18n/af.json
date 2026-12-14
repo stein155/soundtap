@@ -63,7 +63,7 @@
   "back.how": "Maak op die luidspreker se eie bladsy <b>Instellings → Opdaterings</b> oop, kies Bose se <code>Update.stu</code> (die lêer wat jy gestoor het) en bevestig. Hou ’n knoppie op die luidspreker twee sekondes lank in wanneer dit vra, en hou dit ingeprop terwyl dit die sagteware terugsit en herbegin.",
   "back.notReset": "Dit is nie ’n fabrieksterugstelling nie: Bose se sagteware kom terug, maar nie alles wat SoundTap op die luidspreker gesit het, word verwyder nie.",
   "back.st20": "Op ’n SoundTouch 20 hou die netwerkskyfie eers SoundTap se app; sodra Bose se sagteware loop, sit dit self sy eie app daar terug.",
-  "back.rescue": "’n Roete met ’n USB-stokkie is ingebou vir wanneer SoundTap nie meer wil begin nie. Tot dusver het dit net SoundTap op ’n SoundTouch 10 teruggesit; dit het nog geen model na Bose teruggeneem nie. Die <a>installasiegids</a> het die besonderhede en elke uitsondering.",
+  "back.rescue": "'n USB-stokkie-roete is ingebou vir wanneer SoundTap nie meer begin nie. Dit het SoundTap teruggesit op 'n SoundTouch 10 en 'n SoundTouch 20 en albei terug na Bose geneem. Die SoundTouch 300 het dit nog nie uitgevoer nie, en die Wireless Link het geen stokkie-roete nie: dit herstel oor ROM USB. Die <a>installeringsgids</a> het die besonderhede en elke uitsondering.",
   "back.st300": "Op ’n SoundTouch 300 behou die klankbalk se eie verwerker sy fermware, so dit is nie ’n volledige herstel van die klankbalk nie, en daar is geen bewese uitweg as SoundTap nie meer begin nie.",
   "back.help": "Sit jy vas? Meld ’n <a>installasie- of herstelprobleem</a> aan: hulp is altyd beter as ’n luidspreker in ’n laai.",
   "foot.guide": "Die <a>installasiegids</a> beskryf elke stap in meer besonderhede, met probleemoplossing.",

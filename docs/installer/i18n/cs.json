@@ -63,7 +63,7 @@
   "back.how": "Na vlastní stránce reproduktoru otevřete <b>Nastavení → Aktualizace</b>, vyberte soubor <code>Update.stu</code> od Bose (ten, který jste si uložili) a potvrďte. Až vás reproduktor vyzve, podržte na něm dvě sekundy některé tlačítko a nechte ho zapojený, dokud software Bose nenahraje zpět a nerestartuje se.",
   "back.notReset": "Nejde o obnovení továrního nastavení: software Bose se vrátí, ale neodstraní se úplně všechno, co SoundTap do reproduktoru zapsal.",
   "back.st20": "U SoundTouch 20 zůstane v síťovém čipu nejdřív aplikace SoundTap; jakmile software Bose běží, vrátí tam sám svou vlastní.",
-  "back.rescue": "Pro případ, že se SoundTap už nespustí, je zabudován postup s USB flash diskem. Zatím jen vrátil SoundTap na SoundTouch 10; žádný model zatím nevrátil k softwaru Bose. Podrobnosti a všechny výjimky najdete v <a>instalační příručce</a>.",
+  "back.rescue": "Pro případ, že SoundTap přestane startovat, je zabudovaná cesta přes USB flash disk. Vrátila SoundTap na SoundTouch 10 i SoundTouch 20 a oba vrátila zpět k Bose. SoundTouch 300 ji zatím nespustil a Wireless Link cestu přes flash disk nemá: obnovuje se přes ROM USB. <a>Návod k instalaci</a> obsahuje podrobnosti a všechny výjimky.",
   "back.st300": "U SoundTouch 300 si vlastní procesor soundbaru ponechává svůj firmware, takže nejde o úplnou obnovu soundbaru, a pokud se SoundTap už nespustí, nemá žádný ověřený způsob záchrany.",
   "back.help": "Nevíte si rady? Založte <a>hlášení o potížích s instalací nebo obnovou</a>: pomoc je vždy lepší než reproduktor v šuplíku.",
   "foot.guide": "V <a>instalační příručce</a> najdete všechny kroky podrobněji i s řešením problémů.",

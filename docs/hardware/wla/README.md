@@ -3,8 +3,9 @@
 The Wireless Link (`binky`, model `wla`) shares the ST10's `sm2` module type and STU module
 names, but it is a separate model: line out and AUX in instead of a speaker, Bluetooth on the
 WL1835's UART side, two buttons and two lamps, and no codec or amplifier GPIOs to drive. It has
-no serial port, so its console is the USB gadget. Its USB-stick recovery is **both buttons** at
-power-on ([install guide](../../owners/install.md#usb-stick)).
+no serial port, so its console is the USB gadget. It has no USB-stick recovery (dropped
+2026-12-01): it recovers over ROM USB with `soundtap-recovery`
+([owner page](../../owners/usb-backup.md)), proven on this model.
 
 - [buttons](buttons.md): the two buttons, read as gpio-keys-polled.
 - [led-behaviour](led-behaviour.md): the two lamps and their timings.
@@ -29,7 +30,10 @@ the board's only gadget controller, and SoundTap's U-Boot makes it a host for th
   `musb-dsps 47401400.usb: error -ENXIO: IRQ vbus not found` is `usb0`'s: the tree gives it no
   `vbus` interrupt, which the driver treats as optional and then polls VBUS instead.
 
-### The stick on the Wireless Link: open
+### The stick on the Wireless Link: dropped
+
+The owner dropped the Wireless Link's stick route on 2026-12-01; the board recovers over ROM USB.
+The run below is kept as the record of why.
 
 With a FAT stick holding a SoundTap `Update.stu` in the micro-B port through an OTG adapter and
 both buttons held at power-on, the Wireless Link booted normally, wrote nothing and had

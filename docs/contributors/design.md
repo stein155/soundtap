@@ -240,7 +240,8 @@ flowchart TB
 The ST10, ST20 and Wireless Link run SoundTap's SPL, U-Boot, kernel and rootfs since 2026-09-30
 ([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md)), the ST300 since its first install
 (2026-11-15). SoundTap's U-Boot implements
-USB-stick recovery with Vol- + Preset 4 (ST10/ST20) or both buttons (WLA). The ST300 starts it
+USB-stick recovery with Vol- + Preset 4 (ST10/ST20) or both buttons (WLA; the owner dropped the
+Wireless Link's stick route on 2026-12-01, it recovers over ROM USB). The ST300 starts it
 with its remote's combo, passed on by the soundbar processor. Holding the keys is the
 authorization: no signature is read ([ADR 0130](../decisions/0130-usb-stick-recovery.md)).
 `Update.stu` must check out CRC for CRC and is hashed before anything is erased and again

@@ -25,8 +25,8 @@ You do not need to download an app. Once SoundTap is on your speaker, open
 | [5. What happens next](#5-what-happens-next) | Leave it powered; it joins your Wi-Fi and you open `http://soundtap.local` |
 | [6. Going back to Bose](#6-going-back-to-bose) | Bose's own update file on the speaker's Updates page |
 
-A USB stick is the last resort when steps 3 and 4 both failed. It has worked on one model only so
-far: see [USB stick](#usb-stick).
+A USB stick is the last resort when steps 3 and 4 both failed. It has worked on the SoundTouch 10
+and 20; the Wireless Link and the SoundTouch 300 have no run: see [USB stick](#usb-stick).
 
 Also in this guide: [Updating](#updating) · [Buttons that always work](#buttons-that-always-work) ·
 [SoundTouch 300](#soundtouch-300) · [USB stick](#usb-stick) ·
@@ -375,16 +375,18 @@ What to know first:
   full soundbar restore either.
 - **With a USB stick, also when SoundTap does not start any more:** SoundTap's bootloader has
   a USB stick route built in: put a file on the stick named `Update.stu`, then hold
-  **Volume − and Preset 4** (SoundTouch 10, 20) or **both buttons** (Wireless Link) while
-  powering on. A SoundTap release's `.stu` puts SoundTap back, any version of it. Bose's own
+  **Volume − and Preset 4** (SoundTouch 10, 20) while powering on (the Wireless Link has no
+  stick route; it recovers over ROM USB). A SoundTap release's `.stu` puts SoundTap back, any version of it. Bose's own
   update file for your model is meant to put Bose's software back, its bootloader included; on a
   SoundTouch 20 Bose's software then updates the network module itself. Holding the keys is the
-  permission, so no `.sig` is needed. What has been tried so far, so do not count on it yet:
-  - SoundTouch 10: a SoundTap release from a stick worked. Bose's own file was refused, because
-    of a known fault that is still to be fixed; nothing was written.
-  - Wireless Link: the speaker did not take the stick and started normally; why is still open.
-  - SoundTouch 20: not tried yet.
-  - SoundTouch 300: not tried, and it has no proven rescue at all.
+  permission, so no `.sig` is needed. What has been tried so far:
+  - SoundTouch 20: a SoundTap release and Bose's own file both worked (owner, 2026-12-14, on
+    0.1.0-alpha.32).
+  - SoundTouch 10: a SoundTap release from a stick worked (2026-11-28) and so did Bose's own
+    file (2026-12-04, a development build of alpha.13 with the fix for Bose's environment); a
+    rerun on the current software is planned.
+  - Wireless Link: no stick route (dropped 2026-12-01). It recovers over ROM USB, as below.
+  - SoundTouch 300: no stick run yet (it starts from the remote).
 - **When the speaker does not start at all:** that needs a developer's rescue over USB from a
   computer, and on a SoundTouch 20 opening the speaker. See the
   [developer recovery tools](../hardware/install-records.md#developer-recovery-tools).
@@ -491,7 +493,7 @@ has run on it is in the [install records](../hardware/install-records.md#soundto
 
 Use this only when steps 3 and 4 both failed. A first install from Bose's software with a
 stick has not been tried on any model. Once SoundTap runs, its own stick route has put a
-SoundTap release on a SoundTouch 10; on the other models it is not proven
+SoundTap release on a SoundTouch 10 and a SoundTouch 20
 ([Going back to Bose](#going-back-to-bose) says what has been tried). On a SoundTouch 10 or 20:
 
 1. Put the package on a FAT USB stick, named `Update.stu`. No `.sig` is needed: neither Bose's
@@ -504,16 +506,17 @@ The speaker should then install the package and start it. On a SoundTouch 10 the
 blinks slowly while it writes, then stays on; three slow blinks mean the file was refused, ten
 fast blinks that the install failed. A SoundTouch 20 shows nothing while it writes. Under
 Bose's software this is untested on every model; under SoundTap it has worked on a
-SoundTouch 10 and not been tried on a SoundTouch 20. The
-Wireless Link's Bose software has no such gesture; once SoundTap runs, its bootloader is built
-to take **both buttons** instead, but in the one try so far the Wireless Link did not take the
-stick.
+SoundTouch 10 and a SoundTouch 20. The
+Wireless Link's Bose software has no such gesture, and SoundTap's has been dropped (2026-12-01):
+the Wireless Link recovers over ROM USB.
 
 On the SoundTouch 300 the stick starts from the remote, as Bose's own USB update does: put the
 stick in the bar's USB port, hold **SoundTouch** and **CC** on the remote while power comes back.
 With Bose's update file for the bar it goes back to Bose; with a SoundTap release it puts
-SoundTap back. This has never been tried on a bar, and if writing its bootloader fails the bar
-has no proven way back: do not rely on it yet.
+SoundTap back. This has had no run on a bar yet. If writing its bootloader fails, the way back
+is ROM USB with `soundtap-recovery`, which has run on the Wireless Link and counts for the bar by
+the owner's decision of 2026-12-02 (nothing has been written to a bar with it); make a backup
+first.
 
 ## When something goes wrong
 

@@ -63,7 +63,7 @@
   "back.how": "On the speaker's own page, open <b>Settings → Updates</b>, choose Bose's <code>Update.stu</code> (the file you saved) and confirm. Hold a button on the speaker for two seconds when it asks, and leave it powered while it writes and restarts.",
   "back.notReset": "It is not a factory reset: Bose's software goes back, but not every byte SoundTap wrote is removed.",
   "back.st20": "On a SoundTouch 20 the network chip keeps SoundTap's app at first; Bose's software puts its own back there by itself once it runs.",
-  "back.rescue": "A USB stick route is built in for when SoundTap no longer starts. So far it has only put SoundTap back on a SoundTouch 10; it has not taken any model back to Bose yet. The <a>install guide</a> has the details and every exception.",
+  "back.rescue": "A USB stick route is built in for when SoundTap no longer starts. It has put SoundTap back on a SoundTouch 10 and a SoundTouch 20 and taken both of them back to Bose. The SoundTouch 300 has not run it yet, and the Wireless Link has no stick route: it recovers over ROM USB. The <a>install guide</a> has the details and every exception.",
   "back.st300": "On a SoundTouch 300 the soundbar's own processor keeps its firmware, so this is not a full soundbar restore, and it has no proven rescue if SoundTap no longer starts.",
   "back.help": "Stuck? Open an <a>install or recovery issue</a>: help is always better than a speaker in a drawer.",
   "foot.guide": "The <a>installation guide</a> has every step in more detail, with troubleshooting.",

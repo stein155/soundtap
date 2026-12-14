@@ -200,10 +200,14 @@ otherwise it returns to the previous one after a few restarts (seen on the Sound
 and Wireless Link with an earlier setting; not yet with the current one, nor on the
 SoundTouch 300). SPL/U-Boot and the boot
 environment are shared, however: a failed bootloader write is outside that A/B protection.
-Below all software, the chip can be started over USB from a computer. That is a developer's
-tool, not a proven rescue: a full restore that way has not run on any model yet, and on the
-SoundTouch 20 it means opening the speaker. A SoundTouch 300 has been seen answering over USB
-that way, but nothing has been restored on one. **Alpha means: read the
+Below all software, the chip can be started over USB from a computer, with
+`soundtap-recovery` ([guide](usb-backup.md)). On the Wireless Link that has run: a backup of
+all 13 partitions, its check, a repair of the boot chain, an install from a `.stu` and a rescue
+back to a backup (2026-12-03 and 2026-12-04). By the owner's decision of 2026-12-02 that counts
+for the SoundTouch 10, 20 and 300 too, with no run of their own. It is still a tool for
+developers and careful owners; on the SoundTouch 20 it means opening the speaker and holding a
+pad. On the Wireless Link, a rescue to a stock Bose backup restored the flash, but Bose's
+software was not seen to start afterwards (2026-12-05). **Alpha means: read the
 [install guide](install.md) first, and do not start with your only speaker.**
 
 ### Can I go back to Bose's software?
@@ -216,8 +220,9 @@ processor itself, when it finds another one there (seen by the owner). Bose then
 without its Wi-Fi network (Bose kept that on the network processor), so you set up Wi-Fi again
 in the Bose app, and it may come back without its presets. A USB stick is built to take you
 back too, with Bose's own update file for your model on a stick as `Update.stu` and the
-power-on gesture, but it does not work yet: on the SoundTouch 10 a known fault refuses Bose's
-file, and it has not been tried on the other models. See
+power-on gesture. It took a SoundTouch 20 back to Bose on 2026-12-14 and a SoundTouch 10 on
+2026-12-04 (a development build; a rerun on the current software is planned). It has not been
+tried on a SoundTouch 300, and the Wireless Link has no stick route: it recovers over ROM USB. See
 [Going back to Bose](install.md#going-back-to-bose).
 
 ### Does the first install need a USB cable?
@@ -226,7 +231,7 @@ No. A speaker on your Wi-Fi downloads SoundTap itself from the update server. If
 work, you can upload the package on Bose's own update page (port 17008, in its setup mode) from
 the browser of a phone or a computer. A first install from a USB stick with Bose's Volume −
 and Preset 4 gesture (ST10, ST20) has not been tried; stock Wireless Link has no USB-stick
-update gesture. Once SoundTap runs, all later updates
+update gesture, and SoundTap's has been dropped. Once SoundTap runs, all later updates
 install over Wi-Fi from the speaker's settings page. See the [install guide](install.md).
 
 ### Do I need Linux?

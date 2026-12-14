@@ -63,7 +63,7 @@
   "back.how": "在扬声器自己的页面上打开 <b>设置 → 更新</b>，选择 Bose 的 <code>Update.stu</code>（您保存的文件）并确认。扬声器提示时，按住它上面的一个按钮两秒钟，并在它安装和重新启动期间保持通电。",
   "back.notReset": "这不是恢复出厂设置：Bose 软件会恢复，但 SoundTap 写入扬声器的内容不会全部清除。",
   "back.st20": "在 SoundTouch 20 上，网络芯片起初会保留 SoundTap 的应用；Bose 软件运行后，会自动把它自己的应用装回那里。",
-  "back.rescue": "扬声器内置了通过 U 盘恢复的方法，供 SoundTap 无法再启动时使用。目前它只在一台 SoundTouch 10 上重新装回过 SoundTap，还没有让任何型号恢复到 Bose 软件。<a>安装指南</a>中有详细说明和所有例外情况。",
+  "back.rescue": "SoundTap 无法再启动时，内置了 U 盘恢复途径。它已把 SoundTap 装回 SoundTouch 10 和 SoundTouch 20，并让这两台都回到了 Bose。SoundTouch 300 还没有运行过它，Wireless Link 没有 U 盘途径，而是通过 ROM USB 恢复。<a>安装指南</a>有详细说明和所有例外情况。",
   "back.st300": "在 SoundTouch 300 上，条形音箱自身的处理器会保留它的固件，因此条形音箱并没有完全恢复；如果 SoundTap 无法再启动，也没有经过验证的补救方法。",
   "back.help": "遇到困难？请提交<a>安装或恢复方面的问题</a>：寻求帮助总比让扬声器被扔进抽屉要好。",
   "foot.guide": "<a>安装指南</a>更详细地介绍了每一步，还包括故障排除。",

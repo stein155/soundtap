@@ -213,5 +213,6 @@ and `rescue` passed there. What is still open:
 - The loader's skip of an RNDIS message that is not a packet, and so the read sessions that
   died in a second piece, have not been run on a speaker since the fix.
 - The bad-block placement on a board that has a bad block in a slot.
-- By the owner's ruling the Wireless Link proof counts for the ST10, ST20 and ST300; the ST20
-  still needs its pad held for every session, and the tool warns that its RAM SPL path is unproven.
+- By the owner's ruling of 2026-12-02 the Wireless Link proof (2026-12-03 and 2026-12-04) counts
+  for the ST10, ST20 and ST300, with no run of their own; the ST20 still needs its pad held for
+  every session, and the tool keeps its warning about the ST20's RAM SPL path.

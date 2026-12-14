@@ -145,6 +145,14 @@ half stock, until a later Bose update).
   owner's risk, and unproven until a bar has run it. Its trigger is the remote combo, as for Bose's
   own USB update: that is enough, because a stick still has to be in the bar's USB port, so
   nobody away from the speaker can start it.
+- Update 2026-12-14: runs so far. ST20: the SoundTap file and Bose's file both passed (owner,
+  2026-12-14, on 0.1.0-alpha.32's U-Boot). ST10: the SoundTap file installed (2026-11-28,
+  alpha.7) and Bose's file passed on 2026-12-04 (a development build of alpha.13 with the
+  environment allow-list fix); a rerun on the current U-Boot is planned. ST300: no run yet.
+  Wireless Link: the owner dropped its stick route on 2026-12-01; it recovers over ROM USB, whose
+  tool ran on it on 2026-12-03 and 2026-12-04 and, by the owner's decision of 2026-12-02, counts
+  for the ST10, ST20 and ST300 as well. This also answers "no ROM-USB route is known" for the bar
+  above, to the extent that decision does.
 - A refused stick writes nothing. A stick that serves other bytes the second time leaves the spare
   slot written and not selected, as an interrupted `/api/firmware` does; the slot that boots is
   untouched.

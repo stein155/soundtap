@@ -52,11 +52,14 @@ results are in [compatibility](compatibility.md) and the
   tests (2 x 10 minutes, no failures), 20 cold and 20 warm confirmed boots, and 5 out of 5 starts
   over ROM USB that read the boot partition back intact. The ST10 passed 10 install and reboot
   cycles and 20 warm reboots on alpha.17, whose boot and install code alpha.18 keeps.
-- **Going back to Bose by USB stick** on the ST10: on 2026-12-03 a development build with the
-  alpha.14 environment fix took it back to stock Bose software 27.0.6 (volume down + preset 4 at
-  power-on). Before that fix the stick failed on the ST10 with `-27`.
+- **Going back to Bose by USB stick** on the ST10: on 2026-12-04 a development build of alpha.13
+  with the environment allow-list fix took it back to stock Bose software (volume down + preset 4
+  at power-on). Before that fix the stick failed on the ST10 with `-27`. The ST20 took the
+  SoundTap file and Bose's file from a stick on 2026-12-14 (owner, alpha.32).
 - **Backing up over USB** with `soundtap-recovery`, also for a speaker that does not start
-  ([guide](usb-backup.md)).
+  ([guide](usb-backup.md)). Proven on the Wireless Link: backup of all 13 partitions, verify,
+  boot-chain repair, `.stu` install and rescue (2026-12-03, 2026-12-04); by the owner's decision of
+  2026-12-02 that counts for the ST10, ST20 (BUSY pad held) and ST300.
 - **Bluetooth pairing, clearing pairings and the pairing window, custom radio, song names and
   media-server queues** were rerun on the alpha.13 code, and again on the Wireless Link on
   alpha.18 (2026-12-06): pairing in the window selects Bluetooth, a connection alone takes
@@ -99,8 +102,9 @@ results are in [compatibility](compatibility.md) and the
 - [ ] **First install and the way back, on the candidate.** First install from Bose's software
       using the [install scripts](install.md#3-install-automatically), with presets kept.
       Also test the USB stick back to Bose and rollback after unconfirmed boots on the
-      release candidate. The stick is proven on the ST10 only; on the Wireless Link,
-      the ST20 and the ST300 it has not been run since the fix.
+      release candidate. The stick passed on the ST20 (2026-12-14, alpha.32) and the ST10
+      (2026-12-04, a development build; a rerun on the current U-Boot is planned); the ST300
+      has no stick run yet, and the Wireless Link has no stick route (it recovers over ROM USB).
 - [ ] **Multiroom and radio on the newest code.** Leader and follower, leaving and regrouping,
       and a leader whose server restarts, between two speakers on alpha.18: alpha.18 changed how
       a leader takes in a new follower, so the two-speaker runs on alpha.17 do not count. The

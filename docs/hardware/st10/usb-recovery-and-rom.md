@@ -72,8 +72,8 @@ still need the permission and board-specific recovery plan in [the contract](../
 the RAM SPL of a U-Boot build bound to that run, the RAM U-Boot writes the release's SPL into all
 four copies and its U-Boot into both halves of `NAND.U-Boot` (spare first, first copy last), and
 `--backup` puts back partitions from this speaker's own `nand-backup-ssh.sh` backup. `--dry-run`
-prints every range and touches nothing. Unproven on an ST10: everything past the ROM's
-enumeration. See [Developer recovery tools](../install-records.md#developer-recovery-tools).
+prints every range and touches nothing. No run of its own on an ST10: by the owner's decision
+of 2026-12-02 the Wireless Link's runs of 2026-12-03 and 2026-12-04 count for it. See [Developer recovery tools](../install-records.md#developer-recovery-tools).
 
 ## Mask-ROM USB boot: proven on the ST10
 

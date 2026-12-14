@@ -63,7 +63,7 @@
   "back.how": "Hoparlörün kendi sayfasında <b>Ayarlar → Güncellemeler</b> bölümünü açın, Bose’un <code>Update.stu</code> dosyasını (kaydettiğiniz dosya) seçin ve onaylayın. Hoparlör istediğinde üzerindeki bir düğmeyi iki saniye basılı tutun; yükleme yapıp yeniden başlarken prizde bırakın.",
   "back.notReset": "Bu bir fabrika ayarlarına sıfırlama değildir: Bose yazılımı geri gelir, ancak SoundTap’in hoparlöre yazdıklarının hepsi silinmez.",
   "back.st20": "SoundTouch 20’de ağ çipinde önce SoundTap uygulaması kalır; Bose yazılımı çalışmaya başlayınca kendi uygulamasını oraya kendiliğinden geri yükler.",
-  "back.rescue": "SoundTap artık açılmazsa diye yerleşik bir USB bellek yolu vardır. Şimdiye kadar yalnızca bir SoundTouch 10'a SoundTap'i geri yükledi; henüz hiçbir modeli Bose yazılımına geri döndürmedi. Ayrıntılar ve tüm istisnalar <a>yükleme kılavuzunda</a>.",
+  "back.rescue": "SoundTap artık açılmazsa diye yerleşik bir USB bellek yolu var. SoundTap'i bir SoundTouch 10'a ve bir SoundTouch 20'ye geri yükledi ve ikisini de Bose'a geri götürdü. SoundTouch 300 henüz çalıştırmadı, Wireless Link'in ise bellek yolu yok: ROM USB üzerinden kurtarılır. <a>Kurulum kılavuzunda</a> ayrıntılar ve tüm istisnalar var.",
   "back.st300": "SoundTouch 300’de soundbar’ın kendi işlemcisi yazılımını korur; bu yüzden soundbar tümüyle eski hâline dönmez ve SoundTap artık açılmazsa kanıtlanmış bir kurtarma yolu yoktur.",
   "back.help": "Takıldınız mı? Bir <a>yükleme veya kurtarma kaydı</a> açın: yardım istemek, bir hoparlörü çekmecede bırakmaktan her zaman iyidir.",
   "foot.guide": "<a>Yükleme kılavuzunda</a> her adım daha ayrıntılı anlatılır; sorun giderme bölümü de vardır.",
