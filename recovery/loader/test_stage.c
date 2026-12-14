@@ -108,6 +108,10 @@ main(void)
 	assert(stage_accepts_configurations(2, 2));
 	assert(stage_accepts_configurations(3, 2));
 	assert(!stage_accepts_configurations(3, 3));
+	/* SoundTap's own 0451:6141 gadget (two ACM functions and RNDIS) is not the ROM. */
+	assert(stage_accepts_interfaces(1, 2));
+	assert(!stage_accepts_interfaces(1, 6));
+	assert(stage_accepts_interfaces(2, 4));
 	{
 		struct rndis_device rndis;
 

@@ -226,6 +226,18 @@ stage_accepts_configurations(unsigned number, uint8_t configurations)
 	    (configurations == 2 && (number == 2 || number == 3));
 }
 
+/*
+ * The ROM's gadget has one configuration of two interfaces, RNDIS control and data. SoundTap's own
+ * gadget (os/overlay/etc/init.d/gadget-console) carries the ROM's ids on purpose, with two serial
+ * functions ahead of RNDIS: taken for the ROM, it is spoken to until the request deadline, and the
+ * real ROM that a reboot then brings is turned away as a second arrival.
+ */
+static bool
+stage_accepts_interfaces(unsigned number, uint8_t interfaces)
+{
+	return number != 1 || interfaces == 2;
+}
+
 static bool
 needs_rom_departure(bool usb_spl_mode)
 {
@@ -252,6 +264,23 @@ log_line(const char *format, ...)
 	vfprintf(stderr, format, ap);
 	va_end(ap);
 	fputc('\n', stderr);
+}
+
+static bool
+device_has_stage_layout(libusb_device *device, unsigned number)
+{
+	struct libusb_config_descriptor *config = NULL;
+	bool ok;
+
+	if (number != 1)
+		return true;
+	if (libusb_get_config_descriptor(device, 0, &config) != LIBUSB_SUCCESS || config == NULL)
+		return false;
+	ok = stage_accepts_interfaces(number, config->bNumInterfaces);
+	if (!ok)
+		log_line("ignored a %u-interface 0451:6141 (SoundTap's own gadget, not the ROM)", config->bNumInterfaces);
+	libusb_free_config_descriptor(config);
+	return ok;
 }
 
 static void
@@ -372,6 +401,8 @@ hotplug_callback(libusb_context *ctx, libusb_device *device,
 	if (session->number == 2 &&
 	    libusb_get_device_address(device) == session->previous_address)
 		return 0;
+	if (!device_has_stage_layout(device, session->number))
+		return 0;
 	session->arrivals++;
 	if (accept_any_filename)
 		log_line("hotplug arrival %u path=%u.%u.%u", session->arrivals,
@@ -463,7 +494,8 @@ session_attach_present(struct hotplug_session *session, unsigned number,
 		if (!stage_device_matches(number, previous_address,
 		    libusb_get_device_address(list[i]), descriptor.idVendor,
 		    descriptor.idProduct) ||
-		    (expected_path != NULL && !same_path(&path, expected_path)))
+		    (expected_path != NULL && !same_path(&path, expected_path)) ||
+		    !device_has_stage_layout(list[i], number))
 			continue;
 		session->path = path;
 		session->device = libusb_ref_device(list[i]);
