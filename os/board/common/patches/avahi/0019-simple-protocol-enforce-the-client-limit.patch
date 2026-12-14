@@ -1,0 +1,25 @@
+From: SoundTap contributors
+Subject: [PATCH] avahi-daemon: enforce the simple protocol's client limit
+
+server_work() accepted every connection to the simple protocol socket and client_new() always
+added the client, so CLIENTS_MAX (50) was never checked and a local process could exhaust the
+daemon's file descriptors (CVE-2025-59529). Close a connection while CLIENTS_MAX clients are
+already served.
+
+Upstream: https://github.com/avahi/avahi/pull/975 (open, with per-UID limits as well; this
+patch is only the global limit, the documented CLIENTS_MAX)
+
+--- a/avahi-daemon/simple-protocol.c
++++ b/avahi-daemon/simple-protocol.c
+@@ -440,7 +440,10 @@
+ 
+         if ((cfd = accept(fd, NULL, NULL)) < 0)
+             avahi_log_error("accept(): %s", strerror(errno));
+-        else
++        else if (s->n_clients >= CLIENTS_MAX) {
++            avahi_log_debug("Too many simple protocol clients, refusing a connection");
++            close(cfd);
++        } else
+             client_new(s, cfd);
+     }
+ }
