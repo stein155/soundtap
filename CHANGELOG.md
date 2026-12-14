@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- In the Apple Home app, the volume bar of a speaker's tile now has a knob, and moving it sets the speaker's volume.
+
 ### Changed
 
 - Every SoundTap alpha now also sends the Android app to Google Play's open test, so people can try new versions of the app without installing it by hand.

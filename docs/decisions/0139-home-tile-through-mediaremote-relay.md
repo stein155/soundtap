@@ -71,10 +71,12 @@ outside 0 to 1 is clamped, and a message that is not a number is ignored. A mess
 does not know is logged at info level with its type, so a run on a phone shows what else the tile
 asks for.
 
-Which message the slider sends is not yet proven on hardware: the speaker logs `home tile volume`
-for each `SET_VOLUME` and `home tile: message not handled` for anything else. If Home shows the
-slider but nothing arrives, the slider uses an AirPlay `SET_PARAMETER` on the hub's connection,
-which reaches the same master volume through `pvol`.
+That was not enough: iOS drew the bar without a knob. iOS keeps the level, whether it can be set
+and how per output device, so the state push also carries `UPDATE_OUTPUT_DEVICE` with a descriptor
+(the device id the volume messages use, the level, `isVolumeControlAvailable`, `volumeCapabilities`
+absolute), and the answer to `GET_VOLUME_CONTROL_CAPABILITIES` does too. With it the Home tile's
+slider is live and sends `SET_VOLUME` (message type 51) with the output device's level, as proven
+on the iPhone on 2026-12-14. No `SET_PARAMETER` is involved.
 Any AirPlay client that has paired, a transient one included, can post MediaRemote messages
 and so start a preset or set the volume: no more than streaming audio to the speaker allows.
 
