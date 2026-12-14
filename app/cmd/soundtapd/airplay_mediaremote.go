@@ -539,6 +539,7 @@ func (b *mrpBridge) handle(ctx context.Context, data []byte) {
 		case mediaremote.TypeGetVolumeCapabs:
 			b.queue(mediaremote.Ack(msg.ID))
 			b.queue(mediaremote.VolumeCapabilitiesChanged(b.device(ctx)))
+			b.queue(mediaremote.UpdateOutputDevice(b.device(ctx), float32(b.spk.StatusSnapshot().Output())/percent))
 		case mediaremote.TypeGetVolume:
 			volume := float32(b.spk.StatusSnapshot().Output()) / percent
 			b.queue(mediaremote.VolumeResult(msg.ID, volume))

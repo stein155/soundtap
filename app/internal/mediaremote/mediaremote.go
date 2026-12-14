@@ -39,6 +39,7 @@ const (
 	TypeSetVolume          = 51
 	TypeVolumeDidChange    = 52
 	TypeVolumeCapabsChange = 64
+	TypeUpdateOutputDevice = 65
 )
 
 // Extension field numbers on ProtocolMessage that carry each message's body.
@@ -54,6 +55,7 @@ const (
 	extSetVolume          = 55
 	extVolumeDidChange    = 56
 	extVolumeCapabsChange = 68
+	extUpdateOutputDevice = 69
 )
 
 // Command is a MediaRemote transport command.
@@ -319,6 +321,7 @@ func States(reqID string, dev Device, info *State, now float64) []byte {
 
 	out = frame(out, TypeVolumeAvailability, "", extVolumeAvailability, volumeAvailability())
 	out = append(out, VolumeCapabilitiesChanged(dev)...)
+	out = append(out, UpdateOutputDevice(dev, info.Volume)...)
 
 	return append(out, VolumeChanged(info.Volume, dev)...)
 }
@@ -343,6 +346,27 @@ func VolumeCapabilitiesChanged(dev Device) []byte {
 	body.str(4, dev.ID) // outputDeviceUID
 
 	return frame(nil, TypeVolumeCapabsChange, "", extVolumeCapabsChange, body)
+}
+
+// UpdateOutputDevice describes the speaker as the output device iOS routes to. iOS keeps the
+// volume level, whether it can be set and how (volumeCapabilities, Absolute = 2) per output
+// device descriptor; without it the Home tile draws its volume bar without a knob.
+func UpdateOutputDevice(dev Device, volume float32) []byte {
+	var desc, body msg
+
+	desc.str(1, dev.Name)
+	desc.str(2, dev.ID) // uniqueIdentifier, the outputDeviceUID of the volume messages
+	desc.str(4, dev.Model)
+	desc.flag(7)         // isRemoteControllable
+	desc.flag(8)         // isGroupLeader
+	desc.str(21, dev.ID) // logicalDeviceID
+	desc.float(24, volume)
+	desc.flag(25)      // isVolumeControlAvailable
+	desc.varint(37, 2) // volumeCapabilities: Absolute
+
+	body.sub(1, desc)
+
+	return frame(nil, TypeUpdateOutputDevice, "", extUpdateOutputDevice, body)
 }
 
 func setState(dev Device, info *State, now float64) msg {

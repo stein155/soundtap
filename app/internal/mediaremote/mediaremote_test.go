@@ -89,10 +89,10 @@ func TestRepliesRoundTrip(t *testing.T) {
 	types := []int{
 		mediaremote.TypeDeviceInfo, mediaremote.TypeSetNowPlayingClnt, mediaremote.TypeSetNowPlayingPlyr,
 		mediaremote.TypeSetState, mediaremote.TypeVolumeAvailability, mediaremote.TypeVolumeCapabsChange,
-		mediaremote.TypeVolumeDidChange,
+		mediaremote.TypeUpdateOutputDevice, mediaremote.TypeVolumeDidChange,
 		mediaremote.TypeSendCommandResult, mediaremote.TypeGetVolumeResult, mediaremote.TypeUnknown,
 	}
-	ids := []string{"ID-1", "", "", "ID-2", "", "", "", "ID-3", "ID-4", "ID-5"}
+	ids := []string{"ID-1", "", "", "ID-2", "", "", "", "", "ID-3", "ID-4", "ID-5"}
 
 	if len(got) != len(types) {
 		t.Fatalf("got %d messages, want %d", len(got), len(types))
@@ -189,6 +189,16 @@ func TestStatesAnnounceAbsoluteVolume(t *testing.T) {
 	changed := mediaremote.VolumeCapabilitiesChanged(dev)
 	if !bytes.Contains(changed, []byte("dev-uid")) || !bytes.Contains(changed, []byte{0x08, 0x01, 0x10, 0x02}) {
 		t.Errorf("capabilities change lacks the output device: %x", changed)
+	}
+
+	update := mediaremote.UpdateOutputDevice(dev, 0.4)
+	if !bytes.Contains(update, []byte("dev-uid")) || !bytes.Contains(update, []byte{0xc8, 0x01, 0x01}) ||
+		!bytes.Contains(update, []byte{0xa8, 0x02, 0x02}) {
+		t.Errorf("output device update lacks the id, volume control flag or absolute capabilities: %x", update)
+	}
+
+	if !bytes.Contains(run, []byte{0xc8, 0x01, 0x01, 0xa8, 0x02, 0x02}) {
+		t.Error("the state push carries no output device descriptor with volume control")
 	}
 
 	got, err := mediaremote.Decode(changed)
