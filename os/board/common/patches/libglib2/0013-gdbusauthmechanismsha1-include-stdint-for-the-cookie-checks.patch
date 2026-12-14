@@ -1,0 +1,18 @@
+From: SoundTap contributors
+Subject: [PATCH] gdbusauthmechanismsha1: include stdint.h for the cookie checks
+
+The two patches before this one for CVE-2026-58015 use uint8_t and UINT32_MAX. Upstream
+gets <stdint.h> through a header 2.82.5 does not include here, so the file fails to build
+without it.
+
+Upstream: SoundTap-specific
+--- a/gio/gdbusauthmechanismsha1.c
++++ b/gio/gdbusauthmechanismsha1.c
+@@ -25,6 +25,7 @@
+ #include <string.h>
+ #include <fcntl.h>
+ #include <errno.h>
++#include <stdint.h>
+ #include <sys/types.h>
+ 
+ #include <glib/gstdio.h>
