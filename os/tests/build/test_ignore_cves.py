@@ -157,6 +157,16 @@ class IgnoreCvesTest(unittest.TestCase):
         self.assertEqual(found, ["os/ignore-cves.mk:1: CVE-2026-1000: code the kernel does not build "
                                  "names its symbol, 'CONFIG_X off'"])
 
+    def test_a_kernel_patch_of_ours_lives_in_the_rootfs_linux_patches(self) -> None:
+        """A kernel entry 'fixed by our patch' reads os/board/rootfs/linux-patches."""
+        mk = "LINUX_IGNORE_CVES += CVE-2026-1000 # fixed by our patch\n"
+        self.assertEqual(len(self.check(mk)), 1)
+        self.assertEqual(self.check(mk, files={"os/board/rootfs/linux-patches/0001-x.patch": "Fix CVE-2026-1000\n"}), [])
+
+    def test_a_record_that_is_not_a_kernel_flaw_is_a_form(self) -> None:
+        """'not a kernel flaw' is a recorded reason."""
+        self.assertEqual(self.check("LINUX_IGNORE_CVES += CVE-2026-1000 # cp is coreutils: not a kernel flaw\n"), [])
+
     def test_a_duplicate_fails(self) -> None:
         """A CVE listed twice fails."""
         line = "LINUX_IGNORE_CVES += CVE-2026-1000 # fixed in 6.12.1\n"

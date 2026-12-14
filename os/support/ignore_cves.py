@@ -14,15 +14,18 @@ file's header lists. What is checked:
 - CONFIG_X off: linux.fragment does not turn X on (=y or =m); with --kernel-config, the
   built configuration has it off or does not have it at all;
 - CONFIG_X=m: linux.fragment does not build X in; with --kernel-config, X is =m or off;
-- fixed by our patch: a patch of ours for that package names the CVE;
+- fixed by our patch: a patch of ours for that package names the CVE (for the kernel,
+  os/board/rootfs/linux-patches);
 - not built for Linux: only for a package other than the kernel, which names a CONFIG_ symbol.
 - ffmpeg <kind> X not built: only for soundtap-ffmpeg, and X is not in the list of that kind
   (filter, muxer, demuxer, protocol, encoder or decoder) soundtap-ffmpeg.mk enables,
   SOUNDTAP_FFMPEG_FILTERS, _MUXERS, _DEMUXERS, _PROTOCOLS, _ENCODERS or _DECODERS (its build is
   --disable-everything).
 
-"fixed in/before V" for a package other than the kernel, "not built for Linux" (the file and
-the build condition it names) and "maintainer accepted" are records, not checked further.
+"fixed in/before V" (for the kernel a mainline release before 6.12), "not built for Linux" (the
+file and the build condition it names), "not a kernel flaw" (NVD's CPE for an old record names the
+kernel, the text names a program the image does not carry) and "maintainer accepted" are records,
+not checked further.
 Without --kernel-config a symbol only the omap2plus defconfig or a Kconfig dependency turns
 off is taken on trust; `make image-check` passes the real one.
 """
@@ -43,7 +46,7 @@ PATCH = re.compile(r"\bfixed by our patch\b")
 NOT_BUILT = re.compile(r"\bnot built for Linux\b")
 FFMPEG_PART = re.compile(r"\bffmpeg (filter|muxer|demuxer|protocol|encoder|decoder)s? ([\w ,]+?) not built\b")
 FFMPEG_MK = "os/package/soundtap-ffmpeg/soundtap-ffmpeg.mk"
-OTHER = re.compile(r"\bfixed (?:in|before) \d[\w.]*|\bmaintainer accepted\b")
+OTHER = re.compile(r"\bfixed (?:in|before) \d[\w.]*|\bmaintainer accepted\b|\bnot a kernel flaw\b")
 
 
 def kernel_version(defconfig: str) -> tuple[int, ...]:
@@ -67,6 +70,8 @@ def patches_naming(root: Path, package: str, cve: str) -> list[Path]:
     """Return our patches for the package that name the CVE."""
     name = package.lower().replace("_", "-")
     dirs = [root / "os/package" / name, root / "os/board/common/patches" / name]
+    if name == "linux":
+        dirs.append(root / "os/board/rootfs/linux-patches")
     return [p for d in dirs if d.is_dir() for p in sorted(d.glob("*.patch")) if cve in p.read_text(errors="replace")]
 
 

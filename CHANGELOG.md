@@ -21,6 +21,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Removing one item from Recently played no longer takes another item with it, and playing an album or group again no longer replaces a different one from the same source.
 
+### Security
+
+- The speaker's software now carries the upstream fixes for the security problems found since alpha.32 in its audio decoder (FFmpeg 9.1), its GLib library, its Avahi network-discovery daemon and its Linux kernel (6.12.121 plus two further fixes). The ones that concern code SoundTap does not build are recorded as such in `os/ignore-cves.mk`.
+
 ## [v0.1.0-alpha.32] - 2026-12-13
 
 ### Added
