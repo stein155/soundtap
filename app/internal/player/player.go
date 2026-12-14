@@ -196,6 +196,7 @@ type loop struct {
 	// a playing stream; heard: that trouble began as a drop of a stream that played.
 	troubleAt time.Time
 	heard     bool
+	openErr   error // why the read-ahead could not open the station, for when ffmpeg fails too
 	// slowURL is the station whose read-ahead connect last timed out after connecting
 	// (a slow station, see readAhead); its next such timeout hands it to ffmpeg.
 	slowURL string
@@ -289,7 +290,7 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 		dead: make(chan exit, reportsBuffered), noAudio: make(chan uint64, reportsBuffered),
 		activePlayGen: 0, playoutEnd: nil, tailAt: time.Time{},
 		changed: nil, cur: state{src: "", loc: "", vol: 0, selection: 0, paused: false},
-		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false,
+		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false, openErr: nil,
 		slowURL: "",
 		cands:   streamCandidates{loc: "", urls: nil, i: 0, cached: false, cache: cfg.Streams},
 		hold:    decoderHold{mu: sync.Mutex{}, proc: nil, gen: 0, exited: nil, yielded: 0},
@@ -439,7 +440,22 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 		l.backoff = 0
 	}
 
-	l.fail(l.activePlayGen, reasonDecoderExit)
+	reason := reasonDecoderExit
+	if !wasPlaying {
+		reason = neverPlayedReason(l.openErr)
+	}
+
+	l.fail(l.activePlayGen, reason)
+}
+
+// neverPlayedReason is why a decoder that ended without ever playing is shown as failed:
+// what the read-ahead met opening the station (refused, TLS, DNS), else that no audio came.
+func neverPlayedReason(openErr error) string {
+	if reason := failReason(openErr); reason != reasonUnknown {
+		return reason
+	}
+
+	return reasonNoAudio
 }
 
 // pass acts on the state as it is now.
@@ -625,6 +641,8 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 
 	resolvedAt := time.Now() // stream URL known; what follows is the connect to the station
 
+	l.openErr = nil
+
 	if src == sourceTuneIn {
 		var ok bool
 
@@ -757,6 +775,7 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 	}
 
 	if err != nil {
+		l.openErr = err
 		l.log.Info("radio read-ahead off, ffmpeg opens the stream", "url", safehttp.LogURL(url), "err", err)
 	}
 

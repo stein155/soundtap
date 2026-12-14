@@ -26,9 +26,15 @@ import (
 // metadata services stay out of reach. Private LAN addresses are allowed: that is where a
 // DLNA server lives.
 func MediaURL(ctx context.Context, raw string) bool {
+	return MediaErr(ctx, raw) == nil
+}
+
+// MediaErr is MediaURL with the reason: nil for a media URL, else an error that is the
+// DNS error (*net.DNSError) when the host's lookup failed, so a caller can name it.
+func MediaErr(ctx context.Context, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != schemeHTTPS) {
-		return false
+		return errNotMediaURL
 	}
 
 	return fetchableHost(ctx, u.Hostname())
@@ -48,13 +54,15 @@ const (
 var (
 	// errRefusedAddress is a media fetch that would dial an address fetchableIP refuses.
 	errRefusedAddress = errors.New("refusing to fetch media from")
+	// errNotMediaURL is a URL MediaURL refuses for its scheme, host or address.
+	errNotMediaURL = errors.New("not a media URL")
 	// errTooManyRedirects is a media fetch past maxRedirects.
 	errTooManyRedirects = errors.New("stopped after 10 redirects")
 	// errNonMediaRedirect is a redirect to a URL MediaURL refuses.
 	errNonMediaRedirect = errors.New("redirect to a non-media URL")
 )
 
-// fetchableHost reports whether host is a sensible media origin. A DLNA controller
+// fetchableHost is nil when host is a sensible media origin. A DLNA controller
 // on the LAN is anonymous, and the URI it hands us is fetched by ffmpeg running as
 // root on the speaker — so loopback (the speaker's own admin API) and link-local
 // (169.254.169.254-style metadata services) are refused. Ordinary private LAN
@@ -66,37 +74,50 @@ var (
 // ffmpeg resolves the name again itself, so a DNS record that changes
 // between the two lookups still slips through. Closing that needs the fetch pinned
 // to the address vetted here — a custom dialer, which ffmpeg does not give us.
-func fetchableHost(ctx context.Context, host string) bool {
+func fetchableHost(ctx context.Context, host string) error {
 	if host == "" {
-		return false
+		return errNotMediaURL
 	}
 
 	// An IPv6 literal may carry a zone (fe80::1%wlan0), which net.ParseIP does not take.
 	literal, err := netip.ParseAddr(host)
 	if err == nil {
-		return fetchableIP(net.IP(literal.WithZone("").Unmap().AsSlice()))
+		return ipErr(net.IP(literal.WithZone("").Unmap().AsSlice()))
 	}
 
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
-		return false
+		return errNotMediaURL
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
 
 	addrs, err := lookupIP(ctx, host)
-	if err != nil || len(addrs) == 0 {
-		return false
+	if err != nil {
+		return fmt.Errorf("look up %s: %w", host, err)
+	}
+
+	if len(addrs) == 0 {
+		return errNotMediaURL
 	}
 
 	for _, a := range addrs {
-		if !fetchableIP(a.IP) {
-			return false
+		err = ipErr(a.IP)
+		if err != nil {
+			return err
 		}
 	}
 
-	return true
+	return nil
+}
+
+func ipErr(ip net.IP) error {
+	if !fetchableIP(ip) {
+		return errNotMediaURL
+	}
+
+	return nil
 }
 
 // fetchableIP holds IPv6 to the IPv4 rule: loopback (::1) and link-local (fe80::/10) are

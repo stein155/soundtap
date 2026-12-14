@@ -25,6 +25,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/tunein"
+	"github.com/stein155/soundtap/app/internal/upnp"
 )
 
 // ttl is how long a now-playing lookup stays fresh. Songs change every few
@@ -79,7 +80,8 @@ type Enricher struct {
 	speaker nowPlayer
 	tunein  *tunein.Client
 	proxy   *http.Client // artwork lookups (public hosts only)
-	stream  *http.Client // reads ICY metadata off the audio stream
+	stream  *http.Client // reads ICY metadata off the audio stream (public hosts only)
+	own     *http.Client // the same for a stream URL the user gave, which may be on the LAN
 
 	mu         sync.Mutex
 	cache      map[string]entry    // now-playing, keyed by station id
@@ -92,7 +94,10 @@ type nowPlayer interface {
 }
 
 // New builds an Enricher. The outbound clients only dial public addresses
-// (safehttp.SafeTransport), since stream and artwork URLs come from third parties.
+// (safehttp.SafeTransport), since stream and artwork URLs come from third parties. A stream
+// URL the user typed in is the exception: it may sit on the home network, where the player
+// plays it too, so it is read with the player's rule (upnp.MediaClient: no loopback, no
+// link-local, every redirect hop checked).
 func New(source interface {
 	NowPlaying(ctx context.Context) (*speaker.NowPlaying, error)
 }, client *tunein.Client,
@@ -102,6 +107,7 @@ func New(source interface {
 		tunein:     client,
 		proxy:      &http.Client{Timeout: clientTimeout, Transport: safehttp.SafeTransport()},
 		stream:     &http.Client{Timeout: clientTimeout, Transport: safehttp.SafeTransport()},
+		own:        upnp.MediaClient(clientTimeout),
 		mu:         sync.Mutex{},
 		cache:      map[string]entry{},
 		streamURLs: map[string]urlEntry{},
@@ -282,7 +288,12 @@ func (e *Enricher) streamTrack(stationID string) entry {
 		return ent
 	}
 
-	title, err := icy.StreamTitle(ctx, e.stream, streamURL)
+	client := e.stream
+	if speaker.OwnStream(stationID) {
+		client = e.own
+	}
+
+	title, err := icy.StreamTitle(ctx, client, streamURL)
 	if err != nil {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			e.invalidateStreamURL(stationID) // stale URL / expired token — re-resolve next time

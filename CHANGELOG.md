@@ -20,6 +20,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Removing one item from Recently played no longer takes another item with it, and playing an album or group again no longer replaces a different one from the same source.
+- A radio stream URL you typed in that cannot start now shows the same short reason as a TuneIn station (DNS lookup failed, cannot connect, TLS failed, no stream address, station sent no audio) instead of always "decoder stopped".
+- The song name of a radio stream URL you typed in now shows when the stream is on your home network, with accents and symbols intact.
 
 ### Security
 

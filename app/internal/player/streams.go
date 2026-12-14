@@ -338,8 +338,9 @@ func prewarmOnce(ctx context.Context, resolver Resolver, presets func(context.Co
 // ends up in ffmpeg as root, so it passes the same check, and so does whatever a playlist
 // names.
 func ownStreamURLs(ctx context.Context, loc string) ([]string, error) {
-	if !upnp.MediaURL(ctx, loc) {
-		return nil, fmt.Errorf("%w: %s", errStreamNotMedia, loc)
+	err := upnp.MediaErr(ctx, loc)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", errStreamNotMedia, loc, err) // a failed lookup stays a *net.DNSError
 	}
 
 	listed, err := tunein.PlaylistStreams(ctx, playlistClient, loc)
@@ -380,7 +381,8 @@ const (
 	reasonUnknown      = "station did not start"
 )
 
-// failReason names in a few words why err stopped a station from starting.
+// failReason names in a few words why err stopped a station from starting. It is the one
+// mapping for a TuneIn station, a stream URL of the user's own, and the read-ahead's connect.
 func failReason(err error) string {
 	var (
 		dnsErr  *net.DNSError
@@ -392,7 +394,7 @@ func failReason(err error) string {
 	)
 
 	switch {
-	case errors.Is(err, tunein.ErrNoStreams), errors.Is(err, tunein.ErrNoPlayable):
+	case errors.Is(err, tunein.ErrNoStreams), errors.Is(err, tunein.ErrNoPlayable), errors.Is(err, errNoMediaIn):
 		return reasonNoStream
 	case errors.As(err, &dnsErr):
 		return reasonDNS

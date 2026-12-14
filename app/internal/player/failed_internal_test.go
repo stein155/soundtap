@@ -5,8 +5,11 @@ package player
 
 import (
 	"context"
+	"crypto/x509"
+	"fmt"
 	"net"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -84,12 +87,15 @@ func TestFailReason(t *testing.T) {
 		err  error
 		want string
 	}{
-		"dns":       {&net.DNSError{Err: "no such host", Name: "x", IsNotFound: true}, reasonDNS},
-		"connect":   {&net.OpError{Op: "dial", Err: context.DeadlineExceeded}, reasonConnect},
-		"deadline":  {context.DeadlineExceeded, reasonConnect},
-		"no stream": {tunein.ErrNoStreams, reasonNoStream},
-		"no url":    {tunein.ErrNoPlayable, reasonNoStream},
-		"other":     {context.Canceled, reasonUnknown},
+		"dns":        {&net.DNSError{Err: "no such host", Name: "x", IsNotFound: true}, reasonDNS},
+		"connect":    {&net.OpError{Op: "dial", Err: context.DeadlineExceeded}, reasonConnect},
+		"deadline":   {context.DeadlineExceeded, reasonConnect},
+		"no stream":  {tunein.ErrNoStreams, reasonNoStream},
+		"no url":     {tunein.ErrNoPlayable, reasonNoStream},
+		"refused":    {&net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}, reasonConnect},
+		"tls":        {x509.UnknownAuthorityError{}, reasonTLS},
+		"empty list": {fmt.Errorf("%w http://x/l.pls", errNoMediaIn), reasonNoStream},
+		"other":      {context.Canceled, reasonUnknown},
 	}
 	for name, tc := range cases {
 		if got := failReason(tc.err); got != tc.want {
