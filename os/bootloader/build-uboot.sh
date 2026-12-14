@@ -181,7 +181,8 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_DUMP:-}" ]; then
       BOOTCOMMAND="${BOOTCOMMAND} nand read 0x82000000 ${off} ${len}; crc32 0x82000000 ${len}; echo DP-${name}-crc; tftpput 0x82000000 ${len} ${name}; echo DP-${name}-sent;"
     fi
   done
-  BOOTCOMMAND="${BOOTCOMMAND} echo DP-end"
+  # Then reset, so the ROM takes the next session with no power cycle: the sleep lets the last console line out first.
+  BOOTCOMMAND="${BOOTCOMMAND} echo DP-end; sleep 2; reset"
 fi
 # The ROM-USB restore comes in two builds. NAND_SCRIPT binds one build to one blob by its length
 # and crc32. NAND_BLOB is the generic one: a single U-Boot that takes any blob whose own header

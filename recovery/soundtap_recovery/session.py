@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""One power cycle: wait for the ROM, boot the RAM U-Boot over it with rom-usb-loader, collect what it sends.
+"""One ROM session (after the first, the board's own reset gets it back to the ROM, no power cycle): wait for the ROM, boot the RAM U-Boot over it with rom-usb-loader, collect what it sends.
 
 The loader (recovery/loader) does the USB work: it serves the SPL to the ROM and the RAM
 U-Boot to the SPL, and receives the files U-Boot uploads into one directory. It writes
@@ -26,6 +26,7 @@ LOG = "loader.log"
 GRACE = 3.0
 POLL = 0.5
 ROM_WAIT = 60
+RESET_WAIT = 150  # how long a board that finished a session gets to reset itself back into the ROM (the SPL's own watchdog is 120 s)
 WATCH = 150  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
@@ -89,6 +90,7 @@ class Rig:
     sleep: Callable[[float], None] = time.sleep
     say: Callable[[str], None] = say_on_stderr
     ask: Callable[[str], str] = input
+    reset_wait: int = RESET_WAIT
 
 
 def loader_command(rig: Rig, name: str, upload: Path, *, check: bool, blob: Path | None = None) -> list[str]:
@@ -123,6 +125,13 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
         power(rig, "off")
         rig.sleep(6)
         power(rig, "on")
+    elif usb.SPL_ID in rig.lister():
+        # The previous session's U-Boot is still up: it resets the board when it is done (the dump and write sessions end in
+        # `reset`, and the SPL's watchdog does it at the latest), and the ROM then takes the next session with no power cycle.
+        rig.say(f"The board is still in the last session's U-Boot: waiting up to {rig.reset_wait} s for it to reset itself back into the ROM.")
+        if usb.wait_for({usb.ROM_ID}, rig.reset_wait, rig.lister, rig.sleep) is None:
+            msg = f"the board did not reset itself within {rig.reset_wait} s (still 0451:d022): power-cycle the speaker (pull its power, put it back) and run this again"
+            raise RecoveryError(msg)
     else:
         rig.say(f"Put the speaker into ROM USB mode now (waiting {rig.rom_wait} s for 0451:6141).\n{entry}")
     device = usb.wait_for({usb.ROM_ID, usb.SPL_ID}, rig.rom_wait, rig.lister, rig.sleep)

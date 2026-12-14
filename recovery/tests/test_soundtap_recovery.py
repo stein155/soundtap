@@ -219,6 +219,17 @@ class Detect(Fixture):
             self.run_with(self.board(), lambda: commands.detect(self.rig(lister=lambda: [usb.SPL_ID])))
         self.assertIn("power-cycle", str(caught.exception))
 
+    def test_a_board_still_in_the_last_session_is_waited_for(self) -> None:
+        """After a session the board resets itself into the ROM: the next session starts then, with no power-cycle and no prompt to plug."""
+        polls = iter([[usb.SPL_ID]] * 5)
+
+        def lister() -> list[tuple[int, int]]:
+            return next(polls, ROM)
+
+        self.run_with(self.board(), lambda: commands.detect(self.rig(lister=lister)))
+        self.assertTrue(any("reset itself" in line for line in self.said))
+        self.assertFalse(any("Put the speaker into ROM USB mode" in line for line in self.said))
+
     def test_a_loader_that_fails_gets_the_st20_hint(self) -> None:
         """When the board never reaches U-Boot, the error points at the ST20's BUSY pad."""
         with self.assertRaises(bundle.RecoveryError) as caught:

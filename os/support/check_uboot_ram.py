@@ -111,7 +111,7 @@ elif NAND_DUMP:
     for piece in NAND_DUMP.split():
         name, offset, length = piece.split(":")
         BOOTCOMMAND += " " + (dump_piece_raw if NAND_DUMP_OOB else dump_piece)(name, offset, length)
-    BOOTCOMMAND += " echo DP-end"
+    BOOTCOMMAND += " echo DP-end; sleep 2; reset"
 elif os.environ.get("ST10_UBOOT_KERNEL_INSTALL"):
     # One kernel into the ST10's Pong slot, then reset. Padded to the whole partition so
     # the crc32 covers exactly what is written; a mismatch erases nothing.

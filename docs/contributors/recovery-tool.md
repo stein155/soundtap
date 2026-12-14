@@ -13,7 +13,7 @@
   path for the partition table, the SPL checks and the checksum reader, and does not copy them.
   `usb.py` finds `0451:6141` and `0451:d022` with pyusb, `/sys/bus/usb` or `system_profiler`,
   whichever answers; `plan.py` is the dump plan and the parsing of the board's console;
-  `session.py` is one power cycle; `commands.py` is detect, backup and verify; `write.py` is install, rescue and restore; `stu.py`
+  `session.py` is one ROM session (the first needs the ROM, the later ones follow the board's own reset); `commands.py` is detect, backup and verify; `write.py` is install, rescue and restore; `stu.py`
   reads a `.stu` and `sig.py` checks its `.sig`.
 - A **bundle** is a folder of the RAM SPLs and RAM U-Boots, with `SHA256SUMS` and `bundle.json`.
   `recovery/scripts/build-bundle.sh` makes it (Docker, on the build host); the tool refuses a

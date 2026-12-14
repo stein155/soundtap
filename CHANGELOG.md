@@ -27,8 +27,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Removing one item from Recently played no longer takes another item with it, and playing an album or group again no longer replaces a different one from the same source.
 - A radio stream URL you typed in that cannot start now shows the same short reason as a TuneIn station (DNS lookup failed, cannot connect, TLS failed, no stream address, station sent no audio) instead of always "decoder stopped".
 - The song name of a radio stream URL you typed in now shows when the stream is on your home network, with accents and symbols intact.
-
 - The USB recovery tool's rescue of a backup taken after SoundTap's way back to Bose now leaves a speaker that boots Bose's software. That backup's environment lacked the places Bose's bootloader reads the manufacturing data from, so the Wireless Link started in manufacturing mode and never came up. The tool adds the missing entries when it writes the backup back.
+- `soundtap-recovery`: a backup no longer needs a power cycle per session. Every read session now ends by resetting the board, which comes back into ROM USB by itself, as the write sessions already did, so one plug-in at the start is enough for backup, rescue and install; the tool waits for the board and asks for a power cycle only if it stays away. The release's rescue bundle has to be rebuilt for this.
 
 ### Security
 

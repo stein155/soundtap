@@ -66,7 +66,7 @@ board code, its boot straps and its manufacturing data, and stops if they disagr
 board is one the tool does not know. It never takes your word for the model.
 
 **backup** reads every partition of the flash, including the spare bytes next to each page
-(the OOB area), in one session per power cycle. It tells you when to power-cycle the speaker. A
+(the OOB area), in several sessions. You put the speaker into ROM USB mode once, at the start: after each session the speaker resets itself back into it and the tool carries on, so no further unplugging is needed. If a speaker does not come back by itself within a few minutes, the tool says so and asks for a power cycle; run the same command again. A
 piece that does not arrive whole is never kept: the tool compares a checksum the speaker
 computed with one it computes itself. If something goes wrong halfway, run the same command
 again and it carries on where it stopped. The folder holds:
@@ -84,7 +84,7 @@ checksums, the partition table and that the model fits the board. Run it before 
 backup, and again after you copy it somewhere.
 
 Add `--power-cycle CMD` to `detect` and `backup` if a smart plug or a USB hub switch can power
-the speaker: the tool runs `CMD off` and `CMD on` itself.
+the speaker: the tool then runs `CMD off` and `CMD on` itself for the first session too.
 
 ## Writing a backup back
 
