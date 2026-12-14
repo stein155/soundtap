@@ -211,6 +211,9 @@ and `rescue` passed there. What is still open:
   environment without the NAND places too. `BOSE_ENV` now carries them (`LAYOUT`), a test holds it to the four
   stock environments, and `rescue` and `restore` put the entries a Bose environment in the backup lacks back in
   (`write.with_layout`, only missing keys, only a crc-checked Bose environment).
+- A ROM session caught after a soft reboot (`POST /api/reboot` with the USB cable in): the loader used to take SoundTap's
+  own gadget, which has the ROM's `0451:6141`, for the ROM, wait 15 s for an MLO request and turn the real ROM away
+  (2026-12-14). It now ignores a 6141 without the ROM's two interfaces; that route has not yet run on a speaker.
 - The loader's skip of an RNDIS message that is not a packet, and so the read sessions that
   died in a second piece, have not been run on a speaker since the fix.
 - The bad-block placement on a board that has a bad block in a slot.

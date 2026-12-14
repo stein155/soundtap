@@ -60,6 +60,10 @@ nothing that walks upward. The board is not a trusted peer.
 
 - The ROM must enumerate as `0451:6141` and our SPL as `0451:d022`, each with the expected RNDIS
   interface layout. More than one matching device, or a changed physical port, stops the run.
+- SoundTap's own USB gadget uses the ROM's ids too (`os/overlay/etc/init.d/gadget-console`), with
+  two serial functions ahead of RNDIS. The first stage ignores any `0451:6141` that does not have
+  the ROM's two interfaces, so a run started while SoundTap is still up waits for the ROM that
+  the reboot brings.
 - `MLO` is at most 128 KiB and must match the built-in approved digest, or with `--usb-spl
   --mlo-sha256` exactly the digest given. `u-boot.img` is at most 2 MiB and must match the
   mandatory `--uboot-sha256`. `--check` verifies both files and exits before any USB access.
