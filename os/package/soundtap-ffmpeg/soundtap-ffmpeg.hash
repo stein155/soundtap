@@ -1,5 +1,6 @@
-# Tarball: Buildroot master's package/ffmpeg/ffmpeg.hash, checked against a download from
-# ffmpeg.org on 2026-11-30. Licence files: locally calculated from that tarball.
-sha256  ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da  ffmpeg-9.0.3.tar.xz
+# Tarball: checked against a download from ffmpeg.org on 2026-12-14 (ffmpeg.org publishes no
+# checksum; the release is signed, ffmpeg-9.1.tar.xz.asc). Licence files: locally calculated
+# from that tarball.
+sha256  1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg-9.1.tar.xz
 sha256  246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30  COPYING.LGPLv2.1
-sha256  2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af  LICENSE.md
+sha256  e6dc72d5665a1ebd6dcc841de59278dad4ca77ecc47b03f1064a55c3e9ea8bb8  LICENSE.md
