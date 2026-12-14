@@ -24,6 +24,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/readahead"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/safehttp"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/supervise"
 	"github.com/stein155/soundtap/app/internal/upnp"
@@ -702,6 +703,28 @@ func (l *loop) streamURL(ctx context.Context, src, loc string, pick picker, want
 //nolint:gochecknoglobals // a variable so tests can replace it
 var readAheadClient *http.Client
 
+// ownReadAheadClient is what a stream URL of the user's own is read ahead with: it may be on
+// the home network, so not the public-only shared client, which refused it and left every
+// failure to look like "cannot connect". Loopback and link-local stay out, every hop is
+// checked (upnp.MediaClient). No overall timeout: the stream is read for as long as it plays.
+//
+//nolint:gochecknoglobals // built once
+var ownReadAheadClient = func() *http.Client {
+	client := upnp.MediaClient(resolveTimeout)
+	client.Timeout = 0
+
+	return client
+}()
+
+// readAheadHTTP is the client the station on air is read ahead with.
+func (l *loop) readAheadHTTP() *http.Client {
+	if readAheadClient == nil && speaker.OwnStream(l.cur.loc) {
+		return ownReadAheadClient
+	}
+
+	return readAheadClient
+}
+
 // readAhead opens url for reading ahead; a nil stream leaves ffmpeg to open it. ok is
 // false when the selection moved on meanwhile.
 func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, trace *readahead.Timing,
@@ -733,7 +756,7 @@ func (l *loop) readAhead(ctx context.Context, url string, wanted func() bool, tr
 		var err error
 
 		feed, err = readahead.Open(ctx, dial, &readahead.Config{
-			Client: readAheadClient, Trace: trace, Log: l.log, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
+			Client: l.readAheadHTTP(), Trace: trace, Log: l.log, Limit: 0, IdleTimeout: 0, MaxOutage: 0,
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: dry,
 			Target: 0, FillWait: 0, MinLead: 0, MaxLead: 0, StallAfter: 0,
 		}, url)

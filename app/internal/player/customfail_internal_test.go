@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"syscall"
 	"testing"
@@ -96,5 +97,97 @@ func TestOwnStreamResolveReasons(t *testing.T) {
 	_, err = ownStreamURLs(t.Context(), "http://no-such-host-alpha33.invalid/live.mp3")
 	if got := failReason(err); got != reasonDNS {
 		t.Errorf("unresolvable host: failReason = %q (%v), want %q", got, err, reasonDNS)
+	}
+}
+
+// lanAddr is an address of this machine that is neither loopback nor link-local.
+func lanAddr(t *testing.T) string {
+	t.Helper()
+
+	addrs, _ := net.InterfaceAddrs()
+	for _, a := range addrs {
+		if ipNet, ok := a.(*net.IPNet); ok && ipNet.IP.To4() != nil && !ipNet.IP.IsLoopback() &&
+			!ipNet.IP.IsLinkLocalUnicast() {
+			return ipNet.IP.String()
+		}
+	}
+
+	t.Skip("no LAN address on this machine")
+
+	return ""
+}
+
+// The same on the home network, with the production read-ahead client: a stream URL of the
+// owner's own that is refused, answers with a certificate nobody trusts, or sends nothing.
+//
+//nolint:paralleltest // fakeDecoder's package variables
+func TestRunPlayerShowsWhyACustomLANStreamFailed(t *testing.T) {
+	lan := lanAddr(t)
+	listen := func() net.Listener {
+		l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", lan+":0")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return l
+	}
+
+	closed := listen()
+	closedURL := "http://" + closed.Addr().String() + "/live.mp3"
+
+	_ = closed.Close()
+
+	secure := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	secure.Listener = listen()
+	secure.StartTLS()
+
+	t.Cleanup(secure.Close)
+
+	silent := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	silent.Listener = listen()
+	silent.Start()
+
+	t.Cleanup(silent.Close)
+
+	cases := map[string]struct{ url, want string }{
+		"connection refused": {closedURL, reasonConnect},
+		"self-signed TLS":    {secure.URL + "/live.mp3", reasonTLS},
+		"200 without audio":  {silent.URL + "/live.mp3", reasonNoAudio},
+	}
+
+	for name, scenario := range cases {
+		fakeDecoder(t, "exit 1")
+		speakerState := startPlayer(t, nil)
+
+		err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", scenario.url, "Own", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		deadline := time.Now().Add(8 * time.Second)
+
+		for {
+			now, _ := speakerState.NowPlaying(t.Context())
+			if now.Failed {
+				if now.FailReason != scenario.want {
+					t.Errorf("%s: failReason = %q, want %q", name, now.FailReason, scenario.want)
+				}
+
+				break
+			}
+
+			if time.Now().After(deadline) {
+				t.Errorf("%s: never failed: %s", name, now.PlayStatus)
+
+				break
+			}
+
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
 }
