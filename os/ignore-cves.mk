@@ -435,6 +435,10 @@ LIBPLIST_IGNORE_CVES += CVE-2017-5835 # fixed before 2.0.0 (upstream #86, #88)
 LIBPLIST_IGNORE_CVES += CVE-2017-5836 # fixed before 2.0.0 (upstream #86, #88)
 LIBPLIST_IGNORE_CVES += CVE-2017-5834 # fixed before 2.0.0 (upstream #89)
 
+# Avahi 0.8: the simple protocol socket accepted unlimited clients. Upstream's fix (pull request
+# 975) is not merged; os/board/common/patches/avahi carries its global limit.
+AVAHI_IGNORE_CVES += CVE-2025-59529 # fixed by our patch
+
 # GLib 2.82.5, the Buildroot LTS's, which patches and ignores CVE-2025-6052, CVE-2025-7039,
 # CVE-2025-14087 and CVE-2026-58016 itself. Upstream fixed the ones below in 2.86.3
 # (CVE-2025-13601, CVE-2025-14512) and 2.88.1 or later (the 2026 ones); the LTS's recipe and
