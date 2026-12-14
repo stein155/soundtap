@@ -56,7 +56,7 @@ NET = ("setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.2
 def dump_piece(name: str, offset: str, length: str) -> str:
     """Return one read-checksum-upload step. Reads only; nothing here writes NAND."""
     return (f"nand read 0x82000000 {offset} {length}; crc32 0x82000000 {length}; "
-            f"echo DP-{name}-crc; tftpput 0x82000000 {length} {name}; echo DP-{name}-sent;")
+            f"echo DP-{name}-crc; tftpput 0x82000000 {length} {name}; echo DP-{name}-sent; sleep 5;")
 
 
 def dump_piece_raw(name: str, offset: str, length: str) -> str:
@@ -64,7 +64,7 @@ def dump_piece_raw(name: str, offset: str, length: str) -> str:
     pages = int(length, 0) // PAGE
     raw = f"{pages * (PAGE + OOB):#x}"
     return (f"nand read.raw 0x82000000 {offset} {pages:#x}; crc32 0x82000000 {raw}; "
-            f"echo DP-{name}-crc; tftpput 0x82000000 {raw} {name}; echo DP-{name}-sent;")
+            f"echo DP-{name}-crc; tftpput 0x82000000 {raw} {name}; echo DP-{name}-sent; sleep 5;")
 
 
 if NAND_SCRIPT:

@@ -27,7 +27,7 @@ GRACE = 3.0
 POLL = 0.5
 ROM_WAIT = 60
 RESET_WAIT = 150  # how long a board that finished a session gets to reset itself back into the ROM (the SPL's own watchdog is 120 s)
-WATCH = 150  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it
+WATCH = 240  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it, before the 5 s pause after each of its 11 pieces
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
 # A needle counts only when the log lacks its "unless": the loader polls for U-Boot's gadget about ten times in every

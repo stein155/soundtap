@@ -28,6 +28,7 @@ SESSION = 0x4000000        # at most 64 MiB of data per power cycle: 60 MiB is t
 BOOT_S = 58                # ROM to U-Boot's gadget
 SECONDS_PER_MIB = 1.4      # the slowest session seen: (141 - 58) s for 60 MiB
 SPL_S = 45                 # ROM to the SPL's gadget, which is when the loader's watch starts
+PAUSE_S = 5                # after each piece's upload, for the loader to attach to the gadget again
 MFG = "NAND.Manufacturing-Data"
 MFG_NAME_AT = 0x170        # the product name in the first page of NAND.Manufacturing-Data
 SYSBOOT_REG = 0x44E10040
@@ -102,7 +103,7 @@ def pieces() -> list[Piece]:
 
 def seconds(group: list[Piece]) -> float:
     """Return how long a session of group takes after the ROM, at the slowest rate seen."""
-    return BOOT_S + SECONDS_PER_MIB * sum(p.length for p in group) / 0x100000
+    return BOOT_S + SECONDS_PER_MIB * sum(p.length for p in group) / 0x100000 + PAUSE_S * len(group)
 
 
 def sessions() -> list[list[Piece]]:

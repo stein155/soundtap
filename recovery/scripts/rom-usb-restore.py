@@ -576,9 +576,12 @@ def script_and_blob(session: Session, *, generic: bool = False, board: str | Non
         lines.append(ok + f"if nand read {READBACK:#x} {flash:#x} {BLOCK:#x}; then "
                      f"if crc32 -v {READBACK:#x} {BLOCK:#x} {crc32(data):08x}; then "
                      "setenv ok 1; fi; fi; fi")
-    lines.append("if itest ${ok} == 1; then setenv stdout nc; setenv stderr nc; "
-                 f"echo {MARK_DONE}; reset; fi")
-    lines.append("setenv stdout nc; setenv stderr nc; echo RU-failed-${step}")
+    # The transfer halted U-Boot's gadget: the first line back on netconsole brings it up again, and
+    # lines printed before the loader has attached to it are lost. So wake it, give the loader time,
+    # and say the verdict twice before the reset (or the prompt) can cut it off.
+    wake = "setenv stdout nc; setenv stderr nc; echo RU-wake; sleep 5"
+    lines.append(f"if itest ${{ok}} == 1; then {wake}; echo {MARK_DONE}; sleep 2; echo {MARK_DONE}; sleep 2; reset; fi")
+    lines.append(f"{wake}; echo RU-failed-${{step}}; sleep 2; echo RU-failed-${{step}}")
     script = "\n".join(lines) + "\n"
     image = script_image(script.encode("ascii"), f"soundtap rom-usb {session.index}")
     if len(image) > SCRIPT_AREA:

@@ -124,8 +124,8 @@ class Plan(unittest.TestCase):
         for group in plan.sessions():
             self.assertLessEqual(sum(p.length for p in group), plan.SESSION)
             self.assertLessEqual(plan.seconds(group) + 30, plan.SPL_S + session.WATCH)
-        # The largest session of the real plan: 60 MiB took 141 s, which `seconds` reproduces.
-        self.assertAlmostEqual(max(plan.seconds(g) for g in plan.sessions()), 141, delta=8)
+        # The largest session of the real plan: 60 MiB took 141 s before the pause after each piece, which `seconds` reproduces.
+        self.assertAlmostEqual(max(plan.seconds(g) - plan.PAUSE_S * len(g) for g in plan.sessions()), 141, delta=8)
 
     def test_bundle_sessions_name_detect_and_every_backup_session(self) -> None:
         """The bundle has a detect image reading only the manufacturing data, then backup1..N."""

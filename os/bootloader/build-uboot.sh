@@ -169,6 +169,8 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_DUMP:-}" ]; then
       printf '%s\n' "SOUNDTAP_UBOOT_NAND_DUMP piece must be name:offset:length, got ${piece}" >&2
       exit 2
     }
+    # tftpput halts the gadget; the sent line brings it back, and the 5 s let the loader attach
+    # before the next piece's crc32 goes out on netconsole, where a line it misses is lost.
     if [ "${SOUNDTAP_UBOOT_NAND_DUMP_OOB:-}" = 1 ]; then
       pages=$((len / 2048))
       [ $((pages * 2048)) -eq $((len)) ] && [ "${pages}" -gt 0 ] || {
@@ -176,9 +178,9 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_DUMP:-}" ]; then
         exit 2
       }
       raw=$(printf '0x%x' $((pages * 2112)))
-      BOOTCOMMAND="${BOOTCOMMAND} nand read.raw 0x82000000 ${off} $(printf '0x%x' "${pages}"); crc32 0x82000000 ${raw}; echo DP-${name}-crc; tftpput 0x82000000 ${raw} ${name}; echo DP-${name}-sent;"
+      BOOTCOMMAND="${BOOTCOMMAND} nand read.raw 0x82000000 ${off} $(printf '0x%x' "${pages}"); crc32 0x82000000 ${raw}; echo DP-${name}-crc; tftpput 0x82000000 ${raw} ${name}; echo DP-${name}-sent; sleep 5;"
     else
-      BOOTCOMMAND="${BOOTCOMMAND} nand read 0x82000000 ${off} ${len}; crc32 0x82000000 ${len}; echo DP-${name}-crc; tftpput 0x82000000 ${len} ${name}; echo DP-${name}-sent;"
+      BOOTCOMMAND="${BOOTCOMMAND} nand read 0x82000000 ${off} ${len}; crc32 0x82000000 ${len}; echo DP-${name}-crc; tftpput 0x82000000 ${len} ${name}; echo DP-${name}-sent; sleep 5;"
     fi
   done
   # Then reset, so the ROM takes the next session with no power cycle: the sleep lets the last console line out first.

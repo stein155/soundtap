@@ -26,10 +26,13 @@
 The RAM U-Boot's bootcmd is fixed at build time, so the plan is too: every partition is cut into
 pieces of at most 16 MiB, and consecutive pieces are packed into sessions of at most 64 MiB.
 That is the cap, and 60 MiB is the largest session that ran on a Wireless Link: it was done 141 s after the ROM
-(the loader's time zero), and the loader watches until 150 s after the SPL's gadget, which is up about 45 s after the ROM, so the watch ends at about 195 s.
+(the loader's time zero), and the loader watches until 240 s after the SPL's gadget, which is up about 45 s after the ROM, so the watch ends at about 285 s.
 The SPL's 120 s watchdog ended none of the sessions that ran, so it is not what sizes them;
-`plan.seconds` models a session as 58 s of boot plus 1.4 s per MiB and a test keeps every
-session inside the watch. Two read sessions of a later run died 81 to 91 s in, in a second
+`plan.seconds` models a session as 58 s of boot plus 1.4 s per MiB plus 5 s per piece, and a test keeps every
+session inside the watch. The 5 s are a pause after each upload: `tftpput` halts U-Boot's gadget, the
+`DP-<piece>-sent` line brings it back, and a line printed before the loader has attached again is lost, which
+on 2026-12-14 cost a Wireless Link backup its `sent` lines and a crc32. A piece the loader logged as
+received whole counts as sent even when the board's line was lost; its length and crc32 still decide. Two read sessions of a later run died 81 to 91 s in, in a second
 piece. The likely cause is the loader's abort on an RNDIS message that was not a packet,
 which it now skips; that fix has been covered by a unit test, not run on a speaker. A layout of
 nine smaller sessions was considered and never ran on hardware, so none is used. A session
@@ -45,8 +48,10 @@ Two things found on a Wireless Link. Every `tftpput` halts U-Boot's Ethernet gad
 returns as a new USB device; the loader's netconsole watch attaches to the next generation and
 keeps going to one deadline, so a session of several pieces works. And each session's RAM SPL
 differs from the others (it carries the boot command), so the bundle holds one `MLO` per session.
-The loader only runs as root: on the Pi the bench runs it in a container with the USB bus
-mounted, using a loader built for that container's Debian release.
+The loader runs as root or with the udev rule in `recovery/loader` (see its README). Run it
+natively on the host the speaker is plugged into: under `docker exec` a stop of the tool ends only
+the client, the loader in the container keeps the USB device, and a log that just stops cannot say why.
+The tool ends every loader log with the loader's exit status.
 
 Model by board: `rhino` is the ST10, `binky` the WLA, `ginger` the ST300 (all on module `sm2`,
 SYSBOOT low bits `01011b`) and `spotty` the ST20 (module `scm`, `10010b`). Anything else is
