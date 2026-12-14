@@ -180,3 +180,12 @@ def board_crc(text: str, name: str) -> int | None:
 def sent(text: str, name: str) -> bool:
     """Return whether the board says it uploaded piece name."""
     return f"DP-{name}-sent" in text
+
+
+def received(log: str, name: str) -> bool:
+    """Return whether the loader logged receiving all of piece name.
+
+    The board's DP-<name>-sent comes right after the upload, while U-Boot's gadget re-enumerates
+    and the loader is not attached yet, so netconsole can lose it; the loader's own line cannot be lost.
+    """
+    return re.search(rf"TFTP upload complete file={re.escape(name)} bytes=\d+", log) is not None

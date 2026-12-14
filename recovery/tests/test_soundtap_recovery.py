@@ -726,6 +726,19 @@ class UsbBus(unittest.TestCase):
         self.assertIn("one at a time", session.hint_for("found more than one device"))
         self.assertEqual(session.hint_for("fine"), "")
 
+    def test_polls_before_u_boot_spoke_are_no_hint(self) -> None:
+        """Every session polls for U-Boot's gadget before U-Boot is up: once U-Boot has spoken, that is not the failure."""
+        polls = "attempt 3 did not reach U-Boot's gadget\n"
+        self.assertIn("U-Boot did not come up", session.hint_for(polls))
+        self.assertEqual(session.hint_for(polls + "[ 57622ms] stage=UBOOT session=3 uboot: DP-start\n"), "")
+
+    def test_a_piece_the_loader_received_whole_counts_as_sent(self) -> None:
+        """The board's sent marker can be lost on netconsole; the loader's own line for the whole piece stands in for it."""
+        log = "[103081ms] stage=UBOOT session=3 TFTP upload complete file=mtd9.5 bytes=17301504\n"
+        self.assertTrue(plan.received(log, "mtd9.5"))
+        self.assertFalse(plan.received(log, "mtd9"))
+        self.assertFalse(plan.received("TFTP WRQ accepted file=mtd9.5 -> x\n", "mtd9.5"))
+
 
 if __name__ == "__main__":
     unittest.main()

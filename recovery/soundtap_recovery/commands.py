@@ -83,12 +83,15 @@ def title(rt_b: str, model: str) -> str:
     return plan.PREVIEW[rt_b][3] if rt_b in plan.PREVIEW else session.ENTRY[model].title
 
 
-def harvest(text: str, group: list[plan.Piece], work: Path) -> tuple[list[plan.Piece], list[str]]:
-    """Return the pieces of a session that arrived whole and matched the board's crc32, and what is wrong with the others."""
+def harvest(text: str, group: list[plan.Piece], work: Path, log: str = "") -> tuple[list[plan.Piece], list[str]]:
+    """Return the pieces of a session that arrived whole and matched the board's crc32, and what is wrong with the others.
+
+    text is the board's console, log the whole loader log (for the loader's own record of what it received).
+    """
     good, bad = [], []
     for piece in group:
         path = work / piece.name
-        if not plan.sent(text, piece.name):
+        if not (plan.sent(text, piece.name) or plan.received(log, piece.name)):
             bad.append(f"{piece.name}: the board never said it was sent")
         elif not path.is_file() or path.is_symlink() or path.stat().st_size != piece.raw_length:
             bad.append(f"{piece.name}: expected {piece.raw_length} bytes, got {path.stat().st_size if path.is_file() else 'no file'}")
@@ -133,7 +136,7 @@ def detect_with_identity(rig: session.Rig, work: Path | None = None) -> tuple[di
             raise fail(log, "the board did not get as far as telling who it is")
         board = read_board(text)
         mfg = plan.detect_pieces()[0]
-        good, _ = harvest(text, [mfg], folder)
+        good, _ = harvest(text, [mfg], folder, log)
         raw = (folder / mfg.name).read_bytes() if good else None
         model = identify(board, raw)
         found = {"model": model, "title": title(board.rt_b, model), "board": board.rt_b, "module": board.rt_m, "preview": board.rt_b in plan.PREVIEW,
@@ -194,7 +197,7 @@ def backup(rig: session.Rig, out: Path) -> dict:
                    f"(board code {board.rt_b}, or its bad blocks or straps differ). Connect the same speaker, or start a new backup folder")
             raise RecoveryError(msg)
         state.update(model=model, identity=identity)
-        good, bad = harvest(text, group, work)
+        good, bad = harvest(text, group, work, log)
         for piece in good:
             (work / piece.name).replace(partial / piece.name)
             state["pieces"][piece.name] = crc32(partial / piece.name)

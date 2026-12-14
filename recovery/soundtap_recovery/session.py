@@ -30,10 +30,12 @@ RESET_WAIT = 150  # how long a board that finished a session gets to reset itsel
 WATCH = 150  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
+# A needle counts only when the log lacks its "unless": the loader polls for U-Boot's gadget about ten times in every
+# session before U-Boot is up, so those lines say nothing once U-Boot has spoken.
 HINTS = (
-    ("LIBUSB_ERROR_ACCESS", "no permission to open the USB device: run this with sudo"),
-    ("more than one", "more than one speaker is in ROM USB mode: connect one at a time"),
-    ("did not reach U-Boot", "the SPL ran but U-Boot did not come up: power-cycle the speaker and run it again"),
+    ("LIBUSB_ERROR_ACCESS", "", "no permission to open the USB device: run this with sudo"),
+    ("more than one", "", "more than one speaker is in ROM USB mode: connect one at a time"),
+    ("did not reach U-Boot", "uboot: ", "the SPL ran but U-Boot did not come up: power-cycle the speaker and run it again"),
 )
 
 
@@ -69,7 +71,7 @@ def entry_text(model: str | None) -> str:
 
 def hint_for(log: str) -> str:
     """Return the first hint that fits a loader log, or an empty string."""
-    return next((hint for needle, hint in HINTS if needle in log), "")
+    return next((hint for needle, unless, hint in HINTS if needle in log and not (unless and unless in log)), "")
 
 
 def say_on_stderr(message: str) -> None:
@@ -158,4 +160,7 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
                     loader.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     loader.kill()
+    # The loader logs every exit of its own; a log that just stops was cut off from outside (a signal, a dead pipe).
+    with log_path.open("a") as out:
+        out.write(f"[host] loader exit status {loader.poll()}\n")
     return log_path.read_text(errors="replace")
