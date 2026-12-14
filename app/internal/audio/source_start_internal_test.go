@@ -6,6 +6,7 @@ package audio
 import (
 	"context"
 	"io"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -165,14 +166,14 @@ func TestNewSourceEndsWithItsFirstBlock(t *testing.T) {
 }
 
 // writeLate writes blocks into bus as the owner's first Spotify play came in on 2026-12-12:
-// at half of real time for its first two seconds, then at four times, until ctx ends.
-func writeLate(ctx context.Context, bus io.Writer) {
+// at half of real time for its first slow, then at four times, until ctx ends.
+func writeLate(ctx context.Context, bus io.Writer, slow time.Duration) {
 	block := pcm(blockFrames, 1000)
 	start := time.Now()
 
 	for ctx.Err() == nil {
 		gap := blockDuration * 2
-		if time.Since(start) > 2*time.Second {
+		if time.Since(start) > slow {
 			gap = blockDuration / 4
 		}
 
@@ -197,11 +198,19 @@ func lateSourceHealth(t *testing.T, flush func(mixer *Mixer)) Health {
 
 	go func() { _ = mixer.Run(ctx, busReader); close(done) }()
 
-	time.Sleep(100 * time.Millisecond) // Run is filling for its start
-	flush(mixer)
-	time.Sleep(100 * time.Millisecond) // and has seen the flush
+	// A flush before Run has published its queue is not one it sees: on a loaded host Run
+	// took longer than a fixed sleep to start, and the late source then played as a start.
+	for mixer.queue.Load() == nil {
+		runtime.Gosched()
+	}
 
-	go writeLate(ctx, busWriter)
+	flush(mixer)
+	time.Sleep(100 * time.Millisecond) // and Run has seen the flush
+
+	// A track change plays its 25 blocks from the half-rate source for one second, then
+	// the 25 queued blocks last another second: a source that turns fast after 2 s would
+	// leave that to a block's jitter, so the slow part runs a second longer.
+	go writeLate(ctx, busWriter, 3*time.Second)
 
 	time.Sleep(5 * time.Second) // the source still writes, four times faster than it plays
 
@@ -289,7 +298,7 @@ func TestNewSourceStormDoesNotHang(t *testing.T) {
 	done := make(chan struct{})
 
 	go func() { _ = mixer.Run(ctx, busReader); close(done) }()
-	go writeLate(ctx, busWriter)
+	go writeLate(ctx, busWriter, 2*time.Second)
 
 	switchStorm(t, mixer)
 

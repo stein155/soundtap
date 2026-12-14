@@ -284,12 +284,16 @@ func (m *Mixer) Run(ctx context.Context, src io.Reader) error {
 
 	blocks := make(chan pcmBlock, max(sourceBufferBlocks, m.refillTarget()+sourceBufferBlocks-prebufferBlocks))
 
+	// A flush from the moment the queue is published on is Run's to see: seenFlush is read
+	// first, so one that lands in between is not taken for the state Run began with.
+	var state mixRun
+
+	state.seenFlush = m.flushGen.Load()
+
 	m.queue.Store(&blocks)
 	defer m.queue.Store(nil)
 
 	safego.Go("mixer.feed", func() { m.feed(fctx, src, blocks) })
-
-	var state mixRun
 
 	state.ch = blocks
 	m.startRun(&state)
@@ -304,7 +308,6 @@ func (m *Mixer) Run(ctx context.Context, src io.Reader) error {
 	defer state.wait.Stop()
 
 	state.out = make([]byte, blockBytes)
-	state.seenFlush = m.flushGen.Load()
 
 	// filling: hold the stream at silence until prebufferBlocks are queued, so the
 	// buffer starts with slack in both directions. Set again after every underrun and

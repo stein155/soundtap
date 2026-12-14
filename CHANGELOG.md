@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - In the Apple Home app, the volume bar of a speaker's tile now has a knob, and moving it sets the speaker's volume.
+- A source switch or track change that came in at the very moment the audio mixer started could be missed by it; the mixer now sees every flush from the moment it takes its first block.
 
 ### Changed
 
