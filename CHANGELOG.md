@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- AirPlay keeps running if the receiver cannot send a message to the AirPlay clock (NQPTP) at the end of a session.
 - Starting AirPlay from standby no longer raises a low volume to the usual wake minimum.
 - Saving a custom radio preset or reading Recent no longer sends private stream addresses to TuneIn for artwork.
 - Searching again while a speaker restarts no longer interrupts tracking of its installation.

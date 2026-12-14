@@ -1,0 +1,112 @@
+From: SoundTap contributors
+Subject: [PATCH] Keep running when a control message to NQPTP cannot be sent
+
+ptp_send_control_message_string ended the process through die() when
+getaddrinfo, socket or sendto failed. shairport-sync sends one at every
+session start and end, so a single failed send at the end of a normal
+session killed the receiver ("fatal error: error sending timing_peer_list
+to NQPTP") and the stream with it.
+
+The send is now tried up to three times on a socket of its own, and a
+failure is logged with its errno and dropped. A lost "T" or "E" costs
+that session its clock at worst; the next message repairs it.
+
+Upstream: SoundTap-specific
+
+diff --git a/ptp-utilities.c b/ptp-utilities.c
+--- a/ptp-utilities.c
++++ b/ptp-utilities.c
+@@ -220,50 +220,53 @@
+ }
+ 
+ void ptp_send_control_message_string(const char *msg) {
++  // SoundTap: a control message that cannot be sent is logged and dropped. It used to die(),
++  // which ended shairport-sync, and the AirPlay session with it, at the end of a normal session.
+   size_t full_message_size =
+       strlen(config.nqptp_shared_memory_interface_name) + strlen(" ") + strlen(msg) + 1;
+   char *full_message = malloc(full_message_size);
+-  if (full_message != NULL) {
+-    *full_message = '\0';
+-    snprintf(full_message, full_message_size, "%s %s", config.nqptp_shared_memory_interface_name,
+-             msg);
+-    debug(2, "Send control message to NQPTP: \"%s\"", full_message);
+-    int s;
+-    int ret;
+-    struct addrinfo hints, *info;
+-
+-    memset(&hints, 0, sizeof(hints));
+-    hints.ai_family = AF_UNSPEC;
+-    hints.ai_socktype = SOCK_DGRAM;
+-    hints.ai_flags = AI_PASSIVE;
+-
+-    /* nqptp is only controllable via localhost */
+-    char portstr[20];
+-    snprintf(portstr, 20, "%d", NQPTP_CONTROL_PORT);
+-
+-    ret = getaddrinfo("localhost", portstr, &hints, &info);
+-    if (ret) {
+-      die("getaddrinfo: %s", gai_strerror(ret));
+-    }
+-
+-    /* Create a datagram socket in the internet domain and use the
+-     * default protocol (UDP).
+-     */
+-    if ((s = socket(info->ai_family, info->ai_socktype, 0)) < 0) {
+-      die("Can't open a socket to NQPTP");
+-    }
+-
+-    /* Send the message in buf to the server */
+-    if (sendto(s, full_message, full_message_size, 0, info->ai_addr, info->ai_addrlen) < 0) {
+-      die("error sending timing_peer_list to NQPTP");
++  if (full_message == NULL) {
++    debug(1, "Couldn't allocate memory to prepare a qualified ptp control message string.");
++    return;
++  }
++  snprintf(full_message, full_message_size, "%s %s", config.nqptp_shared_memory_interface_name,
++           msg);
++  debug(2, "Send control message to NQPTP: \"%s\"", full_message);
++
++  struct addrinfo hints, *info = NULL;
++  memset(&hints, 0, sizeof(hints));
++  hints.ai_family = AF_UNSPEC;
++  hints.ai_socktype = SOCK_DGRAM;
++  hints.ai_flags = AI_PASSIVE;
++
++  /* nqptp is only controllable via localhost */
++  char portstr[20];
++  snprintf(portstr, 20, "%d", NQPTP_CONTROL_PORT);
++
++  int ret = getaddrinfo("localhost", portstr, &hints, &info);
++  if (ret) {
++    warn("could not resolve NQPTP's address for control message \"%s\": %s", msg,
++         gai_strerror(ret));
++  } else {
++    /* One datagram per try, on a socket of its own; a failed try is repeated a few times. */
++    int sent = 0, err = 0;
++    for (int attempt = 0; (attempt < 3) && !sent; attempt++) {
++      if (attempt != 0)
++        usleep(50000);
++      int s = socket(info->ai_family, info->ai_socktype, 0);
++      if (s < 0) {
++        err = errno;
++        continue;
++      }
++      if (sendto(s, full_message, full_message_size, 0, info->ai_addr, info->ai_addrlen) < 0)
++        err = errno;
++      else
++        sent = 1;
++      safe_socket_close(&s);
+     }
+-    /* Deallocate the socket */
+-    safe_socket_close(&s);
++    if (!sent)
++      warn("could not send control message \"%s\" to NQPTP: %s", msg, strerror(err));
+     freeaddrinfo(info);
+-
+-    /* deallocate the message string */
+-    free(full_message);
+-  } else {
+-    debug(1, "Couldn't allocate memory to prepare a qualified ptp control message string.");
+   }
++  free(full_message);
+ }
