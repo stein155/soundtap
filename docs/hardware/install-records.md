@@ -389,6 +389,11 @@ stick, no file, a CRC or read error is ten fast blinks.
   normally and wrote nothing. A run with the stick in through an OTG adapter and both buttons
   held had `soundtap.recovery=-19` on its command line: U-Boot saw the gesture and found no USB
   storage device. Why is open ([USB on the Wireless Link](wla/README.md#usb)).
+- **SoundTouch 20 (2026-12-14): stick route and the way back to Bose both work.** FAT32 stick
+  through an OTG adapter, Volume Down + Preset 4 at power-on, on 0.1.0-alpha.32's USB recovery.
+  The panel showed USB recovery, Reading, then Checking and Installing with a progress bar, then
+  Installed. With Bose's ST20 `Update.stu` on the stick the speaker went back to Bose. Tested by
+  the owner on his own ST20.
 
 ## Developer recovery tools
 
