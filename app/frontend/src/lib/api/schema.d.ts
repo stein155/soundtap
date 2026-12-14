@@ -659,6 +659,8 @@ export interface paths {
                         source: string;
                         /** @description The entry's location; empty for one that cannot be replayed. */
                         location?: string;
+                        /** @description Optional. The entry's name, to pick one of several entries without a location. Only the newest match is removed. */
+                        name?: string;
                     };
                 };
             };

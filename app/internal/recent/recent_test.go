@@ -150,12 +150,12 @@ func TestRemoveSurvivesReopen(t *testing.T) {
 	record(t, store, station("Radio 1", "/v1/playback/station/s1", ""))
 	record(t, store, station("Radio 2", "/v1/playback/station/s2", ""))
 
-	err := store.Remove("TUNEIN", "/v1/playback/station/s1")
+	err := store.Remove("TUNEIN", "/v1/playback/station/s1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = store.Remove("TUNEIN", "/v1/playback/station/none")
+	err = store.Remove("TUNEIN", "/v1/playback/station/none", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestClosedStoreWritesNothing(t *testing.T) {
 			})
 		},
 		"SetArt": func() error { return store.SetArt("TUNEIN", "s1", "http://192.0.2.1/a.png") },
-		"Remove": func() error { return store.Remove("TUNEIN", "s1") },
+		"Remove": func() error { return store.Remove("TUNEIN", "s1", "") },
 	} {
 		err = write()
 		if !errors.Is(err, recent.ErrClosed) {
@@ -265,5 +265,68 @@ func TestClosedStoreWritesNothing(t *testing.T) {
 		if !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s after Close wrote the file back: %v", name, err)
 		}
+	}
+}
+
+func TestUnreplayableItemsAreKeptApart(t *testing.T) {
+	t.Parallel()
+
+	store := recent.Open(filepath.Join(t.TempDir(), "recent.json"))
+	item := func(name string) *recent.Entry {
+		return &recent.Entry{Source: "SPOTIFY", Name: name, Location: "", Art: "", StoppedAt: time.Time{}}
+	}
+
+	record(t, store, item("Owner album"))
+	record(t, store, item("Test album"))
+
+	if all := store.All(); len(all) != 2 {
+		t.Fatalf("two different items without a location = %+v, want both kept", all)
+	}
+
+	// Playing the older one again moves it to the top without leaving a twin.
+	record(t, store, item("Owner album"))
+
+	all := store.All()
+	if len(all) != 2 || all[0].Name != "Owner album" || all[1].Name != "Test album" {
+		t.Fatalf("after replay = %+v, want Owner album then Test album", all)
+	}
+
+	// Removing by source+location alone takes the newest, nothing else.
+	err := store.Remove("SPOTIFY", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	all = store.All()
+	if len(all) != 1 || all[0].Name != "Test album" {
+		t.Fatalf("after remove = %+v, want only Test album", all)
+	}
+
+	err = store.Remove("SPOTIFY", "", "nothing")
+	if err != nil || len(store.All()) != 1 {
+		t.Fatalf("remove of an unknown name = %v, %d entries; want a no-op", err, len(store.All()))
+	}
+}
+
+func TestReplayMovesToTopWithoutTwin(t *testing.T) {
+	t.Parallel()
+
+	store := recent.Open(filepath.Join(t.TempDir(), "recent.json"))
+	record(t, store, station("Radio 1", "/v1/playback/station/s1", ""))
+	record(t, store, station("Radio 2", "/v1/playback/station/s2", ""))
+	record(t, store, station("Radio 1", "/v1/playback/station/s1", ""))
+
+	all := store.All()
+	if len(all) != 2 || all[0].Name != "Radio 1" {
+		t.Fatalf("after replay = %+v, want Radio 1 on top and no twin", all)
+	}
+
+	err := store.Remove("TUNEIN", "/v1/playback/station/s1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if all = store.All(); len(all) != 1 || all[0].Name != "Radio 2" {
+		t.Fatalf("after remove = %+v, want only Radio 2", all)
 	}
 }

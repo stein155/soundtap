@@ -137,11 +137,13 @@ func (s *Server) lookUpRecentArt(ctx context.Context, entry *recent.Entry) {
 	}
 }
 
-// delRecent takes one entry off the recent list, named by its source and location.
+// delRecent takes one entry off the recent list, named by its source and location (the
+// newest such entry when several share them).
 func (s *Server) delRecent(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Source   string `json:"source"`
 		Location string `json:"location"`
+		Name     string `json:"name"` // optional: tells apart items without a location
 	}
 
 	err := decodeJSON(w, r, smallBody, &body)
@@ -152,7 +154,7 @@ func (s *Server) delRecent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.recentStore != nil {
-		err := s.recentStore.Remove(body.Source, body.Location)
+		err := s.recentStore.Remove(body.Source, body.Location, body.Name)
 		if err != nil {
 			s.fail(w, "recent list not saved", err)
 

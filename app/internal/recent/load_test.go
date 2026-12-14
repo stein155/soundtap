@@ -95,7 +95,7 @@ func TestUnreadableFileIsNotOverwritten(t *testing.T) {
 		t.Fatalf("Record = %v, want ErrUnreadable", err)
 	}
 
-	err = store.Remove("TUNEIN", "s1")
+	err = store.Remove("TUNEIN", "s1", "")
 	if err != nil {
 		t.Fatalf("Remove of an entry not in memory = %v, want a no-op", err)
 	}

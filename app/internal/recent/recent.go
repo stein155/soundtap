@@ -84,7 +84,14 @@ func Open(path string) *Store {
 // LoadErr is what Open found wrong with the file, nil when it loaded or was absent.
 func (s *Store) LoadErr() error { return s.loadErr }
 
-// Record adds entry to the front of the list, deduplicating by (source, location) and
+// same reports whether a and b are the same item: the same source and location, and for
+// an item with no location (a Spotify album, a multiroom group) the same name too, as
+// the source alone would merge every such item into one.
+func same(a, b *Entry) bool {
+	return a.Source == b.Source && a.Location == b.Location && (a.Location != "" || a.Name == b.Name)
+}
+
+// Record adds entry to the front of the list, deduplicating by same() and
 // capping at maxEntries, then persists it.
 //
 //nolint:gocritic // hugeParam: the store keeps its own copy of the entry, so a pointer would only be copied from
@@ -106,7 +113,7 @@ func (s *Store) Record(entry Entry) error {
 			break
 		}
 
-		if earlier.Source == entry.Source && earlier.Location == entry.Location {
+		if same(&earlier, &entry) {
 			// A replay that reports no picture keeps the one looked up before: that
 			// lookup runs once per station, so a lost logo would not come back.
 			if next[0].Art == "" {
@@ -141,23 +148,21 @@ func (s *Store) SetArt(source, location, art string) error {
 	return s.write(next)
 }
 
-// Remove drops the entry for source+location, if there is one, and persists the list.
-func (s *Store) Remove(source, location string) error {
+// Remove drops the newest entry for source+location (and name, when not empty), if
+// there is one, and persists the list. Only one: entries without a location share
+// source+location, and a delete must never take an older one with it.
+func (s *Store) Remove(source, location, name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	next := make([]Entry, 0, len(s.entries))
-	for _, x := range s.entries {
-		if x.Source != source || x.Location != location {
-			next = append(next, x)
-		}
-	}
-
-	if len(next) == len(s.entries) {
+	index := slices.IndexFunc(s.entries, func(x Entry) bool {
+		return x.Source == source && x.Location == location && (name == "" || x.Name == name)
+	})
+	if index < 0 {
 		return nil
 	}
 
-	return s.write(next)
+	return s.write(slices.Delete(slices.Clone(s.entries), index, index+1))
 }
 
 // LastStation returns the newest TuneIn station in the list: what POWER wakes into
