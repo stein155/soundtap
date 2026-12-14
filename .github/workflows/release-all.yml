@@ -16,9 +16,11 @@ name: Release all
 #               (the run summary says how), then approve the deployment
 #   publish-os  sign.yml with publish, for the tag; the release gets its two
 #               first-install feeds as assets in that step, checked, before it goes public
+#   play-app    play.yml: the Android app, built from that tag, to Play's open test (beta)
 # An alpha runs all of it. A release (X.Y.Z) stops after the draft: its hardware reports come
 # from the soak of that very candidate, so sign.yml refuses until releases/vX.Y.Z is on main
 # (RELEASING.md, Steps 5 and 7); then sign.yml with publish finishes it.
+# A release's app goes to the open test by a dispatch of play.yml after its publish.
 # build.yml, release.yml and sign.yml each stay dispatchable on their own.
 on:
   workflow_dispatch:
@@ -191,3 +193,18 @@ jobs:
       publish: true
     secrets: inherit
 
+  # Alphas only: the Android app goes to Play's open test with every release. It runs after the
+  # publish, so after the rollout approval, and builds from the tag that was just released.
+  # A release (X.Y.Z) is published by a sign.yml dispatch, so its app goes by a dispatch of
+  # play.yml (RELEASING.md). Production stays a dispatch of play.yml.
+  play-app:
+    needs: [preflight, release-os, publish-os]
+    if: needs.preflight.outputs.alpha == 'true'
+    permissions:
+      contents: read
+    # No `secrets: inherit`: play.yml's google-play environment holds its secrets.
+    uses: ./.github/workflows/play.yml
+    with:
+      track: beta
+      what: release
+      version: ${{ needs.release-os.outputs.tag }}

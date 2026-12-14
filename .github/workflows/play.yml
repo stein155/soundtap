@@ -5,10 +5,14 @@ name: Google Play
 
 # Builds the Android app from main, signs it with the Play upload key and hands it to Google
 # Play with fastlane supply, together with the store listing in app/frontend/fastlane
-# (texts, icon, feature graphic and screenshots in every language). Started by hand.
+# (texts, icon, feature graphic and screenshots in every language). Started by hand, and
+# called with track beta (the open test) by release-all.yml after it published an alpha. A
+# release (X.Y.Z) is published by a sign.yml dispatch, so dispatch this with track beta after
+# it. Production is only ever a manual dispatch.
 #
 # The version is the latest vX.Y.Z tag (app.config.js), so a new release on Play needs a
-# new SoundTap release first: Play refuses a version code it already has.
+# new SoundTap release first: Play refuses a version code it already has. A caller passes
+# the tag it released as `version`, and this refuses to build another one.
 #
 # Secrets, in the google-play environment:
 #   PLAY_SERVICE_ACCOUNT_JSON      the key of a service account with release rights on the app
@@ -28,6 +32,18 @@ on:
         type: choice
         options: [release, listing]
         default: release
+  workflow_call:
+    inputs:
+      track:
+        type: string
+        default: beta
+      what:
+        type: string
+        default: release
+      version:
+        description: "The release tag the app must be built from, e.g. v0.1.0-alpha.33"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -53,6 +69,14 @@ jobs:
           # The tags: the version is the latest release's.
           fetch-depth: 0
           persist-credentials: false
+      - name: The app's version is the release's
+        if: inputs.version != ''
+        working-directory: .
+        env:
+          WANT: ${{ inputs.version }}
+        run: |
+          have=$(git describe --tags --abbrev=0 --match 'v*')
+          test "$have" = "$WANT" || { echo "the app would be $have, not $WANT: no tag $WANT in this checkout" >&2; exit 1; }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: inputs.what == 'release'
         with:

@@ -245,11 +245,20 @@ approval of the `rollout` environment instead of a second dispatch:
 5. **Publish**: `sign.yml` with `publish` for the tag. That step also
    attaches its two first-install feeds, written from the signed bytes and checked, to the draft
    before it goes public (Step 8). Nothing is committed to `main`: a feed belongs to its release.
+6. **Android app**: `play.yml` (track `beta`, Google Play's open test) builds the app from the tag
+   just published and hands it to Play, after the publish and so after the rollout approval; its
+   `google-play` environment holds the upload keys. The app's `versionName` is the tag without
+   the `v` and its `versionCode` rises with it (`app.config.js`: 0.1.0-alpha.33 is 100033,
+   0.1.0 is 100999, 1.0.0 is 10000999), so each release is a version Play has not seen. The
+   changes wait in Play Console's publishing overview, to be sent for review there. A run
+   refuses when the tag is not the newest one of its checkout.
 
 A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
 candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
 the reports, then `gh workflow run sign.yml -f tag=vX.Y.Z`, install, and
-`-f publish=true`. `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
+`-f publish=true`, and then the app: `gh workflow run play.yml -f track=beta` (a final release
+also goes to the open test for now; `-f track=production` stays the owner's own dispatch).
+`build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
 is what Steps 1-8 above describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
 Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs
 (or dispatch Build with `profile=production` on `main`) before Release all.

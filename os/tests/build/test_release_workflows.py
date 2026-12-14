@@ -25,6 +25,7 @@ workflow = (root / ".github/workflows/build.yml").read_text()
 release = (root / ".github/workflows/release.yml").read_text()
 sign = (root / ".github/workflows/sign.yml").read_text()
 release_all = (root / ".github/workflows/release-all.yml").read_text()
+play = (root / ".github/workflows/play.yml").read_text()
 codeowners = (root / ".github/CODEOWNERS").read_text()
 
 ci = (root / ".github/workflows/build-stu.yml").read_text()
@@ -248,6 +249,46 @@ class ReleaseAllTest(unittest.TestCase):
         # to the release it publishes.
         self.assertNotIn("\n  feed:\n", release_all)
         self.assertFalse((root / ".github/workflows/feed-update.yml").exists())
+
+    def test_the_app_goes_to_the_open_test_after_the_publish(self) -> None:
+        """An alpha's app goes to Play's beta track after publish-os (so after the rollout approval), built from the tag just released.
+
+        A release (X.Y.Z) is published by a sign.yml dispatch outside this run, so its app goes by
+        a dispatch of play.yml (RELEASING.md). Production stays a manual dispatch as well.
+        """
+        block = release_all.split("\n  play-app:\n", 1)[1]
+        self.assertIn("needs: [preflight, release-os, publish-os]\n", block)
+        self.assertIn("if: needs.preflight.outputs.alpha == 'true'\n", block)
+        self.assertIn("uses: ./.github/workflows/play.yml\n", block)
+        self.assertIn("      track: beta\n", block)
+        self.assertIn("      version: ${{ needs.release-os.outputs.tag }}\n", block)
+        self.assertNotIn("production", block)
+        self.assertNotIn("    secrets: inherit", block.splitlines())
+        # play.yml: called and dispatched; a caller's version must be the checkout's newest tag.
+        self.assertIn("  workflow_dispatch:\n", play)
+        self.assertIn("  workflow_call:\n", play)
+        self.assertNotIn("play.yml", sign)
+        self.assertIn("options: [internal, beta, production]", play)
+        self.assertIn("if: inputs.version != ''", play)
+        self.assertIn("git describe --tags --abbrev=0 --match 'v*'", play)
+        self.assertIn('test "$GITHUB_REF" = refs/heads/main', play)
+        self.assertEqual(play.count("environment: google-play"), 1)
+
+    def test_the_app_version_follows_the_release(self) -> None:
+        """app.config.js takes versionName from the newest v tag and versionCode from it, rising with every alpha, release and final."""
+        config = (root / "app/frontend/app.config.js").read_text()
+        self.assertIn("'--match', 'v*'", config)
+        self.assertIn("alpha: 0, beta: 300, rc: 600", config)
+        codes = {"0.1.0-alpha.32": 100032, "0.1.0-alpha.33": 100033, "0.1.0": 100999, "1.0.0-alpha.1": 10000001, "1.0.0": 10000999}
+        script = ("const m=require('module');const src=require('fs').readFileSync(process.argv[1],'utf8');"
+                  "const f=src.slice(src.indexOf('const STAGES'),src.indexOf('// Signs a release'));"
+                  "eval(f+';console.log(JSON.stringify(process.argv.slice(2).map(versionCode)))')")
+        node = shutil.which("node")
+        if node:
+            out = subprocess.run([node, "-e", script, str(root / "app/frontend/app.config.js"), *codes],
+                                 capture_output=True, text=True, check=True).stdout
+            self.assertEqual(json.loads(out), list(codes.values()))
+        self.assertEqual(list(codes.values()), sorted(codes.values()))
 
     def test_the_rollout_gate_is_for_main_only(self) -> None:
         """The preflight refuses an alpha unless the rollout environment takes deployments from main alone."""

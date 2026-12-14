@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- Every SoundTap alpha now also sends the Android app to Google Play's open test, so people can try new versions of the app without installing it by hand.
+
 ## [v0.1.0-alpha.32] - 2026-12-13
 
 ### Added
