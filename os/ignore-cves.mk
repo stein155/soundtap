@@ -12,6 +12,7 @@
 #   CONFIG_X off           code behind a symbol our kernel config leaves off or unreachable
 #   CONFIG_X=m             code built only as a module the image does not carry
 #   bug came in X.Y        introduced after 6.12
+#   not in 6.12            the 6.12 code differs: the bug's code path does not exist there
 #   fixed by our patch     a patch of ours for the package names the CVE
 #   fixed in/before V      the package version we ship already has the fix
 #   not built for Linux    a package's file only another platform builds (the kernel names
@@ -405,8 +406,9 @@ LINUX_IGNORE_CVES += CVE-2026-46096 # drivers/char/tpm: bug came in 6.19, and CO
 LINUX_IGNORE_CVES += CVE-2026-53107 # libertas USB: bug came in 7.0, and CONFIG_LIBERTAS=m
 
 # Open in 6.12 stable, built here, fixed upstream in 6.18 and later: our patch carries the fix
-# (os/board/rootfs/linux-patches).
-LINUX_IGNORE_CVES += CVE-2026-23152 # net/mac80211/mlme.c: fixed by our patch
+# (os/board/rootfs/linux-patches). CVE-2026-23152 is listed as affecting 6.7 and later, but 6.12's
+# code never had the bug.
+LINUX_IGNORE_CVES += CVE-2026-23152 # net/mac80211/mlme.c: not in 6.12, whose ieee80211_parse_adv_t2l() and ieee80211_parse_neg_ttlm() return before the link map read when the default link map is set
 LINUX_IGNORE_CVES += CVE-2026-43115 # kernel/rcu/srcutiny.c, CONFIG_TINY_SRCU=y: fixed by our patch
 
 # Old records whose CPE names every kernel version. Each is fixed in a mainline release before 6.12,

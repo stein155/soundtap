@@ -23,7 +23,8 @@ file's header lists. What is checked:
   --disable-everything).
 
 "fixed in/before V" (for the kernel a mainline release before 6.12), "not built for Linux" (the
-file and the build condition it names), "not a kernel flaw" (NVD's CPE for an old record names the
+file and the build condition it names), "not in 6.12" (the CNA lists 6.12 as affected,
+the code of 6.12.N lacks the bug), "not a kernel flaw" (NVD's CPE for an old record names the
 kernel, the text names a program the image does not carry) and "maintainer accepted" are records,
 not checked further.
 Without --kernel-config a symbol only the omap2plus defconfig or a Kconfig dependency turns
@@ -46,7 +47,7 @@ PATCH = re.compile(r"\bfixed by our patch\b")
 NOT_BUILT = re.compile(r"\bnot built for Linux\b")
 FFMPEG_PART = re.compile(r"\bffmpeg (filter|muxer|demuxer|protocol|encoder|decoder)s? ([\w ,]+?) not built\b")
 FFMPEG_MK = "os/package/soundtap-ffmpeg/soundtap-ffmpeg.mk"
-OTHER = re.compile(r"\bfixed (?:in|before) \d[\w.]*|\bmaintainer accepted\b|\bnot a kernel flaw\b")
+OTHER = re.compile(r"\bfixed (?:in|before) \d[\w.]*|\bmaintainer accepted\b|\bnot a kernel flaw\b|\bnot in 6\.12\b")
 
 
 def kernel_version(defconfig: str) -> tuple[int, ...]:
