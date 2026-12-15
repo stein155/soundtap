@@ -7,11 +7,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-### Fixed
-
-- In the Apple Home app, the volume bar of a speaker's tile now has a knob, and moving it sets the speaker's volume.
-- A source switch or track change that came in at the very moment the audio mixer started could be missed by it; the mixer now sees every flush from the moment it takes its first block.
-- Radio track titles that the station sends in capitals ("Blue Moon" by "ZARA LARSSON" on Qmusic) now show in TuneIn's spelling ("Zara Larsson") in the app, the web app and Apple Home when TuneIn names the same song.
+## [v0.1.0-alpha.33] - 2026-12-15
 
 ### Changed
 
@@ -20,6 +16,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- In the Apple Home app, the volume bar of a speaker's tile now has a knob, and moving it sets the speaker's volume.
+- A source switch or track change that came in at the very moment the audio mixer started could be missed by it; the mixer now sees every flush from the moment it takes its first block.
+- Radio track titles that the station sends in capitals ("Blue Moon" by "ZARA LARSSON" on Qmusic) now show in TuneIn's spelling ("Zara Larsson") in the app, the web app and Apple Home when TuneIn names the same song.
 - Removing one item from Recently played no longer takes another item with it, and playing an album or group again no longer replaces a different one from the same source.
 - A radio stream URL you typed in that cannot start now shows the same short reason as a TuneIn station (DNS lookup failed, cannot connect, TLS failed, no stream address, station sent no audio) instead of always "decoder stopped".
 - The song name of a radio stream URL you typed in now shows when the stream is on your home network, with accents and symbols intact.
