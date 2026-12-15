@@ -33,9 +33,9 @@ STU_PROFILES = (ROOT / "app/internal/stu/profiles.go").read_text()
 BUTTONS = (ROOT / "app/internal/hw/keymap.go").read_text()
 KEYPAD = (ROOT / "app/internal/hw/keypad.go").read_text()
 ENV = (ROOT / "os/support/uboot_recipes.py").read_text()
-_spec = importlib.util.spec_from_file_location("uboot_env", ROOT / "os/support/uboot_recipes.py")
-UBOOT_ENV = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(UBOOT_ENV)
+_spec = importlib.util.spec_from_file_location("uboot_recipes", ROOT / "os/support/uboot_recipes.py")
+UBOOT_RECIPES = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(UBOOT_RECIPES)
 BOOTSELECT = (ROOT / "app/internal/flash/bootselect.go").read_text()
 FLASH = (ROOT / "app/internal/flash/flash.go").read_text()
 WLA_DTS = (ROOT / "os/board/common/dts/ti/omap/am335x-soundtap-wla.dts").read_text()
@@ -1263,7 +1263,7 @@ static void rt_screen_show(enum rt_screen state)
         for board, (raw, variant) in self.BOARDS.items():
             with self.subTest(board=board):
                 env = self.run_probe(board, raw, held=True)["env"]
-                for entry in UBOOT_ENV.recipes(variant.encode()):
+                for entry in UBOOT_RECIPES.recipes(variant.encode()):
                     key, value = entry.decode().split("=", 1)
                     self.assertEqual(env.get(key), value, key)
                 for key in ("nand_args", "nand_args2"):
@@ -1291,7 +1291,7 @@ static void rt_screen_show(enum rt_screen state)
         """
         r = self.run_probe("wla", "2518", held=True, installed="run nand_boot;", variant="binky", bose_recipes=True)
         self.assertEqual((r["written"], r["saves"], r["bootcmd"]), ("Pong", "1", "run nand_boot2;"))
-        for entry in UBOOT_ENV.recipes(b"binky"):
+        for entry in UBOOT_RECIPES.recipes(b"binky"):
             key, value = entry.decode().split("=", 1)
             self.assertEqual(r["env"].get(key), value, key)
 

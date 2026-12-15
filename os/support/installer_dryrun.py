@@ -227,12 +227,12 @@ def check_result(flash: Path, log: str, *, bootloaders: bool) -> list[str]:
     problems += install_problems(kernel, rootfs, entries, log)
     # The recipes and the boot chain are one decision, and it has to hold in both directions.
     spec = importlib.util.spec_from_file_location(
-        "uboot_env", Path(__file__).resolve().parents[2] / "os" / "support" / "uboot_recipes.py")
-    uboot_env = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(uboot_env)
-    ours_args, stock_args, slot = uboot_env.ARGS
-    mainline = (uboot_env.PING, uboot_env.PONG, slot, ours_args, stock_args,
-                uboot_env.MTDIDS, uboot_env.MTDPARTS)
+        "uboot_recipes", Path(__file__).resolve().parents[2] / "os" / "support" / "uboot_recipes.py")
+    uboot_recipes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(uboot_recipes)
+    ours_args, stock_args, slot = uboot_recipes.ARGS
+    mainline = (uboot_recipes.PING, uboot_recipes.PONG, slot, ours_args, stock_args,
+                uboot_recipes.MTDIDS, uboot_recipes.MTDPARTS)
     written = set(entries)
     if not bootloaders:
         # Without our U-Boot the board keeps booting on the vendor's, which needs the vendor's

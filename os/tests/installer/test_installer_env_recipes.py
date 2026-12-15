@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[3]
 def python_recipes() -> list[str]:
     """Return the templates as uboot_recipes.py declares them: the copy to edit."""
     spec = importlib.util.spec_from_file_location(
-        "uboot_env", ROOT / "os" / "support" / "uboot_recipes.py")
+        "uboot_recipes", ROOT / "os" / "support" / "uboot_recipes.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return [entry.decode() for entry in module.TEMPLATES]
