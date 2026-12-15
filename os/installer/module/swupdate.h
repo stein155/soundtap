@@ -44,6 +44,8 @@ struct swu_start {
 };
 
 void swu_log_open(const char *who);
+/* Also append to /mnt/nv/soundtap-installer.log, kept across the reboot; after the board checks. */
+void swu_log_keep(void);
 void swu_log(const char *fmt, ...);
 
 unsigned swu_crc32(unsigned crc, const unsigned char *data, int len);

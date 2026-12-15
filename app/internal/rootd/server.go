@@ -845,7 +845,7 @@ func (s *Server) forgetSpotifyLogin() error {
 }
 
 // ClearLogs removes the logs of the init script a factory reset must not leave, which are
-// root's: the boot and network-failure traces on the volume nv, and the RAM log ramLog
+// root's: the boot and network-failure traces and the installer's kept log on the volume nv, and the RAM log ramLog
 // with its rotated copy, which the init script saves as soundtap/current-boot.log every 15
 // minutes and at shutdown. They name the previous owner's networks, addresses and speaker.
 // The RAM log is emptied in place, since syslogd keeps writing it, and only when it is a
@@ -853,7 +853,7 @@ func (s *Server) forgetSpotifyLogin() error {
 func ClearLogs(nv, ramLog string) error {
 	errs := []error{}
 
-	for _, name := range []string{"soundtap-boot.log", "soundtap-netfail.log"} {
+	for _, name := range []string{"soundtap-boot.log", "soundtap-netfail.log", "soundtap-installer.log"} {
 		err := os.Remove(filepath.Join(nv, name))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)

@@ -26,13 +26,14 @@ const supportFileMax = 512 << 10
 // archiveLogs are the logs the archive carries on top of logFiles, whose tails the plain
 // text already shows: syslogd's rotated copy of the agent log, the boot log that is still
 // being written, the init script's boot trace and its record of a boot whose network never
-// came up. Logical paths, read through sysPath.
+// came up, and the installer's log of the last install from Bose's software. Logical paths, read through sysPath.
 func archiveLogs() []string {
 	return []string{
 		"/tmp/soundtap.log.0",
 		"/mnt/nv/soundtap/current-boot.log",
 		"/mnt/nv/soundtap-boot.log",
 		"/mnt/nv/soundtap-netfail.log",
+		"/mnt/nv/soundtap-installer.log",
 	}
 }
 

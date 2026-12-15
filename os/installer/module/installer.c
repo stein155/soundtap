@@ -1731,7 +1731,7 @@ int main(int argc, char **argv)
     (void)argc; (void)argv;
     signal(SIGPIPE, SIG_IGN);
     swu_log_open("installer");
-    swu_log("start pid=%d uid=%d", (int)getpid(), (int)getuid());
+    swu_log("start pid=%d uid=%d time=%lld", (int)getpid(), (int)getuid(), (long long)time(NULL));
 
     struct swu_link link;
     if (swu_listen_and_accept(&link, LISTEN_PORT) < 0) {
@@ -1783,6 +1783,8 @@ int main(int argc, char **argv)
         swu_failure(&link);
         return 1;
     }
+    swu_log_keep();
+    swu_log("board %s accepted; this log is also kept on /mnt/nv", running_variant());
     if (open_targets(&install) != 0) {
         swu_log("no candidate slot to install into");
         swu_failure(&link);

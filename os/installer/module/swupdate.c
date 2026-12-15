@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -17,10 +18,20 @@
 /* ---- logging -------------------------------------------------------------
  *
  * The board has no shell route during an update, so a trace build also sends every line as a
- * UDP datagram to the USB host. Release builds log to /tmp only.
+ * UDP datagram to the USB host. Every build logs to /tmp and appends the same lines to
+ * KEPT_LOG on /mnt/nv, which Bose's software and SoundTap both keep: when an install from
+ * stock fails and Bose's updater reboots, /tmp is gone, and that copy (read from a NAND backup,
+ * or in SoundTap's support archive) is what says which phase stopped. Each line is synced,
+ * because the reboot after a failure is not ours to time. The file starts over past
+ * KEPT_LOG_MAX, so it holds the last install or two. The installer opens it only once the board
+ * passed its checks (swu_log_keep), and only as root's own plain file: under SoundTap the volume
+ * is group-writable, so a link left there must never be followed by root under stock.
  */
+#define KEPT_LOG "/mnt/nv/soundtap-installer.log"
+#define KEPT_LOG_MAX (64 * 1024)
 static const char *log_who = "installer";
 static int log_file = -1;
+static int kept_log = -1;
 #ifdef SOUNDTAP_TRACE_UDP
 static int trace_fd = -1;
 static struct sockaddr_in trace_hosts[2];
@@ -44,6 +55,19 @@ void swu_log_open(const char *who)
 #endif
 }
 
+void swu_log_keep(void)
+{
+    int fd = open(KEPT_LOG, O_CREAT | O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC | O_NOCTTY, 0644);
+    struct stat st;
+    if (fd < 0) return;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_nlink != 1 || st.st_uid != 0) {
+        close(fd);
+        return;
+    }
+    if (st.st_size > KEPT_LOG_MAX) (void)!ftruncate(fd, 0);
+    kept_log = fd;
+}
+
 void swu_log(const char *fmt, ...)
 {
     char line[1400];
@@ -57,6 +81,7 @@ void swu_log(const char *fmt, ...)
     if (n > (int)sizeof line - 1) n = sizeof line - 1;
     line[n] = '\n';
     if (log_file >= 0) (void)!write(log_file, line, n + 1);
+    if (kept_log >= 0 && write(kept_log, line, n + 1) == n + 1) fdatasync(kept_log);
     (void)!write(2, line, n + 1);
 #ifdef SOUNDTAP_TRACE_UDP
     for (int i = 0; i < 2 && trace_fd >= 0; i++)

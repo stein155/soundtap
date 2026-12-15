@@ -113,6 +113,7 @@ func nvFileReasons() map[string]string {
 		"soundtap/last-boot.new/":      "log",
 		"soundtap-boot.log":            "log",
 		"soundtap-netfail.log":         "log",
+		"soundtap-installer.log":       "log",
 	}
 }
 
