@@ -11,6 +11,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - In the Apple Home app, the volume bar of a speaker's tile now has a knob, and moving it sets the speaker's volume.
 - A source switch or track change that came in at the very moment the audio mixer started could be missed by it; the mixer now sees every flush from the moment it takes its first block.
+- Radio track titles that the station sends in capitals ("Blue Moon" by "ZARA LARSSON" on Qmusic) now show in TuneIn's spelling ("Zara Larsson") in the app, the web app and Apple Home when TuneIn names the same song.
 
 ### Changed
 

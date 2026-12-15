@@ -308,7 +308,7 @@ func (e *Enricher) streamTrack(stationID string) entry {
 }
 
 // tuneinTrack fills ent from TuneIn's Describe when the stream named no song, and
-// orders the stream's pair like TuneIn's when it did.
+// orders and spells the stream's pair like TuneIn's when it did.
 func (e *Enricher) tuneinTrack(stationID string, ent *entry) {
 	ctx, cancel := step(tuneinBudget)
 	track, err := e.tunein.NowPlaying(ctx, stationID)
@@ -322,7 +322,7 @@ func (e *Enricher) tuneinTrack(stationID string, ent *entry) {
 	if ent.song == "" {
 		ent.song, ent.artist, ent.art = track.Song, track.Artist, track.Art
 	} else {
-		ent.artist, ent.song = orderLike(ent.artist, ent.song, &track)
+		ent.artist, ent.song = likeTuneIn(ent.artist, ent.song, &track)
 	}
 }
 
@@ -343,14 +343,35 @@ func (e *Enricher) store(stationID string, ent *entry) {
 	e.cache[stationID] = *ent
 }
 
-// orderLike swaps an ICY artist/title pair when TuneIn names the same track the
-// other way round.
-func orderLike(artist, song string, track *tunein.Track) (string, string) {
+// likeTuneIn swaps an ICY artist/title pair when TuneIn names the same track the
+// other way round. When TuneIn names the same song, a field the stream sends in
+// capitals takes TuneIn's text if that is not in capitals: Qmusic and Radio 538 send
+// "Blue Moon - ZARA LARSSON" where TuneIn has "Zara Larsson".
+func likeTuneIn(artist, song string, track *tunein.Track) (string, string) {
 	if strings.EqualFold(artist, track.Song) && strings.EqualFold(song, track.Artist) {
-		return song, artist
+		artist, song = song, artist
+	}
+
+	if strings.EqualFold(song, track.Song) {
+		song = calmer(song, track.Song)
+		artist = calmer(artist, track.Artist)
 	}
 
 	return artist, song
+}
+
+// calmer is theirs when ours is in capitals and theirs is not, else ours.
+func calmer(ours, theirs string) string {
+	if capitals(ours) && theirs != "" && !capitals(theirs) {
+		return theirs
+	}
+
+	return ours
+}
+
+// capitals reports whether text has letters and none of them lower case.
+func capitals(text string) bool {
+	return text == strings.ToUpper(text) && text != strings.ToLower(text)
 }
 
 // streamURL returns the station's playable stream URL, resolved via TuneIn and

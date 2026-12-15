@@ -137,24 +137,41 @@ func TestEnrichSkipsWhenNotPlaying(t *testing.T) {
 	}
 }
 
-func TestOrderLikeSwapsReversedICY(t *testing.T) {
+func TestLikeTuneInOrdersAndSpellsICY(t *testing.T) {
 	t.Parallel()
 
-	tuned := track("Just the Way You Are", "Bruno Mars")
+	bruno := track("Just the Way You Are", "Bruno Mars")
+	heaven := track("Heaven", "DJ Sammy & Yanou Feat Do")
 
-	artist, song := orderLike("Just The Way You Are", "BRUNO MARS", tuned)
-	if artist != "BRUNO MARS" || song != "Just The Way You Are" {
-		t.Fatalf("reversed pair not swapped: %q / %q", artist, song)
+	cases := []struct {
+		artist, song         string
+		tuned                *tunein.Track
+		wantArtist, wantSong string
+	}{
+		// Reversed: swapped, and the artist in capitals takes TuneIn's spelling.
+		{"Just The Way You Are", "BRUNO MARS", bruno, "Bruno Mars", "Just The Way You Are"},
+		// Qmusic's "Title - ARTIST", already split the right way round.
+		{"BRUNO MARS", "Just The Way You Are", bruno, "Bruno Mars", "Just The Way You Are"},
+		// Radio 538 sends the whole line in capitals.
+		{"BRUNO MARS", "JUST THE WAY YOU ARE", bruno, "Bruno Mars", "Just the Way You Are"},
+		// Same song, TuneIn writes the artist line otherwise (Qmusic, 2026-12-15).
+		{"DJ SAMMY & YANOU & DO", "Heaven", heaven, "DJ Sammy & Yanou Feat Do", "Heaven"},
+		// TuneIn in capitals too (KATSEYE): nothing better to take.
+		{"KATSEYE", "Animal", track("Animal", "KATSEYE"), "KATSEYE", "Animal"},
+		// Another track than TuneIn's: left alone.
+		{"ZARA LARSSON", "Blue Moon", bruno, "ZARA LARSSON", "Blue Moon"},
+		// Mixed case from the stream is kept.
+		{"Bruno Mars", "Just The Way You Are", bruno, "Bruno Mars", "Just The Way You Are"},
+		// TuneIn knows no song.
+		{"X", "Y", track("", ""), "X", "Y"},
 	}
 
-	artist, song = orderLike("Bruno Mars", "Just The Way You Are", tuned)
-	if artist != "Bruno Mars" || song != "Just The Way You Are" {
-		t.Fatalf("correct pair changed: %q / %q", artist, song)
-	}
-
-	artist, song = orderLike("X", "Y", track("", ""))
-	if artist != "X" || song != "Y" {
-		t.Fatalf("empty TuneIn changed pair: %q / %q", artist, song)
+	for _, tc := range cases {
+		artist, song := likeTuneIn(tc.artist, tc.song, tc.tuned)
+		if artist != tc.wantArtist || song != tc.wantSong {
+			t.Errorf("likeTuneIn(%q, %q) = %q / %q, want %q / %q",
+				tc.artist, tc.song, artist, song, tc.wantArtist, tc.wantSong)
+		}
 	}
 }
 
