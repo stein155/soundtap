@@ -78,6 +78,13 @@ peers and an IPv6 address in `/api/info` (every speaker has IPv4, and the API sh
   that `post-image.sh` enforces; a build that exceeds it fails rather than ships.
 - The ST20's network card is its BCO ([ADR 0031](0031-bco-network-card.md)): IPv6 works there
   only as far as the BCO app passes IPv6 multicast and unicast frames.
+- An ICMPv6 echo request to a multicast or anycast address goes unanswered
+  (`net.ipv6.icmp.echo_ignore_multicast` and `echo_ignore_anycast` are 1, set by the init
+  script): the reply would tell a host on the LAN whether an interface listens promiscuously
+  (CVE-2010-4563, unfixed in the kernel). Pings to the speaker's own address are still answered;
+  neighbour discovery, multicast listener queries and mDNS are not echo replies and go on.
+  `os/ignore-cves.mk` records the CVE as mitigated by these keys and `ignore_cves.py` checks
+  that the init script writes them; `rootfs_check.py` checks the built image's init script.
 - A stock kernel has no IPv6: avahi logs one socket error at start and runs over IPv4, and the
   init script finds no IPv6 settings to write.
 
@@ -94,7 +101,8 @@ peers and an IPv6 address in `/api/info` (every speaker has IPv4, and the API sh
 - `app/internal/multiroom/firewall.go:AllowFollower`; `app/internal/multiroom/watch.go:streamingFrom`
   reads `/proc/net/tcp6` too.
 - `os/overlay/etc/avahi/avahi-daemon.conf`: `use-ipv6=yes`, AAAA over IPv4.
-- `os/overlay/etc/init.d/soundtap`: `set_kernel_params` sets `use_tempaddr`.
+- `os/overlay/etc/init.d/soundtap`: `set_kernel_params` sets `use_tempaddr` and the two
+  `net/ipv6/icmp/echo_ignore_*` keys.
 - Address checks: `app/internal/web/guard.go` (`hostOnly`, `wrongHostPage`),
   `app/internal/web/web.go:reachedOverLAN`, `app/internal/web/devices.go:literalIP`,
   `app/internal/upnp/media.go:fetchableHost`, `app/internal/upnp/events.go:callbackURL`,

@@ -26,6 +26,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Security
 
 - The speaker's software now carries the upstream fixes for the security problems found since alpha.32 in its audio decoder (FFmpeg 9.1), its GLib library, its Avahi network-discovery daemon and its Linux kernel (6.12.121 plus one further fix). The ones that concern code SoundTap does not build are recorded as such in `os/ignore-cves.mk`.
+- The speaker no longer answers a ping sent to a multicast or anycast IPv6 address, which let another device on the network tell whether the speaker was listening in promiscuous mode (CVE-2010-4563). Pings to the speaker's own address still work.
 
 ## [v0.1.0-alpha.32] - 2026-12-13
 

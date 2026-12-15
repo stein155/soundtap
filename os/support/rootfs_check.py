@@ -327,6 +327,10 @@ def validate_init(init: str) -> None:
         fail("persistent NAND mount is missing or destructive")
     if "busybox --install" in init:
         fail("init writes BusyBox applets to the root filesystem")
+    # CVE-2010-4563 is ignored in os/ignore-cves.mk because of these two keys.
+    for key in ("echo_ignore_multicast", "echo_ignore_anycast"):
+        if f"net/ipv6/icmp/{key}=1" not in init:
+            fail(f"init does not set net.ipv6.icmp.{key}=1: an ICMPv6 echo to a multicast address would be answered")
     # The boot watchdog may only reboot a speaker whose daemon never came up: soundtapd
     # touches the disarm file once it binds.
     if "soundtap.watchdog" in init and "/run/soundtap/booted" not in init:

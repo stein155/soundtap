@@ -16,6 +16,8 @@ file's header lists. What is checked:
 - CONFIG_X=m: linux.fragment does not build X in; with --kernel-config, X is =m or off;
 - fixed by our patch: a patch of ours for that package names the CVE (for the kernel,
   os/board/rootfs/linux-patches);
+- mitigated by sysctl K=V [and K=V]: the init script's set_kernel_params writes each key
+  (a path below /proc/sys) with that value;
 - not built for Linux: only for a package other than the kernel, which names a CONFIG_ symbol.
 - ffmpeg <kind> X not built: only for soundtap-ffmpeg, and X is not in the list of that kind
   (filter, muxer, demuxer, protocol, encoder or decoder) soundtap-ffmpeg.mk enables,
@@ -45,6 +47,8 @@ OFF = re.compile(r"\b(CONFIG_\w+) off\b")
 MODULE = re.compile(r"\b(CONFIG_\w+)=m\b")
 PATCH = re.compile(r"\bfixed by our patch\b")
 NOT_BUILT = re.compile(r"\bnot built for Linux\b")
+MITIGATED = re.compile(r"\bmitigated by sysctl ([\w/]+=\d+(?: and [\w/]+=\d+)*)")
+INIT_SCRIPT = "os/overlay/etc/init.d/soundtap"
 FFMPEG_PART = re.compile(r"\bffmpeg (filter|muxer|demuxer|protocol|encoder|decoder)s? ([\w ,]+?) not built\b")
 FFMPEG_MK = "os/package/soundtap-ffmpeg/soundtap-ffmpeg.mk"
 OTHER = re.compile(r"\bfixed (?:in|before) \d[\w.]*|\bmaintainer accepted\b|\bnot a kernel flaw\b|\bnot in 6\.12\b")
@@ -128,6 +132,9 @@ def entry_problems(ctx: Context, package: str, cve: str, reason: str) -> list[st
         forms += 1
         if not patches_naming(ctx.root, package, cve):
             out.append(f"{cve}: no patch of ours for {package.lower()} names it")
+    if m := MITIGATED.search(reason):
+        forms += 1
+        out += sysctl_problems(ctx.root, cve, m.group(1).split(" and "))
     if NOT_BUILT.search(reason):
         forms += 1
         if package == "LINUX":
@@ -139,6 +146,14 @@ def entry_problems(ctx: Context, package: str, cve: str, reason: str) -> list[st
     if forms == 0:
         out.append(f"{cve}: the reason {reason!r} is none of the forms the header lists")
     return out
+
+
+def sysctl_problems(root: Path, cve: str, settings: list[str]) -> list[str]:
+    """Check that the init script's set_kernel_params writes each key=value a reason names."""
+    init = (root / INIT_SCRIPT).read_text() if (root / INIT_SCRIPT).exists() else ""
+    body = re.search(r"^set_kernel_params\(\) \{\n(.*?)^\}", init, re.MULTILINE | re.DOTALL)
+    words = {w.rstrip(";") for w in body.group(1).split()} if body else set()
+    return [f"{cve}: set_kernel_params in {INIT_SCRIPT} does not write {kv}" for kv in settings if kv not in words]
 
 
 def ffmpeg_part_problems(root: Path, package: str, cve: str, kind: str, names: str) -> list[str]:

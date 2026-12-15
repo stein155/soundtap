@@ -15,6 +15,8 @@
 #   not in 6.12            the 6.12 code differs: the bug's code path does not exist there
 #   fixed by our patch     a patch of ours for the package names the CVE
 #   fixed in/before V      the package version we ship already has the fix
+#   mitigated by sysctl K=V  the init script's set_kernel_params writes the /proc/sys key K with V
+#                          (checked against os/overlay/etc/init.d/soundtap)
 #   not built for Linux    a package's file only another platform builds (the kernel names
 #                          its CONFIG_ symbol instead)
 #   ffmpeg filter X not built  a filter, muxer, demuxer, protocol, encoder or decoder
@@ -424,8 +426,10 @@ LINUX_IGNORE_CVES += CVE-1999-0656 # rpc.ugidd is a userland NFS daemon: not a k
 LINUX_IGNORE_CVES += CVE-2007-4998 # GNU cp preserving symlinks, coreutils: not a kernel flaw
 LINUX_IGNORE_CVES += CVE-2025-4598 # systemd-coredump, and the image has no systemd: not a kernel flaw
 
+# Mitigated by the image.
+LINUX_IGNORE_CVES += CVE-2010-4563 # ICMPv6 echo to a multicast address reveals a promiscuous interface, unfixed upstream: mitigated by sysctl net/ipv6/icmp/echo_ignore_multicast=1 and net/ipv6/icmp/echo_ignore_anycast=1
+
 # Open in 6.12, with the maintainer's acceptance.
-LINUX_IGNORE_CVES += CVE-2010-4563 # ICMPv6 echo to multicast reveals a promiscuous interface, unfixed upstream; the speaker never sets IFF_PROMISC (CONFIG_BRIDGE off, no capture tool): maintainer accepted (owner's rule of 2026-12-14: waive what does not apply)
 LINUX_IGNORE_CVES += CVE-2026-63858 # nf_tables, no 6.12 fix yet; needs CAP_NET_ADMIN, and there are no user namespaces (CONFIG_NAMESPACES off): maintainer accepted
 LINUX_IGNORE_CVES += CVE-2026-62840 # local privilege escalation, Microsoft's record names no component or fix; production has no shell, login or SSH, so it needs code running on the speaker first: maintainer accepted
 

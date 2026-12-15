@@ -159,9 +159,14 @@ set_kernel_params
 # IPv6 (ADR 0134): connections out use a temporary address, so a radio station or an update
 # server does not see the stable one, which carries the interface's MAC. Set on every
 # interface that is already there (the built-in Wi-Fi) and on the default for later ones.
+# The ICMPv6 echo keys leave echo requests to a multicast or anycast address unanswered
+# (CVE-2010-4563): the answer would tell a host on the LAN whether an interface listens
+# promiscuously. Unicast pings are still answered, and neighbour discovery and multicast
+# DNS are not echo replies, so they go on.
 set_kernel_params() {
 for kv in kernel/panic=5 vm/panic_on_oom=2 vm/min_free_kbytes=2000 vm/vfs_cache_pressure=500 \
-	fs/protected_symlinks=1 fs/protected_hardlinks=1 fs/protected_regular=2 fs/protected_fifos=2; do
+	fs/protected_symlinks=1 fs/protected_hardlinks=1 fs/protected_regular=2 fs/protected_fifos=2 \
+	net/ipv6/icmp/echo_ignore_multicast=1 net/ipv6/icmp/echo_ignore_anycast=1; do
 	echo "${kv#*=}" >"${PROC_DIR}/sys/${kv%%=*}" 2>/dev/null || true  # key absent on older kernels
 done
 for f in "${PROC_DIR}"/sys/net/ipv6/conf/*/use_tempaddr; do

@@ -167,6 +167,15 @@ class IgnoreCvesTest(unittest.TestCase):
         """'not a kernel flaw' is a recorded reason."""
         self.assertEqual(self.check("LINUX_IGNORE_CVES += CVE-2026-1000 # cp is coreutils: not a kernel flaw\n"), [])
 
+    def test_a_sysctl_mitigation_must_be_written_by_the_init_script(self) -> None:
+        """'mitigated by sysctl K=V' holds only when set_kernel_params writes K=V."""
+        mk = "LINUX_IGNORE_CVES += CVE-2026-1000 # leaks a thing: mitigated by sysctl net/ipv6/icmp/a=1 and net/ipv6/icmp/b=1\n"
+        init = "set_kernel_params() {\nfor kv in kernel/panic=5 net/ipv6/icmp/a=1 net/ipv6/icmp/b=1; do\n\ttrue\ndone\n}\n"
+        files = {"os/overlay/etc/init.d/soundtap": init}
+        self.assertEqual(self.check(mk, files=files), [])
+        self.assertIn("does not write net/ipv6/icmp/b=1", self.check(mk, files={"os/overlay/etc/init.d/soundtap": init.replace("b=1", "b=0")})[0])
+        self.assertIn("does not write", self.check(mk)[0])  # no init script at all
+
     def test_a_duplicate_fails(self) -> None:
         """A CVE listed twice fails."""
         line = "LINUX_IGNORE_CVES += CVE-2026-1000 # fixed in 6.12.1\n"

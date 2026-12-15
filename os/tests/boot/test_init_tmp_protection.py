@@ -65,5 +65,35 @@ class Ipv6TemporaryAddresses(unittest.TestCase):
             self.assertFalse((init.proc / "sys/net").exists())
 
 
+class Icmpv6EchoToGroups(unittest.TestCase):
+    """set_kernel_params leaves ICMPv6 echo requests to multicast and anycast addresses unanswered (CVE-2010-4563)."""
+
+    KEYS = ("echo_ignore_multicast", "echo_ignore_anycast")
+
+    def test_the_speaker_ignores_echo_to_multicast_and_anycast(self) -> None:
+        """Both echo_ignore keys are 1 after set_kernel_params."""
+        with tempfile.TemporaryDirectory() as tmp:
+            init = InitScript(tmp)
+            icmp = init.proc / "sys/net/ipv6/icmp"
+            icmp.mkdir(parents=True)
+            for key in self.KEYS:
+                (icmp / key).write_text("0\n")
+            init.run("set_kernel_params")
+            got = {key: (icmp / key).read_text().strip() for key in self.KEYS}
+        self.assertEqual(got, dict.fromkeys(self.KEYS, "1"))
+
+    def test_unicast_echo_and_the_other_ipv6_keys_are_left_alone(self) -> None:
+        """Only the two echo keys change under net/ipv6/icmp; neighbour discovery's keys are not written."""
+        with tempfile.TemporaryDirectory() as tmp:
+            init = InitScript(tmp)
+            icmp = init.proc / "sys/net/ipv6/icmp"
+            icmp.mkdir(parents=True)
+            for key in (*self.KEYS, "ratelimit"):
+                (icmp / key).write_text("0\n")
+            init.run("set_kernel_params")
+            written = {p.name for p in icmp.iterdir() if p.read_text() != "0\n"}
+        self.assertEqual(written, set(self.KEYS))
+
+
 if __name__ == "__main__":
     unittest.main()

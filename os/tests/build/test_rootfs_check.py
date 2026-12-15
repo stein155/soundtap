@@ -66,6 +66,7 @@ def fixture(root: str | Path) -> Path:
           b'unset AUDIO_PHYSICAL_RATE\ntrue >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null\n'
           b"persistent storage unavailable or read-only; using volatile /mnt/nv\n"
           b"snapserver disabled: settings directory is not writable\n"
+          b"net/ipv6/icmp/echo_ignore_multicast=1 net/ipv6/icmp/echo_ignore_anycast=1\n"
           b"SOUNDTAP_SNAPSERVER_CONF=/run/soundtap/snapserver.conf\n"
           b"start_services() {\nstart_root_helper\nsoundtapd_loop ${SOUNDTAPD_ARGS:-} &\n"
           b'${SOUNDTAPD_EXEC:-} "$SOUNDTAPD_BIN" -home /mnt/nv/soundtap "$@" >>"$LOG" 2>&1 &\n'
@@ -281,6 +282,16 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             (Path(tmp) / "mnt/nv").rmdir()
             with self.assertRaisesRegex(SystemExit, "mnt/nv"):
                 check.validate(tmp)
+
+    def test_rejects_an_init_that_answers_icmpv6_echo_to_multicast(self) -> None:
+        """The image must ignore ICMPv6 echo to multicast and anycast (CVE-2010-4563)."""
+        for key in ("echo_ignore_multicast", "echo_ignore_anycast"):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = fixture(tmp)
+                init = root / "etc/init.d/soundtap"
+                init.write_text(init.read_text().replace(f"net/ipv6/icmp/{key}=1", ""))
+                with self.assertRaisesRegex(SystemExit, key):
+                    check.validate(root)
 
     def test_rejects_avahi_with_the_nss_warning(self) -> None:
         """The firmware uses Avahi over D-Bus and omits the stock daemon's NSS warning."""
