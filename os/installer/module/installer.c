@@ -2014,6 +2014,11 @@ int main(int argc, char **argv)
         signal(SIGHUP, reboot_on_signal);
         signal(SIGINT, reboot_on_signal);
     }
+#ifdef SOUNDTAP_INSTALL_BOOTLOADERS
+    /* Once more before the status that ends our phase: a SoftwareUpdate that stock's supervisor
+     * restarted during the boot chain phase is a new process, not one held above. */
+    if (wrote_bootloaders) hold_bose_updater_pass();
+#endif
     /* Return value deliberately unused: stock may already have hung up, and a coordinator that
      * is no longer listening is not a reason to leave the speaker on its old slot. */
     swu_status(&link, STATE_COMPLETED, 100);
