@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Keep the original asset name for compatibility with old os-v releases. -->
 <INDEX REVISION="02.11.00">
   <DEVICE ID="0x0939" PRODUCTNAME="SoundTouch 10">
     <HARDWARE REVISION="00.01.00">

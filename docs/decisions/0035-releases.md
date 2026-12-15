@@ -42,12 +42,12 @@ from it. It releases on two lanes:
 The contract between them is the Core level. Each image ships `/etc/soundtap/os-api`, one integer,
 raised whenever the image changes something the app relies on: a driver's netdev names or ioctls,
 a script's interface, a path. Every app build records the level it needs, and `/api/soundtapd`
-refuses an app built for a higher one. A Core release always contains the app from the same commit,
-so a Core install never needs an app update afterwards.
+refuses an app built for a higher one. A firmware release always contains the app from the same commit,
+so a firmware install never needs an app update afterwards.
 
 ### Names and versions
 
-The Core release is **SoundTap X.Y.Z**, the production STU (with `-sources.tar`,
+The **SoundTap X.Y.Z** release includes the production STU (with `-sources.tar`,
 `.cdx.json` and `.sha256` beside it), and the preview STU
 with its own `.sha256` and `.sig`, the only one the preview models install from
 ([ADR 0133](0133-more-soundtouch-models-from-stock.md)). The app release is **SoundTap app X.Y.Z**, file

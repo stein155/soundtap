@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Check the Wireless Link in the shared Buildroot profile.
+"""Check the shared Buildroot profile and Wireless Link hardware settings.
 
 Which partitions Linux may write is decided in the device trees themselves, not by a
 build-time sed.
@@ -47,7 +47,7 @@ MIN_SPLIT_PARTS = 2
 
 def fail(message: str) -> Never:
     """Stop the check with message, naming the profile."""
-    msg = f"Buildroot profile (Wireless Link): {message}"
+    msg = f"Buildroot profile: {message}"
     raise SystemExit(msg)
 
 
@@ -412,7 +412,7 @@ def main() -> int:
                           ("amp gpio numbering", check_amp_gpio_numbering),
                           ("one identity", check_one_identity)):
         check()
-    print("WLA side of the image holds: device tree, "
+    print("Shared image and Wireless Link checks passed: device tree, "
           "kernel patches, bluetooth, audio outputs")
     return 0
 

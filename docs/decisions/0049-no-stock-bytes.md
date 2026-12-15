@@ -49,6 +49,6 @@ the board be built by the project from source (prebuilt upstream packages are fi
 
 - `os/support/check_provenance.py` with `os/upstream/MANIFEST.json`: fails on a shipped binary
   without an upstream, generated or original source.
-- `os/support/buildroot_wla_nand_check.py`: fails when anything under `os/stock` is installed into
+- `os/support/buildroot_nand_check.py`: fails when anything under `os/stock` is installed into
   the image.
 - `os/stock/PROVENANCE.md`: the register of analysed stock sources, without their bytes.

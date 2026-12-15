@@ -311,7 +311,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		# than a watchdog process of its own. kill -0 on a pid we started ourselves, never
 		# a match against the process table: a pattern wide enough to find bluetoothd is
 		# also wide enough to find the shell that is looking for it.
-		# shellcheck disable=SC2250 # os/support/buildroot_wla_nand_check.py matches this text as written
+		# shellcheck disable=SC2250 # os/support/buildroot_nand_check.py matches this text as written
 		if ! kill -0 "$BLUETOOTHD_PID" 2>/dev/null; then
 			# Bounded, because an adapter that never initialises turns this into a
 			# fork bomb on a speaker with 128 MB: the OOM killer takes soundtapd and

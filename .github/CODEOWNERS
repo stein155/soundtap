@@ -17,6 +17,6 @@
 /.github/workflows/release-all.yml @stein155
 /.github/workflows/release.yml @stein155
 /.github/workflows/sign.yml @stein155
-# The hardware reports a Core release is signed against.
+# The hardware reports a SoundTap release is signed against.
 /releases/ @stein155
 /.github/CODEOWNERS @stein155

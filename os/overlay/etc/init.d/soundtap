@@ -1095,7 +1095,7 @@ fi
 # 2. Amp GPIOs.
 #    gpio72 = mute line (deassert_muteoutn): start muted (0), player sets 1 to unmute.
 #    gpio75 = amp power: keep high (amp always active on ST10 — confirmed by probe).
-# shellcheck disable=SC2250 # os/support/buildroot_wla_nand_check.py and the WLA tests match this text as written
+# shellcheck disable=SC2250 # os/support/buildroot_nand_check.py and the WLA tests match this text as written
 if [ "$MODEL" = wla ]; then
 	# Not "no codec" after all. The only connector on this box is a 3.5 mm pair, aux
 	# in and aux out, and behind it is a DAC/ADC with a reset line -- Bose's gpiodev

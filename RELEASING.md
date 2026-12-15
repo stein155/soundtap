@@ -353,6 +353,8 @@ nothing updates them, they keep naming the release they were last pointed at, an
 feed** (`feed.yml`) still checks them on every PR or push that touches them. Delete them, with
 `feed.yml`, once every installer in use reads the release feeds (the release after the first with
 assets) and the CODEOWNERS entry for `/updates/` goes with them.
+Keep the original asset filenames in both fallback feeds for compatibility with old `os-v`
+releases. Keep comments out of the XML because Bose firmware reads these files directly.
 
 Protection that remains:
 

@@ -8,7 +8,7 @@ Status: accepted — 2026-11-25, revised 2026-11-28
 
 ## Context
 
-Releases come in two lanes, the SoundTap app (`app-v*`, soundtapd with the UI) and SoundTap firmware
+Before [ADR 0140](0140-one-soundtap-release.md), releases came in two lanes, the SoundTap app (`app-v*`, soundtapd with the UI) and SoundTap firmware
 (`os-v*`, an STU) ([ADR 0035](0035-releases.md)). Without a route of its own a speaker
 gets a release only when its owner hears about it, downloads the asset and its `.sig` and
 uploads both; a production image has no SSH ([ADR 0119](0119-no-ssh-in-production.md)), so a

@@ -569,7 +569,7 @@ static int drop_redundant_env(void)
 /* The two markers appended to nand_args2 are the command line a bootloader that passes bootargs
  * will hand over: the kernel is built without CONFIG_CMDLINE_FORCE, which would pin the root
  * filesystem to its built-in line whatever slot U-Boot chose. os/board/image/linux.fragment
- * records that, and buildroot_wla_nand_check.py holds the device tree and the fragment to each
+ * records that, and buildroot_nand_check.py holds the device tree and the fragment to each
  * other.
  *
  * A kernel read raw out of a kernel partition still overrides all of this, because it carries an
