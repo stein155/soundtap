@@ -141,7 +141,7 @@ describe('useCoreUpdate', () => {
 
   it('says so when the install fails, and when nothing is newer', async () => {
     vi.mocked(api.startCoreUpdate)
-      .mockRejectedValueOnce(new Error('the Core release could not be downloaded'))
+      .mockRejectedValueOnce(new Error('the SoundTap release could not be downloaded'))
       .mockResolvedValueOnce({ status: 'current' });
     const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0'));
     await act(async () => result.current.install());

@@ -204,7 +204,10 @@ func (s *Handler) checkStream(w http.ResponseWriter, r *http.Request, job *insta
 ) bool {
 	_, err := io.Copy(io.Discard, body)
 	if err == nil && !job.req.unsignedStock {
-		err = s.checkSignature(r, release.KindCore, digest.Sum(nil))
+		verifyErr := s.checkSignature(r, release.KindCore, digest.Sum(nil))
+		if verifyErr != nil {
+			err = fmt.Errorf("%w: %w", release.ErrSignatureInvalid, verifyErr)
+		}
 	}
 	// ADR 0048: the SHA-256 of every unsigned package installed is logged; Bose's own file
 	// on the way back does not pass checkSignature, which logs the others.
@@ -214,6 +217,14 @@ func (s *Handler) checkStream(w http.ResponseWriter, r *http.Request, job *insta
 
 	if err != nil {
 		s.discardRootfs(job, pkg)
+
+		if errors.Is(err, release.ErrSignatureInvalid) {
+			s.logger().Warn("package signature rejected", "err", err)
+			apiErrorCode(w, http.StatusForbidden, apierror.SignatureInvalid, release.ErrSignatureInvalid.Error())
+
+			return false
+		}
+
 		s.fail(w, "the package was not installed", err)
 
 		return false

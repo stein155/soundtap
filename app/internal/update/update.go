@@ -335,6 +335,12 @@ func (m *Manager) openTag(ctx context.Context, tag string) (CorePackage, error) 
 
 	sig, err := m.fetchSignature(ctx, base+".sig")
 	if err != nil {
+		status, isHTTP := errors.AsType[safehttp.HTTPStatusError](err)
+
+		if errors.Is(err, errSignatureTooLarge) || (isHTTP && status.Status == http.StatusNotFound) {
+			return CorePackage{}, fmt.Errorf("%w: %w", release.ErrSignatureInvalid, err)
+		}
+
 		return CorePackage{}, err
 	}
 	// The install lane verifies again and holds the digest to the bytes; this refuses,
@@ -342,12 +348,13 @@ func (m *Manager) openTag(ctx context.Context, tag string) (CorePackage, error) 
 	// version (ADR 0048).
 	statement, err := release.Verify(m.keys, sig, release.KindCore)
 	if err != nil {
-		return CorePackage{}, fmt.Errorf("verify %s: %w", tag, err)
+		return CorePackage{}, fmt.Errorf("%w for %s: %w", release.ErrSignatureInvalid, tag, err)
 	}
 
 	version, _ := tagVersion(tag)
 	if statement.Profile != release.ProfileProduction || statement.Version != version {
-		return CorePackage{}, fmt.Errorf("%s %w %s %s", tag, errSignedAs, statement.Profile, statement.Version)
+		return CorePackage{}, fmt.Errorf("%w: %s %w %s %s",
+			release.ErrSignatureInvalid, tag, errSignedAs, statement.Profile, statement.Version)
 	}
 
 	body, size, err := m.get(ctx, m.coreDownload, base)

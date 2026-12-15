@@ -4101,7 +4101,7 @@
             "description": "Not a speaker, or another install is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet (ADR 0010)."
           },
           "502": {
-            "description": "The release could not be downloaded."
+            "description": "The SoundTap release list could not be fetched or the release could not be downloaded."
           },
           "503": {
             "description": "Code clock_not_set: NTP has not set the speaker's clock since boot, so it does not ask GitHub yet."

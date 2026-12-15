@@ -18,6 +18,9 @@ import (
 	"strings"
 )
 
+// ErrSignatureInvalid marks a missing or invalid signature, including a digest mismatch.
+var ErrSignatureInvalid = errors.New("the SoundTap package signature could not be verified")
+
 // SHA256File returns the lowercase hex SHA-256 of the file at path.
 func SHA256File(path string) (string, error) {
 	file, err := os.Open(path)

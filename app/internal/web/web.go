@@ -30,6 +30,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
 	"github.com/stein155/soundtap/app/internal/recent"
+	"github.com/stein155/soundtap/app/internal/release"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/sleeptimer"
@@ -540,6 +541,9 @@ func (s *Server) updateCore(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "current", keyVersion: running})
 	case errors.Is(err, update.ErrClockNotSet):
 		apiErrorCode(w, http.StatusServiceUnavailable, apierror.ClockNotSet, update.ErrClockNotSet.Error())
+	case errors.Is(err, release.ErrSignatureInvalid):
+		s.log.Warn("release signature rejected", "err", err)
+		apiErrorCode(w, http.StatusForbidden, apierror.SignatureInvalid, release.ErrSignatureInvalid.Error())
 	case errors.Is(err, update.ErrReleaseList):
 		s.log.Warn("release list failed", "err", err)
 		apiError(w, http.StatusBadGateway, "the SoundTap release list could not be fetched")

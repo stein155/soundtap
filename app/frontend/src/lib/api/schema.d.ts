@@ -4338,7 +4338,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The release could not be downloaded. */
+                /** @description The SoundTap release list could not be fetched or the release could not be downloaded. */
                 502: {
                     headers: {
                         [name: string]: unknown;

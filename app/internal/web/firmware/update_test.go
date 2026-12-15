@@ -99,6 +99,10 @@ func (scenario updateCase) source(t *testing.T, fixture *firmware.UpdateFixture,
 
 	files := map[string]string{api: feed + "]", asset: string(fixture.Package)}
 
+	if scenario.name == "missing package" {
+		delete(files, asset)
+	}
+
 	if scenario.name != "missing signature" {
 		sig, err := release.Sign(signer, release.Statement{
 			Kind:    release.KindCore,
@@ -118,7 +122,7 @@ func TestBuiltInUpdate(t *testing.T) {
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
 	const (
-		failed    = "the SoundTap release could not be downloaded"
+		invalid   = "the SoundTap package signature could not be verified"
 		installed = `"installed":true`
 		current   = `"status":"current"`
 	)
@@ -130,12 +134,13 @@ func TestBuiltInUpdate(t *testing.T) {
 		{"stable speaker", "0.0.9", "0.0.9", 200, current},
 		{"equal", running, running, 200, current},
 		{"older", running, "0.1.0-alpha.31", 200, current},
-		{"wrong key", running, newer, 502, failed},
-		{"wrong version", running, newer, 502, failed},
-		{"wrong profile", running, newer, 502, failed},
-		{"missing signature", running, newer, 502, failed},
-		{"tampered", running, newer, 500, "the package was not installed"},
+		{"wrong key", running, newer, 403, invalid},
+		{"wrong version", running, newer, 403, invalid},
+		{"wrong profile", running, newer, 403, invalid},
+		{"missing signature", running, newer, 403, invalid},
+		{"tampered", running, newer, 403, invalid},
 		{"clock unset", running, newer, 503, "clock_not_set"},
+		{"missing package", running, newer, 502, "the SoundTap release could not be downloaded"},
 		{"offline", running, newer, 502, "the SoundTap release list could not be fetched"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -162,22 +167,28 @@ func TestBuiltInUpdate(t *testing.T) {
 				t.Fatalf("got %d %s, want %d %q", rec.Code, rec.Body, scenario.status, scenario.message)
 			}
 
+			if scenario.status == http.StatusForbidden && !strings.Contains(rec.Body.String(), "signature_invalid") {
+				t.Fatalf("missing signature error code: %s", rec.Body)
+			}
+
 			commands := strings.Join(fixture.Commands(), "\n")
 			want := make([]string, 1, 3)
 			want[0] = api
 
-			switch scenario.message {
-			case installed:
+			switch scenario.name {
+			case "alpha", "stable", "both":
 				want = append(want, asset+".sig", asset)
 
 				if !strings.Contains(commands, "fw_setenv -c") {
 					t.Fatal("no slot selection")
 				}
-			case failed:
+			case "wrong key", "wrong profile", "wrong version", "missing signature":
 				want = append(want, asset+".sig")
-			case "clock_not_set":
+			case "missing package":
+				want = append(want, asset+".sig", asset)
+			case "clock unset":
 				want = want[:0]
-			case "the package was not installed":
+			case "tampered":
 				want = append(want, asset+".sig", asset)
 				written := strings.Index(commands, "ubiformat /dev/mtd8")
 
