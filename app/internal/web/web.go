@@ -540,9 +540,11 @@ func (s *Server) updateCore(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "current", keyVersion: running})
 	case errors.Is(err, update.ErrClockNotSet):
 		apiErrorCode(w, http.StatusServiceUnavailable, apierror.ClockNotSet, update.ErrClockNotSet.Error())
+	case errors.Is(err, update.ErrReleaseList):
+		s.log.Warn("release list failed", "err", err)
+		apiError(w, http.StatusBadGateway, "the SoundTap release list could not be fetched")
 	default:
-		// The release list and the package live on GitHub: an upstream failure.
 		s.log.Warn("core update download failed", "err", err)
-		apiError(w, http.StatusBadGateway, "the Core release could not be downloaded")
+		apiError(w, http.StatusBadGateway, "the SoundTap release could not be downloaded")
 	}
 }

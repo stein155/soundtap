@@ -323,7 +323,7 @@ test-go: go-dist
 	@$(GO_RUN) sh -c 'unformatted=$$(gofmt -l ./cmd ./internal ./oled) && \
 		{ test -z "$$unformatted" || { echo "gofmt needed: $$unformatted"; exit 1; }; } && \
 		GOOS=linux GOARCH=arm GOARM=7 go build ./... && GOOS=darwin GOARCH=arm64 go build ./... && \
-		go vet ./... && go test -tags integration -shuffle=on -timeout 300s ./...'
+		go vet -tags integration ./... && go test -tags integration -shuffle=on -timeout 300s ./...'
 
 # internal/web alone needs 130-290 s under -race on a shared runner.
 test-go-race: go-dist

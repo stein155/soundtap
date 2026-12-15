@@ -5,6 +5,8 @@
 # configured to the project's contracts below rather than turned off. Only the linters
 # golangci-lint itself marks deprecated stay off, because their successors are on.
 version: "2"
+run:
+  build-tags: [integration]
 linters:
   default: all
   disable:

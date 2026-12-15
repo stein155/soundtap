@@ -212,6 +212,9 @@ func (r Release) Withdrawn() bool {
 	return false
 }
 
+// ErrReleaseList means the check failed before a package could be selected.
+var ErrReleaseList = errors.New("could not fetch the SoundTap release list")
+
 // ErrCoreCurrent means no published Core release is newer than the running one.
 var ErrCoreCurrent = errors.New("no newer SoundTap release")
 
@@ -308,7 +311,11 @@ func (m *Manager) OpenCore(ctx context.Context, running string) (CorePackage, er
 
 	rel, err := m.LatestCore(ctx, running)
 	if err != nil {
-		return CorePackage{}, err
+		if errors.Is(err, ErrClockNotSet) {
+			return CorePackage{}, err
+		}
+
+		return CorePackage{}, fmt.Errorf("%w: %w", ErrReleaseList, err)
 	}
 
 	if rel == nil {

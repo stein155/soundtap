@@ -23,6 +23,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A first install from Bose's software could finish, then come back up on Bose: once SoundTap's boot chain was written, Bose's updater went on to its own bootloader step and wrote Bose's bootloader and settings back over it. The installer now pauses Bose's updater before it touches the boot chain, and lets it go again only if the install stops before the switch.
 - A SoundTap install from Bose's software right after a recovery over the USB cable could come back up on Bose: most likely because the recovery tool's boots were counted as failed boots of the new system, so the speaker fell back at once. The recovery tool's bootloader no longer counts its boots, and the installer starts the count over when it writes SoundTap's bootloader. Cut the speaker's power once a recovery run is over.
 - An install from Bose's software now keeps its log on the speaker's persistent storage (`/mnt/nv/soundtap-installer.log`) as well as in memory, so an install that stops and that Bose's updater restarts still leaves a record of which step failed.
+- When the speaker cannot check for SoundTap releases, the update action now says so instead of reporting a failed package download.
 
 ## [v0.1.0-alpha.33] - 2026-12-15
 
