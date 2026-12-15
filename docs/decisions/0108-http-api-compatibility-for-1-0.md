@@ -64,8 +64,7 @@ keeps working for at least one full minor release and at least 90 days before a 
 and raises `api`. A security fix may shorten this. Stored data follows
 [ADR 0120](0120-on-box-state-migrates.md) instead.
 
-**Maintenance.** SoundTap Core and the SoundTap app release independently. During alpha, fixes go
-to the latest release of each lane. From 1.0, after a new minor release, the previous minor gets
+**Maintenance.** During alpha, fixes go to the latest SoundTap release. From 1.0, after a new minor release, the previous minor gets
 security and data-loss fixes for 90 days, as a patch release on the same `api` level. Older
 releases update forward; no downgrade is tested.
 

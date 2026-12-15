@@ -26,6 +26,7 @@ from mock_update_server import MODELS, PREVIEW_MODELS, build_index  # noqa: E402
 
 REPO = "stein155/soundtap"
 VERSION = "0.4.0"
+# Old os-v feeds require the original filenames for compatibility.
 NAME = f"SoundTap-Core-{VERSION}.stu"
 URLPATH = f"{REPO}/releases/download/os-v{VERSION}"
 URL = f"https://github.com/{URLPATH}/{NAME}"

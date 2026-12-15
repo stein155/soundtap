@@ -466,7 +466,7 @@ class PackageTable(unittest.TestCase):
 
     def test_env_tool_recipes(self) -> None:
         """The environment tool's recipes name the table's tree, kernel and module type."""
-        tool = load("wla_env", "os/support/uboot_recipes.py")
+        tool = load("uboot_env", "os/support/uboot_recipes.py")
         for variant, files in tool.MODELS.items():
             v = BOOTED[variant.decode()]
             with self.subTest(variant=variant.decode()):

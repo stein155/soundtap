@@ -1,6 +1,6 @@
 # 0035. Releases: two lanes, versioned in the repo, built cold, signed in a protected environment
 
-The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
+This historical two-lane design was superseded by [ADR 0140](0140-one-soundtap-release.md).
 
 The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
 
@@ -33,7 +33,7 @@ like one version stream.
 `stein155/soundtap` is the only repository: everything that runs on a speaker is built and released
 from it. It releases on two lanes:
 
-- **SoundTap Core** (tag `os-vX.Y.Z`): everything that boots, delivered as the universal STU
+- **SoundTap** (tag `os-vX.Y.Z`): everything that boots, delivered as the universal STU
   ([ADR 0008](0008-one-universal-stu.md)).
 - **SoundTap app** (tag `app-vX.Y.Z`): soundtapd with the UI embedded, one binary per architecture,
   installed through `/api/soundtapd`, which keeps it in `/mnt/nv` and rolls it back
@@ -47,22 +47,17 @@ so a Core install never needs an app update afterwards.
 
 ### Names and versions
 
-The Core release is **SoundTap Core X.Y.Z**, file `SoundTap-Core-X.Y.Z.stu` (with `-sources.tar`,
-`.cdx.json` and `.sha256` beside it), and the preview package `SoundTap-Core-X.Y.Z-preview.stu`
+The Core release is **SoundTap X.Y.Z**, the production STU (with `-sources.tar`,
+`.cdx.json` and `.sha256` beside it), and the preview STU
 with its own `.sha256` and `.sig`, the only one the preview models install from
 ([ADR 0133](0133-more-soundtouch-models-from-stock.md)). The app release is **SoundTap app X.Y.Z**, file
 `SoundTap-app-X.Y.Z-armv7.bin`. "SoundTap" alone is the product; "soundtapd" is not shown to users.
-The layer is called Core rather than OS because "OS" reads as a claim to be a general-purpose
-operating system and collides with the plain word in prose. The user-facing word is Core
-everywhere (prose, UI strings, `os-release` `NAME` and `PRETTY_NAME`, release tooling); Go packages,
-identifiers, the `os/` directory, the `os-v` tags, `/etc/soundtap/os-api`, `os/VERSION` and JSON
-fields keep "os".
 
 The versions live in the repository: `os/VERSION` for Core and app/VERSION for the app. A release
 is cut by raising the file in a PR; `release.yml` reads it, takes no version input, and refuses a
 tag that already exists. Every build says what it is: the image writes the Core version to
 `/etc/soundtap/os-version` and `/etc/os-release` and stamps soundtapd with `app-v` plus
-app/VERSION; `/api/version` returns `os` and `app`, and the UI shows "SoundTap Core X.Y.Z · app
+app/VERSION; `/api/version` returns `os` and `app`, and the UI shows "SoundTap X.Y.Z · app
 X.Y.Z". A plain `go build` says `dev`. Release notes are generated per lane by
 `tools/release/notes.py`.
 
@@ -219,7 +214,7 @@ Alternatives that lost:
 - An alpha has no hardware approval: an owner who installs one runs software whose hardware
   checklist has not passed on every model. Its notes say so, and no speaker on a release moves
   onto one by itself.
-- Release tooling matches only the `SoundTap-Core-*` and `SoundTap-app-*` asset names.
+- Release tooling matches only the firmware and `SoundTap-app-*` asset names.
 - Speakers find releases at `stein155/soundtap` (`update.Repo`) anonymously, so the repository
   must stay public for them to see any.
 

@@ -31,7 +31,7 @@ CACHE=${CACHE_ROOT}
 # hand if a human wants the banner to say something newer -- that is the only thing it
 # affects.
 #
-# It lives in a file rather than here because build-wla-stu.sh calls this script and used to
+# It lives in a file rather than here because the STU builder calls this script and used to
 # export its own value from HEAD first, which won every time: the default below only applies
 # when nothing is set, and something always was. One file, read by both.
 : "${SOURCE_DATE_EPOCH:=$(cat "${REPO}/os/bootloader/source-date-epoch" || true)}"

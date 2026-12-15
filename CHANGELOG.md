@@ -11,8 +11,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Changed
 
+- The release guides and bootloader tools now use the same SoundTap name across models.
 - Every SoundTap alpha now also sends the Android app to Google Play's open test, so people can try new versions of the app without installing it by hand.
-- The guides, the installer and the hardware checklist now say what recovery has run, on every route. The USB stick: the SoundTouch 20 took the SoundTap file and Bose's file (2026-12-14); the SoundTouch 10 took the SoundTap file (2026-11-28) and Bose's file (2026-12-04, a development build; a rerun on the current software is planned); the SoundTouch 300 has had no stick run yet; the Wireless Link has no stick route and recovers over ROM USB. The ROM-USB tool `soundtap-recovery` is proven on the Wireless Link (backup of all 13 partitions, check, boot-chain repair, install and rescue, 2026-12-03 and 2026-12-04) and counts for the other models by the owner's decision of 2026-12-02; the SoundTouch 20 needs its BUSY pad held.
+- The guides, the installer and the hardware checklist now say what recovery has run, on every route. The USB stick: the SoundTouch 20 took the SoundTap file and Bose's file (2026-12-14, confirmed by the owner on 2026-12-15); the SoundTouch 10 took the SoundTap file (2026-11-28) and Bose's file (2026-12-04, a development build; a rerun on the current software is planned); the SoundTouch 300 has had no stick run yet; the Wireless Link has no stick route and recovers over ROM USB. The ROM-USB tool `soundtap-recovery` is proven on the Wireless Link (backup of all 13 partitions, check, boot-chain repair, install and rescue, 2026-12-03 and 2026-12-04) and counts for the other models by the owner's decision of 2026-12-02; the SoundTouch 20 needs its BUSY pad held.
 
 ### Fixed
 

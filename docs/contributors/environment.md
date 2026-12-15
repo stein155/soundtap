@@ -35,7 +35,7 @@ other hardware workers.
 | `IR_RELEASE_GRACE_MS` | `internal/hw/ir.go` | how long a key counts as held without a repeat | 150 ms |
 | `LEDS` | `internal/hw/led.go`, `internal/hw/led_wla.go` | lamp directory override | model table; ST10/ST20 prefer detected gpio-leds in `/sys/class/leds`; WLA uses `/sys/class/leds` |
 | `GOMEMLIMIT` | `cmd/soundtapd/main.go` | Go memory limit; soundtapd sets its own when unset | soundtapd's limit |
-| `SOUNDTAP_FIRMWARE` | `cmd/soundtapd/audio_sink.go`, `cmd/soundtapd/main.go`, `internal/speakerstate/backend.go`, `internal/update/update.go` | `1`: enable firmware-specific runtime behaviour; OS and app updates use their separate lanes | non-firmware runtime defaults |
+| `SOUNDTAP_FIRMWARE` | `cmd/soundtapd/audio_sink.go`, `cmd/soundtapd/main.go`, `internal/speakerstate/backend.go`, `internal/update/update.go` | `1`: enable firmware-specific runtime behaviour; updates install the whole system | non-firmware runtime defaults |
 | `SOUNDTAP_APLAY` | `cmd/soundtapd/alsa_pcm.go` | set: the Wireless Link plays its DAC through aplay like the other models, and a source switch no longer takes the DAC ring back | soundtapd plays the Wireless Link's DAC itself |
 | `SOUNDTAP_LOG_LEVEL` | `cmd/soundtapd/main.go` | `debug`, `info`, `warn`, `error` | `info` |
 | `SOUNDTAP_DEVICE_ID` | `cmd/soundtapd/identity.go` | override the device id | the SoC's MAC |

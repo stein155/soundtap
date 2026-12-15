@@ -4,27 +4,26 @@ Status: accepted — 2026-10-07
 
 ## Context
 
-SoundTap ships on two release lanes, SoundTap Core and the SoundTap app
-([ADR 0035](0035-releases.md)), and is built from one Buildroot profile
+SoundTap ships as one release ([ADR 0140](0140-one-soundtap-release.md)), and is built from one Buildroot profile
 ([ADR 0011](0011-one-buildroot-pipeline.md)). A reader has to be able to tell from the tree what
-ships and what does not, and which lane a file belongs to. Buildroot needs an external tree of its
+ships and what does not, and which component a file belongs to. Buildroot needs an external tree of its
 own, and host tooling (CI checks, release scripts, bench and rescue scripts) must never end up in
 the image.
 
 ## Decision
 
 Every file belongs to one of five parts, each with an owner and a lifecycle, to a slim `tools/`
-of host tooling that ships nothing, or to `releases/`, the record of what each Core release was
+of host tooling that ships nothing, or to `releases/`, the record of what each release was
 tested with:
 
 | Directory | What it is |
 | --- | --- |
 | `app/` | The SoundTap app: `soundtapd` (Go) and its React frontend. `app/oled/design/` holds the ST20 panel's design and the tools that bake its atlas and goldens. |
-| `os/` | SoundTap Core, and the Buildroot external tree (`BR2_EXTERNAL=os`). `os/VERSION`. |
+| `os/` | The operating system and the Buildroot external tree (`BR2_EXTERNAL=os`). `os/VERSION`. |
 | `bco/` | The ST20's BCO network processor: SoundTap's app (`app/`), WiLD core (`wild/`) and image packer (`tools/`). |
 | `recovery/` | `soundtap-recovery` and the developer recovery tools: the ROM-USB loader (`loader/`, C), the commands (`soundtap_recovery/`, Python), the NAND backup and restore scripts (`scripts/`) and their tests (`tests/`). It ships nothing into the image. |
 | `docs/` | The documentation and its site; `docs/tools/` makes the README's images and holds the MkDocs hook. |
-| `releases/` | Each Core release's hardware reports and their evidence files, `releases/os-vX.Y.Z/`, as tested; `sign.yml` signs a release only against them ([ADR 0035](0035-releases.md)). Nothing in it ships. |
+| `releases/` | Each release's hardware reports and their evidence files, `releases/vX.Y.Z/`, as tested; `sign.yml` signs a release only against them ([ADR 0035](0035-releases.md)). Nothing in it ships. |
 | `tools/` | Host tooling that delivers nothing into the image: `ci/` (the CI entry points and helpers: repository lints, licence checks, `buildroot-reuse.sh`, the fake speaker), `release/` (notes, approval, signing, the feed check and mock update server), `hil/` (bench scripts against a speaker) and `dev/` (the developer loop behind `make dev`). |
 
 Nothing in `tools/` or `recovery/` goes into the image or the STU: Buildroot, `make os` and `make image-check`

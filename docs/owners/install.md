@@ -26,7 +26,8 @@ You do not need to download an app. Once SoundTap is on your speaker, open
 | [6. Going back to Bose](#6-going-back-to-bose) | Bose's own update file on the speaker's Updates page |
 
 A USB stick is the last resort when steps 3 and 4 both failed. It has worked on the SoundTouch 10
-and 20; the Wireless Link and the SoundTouch 300 have no run: see [USB stick](#usb-stick).
+and 20. The [USB stick](#usb-stick) has not been tested on the SoundTouch 300. The Wireless Link
+uses ROM USB instead. SoundTap's own `soundtap-recovery` tool has been proven on the Wireless Link.
 
 Also in this guide: [Updating](#updating) · [Buttons that always work](#buttons-that-always-work) ·
 [SoundTouch 300](#soundtouch-300) · [USB stick](#usb-stick) ·

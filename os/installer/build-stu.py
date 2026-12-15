@@ -598,8 +598,8 @@ def build_parser() -> argparse.ArgumentParser:
     """Return the command-line parser: the universal package is the only shape."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=REPO / "dist/Update-soundtap.stu")
-    ap.add_argument("--mlo", type=Path, help="TI GP-headered WLA SPL/MLO")
-    ap.add_argument("--u-boot", type=Path, help="legacy-uImage WLA U-Boot")
+    ap.add_argument("--mlo", type=Path, help="TI GP-headered SoundTap SPL/MLO")
+    ap.add_argument("--u-boot", type=Path, help="legacy-uImage SoundTap U-Boot")
     ap.add_argument("--target", choices=("soundtap-tri",), default="soundtap-tri")
     ap.add_argument("--installer", type=Path, help="repo-built installer, module 0")
     ap.add_argument("--tri-model", action="store_true",

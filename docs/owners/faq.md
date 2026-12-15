@@ -518,9 +518,8 @@ nothing, so there the page tells you when to hold. If another request comes in
 meanwhile, it replaces the first, and the first request's page says so. Everything else, such
 as volume, sources and presets, works without a hold.
 
-Updates the speaker fetches itself need no hold: *Update now*, *Update* on a newer app or
-SoundTap (it asks once, then the speaker updates and restarts by itself; for SoundTap
-Core not yet tested on a speaker), and choosing a specific release (an older one included). Every file you upload asks for the hold, with or
+Choose *Update* to have the speaker fetch a newer signed release. Confirm once in the app.
+The speaker updates and restarts without a button hold. Every file you upload asks for the hold, with or
 without its `.sig`: your own build, Bose's update file, or a release you downloaded. These are
 the production rules; on alpha images a device confirmation token can stand in for the hold.
 See [ADR 0055](../decisions/0055-household-token-and-windows.md) and

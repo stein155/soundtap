@@ -138,6 +138,7 @@ def read_index(path: str | Path, repo: str, *, preview: bool = False) -> tuple[s
         msg = f"the index points at {host}/{urlpath}, not a release of {repo} on {HOST}"
         raise FeedError(msg)
     version = m.group(2)
+    # Old os-v feeds require the original filename for compatibility.
     want_name = f"SoundTap-{'Core-' if m.group(1) else ''}{version}{'-preview' if preview else ''}.stu"
     if name != want_name:
         msg = f"the index names {name}, not {want_name}"

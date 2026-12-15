@@ -39,7 +39,7 @@ diff --git a/common/spl/spl_nand.c b/common/spl/spl_nand.c
 + */
 +#define SOUNDTAP_UBOOT_NAME	"U-Boot SoundTap RAM net"
 +/*
-+ * Our U-Boot's name before it was model-neutral. It is ours as well, so this SPL does not take
++ * For compatibility with old releases, recognize the old header so this SPL does not take
 + * an older U-Boot of ours for Bose's, whichever copy an update has reached.
 + */
 +#define SOUNDTAP_UBOOT_OLD_NAME	"U-Boot WLA RAM net"

@@ -239,7 +239,7 @@ func coreVersion(tag string) (release.Version, bool) {
 }
 
 // coreAsset names the package a release carries: v1.2.3 has SoundTap-1.2.3.stu, and an
-// os-v tag (up to the 0.1.0-alpha.22 bridge) has SoundTap-Core-1.2.3.stu.
+// os-v tag keeps the old filename for compatibility through 0.1.0-alpha.22.
 func coreAsset(tag string) (string, bool) {
 	if _, ok := coreVersion(tag); !ok {
 		return "", false

@@ -34,9 +34,9 @@ spec = importlib.util.spec_from_file_location("stu_check", REPO / "os/support/st
 stu_check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stu_check)
 
-spec = importlib.util.spec_from_file_location("wla_env", REPO / "os" / "support" / "uboot_recipes.py")
-wla_env = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(wla_env)
+spec = importlib.util.spec_from_file_location("uboot_env", REPO / "os" / "support" / "uboot_recipes.py")
+uboot_env = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(uboot_env)
 
 spec = importlib.util.spec_from_file_location("uboot_env", REPO / "os" / "support" / "uboot_env.py")
 uboot_env = importlib.util.module_from_spec(spec)
@@ -1802,7 +1802,7 @@ class TestEnvRecipesPerModel(unittest.TestCase):
     def test_every_model_gets_its_own_names(self) -> None:
         """Each model's rendered recipes equal uboot_recipes.py's for that model."""
         for variant in (b"binky", b"rhino", b"spotty", b"ginger"):
-            self.assertEqual(self.rendered(variant.decode()), list(wla_env.recipes(variant)),
+            self.assertEqual(self.rendered(variant.decode()), list(uboot_env.recipes(variant)),
                              f"{variant.decode()} recipes differ from uboot_recipes.py")
 
     def test_a_board_that_cannot_read_its_variant_fails_closed(self) -> None:

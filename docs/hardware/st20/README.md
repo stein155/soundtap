@@ -1,7 +1,7 @@
 # SoundTouch 20
 
-The ST20 has two CPUs. The **SCM** (TI AM335x, Linux) is the main CPU and runs SoundTap
-Core, like the ST10. The **BCO** (BridgeCo DM870) is the speaker's network card: on stock
+The ST20 has two CPUs. The **SCM** (TI AM335x, Linux) is the main CPU and runs SoundTap,
+like the ST10. The **BCO** (BridgeCo DM870) is the speaker's network card: on stock
 it owned Wi-Fi and Ethernet and NATed the LAN to the SCM; under SoundTap it runs SoundTap's own
 application image and passes frames to the SCM over USB
 ([ADR 0031](../../decisions/0031-bco-network-card.md)). Boot, install and update follow the

@@ -8,8 +8,8 @@ Status: accepted — 2026-11-25, revised 2026-11-28
 
 ## Context
 
-Releases come in two lanes, the SoundTap app (`app-v*`, soundtapd with the UI) and SoundTap
-Core (`os-v*`, an STU) ([ADR 0035](0035-releases.md)). Without a route of its own a speaker
+Releases come in two lanes, the SoundTap app (`app-v*`, soundtapd with the UI) and SoundTap firmware
+(`os-v*`, an STU) ([ADR 0035](0035-releases.md)). Without a route of its own a speaker
 gets a release only when its owner hears about it, downloads the asset and its `.sig` and
 uploads both; a production image has no SSH ([ADR 0119](0119-no-ssh-in-production.md)), so a
 fix reached nobody by itself.
@@ -49,7 +49,7 @@ file; `/tmp` is too small.
   below the security floor `NoPressFloor`, which a security fix raises: an older tag is
   refused with 409 before anything is fetched, and goes in only as an upload with the press.
 
-### SoundTap Core
+### SoundTap
 
 `GET /api/releases` also reports `core`: the running version (`/etc/soundtap/os-version`) and
 the highest non-draft, not withdrawn `os-v` release the speaker is offered when it is newer: a

@@ -238,7 +238,7 @@ RELEASE_BASE = "https://github.com/stein155/soundtap/releases/download/"
 def rel(tag: str, **extra: object) -> dict[str, object]:
     """One entry of GitHub's release list, with the feed assets unless assets says otherwise."""
     assets = [{"name": n, "browser_download_url": f"{RELEASE_BASE}{tag}/{n}"}
-              for n in ("SoundTap-Core.stu", "soundtouch", "soundtouch-preview")]
+              for n in ("SoundTap.stu", "soundtouch", "soundtouch-preview")]
     return {"tag_name": tag, "draft": False, "body": "notes", "assets": assets, **extra}
 
 

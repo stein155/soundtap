@@ -59,9 +59,9 @@ needed if userspace timing proves too loose on hardware.
 
 **Previews install from a preview package of their own.** Every Core release carries two
 packages, built together by `os/installer/build-universal-stu.sh`:
-- `SoundTap-Core-X.Y.Z.stu`, the universal package. Its installer (module 0) refuses a
+- `SoundTap-X.Y.Z.stu`, the universal package. Its installer (module 0) refuses a
   Preview board before it opens NAND.
-- `SoundTap-Core-X.Y.Z-preview.stu`, the preview package: the same package with module 0
+- `SoundTap-X.Y.Z-preview.stu`, the preview package: the same package with module 0
   swapped for the installer built with `-DSOUNDTAP_PREVIEW_PACKAGE`
   (`SOUNDTAP_PREVIEW=1 os/installer/module/build.sh`). Only that installer installs on a Preview
   board; on every other model it installs as the main one does.

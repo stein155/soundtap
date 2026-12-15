@@ -240,8 +240,7 @@ flowchart TB
 The ST10, ST20 and Wireless Link run SoundTap's SPL, U-Boot, kernel and rootfs since 2026-09-30
 ([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md)), the ST300 since its first install
 (2026-11-15). SoundTap's U-Boot implements
-USB-stick recovery with Vol- + Preset 4 (ST10/ST20) or both buttons (WLA; the owner dropped the
-Wireless Link's stick route on 2026-12-01, it recovers over ROM USB). The ST300 starts it
+USB-stick recovery with Vol- + Preset 4 (ST10/ST20). The Wireless Link uses ROM USB. The ST300 starts it
 with its remote's combo, passed on by the soundbar processor. Holding the keys is the
 authorization: no signature is read ([ADR 0130](../decisions/0130-usb-stick-recovery.md)).
 `Update.stu` must check out CRC for CRC and is hashed before anything is erased and again
@@ -331,7 +330,7 @@ flowchart LR
   UI --> API["POST /api/core-update"] --> SLOT[Verified stream into the spare slot] --> REBOOT[Restart]
 ```
 
-soundtapd ships only inside a Core release: there is no separate app upload, and the init
+soundtapd ships only inside a SoundTap release: there is no separate app upload, and the init
 script removes override files an older release left in `/mnt/nv/soundtap`
 ([ADR 0052](../decisions/0052-soundtapd-lifecycle.md)). `internal/osapi/level` is the
 contract: the OS installs it as `/etc/soundtap/os-api`, the app embeds it. Raise it in any commit that
@@ -413,7 +412,7 @@ MULTIROOM and, as a muted anchor holding the group, on a leader while it has or 
 to have followers and for a minute after. An idle speaker in standby runs none
 ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md)). The stream between speakers
 is lossless FLAC (level 1, 48 kHz 16-bit stereo), not PCM: the leader encodes once, every
-snapclient decodes, and a follower on a Core without FLAC cannot follow.
+snapclient decodes, and a follower on an image without FLAC cannot follow.
 
 Snapcast lines up the clients' outputs; what comes after that differs per speaker. Each
 speaker measures its own chain (bus FIFO, Mixer queue, aplay's pipe, ALSA ring). A
@@ -467,14 +466,14 @@ flowchart LR
   HW --> REP["hardware reports PR: releases/vX.Y.Z/"]
   CB -. alpha X.Y.Z-alpha.N: no hardware reports, a prerelease .-> REL
   REL --> SIGN[sign.yml in the release environment, main only:<br/>release key secret, still a draft]
-  REP -. a Core release X.Y.Z: the four reports on main .-> SIGN
+  REP -. a SoundTap release X.Y.Z: the four reports on main .-> SIGN
   SIGN --> OWN[maintainer's bench speakers: signed upload]
   OWN --> PUB[sign.yml publish=true; release carries update feeds]
   LINT -. must have passed on the commit .-> REL
 ```
 
 - Every workflow runs on GitHub-hosted runners and calls the repository's own entry points, `tools/ci/run-ci.sh` and `tools/ci/run-build.sh`, which a developer's own build machine runs too ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)).
-- Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a Core release is signed against its four hardware reports in `releases/vX.Y.Z/` ([ADR 0035](../decisions/0035-releases.md)).
+- Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a SoundTap release is signed against its four hardware reports in `releases/vX.Y.Z/` ([ADR 0035](../decisions/0035-releases.md)).
 - Speakers trust two compiled release keys, the active one and a reserve, in soundtapd; the USB stick at power-on checks no signature ([ADR 0130](../decisions/0130-usb-stick-recovery.md)). Only a signed release the speaker fetches itself installs without anyone at the speaker, in one tap on the Updates page, and only a release newer than the running one; every upload, signed or not, waits for the hold on the speaker, and an own build or any other `.stu` installs unsigned that way on any profile. The first-install feed `updates/soundtouch` and the preview models' `updates/soundtouch-preview` are held to a signed release by code-owner review and `feed.yml` ([ADR 0048](../decisions/0048-signed-updates.md), [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), [RELEASING.md](../../RELEASING.md#the-first-install-feed)).
 - One pipeline: Buildroot, one profile `os/configs/soundtap_defconfig` ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)). `make os` builds it, `make stu` packages it with
   `os/installer/build-universal-stu.sh`. Neither the repository nor the STU holds Bose files

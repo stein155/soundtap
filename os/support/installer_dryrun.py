@@ -75,7 +75,7 @@ def gate_bose_uboot() -> bytes:
 
 def load_gate() -> ModuleType:
     """Load the offline installer gate, whose helpers the dry run shares."""
-    spec = importlib.util.spec_from_file_location("wla_gate", GATE)
+    spec = importlib.util.spec_from_file_location("installer_gate", GATE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -220,19 +220,19 @@ def check_spotty(flash: Path, log: str) -> list[str]:
 
 
 def check_result(flash: Path, log: str, *, bootloaders: bool) -> list[str]:
-    """Return what the WLA install got wrong: images, slot selection, recipes and boot chain."""
+    """Return what the SoundTap install got wrong: images, slot selection, recipes and boot chain."""
     kernel = (flash / "NAND.Kernel-Pong").read_bytes()
     rootfs = (flash / "NAND.File-System-Pong").read_bytes()
     entries, problems = written_env(flash, bootloaders=bootloaders)
     problems += install_problems(kernel, rootfs, entries, log)
     # The recipes and the boot chain are one decision, and it has to hold in both directions.
     spec = importlib.util.spec_from_file_location(
-        "wla_env", Path(__file__).resolve().parents[2] / "os" / "support" / "uboot_recipes.py")
-    wla_env = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(wla_env)
-    ours_args, stock_args, slot = wla_env.ARGS
-    mainline = (wla_env.PING, wla_env.PONG, slot, ours_args, stock_args,
-                wla_env.MTDIDS, wla_env.MTDPARTS)
+        "uboot_env", Path(__file__).resolve().parents[2] / "os" / "support" / "uboot_recipes.py")
+    uboot_env = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(uboot_env)
+    ours_args, stock_args, slot = uboot_env.ARGS
+    mainline = (uboot_env.PING, uboot_env.PONG, slot, ours_args, stock_args,
+                uboot_env.MTDIDS, uboot_env.MTDPARTS)
     written = set(entries)
     if not bootloaders:
         # Without our U-Boot the board keeps booting on the vendor's, which needs the vendor's
@@ -327,7 +327,7 @@ def main() -> None:
         for problem in problems:
             print(f"DRY RUN PROBLEM: {problem}", file=sys.stderr)
         raise SystemExit(1)
-    print(f"WLA STOCK-ROUTE DRY RUN PASS: {args.package} installs cleanly "
+    print(f"SOUNDTAP STOCK-ROUTE DRY RUN PASS: {args.package} installs cleanly "
           f"({len(stream):,} streamed bytes)")
     if temporary:
         temporary.cleanup()

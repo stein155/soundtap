@@ -29,8 +29,7 @@ name, beyond the owner's ruling that it stays).
 - Buildroot packages, configs and symbols are `soundtap*` (`BR2_PACKAGE_SOUNDTAP*`), and STU
   module names are `soundtap-*`.
 - The repository is `stein155/soundtap`, where development happens and releases are published,
-  and the Go module path is `github.com/stein155/soundtap/app`. The release lanes, SoundTap Core
-  and the SoundTap app, are named in [ADR 0035](0035-releases.md).
+  and the Go module path is `github.com/stein155/soundtap/app`. [ADR 0140](0140-one-soundtap-release.md) describes the release.
 - **Boot ABI.** The kernel command-line keys `soundtap.nandroot`, `soundtap.watchdog` and
   `soundtap.ram`, the U-Boot environment entry `soundtap_args`, the serial markers
   `SOUNDTAP-UB:nn` and `SOUNDTAP-SPL:nn`, the TFTP names `soundtap-ram-nand.itb` and

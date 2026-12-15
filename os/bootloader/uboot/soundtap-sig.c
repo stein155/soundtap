@@ -262,7 +262,7 @@ const char *st_result_text(int result)
 	case ST_BAD_SIGNATURE:
 		return "the signature does not verify against the release keys";
 	case ST_WRONG_KIND:
-		return "signed as an app, not SoundTap Core";
+		return "signed as an app, not SoundTap";
 	case ST_WRONG_PROFILE:
 		return "an alpha package, and this is not an alpha image";
 	case ST_STOCK:

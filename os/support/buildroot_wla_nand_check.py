@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Hold the WLA Buildroot profile to its contract.
+"""Check the Wireless Link in the shared Buildroot profile.
 
 Which partitions Linux may write is decided in the device trees themselves, not by a
 build-time sed.
@@ -47,7 +47,7 @@ MIN_SPLIT_PARTS = 2
 
 def fail(message: str) -> Never:
     """Stop the check with message, naming the profile."""
-    msg = f"WLA Buildroot profile: {message}"
+    msg = f"Buildroot profile (Wireless Link): {message}"
     raise SystemExit(msg)
 
 
@@ -70,9 +70,9 @@ def check_gadget_console() -> None:
     post_build = BOARD / "post-build.sh"
     gadget = ROOT / "os/overlay/etc/init.d/gadget-console"
     if "::sysinit:/etc/init.d/gadget-console" not in overlay.read_text():
-        fail("WLA inittab does not start the USB gadget console")
+        fail("inittab does not start the USB gadget console")
     if not gadget.is_file() or "gadget-console" not in post_build.read_text():
-        fail("WLA post-build does not install the USB gadget console")
+        fail("post-build does not install the USB gadget console")
     # This script is the first ::sysinit: entry, and BusyBox init runs those to completion in
     # order. Opening /dev/ttyGS0 blocks until a USB host has the port open, so a synchronous
     # write here stops the whole boot on a board with no cable in it -- measured 2026-09-15:
@@ -101,7 +101,7 @@ def check_rootfs_contract() -> None:
     # package the image answered "installable" on /api/firmware while being unable to
     # write a single page, and returning the board to stock needed a mask-ROM RAM boot.
     if "BR2_PACKAGE_MTD=y" not in defconfig:
-        fail("WLA profile has no mtd-utils: the speaker cannot write its own NAND")
+        fail("Buildroot profile has no mtd-utils: the speaker cannot write its own NAND")
     volume_lebs = NAND_GEOMETRY["volume_lebs"]
     volume_size = volume_lebs * UBI_LEB
     for profile in ("nand",):
@@ -130,7 +130,7 @@ def check_rootfs_contract() -> None:
     if "binky_sm2.dtb" not in post_build:
         fail("post-build does not install the WLA device tree for U-Boot")
     if "uImage-binky" not in (ROOT / "os/board/image/post-build.sh").read_text():
-        fail("post-build does not install the WLA kernel for U-Boot")
+        fail("post-build does not install the universal kernel for U-Boot")
 
 
 def check_bluetooth() -> None:
@@ -235,7 +235,7 @@ def check_bluetooth_audio() -> None:
     if not bus.is_file():
         fail("WLA overlay has no asound.conf.bus: ALSA clients bypass the source bus")
     if "/run/soundtap/source.pcm" not in bus.read_text():
-        fail("WLA asound.conf.bus does not route the default PCM into the source bus")
+        fail("asound.conf.bus does not route the default PCM into the source bus")
     # "plug" on its own converts nothing: the conversions live in separate alsa-lib
     # plugins. Without "rate" and "linear" the card runs at 46875 Hz in S32_LE while
     # soundtapd feeds plughw:0,0 48000 Hz S16_LE, and ALSA passes both through unchanged

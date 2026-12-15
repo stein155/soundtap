@@ -187,7 +187,7 @@ def rewrite(entries: list[bytes]) -> list[bytes]:
             out.append(entry)
     for key, found in seen.items():
         if not found:
-            msg = f"environment has no {key}; this is not a WLA environment"
+            msg = f"environment has no {key}; this is not a SoundTap environment"
             raise SystemExit(msg)
     # Replace or append; Bose's environment has neither. Every occurrence goes, not just
     # the first: a hand-edited environment can carry a key twice, and which one U-Boot

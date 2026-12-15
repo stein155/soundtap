@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The WLA's lab U-Boot for RAM boots: its builder, patches and check_uboot_ram.py."""
+"""SoundTap's lab U-Boot for RAM boots: its builder, patches and check_uboot_ram.py."""
 import os
 import re
 import shutil
@@ -237,7 +237,7 @@ class UBootRamCheckTest(unittest.TestCase):
         header = bytearray(64)
         __import__("struct").pack_into(">7I4B32s", header, 0, 0x27051956, 0, 0,
                                         len(payload), 0x80100000, 0x80100000,
-                                        zlib.crc32(payload), 17, 2, 5, 0, b"WLA")
+                                        zlib.crc32(payload), 17, 2, 5, 0, b"SoundTap")
         __import__("struct").pack_into(">I", header, 4, zlib.crc32(header))
         check(bytes(header) + payload, payload)
         header[0] ^= 1
@@ -260,7 +260,7 @@ class UBootRamCheckTest(unittest.TestCase):
         header = bytearray(64)
         __import__("struct").pack_into(">7I4B32s", header, 0, 0x27051956, 0, 0, 1,
                                         0x80100000, 0x80100000, zlib.crc32(payload),
-                                        17, 2, 5, 0, b"WLA")
+                                        17, 2, 5, 0, b"SoundTap")
         __import__("struct").pack_into(">I", header, 4, zlib.crc32(header))
         check(bytes(elf), "  80100000 __image_copy_start\n", bytes(header) + payload)
         with self.assertRaisesRegex(SystemExit, "ELF/map link"):
@@ -288,7 +288,7 @@ def uimage(payload: bytes, load: int = 0x80100000) -> bytes:
     """Wrap payload in a legacy uImage header loading and entering at load."""
     header = bytearray(64)
     struct.pack_into(">7I4B32s", header, 0, 0x27051956, 0, 0, len(payload), load, load,
-                     zlib.crc32(payload), 17, 2, 5, 0, b"WLA")
+                     zlib.crc32(payload), 17, 2, 5, 0, b"SoundTap")
     struct.pack_into(">I", header, 4, zlib.crc32(header))
     return bytes(header) + payload
 

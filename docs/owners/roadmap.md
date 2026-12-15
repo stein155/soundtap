@@ -10,16 +10,11 @@ design choice is closed by an ADR, not by this page.
 
 ## Where SoundTap stands
 
-Status on 2026-12-06. The newest release is 0.1.0-alpha.18, published on 2026-12-06 as SoundTap
-Core and app by `release-all.yml`, after the owner approved its rollout. It covers all four
-models: the ST10, the ST20, the ST300 and the Wireless Link. Since alpha.15 every speaker has the
-same bootloader, as Bose's own firmware does: one SPL and one U-Boot, which tell the models apart
-by the chip package.
+SoundTap ships one release for the ST10, ST20, ST300 and Wireless Link. Since alpha.15
+the same SPL and U-Boot run on all four models.
 
-`main` also carries the ST300's processor recovery for the next release: SoundTap keeps answering
-the soundbar's health checks while it is busy or restarting, and restarts the bar at most once an
-hour when it gave the module up anyway. It passed on an ST300 with a development build of the same
-code on 2026-12-06; it is not in alpha.18, so the ST300 gets a short recheck on the next release.
+SoundTap keeps answering the ST300's health checks while it is busy or restarting.
+Processor recovery passed on a development build on 2026-12-06.
 
 The package also carries previews for other SoundTouch models, worked out from Bose's software
 and never run on hardware ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md));
@@ -29,12 +24,13 @@ results are in [compatibility](compatibility.md) and the
 
 ## Done
 
+- The [Android app](https://play.google.com/store/apps/details?id=app.soundtap) finds speakers, installs SoundTap and controls playback.
 - **Release route.** `build.yml` builds `main` on the public repository, and 0.1.0-alpha.1 up
   to 0.1.0-alpha.18 were published from it. alpha.16 (2026-12-05) and alpha.18 (2026-12-06) went
   through `release-all.yml` in one run: production build, CVE check, install gates for all four
   models, signed drafts, the owner's approval of the `rollout` environment, then publication with
   the first-install feeds.
-- **Signed updates.** Published Core packages and app binaries are signed; a speaker that fetches
+- **Signed updates.** Published SoundTap packages are signed; a speaker that fetches
   a release updates after one confirmation in the app, and every upload waits for the press on
   the speaker ([ADR 0048](../decisions/0048-signed-updates.md)).
 - **No SSH in production.** Release images carry no SSH server and no root login; support goes
@@ -145,7 +141,6 @@ for 1.0 by the owner's decision; their earlier results stay in the install recor
 - [ ] A Home Assistant integration (`soundtap`, through HACS) with a full media player, so a
       speaker needs neither DLNA nor MQTT in Home Assistant. Optional: both keep working.
 - [ ] A Sendspin player, so Music Assistant plays to SoundTap speakers in sync.
-- [ ] An Android app that finds the speakers and installs SoundTap from the phone.
 
 - [ ] PR CI under 15 minutes, and a cold `build.yml` under an hour on a GitHub-hosted runner.
       CI takes 6 to 13 minutes per push to `main` and `build.yml` 29 to 82 minutes with its

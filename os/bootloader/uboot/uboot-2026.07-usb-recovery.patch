@@ -1053,7 +1053,7 @@ index 40f3f73ce..468db0c20 100644
 +/*
 + * The slot recipes our installers write: mainline_env_templates in
 + * os/installer/module/installer.c and mainlineTemplates in internal/flash/recipes.go, byte for
-+ * byte (os/tests/installer/test_wla_env_recipes.py). Index 2 takes the device tree and the
++ * byte (os/tests/installer/test_installer_env_recipes.py). Index 2 takes the device tree and the
 + * kernel, 3 the variant and the module type, 4 the variant.
 + */
 +static const char *const rt_env_templates[] = {

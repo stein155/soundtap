@@ -268,6 +268,7 @@ func TestOpenCore(t *testing.T) {
 
 		return sig
 	}
+	// Keep the old asset name for compatibility with os-v feeds.
 	asset := "/" + Repo + "/releases/download/os-v0.2.0/SoundTap-Core-0.2.0.stu"
 	sig := core(release.ProfileProduction, "0.2.0")
 	hub := github{

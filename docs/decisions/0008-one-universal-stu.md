@@ -19,7 +19,7 @@ install differently depending on which route flashed it.
 
 ### One file
 
-A release is exactly one file, `SoundTap-Core-X.Y.Z.stu`, and it installs on the ST10, the
+A release is exactly one file, `SoundTap-X.Y.Z.stu`, and it installs on the ST10, the
 Wireless Link, the ST20 and the ST300. It carries SoundTap's installer as module 0, one shared rootfs,
 one kernel (model-suffixed copies where the bootloader needs a name), per-model device trees,
 and SoundTap's SPL and U-Boot. The same file goes through every route. A first install from stock takes,
@@ -29,7 +29,7 @@ the stick under SoundTap's U-Boot). Every later update goes through SoundTap's o
 
 ```mermaid
 flowchart LR
-  STU["SoundTap-Core-X.Y.Z.stu"] --> I["soundtap-installer (module 0)"]
+  STU["SoundTap-X.Y.Z.stu"] --> I["soundtap-installer (module 0)"]
   STU --> K["kernel (one body, per-model names)"]
   STU --> R["rootfs (shared)"]
   STU --> B["SPL + U-Boot"]
@@ -49,11 +49,10 @@ version tested for each model.
 
 ### Boot module names stay as they were
 
-The package names its boot chain `soundtap-spl.binky`, `soundtap-uboot.binky` and, for the ST20's
-own SPL, `soundtap-spl.spotty`. They no longer name a model: the first two are one build for the
-ST10, the Wireless Link and the ST300. They stay because an app from alpha.12 or older scans a
-Core by exact module names in exact order, and refuses any other chain, so a Core with renamed
-or extra modules could not be installed by it. Direct updates from alpha.12 are kept, so for the
+The universal SPL and U-Boot ship as `soundtap-spl.binky` and `soundtap-uboot.binky`.
+The same SPL appears again as `soundtap-spl.spotty` for older ST20 installers. An app
+from alpha.12 or older checks the exact module names and order and refuses any other chain.
+Direct updates from alpha.12 are kept, so for the
 1.0 line the names are frozen. Every reader of 1.0 (soundtapd, the installer module,
 `rom-usb-restore.py`) also takes the bare `soundtap-spl` and `soundtap-uboot`, so a later release can
 write the neutral names once alpha.12 and older are no longer supported. The `.spotty` SPL copy

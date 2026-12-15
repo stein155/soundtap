@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The WLA product SPL: its builder and check_product_spl.py against a faked build output."""
+"""The SoundTap product SPL: its builder and check_product_spl.py against a faked build output."""
 import contextlib
 import hashlib
 import importlib.util
@@ -53,7 +53,7 @@ class ProductSplTest(unittest.TestCase):
     """The product SPL's builder."""
 
     def test_nand_marker_diagnostic_static_contract(self) -> None:
-        """The NAND marker check passes on the cached U-Boot tree that only a WLA SPL build leaves behind."""
+        """The NAND marker check passes on the cached U-Boot tree that only a SoundTap SPL build leaves behind."""
         if not (ROOT / "os/bootloader/build/cache-uboot/u-boot-2026.07").is_dir():
             self.skipTest("no cached U-Boot tree; run build-product-spl.sh first")
         subprocess.run(

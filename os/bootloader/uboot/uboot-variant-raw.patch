@@ -16,17 +16,17 @@ diff -ruN a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 +
 +#if !defined(CONFIG_XPL_BUILD)
 +/*
-+ * The Wireless Link's variant resistor, read the way the stock bootloader reads it.
++ * The board's variant resistor, read the way the stock bootloader reads it.
 + *
 + * Bose's 2014.07 samples the AM335x touchscreen ADC at boot and publishes the raw
 + * count as the environment variable `variant_raw`, which their `nand_args` then
 + * pastes into the kernel command line. Their 3.14 kernel is not CONFIG_CMDLINE_FORCE
 + * and expects to be handed it. Without this, our U-Boot can boot our own firmware but
-+ * not theirs, and the speaker loses its way back to stock -- see
-+ * docs/hardware/wla/round-trip-requirement.md.
++ * not theirs. The speaker needs this value to return to stock.
++ * The sample counts below were measured on the Wireless Link.
 + *
 + * The register sequence below is the one disassembled out of their bootloader and
-+ * recorded in docs/archive/wla/stock-variant-raw-audit-20260905.md: their setup routine at
++ * recorded on the Wireless Link: their setup routine at
 + * 0x8011b574 and their sample routine at 0x8011b510. It is reproduced from that
 + * description, not copied. Offsets and field masks are the public ones from
 + * linux/mfd/ti_am335x_tscadc.h.

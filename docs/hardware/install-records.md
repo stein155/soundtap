@@ -129,8 +129,7 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
 
 ### Wireless Link runs, 2026-11-29
 
-The owner's Wireless Link ("Zolder"), on the signed draft of 0.1.0-alpha.9 Core (`SoundTap-Core-0.1.0-alpha.9.stu`,
-sha256
+The owner's Wireless Link ("Zolder"), on the signed draft of 0.1.0-alpha.9 (sha256
 `1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf`), tested from a Raspberry Pi.
 Release approval stays with the [hardware checklist](hardware-test.md#open-hardware-checks).
 
@@ -156,7 +155,7 @@ The same speaker, tested from a Raspberry Pi with the paired client.
 - **Signed draft first.** Before the install below, on the draft of the 2026-11-29 runs: a
   notification for a URL answering 404 got HTTP 502 and the speaker stayed in standby at volume 3;
   the support bundle failed the MAC check (below).
-- **Install.** A development build of main (`SoundTap-Core-0.1.0-alpha.9.stu`, sha256
+- **Install.** A development build of main (0.1.0-alpha.9, sha256
   `763545afa2012647300575ca4745b0607feaaade415065bf5c7adace41b96109`, SSH open) through
   `POST /api/firmware?install=1` with the paired client and no press, then `POST /api/reboot`.
   PING to PONG, boot confirmed, U-Boot boot count 1, the SPL and U-Boot hashes unchanged, one
@@ -181,7 +180,7 @@ The same speaker, later that evening, tested from a Raspberry Pi with the paired
 ran ReadyMedia, Music Assistant and, for the Wi-Fi checks, a test access point on its own radio.
 No other speaker played, and no loudspeaker was attached to the Wireless Link.
 
-- **Install.** A later development build of main, reporting 0.1.0-alpha.9 (`SoundTap-Core-0.1.0-alpha.9.stu`, sha256
+- **Install.** A later development build of main, reporting 0.1.0-alpha.9 (sha256
   `1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6`, SSH open), installed through
   `POST /api/firmware?install=1` with the paired client and no press. PONG to PING, confirmed
   about 108 s after the reboot at U-Boot count 1. The SPL and U-Boot hashes were unchanged, and
@@ -351,7 +350,7 @@ writes, solid when done; refused is three slow blinks (about 3.6 s in all, easy 
 stick, no file, a CRC or read error is ten fast blinks.
 
 - **SoundTouch 10, SoundTap file: installed.** FAT32 stick through an OTG adapter, `/Update.stu` =
-  SoundTap-Core-0.1.0-alpha.7.stu (70,216,976 bytes, SHA-256 `dee3f367…5ff01`), no `.sig`, Volume
+  the 0.1.0-alpha.7 package (70,216,976 bytes, SHA-256 `dee3f367…5ff01`), no `.sig`, Volume
   Down + Preset 4 at power-on, on alpha.7's bootloaders. The Wi-Fi lamp blinked slowly for
   minutes, then stayed on; the speaker came up on the other slot (PONG to PING) and confirmed its
   boot. The slot it ran before is read from the logs, not from that boot's command line. The time
@@ -405,7 +404,7 @@ stick, no file, a CRC or read error is ten fast blinks.
   stick through an OTG adapter, Volume Down + Preset 4 at power-on, on 0.1.0-alpha.32's USB
   recovery. The panel showed USB recovery, Reading, then Checking and Installing with a progress
   bar, then Installed. With Bose's ST20 `Update.stu` on the stick the speaker went back to Bose.
-  Tested by the owner on his own ST20.
+  The owner confirmed both results on 2026-12-15.
 - **SoundTouch 300: no stick run yet.** Its trigger is the remote combo.
 
 ## Developer recovery tools

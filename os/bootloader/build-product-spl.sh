@@ -43,9 +43,8 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   git init -q
   git add . && GIT_AUTHOR_DATE="@$SOURCE_DATE_EPOCH +0000" GIT_COMMITTER_DATE="@$SOURCE_DATE_EPOCH +0000" \
     git -c user.name=build -c user.email=build@example.invalid commit -qm source
-  # The same patch stack as the lab SPL, which is the only SPL proven to run on this
-  # board. The product SPL used to be built from docs/hardware/wla/uboot-2026.07-nand-final, which
-  # has none of the WLA clock and DDR work in s_init, and it got control and then stopped:
+  # Use the same patch stack as the lab SPL. Without the clock and DDR work in
+  # s_init, the old product SPL stopped just after it got control on the WLA:
   # loaded by the ROM, reset marker at board_init_f fired, nothing after. One stack, two
   # configs -- this one has no USB at all, and am335x-bringup.patch takes the ordinary
   # boot-device path when SPL_USB_ETHER is off.

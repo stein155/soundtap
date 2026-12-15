@@ -1045,7 +1045,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
           if (r.draft || !tag || /^Withdrawn:/m.test(r.body || '')) continue;
           const assets = Array.isArray(r.assets) ? r.assets : [];
           // The release's own package by name: beside it is the preview package (ADR 0133),
-          // which this download is not. An os-v tag (up to 0.1.0-alpha.22) named it SoundTap-Core-.
+          // which this download is not. Keep old os-v filenames for compatibility through 0.1.0-alpha.22.
           const stu = assets.find((a) => a.name === (tag[1] ? 'SoundTap-Core-' : 'SoundTap-') + tag[2] + '.stu');
           if (!stu) continue;
           const digest = /^sha256:([0-9a-f]{64})$/.exec(stu.digest || '');

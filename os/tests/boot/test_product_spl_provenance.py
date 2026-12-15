@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""check_product_spl holds the WLA SPL to the ROM's size ceiling and to its recorded provenance."""
+"""check_product_spl holds the SoundTap SPL to the ROM's size ceiling and to its recorded provenance."""
 import hashlib
 import importlib.util
 import tempfile
@@ -40,12 +40,12 @@ class ProductSplProvenanceTest(unittest.TestCase):
             mlo, config = b"\x0f\0\0\xeaMLO", b"CONFIG_SPL_NAND_INIT=y\n"
             (out / "MLO").write_bytes(mlo)
             (out / ".config").write_bytes(config)
-            (out / "Update-wla.stu").write_bytes(stu_with_mlo(mlo))
+            (out / "Update-soundtap.stu").write_bytes(stu_with_mlo(mlo))
             provenance = f"mlo_sha256={hashlib.sha256(mlo).hexdigest()}\nconfig_sha256={hashlib.sha256(config).hexdigest()}\n"
-            product_spl.check_packaged_mlo(out, out / "Update-wla.stu", provenance)
-            (out / "Update-wla.stu").write_bytes(stu_with_mlo(mlo + b"!"))
+            product_spl.check_packaged_mlo(out, out / "Update-soundtap.stu", provenance)
+            (out / "Update-soundtap.stu").write_bytes(stu_with_mlo(mlo + b"!"))
             with self.assertRaisesRegex(SystemExit, "STU MLO payload"):
-                product_spl.check_packaged_mlo(out, out / "Update-wla.stu", provenance)
+                product_spl.check_packaged_mlo(out, out / "Update-soundtap.stu", provenance)
 
 
 if __name__ == "__main__":

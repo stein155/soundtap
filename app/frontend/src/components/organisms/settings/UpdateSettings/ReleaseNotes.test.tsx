@@ -12,7 +12,7 @@ const body = [
   '',
   '### Install',
   '',
-  '1. Download **SoundTap-Core.stu** below.',
+  '1. Download **SoundTap.stu** below.',
   '',
   '### What changed',
   '',

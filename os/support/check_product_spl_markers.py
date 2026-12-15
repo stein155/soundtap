@@ -55,7 +55,7 @@ def main() -> None:
     if "--disable SPL_SYS_MALLOC --set-val SPL_SYS_MALLOC_F_LEN 0x2000" not in builder:
         msg = "product SPL malloc configuration changed"
         raise SystemExit(msg)
-    print("WLA product SPL NAND markers passed: explicit opt-in, mtd11 blocks 0-1 only")
+    print("SoundTap product SPL NAND markers passed: explicit opt-in, mtd11 blocks 0-1 only")
 
 
 if __name__ == "__main__":
