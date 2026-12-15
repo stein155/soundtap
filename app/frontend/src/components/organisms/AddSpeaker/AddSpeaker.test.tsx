@@ -251,7 +251,7 @@ it('does not renew the deadline when the speaker alternates between earlier stat
     let count = 0;
     vi.mocked(getJSON).mockImplementation(async () => {
       count += 1;
-      const xml = count % 2 ? '<state>DOWNLOADING</state>' : '<state>CHECKING</state>';
+      const xml = count % 2 === 1 ? '<state>DOWNLOADING</state>' : '<state>CHECKING</state>';
       return Promise.resolve({ xml });
     });
     const check = expect(track(true)).rejects.toBeInstanceOf(ProgressStalled);

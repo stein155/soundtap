@@ -89,7 +89,7 @@ export class ProgressStalled extends Error {}
 
 // Earlier phases can reappear while Bose refreshes its status. The highest phase
 // and its best percentage survive these regressions.
-function progressWatch() {
+function progressWatch(enabled: boolean) {
   const order = Object.keys(STATE_KEY);
   let furthest = -1;
   let peak = 0;
@@ -101,7 +101,7 @@ function progressWatch() {
       peak = percent;
       since = Date.now();
     }
-    return Date.now() - since >= PROGRESS_WAIT_MS;
+    return enabled && Date.now() - since >= PROGRESS_WAIT_MS;
   };
 }
 
@@ -112,7 +112,7 @@ export async function follow(
   t: InstallT,
   api: Pick<Network, 'updateStatus'>
 ): Promise<boolean> {
-  const stalled = sink.boundProgress ? progressWatch() : undefined;
+  const stalled = progressWatch(sink.boundProgress === true);
   let idleSince = Date.now();
   let shown = '';
   let moved = false;
@@ -123,7 +123,7 @@ export async function follow(
       return true;
     }
     if (st.state !== 'idle' || st.percent > 0) {
-      if (stalled?.(st.state, st.percent)) throw new ProgressStalled(t('stalled'));
+      if (stalled(st.state, st.percent)) throw new ProgressStalled(t('stalled'));
       moved = true;
       idleSince = Date.now();
       const label = t('logState', { state: t(STATE_KEY[st.state]), percent: st.percent });
