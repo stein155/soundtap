@@ -470,6 +470,11 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
   [ -z "${MINIMAL_INIT_CONFIG:-}" ] || ./scripts/config --file .config $MINIMAL_INIT_CONFIG
   [ -z "'"${INSTALL_CONFIG:-}"'" ] || ./scripts/config --file .config '"${INSTALL_CONFIG:-}"'
   [ -z "'"${ENV_CONFIG:-}"'" ] || ./scripts/config --file .config '"${ENV_CONFIG:-}"'
+  # A U-Boot without the NAND environment only ever runs from RAM, booted over ROM USB for one
+  # recovery session. It must not count that boot in RTC SCRATCH2: only a power cut clears
+  # it, so the next boot of the product U-Boot on NAND would read the sessions as failed
+  # boots of an unconfirmed slot and fall back at once (ADR 0010).
+  [ "'"${ENV_IN_NAND}"'" = 1 ] || ./scripts/config --file .config --disable BOOTCOUNT_LIMIT
   # LOCALVERSION_AUTO appends a git hash to the version string, read from the throwaway repo
   # this script commits a few lines up. That hash moved between builds of identical sources
   # and took the U-Boot bytes with it, so every build looked like a new boot chain.
@@ -489,6 +494,9 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
     grep -qx "CONFIG_ENV_REDUNDANT_UPGRADE=y" .config
     grep -qx "CONFIG_ENV_OFFSET_REDUND=0x240000" .config
     grep -qx "CONFIG_CMD_SAVEENV=y" .config
+  fi
+  if [ "'"${ENV_IN_NAND}"'" != 1 ] && grep -qx "CONFIG_BOOTCOUNT_LIMIT=y" .config; then
+    echo "a RAM U-Boot must not count boots: CONFIG_BOOTCOUNT_LIMIT is still on" >&2; exit 1
   fi
   grep -qx "CONFIG_SPL_LEGACY_IMAGE_FORMAT=y" .config
   # Every guarded bootcmd -- the install, the restore -- is `if ...; then ...; fi`, and
