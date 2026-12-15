@@ -107,7 +107,8 @@ func (s *Server) fillRecentArt(ctx context.Context, all []recent.Entry) {
 	}
 
 	for _, entry := range all {
-		if entry.Source != sourceTuneIn || entry.Art != "" || entry.Location == "" {
+		if entry.Source != sourceTuneIn || entry.Art != "" || entry.Location == "" ||
+			speaker.OwnStream(entry.Location) {
 			continue
 		}
 

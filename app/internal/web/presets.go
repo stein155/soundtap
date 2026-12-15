@@ -186,7 +186,7 @@ func (s *Server) setPreset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if preset.Logo == "" {
+	if preset.Logo == "" && !speaker.OwnStream(preset.StationID) {
 		lookup, done := context.WithTimeout(ctx, logoLookupTimeout)
 		_, preset.Logo = s.tunein.Describe(lookup, preset.StationID) // no logo is fine: the row shows its name
 

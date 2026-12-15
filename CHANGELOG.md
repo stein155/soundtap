@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Saving a custom radio preset or reading Recent no longer sends private stream addresses to TuneIn for artwork.
 - The USB recovery tool's rescue of a backup taken after SoundTap's way back to Bose now leaves a speaker that boots Bose's software. That backup's environment lacked the places Bose's bootloader reads the manufacturing data from, so the Wireless Link started in manufacturing mode and never came up. The tool adds the missing entries when it writes the backup back.
 - `soundtap-recovery`: a backup no longer needs a power cycle per session. Every read session now ends by resetting the board, which comes back into ROM USB by itself, as the write sessions already did, so one plug-in at the start is enough for backup, rescue and install; the tool waits for the board and asks for a power cycle only if it stays away. The release's rescue bundle has to be rebuilt for this.
 - `soundtap-recovery`: the ROM-USB loader no longer takes SoundTap's own USB gadget for the speaker's ROM. That gadget uses the ROM's USB ids, so a run started while SoundTap was still up talked to it until its 15-second deadline and then turned the real ROM away. The loader now waits for a device with the ROM's two interfaces.

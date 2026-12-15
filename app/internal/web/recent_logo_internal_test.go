@@ -65,3 +65,43 @@ func TestRecentStationWithoutArtGetsItsLogo(t *testing.T) {
 		t.Errorf("Describe asked %d times, want 1", n)
 	}
 }
+
+func TestOwnStreamNeverReachesTuneIn(t *testing.T) {
+	t.Parallel()
+
+	const stream = "http://192.0.2.10/live?private=example"
+	const body = `{"stationId":"` + stream + `","name":"Mine"}`
+
+	srv, spk, _ := radioServer(t)
+	stub := new(describeStub)
+	srv.tunein = tunein.New().WithTransport(stub)
+	handler := srv.Handler()
+
+	request := func(method, route, payload string) string {
+		t.Helper()
+
+		rec := radioDo(t, handler, method, route, payload, "Content-Type", "application/json")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s %s = %d %s", method, route, rec.Code, rec.Body)
+		}
+
+		return rec.Body.String()
+	}
+
+	request(http.MethodPut, "/api/presets/1", body)
+	request(http.MethodPost, "/api/play", body)
+	spk.ConfirmPlaying(spk.BeginBuffering(sourceTuneIn))
+	request(http.MethodPost, "/api/play", `{"stationId":"http://192.0.2.10/other","name":"Other"}`)
+
+	if got := request(http.MethodGet, "/api/recent", ""); !strings.Contains(got, stream) {
+		t.Fatalf("custom stream missing from Recent: %s", got)
+	}
+
+	if _, queued := srv.recentArtTried.Load(stream); queued {
+		t.Error("queued a background artwork lookup for the custom stream")
+	}
+
+	if calls := stub.calls.Load(); calls != 0 {
+		t.Errorf("TuneIn requests = %d, want zero", calls)
+	}
+}
