@@ -1521,6 +1521,58 @@ class TestBootloaderPhase(unittest.TestCase):
                 self.assertFalse((root / f"{name}.bad").exists(), log)
                 self.assertEqual(env_bootcmd((root / "NAND.U-Boot-Env").read_bytes()), b"bootcmd=run nand_boot;", log)
 
+    def stand_in_updater(self) -> list[subprocess.Popen[bytes]]:
+        """Start sleepers named like stock's SoftwareUpdate daemon and its UbootUpdate module."""
+        procs = []
+        for name in ("SoftwareUpdate", "UbootUpdate"):
+            binary = Path(tempfile.mkdtemp(dir=self.tmp.name)) / name
+            shutil.copy(shutil.which("sleep"), binary)
+            proc = subprocess.Popen([str(binary), "300"])
+            self.addCleanup(proc.wait)
+            self.addCleanup(proc.kill)
+            procs.append(proc)
+        return procs
+
+    @staticmethod
+    def stopped(proc: subprocess.Popen[bytes]) -> bool:
+        """Whether a process is stopped (state T in /proc/<pid>/stat)."""
+        stat = Path(f"/proc/{proc.pid}/stat").read_text()
+        return stat[stat.rindex(")") + 2] in "Tt"
+
+    def test_bose_updater_is_held_before_the_boot_chain(self) -> None:
+        """Stock's SoftwareUpdate and UbootUpdate are stopped before the first environment write.
+
+        After the installer, stock's update runs UbootUpdate, which writes Bose's MLO, U-Boot
+        and default environment back over ours. A held updater runs no phase after ours.
+        """
+        procs = self.stand_in_updater()
+        _root, code, log = self.run_install()
+        self.assertEqual(code, 0, log)
+        for proc in procs:
+            self.assertTrue(self.stopped(proc), log)
+        self.assertIn("Bose's updater held: 2 processes, 2 stopped", log)
+        lines = log.splitlines()
+        held = next(i for i, line in enumerate(lines) if "Bose's updater held:" in line)
+        env = next(i for i, line in enumerate(lines) if "NAND.U-Boot-Env" in line and "erased" in line)
+        self.assertLess(held, env, "the updater must be held before the first environment write")
+        self.assertNotIn("let Bose's updater go again", log)
+
+    def test_bose_updater_is_let_go_when_the_install_stops(self) -> None:
+        """An install that stops before the slot switch lets stock's updater go again.
+
+        Both the boot recipes' environment write and a boot chain copy can fail.
+        """
+        for name in ("NAND.U-Boot-Env", "NAND.SPL.backup1"):
+            with self.subTest(partition=name):
+                procs = self.stand_in_updater()
+                _root, code, log = self.run_install(faults={name: ["write 0"]})
+                self.assertNotEqual(code, 0, log)
+                self.assertIn("let Bose's updater go again (2 processes)", log)
+                for proc in procs:
+                    self.assertFalse(self.stopped(proc), log)
+                    proc.kill()
+                    proc.wait()
+
     def test_the_slot_is_installed_before_any_boot_partition(self) -> None:
         """The slot images are verified before any boot partition is written."""
         _root, _code, log = self.run_install()

@@ -300,6 +300,9 @@ flowchart LR
 ```
 
 A/B rules and the confirm sequence: [ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md).
+Under stock, the installer stops stock's updater (`SoftwareUpdate` and any `UbootUpdate`) before
+it writes the boot chain, so stock's UbootUpdate cannot write Bose's bootloader back over it
+([ADR 0008](../decisions/0008-one-universal-stu.md)).
 A preview model installs only from the preview package, which differs from the main one in its
 installer (module 0) alone and has its own `.sig` and feed ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)).
 "Alive" means soundtapd has run a minute and its API answers on loopback; on the ST20 also

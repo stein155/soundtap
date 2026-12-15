@@ -24,6 +24,7 @@
  * binary contains no path that opens a partition for writing.
  */
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -1425,6 +1426,106 @@ static int install_bootloaders(struct install *install)
 }
 #endif
 
+#ifdef SOUNDTAP_INSTALL_BOOTLOADERS
+/* Bose's updater, kept from undoing the boot chain. Stock's update runs its modules in the order
+ * /opt/Bose/etc/SCM_Update.xml gives: the installer (this module takes its place), ARMUpdate,
+ * UbootUpdate and SCMReset_Update. UbootUpdate checks the boot chain against its own U-Boot
+ * 2014.07 and, finding ours, writes Bose's MLO, U-Boot and default environment back over
+ * NAND.SPL, NAND.U-Boot and NAND.U-Boot-Env. A WLA first install from a pristine stock layout
+ * ended with exactly those three back to Bose's after every write here had verified. That is a
+ * race between stock's next phase and our reset, and a reset that lands while UbootUpdate writes
+ * leaves the board with no U-Boot. So before the first environment write, stock's SoftwareUpdate
+ * daemon (which spawns the modules) and any UbootUpdate already running are stopped, by PID, and
+ * each stop is confirmed: no phase of stock's update runs after ours. They are let go again only
+ * if this install stops before the slot switch, so stock can report the failure. */
+static pid_t held_updaters[16];
+static int held_updater_count;
+
+/* Whether a process is stopped: state T or t in /proc/<pid>/stat, or gone. */
+static int updater_stopped(pid_t pid)
+{
+    char path[64], stat[256];
+    snprintf(path, sizeof path, "/proc/%ld/stat", (long)pid);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 1;
+    ssize_t n = read(fd, stat, sizeof stat - 1);
+    close(fd);
+    if (n <= 0) return 1;
+    stat[n] = 0;
+    char *paren = strrchr(stat, ')');
+    return !paren || paren[1] != ' ' || paren[2] == 'T' || paren[2] == 't';
+}
+
+static int already_held(pid_t pid)
+{
+    for (int i = 0; i < held_updater_count; i++)
+        if (held_updaters[i] == pid) return 1;
+    return 0;
+}
+
+static void hold_bose_updater_pass(void)
+{
+    static const char *const names[] = {"SoftwareUpdate", "UbootUpdate"};
+    DIR *proc = opendir("/proc");
+    if (!proc) {
+        swu_log("Bose's updater not held: /proc errno=%d", errno);
+        return;
+    }
+    struct dirent *entry;
+    while ((entry = readdir(proc)) &&
+           held_updater_count < (int)(sizeof held_updaters / sizeof held_updaters[0])) {
+        char *end;
+        long pid = strtol(entry->d_name, &end, 10);
+        if (*end || pid <= 1 || pid == (long)getpid() || already_held((pid_t)pid)) continue;
+        char path[64], comm[32];
+        snprintf(path, sizeof path, "/proc/%ld/comm", pid);
+        int fd = open(path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
+        ssize_t n = read(fd, comm, sizeof comm - 1);
+        close(fd);
+        if (n <= 0) continue;
+        comm[n] = 0;
+        if (comm[n - 1] == '\n') comm[n - 1] = 0;
+        for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++) {
+            if (strcmp(comm, names[i])) continue;
+            if (kill((pid_t)pid, SIGSTOP) == 0) {
+                held_updaters[held_updater_count++] = (pid_t)pid;
+                swu_log("holding %s (pid %ld)", comm, pid);
+            } else {
+                swu_log("could not hold %s (pid %ld): errno=%d", comm, pid, errno);
+            }
+        }
+    }
+    closedir(proc);
+}
+
+/* Two passes: SoftwareUpdate may spawn a UbootUpdate between the first pass seeing the list and
+ * its stop. A stop takes effect once the target leaves the system call it is in, so each is
+ * waited for, up to a second. */
+static void hold_bose_updater(void)
+{
+    hold_bose_updater_pass();
+    for (int tries = 0; tries < 20; tries++) {
+        int all = 1;
+        for (int i = 0; i < held_updater_count; i++) all &= updater_stopped(held_updaters[i]);
+        if (all) break;
+        usleep(50 * 1000);
+    }
+    hold_bose_updater_pass();
+    int stopped = 0;
+    for (int i = 0; i < held_updater_count; i++) stopped += updater_stopped(held_updaters[i]);
+    swu_log("Bose's updater held: %d processes, %d stopped; stock's update runs no phase after this one",
+            held_updater_count, stopped);
+}
+
+static void release_bose_updater(void)
+{
+    for (int i = 0; i < held_updater_count; i++) kill(held_updaters[i], SIGCONT);
+    if (held_updater_count) swu_log("let Bose's updater go again (%d processes)", held_updater_count);
+    held_updater_count = 0;
+}
+#endif
+
 #ifdef SOUNDTAP_TRACE_UDP
 static void survey_flash(void)
 {
@@ -1479,6 +1580,7 @@ static void warm_reset_after(unsigned seconds)
     signal(SIGHUP, SIG_IGN);
     signal(SIGINT, SIG_IGN);
     sleep(seconds);
+    swu_log("reset fallback firing after %u s", seconds);
     sync();
     int fd = open("/proc/sysrq-trigger", O_WRONLY);
     if (fd >= 0) {
@@ -1816,9 +1918,11 @@ int main(int argc, char **argv)
     /* Our U-Boot cannot run Bose's nand_boot (nboot.e). Put our recipes in first, with bootcmd
      * still on the running slot, so every moment of the boot chain phase below still boots: the
      * old chain runs our recipes as well as its own. The slot switch comes last. */
+    if (install.spl_len && install.uboot_len) hold_bose_updater();
     if (install.spl_len && install.uboot_len &&
         switch_bootcmd(install.kernel.part.index == 6, 1, 0) != 0) {
         swu_log("boot recipes not written; boot chain left alone, running slot remains selected");
+        release_bose_updater();
         swu_failure(&link);
         return 1;
     }
@@ -1826,9 +1930,12 @@ int main(int argc, char **argv)
         /* Keep the known-good running slot selected. An interrupted bootloader update must not
          * select an image whose matching boot chain was not fully verified. */
         swu_log("boot chain phase failed; running slot remains selected");
+        release_bose_updater();
         swu_failure(&link);
         return 1;
     }
+    /* A model that takes no boot chain leaves Bose's in place, which UbootUpdate accepts. */
+    if (!install.spl_len) release_bose_updater();
 #endif
 #ifdef SOUNDTAP_INSTALL_BOOTLOADERS
     const int wrote_bootloaders = install.spl_len && install.uboot_len;
@@ -1838,6 +1945,9 @@ int main(int argc, char **argv)
     /* Our boot chain is on NAND and verified: it reads the redundant environment. A package
      * without one leaves the board on Bose's U-Boot and Bose's 8 KiB environment. */
     if (switch_bootcmd(install.kernel.part.index != 6, wrote_bootloaders, wrote_bootloaders) != 0) {
+#ifdef SOUNDTAP_INSTALL_BOOTLOADERS
+        release_bose_updater();
+#endif
         swu_failure(&link);
         return 1;
     }

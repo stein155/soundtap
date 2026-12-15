@@ -130,6 +130,19 @@ choice: the person updating a speaker cannot judge it, the package can).
   speaker (stock's log line `StatusUpdated: state: downloading`); one build switch
   (`SOUNDTAP_STREAM_PROGRESS=0`, `SOUNDTAP_STREAM_PROGRESS=0` in `os/installer/module/build.sh`)
   leaves only the statuses around the stream.
+- Under stock, the installer stops stock's updater before it writes the boot chain or the
+  environment. Stock's update runs its modules in the order `/opt/Bose/etc/SCM_Update.xml`
+  gives (the installer, ARMUpdate, UbootUpdate, SCMReset_Update), and UbootUpdate, finding a
+  boot chain that is not its own U-Boot 2014.07, writes Bose's MLO, U-Boot and default
+  environment back. A Wireless Link first install from a pristine stock layout on 2026-12-15
+  ended that way after every write of the installer had verified. So before the first
+  environment write, the installer sends SIGSTOP by PID to stock's `SoftwareUpdate` daemon,
+  which spawns the modules, and to any `UbootUpdate` already running, and waits until each
+  is stopped. It lets them go again (SIGCONT) only when the install stops before the slot
+  switch, so stock reports the failure. This happens only when the package carries a boot
+  chain for the board: the WLA, ST10, ST20 and ST300. The final status and the reset are
+  unchanged. If the reset never comes, stock stays at installing 100 % with its updater
+  stopped, and the next power cycle boots SoundTap's chain into the new slot.
 - How the installers write a slot that has a failing block is
   [ADR 0128](0128-bad-block-marking.md); what a first install carries over
   from stock is [ADR 0129](0129-first-install-keeps-settings.md).
