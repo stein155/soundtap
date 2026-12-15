@@ -48,6 +48,7 @@ const pl: Record<InstallKey, string> = {
   doneTitle: 'SoundTap zainstalowany!',
   doneText: 'Głośnik uruchomi się ponownie i wróci za minutę.',
   openSpeaker: 'Przejdź do głośnika',
+  stalled: 'Instalacja nie postępuje',
   checkHelp: 'Sprawdź postęp bez rozpoczynania kolejnej instalacji.',
   checkStatus: 'Sprawdź stan',
   failedTitle: 'Nie udało się',

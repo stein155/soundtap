@@ -150,6 +150,10 @@ const views: Views = {
       </>
     ),
   }),
+  stalled: ({ speaker }, c) => ({
+    body: <Head eyebrow={speaker.name} title={c.it('stalled')} text={c.it('checkHelp')} />,
+    actions: <Button onPress={() => c.start(speaker, true)}>{c.it('checkStatus')}</Button>,
+  }),
   offline: ({ speaker }, c) => ({
     body: <Head eyebrow={speaker.name} title={c.t('offlineTitle')} text={c.it('checkHelp')} />,
     actions: (
@@ -221,6 +225,9 @@ function show(step: Step, c: Ctx): Shown {
       break;
     case 'done':
       shown = views.done(step, c);
+      break;
+    case 'stalled':
+      shown = views.stalled(step, c);
       break;
     case 'offline':
       shown = views.offline(step, c);

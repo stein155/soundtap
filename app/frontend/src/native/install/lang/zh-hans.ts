@@ -44,6 +44,7 @@ const zhhans: Record<InstallKey, string> = {
   doneTitle: 'SoundTap 已安装！',
   doneText: '扬声器正在重新启动，一分钟后即可使用。',
   openSpeaker: '前往扬声器',
+  stalled: '安装进度已停滞',
   checkHelp: '查看进度，不会重新开始安装。',
   checkStatus: '检查状态',
   failedTitle: '没有成功',

@@ -48,6 +48,7 @@ const nb: Record<InstallKey, string> = {
   doneTitle: 'SoundTap er installert!',
   doneText: 'Høyttaleren starter på nytt og er tilbake om et minutt.',
   openSpeaker: 'Åpne høyttaleren',
+  stalled: 'Installasjonen har stoppet opp',
   checkHelp: 'Sjekk fremdriften uten å starte en ny installasjon.',
   checkStatus: 'Sjekk status',
   failedTitle: 'Det fungerte ikke',

@@ -49,6 +49,7 @@ const hu: Record<InstallKey, string> = {
   doneTitle: 'A SoundTap telepítve!',
   doneText: 'A hangszóró újraindul, és egy perc múlva újra elérhető.',
   openSpeaker: 'A hangszóró megnyitása',
+  stalled: 'A telepítés nem halad',
   checkHelp: 'Ellenőrizze a folyamatot új telepítés indítása nélkül.',
   checkStatus: 'Állapot ellenőrzése',
   failedTitle: 'Ez nem sikerült',

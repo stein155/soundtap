@@ -41,6 +41,8 @@ export type Phase =
   | { kind: 'failed'; why: string };
 
 export interface Sink {
+  // Only Add Speaker offers a read-only status check after a stall.
+  boundProgress?: boolean;
   phase: (p: Phase) => void;
   log: (line: string) => void;
   // True once the owner left the wizard: every loop stops at its next turn.
@@ -82,6 +84,27 @@ async function clockReady(ip: string, sink: Sink, t: InstallT, api: Network): Pr
   });
 }
 
+const PROGRESS_WAIT_MS = 5 * 60_000;
+export class ProgressStalled extends Error {}
+
+// Earlier phases can reappear while Bose refreshes its status. The highest phase
+// and its best percentage survive these regressions.
+function progressWatch() {
+  const order = Object.keys(STATE_KEY);
+  let furthest = -1;
+  let peak = 0;
+  let since = Date.now();
+  return (state: UpdateState, percent: number) => {
+    const rank = order.indexOf(state);
+    if (rank > furthest || (rank === furthest && percent > peak)) {
+      furthest = rank;
+      peak = percent;
+      since = Date.now();
+    }
+    return Date.now() - since >= PROGRESS_WAIT_MS;
+  };
+}
+
 // Follows Bose's own status until the speaker restarts; false when it never started.
 export async function follow(
   ip: string,
@@ -89,6 +112,7 @@ export async function follow(
   t: InstallT,
   api: Pick<Network, 'updateStatus'>
 ): Promise<boolean> {
+  const stalled = sink.boundProgress ? progressWatch() : undefined;
   let idleSince = Date.now();
   let shown = '';
   let moved = false;
@@ -99,6 +123,7 @@ export async function follow(
       return true;
     }
     if (st.state !== 'idle' || st.percent > 0) {
+      if (stalled?.(st.state, st.percent)) throw new ProgressStalled(t('stalled'));
       moved = true;
       idleSince = Date.now();
       const label = t('logState', { state: t(STATE_KEY[st.state]), percent: st.percent });

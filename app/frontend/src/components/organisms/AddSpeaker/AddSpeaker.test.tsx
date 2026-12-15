@@ -7,6 +7,7 @@ import { renderWithI18n } from '../../../test/render';
 import { getJSON, sendWithin } from '../../../lib/api/http';
 import type { Room } from '../../../hooks/useRooms';
 import { installT } from '../../../native/install/messages';
+import { follow, ProgressStalled } from '../../../lib/install/network';
 import { ContactLost, install } from './useAddSpeaker';
 import { AddSpeaker } from '.';
 
@@ -211,6 +212,67 @@ it('reports failure when restart replies keep identifying a different speaker', 
     await vi.advanceTimersByTimeAsync(20 * 60_000);
     expect(await result).toBe('failed');
     expect(sendWithin).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('bounds unchanged progress and checks again without a second install', async () => {
+  vi.useFakeTimers();
+  try {
+    const read = vi.mocked(getJSON);
+    read
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+      .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+      .mockResolvedValue({ xml: '<state>DOWNLOADING</state> percentComplete="20"' });
+    const check = expect(track()).rejects.toBeInstanceOf(ProgressStalled);
+    await vi.advanceTimersByTimeAsync(240_000);
+    read.mockResolvedValue({ xml: '<state>DOWNLOADING</state> percentComplete="21"' });
+    await vi.advanceTimersByTimeAsync(240_000);
+    read.mockResolvedValue({ xml: '<state>INSTALLING</state> percentComplete="10"' });
+    await vi.advanceTimersByTimeAsync(240_000);
+    read.mockResolvedValue({ xml: '<state>INSTALLING</state> percentComplete="9"' });
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(63_000);
+    await check;
+    read.mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' }).mockResolvedValueOnce({
+      done: true,
+    });
+    expect(await track(true)).toBe('done');
+    expect(sendWithin).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('does not renew the deadline when the speaker alternates between earlier states', async () => {
+  vi.useFakeTimers();
+  try {
+    let count = 0;
+    vi.mocked(getJSON).mockImplementation(async () => {
+      count += 1;
+      const xml = count % 2 ? '<state>DOWNLOADING</state>' : '<state>CHECKING</state>';
+      return Promise.resolve({ xml });
+    });
+    const check = expect(track(true)).rejects.toBeInstanceOf(ProgressStalled);
+    await vi.advanceTimersByTimeAsync(300_000);
+    await check;
+    expect(sendWithin).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('keeps waiting for a slow download outside Add Speaker', async () => {
+  vi.useFakeTimers();
+  try {
+    const updateStatus = vi.fn().mockResolvedValue({ state: 'downloading', percent: 5 });
+    const sink = { cancelled: () => false, log: vi.fn(), phase: vi.fn() };
+    const result = follow(study.ip, sink, installT('en'), { updateStatus });
+    await vi.advanceTimersByTimeAsync(303_000);
+    updateStatus.mockResolvedValueOnce({ state: 'completed', percent: 100 });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await result).toBe(true);
   } finally {
     vi.useRealTimers();
   }

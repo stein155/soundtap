@@ -49,6 +49,7 @@ const cs: Record<InstallKey, string> = {
   doneTitle: 'SoundTap je nainstalován!',
   doneText: 'Reproduktor se restartuje a asi za minutu bude zpět.',
   openSpeaker: 'Přejít na reproduktor',
+  stalled: 'Instalace nepokračuje',
   checkHelp: 'Zkontrolujte průběh bez spuštění další instalace.',
   checkStatus: 'Zkontrolovat stav',
   failedTitle: 'To se nepovedlo',

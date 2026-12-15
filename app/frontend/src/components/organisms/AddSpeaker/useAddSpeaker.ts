@@ -6,6 +6,7 @@ import { getJSON, sendWithin } from '../../../lib/api/http';
 import { useI18n } from '../../../lib/i18n';
 import {
   follow,
+  ProgressStalled,
   RESTART_WAIT_MS,
   until,
   viaNetwork,
@@ -28,6 +29,7 @@ export type Step =
   | { kind: 'confirm'; speaker: Found }
   | { kind: 'run'; speaker: Found; percent: number; status: InstallKey }
   | { kind: 'done'; speaker: Found }
+  | { kind: 'stalled'; speaker: Found }
   | { kind: 'offline'; speaker: Found }
   | { kind: 'failed'; speaker: Found; clock: boolean }
   | { kind: 'setup' };
@@ -132,6 +134,7 @@ export async function install(
   const seen = { clock: false };
   const sink = {
     cancelled: gone,
+    boundProgress: true,
     phase: (phase: Phase) => {
       const s = shown(phase);
       show(s.percent, s.status);
@@ -211,6 +214,7 @@ export function useAddSpeaker(): AddSpeakerState {
       },
       (err: unknown) => {
         if (err instanceof ContactLost) set({ kind: 'offline', speaker });
+        else if (err instanceof ProgressStalled) set({ kind: 'stalled', speaker });
         else set({ kind: 'failed', speaker, clock: false });
       }
     );
