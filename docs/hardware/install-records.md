@@ -464,8 +464,9 @@ recovery/scripts/rom-usb-restore.py --model wla --stu SoundTap-X.Y.Z.stu \
 The Wireless Link's runs of this script and of `soundtap-recovery` are in the
 [hardware checklist](hardware-test.md#open-hardware-checks) (rows "ROM-USB restore of the release's
 boot chain" and the `soundtap-recovery` rows, 2026-12-04). By the owner's decision of 2026-12-02 they
-count for the other models too, with no run of their own. Not seen on the Wireless Link: Bose's
-software starting after a ROM-USB install or rescue (2026-12-04 and 2026-12-05).
+count for the other models too, with no run of their own. Bose's software did not start after the
+ROM-USB install and rescue of 2026-12-04 and 2026-12-05; it did after a rescue to a stock backup
+of the speaker's own and after an install of Bose's `.stu` on 2026-12-15.
 
 #### SoundTouch 10
 

@@ -136,9 +136,9 @@ PREVIEW_WARNING = ("Warning: the {title} is a preview board. This tool has never
                    "are not confirmed to bring it back into ROM USB if a write fails half way.")
 
 
-BOSE_WARNING = ("Warning: this tool has written Bose's own firmware to a speaker and read it back, but a speaker has "
-                "not yet been seen to boot Bose's software from what it wrote, and going back to Bose by this route "
-                "failed on the Wireless Link. Have this speaker's own backup in hand: `rescue` writes it back.")
+BOSE_WARNING = ("Note: Bose's own firmware written this way has booted on a Wireless Link; the other models have not "
+                "run it. Have this speaker's own backup in hand (`rescue` writes it back), and cut the speaker's "
+                "power for a few seconds once the run is over.")
 
 
 def bad_set(found: dict) -> set[int]:

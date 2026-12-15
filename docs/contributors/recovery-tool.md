@@ -110,6 +110,17 @@ session's reset while the cable stays in, so a run of many sessions needs no han
 needs its R/B# pad held for each one. A whole install or rescue is several sessions, since a blob
 holds at most about 125 distinct blocks.
 
+Cut the speaker's power for a few seconds once a run is over, before it installs anything. The
+RAM U-Boot of bundles up to 0.1.0-alpha.33 counts each session as a boot in RTC SCRATCH2, which
+only a cold reset or a power cut clears; our U-Boot on NAND boots an unconfirmed slot by that
+count (ADR 0010). A SoundTap install from Bose right after such a run came back up on Bose on the
+Wireless Link (2026-12-15), most likely because it fell back to Ping at its first boot and Bose's
+pending update wrote Bose's boot chain back; that cause is not yet shown on hardware. From the
+next release the bundle's U-Boots do not count (`build-uboot.sh` turns `BOOTCOUNT_LIMIT` off in
+every build without the NAND environment), and the installer clears SCRATCH2 when it writes
+SoundTap's boot chain, but a speaker may still carry a count from an older bundle, and an SM2
+board left idle in the ROM after a run does not start from NAND until its power is cut anyway.
+
 ### install FILE.stu
 
 One argument. The file is read once, and every check and image comes from those bytes. The tool checks every CRC the container carries (the package header's, then each
@@ -206,10 +217,13 @@ Two known gaps, both older than the preview rows:
 ## Open
 
 The writing commands have run on a Wireless Link: `restore`, `install` of a SoundTap `.stu`
-and `rescue` passed there. What is still open:
+and `rescue` passed there, and on 2026-12-15 the speaker booted Bose's software after a `rescue`
+to a backup of its own taken while it ran stock, and after an `install` of Bose's `.stu` (six
+sessions, the cable out afterwards). What is still open:
 
-- Stock Bose after a rescue or a Bose install: the cause is known and fixed in the tool; the WLA run that shows it boot is
-  still to be recorded. Bose's U-Boot sets `variant` and `module_type` itself (the stock environments of the WLA and
+- A `rescue` to a backup whose Bose environment lacks the NAND places (one taken after the way
+  back of 2026-12-05). The backup of 2026-12-15 had them, so `write.with_layout` did not run.
+  Why the earlier runs did not boot Bose: Bose's U-Boot sets `variant` and `module_type` itself (the stock environments of the WLA and
   ST300 save neither), but it reads the manufacturing data only from `${fs_manufacturing_address}`; without it the
   magic check fails and it forces `variant=mfg`. The rescue of 2026-12-05 wrote back a backup of a way back that
   predates the layout entries in the way back, whose 14 entries lack it, and the first `install` of Bose's `.stu` (2026-12-04) wrote an

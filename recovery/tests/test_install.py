@@ -372,15 +372,15 @@ class Install(Board):
         done = self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu))
         self.assertEqual((done["kind"], done["slot"]), ("bose", "Ping"))
         self.assertTrue(any("Bose firmware" in s for s in self.said))
-        # The person is told, before the word, that Bose's boot from what this wrote has not been seen.
-        said = [i for i, s in enumerate(self.said) if "not yet been seen to boot Bose" in s]
+        # The person is told, before the word, where Bose's boot from what this writes has been seen.
+        said = [i for i, s in enumerate(self.said) if "has booted on a Wireless Link" in s]
         self.assertEqual(len(said), 1)
         self.assertTrue(any("erases and writes" in s for s in self.said[said[0] + 1:]))
         self.stu.write_bytes(soundtap_stu())
         self.said.clear()
         self.words = ["write"]
         self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu))
-        self.assertFalse(any("not yet been seen" in s for s in self.said))
+        self.assertFalse(any("has booted on a Wireless Link" in s for s in self.said))
         self.stu.write_bytes(bose_stu())
         count = len(self.served())
         self.words = ["write"]
@@ -470,7 +470,7 @@ class Install(Board):
             code = self.go(self.board("wla"), lambda: cli.main(["install", str(self.stu), "--erase-env", *common], ask=lambda _p: "write", **quiet))
         self.assertEqual(code, 1)
         self.assertIn("Bose firmware into the Ping slot", out.getvalue())
-        self.assertIn("power-cycle", out.getvalue())
+        self.assertIn("cut the speaker's power", out.getvalue())
         self.assertIn("--erase-env goes with --boot-chain-only", err.getvalue())
 
 

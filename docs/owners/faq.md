@@ -206,8 +206,8 @@ all 13 partitions, its check, a repair of the boot chain, an install from a `.st
 back to a backup (2026-12-03 and 2026-12-04). By the owner's decision of 2026-12-02 that counts
 for the SoundTouch 10, 20 and 300 too, with no run of their own. It is still a tool for
 developers and careful owners; on the SoundTouch 20 it means opening the speaker and holding a
-pad. On the Wireless Link, a rescue to a stock Bose backup restored the flash, but Bose's
-software was not seen to start afterwards (2026-12-05). **Alpha means: read the
+pad. On the Wireless Link, Bose's software started after a rescue to a stock backup of its own
+and after an install of Bose's `.stu` (2026-12-15). **Alpha means: read the
 [install guide](install.md) first, and do not start with your only speaker.**
 
 ### Can I go back to Bose's software?
