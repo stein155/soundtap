@@ -79,7 +79,9 @@ class Fixture(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
-        for patcher in (mock.patch.object(R, "PARTITIONS", MINI), mock.patch.object(plan, "PIECE", 0x40000), mock.patch.object(plan, "SESSION", 0x80000)):
+        # write.STATE: the record of confirmed sessions goes to this test's folder, never the host's own.
+        for patcher in (mock.patch.object(R, "PARTITIONS", MINI), mock.patch.object(plan, "PIECE", 0x40000), mock.patch.object(plan, "SESSION", 0x80000),
+                        mock.patch.object(write, "STATE", self.dir / "state")):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.bundle = make_bundle(self.dir / "bundle")
@@ -457,8 +459,8 @@ class Write(Fixture):
         self.assertEqual(len([m for m in self.said if "still in the last try's SPL" in m]), 1)
 
     def test_a_write_starts_at_the_session_it_is_told(self) -> None:
-        """--from-session skips only sessions the board confirmed before, and one past the last is refused; neither writes."""
-        with mock.patch.object(R, "MAX_DATA_BLOCKS", 4), mock.patch.object(write, "STATE", self.dir / "state"):
+        """--from-session skips only sessions this unit confirmed before, and one past the last is refused; neither writes."""
+        with mock.patch.object(R, "MAX_DATA_BLOCKS", 4):
             kit = self.rig()
             kit.first_session = 2
             with self.assertRaises(bundle.RecoveryError) as caught:
@@ -477,6 +479,14 @@ class Write(Fixture):
             self.assertEqual(len(self.writes()), done["sessions"] - 1)
             self.assertIn("session 1/", next(m for m in self.said if "skipped" in m))
             self.calls.unlink()
+            # Another unit of the same model has the same blobs, but not this unit's record.
+            self.words = ["write"]
+            kit = self.rig()
+            kit.first_session = 2
+            with self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(self.board("wla", salt=1), lambda: write.restore(kit, self.backup, ["Kernel-Ping"], other_board=True))
+            self.assertIn("never said RU-complete", str(caught.exception))
+            self.calls.unlink(missing_ok=True)
             self.words = ["write"]
             kit = self.rig()
             kit.first_session = done["sessions"] + 1

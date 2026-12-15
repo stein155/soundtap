@@ -260,17 +260,21 @@ def blobs_of(sessions: list, board: str) -> list[bytes]:
 STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "soundtap-recovery"
 
 
-def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: str) -> None:
+def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: str, identity: bytes | None) -> None:
     """Run every session over ROM USB with its blob; raise at the first one the board does not confirm.
 
-    --from-session N skips sessions 1 to N-1 only if each said RU-complete for these same blobs on this host before.
+    --from-session N skips sessions 1 to N-1 only if each said RU-complete for these same blobs, on this same unit
+    (identity: its manufacturing pages), in a run on this host since the last one that started at session 1.
     """
     folder = Path(tempfile.mkdtemp(prefix="soundtap-write-"))
     slow = dataclasses.replace(rig, watch=WATCH)
     if not 1 <= rig.first_session <= len(sessions):
         msg = f"--from-session {rig.first_session}: this write has sessions 1 to {len(sessions)}"
         raise RecoveryError(msg)
-    done_file = STATE / (hashlib.sha256(b"".join(hashlib.sha256(b).digest() for b in blobs)).hexdigest()[:24] + ".done")
+    key = hashlib.sha256((identity or b"") + b"".join(hashlib.sha256(b).digest() for b in blobs)).hexdigest()[:24]
+    done_file = STATE / f"{key}.done"
+    if rig.first_session == 1 or identity is None:
+        done_file.unlink(missing_ok=True)  # a run from the start, or a unit we cannot tell apart, keeps no old record
     done = set(done_file.read_text().split()) if done_file.exists() else set()
     missing = [str(i) for i in range(1, rig.first_session) if str(i) not in done]
     if missing:
@@ -289,9 +293,10 @@ def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: 
             try:
                 log = session.run(slow, "restore", work, session.entry_text(model), blob=work / R.TFTP_NAME)
                 outcome(log, item.index, folder)
-                done_file.parent.mkdir(parents=True, exist_ok=True)
-                with done_file.open("a") as kept:
-                    kept.write(f"{item.index}\n")
+                if identity is not None:
+                    done_file.parent.mkdir(parents=True, exist_ok=True)
+                    with done_file.open("a") as kept:
+                        kept.write(f"{item.index}\n")
                 break
             except RefusedError:
                 raise
@@ -385,7 +390,7 @@ def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bo
     refuse_bad(sessions, bad_set(found))
     blobs = blobs_of(sessions, found["board"])
     confirmed(rig, sessions, found["title"])
-    write_sessions(rig, sessions, blobs, found["model"])
+    write_sessions(rig, sessions, blobs, found["model"], identity)
     return {"model": found["model"], "sessions": len(sessions), "partitions": labels}
 
 
@@ -449,7 +454,7 @@ def install(rig: session.Rig, stu_path: Path | None = None, images: Path | None 
     data = stu.read(stu_path)  # read once: the checks and the images below all come from these bytes
     stu.modules(data)  # every CRC, before the board is touched
     signed = signature(stu_path, data)
-    found, _identity = writable_board(rig)
+    found, identity = writable_board(rig)
     taken = stu.images(data, stu_path.name, found["model"], found["board"], found["module"])
     del data
     bad = bad_set(found)
@@ -460,13 +465,13 @@ def install(rig: session.Rig, stu_path: Path | None = None, images: Path | None 
     if taken.kind == "bose":
         rig.say(BOSE_WARNING)
     confirmed(rig, sessions, found["title"])
-    write_sessions(rig, sessions, blobs, found["model"])
+    write_sessions(rig, sessions, blobs, found["model"], identity)
     return {"model": found["model"], "kind": taken.kind, "slot": SLOT[taken.kind], "sessions": len(sessions)}
 
 
 def install_boot_chain(rig: session.Rig, stu_path: Path | None, images: Path | None, *, erase_env: bool = False) -> dict:
     """Write only SoundTap's boot chain (SPL copies and U-Boot) of a release, to the model the board is."""
-    found, _identity = writable_board(rig)
+    found, identity = writable_board(rig)
     model = R.MODELS[found["model"]]
     mlo, uboot, source = refused(lambda: R.images_from_dir(images, model) if images else R.images_from_stu(stu_path, model))
     refused(lambda: (R.check_mlo(mlo, source["spl"]), R.check_uboot(uboot, source["uboot"])))
@@ -474,5 +479,5 @@ def install_boot_chain(rig: session.Rig, stu_path: Path | None, images: Path | N
     refuse_bad(sessions, bad_set(found))
     blobs = blobs_of(sessions, found["board"])
     confirmed(rig, sessions, found["title"])
-    write_sessions(rig, sessions, blobs, found["model"])
+    write_sessions(rig, sessions, blobs, found["model"], identity)
     return {"model": found["model"], "sessions": len(sessions), "erase_env": erase_env}
