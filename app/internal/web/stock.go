@@ -53,8 +53,8 @@ func (target *installTarget) starting() bool {
 
 // Caller holds mu.
 func (reg *stockRegistry) pruneTargets(now time.Time) {
-	for id, target := range reg.targets {
-		if !now.Before(target.expires) {
+	for id := range reg.targets {
+		if !now.Before(reg.targets[id].expires) {
 			delete(reg.targets, id)
 		}
 	}

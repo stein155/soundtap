@@ -174,7 +174,9 @@ func TestStockInstall(t *testing.T) {
 	}
 
 	server.stock.remember(&peer)
-	server.stock.targets[board] = installTarget{peer: peer, expires: time.Now().Add(-time.Minute)}
+	target = server.stock.targets[board]
+	target.expires = time.Now().Add(-time.Minute)
+	server.stock.targets[board] = target
 
 	if request("GET", "").Code != http.StatusNotFound {
 		t.Fatal("expired target still retained")
