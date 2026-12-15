@@ -17,6 +17,7 @@ for a backup, the unit are this speaker's; a refusal comes before the person is 
 import dataclasses
 import hashlib
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -255,12 +256,26 @@ def blobs_of(sessions: list, board: str) -> list[bytes]:
     return [refused(lambda item=item: R.script_and_blob(item, generic=True, board=board))[1] for item in sessions]
 
 
+# Where the sessions a board confirmed are kept, per write (the blobs' digest), so --from-session skips only those.
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "soundtap-recovery"
+
+
 def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: str) -> None:
-    """Run every session over ROM USB with its blob; raise at the first one the board does not confirm."""
+    """Run every session over ROM USB with its blob; raise at the first one the board does not confirm.
+
+    --from-session N skips sessions 1 to N-1 only if each said RU-complete for these same blobs on this host before.
+    """
     folder = Path(tempfile.mkdtemp(prefix="soundtap-write-"))
     slow = dataclasses.replace(rig, watch=WATCH)
     if not 1 <= rig.first_session <= len(sessions):
         msg = f"--from-session {rig.first_session}: this write has sessions 1 to {len(sessions)}"
+        raise RecoveryError(msg)
+    done_file = STATE / (hashlib.sha256(b"".join(hashlib.sha256(b).digest() for b in blobs)).hexdigest()[:24] + ".done")
+    done = set(done_file.read_text().split()) if done_file.exists() else set()
+    missing = [str(i) for i in range(1, rig.first_session) if str(i) not in done]
+    if missing:
+        msg = (f"--from-session {rig.first_session}: session(s) {', '.join(missing)} of this write never said RU-complete "
+               "in a run on this host, so they are not skipped. Nothing was written; start at the first of them")
         raise RecoveryError(msg)
     for item, blob in zip(sessions, blobs, strict=True):
         if item.index < rig.first_session:
@@ -274,6 +289,9 @@ def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: 
             try:
                 log = session.run(slow, "restore", work, session.entry_text(model), blob=work / R.TFTP_NAME)
                 outcome(log, item.index, folder)
+                done_file.parent.mkdir(parents=True, exist_ok=True)
+                with done_file.open("a") as kept:
+                    kept.write(f"{item.index}\n")
                 break
             except RefusedError:
                 raise
@@ -316,14 +334,20 @@ def with_layout(env: bytes) -> tuple[bytes, list[str]]:
     return struct.pack("<I", R.crc32(body)) + body + env[LEGACY_ENV_SIZE:], [e.split("=", 1)[0] for e in added]
 
 
+def takes_layout(manifest: dict) -> bool:
+    """Return whether a backup is of one of the four tested models, whose NAND layout LAYOUT holds."""
+    return manifest.get("board") not in plan.PREVIEW
+
+
 def backup_sessions(backup: Path, labels: list[str], manifest: dict) -> list:
     """Return the sessions that write labels back from a backup; a block the board had marked bad when it was read is not written.
 
-    A Bose environment in it that lacks the NAND places Bose's U-Boot reads goes back with them (with_layout).
+    A Bose environment in it that lacks the NAND places Bose's U-Boot reads goes back with them (with_layout), on the
+    four tested models only: a preview board's NAND layout is not known, so its backup goes back as it is.
     """
     units = refused(lambda: R.backup_units(backup, labels, with_boot_chain=False))
     was_bad = {int(b, 16) for b in manifest.get("bad_blocks", [])}
-    env_start = R.PART.get("NAND.U-Boot-Env", (None,))[0]
+    env_start = R.PART.get("NAND.U-Boot-Env", (None,))[0] if takes_layout(manifest) else None
     for unit in units:
         unit.blocks = [(flash, with_layout(data)[0] if flash == env_start else data) for flash, data in unit.blocks if flash not in was_bad]
     return numbered(R.split(units), "the board's own backup")
@@ -343,7 +367,7 @@ def restore(rig: session.Rig, backup: Path, names: list[str], *, other_board: bo
     labels = list(dict.fromkeys(refused(lambda n=n: R.partition_by_name(n)) for n in names))
     sessions = backup_sessions(backup, labels, manifest)
     found, identity = writable_board(rig, preview_board=preview_board, other_board=other_board)
-    if "NAND.U-Boot-Env" in labels:
+    if "NAND.U-Boot-Env" in labels and takes_layout(manifest):
         added = with_layout(R.backup_data(backup, "NAND.U-Boot-Env"))[1]
         if added:
             rig.say("The backup's environment lacks " + ", ".join(added) + ", which Bose's U-Boot needs to read the manufacturing data and boot; they are added.")

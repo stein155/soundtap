@@ -131,7 +131,9 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
     elif usb.SPL_ID in rig.lister():
         # The previous session's U-Boot is still up: it resets the board when it is done (the dump and write sessions end in
         # `reset`, and the SPL's watchdog does it at the latest), and the ROM then takes the next session with no power cycle.
-        rig.say(f"The board is still in the last session's U-Boot: waiting up to {rig.reset_wait} s for it to reset itself back into the ROM.")
+        # An SM2 board comes back into the ROM by itself; an ST20 boots its NAND instead unless its pad is held.
+        rig.say(f"The board is still in the last session's U-Boot: waiting up to {rig.reset_wait} s for it to reset itself back into the ROM. "
+                f"If it does not come back by itself (an ST20 needs its pad held), put it into ROM USB mode:\n{entry}")
         if usb.wait_for({usb.ROM_ID}, rig.reset_wait, rig.lister, rig.sleep) is None:
             msg = f"the board did not reset itself within {rig.reset_wait} s (still 0451:d022): power-cycle the speaker (pull its power, put it back) and run this again"
             raise RecoveryError(msg)

@@ -457,8 +457,19 @@ class Write(Fixture):
         self.assertEqual(len([m for m in self.said if "still in the last try's SPL" in m]), 1)
 
     def test_a_write_starts_at_the_session_it_is_told(self) -> None:
-        """--from-session skips the sessions before it, and one past the last is refused before anything is written."""
-        with mock.patch.object(R, "MAX_DATA_BLOCKS", 4):
+        """--from-session skips only sessions the board confirmed before, and one past the last is refused; neither writes."""
+        with mock.patch.object(R, "MAX_DATA_BLOCKS", 4), mock.patch.object(write, "STATE", self.dir / "state"):
+            kit = self.rig()
+            kit.first_session = 2
+            with self.assertRaises(bundle.RecoveryError) as caught:
+                self.go(self.board("wla"), lambda: write.restore(kit, self.backup, ["Kernel-Ping"]))
+            self.assertIn("session(s) 1 of this write never said RU-complete", str(caught.exception))
+            self.assertEqual(self.writes(), [])
+            self.calls.unlink(missing_ok=True)
+            self.words = ["write"]
+            self.go(self.board("wla"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+            self.calls.unlink()
+            self.words = ["write"]
             kit = self.rig()
             kit.first_session = 2
             done = self.go(self.board("wla"), lambda: write.restore(kit, self.backup, ["Kernel-Ping"]))

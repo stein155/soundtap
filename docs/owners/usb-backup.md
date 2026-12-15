@@ -24,7 +24,7 @@ have been proven on a Wireless Link first. For the USB-stick route and going bac
 - About 300 MB of free disk space for the backup, and a few minutes per power cycle: the whole
   flash takes five rounds of switching the speaker on.
 
-The loader only runs as root, so run the commands with `sudo`.
+The loader has to open the speaker's USB device, so run the commands with `sudo` (or as a user that the udev rule `recovery/loader/70-soundtap-rom-usb.rules` lets open the device).
 
 ## Getting the speaker into ROM USB mode
 
@@ -98,7 +98,7 @@ the speaker: the tool then runs `CMD off` and `CMD on` itself for the first sess
 | --- | --- |
 | No `0451:6141` within 60 s | A plain data cable straight into the computer, not an OTG adapter or a charge-only cable. Plug it in before you power the speaker on. On the ST20, the BUSY pad has to be held. |
 | `0451:d022` is on the bus already | The speaker is still running a step of an earlier run. Switch it off and on again. |
-| The loader says it must run as one root process, or has no permission to open the USB device | Run the command with `sudo`. |
+| The loader has no permission to open the USB device | Run the command with `sudo`. |
 | Unknown board | The tool refuses boards it does not know: nothing was read. Tell us the board name it printed. |
 | The speaker did not get as far as telling who it is | On a speaker that might be an ST20, hold the BUSY pad first. Otherwise switch it off and try again. |
 | A piece failed its checksum | Run `backup` again with the same folder. A second fail points at the cable or the port. |
