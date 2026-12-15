@@ -36,6 +36,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -1452,7 +1453,7 @@ static int updater_stopped(pid_t pid)
     close(fd);
     if (n <= 0) return 1;
     stat[n] = 0;
-    char *paren = strrchr(stat, ')');
+    const char *paren = strrchr(stat, ')');
     return !paren || paren[1] != ' ' || paren[2] == 'T' || paren[2] == 't';
 }
 
@@ -1471,7 +1472,7 @@ static void hold_bose_updater_pass(void)
         swu_log("Bose's updater not held: /proc errno=%d", errno);
         return;
     }
-    struct dirent *entry;
+    const struct dirent *entry;
     while ((entry = readdir(proc)) &&
            held_updater_count < (int)(sizeof held_updaters / sizeof held_updaters[0])) {
         char *end;
@@ -1593,6 +1594,54 @@ static void warm_reset_after(unsigned seconds)
         if (prm != MAP_FAILED) prm[0xf00 / 4] = 1; /* PRM_RSTCTRL: RST_GLOBAL_WARM_SW */
     }
     _exit(1);
+}
+
+/* Our U-Boot counts boots in RTC SCRATCH2, and for an unconfirmed slot it boots by the larger
+ * of that count and the environment's (ADR 0010). Only a power cut clears SCRATCH2: boots
+ * counted before this install, by an older RAM recovery U-Boot over ROM USB or by a slot that
+ * failed earlier, would make the slot just selected look as if it had already failed, and
+ * U-Boot would fall back at the first boot. switch_bootcmd starts the environment's count at 0;
+ * this starts the RTC's there too, the way soundtapd's boot confirm clears it.
+ *
+ * The RTC module is clocked (CM_RTC) and unlocked (KICK0/KICK1) first, as
+ * app/internal/flash/bootcount.go does: a write to it unclocked is an external abort, so
+ * nothing touches the RTC until CM_RTC_RTC_CLKCTRL says the module runs. The child keeps a
+ * failure that shows in user space (a fault, a module that never wakes) out of the install;
+ * a failed clear is logged and the install goes on, since a power cycle clears SCRATCH2 too. */
+static void clear_boot_count(void)
+{
+    pid_t pid = fork();
+    if (pid < 0) {
+        swu_log("boot count not cleared: fork errno=%d", errno);
+        return;
+    }
+    if (pid == 0) {
+        const char *mem = getenv("SOUNDTAP_DEV_MEM"); /* the offline tests: a file */
+        int fd = open(mem ? mem : "/dev/mem", O_RDWR | O_SYNC);
+        if (fd < 0) _exit(2);
+        volatile unsigned *cm = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0x44e00000);
+        volatile unsigned *rtc = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0x44e3e000);
+        if (cm == MAP_FAILED || rtc == MAP_FAILED) _exit(3);
+        cm[0x804 / 4] = 2; /* CM_RTC_CLKSTCTRL: SW_WKUP */
+        cm[0x800 / 4] = 2; /* CM_RTC_RTC_CLKCTRL: MODULEMODE enable */
+        for (int i = 0; cm[0x800 / 4] & 0x30000; i++) {
+            if (i == 100) _exit(4); /* the module never left idle */
+            usleep(1000);
+        }
+        rtc[0x6c / 4] = 0x83e70b13; /* KICK0 */
+        rtc[0x70 / 4] = 0x95a4f1e0; /* KICK1 */
+        rtc[0x68 / 4] = 0;          /* SCRATCH2 */
+        unsigned left = rtc[0x68 / 4];
+        rtc[0x6c / 4] = 0; /* locked again; the reset that follows within 30 s runs rtc-omap's probe anew */
+        _exit(left ? 5 : 0);
+    }
+    int status = -1; /* a failed wait reads as not cleared */
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+        swu_log("boot count cleared (RTC SCRATCH2)");
+    else
+        swu_log("boot count not cleared (status %#x); a power cycle clears it", status);
 }
 
 static void reboot_now(void)
@@ -1951,6 +2000,9 @@ int main(int argc, char **argv)
         swu_failure(&link);
         return 1;
     }
+    /* Only our U-Boot counts boots; a package that leaves Bose's chain in place leaves the RTC
+     * alone. */
+    if (wrote_bootloaders) clear_boot_count();
     end_reset(STOCK_TAKEN_MARKER, SOUNDTAP_WIFI_CONF);
     carry_stock_wifi();
     /* Armed before the last status is sent, not after: everything from here on must end in a

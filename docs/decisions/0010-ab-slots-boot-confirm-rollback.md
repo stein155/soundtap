@@ -132,7 +132,11 @@ environment.
 - **Arming.** When an install selects a slot, it writes in the same save as `bootcmd`:
   `altbootcmd` (the other slot), `bootlimit=4` and `upgrade_available=1`, and removes `bootcount`.
   soundtapd, the installer module's final write and the USB-stick recovery all do this. A stock
-  install removes all of them.
+  install removes all of them. The USB-stick recovery and the installer module, when it has
+  written our boot chain, also start SCRATCH2 over at 0: boots counted there before the install,
+  by a RAM U-Boot over ROM USB or a slot that failed, would otherwise make the new slot fall back
+  at its first boot, and only a power cut clears SCRATCH2. The recovery bundle's RAM U-Boots do
+  not count boots at all.
 - **Counting across power cuts.** While `upgrade_available` is 1, U-Boot also keeps the count in
   the environment and boots by the larger of that and SCRATCH2, saving the environment once per
   such boot up to `bootlimit + 1`; past that `altbootcmd` runs anyway, so a fallback that never

@@ -1352,6 +1352,17 @@ def redundant_env(test: unittest.TestCase, root: Path) -> list[bytes]:
     return entries
 
 
+RTC_BASE = 0x44E3E000  # AM335x RTC: SCRATCH2 at 0x68, KICK0/KICK1 at 0x6c/0x70
+STALE_SCRATCH2 = (0xB0010003).to_bytes(4, "little")  # U-Boot's magic over a count of 3
+
+
+def rtc_registers(root: Path) -> bytes:
+    """Return the first 0x80 bytes of the RTC in the installer's stand-in for /dev/mem."""
+    with open(root / "mem", "rb") as mem:
+        mem.seek(RTC_BASE)
+        return mem.read(0x80)
+
+
 class TestBootloaderPhase(unittest.TestCase):
     """The boot chain replacement, each copy read back before the next one starts.
 
@@ -1406,9 +1417,15 @@ class TestBootloaderPhase(unittest.TestCase):
             (root / f"{name}.bad").write_text("".join(f"{b}\n" for b in blocks))
         for name, lines in (faults or {}).items():
             (root / f"{name}.fail").write_text("\n".join(lines) + "\n")
+        # Physical memory as the installer maps it, sparse: the RTC's boot count lives there.
+        # It starts with a stale count of 3 in SCRATCH2 and the registers unlocked.
+        with open(root / "mem", "wb") as mem:
+            mem.truncate(RTC_BASE + 0x1000)
+            mem.seek(RTC_BASE + 0x68)
+            mem.write(STALE_SCRATCH2 + b"\x13\x0b\xe7\x83")
         coordinator = Coordinator(self.stream)
         env = dict(os.environ, SOUNDTAP_MTD_DIR=str(root), SOUNDTAP_CANDIDATE_ROOTFS="9",
-                   SOUNDTAP_NO_REBOOT="1", SOUNDTAP_VARIANT=variant)
+                   SOUNDTAP_NO_REBOOT="1", SOUNDTAP_VARIANT=variant, SOUNDTAP_DEV_MEM=str(root / "mem"))
         if compatible is not None:
             (root / "compatible").write_bytes(compatible)
             env["SOUNDTAP_DT_COMPATIBLE"] = str(root / "compatible")
@@ -1557,6 +1574,20 @@ class TestBootloaderPhase(unittest.TestCase):
         self.assertLess(held, env, "the updater must be held before the first environment write")
         self.assertNotIn("let Bose's updater go again", log)
 
+    def test_boot_count_is_cleared_before_the_reset(self) -> None:
+        """The RTC's boot count starts over with the slot the install selects.
+
+        Only a power cut clears SCRATCH2. Boots counted there before the install, by a RAM
+        recovery U-Boot over ROM USB or by a slot that failed, would make our U-Boot fall back
+        at the new slot's first boot.
+        """
+        root, code, log = self.run_install()
+        self.assertEqual(code, 0, log)
+        regs = rtc_registers(root)
+        self.assertEqual(regs[0x68:0x6c], b"\x00" * 4, "SCRATCH2 left set")
+        self.assertEqual(regs[0x6c:0x70], b"\x00" * 4, "the RTC registers left unlocked")
+        self.assertIn("boot count cleared (RTC SCRATCH2)", log)
+
     def test_bose_updater_is_let_go_when_the_install_stops(self) -> None:
         """An install that stops before the slot switch lets stock's updater go again.
 
@@ -1568,6 +1599,8 @@ class TestBootloaderPhase(unittest.TestCase):
                 _root, code, log = self.run_install(faults={name: ["write 0"]})
                 self.assertNotEqual(code, 0, log)
                 self.assertIn("let Bose's updater go again (2 processes)", log)
+                # No slot was selected, so the count stays: nothing new is to start over.
+                self.assertEqual(rtc_registers(_root)[0x68:0x6c], STALE_SCRATCH2, log)
                 for proc in procs:
                     self.assertFalse(self.stopped(proc), log)
                     proc.kill()

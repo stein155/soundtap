@@ -312,7 +312,8 @@ init reboots a NAND boot whose soundtapd never comes up within 300 s; on the ST2
 reboots a trial boot whose BCO link is still missing after 30 minutes, never a confirmed one.
 U-Boot's boot count (RTC SCRATCH2, and for an unconfirmed slot the environment, which a power
 cut does not clear) then carries it to the other slot
-([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)). While the running slot is
+([ADR 0010](../decisions/0010-ab-slots-boot-confirm-rollback.md)); an install from stock or the USB
+stick starts the RTC count over too, and the RAM U-Boots booted over ROM USB never count. While the running slot is
 on trial, the inactive slot is the only proven one, so every install answers 409
 `boot_unconfirmed` until the boot is confirmed. An SPL copy on a bad block is skipped, as the
 ROM skips it ([ADR 0009](../decisions/0009-mainline-linux-own-bootloaders.md)).
