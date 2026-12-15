@@ -69,8 +69,10 @@ func TestRecentStationWithoutArtGetsItsLogo(t *testing.T) {
 func TestOwnStreamNeverReachesTuneIn(t *testing.T) {
 	t.Parallel()
 
-	const stream = "http://192.0.2.10/live?private=example"
-	const body = `{"stationId":"` + stream + `","name":"Mine"}`
+	const (
+		stream = "http://192.0.2.10/live?private=example"
+		body   = `{"stationId":"` + stream + `","name":"Mine"}`
+	)
 
 	srv, spk, _ := radioServer(t)
 	stub := new(describeStub)
