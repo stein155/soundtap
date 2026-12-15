@@ -1358,7 +1358,7 @@ STALE_SCRATCH2 = (0xB0010003).to_bytes(4, "little")  # U-Boot's magic over a cou
 
 def rtc_registers(root: Path) -> bytes:
     """Return the first 0x80 bytes of the RTC in the installer's stand-in for /dev/mem."""
-    with open(root / "mem", "rb") as mem:
+    with (root / "mem").open("rb") as mem:
         mem.seek(RTC_BASE)
         return mem.read(0x80)
 
@@ -1419,7 +1419,7 @@ class TestBootloaderPhase(unittest.TestCase):
             (root / f"{name}.fail").write_text("\n".join(lines) + "\n")
         # Physical memory as the installer maps it, sparse: the RTC's boot count lives there.
         # It starts with a stale count of 3 in SCRATCH2 and the registers unlocked.
-        with open(root / "mem", "wb") as mem:
+        with (root / "mem").open("wb") as mem:
             mem.truncate(RTC_BASE + 0x1000)
             mem.seek(RTC_BASE + 0x68)
             mem.write(STALE_SCRATCH2 + b"\x13\x0b\xe7\x83")
@@ -1843,7 +1843,9 @@ class TestBootloaderPhase(unittest.TestCase):
         root, code, log = self.run_install("unknown")
         self.assertNotEqual(code, 0, log)
         for path in root.iterdir():
-            if path.name == "NAND.U-Boot-Env":
+            if path.name == "mem":
+                self.assertEqual(rtc_registers(root)[0x68:0x6C], STALE_SCRATCH2, path.name)
+            elif path.name == "NAND.U-Boot-Env":
                 self.assertEqual(path.read_bytes(), env_image(), path.name)
             elif path.name == "NAND.U-Boot":
                 self.assertEqual(path.read_bytes(), self.running_uboot.ljust(0x1e0000, b"\x00"), path.name)
