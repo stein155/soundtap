@@ -92,16 +92,16 @@ async function readStatus<T>(path: string, cancelled: () => boolean): Promise<T>
 }
 
 async function restart(path: string, gone: () => boolean): Promise<'done' | 'failed'> {
-  let answered = false;
+  const last = { answered: false };
   const back = await until({ cancelled: gone }, RESTART_WAIT_MS, async () => {
     const reply = await readStatus<{ done: boolean; answered?: boolean }>(
       `${path}?restart=true`,
       gone
     );
-    answered = reply.answered ?? true;
+    last.answered = reply.answered ?? true;
     return reply.done;
   });
-  if (!back && !answered) throw new ContactLost();
+  if (!back && !last.answered) throw new ContactLost();
   return back ? 'done' : 'failed';
 }
 
