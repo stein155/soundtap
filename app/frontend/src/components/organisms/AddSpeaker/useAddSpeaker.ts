@@ -64,6 +64,12 @@ async function search(): Promise<Found[]> {
   }
 }
 
+interface InstallStatus {
+  xml: string;
+  retained?: boolean;
+  starting?: boolean;
+}
+
 export class ContactLost extends Error {}
 
 function noResponse(err: unknown): boolean {
@@ -143,8 +149,7 @@ export async function install(
       if (line === t('logClockLate')) seen.clock = true;
     },
   };
-  type Status = { xml: string; retained?: boolean; starting?: boolean };
-  const read = async () => readStatus<Status>(path, gone);
+  const read = async () => readStatus<InstallStatus>(path, gone);
   const initial = await read();
   const current = parseUpdate(initial.xml);
   const active = current ? current.state !== 'idle' : initial.retained === true;
