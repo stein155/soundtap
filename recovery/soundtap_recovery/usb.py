@@ -41,6 +41,28 @@ def _sysfs() -> list[tuple[int, int]] | None:
     return found
 
 
+def rom_busy(root: Path = SYSFS) -> bool:
+    """Whether a 0451:6141 with more than one configuration is on the bus: our RAM SPL's gadget, not the ROM (Linux only)."""
+    for vendor in root.glob("*/idVendor"):
+        try:
+            if (vendor.read_text().strip(), vendor.with_name("idProduct").read_text().strip()) == ("0451", "6141") and \
+                    int(vendor.with_name("bNumConfigurations").read_text()) > 1:
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def wait_rom_free(seconds: float, sleep: Callable[[float], None], root: Path = SYSFS) -> bool:
+    """Wait up to seconds until rom_busy is over; return whether it is."""
+    end = time.monotonic() + seconds
+    while rom_busy(root):
+        if time.monotonic() >= end:
+            return False
+        sleep(1)
+    return True
+
+
 def walk_profiler(items: list) -> list[tuple[int, int]]:
     """Return the (vendor, product) pairs in system_profiler's nested `_items` lists."""
     found = []

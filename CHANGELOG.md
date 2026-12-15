@@ -32,6 +32,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - `soundtap-recovery`: the ROM-USB loader no longer takes SoundTap's own USB gadget for the speaker's ROM. That gadget uses the ROM's USB ids, so a run started while SoundTap was still up talked to it until its 15-second deadline and then turned the real ROM away. The loader now waits for a device with the ROM's two interfaces.
 - `soundtap-recovery`: a backup session no longer fails a piece the loader received whole just because the board's "sent" line was lost on its console; the board's checksum still decides. A failed session no longer blames U-Boot when U-Boot did come up, and the loader log now ends with the loader's exit status.
 - `soundtap-recovery`: the board now waits 5 s after each backup upload, and a restore wakes its console and prints its done or failed line twice before the reset, so lines are no longer lost while the USB console comes back after a transfer. The watch per session is 240 s.
+- `soundtap-recovery`: a write that stopped at one session can start there again with `--from-session N`, and a session that failed is only tried again once the speaker has reset itself back into its ROM, keeping the log of each try. The ROM-USB loader no longer needs root: it waits for the udev rule to give it a new device's node.
 
 ### Security
 

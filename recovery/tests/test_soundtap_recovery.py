@@ -394,6 +394,10 @@ class Write(Fixture):
         self.run_with(self.board("wla"), lambda: commands.backup(self.rig(), self.backup))
         self.calls.unlink()
         self.words = ["write"]
+        # The host running the tests may have a real speaker on its bus.
+        busy = mock.patch.object(usb, "rom_busy", lambda root=usb.SYSFS: False)
+        busy.start()
+        self.addCleanup(busy.stop)
 
     def rig(self, lister: Callable | None = None) -> session.Rig:
         """Return a rig whose typed confirmation is self.words."""
@@ -444,6 +448,30 @@ class Write(Fixture):
         with self.assertRaises(write.RefusedError):
             self.go(self.board("wla", blob="refused"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
         self.assertEqual(len(self.writes()), 1)
+
+    def test_a_retry_waits_for_the_rom_and_keeps_each_tries_log(self) -> None:
+        """A try that leaves our RAM SPL up (a 0451:6141 too) is not retried until the watchdog has put the ROM back."""
+        busy = iter([True, True, False])
+        with mock.patch.object(usb, "rom_busy", lambda root=usb.SYSFS: next(busy, False)):
+            self.go(self.board("wla", blob="flaky", flaky=1), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertEqual(len([m for m in self.said if "still in the last try's SPL" in m]), 1)
+
+    def test_a_write_starts_at_the_session_it_is_told(self) -> None:
+        """--from-session skips the sessions before it, and one past the last is refused before anything is written."""
+        with mock.patch.object(R, "MAX_DATA_BLOCKS", 4):
+            kit = self.rig()
+            kit.first_session = 2
+            done = self.go(self.board("wla"), lambda: write.restore(kit, self.backup, ["Kernel-Ping"]))
+            self.assertGreater(done["sessions"], 1)
+            self.assertEqual(len(self.writes()), done["sessions"] - 1)
+            self.assertIn("session 1/", next(m for m in self.said if "skipped" in m))
+            self.calls.unlink()
+            self.words = ["write"]
+            kit = self.rig()
+            kit.first_session = done["sessions"] + 1
+            with self.assertRaises(bundle.RecoveryError):
+                self.go(self.board("wla"), lambda: write.restore(kit, self.backup, ["Kernel-Ping"]))
+            self.assertEqual(self.writes(), [])
 
     def test_restore_reads_the_board_first_and_writes_nothing_without_the_word(self) -> None:
         """Anything but the typed word stops with no blob served."""
@@ -707,6 +735,18 @@ class Entry(unittest.TestCase):
 
 class UsbBus(unittest.TestCase):
     """Finding the ROM and the SPL on the bus."""
+
+    def test_our_spl_gadget_is_told_from_the_rom(self) -> None:
+        """The ROM's 0451:6141 has one configuration, our RAM SPL's two: only the SPL's counts as busy."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dev = Path(tmp) / "1-1"
+            dev.mkdir()
+            for name, value in (("idVendor", "0451\n"), ("idProduct", "6141\n"), ("bNumConfigurations", " 1\n")):
+                (dev / name).write_text(value)
+            self.assertFalse(usb.rom_busy(Path(tmp)))
+            (dev / "bNumConfigurations").write_text(" 2\n")
+            self.assertTrue(usb.rom_busy(Path(tmp)))
+            self.assertFalse(usb.wait_rom_free(0, lambda _s: None, Path(tmp)))
 
     def test_wait_for_polls_until_the_rom_shows_up(self) -> None:
         """The ROM may come a few seconds after the call; the wait returns it, or None after the time."""

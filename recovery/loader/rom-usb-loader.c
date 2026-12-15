@@ -855,7 +855,15 @@ rndis_open(struct hotplug_session *session, struct rndis_device *rndis)
 	rndis->ctx = session->ctx;
 	if (!parse_rndis_descriptors(session->device, rndis, &configuration))
 		return false;
+	/*
+	 * udev sets the node's group a moment after the device appears, and a new stage's gadget is
+	 * opened at once: an access error then is that race, so wait up to 2 s for the rule to apply.
+	 */
 	rc = libusb_open(session->device, &rndis->handle);
+	for (unsigned try = 0; rc == LIBUSB_ERROR_ACCESS && try < 80; try++) {
+		nanosleep(&(struct timespec){ .tv_nsec = 25000000L }, NULL);
+		rc = libusb_open(session->device, &rndis->handle);
+	}
 	if (rc != LIBUSB_SUCCESS) {
 		log_line("cannot open USB device: %s", libusb_error_name(rc));
 		if (rc == LIBUSB_ERROR_ACCESS)
@@ -1912,10 +1920,6 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 	if (argc != 5 || strcmp(argv[1], "--uboot-sha256") != 0 ||
 	    !parse_sha256(argv[2], uboot_hash)) {
 		usage(argv[0]);
-		return EXIT_FAILURE;
-	}
-	if (geteuid() != 0) {
-		log_line("must run as one root process; no helper or privilege prompt is used");
 		return EXIT_FAILURE;
 	}
 	if (serialized_usbip)

@@ -24,12 +24,13 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from . import commands, plan, session, sig, stu
+from . import commands, plan, session, sig, stu, usb
 from ._restore import R
 from .bundle import RecoveryError
 
 TRIES = 4  # attempts at one write session; a session erases and writes whole block ranges, so a second go over them is safe
 WATCH = 900  # a 16 MiB session erases and programs block by block; the read sessions' 150 s is far too short
+SPL_WAIT = 240  # our RAM SPL has no way out but the watchdog, which reset the WLA about 3 min after a failed try
 CONFIRM = "write"
 
 
@@ -258,7 +259,13 @@ def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: 
     """Run every session over ROM USB with its blob; raise at the first one the board does not confirm."""
     folder = Path(tempfile.mkdtemp(prefix="soundtap-write-"))
     slow = dataclasses.replace(rig, watch=WATCH)
+    if not 1 <= rig.first_session <= len(sessions):
+        msg = f"--from-session {rig.first_session}: this write has sessions 1 to {len(sessions)}"
+        raise RecoveryError(msg)
     for item, blob in zip(sessions, blobs, strict=True):
+        if item.index < rig.first_session:
+            rig.say(f"session {item.index}/{len(sessions)}: skipped (--from-session {rig.first_session})")
+            continue
         work = folder / f"session{item.index}"
         work.mkdir()
         (work / R.TFTP_NAME).write_bytes(blob)
@@ -275,6 +282,13 @@ def write_sessions(rig: session.Rig, sessions: list, blobs: list[bytes], model: 
                 if attempt == TRIES:
                     msg = f"{err} (session {item.index} was tried {TRIES} times)"
                     raise RecoveryError(msg) from err
+                # Keep this try's log, and let a board the try left in our RAM SPL (whose gadget is 0451:6141 too)
+                # reset itself first: a retry started at once takes that gadget for the ROM and stops at the descriptor.
+                if (work / session.LOG).exists():
+                    (work / session.LOG).replace(work / f"try{attempt}-{session.LOG}")
+                if usb.rom_busy():
+                    rig.say(f"session {item.index}: the board is still in the last try's SPL: waiting up to {SPL_WAIT} s for its watchdog to reset it into the ROM")
+                    usb.wait_rom_free(SPL_WAIT, rig.sleep)
                 rig.say(f"session {item.index}: try {attempt} failed ({str(err)[:200]}); trying this session again")
     shutil.rmtree(folder, ignore_errors=True)
 

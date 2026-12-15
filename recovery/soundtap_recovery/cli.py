@@ -26,6 +26,8 @@ def parser() -> argparse.ArgumentParser:
                         help="the folder with the RAM SPL and U-Boot images (default: the release folder this tool is in, or recovery/bundle)")
     common.add_argument("--loader", type=Path, help=f"the {LOADER_NAME} binary (default: in the bundle, in recovery/loader, or on PATH)")
     common.add_argument("--power-cycle", default="", metavar="CMD", help="a command run as `CMD off` and `CMD on` to power-cycle the speaker; unset: you do it")
+    common.add_argument("--from-session", type=int, default=1, metavar="N",
+                        help="(expert) after a write that stopped at session N, start there: sessions before it stay as written and confirmed")
     common.add_argument("--wait", type=int, default=session.ROM_WAIT, metavar="SECONDS", help="how long to wait for the ROM to show up (default %(default)s)")
     ap = argparse.ArgumentParser(
         prog="soundtap-recovery",
@@ -78,6 +80,7 @@ def rig(args: argparse.Namespace, lister: Callable | None, sleep: Callable | Non
     """Return the session rig for the command's arguments."""
     folder = args.bundle or bundle.default_dir()
     kit = session.Rig(bundle.load(folder), find_loader(args.loader, folder), args.power_cycle, args.wait)
+    kit.first_session = args.from_session
     if lister:
         kit.lister = lister
     if sleep:

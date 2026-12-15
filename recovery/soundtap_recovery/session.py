@@ -93,6 +93,7 @@ class Rig:
     say: Callable[[str], None] = say_on_stderr
     ask: Callable[[str], str] = input
     reset_wait: int = RESET_WAIT
+    first_session: int = 1
 
 
 def loader_command(rig: Rig, name: str, upload: Path, *, check: bool, blob: Path | None = None) -> list[str]:
