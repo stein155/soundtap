@@ -6,6 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { renderWithI18n } from '../../../test/render';
 import { getJSON, sendWithin } from '../../../lib/api/http';
 import type { Room } from '../../../hooks/useRooms';
+import { installT } from '../../../native/install/messages';
+import { ContactLost, install } from './useAddSpeaker';
 import { AddSpeaker } from '.';
 
 vi.mock('../../../lib/api/http', () => ({ getJSON: vi.fn(), sendWithin: vi.fn() }));
@@ -34,6 +36,7 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   const onOpen = vi.fn();
   vi.mocked(getJSON)
     .mockResolvedValueOnce([study, { ...self, type: self.model, deviceID: self.id }])
+    .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
     .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
     .mockResolvedValueOnce({ done: true });
@@ -73,4 +76,142 @@ it('says when it finds nothing, and shows the way to setup mode', async () => {
   expect(view.getByText('Hold Preset 2 and Volume − for 10 seconds.')).toBeVisible();
   await user.click(view.getByText('SoundTouch 300'));
   expect(view.getByText(/has no key for this/u)).toBeVisible();
+});
+
+it('recovers from missed progress and restart reads without repeating start', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+      .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce({ done: true });
+    const result = install(study, installT('en'), () => false, {
+      show: vi.fn(),
+      recheck: false,
+    });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await result).toBe('done');
+    expect(sendWithin).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('stops polling when contact stays lost', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+      .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+      .mockRejectedValue(new TypeError('offline'));
+    const result = install(study, installT('en'), () => false, {
+      show: vi.fn(),
+      recheck: false,
+    });
+    const check = expect(result).rejects.toBeInstanceOf(ContactLost);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await check;
+    expect(sendWithin).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('offers a read-only check after a missed start reply', async () => {
+  const user = userEvent.setup();
+  vi.mocked(getJSON)
+    .mockResolvedValueOnce([study])
+    .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+    .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+    .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>', retained: true })
+    .mockResolvedValueOnce({ done: true });
+  vi.mocked(sendWithin).mockRejectedValueOnce(new TypeError('offline'));
+  const view = renderWithI18n(
+    <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
+  );
+  await user.click(await view.findByText('Install'));
+  await user.click(view.getByRole('checkbox'));
+  await user.click(view.getByText('Install SoundTap'));
+  expect(await view.findByText('The speaker is not responding')).toBeVisible();
+  expect(view.getByText(/without starting another installation/u)).toBeVisible();
+  await user.click(view.getByText('Check status'));
+  expect(await view.findByText('SoundTap is installed!')).toBeVisible();
+  expect(sendWithin).toHaveBeenCalledTimes(1);
+});
+
+const track = async (recheck = false) =>
+  install(study, installT('en'), () => false, { show: vi.fn(), recheck });
+
+it('propagates an HTTP error immediately when a target expires', async () => {
+  const expired = Object.assign(new TypeError('unknown speaker'), { status: 404 });
+  vi.mocked(getJSON).mockRejectedValueOnce(expired);
+  await expect(track(true)).rejects.toBe(expired);
+  expect(getJSON).toHaveBeenCalledTimes(1);
+  expect(sendWithin).not.toHaveBeenCalled();
+});
+
+it('resumes a discovered download instead of sending a second start', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>DOWNLOADING</state>', retained: true })
+      .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+      .mockResolvedValueOnce({ done: true });
+    const result = track();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await result).toBe('done');
+    expect(sendWithin).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('waits through idle on a recheck before reporting failure', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON).mockResolvedValue({ xml: '<state>IDLE</state>', retained: true });
+    const result = track(true);
+    await vi.advanceTimersByTimeAsync(57_000);
+    expect(getJSON).toHaveBeenCalledTimes(20);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await result).toBe('failed');
+    expect(sendWithin).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([true, false])('waits for an accepted start while idle (recheck %s)', async (recheck) => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', retained: true, starting: true })
+      .mockResolvedValueOnce({ xml: '<state>DOWNLOADING</state>' })
+      .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+      .mockResolvedValueOnce({ done: true });
+    const result = track(recheck);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await result).toBe('done');
+    expect(sendWithin).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('reports failure when restart replies keep identifying a different speaker', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+      .mockResolvedValue({ done: false, answered: true });
+    const result = track(true);
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(await result).toBe('failed');
+    expect(sendWithin).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -48,6 +48,8 @@ const af: Record<InstallKey, string> = {
   doneTitle: 'SoundTap is geïnstalleer!',
   doneText: 'Die luidspreker herbegin en is binne ’n minuut terug.',
   openSpeaker: 'Gaan na die luidspreker',
+  checkHelp: 'Kontroleer die vordering sonder om weer te installeer.',
+  checkStatus: 'Gaan status na',
   failedTitle: 'Dit het nie gewerk nie',
   retry: 'Probeer weer',
   cancel: 'Kanselleer',

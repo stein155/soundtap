@@ -40,8 +40,15 @@ type stockRegistry struct {
 // A confirmed install can outlive discovery while Bose software shuts down.
 // Only status reads may use a retained address.
 type installTarget struct {
-	peer    stockSpeaker
-	expires time.Time
+	peer     stockSpeaker
+	accepted time.Time
+	expires  time.Time
+}
+
+// Bose can still report idle for a minute after accepting the update.
+// This matches IDLE_GRACE_MS in the install wizard.
+func (target *installTarget) starting() bool {
+	return time.Since(target.accepted) < time.Minute
 }
 
 // Caller holds mu.
@@ -64,7 +71,7 @@ func (reg *stockRegistry) remember(peer *stockSpeaker) {
 		reg.targets = make(map[string]installTarget)
 	}
 
-	reg.targets[peer.ID] = installTarget{peer: *peer, expires: now.Add(time.Hour)}
+	reg.targets[peer.ID] = installTarget{peer: *peer, accepted: now, expires: now.Add(time.Hour)}
 }
 
 func (reg *stockRegistry) verified(target *installTarget) {
@@ -281,7 +288,7 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 			s.stock.verified(&target)
 		}
 
-		writeJSON(w, http.StatusOK, map[string]bool{"done": done})
+		writeJSON(w, http.StatusOK, map[string]bool{"done": done, "answered": data != ""})
 
 		return
 	}
@@ -291,8 +298,15 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 		path = "/clockTime"
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"xml": stockCall(ctx, peer.IP+":8090", path, "")})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"xml":      stockCall(ctx, peer.IP+":8090", path, ""),
+		"retained": retained,
+		"starting": retained && target.starting(),
+	})
 }
+
+// Only a positive idle reply allows a fresh start on a previously accepted target.
+var stockIdle = regexp.MustCompile(`(?i)(<state>\s*idle\s*</state>|\bstate\s*=\s*"idle"|<state\s+value\s*=\s*"idle")`)
 
 func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -317,6 +331,16 @@ func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	reg.pruneTargets(time.Now())
+
+	target, retained := reg.targets[peer.ID]
+	if retained && target.starting() {
+		reg.mu.Unlock()
+		apiError(w, http.StatusConflict, "installation starting")
+
+		return
+	}
+
 	reg.installing = true
 
 	reg.mu.Unlock()
@@ -336,6 +360,12 @@ func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 
 	if stockProbe(r.Context(), peer.IP) != peer {
 		apiError(w, http.StatusConflict, "speaker changed")
+
+		return
+	}
+
+	if retained && !stockIdle.MatchString(stockCall(r.Context(), peer.IP+":8090", "/swUpdateQuery", "")) {
+		apiError(w, http.StatusConflict, "installation already in progress")
 
 		return
 	}

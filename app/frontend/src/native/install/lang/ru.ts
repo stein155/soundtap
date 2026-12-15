@@ -49,6 +49,8 @@ const ru: Record<InstallKey, string> = {
   doneTitle: 'SoundTap установлен!',
   doneText: 'Динамик перезапустится и вернется через минуту.',
   openSpeaker: 'Перейти к динамику',
+  checkHelp: 'Проверьте ход установки, не запуская её заново.',
+  checkStatus: 'Проверить состояние',
   failedTitle: 'Не получилось',
   retry: 'Повторить попытку',
   cancel: 'Отмена',

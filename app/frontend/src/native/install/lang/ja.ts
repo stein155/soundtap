@@ -48,6 +48,8 @@ const ja: Record<InstallKey, string> = {
   doneTitle: 'SoundTapをインストールしました！',
   doneText: 'スピーカーが再起動します。1分ほどで戻ります。',
   openSpeaker: 'スピーカーを開く',
+  checkHelp: '再インストールせずに進捗を確認できます。',
+  checkStatus: '状況を確認',
   failedTitle: 'うまくいきませんでした',
   retry: 'もう一度試す',
   cancel: 'キャンセル',

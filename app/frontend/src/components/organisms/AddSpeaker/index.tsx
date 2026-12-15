@@ -35,7 +35,7 @@ interface Ctx {
   setApp: (target: AppTarget) => void;
   onOpen: (p: Found) => void;
   find: () => void;
-  start: (p: Found) => void;
+  start: (p: Found, recheck?: boolean) => void;
   confirm: (p: Found) => void;
   setup: () => void;
 }
@@ -150,6 +150,17 @@ const views: Views = {
       </>
     ),
   }),
+  offline: ({ speaker }, c) => ({
+    body: <Head eyebrow={speaker.name} title={c.t('offlineTitle')} text={c.it('checkHelp')} />,
+    actions: (
+      <>
+        <Button onPress={() => c.start(speaker, true)}>{c.it('checkStatus')}</Button>
+        <Button variant="ghost" onPress={c.find}>
+          {c.t('addPickOther')}
+        </Button>
+      </>
+    ),
+  }),
   failed: ({ speaker, clock }, c) => ({
     body: (
       <Failed
@@ -210,6 +221,9 @@ function show(step: Step, c: Ctx): Shown {
       break;
     case 'done':
       shown = views.done(step, c);
+      break;
+    case 'offline':
+      shown = views.offline(step, c);
       break;
     case 'failed':
       shown = views.failed(step, c);

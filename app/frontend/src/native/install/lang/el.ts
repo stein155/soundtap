@@ -48,6 +48,8 @@ const el: Record<InstallKey, string> = {
   doneTitle: 'Το SoundTap εγκαταστάθηκε!',
   doneText: 'Το ηχείο επανεκκινείται και θα είναι ξανά διαθέσιμο σε ένα λεπτό.',
   openSpeaker: 'Μετάβαση στο ηχείο',
+  checkHelp: 'Ελέγξτε την πρόοδο χωρίς να ξεκινήσει νέα εγκατάσταση.',
+  checkStatus: 'Έλεγχος κατάστασης',
   failedTitle: 'Αυτό δεν πέτυχε',
   retry: 'Δοκιμάστε ξανά',
   cancel: 'Άκυρο',

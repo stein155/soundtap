@@ -49,6 +49,8 @@ const da: Record<InstallKey, string> = {
   doneTitle: 'SoundTap er installeret!',
   doneText: 'Højttaleren genstarter og er tilbage om et minut.',
   openSpeaker: 'Gå til højttaleren',
+  checkHelp: 'Tjek status uden at starte en ny installation.',
+  checkStatus: 'Tjek status',
   failedTitle: 'Det lykkedes ikke',
   retry: 'Prøv igen',
   cancel: 'Annuller',

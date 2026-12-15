@@ -27,6 +27,7 @@ func TestStockInstall(t *testing.T) {
 	var (
 		starts  atomic.Int32
 		changed atomic.Bool
+		idle    atomic.Bool
 	)
 
 	fake := httptest.NewUnstartedServer(http.HandlerFunc(func(rec http.ResponseWriter, r *http.Request) {
@@ -48,6 +49,12 @@ func TestStockInstall(t *testing.T) {
 
 			_, _ = io.WriteString(rec, "<status>ok</status>")
 		case "/swUpdateQuery":
+			if idle.Load() {
+				_, _ = io.WriteString(rec, "<state>IDLE</state>")
+
+				return
+			}
+
 			_, _ = io.WriteString(rec, "<state>DOWNLOADING</state>")
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
@@ -105,9 +112,30 @@ func TestStockInstall(t *testing.T) {
 		t.Fatal("expected one install")
 	}
 
+	idle.Store(true)
+
+	if !strings.Contains(request("GET", "").Body.String(), `"starting":true`) {
+		t.Fatal("expected the idle grace period after acceptance")
+	}
+
+	if request("POST", `{"confirm":true}`).Code != http.StatusConflict || starts.Load() != 1 {
+		t.Fatal("second start accepted during idle grace")
+	}
+
+	previous := server.stock.targets[board]
+	previous.accepted = time.Now().Add(-2 * time.Minute)
+	server.stock.targets[board] = previous
+
+	idle.Store(false)
+
+	if request("POST", `{"confirm":true}`).Code != http.StatusConflict || starts.Load() != 1 {
+		t.Fatal("second start accepted while the discovered target was downloading")
+	}
+
 	server.stock.found = nil // another search during reboot
 
-	if !strings.Contains(request("GET", "").Body.String(), "DOWNLOADING") {
+	status := request("GET", "").Body.String()
+	if !strings.Contains(status, "DOWNLOADING") || !strings.Contains(status, `"retained":true`) {
 		t.Fatal("no progress")
 	}
 
@@ -121,7 +149,7 @@ func TestStockInstall(t *testing.T) {
 	rec := httptest.NewRecorder()
 	server.stockStatus(rec, r)
 
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"done":false`) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"answered":false`) {
 		t.Fatalf("restart while offline: %d %s", rec.Code, rec.Body)
 	}
 
@@ -137,7 +165,7 @@ func TestStockInstall(t *testing.T) {
 	rec = httptest.NewRecorder()
 	server.stockStatus(rec, r)
 
-	if !strings.Contains(rec.Body.String(), `"done":true`) {
+	if !strings.Contains(rec.Body.String(), `"done":true`) || !strings.Contains(rec.Body.String(), `"answered":true`) {
 		t.Fatalf("restart not verified: %s", rec.Body)
 	}
 

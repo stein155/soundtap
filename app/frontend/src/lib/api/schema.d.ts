@@ -1161,8 +1161,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             xml: string;
+                            retained?: boolean;
+                            starting?: boolean;
                         } | {
                             done: boolean;
+                            answered?: boolean;
                         };
                     };
                 };

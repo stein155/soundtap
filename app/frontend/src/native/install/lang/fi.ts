@@ -50,6 +50,8 @@ const fi: Record<InstallKey, string> = {
   doneTitle: 'SoundTap on asennettu!',
   doneText: 'Kaiutin käynnistyy uudelleen ja palaa minuutin kuluttua.',
   openSpeaker: 'Avaa kaiutin',
+  checkHelp: 'Tarkista edistyminen aloittamatta uutta asennusta.',
+  checkStatus: 'Tarkista tila',
   failedTitle: 'Se ei onnistunut',
   retry: 'Yritä uudelleen',
   cancel: 'Peruuta',

@@ -48,6 +48,8 @@ const sv: Record<InstallKey, string> = {
   doneTitle: 'SoundTap är installerat!',
   doneText: 'Högtalaren startar om och är tillbaka om en minut.',
   openSpeaker: 'Till högtalaren',
+  checkHelp: 'Kontrollera förloppet utan att starta en ny installation.',
+  checkStatus: 'Kontrollera status',
   failedTitle: 'Det fungerade inte',
   retry: 'Försök igen',
   cancel: 'Avbryt',

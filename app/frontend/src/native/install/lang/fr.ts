@@ -48,6 +48,8 @@ const fr: Record<InstallKey, string> = {
   doneTitle: 'SoundTap est installé !',
   doneText: 'L’enceinte redémarre et revient dans une minute.',
   openSpeaker: 'Ouvrir l’enceinte',
+  checkHelp: 'Vérifiez la progression sans relancer l’installation.',
+  checkStatus: 'Vérifier l’état',
   failedTitle: 'Cela n’a pas fonctionné',
   retry: 'Réessayer',
   cancel: 'Annuler',

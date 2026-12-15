@@ -48,6 +48,8 @@ const ko: Record<InstallKey, string> = {
   doneTitle: 'SoundTap이 설치되었습니다!',
   doneText: '스피커가 다시 시작되며 1분 후에 돌아옵니다.',
   openSpeaker: '스피커 열기',
+  checkHelp: '새로 설치하지 않고 진행 상황을 확인하세요.',
+  checkStatus: '상태 확인',
   failedTitle: '실패했습니다',
   retry: '다시 시도',
   cancel: '취소',

@@ -48,6 +48,8 @@ const tr: Record<InstallKey, string> = {
   doneTitle: 'SoundTap kuruldu!',
   doneText: 'Hoparlör yeniden başlıyor ve bir dakika içinde geri gelir.',
   openSpeaker: 'Hoparlöre git',
+  checkHelp: 'Yeni bir kurulum başlatmadan ilerlemeyi kontrol edin.',
+  checkStatus: 'Durumu kontrol et',
   failedTitle: 'Bu işe yaramadı',
   retry: 'Tekrar dene',
   cancel: 'İptal',

@@ -83,7 +83,12 @@ async function clockReady(ip: string, sink: Sink, t: InstallT, api: Network): Pr
 }
 
 // Follows Bose's own status until the speaker restarts; false when it never started.
-async function follow(ip: string, sink: Sink, t: InstallT, api: Network): Promise<boolean> {
+export async function follow(
+  ip: string,
+  sink: Sink,
+  t: InstallT,
+  api: Pick<Network, 'updateStatus'>
+): Promise<boolean> {
   let idleSince = Date.now();
   let shown = '';
   let moved = false;

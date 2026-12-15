@@ -45,6 +45,8 @@ const zhhant: Record<InstallKey, string> = {
   doneTitle: 'SoundTap 已安裝！',
   doneText: '揚聲器正在重新啟動，一分鐘後即可使用。',
   openSpeaker: '前往揚聲器',
+  checkHelp: '查看進度，不會重新開始安裝。',
+  checkStatus: '檢查狀態',
   failedTitle: '沒有成功',
   retry: '再試一次',
   cancel: '取消',

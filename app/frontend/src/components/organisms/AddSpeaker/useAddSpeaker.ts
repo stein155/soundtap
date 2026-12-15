@@ -4,7 +4,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getJSON, sendWithin } from '../../../lib/api/http';
 import { useI18n } from '../../../lib/i18n';
-import { RESTART_WAIT_MS, until, viaNetwork, type Phase } from '../../../lib/install/network';
+import {
+  follow,
+  RESTART_WAIT_MS,
+  until,
+  viaNetwork,
+  type Phase,
+} from '../../../lib/install/network';
 import { parseClock, parseUpdate, type StockSpeaker } from '../../../lib/install/stock';
 import { installT, type InstallKey, type InstallT } from '../../../native/install/messages';
 
@@ -22,6 +28,7 @@ export type Step =
   | { kind: 'confirm'; speaker: Found }
   | { kind: 'run'; speaker: Found; percent: number; status: InstallKey }
   | { kind: 'done'; speaker: Found }
+  | { kind: 'offline'; speaker: Found }
   | { kind: 'failed'; speaker: Found; clock: boolean }
   | { kind: 'setup' };
 
@@ -55,14 +62,72 @@ async function search(): Promise<Found[]> {
   }
 }
 
+export class ContactLost extends Error {}
+
+function noResponse(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    !('status' in err) &&
+    (err instanceof TypeError || err.name === 'AbortError' || err.name === 'TimeoutError')
+  );
+}
+
+// Only retry reads. A missed response to the start request may still mean it was accepted.
+async function readStatus<T>(path: string, cancelled: () => boolean): Promise<T> {
+  const end = Date.now() + 60_000;
+  do {
+    try {
+      // eslint-disable-next-line no-await-in-loop -- one read at a time
+      return await getJSON<T>(path, '');
+    } catch (err) {
+      if (!noResponse(err)) throw err;
+      if (cancelled() || Date.now() >= end) break;
+      // eslint-disable-next-line no-await-in-loop -- leave time for Wi-Fi to recover
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 3000);
+      });
+    }
+  } while (!cancelled() && Date.now() < end);
+  throw new ContactLost();
+}
+
+async function restart(path: string, gone: () => boolean): Promise<'done' | 'failed'> {
+  let answered = false;
+  const back = await until({ cancelled: gone }, RESTART_WAIT_MS, async () => {
+    const reply = await readStatus<{ done: boolean; answered?: boolean }>(
+      `${path}?restart=true`,
+      gone
+    );
+    answered = reply.answered ?? true;
+    return reply.done;
+  });
+  if (!back && !answered) throw new ContactLost();
+  return back ? 'done' : 'failed';
+}
+
+async function startOnce(path: string): Promise<boolean> {
+  try {
+    await sendWithin(path, 'POST', {
+      body: { confirm: true },
+      speaker: '',
+      timeoutMs: RESTART_WAIT_MS,
+    });
+    return true;
+  } catch (err) {
+    if (noResponse(err)) throw new ContactLost();
+    throw err;
+  }
+}
+
 // Installs SoundTap on a found speaker through this speaker: Bose's software downloads it
 // from the update feed, as the installer script has it do.
-async function install(
+export async function install(
   p: Found,
   t: InstallT,
   gone: () => boolean,
-  show: (percent: number, status: InstallKey) => void
+  options: { show: (percent: number, status: InstallKey) => void; recheck: boolean }
 ): Promise<'done' | 'clock' | 'failed'> {
+  const { show, recheck } = options;
   const path = `/api/stock/${encodeURIComponent(p.deviceID)}`;
   const seen = { clock: false };
   const sink = {
@@ -75,28 +140,29 @@ async function install(
       if (line === t('logClockLate')) seen.clock = true;
     },
   };
-  const started = await viaNetwork(p.ip, sink, t, {
+  type Status = { xml: string; retained?: boolean; starting?: boolean };
+  const read = async () => readStatus<Status>(path, gone);
+  const initial = await read();
+  const current = parseUpdate(initial.xml);
+  const active = current ? current.state !== 'idle' : initial.retained === true;
+  const resume = recheck || initial.starting === true || active;
+  let first = resume;
+  const api = {
     stockInfo: async () => Promise.resolve(p),
     stockClock: async () =>
       parseClock((await getJSON<{ xml: string }>(`${path}?clock=true`, '')).xml),
-    startInstall: async () => {
-      await sendWithin(path, 'POST', {
-        body: { confirm: true },
-        speaker: '',
-        timeoutMs: RESTART_WAIT_MS,
-      });
-      return true;
+    startInstall: async () => startOnce(path),
+    updateStatus: async () => {
+      if (!first) return parseUpdate((await read()).xml);
+      first = false;
+      return current;
     },
-    updateStatus: async () => parseUpdate((await getJSON<{ xml: string }>(path, '')).xml),
-  });
+  };
+  const track = resume ? follow : viaNetwork;
+  const started = await track(p.ip, sink, t, api);
   if (!started) return seen.clock ? 'clock' : 'failed';
   show(100, 'restarting');
-  const back = await until(
-    sink,
-    RESTART_WAIT_MS,
-    async () => (await getJSON<{ done: boolean }>(`${path}?restart=true`, '')).done
-  );
-  return back ? 'done' : 'failed';
+  return restart(path, gone);
 }
 
 export interface AddSpeakerState {
@@ -104,7 +170,7 @@ export interface AddSpeakerState {
   // The install wizard's own words (native/install/messages), in the page's language.
   t: InstallT;
   find: () => void;
-  start: (speaker: Found) => void;
+  start: (speaker: Found, recheck?: boolean) => void;
   confirm: (speaker: Found) => void;
   setup: () => void;
 }
@@ -133,19 +199,20 @@ export function useAddSpeaker(): AddSpeakerState {
   }, [set]);
   useEffect(find, [find]);
 
-  const start = (speaker: Found) => {
+  const start = (speaker: Found, recheck = false) => {
     set({ kind: 'run', speaker, percent: 0, status: 'preparing' });
-    install(
-      speaker,
-      t,
-      () => gone.current,
-      (percent, status) => set({ kind: 'run', speaker, percent, status })
-    ).then(
+    const show = (percent: number, status: InstallKey) => {
+      set({ kind: 'run', speaker, percent, status });
+    };
+    install(speaker, t, () => gone.current, { show, recheck }).then(
       (end) => {
         if (end === 'done') set({ kind: 'done', speaker });
         else set({ kind: 'failed', speaker, clock: end === 'clock' });
       },
-      () => set({ kind: 'failed', speaker, clock: false })
+      (err: unknown) => {
+        if (err instanceof ContactLost) set({ kind: 'offline', speaker });
+        else set({ kind: 'failed', speaker, clock: false });
+      }
     );
   };
 

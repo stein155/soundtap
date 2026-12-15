@@ -48,6 +48,8 @@ const sl: Record<InstallKey, string> = {
   doneTitle: 'SoundTap je nameščen!',
   doneText: 'Zvočnik se znova zažene in bo čez minuto spet na voljo.',
   openSpeaker: 'Odpri zvočnik',
+  checkHelp: 'Preverite napredek brez ponovnega zagona namestitve.',
+  checkStatus: 'Preveri stanje',
   failedTitle: 'To ni uspelo',
   retry: 'Poskusi znova',
   cancel: 'Prekliči',

@@ -49,6 +49,8 @@ const ro: Record<InstallKey, string> = {
   doneTitle: 'SoundTap este instalat!',
   doneText: 'Difuzorul repornește și revine într-un minut.',
   openSpeaker: 'Mergeți la difuzor',
+  checkHelp: 'Verifică progresul fără a porni o nouă instalare.',
+  checkStatus: 'Verifică starea',
   failedTitle: 'Nu a funcționat',
   retry: 'Încercați din nou',
   cancel: 'Anulare',

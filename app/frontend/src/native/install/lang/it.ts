@@ -49,6 +49,8 @@ const it: Record<InstallKey, string> = {
   doneTitle: 'SoundTap è installato!',
   doneText: 'Il diffusore si riavvia e torna tra un minuto.',
   openSpeaker: 'Apri il diffusore',
+  checkHelp: 'Controlla i progressi senza avviare un’altra installazione.',
+  checkStatus: 'Controlla stato',
   failedTitle: 'Non ha funzionato',
   retry: 'Riprova',
   cancel: 'Annulla',

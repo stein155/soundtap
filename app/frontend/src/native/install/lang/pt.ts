@@ -48,6 +48,8 @@ const pt: Record<InstallKey, string> = {
   doneTitle: 'O SoundTap está instalado!',
   doneText: 'O alto-falante reinicia e volta em um minuto.',
   openSpeaker: 'Ir para o alto-falante',
+  checkHelp: 'Verifique o progresso sem iniciar outra instalação.',
+  checkStatus: 'Verificar estado',
   failedTitle: 'Não deu certo',
   retry: 'Tentar novamente',
   cancel: 'Cancelar',

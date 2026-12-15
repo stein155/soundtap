@@ -45,6 +45,8 @@ const th: Record<InstallKey, string> = {
   doneTitle: 'ติดตั้ง SoundTap แล้ว!',
   doneText: 'ลำโพงกำลังรีสตาร์ตและจะกลับมาในอีกหนึ่งนาที',
   openSpeaker: 'ไปที่ลำโพง',
+  checkHelp: 'ตรวจสอบความคืบหน้าโดยไม่เริ่มการติดตั้งใหม่',
+  checkStatus: 'ตรวจสอบสถานะ',
   failedTitle: 'ไม่สำเร็จ',
   retry: 'ลองอีกครั้ง',
   cancel: 'ยกเลิก',

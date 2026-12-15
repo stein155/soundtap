@@ -1154,6 +1154,12 @@
                       "properties": {
                         "xml": {
                           "type": "string"
+                        },
+                        "retained": {
+                          "type": "boolean"
+                        },
+                        "starting": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1164,6 +1170,9 @@
                       "type": "object",
                       "properties": {
                         "done": {
+                          "type": "boolean"
+                        },
+                        "answered": {
                           "type": "boolean"
                         }
                       },
