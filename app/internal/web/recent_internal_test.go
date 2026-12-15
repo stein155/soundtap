@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -206,5 +207,69 @@ func TestFactoryResetClosesTheHistory(t *testing.T) {
 
 	if !errors.Is(recentErr, recent.ErrClosed) || !errors.Is(favoriteErr, favorites.ErrClosed) {
 		t.Errorf("saves during the reset = %v, %v; want both refused as closed", recentErr, favoriteErr)
+	}
+}
+
+func TestDeleteRecent(t *testing.T) {
+	t.Parallel()
+
+	const (
+		station = `{"source":"TUNEIN","location":"s1"}`
+		newer   = `{"source":"TUNEIN","location":"s1","name":"New"}`
+		older   = `{"source":"TUNEIN","location":"s1","name":"Old"}`
+		group   = `{"source":"MULTIROOM","name":"Kitchen"}`
+		album   = `{"source":"SPOTIFY","name":"Road trip"}`
+	)
+
+	for _, test := range []struct {
+		name, entries, body string
+		want                []string
+	}{
+		{"twins", group + "," + newer + "," + older, station, []string{"Kitchen", "Old"}},
+		{"single", newer, station, nil},
+		{"missing", newer, `{"source":"TUNEIN","location":"s2"}`, []string{"New"}},
+		{
+			"multiroom", album + "," + group + `,{"source":"MULTIROOM","name":"Hall"}`,
+			`{"source":"MULTIROOM","location":""}`,
+			[]string{"Road trip", "Hall"},
+		},
+		{
+			"spotify", album + `,{"source":"SPOTIFY","name":"Jazz"}`,
+			`{"source":"SPOTIFY","location":""}`,
+			[]string{"Jazz"},
+		},
+		{"named album", `{"source":"SPOTIFY","name":"Jazz"},` + album, album, []string{"Jazz"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Seed the file directly because Record coalesces repeated stations.
+			path := filepath.Join(t.TempDir(), "recent.json")
+
+			err := os.WriteFile(path, []byte("["+test.entries+"]"), 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			srv, _, _ := radioServer(t)
+			srv.recentStore = recent.Open(path)
+			rec := radioDo(t, srv.Handler(), http.MethodDelete, "/api/recent", test.body,
+				"Content-Type", "application/json")
+
+			if rec.Code != http.StatusNoContent {
+				t.Fatalf("DELETE status = %d, want 204", rec.Code)
+			}
+
+			entries := recent.Open(path).All()
+			got := make([]string, 0, len(entries))
+
+			for _, entry := range entries {
+				got = append(got, entry.Name)
+			}
+
+			if !slices.Equal(got, test.want) {
+				t.Fatalf("after reopen = %v, want %v", got, test.want)
+			}
+		})
 	}
 }

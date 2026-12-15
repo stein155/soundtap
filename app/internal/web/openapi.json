@@ -665,6 +665,16 @@
           "required": true,
           "content": {
             "application/json": {
+              "examples": {
+                "newest": {
+                  "summary": "Remove only the newest matching group, keeping older groups",
+                  "value": { "source": "MULTIROOM", "location": "" }
+                },
+                "named": {
+                  "summary": "Remove the newest matching album by name, leaving the list unchanged if absent",
+                  "value": { "source": "SPOTIFY", "location": "", "name": "Road trip" }
+                }
+              },
               "schema": {
                 "type": "object",
                 "properties": {
