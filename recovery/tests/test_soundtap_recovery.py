@@ -395,7 +395,7 @@ class Write(Fixture):
         self.calls.unlink()
         self.words = ["write"]
         # The host running the tests may have a real speaker on its bus.
-        busy = mock.patch.object(usb, "rom_busy", lambda root=usb.SYSFS: False)
+        busy = mock.patch.object(usb, "rom_busy", return_value=False)
         busy.start()
         self.addCleanup(busy.stop)
 
@@ -452,7 +452,7 @@ class Write(Fixture):
     def test_a_retry_waits_for_the_rom_and_keeps_each_tries_log(self) -> None:
         """A try that leaves our RAM SPL up (a 0451:6141 too) is not retried until the watchdog has put the ROM back."""
         busy = iter([True, True, False])
-        with mock.patch.object(usb, "rom_busy", lambda root=usb.SYSFS: next(busy, False)):
+        with mock.patch.object(usb, "rom_busy", side_effect=lambda *_: next(busy, False)):
             self.go(self.board("wla", blob="flaky", flaky=1), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
         self.assertEqual(len([m for m in self.said if "still in the last try's SPL" in m]), 1)
 
