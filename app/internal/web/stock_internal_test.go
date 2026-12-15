@@ -105,7 +105,50 @@ func TestStockInstall(t *testing.T) {
 		t.Fatal("expected one install")
 	}
 
+	server.stock.found = nil // another search during reboot
+
 	if !strings.Contains(request("GET", "").Body.String(), "DOWNLOADING") {
 		t.Fatal("no progress")
+	}
+
+	if request("POST", `{"confirm":true}`).Code != http.StatusConflict || starts.Load() != 1 {
+		t.Fatal("retained target allowed a second install")
+	}
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stock/"+board+"?restart", nil)
+	r.SetPathValue("id", board)
+
+	rec := httptest.NewRecorder()
+	server.stockStatus(rec, r)
+
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"done":false`) {
+		t.Fatalf("restart while offline: %d %s", rec.Code, rec.Body)
+	}
+
+	restarted := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"deviceId":"`+board+`"}`)
+	}))
+	defer restarted.Close()
+
+	target := server.stock.targets[board]
+	target.peer.IP = restarted.Listener.Addr().String()
+	server.stock.targets[board] = target
+
+	rec = httptest.NewRecorder()
+	server.stockStatus(rec, r)
+
+	if !strings.Contains(rec.Body.String(), `"done":true`) {
+		t.Fatalf("restart not verified: %s", rec.Body)
+	}
+
+	if request("GET", "").Code != http.StatusNotFound {
+		t.Fatal("verified target still retained")
+	}
+
+	server.stock.remember(&peer)
+	server.stock.targets[board] = installTarget{peer: peer, expires: time.Now().Add(-time.Minute)}
+
+	if request("GET", "").Code != http.StatusNotFound {
+		t.Fatal("expired target still retained")
 	}
 }

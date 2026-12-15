@@ -31,9 +31,49 @@ const (
 type stockRegistry struct {
 	mu                   sync.Mutex
 	found                map[string]stockSpeaker
+	targets              map[string]installTarget
 	scanned              time.Time
 	scanning, installing bool
 	feed                 func(context.Context) (string, error)
+}
+
+// A confirmed install can outlive discovery while Bose software shuts down.
+// Only status reads may use a retained address.
+type installTarget struct {
+	peer    stockSpeaker
+	expires time.Time
+}
+
+// Caller holds mu.
+func (reg *stockRegistry) pruneTargets(now time.Time) {
+	for id, target := range reg.targets {
+		if !now.Before(target.expires) {
+			delete(reg.targets, id)
+		}
+	}
+}
+
+func (reg *stockRegistry) remember(peer *stockSpeaker) {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+
+	now := time.Now()
+	reg.pruneTargets(now)
+
+	if reg.targets == nil {
+		reg.targets = make(map[string]installTarget)
+	}
+
+	reg.targets[peer.ID] = installTarget{peer: *peer, expires: now.Add(time.Hour)}
+}
+
+func (reg *stockRegistry) verified(target *installTarget) {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+
+	if reg.targets[target.peer.ID] == *target {
+		delete(reg.targets, target.peer.ID)
+	}
 }
 
 type stockSpeaker struct {
@@ -202,9 +242,18 @@ func (s *Server) stockList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
+	deviceID := r.PathValue("id")
+
 	s.stock.mu.Lock()
-	peer, ok := s.stock.found[r.PathValue("id")]
+	s.stock.pruneTargets(time.Now())
+
+	peer, ok := s.stock.found[deviceID]
+	target, retained := s.stock.targets[deviceID]
 	s.stock.mu.Unlock()
+
+	if retained && !r.URL.Query().Has("clock") {
+		peer, ok = target.peer, true
+	}
 
 	if !ok {
 		apiError(w, http.StatusNotFound, "unknown speaker")
@@ -227,6 +276,11 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 
 		data := stockCall(ctx, addr, "/api/info", "")
 		done := json.Unmarshal([]byte(data), &info) == nil && strings.EqualFold(info.ID, peer.ID)
+
+		if done && retained {
+			s.stock.verified(&target)
+		}
+
 		writeJSON(w, http.StatusOK, map[string]bool{"done": done})
 
 		return
@@ -293,5 +347,6 @@ func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	reg.remember(&peer)
 	writeOK(w)
 }
