@@ -4,7 +4,9 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,24 +64,33 @@ func TestServe(t *testing.T) {
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestServe$")
 	cmd.Dir = dir
 	cmd.Env = []string{"SOUNDTAP_TEST_ROOT=1"}
-	cmd.Stderr = os.Stderr
 
-	err := cmd.Start()
+	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	socket := filepath.Join(dir, rootd.DefaultSocket)
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-		_, statErr := os.Stat(socket)
-		if statErr == nil {
-			break
+	err = cmd.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// bind creates the socket path before listen can accept connections.
+	// The helper logs readiness after Listen returns and signals are set up.
+	logs := bufio.NewReader(io.TeeReader(stderr, os.Stderr))
+	for {
+		line, readErr := logs.ReadString('\n')
+		if readErr != nil {
+			cancel()
+			t.Fatalf("waiting for helper readiness: %v (exit: %v)", readErr, cmd.Wait())
 		}
 
-		if time.Now().After(deadline) {
-			t.Fatal("helper did not create its socket")
+		if strings.Contains(line, " msg=listening ") {
+			break
 		}
 	}
+
+	socket := filepath.Join(dir, rootd.DefaultSocket)
 
 	var req rootd.Request
 
@@ -93,6 +104,11 @@ func TestServe(t *testing.T) {
 	err = cmd.Process.Signal(syscall.SIGTERM)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	_, err = io.Copy(io.Discard, logs)
+	if err != nil {
+		t.Error(err)
 	}
 
 	err = cmd.Wait()
