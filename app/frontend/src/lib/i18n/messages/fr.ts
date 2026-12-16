@@ -591,7 +591,6 @@ const fr: Messages = {
   addWithBose: 'Encore avec le logiciel Bose',
   addWithSoundTap: 'Déjà avec SoundTap',
   addInstall: 'Installer',
-  addThisSpeaker: 'Cette enceinte',
   addInSpeakers: 'Dans Enceintes',
   addInSpeakersNote:
     'Les enceintes avec SoundTap sur ce réseau Wi-Fi apparaissent d’elles-mêmes dans Enceintes. Vous n’avez pas besoin de les ajouter.',
@@ -614,7 +613,7 @@ const fr: Messages = {
   addSetupTitle: 'Mettez l’enceinte en mode configuration',
   addSetupText:
     'Pour une enceinte qui n’est pas encore sur votre Wi-Fi, par exemple neuve ou réinitialisée.',
-  addSetupHold: 'Maintenez Preset 2 et Volume − enfoncés pendant 10 secondes.',
+  addSetupHold: 'Maintenez Preset 2 et Volume − enfoncés pendant 5 secondes.',
   addSetupLight: 'Le voyant clignote en orange.',
   addSetupSt300:
     'La SoundTouch 300 n’a pas de bouton pour cela. Allumez-la : si elle ne trouve aucun Wi-Fi connu, elle crée son propre réseau en 2 minutes environ.',
@@ -625,7 +624,7 @@ const fr: Messages = {
   addSetupBack: 'Revenez ensuite ici.',
   addSetupWaiting: 'Recherche de la nouvelle enceinte…',
   addNotFoundHint:
-    'Pas encore sur votre Wi-Fi ? Mettez-la en mode configuration : maintenez Preset 2 et Volume − enfoncés pendant 10 secondes, jusqu’à ce que le voyant clignote en orange (Wireless Link : les deux boutons ; une SoundTouch 300 le fait d’elle-même si elle ne trouve aucun Wi-Fi connu).',
+    'Pas encore sur votre Wi-Fi ? Mettez-la en mode configuration : maintenez Preset 2 et Volume − enfoncés pendant 5 secondes, jusqu’à ce que le voyant clignote en orange (Wireless Link : les deux boutons ; une SoundTouch 300 le fait d’elle-même si elle ne trouve aucun Wi-Fi connu).',
   addSetupBoseApp:
     'Elle a encore le logiciel Bose et pas de Wi-Fi ? Installez alors via le mode configuration.',
   addSetupBoseGo: 'Installer via le mode configuration',

@@ -99,14 +99,20 @@ async function readStatus<T>(path: string, cancelled: () => boolean): Promise<T>
   throw new ContactLost();
 }
 
-async function restart(path: string, gone: () => boolean): Promise<'done' | 'failed'> {
+// Waits for SoundTap to answer on the speaker; done, it gives the name SoundTap kept for it.
+async function restart(
+  path: string,
+  gone: () => boolean,
+  named: (name: string) => void
+): Promise<'done' | 'failed'> {
   const last = { answered: false };
   const back = await until({ cancelled: gone }, RESTART_WAIT_MS, async () => {
-    const reply = await readStatus<{ done: boolean; answered?: boolean }>(
+    const reply = await readStatus<{ done: boolean; answered?: boolean; name?: string }>(
       `${path}?restart=true`,
       gone
     );
     last.answered = reply.answered ?? true;
+    if (reply.done && reply.name) named(reply.name);
     return reply.done;
   });
   if (!back && !last.answered) throw new ContactLost();
@@ -133,9 +139,14 @@ export async function install(
   p: Found,
   t: InstallT,
   gone: () => boolean,
-  options: { show: (percent: number, status: InstallKey) => void; recheck: boolean }
+  options: {
+    show: (percent: number, status: InstallKey) => void;
+    recheck: boolean;
+    // The name SoundTap answers with once it runs: the one it kept, not Bose's default.
+    named?: (name: string) => void;
+  }
 ): Promise<'done' | 'clock' | 'failed'> {
-  const { show, recheck } = options;
+  const { show, recheck, named = () => undefined } = options;
   const path = `/api/stock/${encodeURIComponent(p.deviceID)}`;
   const seen = { clock: false };
   const sink = {
@@ -170,7 +181,7 @@ export async function install(
   const started = await track(p.ip, sink, t, api);
   if (!started) return seen.clock ? 'clock' : 'failed';
   show(100, 'restarting');
-  return restart(path, gone);
+  return restart(path, gone, named);
 }
 
 export interface AddSpeakerState {
@@ -212,9 +223,13 @@ export function useAddSpeaker(): AddSpeakerState {
     const show = (percent: number, status: InstallKey) => {
       set({ kind: 'run', speaker, percent, status });
     };
-    install(speaker, t, () => gone.current, { show, recheck }).then(
+    const kept = { name: speaker.name };
+    const named = (name: string) => {
+      kept.name = name;
+    };
+    install(speaker, t, () => gone.current, { show, recheck, named }).then(
       (end) => {
-        if (end === 'done') set({ kind: 'done', speaker });
+        if (end === 'done') set({ kind: 'done', speaker: { ...speaker, name: kept.name } });
         else set({ kind: 'failed', speaker, clock: end === 'clock' });
       },
       (err: unknown) => {

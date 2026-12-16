@@ -12,8 +12,7 @@ const ro: Record<InstallKey, string> = {
   next: 'Următorul',
   thisSpeaker: 'Acest difuzor',
   confirmTitle: 'Instalați SoundTap pe acest difuzor?',
-  confirmText:
-    'SoundTap înlocuiește software-ul Bose de pe acest difuzor. După aceea, aplicația Bose nu mai funcționează cu el.',
+  confirmText: 'SoundTap înlocuiește software-ul Bose de pe acest difuzor.',
   confirmChanges: 'Ce se schimbă',
   confirmOverwrite: 'Software-ul Bose este suprascris.',
   confirmControl: 'De atunci controlați difuzorul cu SoundTap.',

@@ -12,8 +12,7 @@ const da: Record<InstallKey, string> = {
   next: 'Næste',
   thisSpeaker: 'Denne højttaler',
   confirmTitle: 'Installer SoundTap på denne højttaler?',
-  confirmText:
-    'SoundTap erstatter Bose-softwaren på denne højttaler. Bose-appen virker ikke længere med den bagefter.',
+  confirmText: 'SoundTap erstatter Bose-softwaren på denne højttaler.',
   confirmChanges: 'Det ændrer sig',
   confirmOverwrite: 'Bose-softwaren bliver overskrevet.',
   confirmControl: 'Fremover styrer du højttaleren med SoundTap.',

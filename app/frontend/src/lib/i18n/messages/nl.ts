@@ -586,7 +586,6 @@ const nl: Messages = {
   addWithBose: 'Nog met Bose-software',
   addWithSoundTap: 'Al met SoundTap',
   addInstall: 'Installeren',
-  addThisSpeaker: 'Deze speaker',
   addInSpeakers: 'Staat in Speakers',
   addInSpeakersNote:
     'Speakers met SoundTap op dit wifi-netwerk staan vanzelf in Speakers. Je hoeft ze niet toe te voegen.',
@@ -608,7 +607,7 @@ const nl: Messages = {
   addPickOther: 'Andere speaker kiezen',
   addSetupTitle: 'Zet de speaker in instelmodus',
   addSetupText: 'Voor een speaker die nog niet op je wifi zit, zoals een nieuwe of een geresette.',
-  addSetupHold: 'Houd Preset 2 en Volume − 10 seconden vast.',
+  addSetupHold: 'Houd Preset 2 en Volume − 5 seconden vast.',
   addSetupLight: 'Het lampje knippert oranje.',
   addSetupSt300:
     'De SoundTouch 300 heeft hiervoor geen toets. Zet hem aan: vindt hij geen bekend wifi, dan maakt hij binnen ± 2 minuten zijn eigen netwerk.',
@@ -618,7 +617,7 @@ const nl: Messages = {
   addSetupBack: 'Kom hier terug.',
   addSetupWaiting: 'Zoeken naar de nieuwe speaker…',
   addNotFoundHint:
-    'Zit hij nog niet op je wifi? Zet hem in instelmodus: houd Preset 2 en Volume − 10 seconden vast, tot het lampje oranje knippert (Wireless Link: beide knoppen; een SoundTouch 300 doet dit vanzelf als hij geen bekend wifi vindt).',
+    'Zit hij nog niet op je wifi? Zet hem in instelmodus: houd Preset 2 en Volume − 5 seconden vast, tot het lampje oranje knippert (Wireless Link: beide knoppen; een SoundTouch 300 doet dit vanzelf als hij geen bekend wifi vindt).',
   addSetupBoseApp: 'Heeft hij nog Bose-software en geen wifi? Installeer dan via de instelmodus.',
   addSetupBoseGo: 'Installeren via instelmodus',
   stationFailed: 'Lukt niet',

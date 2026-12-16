@@ -120,7 +120,9 @@ export function Steps({
 }
 
 // The speakers this one found, by what runs on them: Bose's software, to install, and
-// SoundTap, which are in Speakers already.
+// SoundTap, which are in Speakers already. A speaker that answers Bose's API is on Bose's
+// software, whatever the household still says about its address: one that just went back
+// to Bose may linger there as a SoundTap room for a while. The searching speaker is left out.
 export function FoundList({
   found,
   rooms,
@@ -131,7 +133,8 @@ export function FoundList({
   readonly onInstall: (p: Found) => void;
 }): ReactElement {
   const { t } = useI18n();
-  const bose = found.filter((p) => !rooms.some((r) => isRoom(r, p)));
+  const bose = found.filter((p) => !rooms.some((r) => r.self && isRoom(r, p)));
+  const others = rooms.filter((r) => !r.self && !found.some((p) => isRoom(r, p)));
   return (
     <>
       {bose.length > 0 && (
@@ -148,13 +151,13 @@ export function FoundList({
           </View>
         </>
       )}
-      {rooms.length > 0 && (
+      {others.length > 0 && (
         <>
           <Section title={t('addWithSoundTap')} />
           <View role="list">
-            {rooms.map((r) => (
+            {others.map((r) => (
               <Row key={r.id} model={r.model} name={r.name} sub={r.model}>
-                <Text style={a.side}>{r.self ? t('addThisSpeaker') : t('addInSpeakers')}</Text>
+                <Text style={a.side}>{t('addInSpeakers')}</Text>
               </Row>
             ))}
           </View>

@@ -12,8 +12,7 @@ const nb: Record<InstallKey, string> = {
   next: 'Neste',
   thisSpeaker: 'Denne høyttaleren',
   confirmTitle: 'Installere SoundTap på denne høyttaleren?',
-  confirmText:
-    'SoundTap erstatter Boses programvare på denne høyttaleren. Bose-appen fungerer ikke med den etterpå.',
+  confirmText: 'SoundTap erstatter Boses programvare på denne høyttaleren.',
   confirmChanges: 'Dette endres',
   confirmOverwrite: 'Boses programvare blir overskrevet.',
   confirmControl: 'Fra da av styrer du høyttaleren med SoundTap.',

@@ -12,8 +12,7 @@ const sl: Record<InstallKey, string> = {
   next: 'Naprej',
   thisSpeaker: 'Ta zvočnik',
   confirmTitle: 'Želite namestiti SoundTap na ta zvočnik?',
-  confirmText:
-    'SoundTap nadomesti programsko opremo Bose na tem zvočniku. Aplikacija Bose potem z njim ne deluje več.',
+  confirmText: 'SoundTap nadomesti programsko opremo Bose na tem zvočniku.',
   confirmChanges: 'Kaj se spremeni',
   confirmOverwrite: 'Programska oprema Bose se prepiše.',
   confirmControl: 'Od takrat zvočnik upravljate s SoundTapom.',

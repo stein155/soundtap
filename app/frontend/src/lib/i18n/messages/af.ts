@@ -587,7 +587,6 @@ const af: Messages = {
   addWithBose: 'Nog met Bose-sagteware',
   addWithSoundTap: 'Reeds met SoundTap',
   addInstall: 'Installeer',
-  addThisSpeaker: 'Hierdie luidspreker',
   addInSpeakers: 'In Luidsprekers',
   addInSpeakersNote:
     'Luidsprekers met SoundTap op hierdie Wi-Fi-netwerk verskyn vanself in Luidsprekers. Jy hoef hulle nie by te voeg nie.',
@@ -610,7 +609,7 @@ const af: Messages = {
   addSetupTitle: 'Sit die luidspreker in opstelmodus',
   addSetupText:
     'Vir ’n luidspreker wat nog nie op jou Wi-Fi is nie, soos ’n nuwe of teruggestelde een.',
-  addSetupHold: 'Hou Preset 2 en Volume − 10 sekondes lank in.',
+  addSetupHold: 'Hou Preset 2 en Volume − 5 sekondes lank in.',
   addSetupLight: 'Die liggie flikker oranje.',
   addSetupSt300:
     'Die SoundTouch 300 het nie ’n knoppie hiervoor nie. Skakel dit aan: as dit geen bekende Wi-Fi vind nie, maak dit binne sowat 2 minute sy eie netwerk.',
@@ -620,7 +619,7 @@ const af: Messages = {
   addSetupBack: 'Kom dan hierheen terug.',
   addSetupWaiting: 'Soek tans na die nuwe luidspreker…',
   addNotFoundHint:
-    'Nog nie op jou Wi-Fi nie? Sit dit in opstelmodus: hou Preset 2 en Volume − 10 sekondes lank in, tot die liggie oranje flikker (Wireless Link: albei knoppies; ’n SoundTouch 300 doen dit vanself as dit geen bekende Wi-Fi vind nie).',
+    'Nog nie op jou Wi-Fi nie? Sit dit in opstelmodus: hou Preset 2 en Volume − 5 sekondes lank in, tot die liggie oranje flikker (Wireless Link: albei knoppies; ’n SoundTouch 300 doen dit vanself as dit geen bekende Wi-Fi vind nie).',
   addSetupBoseApp:
     'Het dit nog Bose-sagteware en geen Wi-Fi nie? Installeer dan deur die opstelmodus.',
   addSetupBoseGo: 'Installeer deur opstelmodus',

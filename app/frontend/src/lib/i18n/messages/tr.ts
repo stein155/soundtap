@@ -579,7 +579,6 @@ const tr: Messages = {
   addWithBose: 'Hâlâ Bose yazılımıyla',
   addWithSoundTap: 'Zaten SoundTap ile',
   addInstall: 'Kur',
-  addThisSpeaker: 'Bu hoparlör',
   addInSpeakers: '“Hoparlörler” bölümünde',
   addInSpeakersNote:
     'Bu Wi-Fi ağında SoundTap kullanan hoparlörler “Hoparlörler” bölümünde kendiliğinden görünür. Onları eklemeniz gerekmez.',
@@ -602,7 +601,7 @@ const tr: Messages = {
   addSetupTitle: 'Hoparlörü kurulum moduna alın',
   addSetupText:
     'Henüz Wi-Fi ağınızda olmayan bir hoparlör için; örneğin yeni veya sıfırlanmış bir hoparlör.',
-  addSetupHold: 'Preset 2 ve Ses − düğmelerini 10 saniye basılı tutun.',
+  addSetupHold: 'Preset 2 ve Ses − düğmelerini 5 saniye basılı tutun.',
   addSetupLight: 'Işık turuncu yanıp söner.',
   addSetupSt300:
     'SoundTouch 300’de bunun için bir tuş yok. Hoparlörü açın: bilinen bir Wi-Fi bulamazsa yaklaşık 2 dakika içinde kendi ağını oluşturur.',
@@ -611,7 +610,7 @@ const tr: Messages = {
   addSetupBack: 'Sonra buraya geri dönün.',
   addSetupWaiting: 'Yeni hoparlör aranıyor…',
   addNotFoundHint:
-    'Henüz Wi-Fi ağınızda değil mi? Kurulum moduna alın: ışık turuncu yanıp sönene kadar Preset 2 ve Ses − düğmelerini 10 saniye basılı tutun (Wireless Link: iki düğme; SoundTouch 300 bilinen bir Wi-Fi bulamadığında bunu kendisi yapar).',
+    'Henüz Wi-Fi ağınızda değil mi? Kurulum moduna alın: ışık turuncu yanıp sönene kadar Preset 2 ve Ses − düğmelerini 5 saniye basılı tutun (Wireless Link: iki düğme; SoundTouch 300 bilinen bir Wi-Fi bulamadığında bunu kendisi yapar).',
   addSetupBoseApp: 'Hâlâ Bose yazılımı var ve Wi-Fi yok mu? O zaman kurulum modu üzerinden kurun.',
   addSetupBoseGo: 'Kurulum modu üzerinden kur',
   stationFailed: 'Çalışmıyor',

@@ -84,7 +84,6 @@ export const a = StyleSheet.create({
     lineHeight: leading(13, 1.5),
     color: color.ink3,
   },
-  actions: { ...asDiv, gap: 8, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 28 },
   tabs: { ...asDiv, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: color.surface },
   steps: {
     ...asDiv,

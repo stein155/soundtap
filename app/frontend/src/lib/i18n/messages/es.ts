@@ -582,7 +582,6 @@ const es: Messages = {
   addWithBose: 'Todavía con software de Bose',
   addWithSoundTap: 'Ya con SoundTap',
   addInstall: 'Instalar',
-  addThisSpeaker: 'Este altavoz',
   addInSpeakers: 'En Altavoces',
   addInSpeakersNote:
     'Los altavoces con SoundTap en esta red Wi-Fi aparecen solos en Altavoces. No hace falta añadirlos.',
@@ -604,7 +603,7 @@ const es: Messages = {
   addPickOther: 'Elegir otro altavoz',
   addSetupTitle: 'Pon el altavoz en modo de configuración',
   addSetupText: 'Para un altavoz que aún no está en tu red Wi-Fi, como uno nuevo o restablecido.',
-  addSetupHold: 'Mantén pulsados Preset 2 y Volumen − durante 10 segundos.',
+  addSetupHold: 'Mantén pulsados Preset 2 y Volumen − durante 5 segundos.',
   addSetupLight: 'La luz parpadea en ámbar.',
   addSetupSt300:
     'El SoundTouch 300 no tiene botón para esto. Enciéndelo: si no encuentra ninguna red Wi-Fi conocida, crea su propia red en unos 2 minutos.',
@@ -613,7 +612,7 @@ const es: Messages = {
   addSetupBack: 'Luego vuelve aquí.',
   addSetupWaiting: 'Buscando el altavoz nuevo…',
   addNotFoundHint:
-    '¿Aún no está en tu red Wi-Fi? Ponlo en modo de configuración: mantén pulsados Preset 2 y Volumen − durante 10 segundos, hasta que la luz parpadee en ámbar (Wireless Link: ambos botones; un SoundTouch 300 lo hace solo cuando no encuentra ninguna red Wi-Fi conocida).',
+    '¿Aún no está en tu red Wi-Fi? Ponlo en modo de configuración: mantén pulsados Preset 2 y Volumen − durante 5 segundos, hasta que la luz parpadee en ámbar (Wireless Link: ambos botones; un SoundTouch 300 lo hace solo cuando no encuentra ninguna red Wi-Fi conocida).',
   addSetupBoseApp:
     '¿Todavía tiene software de Bose y no tiene Wi-Fi? Entonces instala mediante el modo de configuración.',
   addSetupBoseGo: 'Instalar mediante el modo de configuración',

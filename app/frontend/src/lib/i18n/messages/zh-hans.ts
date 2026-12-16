@@ -545,7 +545,6 @@ const zhHans: Messages = {
   addWithBose: '仍在使用 Bose 软件',
   addWithSoundTap: '已在使用 SoundTap',
   addInstall: '安装',
-  addThisSpeaker: '此扬声器',
   addInSpeakers: '已在“扬声器”中',
   addInSpeakersNote: '在此 Wi-Fi 网络中使用 SoundTap 的扬声器会自动显示在“扬声器”中，无需添加。',
   addNotListed: '我的扬声器不在列表中',
@@ -565,7 +564,7 @@ const zhHans: Messages = {
   addPickOther: '选择其他扬声器',
   addSetupTitle: '让扬声器进入设置模式',
   addSetupText: '适用于尚未连接到您 Wi-Fi 的扬声器，例如新的或已重置的扬声器。',
-  addSetupHold: '同时按住 Preset 2 和音量 − 10 秒。',
+  addSetupHold: '同时按住 Preset 2 和音量 − 5 秒。',
   addSetupLight: '指示灯呈琥珀色闪烁。',
   addSetupSt300:
     'SoundTouch 300 没有用于此操作的按键。请将其开机：如果找不到已知的 Wi-Fi，它会在约 2 分钟内创建自己的网络。',
@@ -574,7 +573,7 @@ const zhHans: Messages = {
   addSetupBack: '然后回到这里。',
   addSetupWaiting: '正在查找新扬声器…',
   addNotFoundHint:
-    '还没有连接到您的 Wi-Fi？请让它进入设置模式：同时按住 Preset 2 和音量 − 10 秒，直到指示灯呈琥珀色闪烁（Wireless Link：同时按住两个按钮；SoundTouch 300 在找不到已知的 Wi-Fi 时会自动进入）。',
+    '还没有连接到您的 Wi-Fi？请让它进入设置模式：同时按住 Preset 2 和音量 − 5 秒，直到指示灯呈琥珀色闪烁（Wireless Link：同时按住两个按钮；SoundTouch 300 在找不到已知的 Wi-Fi 时会自动进入）。',
   addSetupBoseApp: '它仍是 Bose 软件且没有 Wi-Fi？请通过设置模式安装。',
   addSetupBoseGo: '通过设置模式安装',
   stationFailed: '无法播放',

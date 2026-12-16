@@ -12,8 +12,7 @@ const hu: Record<InstallKey, string> = {
   next: 'Tovább',
   thisSpeaker: 'Ez a hangszóró',
   confirmTitle: 'Telepíti a SoundTapet erre a hangszóróra?',
-  confirmText:
-    'A SoundTap lecseréli a Bose szoftverét ezen a hangszórón. A Bose alkalmazás ezután nem működik vele.',
+  confirmText: 'A SoundTap lecseréli a Bose szoftverét ezen a hangszórón.',
   confirmChanges: 'Mi változik',
   confirmOverwrite: 'A Bose szoftvere felülíródik.',
   confirmControl: 'Ezután a SoundTappel vezérli a hangszórót.',

@@ -12,8 +12,7 @@ const pl: Record<InstallKey, string> = {
   next: 'Dalej',
   thisSpeaker: 'Ten głośnik',
   confirmTitle: 'Zainstalować SoundTap na tym głośniku?',
-  confirmText:
-    'SoundTap zastępuje oprogramowanie Bose na tym głośniku. Aplikacja Bose nie będzie już z nim działać.',
+  confirmText: 'SoundTap zastępuje oprogramowanie Bose na tym głośniku.',
   confirmChanges: 'Co się zmieni',
   confirmOverwrite: 'Oprogramowanie Bose zostanie nadpisane.',
   confirmControl: 'Od tej pory sterujesz głośnikiem przez SoundTap.',

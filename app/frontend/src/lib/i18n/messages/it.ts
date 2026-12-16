@@ -586,7 +586,6 @@ const it: Messages = {
   addWithBose: 'Ancora con il software Bose',
   addWithSoundTap: 'Già con SoundTap',
   addInstall: 'Installa',
-  addThisSpeaker: 'Questo diffusore',
   addInSpeakers: 'In Diffusori',
   addInSpeakersNote:
     'I diffusori con SoundTap su questa rete Wi-Fi compaiono da soli in Diffusori. Non serve aggiungerli.',
@@ -609,7 +608,7 @@ const it: Messages = {
   addSetupTitle: 'Metti il diffusore in modalità di configurazione',
   addSetupText:
     'Per un diffusore che non è ancora sulla tua rete Wi-Fi, ad esempio nuovo o ripristinato.',
-  addSetupHold: 'Tieni premuti Preset 2 e Volume − per 10 secondi.',
+  addSetupHold: 'Tieni premuti Preset 2 e Volume − per 5 secondi.',
   addSetupLight: 'La spia lampeggia in arancione.',
   addSetupSt300:
     'Il SoundTouch 300 non ha un tasto per questo. Accendilo: se non trova nessuna rete Wi-Fi conosciuta, crea una propria rete entro circa 2 minuti.',
@@ -619,7 +618,7 @@ const it: Messages = {
   addSetupBack: 'Poi torna qui.',
   addSetupWaiting: 'Ricerca del nuovo diffusore…',
   addNotFoundHint:
-    'Non è ancora sulla tua rete Wi-Fi? Mettilo in modalità di configurazione: tieni premuti Preset 2 e Volume − per 10 secondi, finché la spia lampeggia in arancione (Wireless Link: entrambi i tasti; un SoundTouch 300 lo fa da solo quando non trova nessuna rete Wi-Fi conosciuta).',
+    'Non è ancora sulla tua rete Wi-Fi? Mettilo in modalità di configurazione: tieni premuti Preset 2 e Volume − per 5 secondi, finché la spia lampeggia in arancione (Wireless Link: entrambi i tasti; un SoundTouch 300 lo fa da solo quando non trova nessuna rete Wi-Fi conosciuta).',
   addSetupBoseApp:
     'Ha ancora il software Bose e niente Wi-Fi? Allora installa tramite la modalità di configurazione.',
   addSetupBoseGo: 'Installa tramite modalità di configurazione',

@@ -578,7 +578,6 @@ const en = {
   addWithBose: 'Still with Bose software',
   addWithSoundTap: 'Already with SoundTap',
   addInstall: 'Install',
-  addThisSpeaker: 'This speaker',
   addInSpeakers: 'In Speakers',
   addInSpeakersNote:
     'Speakers with SoundTap on this Wi-Fi network appear in Speakers by themselves. You don’t need to add them.',
@@ -600,7 +599,7 @@ const en = {
   addPickOther: 'Choose another speaker',
   addSetupTitle: 'Put the speaker in setup mode',
   addSetupText: 'For a speaker that is not on your Wi-Fi yet, such as a new or reset one.',
-  addSetupHold: 'Hold Preset 2 and Volume − for 10 seconds.',
+  addSetupHold: 'Hold Preset 2 and Volume − for 5 seconds.',
   addSetupLight: 'The light blinks orange.',
   addSetupSt300:
     'The SoundTouch 300 has no key for this. Turn it on: if it finds no known Wi-Fi, it makes its own network within about 2 minutes.',
@@ -610,7 +609,7 @@ const en = {
   addSetupBack: 'Come back here.',
   addSetupWaiting: 'Looking for the new speaker…',
   addNotFoundHint:
-    'Not on your Wi-Fi yet? Put it in setup mode: hold Preset 2 and Volume − for 10 seconds, until the light blinks orange (Wireless Link: both buttons; a SoundTouch 300 does this by itself when it finds no known Wi-Fi).',
+    'Not on your Wi-Fi yet? Put it in setup mode: hold Preset 2 and Volume − for 5 seconds, until the light blinks orange (Wireless Link: both buttons; a SoundTouch 300 does this by itself when it finds no known Wi-Fi).',
   addSetupBoseApp:
     'Does it still have Bose software and no Wi-Fi? Then install through its setup mode.',
   addSetupBoseGo: 'Install through setup mode',

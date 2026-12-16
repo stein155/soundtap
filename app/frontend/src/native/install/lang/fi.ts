@@ -12,8 +12,7 @@ const fi: Record<InstallKey, string> = {
   next: 'Seuraava',
   thisSpeaker: 'Tämä kaiutin',
   confirmTitle: 'Asennetaanko SoundTap tähän kaiuttimeen?',
-  confirmText:
-    'SoundTap korvaa tämän kaiuttimen Bosen ohjelmiston. Bose-sovellus ei sen jälkeen enää toimi tämän kaiuttimen kanssa.',
+  confirmText: 'SoundTap korvaa tämän kaiuttimen Bosen ohjelmiston.',
   confirmChanges: 'Mikä muuttuu',
   confirmOverwrite: 'Bosen ohjelmisto kirjoitetaan yli.',
   confirmControl: 'Jatkossa ohjaat kaiutinta SoundTapilla.',

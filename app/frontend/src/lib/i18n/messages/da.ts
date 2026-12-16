@@ -581,7 +581,6 @@ const da: Messages = {
   addWithBose: 'Stadig med Bose-software',
   addWithSoundTap: 'Har allerede SoundTap',
   addInstall: 'Installer',
-  addThisSpeaker: 'Denne højttaler',
   addInSpeakers: 'Under Højttalere',
   addInSpeakersNote:
     'Højttalere med SoundTap på dette Wi-Fi-netværk vises af sig selv under Højttalere. Du behøver ikke at tilføje dem.',
@@ -603,7 +602,7 @@ const da: Messages = {
   addPickOther: 'Vælg en anden højttaler',
   addSetupTitle: 'Sæt højttaleren i opsætningstilstand',
   addSetupText: 'Til en højttaler, der endnu ikke er på dit Wi-Fi, f.eks. en ny eller nulstillet.',
-  addSetupHold: 'Hold Preset 2 og Lydstyrke − nede i 10 sekunder.',
+  addSetupHold: 'Hold Preset 2 og Lydstyrke − nede i 5 sekunder.',
   addSetupLight: 'Lyset blinker ravgult.',
   addSetupSt300:
     'SoundTouch 300 har ingen knap til dette. Tænd den: finder den intet kendt Wi-Fi, opretter den sit eget netværk inden for ca. 2 minutter.',
@@ -612,7 +611,7 @@ const da: Messages = {
   addSetupBack: 'Kom så tilbage hertil.',
   addSetupWaiting: 'Leder efter den nye højttaler…',
   addNotFoundHint:
-    'Er den ikke på dit Wi-Fi endnu? Sæt den i opsætningstilstand: hold Preset 2 og Lydstyrke − nede i 10 sekunder, til lyset blinker ravgult (Wireless Link: begge knapper; en SoundTouch 300 gør det selv, når den ikke finder noget kendt Wi-Fi).',
+    'Er den ikke på dit Wi-Fi endnu? Sæt den i opsætningstilstand: hold Preset 2 og Lydstyrke − nede i 5 sekunder, til lyset blinker ravgult (Wireless Link: begge knapper; en SoundTouch 300 gør det selv, når den ikke finder noget kendt Wi-Fi).',
   addSetupBoseApp:
     'Har den stadig Bose-software og intet Wi-Fi? Så installer via opsætningstilstand.',
   addSetupBoseGo: 'Installer via opsætningstilstand',

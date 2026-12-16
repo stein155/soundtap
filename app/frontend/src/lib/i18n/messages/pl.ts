@@ -584,7 +584,6 @@ const pl: Messages = {
   addWithBose: 'Nadal z oprogramowaniem Bose',
   addWithSoundTap: 'Już z SoundTap',
   addInstall: 'Zainstaluj',
-  addThisSpeaker: 'Ten głośnik',
   addInSpeakers: 'W sekcji „Głośniki”',
   addInSpeakersNote:
     'Głośniki z SoundTap w tej sieci Wi-Fi same pojawiają się w sekcji „Głośniki”. Nie musisz ich dodawać.',
@@ -607,7 +606,7 @@ const pl: Messages = {
   addSetupTitle: 'Przełącz głośnik w tryb konfiguracji',
   addSetupText:
     'Dla głośnika, który nie jest jeszcze w Twojej sieci Wi-Fi, np. nowego lub zresetowanego.',
-  addSetupHold: 'Przytrzymaj Preset 2 i Głośność − przez 10 sekund.',
+  addSetupHold: 'Przytrzymaj Preset 2 i Głośność − przez 5 sekund.',
   addSetupLight: 'Lampka miga na pomarańczowo.',
   addSetupSt300:
     'SoundTouch 300 nie ma do tego przycisku. Włącz go: jeśli nie znajdzie znanej sieci Wi-Fi, w ciągu około 2 minut utworzy własną sieć.',
@@ -616,7 +615,7 @@ const pl: Messages = {
   addSetupBack: 'Wróć tutaj.',
   addSetupWaiting: 'Szukanie nowego głośnika…',
   addNotFoundHint:
-    'Nie jest jeszcze w Twojej sieci Wi-Fi? Przełącz go w tryb konfiguracji: przytrzymaj Preset 2 i Głośność − przez 10 sekund, aż lampka zacznie migać na pomarańczowo (Wireless Link: oba przyciski; SoundTouch 300 robi to sam, gdy nie znajdzie znanej sieci Wi-Fi).',
+    'Nie jest jeszcze w Twojej sieci Wi-Fi? Przełącz go w tryb konfiguracji: przytrzymaj Preset 2 i Głośność − przez 5 sekund, aż lampka zacznie migać na pomarańczowo (Wireless Link: oba przyciski; SoundTouch 300 robi to sam, gdy nie znajdzie znanej sieci Wi-Fi).',
   addSetupBoseApp:
     'Nadal ma oprogramowanie Bose i nie ma Wi-Fi? Zainstaluj wtedy przez tryb konfiguracji.',
   addSetupBoseGo: 'Zainstaluj przez tryb konfiguracji',

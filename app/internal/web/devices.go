@@ -6,6 +6,7 @@ package web
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -20,8 +21,9 @@ import (
 )
 
 const (
-	// probeDialTimeout bounds the TCP probe of a discovered device.
-	probeDialTimeout = 2 * time.Second
+	// probeTimeout bounds the liveness probe of a discovered device. /api/info reads the
+	// speaker's state, so it gets more than a bare connect would.
+	probeTimeout = 3 * time.Second
 	// httpPort is the port a device's HTTP API answers on when it names none.
 	httpPort = 80
 	// devicesTimeout bounds the reads behind GET /api/devices.
@@ -213,23 +215,28 @@ func (d *deviceRegistry) evictOldestLocked() {
 	delete(d.by, oldest)
 }
 
-// peerGone asks a speaker's old address whether it is still there. A variable for tests.
+// peerGone asks a speaker's old address whether SoundTap still answers there as that
+// speaker. An open port is not enough: Bose's own software listens on port 80 too, so a
+// speaker that went back to Bose would otherwise stay listed as a SoundTap speaker until
+// this one restarted. A variable for tests.
 //
 //nolint:gochecknoglobals // a variable so tests can replace it
 var peerGone = func(dev Device) bool {
 	port := dev.Port
 	if port == 0 {
-		port = 80
+		port = httpPort
 	}
 
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(dev.IP, strconv.Itoa(int(port))), probeDialTimeout)
-	if err != nil {
-		return true
+	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	defer cancel()
+
+	var info struct {
+		ID string `json:"id"`
 	}
 
-	_ = conn.Close()
+	data := stockCall(ctx, net.JoinHostPort(dev.IP, strconv.Itoa(int(port))), "/api/info", "")
 
-	return false
+	return json.Unmarshal([]byte(data), &info) != nil || !strings.EqualFold(info.ID, dev.ID)
 }
 
 // isGone probes a peer through the hook tests set, or peerGone.
@@ -259,7 +266,7 @@ func (s *Server) WatchPeers(ctx context.Context, every time.Duration) {
 }
 
 // probePeers probes one peer at a time.
-// a dead peer costs 2 s, so many dead peers skip ticks; go parallel if that shows.
+// a dead peer costs up to 3 s, so many dead peers skip ticks; go parallel if that shows.
 func (s *Server) probePeers() {
 	for _, dev := range s.knownDevices(new(Device)) {
 		if dev.IP == "" {

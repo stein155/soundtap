@@ -579,7 +579,6 @@ const cs: Messages = {
   addWithBose: 'Ještě má software Bose',
   addWithSoundTap: 'Už má SoundTap',
   addInstall: 'Nainstalovat',
-  addThisSpeaker: 'Tento reproduktor',
   addInSpeakers: 'V části Reproduktory',
   addInSpeakersNote:
     'Reproduktory, které mají SoundTap a jsou v této síti Wi-Fi, se v části Reproduktory zobrazí samy. Nemusíte je přidávat.',
@@ -602,7 +601,7 @@ const cs: Messages = {
   addSetupTitle: 'Přepněte reproduktor do režimu nastavení',
   addSetupText:
     'Pro reproduktor, který ještě není ve vaší síti Wi-Fi, například nový nebo resetovaný.',
-  addSetupHold: 'Podržte Preset 2 a Hlasitost − po dobu 10 sekund.',
+  addSetupHold: 'Podržte Preset 2 a Hlasitost − po dobu 5 sekund.',
   addSetupLight: 'Kontrolka bliká oranžově.',
   addSetupSt300:
     'SoundTouch 300 na to nemá tlačítko. Zapněte ho: pokud nenajde žádnou známou síť Wi-Fi, vytvoří asi do 2 minut vlastní síť.',
@@ -611,7 +610,7 @@ const cs: Messages = {
   addSetupBack: 'Pak se vraťte sem.',
   addSetupWaiting: 'Hledání nového reproduktoru…',
   addNotFoundHint:
-    'Ještě není ve vaší síti Wi-Fi? Přepněte ho do režimu nastavení: podržte Preset 2 a Hlasitost − po dobu 10 sekund, dokud kontrolka nezačne blikat oranžově (Wireless Link: obě tlačítka; SoundTouch 300 to udělá sám, když nenajde žádnou známou síť Wi-Fi).',
+    'Ještě není ve vaší síti Wi-Fi? Přepněte ho do režimu nastavení: podržte Preset 2 a Hlasitost − po dobu 5 sekund, dokud kontrolka nezačne blikat oranžově (Wireless Link: obě tlačítka; SoundTouch 300 to udělá sám, když nenajde žádnou známou síť Wi-Fi).',
   addSetupBoseApp: 'Má ještě software Bose a nemá Wi-Fi? Pak instalujte přes režim nastavení.',
   addSetupBoseGo: 'Instalovat přes režim nastavení',
   stationFailed: 'Nefunguje',

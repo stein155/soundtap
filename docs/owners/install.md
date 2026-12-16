@@ -515,7 +515,7 @@ first.
 | `curl` cannot connect at all | Check you are on the speaker's setup network and use its gateway address. Over USB: the link is only offered after a cold start with no USB attached. |
 | No new network adapter appears (USB) | Use a data cable, not a charge-only one. Power first, USB after one minute. |
 | The speaker does not come back after installing | Keep it powered: it may still be writing, and a SoundTouch 20 also updates its network chip. Note the model, the route, how long it has been and the last answer you saw, and open an [install or recovery issue](https://github.com/stein155/soundtap/issues/new?template=install.yml). |
-| The speaker's network does not show up | On a SoundTouch 10, hold **Preset 2 + Volume −** for ten seconds. |
+| The speaker's network does not show up | On a SoundTouch 10, hold **Preset 2 + Volume −** for five seconds. |
 | The setup page does not open | Browse to `http://192.168.42.1` yourself. |
 | `soundtap.local` does not open | Use the IP address from your router. Some Android phones do not resolve `.local` names. |
 | An update is refused | Select the `.sig` file together with the package, or pick the `.stu` alone and hold a button on the speaker when it asks. |

@@ -12,8 +12,7 @@ const es: Record<InstallKey, string> = {
   next: 'Siguiente',
   thisSpeaker: 'Este altavoz',
   confirmTitle: '¿Instalar SoundTap en este altavoz?',
-  confirmText:
-    'SoundTap sustituye el software de Bose en este altavoz. Después, la app de Bose ya no funcionará con él.',
+  confirmText: 'SoundTap sustituye el software de Bose en este altavoz.',
   confirmChanges: 'Qué cambia',
   confirmOverwrite: 'El software de Bose se sobrescribe.',
   confirmControl: 'A partir de entonces controlas el altavoz con SoundTap.',

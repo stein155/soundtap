@@ -12,8 +12,7 @@ const tr: Record<InstallKey, string> = {
   next: 'İleri',
   thisSpeaker: 'Bu hoparlör',
   confirmTitle: 'SoundTap bu hoparlöre kurulsun mu?',
-  confirmText:
-    'SoundTap, bu hoparlördeki Bose yazılımının yerini alır. Bose uygulaması bundan sonra bu hoparlörle çalışmaz.',
+  confirmText: 'SoundTap, bu hoparlördeki Bose yazılımının yerini alır.',
   confirmChanges: 'Neler değişir',
   confirmOverwrite: 'Bose yazılımının üzerine yazılır.',
   confirmControl: 'Bundan sonra hoparlörü SoundTap ile kontrol edersiniz.',

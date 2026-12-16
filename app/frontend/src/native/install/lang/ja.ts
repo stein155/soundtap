@@ -12,8 +12,7 @@ const ja: Record<InstallKey, string> = {
   next: '次へ',
   thisSpeaker: 'このスピーカー',
   confirmTitle: 'このスピーカーにSoundTapをインストールしますか？',
-  confirmText:
-    'SoundTapは、このスピーカーのBoseのソフトウェアを置き換えます。インストール後は、Boseアプリでこのスピーカーを使えなくなります。',
+  confirmText: 'SoundTapは、このスピーカーのBoseのソフトウェアを置き換えます。',
   confirmChanges: '変わること',
   confirmOverwrite: 'Boseのソフトウェアは上書きされます。',
   confirmControl: '以後、スピーカーはSoundTapで操作します。',

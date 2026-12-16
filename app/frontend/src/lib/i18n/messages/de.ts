@@ -599,7 +599,6 @@ const de: Messages = {
   addWithBose: 'Noch mit Bose-Software',
   addWithSoundTap: 'Bereits mit SoundTap',
   addInstall: 'Installieren',
-  addThisSpeaker: 'Dieser Lautsprecher',
   addInSpeakers: 'Unter Lautsprecher',
   addInSpeakersNote:
     'Lautsprecher mit SoundTap in diesem WLAN erscheinen von selbst unter Lautsprecher. Sie müssen sie nicht hinzufügen.',
@@ -622,7 +621,7 @@ const de: Messages = {
   addSetupTitle: 'Lautsprecher in den Einrichtungsmodus versetzen',
   addSetupText:
     'Für einen Lautsprecher, der noch nicht in Ihrem WLAN ist, zum Beispiel einen neuen oder zurückgesetzten.',
-  addSetupHold: 'Halten Sie Preset 2 und Lautstärke − 10 Sekunden lang gedrückt.',
+  addSetupHold: 'Halten Sie Preset 2 und Lautstärke − 5 Sekunden lang gedrückt.',
   addSetupLight: 'Die Anzeige blinkt orange.',
   addSetupSt300:
     'Der SoundTouch 300 hat dafür keine Taste. Schalten Sie ihn ein: Findet er kein bekanntes WLAN, öffnet er innerhalb von etwa 2 Minuten ein eigenes Netzwerk.',
@@ -632,7 +631,7 @@ const de: Messages = {
   addSetupBack: 'Kehren Sie dann hierher zurück.',
   addSetupWaiting: 'Der neue Lautsprecher wird gesucht…',
   addNotFoundHint:
-    'Noch nicht in Ihrem WLAN? Versetzen Sie ihn in den Einrichtungsmodus: Halten Sie Preset 2 und Lautstärke − 10 Sekunden lang gedrückt, bis die Anzeige orange blinkt (Wireless Link: beide Tasten; ein SoundTouch 300 tut das von selbst, wenn er kein bekanntes WLAN findet).',
+    'Noch nicht in Ihrem WLAN? Versetzen Sie ihn in den Einrichtungsmodus: Halten Sie Preset 2 und Lautstärke − 5 Sekunden lang gedrückt, bis die Anzeige orange blinkt (Wireless Link: beide Tasten; ein SoundTouch 300 tut das von selbst, wenn er kein bekanntes WLAN findet).',
   addSetupBoseApp:
     'Hat er noch Bose-Software und kein WLAN? Dann installieren Sie über den Einrichtungsmodus.',
   addSetupBoseGo: 'Über den Einrichtungsmodus installieren',

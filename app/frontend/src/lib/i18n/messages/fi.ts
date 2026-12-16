@@ -585,7 +585,6 @@ const fi: Messages = {
   addWithBose: 'Vielä Bosen ohjelmistolla',
   addWithSoundTap: 'Jo SoundTapilla',
   addInstall: 'Asenna',
-  addThisSpeaker: 'Tämä kaiutin',
   addInSpeakers: 'Kaiuttimet-kohdassa',
   addInSpeakersNote:
     'Tämän Wi-Fi-verkon SoundTap-kaiuttimet näkyvät Kaiuttimet-kohdassa itsestään. Sinun ei tarvitse lisätä niitä.',
@@ -608,7 +607,7 @@ const fi: Messages = {
   addSetupTitle: 'Aseta kaiutin asetustilaan',
   addSetupText:
     'Kaiuttimelle, joka ei ole vielä Wi-Fi-verkossasi, esimerkiksi uudelle tai nollatulle.',
-  addSetupHold: 'Pidä painettuna Preset 2 ja Äänenvoimakkuus − 10 sekunnin ajan.',
+  addSetupHold: 'Pidä painettuna Preset 2 ja Äänenvoimakkuus − 5 sekunnin ajan.',
   addSetupLight: 'Valo vilkkuu oranssina.',
   addSetupSt300:
     'SoundTouch 300:ssa ei ole tähän painiketta. Kytke se päälle: jos se ei löydä tuttua Wi-Fi-verkkoa, se luo oman verkkonsa noin 2 minuutissa.',
@@ -618,7 +617,7 @@ const fi: Messages = {
   addSetupBack: 'Palaa sitten tänne.',
   addSetupWaiting: 'Etsitään uutta kaiutinta…',
   addNotFoundHint:
-    'Eikö se ole vielä Wi-Fi-verkossasi? Aseta se asetustilaan: pidä Preset 2 ja Äänenvoimakkuus − painettuna 10 sekunnin ajan, kunnes valo vilkkuu oranssina (Wireless Link: molemmat painikkeet; SoundTouch 300 tekee tämän itse, kun se ei löydä tuttua Wi-Fi-verkkoa).',
+    'Eikö se ole vielä Wi-Fi-verkossasi? Aseta se asetustilaan: pidä Preset 2 ja Äänenvoimakkuus − painettuna 5 sekunnin ajan, kunnes valo vilkkuu oranssina (Wireless Link: molemmat painikkeet; SoundTouch 300 tekee tämän itse, kun se ei löydä tuttua Wi-Fi-verkkoa).',
   addSetupBoseApp:
     'Onko siinä vielä Bosen ohjelmisto eikä Wi-Fi-yhteyttä? Asenna silloin asetustilan kautta.',
   addSetupBoseGo: 'Asenna asetustilan kautta',

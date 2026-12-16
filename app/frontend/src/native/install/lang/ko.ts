@@ -12,8 +12,7 @@ const ko: Record<InstallKey, string> = {
   next: '다음',
   thisSpeaker: '이 스피커',
   confirmTitle: '이 스피커에 SoundTap을 설치하시겠습니까?',
-  confirmText:
-    'SoundTap이 이 스피커의 Bose 소프트웨어를 대체합니다. 이후에는 Bose 앱으로 이 스피커를 사용할 수 없습니다.',
+  confirmText: 'SoundTap이 이 스피커의 Bose 소프트웨어를 대체합니다.',
   confirmChanges: '달라지는 점',
   confirmOverwrite: 'Bose 소프트웨어를 덮어씁니다.',
   confirmControl: '이후에는 SoundTap으로 스피커를 제어합니다.',

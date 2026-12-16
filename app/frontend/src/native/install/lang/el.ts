@@ -12,8 +12,7 @@ const el: Record<InstallKey, string> = {
   next: 'Επόμενο',
   thisSpeaker: 'Αυτό το ηχείο',
   confirmTitle: 'Εγκατάσταση του SoundTap σε αυτό το ηχείο;',
-  confirmText:
-    'Το SoundTap αντικαθιστά το λογισμικό της Bose σε αυτό το ηχείο. Μετά, η εφαρμογή Bose δεν θα λειτουργεί πλέον με αυτό.',
+  confirmText: 'Το SoundTap αντικαθιστά το λογισμικό της Bose σε αυτό το ηχείο.',
   confirmChanges: 'Τι αλλάζει',
   confirmOverwrite: 'Το λογισμικό της Bose αντικαθίσταται.',
   confirmControl: 'Από εκεί και πέρα ελέγχετε το ηχείο με το SoundTap.',

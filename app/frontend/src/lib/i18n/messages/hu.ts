@@ -585,7 +585,6 @@ const hu: Messages = {
   addWithBose: 'Még Bose szoftverrel',
   addWithSoundTap: 'Már SoundTappel',
   addInstall: 'Telepítés',
-  addThisSpeaker: 'Ez a hangszóró',
   addInSpeakers: 'A Hangszórók között',
   addInSpeakersNote:
     'Az ezen a Wi-Fi-hálózaton lévő, SoundTapet futtató hangszórók maguktól megjelennek a Hangszórók között. Nem kell hozzáadnia őket.',
@@ -608,7 +607,7 @@ const hu: Messages = {
   addSetupTitle: 'Kapcsolja a hangszórót beállítási módba',
   addSetupText:
     'Olyan hangszóróhoz, amely még nincs a Wi-Fi-hálózatán, például új vagy visszaállított hangszóróhoz.',
-  addSetupHold: 'Tartsa lenyomva a Preset 2 és a Hangerő − gombot 10 másodpercig.',
+  addSetupHold: 'Tartsa lenyomva a Preset 2 és a Hangerő − gombot 5 másodpercig.',
   addSetupLight: 'A jelzőfény borostyánsárgán villog.',
   addSetupSt300:
     'A SoundTouch 300-on nincs erre gomb. Kapcsolja be: ha nem talál ismert Wi-Fi-hálózatot, körülbelül 2 percen belül saját hálózatot hoz létre.',
@@ -619,7 +618,7 @@ const hu: Messages = {
   addSetupBack: 'Ezután térjen vissza ide.',
   addSetupWaiting: 'Az új hangszóró keresése…',
   addNotFoundHint:
-    'Még nincs a Wi-Fi-hálózatán? Kapcsolja beállítási módba: tartsa lenyomva a Preset 2 és a Hangerő − gombot 10 másodpercig, amíg a jelzőfény borostyánsárgán nem villog (Wireless Link: mindkét gomb; a SoundTouch 300 ezt magától teszi, ha nem talál ismert Wi-Fi-hálózatot).',
+    'Még nincs a Wi-Fi-hálózatán? Kapcsolja beállítási módba: tartsa lenyomva a Preset 2 és a Hangerő − gombot 5 másodpercig, amíg a jelzőfény borostyánsárgán nem villog (Wireless Link: mindkét gomb; a SoundTouch 300 ezt magától teszi, ha nem talál ismert Wi-Fi-hálózatot).',
   addSetupBoseApp:
     'Még Bose szoftver van rajta, és nincs Wi-Fi-je? Akkor telepítsen a beállítási módon keresztül.',
   addSetupBoseGo: 'Telepítés beállítási módban',

@@ -273,7 +273,8 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 
 	if r.URL.Query().Has("restart") {
 		var info struct {
-			ID string `json:"deviceId"`
+			ID   string `json:"deviceId"`
+			Name string `json:"name"`
 		}
 
 		addr := peer.IP
@@ -288,7 +289,14 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 			s.stock.verified(&target)
 		}
 
-		writeJSON(w, http.StatusOK, map[string]bool{"done": done, "answered": data != ""})
+		// The name SoundTap kept for the speaker, which the page shows from now on rather
+		// than Bose's default.
+		reply := map[string]any{"done": done, "answered": data != ""}
+		if done {
+			reply["name"] = info.Name
+		}
+
+		writeJSON(w, http.StatusOK, reply)
 
 		return
 	}

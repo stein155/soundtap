@@ -6,6 +6,7 @@ import { Platform, Text, View } from 'react-native';
 import { Button } from '../../atoms/Button';
 import { Spinner } from '../../atoms/Spinner';
 import { ProgressRing } from '../../molecules/ProgressRing';
+import { Frame } from '../../molecules/SaveBar';
 import { ListLoading } from '../../molecules/SheetLoading';
 import { SheetEmpty } from '../../molecules/SheetEmpty';
 import { useI18n, type TranslateFn } from '../../../lib/i18n';
@@ -286,7 +287,7 @@ export function AddSpeaker({
   return (
     <View style={a.page}>
       {body}
-      {actions !== undefined && <View style={a.actions}>{actions}</View>}
+      {actions !== undefined && <Frame gap={8}>{actions}</Frame>}
       {app !== null && (
         <AppInstall
           target={app}

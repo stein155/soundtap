@@ -12,8 +12,7 @@ const af: Record<InstallKey, string> = {
   next: 'Volgende',
   thisSpeaker: 'Hierdie luidspreker',
   confirmTitle: 'Sit SoundTap op hierdie luidspreker?',
-  confirmText:
-    'SoundTap vervang die Bose-sagteware op hierdie luidspreker. Die Bose-toep werk daarna nie meer daarmee nie.',
+  confirmText: 'SoundTap vervang die Bose-sagteware op hierdie luidspreker.',
   confirmChanges: 'Wat verander',
   confirmOverwrite: 'Die Bose-sagteware word oorskryf.',
   confirmControl: 'Daarna beheer jy die luidspreker met SoundTap.',

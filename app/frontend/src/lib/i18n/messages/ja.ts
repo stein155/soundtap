@@ -588,7 +588,6 @@ const ja: Messages = {
   addWithBose: 'Boseのソフトウェアのまま',
   addWithSoundTap: 'SoundTap導入済み',
   addInstall: 'インストール',
-  addThisSpeaker: 'このスピーカー',
   addInSpeakers: '「スピーカー」に表示',
   addInSpeakersNote:
     'このWi-FiネットワークにあるSoundTapのスピーカーは、自動的に「スピーカー」に表示されます。追加する必要はありません。',
@@ -610,7 +609,7 @@ const ja: Messages = {
   addPickOther: '別のスピーカーを選択',
   addSetupTitle: 'スピーカーをセットアップモードにする',
   addSetupText: '新品やリセットしたスピーカーなど、まだWi-Fiに接続していないスピーカー向けです。',
-  addSetupHold: 'Preset 2と音量−を10秒間長押しします。',
+  addSetupHold: 'Preset 2と音量−を5秒間長押しします。',
   addSetupLight: 'ランプがオレンジ色に点滅します。',
   addSetupSt300:
     'SoundTouch 300にはこのためのボタンがありません。電源を入れてください。登録済みのWi-Fiが見つからない場合、約2分以内に独自のネットワークを作ります。',
@@ -620,7 +619,7 @@ const ja: Messages = {
   addSetupBack: 'その後、ここに戻ってください。',
   addSetupWaiting: '新しいスピーカーを探しています…',
   addNotFoundHint:
-    'まだWi-Fiに接続していませんか？セットアップモードにしてください。ランプがオレンジ色に点滅するまで、Preset 2と音量−を10秒間長押しします（Wireless Link：両方のボタン。SoundTouch 300は登録済みのWi-Fiが見つからないと自動的にこのモードになります）。',
+    'まだWi-Fiに接続していませんか？セットアップモードにしてください。ランプがオレンジ色に点滅するまで、Preset 2と音量−を5秒間長押しします（Wireless Link：両方のボタン。SoundTouch 300は登録済みのWi-Fiが見つからないと自動的にこのモードになります）。',
   addSetupBoseApp:
     'Boseのソフトウェアのままで、Wi-Fiに接続していませんか？その場合はセットアップモードからインストールしてください。',
   addSetupBoseGo: 'セットアップモードでインストール',

@@ -12,8 +12,7 @@ const it: Record<InstallKey, string> = {
   next: 'Avanti',
   thisSpeaker: 'Questo diffusore',
   confirmTitle: 'Installare SoundTap su questo diffusore?',
-  confirmText:
-    'SoundTap sostituisce il software Bose su questo diffusore. Dopo, l’app Bose non funziona più con questo diffusore.',
+  confirmText: 'SoundTap sostituisce il software Bose su questo diffusore.',
   confirmChanges: 'Cosa cambia',
   confirmOverwrite: 'Il software Bose viene sovrascritto.',
   confirmControl: 'Da quel momento controlli il diffusore con SoundTap.',

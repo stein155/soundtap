@@ -12,8 +12,7 @@ const cs: Record<InstallKey, string> = {
   next: 'Další',
   thisSpeaker: 'Tento reproduktor',
   confirmTitle: 'Nainstalovat SoundTap na tento reproduktor?',
-  confirmText:
-    'SoundTap nahradí software Bose na tomto reproduktoru. Aplikace Bose s ním potom už nebude fungovat.',
+  confirmText: 'SoundTap nahradí software Bose na tomto reproduktoru.',
   confirmChanges: 'Co se změní',
   confirmOverwrite: 'Software Bose se přepíše.',
   confirmControl: 'Reproduktor pak budete ovládat přes SoundTap.',

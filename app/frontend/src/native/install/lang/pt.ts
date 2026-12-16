@@ -12,8 +12,7 @@ const pt: Record<InstallKey, string> = {
   next: 'Avançar',
   thisSpeaker: 'Este alto-falante',
   confirmTitle: 'Instalar o SoundTap neste alto-falante?',
-  confirmText:
-    'O SoundTap substitui o software da Bose neste alto-falante. Depois disso, o app Bose não funciona mais com ele.',
+  confirmText: 'O SoundTap substitui o software da Bose neste alto-falante.',
   confirmChanges: 'O que muda',
   confirmOverwrite: 'O software da Bose é sobrescrito.',
   confirmControl: 'A partir daí, você controla o alto-falante com o SoundTap.',

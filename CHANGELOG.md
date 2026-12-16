@@ -20,6 +20,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Add Speaker lists a speaker that just went back to Bose's software under “Still with Bose software” right away. Before, it stayed listed as a SoundTap speaker until the searching speaker restarted, because Bose's software answers on the same port: the household check now asks SoundTap itself.
+- When Add Speaker is done, it names the speaker by the name SoundTap kept for it, not by Bose's default name.
+- Add Speaker no longer lists the speaker doing the search, and keeps its buttons above the player bar on a phone.
+- Add Speaker's confirmation no longer mentions the Bose app, and the setup-mode hint says to hold Preset 2 and Volume − for 5 seconds, as the app does.
 - AirPlay keeps running if the receiver cannot send a message to the AirPlay clock (NQPTP) at the end of a session.
 - Starting AirPlay from standby no longer raises a low volume to the usual wake minimum.
 - Saving a custom radio preset or reading Recent no longer sends private stream addresses to TuneIn for artwork.

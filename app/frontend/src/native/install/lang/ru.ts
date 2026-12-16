@@ -12,8 +12,7 @@ const ru: Record<InstallKey, string> = {
   next: 'Далее',
   thisSpeaker: 'Этот динамик',
   confirmTitle: 'Установить SoundTap на этот динамик?',
-  confirmText:
-    'SoundTap заменяет прошивку Bose на этом динамике. После этого приложение Bose перестанет с ним работать.',
+  confirmText: 'SoundTap заменяет прошивку Bose на этом динамике.',
   confirmChanges: 'Что изменится',
   confirmOverwrite: 'Прошивка Bose будет перезаписана.',
   confirmControl: 'Дальше вы управляете динамиком через SoundTap.',

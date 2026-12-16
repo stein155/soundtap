@@ -585,7 +585,6 @@ const ro: Messages = {
   addWithBose: 'Încă cu software Bose',
   addWithSoundTap: 'Deja cu SoundTap',
   addInstall: 'Instalați',
-  addThisSpeaker: 'Acest difuzor',
   addInSpeakers: 'În „Difuzoare”',
   addInSpeakersNote:
     'Difuzoarele cu SoundTap din această rețea Wi-Fi apar singure în „Difuzoare”. Nu trebuie să le adăugați.',
@@ -608,7 +607,7 @@ const ro: Messages = {
   addSetupTitle: 'Treceți difuzorul în modul de configurare',
   addSetupText:
     'Pentru un difuzor care nu este încă în rețeaua Wi-Fi, de exemplu unul nou sau resetat.',
-  addSetupHold: 'Țineți apăsat Preset 2 și Volum − timp de 10 secunde.',
+  addSetupHold: 'Țineți apăsat Preset 2 și Volum − timp de 5 secunde.',
   addSetupLight: 'Lumina clipește portocaliu.',
   addSetupSt300:
     'SoundTouch 300 nu are un buton pentru asta. Porniți-l: dacă nu găsește o rețea Wi-Fi cunoscută, își creează propria rețea în aproximativ 2 minute.',
@@ -618,7 +617,7 @@ const ro: Messages = {
   addSetupBack: 'Reveniți aici.',
   addSetupWaiting: 'Se caută noul difuzor…',
   addNotFoundHint:
-    'Nu este încă în rețeaua Wi-Fi? Treceți-l în modul de configurare: țineți apăsat Preset 2 și Volum − timp de 10 secunde, până când lumina clipește portocaliu (Wireless Link: ambele butoane; un SoundTouch 300 face asta singur când nu găsește o rețea Wi-Fi cunoscută).',
+    'Nu este încă în rețeaua Wi-Fi? Treceți-l în modul de configurare: țineți apăsat Preset 2 și Volum − timp de 5 secunde, până când lumina clipește portocaliu (Wireless Link: ambele butoane; un SoundTouch 300 face asta singur când nu găsește o rețea Wi-Fi cunoscută).',
   addSetupBoseApp:
     'Are încă software Bose și nu are Wi-Fi? Atunci instalați prin modul de configurare.',
   addSetupBoseGo: 'Instalați prin modul de configurare',

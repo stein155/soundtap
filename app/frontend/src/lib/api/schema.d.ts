@@ -1166,6 +1166,8 @@ export interface paths {
                         } | {
                             done: boolean;
                             answered?: boolean;
+                            /** @description Once done: the speaker's name as SoundTap answers it, the one it kept rather than Bose's default. */
+                            name?: string;
                         };
                     };
                 };

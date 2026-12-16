@@ -40,16 +40,18 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
     .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
     .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
-    .mockResolvedValueOnce({ done: true });
+    .mockResolvedValueOnce({ done: true, name: 'Zolder' });
   const view = renderWithI18n(
     <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={onOpen} />
   );
   expect(await view.findByText('Still with Bose software')).toBeVisible();
-  // A speaker with SoundTap is in Speakers already, not to install.
-  expect(view.getByText('This speaker')).toBeVisible();
+  // The speaker that searches is not listed at all.
+  expect(view.queryByText('Living room')).toBeNull();
+  expect(view.queryByText('Already with SoundTap')).toBeNull();
   expect(view.getAllByText('Install')).toHaveLength(1);
   await user.click(view.getByText('Install'));
-  expect(view.getByText(/Bose app no longer works/u)).toBeVisible();
+  expect(view.getByText('SoundTap replaces Bose’s software on this speaker.')).toBeVisible();
+  expect(view.queryByText(/Bose app/u)).toBeNull();
   await user.click(view.getByText('Install SoundTap'));
   expect(sendWithin).not.toHaveBeenCalled();
   await user.click(view.getByRole('checkbox'));
@@ -60,7 +62,9 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
     'POST',
     expect.objectContaining({ body: { confirm: true }, speaker: '' })
   );
-  await user.click(view.getByText('Go to Study'));
+  // Named as SoundTap kept it, not by Bose's default name.
+  expect(view.queryByText(/Study/u)).toBeNull();
+  await user.click(view.getByText('Go to Zolder'));
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ deviceID: 'A0F6FD000001' }));
 });
 
@@ -72,10 +76,28 @@ it('says when it finds nothing, with the keys for setup mode', async () => {
     <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
   );
   expect(await view.findByText('No SoundTouch speakers found')).toBeVisible();
-  expect(view.getByText(/hold Preset 2 and Volume − for 10 seconds/u)).toBeVisible();
+  expect(view.getByText(/hold Preset 2 and Volume − for 5 seconds/u)).toBeVisible();
   expect(view.queryByText(/Living room/u)).toBeNull();
   expect(view.queryByText('My speaker is not listed')).toBeNull();
   expect(view.queryByText(/SoundTap app/u)).toBeNull();
+});
+
+// A speaker that just went back to Bose may still be a SoundTap room at its address until
+// the household notices. Bose's software answering there is what counts: it is to install.
+it('lists a speaker on Bose software even while a room still holds its address', async () => {
+  const stale: Room = { ...self, id: 'SN0002', name: 'Zolder', ip: study.ip, self: false };
+  const kitchen: Room = { ...self, id: 'SN0003', name: 'Kitchen', ip: '192.0.2.3', self: false };
+  vi.mocked(getJSON).mockResolvedValueOnce([study]);
+  const view = renderWithI18n(
+    <AddSpeaker rooms={[self, stale, kitchen]} speakerName="Living room" onOpen={vi.fn()} />
+  );
+  expect(await view.findByText('Still with Bose software')).toBeVisible();
+  expect(view.getByText('Study')).toBeVisible();
+  expect(view.getAllByText('Install')).toHaveLength(1);
+  expect(view.getByText('Already with SoundTap')).toBeVisible();
+  expect(view.getByText('Kitchen')).toBeVisible();
+  expect(view.queryByText('Zolder')).toBeNull();
+  expect(view.queryByText('Living room')).toBeNull();
 });
 
 it('offers no app when Bose software does not start the install', async () => {

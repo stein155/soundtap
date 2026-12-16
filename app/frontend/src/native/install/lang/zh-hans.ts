@@ -11,7 +11,7 @@ const zhhans: Record<InstallKey, string> = {
   next: '下一步',
   thisSpeaker: '此扬声器',
   confirmTitle: '要在此扬声器上安装 SoundTap 吗？',
-  confirmText: 'SoundTap 将替换此扬声器上的 Bose 软件。之后 Bose 应用将无法再控制此扬声器。',
+  confirmText: 'SoundTap 将替换此扬声器上的 Bose 软件。',
   confirmChanges: '会有哪些变化',
   confirmOverwrite: 'Bose 软件将被覆盖。',
   confirmControl: '此后您将通过 SoundTap 控制扬声器。',

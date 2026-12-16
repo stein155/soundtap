@@ -572,7 +572,6 @@ const ko: Messages = {
   addWithBose: '아직 Bose 소프트웨어 사용 중',
   addWithSoundTap: '이미 SoundTap 사용 중',
   addInstall: '설치',
-  addThisSpeaker: '이 스피커',
   addInSpeakers: '“스피커”에 있음',
   addInSpeakersNote:
     '이 Wi-Fi 네트워크에서 SoundTap을 사용하는 스피커는 자동으로 “스피커”에 표시됩니다. 따로 추가할 필요가 없습니다.',
@@ -594,7 +593,7 @@ const ko: Messages = {
   addPickOther: '다른 스피커 선택',
   addSetupTitle: '스피커를 설정 모드로 전환하십시오',
   addSetupText: '새 스피커나 초기화한 스피커처럼 아직 Wi-Fi에 연결되지 않은 스피커용입니다.',
-  addSetupHold: 'Preset 2와 볼륨 − 버튼을 10초 동안 누르고 있으십시오.',
+  addSetupHold: 'Preset 2와 볼륨 − 버튼을 5초 동안 누르고 있으십시오.',
   addSetupLight: '표시등이 주황색으로 깜박입니다.',
   addSetupSt300:
     'SoundTouch 300에는 이를 위한 버튼이 없습니다. 전원을 켜십시오. 알고 있는 Wi-Fi를 찾지 못하면 약 2분 안에 자체 네트워크를 만듭니다.',
@@ -604,7 +603,7 @@ const ko: Messages = {
   addSetupBack: '그런 다음 여기로 돌아오십시오.',
   addSetupWaiting: '새 스피커를 찾는 중…',
   addNotFoundHint:
-    '아직 Wi-Fi에 연결되지 않았습니까? 설정 모드로 전환하십시오. 표시등이 주황색으로 깜박일 때까지 Preset 2와 볼륨 − 버튼을 10초 동안 누르고 있으십시오(Wireless Link: 두 버튼 모두, SoundTouch 300은 알고 있는 Wi-Fi를 찾지 못하면 스스로 전환됩니다).',
+    '아직 Wi-Fi에 연결되지 않았습니까? 설정 모드로 전환하십시오. 표시등이 주황색으로 깜박일 때까지 Preset 2와 볼륨 − 버튼을 5초 동안 누르고 있으십시오(Wireless Link: 두 버튼 모두, SoundTouch 300은 알고 있는 Wi-Fi를 찾지 못하면 스스로 전환됩니다).',
   addSetupBoseApp:
     '아직 Bose 소프트웨어이고 Wi-Fi에 연결되지 않았습니까? 그러면 설정 모드를 통해 설치하십시오.',
   addSetupBoseGo: '설정 모드로 설치',

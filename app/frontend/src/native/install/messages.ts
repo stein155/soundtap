@@ -36,8 +36,7 @@ const en = {
   next: 'Next',
   thisSpeaker: 'This speaker',
   confirmTitle: 'Put SoundTap on this speaker?',
-  confirmText:
-    'SoundTap replaces Bose’s software on this speaker. The Bose app no longer works with it afterwards.',
+  confirmText: 'SoundTap replaces Bose’s software on this speaker.',
   confirmChanges: 'What changes',
   confirmOverwrite: 'Bose’s software is overwritten.',
   confirmControl: 'From then on you control the speaker with SoundTap.',
@@ -122,8 +121,7 @@ const nl: Record<InstallKey, string> = {
   next: 'Volgende',
   thisSpeaker: 'Deze speaker',
   confirmTitle: 'SoundTap op deze speaker zetten?',
-  confirmText:
-    'SoundTap vervangt de Bose-software op deze speaker. De Bose-app werkt daarna niet meer met deze speaker.',
+  confirmText: 'SoundTap vervangt de Bose-software op deze speaker.',
   confirmChanges: 'Wat er verandert',
   confirmOverwrite: 'De Bose-software wordt overschreven.',
   confirmControl: 'Je bedient de speaker voortaan met SoundTap.',

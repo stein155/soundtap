@@ -154,7 +154,7 @@ func TestStockInstall(t *testing.T) {
 	}
 
 	restarted := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"deviceId":"`+board+`"}`)
+		_, _ = io.WriteString(w, `{"deviceId":"`+board+`","name":"Zolder"}`)
 	}))
 	defer restarted.Close()
 
@@ -165,8 +165,9 @@ func TestStockInstall(t *testing.T) {
 	rec = httptest.NewRecorder()
 	server.stockStatus(rec, r)
 
-	if !strings.Contains(rec.Body.String(), `"done":true`) || !strings.Contains(rec.Body.String(), `"answered":true`) {
-		t.Fatalf("restart not verified: %s", rec.Body)
+	// The page names the speaker by what SoundTap kept, not by Bose's default name.
+	if !strings.Contains(rec.Body.String(), `"answered":true,"done":true,"name":"Zolder"`) {
+		t.Fatalf("restart not verified with the kept name: %s", rec.Body)
 	}
 
 	if request("GET", "").Code != http.StatusNotFound {

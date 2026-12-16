@@ -11,7 +11,7 @@ const th: Record<InstallKey, string> = {
   next: 'ถัดไป',
   thisSpeaker: 'ลำโพงนี้',
   confirmTitle: 'ติดตั้ง SoundTap บนลำโพงนี้ไหม',
-  confirmText: 'SoundTap จะแทนที่ซอฟต์แวร์ของ Bose บนลำโพงนี้ หลังจากนั้นแอป Bose จะใช้กับลำโพงนี้ไม่ได้อีก',
+  confirmText: 'SoundTap จะแทนที่ซอฟต์แวร์ของ Bose บนลำโพงนี้',
   confirmChanges: 'สิ่งที่จะเปลี่ยนไป',
   confirmOverwrite: 'ซอฟต์แวร์ของ Bose จะถูกเขียนทับ',
   confirmControl: 'จากนี้ไปคุณจะควบคุมลำโพงด้วย SoundTap',
