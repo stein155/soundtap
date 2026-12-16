@@ -246,8 +246,8 @@ approval of the `rollout` environment instead of a second dispatch:
    attaches its two first-install feeds, written from the signed bytes and checked, to the draft
    before it goes public (Step 8). Nothing is committed to `main`: a feed belongs to its release.
 6. **Android app**: `play.yml` (track `beta`, Google Play's open test) builds the app from the tag
-   just published and hands it to Play, after the publish and so after the rollout approval; its
-   `google-play` environment holds the upload keys. The app's `versionName` is the tag without
+   just published and hands it to Play, after the publish and so after the rollout approval.
+   It inherits the Play upload keys from repository secrets. The app's `versionName` is the tag without
    the `v` and its `versionCode` rises with it (`app.config.js`: 0.1.0-alpha.33 is 100033,
    0.1.0 is 100999, 1.0.0 is 10000999), so each release is a version Play has not seen. Play
    sends the changes for review itself (with managed publishing on they wait for your publish in Play Console; if Play refuses them, the run fails with its error). A run

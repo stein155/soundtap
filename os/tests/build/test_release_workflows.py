@@ -253,6 +253,7 @@ class ReleaseAllTest(unittest.TestCase):
     def test_the_app_goes_to_the_open_test_after_the_publish(self) -> None:
         """An alpha's app goes to Play's beta track after publish-os (so after the rollout approval), built from the tag just released.
 
+        The call must inherit the Play upload secrets because they are repository secrets.
         A release (X.Y.Z) is published by a sign.yml dispatch outside this run, so its app goes by
         a dispatch of play.yml (RELEASING.md). Production stays a manual dispatch as well.
         """
@@ -263,7 +264,7 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("      track: beta\n", block)
         self.assertIn("      version: ${{ needs.release-os.outputs.tag }}\n", block)
         self.assertNotIn("production", block)
-        self.assertNotIn("    secrets: inherit", block.splitlines())
+        self.assertIn("    secrets: inherit", block.splitlines())
         # play.yml: called and dispatched; a caller's version must be the checkout's newest tag.
         self.assertIn("  workflow_dispatch:\n", play)
         self.assertIn("  workflow_call:\n", play)
