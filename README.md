@@ -54,7 +54,7 @@ hardware. See the [feature matrix](docs/owners/compatibility.md#features) for te
 |  | Bose app today | Cloud replacements | **SoundTap** |
 | --- | :---: | :---: | :---: |
 | Presets and radio | — | ✓ | ✓ |
-| AirPlay 2 and Apple Home | depends on Bose firmware | unchanged from Bose | ✓ |
+| AirPlay and Apple Home | AirPlay 1 on most models | same as Bose | AirPlay 2 and Apple Home |
 | Multiroom with other players | — | — | ✓ |
 | Needs an extra device running | no | usually | **no** |
 | New updates | — | for the server | **for the speaker** |

@@ -1,6 +1,6 @@
 適用於 Bose SoundTouch 揚聲器的韌體
 
-SoundTap 是為您的 Bose SoundTouch 揚聲器打造的全新軟體。它直接取代揚聲器上的 Bose 軟體，讓揚聲器不需要 Bose 的 App 和雲端、不需要帳號也能繼續運作，而且能做的比 SoundTouch 以往任何時候都多。
+SoundTap 是為您的 Bose SoundTouch 揚聲器打造的開源韌體。它直接取代揚聲器上的 Bose 軟體，讓揚聲器不需要 Bose 的 App 和雲端、不需要帳號也能繼續運作，而且能做的比 SoundTouch 以往任何時候都多。
 
 為什麼：2026 年 5 月，Bose 關閉了 SoundTouch 雲端。SoundTap 讓您的揚聲器重獲新生。
 
@@ -17,12 +17,12 @@ SoundTap 的功能
 • 持續推出的更新，經過簽署，且只有在正常運作後才會保留
 
 熟悉的操作
-六個預設和揚聲器上的按鈕、遙控器、網路電台、Spotify Connect、鬧鐘和睡眠定時器、Bluetooth 和 AUX。
+六個預設和揚聲器上的按鈕、遙控器、網路電台、Spotify Connect、鬧鐘和睡眠定時器、Bluetooth 和 AUX（依型號而定）。
 
 沒有雲端，沒有帳號，沒有廣告，沒有追蹤。App 只與您自己網路中的揚聲器通訊。
 
 搶先體驗
-部分型號尚未測試。 SoundTap 目前處於 Alpha 階段：並非所有功能都已在每個型號上測試過。網站上的相容性頁面列出了哪些功能已在哪款揚聲器上運作過。
+SoundTap 目前處於 Alpha 階段。部分型號和功能尚未測試。安裝前請查看相容性頁面。
 
 支持者價格
 SoundTap 免費且開源（GPL-3.0）。每台揚聲器也會在您的瀏覽器中免費提供自己的控制介面。購買這個 App 就是支持這項工作：所得收入將用於開發 iOS 版本，並在未來讓這個 App 免費。

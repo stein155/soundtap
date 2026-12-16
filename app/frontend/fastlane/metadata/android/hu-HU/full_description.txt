@@ -1,6 +1,6 @@
 Firmware Bose SoundTouch hangszórókhoz
 
-A SoundTap új szoftver a Bose SoundTouch hangszórójához. Magán a hangszórón váltja le a Bose szoftverét, így a hangszóró a Bose appja és felhője nélkül, fiók nélkül is tovább működik, és többet tud, mint a SoundTouch valaha.
+A SoundTap nyílt forráskódú firmware a Bose SoundTouch hangszórójához. Magán a hangszórón váltja le a Bose szoftverét, így a hangszóró a Bose appja és felhője nélkül, fiók nélkül is tovább működik, és többet tud, mint a SoundTouch valaha.
 
 Miért: 2026 májusában a Bose lekapcsolta a SoundTouch-felhőt. A SoundTap második életet ad a hangszórójának.
 
@@ -17,12 +17,12 @@ Mit kínál a SoundTap?
 • Frissítések, amelyek továbbra is érkeznek: alá vannak írva, és csak akkor maradnak meg, ha működnek
 
 Ismerős funkciók
-A hat programhely és a hangszóró gombjai, a távirányító, az internetes rádió, a Spotify Connect, az ébresztő és az elalvásidőzítő, a Bluetooth és az AUX.
+A hat programhely és a hangszóró gombjai, a távirányító, az internetes rádió, a Spotify Connect, az ébresztő és az elalvásidőzítő, a Bluetooth és az AUX (modelltől függően).
 
 Nincs felhő, nincs fiók, nincsenek hirdetések, nincs követés. Az app csak az Ön hangszóróival kommunikál, a saját hálózatán.
 
 Korai hozzáférés
-Néhány modellt még nem teszteltünk. A SoundTap alfa állapotban van: még nem minden funkciót teszteltek minden modellen. A weboldal kompatibilitási oldala megmutatja, mi melyik hangszórón futott már.
+A SoundTap alfa állapotban van. Egyes modelleket és funkciókat még nem teszteltünk. Telepítés előtt nézze meg a kompatibilitási oldalt.
 
 Támogatói ár
 A SoundTap ingyenes és nyílt forráskódú (GPL-3.0). Minden hangszóró a saját vezérlőit is elérhetővé teszi az Ön böngészőjében, díjmentesen. Az app megvásárlásával a munkát támogatja: a bevétel egy iOS-verzióra, idővel pedig arra fordítódik, hogy ez az app ingyenes legyen.

@@ -1,6 +1,6 @@
 Firmware für Bose SoundTouch-Lautsprecher
 
-SoundTap ist neue Software für Ihren Bose SoundTouch-Lautsprecher. Sie ersetzt die Software von Bose direkt auf dem Lautsprecher, sodass er ohne die App und die Cloud von Bose weiterläuft, ohne Konto, und mehr kann, als SoundTouch je konnte.
+SoundTap ist quelloffene Firmware für Ihren Bose SoundTouch-Lautsprecher. Sie ersetzt die Software von Bose direkt auf dem Lautsprecher, sodass er ohne die App und die Cloud von Bose weiterläuft, ohne Konto, und mehr kann, als SoundTouch je konnte.
 
 Warum: Im Mai 2026 hat Bose die SoundTouch-Cloud abgeschaltet. SoundTap gibt Ihrem Lautsprecher ein zweites Leben.
 
@@ -17,12 +17,12 @@ Was SoundTap bietet
 • Updates, die nicht aufhören: signiert und erst behalten, wenn alles läuft
 
 Vertraute Funktionen
-Ihre sechs Presets und die Tasten am Lautsprecher, die Fernbedienung, Internetradio, Spotify Connect, der Wecker und der Sleeptimer, Bluetooth und AUX.
+Ihre sechs Presets und die Tasten am Lautsprecher, die Fernbedienung, Internetradio, Spotify Connect, der Wecker und der Sleeptimer, Bluetooth und AUX (je nach Modell).
 
 Keine Cloud, kein Konto, keine Werbung, kein Tracking. Die App spricht nur mit Ihren Lautsprechern in Ihrem eigenen Netzwerk.
 
 Früher Zugang
-Einige Modelle wurden noch nicht getestet. SoundTap ist in der Alpha-Phase: Noch nicht jede Funktion wurde auf jedem Modell getestet. Die Kompatibilitätsseite auf der Website zeigt, was auf welchem Lautsprecher schon gelaufen ist.
+SoundTap ist in der Alpha-Phase. Einige Modelle und Funktionen wurden noch nicht getestet. Prüfen Sie vor der Installation die Kompatibilitätsseite.
 
 Unterstützerpreis
 SoundTap ist kostenlos und quelloffen (GPL-3.0). Jeder Lautsprecher stellt seine Bedienung außerdem kostenlos in Ihrem Browser bereit. Mit dem Kauf der App unterstützen Sie die Arbeit: Der Erlös fließt in eine iOS-Version und langfristig dahin, diese App kostenlos anzubieten.

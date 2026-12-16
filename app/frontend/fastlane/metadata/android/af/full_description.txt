@@ -1,6 +1,6 @@
 Fermware vir Bose SoundTouch-luidsprekers
 
-SoundTap is nuwe sagteware vir jou Bose SoundTouch-luidspreker. Dit vervang Bose se sagteware op die luidspreker self, sodat die luidspreker sonder Bose se toep en wolk aanhou werk, sonder ’n rekening, en meer doen as wat SoundTouch ooit gedoen het.
+SoundTap is oopbronfirmware vir jou Bose SoundTouch-luidspreker. Dit vervang Bose se sagteware op die luidspreker self, sodat die luidspreker sonder Bose se toep en wolk aanhou werk, sonder ’n rekening, en meer doen as wat SoundTouch ooit gedoen het.
 
 Hoekom: in Mei 2026 het Bose die SoundTouch-wolk afgeskakel. SoundTap gee jou luidspreker ’n tweede lewe.
 
@@ -17,12 +17,12 @@ Wat SoundTap bied
 • Opdaterings wat aanhou kom, onderteken en net gehou as dit werk
 
 Bekende kontroles
-Jou ses voorinstellings en die knoppies op die luidspreker, die afstandbeheer, internetradio, Spotify Connect, die wekker en die slaaptydhouer, Bluetooth en AUX.
+Jou ses voorinstellings en die knoppies op die luidspreker, die afstandbeheer, internetradio, Spotify Connect, die wekker en die slaaptydhouer, Bluetooth en AUX (afhangend van die model).
 
 Geen wolk, geen rekening, geen advertensies, geen opsporing nie. Die toep praat net met jou luidsprekers op jou eie netwerk.
 
 Vroeë toegang
-Sommige modelle is nog nie getoets nie. SoundTap is in alfa: nie elke funksie is al op elke model getoets nie. Die versoenbaarheidsblad op die webwerf wys wat al op watter luidspreker geloop het.
+SoundTap is in alfa. Sommige modelle en funksies is nog nie getoets nie. Gaan die versoenbaarheidsblad na voordat jy installeer.
 
 Ondersteunersprys
 SoundTap is gratis en oopbron (GPL-3.0). Elke luidspreker bied ook sy eie kontroles gratis in jou blaaier aan. Deur die toep te koop, ondersteun jy die werk: die opbrengs gaan na ’n iOS-weergawe en, mettertyd, daarna om hierdie toep gratis te maak.

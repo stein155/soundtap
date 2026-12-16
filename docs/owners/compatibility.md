@@ -9,7 +9,7 @@ Individual features and recovery routes have separate test results.
 | Tested on hardware | SoundTouch 10, SoundTouch 20 Series I, SoundTouch 300, Wireless Link adapter | Standard package. See [install records](../hardware/install-records.md). |
 | Expected to work, not yet tested | SoundTouch 20 Series II | Same package as Series I. |
 | Expected to work, not yet tested | SoundTouch 20 Series III, SoundTouch 30 Series I–III, Portable, SA-5 | [Preview package](#previews) only. Recovery is untested. |
-| Expected to work, not yet tested | SoundTouch adapters for SA-4, Stereo JC, Wave, CineMate, VideoWave and Lifestyle 135–535 (older adapter only for Lifestyle) | Preview package only. Recovery is untested. |
+| Expected to work, not yet tested | SoundTouch adapters for SA-4, Stereo JC, Wave, CineMate, VideoWave and Lifestyle 135, 235, 525 and 535 (older adapter only for Lifestyle) | Preview package only. Recovery is untested. |
 | Installation blocked | Lifestyle 600/650 module and the newer Lifestyle Bluetooth adapter | The module has no recovery gesture. Installers cannot distinguish the newer adapter from it. |
 
 For an unlisted model, [share device details](https://github.com/stein155/soundtap/issues/new?template=device.yml) before attempting installation.
@@ -72,7 +72,7 @@ the preview feed once its owner confirmed it.
 | SoundTouch Portable | `taigan` / scm | ST20, with its battery on `/api/health` | implemented, unproven: Volume Down + Preset 4 | [portable](../hardware/portable/README.md) |
 | SoundTouch SA-5 | `burns` / sm2 | ST10, with its amplifier controller and Ethernet | implemented, unproven: its one button at power-on (SoundTap's U-Boot) | [sa5](../hardware/sa5/README.md) |
 | Lifestyle 600/650 module | `bardeen` / sm2 | nothing: refused, not a preview (the code carries the ST300's tree for it) | none, and none in stock either: the installers and the STU installer refuse it | [ls650](../hardware/ls650/README.md) |
-| SoundTouch adapter: SA-4, Stereo JC, Wave, CineMate, Lifestyle 135–535 and VideoWave (on a Lifestyle the installers offer the scm adapter only) | `lisa` / scm, `lisa2` / sm2 | ST20 (scm) or ST10 (sm2) board, master of the Bose link to the host | implemented, unproven: its one button at power-on (SoundTap's U-Boot) | [lisa](../hardware/lisa/README.md) |
+| SoundTouch adapter: SA-4, Stereo JC, Wave, CineMate, Lifestyle 135, 235, 525 and 535 and VideoWave (on a Lifestyle the installers offer the scm adapter only) | `lisa` / scm, `lisa2` / sm2 | ST20 (scm) or ST10 (sm2) board, master of the Bose link to the host | implemented, unproven: its one button at power-on (SoundTap's U-Boot) | [lisa](../hardware/lisa/README.md) |
 
 ## Features
 
