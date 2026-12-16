@@ -1,4 +1,4 @@
-SoundTouch, ahogy lennie kellett volna.
+Firmware Bose SoundTouch hangszórókhoz
 
 A SoundTap új szoftver a Bose SoundTouch hangszórójához. Magán a hangszórón váltja le a Bose szoftverét, így a hangszóró a Bose appja és felhője nélkül, fiók nélkül is tovább működik, és többet tud, mint a SoundTouch valaha.
 
@@ -9,25 +9,23 @@ Telepítse ebből az appból
 • Egy koppintással települ a SoundTap; a többit néhány perc alatt elvégzi a hangszóró
 • A visszatérés a Bose szoftveréhez továbbra is lehetséges
 
-Amit a SoundTouch sosem tudott
-• AirPlay 2 minden hangszórón, most már a SoundTouch 20-on is
+Mit kínál a SoundTap?
+• AirPlay 2
 • Multiroom bármivel: minden hangszóró együtt szól, mindegyik a saját hangerején
 • Beépített Home Assistant, MQTT-n keresztül
 • A saját zenéje NAS-ról vagy médiaszerverről
 • Frissítések, amelyek továbbra is érkeznek: alá vannak írva, és csak akkor maradnak meg, ha működnek
 
-Minden megmaradt, ami eddig is megvolt
-A hat programhely és a hangszóró gombjai, a távirányító, az internetes rádió, a Spotify Connect, az ébresztő és az elalvásidőzítő, a SoundTouch 20 órája, a Bluetooth és az AUX.
+Ismerős funkciók
+A hat programhely és a hangszóró gombjai, a távirányító, az internetes rádió, a Spotify Connect, az ébresztő és az elalvásidőzítő, a Bluetooth és az AUX.
 
 Nincs felhő, nincs fiók, nincsenek hirdetések, nincs követés. Az app csak az Ön hangszóróival kommunikál, a saját hálózatán.
 
 Korai hozzáférés
-A SoundTap alfa állapotban van: még nem minden funkciót teszteltek minden modellen. A weboldal kompatibilitási oldala megmutatja, mi melyik hangszórón futott már.
+Néhány modellt még nem teszteltünk. A SoundTap alfa állapotban van: még nem minden funkciót teszteltek minden modellen. A weboldal kompatibilitási oldala megmutatja, mi melyik hangszórón futott már.
 
 Támogatói ár
 A SoundTap ingyenes és nyílt forráskódú (GPL-3.0). Minden hangszóró a saját vezérlőit is elérhetővé teszi az Ön böngészőjében, díjmentesen. Az app megvásárlásával a munkát támogatja: a bevétel egy iOS-verzióra, idővel pedig arra fordítódik, hogy ez az app ingyenes legyen.
-
-A SoundTouch 10, 20 és 300 hangszórókhoz, valamint a Wireless Link adapterhez. A többi SoundTouch hangszóró támogatása tervben van, és ezekhez már elérhető egy előzetes verzió.
 
 A SoundTap független projekt, nem kapcsolódik a Bose-hoz, és a Bose nem hagyta jóvá. A SoundTouch a Bose Corporation védjegye, és itt csak azért szerepel, hogy jelezze, mely hangszórókkal működik.
 

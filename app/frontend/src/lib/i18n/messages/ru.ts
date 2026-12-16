@@ -63,7 +63,7 @@ const ru: Messages = {
   forDevelopers: 'Для разработчиков',
   back: 'Назад',
   setupWelcome: 'Добро пожаловать в SoundTap',
-  setupTagline: 'Новая жизнь для динамиков SoundTouch.',
+  setupTagline: 'Прошивка для колонок Bose SoundTouch',
   setupWifiTitle: 'Выберите сеть Wi-Fi',
   setupWifiBody: 'Динамик подключится к этой сети. После этого он будет доступен по адресу {host}.',
   name: 'Имя',

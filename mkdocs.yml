@@ -9,7 +9,7 @@
 # links to it leave the site. The look follows the web UI (Montserrat, black on light grey):
 # docs/overrides holds the templates, docs/stylesheets/site.css the styles.
 site_name: SoundTap
-site_description: A second life for your Bose SoundTouch.
+site_description: Open-source firmware for Bose SoundTouch speakers.
 site_url: https://stein155.github.io/soundtap/
 repo_url: https://github.com/stein155/soundtap
 edit_uri: edit/main/docs/

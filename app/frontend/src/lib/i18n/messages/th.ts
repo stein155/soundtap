@@ -58,7 +58,7 @@ const th: Messages = {
   forDevelopers: 'สำหรับนักพัฒนา',
   back: 'กลับ',
   setupWelcome: 'ยินดีต้อนรับสู่ SoundTap',
-  setupTagline: 'ชีวิตใหม่สำหรับลำโพง SoundTouch',
+  setupTagline: 'เฟิร์มแวร์สำหรับลำโพง Bose SoundTouch',
   setupWifiTitle: 'เลือก Wi-Fi ของคุณ',
   setupWifiBody: 'ลำโพงจะเชื่อมต่อกับเครือข่ายนี้ หลังจากนั้นคุณจะพบลำโพงได้ที่ {host}',
   name: 'ชื่อ',

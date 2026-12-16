@@ -1,4 +1,4 @@
-SoundTouch takový, jaký měl být.
+Firmware pro reproduktory Bose SoundTouch
 
 SoundTap je nový software pro váš reproduktor Bose SoundTouch. Nahrazuje software Bose přímo v reproduktoru, takže reproduktor funguje dál bez aplikace a cloudu Bose, bez účtu, a umí víc, než SoundTouch kdy uměl.
 
@@ -9,25 +9,23 @@ Instalace přímo z této aplikace
 • Jedním klepnutím nainstalujete SoundTap; zbytek reproduktor zvládne za pár minut
 • Návrat k Bose zůstává možný
 
-Co SoundTouch nikdy neměl
-• AirPlay 2 na každém reproduktoru, nově i na SoundTouch 20
+Co nabízí SoundTap
+• AirPlay 2
 • Multiroom s čímkoli: všechny reproduktory hrají souběžně, každý s vlastní hlasitostí
 • Vestavěná podpora Home Assistant přes MQTT
 • Vaše vlastní hudba z NAS nebo mediálního serveru
 • Aktualizace, které stále přicházejí, podepsané a ponechané, jen když fungují
 
-Všechno, co jste měli, tu zůstává
-Šest předvoleb a tlačítka na reproduktoru, dálkový ovladač, internetové rádio, Spotify Connect, budík a časovač vypnutí, hodiny SoundTouch 20, Bluetooth a AUX.
+Známé ovládání
+Šest předvoleb a tlačítka na reproduktoru, dálkový ovladač, internetové rádio, Spotify Connect, budík a časovač vypnutí, Bluetooth a AUX.
 
 Žádný cloud, žádný účet, žádné reklamy, žádné sledování. Aplikace komunikuje jen s vašimi reproduktory ve vaší vlastní síti.
 
 Předběžný přístup
-SoundTap je ve verzi alfa: ne každá funkce už byla vyzkoušena na každém modelu. Stránka kompatibility na webu uvádí, co na kterém reproduktoru běželo.
+Některé modely zatím nebyly otestovány. SoundTap je ve verzi alfa: ne každá funkce už byla vyzkoušena na každém modelu. Stránka kompatibility na webu uvádí, co na kterém reproduktoru běželo.
 
 Cena pro podporovatele
 SoundTap je zdarma a s otevřeným kódem (GPL-3.0). Každý reproduktor navíc nabízí vlastní ovládání ve vašem prohlížeči, bez poplatku. Koupí aplikace podpoříte práci: výtěžek půjde na verzi pro iOS a časem na to, aby tato aplikace mohla být zdarma.
-
-Pro SoundTouch 10, 20 a 300 a adaptér Wireless Link. Podpora dalších reproduktorů SoundTouch je v plánu a jejich předběžná verze je už k dispozici.
 
 SoundTap je nezávislý projekt, který není přidružen ke společnosti Bose ani jí schválen. SoundTouch je ochranná známka společnosti Bose Corporation, uvedená zde jen proto, aby bylo jasné, se kterými reproduktory funguje.
 

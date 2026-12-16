@@ -63,7 +63,7 @@ const fi: Messages = {
   forDevelopers: 'Kehittäjille',
   back: 'Takaisin',
   setupWelcome: 'Tervetuloa SoundTapiin',
-  setupTagline: 'Uusi elämä SoundTouch-kaiuttimille.',
+  setupTagline: 'Laiteohjelmisto Bose SoundTouch -kaiuttimille',
   setupWifiTitle: 'Valitse Wi-Fi-verkkosi',
   setupWifiBody: 'Kaiutin liittyy tähän verkkoon. Sen jälkeen löydät sen osoitteesta {host}.',
   name: 'Nimi',

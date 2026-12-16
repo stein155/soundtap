@@ -64,7 +64,7 @@ const en = {
   forDevelopers: 'For developers',
   back: 'Back',
   setupWelcome: 'Welcome to SoundTap',
-  setupTagline: 'New life for SoundTouch speakers.',
+  setupTagline: 'Firmware for Bose SoundTouch speakers',
   setupWifiTitle: 'Choose your Wi-Fi',
   setupWifiBody: 'The speaker joins this network. After that you find it at {host}.',
   name: 'Name',

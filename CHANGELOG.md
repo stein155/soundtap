@@ -13,6 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Changed
 
+- The compatibility guide now distinguishes tested SoundTouch models, untested models and blocked installations.
 - The release guides and bootloader tools now use the same SoundTap name across models.
 - The owner confirmed on 2026-12-15 that USB-stick recovery and returning to Bose by USB stick both worked on the SoundTouch 20.
 

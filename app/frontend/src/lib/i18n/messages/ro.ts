@@ -64,7 +64,7 @@ const ro: Messages = {
   forDevelopers: 'Pentru dezvoltatori',
   back: 'Înapoi',
   setupWelcome: 'Bun venit la SoundTap',
-  setupTagline: 'O nouă viață pentru difuzoarele SoundTouch.',
+  setupTagline: 'Firmware pentru difuzoarele Bose SoundTouch',
   setupWifiTitle: 'Alegeți rețeaua Wi-Fi',
   setupWifiBody: 'Difuzorul se conectează la această rețea. Apoi îl găsiți la {host}.',
   name: 'Nume',

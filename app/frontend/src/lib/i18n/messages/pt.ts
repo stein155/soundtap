@@ -65,7 +65,7 @@ const pt: Messages = {
   forDevelopers: 'Para desenvolvedores',
   back: 'Voltar',
   setupWelcome: 'Bem-vindo ao SoundTap',
-  setupTagline: 'Nova vida para os alto-falantes SoundTouch.',
+  setupTagline: 'Firmware para caixas de som Bose SoundTouch',
   setupWifiTitle: 'Escolha seu Wi-Fi',
   setupWifiBody: 'O alto-falante se conecta a esta rede. Depois, você o encontra em {host}.',
   name: 'Nome',

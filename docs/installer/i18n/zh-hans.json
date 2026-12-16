@@ -79,7 +79,7 @@
   "nav.open": "打开 SoundTap",
   "welcome.intro": "几个简短步骤，即可从 Bose 软件换成 SoundTap。安装本身大约需要五分钟。",
   "welcome.before": "开始之前",
-  "welcome.alphaTitle": "SoundTap 是 Alpha 测试版软件",
+  "welcome.alphaTitle": "SoundTap — 适用于 Bose SoundTouch 扬声器的固件 (alpha)",
   "welcome.alphaText": "它会替换扬声器上的所有内容，包括启动扬声器的部分。",
   "welcome.backTitle": "可以恢复到 Bose",
   "welcome.backText": "这需要适用于您型号的 Bose 官方更新文件，请在开始前保存好。<a>如何恢复到 Bose</a>",

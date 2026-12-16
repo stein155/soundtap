@@ -63,7 +63,7 @@ const da: Messages = {
   forDevelopers: 'For udviklere',
   back: 'Tilbage',
   setupWelcome: 'Velkommen til SoundTap',
-  setupTagline: 'Nyt liv til SoundTouch-højttalere.',
+  setupTagline: 'Firmware til Bose SoundTouch-højttalere',
   setupWifiTitle: 'Vælg dit Wi-Fi',
   setupWifiBody:
     'Højttaleren opretter forbindelse til dette netværk. Derefter finder du den på {host}.',

@@ -63,7 +63,7 @@ const sv: Messages = {
   forDevelopers: 'För utvecklare',
   back: 'Tillbaka',
   setupWelcome: 'Välkommen till SoundTap',
-  setupTagline: 'Nytt liv för SoundTouch-högtalare.',
+  setupTagline: 'Fast programvara för Bose SoundTouch-högtalare',
   setupWifiTitle: 'Välj ditt Wi-Fi',
   setupWifiBody: 'Högtalaren ansluter till det här nätverket. Sedan hittar du den på {host}.',
   name: 'Namn',

@@ -62,7 +62,7 @@ const ko: Messages = {
   forDevelopers: '개발자용',
   back: '뒤로',
   setupWelcome: 'SoundTap에 오신 것을 환영합니다',
-  setupTagline: 'SoundTouch 스피커에 새 생명을.',
+  setupTagline: 'Bose SoundTouch 스피커용 펌웨어',
   setupWifiTitle: 'Wi-Fi 선택',
   setupWifiBody: '스피커가 이 네트워크에 연결됩니다. 그 후에는 {host}에서 열 수 있습니다.',
   name: '이름',

@@ -1,8 +1,19 @@
 # Compatibility matrix
 
-What works on which speaker, and how certain that is. One universal STU installs on the ST10, the
-ST20, the Wireless Link and the SoundTouch 300 ([install records](../hardware/install-records.md)).
-It also carries [previews](#previews) for other SoundTouch models, none of them ever run on hardware.
+SoundTap is firmware for Bose SoundTouch speakers. Check the series as well as the model
+before [installing](install.md). A hardware test means SoundTap has run on a device.
+Individual features and recovery routes have separate test results.
+
+| Hardware status | Bose SoundTouch model | Installation |
+| --- | --- | --- |
+| Tested on hardware | SoundTouch 10, SoundTouch 20 Series I, SoundTouch 300, Wireless Link adapter | Standard package. See [install records](../hardware/install-records.md). |
+| Expected to work, not yet tested | SoundTouch 20 Series II | Same package as Series I. |
+| Expected to work, not yet tested | SoundTouch 20 Series III, SoundTouch 30 Series I–III, Portable, SA-5 | [Preview package](#previews) only. Recovery is untested. |
+| Expected to work, not yet tested | SoundTouch adapters for SA-4, Stereo JC, Wave, CineMate, VideoWave and Lifestyle 135–535 (older adapter only for Lifestyle) | Preview package only. Recovery is untested. |
+| Installation blocked | Lifestyle 600/650 module and the newer Lifestyle Bluetooth adapter | The module has no recovery gesture. Installers cannot distinguish the newer adapter from it. |
+
+For an unlisted model, [share device details](https://github.com/stein155/soundtap/issues/new?template=device.yml) before attempting installation.
+
 SoundTap 0.1.0 is out as alphas; no candidate is release-approved yet. The API contract begins at public 1.0.0;
 its stable/internal split, deprecation and maintenance rules are in
 [ADR 0108](../decisions/0108-http-api-compatibility-for-1-0.md).
@@ -16,15 +27,13 @@ A feature's status describes evidence, not release approval:
   observation can be recorded in the note.
 - **No**: the hardware is absent or the feature is intentionally unsupported; see the note.
 
-Every model in this table is **Supported**: it is part of the first release, and a release is
-published only after it has passed that model's column of the
-[release checklist](../hardware/hardware-test.md#release-checklist-per-model). No candidate has passed it
-yet, so no release of SoundTap is approved for any model; the alphas come before that test. An
-open row there blocks a release, not the model.
+The [release checklist](../hardware/hardware-test.md#release-checklist-per-model) tracks
+validation for each release. **Supported** means the model must pass its checklist before
+release. Individual features can still be untested. ST20 below means Series I unless noted.
 
 ## Models
 
-|                         | SoundTouch 10 | SoundTouch 20                 | Wireless Link | SoundTouch 300                          |
+|                         | SoundTouch 10 | SoundTouch 20 Series I        | Wireless Link | SoundTouch 300                          |
 | ----------------------- | ------------- | ----------------------------- | ------------- | --------------------------------------- |
 | Board / variant         | `rhino_sm2`   | `spotty_scm`                  | `binky`       | `ginger`                                |
 | CPUs                    | one (AM335x)  | two: AM335x + BCO front CPU   | one (AM335x)  | two: AM335x module + soundbar processor |
@@ -79,7 +88,7 @@ tracks the inputs and gaps behind the model notes.
 | Web UI + JSON API | Observed | Observed | Built | Built | ST20 remains experimental overall | ST10: Missing run; ST20: [LAN/API response, 2026-10-06](../hardware/st20/bco-network-card.md#lan-and-api-response) (historical summary; build/capture missing, not every route) |
 | TuneIn playback | Observed | Observed | Built | Built | Historical ST20 report covers raw PCM/TuneIn on an earlier chain; current-candidate output needs a new recorded pass. | ST10: Missing run; ST20: [2026-08 RAM/USB observation](../hardware/hardware-test.md#st20-candidate-validation) (old boot chain; no current-candidate run) |
 | Spotify Connect (librespot) | Observed | Built | Built | Built |  | ST10: Missing run |
-| AirPlay 2 (shairport-sync) | Observed | Built | Built | Built | SoundTap's BCO app is a network card; stock BCO AirPlay is not a SoundTap service | ST10: Missing run |
+| AirPlay 2 (shairport-sync) | Observed | Observed | Built | Built | Series II remains untested. Owner report on ST20, 2026-12-16. | ST10: Missing run; ST20: Missing run |
 | Bluetooth A2DP sink | Observed | Built | Built | Built | ST20 Series I/II have no Bluetooth; Series III is offline-covered only. ST300: picked over the processor link; the checklist records a pass on 2026-11-17 without a candidate hash. | ST10: Missing run |
 | Bluetooth AVRCP skip (`NEXT_TRACK`/`PREV_TRACK`) | Built | Built | Built | Built | Needs a phone on hardware to confirm. One phone plays at a time, as on stock | — |
 | Multiroom (Snapcast) | Observed | Built | Built | Built | ST300: the TV input can be shared with a group | ST10: [2026-10-10 follower measurement](../hardware/hardware-test.md#multiroom-measurements) (60 s with ST20 leader; build/hash missing); ST20: same linked run as leader, not a complete feature pass |
@@ -87,7 +96,7 @@ tracks the inputs and gaps behind the model notes.
 | UPnP ContentDirectory browse | Observed | Built | Built | Built | Browse and play from external media servers; ST20 hardware unconfirmed | ST10: Missing run |
 | UPnP presets | Observed | Built | Built | Built | Source/type/location persisted; survive reboot | ST10: Missing run |
 | Recently played | Observed | Built | Built | Built | Up to 50 entries; TuneIn and known Spotify URIs can replay. Other identified playback may be listed without a replay location; Bluetooth is excluded. | ST10: Missing run |
-| Apple Home via AirPlay 2 | Observed | Built | Built | Built | No fake HomeKit speaker implementation | ST10: Missing run |
+| Apple Home via AirPlay 2 | Observed | Observed | Built | Built | The speaker appears in Home as an AirPlay speaker. Home does not yet show volume on ST20. Owner report on ST20, 2026-12-16. | ST10: Missing run; ST20: Missing run |
 | MQTT | Observed | Built | Built | Built |  | ST10: Missing run |
 | Front-panel keypad | Observed | Built | No | No | WLA: two buttons, no keypad. ST300: the bar has no buttons; its remote's keys arrive over the processor link | ST10: Missing run |
 | Status LEDs | Observed | Built | Built | Built | ST20 Wi-Fi PWM lamps are implemented alongside the OLED; ST300 sends network status to its lamp-owning processor. These are code paths, not new hardware passes. | ST10: Missing run; WLA: [2026-09-19, sysfs sample](../hardware/wla/led-behaviour.md#what-soundtap-does-with-it) (partial: colour labels unconfirmed) |
@@ -117,7 +126,7 @@ tracks the inputs and gaps behind the model notes.
 | ----------------------------------------- | -------------------------------------------------------------------- |
 | Stock Bose ST10                           | First-install source and recovery target; SoundTap replaces its boot chain |
 | Stock Bose ST20 (BCO `3.x-3_8_0-9423_ER`) | Starting point. SoundTap installs its own BCO app image (ADR 0031); BFL and BSL stay stock |
-| SoundTap, current candidate                | One universal STU for the ST10, ST20, Wireless Link and ST300; exact-byte approval required |
+| SoundTap, current candidate                | One universal STU for the tested models; exact-byte approval required |
 | SoundTap, older release                    | Update forward; no downgrade path is tested                          |
 
 ## Rules this table is bound by

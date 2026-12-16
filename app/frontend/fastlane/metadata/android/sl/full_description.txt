@@ -1,4 +1,4 @@
-SoundTouch, kakršen bi moral biti.
+Vdelana programska oprema za zvočnike Bose SoundTouch
 
 SoundTap je nova programska oprema za vaš zvočnik Bose SoundTouch. Nadomesti programsko opremo Bose kar na samem zvočniku, zato zvočnik deluje naprej brez aplikacije in oblaka Bose, brez računa, in zmore več, kot je SoundTouch kdaj zmogel.
 
@@ -9,25 +9,23 @@ Namestite ga iz te aplikacije
 • En dotik namesti SoundTap; zvočnik v nekaj minutah opravi vse ostalo
 • Vrnitev na Bose ostaja mogoča
 
-Česar SoundTouch ni imel nikoli
-• AirPlay 2 na vsakem zvočniku, zdaj tudi na SoundTouch 20
+Kaj ponuja SoundTap
+• AirPlay 2
 • Predvajanje v več prostorih s čimer koli: vsi zvočniki igrajo usklajeno, vsak s svojo glasnostjo
 • Vgrajen Home Assistant prek MQTT
 • Vaša lastna glasba z NAS-a ali predstavnostnega strežnika
 • Posodobitve, ki prihajajo še naprej, so podpisane in ostanejo le, če delujejo
 
-Vse, kar ste imeli, je še vedno tu
-Šest prednastavitev in gumbi na zvočniku, daljinski upravljalnik, spletni radio, Spotify Connect, budilka in časovnik izklopa, ura na SoundTouch 20, Bluetooth in AUX.
+Znane funkcije
+Šest prednastavitev in gumbi na zvočniku, daljinski upravljalnik, spletni radio, Spotify Connect, budilka in časovnik izklopa, Bluetooth in AUX.
 
 Brez oblaka, brez računa, brez oglasov, brez sledenja. Aplikacija komunicira samo z vašimi zvočniki v vašem lastnem omrežju.
 
 Zgodnji dostop
-SoundTap je v različici alfa: vse funkcije še niso bile preizkušene na vsakem modelu. Stran o združljivosti na spletnem mestu pove, kaj je že delovalo na katerem zvočniku.
+Nekaterih modelov še nismo preizkusili. SoundTap je v različici alfa: vse funkcije še niso bile preizkušene na vsakem modelu. Stran o združljivosti na spletnem mestu pove, kaj je že delovalo na katerem zvočniku.
 
 Podporniška cena
 SoundTap je brezplačen in odprtokoden (GPL-3.0). Vsak zvočnik poleg tega brezplačno ponuja svoje upravljanje v vašem brskalniku. Z nakupom aplikacije podprete delo: izkupiček gre za različico za iOS in sčasoma za to, da bo ta aplikacija brezplačna.
-
-Za SoundTouch 10, 20 in 300 ter adapter Wireless Link. Podpora za druge zvočnike SoundTouch je načrtovana, predogledna različica zanje pa je že na voljo.
 
 SoundTap je neodvisen projekt, ki ni povezan z družbo Bose in ga Bose ne podpira. SoundTouch je blagovna znamka družbe Bose Corporation, tu omenjena le zato, da je jasno, s katerimi zvočniki SoundTap deluje.
 

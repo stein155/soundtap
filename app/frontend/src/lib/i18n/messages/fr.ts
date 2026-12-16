@@ -49,7 +49,7 @@ const fr: Messages = {
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   setupWelcome: 'Bienvenue sur SoundTap',
-  setupTagline: 'Une nouvelle vie pour les enceintes SoundTouch.',
+  setupTagline: 'Micrologiciel pour enceintes Bose SoundTouch',
   setupWifiTitle: 'Choisissez votre Wi-Fi',
   setupWifiBody: 'L’enceinte rejoint ce réseau. Vous la retrouverez ensuite sur {host}.',
   settings: 'Paramètres',

@@ -49,7 +49,7 @@ const af: Messages = {
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   setupWelcome: 'Welkom by SoundTap',
-  setupTagline: 'Nuwe lewe vir SoundTouch-luidsprekers.',
+  setupTagline: 'Fermware vir Bose SoundTouch-luidsprekers',
   setupWifiTitle: 'Kies jou Wi-Fi',
   setupWifiBody: 'Die luidspreker sluit by hierdie netwerk aan. Daarna kry jy dit by {host}.',
   settings: 'Instellings',

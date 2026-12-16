@@ -62,7 +62,7 @@ const tr: Messages = {
   forDevelopers: 'Geliştiriciler için',
   back: 'Geri',
   setupWelcome: 'SoundTap’e hoş geldiniz',
-  setupTagline: 'SoundTouch hoparlörlerine yeni bir hayat.',
+  setupTagline: 'Bose SoundTouch hoparlörler için ürün yazılımı',
   setupWifiTitle: 'Wi-Fi ağınızı seçin',
   setupWifiBody: 'Hoparlör bu ağa bağlanır. Sonra onu {host} adresinde bulursunuz.',
   name: 'Ad',

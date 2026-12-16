@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-    <img src="docs/assets/hero-light.png" alt="SoundTap. SoundTouch, the way it should have been. New software for the Bose speaker you already own: AirPlay 2, Apple Home and multiroom with anything, with no cloud, no account and no extra box. Three screens of the SoundTap app, now playing, the Just for You start page and a group of three speakers, between a SoundTouch 10 and a SoundTouch 300.">
+    <img src="docs/assets/hero-light.png" alt="SoundTap. SoundTouch, the way it should have been. Firmware for Bose SoundTouch speakers. AirPlay 2, Apple Home and multiroom with anything, with no cloud, no account and no extra box. Three screens of the SoundTap app, now playing, the Just for You start page and a group of three speakers, between a speaker and a soundbar.">
   </picture>
 </p>
 
@@ -13,16 +13,18 @@
 <p align="center">
   <a href="docs/owners/install.md">Install guide</a> ·
   <a href="docs/owners/faq.md">FAQ</a> ·
-  <a href="docs/owners/compatibility.md">Supported speakers</a> ·
+  <a href="docs/owners/compatibility.md">Model test results</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <br>
 
 <p align="center">
-  In May 2026 Bose switched off the SoundTouch cloud. <b>SoundTap gives your speaker a second
-  life</b>: new software that runs on the speaker itself, with no Bose software, no cloud and no
-  account, and that does more than SoundTouch ever did.
+  <b>SoundTap is open-source firmware for Bose SoundTouch speakers.</b>
+  Bose switched off the SoundTouch cloud in May 2026. SoundTap runs on the speaker itself,
+  so you can keep playing music without a cloud service or an account.
+  <a href="docs/owners/compatibility.md">Check your model</a> before installing.
+  Some models are expected to work but have not yet been tested.
 </p>
 
 <br>
@@ -30,22 +32,20 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.png">
-    <img src="docs/assets/features-light.png" alt="What SoundTouch never had. AirPlay 2 on every speaker: now on the SoundTouch 20 too, play from iPhone, iPad and Mac to any SoundTouch. In Apple Home: add your speaker to the Home app as an AirPlay speaker. Multiroom with anything: every speaker in sync, and a Raspberry Pi or any Snapcast player joins too. Home Assistant built in, over MQTT: power, volume, presets and what's playing. Your own music from a NAS or media server, or from BubbleUPnP and VLC. No cloud, no account, no box: open soundtap.local on any phone. Updates that keep coming, signed and only kept once they work.">
+    <img src="docs/assets/features-light.png" alt="What SoundTap offers. AirPlay 2. Play music from your iPhone, iPad or Mac over Wi-Fi. In Apple Home: add your speaker to the Home app as an AirPlay speaker. Multiroom with anything: every speaker in sync, and a Raspberry Pi or any Snapcast player joins too. Home Assistant built in, over MQTT: power, volume, presets and what's playing. Your own music from a NAS or media server, or from BubbleUPnP and VLC. No cloud, no account, no box: open soundtap.local on any phone. Updates that keep coming, signed and only kept once they work.">
   </picture>
 </p>
 
-## Everything you had is still there
+## Familiar controls
 
-Your six presets and the buttons on the speaker, the remote, internet radio, Spotify Connect,
-the alarm and the sleep timer, the SoundTouch 20's clock, Bluetooth and AUX.
-
-Not every feature has been tested on every model yet, and Bluetooth and AUX are still being
-proven: the [compatibility page](docs/owners/compatibility.md) says what has run on which speaker.
+Use the buttons on your speaker or its remote to play presets, internet radio and Spotify Connect.
+SoundTap also includes alarms and a sleep timer. The clock, Bluetooth and AUX depend on the
+hardware. See the [feature matrix](docs/owners/compatibility.md#features) for test results.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens-dark.png">
-    <img src="docs/assets/screens.png" alt="One app. Every speaker. Five screens of the SoundTap app, which every speaker serves itself: Just for You with your stations and music, now playing with the song and its artwork, a group of speakers each at its own volume, the integrations with AirPlay, Apple Home, Spotify and MQTT, and the sound settings of a SoundTouch 300 with bass, treble, centre and rear levels.">
+    <img src="docs/assets/screens.png" alt="One app. Every speaker. Five screens of the SoundTap app, which every speaker serves itself: Just for You with your stations and music, now playing with the song and its artwork, a group of speakers each at its own volume, the integrations with AirPlay, Apple Home, Spotify and MQTT, and the sound settings of a soundbar with bass, treble, centre and rear levels.">
   </picture>
 </p>
 
@@ -54,24 +54,22 @@ proven: the [compatibility page](docs/owners/compatibility.md) says what has run
 |  | Bose app today | Cloud replacements | **SoundTap** |
 | --- | :---: | :---: | :---: |
 | Presets and radio | — | ✓ | ✓ |
-| AirPlay 2 and Apple Home | ST10, ST300 and Wireless Link | ST10, ST300 and Wireless Link | **every model, the ST20 too** |
+| AirPlay 2 and Apple Home | depends on Bose firmware | unchanged from Bose | ✓ |
 | Multiroom with other players | — | — | ✓ |
 | Needs an extra device running | no | usually | **no** |
 | New updates | — | for the server | **for the speaker** |
 | Open source down to the bootloader | — | — | ✓ |
 
+Most SoundTouch models already had AirPlay 1 with Bose firmware. SoundTap includes AirPlay 2
+and lets you add the speaker to Apple Home. The SoundTouch 20 Series I and II had no AirPlay
+from Bose. The owner has used AirPlay 2 and Apple Home on Series I, where Home does not yet
+show volume. Series II is expected to work but has not yet been tested.
+
 Why replace the whole system instead of adding to Bose's? See
 [the FAQ](docs/owners/faq.md#why-a-whole-new-system).
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speakers-dark.png">
-    <img src="docs/assets/speakers-light.png" alt="For the speaker you already own: the SoundTouch 10, SoundTouch 20, SoundTouch 300 and Wireless Link adapter.">
-  </picture>
-</p>
-
-<p align="center">
-  Another SoundTouch? See <a href="docs/owners/compatibility.md">every model and what works on each</a>.
+  See <a href="docs/owners/compatibility.md">which models are tested, untested or excluded</a>.
 </p>
 
 ## Install in three steps
@@ -95,8 +93,7 @@ same job from any phone or computer.
 The [install guide](docs/owners/install.md) has every route in detail and the way back to
 Bose's software.
 
-Own a SoundTouch 30, Portable, SA-5 or another model SoundTap does not support yet? It needs
-testers: see [Testers wanted](https://github.com/stein155/soundtap/discussions/8).
+Have a model that hasn’t been tested yet? See [Testers wanted](https://github.com/stein155/soundtap/discussions/8).
 
 > [!WARNING]
 > SoundTap is **alpha** software. It runs every day on the maintainer's speakers, but its web page has

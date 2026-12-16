@@ -1,4 +1,4 @@
-SoundTouch, soos dit nog altyd moes wees.
+Fermware vir Bose SoundTouch-luidsprekers
 
 SoundTap is nuwe sagteware vir jou Bose SoundTouch-luidspreker. Dit vervang Bose se sagteware op die luidspreker self, sodat die luidspreker sonder Bose se toep en wolk aanhou werk, sonder ’n rekening, en meer doen as wat SoundTouch ooit gedoen het.
 
@@ -9,25 +9,23 @@ Installeer dit vanuit hierdie toep
 • Een tik installeer SoundTap; die luidspreker doen die res binne ’n paar minute
 • Jy kan steeds na Bose terugkeer
 
-Wat SoundTouch nooit gehad het nie
-• AirPlay 2 op elke luidspreker, nou ook op die SoundTouch 20
+Wat SoundTap bied
+• AirPlay 2
 • Multiroom met enigiets: elke luidspreker speel gelyk, elkeen op sy eie volume
 • Home Assistant ingebou, oor MQTT
 • Jou eie musiek vanaf ’n NAS of mediabediener
 • Opdaterings wat aanhou kom, onderteken en net gehou as dit werk
 
-Alles wat jy gehad het, is nog daar
-Jou ses voorinstellings en die knoppies op die luidspreker, die afstandbeheer, internetradio, Spotify Connect, die wekker en die slaaptydhouer, die SoundTouch 20 se horlosie, Bluetooth en AUX.
+Bekende kontroles
+Jou ses voorinstellings en die knoppies op die luidspreker, die afstandbeheer, internetradio, Spotify Connect, die wekker en die slaaptydhouer, Bluetooth en AUX.
 
 Geen wolk, geen rekening, geen advertensies, geen opsporing nie. Die toep praat net met jou luidsprekers op jou eie netwerk.
 
 Vroeë toegang
-SoundTap is in alfa: nie elke funksie is al op elke model getoets nie. Die versoenbaarheidsblad op die webwerf wys wat al op watter luidspreker geloop het.
+Sommige modelle is nog nie getoets nie. SoundTap is in alfa: nie elke funksie is al op elke model getoets nie. Die versoenbaarheidsblad op die webwerf wys wat al op watter luidspreker geloop het.
 
 Ondersteunersprys
 SoundTap is gratis en oopbron (GPL-3.0). Elke luidspreker bied ook sy eie kontroles gratis in jou blaaier aan. Deur die toep te koop, ondersteun jy die werk: die opbrengs gaan na ’n iOS-weergawe en, mettertyd, daarna om hierdie toep gratis te maak.
-
-Vir die SoundTouch 10, 20 en 300 en die Wireless Link-adapter. Ondersteuning vir die ander SoundTouch-luidsprekers word beplan, en ’n voorsmakie daarvan is reeds beskikbaar.
 
 SoundTap is ’n onafhanklike projek, nie verbonde aan of goedgekeur deur Bose nie. SoundTouch is ’n handelsmerk van Bose Corporation, hier net genoem om te sê met watter luidsprekers dit werk.
 

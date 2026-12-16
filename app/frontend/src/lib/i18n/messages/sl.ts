@@ -62,7 +62,7 @@ const sl: Messages = {
   forDevelopers: 'Za razvijalce',
   back: 'Nazaj',
   setupWelcome: 'Dobrodošli v SoundTapu',
-  setupTagline: 'Novo življenje za zvočnike SoundTouch.',
+  setupTagline: 'Vdelana programska oprema za zvočnike Bose SoundTouch',
   setupWifiTitle: 'Izberite omrežje Wi-Fi',
   setupWifiBody: 'Zvočnik se poveže s tem omrežjem. Nato ga najdete na naslovu {host}.',
   name: 'Ime',
