@@ -106,6 +106,10 @@ def main() -> int:
     mlo = Path(args[args.index("--uboot-sha256") + 2])
     if board.get("no_rom") or not mlo.is_file():
         return 1
+    if board.get("no_uboot"):
+        sys.stdout.write("[ 9000ms] stage=SPL session=3 attempt 3 did not reach U-Boot's gadget\n")
+        sys.stdout.flush()
+        return 1
     say_header(board)
     for piece in pieces:
         name, offset, length = piece.split(":")

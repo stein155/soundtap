@@ -79,9 +79,10 @@ class Fixture(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
-        # write.STATE: the record of confirmed sessions goes to this test's folder, never the host's own.
+        # write.STATE: the record of confirmed sessions goes to this test's folder, never the host's own; so do the temporary
+        # folders a run makes, which a failed detect keeps for its loader log.
         for patcher in (mock.patch.object(R, "PARTITIONS", MINI), mock.patch.object(plan, "PIECE", 0x40000), mock.patch.object(plan, "SESSION", 0x80000),
-                        mock.patch.object(write, "STATE", self.dir / "state")):
+                        mock.patch.object(write, "STATE", self.dir / "state"), mock.patch.object(tempfile, "tempdir", str(self.dir))):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.bundle = make_bundle(self.dir / "bundle")
@@ -212,6 +213,17 @@ class Detect(Fixture):
             self.run_with(silent, lambda: commands.detect(self.rig()))
         self.assertIn("did not say what it is", str(caught.exception))
 
+    def test_a_detect_that_never_reaches_u_boot_keeps_its_loader_log(self) -> None:
+        """The error names the loader log of a failed detect, and that log is still there to read."""
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.run_with({**self.board("wla"), "no_uboot": True}, lambda: commands.detect(self.rig()))
+        message = str(caught.exception)
+        self.assertIn("the SPL ran but U-Boot did not come up: power-cycle the speaker and run it again. The loader log is ", message)
+        log = Path(message.rsplit("The loader log is ", 1)[1].rstrip("."))
+        self.assertEqual(log.parent.parent, self.dir)
+        self.assertEqual(log.name, session.LOG)
+        self.assertIn("did not reach U-Boot", log.read_text())
+
     def test_no_rom_on_the_bus_says_what_to_check(self) -> None:
         """Without 0451:6141 the error names the cable and the OTG adapter; with 0451:d022 it says to power-cycle."""
         with self.assertRaises(bundle.RecoveryError) as caught:
@@ -296,7 +308,11 @@ class Backup(Fixture):
         self.assertIn("run the same command again", str(caught.exception))
         self.assertTrue((out / ".partial" / sessions[0][0].name).is_file())
         self.assertTrue((out / ".partial/session2/loader.log").is_file(), "the log of the failed session is kept")
+        self.assertIn(f"The loader log is {out / '.partial/session2/loader.log'}.", str(caught.exception))
         self.assertFalse((out / "manifest.json").exists())
+        with self.assertRaises(bundle.RecoveryError):
+            self.backup(self.board(lost=[lost]))
+        self.assertTrue((out / ".partial/session2-try1-loader.log").is_file(), "a second try keeps the log the first error named")
         first_calls = len(self.calls.read_text().splitlines())
         manifest = self.backup(self.board())
         self.assertEqual(manifest["model"], "wla")

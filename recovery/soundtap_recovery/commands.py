@@ -102,11 +102,11 @@ def harvest(text: str, group: list[plan.Piece], work: Path, log: str = "") -> tu
     return good, bad
 
 
-def fail(log: str, what: str) -> RecoveryError:
-    """Return the error for a session that did not finish, with the hint that fits its log."""
+def fail(log: str, what: str, folder: Path) -> RecoveryError:
+    """Return the error for a session that did not finish, with the hint that fits its log and where that log is."""
     hint = session.hint_for(log)
-    msg = f"{what}. {hint or 'If this is an ST20, hold its BUSY pad first (soundtap-recovery entry st20). '}The loader log is in the session folder."
-    return RecoveryError(msg)
+    advice = f"{hint}. " if hint else "If this is an ST20, hold its BUSY pad first (soundtap-recovery entry st20). "
+    return RecoveryError(f"{what}. {advice}The loader log is {folder / session.LOG}.")
 
 
 def read_board(text: str) -> plan.Board:
@@ -129,11 +129,13 @@ def detect_with_identity(rig: session.Rig, work: Path | None = None) -> tuple[di
     """
     own = work is None
     folder = Path(tempfile.mkdtemp(prefix="soundtap-detect-")) if own else work
+    keep = False
     try:
         log = session.run(rig, "detect", folder, session.entry_text(None))
         text = plan.console(log)
         if "DP-board-end" not in text:
-            raise fail(log, "the board did not get as far as telling who it is")
+            keep = True  # the error names the loader log in this folder
+            raise fail(log, "the board did not get as far as telling who it is", folder)
         board = read_board(text)
         mfg = plan.detect_pieces()[0]
         good, _ = harvest(text, [mfg], folder, log)
@@ -144,7 +146,7 @@ def detect_with_identity(rig: session.Rig, work: Path | None = None) -> tuple[di
                  "bad_blocks": [f"{b:#x}" for b in board.bad_blocks], "manufacturing_data_checked": raw is not None}
         return found, raw
     finally:
-        if own:
+        if own and not keep:
             shutil.rmtree(folder, ignore_errors=True)
 
 
@@ -184,11 +186,14 @@ def backup(rig: session.Rig, out: Path) -> dict:
             continue
         rig.say(f"session {number}/{len(groups)}: {len(group)} pieces")
         work = partial / f"session{number}"
+        if (work / session.LOG).exists():  # an earlier try's error named this log: keep it beside the pieces
+            tries = len(list(partial.glob(f"session{number}-try*-{session.LOG}")))
+            (work / session.LOG).replace(partial / f"session{number}-try{tries + 1}-{session.LOG}")
         shutil.rmtree(work, ignore_errors=True)
         log = session.run(rig, f"backup{number}", work, session.entry_text(state.get("model")))
         text = plan.console(log)
         if "DP-board-end" not in text:
-            raise fail(log, f"session {number}: the board did not get as far as telling who it is")
+            raise fail(log, f"session {number}: the board did not get as far as telling who it is", work)
         board = read_board(text)
         model = identify(board)
         identity = {"board": board.rt_b, "sysboot": board.sysboot, "bad_blocks": list(board.bad_blocks)}
@@ -205,7 +210,7 @@ def backup(rig: session.Rig, out: Path) -> dict:
         if not bad:
             shutil.rmtree(work, ignore_errors=True)
         else:
-            raise fail(log, f"session {number}: {'; '.join(bad)} (the pieces that did arrive are kept: run the same command again)")
+            raise fail(log, f"session {number}: {'; '.join(bad)} (the pieces that did arrive are kept: run the same command again)", work)
     ident = state["identity"]
     check_mfg(ident["board"], plan.row(ident["board"])[1], (partial / plan.detect_pieces()[0].name).read_bytes())
     return finish(out, partial, state)
