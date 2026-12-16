@@ -38,7 +38,7 @@ func TestMayClaimBluetooth(t *testing.T) {
 	}
 }
 
-// The claim from standby is a wake: it leaves the stored volume alone except for stock's floor.
+// A Bluetooth claim from standby still raises a low volume to the wake minimum.
 func TestBluetoothClaimFromStandbyKeepsTheStoredVolume(t *testing.T) {
 	t.Parallel()
 

@@ -258,3 +258,82 @@ func TestSameLevelAfterMuteKeepsMuteThroughWake(t *testing.T) {
 		t.Fatalf("woken: volume %d muted %v, want 3 muted", got, spk.Muted())
 	}
 }
+
+// Only an incoming AirPlay session skips the floor. Bluetooth and radio keep it.
+func TestWakeFloorSkipsOnlyAirPlay(t *testing.T) {
+	t.Parallel()
+
+	for _, source := range []string{"AIRPLAY", "BLUETOOTH", "TUNEIN"} {
+		for _, muted := range []bool{false, true} {
+			for _, level := range []int{0, 3, 15} {
+				spk := New()
+				spk.SetWakeVolumeMin(10)
+				selectX(t, spk)
+
+				err := spk.SetVolume(bg(), level)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				if muted {
+					spk.ApplyKey("MUTE")
+				}
+
+				spk.ApplyKey("POWER")
+
+				err = spk.SetSource(bg(), source)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				want := level
+				if source != "AIRPLAY" && !muted && level > 0 {
+					want = max(level, 10)
+				}
+
+				spk.lock()
+				got := spk.volume
+				spk.unlock()
+
+				if got != want {
+					t.Errorf("%s muted=%v: volume %d woke at %d, want %d", source, muted, level, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestPowerWakeAfterAirPlayKeepsFloor(t *testing.T) {
+	t.Parallel()
+
+	for name, wake := range map[string]func(*Speaker){
+		"power key": func(sp *Speaker) { sp.ApplyKey("POWER") },
+		"panel":     func(sp *Speaker) { sp.Wake(bg()) },
+	} {
+		spk := New()
+		spk.SetWakeVolumeMin(10)
+
+		err := spk.SetSource(bg(), sourceAirPlay)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = spk.SetVolume(bg(), 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		spk.ApplyKey("POWER")
+
+		// Standby normally falls back to TuneIn. Even a remembered AirPlay
+		// source must not count as an incoming session on a power wake.
+		spk.lock()
+		spk.lastSource = sourceAirPlay
+		spk.unlock()
+		wake(spk)
+
+		if got, _ := spk.Volume(bg()); got != 10 {
+			t.Errorf("%s after AirPlay: volume %d, want 10", name, got)
+		}
+	}
+}

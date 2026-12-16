@@ -399,7 +399,7 @@ func (s *Speaker) powerToggleLocked(resume bool) func() {
 //
 //nolint:revive // flag-parameter: resume as powerToggleLocked takes it.
 func (s *Speaker) wakeLocked(resume bool) func() {
-	s.boundWakeVolumeLocked()
+	s.boundWakeVolumeLocked("")
 
 	if s.lastSource == "" {
 		s.lastSource = sourceTuneIn
@@ -514,8 +514,9 @@ const controllerRestartWindow = 5 * time.Second
 // boundWakeVolumeLocked lowers a volume above wakeVolumeMax to it and raises one below
 // wakeVolumeMin to that. Stock does this through BoundVol when it leaves standby, so a
 // speaker left at full volume does not come back at full volume, nor one left at 3 near
-// silent. Caller holds s.mu.
-func (s *Speaker) boundWakeVolumeLocked() {
+// silent. Only an incoming AirPlay session skips the floor. A power wake has no
+// incoming source, even when it resumes AirPlay. Caller holds s.mu.
+func (s *Speaker) boundWakeVolumeLocked(incomingSource string) {
 	// Music Assistant sends Stop and then Play for every next, previous and seek. That
 	// passes through standby, and bounding it raised a volume below the floor to 10 on
 	// every track change, over the level the controller had just set.
@@ -531,7 +532,7 @@ func (s *Speaker) boundWakeVolumeLocked() {
 		s.volume = min(s.volume, s.wakeVolumeMax)
 	}
 
-	if s.wakeVolumeMin > 0 && s.volume > 0 && !s.muted {
+	if incomingSource != sourceAirPlay && s.wakeVolumeMin > 0 && s.volume > 0 && !s.muted {
 		s.volume = max(s.volume, s.wakeVolumeMin)
 	}
 }

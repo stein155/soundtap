@@ -9,6 +9,7 @@ const (
 	sourceTuneIn    = "TUNEIN"
 	sourceUPnP      = "UPNP"
 	sourceBT        = "BLUETOOTH"
+	sourceAirPlay   = "AIRPLAY"
 	sourceAUX       = "AUX"
 	sourceStandby   = "STANDBY"
 	sourceMultiroom = "MULTIROOM"

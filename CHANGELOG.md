@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Starting AirPlay from standby no longer raises a low volume to the usual wake minimum.
 - Saving a custom radio preset or reading Recent no longer sends private stream addresses to TuneIn for artwork.
 - Searching again while a speaker restarts no longer interrupts tracking of its installation.
 - Add Speaker checks for an active install before starting, retries missed reads and lets you check status after losing contact.
