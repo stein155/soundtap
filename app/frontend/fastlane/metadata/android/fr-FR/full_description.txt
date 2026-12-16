@@ -1,4 +1,4 @@
-SoundTouch, tel qu’il aurait dû être.
+Micrologiciel pour enceintes Bose SoundTouch
 
 SoundTap est un nouveau logiciel pour votre enceinte Bose SoundTouch. Il remplace le logiciel de Bose directement sur l’enceinte : elle continue de fonctionner sans l’app ni le cloud de Bose, sans compte, et en fait plus que SoundTouch n’en a jamais fait.
 
@@ -9,25 +9,23 @@ Installez-le depuis cette app
 • Un appui suffit pour installer SoundTap ; l’enceinte fait le reste en quelques minutes
 • Revenir à Bose reste possible
 
-Ce que SoundTouch n’a jamais eu
-• AirPlay 2 sur chaque enceinte, désormais aussi sur la SoundTouch 20
+Ce que propose SoundTap
+• AirPlay 2
 • Le multiroom avec n’importe quel appareil : toutes les enceintes en parfaite synchro, chacune à son volume
 • Home Assistant intégré, via MQTT
 • Votre propre musique depuis un NAS ou un serveur multimédia
 • Des mises à jour, encore et encore : signées et gardées seulement si elles fonctionnent
 
-Tout ce que vous aviez est toujours là
-Vos six présélections et les boutons de l’enceinte, la télécommande, la radio Internet, Spotify Connect, le réveil et le minuteur de veille, l’horloge de la SoundTouch 20, le Bluetooth et l’entrée AUX.
+Vos commandes habituelles
+Vos six présélections et les boutons de l’enceinte, la télécommande, la radio Internet, Spotify Connect, le réveil et le minuteur de veille, le Bluetooth et l’entrée AUX.
 
 Pas de cloud, pas de compte, pas de pub, pas de pistage. L’app ne communique qu’avec vos enceintes, sur votre propre réseau.
 
 Accès anticipé
-SoundTap est en alpha : toutes les fonctions n’ont pas encore été testées sur chaque modèle. La page de compatibilité du site indique ce qui a tourné sur quelle enceinte.
+Certains modèles n’ont pas encore été testés. SoundTap est en alpha : toutes les fonctions n’ont pas encore été testées sur chaque modèle. La page de compatibilité du site indique ce qui a tourné sur quelle enceinte.
 
 Prix de soutien
 SoundTap est gratuit et open source (GPL-3.0). Chaque enceinte propose aussi ses propres commandes dans votre navigateur, gratuitement. Acheter l’app soutient le projet : les recettes financent une version iOS et, à terme, la gratuité de cette app.
-
-Pour les SoundTouch 10, 20 et 300 et l’adaptateur Wireless Link. La prise en charge des autres enceintes SoundTouch est prévue, et un aperçu est déjà disponible pour elles.
 
 SoundTap est un projet indépendant, sans lien avec Bose et non approuvé par Bose. SoundTouch est une marque de Bose Corporation, citée ici uniquement pour indiquer avec quelles enceintes il fonctionne.
 

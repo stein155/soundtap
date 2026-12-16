@@ -1,4 +1,4 @@
-SoundTouch, slik det burde ha vært.
+Fastvare for Bose SoundTouch-høyttalere
 
 SoundTap er ny programvare for Bose SoundTouch-høyttaleren din. Den erstatter Boses programvare på selve høyttaleren, så høyttaleren fortsetter å virke uten Boses app og sky, uten konto, og gjør mer enn SoundTouch noen gang gjorde.
 
@@ -9,25 +9,23 @@ Installer den fra denne appen
 • Ett trykk installerer SoundTap; høyttaleren gjør resten på noen få minutter
 • Du kan fortsatt gå tilbake til Bose
 
-Det SoundTouch aldri hadde
-• AirPlay 2 på hver høyttaler, nå også på SoundTouch 20
+Dette tilbyr SoundTap
+• AirPlay 2
 • Multiroom med alt: alle høyttalerne i takt, hver med sitt eget volum
 • Home Assistant innebygd, via MQTT
 • Din egen musikk fra en NAS eller medieserver
 • Oppdateringer som fortsetter å komme, signert og bare beholdt når de virker
 
-Alt du hadde, er der fortsatt
-De seks forhåndsinnstillingene og knappene på høyttaleren, fjernkontrollen, nettradio, Spotify Connect, alarmen og sovetimeren, klokken på SoundTouch 20, Bluetooth og AUX.
+Kjente funksjoner
+De seks forhåndsinnstillingene og knappene på høyttaleren, fjernkontrollen, nettradio, Spotify Connect, alarmen og sovetimeren, Bluetooth og AUX.
 
 Ingen sky, ingen konto, ingen reklame, ingen sporing. Appen snakker bare med høyttalerne dine på ditt eget nettverk.
 
 Tidlig tilgang
-SoundTap er i alfa: ikke alle funksjoner er testet på alle modeller ennå. Kompatibilitetssiden på nettstedet viser hva som har kjørt på hvilken høyttaler.
+Noen modeller er ennå ikke testet. SoundTap er i alfa: ikke alle funksjoner er testet på alle modeller ennå. Kompatibilitetssiden på nettstedet viser hva som har kjørt på hvilken høyttaler.
 
 Supporterpris
 SoundTap er gratis og åpen kildekode (GPL-3.0). Hver høyttaler tilbyr også sine egne kontroller i nettleseren din, helt gratis. Når du kjøper appen, støtter du arbeidet: inntektene går til en iOS-versjon og etter hvert til å gjøre denne appen gratis.
-
-For SoundTouch 10, 20 og 300 og Wireless Link-adapteren. Støtte for de andre SoundTouch-høyttalerne er planlagt, og en forhåndsversjon for dem er allerede tilgjengelig.
 
 SoundTap er et uavhengig prosjekt, ikke tilknyttet eller godkjent av Bose. SoundTouch er et varemerke for Bose Corporation, nevnt her bare for å si hvilke høyttalere det virker med.
 

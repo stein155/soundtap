@@ -164,7 +164,7 @@ describe('App integration', () => {
     window.history.replaceState({}, '', '/?setup=wifi');
     render(<App />);
     expect(await screen.findByText('Willkommen bei SoundTap')).toBeInTheDocument();
-    expect(screen.getByText('Neues Leben für SoundTouch-Lautsprecher.')).toBeInTheDocument();
+    expect(screen.getByText('Firmware für Bose SoundTouch-Lautsprecher')).toBeInTheDocument();
     expect(await screen.findByDisplayValue('Kitchen')).toBeInTheDocument();
     expect(screen.getByText('Schritt 1 von 2')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));

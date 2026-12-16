@@ -156,7 +156,7 @@
   <section class="st-section" id="speakers" aria-labelledby="st-speakers-title">
     <h2 class="st-title" id="st-speakers-title">{{ t.speakers_title }}</h2>
     <ul class="st-models">
-      {%- for name, label in [("st10", "SoundTouch 10"), ("st20", "SoundTouch 20"), ("st300", "SoundTouch 300"), ("wla", t.wla)] %}
+      {%- for name, label in [("st10", "SoundTouch 10"), ("st20", "SoundTouch 20 Series I"), ("st300", "SoundTouch 300"), ("wla", t.wla)] %}
       <li><img src="{{ ('assets/models/' ~ name ~ '.svg') | url }}" alt="" width="220" height="220"><span>{{ label }}</span></li>
       {%- endfor %}
     </ul>

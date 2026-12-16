@@ -63,7 +63,7 @@ const cs: Messages = {
   forDevelopers: 'Pro vývojáře',
   back: 'Zpět',
   setupWelcome: 'Vítá vás SoundTap',
-  setupTagline: 'Nový život pro reproduktory SoundTouch.',
+  setupTagline: 'Firmware pro reproduktory Bose SoundTouch',
   setupWifiTitle: 'Vyberte síť Wi-Fi',
   setupWifiBody: 'Reproduktor se připojí k této síti. Potom ho najdete na adrese {host}.',
   name: 'Název',

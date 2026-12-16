@@ -8,7 +8,7 @@ SoundTouch, using it, and going back to Bose.
 - [Backing up over USB](usb-backup.md): `soundtap-recovery` reads a speaker's whole flash through
   its micro-USB port, on a speaker that does not start too.
 - [FAQ](faq.md): the project, the speakers, installing, everyday use and security.
-- [Compatibility](compatibility.md): which models and features work, with the evidence.
+- [Compatibility](compatibility.md): which models have been tested and what works on each.
 - [Privacy](privacy.md): what the app and the web UI do and do not collect (nothing).
 - [Music Assistant](music-assistant.md): using SoundTap speakers from Music Assistant.
 - [API stability](api-stability.md): what the HTTP API promises from 1.0.0 on.

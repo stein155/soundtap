@@ -62,7 +62,7 @@ const pl: Messages = {
   forDevelopers: 'Dla programistów',
   back: 'Wstecz',
   setupWelcome: 'Witaj w SoundTap',
-  setupTagline: 'Nowe życie dla głośników SoundTouch.',
+  setupTagline: 'Oprogramowanie układowe do głośników Bose SoundTouch',
   setupWifiTitle: 'Wybierz swoją sieć Wi-Fi',
   setupWifiBody: 'Głośnik połączy się z tą siecią. Potem znajdziesz go pod adresem {host}.',
   name: 'Nazwa',

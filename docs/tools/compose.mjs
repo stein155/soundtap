@@ -84,7 +84,7 @@ const hero = (t, mode) => `
   <div style="display:flex;flex-direction:column;align-items:center;padding-top:84px;text-align:center">
     <p style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700">${logo(34, t.ink)}SoundTap</p>
     <h1 style="margin-top:22px;font-size:80px;line-height:1.02">SoundTouch, the way<br>it should have been.</h1>
-    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">New software for the Bose speaker you already own. AirPlay&nbsp;2, Apple Home and multiroom with anything. No cloud, no account, no extra box.</p>
+    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">Firmware for Bose SoundTouch speakers. AirPlay&nbsp;2, Apple Home and multiroom with anything. No cloud, no account, no extra box.</p>
   </div>
   <div style="position:absolute;left:140px;top:590px">${model("st10", 210, t.disc)}</div>
   <div style="position:absolute;right:130px;top:600px">${model("st300", 200, t.disc)}</div>
@@ -113,8 +113,8 @@ const features = (t) => {
       span: 4,
       big: true,
       icon: "airplay",
-      title: "AirPlay 2 on every speaker.",
-      text: "Now on the SoundTouch 20 too. Play from iPhone, iPad and Mac to any SoundTouch.",
+      title: "AirPlay 2.",
+      text: "Play music from your iPhone, iPad or Mac over Wi-Fi.",
       art: `<div style="position:absolute;right:-30px;bottom:-40px">${model("st10", 300, t.disc)}</div>`,
     },
     {
@@ -157,7 +157,7 @@ const features = (t) => {
   ];
   return `<style>${base(t)}</style>
 <div style="width:1600px;height:1240px;padding:90px 110px">
-  <h2>What SoundTouch never had.</h2>
+  <h2>What SoundTap offers.</h2>
   <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;margin-top:56px">${tiles.map((x) => tile(t, x)).join("")}</div>
 </div>`;
 };
@@ -196,13 +196,13 @@ const screens = (t, mode) => {
 const speakers = (t) => {
   const models = [
     ["st10", "SoundTouch 10"],
-    ["st20", "SoundTouch 20"],
+    ["st20", "SoundTouch 20 Series I"],
     ["st300", "SoundTouch 300"],
     ["wla", "Wireless Link adapter"],
   ];
   return `<style>${base(t)}</style>
 <div style="width:1600px;height:580px;padding-top:84px;text-align:center">
-  <h2>For the speaker you already own.</h2>
+  <h2>Tested on these speakers and adapters.</h2>
   <div style="display:flex;justify-content:center;gap:90px;margin-top:60px">${models
     .map(
       ([name, label]) =>

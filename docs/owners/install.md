@@ -1,8 +1,8 @@
 # Installing SoundTap
 
-This guide takes a SoundTouch from Bose's software to SoundTap, gets it on your Wi-Fi, keeps
-it up to date, and takes it back to Bose if you ever want to. It is written for owners, not
-developers. You need a phone or a computer and about twenty minutes.
+SoundTap is firmware for Bose SoundTouch speakers. This guide covers installation, Wi-Fi
+setup, updates and returning to Bose software. Allow about twenty minutes and have a phone
+or computer ready.
 
 You do not need to download an app. Once SoundTap is on your speaker, open
 **http://soundtap.local** in any browser on the same Wi-Fi. That is the whole SoundTap app.
@@ -39,7 +39,7 @@ when, is in the [install records](../hardware/install-records.md).
 <a id="before-you-start"></a>
 <a id="which-bose-software"></a>
 
-Find your model in the tables below. [Step 4](#4-without-internet-upload-the-file) shows the
+Check the [model test results](compatibility.md) first. [Step 4](#4-without-internet-upload-the-file) shows the
 setup-mode gesture for the SoundTouch 10 and 20. For other models, see Bose's manual.
 [Step 5](#5-what-happens-next) shows what to expect as the speaker starts.
 
@@ -52,26 +52,16 @@ Bose app and try again.
 | --- | --- |
 | SoundTouch Wireless Link adapter | 20.0.6 |
 | SoundTouch 10 | 22.0.3 |
-| SoundTouch 20 (Series I or II) | 27.0.6 |
+| SoundTouch 20 Series I | 27.0.6 |
 | SoundTouch 300 | 27.0.6 |
 
-The SoundTouch 20 Series
-II shares the Series I's row and installs the same way, but its hardware validation is still
-pending: nobody has recorded a run on one. The install scripts tell a Series III
-SoundTouch 20 by the module its Bose software reports and treat it as a preview (below). A model that is neither in the table nor a preview is
-not supported, whatever its software.
+The SoundTouch 20 Series II uses the Series I instructions but has not yet been tested.
+Installers identify Series III by the module reported by Bose software and offer it as a preview.
 
-**Previews.** The package also carries more models, none of them ever run on hardware:
-- the SoundTouch 30 (Series I, II and III) and SoundTouch 20 Series III;
-- the Portable and the SA-5;
-- the SoundTouch adapter of the SA-4, Stereo JC, Wave, CineMate, VideoWave and Lifestyle
-  135/235/525/535 (the older adapter only for a Lifestyle: see below).
-
-They are worked out from Bose's own software alone ([compatibility](compatibility.md#previews)).
-Their recovery gestures exist in code only and have never been tried, so a preview may have no
-working way back. The installers list them as previews and need Bose software 27.0.6:
-- the install scripts include one only when you type its number, then ask you to type
-  `preview`.
+**Previews.** Check the [preview list](compatibility.md#previews) before continuing.
+These models are expected to work based on Bose software, but nobody has tested installation
+or recovery on hardware. You may have no working way back. Previews require Bose software
+27.0.6. In the install scripts, type the model number shown in the list, then type `preview`.
 
 Once confirmed, the installers send the speaker to the preview feed, which names the release's
 preview package, `SoundTap-X.Y.Z-preview.stu`: the same system with an installer that also
@@ -84,11 +74,9 @@ that adapter too; only a Lifestyle with the older adapter is offered as a previe
 
 ## 2. What you need
 
-- a SoundTouch 10, SoundTouch 20, SoundTouch 300 or Wireless Link adapter, or one of the
-  [previews](#1-which-speaker-you-have), still running
-  Bose's software (or already running SoundTap: then skip to [Updating](#updating)), with the
-  Bose software of [step 1](#which-bose-software) or newer. Other models are listed in the
-  [compatibility matrix](compatibility.md#previews);
+- a [listed SoundTouch model](compatibility.md) that the installer accepts, running the
+  [Bose software](#which-bose-software) described above. If it already runs SoundTap,
+  skip to [Updating](#updating);
 - the speaker plugged in, with its power cable within reach;
 - for [step 3](#3-install-automatically): a phone or computer on the same Wi-Fi as the speaker.
   For the command below the speaker also needs internet access;
@@ -288,7 +276,7 @@ speaker's name in your router's list of devices, or open `http://soundtap.local`
 <a id="4-put-the-speaker-on-your-wi-fi"></a>
 
 After the install the speaker tries to join the Wi-Fi Bose's software was on. That has worked
-on all four models, but not on every network. A SoundTouch 10 or Wireless Link takes over WPA, WEP or open
+on the tested models, but not on every network. A SoundTouch 10 or Wireless Link takes over WPA, WEP or open
 networks; a SoundTouch 20 joins 2.4 GHz networks that are open or use WEP, WPA or WPA2. Chosen on
 its setup page, no speaker joins WPA3 (Bose's software did not either): a network that mixes WPA2 and
 WPA3 is joined over WPA2, and one that is WPA3 only is not (the setup page says so). On a SoundTouch 20,
@@ -417,7 +405,7 @@ app follows it until it is back. This takes several minutes; keep the speaker pl
 can close that page and go on using the app, your other speakers too; a notice above the player
 shows how far the update is, and a tap on it opens the page again. If the install fails, the
 speaker does not restart and keeps running what it had. This one-tap update of SoundTap has
-not yet been tested on a speaker; uploading the file (below) has, on all four models.
+not yet been tested on a speaker; uploading the file (below) has, on the tested models.
 
 To install a file you downloaded, or to go back to an older version, upload it instead.
 Every upload waits for you to hold a button on the speaker, with or without its signature.

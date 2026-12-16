@@ -50,7 +50,7 @@ const de: Messages = {
   wifiLabel: 'WLAN',
   ethernetLabel: 'Ethernet',
   setupWelcome: 'Willkommen bei SoundTap',
-  setupTagline: 'Neues Leben für SoundTouch-Lautsprecher.',
+  setupTagline: 'Firmware für Bose SoundTouch-Lautsprecher',
   setupWifiTitle: 'WLAN auswählen',
   setupWifiBody:
     'Der Lautsprecher verbindet sich mit diesem Netzwerk. Danach finden Sie ihn unter {host}.',

@@ -1,4 +1,4 @@
-SoundTouch, como siempre debió ser.
+Firmware para altavoces Bose SoundTouch
 
 SoundTap es software nuevo para tu altavoz Bose SoundTouch. Sustituye el software de Bose en el propio altavoz, para que siga funcionando sin la app ni la nube de Bose, sin cuenta, y haga más de lo que SoundTouch hizo nunca.
 
@@ -9,25 +9,23 @@ Instálalo desde esta app
 • Con un toque se instala SoundTap; el altavoz hace el resto en unos minutos
 • Volver a Bose sigue siendo posible
 
-Lo que SoundTouch nunca tuvo
-• AirPlay 2 en todos los altavoces, ahora también en el SoundTouch 20
+Qué ofrece SoundTap
+• AirPlay 2
 • Multiroom con lo que quieras: todos los altavoces sincronizados, cada uno con su volumen
 • Home Assistant integrado, mediante MQTT
 • Tu propia música desde un NAS o un servidor multimedia
 • Actualizaciones que siguen llegando, firmadas y conservadas solo si funcionan
 
-Todo lo que tenías sigue ahí
-Tus seis preselecciones y los botones del altavoz, el mando a distancia, la radio por internet, Spotify Connect, la alarma y el temporizador de apagado, el reloj del SoundTouch 20, Bluetooth y AUX.
+Controles conocidos
+Tus seis preselecciones y los botones del altavoz, el mando a distancia, la radio por internet, Spotify Connect, la alarma y el temporizador de apagado, Bluetooth y AUX.
 
 Sin nube, sin cuenta, sin anuncios, sin rastreo. La app solo se comunica con tus altavoces en tu propia red.
 
 Acceso anticipado
-SoundTap está en fase alpha: todavía no se han probado todas las funciones en todos los modelos. La página de compatibilidad del sitio web indica qué ha funcionado en cada altavoz.
+Algunos modelos aún no se han probado. SoundTap está en fase alpha: todavía no se han probado todas las funciones en todos los modelos. La página de compatibilidad del sitio web indica qué ha funcionado en cada altavoz.
 
 Precio de apoyo
 SoundTap es gratuito y de código abierto (GPL-3.0). Cada altavoz también ofrece sus propios controles en tu navegador, sin coste. Al comprar la app apoyas el trabajo: lo recaudado se destina a una versión para iOS y, con el tiempo, a que esta app sea gratuita.
-
-Para los SoundTouch 10, 20 y 300 y el adaptador Wireless Link. Está previsto dar soporte a los demás altavoces SoundTouch, y ya hay un avance disponible para ellos.
 
 SoundTap es un proyecto independiente, sin relación con Bose ni respaldado por Bose. SoundTouch es una marca comercial de Bose Corporation, mencionada aquí solo para indicar con qué altavoces funciona.
 

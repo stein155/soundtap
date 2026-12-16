@@ -65,7 +65,7 @@ const el: Messages = {
   forDevelopers: 'Για προγραμματιστές',
   back: 'Πίσω',
   setupWelcome: 'Καλώς ήρθατε στο SoundTap',
-  setupTagline: 'Νέα ζωή για τα ηχεία SoundTouch.',
+  setupTagline: 'Υλικολογισμικό για ηχεία Bose SoundTouch',
   setupWifiTitle: 'Επιλέξτε το Wi-Fi σας',
   setupWifiBody:
     'Το ηχείο θα συνδεθεί σε αυτό το δίκτυο. Στη συνέχεια θα το βρίσκετε στη διεύθυνση {host}.',

@@ -11,7 +11,7 @@
 [What can I expect from the project?](#what-can-i-expect-from-the-project)
 
 **Speakers:** [Which speakers are supported?](#which-speakers-are-supported) ·
-[What about the SoundTouch 30, Portable or Wave?](#what-about-the-soundtouch-30-portable-or-wave) ·
+[What if my model has not been tested?](#what-if-my-model-has-not-been-tested) ·
 [I want to buy a used SoundTouch for this. Which one?](#i-want-to-buy-a-used-soundtouch-for-this-which-one)
 
 **Installing:** [Can I brick my speaker?](#can-i-brick-my-speaker) ·
@@ -50,11 +50,10 @@
 
 ### What is SoundTap?
 
-New software for Bose SoundTouch speakers. Not an app, not a server you run next to them:
-it replaces the speaker's own software completely, from the first instruction the chip runs
+SoundTap is open-source firmware for Bose SoundTouch speakers. It runs on the speaker and
+replaces the speaker's own software completely, from the first instruction the chip runs
 to the web page on your phone. Afterwards the speaker works on its own, on your home
-network, with internet radio, Spotify Connect, AirPlay 2, multiroom, MQTT and its
-six preset buttons.
+network, with internet radio, Spotify Connect, AirPlay 2, multiroom, MQTT and presets.
 
 ### Why does it exist?
 
@@ -90,10 +89,9 @@ cloud** on a computer in your home, or **add a small program on top of Bose's so
 keep Bose's software on the speaker, which is a sensible choice if you want to change as little
 as possible.
 
-SoundTap replaces the **whole operating system** instead. That is more work, but it lets
-SoundTap add things the speaker never had (Snapcast multiroom, UPnP/DLNA, MQTT, a new web
-page, AirPlay 2 on the SoundTouch 20), fix problems in the system itself, and keep receiving updates without Bose
-code.
+SoundTap replaces the **whole operating system**. That lets it add Snapcast multiroom,
+UPnP/DLNA, MQTT and a web interface, fix problems in the system itself and keep receiving
+updates independently of Bose.
 
 ### Why a whole new system?
 
@@ -106,7 +104,7 @@ what the speaker does, but not the system underneath. What replacing it changes:
 | TLS and certificates | as Bose last shipped them | OpenSSL and CA certificates from Buildroot; every release is checked for known CVEs |
 | Updates | none | signed, into a second slot, kept only once they work ([ADR 0048](../decisions/0048-signed-updates.md)) |
 | Radio formats | as Bose last shipped them | ffmpeg 9: MP3, AAC, HLS, Ogg Vorbis, Opus and FLAC streams |
-| AirPlay 2 | ST10, ST300 and Wireless Link | every supported model, through shairport-sync |
+| AirPlay 2 | depends on model and firmware | built in through shairport-sync |
 | Multiroom | SoundTouch speakers only | Snapcast, with any Snapcast player |
 
 If you want to change as little as possible on the speaker, a project that adds to Bose's
@@ -137,7 +135,7 @@ model, and on the Updates page *Update* asks once and then installs it. Security
 before other work; [SECURITY.md](../../SECURITY.md) says which versions get them and how fast.
 
 SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
-software, each at an exact version, and a change to any of them is tested on all four models
+software, each at an exact version, and a change to any of them is tested on the tested models
 before a release. Spotify, TuneIn and Apple can change their services without notice. A feature
 can then stop working until SoundTap catches up, or for good. Spotify search is an example: the
 search on the speaker's page opens Spotify's own search, because Spotify can refuse a search
@@ -153,34 +151,16 @@ under its licence, and every supported model keeps its
 
 ### Which speakers are supported?
 
-The SoundTouch 10, the SoundTouch 20 Series I, the Wireless Link adapter and the SoundTouch 300
-soundbar, whose own processor keeps driving its bass module, rear speakers and HDMI
-([notes](install.md#soundtouch-300)). All of them run the same package.
+SoundTap is designed for Bose SoundTouch speakers. The [compatibility matrix](compatibility.md)
+lists models tested on hardware, those expected to work but not yet tested, and those the
+installers block. Check the series on your speaker before choosing a package.
 
-- **Waiting for hardware validation:** the SoundTouch 20 Series II.
-- **Previews:** the SoundTouch 20 Series III, the SoundTouch 30 generations, the Portable, the
-  SA-5 and the SoundTouch adapter (SA-4, Stereo JC, Wave, CineMate, Lifestyle, VideoWave; on a
-  Lifestyle only the older adapter). They are worked out from Bose's software and have never
-  run on hardware, their way back included. The installers offer them only after an extra
-  confirmation.
-- **Refused by the installers:** the Lifestyle 600/650 module, which has no recovery gesture at
-  all, and with it a Lifestyle's newer adapter, which the installers cannot tell apart from it.
+### What if my model has not been tested?
 
-SoundTap is alpha software. "Supported" means it runs every day on the maintainer's speakers and that a
-release goes out only after it has passed that model's hardware checklist (no candidate has
-passed it yet). It does not mean every feature is proven on every model. The
-[compatibility matrix](compatibility.md) says what works on each, the
-[hardware checklist](../hardware/hardware-test.md#release-checklist-per-model) what has run on
-which speaker, and the [road to 1.0](roadmap.md) what is still open.
-
-### What about the SoundTouch 30, Portable or Wave?
-
-The SoundTouch 30, the Portable and the Wave SoundTouch adapter are previews: the release's
-preview package installs on them, worked out from Bose's software, but none has run on
-hardware, and their recovery gestures are untested. Other models need someone with the speaker
-and some patience. The first step is collecting **read-only** information from a speaker that
-still runs Bose's software, and nothing in it risks the speaker:
+Some models require a [preview package](install.md#1-which-speaker-you-have).
+Installation and recovery on these models are untested. If your model is missing,
 [open a device issue](https://github.com/stein155/soundtap/issues/new?template=device.yml).
+Start with read-only information from the speaker while it still runs Bose firmware.
 
 ### I want to buy a used SoundTouch for this. Which one?
 
@@ -214,7 +194,7 @@ and after an install of Bose's `.stu` (2026-12-15). **Alpha means: read the
 
 Yes. Download Bose's own update file for your model, choose it on the speaker's Updates page,
 confirm the return to Bose and hold a button on the speaker. No SoundTap signature is needed
-for Bose's file. This way back has run on all four models, though not yet from the release
+for Bose's file. This way back has run on the tested models, though not yet from the release
 candidate. On a SoundTouch 20 Bose's software then puts its own app back on the network
 processor itself, when it finds another one there (seen by the owner). Bose then comes back
 without its Wi-Fi network (Bose kept that on the network processor), so you set up Wi-Fi again
@@ -323,10 +303,12 @@ still causes a short delay before a change is heard, especially in multiroom.
 
 ### Does AirPlay work? And Apple Home?
 
-**AirPlay 2** is built in on every supported model, for iPhone, iPad and Mac, and you can add
-the speaker to the **Home** app as an AirPlay speaker. The ST10, ST300 and Wireless Link already
-had AirPlay 2 with Bose's software; SoundTap keeps it and adds it to the SoundTouch 20. It is not a HomeKit accessory. While
-the speaker plays its own sources (radio, Spotify, Bluetooth, DLNA, AUX), the Home tile shows
+Most SoundTouch models had AirPlay 1 with Bose firmware. SoundTap includes **AirPlay 2** for
+iPhone, iPad and Mac. Add the speaker to **Apple Home** as an AirPlay speaker. The SoundTouch
+20 Series I and II had no AirPlay from Bose. The owner has used AirPlay 2 and Apple Home on
+Series I, although Home does not yet show volume. Series II has not yet been tested.
+
+While the speaker plays its own sources (radio, Spotify, Bluetooth, DLNA, AUX), the Home tile shows
 what plays and its play/pause and skip buttons work, with skip stepping through the radio
 presets ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)). During AirPlay
 playback the tile's controls stay greyed
