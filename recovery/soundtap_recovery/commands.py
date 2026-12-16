@@ -187,8 +187,8 @@ def backup(rig: session.Rig, out: Path) -> dict:
         rig.say(f"session {number}/{len(groups)}: {len(group)} pieces")
         work = partial / f"session{number}"
         if (work / session.LOG).exists():  # an earlier try's error named this log: keep it beside the pieces
-            tries = len(list(partial.glob(f"session{number}-try*-{session.LOG}")))
-            (work / session.LOG).replace(partial / f"session{number}-try{tries + 1}-{session.LOG}")
+            tries = [int(p.name.split("-try", 1)[1].split("-", 1)[0]) for p in partial.glob(f"session{number}-try*-{session.LOG}")]
+            (work / session.LOG).replace(partial / f"session{number}-try{max(tries, default=0) + 1}-{session.LOG}")
         shutil.rmtree(work, ignore_errors=True)
         log = session.run(rig, f"backup{number}", work, session.entry_text(state.get("model")))
         text = plan.console(log)

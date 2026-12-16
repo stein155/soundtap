@@ -223,6 +223,8 @@ class Detect(Fixture):
         self.assertEqual(log.parent.parent, self.dir)
         self.assertEqual(log.name, session.LOG)
         self.assertIn("did not reach U-Boot", log.read_text())
+        self.run_with(self.board("wla"), lambda: commands.detect(self.rig()))
+        self.assertEqual(list(self.dir.glob("soundtap-detect-*")), [log.parent])  # a detect that succeeds keeps nothing
 
     def test_no_rom_on_the_bus_says_what_to_check(self) -> None:
         """Without 0451:6141 the error names the cable and the OTG adapter; with 0451:d022 it says to power-cycle."""
