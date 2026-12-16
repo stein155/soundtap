@@ -427,7 +427,7 @@ index b5f69a45..2d057cbf 100644
  
  /*
 diff --git a/common/spl/spl.c b/common/spl/spl.c
-index 722b18c9..26351b17 100644
+index 722b18c9..c56ed582 100644
 --- a/common/spl/spl.c
 +++ b/common/spl/spl.c
 @@ -22,6 +22,10 @@
@@ -441,7 +441,7 @@ index 722b18c9..26351b17 100644
  #include <asm-generic/gpio.h>
  #include <nand.h>
  #include <fat.h>
-@@ -44,6 +48,11 @@
+@@ -44,8 +48,43 @@
  #include <video.h>
  
  DECLARE_GLOBAL_DATA_PTR;
@@ -452,8 +452,40 @@ index 722b18c9..26351b17 100644
 +#endif
  DECLARE_BINMAN_MAGIC_SYM;
  
++#if defined(CONFIG_AM33XX) && defined(CONFIG_SPL_USB_ETHER)
++static void spl_usb_wdt_write(u32 reg, u32 val)
++{
++	writel(val, WDT_BASE + reg);
++	while (readl(WDT_BASE + 0x34))		/* WWPS: write pending */
++		;
++}
++
++/*
++ * s_init() stops the watchdog the ROM leaves running, so a RAM SPL or U-Boot that stalls
++ * before U-Boot proper starts its own sat there until a power cut (WLA, 2026-12-16). Run
++ * WDT1 again for 120 s, the window the recovery tool already waits for (SPL_WAIT, RESET_WAIT).
++ * U-Boot's WATCHDOG_AUTOSTART reloads it with its own timeout about 13 s later and services
++ * it. Builds without autostart turn the watchdog off on purpose (a reset inside a NAND write),
++ * so they get none here either. The clock stays the reset default, as U-Boot's timeouts were
++ * measured on it; ponytail: the product SPL's CLK_RC32K would also survive a DPLL stall.
++ * A reset sends the board back to the ROM, which takes the next try with no power cycle.
++ */
++static void spl_usb_watchdog_start(void)
++{
++	if (!IS_ENABLED(CONFIG_WATCHDOG_AUTOSTART))
++		return;
++	spl_usb_wdt_write(0x24, 0);		/* WCLR: no prescaler, 32 kHz */
++	spl_usb_wdt_write(0x2c, 0xffc40000);	/* WLDR: 120 s */
++	spl_usb_wdt_write(0x28, 0xffc40000);	/* WCRR */
++	spl_usb_wdt_write(0x48, 0xbbbb);	/* WSPR start sequence */
++	spl_usb_wdt_write(0x48, 0x4444);
++}
++#endif
++
  u32 *boot_params_ptr = NULL;
-@@ -717,7 +726,6 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
+ 
+ #if CONFIG_IS_ENABLED(BINMAN_UBOOT_SYMBOLS)
+@@ -717,7 +756,6 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
  
  	if (CONFIG_IS_ENABLED(SOC_INIT))
  		spl_soc_init();
@@ -461,7 +493,7 @@ index 722b18c9..26351b17 100644
  	if (IS_ENABLED(CONFIG_SPL_WATCHDOG) && CONFIG_IS_ENABLED(WDT))
  		initr_watchdog();
  
-@@ -754,8 +762,32 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
+@@ -754,8 +792,33 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
  	spl_image.boot_device = BOOT_DEVICE_NONE;
  	board_boot_order(spl_boot_list);
  
@@ -474,6 +506,7 @@ index 722b18c9..26351b17 100644
 +	{
 +		struct spl_boot_device bootdev = { .boot_device = BOOT_DEVICE_USBETH };
 +
++		spl_usb_watchdog_start();
 +		ret = spl_net_load_image_usb(&spl_image, &bootdev);
 +	}
 +#elif defined(CONFIG_AM33XX)
@@ -485,16 +518,16 @@ index 722b18c9..26351b17 100644
 +	 * gave up in three seconds. The product SPL reads U-Boot out of NAND.
 +	 */
 +	spl_boot_list[0] = BOOT_DEVICE_NAND;
-+	ret = boot_from_devices(&spl_image, spl_boot_list,
-+				ARRAY_SIZE(spl_boot_list));
-+#else
  	ret = boot_from_devices(&spl_image, spl_boot_list,
  				ARRAY_SIZE(spl_boot_list));
++#else
++	ret = boot_from_devices(&spl_image, spl_boot_list,
++				ARRAY_SIZE(spl_boot_list));
 +#endif
  	if (ret) {
  		if (CONFIG_IS_ENABLED(SHOW_ERRORS))
  			printf(PHASE_PROMPT "failed to boot from all boot devices (err=%d)\n",
-@@ -919,6 +951,24 @@ __weak void spl_relocate_stack_check(void)
+@@ -919,6 +982,24 @@ __weak void spl_relocate_stack_check(void)
   */
  ulong spl_relocate_stack_gd(void)
  {

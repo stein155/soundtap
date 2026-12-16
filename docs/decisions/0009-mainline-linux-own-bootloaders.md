@@ -154,7 +154,9 @@ never be flashed away. One development tool,
   bootcmd fetches `soundtap-rom-usb`, refuses it unless length and crc32 match, and `source`s the
   script image at its front;
 - has the ROM load the RAM SPL of that build on every model; it sets up DDR as the NAND SPL does
-  and asks USB for U-Boot;
+  and asks USB for U-Boot. It starts the watchdog for 120 s first (nominal; only in builds with
+  `WATCHDOG_AUTOSTART`, which then reloads it), so a session that stalls before U-Boot is up resets
+  the board into the ROM instead of hanging until the power is pulled;
 - writes the boot chain in the installers' order, each range erased whole, then written one block
   at a time, every block read back and checked against its crc32, and all of them once more at the
   end; the environment is left alone unless `--erase-env` erases both copies;

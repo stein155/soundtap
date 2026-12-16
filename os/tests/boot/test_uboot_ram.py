@@ -173,6 +173,19 @@ class UBootRamCheckTest(unittest.TestCase):
         self.assertIn("+\tsetbits_le32((void *)(CTRL_BASE + 0x620), 0x3);\n+\tmdelay(50);\n"
             "+\tclrbits_le32((void *)(CTRL_BASE + 0x620), 0x3);\n+\tmdelay(10);\n \tusb_ether_init();", patch)
 
+    def test_ram_spl_runs_the_watchdog_through_the_usb_load(self) -> None:
+        """The ROM-USB RAM SPL starts WDT1 for 120 s before its USB load, so a stall before U-Boot runs its own resets the board."""
+        # s_init() stops the ROM's watchdog; without this a stalled session hung until a power cut (W45).
+        patch = (ROOT / "os/bootloader/uboot/am335x-bringup.patch").read_text()
+        self.assertIn("+\t\tspl_usb_watchdog_start();\n+\t\tret = spl_net_load_image_usb(&spl_image, &bootdev);", patch)
+        start = patch.split("+static void spl_usb_watchdog_start(void)\n+{\n", 1)[1].split("+}\n", 1)[0]
+        # Builds without autostart (SOUNDTAP_UBOOT_NO_WATCHDOG, ST10_UBOOT_KERNEL_INSTALL) keep it off.
+        self.assertTrue(start.startswith("+\tif (!IS_ENABLED(CONFIG_WATCHDOG_AUTOSTART))\n+\t\treturn;\n"))
+        self.assertEqual(start.count("0xffc40000"), 2)  # WLDR and WCRR: 120 s at 32768 Hz, the tool's SPL_WAIT
+        self.assertNotIn("0x44e00538", start)  # U-Boot's own timeouts were measured on the default clock
+        self.assertLess(start.index("0xbbbb"), start.index("0x4444"))
+        self.assertEqual(0x100000000 - 0xFFC40000, 120 * 32768)
+
     def test_spl_pid_hunk_keeps_u_boot_product_fallback(self) -> None:
         """A patch only the cross build applies, so its structure is read as text."""
         # The lab SPL hardcodes the ROM PID so the loader can find stage 2; U-Boot proper must

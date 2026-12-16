@@ -86,7 +86,7 @@ static const char approved_uart_mlo_sha256[] =
  * Pin exact reviewed build bytes before ROM transport.
  */
 static const char approved_usb_spl_sha256[] =
-	"b012182f304bfc0bbb155b43ce9c54f5a63f0f5db4fc6a7f9d245db84fb5345e";
+	"835f363064b62a181c77a73b95b32d7b279c2d48c3ec3b2949fa6aff23e5c7d6";
 /*
  * The Wireless Link's own stock MLO, from the hash-pinned WLA package, and
  * verified byte-identical to what NAND holds on the board it is served to. Bose
