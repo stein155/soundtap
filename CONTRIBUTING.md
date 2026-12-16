@@ -10,7 +10,7 @@ says what to read for your change.
 | You have… | You can… |
 | --- | --- |
 | a SoundTouch running SoundTap | report what works and what does not ([bug form](../../issues/new?template=bug.yml)); attach the support bundle (*Settings → Maintenance → Help and support → Support bundle*), and with *Settings → Maintenance → For developers → Offer crash reports* on, a crash comes with a ready-made issue |
-| a SoundTouch still on Bose software | read-only evidence from a model SoundTap does not support yet ([device form](../../issues/new?template=device.yml)) |
+| a SoundTouch still on Bose software | share read-only information about an untested model ([device form](../../issues/new?template=device.yml)) |
 | a translator's eye | improve a language in [`app/frontend/src/lib/i18n/messages/`](app/frontend/src/lib/i18n/messages/) |
 | Go or React | pick an issue labelled [`good first issue`](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22) |
 | Linux, U-Boot or embedded experience | the boot chain, drivers and the ST20's network processor; start at [`docs/contributors/design.md`](docs/contributors/design.md) |
@@ -169,9 +169,8 @@ See the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## The contract
 
 SoundTap replaces the Bose SoundTouch software with one Go daemon (`soundtapd`) and an OS it builds
-itself: its own SPL, U-Boot, mainline kernel and rootfs. One universal STU installs on the
-SoundTouch 10 (ST10), the Wireless Link Adapter (WLA), the SoundTouch 20 (ST20) and the SoundTouch
-300 (ST300) ([ADR 0008](docs/decisions/0008-one-universal-stu.md)).
+itself: its own SPL, U-Boot, mainline kernel and rootfs. The [compatibility matrix](docs/owners/compatibility.md)
+lists tested models, previews and exclusions for the [universal STU](docs/decisions/0008-one-universal-stu.md).
 
 These are the rules every contributor follows. They are a contract, not documentation: the
 reasons and details are in the linked ADRs and docs. The design starts at

@@ -10,8 +10,8 @@ design choice is closed by an ADR, not by this page.
 
 ## Where SoundTap stands
 
-SoundTap ships one release for the ST10, ST20, ST300 and Wireless Link. Since alpha.15
-the same SPL and U-Boot run on all four models.
+SoundTap ships one release for the SoundTouch family. Since alpha.15 the same SPL and U-Boot
+run on the [models tested on hardware](compatibility.md).
 
 SoundTap keeps answering the ST300's health checks while it is busy or restarting.
 Processor recovery passed on a development build on 2026-12-06.

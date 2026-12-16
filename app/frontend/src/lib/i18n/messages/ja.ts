@@ -65,7 +65,7 @@ const ja: Messages = {
   forDevelopers: '開発者向け',
   back: '戻る',
   setupWelcome: 'SoundTapへようこそ',
-  setupTagline: 'SoundTouchスピーカーに新しい命を。',
+  setupTagline: 'Bose SoundTouch スピーカー用ファームウェア',
   setupWifiTitle: 'Wi-Fiを選択',
   setupWifiBody: 'スピーカーはこのネットワークに接続します。その後は{host}で開けます。',
   name: '名前',

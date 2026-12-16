@@ -79,7 +79,7 @@
   "nav.open": "Open SoundTap",
   "welcome.intro": "From Bose's software to SoundTap, in a few short steps. The install itself takes about five minutes.",
   "welcome.before": "Before you start",
-  "welcome.alphaTitle": "SoundTap is alpha software",
+  "welcome.alphaTitle": "SoundTap — Firmware for Bose SoundTouch speakers (alpha)",
   "welcome.alphaText": "It replaces everything on the speaker, including the part that starts it.",
   "welcome.backTitle": "There is a way back to Bose",
   "welcome.backText": "It needs Bose's own update file for your model, saved before you start. <a>How the way back works</a>",

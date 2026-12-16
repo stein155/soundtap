@@ -1,4 +1,4 @@
-SoundTouch，本該如此。
+適用於 Bose SoundTouch 揚聲器的韌體
 
 SoundTap 是為您的 Bose SoundTouch 揚聲器打造的全新軟體。它直接取代揚聲器上的 Bose 軟體，讓揚聲器不需要 Bose 的 App 和雲端、不需要帳號也能繼續運作，而且能做的比 SoundTouch 以往任何時候都多。
 
@@ -9,25 +9,23 @@ SoundTap 是為您的 Bose SoundTouch 揚聲器打造的全新軟體。它直接
 • 輕觸一下即可安裝 SoundTap，其餘工作揚聲器會在幾分鐘內自行完成
 • 仍可換回 Bose 軟體
 
-SoundTouch 從未有過的功能
-• 每台揚聲器都支援 AirPlay 2，現在 SoundTouch 20 也支援
+SoundTap 的功能
+• AirPlay 2
 • 可與任何裝置搭配的多房間播放：所有揚聲器同步播放，音量各自調整
 • 內建 Home Assistant，透過 MQTT 連接
 • 播放 NAS 或媒體伺服器上您自己的音樂
 • 持續推出的更新，經過簽署，且只有在正常運作後才會保留
 
-原有的一切，依然都在
-六個預設和揚聲器上的按鈕、遙控器、網路電台、Spotify Connect、鬧鐘和睡眠定時器、SoundTouch 20 的時鐘、Bluetooth 和 AUX。
+熟悉的操作
+六個預設和揚聲器上的按鈕、遙控器、網路電台、Spotify Connect、鬧鐘和睡眠定時器、Bluetooth 和 AUX。
 
 沒有雲端，沒有帳號，沒有廣告，沒有追蹤。App 只與您自己網路中的揚聲器通訊。
 
 搶先體驗
-SoundTap 目前處於 Alpha 階段：並非所有功能都已在每個型號上測試過。網站上的相容性頁面列出了哪些功能已在哪款揚聲器上運作過。
+部分型號尚未測試。 SoundTap 目前處於 Alpha 階段：並非所有功能都已在每個型號上測試過。網站上的相容性頁面列出了哪些功能已在哪款揚聲器上運作過。
 
 支持者價格
 SoundTap 免費且開源（GPL-3.0）。每台揚聲器也會在您的瀏覽器中免費提供自己的控制介面。購買這個 App 就是支持這項工作：所得收入將用於開發 iOS 版本，並在未來讓這個 App 免費。
-
-適用於 SoundTouch 10、20 和 300 以及 Wireless Link 轉接器。對其他 SoundTouch 揚聲器的支援已在規劃中，相關預覽版現已推出。
 
 SoundTap 是一個獨立專案，與 Bose 沒有關聯，也未獲得 Bose 認可。SoundTouch 是 Bose Corporation 的商標，此處提及僅為說明 SoundTap 適用於哪些揚聲器。
 
