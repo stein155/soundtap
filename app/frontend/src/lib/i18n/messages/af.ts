@@ -582,7 +582,7 @@ const af: Messages = {
   playingWhat: 'Speel {name}',
   crashReportsTitle: 'Ineenstortingsverslae',
   addSpeaker: 'Voeg luidspreker by',
-  addIntro: 'Sit SoundTap op nog ’n Bose SoundTouch in jou huis. {name} soek hulle op jou Wi-Fi.',
+  addIntro: 'Sit SoundTap op nog ’n Bose SoundTouch in jou huis.',
   addSearching: 'Soek tans op jou Wi-Fi-netwerk…',
   addWithBose: 'Nog met Bose-sagteware',
   addWithSoundTap: 'Reeds met SoundTap',
@@ -595,7 +595,6 @@ const af: Messages = {
   addNoneTitle: 'Geen SoundTouch-luidsprekers gevind nie',
   addNoneText: 'Is die luidspreker aan, en op dieselfde Wi-Fi-netwerk as {name}?',
   addSearchAgain: 'Soek weer',
-  addKeepsPlaying: '{name} speel gewoon voort.',
   addOpen: 'Gaan na {name}',
   addAnother: 'Voeg nog ’n luidspreker by',
   addFailedClock:
@@ -620,8 +619,7 @@ const af: Messages = {
     'Koppel jou foon aan die luidspreker se netwerk, SoundTap …, en kies jou Wi-Fi daar.',
   addSetupBack: 'Kom dan hierheen terug.',
   addSetupWaiting: 'Soek tans na die nuwe luidspreker…',
-  addSetupBose:
-    'Het dit nog Bose-sagteware en geen Wi-Fi nie? Installeer dan met die SoundTap-toep: dit gaan deur die luidspreker se eie netwerk.',
+  addNotFoundHint: 'Nog nie op jou Wi-Fi nie? Sit dit in opstelmodus: hou Preset 2 en Volume − 10 sekondes lank in, tot die liggie oranje flikker (Wireless Link: albei knoppies; ’n SoundTouch 300 doen dit vanself as dit geen bekende Wi-Fi vind nie). Koppel dan jou foon aan die luidspreker se netwerk, Bose …, en kies jou Wi-Fi daar.',
   addSetupBoseApp:
     'Het dit nog Bose-sagteware en geen Wi-Fi nie? Installeer dan deur die opstelmodus.',
   addSetupBoseGo: 'Installeer deur opstelmodus',

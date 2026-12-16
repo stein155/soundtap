@@ -576,8 +576,7 @@ const sv: Messages = {
   playingWhat: 'Spelar {name}',
   crashReportsTitle: 'Kraschrapporter',
   addSpeaker: 'Lägg till högtalare',
-  addIntro:
-    'Sätt SoundTap på en annan Bose SoundTouch hemma. {name} letar efter dem på ditt Wi-Fi.',
+  addIntro: 'Sätt SoundTap på en annan Bose SoundTouch hemma.',
   addSearching: 'Söker på ditt Wi-Fi-nätverk …',
   addWithBose: 'Fortfarande med Bose-programvara',
   addWithSoundTap: 'Redan med SoundTap',
@@ -590,7 +589,6 @@ const sv: Messages = {
   addNoneTitle: 'Inga SoundTouch-högtalare hittades',
   addNoneText: 'Är högtalaren på, och på samma Wi-Fi-nätverk som {name}?',
   addSearchAgain: 'Sök igen',
-  addKeepsPlaying: '{name} fortsätter spela.',
   addOpen: 'Gå till {name}',
   addAnother: 'Lägg till en högtalare till',
   addFailedClock:
@@ -614,8 +612,7 @@ const sv: Messages = {
   addSetupJoin: 'Anslut telefonen till högtalarens nätverk, ”SoundTap …”, och välj ditt Wi-Fi där.',
   addSetupBack: 'Kom sedan tillbaka hit.',
   addSetupWaiting: 'Letar efter den nya högtalaren …',
-  addSetupBose:
-    'Har den fortfarande Bose-programvara och inget Wi-Fi? Installera då med SoundTap-appen: den går via högtalarens eget nätverk.',
+  addNotFoundHint: 'Är den inte på ditt Wi-Fi än? Sätt den i installationsläge: håll in Preset 2 och Volym − i 10 sekunder, tills lampan blinkar orange (Wireless Link: båda knapparna; en SoundTouch 300 gör det själv när den inte hittar något känt Wi-Fi). Anslut sedan telefonen till högtalarens nätverk, ”Bose …”, och välj ditt Wi-Fi där.',
   addSetupBoseApp:
     'Har den fortfarande Bose-programvara och inget Wi-Fi? Installera då via installationsläget.',
   addSetupBoseGo: 'Installera via installationsläge',

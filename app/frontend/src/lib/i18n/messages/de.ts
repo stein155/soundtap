@@ -594,8 +594,7 @@ const de: Messages = {
   playingWhat: 'Spielt {name}',
   crashReportsTitle: 'Absturzberichte',
   addSpeaker: 'Lautsprecher hinzufügen',
-  addIntro:
-    'Installieren Sie SoundTap auf einem weiteren Bose SoundTouch bei Ihnen zu Hause. {name} sucht danach in Ihrem WLAN.',
+  addIntro: 'Installieren Sie SoundTap auf einem weiteren Bose SoundTouch bei Ihnen zu Hause.',
   addSearching: 'Ihr WLAN wird durchsucht…',
   addWithBose: 'Noch mit Bose-Software',
   addWithSoundTap: 'Bereits mit SoundTap',
@@ -608,7 +607,6 @@ const de: Messages = {
   addNoneTitle: 'Keine SoundTouch-Lautsprecher gefunden',
   addNoneText: 'Ist der Lautsprecher eingeschaltet und im selben WLAN wie {name}?',
   addSearchAgain: 'Erneut suchen',
-  addKeepsPlaying: '{name} spielt einfach weiter.',
   addOpen: 'Zu {name}',
   addAnother: 'Weiteren Lautsprecher hinzufügen',
   addFailedClock:
@@ -633,8 +631,7 @@ const de: Messages = {
     'Verbinden Sie Ihr Smartphone mit dem Netzwerk des Lautsprechers, SoundTap …, und wählen Sie dort Ihr WLAN.',
   addSetupBack: 'Kehren Sie dann hierher zurück.',
   addSetupWaiting: 'Der neue Lautsprecher wird gesucht…',
-  addSetupBose:
-    'Hat er noch Bose-Software und kein WLAN? Dann installieren Sie mit der SoundTap-App: Sie geht über das eigene Netzwerk des Lautsprechers.',
+  addNotFoundHint: 'Noch nicht in Ihrem WLAN? Versetzen Sie ihn in den Einrichtungsmodus: Halten Sie Preset 2 und Lautstärke − 10 Sekunden lang gedrückt, bis die Anzeige orange blinkt (Wireless Link: beide Tasten; ein SoundTouch 300 tut das von selbst, wenn er kein bekanntes WLAN findet). Verbinden Sie dann Ihr Smartphone mit dem Netzwerk des Lautsprechers, Bose …, und wählen Sie dort Ihr WLAN.',
   addSetupBoseApp:
     'Hat er noch Bose-Software und kein WLAN? Dann installieren Sie über den Einrichtungsmodus.',
   addSetupBoseGo: 'Über den Einrichtungsmodus installieren',

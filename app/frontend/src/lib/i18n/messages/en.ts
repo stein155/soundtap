@@ -573,7 +573,7 @@ const en = {
   updatingHeader: 'Updating {name}',
   // Adding a speaker (the side menu's Speaker toevoegen): SoundTap onto another SoundTouch.
   addSpeaker: 'Add speaker',
-  addIntro: 'Put SoundTap on another Bose SoundTouch at home. {name} looks for them on your Wi-Fi.',
+  addIntro: 'Put SoundTap on another Bose SoundTouch at home.',
   addSearching: 'Searching your Wi-Fi network…',
   addWithBose: 'Still with Bose software',
   addWithSoundTap: 'Already with SoundTap',
@@ -586,7 +586,6 @@ const en = {
   addNoneTitle: 'No SoundTouch speakers found',
   addNoneText: 'Is the speaker on, and on the same Wi-Fi network as {name}?',
   addSearchAgain: 'Search again',
-  addKeepsPlaying: '{name} keeps playing.',
   addOpen: 'Go to {name}',
   addAnother: 'Add another speaker',
   addFailedClock:
@@ -610,8 +609,7 @@ const en = {
     'Connect your phone to the speaker’s network, SoundTap …, and choose your Wi-Fi there.',
   addSetupBack: 'Come back here.',
   addSetupWaiting: 'Looking for the new speaker…',
-  addSetupBose:
-    'Does it still have Bose software and no Wi-Fi? Then install with the SoundTap app: it goes through the speaker’s own network.',
+  addNotFoundHint: 'Not on your Wi-Fi yet? Put it in setup mode: hold Preset 2 and Volume − for 10 seconds, until the light blinks orange (Wireless Link: both buttons; a SoundTouch 300 does this by itself when it finds no known Wi-Fi). Then connect your phone to the speaker’s network, Bose …, and choose your Wi-Fi there.',
   addSetupBoseApp:
     'Does it still have Bose software and no Wi-Fi? Then install through its setup mode.',
   addSetupBoseGo: 'Install through setup mode',

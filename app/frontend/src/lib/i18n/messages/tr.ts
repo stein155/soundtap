@@ -574,8 +574,7 @@ const tr: Messages = {
   playingWhat: 'Çalıyor: {name}',
   crashReportsTitle: 'Çökme raporları',
   addSpeaker: 'Hoparlör ekle',
-  addIntro:
-    'SoundTap’i evdeki başka bir Bose SoundTouch’a kurun. {name} onları Wi-Fi ağınızda arar.',
+  addIntro: 'SoundTap’i evdeki başka bir Bose SoundTouch’a kurun.',
   addSearching: 'Wi-Fi ağınızda aranıyor…',
   addWithBose: 'Hâlâ Bose yazılımıyla',
   addWithSoundTap: 'Zaten SoundTap ile',
@@ -588,7 +587,6 @@ const tr: Messages = {
   addNoneTitle: 'SoundTouch hoparlörü bulunamadı',
   addNoneText: 'Hoparlör açık mı ve {name} ile aynı Wi-Fi ağında mı?',
   addSearchAgain: 'Yeniden ara',
-  addKeepsPlaying: '{name} çalmaya devam ediyor.',
   addOpen: '{name} hoparlörüne git',
   addAnother: 'Başka bir hoparlör ekle',
   addFailedClock:
@@ -612,8 +610,7 @@ const tr: Messages = {
   addSetupJoin: 'Telefonunuzu hoparlörün “SoundTap …” ağına bağlayın ve orada Wi-Fi ağınızı seçin.',
   addSetupBack: 'Sonra buraya geri dönün.',
   addSetupWaiting: 'Yeni hoparlör aranıyor…',
-  addSetupBose:
-    'Hâlâ Bose yazılımı var ve Wi-Fi yok mu? O zaman SoundTap uygulamasıyla kurun: hoparlörün kendi ağı üzerinden çalışır.',
+  addNotFoundHint: 'Henüz Wi-Fi ağınızda değil mi? Kurulum moduna alın: ışık turuncu yanıp sönene kadar Preset 2 ve Ses − düğmelerini 10 saniye basılı tutun (Wireless Link: iki düğme; SoundTouch 300 bilinen bir Wi-Fi bulamadığında bunu kendisi yapar). Ardından telefonunuzu hoparlörün “Bose …” ağına bağlayın ve orada Wi-Fi ağınızı seçin.',
   addSetupBoseApp: 'Hâlâ Bose yazılımı var ve Wi-Fi yok mu? O zaman kurulum modu üzerinden kurun.',
   addSetupBoseGo: 'Kurulum modu üzerinden kur',
   stationFailed: 'Çalışmıyor',

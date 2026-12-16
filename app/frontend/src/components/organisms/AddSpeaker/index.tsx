@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Linking, Platform, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { Button } from '../../atoms/Button';
 import { Spinner } from '../../atoms/Spinner';
 import { ProgressRing } from '../../molecules/ProgressRing';
@@ -15,15 +15,12 @@ import type { InstallT } from '../../../native/install/messages';
 import { AppInstall } from './appInstall';
 import type { AppTarget } from './appTarget';
 import { a } from './look';
-import { Confirm, Failed, FoundList, Head, INSTALL_PAGE, SetupSteps, named } from './parts';
+import { Confirm, Failed, FoundList, Head, SetupSteps, named } from './parts';
 import { useAddSpeaker, type Found, type Step } from './useAddSpeaker';
 
-// The app installs through setup mode itself; a web page sends the owner to the app.
+// The app installs through setup mode itself. A web page leaves setup mode to the speaker
+// and only says how to get one onto the Wi-Fi.
 const appInstalls = Platform.OS !== 'web';
-
-const openInstallPage = () => {
-  Linking.openURL(INSTALL_PAGE).catch(() => undefined);
-};
 
 interface Ctx {
   t: TranslateFn;
@@ -47,15 +44,18 @@ interface Shown {
 
 type Views = { [K in Step['kind']]: (step: Extract<Step, { kind: K }>, c: Ctx) => Shown };
 
-const notListed = (c: Ctx) => (
-  <Button variant="ghost" onPress={c.setup}>
-    {c.t('addNotListed')}
-  </Button>
-);
+// A speaker that is not listed: the app's way through setup mode, or on a web page the hint.
+const notListed = (c: Ctx) =>
+  appInstalls ? (
+    <Button variant="ghost" onPress={c.setup}>
+      {c.t('addNotListed')}
+    </Button>
+  ) : undefined;
 
-const intro = (c: Ctx) => (
-  <Head title={c.t('addSpeaker')} text={c.t('addIntro', { name: c.speakerName })} />
-);
+const hint = (c: Ctx) =>
+  appInstalls ? null : <Text style={a.note}>{c.t('addNotFoundHint')}</Text>;
+
+const intro = (c: Ctx) => <Head title={c.t('addSpeaker')} text={c.t('addIntro')} />;
 
 const views: Views = {
   search: (_, c) => ({
@@ -67,6 +67,7 @@ const views: Views = {
           <Text style={a.waitingText}>{c.t('addSearching')}</Text>
         </View>
         <ListLoading rows={3} />
+        {hint(c)}
       </>
     ),
     actions: notListed(c),
@@ -83,6 +84,7 @@ const views: Views = {
             c.confirm(p);
           }}
         />
+        {hint(c)}
       </>
     ),
     actions: notListed(c),
@@ -99,7 +101,7 @@ const views: Views = {
           </View>
         }
       >
-        {c.t('addNoneText', { name: c.speakerName })}
+        {appInstalls ? c.t('addNoneText', { name: c.speakerName }) : c.t('addNotFoundHint')}
       </SheetEmpty>
     ),
   }),
@@ -128,7 +130,6 @@ const views: Views = {
         >
           {c.it('runText')}
         </ProgressRing>
-        <Text style={[a.text, a.centred]}>{c.t('addKeepsPlaying', { name: c.speakerName })}</Text>
       </View>
     ),
   }),
@@ -171,10 +172,7 @@ const views: Views = {
         speaker={speaker}
         clock={clock}
         it={c.it}
-        onApp={() => {
-          if (appInstalls) c.setApp({ ip: speaker.ip, speaker });
-          else openInstallPage();
-        }}
+        onApp={appInstalls ? () => c.setApp({ ip: speaker.ip, speaker }) : undefined}
       />
     ),
     actions: (
@@ -186,20 +184,17 @@ const views: Views = {
       </>
     ),
   }),
+  // Only in the app: a web page has no way here.
   setup: (_, c) => ({
     body: (
       <>
         <SetupSteps t={c.it} />
-        <Text style={a.note}>{c.t(appInstalls ? 'addSetupBoseApp' : 'addSetupBose')}</Text>
+        <Text style={a.note}>{c.t('addSetupBoseApp')}</Text>
       </>
     ),
-    actions: appInstalls ? (
+    actions: (
       <Button variant="ghost" onPress={() => c.setApp('unseen')}>
         {c.t('addSetupBoseGo')}
-      </Button>
-    ) : (
-      <Button variant="ghost" onPress={openInstallPage}>
-        {c.t('addWithApp')}
       </Button>
     ),
   }),
@@ -256,7 +251,7 @@ function useJoined(rooms: Room[], waiting: boolean, find: () => void): void {
 
 // Speaker toevoegen (the side menu): puts SoundTap on another SoundTouch. This speaker
 // searches its Wi-Fi for ones with Bose's software and installs SoundTap on one over the
-// network; one that is not on the Wi-Fi goes through setup mode.
+// network; in the app, one that is not on the Wi-Fi goes through setup mode.
 export function AddSpeaker({
   rooms,
   speakerName,

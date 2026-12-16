@@ -64,19 +64,36 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ deviceID: 'A0F6FD000001' }));
 });
 
-it('says when it finds nothing, and shows the way to setup mode', async () => {
-  const user = userEvent.setup();
+// A web page does nothing with setup mode: it names the keys, and nothing else.
+it('says when it finds nothing, with the keys for setup mode', async () => {
   vi.mocked(getJSON).mockResolvedValueOnce([]);
   const view = renderWithI18n(
     <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
   );
   expect(await view.findByText('No SoundTouch speakers found')).toBeVisible();
-  expect(view.getByText(/same Wi-Fi network as Living room/u)).toBeVisible();
-  await user.click(view.getByText('My speaker is not listed'));
-  expect(view.getByText('Put the speaker in setup mode')).toBeVisible();
-  expect(view.getByText('Hold Preset 2 and Volume − for 10 seconds.')).toBeVisible();
-  await user.click(view.getByText('SoundTouch 300'));
-  expect(view.getByText(/has no key for this/u)).toBeVisible();
+  expect(view.getByText(/hold Preset 2 and Volume − for 10 seconds/u)).toBeVisible();
+  expect(view.queryByText(/Living room/u)).toBeNull();
+  expect(view.queryByText('My speaker is not listed')).toBeNull();
+  expect(view.queryByText(/SoundTap app/u)).toBeNull();
+});
+
+it('offers no app when Bose software does not start the install', async () => {
+  const user = userEvent.setup();
+  vi.mocked(getJSON)
+    .mockResolvedValueOnce([study])
+    .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+    .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` });
+  vi.mocked(sendWithin).mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 502 }));
+  const view = renderWithI18n(
+    <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
+  );
+  expect(await view.findByText('Put SoundTap on another Bose SoundTouch at home.')).toBeVisible();
+  await user.click(await view.findByText('Install'));
+  await user.click(view.getByRole('checkbox'));
+  await user.click(view.getByText('Install SoundTap'));
+  expect(await view.findByText('That did not work')).toBeVisible();
+  expect(view.getByText('With a computer')).toBeVisible();
+  expect(view.queryByText(/SoundTap app/u)).toBeNull();
 });
 
 it('recovers from missed progress and restart reads without repeating start', async () => {

@@ -15,6 +15,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - The app, installer and Google Play listing describe SoundTap as firmware for Bose SoundTouch speakers. The compatibility guide distinguishes tested SoundTouch models, untested models and blocked installations.
 - The release guides and bootloader tools now use the same SoundTap name across models.
+- Add Speaker in the web app stands on its own: it no longer points to the SoundTap app, and for a speaker that is not on the Wi-Fi yet it shows how to put it in setup mode with its own keys.
 - The owner confirmed on 2026-12-15 that USB-stick recovery and returning to Bose by USB stick both worked on the SoundTouch 20.
 
 ### Fixed

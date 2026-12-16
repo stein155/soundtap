@@ -567,8 +567,7 @@ const ko: Messages = {
   playingWhat: '재생 중: {name}',
   crashReportsTitle: '충돌 보고서',
   addSpeaker: '스피커 추가',
-  addIntro:
-    '집에 있는 다른 Bose SoundTouch에 SoundTap을 설치합니다. {name}이(가) Wi-Fi에서 스피커를 찾습니다.',
+  addIntro: '집에 있는 다른 Bose SoundTouch에 SoundTap을 설치합니다.',
   addSearching: 'Wi-Fi 네트워크 검색 중…',
   addWithBose: '아직 Bose 소프트웨어 사용 중',
   addWithSoundTap: '이미 SoundTap 사용 중',
@@ -581,7 +580,6 @@ const ko: Messages = {
   addNoneTitle: 'SoundTouch 스피커를 찾을 수 없습니다',
   addNoneText: '스피커가 켜져 있고 {name}과(와) 같은 Wi-Fi 네트워크에 있습니까?',
   addSearchAgain: '다시 검색',
-  addKeepsPlaying: '{name}은(는) 계속 재생됩니다.',
   addOpen: '{name}(으)로 이동',
   addAnother: '다른 스피커 추가',
   addFailedClock:
@@ -605,8 +603,7 @@ const ko: Messages = {
     '휴대폰을 스피커의 네트워크 “SoundTap …”에 연결한 다음 거기서 Wi-Fi를 선택하십시오.',
   addSetupBack: '그런 다음 여기로 돌아오십시오.',
   addSetupWaiting: '새 스피커를 찾는 중…',
-  addSetupBose:
-    '아직 Bose 소프트웨어이고 Wi-Fi에 연결되지 않았습니까? 그러면 SoundTap 앱으로 설치하십시오. 스피커 자체 네트워크를 통해 설치됩니다.',
+  addNotFoundHint: '아직 Wi-Fi에 연결되지 않았습니까? 설정 모드로 전환하십시오. 표시등이 주황색으로 깜박일 때까지 Preset 2와 볼륨 − 버튼을 10초 동안 누르고 있으십시오(Wireless Link: 두 버튼 모두, SoundTouch 300은 알고 있는 Wi-Fi를 찾지 못하면 스스로 전환됩니다). 그런 다음 휴대폰을 스피커의 네트워크 “Bose …”에 연결하고 거기서 Wi-Fi를 선택하십시오.',
   addSetupBoseApp:
     '아직 Bose 소프트웨어이고 Wi-Fi에 연결되지 않았습니까? 그러면 설정 모드를 통해 설치하십시오.',
   addSetupBoseGo: '설정 모드로 설치',

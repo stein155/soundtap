@@ -579,8 +579,7 @@ const pl: Messages = {
   playingWhat: 'Odtwarzanie: {name}',
   crashReportsTitle: 'Raporty o awariach',
   addSpeaker: 'Dodaj głośnik',
-  addIntro:
-    'Zainstaluj SoundTap na innym głośniku Bose SoundTouch w domu. {name} szuka ich w Twojej sieci Wi-Fi.',
+  addIntro: 'Zainstaluj SoundTap na innym głośniku Bose SoundTouch w domu.',
   addSearching: 'Wyszukiwanie w Twojej sieci Wi-Fi…',
   addWithBose: 'Nadal z oprogramowaniem Bose',
   addWithSoundTap: 'Już z SoundTap',
@@ -593,7 +592,6 @@ const pl: Messages = {
   addNoneTitle: 'Nie znaleziono głośników SoundTouch',
   addNoneText: 'Czy głośnik jest włączony i jest w tej samej sieci Wi-Fi co {name}?',
   addSearchAgain: 'Szukaj ponownie',
-  addKeepsPlaying: '{name} nadal gra.',
   addOpen: 'Przejdź do: {name}',
   addAnother: 'Dodaj kolejny głośnik',
   addFailedClock:
@@ -617,8 +615,7 @@ const pl: Messages = {
   addSetupJoin: 'Połącz telefon z siecią głośnika „SoundTap …” i wybierz tam swoją sieć Wi-Fi.',
   addSetupBack: 'Wróć tutaj.',
   addSetupWaiting: 'Szukanie nowego głośnika…',
-  addSetupBose:
-    'Nadal ma oprogramowanie Bose i nie ma Wi-Fi? Zainstaluj wtedy w aplikacji SoundTap: działa przez własną sieć głośnika.',
+  addNotFoundHint: 'Nie jest jeszcze w Twojej sieci Wi-Fi? Przełącz go w tryb konfiguracji: przytrzymaj Preset 2 i Głośność − przez 10 sekund, aż lampka zacznie migać na pomarańczowo (Wireless Link: oba przyciski; SoundTouch 300 robi to sam, gdy nie znajdzie znanej sieci Wi-Fi). Następnie połącz telefon z siecią głośnika „Bose …” i wybierz tam swoją sieć Wi-Fi.',
   addSetupBoseApp:
     'Nadal ma oprogramowanie Bose i nie ma Wi-Fi? Zainstaluj wtedy przez tryb konfiguracji.',
   addSetupBoseGo: 'Zainstaluj przez tryb konfiguracji',

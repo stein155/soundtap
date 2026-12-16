@@ -574,8 +574,7 @@ const nb: Messages = {
   playingWhat: 'Spiller {name}',
   crashReportsTitle: 'Krasjrapporter',
   addSpeaker: 'Legg til høyttaler',
-  addIntro:
-    'Sett SoundTap på en annen Bose SoundTouch hjemme. {name} leter etter dem på Wi-Fi-nettverket ditt.',
+  addIntro: 'Sett SoundTap på en annen Bose SoundTouch hjemme.',
   addSearching: 'Søker på Wi-Fi-nettverket ditt …',
   addWithBose: 'Fortsatt med Bose-programvare',
   addWithSoundTap: 'Allerede med SoundTap',
@@ -588,7 +587,6 @@ const nb: Messages = {
   addNoneTitle: 'Fant ingen SoundTouch-høyttalere',
   addNoneText: 'Er høyttaleren på, og på samme Wi-Fi-nettverk som {name}?',
   addSearchAgain: 'Søk igjen',
-  addKeepsPlaying: '{name} spiller videre.',
   addOpen: 'Gå til {name}',
   addAnother: 'Legg til en høyttaler til',
   addFailedClock:
@@ -613,8 +611,7 @@ const nb: Messages = {
     'Koble telefonen til nettverket til høyttaleren, «SoundTap …», og velg Wi-Fi-nettverket ditt der.',
   addSetupBack: 'Kom tilbake hit.',
   addSetupWaiting: 'Ser etter den nye høyttaleren …',
-  addSetupBose:
-    'Har den fortsatt Bose-programvare og ikke Wi-Fi? Installer da med SoundTap-appen: den går via høyttalerens eget nettverk.',
+  addNotFoundHint: 'Er den ikke på Wi-Fi-nettverket ditt ennå? Sett den i oppsettmodus: hold inne Preset 2 og Volum − i 10 sekunder, til lyset blinker oransje (Wireless Link: begge knappene; en SoundTouch 300 gjør dette selv når den ikke finner et kjent Wi-Fi-nettverk). Koble deretter telefonen til nettverket til høyttaleren, «Bose …», og velg Wi-Fi-nettverket ditt der.',
   addSetupBoseApp:
     'Har den fortsatt Bose-programvare og ikke Wi-Fi? Installer da via oppsettmodusen.',
   addSetupBoseGo: 'Installer via oppsettmodus',

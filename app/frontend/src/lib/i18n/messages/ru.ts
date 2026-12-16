@@ -573,8 +573,7 @@ const ru: Messages = {
   playingWhat: 'Играет: {name}',
   crashReportsTitle: 'Отчеты о сбоях',
   addSpeaker: 'Добавить динамик',
-  addIntro:
-    'Установите SoundTap на другой Bose SoundTouch дома. {name} ищет их в вашей сети Wi-Fi.',
+  addIntro: 'Установите SoundTap на другой Bose SoundTouch дома.',
   addSearching: 'Поиск в вашей сети Wi-Fi…',
   addWithBose: 'Еще с программным обеспечением Bose',
   addWithSoundTap: 'Уже с SoundTap',
@@ -587,7 +586,6 @@ const ru: Messages = {
   addNoneTitle: 'Динамики SoundTouch не найдены',
   addNoneText: 'Динамик включен и подключен к той же сети Wi-Fi, что и {name}?',
   addSearchAgain: 'Искать снова',
-  addKeepsPlaying: '{name} продолжает играть.',
   addOpen: 'Перейти к {name}',
   addAnother: 'Добавить еще один динамик',
   addFailedClock:
@@ -611,8 +609,7 @@ const ru: Messages = {
   addSetupJoin: 'Подключите телефон к сети динамика «SoundTap …» и выберите там свою сеть Wi-Fi.',
   addSetupBack: 'Затем вернитесь сюда.',
   addSetupWaiting: 'Поиск нового динамика…',
-  addSetupBose:
-    'На нем еще программное обеспечение Bose и нет Wi-Fi? Тогда установите через приложение SoundTap: оно работает через собственную сеть динамика.',
+  addNotFoundHint: 'Динамик еще не подключен к вашей сети Wi-Fi? Переведите его в режим настройки: удерживайте Preset 2 и Громкость − 10 секунд, пока индикатор не замигает оранжевым (Wireless Link: обе кнопки; SoundTouch 300 делает это сам, если не находит знакомую сеть Wi-Fi). Затем подключите телефон к сети динамика «Bose …» и выберите там свою сеть Wi-Fi.',
   addSetupBoseApp:
     'На нем еще программное обеспечение Bose и нет Wi-Fi? Тогда установите через режим настройки.',
   addSetupBoseGo: 'Установить через режим настройки',

@@ -579,8 +579,7 @@ const pt: Messages = {
   playingWhat: 'Tocando {name}',
   crashReportsTitle: 'Relatórios de falha',
   addSpeaker: 'Adicionar alto-falante',
-  addIntro:
-    'Coloque o SoundTap em outro Bose SoundTouch da sua casa. {name} procura por eles no seu Wi-Fi.',
+  addIntro: 'Coloque o SoundTap em outro Bose SoundTouch da sua casa.',
   addSearching: 'Procurando na sua rede Wi-Fi…',
   addWithBose: 'Ainda com software da Bose',
   addWithSoundTap: 'Já com SoundTap',
@@ -593,7 +592,6 @@ const pt: Messages = {
   addNoneTitle: 'Nenhum alto-falante SoundTouch encontrado',
   addNoneText: 'O alto-falante está ligado e na mesma rede Wi-Fi que {name}?',
   addSearchAgain: 'Procurar de novo',
-  addKeepsPlaying: '{name} continua tocando.',
   addOpen: 'Ir para {name}',
   addAnother: 'Adicionar outro alto-falante',
   addFailedClock:
@@ -616,8 +614,7 @@ const pt: Messages = {
   addSetupJoin: 'Conecte seu celular à rede do alto-falante, “SoundTap …”, e escolha seu Wi-Fi lá.',
   addSetupBack: 'Depois volte aqui.',
   addSetupWaiting: 'Procurando o novo alto-falante…',
-  addSetupBose:
-    'Ele ainda tem o software da Bose e está sem Wi-Fi? Então instale com o app SoundTap: ele usa a própria rede do alto-falante.',
+  addNotFoundHint: 'Ainda não está no seu Wi-Fi? Coloque-o no modo de configuração: mantenha pressionados Preset 2 e Volume − por 10 segundos, até a luz piscar em âmbar (Wireless Link: os dois botões; um SoundTouch 300 faz isso sozinho quando não encontra um Wi-Fi conhecido). Depois conecte seu celular à rede do alto-falante, “Bose …”, e escolha seu Wi-Fi lá.',
   addSetupBoseApp:
     'Ele ainda tem o software da Bose e está sem Wi-Fi? Então instale pelo modo de configuração.',
   addSetupBoseGo: 'Instalar pelo modo de configuração',

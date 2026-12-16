@@ -580,8 +580,7 @@ const fi: Messages = {
   playingWhat: 'Toistetaan: {name}',
   crashReportsTitle: 'Kaatumisraportit',
   addSpeaker: 'Lisää kaiutin',
-  addIntro:
-    'Asenna SoundTap toiseen kotisi Bose SoundTouchiin. {name} etsii niitä Wi-Fi-verkostasi.',
+  addIntro: 'Asenna SoundTap toiseen kotisi Bose SoundTouchiin.',
   addSearching: 'Etsitään Wi-Fi-verkostasi…',
   addWithBose: 'Vielä Bosen ohjelmistolla',
   addWithSoundTap: 'Jo SoundTapilla',
@@ -594,7 +593,6 @@ const fi: Messages = {
   addNoneTitle: 'SoundTouch-kaiuttimia ei löytynyt',
   addNoneText: 'Onko kaiutin päällä ja samassa Wi-Fi-verkossa kuin {name}?',
   addSearchAgain: 'Etsi uudelleen',
-  addKeepsPlaying: '{name} jatkaa toistoa.',
   addOpen: 'Siirry: {name}',
   addAnother: 'Lisää toinen kaiutin',
   addFailedClock:
@@ -619,8 +617,7 @@ const fi: Messages = {
     'Yhdistä puhelimesi kaiuttimen verkkoon, SoundTap …, ja valitse siellä Wi-Fi-verkkosi.',
   addSetupBack: 'Palaa sitten tänne.',
   addSetupWaiting: 'Etsitään uutta kaiutinta…',
-  addSetupBose:
-    'Onko siinä vielä Bosen ohjelmisto eikä Wi-Fi-yhteyttä? Asenna silloin SoundTap-sovelluksella: se toimii kaiuttimen oman verkon kautta.',
+  addNotFoundHint: 'Eikö se ole vielä Wi-Fi-verkossasi? Aseta se asetustilaan: pidä Preset 2 ja Äänenvoimakkuus − painettuna 10 sekunnin ajan, kunnes valo vilkkuu oranssina (Wireless Link: molemmat painikkeet; SoundTouch 300 tekee tämän itse, kun se ei löydä tuttua Wi-Fi-verkkoa). Yhdistä sitten puhelimesi kaiuttimen verkkoon, Bose …, ja valitse siellä Wi-Fi-verkkosi.',
   addSetupBoseApp:
     'Onko siinä vielä Bosen ohjelmisto eikä Wi-Fi-yhteyttä? Asenna silloin asetustilan kautta.',
   addSetupBoseGo: 'Asenna asetustilan kautta',

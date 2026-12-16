@@ -586,8 +586,7 @@ const fr: Messages = {
   playingWhat: 'En lecture : {name}',
   crashReportsTitle: 'Rapports de plantage',
   addSpeaker: 'Ajouter une enceinte',
-  addIntro:
-    'Installez SoundTap sur une autre Bose SoundTouch chez vous. {name} les recherche sur votre Wi-Fi.',
+  addIntro: 'Installez SoundTap sur une autre Bose SoundTouch chez vous.',
   addSearching: 'Recherche sur votre réseau Wi-Fi…',
   addWithBose: 'Encore avec le logiciel Bose',
   addWithSoundTap: 'Déjà avec SoundTap',
@@ -600,7 +599,6 @@ const fr: Messages = {
   addNoneTitle: 'Aucune enceinte SoundTouch trouvée',
   addNoneText: 'L’enceinte est-elle allumée et sur le même réseau Wi-Fi que {name} ?',
   addSearchAgain: 'Rechercher à nouveau',
-  addKeepsPlaying: '{name} continue de jouer.',
   addOpen: 'Aller à {name}',
   addAnother: 'Ajouter une autre enceinte',
   addFailedClock:
@@ -626,8 +624,7 @@ const fr: Messages = {
     'Connectez votre téléphone au réseau de l’enceinte, SoundTap …, puis choisissez-y votre Wi-Fi.',
   addSetupBack: 'Revenez ensuite ici.',
   addSetupWaiting: 'Recherche de la nouvelle enceinte…',
-  addSetupBose:
-    'Elle a encore le logiciel Bose et pas de Wi-Fi ? Installez alors avec l’app SoundTap : elle passe par le propre réseau de l’enceinte.',
+  addNotFoundHint: 'Pas encore sur votre Wi-Fi ? Mettez-la en mode configuration : maintenez Preset 2 et Volume − enfoncés pendant 10 secondes, jusqu’à ce que le voyant clignote en orange (Wireless Link : les deux boutons ; une SoundTouch 300 le fait d’elle-même si elle ne trouve aucun Wi-Fi connu). Connectez ensuite votre téléphone au réseau de l’enceinte, Bose …, puis choisissez-y votre Wi-Fi.',
   addSetupBoseApp:
     'Elle a encore le logiciel Bose et pas de Wi-Fi ? Installez alors via le mode configuration.',
   addSetupBoseGo: 'Installer via le mode configuration',

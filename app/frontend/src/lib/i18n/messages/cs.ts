@@ -574,8 +574,7 @@ const cs: Messages = {
   playingWhat: 'Hraje {name}',
   crashReportsTitle: 'Hlášení o pádech',
   addSpeaker: 'Přidat reproduktor',
-  addIntro:
-    'Nainstalujte SoundTap do dalšího reproduktoru Bose SoundTouch u vás doma. {name} je hledá ve vaší síti Wi-Fi.',
+  addIntro: 'Nainstalujte SoundTap do dalšího reproduktoru Bose SoundTouch u vás doma.',
   addSearching: 'Hledání ve vaší síti Wi-Fi…',
   addWithBose: 'Ještě má software Bose',
   addWithSoundTap: 'Už má SoundTap',
@@ -588,7 +587,6 @@ const cs: Messages = {
   addNoneTitle: 'Nebyly nalezeny žádné reproduktory SoundTouch',
   addNoneText: 'Je reproduktor zapnutý a ve stejné síti Wi-Fi jako {name}?',
   addSearchAgain: 'Hledat znovu',
-  addKeepsPlaying: '{name} hraje dál.',
   addOpen: 'Přejít na {name}',
   addAnother: 'Přidat další reproduktor',
   addFailedClock:
@@ -612,8 +610,7 @@ const cs: Messages = {
   addSetupJoin: 'Připojte telefon k síti reproduktoru, SoundTap …, a tam vyberte svou síť Wi-Fi.',
   addSetupBack: 'Pak se vraťte sem.',
   addSetupWaiting: 'Hledání nového reproduktoru…',
-  addSetupBose:
-    'Má ještě software Bose a nemá Wi-Fi? Pak instalujte pomocí aplikace SoundTap: ta jde přes vlastní síť reproduktoru.',
+  addNotFoundHint: 'Ještě není ve vaší síti Wi-Fi? Přepněte ho do režimu nastavení: podržte Preset 2 a Hlasitost − po dobu 10 sekund, dokud kontrolka nezačne blikat oranžově (Wireless Link: obě tlačítka; SoundTouch 300 to udělá sám, když nenajde žádnou známou síť Wi-Fi). Pak připojte telefon k síti reproduktoru, Bose …, a tam vyberte svou síť Wi-Fi.',
   addSetupBoseApp: 'Má ještě software Bose a nemá Wi-Fi? Pak instalujte přes režim nastavení.',
   addSetupBoseGo: 'Instalovat přes režim nastavení',
   stationFailed: 'Nefunguje',

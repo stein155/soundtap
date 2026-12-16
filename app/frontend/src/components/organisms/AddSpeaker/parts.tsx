@@ -258,7 +258,8 @@ export function Failed({
   readonly clock: boolean;
   // The install wizard's own words (native/install/messages).
   readonly it: InstallT;
-  readonly onApp: () => void;
+  // The app's own install through setup mode; a web page has none.
+  readonly onApp?: () => void;
 }): ReactElement {
   const { t } = useI18n();
   const way = (title: string, text: string, onPress: () => void) => (
@@ -277,7 +278,7 @@ export function Failed({
         text={t(clock ? 'addFailedClock' : 'addFailedOther', { name: speaker.name })}
       />
       <Section title={t('addOtherWays')} />
-      {way(t('addWithApp'), t('addWithAppText'), onApp)}
+      {onApp && way(t('addWithApp'), t('addWithAppText'), onApp)}
       {way(t('addWithComputer'), t('addWithComputerText'), () => {
         Linking.openURL(INSTALL_PAGE).catch(() => undefined);
       })}

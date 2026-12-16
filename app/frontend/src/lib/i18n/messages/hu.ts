@@ -580,8 +580,7 @@ const hu: Messages = {
   playingWhat: 'Most szól: {name}',
   crashReportsTitle: 'Összeomlási jelentések',
   addSpeaker: 'Hangszóró hozzáadása',
-  addIntro:
-    'Tegye fel a SoundTapet egy másik otthoni Bose SoundTouchra. {name} megkeresi őket a Wi-Fi-hálózatán.',
+  addIntro: 'Tegye fel a SoundTapet egy másik otthoni Bose SoundTouchra.',
   addSearching: 'Keresés a Wi-Fi-hálózatán…',
   addWithBose: 'Még Bose szoftverrel',
   addWithSoundTap: 'Már SoundTappel',
@@ -594,7 +593,6 @@ const hu: Messages = {
   addNoneTitle: 'Nem található SoundTouch hangszóró',
   addNoneText: 'Be van kapcsolva a hangszóró, és ugyanazon a Wi-Fi-hálózaton van, mint {name}?',
   addSearchAgain: 'Keresés újra',
-  addKeepsPlaying: '{name} tovább szól.',
   addOpen: 'Ugrás ide: {name}',
   addAnother: 'Másik hangszóró hozzáadása',
   addFailedClock:
@@ -620,8 +618,7 @@ const hu: Messages = {
     'Csatlakoztassa a telefonját a hangszóró hálózatához, SoundTap …, és ott válassza ki a Wi-Fi-hálózatát.',
   addSetupBack: 'Ezután térjen vissza ide.',
   addSetupWaiting: 'Az új hangszóró keresése…',
-  addSetupBose:
-    'Még Bose szoftver van rajta, és nincs Wi-Fi-je? Akkor telepítsen a SoundTap alkalmazással: az a hangszóró saját hálózatán keresztül működik.',
+  addNotFoundHint: 'Még nincs a Wi-Fi-hálózatán? Kapcsolja beállítási módba: tartsa lenyomva a Preset 2 és a Hangerő − gombot 10 másodpercig, amíg a jelzőfény borostyánsárgán nem villog (Wireless Link: mindkét gomb; a SoundTouch 300 ezt magától teszi, ha nem talál ismert Wi-Fi-hálózatot). Ezután csatlakoztassa a telefonját a hangszóró hálózatához, Bose …, és ott válassza ki a Wi-Fi-hálózatát.',
   addSetupBoseApp:
     'Még Bose szoftver van rajta, és nincs Wi-Fi-je? Akkor telepítsen a beállítási módon keresztül.',
   addSetupBoseGo: 'Telepítés beállítási módban',

@@ -540,7 +540,7 @@ const zhHant: Messages = {
   playingWhat: '正在播放：{name}',
   crashReportsTitle: '當機報告',
   addSpeaker: '新增揚聲器',
-  addIntro: '將 SoundTap 安裝到家中的其他 Bose SoundTouch 上。{name} 會在您的 Wi-Fi 中尋找它們。',
+  addIntro: '將 SoundTap 安裝到家中的其他 Bose SoundTouch 上。',
   addSearching: '正在搜尋您的 Wi-Fi 網路…',
   addWithBose: '仍在使用 Bose 軟體',
   addWithSoundTap: '已在使用 SoundTap',
@@ -552,7 +552,6 @@ const zhHant: Messages = {
   addNoneTitle: '找不到 SoundTouch 揚聲器',
   addNoneText: '揚聲器是否已開啟，並與 {name} 連接同一個 Wi-Fi 網路？',
   addSearchAgain: '重新搜尋',
-  addKeepsPlaying: '{name} 會繼續播放。',
   addOpen: '前往 {name}',
   addAnother: '再新增一個揚聲器',
   addFailedClock:
@@ -574,8 +573,7 @@ const zhHant: Messages = {
   addSetupJoin: '將手機連線到揚聲器的網路「SoundTap …」，然後在那裡選擇您的 Wi-Fi。',
   addSetupBack: '然後回到這裡。',
   addSetupWaiting: '正在尋找新揚聲器…',
-  addSetupBose:
-    '它仍是 Bose 軟體且沒有 Wi-Fi？請使用 SoundTap 應用程式安裝：它會透過揚聲器自己的網路進行。',
+  addNotFoundHint: '還沒有連接到您的 Wi-Fi？請讓它進入設定模式：同時按住 Preset 2 和音量 − 10 秒，直到指示燈呈琥珀色閃爍（Wireless Link：同時按住兩個按鈕；SoundTouch 300 在找不到已知的 Wi-Fi 時會自動進入）。然後將手機連線到揚聲器的網路「Bose …」，並在那裡選擇您的 Wi-Fi。',
   addSetupBoseApp: '它仍是 Bose 軟體且沒有 Wi-Fi？請透過設定模式安裝。',
   addSetupBoseGo: '透過設定模式安裝',
   stationFailed: '無法播放',

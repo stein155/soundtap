@@ -576,8 +576,7 @@ const sl: Messages = {
   playingWhat: 'Predvaja: {name}',
   crashReportsTitle: 'Poročila o sesutjih',
   addSpeaker: 'Dodaj zvočnik',
-  addIntro:
-    'Namestite SoundTap na drug zvočnik Bose SoundTouch doma. {name} jih išče v vašem omrežju Wi-Fi.',
+  addIntro: 'Namestite SoundTap na drug zvočnik Bose SoundTouch doma.',
   addSearching: 'Iskanje v vašem omrežju Wi-Fi …',
   addWithBose: 'Še s programsko opremo Bose',
   addWithSoundTap: 'Že s SoundTap',
@@ -590,7 +589,6 @@ const sl: Messages = {
   addNoneTitle: 'Ni najdenih zvočnikov SoundTouch',
   addNoneText: 'Ali je zvočnik vklopljen in v istem omrežju Wi-Fi kot {name}?',
   addSearchAgain: 'Išči znova',
-  addKeepsPlaying: '{name} predvaja naprej.',
   addOpen: 'Pojdi na {name}',
   addAnother: 'Dodaj še en zvočnik',
   addFailedClock:
@@ -614,8 +612,7 @@ const sl: Messages = {
     'Povežite telefon z omrežjem zvočnika „SoundTap …“ in tam izberite svoje omrežje Wi-Fi.',
   addSetupBack: 'Nato se vrnite sem.',
   addSetupWaiting: 'Iskanje novega zvočnika …',
-  addSetupBose:
-    'Ima še programsko opremo Bose in nima Wi-Fi? Potem namestite z aplikacijo SoundTap: ta gre prek zvočnikovega lastnega omrežja.',
+  addNotFoundHint: 'Še ni v vašem omrežju Wi-Fi? Preklopite ga v način nastavitve: držite Preset 2 in Glasnost − 10 sekund, dokler lučka ne utripa oranžno (Wireless Link: obe tipki; SoundTouch 300 to naredi sam, ko ne najde znanega omrežja Wi-Fi). Nato povežite telefon z omrežjem zvočnika „Bose …“ in tam izberite svoje omrežje Wi-Fi.',
   addSetupBoseApp:
     'Ima še programsko opremo Bose in nima Wi-Fi? Potem namestite prek načina nastavitve.',
   addSetupBoseGo: 'Namesti prek načina nastavitve',

@@ -586,8 +586,7 @@ const el: Messages = {
   playingWhat: 'Παίζει {name}',
   crashReportsTitle: 'Αναφορές κατάρρευσης',
   addSpeaker: 'Προσθήκη ηχείου',
-  addIntro:
-    'Βάλτε το SoundTap σε ένα ακόμη Bose SoundTouch στο σπίτι σας. Το {name} τα αναζητά στο Wi-Fi σας.',
+  addIntro: 'Βάλτε το SoundTap σε ένα ακόμη Bose SoundTouch στο σπίτι σας.',
   addSearching: 'Αναζήτηση στο δίκτυο Wi-Fi σας…',
   addWithBose: 'Ακόμη με λογισμικό της Bose',
   addWithSoundTap: 'Ήδη με SoundTap',
@@ -600,7 +599,6 @@ const el: Messages = {
   addNoneTitle: 'Δεν βρέθηκαν ηχεία SoundTouch',
   addNoneText: 'Είναι το ηχείο αναμμένο και στο ίδιο δίκτυο Wi-Fi με το {name};',
   addSearchAgain: 'Νέα αναζήτηση',
-  addKeepsPlaying: 'Το {name} συνεχίζει να παίζει.',
   addOpen: 'Μετάβαση στο {name}',
   addAnother: 'Προσθήκη άλλου ηχείου',
   addFailedClock:
@@ -626,8 +624,7 @@ const el: Messages = {
     'Συνδέστε το τηλέφωνό σας στο δίκτυο του ηχείου, SoundTap …, και επιλέξτε εκεί το Wi-Fi σας.',
   addSetupBack: 'Μετά επιστρέψτε εδώ.',
   addSetupWaiting: 'Αναζήτηση του νέου ηχείου…',
-  addSetupBose:
-    'Έχει ακόμη λογισμικό της Bose και δεν έχει Wi-Fi; Τότε κάντε εγκατάσταση με την εφαρμογή SoundTap: συνδέεται στο δίκτυο του ίδιου του ηχείου.',
+  addNotFoundHint: 'Δεν είναι ακόμη στο Wi-Fi σας; Θέστε το σε λειτουργία ρύθμισης: κρατήστε πατημένα τα Preset 2 και Ένταση − για 10 δευτερόλεπτα, μέχρι η λυχνία να αναβοσβήνει πορτοκαλί (Wireless Link: και τα δύο κουμπιά· ένα SoundTouch 300 το κάνει μόνο του όταν δεν βρίσκει γνωστό Wi-Fi). Στη συνέχεια συνδέστε το τηλέφωνό σας στο δίκτυο του ηχείου, Bose …, και επιλέξτε εκεί το Wi-Fi σας.',
   addSetupBoseApp:
     'Έχει ακόμη λογισμικό της Bose και δεν έχει Wi-Fi; Τότε κάντε εγκατάσταση μέσω της λειτουργίας ρύθμισης.',
   addSetupBoseGo: 'Εγκατάσταση μέσω λειτουργίας ρύθμισης',

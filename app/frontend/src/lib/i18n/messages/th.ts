@@ -542,7 +542,7 @@ const th: Messages = {
   playingWhat: 'กำลังเล่น {name}',
   crashReportsTitle: 'รายงานข้อขัดข้อง',
   addSpeaker: 'เพิ่มลำโพง',
-  addIntro: 'ติดตั้ง SoundTap บน Bose SoundTouch เครื่องอื่นในบ้าน {name} จะค้นหาลำโพงใน Wi-Fi ของคุณ',
+  addIntro: 'ติดตั้ง SoundTap บน Bose SoundTouch เครื่องอื่นในบ้าน',
   addSearching: 'กำลังค้นหาในเครือข่าย Wi-Fi ของคุณ…',
   addWithBose: 'ยังใช้ซอฟต์แวร์ของ Bose',
   addWithSoundTap: 'ใช้ SoundTap อยู่แล้ว',
@@ -554,7 +554,6 @@ const th: Messages = {
   addNoneTitle: 'ไม่พบลำโพง SoundTouch',
   addNoneText: 'ลำโพงเปิดอยู่ และอยู่ในเครือข่าย Wi-Fi เดียวกับ {name} หรือไม่',
   addSearchAgain: 'ค้นหาอีกครั้ง',
-  addKeepsPlaying: '{name} ยังเล่นต่อไป',
   addOpen: 'ไปที่ {name}',
   addAnother: 'เพิ่มลำโพงอีกเครื่อง',
   addFailedClock:
@@ -576,8 +575,7 @@ const th: Messages = {
   addSetupJoin: 'เชื่อมต่อโทรศัพท์กับเครือข่ายของลำโพง “SoundTap …” แล้วเลือก Wi-Fi ของคุณที่นั่น',
   addSetupBack: 'แล้วกลับมาที่นี่',
   addSetupWaiting: 'กำลังค้นหาลำโพงใหม่…',
-  addSetupBose:
-    'ลำโพงยังใช้ซอฟต์แวร์ของ Bose และไม่มี Wi-Fi ใช่ไหม ให้ติดตั้งด้วยแอป SoundTap ซึ่งจะเชื่อมต่อผ่านเครือข่ายของลำโพงเอง',
+  addNotFoundHint: 'ลำโพงยังไม่ได้เชื่อมต่อ Wi-Fi ของคุณใช่ไหม ให้เข้าสู่โหมดตั้งค่า: กด Preset 2 และ ระดับเสียง − ค้างไว้ 10 วินาที จนไฟกะพริบเป็นสีส้ม (Wireless Link: กดทั้งสองปุ่ม ส่วน SoundTouch 300 จะเข้าโหมดนี้เองเมื่อไม่พบ Wi-Fi ที่รู้จัก) จากนั้นเชื่อมต่อโทรศัพท์กับเครือข่ายของลำโพง “Bose …” แล้วเลือก Wi-Fi ของคุณที่นั่น',
   addSetupBoseApp: 'ลำโพงยังใช้ซอฟต์แวร์ของ Bose และไม่มี Wi-Fi ใช่ไหม ให้ติดตั้งผ่านโหมดตั้งค่า',
   addSetupBoseGo: 'ติดตั้งผ่านโหมดตั้งค่า',
   stationFailed: 'ใช้งานไม่ได้',

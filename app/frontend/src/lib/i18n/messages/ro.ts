@@ -580,8 +580,7 @@ const ro: Messages = {
   playingWhat: 'Se redă {name}',
   crashReportsTitle: 'Rapoarte de blocare',
   addSpeaker: 'Adăugați un difuzor',
-  addIntro:
-    'Instalați SoundTap pe un alt Bose SoundTouch din casă. {name} le caută în rețeaua Wi-Fi.',
+  addIntro: 'Instalați SoundTap pe un alt Bose SoundTouch din casă.',
   addSearching: 'Se caută în rețeaua Wi-Fi…',
   addWithBose: 'Încă cu software Bose',
   addWithSoundTap: 'Deja cu SoundTap',
@@ -594,7 +593,6 @@ const ro: Messages = {
   addNoneTitle: 'Nu s-a găsit niciun difuzor SoundTouch',
   addNoneText: 'Difuzorul este pornit și în aceeași rețea Wi-Fi ca {name}?',
   addSearchAgain: 'Căutați din nou',
-  addKeepsPlaying: '{name} continuă să redea.',
   addOpen: 'Mergeți la {name}',
   addAnother: 'Adăugați încă un difuzor',
   addFailedClock:
@@ -619,8 +617,7 @@ const ro: Messages = {
     'Conectați telefonul la rețeaua difuzorului, „SoundTap …”, și alegeți acolo rețeaua Wi-Fi.',
   addSetupBack: 'Reveniți aici.',
   addSetupWaiting: 'Se caută noul difuzor…',
-  addSetupBose:
-    'Are încă software Bose și nu are Wi-Fi? Atunci instalați cu aplicația SoundTap: trece prin rețeaua proprie a difuzorului.',
+  addNotFoundHint: 'Nu este încă în rețeaua Wi-Fi? Treceți-l în modul de configurare: țineți apăsat Preset 2 și Volum − timp de 10 secunde, până când lumina clipește portocaliu (Wireless Link: ambele butoane; un SoundTouch 300 face asta singur când nu găsește o rețea Wi-Fi cunoscută). Apoi conectați telefonul la rețeaua difuzorului, „Bose …”, și alegeți acolo rețeaua Wi-Fi.',
   addSetupBoseApp:
     'Are încă software Bose și nu are Wi-Fi? Atunci instalați prin modul de configurare.',
   addSetupBoseGo: 'Instalați prin modul de configurare',

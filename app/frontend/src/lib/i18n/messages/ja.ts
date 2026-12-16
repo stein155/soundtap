@@ -583,8 +583,7 @@ const ja: Messages = {
   playingWhat: '再生中：{name}',
   crashReportsTitle: 'クラッシュレポート',
   addSpeaker: 'スピーカーを追加',
-  addIntro:
-    'ご自宅の別のBose SoundTouchにSoundTapを入れます。{name}がWi-Fi上でスピーカーを探します。',
+  addIntro: 'ご自宅の別のBose SoundTouchにSoundTapを入れます。',
   addSearching: 'Wi-Fiネットワークを探しています…',
   addWithBose: 'Boseのソフトウェアのまま',
   addWithSoundTap: 'SoundTap導入済み',
@@ -597,7 +596,6 @@ const ja: Messages = {
   addNoneTitle: 'SoundTouchスピーカーが見つかりません',
   addNoneText: 'スピーカーの電源が入っていて、{name}と同じWi-Fiネットワークに接続していますか？',
   addSearchAgain: 'もう一度探す',
-  addKeepsPlaying: '{name}はそのまま再生を続けます。',
   addOpen: '{name}へ移動',
   addAnother: '別のスピーカーを追加',
   addFailedClock:
@@ -621,8 +619,7 @@ const ja: Messages = {
     'スマートフォンをスピーカーのネットワーク（SoundTap …）に接続し、そこでご自宅のWi-Fiを選択します。',
   addSetupBack: 'その後、ここに戻ってください。',
   addSetupWaiting: '新しいスピーカーを探しています…',
-  addSetupBose:
-    'Boseのソフトウェアのままで、Wi-Fiに接続していませんか？その場合はSoundTapアプリでインストールしてください。スピーカー自身のネットワークを使います。',
+  addNotFoundHint: 'まだWi-Fiに接続していませんか？セットアップモードにしてください。ランプがオレンジ色に点滅するまで、Preset 2と音量−を10秒間長押しします（Wireless Link：両方のボタン。SoundTouch 300は登録済みのWi-Fiが見つからないと自動的にこのモードになります）。次に、スマートフォンをスピーカーのネットワーク（Bose …）に接続し、そこでご自宅のWi-Fiを選択します。',
   addSetupBoseApp:
     'Boseのソフトウェアのままで、Wi-Fiに接続していませんか？その場合はセットアップモードからインストールしてください。',
   addSetupBoseGo: 'セットアップモードでインストール',
