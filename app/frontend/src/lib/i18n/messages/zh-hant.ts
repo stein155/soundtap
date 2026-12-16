@@ -574,7 +574,7 @@ const zhHant: Messages = {
   addSetupBack: '然後回到這裡。',
   addSetupWaiting: '正在尋找新揚聲器…',
   addNotFoundHint:
-    '還沒有連接到您的 Wi-Fi？請讓它進入設定模式：同時按住 Preset 2 和音量 − 10 秒，直到指示燈呈琥珀色閃爍（Wireless Link：同時按住兩個按鈕；SoundTouch 300 在找不到已知的 Wi-Fi 時會自動進入）。然後將手機連線到揚聲器的網路「Bose …」，並在那裡選擇您的 Wi-Fi。',
+    '還沒有連接到您的 Wi-Fi？請讓它進入設定模式：同時按住 Preset 2 和音量 − 10 秒，直到指示燈呈琥珀色閃爍（Wireless Link：同時按住兩個按鈕；SoundTouch 300 在找不到已知的 Wi-Fi 時會自動進入）。',
   addSetupBoseApp: '它仍是 Bose 軟體且沒有 Wi-Fi？請透過設定模式安裝。',
   addSetupBoseGo: '透過設定模式安裝',
   stationFailed: '無法播放',

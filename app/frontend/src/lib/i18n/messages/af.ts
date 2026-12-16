@@ -620,7 +620,7 @@ const af: Messages = {
   addSetupBack: 'Kom dan hierheen terug.',
   addSetupWaiting: 'Soek tans na die nuwe luidspreker…',
   addNotFoundHint:
-    'Nog nie op jou Wi-Fi nie? Sit dit in opstelmodus: hou Preset 2 en Volume − 10 sekondes lank in, tot die liggie oranje flikker (Wireless Link: albei knoppies; ’n SoundTouch 300 doen dit vanself as dit geen bekende Wi-Fi vind nie). Koppel dan jou foon aan die luidspreker se netwerk, Bose …, en kies jou Wi-Fi daar.',
+    'Nog nie op jou Wi-Fi nie? Sit dit in opstelmodus: hou Preset 2 en Volume − 10 sekondes lank in, tot die liggie oranje flikker (Wireless Link: albei knoppies; ’n SoundTouch 300 doen dit vanself as dit geen bekende Wi-Fi vind nie).',
   addSetupBoseApp:
     'Het dit nog Bose-sagteware en geen Wi-Fi nie? Installeer dan deur die opstelmodus.',
   addSetupBoseGo: 'Installeer deur opstelmodus',

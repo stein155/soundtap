@@ -613,7 +613,7 @@ const sv: Messages = {
   addSetupBack: 'Kom sedan tillbaka hit.',
   addSetupWaiting: 'Letar efter den nya högtalaren …',
   addNotFoundHint:
-    'Är den inte på ditt Wi-Fi än? Sätt den i installationsläge: håll in Preset 2 och Volym − i 10 sekunder, tills lampan blinkar orange (Wireless Link: båda knapparna; en SoundTouch 300 gör det själv när den inte hittar något känt Wi-Fi). Anslut sedan telefonen till högtalarens nätverk, ”Bose …”, och välj ditt Wi-Fi där.',
+    'Är den inte på ditt Wi-Fi än? Sätt den i installationsläge: håll in Preset 2 och Volym − i 10 sekunder, tills lampan blinkar orange (Wireless Link: båda knapparna; en SoundTouch 300 gör det själv när den inte hittar något känt Wi-Fi).',
   addSetupBoseApp:
     'Har den fortfarande Bose-programvara och inget Wi-Fi? Installera då via installationsläget.',
   addSetupBoseGo: 'Installera via installationsläge',

@@ -64,7 +64,8 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ deviceID: 'A0F6FD000001' }));
 });
 
-// A web page does nothing with setup mode: it names the keys, and nothing else.
+// A web page does nothing with setup mode: it only names the keys. (The app's own way through
+// setup mode is not tested here: this test environment is the web page.)
 it('says when it finds nothing, with the keys for setup mode', async () => {
   vi.mocked(getJSON).mockResolvedValueOnce([]);
   const view = renderWithI18n(

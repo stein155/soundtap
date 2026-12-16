@@ -632,7 +632,7 @@ const de: Messages = {
   addSetupBack: 'Kehren Sie dann hierher zurück.',
   addSetupWaiting: 'Der neue Lautsprecher wird gesucht…',
   addNotFoundHint:
-    'Noch nicht in Ihrem WLAN? Versetzen Sie ihn in den Einrichtungsmodus: Halten Sie Preset 2 und Lautstärke − 10 Sekunden lang gedrückt, bis die Anzeige orange blinkt (Wireless Link: beide Tasten; ein SoundTouch 300 tut das von selbst, wenn er kein bekanntes WLAN findet). Verbinden Sie dann Ihr Smartphone mit dem Netzwerk des Lautsprechers, Bose …, und wählen Sie dort Ihr WLAN.',
+    'Noch nicht in Ihrem WLAN? Versetzen Sie ihn in den Einrichtungsmodus: Halten Sie Preset 2 und Lautstärke − 10 Sekunden lang gedrückt, bis die Anzeige orange blinkt (Wireless Link: beide Tasten; ein SoundTouch 300 tut das von selbst, wenn er kein bekanntes WLAN findet).',
   addSetupBoseApp:
     'Hat er noch Bose-Software und kein WLAN? Dann installieren Sie über den Einrichtungsmodus.',
   addSetupBoseGo: 'Über den Einrichtungsmodus installieren',

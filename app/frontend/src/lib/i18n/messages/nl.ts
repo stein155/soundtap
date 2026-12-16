@@ -618,7 +618,7 @@ const nl: Messages = {
   addSetupBack: 'Kom hier terug.',
   addSetupWaiting: 'Zoeken naar de nieuwe speaker…',
   addNotFoundHint:
-    'Zit hij nog niet op je wifi? Zet hem in instelmodus: houd Preset 2 en Volume − 10 seconden vast, tot het lampje oranje knippert (Wireless Link: beide knoppen; een SoundTouch 300 doet dit vanzelf als hij geen bekend wifi vindt). Verbind daarna je telefoon met het netwerk van de speaker, Bose …, en kies daar je wifi.',
+    'Zit hij nog niet op je wifi? Zet hem in instelmodus: houd Preset 2 en Volume − 10 seconden vast, tot het lampje oranje knippert (Wireless Link: beide knoppen; een SoundTouch 300 doet dit vanzelf als hij geen bekend wifi vindt).',
   addSetupBoseApp: 'Heeft hij nog Bose-software en geen wifi? Installeer dan via de instelmodus.',
   addSetupBoseGo: 'Installeren via instelmodus',
   stationFailed: 'Lukt niet',

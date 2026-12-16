@@ -44,7 +44,8 @@ interface Shown {
 
 type Views = { [K in Step['kind']]: (step: Extract<Step, { kind: K }>, c: Ctx) => Shown };
 
-// A speaker that is not listed: the app's way through setup mode, or on a web page the hint.
+// A speaker that is not listed: the app's way through setup mode, or on a web page a hint
+// under what was found.
 const notListed = (c: Ctx) =>
   appInstalls ? (
     <Button variant="ghost" onPress={c.setup}>
@@ -67,7 +68,6 @@ const views: Views = {
           <Text style={a.waitingText}>{c.t('addSearching')}</Text>
         </View>
         <ListLoading rows={3} />
-        {hint(c)}
       </>
     ),
     actions: notListed(c),

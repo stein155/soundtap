@@ -619,7 +619,7 @@ const hu: Messages = {
   addSetupBack: 'Ezután térjen vissza ide.',
   addSetupWaiting: 'Az új hangszóró keresése…',
   addNotFoundHint:
-    'Még nincs a Wi-Fi-hálózatán? Kapcsolja beállítási módba: tartsa lenyomva a Preset 2 és a Hangerő − gombot 10 másodpercig, amíg a jelzőfény borostyánsárgán nem villog (Wireless Link: mindkét gomb; a SoundTouch 300 ezt magától teszi, ha nem talál ismert Wi-Fi-hálózatot). Ezután csatlakoztassa a telefonját a hangszóró hálózatához, Bose …, és ott válassza ki a Wi-Fi-hálózatát.',
+    'Még nincs a Wi-Fi-hálózatán? Kapcsolja beállítási módba: tartsa lenyomva a Preset 2 és a Hangerő − gombot 10 másodpercig, amíg a jelzőfény borostyánsárgán nem villog (Wireless Link: mindkét gomb; a SoundTouch 300 ezt magától teszi, ha nem talál ismert Wi-Fi-hálózatot).',
   addSetupBoseApp:
     'Még Bose szoftver van rajta, és nincs Wi-Fi-je? Akkor telepítsen a beállítási módon keresztül.',
   addSetupBoseGo: 'Telepítés beállítási módban',

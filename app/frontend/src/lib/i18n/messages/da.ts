@@ -612,7 +612,7 @@ const da: Messages = {
   addSetupBack: 'Kom så tilbage hertil.',
   addSetupWaiting: 'Leder efter den nye højttaler…',
   addNotFoundHint:
-    'Er den ikke på dit Wi-Fi endnu? Sæt den i opsætningstilstand: hold Preset 2 og Lydstyrke − nede i 10 sekunder, til lyset blinker ravgult (Wireless Link: begge knapper; en SoundTouch 300 gør det selv, når den ikke finder noget kendt Wi-Fi). Forbind derefter din telefon til højttalerens netværk, Bose …, og vælg dit Wi-Fi der.',
+    'Er den ikke på dit Wi-Fi endnu? Sæt den i opsætningstilstand: hold Preset 2 og Lydstyrke − nede i 10 sekunder, til lyset blinker ravgult (Wireless Link: begge knapper; en SoundTouch 300 gør det selv, når den ikke finder noget kendt Wi-Fi).',
   addSetupBoseApp:
     'Har den stadig Bose-software og intet Wi-Fi? Så installer via opsætningstilstand.',
   addSetupBoseGo: 'Installer via opsætningstilstand',

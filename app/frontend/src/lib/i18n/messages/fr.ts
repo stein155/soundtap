@@ -625,7 +625,7 @@ const fr: Messages = {
   addSetupBack: 'Revenez ensuite ici.',
   addSetupWaiting: 'Recherche de la nouvelle enceinte…',
   addNotFoundHint:
-    'Pas encore sur votre Wi-Fi ? Mettez-la en mode configuration : maintenez Preset 2 et Volume − enfoncés pendant 10 secondes, jusqu’à ce que le voyant clignote en orange (Wireless Link : les deux boutons ; une SoundTouch 300 le fait d’elle-même si elle ne trouve aucun Wi-Fi connu). Connectez ensuite votre téléphone au réseau de l’enceinte, Bose …, puis choisissez-y votre Wi-Fi.',
+    'Pas encore sur votre Wi-Fi ? Mettez-la en mode configuration : maintenez Preset 2 et Volume − enfoncés pendant 10 secondes, jusqu’à ce que le voyant clignote en orange (Wireless Link : les deux boutons ; une SoundTouch 300 le fait d’elle-même si elle ne trouve aucun Wi-Fi connu).',
   addSetupBoseApp:
     'Elle a encore le logiciel Bose et pas de Wi-Fi ? Installez alors via le mode configuration.',
   addSetupBoseGo: 'Installer via le mode configuration',

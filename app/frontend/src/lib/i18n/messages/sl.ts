@@ -613,7 +613,7 @@ const sl: Messages = {
   addSetupBack: 'Nato se vrnite sem.',
   addSetupWaiting: 'Iskanje novega zvočnika …',
   addNotFoundHint:
-    'Še ni v vašem omrežju Wi-Fi? Preklopite ga v način nastavitve: držite Preset 2 in Glasnost − 10 sekund, dokler lučka ne utripa oranžno (Wireless Link: obe tipki; SoundTouch 300 to naredi sam, ko ne najde znanega omrežja Wi-Fi). Nato povežite telefon z omrežjem zvočnika „Bose …“ in tam izberite svoje omrežje Wi-Fi.',
+    'Še ni v vašem omrežju Wi-Fi? Preklopite ga v način nastavitve: držite Preset 2 in Glasnost − 10 sekund, dokler lučka ne utripa oranžno (Wireless Link: obe tipki; SoundTouch 300 to naredi sam, ko ne najde znanega omrežja Wi-Fi).',
   addSetupBoseApp:
     'Ima še programsko opremo Bose in nima Wi-Fi? Potem namestite prek načina nastavitve.',
   addSetupBoseGo: 'Namesti prek načina nastavitve',

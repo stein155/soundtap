@@ -611,7 +611,7 @@ const tr: Messages = {
   addSetupBack: 'Sonra buraya geri dönün.',
   addSetupWaiting: 'Yeni hoparlör aranıyor…',
   addNotFoundHint:
-    'Henüz Wi-Fi ağınızda değil mi? Kurulum moduna alın: ışık turuncu yanıp sönene kadar Preset 2 ve Ses − düğmelerini 10 saniye basılı tutun (Wireless Link: iki düğme; SoundTouch 300 bilinen bir Wi-Fi bulamadığında bunu kendisi yapar). Ardından telefonunuzu hoparlörün “Bose …” ağına bağlayın ve orada Wi-Fi ağınızı seçin.',
+    'Henüz Wi-Fi ağınızda değil mi? Kurulum moduna alın: ışık turuncu yanıp sönene kadar Preset 2 ve Ses − düğmelerini 10 saniye basılı tutun (Wireless Link: iki düğme; SoundTouch 300 bilinen bir Wi-Fi bulamadığında bunu kendisi yapar).',
   addSetupBoseApp: 'Hâlâ Bose yazılımı var ve Wi-Fi yok mu? O zaman kurulum modu üzerinden kurun.',
   addSetupBoseGo: 'Kurulum modu üzerinden kur',
   stationFailed: 'Çalışmıyor',

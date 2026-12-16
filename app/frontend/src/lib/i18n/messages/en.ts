@@ -610,7 +610,7 @@ const en = {
   addSetupBack: 'Come back here.',
   addSetupWaiting: 'Looking for the new speaker…',
   addNotFoundHint:
-    'Not on your Wi-Fi yet? Put it in setup mode: hold Preset 2 and Volume − for 10 seconds, until the light blinks orange (Wireless Link: both buttons; a SoundTouch 300 does this by itself when it finds no known Wi-Fi). Then connect your phone to the speaker’s network, Bose …, and choose your Wi-Fi there.',
+    'Not on your Wi-Fi yet? Put it in setup mode: hold Preset 2 and Volume − for 10 seconds, until the light blinks orange (Wireless Link: both buttons; a SoundTouch 300 does this by itself when it finds no known Wi-Fi).',
   addSetupBoseApp:
     'Does it still have Bose software and no Wi-Fi? Then install through its setup mode.',
   addSetupBoseGo: 'Install through setup mode',

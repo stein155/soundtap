@@ -618,7 +618,7 @@ const fi: Messages = {
   addSetupBack: 'Palaa sitten tänne.',
   addSetupWaiting: 'Etsitään uutta kaiutinta…',
   addNotFoundHint:
-    'Eikö se ole vielä Wi-Fi-verkossasi? Aseta se asetustilaan: pidä Preset 2 ja Äänenvoimakkuus − painettuna 10 sekunnin ajan, kunnes valo vilkkuu oranssina (Wireless Link: molemmat painikkeet; SoundTouch 300 tekee tämän itse, kun se ei löydä tuttua Wi-Fi-verkkoa). Yhdistä sitten puhelimesi kaiuttimen verkkoon, Bose …, ja valitse siellä Wi-Fi-verkkosi.',
+    'Eikö se ole vielä Wi-Fi-verkossasi? Aseta se asetustilaan: pidä Preset 2 ja Äänenvoimakkuus − painettuna 10 sekunnin ajan, kunnes valo vilkkuu oranssina (Wireless Link: molemmat painikkeet; SoundTouch 300 tekee tämän itse, kun se ei löydä tuttua Wi-Fi-verkkoa).',
   addSetupBoseApp:
     'Onko siinä vielä Bosen ohjelmisto eikä Wi-Fi-yhteyttä? Asenna silloin asetustilan kautta.',
   addSetupBoseGo: 'Asenna asetustilan kautta',
