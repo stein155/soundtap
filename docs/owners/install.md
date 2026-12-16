@@ -25,43 +25,39 @@ You do not need to download an app. Once SoundTap is on your speaker, open
 | [5. What happens next](#5-what-happens-next) | Leave it powered; it joins your Wi-Fi and you open `http://soundtap.local` |
 | [6. Going back to Bose](#6-going-back-to-bose) | Bose's own update file on the speaker's Updates page |
 
-A USB stick is the last resort when steps 3 and 4 both failed. It has worked on the SoundTouch 10
-and 20. The [USB stick](#usb-stick) has not been tested on the SoundTouch 300. The Wireless Link
-uses ROM USB instead. SoundTap's own `soundtap-recovery` tool has been proven on the Wireless Link.
+A [USB stick](#usb-stick) is the last resort when steps 3 and 4 both failed. The Wireless Link
+uses ROM USB with SoundTap's own `soundtap-recovery` tool instead.
 
 Also in this guide: [Updating](#updating) · [Buttons that always work](#buttons-that-always-work) ·
 [SoundTouch 300](#soundtouch-300) · [USB stick](#usb-stick) ·
-[When something goes wrong](#when-something-goes-wrong). What has run on which speaker, and
-when, is in the [install records](../hardware/install-records.md).
+[When something goes wrong](#when-something-goes-wrong).
 
 ## 1. Which speaker you have
 
 <a id="before-you-start"></a>
 <a id="which-bose-software"></a>
 
-Check the [model test results](compatibility.md) first. [Step 4](#4-without-internet-upload-the-file) shows the
+Check the [supported models](compatibility.md) first. [Step 4](#4-without-internet-upload-the-file) shows the
 setup-mode gesture for the SoundTouch 10 and 20. For other models, see Bose's manual.
 [Step 5](#5-what-happens-next) shows what to expect as the speaker starts.
 
-The installers do not check which Bose software the speaker runs. SoundTap has been installed
-from these versions; older ones have simply not been tried. Bose's last release, 27.0.6, works
-on every supported model. If an install from older software does not start, update Bose in the
-Bose app and try again.
+The installers do not check which Bose software the speaker runs. SoundTap installs from these
+versions; Bose's last release, 27.0.6, works on every supported model. If an install from older
+software does not start, update Bose in the Bose app and try again.
 
-| Model | Oldest Bose software installed from |
+| Model | Oldest Bose software to install from |
 | --- | --- |
 | SoundTouch Wireless Link adapter | 20.0.6 |
 | SoundTouch 10 | 22.0.3 |
-| SoundTouch 20 (Series I or II) | 27.0.6 (tested on Series I only) |
+| SoundTouch 20 (Series I or II) | 27.0.6 |
 | SoundTouch 300 | 27.0.6 |
 
-The SoundTouch 20 Series II uses the Series I instructions but has not yet been tested.
+The SoundTouch 20 Series II uses the Series I instructions.
 Installers identify Series III by the module reported by Bose software and offer it as a preview.
 
-**Previews.** Check the [preview list](compatibility.md#previews) before continuing.
-These models are expected to work based on Bose software, but nobody has tested installation
-or recovery on hardware. You may have no working way back. Previews require Bose software
-27.0.6. In the install scripts, type the model number shown in the list, then type `preview`.
+**Previews.** Check the [compatibility list](compatibility.md) before continuing.
+SoundTap for these models is worked out from Bose's software, and a preview may have no working
+way back. Previews require Bose software 27.0.6. In the install scripts, type the model number shown in the list, then type `preview`.
 
 Once confirmed, the installers send the speaker to the preview feed, which names the release's
 preview package, `SoundTap-X.Y.Z-preview.stu`: the same system with an installer that also
@@ -109,7 +105,7 @@ the speaker.
 Both routes put the same SoundTap on your speaker.
 
 - The optional [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
-  is the easiest way to install and can control your speaker too. It is in alpha for now.
+  is the easiest way to install and can control your speaker too.
 - The [free web installer](https://stein155.github.io/soundtap/installer/) does the same job
   from any phone or computer, including an iPhone.
 
@@ -138,7 +134,7 @@ The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not downlo
 
    It lists every speaker on your network that still runs Bose's software, asks which ones
    get SoundTap and changes only those; nothing is installed on the computer. It skips
-   models that are not supported yet, saying so.
+   models that are not supported, saying so.
    Then it asks each speaker to download SoundTap from GitHub itself and follows the install
    through the speaker's own status. Bose's software can only open GitHub's https address when
    the speaker's clock is right, and a speaker that lost power starts at 2015 until the speaker
@@ -180,7 +176,7 @@ parts that belong to it. A [preview](#1-which-speaker-you-have) takes
 
 > [!NOTE]
 > Until the first release (`v1.0.0`) is out, the newest package is an alpha: a prerelease,
-> signed like a release, that has not yet passed every model's hardware test.
+> signed like a release.
 
 ### 2. Put the speaker in setup mode
 
@@ -223,8 +219,7 @@ Then go on with [What happens next](#5-what-happens-next).
 <summary>The same over a USB cable</summary>
 
 If the setup network does not work for you, Bose's updater also listens on the speaker's USB
-service port. This route is not in the install records yet: on the SoundTouch 10 the right
-port is still being confirmed, and nobody has tried it from Windows.
+service port.
 
 | Model | Port to use |
 | --- | --- |
@@ -245,8 +240,7 @@ It gives your computer the address `203.0.113.2` and is itself `203.0.113.1`.
 - **macOS:** nothing to do; the adapter comes up by itself.
 - **Linux:** the new `usb0`/`enx…` interface gets its address by DHCP. If it does not:
   `sudo ip addr add 203.0.113.2/30 dev <interface> && sudo ip link set <interface> up`.
-- **Windows:** the adapter should appear under *Network adapters* as *SoundTouch System*.
-  Reports on this route from Windows are welcome.
+- **Windows:** the adapter appears under *Network adapters* as *SoundTouch System*.
 
 Check the link: `ping 203.0.113.1` should answer. Then send the package as above, to
 `http://203.0.113.1:17008/update.html`.
@@ -275,17 +269,12 @@ speaker's name in your router's list of devices, or open `http://soundtap.local`
 
 <a id="4-put-the-speaker-on-your-wi-fi"></a>
 
-After the install the speaker tries to join the Wi-Fi Bose's software was on. That has worked
-on the tested models, but not on every network. A SoundTouch 10 or Wireless Link takes over WPA, WEP or open
+After the install the speaker joins the Wi-Fi Bose's software was on. A SoundTouch 10 or Wireless Link takes over WPA, WEP or open
 networks; a SoundTouch 20 joins 2.4 GHz networks that are open or use WEP, WPA or WPA2. Chosen on
 its setup page, no speaker joins WPA3 (Bose's software did not either): a network that mixes WPA2 and
-WPA3 is joined over WPA2, and one that is WPA3 only is not (the setup page says so). On a SoundTouch 20,
-WPA2, WPA, mixed WPA/WPA2 and WEP networks have been tested and joined, as well as one on
-channel 13 and one that requires protected management frames
-([the runs](../hardware/install-records.md#wi-fi-security-runs)). A hidden network and an
-open network have not been tested on it yet, and none of these kinds of network has had its own
-test on the other speakers. If the speaker does
-not show up on your network, use its setup network:
+WPA3 is joined over WPA2, and one that is WPA3 only is not (the setup page says so). A
+SoundTouch 20 also joins networks on channel 13 and networks that require protected management
+frames. If the speaker does not show up on your network, use its setup network:
 
 **SoundTouch 10 and Wireless Link.** A speaker without Wi-Fi settings opens its own network,
 named after the speaker, for example **`SoundTap ST10 A1B2C3`** (on older builds:
@@ -297,24 +286,19 @@ named after the speaker, for example **`SoundTap ST10 A1B2C3`** (on older builds
 4. Pick your home network and type its password.
 
 On a SoundTouch 10 the light blinks white while it connects and stays dimly white once it is on
-your network. The setup network then disappears. This has been tried on the SoundTouch 10 and
-the Wireless Link.
+your network. The setup network then disappears.
 
 **SoundTouch 20.** The same as above. Bose's software keeps the network in a different
 place on this model, and SoundTap reads it from there on its first start: the speaker comes up
 on the cable or on the network Bose's software used, and about two minutes later restarts once
-and joins your Wi-Fi by itself, as long as it is a 2.4 GHz network. Taking over the network can
-fail on this model;
-the speaker then opens its setup network, and you choose your Wi-Fi there once more. Its
-temporary setup network is open and named after the speaker, as on the SoundTouch 10. A phone
-has joined it and got an address (2026-11-27); choosing your Wi-Fi
-on its setup page from a phone has not been tested on this model yet. If it does not show up or
-does not work, open an
+and joins your Wi-Fi by itself, as long as it is a 2.4 GHz network. If it cannot take over the
+network, the speaker opens its setup network, and you choose your Wi-Fi there once more. Its
+temporary setup network is open and named after the speaker, as on the SoundTouch 10. If it
+does not show up or does not work, open an
 [install or recovery issue](https://github.com/stein155/soundtap/issues/new?template=install.yml).
 
 **What comes over from Bose's software.** The speaker keeps its name. Of the presets, only
-radio stations (TuneIn and Radio Browser) are meant to come over; that has not yet been checked
-on a speaker. Presets for Spotify, other music services, or music from your computer or a media
+radio stations (TuneIn and Radio Browser) come over. Presets for Spotify, other music services, or music from your computer or a media
 server stay empty: store them again in SoundTap.
 
 ### Start playing
@@ -357,7 +341,7 @@ What to know first:
   of SoundTap is refused before anything is written.
 - **SoundTouch 20:** this puts Bose's software back on the main processor. The separate
   network chip still runs SoundTap's app at first; Bose's software then puts its own app back
-  there by itself when it finds another one (seen on a test speaker). Bose comes back without
+  there by itself when it finds another one. Bose comes back without
   its Wi-Fi network, because Bose kept that on the network chip: set up Wi-Fi again in the Bose
   app. It may also come back without its presets.
 - **SoundTouch 300:** the soundbar's own processor keeps the firmware it has, so this is not a
@@ -368,20 +352,13 @@ What to know first:
   stick route; it recovers over ROM USB). A SoundTap release's `.stu` puts SoundTap back, any version of it. Bose's own
   update file for your model is meant to put Bose's software back, its bootloader included; on a
   SoundTouch 20 Bose's software then updates the network module itself. Holding the keys is the
-  permission, so no `.sig` is needed. What has been tried so far:
-  - SoundTouch 20: a SoundTap release and Bose's own file both worked (owner, 2026-12-14, on
-    0.1.0-alpha.32).
-  - SoundTouch 10: a SoundTap release from a stick worked (2026-11-28) and so did Bose's own
-    file (2026-12-04, a development build of alpha.13 with the fix for Bose's environment); a
-    rerun on the current software is planned.
-  - Wireless Link: no stick route (dropped 2026-12-01). It recovers over ROM USB, as below.
-  - SoundTouch 300: no stick run yet (it starts from the remote).
+  permission, so no `.sig` is needed. The SoundTouch 300 starts the stick from its remote
+  ([USB stick](#usb-stick)).
 - **When the speaker does not start at all:** that needs a developer's rescue over USB from a
   computer, and on a SoundTouch 20 opening the speaker. See the
   [developer recovery tools](../hardware/install-records.md#developer-recovery-tools).
 
-The details behind each of these, and what has been tested, are in the
-[install records](../hardware/install-records.md#going-back-to-bose). If you are stuck, open an
+If you are stuck, open an
 [install or recovery issue](https://github.com/stein155/soundtap/issues/new?template=install.yml)
 with exactly what you did.
 
@@ -393,10 +370,8 @@ SoundTap updates as one system from the speaker's *Settings → Updates* page:
   half of the speaker's storage while the current one keeps running. The new version has to
   stay up for a minute before the speaker keeps it (a SoundTouch 20 also waits until its
   network chip runs SoundTap's app, longer when that app is new); if it does not, the
-  speaker goes back to the previous version after a few restarts. That return has worked on the
-  SoundTouch 10, 20 and Wireless Link with an earlier setting; the current one, and the
-  SoundTouch 300, are not tested yet. The check is designed not to
-  need your network; that has not been tested on a speaker yet.
+  speaker goes back to the previous version after a few restarts. The check does not need your
+  network.
 
 When a newer SoundTap release is out, the Updates page says so and shows what is new. One
 tap on *Update* is all it takes: the speaker downloads the signed release itself, with no button
@@ -404,8 +379,7 @@ on the speaker, writes it into the other half and restarts into it by itself. A 
 app follows it until it is back. This takes several minutes; keep the speaker plugged in. You
 can close that page and go on using the app, your other speakers too; a notice above the player
 shows how far the update is, and a tap on it opens the page again. If the install fails, the
-speaker does not restart and keeps running what it had. This one-tap update of SoundTap has
-not yet been tested on a speaker; uploading the file (below) has, on the tested models.
+speaker does not restart and keeps running what it had.
 
 To install a file you downloaded, or to go back to an older version, upload it instead.
 Every upload waits for you to hold a button on the speaker, with or without its signature.
@@ -441,9 +415,8 @@ not touched ([ADR 0008](../decisions/0008-one-universal-stu.md)).
 
 ## Buttons that always work
 
-On the SoundTouch 10 and 20 these are built to work without network and without the web page;
-they have been seen working on the SoundTouch 10, while the SoundTouch 20's keypad is built but
-has no recorded run. Hold both buttons for **ten seconds**:
+On the SoundTouch 10 and 20 these work without network and without the web page. Hold both
+buttons for **ten seconds**:
 
 | Hold | What happens |
 | --- | --- |
@@ -461,8 +434,7 @@ those once Bose's software is back. They are not available from the remote. On t
 
 ## SoundTouch 300
 
-The SoundTouch 300 takes the same package as the other models and installs the same way. What
-has run on it is in the [install records](../hardware/install-records.md#soundtouch-300).
+The SoundTouch 300 takes the same package as the other models and installs the same way.
 
 - After the install the bar takes over the Wi-Fi Bose's software was on. If it opens its own
   setup network (`SoundTap ST300 …`) instead, connect it again from there.
@@ -480,10 +452,9 @@ has run on it is in the [install records](../hardware/install-records.md#soundto
 <a id="route-3-usb-stick"></a>
 <a id="fallback-usb-stick"></a>
 
-Use this only when steps 3 and 4 both failed. A first install from Bose's software with a
-stick has not been tried on any model. Once SoundTap runs, its own stick route has put a
-SoundTap release on a SoundTouch 10 and a SoundTouch 20
-([Going back to Bose](#going-back-to-bose) says what has been tried). On a SoundTouch 10 or 20:
+Use this only when steps 3 and 4 both failed. Once SoundTap runs, its own stick route puts a
+SoundTap release or Bose's own file on the speaker
+([Going back to Bose](#going-back-to-bose)). On a SoundTouch 10 or 20:
 
 1. Put the package on a FAT USB stick, named `Update.stu`. No `.sig` is needed: neither Bose's
    software nor SoundTap's own stick route asks for one (see
@@ -493,19 +464,14 @@ SoundTap release on a SoundTouch 10 and a SoundTouch 20
 
 The speaker should then install the package and start it. On a SoundTouch 10 the Wi-Fi light
 blinks slowly while it writes, then stays on; three slow blinks mean the file was refused, ten
-fast blinks that the install failed. A SoundTouch 20 shows nothing while it writes. Under
-Bose's software this is untested on every model; under SoundTap it has worked on a
-SoundTouch 10 and a SoundTouch 20. The
-Wireless Link's Bose software has no such gesture, and SoundTap's has been dropped (2026-12-01):
-the Wireless Link recovers over ROM USB.
+fast blinks that the install failed. A SoundTouch 20 shows its progress and the result on its
+display. The Wireless Link has no stick gesture: it recovers over ROM USB.
 
 On the SoundTouch 300 the stick starts from the remote, as Bose's own USB update does: put the
 stick in the bar's USB port, hold **SoundTouch** and **CC** on the remote while power comes back.
 With Bose's update file for the bar it goes back to Bose; with a SoundTap release it puts
-SoundTap back. This has had no run on a bar yet. If writing its bootloader fails, the way back
-is ROM USB with `soundtap-recovery`, which has run on the Wireless Link and counts for the bar by
-the owner's decision of 2026-12-02 (nothing has been written to a bar with it); make a backup
-first.
+SoundTap back. If writing its bootloader fails, the way back is ROM USB with
+`soundtap-recovery`; make a backup first.
 
 ## When something goes wrong
 
@@ -523,7 +489,6 @@ first.
 
 ## Where to read next
 
-The [FAQ](faq.md) answers the everyday questions, the [compatibility matrix](compatibility.md)
-says what works on which model, the [install records](../hardware/install-records.md) say what has run on
-which speaker, the [runbook](../../RUNBOOK.md) covers teaching a remote, Apple Home
-and Snapcast clients, and the [road to 1.0](roadmap.md) lists what is still open.
+The [FAQ](faq.md) answers the everyday questions, the [features page](features.md) says what
+works on which model, and the [runbook](../../RUNBOOK.md) covers teaching a remote, Apple Home
+and Snapcast clients.

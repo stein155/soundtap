@@ -38,7 +38,7 @@ When in doubt, open a draft pull request and ask.
 | How does an owner install or restore? | [Install guide](../owners/install.md) |
 | What has run on which speaker during install and restore? | [Install records](../hardware/install-records.md) |
 | What was read or measured? | Model notes, indexed by the [RE source register](../../os/stock/PROVENANCE.md#reverse-engineering-source-register), under the [evidence rules](evidence.md) |
-| Which features have evidence? | [Compatibility matrix](../owners/compatibility.md#features), with per-model evidence links or explicit gaps |
+| Which features have evidence? | [Feature evidence by model](../hardware/hardware-test.md#feature-evidence-by-model), with per-model evidence links or explicit gaps |
 | What must a release candidate prove? | [Hardware checklist](../hardware/hardware-test.md) and [release procedure](../../RELEASING.md) |
 | Which offline tests cover the code? | [Test map](testing/README.md), [install gate](testing/install-gate.md) |
 
@@ -572,8 +572,7 @@ flowchart LR
 
 The boot chain, rollback, production profile, Buildroot pipeline and own BCO app are
 accepted decisions, documented in the sections above. They are not open architecture items.
-Remaining hardware validation is tracked in [hardware-test.md](../hardware/hardware-test.md) and
-[roadmap.md](../owners/roadmap.md).
+Remaining hardware validation is tracked in [hardware-test.md](../hardware/hardware-test.md).
 
 Per-source gain is implemented in `internal/hw/model` / the Mixer, but still needs
 model-specific level assessment. ST10/ST20 use 0.39810699 for network sources and unity for

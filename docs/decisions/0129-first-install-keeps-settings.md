@@ -15,7 +15,7 @@ Radio Browser station by its uuid (`source="RADIO_BROWSER"`, location
 `/stations/byuuid/<uuid>`). The stream address of a Radio Browser station is not in stock's
 file: only Radio Browser ([radio-browser.info](https://www.radio-browser.info/), an open,
 community-run station directory without accounts or keys) knows it. The first start runs
-before the network is up (on the owner's ST20 the takeover ran half a minute before Wi-Fi
+before the network is up (on the bench ST20 the takeover ran half a minute before Wi-Fi
 joined).
 
 Stock keeps each Wi-Fi passphrase AES-256-CBC encrypted (base64, PKCS#7) and no plain copy. The
@@ -58,7 +58,7 @@ https, at most 512 bytes). It is dropped, with a log line saying why, when its s
 preset or the address is not usable; after 7 days from the time first seen without an answer it
 is given up.
 
-Radio Browser drops a station's uuid when the station is added again (on the owner's ST20 two
+Radio Browser drops a station's uuid when the station is added again (on the bench ST20 two
 of five presets named such uuids; "NPO Radio 2" now has another one). When a server answers that
 it knows no station by the uuid, and only then (a lookup no server answered waits for the next
 round), the preset is looked for by its name, stock's `itemName`:

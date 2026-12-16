@@ -79,7 +79,7 @@ const ko: Messages = {
   aboutNotBose:
     'SoundTap은 독립 프로젝트이며 Bose와 관련이 없습니다. Bose 및 SoundTouch는 Bose Corporation의 상표입니다.',
   previewModel:
-    'SoundTap은 아직 이 모델에서 테스트되지 않았습니다. 일부 기능이 작동하지 않을 수 있으며, Bose 소프트웨어로 되돌리는 것도 아직 시도해 보지 않았습니다.',
+    '미리 보기, 검증되지 않음. 일부 기능이 작동하지 않을 수 있으며, Bose 소프트웨어로 되돌리지 못할 수도 있습니다.',
   yourStations: '사전 설정',
   presetsAndFavorites: '사전 설정 및 즐겨찾기',
   play: '재생',

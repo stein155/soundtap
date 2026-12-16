@@ -60,7 +60,7 @@ The stock clock in standby is drawn by BoseApp (`CClockScreenTO`, moved by
 
 BoseApp keeps them in `/mnt/nv/BoseApp-Persistence/1/ClockDisplay.xml` (its persistable
 `ClockDisplay`), one `clockConfig` element inside `clockDisplay` with every field an attribute
-(seen on the owner's ST20, 2026-11-24):
+(seen on the bench ST20, 2026-11-24):
 
 | Attribute | Default (`ClockConfiguration.proto` in `libCore.so`) | Meaning |
 | --- | --- | --- |

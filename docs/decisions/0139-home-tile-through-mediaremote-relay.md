@@ -51,7 +51,7 @@ renderer; volume goes to the master volume.
 
 ### Volume
 
-The tile shows a slider only when the speaker announces volume control, and the owner saw none.
+The tile shows a slider only when the speaker announces volume control, and none showed.
 The proof of concept sent `VOLUME_CONTROL_AVAILABILITY` with *both* absolute and relative control
 and never saw the iPhone send `SET_VOLUME`; patch 0006 then removed `volumeControlType` from
 `GET /info`, which shairport-sync documents as 0 meaning no volume controls. Three things are

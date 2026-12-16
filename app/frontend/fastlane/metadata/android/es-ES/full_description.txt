@@ -22,7 +22,7 @@ Tus seis preselecciones y los botones del altavoz, el mando a distancia, la radi
 Sin nube, sin cuenta, sin anuncios, sin rastreo. La app solo se comunica con tus altavoces en tu propia red.
 
 Acceso anticipado
-SoundTap está en fase alfa. Algunos modelos y funciones aún no se han probado. Consulta la página de compatibilidad antes de instalarlo.
+SoundTap está en fase alfa. Consulta la página de compatibilidad antes de instalarlo.
 
 Precio de apoyo
 SoundTap es gratuito y de código abierto (GPL-3.0). Cada altavoz también ofrece sus propios controles en tu navegador, sin coste. Al comprar la app apoyas el trabajo: lo recaudado se destina a una versión para iOS y, con el tiempo, a que esta app sea gratuita.

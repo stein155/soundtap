@@ -13,7 +13,7 @@ not at all on the next. Each looked fine alone; side by side, on the web and in 
 as different products.
 
 Stockholm, the design system of the stock app and of SoundTap's own installer, already had
-answers for most of these. The owner drew the screens again on the design canvas ("App en
+answers for most of these. The screens were drawn again on the design canvas ("App en
 web-UI") with Stockholm as the base and settled the rest.
 
 ## Decision

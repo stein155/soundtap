@@ -127,9 +127,9 @@ class TableTest(unittest.TestCase):
     def test_install_guide_lists_the_supported_models(self) -> None:
         """The guide is prose for people; comparing its table's models with the file is the check."""
         guide = (ROOT / "docs/owners/install.md").read_text()
-        rows = re.search(r"\| Model \| Oldest Bose software installed from \|\n\| --- \| --- \|\n((?:\|.*\n)+)",
+        rows = re.search(r"\| Model \| Oldest Bose software to install from \|\n\| --- \| --- \|\n((?:\|.*\n)+)",
                          guide)
-        self.assertIsNotNone(rows, "docs/owners/install.md lost its table of recorded installs")
+        self.assertIsNotNone(rows, "docs/owners/install.md lost its table of the oldest Bose software per model")
         listed = [row.strip("|").split("|")[0].strip() for row in rows.group(1).splitlines()]
         self.assertEqual(listed, [r["model"] for r in TABLE["supported"]])
 
@@ -144,7 +144,7 @@ class InstallersAgreeTest(unittest.TestCase):
             want, rule = reference(*case)
             self.assertEqual(status, want, f"{name}: {case}: {note}")
             if want == "no":
-                self.assertRegex(note, r"(?i)not supported yet", f"{name}: {case}")
+                self.assertRegex(note, r"(?i)not supported", f"{name}: {case}")
                 self.assertNotIn("update Bose", note, f"{name}: {case}")
                 if rule:
                     self.assertIn(rule["model"], note, f"{name}: {case}")

@@ -22,7 +22,7 @@ Your six presets and the buttons on the speaker, the remote, internet radio, Spo
 No cloud, no account, no ads, no tracking. The app talks only to your speakers on your own network.
 
 Early access
-SoundTap is in alpha. Some models and features have not yet been tested. Check the compatibility page before installing.
+SoundTap is in alpha. Check the compatibility page before installing.
 
 Supporter price
 SoundTap is free and open source (GPL-3.0). Every speaker also serves its own controls in your browser, at no cost. Buying the app supports the work: the proceeds go to an iOS version and, in time, to making this app free.

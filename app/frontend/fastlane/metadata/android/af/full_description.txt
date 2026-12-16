@@ -22,7 +22,7 @@ Jou ses voorinstellings en die knoppies op die luidspreker, die afstandbeheer, i
 Geen wolk, geen rekening, geen advertensies, geen opsporing nie. Die toep praat net met jou luidsprekers op jou eie netwerk.
 
 Vroeë toegang
-SoundTap is in alfa. Sommige modelle en funksies is nog nie getoets nie. Gaan die versoenbaarheidsblad na voordat jy installeer.
+SoundTap is in alfa. Gaan die versoenbaarheidsblad na voordat jy installeer.
 
 Ondersteunersprys
 SoundTap is gratis en oopbron (GPL-3.0). Elke luidspreker bied ook sy eie kontroles gratis in jou blaaier aan. Deur die toep te koop, ondersteun jy die werk: die opbrengs gaan na ’n iOS-weergawe en, mettertyd, daarna om hierdie toep gratis te maak.

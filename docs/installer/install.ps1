@@ -48,25 +48,25 @@ function Test-Rule($rule, [string]$type, [string]$moduleType) {
     $true
 }
 
-# Get-Verdict: Status ok, preview (installable, but nobody has run SoundTap on the model) or no
-# (not supported yet), and Note, what the list says about the speaker. The Bose software version
+# Get-Verdict: Status ok, preview (installable after the extra confirmation) or no
+# (not supported), and Note, what the list says about the speaker. The Bose software version
 # does not count. Unsupported rules count first, then preview rules, then supported ones: a
 # SoundTouch 20 that reports the Series III's module is the Series III preview.
 function Get-Verdict($table, [string]$type, [string]$moduleType) {
     foreach ($rule in @($table.unsupported)) {
         if (Test-Rule $rule $type $moduleType) {
-            return [pscustomobject]@{ Status = 'no'; Note = "  ($($rule.model): not supported yet; skipped)" }
+            return [pscustomobject]@{ Status = 'no'; Note = "  ($($rule.model): not supported; skipped)" }
         }
     }
     $rules = @(@($table.preview) | Where-Object { $_ }) + @($table.supported)
     foreach ($rule in $rules) {
         if (-not (Test-Rule $rule $type $moduleType)) { continue }
         if ($rule.preview) {
-            return [pscustomobject]@{ Status = 'preview'; Note = "  ($($rule.model): preview, worked out from Bose's software; nobody has run SoundTap on this model yet)" }
+            return [pscustomobject]@{ Status = 'preview'; Note = "  ($($rule.model): preview, not validated)" }
         }
         return [pscustomobject]@{ Status = 'ok'; Note = '' }
     }
-    [pscustomobject]@{ Status = 'no'; Note = '  (not supported yet: SoundTap has not run on this model; skipped)' }
+    [pscustomobject]@{ Status = 'no'; Note = '  (not supported; skipped)' }
 }
 
 # Get-Feed: the feed to send a listed speaker to. The preview feed only for one whose verdict is
@@ -358,10 +358,9 @@ if ($ok.Count -eq 1 -and -not $previews) {
 }
 if ($pickedPreview) {
     Write-Host ''
-    Write-Host "A preview model: SoundTap is worked out from Bose's own software and nobody has run it on"
-    Write-Host 'this model yet. It may not play, its buttons or lamps may be wrong, and its way back may be'
-    Write-Host 'unproven. Read first:'
-    Write-Host '  https://stein155.github.io/soundtap/owners/compatibility/#previews'
+    Write-Host "Preview, not validated: SoundTap on this model may not play,"
+    Write-Host 'its buttons or lamps may be wrong, and it may have no way back to Bose. Read first:'
+    Write-Host '  https://stein155.github.io/soundtap/owners/compatibility/'
     if ((Read-Host 'Type preview to install on it anyway') -cne 'preview') { Write-Host 'Stopped; nothing was changed.'; return }
 }
 

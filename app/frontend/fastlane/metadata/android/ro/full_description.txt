@@ -22,7 +22,7 @@ Cele șase presetări și butoanele de pe difuzor, telecomanda, radioul pe inter
 Fără cloud, fără cont, fără reclame, fără urmărire. Aplicația comunică doar cu difuzoarele dumneavoastră, în propria rețea.
 
 Acces timpuriu
-SoundTap este în stadiu alfa. Unele modele și funcții nu au fost încă testate. Consultați pagina de compatibilitate înainte de instalare.
+SoundTap este în stadiu alfa. Consultați pagina de compatibilitate înainte de instalare.
 
 Preț de susținător
 SoundTap este gratuit și open source (GPL-3.0). Fiecare difuzor își oferă și propriile comenzi în browserul dumneavoastră, fără costuri. Cumpărând aplicația susțineți munca: încasările merg către o versiune pentru iOS și, cu timpul, către a face această aplicație gratuită.

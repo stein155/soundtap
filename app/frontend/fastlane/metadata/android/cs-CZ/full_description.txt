@@ -22,7 +22,7 @@ Známé ovládání
 Žádný cloud, žádný účet, žádné reklamy, žádné sledování. Aplikace komunikuje jen s vašimi reproduktory ve vaší vlastní síti.
 
 Předběžný přístup
-SoundTap je ve verzi alfa. Některé modely a funkce zatím nebyly otestovány. Před instalací si přečtěte stránku o kompatibilitě.
+SoundTap je ve verzi alfa. Před instalací si přečtěte stránku o kompatibilitě.
 
 Cena pro podporovatele
 SoundTap je zdarma a s otevřeným kódem (GPL-3.0). Každý reproduktor navíc nabízí vlastní ovládání ve vašem prohlížeči, bez poplatku. Koupí aplikace podpoříte práci: výtěžek půjde na verzi pro iOS a časem na to, aby tato aplikace mohla být zdarma.

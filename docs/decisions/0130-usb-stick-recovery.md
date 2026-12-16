@@ -87,7 +87,7 @@ recovery at `EVT_LAST_STAGE_INIT`:
   A power cut before step 2 boots the old slot; after it, every state boots the new one except a
   cut while step 5 rewrites the environment's one block, which leaves Bose's U-Boot on its
   built-in environment, as on `/api/firmware`. The ST20's BCO is left alone: stock's own software
-  rewrites it on its first start (seen by the owner).
+  rewrites it on its first start.
 - **Which slot.** The slot that boots is `altbootcmd`'s once the coming boot passes `bootlimit`,
   `bootcmd`'s otherwise; the stick writes the other one, and points both commands at the booting
   slot (saved) before it erases. A lost environment leaves U-Boot's built-in `bootcmd`, which names
@@ -111,7 +111,7 @@ recovery at `EVT_LAST_STAGE_INIT`:
   read, one list shared by U-Boot and soundtapd, so entries a speaker's history left behind
   cannot fill it; the debug page's USB stick section says how much of it the environment takes
   and which entries stay out.
-- **Feedback (2026-12-13).** The owner's ST20 installed Bose's Update.stu but showed only
+- **Feedback (2026-12-13).** An ST20 installed Bose's Update.stu but showed only
   the empty boot bar. After both gesture samples agree, show USB recovery before probing
   the port, then Reading while walking the headers. Checking and Installing each cover
   half a bar, by file offset in the two sequential passes. The bar stops short of full
@@ -145,8 +145,8 @@ half stock, until a later Bose update).
   owner's risk, and unproven until a bar has run it. Its trigger is the remote combo, as for Bose's
   own USB update: that is enough, because a stick still has to be in the bar's USB port, so
   nobody away from the speaker can start it.
-- Update 2026-12-14: runs so far. ST20: the SoundTap file and Bose's file both passed (owner,
-  2026-12-14, on 0.1.0-alpha.32's U-Boot). ST10: the SoundTap file installed (2026-11-28,
+- Update 2026-12-14: runs so far. ST20: the SoundTap file and Bose's file both passed
+  (2026-12-14, on 0.1.0-alpha.32's U-Boot). ST10: the SoundTap file installed (2026-11-28,
   alpha.7) and Bose's file passed on 2026-12-04 (a development build of alpha.13 with the
   environment allow-list fix); a rerun on the current U-Boot is planned. ST300: no run yet.
   Wireless Link: the owner dropped its stick route on 2026-12-01; it recovers over ROM USB, whose

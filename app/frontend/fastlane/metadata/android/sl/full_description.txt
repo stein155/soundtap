@@ -22,7 +22,7 @@ Znane funkcije
 Brez oblaka, brez računa, brez oglasov, brez sledenja. Aplikacija komunicira samo z vašimi zvočniki v vašem lastnem omrežju.
 
 Zgodnji dostop
-SoundTap je v različici alfa. Nekaterih modelov in funkcij še nismo preizkusili. Pred namestitvijo preverite stran o združljivosti.
+SoundTap je v različici alfa. Pred namestitvijo preverite stran o združljivosti.
 
 Podporniška cena
 SoundTap je brezplačen in odprtokoden (GPL-3.0). Vsak zvočnik poleg tega brezplačno ponuja svoje upravljanje v vašem brskalniku. Z nakupom aplikacije podprete delo: izkupiček gre za različico za iOS in sčasoma za to, da bo ta aplikacija brezplačna.

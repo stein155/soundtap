@@ -248,8 +248,8 @@ file, not SoundTap's signature over it).
   stick and the chord at power-on. Over the network the press is the only thing that stops a
   file shaped like Bose's firmware with other content, and such a file writes only the spare slot
   and the bootloaders stock carries. On the ST20, Bose's software
-  puts its own BCO app back when it finds SoundTap's (seen by the owner;
-  [BCO recovery](../hardware/st20/bco-recovery.md) stays the development route).
+  puts its own BCO app back when it finds SoundTap's
+  ([BCO recovery](../hardware/st20/bco-recovery.md) stays the development route).
 - The active release key is held only as an encrypted secret of the protected `release`
   environment, which one job on `main` reads; it is never a repository secret and never on a
   build host. The reserve key is held offline.

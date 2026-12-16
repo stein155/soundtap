@@ -22,7 +22,7 @@ Kuusi esiasetustasi ja kaiuttimen painikkeet, kaukosäädin, internetradio, Spot
 Ei pilveä, ei tiliä, ei mainoksia, ei seurantaa. Sovellus on yhteydessä vain kaiuttimiisi omassa verkossasi.
 
 Ennakkokäyttö
-SoundTap on alfavaiheessa. Kaikkia malleja ja toimintoja ei ole vielä testattu. Tarkista yhteensopivuussivu ennen asennusta.
+SoundTap on alfavaiheessa. Tarkista yhteensopivuussivu ennen asennusta.
 
 Tukijahinta
 SoundTap on ilmainen ja avointa lähdekoodia (GPL-3.0). Jokainen kaiutin tarjoaa lisäksi omat ohjaimensa selaimeesi maksutta. Ostamalla sovelluksen tuet työtä: tuotot käytetään iOS-versioon ja aikanaan siihen, että tästä sovelluksesta tulee ilmainen.

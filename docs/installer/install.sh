@@ -106,21 +106,21 @@ rule_matches() {
 	[ -z "${_m}" ] || [ "$3" = "${_m}" ]
 }
 
-# classify <versions.json> <type> <moduleType>: sets status to ok, preview (installable, but
-# nobody has run SoundTap on the model) or no (not supported yet), and note to what the list
+# classify <versions.json> <type> <moduleType>: sets status to ok, preview (installable after
+# the extra confirmation) or no (not supported), and note to what the list
 # says about the speaker. The Bose software version does not count. Unsupported rules count
 # first, then preview rules, then supported ones: a SoundTouch 20 that reports the Series III's
 # module is the Series III preview.
 classify() {
-	status=no note='  (not supported yet: SoundTap has not run on this model; skipped)'
+	status=no note='  (not supported; skipped)'
 	for _pass in unsupported preview supported; do
 		while IFS= read -r _rule; do
 			case "${_rule}" in *'"preview": true'*) _kind=preview ;; *'"supported": true'*) _kind=supported ;; *) _kind=unsupported ;; esac
 			{ [ "${_kind}" = "${_pass}" ] && rule_matches "${_rule}" "$2" "$3"; } || continue
 			_name=$(rule_field model "${_rule}")
-			[ "${_kind}" != unsupported ] || { note="  (${_name}: not supported yet; skipped)"; return 0; }
+			[ "${_kind}" != unsupported ] || { note="  (${_name}: not supported; skipped)"; return 0; }
 			if [ "${_kind}" = preview ]; then
-				status=preview note="  (${_name}: preview, worked out from Bose's software; nobody has run SoundTap on this model yet)"
+				status=preview note="  (${_name}: preview, not validated)"
 			else
 				status=ok note=''
 			fi
@@ -471,10 +471,9 @@ else
 fi
 if [ "${picked_preview}" = 1 ]; then
 	say ""
-	say "A preview model: SoundTap is worked out from Bose's own software and nobody has run it on"
-	say "this model yet. It may not play, its buttons or lamps may be wrong, and its way back may be"
-	say "unproven. Read first:"
-	say "  https://stein155.github.io/soundtap/owners/compatibility/#previews"
+	say "Preview, not validated: SoundTap on this model may not play,"
+	say "its buttons or lamps may be wrong, and it may have no way back to Bose. Read first:"
+	say "  https://stein155.github.io/soundtap/owners/compatibility/"
 	ask "Type preview to install on it anyway: "
 	[ "${reply}" = preview ] || { say "Stopped; nothing was changed."; exit 1; }
 fi

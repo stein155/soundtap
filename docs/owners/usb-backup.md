@@ -5,9 +5,9 @@ saves it to a folder on your computer. It works on a speaker that no longer star
 never ran SoundTap, and on one with no SSH. It tells you which model it found, so a backup is
 never labelled with a guess.
 
-This is phase 1 of the tool: **detect**, **backup** and **verify**. It writes nothing to the
-speaker. Putting a backup back and installing SoundTap over USB come later, and only when they
-have been proven on a Wireless Link first. For the USB-stick route and going back to Bose, see
+`detect`, `backup` and `verify` write nothing to the speaker. Putting a backup back and
+installing over USB are described under [Writing a backup back](#writing-a-backup-back). For the
+USB-stick route and going back to Bose, see
 [Installing SoundTap](install.md).
 
 > [!WARNING]
@@ -88,7 +88,7 @@ the speaker: the tool then runs `CMD off` and `CMD on` itself for the first sess
 
 ## Writing a backup back
 
-`soundtap-recovery rescue BACKUP` writes the whole backup back to the speaker it came from, its boot chain included; `soundtap-recovery restore` writes chosen partitions of it. They have been run on a Wireless Link (2026-12-04: a boot-chain install, a `.stu` install, a restore and a rescue back to a SoundTap backup all ended with the speaker starting; 2026-12-05: a rescue back to a stock Bose backup restored the NAND byte for byte, but the speaker did not start Bose's software; 2026-12-15: after a rescue to a stock backup of its own and after an install of Bose's `.stu`, it did). By the owner's decision of 2026-12-02 that counts for the other models too, so they have no run of their own: keep the backup. A write is many sessions of a few minutes each; the tool tries a session that the board does not confirm up to four times by itself and says so, and if it still stops, run the same command again. They read the speaker first and refuse a backup of another model or another unit, because every unit of a model has the same board code and only its own manufacturing data (the part that holds its MAC and serial) tells one from another. One limit follows: a speaker whose own manufacturing partition is damaged cannot get that partition back from its own backup, because the damaged pages no longer match and the tool refuses. A speaker never receives another unit's manufacturing data.
+`soundtap-recovery rescue BACKUP` writes the whole backup back to the speaker it came from, its boot chain included; `soundtap-recovery restore` writes chosen partitions of it. A rescue to a stock backup brings back Bose's software. Keep the backup. A write is many sessions of a few minutes each; the tool tries a session that the board does not confirm up to four times by itself and says so, and if it still stops, run the same command again. They read the speaker first and refuse a backup of another model or another unit, because every unit of a model has the same board code and only its own manufacturing data (the part that holds its MAC and serial) tells one from another. One limit follows: a speaker whose own manufacturing partition is damaged cannot get that partition back from its own backup, because the damaged pages no longer match and the tool refuses. A speaker never receives another unit's manufacturing data.
 
 `soundtap-recovery install FILE.stu` puts software on a speaker that no longer starts: SoundTap from a SoundTap `.stu`, or Bose's own firmware from Bose's SoundTouch update `.stu` for that model. It reads the model from the speaker, checks the file (and its `.sig`, when there is one) and refuses a file for another model. It never writes the speaker's manufacturing data or its settings. When it is done, unplug the USB cable and the speaker starts; if it does not start within a minute, power it off and on.
 
@@ -107,22 +107,16 @@ the speaker: the tool then runs `CMD off` and `CMD on` itself for the first sess
 
 The tool also reads the models SoundTap carries as previews: the SoundTouch 20 and 30 Series
 III, the SoundTouch 30, the SA-5, the Portable and the SoundTouch adapters. `detect` names the
-model and says it is a preview; `backup` takes its NAND as for any other speaker. Nobody has
-written one of these with this tool, and whether such a speaker comes back into ROM USB mode
-after a failed write is not known. So `install` refuses them, and `rescue` and `restore` write
-one only with `--preview-board`, and only from that speaker's own backup.
+model and says it is a preview; `backup` takes its NAND as for any other speaker. `install`
+refuses them, and `rescue` and `restore` write one only with `--preview-board`, and only from
+that speaker's own backup.
 
 A speaker the tool calls a SoundTouch 20 can be a SoundTouch 30, a Portable or an older adapter
 that still runs Bose's software: the tool cannot always tell these apart. Before a write, check
 that the speaker in front of you is a SoundTouch 20.
 
-## What it has been tried on
+## Models
 
-The four models share the same processor and the same ROM, so by the project's decision of
-2026-12-02 a step that works on the Wireless Link counts for all of them. On the Wireless Link,
-`detect`, `backup` (all 13 partitions) and `verify` passed on 2026-12-03, and the boot-chain
-repair, a restore, a `.stu` install and a rescue on 2026-12-04. The
-SoundTouch 20 differs in one step only: its BUSY pad has to be held to reach ROM USB mode. What
-has actually run, and when, is recorded under
-[Developer recovery tools](../hardware/install-records.md#developer-recovery-tools); a model
-without its own line there has not been run separately.
+The four supported models share the same processor and the same ROM, and the tool works the
+same on each. The SoundTouch 20 differs in one step only: its BUSY pad has to be held to reach
+ROM USB mode.

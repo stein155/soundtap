@@ -95,8 +95,7 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
     if preview:
         lines += ["", "### Preview package", "",
                   f"**{preview[0]}** is the same release for the preview models (ADR 0133): models "
-                  "SoundTap was worked out for from Bose's own software, which nobody has run it on "
-                  "yet. Only it installs on them; the installers send a preview model to it after "
+                  "whose SoundTap build is worked out from Bose's own software. Only it installs on them; the installers send a preview model to it after "
                   "their extra confirmation. On every other model it installs the same system as "
                   f"**{asset}**. It has its own **{preview[0]}.sig**."]
     lines += ["", "### Checksum", "", f"`{sha256}  {asset}`"]

@@ -227,7 +227,7 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
 
 The radio sends one frame at a time and retries it; USB delivers frames far faster. Before flow
 control the app dropped a channel-1 frame that found no free transmit buffer (`wifi_tx_drop`), and
-the SCM never knew: on the owner's ST20 leading one Snapcast follower (alpha.3, about 1.5 Mbit/s
+the SCM never knew: on the bench ST20 leading one Snapcast follower (alpha.3, about 1.5 Mbit/s
 up) about one TCP segment in ten was retransmitted, with no drops in the kernel, and the follower
 disconnected during the bursts.
 
@@ -777,7 +777,7 @@ case.
 | app enciphers in software | 7-9 s | 11-16 s |
 | core's cipher engine | 5-8 s | 10-14 s |
 
-2026-11-28, the owner's ST20 on main between 0.1.0-alpha.7 and alpha.8: ~200 kB files came down
+2026-11-28, the bench ST20 on main between 0.1.0-alpha.7 and alpha.8: ~200 kB files came down
 by IP address at 0.85-1.3 MB/s, in line with the table. An earlier apparent 40 kB/s was a 5 s
 wait for an mDNS AAAA answer on a Mac, gone since the speaker keeps its IPv6 link-local address
 ([Wi-Fi security runs](../install-records.md#wi-fi-security-runs)).

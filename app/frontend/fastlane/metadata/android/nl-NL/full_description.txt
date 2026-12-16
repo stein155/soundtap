@@ -22,7 +22,7 @@ Je zes presets en de knoppen op de luidspreker, de afstandsbediening, internetra
 Geen cloud, geen account, geen advertenties, geen tracking. De app praat alleen met je luidsprekers op je eigen netwerk.
 
 Vroege toegang
-SoundTap is in alfa. Sommige modellen en functies zijn nog niet getest. Bekijk vóór de installatie de compatibiliteitspagina.
+SoundTap is in alfa. Bekijk vóór de installatie de compatibiliteitspagina.
 
 Supportersprijs
 SoundTap is gratis en open source (GPL-3.0). Elke luidspreker biedt zijn bediening ook zelf aan in je browser, zonder kosten. Met de aankoop van de app steun je het werk: de opbrengst gaat naar een iOS-versie en, op termijn, naar het gratis maken van deze app.

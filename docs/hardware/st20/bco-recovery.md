@@ -222,7 +222,7 @@ app 9423 **[STATIC]**, except where marked as read on hardware. Numbers are that
 - **The store.** Stock's "CnE User" settings store is an append-only log in a NOR sector. Two
   sectors take turns: one active, one free. When the active one is full, stock copies the
   valid records into the other. Candidate addresses are `0x40030000` (read on hardware
-  2026-11-11; the owner's dump began with the u16 `0x0008`) and `0x407e0000` (unproven).
+  2026-11-11; a dump began with the u16 `0x0008`) and `0x407e0000` (unproven).
 - **Sector header.** The low nibble of the sector's first u16 is its state: `0xf` not used,
   `0xe` free, `0xc` being written, `0x8` active, `0x0` being removed.
 - **Records** start at sector offset 2: a little-endian u16 header, the value as a

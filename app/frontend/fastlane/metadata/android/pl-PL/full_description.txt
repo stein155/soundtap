@@ -22,7 +22,7 @@ Sześć ustawień wstępnych i przyciski na głośniku, pilot, radio internetowe
 Bez chmury, bez konta, bez reklam, bez śledzenia. Aplikacja komunikuje się tylko z Twoimi głośnikami w Twojej własnej sieci.
 
 Wczesny dostęp
-SoundTap jest w wersji alfa. Niektóre modele i funkcje nie zostały jeszcze przetestowane. Przed instalacją sprawdź stronę zgodności.
+SoundTap jest w wersji alfa. Przed instalacją sprawdź stronę zgodności.
 
 Cena dla wspierających
 SoundTap jest darmowy i otwartoźródłowy (GPL-3.0). Każdy głośnik udostępnia też własne sterowanie w Twojej przeglądarce, bezpłatnie. Kupując aplikację, wspierasz tę pracę: dochód trafi na wersję na iOS, a z czasem na to, by ta aplikacja stała się darmowa.

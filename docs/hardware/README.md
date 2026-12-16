@@ -24,7 +24,34 @@ Previews: SoundTap boots them from what the stock packages show; nothing has bee
 | Lifestyle 600/650 module | `bardeen` / sm2 | [ls650](ls650/README.md) |
 | SoundTouch adapter (SA-4, Stereo JC, Wave, CineMate, Lifestyle, VideoWave) | `lisa` / scm, `lisa2` / sm2 | [lisa](lisa/README.md) |
 
-Which features work on which model is in the [compatibility matrix](../owners/compatibility.md).
+What SoundTap does on each model is on the [features page](../owners/features.md).
+
+## Board facts
+
+|                         | SoundTouch 10 | SoundTouch 20 Series I and II | Wireless Link | SoundTouch 300                          |
+| ----------------------- | ------------- | ----------------------------- | ------------- | --------------------------------------- |
+| Board / variant         | `rhino_sm2`   | `spotty_scm`                  | `binky`       | `ginger`                                |
+| CPUs                    | one (AM335x)  | two: AM335x + BCO front CPU   | one (AM335x)  | two: AM335x module + soundbar processor |
+| LAN reaches SoundTap on | `:80`         | `:80` (own BCO app, ADR 0001) | `:80`         | `:80`                                   |
+
+The preview boards, as SoundTap runs them:
+
+| Model | Variant | Runs as | Recovery gesture | Page |
+| --- | --- | --- | --- | --- |
+| SoundTouch 30 Series I/II | `mojo` / scm | ST20 | Volume Down + Preset 4 (SoundTap's U-Boot) | [st20](st20/README.md) |
+| SoundTouch 20 Series III | `spotty3` / sm2 | ST10, with the panel and the rear Ethernet port | Volume Down + Preset 4 | [hardware](README.md) |
+| SoundTouch 30 Series III | `mojo3` / sm2 | as the ST20 Series III | Volume Down + Preset 4 | [hardware](README.md) |
+| SoundTouch Portable | `taigan` / scm | ST20, with its battery on `/api/health` | Volume Down + Preset 4 | [portable](portable/README.md) |
+| SoundTouch SA-5 | `burns` / sm2 | ST10, with its amplifier controller and Ethernet | its one button at power-on (SoundTap's U-Boot) | [sa5](sa5/README.md) |
+| Lifestyle 600/650 module | `bardeen` / sm2 | nothing: refused, not a preview (the code carries the ST300's tree for it) | none, and none in stock either: the installers and the STU installer refuse it | [ls650](ls650/README.md) |
+| SoundTouch adapter: SA-4, Stereo JC, Wave, CineMate, Lifestyle 135, 235, 525 and 535 and VideoWave (on a Lifestyle the installers offer the scm adapter only) | `lisa` / scm, `lisa2` / sm2 | ST20 (scm) or ST10 (sm2) board, master of the Bose link to the host | its one button at power-on (SoundTap's U-Boot) | [lisa](lisa/README.md) |
+
+| Firmware                                  | Role                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Stock Bose ST10                           | First-install source and recovery target; SoundTap replaces its boot chain                 |
+| Stock Bose ST20 (BCO `3.x-3_8_0-9423_ER`) | Starting point. SoundTap installs its own BCO app image (ADR 0031); BFL and BSL stay stock |
+| SoundTap                                  | One universal STU for every supported model                                                |
+| SoundTap, older release                   | Update forward                                                                             |
 
 ## Across models
 

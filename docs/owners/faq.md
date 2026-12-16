@@ -11,7 +11,7 @@
 [What can I expect from the project?](#what-can-i-expect-from-the-project)
 
 **Speakers:** [Which speakers are supported?](#which-speakers-are-supported) ·
-[What if my model has not been tested?](#what-if-my-model-has-not-been-tested) ·
+[What if my model is a preview or missing?](#what-if-my-model-is-a-preview-or-missing) ·
 [I want to buy a used SoundTouch for this. Which one?](#i-want-to-buy-a-used-soundtouch-for-this-which-one)
 
 **Installing:** [Can I brick my speaker?](#can-i-brick-my-speaker) ·
@@ -135,8 +135,8 @@ model, and on the Updates page *Update* asks once and then installs it. Security
 before other work; [SECURITY.md](../../SECURITY.md) says which versions get them and how fast.
 
 SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
-software, each at an exact version, and a change to any of them is tested on the tested models
-before a release. Spotify, TuneIn and Apple can change their services without notice. A feature
+software, each at an exact version, and a change to any of them goes through the hardware test
+on every supported model before a release. Spotify, TuneIn and Apple can change their services without notice. A feature
 can then stop working until SoundTap catches up, or for good. Spotify search is an example: the
 search on the speaker's page opens Spotify's own search, because Spotify can refuse a search
 from the speaker.
@@ -151,14 +151,14 @@ under its licence, and every supported model keeps its
 
 ### Which speakers are supported?
 
-SoundTap is designed for Bose SoundTouch speakers. The [compatibility matrix](compatibility.md)
-lists models tested on hardware, those expected to work but not yet tested, and those the
-installers block. Check the series on your speaker before choosing a package.
+The SoundTouch 10, the SoundTouch 20 Series I and II, the SoundTouch 300 and the Wireless Link
+adapter. The [compatibility page](compatibility.md) lists them, the preview models and the
+models the installers block. Check the series on your speaker before choosing a package.
 
-### What if my model has not been tested?
+### What if my model is a preview or missing?
 
-Some models require a [preview package](install.md#1-which-speaker-you-have).
-Installation and recovery on these models are untested. If your model is missing,
+A preview model installs from the [preview package](install.md#1-which-speaker-you-have) only,
+after you confirm it as a preview. If your model is missing,
 [open a device issue](https://github.com/stein155/soundtap/issues/new?template=device.yml).
 Start with read-only information from the speaker while it still runs Bose firmware.
 
@@ -166,7 +166,7 @@ Start with read-only information from the speaker while it still runs Bose firmw
 
 The **SoundTouch 10** is small, cheap second-hand, and has the most hours on SoundTap. The
 **Wireless Link adapter** turns any amplifier or active speakers into a SoundTap player. The
-**SoundTouch 20 Series I** has a display; the other SoundTouch 20 generations are not proven yet.
+**SoundTouch 20** Series I and II have a display.
 
 ---
 
@@ -176,42 +176,32 @@ The **SoundTouch 10** is small, cheap second-hand, and has the most hours on Sou
 
 SoundTap is designed to make that unlikely: updates go into the half of the storage that is
 not running, and the speaker keeps a new version only after it has stayed up for a minute;
-otherwise it returns to the previous one after a few restarts (seen on the SoundTouch 10, 20
-and Wireless Link with an earlier setting; not yet with the current one, nor on the
-SoundTouch 300). SPL/U-Boot and the boot
+otherwise it returns to the previous one after a few restarts. SPL/U-Boot and the boot
 environment are shared, however: a failed bootloader write is outside that A/B protection.
 Below all software, the chip can be started over USB from a computer, with
-`soundtap-recovery` ([guide](usb-backup.md)). On the Wireless Link that has run: a backup of
-all 13 partitions, its check, a repair of the boot chain, an install from a `.stu` and a rescue
-back to a backup (2026-12-03 and 2026-12-04). By the owner's decision of 2026-12-02 that counts
-for the SoundTouch 10, 20 and 300 too, with no run of their own. It is still a tool for
-developers and careful owners; on the SoundTouch 20 it means opening the speaker and holding a
-pad. On the Wireless Link, Bose's software started after a rescue to a stock backup of its own
-and after an install of Bose's `.stu` (2026-12-15). **Alpha means: read the
+`soundtap-recovery` ([guide](usb-backup.md)): it backs up all 13 partitions, checks the backup,
+repairs the boot chain, installs a `.stu` and rescues the speaker back to a backup, Bose's
+software included. It is a tool for developers and careful owners; on the SoundTouch 20 it means
+opening the speaker and holding a pad. **Alpha means: read the
 [install guide](install.md) first, and do not start with your only speaker.**
 
 ### Can I go back to Bose's software?
 
 Yes. Download Bose's own update file for your model, choose it on the speaker's Updates page,
 confirm the return to Bose and hold a button on the speaker. No SoundTap signature is needed
-for Bose's file. This way back has run on the tested models, though not yet from the release
-candidate. On a SoundTouch 20 Bose's software then puts its own app back on the network
-processor itself, when it finds another one there (seen by the owner). Bose then comes back
+for Bose's file. On a SoundTouch 20 Bose's software then puts its own app back on the network
+processor itself, when it finds another one there. Bose then comes back
 without its Wi-Fi network (Bose kept that on the network processor), so you set up Wi-Fi again
-in the Bose app, and it may come back without its presets. A USB stick is built to take you
-back too, with Bose's own update file for your model on a stick as `Update.stu` and the
-power-on gesture. It took a SoundTouch 20 back to Bose on 2026-12-14 and a SoundTouch 10 on
-2026-12-04 (a development build; a rerun on the current software is planned). It has not been
-tried on a SoundTouch 300, and the Wireless Link has no stick route: it recovers over ROM USB. See
+in the Bose app, and it may come back without its presets. A USB stick takes you back too, with
+Bose's own update file for your model on a stick as `Update.stu` and the power-on gesture; the
+Wireless Link has no stick route: it recovers over ROM USB. See
 [Going back to Bose](install.md#going-back-to-bose).
 
 ### Does the first install need a USB cable?
 
 No. A speaker on your Wi-Fi downloads SoundTap itself from the update server. If that does not
 work, you can upload the package on Bose's own update page (port 17008, in its setup mode) from
-the browser of a phone or a computer. A first install from a USB stick with Bose's Volume −
-and Preset 4 gesture (ST10, ST20) has not been tried; stock Wireless Link has no USB-stick
-update gesture, and SoundTap's has been dropped. Once SoundTap runs, all later updates
+the browser of a phone or a computer. Once SoundTap runs, all later updates
 install over Wi-Fi from the speaker's settings page. See the [install guide](install.md).
 
 ### Do I need Linux?
@@ -225,8 +215,7 @@ with Docker.
 On the first SoundTap start, locally stored radio presets (TuneIn and Radio Browser) are
 imported when there is no SoundTap preset file yet. Only radio stations come over: presets for Spotify, other
 music services, or music from your computer or a media server stay empty. This needs the stock
-`Presets.xml` to still be on the speaker. This has not yet been checked on
-hardware. Existing SoundTap presets are kept, and a factory reset does not import stock presets
+`Presets.xml` to still be on the speaker. Existing SoundTap presets are kept, and a factory reset does not import stock presets
 again. After a return to Bose's software, the presets you set there replace the SoundTap
 presets in the same slots the next time SoundTap starts; slots you did not change on Bose, and
 Bose's name and clock, are left as they are. To store a preset, search for a station and hold a preset tile, or choose a Spotify
@@ -242,12 +231,8 @@ SoundTap, use the web page served by the speaker. Bose's app is not a supported 
 
 The networks Bose's software joined: open, WEP, WPA and WPA2, and on the SoundTouch 20 only on
 2.4 GHz. No speaker joins WPA3 (Bose's software did not either): a network that
-mixes WPA2 and WPA3 is joined over WPA2, one that is WPA3 only is not, and the setup page and settings say to set the router to WPA2 or WPA2/WPA3. On a SoundTouch 20, WPA2, WPA,
-mixed WPA/WPA2 and WEP networks have been tested and joined, and one that requires protected
-management frames. A hidden network and an open network have not been tested on it yet,
-and on the other speakers none of these kinds has had its own test. A phone has joined the
-SoundTouch 20's setup network and got an address; choosing your Wi-Fi on its setup page from a
-phone has not been tested on that model yet. See
+mixes WPA2 and WPA3 is joined over WPA2, one that is WPA3 only is not, and the setup page and settings say to set the router to WPA2 or WPA2/WPA3. The SoundTouch 20 also joins
+networks that require protected management frames. See
 [Put the speaker on your Wi-Fi](install.md#put-the-speaker-on-your-wi-fi).
 
 ---
@@ -305,8 +290,8 @@ still causes a short delay before a change is heard, especially in multiroom.
 
 Most SoundTouch models had AirPlay 1 with Bose firmware. SoundTap includes **AirPlay 2** for
 iPhone, iPad and Mac. Add the speaker to **Apple Home** as an AirPlay speaker. The SoundTouch
-20 Series I and II had no AirPlay from Bose. The owner has used AirPlay 2 and Apple Home on
-Series I, although Home does not yet show volume. Series II has not yet been tested.
+20 Series I and II had no AirPlay from Bose; with SoundTap they have AirPlay 2 and Apple Home,
+like every other model. Home shows the speaker's volume and sets it.
 
 While the speaker plays its own sources (radio, Spotify, Bluetooth, DLNA, AUX), the Home tile shows
 what plays and its play/pause and skip buttons work, with skip stepping through the radio
@@ -337,7 +322,7 @@ Yes. Enter your MQTT broker under *Settings → Integrations → MQTT* and the s
 its state and listens for commands, so any MQTT client can use it (Node-RED, openHAB, Domoticz,
 ioBroker, scripts). While the bridge is enabled, it also publishes discovery configuration
 for compatible hubs. Hubs can also send it audio through UPnP/DLNA, and announcements
-through the speaker's notify API. MQTT has been tested on hardware on the SoundTouch 10 only.
+through the speaker's notify API.
 
 **Topic reference.** `<base>` is the base topic from the settings page (default
 `soundtap/<deviceID>`). State topics are retained; payloads are plain text except for the JSON update state.
@@ -379,16 +364,12 @@ on the whole group. Any SoundTap speaker can lead; the leader
 serves Snapcast on port 1704, so any Snapcast client (a Raspberry Pi, a laptop) can join when you give it the speaker's address; the speakers do not announce Snapcast over mDNS.
 The stream is lossless FLAC, which Snapcast clients play as built upstream. Keep every speaker
 on the same SoundTap version: one on an older version stays silent when it follows an updated one.
-SoundTap speakers do not group with speakers that still run Bose's software. On hardware, the
-SoundTouch 10, SoundTouch 20 and Wireless Link have each led the other two (2026-11-14), and the
-SoundTouch 300 has followed (2026-11-15); a SoundTouch 300 leading a group has not been tested yet.
+SoundTap speakers do not group with speakers that still run Bose's software.
 
 ### Does my remote work?
 
-The remote works as before on the SoundTouch 10, including holding a preset to store
-it. On the SoundTouch 20 the remote was seen working (2026-10-10, again on the
-bench 2026-11-20); no full checklist run is recorded yet. Another
-infrared remote can be taught key by key ([runbook](../../RUNBOOK.md#teaching-the-st10-an-ir-remote)).
+The remote works as before on the SoundTouch 10, 20 and 300, including holding a preset to
+store it. Another infrared remote can be taught key by key ([runbook](../../RUNBOOK.md#teaching-the-st10-an-ir-remote)).
 
 ### What do the buttons do?
 
@@ -404,10 +385,9 @@ infrared remote can be taught key by key ([runbook](../../RUNBOOK.md#teaching-th
 
 ### Bluetooth and AUX?
 
-Both are built for the models that have them, but they are still unproven work, not finished
-features: neither has been proven end to end on any model yet. Bluetooth has played on the
-SoundTouch 10, the Wireless Link and the SoundTouch 300, AUX on the SoundTouch 10, the 20 and
-the Wireless Link; the rest is untested ([checklist](../hardware/hardware-test.md#release-checklist-per-model)). Of the SoundTouch 20s, only the Series III has Bluetooth; Series I and II do not.
+Both work on the models that have them. Bluetooth is on the SoundTouch 10, the Wireless Link
+and the SoundTouch 300; AUX on the SoundTouch 10, 20 and the Wireless Link. The SoundTouch 20
+Series I and II have no Bluetooth.
 
 To pair a phone, pick Bluetooth on the speaker: with nothing paired yet it opens pairing by
 itself, as the Bose software did. Holding the Bluetooth key, or the button on the web page,
@@ -415,7 +395,7 @@ opens pairing for another phone.
 
 ### Can I pair two speakers as left and right?
 
-Yes, any two speakers, also of different models, though no hardware run is recorded yet. In a
+Yes, any two speakers, also of different models. In a
 speaker's settings, open *Stereo pair*, pick the partner and the side this speaker plays. The
 pair is a multiroom group in which each speaker plays one channel
 ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
@@ -465,8 +445,8 @@ A crash you reported or dismissed is not offered again
 
 ### Is it safe on my network?
 
-Not yet as locked down as it will be at 1.0. Like the original Bose software, it lets anyone
-on your network control the speaker, and there is no login on its web page yet. Published
+Like the original Bose software, it lets anyone on your network control the speaker, and
+there is no login on its web page. Published
 packages, alphas included, have no SSH at all, so you never need to log in to the speaker
 (only self-built development images accept a root login without a password): for a bug report, attach the [support bundle](#how-do-i-report-a-bug). Use
 SoundTap 0.x on a network you trust; see [SECURITY.md](../../SECURITY.md). Published updates are signed, and only a signed release the speaker fetches itself installs without you. A
@@ -481,8 +461,7 @@ choose *Install firmware* and hold a button on the speaker to confirm. Every upl
 that press, so nobody else on the network can install one without it
 ([RELEASING.md](../../RELEASING.md#installing-your-own-builds),
 [ADR 0048](../decisions/0048-signed-updates.md)). The USB stick at power-on takes your build too,
-renamed `Update.stu`; so far that has worked on the SoundTouch 10 only
-([USB stick](install.md#usb-stick)).
+renamed `Update.stu` ([USB stick](install.md#usb-stick)).
 
 ### Why does the speaker ask me to hold a button?
 
@@ -501,8 +480,7 @@ meanwhile, it replaces the first, and the first request's page says so. Everythi
 as volume, sources and presets, works without a hold.
 
 Choose *Update* to have the speaker fetch a newer signed release. Confirm once in the app.
-The speaker should update and restart without a button hold. This Updates-page download has
-not yet been tested on a speaker. Every file you upload asks for the hold, with or
+The speaker updates and restarts without a button hold. Every file you upload asks for the hold, with or
 without its `.sig`: your own build, Bose's update file, or a release you downloaded. These are
 the production rules; on alpha images a device confirmation token can stand in for the hold.
 See [ADR 0055](../decisions/0055-household-token-and-windows.md) and

@@ -22,7 +22,7 @@ Vos six présélections et les boutons de l’enceinte, la télécommande, la ra
 Pas de cloud, pas de compte, pas de pub, pas de pistage. L’app ne communique qu’avec vos enceintes, sur votre propre réseau.
 
 Accès anticipé
-SoundTap est en version alpha. Certains modèles et certaines fonctions n’ont pas encore été testés. Consultez la page de compatibilité avant l’installation.
+SoundTap est en version alpha. Consultez la page de compatibilité avant l’installation.
 
 Prix de soutien
 SoundTap est gratuit et open source (GPL-3.0). Chaque enceinte propose aussi ses propres commandes dans votre navigateur, gratuitement. Acheter l’app soutient le projet : les recettes financent une version iOS et, à terme, la gratuité de cette app.

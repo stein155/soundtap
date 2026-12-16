@@ -22,7 +22,7 @@ Altı ön ayarınız ve hoparlörün üzerindeki düğmeler, uzaktan kumanda, in
 Bulut yok, hesap yok, reklam yok, izleme yok. Uygulama yalnızca kendi ağınızdaki hoparlörlerinizle iletişim kurar.
 
 Erken erişim
-SoundTap alfa aşamasındadır. Bazı modeller ve özellikler henüz test edilmedi. Kurulumdan önce uyumluluk sayfasını kontrol edin.
+SoundTap alfa aşamasındadır. Kurulumdan önce uyumluluk sayfasını kontrol edin.
 
 Destekçi fiyatı
 SoundTap ücretsiz ve açık kaynaktır (GPL-3.0). Her hoparlör ayrıca kendi kontrollerini tarayıcınızda ücretsiz olarak sunar. Uygulamayı satın alarak bu çalışmaya destek olursunuz: gelir bir iOS sürümüne ve zamanla bu uygulamanın ücretsiz hâle gelmesine gider.

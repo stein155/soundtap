@@ -22,7 +22,7 @@ Suas seis predefinições e os botões do alto-falante, o controle remoto, rádi
 Sem nuvem, sem conta, sem anúncios, sem rastreamento. O app só conversa com os seus alto-falantes, na sua própria rede.
 
 Acesso antecipado
-O SoundTap está em fase alfa. Alguns modelos e recursos ainda não foram testados. Consulte a página de compatibilidade antes de instalar.
+O SoundTap está em fase alfa. Consulte a página de compatibilidade antes de instalar.
 
 Preço de apoiador
 O SoundTap é gratuito e de código aberto (GPL-3.0). Cada alto-falante também oferece seus próprios controles no seu navegador, sem custo. Comprar o app apoia o trabalho: a receita vai para uma versão para iOS e, com o tempo, para tornar este app gratuito.

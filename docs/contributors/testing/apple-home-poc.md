@@ -21,7 +21,7 @@ counts as not run until someone does it on the iPhone.
 | B2 | mDNS says `model=AirPlaySpeaker1,1`, `features=0x401D4A00,0x1C340`, `manufacturer=SoundTap`, `flags=0x4` before Home adds it | one-shot mDNS query of `_airplay._tcp` | see worker report |
 | B3 | Normal AirPlay discovery still lists the speaker | same query | see worker report |
 
-## On the iPhone (owner)
+## On the iPhone
 
 Keep the speaker at 3% volume or less while testing.
 

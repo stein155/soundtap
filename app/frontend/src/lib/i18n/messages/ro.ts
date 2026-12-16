@@ -81,7 +81,7 @@ const ro: Messages = {
   aboutNotBose:
     'SoundTap este un proiect independent, fără legătură cu Bose. Bose și SoundTouch sunt mărci comerciale ale Bose Corporation.',
   previewModel:
-    'SoundTap nu a fost încă testat pe acest model. Unele lucruri s-ar putea să nu funcționeze, iar revenirea la software-ul Bose nu a fost încă încercată.',
+    'Versiune preliminară, nevalidată. Unele lucruri s-ar putea să nu funcționeze, iar revenirea la software-ul Bose s-ar putea să nu funcționeze nici ea.',
   yourStations: 'Presetări',
   presetsAndFavorites: 'Presetări și favorite',
   play: 'Redare',

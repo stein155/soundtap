@@ -79,7 +79,7 @@ const tr: Messages = {
   aboutNotBose:
     'SoundTap bağımsız bir projedir, Bose ile bağlantılı değildir. Bose ve SoundTouch, Bose Corporation’ın ticari markalarıdır.',
   previewModel:
-    'SoundTap henüz bu modelde test edilmedi. Bazı şeyler çalışmayabilir ve Bose yazılımına geri dönmek henüz denenmedi.',
+    'Önizleme, doğrulanmadı. Bazı şeyler çalışmayabilir ve Bose yazılımına geri dönmek de mümkün olmayabilir.',
   yourStations: 'Ön ayarlar',
   presetsAndFavorites: 'Ön ayarlar ve favoriler',
   play: 'Çal',

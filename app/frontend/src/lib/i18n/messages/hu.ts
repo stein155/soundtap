@@ -80,7 +80,7 @@ const hu: Messages = {
   aboutNotBose:
     'A SoundTap független projekt, nem áll kapcsolatban a Bose-zal. A Bose és a SoundTouch a Bose Corporation védjegye.',
   previewModel:
-    'A SoundTapet ezen a modellen még nem tesztelték. Előfordulhat, hogy nem minden működik, és a Bose szoftveréhez való visszatérést még nem próbálták ki.',
+    'Előzetes változat, nem validált. Előfordulhat, hogy nem minden működik, és a Bose szoftveréhez való visszatérés sem.',
   yourStations: 'Programhelyek',
   presetsAndFavorites: 'Programhelyek és kedvencek',
   play: 'Lejátszás',

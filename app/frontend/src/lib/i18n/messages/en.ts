@@ -81,7 +81,7 @@ const en = {
   aboutNotBose:
     'SoundTap is an independent project, not affiliated with Bose. Bose and SoundTouch are trademarks of Bose Corporation.',
   previewModel:
-    'SoundTap has not been tested on this model yet. Some things may not work, and going back to the Bose software has not been tried yet.',
+    'Preview, not validated. Some things may not work, and the way back to the Bose software may not work either.',
   yourStations: 'Presets',
   presetsAndFavorites: 'Presets & favorites',
   play: 'Play',

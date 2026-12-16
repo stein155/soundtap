@@ -82,7 +82,7 @@ const ja: Messages = {
   aboutNotBose:
     'SoundTapは独立したプロジェクトであり、Boseとは関係ありません。BoseおよびSoundTouchはBose Corporationの商標です。',
   previewModel:
-    'SoundTapはまだこのモデルでテストされていません。動作しない機能があるかもしれません。Boseのソフトウェアに戻す方法もまだ試されていません。',
+    'プレビュー版（未検証）。動作しない機能があるかもしれません。Boseのソフトウェアに戻せない可能性もあります。',
   yourStations: 'プリセット',
   presetsAndFavorites: 'プリセットとお気に入り',
   play: '再生',

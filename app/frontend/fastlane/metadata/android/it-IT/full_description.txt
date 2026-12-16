@@ -22,7 +22,7 @@ I tuoi sei preset e i tasti sul diffusore, il telecomando, la radio via Internet
 Niente cloud, niente account, niente pubblicità, nessun tracciamento. L’app comunica solo con i tuoi diffusori, sulla tua rete.
 
 Accesso anticipato
-SoundTap è in fase alpha. Alcuni modelli e alcune funzioni non sono ancora stati testati. Consulta la pagina di compatibilità prima dell’installazione.
+SoundTap è in fase alpha. Consulta la pagina di compatibilità prima dell’installazione.
 
 Prezzo da sostenitore
 SoundTap è gratuito e open source (GPL-3.0). Ogni diffusore offre anche i propri controlli nel tuo browser, senza costi. Acquistando l’app sostieni il lavoro: i ricavi vanno a una versione per iOS e, col tempo, a rendere gratuita questa app.

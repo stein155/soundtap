@@ -178,8 +178,8 @@ class DocLinksTest(unittest.TestCase):
         self.assertEqual(dead, [])
 
     def test_observed_features_have_evidence_or_explicit_gaps(self) -> None:
-        """Every Observed cell of the compatibility table has a source link or Missing run."""
-        self.assertEqual(evidence_errors((ROOT / "docs/owners/compatibility.md").read_text()), [])
+        """Every Observed cell of the hardware checklist's evidence table has a source link or Missing run."""
+        self.assertEqual(evidence_errors((ROOT / "docs/hardware/hardware-test.md").read_text()), [])
 
     def test_adr_numbers_and_repository_paths_exist(self) -> None:
         """Every ADR number and backticked repository path in the Markdown exists."""

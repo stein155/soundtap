@@ -21,8 +21,8 @@ cloud and no account. It is free and open source under GPL-3.0.
 | | |
 | --- | --- |
 | What it is | Replacement firmware for Bose SoundTouch speakers: Linux 6.12, its own bootloader, signed A/B updates |
-| Models | Bose SoundTouch speakers and adapters. See [test results and exclusions](owners/compatibility.md). |
-| Status | Alpha. The newest release is 0.1.0-alpha.19 (8 December 2026); 1.0 follows the checks on the [road to 1.0](owners/roadmap.md) |
+| Models | Bose SoundTouch speakers and adapters. SoundTouch 10, 20 (Series I and II) and 300 and the Wireless Link adapter, with more as previews. See [compatibility](owners/compatibility.md). |
+| Status | Alpha. The newest release is 0.1.0-alpha.19 (8 December 2026) |
 | Price and licence | Free, GPL-3.0, no account |
 | Started | July 2026 |
 | Source | [github.com/stein155/soundtap](https://github.com/stein155/soundtap) |
@@ -45,11 +45,10 @@ cloud and no account. It is free and open source under GPL-3.0.
   SoundTouch are trademarks of Bose Corporation.
 - SoundTap **replaces** the Bose firmware; it is not a patch or an add-on to it.
 - Most models had AirPlay 1 from Bose. SoundTap includes AirPlay 2. The SoundTouch 20 Series I
-  and II had no AirPlay from Bose. Only Series I has been tested with SoundTap.
+  and II had no AirPlay from Bose; with SoundTap they have AirPlay 2 and Apple Home.
 - Bose ended the cloud and the updates; the speakers were not switched off.
 - Spotify Connect needs Spotify Premium.
-- SoundTap is still alpha. Installing it is a choice the owner makes, and the way back to Bose
-  is documented for every supported model.
+- SoundTap is in alpha. The way back to Bose is documented for every supported model.
 
 ## Images and logo
 

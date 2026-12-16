@@ -80,7 +80,7 @@ const cs: Messages = {
   aboutNotBose:
     'SoundTap je nezávislý projekt, který není nijak spojen se společností Bose. Bose a SoundTouch jsou ochranné známky společnosti Bose Corporation.',
   previewModel:
-    'SoundTap zatím nebyl na tomto modelu vyzkoušen. Něco nemusí fungovat a návrat k softwaru Bose se zatím nezkoušel.',
+    'Předběžná verze, neověřeno. Něco nemusí fungovat a návrat k softwaru Bose také nemusí fungovat.',
   yourStations: 'Předvolby',
   presetsAndFavorites: 'Předvolby a oblíbené',
   play: 'Přehrát',

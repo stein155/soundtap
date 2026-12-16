@@ -156,11 +156,11 @@
   <section class="st-section" id="speakers" aria-labelledby="st-speakers-title">
     <h2 class="st-title" id="st-speakers-title">{{ t.speakers_title }}</h2>
     <ul class="st-models">
-      {%- for name, label in [("st10", "SoundTouch 10"), ("st20", "SoundTouch 20 Series I"), ("st300", "SoundTouch 300"), ("wla", t.wla)] %}
+      {%- for name, label in [("st10", "SoundTouch 10"), ("st20", "SoundTouch 20"), ("st300", "SoundTouch 300"), ("wla", t.wla)] %}
       <li><img src="{{ ('assets/models/' ~ name ~ '.svg') | url }}" alt="" width="220" height="220"><span>{{ label }}</span></li>
       {%- endfor %}
     </ul>
-    <p class="st-note">{{ t.preview }} <a class="st-more" href="{{ 'owners/compatibility/' | url }}">{{ t.all_models }}</a></p>
+    <p class="st-note"><a class="st-more" href="{{ 'owners/compatibility/' | url }}">{{ t.all_models }}</a></p>
   </section>
 
   <section class="st-section st-section--grey" id="install" aria-labelledby="st-install-title">
@@ -174,7 +174,7 @@
       <a class="st-pill" href="{{ 'installer/' | url }}"><svg class="st-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{{ t.start_installer }}</a>
       <a class="st-more" href="{{ 'owners/install/' | url }}">{{ t.install_guide }}</a>
     </p>
-    <p class="st-note"><strong>{{ t.alpha_label }}</strong> {{ t.alpha_text }} <a class="st-more" href="{{ 'owners/roadmap/' | url }}">{{ t.roadmap }}</a></p>
+    <p class="st-note"><strong>{{ t.alpha_label }}</strong> {{ t.alpha_text }}</p>
   </section>
 
   <nav class="st-languages" aria-label="{{ t.choose_language }}">

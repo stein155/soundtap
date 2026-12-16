@@ -592,7 +592,7 @@ describe('App integration', () => {
   }, 30000);
 
   // A model nobody has run SoundTap on says so on its own page (ADR 0133).
-  it('warns on a speaker whose model was never tested', async () => {
+  it('warns on a preview model', async () => {
     api.getSettings.mockResolvedValue(
       settingsFixture({ name: 'Kitchen', model: 'SoundTouch 30', preview: true })
     );
@@ -600,7 +600,7 @@ describe('App integration', () => {
     await openSettings();
     const sheet = await screen.findByRole('region', { name: 'Settings' });
     await userEvent.click(within(sheet).getByRole('button', { name: /Kitchen/u }));
-    expect(await screen.findByText(/not been tested on this model yet/u)).toBeInTheDocument();
+    expect(await screen.findByText(/Preview, not validated/u)).toBeInTheDocument();
   }, 30000);
 
   // Leaving a page with unsaved edits asks first; cancelling keeps them.

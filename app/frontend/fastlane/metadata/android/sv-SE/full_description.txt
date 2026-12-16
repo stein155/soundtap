@@ -22,7 +22,7 @@ Dina sex förval och knapparna på högtalaren, fjärrkontrollen, internetradio,
 Inget moln, inget konto, ingen reklam, ingen spårning. Appen pratar bara med dina högtalare i ditt eget nätverk.
 
 Tidig version
-SoundTap är i alfafasen. Vissa modeller och funktioner har ännu inte testats. Kontrollera kompatibilitetssidan före installation.
+SoundTap är i alfafasen. Kontrollera kompatibilitetssidan före installation.
 
 Supporterpris
 SoundTap är gratis och öppen källkod (GPL-3.0). Varje högtalare har dessutom sina egna kontroller i din webbläsare, utan kostnad. Genom att köpa appen stöder du arbetet: intäkterna går till en iOS-version och, med tiden, till att göra den här appen gratis.

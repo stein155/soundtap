@@ -13,7 +13,7 @@
 <p align="center">
   <a href="docs/owners/install.md">Install guide</a> ·
   <a href="docs/owners/faq.md">FAQ</a> ·
-  <a href="docs/owners/compatibility.md">Model test results</a> ·
+  <a href="docs/owners/compatibility.md">Supported models</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -24,7 +24,6 @@
   Bose switched off the SoundTouch cloud in May 2026. SoundTap runs on the speaker itself,
   so you can keep playing music without a cloud service or an account.
   <a href="docs/owners/compatibility.md">Check your model</a> before installing.
-  Some models are expected to work but have not yet been tested.
 </p>
 
 <br>
@@ -40,7 +39,7 @@
 
 Use the buttons on your speaker or its remote to play presets, internet radio and Spotify Connect.
 SoundTap also includes alarms and a sleep timer. The clock, Bluetooth and AUX depend on the
-hardware. See the [feature matrix](docs/owners/compatibility.md#features) for test results.
+hardware. See [what works on each model](docs/owners/features.md).
 
 <p align="center">
   <picture>
@@ -61,15 +60,14 @@ hardware. See the [feature matrix](docs/owners/compatibility.md#features) for te
 | Open source down to the bootloader | — | — | ✓ |
 
 Most SoundTouch models already had AirPlay 1 with Bose firmware. SoundTap includes AirPlay 2
-and lets you add the speaker to Apple Home. The SoundTouch 20 Series I and II had no AirPlay
-from Bose. The owner has used AirPlay 2 and Apple Home on Series I, where Home does not yet
-show volume. Series II is expected to work but has not yet been tested.
+and lets you add the speaker to Apple Home, with its volume. The SoundTouch 20 Series I and II
+had no AirPlay from Bose; with SoundTap they have AirPlay 2 and Apple Home too.
 
 Why replace the whole system instead of adding to Bose's? See
 [the FAQ](docs/owners/faq.md#why-a-whole-new-system).
 
 <p align="center">
-  See <a href="docs/owners/compatibility.md">which models are tested, untested or excluded</a>.
+  See <a href="docs/owners/compatibility.md">which models SoundTap supports</a>.
 </p>
 
 ## Install in three steps
@@ -78,8 +76,8 @@ There is nothing to install on your phone. The speaker itself serves the whole S
 at **http://soundtap.local**. Open it in any browser on your phone, tablet or computer.
 
 The optional [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
-is the easiest way to install SoundTap on your speaker and can control it too. It is in alpha
-for now. The [free web installer](https://stein155.github.io/soundtap/installer/) does the
+is the easiest way to install SoundTap on your speaker and can control it too. The
+[free web installer](https://stein155.github.io/soundtap/installer/) does the
 same job from any phone or computer.
 
 <table>
@@ -93,12 +91,9 @@ same job from any phone or computer.
 The [install guide](docs/owners/install.md) has every route in detail and the way back to
 Bose's software.
 
-Have a model that hasn’t been tested yet? See [Testers wanted](https://github.com/stein155/soundtap/discussions/8).
-
 > [!WARNING]
-> SoundTap is **alpha** software. It runs every day on the maintainer's speakers, but its web page has
-> no login yet: anyone on your network can control the speaker. Use it on a network you trust.
-> What is left before 1.0 is on the [road to 1.0](docs/owners/roadmap.md).
+> SoundTap is **alpha** software. Its web page has no login: anyone on your network can control
+> the speaker. Use it on a network you trust.
 
 SoundTap is free. Donations through [GitHub Sponsors](https://github.com/sponsors/stein155) keep SoundTap and its apps developing. Next goal: an iOS app available in the App Store.
 

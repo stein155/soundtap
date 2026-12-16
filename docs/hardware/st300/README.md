@@ -14,7 +14,7 @@ nothing has been written to a bar with it.
 
 Its facts are spread over the shared pages:
 
-- [Compatibility: SoundTouch 300 only](../../owners/compatibility.md#soundtouch-300-only): what
+- [Features: SoundTouch 300 only](../../owners/features.md#soundtouch-300-only): what
   works on the bar.
 - [Install records: SoundTouch 300](../install-records.md#soundtouch-300): what has run on one.
 - [Installing: SoundTouch 300](../../owners/install.md#soundtouch-300): what an owner needs to know.

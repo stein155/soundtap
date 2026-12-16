@@ -39,7 +39,7 @@ line already an output driven high (U-Boot's frame, or an earlier soundtapd), it
 pulse, which clears the controller's memory and switches the display off, and sends the init
 without its display-off; its first frame then replaces U-Boot's in place. A panel whose reset line
 was not left high, a dark one, gets the reset and the whole init as before. The ST20 went dark for
-a moment between U-Boot's bar and soundtapd's (the owner, 2026-11-28).
+a moment between U-Boot's bar and soundtapd's (2026-11-28).
 
 Alternatives that lost: U-Boot's video and SPI drivers with a device-tree panel node (far more code
 and configuration for one static frame, and the shared U-Boot device tree is the WLA's); starting

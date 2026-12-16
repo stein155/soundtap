@@ -22,7 +22,7 @@ De seks forhåndsinnstillingene og knappene på høyttaleren, fjernkontrollen, n
 Ingen sky, ingen konto, ingen reklame, ingen sporing. Appen snakker bare med høyttalerne dine på ditt eget nettverk.
 
 Tidlig tilgang
-SoundTap er i alfa. Noen modeller og funksjoner er ennå ikke testet. Sjekk kompatibilitetssiden før installasjon.
+SoundTap er i alfa. Sjekk kompatibilitetssiden før installasjon.
 
 Supporterpris
 SoundTap er gratis og åpen kildekode (GPL-3.0). Hver høyttaler tilbyr også sine egne kontroller i nettleseren din, helt gratis. Når du kjøper appen, støtter du arbeidet: inntektene går til en iOS-versjon og etter hvert til å gjøre denne appen gratis.

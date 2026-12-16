@@ -45,8 +45,8 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
   cannot tell whether it is still installing, keep it powered and use the support route.
 - **The same over USB.** On the SoundTouch 10 the exact micro-USB service connector is still
   being confirmed. The route has not been tested on Windows yet; reports are welcome.
-- **USB stick.** SoundTouch 20: the SoundTap file and the way back to Bose both passed (owner,
-  2026-12-14, on 0.1.0-alpha.32's U-Boot). SoundTouch 10: the SoundTap file installed (2026-11-28,
+- **USB stick.** SoundTouch 20: the SoundTap file and the way back to Bose both passed
+  (2026-12-14, on 0.1.0-alpha.32's U-Boot). SoundTouch 10: the SoundTap file installed (2026-11-28,
   alpha.7) and the way back to Bose passed on 2026-12-04, on a development build of alpha.13 with
   the environment allow-list fix (before it, Bose's file was refused: by the board table, then
   by an environment too large for Bose's bootloader); a rerun on the current U-Boot is planned.
@@ -94,7 +94,7 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
 
 ### Wireless Link runs, 2026-11-28
 
-The owner's Wireless Link ("Zolder"), on a development build of SoundTap main of 2026-11-28 (with SSH,
+A Wireless Link, on a development build of SoundTap main of 2026-11-28 (with SSH,
 reporting 0.1.0-alpha.9, no SHA-256 recorded; U-Boot `1128c502`), tested from a Raspberry Pi.
 Release approval stays with the [hardware checklist](hardware-test.md#open-hardware-checks).
 
@@ -129,7 +129,7 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
 
 ### Wireless Link runs, 2026-11-29
 
-The owner's Wireless Link ("Zolder"), on the signed draft of 0.1.0-alpha.9 (sha256
+A Wireless Link, on the signed draft of 0.1.0-alpha.9 (sha256
 `1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf`), tested from a Raspberry Pi.
 Release approval stays with the [hardware checklist](hardware-test.md#open-hardware-checks).
 
@@ -227,7 +227,7 @@ No other speaker played, and no loudspeaker was attached to the Wireless Link.
 
 ### Wi-Fi security runs
 
-The owner's SoundTouch 20 ("Keuken"), on SoundTap main of 2026-11-27/28, between 0.1.0-alpha.7 and
+A SoundTouch 20, on SoundTap main of 2026-11-27/28, between 0.1.0-alpha.7 and
 alpha.8 (a development build, no SHA-256 recorded). Release approval stays with the
 [hardware checklist](hardware-test.md#open-hardware-checks), whose ST20 rows keep what these runs did not
 check.
@@ -275,7 +275,7 @@ run on it:
 - Recorded on the bar: the install, the way back to Bose and again to SoundTap, updates over
   the web UI, radio, Spotify, TV input, volume/mute, Wi-Fi lamp and presets, tone from the app,
   picking HDMI or TV from the app, playing as a DLNA renderer, multiroom follower and
-  Bluetooth (2026-11-17), and by the owner's report ADAPTiQ (2026-11-20) and AirPlay
+  Bluetooth (2026-11-17), and by report ADAPTiQ (2026-11-20) and AirPlay
   (2026-11-22). Multiroom leader and rollback still need recorded runs.
 - After the install the bar takes over the Wi-Fi Bose's software was on (2026-11-15).
 - The soundbar processor link ([ADR 0109](../decisions/0109-st300-soundbar-processor-link.md)): a
@@ -317,7 +317,7 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
   factory NAND restore.
 - **ST20 additionally:** the return writes only the SCM, the main processor. The network
   processor (BCO) keeps SoundTap's app: `/api/firmware` does not flash BCO payloads. Bose's
-  software then puts its own BCO app back when it finds SoundTap's (seen by the owner, as
+  software then puts its own BCO app back when it finds SoundTap's (as
   [ADR 0130](../decisions/0130-usb-stick-recovery.md) and
   [ADR 0048](../decisions/0048-signed-updates.md) record; no dated run is recorded here). The
   round trip of 2026-11-11 (to Bose and back through the update feed) does not show it either way.
@@ -341,7 +341,7 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
   environment are shared. After another update both slots may hold SoundTap. A/B rollback
   alone does not restore the stock boot chain or the ST20's stock BCO app.
 
-Proving each of these from the release candidate is part of the [road to 1.0](../owners/roadmap.md).
+Proving each of these from the release candidate is part of the [checks before the first release](hardware-test.md#checks-before-the-first-release).
 
 ### USB stick runs
 
@@ -384,7 +384,7 @@ stick, no file, a CRC or read error is ten fast blinks.
   web interface now refuses before it writes anything when that copy would not fit, and the debug
   page reports the copy's size and the largest entries left out. The same leftovers explain an
   ST20 whose stock environment (7662 bytes) holds about 1.2 KB of them: without them it fits,
-  as the owner's way back of 2026-11-26 showed. Those ReTouch leftovers, and what other
+  as the way back of 2026-11-26 showed. Those ReTouch leftovers, and what other
   development builds left, are now removed at the environment's next write. An offline probe
   holds the copy the way back leaves to each model's stock environment, entry for entry, from the
   NAND backups of the WLA, ST10, ST20 and ST300: only bootcmd differs, naming the slot just
@@ -404,7 +404,7 @@ stick, no file, a CRC or read error is ten fast blinks.
   stick through an OTG adapter, Volume Down + Preset 4 at power-on, on 0.1.0-alpha.32's USB
   recovery. The panel showed USB recovery, Reading, then Checking and Installing with a progress
   bar, then Installed. With Bose's ST20 `Update.stu` on the stick the speaker went back to Bose.
-  The owner confirmed both results on 2026-12-15.
+  Both results were confirmed on 2026-12-15.
 - **SoundTouch 300: no stick run yet.** Its trigger is the remote combo.
 
 ## Developer recovery tools

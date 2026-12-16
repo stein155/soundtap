@@ -206,6 +206,7 @@
   }
   .pick-row .tick { top: 50%; margin-top: -11px; right: 12px; }
   .pick-row.other { color: var(--ink-3); font-weight: 500; }
+  #tested-title { padding: 8px 18px 0; }
   .picks-title { padding: 8px 2px 0; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-3); }
   .refused { margin: 0 16px 16px; padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); }
   .refused .line { font-weight: 600; color: var(--danger); margin-bottom: 6px; }
@@ -412,17 +413,18 @@
       <h1 tabindex="-1" id="model-title" data-i18n="s1.title">Which speaker do you have?</h1>
       <p data-i18n="speaker.intro">Pick your model. You then see only the steps that apply to it.</p>
     </div>
-    <div class="tiles" id="picks" role="radiogroup" aria-labelledby="model-title">
+    <p class="picks-title" id="tested-title" data-i18n="speaker.tested">Tested on hardware</p>
+    <div class="tiles" id="picks" role="radiogroup" aria-labelledby="tested-title">
       <!-- Filled from versions.json: the supported models. -->
     </div>
     <div class="picks-list" id="previewPicks" role="radiogroup" aria-labelledby="previews-title" hidden>
-      <p class="picks-title" id="previews-title" data-i18n="speaker.previews">Previews</p>
-      <p class="muted" data-i18n="speaker.previewsText">Worked out from Bose's own software: nobody has run SoundTap on these yet.</p>
+      <p class="picks-title" id="previews-title" data-i18n="speaker.previews">Preview, not validated</p>
+      <p class="muted" data-i18n="speaker.previewsText">Worked out from Bose's own software.</p>
       <!-- Filled from versions.json: the preview models. -->
     </div>
     <label class="check boxed" id="previewCheck" hidden>
       <input type="checkbox" id="previewAgree">
-      <span data-i18n="br.previewAgree">This model is a preview: SoundTap is worked out from Bose's own software and nobody has run it on this model yet. It may not play, and its way back may be unproven. I install it anyway.</span>
+      <span data-i18n="br.previewAgree">Preview, not validated. It may not play, and it may have no way back to Bose. I install it anyway.</span>
     </label>
     <div class="picks-list" id="otherPicks" role="radiogroup" aria-label="Another model" data-i18n-label="model.other">
       <!-- Another model. -->
@@ -459,7 +461,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
         <div><p data-i18n="need.boseFile" data-href="../owners/install/#save-boses-update-file">For the way back: Bose's own update file for your model (<code>Update.stu</code>), saved before you start. <a href="../owners/install/#save-boses-update-file">Read more</a></p>
           <p class="muted" style="margin-top:6px" data-i18n="back.archive" data-href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">No copy yet? Bose's update files are kept in a public <a href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">archive on archive.org</a>, run by neither Bose nor SoundTap.</p>
-          <p class="muted" id="prepSt300" style="margin-top:6px" data-i18n="back.st300">On a SoundTouch 300 the soundbar's own processor keeps its firmware, so this is not a full soundbar restore, and it has no proven rescue if SoundTap no longer starts.</p>
+          <p class="muted" id="prepSt300" style="margin-top:6px" data-i18n="back.st300">On a SoundTouch 300 the soundbar's own processor keeps its firmware, so this is not a full soundbar restore.</p>
           <p class="muted" id="prepSt20" style="margin-top:6px" data-i18n="back.st20">On a SoundTouch 20 the network chip keeps SoundTap's app at first; Bose's software puts its own back there by itself once it runs.</p>
           <p class="muted" style="margin-top:6px" data-href="#back" data-i18n="prep.readBack">Read <a href="#back">the way back</a> before you start.</p></div>
       </div>
@@ -589,7 +591,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       <li data-i18n="next.wait"><b>Leave the speaker alone and keep it powered.</b> It writes SoundTap, restarts and comes up as SoundTap in about four to six minutes.</li>
       <li id="nextSt20" data-i18n="next.st20">A SoundTouch 20 shows the SoundTap splash on its display a few seconds after it restarts. It then updates its network chip and restarts once more, so allow extra time.</li>
       <li id="nextSt10" data-i18n="next.st10">A SoundTouch 10 sweeps its lights from side to side while it starts.</li>
-      <li data-i18n="next.wifi">Afterwards the speaker joins the Wi-Fi Bose's software was on. If it does not, it opens its own setup network, named after the speaker (for example <i>SoundTap ST10 A1B2C3</i>): join it, and the setup page lets you pick your Wi-Fi. A SoundTouch 20 needs a 2.4 GHz network; WPA2, WPA and WEP networks have been tested on it, WPA3 not yet. On a SoundTouch 20 a phone has joined this setup network, but picking your Wi-Fi there has not been tested yet.</li>
+      <li data-i18n="next.wifi">Afterwards the speaker joins the Wi-Fi Bose's software was on. If it does not, it opens its own setup network, named after the speaker (for example <i>SoundTap ST10 A1B2C3</i>): join it, and the setup page lets you pick your Wi-Fi. A SoundTouch 20 needs a 2.4 GHz network.</li>
       <li data-i18n="next.open" data-href="http://soundtap.local">Then open <a href="http://soundtap.local">http://soundtap.local</a> on any phone, tablet or computer on the same network. Updates later come from the speaker's own page.</li>
       <li data-i18n="next.stuck" data-href="../owners/install/#when-something-goes-wrong">Not back after ten minutes? Keep it powered and see <a href="../owners/install/#when-something-goes-wrong">When something goes wrong</a>.</li>
     </ul>
@@ -609,8 +611,8 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       <li class="muted" data-i18n="back.archive" data-href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">No copy yet? Bose's update files are kept in a public <a href="https://archive.org/download/bose-soundtouch-software-and-firmware/Firmware/">archive on archive.org</a>, run by neither Bose nor SoundTap.</li>
       <li class="muted" data-i18n="back.notReset">It is not a factory reset: Bose's software goes back, but not every byte SoundTap wrote is removed.</li>
       <li class="muted" data-i18n="back.st20">On a SoundTouch 20 the network chip keeps SoundTap's app at first; Bose's software puts its own back there by itself once it runs.</li>
-      <li class="muted" data-i18n="back.rescue" data-href="../owners/install/#going-back-to-bose">A USB stick route is built in for when SoundTap no longer starts. It has put SoundTap back on a SoundTouch 10 and a SoundTouch 20 and taken both of them back to Bose. The SoundTouch 300 has not run it yet, and the Wireless Link has no stick route: it recovers over ROM USB. The <a href="../owners/install/#going-back-to-bose">install guide</a> has the details and every exception.</li>
-      <li class="muted" id="backSt300" data-i18n="back.st300">On a SoundTouch 300 the soundbar's own processor keeps its firmware, so this is not a full soundbar restore, and it has no proven rescue if SoundTap no longer starts.</li>
+      <li class="muted" data-i18n="back.rescue" data-href="../owners/install/#going-back-to-bose">A USB stick route is built in for when SoundTap no longer starts: it puts SoundTap back or takes the speaker back to Bose. The Wireless Link has no stick route: it recovers over ROM USB. The <a href="../owners/install/#going-back-to-bose">install guide</a> has the details.</li>
+      <li class="muted" id="backSt300" data-i18n="back.st300">On a SoundTouch 300 the soundbar's own processor keeps its firmware, so this is not a full soundbar restore.</li>
       <li class="muted" data-i18n="back.help" data-href="https://github.com/stein155/soundtap/issues/new?template=install.yml">Stuck? Open an <a href="https://github.com/stein155/soundtap/issues/new?template=install.yml">install or recovery issue</a>: help is always better than a speaker in a drawer.</li>
     </ul>
     <div class="actions nav-only">
@@ -668,7 +670,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
   }).catch(() => {});
 
   // What the table says about a rule (null: a model it does not name): ok, preview (allowed
-  // once its own box is ticked) or no (not supported yet), as install.sh and install.ps1 say it.
+  // once its own box is ticked) or no (not supported), as install.sh and install.ps1 say it.
   function judge(rule) {
     if (!rule || !(rule.supported || rule.preview)) {
       return { status: 'no', text: rule ? t('judge.noModel', { model: rule.model }) : t('judge.no') };

@@ -84,7 +84,7 @@ const de: Messages = {
   aboutNotBose:
     'SoundTap ist ein unabhängiges Projekt und nicht mit Bose verbunden. Bose und SoundTouch sind Marken der Bose Corporation.',
   previewModel:
-    'SoundTap wurde auf diesem Modell noch nicht getestet. Manches funktioniert möglicherweise nicht, und der Weg zurück zur Bose-Software wurde noch nicht ausprobiert.',
+    'Vorabversion, nicht validiert. Manches funktioniert möglicherweise nicht, und auch der Weg zurück zur Bose-Software funktioniert möglicherweise nicht.',
   yourStations: 'Presets',
   presetsAndFavorites: 'Presets & Favoriten',
   play: 'Abspielen',

@@ -138,7 +138,7 @@ single packages, or if a board with a very different chip joins.
   under the same key. A toolchain change (a new Buildroot pin, or an edit to
   `soundtap_toolchain_defconfig`) builds it once and then every package. On a hosted runner the
   toolchain and the compiler cache are what shorten a build. Build times and their targets are
-  tracked in [`../owners/roadmap.md`](../owners/roadmap.md).
+  tracked in [`../hardware/hardware-test.md`](../hardware/hardware-test.md).
 - Updates to the base system mean moving the Buildroot submodule, which stays on a stable line.
 - One profile, one reuse key and one set of checks.
 - A Go module change is `go get`, `go mod tidy` and `go mod vendor` in one commit.

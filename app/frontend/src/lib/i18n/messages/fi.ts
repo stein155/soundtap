@@ -80,7 +80,7 @@ const fi: Messages = {
   aboutNotBose:
     'SoundTap on itsenäinen projekti, jolla ei ole yhteyttä Boseen. Bose ja SoundTouch ovat Bose Corporationin tavaramerkkejä.',
   previewModel:
-    'SoundTapia ei ole vielä testattu tällä mallilla. Kaikki ei ehkä toimi, eikä paluuta Bosen ohjelmistoon ole vielä kokeiltu.',
+    'Esiversio, ei validoitu. Kaikki ei ehkä toimi, eikä paluu Bosen ohjelmistoon ehkä toimi.',
   yourStations: 'Esiasetukset',
   presetsAndFavorites: 'Esiasetukset ja suosikit',
   play: 'Toista',

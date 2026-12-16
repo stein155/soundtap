@@ -74,7 +74,7 @@ const zhHant: Messages = {
   aboutLicense: '以 GPL-3.0 授權條款開放原始碼。',
   aboutNotBose:
     'SoundTap 是獨立專案，與 Bose 無關。Bose 和 SoundTouch 是 Bose Corporation 的商標。',
-  previewModel: 'SoundTap 尚未在此型號上測試過。部分功能可能無法使用，還原 Bose 軟體也尚未嘗試過。',
+  previewModel: '預覽版，未經驗證。部分功能可能無法使用，也可能無法還原 Bose 軟體。',
   yourStations: '預設',
   presetsAndFavorites: '預設與我的最愛',
   play: '播放',

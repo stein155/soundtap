@@ -22,7 +22,7 @@ Ihre sechs Presets und die Tasten am Lautsprecher, die Fernbedienung, Internetra
 Keine Cloud, kein Konto, keine Werbung, kein Tracking. Die App spricht nur mit Ihren Lautsprechern in Ihrem eigenen Netzwerk.
 
 Früher Zugang
-SoundTap ist in der Alpha-Phase. Einige Modelle und Funktionen wurden noch nicht getestet. Prüfen Sie vor der Installation die Kompatibilitätsseite.
+SoundTap ist in der Alpha-Phase. Prüfen Sie vor der Installation die Kompatibilitätsseite.
 
 Unterstützerpreis
 SoundTap ist kostenlos und quelloffen (GPL-3.0). Jeder Lautsprecher stellt seine Bedienung außerdem kostenlos in Ihrem Browser bereit. Mit dem Kauf der App unterstützen Sie die Arbeit: Der Erlös fließt in eine iOS-Version und langfristig dahin, diese App kostenlos anzubieten.
