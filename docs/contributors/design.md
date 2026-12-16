@@ -268,7 +268,8 @@ Nothing of that timeout crosses a reboot: the kernel's `omap_wdt` shutdown hook 
 watchdog before the reset, and SoundTap's SPL reloads it for 120 s (nominal, from the internal RC
 oscillator) before anything else. U-Boot does not feed it, so SPL, U-Boot and the kernel
 share that one window until `omap_wdt` takes over, and a hang in any of them resets into
-U-Boot's boot count. U-Boot never waits at its console, which is UART0: on no model is anyone
+U-Boot's boot count. The RAM SPL of a ROM USB recovery session runs the same timer for 120 s
+(on the default clock) until its RAM U-Boot's own autostarted watchdog takes it over. U-Boot never waits at its console, which is UART0: on no model is anyone
 at the other end (the ST300's soundbar processor, the ST10's and ST20's infrared receiver), and
 a byte there would stop autoboot at a prompt until that watchdog fires. Every install writes
 `bootdelay=-2` into the environment on every model, and the way back to Bose puts Bose's 1 back
