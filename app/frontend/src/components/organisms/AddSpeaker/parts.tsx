@@ -259,7 +259,7 @@ export function Failed({
   // The install wizard's own words (native/install/messages).
   readonly it: InstallT;
   // The app's own install through setup mode; a web page has none.
-  readonly onApp?: () => void;
+  readonly onApp?: (() => void) | undefined;
 }): ReactElement {
   const { t } = useI18n();
   const way = (title: string, text: string, onPress: () => void) => (

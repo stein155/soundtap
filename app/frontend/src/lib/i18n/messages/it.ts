@@ -618,7 +618,8 @@ const it: Messages = {
     'Collega il telefono alla rete del diffusore, SoundTap …, e lì scegli la tua rete Wi-Fi.',
   addSetupBack: 'Poi torna qui.',
   addSetupWaiting: 'Ricerca del nuovo diffusore…',
-  addNotFoundHint: 'Non è ancora sulla tua rete Wi-Fi? Mettilo in modalità di configurazione: tieni premuti Preset 2 e Volume − per 10 secondi, finché la spia lampeggia in arancione (Wireless Link: entrambi i tasti; un SoundTouch 300 lo fa da solo quando non trova nessuna rete Wi-Fi conosciuta). Poi collega il telefono alla rete del diffusore, Bose …, e lì scegli la tua rete Wi-Fi.',
+  addNotFoundHint:
+    'Non è ancora sulla tua rete Wi-Fi? Mettilo in modalità di configurazione: tieni premuti Preset 2 e Volume − per 10 secondi, finché la spia lampeggia in arancione (Wireless Link: entrambi i tasti; un SoundTouch 300 lo fa da solo quando non trova nessuna rete Wi-Fi conosciuta). Poi collega il telefono alla rete del diffusore, Bose …, e lì scegli la tua rete Wi-Fi.',
   addSetupBoseApp:
     'Ha ancora il software Bose e niente Wi-Fi? Allora installa tramite la modalità di configurazione.',
   addSetupBoseGo: 'Installa tramite modalità di configurazione',

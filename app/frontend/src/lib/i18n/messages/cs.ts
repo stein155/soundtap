@@ -610,7 +610,8 @@ const cs: Messages = {
   addSetupJoin: 'Připojte telefon k síti reproduktoru, SoundTap …, a tam vyberte svou síť Wi-Fi.',
   addSetupBack: 'Pak se vraťte sem.',
   addSetupWaiting: 'Hledání nového reproduktoru…',
-  addNotFoundHint: 'Ještě není ve vaší síti Wi-Fi? Přepněte ho do režimu nastavení: podržte Preset 2 a Hlasitost − po dobu 10 sekund, dokud kontrolka nezačne blikat oranžově (Wireless Link: obě tlačítka; SoundTouch 300 to udělá sám, když nenajde žádnou známou síť Wi-Fi). Pak připojte telefon k síti reproduktoru, Bose …, a tam vyberte svou síť Wi-Fi.',
+  addNotFoundHint:
+    'Ještě není ve vaší síti Wi-Fi? Přepněte ho do režimu nastavení: podržte Preset 2 a Hlasitost − po dobu 10 sekund, dokud kontrolka nezačne blikat oranžově (Wireless Link: obě tlačítka; SoundTouch 300 to udělá sám, když nenajde žádnou známou síť Wi-Fi). Pak připojte telefon k síti reproduktoru, Bose …, a tam vyberte svou síť Wi-Fi.',
   addSetupBoseApp: 'Má ještě software Bose a nemá Wi-Fi? Pak instalujte přes režim nastavení.',
   addSetupBoseGo: 'Instalovat přes režim nastavení',
   stationFailed: 'Nefunguje',

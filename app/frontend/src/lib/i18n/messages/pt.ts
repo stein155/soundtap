@@ -614,7 +614,8 @@ const pt: Messages = {
   addSetupJoin: 'Conecte seu celular à rede do alto-falante, “SoundTap …”, e escolha seu Wi-Fi lá.',
   addSetupBack: 'Depois volte aqui.',
   addSetupWaiting: 'Procurando o novo alto-falante…',
-  addNotFoundHint: 'Ainda não está no seu Wi-Fi? Coloque-o no modo de configuração: mantenha pressionados Preset 2 e Volume − por 10 segundos, até a luz piscar em âmbar (Wireless Link: os dois botões; um SoundTouch 300 faz isso sozinho quando não encontra um Wi-Fi conhecido). Depois conecte seu celular à rede do alto-falante, “Bose …”, e escolha seu Wi-Fi lá.',
+  addNotFoundHint:
+    'Ainda não está no seu Wi-Fi? Coloque-o no modo de configuração: mantenha pressionados Preset 2 e Volume − por 10 segundos, até a luz piscar em âmbar (Wireless Link: os dois botões; um SoundTouch 300 faz isso sozinho quando não encontra um Wi-Fi conhecido). Depois conecte seu celular à rede do alto-falante, “Bose …”, e escolha seu Wi-Fi lá.',
   addSetupBoseApp:
     'Ele ainda tem o software da Bose e está sem Wi-Fi? Então instale pelo modo de configuração.',
   addSetupBoseGo: 'Instalar pelo modo de configuração',

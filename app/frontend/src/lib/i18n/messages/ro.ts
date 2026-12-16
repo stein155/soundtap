@@ -617,7 +617,8 @@ const ro: Messages = {
     'Conectați telefonul la rețeaua difuzorului, „SoundTap …”, și alegeți acolo rețeaua Wi-Fi.',
   addSetupBack: 'Reveniți aici.',
   addSetupWaiting: 'Se caută noul difuzor…',
-  addNotFoundHint: 'Nu este încă în rețeaua Wi-Fi? Treceți-l în modul de configurare: țineți apăsat Preset 2 și Volum − timp de 10 secunde, până când lumina clipește portocaliu (Wireless Link: ambele butoane; un SoundTouch 300 face asta singur când nu găsește o rețea Wi-Fi cunoscută). Apoi conectați telefonul la rețeaua difuzorului, „Bose …”, și alegeți acolo rețeaua Wi-Fi.',
+  addNotFoundHint:
+    'Nu este încă în rețeaua Wi-Fi? Treceți-l în modul de configurare: țineți apăsat Preset 2 și Volum − timp de 10 secunde, până când lumina clipește portocaliu (Wireless Link: ambele butoane; un SoundTouch 300 face asta singur când nu găsește o rețea Wi-Fi cunoscută). Apoi conectați telefonul la rețeaua difuzorului, „Bose …”, și alegeți acolo rețeaua Wi-Fi.',
   addSetupBoseApp:
     'Are încă software Bose și nu are Wi-Fi? Atunci instalați prin modul de configurare.',
   addSetupBoseGo: 'Instalați prin modul de configurare',

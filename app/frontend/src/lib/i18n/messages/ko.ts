@@ -603,7 +603,8 @@ const ko: Messages = {
     '휴대폰을 스피커의 네트워크 “SoundTap …”에 연결한 다음 거기서 Wi-Fi를 선택하십시오.',
   addSetupBack: '그런 다음 여기로 돌아오십시오.',
   addSetupWaiting: '새 스피커를 찾는 중…',
-  addNotFoundHint: '아직 Wi-Fi에 연결되지 않았습니까? 설정 모드로 전환하십시오. 표시등이 주황색으로 깜박일 때까지 Preset 2와 볼륨 − 버튼을 10초 동안 누르고 있으십시오(Wireless Link: 두 버튼 모두, SoundTouch 300은 알고 있는 Wi-Fi를 찾지 못하면 스스로 전환됩니다). 그런 다음 휴대폰을 스피커의 네트워크 “Bose …”에 연결하고 거기서 Wi-Fi를 선택하십시오.',
+  addNotFoundHint:
+    '아직 Wi-Fi에 연결되지 않았습니까? 설정 모드로 전환하십시오. 표시등이 주황색으로 깜박일 때까지 Preset 2와 볼륨 − 버튼을 10초 동안 누르고 있으십시오(Wireless Link: 두 버튼 모두, SoundTouch 300은 알고 있는 Wi-Fi를 찾지 못하면 스스로 전환됩니다). 그런 다음 휴대폰을 스피커의 네트워크 “Bose …”에 연결하고 거기서 Wi-Fi를 선택하십시오.',
   addSetupBoseApp:
     '아직 Bose 소프트웨어이고 Wi-Fi에 연결되지 않았습니까? 그러면 설정 모드를 통해 설치하십시오.',
   addSetupBoseGo: '설정 모드로 설치',
