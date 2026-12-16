@@ -88,6 +88,9 @@ test('a tap on the volume bar nudges the level towards it, a step at most', asyn
 test('holding a preset stores what plays and does not play it', async ({ page }) => {
   await openHome(page);
   await button(page, 'Presets').click();
+  // A paused frame during the entrance can leave the row over a different preset's final position.
+  const sheet = page.getByRole('dialog').filter({ visible: true });
+  await expect(sheet).toBeInViewport({ ratio: 1 });
   const row = page.getByRole('listitem').filter({ visible: true }).nth(1).getByRole('button');
   const { x, y } = await middle(row);
   const sent = [];

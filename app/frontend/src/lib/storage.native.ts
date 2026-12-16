@@ -21,8 +21,8 @@ export const PREF = {
 const APP_KEYS = ['soundtap.gateway', 'soundtap.welcomed'] as const;
 
 export async function hydratePrefs(): Promise<void> {
-  const pairs = await AsyncStorage.multiGet([...Object.values(PREF), ...APP_KEYS]);
-  for (const [key, value] of pairs) if (value !== null) memory.set(key, value);
+  const prefs = await AsyncStorage.getMany([...Object.values(PREF), ...APP_KEYS]);
+  for (const [key, value] of Object.entries(prefs)) if (value !== null) memory.set(key, value);
 }
 
 export function readPref(key: string): string | null {
