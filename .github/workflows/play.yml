@@ -14,7 +14,7 @@ name: Google Play
 # new SoundTap release first: Play refuses a version code it already has. A caller passes
 # the tag it released as `version`, and this refuses to build another one.
 #
-# Secrets, in the google-play environment:
+# Repository secrets:
 #   PLAY_SERVICE_ACCOUNT_JSON      the key of a service account with release rights on the app
 #   ANDROID_UPLOAD_KEYSTORE_BASE64 the upload keystore, base64
 #   ANDROID_UPLOAD_STORE_PASSWORD  its password

@@ -202,8 +202,9 @@ jobs:
     if: needs.preflight.outputs.alpha == 'true'
     permissions:
       contents: read
-    # No `secrets: inherit`: play.yml's google-play environment holds its secrets.
     uses: ./.github/workflows/play.yml
+    # Play upload secrets are repository secrets, so this call must inherit them.
+    secrets: inherit
     with:
       track: beta
       what: release
