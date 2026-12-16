@@ -33,5 +33,4 @@ test('the confirm screen keeps its buttons above the docked bars', async ({ page
   const button = await back.boundingBox();
   const bar = await bars.boundingBox();
   expect(button && bar && button.y + button.height <= bar.y).toBe(true);
-  await page.screenshot({ path: 'add-speaker-confirm.png' });
 });
