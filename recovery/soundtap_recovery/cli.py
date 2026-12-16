@@ -16,7 +16,8 @@ from .bundle import RecoveryError
 
 LOADER_NAME = "rom-usb-loader"
 EXIT_USAGE = 2
-DONE = "Unplug the USB cable to boot it; if it does not start within a minute, cut its power for a few seconds."
+DONE = ("Unplug the USB cable to boot it; if it does not start within a minute, cut its power for a few seconds. "
+        "Before installing SoundTap 0.1.0-alpha.33 or older from Bose's software, cut its power first.")
 
 
 def parser() -> argparse.ArgumentParser:
