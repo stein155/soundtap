@@ -110,16 +110,16 @@ session's reset while the cable stays in, so a run of many sessions needs no han
 needs its R/B# pad held for each one. A whole install or rescue is several sessions, since a blob
 holds at most about 125 distinct blocks.
 
-Cut the speaker's power for a few seconds once a run is over, before it installs anything. The
-RAM U-Boot of bundles up to 0.1.0-alpha.33 counts each session as a boot in RTC SCRATCH2, which
-only a cold reset or a power cut clears; our U-Boot on NAND boots an unconfirmed slot by that
-count (ADR 0010). A SoundTap install from Bose right after such a run came back up on Bose on the
-Wireless Link (2026-12-15), most likely because it fell back to Ping at its first boot and Bose's
-pending update wrote Bose's boot chain back; that cause is not yet shown on hardware. From the
-next release the bundle's U-Boots do not count (`build-uboot.sh` turns `BOOTCOUNT_LIMIT` off in
-every build without the NAND environment), and the installer clears SCRATCH2 when it writes
-SoundTap's boot chain, but a speaker may still carry a count from an older bundle, and an SM2
-board left idle in the ROM after a run does not start from NAND until its power is cut anyway.
+Once a run is over, unplug the USB cable (or switch the port's power off): the board leaves the
+ROM and starts from NAND without a power cut, as the Wireless Link did on 2026-12-16. If it does
+not start within a minute, cut its power for a few seconds. The RAM U-Boot of bundles up to
+0.1.0-alpha.33 counts each session as a boot in RTC SCRATCH2, which only a cold reset or a power
+cut clears, and our U-Boot on NAND boots an unconfirmed slot by that count (ADR 0010). The next
+release's bundle U-Boots do not count (`build-uboot.sh` turns `BOOTCOUNT_LIMIT` off in every build
+without the NAND environment), and its installer clears SCRATCH2 when it writes SoundTap's boot
+chain: on 2026-12-16 a Wireless Link installed it from Bose right after a rescue by an older
+bundle, with no power cut, and came up on SoundTap at count 1. Installing 0.1.0-alpha.33 or older
+from Bose after a run still needs the power cut first, because those installers leave the count.
 
 ### install FILE.stu
 
