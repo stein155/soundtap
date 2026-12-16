@@ -52,7 +52,7 @@ Bose app and try again.
 | --- | --- |
 | SoundTouch Wireless Link adapter | 20.0.6 |
 | SoundTouch 10 | 22.0.3 |
-| SoundTouch 20 Series I | 27.0.6 |
+| SoundTouch 20 (Series I or II) | 27.0.6 (tested on Series I only) |
 | SoundTouch 300 | 27.0.6 |
 
 The SoundTouch 20 Series II uses the Series I instructions but has not yet been tested.
