@@ -104,7 +104,7 @@ what the speaker does, but not the system underneath. What replacing it changes:
 | TLS and certificates | as Bose last shipped them | OpenSSL and CA certificates from Buildroot; every release is checked for known CVEs |
 | Updates | none | signed, into a second slot, kept only once they work ([ADR 0048](../decisions/0048-signed-updates.md)) |
 | Radio formats | as Bose last shipped them | ffmpeg 9: MP3, AAC, HLS, Ogg Vorbis, Opus and FLAC streams |
-| AirPlay 2 | depends on model and firmware | built in through shairport-sync |
+| AirPlay | AirPlay 1 on most models | AirPlay 2 through shairport-sync |
 | Multiroom | SoundTouch speakers only | Snapcast, with any Snapcast player |
 
 If you want to change as little as possible on the speaker, a project that adds to Bose's

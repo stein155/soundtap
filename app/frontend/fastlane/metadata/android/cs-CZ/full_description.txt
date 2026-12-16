@@ -1,6 +1,6 @@
 Firmware pro reproduktory Bose SoundTouch
 
-SoundTap je nový software pro váš reproduktor Bose SoundTouch. Nahrazuje software Bose přímo v reproduktoru, takže reproduktor funguje dál bez aplikace a cloudu Bose, bez účtu, a umí víc, než SoundTouch kdy uměl.
+SoundTap je firmware s otevřeným zdrojovým kódem pro váš reproduktor Bose SoundTouch. Nahrazuje software Bose přímo v reproduktoru, takže reproduktor funguje dál bez aplikace a cloudu Bose, bez účtu, a umí víc, než SoundTouch kdy uměl.
 
 Proč: v květnu 2026 Bose vypnul cloud SoundTouch. SoundTap dává vašemu reproduktoru druhý život.
 
@@ -17,12 +17,12 @@ Co nabízí SoundTap
 • Aktualizace, které stále přicházejí, podepsané a ponechané, jen když fungují
 
 Známé ovládání
-Šest předvoleb a tlačítka na reproduktoru, dálkový ovladač, internetové rádio, Spotify Connect, budík a časovač vypnutí, Bluetooth a AUX.
+Šest předvoleb a tlačítka na reproduktoru, dálkový ovladač, internetové rádio, Spotify Connect, budík a časovač vypnutí, Bluetooth a AUX (podle modelu).
 
 Žádný cloud, žádný účet, žádné reklamy, žádné sledování. Aplikace komunikuje jen s vašimi reproduktory ve vaší vlastní síti.
 
 Předběžný přístup
-Některé modely zatím nebyly otestovány. SoundTap je ve verzi alfa: ne každá funkce už byla vyzkoušena na každém modelu. Stránka kompatibility na webu uvádí, co na kterém reproduktoru běželo.
+SoundTap je ve verzi alfa. Některé modely a funkce zatím nebyly otestovány. Před instalací si přečtěte stránku o kompatibilitě.
 
 Cena pro podporovatele
 SoundTap je zdarma a s otevřeným kódem (GPL-3.0). Každý reproduktor navíc nabízí vlastní ovládání ve vašem prohlížeči, bez poplatku. Koupí aplikace podpoříte práci: výtěžek půjde na verzi pro iOS a časem na to, aby tato aplikace mohla být zdarma.

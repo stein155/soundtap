@@ -1,6 +1,6 @@
 Laiteohjelmisto Bose SoundTouch -kaiuttimille
 
-SoundTap on uusi ohjelmisto Bose SoundTouch -kaiuttimeesi. Se korvaa Bosen ohjelmiston itse kaiuttimessa, joten kaiutin toimii jatkossakin ilman Bosen sovellusta ja pilveä, ilman tiliä, ja tekee enemmän kuin SoundTouch koskaan.
+SoundTap on avoimen lähdekoodin laiteohjelmisto Bose SoundTouch -kaiuttimeesi. Se korvaa Bosen ohjelmiston itse kaiuttimessa, joten kaiutin toimii jatkossakin ilman Bosen sovellusta ja pilveä, ilman tiliä, ja tekee enemmän kuin SoundTouch koskaan.
 
 Miksi: toukokuussa 2026 Bose sulki SoundTouch-pilven. SoundTap antaa kaiuttimellesi toisen elämän.
 
@@ -17,12 +17,12 @@ Mitä SoundTap tarjoaa
 • Päivityksiä tulee jatkossakin: ne ovat allekirjoitettuja ja jäävät käyttöön vasta, kun ne toimivat
 
 Tutut toiminnot
-Kuusi esiasetustasi ja kaiuttimen painikkeet, kaukosäädin, internetradio, Spotify Connect, herätys ja uniajastin, Bluetooth ja AUX.
+Kuusi esiasetustasi ja kaiuttimen painikkeet, kaukosäädin, internetradio, Spotify Connect, herätys ja uniajastin, Bluetooth ja AUX (mallin mukaan).
 
 Ei pilveä, ei tiliä, ei mainoksia, ei seurantaa. Sovellus on yhteydessä vain kaiuttimiisi omassa verkossasi.
 
 Ennakkokäyttö
-Kaikkia malleja ei ole vielä testattu. SoundTap on alfavaiheessa: kaikkia ominaisuuksia ei ole vielä testattu jokaisella mallilla. Verkkosivuston yhteensopivuussivulta näet, mikä on toiminut millä kaiuttimella.
+SoundTap on alfavaiheessa. Kaikkia malleja ja toimintoja ei ole vielä testattu. Tarkista yhteensopivuussivu ennen asennusta.
 
 Tukijahinta
 SoundTap on ilmainen ja avointa lähdekoodia (GPL-3.0). Jokainen kaiutin tarjoaa lisäksi omat ohjaimensa selaimeesi maksutta. Ostamalla sovelluksen tuet työtä: tuotot käytetään iOS-versioon ja aikanaan siihen, että tästä sovelluksesta tulee ilmainen.

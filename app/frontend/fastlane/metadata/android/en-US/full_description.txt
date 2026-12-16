@@ -17,7 +17,7 @@ What SoundTap offers
 • Updates that keep coming, signed and only kept once they work
 
 Familiar controls
-Your six presets and the buttons on the speaker, the remote, internet radio, Spotify Connect, the alarm and the sleep timer, Bluetooth and AUX.
+Your six presets and the buttons on the speaker, the remote, internet radio, Spotify Connect, the alarm and the sleep timer, Bluetooth and AUX (depending on the model).
 
 No cloud, no account, no ads, no tracking. The app talks only to your speakers on your own network.
 

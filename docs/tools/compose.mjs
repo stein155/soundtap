@@ -202,7 +202,7 @@ const speakers = (t) => {
   ];
   return `<style>${base(t)}</style>
 <div style="width:1600px;height:580px;padding-top:84px;text-align:center">
-  <h2>Tested on these speakers and adapters.</h2>
+  <h2>Tested on these models.</h2>
   <div style="display:flex;justify-content:center;gap:90px;margin-top:60px">${models
     .map(
       ([name, label]) =>
