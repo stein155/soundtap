@@ -58,7 +58,7 @@ const zhHans: Messages = {
   forDevelopers: '开发者选项',
   back: '返回',
   setupWelcome: '欢迎使用 SoundTap',
-  setupTagline: '让 SoundTouch 扬声器焕发新生。',
+  setupTagline: '适用于 Bose SoundTouch 扬声器的固件',
   setupWifiTitle: '选择您的 Wi-Fi',
   setupWifiBody: '扬声器将加入此网络。之后可在 {host} 找到它。',
   name: '名称',

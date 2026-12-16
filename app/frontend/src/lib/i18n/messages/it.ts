@@ -66,7 +66,7 @@ const it: Messages = {
   forDevelopers: 'Per sviluppatori',
   back: 'Indietro',
   setupWelcome: 'Benvenuto in SoundTap',
-  setupTagline: 'Nuova vita per i diffusori SoundTouch.',
+  setupTagline: 'Firmware per diffusori Bose SoundTouch',
   setupWifiTitle: 'Scegli il tuo Wi-Fi',
   setupWifiBody: 'Il diffusore si collega a questa rete. Poi lo troverai su {host}.',
   name: 'Nome',

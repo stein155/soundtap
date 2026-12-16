@@ -64,7 +64,7 @@ const nl: Messages = {
   forDevelopers: 'Voor ontwikkelaars',
   back: 'Terug',
   setupWelcome: 'Welkom bij SoundTap',
-  setupTagline: 'Nieuw leven voor SoundTouch-speakers.',
+  setupTagline: 'Firmware voor Bose SoundTouch-speakers',
   setupWifiTitle: 'Kies je wifi-netwerk',
   setupWifiBody: 'De speaker gaat op dit netwerk. Daarna vind je hem op {host}.',
   name: 'Naam',

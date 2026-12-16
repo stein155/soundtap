@@ -63,7 +63,7 @@ const hu: Messages = {
   forDevelopers: 'Fejlesztőknek',
   back: 'Vissza',
   setupWelcome: 'Üdvözli a SoundTap',
-  setupTagline: 'Új élet a SoundTouch hangszóróknak.',
+  setupTagline: 'Firmware Bose SoundTouch hangszórókhoz',
   setupWifiTitle: 'Válassza ki a Wi-Fi-hálózatát',
   setupWifiBody: 'A hangszóró ehhez a hálózathoz csatlakozik. Utána itt találja: {host}.',
   name: 'Név',
