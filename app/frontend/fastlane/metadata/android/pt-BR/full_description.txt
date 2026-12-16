@@ -1,6 +1,6 @@
 Firmware para caixas de som Bose SoundTouch
 
-O SoundTap é um software novo para o seu alto-falante Bose SoundTouch. Ele substitui o software da Bose no próprio alto-falante, então o alto-falante continua funcionando sem o app e a nuvem da Bose, sem conta, e faz mais do que o SoundTouch jamais fez.
+O SoundTap é um firmware de código aberto para o seu alto-falante Bose SoundTouch. Ele substitui o software da Bose no próprio alto-falante, então o alto-falante continua funcionando sem o app e a nuvem da Bose, sem conta, e faz mais do que o SoundTouch jamais fez.
 
 Por quê: em maio de 2026, a Bose desligou a nuvem do SoundTouch. O SoundTap dá uma segunda vida ao seu alto-falante.
 
@@ -17,12 +17,12 @@ O que o SoundTap oferece
 • Atualizações que não param, assinadas e mantidas só quando funcionam
 
 Controles familiares
-Suas seis predefinições e os botões do alto-falante, o controle remoto, rádio pela internet, Spotify Connect, o alarme e o timer de desligamento, Bluetooth e AUX.
+Suas seis predefinições e os botões do alto-falante, o controle remoto, rádio pela internet, Spotify Connect, o alarme e o timer de desligamento, Bluetooth e AUX (dependendo do modelo).
 
 Sem nuvem, sem conta, sem anúncios, sem rastreamento. O app só conversa com os seus alto-falantes, na sua própria rede.
 
 Acesso antecipado
-Alguns modelos ainda não foram testados. O SoundTap está em fase alpha: nem todos os recursos foram testados em todos os modelos ainda. A página de compatibilidade do site mostra o que já rodou em qual alto-falante.
+O SoundTap está em fase alfa. Alguns modelos e recursos ainda não foram testados. Consulte a página de compatibilidade antes de instalar.
 
 Preço de apoiador
 O SoundTap é gratuito e de código aberto (GPL-3.0). Cada alto-falante também oferece seus próprios controles no seu navegador, sem custo. Comprar o app apoia o trabalho: a receita vai para uma versão para iOS e, com o tempo, para tornar este app gratuito.

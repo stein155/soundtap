@@ -1,6 +1,6 @@
 Firmware pentru difuzoarele Bose SoundTouch
 
-SoundTap este software nou pentru difuzorul dumneavoastră Bose SoundTouch. Înlocuiește software-ul Bose chiar pe difuzor, astfel încât difuzorul continuă să funcționeze fără aplicația și cloudul Bose, fără cont, și face mai mult decât a făcut vreodată SoundTouch.
+SoundTap este firmware cu sursă deschisă pentru difuzorul dumneavoastră Bose SoundTouch. Înlocuiește software-ul Bose chiar pe difuzor, astfel încât difuzorul continuă să funcționeze fără aplicația și cloudul Bose, fără cont, și face mai mult decât a făcut vreodată SoundTouch.
 
 De ce: în mai 2026, Bose a oprit cloudul SoundTouch. SoundTap îi dă difuzorului dumneavoastră o a doua viață.
 
@@ -17,12 +17,12 @@ Ce oferă SoundTap
 • Actualizări care vin în continuare, semnate și păstrate doar după ce funcționează
 
 Comenzile obișnuite
-Cele șase presetări și butoanele de pe difuzor, telecomanda, radioul pe internet, Spotify Connect, alarma și temporizatorul de oprire, Bluetooth și AUX.
+Cele șase presetări și butoanele de pe difuzor, telecomanda, radioul pe internet, Spotify Connect, alarma și temporizatorul de oprire, Bluetooth și AUX (în funcție de model).
 
 Fără cloud, fără cont, fără reclame, fără urmărire. Aplicația comunică doar cu difuzoarele dumneavoastră, în propria rețea.
 
 Acces timpuriu
-Unele modele nu au fost încă testate. SoundTap este în stadiu alfa: nu toate funcțiile au fost încă testate pe fiecare model. Pagina de compatibilitate de pe site arată ce a rulat pe ce difuzor.
+SoundTap este în stadiu alfa. Unele modele și funcții nu au fost încă testate. Consultați pagina de compatibilitate înainte de instalare.
 
 Preț de susținător
 SoundTap este gratuit și open source (GPL-3.0). Fiecare difuzor își oferă și propriile comenzi în browserul dumneavoastră, fără costuri. Cumpărând aplicația susțineți munca: încasările merg către o versiune pentru iOS și, cu timpul, către a face această aplicație gratuită.

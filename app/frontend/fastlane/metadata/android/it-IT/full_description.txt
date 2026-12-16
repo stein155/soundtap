@@ -1,6 +1,6 @@
 Firmware per diffusori Bose SoundTouch
 
-SoundTap è un nuovo software per il tuo diffusore Bose SoundTouch. Sostituisce il software Bose direttamente sul diffusore, così il diffusore continua a funzionare senza l’app e il cloud di Bose, senza account, e fa più di quanto SoundTouch abbia mai fatto.
+SoundTap è un firmware open source per il tuo diffusore Bose SoundTouch. Sostituisce il software Bose direttamente sul diffusore, così il diffusore continua a funzionare senza l’app e il cloud di Bose, senza account, e fa più di quanto SoundTouch abbia mai fatto.
 
 Perché: a maggio 2026 Bose ha spento il cloud SoundTouch. SoundTap dà al tuo diffusore una seconda vita.
 
@@ -17,12 +17,12 @@ Cosa offre SoundTap
 • Aggiornamenti che continuano ad arrivare, firmati e tenuti solo se funzionano
 
 I comandi di sempre
-I tuoi sei preset e i tasti sul diffusore, il telecomando, la radio via Internet, Spotify Connect, la sveglia e il timer di spegnimento, Bluetooth e AUX.
+I tuoi sei preset e i tasti sul diffusore, il telecomando, la radio via Internet, Spotify Connect, la sveglia e il timer di spegnimento, Bluetooth e AUX (a seconda del modello).
 
 Niente cloud, niente account, niente pubblicità, nessun tracciamento. L’app comunica solo con i tuoi diffusori, sulla tua rete.
 
 Accesso anticipato
-Alcuni modelli non sono ancora stati testati. SoundTap è in fase alpha: non tutte le funzioni sono ancora state testate su ogni modello. La pagina sulla compatibilità del sito indica cosa ha funzionato su quale diffusore.
+SoundTap è in fase alpha. Alcuni modelli e alcune funzioni non sono ancora stati testati. Consulta la pagina di compatibilità prima dell’installazione.
 
 Prezzo da sostenitore
 SoundTap è gratuito e open source (GPL-3.0). Ogni diffusore offre anche i propri controlli nel tuo browser, senza costi. Acquistando l’app sostieni il lavoro: i ricavi vanno a una versione per iOS e, col tempo, a rendere gratuita questa app.

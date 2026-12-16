@@ -1,6 +1,6 @@
 Micrologiciel pour enceintes Bose SoundTouch
 
-SoundTap est un nouveau logiciel pour votre enceinte Bose SoundTouch. Il remplace le logiciel de Bose directement sur l’enceinte : elle continue de fonctionner sans l’app ni le cloud de Bose, sans compte, et en fait plus que SoundTouch n’en a jamais fait.
+SoundTap est un micrologiciel open source pour votre enceinte Bose SoundTouch. Il remplace le logiciel de Bose directement sur l’enceinte : elle continue de fonctionner sans l’app ni le cloud de Bose, sans compte, et en fait plus que SoundTouch n’en a jamais fait.
 
 Pourquoi : en mai 2026, Bose a coupé le cloud SoundTouch. SoundTap offre une seconde vie à votre enceinte.
 
@@ -17,12 +17,12 @@ Ce que propose SoundTap
 • Des mises à jour, encore et encore : signées et gardées seulement si elles fonctionnent
 
 Vos commandes habituelles
-Vos six présélections et les boutons de l’enceinte, la télécommande, la radio Internet, Spotify Connect, le réveil et le minuteur de veille, le Bluetooth et l’entrée AUX.
+Vos six présélections et les boutons de l’enceinte, la télécommande, la radio Internet, Spotify Connect, le réveil et le minuteur de veille, le Bluetooth et l’entrée AUX (selon le modèle).
 
 Pas de cloud, pas de compte, pas de pub, pas de pistage. L’app ne communique qu’avec vos enceintes, sur votre propre réseau.
 
 Accès anticipé
-Certains modèles n’ont pas encore été testés. SoundTap est en alpha : toutes les fonctions n’ont pas encore été testées sur chaque modèle. La page de compatibilité du site indique ce qui a tourné sur quelle enceinte.
+SoundTap est en version alpha. Certains modèles et certaines fonctions n’ont pas encore été testés. Consultez la page de compatibilité avant l’installation.
 
 Prix de soutien
 SoundTap est gratuit et open source (GPL-3.0). Chaque enceinte propose aussi ses propres commandes dans votre navigateur, gratuitement. Acheter l’app soutient le projet : les recettes financent une version iOS et, à terme, la gratuité de cette app.

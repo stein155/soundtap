@@ -1,6 +1,6 @@
 Vdelana programska oprema za zvočnike Bose SoundTouch
 
-SoundTap je nova programska oprema za vaš zvočnik Bose SoundTouch. Nadomesti programsko opremo Bose kar na samem zvočniku, zato zvočnik deluje naprej brez aplikacije in oblaka Bose, brez računa, in zmore več, kot je SoundTouch kdaj zmogel.
+SoundTap je odprtokodna vdelana programska oprema za vaš zvočnik Bose SoundTouch. Nadomesti programsko opremo Bose kar na samem zvočniku, zato zvočnik deluje naprej brez aplikacije in oblaka Bose, brez računa, in zmore več, kot je SoundTouch kdaj zmogel.
 
 Zakaj: maja 2026 je Bose izklopil oblak SoundTouch. SoundTap vašemu zvočniku podari drugo življenje.
 
@@ -17,12 +17,12 @@ Kaj ponuja SoundTap
 • Posodobitve, ki prihajajo še naprej, so podpisane in ostanejo le, če delujejo
 
 Znane funkcije
-Šest prednastavitev in gumbi na zvočniku, daljinski upravljalnik, spletni radio, Spotify Connect, budilka in časovnik izklopa, Bluetooth in AUX.
+Šest prednastavitev in gumbi na zvočniku, daljinski upravljalnik, spletni radio, Spotify Connect, budilka in časovnik izklopa, Bluetooth in AUX (odvisno od modela).
 
 Brez oblaka, brez računa, brez oglasov, brez sledenja. Aplikacija komunicira samo z vašimi zvočniki v vašem lastnem omrežju.
 
 Zgodnji dostop
-Nekaterih modelov še nismo preizkusili. SoundTap je v različici alfa: vse funkcije še niso bile preizkušene na vsakem modelu. Stran o združljivosti na spletnem mestu pove, kaj je že delovalo na katerem zvočniku.
+SoundTap je v različici alfa. Nekaterih modelov in funkcij še nismo preizkusili. Pred namestitvijo preverite stran o združljivosti.
 
 Podporniška cena
 SoundTap je brezplačen in odprtokoden (GPL-3.0). Vsak zvočnik poleg tega brezplačno ponuja svoje upravljanje v vašem brskalniku. Z nakupom aplikacije podprete delo: izkupiček gre za različico za iOS in sčasoma za to, da bo ta aplikacija brezplačna.

@@ -1,6 +1,6 @@
 Firmware til Bose SoundTouch-højttalere
 
-SoundTap er ny software til din Bose SoundTouch-højttaler. Den erstatter Boses software på selve højttaleren, så højttaleren bliver ved med at virke uden Boses app og sky, uden konto, og kan mere, end SoundTouch nogensinde kunne.
+SoundTap er open source-firmware til din Bose SoundTouch-højttaler. Den erstatter Boses software på selve højttaleren, så højttaleren bliver ved med at virke uden Boses app og sky, uden konto, og kan mere, end SoundTouch nogensinde kunne.
 
 Hvorfor: I maj 2026 slukkede Bose for SoundTouch-skyen. SoundTap giver din højttaler et nyt liv.
 
@@ -17,12 +17,12 @@ Det tilbyder SoundTap
 • Opdateringer, der bliver ved med at komme, signerede og kun beholdt, når de virker
 
 Velkendt betjening
-Dine seks forvalg og knapperne på højttaleren, fjernbetjeningen, internetradio, Spotify Connect, vækkeuret og sleep-timeren, Bluetooth og AUX.
+Dine seks forvalg og knapperne på højttaleren, fjernbetjeningen, internetradio, Spotify Connect, vækkeuret og sleep-timeren, Bluetooth og AUX (afhængigt af modellen).
 
 Ingen sky, ingen konto, ingen reklamer, ingen sporing. Appen taler kun med dine højttalere på dit eget netværk.
 
 Tidlig adgang
-Nogle modeller er endnu ikke testet. SoundTap er i alpha: ikke alle funktioner er testet på alle modeller endnu. Kompatibilitetssiden på hjemmesiden viser, hvad der har kørt på hvilken højttaler.
+SoundTap er i alfa. Nogle modeller og funktioner er endnu ikke testet. Tjek kompatibilitetssiden før installation.
 
 Støttepris
 SoundTap er gratis og open source (GPL-3.0). Hver højttaler viser også sin egen betjening i din browser, uden beregning. Når du køber appen, støtter du arbejdet: indtægterne går til en iOS-version og med tiden til at gøre denne app gratis.

@@ -1,6 +1,6 @@
 Fast programvara för Bose SoundTouch-högtalare
 
-SoundTap är ny programvara för din Bose SoundTouch-högtalare. Den ersätter Boses programvara direkt i själva högtalaren, så att högtalaren fortsätter att fungera utan Boses app och moln, utan konto, och klarar mer än SoundTouch någonsin gjorde.
+SoundTap är fast programvara med öppen källkod för din Bose SoundTouch-högtalare. Den ersätter Boses programvara direkt i själva högtalaren, så att högtalaren fortsätter att fungera utan Boses app och moln, utan konto, och klarar mer än SoundTouch någonsin gjorde.
 
 Varför: i maj 2026 stängde Bose av SoundTouch-molnet. SoundTap ger din högtalare ett andra liv.
 
@@ -17,12 +17,12 @@ Det här erbjuder SoundTap
 • Uppdateringar som fortsätter att komma, signerade och som bara behålls när de fungerar
 
 Välbekanta funktioner
-Dina sex förval och knapparna på högtalaren, fjärrkontrollen, internetradio, Spotify Connect, alarmet och insomningstimern, Bluetooth och AUX.
+Dina sex förval och knapparna på högtalaren, fjärrkontrollen, internetradio, Spotify Connect, alarmet och insomningstimern, Bluetooth och AUX (beroende på modell).
 
 Inget moln, inget konto, ingen reklam, ingen spårning. Appen pratar bara med dina högtalare i ditt eget nätverk.
 
 Tidig version
-Vissa modeller har ännu inte testats. SoundTap är i alfa: alla funktioner har ännu inte testats på alla modeller. Kompatibilitetssidan på webbplatsen visar vad som har körts på vilken högtalare.
+SoundTap är i alfafasen. Vissa modeller och funktioner har ännu inte testats. Kontrollera kompatibilitetssidan före installation.
 
 Supporterpris
 SoundTap är gratis och öppen källkod (GPL-3.0). Varje högtalare har dessutom sina egna kontroller i din webbläsare, utan kostnad. Genom att köpa appen stöder du arbetet: intäkterna går till en iOS-version och, med tiden, till att göra den här appen gratis.

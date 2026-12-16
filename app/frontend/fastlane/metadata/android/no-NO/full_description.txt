@@ -1,6 +1,6 @@
 Fastvare for Bose SoundTouch-høyttalere
 
-SoundTap er ny programvare for Bose SoundTouch-høyttaleren din. Den erstatter Boses programvare på selve høyttaleren, så høyttaleren fortsetter å virke uten Boses app og sky, uten konto, og gjør mer enn SoundTouch noen gang gjorde.
+SoundTap er fastvare med åpen kildekode for Bose SoundTouch-høyttaleren din. Den erstatter Boses programvare på selve høyttaleren, så høyttaleren fortsetter å virke uten Boses app og sky, uten konto, og gjør mer enn SoundTouch noen gang gjorde.
 
 Hvorfor: i mai 2026 skrudde Bose av SoundTouch-skyen. SoundTap gir høyttaleren din et nytt liv.
 
@@ -17,12 +17,12 @@ Dette tilbyr SoundTap
 • Oppdateringer som fortsetter å komme, signert og bare beholdt når de virker
 
 Kjente funksjoner
-De seks forhåndsinnstillingene og knappene på høyttaleren, fjernkontrollen, nettradio, Spotify Connect, alarmen og sovetimeren, Bluetooth og AUX.
+De seks forhåndsinnstillingene og knappene på høyttaleren, fjernkontrollen, nettradio, Spotify Connect, alarmen og sovetimeren, Bluetooth og AUX (avhengig av modell).
 
 Ingen sky, ingen konto, ingen reklame, ingen sporing. Appen snakker bare med høyttalerne dine på ditt eget nettverk.
 
 Tidlig tilgang
-Noen modeller er ennå ikke testet. SoundTap er i alfa: ikke alle funksjoner er testet på alle modeller ennå. Kompatibilitetssiden på nettstedet viser hva som har kjørt på hvilken høyttaler.
+SoundTap er i alfa. Noen modeller og funksjoner er ennå ikke testet. Sjekk kompatibilitetssiden før installasjon.
 
 Supporterpris
 SoundTap er gratis og åpen kildekode (GPL-3.0). Hver høyttaler tilbyr også sine egne kontroller i nettleseren din, helt gratis. Når du kjøper appen, støtter du arbeidet: inntektene går til en iOS-versjon og etter hvert til å gjøre denne appen gratis.
