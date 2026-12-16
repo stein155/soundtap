@@ -16,7 +16,7 @@ from .bundle import RecoveryError
 
 LOADER_NAME = "rom-usb-loader"
 EXIT_USAGE = 2
-DONE = "Unplug the USB cable and cut the speaker's power for a few seconds to boot it."
+DONE = "Unplug the USB cable to boot it; if it does not start within a minute, cut its power for a few seconds."
 
 
 def parser() -> argparse.ArgumentParser:
