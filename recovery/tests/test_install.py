@@ -470,7 +470,7 @@ class Install(Board):
             code = self.go(self.board("wla"), lambda: cli.main(["install", str(self.stu), "--erase-env", *common], ask=lambda _p: "write", **quiet))
         self.assertEqual(code, 1)
         self.assertIn("Bose firmware into the Ping slot", out.getvalue())
-        self.assertIn("cut the speaker's power", out.getvalue())
+        self.assertIn("Unplug the USB cable to boot it", out.getvalue())
         self.assertIn("--erase-env goes with --boot-chain-only", err.getvalue())
 
 
