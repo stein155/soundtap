@@ -10,7 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/update"
 )
 
 // captured is the url the ST10's record holds.
@@ -136,6 +140,7 @@ func TestForgetBoseRetryKeepsWhatItCannotRead(t *testing.T) {
 		"namespaced":    `<b:SoftwareUpdateUrlRetry xmlns:b="x" url="` + stu + `" />`,
 		"child":         `<SoftwareUpdateUrlRetry url="` + stu + `"><x/></SoftwareUpdateUrlRetry>`,
 		"text":          `<SoftwareUpdateUrlRetry url="` + stu + `">x</SoftwareUpdateUrlRetry>`,
+		"processing":    `<?foo?><SoftwareUpdateUrlRetry url="` + stu + `" />`,
 		"comment":       `<!-- x --><SoftwareUpdateUrlRetry url="` + stu + `" />`,
 		"not UTF-8":     "<SoftwareUpdateUrlRetry url=\"" + stu + "\xff\" />",
 		"too large":     good + strings.Repeat(" ", boseRetryMax),
@@ -158,15 +163,83 @@ func TestForgetBoseRetryKeepsWhatItCannotRead(t *testing.T) {
 		}
 	}
 
-	link := filepath.Join(dir, "link")
+	// A link to a record that would go is not followed: link and record both stay.
+	target := filepath.Join(dir, "target")
 
-	err = os.Symlink(filepath.Join(dir, "truncated"), link)
+	err = os.WriteFile(target, record(t, stu), 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = forgetBoseRetry(link)
-	if err == nil {
-		t.Fatal("followed a link")
+	link := filepath.Join(dir, "link")
+
+	err = os.Symlink(target, link)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	removed, err = forgetBoseRetry(link)
+	if err == nil || removed != "" {
+		t.Fatalf("link: %q, %v; want an error", removed, err)
+	}
+
+	for _, kept := range []string{link, target} {
+		_, err = os.Lstat(kept)
+		if err != nil {
+			t.Errorf("%s: removed: %v", kept, err)
+		}
+	}
+}
+
+// A FIFO or a directory at the path is refused, and a FIFO without a writer does not hold
+// the boot.
+func TestForgetBoseRetryRefusesIrregular(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	fifo := filepath.Join(dir, "fifo")
+
+	err := syscall.Mkfifo(fifo, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sub := filepath.Join(dir, "dir")
+
+	err = os.Mkdir(sub, 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{fifo, sub} {
+		done := make(chan error, 1)
+
+		go func() {
+			_, forgetErr := forgetBoseRetry(path)
+			done <- forgetErr
+		}()
+
+		select {
+		case err = <-done:
+			if !errors.Is(err, errIrregular) {
+				t.Errorf("%s: %v; want %v", path, err, errIrregular)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: still open after 5 s", path)
+		}
+
+		_, err = os.Lstat(path)
+		if err != nil {
+			t.Errorf("%s: removed: %v", path, err)
+		}
+	}
+}
+
+// Every SoundTap feed and release lives in update.Repo; a rename must move boseRetryRepo too.
+func TestBoseRetryRepoIsUpdateRepo(t *testing.T) {
+	t.Parallel()
+
+	if want := "/" + strings.ToLower(update.Repo) + "/"; boseRetryRepo != want {
+		t.Fatalf("boseRetryRepo %q, update.Repo gives %q", boseRetryRepo, want)
 	}
 }
