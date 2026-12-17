@@ -7,15 +7,19 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.34] - 2026-12-17
+
 ### Added
 
-- The web app now has a “Support SoundTap” link under Settings → About SoundTap.
+- The web app now has a “Support SoundTap” link under Settings → About SoundTap, which leads to SoundTap's GitHub Sponsors page.
 
 ### Changed
 
-- The app, installer and Google Play listing describe SoundTap as firmware for Bose SoundTouch speakers. The compatibility page is one list of the models SoundTap installs on: the SoundTouch 10, 20 Series I and II, 300 and the Wireless Link adapter are "Tested on hardware", the other models "Preview, not validated". The installer's model list uses the same labels, and the app the preview label.
+- The app, installer and Google Play listing describe SoundTap as firmware for Bose SoundTouch speakers. The compatibility page is one list of the models SoundTap installs on, covering every SoundTouch model; the preview models carry "Preview, not validated", and the installer and the app use the same label in every language.
 - The SoundTouch 20 Series II is supported like Series I, with AirPlay 2 and Apple Home, and Apple Home shows and sets the volume on every model. A new features page says what SoundTap does on each model.
 - The release guides and bootloader tools now use the same SoundTap name across models.
+- The README, the owner and press pages, the landing page and the Google Play listing are tidied up: they describe what SoundTap does, and per-model test results live in the hardware checklist.
+- The web app and the app are built with updated libraries.
 - Add Speaker in the web app stands on its own: it no longer points to the SoundTap app, and for a speaker that is not on the Wi-Fi yet it shows how to put it in setup mode with its own keys.
 
 ### Fixed
