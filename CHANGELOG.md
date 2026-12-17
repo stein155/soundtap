@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.35] - 2026-12-17
+
 ### Changed
 
 - The install guide says that a SoundTouch 20 going back to Bose can be off the network for about 12 minutes while Bose's software updates its network chip, and that it should stay powered meanwhile.
