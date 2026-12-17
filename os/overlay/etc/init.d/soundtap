@@ -489,6 +489,14 @@ bootmark "persistent storage ready"
 # the end of the log, which is otherwise lost in /tmp. One file, overwritten, small.
 NETFAIL_LOG=/mnt/nv/soundtap-netfail.log
 }
+# Bose's updater keeps the last update URL on /mnt/nv and retries it when its network comes
+# up: after an install from stock that is SoundTap, which Bose, once back, would install
+# again unasked. soundtap-root removes it when it is SoundTap's; every way back to Bose
+# starts from a SoundTap that booted through here.
+forget_bose_retry() {
+[ -x "${ROOT_HELPER}" ] || return 0
+"${ROOT_HELPER}" bose-retry >>"${LOG}" 2>&1 || log "WARNING: Bose's update retry not checked; Bose may install SoundTap again once back"
+}
 netwatch() {
 	(
 		n=0
@@ -1542,6 +1550,7 @@ main() {
 	start_clock_saver
 	rotate_boot_logs
 	mark_storage_ready
+	forget_bose_retry
 	# The soundtapd upload is gone; a speaker that had one still has its files.
 	rm -f "${NV_DIR}/soundtap/soundtapd.override".* 2>/dev/null || true  # read-only flash: nothing to clean
 	set_audio_defaults

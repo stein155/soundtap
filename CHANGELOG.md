@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- A speaker that goes back to Bose's software no longer installs SoundTap again by itself. Bose's updater kept the address of the SoundTap package it installed from and fetched it again once its network was up; SoundTap now removes that address when it starts, and leaves any other address of Bose's in place.
+
 ## [v0.1.0-alpha.34] - 2026-12-17
 
 ### Added

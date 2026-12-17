@@ -8,8 +8,10 @@
 //	soundtap-root exec-soundtapd PATH ARGS  become soundtapd, with its capabilities, and run PATH
 //	soundtap-root wifi-board                link the WiLink board configuration of this
 //	                                        speaker's region under rootd.FirmwareDir (ADR 0047)
+//	soundtap-root bose-retry                remove Bose's updater retry when it points at SoundTap
 //
-// init.d/soundtap runs all three as root, wifi-board once before it loads the WiLink driver.
+// init.d/soundtap runs all four as root, wifi-board once before it loads the WiLink driver
+// and bose-retry once on every boot, before soundtapd.
 // None takes a path or a command from soundtapd.
 package main
 
@@ -80,13 +82,15 @@ func run() int {
 		return exitFailed
 	case "wifi-board":
 		return wifiBoard()
+	case "bose-retry":
+		return boseRetry()
 	default:
 		return usage()
 	}
 }
 
 func usage() int {
-	fmt.Fprintln(os.Stderr, "usage: soundtap-root serve | exec-soundtapd PATH [ARGS...] | wifi-board")
+	fmt.Fprintln(os.Stderr, "usage: soundtap-root serve | exec-soundtapd PATH [ARGS...] | wifi-board | bose-retry")
 
 	return exitUsage
 }

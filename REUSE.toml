@@ -56,6 +56,8 @@ path = [
   # Inputs a Go fuzzer found, kept as regression seeds (go test runs them).
   "app/**/testdata/fuzz/**",
   "app/oled/screen/testdata/**",
+  # Bose's retry file as read from an ST10 (2026-12-17), kept as captured.
+  "app/cmd/soundtap-root/testdata/**",
   "os/configs/*defconfig",
   "os/external.desc",
   "os/overlay/etc/asound.conf.*",
