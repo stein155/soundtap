@@ -21,7 +21,8 @@ import (
 // boseRetryFile is where Bose's updater keeps the last update it was asked for
 // (Persistence.SoftwareUpdateUrlRetry, written as XML: boseRetryURL). Bose retries that
 // URL whenever its network comes up, so after an install from stock it points at SoundTap
-// and Bose, once back, installs SoundTap again unasked (2026-12-17, ST300).
+// and Bose, once back, installs SoundTap again unasked (2026-12-17: the reinstall seen on the ST300, the file read
+// on the ST10).
 const boseRetryFile = "/mnt/nv/SoftwareUpdateUrlRetry.xml.dat"
 
 // boseRetryMax bounds the read: the record is a URL and three numbers.
