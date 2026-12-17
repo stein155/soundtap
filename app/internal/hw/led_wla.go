@@ -84,8 +84,10 @@ func wlaLEDPattern(snap *speakerstate.StatusSnapshot, link Link, booting, updati
 		// A request waits for a key press: fast amber, which no state has.
 		leds.wifiAmber = wlaBlink(wlaFastBlinkMS, wlaOnLevel)
 	case updating:
-		// "set Status LED to white, solid for 3 seconds, then double-blink, repeat".
-		leds.wifiWhite = []wlaStep{{3000, level}, {250, 0}, {250, level}, {250, 0}}
+		// Stock's "update downloading", white 700 ms on and 700 ms off, for the whole write.
+		// Stock's "installing" was three seconds solid and a double blink, which reads as a
+		// steady lamp; the ST10 blinks the same slow white.
+		leds.wifiWhite = wlaBlink(wlaSlowBlinkMS, level)
 	case booting, link == LinkConnecting:
 		// Stock blinks white while it associates, and the daemon coming up is the
 		// same thing from the outside: not connected yet, working on it.

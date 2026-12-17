@@ -383,6 +383,14 @@ store it. Another infrared remote can be taught key by key ([runbook](../../RUNB
 - **Volume −** with **Preset 1** for ten seconds resets the speaker; with **Preset 2** it
   opens the setup network; with **Preset 4** it installs a newer release if there is one.
 
+While SoundTap writes new firmware, the Wi-Fi light on a SoundTouch 10 or Wireless Link blinks
+white slowly (about once every one and a half seconds) and the other lights are off. After the
+Volume − and Preset 4 update or *Update* in the app it keeps blinking until the speaker restarts
+into the new firmware. A file uploaded on the Updates page, Bose's own included, blinks while it
+is written; the speaker then waits for you to restart it from that page. Leave the speaker
+powered while it blinks. An amber light means something is wrong, not that an update is
+running. The SoundTouch 20 shows the update on its display.
+
 ### Bluetooth and AUX?
 
 Both work on the models that have them. Bluetooth is on the SoundTouch 10, the Wireless Link

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -156,9 +157,18 @@ func TestInstallStreamRestartsOnlyAfterASuccessfulInstall(t *testing.T) {
 			handler.homeDir = ""
 		}
 
+		var active atomic.Bool
+
+		handler.SetActiveFn(active.Store)
+
 		restarted := make(chan struct{}, 1)
 
 		handler.SetReboot(func() error {
+			// The lamps show the update until the speaker goes down, not its old pattern.
+			if !active.Load() {
+				t.Errorf("%s: the update was no longer active at the restart", tcase.name)
+			}
+
 			restarted <- struct{}{}
 
 			return errStaysUp
@@ -199,6 +209,10 @@ func TestInstallStreamRestartsOnlyAfterASuccessfulInstall(t *testing.T) {
 		// The restart failed in the test, so the lock is given back for the next install.
 		if !handler.lockSoon() {
 			t.Fatalf("%s: the install lock was not given back after a failed restart", tcase.name)
+		}
+
+		if active.Load() {
+			t.Errorf("%s: the update stayed active after a failed restart", tcase.name)
 		}
 		handler.Unlock()
 	}

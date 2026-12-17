@@ -118,12 +118,15 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 
 	w = rec
 	defer s.countFailure(rec)
-	// Signal the LED loop that flash is in progress; clear it on the way out
-	// regardless of success or failure so the panel does not stay "updating" forever.
-	if s.firmwareActiveFn != nil {
-		s.firmwareActiveFn(true)
-		defer s.firmwareActiveFn(false)
-	}
+	// An install that restarts the speaker keeps the flag until the restart
+	// (restartAfterInstall): the lamps blink "updating" until the speaker goes down.
+	restarting, clearActive := false, s.markActive()
+
+	defer func() {
+		if !restarting {
+			clearActive()
+		}
+	}()
 
 	files, staged := s.stageInstall(w)
 	if !staged {
@@ -151,11 +154,20 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 		return false
 	}
 
+	restarting = s.writeSlot(w, job, pkg, files.kernel.Name())
+
+	return restarting
+}
+
+// writeSlot finishes an install whose package was read whole and checked: Bose's firmware the
+// way back, or SoundTap's rootfs checked, the boot chain, the kernel and the slot selected. It
+// returns true only when the speaker restarts into it on its own, as install does.
+func (s *Handler) writeSlot(w http.ResponseWriter, job *installJob, pkg *stu.Package, kernel string) bool {
 	if !pkg.Native {
 		return s.installStock(w, job, pkg)
 	}
 
-	err := job.inst.VerifyRootfs(job.read, install.BootVariant(req.model))
+	err := job.inst.VerifyRootfs(job.read, install.BootVariant(job.req.model))
 	if err != nil {
 		// A native rootfs boots under a lost environment's built-in bootcmd, so it goes, as
 		// any refused one.
@@ -169,7 +181,7 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 		return false
 	}
 	// The activation step. Until now the target slot has no kernel at all.
-	err = job.inst.WriteKernel(job.read, files.kernel.Name())
+	err = job.inst.WriteKernel(job.read, kernel)
 	if err != nil {
 		s.fail(w, "writing the kernel failed", err)
 
@@ -177,6 +189,18 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 	}
 
 	return s.selectInstalledSlot(w, job, pkg)
+}
+
+// markActive tells the LED loop that a flash is in progress, and returns what clears it, so
+// the panel does not stay "updating" forever.
+func (s *Handler) markActive() func() {
+	if s.firmwareActiveFn == nil {
+		return func() {}
+	}
+
+	s.firmwareActiveFn(true)
+
+	return func() { s.firmwareActiveFn(false) }
 }
 
 // countFailure counts an install that answered with an error and lets the speaker say so.

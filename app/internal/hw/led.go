@@ -27,7 +27,8 @@ type LampStatus interface {
 	Up() bool
 	// Confirming is true while a request waits for a key press, or a held chord counts down.
 	Confirming() bool
-	// Updating is true while a firmware install is writing to NAND.
+	// Updating is true while a firmware install is writing to NAND, and after one until the
+	// speaker restarts into it.
 	Updating() bool
 	// HaveIP reports whether the speaker has an address on the LAN.
 	HaveIP() bool
@@ -465,12 +466,15 @@ func lampsNow(status LampStatus, link Link, blink bool, step int) ledState {
 			stAmber: false, btBlue: false, auxWhite: blink, wifiDim: false,
 		}
 	case status.Updating():
-		// Firmware is writing to NAND: blink both ST lamps (amber solid, white
-		// blinking) so the panel is visibly "busy" and distinct from standby or
-		// a source state. Stock shows a similar cycling pattern during an update.
+		// Firmware is being written: the Wi-Fi lamp blinks white slowly, 700 ms on and
+		// 700 ms off, and every other lamp is dark. That is stock's "update downloading"
+		// (docs/hardware/wla/led-behaviour.md), the lamp U-Boot blinks while it installs
+		// from a USB stick, and slower than the 350 ms "connecting". Amber stays for faults:
+		// the SoundTouch lamp lit amber for the whole update read as an error (the owner,
+		// 2026-12-17).
 		return ledState{
-			wifiWhite: false, wifiAmber: false, btWhite: false, stWhite: blink,
-			stAmber: true, btBlue: false, auxWhite: false, wifiDim: false,
+			wifiWhite: updateBlink(step), wifiAmber: false, btWhite: false, stWhite: false,
+			stAmber: false, btBlue: false, auxWhite: false, wifiDim: false,
 		}
 	default:
 		snapshot := status.StatusSnapshot()
@@ -483,6 +487,9 @@ func lampsNow(status LampStatus, link Link, blink bool, step int) ledState {
 		return next
 	}
 }
+
+// updateBlink is the update's slow blink at this tick of RunLEDs: two ticks lit, two dark.
+func updateBlink(step int) bool { return step/2%2 == 0 }
 
 // wifiDark is lamps with the Wi-Fi lamp dark and steady: while the ST20's network card is
 // written, and while its boot screen keeps quiet about a network that is not up yet. The

@@ -679,37 +679,32 @@ func TestApplyLEDStateDimStandby(t *testing.T) {
 	})
 }
 
-// The firmware-update pattern must show both ST lamps (amber solid, white blink)
-// and look distinct from every normal operating pattern.
-func TestFirmwareLEDPattern(t *testing.T) {
+// updatingLamps is testLamps while firmware is written.
+type updatingLamps struct{ testLamps }
+
+func (updatingLamps) Updating() bool { return true }
+
+// While firmware is written the Wi-Fi lamp blinks white slowly, two ticks lit and two dark,
+// and nothing is amber: amber lit for the whole update read as a fault (the owner,
+// 2026-12-17).
+func TestFirmwareUpdateBlinksWhiteWithoutAmber(t *testing.T) {
 	t.Parallel()
 
-	// The actual pattern is driven directly in RunLEDs from Updating, not through
-	// ledPattern; test it at the applyLEDState level via a temp LED dir.
-	dir := t.TempDir()
-	for _, name := range []string{"uledw", "uledy", "rled3", "rled4", "rled5", "rled6", "rled7"} {
-		err := os.WriteFile(filepath.Join(dir, name), nil, 0o644)
-		if err != nil {
-			t.Fatal(err)
+	status := updatingLamps{testLamps{speakerstate.New()}}
+	want := []bool{true, true, false, false, true, true, false, false}
+
+	for step, lit := range want {
+		for _, blink := range []bool{false, true} {
+			got := lampsNow(status, LinkUp, blink, step)
+
+			want := ledState{
+				wifiWhite: lit, wifiAmber: false, btWhite: false, stWhite: false,
+				stAmber: false, btBlue: false, auxWhite: false, wifiDim: false,
+			}
+			if got != want {
+				t.Fatalf("step %d, blink %v: lamps %+v, want only wifiWhite=%v", step, blink, got, lit)
+			}
 		}
-	}
-
-	fwPattern := litLamps(lampSTAmber | lampSTWhite) // both lit = "blink on" phase
-
-	err := applyLEDState(dir, fwPattern)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	assertChannels(t, dir, false, map[string]bool{
-		"rled4": true,  // soundtouch-white
-		"rled5": true,  // soundtouch-amber
-		"uledw": false, // wifi-white stays dark
-	})
-	// Firmware pattern differs from standby (which has wifiWhite+wifiDim) and from playing.
-	standbyPattern := ledPattern(snapshot("", "", snapStandby), LinkUp, false)
-	if standbyPattern == fwPattern {
-		t.Error("firmware pattern matches standby — they should be distinct")
 	}
 }
 

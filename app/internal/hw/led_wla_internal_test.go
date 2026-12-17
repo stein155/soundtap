@@ -50,10 +50,7 @@ func TestWLALEDPattern(t *testing.T) {
 		},
 		{
 			"an update outranks the network", awake, LinkUp, false, true,
-			wlaLEDs{
-				wifiWhite: []wlaStep{{3000, wlaOnLevel}, {250, 0}, {250, wlaOnLevel}, {250, 0}},
-				wifiAmber: nil, btWhite: nil, btBlue: nil,
-			},
+			wlaLEDs{wifiWhite: wlaBlink(wlaSlowBlinkMS, wlaOnLevel), wifiAmber: nil, btWhite: nil, btBlue: nil},
 		},
 	}
 	for _, testCase := range cases {

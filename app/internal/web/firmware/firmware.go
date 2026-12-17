@@ -629,6 +629,10 @@ func (s *Handler) restartAfterInstall(w http.ResponseWriter) {
 			if s.log != nil {
 				s.log.Error("restart after the Core update", "err", err)
 			}
+
+			if s.firmwareActiveFn != nil {
+				s.firmwareActiveFn(false)
+			}
 			s.firmware.mu.Unlock()
 		}
 	})

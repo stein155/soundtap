@@ -97,9 +97,10 @@ func runAmpFault(ctx context.Context, log *slog.Logger) {
 //nolint:gochecknoglobals // process-wide state: main sets it, the lamps and the panel read it
 var daemonUp atomic.Bool
 
-// firmwareActive is set while a firmware install is writing to NAND, so the lamps and the
-// panel can show a distinct pattern instead of the normal source/standby state. It is set
-// from the web package through web.FirmwareOptions.Active (firmwareOptions).
+// firmwareActive is set while a firmware install is writing to NAND, and after one until the
+// restart into it, so the lamps and the panel can show a distinct pattern instead of the
+// normal source/standby state. It is set from the web package through
+// web.FirmwareOptions.Active (firmwareOptions).
 //
 //nolint:gochecknoglobals // process-wide state: the install sets it, the lamps and the panel read it
 var firmwareActive atomic.Bool
