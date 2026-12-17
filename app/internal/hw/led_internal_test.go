@@ -685,7 +685,7 @@ type updatingLamps struct{ testLamps }
 func (updatingLamps) Updating() bool { return true }
 
 // While firmware is written the Wi-Fi lamp blinks white slowly, two ticks lit and two dark,
-// and nothing is amber: amber lit for the whole update read as a fault (the owner,
+// and nothing is amber: amber lit for the whole update read as a fault (reported on an ST10,
 // 2026-12-17).
 func TestFirmwareUpdateBlinksWhiteWithoutAmber(t *testing.T) {
 	t.Parallel()
