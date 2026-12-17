@@ -15,6 +15,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Add speaker in the web app now finds a SoundTouch 300 that runs Bose's software and installs SoundTap on it, like the install scripts already did. A test keeps the web app's list of models in step with the installers' list.
 - During an update the SoundTouch 10 no longer shows a steady amber light, which looked like an error: the Wi-Fi light blinks white slowly until the speaker restarts into the new firmware. The Wireless Link blinks the same way. After an update from the app or the buttons, the blinking now lasts until the restart instead of stopping a few seconds before it.
+- A speaker that goes back to Bose's software no longer installs SoundTap again by itself. Bose's updater kept the address of the SoundTap package it installed from and fetched it again once its network was up; SoundTap now removes that address when it starts, and leaves any other address of Bose's in place.
 
 ## [v0.1.0-alpha.34] - 2026-12-17
 

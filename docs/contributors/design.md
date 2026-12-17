@@ -545,6 +545,10 @@ flowchart LR
   the driver before it closes module loading, so the driver's one read of `wl18xx-conf.bin` finds
   the speaker's own values ([ADR 0047](../decisions/0047-wilink8-firmware-and-conf.md),
   [ADR 0132](../decisions/0132-modules-locked-after-boot.md)).
+- Bose's updater keeps the last update URL in `/mnt/nv/SoftwareUpdateUrlRetry.xml.dat` and
+  fetches it again whenever its network comes up. Every boot, before soundtapd, `soundtap-root
+  bose-retry` removes that file when its URL is a SoundTap feed or package, so a speaker that
+  goes back to Bose by any route does not install SoundTap again unasked; another URL stays.
 - The speaker runs IPv6 next to IPv4: link-local and SLAAC addresses, temporary addresses for
   connections out; IPv4 stays its address for the API, mDNS peers, UPnP and multiroom. A production
   image filters both in one nftables `inet` table that answers only the speaker's own subnets and
