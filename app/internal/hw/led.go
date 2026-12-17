@@ -468,10 +468,10 @@ func lampsNow(status LampStatus, link Link, blink bool, step int) ledState {
 	case status.Updating():
 		// Firmware is being written: the Wi-Fi lamp blinks white slowly, 700 ms on and
 		// 700 ms off, and every other lamp is dark. That is stock's "update downloading"
-		// (docs/hardware/wla/led-behaviour.md), the lamp U-Boot blinks while it installs
-		// from a USB stick, and slower than the 350 ms "connecting". Amber stays for faults:
-		// the SoundTouch lamp lit amber for the whole update read as an error (the owner,
-		// 2026-12-17).
+		// (docs/hardware/wla/led-behaviour.md) and the lamp U-Boot toggles once per chunk,
+		// not on a timer, while it installs from a USB stick; slower than the 350 ms
+		// "connecting". Amber stays for faults: the SoundTouch lamp lit amber for the whole
+		// update read as an error (reported on an ST10, 2026-12-17).
 		return ledState{
 			wifiWhite: updateBlink(step), wifiAmber: false, btWhite: false, stWhite: false,
 			stAmber: false, btBlue: false, auxWhite: false, wifiDim: false,
