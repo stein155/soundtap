@@ -7,6 +7,14 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- The install guide says that a SoundTouch 20 going back to Bose can be off the network for about 12 minutes while Bose's software updates its network chip, and that it should stay powered meanwhile.
+
+### Fixed
+
+- Add speaker in the web app now finds a SoundTouch 300 that runs Bose's software and installs SoundTap on it, like the install scripts already did. A test keeps the web app's list of models in step with the installers' list.
+
 ## [v0.1.0-alpha.34] - 2026-12-17
 
 ### Added

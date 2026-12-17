@@ -91,11 +91,13 @@ type stockSpeaker struct {
 	IP     string `json:"ip"       xml:"-"`
 }
 
-// Only the supported lane of installer/versions.json. Series III requires
-// the separate preview confirmation and package.
+// Only the supported lane of docs/installer/versions.json, which
+// TestStockSupportedFollowsVersions holds this to. Series III requires the
+// separate preview confirmation and package.
 func (peer *stockSpeaker) supported() bool {
 	return peer.Model == "SoundTouch 10" ||
 		(peer.Model == "SoundTouch 20" && !strings.EqualFold(peer.Module, "sm2")) ||
+		peer.Model == "SoundTouch 300" ||
 		strings.Contains(peer.Model, "Wireless Link")
 }
 

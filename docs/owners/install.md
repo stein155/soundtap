@@ -343,7 +343,9 @@ What to know first:
   network chip still runs SoundTap's app at first; Bose's software then puts its own app back
   there by itself when it finds another one. Bose comes back without
   its Wi-Fi network, because Bose kept that on the network chip: set up Wi-Fi again in the Bose
-  app. It may also come back without its presets.
+  app. It may also come back without its presets. While Bose's software updates the network
+  chip, the speaker can be off the network for about 12 minutes after it restarts. Leave it
+  powered and wait; do not unplug it or start over.
 - **SoundTouch 300:** the soundbar's own processor keeps the firmware it has, so this is not a
   full soundbar restore either.
 - **With a USB stick, also when SoundTap does not start any more:** SoundTap's bootloader has

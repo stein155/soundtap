@@ -190,7 +190,8 @@ opening the speaker and holding a pad. **Alpha means: read the
 Yes. Download Bose's own update file for your model, choose it on the speaker's Updates page,
 confirm the return to Bose and hold a button on the speaker. No SoundTap signature is needed
 for Bose's file. On a SoundTouch 20 Bose's software then puts its own app back on the network
-processor itself, when it finds another one there. Bose then comes back
+processor itself, when it finds another one there; the speaker can be off the network for
+about 12 minutes meanwhile, so leave it powered and wait. Bose then comes back
 without its Wi-Fi network (Bose kept that on the network processor), so you set up Wi-Fi again
 in the Bose app, and it may come back without its presets. A USB stick takes you back too, with
 Bose's own update file for your model on a stick as `Update.stu` and the power-on gesture; the
