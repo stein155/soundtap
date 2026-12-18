@@ -8,6 +8,8 @@ const nb: Record<AppKey, string> = {
   sameWifi: 'Høyttalere på dette Wi-Fi-nettverket dukker opp her av seg selv.',
   noSpeakersFound:
     'Ingen funnet ennå. Er denne telefonen på samme Wi-Fi-nettverk som høyttalerne dine?',
+  noSpeakersFoundTV:
+    'Ingen funnet ennå. Er denne TV-en på samme Wi-Fi-nettverk som høyttalerne dine?',
   addByAddress: 'Skriv inn adressen selv',
   addressTitle: 'Hvilken adresse har høyttaleren din?',
   addressText: 'Ruteren din viser den blant de tilkoblede enhetene.',
@@ -28,11 +30,15 @@ const nb: Record<AppKey, string> = {
   permTitle: 'Finn høyttalere i nettverket ditt',
   permText:
     'For å finne høyttalerne dine ber telefonen straks om tilgang til enheter i det lokale nettverket. Velg Tillat der.',
+  permTextTV:
+    'For å finne høyttalerne dine ber TV-en straks om tilgang til enheter i det lokale nettverket. Velg Tillat der.',
   permNote: 'Appen ser bare etter høyttalere. Ingenting forlater nettverket ditt.',
   permGo: 'Fortsett',
   deniedTitle: 'Uten tilgang finner appen ingen høyttalere',
   deniedText:
     'Gi SoundTap tilgang til lokalt nettverk i innstillingene på telefonen, og kom tilbake.',
+  deniedTextTV:
+    'Gi SoundTap tilgang til lokalt nettverk i innstillingene på TV-en, og kom tilbake.',
   openSettings: 'Åpne innstillinger',
   yourSpeakers: 'Høyttalerne dine',
   searching: 'Søker i Wi-Fi-nettverket ditt…',

@@ -8,6 +8,8 @@ const it: Record<AppKey, string> = {
   sameWifi: 'I diffusori su questa rete Wi-Fi compaiono qui da soli.',
   noSpeakersFound:
     'Ancora nessuno trovato. Questo telefono è sulla stessa rete Wi-Fi dei tuoi diffusori?',
+  noSpeakersFoundTV:
+    'Ancora nessuno trovato. Questo televisore è sulla stessa rete Wi-Fi dei tuoi diffusori?',
   addByAddress: 'Inserisci l’indirizzo a mano',
   addressTitle: 'Qual è l’indirizzo del tuo diffusore?',
   addressText: 'Il router lo mostra tra i dispositivi connessi.',
@@ -28,11 +30,15 @@ const it: Record<AppKey, string> = {
   permTitle: 'Trova i diffusori sulla tua rete',
   permText:
     'Per trovare i tuoi diffusori, il telefono ti chiederà l’accesso ai dispositivi della rete locale. Lì scegli Consenti.',
+  permTextTV:
+    'Per trovare i tuoi diffusori, il televisore ti chiederà l’accesso ai dispositivi della rete locale. Lì scegli Consenti.',
   permNote: 'L’app cerca solo diffusori. Nulla esce dalla tua rete.',
   permGo: 'Continua',
   deniedTitle: 'Senza accesso l’app non trova diffusori',
   deniedText:
     'Nelle impostazioni del telefono consenti a SoundTap l’accesso a Rete locale, poi torna qui.',
+  deniedTextTV:
+    'Nelle impostazioni del televisore consenti a SoundTap l’accesso a Rete locale, poi torna qui.',
   openSettings: 'Apri le impostazioni',
   yourSpeakers: 'I tuoi diffusori',
   searching: 'Ricerca sulla tua rete Wi-Fi…',

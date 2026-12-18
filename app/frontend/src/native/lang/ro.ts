@@ -8,6 +8,8 @@ const ro: Record<AppKey, string> = {
   sameWifi: 'Difuzoarele din această rețea Wi-Fi apar aici de la sine.',
   noSpeakersFound:
     'Încă nu s-a găsit niciunul. Este acest telefon în aceeași rețea Wi-Fi ca difuzoarele dvs.?',
+  noSpeakersFoundTV:
+    'Încă nu s-a găsit niciunul. Este acest televizor în aceeași rețea Wi-Fi ca difuzoarele dvs.?',
   addByAddress: 'Introduceți adresa manual',
   addressTitle: 'Ce adresă are difuzorul dvs.?',
   addressText: 'Routerul o afișează la dispozitivele conectate.',
@@ -28,11 +30,15 @@ const ro: Record<AppKey, string> = {
   permTitle: 'Găsiți difuzoarele din rețeaua dvs.',
   permText:
     'Pentru a găsi difuzoarele, telefonul vă va cere imediat acces la dispozitivele din rețeaua locală. Alegeți Permiteți.',
+  permTextTV:
+    'Pentru a găsi difuzoarele, televizorul vă va cere imediat acces la dispozitivele din rețeaua locală. Alegeți Permiteți.',
   permNote: 'Aplicația caută doar difuzoare. Nimic nu iese din rețeaua dvs.',
   permGo: 'Continuați',
   deniedTitle: 'Fără acces, aplicația nu găsește difuzoare',
   deniedText:
     'Permiteți accesul SoundTap la rețeaua locală în setările telefonului, apoi reveniți.',
+  deniedTextTV:
+    'Permiteți accesul SoundTap la rețeaua locală în setările televizorului, apoi reveniți.',
   openSettings: 'Deschideți setările',
   yourSpeakers: 'Difuzoarele dvs.',
   searching: 'Se caută în rețeaua dvs. Wi-Fi…',

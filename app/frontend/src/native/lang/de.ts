@@ -8,6 +8,8 @@ const de: Record<AppKey, string> = {
   sameWifi: 'Lautsprecher in diesem WLAN erscheinen hier von selbst.',
   noSpeakersFound:
     'Noch nichts gefunden. Ist dieses Smartphone im selben WLAN wie Ihre Lautsprecher?',
+  noSpeakersFoundTV:
+    'Noch nichts gefunden. Ist dieser Fernseher im selben WLAN wie Ihre Lautsprecher?',
   addByAddress: 'Adresse selbst eingeben',
   addressTitle: 'Welche Adresse hat Ihr Lautsprecher?',
   addressText: 'Ihr Router zeigt sie bei den verbundenen Geräten an.',
@@ -28,11 +30,15 @@ const de: Record<AppKey, string> = {
   permTitle: 'Lautsprecher in Ihrem Netzwerk finden',
   permText:
     'Damit die App Ihre Lautsprecher findet, fragt Ihr Smartphone gleich nach Zugriff auf Geräte in Ihrem lokalen Netzwerk. Wählen Sie dort Zulassen.',
+  permTextTV:
+    'Damit die App Ihre Lautsprecher findet, fragt Ihr Fernseher gleich nach Zugriff auf Geräte in Ihrem lokalen Netzwerk. Wählen Sie dort Zulassen.',
   permNote: 'Die App sucht nur nach Lautsprechern. Nichts verlässt Ihr Netzwerk.',
   permGo: 'Fortfahren',
   deniedTitle: 'Ohne Zugriff findet die App keine Lautsprecher',
   deniedText:
     'Stellen Sie in den Einstellungen Ihres Smartphones Lokales Netzwerk für SoundTap auf Zulassen und kehren Sie dann zurück.',
+  deniedTextTV:
+    'Stellen Sie in den Einstellungen Ihres Fernsehers Lokales Netzwerk für SoundTap auf Zulassen und kehren Sie dann zurück.',
   openSettings: 'Einstellungen öffnen',
   yourSpeakers: 'Ihre Lautsprecher',
   searching: 'Ihr WLAN wird durchsucht…',

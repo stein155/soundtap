@@ -7,6 +7,7 @@ const tr: Record<AppKey, string> = {
   findingSpeakers: 'Hoparlörler aranıyor',
   sameWifi: 'Bu Wi-Fi ağındaki hoparlörler burada kendiliğinden görünür.',
   noSpeakersFound: 'Henüz bulunamadı. Bu telefon hoparlörlerinizle aynı Wi-Fi ağında mı?',
+  noSpeakersFoundTV: 'Henüz bulunamadı. Bu televizyon hoparlörlerinizle aynı Wi-Fi ağında mı?',
   addByAddress: 'Adresi kendiniz girin',
   addressTitle: 'Hoparlörünüzün adresi nedir?',
   addressText: 'Modeminiz bunu bağlı cihazlar arasında gösterir.',
@@ -26,10 +27,14 @@ const tr: Record<AppKey, string> = {
   permTitle: 'Ağınızdaki hoparlörleri bulun',
   permText:
     'Hoparlörlerinizi bulmak için telefonunuz birazdan yerel ağdaki cihazlara erişim izni isteyecek. Orada İzin ver’i seçin.',
+  permTextTV:
+    'Hoparlörlerinizi bulmak için televizyonunuz birazdan yerel ağdaki cihazlara erişim izni isteyecek. Orada İzin ver’i seçin.',
   permNote: 'Uygulama yalnızca hoparlörleri arar. Ağınızın dışına hiçbir şey çıkmaz.',
   permGo: 'Devam',
   deniedTitle: 'Erişim olmadan uygulama hoparlör bulamaz',
   deniedText: 'Telefonunuzun ayarlarında SoundTap’e yerel ağ erişimi izni verin ve geri dönün.',
+  deniedTextTV:
+    'Televizyonunuzun ayarlarında SoundTap’e yerel ağ erişimi izni verin ve geri dönün.',
   openSettings: 'Ayarları aç',
   yourSpeakers: 'Hoparlörleriniz',
   searching: 'Wi-Fi ağınız aranıyor…',

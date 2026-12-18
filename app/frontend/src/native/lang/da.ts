@@ -8,6 +8,7 @@ const da: Record<AppKey, string> = {
   sameWifi: 'Højttalere på dette Wi-Fi-netværk dukker selv op her.',
   noSpeakersFound:
     'Ingen fundet endnu. Er denne telefon på samme Wi-Fi-netværk som dine højttalere?',
+  noSpeakersFoundTV: 'Ingen fundet endnu. Er dette tv på samme Wi-Fi-netværk som dine højttalere?',
   addByAddress: 'Indtast adressen selv',
   addressTitle: 'Hvad er din højttalers adresse?',
   addressText: 'Din router viser den sammen med de tilsluttede enheder.',
@@ -28,11 +29,15 @@ const da: Record<AppKey, string> = {
   permTitle: 'Find højttalere på dit netværk',
   permText:
     'For at finde dine højttalere beder din telefon nu om adgang til enheder på dit lokale netværk. Vælg Tillad.',
+  permTextTV:
+    'For at finde dine højttalere beder dit tv nu om adgang til enheder på dit lokale netværk. Vælg Tillad.',
   permNote: 'Appen leder kun efter højttalere. Intet forlader dit netværk.',
   permGo: 'Fortsæt',
   deniedTitle: 'Uden adgang finder appen ingen højttalere',
   deniedText:
     'Tillad SoundTap adgang til Lokalt netværk i telefonens indstillinger, og kom så tilbage.',
+  deniedTextTV:
+    'Tillad SoundTap adgang til Lokalt netværk i tv’ets indstillinger, og kom så tilbage.',
   openSettings: 'Åbn indstillinger',
   yourSpeakers: 'Dine højttalere',
   searching: 'Søger på dit Wi-Fi-netværk…',

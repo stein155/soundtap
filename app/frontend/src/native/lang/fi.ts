@@ -8,6 +8,8 @@ const fi: Record<AppKey, string> = {
   sameWifi: 'Tämän Wi-Fi-verkon kaiuttimet tulevat tähän näkyviin itsestään.',
   noSpeakersFound:
     'Mitään ei ole vielä löytynyt. Onko tämä puhelin samassa Wi-Fi-verkossa kuin kaiuttimesi?',
+  noSpeakersFoundTV:
+    'Mitään ei ole vielä löytynyt. Onko tämä televisio samassa Wi-Fi-verkossa kuin kaiuttimesi?',
   addByAddress: 'Anna osoite itse',
   addressTitle: 'Mikä on kaiuttimesi osoite?',
   addressText: 'Reitittimesi näyttää sen yhdistettyjen laitteiden kohdalla.',
@@ -27,11 +29,15 @@ const fi: Record<AppKey, string> = {
   permTitle: 'Etsi kaiuttimet verkostasi',
   permText:
     'Jotta kaiuttimesi löytyvät, puhelin pyytää seuraavaksi pääsyä lähiverkkosi laitteisiin. Valitse siinä Salli.',
+  permTextTV:
+    'Jotta kaiuttimesi löytyvät, televisio pyytää seuraavaksi pääsyä lähiverkkosi laitteisiin. Valitse siinä Salli.',
   permNote: 'Sovellus etsii vain kaiuttimia. Mitään ei lähde verkostasi.',
   permGo: 'Jatka',
   deniedTitle: 'Ilman käyttöoikeutta sovellus ei löydä kaiuttimia',
   deniedText:
     'Salli SoundTapille Lähiverkko-käyttöoikeus puhelimen asetuksissa ja palaa sitten takaisin.',
+  deniedTextTV:
+    'Salli SoundTapille Lähiverkko-käyttöoikeus television asetuksissa ja palaa sitten takaisin.',
   openSettings: 'Avaa asetukset',
   yourSpeakers: 'Kaiuttimesi',
   searching: 'Etsitään Wi-Fi-verkostasi…',

@@ -8,6 +8,8 @@ const cs: Record<AppKey, string> = {
   sameWifi: 'Reproduktory v této síti Wi-Fi se tu zobrazí samy.',
   noSpeakersFound:
     'Zatím nic nenalezeno. Je tento telefon ve stejné síti Wi-Fi jako vaše reproduktory?',
+  noSpeakersFoundTV:
+    'Zatím nic nenalezeno. Je tato televize ve stejné síti Wi-Fi jako vaše reproduktory?',
   addByAddress: 'Zadat adresu ručně',
   addressTitle: 'Jakou adresu má váš reproduktor?',
   addressText: 'Najdete ji v routeru mezi připojenými zařízeními.',
@@ -28,10 +30,13 @@ const cs: Record<AppKey, string> = {
   permTitle: 'Najít reproduktory ve vaší síti',
   permText:
     'Aby aplikace našla vaše reproduktory, telefon vás teď požádá o přístup k zařízením v místní síti. Zvolte tam Povolit.',
+  permTextTV:
+    'Aby aplikace našla vaše reproduktory, televize vás teď požádá o přístup k zařízením v místní síti. Zvolte tam Povolit.',
   permNote: 'Aplikace hledá jen reproduktory. Nic neopouští vaši síť.',
   permGo: 'Pokračovat',
   deniedTitle: 'Bez přístupu aplikace žádné reproduktory nenajde',
   deniedText: 'V nastavení telefonu povolte pro SoundTap oprávnění Místní síť a vraťte se.',
+  deniedTextTV: 'V nastavení televize povolte pro SoundTap oprávnění Místní síť a vraťte se.',
   openSettings: 'Otevřít nastavení',
   yourSpeakers: 'Vaše reproduktory',
   searching: 'Hledání ve vaší síti Wi-Fi…',

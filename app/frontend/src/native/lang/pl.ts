@@ -8,6 +8,8 @@ const pl: Record<AppKey, string> = {
   sameWifi: 'Głośniki w tej sieci Wi-Fi pojawią się tutaj same.',
   noSpeakersFound:
     'Jeszcze nic nie znaleziono. Czy ten telefon jest w tej samej sieci Wi-Fi co Twoje głośniki?',
+  noSpeakersFoundTV:
+    'Jeszcze nic nie znaleziono. Czy ten telewizor jest w tej samej sieci Wi-Fi co Twoje głośniki?',
   addByAddress: 'Wpisz adres samodzielnie',
   addressTitle: 'Jaki adres ma Twój głośnik?',
   addressText: 'Router pokazuje go na liście podłączonych urządzeń.',
@@ -28,10 +30,14 @@ const pl: Record<AppKey, string> = {
   permTitle: 'Znajdź głośniki w swojej sieci',
   permText:
     'Aby znaleźć głośniki, telefon zaraz poprosi o dostęp do urządzeń w sieci lokalnej. Wybierz tam Zezwól.',
+  permTextTV:
+    'Aby znaleźć głośniki, telewizor zaraz poprosi o dostęp do urządzeń w sieci lokalnej. Wybierz tam Zezwól.',
   permNote: 'Aplikacja szuka tylko głośników. Nic nie wychodzi poza Twoją sieć.',
   permGo: 'Kontynuuj',
   deniedTitle: 'Bez dostępu aplikacja nie znajdzie głośników',
   deniedText: 'Zezwól SoundTap na dostęp do sieci lokalnej w ustawieniach telefonu i wróć tutaj.',
+  deniedTextTV:
+    'Zezwól SoundTap na dostęp do sieci lokalnej w ustawieniach telewizora i wróć tutaj.',
   openSettings: 'Otwórz ustawienia',
   yourSpeakers: 'Twoje głośniki',
   searching: 'Szukanie w Twojej sieci Wi-Fi…',

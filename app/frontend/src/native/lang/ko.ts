@@ -8,6 +8,8 @@ const ko: Record<AppKey, string> = {
   sameWifi: '이 Wi-Fi 네트워크의 스피커가 여기에 자동으로 표시됩니다.',
   noSpeakersFound:
     '아직 찾지 못했습니다. 이 휴대폰이 스피커와 같은 Wi-Fi 네트워크에 연결되어 있습니까?',
+  noSpeakersFoundTV:
+    '아직 찾지 못했습니다. 이 TV가 스피커와 같은 Wi-Fi 네트워크에 연결되어 있습니까?',
   addByAddress: '주소 직접 입력',
   addressTitle: '스피커 주소가 무엇입니까?',
   addressText: '공유기의 연결된 기기 목록에서 확인할 수 있습니다.',
@@ -27,10 +29,13 @@ const ko: Record<AppKey, string> = {
   permTitle: '네트워크에서 스피커 찾기',
   permText:
     '스피커를 찾기 위해 휴대폰이 곧 로컬 네트워크의 기기에 대한 액세스 권한을 요청합니다. 그때 허용을 선택하십시오.',
+  permTextTV:
+    '스피커를 찾기 위해 TV가 곧 로컬 네트워크의 기기에 대한 액세스 권한을 요청합니다. 그때 허용을 선택하십시오.',
   permNote: '앱은 스피커만 찾습니다. 네트워크 밖으로 나가는 것은 없습니다.',
   permGo: '계속',
   deniedTitle: '액세스 권한이 없으면 스피커를 찾을 수 없습니다',
   deniedText: '휴대폰 설정에서 SoundTap의 로컬 네트워크 권한을 허용한 다음 돌아오십시오.',
+  deniedTextTV: 'TV 설정에서 SoundTap의 로컬 네트워크 권한을 허용한 다음 돌아오십시오.',
   openSettings: '설정 열기',
   yourSpeakers: '내 스피커',
   searching: 'Wi-Fi 네트워크 검색 중…',

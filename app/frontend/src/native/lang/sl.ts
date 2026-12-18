@@ -7,6 +7,8 @@ const sl: Record<AppKey, string> = {
   findingSpeakers: 'Iskanje zvočnikov',
   sameWifi: 'Zvočniki v tem omrežju Wi-Fi se tukaj prikažejo sami.',
   noSpeakersFound: 'Še nič ni najdeno. Ali je ta telefon v istem omrežju Wi-Fi kot vaši zvočniki?',
+  noSpeakersFoundTV:
+    'Še nič ni najdeno. Ali je ta televizor v istem omrežju Wi-Fi kot vaši zvočniki?',
   addByAddress: 'Sami vnesite naslov',
   addressTitle: 'Kakšen naslov ima vaš zvočnik?',
   addressText: 'Usmerjevalnik ga prikaže pri povezanih napravah.',
@@ -27,10 +29,14 @@ const sl: Record<AppKey, string> = {
   permTitle: 'Poiščite zvočnike v svojem omrežju',
   permText:
     'Da najde vaše zvočnike, bo telefon zdaj zaprosil za dostop do naprav v lokalnem omrežju. Tam izberite Dovoli.',
+  permTextTV:
+    'Da najde vaše zvočnike, bo televizor zdaj zaprosil za dostop do naprav v lokalnem omrežju. Tam izberite Dovoli.',
   permNote: 'Aplikacija išče samo zvočnike. Nič ne zapusti vašega omrežja.',
   permGo: 'Nadaljuj',
   deniedTitle: 'Brez dostopa aplikacija ne najde zvočnikov',
   deniedText: 'V nastavitvah telefona dovolite SoundTapu dostop do lokalnega omrežja in se vrnite.',
+  deniedTextTV:
+    'V nastavitvah televizorja dovolite SoundTapu dostop do lokalnega omrežja in se vrnite.',
   openSettings: 'Odpri nastavitve',
   yourSpeakers: 'Vaši zvočniki',
   searching: 'Iskanje v vašem omrežju Wi-Fi…',

@@ -24,6 +24,7 @@ import th from './lang/th';
 import tr from './lang/tr';
 import zhhans from './lang/zh-hans';
 import zhhant from './lang/zh-hant';
+import { isTV } from '../ui/tv';
 
 // What only the app says: the web page is served by a speaker and never has to find one.
 // English is the fallback for a language without its own line yet.
@@ -31,6 +32,7 @@ export const appEn = {
   findingSpeakers: 'Looking for speakers',
   sameWifi: 'Speakers on this Wi-Fi network show up here by themselves.',
   noSpeakersFound: 'None found yet. Is this phone on the same Wi-Fi network as your speakers?',
+  noSpeakersFoundTV: 'None found yet. Is this TV on the same Wi-Fi network as your speakers?',
   addByAddress: 'Enter the address yourself',
   addressTitle: 'What is your speaker’s address?',
   addressText: 'Your router shows it with the connected devices.',
@@ -51,10 +53,13 @@ export const appEn = {
   permTitle: 'Find speakers on your network',
   permText:
     'To find your speakers, your phone asks next for access to devices on your local network. Choose Allow there.',
+  permTextTV:
+    'To find your speakers, your TV asks next for access to devices on your local network. Choose Allow there.',
   permNote: 'The app only looks for speakers. Nothing leaves your network.',
   permGo: 'Continue',
   deniedTitle: 'Without access the app finds no speakers',
   deniedText: 'Allow SoundTap access to the local network in your phone’s settings, and come back.',
+  deniedTextTV: 'Allow SoundTap access to the local network in your TV’s settings, and come back.',
   openSettings: 'Open settings',
   yourSpeakers: 'Your speakers',
   searching: 'Searching your Wi-Fi network…',
@@ -73,6 +78,7 @@ const nl: Record<AppKey, string> = {
   sameWifi: 'Speakers op dit wifi-netwerk verschijnen hier vanzelf.',
   noSpeakersFound:
     'Nog niets gevonden. Zit deze telefoon op hetzelfde wifi-netwerk als je speakers?',
+  noSpeakersFoundTV: 'Nog niets gevonden. Zit deze tv op hetzelfde wifi-netwerk als je speakers?',
   addByAddress: 'Adres zelf invullen',
   addressTitle: 'Welk adres heeft je speaker?',
   addressText: 'Je router laat het zien bij de aangesloten apparaten.',
@@ -93,11 +99,14 @@ const nl: Record<AppKey, string> = {
   permTitle: 'Speakers in je netwerk vinden',
   permText:
     'Om je speakers te vinden, vraagt je telefoon zo om toestemming voor apparaten in je lokale netwerk. Kies daar Toestaan.',
+  permTextTV:
+    'Om je speakers te vinden, vraagt je tv zo om toestemming voor apparaten in je lokale netwerk. Kies daar Toestaan.',
   permNote: 'De app kijkt alleen naar speakers. Er gaat niets naar buiten.',
   permGo: 'Doorgaan',
   deniedTitle: 'Zonder toestemming vindt de app geen speakers',
   deniedText:
     'Zet in de instellingen van je telefoon Lokaal netwerk aan voor SoundTap en kom terug.',
+  deniedTextTV: 'Zet in de instellingen van je tv Lokaal netwerk aan voor SoundTap en kom terug.',
   openSettings: 'Naar instellingen',
   yourSpeakers: 'Je speakers',
   searching: 'Zoeken op je wifi-netwerk…',
@@ -138,6 +147,15 @@ const messages: Record<string, Partial<Record<AppKey, string>>> = {
   'zh-hant': zhhant,
 };
 
+// A TV says so where a phone would: its own line for a key that has one (…TV).
+const onTV = (key: AppKey): AppKey => {
+  const tv = `${key}TV`;
+  return isTV() && tv in appEn ? (tv as AppKey) : key;
+};
+
 export function appT(lang: string): (key: AppKey) => string {
-  return (key) => messages[lang]?.[key] ?? appEn[key];
+  return (given) => {
+    const key = onTV(given);
+    return messages[lang]?.[key] ?? appEn[key];
+  };
 }

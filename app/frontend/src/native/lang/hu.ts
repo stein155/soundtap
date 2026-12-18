@@ -8,6 +8,8 @@ const hu: Record<AppKey, string> = {
   sameWifi: 'Az ezen a Wi-Fi-hálózaton lévő hangszórók maguktól megjelennek itt.',
   noSpeakersFound:
     'Még nincs találat. Ez a telefon ugyanazon a Wi-Fi-hálózaton van, mint a hangszórói?',
+  noSpeakersFoundTV:
+    'Még nincs találat. Ez a tévé ugyanazon a Wi-Fi-hálózaton van, mint a hangszórói?',
   addByAddress: 'Cím megadása kézzel',
   addressTitle: 'Mi a hangszóró címe?',
   addressText: 'A routere a csatlakoztatott eszközöknél mutatja.',
@@ -28,11 +30,15 @@ const hu: Record<AppKey, string> = {
   permTitle: 'Hangszórók megkeresése a hálózatán',
   permText:
     'A hangszórók megtalálásához a telefon most hozzáférést kér a helyi hálózatán lévő eszközökhöz. Ott válassza az Engedélyezés lehetőséget.',
+  permTextTV:
+    'A hangszórók megtalálásához a tévé most hozzáférést kér a helyi hálózatán lévő eszközökhöz. Ott válassza az Engedélyezés lehetőséget.',
   permNote: 'Az alkalmazás csak hangszórókat keres. Semmi nem hagyja el a hálózatát.',
   permGo: 'Folytatás',
   deniedTitle: 'Hozzáférés nélkül az alkalmazás nem talál hangszórókat',
   deniedText:
     'A telefon beállításaiban engedélyezze a SoundTap számára a Helyi hálózat hozzáférést, majd térjen vissza.',
+  deniedTextTV:
+    'A tévé beállításaiban engedélyezze a SoundTap számára a Helyi hálózat hozzáférést, majd térjen vissza.',
   openSettings: 'Beállítások megnyitása',
   yourSpeakers: 'Az Ön hangszórói',
   searching: 'Keresés a Wi-Fi-hálózatán…',

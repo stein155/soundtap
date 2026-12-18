@@ -8,6 +8,8 @@ const ja: Record<AppKey, string> = {
   sameWifi: 'このWi-Fiネットワーク上のスピーカーは、自動的にここに表示されます。',
   noSpeakersFound:
     'まだ見つかりません。このスマートフォンはスピーカーと同じWi-Fiネットワークに接続されていますか？',
+  noSpeakersFoundTV:
+    'まだ見つかりません。このテレビはスピーカーと同じWi-Fiネットワークに接続されていますか？',
   addByAddress: 'アドレスを直接入力',
   addressTitle: 'スピーカーのアドレスは？',
   addressText: 'ルーターの接続デバイス一覧で確認できます。',
@@ -28,11 +30,15 @@ const ja: Record<AppKey, string> = {
   permTitle: 'ネットワーク上のスピーカーを探す',
   permText:
     'スピーカーを探すため、この後スマートフォンがローカル ネットワーク上のデバイスへのアクセスを求めます。そこで「許可」を選んでください。',
+  permTextTV:
+    'スピーカーを探すため、この後テレビがローカル ネットワーク上のデバイスへのアクセスを求めます。そこで「許可」を選んでください。',
   permNote: 'アプリが探すのはスピーカーだけです。ネットワークの外には何も送られません。',
   permGo: '続ける',
   deniedTitle: 'アクセスがないとスピーカーを見つけられません',
   deniedText:
     'スマートフォンの設定でSoundTapの「ローカル ネットワーク」を許可してから、戻ってきてください。',
+  deniedTextTV:
+    'テレビの設定でSoundTapの「ローカル ネットワーク」を許可してから、戻ってきてください。',
   openSettings: '設定を開く',
   yourSpeakers: 'お使いのスピーカー',
   searching: 'Wi-Fiネットワークを検索しています…',

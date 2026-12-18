@@ -8,6 +8,8 @@ const af: Record<AppKey, string> = {
   sameWifi: 'Luidsprekers op hierdie Wi-Fi-netwerk verskyn vanself hier.',
   noSpeakersFound:
     'Nog niks gevind nie. Is hierdie foon op dieselfde Wi-Fi-netwerk as jou luidsprekers?',
+  noSpeakersFoundTV:
+    'Nog niks gevind nie. Is hierdie TV op dieselfde Wi-Fi-netwerk as jou luidsprekers?',
   addByAddress: 'Voer self die adres in',
   addressTitle: 'Wat is jou luidspreker se adres?',
   addressText: 'Jou router wys dit by die gekoppelde toestelle.',
@@ -28,11 +30,15 @@ const af: Record<AppKey, string> = {
   permTitle: 'Vind luidsprekers op jou netwerk',
   permText:
     'Om jou luidsprekers te vind, vra jou foon nou toegang tot toestelle op jou plaaslike netwerk. Kies daar Laat toe.',
+  permTextTV:
+    'Om jou luidsprekers te vind, vra jou TV nou toegang tot toestelle op jou plaaslike netwerk. Kies daar Laat toe.',
   permNote: 'Die toep soek net na luidsprekers. Niks verlaat jou netwerk nie.',
   permGo: 'Gaan voort',
   deniedTitle: 'Sonder toegang vind die toep geen luidsprekers nie',
   deniedText:
     'Stel Plaaslike netwerk vir SoundTap op Laat toe in jou foon se instellings, en kom dan terug.',
+  deniedTextTV:
+    'Stel Plaaslike netwerk vir SoundTap op Laat toe in jou TV se instellings, en kom dan terug.',
   openSettings: 'Maak instellings oop',
   yourSpeakers: 'Jou luidsprekers',
   searching: 'Soek op jou Wi-Fi-netwerk…',

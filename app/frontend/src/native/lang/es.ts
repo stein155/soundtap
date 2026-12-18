@@ -8,6 +8,8 @@ const es: Record<AppKey, string> = {
   sameWifi: 'Los altavoces de esta red Wi-Fi aparecen aquí solos.',
   noSpeakersFound:
     'Aún no se ha encontrado ninguno. ¿Está este teléfono en la misma red Wi-Fi que tus altavoces?',
+  noSpeakersFoundTV:
+    'Aún no se ha encontrado ninguno. ¿Está esta televisión en la misma red Wi-Fi que tus altavoces?',
   addByAddress: 'Introducir la dirección a mano',
   addressTitle: '¿Cuál es la dirección de tu altavoz?',
   addressText: 'Tu router la muestra entre los dispositivos conectados.',
@@ -28,11 +30,15 @@ const es: Record<AppKey, string> = {
   permTitle: 'Encontrar altavoces en tu red',
   permText:
     'Para encontrar tus altavoces, el teléfono te pedirá ahora acceso a los dispositivos de tu red local. Elige Permitir.',
+  permTextTV:
+    'Para encontrar tus altavoces, la televisión te pedirá ahora acceso a los dispositivos de tu red local. Elige Permitir.',
   permNote: 'La app solo busca altavoces. Nada sale de tu red.',
   permGo: 'Continuar',
   deniedTitle: 'Sin acceso, la app no encuentra altavoces',
   deniedText:
     'En los ajustes del teléfono, permite a SoundTap el acceso a Red local y vuelve aquí.',
+  deniedTextTV:
+    'En los ajustes de la televisión, permite a SoundTap el acceso a Red local y vuelve aquí.',
   openSettings: 'Abrir ajustes',
   yourSpeakers: 'Tus altavoces',
   searching: 'Buscando en tu red Wi-Fi…',

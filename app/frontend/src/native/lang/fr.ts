@@ -8,6 +8,8 @@ const fr: Record<AppKey, string> = {
   sameWifi: 'Les enceintes de ce réseau Wi-Fi apparaissent ici d’elles-mêmes.',
   noSpeakersFound:
     'Rien trouvé pour l’instant. Ce téléphone est-il sur le même réseau Wi-Fi que vos enceintes ?',
+  noSpeakersFoundTV:
+    'Rien trouvé pour l’instant. Ce téléviseur est-il sur le même réseau Wi-Fi que vos enceintes ?',
   addByAddress: 'Saisir l’adresse vous-même',
   addressTitle: 'Quelle est l’adresse de votre enceinte ?',
   addressText: 'Votre routeur l’indique avec les appareils connectés.',
@@ -28,11 +30,15 @@ const fr: Record<AppKey, string> = {
   permTitle: 'Trouver les enceintes sur votre réseau',
   permText:
     'Pour trouver vos enceintes, votre téléphone va demander l’accès aux appareils de votre réseau local. Choisissez alors Autoriser.',
+  permTextTV:
+    'Pour trouver vos enceintes, votre téléviseur va demander l’accès aux appareils de votre réseau local. Choisissez alors Autoriser.',
   permNote: 'L’app ne cherche que des enceintes. Rien ne quitte votre réseau.',
   permGo: 'Continuer',
   deniedTitle: 'Sans accès, l’app ne trouve aucune enceinte',
   deniedText:
     'Dans les paramètres de votre téléphone, autorisez Réseau local pour SoundTap, puis revenez.',
+  deniedTextTV:
+    'Dans les paramètres de votre téléviseur, autorisez Réseau local pour SoundTap, puis revenez.',
   openSettings: 'Ouvrir les paramètres',
   yourSpeakers: 'Vos enceintes',
   searching: 'Recherche sur votre réseau Wi-Fi…',
