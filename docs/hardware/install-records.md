@@ -52,7 +52,7 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
   by an environment too large for Bose's bootloader); a rerun on the current U-Boot is planned.
   SoundTouch 300: no stick run yet (its trigger is the remote). Wireless Link: no stick route
   (dropped 2026-12-01); it recovers over ROM USB. See [USB stick runs](#usb-stick-runs). Bose's
-  own stick gesture has not been proven as a first install from Bose's software.
+  own stick gesture does not install SoundTap: Bose's bootloader takes only Bose's own file.
 - **ROM-USB recovery tool.** Proven on the Wireless Link: `detect`, `backup` of all 13
   partitions and `verify` (2026-12-03), and the repair of the boot chain, a restore of a partition,
   a `.stu` install and a rescue to a backup (2026-12-04). By the owner's decision of 2026-12-02 a
@@ -336,7 +336,8 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
   for the model goes back to Bose, its bootloaders included. What has run is under
   [USB stick runs](#usb-stick-runs); prove the route on the exact model and candidate before
   relying on it. ST300's remote-triggered path has no run yet. Stock ST10/ST20 USB recovery is a
-  different implementation; stock Wireless Link has no USB-stick update gesture.
+  different implementation that takes only Bose's own file, so it does not install SoundTap;
+  stock Wireless Link has no USB-stick update gesture.
 - **Slot limits:** a normal update preserves the running kernel/rootfs, but bootloaders and
   environment are shared. After another update both slots may hold SoundTap. A/B rollback
   alone does not restore the stock boot chain or the ST20's stock BCO app.

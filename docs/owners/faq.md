@@ -470,8 +470,8 @@ ways* → *Upload a file* and pick your `.stu`. The speaker checks it and says i
 choose *Install firmware* and hold a button on the speaker to confirm. Every upload waits for
 that press, so nobody else on the network can install one without it
 ([RELEASING.md](../../RELEASING.md#installing-your-own-builds),
-[ADR 0048](../decisions/0048-signed-updates.md)). The USB stick at power-on takes your build too,
-renamed `Update.stu` ([USB stick](install.md#usb-stick)).
+[ADR 0048](../decisions/0048-signed-updates.md)). Once SoundTap runs, the USB stick at power-on takes
+your build too, renamed `Update.stu` ([USB stick](install.md#usb-stick)).
 
 ### Why does the speaker ask me to hold a button?
 
