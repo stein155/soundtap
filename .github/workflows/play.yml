@@ -16,7 +16,8 @@ name: Google Play
 # the tag it releases as `version`, and this refuses to build another one. Before that tag
 # exists (the build beside the release), os/VERSION must name it, and it is tagged here only.
 #
-# Repository secrets:
+# Secrets, read by jobs in the google-play environment (both jobs run in it; a job outside it
+# gets them empty):
 #   PLAY_SERVICE_ACCOUNT_JSON      the key of a service account with release rights on the app
 #   ANDROID_UPLOAD_KEYSTORE_BASE64 the upload keystore, base64
 #   ANDROID_UPLOAD_STORE_PASSWORD  its password
@@ -64,6 +65,8 @@ jobs:
     if: inputs.what == 'release' && inputs.step != 'upload'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # The upload keystore and its passwords are secrets of this environment.
+    environment: google-play
     defaults:
       run:
         working-directory: app/frontend
@@ -106,6 +109,8 @@ jobs:
           ORG_GRADLE_PROJECT_SOUNDTAP_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_SOUNDTAP_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
+          test -n "$KEYSTORE_BASE64" ||
+            { echo "ANDROID_UPLOAD_KEYSTORE_BASE64 is empty: is this job in the google-play environment?" >&2; exit 1; }
           base64 -d <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/upload.jks"
           export ORG_GRADLE_PROJECT_SOUNDTAP_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"
           npm ci --no-audit --no-fund

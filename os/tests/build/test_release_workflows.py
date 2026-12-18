@@ -261,7 +261,8 @@ class ReleaseAllTest(unittest.TestCase):
         """An alpha's app is built beside the speaker build and goes to Play's beta track after publish-os (so after the rollout approval).
 
         The bundle is built from the release commit as the tag it gets; only the upload waits.
-        Both calls must inherit the Play upload secrets because they are repository secrets.
+        Both calls must inherit the Play secrets, and both play.yml jobs run in the google-play
+        environment, which holds them: a job outside it reads them empty.
         A release (X.Y.Z) is published by a sign.yml dispatch outside this run, so its app goes by
         a dispatch of play.yml (RELEASING.md). Production stays a manual dispatch as well.
         """
@@ -285,6 +286,7 @@ class ReleaseAllTest(unittest.TestCase):
         upload = play.split("\n  play:\n", 1)[1]
         self.assertIn("if: inputs.what == 'release' && inputs.step != 'upload'", bundle)
         self.assertIn("bundleRelease", bundle)
+        self.assertIn("environment: google-play", bundle)
         self.assertIn("name: play-bundle", bundle)
         self.assertIn('test "v$(tr -d \' \\n\' < os/VERSION)" = "$WANT"', bundle)
         self.assertIn("if: inputs.step != 'build' && !failure() && !cancelled()", upload)
@@ -300,7 +302,7 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("if: inputs.version != ''", play)
         self.assertIn("git describe --tags --abbrev=0 --match 'v*'", play)
         self.assertIn('test "$GITHUB_REF" = refs/heads/main', play)
-        self.assertEqual(play.count("environment: google-play"), 1)
+        self.assertEqual(play.count("environment: google-play"), 2)
 
     def test_the_app_version_follows_the_release(self) -> None:
         """app.config.js takes versionName from the newest v tag and versionCode from it, rising with every alpha, release and final."""

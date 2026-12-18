@@ -222,7 +222,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/play.yml
-    # Play upload secrets are repository secrets, so this call must inherit them.
+    # The Play secrets are the google-play environment's, and a called workflow gets none of
+    # them unless this call inherits them.
     secrets: inherit
     with:
       track: beta
@@ -237,7 +238,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/play.yml
-    # Play upload secrets are repository secrets, so this call must inherit them.
+    # The Play secrets are the google-play environment's, and a called workflow gets none of
+    # them unless this call inherits them.
     secrets: inherit
     with:
       track: beta

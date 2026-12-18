@@ -257,7 +257,7 @@ approval of the `rollout` environment instead of a second dispatch:
    names it; the tag exists in that checkout only), and signs it with the upload key. After the
    publish, and so after the rollout approval, a second call hands that same bundle to Play.
    A failing app build holds back no speaker release; the upload then does not run.
-   It inherits the Play upload keys from repository secrets. The app's `versionName` is the tag without
+   Both calls read the Play upload keys from the `google-play` environment's secrets. The app's `versionName` is the tag without
    the `v` and its `versionCode` rises with it (`app.config.js`: 0.1.0-alpha.33 is 100033,
    0.1.0 is 100999, 1.0.0 is 10000999), so each release is a version Play has not seen. Play
    sends the changes for review itself (with managed publishing on they wait for your publish in Play Console; if Play refuses them, the run fails with its error). A run
