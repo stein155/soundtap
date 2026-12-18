@@ -797,8 +797,6 @@ for 1.0 by the owner's decision; their earlier results stay in the install recor
 - [ ] Multiroom sync ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md)) checked by ear
       and by recording: followers within about 20 ms of the leader. By ear it passed on
       2026-12-16; the recording is open.
-- [ ] An optional login for the web page and the API: off unless the owner turns it on, and
-      offered during setup.
 
 ### Status behind the owner pages
 
