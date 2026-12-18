@@ -777,7 +777,7 @@ The checks that stand between the alpha series and 1.0.0.
       Link on alpha.18 and on the ST10 on alpha.17.
 - [x] **The automated release flow.** `release-all.yml` builds the candidate from `main`, checks
       it, signs the drafts and publishes them after the `rollout` approval
-      ([RELEASING.md](../../RELEASING.md)); every alpha from alpha.16 to alpha.35 went this
+      ([RELEASING.md](../../RELEASING.md)); the alphas since alpha.16 (up to alpha.35) went this
       way. Closed by decision of 2026-12-18; 1.0.0 takes the same flow.
 - [x] **A last pass over the OS packages' known CVEs** (`make os-cves`) on the candidate. Release
       all runs it on every candidate's SBOM and refuses on an open CVE scoring 7.0 or more, or one
