@@ -89,6 +89,32 @@
  },
  {
   "origin": "generated",
+  "source": "app/desktop/scripts/icon.py draws app/desktop/icon.png from app/frontend/assets/icon.png; npx tauri icon makes app/desktop/src-tauri/icons from it",
+  "version": "n/a",
+  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "files": {
+   "app/desktop/icon.png": "1ca1e733e7c365d41457e4df76b1cb2865bdb4bd4884ac6f8adade0009756f75",
+   "app/desktop/src-tauri/icons/128x128.png": "a7119f01316b3639431685a4ff07082893c285ff5dab23a1bd929cf11e652c07",
+   "app/desktop/src-tauri/icons/128x128@2x.png": "aa59ceaa2bbd345ee2bbfd358876b0db6c6f0e99fa6c0565afced0680fd669fb",
+   "app/desktop/src-tauri/icons/32x32.png": "20684f83f43d5b5e5cd29c68828677dcaba4297028a9c78220b2044ef122ca6d",
+   "app/desktop/src-tauri/icons/64x64.png": "67bf3bdbb80c390f2f1b700693d25a53d972e8c58edfbd35f86cba2d3313743e",
+   "app/desktop/src-tauri/icons/Square107x107Logo.png": "c86fd254ec7010159b5ff6414b096b0b6309a4be46a9965bcfcd8cb75eff65fa",
+   "app/desktop/src-tauri/icons/Square142x142Logo.png": "b32d49076bc1a40addbfc135fb4fee573e3460d7a7cec8176d4baad3bfb797e6",
+   "app/desktop/src-tauri/icons/Square150x150Logo.png": "a6ee0949d7be2a4b627694dd43fa1b36acf6dbbc533092a47d8824380996b2b2",
+   "app/desktop/src-tauri/icons/Square284x284Logo.png": "890a4e98f2e359bbc40dee39c99a0dee7cb0a9c5a7a789d8831531d3b3b99d67",
+   "app/desktop/src-tauri/icons/Square30x30Logo.png": "9ddba4db3c483b1ca652b5d8524dc0fba8428fdea6f7d1bf94728427bd9f0b20",
+   "app/desktop/src-tauri/icons/Square310x310Logo.png": "71ac54008b959ea52baad4f843cd76915e1eb21b0a2645b98d8f5113265fc67f",
+   "app/desktop/src-tauri/icons/Square44x44Logo.png": "eb19bfa06a3b6d5c9f6c5b980ac2127927eae1cb070cf1b35da6e6348f8c5821",
+   "app/desktop/src-tauri/icons/Square71x71Logo.png": "d94ace88d79bcb1798d5943f832609aaae5a788ba45e335a4acaca45caf3001d",
+   "app/desktop/src-tauri/icons/Square89x89Logo.png": "f8c256b24d38f211a9171ab4a668a4eb77bfa864f9e11503cb81f293c565fb8d",
+   "app/desktop/src-tauri/icons/StoreLogo.png": "25c3fdddd8dc7a6f12b6a46adc833daf26cd3fc96d98a23545244ad0a6bdb9fa",
+   "app/desktop/src-tauri/icons/icon.icns": "5fbbb0a9c281ed6701b565cf2d416d94da08df7e994037a51119b0be13e4cdca",
+   "app/desktop/src-tauri/icons/icon.ico": "51f040342169031baac7d5be1c5533605c9866744c6453f95cfd28783226b48d",
+   "app/desktop/src-tauri/icons/icon.png": "fb993155e990aec6cfe099d10971933f0992d47594ca1b74e110dca1f0da1e98"
+  }
+ },
+ {
+  "origin": "generated",
   "source": "rendered from the design in Chromium by app/oled/design/golden.sh",
   "version": "n/a",
   "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
