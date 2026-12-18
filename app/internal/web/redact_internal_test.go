@@ -245,3 +245,49 @@ func TestScrubNumericDeviceID(t *testing.T) {
 		t.Fatalf("unexpected redaction: %s", got)
 	}
 }
+
+// A default speaker name ends in the last six hex digits of the speaker's MAC, in every
+// spelling it takes: init.d's, soundtapd's fallback and the app's, the host name, mDNS and
+// a URL. The tail goes; a name somebody chose stays.
+func TestScrubDefaultNameMACTail(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+
+	text := strings.Join([]string{
+		`level=WARN msg="serial unavailable; using default speaker name" name=SoundTap-ST300-a1b2c3`,
+		`"name":"SoundTap ST10 C3D411"`,
+		`dhcp hostname soundtap-st300-A1B2C3`,
+		`avahi: SoundTap\032WLA\032D4E5F6._soundtouch._tcp.local`,
+		`GET /setup?name=SoundTap%20ST20%20abcdef`,
+		`name=SoundTap-PORTABLE-0a0b0c host soundtap-st30-0A0B0C`,
+		`"name":"SoundTap SA-5 112233"`,
+	}, "\n")
+
+	got := red.scrub(text)
+
+	for _, leak := range []string{"a1b2c3", "c3d411", "d4e5f6", "abcdef", "0a0b0c", "112233"} {
+		if strings.Contains(strings.ToLower(got), leak) {
+			t.Errorf("scrub left %q in:\n%s", leak, got)
+		}
+	}
+
+	tails := map[string]int{
+		"<mac-tail-1>": 2, "<mac-tail-2>": 1, "<mac-tail-3>": 1, "<mac-tail-4>": 1,
+		"<mac-tail-5>": 2, "<mac-tail-6>": 1,
+	}
+	for label, want := range tails {
+		if n := strings.Count(got, label); n != want {
+			t.Errorf("%s %d times, want %d:\n%s", label, n, want, got)
+		}
+	}
+
+	for _, line := range []string{
+		"name=SoundTap Kitchen", "name=SoundTap ST10 Keuken", "name=SoundTap Living Room 2",
+		"SoundTap-0.1.0-alpha.36.stu", "SoundTap-Core-0.1.0-alpha.22.stu",
+	} {
+		if got := red.scrub(line); got != line {
+			t.Errorf("scrub(%q) = %q, want it unchanged", line, got)
+		}
+	}
+}

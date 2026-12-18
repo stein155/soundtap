@@ -161,6 +161,7 @@ type redactor struct {
 	macMu   sync.Mutex
 	macs    map[string]int
 	serials map[string]int // serial-shaped ids, same lock
+	tails   map[string]int // MAC tails of default speaker names, same lock
 }
 
 // newRedactor collects the secrets the bundle must not carry: the Wi-Fi networks and keys
@@ -218,7 +219,7 @@ func newRedactorFrom(literals []secretLiteral) *redactor {
 
 	red := &redactor{
 		literals: literals, match: nil,
-		macMu: sync.Mutex{}, macs: map[string]int{}, serials: map[string]int{},
+		macMu: sync.Mutex{}, macs: map[string]int{}, serials: map[string]int{}, tails: map[string]int{},
 	}
 	if len(literals) > 0 {
 		alts := make([]string, len(literals))
@@ -457,11 +458,26 @@ var (
 	// hostID is a host name or instance made of the product and an id: soundtap-<id> (avahi,
 	// mDNS, the local id) and SoundTouch-<serial>. The id runs to the end of the label.
 	hostID = regexp.MustCompile(`(?i)\b(soundtap|soundtouch)-([0-9a-z]{6,})\b`)
+	// defaultName is a speaker's default name: SoundTap, the model and the last six hex
+	// digits of its MAC. init.d writes "SoundTap-ST300-a1b2c3", soundtapd's fallback and the
+	// app's Add speaker "SoundTap ST10 C3D411", the host name "soundtap-st300-a1b2c3", and
+	// mDNS and URLs escape the space. The model is any token of up to three words, so every
+	// SoundTouch model (ST30, PORTABLE, SA-5, LIFESTYLE650, UNKNOWN) is covered, not only the
+	// four with a profile today. Only a six-hex-digit last word is taken: "SoundTap Kitchen"
+	// stays, and a chosen name ending in one (rare) loses that word, which errs safe.
+	defaultName = regexp.MustCompile(`(?i)\b(soundtap(?:(?:[ _-]|%20|\\032)[0-9a-z]+){1,3}` +
+		`(?:[ _-]|%20|\\032))([0-9a-f]{6})\b`)
 )
 
 // scrubBareIDs replaces every bare MAC and serial, and the id inside a soundtap-<id> or
 // SoundTouch-<serial> host name, by a numbered placeholder: the same id the same number.
 func (r *redactor) scrubBareIDs(text string) string {
+	text = defaultName.ReplaceAllStringFunc(text, func(m string) string {
+		sub := defaultName.FindStringSubmatch(m)
+
+		return sub[1] + r.tailPlaceholder(sub[2])
+	})
+
 	text = hostID.ReplaceAllStringFunc(text, func(m string) string {
 		sub := hostID.FindStringSubmatch(m)
 		if !strings.ContainsAny(sub[2], "0123456789") {
@@ -504,6 +520,23 @@ func (r *redactor) idPlaceholder(id string) string {
 	}
 
 	return "<serial-" + strconv.Itoa(number) + ">"
+}
+
+// tailPlaceholder numbers the MAC tail of a default speaker name, so two speakers in one
+// bundle keep two labels.
+func (r *redactor) tailPlaceholder(tail string) string {
+	r.macMu.Lock()
+	defer r.macMu.Unlock()
+
+	key := strings.ToLower(tail)
+
+	number, ok := r.tails[key]
+	if !ok {
+		number = len(r.tails) + 1
+		r.tails[key] = number
+	}
+
+	return "<mac-tail-" + strconv.Itoa(number) + ">"
 }
 
 // learnDeviceID numbers the speaker's own device id first, so its numbering does not
