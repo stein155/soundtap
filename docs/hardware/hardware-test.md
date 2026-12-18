@@ -746,10 +746,12 @@ The checks that stand between the alpha series and 1.0.0.
 
 ### Blocks the first release
 
-- [ ] **Real-phone checks.** Bluetooth from a phone (volume from the phone, reconnecting, two
+- [x] **Real-phone checks.** Bluetooth from a phone (volume from the phone, reconnecting, two
       phones) and AirPlay 2 from an iPhone (pause, time bar, title, Apple Home) on each model
-      that has them. So far Bluetooth ran with a Pi standing in for the phone, plus one iPhone
-      on the ST300.
+      that has them. Bluetooth ran with a Pi standing in for the phone, an iPhone on the ST300,
+      and an iPhone on the ST10 on 0.1.0-alpha.35 (volume from the phone and now playing
+      passed, 2026-12-18). Apple Home with volume passed on 0.1.0-alpha.35. Closed by decision
+      of 2026-12-18.
 - [ ] **Listening and soak test.** Long playback by ear on every model, including switching
       between sources without pops and multiroom in step by ear. Multiroom by ear passed on
       2026-12-16 across the ST300, ST10 and ST20.
