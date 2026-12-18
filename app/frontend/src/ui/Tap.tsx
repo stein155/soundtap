@@ -4,14 +4,7 @@
 // A button as the web UI draws them: the ring only for the keyboard (as :focus-visible),
 // and a pressed look the caller picks.
 import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
-import {
-  Linking,
-  Platform,
-  Pressable,
-  Vibration,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Linking, Platform, Vibration, type StyleProp, type ViewStyle } from 'react-native';
 import { keyProps } from './keys';
 import { linkProps } from './link';
 import { useOff } from './off';
@@ -19,6 +12,7 @@ import { currentProps, popupProps, pressedProps, tapRole } from './roles';
 import { mark } from './mark';
 import { useRingColour } from './ring';
 import { color } from './tokens';
+import { FocusPressable, useTVFocus, type TVFocus } from './tvFocus';
 
 // Whether the last input was a key: the ring shows for keyboard focus only. In the app a
 // touch never focuses a button, so a focus is a remote's D-pad or a keyboard's arrow.
@@ -90,6 +84,10 @@ interface Props {
   readonly pressedStyle?: StyleProp<ViewStyle>;
   // Under a mouse pointer: the web UI's :hover.
   readonly hoveredStyle?: StyleProp<ViewStyle>;
+  // On a TV: where the remote's focus starts on the screen it is on.
+  readonly preferredFocus?: boolean | undefined;
+  // On a TV: how the focus shows (by default from its width: ui/tvFocus.native.tsx).
+  readonly tvFocus?: TVFocus | undefined;
   // While the keyboard's focus is on it (a button that only the keyboard brings out).
   readonly focusStyle?: StyleProp<ViewStyle>;
   // Or drawn from whether a pointer is over it (a part of it that darkens on hover), or the
@@ -147,6 +145,34 @@ const keepFocusProps = {
   },
 } as object;
 
+// The button's look: its own, hovered, pressed, and its ring (none on a TV, whose look
+// moves on its own: tv.style; a press there is a click of the remote).
+function tapLook(
+  {
+    style,
+    pressedStyle,
+    hoveredStyle,
+    focusStyle,
+  }: Pick<Props, 'style' | 'pressedStyle' | 'hoveredStyle' | 'focusStyle'>,
+  state: {
+    hovered: boolean;
+    pressed: boolean;
+    ringOn: boolean;
+    tv: boolean;
+    ringColour: string | undefined;
+  }
+): StyleProp<ViewStyle> {
+  const { hovered, pressed, ringOn, tv, ringColour } = state;
+  return [
+    style,
+    hovered && hoveredStyle,
+    pressed && pressedStyle,
+    ringOn && !tv && ring,
+    ringOn && focusStyle,
+    ringOn && !tv && ringColour !== undefined && { outlineColor: ringColour },
+  ];
+}
+
 export function Tap({
   label,
   onPress,
@@ -172,6 +198,8 @@ export function Tap({
   pressedStyle,
   hoveredStyle,
   focusStyle,
+  preferredFocus,
+  tvFocus,
   children,
 }: Props): ReactElement {
   // A control in a part of a form that is switched off is too (ui/off.ts).
@@ -180,9 +208,15 @@ export function Tap({
   const [ringOn, setRing] = useState(false);
   const [hovered, setHovered] = useState(false);
   const ringColour = useRingColour();
+  const tv = useTVFocus(tvFocus, preferredFocus, ringOn, style);
   const { held, keys } = useTapKeys({ role, disabled, onPress, onLongPress, onKeyDown });
+  const look = (pressed: boolean) =>
+    tapLook(
+      { style, pressedStyle, hoveredStyle, focusStyle },
+      { hovered: hovered && !disabled, pressed, ringOn, tv: tv.on, ringColour }
+    );
   return (
-    <Pressable
+    <FocusPressable
       role={tapRole(role)}
       aria-checked={checked}
       {...pressedProps(on)}
@@ -206,22 +240,17 @@ export function Tap({
         if (href !== undefined && Platform.OS !== 'web') void Linking.openURL(href);
         onPress?.();
       }}
+      {...tv.props}
       onFocus={() => setRing(keyboard)}
       onBlur={() => setRing(false)}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
-      style={({ pressed }) => [
-        style,
-        hovered && !disabled && hoveredStyle,
-        pressed && pressedStyle,
-        ringOn && ring,
-        ringOn && focusStyle,
-        ringOn && ringColour !== undefined && { outlineColor: ringColour },
-      ]}
+      style={tv.on ? [look(false), tv.style] : ({ pressed }: { pressed: boolean }) => look(pressed)}
     >
+      {tv.glow}
       {typeof children === 'function'
-        ? children({ hovered: hovered && !disabled, focused: ringOn })
+        ? children({ hovered: hovered && !disabled, focused: tv.on ? tv.lit : ringOn })
         : children}
-    </Pressable>
+    </FocusPressable>
   );
 }

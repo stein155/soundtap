@@ -75,6 +75,8 @@ function Row({
       pressedStyle={m.pressed}
       hoveredStyle={fixed ? m.hovered : undefined}
       focusStyle={m.inside}
+      // A TV lights the whole row, the rail's too (ui/tvFocus).
+      tvFocus="row"
     >
       {({ hovered, focused }) => (
         <>

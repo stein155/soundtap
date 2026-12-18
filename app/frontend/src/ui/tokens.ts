@@ -34,6 +34,9 @@ export const color = {
   grip: 'var(--grip)',
   // A row while a finger is on it: the ink, faintly.
   press: 'color-mix(in srgb, var(--ink) 7%, transparent)',
+  // What a TV's remote has its focus on: the ink, clearly (ui/Tap.tsx).
+  tvLit: 'color-mix(in srgb, var(--ink) 18%, transparent)',
+  tvLitRound: 'color-mix(in srgb, var(--ink) 26%, transparent)',
   warnBg: 'var(--warn-bg)',
   warnLine: 'var(--warn-line)',
   warnInk: 'var(--warn-ink)',

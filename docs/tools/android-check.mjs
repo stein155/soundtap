@@ -43,6 +43,15 @@ const focused = () => {
   return "(nothing focused)";
 };
 
+// The bounds of the view that has the focus, in the window on top (a layer's too, which
+// uiautomator does not see).
+const layerFocus = () => {
+  const top = adb("shell", "dumpsys activity top").stdout;
+  const app = top.slice(top.lastIndexOf("[MainActivity]"));
+  const lines = app.split("\n").filter((l) => /\s\.F\.{6}\s/.test(l));
+  return /(\d+,\d+-\d+,\d+)/.exec(lines.at(-1) ?? "")?.[1] ?? "";
+};
+
 const installed = adb("install", "-r", apk);
 if (installed.status !== 0) {
   log(`install failed: ${installed.stdout}${installed.stderr}`);
@@ -94,6 +103,19 @@ if (kind === "tv") {
     log(`right ${i}: ${focused()}`);
   }
   shot("right");
+  // A layer takes the remote's focus: the speaker bar opens the speakers, and the focus
+  // must land on one of them, not on the dim over the whole screen (which held it once).
+  for (let i = 0; i < 10; i++) await key("KEYCODE_DPAD_DOWN", 0.6);
+  await key("KEYCODE_DPAD_LEFT");
+  await key("KEYCODE_DPAD_CENTER", 3);
+  shot("speakers");
+  const held = layerFocus();
+  log(`speakers sheet focus: ${held}`);
+  if (held === "" || held.startsWith("0,0-")) {
+    log("FAIL: the speakers sheet has no focus of its own");
+    process.exitCode = 1;
+  }
+  await key("KEYCODE_BACK", 2);
   // Enter opens something, back closes it.
   await key("KEYCODE_DPAD_CENTER", 3);
   shot("enter");

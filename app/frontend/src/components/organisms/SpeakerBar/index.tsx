@@ -13,6 +13,7 @@ import { speakerArg, type Room } from '../../../hooks/useRooms';
 import { shownProgress, type UpdateRun } from '../../../hooks/updates';
 import { useBreathe } from '../../../ui/motion';
 import { Tap } from '../../../ui/Tap';
+import { isTV } from '../../../ui/tv';
 import { color, fade, safeBottomPad, weight } from '../../../ui/tokens';
 
 const s = StyleSheet.create({
@@ -96,6 +97,10 @@ const s = StyleSheet.create({
     ...fade,
   },
   volPressed: { opacity: 0.6 },
+  // On a TV the bar stops short of the volume button: a remote's right moves only to what
+  // lies wholly to the right, and the button lay inside the bar.
+  tvWrap: { backgroundColor: color.surface },
+  tvBar: { width: 'auto', marginRight: 68 },
   // A speaker that is updating: its controls wait until it is back.
   waiting: { opacity: 0.4, cursor: 'default' },
 });
@@ -157,6 +162,12 @@ function SpeakerLine({
   );
 }
 
+// A TV's bar, beside its volume button (s.tvBar).
+function tvLayout(volume: boolean) {
+  const tv = isTV() && volume;
+  return { wrap: tv && s.tvWrap, bar: tv && s.tvBar };
+}
+
 // The speaker you are controlling: its drawing, its name (a group's names), what it is
 // doing, and whether it is muted. Opens the speaker's card.
 export function SpeakerBar({
@@ -194,13 +205,14 @@ export function SpeakerBar({
   if (unreachable) status = t('offline');
   if (update) status = updatingLine(update, t);
   const Volume = lead.volume === 0 ? Icon.mute : Icon.volume;
+  const tv = tvLayout(!!onVolume);
   return (
-    <View testID="spkbar-wrap" style={[s.wrap, shadow && s.shadow, raised && s.raised]}>
+    <View testID="spkbar-wrap" style={[s.wrap, shadow && s.shadow, raised && s.raised, tv.wrap]}>
       <Tap
         testID="spkbar"
         label={`${t('speaker')}: ${name}`}
         onPress={onPress}
-        style={s.bar}
+        style={[s.bar, tv.bar]}
         pressedStyle={s.pressed}
       >
         <Avatar model={lead.model} members={members.length} />

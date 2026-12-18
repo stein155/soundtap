@@ -32,6 +32,9 @@ const light = {
   sectionBar: '#ebebeb',
   grip: '#d5d5d5',
   press: 'rgba(17, 17, 17, 0.07)',
+  // What a TV's remote has its focus on (ui/Tap.tsx).
+  tvLit: 'rgba(17, 17, 17, 0.14)',
+  tvLitRound: 'rgba(17, 17, 17, 0.2)',
   warnBg: '#fff4e5',
   warnLine: '#e8b56a',
   warnInk: '#4a3208',
@@ -62,6 +65,8 @@ const dark: typeof light = {
   sectionBar: '#2a2a2c',
   grip: '#4a4a4c',
   press: 'rgba(255, 255, 255, 0.07)',
+  tvLit: 'rgba(255, 255, 255, 0.16)',
+  tvLitRound: 'rgba(255, 255, 255, 0.24)',
   warnBg: '#3a2c14',
   warnLine: '#8a6a2e',
   warnInk: '#f6dfb6',

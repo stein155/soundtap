@@ -62,6 +62,8 @@ function SpeakerRow({
         checked={on}
         disabled={!room.online}
         onPress={onSelect}
+        // On a TV the remote starts on the speaker this page controls.
+        preferredFocus={on}
         style={[sp.pick, !room.online && sp.offPick]}
       >
         <Disc model={room.model} />

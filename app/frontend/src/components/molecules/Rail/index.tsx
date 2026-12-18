@@ -113,7 +113,13 @@ export function Card({
       role="listitem"
       style={[r.card, size === 'ribbon' && r.small, size === 'round' && r.round]}
     >
-      <Tap onPress={onPress} onLongPress={onLongPress} style={r.play} pressedStyle={r.pressed}>
+      <Tap
+        onPress={onPress}
+        onLongPress={onLongPress}
+        style={r.play}
+        pressedStyle={r.pressed}
+        tvFocus="tile"
+      >
         <Art src={src} name={name} look={look} />
         <View style={[r.label, size !== 'home' && r.smallLabel]}>
           <Text numberOfLines={1} style={[r.name, size === 'round' && r.roundName]}>

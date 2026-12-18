@@ -9,6 +9,7 @@ import { Icon } from '../components/atoms/Icon';
 import { o } from '../components/organisms/OfflinePage/look';
 import { useI18n } from '../lib/i18n';
 import { Tap } from '../ui/Tap';
+import { isTV } from '../ui/tv';
 import { color, inheritFont, insetTop, leading, weight } from '../ui/tokens';
 import { appT } from './appMessages';
 
@@ -72,6 +73,11 @@ const s = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingBottom: 18 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.borderStrong },
   dotOn: { width: 18, backgroundColor: color.ink },
+  // A TV's screen is wide and low (540 dp at 1080p): less air above, the points closer
+  // together and a button of a sensible width, so the page and its button fit on it.
+  tvBody: { paddingTop: 28, paddingHorizontal: 48 },
+  tvPoint: { paddingVertical: 6 },
+  tvActions: { alignSelf: 'center', width: 360, paddingBottom: 24 },
 });
 
 const DOTS = [
@@ -119,9 +125,9 @@ function Page({
 }): ReactElement {
   return (
     <ScrollView style={s.page} contentContainerStyle={s.pageIn}>
-      <View style={s.body}>{children}</View>
+      <View style={[s.body, isTV() && s.tvBody]}>{children}</View>
       {at !== undefined && <Steps at={at} />}
-      <View style={[o.actions, { marginTop: 0 }]}>{actions}</View>
+      <View style={[o.actions, { marginTop: 0 }, isTV() && s.tvActions]}>{actions}</View>
     </ScrollView>
   );
 }
@@ -136,7 +142,7 @@ function Point({
   readonly text: string;
 }): ReactElement {
   return (
-    <View style={s.point}>
+    <View style={[s.point, isTV() && s.tvPoint]}>
       <View aria-hidden style={s.pointIcon}>
         {icon}
       </View>
@@ -156,7 +162,7 @@ export function Welcome({ onNext }: { readonly onNext: () => void }): ReactEleme
     <Page
       at={0}
       actions={
-        <Tap onPress={onNext} style={o.primary}>
+        <Tap onPress={onNext} style={o.primary} preferredFocus>
           <Text style={o.primaryText}>{at('next')}</Text>
         </Tap>
       }
@@ -194,7 +200,7 @@ export function Permission({ onNext }: { readonly onNext: () => void }): ReactEl
     <Page
       at={1}
       actions={
-        <Tap onPress={onNext} style={o.primary}>
+        <Tap onPress={onNext} style={o.primary} preferredFocus>
           <Text style={o.primaryText}>{at('permGo')}</Text>
         </Tap>
       }
@@ -218,7 +224,7 @@ export function Denied({ onAddress }: { readonly onAddress: () => void }): React
     <Page
       actions={
         <>
-          <Tap onPress={() => void Linking.openSettings()} style={o.primary}>
+          <Tap onPress={() => void Linking.openSettings()} style={o.primary} preferredFocus>
             <Text style={o.primaryText}>{at('openSettings')}</Text>
           </Tap>
           <Button variant="ghost" style={o.other} onPress={onAddress}>

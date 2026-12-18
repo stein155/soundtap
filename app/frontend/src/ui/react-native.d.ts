@@ -227,6 +227,7 @@ export function unstable_createElement(type: string, props: Record<string, unkno
 export const StyleSheet: {
   create: <T extends Record<string, Style>>(styles: T) => T;
   absoluteFill: Style;
+  flatten: (style: StyleProp<ViewStyle>) => ViewStyle;
 };
 export const Linking: { openURL: (url: string) => Promise<unknown> };
 export const Modal: ComponentType<{

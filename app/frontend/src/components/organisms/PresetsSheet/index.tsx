@@ -127,6 +127,7 @@ export function PresetsSheet({
                     preset={preset}
                     speaker={speaker}
                     state={i === active ? activeState : 'idle'}
+                    focusFirst={i === Math.max(active, 0)}
                     canStore={canStore && !saving}
                     onPlay={() => {
                       if (saving) onSave(slot);

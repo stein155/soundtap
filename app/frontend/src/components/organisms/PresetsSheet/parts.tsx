@@ -32,6 +32,8 @@ interface RowProps {
   readonly state: 'idle' | 'starting' | 'playing';
   readonly canStore: boolean;
   readonly onPlay: () => void;
+  // On a TV the remote starts here: the slot that plays, or the first.
+  readonly focusFirst?: boolean | undefined;
   readonly onEmpty: () => void;
   readonly onStore: () => void;
 }
@@ -47,6 +49,7 @@ export function PresetRow({
   onPlay,
   onEmpty,
   onStore,
+  focusFirst,
 }: RowProps): ReactElement {
   const { t } = useI18n();
   const name = preset?.name.trim() || '?';
@@ -57,6 +60,7 @@ export function PresetRow({
       <Tap
         onPress={preset ? onPlay : onEmpty}
         onLongPress={store}
+        preferredFocus={focusFirst}
         style={p.main}
         pressedStyle={p.pressed}
       >

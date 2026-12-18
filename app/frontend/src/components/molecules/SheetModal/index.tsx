@@ -6,9 +6,11 @@ import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useEscape } from '../../../hooks/useEscape';
 import { useI18n } from '../../../lib/i18n';
 import { AboveDock } from '../../../ui/aboveDock';
+import { LayerId, useLayerOpen } from '../../../ui/layerTop';
 import { useInsets } from '../../../ui/insets';
 import { useReducedMotion } from '../../../ui/motion';
 import { color, dim, radius } from '../../../ui/tokens';
+import { isTV } from '../../../ui/tv';
 import { useDesktop } from '../../../ui/useDesktop';
 import { NAV_WIDTH, useNav } from '../../../ui/useNav';
 import { frameStyle, type SheetFrame } from './frames';
@@ -73,6 +75,12 @@ const s = StyleSheet.create({
   // The dialog takes the focus itself as it opens; its controls keep their rings.
   box: { outlineWidth: 0 },
 });
+
+// On a TV the dim is no stop for the remote. Android lets an accessible view take the
+// focus whatever its tabIndex says, and the dim, over the whole screen, took the remote's
+// focus and kept it there; a remote's back closes the layer instead. (The typings here
+// leave focusable out of Pressable's props.)
+const dimFocus = (): object => (isTV() ? { accessible: false, focusable: false } : {});
 
 function widthFor(desktop: boolean, frame: SheetFrame | undefined): number {
   if (!desktop) return PHONE;
@@ -148,6 +156,9 @@ export function SheetModal({
     motion.configure({ variant, size, onClose });
   }, [motion, variant, size, onClose]);
   const [shown, drawn, onShown] = useShown(open, motion);
+  // On top once its window is up: a row asking for the remote's focus before that asks in
+  // vain (ui/tvFocus.native.tsx).
+  const layer = useLayerOpen(shown && drawn);
   const wide = widthFor(desktop, frame);
   const look = {
     sheet: [s.sheet, { height: sheetHeight, maxWidth: wide }],
@@ -175,6 +186,7 @@ export function SheetModal({
               onPress={onClose}
               aria-label={t('dismiss')}
               tabIndex={-1}
+              {...dimFocus()}
             />
           </Animated.View>
         )}
@@ -192,7 +204,9 @@ export function SheetModal({
           {...motion.pan.panHandlers}
         >
           <SheetScroll.Provider value={motion.report}>
-            <AboveDock.Provider value={false}>{body}</AboveDock.Provider>
+            <AboveDock.Provider value={false}>
+              <LayerId.Provider value={layer}>{body}</LayerId.Provider>
+            </AboveDock.Provider>
           </SheetScroll.Provider>
         </Animated.View>
       </View>
