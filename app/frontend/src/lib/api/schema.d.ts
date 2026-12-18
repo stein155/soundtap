@@ -5218,7 +5218,7 @@ export interface components {
             art: string;
             /** @description PLAY_STATE, PAUSE_STATE, STOP_STATE, BUFFERING_STATE ... */
             playStatus: string;
-            /** @description Next and previous work through the transport keys. */
+            /** @description Next and previous work through the transport keys: a media server's folder, or a phone on Bluetooth that offers a player, which also takes PLAY and PAUSE. */
             canSkip?: boolean;
             /** @description This selection ended without ever playing. */
             failed?: boolean;

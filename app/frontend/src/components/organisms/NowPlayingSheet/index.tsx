@@ -13,6 +13,7 @@ import { SpeakerBar } from '../SpeakerBar';
 import { useI18n } from '../../../lib/i18n';
 import {
   artSrc,
+  controllable,
   describePlayback,
   detailLine,
   eyebrowOf,
@@ -207,8 +208,9 @@ export function NowPlayingSheet({
   const name = groupName(lead, members);
   const group = [lead, ...members];
   const on = roomOn(lead);
-  // An input (Bluetooth, AUX) plays from outside; this page can only start and stop radio.
-  const canControl = view.artwork.kind === 'station' || !on;
+  // An input (AUX, Bluetooth without a player on the phone) plays from outside; this page
+  // can only start and stop radio.
+  const canControl = controllable(view) || !on;
   const action = on ? view.transport : 'play';
   const skips = on && view.skips;
   const track = on && view.artwork.kind === 'station' ? lead.now?.track?.trim() : '';

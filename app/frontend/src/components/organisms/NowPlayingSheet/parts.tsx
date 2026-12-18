@@ -56,9 +56,9 @@ export function TopBar({ view, name, onClose, onPresets }: TopBarProps): ReactEl
 interface TransportProps {
   readonly action: Transport;
   readonly label: string;
-  // An input (Bluetooth, AUX) plays from outside: no play or stop.
+  // An input (AUX, Bluetooth without a player on the phone) plays from outside: no play or stop.
   readonly canControl: boolean;
-  // Spotify's previous and next track.
+  // Previous and next track: Spotify's, a media server folder's or a phone's on Bluetooth.
   readonly skips: boolean;
   readonly onPress: () => void;
   readonly onSkip: (dir: 'previous' | 'next') => void;

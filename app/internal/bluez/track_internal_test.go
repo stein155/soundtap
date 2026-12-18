@@ -45,7 +45,7 @@ func player(path, status, title string) object {
 func TestPlayingTrackPrefersThePlayerThatPlays(t *testing.T) {
 	t.Parallel()
 
-	want := Track{Title: "B", Artist: "Artist of B", Album: "Album of B"}
+	want := Track{Title: "B", Artist: "Artist of B", Album: "Album of B", Player: true}
 
 	got := playingTrack(objects(player("/dev_1/player0", "paused", "A"), player("/dev_2/player0", "playing", "B")))
 	if got != want {
@@ -67,7 +67,20 @@ func TestPlayingTrackIsEmptyWithoutAPlayer(t *testing.T) {
 	device := object{adapterPath + "/dev_1", map[string]map[string]dbus.Variant{deviceIface: {}}}
 
 	other := object{"/somewhere/else", map[string]map[string]dbus.Variant{playerIface: {}}}
-	if got := playingTrack(objects(device, other)); !got.empty() {
+	if got := playingTrack(objects(device, other)); !got.empty() || got.Player {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// A phone's player offers the transport keys before it names a track: a paused app, or one
+// that sends no metadata.
+func TestPlayingTrackHasAPlayerWithoutATitle(t *testing.T) {
+	t.Parallel()
+
+	got := playingTrack(objects(object{adapterPath + "/dev_1/player0", map[string]map[string]dbus.Variant{
+		playerIface: {"Status": dbus.MakeVariant("paused")},
+	}}))
+	if !got.empty() || !got.Player {
 		t.Errorf("got %+v", got)
 	}
 }

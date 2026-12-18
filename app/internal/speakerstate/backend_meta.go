@@ -68,13 +68,14 @@ func (s *Speaker) SetArt(source, art string) {
 
 // SetBluetoothTrack shows the connected phone, as the station, and what it says is playing.
 // Unlike SetTrackMeta it leaves the play status alone: a phone keeps naming its track while
-// stopped or paused.
-func (s *Speaker) SetBluetoothTrack(phone, track, artist, album string) {
+// stopped or paused. player is whether the phone offers an AVRCP player, which the transport
+// keys need: now playing then says the phone can skip.
+func (s *Speaker) SetBluetoothTrack(phone, track, artist, album string, player bool) {
 	s.lock()
 	defer s.unlock()
 
 	if s.source == sourceBT {
-		s.station, s.track, s.artist, s.album = phone, track, artist, album
+		s.station, s.track, s.artist, s.album, s.phonePlayer = phone, track, artist, album, player
 	}
 }
 
@@ -240,7 +241,7 @@ func (s *Speaker) applySourceLocked(source, location, name, art string) {
 	s.station = name
 	s.art = art
 
-	s.track, s.artist, s.album = "", "", ""
+	s.track, s.artist, s.album, s.phonePlayer = "", "", "", false
 	if s.source == "AIRPLAY" && (s.pendTrack != "" || s.pendArtist != "") {
 		// Apply metadata that shairport pushed just before this source flip (F25).
 		s.track, s.artist, s.album = s.pendTrack, s.pendArtist, s.pendAlbum

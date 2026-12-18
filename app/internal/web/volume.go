@@ -86,10 +86,12 @@ func (s *Server) now(w http.ResponseWriter, r *http.Request) {
 }
 
 // enrichNow adds what the page shows beyond the speaker's own report: the station's art and
-// whether next and previous have somewhere to go.
+// whether next and previous have somewhere to go. A phone on Bluetooth with a player says so
+// in the speaker's own report.
 func (s *Server) enrichNow(np *speaker.NowPlaying) {
 	s.np.Enrich(np)
-	np.CanSkip = np.Source == sourceUPnP && s.upnpQueue != nil && s.upnpQueue.Holds(np.Location)
+	np.CanSkip = np.CanSkip && np.Source == sourceBluetooth ||
+		np.Source == sourceUPnP && s.upnpQueue != nil && s.upnpQueue.Holds(np.Location)
 }
 
 func (s *Server) getVolume(w http.ResponseWriter, r *http.Request) {

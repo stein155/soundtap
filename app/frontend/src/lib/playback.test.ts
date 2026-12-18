@@ -104,6 +104,26 @@ describe('a phone on Bluetooth', () => {
     expect(v.title).toBe('Bluetooth');
     expect(v.detail).not.toBe('');
   });
+
+  it('only stops without a player on the phone', () => {
+    const v = describePlayback(now, t, '');
+    expect(v.skips).toBe(false);
+    expect(v.transport).toBe('stop');
+  });
+
+  it('pauses, resumes and skips when the phone offers a player', () => {
+    const playing = describePlayback({ ...now, canSkip: true, playStatus: 'PLAY_STATE' }, t, '');
+    expect(playing.skips).toBe(true);
+    expect(playing.transport).toBe('pause');
+    const paused = describePlayback({ ...now, canSkip: true, playStatus: 'PAUSE_STATE' }, t, '');
+    expect(paused.transport).toBe('resume');
+  });
+
+  it('offers no player controls on another input', () => {
+    const v = describePlayback({ standby: false, source: 'AUX', canSkip: true }, t, '');
+    expect(v.skips).toBe(false);
+    expect(v.transport).toBe('stop');
+  });
 });
 
 describe('a connected phone with nothing playing', () => {

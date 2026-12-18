@@ -24,6 +24,7 @@ import { TransportGlyph } from '../../molecules/TransportGlyph';
 import { useI18n } from '../../../lib/i18n';
 import {
   artSrc,
+  controllable,
   describePlayback,
   failText,
   sourceLine,
@@ -194,8 +195,8 @@ function ChooseSomething({
   );
 }
 
-// What plays, on its own artwork blurred, tap for the full player; a station has its
-// transport button beside it.
+// What plays, on its own artwork blurred, tap for the full player; a station, or a phone's
+// player on Bluetooth, has its transport button beside it.
 function MiniPlayer({
   view,
   name,
@@ -236,7 +237,7 @@ function MiniPlayer({
             </Text>
           </View>
         </Tap>
-        {view.artwork.kind === 'station' && (
+        {controllable(view) && (
           <Tap
             label={`${t(view.transport)} · ${name}`}
             disabled={off}

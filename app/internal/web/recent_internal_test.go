@@ -133,7 +133,7 @@ func TestRecentSkipsBluetooth(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	spk.SetBluetoothTrack("Anna", "Song", "Band", "")
+	spk.SetBluetoothTrack("Anna", "Song", "Band", "", false)
 	srv.snapshotRecent(ctx)
 
 	if got := srv.recentStore.All(); len(got) != 0 {

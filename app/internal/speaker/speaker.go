@@ -41,7 +41,8 @@ type NowPlaying struct {
 	Art        string `json:"art"`
 	PlayStatus string `json:"playStatus"`
 	// CanSkip: next and previous work on this source through the transport keys, as they do
-	// on a media server's folder. Spotify has its own skips and does not set this.
+	// on a media server's folder and on a phone over Bluetooth that offers a player (which
+	// also takes PLAY and PAUSE). Spotify has its own skips and does not set this.
 	CanSkip bool `json:"canSkip,omitempty"`
 	// Failed: this attempt ended without ever playing, as opposed to the user stopping it.
 	Failed bool `json:"failed,omitempty"`

@@ -85,7 +85,7 @@ func (s *Speaker) NowPlaying(ctx context.Context) (*speaker.NowPlaying, error) {
 		Failed:     failed,
 		FailReason: reason,
 		Unheard:    s.unheard,
-		CanSkip:    false,
+		CanSkip:    s.source == sourceBT && s.phonePlayer,
 	}, nil
 }
 

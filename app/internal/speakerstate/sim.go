@@ -89,6 +89,9 @@ type Speaker struct {
 	track       string
 	artist      string
 	album       string
+	// phonePlayer: the phone on Bluetooth offers an AVRCP player, so play, pause, next
+	// and previous reach it (SetBluetoothTrack).
+	phonePlayer bool
 	station     string
 	location    string
 	art         string
@@ -224,7 +227,7 @@ func New() *Speaker {
 		wifiLinkOK:    false, wifiLinkAt: time.Time{}, presetChange: nil, presetSwap: nil,
 		presetMu: sync.Mutex{}, transport: nil, transportQ: nil, transportOnce: sync.Once{}, forwardKey: nil,
 		lastSource: "", spotifyItem: Preset{Art: "", Location: "", Name: "", Source: "", Type: ""}, track: "",
-		artist: "", album: "", station: "", location: "", art: "", unheard: false, posSource: "",
+		artist: "", album: "", phonePlayer: false, station: "", location: "", art: "", unheard: false, posSource: "",
 		positionMs: 0, durationMs: 0, positionAt: time.Time{}, failedGen: 0, failReason: "", retryGen: 0,
 		selectionGen: 0, startAt: 0,
 		upnp:         localUPnPPlayback{active: false, ended: false, duration: 0, startedAt: time.Time{}},

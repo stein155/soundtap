@@ -362,6 +362,32 @@ func TestNowSaysAFolderCanSkip(t *testing.T) {
 	}
 }
 
+// A phone on Bluetooth with an AVRCP player keeps the speaker's canSkip: the page shows its
+// pause, play, next and previous.
+func TestNowSaysAPhonePlayerCanSkip(t *testing.T) {
+	t.Parallel()
+
+	srv, spk, _ := newServerSrv(t)
+	handler := srv.Handler()
+
+	_ = spk.SetSource(t.Context(), "BLUETOOTH")
+	spk.SetBluetoothTrack("Anna", "Song", "Band", "", true)
+
+	var now struct {
+		Source  string `json:"source"`
+		CanSkip bool   `json:"canSkip"`
+	}
+
+	err := json.Unmarshal(do(t, handler, "GET", "/api/now", "").Body.Bytes(), &now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if now.Source != "BLUETOOTH" || !now.CanSkip {
+		t.Errorf("now = %+v, want BLUETOOTH that can skip", now)
+	}
+}
+
 func TestUPnPPlayStartsPlayback(t *testing.T) {
 	t.Parallel()
 

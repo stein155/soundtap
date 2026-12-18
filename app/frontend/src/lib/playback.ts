@@ -12,11 +12,11 @@ export type Artwork =
   | { kind: 'station'; src: string | null; initials: string; color: string }
   | { kind: 'bluetooth' | 'aux' | 'tv' | 'speaker' };
 
-// The one transport control a room offers: Spotify can pause and resume, everything
-// else that plays can only stop, and a silent room starts.
+// The one transport control a room offers: Spotify and a phone's player on Bluetooth can
+// pause and resume, everything else that plays can only stop, and a silent room starts.
 export type Transport = 'play' | 'pause' | 'resume' | 'stop';
 
-// What plays offers: Spotify pauses and resumes, the rest stops.
+// What plays offers: Spotify (or a phone's player) pauses and resumes, the rest stops.
 function transportOf(station: { spotify: boolean; paused: boolean }): Transport {
   if (!station.spotify) return 'stop';
   return station.paused ? 'resume' : 'pause';
@@ -52,6 +52,11 @@ function inputName(now: NowPlaying | null, source: Exclude<Source, 'wifi'>) {
   return source === 'tv' || source === 'hdmi' ? now?.stationName : '';
 }
 
+// A phone on Bluetooth that offers a player: it pauses, resumes and skips through the
+// speaker's keys.
+export const phonePlayer = (now: NowPlaying | null | undefined): boolean =>
+  now?.source === 'BLUETOOTH' && now.canSkip === true && !now.standby;
+
 // An input: its name and what it is, or the track where a phone on Bluetooth names one.
 function describeInput(
   now: NowPlaying | null,
@@ -61,6 +66,7 @@ function describeInput(
   const named = inputName(now, source);
   const phone = source === 'bluetooth' ? { name: now?.stationName, track: now?.track } : {};
   const title = phone.track || named || t(SOURCE_LABEL[source]);
+  const player = phonePlayer(now);
   return {
     artwork: { kind: source === 'hdmi' ? 'tv' : source },
     title,
@@ -70,11 +76,18 @@ function describeInput(
     status: title,
     live: false,
     isSpotify: false,
-    skips: false,
+    skips: player,
     source: '',
-    transport: 'stop',
+    transport: player
+      ? transportOf({ spotify: true, paused: now?.playStatus === 'PAUSE_STATE' })
+      : 'stop',
   };
 }
+
+// Whether this page plays and stops what plays: a station, or a phone's player on
+// Bluetooth; another input plays from outside.
+export const controllable = (view: PlaybackView): boolean =>
+  view.artwork.kind === 'station' || (view.artwork.kind === 'bluetooth' && view.skips);
 
 // A room's now-playing, turned into what every view of it shows, so the cards, the
 // mini player and the now-playing screen can never disagree. `speaker` is the one whose

@@ -215,6 +215,11 @@ export async function skipKey(dir: 'previous' | 'next', speaker?: string): Promi
   return send('/api/key', 'POST', { key }, speaker);
 }
 
+// Pause and play as the speaker's own keys send them: a phone's player on Bluetooth.
+export async function pauseKey(paused: boolean, speaker?: string): Promise<unknown> {
+  return send('/api/key', 'POST', { key: paused ? 'PAUSE' : 'PLAY' }, speaker);
+}
+
 // Spotify's own previous and next: the session on the speaker moves, not this page.
 export async function skipSpotify(dir: 'previous' | 'next', speaker?: string): Promise<unknown> {
   return send(`/api/spotify/${dir}`, 'POST', {}, speaker);

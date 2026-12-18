@@ -5521,7 +5521,7 @@
           },
           "canSkip": {
             "type": "boolean",
-            "description": "Next and previous work through the transport keys."
+            "description": "Next and previous work through the transport keys: a media server's folder, or a phone on Bluetooth that offers a player, which also takes PLAY and PAUSE."
           },
           "failed": {
             "type": "boolean",

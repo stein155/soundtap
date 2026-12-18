@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { setPaused, setPower, skipKey, skipSpotify, stopPlayback } from '../../lib/api';
+import { pauseKey, setPaused, setPower, skipKey, skipSpotify, stopPlayback } from '../../lib/api';
+import { phonePlayer } from '../../lib/playback';
 import { stationOf } from '../../lib/rooms';
 import type { PlaybackContext } from './context';
 
@@ -36,10 +37,12 @@ export function transports(c: PlaybackContext): Transports {
     void live.refreshNowPlaying();
   };
 
-  // The selected group's transport button: pause/resume Spotify, otherwise stop.
+  // The selected group's transport button: pause/resume Spotify or a phone's player on
+  // Bluetooth, otherwise stop.
   const transport = async () => {
     const station = stationOf(lead?.now ?? null);
-    if (station?.spotify !== true) {
+    const phone = phonePlayer(lead?.now);
+    if (station?.spotify !== true && !phone) {
       await stop();
       return;
     }
@@ -48,10 +51,11 @@ export function transports(c: PlaybackContext): Transports {
     const key = `${speaker}|transport`;
     const was = lead?.now;
     if (!lead || !was || !c.begin(key)) return;
+    const paused = was.playStatus === 'PAUSE_STATE';
     roomsState.patch(lead.id, {
-      now: { ...was, playStatus: station.paused ? 'PLAY_STATE' : 'PAUSE_STATE' },
+      now: { ...was, playStatus: paused ? 'PLAY_STATE' : 'PAUSE_STATE' },
     });
-    await setPaused(!station.paused, speaker).catch((err: unknown) => {
+    await (phone ? pauseKey : setPaused)(!paused, speaker).catch((err: unknown) => {
       roomsState.patch(lead.id, { now: was });
       leadFailed(err);
     });

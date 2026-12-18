@@ -4,12 +4,14 @@
 import { useRef } from 'react';
 import {
   getPresets,
+  pauseKey,
   playPreset,
   selectUserSource,
   setPaused,
   setPower,
   stopPlayback,
 } from '../../lib/api';
+import { phonePlayer } from '../../lib/playback';
 import { roomOn, sourceOf, stationOf, type Source } from '../../lib/rooms';
 import { speakerArg, type Room } from '../useRooms';
 import type { ReportFailure } from '../useErrorReporter';
@@ -84,6 +86,8 @@ async function otherRoomTransport(
   const station = stationOf(room.now);
   if (station?.spotify === true) {
     await setPaused(!station.paused, target).catch(roomFailed);
+  } else if (phonePlayer(room.now)) {
+    await pauseKey(room.now?.playStatus !== 'PAUSE_STATE', target).catch(roomFailed);
   } else if (roomOn(room)) {
     await askRoom({ room, roomsState, roomFailed }, true, async () => stopPlayback(target));
   } else {
@@ -96,9 +100,9 @@ async function otherRoomTransport(
   return undefined;
 }
 
-// The transport button on any room card: pause or resume Spotify, stop what plays, or
-// start the first preset. 'empty' when the room has no preset to start, so the page can
-// offer a station instead of the tap doing nothing.
+// The transport button on any room card: pause or resume Spotify or a phone's player on
+// Bluetooth, stop what plays, or start the first preset. 'empty' when the room has no
+// preset to start, so the page can offer a station instead of the tap doing nothing.
 export function roomTransporter(
   { live, lead, roomsState, failed, begin, settle }: PlaybackContext,
   own: { transport: () => Promise<void>; playSlot: (slot: number) => Promise<void> }

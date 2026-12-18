@@ -60,3 +60,48 @@ func TestBluetoothVolumeUnmutesOnlyOnARaise(t *testing.T) {
 		t.Fatalf("a raise stayed muted (ok %v)", ok)
 	}
 }
+
+// A phone that offers an AVRCP player can skip and pause from the app; only while Bluetooth
+// is the source, and a source change forgets it until the phone says so again.
+func TestBluetoothPhonePlayerCanSkip(t *testing.T) {
+	t.Parallel()
+
+	spk := speakerstate.New()
+	ctx := t.Context()
+
+	canSkip := func() bool {
+		n, err := spk.NowPlaying(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return n.CanSkip
+	}
+
+	spk.SetBluetoothTrack("Anna", "Song", "Band", "", true) // not the source yet: ignored
+	_ = spk.SetSource(ctx, "BLUETOOTH")
+
+	if canSkip() {
+		t.Fatal("can skip before the phone said it has a player")
+	}
+
+	spk.SetBluetoothTrack("Anna", "", "", "", true)
+
+	if !canSkip() {
+		t.Fatal("a phone with a player cannot skip")
+	}
+
+	spk.SetBluetoothTrack("Anna", "", "", "", false)
+
+	if canSkip() {
+		t.Fatal("a phone without a player can skip")
+	}
+
+	spk.SetBluetoothTrack("Anna", "", "", "", true)
+	_ = spk.SetSource(ctx, "AIRPLAY")
+	_ = spk.SetSource(ctx, "BLUETOOTH")
+
+	if canSkip() {
+		t.Fatal("the player outlived a source change")
+	}
+}

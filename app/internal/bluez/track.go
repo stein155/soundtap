@@ -20,7 +20,11 @@ const (
 )
 
 // Track is what a connected phone says is playing, over AVRCP. Zero when nothing says so.
-type Track struct{ Title, Artist, Album string }
+// Player: a phone offers an AVRCP player, which play, pause, next and previous need.
+type Track struct {
+	Title, Artist, Album string
+	Player               bool
+}
 
 // empty reports whether nothing is known about the track.
 func (t Track) empty() bool { return t.Title == "" && t.Artist == "" && t.Album == "" }
@@ -89,7 +93,7 @@ func connectedPhone(objs managedObjects) string {
 }
 
 // playingTrack picks the track of the player that is playing, or else the first with one:
-// two phones can be connected, one of them idle.
+// two phones can be connected, one of them idle. Player is set when there is any player.
 func playingTrack(objs managedObjects) Track {
 	var first, playing Track
 
@@ -111,11 +115,12 @@ func playingTrack(objs managedObjects) Track {
 	return first
 }
 
+// trackOf is a player's track; a player without one still offers the transport keys.
 func trackOf(player map[string]dbus.Variant) Track {
 	fields, _ := player["Track"].Value().(map[string]dbus.Variant)
 	title, _ := fields["Title"].Value().(string)
 	artist, _ := fields["Artist"].Value().(string)
 	album, _ := fields["Album"].Value().(string)
 
-	return Track{Title: title, Artist: artist, Album: album}
+	return Track{Title: title, Artist: artist, Album: album, Player: true}
 }
