@@ -21,13 +21,13 @@ import { stockInfo, type StockSpeaker } from '../lib/install/stock';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
+import { AddressPage, answers } from './gatewayParts';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
 // it. Here the last gateway is just one candidate alongside the current network's speakers.
 // EXPO_PUBLIC_SOUNDTAP_GATEWAY pins development builds to the demo server.
 const GATEWAY_PREF = 'soundtap.gateway';
 const WELCOMED_PREF = 'soundtap.welcomed';
-const PROBE_MS = 4000;
 // How long the search shows rows still being looked for.
 const PATIENCE_MS = 6000;
 const CHECK_MS = 15000;
@@ -99,51 +99,7 @@ const s = StyleSheet.create({
     lineHeight: 18,
     color: color.ink3,
   },
-  form: { gap: 10, paddingHorizontal: 16, paddingTop: 8 },
-  field: {
-    ...inheritFont,
-    minHeight: 50,
-    paddingHorizontal: 14,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: color.borderStrong,
-    backgroundColor: color.surface,
-    fontSize: 16,
-    color: color.ink,
-  },
-  error: { ...inheritFont, fontSize: 13, color: color.danger, textAlign: 'center' },
 });
-
-// Whether a SoundTap speaker answers at origin.
-async function answers(origin: string, ms = PROBE_MS): Promise<boolean> {
-  const c = new AbortController();
-  const timer = setTimeout(() => c.abort(), ms);
-  try {
-    const r = await fetch(`${origin}/api/version`, { signal: c.signal });
-    if (!r.ok) return false;
-    const version: unknown = await r.json();
-    return (
-      !!version &&
-      typeof version === 'object' &&
-      'api' in version &&
-      typeof version.api === 'number'
-    );
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// An address as typed: 192.168.1.20, 192.168.1.20:8080 or a full http:// URL.
-function originOf(text: string): string | null {
-  const t = text.trim().replace(/\/+$/u, '');
-  if (/^https?:\/\/[^\s/]+$/u.test(t)) return t;
-  const m = /^(?<host>[\w.-]+)(?::(?<port>\d{1,5}))?$/u.exec(t);
-  if (!m?.groups) return null;
-  const port = m.groups['port'];
-  return `http://${m.groups['host'] ?? ''}${port ? `:${port}` : ''}`;
-}
 
 const pinned = process.env['EXPO_PUBLIC_SOUNDTAP_GATEWAY'];
 // A development build may skip the mDNS searches, so it never finds the owner's own
@@ -342,49 +298,6 @@ function StockRow({
   );
 }
 
-function AddressForm({ onFound }: { readonly onFound: (origin: string) => void }): ReactElement {
-  const { lang, t } = useI18n();
-  const at = appT(lang);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const origin = originOf(text);
-  const submit = async () => {
-    if (!origin || busy) return;
-    setBusy(true);
-    setFailed(false);
-    const ok = await answers(origin);
-    setBusy(false);
-    if (ok) onFound(origin);
-    else setFailed(true);
-  };
-  return (
-    <View style={s.form}>
-      <TextInput
-        value={text}
-        onChangeText={(v) => {
-          setText(v);
-          setFailed(false);
-        }}
-        onSubmitEditing={() => void submit()}
-        placeholder="192.168.1.20"
-        placeholderTextColor={color.ink3}
-        aria-label={t('ipAddress')}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="decimal-pad"
-        autoFocus
-        returnKeyType="go"
-        style={s.field}
-      />
-      {failed && <Text style={s.error}>{at('notASpeaker')}</Text>}
-      <Tap onPress={() => void submit()} disabled={!origin || busy} style={o.primary}>
-        <Text style={o.primaryText}>{at('connect')}</Text>
-      </Tap>
-    </View>
-  );
-}
-
 // Draws the app once a gateway is known; until then the welcome (very first start), then the
 // search: SoundTap speakers open at once, Bose ones are listed to install.
 type Intro = 'welcome' | 'permission' | null;
@@ -415,30 +328,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
       />
     );
   }
-  if (typing) {
-    return (
-      <ScrollView
-        style={o.page}
-        contentContainerStyle={o.pageIn}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={[o.bar, { justifyContent: 'flex-start' }]}>
-          <Tap label={at('back')} onPress={() => setTyping(false)} style={o.x}>
-            <Icon.back width={22} height={22} />
-          </Tap>
-        </View>
-        <View style={[o.head, { alignItems: 'flex-start' }]}>
-          <Text role="heading" aria-level={1} style={[o.title, { textAlign: 'left' }]}>
-            {at('addressTitle')}
-          </Text>
-          <Text style={[o.text, { textAlign: 'left', maxWidth: undefined }]}>
-            {at('addressText')}
-          </Text>
-        </View>
-        <AddressForm onFound={connect} />
-      </ScrollView>
-    );
-  }
+  if (typing) return <AddressPage onBack={() => setTyping(false)} onFound={connect} />;
   if (access === 'denied') return <Denied onAddress={() => setTyping(true)} />;
   const wizard = installing !== null && (
     <InstallWizard

@@ -211,7 +211,8 @@ export const TextInput: ComponentType<
     placeholderTextColor?: string | undefined;
     maxLength?: number | undefined;
     secureTextEntry?: boolean | undefined;
-    inputMode?: 'text' | 'url' | 'numeric' | 'search' | undefined;
+    inputMode?: 'text' | 'url' | 'numeric' | 'decimal' | 'search' | undefined;
+    autoFocus?: boolean | undefined;
     enterKeyHint?: 'search' | 'go' | 'done' | undefined;
     ref?: Ref<{ focus: () => void; blur: () => void }> | undefined;
     autoComplete?: 'off' | 'new-password' | undefined;

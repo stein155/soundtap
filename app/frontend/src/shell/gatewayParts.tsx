@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import { useState, type ReactElement } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Icon } from '../components/atoms/Icon';
+import { o } from '../components/organisms/OfflinePage/look';
+import { useI18n } from '../lib/i18n';
+import { appT } from '../native/appMessages';
+import { Tap } from '../ui/Tap';
+import { color, inheritFont, radius } from '../ui/tokens';
+
+// What the phone app's and the desktop app's ways in share (Gateway.native.tsx,
+// Gateway.desktop.tsx): whether a speaker answers, and the page to type its address on.
+const s = StyleSheet.create({
+  form: { gap: 10, paddingHorizontal: 16, paddingTop: 8 },
+  error: { ...inheritFont, fontSize: 13, color: color.danger, textAlign: 'center' },
+  field: {
+    ...inheritFont,
+    minHeight: 50,
+    paddingHorizontal: 14,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: color.borderStrong,
+    backgroundColor: color.surface,
+    fontSize: 16,
+    color: color.ink,
+  },
+});
+
+// How long a speaker has to answer.
+const PROBE_MS = 4000;
+
+// Whether a SoundTap speaker answers at origin.
+export async function answers(origin: string, ms = PROBE_MS): Promise<boolean> {
+  const c = new AbortController();
+  const timer = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(`${origin}/api/version`, { signal: c.signal });
+    if (!r.ok) return false;
+    const version: unknown = await r.json();
+    return (
+      typeof version === 'object' &&
+      version !== null &&
+      'api' in version &&
+      typeof version.api === 'number'
+    );
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// An address as typed: 192.168.1.20, 192.168.1.20:8080 or a full http:// URL.
+function originOf(text: string): string | null {
+  const t = text.trim().replace(/\/+$/u, '');
+  if (/^https?:\/\/[^\s/]+$/u.test(t)) return t;
+  const m = /^(?<host>[\w.-]+)(?::(?<port>\d{1,5}))?$/u.exec(t);
+  if (!m?.groups) return null;
+  const { host = '', port } = m.groups;
+  return `http://${host}${port ? `:${port}` : ''}`;
+}
+
+function AddressForm({ onFound }: { readonly onFound: (origin: string) => void }): ReactElement {
+  const { lang, t } = useI18n();
+  const at = appT(lang);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const origin = originOf(text);
+  const submit = async () => {
+    if (!origin || busy) return;
+    setBusy(true);
+    setFailed(false);
+    const ok = await answers(origin);
+    setBusy(false);
+    if (ok) onFound(origin);
+    else setFailed(true);
+  };
+  const submitNow = () => {
+    submit().catch(() => undefined);
+  };
+  return (
+    <View style={s.form}>
+      <TextInput
+        value={text}
+        onChangeText={(v) => {
+          setText(v);
+          setFailed(false);
+        }}
+        onSubmitEditing={submitNow}
+        placeholder="192.168.1.20"
+        placeholderTextColor={color.ink3}
+        aria-label={t('ipAddress')}
+        autoCapitalize="none"
+        autoCorrect={false}
+        inputMode="decimal"
+        // The page is there to type the address: the field is all it holds.
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- see above
+        autoFocus
+        enterKeyHint="go"
+        style={s.field}
+      />
+      {failed && <Text style={s.error}>{at('notASpeaker')}</Text>}
+      <Tap onPress={submitNow} disabled={!origin || busy} style={o.primary}>
+        <Text style={o.primaryText}>{at('connect')}</Text>
+      </Tap>
+    </View>
+  );
+}
+
+// Where the owner types a speaker's address: the search found none, or not the one.
+export function AddressPage({
+  onBack,
+  onFound,
+}: {
+  readonly onBack: () => void;
+  readonly onFound: (origin: string) => void;
+}): ReactElement {
+  const { lang } = useI18n();
+  const at = appT(lang);
+  return (
+    <ScrollView style={o.page} contentContainerStyle={o.pageIn} keyboardShouldPersistTaps="handled">
+      <View style={[o.bar, { justifyContent: 'flex-start' }]}>
+        <Tap label={at('back')} onPress={onBack} style={o.x}>
+          <Icon.back width={22} height={22} />
+        </Tap>
+      </View>
+      <View style={[o.head, { alignItems: 'flex-start' }]}>
+        <Text role="heading" aria-level={1} style={[o.title, { textAlign: 'left' }]}>
+          {at('addressTitle')}
+        </Text>
+        <Text style={[o.text, { textAlign: 'left', maxWidth: undefined }]}>
+          {at('addressText')}
+        </Text>
+      </View>
+      <AddressForm onFound={onFound} />
+    </ScrollView>
+  );
+}

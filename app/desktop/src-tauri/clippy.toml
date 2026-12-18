@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+# Names the docs use as words, not as code.
+doc-valid-idents = ["SoundTap", "SoundTouch", ".."]

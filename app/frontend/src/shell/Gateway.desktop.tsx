@@ -1,17 +1,149 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactNode } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../components/atoms/Button';
+import { Spinner } from '../components/atoms/Spinner';
+import { o } from '../components/organisms/OfflinePage/look';
+import { setTargetDevice } from '../lib/base';
+import { useI18n } from '../lib/i18n';
 import { setGateway } from '../lib/origin';
+import { PREF, readPref, removePref, writePref } from '../lib/storage';
+import { appT } from '../native/appMessages';
+import { color, inheritFont, weight } from '../ui/tokens';
+import { AddressPage, answers } from './gatewayParts';
+import { TitleStrip } from './TitleStrip';
 
-// The desktop app's way in, for now: the gateway VITE_SOUNDTAP_GATEWAY names (the demo
-// server in development). Finding speakers on the network comes with mDNS from Rust.
+// The desktop app's way in, as the phone app's (Gateway.native.tsx): the speaker it used
+// last, else the first SoundTap speaker the network search finds (discovery.rs in
+// app/desktop), else an address typed in. VITE_SOUNDTAP_GATEWAY pins a development build
+// to the demo server. Installing SoundTap on a Bose speaker is the phone app's for now.
+const GATEWAY_PREF = 'soundtap.gateway';
+// How long one network search listens.
+const SEARCH_MS = 5000;
+
 const env: Partial<Record<string, string>> = import.meta.env;
 const pinned = env['VITE_SOUNDTAP_GATEWAY'] ?? '';
 if (pinned) setGateway(pinned);
 
-const UNSET = 'Set VITE_SOUNDTAP_GATEWAY to a speaker address.';
+const s = StyleSheet.create({
+  top: { paddingTop: 24, paddingBottom: 20, paddingHorizontal: 24, backgroundColor: color.surface },
+  title: {
+    ...inheritFont,
+    ...weight(600),
+    fontSize: 26,
+    letterSpacing: 26 * -0.018,
+    color: color.ink,
+  },
+  searching: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  sub: { ...inheritFont, fontSize: 13, color: color.ink3 },
+  note: {
+    ...inheritFont,
+    marginTop: 16,
+    marginHorizontal: 24,
+    fontSize: 13,
+    lineHeight: 19,
+    color: color.ink3,
+  },
+});
 
-export function Gateway({ children }: { readonly children: ReactNode }): ReactNode {
-  return pinned ? children : <p>{UNSET}</p>;
+interface Found {
+  ip: string;
+  port: number;
+}
+
+const originOf = ({ ip, port }: Found): string =>
+  port === 80 ? `http://${ip}` : `http://${ip}:${port}`;
+
+// The first speaker that answers, of those the network search found.
+async function search(): Promise<string | null> {
+  const found = await invoke<Found[]>('find_speakers', { forMs: SEARCH_MS }).catch(
+    (): Found[] => []
+  );
+  const origins = found.map(originOf);
+  const ok = await Promise.all(origins.map(async (origin) => answers(origin)));
+  return origins.find((_, i) => ok[i] === true) ?? null;
+}
+
+function useGateway(searching: boolean) {
+  const [active, setActive] = useState<string | null>(pinned || null);
+  const [round, setRound] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const connect = (origin: string) => {
+    if (origin !== readPref(GATEWAY_PREF)) {
+      removePref(PREF.rooms);
+      setTargetDevice('');
+    }
+    setGateway(origin);
+    writePref(GATEWAY_PREF, origin);
+    setActive(origin);
+  };
+  useEffect(() => {
+    if (active || !searching) return undefined;
+    let stopped = false;
+    const find = async () => {
+      const kept = readPref(GATEWAY_PREF);
+      const origin = kept && (await answers(kept)) ? kept : await search();
+      if (stopped) return;
+      if (origin) connect(origin);
+      else setFailed(true);
+    };
+    find().catch(() => setFailed(true));
+    return () => {
+      stopped = true;
+    };
+  }, [active, searching, round]);
+  const again = () => {
+    setFailed(false);
+    setRound((n) => n + 1);
+  };
+  return { active, failed, connect, again };
+}
+
+// Draws the app once a speaker is known; until then the search, and the address to type.
+export function Gateway({ children }: { readonly children: ReactNode }): ReactElement {
+  const { lang, t } = useI18n();
+  const at = appT(lang);
+  const [typing, setTyping] = useState(false);
+  const { active, failed, connect, again } = useGateway(!typing);
+  if (active) return <View style={{ flex: 1 }}>{children}</View>;
+  if (typing) {
+    return (
+      <View style={{ flex: 1 }}>
+        <TitleStrip />
+        <AddressPage onBack={() => setTyping(false)} onFound={connect} />
+      </View>
+    );
+  }
+  return (
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <TitleStrip />
+      <ScrollView style={o.page} contentContainerStyle={{ flexGrow: 1 }}>
+        <View style={s.top}>
+          <Text role="heading" aria-level={1} style={s.title}>
+            {at('yourSpeakers')}
+          </Text>
+          {!failed && (
+            <View role="status" style={s.searching}>
+              <Spinner small />
+              <Text style={s.sub}>{at('searching')}</Text>
+            </View>
+          )}
+        </View>
+        <Text style={s.note}>{at(failed ? 'sameWifi' : 'opensAtOnce')}</Text>
+        <View style={[o.actions, { marginTop: 'auto', paddingHorizontal: 24, paddingBottom: 28 }]}>
+          {failed && (
+            <Button variant="ghost" style={o.other} onPress={again}>
+              {t('wifiSearchAgain')}
+            </Button>
+          )}
+          <Button variant="ghost" style={o.other} onPress={() => setTyping(true)}>
+            {at('addByAddress')}
+          </Button>
+        </View>
+      </ScrollView>
+    </View>
+  );
 }
