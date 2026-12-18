@@ -9,6 +9,7 @@ import { useI18n } from '../../../lib/i18n';
 import { Tap } from '../../../ui/Tap';
 import { isTV } from '../../../ui/tv';
 import { color, noLayer, noScrollbar } from '../../../ui/tokens';
+import { useRailArrows } from './Arrows';
 import { r } from './look';
 
 const chevron = {
@@ -62,22 +63,27 @@ export function Rail({
   readonly ribbon?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
+  const { wrap, scroll, arrows } = useRailArrows();
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={[r.rail, noLayer, noScrollbar]}
-      contentContainerStyle={noLayer}
-    >
-      <View
-        role="list"
-        aria-labelledby={labelledBy}
-        aria-label={label}
-        style={[r.railIn, ribbon && r.ribbonRail]}
+    <View {...wrap} style={r.wrap}>
+      <ScrollView
+        {...scroll}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={[r.rail, noLayer, noScrollbar]}
+        contentContainerStyle={noLayer}
       >
-        {children}
-      </View>
-    </ScrollView>
+        <View
+          role="list"
+          aria-labelledby={labelledBy}
+          aria-label={label}
+          style={[r.railIn, ribbon && r.ribbonRail]}
+        >
+          {children}
+        </View>
+      </ScrollView>
+      {arrows}
+    </View>
   );
 }
 

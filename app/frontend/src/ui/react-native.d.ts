@@ -67,6 +67,8 @@ export const View: ComponentType<
     onPointerMove?: ((e: PointerEvent<HTMLElement>) => void) | undefined;
     onPointerUp?: ((e: PointerEvent<HTMLElement>) => void) | undefined;
     onPointerCancel?: (() => void) | undefined;
+    onPointerEnter?: (() => void) | undefined;
+    onPointerLeave?: (() => void) | undefined;
     onKeyDown?: ((e: KeyboardEvent<HTMLElement>) => void) | undefined;
     onFocus?: (() => void) | undefined;
     onBlur?: (() => void) | undefined;

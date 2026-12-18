@@ -37,6 +37,8 @@ export const r = StyleSheet.create({
   // A ribbon runs to the screen's edges, past the page's gutter.
   ribbon: { ...asDiv, marginHorizontal: bleed },
   ribbonRow: { paddingHorizontal: gutter },
+  // Holds the row and, under a mouse, its arrows.
+  wrap: { ...asDiv, position: 'relative' },
   rail: { flexGrow: 0 },
   railIn: { flexDirection: 'row', gap: 10, paddingVertical: 14, paddingHorizontal: 16 },
   ribbonRail: { paddingHorizontal: gutter },
