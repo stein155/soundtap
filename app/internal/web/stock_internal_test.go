@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +14,11 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/safego"
 )
+
+const stockBoard = "A0F6FD000001"
 
 // A stock API on loopback. Nothing on the LAN is probed.
 func TestStockInstall(t *testing.T) {
@@ -21,7 +26,7 @@ func TestStockInstall(t *testing.T) {
 
 	const (
 		feed  = "https://example.org/soundtouch"
-		board = "A0F6FD000001"
+		board = stockBoard
 	)
 
 	var (
@@ -79,37 +84,37 @@ func TestStockInstall(t *testing.T) {
 
 	var server Server
 
+	server.log = slog.New(slog.DiscardHandler)
 	server.stock.found = map[string]stockSpeaker{board: peer}
 	server.stock.scanned = time.Now()
-	server.stock.feed = func(context.Context) (string, error) { return feed, nil }
 
-	request := func(method, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequestWithContext(t.Context(), method, "/api/stock/"+board, strings.NewReader(body))
-		r.SetPathValue("id", board)
+	// The release check takes about a minute on a speaker; here it waits for the test.
+	verify := make(chan struct{}, 1)
+	verify <- struct{}{}
 
-		rec := httptest.NewRecorder()
-		if method == "POST" {
-			server.stockInstall(rec, r)
-		} else {
-			server.stockStatus(rec, r)
+	hashing := make(chan struct{}, 3)
+
+	server.stock.feed = func(ctx context.Context, progress func(int)) (string, error) {
+		progress(40)
+
+		hashing <- struct{}{}
+
+		select {
+		case <-verify:
+		case <-ctx.Done():
 		}
 
-		return rec
-	}
-	if request("POST", "{}").Code != 400 {
-		t.Fatal("missing confirmation")
+		return feed, ctx.Err()
 	}
 
-	changed.Store(true)
-
-	if request("POST", `{"confirm":true}`).Code != 409 {
-		t.Fatal("changed speaker")
+	request := func(method, body string) *httptest.ResponseRecorder {
+		return stockRequest(t.Context(), &server, method, body)
 	}
 
-	changed.Store(false)
+	stockStartOutlivesRequest(t, &server, &changed, verify, hashing)
 
-	if request("POST", `{"confirm":true}`).Code != 200 || starts.Load() != 1 {
-		t.Fatal("expected one install")
+	if starts.Load() != 1 {
+		t.Fatal("expected one install after the request went away")
 	}
 
 	idle.Store(true)
@@ -128,7 +133,11 @@ func TestStockInstall(t *testing.T) {
 
 	idle.Store(false)
 
-	if request("POST", `{"confirm":true}`).Code != http.StatusConflict || starts.Load() != 1 {
+	verify <- struct{}{}
+
+	if request("POST", `{"confirm":true}`).Code != 200 ||
+		!strings.Contains(stockSettled(t, &server), `"reason":"busy"`) ||
+		starts.Load() != 1 {
 		t.Fatal("second start accepted while the discovered target was downloading")
 	}
 
@@ -182,4 +191,90 @@ func TestStockInstall(t *testing.T) {
 	if request("GET", "").Code != http.StatusNotFound {
 		t.Fatal("expired target still retained")
 	}
+}
+
+func stockRequest(ctx context.Context, server *Server, method, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequestWithContext(ctx, method, "/api/stock/"+stockBoard, strings.NewReader(body))
+	r.SetPathValue("id", stockBoard)
+
+	rec := httptest.NewRecorder()
+	if method == http.MethodPost {
+		server.stockInstall(rec, r)
+	} else {
+		server.stockStatus(rec, r)
+	}
+
+	return rec
+}
+
+// The start goes on after the request that confirmed it is gone, and shows its stage.
+func stockStartOutlivesRequest(t *testing.T, server *Server, changed *atomic.Bool, verify, hashing chan struct{}) {
+	t.Helper()
+
+	request := func(method, body string) *httptest.ResponseRecorder {
+		return stockRequest(t.Context(), server, method, body)
+	}
+
+	if request("POST", "{}").Code != 400 {
+		t.Fatal("missing confirmation")
+	}
+
+	changed.Store(true)
+
+	if request("POST", `{"confirm":true}`).Code != 200 ||
+		!strings.Contains(stockSettled(t, server), `"reason":"changed"`) {
+		t.Fatal("changed speaker")
+	}
+
+	<-hashing
+	changed.Store(false)
+
+	// A phone that sleeps drops the request at once; the start goes on regardless.
+	gone, leave := context.WithCancel(t.Context())
+	answered := make(chan int)
+
+	safego.Go("test install", func() {
+		answered <- stockRequest(gone, server, "POST", `{"confirm":true}`).Code
+	})
+
+	leave()
+
+	if code := <-answered; code != 200 {
+		t.Fatalf("install request: %d", code)
+	}
+
+	<-hashing
+
+	status := request("GET", "").Body.String()
+	if !strings.Contains(status, `"stage":"verifying"`) || !strings.Contains(status, `"percent":40`) {
+		t.Fatalf("verification not shown: %s", status)
+	}
+
+	if request("POST", `{"confirm":true}`).Code != http.StatusConflict {
+		t.Fatal("second start accepted while verifying")
+	}
+
+	verify <- struct{}{}
+
+	if !strings.Contains(stockSettled(t, server), `"stage":"started"`) {
+		t.Fatal("the start did not reach Bose")
+	}
+}
+
+// The status once the start stopped running.
+func stockSettled(t *testing.T, server *Server) string {
+	t.Helper()
+
+	for range 200 {
+		status := stockRequest(t.Context(), server, "GET", "").Body.String()
+		if !strings.Contains(status, `"stage":"verifying"`) && !strings.Contains(status, `"stage":"starting"`) {
+			return status
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatal("the start never settled")
+
+	return ""
 }

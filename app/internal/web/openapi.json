@@ -1160,6 +1160,20 @@
                         },
                         "starting": {
                           "type": "boolean"
+                        },
+                        "stage": {
+                          "type": "string",
+                          "enum": ["verifying", "starting", "started", "failed"],
+                          "description": "The start this speaker runs, apart from the request that confirmed it: verifying the release, asking Bose's software, taken, or failed."
+                        },
+                        "percent": {
+                          "type": "integer",
+                          "description": "While verifying: how much of the release is checked."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": ["release", "changed", "busy", "refused"],
+                          "description": "Once failed: the release could not be verified, the speaker changed or stopped answering, Bose already installs, or Bose refused."
                         }
                       },
                       "required": [
@@ -1223,6 +1237,7 @@
           "Firmware"
         ],
         "summary": "Ask the discovered Bose speaker to install the verified release",
+        "description": "Answers at once; the speaker verifies the release and asks Bose in the background, and GET shows the stage.",
         "responses": {
           "200": {
             "description": "OK",
@@ -1232,6 +1247,9 @@
                   "type": "object",
                   "properties": {
                     "status": {
+                      "type": "string"
+                    },
+                    "stage": {
                       "type": "string"
                     }
                   },

@@ -77,6 +77,9 @@ func proxyTimeout(route string) time.Duration {
 	case route == coreUpdatePath:
 		// The speaker downloads and writes the package before it answers.
 		return ConfirmWindow + uploadReadTimeout + pressSlack
+	case route == "/api/stock":
+		// Add speaker sends its search through the speaker it began on.
+		return stockSearchDeadline + proxyMargin
 	case route == "/api/wifi/scan":
 		return wifiScanDeadline + proxyMargin
 	case route == "/api/debug":

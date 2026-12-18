@@ -31,7 +31,7 @@ export type Step =
   | { kind: 'done'; speaker: Found }
   | { kind: 'stalled'; speaker: Found }
   | { kind: 'offline'; speaker: Found }
-  | { kind: 'failed'; speaker: Found; clock: boolean }
+  | { kind: 'failed'; speaker: Found; clock: boolean; why?: InstallKey | undefined }
   | { kind: 'setup' };
 
 // The one figure the install shows, from Bose's own status: its percent and, in plain
@@ -47,13 +47,26 @@ function shown(phase: Phase): { percent: number; status: InstallKey } {
   return { percent: phase.percent, status: byState[phase.state] ?? 'preparing' };
 }
 
+export const SEARCH_TIMEOUT_MS = 20000;
+
+// The speaker that answered first, by its id. Every later request goes to it through the
+// household proxy, so a soundtap.local that moves to another speaker mid-install still
+// reaches the one that searched and installs. '' when it did not say.
+async function holder(): Promise<string> {
+  try {
+    return (await getJSON<{ id?: string }>('/api/info', '')).id ?? '';
+  } catch {
+    return '';
+  }
+}
+
 // The speaker's own search finds speakers with Bose's software on its Wi-Fi; it is busy
 // for a moment when another page searches too.
-async function search(): Promise<Found[]> {
+async function search(via: string): Promise<Found[]> {
   for (let tries = 0; ; tries += 1) {
     try {
       // eslint-disable-next-line no-await-in-loop -- one search at a time
-      return await getJSON<Found[]>('/api/stock', '', 20000);
+      return await getJSON<Found[]>('/api/stock', via, SEARCH_TIMEOUT_MS);
     } catch (err) {
       if (tries >= 2) throw err;
       // eslint-disable-next-line no-await-in-loop -- wait for the other search
@@ -68,9 +81,22 @@ interface InstallStatus {
   xml: string;
   retained?: boolean;
   starting?: boolean;
+  // The start the speaker runs apart from the request that confirmed it.
+  stage?: 'verifying' | 'starting' | 'started' | 'failed';
+  percent?: number;
+  reason?: string;
 }
 
 export class ContactLost extends Error {}
+
+// The speaker could not start the install, and why, in the wizard's words.
+const WHY: Record<string, InstallKey> = { release: 'whyRelease', changed: 'whyChanged' };
+const startFailed = (reason = ''): Error => Object.assign(new Error('start failed'), { reason });
+export const whyFailed = (err: unknown): InstallKey | undefined =>
+  err instanceof Error && 'reason' in err && typeof err.reason === 'string'
+    ? (WHY[err.reason] ?? 'logRefused')
+    : undefined;
+const running = (s: InstallStatus): boolean => s.stage === 'verifying' || s.stage === 'starting';
 
 function noResponse(err: unknown): boolean {
   return (
@@ -81,12 +107,12 @@ function noResponse(err: unknown): boolean {
 }
 
 // Only retry reads. A missed response to the start request may still mean it was accepted.
-async function readStatus<T>(path: string, cancelled: () => boolean): Promise<T> {
+async function readStatus<T>(path: string, cancelled: () => boolean, via = ''): Promise<T> {
   const end = Date.now() + 60_000;
   do {
     try {
       // eslint-disable-next-line no-await-in-loop -- one read at a time
-      return await getJSON<T>(path, '');
+      return await getJSON<T>(path, via);
     } catch (err) {
       if (!noResponse(err)) throw err;
       if (cancelled() || Date.now() >= end) break;
@@ -103,13 +129,15 @@ async function readStatus<T>(path: string, cancelled: () => boolean): Promise<T>
 async function restart(
   path: string,
   gone: () => boolean,
-  named: (name: string) => void
+  named: (name: string) => void,
+  via: string
 ): Promise<'done' | 'failed'> {
   const last = { answered: false };
   const back = await until({ cancelled: gone }, RESTART_WAIT_MS, async () => {
     const reply = await readStatus<{ done: boolean; answered?: boolean; name?: string }>(
       `${path}?restart=true`,
-      gone
+      gone,
+      via
     );
     last.answered = reply.answered ?? true;
     if (reply.done && reply.name) named(reply.name);
@@ -119,14 +147,13 @@ async function restart(
   return back ? 'done' : 'failed';
 }
 
-async function startOnce(path: string): Promise<boolean> {
+// The speaker answers at once and goes on verifying SoundTap; true when it says so.
+async function startOnce(path: string, via: string): Promise<boolean> {
   try {
-    await sendWithin(path, 'POST', {
-      body: { confirm: true },
-      speaker: '',
-      timeoutMs: RESTART_WAIT_MS,
-    });
-    return true;
+    const reply = await sendWithin(path, 'POST', { body: { confirm: true }, speaker: via });
+    return (
+      typeof reply === 'object' && reply !== null && 'stage' in reply && reply.stage === 'verifying'
+    );
   } catch (err) {
     if (noResponse(err)) throw new ContactLost();
     throw err;
@@ -144,9 +171,11 @@ export async function install(
     recheck: boolean;
     // The name SoundTap answers with once it runs: the one it kept, not Bose's default.
     named?: (name: string) => void;
+    // The speaker every request goes through ('' the one that serves the page).
+    via?: string;
   }
 ): Promise<'done' | 'clock' | 'failed'> {
-  const { show, recheck, named = () => undefined } = options;
+  const { show, recheck, named = () => undefined, via = '' } = options;
   const path = `/api/stock/${encodeURIComponent(p.deviceID)}`;
   const seen = { clock: false };
   const sink = {
@@ -160,17 +189,40 @@ export async function install(
       if (line === t('logClockLate')) seen.clock = true;
     },
   };
-  const read = async () => readStatus<InstallStatus>(path, gone);
-  const initial = await read();
+  const read = async () => readStatus<InstallStatus>(path, gone, via);
+  // Until Bose has the request: the speaker's own check of SoundTap, then Bose's answer.
+  // Gives the status once it is past that.
+  const started = async (from: InstallStatus): Promise<InstallStatus> => {
+    let s = from;
+    /* eslint-disable no-await-in-loop -- one read at a time */
+    while (running(s) && !gone()) {
+      if (s.stage === 'verifying') show(s.percent ?? 0, 'verifying');
+      else show(0, 'waitingBose');
+      await new Promise<void>((r) => {
+        setTimeout(r, 2000);
+      });
+      s = await read();
+    }
+    /* eslint-enable no-await-in-loop */
+    if (s.stage === 'failed') throw startFailed(s.reason);
+    return s;
+  };
+  let initial = await read();
+  // A page opened again while the speaker still prepares, or after it could not start.
+  if (running(initial) || (recheck && initial.stage === 'failed')) initial = await started(initial);
   const current = parseUpdate(initial.xml);
   const active = current ? current.state !== 'idle' : initial.retained === true;
-  const resume = recheck || initial.starting === true || active;
+  const resume = recheck || initial.starting === true || active || initial.stage === 'started';
   let first = resume;
   const api = {
     stockInfo: async () => Promise.resolve(p),
     stockClock: async () =>
-      parseClock((await getJSON<{ xml: string }>(`${path}?clock=true`, '')).xml),
-    startInstall: async () => startOnce(path),
+      parseClock((await getJSON<{ xml: string }>(`${path}?clock=true`, via)).xml),
+    startInstall: async () => {
+      // An older speaker answers only once Bose took the request.
+      if (await startOnce(path, via)) await started(await read());
+      return true;
+    },
     updateStatus: async () => {
       if (!first) return parseUpdate((await read()).xml);
       first = false;
@@ -178,10 +230,9 @@ export async function install(
     },
   };
   const track = resume ? follow : viaNetwork;
-  const started = await track(p.ip, sink, t, api);
-  if (!started) return seen.clock ? 'clock' : 'failed';
+  if (!(await track(p.ip, sink, t, api))) return seen.clock ? 'clock' : 'failed';
   show(100, 'restarting');
-  return restart(path, gone, named);
+  return restart(path, gone, named, via);
 }
 
 export interface AddSpeakerState {
@@ -198,6 +249,8 @@ export function useAddSpeaker(): AddSpeakerState {
   const { lang } = useI18n();
   const t = installT(lang);
   const [step, setStep] = useState<Step>({ kind: 'search' });
+  // Asked once, on the first search, and kept for everything after it.
+  const via = useRef<Promise<string> | null>(null);
   const gone = useRef(false);
   useEffect(() => {
     gone.current = false;
@@ -211,7 +264,8 @@ export function useAddSpeaker(): AddSpeakerState {
 
   const find = useCallback(() => {
     set({ kind: 'search' });
-    search().then(
+    via.current ??= holder();
+    via.current.then(search).then(
       (found) => set(found.length > 0 ? { kind: 'list', found } : { kind: 'none' }),
       () => set({ kind: 'none' })
     );
@@ -227,17 +281,24 @@ export function useAddSpeaker(): AddSpeakerState {
     const named = (name: string) => {
       kept.name = name;
     };
-    install(speaker, t, () => gone.current, { show, recheck, named }).then(
-      (end) => {
-        if (end === 'done') set({ kind: 'done', speaker: { ...speaker, name: kept.name } });
-        else set({ kind: 'failed', speaker, clock: end === 'clock' });
-      },
-      (err: unknown) => {
-        if (err instanceof ContactLost) set({ kind: 'offline', speaker });
-        else if (err instanceof ProgressStalled) set({ kind: 'stalled', speaker });
-        else set({ kind: 'failed', speaker, clock: false });
-      }
-    );
+    const pinned = via.current ?? Promise.resolve('');
+    pinned
+      .then(async (to) =>
+        install(speaker, t, () => gone.current, { show, recheck, named, via: to })
+      )
+      .then(
+        (end) => {
+          if (end === 'done') set({ kind: 'done', speaker: { ...speaker, name: kept.name } });
+          else set({ kind: 'failed', speaker, clock: end === 'clock' });
+        },
+        (err: unknown) => {
+          if (err instanceof ContactLost) set({ kind: 'offline', speaker });
+          else if (err instanceof ProgressStalled) set({ kind: 'stalled', speaker });
+          else if (whyFailed(err))
+            set({ kind: 'failed', speaker, clock: false, why: whyFailed(err) });
+          else set({ kind: 'failed', speaker, clock: false });
+        }
+      );
   };
 
   return {

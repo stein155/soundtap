@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Add speaker in the web app no longer stays at “Preparing… 0%”. Before Bose's software gets the request, the speaker checks the whole SoundTap package, which takes about a minute; that ran inside the page's request, so a phone that went to sleep or dropped the request stopped the install without a word. The speaker now does this by itself, the page shows it checking SoundTap and then waiting for Bose's software, and says why when it cannot start. Every step of Add speaker also stays with the speaker that answered first, even when soundtap.local moves to another speaker meanwhile.
+
 ## [v0.1.0-alpha.35] - 2026-12-17
 
 ### Changed

@@ -1163,6 +1163,18 @@ export interface paths {
                             xml: string;
                             retained?: boolean;
                             starting?: boolean;
+                            /**
+                             * @description The start this speaker runs, apart from the request that confirmed it: verifying the release, asking Bose's software, taken, or failed.
+                             * @enum {string}
+                             */
+                            stage?: "verifying" | "starting" | "started" | "failed";
+                            /** @description While verifying: how much of the release is checked. */
+                            percent?: number;
+                            /**
+                             * @description Once failed: the release could not be verified, the speaker changed or stopped answering, Bose already installs, or Bose refused.
+                             * @enum {string}
+                             */
+                            reason?: "release" | "changed" | "busy" | "refused";
                         } | {
                             done: boolean;
                             answered?: boolean;
@@ -1175,7 +1187,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Ask the discovered Bose speaker to install the verified release */
+        /**
+         * Ask the discovered Bose speaker to install the verified release
+         * @description Answers at once; the speaker verifies the release and asks Bose in the background, and GET shows the stage.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1204,6 +1219,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             status: string;
+                            stage?: string;
                         };
                     };
                 };
