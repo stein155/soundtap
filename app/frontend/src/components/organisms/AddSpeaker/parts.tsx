@@ -10,7 +10,7 @@ import { SegmentedControl } from '../../molecules/SegmentedControl';
 import { useI18n } from '../../../lib/i18n';
 import type { Room } from '../../../hooks/useRooms';
 import { Consent, SetupMode } from '../../../native/install/parts';
-import type { InstallT } from '../../../native/install/messages';
+import type { InstallKey, InstallT } from '../../../native/install/messages';
 import { InlineLink } from '../../../ui/InlineLink';
 import { Tap } from '../../../ui/Tap';
 import { a } from './look';
@@ -254,11 +254,14 @@ export function SetupSteps({ t }: { readonly t: InstallT }): ReactElement {
 export function Failed({
   speaker,
   clock,
+  why,
   it,
   onApp,
 }: {
   readonly speaker: Found;
   readonly clock: boolean;
+  // Why the speaker could not start the install, when it said.
+  readonly why?: InstallKey | undefined;
   // The install wizard's own words (native/install/messages).
   readonly it: InstallT;
   // The app's own install through setup mode; a web page has none.
@@ -280,6 +283,7 @@ export function Failed({
         title={it('failedTitle')}
         text={t(clock ? 'addFailedClock' : 'addFailedOther', { name: speaker.name })}
       />
+      {why !== undefined && <Text style={a.note}>{it(why)}</Text>}
       <Section title={t('addOtherWays')} />
       {onApp && way(t('addWithApp'), t('addWithAppText'), onApp)}
       {way(t('addWithComputer'), t('addWithComputerText'), () => {

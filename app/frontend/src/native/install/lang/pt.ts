@@ -25,6 +25,11 @@ const pt: Record<InstallKey, string> = {
   downloading: 'Baixando o SoundTap…',
   installing: 'Instalando o SoundTap…',
   restarting: 'Reiniciando…',
+  verifying: 'Verificando o SoundTap…',
+  waitingBose: 'Aguardando o software da Bose…',
+  whyRelease: 'Não foi possível verificar o SoundTap. A internet está funcionando?',
+  whyChanged:
+    'O alto-falante parou de responder antes de a instalação começar. Pesquise novamente.',
   apEyebrow: '{name} · só mais um passo',
   apTitle: 'Coloque o alto-falante no modo de configuração',
   apText: 'Neste alto-falante, a instalação é feita pela rede Wi-Fi própria dele.',

@@ -296,14 +296,14 @@ func TestOpenCore(t *testing.T) {
 
 	hub[feedPath] = validFeed
 
-	feed, err := mgr.StockFeed(t.Context())
+	feed, err := mgr.StockFeed(t.Context(), nil)
 	if err != nil || feed != "https://github.com/"+Repo+"/releases/download/os-v0.2.0/soundtouch" {
 		t.Fatalf("feed %q: %v", feed, err)
 	}
 
 	hub[feedPath] = strings.ReplaceAll(validFeed, "https://github.com", "https://example.org")
 
-	_, err = mgr.StockFeed(t.Context())
+	_, err = mgr.StockFeed(t.Context(), nil)
 	if !errors.Is(err, errStockFeed) {
 		t.Fatal("stock feed accepted a different origin")
 	}
@@ -311,7 +311,7 @@ func TestOpenCore(t *testing.T) {
 	hub[feedPath] = validFeed
 	hub[asset] = "changed"
 
-	_, err = mgr.StockFeed(t.Context())
+	_, err = mgr.StockFeed(t.Context(), nil)
 	if err == nil {
 		t.Fatal("stock feed accepted a different package")
 	}

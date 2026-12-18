@@ -17,7 +17,8 @@ import (
 // StockFeed uses install.sh's release feed, never a URL supplied by the browser.
 // Bose downloads its own copy over HTTPS. Check the production signature and
 // hash the release here first, without keeping a second image in RAM.
-func (m *Manager) StockFeed(ctx context.Context) (string, error) {
+// progress gets the share hashed so far in percent when the size is known.
+func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (string, error) {
 	rel, err := m.LatestCore(ctx, "0.0.0")
 	if err == nil && rel == nil {
 		rel, err = m.LatestCore(ctx, "0.0.0-alpha.1")
@@ -44,7 +45,7 @@ func (m *Manager) StockFeed(ctx context.Context) (string, error) {
 
 	digest := sha256.New()
 
-	size, err := io.Copy(digest, pkg.Body)
+	size, err := io.Copy(digest, io.TeeReader(pkg.Body, &hashed{done: 0, total: pkg.Size, progress: progress}))
 	if err != nil {
 		return "", fmt.Errorf("stock package: %w", err)
 	}
@@ -55,6 +56,22 @@ func (m *Manager) StockFeed(ctx context.Context) (string, error) {
 	}
 
 	return m.checkedFeed(ctx, pkg.Tag, size)
+}
+
+type hashed struct {
+	done, total int64
+	progress    func(int)
+}
+
+func (h *hashed) Write(data []byte) (int, error) {
+	const whole = 100
+
+	h.done += int64(len(data))
+	if h.total > 0 && h.progress != nil {
+		h.progress(int(min(whole, h.done*whole/h.total)))
+	}
+
+	return len(data), nil
 }
 
 var errStockFeed = errors.New("stock feed does not match the signed release")

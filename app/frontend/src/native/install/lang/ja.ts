@@ -25,6 +25,11 @@ const ja: Record<InstallKey, string> = {
   downloading: 'SoundTapをダウンロード中…',
   installing: 'SoundTapをインストール中…',
   restarting: '再起動中…',
+  verifying: 'SoundTap を確認中…',
+  waitingBose: 'Bose のソフトウェアを待っています…',
+  whyRelease: 'SoundTap を確認できませんでした。インターネットは使えますか？',
+  whyChanged:
+    'インストールが始まる前にスピーカーが応答しなくなりました。もう一度検索してください。',
   apEyebrow: '{name} · あと1ステップ',
   apTitle: 'スピーカーをセットアップモードにする',
   apText: 'このスピーカーでは、スピーカー自身のWi-Fiネットワーク経由でインストールします。',

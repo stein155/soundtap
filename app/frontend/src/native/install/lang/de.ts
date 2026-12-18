@@ -26,6 +26,11 @@ const de: Record<InstallKey, string> = {
   downloading: 'SoundTap wird heruntergeladen…',
   installing: 'SoundTap wird installiert…',
   restarting: 'Neustart…',
+  verifying: 'SoundTap wird geprüft…',
+  waitingBose: 'Warten auf die Bose-Software…',
+  whyRelease: 'SoundTap konnte nicht geprüft werden. Funktioniert das Internet?',
+  whyChanged:
+    'Der Lautsprecher hat nicht mehr geantwortet, bevor die Installation begann. Suchen Sie erneut.',
   apEyebrow: '{name} · noch ein Schritt',
   apTitle: 'Lautsprecher in den Einrichtungsmodus versetzen',
   apText: 'Bei diesem Lautsprecher läuft die Installation über sein eigenes WLAN-Netzwerk.',

@@ -167,11 +167,12 @@ const views: Views = {
       </>
     ),
   }),
-  failed: ({ speaker, clock }, c) => ({
+  failed: ({ speaker, clock, why }, c) => ({
     body: (
       <Failed
         speaker={speaker}
         clock={clock}
+        why={why}
         it={c.it}
         onApp={appInstalls ? () => c.setApp({ ip: speaker.ip, speaker }) : undefined}
       />

@@ -257,6 +257,7 @@ func TestProxyOutlastsThePeerAndEndsBeforeTheUI(t *testing.T) {
 		{"/api/play/1", writeDeadline, "WRITE_TIMEOUT_MS", "lib/api/http.ts"},
 		{"/api/spotify/play", spotifyDeadline, "SPOTIFY_TIMEOUT_MS", "lib/spotify.ts"},
 		{"/api/wifi/scan", wifiScanDeadline, "WIFI_SCAN_TIMEOUT_MS", "lib/api/settings.ts"},
+		{"/api/stock", stockSearchDeadline, "SEARCH_TIMEOUT_MS", "components/organisms/AddSpeaker/useAddSpeaker.ts"},
 	} {
 		got := proxyTimeout(testCase.route)
 		if got <= testCase.handler {

@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -26,15 +28,62 @@ const (
 	stockRequestLimit = 1024
 	stockQueryTimeout = 4 * time.Second
 	stockCallTimeout  = 15 * time.Second
+	// The whole start: hashing the package (about a minute on an ST10), probing the
+	// speaker again and Bose's reply.
+	stockStartTimeout = 10 * time.Minute
+	// The search of the speaker's /24 with one-second probes, within the page's wait.
+	stockSearchDeadline = 15 * time.Second
 )
 
+// Stages of the start the last confirmation began. It runs on the speaker, not in the
+// browser's request: a phone that sleeps or drops the request no longer cancels it.
+const (
+	stageVerifying = "verifying" // hashing the signed package, with a percent
+	stageStarting  = "starting"  // asking Bose's software to install
+	stageStarted   = "started"   // Bose took it; its own status shows the download
+	stageFailed    = "failed"    // see reason
+)
+
+type stockJob struct {
+	peer    stockSpeaker
+	stage   string
+	percent int
+	// For stageFailed: release (could not verify the package), changed (the speaker
+	// changed or stopped answering), busy (Bose already installs) or refused.
+	reason string
+}
+
+func (job *stockJob) running() bool {
+	return job.stage == stageVerifying || job.stage == stageStarting
+}
+
 type stockRegistry struct {
-	mu                   sync.Mutex
-	found                map[string]stockSpeaker
-	targets              map[string]installTarget
-	scanned              time.Time
-	scanning, installing bool
-	feed                 func(context.Context) (string, error)
+	mu       sync.Mutex
+	found    map[string]stockSpeaker
+	targets  map[string]installTarget
+	scanned  time.Time
+	scanning bool
+	job      stockJob
+	feed     func(context.Context, func(int)) (string, error)
+}
+
+func (reg *stockRegistry) set(peer *stockSpeaker, stage, reason string) {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+
+	reg.job = stockJob{peer: *peer, stage: stage, percent: 0, reason: reason}
+}
+
+// addTo puts the job's stage into a status reply.
+func (job *stockJob) addTo(reply map[string]any) {
+	if job.stage == "" {
+		return
+	}
+
+	reply["stage"], reply["percent"] = job.stage, job.percent
+	if job.reason != "" {
+		reply["reason"] = job.reason
+	}
 }
 
 // A confirmed install can outlive discovery while Bose software shuts down.
@@ -80,6 +129,12 @@ func (reg *stockRegistry) verified(target *installTarget) {
 
 	if reg.targets[target.peer.ID] == *target {
 		delete(reg.targets, target.peer.ID)
+	}
+
+	if reg.job.peer.ID == target.peer.ID && !reg.job.running() {
+		var none stockJob
+
+		reg.job = none
 	}
 }
 
@@ -234,7 +289,11 @@ func (s *Server) stockList(w http.ResponseWriter, r *http.Request) {
 		reg.mu.Unlock()
 
 		local, _ := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
-		found := stockScan(r.Context(), local)
+
+		ctx, cancel := context.WithTimeout(r.Context(), stockSearchDeadline)
+		found := stockScan(ctx, local)
+
+		cancel()
 
 		reg.mu.Lock()
 		reg.scanning = false
@@ -258,7 +317,16 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 
 	peer, ok := s.stock.found[deviceID]
 	target, retained := s.stock.targets[deviceID]
+
+	var job stockJob
+	if s.stock.job.peer.ID == deviceID {
+		job = s.stock.job
+	}
 	s.stock.mu.Unlock()
+
+	if job.stage != "" && !ok {
+		peer, ok = job.peer, true // another search replaced the list
+	}
 
 	if retained && !r.URL.Query().Has("clock") {
 		peer, ok = target.peer, true
@@ -308,11 +376,13 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 		path = "/clockTime"
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	reply := map[string]any{
 		"xml":      stockCall(ctx, peer.IP+":8090", path, ""),
 		"retained": retained,
 		"starting": retained && target.starting(),
-	})
+	}
+	job.addTo(reply)
+	writeJSON(w, http.StatusOK, reply)
 }
 
 // Only a positive idle reply allows a fresh start on a previously accepted target.
@@ -334,7 +404,7 @@ func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 	reg.mu.Lock()
 
 	peer, ok := reg.found[r.PathValue("id")]
-	if !ok || reg.installing || time.Since(reg.scanned) > 5*time.Minute {
+	if !ok || reg.job.running() || time.Since(reg.scanned) > 5*time.Minute {
 		reg.mu.Unlock()
 		apiError(w, http.StatusConflict, "busy or stale discovery")
 
@@ -351,42 +421,78 @@ func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reg.installing = true
-
+	reg.job = stockJob{peer: peer, stage: stageVerifying, percent: 0, reason: ""}
 	reg.mu.Unlock()
-	defer func() { reg.mu.Lock(); reg.installing = false; reg.mu.Unlock() }()
+
+	s.log.Info("stock install requested", "device", peer.ID, "model", peer.Model, "ip", peer.IP)
+
+	ctx := context.WithoutCancel(r.Context())
+
+	safego.Go("stock install", func() { s.stockStart(ctx, &peer) })
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "stage": stageVerifying})
+}
+
+var errStockRefused = errors.New("bose replied")
+
+// stockStart verifies the release and asks Bose's software to install it, whatever
+// happens to the request that confirmed it.
+func (s *Server) stockStart(ctx context.Context, peer *stockSpeaker) {
+	reg := &s.stock
+
+	ctx, cancel := context.WithTimeout(ctx, stockStartTimeout)
+	defer cancel()
+
+	fail := func(reason, msg string, err error) {
+		s.log.Error("stock install failed", "device", peer.ID, "reason", reason, "msg", msg, "err", err)
+		reg.set(peer, stageFailed, reason)
+	}
 
 	feed := reg.feed
 	if feed == nil {
 		feed = s.update.StockFeed
 	}
 
-	url, err := feed(r.Context())
+	url, err := feed(ctx, func(percent int) {
+		reg.mu.Lock()
+		if reg.job.peer == *peer && reg.job.stage == stageVerifying {
+			reg.job.percent = percent
+		}
+		reg.mu.Unlock()
+	})
 	if err != nil {
-		apiError(w, http.StatusBadGateway, "cannot verify published release")
+		fail("release", "cannot verify published release", err)
 
 		return
 	}
 
-	if stockProbe(r.Context(), peer.IP) != peer {
-		apiError(w, http.StatusConflict, "speaker changed")
+	s.log.Info("stock package verified", "device", peer.ID, "feed", url)
+	reg.set(peer, stageStarting, "")
+
+	if stockProbe(ctx, peer.IP) != *peer {
+		fail("changed", "speaker changed", nil)
 
 		return
 	}
 
-	if retained && !stockIdle.MatchString(stockCall(r.Context(), peer.IP+":8090", "/swUpdateQuery", "")) {
-		apiError(w, http.StatusConflict, "installation already in progress")
+	reg.mu.Lock()
+	_, retained := reg.targets[peer.ID]
+	reg.mu.Unlock()
+
+	if retained && !stockIdle.MatchString(stockCall(ctx, peer.IP+":8090", "/swUpdateQuery", "")) {
+		fail("busy", "installation already in progress", nil)
 
 		return
 	}
 
-	reply := stockCall(r.Context(), peer.IP+":8090", "/swUpdateStart", `<swUpdateStart indexUrl="`+url+`"/>`)
+	reply := stockCall(ctx, peer.IP+":8090", "/swUpdateStart", `<swUpdateStart indexUrl="`+url+`"/>`)
 	if reply == "" || strings.Contains(reply, "<error") {
-		apiError(w, http.StatusBadGateway, "speaker refused update")
+		fail("refused", "speaker refused update", fmt.Errorf("%w: %.200q", errStockRefused, reply))
 
 		return
 	}
 
-	reg.remember(&peer)
-	writeOK(w)
+	// Accepted before the stage changes, so a page that sees "started" finds the target.
+	reg.remember(peer)
+	reg.set(peer, stageStarted, "")
+	s.log.Info("stock install started", "device", peer.ID)
 }

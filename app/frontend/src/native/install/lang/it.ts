@@ -26,6 +26,11 @@ const it: Record<InstallKey, string> = {
   downloading: 'Download di SoundTap…',
   installing: 'Installazione di SoundTap…',
   restarting: 'Riavvio…',
+  verifying: 'Verifica di SoundTap…',
+  waitingBose: 'In attesa del software Bose…',
+  whyRelease: 'Impossibile verificare SoundTap. Internet funziona?',
+  whyChanged:
+    'Il diffusore ha smesso di rispondere prima dell’inizio dell’installazione. Cerca di nuovo.',
   apEyebrow: '{name} · ancora un passaggio',
   apTitle: 'Metti il diffusore in modalità di configurazione',
   apText: 'Per questo diffusore l’installazione passa dalla sua rete Wi-Fi.',

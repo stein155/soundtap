@@ -8,7 +8,7 @@ import { getJSON, sendWithin } from '../../../lib/api/http';
 import type { Room } from '../../../hooks/useRooms';
 import { installT } from '../../../native/install/messages';
 import { follow, ProgressStalled } from '../../../lib/install/network';
-import { ContactLost, install } from './useAddSpeaker';
+import { ContactLost, install, whyFailed } from './useAddSpeaker';
 import { AddSpeaker } from '.';
 
 vi.mock('../../../lib/api/http', () => ({ getJSON: vi.fn(), sendWithin: vi.fn() }));
@@ -36,6 +36,7 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   const user = userEvent.setup();
   const onOpen = vi.fn();
   vi.mocked(getJSON)
+    .mockResolvedValueOnce({ id: self.id })
     .mockResolvedValueOnce([study, { ...self, type: self.model, deviceID: self.id }])
     .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
@@ -60,8 +61,16 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   expect(sendWithin).toHaveBeenCalledWith(
     '/api/stock/A0F6FD000001',
     'POST',
-    expect.objectContaining({ body: { confirm: true }, speaker: '' })
+    expect.objectContaining({ body: { confirm: true }, speaker: self.id })
   );
+  // Every request after the first goes to the speaker that answered it, even when
+  // soundtap.local moves to another speaker meanwhile.
+  expect(
+    vi
+      .mocked(getJSON)
+      .mock.calls.slice(1)
+      .map((call) => call[1])
+  ).toEqual(Array(5).fill(self.id));
   // Named as SoundTap kept it, not by Bose's default name.
   expect(view.queryByText(/Study/u)).toBeNull();
   await user.click(view.getByText('Go to Zolder'));
@@ -71,7 +80,7 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
 // A web page does nothing with setup mode: it only names the keys. (The app's own way through
 // setup mode is not tested here: this test environment is the web page.)
 it('says when it finds nothing, with the keys for setup mode', async () => {
-  vi.mocked(getJSON).mockResolvedValueOnce([]);
+  vi.mocked(getJSON).mockResolvedValueOnce({ id: self.id }).mockResolvedValueOnce([]);
   const view = renderWithI18n(
     <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
   );
@@ -87,7 +96,7 @@ it('says when it finds nothing, with the keys for setup mode', async () => {
 it('lists a speaker on Bose software even while a room still holds its address', async () => {
   const stale: Room = { ...self, id: 'SN0002', name: 'Zolder', ip: study.ip, self: false };
   const kitchen: Room = { ...self, id: 'SN0003', name: 'Kitchen', ip: '192.0.2.3', self: false };
-  vi.mocked(getJSON).mockResolvedValueOnce([study]);
+  vi.mocked(getJSON).mockResolvedValueOnce({ id: self.id }).mockResolvedValueOnce([study]);
   const view = renderWithI18n(
     <AddSpeaker rooms={[self, stale, kitchen]} speakerName="Living room" onOpen={vi.fn()} />
   );
@@ -103,6 +112,7 @@ it('lists a speaker on Bose software even while a room still holds its address',
 it('offers no app when Bose software does not start the install', async () => {
   const user = userEvent.setup();
   vi.mocked(getJSON)
+    .mockResolvedValueOnce({ id: self.id })
     .mockResolvedValueOnce([study])
     .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` });
@@ -164,6 +174,7 @@ it('stops polling when contact stays lost', async () => {
 it('offers a read-only check after a missed start reply', async () => {
   const user = userEvent.setup();
   vi.mocked(getJSON)
+    .mockResolvedValueOnce({ id: self.id })
     .mockResolvedValueOnce([study])
     .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
@@ -181,6 +192,51 @@ it('offers a read-only check after a missed start reply', async () => {
   await user.click(view.getByText('Check status'));
   expect(await view.findByText('SoundTap is installed!')).toBeVisible();
   expect(sendWithin).toHaveBeenCalledTimes(1);
+});
+
+// The speaker answers the start at once and verifies SoundTap on its own, so a phone
+// that sleeps or drops the request no longer stops the install.
+it('shows the speaker checking SoundTap, then why it could not start', async () => {
+  vi.useFakeTimers();
+  try {
+    const show = vi.fn();
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+      .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', stage: 'verifying', percent: 40 })
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', stage: 'starting', percent: 100 })
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', stage: 'failed', reason: 'release' });
+    vi.mocked(sendWithin).mockResolvedValueOnce({ status: 'ok', stage: 'verifying' });
+    const result = install(study, installT('en'), () => false, { show, recheck: false });
+    const why = result.then(
+      () => null,
+      (err: unknown) => whyFailed(err)
+    );
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await why).toBe('whyRelease');
+    expect(show).toHaveBeenCalledWith(40, 'verifying');
+    expect(show).toHaveBeenCalledWith(0, 'waitingBose');
+    expect(sendWithin).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('follows Bose once the speaker has started it', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', stage: 'verifying', percent: 10 })
+      .mockResolvedValueOnce({ xml: '<state>DOWNLOADING</state>', stage: 'started' })
+      .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+      .mockResolvedValueOnce({ done: true });
+    const result = install(study, installT('en'), () => false, { show: vi.fn(), recheck: false });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await result).toBe('done');
+    expect(sendWithin).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 const track = async (recheck = false) =>
