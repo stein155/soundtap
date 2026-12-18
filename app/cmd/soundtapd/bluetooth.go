@@ -113,6 +113,10 @@ func wireBluetoothPair(ctx context.Context, speaker *speakerstate.Speaker, log *
 		})
 		agent.OnPaired(func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) })
 		agent.OnLinkLost(func() { recallLostPhone(ctx, speaker, log) })
+		agent.OnPhoneLeft(standbyWhenPhoneLeft(ctx, speaker,
+			func() bool { return bluetoothPhoneConnected(ctx) },
+			func() bool { return firmwareActive.Load() || bcoUpdating() },
+			phoneLeftGrace, log.With("comp", "bt-follow")))
 
 		btPair = func() {
 			cctx, cancel := context.WithTimeout(ctx, bluetoothPairTimeout)

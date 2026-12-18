@@ -89,6 +89,7 @@ type Agent struct {
 	wantTrack func() bool // see OnTrack
 	setTrack  func(string, Track)
 	linkLost  func() // see OnLinkLost
+	phoneLeft func() // see OnPhoneLeft
 	paired    func() // see OnPaired
 }
 
@@ -98,7 +99,7 @@ func New(log *slog.Logger, name func() string) *Agent {
 	return &Agent{
 		log: log, now: time.Now, bus: sysbus.Address, name: name,
 		mu: sync.Mutex{}, conn: nil, until: time.Time{}, closing: false, alias: "",
-		wantTrack: nil, setTrack: nil, linkLost: nil, paired: nil,
+		wantTrack: nil, setTrack: nil, linkLost: nil, phoneLeft: nil, paired: nil,
 	}
 }
 

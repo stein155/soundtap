@@ -175,6 +175,11 @@ line pointing at the bus config.
    "stop" arrives. Expect: still on Bluetooth (the stale stop is ignored).
 4. **Exclusivity** — only one music source drives the amp at a time; starting a new source
    silences the previous (no two streams mixed).
+5. **Bluetooth disconnect** — Bluetooth playing, then disconnect the speaker on the phone (or
+   turn the phone's Bluetooth off). Expect: about 5 s later the speaker fades out and goes to
+   standby as from the power key. Reconnecting within those 5 s keeps Bluetooth; a disconnect
+   while another source plays, while the speaker follows a group, or during an update changes
+   nothing.
 
 ## D. Snapcast multi-room
 

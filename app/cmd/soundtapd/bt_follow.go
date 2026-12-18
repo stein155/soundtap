@@ -164,3 +164,48 @@ func recallLostPhone(ctx context.Context, speaker *speakerstate.Speaker, log *sl
 		}
 	}
 }
+
+// phoneLeftGrace is how long a phone that disconnected itself may take to come back before
+// the speaker goes to standby: a phone that reconnects at once (switching its own audio
+// route, a Bluetooth toggle flicked off and on) keeps the speaker on Bluetooth.
+const phoneLeftGrace = 5 * time.Second
+
+// phoneLeftEndsBluetooth decides, once the grace is over, whether the phone's disconnect
+// ended Bluetooth: it is still the source (not another one the user picked meanwhile, and
+// not a group this speaker follows, whose source is MULTIROOM), no phone is connected, and
+// no firmware install or network card update runs.
+func phoneLeftEndsBluetooth(source string, phoneConnected, updating bool) bool {
+	return source == sourceBluetooth && !phoneConnected && !updating
+}
+
+// standbyWhenPhoneLeft is the hook for a phone that closed its link: when Bluetooth was the
+// source then, and the grace ends with phoneLeftEndsBluetooth, the speaker goes to standby
+// the way auto-off and the power key do. A link that timed out instead (out of range) keeps
+// waiting for the phone (recallLostPhone).
+func standbyWhenPhoneLeft(
+	ctx context.Context, speaker *speakerstate.Speaker, connected, updating func() bool,
+	grace time.Duration, log *slog.Logger,
+) func() {
+	return func() {
+		if speaker.StatusSnapshot().Source != sourceBluetooth {
+			return
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(grace):
+		}
+
+		if !phoneLeftEndsBluetooth(speaker.StatusSnapshot().Source, connected(), updating()) {
+			return
+		}
+
+		log.Info("bluetooth: the phone disconnected, entering standby")
+
+		err := speaker.EnterStandby(ctx)
+		if err != nil {
+			log.Warn("standby after the phone left", "err", err)
+		}
+	}
+}

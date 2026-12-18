@@ -158,3 +158,58 @@ func TestYieldBluetoothWithNothingRoutedReturnsAtOnce(t *testing.T) {
 		t.Fatal("woke bt.sh with nothing of Bluetooth's on the bus")
 	}
 }
+
+func TestPhoneLeftEndsBluetooth(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		name              string
+		source            string
+		connected, update bool
+		want              bool
+	}{
+		{"the phone left Bluetooth", sourceBluetooth, false, false, true},
+		{"the phone came back in the grace", sourceBluetooth, true, false, false},
+		{"the user picked another source", "TUNEIN", false, false, false},
+		{"this speaker follows a group", "MULTIROOM", false, false, false},
+		{"already in standby", "STANDBY", false, false, false},
+		{"an install or update runs", sourceBluetooth, false, true, false},
+	} {
+		if got := phoneLeftEndsBluetooth(row.source, row.connected, row.update); got != row.want {
+			t.Errorf("%s: got %v, want %v", row.name, got, row.want)
+		}
+	}
+}
+
+func TestStandbyWhenPhoneLeft(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	never := func() bool { return false }
+
+	speaker := speakerstate.New()
+	_ = speaker.SetSource(ctx, sourceBluetooth)
+	standbyWhenPhoneLeft(ctx, speaker, never, never, time.Millisecond, slog.Default())()
+
+	if !speaker.IsStandby() {
+		t.Fatal("a phone that left Bluetooth did not end in standby")
+	}
+
+	// A phone that reconnects within the grace keeps Bluetooth.
+	back := speakerstate.New()
+	_ = back.SetSource(ctx, sourceBluetooth)
+	standbyWhenPhoneLeft(ctx, back, func() bool { return true }, never, time.Millisecond, slog.Default())()
+
+	if back.IsStandby() {
+		t.Fatal("standby although the phone came back")
+	}
+
+	// A phone that disconnects while another source plays changes nothing.
+	other := speakerstate.New()
+	_ = other.SetSource(ctx, "AIRPLAY")
+	standbyWhenPhoneLeft(ctx, other, never, never, time.Millisecond, slog.Default())()
+
+	if other.IsStandby() {
+		t.Fatal("standby for a phone that left while Bluetooth was not the source")
+	}
+}

@@ -9,18 +9,31 @@ import (
 	"github.com/stein155/soundtap/app/internal/safego"
 )
 
-// reasonTimeout is BlueZ's Device1.Disconnected reason for a link that was lost (the phone
-// walked out of range) rather than closed by either side.
-const reasonTimeout = "org.bluez.Reason.Timeout"
+// BlueZ's Device1.Disconnected reasons: reasonTimeout for a link that was lost (the phone
+// walked out of range) rather than closed by either side, reasonRemote for one the phone
+// closed (its user disconnected the speaker or turned Bluetooth off).
+const (
+	reasonTimeout = "org.bluez.Reason.Timeout"
+	reasonRemote  = "org.bluez.Reason.Remote"
+)
 
 // OnLinkLost sets what runs when a connected device's link times out. Stock retries the
-// paired list then; a phone whose user disconnected it on purpose (reason Remote) is left
-// alone.
+// paired list then; a phone whose user disconnected it on purpose (reason Remote) is not
+// retried but goes to OnPhoneLeft, which can put the speaker in standby.
 func (a *Agent) OnLinkLost(f func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	a.linkLost = f
+}
+
+// OnPhoneLeft sets what runs when a connected device closed its link itself (reason Remote):
+// the phone's user is done with the speaker.
+func (a *Agent) OnPhoneLeft(f func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.phoneLeft = f
 }
 
 // OnPaired sets what runs once a device has paired and been trusted in the window, so the
@@ -34,18 +47,26 @@ func (a *Agent) OnPaired(f func()) {
 
 // deviceDisconnected handles Device1.Disconnected(reason, message), BlueZ 5.68 and later.
 func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
-	if len(sig.Body) == 0 || sig.Body[0] != reasonTimeout {
+	if len(sig.Body) == 0 {
 		return
 	}
 
 	a.mu.Lock()
-	lost := a.linkLost
+	hooks := map[any]func(){reasonTimeout: a.linkLost, reasonRemote: a.phoneLeft}
 	a.mu.Unlock()
 
-	if lost == nil {
+	run := hooks[sig.Body[0]]
+	if run == nil {
 		return
 	}
 
-	a.log.Info("bluetooth link lost", "device", sig.Path)
-	safego.Go("bluez.linkLost", func() { lost() })
+	if sig.Body[0] == reasonTimeout {
+		a.log.Info("bluetooth link lost", "device", sig.Path)
+		safego.Go("bluez.linkLost", run)
+
+		return
+	}
+
+	a.log.Info("bluetooth phone disconnected", "device", sig.Path)
+	safego.Go("bluez.phoneLeft", run)
 }

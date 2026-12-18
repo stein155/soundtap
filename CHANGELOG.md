@@ -11,6 +11,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - While a phone plays over Bluetooth, the web app and the phone app pause, resume and skip to the next or previous track on the phone, from the player and the bar at the bottom. The buttons show when the phone offers them; a phone that does not still only shows what plays.
 
+### Changed
+
+- When the phone playing over Bluetooth disconnects from the speaker, or its Bluetooth is turned off, the speaker goes to standby after a few seconds, as from the power key. A phone that reconnects within those seconds keeps playing, and a phone that walks out of range is still called back as before. Nothing changes when another source plays, the speaker follows a group or an update runs.
+
 ### Fixed
 
 - **A phone's volume slider follows the speaker over Bluetooth.** A phone that connected its remote control link before the audio had its request to follow the speaker's volume refused, so changes in the web app, on the keys or the remote made the speaker quieter or louder while the phone's slider stayed put. The Bluetooth stack in the image now accepts that request, with the upstream fix backported.
