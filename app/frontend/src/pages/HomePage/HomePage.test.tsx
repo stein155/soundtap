@@ -67,6 +67,15 @@ beforeEach(() => {
   api.selectUserSource.mockResolvedValue(null);
 });
 
+// Settings through the menu, once its page is there. The first time, a placeholder with the
+// same name and its own Menu button stands in while the page's code loads (PageLoading), and a
+// press on that button is lost when the page replaces it.
+async function openSettings() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  await screen.findByRole('button', { name: /^About SoundTap/u });
+}
+
 describe('HomePage', () => {
   it('opens the presets from the idle bar and plays the tapped slot', async () => {
     render(<App />);
@@ -104,16 +113,13 @@ describe('HomePage', () => {
 
   it('reaches the settings through the menu', async () => {
     render(<App />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-    expect(await screen.findByRole('region', { name: 'Settings' })).toBeInTheDocument();
+    await openSettings();
+    expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument();
   }, 30000);
 
   it('the menu marks Settings, not Just for You, while the settings are open', async () => {
     render(<App />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-    await screen.findByRole('region', { name: 'Settings' });
+    await openSettings();
     await userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
     const menu = await screen.findByRole('dialog', { name: 'Menu' });
     expect(within(menu).getByRole('button', { name: 'Settings' })).toHaveAttribute(

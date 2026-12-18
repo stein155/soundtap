@@ -34,10 +34,12 @@ const openPresets = async () => {
   await home();
   await userEvent.click(screen.getByRole('button', { name: 'Presets' }));
 };
-// Settings sit in the menu from the left.
+// Settings sit in the menu from the left. The page is there once its About row is: until its
+// code has loaded, a placeholder of the same name stands in (PageLoading).
 const openSettings = async () => {
   await userEvent.click(await home());
   await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  await screen.findByRole('button', { name: /^About SoundTap/u });
 };
 // The speaker bar opens the speakers sheet: which speaker this page controls.
 const openSpeakers = async () => {
