@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useRef, useState, type ReactElement } from 'react';
+import { Suspense, useRef, useState, type ReactElement } from 'react';
 import { Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { useMinutesLeft } from '../../../hooks/useMinutesLeft';
@@ -10,7 +10,7 @@ import { measure, type Box, type Measured } from '../../../ui/measure';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
 import { sl } from './look';
-import { SleepChoices } from './Menu';
+import { SleepChoices } from './loadMenu';
 
 interface Props {
   // The running timer's length and end (ms since epoch), or null when none runs.
@@ -54,7 +54,12 @@ export function SleepMenu({ timer, onChange, light = false }: Props): ReactEleme
   const left = useMinutesLeft(timer?.endsAt ?? null);
   const trigger = useRef<Measured>(null);
   const [at, setAt] = useState<Box | null>(null);
-  const open = () => measure(trigger.current, setAt);
+  // The menu's code comes with its first opening, and stays mounted from then on.
+  const [used, setUsed] = useState(false);
+  const open = () => {
+    setUsed(true);
+    measure(trigger.current, setAt);
+  };
   return (
     <View ref={trigger} style={light ? null : { width: '100%' }}>
       <Tap
@@ -68,14 +73,18 @@ export function SleepMenu({ timer, onChange, light = false }: Props): ReactEleme
         <Icon.moon {...glyph(light ? 16 : 18, light ? '#fff' : color.ink3)} />
         <TriggerText light={light} left={timer ? left : null} />
       </Tap>
-      <SleepChoices
-        at={at}
-        start={light}
-        selected={timer?.minutes ?? 0}
-        trigger={trigger}
-        onClose={() => setAt(null)}
-        onChange={onChange}
-      />
+      {used && (
+        <Suspense fallback={null}>
+          <SleepChoices
+            at={at}
+            start={light}
+            selected={timer?.minutes ?? 0}
+            trigger={trigger}
+            onClose={() => setAt(null)}
+            onChange={onChange}
+          />
+        </Suspense>
+      )}
     </View>
   );
 }
