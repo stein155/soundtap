@@ -20,9 +20,13 @@ import { TitleStrip } from './TitleStrip';
 // last, else the first SoundTap speaker the network search finds (discovery.rs in
 // app/desktop), else an address typed in. VITE_SOUNDTAP_GATEWAY pins a development build
 // to the demo server. Installing SoundTap on a Bose speaker is the phone app's for now.
+// As there, a speaker that stops answering, or a move to another network, starts the search
+// again.
 const GATEWAY_PREF = 'soundtap.gateway';
 // How long one network search listens.
 const SEARCH_MS = 5000;
+// How often the speaker in use is asked whether it is still there.
+const CHECK_MS = 15000;
 
 const env: Partial<Record<string, string>> = import.meta.env;
 const pinned = env['VITE_SOUNDTAP_GATEWAY'] ?? '';
@@ -41,6 +45,16 @@ const s = StyleSheet.create({
   },
   searching: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   sub: { ...inheritFont, fontSize: 13, color: color.ink3 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    backgroundColor: color.surface,
+  },
+  rowText: { flex: 1 },
+  rowName: { ...inheritFont, ...weight(600), fontSize: 15, color: color.ink },
   note: {
     ...inheritFont,
     marginTop: 16,
@@ -69,15 +83,59 @@ async function search(): Promise<string | null> {
   return origins.find((_, i) => ok[i] === true) ?? null;
 }
 
+// Asks the speaker in use now and then, when the window comes back and when the network
+// changes, whether it is still there; if not, restart searches again.
+function useStillThere(active: string | null, restart: () => void): void {
+  useEffect(() => {
+    if (pinned || !active) return undefined;
+    let stopped = false;
+    let checking = false;
+    const check = () => {
+      if (checking || document.visibilityState !== 'visible') return;
+      checking = true;
+      answers(active)
+        .then((ok) => {
+          if (!ok && !stopped) restart();
+        })
+        .finally(() => {
+          checking = false;
+        })
+        .catch(() => undefined);
+    };
+    const timer = setInterval(check, CHECK_MS);
+    const now = check;
+    window.addEventListener('online', now);
+    document.addEventListener('visibilitychange', now);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener('online', now);
+      document.removeEventListener('visibilitychange', now);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only updates state
+  }, [active]);
+}
+
 function useGateway(searching: boolean) {
   const [active, setActive] = useState<string | null>(pinned || null);
   const [round, setRound] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [stale, setStale] = useState<string | null>(null);
+  const restart = () => {
+    setFailed(false);
+    setStale(null);
+    setActive(null);
+    setRound((n) => n + 1);
+  };
+  useStillThere(active, restart);
+  const forget = () => {
+    removePref(GATEWAY_PREF);
+    removePref(PREF.rooms);
+    setTargetDevice('');
+    setStale(null);
+  };
   const connect = (origin: string) => {
-    if (origin !== readPref(GATEWAY_PREF)) {
-      removePref(PREF.rooms);
-      setTargetDevice('');
-    }
+    if (origin !== readPref(GATEWAY_PREF)) forget();
     setGateway(origin);
     writePref(GATEWAY_PREF, origin);
     setActive(origin);
@@ -87,7 +145,9 @@ function useGateway(searching: boolean) {
     let stopped = false;
     const find = async () => {
       const kept = readPref(GATEWAY_PREF);
-      const origin = kept && (await answers(kept)) ? kept : await search();
+      const there = kept !== null && kept !== '' && (await answers(kept));
+      if (kept && !there && !stopped) setStale(kept);
+      const origin = there ? kept : await search();
       if (stopped) return;
       if (origin) connect(origin);
       else setFailed(true);
@@ -96,12 +156,9 @@ function useGateway(searching: boolean) {
     return () => {
       stopped = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one search per retry
   }, [active, searching, round]);
-  const again = () => {
-    setFailed(false);
-    setRound((n) => n + 1);
-  };
-  return { active, failed, connect, again };
+  return { active, failed, stale, connect, forget, again: restart };
 }
 
 // Draws the app once a speaker is known; until then the search, and the address to type.
@@ -109,7 +166,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   const { lang, t } = useI18n();
   const at = appT(lang);
   const [typing, setTyping] = useState(false);
-  const { active, failed, connect, again } = useGateway(!typing);
+  const { active, failed, stale, connect, forget, again } = useGateway(!typing);
   if (active) return <View style={{ flex: 1 }}>{children}</View>;
   if (typing) {
     return (
@@ -134,6 +191,17 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
             </View>
           )}
         </View>
+        {stale && (
+          <View style={s.row}>
+            <View style={s.rowText}>
+              <Text style={s.rowName}>{stale}</Text>
+              <Text style={s.sub}>{t('offline')}</Text>
+            </View>
+            <Button variant="ghost" onPress={forget}>
+              {t('wifiForget')}
+            </Button>
+          </View>
+        )}
         <Text style={s.note}>{at(failed ? 'sameWifi' : 'opensAtOnce')}</Text>
         <View style={[o.actions, { marginTop: 'auto', paddingHorizontal: 24, paddingBottom: 28 }]}>
           {failed && (
