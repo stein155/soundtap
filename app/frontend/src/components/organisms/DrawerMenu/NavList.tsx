@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
@@ -26,14 +26,19 @@ export interface NavTargets {
 }
 
 // A name beside a rail's icon, in the app's ink, while the pointer or the keyboard's focus
-// is on it. The button carries the name as its label as well, so nothing hangs on this.
+// is on it, or for a moment after a finger holds it (a touch screen has no pointer). The
+// button carries the name as its label as well, so nothing hangs on this.
+const TIP_HELD_MS = 1500;
+
 function Tooltip({ children }: { readonly children: string }): ReactElement {
   return (
     <View aria-hidden style={m.tip}>
       <View style={m.tipArrow} />
-      <Text numberOfLines={1} style={m.tipText}>
-        {children}
-      </Text>
+      <View style={m.tipBox}>
+        <Text numberOfLines={1} style={m.tipText}>
+          {children}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -58,6 +63,12 @@ function Row({
   readonly children: string;
 }): ReactElement {
   const compact = variant === 'rail';
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!held) return undefined;
+    const done = setTimeout(() => setHeld(false), TIP_HELD_MS);
+    return () => clearTimeout(done);
+  }, [held]);
   const fixed = variant !== 'drawer';
   const bar = active && { boxShadow: `inset ${fixed ? 4 : 5}px 0 0 ${source ?? color.ink}` };
   return (
@@ -65,6 +76,7 @@ function Row({
       current={active}
       label={compact ? children : undefined}
       onPress={onPress}
+      onLongPress={compact ? () => setHeld(true) : undefined}
       style={[
         m.row,
         variant === 'sidebar' && m.sideRow,
@@ -82,7 +94,7 @@ function Row({
         <>
           <View style={[m.icon, !active && m.grey]}>{icon}</View>
           {compact ? (
-            (hovered || focused) && <Tooltip>{children}</Tooltip>
+            (hovered || focused || held) && <Tooltip>{children}</Tooltip>
           ) : (
             <Text style={[m.text, active && m.on]}>{children}</Text>
           )}

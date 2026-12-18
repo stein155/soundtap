@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { AboveDock } from '../../../ui/aboveDock';
 import { useEnter } from '../../../ui/motion';
+import { WindowTop } from '../../../ui/windowTop';
 import { PageEnter } from '../../../ui/pageEnter';
 import { appFrame, asDiv, color, dockRoom, noLayer, noScrollbar } from '../../../ui/tokens';
 
@@ -105,10 +106,12 @@ export function AppShell({
       {hasNav ? (
         <View style={[s.middle, s.beside]}>
           {nav}
-          <View style={[s.middle, s.column]}>{content}</View>
+          <View style={[s.middle, s.column]}>
+            <WindowTop.Provider value>{content}</WindowTop.Provider>
+          </View>
         </View>
       ) : (
-        content
+        <WindowTop.Provider value>{content}</WindowTop.Provider>
       )}
       {overlays}
     </View>

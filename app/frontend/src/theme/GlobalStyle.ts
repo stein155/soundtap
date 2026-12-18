@@ -100,7 +100,7 @@ export const globalCss = `
     position: fixed;
     visibility: hidden;
     pointer-events: none;
-    padding-top: var(--inset-top, env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
   }
 

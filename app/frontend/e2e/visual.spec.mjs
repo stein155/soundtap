@@ -15,11 +15,16 @@ const tap = (p, name) =>
     .first()
     .click();
 
-// A page from the menu drawer.
+// A page from the menu: the drawer on a phone, the menu beside the page in a wider window.
 const menu = async (p, name) => {
-  await tap(p, 'Menu');
-  await p.waitForTimeout(500);
-  await p.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name }).first().click();
+  const button = p.getByRole('button', { name: 'Menu' });
+  if (await button.isVisible()) {
+    await button.click();
+    await p.waitForTimeout(500);
+    await p.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name }).first().click();
+    return;
+  }
+  await p.getByRole('navigation', { name: 'Menu' }).getByRole('button', { name }).first().click();
 };
 
 // Settings, then one row after the other: each waits for the one before it. The newest
@@ -98,23 +103,32 @@ const SCENES = {
   },
 };
 
+// A phone has the drawer, a smaller window the rail of icons, a wide one the sidebar.
 const SIZES = {
   phone: { width: 390, height: 844 },
+  rail: { width: 960, height: 720 },
   desktop: { width: 1280, height: 800 },
+};
+
+// Which scenes each size takes: the desktop layout differs from the phone's in the home page
+// and its layers, and the rail only in the menu beside the page.
+const takes = (size, scene) => {
+  if (size === 'phone') return true;
+  if (size === 'rail') return scene === 'home' || scene === 'spotify';
+  return scene !== 'menu' && !scene.startsWith('settings-');
 };
 
 for (const scheme of ['light', 'dark']) {
   for (const [size, viewport] of Object.entries(SIZES)) {
     for (const [scene, steps] of Object.entries(SCENES)) {
-      // The desktop layout differs from the phone's in the home page and its layers.
-      if (size === 'desktop' && scene.startsWith('settings-')) continue;
+      if (!takes(size, scene)) continue;
       test(`${scene} ${size} ${scheme}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         // The demo's recent stations stopped on fixed days: "31 days ago" must not drift.
         await page.clock.setFixedTime(new Date('2026-12-09T20:00:00Z'));
         await page.goto('/');
-        await page.getByRole('button', { name: 'Menu' }).waitFor();
+        await page.getByRole('banner').first().waitFor();
         await page.waitForTimeout(1200);
         await steps(page);
         await page.mouse.move(0, 0); // no hover on what was tapped

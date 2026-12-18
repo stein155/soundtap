@@ -2,7 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { useEscape } from '../../../hooks/useEscape';
 import { useI18n } from '../../../lib/i18n';
 import { AboveDock } from '../../../ui/aboveDock';
@@ -13,6 +20,7 @@ import { color, dim, radius } from '../../../ui/tokens';
 import { isTV } from '../../../ui/tv';
 import { useDesktop } from '../../../ui/useDesktop';
 import { NAV_WIDTH, useNav } from '../../../ui/useNav';
+import { WindowTop } from '../../../ui/windowTop';
 import { frameStyle, type SheetFrame } from './frames';
 import { LayerMotion } from './gesture';
 import { LayerHost } from './host';
@@ -39,12 +47,13 @@ interface Props {
 // middle, with the app still around it. Now playing keeps the app's width: it is a picture.
 const PHONE = 440;
 const COLUMN = 560;
-const SHELL = 1024;
+// A dialog's margin from the window's edges (center).
+const DIALOG_GUTTER = 24;
 
 const s = StyleSheet.create({
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   left: { alignItems: 'flex-start', justifyContent: 'flex-start' },
-  center: { justifyContent: 'center', padding: 24 },
+  center: { justifyContent: 'center', padding: DIALOG_GUTTER },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: dim },
   sheet: {
     width: '100%',
@@ -82,9 +91,20 @@ const s = StyleSheet.create({
 // leave focusable out of Pressable's props.)
 const dimFocus = (): object => (isTV() ? { accessible: false, focusable: false } : {});
 
-function widthFor(desktop: boolean, frame: SheetFrame | undefined): number {
+// The player as wide as the page's column beside the menu (column); any other layer a
+// column of reading width.
+function widthFor(desktop: boolean, frame: SheetFrame | undefined, column: number): number {
   if (!desktop) return PHONE;
-  return frame === 'player' ? SHELL : COLUMN;
+  return frame === 'player' ? column : COLUMN;
+}
+
+// With the menu beside the page, a layer stands over the page's column and leaves the menu
+// (and on macOS the window's buttons) clear; its shade still covers both.
+function useBesideMenu(variant: SheetVariant): { menu: number; beside: false | ViewStyle } {
+  const nav = useNav();
+  const menu = nav === 'drawer' ? 0 : NAV_WIDTH[nav];
+  const gutter = variant === 'dialog' ? DIALOG_GUTTER : 0;
+  return { menu, beside: menu > 0 && { paddingLeft: menu + gutter } };
 }
 
 // How the layer moves with its motion: a sheet slides, the drawer comes from the left, a
@@ -144,10 +164,7 @@ export function SheetModal({
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useInsets();
   const desktop = useDesktop();
-  // With the menu beside the page, a layer stands over the page's column and leaves the menu
-  // (and on macOS the window's buttons) clear; its shade still covers both.
-  const nav = useNav();
-  const beside = nav === 'drawer' ? undefined : { paddingLeft: NAV_WIDTH[nav] };
+  const { menu, beside } = useBesideMenu(variant);
   const [motion] = useState(() => new LayerMotion());
   const drawer = variant === 'drawer';
   const sheetHeight = variant === 'sheet' ? height - Math.max(56, top + 8) : height;
@@ -159,12 +176,12 @@ export function SheetModal({
   // On top once its window is up: a row asking for the remote's focus before that asks in
   // vain (ui/tvFocus.native.tsx).
   const layer = useLayerOpen(shown && drawn);
-  const wide = widthFor(desktop, frame);
+  const wide = widthFor(desktop, frame, width - menu);
   const look = {
     sheet: [s.sheet, { height: sheetHeight, maxWidth: wide }],
     full: [s.sheet, s.full, { height, maxWidth: wide }],
     page: [s.sheet, s.full, { height, maxWidth: wide }],
-    drawer: [s.drawer, desktop && { marginLeft: Math.max(0, (width - SHELL) / 2) }],
+    drawer: [s.drawer],
     dialog: [s.dialog],
   }[variant];
   const body = typeof children === 'function' ? children(onClose) : children;
@@ -205,7 +222,9 @@ export function SheetModal({
         >
           <SheetScroll.Provider value={motion.report}>
             <AboveDock.Provider value={false}>
-              <LayerId.Provider value={layer}>{body}</LayerId.Provider>
+              <LayerId.Provider value={layer}>
+                <WindowTop.Provider value={false}>{body}</WindowTop.Provider>
+              </LayerId.Provider>
             </AboveDock.Provider>
           </SheetScroll.Provider>
         </Animated.View>

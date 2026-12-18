@@ -11,3 +11,6 @@ export const windowButtons: WindowButtons = null;
 
 // What makes an element a handle that moves the window: nothing outside the desktop app.
 export const dragRegion = {};
+
+// Whether the page draws the window's buttons (WindowControls).
+export const hasWindowControls = false;

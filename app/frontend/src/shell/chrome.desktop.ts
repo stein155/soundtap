@@ -19,3 +19,6 @@ export const windowButtons: WindowButtons = system();
 // Tauri moves the window by an element with this attribute, and a double click on it
 // maximizes the window.
 export const dragRegion = mark('tauriDragRegion');
+
+// Whether the page draws the window's buttons (WindowControls).
+export const hasWindowControls = windowButtons === 'win' || windowButtons === 'linux';

@@ -39,11 +39,12 @@ export const m = StyleSheet.create({
   // A fixed menu marks its page's row, and a row under the pointer.
   fixedOn: { backgroundColor: color.press },
   hovered: { backgroundColor: color.press },
+  // As tall as its row, so the name sits level with the icon.
   tip: {
     position: 'absolute',
     left: 64,
-    top: '50%',
-    transform: [{ translateY: '-50%' }],
+    top: 0,
+    bottom: 0,
     zIndex: 2,
     flexDirection: 'row',
     alignItems: 'center',
@@ -59,16 +60,18 @@ export const m = StyleSheet.create({
     borderBottomColor: 'transparent',
     borderRightColor: color.ink,
   },
-  tipText: {
-    ...inheritFont,
-    ...weight(700),
+  tipBox: {
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 6,
+    backgroundColor: color.ink,
+    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.18)',
+  },
+  tipText: {
+    ...inheritFont,
+    ...weight(700),
     fontSize: 12.8,
     letterSpacing: 0.5,
     color: color.surface,
-    backgroundColor: color.ink,
-    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.18)',
   },
 });

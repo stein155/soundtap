@@ -6,7 +6,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
 import type { SubPageAction } from '../../../hooks/useSubPage';
+import { WindowControls } from '../../../shell/WindowControls';
 import { Tap } from '../../../ui/Tap';
+import { useTitleBar } from '../../../ui/windowTop';
 import {
   asDiv,
   color,
@@ -36,6 +38,8 @@ const s = StyleSheet.create({
   side: { ...asDiv, width: 44, flexShrink: 0, flexDirection: 'row', alignItems: 'center' },
   wide: { width: 88 },
   end: { justifyContent: 'flex-end' },
+  // Room for the window's buttons beside the bar's own (WindowControls).
+  grow: { width: 'auto', minWidth: 44 },
   field: {
     ...asDiv,
     flexGrow: 1,
@@ -111,8 +115,10 @@ export function SheetHeader({
   const hasField = Boolean(field);
   const Glyph = action && !hasField ? Icon[action.icon] : null;
   const wide = Glyph !== null && s.wide;
+  // At the window's top in the desktop app the bar is its title bar too (shell/chrome.ts).
+  const { drag, buttons } = useTitleBar();
   return (
-    <View role="banner" style={s.header}>
+    <View role="banner" {...drag} style={s.header}>
       {hasField ? (
         <View style={s.field}>{field}</View>
       ) : (
@@ -127,7 +133,7 @@ export function SheetHeader({
           <HeaderTitle headline={headline} />
         </>
       )}
-      <View style={[s.side, s.end, wide]}>
+      <View style={[s.side, s.end, wide, buttons && s.grow]}>
         {action && Glyph && (
           <Tap
             label={action.label}
@@ -143,6 +149,7 @@ export function SheetHeader({
             <Icon.close width={22} height={22} strokeWidth={2} style={glyph} />
           </Tap>
         )}
+        {buttons && <WindowControls />}
       </View>
     </View>
   );

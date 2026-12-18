@@ -74,10 +74,8 @@ export const mono = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas
 
 export const font = "'Montserrat Variable', -apple-system, sans-serif";
 
-// A height or padding plus the device's safe area at that edge. --inset-top stands in for the
-// top one where the page draws under a window's title bar (shell/platform.desktop.ts).
-export const safeTop = (px: number): string =>
-  css(`calc(${px}px + var(--inset-top, env(safe-area-inset-top)))`);
+// A height or padding plus the device's safe area at that edge.
+export const safeTop = (px: number): string => css(`calc(${px}px + env(safe-area-inset-top))`);
 export const safeBottom = (px: number): string =>
   css(`calc(${px}px + env(safe-area-inset-bottom))`);
 // A height or padding plus the part of the bottom safe area below the phone's home
@@ -87,7 +85,7 @@ export const safeBottomPad = (px: number, clear: number): string =>
 // The same, pulled back out: a bar that overlaps the padding below it.
 export const pullBottom = (px: number): string =>
   css(`calc(-${px}px - env(safe-area-inset-bottom))`);
-export const insetTop = css('var(--inset-top, env(safe-area-inset-top))');
+export const insetTop = css('env(safe-area-inset-top)');
 export const insetBottom = css('env(safe-area-inset-bottom)');
 
 // The docked player and speaker bars: over the foot of the page, pinned to the bottom of

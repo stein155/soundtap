@@ -23,6 +23,8 @@ const s = StyleSheet.create({
   top: { flexShrink: 0, height: safeTop(56), backgroundColor: color.surface },
   topRail: { marginRight: -1 },
   list: { paddingVertical: 8 },
+  // Without the strip above, the first row keeps clear of a tablet's status bar.
+  listTop: { paddingTop: safeTop(8) },
 });
 
 // The menu beside the page where the window has room for it (ui/useNav.ts): open for good
@@ -33,12 +35,11 @@ export function SideNav({
 }: NavTargets & { readonly mode: FixedNav }): ReactElement {
   const { t } = useI18n();
   const rail = mode === 'rail';
+  const strip = rail || windowButtons === 'mac';
   return (
     <View role="navigation" aria-label={t('menu')} style={[s.side, { width: NAV_WIDTH[mode] }]}>
-      {(rail || windowButtons === 'mac') && (
-        <View {...dragRegion} style={[s.top, rail && s.topRail]} />
-      )}
-      <View style={s.list}>
+      {strip && <View {...dragRegion} style={[s.top, rail && s.topRail]} />}
+      <View style={[s.list, !strip && s.listTop]}>
         <NavList {...targets} variant={mode} />
       </View>
     </View>

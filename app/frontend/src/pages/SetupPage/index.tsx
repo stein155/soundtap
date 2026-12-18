@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import { TitleStrip } from '../../shell/TitleStrip';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Button } from '../../components/atoms/Button';
@@ -238,13 +239,16 @@ export function SetupPage(): ReactElement {
   return (
     <AppShell
       page={
-        <ScrollView style={st.page} contentContainerStyle={st.pageIn}>
-          {step === 1 ? (
-            <NameStep speaker={speaker} onNext={() => setStep(2)} />
-          ) : (
-            <WifiStep speaker={speaker} />
-          )}
-        </ScrollView>
+        <>
+          <TitleStrip />
+          <ScrollView style={st.page} contentContainerStyle={st.pageIn}>
+            {step === 1 ? (
+              <NameStep speaker={speaker} onNext={() => setStep(2)} />
+            ) : (
+              <WifiStep speaker={speaker} />
+            )}
+          </ScrollView>
+        </>
       }
     />
   );
