@@ -89,7 +89,7 @@ type Model struct {
 	// (APConfig-<model>.xml): network sources and AUX. 0 means 1.
 	WifiAttenuation, AuxAttenuation float64
 	// AuxCapture is the ALSA capture node of the analogue input. Under the mainline
-	// kernel AUX plays through it (aux.go); "" means the model has none.
+	// kernel AUX plays through it (aux_input.go); "" means the model has none.
 	AuxCapture string
 }
 
@@ -560,7 +560,7 @@ func Current() (Model, error) {
 }
 
 // withoutUnroutedAux drops AUX when nothing routes the analogue input to the amplifier:
-// neither stock snd-shelby2's source node nor a capture node for aux.go is there.
+// neither stock snd-shelby2's source node nor a capture node for aux_input.go is there.
 // Selectable but silent reads as a broken speaker.
 func withoutUnroutedAux(profile *Model) Model {
 	routed := *profile

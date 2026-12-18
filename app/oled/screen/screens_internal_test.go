@@ -78,7 +78,7 @@ func goldenScreens() map[string]func() *Frame {
 		"stream":         func() *Frame { return Song(noCorner(), "Sun Goes Down", "Robin Schulz", 0, 0) },
 		"playback-error": func() *Frame { return noticeOf(IconWarn, "Afspeelfout", "", false, 0) },
 		"multiroom":      func() *Frame { return noticeOf(IconGroup, "Spotify", "Met Woonkamer", false, 0) },
-		"aux":            func() *Frame { return noticeOf(IconAux, "AUX", "Externe ingang", false, 0) },
+		"aux-input":      func() *Frame { return noticeOf(IconAux, "AUX", "Externe ingang", false, 0) },
 		"dimmed":         func() *Frame { return Ambient("NPO Radio 2", 3, -2) },
 		"bt-device":      func() *Frame { return noticeOf(IconBluetooth, "iPhone van Sanne", "", false, 0) },
 		"bt-pairing":     func() *Frame { return noticeOf(IconBluetooth, "Koppelen…", "Zoek naar Keuken", false, 0) },

@@ -71,16 +71,9 @@ jobs:
       run:
         shell: bash
     steps:
-      # Only what the app is built from: Windows cannot check out the whole tree, whose Go
-      # sources hold a file named aux.go, a name Windows reserves.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /app/frontend/
-            /app/desktop/
-            /os/VERSION
 
       - name: The version
         id: version
