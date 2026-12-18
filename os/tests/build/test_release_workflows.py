@@ -239,33 +239,59 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("required_reviewers", release_all)
         self.assertIn("  rollout:\n    needs: announce\n", release_all)
         self.assertIn("  announce:\n    needs: [preflight, release-os]\n    if: needs.preflight.outputs.alpha == 'true'", release_all)
-        # The desktop apps go into the draft before it is published.
-        for job, needs in (("publish-os", "release-os, desktop"),):
+        # Only the speaker release and the approval: the desktop apps never hold it back.
+        for job, needs in (("publish-os", "release-os"),):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn(f"needs: [{needs}, rollout]\n", block, job)
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
             self.assertIn("      publish: true\n", block, job)
             self.assertIn("    secrets: inherit", block.splitlines(), job)
+        # No job waits for the desktop apps, and they can still go into a release that is
+        # already published, adding files without replacing any.
+        self.assertNotRegex(release_all, r"needs: .*\bdesktop\b")
+        desktop = (root / ".github/workflows/desktop.yml").read_text()
+        self.assertNotIn("is not a draft", desktop)
+        self.assertIn('if [ "$draft" = true ]; then clobber=--clobber; fi', desktop)
         # The feeds are no job of their own and no commit to main: sign-release.sh attaches them
         # to the release it publishes.
         self.assertNotIn("\n  feed:\n", release_all)
         self.assertFalse((root / ".github/workflows/feed-update.yml").exists())
 
     def test_the_app_goes_to_the_open_test_after_the_publish(self) -> None:
-        """An alpha's app goes to Play's beta track after publish-os (so after the rollout approval), built from the tag just released.
+        """An alpha's app is built beside the speaker build and goes to Play's beta track after publish-os (so after the rollout approval).
 
-        The call must inherit the Play upload secrets because they are repository secrets.
+        The bundle is built from the release commit as the tag it gets; only the upload waits.
+        Both calls must inherit the Play upload secrets because they are repository secrets.
         A release (X.Y.Z) is published by a sign.yml dispatch outside this run, so its app goes by
         a dispatch of play.yml (RELEASING.md). Production stays a manual dispatch as well.
         """
+        build = release_all.split("\n  play-build:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("    needs: preflight\n", build)
+        self.assertIn("      step: build\n", build)
+        self.assertIn("      version: ${{ needs.preflight.outputs.tag }}", build.splitlines())
+        self.assertIn('echo "tag=$tag" >> "$GITHUB_OUTPUT"', release_all)
         block = release_all.split("\n  play-app:\n", 1)[1]
-        self.assertIn("needs: [preflight, release-os, publish-os]\n", block)
-        self.assertIn("if: needs.preflight.outputs.alpha == 'true'\n", block)
-        self.assertIn("uses: ./.github/workflows/play.yml\n", block)
-        self.assertIn("      track: beta\n", block)
+        self.assertIn("needs: [preflight, release-os, play-build, publish-os]\n", block)
+        self.assertIn("      step: upload\n", block)
         self.assertIn("      version: ${{ needs.release-os.outputs.tag }}\n", block)
-        self.assertNotIn("production", block)
-        self.assertIn("    secrets: inherit", block.splitlines())
+        for b in (build, block):
+            self.assertIn("if: needs.preflight.outputs.alpha == 'true'\n", b)
+            self.assertIn("uses: ./.github/workflows/play.yml\n", b)
+            self.assertIn("      track: beta\n", b)
+            self.assertNotIn("production", b)
+            self.assertIn("    secrets: inherit", b.splitlines())
+        # play.yml: the bundle is an artifact, and the upload takes that very file.
+        bundle = play.split("\n  bundle:\n", 1)[1].split("\n\n", 1)[0]
+        upload = play.split("\n  play:\n", 1)[1]
+        self.assertIn("if: inputs.what == 'release' && inputs.step != 'upload'", bundle)
+        self.assertIn("bundleRelease", bundle)
+        self.assertIn("name: play-bundle", bundle)
+        self.assertIn('test "v$(tr -d \' \\n\' < os/VERSION)" = "$WANT"', bundle)
+        self.assertIn("if: inputs.step != 'build' && !failure() && !cancelled()", upload)
+        self.assertIn("name: play-bundle", upload)
+        self.assertNotIn("bundleRelease", upload)
+        self.assertIn("--aab android/app/build/outputs/bundle/release/app-release.aab", upload)
+        self.assertIn("environment: google-play", upload)
         # play.yml: called and dispatched; a caller's version must be the checkout's newest tag.
         self.assertIn("  workflow_dispatch:\n", play)
         self.assertIn("  workflow_call:\n", play)

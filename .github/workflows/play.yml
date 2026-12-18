@@ -6,13 +6,15 @@ name: Google Play
 # Builds the Android app from main, signs it with the Play upload key and hands it to Google
 # Play with fastlane supply, together with the store listing in app/frontend/fastlane
 # (texts, icon, feature graphic and screenshots in every language). Started by hand, and
-# called with track beta (the open test) by release-all.yml after it published an alpha. A
-# release (X.Y.Z) is published by a sign.yml dispatch, so dispatch this with track beta after
-# it. Production is only ever a manual dispatch.
+# called twice with track beta (the open test) by release-all.yml for an alpha: with step build
+# beside the speaker build, and with step upload after it published the alpha, which hands that
+# same bundle to Play. A release (X.Y.Z) is published by a sign.yml dispatch, so dispatch this
+# with track beta after it. Production is only ever a manual dispatch.
 #
 # The version is the latest vX.Y.Z tag (app.config.js), so a new release on Play needs a
 # new SoundTap release first: Play refuses a version code it already has. A caller passes
-# the tag it released as `version`, and this refuses to build another one.
+# the tag it releases as `version`, and this refuses to build another one. Before that tag
+# exists (the build beside the release), os/VERSION must name it, and it is tagged here only.
 #
 # Repository secrets:
 #   PLAY_SERVICE_ACCOUNT_JSON      the key of a service account with release rights on the app
@@ -44,6 +46,10 @@ on:
         description: "The release tag the app must be built from, e.g. v0.1.0-alpha.33"
         type: string
         default: ""
+      step:
+        description: "both, build (the bundle, as an artifact of the run) or upload (that bundle to Play)"
+        type: string
+        default: both
 
 permissions:
   contents: read
@@ -53,10 +59,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  play:
+  # The signed bundle, kept as an artifact of the run for the upload below (or a later call).
+  bundle:
+    if: inputs.what == 'release' && inputs.step != 'upload'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    environment: google-play
     defaults:
       run:
         working-directory: app/frontend
@@ -75,19 +82,23 @@ jobs:
         env:
           WANT: ${{ inputs.version }}
         run: |
+          # Built beside its release (release-all.yml), the tag does not exist yet: it is the
+          # one os/VERSION names, set on this commit in this checkout only, for app.config.js.
+          if ! git rev-parse -q --verify "refs/tags/$WANT" >/dev/null; then
+            test "v$(tr -d ' \n' < os/VERSION)" = "$WANT" ||
+              { echo "no tag $WANT, and os/VERSION does not name it" >&2; exit 1; }
+            git tag "$WANT"
+          fi
           have=$(git describe --tags --abbrev=0 --match 'v*')
           test "$have" = "$WANT" || { echo "the app would be $have, not $WANT: no tag $WANT in this checkout" >&2; exit 1; }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: inputs.what == 'release'
         with:
           node-version: 22
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: inputs.what == 'release'
         with:
           distribution: temurin
           java-version: 17
       - name: Build the app bundle
-        if: inputs.what == 'release'
         env:
           CI: "1"
           KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -101,6 +112,35 @@ jobs:
           npx expo prebuild --clean --platform android --no-install
           (cd android && ./gradlew --no-daemon bundleRelease)
           rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-bundle
+          path: app/frontend/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+  # Hands the bundle above, or only the listing, to Google Play.
+  play:
+    needs: bundle
+    if: inputs.step != 'build' && !failure() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: google-play
+    defaults:
+      run:
+        working-directory: app/frontend
+    steps:
+      - name: Only main goes to Play
+        working-directory: .
+        run: test "$GITHUB_REF" = refs/heads/main || { echo "Play only from main, not $GITHUB_REF" >&2; exit 1; }
+      # The store listing in fastlane/.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.what == 'release'
+        with:
+          name: play-bundle
+          path: app/frontend/android/app/build/outputs/bundle/release
       - name: Hand it to Google Play
         env:
           PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

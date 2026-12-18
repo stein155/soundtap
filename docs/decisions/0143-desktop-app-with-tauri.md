@@ -25,7 +25,9 @@ buttons on the right, GNOME's round ones on Linux.
 
 `.github/workflows/desktop.yml` builds the macOS (universal `.dmg`), Windows (NSIS `-setup.exe`)
 and Linux (`.AppImage`, `.deb`) apps on every push that changes the app, and adds them to every
-release through `release-all.yml`. They are not signed yet; macOS gets an ad-hoc signature.
+release through `release-all.yml`, beside the speaker release and not before it: a failing desktop
+build never holds back a speaker release (owner decision, 2026-12-18). They are not signed yet;
+macOS gets an ad-hoc signature.
 
 Alternatives that lost: react-native-windows and react-native-macos (two more native targets,
 no Linux, no Expo); Electron (the same web build with a whole Chromium in every download, over

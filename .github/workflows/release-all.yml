@@ -12,12 +12,16 @@ name: Release all
 #               production with its install gate and CVE check: the one build of a release
 #   release-os  the draft (release.yml); ci-passed waits for CI on this commit; an
 #               alpha's draft is signed there, as ever
-#   desktop     desktop.yml: the macOS, Windows and Linux apps of this commit, into the draft
+#   desktop     desktop.yml: the macOS, Windows and Linux apps of this commit, into the release,
+#               draft or published; nothing waits for it, so a failing desktop build never
+#               holds back the speaker release or the Android app, and fails the run on its own
 #   rollout     waits for the maintainer: install the signed draft on the bench speakers
 #               (the run summary says how), then approve the deployment
 #   publish-os  sign.yml with publish, for the tag; the release gets its two
 #               first-install feeds as assets in that step, checked, before it goes public
-#   play-app    play.yml: the Android app, built from that tag, to Play's open test (beta)
+#   play-build  play.yml, step build: the Android app of this commit, as the tag it gets, beside
+#               the build; nothing of the speaker release waits for it
+#   play-app    play.yml, step upload: that very bundle to Play's open test (beta), after the publish
 # An alpha runs all of it. A release (X.Y.Z) stops after the draft: its hardware reports come
 # from the soak of that very candidate, so sign.yml refuses until releases/vX.Y.Z is on main
 # (RELEASING.md, Steps 5 and 7); then sign.yml with publish finishes it.
@@ -43,6 +47,7 @@ jobs:
       contents: read
     outputs:
       alpha: ${{ steps.checks.outputs.alpha }}
+      tag: ${{ steps.checks.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +68,7 @@ jobs:
           ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "$tag exists" >&2; exit 1; }
           python3 tools/release/changelog.py check "$tag"
           echo "alpha=$alpha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: README screenshots were made from this commit's web UI
         run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
       # The per-model hardware reports belong to a release, whose candidate the soak tests;
@@ -155,7 +161,9 @@ jobs:
       build-run: ${{ needs.build.outputs.run }}
     secrets: inherit
 
-  # The desktop apps for macOS, Windows and Linux, into the same draft (desktop.yml).
+  # The desktop apps for macOS, Windows and Linux, into the same release (desktop.yml). No job
+  # needs it: the speaker release and the Android app go out without it (owner, 2026-12-18), and
+  # when it fails, the run shows it failed.
   desktop:
     needs: release-os
     permissions:
@@ -194,7 +202,7 @@ jobs:
       - run: echo "The maintainer approved the staged rollout."
 
   publish-os:
-    needs: [release-os, desktop, rollout]
+    needs: [release-os, rollout]
     permissions:
       contents: write
     uses: ./.github/workflows/sign.yml
@@ -203,12 +211,13 @@ jobs:
       publish: true
     secrets: inherit
 
-  # Alphas only: the Android app goes to Play's open test with every release. It runs after the
-  # publish, so after the rollout approval, and builds from the tag that was just released.
+  # Alphas only: the Android app goes to Play's open test with every release. Its bundle is built
+  # beside the speaker build, from this commit as the tag it is about to get, so the wait after
+  # the approval is only the upload. A failing app build holds back no speaker release.
   # A release (X.Y.Z) is published by a sign.yml dispatch, so its app goes by a dispatch of
   # play.yml (RELEASING.md). Production stays a dispatch of play.yml.
-  play-app:
-    needs: [preflight, release-os, publish-os]
+  play-build:
+    needs: preflight
     if: needs.preflight.outputs.alpha == 'true'
     permissions:
       contents: read
@@ -218,4 +227,20 @@ jobs:
     with:
       track: beta
       what: release
+      step: build
+      version: ${{ needs.preflight.outputs.tag }}
+
+  # The bundle above goes to Play after the publish, so after the rollout approval.
+  play-app:
+    needs: [preflight, release-os, play-build, publish-os]
+    if: needs.preflight.outputs.alpha == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/play.yml
+    # Play upload secrets are repository secrets, so this call must inherit them.
+    secrets: inherit
+    with:
+      track: beta
+      what: release
+      step: upload
       version: ${{ needs.release-os.outputs.tag }}

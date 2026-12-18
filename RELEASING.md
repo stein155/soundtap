@@ -241,15 +241,22 @@ approval of the `rollout` environment instead of a second dispatch:
    when CI fails, so the workflow never publishes a commit CI has not passed. It publishes the
    candidate of that Build, byte for byte. An alpha's draft is signed there. Then
    `desktop.yml` builds the macOS, Windows and Linux apps of the same commit and adds them to
-   the draft with one `SoundTap-X.Y.Z-desktop.SHA256SUMS`; that name keeps them out of
-   `sign-release.sh`, which signs only the STU. The apps are not signed yet.
+   the release with one `SoundTap-X.Y.Z-desktop.SHA256SUMS`; that name keeps them out of
+   `sign-release.sh`, which signs only the STU. The apps are not signed yet. Nothing waits for
+   them: a failing desktop build never holds back the speaker release or the Android app
+   (Steps 5 and 6). The run then shows the desktop job failed; the release goes out without the
+   apps, and a dispatch of `desktop.yml` with the tag adds them later. If the release is published
+   by then, they are only added: files it already has stay as they are.
 4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own
    speakers, then approve the **rollout** deployment of the run.
 5. **Publish**: `sign.yml` with `publish` for the tag. That step also
    attaches its two first-install feeds, written from the signed bytes and checked, to the draft
    before it goes public (Step 8). Nothing is committed to `main`: a feed belongs to its release.
-6. **Android app**: `play.yml` (track `beta`, Google Play's open test) builds the app from the tag
-   just published and hands it to Play, after the publish and so after the rollout approval.
+6. **Android app**: `play.yml` (track `beta`, Google Play's open test) builds the app bundle of
+   the release commit beside the Build (Step 2), as the tag it is about to get (`os/VERSION`
+   names it; the tag exists in that checkout only), and signs it with the upload key. After the
+   publish, and so after the rollout approval, a second call hands that same bundle to Play.
+   A failing app build holds back no speaker release; the upload then does not run.
    It inherits the Play upload keys from repository secrets. The app's `versionName` is the tag without
    the `v` and its `versionCode` rises with it (`app.config.js`: 0.1.0-alpha.33 is 100033,
    0.1.0 is 100999, 1.0.0 is 10000999), so each release is a version Play has not seen. Play
