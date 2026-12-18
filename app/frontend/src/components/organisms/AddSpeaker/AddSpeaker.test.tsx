@@ -239,6 +239,46 @@ it('follows Bose once the speaker has started it', async () => {
   }
 });
 
+// A start Bose took an hour ago but never ran does not hold off a new one.
+it('starts again after a start Bose never ran', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', stage: 'started' })
+      .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+      .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+      .mockResolvedValueOnce({ done: true });
+    const result = install(study, installT('en'), () => false, { show: vi.fn(), recheck: false });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await result).toBe('done');
+    expect(sendWithin).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// Bose already installing is no failure: the page follows its download.
+it('follows Bose when it already installs', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+      .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', stage: 'verifying', percent: 90 })
+      .mockResolvedValueOnce({ xml: '<state>DOWNLOADING</state>', stage: 'failed', reason: 'busy' })
+      .mockResolvedValueOnce({ xml: '<state>DOWNLOADING</state> percentComplete="40"' })
+      .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+      .mockResolvedValueOnce({ done: true });
+    vi.mocked(sendWithin).mockResolvedValueOnce({ status: 'ok', stage: 'verifying' });
+    const result = install(study, installT('en'), () => false, { show: vi.fn(), recheck: false });
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(await result).toBe('done');
+    expect(sendWithin).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 const track = async (recheck = false) =>
   install(study, installT('en'), () => false, { show: vi.fn(), recheck });
 
