@@ -22,10 +22,13 @@ name: Release all
 #   play-build  play.yml, step build: the Android app of this commit, as the tag it gets, beside
 #               the build; nothing of the speaker release waits for it
 #   play-app    play.yml, step upload: that very bundle to Play's open test (beta), after the publish
+#   store       store.yml: the release's Windows MSIX to the Microsoft Store, after the publish;
+#               without the microsoft-store environment's credentials it submits nothing
 # An alpha runs all of it. A release (X.Y.Z) stops after the draft: its hardware reports come
 # from the soak of that very candidate, so sign.yml refuses until releases/vX.Y.Z is on main
 # (RELEASING.md, Steps 5 and 7); then sign.yml with publish finishes it.
-# A release's app goes to the open test by a dispatch of play.yml after its publish.
+# A release's app goes to the open test by a dispatch of play.yml after its publish, and to the
+# Microsoft Store by a dispatch of store.yml.
 # build.yml, release.yml and sign.yml each stay dispatchable on their own.
 on:
   workflow_dispatch:
@@ -161,9 +164,9 @@ jobs:
       build-run: ${{ needs.build.outputs.run }}
     secrets: inherit
 
-  # The desktop apps for macOS, Windows and Linux, into the same release (desktop.yml). No job
-  # needs it: the speaker release and the Android app go out without it (owner, 2026-12-18), and
-  # when it fails, the run shows it failed.
+  # The desktop apps for macOS, Windows and Linux, into the same release (desktop.yml). Only the
+  # Store submission needs it: the speaker release and the Android app go out without it (owner,
+  # 2026-12-18), and when it fails, the run shows it failed.
   desktop:
     needs: release-os
     permissions:
@@ -246,3 +249,18 @@ jobs:
       what: release
       step: upload
       version: ${{ needs.release-os.outputs.tag }}
+
+  # Alphas only: the Windows MSIX of the release goes to the Microsoft Store after the publish,
+  # so after the rollout approval, beside the Play upload. store.yml submits nothing, and says so,
+  # while the microsoft-store environment lacks its credentials. A release's goes by a dispatch.
+  store:
+    needs: [preflight, release-os, desktop, publish-os]
+    if: needs.preflight.outputs.alpha == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/store.yml
+    # The Store's credentials are the microsoft-store environment's, and a called workflow gets
+    # none of them unless this call inherits them.
+    secrets: inherit
+    with:
+      tag: ${{ needs.release-os.outputs.tag }}

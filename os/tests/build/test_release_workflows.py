@@ -26,6 +26,8 @@ release = (root / ".github/workflows/release.yml").read_text()
 sign = (root / ".github/workflows/sign.yml").read_text()
 release_all = (root / ".github/workflows/release-all.yml").read_text()
 play = (root / ".github/workflows/play.yml").read_text()
+desktop = (root / ".github/workflows/desktop.yml").read_text()
+store = (root / ".github/workflows/store.yml").read_text()
 codeowners = (root / ".github/CODEOWNERS").read_text()
 
 ci = (root / ".github/workflows/build-stu.yml").read_text()
@@ -246,10 +248,10 @@ class ReleaseAllTest(unittest.TestCase):
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
             self.assertIn("      publish: true\n", block, job)
             self.assertIn("    secrets: inherit", block.splitlines(), job)
-        # No job waits for the desktop apps, and they can still go into a release that is
-        # already published, adding files without replacing any.
-        self.assertNotRegex(release_all, r"needs: .*\bdesktop\b")
-        desktop = (root / ".github/workflows/desktop.yml").read_text()
+        # Only the Store submission waits for the desktop apps, and they can still go into a
+        # release that is already published, adding files without replacing any.
+        waiting = [job for job in release_all.split("\n  ")[1:] if re.search(r"needs: .*\bdesktop\b", job)]
+        self.assertEqual([job.split(":", 1)[0] for job in waiting], ["store"])
         self.assertNotIn("is not a draft", desktop)
         self.assertIn('if [ "$draft" = true ]; then clobber=--clobber; fi', desktop)
         # The feeds are no job of their own and no commit to main: sign-release.sh attaches them
@@ -303,6 +305,83 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("git describe --tags --abbrev=0 --match 'v*'", play)
         self.assertIn('test "$GITHUB_REF" = refs/heads/main', play)
         self.assertEqual(play.count("environment: google-play"), 2)
+
+    def test_the_msix_goes_to_the_store_after_the_publish(self) -> None:
+        """An alpha's Windows MSIX goes to the Microsoft Store after publish-os, beside the Play upload.
+
+        store.yml runs in the microsoft-store environment, from main only, takes the published
+        release's .msix and submits nothing (a notice, no failure) while a credential is missing,
+        so releases go on before the owner sets the Store up. A release (X.Y.Z) goes by dispatch.
+        """
+        block = release_all.split("\n  store:\n", 1)[1]
+        self.assertIn("needs: [preflight, release-os, desktop, publish-os]\n", block)
+        self.assertIn("if: needs.preflight.outputs.alpha == 'true'\n", block)
+        self.assertIn("uses: ./.github/workflows/store.yml\n", block)
+        self.assertIn("    secrets: inherit", block.splitlines())
+        self.assertIn("      tag: ${{ needs.release-os.outputs.tag }}", block.splitlines())
+        self.assertIn("  workflow_dispatch:\n", store)
+        self.assertIn("  workflow_call:\n", store)
+        self.assertEqual(store.count("environment: microsoft-store"), 1)
+        for name in ("MS_STORE_TENANT_ID", "MS_STORE_CLIENT_ID", "MS_STORE_CLIENT_SECRET", "MS_STORE_SELLER_ID"):
+            self.assertIn(f"{name}: ${{{{ secrets.{name} }}}}", store)
+        self.assertIn("MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}", store)
+        self.assertIn('test "$GITHUB_REF" = refs/heads/main', store)
+        self.assertIn('test "$draft" = false', store)
+        self.assertIn("-p 'SoundTap-*-windows-x64.msix'", store)
+        # Every step after the credentials check waits for all of them.
+        steps = store.split("\n      - ")[2:]
+        self.assertTrue(steps)
+        for step in steps:
+            self.assertIn("if: steps.creds.outputs.ready == 'true'", step)
+        self.assertIn('echo "ready=false" >> "$GITHUB_OUTPUT"', store)
+        self.assertNotIn("exit 1", store.split("The Store's credentials", 1)[1].split("\n      - ", 1)[0])
+        # Microsoft's CLI, pinned by checksum; this repository takes only GitHub's own actions.
+        self.assertIn("sha256sum -c -", store)
+        self.assertNotRegex(store + desktop, r"uses: (?!actions/)")
+        self.assertIn("msstore publish", store)
+        self.assertNotIn("store.yml", sign)
+
+    def test_the_windows_app_has_an_msix_for_the_store(self) -> None:
+        """The Windows job packs SoundTap.exe as an MSIX with the Partner Center identity, beside the NSIS installer.
+
+        The version is the Store's (four parts, last 0), the release goes to the release with the others,
+        and the check installs and starts a signed copy.
+        """
+        manifest = (root / "app/desktop/msix/AppxManifest.xml").read_text()
+        self.assertIn('Name="SteinMilder.SoundTapforSoundTouch"', manifest)
+        self.assertIn('Publisher="CN=7509846D-9AA4-4A07-B281-71AE03297897"', manifest)
+        self.assertIn("<PublisherDisplayName>Stein Milder</PublisherDisplayName>", manifest)
+        self.assertIn("<DisplayName>SoundTap for SoundTouch</DisplayName>", manifest)
+        self.assertIn('Executable="SoundTap.exe"', manifest)
+        self.assertEqual(manifest.count('Version="1.0.0.0"'), 1)
+        for asset in re.findall(r"Assets\\(\w+\.png)", manifest):
+            self.assertTrue((root / "app/desktop/src-tauri/icons" / asset).is_file(), asset)
+            self.assertIn(asset.removesuffix(".png"), desktop)
+        self.assertIn("bundles: nsis\n", desktop)
+        self.assertIn('makeappx" pack -d msix -p "out/SoundTap-$VERSION-windows-x64.msix"', desktop)
+        self.assertIn("if ($id.Version -ne $env:MSIX)", desktop)
+        self.assertIn("Add-AppxPackage signed.msix", desktop)
+        # The release job uploads out/*, the MSIX with the rest, under one SHA256SUMS.
+        self.assertIn("sha256sum SoundTap-*", desktop)
+        self.assertIn('gh release upload "$TAG" out/* $clobber', desktop)
+
+    def test_the_msix_version_rises_with_the_release(self) -> None:
+        """msix-version.sh: four parts of at most 65535, first not 0, last 0, rising as Play's versionCode does."""
+        script = root / "app/desktop/scripts/msix-version.sh"
+        want = {"0.1.0-alpha.36": "1.1.36.0", "0.1.0-alpha.37": "1.1.37.0", "0.1.0-beta.1": "1.1.301.0",
+                "0.1.0-rc.1": "1.1.601.0", "0.1.0": "1.1.999.0", "0.1.1-alpha.1": "1.1.1001.0",
+                "0.2.0": "1.2.999.0", "1.0.0": "2.0.999.0"}
+        got = {v: subprocess.run(["bash", str(script), v], capture_output=True, text=True, check=True).stdout.strip()
+               for v in want}
+        self.assertEqual(got, want)
+        parts = [tuple(map(int, v.split("."))) for v in got.values()]
+        self.assertEqual(parts, sorted(parts))
+        for p in parts:
+            self.assertEqual(p[3], 0)
+            self.assertGreater(p[0], 0)
+            self.assertLessEqual(max(p), 65535)
+        for bad in ("0.1.0-alpha.0", "0.1.0-alpha.300", "0.1.65", "v0.1.0", "0.1"):
+            self.assertNotEqual(subprocess.run(["bash", str(script), bad], capture_output=True).returncode, 0, bad)
 
     def test_the_app_version_follows_the_release(self) -> None:
         """app.config.js takes versionName from the newest v tag and versionCode from it, rising with every alpha, release and final."""

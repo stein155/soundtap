@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- Every release also has the Windows desktop app as an MSIX package, the form the Microsoft Store takes, for "SoundTap for SoundTouch" in the Store.
+
 ## [v0.1.0-alpha.36] - 2026-12-18
 
 ### Added

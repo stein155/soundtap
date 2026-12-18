@@ -240,8 +240,9 @@ approval of the `rollout` environment instead of a second dispatch:
 3. **Release** (`release.yml`) for the release. Its CI check waits for CI on this commit and fails
    when CI fails, so the workflow never publishes a commit CI has not passed. It publishes the
    candidate of that Build, byte for byte. An alpha's draft is signed there. Then
-   `desktop.yml` builds the macOS, Windows and Linux apps of the same commit and adds them to
-   the release with one `SoundTap-X.Y.Z-desktop.SHA256SUMS`; that name keeps them out of
+   `desktop.yml` builds the macOS, Windows and Linux apps of the same commit, with the Windows
+   app also as an MSIX for the Microsoft Store (`SoundTap-X.Y.Z-windows-x64.msix`, unsigned: the
+   Store signs it), and adds them to the release with one `SoundTap-X.Y.Z-desktop.SHA256SUMS`; that name keeps them out of
    `sign-release.sh`, which signs only the STU. The apps are not signed yet. Nothing waits for
    them: a failing desktop build never holds back the speaker release or the Android app
    (Steps 5 and 6). The run then shows the desktop job failed; the release goes out without the
@@ -262,12 +263,19 @@ approval of the `rollout` environment instead of a second dispatch:
    0.1.0 is 100999, 1.0.0 is 10000999), so each release is a version Play has not seen. Play
    sends the changes for review itself (with managed publishing on they wait for your publish in Play Console; if Play refuses them, the run fails with its error). A run
    refuses when the tag is not the newest one of its checkout.
+7. **Microsoft Store**: `store.yml` hands the published release's MSIX to the Store as a new
+   submission of "SoundTap for SoundTouch", after the publish and once the desktop apps are in
+   the release; the Store certifies and publishes it itself. Until the `microsoft-store`
+   environment holds its credentials ([The microsoft-store environment](#the-microsoft-store-environment))
+   it submits nothing and says so in the run, so the release goes on without it. A failing
+   desktop build skips it; dispatch `desktop.yml` and then `store.yml` with the tag.
 
 A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
 candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
 the reports, then `gh workflow run sign.yml -f tag=vX.Y.Z`, install, and
 `-f publish=true`, and then the app: `gh workflow run play.yml -f track=beta` (a final release
-also goes to the open test for now; `-f track=production` stays the owner's own dispatch).
+also goes to the open test for now; `-f track=production` stays the owner's own dispatch), and
+the Store: `gh workflow run store.yml -f tag=vX.Y.Z`.
 `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
 is what Steps 1-8 above describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
 Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs
@@ -533,6 +541,42 @@ protection rules and deployment branches and refuses to start an alpha unless a 
 is there and `main` is the only branch allowed. The environment holds no secret; the release key
 stays in `release` ([The release environment](#the-release-environment)), and `sign.yml` still
 signs only from `main`.
+
+### The microsoft-store environment
+
+`store.yml` submits the Windows MSIX to the Microsoft Store with Microsoft's
+[msstore CLI](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview)
+(its release build, pinned by checksum: this repository takes only GitHub's own actions). The
+CLI, like the Store's submission API under it, can only add a submission to an app that already
+has one, and only for a free app. So the owner does once:
+
+1. **The first submission by hand.** In Partner Center, the reserved app "SoundTap for
+   SoundTouch": upload the `.msix` of a release (Packages), and fill in Pricing (free), Properties
+   (category, privacy policy URL, support contact), Age ratings (the questionnaire), the Store
+   listing (description, at least one screenshot, the logo) and Submission options, then submit.
+   The package's identity is the one Partner Center shows under Product identity
+   (`app/desktop/msix/AppxManifest.xml`); its version is `app/desktop/scripts/msix-version.sh`'s,
+   which rises with every release (0.1.0-alpha.36 is 1.1.36.0).
+2. **An Entra app for the CLI.** Partner Center, Account settings, Tenants: associate an Entra
+   tenant (or create one, free). Then User management, Microsoft Entra applications: create an
+   application, give it the **Manager** role, and add a key. The key lasts at most 24 months: put
+   its end in your calendar.
+3. **The environment**, `main` only like the others:
+
+```sh
+gh api -X PUT repos/stein155/soundtap/environments/microsoft-store \
+  --input - <<<'{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}'
+gh api -X POST repos/stein155/soundtap/environments/microsoft-store/deployment-branch-policies \
+  -f name=main -f type=branch
+gh secret set MS_STORE_TENANT_ID -e microsoft-store       # Entra tenant ID
+gh secret set MS_STORE_CLIENT_ID -e microsoft-store       # the app's client ID
+gh secret set MS_STORE_CLIENT_SECRET -e microsoft-store   # the key
+gh secret set MS_STORE_SELLER_ID -e microsoft-store       # Partner Center, Account settings, Legal info: Seller ID
+gh variable set MS_STORE_PRODUCT_ID -e microsoft-store -b 9N...   # the Store ID (Product identity)
+```
+
+The Store certifies each submission and publishes it when it passes; a submission the API made
+can stop being the API's if it is changed in Partner Center while open.
 
 ### Installing your own builds
 

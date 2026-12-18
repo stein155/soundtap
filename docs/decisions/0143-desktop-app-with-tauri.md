@@ -45,6 +45,9 @@ so `soundtap.local` has to work).
 - Unsigned apps ask once before the first start (README, Desktop app). Signing needs an Apple
   Developer account and, for no SmartScreen warning, a Windows certificate or the Microsoft
   Store.
+- Windows also gets an MSIX of the same `SoundTap.exe` (`app/desktop/msix`) for the Microsoft
+  Store, which signs it: "SoundTap for SoundTouch", as plain "SoundTap" was taken there. The Start
+  menu and the window still say SoundTap. `store.yml` submits it with every alpha (RELEASING.md).
 
 ## Code
 

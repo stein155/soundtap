@@ -10,10 +10,11 @@ name: Desktop
 # them, whether it is still a draft or already published (nothing waits for the apps). That file does not end in .sha256, so sign-release.sh still finds only the STU's.
 #
 # The apps are not signed yet: macOS asks to allow the app under Privacy & Security once,
-# Windows SmartScreen warns once (README, "Desktop app").
+# Windows SmartScreen warns once (README, "Desktop app"). Windows also gets an MSIX for the
+# Microsoft Store (app/desktop/msix), unsigned: the Store signs it; store.yml submits it.
 on:
   push:
-    branches: [main]
+    branches: [main, "wip/msix*"]
     paths:
       - "app/frontend/**"
       - "app/desktop/**"
@@ -54,7 +55,8 @@ jobs:
             target: universal-apple-darwin
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
             bundles: dmg
-          # The NSIS installer only: Tauri's MSI takes no alpha's version.
+          # The NSIS installer (Tauri's MSI takes no alpha's version), and an MSIX of the same
+          # SoundTap.exe for the Microsoft Store.
           - os: windows-2025
             name: windows
             target: x86_64-pc-windows-msvc
@@ -85,6 +87,8 @@ jobs:
             test "$TAG" = "v$version" || { echo "$TAG is not this commit's version v$version" >&2; exit 1; }
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          msix=$(bash app/desktop/scripts/msix-version.sh "$version")
+          echo "msix=$msix" >> "$GITHUB_OUTPUT"
 
       - name: Linux build packages
         if: matrix.name == 'linux'
@@ -118,12 +122,102 @@ jobs:
           npx --prefix ../../frontend tauri build --ci --target "$TARGET" --bundles "$BUNDLES" \
             --config "{\"version\":\"$VERSION\"}"
 
+      # The Store's package: SoundTap.exe, the manifest with this version and the tile icons of
+      # `npx tauri icon`, packed by the Windows SDK's MakeAppx (this repository takes only
+      # GitHub's own actions, so not the winapp CLI's).
+      - name: MSIX
+        if: matrix.name == 'windows'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MSIX: ${{ steps.version.outputs.msix }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p msix/Assets out
+          cp "app/desktop/src-tauri/target/$TARGET/release/SoundTap.exe" msix/
+          sed "s/Version=\"1.0.0.0\"/Version=\"$MSIX\"/" app/desktop/msix/AppxManifest.xml > msix/AppxManifest.xml
+          grep -q "Version=\"$MSIX\"" msix/AppxManifest.xml
+          for f in StoreLogo Square44x44Logo Square150x150Logo Square310x310Logo; do
+            cp "app/desktop/src-tauri/icons/$f.png" msix/Assets/
+          done
+          makeappx=$(ls "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/makeappx.exe | sort -V | tail -1)
+          "$makeappx" pack -d msix -p "out/SoundTap-$VERSION-windows-x64.msix" -o
+
+      # What the Store reads from the package, and that Windows installs and starts it: a copy
+      # signed with a throwaway certificate of the Store's publisher, as the Store signs it.
+      - name: Check the MSIX
+        if: matrix.name == 'windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MSIX: ${{ steps.version.outputs.msix }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = "out/SoundTap-$env:VERSION-windows-x64.msix"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $pkg))
+          $entry = $zip.Entries | Where-Object FullName -eq 'AppxManifest.xml'
+          $reader = New-Object IO.StreamReader($entry.Open())
+          [xml]$m = $reader.ReadToEnd()
+          $reader.Close(); $zip.Dispose()
+          $id = $m.Package.Identity
+          "Identity $($id.Name) $($id.Publisher) $($id.Version) $($id.ProcessorArchitecture)"
+          "DisplayName $($m.Package.Properties.DisplayName) / $($m.Package.Properties.PublisherDisplayName)"
+          if ($id.Name -ne 'SteinMilder.SoundTapforSoundTouch') { throw "Identity Name $($id.Name)" }
+          if ($id.Publisher -ne 'CN=7509846D-9AA4-4A07-B281-71AE03297897') { throw "Publisher $($id.Publisher)" }
+          if ($id.Version -ne $env:MSIX) { throw "Version $($id.Version), not $env:MSIX" }
+          if ($m.Package.Properties.PublisherDisplayName -ne 'Stein Milder') { throw 'PublisherDisplayName' }
+
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $id.Publisher -KeyUsage DigitalSignature `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -CertStoreLocation Cert:\CurrentUser\My
+          Export-Certificate -Cert $cert -FilePath test.cer | Out-Null
+          Import-Certificate -FilePath test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          Copy-Item $pkg signed.msix
+          & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint signed.msix
+          if ($LASTEXITCODE) { throw 'signtool' }
+          Add-AppxPackage signed.msix
+          $installed = Get-AppxPackage -Name $id.Name
+          "Installed $($installed.PackageFullName)"
+          if ($installed.Version -ne $env:MSIX) { throw 'not installed' }
+          $p = Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!SoundTap" -PassThru
+          Start-Sleep -Seconds 15
+          $running = Get-Process SoundTap -ErrorAction SilentlyContinue
+          if (-not $running) { throw 'SoundTap.exe from the package did not start, or quit' }
+          "Running: $($running.Path)"
+          $running | Stop-Process -Force
+          Remove-AppxPackage $installed.PackageFullName
+
+      # The Windows App Certification Kit's own verdict, as far as a runner without a desktop
+      # session gets it: its report is an artifact, the run does not fail on it.
+      - name: App Certification Kit
+        if: matrix.name == 'windows'
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $appcert = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" -ErrorAction SilentlyContinue
+          if (-not $appcert) { "No App Certification Kit on this runner"; exit 0 }
+          & $appcert.FullName reset
+          & $appcert.FullName test -appxpackagepath (Resolve-Path signed.msix) -reportoutputpath "$PWD\wack.xml"
+          if (Test-Path wack.xml) {
+            [xml]$r = Get-Content wack.xml
+            "Overall: $($r.REPORT.OVERALL_RESULT)"
+            $r.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT)  $($_.NAME)" }
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.name == 'windows' && always()
+        with:
+          name: wack-report
+          path: wack.xml
+          if-no-files-found: ignore
+
       - name: Name the files
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TARGET: ${{ matrix.target }}
         run: |
-          mkdir out
+          mkdir -p out
           bundle=app/desktop/src-tauri/target/$TARGET/release/bundle
           one() { local f; f=$(find "$bundle" -maxdepth 2 -name "$1" | head -1); test -n "$f" || { echo "no $1 in $bundle" >&2; exit 1; }; cp "$f" "out/$2"; }
           case "$TARGET" in
@@ -142,7 +236,7 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  # Into the release: the three apps and one checksum file over them.
+  # Into the release: the three apps, the Windows MSIX and one checksum file over them.
   release:
     needs: bundle
     if: inputs.tag != ''

@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Microsoft Store
+
+# Hands a published release's Windows MSIX (desktop.yml put it in the release) to the Microsoft
+# Store as a new submission of "SoundTap for SoundTouch", with Microsoft's msstore CLI; the
+# Store signs and certifies it. release-all.yml calls this for an alpha after the publish, so
+# after the rollout approval, beside the Play upload; a release (X.Y.Z) goes by a dispatch with
+# its tag after its publish. The first submission was made by hand in Partner Center: the CLI can
+# only add later ones (RELEASING.md, Microsoft Store).
+#
+# Read from the microsoft-store environment (main only). Until all are there, this says so and
+# submits nothing, so releases go on without the Store:
+#   MS_STORE_TENANT_ID      secret: the Entra tenant of the app registration
+#   MS_STORE_CLIENT_ID      secret: that app's client (application) ID
+#   MS_STORE_CLIENT_SECRET  secret: a client secret of it
+#   MS_STORE_SELLER_ID      secret: the Partner Center seller ID
+#   MS_STORE_PRODUCT_ID     variable: the Store ID of the app (9N...)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release whose MSIX goes to the Store, vX.Y.Z or an alpha"
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    environment: microsoft-store
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: The Store's credentials
+        id: creds
+        env:
+          MS_STORE_TENANT_ID: ${{ secrets.MS_STORE_TENANT_ID }}
+          MS_STORE_CLIENT_ID: ${{ secrets.MS_STORE_CLIENT_ID }}
+          MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+          MS_STORE_SELLER_ID: ${{ secrets.MS_STORE_SELLER_ID }}
+          MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
+        run: |
+          missing=
+          for name in MS_STORE_TENANT_ID MS_STORE_CLIENT_ID MS_STORE_CLIENT_SECRET MS_STORE_SELLER_ID MS_STORE_PRODUCT_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice title=No Microsoft Store submission::the microsoft-store environment has no$missing yet (RELEASING.md, Microsoft Store)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Only main and a published release go to the Store
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main || { echo "the Store only from main, not $GITHUB_REF" >&2; exit 1; }
+          draft=$(gh release view "$TAG" --json isDraft -q .isDraft)
+          test "$draft" = false || { echo "$TAG is not published" >&2; exit 1; }
+          gh release download "$TAG" -p 'SoundTap-*-windows-x64.msix' -D pkg
+          ls -l pkg
+
+      # Microsoft's own build, pinned by its checksum.
+      - name: msstore CLI
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          curl -fsSL -o msstore.zip \
+            https://github.com/microsoft/msstore-cli/releases/download/v0.4.5/MSStoreCLI-win-x64.zip
+          echo "a47aac4fc8e48ea7a46d9ac6e99988a881000eb9750ecdc9632b90cd05389060  msstore.zip" | sha256sum -c -
+          unzip -q msstore.zip -d "$RUNNER_TEMP/msstore"
+          echo "$RUNNER_TEMP/msstore" >> "$GITHUB_PATH"
+
+      # A new submission with this package, committed: the Store certifies and publishes it.
+      - name: Submit to the Microsoft Store
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          MS_STORE_TENANT_ID: ${{ secrets.MS_STORE_TENANT_ID }}
+          MS_STORE_CLIENT_ID: ${{ secrets.MS_STORE_CLIENT_ID }}
+          MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+          MS_STORE_SELLER_ID: ${{ secrets.MS_STORE_SELLER_ID }}
+          MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
+        run: |
+          msstore reconfigure --tenantId "$MS_STORE_TENANT_ID" --sellerId "$MS_STORE_SELLER_ID" \
+            --clientId "$MS_STORE_CLIENT_ID" --clientSecret "$MS_STORE_CLIENT_SECRET"
+          pkg=$(ls pkg/*.msix)
+          msstore publish "$pkg" --inputFile "$pkg" --appId "$MS_STORE_PRODUCT_ID"
