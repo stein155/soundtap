@@ -514,6 +514,7 @@ func TestStockFeedUsesGitHubDigest(t *testing.T) {
 
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	digest := sha256.Sum256([]byte("package bytes"))
+	other := sha256.Sum256([]byte("other bytes"))
 
 	sig, err := release.Sign(priv, release.Statement{
 		Kind: release.KindCore, Profile: release.ProfileProduction, Version: "0.2.0", Digest: digest[:],
@@ -524,45 +525,88 @@ func TestStockFeedUsesGitHubDigest(t *testing.T) {
 
 	const dir = "/" + Repo + "/releases/download/v0.2.0/"
 
-	releases := func(digest string) string {
-		return `[{"tag_name":"v0.2.0","assets":[{"name":"SoundTap-0.2.0.stu","size":13,"digest":"` + digest + `"}]}]`
+	releases := func(name, digest string) string {
+		return `[{"tag_name":"v0.2.0","assets":[{"name":"` + name + `","size":13,"digest":"` + digest + `"}]}]`
 	}
 	hub := github{
-		"releases":                     releases(fmt.Sprintf("sha256:%x", digest)),
+		dir + "SoundTap-0.2.0.stu":     "package bytes",
 		dir + "SoundTap-0.2.0.stu.sig": sig,
 		dir + "soundtouch": `<INDEX><DEVICE><HARDWARE><RELEASE HTTPHOST="https://github.com" URLPATH="` +
 			Repo + `/releases/download/v0.2.0"><IMAGE FILENAME="SoundTap-0.2.0.stu" LENGTH="13"/>` +
 			`</RELEASE></HARDWARE></DEVICE></INDEX>`,
 	}
-	stalled := roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if strings.HasSuffix(r.URL.Path, ".stu") {
-			<-r.Context().Done()
 
-			return nil, r.Context().Err()
+	var stall atomic.Bool
+
+	downloads := atomic.Int32{}
+	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, ".stu") {
+			downloads.Add(1)
+
+			if stall.Load() {
+				<-r.Context().Done()
+
+				return nil, r.Context().Err()
+			}
 		}
 
 		return hub.RoundTrip(r)
 	})
 	mgr := testManager(t)
 	mgr.keys = []string{base64.StdEncoding.EncodeToString(pub)}
-	mgr.client, mgr.coreDownload = &http.Client{Transport: stalled}, &http.Client{Transport: stalled}
+	mgr.client, mgr.coreDownload = &http.Client{Transport: transport}, &http.Client{Transport: transport}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
+	feedURL := "https://github.com" + dir + "soundtouch"
+	check := func(name, digest string, progress func(int)) (string, error) {
+		hub["releases"] = releases(name, digest)
+		mgr.rels = nil
+
+		downloads.Store(0)
+
+		return mgr.StockFeed(ctx, progress)
+	}
+
+	stall.Store(true)
+
 	shown := 0
 
-	feed, err := mgr.StockFeed(ctx, func(percent int) { shown = percent })
-	if err != nil || feed != "https://github.com"+dir+"soundtouch" || shown != 100 {
+	feed, err := check("SoundTap-0.2.0.stu", fmt.Sprintf("sha256:%x", digest), func(percent int) { shown = percent })
+	if err != nil || feed != feedURL || shown != 100 || downloads.Load() != 0 {
 		t.Fatalf("StockFeed = %q, %v, progress %d; want the feed at once", feed, err, shown)
 	}
 
-	other := sha256.Sum256([]byte("other bytes"))
-	hub["releases"] = releases(fmt.Sprintf("sha256:%x", other))
-	mgr.rels = nil
+	for what, listed := range map[string]string{
+		"another digest":     fmt.Sprintf("sha256:%x", other),
+		"a malformed digest": "sha256:not-hex",
+		"a short digest":     "sha256:abcd",
+	} {
+		_, err = check("SoundTap-0.2.0.stu", listed, nil)
+		if !errors.Is(err, errStockDigest) || downloads.Load() != 0 {
+			t.Fatalf("StockFeed with %s: %v after %d downloads; want errStockDigest", what, err, downloads.Load())
+		}
+	}
 
-	_, err = mgr.StockFeed(ctx, nil)
-	if err == nil {
-		t.Fatal("StockFeed accepted a package GitHub holds with another digest")
+	// Without a sha256 digest of this package the package is hashed here, as before.
+	stall.Store(false)
+
+	for what, asset := range map[string][2]string{
+		"a sha512 digest":          {"SoundTap-0.2.0.stu", fmt.Sprintf("sha512:%x", other)},
+		"a digest of another file": {"SoundTap-0.2.0.stu.sig", fmt.Sprintf("sha256:%x", other)},
+	} {
+		feed, err = check(asset[0], asset[1], nil)
+		if err != nil || feed != feedURL || downloads.Load() != 1 {
+			t.Fatalf("StockFeed with %s: %q, %v after %d downloads; want the hashed feed",
+				what, feed, err, downloads.Load())
+		}
+	}
+
+	hub[dir+"SoundTap-0.2.0.stu"] = "changed bytes"
+
+	_, err = check("SoundTap-0.2.0.stu", "", nil)
+	if !errors.Is(err, errStockDigest) {
+		t.Fatalf("StockFeed hashed another package: %v; want errStockDigest", err)
 	}
 }

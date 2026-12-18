@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/stein155/soundtap/app/internal/release"
 )
 
 // StockFeed uses install.sh's release feed, never a URL supplied by the browser.
@@ -44,20 +46,12 @@ func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (st
 		return "", fmt.Errorf("stock signature: %w", err)
 	}
 
-	name, _ := coreAsset(rel.TagName)
-	for _, asset := range rel.Assets {
-		hexDigest, ok := strings.CutPrefix(asset.Digest, "sha256:")
-		if asset.Name != name || !ok {
-			continue
-		}
+	asset, listed, err := githubDigest(rel, &statement)
+	if err != nil {
+		return "", err
+	}
 
-		digest, _ := hex.DecodeString(hexDigest)
-
-		err = statement.Matches(digest)
-		if err != nil {
-			return "", fmt.Errorf("stock digest: %w", err)
-		}
-
+	if listed {
 		if progress != nil {
 			progress(whole)
 		}
@@ -80,10 +74,38 @@ func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (st
 
 	err = statement.Matches(digest.Sum(nil))
 	if err != nil {
-		return "", fmt.Errorf("stock digest: %w", err)
+		return "", fmt.Errorf("%w: %w", errStockDigest, err)
 	}
 
 	return m.checkedFeed(ctx, rel.TagName, size)
+}
+
+// githubDigest holds the signed statement to the sha256 digest GitHub lists for the
+// release's package. listed is false when GitHub lists none: the package is hashed here.
+func githubDigest(rel *Release, statement *release.Statement) (Asset, bool, error) {
+	name, _ := coreAsset(rel.TagName)
+	for _, asset := range rel.Assets {
+		hexDigest, ok := strings.CutPrefix(asset.Digest, "sha256:")
+		if asset.Name != name || !ok {
+			continue
+		}
+
+		digest, err := hex.DecodeString(hexDigest)
+		if err != nil {
+			return asset, true, fmt.Errorf("%w: GitHub lists %q: %w", errStockDigest, asset.Digest, err)
+		}
+
+		err = statement.Matches(digest)
+		if err != nil {
+			return asset, true, fmt.Errorf("%w: %w", errStockDigest, err)
+		}
+
+		return asset, true, nil
+	}
+
+	var none Asset
+
+	return none, false, nil
 }
 
 type hashed struct {
@@ -104,6 +126,10 @@ func (h *hashed) Write(data []byte) (int, error) {
 }
 
 var errStockFeed = errors.New("stock feed does not match the signed release")
+
+// errStockDigest: the package, by GitHub's digest or by its hash here, is not the signed
+// release.
+var errStockDigest = errors.New("stock package does not match the signed release")
 
 type stockImage struct {
 	Name string `xml:"FILENAME,attr"`
