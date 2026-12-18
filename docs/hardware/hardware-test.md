@@ -775,10 +775,10 @@ The checks that stand between the alpha series and 1.0.0.
 - [ ] **Smoke test on the candidate** on the ST20 and the ST300: install, reboot, play and health,
       and the same release candidate installed unchanged on all four. It passed on the Wireless
       Link on alpha.18 and on the ST10 on alpha.17.
-- [ ] **The automated release flow.** `release-all.yml` builds the candidate from `main`, checks
-      it, signs the drafts and publishes them after the owner's `rollout` approval
-      ([RELEASING.md](../../RELEASING.md)); alpha.16 and alpha.18 went this way. Still
-      open: the 1.0.0 release itself has not run.
+- [x] **The automated release flow.** `release-all.yml` builds the candidate from `main`, checks
+      it, signs the drafts and publishes them after the `rollout` approval
+      ([RELEASING.md](../../RELEASING.md)); every alpha from alpha.16 to alpha.35 went this
+      way. Closed by decision of 2026-12-18; 1.0.0 takes the same flow.
 - [x] **A last pass over the OS packages' known CVEs** (`make os-cves`) on the candidate. Release
       all runs it on every candidate's SBOM and refuses on an open CVE scoring 7.0 or more, or one
       without a score, so the 1.0 candidate gets it automatically. alpha.18 had none.
