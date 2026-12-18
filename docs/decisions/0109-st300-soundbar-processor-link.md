@@ -88,6 +88,18 @@ Alternatives that lost:
   on. It is never sent while `/mnt/nv` is the volatile fallback, where the mark would not
   survive. Silence is measured on the monotonic clock, so a clock step after a power cut
   (restored clock, then NTP) cannot fake it. Not yet proven on the bar.
+- The processor answers each activation from the module with 0x51 {source, 0, status}. A
+  working bar answered status 1 and then 3; on the silent first boot after Bose's updater had
+  installed SoundTap it answered 0 and nothing after it, and did not switch (2026-12-18). Stock
+  ends every update with op `0x08`, SoundTap's installer reboots only the module, so the
+  processor likely stays in its update state until its next reset. soundtapd logs every 0x51
+  with its status. When the last activation of a source other than standby got only status 0
+  for 10 s, `/api/health` warns that the soundbar refuses SoundTap's input, and while the
+  speaker plays a source of its own soundtapd sends the same `0x08`, through the same mark, as
+  the run's one bar reboot: not in standby, not before the boot is confirmed (a cold boot in
+  the first minute counts towards U-Boot's rollback), and not while a firmware operation holds
+  the operation lock, which the silence reboot now checks too. Stock's update-state frames
+  (0x83, 0x0c, 0xb1) stay unsent until an owner-approved test shows which one ends that state.
 - Op `0xa4` with byte 5 = 1 (the power microcontroller's "module power on", which rearms the
   processor's watchdog) might bring the processor back without a reboot. It is unverified and
   not stock behaviour: soundtapd sends it only on `POST /debug/lpm/rearm` on the alpha image's

@@ -53,6 +53,13 @@ type Link struct {
 	lipSyncMu    sync.Mutex
 	lipSyncSaved int32
 
+	// BootConfirmed says whether this boot is confirmed to U-Boot; nil counts as not. A
+	// bar reboot for a refused source waits for it (checkRefused).
+	BootConfirmed func() bool
+	// Problem reports whether the processor refuses the module's source, for /api/health;
+	// nil reports nothing.
+	Problem func(refused bool)
+
 	// AudioModes: the 0x14 status carries it at 0x3f; 0 there is "unspecified".
 	AudioModes *Choice
 	// CECModes: stock's CECSelectModes, reported in 0xd7 at byte 4.
@@ -82,6 +89,8 @@ func New(home, version string) *Link {
 		alive:         atomic.Bool{},
 		lipSync:       atomic.Int32{},
 		lipSyncMu:     sync.Mutex{},
+		BootConfirmed: nil,
+		Problem:       nil,
 		AudioModes:    nil,
 		CECModes:      nil,
 		HDMIInputs:    nil,
@@ -510,5 +519,13 @@ func (l *Link) noteOutputLatency(frame []byte, log *slog.Logger) {
 
 	if l.outputLatency.Swap(int32(latency)) != int32(latency) {
 		log.Info("lpm output latency", "ms", latency)
+	}
+}
+
+func (l *Link) bootConfirmed() bool { return l.BootConfirmed != nil && l.BootConfirmed() }
+
+func (l *Link) problem(refused bool) {
+	if l.Problem != nil {
+		l.Problem(refused)
 	}
 }

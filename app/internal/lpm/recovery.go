@@ -9,9 +9,11 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/oplock"
 )
 
 // The processor is the module's watchdog. It asks for health (0x11) every ~5 s; after a
@@ -54,9 +56,10 @@ var lpmAlivePath = "/run/soundtap/lpm.alive"
 // the frame goes out, so the next boot can tell what happened.
 type rebootMark struct {
 	Sent     time.Time `json:"sent"`
-	Silent   string    `json:"silent"`   // how long the processor had been silent
-	Talked   bool      `json:"talked"`   // whether it had talked in that run
-	Answered bool      `json:"answered"` // whether it answered after the reboot
+	Why      string    `json:"why,omitempty"` // what made soundtapd send it (rebootBar)
+	Silent   string    `json:"silent"`        // how long the processor had been silent
+	Talked   bool      `json:"talked"`        // whether it had talked in that run
+	Answered bool      `json:"answered"`      // whether it answered after the reboot
 }
 
 // allows says whether another lpmReboot may go out at now: never while the last one has
@@ -86,44 +89,57 @@ func (l *Link) loadRebootMark() (rebootMark, error) {
 	return mark, nil
 }
 
-// rebootBar sends lpmReboot when the mark allows it, after the mark is on disk. It says
-// whether it sent it.
-func (l *Link) rebootBar(log *slog.Logger, silent time.Duration, talked bool, send func(string, []byte)) bool {
+// rebootBar sends lpmReboot when the mark allows it and no firmware operation runs, after
+// the mark is on disk. why says what made soundtapd want it, for the log and the mark. It
+// says whether it sent it.
+func (l *Link) rebootBar(
+	log *slog.Logger, why string, silent time.Duration, talked bool, send func(string, []byte),
+) bool {
 	now := time.Now()
 
 	// On a volatile /mnt/nv the mark would not outlive the reboot it records, and a
 	// processor that stays silent would get one every boot.
 	_, err := os.Stat(l.persistentPath)
 	if err != nil {
-		log.Error("lpm processor gave up on the module; not rebooting the bar: /mnt/nv is not persistent")
+		log.Error("lpm " + why + "; not rebooting the bar: /mnt/nv is not persistent")
 
 		return false
 	}
 
+	// A reboot of the bar power-cycles the module: never in the middle of an install, an
+	// upload, a restore or a reset, which hold this lock while they write.
+	var operation oplock.Lock
+	if !operation.TryLock() {
+		log.Error("lpm " + why + "; not rebooting the bar: a firmware operation is running")
+
+		return false
+	}
+	defer operation.Unlock()
+
 	mark, err := l.loadRebootMark()
 	if err != nil {
-		log.Error("lpm processor gave up on the module; not rebooting the bar", "err", err)
+		log.Error("lpm "+why+"; not rebooting the bar", "err", err)
 
 		return false
 	}
 
 	if !mark.allows(now) {
-		log.Error("lpm processor gave up on the module; not rebooting the bar again",
+		log.Error("lpm "+why+"; not rebooting the bar again",
 			"last", mark.Sent.UTC().Format(time.RFC3339), "answered", mark.Answered)
 
 		return false
 	}
 
-	mark = rebootMark{Sent: now, Silent: silent.Round(time.Second).String(), Talked: talked, Answered: false}
+	mark = rebootMark{Sent: now, Why: why, Silent: silent.Round(time.Second).String(), Talked: talked, Answered: false}
 
 	err = atomicjson.Write(l.rebootPath, mark, rebootMarkMode)
 	if err != nil {
-		log.Error("lpm processor gave up on the module; not rebooting the bar", "err", err)
+		log.Error("lpm "+why+"; not rebooting the bar", "err", err)
 
 		return false
 	}
 
-	log.Error("lpm processor gave up on the module; rebooting the bar", "silent", mark.Silent, "talked", talked)
+	log.Error("lpm "+why+"; rebooting the bar", "silent", mark.Silent, "talked", talked)
 	send("reboot", lpmFrame(lpmProcessor, lpmReboot, nil))
 
 	return true
@@ -193,4 +209,81 @@ func keepAlive(path string, log *slog.Logger, stuck func() string) {
 
 		time.Sleep(lpmAliveEvery)
 	}
+}
+
+// The processor answers each activation (0x50) from the module with 0x51 {source, 0,
+// status}. A working ST300 answered status 1 and then 3 for every wake and play
+// (2026-12-18). On the silent first boot after Bose's updater had installed SoundTap it
+// answered status 0 for every one and nothing after it, and played nothing of the
+// module's, though it kept answering health and echo. The likely cause is the update state
+// that Bose's updater leaves the processor in: stock always ends an update with lpmReboot,
+// SoundTap's installer reboots only the module. Until the next reset of the processor
+// (its standby did it each time) it does not switch.
+const (
+	// lpmStatusRefused is the status word of a 0x51 for a source the processor did not switch to.
+	lpmStatusRefused = 0
+	// lpmSettle is how long after an activation the processor has to report a status other
+	// than lpmStatusRefused. The working bar's 1 and 3 came within the same capture second.
+	// ponytail: read from one round; raise it if a slow but working bar ever gets flagged.
+	lpmSettle = 10 * time.Second
+	// lpmRefusedWhy is rebootBar's why for a refused source.
+	lpmRefusedWhy = "processor refused the module's source (0x51 status 0)"
+)
+
+// RefusedWarning is /api/health's warning while the processor refuses the module's source.
+// It starts the same way in every build, for the bench scripts to look for.
+const RefusedWarning = "soundbar refuses SoundTap's input: the processor answered status 0 " +
+	"and did not switch (likely left in its update state); the next standby or a bar reboot clears it"
+
+// activation is the last source the module asked the processor for, and what it answered.
+type activation struct {
+	mu       sync.Mutex
+	source   uint32
+	sentAt   int64 // session.mono() of the 0x50; 0 for none
+	answered bool  // a 0x51 for source came
+	switched bool  // one of them had a status other than lpmStatusRefused
+}
+
+func newActivation() *activation {
+	return &activation{mu: sync.Mutex{}, source: 0, sentAt: 0, answered: false, switched: false}
+}
+
+// sent starts over for an activation of source sent at.
+func (a *activation) sent(source uint32, at int64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.source, a.sentAt, a.answered, a.switched = source, at, false, false
+}
+
+// answer takes a 0x51 from the processor.
+func (a *activation) answer(source, status uint32) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.sentAt == 0 || source != a.source {
+		return
+	}
+
+	a.answered = true
+	a.switched = a.switched || status != lpmStatusRefused
+}
+
+// refused says whether the processor took the last activation without switching to it:
+// it answered, every answer said status 0, and lpmSettle has passed since. age is how long
+// ago a session.mono() time was. A standby, or no answer at all, is never a refusal: a
+// silent processor is checkSilence's.
+func (a *activation) refused(age func(int64) time.Duration) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.sentAt != 0 && a.source != lpmSourceStandby && a.answered && !a.switched && age(a.sentAt) >= lpmSettle
+}
+
+// mayRebootRefused says whether a refused source is worth the one bar reboot of this run:
+// the speaker plays a source of its own (not standby, not one of the processor's inputs),
+// the boot is confirmed, as a reboot before that counts towards U-Boot's rollback, and
+// neither path tried rebootBar yet in this run.
+func mayRebootRefused(refused, playing, bootConfirmed, tried bool) bool {
+	return refused && playing && bootConfirmed && !tried
 }

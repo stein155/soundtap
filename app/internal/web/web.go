@@ -326,6 +326,9 @@ func (s *Server) ConfirmBoot() error {
 	return nil
 }
 
+// BootConfirmed reports whether this soundtapd confirmed the boot to U-Boot.
+func (s *Server) BootConfirmed() bool { return s.fw != nil && s.fw.BootConfirmed() }
+
 // RunningOnTrial reports whether the running slot is on trial: selected by an install and
 // not confirmed yet, with the other slot as U-Boot's fallback (ADR 0010).
 func (s *Server) RunningOnTrial() (bool, error) {

@@ -36,6 +36,16 @@ func (k soundbarKeys) Key(index int, pressed bool, action string, producer uint3
 // the link to it (ADR 0109).
 func wireSoundbar(ctx context.Context, webSrv *web.Server, speaker *speakerstate.Speaker, log *slog.Logger) {
 	bar := soundbar
+	bar.BootConfirmed = webSrv.BootConfirmed
+	bar.Problem = func(refused bool) {
+		if !refused {
+			problems.clear("soundbar")
+
+			return
+		}
+
+		problems.set("soundbar", lpm.RefusedWarning)
+	}
 	webSrv.AttachSoundbar(web.SoundbarHooks{
 		Speakers: bar.Soundbar,
 		Tone:     bar.Tone,

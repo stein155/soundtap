@@ -292,6 +292,8 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 		seen:        nil,
 		silent:      false,
 		rebootTried: false,
+		refused:     false,
+		act:         newActivation(),
 		dropping:    false,
 	}
 	sess.send = func(what string, frame []byte) {
@@ -367,6 +369,11 @@ type session struct {
 	// this run tried rebootBar; silenceLoop's alone.
 	silent      bool
 	rebootTried bool
+	// refused is whether the last check found the processor refusing the module's source
+	// (activation.refused); silenceLoop's alone.
+	refused bool
+	// act is the last activation and the processor's answers to it.
+	act *activation
 	// dropping is whether the reader is dropping frames for a busy handler; the reader's alone.
 	dropping bool
 }
@@ -450,6 +457,7 @@ func (s *session) activate(why string, source uint32) {
 	if s.bar.Swap(int64(source)) != int64(source) {
 		s.remember(source)
 		s.send(why, lpmActivateSource(source))
+		s.act.sent(source, s.mono())
 		s.log.Info("lpm activate source", "why", why, "source", source)
 	}
 }
@@ -561,8 +569,44 @@ func (s *session) checkSilence() {
 
 	if quiet > lpmGiveUp && !s.rebootTried && !s.readerDone.Load() {
 		s.rebootTried = true
-		s.l.rebootBar(s.log, quiet, last != 0, s.send)
+		s.l.rebootBar(s.log, "processor gave up on the module", quiet, last != 0, s.send)
 	}
+
+	s.checkRefused()
+}
+
+// checkRefused flags in /api/health a processor that took the module's last source without
+// switching to it (activation.refused), and while the speaker plays reboots the bar the
+// way stock ends an update, within the once per run checkSilence keeps too.
+func (s *session) checkRefused() {
+	refused := s.act.refused(s.since)
+	if refused != s.refused {
+		s.refused = refused
+		s.l.problem(refused)
+
+		if refused {
+			s.log.Warn("lpm processor refused the module's source: status 0 and no switch", "after", lpmSettle)
+		}
+	}
+
+	if !refused || s.readerDone.Load() {
+		return
+	}
+
+	status := s.spk.StatusSnapshot()
+	if !mayRebootRefused(refused, lpmPlaysOwn(&status), s.l.bootConfirmed(), s.rebootTried) {
+		return
+	}
+
+	s.rebootTried = true
+	s.l.rebootBar(s.log, lpmRefusedWhy, 0, true, s.send)
+}
+
+// lpmPlaysOwn says whether the speaker plays a source of its own, which the module's input
+// carries: not in standby, not one of the processor's inputs (PRODUCT).
+func lpmPlaysOwn(status *speakerstate.StatusSnapshot) bool {
+	return !status.Standby && status.Source != SourceProduct &&
+		(status.PlayStatus == playPlaying || status.PlayStatus == playBuffering)
 }
 
 // read is the reader's own part of a frame: it answers the processor's health and echo
@@ -661,6 +705,8 @@ func (s *session) frame(ctx context.Context, frame []byte) {
 		link.HDMIInputs.report(uint32(frame[4]))
 	case lpmActivate:
 		s.picked(ctx, frame)
+	case lpmActivated:
+		s.activated(frame)
 	case lpmKey:
 		lpmKeyEvent(s.keys, frame)
 	case lpmContent:
@@ -726,6 +772,14 @@ func (s *session) picked(ctx context.Context, frame []byte) {
 		s.log.Info("lpm picked a source", "source", src, "name", lpmSourceName(src))
 		s.follow(ctx, src)
 	}
+}
+
+// activated takes a 0x51: the processor's answer to an activation, with its status word.
+func (s *session) activated(frame []byte) {
+	src := binary.BigEndian.Uint32(frame[lpmPayloadAt:])
+	status := binary.BigEndian.Uint32(frame[lpmPayloadAt+2*lpmWord:])
+	s.act.answer(src, status)
+	s.log.Info("lpm processor activated", "source", src, "status", status)
 }
 
 // content takes a 0x85: play or store a preset, or a transport key.
@@ -828,8 +882,7 @@ func (s *session) followPlayback(ctx context.Context) {
 
 		wasStandby = status.Standby
 
-		now := !status.Standby && status.Source != SourceProduct &&
-			(status.PlayStatus == playPlaying || status.PlayStatus == playBuffering)
+		now := lpmPlaysOwn(&status)
 		if now && !playing && own {
 			// Always sent, not only when bar says another input plays. bar is a guess that
 			// the processor's status frames also write, and on 2026-11-06 a radio started

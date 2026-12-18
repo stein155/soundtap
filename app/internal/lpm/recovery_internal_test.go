@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
 // silentFor makes sess's processor silent for silence in a run that began then: it talked
@@ -115,7 +117,7 @@ func TestCheckSilenceKeepsAQuietProcessor(t *testing.T) {
 
 // newMark is a reboot mark sent at sent.
 func newMark(sent time.Time, answered bool) rebootMark {
-	return rebootMark{Sent: sent, Silent: "2m0s", Talked: true, Answered: answered}
+	return rebootMark{Sent: sent, Why: "", Silent: "2m0s", Talked: true, Answered: answered}
 }
 
 // The next boot sends no second reboot while the last one brought no answer, nor within an
@@ -156,7 +158,8 @@ func TestRebootBarAcrossBoots(t *testing.T) {
 		}
 	}
 
-	if !link.rebootBar(log, lpmGiveUp, true, send) || link.rebootBar(log, lpmGiveUp, true, send) || reboots != 1 {
+	first := link.rebootBar(log, "test", lpmGiveUp, true, send)
+	if !first || link.rebootBar(log, "test", lpmGiveUp, true, send) || reboots != 1 {
 		t.Fatalf("%d reboots, want 1: no second while the first is unanswered", reboots)
 	}
 
@@ -167,7 +170,7 @@ func TestRebootBarAcrossBoots(t *testing.T) {
 		t.Fatalf("mark after an answer = %+v, %v", mark, err)
 	}
 
-	if link.rebootBar(log, lpmGiveUp, true, send) {
+	if link.rebootBar(log, "test", lpmGiveUp, true, send) {
 		t.Fatal("a second reboot within the hour")
 	}
 }
@@ -254,7 +257,9 @@ func TestRebootBarNeedsPersistentStorage(t *testing.T) {
 	link.persistentPath = filepath.Join(t.TempDir(), "absent")
 
 	sent := false
-	if link.rebootBar(slog.New(slog.DiscardHandler), lpmGiveUp, true, func(string, []byte) { sent = true }) || sent {
+	discard := slog.New(slog.DiscardHandler)
+
+	if link.rebootBar(discard, "test", lpmGiveUp, true, func(string, []byte) { sent = true }) || sent {
 		t.Fatal("rebooted the bar on a volatile /mnt/nv")
 	}
 }
@@ -329,5 +334,196 @@ func TestStuck(t *testing.T) {
 
 	if why := sess.stuck(ctx); why != "reader stopped" {
 		t.Fatalf("stuck = %q, want the reader", why)
+	}
+}
+
+// activatedFrame is the processor's 0x51 {source, 0, status}.
+func activatedFrame(source, status uint32) []byte {
+	payload := make([]byte, lpmActivateLen)
+	binary.BigEndian.PutUint32(payload, source)
+	binary.BigEndian.PutUint32(payload[2*lpmWord:], status)
+
+	return lpmFrame(lpmProcessor, lpmActivated, payload)
+}
+
+// Only an activation the processor answered with status 0 alone, lpmSettle ago, is
+// refused: the silent boot of 2026-12-18 answered {9,0,0}, a working bar {9,0,1}, {9,0,3}.
+func TestActivationRefused(t *testing.T) {
+	t.Parallel()
+
+	settled := func(int64) time.Duration { return lpmSettle }
+	early := func(int64) time.Duration { return lpmSettle - time.Second }
+
+	for _, test := range []struct {
+		name     string
+		source   uint32
+		statuses []uint32
+		other    bool // the answers name another source
+		age      func(int64) time.Duration
+		want     bool
+	}{
+		{"status 0", lpmSourceModule, []uint32{0}, false, settled, true},
+		{"status 0 twice", lpmSourceModule, []uint32{0, 0}, false, settled, true},
+		{"status 0 too early", lpmSourceModule, []uint32{0}, false, early, false},
+		{"working", lpmSourceModule, []uint32{1, 3}, false, settled, false},
+		{"0 then switched", lpmSourceModule, []uint32{0, 3}, false, settled, false},
+		{"no answer", lpmSourceModule, nil, false, settled, false},
+		{"another source", lpmSourceModule, []uint32{0}, true, settled, false},
+		{"standby", lpmSourceStandby, []uint32{0}, false, settled, false},
+		{"TV", lpmSourceTV, []uint32{0}, false, settled, true},
+	} {
+		act := newActivation()
+		act.sent(test.source, 1)
+
+		for _, status := range test.statuses {
+			source := test.source
+			if test.other {
+				source++
+			}
+
+			act.answer(source, status)
+		}
+
+		if got := act.refused(test.age); got != test.want {
+			t.Errorf("%s: refused = %v, want %v", test.name, got, test.want)
+		}
+	}
+
+	act := newActivation()
+	act.answer(lpmSourceModule, 0) // before any activation of the module's own
+
+	if act.refused(settled) {
+		t.Error("refused without an activation")
+	}
+
+	act.sent(lpmSourceModule, 1)
+	act.answer(lpmSourceModule, 0)
+	act.sent(lpmSourceModule, 1)
+
+	if act.refused(settled) {
+		t.Error("a new activation kept the last one's refusal")
+	}
+}
+
+// The early reboot needs the refusal, playback of the speaker's own, a confirmed boot and
+// no earlier reboot in the run.
+func TestMayRebootRefused(t *testing.T) {
+	t.Parallel()
+
+	for i := range 16 {
+		refused, playing, confirmed, tried := i&1 != 0, i&2 != 0, i&4 != 0, i&8 != 0
+		want := refused && playing && confirmed && !tried
+
+		if got := mayRebootRefused(refused, playing, confirmed, tried); got != want {
+			t.Errorf("refused=%v playing=%v confirmed=%v tried=%v: %v, want %v",
+				refused, playing, confirmed, tried, got, want)
+		}
+	}
+}
+
+// refusedSession is a session whose speaker plays AirPlay and whose processor answered the
+// module's activation with status 0 lpmSettle ago; reboots counts the bar reboots it sends.
+func refusedSession(t *testing.T, reboots *int) (*session, *speakerstate.Speaker) {
+	t.Helper()
+
+	spk := speakerstate.New()
+
+	err := spk.Select(t.Context(), "AIRPLAY", "", "", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if status := spk.StatusSnapshot(); !lpmPlaysOwn(&status) {
+		t.Fatalf("AirPlay does not count as playing: %+v", spk.StatusSnapshot())
+	}
+
+	sess := newTestSession(t, spk, func(_ string, frame []byte) {
+		if frame[1] == lpmReboot {
+			*reboots++
+		}
+	})
+	sess.l = persistentLink(t)
+	sess.l.BootConfirmed = func() bool { return true }
+	sess.base = time.Now().Add(-lpmSettle - time.Second)
+	sess.lastFrame.Store(sess.mono()) // the processor talks
+	sess.act.sent(lpmSourceModule, 1)
+	sess.frame(t.Context(), activatedFrame(lpmSourceModule, lpmStatusRefused))
+
+	return sess, spk
+}
+
+// A refused source while the speaker plays is flagged and gets the run's one bar reboot,
+// shared with the silence path; the flag clears with the next activation.
+func TestCheckRefusedRebootsOncePerRun(t *testing.T) {
+	t.Parallel()
+
+	var reboots int
+
+	sess, _ := refusedSession(t, &reboots)
+
+	var flags []bool
+
+	sess.l.Problem = func(refused bool) { flags = append(flags, refused) }
+
+	for range 3 {
+		sess.checkSilence()
+	}
+
+	if reboots != 1 || !sess.rebootTried {
+		t.Fatalf("%d reboots over 3 checks, want 1", reboots)
+	}
+
+	mark, err := sess.l.loadRebootMark()
+	if err != nil || mark.Why != lpmRefusedWhy {
+		t.Fatalf("mark = %+v, %v", mark, err)
+	}
+
+	sess.act.sent(lpmSourceModule, sess.mono())
+	sess.checkSilence()
+
+	if len(flags) != 2 || !flags[0] || flags[1] {
+		t.Fatalf("health flags %v, want [true false]", flags)
+	}
+}
+
+// No early reboot in standby, before the boot is confirmed, after this run's reboot, or
+// during a firmware operation; the flag still shows.
+func TestCheckRefusedGuards(t *testing.T) { //nolint:paralleltest // swaps oplock.Path
+	oplock.Path = filepath.Join(t.TempDir(), "operation.lock")
+	defer func() { oplock.Path = "" }()
+
+	for _, test := range []struct {
+		name    string
+		set     func(*session, *speakerstate.Speaker)
+		install bool
+	}{
+		{"standby", func(_ *session, spk *speakerstate.Speaker) { spk.ApplyKey("POWER") }, false},
+		{"unconfirmed", func(s *session, _ *speakerstate.Speaker) { s.l.BootConfirmed = nil }, false},
+		{"tried", func(s *session, _ *speakerstate.Speaker) { s.rebootTried = true }, false},
+		{"install", func(*session, *speakerstate.Speaker) {}, true},
+	} {
+		var reboots int
+
+		sess, spk := refusedSession(t, &reboots)
+
+		refused := false
+		sess.l.Problem = func(r bool) { refused = r }
+
+		test.set(sess, spk)
+
+		var install oplock.Lock
+		if test.install {
+			install.Lock()
+		}
+
+		sess.checkSilence()
+
+		if test.install {
+			install.Unlock()
+		}
+
+		if reboots != 0 || !refused {
+			t.Errorf("%s: %d reboots, flag %v; want none, flagged", test.name, reboots, refused)
+		}
 	}
 }

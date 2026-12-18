@@ -960,7 +960,8 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 		fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
 		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
 		base: time.Now(), lastFrame: atomic.Int64{}, silenceBeat: atomic.Int64{}, writing: atomic.Int64{},
-		readerDone: atomic.Bool{}, seen: nil, silent: false, rebootTried: false, dropping: false,
+		readerDone: atomic.Bool{}, seen: nil, silent: false, rebootTried: false, refused: false,
+		act: newActivation(), dropping: false,
 	}
 }
 
