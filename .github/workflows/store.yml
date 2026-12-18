@@ -39,12 +39,9 @@ concurrency:
 
 jobs:
   submit:
-    runs-on: windows-2025
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: microsoft-store
-    defaults:
-      run:
-        shell: bash
     steps:
       - name: The Store's credentials
         id: creds
@@ -83,10 +80,11 @@ jobs:
       - name: msstore CLI
         if: steps.creds.outputs.ready == 'true'
         run: |
-          curl -fsSL -o msstore.zip \
-            https://github.com/microsoft/msstore-cli/releases/download/v0.4.5/MSStoreCLI-win-x64.zip
-          echo "a47aac4fc8e48ea7a46d9ac6e99988a881000eb9750ecdc9632b90cd05389060  msstore.zip" | sha256sum -c -
-          unzip -q msstore.zip -d "$RUNNER_TEMP/msstore"
+          curl -fsSL -o msstore.tar.gz \
+            https://github.com/microsoft/msstore-cli/releases/download/v0.4.5/MSStoreCLI-linux-x64.tar.gz
+          echo "040802f89917671d93831e80a7ed955b2e4ed40272f52e5a2fb1aa14d1efdcb2  msstore.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/msstore"
+          tar -xzf msstore.tar.gz -C "$RUNNER_TEMP/msstore"
           echo "$RUNNER_TEMP/msstore" >> "$GITHUB_PATH"
 
       # A new submission with this package, committed: the Store certifies and publishes it.

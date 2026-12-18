@@ -11,20 +11,20 @@
 # Usage: msix-version.sh <version>
 set -euo pipefail
 re='^([0-9]+)\.([0-9]+)\.([0-9]+)(-(alpha|beta|rc)\.([0-9]+))?$'
-[[ ${1-} =~ $re ]] || { echo "not a SoundTap version: ${1-}" >&2; exit 1; }
+[[ ${1-} =~ ${re} ]] || { echo "not a SoundTap version: ${1-}" >&2; exit 1; }
 major=$((10#${BASH_REMATCH[1]})) minor=$((10#${BASH_REMATCH[2]})) patch=$((10#${BASH_REMATCH[3]}))
 stage=${BASH_REMATCH[5]} n=$((10#${BASH_REMATCH[6]:-0}))
-case $stage in
-  alpha) pre=$n max=299 ;;
+case ${stage} in
+  alpha) pre=${n} max=299 ;;
   beta) pre=$((300 + n)) max=299 ;;
   rc) pre=$((600 + n)) max=298 ;;
   *) pre=999 max=0 ;;
 esac
-if [ -n "$stage" ] && { [ "$n" -lt 1 ] || [ "$n" -gt "$max" ]; }; then
-  echo "$1: the $stage number must be 1-$max" >&2; exit 1
+if [[ -n ${stage} ]] && ((n < 1 || n > max)); then
+  echo "$1: the ${stage} number must be 1-${max}" >&2; exit 1
 fi
 build=$((patch * 1000 + pre))
-if [ $((major + 1)) -gt 65535 ] || [ "$minor" -gt 65535 ] || [ "$build" -gt 65535 ]; then
+if ((major + 1 > 65535 || minor > 65535 || build > 65535)); then
   echo "$1 does not fit an MSIX version" >&2; exit 1
 fi
-echo "$((major + 1)).$minor.$build.0"
+echo "$((major + 1)).${minor}.${build}.0"

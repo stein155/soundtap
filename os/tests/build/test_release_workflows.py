@@ -250,7 +250,8 @@ class ReleaseAllTest(unittest.TestCase):
             self.assertIn("    secrets: inherit", block.splitlines(), job)
         # Only the Store submission waits for the desktop apps, and they can still go into a
         # release that is already published, adding files without replacing any.
-        waiting = [job for job in release_all.split("\n  ")[1:] if re.search(r"needs: .*\bdesktop\b", job)]
+        jobs = re.split(r"\n  (?=[a-z-]+:\n)", release_all.split("\njobs:\n", 1)[1])
+        waiting = [job for job in jobs if re.search(r"needs: .*\bdesktop\b", job)]
         self.assertEqual([job.split(":", 1)[0] for job in waiting], ["store"])
         self.assertNotIn("is not a draft", desktop)
         self.assertIn('if [ "$draft" = true ]; then clobber=--clobber; fi', desktop)

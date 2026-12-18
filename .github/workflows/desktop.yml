@@ -136,7 +136,7 @@ jobs:
           cp "app/desktop/src-tauri/target/$TARGET/release/SoundTap.exe" msix/
           sed "s/Version=\"1.0.0.0\"/Version=\"$MSIX\"/" app/desktop/msix/AppxManifest.xml > msix/AppxManifest.xml
           grep -q "Version=\"$MSIX\"" msix/AppxManifest.xml
-          for f in StoreLogo Square44x44Logo Square150x150Logo Square310x310Logo; do
+          for f in StoreLogo Square44x44Logo Square150x150Logo; do
             cp "app/desktop/src-tauri/icons/$f.png" msix/Assets/
           done
           makeappx=$(ls "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/makeappx.exe | sort -V | tail -1)
