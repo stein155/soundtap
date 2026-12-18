@@ -269,15 +269,21 @@ func (a *activation) answer(source, status uint32) {
 	a.switched = a.switched || status != lpmStatusRefused
 }
 
-// refused says whether the processor took the last activation without switching to it:
-// it answered, every answer said status 0, and lpmSettle has passed since. age is how long
-// ago a session.mono() time was. A standby, or no answer at all, is never a refusal: a
-// silent processor is checkSilence's.
+// reset forgets the last activation: the processor switched by itself (session.follow).
+func (a *activation) reset() { a.sent(lpmSourceStandby, 0) }
+
+// refused says whether the processor took the last activation of one of the module's own
+// sources (its input or Bluetooth) without switching to it: it answered, every answer said
+// status 0, and lpmSettle has passed since. age is how long ago a session.mono() time was.
+// Another source (standby, TV, HDMI) or no answer at all is never a refusal: a silent
+// processor is checkSilence's.
 func (a *activation) refused(age func(int64) time.Duration) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	return a.sentAt != 0 && a.source != lpmSourceStandby && a.answered && !a.switched && age(a.sentAt) >= lpmSettle
+	own := a.source == lpmSourceModule || a.source == lpmSourceBT
+
+	return a.sentAt != 0 && own && a.answered && !a.switched && age(a.sentAt) >= lpmSettle
 }
 
 // mayRebootRefused says whether a refused source is worth the one bar reboot of this run:

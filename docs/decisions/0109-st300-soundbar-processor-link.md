@@ -93,9 +93,10 @@ Alternatives that lost:
   installed SoundTap it answered 0 and nothing after it, and did not switch (2026-12-18). Stock
   ends every update with op `0x08`, SoundTap's installer reboots only the module, so the
   processor likely stays in its update state until its next reset. soundtapd logs every 0x51
-  with its status. When the last activation of a source other than standby got only status 0
-  for 10 s, `/api/health` warns that the soundbar refuses SoundTap's input, and while the
-  speaker plays a source of its own soundtapd sends the same `0x08`, through the same mark, as
+  with its status. When the last activation of one of the module's own sources (its input or
+  Bluetooth) got only status 0 for 10 s, and the processor has not switched by itself since,
+  `/api/health` warns that the soundbar refuses SoundTap's input, and while the speaker plays a
+  source of its own soundtapd sends the same `0x08`, through the same mark, as
   the run's one bar reboot: not in standby, not before the boot is confirmed (a cold boot in
   the first minute counts towards U-Boot's rollback), and not while a firmware operation holds
   the operation lock, which the silence reboot now checks too. Stock's update-state frames

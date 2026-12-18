@@ -468,6 +468,8 @@ func (s *session) follow(ctx context.Context, source uint32) {
 	s.quiet.Store(time.Now().Add(lpmFollowQuiet).UnixNano())
 	s.bar.Store(int64(source))
 	s.remember(source)
+	// The processor switched: an earlier refusal says nothing about the source it plays now.
+	s.act.reset()
 
 	status := spk.StatusSnapshot()
 

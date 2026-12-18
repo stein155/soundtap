@@ -370,7 +370,9 @@ func TestActivationRefused(t *testing.T) {
 		{"no answer", lpmSourceModule, nil, false, settled, false},
 		{"another source", lpmSourceModule, []uint32{0}, true, settled, false},
 		{"standby", lpmSourceStandby, []uint32{0}, false, settled, false},
-		{"TV", lpmSourceTV, []uint32{0}, false, settled, true},
+		{"TV", lpmSourceTV, []uint32{0}, false, settled, false},
+		{"HDMI", lpmSourceHDMI1, []uint32{0}, false, settled, false},
+		{"Bluetooth", lpmSourceBT, []uint32{0}, false, settled, true},
 	} {
 		act := newActivation()
 		act.sent(test.source, 1)
@@ -525,5 +527,28 @@ func TestCheckRefusedGuards(t *testing.T) { //nolint:paralleltest // swaps oploc
 		if reboots != 0 || !refused {
 			t.Errorf("%s: %d reboots, flag %v; want none, flagged", test.name, reboots, refused)
 		}
+	}
+}
+
+// A source the processor picks itself clears the refusal: the bar's own key woke the speaker
+// inside lpmFollowQuiet, so no new activation went out, and a stale refusal would have
+// rebooted a bar that plays.
+func TestProcessorPickClearsTheRefusal(t *testing.T) {
+	t.Parallel()
+
+	var reboots int
+
+	sess, _ := refusedSession(t, &reboots)
+
+	flagged := false
+	sess.l.Problem = func(refused bool) { flagged = refused }
+
+	pick := make([]byte, lpmActivateLen)
+	binary.BigEndian.PutUint32(pick, lpmSourceModule)
+	sess.frame(t.Context(), lpmFrame(lpmProcessor, lpmActivate, pick))
+	sess.checkSilence()
+
+	if reboots != 0 || flagged {
+		t.Fatalf("after the processor's own pick: %d reboots, flag %v; want none", reboots, flagged)
 	}
 }
