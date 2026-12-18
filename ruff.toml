@@ -8,7 +8,7 @@ target-version = "py311"
 extend-exclude = ["buildroot"]
 # Directories of standalone scripts and the modules they import side by side, put on sys.path
 # by their callers; they are not packages, so they carry no __init__.py.
-namespace-packages = ["app/frontend/scripts", "app/oled/design", "bco/tools", "docs/tools", "os/support"]
+namespace-packages = ["app/desktop/scripts", "app/frontend/scripts", "app/oled/design", "bco/tools", "docs/tools", "os/support"]
 
 [lint]
 select = ["ALL"]

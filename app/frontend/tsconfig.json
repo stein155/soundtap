@@ -32,5 +32,12 @@
     }
   },
   "include": ["src"],
-  "exclude": ["src/native", "src/**/*.native.ts", "src/**/*.native.tsx"]
+  "exclude": [
+    "src/native",
+    "src/**/*.native.ts",
+    "src/**/*.native.tsx",
+    "src/desktop",
+    "src/**/*.desktop.ts",
+    "src/**/*.desktop.tsx"
+  ]
 }

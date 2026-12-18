@@ -45,6 +45,10 @@ path = [
   "**.source",
   "app/frontend/.prettierignore",
   "app/frontend/.prettierrc.json",
+  # cargo writes it; `make lint-rust` builds with --locked against it.
+  "app/desktop/src-tauri/Cargo.lock",
+  # Drawn by app/desktop/scripts/icon.py, each size by `npx tauri icon`.
+  "app/desktop/src-tauri/icons/**",
   # Generated: openapi-typescript writes it from app/internal/web/openapi.json and
   # `npm run typecheck` holds it to that, so a header would be overwritten.
   "app/frontend/src/lib/api/schema.d.ts",

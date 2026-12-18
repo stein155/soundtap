@@ -1,0 +1,4 @@
+# Built by `npm run build:desktop` (app/frontend) and by cargo.
+/dist/
+/src-tauri/target/
+/src-tauri/gen/

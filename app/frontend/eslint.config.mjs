@@ -50,6 +50,18 @@ export default tseslint.config(
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
   },
+  // The desktop app's side of a module (`.desktop.ts`): typed as tsconfig.desktop.json resolves
+  // it, with the desktop's twins in place of the web's.
+  {
+    files: ['src/desktop/**/*.{ts,tsx}', 'src/**/*.desktop.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: './tsconfig.desktop.json',
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
   {
     rules: {
       '@typescript-eslint/no-unused-vars': [

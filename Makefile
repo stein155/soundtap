@@ -76,7 +76,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 .DEFAULT_GOAL := all
 
 .PHONY: all lint-license-hashes help os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
-	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
+	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
 	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
 all: os
@@ -296,7 +296,7 @@ image-check:
 	@python3 "$(ROOT)/os/support/tool_commands.py" "$(OUTPUT)/target"
 	@python3 "$(ROOT)/os/support/check_provenance.py" --rootfs "$(OUTPUT)/target"
 
-LINT_FAST := lint-shell lint-go lint-python lint-c lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-license-hashes lint-image-pins lint-todo lint-reuse kernel-config-check
+LINT_FAST := lint-shell lint-go lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-license-hashes lint-image-pins lint-todo lint-reuse kernel-config-check
 lint: $(LINT_FAST) external-tree-check
 
 # Everything lint runs except the checks that need the Buildroot submodule, so a fresh
@@ -468,6 +468,16 @@ lint-c:
 		wait $$! || { cat /tmp/unused; exit 1; }; \
 		sed "/ unusedFunction \[unmatchedSuppression\]$$/b; /\[unmatchedSuppression\]$$/d" /tmp/unused >/tmp/left; \
 		cat /tmp/left; [ "$$all" = 0 ] && [ ! -s /tmp/left ]' cppcheck
+
+# The desktop app's Rust (app/desktop/src-tauri): rustfmt's layout, and clippy with the lints its
+# Cargo.toml names, every warning an error. The crate embeds app/desktop/dist, which only has to
+# exist here; cargo's downloads and build stay in volumes between runs.
+lint-rust:
+	@$(DOCKER) build -q -t soundtap-desktop-lint - < "$(ROOT)/app/desktop/Dockerfile.lint" >/dev/null
+	@mkdir -p "$(ROOT)/app/desktop/dist"
+	@$(DOCKER) run --rm -v "$(ROOT)/app/desktop:/src" -w /src/src-tauri \
+		-v soundtap-cargo:/usr/local/cargo/registry -v soundtap-desktop-target:/src/src-tauri/target \
+		soundtap-desktop-lint sh -euc 'cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings'
 
 # actionlint checks the workflows' syntax, expressions and run scripts (SC2086 and SC2016
 # fire on deliberately empty arguments and on sed patterns); zizmor their security: pinned

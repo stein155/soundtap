@@ -25,6 +25,7 @@ DIGEST = re.compile(r"@sha256:[0-9a-f]{64}\b")
 LOCAL = {
     "soundtap-builder": "make builder, from os/container/Dockerfile.builder",
     "soundtap-bco-toolchain": "built by make test-bco from bco/app/Dockerfile",
+    "soundtap-desktop-lint": "built by make lint-rust from app/desktop/Dockerfile.lint",
     "soundtap-rom-usb-loader": "built by recovery/loader/build.sh from Dockerfile.loader",
     "soundtap-uboot": "built by os/bootloader/build-uboot.sh from Dockerfile.uboot",
     "soundtap-armhf-gcc": "built by os/installer/module/build.sh from its toolchain/Dockerfile",

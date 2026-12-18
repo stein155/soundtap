@@ -4,12 +4,15 @@
 // The UI font ships with the app: the speaker's own setup access point has no internet,
 // and loading it from Google sent every visitor's address there.
 import '@fontsource-variable/montserrat';
+import { installPlatform } from './shell/platform';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { initialLang } from './hooks/useLanguage';
 import { loadLanguage } from './lib/i18n';
 import { GlobalStyle } from './theme/GlobalStyle';
+
+installPlatform();
 
 // A chunk that hangs must not keep the app away: past this the page opens in the fallback.
 const LANG_WAIT_MS = 3000;

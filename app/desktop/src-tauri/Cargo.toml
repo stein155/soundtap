@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+# The desktop app (Windows, macOS; Linux later): app/frontend built with `--mode desktop` in a
+# Tauri window. Rust does what a web view may not: reach speakers without its origin.
+[package]
+name = "soundtap-desktop"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+# The program's own name is the one the Dock and the task bar show while it runs.
+[[bin]]
+name = "SoundTap"
+path = "src/main.rs"
+
+[lib]
+name = "soundtap_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# unsafe-headers: the app sends no Origin to a speaker (src/desktop/http.ts), as the phone app
+# does; without it the plugin sends the web view's, and soundtapd refuses a write from it.
+tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
+
+# Clippy's pedantic set on top of its defaults; make lint-rust fails on any warning.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }

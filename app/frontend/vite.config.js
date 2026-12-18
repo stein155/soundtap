@@ -16,13 +16,22 @@ import react from '@vitejs/plugin-react';
 // changeOrigin): soundtapd refuses a write whose Origin names another host than the one it
 // was reached under, and accepts localhost (internal/web/guard.go).
 const SOUNDTAP_TARGET = process.env.SOUNDTAP_URL || 'http://localhost';
-const outDir = process.env.SOUNDTAP_WEB_OUT_DIR || '../internal/web/dist';
+const webOutDir = process.env.SOUNDTAP_WEB_OUT_DIR || '../internal/web/dist';
 
-export default defineConfig({
+// `--mode desktop` builds the desktop app (app/desktop, Tauri): the web page's drawing with
+// the phone app's ways in, as a `.desktop.ts` beside a module gives them. It goes to the
+// desktop app's own folder, never into the speaker's embed dir.
+const VITE_EXTENSIONS = ['.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
+const DESKTOP_EXTENSIONS = ['.desktop.ts', '.desktop.tsx', ...VITE_EXTENSIONS];
+
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   base: './',
   // Shared React Native components draw on the web through react-native-web.
-  resolve: { alias: { 'react-native': 'react-native-web' } },
+  resolve: {
+    alias: { 'react-native': 'react-native-web' },
+    ...(mode === 'desktop' ? { extensions: DESKTOP_EXTENSIONS } : {}),
+  },
   define: {
     __DEV__: JSON.stringify(process.env.NODE_ENV !== 'production'),
     // react-native-web's Animated reads Node's `global` (requestAnimationFrame, performance);
@@ -35,7 +44,7 @@ export default defineConfig({
   build: {
     // Build straight into the Go embed dir (internal/web/dist) so `go build`
     // always bundles the latest UI.
-    outDir,
+    outDir: mode === 'desktop' ? '../desktop/dist' : webOutDir,
     emptyOutDir: true,
     assetsDir: 'assets',
     // React and react-native-web change only with a dependency bump: kept apart from the app's
@@ -71,4 +80,4 @@ export default defineConfig({
     // The integration tests render the whole app; on a busy CI runner one can pass 15 s.
     testTimeout: 30000,
   },
-});
+}));

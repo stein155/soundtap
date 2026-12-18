@@ -1,0 +1,18 @@
+{
+  // The desktop app (app/desktop, Tauri): the web page's modules with the desktop's side of
+  // each (`.desktop.tsx`), as `vite build --mode desktop` resolves them.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleSuffixes": [".desktop", ""]
+  },
+  "include": ["src"],
+  "exclude": [
+    "src/native",
+    "src/**/*.native.ts",
+    "src/**/*.native.tsx",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/test",
+    "src/__tests__"
+  ]
+}
