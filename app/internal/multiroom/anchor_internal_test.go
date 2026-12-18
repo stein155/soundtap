@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/snapcast"
@@ -21,45 +22,48 @@ import (
 func TestAnchorDemandHoldsThenLetsGo(t *testing.T) {
 	t.Parallel()
 
-	var changes atomic.Int32
+	// A fake clock: the sleeps between the Wants overshot under load, past the hold.
+	synctest.Test(t, func(t *testing.T) {
+		var changes atomic.Int32
 
-	demand := NewAnchorDemand(150*time.Millisecond, func() { changes.Add(1) })
-	if demand.Wanted() {
-		t.Fatal("an anchor nobody asked for is wanted")
-	}
-
-	demand.Want()
-
-	if !demand.Wanted() || changes.Load() != 1 {
-		t.Fatalf("after Want: wanted %v, %d changes, want true and 1", demand.Wanted(), changes.Load())
-	}
-
-	time.Sleep(100 * time.Millisecond)
-	demand.Want() // a listener seen again: the hold starts over, and nothing turned
-
-	if changes.Load() != 1 {
-		t.Fatalf("a Want while wanted reported a change: %d", changes.Load())
-	}
-
-	time.Sleep(100 * time.Millisecond) // 200 ms after the first Want, 100 ms after the second
-
-	if !demand.Wanted() {
-		t.Fatal("the second Want did not extend the hold")
-	}
-
-	deadline := time.Now().Add(2 * time.Second)
-	for demand.Wanted() || changes.Load() < 2 {
-		if time.Now().After(deadline) {
-			t.Fatalf("the hold never ran out: wanted %v, %d changes", demand.Wanted(), changes.Load())
+		demand := NewAnchorDemand(150*time.Millisecond, func() { changes.Add(1) })
+		if demand.Wanted() {
+			t.Fatal("an anchor nobody asked for is wanted")
 		}
 
-		time.Sleep(10 * time.Millisecond)
-	}
+		demand.Want()
 
-	var none *AnchorDemand
-	if none.Wanted() {
-		t.Fatal("a nil demand wants the anchor")
-	}
+		if !demand.Wanted() || changes.Load() != 1 {
+			t.Fatalf("after Want: wanted %v, %d changes, want true and 1", demand.Wanted(), changes.Load())
+		}
+
+		time.Sleep(100 * time.Millisecond)
+		demand.Want() // a listener seen again: the hold starts over, and nothing turned
+
+		if changes.Load() != 1 {
+			t.Fatalf("a Want while wanted reported a change: %d", changes.Load())
+		}
+
+		time.Sleep(100 * time.Millisecond) // 200 ms after the first Want, 100 ms after the second
+
+		if !demand.Wanted() {
+			t.Fatal("the second Want did not extend the hold")
+		}
+
+		deadline := time.Now().Add(2 * time.Second)
+		for demand.Wanted() || changes.Load() < 2 {
+			if time.Now().After(deadline) {
+				t.Fatalf("the hold never ran out: wanted %v, %d changes", demand.Wanted(), changes.Load())
+			}
+
+			time.Sleep(10 * time.Millisecond)
+		}
+
+		var none *AnchorDemand
+		if none.Wanted() {
+			t.Fatal("a nil demand wants the anchor")
+		}
+	})
 }
 
 // memberFake is a snapserver whose anchor client appears only some polls after the anchor

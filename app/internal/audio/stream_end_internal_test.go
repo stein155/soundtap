@@ -205,7 +205,9 @@ func TestStreamEndWaitsForOutputWriter(t *testing.T) {
 	for {
 		select {
 		case block := <-sink.blocks:
-			if nonzeroPCM(block) {
+			// The source's blocks end on its samples; the fade-out the Mixer writes once it
+			// took the marker ends on silence, and a loaded runner may hand it over first.
+			if nonzeroPCM(block[len(block)-frameBytes:]) {
 				played++
 				// A slow output: the marker must not fire while this write is pending.
 				select {

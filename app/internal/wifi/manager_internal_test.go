@@ -690,10 +690,24 @@ func TestWrongPasswordWithoutALastGoodOpensTheSetupAP(t *testing.T) {
 	}
 
 	bench.start()
-	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") && bench.exists("network-ready") })
 
-	if got := strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed"))); got != "wrong_password" {
-		t.Fatalf("join failed = %q", got)
+	// The idle AP gives way to the retry after Timing.LongPause, which clears its state:
+	// read it while the AP is still up, however long a loaded runner takes to look.
+	var joinFailed, scan string
+
+	bench.eventually("the setup AP", func() bool {
+		if !bench.exists("setup-ap") || !bench.exists("network-ready") {
+			return false
+		}
+
+		joinFailed = strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
+		scan = bench.read(bench.p.ScanCache)
+
+		return bench.exists("network-ready")
+	})
+
+	if joinFailed != "wrong_password" {
+		t.Fatalf("join failed = %q", joinFailed)
 	}
 
 	hostapd := bench.read(filepath.Join(bench.p.Tmp, "hostapd.conf"))
@@ -721,7 +735,7 @@ func TestWrongPasswordWithoutALastGoodOpensTheSetupAP(t *testing.T) {
 		t.Error("udhcpd lease is not 600 s")
 	}
 
-	if bench.read(bench.p.ScanCache) != bench.sys.iwScan {
+	if scan != bench.sys.iwScan {
 		t.Error("the setup page's scan is not cached")
 	}
 	// Idle AP: after the long pause the saved network is tried again.
@@ -1048,6 +1062,9 @@ func TestANewNetworkIsTriedBeforeTheKnownOnes(t *testing.T) {
 	bench.save("hidden", "hiddenpass")
 	bench.sys.where["home"] = "ok"
 	bench.sys.where["hidden"] = "slow"
+	// The join window is wall-clock time, and a loaded runner took longer than the rig's
+	// 300 ms for the polls before the hidden network is found: home then joined instead.
+	bench.m.cfg.Timing.Join = time.Minute
 	bench.start()
 	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
 
