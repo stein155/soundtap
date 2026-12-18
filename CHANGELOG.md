@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- **A phone's volume slider follows the speaker over Bluetooth.** A phone that connected its remote control link before the audio had its request to follow the speaker's volume refused, so changes in the web app, on the keys or the remote made the speaker quieter or louder while the phone's slider stayed put. The Bluetooth stack in the image now accepts that request, with the upstream fix backported.
+
 ## [v0.1.0-alpha.36] - 2026-12-18
 
 ### Added
