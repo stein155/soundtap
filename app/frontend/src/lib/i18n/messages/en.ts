@@ -83,6 +83,9 @@ const en = {
   previewModel:
     'Preview, not validated. Some things may not work, and the way back to the Bose software may not work either.',
   yourStations: 'Presets',
+  windowMinimize: 'Minimize',
+  windowMaximize: 'Maximize',
+  windowClose: 'Close',
   presetsAndFavorites: 'Presets & favorites',
   play: 'Play',
   spotifyLiked: 'Liked Songs',

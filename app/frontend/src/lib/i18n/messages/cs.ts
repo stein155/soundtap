@@ -82,6 +82,9 @@ const cs: Messages = {
   previewModel:
     'Předběžná verze, neověřeno. Něco nemusí fungovat a návrat k softwaru Bose také nemusí fungovat.',
   yourStations: 'Předvolby',
+  windowMinimize: 'Minimalizovat',
+  windowMaximize: 'Maximalizovat',
+  windowClose: 'Zavřít',
   presetsAndFavorites: 'Předvolby a oblíbené',
   play: 'Přehrát',
   spotifyLiked: 'Oblíbené skladby',

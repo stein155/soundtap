@@ -82,6 +82,9 @@ const hu: Messages = {
   previewModel:
     'Előzetes változat, nem validált. Előfordulhat, hogy nem minden működik, és a Bose szoftveréhez való visszatérés sem.',
   yourStations: 'Programhelyek',
+  windowMinimize: 'Kis méret',
+  windowMaximize: 'Teljes méret',
+  windowClose: 'Bezárás',
   presetsAndFavorites: 'Programhelyek és kedvencek',
   play: 'Lejátszás',
   spotifyLiked: 'Kedvelt számok',

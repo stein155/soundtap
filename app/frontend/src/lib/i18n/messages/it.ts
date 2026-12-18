@@ -85,6 +85,9 @@ const it: Messages = {
   previewModel:
     'Anteprima, non convalidata. Alcune cose potrebbero non funzionare, e nemmeno il ritorno al software Bose.',
   yourStations: 'Preset',
+  windowMinimize: 'Riduci a icona',
+  windowMaximize: 'Ingrandisci',
+  windowClose: 'Chiudi',
   presetsAndFavorites: 'Preset e preferiti',
   play: 'Riproduci',
   spotifyLiked: 'Brani che ti piacciono',

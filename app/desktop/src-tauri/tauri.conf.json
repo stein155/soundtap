@@ -21,16 +21,16 @@
       {
         "label": "main",
         "title": "SoundTap",
-        "width": 1024,
-        "height": 760,
-        "minWidth": 360,
-        "minHeight": 560,
-        "center": true,
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "width": 1280,
+        "height": 800,
+        "minWidth": 720,
+        "minHeight": 600,
+        "center": true
       }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,

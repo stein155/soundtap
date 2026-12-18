@@ -84,6 +84,9 @@ const es: Messages = {
   previewModel:
     'Versión preliminar, sin validar. Puede que algunas cosas no funcionen, y puede que tampoco funcione la vuelta al software de Bose.',
   yourStations: 'Preselecciones',
+  windowMinimize: 'Minimizar',
+  windowMaximize: 'Maximizar',
+  windowClose: 'Cerrar',
   presetsAndFavorites: 'Preselecciones y favoritos',
   play: 'Reproducir',
   spotifyLiked: 'Canciones que te gustan',

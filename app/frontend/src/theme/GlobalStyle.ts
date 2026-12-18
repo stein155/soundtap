@@ -81,11 +81,11 @@ export const globalCss = `
     --shadow-lg: 0 22px 50px -16px rgba(31, 24, 20, 0.2);
   }
 
-  /* As wide as a tablet held sideways (1024 px), which a narrower column left with a
-     sliver of backdrop either side. */
+  /* A wider window has the menu beside the page (ui/useNav.ts), from the window's left
+     edge: the frame takes the whole window. */
   @media ${desktop} {
     :root {
-      --shell-max: 1024px;
+      --shell-max: 100%;
     }
   }
 

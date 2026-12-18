@@ -81,6 +81,9 @@ const ko: Messages = {
   previewModel:
     '미리 보기, 검증되지 않음. 일부 기능이 작동하지 않을 수 있으며, Bose 소프트웨어로 되돌리지 못할 수도 있습니다.',
   yourStations: '사전 설정',
+  windowMinimize: '최소화',
+  windowMaximize: '최대화',
+  windowClose: '닫기',
   presetsAndFavorites: '사전 설정 및 즐겨찾기',
   play: '재생',
   spotifyLiked: '좋아요 표시한 곡',

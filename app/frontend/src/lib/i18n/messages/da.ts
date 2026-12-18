@@ -83,6 +83,9 @@ const da: Messages = {
   previewModel:
     'Forhåndsversion, ikke valideret. Noget virker måske ikke, og vejen tilbage til Bose-softwaren virker måske heller ikke.',
   yourStations: 'Forvalg',
+  windowMinimize: 'Minimer',
+  windowMaximize: 'Maksimer',
+  windowClose: 'Luk',
   presetsAndFavorites: 'Forvalg og favoritter',
   play: 'Afspil',
   spotifyLiked: 'Sange, du kan lide',

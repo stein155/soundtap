@@ -20,11 +20,14 @@ import { useEnter } from '../../../ui/motion';
 import { PageEnter, usePageEnter } from '../../../ui/pageEnter';
 import { asDiv, color, gutterOf, safeBottom, thinScrollbar } from '../../../ui/tokens';
 import { useDesktop } from '../../../ui/useDesktop';
+import { useNav } from '../../../ui/useNav';
 import { useSheetScroll } from '../SheetModal/scroll';
 import { SheetHeader } from './Header';
 import type { SheetProps } from './types';
 
-// The page's side margin, and the readable column a wide window keeps the page in.
+// The page's side margin, and the readable column a wide window without the menu beside the
+// page (a TV) keeps the page in. With the menu beside it the page takes the whole width, as
+// the start page does (choice 33).
 const GUTTER = 16;
 const COLUMN = 640;
 
@@ -42,8 +45,7 @@ const s = StyleSheet.create({
 // The page every list and browse view uses: one shared header (back, title, close) over a
 // scrolling body. It fills what holds it. Escape and the phone's back do what the back
 // chevron does. Each browse level (scrollKey) keeps its own scroll position: going back
-// lands where you were, going deeper starts at the top. A wide window keeps the body in a
-// readable column in the middle.
+// lands where you were, going deeper starts at the top.
 export function Sheet({
   onExit,
   onBack,
@@ -61,12 +63,13 @@ export function Sheet({
   const report = useSheetScroll();
   const memory = useScrollMemory(scrollKey);
   const desktop = useDesktop();
+  const column = useNav() === 'drawer' && desktop;
   const docked = useAboveDock();
   // The app's main page fades its body in as it comes; its bar stays.
   const enters = usePageEnter();
   const bodyIn = useEnter({ opacity: 0 }, 'base');
   const [width, setWidth] = useState(0);
-  const gutter = desktop ? Math.max(GUTTER, (width - COLUMN) / 2) : GUTTER;
+  const gutter = column ? Math.max(GUTTER, (width - COLUMN) / 2) : GUTTER;
   // The same stack of back handlers as the layers', so a layer opened over this page takes
   // Escape and the phone's back first.
   useEscape(!!onBack, () => onBack?.());

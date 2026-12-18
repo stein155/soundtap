@@ -82,6 +82,9 @@ const sv: Messages = {
   previewModel:
     'Förhandsversion, inte validerad. Allt kanske inte fungerar, och vägen tillbaka till Bose-programvaran kanske inte heller fungerar.',
   yourStations: 'Förval',
+  windowMinimize: 'Minimera',
+  windowMaximize: 'Maximera',
+  windowClose: 'Stäng',
   presetsAndFavorites: 'Förval och favoriter',
   play: 'Spela',
   spotifyLiked: 'Gillade låtar',

@@ -25,6 +25,9 @@ const s = StyleSheet.create({
     backgroundColor: color.bg,
   },
   middle: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 },
+  // The menu beside the page (nav), and the page's column, where the dock sits.
+  beside: { flexDirection: 'row' },
+  column: { position: 'relative', flexDirection: 'column', minWidth: 0 },
   scroller: { ...noScrollbar, ...noLayer },
   // Leaves room below the content for the docked player and speaker bars (dockRoom).
   scroll: { paddingBottom: 32 },
@@ -53,14 +56,16 @@ function FadeIn({
 
 // The app frame: a header, a scrolling middle, what is docked at the bottom, and what is
 // layered on top of it (banners, sheets). A page with a bar of its own takes the place of the
-// header and the middle.
+// header and the middle. A window with room for it has the menu beside all that (nav).
 export function AppShell({
+  nav,
   header,
   footer,
   overlays,
   page,
   children,
 }: {
+  readonly nav?: ReactNode;
   readonly header?: ReactNode;
   readonly footer?: ReactNode;
   readonly overlays?: ReactNode;
@@ -69,8 +74,9 @@ export function AppShell({
 }): ReactElement {
   const docked = Boolean(footer);
   const hasPage = Boolean(page);
-  return (
-    <View style={s.frame}>
+  const hasNav = Boolean(nav);
+  const content = (
+    <>
       {hasPage ? (
         <View key="page" role="main" style={[s.main, s.middle, docked && s.mainDocked]}>
           <PageEnter.Provider value>
@@ -92,6 +98,18 @@ export function AppShell({
         </>
       )}
       {footer}
+    </>
+  );
+  return (
+    <View style={s.frame}>
+      {hasNav ? (
+        <View style={[s.middle, s.beside]}>
+          {nav}
+          <View style={[s.middle, s.column]}>{content}</View>
+        </View>
+      ) : (
+        content
+      )}
       {overlays}
     </View>
   );

@@ -10,6 +10,7 @@ import { useInsets } from '../../../ui/insets';
 import { useReducedMotion } from '../../../ui/motion';
 import { color, dim, radius } from '../../../ui/tokens';
 import { useDesktop } from '../../../ui/useDesktop';
+import { NAV_WIDTH, useNav } from '../../../ui/useNav';
 import { frameStyle, type SheetFrame } from './frames';
 import { LayerMotion } from './gesture';
 import { LayerHost } from './host';
@@ -135,6 +136,10 @@ export function SheetModal({
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useInsets();
   const desktop = useDesktop();
+  // With the menu beside the page, a layer stands over the page's column and leaves the menu
+  // (and on macOS the window's buttons) clear; its shade still covers both.
+  const nav = useNav();
+  const beside = nav === 'drawer' ? undefined : { paddingLeft: NAV_WIDTH[nav] };
   const [motion] = useState(() => new LayerMotion());
   const drawer = variant === 'drawer';
   const sheetHeight = variant === 'sheet' ? height - Math.max(56, top + 8) : height;
@@ -155,7 +160,13 @@ export function SheetModal({
   return (
     <LayerHost visible={shown} onShown={onShown} onBack={onClose} motion={motion}>
       <View
-        style={[s.overlay, drawer && s.left, variant === 'dialog' && s.center, !drawn && s.unseen]}
+        style={[
+          s.overlay,
+          beside,
+          drawer && s.left,
+          variant === 'dialog' && s.center,
+          !drawn && s.unseen,
+        ]}
       >
         {variant !== 'page' && (
           <Animated.View style={[s.dim, { opacity: motion.shade }]}>

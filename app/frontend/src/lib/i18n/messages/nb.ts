@@ -82,6 +82,9 @@ const nb: Messages = {
   previewModel:
     'Forhåndsversjon, ikke validert. Noe virker kanskje ikke, og veien tilbake til Bose-programvaren virker kanskje heller ikke.',
   yourStations: 'Forhåndsinnstillinger',
+  windowMinimize: 'Minimer',
+  windowMaximize: 'Maksimer',
+  windowClose: 'Lukk',
   presetsAndFavorites: 'Forhåndsinnstillinger og favoritter',
   play: 'Spill av',
   spotifyLiked: 'Sanger du liker',

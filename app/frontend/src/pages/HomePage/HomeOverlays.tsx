@@ -8,12 +8,14 @@ import { OfflineCard } from '../../components/organisms/OfflinePage';
 import { useLostSince } from './useLongLost';
 import { Toast } from '../../components/molecules/Toast';
 import { TopLayer } from '../../components/molecules/TopLayer';
-import { DrawerMenu, type DrawerPage } from '../../components/organisms/DrawerMenu';
+import { DrawerMenu } from '../../components/organisms/DrawerMenu';
 import { UpdateScreen } from '../../components/organisms/settings/UpdateSettings/UpdateScreen';
 import type { useErrorReporter } from '../../hooks/useErrorReporter';
 import { useRoomUpdate } from '../../hooks/updates';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import { useI18n } from '../../lib/i18n';
+import { useNav } from '../../ui/useNav';
+import { navTargets } from './navTargets';
 import type { Layers } from './useLayers';
 
 interface HomeOverlaysProps {
@@ -70,15 +72,6 @@ function Notices({
   );
 }
 
-// The main page on screen, in the order SourcePage picks it: the menu marks its row.
-function drawerAt({ open, mediaServers, addSpeaker, search }: Layers): DrawerPage | undefined {
-  if (open.settings) return 'settings';
-  if (mediaServers) return 'mediaservers';
-  if (addSpeaker) return 'addSpeaker';
-  if (search) return search.service || 'tunein';
-  return undefined;
-}
-
 // Everything above the page: the connection banner and toast, the menu and the player's
 // layers. Settings and the sources are main pages (SourcePage).
 export function HomeOverlays({
@@ -87,18 +80,8 @@ export function HomeOverlays({
   errors,
   children,
 }: HomeOverlaysProps): ReactElement {
-  const {
-    open,
-    hide,
-    setSearch,
-    setAllRecent,
-    setMediaServers,
-    openMediaServers,
-    openAddSpeaker,
-    setAddSpeaker,
-    showSettings,
-    openSearch,
-  } = layers;
+  const { open, hide } = layers;
+  const drawer = useNav() === 'drawer';
   const { lead, live } = selected;
   return (
     <>
@@ -109,21 +92,9 @@ export function HomeOverlays({
         onClose={errors.dismissBlocked}
       />
       <DrawerMenu
-        open={open.drawer}
+        open={open.drawer && drawer}
         onClose={() => hide('drawer')}
-        at={drawerAt(layers)}
-        onRecent={() => {
-          hide('settings');
-          setSearch(null);
-          setAllRecent(false);
-          setMediaServers(false);
-          setAddSpeaker(false);
-        }}
-        onSpotify={() => openSearch({ service: 'spotify' })}
-        onTuneIn={() => openSearch({})}
-        onMediaServers={openMediaServers}
-        onAddSpeaker={openAddSpeaker}
-        onSettings={() => showSettings(null)}
+        {...navTargets(layers)}
       />
       {children}
       <UpdateScreen rooms={selected.rooms} onOther={() => layers.show('speakers')} />

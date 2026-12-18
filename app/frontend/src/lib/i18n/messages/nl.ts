@@ -83,6 +83,9 @@ const nl: Messages = {
   previewModel:
     'Proefversie, niet gevalideerd. Sommige dingen werken misschien niet, en terug naar de Bose-software werkt misschien ook niet.',
   yourStations: 'Presets',
+  windowMinimize: 'Minimaliseren',
+  windowMaximize: 'Maximaliseren',
+  windowClose: 'Sluiten',
   presetsAndFavorites: 'Presets en favorieten',
   play: 'Afspelen',
   spotifyLiked: 'Nummers die je leuk vindt',

@@ -86,6 +86,9 @@ const de: Messages = {
   previewModel:
     'Vorabversion, nicht validiert. Manches funktioniert möglicherweise nicht, und auch der Weg zurück zur Bose-Software funktioniert möglicherweise nicht.',
   yourStations: 'Presets',
+  windowMinimize: 'Minimieren',
+  windowMaximize: 'Maximieren',
+  windowClose: 'Schließen',
   presetsAndFavorites: 'Presets & Favoriten',
   play: 'Abspielen',
   spotifyLiked: 'Lieblingssongs',

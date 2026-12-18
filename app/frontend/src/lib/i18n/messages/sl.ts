@@ -81,6 +81,9 @@ const sl: Messages = {
   previewModel:
     'Predogled, ni potrjen. Kaj morda ne bo delovalo, morda pa tudi vrnitev na programsko opremo Bose ne.',
   yourStations: 'Prednastavitve',
+  windowMinimize: 'Pomanjšaj',
+  windowMaximize: 'Povečaj',
+  windowClose: 'Zapri',
   presetsAndFavorites: 'Prednastavitve in priljubljene',
   play: 'Predvajaj',
   spotifyLiked: 'Všečkane skladbe',

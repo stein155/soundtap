@@ -82,6 +82,9 @@ const ru: Messages = {
   previewModel:
     'Предварительная версия, не проверена. Что-то может не работать, и вернуться к программному обеспечению Bose тоже может не получиться.',
   yourStations: 'Предустановки',
+  windowMinimize: 'Свернуть',
+  windowMaximize: 'Развернуть',
+  windowClose: 'Закрыть',
   presetsAndFavorites: 'Предустановки и избранное',
   play: 'Воспроизвести',
   spotifyLiked: 'Любимые треки',

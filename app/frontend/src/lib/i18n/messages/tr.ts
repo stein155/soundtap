@@ -81,6 +81,9 @@ const tr: Messages = {
   previewModel:
     'Önizleme, doğrulanmadı. Bazı şeyler çalışmayabilir ve Bose yazılımına geri dönmek de mümkün olmayabilir.',
   yourStations: 'Ön ayarlar',
+  windowMinimize: 'Simge durumuna küçült',
+  windowMaximize: 'Ekranı kapla',
+  windowClose: 'Kapat',
   presetsAndFavorites: 'Ön ayarlar ve favoriler',
   play: 'Çal',
   spotifyLiked: 'Beğenilen Şarkılar',

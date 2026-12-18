@@ -28,6 +28,7 @@ import { SourcePage } from './loadSourcePage';
 import { PlayerDock } from './PlayerDock';
 import { PlayerLayers } from './PlayerLayers';
 import { holdRecent } from './holdRecent';
+import { useSideNav } from './sideNav';
 import { useLayers, type Layers } from './useLayers';
 import { NotifyContext } from '../../hooks/useNotify';
 import { useVolumeFailures } from './useVolumeFailures';
@@ -126,6 +127,7 @@ export function HomePage(): ReactElement {
           </NotifyContext.Provider>
         ) : null
       }
+      nav={useSideNav(layers)}
       header={<TopBar onMenu={() => show('drawer')} onPresets={() => show('presets')} />}
       footer={lead && <PlayerDock {...ctx} starting={starting} volume={volume} onMute={onMute} />}
       overlays={

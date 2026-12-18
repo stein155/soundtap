@@ -92,8 +92,9 @@ interface Props {
   readonly hoveredStyle?: StyleProp<ViewStyle>;
   // While the keyboard's focus is on it (a button that only the keyboard brings out).
   readonly focusStyle?: StyleProp<ViewStyle>;
-  // Or drawn from whether a pointer is over it (a part of it that darkens on hover).
-  readonly children: ReactNode | ((state: { hovered: boolean }) => ReactNode);
+  // Or drawn from whether a pointer is over it (a part of it that darkens on hover), or the
+  // keyboard's focus is on it.
+  readonly children: ReactNode | ((state: { hovered: boolean; focused: boolean }) => ReactNode);
 }
 
 // A hold, with a short buzz, and the keys of a tap: the menu key or Shift+F10 holds it.
@@ -218,7 +219,9 @@ export function Tap({
         ringOn && ringColour !== undefined && { outlineColor: ringColour },
       ]}
     >
-      {typeof children === 'function' ? children({ hovered: hovered && !disabled }) : children}
+      {typeof children === 'function'
+        ? children({ hovered: hovered && !disabled, focused: ringOn })
+        : children}
     </Pressable>
   );
 }

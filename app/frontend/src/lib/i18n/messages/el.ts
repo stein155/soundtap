@@ -85,6 +85,9 @@ const el: Messages = {
   previewModel:
     'Προκαταρκτική έκδοση, χωρίς επικύρωση. Κάποια πράγματα ίσως δεν λειτουργούν, και ίσως ούτε η επιστροφή στο λογισμικό της Bose.',
   yourStations: 'Προεπιλογές',
+  windowMinimize: 'Ελαχιστοποίηση',
+  windowMaximize: 'Μεγιστοποίηση',
+  windowClose: 'Κλείσιμο',
   presetsAndFavorites: 'Προεπιλογές και αγαπημένα',
   play: 'Αναπαραγωγή',
   spotifyLiked: 'Αγαπημένα τραγούδια',

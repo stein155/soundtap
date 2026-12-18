@@ -82,6 +82,9 @@ const fi: Messages = {
   previewModel:
     'Esiversio, ei validoitu. Kaikki ei ehkä toimi, eikä paluu Bosen ohjelmistoon ehkä toimi.',
   yourStations: 'Esiasetukset',
+  windowMinimize: 'Pienennä',
+  windowMaximize: 'Suurenna',
+  windowClose: 'Sulje',
   presetsAndFavorites: 'Esiasetukset ja suosikit',
   play: 'Toista',
   spotifyLiked: 'Tykätyt kappaleet',

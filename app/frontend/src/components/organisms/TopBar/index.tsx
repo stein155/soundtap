@@ -5,7 +5,10 @@ import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
+import { dragRegion } from '../../../shell/chrome';
+import { WindowControls } from '../../../shell/WindowControls';
 import { Tap } from '../../../ui/Tap';
+import { useNav } from '../../../ui/useNav';
 import { color, fade, insetTop, safeTop, weight } from '../../../ui/tokens';
 
 interface Props {
@@ -47,6 +50,12 @@ const s = StyleSheet.create({
     ...fade,
   },
   pressed: { opacity: 0.6 },
+  // Where the menu button was, with the menu beside the page: keeps the title in the middle.
+  room: { flexShrink: 0, width: 44, height: 44 },
+  end: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexShrink: 0 },
+  // In a wide window both ends take half the room left, so the title stays in the middle
+  // with the window's buttons at the right too.
+  half: { flexGrow: 1, flexBasis: 0, minWidth: 44 },
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -123,6 +132,8 @@ function BrandIcon({ name, badge }: { readonly name: IconName; readonly badge: b
 }
 
 // The bar above every main page, as in Stockholm: the menu, what the page shows, the presets.
+// With the menu beside the page (ui/useNav.ts) its button goes; in the desktop app the bar
+// is the window's title bar too, which moves the window and holds its buttons.
 export function TopBar({
   onMenu,
   onPresets,
@@ -137,26 +148,32 @@ export function TopBar({
   // Every field passed is an element; nothing (undefined, null, false) means no field.
   const hasField = field !== undefined && field !== null && field !== false;
   const back = hasField ? onCloseField : onBack;
+  const drawer = useNav() === 'drawer';
   const bar = (
-    <View role="banner" style={s.top}>
-      {back ? (
+    <View role="banner" {...dragRegion} style={s.top}>
+      {back && (
         <BarButton label={t('back')} onPress={back}>
           <Icon.back {...BAR_ICON} />
         </BarButton>
-      ) : (
+      )}
+      {!back && drawer && (
         <BarButton label={t('menu')} onPress={onMenu}>
           <Icon.menu {...BAR_ICON} />
         </BarButton>
       )}
+      {!back && !drawer && <View style={[s.room, s.half]} />}
       <View role="heading" aria-level={1} style={s.brand}>
         <BrandIcon name={icon ?? 'clock'} badge={badge} />
         <Text numberOfLines={1} style={s.title}>
           {title ?? t('justForYou')}
         </Text>
       </View>
-      <BarButton label={t('yourStations')} onPress={onPresets}>
-        <Icon.presets {...BAR_ICON} />
-      </BarButton>
+      <View style={[s.end, !drawer && s.half]}>
+        <BarButton label={t('yourStations')} onPress={onPresets}>
+          <Icon.presets {...BAR_ICON} />
+        </BarButton>
+        <WindowControls />
+      </View>
     </View>
   );
   if (!hasField) return bar;

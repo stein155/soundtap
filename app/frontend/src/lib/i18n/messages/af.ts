@@ -84,6 +84,9 @@ const af: Messages = {
   previewModel:
     'Voorskou, nie gevalideer nie. Sommige dinge werk dalk nie, en die pad terug na die Bose-sagteware werk dalk ook nie.',
   yourStations: 'Voorinstellings',
+  windowMinimize: 'Minimeer',
+  windowMaximize: 'Maksimeer',
+  windowClose: 'Maak toe',
   presetsAndFavorites: 'Voorinstellings en gunstelinge',
   play: 'Speel',
   spotifyLiked: 'Gunstelingliedjies',

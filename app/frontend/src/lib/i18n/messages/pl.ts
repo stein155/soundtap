@@ -81,6 +81,9 @@ const pl: Messages = {
   previewModel:
     'Wersja zapoznawcza, niezweryfikowana. Coś może nie działać, a powrót do oprogramowania Bose też może się nie udać.',
   yourStations: 'Ustawienia wstępne',
+  windowMinimize: 'Minimalizuj',
+  windowMaximize: 'Maksymalizuj',
+  windowClose: 'Zamknij',
   presetsAndFavorites: 'Ustawienia wstępne i ulubione',
   play: 'Odtwórz',
   spotifyLiked: 'Polubione utwory',

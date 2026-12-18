@@ -83,6 +83,9 @@ const ro: Messages = {
   previewModel:
     'Versiune preliminară, nevalidată. Unele lucruri s-ar putea să nu funcționeze, iar revenirea la software-ul Bose s-ar putea să nu funcționeze nici ea.',
   yourStations: 'Presetări',
+  windowMinimize: 'Minimizează',
+  windowMaximize: 'Maximizează',
+  windowClose: 'Închide',
   presetsAndFavorites: 'Presetări și favorite',
   play: 'Redare',
   spotifyLiked: 'Melodii apreciate',

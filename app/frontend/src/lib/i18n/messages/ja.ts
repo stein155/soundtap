@@ -84,6 +84,9 @@ const ja: Messages = {
   previewModel:
     'プレビュー版（未検証）。動作しない機能があるかもしれません。Boseのソフトウェアに戻せない可能性もあります。',
   yourStations: 'プリセット',
+  windowMinimize: '最小化',
+  windowMaximize: '最大化',
+  windowClose: '閉じる',
   presetsAndFavorites: 'プリセットとお気に入り',
   play: '再生',
   spotifyLiked: 'お気に入りの曲',
