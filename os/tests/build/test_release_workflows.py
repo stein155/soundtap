@@ -239,7 +239,8 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("required_reviewers", release_all)
         self.assertIn("  rollout:\n    needs: announce\n", release_all)
         self.assertIn("  announce:\n    needs: [preflight, release-os]\n    if: needs.preflight.outputs.alpha == 'true'", release_all)
-        for job, needs in (("publish-os", "release-os"),):
+        # The desktop apps go into the draft before it is published.
+        for job, needs in (("publish-os", "release-os, desktop"),):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn(f"needs: [{needs}, rollout]\n", block, job)
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
