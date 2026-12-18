@@ -150,7 +150,12 @@ async function restart(
 // The speaker answers at once and goes on verifying SoundTap; true when it says so.
 async function startOnce(path: string, via: string): Promise<boolean> {
   try {
-    const reply = await sendWithin(path, 'POST', { body: { confirm: true }, speaker: via });
+    // A speaker on an older build answers only once Bose took the request.
+    const reply = await sendWithin(path, 'POST', {
+      body: { confirm: true },
+      speaker: via,
+      timeoutMs: RESTART_WAIT_MS,
+    });
     return (
       typeof reply === 'object' && reply !== null && 'stage' in reply && reply.stage === 'verifying'
     );
@@ -204,7 +209,8 @@ export async function install(
       s = await read();
     }
     /* eslint-enable no-await-in-loop */
-    if (s.stage === 'failed') throw startFailed(s.reason);
+    // Bose already installs (busy): its own progress follows.
+    if (s.stage === 'failed' && s.reason !== 'busy') throw startFailed(s.reason);
     return s;
   };
   let initial = await read();
@@ -212,7 +218,8 @@ export async function install(
   if (running(initial) || (recheck && initial.stage === 'failed')) initial = await started(initial);
   const current = parseUpdate(initial.xml);
   const active = current ? current.state !== 'idle' : initial.retained === true;
-  const resume = recheck || initial.starting === true || active || initial.stage === 'started';
+  // Not a stage 'started' alone: a start Bose took but never ran stays so until a restart.
+  const resume = recheck || initial.starting === true || active;
   let first = resume;
   const api = {
     stockInfo: async () => Promise.resolve(p),
