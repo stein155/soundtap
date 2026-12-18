@@ -510,6 +510,12 @@ func (c *codecVolume) runDACMute(ctx context.Context, tool string, log *slog.Log
 			log.Info("DAC muted for the PCM queued past the Mixer", "for_ms", time.Until(until).Milliseconds(),
 				"after_ms", time.Since(time.Unix(0, c.cutAsked.Load())).Milliseconds())
 		case <-unmute:
+			// A newer Cut can wait behind a mute write that ran past the old end; select
+			// picks either when both are ready, and the DAC unmuted before the newer end.
+			if until = c.pendingCut(until); time.Now().Before(until) {
+				continue
+			}
+
 			err := runCodecTool(ctx, 0, tool, "--dac-mute", "0")
 			if err != nil {
 				log.Error("DAC unmute failed; trying again", "err", err)
@@ -523,6 +529,16 @@ func (c *codecVolume) runDACMute(ctx context.Context, tool string, log *slog.Log
 
 			log.Info("DAC unmuted")
 		}
+	}
+}
+
+// pendingCut is until, or the end of a Cut still waiting to be read when that is later.
+func (c *codecVolume) pendingCut(until time.Time) time.Time {
+	select {
+	case end := <-c.cut:
+		return later(until, end)
+	default:
+		return until
 	}
 }
 

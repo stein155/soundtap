@@ -352,6 +352,52 @@ func stopCodecVolume(t *testing.T, cancel context.CancelFunc, volume *codecVolum
 	}
 }
 
+// A cut that comes while a slow mute write runs past the previous cut's end still holds the
+// DAC muted: when the mute returns, the old end's unmute and the newer Cut are both ready,
+// and the unmute must not win.
+func TestCodecVolumeCutWaitingBehindASlowMuteHoldsTheMute(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	out, tool := filepath.Join(dir, "writes"), filepath.Join(dir, "tool")
+
+	// The mute takes 0.3 s, well past the first cut's end; the unmutes are quick.
+	script := "#!/bin/sh\n[ \"$1 $2\" = \"--dac-mute 1\" ] && sleep 0.3\necho \"$1=$2\" >> " + out + "\n"
+
+	err := os.WriteFile(tool, []byte(script), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lines := func() []string {
+		b, _ := os.ReadFile(out)
+
+		return strings.Fields(string(b))
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+
+	volume := newCodecVolume(ctx, []string{tool, "--volume"}, nil, func() {}, slog.Default())
+	defer stopCodecVolume(t, cancel, volume)
+
+	waitFor(t, "the unmute at start", func() bool { return len(lines()) == 1 })
+
+	cut := time.Now()
+	volume.Cut(cut.Add(10 * time.Millisecond))
+	time.Sleep(50 * time.Millisecond) // the mute write is running
+	volume.Cut(cut.Add(800 * time.Millisecond))
+	waitFor(t, "the unmute", func() bool { return len(lines()) == 3 })
+
+	if held := time.Since(cut); held < 800*time.Millisecond {
+		t.Fatalf("unmuted after %v, before the second cut's end", held)
+	}
+
+	want := []string{"--dac-mute=0", "--dac-mute=1", "--dac-mute=0"}
+	if got := lines(); !slices.Equal(got, want) {
+		t.Fatalf("writes %v, want %v", got, want)
+	}
+}
+
 // A cut mutes the DAC at once and unmutes it once the queued PCM has played out; a second
 // cut before then moves the unmute, and the writer starts by unmuting what an earlier run
 // left muted. The mutes run at the daemon's own priority, not reniced as a volume step is:
@@ -383,9 +429,11 @@ func TestCodecVolumeCutMutesTheDACUntilTheQueuePlayedOut(t *testing.T) {
 
 	waitFor(t, "the unmute at start", func() bool { return len(lines()) == 1 })
 
+	// The second cut comes before the first one's end, however slow the runner: waiting for
+	// the mute's write first let a loaded runner reach that end, and the DAC rightly
+	// unmuted then. A mute write slower than the first cut still must not unmute early.
 	cut := time.Now()
 	volume.Cut(cut.Add(200 * time.Millisecond))
-	waitFor(t, "the mute", func() bool { return len(lines()) == 2 })
 	volume.Cut(cut.Add(400 * time.Millisecond))
 	waitFor(t, "the unmute", func() bool { return len(lines()) == 3 })
 
