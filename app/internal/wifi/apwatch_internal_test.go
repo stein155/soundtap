@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -71,81 +72,85 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 func TestSetupAPStateIsLoggedWhenItChanges(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	paths := DefaultPaths()
-	paths.SysNet, paths.State = filepath.Join(dir, "net"), filepath.Join(dir, "st")
-	apFile := filepath.Join(paths.SysNet, "bcolink0", "bco", "ap")
-	writeFile(t, filepath.Join(paths.SysNet, "wlan1", "statistics", "rx_packets"), "12\n")
-	writeFile(t, apFile, "up 1\nbeacons 0\nprobes 0\n")
-	writeFile(t, filepath.Join(paths.State, "setup-ap"), "")
+	// A fake clock: the watch runs every look before time moves on, so the pauses below
+	// cannot end while it is still halfway through a look on a loaded runner.
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		paths := DefaultPaths()
+		paths.SysNet, paths.State = filepath.Join(dir, "net"), filepath.Join(dir, "st")
+		apFile := filepath.Join(paths.SysNet, "bcolink0", "bco", "ap")
+		writeFile(t, filepath.Join(paths.SysNet, "wlan1", "statistics", "rx_packets"), "12\n")
+		writeFile(t, apFile, "up 1\nbeacons 0\nprobes 0\n")
+		writeFile(t, filepath.Join(paths.State, "setup-ap"), "")
 
-	var out lockedBuf
+		var out lockedBuf
 
-	timing := DefaultTiming()
-	timing.APWatch = 2 * time.Millisecond
-	mgr := New(Config{
-		Conf: "", Baked: "", STA: "", AP: "", Variant: "spotty", Paths: paths, Timing: timing, Sys: nil,
-		Hostname: nil, SetupSSID: nil, Ready: nil, Joined: nil, Problem: nil, RegulatoryProblem: nil, RadioBusy: nil,
-		Log: slog.New(slog.NewTextHandler(&out, nil)),
+		timing := DefaultTiming()
+		timing.APWatch = 2 * time.Millisecond
+		mgr := New(Config{
+			Conf: "", Baked: "", STA: "", AP: "", Variant: "spotty", Paths: paths, Timing: timing, Sys: nil,
+			Hostname: nil, SetupSSID: nil, Ready: nil, Joined: nil, Problem: nil, RegulatoryProblem: nil,
+			RadioBusy: nil, Log: slog.New(slog.NewTextHandler(&out, nil)),
+		})
+
+		mgr.watchAP(t.Context(), time.Now())
+		waitFor(t, "the first status", func() bool { return strings.Contains(out.String(), "setup AP status") })
+
+		if s := out.String(); !strings.Contains(s, "wlan1_rx_packets=12") || !strings.Contains(s, "beacons=0") ||
+			strings.Contains(s, "beaconing") {
+			t.Fatalf("first look:\n%s", s)
+		}
+
+		client := "client 02:99:88:77:66:55 dozing 1 held 2 idle_ms %s rx_data 3 rx_null 4 tx_ok 5 tx_failed 0\n"
+		groups := "tx_failed_beacon/probe_resp/other 3/1/0\ncore_to_us_rts/ack/probe/null/data/other 0/12/3/40/2/0\n" +
+			"core_odd 1/x\n"
+		writeFile(t, apFile, "up 1\nbeacons 7\nfirst_beacon_ms 4\nprobes 2\ncore_filter_missed 9\n"+
+			"core_ack_last 0x8090b\n"+groups+strings.Replace(client, "%s", "100", 1))
+		waitFor(t, "the client", func() bool { return strings.Contains(out.String(), "setup AP client") })
+
+		logged := out.String()
+		if strings.Count(logged, "setup AP beaconing") != 1 || !strings.Contains(logged, "first_beacon_ms=4") {
+			t.Fatalf("beaconing not logged once:\n%s", logged)
+		}
+
+		if !strings.Contains(logged, "client=…77:66:55 dozing=1 held=2 idle_ms=100 rx_data=3") ||
+			strings.Contains(logged, "02:99:88") || !strings.Contains(logged, "core_filter_missed=9") ||
+			!strings.Contains(logged, "core_ack_last=0x8090b") {
+			t.Fatalf("client line:\n%s", logged)
+		}
+
+		// a group stays one field, as it reads; a value that is no group is no counter
+		if !strings.Contains(logged, "tx_failed_beacon/probe_resp/other=3/1/0") ||
+			!strings.Contains(logged, "core_to_us_rts/ack/probe/null/data/other=0/12/3/40/2/0") ||
+			strings.Contains(logged, "core_odd") {
+			t.Fatalf("groups:\n%s", logged)
+		}
+
+		// only the client's silence grows: no new lines
+		statuses := strings.Count(logged, "setup AP status")
+
+		writeFile(t, apFile, "up 1\nbeacons 7\nfirst_beacon_ms 4\nprobes 2\ncore_filter_missed 9\n"+
+			"core_ack_last 0x8090b\n"+groups+strings.Replace(client, "%s", "9000", 1))
+		time.Sleep(30 * time.Millisecond)
+
+		if got := strings.Count(out.String(), "setup AP status"); got != statuses {
+			t.Fatalf("logged again for idle time only: %d status lines, want %d", got, statuses)
+		}
+
+		// the AP is gone: the watch ends
+		_ = os.Remove(filepath.Join(paths.State, "setup-ap"))
+
+		time.Sleep(10 * time.Millisecond)
+
+		lines := strings.Count(out.String(), "\n")
+
+		writeFile(t, apFile, "up 0\nbeacons 0\n")
+		time.Sleep(30 * time.Millisecond)
+
+		if got := strings.Count(out.String(), "\n"); got != lines {
+			t.Fatalf("logged after the AP was gone:\n%s", out.String())
+		}
 	})
-
-	mgr.watchAP(t.Context(), time.Now())
-	waitFor(t, "the first status", func() bool { return strings.Contains(out.String(), "setup AP status") })
-
-	if s := out.String(); !strings.Contains(s, "wlan1_rx_packets=12") || !strings.Contains(s, "beacons=0") ||
-		strings.Contains(s, "beaconing") {
-		t.Fatalf("first look:\n%s", s)
-	}
-
-	client := "client 02:99:88:77:66:55 dozing 1 held 2 idle_ms %s rx_data 3 rx_null 4 tx_ok 5 tx_failed 0\n"
-	groups := "tx_failed_beacon/probe_resp/other 3/1/0\ncore_to_us_rts/ack/probe/null/data/other 0/12/3/40/2/0\n" +
-		"core_odd 1/x\n"
-	writeFile(t, apFile, "up 1\nbeacons 7\nfirst_beacon_ms 4\nprobes 2\ncore_filter_missed 9\n"+
-		"core_ack_last 0x8090b\n"+groups+strings.Replace(client, "%s", "100", 1))
-	waitFor(t, "the client", func() bool { return strings.Contains(out.String(), "setup AP client") })
-
-	logged := out.String()
-	if strings.Count(logged, "setup AP beaconing") != 1 || !strings.Contains(logged, "first_beacon_ms=4") {
-		t.Fatalf("beaconing not logged once:\n%s", logged)
-	}
-
-	if !strings.Contains(logged, "client=…77:66:55 dozing=1 held=2 idle_ms=100 rx_data=3") ||
-		strings.Contains(logged, "02:99:88") || !strings.Contains(logged, "core_filter_missed=9") ||
-		!strings.Contains(logged, "core_ack_last=0x8090b") {
-		t.Fatalf("client line:\n%s", logged)
-	}
-
-	// a group stays one field, as it reads; a value that is no group is no counter
-	if !strings.Contains(logged, "tx_failed_beacon/probe_resp/other=3/1/0") ||
-		!strings.Contains(logged, "core_to_us_rts/ack/probe/null/data/other=0/12/3/40/2/0") ||
-		strings.Contains(logged, "core_odd") {
-		t.Fatalf("groups:\n%s", logged)
-	}
-
-	// only the client's silence grows: no new lines
-	statuses := strings.Count(logged, "setup AP status")
-
-	writeFile(t, apFile, "up 1\nbeacons 7\nfirst_beacon_ms 4\nprobes 2\ncore_filter_missed 9\n"+
-		"core_ack_last 0x8090b\n"+groups+strings.Replace(client, "%s", "9000", 1))
-	time.Sleep(30 * time.Millisecond)
-
-	if got := strings.Count(out.String(), "setup AP status"); got != statuses {
-		t.Fatalf("logged again for idle time only: %d status lines, want %d", got, statuses)
-	}
-
-	// the AP is gone: the watch ends
-	_ = os.Remove(filepath.Join(paths.State, "setup-ap"))
-
-	time.Sleep(10 * time.Millisecond)
-
-	lines := strings.Count(out.String(), "\n")
-
-	writeFile(t, apFile, "up 0\nbeacons 0\n")
-	time.Sleep(30 * time.Millisecond)
-
-	if got := strings.Count(out.String(), "\n"); got != lines {
-		t.Fatalf("logged after the AP was gone:\n%s", out.String())
-	}
 }
 
 // Beacons, probes and the core's counters move on every look: alone they log once a minute,
