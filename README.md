@@ -91,6 +91,14 @@ same job from any phone or computer.
 The [install guide](docs/owners/install.md) has every route in detail and the way back to
 Bose's software.
 
+### Desktop app
+
+SoundTap for macOS, Windows and Linux is on every [release](https://github.com/stein155/soundtap/releases):
+the `.dmg`, the `-setup.exe`, or the `.AppImage` and `.deb`. It finds your SoundTap speakers by
+itself. The apps are not signed yet, so the first start asks once: on macOS open it, then
+choose **Open Anyway** under System Settings › Privacy & Security; on Windows choose **More info ›
+Run anyway**.
+
 > [!WARNING]
 > SoundTap is **alpha** software. Its web page has no login: anyone on your network can control
 > the speaker. Use it on a network you trust.

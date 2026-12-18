@@ -239,7 +239,10 @@ approval of the `rollout` environment instead of a second dispatch:
    failed step) builds nothing.
 3. **Release** (`release.yml`) for the release. Its CI check waits for CI on this commit and fails
    when CI fails, so the workflow never publishes a commit CI has not passed. It publishes the
-   candidate of that Build, byte for byte. An alpha's draft is signed there.
+   candidate of that Build, byte for byte. An alpha's draft is signed there. Then
+   `desktop.yml` builds the macOS, Windows and Linux apps of the same commit and adds them to
+   the draft with one `SoundTap-X.Y.Z-desktop.SHA256SUMS`; that name keeps them out of
+   `sign-release.sh`, which signs only the STU. The apps are not signed yet.
 4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own
    speakers, then approve the **rollout** deployment of the run.
 5. **Publish**: `sign.yml` with `publish` for the tag. That step also

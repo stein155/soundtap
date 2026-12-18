@@ -12,6 +12,7 @@ name: Release all
 #               production with its install gate and CVE check: the one build of a release
 #   release-os  the draft (release.yml); ci-passed waits for CI on this commit; an
 #               alpha's draft is signed there, as ever
+#   desktop     desktop.yml: the macOS, Windows and Linux apps of this commit, into the draft
 #   rollout     waits for the maintainer: install the signed draft on the bench speakers
 #               (the run summary says how), then approve the deployment
 #   publish-os  sign.yml with publish, for the tag; the release gets its two
@@ -154,6 +155,15 @@ jobs:
       build-run: ${{ needs.build.outputs.run }}
     secrets: inherit
 
+  # The desktop apps for macOS, Windows and Linux, into the same draft (desktop.yml).
+  desktop:
+    needs: release-os
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop.yml
+    with:
+      tag: ${{ needs.release-os.outputs.tag }}
+
   # Alphas only. The drafts are signed; they stay drafts until the deployment below is approved.
   announce:
     needs: [preflight, release-os]
@@ -184,7 +194,7 @@ jobs:
       - run: echo "The maintainer approved the staged rollout."
 
   publish-os:
-    needs: [release-os, rollout]
+    needs: [release-os, desktop, rollout]
     permissions:
       contents: write
     uses: ./.github/workflows/sign.yml
