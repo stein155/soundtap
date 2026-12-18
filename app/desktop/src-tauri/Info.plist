@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 SoundTap contributors -->
+<!-- Merged into the app's Info.plist by Tauri: why macOS asks for the local network, and the
+     service the speaker search browses (src/discovery.rs). -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>SoundTap finds and controls the SoundTouch speakers on your network.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_soundtap._tcp</string>
+  </array>
+</dict>
+</plist>

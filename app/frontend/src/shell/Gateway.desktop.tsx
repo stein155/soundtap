@@ -12,7 +12,7 @@ import { useI18n } from '../lib/i18n';
 import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
 import { appT } from '../native/appMessages';
-import { color, inheritFont, weight } from '../ui/tokens';
+import { appFrame, color, inheritFont, weight } from '../ui/tokens';
 import { AddressPage, answers } from './gatewayParts';
 import { TitleStrip } from './TitleStrip';
 
@@ -29,6 +29,8 @@ const pinned = env['VITE_SOUNDTAP_GATEWAY'] ?? '';
 if (pinned) setGateway(pinned);
 
 const s = StyleSheet.create({
+  // As tall as the window, as the app's own frame is: the page has no height to fill.
+  frame: { ...appFrame, flexDirection: 'column' },
   top: { paddingTop: 24, paddingBottom: 20, paddingHorizontal: 24, backgroundColor: color.surface },
   title: {
     ...inheritFont,
@@ -111,14 +113,14 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   if (active) return <View style={{ flex: 1 }}>{children}</View>;
   if (typing) {
     return (
-      <View style={{ flex: 1 }}>
+      <View style={s.frame}>
         <TitleStrip />
         <AddressPage onBack={() => setTyping(false)} onFound={connect} />
       </View>
     );
   }
   return (
-    <View style={{ flex: 1, backgroundColor: color.bg }}>
+    <View style={[s.frame, { backgroundColor: color.bg }]}>
       <TitleStrip />
       <ScrollView style={o.page} contentContainerStyle={{ flexGrow: 1 }}>
         <View style={s.top}>
