@@ -22,6 +22,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     backgroundColor: color.surface,
   },
+  // Edge to edge through the page's gutter, as the rows to come (ListRow).
+  edge: { marginHorizontal: bleed },
   line: { borderTopWidth: 1, borderStyle: 'solid', borderColor: color.border },
   tile: { width: 44, height: 44, borderRadius: radius, backgroundColor: color.surface3 },
   text: { ...asDiv, flexGrow: 1, gap: 8 },
@@ -86,8 +88,15 @@ const WIDTHS: readonly (readonly [string, string])[] = [
 ];
 
 // A list while it loads: grey rows in the shape of the rows to come, as on the design's
-// "Lijst laden". As SheetLoading, a fast answer never shows them.
-export function ListLoading({ rows = 7 }: { readonly rows?: number }): ReactElement {
+// "Lijst laden". As SheetLoading, a fast answer never shows them. Edge to edge, unless what
+// holds them is already (bleed false).
+export function ListLoading({
+  rows = 7,
+  bleed: edge = true,
+}: {
+  readonly rows?: number;
+  readonly bleed?: boolean;
+}): ReactElement {
   const { t } = useI18n();
   const late = useEnter({ opacity: 0 }, 'base', 'ease', 250);
   const breathe = useBreathe(BREATHE_MS);
@@ -99,7 +108,7 @@ export function ListLoading({ rows = 7 }: { readonly rows?: number }): ReactElem
           {Array.from({ length: rows }, (_, i) => {
             const [a, b] = WIDTHS[i % WIDTHS.length] ?? ['50%', '30%'];
             return (
-              <View key={i} style={[s.row, i > 0 && s.line]}>
+              <View key={i} style={[s.row, edge && s.edge, i > 0 && s.line]}>
                 <View style={s.tile} />
                 <View style={s.text}>
                   <View style={[s.bar, { width: a }]} />

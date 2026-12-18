@@ -68,7 +68,7 @@ const views: Views = {
           <Spinner small />
           <Text style={a.waitingText}>{c.t('addSearching')}</Text>
         </View>
-        <ListLoading rows={3} />
+        <ListLoading rows={3} bleed={false} />
       </>
     ),
     actions: notListed(c),

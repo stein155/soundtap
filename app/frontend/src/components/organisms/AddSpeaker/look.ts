@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { StyleSheet } from 'react-native';
-import { asDiv, asTextBlock, color, inheritFont, leading, weight } from '../../../ui/tokens';
+import { asDiv, asTextBlock, color, inheritFont, leading, weight, bleed } from '../../../ui/tokens';
 
 // Speaker toevoegen: the install screens' head, then grouped rows as the Speakers sheet.
 export const a = StyleSheet.create({
-  page: { ...asDiv, flexGrow: 1, backgroundColor: color.bg },
+  // Edge to edge through the page's gutter: each block keeps its own margin.
+  page: { ...asDiv, flexGrow: 1, marginHorizontal: bleed, backgroundColor: color.bg },
   head: {
     ...asDiv,
     paddingTop: 20,

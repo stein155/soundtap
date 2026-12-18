@@ -20,8 +20,6 @@ const s = StyleSheet.create({
   grey: { backgroundColor: color.surface3 },
   // As SheetGroup's grey bar, without its title.
   bar: { ...asDiv, height: 51, marginHorizontal: bleed, backgroundColor: color.sectionBar },
-  // The rows edge to edge, as the tracks' rows.
-  rows: { ...asDiv, marginHorizontal: bleed },
   barTitle: { width: 72, height: 11, marginTop: 20, marginLeft: gutter, borderRadius: 4 },
 });
 
@@ -50,7 +48,7 @@ export function PageLoading(): ReactElement {
           </View>
         </Animated.View>
       </Animated.View>
-      <View aria-hidden style={s.rows}>
+      <View aria-hidden>
         <ListLoading rows={6} />
       </View>
     </View>
