@@ -314,7 +314,10 @@ speaker's name: a speaker called *Kitchen*, for example, appears as `kitchen` (t
 software gave it comes over). With more than one speaker, `soundtap.local` reaches one of them;
 use the speaker's own address for anything that changes it.
 
-Add the page to your home screen and it behaves like an app; no app store needed. From there:
+Add the page to your home screen and it behaves like an app; no app store needed. On a
+computer you can also use the SoundTap app for macOS, Windows or Linux from the
+[releases](https://github.com/stein155/soundtap/releases): it finds your speakers by itself. From
+there:
 
 - **Presets:** search a station, then hold a preset tile to save it. The buttons on the speaker
   play the same six presets.
