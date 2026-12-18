@@ -39,12 +39,21 @@ const coreDownloadTimeout = 20 * time.Minute
 
 // Release is one GitHub release, as much of it as the updater needs.
 type Release struct {
-	TagName     string `json:"tag_name"`
-	Name        string `json:"name"`
-	Body        string `json:"body"` // release notes, shown before the user confirms
-	PublishedAt string `json:"published_at"`
-	Prerelease  bool   `json:"prerelease"`
-	Draft       bool   `json:"draft"`
+	TagName     string  `json:"tag_name"`
+	Name        string  `json:"name"`
+	Body        string  `json:"body"` // release notes, shown before the user confirms
+	PublishedAt string  `json:"published_at"`
+	Prerelease  bool    `json:"prerelease"`
+	Draft       bool    `json:"draft"`
+	Assets      []Asset `json:"assets"`
+}
+
+// Asset is a file of a release as GitHub lists it. Digest is "sha256:<hex>", which GitHub
+// computes on upload; empty for a file uploaded before GitHub kept digests.
+type Asset struct {
+	Name   string `json:"name"`
+	Size   int64  `json:"size"`
+	Digest string `json:"digest"`
 }
 
 // ErrNotUpdatable means this instance can't install a Core release (not an installed speaker).
@@ -188,7 +197,7 @@ func (m *Manager) UpdateToLatest(ctx context.Context) error {
 // prerelease (an X.Y.Z-alpha.N version, or one GitHub marks as a prerelease) only to a
 // speaker that runs an alpha itself. A speaker on a release never moves onto an alpha by
 // itself; one on an alpha moves on to newer alphas and to the release.
-func offered(rel Release, v, running release.Version) bool {
+func offered(rel *Release, v, running release.Version) bool {
 	return !rel.Prerelease && !v.Prerelease() || running.Prerelease()
 }
 
@@ -202,7 +211,7 @@ const WithdrawnMarker = "Withdrawn:"
 // Withdrawn reports whether the maintainer withdrew this release: a line of its notes
 // starts with WithdrawnMarker. Generated notes never start a line with it: their
 // changes are list items.
-func (r Release) Withdrawn() bool {
+func (r *Release) Withdrawn() bool {
 	for line := range strings.SplitSeq(r.Body, "\n") {
 		if strings.HasPrefix(line, WithdrawnMarker) {
 			return true
@@ -277,7 +286,7 @@ func (m *Manager) LatestCore(ctx context.Context, running string) (*Release, err
 
 	for idx, rel := range all {
 		candidate, ok := coreVersion(strings.TrimSpace(rel.TagName))
-		if !ok || !offered(rel, candidate, have) || candidate.Compare(have) <= 0 ||
+		if !ok || !offered(&all[idx], candidate, have) || candidate.Compare(have) <= 0 ||
 			(best != nil && candidate.Compare(bestV) <= 0) {
 			continue
 		}
@@ -326,35 +335,14 @@ func (m *Manager) OpenCore(ctx context.Context, running string) (CorePackage, er
 }
 
 func (m *Manager) openTag(ctx context.Context, tag string) (CorePackage, error) {
-	asset, ok := coreAsset(tag)
-	if !ok {
-		return CorePackage{}, fmt.Errorf("release %q %w", tag, errNotCoreRelease)
-	}
-
-	base := "https://github.com/" + Repo + "/releases/download/" + tag + "/" + asset
-
-	sig, err := m.fetchSignature(ctx, base+".sig")
+	base, err := coreURL(tag)
 	if err != nil {
-		status, isHTTP := errors.AsType[safehttp.HTTPStatusError](err)
-
-		if errors.Is(err, errSignatureTooLarge) || (isHTTP && status.Status == http.StatusNotFound) {
-			return CorePackage{}, fmt.Errorf("%w: %w", release.ErrSignatureInvalid, err)
-		}
-
 		return CorePackage{}, err
 	}
-	// The install lane verifies again and holds the digest to the bytes; this refuses,
-	// before the download, a .sig that is not this release: Core, production, the tag's
-	// version (ADR 0048).
-	statement, err := release.Verify(m.keys, sig, release.KindCore)
-	if err != nil {
-		return CorePackage{}, fmt.Errorf("%w for %s: %w", release.ErrSignatureInvalid, tag, err)
-	}
 
-	version, _ := tagVersion(tag)
-	if statement.Profile != release.ProfileProduction || statement.Version != version {
-		return CorePackage{}, fmt.Errorf("%w: %s %w %s %s",
-			release.ErrSignatureInvalid, tag, errSignedAs, statement.Profile, statement.Version)
+	sig, _, err := m.coreSignature(ctx, base, tag)
+	if err != nil {
+		return CorePackage{}, err
 	}
 
 	body, size, err := m.get(ctx, m.coreDownload, base)
@@ -363,6 +351,49 @@ func (m *Manager) openTag(ctx context.Context, tag string) (CorePackage, error) 
 	}
 
 	return CorePackage{Tag: tag, Body: body, Size: size, Signature: sig}, nil
+}
+
+// coreURL is where release tag keeps its package.
+func coreURL(tag string) (string, error) {
+	asset, ok := coreAsset(tag)
+	if !ok {
+		return "", fmt.Errorf("release %q %w", tag, errNotCoreRelease)
+	}
+
+	return "https://github.com/" + Repo + "/releases/download/" + tag + "/" + asset, nil
+}
+
+// coreSignature fetches the signature of tag's package at base and checks it is that
+// release's: Core, production, the tag's version (ADR 0048). It gives the signature and
+// its statement.
+func (m *Manager) coreSignature(ctx context.Context, base, tag string) (string, release.Statement, error) {
+	var none release.Statement
+
+	sig, err := m.fetchSignature(ctx, base+".sig")
+	if err != nil {
+		status, isHTTP := errors.AsType[safehttp.HTTPStatusError](err)
+
+		if errors.Is(err, errSignatureTooLarge) || (isHTTP && status.Status == http.StatusNotFound) {
+			return "", none, fmt.Errorf("%w: %w", release.ErrSignatureInvalid, err)
+		}
+
+		return "", none, err
+	}
+	// The install lane verifies again and holds the digest to the bytes; this refuses,
+	// before the download, a .sig that is not this release: Core, production, the tag's
+	// version (ADR 0048).
+	statement, err := release.Verify(m.keys, sig, release.KindCore)
+	if err != nil {
+		return "", none, fmt.Errorf("%w for %s: %w", release.ErrSignatureInvalid, tag, err)
+	}
+
+	version, _ := tagVersion(tag)
+	if statement.Profile != release.ProfileProduction || statement.Version != version {
+		return "", none, fmt.Errorf("%w: %s %w %s %s",
+			release.ErrSignatureInvalid, tag, errSignedAs, statement.Profile, statement.Version)
+	}
+
+	return sig, statement, nil
 }
 
 // clockSet waits up to clockWait for the clock's first NTP sync since boot and returns

@@ -6,17 +6,19 @@ package update
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
-
-	"github.com/stein155/soundtap/app/internal/release"
+	"strings"
 )
 
 // StockFeed uses install.sh's release feed, never a URL supplied by the browser.
-// Bose downloads its own copy over HTTPS. Check the production signature and
-// hash the release here first, without keeping a second image in RAM.
+// Bose downloads its own copy over HTTPS. The package must be the signed release: its
+// digest, as GitHub computed it on upload, matches the production signature. A release
+// GitHub keeps no digest for is downloaded and hashed here instead, without keeping a
+// second image in RAM; that takes minutes on a busy speaker (an ST20 playing took 9.5).
 // progress gets the share hashed so far in percent when the size is known.
 func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (string, error) {
 	rel, err := m.LatestCore(ctx, "0.0.0")
@@ -32,20 +34,46 @@ func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (st
 		return "", ErrCoreCurrent
 	}
 
-	pkg, err := m.openTag(ctx, rel.TagName)
+	base, err := coreURL(rel.TagName)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = pkg.Body.Close() }()
 
-	statement, err := release.Verify(m.keys, pkg.Signature, release.KindCore)
+	_, statement, err := m.coreSignature(ctx, base, rel.TagName)
 	if err != nil {
 		return "", fmt.Errorf("stock signature: %w", err)
 	}
 
+	name, _ := coreAsset(rel.TagName)
+	for _, asset := range rel.Assets {
+		hexDigest, ok := strings.CutPrefix(asset.Digest, "sha256:")
+		if asset.Name != name || !ok {
+			continue
+		}
+
+		digest, _ := hex.DecodeString(hexDigest)
+
+		err = statement.Matches(digest)
+		if err != nil {
+			return "", fmt.Errorf("stock digest: %w", err)
+		}
+
+		if progress != nil {
+			progress(whole)
+		}
+
+		return m.checkedFeed(ctx, rel.TagName, asset.Size)
+	}
+
+	body, total, err := m.get(ctx, m.coreDownload, base)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = body.Close() }()
+
 	digest := sha256.New()
 
-	size, err := io.Copy(digest, io.TeeReader(pkg.Body, &hashed{done: 0, total: pkg.Size, progress: progress}))
+	size, err := io.Copy(digest, io.TeeReader(body, &hashed{done: 0, total: total, progress: progress}))
 	if err != nil {
 		return "", fmt.Errorf("stock package: %w", err)
 	}
@@ -55,7 +83,7 @@ func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (st
 		return "", fmt.Errorf("stock digest: %w", err)
 	}
 
-	return m.checkedFeed(ctx, pkg.Tag, size)
+	return m.checkedFeed(ctx, rel.TagName, size)
 }
 
 type hashed struct {
@@ -63,9 +91,10 @@ type hashed struct {
 	progress    func(int)
 }
 
-func (h *hashed) Write(data []byte) (int, error) {
-	const whole = 100
+// whole is the percent of a package that is checked in full.
+const whole = 100
 
+func (h *hashed) Write(data []byte) (int, error) {
 	h.done += int64(len(data))
 	if h.total > 0 && h.progress != nil {
 		h.progress(int(min(whole, h.done*whole/h.total)))

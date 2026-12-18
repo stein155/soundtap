@@ -505,3 +505,64 @@ func TestHomeAssistantFollowsCore(t *testing.T) {
 		t.Fatalf("UpdateToLatest: installed %v, error %v", core.installed, err)
 	}
 }
+
+// Add speaker sat at "Checking SoundTap" for 9.5 minutes on an ST20 that hashed the whole
+// package over a slow download. With GitHub's digest of the package the check takes no
+// download at all: here the package never finishes, and the check still ends at once.
+func TestStockFeedUsesGitHubDigest(t *testing.T) {
+	t.Parallel()
+
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	digest := sha256.Sum256([]byte("package bytes"))
+
+	sig, err := release.Sign(priv, release.Statement{
+		Kind: release.KindCore, Profile: release.ProfileProduction, Version: "0.2.0", Digest: digest[:],
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const dir = "/" + Repo + "/releases/download/v0.2.0/"
+
+	releases := func(digest string) string {
+		return `[{"tag_name":"v0.2.0","assets":[{"name":"SoundTap-0.2.0.stu","size":13,"digest":"` + digest + `"}]}]`
+	}
+	hub := github{
+		"releases":                     releases(fmt.Sprintf("sha256:%x", digest)),
+		dir + "SoundTap-0.2.0.stu.sig": sig,
+		dir + "soundtouch": `<INDEX><DEVICE><HARDWARE><RELEASE HTTPHOST="https://github.com" URLPATH="` +
+			Repo + `/releases/download/v0.2.0"><IMAGE FILENAME="SoundTap-0.2.0.stu" LENGTH="13"/>` +
+			`</RELEASE></HARDWARE></DEVICE></INDEX>`,
+	}
+	stalled := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, ".stu") {
+			<-r.Context().Done()
+
+			return nil, r.Context().Err()
+		}
+
+		return hub.RoundTrip(r)
+	})
+	mgr := testManager(t)
+	mgr.keys = []string{base64.StdEncoding.EncodeToString(pub)}
+	mgr.client, mgr.coreDownload = &http.Client{Transport: stalled}, &http.Client{Transport: stalled}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	shown := 0
+
+	feed, err := mgr.StockFeed(ctx, func(percent int) { shown = percent })
+	if err != nil || feed != "https://github.com"+dir+"soundtouch" || shown != 100 {
+		t.Fatalf("StockFeed = %q, %v, progress %d; want the feed at once", feed, err, shown)
+	}
+
+	other := sha256.Sum256([]byte("other bytes"))
+	hub["releases"] = releases(fmt.Sprintf("sha256:%x", other))
+	mgr.rels = nil
+
+	_, err = mgr.StockFeed(ctx, nil)
+	if err == nil {
+		t.Fatal("StockFeed accepted a package GitHub holds with another digest")
+	}
+}

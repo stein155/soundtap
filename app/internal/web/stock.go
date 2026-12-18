@@ -28,8 +28,8 @@ const (
 	stockRequestLimit = 1024
 	stockQueryTimeout = 4 * time.Second
 	stockCallTimeout  = 15 * time.Second
-	// The whole start: hashing the package (about a minute on an ST10), probing the
-	// speaker again and Bose's reply.
+	// The whole start: checking the release (seconds by GitHub's digest; minutes when
+	// the package has to be hashed here), probing the speaker again and Bose's reply.
 	stockStartTimeout = 10 * time.Minute
 	// The search of the speaker's /24 with one-second probes, within the page's wait.
 	stockSearchDeadline = 15 * time.Second
