@@ -17,7 +17,7 @@ import { LayerId, useLayerOpen } from '../../../ui/layerTop';
 import { useInsets } from '../../../ui/insets';
 import { useReducedMotion } from '../../../ui/motion';
 import { color, dim, radius } from '../../../ui/tokens';
-import { isTV } from '../../../ui/tv';
+import { tvSkip } from '../../../ui/tvFocus';
 import { useDesktop } from '../../../ui/useDesktop';
 import { NAV_WIDTH, useNav } from '../../../ui/useNav';
 import { WindowTop } from '../../../ui/windowTop';
@@ -84,12 +84,6 @@ const s = StyleSheet.create({
   // The dialog takes the focus itself as it opens; its controls keep their rings.
   box: { outlineWidth: 0 },
 });
-
-// On a TV the dim is no stop for the remote. Android lets an accessible view take the
-// focus whatever its tabIndex says, and the dim, over the whole screen, took the remote's
-// focus and kept it there; a remote's back closes the layer instead. (The typings here
-// leave focusable out of Pressable's props.)
-const dimFocus = (): object => (isTV() ? { accessible: false, focusable: false } : {});
 
 // The player as wide as the page's column beside the menu (column); any other layer a
 // column of reading width.
@@ -203,7 +197,7 @@ export function SheetModal({
               onPress={onClose}
               aria-label={t('dismiss')}
               tabIndex={-1}
-              {...dimFocus()}
+              {...tvSkip()}
             />
           </Animated.View>
         )}

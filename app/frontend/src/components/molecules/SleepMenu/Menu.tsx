@@ -23,7 +23,9 @@ import { useEscape } from '../../../hooks/useEscape';
 import { useI18n } from '../../../lib/i18n';
 import type { Box, Measured } from '../../../ui/measure';
 import { focusButton, focusChecked, menuKeyProps } from '../../../ui/menuKeys';
+import { LayerId, useLayerOpen } from '../../../ui/layerTop';
 import { Tap } from '../../../ui/Tap';
+import { tvSkip } from '../../../ui/tvFocus';
 import { CURVE, MS } from '../../../ui/curves';
 import { lessMotion } from '../../../ui/lessMotion';
 import { color } from '../../../ui/tokens';
@@ -78,6 +80,8 @@ function Choices({
             checked={on}
             label={name}
             onPress={() => onPick(minutes)}
+            // A remote starts on the length that runs.
+            preferredFocus={on}
             style={[sl.item, on && sl.lit]}
             hoveredStyle={sl.lit}
             focusStyle={sl.lit}
@@ -155,6 +159,10 @@ export function SleepChoices({
   const { t } = useI18n();
   const menu = useRef<Measured>(null);
   const open = at !== null;
+  // On top once its window is up, so a remote's focus can land on it (ui/layerTop.ts).
+  const [drawn, setDrawn] = useState(false);
+  const layer = useLayerOpen(open && drawn);
+  if (!open && drawn) setDrawn(false);
   const close = () => {
     onClose();
     focusButton(trigger.current);
@@ -173,20 +181,25 @@ export function SleepChoices({
       statusBarTranslucent
       navigationBarTranslucent
       animationType="none"
+      onShow={() => {
+        requestAnimationFrame(() => setDrawn(true));
+      }}
       onRequestClose={close}
     >
-      <Pressable aria-hidden style={sl.dim} onPress={close} />
-      <Pop at={at} start={start}>
-        <View ref={menu} role="menu" aria-label={t('sleepTimer')} {...menuKeyProps(close)}>
-          <Choices
-            selected={selected}
-            onPick={(minutes) => {
-              close();
-              onChange(minutes);
-            }}
-          />
-        </View>
-      </Pop>
+      <Pressable aria-hidden style={sl.dim} onPress={close} {...tvSkip()} />
+      <LayerId.Provider value={layer}>
+        <Pop at={at} start={start}>
+          <View ref={menu} role="menu" aria-label={t('sleepTimer')} {...menuKeyProps(close)}>
+            <Choices
+              selected={selected}
+              onPick={(minutes) => {
+                close();
+                onChange(minutes);
+              }}
+            />
+          </View>
+        </Pop>
+      </LayerId.Provider>
     </Modal>
   );
 }

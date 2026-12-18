@@ -13,6 +13,9 @@ export function FocusPressable(props: ComponentProps<typeof Pressable>): ReactEl
   return <Pressable {...props} />;
 }
 
+// A layer's dim: a TV skips it (tvFocus.native.tsx).
+export const tvSkip = (): object => ({});
+
 export function useTVFocus(
   _given: TVFocus | undefined,
   _preferred: boolean | undefined,

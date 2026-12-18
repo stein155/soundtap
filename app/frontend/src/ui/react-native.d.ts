@@ -237,6 +237,7 @@ export const Modal: ComponentType<{
   animationType?: 'none' | 'fade' | 'slide' | undefined;
   statusBarTranslucent?: boolean | undefined;
   navigationBarTranslucent?: boolean | undefined;
+  onShow?: (() => void) | undefined;
   onRequestClose?: (() => void) | undefined;
   children?: ReactNode;
 }>;

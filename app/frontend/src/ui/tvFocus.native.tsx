@@ -32,6 +32,12 @@ const ROUND_MAX = 72;
 // A TV's button scales with its focus: the animated Pressable takes the moving style.
 export const FocusPressable = isTV() ? Animated.createAnimatedComponent(Pressable) : Pressable;
 
+// A layer's dim is no stop for the remote. Android lets an accessible view take the focus
+// whatever its tabIndex says, and a dim over the whole screen took the remote's focus and
+// kept it there; a remote's back closes the layer instead. (The web's typings leave
+// focusable out of Pressable's props.)
+export const tvSkip = (): object => (isTV() ? { accessible: false, focusable: false } : {});
+
 const OFF: TVFocusLook = { on: false, lit: false, props: {}, style: undefined, glow: null };
 
 function useTVFocusOn(
