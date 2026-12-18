@@ -7,9 +7,23 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.36] - 2026-12-18
+
+### Added
+
+- SoundTap now comes as a desktop app for macOS, Windows and Linux, attached to every release. It opens the speaker it used last, else the first SoundTap speaker it finds on the network, else an address you type in, as the phone app does, and searches again when that speaker goes away. The apps are not signed yet; the README says how to open them the first time.
+- In a wide window the menu stays beside the page: from 1100 px as a sidebar, from 720 px as a rail of icons that shows each name on hover or a long press. A phone keeps the drawer. The desktop app draws its own title bar, which moves the window and carries its buttons.
+- With a mouse, a row of cards that runs past its ends gets a round arrow at either end to scroll it.
+
+### Changed
+
+- The install guide no longer calls the USB stick a last resort for installing from Bose's software: Bose's bootloader only takes Bose's own update from a stick, so the stick route works once SoundTap runs, and a stick made from Bose's stock files only restores Bose.
+
 ### Fixed
 
 - Add speaker in the web app no longer stays at “Preparing… 0%”. Before Bose's software gets the request, the speaker checks the whole SoundTap package, which takes about a minute; that ran inside the page's request, so a phone that went to sleep or dropped the request stopped the install without a word. The speaker now does this by itself, the page shows it checking SoundTap and then waiting for Bose's software, and says why when it cannot start. Every step of Add speaker also stays with the speaker that answered first, even when soundtap.local moves to another speaker meanwhile.
+- Add speaker can start again after a start that Bose's software never ran, and when Bose's software is already installing it follows that download instead of saying the speaker did not take the request.
+- The Android app works with a Google TV remote: a rail of icons beside the page, a focus that looks as on Google TV, sheets and the sleep timer that take the remote's focus, and left from a list reaching the menu. On a TV the first start speaks of the TV instead of a phone.
 
 ## [v0.1.0-alpha.35] - 2026-12-17
 
