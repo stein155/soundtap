@@ -382,7 +382,7 @@ class ReleaseAllTest(unittest.TestCase):
             self.assertGreater(p[0], 0)
             self.assertLessEqual(max(p), 65535)
         for bad in ("0.1.0-alpha.0", "0.1.0-alpha.300", "0.1.65", "v0.1.0", "0.1"):
-            self.assertNotEqual(subprocess.run(["bash", str(script), bad], capture_output=True).returncode, 0, bad)
+            self.assertNotEqual(subprocess.run(["bash", str(script), bad], capture_output=True, check=False).returncode, 0, bad)
 
     def test_the_app_version_follows_the_release(self) -> None:
         """app.config.js takes versionName from the newest v tag and versionCode from it, rising with every alpha, release and final."""

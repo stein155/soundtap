@@ -179,7 +179,9 @@ jobs:
           $installed = Get-AppxPackage -Name $id.Name
           "Installed $($installed.PackageFullName)"
           if ($installed.Version -ne $env:MSIX) { throw 'not installed' }
-          $p = Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!SoundTap" -PassThru
+          # In the package's own context, as its Start menu entry starts it (no shell on a runner).
+          Invoke-CommandInDesktopPackage -PackageFamilyName $installed.PackageFamilyName -AppId SoundTap `
+            -Command (Join-Path $installed.InstallLocation SoundTap.exe)
           Start-Sleep -Seconds 15
           $running = Get-Process SoundTap -ErrorAction SilentlyContinue
           if (-not $running) { throw 'SoundTap.exe from the package did not start, or quit' }
