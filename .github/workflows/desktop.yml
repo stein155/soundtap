@@ -139,7 +139,7 @@ jobs:
           for f in StoreLogo Square44x44Logo Square150x150Logo; do
             cp "app/desktop/src-tauri/icons/$f.png" msix/Assets/
           done
-          makeappx=$(ls "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/makeappx.exe | sort -V | tail -1)
+          makeappx=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path '*/x64/makeappx.exe' | sort -V | tail -1)
           "$makeappx" pack -d msix -p "out/SoundTap-$VERSION-windows-x64.msix" -o
 
       # What the Store reads from the package, and that Windows installs and starts it: a copy
@@ -204,7 +204,7 @@ jobs:
           if (Test-Path wack.xml) {
             [xml]$r = Get-Content wack.xml
             "Overall: $($r.REPORT.OVERALL_RESULT)"
-            $r.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT)  $($_.NAME)" }
+            $r.SelectNodes('//TEST') | ForEach-Object { "$($_.SelectSingleNode('RESULT').InnerText)  $($_.NAME)" }
           }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
