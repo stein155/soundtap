@@ -41,11 +41,12 @@ func (s *Server) Guard(next http.Handler) http.Handler {
 		// visits steer their clicks into the open routes (clickjacking).
 		w.Header().Set("X-Frame-Options", "DENY")
 
-		if !hostAllowed(r.Host, s.localNames()) {
+		names := s.localNames()
+		if !hostAllowed(r.Host, names) {
 			// A rebinding attack reaches us under the attacker's own hostname; a
 			// legitimate client uses the speaker's IP or its <name>.local.
 			if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") {
-				s.wrongHostPage(w, r)
+				wrongHostPage(w, r, names)
 
 				return
 			}
@@ -56,7 +57,7 @@ func (s *Server) Guard(next http.Handler) http.Handler {
 		}
 
 		origin := r.Header.Get("Origin")
-		if sameSpeakerOrigin(origin, r.Host, s.localNames()) {
+		if sameSpeakerOrigin(origin, r.Host, names) {
 			// Vary regardless of the outcome would be more correct for shared caches,
 			// but this API is no-store and LAN-only; setting it only when we echo keeps
 			// the header off every same-origin response.
@@ -65,12 +66,12 @@ func (s *Server) Guard(next http.Handler) http.Handler {
 		}
 
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
-			answerPreflight(w, r, origin, s.localNames())
+			answerPreflight(w, r, origin, names)
 
 			return
 		}
 
-		if msg := crossSiteRefusal(r, origin, s.localNames()); msg != "" && csrfChecked(r) {
+		if msg := crossSiteRefusal(r, origin, names); msg != "" && csrfChecked(r) {
 			apiError(w, http.StatusForbidden, msg)
 
 			return
@@ -302,7 +303,7 @@ func hostAllowed(hostport string, names []string) bool {
 // wrongHostPage tells a person who opened the speaker under a name it does not answer to
 // where it does answer: its IP address and its .local name. It names no page of the
 // UI, so a rebinding page learns nothing it could not see by connecting.
-func (s *Server) wrongHostPage(w http.ResponseWriter, r *http.Request) {
+func wrongHostPage(w http.ResponseWriter, r *http.Request, names []string) {
 	var links []string
 
 	if a, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
@@ -314,7 +315,7 @@ func (s *Server) wrongHostPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if names := s.localNames(); len(names) > 0 && names[0] != "" {
+	if len(names) > 0 && names[0] != "" {
 		links = append(links, "http://"+strings.TrimSuffix(names[0], ".")+"/")
 	}
 
