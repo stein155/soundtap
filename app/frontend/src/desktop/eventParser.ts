@@ -8,13 +8,18 @@ export class EventParser {
   private buffer = '';
   private name = 'message';
   private data: string[] = [];
+  // The last chunk ended in CR: an LF opening the next one belongs to the same line break.
+  private afterCR = false;
 
   public constructor(emit: (name: string, data: string) => void) {
     this.emit = emit;
   }
 
   public feed(chunk: string): void {
-    this.buffer += chunk;
+    if (chunk === '') return;
+    const rest = this.afterCR && chunk.startsWith('\n') ? chunk.slice(1) : chunk;
+    this.afterCR = chunk.endsWith('\r');
+    this.buffer += rest;
     const lines = this.buffer.split(/\r\n|\r|\n/u);
     this.buffer = lines.pop() ?? '';
     for (const line of lines) this.line(line);
