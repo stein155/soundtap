@@ -22,7 +22,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck:app": "tsc --noEmit -p tsconfig.app.json",
-    "typecheck:desktop": "tsc --noEmit -p tsconfig.desktop.json",
+    "typecheck:desktop": "tsc --noEmit -p tsconfig.desktop.json && tsc --noEmit -p tsconfig.desktop-tests.json",
     "prebuild": "expo prebuild --clean"
   },
   "dependencies": {

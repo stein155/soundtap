@@ -57,7 +57,7 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: false,
-        project: './tsconfig.desktop.json',
+        project: ['./tsconfig.desktop.json', './tsconfig.desktop-tests.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
