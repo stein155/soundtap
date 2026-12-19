@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.desktop.json",
-  "include": ["src/desktop/**/*.test.ts", "src/desktop/**/*.test.tsx"],
+  "include": ["src/vite-env.d.ts", "src/desktop/**/*.test.ts", "src/desktop/**/*.test.tsx"],
   "exclude": []
 }
