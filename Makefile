@@ -337,7 +337,8 @@ test-web:
 		cp -a /work/app/frontend /tmp/frontend && cd /tmp/frontend && rm -rf node_modules && \
 		mkdir -p /tmp/internal/web && cp /work/app/internal/web/openapi.json /tmp/internal/web/ && \
 		npm ci --ignore-scripts --no-audit --no-fund && npm run lint && npm run format:check && \
-		npm run typecheck && npm run typecheck:app && npm test && npm run build'
+		npm run typecheck && npm run typecheck:app && \
+		{ npm run typecheck:desktop || echo "WARNING: desktop type check failed"; } && npm test && npm run build'
 
 test-shell: test-python test-firewall
 
