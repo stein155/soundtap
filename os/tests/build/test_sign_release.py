@@ -98,7 +98,7 @@ class SignReleaseTests(unittest.TestCase):
 
         publish passes --publish; sig is the asset's .sig; draft is what gh says the release is.
         preview: the preview package of an OS release, "same" (only its installer differs),
-        "other" (a payload differs too), "missing", or "extra" (a second -preview asset).
+        "other" (a payload differs too), "missing", "extra" (a second -preview asset) or "stray" (a second package that is no preview).
         preview_sig is its .sig, by default the asset's statement over its bytes.
         """
         publish = options.get("publish", False)
@@ -119,7 +119,7 @@ class SignReleaseTests(unittest.TestCase):
         if tag.startswith("v") and preview != "missing":
             data = PREVIEW if preview != "other" else package(
                 **{"soundtap-installer": b"preview", "soundtap-rootfs": b"another rootfs" * 5})
-            names = [preview_name, *(["Other-preview.stu"] if preview == "extra" else [])]
+            names = [preview_name, *(["Other-preview.stu"] if preview == "extra" else []), *(["Stray.stu"] if preview == "stray" else [])]
             for name in names:
                 (release / name).write_bytes(data)
                 (release / f"{name}.sha256").write_text(f"{sha(data)}  {name}\n")
@@ -371,6 +371,21 @@ esac
                 self.assertIn("preview package", done.stderr)
                 self.assertEqual(self.signed, "")
                 self.assertFalse(self.uploaded)
+
+    def test_a_second_package_in_the_draft_is_not_signed(self) -> None:
+        """A draft with a package besides the release's own is refused; nothing is signed or uploaded."""
+        done, _ = self.run_sign("v1.0.0", self.reports(), preview="stray")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("exactly one asset", done.stderr)
+        self.assertEqual(self.signed, "")
+        self.assertFalse(self.uploaded)
+
+    def test_a_release_is_signed_as_core_production_over_both_packages(self) -> None:
+        """The one kind of release signs the asset and its preview twin, as core and production, with the tag's version."""
+        done, _ = self.run_sign("v1.0.0", self.reports())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.signed.split(), ["core", "production", "1.0.0"])
+        self.assertEqual(self.signed_files, ["SoundTap-1.0.0.stu", "SoundTap-1.0.0-preview.stu"])
 
     def test_a_preview_package_with_other_payloads_is_not_signed(self) -> None:
         """A preview package that differs beyond its installer is not signed."""
