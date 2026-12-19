@@ -15,7 +15,7 @@ import (
 
 // ApplyKey applies a press of a key on the speaker or its remote (e.g. "POWER", "PRESET_3").
 func (s *Speaker) ApplyKey(key string) {
-	s.pressKey(key, speaker.Origin{Name: "key", Client: ""})
+	s.pressKey(key, speaker.Origin{Name: "key", Client: ""}, nil)
 }
 
 // WithOrigin is speaker.WithOrigin, for a caller whose speakerstate.Speaker is named speaker.
@@ -26,7 +26,7 @@ func WithOrigin(ctx context.Context, name, client string) context.Context {
 // ApplyKeyFrom is ApplyKey for a key that comes from elsewhere, origin: the soundbar's
 // processor or the adapter's host.
 func (s *Speaker) ApplyKeyFrom(origin, key string) {
-	s.pressKey(key, speaker.Origin{Name: origin, Client: ""})
+	s.pressKey(key, speaker.Origin{Name: origin, Client: ""}, nil)
 }
 
 // OnForwardKey registers the hook that sends a follower's keys to its leader.
@@ -70,9 +70,14 @@ const (
 	transportQueue    = 16
 )
 
-func (s *Speaker) pressKey(key string, origin speaker.Origin) {
-	if s.forwardsKey(key) {
-		return
+// pressedOutside does what a key does outside the state lock, and says whether that was
+// all: a follower's key goes to the leader (only when forward is set), a transport key
+// gets its blink, and a skip goes to the source.
+//
+//nolint:revive // flag-parameter: forward is whether the press may leave the speaker
+func (s *Speaker) pressedOutside(key string, forward bool) bool {
+	if forward && s.forwardsKey(key) {
+		return true
 	}
 
 	if transportKey(key) {
@@ -84,12 +89,30 @@ func (s *Speaker) pressKey(key string, origin speaker.Origin) {
 	if key == "NEXT_TRACK" || key == "PREV_TRACK" {
 		s.skipTrack(key)
 
-		return
+		return true
+	}
+
+	return false
+}
+
+// pressKey presses key. A guard, when there is one, must approve the state the key acts on,
+// read under the lock the press holds, and a guarded key is never forwarded to a group's
+// leader; it says whether the key was pressed.
+func (s *Speaker) pressKey(key string, origin speaker.Origin, guard func(*StatusSnapshot) bool) bool {
+	if s.pressedOutside(key, guard == nil) {
+		return true
 	}
 
 	var notify func() // fired after the lock is released, never under it
 
 	s.lock()
+
+	if status := s.statusLocked(); guard != nil && !guard(&status) {
+		s.unlock()
+
+		return false
+	}
+
 	s.origin = origin
 
 	volBefore, wasStandby := s.outputLocked(), s.source == sourceStandby
@@ -123,6 +146,8 @@ func (s *Speaker) pressKey(key string, origin speaker.Origin) {
 	default:
 		notify = s.presetKeyLocked(key)
 	}
+
+	return true
 }
 
 // skipTrack forwards NEXT_TRACK/PREV_TRACK to the transport hook.

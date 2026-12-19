@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
@@ -27,6 +28,13 @@ type Link struct {
 	sourcePath string // the source the bar last played, across a restart of the module
 	choiceDir  string // each choice's last value
 	rebootPath string // the last bar reboot soundtapd sent (rebootMark)
+	resumePath string // what played before the refusal path's bar reboot (resumeIntent)
+	// clockSynced says whether NTP has set the clock in this boot (clocksync.Synced), and
+	// removeFile removes a file (os.Remove): test seams.
+	clockSynced func() bool
+	removeFile  func(string) error
+	// quietUntil is until when MixerLevel keeps the mixer silent after a resume, in Unix ns.
+	quietUntil atomic.Int64
 	version    string // the app version the module reports to the processor
 	// persistentPath is init.d's mark that /mnt/nv is the flash, not the tmpfs fallback.
 	persistentPath string
@@ -59,6 +67,10 @@ type Link struct {
 	// Problem reports whether the processor refuses the module's source, for /api/health;
 	// nil reports nothing.
 	Problem func(refused bool)
+	// ResumeAfterReboot plays what played again after the refusal path's bar reboot
+	// (resume): the SoundTouch 300's alone, not the Lifestyle 600/650's, which shares
+	// this link but was never tested with it.
+	ResumeAfterReboot bool
 
 	// AudioModes: the 0x14 status carries it at 0x3f; 0 there is "unspecified".
 	AudioModes *Choice
@@ -79,6 +91,10 @@ func New(home, version string) *Link {
 		sourcePath:    filepath.Join(home, "bar-source"),
 		choiceDir:     home,
 		rebootPath:    filepath.Join(home, "lpm-reboot"),
+		resumePath:    filepath.Join(home, "lpm-resume"),
+		clockSynced:   clocksync.Synced,
+		removeFile:    os.Remove,
+		quietUntil:    atomic.Int64{},
 		version:       version,
 		bar:           atomic.Pointer[speaker.Soundbar]{},
 		now:           atomic.Pointer[speaker.Tone]{},
@@ -91,9 +107,11 @@ func New(home, version string) *Link {
 		lipSyncMu:     sync.Mutex{},
 		BootConfirmed: nil,
 		Problem:       nil,
-		AudioModes:    nil,
-		CECModes:      nil,
-		HDMIInputs:    nil,
+
+		ResumeAfterReboot: false,
+		AudioModes:        nil,
+		CECModes:          nil,
+		HDMIInputs:        nil,
 
 		lipSyncSaved:   0,
 		persistentPath: "/run/soundtap/persistent-storage",

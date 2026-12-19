@@ -144,6 +144,7 @@ const (
 	lpmRadioTick  = 5 * time.Second
 	playPlaying   = "PLAY_STATE"
 	playBuffering = "BUFFERING_STATE"
+	playStopped   = "STOP_STATE"
 )
 
 // SourceProduct is stock's name for an input the processor plays, as the speaker's source.
@@ -512,7 +513,7 @@ func (s *session) pick(ctx context.Context, source uint32) {
 // the link being hung.
 func (s *session) silenceLoop(ctx context.Context) {
 	for {
-		s.checkSilence()
+		s.checkSilence(ctx)
 		s.silenceBeat.Store(s.mono())
 
 		select {
@@ -552,7 +553,7 @@ func (s *session) radioLoop(ctx context.Context) {
 // health messages and all, gave the module up; then the bar is rebooted, as far as
 // rebootBar's mark allows, once per run. It keeps in s.silent whether the processor was
 // found silent.
-func (s *session) checkSilence() {
+func (s *session) checkSilence(ctx context.Context) {
 	// After its own reset the processor waits for the module's health message and
 	// asks for nothing; stock sends one at start, and a processor that rebooted
 	// later never got another. So while it is quiet, tell it again.
@@ -574,13 +575,13 @@ func (s *session) checkSilence() {
 		s.l.rebootBar(s.log, "processor gave up on the module", quiet, last != 0, s.send)
 	}
 
-	s.checkRefused()
+	s.checkRefused(ctx)
 }
 
 // checkRefused flags in /api/health a processor that took the module's last source without
 // switching to it (activation.refused), and while the speaker plays reboots the bar the
 // way stock ends an update, within the once per run checkSilence keeps too.
-func (s *session) checkRefused() {
+func (s *session) checkRefused(ctx context.Context) {
 	refused := s.act.refused(s.since)
 	if refused != s.refused {
 		s.refused = refused
@@ -601,7 +602,19 @@ func (s *session) checkRefused() {
 	}
 
 	s.rebootTried = true
-	s.l.rebootBar(s.log, lpmRefusedWhy, 0, true, s.send)
+	// What plays, for after the reboot (resume); synced before the frame goes out.
+	if s.l.ResumeAfterReboot {
+		s.l.saveResume(ctx, s.spk, s.act.trace(), s.log)
+	}
+
+	if s.l.rebootBar(s.log, lpmRefusedWhy, 0, true, s.send) {
+		return
+	}
+
+	err := s.l.dropResume()
+	if err != nil {
+		s.log.Warn("lpm resume intent", "err", err)
+	}
 }
 
 // lpmPlaysOwn says whether the speaker plays a source of its own, which the module's input
@@ -691,11 +704,7 @@ func (s *session) frame(ctx context.Context, frame []byte) {
 	// next 0xb0 rather than pushing its own, which after an install or a reboot could
 	// be far louder than what the room was listening to. Stock sends no 0xb2 here
 	// either (strace 2026-11-06).
-	if lpmSender(frame) == lpmProcessor && !link.ownsVolume.Swap(true) {
-		s.log.Info("lpm answered; volume handed to the processor")
-		link.alive.Store(true)
-		link.markAnswered(s.log)
-	}
+	back := lpmSender(frame) == lpmProcessor && !link.ownsVolume.Swap(true) && s.answered()
 
 	// Echo and health were answered by read.
 	switch frame[1] {
@@ -729,6 +738,11 @@ func (s *session) frame(ctx context.Context, frame []byte) {
 	}
 
 	s.logFrame(frame)
+
+	// After the frame's own work: a key or a pick in the first frame comes first.
+	if back {
+		safego.Go("lpmResume", func() { s.resume(ctx) })
+	}
 }
 
 // logFrame logs the first frame of each op, and every frame at debug.

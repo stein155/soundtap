@@ -288,3 +288,42 @@ func TestMarkMutedKeepsTheLevelAndSendsNoVolume(t *testing.T) {
 		t.Fatalf("after unmute muted=%v output=%d", st.Muted, st.Output())
 	}
 }
+
+// ResumeIf changes nothing when its check refuses the state it reads under the lock, and
+// otherwise plays the preset, or with slot 0 selects the location, from standby.
+func TestResumeIf(t *testing.T) {
+	t.Parallel()
+
+	const station = "http://radio.example/538"
+
+	ctx := t.Context()
+
+	for _, slot := range []int{0, 1} {
+		spk := speakerstate.New()
+
+		err := spk.StorePreset(ctx, 1, "TUNEIN", "stationurl", station, "Radio 538", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var seen speakerstate.StatusSnapshot
+
+		played, err := spk.ResumeIf(ctx, slot, "TUNEIN", station, "Radio 538", "",
+			func(status *speakerstate.StatusSnapshot) bool {
+				seen = *status
+
+				return false
+			})
+		if played || err != nil || !spk.IsStandby() || !seen.Standby {
+			t.Fatalf("slot %d refused: played %v, %v, standby %v, seen %+v", slot, played, err, spk.IsStandby(), seen)
+		}
+
+		played, err = spk.ResumeIf(ctx, slot, "TUNEIN", station, "Radio 538", "",
+			func(status *speakerstate.StatusSnapshot) bool { return status.Standby })
+
+		playing, nowErr := spk.NowPlaying(ctx)
+		if !played || err != nil || nowErr != nil || playing.Location != station || spk.SelectedSlot() != slot {
+			t.Fatalf("slot %d: played %v, %v, now %+v, slot %d", slot, played, err, playing, spk.SelectedSlot())
+		}
+	}
+}

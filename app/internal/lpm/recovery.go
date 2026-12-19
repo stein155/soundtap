@@ -4,8 +4,10 @@
 package lpm
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"strconv"
@@ -14,6 +16,8 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/speaker"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
 // The processor is the module's watchdog. It asks for health (0x11) every ~5 s; after a
@@ -145,11 +149,12 @@ func (l *Link) rebootBar(
 	return true
 }
 
-// markAnswered notes in the mark that the processor answered after the last lpmReboot.
-func (l *Link) markAnswered(log *slog.Logger) {
+// markAnswered notes in the mark that the processor answered after the last lpmReboot. It
+// says whether it did: the processor is back after that reboot.
+func (l *Link) markAnswered(log *slog.Logger) bool {
 	mark, err := l.loadRebootMark()
 	if err != nil || mark.Sent.IsZero() || mark.Answered {
-		return
+		return false
 	}
 
 	mark.Answered = true
@@ -158,10 +163,12 @@ func (l *Link) markAnswered(log *slog.Logger) {
 	if err != nil {
 		log.Warn("lpm reboot mark", "err", err)
 
-		return
+		return false
 	}
 
-	log.Info("lpm processor back after the bar reboot", "sent", mark.Sent.UTC().Format(time.RFC3339))
+	log.Info("lpm processor back after the bar reboot", "sent", mark.Sent.UTC().Format(time.RFC3339), "why", mark.Why)
+
+	return true
 }
 
 // errLinkClosed is BenchRearm's error before the link runs, or on a speaker without one.
@@ -226,6 +233,8 @@ const (
 	// than lpmStatusRefused. The working bar's 1 and 3 came within the same capture second.
 	// ponytail: read from one round; raise it if a slow but working bar ever gets flagged.
 	lpmSettle = 10 * time.Second
+	// lpmTraceMax bounds activation.statuses: a processor that keeps answering adds nothing.
+	lpmTraceMax = 64
 	// lpmRefusedWhy is rebootBar's why for a refused source.
 	lpmRefusedWhy = "processor refused the module's source (0x51 status 0)"
 )
@@ -239,13 +248,14 @@ const RefusedWarning = "soundbar refuses SoundTap's input: the processor answere
 type activation struct {
 	mu       sync.Mutex
 	source   uint32
-	sentAt   int64 // session.mono() of the 0x50; 0 for none
-	answered bool  // a 0x51 for source came
-	switched bool  // one of them had a status other than lpmStatusRefused
+	sentAt   int64  // session.mono() of the 0x50; 0 for none
+	answered bool   // a 0x51 for source came
+	switched bool   // one of them had a status other than lpmStatusRefused
+	statuses string // the status words of those answers, for the log after a reboot (trace)
 }
 
 func newActivation() *activation {
-	return &activation{mu: sync.Mutex{}, source: 0, sentAt: 0, answered: false, switched: false}
+	return &activation{mu: sync.Mutex{}, source: 0, sentAt: 0, answered: false, switched: false, statuses: ""}
 }
 
 // sent starts over for an activation of source sent at.
@@ -253,7 +263,7 @@ func (a *activation) sent(source uint32, at int64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.source, a.sentAt, a.answered, a.switched = source, at, false, false
+	a.source, a.sentAt, a.answered, a.switched, a.statuses = source, at, false, false, ""
 }
 
 // answer takes a 0x51 from the processor.
@@ -267,6 +277,18 @@ func (a *activation) answer(source, status uint32) {
 
 	a.answered = true
 	a.switched = a.switched || status != lpmStatusRefused
+
+	if len(a.statuses) < lpmTraceMax {
+		a.statuses += " " + strconv.FormatUint(uint64(status), 10)
+	}
+}
+
+// trace is the last activation and its answers' status words, as "source 9 status 0 0".
+func (a *activation) trace() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return "source " + strconv.FormatUint(uint64(a.source), 10) + " status" + a.statuses
 }
 
 // reset forgets the last activation: the processor switched by itself (session.follow).
@@ -292,4 +314,243 @@ func (a *activation) refused(age func(int64) time.Duration) bool {
 // neither path tried rebootBar yet in this run.
 func mayRebootRefused(refused, playing, bootConfirmed, tried bool) bool {
 	return refused && playing && bootConfirmed && !tried
+}
+
+// The bar reboot for a refused source power-cycles the module too, and the bar comes back
+// in standby: what played is gone, and on 2026-12-19 the owner had to start the preset
+// again. So the refusal path writes what plays to resumePath just before the reboot, and
+// the run that sees the processor back (markAnswered) plays it once more, unless the owner
+// did something meanwhile that shows: something plays, or the volume moved. A user action
+// that shows neither is missed, and gets one resume nobody asked for.
+const (
+	// lpmResumeWithin is how old the intent may be when the processor is back.
+	lpmResumeWithin = 3 * time.Minute
+	// lpmResumeTick is how often resume looks whether NTP has set the clock: the clock
+	// restored at boot is up to 15 minutes behind until then, and an age means nothing.
+	lpmResumeTick = time.Second
+	// lpmResumeQuiet is how long the mixer stays silent after a resume: the wake hold, in
+	// which the processor's own level from its standby is answered with the speaker's, and
+	// a second more.
+	// ponytail: a fixed window, not the processor's confirmation; the first second or so of
+	// the station is lost, which buffering mostly covers.
+	lpmResumeQuiet = lpmWakeHold + time.Second
+)
+
+// resumeIntent is what played when the refusal path rebooted the bar, and the processor's
+// answers before it, which the next boot logs: the support archive does not keep the log
+// of the boot the reboot ended.
+type resumeIntent struct {
+	At       time.Time `json:"at"`
+	Slot     int       `json:"slot,omitempty"` // the preset key that started it; 0 for none
+	Source   string    `json:"source,omitempty"`
+	Location string    `json:"location,omitempty"`
+	Name     string    `json:"name,omitempty"`
+	Art      string    `json:"art,omitempty"`
+	Volume   int       `json:"volume"`
+	Answers  string    `json:"answers,omitempty"` // the 0x51 statuses (activation.trace)
+}
+
+// replayable says whether the intent names something resume can start again: a preset, or
+// a station or media server item by its location.
+func (i *resumeIntent) replayable() bool {
+	return i.Slot > 0 || (i.Location != "" && (i.Source == "TUNEIN" || i.Source == "UPNP"))
+}
+
+// saveResume writes what spk plays now as the intent, synced, for after the bar reboot.
+func (l *Link) saveResume(ctx context.Context, spk *speakerstate.Speaker, answers string, log *slog.Logger) {
+	intent := resumeIntent{
+		At: time.Now(), Slot: 0, Source: "", Location: "", Name: "", Art: "",
+		Volume: spk.StatusSnapshot().Volume, Answers: answers,
+	}
+
+	// NowPlaying only fails on an ended context.
+	playing, err := spk.NowPlaying(ctx)
+	if err == nil {
+		intent.Source, intent.Location = playing.Source, playing.Location
+		intent.Name, intent.Art = playing.Station, playing.Art
+		intent.Slot = spk.SelectedSlot()
+	}
+
+	err = atomicjson.Write(l.resumePath, intent, rebootMarkMode)
+	if err != nil {
+		log.Warn("lpm resume intent", "err", err)
+	}
+}
+
+// dropResume removes the intent: the reboot did not go out, resume takes it, or a run
+// that ended before its resume left it.
+func (l *Link) dropResume() error {
+	err := l.removeFile(l.resumePath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("lpm resume intent: %w", err)
+	}
+
+	return nil
+}
+
+// errNoIntent is takeResume's error when no intent is there.
+var errNoIntent = errors.New("no resume intent")
+
+// takeResume reads the intent and removes it. Only an intent that was there, read whole and
+// removed comes back: one that stays on disk could play again. A corrupt one is moved aside
+// (atomicjson.Load) and one without a time is removed, and neither plays.
+func (l *Link) takeResume() (resumeIntent, error) {
+	var intent resumeIntent
+
+	loadErr := atomicjson.Load(l.resumePath, &intent)
+
+	err := l.dropResume()
+	if err == nil {
+		err = loadErr
+	}
+
+	if err == nil && intent.At.IsZero() {
+		err = errNoIntent
+	}
+
+	return intent, err
+}
+
+// lpmResumeMarkGap is how long after the intent the refusal path's reboot mark may be
+// written: the two are written one after the other.
+const lpmResumeMarkGap = time.Minute
+
+// resumeSkip says why the intent must not be played now, or "" when it may: the reboot the
+// processor is back from is not the refusal path's that wrote it, it is older than
+// lpmResumeWithin (or ahead of the clock), it names nothing to replay, the speaker plays
+// something or an input of the processor, or the volume is not the one it played at.
+func resumeSkip(
+	intent *resumeIntent, mark *rebootMark, status *speakerstate.StatusSnapshot, now time.Time,
+) string {
+	switch age, gap := now.Sub(intent.At), mark.Sent.Sub(intent.At); {
+	case mark.Why != lpmRefusedWhy || gap < 0 || gap > lpmResumeMarkGap:
+		return "not after the refusal reboot"
+	case age < 0 || age >= lpmResumeWithin:
+		return "too old: " + age.Round(time.Second).String()
+	case !intent.replayable():
+		return "nothing to replay"
+	case status.Source == SourceProduct || (!status.Standby && status.PlayStatus != playStopped):
+		return "something plays"
+	case status.Volume != intent.Volume:
+		return "volume changed"
+	default:
+		return ""
+	}
+}
+
+// answered takes the processor's first answer in this run: it says whether the processor is
+// back after a bar reboot (markAnswered). Otherwise an intent still on disk was left by a
+// run that ended before its resume, and goes.
+func (s *session) answered() bool {
+	s.log.Info("lpm answered; volume handed to the processor")
+	s.l.alive.Store(true)
+
+	if s.l.markAnswered(s.log) {
+		return true
+	}
+
+	err := s.l.dropResume()
+	if err != nil {
+		s.log.Warn("lpm resume intent", "err", err)
+	}
+
+	return false
+}
+
+// resume plays the intent the refusal path left, once, on the SoundTouch 300 only: it
+// removes the file first, waits for NTP to set the clock, and then plays it unless
+// resumeSkip says otherwise or a firmware operation runs.
+func (s *session) resume(ctx context.Context) {
+	if !s.l.ResumeAfterReboot {
+		return
+	}
+
+	intent, err := s.l.takeResume()
+	if err != nil {
+		if !errors.Is(err, errNoIntent) {
+			s.log.Warn("lpm not resuming after the bar reboot", "err", err)
+		}
+
+		return
+	}
+
+	s.log.Info("lpm resume intent from before the bar reboot", "at", intent.At.UTC().Format(time.RFC3339),
+		"answers", intent.Answers, "slot", intent.Slot, "source", intent.Source, "volume", intent.Volume)
+
+	if !s.waitForClock(ctx) {
+		return
+	}
+
+	mark, err := s.l.loadRebootMark()
+	if err != nil {
+		s.log.Warn("lpm not resuming after the bar reboot", "err", err)
+
+		return
+	}
+
+	s.play(ctx, &intent, &mark)
+}
+
+// waitForClock waits until NTP has set the clock, at most lpmResumeWithin, as an intent
+// that is older by then plays no more. It says whether the clock is set.
+func (s *session) waitForClock(ctx context.Context) bool {
+	for wait := time.Now(); !s.l.clockSynced(); {
+		if time.Since(wait) >= lpmResumeWithin {
+			s.log.Info("lpm not resuming after the bar reboot", "why", "the clock was not set")
+
+			return false
+		}
+
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(lpmResumeTick):
+		}
+	}
+
+	return true
+}
+
+// play plays the intent while it holds the operation lock, so no install starts under it.
+// Before the speaker changes, the processor gets the speaker's level, and the mixer stays
+// silent for lpmResumeQuiet: a processor still at a level of its own from its standby
+// cannot sound louder than the speaker says while the wake hands it the speaker's level.
+// ResumeIf checks the speaker's state again under the lock that changes it.
+func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMark) {
+	var operation oplock.Lock
+	if !operation.TryLock() {
+		s.log.Info("lpm not resuming after the bar reboot", "why", "a firmware operation is running")
+
+		return
+	}
+	defer operation.Unlock()
+
+	why := ""
+	approve := func(status *speakerstate.StatusSnapshot) bool {
+		why = resumeSkip(intent, mark, status, time.Now())
+
+		return why == ""
+	}
+
+	// A first look, before anything goes to the processor.
+	if status := s.spk.StatusSnapshot(); approve(&status) {
+		s.l.quietUntil.Store(time.Now().Add(lpmResumeQuiet).UnixNano())
+		s.send("volume", lpmSetVolume(status.Output()))
+
+		played, err := s.spk.ResumeIf(speaker.WithOrigin(ctx, "lpm", ""),
+			intent.Slot, intent.Source, intent.Location, intent.Name, intent.Art, approve)
+		if played {
+			s.log.Info("lpm resuming after the bar reboot", "slot", intent.Slot, "location", intent.Location)
+
+			return
+		}
+
+		s.l.quietUntil.Store(0)
+
+		if err != nil {
+			why = err.Error()
+		}
+	}
+
+	s.log.Info("lpm not resuming after the bar reboot", "why", why)
 }
