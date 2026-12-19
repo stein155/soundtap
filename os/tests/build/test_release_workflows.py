@@ -114,6 +114,13 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertIn('--title "SoundTap $version"', release)
         self.assertEqual(release.count("tools/release/notes.py"), 1)
 
+    def test_os_version_keeps_lf_on_every_runner(self) -> None:
+        """os/VERSION is checked out with LF on every runner, Windows included: with a CR the desktop build's tag check fails."""
+        attrs = subprocess.run(["git", "-C", str(root), "check-attr", "text", "eol", "--", "os/VERSION"],
+                               check=True, capture_output=True, text=True).stdout
+        self.assertEqual(attrs, "os/VERSION: text: set\nos/VERSION: eol: lf\n")
+        self.assertNotIn(b"\r", (root / "os/VERSION").read_bytes())
+
     def test_release_publishes_the_build_of_this_commit(self) -> None:
         """Release downloads the candidate the Build run made from this very commit."""
         self.assertIn('gh run download "$run"', release)
