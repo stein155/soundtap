@@ -87,6 +87,7 @@ class RunOptions(TypedDict, total=False):
     draft: bool
     preview: str
     preview_sig: str | None
+    fail_feed: str
 
 
 class SignReleaseTests(unittest.TestCase):
@@ -156,9 +157,10 @@ esac
         # feed_check.py verifies real signatures against the compiled keys, which this test has
         # none of (test_feed_check.py covers it): here it only records what it was asked to check.
         (tools / "release" / "feed_check.py").write_text(
-            "import sys\n"
-            f"open({str(tmp / 'feed_check.log')!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")
-        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
+            "import os, sys\n"
+            f"open({str(tmp / 'feed_check.log')!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+            "sys.exit(1 if os.environ.get('FAIL_FEED') == ('preview' if '--preview' in sys.argv else 'stable') else 0)\n")
+        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", FAIL_FEED=options.get("fail_feed", ""))
         args = ["sh", str(tools / "release/sign-release.sh")]
         if publish:
             args.append("--publish")
@@ -283,6 +285,15 @@ esac
             feed = self.feeds[name]
             self.assertIn('HTTPHOST="https://github.com"', feed)
             self.assertIn('URLPATH="stein155/soundtap/releases/download/v1.0.0"', feed)
+
+    def test_feed_check_failure_prevents_publication(self) -> None:
+        """Both feed checks must succeed before upload and publication."""
+        for feed in ("stable", "preview"):
+            with self.subTest(feed=feed):
+                done, published = self.run_sign("v1.0.0", None, publish=True, sig=statement(), fail_feed=feed)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertFalse(published)
+                self.assertFalse(self.uploaded)
 
     def test_an_alpha_is_signed_without_reports_and_says_so(self) -> None:
         """ADR 0035: an alpha (X.Y.Z-alpha.N) is signed as a production release without the four hardware reports, and says so."""

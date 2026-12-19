@@ -63,26 +63,17 @@ asset=$(printf '%s\n' "${assets}" | grep -v -e '-preview\.stu$' || true)
 	{ echo "sign-release.sh: unexpected asset ${asset}" >&2; exit 1; }
 # The preview package (ADR 0133): on an OS release exactly the main asset's -preview twin,
 # with the same version.
-preview=
-case ${kind} in
-core)
-	preview=${asset%.stu}-preview.stu
-	{ [ "$(printf '%s\n' "${assets}" | grep -c -e '-preview\.stu$' || true)" -eq 1 ] &&
-		printf '%s\n' "${assets}" | grep -qxF "${preview}"; } ||
-		{ echo "sign-release.sh: ${tag} needs the preview package ${preview} with its .sha256, and no other" >&2; exit 1; }
-	;;
-*)
-	[ "$(echo "${assets}" | wc -l || true)" -eq 1 ] ||
-		{ echo "sign-release.sh: expected exactly one asset with a .sha256 in ${tag}" >&2; exit 1; }
-	;;
-esac
+preview=${asset%.stu}-preview.stu
+{ [ "$(printf '%s\n' "${assets}" | grep -c -e '-preview\.stu$' || true)" -eq 1 ] &&
+	printf '%s\n' "${assets}" | grep -qxF "${preview}"; } ||
+	{ echo "sign-release.sh: ${tag} needs the preview package ${preview} with its .sha256, and no other" >&2; exit 1; }
 (cd "${dir}" && sha256sum -c "${asset}.sha256")
-[ -z "${preview}" ] || (cd "${dir}" && sha256sum -c "${preview}.sha256")
+(cd "${dir}" && sha256sum -c "${preview}.sha256")
 
 if [ -n "${publish}" ]; then
 	# Publish only the draft that carries this release's own statements: the bytes the
 	# maintainer's speakers took, signed as this tag, the preview package's included.
-	for a in "${asset}" ${preview}; do
+	for a in "${asset}" "${preview}"; do
 		[ -s "${dir}/${a}.sig" ] ||
 			{ echo "sign-release.sh: ${tag} has no ${a}.sig: sign it first" >&2; exit 1; }
 		hex=$(sha256sum "${dir}/${a}" | cut -d ' ' -f 1)
@@ -95,18 +86,16 @@ if [ -n "${publish}" ]; then
 	# An OS release carries its own first-install feeds as assets (RELEASING.md): written from these
 	# very bytes, checked against them and their statements like feed.yml checks a feed on main,
 	# and attached while the release is still a draft, so they go public with it, never later.
-	if [ "${kind}" = core ]; then
-		feeds="${dir}/feeds"
-		mkdir "${feeds}"
-		urlpath="${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}/releases/download/${tag}"
-		python3 "${here}/mock_update_server.py" --serve "${dir}/${asset}" \
-			--write-index "${feeds}/soundtouch" --host https://github.com --urlpath "${urlpath}"
-		python3 "${here}/mock_update_server.py" --serve "${dir}/${preview}" --preview \
-			--write-index "${feeds}/soundtouch-preview" --host https://github.com --urlpath "${urlpath}"
-		python3 "${here}/feed_check.py" "${feeds}/soundtouch" --assets "${dir}"
-		python3 "${here}/feed_check.py" --preview "${feeds}/soundtouch-preview" --assets "${dir}"
-		gh release upload --clobber "${tag}" "${feeds}/soundtouch" "${feeds}/soundtouch-preview"
-	fi
+	feeds="${dir}/feeds"
+	mkdir "${feeds}"
+	urlpath="${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}/releases/download/${tag}"
+	python3 "${here}/mock_update_server.py" --serve "${dir}/${asset}" \
+		--write-index "${feeds}/soundtouch" --host https://github.com --urlpath "${urlpath}"
+	python3 "${here}/mock_update_server.py" --serve "${dir}/${preview}" --preview \
+		--write-index "${feeds}/soundtouch-preview" --host https://github.com --urlpath "${urlpath}"
+	python3 "${here}/feed_check.py" "${feeds}/soundtouch" --assets "${dir}"
+	python3 "${here}/feed_check.py" --preview "${feeds}/soundtouch-preview" --assets "${dir}"
+	gh release upload --clobber "${tag}" "${feeds}/soundtouch" "${feeds}/soundtouch-preview"
 	gh release edit "${tag}" --draft=false "${pre}" "${latest}"
 	if [ -n "${alpha}" ]; then
 		echo "published ${tag} as a prerelease, not latest"
@@ -116,25 +105,18 @@ if [ -n "${publish}" ]; then
 	exit 0
 fi
 
-case ${tag} in
-v*)
-	if [ -n "${alpha}" ] && [ -z "${reports}" ]; then
-		echo "sign-release.sh: ${tag} is an alpha: signing it WITHOUT the four hardware reports;" \
-			"it is published as a prerelease, never latest (ADR 0035)" >&2
-	else
-		[ -n "${reports}" ] ||
-			{ echo "sign-release.sh: an OS release needs the hardware reports directory" >&2; exit 1; }
-		python3 "${here}/release_approval.py" --asset "${dir}/${asset}" --reports "${reports}"
-	fi
-	;;
-*) ;;
-esac
-if [ -n "${preview}" ]; then
-	python3 "${here}/../../os/support/stu_check.py" same-payloads "${dir}/${asset}" "${dir}/${preview}" ||
-		{ echo "sign-release.sh: ${preview} is not ${asset} with only its installer swapped" >&2; exit 1; }
+if [ -n "${alpha}" ] && [ -z "${reports}" ]; then
+	echo "sign-release.sh: ${tag} is an alpha: signing it WITHOUT the four hardware reports;" \
+		"it is published as a prerelease, never latest (ADR 0035)" >&2
+else
+	[ -n "${reports}" ] ||
+    	{ echo "sign-release.sh: an OS release needs the hardware reports directory" >&2; exit 1; }
+	python3 "${here}/release_approval.py" --asset "${dir}/${asset}" --reports "${reports}"
 fi
-rm -f "${dir}/${asset}.sig" ${preview:+"${dir}/${preview}.sig"}
+python3 "${here}/../../os/support/stu_check.py" same-payloads "${dir}/${asset}" "${dir}/${preview}" ||
+	{ echo "sign-release.sh: ${preview} is not ${asset} with only its installer swapped" >&2; exit 1; }
+rm -f "${dir}/${asset}.sig" "${dir}/${preview}.sig"
 SOUNDTAP_SIGN_PROFILE=production SOUNDTAP_PACKAGE_KIND=${kind} SOUNDTAP_PACKAGE_VERSION=${version} \
-	"${here}/sign.sh" "${dir}/${asset}" ${preview:+"${dir}/${preview}"}
-gh release upload --clobber "${tag}" "${dir}/${asset}.sig" ${preview:+"${dir}/${preview}.sig"}
+	"${here}/sign.sh" "${dir}/${asset}" "${dir}/${preview}"
+gh release upload --clobber "${tag}" "${dir}/${asset}.sig" "${dir}/${preview}.sig"
 echo "signed ${tag}${alpha:+ as an alpha}, still a draft: install it on your own speakers, then: sign-release.sh --publish ${tag}"
