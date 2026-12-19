@@ -2957,10 +2957,14 @@ name = "soundtap-desktop"
 version = "0.0.0"
 dependencies = [
  "mdns-sd",
+ "regex",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-http",
+ "url",
+ "urlpattern",
 ]
 
 [[package]]

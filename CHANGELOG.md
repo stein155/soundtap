@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- The desktop app connects to speakers on private or link-local networks and at soundtap.local or a speaker's own .local name; router names such as kitchen.lan are not reached.
+
 ### Fixed
 
 - On the SoundTouch 300, the station that was playing when SoundTap restarted the whole soundbar (because the soundbar refused SoundTap's input) now plays again by itself at the same volume once the bar is back. It does so only within three minutes and only if nothing else plays and the volume is unchanged; before, the bar came back in standby and the station had to be started again.
