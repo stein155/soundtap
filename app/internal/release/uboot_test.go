@@ -4,11 +4,12 @@
 //nolint:testpackage // soundtap-keys.h, outside app/, names this file as its generator; it needs mustSign and testKey.
 package release
 
-// The USB-stick recovery in our U-Boot reads the same statement as soundtapd, from
-// Update.stu.sig (ADR 0048), with a verifier in C: os/bootloader/uboot/soundtap-sig.c over
-// TweetNaCl's ed25519. These tests build that code for the host, give it the statements Go
-// signs and the ones a byte away from them, and require the same verdict as Verify; and
-// they hold the keys U-Boot is built with to PublicKeys.
+// The USB-stick recovery in our U-Boot checks no signature: the chord is the authorization and
+// the stick only has to deliver the file whole (ADR 0130). The verifier in C,
+// os/bootloader/uboot/soundtap-sig.c over TweetNaCl's ed25519, is kept as a host-only
+// build that mirrors Verify; board.c does not call it. These tests build that code for the host,
+// give it the statements Go signs and the ones a byte away from them, and require the same
+// verdict as Verify; and they hold soundtap-keys.h, the verifier's key header, to PublicKeys.
 
 import (
 	"bufio"
@@ -88,8 +89,9 @@ func ubootKeysHeader(keys []string) ([]byte, error) {
 	return header.Bytes(), nil
 }
 
-// U-Boot trusts exactly the keys soundtapd does, so a rotation (RELEASING.md, "Release
-// keys") that changes release.go and forgets the bootloader fails here.
+// The host-only verifier's key header (U-Boot itself checks no signature, ADR 0130) stays the
+// release keys, so a rotation (RELEASING.md, "Release keys") that changes release.go and
+// forgets the header fails here.
 func TestUbootKeysAreTheReleaseKeys(t *testing.T) {
 	t.Parallel()
 
