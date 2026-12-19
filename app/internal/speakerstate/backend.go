@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -417,9 +418,38 @@ func (s *Speaker) Key(ctx context.Context, key string) error {
 		return err
 	}
 
-	s.pressKey(key, speaker.OriginOf(ctx))
+	s.pressKey(key, speaker.OriginOf(ctx), nil)
 
 	return nil
+}
+
+// ResumeIf plays preset slot as its key does, or with slot 0 selects source at location
+// as Select does, only if approve approves the speaker's state: the check and the change share
+// one hold of the lock, so a key, a selection or a volume change cannot come between them.
+// It says whether it played.
+func (s *Speaker) ResumeIf(
+	ctx context.Context, slot int, source, location, name, art string, approve func(*StatusSnapshot) bool,
+) (bool, error) {
+	err := live(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	if slot > 0 {
+		return s.pressKey("PRESET_"+strconv.Itoa(slot), speaker.OriginOf(ctx), approve), nil
+	}
+
+	s.lock()
+	defer s.unlock()
+
+	if status := s.statusLocked(); !approve(&status) {
+		return false, nil
+	}
+
+	s.origin = speaker.OriginOf(ctx)
+	s.applySourceLocked(source, location, name, art)
+
+	return true, nil
 }
 
 func (s *Speaker) Select(ctx context.Context, source, itemType, location, name, account, art string) error {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/lpm"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/web"
@@ -32,11 +33,19 @@ func (k soundbarKeys) Key(index int, pressed bool, action string, producer uint3
 	k.handleFrom(index, pressed, action, []any{"producer", producer})
 }
 
+// resumesAfterBarReboot says whether profile plays what played again after the refusal path's
+// bar reboot (lpm.Link.ResumeAfterReboot): only the SoundTouch 300 itself. The Lifestyle
+// 600/650 runs as the ST300 under its own type, and was never tested with it.
+func resumesAfterBarReboot(profile *model.Model) bool {
+	return profile.Name == model.ST300 && profile.Type == model.Named(model.ST300).Type
+}
+
 // wireSoundbar hands the SoundTouch 300's soundbar processor to the web server and runs
 // the link to it (ADR 0109).
 func wireSoundbar(ctx context.Context, webSrv *web.Server, speaker *speakerstate.Speaker, log *slog.Logger) {
 	bar := soundbar
 	bar.BootConfirmed = webSrv.BootConfirmed
+	bar.ResumeAfterReboot = resumesAfterBarReboot(&board)
 	bar.Problem = func(refused bool) {
 		if !refused {
 			problems.clear("soundbar")

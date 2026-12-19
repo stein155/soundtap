@@ -79,6 +79,7 @@ func nvFileReasons() map[string]string {
 		"ntp-servers":                         "", // read by clock.sh only: os/tests/boot/test_clock_keep.py
 
 		"soundtap/lpm-reboot": "machine state: written only after the ST300's processor gave the module up",
+		"soundtap/lpm-resume": "machine state: written only just before the ST300's refusal path reboots the bar",
 		"soundtap/st20-eth0": "machine state written by hand from stock's address; " +
 			"read by the init script and app/internal/bco",
 		"soundtap/codec/": "the speaker's own codec script: " +

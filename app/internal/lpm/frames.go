@@ -23,8 +23,14 @@ import (
 // processor has answered and applies the volume itself, as stock's S/PDIF does. Until then
 // the mixer keeps the volume, so a link that never comes up cannot leave the bar at full
 // scale.
+//
+// Right after a resume it is silent for a while (lpmResumeQuiet).
 func (l *Link) MixerLevel(output int) int {
 	if l.ownsVolume.Load() {
+		if time.Now().UnixNano() < l.quietUntil.Load() {
+			return 0
+		}
+
 		return mixerUnity
 	}
 

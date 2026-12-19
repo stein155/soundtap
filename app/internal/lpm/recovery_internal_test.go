@@ -11,6 +11,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -81,7 +85,7 @@ func TestCheckSilenceRebootsTheBarOncePerRun(t *testing.T) {
 		silentFor(sess, lpmGiveUp+time.Second, last)
 
 		for range 3 {
-			sess.checkSilence()
+			sess.checkSilence(t.Context())
 		}
 
 		if reboots != 1 {
@@ -107,7 +111,7 @@ func TestCheckSilenceKeepsAQuietProcessor(t *testing.T) {
 
 		sess := newTestSession(t, nil, func(_ string, frame []byte) { sent = append(sent, frame[1]) })
 		set(sess)
-		sess.checkSilence()
+		sess.checkSilence(t.Context())
 
 		if !bytes.Equal(sent, []byte{lpmHealth}) {
 			t.Errorf("%s: sent ops % x, want only the health message", name, sent)
@@ -468,7 +472,7 @@ func TestCheckRefusedRebootsOncePerRun(t *testing.T) {
 	sess.l.Problem = func(refused bool) { flags = append(flags, refused) }
 
 	for range 3 {
-		sess.checkSilence()
+		sess.checkSilence(t.Context())
 	}
 
 	if reboots != 1 || !sess.rebootTried {
@@ -481,7 +485,7 @@ func TestCheckRefusedRebootsOncePerRun(t *testing.T) {
 	}
 
 	sess.act.sent(lpmSourceModule, sess.mono())
-	sess.checkSilence()
+	sess.checkSilence(t.Context())
 
 	if len(flags) != 2 || !flags[0] || flags[1] {
 		t.Fatalf("health flags %v, want [true false]", flags)
@@ -518,7 +522,7 @@ func TestCheckRefusedGuards(t *testing.T) { //nolint:paralleltest // swaps oploc
 			install.Lock()
 		}
 
-		sess.checkSilence()
+		sess.checkSilence(t.Context())
 
 		if test.install {
 			install.Unlock()
@@ -546,9 +550,495 @@ func TestProcessorPickClearsTheRefusal(t *testing.T) {
 	pick := make([]byte, lpmActivateLen)
 	binary.BigEndian.PutUint32(pick, lpmSourceModule)
 	sess.frame(t.Context(), lpmFrame(lpmProcessor, lpmActivate, pick))
-	sess.checkSilence()
+	sess.checkSilence(t.Context())
 
 	if reboots != 0 || flagged {
 		t.Fatalf("after the processor's own pick: %d reboots, flag %v; want none", reboots, flagged)
 	}
+}
+
+const testStation = "http://radio.example/538"
+
+// loadIntent reads link's resume intent; ok is false when there is none.
+func loadIntent(t *testing.T, link *Link) (resumeIntent, bool) {
+	t.Helper()
+
+	var intent resumeIntent
+
+	_, err := os.Stat(link.resumePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return intent, false
+	}
+
+	err = atomicjson.Load(link.resumePath, &intent)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return intent, true
+}
+
+// Only the SoundTouch 300's refusal path leaves an intent, with what played, its volume and
+// the processor's answers. A reboot that does not go out, the silence path's, or the
+// Lifestyle's leaves none.
+func TestResumeIntentOnlyFromRefusal(t *testing.T) {
+	t.Parallel()
+
+	silence := newTestSession(t, nil, func(string, []byte) {})
+	silence.l = persistentLink(t)
+	silence.l.ResumeAfterReboot = true
+	silentFor(silence, lpmGiveUp+time.Second, 1)
+	silence.checkSilence(t.Context())
+
+	if _, ok := loadIntent(t, silence.l); ok {
+		t.Fatal("the silence path's reboot left a resume intent")
+	}
+
+	for _, test := range []struct {
+		name            string
+		resume, blocked bool
+		reboots         int
+		intent          bool
+	}{
+		{"st300", true, false, 1, true},
+		{"blocked", true, true, 0, false},
+		{"lifestyle", false, false, 1, false},
+	} {
+		var reboots int
+
+		sess, spk := refusedSession(t, &reboots)
+		sess.l.ResumeAfterReboot = test.resume
+
+		err := spk.Select(t.Context(), "TUNEIN", "stationurl", testStation, "Radio 538", "", "")
+		if err == nil {
+			err = spk.SetVolume(t.Context(), 3)
+		}
+
+		if test.blocked { // an unanswered reboot: rebootBar sends no other
+			err = errors.Join(err, atomicjson.Write(sess.l.rebootPath, newMark(time.Now(), false), rebootMarkMode))
+		}
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		sess.checkSilence(t.Context())
+
+		intent, found := loadIntent(t, sess.l)
+		if reboots != test.reboots || found != test.intent {
+			t.Errorf("%s: %d reboots, intent %v", test.name, reboots, found)
+		}
+
+		if found && (intent.Location != testStation || intent.Source != "TUNEIN" || intent.Volume != 3 ||
+			intent.Answers != "source 9 status 0" || time.Since(intent.At) > time.Minute) {
+			t.Errorf("%s: intent %+v", test.name, intent)
+		}
+	}
+}
+
+// intentAt is an intent from at to play slot, or source at location, at volume 3.
+func intentAt(at time.Time, slot int, source, location string) resumeIntent {
+	return resumeIntent{
+		At: at, Slot: slot, Source: source, Location: location, Name: "", Art: "", Volume: 3, Answers: "",
+	}
+}
+
+// refusalMark is the refusal path's reboot mark, written gap after intent, and answered.
+func refusalMark(intent *resumeIntent, gap time.Duration) rebootMark {
+	return rebootMark{Sent: intent.At.Add(gap), Why: lpmRefusedWhy, Silent: "0s", Talked: true, Answered: true}
+}
+
+// The intent plays only after the refusal reboot that wrote it, while it is fresh and names
+// something, nothing plays, and the volume is the one it played at.
+func TestResumeSkip(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	standby := speakerstate.New().StatusSnapshot()
+	standby.Volume = 3
+
+	if !standby.Standby || standby.PlayStatus != playStopped {
+		t.Fatalf("a new speaker: %+v", standby)
+	}
+
+	preset := intentAt(now, 1, "", "")
+	silence := refusalMark(&preset, time.Second)
+	silence.Why = "processor gave up on the module"
+	before, after := refusalMark(&preset, -time.Second), refusalMark(&preset, 2*lpmResumeMarkGap)
+
+	for _, test := range []struct {
+		name   string
+		intent resumeIntent
+		mark   *rebootMark
+		status func(*speakerstate.StatusSnapshot)
+		want   bool
+	}{
+		{"fresh", intentAt(now.Add(-time.Minute), 0, "TUNEIN", testStation), nil, nil, true},
+		{"media server", intentAt(now, 0, "UPNP", testStation), nil, nil, true},
+		{"preset", preset, nil, nil, true},
+		{"idle", preset, nil, func(s *speakerstate.StatusSnapshot) { s.Standby, s.Source = false, "TUNEIN" }, true},
+		{"silence reboot", preset, &silence, nil, false},
+		{"mark before", preset, &before, nil, false},
+		{"mark long after", preset, &after, nil, false},
+		{"old", intentAt(now.Add(-lpmResumeWithin), 1, "", ""), nil, nil, false},
+		{"ahead", intentAt(now.Add(time.Minute), 1, "", ""), nil, nil, false},
+		{"airplay", intentAt(now, 0, "AIRPLAY", ""), nil, nil, false},
+		{"no location", intentAt(now, 0, "TUNEIN", ""), nil, nil, false},
+		{"plays", preset, nil, func(s *speakerstate.StatusSnapshot) {
+			s.Standby, s.Source, s.PlayStatus = false, "TUNEIN", playBuffering
+		}, false},
+		{"tv", preset, nil, func(s *speakerstate.StatusSnapshot) { s.Standby, s.Source = false, SourceProduct }, false},
+		{"volume", preset, nil, func(s *speakerstate.StatusSnapshot) { s.Volume = 6 }, false},
+	} {
+		status := standby
+		if test.status != nil {
+			test.status(&status)
+		}
+
+		mark := refusalMark(&test.intent, time.Second)
+		if test.mark != nil {
+			mark = *test.mark
+		}
+
+		if why := resumeSkip(&test.intent, &mark, &status, now); (why == "") != test.want {
+			t.Errorf("%s: skip %q, want resume %v", test.name, why, test.want)
+		}
+	}
+}
+
+// recorder keeps what a session sends, for the order of the frames.
+type recorder struct {
+	mu     sync.Mutex
+	frames []string
+}
+
+func (r *recorder) send(_ string, frame []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	arg := strconv.FormatUint(uint64(binary.BigEndian.Uint32(frame[lpmPayloadAt:])), 10)
+
+	switch frame[1] {
+	case lpmVolume:
+		r.frames = append(r.frames, "volume "+arg)
+	case lpmActivate:
+		r.frames = append(r.frames, "activate "+arg)
+	default:
+		r.frames = append(r.frames, "op "+strconv.Itoa(int(frame[1])))
+	}
+}
+
+func (r *recorder) list() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return slices.Clone(r.frames)
+}
+
+// resumeSession is a session past the processor's first answer, with the clock set, whose
+// SoundTouch 300 is in standby at volume 3 with testStation on preset 1, and a fresh
+// intent on disk to play slot (or testStation with slot 0) at 3, after its refusal reboot.
+func resumeSession(t *testing.T, slot int) (*session, *speakerstate.Speaker, *recorder) {
+	t.Helper()
+
+	spk := speakerstate.New()
+	sent := &recorder{mu: sync.Mutex{}, frames: nil}
+
+	sess := newTestSession(t, spk, sent.send)
+	sess.l = persistentLink(t)
+	sess.l.clockSynced = func() bool { return true }
+	sess.l.ResumeAfterReboot = true
+	sess.l.ownsVolume.Store(true)
+
+	intent := intentAt(time.Now(), 0, "TUNEIN", testStation)
+	if slot > 0 {
+		intent = intentAt(time.Now(), slot, "", "")
+	}
+
+	err := errors.Join(
+		spk.StorePreset(t.Context(), 1, "TUNEIN", "stationurl", testStation, "Radio 538", ""),
+		spk.SetVolume(t.Context(), 3),
+		atomicjson.Write(sess.l.resumePath, intent, rebootMarkMode),
+		atomicjson.Write(sess.l.rebootPath, refusalMark(&intent, time.Second), rebootMarkMode),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !spk.IsStandby() {
+		t.Fatal("a new speaker is not in standby")
+	}
+
+	return sess, spk, sent
+}
+
+// resumed says whether spk plays testStation at volume 3, from slot.
+func resumed(t *testing.T, spk *speakerstate.Speaker, slot int) bool {
+	t.Helper()
+
+	playing, err := spk.NowPlaying(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return playing.Location == testStation && spk.StatusSnapshot().Volume == 3 && spk.SelectedSlot() == slot
+}
+
+// Both ways of resuming hand the processor the speaker's level before the activation of the
+// module's input, and keep the mixer silent while the wake hands it over; then it plays at
+// unity, at the level it played at.
+func TestResumeVolumeBeforeSound(t *testing.T) {
+	t.Parallel()
+
+	for _, slot := range []int{0, 1} {
+		sess, spk, sent := resumeSession(t, slot)
+
+		ctx, stop := context.WithCancel(t.Context())
+		follow := make(chan struct{})
+
+		go func() {
+			defer close(follow)
+
+			sess.followPlayback(ctx)
+		}()
+
+		sess.resume(ctx)
+
+		if level := sess.l.MixerLevel(3); level != 0 {
+			t.Errorf("slot %d: the mixer plays at %d right after the resume, want 0", slot, level)
+		}
+
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+			if slices.Contains(sent.list(), "activate 9") {
+				break
+			}
+
+			time.Sleep(10 * time.Millisecond)
+		}
+
+		frames := sent.list()
+		if volume, activate := slices.Index(frames, "volume 3"), slices.Index(frames, "activate 9"); volume < 0 ||
+			activate < volume {
+			t.Errorf("slot %d: frames %v, want volume 3 before activate 9", slot, frames)
+		}
+
+		if !resumed(t, spk, slot) {
+			t.Errorf("slot %d: not resumed: %+v", slot, spk.StatusSnapshot())
+		}
+
+		sess.l.quietUntil.Store(0) // lpmResumeQuiet is over
+
+		if level := sess.l.MixerLevel(3); level != mixerUnity {
+			t.Errorf("slot %d: the mixer plays at %d after the quiet, want unity", slot, level)
+		}
+
+		stop()
+		<-follow
+	}
+}
+
+// processorFrame is a frame from the processor to the module: the first answer of a run.
+func processorFrame() []byte {
+	frame := activatedFrame(lpmSourceModule, 1)
+	frame[0] = lpmProcessor<<lpmAddrBits | lpmModule
+
+	return frame
+}
+
+// The processor back after the bar reboot plays the intent once, after the first frame's
+// own work, and the intent is gone after it. A first answer that is not after a reboot
+// removes an intent a run left behind, and plays nothing.
+func TestResumeOnce(t *testing.T) {
+	t.Parallel()
+
+	sess, spk, _ := resumeSession(t, 0)
+	sess.l.ownsVolume.Store(false)
+
+	mark, err := sess.l.loadRebootMark()
+	if err == nil {
+		mark.Answered = false
+		err = atomicjson.Write(sess.l.rebootPath, mark, rebootMarkMode)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sess.frame(t.Context(), processorFrame())
+
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline) && spk.IsStandby(); {
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if !resumed(t, spk, 0) {
+		t.Fatalf("after the first frame: %+v", spk.StatusSnapshot())
+	}
+
+	if _, ok := loadIntent(t, sess.l); ok {
+		t.Fatal("the intent is still there after the resume")
+	}
+
+	if sess.l.markAnswered(sess.log) {
+		t.Fatal("markAnswered reported the processor back twice")
+	}
+
+	err = spk.EnterStandby(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sess.resume(t.Context())
+
+	if !spk.IsStandby() {
+		t.Fatal("a second resume played")
+	}
+
+	// A run whose processor was not rebooted: the intent left behind goes, unplayed.
+	orphan, spk, _ := resumeSession(t, 0)
+	orphan.l.ownsVolume.Store(false)
+	orphan.frame(t.Context(), processorFrame())
+
+	if _, ok := loadIntent(t, orphan.l); ok || !spk.IsStandby() {
+		t.Fatalf("orphan intent: still there %v, standby %v", ok, spk.IsStandby())
+	}
+}
+
+// A user action that shows (a volume change, playback), an old intent, one that is not the
+// refusal reboot's, a broken file, a failed attempt or the Lifestyle plays nothing, and
+// each but the Lifestyle's and the one that cannot be removed takes the intent away.
+func TestResumeSkips(t *testing.T) {
+	t.Parallel()
+
+	type setup func(context.Context, *session, *speakerstate.Speaker) context.Context
+
+	writeIntent := func(change func(*resumeIntent)) setup {
+		return func(ctx context.Context, s *session, _ *speakerstate.Speaker) context.Context {
+			intent, _ := loadIntent(t, s.l)
+			change(&intent)
+			_ = atomicjson.Write(s.l.resumePath, intent, rebootMarkMode)
+
+			return ctx
+		}
+	}
+
+	for _, test := range []struct {
+		name  string
+		set   setup
+		stays bool
+	}{
+		{"volume", func(ctx context.Context, _ *session, spk *speakerstate.Speaker) context.Context {
+			_ = spk.SetVolume(ctx, 6)
+
+			return ctx
+		}, false},
+		{"plays", func(ctx context.Context, _ *session, spk *speakerstate.Speaker) context.Context {
+			_ = spk.Select(ctx, "UPNP", "", "http://nas.example/song.flac", "Song", "", "")
+
+			return ctx
+		}, false},
+		{"old", writeIntent(func(i *resumeIntent) { i.At = i.At.Add(-lpmResumeWithin - time.Second) }), false},
+		{"zero time", writeIntent(func(i *resumeIntent) { i.At = time.Time{} }), false},
+		{"silence reboot", func(ctx context.Context, s *session, _ *speakerstate.Speaker) context.Context {
+			mark, _ := s.l.loadRebootMark()
+			mark.Why = "processor gave up on the module"
+			_ = atomicjson.Write(s.l.rebootPath, mark, rebootMarkMode)
+
+			return ctx
+		}, false},
+		{"corrupt", func(ctx context.Context, s *session, _ *speakerstate.Speaker) context.Context {
+			_ = os.WriteFile(s.l.resumePath, []byte("{"), 0o600)
+
+			return ctx
+		}, false},
+		{"unremovable", func(ctx context.Context, s *session, _ *speakerstate.Speaker) context.Context {
+			s.l.removeFile = func(string) error { return os.ErrPermission }
+
+			return ctx
+		}, true},
+		{"failure", func(ctx context.Context, _ *session, _ *speakerstate.Speaker) context.Context {
+			ended, cancel := context.WithCancel(ctx)
+			cancel()
+
+			return ended
+		}, false},
+		{"lifestyle", func(ctx context.Context, s *session, _ *speakerstate.Speaker) context.Context {
+			s.l.ResumeAfterReboot = false
+
+			return ctx
+		}, true},
+	} {
+		sess, spk, _ := resumeSession(t, 0)
+
+		sess.resume(test.set(t.Context(), sess, spk))
+
+		_, err := os.Stat(sess.l.resumePath)
+		if (err == nil) != test.stays {
+			t.Errorf("%s: intent there %v, want %v", test.name, err == nil, test.stays)
+		}
+
+		if resumed(t, spk, 0) || sess.l.MixerLevel(3) == 0 {
+			t.Errorf("%s: resumed, or the mixer is held: %+v", test.name, spk.StatusSnapshot())
+		}
+	}
+}
+
+// Before NTP has set the clock the resume waits; a clock set late still plays a fresh
+// intent, and the end of the run while it waits plays nothing.
+func TestResumeWaitsForTheClock(t *testing.T) {
+	t.Parallel()
+
+	late, spk, _ := resumeSession(t, 0)
+
+	var asked atomic.Int32
+
+	late.l.clockSynced = func() bool { return asked.Add(1) > 2 }
+	late.resume(t.Context())
+
+	if !resumed(t, spk, 0) || asked.Load() != 3 {
+		t.Fatalf("clock set late: resumed %v after %d looks", resumed(t, spk, 0), asked.Load())
+	}
+
+	never, spk, _ := resumeSession(t, 0)
+	never.l.clockSynced = func() bool { return false }
+
+	ctx, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer stop()
+
+	never.resume(ctx)
+
+	if _, ok := loadIntent(t, never.l); ok || !spk.IsStandby() {
+		t.Fatalf("run ended while waiting: intent there %v, standby %v", ok, spk.IsStandby())
+	}
+}
+
+// No resume while a firmware operation runs, and the intent goes all the same; a resume
+// releases the operation lock after it.
+func TestResumeNotDuringAnInstall(t *testing.T) { //nolint:paralleltest // swaps oplock.Path
+	oplock.Path = filepath.Join(t.TempDir(), "operation.lock")
+	defer func() { oplock.Path = "" }()
+
+	sess, spk, _ := resumeSession(t, 0)
+
+	var install oplock.Lock
+
+	install.Lock()
+	sess.resume(t.Context())
+	install.Unlock()
+
+	if !spk.IsStandby() {
+		t.Fatal("resumed during an install")
+	}
+
+	if _, ok := loadIntent(t, sess.l); ok {
+		t.Fatal("the intent is still there")
+	}
+
+	sess, spk, _ = resumeSession(t, 1)
+	sess.resume(t.Context())
+
+	if !resumed(t, spk, 1) || !install.TryLock() {
+		t.Fatal("no resume, or the operation lock is still held after it")
+	}
+
+	install.Unlock()
 }

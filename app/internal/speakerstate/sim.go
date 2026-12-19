@@ -307,19 +307,7 @@ func (s *Speaker) StatusSnapshot() StatusSnapshot {
 	s.lock()
 	defer s.unlock()
 
-	return StatusSnapshot{
-		Source:       s.source,
-		PlayStatus:   s.playStatus,
-		Standby:      s.source == sourceStandby,
-		Volume:       s.volume,
-		Muted:        s.muted,
-		Bass:         s.bassTarget,
-		Notification: time.Now().Before(s.notifyUntil),
-		EmptyPreset:  time.Now().Before(s.emptyPresetUntil),
-		EmptySlot:    s.emptySlot,
-		TransportAck: time.Now().Before(s.transportAckUntil),
-		IP:           s.IP,
-	}
+	return s.statusLocked()
 }
 
 // IsStandby reports whether the speaker is currently in standby.
@@ -369,6 +357,23 @@ func (s *Speaker) LastNotification() *Notification {
 	defer s.unlock()
 
 	return s.lastNotification
+}
+
+// statusLocked is StatusSnapshot under a lock the caller holds.
+func (s *Speaker) statusLocked() StatusSnapshot {
+	return StatusSnapshot{
+		Source:       s.source,
+		PlayStatus:   s.playStatus,
+		Standby:      s.source == sourceStandby,
+		Volume:       s.volume,
+		Muted:        s.muted,
+		Bass:         s.bassTarget,
+		Notification: time.Now().Before(s.notifyUntil),
+		EmptyPreset:  time.Now().Before(s.emptyPresetUntil),
+		EmptySlot:    s.emptySlot,
+		TransportAck: time.Now().Before(s.transportAckUntil),
+		IP:           s.IP,
+	}
 }
 
 func (s *Speaker) hasMember(id string) bool {
