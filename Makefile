@@ -482,7 +482,7 @@ lint-rust:
 	@mkdir -p "$(ROOT)/app/desktop/dist"
 	@$(DOCKER) run --rm -v "$(ROOT)/app/desktop:/src" -w /src/src-tauri \
 		-v soundtap-cargo:/usr/local/cargo/registry -v soundtap-desktop-target:/src/src-tauri/target \
-		soundtap-desktop-lint sh -euc 'cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings'
+		soundtap-desktop-lint sh -euc 'cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked'
 
 # actionlint checks the workflows' syntax, expressions and run scripts (SC2086 and SC2016
 # fire on deliberately empty arguments and on sed patterns); zizmor their security: pinned
