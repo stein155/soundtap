@@ -241,7 +241,12 @@ approval of the `rollout` environment instead of a second dispatch:
 2. **Build**: the push of the release commit builds it as production (`build.yml`), next to CI,
    with the install gate and the CVE check in the same run. This run waits for that Build to be
    green and takes its candidate, so a release is built once, and a second dispatch (after a
-   failed step) builds nothing.
+   failed step) builds nothing. When the commit has no production Build at all (a push of only
+   docs, or a release commit that was not the last of its push), the run dispatches one of `main`,
+   once, and only while `main` is still that commit; if `main` moved on, it says so and stops. A
+   production Build that failed is not built again: the run links it, for a re-run of its failed
+   jobs. While it waits, CI on the commit that finished without passing, with no run of it still
+   going, fails the run at once with its link.
 3. **Release** (`release.yml`) for the release. Its CI check waits for CI on this commit and fails
    when CI fails, so the workflow never publishes a commit CI has not passed. It publishes the
    candidate of that Build, byte for byte. An alpha's draft is signed there. Then
@@ -284,7 +289,7 @@ the Store: `gh workflow run store.yml -f tag=vX.Y.Z`.
 `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
 is what Steps 1-8 above describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
 Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs
-(or dispatch Build with `profile=production` on `main`) before Release all.
+before Release all; if there is none, Release all dispatches it.
 
 Running Release all:
 

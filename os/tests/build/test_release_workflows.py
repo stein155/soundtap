@@ -459,6 +459,195 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("group: buildroot-nand-${{ github.ref }}-" + PROFILE, workflow)
 
 
+def build_wait_script() -> str:
+    """Return release-all.yml's actual Build wait, to run against a stubbed gh."""
+    section = release_all.split("      - name: The Build of this commit passed\n", 1)[1]
+    return textwrap.dedent(section.split("        run: |\n", 1)[1].split("\n\n  release-os:", 1)[0])
+
+
+def build(run_id: int, state: str = "success", title: str = "Build production", event: str = "push",
+          sha: str = "sha") -> dict:
+    """Return a build.yml run as `gh run list` lists it; state is queued, in_progress or a finished run's conclusion."""
+    going = state in {"queued", "in_progress"}
+    return {"databaseId": run_id, "event": event, "status": state if going else "completed", "headSha": sha,
+            "conclusion": "" if going else state, "displayTitle": title}
+
+
+# The name build.yml gives the Build that Release all run 7, attempt 1, dispatched.
+MINE = "Build production for Release all 7.1"
+
+
+class BuildWaitTest(unittest.TestCase):
+    """release-all.yml's Build wait, with gh and sleep stubbed; each poll is a minute.
+
+    BUILDS lists the Build runs of the commit per poll (the last one repeats), CI likewise,
+    PRODUCTION the runs whose sources step passed, DISPATCHES the dispatched Builds of main per
+    poll, which the listing shows once build.yml was dispatched. The real shell and jq run.
+    """
+
+    def wait(self, builds: list, ci: list | None = None, production: tuple = (), main: str = "sha",
+             dispatches: list | None = None) -> tuple[subprocess.CompletedProcess[str], list[list[str]], str]:
+        """Run the wait and return its result, the gh calls and its outputs."""
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        bin_dir = base / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "sleep").write_text("#!/bin/sh\n")
+        (bin_dir / "gh").write_text("""#!/usr/bin/env python3
+import json, os, pathlib, sys
+args = sys.argv[1:]
+base = pathlib.Path(os.environ['FIXTURE'])
+with (base / 'calls').open('a') as f:
+    f.write(json.dumps(args) + '\\n')
+calls = [json.loads(line) for line in (base / 'calls').read_text().splitlines()]
+polls = sum(1 for c in calls if c[:4] == ['run', 'list', '-R', 'fixture/soundtap'] and '--commit' in c
+            and c[c.index('-w') + 1] == 'build.yml')
+fixture = json.loads(os.environ['SCENARIO'])
+def at(lists):
+    return lists[min(polls, len(lists)) - 1]
+if args[:2] == ['run', 'list'] and '-e' in args:
+    assert args[args.index('-e') + 1] == 'workflow_dispatch' and args[args.index('--branch') + 1] == 'main'
+    assert any(c[:2] == ['workflow', 'run'] for c in calls)
+    print(json.dumps(at(fixture['dispatches'])))
+elif args[:2] == ['run', 'list']:
+    assert args[args.index('--commit') + 1] == 'sha' and args[args.index('--branch') + 1] == 'main'
+    print(json.dumps(at(fixture['builds'] if args[args.index('-w') + 1] == 'build.yml' else fixture['ci'])))
+elif args[0] == 'api' and args[1].endswith('/jobs'):
+    print(1 if int(args[1].split('/')[-2]) in fixture['production'] else 0)
+elif args[:2] == ['api', 'repos/fixture/soundtap/commits/main']:
+    print(fixture['main'])
+elif args[:2] == ['workflow', 'run']:
+    assert args[2:] == ['build.yml', '-R', 'fixture/soundtap', '--ref', 'main', '-f', 'profile=production',
+                        '-f', 'release-run=7.1'], args
+else:
+    sys.exit('unexpected gh command')
+""")
+        for command in bin_dir.iterdir():
+            command.chmod(0o755)
+        scenario = {"builds": builds, "ci": ci or [[]], "production": list(production), "main": main,
+                    "dispatches": dispatches or [[]]}
+        env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", FIXTURE=str(base),
+                   SCENARIO=json.dumps(scenario), GITHUB_SHA="sha", GITHUB_REPOSITORY="fixture/soundtap",
+                   GITHUB_SERVER_URL="https://github.com", GITHUB_RUN_ID="7", GITHUB_RUN_ATTEMPT="1",
+                   GITHUB_OUTPUT=str(base / "output"), GITHUB_STEP_SUMMARY=str(base / "summary"))
+        result = subprocess.run(["bash", "-e", "-c", build_wait_script()], env=env, text=True,
+                                capture_output=True, check=False, timeout=60)
+        calls = [json.loads(line) for line in (base / "calls").read_text().splitlines()]
+        output = (base / "output").read_text() if (base / "output").exists() else ""
+        return result, calls, output
+
+    @staticmethod
+    def dispatches(calls: list[list[str]]) -> int:
+        """Return how often build.yml was dispatched."""
+        return sum(1 for call in calls if call[:2] == ["workflow", "run"])
+
+    @staticmethod
+    def polls_after_dispatch(calls: list[list[str]]) -> int:
+        """Return how many polls of the commit's Builds came after the dispatch."""
+        first = next(n for n, call in enumerate(calls) if call[:2] == ["workflow", "run"])
+        return sum(1 for call in calls[first:] if call[:2] == ["run", "list"] and "--commit" in call
+                   and call[call.index("-w") + 1] == "build.yml")
+
+    def setUp(self) -> None:
+        """Run the shell with jq as on the runner: CI's test image has jq, so there its absence fails."""
+        if not shutil.which("jq"):
+            if os.environ.get("CI"):
+                self.fail("jq is missing from the test image (make test-python installs it)")
+            self.skipTest("jq required")
+
+    def test_a_green_production_build_is_taken(self) -> None:
+        """A green production Build of the commit, at once or after it finishes, is the run; nothing is dispatched."""
+        for builds in ([[build(1)]], [[build(1, "in_progress")], [build(1, "queued")], [build(1)]]):
+            with self.subTest(polls=len(builds)):
+                result, calls, output = self.wait(builds, production=(1,))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output, "run=1\n")
+                self.assertEqual(self.dispatches(calls), 0)
+
+    def test_a_missing_production_build_is_dispatched_once(self) -> None:
+        """Only an alpha Build of the commit: after the grace minutes one production Build of main is dispatched and taken."""
+        alpha = build(5, "in_progress", title="Build alpha")
+        mine = build(6, "queued", event="workflow_dispatch", title=MINE)
+        builds = [[alpha]] * 4 + [[alpha, mine]] * 3 + [[alpha, build(6, event="workflow_dispatch", title=MINE)]]
+        result, calls, output = self.wait(builds, production=(6,), dispatches=[[mine]])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(output, "run=6\n")
+        self.assertEqual(self.dispatches(calls), 1)
+        # Not before the push had 3 minutes to start its own Build.
+        first = next(n for n, call in enumerate(calls) if call[:2] == ["workflow", "run"])
+        self.assertEqual(sum(1 for call in calls[:first] if "--commit" in call and "build.yml" in call), 4)
+
+    def test_another_dispatch_is_not_taken_for_ours(self) -> None:
+        """Another production dispatch of a newer main is passed over; ours, appearing late, is waited for and taken."""
+        others = [build(8, "in_progress", event="workflow_dispatch", sha="newer"),
+                  build(9, "in_progress", event="workflow_dispatch", sha="newer", title="Build production for Release all 99.1")]
+        mine = build(10, "queued", event="workflow_dispatch", title=MINE)
+        builds = [[]] * 7 + [[mine], [build(10, event="workflow_dispatch", title=MINE)]]
+        result, calls, output = self.wait(builds, production=(10,), dispatches=[others] * 6 + [[mine, *others]])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(output, "run=10\n")
+        self.assertEqual(self.dispatches(calls), 1)
+
+    def test_no_dispatch_once_main_moved_on(self) -> None:
+        """With main on another commit nothing is dispatched: the run fails and says to start again on main."""
+        result, calls, _ = self.wait([[]], main="newer")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("main has moved on to newer", result.stderr)
+        self.assertEqual(self.dispatches(calls), 0)
+
+    def test_a_dispatch_that_builds_another_commit_stops_the_run(self) -> None:
+        """When main moved between the check and the dispatch, our own run says which commit it builds and stops the run."""
+        result, calls, _ = self.wait([[]], dispatches=[[build(8, "queued", event="workflow_dispatch", sha="newer", title=MINE)]])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("dispatched Build (https://github.com/fixture/soundtap/actions/runs/8) builds newer, not sha",
+                      result.stderr)
+        self.assertEqual(self.dispatches(calls), 1)
+
+    def test_a_dispatch_that_never_starts_fails(self) -> None:
+        """A dispatch whose run never appears fails after 5 polls, without a second dispatch."""
+        result, calls, _ = self.wait([[]])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no run of it appeared in 5 minutes", result.stderr)
+        self.assertEqual(self.dispatches(calls), 1)
+        self.assertEqual(self.polls_after_dispatch(calls), 5)
+
+    def test_a_failed_production_build_is_not_built_again(self) -> None:
+        """A production Build that finished without a success fails the run with its link; nothing is dispatched."""
+        for conclusion in ("failure", "cancelled"):
+            for title in ("Build production", MINE):
+                with self.subTest(conclusion=conclusion, title=title):
+                    result, calls, _ = self.wait([[build(4, conclusion, title=title)]])
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("or the whole run when none failed (https://github.com/fixture/soundtap/actions/runs/4)",
+                                  result.stderr)
+                    self.assertEqual(self.dispatches(calls), 0)
+
+    def test_red_ci_fails_at_once_unless_a_run_is_still_going(self) -> None:
+        """CI on the commit that finished without passing fails the wait with its link, unless another CI run is going or passed."""
+        pending = [[build(2, "in_progress")]]
+        red = {"databaseId": 9, "event": "push", "status": "completed", "conclusion": "failure"}
+        result, _, _ = self.wait(pending, ci=[[red]])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("finished without passing: https://github.com/fixture/soundtap/actions/runs/9", result.stderr)
+        for other in ({"status": "in_progress", "conclusion": ""}, {"status": "completed", "conclusion": "success"}):
+            with self.subTest(other=other):
+                rerun = {"databaseId": 10, "event": "workflow_dispatch", **other}
+                result, _, output = self.wait([*pending, [build(2)]], ci=[[rerun, red]], production=(2,))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output, "run=2\n")
+
+    def test_the_shape_of_the_wait(self) -> None:
+        """Only the build job may dispatch; build.yml names its runs by profile and dispatching run; ci-passed stays the gate."""
+        jobs = re.split(r"\n  (?=[a-z-]+:\n)", release_all.split("\njobs:\n", 1)[1])
+        writers = [job.split(":", 1)[0] for job in jobs if "actions: write" in job]
+        self.assertEqual(writers, ["build"])
+        self.assertIn("run-name: Build " + PROFILE + "${{ inputs.release-run && format(' for Release all {0}', inputs.release-run) || '' }}\n",
+                      workflow)
+        self.assertIn("about half an hour", release_all)
+        self.assertNotIn("about an hour", release_all)
+        self.assertIn("  ci-passed:\n", release)
+        self.assertIn("needs: ci-passed", release)
+
+
 class CveJobTest(unittest.TestCase):
     """The CVE check and the release commit's push build, in build.yml."""
 

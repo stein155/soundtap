@@ -10,7 +10,9 @@ name: Release all
 #               README screenshots and, for an alpha, that the rollout approval exists, all
 #               before the wait for the Build
 #   build       waits for the push Build of this release commit, which builds it as
-#               production with its install gate and CVE check: the one build of a release
+#               production with its install gate and CVE check: the one build of a release;
+#               without one it dispatches a production Build of main, once, while main is this
+#               commit, and it stops at once when CI on this commit finished red
 #   release-os  the draft (release.yml); ci-passed waits for CI on this commit; an
 #               alpha's draft is signed there, as ever
 #   desktop     desktop.yml: the macOS, Windows and Linux apps of this commit, into the release,
@@ -117,15 +119,21 @@ jobs:
 
   # No build of its own: the push of a chore(release) commit already builds it as production
   # (build.yml), so a release is built once, and a second dispatch of this run builds nothing.
-  # A green run is the whole Build: package, install gate and CVE check. release.yml checks
-  # that the candidate is production and was built from this very commit.
+  # When that Build is missing (a push of only docs, or a release commit that was not the last of
+  # its push), this job dispatches one production Build of main, once, and only while main is
+  # still this commit. A green run is the whole Build: package, install gate and CVE check.
+  # release.yml checks that the candidate is production and was built from this very commit.
+  # While it waits, CI on this commit that finished without passing fails the run at once;
+  # release.yml's ci-passed still waits for a green CI.
   build:
     needs: preflight
     runs-on: ubuntu-24.04
-    # The Build takes about an hour; its package job may take up to 350 minutes.
+    # The Build takes about half an hour; its package job may take up to 350 minutes.
     timeout-minutes: 355
+    # actions: write for the one dispatch of build.yml; contents to read main's head.
     permissions:
-      actions: read
+      actions: write
+      contents: read
     outputs:
       run: ${{ steps.build.outputs.run }}
     steps:
@@ -135,11 +143,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # 340 minutes at most, so the hint below prints before the job's own limit.
-          end=$((SECONDS + 340 * 60)) i=0
+          end=$((SECONDS + 340 * 60)) i=0 dispatched=0
+          runs_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs"
           while [ "$SECONDS" -lt "$end" ]; do
             i=$((i + 1))
             runs=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml --commit "$GITHUB_SHA" \
-              --branch main --json databaseId,event,status,conclusion \
+              --branch main --json databaseId,event,status,conclusion,displayTitle \
               -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")]')
             # Only a production Build: its package job ran the production-only sources step. An
             # alpha Build of the same commit (a dispatch with the default profile) is passed over.
@@ -154,14 +163,55 @@ jobs:
               echo "run=$run" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            # No run yet counts as pending for the first 5 minutes: the push may be seconds old.
-            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
-            if [ "$pending" -eq 0 ] && { [ "$(jq length <<<"$runs")" -gt 0 ] || [ "$i" -gt 5 ]; }; then
-              break
+            # CI on this commit that finished without a success, with no run of it still going.
+            ci=$(gh run list -R "$GITHUB_REPOSITORY" -w build-stu.yml --commit "$GITHUB_SHA" \
+              --branch main --json databaseId,event,status,conclusion \
+              -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")]')
+            if [ "$(jq length <<<"$ci")" -gt 0 ] &&
+              [ "$(jq '[.[] | select(.status != "completed" or .conclusion == "success")] | length' <<<"$ci")" -eq 0 ]; then
+              echo "CI (build-stu.yml) on $GITHUB_SHA finished without passing: $runs_url/$(jq '.[0].databaseId' <<<"$ci")" >&2
+              exit 1
+            fi
+            # A production Build of this commit (build.yml names its runs by profile) that is still
+            # going is waited for; one that finished without a success is not built again.
+            prod=$(jq '[.[] | select(.displayTitle | startswith("Build production"))]' <<<"$runs")
+            if [ "$(jq '[.[] | select(.status != "completed")] | length' <<<"$prod")" -eq 0 ]; then
+              failed=$(jq -r '.[0].databaseId // empty' <<<"$prod")
+              if [ -n "$failed" ]; then
+                echo "the production Build of $GITHUB_SHA did not pass: re-run its failed jobs, or the whole run when none failed ($runs_url/$failed), then dispatch this again" >&2
+                exit 1
+              fi
+              # None at all. The push may be seconds old: give its Build 3 minutes to appear.
+              if [ "$dispatched" -eq 0 ] && [ "$i" -gt 3 ]; then
+                head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" -q .sha)
+                test "$head" = "$GITHUB_SHA" || {
+                  echo "no production Build of $GITHUB_SHA, and main has moved on to $head: dispatch this again on main" >&2
+                  exit 1
+                }
+                # The run and attempt go into the dispatched run's name, so it is told from any other.
+                mine="Build production for Release all $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+                gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref main -f profile=production \
+                  -f release-run="$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+                dispatched=$i
+                echo "No production Build of $GITHUB_SHA: dispatched one of main" | tee -a "$GITHUB_STEP_SUMMARY"
+              elif [ "$dispatched" -gt 0 ]; then
+                # The dispatch builds main as it is by then: a push in between gives another commit.
+                dispatches=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -e workflow_dispatch --branch main \
+                  -L 50 --json databaseId,headSha,displayTitle)
+                other=$(jq -c --arg mine "$mine" '[.[] | select(.displayTitle == $mine)] | .[0] // empty' <<<"$dispatches")
+                if [ -n "$other" ] && [ "$(jq -r .headSha <<<"$other")" != "$GITHUB_SHA" ]; then
+                  echo "the dispatched Build ($runs_url/$(jq .databaseId <<<"$other")) builds $(jq -r .headSha <<<"$other"), not $GITHUB_SHA: main moved on; dispatch this again on main" >&2
+                  exit 1
+                fi
+                if [ "$((i - dispatched))" -ge 5 ]; then
+                  echo "dispatched build.yml for $GITHUB_SHA, but no run of it appeared in 5 minutes" >&2
+                  exit 1
+                fi
+              fi
             fi
             sleep 60
           done
-          echo "no green production Build of $GITHUB_SHA: re-run its failed jobs, or dispatch build.yml with profile=production on main, then dispatch this again" >&2
+          echo "no green production Build of $GITHUB_SHA in 340 minutes" >&2
           exit 1
 
   release-os:

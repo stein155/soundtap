@@ -343,12 +343,16 @@ test-shell: test-python test-firewall
 
 # unittest finds each test_*.py under os/tests, and tools/ci/python_tests.py runs their test
 # classes side by side, one process each, a CPU each. The Go image because it already carries
-# python3, git and cc, which the tests call; the git directory is mounted so a worktree works.
-# --init reaps the stubs a test leaves behind, or they keep the captured pipes open.
+# python3, git and cc, which the tests call, plus jq for the workflow scripts the tests run as
+# on the runner; the git directory is mounted so a worktree works. CI is passed on, so a test
+# that needs jq fails there instead of skipping. --init reaps the stubs a test leaves behind,
+# or they keep the captured pipes open.
 test-python:
+	@printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends jq && rm -rf /var/lib/apt/lists/*\n' \
+		"$(GO_IMAGE)" | $(DOCKER) build -q -t soundtap-python-tests - >/dev/null
 	@docker run --rm --init --user "$$(id -u):$$(id -g)" --env HOME=/tmp -v "$(ROOT):$(ROOT)" -v "$(GIT_COMMON):$(GIT_COMMON):ro" \
-		-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
-		-w "$(ROOT)" $(GO_IMAGE) python3 -B tools/ci/python_tests.py
+		-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -e CI \
+		-w "$(ROOT)" soundtap-python-tests python3 -B tools/ci/python_tests.py
 
 # The production input filter, loaded in a network namespace (hence --privileged): the setup
 # AP's DHCP and DNS must pass, a closed port must not, and SSDP only from the speaker's own

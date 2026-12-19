@@ -23,6 +23,14 @@ on:
         type: choice
         default: alpha
         options: [alpha, production]
+      release-run:
+        description: "Set by release-all.yml when it dispatches this Build: its run and attempt, for the run's name"
+        type: string
+        default: ""
+
+# The profile in the run's name: release-all.yml tells a production Build that is still going
+# by it, and the Build it dispatched by the release-run at the end.
+run-name: Build ${{ inputs.profile || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release)') && 'production') || 'alpha' }}${{ inputs.release-run && format(' for Release all {0}', inputs.release-run) || '' }}
 
 permissions:
   contents: read
