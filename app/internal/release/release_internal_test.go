@@ -8,9 +8,37 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
+
+// signShStatement is the statement tools/release/sign.sh wrote with openssl, kept in testdata so
+// recovery/tests reads the same bytes.
+type signShStatement struct {
+	Key       string `json:"key"`
+	Statement string `json:"statement"`
+	Asset     string `json:"asset"`
+}
+
+func signShFixture(t *testing.T) signShStatement {
+	t.Helper()
+
+	raw, err := os.ReadFile("testdata/sign-sh-statement.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var fixture signShStatement
+
+	err = json.Unmarshal(raw, &fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return fixture
+}
 
 func testKey(t *testing.T) (string, ed25519.PrivateKey) {
 	t.Helper()
@@ -167,19 +195,14 @@ func TestMatches(t *testing.T) {
 func TestSignShOutputVerifies(t *testing.T) {
 	t.Parallel()
 
-	const (
-		pub = "syQ3h0YimtK+yq+OpfGB57V0VvhVdnEpQBwqALv1OUw="
-		sig = "soundtap-package v1 kind=core profile=production version=0.3.0 " +
-			"sha256=a2beb50bfd5a837f9e0970359b42e4da8b8d465e9f33eb7e3a4989f6f2c9afc1 " +
-			"sig=ukF0FTJvfHvlULoQ5vQv5Nnt859WzGwhunqfaTcItnGMQhw2InFc652NSe/3BpeNbjaRKgNCcSgQY/96d2mMAQ==\n"
-	)
+	fixture := signShFixture(t)
 
-	statement, err := Verify([]string{pub}, sig, KindCore)
+	statement, err := Verify([]string{fixture.Key}, fixture.Statement, KindCore)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	asset := sha256.Sum256([]byte("a package signed by sign.sh\n"))
+	asset := sha256.Sum256([]byte(fixture.Asset))
 	if statement.Profile != ProfileProduction || statement.Version != "0.3.0" || statement.Matches(asset[:]) != nil {
 		t.Fatalf("sign.sh statement = %+v", statement)
 	}
