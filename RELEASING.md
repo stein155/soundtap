@@ -281,6 +281,19 @@ is what Steps 1-8 above describe. A push of a `chore(release)` commit builds the
 Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs
 (or dispatch Build with `profile=production` on `main`) before Release all.
 
+Running Release all:
+
+- **One release at a time.** Runs of `release-all.yml` queue in one group and are never
+  cancelled for a newer one. GitHub keeps only one *pending* run per group, though: while one run
+  waits for the rollout approval, a third dispatch silently cancels the second, queued one.
+  Dispatch the next release only after the run before it has finished.
+- **Never cancel Release all because an app failed.** The desktop apps, the Android app and the
+  Store hold back no speaker release. Cancelling the run is what strands a signed draft: it stays
+  unpublished, and a later run for the same tag runs into it. Let the run go on through the
+  rollout and the publish.
+- **Repairing an app** of a release that is already out is not part of Release all. That route is
+  settled separately later.
+
 The first-install feed may name an alpha: new owners install it while no release is out. The
 install scripts install the newest release, and the newest alpha only while there is none.
 
