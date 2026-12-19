@@ -108,6 +108,9 @@ Both routes put the same SoundTap on your speaker.
 
 - The optional [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
   is the easiest way to install and can control your speaker too.
+- On Windows, [SoundTap for SoundTouch in the Microsoft Store](https://apps.microsoft.com/detail/9p9xnv4phv3n) does the same from your
+  computer. The `-setup.exe` on the [releases](https://github.com/stein155/soundtap/releases)
+  page is the direct download.
 - The [free web installer](https://stein155.github.io/soundtap/installer/) does the same job
   from any phone or computer, including an iPhone.
 
@@ -315,8 +318,9 @@ software gave it comes over). With more than one speaker, `soundtap.local` reach
 use the speaker's own address for anything that changes it.
 
 Add the page to your home screen and it behaves like an app; no app store needed. On a
-computer you can also use the SoundTap app for macOS, Windows or Linux from the
-[releases](https://github.com/stein155/soundtap/releases): it finds your speakers by itself. From
+computer you can also use the SoundTap app for macOS, Windows or Linux: on Windows get it from the
+[Microsoft Store](https://apps.microsoft.com/detail/9p9xnv4phv3n) (easiest), on any of the three from the
+[releases](https://github.com/stein155/soundtap/releases). It finds your speakers by itself. From
 there:
 
 - **Presets:** search a station, then hold a preset tile to save it. The buttons on the speaker

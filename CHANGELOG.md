@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- The Windows desktop app is now in the Microsoft Store as "SoundTap for SoundTouch", the easiest way to get it on Windows; the direct download stays on every release.
+
 ### Fixed
 
 - The desktop app and the phone app now agree on which announced address to use for a speaker: an address outside private, link-local or setup ranges no longer hides a usable one.
