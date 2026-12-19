@@ -63,6 +63,15 @@ class TmpMount(unittest.TestCase):
         self.assertIn("rc=0", out)
         self.assertIn("WARNING: /tmp tmpfs mount failed", log)
 
+    def test_wrong_type_and_non_mountpoint_are_reported(self) -> None:
+        """Warn for a wrong filesystem or a path appearing outside the mountpoint field."""
+        for mounts, warning in (("dev /tmp ext4 rw 0 0\n", "unexpected filesystem ext4"),
+                                ("/tmp /else tmpfs rw 0 0\n", "nothing is mounted")):  # noqa: S108 - a mount table line, not a file
+            with self.subTest(mounts=mounts):
+                out, log = self.run_mount_tmp(mounts, 1)
+                self.assertIn("rc=0", out)
+                self.assertIn(warning, log)
+
     def test_a_working_mount_is_silent(self) -> None:
         """A successful mount logs nothing."""
         out, log = self.run_mount_tmp("", 0)

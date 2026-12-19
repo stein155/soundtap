@@ -120,11 +120,25 @@ printf '%s\n' "${rstst}" >"${RUN_DIR}/reset-status" || log "WARNING: reset statu
 # Mount the capped /tmp. A failure is harmless only when something already sits on /tmp (the
 # kernel's own mount); otherwise boot goes on with /tmp on the root filesystem, as before, and
 # the log says so. Never fails: a speaker must boot either way.
-mount_tmp() {
-mount -t tmpfs -o mode=1777,size=32m tmpfs "${TMP_DIR}" 2>/dev/null && return 0  # the failure is judged below
-grep -q " ${TMP_DIR} " "${PROC_DIR}/mounts" 2>/dev/null && return 0  # already mounted by the kernel
-log "WARNING: ${TMP_DIR} tmpfs mount failed and nothing is mounted there; using the root filesystem" || true
+mount_tmpfs() {
+mountpoint=$1
+options=$2
+mount -t tmpfs -o "${options}" tmpfs "${mountpoint}" && return 0
+# Read fields, rather than matching a device or options field containing the path.
+found=
+while read -r _ target fstype _; do
+	if [ "${target}" = "${mountpoint}" ]; then
+		found=1
+		[ "${fstype}" = tmpfs ] || log "WARNING: ${mountpoint} has unexpected filesystem ${fstype}" || true
+		break
+	fi
+done <"${PROC_DIR}/mounts" || true
+[ -n "${found}" ] || log "WARNING: ${mountpoint} tmpfs mount failed and nothing is mounted there; using the root filesystem" || true
 return 0
+}
+
+mount_tmp() {
+mount_tmpfs "${TMP_DIR}" mode=1777,size=32m
 }
 
 # --- filesystems + busybox applets --------------------------------------------
@@ -142,7 +156,7 @@ mount_filesystems() {
 set_reboot_mode
 mkdir -p /dev/pts /dev/shm
 mount -t devpts -o mode=0620,gid=5 devpts /dev/pts 2>/dev/null || true  # already mounted by the kernel
-mount -t tmpfs -o mode=1777,size=2m tmpfs /dev/shm 2>/dev/null || true  # already mounted by the kernel
+mount_tmpfs /dev/shm mode=1777,size=2m
 # / stays read-only, as the bootargs mount it: A/B and the content digests vouch
 # for the slot, and wear on its UBI volume is wear on the boot path. What boot writes
 # lives under /run, behind links the image carries.
@@ -153,7 +167,7 @@ mount -t tmpfs -o mode=1777,size=2m tmpfs /dev/shm 2>/dev/null || true  # alread
 # the preloaded track through temp files here, 8-10 MB each at 320 kbit/s, so 8 MiB is too
 # small. tmpfs only takes the RAM it holds; the cap stays a backstop against a runaway writer.
 mount_tmp
-mount -t tmpfs -o mode=0755,size=4m tmpfs /run 2>/dev/null || true  # already mounted by the kernel
+mount_tmpfs /run mode=0755,size=4m
 mkdir -p /mnt/nv /run/soundtap
 set_kernel_params
 }
