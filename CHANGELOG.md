@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.37] - 2026-12-19
+
 ### Added
 
 - Every release also has the Windows desktop app as an MSIX package, the form the Microsoft Store takes, for "SoundTap for SoundTouch" in the Store.
@@ -14,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Add speaker no longer sits at “Checking SoundTap…” for many minutes. To check the SoundTap package, the speaker you added from downloaded and hashed all 70 MB of it; on a speaker that was playing this took nearly ten minutes, close to the limit at which it gave up. It now holds the signed release against the digest GitHub keeps of the package, which takes seconds, before Bose's software gets the request. A release without that digest is still checked the old way.
+- A support bundle no longer shows the last six characters of the speaker's MAC address through its default name (SoundTap-<model>-xxxxxx); that part is now masked like the rest of the address.
 
 ## [v0.1.0-alpha.36] - 2026-12-18
 
