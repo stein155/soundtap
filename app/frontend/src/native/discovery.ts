@@ -24,13 +24,14 @@ export interface FoundSpeaker extends Target {
 
 // soundtapd's registry and device proxy are IPv4 only (ADR 0043), and so is the app. An
 // announcement is input from the LAN: take the first usable IPv4 address of either list,
-// never loopback, unspecified or multicast ones, and a port that fits.
+// never loopback, unspecified or multicast ones, and a port that fits. An octet with a
+// leading zero is refused: stacks read 010 as octal, so the address would mean another host.
 function ipv4Of(s: Service): string | null {
   const usable = (a: string) => {
     const o = a.split('.');
     return (
       o.length === 4 &&
-      o.every((n) => /^\d{1,3}$/.test(n) && Number(n) <= 255) &&
+      o.every((n) => /^(?:0|[1-9]\d{0,2})$/.test(n) && Number(n) <= 255) &&
       Number(o[0]) !== 0 &&
       Number(o[0]) !== 127 &&
       Number(o[0]) < 224

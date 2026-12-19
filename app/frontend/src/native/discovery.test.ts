@@ -174,6 +174,21 @@ describe('advertised address and port', () => {
     expect(heard({ ipv4: [], addresses: ['1.2.3.999', 'fe80::1'] })).not.toHaveBeenCalled();
   });
 
+  it('refuses an octet with a leading zero, for both service types', () => {
+    for (const ip of ['010.0.0.1', '192.168.01.5', '192.168.1.007', '00.1.1.1']) {
+      expect(heard({ ipv4: [ip], addresses: [ip] })).not.toHaveBeenCalled();
+    }
+    // A padded address does not hide a good one behind it.
+    const onFound = heard({ ipv4: ['192.168.001.9'], addresses: ['192.168.1.9'] });
+    expect(onFound.mock.calls[0]![0].ip).toBe('192.168.1.9');
+    const stock = vi.fn();
+    browseStock({ onFound: stock, onLost: vi.fn() });
+    h.state.browsers.at(-1)!.emit('resolved', service({ ipv4: ['10.0.0.09'], addresses: [] }));
+    expect(stock).not.toHaveBeenCalled();
+    h.state.browsers.at(-1)!.emit('resolved', service({ ipv4: ['10.0.0.09', '10.0.0.9'] }));
+    expect(stock).toHaveBeenCalledWith({ service: 'kitchen', ip: '10.0.0.9' });
+  });
+
   it('refuses loopback, unspecified and multicast addresses', () => {
     for (const ip of ['127.0.0.1', '0.0.0.0', '224.0.0.251']) {
       expect(heard({ ipv4: [ip], addresses: [ip] })).not.toHaveBeenCalled();
