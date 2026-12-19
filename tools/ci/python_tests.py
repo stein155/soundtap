@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path.cwd()
+NO_TESTS_RAN = 5  # unittest's exit status for an empty discovery, Python 3.12 and later
 
 
 def ids(suite: unittest.TestSuite) -> list[str]:
@@ -59,8 +60,10 @@ def main() -> int:
             name, rc, secs, out = done.result()
             m = re.search(r"^Ran (\d+) tests?", out, re.MULTILINE)
             ran += int(m.group(1)) if m else 0
-            if rc == 0:
-                print(f"ok   {name} {secs:.0f}s", flush=True)
+            # Python 3.12 and later exit 5 when a file has no tests, earlier ones exit 0 with "Ran 0 tests".
+            if rc == 0 or (rc == NO_TESTS_RAN and m and int(m.group(1)) == 0):
+                count_note = " (missing test count)" if m is None else " (zero tests)" if int(m.group(1)) == 0 else ""
+                print(f"ok   {name} {secs:.0f}s{count_note}", flush=True)
             else:
                 failed.append(name)
                 print(f"FAIL {name} {secs:.0f}s\n{out}", flush=True)
