@@ -100,6 +100,7 @@
   "route.offlineText": "Carica il file tramite la rete creata dal diffusore. Basta un telefono.",
   "route.mobile": "Su telefono o tablet scegli «Senza Internet». Su Android puoi anche usare l’app.",
   "route.androidText": "Installa SoundTap con l’app gratuita di Google Play. Puoi usarla anche per controllare il diffusore.",
+  "route.windowsText": "Installa SoundTap con l’app gratuita del Microsoft Store. Puoi usarla anche per controllare il diffusore.",
   "off.intro": "Usa questo metodo se il diffusore non è connesso a Internet o se gli altri metodi non hanno funzionato. Basta un telefono con un browser.",
   "off.trouble": "Il diffusore è già connesso al tuo Wi-Fi"
 }

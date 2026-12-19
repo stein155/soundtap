@@ -100,6 +100,7 @@
   "route.offlineText": "Envías el archivo a través de la propia red del altavoz. Basta con un teléfono.",
   "route.mobile": "En un teléfono o una tableta, elige «Sin internet». En Android también puedes usar la app.",
   "route.androidText": "Instala SoundTap con la app gratuita de Google Play. También puedes usarla para controlar tu altavoz.",
+  "route.windowsText": "Instala SoundTap con la app gratuita de Microsoft Store. También puedes usarla para controlar tu altavoz.",
   "off.intro": "Usa esta opción cuando el altavoz no tenga internet o cuando las otras no hayan funcionado. Basta con un teléfono con navegador.",
   "off.trouble": "El altavoz ya está en tu Wi-Fi"
 }

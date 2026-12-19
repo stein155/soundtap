@@ -100,6 +100,7 @@
   "route.offlineText": "Send filen via højttalerens eget netværk. En telefon er nok.",
   "route.mobile": "Vælg “Uden internet” på en telefon eller tablet. På Android kan du også bruge appen.",
   "route.androidText": "Installer med den gratis SoundTap-app fra Google Play, og styr din højttaler.",
+  "route.windowsText": "Installer med den gratis SoundTap-app fra Microsoft Store, og styr din højttaler.",
   "off.intro": "Brug denne metode, når højttaleren ikke har internet, eller når de andre metoder ikke virkede. En telefon med en browser er nok.",
   "off.trouble": "Højttaleren er allerede på dit Wi-Fi"
 }

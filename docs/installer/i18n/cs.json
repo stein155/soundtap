@@ -100,6 +100,7 @@
   "route.offlineText": "Nahrajte soubor přes vlastní síť reproduktoru. Stačí telefon.",
   "route.mobile": "Na telefonu nebo tabletu zvolte „Bez internetu“. Na Androidu můžete použít i aplikaci.",
   "route.androidText": "Bezplatná aplikace SoundTap z Google Play umožňuje instalaci i ovládání reproduktoru.",
+  "route.windowsText": "Bezplatná aplikace SoundTap z Microsoft Store umožňuje instalaci i ovládání reproduktoru.",
   "off.intro": "Tento postup použijte, když reproduktor nemá internet nebo když ostatní postupy nefungovaly. Stačí telefon s prohlížečem.",
   "off.trouble": "Reproduktor už je ve vaší síti Wi-Fi"
 }

@@ -100,6 +100,7 @@
   "route.offlineText": "Lähetä tiedosto kaiuttimen omassa verkossa. Puhelin riittää.",
   "route.mobile": "Valitse puhelimella tai tabletilla ”Ilman internetiä”. Androidilla voit käyttää myös sovellusta.",
   "route.androidText": "Asenna SoundTap Google Playn maksuttomalla SoundTap-sovelluksella. Voit myös ohjata kaiutinta sillä.",
+  "route.windowsText": "Asenna SoundTap Microsoft Storen maksuttomalla SoundTap-sovelluksella. Voit myös ohjata kaiutinta sillä.",
   "off.intro": "Käytä tätä tapaa, kun kaiuttimella ei ole internetyhteyttä tai kun muut tavat eivät toimineet. Puhelin, jossa on selain, riittää.",
   "off.trouble": "Kaiutin on jo Wi-Fi-verkossasi"
 }

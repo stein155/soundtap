@@ -100,6 +100,7 @@
   "route.offlineText": "Prześlij plik przez sieć samego głośnika. Wystarczy telefon.",
   "route.mobile": "Na telefonie lub tablecie wybierz „Bez internetu”. Na Androidzie możesz też użyć aplikacji.",
   "route.androidText": "Zainstaluj SoundTap za pomocą bezpłatnej aplikacji z Google Play. Możesz nią też sterować głośnikiem.",
+  "route.windowsText": "Zainstaluj SoundTap za pomocą bezpłatnej aplikacji z Microsoft Store. Możesz nią też sterować głośnikiem.",
   "off.intro": "Skorzystaj z tego, gdy głośnik nie ma internetu albo gdy inne sposoby nie zadziałały. Wystarczy telefon z przeglądarką.",
   "off.trouble": "Głośnik jest już w Twojej sieci Wi-Fi"
 }

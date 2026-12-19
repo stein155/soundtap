@@ -100,6 +100,7 @@
   "route.offlineText": "通过扬声器自己的网络上传文件。一部手机就够了。",
   "route.mobile": "在手机或平板电脑上，请选择“不使用互联网”。在 Android 上也可以使用应用安装。",
   "route.androidText": "使用 Google Play 上的免费 SoundTap 应用安装，还能用它控制扬声器。",
+  "route.windowsText": "使用 Microsoft Store 上的免费 SoundTap 应用安装，还能用它控制扬声器。",
   "off.intro": "当扬声器无法上网，或其他方式没有成功时，请使用此方式。一部带浏览器的手机就够了。",
   "off.trouble": "扬声器已经连上您的 Wi-Fi"
 }

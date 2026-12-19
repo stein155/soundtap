@@ -100,6 +100,7 @@
   "route.offlineText": "Upload het bestand via het netwerk van de luidspreker zelf. Een telefoon is genoeg.",
   "route.mobile": "Kies op een telefoon of tablet ‘Zonder internet’. Op Android kun je ook de app gebruiken.",
   "route.androidText": "Installeer met de gratis SoundTap-app uit Google Play. Met de app kun je ook je luidspreker bedienen.",
+  "route.windowsText": "Installeer met de gratis SoundTap-app uit de Microsoft Store. Met de app kun je ook je luidspreker bedienen.",
   "off.intro": "Gebruik dit als de luidspreker geen internet heeft, of als het op de andere manieren niet lukte. Een telefoon met een browser is genoeg.",
   "off.trouble": "De luidspreker zit al op je wifi"
 }

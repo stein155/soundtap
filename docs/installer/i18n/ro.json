@@ -100,6 +100,7 @@
   "route.offlineText": "Încărcați fișierul prin rețeaua difuzorului. Un telefon este suficient.",
   "route.mobile": "Pe telefon sau tabletă, alegeți „Fără internet”. Pe Android puteți folosi și aplicația.",
   "route.androidText": "Instalați SoundTap cu aplicația gratuită din Google Play. O puteți folosi și pentru a controla difuzorul.",
+  "route.windowsText": "Instalați SoundTap cu aplicația gratuită din Microsoft Store. O puteți folosi și pentru a controla difuzorul.",
   "off.intro": "Folosiți această variantă când difuzorul nu are internet sau când celelalte variante nu au funcționat. Este suficient un telefon cu browser.",
   "off.trouble": "Difuzorul este deja în rețeaua Wi-Fi"
 }

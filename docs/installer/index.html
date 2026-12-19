@@ -489,6 +489,14 @@
         </span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M21 3 10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
       </a>
+      <a class="choice" id="routeWindows" href="https://apps.microsoft.com/detail/9p9xnv4phv3n" target="_blank" rel="noopener">
+        <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg></span>
+        <span class="choice-text">
+          <span class="choice-title"><span>Windows · Microsoft Store</span></span>
+          <span class="muted" data-i18n="route.windowsText">Install with the free SoundTap app from the Microsoft Store. You can also use it to control your speaker.</span>
+        </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7M21 3 10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+      </a>
       <a class="choice first" id="routeComputer" href="#computer">
         <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
         <span class="choice-text">
@@ -1009,6 +1017,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       android.querySelector('.badge').hidden = true;
       android.parentElement.append(android);
     }
+    if (mobile) $('routeWindows').parentElement.append($('routeWindows'));
     $('mobileNote').hidden = !mobile;
     $('routeComputer').classList.toggle('first', !mobile);
     function showOs(os) {

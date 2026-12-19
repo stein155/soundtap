@@ -100,6 +100,7 @@
   "route.offlineText": "Upload the file over the speaker's own network. A phone is enough.",
   "route.mobile": "On a phone or tablet, choose “Without internet”. On Android, you can also use the app.",
   "route.androidText": "Install with the free SoundTap app from Google Play. You can also use it to control your speaker.",
+  "route.windowsText": "Install with the free SoundTap app from the Microsoft Store. You can also use it to control your speaker.",
   "off.intro": "Use this when the speaker has no internet, or when the other routes did not work. A phone with a browser is enough.",
   "off.trouble": "The speaker is already on your Wi-Fi"
 }

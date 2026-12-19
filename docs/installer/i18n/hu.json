@@ -100,6 +100,7 @@
   "route.offlineText": "Töltse fel a fájlt a hangszóró saját hálózatán keresztül. Egy telefon is elég.",
   "route.mobile": "Telefonon vagy táblagépen válassza az „Internet nélkül” lehetőséget. Androidon az alkalmazást is használhatja.",
   "route.androidText": "A Google Playről letölthető ingyenes SoundTap alkalmazással telepítheti a SoundTapot és vezérelheti a hangszórót.",
+  "route.windowsText": "A Microsoft Store-ból letölthető ingyenes SoundTap alkalmazással telepítheti a SoundTapot és vezérelheti a hangszórót.",
   "off.intro": "Akkor használja, ha a hangszórónak nincs internetkapcsolata, vagy a többi módszer nem működött. Elég hozzá egy telefon böngészővel.",
   "off.trouble": "A hangszóró már a Wi-Fi-hálózatán van"
 }

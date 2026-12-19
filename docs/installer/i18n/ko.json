@@ -100,6 +100,7 @@
   "route.offlineText": "스피커가 만드는 네트워크를 통해 파일을 업로드합니다. 휴대폰만 있으면 됩니다.",
   "route.mobile": "휴대폰이나 태블릿에서는 ‘인터넷 없이’를 선택하세요. Android에서는 앱도 사용할 수 있습니다.",
   "route.androidText": "Google Play의 무료 SoundTap 앱으로 설치하세요. 스피커도 제어할 수 있습니다.",
+  "route.windowsText": "Microsoft Store의 무료 SoundTap 앱으로 설치하세요. 스피커도 제어할 수 있습니다.",
   "off.intro": "스피커가 인터넷에 연결되어 있지 않거나 다른 방법이 통하지 않았을 때 사용하십시오. 브라우저가 있는 휴대폰만 있으면 됩니다.",
   "off.trouble": "스피커가 이미 Wi-Fi에 연결되어 있습니다"
 }

@@ -100,6 +100,7 @@
   "route.offlineText": "Dosyayı hoparlörün kendi ağı üzerinden gönderin. Bir telefon yeterlidir.",
   "route.mobile": "Telefon veya tablette “İnternet olmadan” seçeneğini belirleyin. Android’de uygulamayı da kullanabilirsiniz.",
   "route.androidText": "Google Play’deki ücretsiz SoundTap uygulamasıyla kurulum yapın. Uygulamayla hoparlörünüzü de kontrol edebilirsiniz.",
+  "route.windowsText": "Microsoft Store’daki ücretsiz SoundTap uygulamasıyla kurulum yapın. Uygulamayla hoparlörünüzü de kontrol edebilirsiniz.",
   "off.intro": "Hoparlörün interneti yoksa ya da diğer yollar işe yaramadıysa bu yolu kullanın. Tarayıcısı olan bir telefon yeterlidir.",
   "off.trouble": "Hoparlör zaten Wi-Fi ağınıza bağlı"
 }

@@ -100,6 +100,7 @@
   "route.offlineText": "Datoteko pošljete prek omrežja samega zvočnika. Dovolj je telefon.",
   "route.mobile": "Na telefonu ali tablici izberite »Brez interneta«. V sistemu Android lahko uporabite tudi aplikacijo.",
   "route.androidText": "Namestite SoundTap z brezplačno aplikacijo iz trgovine Google Play. Z njo lahko tudi upravljate zvočnik.",
+  "route.windowsText": "Namestite SoundTap z brezplačno aplikacijo iz trgovine Microsoft Store. Z njo lahko tudi upravljate zvočnik.",
   "off.intro": "Ta način uporabite, ko zvočnik nima interneta ali ko drugi načini niso delovali. Dovolj je telefon z brskalnikom.",
   "off.trouble": "Zvočnik je že v vašem omrežju Wi-Fi"
 }

@@ -100,6 +100,7 @@
   "route.offlineText": "Laai die lêer op oor die luidspreker se eie netwerk. ’n Foon is genoeg.",
   "route.mobile": "Kies “Sonder internet” op ’n foon of tablet. Op Android kan jy ook die toepassing gebruik.",
   "route.androidText": "Installeer met die gratis SoundTap-toepassing van Google Play en beheer jou luidspreker.",
+  "route.windowsText": "Installeer met die gratis SoundTap-toepassing van die Microsoft Store en beheer jou luidspreker.",
   "off.intro": "Gebruik dit wanneer die luidspreker nie internet het nie, of wanneer die ander roetes nie gewerk het nie. ’n Foon met ’n blaaier is genoeg.",
   "off.trouble": "Die luidspreker is reeds op jou Wi-Fi"
 }

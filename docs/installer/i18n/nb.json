@@ -100,6 +100,7 @@
   "route.offlineText": "Last opp filen via høyttalerens eget nettverk. En telefon er nok.",
   "route.mobile": "Velg «Uten internett» på en telefon eller et nettbrett. På Android kan du også bruke appen.",
   "route.androidText": "Installer med den gratis SoundTap-appen fra Google Play. Du kan også styre høyttaleren med den.",
+  "route.windowsText": "Installer med den gratis SoundTap-appen fra Microsoft Store. Du kan også styre høyttaleren med den.",
   "off.intro": "Bruk denne metoden når høyttaleren ikke har internett, eller når de andre metodene ikke virket. En telefon med nettleser er nok.",
   "off.trouble": "Høyttaleren er allerede koblet til Wi-Fi-nettverket ditt"
 }
