@@ -125,7 +125,9 @@ __attribute__((weak)) int wired_probe(unsigned char *o)
 
 /* The driver resends a request whose reply it missed, with the same seq. Re-running SET_PROFILE or
  * AP_START would join or start twice, so the last state-changing reply is kept and resent instead.
- * Queries simply run again. Only the reply is kept, never the request: SET_PROFILE carries the PMK. */
+ * The same type and seq always resends that reply, even if the payload differs; callers must use a
+ * new seq for a new request. Queries simply run again. Only the reply is kept, never the request:
+ * SET_PROFILE carries the PMK. */
 static unsigned char last_rsp[16];
 static unsigned last_len, last_key; /* type << 16 | seq; 0 = nothing kept */
 

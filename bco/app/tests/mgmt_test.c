@@ -333,6 +333,9 @@ int main(void)
                a[4] == 0 && a[5] == 1 && a[6] == 0 && fake_leaves == base + 1);
         nb = mgmt_handle(forget, sizeof forget, b);                         /* the resend */
         assert(nb == na && !memcmp(a, b, na) && fake_leaves == base + 1);
+        const unsigned char changed[] = {1, 4, 0x70, 0x01, 0, 1, 0xff};
+        nb = mgmt_handle(changed, sizeof changed, b);
+        assert(nb == na && !memcmp(a, b, na) && fake_leaves == base + 1);
         mgmt_handle(status, sizeof status, b);                              /* a query in between */
         nb = mgmt_handle(forget, sizeof forget, b);
         assert(nb == na && !memcmp(a, b, na) && fake_leaves == base + 1);   /* does not drop the kept reply */
