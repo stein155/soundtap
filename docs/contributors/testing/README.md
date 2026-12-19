@@ -8,10 +8,13 @@ make test         # everything below that needs no speaker and no built image
 make test-go      # Go: the daemon soundtapd (app/); make test-go-race runs its tests under -race
 make test-web     # the web UI (app/frontend)
 make test-e2e     # the web UI end to end: Playwright against the demo speaker (docs/tools)
-make test-shell   # Python and shell tests in os/tests/<subject>/ (make test-python, make test-firewall)
+make test-shell   # Python and shell tests in os/tests/<subject>/ and recovery/tests/ (make test-python, make test-firewall)
 make test-bco     # C: the ST20 network chip: its app (bco/app/tests/), the WiLD core (bco/wild/fw/tests/), the first stage
+make -C recovery/loader test  # C: the recovery loader (libusb), not part of make test
+make lint-rust    # the desktop app's Rust (app/desktop/src-tauri): rustfmt and clippy; it has no tests yet
+npm run typecheck:desktop  # in app/frontend: the desktop modules of the web UI, not part of make test
 make vuln         # known vulnerabilities: govulncheck (Go) and npm audit (UI), against today's databases
-tools/ci/run-ci.sh  # all of the above and make lint, side by side, as CI runs them
+tools/ci/run-ci.sh  # make test, make vuln and make lint, side by side, as CI runs them
 ```
 
 CI calls the same entry points: each job of `build-stu.yml` runs one step of
