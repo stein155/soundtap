@@ -95,6 +95,7 @@ ignore = [
 "tools/release/os_cves.py" = ["S310", "T201"]
 "tools/release/release_approval.py" = ["T201"]
 "tools/release/release_gate.py" = ["T201"]
+"tools/release/release_guard.py" = ["S603", "T201"]
 "tools/release/screenshots.py" = ["S603", "S607", "T201"]
 
 [lint.flake8-quotes]

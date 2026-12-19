@@ -6,8 +6,9 @@ name: Release all
 # The whole release from one dispatch (RELEASING.md): the owner's OK is the dispatch, and the
 # one thing left for a person is the staged rollout on the maintainer's own speakers, which
 # waits on an approval of the `rollout` environment instead of a second dispatch.
-#   preflight   versions, CHANGELOG sections, README screenshots and, for an alpha, that the
-#               rollout approval exists, all before the wait for the Build
+#   preflight   versions, CHANGELOG sections, no draft of the tag, workflows equal to main's,
+#               README screenshots and, for an alpha, that the rollout approval exists, all
+#               before the wait for the Build
 #   build       waits for the push Build of this release commit, which builds it as
 #               production with its install gate and CVE check: the one build of a release
 #   release-os  the draft (release.yml); ci-passed waits for CI on this commit; an
@@ -44,10 +45,11 @@ jobs:
   preflight:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # actions: the rollout environment's protection rules.
+    # actions: the rollout environment's protection rules. contents: write only because the API
+    # lists draft releases to a token that can write; nothing in this job writes.
     permissions:
       actions: read
-      contents: read
+      contents: write
     outputs:
       alpha: ${{ steps.checks.outputs.alpha }}
       tag: ${{ steps.checks.outputs.tag }}
@@ -72,6 +74,14 @@ jobs:
           python3 tools/release/changelog.py check "$tag"
           echo "alpha=$alpha" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # A draft of the tag left by a stopped run, or workflows that differ from main's (GitHub
+      # then refuses the release with a 403), fail here instead of after the wait for the Build.
+      # release.yml checks both again right before it creates the draft.
+      - name: No draft of the tag exists, and the workflows are main's
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.checks.outputs.tag }}
+        run: python3 tools/release/release_guard.py "$TAG"
       - name: README screenshots were made from this commit's web UI
         run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
       # The per-model hardware reports belong to a release, whose candidate the soak tests;

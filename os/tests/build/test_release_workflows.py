@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -228,6 +229,10 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("os/VERSION", block)
         self.assertNotIn("app/VERSION", block)
         self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', block)
+        self.assertIn('python3 tools/release/release_guard.py "$TAG"', block)
+        self.assertIn("TAG: ${{ steps.checks.outputs.tag }}", block)
+        # Drafts are listed only to a token that can write contents.
+        self.assertIn("    permissions:\n      actions: read\n      contents: write\n", block)
         self.assertIn("Hardware reports: SKIPPED for an alpha (ADR 0035)", block)
         self.assertIn("sign.yml refuses until releases/v", block)
 
@@ -533,6 +538,8 @@ if args[:2] == ['run', 'list']:
 elif args[:2] == ['run', 'download']:
     shutil.copytree(base / 'candidate', base / 'dist')
 elif args[:2] == ['release', 'create']:
+    if os.environ['SCENARIO'] == '403':
+        sys.exit('HTTP 403: Resource not accessible by integration (https://api.github.com/repos/fixture/soundtap/releases)')
     assert '--draft' in args
     assert args[args.index('--target') + 1] == 'candidate-sha'
     for stu in ('SoundTap-' + os.environ['VERSION'] + '.stu',
@@ -567,6 +574,10 @@ esac
                 "pathlib.Path('notes-args').write_text(json.dumps(sys.argv[1:]))\n"
                 "print('fixture release notes')\n")
             shutil.copy(root / "tools/release/changelog.py", base / "tools/release/changelog.py")
+            # release_guard.py has its own test below: here it passes and names main, or refuses.
+            (base / "tools/release/release_guard.py").write_text(
+                "import os, sys\n"
+                "sys.exit('release_guard.py: a draft exists') if os.environ['SCENARIO'] == 'guard' else print('main-sha')\n")
             tag = "v0.0.9" if scenario == "no-changelog" else f"v{version}"
             (base / "CHANGELOG.md").write_text(f"# Changelog\n\n## [Unreleased]\n\n## [{tag}] - 2026-12-01\n\n- First.\n")
             for command in bin_dir.iterdir():
@@ -574,6 +585,7 @@ esac
             env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
                        FIXTURE=tmp, SCENARIO=scenario, GITHUB_SHA="candidate-sha",
                        GITHUB_REPOSITORY="fixture/soundtap", VERSION=version, TAGS=tags,
+                       GITHUB_SERVER_URL="https://github.com", GITHUB_RUN_ID="7",
                        GITHUB_OUTPUT=str(base / "output"))
             result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", core_release_script()],
                                     cwd=base, env=env, text=True, capture_output=True, check=False)
@@ -591,13 +603,27 @@ esac
         """Only a complete, matching candidate of this commit becomes a draft, and not a prerelease."""
         for scenario in ("success", "commit", "alpha", "checksum", "missing-tar",
                          "missing-json", "no-build", "structure", "no-changelog",
-                         "missing-preview", "preview-checksum", "payloads"):
+                         "missing-preview", "preview-checksum", "payloads", "guard", "403"):
             with self.subTest(scenario=scenario):
                 result, created, _ = self.draft(scenario)
                 self.assertEqual(result.returncode == 0, scenario == "success", result.stderr)
-                self.assertEqual(created is not None, scenario == "success", result.stdout + result.stderr)
+                # On a 403 the create was tried and refused by GitHub.
+                self.assertEqual(created is not None, scenario in {"success", "403"}, result.stdout + result.stderr)
                 if created:
                     self.assertNotIn("--prerelease", created)
+
+    @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
+    def test_a_refused_create_names_both_commits_and_the_run(self) -> None:
+        """The guard runs right before the create; a 403 from GitHub still says which commits and which run."""
+        self.assertLess(release.index('main=$(python3 tools/release/release_guard.py "$tag")'),
+                        release.index('gh release create "$tag"'))
+        result, _, _ = self.draft("403")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("HTTP 403", result.stderr)
+        self.assertIn("target candidate-sha, main main-sha, run https://github.com/fixture/soundtap/actions/runs/7",
+                      result.stderr)
+        result, _, _ = self.draft("guard")
+        self.assertIn("a draft exists", result.stderr)
 
     @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
     def test_an_alpha_draft_is_a_prerelease(self) -> None:
@@ -636,6 +662,104 @@ esac
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
                 self.assertEqual(notes[notes.index("--preview") + 1], f"SoundTap-{version}-preview.stu")
+
+
+class ReleaseGuardTest(unittest.TestCase):
+    """release_guard.py on a throwaway clone of a throwaway main, with the releases API stubbed."""
+
+    def setUp(self) -> None:
+        """Make main with one workflow, a clone of it and a stub gh that lists the releases in RELEASES."""
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                    "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                    "GITHUB_REPOSITORY": "fixture/soundtap", "RELEASES": "[]"}
+        self.origin, self.clone = base / "origin", base / "clone"
+        self.git(base, "init", "-q", "-b", "main", str(self.origin))
+        (self.origin / ".github/workflows").mkdir(parents=True)
+        (self.origin / ".github/workflows/ci.yml").write_text("name: CI\n")
+        self.main = self.commit(self.origin, "start")
+        self.git(base, "clone", "-q", str(self.origin), str(self.clone))
+        bin_dir = base / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "gh").write_text(
+            "#!/usr/bin/env python3\n"
+            "import os, sys\n"
+            "assert sys.argv[1:] == ['api', '--paginate', 'repos/fixture/soundtap/releases?per_page=100'], sys.argv\n"
+            "if os.environ['RELEASES'] == 'error':\n"
+            "    sys.exit('HTTP 502: Bad Gateway')\n"
+            "print(os.environ['RELEASES'], end='')\n")
+        (bin_dir / "gh").chmod(0o755)
+        self.env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+
+    def git(self, repo: Path, *args: str) -> str:
+        """Run git in repo and return its output."""
+        return subprocess.run(["git", "-C", str(repo), "-c", "commit.gpgsign=false", *args], env=self.env,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, repo: Path, message: str) -> str:
+        """Commit everything in repo and return the commit."""
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-q", "-m", message)
+        return self.git(repo, "rev-parse", "HEAD")
+
+    def guard(self, sha: str, releases: str = "[]") -> subprocess.CompletedProcess[str]:
+        """Run release_guard.py for v0.1.0-alpha.37 in the clone, as release candidate sha."""
+        return subprocess.run([sys.executable, "-I", str(root / "tools/release/release_guard.py"), "v0.1.0-alpha.37"],
+                              cwd=self.clone, env={**self.env, "GITHUB_SHA": sha, "RELEASES": releases},
+                              check=False, capture_output=True, text=True)
+
+    @staticmethod
+    def release(tag: str, *, draft: bool, assets: tuple[str, ...] = ()) -> dict:
+        """Return a release as the API lists it."""
+        return {"id": 488195879, "tag_name": tag, "draft": draft, "target_commitish": "f4f8d366",
+                "html_url": f"https://github.com/fixture/soundtap/releases/tag/{tag}",
+                "assets": [{"name": name} for name in assets]}
+
+    def test_main_passes_and_is_named(self) -> None:
+        """No draft of the tag and main's workflows: the guard passes and prints main's commit."""
+        other = [self.release("v0.1.0-alpha.36", draft=True), self.release("v0.1.0-alpha.37", draft=False)]
+        done = self.guard(self.main, json.dumps(other))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), self.main)
+
+    def test_a_draft_of_the_tag_is_refused_and_kept(self) -> None:
+        """A draft of the tag, on any page, is refused with its ID, page, target and signature files.
+
+        Nothing is deleted: the stub gh takes the one listing call and nothing else.
+        """
+        sigs = ("SoundTap-0.1.0-alpha.37.stu.sig", "SoundTap-0.1.0-alpha.37-preview.stu.sig")
+        for assets, signed in ((sigs, "both present"), (sigs[:1], "not both present")):
+            with self.subTest(signed=signed):
+                pages = json.dumps([self.release("v0.1.0-alpha.36", draft=False)]) + "\n" + json.dumps(
+                    [self.release("v0.1.0-alpha.37", draft=True, assets=assets)])
+                done = self.guard(self.main, pages)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn("draft 488195879 for v0.1.0-alpha.37: "
+                              "https://github.com/fixture/soundtap/releases/tag/v0.1.0-alpha.37, "
+                              f"target f4f8d366, signature files {signed}", done.stderr)
+                self.assertIn("deletes nothing", done.stderr)
+
+    def test_an_api_error_is_refused(self) -> None:
+        """A failed listing is a refusal, not an empty list."""
+        done = self.guard(self.main, "error")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("HTTP 502", done.stderr)
+
+    def test_workflows_other_than_mains_are_refused(self) -> None:
+        """A candidate whose workflows differ from main's is refused, naming both commits; other changes pass."""
+        (self.clone / ".github/workflows/ci.yml").write_text("name: CI, changed\n")
+        changed = self.commit(self.clone, "ci: change")
+        done = self.guard(changed)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(f"the .github/workflows of {changed} differ from main's at {self.main}", done.stderr)
+        self.assertIn("HTTP 403", done.stderr)
+        # main moves on without touching the workflows: an older candidate still passes.
+        (self.origin / "README.md").write_text("more\n")
+        moved = self.commit(self.origin, "docs")
+        done = self.guard(self.main)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), moved)
 
 
 def sign_steps() -> list[dict]:

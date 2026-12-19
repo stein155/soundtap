@@ -142,10 +142,20 @@ jobs:
           for f in "SoundTap-$version-sources.tar" "SoundTap-$version.cdx.json"; do
             test -s "dist/$f" || { echo "candidate lacks $f: Build with profile=production makes it" >&2; exit 1; }
           done
-          gh release create "$tag" --target "$GITHUB_SHA" --title "SoundTap $version" \
+          # Again, right before the create: a draft left meanwhile, or main's workflows changed
+          # during the wait (GitHub then refuses the release with a 403), stop here.
+          main=$(python3 tools/release/release_guard.py "$tag")
+          if ! out=$(gh release create "$tag" --target "$GITHUB_SHA" --title "SoundTap $version" \
             --notes-file dist/notes.md --draft "${pre[@]}" \
             "dist/$stu" "dist/$stu.sha256" "dist/$preview" "dist/$preview.sha256" \
-            "dist/SoundTap-$version-sources.tar" "dist/SoundTap-$version.cdx.json"
+            "dist/SoundTap-$version-sources.tar" "dist/SoundTap-$version.cdx.json" 2>&1); then
+            echo "$out" >&2
+            if grep -q 'HTTP 403' <<<"$out"; then
+              echo "GitHub refused the release: target $GITHUB_SHA, main $main, run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >&2
+            fi
+            exit 1
+          fi
+          echo "$out"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   # An alpha needs no hardware reports (ADR 0035), so its draft is signed right away, in the

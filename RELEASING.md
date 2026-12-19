@@ -228,7 +228,12 @@ approval of the `rollout` environment instead of a second dispatch:
 
 1. **Preflight**, in a minute and before the hours of build: the run is on `main`;
    `os/VERSION` is valid and the tag does not exist;
-   `CHANGELOG.md` has a dated section with entries for the tag; the README screenshots come from
+   `CHANGELOG.md` has a dated section with entries for the tag; no draft release of the tag is
+   left from an earlier run (it names the draft's ID, page, target and whether both `.sig` files
+   are on it, and deletes nothing: drop it yourself, by its ID, or raise the version if its signed
+   files may have reached a speaker); the commit's `.github/workflows` are `main`'s, since GitHub
+   refuses a release on a commit whose workflows differ (HTTP 403); `release.yml` checks those
+   two again right before it creates the draft; the README screenshots come from
    this commit's UI; and the `rollout` environment really has a required reviewer and takes
    deployments from `main` only (see [The rollout environment](#the-rollout-environment)).
    The run summary states the hardware reports: **skipped for an alpha** (ADR 0035), whose bench
