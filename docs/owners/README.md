@@ -16,3 +16,5 @@ SoundTouch, using it, and going back to Bose.
 
 Teaching a remote, Apple Home and Snapcast clients are in the [runbook](../../RUNBOOK.md); what
 changed per release is in the [changelog](../../CHANGELOG.md).
+
+The desktop app accepts private and link-local speaker addresses; it does not connect to speakers at public-range LAN addresses.

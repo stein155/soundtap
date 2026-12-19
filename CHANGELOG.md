@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- The desktop app connects to speakers on private or link-local networks and at soundtap.local or a speaker's own .local name; router names such as kitchen.lan are not reached.
+
 ## [v0.1.0-alpha.37] - 2026-12-19
 
 ### Added

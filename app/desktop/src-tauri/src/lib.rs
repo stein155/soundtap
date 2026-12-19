@@ -17,3 +17,66 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("SoundTap could not start");
 }
+
+#[cfg(test)]
+mod scope_tests {
+    use urlpattern::{UrlPattern, UrlPatternInit, UrlPatternMatchInput};
+
+    #[test]
+    fn capability_matches_speakers_and_excludes_other_hosts() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        let allow = config["permissions"].as_array().unwrap().last().unwrap()["allow"]
+            .as_array()
+            .unwrap();
+        let patterns: Vec<_> = allow
+            .iter()
+            .map(|entry| {
+                let mut init = UrlPatternInit::parse_constructor_string::<regex::Regex>(
+                    entry["url"].as_str().unwrap(),
+                    None,
+                )
+                .unwrap();
+                init.pathname = Some("*".to_owned());
+                init.search = Some("*".to_owned());
+                init.hash = Some("*".to_owned());
+                UrlPattern::<regex::Regex>::parse(init, urlpattern::UrlPatternOptions::default())
+                    .unwrap()
+            })
+            .collect();
+        let allowed = |address: &str| {
+            let url = url::Url::parse(address).unwrap();
+            patterns.iter().any(|pattern| {
+                pattern
+                    .test(UrlPatternMatchInput::Url(url.clone()))
+                    .unwrap()
+            })
+        };
+        for address in [
+            "http://soundtap.local/api/version",
+            "http://kitchen.local:8080/api/version",
+            "http://192.168.1.20/api/version",
+            "http://10.1.2.3:8090/info",
+            "http://172.31.0.2:8080/api/version",
+            "http://169.254.1.2/api/version",
+            "http://192.0.2.1:17008/update.html",
+            "http://[fd00::5]/api/version",
+            "http://[fe80::5]:8080/api/version",
+        ] {
+            assert!(allowed(address), "{address}");
+        }
+        for address in [
+            "http://example.com/",
+            "http://10.evil.example/",
+            "http://kitchen.lan/",
+            "http://evil.local.example.com/",
+            "http://172.32.0.1/",
+            "http://127.0.0.1/",
+            "http://100.64.0.1/",
+            "http://[2001:db8::1]/",
+            "https://github.com/",
+        ] {
+            assert!(!allowed(address), "{address}");
+        }
+    }
+}
