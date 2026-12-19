@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -2149,6 +2150,27 @@ func TestPeerDialRefusesLoopbackAliases(t *testing.T) {
 
 	peerIPAllowed = privatePeerIP
 
+	transport := peerTransport.Clone()
+	defer transport.CloseIdleConnections()
+
+	// Only the name lookup is replaced; the dial is peerTransport's own, with its own Control.
+	productionDial := transport.DialContext
+
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, fmt.Errorf("split peer address: %w", err)
+		}
+
+		if strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
+			address = net.JoinHostPort("127.0.0.1", port)
+		}
+
+		return productionDial(ctx, network, address)
+	}
+
+	client := &http.Client{Transport: transport}
+
 	for _, target := range []string{"localhost.", "127.0.0.1:80", "LOCALHOST.:8090"} {
 		req, _ := http.NewRequestWithContext(
 			t.Context(),
@@ -2157,13 +2179,33 @@ func TestPeerDialRefusesLoopbackAliases(t *testing.T) {
 			http.NoBody,
 		)
 
-		resp, err := inviteClient.Do(req)
+		resp, err := client.Do(req)
 		if err == nil {
 			_ = resp.Body.Close()
 		}
 
 		if !errors.Is(err, errPeerAddress) {
 			t.Errorf("%s: err %v, want errPeerAddress", target, err)
+		}
+	}
+}
+
+// The host resolver is environment-dependent; its absence does not invalidate the policy test.
+func TestPeerLoopbackResolverSmoke(t *testing.T) {
+	t.Parallel()
+
+	addrs, err := net.DefaultResolver.LookupIPAddr(t.Context(), "localhost.")
+	if err != nil {
+		t.Skipf("localhost resolver unavailable: %v", err)
+	}
+
+	if len(addrs) == 0 {
+		t.Fatal("localhost resolved to no addresses")
+	}
+
+	for _, addr := range addrs {
+		if !addr.IP.IsLoopback() {
+			t.Errorf("localhost resolved to non-loopback %s", addr.IP)
 		}
 	}
 }
