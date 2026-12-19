@@ -68,3 +68,9 @@ class PythonTestsRunnerTest(unittest.TestCase):
         """Exit 5 is forgiven only when nothing ran."""
         result, _ = self.run_fixture("import unittest\n", (5, "Ran 3 tests in 0.1s\n"))
         self.assertEqual(result, 1)
+
+    def test_success_without_summary_fails(self) -> None:
+        """A successful process without a unittest count is unexplained."""
+        result, output = self.run_fixture("import unittest\n", (0, "unexpected output\n"))
+        self.assertEqual(result, 1)
+        self.assertIn("FAIL", output)

@@ -61,8 +61,8 @@ def main() -> int:
             m = re.search(r"^Ran (\d+) tests?", out, re.MULTILINE)
             ran += int(m.group(1)) if m else 0
             # Python 3.12 and later exit 5 when a file has no tests, earlier ones exit 0 with "Ran 0 tests".
-            if rc == 0 or (rc == NO_TESTS_RAN and m and int(m.group(1)) == 0):
-                count_note = " (missing test count)" if m is None else " (zero tests)" if int(m.group(1)) == 0 else ""
+            if m and (rc == 0 or (rc == NO_TESTS_RAN and int(m.group(1)) == 0)):
+                count_note = " (zero tests)" if int(m.group(1)) == 0 else ""
                 print(f"ok   {name} {secs:.0f}s{count_note}", flush=True)
             else:
                 failed.append(name)
