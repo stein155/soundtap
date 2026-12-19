@@ -57,6 +57,8 @@ path = [
   "app/internal/osapi/level",
   "app/testdata/**",
   "app/internal/web/testdata/**",
+  # A statement tools/release/sign.sh wrote with openssl; the Go and recovery tests both read it.
+  "app/internal/release/testdata/**",
   # Inputs a Go fuzzer found, kept as regression seeds (go test runs them).
   "app/**/testdata/fuzz/**",
   "app/oled/screen/testdata/**",

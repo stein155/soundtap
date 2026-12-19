@@ -192,6 +192,14 @@ class Signature(Fixture):
                 sig.check(text, digest, key)
             self.assertIn(why, str(caught.exception))
 
+    def test_the_statement_sign_sh_wrote_verifies(self) -> None:
+        """The openssl statement soundtapd's tests verify (app/internal/release/testdata) verifies here too, and not for another file."""
+        fixture = json.loads((ROOT / "app/internal/release/testdata/sign-sh-statement.json").read_text())
+        digest = hashlib.sha256(fixture["asset"].encode()).hexdigest()
+        self.assertEqual(sig.check(fixture["statement"], digest, (fixture["key"],))["version"], "0.3.0")
+        with self.assertRaises(ValueError):
+            sig.check(fixture["statement"], hashlib.sha256(b"other").hexdigest(), (fixture["key"],))
+
     def test_the_keys_are_soundtapds(self) -> None:
         """sig.KEYS is release.PublicKey and release.ReservePublicKey, in that order."""
         go = (ROOT / "app/internal/release/release.go").read_text()

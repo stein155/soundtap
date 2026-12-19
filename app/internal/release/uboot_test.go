@@ -468,15 +468,10 @@ func TestUbootVerifierMatchesVerify(t *testing.T) {
 		}
 	}
 	// The sign.sh statement of TestSignShOutputVerifies, signed by openssl.
-	const (
-		signShKey = "syQ3h0YimtK+yq+OpfGB57V0VvhVdnEpQBwqALv1OUw="
-		signSh    = "soundtap-package v1 kind=core profile=production version=0.3.0 " +
-			"sha256=a2beb50bfd5a837f9e0970359b42e4da8b8d465e9f33eb7e3a4989f6f2c9afc1 " +
-			"sig=ukF0FTJvfHvlULoQ5vQv5Nnt859WzGwhunqfaTcItnGMQhw2InFc652NSe/3BpeNbjaRKgNCcSgQY/96d2mMAQ==\n"
-	)
+	signSh := signShFixture(t)
 
-	cases = append(cases, fmt.Sprintf("verify core %s %s", hexKeys(t, signShKey), hexText(signSh)))
-	want = append(want, goVerdict([]string{signShKey}, signSh, KindCore))
+	cases = append(cases, fmt.Sprintf("verify core %s %s", hexKeys(t, signSh.Key), hexText(signSh.Statement)))
+	want = append(want, goVerdict([]string{signSh.Key}, signSh.Statement, KindCore))
 
 	got := runUboot(t, bin, cases)
 	accepted := 0

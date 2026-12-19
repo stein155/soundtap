@@ -1,0 +1,5 @@
+{
+  "key": "syQ3h0YimtK+yq+OpfGB57V0VvhVdnEpQBwqALv1OUw=",
+  "statement": "soundtap-package v1 kind=core profile=production version=0.3.0 sha256=a2beb50bfd5a837f9e0970359b42e4da8b8d465e9f33eb7e3a4989f6f2c9afc1 sig=ukF0FTJvfHvlULoQ5vQv5Nnt859WzGwhunqfaTcItnGMQhw2InFc652NSe/3BpeNbjaRKgNCcSgQY/96d2mMAQ==\n",
+  "asset": "a package signed by sign.sh\n"
+}
