@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// A browser that records what discovery asks of it and lets a test answer by hand.
+const h = vi.hoisted(() => {
+  type Fn = (...a: unknown[]) => void;
+  const state = {
+    browsers: [] as FakeZeroconf[],
+    construct: null as null | (() => void),
+    access: null as null | Promise<string>,
+  };
+  class FakeZeroconf {
+    handlers = new Map<string, Fn>();
+    scans: unknown[][] = [];
+    stops = 0;
+    cleared = 0;
+    constructor() {
+      state.construct?.();
+      state.browsers.push(this);
+    }
+    on(event: string, fn: Fn) {
+      this.handlers.set(event, fn);
+    }
+    emit(event: string, ...args: unknown[]) {
+      this.handlers.get(event)?.(...args);
+    }
+    checkLocalNetworkAccess() {
+      return state.access ?? Promise.resolve('granted');
+    }
+    scan(...args: unknown[]) {
+      this.scans.push(args);
+    }
+    stop() {
+      this.stops++;
+    }
+    removeDeviceListeners() {
+      this.cleared++;
+    }
+  }
+  return { state, FakeZeroconf };
+});
+
+vi.mock('react-native-zeroconf', () => ({ default: h.FakeZeroconf }));
+vi.mock('expo-network', () => ({ getIpAddressAsync: vi.fn() }));
+vi.mock('../lib/install/stock', () => ({ stockInfo: vi.fn() }));
+
+import { browse, browseStock, type FoundSpeaker } from './discovery';
+
+const settle = () => new Promise((r) => setTimeout(r, 0));
+const service = (over: Record<string, unknown> = {}) => ({
+  name: 'kitchen',
+  port: 80,
+  ipv4: ['192.168.1.20'],
+  addresses: ['192.168.1.20'],
+  txt: { id: 'abc', name: 'Kitchen', model: 'ST10' },
+  ...over,
+});
+
+beforeEach(() => {
+  h.state.browsers.length = 0;
+  h.state.construct = null;
+  h.state.access = null;
+});
+
+describe('browse', () => {
+  it('waits for the permission answer before it scans', async () => {
+    let answer!: (a: string) => void;
+    h.state.access = new Promise((r) => (answer = r));
+    const onAccess = vi.fn();
+    browse({ onFound: vi.fn(), onLost: vi.fn(), onAccess });
+    const zc = h.state.browsers[0]!;
+    await settle();
+    expect(zc.scans).toEqual([]);
+    answer('granted');
+    await settle();
+    expect(onAccess).toHaveBeenCalledWith('granted');
+    expect(zc.scans).toEqual([['soundtap', 'tcp', 'local.']]);
+  });
+
+  it('reports a refusal to the owner', async () => {
+    h.state.access = Promise.resolve('denied');
+    const onAccess = vi.fn();
+    browse({ onFound: vi.fn(), onLost: vi.fn(), onAccess });
+    await settle();
+    expect(onAccess).toHaveBeenCalledWith('denied');
+  });
+
+  it('treats a failed permission check as unknown and still scans', async () => {
+    h.state.access = Promise.reject(new Error('boom'));
+    const onAccess = vi.fn();
+    browse({ onFound: vi.fn(), onLost: vi.fn(), onAccess });
+    await settle();
+    expect(onAccess).toHaveBeenCalledWith('unknown');
+    expect(h.state.browsers[0]!.scans).toHaveLength(1);
+  });
+
+  it('stops, drops its listeners and ignores a late answer after cleanup', async () => {
+    let answer!: (a: string) => void;
+    h.state.access = new Promise((r) => (answer = r));
+    const onAccess = vi.fn();
+    const stop = browse({ onFound: vi.fn(), onLost: vi.fn(), onAccess });
+    const zc = h.state.browsers[0]!;
+    stop();
+    answer('granted');
+    await settle();
+    expect(zc.stops).toBe(1);
+    expect(zc.cleared).toBe(1);
+    expect(onAccess).not.toHaveBeenCalled();
+    expect(zc.scans).toEqual([]);
+  });
+
+  it('does nothing when the native module is missing', () => {
+    h.state.construct = () => {
+      throw new Error('no native module');
+    };
+    const onFound = vi.fn();
+    const stop = browse({ onFound, onLost: vi.fn() });
+    expect(h.state.browsers).toEqual([]);
+    expect(() => stop()).not.toThrow();
+  });
+
+  it('passes every announcement on, so a repeated one reaches the caller each time', async () => {
+    const found: FoundSpeaker[] = [];
+    const onLost = vi.fn();
+    browse({ onFound: (s) => found.push(s), onLost });
+    const zc = h.state.browsers[0]!;
+    zc.emit('resolved', service());
+    zc.emit('resolved', service());
+    zc.emit('resolved', service({ ipv4: ['192.168.1.21'], addresses: ['192.168.1.21'] }));
+    zc.emit('remove', 'kitchen');
+    expect(found.map((s) => s.ip)).toEqual(['192.168.1.20', '192.168.1.20', '192.168.1.21']);
+    expect(found[0]).toEqual({
+      service: 'kitchen',
+      ip: '192.168.1.20',
+      port: 80,
+      id: 'abc',
+      name: 'Kitchen',
+      model: 'ST10',
+    });
+    expect(onLost).toHaveBeenCalledWith('kitchen');
+  });
+
+  it('survives a resolve error and skips an announcement without address or port', () => {
+    const onFound = vi.fn();
+    browse({ onFound, onLost: vi.fn() });
+    const zc = h.state.browsers[0]!;
+    expect(() => zc.emit('error', new Error('resolve failed'))).not.toThrow();
+    zc.emit('resolved', service({ ipv4: [], addresses: ['fe80::1'] }));
+    zc.emit('resolved', service({ port: 0 }));
+    expect(onFound).not.toHaveBeenCalled();
+  });
+});
+
+describe('browseStock', () => {
+  it('scans for the Bose type and reports the address', async () => {
+    const onFound = vi.fn();
+    const stop = browseStock({ onFound, onLost: vi.fn() });
+    const zc = h.state.browsers[0]!;
+    await settle();
+    expect(zc.scans).toEqual([['soundtouch', 'tcp', 'local.']]);
+    zc.emit('resolved', service({ name: 'bose', port: 8090 }));
+    expect(onFound).toHaveBeenCalledWith({ service: 'bose', ip: '192.168.1.20' });
+    stop();
+    expect(zc.stops).toBe(1);
+  });
+});
