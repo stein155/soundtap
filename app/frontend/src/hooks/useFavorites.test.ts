@@ -85,6 +85,39 @@ describe('useFavorites', () => {
     expect(result.current.items).toEqual([recentEntry({ name: 'L' })]);
   });
 
+  it('keeps a write for the old speaker from invalidating the new read', async () => {
+    let finishWrite: () => void = vi.fn();
+    vi.mocked(api.addFavorite).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishWrite = resolve;
+      })
+    );
+    const living = held();
+    vi.mocked(api.getFavorites)
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockReturnValueOnce(living.read);
+    const { result, rerender } = renderHook(({ speaker }) => useFavorites(speaker, vi.fn()), {
+      initialProps: { speaker: 'Kitchen' },
+    });
+    await act(async () => Promise.resolve());
+    let write: Promise<void> = Promise.resolve();
+    act(() => {
+      write = result.current.add({ source: 'TUNEIN', location: 's1', name: 'New', art: '' });
+    });
+    rerender({ speaker: 'Living' });
+    await act(async () => {
+      finishWrite();
+      await write;
+    });
+    await act(async () => {
+      living.answer([recentEntry({ name: 'Living' })]);
+      await Promise.resolve();
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.items).toEqual([recentEntry({ name: 'Living' })]);
+  });
+
   it('keeps a late read from bringing a removed favorite back', async () => {
     const late = held();
     vi.mocked(api.removeFavorite).mockResolvedValue(undefined);

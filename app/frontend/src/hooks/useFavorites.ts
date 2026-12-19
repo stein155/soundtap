@@ -24,31 +24,32 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
   // Only the newest read may land: an older one holds a list from before a later change,
   // or the list of the speaker selected before this one.
   const newest = useRef(0);
+  const selected = useRef<string | null>(null);
   const load = useCallback(async () => {
+    if (selected.current !== speaker) return false;
     newest.current += 1;
     const ticket = newest.current;
     const list = await getFavorites(speaker);
-    if (list && ticket === newest.current) setRead({ speaker, items: recentItems(list) });
+    if (selected.current !== speaker || ticket !== newest.current) return false;
+    if (list) setRead({ speaker, items: recentItems(list) });
+    return !list;
   }, [speaker]);
   useEffect(() => {
+    selected.current = speaker;
     let live = true;
     let id: ReturnType<typeof setTimeout> | undefined;
     const fetchList = () => {
-      // A read of its own: a change made meanwhile (add, remove) reads the list after it.
-      newest.current += 1;
-      const ticket = newest.current;
-      void getFavorites(speaker).then((list) => {
-        if (!live || ticket !== newest.current) return;
-        if (list) setRead({ speaker, items: recentItems(list) });
-        else id = setTimeout(fetchList, RETRY_MS);
+      void load().then((retry) => {
+        if (live && retry) id = setTimeout(fetchList, RETRY_MS);
       });
     };
     fetchList();
     return () => {
       live = false;
+      selected.current = null;
       clearTimeout(id);
     };
-  }, [speaker]);
+  }, [load, speaker]);
   const add = async (entry: FavoriteEntry) => {
     await addFavorite(entry, speaker).catch(failed);
     await load();
