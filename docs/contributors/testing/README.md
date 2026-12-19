@@ -11,8 +11,8 @@ make test-e2e     # the web UI end to end: Playwright against the demo speaker (
 make test-shell   # Python and shell tests in os/tests/<subject>/ and recovery/tests/ (make test-python, make test-firewall)
 make test-bco     # C: the ST20 network chip: its app (bco/app/tests/), the WiLD core (bco/wild/fw/tests/), the first stage
 make -C recovery/loader test  # C: the recovery loader (libusb), not part of make test
-make lint-rust    # the desktop app's Rust (app/desktop/src-tauri): rustfmt and clippy; it has no tests yet
-npm run typecheck:desktop  # in app/frontend: the desktop modules of the web UI, not part of make test
+make lint-rust    # the desktop app's Rust (app/desktop/src-tauri): rustfmt, clippy and cargo test
+npm run typecheck:desktop  # in app/frontend: the desktop modules of the web UI; enforced by make test-web
 make vuln         # known vulnerabilities: govulncheck (Go) and npm audit (UI), against today's databases
 tools/ci/run-ci.sh  # make test, make vuln and make lint, side by side, as CI runs them
 ```

@@ -103,7 +103,7 @@ help:
 		'  make test-web    Frontend: lint, format, typecheck, vitest, build' \
 		'  make test-e2e    Frontend end to end: Playwright against the demo speaker (docs/tools)' \
 		'  make update-e2e-screens  New reference shots for test-e2e'"'"'s screenshot comparison' \
-		'  make test-shell  Python and shell tests in os/tests: test-python, test-firewall' \
+		'  make test-shell  Python and shell tests in os/tests and recovery/tests: test-python, test-firewall' \
 		'  make test-bco    C: the BCO app'"'"'s and WiLD core'"'"'s host tests, the first stage (bco/)' \
 		'                   Test map: docs/contributors/testing/README.md' \
 		'  make vuln        Known vulnerabilities: govulncheck (Go), npm audit (UI) (needs network)' \
@@ -342,7 +342,7 @@ test-web:
 
 test-shell: test-python test-firewall
 
-# unittest finds each test_*.py under os/tests, and tools/ci/python_tests.py runs their test
+# unittest finds each test_*.py under os/tests and recovery/tests, and tools/ci/python_tests.py runs their test
 # classes side by side, one process each, a CPU each. The Go image because it already carries
 # python3, git and cc, which the tests call, plus jq for the workflow scripts the tests run as
 # on the runner; the git directory is mounted so a worktree works. CI is passed on, so a test

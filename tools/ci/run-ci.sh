@@ -14,7 +14,7 @@
 #   e2e       make test-e2e       the frontend end to end: Playwright against the demo speaker
 #   go        make test-go        gofmt, both build targets, go vet, go test
 #   go-race   make test-go-race   go test -race
-#   python    make test-python    the Python tests in os/tests
+#   python    make test-python    the Python tests in os/tests and recovery/tests
 #   firewall  make test-firewall  the production firewall in a network namespace
 #   bco       make test-bco       the BCO app's and WiLD core's C tests, the first stage
 #   vuln      make vuln           govulncheck and npm audit
