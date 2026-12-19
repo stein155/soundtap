@@ -117,6 +117,16 @@ printf '%s\n' "${rstst}" >"${RUN_DIR}/reset-status" || log "WARNING: reset statu
 	|| log "WARNING: reset status not cleared; the next boot reads this one's too"
 }
 
+# Mount the capped /tmp. A failure is harmless only when something already sits on /tmp (the
+# kernel's own mount); otherwise boot goes on with /tmp on the root filesystem, as before, and
+# the log says so. Never fails: a speaker must boot either way.
+mount_tmp() {
+mount -t tmpfs -o mode=1777,size=32m tmpfs "${TMP_DIR}" 2>/dev/null && return 0  # the failure is judged below
+grep -q " ${TMP_DIR} " "${PROC_DIR}/mounts" 2>/dev/null && return 0  # already mounted by the kernel
+log "WARNING: ${TMP_DIR} tmpfs mount failed and nothing is mounted there; using the root filesystem" || true
+return 0
+}
+
 # --- filesystems + busybox applets --------------------------------------------
 # Mount /dev before using /dev/null: the static UBIFS cannot contain device nodes.
 mount_filesystems() {
@@ -142,7 +152,7 @@ mount -t tmpfs -o mode=1777,size=2m tmpfs /dev/shm 2>/dev/null || true  # alread
 # udhcpd.conf and dnsd.conf -- and librespot, which with --disable-audio-cache streams the playing and
 # the preloaded track through temp files here, 8-10 MB each at 320 kbit/s, so 8 MiB is too
 # small. tmpfs only takes the RAM it holds; the cap stays a backstop against a runaway writer.
-mount -t tmpfs -o mode=1777,size=32m tmpfs /tmp 2>/dev/null || true
+mount_tmp
 mount -t tmpfs -o mode=0755,size=4m tmpfs /run 2>/dev/null || true  # already mounted by the kernel
 mkdir -p /mnt/nv /run/soundtap
 set_kernel_params
