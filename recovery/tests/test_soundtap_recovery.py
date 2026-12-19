@@ -713,6 +713,15 @@ class Bundles(Fixture):
             bundle.load(self.dir / "bundle")
         self.assertIn("does not match", str(caught.exception))
 
+    def test_external_session_directory_is_refused(self) -> None:
+        """Session images cannot escape the bundle through a directory link."""
+        folder = self.dir / "bundle"
+        outside = self.dir / "external-session"
+        (folder / "backup1").rename(outside)
+        (folder / "backup1").symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(bundle.RecoveryError):
+            bundle.load(folder)
+
     def test_non_object_metadata_is_refused(self) -> None:
         """Malformed metadata yields a recovery error."""
         for value in (None, [], 42, "text", True):

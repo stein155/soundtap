@@ -9,6 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Changed
 
+- Rescue bundles must keep their session images inside the bundle directory.
 - The desktop app connects to speakers on private or link-local networks and at soundtap.local or a speaker's own .local name; router names such as kitchen.lan are not reached.
 
 ### Fixed

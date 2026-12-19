@@ -97,6 +97,9 @@ def load(directory: Path) -> Bundle:
     wanted = image_names()
     for rel in wanted:
         path = directory / rel
+        if not path.resolve().is_relative_to(directory.resolve()):
+            msg = f"{path} points outside the rescue bundle"
+            raise RecoveryError(msg)
         if path.is_symlink() or not path.is_file():
             msg = f"{path} is missing or a symlink"
             raise RecoveryError(msg)
