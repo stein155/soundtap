@@ -5,6 +5,8 @@
 //! strings id, name and model (ADR 0043). The web view asks through the `find_speakers`
 //! command, as the phone app asks Bonjour or `NsdManager`.
 
+use std::borrow::Borrow;
+use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 
 use mdns_sd::{ServiceDaemon, ServiceEvent};
@@ -48,12 +50,27 @@ fn collect_events(mut next: impl FnMut() -> Option<Option<Found>>) -> Vec<Found>
     found
 }
 
+/// The address to reach a speaker at: the lowest one the desktop app may talk to (private,
+/// link-local or 192.0.2.1, as `src/desktop/http.ts` and the capability allow). Filtering comes
+/// first, so an address out of scope never hides one in scope.
+fn pick_address<A: Borrow<Ipv4Addr>>(addresses: impl IntoIterator<Item = A>) -> Option<Ipv4Addr> {
+    addresses
+        .into_iter()
+        .map(|a| *a.borrow())
+        .filter(|a| a.is_private() || a.is_link_local() || *a == Ipv4Addr::new(192, 0, 2, 1))
+        .min()
+}
+
 fn found_event(event: ServiceEvent) -> Option<Found> {
     let ServiceEvent::ServiceResolved(info) = event else {
         return None;
     };
     // soundtapd's registry and device proxy are IPv4 only (ADR 0043).
-    let ip = info.get_addresses_v4().into_iter().min()?.to_string();
+    let ip = pick_address(info.get_addresses_v4())?.to_string();
+    let port = info.get_port();
+    if port == 0 {
+        return None;
+    }
     let text = |key: &str| {
         info.get_property_val_str(key)
             .unwrap_or_default()
@@ -70,7 +87,7 @@ fn found_event(event: ServiceEvent) -> Option<Found> {
         });
     Some(Found {
         ip,
-        port: info.get_port(),
+        port,
         id: text("id"),
         name,
         model: text("model"),
@@ -93,6 +110,44 @@ pub async fn find_speakers(for_ms: u64) -> Result<Vec<Found>, String> {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn address_in_scope_is_chosen_before_the_lowest() {
+        let ip = |a: &str| a.parse::<Ipv4Addr>().unwrap();
+        // 8.8.8.8 and 100.64.0.1 are lower or higher than the good one and must not win or hide it.
+        assert_eq!(
+            pick_address([
+                ip("100.64.0.1"),
+                ip("192.168.1.20"),
+                ip("8.8.8.8"),
+                ip("10.0.0.9")
+            ]),
+            Some(ip("10.0.0.9"))
+        );
+        for good in [
+            "10.1.2.3",
+            "172.16.0.1",
+            "172.31.255.1",
+            "192.168.0.1",
+            "169.254.1.2",
+            "192.0.2.1",
+        ] {
+            assert_eq!(pick_address([ip(good)]), Some(ip(good)), "{good}");
+        }
+        for bad in [
+            "8.8.8.8",
+            "172.32.0.1",
+            "100.64.0.1",
+            "127.0.0.1",
+            "0.0.0.0",
+            "224.0.0.251",
+            "192.0.2.2",
+            "255.255.255.255",
+        ] {
+            assert_eq!(pick_address([ip(bad)]), None, "{bad}");
+        }
+        assert_eq!(pick_address(Vec::<&Ipv4Addr>::new()), None);
+    }
 
     #[test]
     fn duplicate_addresses_keep_first_and_closed_channel_ends_search() {

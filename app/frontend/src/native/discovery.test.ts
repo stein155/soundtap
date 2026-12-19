@@ -189,10 +189,38 @@ describe('advertised address and port', () => {
     expect(stock).toHaveBeenCalledWith({ service: 'kitchen', ip: '10.0.0.9' });
   });
 
-  it('refuses loopback, unspecified and multicast addresses', () => {
-    for (const ip of ['127.0.0.1', '0.0.0.0', '224.0.0.251']) {
+  it('refuses addresses outside private, link-local and the setup address', () => {
+    for (const ip of [
+      '127.0.0.1',
+      '0.0.0.0',
+      '224.0.0.251',
+      '8.8.8.8',
+      '100.64.0.1',
+      '172.32.0.1',
+      '192.0.2.2',
+    ]) {
       expect(heard({ ipv4: [ip], addresses: [ip] })).not.toHaveBeenCalled();
     }
+  });
+
+  it('accepts every address of the scope, and filters before it chooses', () => {
+    for (const ip of [
+      '10.1.2.3',
+      '172.16.0.1',
+      '172.31.0.1',
+      '192.168.0.1',
+      '169.254.1.2',
+      '192.0.2.1',
+    ]) {
+      expect(heard({ ipv4: [ip], addresses: [] }).mock.calls[0]![0].ip).toBe(ip);
+    }
+    // A public address first, in either list, does not hide the one behind it.
+    const onFound = heard({ ipv4: ['8.8.8.8'], addresses: ['8.8.4.4', '10.0.0.7'] });
+    expect(onFound.mock.calls[0]![0].ip).toBe('10.0.0.7');
+    const stock = vi.fn();
+    browseStock({ onFound: stock, onLost: vi.fn() });
+    h.state.browsers.at(-1)!.emit('resolved', service({ ipv4: ['8.8.8.8', '192.168.1.4'] }));
+    expect(stock).toHaveBeenCalledWith({ service: 'kitchen', ip: '192.168.1.4' });
   });
 
   it('refuses a port that is no port', () => {

@@ -8,6 +8,7 @@
 
 import { getIpAddressAsync } from 'expo-network';
 import Zeroconf, { type Service } from 'react-native-zeroconf';
+import { isSpeakerIPv4 } from '../lib/speakerAddress';
 import { stockInfo, type StockSpeaker } from '../lib/install/stock';
 // Where a speaker answers: its IPv4 address and HTTP port.
 export interface Target {
@@ -23,21 +24,10 @@ export interface FoundSpeaker extends Target {
 }
 
 // soundtapd's registry and device proxy are IPv4 only (ADR 0043), and so is the app. An
-// announcement is input from the LAN: take the first usable IPv4 address of either list,
-// never loopback, unspecified or multicast ones, and a port that fits. An octet with a
-// leading zero is refused: stacks read 010 as octal, so the address would mean another host.
+// announcement is input from the LAN: take the first IPv4 address of either list that is in
+// the scope of lib/speakerAddress.ts, so one out of scope never hides a usable one.
 function ipv4Of(s: Service): string | null {
-  const usable = (a: string) => {
-    const o = a.split('.');
-    return (
-      o.length === 4 &&
-      o.every((n) => /^(?:0|[1-9]\d{0,2})$/.test(n) && Number(n) <= 255) &&
-      Number(o[0]) !== 0 &&
-      Number(o[0]) !== 127 &&
-      Number(o[0]) < 224
-    );
-  };
-  return [...(s.ipv4 ?? []), ...(s.addresses ?? [])].find(usable) ?? null;
+  return [...(s.ipv4 ?? []), ...(s.addresses ?? [])].find(isSpeakerIPv4) ?? null;
 }
 
 function speakerOf(s: Service): FoundSpeaker | null {

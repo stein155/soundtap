@@ -9,6 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- The desktop app and the phone app now agree on which announced address to use for a speaker: an address outside private, link-local or setup ranges no longer hides a usable one.
 - After you add or remove a favorite and the speaker does not answer straight away, the favorites list now reads again by itself after fifteen seconds instead of showing the old list until your next action.
 
 ## [v0.1.0-alpha.38] - 2026-12-19

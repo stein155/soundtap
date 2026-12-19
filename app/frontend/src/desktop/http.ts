@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { fetch as nativeFetch } from '@tauri-apps/plugin-http';
+import { isSpeakerIPv4 } from '../lib/speakerAddress';
 import { EventParser } from './eventParser';
 
 // The desktop app's requests to a speaker go out from Rust, not from the web view. A web
@@ -15,24 +16,6 @@ function urlOf(input: RequestInfo | URL): string {
   return input instanceof URL ? input.href : input.url;
 }
 
-function isLocalIP(hostname: string): boolean {
-  const parts = hostname.split('.').map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255))
-    return false;
-  return isLocalRange(parts);
-}
-
-function isLocalRange(parts: number[]): boolean {
-  const [a, b, c, d] = parts;
-  return (
-    a === 10 ||
-    (a === 172 && b !== undefined && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 169 && b === 254) ||
-    (a === 192 && b === 0 && c === 2 && d === 1)
-  );
-}
-
 // Speakers use IPv4 on the local network or an mDNS name: soundtap.local or the speaker's own
 // <name>.local.
 function isSpeaker(url: string): boolean {
@@ -42,7 +25,7 @@ function isSpeaker(url: string): boolean {
   return (
     parsed.hostname.endsWith('.local') ||
     /^\[(?:f[cd]|fe[89ab])[0-9a-f:]+\]$/u.test(parsed.hostname) ||
-    isLocalIP(parsed.hostname)
+    isSpeakerIPv4(parsed.hostname)
   );
 }
 
