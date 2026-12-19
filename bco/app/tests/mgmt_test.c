@@ -321,6 +321,30 @@ int main(void)
     for (unsigned i = 0; i + 4 <= n; i++) assert(memcmp(r + i, "\x5a\x5a\x5a\x5a", 4)); /* the long secret never */
     nv_present = 0;
     n = ask(17, 0, 0, r); assert(n == MGMT_HDR + 2 && r[6] == 1 && r[7] == 0);
+    /* Duplicate requests as raw bytes: the driver resends a state-changing request with the same
+     * type and seq when it missed the reply. The kept reply comes back byte for byte and nothing runs twice. */
+    {
+        const unsigned char forget[MGMT_HDR] = {1, 4, 0x70, 0x01, 0, 0}, stop[MGMT_HDR] = {1, 7, 0x70, 0x01, 0, 0},
+                            status[MGMT_HDR] = {1, 5, 0x70, 0x01, 0, 0}, cut[MGMT_HDR] = {1, 4, 0x70, 0x01, 0, 9};
+        unsigned char a[MGMT_MAX], b[MGMT_MAX];
+        unsigned base = fake_leaves, na, nb;
+        na = mgmt_handle(forget, sizeof forget, a);
+        assert(na == MGMT_HDR + 1 && a[0] == 1 && a[1] == (4 | 0x80) && a[2] == 0x70 && a[3] == 0x01 &&
+               a[4] == 0 && a[5] == 1 && a[6] == 0 && fake_leaves == base + 1);
+        nb = mgmt_handle(forget, sizeof forget, b);                         /* the resend */
+        assert(nb == na && !memcmp(a, b, na) && fake_leaves == base + 1);
+        mgmt_handle(status, sizeof status, b);                              /* a query in between */
+        nb = mgmt_handle(forget, sizeof forget, b);
+        assert(nb == na && !memcmp(a, b, na) && fake_leaves == base + 1);   /* does not drop the kept reply */
+        assert(mgmt_handle(cut, sizeof cut, b) == 0 && fake_leaves == base + 1); /* length past the end: no reply */
+        nb = mgmt_handle(stop, sizeof stop, b);                             /* same seq, other type: not a duplicate */
+        assert(nb == MGMT_HDR + 1 && b[1] == (7 | 0x80) && b[3] == 0x01);
+        nb = mgmt_handle(forget, sizeof forget, b);                         /* only the newest reply is kept */
+        assert(nb == MGMT_HDR + 1 && b[1] == (4 | 0x80) && fake_leaves == base + 2);
+        unsigned char fresh[MGMT_HDR] = {1, 4, 0x70, 0x02, 0, 0};
+        mgmt_handle(fresh, sizeof fresh, b);                                /* a new seq runs again */
+        assert(fake_leaves == base + 3);
+    }
     puts("mgmt ok");
     return 0;
 }
