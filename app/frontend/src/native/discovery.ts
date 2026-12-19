@@ -22,10 +22,26 @@ export interface FoundSpeaker extends Target {
   model: string;
 }
 
-// soundtapd's registry and device proxy are IPv4 only (ADR 0043), and so is the app.
+// soundtapd's registry and device proxy are IPv4 only (ADR 0043), and so is the app. An
+// announcement is input from the LAN: take the first usable IPv4 address of either list,
+// never loopback, unspecified or multicast ones, and a port that fits.
+function ipv4Of(s: Service): string | null {
+  const usable = (a: string) => {
+    const o = a.split('.');
+    return (
+      o.length === 4 &&
+      o.every((n) => /^\d{1,3}$/.test(n) && Number(n) <= 255) &&
+      Number(o[0]) !== 0 &&
+      Number(o[0]) !== 127 &&
+      Number(o[0]) < 224
+    );
+  };
+  return [...(s.ipv4 ?? []), ...(s.addresses ?? [])].find(usable) ?? null;
+}
+
 function speakerOf(s: Service): FoundSpeaker | null {
-  const ip = s.ipv4?.[0] ?? s.addresses?.find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
-  if (!ip || !s.port) return null;
+  const ip = ipv4Of(s);
+  if (!ip || !Number.isInteger(s.port) || s.port < 1 || s.port > 65535) return null;
   return {
     service: s.name,
     ip,
@@ -70,6 +86,8 @@ function browseType(
     .then((a) => {
       if (stopped) return;
       onAccess?.(a);
+      // The owner refused: a scan would only fail, and the screen says how to allow it.
+      if (a === 'denied') return;
       zc.scan(type, 'tcp', 'local.');
     });
   return () => {
@@ -113,7 +131,7 @@ export function browseStock({
   return browseType(
     'soundtouch',
     (s) => {
-      const ip = s.ipv4?.[0] ?? s.addresses?.find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
+      const ip = ipv4Of(s);
       if (ip) onFound({ service: s.name, ip });
     },
     onLost

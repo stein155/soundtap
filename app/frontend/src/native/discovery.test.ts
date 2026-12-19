@@ -85,6 +85,7 @@ describe('browse', () => {
     browse({ onFound: vi.fn(), onLost: vi.fn(), onAccess });
     await settle();
     expect(onAccess).toHaveBeenCalledWith('denied');
+    expect(h.state.browsers[0]!.scans).toEqual([]);
   });
 
   it('treats a failed permission check as unknown and still scans', async () => {
@@ -150,6 +151,50 @@ describe('browse', () => {
     zc.emit('resolved', service({ ipv4: [], addresses: ['fe80::1'] }));
     zc.emit('resolved', service({ port: 0 }));
     expect(onFound).not.toHaveBeenCalled();
+  });
+});
+
+describe('advertised address and port', () => {
+  const heard = (over: Record<string, unknown>) => {
+    const onFound = vi.fn();
+    browse({ onFound, onLost: vi.fn() });
+    h.state.browsers.at(-1)!.emit('resolved', service(over));
+    return onFound;
+  };
+
+  it('skips an address in the IPv4 list that is no usable IPv4 address', () => {
+    const onFound = heard({ ipv4: ['999.1.1.1', '192.168.1.30'], addresses: [] });
+    expect(onFound.mock.calls[0]![0].ip).toBe('192.168.1.30');
+  });
+
+  it('falls back to the plain address list only for a valid address', () => {
+    expect(heard({ ipv4: [], addresses: ['1.2.3.999', '10.0.0.7'] }).mock.calls[0]![0].ip).toBe(
+      '10.0.0.7'
+    );
+    expect(heard({ ipv4: [], addresses: ['1.2.3.999', 'fe80::1'] })).not.toHaveBeenCalled();
+  });
+
+  it('refuses loopback, unspecified and multicast addresses', () => {
+    for (const ip of ['127.0.0.1', '0.0.0.0', '224.0.0.251']) {
+      expect(heard({ ipv4: [ip], addresses: [ip] })).not.toHaveBeenCalled();
+    }
+  });
+
+  it('refuses a port that is no port', () => {
+    for (const port of [0, -1, 65536, 80.5, Number.NaN, '80']) {
+      expect(heard({ port })).not.toHaveBeenCalled();
+    }
+    expect(heard({ port: 65535 })).toHaveBeenCalled();
+  });
+
+  it('uses the same choice for a Bose speaker', () => {
+    const onFound = vi.fn();
+    browseStock({ onFound, onLost: vi.fn() });
+    h.state.browsers[0]!.emit(
+      'resolved',
+      service({ ipv4: ['999.1.1.1'], addresses: ['10.0.0.9'] })
+    );
+    expect(onFound).toHaveBeenCalledWith({ service: 'kitchen', ip: '10.0.0.9' });
   });
 });
 
