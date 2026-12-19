@@ -24,6 +24,8 @@ export default tseslint.config(
       'dist/',
       'node_modules/',
       '*.config.js',
+      // CommonJS, so app.config.js can require it, with its types beside it.
+      'tv-features.*',
       'metro.config.js',
       'src/lib/api/schema.d.ts',
       // The phone app and the app's side of a shared component: tsconfig.app.json checks them.

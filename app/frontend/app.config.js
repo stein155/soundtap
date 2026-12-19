@@ -6,6 +6,7 @@
 const { execFileSync } = require('node:child_process');
 const { copyFileSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
+const { makeFeaturesOptional } = require('./tv-features');
 const {
   AndroidConfig,
   withAndroidManifest,
@@ -123,12 +124,7 @@ private class RemoteFocus(flags: ReactNativeFeatureFlagsProvider) :
 function withTelevision(config) {
   config = withAndroidManifest(config, (mod) => {
     const manifest = mod.modResults.manifest;
-    const features = manifest['uses-feature'] ?? [];
-    for (const name of ['android.hardware.touchscreen', 'android.software.leanback']) {
-      if (!features.some((f) => f.$['android:name'] === name))
-        features.push({ $: { 'android:name': name, 'android:required': 'false' } });
-    }
-    manifest['uses-feature'] = features;
+    manifest['uses-feature'] = makeFeaturesOptional(manifest['uses-feature'] ?? []);
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
     app.$['android:banner'] = '@drawable/tv_banner';
     const main = AndroidConfig.Manifest.getMainActivityOrThrow(mod.modResults);

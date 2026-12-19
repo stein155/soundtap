@@ -14,6 +14,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Google Play no longer excludes landscape-only TVs or devices without Wi-Fi from the Android app because of hardware requirements.
+
 - On the SoundTouch 300, the station that was playing when SoundTap restarted the whole soundbar (because the soundbar refused SoundTap's input) now plays again by itself at the same volume once the bar is back. It does so only within three minutes and only if nothing else plays and the volume is unchanged; before, the bar came back in standby and the station had to be started again.
 
 ## [v0.1.0-alpha.37] - 2026-12-19
