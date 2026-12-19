@@ -713,6 +713,14 @@ class Bundles(Fixture):
             bundle.load(self.dir / "bundle")
         self.assertIn("does not match", str(caught.exception))
 
+    def test_non_object_metadata_is_refused(self) -> None:
+        """Malformed metadata yields a recovery error."""
+        for value in (None, [], 42, "text", True):
+            with self.subTest(value=value):
+                (self.dir / "bundle/bundle.json").write_text(json.dumps(value))
+                with self.assertRaises(bundle.RecoveryError):
+                    bundle.load(self.dir / "bundle")
+
     def test_a_bundle_for_another_plan_or_version_is_refused(self) -> None:
         """A bundle built for other sessions, or by another tool version, is not used."""
         meta = json.loads((self.dir / "bundle/bundle.json").read_text())

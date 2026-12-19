@@ -71,6 +71,11 @@ class Bundle:
         return sha256(self.file(rel))
 
 
+def image_names() -> list[str]:
+    """Return the image paths required in every bundle."""
+    return [f"{name}/{part}" for name in (*plan.bundle_sessions(), GENERIC) for part in ("u-boot.img", "MLO")]
+
+
 def load(directory: Path) -> Bundle:
     """Check a bundle directory completely and return it, or raise RecoveryError."""
     try:
@@ -79,6 +84,9 @@ def load(directory: Path) -> Bundle:
         msg = (f"no rescue bundle in {directory}: it comes with the release, or build one with "
                "recovery/scripts/build-bundle.sh (--bundle DIR points the tool at it)")
         raise RecoveryError(msg) from exc
+    if not isinstance(meta, dict):
+        msg = f"{directory}/bundle.json must contain an object"
+        raise RecoveryError(msg)
     if meta.get("format") != FORMAT or meta.get("version") != __version__:
         msg = f"{directory} was built for soundtap-recovery {meta.get('version')} (format {meta.get('format')}); this is {__version__}"
         raise RecoveryError(msg)
@@ -86,7 +94,7 @@ def load(directory: Path) -> Bundle:
         msg = f"{directory} holds U-Boots for another dump plan than this tool's: build the bundle again"
         raise RecoveryError(msg)
     table = sums(directory)
-    wanted = [f"{name}/{part}" for name in (*plan.bundle_sessions(), GENERIC) for part in ("u-boot.img", "MLO")]
+    wanted = image_names()
     for rel in wanted:
         path = directory / rel
         if path.is_symlink() or not path.is_file():
@@ -100,7 +108,7 @@ def load(directory: Path) -> Bundle:
 
 def seal(directory: Path) -> None:
     """Write bundle.json and SHA256SUMS for a directory of built images (maintainers; see build-bundle.sh)."""
-    names = [f"{name}/{part}" for name in (*plan.bundle_sessions(), GENERIC) for part in ("u-boot.img", "MLO")]
+    names = image_names()
     for rel in names:
         if not (directory / rel).is_file():
             msg = f"{directory / rel} is missing"
