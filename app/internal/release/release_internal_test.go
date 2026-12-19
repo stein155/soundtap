@@ -8,6 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -272,5 +274,32 @@ func TestCompiledKeys(t *testing.T) {
 
 	if ReservePublicKey != "" && ReservePublicKey == PublicKey {
 		t.Fatal("the reserve key is the active key: it reserves nothing")
+	}
+}
+
+// TestSharedStatementFixture verifies the same public fixture as recovery.
+func TestSharedStatementFixture(t *testing.T) {
+	data, err := os.ReadFile("../../../testdata/release/statement.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		PublicKey string `json:"public_key"`
+		Digest    string `json:"digest"`
+		Statement string `json:"statement"`
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Verify([]string{fixture.PublicKey}, fixture.Statement, KindCore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := hex.DecodeString(fixture.Digest)
+	if err != nil || got.Matches(digest) != nil || got.Version != "0.1.0" {
+		t.Fatalf("fixture: %v, %v", got, err)
+	}
+	if got.Matches(make([]byte, 32)) == nil {
+		t.Fatal("accepted another digest")
 	}
 }

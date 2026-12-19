@@ -192,6 +192,13 @@ class Signature(Fixture):
                 sig.check(text, digest, key)
             self.assertIn(why, str(caught.exception))
 
+    def test_shared_statement_fixture(self) -> None:
+        """The public statement also verifies in the Go release package."""
+        fixture = json.loads((ROOT / "testdata/release/statement.json").read_text())
+        self.assertEqual(sig.check(fixture["statement"], fixture["digest"], (fixture["public_key"],))["version"], "0.1.0")
+        with self.assertRaises(ValueError):
+            sig.check(fixture["statement"], "0" * 64, (fixture["public_key"],))
+
     def test_the_keys_are_soundtapds(self) -> None:
         """sig.KEYS is release.PublicKey and release.ReservePublicKey, in that order."""
         go = (ROOT / "app/internal/release/release.go").read_text()
