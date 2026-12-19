@@ -101,9 +101,10 @@ Before step 1, once the web UI is final for this release, refresh the README scr
 from it, in the PR that raises the version or one after it: `make screenshots` builds the web
 UI from the checkout (`make web`), serves it with a fake speaker, photographs it in a pinned
 Chromium ([`docs/tools/`](docs/tools/)) and rewrites the hero, features, screens, speakers and
-social-preview images in `docs/assets/`. Next to them it writes `docs/assets/screenshots.source`, the git
-trees of `app/frontend` and `docs/tools` they were made from; it refuses uncommitted changes
-under either. Look at the images, then commit `docs/assets`. Both `release.yml` and
+social-preview images in `docs/assets/`. Next to them it writes `docs/assets/screenshots.source`, a hash
+of the git trees of `app/frontend` and `docs/tools` they were made from, the frontend's unit tests
+(`*.test.ts(x)` under `app/frontend/src`, `app/frontend/src/__tests__/` and `app/frontend/src/test/`) left out; it refuses uncommitted changes under
+either, tests aside. Look at the images, then commit `docs/assets`. Both `release.yml` and
 `dry-run.sh` refuse a commit whose `app/frontend` or `docs/tools` differs from that record
 (`tools/release/screenshots.py check`), so a UI fix during the soak needs `make screenshots`
 again. The check proves which UI the images come from, not that they look right.

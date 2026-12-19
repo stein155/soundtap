@@ -10,25 +10,35 @@
 
 `make screenshots` builds the web UI (`make web`) from this checkout, photographs it with a
 fake speaker (docs/tools) and composes the README art into docs/assets. The record it leaves
-next to the images holds the git tree of each input, one `<path> <tree>` line per path:
-app/frontend, the UI itself, and docs/tools, the fake speaker and the shots. A release checks
-the record against the commit it releases (release.yml, dry-run.sh), so a UI or tool change
-since the screenshots were made fails until they are made again.
+next to the images holds a hash of each input, one `<path> <hash>` line per path: app/frontend,
+the UI itself, and docs/tools, the fake speaker and the shots. A release checks the record
+against the commit it releases (release.yml, dry-run.sh), so a UI or tool change since the
+screenshots were made fails until they are made again.
+
+The hash is the sha256 of `git ls-tree -r` of the path, without the frontend's unit tests:
+`*.test.ts` and `*.test.tsx` under app/frontend/src, and app/frontend/src/__tests__/ and
+app/frontend/src/test/. They never reach the built UI, so a change to a test alone keeps the
+screenshots current. Everything else counts, e2e/ (whatever its files are called), public/,
+the assets and the lockfile included.
 
 The record names source trees rather than a hash of the built dist: `make web` builds the dist
-from app/frontend alone, with npm's lockfile and a Node image pinned by digest, and git names
+from app/frontend alone, with npm's lockfile and a Node image pinned by digest, and git lists
 that tree for any commit in one command. A dist hash would make the release check build the
 UI again or unpack it from the rootfs. That is why `ready` refuses uncommitted changes under
-those paths: the record names HEAD's trees, which must be what was built.
+those paths, tests aside: the record names HEAD's trees, which must be what was built.
 """
 
 import argparse
+import hashlib
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 SOURCES = ("app/frontend", "docs/tools")
 RECORD = "docs/assets/screenshots.source"
+# The frontend's unit tests under app/frontend/src, which never reach the built UI.
+TESTS = re.compile(r"^app/frontend/src/(.*\.test\.tsx?$|__tests__/|test/)")
 
 
 class RefusedError(Exception):
@@ -45,8 +55,14 @@ def git(root: Path, *args: str) -> str:
 
 
 def trees(root: Path, rev: str) -> dict[str, str]:
-    """Return the git tree of each source path at rev."""
-    return {path: git(root, "rev-parse", f"{rev}:{path}") for path in SOURCES}
+    """Return the hash of each source path at rev, its frontend tests left out."""
+    found = {}
+    for path in SOURCES:
+        git(root, "rev-parse", f"{rev}:{path}")  # A path missing at rev is refused, as before.
+        entries = git(root, "ls-tree", "-r", "--full-tree", rev, "--", path).splitlines()
+        kept = "\n".join(e for e in entries if not TESTS.match(e.split("\t", 1)[1]))
+        found[path] = hashlib.sha256(kept.encode()).hexdigest()
+    return found
 
 
 def parse(text: str) -> dict[str, str]:
@@ -61,7 +77,9 @@ def parse(text: str) -> dict[str, str]:
 
 def ready(root: Path) -> None:
     """Raise RefusedError when the UI sources have uncommitted changes."""
-    dirty = git(root, "status", "--porcelain", "--", *SOURCES)
+    # One "XY path" entry per file, a rename as its two sides, so each path is judged alone.
+    status = git(root, "status", "--porcelain", "-z", "-uall", "--no-renames", "--", *SOURCES)
+    dirty = "\n".join(e for e in status.split("\0") if e and not TESTS.match(e.split(maxsplit=1)[1]))
     if dirty:
         raise RefusedError(
             "uncommitted changes under " + " and ".join(SOURCES)

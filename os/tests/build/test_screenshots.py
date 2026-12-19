@@ -31,6 +31,8 @@ class ScreenshotsTest(unittest.TestCase):
         self.repo = pathlib.Path(self.tmp.name)
         self.git("init", "-q")
         self.write("app/frontend/src/App.tsx", "export const App = 1;\n")
+        self.write("app/frontend/src/App.test.tsx", "test('App', () => {});\n")
+        self.write("app/frontend/e2e/shots.spec.ts", "// e2e\n")
         self.write("docs/tools/shoot.mjs", "// shots\n")
         self.write("docs/assets/screens.png", "old pixels\n")
         self.write("README.md", "# SoundTap\n")
@@ -83,8 +85,8 @@ class ScreenshotsTest(unittest.TestCase):
         done = self.run_script("check", commit)
         self.assertEqual(done.returncode, 0, done.stderr)
         record = self.git("show", f"{commit}:docs/assets/screenshots.source")
-        self.assertIn("app/frontend " + self.git("rev-parse", f"{commit}:app/frontend"), record)
-        self.assertIn("docs/tools " + self.git("rev-parse", f"{commit}:docs/tools"), record)
+        for path in ("app/frontend", "docs/tools"):
+            self.assertRegex(record, f"(?m)^{path} [0-9a-f]{{64}}$")
 
     def test_changes_elsewhere_keep_the_screenshots_current(self) -> None:
         """Changes outside the UI and the screenshot tools keep the screenshots current."""
@@ -105,6 +107,31 @@ class ScreenshotsTest(unittest.TestCase):
         self.assertNotIn("docs/tools", done.stderr.split("run make")[0])
         # The guard reads the record of the commit it checks.
         self.assertEqual(self.run_script("check", made).returncode, 0)
+
+    def test_a_change_to_frontend_tests_alone_keeps_the_screenshots_current(self) -> None:
+        """Edits to the frontend's tests alone, committed or not, keep the screenshots current and the record ready."""
+        self.make_screenshots()
+        tests = ("app/frontend/src/App.test.tsx", "app/frontend/src/lib/api.test.ts",
+                 "app/frontend/src/__tests__/app.integration.tsx", "app/frontend/src/test/setup.ts")
+        for path in tests:
+            self.write(path, "// a test changed\n")
+        self.assertEqual(self.run_script("ready").returncode, 0)
+        commit = self.commit("test: cover the home page")
+        done = self.run_script("check", commit)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_real_ui_change_still_counts(self) -> None:
+        """A UI source, any e2e or public file, or a file merely named like a test outside app/frontend/src still counts, uncommitted or committed."""
+        made = self.make_screenshots()
+        for path in ("app/frontend/src/App.tsx", "app/frontend/e2e/shots.spec.ts", "app/frontend/e2e/shots.test.ts",
+                     "app/frontend/public/src/test/icon.svg", "app/frontend/public/src/__tests__/a.svg",
+                     "app/frontend/src/testing.ts", "docs/tools/shoot.test.ts"):
+            with self.subTest(path=path):
+                self.write(path, f"// changed {path}\n")
+                self.assertEqual(self.run_script("ready").returncode, 1)
+                commit = self.commit("feat: change")
+                self.assertEqual(self.run_script("check", commit).returncode, 1)
+                self.git("reset", "-q", "--hard", made)
 
     def test_a_screenshot_tool_change_is_refused(self) -> None:
         """A change to the screenshot tools after the screenshots is refused."""
