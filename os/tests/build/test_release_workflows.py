@@ -443,6 +443,12 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertTrue(gate.rstrip().endswith('python3 tools/release/screenshots.py check "$GITHUB_SHA"'))
         self.assertIn("run=${BUILD_RUN:-$(gh run list", release)
 
+    def test_a_push_to_main_never_cancels_the_ci_of_the_commit_before(self) -> None:
+        """CI on main groups by commit, so the release commit's CI runs to the end; elsewhere a newer push still cancels."""
+        self.assertIn("  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}\n"
+                      "  cancel-in-progress: true\n", ci)
+        self.assertEqual(ci.count("concurrency:"), 1)
+
     def test_a_production_build_never_queues_behind_an_alpha(self) -> None:
         """The profile is part of Build's concurrency group, so a release's build starts at once."""
         self.assertIn("group: buildroot-nand-${{ github.ref }}-" + PROFILE, workflow)

@@ -19,8 +19,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels the run of a pull request or wip branch. On main each commit keeps its own
+# run: Release all and release.yml wait for CI on that exact commit, and a push after the release
+# commit used to cancel it under them.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
