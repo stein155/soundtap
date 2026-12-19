@@ -1,0 +1,9 @@
+Microsoft Store badge
+
+Microsoft and the Microsoft Store logo are trademarks of the Microsoft group of companies.
+The unmodified English dark badge in docs/assets/microsoft-store.svg is
+Microsoft's "Get it from Microsoft" badge, as served for linking to a Microsoft Store listing
+(https://get.microsoft.com/images/en-us%20dark.svg, documented in
+https://github.com/microsoft/app-store-badge) and is subject to Microsoft's
+trademark and brand guidelines:
+https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks

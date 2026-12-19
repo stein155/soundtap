@@ -7,7 +7,8 @@
 
 <p align="center">
   <a href="https://stein155.github.io/soundtap/installer/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-button-dark.svg"><img src="docs/assets/install-button-light.svg" alt="Install SoundTap" width="248" height="54"></picture></a>&emsp;
-  <a href="https://play.google.com/store/apps/details?id=app.soundtap"><img src="docs/assets/google-play.svg" alt="Get it on Google Play" width="182" height="54"></a>
+  <a href="https://play.google.com/store/apps/details?id=app.soundtap"><img src="docs/assets/google-play.svg" alt="Get it on Google Play" width="182" height="54"></a>&emsp;
+  <a href="https://apps.microsoft.com/detail/9p9xnv4phv3n"><img src="docs/assets/microsoft-store.svg" alt="Get it from Microsoft" width="198" height="54"></a>
 </p>
 
 <p align="center">
@@ -127,4 +128,4 @@ independent project, **not affiliated with, endorsed by or sponsored by Bose Cor
 *Bose* and *SoundTouch* are trademarks of Bose Corporation, used only to identify the speakers
 SoundTap runs on. Installing alternative firmware is at your own risk.
 
-<sub>Google Play and the Google Play logo are trademarks of Google LLC.</sub>
+<sub>Google Play and the Google Play logo are trademarks of Google LLC. Microsoft and the Microsoft Store logo are trademarks of the Microsoft group of companies.</sub>
