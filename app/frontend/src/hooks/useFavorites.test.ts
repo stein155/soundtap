@@ -30,6 +30,51 @@ describe('useFavorites', () => {
     vi.useRealTimers();
   });
 
+  it('reads again after a favorite was saved and the refresh failed', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.addFavorite).mockResolvedValue(undefined);
+    vi.mocked(api.getFavorites)
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue([recentEntry({ name: 'New' })]);
+    const { result } = renderHook(() => useFavorites('Kitchen', vi.fn()));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    await act(async () =>
+      result.current.add({ source: 'TUNEIN', location: 's1', name: 'New', art: '' })
+    );
+    expect(result.current.items).toHaveLength(0);
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    expect(result.current.items).toEqual([recentEntry({ name: 'New' })]);
+    // One timer: nothing reads again once the list is there.
+    await act(async () => vi.advanceTimersByTimeAsync(60000));
+    expect(api.getFavorites).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+
+  it('drops the retry of a failed refresh when another speaker is selected', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.addFavorite).mockResolvedValue(undefined);
+    vi.mocked(api.getFavorites)
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce([recentEntry({ name: 'Living' })]);
+    const { result, rerender } = renderHook(({ speaker }) => useFavorites(speaker, vi.fn()), {
+      initialProps: { speaker: 'Kitchen' },
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    await act(async () =>
+      result.current.add({ source: 'TUNEIN', location: 's1', name: 'New', art: '' })
+    );
+    rerender({ speaker: 'Living' });
+    await act(async () => vi.advanceTimersByTimeAsync(60000));
+    expect(result.current.items).toEqual([recentEntry({ name: 'Living' })]);
+    expect(api.getFavorites).toHaveBeenCalledTimes(3);
+    expect(api.getFavorites).toHaveBeenLastCalledWith('Living');
+    vi.useRealTimers();
+  });
+
   const held = () => {
     let answer: (list: RecentEntry[] | null) => void = vi.fn();
     const read = new Promise<RecentEntry[] | null>((resolve) => {

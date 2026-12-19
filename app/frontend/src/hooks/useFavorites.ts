@@ -34,16 +34,24 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
     if (list) setRead({ speaker, items: recentItems(list) });
     return !list;
   }, [speaker]);
+  // The selection's read: one pending retry per selection. A read that fails, whoever asked
+  // for it, is read again after RETRY_MS, and a newer read takes the place of that wait.
+  const refresh = useRef<(() => Promise<void>) | undefined>(undefined);
   useEffect(() => {
     selected.current = speaker;
     let live = true;
     let id: ReturnType<typeof setTimeout> | undefined;
-    const fetchList = () => {
-      void load().then((retry) => {
-        if (live && retry) id = setTimeout(fetchList, RETRY_MS);
+    const run = async (): Promise<void> => {
+      clearTimeout(id);
+      await load().then((retry) => {
+        if (live && retry)
+          id = setTimeout(() => {
+            void run();
+          }, RETRY_MS);
       });
     };
-    fetchList();
+    refresh.current = run;
+    void run();
     return () => {
       live = false;
       selected.current = null;
@@ -51,14 +59,16 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
     };
   }, [load, speaker]);
   const add = async (entry: FavoriteEntry) => {
+    const again = refresh.current;
     await addFavorite(entry, speaker).catch(failed);
-    await load();
+    await again?.();
   };
   const remove = async (item: RecentItem) => {
     const location = item.locations.at(0);
     if (location === undefined) return; // nothing on the speaker to point at
+    const again = refresh.current;
     await removeFavorite(item.source, location, speaker).catch(failed);
-    await load();
+    await again?.();
   };
   const known = read?.speaker === speaker;
   return { items: known ? read.items : [], loading: !known, add, remove };

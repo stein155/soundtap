@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- After you add or remove a favorite and the speaker does not answer straight away, the favorites list now reads again by itself after fifteen seconds instead of showing the old list until your next action.
+
 ## [v0.1.0-alpha.38] - 2026-12-19
 
 ### Changed
