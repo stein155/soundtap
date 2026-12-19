@@ -3,7 +3,6 @@
 
 """detect, backup and verify. Nothing here writes the board's NAND."""
 
-import hashlib
 import json
 import os
 import shutil
@@ -14,13 +13,12 @@ from pathlib import Path
 
 from . import __version__, plan, session
 from ._restore import R
-from .bundle import RecoveryError
+from .bundle import CHUNK, RecoveryError, sha256
 
 MANIFEST = "manifest.json"
 SUMS = "SHA256SUMS"
 PARTIAL = ".partial"
 FORMAT = 1
-CHUNK = 1 << 20
 
 
 def crc32(path: Path) -> int:
@@ -30,15 +28,6 @@ def crc32(path: Path) -> int:
         while chunk := handle.read(CHUNK):
             crc = zlib.crc32(chunk, crc)
     return crc & 0xFFFFFFFF
-
-
-def sha256(path: Path) -> str:
-    """Return the SHA-256 of a file as lowercase hex."""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(CHUNK):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def file_name(index: int) -> str:

@@ -674,6 +674,38 @@ class Bundles(Fixture):
             bundle.load(self.dir / "nowhere")
         self.assertIn("build-bundle.sh", str(caught.exception))
 
+    def test_the_digest_streams_empty_and_multi_chunk_files(self) -> None:
+        """sha256 equals hashlib's on an empty file and on one of several chunks; any read of the file without a size, or above one chunk, fails."""
+        real_open = open
+
+        class Chunked:
+            """An open file that only reads a bounded chunk at a time."""
+
+            def __init__(self, handle: object) -> None:
+                self.handle = handle
+
+            def __enter__(self) -> "Chunked":
+                return self
+
+            def __exit__(self, *_: object) -> None:
+                self.handle.close()
+
+            def read(self, size: int = -1) -> bytes:
+                if not 0 < size <= bundle.CHUNK:
+                    msg = f"whole or oversized read: {size}"
+                    raise AssertionError(msg)
+                return self.handle.read(size)
+
+        def chunked_open(file: object, mode: str = "r", *args: object, **kwargs: object) -> object:
+            return Chunked(real_open(file, mode, *args, **kwargs))
+
+        for size in (0, 1, bundle.CHUNK, 3 * bundle.CHUNK + 5):
+            path = self.dir / f"blob{size}"
+            path.write_bytes(bytes(range(256)) * (size // 256) + b"x" * (size % 256))
+            want = hashlib.sha256(path.read_bytes()).hexdigest()
+            with self.subTest(size=size), mock.patch("builtins.open", chunked_open), mock.patch("io.open", chunked_open):
+                self.assertEqual(bundle.sha256(path), want)
+
     def test_a_changed_image_is_refused(self) -> None:
         """An image that no longer matches SHA256SUMS never reaches the loader."""
         (self.dir / "bundle/backup1/u-boot.img").write_text("x")
