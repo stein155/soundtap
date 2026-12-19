@@ -29,6 +29,15 @@ GENERIC = "restore"
 HERE = Path(__file__).resolve().parents[1]
 
 
+def _digest(path: Path) -> str:
+    """Hash a bundle file without loading it into memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 class RecoveryError(Exception):
     """A refusal or a failure with a sentence an owner can act on; nothing was written to the board."""
 
@@ -58,7 +67,7 @@ class Bundle:
 
     def digest(self, rel: str) -> str:
         """Return the SHA-256 of a bundle file."""
-        return hashlib.sha256(self.file(rel).read_bytes()).hexdigest()
+        return _digest(self.file(rel))
 
 
 def load(directory: Path) -> Bundle:
@@ -82,7 +91,7 @@ def load(directory: Path) -> Bundle:
         if path.is_symlink() or not path.is_file():
             msg = f"{path} is missing or a symlink"
             raise RecoveryError(msg)
-        if table.get(rel) != hashlib.sha256(path.read_bytes()).hexdigest():
+        if table.get(rel) != _digest(path):
             msg = f"{rel} does not match {directory / 'SHA256SUMS'}"
             raise RecoveryError(msg)
     return Bundle(directory)
@@ -95,6 +104,6 @@ def seal(directory: Path) -> None:
         if not (directory / rel).is_file():
             msg = f"{directory / rel} is missing"
             raise RecoveryError(msg)
-    (directory / "SHA256SUMS").write_text("".join(f"{hashlib.sha256((directory / rel).read_bytes()).hexdigest()}  {rel}\n" for rel in names))
+    (directory / "SHA256SUMS").write_text("".join(f"{_digest(directory / rel)}  {rel}\n" for rel in names))
     meta = {"format": FORMAT, "version": __version__, "sessions": plan.bundle_sessions()}
     (directory / "bundle.json").write_text(json.dumps(meta, indent=2) + "\n")

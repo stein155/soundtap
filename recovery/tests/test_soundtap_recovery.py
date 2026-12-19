@@ -668,6 +668,21 @@ class Write(Fixture):
 class Bundles(Fixture):
     """The bundle is only used whole and as built for this tool."""
 
+    def test_manifest_hashes_empty_and_large_files_without_read_bytes(self) -> None:
+        """Sealing, loading and digesting agree for empty and multi-chunk files."""
+        folder = self.dir / "bundle"
+        paths = [folder / "backup1/MLO", folder / "backup1/u-boot.img"]
+        data = [b"", b"abc" * 800000]
+        for path, content in zip(paths, data):
+            path.write_bytes(content)
+        with mock.patch.object(Path, "read_bytes", side_effect=AssertionError("whole-file read")):
+            bundle.seal(folder)
+            checked = bundle.load(folder)
+            for path, content in zip(paths, data):
+                rel = str(path.relative_to(folder))
+                self.assertEqual(checked.digest(rel), hashlib.sha256(content).hexdigest())
+                self.assertEqual(bundle.sums(folder)[rel], hashlib.sha256(content).hexdigest())
+
     def test_a_missing_bundle_says_where_it_comes_from(self) -> None:
         """No bundle.json: the error names the release and the build script."""
         with self.assertRaises(bundle.RecoveryError) as caught:
