@@ -336,7 +336,7 @@ test-web:
 		--env npm_config_update_notifier=false --volume "$(ROOT):/work" --workdir /tmp "$(NODE_IMAGE)" sh -euc '\
 		cp -a /work/app/frontend /tmp/frontend && cd /tmp/frontend && rm -rf node_modules && \
 		mkdir -p /tmp/internal/web && cp /work/app/internal/web/openapi.json /tmp/internal/web/ && \
-		npm ci --ignore-scripts --no-audit --no-fund && npm run lint && npm run format:check && \
+		npm ci --ignore-scripts --no-audit --no-fund && npx eslint . && npm run format:check && \
 		npm run typecheck && npm run typecheck:app && \
 		npm run typecheck:desktop && npm test && npm run build'
 
