@@ -1,10 +1,12 @@
 # Test map
 
-What is tested, where the tests live, and how to run them. Every command runs in Docker;
-nothing needs a speaker unless the row says so.
+What is tested, where the tests live, and how to run them. `make test` runs
+`test-go`, `test-go-race`, `test-web`, `test-e2e`, `test-shell` and `test-bco`;
+it needs no speaker or built image. The loader test and direct npm command below
+run on the host; other commands may use Docker.
 
 ```sh
-make test         # everything below that needs no speaker and no built image
+make test
 make test-go      # Go: the daemon soundtapd (app/); make test-go-race runs its tests under -race
 make test-web     # the web UI (app/frontend)
 make test-e2e     # the web UI end to end: Playwright against the demo speaker (docs/tools)
@@ -23,7 +25,7 @@ CI calls the same entry points: each job of `build-stu.yml` runs one step of
 green `tools/ci/run-ci.sh` here is a green CI run there. Without arguments the script runs every
 step side by side, each into `output/ci/<step>.log` (the web build goes to a scratch directory,
 not the Go embed directory), so a run takes as long as its slowest step, not the sum.
-`make lint` is separate from `make test`: formatting and static analysis, not tests.
+`make lint` is separate from `make test` and includes `cargo test` alongside formatting and static analysis.
 `tools/ci/run-build.sh` builds the image and the package and runs the install gate, in Build, in
 the OS build of a pull request and on a build host ([ADR 0011](../../decisions/0011-one-buildroot-pipeline.md)).
 
