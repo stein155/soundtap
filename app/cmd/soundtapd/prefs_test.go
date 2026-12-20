@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/btctl"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
@@ -83,6 +84,27 @@ func TestAutoOffActivity(t *testing.T) {
 				t.Fatalf("activity = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+// A BlueZ that cannot be asked (nil list) keeps no paused Bluetooth session from auto-off.
+func TestAutoOffPhoneConnected(t *testing.T) {
+	t.Parallel()
+
+	idle := btctl.Device{Address: "02:00:00:00:00:01", Name: "Phone", Connected: false, Path: ""}
+	linked := idle
+	linked.Connected = true
+
+	if phoneConnected(nil) {
+		t.Fatal("an unreachable BlueZ counted as a connected phone")
+	}
+
+	if phoneConnected([]btctl.Device{idle}) {
+		t.Fatal("a paired phone that is not connected counted")
+	}
+
+	if !phoneConnected([]btctl.Device{idle, linked}) {
+		t.Fatal("a connected phone did not count")
 	}
 }
 

@@ -47,12 +47,21 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 
 	if err != nil {
 		a.log.Warn("bluetooth takeover: no device list", "err", err)
+		// A transport needs an encrypted link, so its phone plays now: its departure must
+		// still end Bluetooth. Only the eviction waits for the next transport.
+		a.ownAudio(newcomer)
 
-		return // the next transport decides again
+		return
 	}
 
 	dev := objs[newcomer][deviceIface]
-	if !isTrue(dev["Connected"]) || !isTrue(dev["Paired"]) || !isTrue(dev["Trusted"]) {
+	if !isTrue(dev["Connected"]) || !isTrue(dev["Paired"]) {
+		return
+	}
+
+	a.ownAudio(newcomer)
+
+	if !isTrue(dev["Trusted"]) {
 		return
 	}
 
@@ -69,6 +78,10 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 
 		_, err := conn.Call(cctx, service, path, deviceIface, "Disconnect")
 		if err != nil {
+			a.mu.Lock()
+			delete(a.takenOver, path)
+			a.mu.Unlock()
+
 			a.log.Warn("bluetooth takeover", "device", path, "err", err)
 		}
 	})
@@ -84,16 +97,52 @@ func transportDevice(sig *dbus.Signal) dbus.ObjectPath {
 	path, _ := sig.Body[0].(dbus.ObjectPath)
 	ifaces, _ := sig.Body[1].(map[string]map[string]dbus.Variant)
 
-	rest, ok := strings.CutPrefix(string(path), string(adapterPath)+"/")
-	_, transport := ifaces[transportIface]
+	return transportOwner(path, ifaces)
+}
 
-	if !ok || !transport || !strings.HasPrefix(rest, "dev_") {
+func transportOwner(path dbus.ObjectPath, ifaces map[string]map[string]dbus.Variant) dbus.ObjectPath {
+	if _, transport := ifaces[transportIface]; !transport {
+		return ""
+	}
+
+	return deviceOf(path)
+}
+
+// deviceOf is the adapter's device an object belongs to (/org/bluez/hci0/dev_XX/player0
+// gives /org/bluez/hci0/dev_XX); "" for an object outside a device.
+func deviceOf(path dbus.ObjectPath) dbus.ObjectPath {
+	rest, ok := strings.CutPrefix(string(path), string(adapterPath)+"/")
+	if !ok || !strings.HasPrefix(rest, "dev_") {
 		return ""
 	}
 
 	dev, _, _ := strings.Cut(rest, "/")
 
 	return adapterPath + "/" + dbus.ObjectPath(dev)
+}
+
+// ownAudio records that path's phone now plays: its departure ends Bluetooth, and any
+// earlier phone's grace is over.
+func (a *Agent) ownAudio(path dbus.ObjectPath) {
+	a.mu.Lock()
+	a.audioDevices[path] = true
+	clear(a.departed)
+	close(a.phoneBack)
+	a.phoneBack = make(chan struct{})
+	a.mu.Unlock()
+}
+
+// notePhone tells OnPhoneChanged when an AVRCP status comes from another phone than the
+// last one, before that status is handed on.
+func (a *Agent) notePhone(path dbus.ObjectPath) {
+	a.mu.Lock()
+	previous, changed := a.phone, a.phoneChanged
+	a.phone = path
+	a.mu.Unlock()
+
+	if previous != "" && previous != path && changed != nil {
+		changed()
+	}
 }
 
 // expectGone notes that path is being disconnected for a takeover.
@@ -112,13 +161,12 @@ func (a *Agent) expectGone(path dbus.ObjectPath) {
 	a.takenOver[path] = now.Add(takeoverForget)
 }
 
-// wasTakenOver reports, once, whether path's disconnect was a takeover's.
+// wasTakenOver reports whether path's disconnect was a takeover's.
 func (a *Agent) wasTakenOver(path dbus.ObjectPath) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	until, ok := a.takenOver[path]
-	delete(a.takenOver, path)
 
 	return ok && a.now().Before(until)
 }

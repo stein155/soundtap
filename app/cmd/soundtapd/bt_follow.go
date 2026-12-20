@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/btstandby"
 	"github.com/stein155/soundtap/app/internal/panel"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/oled/screen"
@@ -178,34 +179,10 @@ func phoneLeftEndsBluetooth(source string, phoneConnected, updating bool) bool {
 	return source == sourceBluetooth && !phoneConnected && !updating
 }
 
-// standbyWhenPhoneLeft is the hook for a phone that closed its link: when Bluetooth was the
-// source then, and the grace ends with phoneLeftEndsBluetooth, the speaker goes to standby
-// the way auto-off and the power key do. A link that timed out instead (out of range) keeps
-// waiting for the phone (recallLostPhone).
+// standbyWhenPhoneLeft creates the phone departure hook.
 func standbyWhenPhoneLeft(
-	ctx context.Context, speaker *speakerstate.Speaker, connected, updating func() bool,
+	ctx context.Context, speaker *speakerstate.Speaker, connected func() (bool, bool), updating func() bool,
 	grace time.Duration, log *slog.Logger,
-) func() {
-	return func() {
-		if speaker.StatusSnapshot().Source != sourceBluetooth {
-			return
-		}
-
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(grace):
-		}
-
-		if !phoneLeftEndsBluetooth(speaker.StatusSnapshot().Source, connected(), updating()) {
-			return
-		}
-
-		log.Info("bluetooth: the phone disconnected, entering standby")
-
-		err := speaker.EnterStandby(ctx)
-		if err != nil {
-			log.Warn("standby after the phone left", "err", err)
-		}
-	}
+) func(<-chan struct{}) func() {
+	return btstandby.WhenPhoneLeft(ctx, speaker, connected, updating, grace, log)
 }

@@ -17,12 +17,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/godbus/dbus/v5"
 
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
 
@@ -92,9 +94,14 @@ type Agent struct {
 	setTrack     func(string, Track)
 	playerStatus func(string) // see OnPlayerStatus
 	playerStates map[dbus.ObjectPath]string
-	linkLost     func() // see OnLinkLost
-	phoneLeft    func() // see OnPhoneLeft
-	paired       func() // see OnPaired
+	linkLost     func()                       // see OnLinkLost
+	phoneLeft    func(<-chan struct{}) func() // see OnPhoneLeft
+	phoneBack    chan struct{}
+	departed     map[dbus.ObjectPath]bool
+	audioDevices map[dbus.ObjectPath]bool
+	phone        dbus.ObjectPath // the device of the last AVRCP status, see notePhone
+	phoneChanged func()          // see OnPhoneChanged
+	paired       func()          // see OnPaired
 
 	takenOver map[dbus.ObjectPath]time.Time // see takeOver: devices it disconnected, until when
 }
@@ -105,8 +112,10 @@ func New(log *slog.Logger, name func() string) *Agent {
 	return &Agent{
 		log: log, now: time.Now, bus: sysbus.Address, name: name,
 		mu: sync.Mutex{}, conn: nil, until: time.Time{}, closing: false, alias: "",
-		wantTrack: nil, setTrack: nil, playerStatus: nil, playerStates: nil, linkLost: nil, phoneLeft: nil, paired: nil,
-		takenOver: map[dbus.ObjectPath]time.Time{},
+		wantTrack: nil, setTrack: nil, playerStatus: nil, playerStates: nil,
+		linkLost: nil, phoneLeft: nil, phone: "", phoneChanged: nil, paired: nil,
+		takenOver: map[dbus.ObjectPath]time.Time{}, phoneBack: make(chan struct{}),
+		departed: map[dbus.ObjectPath]bool{}, audioDevices: map[dbus.ObjectPath]bool{},
 	}
 }
 
@@ -285,6 +294,8 @@ func (a *Agent) handleSignal(ctx context.Context, conn *sysbus.Conn, sig *dbus.S
 		a.devicePropertiesChanged(ctx, conn, sig)
 	case objectManagerIface + ".InterfacesAdded":
 		a.takeOver(ctx, conn, sig)
+	case objectManagerIface + ".InterfacesRemoved":
+		a.deviceRemoved(sig)
 	default: // nothing else is asked for
 	}
 
@@ -319,6 +330,11 @@ func (a *Agent) setup(ctx context.Context, conn *sysbus.Conn) error {
 	// Pairing only ever happens inside a window, so every paired device is one to trust;
 	// this also covers pairings made before the window existed.
 	devs, err := devices(ctx, conn)
+	if err != nil {
+		return err
+	}
+
+	err = a.rememberAudio(ctx, conn)
 	if err != nil {
 		return err
 	}
@@ -436,6 +452,8 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 	}
 
 	changed, _ := sig.Body[1].(map[string]dbus.Variant)
+	a.deviceConnectionChanged(sig.Path, changed)
+
 	paired, bonded := false, false
 
 	for _, key := range []string{"Paired", "Bonded"} {
@@ -469,6 +487,9 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 	}
 	// Paired alone means no link key was stored: the device is forgotten on disconnect.
 	a.log.Info("bluetooth device paired and trusted", "device", sig.Path, "bonded", bonded)
+
+	// Pairing selects Bluetooth: a phone that leaves before its audio starts ends it too.
+	a.ownAudio(sig.Path)
 
 	a.mu.Lock()
 	onPaired := a.paired
@@ -563,6 +584,10 @@ func subscribe(ctx context.Context, conn *sysbus.Conn) error {
 		{
 			dbus.WithMatchSender(service), dbus.WithMatchInterface(objectManagerIface),
 			dbus.WithMatchMember("InterfacesAdded"),
+		},
+		{
+			dbus.WithMatchSender(service), dbus.WithMatchInterface(objectManagerIface),
+			dbus.WithMatchMember("InterfacesRemoved"),
 		},
 	} {
 		err := conn.AddMatchSignalContext(ctx, rule...)
@@ -662,4 +687,107 @@ func isTrue(v dbus.Variant) bool {
 	b, _ := v.Value().(bool)
 
 	return b
+}
+
+// rememberAudio restores already-connected transports after the agent starts.
+func (a *Agent) rememberAudio(ctx context.Context, conn *sysbus.Conn) error {
+	objs, err := getManagedObjects(ctx, conn)
+	if err != nil {
+		return err
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.audioDevices = map[dbus.ObjectPath]bool{}
+
+	for path, ifaces := range objs {
+		device := transportOwner(path, ifaces)
+		if device != "" && isTrue(objs[device][deviceIface]["Connected"]) &&
+			isTrue(objs[device][deviceIface]["Paired"]) {
+			a.audioDevices[device] = true
+		}
+	}
+
+	return nil
+}
+
+// deviceConnectionChanged follows the link state of a device.
+func (a *Agent) deviceConnectionChanged(path dbus.ObjectPath, changed map[string]dbus.Variant) {
+	value, ok := changed["Connected"]
+	if !ok {
+		return
+	}
+
+	if isTrue(value) {
+		a.mu.Lock()
+		delete(a.takenOver, path)
+
+		back := a.departed[path]
+		a.mu.Unlock()
+
+		if back {
+			a.ownAudio(path)
+		}
+
+		return
+	}
+
+	a.clearDevicePlayerStates(path)
+
+	a.mu.Lock()
+	known := a.audioDevices[path]
+	delete(a.audioDevices, path)
+	taken := a.now().Before(a.takenOver[path])
+
+	if known && !taken {
+		close(a.phoneBack)
+		a.phoneBack = make(chan struct{})
+		a.departed[path] = true
+	}
+
+	left, back := a.phoneLeft, a.phoneBack
+	a.mu.Unlock()
+
+	if known && !taken {
+		var run func()
+		if left != nil {
+			run = left(back)
+		}
+
+		if run == nil {
+			a.clearDepartures(back)
+
+			return
+		}
+
+		safego.Go("bluez.phoneLeft", func() {
+			run()
+			a.clearDepartures(back)
+		})
+	}
+}
+
+// clearDepartures forgets devices once the corresponding grace has ended.
+func (a *Agent) clearDepartures(back <-chan struct{}) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if back == a.phoneBack {
+		clear(a.departed)
+	}
+}
+
+// deviceRemoved handles unpairing a connected audio device, once.
+func (a *Agent) deviceRemoved(sig *dbus.Signal) {
+	if len(sig.Body) < interfacesAddedArgs {
+		return
+	}
+
+	path, _ := sig.Body[0].(dbus.ObjectPath)
+	ifaces, _ := sig.Body[1].([]string)
+
+	if slices.Contains(ifaces, deviceIface) {
+		a.deviceConnectionChanged(path, map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)})
+	}
 }

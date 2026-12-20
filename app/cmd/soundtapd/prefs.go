@@ -213,9 +213,12 @@ func autoOffHasActivity(snap *speakerstate.StatusSnapshot, phoneConnected bool, 
 	return snap.Source == sourceAux || snap.Source == sourceProduct || bluetooth || blocks != lastBlocks
 }
 
-// bluetoothPhoneConnected reports whether a paired phone is connected; false when BlueZ cannot be asked.
-func bluetoothPhoneConnected(ctx context.Context) bool {
-	return slices.ContainsFunc(pairedBluetoothDevices(ctx), func(d btctl.Device) bool { return d.Connected })
+// bluetoothPhoneConnection reports whether a phone is connected and whether BlueZ answered.
+func bluetoothPhoneConnection(ctx context.Context) (bool, bool) {
+	ctx, cancel := context.WithTimeout(ctx, bluetoothAskTimeout)
+	defer cancel()
+
+	return btctl.AudioConnected(ctx, bluetoothBus)
 }
 
 // autoOffUser is the part of the status a person changes: a key, a preset or the web page.
@@ -248,4 +251,14 @@ func autoOffTimeout(set *settings.Store) time.Duration {
 	default:
 		return time.Duration(minutes) * time.Minute
 	}
+}
+
+// bluetoothPhoneConnected reports whether a paired phone is connected; false when BlueZ cannot
+// be asked, so a hung bluetoothd never keeps a paused Bluetooth session from auto-off.
+func bluetoothPhoneConnected(ctx context.Context) bool {
+	return phoneConnected(pairedBluetoothDevices(ctx))
+}
+
+func phoneConnected(devices []btctl.Device) bool {
+	return slices.ContainsFunc(devices, func(d btctl.Device) bool { return d.Connected })
 }

@@ -186,10 +186,11 @@ func TestStandbyWhenPhoneLeft(t *testing.T) {
 
 	ctx := t.Context()
 	never := func() bool { return false }
+	noPhone := func() (bool, bool) { return false, true }
 
 	speaker := speakerstate.New()
 	_ = speaker.SetSource(ctx, sourceBluetooth)
-	standbyWhenPhoneLeft(ctx, speaker, never, never, time.Millisecond, slog.Default())()
+	standbyWhenPhoneLeft(ctx, speaker, noPhone, never, time.Millisecond, slog.Default())(nil)()
 
 	if !speaker.IsStandby() {
 		t.Fatal("a phone that left Bluetooth did not end in standby")
@@ -198,7 +199,8 @@ func TestStandbyWhenPhoneLeft(t *testing.T) {
 	// A phone that reconnects within the grace keeps Bluetooth.
 	back := speakerstate.New()
 	_ = back.SetSource(ctx, sourceBluetooth)
-	standbyWhenPhoneLeft(ctx, back, func() bool { return true }, never, time.Millisecond, slog.Default())()
+	standbyWhenPhoneLeft(ctx, back, func() (bool, bool) { return true, true },
+		never, time.Millisecond, slog.Default())(nil)()
 
 	if back.IsStandby() {
 		t.Fatal("standby although the phone came back")
@@ -206,10 +208,78 @@ func TestStandbyWhenPhoneLeft(t *testing.T) {
 
 	// A phone that disconnects while another source plays changes nothing.
 	other := speakerstate.New()
+
 	_ = other.SetSource(ctx, "AIRPLAY")
-	standbyWhenPhoneLeft(ctx, other, never, never, time.Millisecond, slog.Default())()
+	if run := standbyWhenPhoneLeft(ctx, other, noPhone, never, time.Millisecond, slog.Default())(nil); run != nil {
+		t.Fatal("disconnect on another source started a standby timer")
+	}
 
 	if other.IsStandby() {
 		t.Fatal("standby for a phone that left while Bluetooth was not the source")
+	}
+}
+
+func TestPhoneLeftWaitsForGrace(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	speaker := speakerstate.New()
+	_ = speaker.SetSource(ctx, sourceBluetooth)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+
+		standbyWhenPhoneLeft(ctx, speaker, func() (bool, bool) { return false, true },
+			func() bool { return false }, 100*time.Millisecond, slog.Default())(nil)()
+	}()
+
+	select {
+	case <-done:
+		t.Fatal("standby before the grace ended")
+	case <-time.After(20 * time.Millisecond):
+	}
+
+	if speaker.IsStandby() {
+		t.Fatal("entered standby during the grace")
+	}
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("standby grace did not end")
+	}
+
+	if !speaker.IsStandby() {
+		t.Fatal("did not enter standby after the grace")
+	}
+}
+
+func TestReconnectCancelsStandbyGrace(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	speaker := speakerstate.New()
+	_ = speaker.SetSource(ctx, sourceBluetooth)
+	back := make(chan struct{})
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		standbyWhenPhoneLeft(ctx, speaker, func() (bool, bool) { return false, true },
+			func() bool { return false }, time.Second, slog.Default())(back)()
+	}()
+
+	close(back)
+
+	select {
+	case <-done:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("reconnect did not cancel the timer")
+	}
+
+	if speaker.IsStandby() {
+		t.Fatal("entered standby after reconnection")
 	}
 }

@@ -37,6 +37,7 @@ type fakeBlueZ struct {
 	// connected are the devices BlueZ has a link with; Disconnect drops one, records it in
 	// dropped, and signals it gone with dropReason.
 	connected  map[dbus.ObjectPath]bool
+	audio      map[dbus.ObjectPath]bool
 	dropped    []dbus.ObjectPath
 	dropReason string
 	agent      string // the unique name that registered the agent
@@ -46,7 +47,9 @@ type fakeBlueZ struct {
 	adapterLate int
 	// hang, while set, holds every GetManagedObjects until it is closed, as a bluetoothd that
 	// stopped answering.
-	hang chan struct{}
+	hang           chan struct{}
+	failObjects    int
+	failDisconnect bool
 }
 
 var errUnknownObject = dbus.NewError("org.freedesktop.DBus.Error.UnknownObject", []any{"no such object"})
@@ -63,8 +66,10 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 	fake := &fakeBlueZ{
 		t: t, bus: bus, conn: bus.Connect(t),
 		mu: sync.Mutex{}, sets: nil, removed: nil, devices: devs,
-		connected: map[dbus.ObjectPath]bool{}, dropped: nil, dropReason: "org.bluez.Reason.Local",
+		connected: map[dbus.ObjectPath]bool{}, audio: map[dbus.ObjectPath]bool{},
+		dropped: nil, dropReason: "org.bluez.Reason.Local",
 		agent: "", ready: make(chan struct{}), adapterLate: 0, hang: nil,
+		failObjects: 0, failDisconnect: false,
 	}
 
 	var once sync.Once
@@ -117,7 +122,16 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 			"GetManagedObjects": func() (managedObjects, *dbus.Error) {
 				fake.mu.Lock()
 				hang := fake.hang
+
+				fail := fake.failObjects > 0
+				if fail {
+					fake.failObjects--
+				}
 				fake.mu.Unlock()
+
+				if fail {
+					return nil, errUnknownObject
+				}
 
 				if hang != nil {
 					<-hang
@@ -139,6 +153,14 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 		}, true},
 		{adapterPath, deviceIface, map[string]any{
 			"Disconnect": func(msg dbus.Message) *dbus.Error {
+				fake.mu.Lock()
+				fail := fake.failDisconnect
+				fake.mu.Unlock()
+
+				if fail {
+					return errUnknownObject
+				}
+
 				fake.drop(msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath))
 
 				return nil
@@ -191,10 +213,16 @@ func (f *fakeBlueZ) objects() managedObjects {
 	defer f.mu.Unlock()
 
 	objs := managedObjects{adapterPath: {"org.bluez.Adapter1": {}}}
-	for _, d := range f.devices {
-		objs[d.path] = map[string]map[string]dbus.Variant{deviceIface: {
-			"Paired": dbus.MakeVariant(d.paired), "Trusted": dbus.MakeVariant(d.trusted),
-			"Connected": dbus.MakeVariant(f.connected[d.path]),
+
+	for _, dev := range f.devices {
+		if f.audio[dev.path] {
+			objs[dev.path+"/sep1/fd0"] = map[string]map[string]dbus.Variant{transportIface: {}}
+		}
+
+		objs[dev.path] = map[string]map[string]dbus.Variant{deviceIface: {
+			"Paired": dbus.MakeVariant(dev.paired), "Trusted": dbus.MakeVariant(dev.trusted),
+			"Connected": dbus.MakeVariant(f.connected[dev.path]),
+			"Address":   dbus.MakeVariant("02:00:00:00:00:01"),
 		}}
 	}
 
@@ -213,6 +241,9 @@ func (f *fakeBlueZ) link(path dbus.ObjectPath) {
 // connect is a phone connecting for audio: the link, then its A2DP transport.
 func (f *fakeBlueZ) connect(path dbus.ObjectPath) {
 	f.link(path)
+	f.mu.Lock()
+	f.audio[path] = true
+	f.mu.Unlock()
 	f.emit("/", "org.freedesktop.DBus.ObjectManager.InterfacesAdded", path+"/sep1/fd0",
 		map[string]map[string]dbus.Variant{transportIface: {"State": dbus.MakeVariant("idle")}})
 }
@@ -221,6 +252,7 @@ func (f *fakeBlueZ) connect(path dbus.ObjectPath) {
 func (f *fakeBlueZ) drop(path dbus.ObjectPath) {
 	f.mu.Lock()
 	f.connected[path] = false
+	f.audio[path] = false
 	f.dropped = append(f.dropped, path)
 	reason := f.dropReason
 	f.mu.Unlock()
@@ -713,6 +745,32 @@ func TestPlayerStatusDeduplicatesPerConnection(t *testing.T) {
 	agent.playerStatusChanged(signal)
 
 	if !slices.Equal(statuses, []string{"playing", "playing"}) {
+		t.Fatalf("statuses = %v, want one event per connection", statuses)
+	}
+}
+
+// A property-only departure clears AVRCP state even when takeover caused it.
+func TestPlayerStatusAfterPropertyOnlyDisconnect(t *testing.T) {
+	t.Parallel()
+
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "" })
+	agent.OnTrack(func() bool { return true }, func(string, Track) {})
+
+	var statuses []string
+
+	agent.OnPlayerStatus(func(status string) { statuses = append(statuses, status) })
+
+	player := phoneA + "/player0"
+	signal := &dbus.Signal{Sender: "", Path: player, Name: "", Body: []any{
+		playerIface, map[string]dbus.Variant{"Status": dbus.MakeVariant("paused")}, []string{},
+	}, Sequence: 0}
+	agent.playerStatusChanged(signal)
+	agent.expectGone(phoneA)
+	agent.deviceConnectionChanged(phoneA, map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)})
+	agent.deviceConnectionChanged(phoneA, map[string]dbus.Variant{"Connected": dbus.MakeVariant(true)})
+	agent.playerStatusChanged(signal)
+
+	if !slices.Equal(statuses, []string{"paused", "paused"}) {
 		t.Fatalf("statuses = %v, want one event per connection", statuses)
 	}
 }

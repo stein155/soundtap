@@ -48,6 +48,27 @@ func (a *Agent) OnPlayerStatus(fn func(status string)) {
 	a.playerStatus = fn
 }
 
+// OnPhoneChanged registers what runs when an AVRCP status comes from another phone than the
+// last one, before OnPlayerStatus hears that status.
+func (a *Agent) OnPhoneChanged(fn func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.phoneChanged = fn
+}
+
+// clearDevicePlayerStates lets a returning phone report its first AVRCP status again.
+func (a *Agent) clearDevicePlayerStates(device dbus.ObjectPath) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	for path := range a.playerStates {
+		if strings.HasPrefix(string(path), string(device)+"/") {
+			delete(a.playerStates, path)
+		}
+	}
+}
+
 func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 	if !strings.HasPrefix(string(sig.Path), string(adapterPath)+"/") || len(sig.Body) < propertiesChangedArgs {
 		return
@@ -58,6 +79,10 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 	status, isStatus := changed["Status"].Value().(string)
 	if !ok || !isStatus {
 		return
+	}
+
+	if dev := deviceOf(sig.Path); dev != "" {
+		a.notePhone(dev)
 	}
 
 	a.mu.Lock()

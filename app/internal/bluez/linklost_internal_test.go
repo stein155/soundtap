@@ -45,37 +45,6 @@ func TestLinkLostOnlyOnTimeout(t *testing.T) {
 	}
 }
 
-func TestPhoneLeftOnlyOnRemote(t *testing.T) {
-	t.Parallel()
-
-	agent := New(slog.New(slog.DiscardHandler), func() string { return "x" })
-	left, lost := make(chan struct{}, 4), make(chan struct{}, 4)
-
-	agent.OnPhoneLeft(func() { left <- struct{}{} })
-	agent.OnLinkLost(func() { lost <- struct{}{} })
-
-	for _, reason := range []string{"org.bluez.Reason.Local", "org.bluez.Reason.Unknown", reasonRemote} {
-		agent.deviceDisconnected(&dbus.Signal{
-			Sender: "", Path: adapterPath + "/dev_X", Name: deviceIface + ".Disconnected",
-			Body: []any{reason, ""}, Sequence: 0,
-		})
-	}
-
-	select {
-	case <-left:
-	case <-time.After(time.Second):
-		t.Fatal("a remote disconnect did not call OnPhoneLeft")
-	}
-
-	select {
-	case <-left:
-		t.Fatal("another disconnect called OnPhoneLeft")
-	case <-lost:
-		t.Fatal("a remote disconnect called OnLinkLost")
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
 // The signal reaches the agent over the bus, from BlueZ.
 func TestLinkLostOverTheBus(t *testing.T) {
 	t.Parallel()
@@ -91,5 +60,111 @@ func TestLinkLostOverTheBus(t *testing.T) {
 	case <-hit:
 	case <-time.After(5 * time.Second):
 		t.Fatal("a Disconnected signal from BlueZ did not call OnLinkLost")
+	}
+}
+
+// A phone leaving can be reported only as a property change, without a reason signal.
+func TestConnectedFalseCallsPhoneLeft(t *testing.T) {
+	t.Parallel()
+
+	fake := twoPhones(t)
+	agent, _, _ := start(t, fake)
+	left := make(chan struct{}, 2)
+
+	agent.OnPhoneLeft(func(<-chan struct{}) func() { return func() { left <- struct{}{} } })
+	fake.connect(phoneA)
+
+	waitFor(t, func() bool {
+		agent.mu.Lock()
+		defer agent.mu.Unlock()
+
+		return agent.audioDevices[phoneA]
+	})
+	fake.emit(phoneA, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)}, []string{})
+
+	select {
+	case <-left:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Connected=false did not call OnPhoneLeft")
+	}
+}
+
+// A timeout both starts recall and starts the same standby grace as a phone disconnect.
+func TestLinkLossAlsoCallsPhoneLeft(t *testing.T) {
+	t.Parallel()
+
+	fake := twoPhones(t)
+	agent, _, _ := start(t, fake)
+	left, lost := make(chan struct{}, 1), make(chan struct{}, 1)
+
+	agent.OnPhoneLeft(func(<-chan struct{}) func() { return func() { left <- struct{}{} } })
+	agent.OnLinkLost(func() { lost <- struct{}{} })
+
+	fake.mu.Lock()
+	fake.dropReason = reasonTimeout
+	fake.mu.Unlock()
+	fake.connect(phoneA)
+
+	waitFor(t, func() bool {
+		agent.mu.Lock()
+		defer agent.mu.Unlock()
+
+		return agent.audioDevices[phoneA]
+	})
+	fake.drop(phoneA)
+
+	for _, hit := range []<-chan struct{}{left, lost} {
+		select {
+		case <-hit:
+		case <-time.After(5 * time.Second):
+			t.Fatal("link loss did not call both hooks")
+		}
+	}
+}
+
+// A reconnect closes the channel given to an earlier disconnect's standby hook.
+func TestReconnectCancelsPhoneLeft(t *testing.T) {
+	t.Parallel()
+
+	fake := twoPhones(t)
+	agent, _, ctx := start(t, fake)
+	left := make(chan (<-chan struct{}), 1)
+
+	agent.OnPhoneLeft(func(back <-chan struct{}) func() {
+		return func() {
+			left <- back
+
+			select {
+			case <-back:
+			case <-ctx.Done():
+			}
+		}
+	})
+	fake.connect(phoneA)
+
+	waitFor(t, func() bool {
+		agent.mu.Lock()
+		defer agent.mu.Unlock()
+
+		return agent.audioDevices[phoneA]
+	})
+	fake.emit(phoneA, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)}, []string{})
+
+	var back <-chan struct{}
+
+	select {
+	case back = <-left:
+	case <-time.After(5 * time.Second):
+		t.Fatal("disconnect did not start the hook")
+	}
+
+	fake.link(phoneA)
+
+	select {
+	case <-back:
+	case <-time.After(5 * time.Second):
+		t.Fatal("reconnect did not cancel the hook")
 	}
 }

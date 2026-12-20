@@ -114,6 +114,16 @@ func (s *Speaker) BluetoothStatusChanged(status string) {
 	}
 }
 
+// BluetoothPhoneChanged forgets the pause guard of the phone that played before: the
+// guard waits for that phone's acknowledgment, and another phone starts ungated.
+func (s *Speaker) BluetoothPhoneChanged() {
+	s.lock()
+	defer s.unlock()
+
+	s.btPausedAt = time.Time{}
+	s.btWaitingForPausedAck = false
+}
+
 // SetAlbum names the album of the track SetTrackMeta just set, which cleared the last one.
 func (s *Speaker) SetAlbum(source, album string) {
 	s.lock()
@@ -240,6 +250,22 @@ func (s *Speaker) replayableLocked() bool {
 }
 
 func (s *Speaker) EnterStandby(ctx context.Context) error {
+	return s.enterStandbyIfSource(ctx, "")
+}
+
+// SourceSelectionToken identifies one source selection.
+type SourceSelectionToken struct{ selection, epoch uint64 }
+
+// SourceSelection captures the source and its selection generation together.
+func (s *Speaker) SourceSelection() (string, SourceSelectionToken) {
+	s.lock()
+	defer s.unlock()
+
+	return s.source, SourceSelectionToken{selection: s.selectionGen, epoch: s.sourceEpoch}
+}
+
+// EnterStandbyForSelection leaves a newer source selection untouched.
+func (s *Speaker) EnterStandbyForSelection(ctx context.Context, source string, selection SourceSelectionToken) error {
 	err := live(ctx)
 	if err != nil {
 		return err
@@ -249,7 +275,37 @@ func (s *Speaker) EnterStandby(ctx context.Context) error {
 
 	var standby func()
 
-	if s.source != sourceStandby {
+	if s.source == source && s.selectionGen == selection.selection &&
+		s.sourceEpoch == selection.epoch && s.source != sourceStandby {
+		s.powerToggleLocked(false)
+		standby = s.standbyHookLocked(false)
+	}
+
+	s.unlock()
+
+	if standby != nil {
+		standby()
+	}
+
+	return nil
+}
+
+// EnterStandbyForSource enters standby only while source remains selected.
+func (s *Speaker) EnterStandbyForSource(ctx context.Context, source string) error {
+	return s.enterStandbyIfSource(ctx, source)
+}
+
+func (s *Speaker) enterStandbyIfSource(ctx context.Context, source string) error {
+	err := live(ctx)
+	if err != nil {
+		return err
+	}
+
+	s.lock()
+
+	var standby func()
+
+	if s.source != sourceStandby && (source == "" || s.source == source) {
 		s.powerToggleLocked(false)
 		standby = s.standbyHookLocked(false)
 	}

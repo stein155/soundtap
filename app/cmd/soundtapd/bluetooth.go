@@ -112,10 +112,11 @@ func wireBluetoothPair(ctx context.Context, speaker *speakerstate.Speaker, log *
 			speaker.SetBluetoothTrack(phone, track.Title, track.Artist, track.Album, track.Player)
 		})
 		agent.OnPlayerStatus(speaker.BluetoothStatusChanged)
+		agent.OnPhoneChanged(speaker.BluetoothPhoneChanged)
 		agent.OnPaired(func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) })
 		agent.OnLinkLost(func() { recallLostPhone(ctx, speaker, log) })
 		agent.OnPhoneLeft(standbyWhenPhoneLeft(ctx, speaker,
-			func() bool { return bluetoothPhoneConnected(ctx) },
+			func() (bool, bool) { return bluetoothPhoneConnection(ctx) },
 			func() bool { return firmwareActive.Load() || bcoUpdating() },
 			phoneLeftGrace, log.With("comp", "bt-follow")))
 

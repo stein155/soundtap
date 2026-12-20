@@ -129,7 +129,7 @@ func TestNoStandbyDuringTakeover(t *testing.T) {
 	agent, _, _ := start(t, fake)
 	left, lost := make(chan struct{}, 4), make(chan struct{}, 4)
 
-	agent.OnPhoneLeft(func() { left <- struct{}{} })
+	agent.OnPhoneLeft(func(<-chan struct{}) func() { return func() { left <- struct{}{} } })
 	agent.OnLinkLost(func() { lost <- struct{}{} })
 
 	fake.connect(phoneA)
@@ -149,7 +149,8 @@ func TestNoStandbyDuringTakeover(t *testing.T) {
 	}
 
 	// The newcomer, now the only phone, leaving is handled as before.
-	fake.emit(phoneB, deviceIface+".Disconnected", reasonRemote, "")
+	fake.emit(phoneB, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)}, []string{})
 
 	select {
 	case <-left:
@@ -172,8 +173,11 @@ func TestTakeoverMarkExpires(t *testing.T) {
 
 	agent.expectGone(phoneA)
 
-	if !agent.wasTakenOver(phoneA) || agent.wasTakenOver(phoneA) {
-		t.Fatal("a takeover's mark is not used exactly once")
+	first := agent.wasTakenOver(phoneA)
+	second := agent.wasTakenOver(phoneA)
+
+	if !first || !second {
+		t.Fatal("a takeover's mark did not cover both disconnect signals")
 	}
 }
 

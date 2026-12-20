@@ -37,6 +37,10 @@ func (s *Speaker) lock() {
 }
 
 func (s *Speaker) unlock() {
+	if s.source != s.lockedKey.source {
+		s.sourceEpoch++
+	}
+
 	was, now, origin, log := s.lockedKey, s.stateKey(), s.origin, s.log
 	s.origin = speaker.Origin{Name: "", Client: ""}
 	moved := now != was

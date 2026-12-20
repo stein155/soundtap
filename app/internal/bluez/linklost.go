@@ -4,8 +4,6 @@
 package bluez
 
 import (
-	"strings"
-
 	"github.com/godbus/dbus/v5"
 
 	"github.com/stein155/soundtap/app/internal/safego"
@@ -20,8 +18,7 @@ const (
 )
 
 // OnLinkLost sets what runs when a connected device's link times out. Stock retries the
-// paired list then; a phone whose user disconnected it on purpose (reason Remote) is not
-// retried but goes to OnPhoneLeft, which can put the speaker in standby.
+// paired list then. The Connected property independently triggers OnPhoneLeft.
 func (a *Agent) OnLinkLost(f func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -29,9 +26,8 @@ func (a *Agent) OnLinkLost(f func()) {
 	a.linkLost = f
 }
 
-// OnPhoneLeft sets what runs when a connected device closed its link itself (reason Remote):
-// the phone's user is done with the speaker.
-func (a *Agent) OnPhoneLeft(f func()) {
+// OnPhoneLeft sets what runs when a device disconnects. The channel closes on reconnection.
+func (a *Agent) OnPhoneLeft(f func(<-chan struct{}) func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -49,6 +45,8 @@ func (a *Agent) OnPaired(f func()) {
 
 // deviceDisconnected handles Device1.Disconnected(reason, message), BlueZ 5.68 and later.
 func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
+	a.clearDevicePlayerStates(sig.Path)
+
 	if len(sig.Body) == 0 {
 		return
 	}
@@ -60,28 +58,16 @@ func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
 		return
 	}
 
-	a.mu.Lock()
-	for path := range a.playerStates {
-		if strings.HasPrefix(string(path), string(sig.Path)+"/") {
-			delete(a.playerStates, path)
-		}
+	if sig.Body[0] != reasonTimeout {
+		return
 	}
 
-	hooks := map[any]func(){reasonTimeout: a.linkLost, reasonRemote: a.phoneLeft}
+	a.mu.Lock()
+	run := a.linkLost
 	a.mu.Unlock()
 
-	run := hooks[sig.Body[0]]
-	if run == nil {
-		return
-	}
-
-	if sig.Body[0] == reasonTimeout {
+	if run != nil {
 		a.log.Info("bluetooth link lost", "device", sig.Path)
 		safego.Go("bluez.linkLost", run)
-
-		return
 	}
-
-	a.log.Info("bluetooth phone disconnected", "device", sig.Path)
-	safego.Go("bluez.phoneLeft", run)
 }
