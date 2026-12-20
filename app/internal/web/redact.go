@@ -162,6 +162,9 @@ type redactor struct {
 	macs    map[string]int
 	serials map[string]int // serial-shaped ids, same lock
 	tails   map[string]int // MAC tails of default speaker names, same lock
+	// known is knownIDs' matcher, compiled for knownSize ids; same lock.
+	known     *regexp.Regexp
+	knownSize int
 }
 
 // newRedactor collects the secrets the bundle must not carry: the Wi-Fi networks and keys
@@ -198,8 +201,8 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 	collector.file(filepath.Join(s.homeDir, "api-token"), "<household-token>")
 
 	red := newRedactorFrom(collector.out)
-	// The device id is the speaker's MAC without separators: it gets the placeholder of
-	// that MAC, wherever the bundle names it.
+	// The device id is the speaker's MAC or its serial: it gets the placeholder of that MAC
+	// or serial, wherever the bundle names it. It is learned first, so it is number 1.
 	if s.backend != nil {
 		info, err := s.backend.Info(ctx)
 		if err == nil && info != nil {
@@ -207,7 +210,43 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 		}
 	}
 
+	// The factory serial (an ST300's or a Wireless Link's is not its device id), the
+	// interfaces' MACs and every peer's id from the discovery table are learned too: the
+	// patterns miss a serial that is not seventeen characters and a MAC that is all digits,
+	// and a file read before the one that names the MAC with separators would keep it.
+	// A peer that left the table is caught where a log names it (keyedID).
+	red.learnID(s.serial)
+
+	addrs, _ := filepath.Glob(sysPath("/sys/class/net/*/address"))
+	for _, path := range addrs {
+		raw, err := os.ReadFile(path)
+		if key := strings.ReplaceAll(strings.TrimSpace(string(raw)), ":", ""); err == nil &&
+			len(key) == 12 && key != "000000000000" {
+			red.learnID(key)
+		}
+	}
+
+	for _, id := range s.knownDeviceIDs() {
+		red.learnID(id)
+	}
+
 	return red
+}
+
+// knownDeviceIDs lists the discovery table's device ids, sorted so the numbering does not
+// depend on map order.
+func (s *Server) knownDeviceIDs() []string {
+	s.devices.mu.Lock()
+	defer s.devices.mu.Unlock()
+
+	ids := make([]string, 0, len(s.devices.by))
+	for id := range s.devices.by {
+		ids = append(ids, id)
+	}
+
+	slices.Sort(ids)
+
+	return ids
 }
 
 // newRedactorFrom builds the matcher over the collected values.
@@ -220,6 +259,7 @@ func newRedactorFrom(literals []secretLiteral) *redactor {
 	red := &redactor{
 		literals: literals, match: nil,
 		macMu: sync.Mutex{}, macs: map[string]int{}, serials: map[string]int{}, tails: map[string]int{},
+		known: nil, knownSize: 0,
 	}
 	if len(literals) > 0 {
 		alts := make([]string, len(literals))
@@ -284,13 +324,18 @@ func (r *redactor) scrub(text string) string {
 
 	r.eachMAC(text, func(_, _ int, key string) { r.macPlaceholderFor(key) })
 
-	text = r.scrubBareIDs(text)
-
-	if bare := r.bareMACs(); bare != nil {
-		text = bare.ReplaceAllStringFunc(text, func(value string) string {
-			return r.macPlaceholderFor(strings.ToLower(value))
-		})
+	// A peer's id where a log line names it as one, whatever its shape: the peer may have
+	// left the discovery table or been seen only in an earlier boot.
+	for _, sub := range keyedID.FindAllStringSubmatch(text, -1) {
+		r.learnID(sub[1])
 	}
+
+	// Every id met so far, before the patterns: a learned id the patterns would miss (an
+	// all-digit MAC, a serial of another length) goes too, and soundtap-<id> keeps its prefix.
+	text = r.replaceKnownIDs(text)
+	text = r.scrubBareIDs(text)
+	// And every MAC scrubBareIDs met, written bare elsewhere in this text.
+	text = r.replaceKnownIDs(text)
 
 	text = redactSecrets(text)
 	text = ssidField.ReplaceAllStringFunc(text, func(m string) string {
@@ -550,24 +595,95 @@ func (r *redactor) learnDeviceID(id string) {
 	}
 }
 
-// bareMACs matches, without separators, every MAC the redactor has met: a MAC written as
-// twelve hex digits (a device id, a BlueZ or sysfs name) is the same address.
-func (r *redactor) bareMACs() *regexp.Regexp {
+// learnedID is the shape of an id learned from the speaker rather than found by a
+// pattern: printable ASCII as packagedSerial accepts it, starting and ending in a letter or
+// digit, at least one digit, so a word such as a test's "kitchen" is not taken for one.
+var learnedID = regexp.MustCompile(`^[0-9A-Za-z][\x21-\x7e]{4,30}[0-9A-Za-z]$`)
+
+// keyedID is a device id where the daemon's log or JSON names one: device=<id>,
+// device_id=<id>, "deviceId":"<id>", leader=<id>. A path (device=/dev/input/event1) or a
+// host address is not an id: it starts with a slash or has under six letters and digits.
+var keyedID = regexp.MustCompile(`(?i)\b(?:device(?:_?id)?|leader|follower)"?\s*[:=]\s*"?([0-9a-z]{6,32})\b`)
+
+// learnID numbers a serial or device id the speaker knows, whatever its length.
+func (r *redactor) learnID(id string) {
+	id = strings.TrimSpace(id)
+	if learnedID.MatchString(id) && strings.ContainsAny(id, "0123456789") {
+		r.idPlaceholder(id)
+	}
+}
+
+// replaceKnownIDs replaces every MAC (as twelve hex digits: a device id, a BlueZ or sysfs
+// name) and serial the redactor has met. An id stands alone: no letter or digit right
+// before or after it, so speaker_<id> goes and a longer run does not.
+func (r *redactor) replaceKnownIDs(text string) string {
+	known := r.knownIDs()
+	if known == nil {
+		return text
+	}
+
+	var out strings.Builder
+
+	last := 0
+
+	for _, loc := range known.FindAllStringIndex(text, -1) {
+		if isAlnumAt(text, loc[0]-1) || isAlnumAt(text, loc[1]) {
+			continue
+		}
+
+		out.WriteString(text[last:loc[0]])
+		out.WriteString(r.idPlaceholder(text[loc[0]:loc[1]]))
+
+		last = loc[1]
+	}
+
+	if last == 0 {
+		return text
+	}
+
+	out.WriteString(text[last:])
+
+	return out.String()
+}
+
+// isAlnumAt reports whether text has an ASCII letter or digit at i.
+func isAlnumAt(text string, i int) bool {
+	if i < 0 || i >= len(text) {
+		return false
+	}
+
+	c := text[i]
+
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+// knownIDs matches every MAC and serial the redactor has met, longest first so a serial
+// that holds a shorter one goes whole. It is compiled again only when an id was added.
+func (r *redactor) knownIDs() *regexp.Regexp {
 	r.macMu.Lock()
 	defer r.macMu.Unlock()
 
-	if len(r.macs) == 0 {
-		return nil
+	size := len(r.macs) + len(r.serials)
+	if size == 0 || size == r.knownSize {
+		return r.known
 	}
 
-	keys := make([]string, 0, len(r.macs))
+	keys := make([]string, 0, size)
 	for k := range r.macs {
 		keys = append(keys, k)
 	}
 
-	slices.Sort(keys)
+	for k := range r.serials {
+		keys = append(keys, regexp.QuoteMeta(k))
+	}
 
-	return regexp.MustCompile(`(?i)\b(?:` + strings.Join(keys, "|") + `)\b`)
+	slices.SortFunc(keys, func(a, b string) int {
+		return cmp.Or(cmp.Compare(len(b), len(a)), strings.Compare(a, b))
+	})
+
+	r.known, r.knownSize = regexp.MustCompile(`(?i)`+strings.Join(keys, "|")), size
+
+	return r.known
 }
 
 func (r *redactor) replaceLiterals(text string) string {

@@ -291,3 +291,20 @@ func TestScrubDefaultNameMACTail(t *testing.T) {
 		}
 	}
 }
+
+// A learned id is replaced wherever it stands alone, also after an underscore and also
+// when the factory serial has punctuation in it; a longer run that holds it stays.
+func TestScrubLearnedIDBoundaries(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+	red.learnID("077932-Z7340.18")
+	red.learnID("001830445566")
+
+	got := red.scrub("serial 077932-Z7340.18 speaker_001830445566 run x001830445566 9001830445566")
+	want := "serial <serial-1> speaker_<mac-1> run x001830445566 9001830445566"
+
+	if got != want {
+		t.Errorf("scrub = %q, want %q", got, want)
+	}
+}

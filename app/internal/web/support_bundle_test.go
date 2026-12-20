@@ -9,8 +9,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -131,17 +133,9 @@ func seedSpeaker(t *testing.T, root string) string {
 	return home
 }
 
-// The support archive leaves the speaker for a public issue tracker. Built from a speaker
-// whose every file holds secrets, no secret may appear in any file of it, nor in the
-// plain-text /api/debug, while the rest of the logs survives.
-//
-//nolint:paralleltest // roots the package-level system paths in a fake tree
-func TestSupportBundleCarriesNoSecrets(t *testing.T) {
-	root := t.TempDir()
-	home := seedSpeaker(t, root)
-	t.Cleanup(web.SetSystemRootForTest(root))
-	srv, _, _ := newServerAt(t, home)
-	handler := srv.Handler()
+// supportBundle fetches the support archive and the plain-text /api/debug, by file name.
+func supportBundle(t *testing.T, handler http.Handler) map[string]string {
+	t.Helper()
 
 	rec := do(t, handler, "GET", "/api/debug?download=1", "")
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/zip" {
@@ -177,6 +171,21 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 	}
 
 	files["GET /api/debug"] = do(t, handler, "GET", "/api/debug", "").Body.String()
+
+	return files
+}
+
+// The support archive leaves the speaker for a public issue tracker. Built from a speaker
+// whose every file holds secrets, no secret may appear in any file of it, nor in the
+// plain-text /api/debug, while the rest of the logs survives.
+//
+//nolint:paralleltest // roots the package-level system paths in a fake tree
+func TestSupportBundleCarriesNoSecrets(t *testing.T) {
+	root := t.TempDir()
+	home := seedSpeaker(t, root)
+	t.Cleanup(web.SetSystemRootForTest(root))
+	srv, _, _ := newServerAt(t, home)
+	files := supportBundle(t, srv.Handler())
 
 	for _, want := range []string{
 		"debug.txt", "version.json", "health.json", "kernel.log", "panic.log",
@@ -228,5 +237,104 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 		!strings.Contains(files["health.json"], `"warnings"`) ||
 		!strings.Contains(files["debug.txt"], "SoundTap debug bundle") {
 		t.Error("the archive's summary files are not what /api/debug, /api/version and /api/health say")
+	}
+}
+
+// No serial leaves the speaker readable, its own nor a peer's, and no peer id: an ST300
+// whose factory serial is not its device id and not seventeen characters, an ST20 and an
+// ST10 peer by serial, and an ST300 peer whose id is an all-digit MAC, in the discovery
+// table, the local id, mDNS host names and avahi lines. Peers that left the table are
+// caught where the log names them, and the speaker's own all-digit Wi-Fi MAC where a log
+// names it bare. One id keeps one placeholder.
+//
+//nolint:paralleltest // roots the package-level system paths in a fake tree
+func TestSupportBundleMasksSerials(t *testing.T) {
+	const (
+		ownSerial = "077932Z7340018" // an ST300's factory serial, fourteen characters
+		peerST20  = "073051F81234567AE"
+		peerST10  = "069111P81234567AE"
+		peerST300 = "001830445566" // a MAC id under an all-digit OUI
+		localID   = "soundtap-0cb2b7a1b2c3"
+		// Not in the discovery table: unplugged, or seen only in an earlier boot.
+		gonePeerMAC    = "001830778899"
+		gonePeerSerial = "077932Z7349999"
+		ownWiFiMAC     = "001830123456"
+	)
+
+	root := t.TempDir()
+	home := seedSpeaker(t, root)
+	t.Cleanup(web.SetSystemRootForTest(root))
+
+	avahi := strings.Join([]string{
+		"avahi-daemon[411]: Server startup complete. Host name is soundtap-" + strings.ToLower(peerST20) + ".local.",
+		"avahi-daemon[411]: Changing host name to 'SoundTouch-" + peerST10 + "'.",
+		"[mdns] peer: Werkkamer on wlan0 (soundtap-" + strings.ToLower(peerST10) + ".local 192.168.1.61:80)",
+		"[info] serial " + ownSerial + " model ST300",
+		"[multiroom] group " + peerST20 + "," + peerST300,
+		"level=INFO msg=\"peer unreachable\" device=" + gonePeerMAC + " err=\"dial tcp: i/o timeout\"",
+		"level=INFO msg=\"stock install requested\" device=" + gonePeerSerial + " model=\"SoundTouch 300\"",
+		"[multiroom] group " + gonePeerMAC + "," + gonePeerSerial + " speaker_" + gonePeerSerial,
+		"[net] wlan0 " + ownWiFiMAC + " up",
+	}, "\n")
+
+	err := os.WriteFile(filepath.Join(root, "tmp", "soundtap.log"), []byte(avahi+"\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.MkdirAll(filepath.Join(root, "sys", "class", "net", "wlan0"), 0o700)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(root, "sys", "class", "net", "wlan0", "address"),
+			[]byte("00:18:30:12:34:56\n"), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv, _, _ := newServerWith(t, home, func(o *web.Options) {
+		o.Speaker.Serial = ownSerial
+		o.Multiroom.LocalID = localID
+	})
+	for i, id := range []string{peerST20, peerST10, peerST300} {
+		srv.SetDevice(web.Device{
+			ID: id, Name: "Peer", Model: "SoundTouch", Firmware: "", IP: "192.168.1." + strconv.Itoa(50+i),
+			Port: 80, Departure: false, Capabilities: nil,
+		})
+	}
+
+	files := supportBundle(t, srv.Handler())
+
+	for name, body := range files {
+		lower := strings.ToLower(body)
+		for _, id := range []string{
+			ownSerial, peerST20, peerST10, peerST300, "0cb2b7a1b2c3", gonePeerMAC, gonePeerSerial, ownWiFiMAC,
+		} {
+			if strings.Contains(lower, strings.ToLower(id)) {
+				t.Errorf("%s carries the id %q", name, id)
+			}
+		}
+	}
+
+	// The peer line and the log name one serial with one placeholder.
+	debug := files["debug.txt"]
+	for line := range strings.SplitSeq(debug, "\n") {
+		if !strings.HasPrefix(line, "peer       : <") {
+			continue
+		}
+
+		label := line[len("peer       : ") : strings.Index(line, ">")+1]
+		if !strings.Contains(files["logs/tmp/soundtap.log"], label) {
+			t.Errorf("%s of the peer line is not in the log:\n%s", label, files["logs/tmp/soundtap.log"])
+		}
+	}
+
+	if log := files["logs/tmp/soundtap.log"]; !strings.Contains(log, "device=<mac-") ||
+		!strings.Contains(log, "device=<serial-") || !strings.Contains(log, "speaker_<serial-") {
+		t.Errorf("departed peers lost their structure:\n%s", log)
+	}
+
+	if !strings.Contains(debug, "local id   : soundtap-<mac-") {
+		t.Errorf("local id lost its structure:\n%s", debug)
 	}
 }

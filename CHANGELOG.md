@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- The support bundle (`/api/debug` and its download) now masks the speaker's own factory serial and MACs and every peer's id, also a peer that has since left the speaker list, and also when the id is not shaped like a Bose serial or is a MAC made only of digits. Each serial or address keeps one numbered placeholder throughout the bundle.
+
 ### Fixed
 
 - A custom radio URL that fails in the decoder now reports the available connection, TLS, HTTP or no-audio reason.
