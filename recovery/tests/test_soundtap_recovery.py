@@ -730,6 +730,16 @@ class Bundles(Fixture):
                 with self.assertRaises(bundle.RecoveryError):
                     bundle.load(self.dir / "bundle")
 
+    def test_non_integer_format_is_refused(self) -> None:
+        """JSON booleans and floats are not integer format identifiers."""
+        path = self.dir / "bundle/bundle.json"
+        meta = json.loads(path.read_text())
+        for value in (True, 1.0):
+            with self.subTest(value=value):
+                path.write_text(json.dumps({**meta, "format": value}))
+                with self.assertRaises(bundle.RecoveryError):
+                    bundle.load(self.dir / "bundle")
+
     def test_a_bundle_for_another_plan_or_version_is_refused(self) -> None:
         """A bundle built for other sessions, or by another tool version, is not used."""
         meta = json.loads((self.dir / "bundle/bundle.json").read_text())

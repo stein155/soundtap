@@ -87,7 +87,7 @@ def load(directory: Path) -> Bundle:
     if not isinstance(meta, dict):
         msg = f"{directory}/bundle.json must contain an object"
         raise RecoveryError(msg)
-    if meta.get("format") != FORMAT or meta.get("version") != __version__:
+    if type(meta.get("format")) is not int or meta.get("format") != FORMAT or meta.get("version") != __version__:
         msg = f"{directory} was built for soundtap-recovery {meta.get('version')} (format {meta.get('format')}); this is {__version__}"
         raise RecoveryError(msg)
     if meta.get("sessions") != plan.bundle_sessions():
