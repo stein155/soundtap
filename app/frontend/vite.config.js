@@ -38,9 +38,6 @@ export default defineConfig(({ mode }) => ({
     // a browser has only globalThis.
     global: 'globalThis',
   },
-  // Use the automatic JSX runtime everywhere (incl. Vitest's transform) so test
-  // files need not import React explicitly.
-  esbuild: { jsx: 'automatic' },
   build: {
     // Build straight into the Go embed dir (internal/web/dist) so `go build`
     // always bundles the latest UI.
