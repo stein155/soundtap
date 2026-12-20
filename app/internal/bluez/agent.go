@@ -88,11 +88,13 @@ type Agent struct {
 	closing bool         // the window ended but closing it has not worked yet
 	alias   string       // what the adapter was told
 
-	wantTrack func() bool // see OnTrack
-	setTrack  func(string, Track)
-	linkLost  func() // see OnLinkLost
-	phoneLeft func() // see OnPhoneLeft
-	paired    func() // see OnPaired
+	wantTrack    func() bool // see OnTrack
+	setTrack     func(string, Track)
+	playerStatus func(string) // see OnPlayerStatus
+	playerStates map[dbus.ObjectPath]string
+	linkLost     func() // see OnLinkLost
+	phoneLeft    func() // see OnPhoneLeft
+	paired       func() // see OnPaired
 
 	takenOver map[dbus.ObjectPath]time.Time // see takeOver: devices it disconnected, until when
 }
@@ -103,7 +105,7 @@ func New(log *slog.Logger, name func() string) *Agent {
 	return &Agent{
 		log: log, now: time.Now, bus: sysbus.Address, name: name,
 		mu: sync.Mutex{}, conn: nil, until: time.Time{}, closing: false, alias: "",
-		wantTrack: nil, setTrack: nil, linkLost: nil, phoneLeft: nil, paired: nil,
+		wantTrack: nil, setTrack: nil, playerStatus: nil, playerStates: nil, linkLost: nil, phoneLeft: nil, paired: nil,
 		takenOver: map[dbus.ObjectPath]time.Time{},
 	}
 }
@@ -233,6 +235,10 @@ func (a *Agent) session(ctx context.Context) error {
 		return err
 	}
 
+	a.mu.Lock()
+	a.playerStates = nil
+	a.mu.Unlock()
+
 	a.setConn(conn)
 	a.log.Info("bluetooth pairing agent registered", "alias", a.alias)
 
@@ -270,6 +276,7 @@ func (a *Agent) handleSignal(ctx context.Context, conn *sysbus.Conn, sig *dbus.S
 		a.deviceDisconnected(sig)
 	case propsIface + ".PropertiesChanged":
 		if len(sig.Body) > 0 && sig.Body[0] == playerIface {
+			a.playerStatusChanged(sig)
 			a.followTrack(ctx, conn)
 
 			return nil
@@ -547,6 +554,10 @@ func subscribe(ctx context.Context, conn *sysbus.Conn) error {
 		{
 			dbus.WithMatchSender(service), dbus.WithMatchInterface(propsIface),
 			dbus.WithMatchMember("PropertiesChanged"), dbus.WithMatchArg(0, deviceIface),
+		},
+		{
+			dbus.WithMatchSender(service), dbus.WithMatchInterface(propsIface),
+			dbus.WithMatchMember("PropertiesChanged"), dbus.WithMatchArg(0, playerIface),
 		},
 		{dbus.WithMatchSender(service), dbus.WithMatchInterface(deviceIface), dbus.WithMatchMember("Disconnected")},
 		{

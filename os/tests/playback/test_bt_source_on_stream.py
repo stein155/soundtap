@@ -83,11 +83,11 @@ class SourceOnStream(unittest.TestCase):
 
     def test_disconnect_pauses_it_and_the_phone_resumes_it(self) -> None:
         """A disconnect pauses the source, which waits for the phone instead of being released."""
-        self.assertEqual(passes([True, None, False, True]), ["on", "pause", "on"])
+        self.assertEqual(passes([True, None, False, True]), ["on", "disconnected", "on"])
 
     def test_disconnect_of_an_idle_phone_pauses_too(self) -> None:
         """An idle phone that disconnects also reports a pause."""
-        self.assertEqual(passes([False, None]), ["pause"])
+        self.assertEqual(passes([False, None]), ["disconnected"])
 
     def test_a_lost_phone_never_stops_the_source(self) -> None:
         """bt.sh never turns the Bluetooth source off."""

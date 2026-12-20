@@ -91,11 +91,13 @@ type Speaker struct {
 	album       string
 	// phonePlayer: the phone on Bluetooth offers an AVRCP player, so play, pause, next
 	// and previous reach it (SetBluetoothTrack).
-	phonePlayer bool
-	station     string
-	location    string
-	art         string
-	playStatus  string
+	phonePlayer           bool
+	station               string
+	location              string
+	art                   string
+	playStatus            string
+	btPausedAt            time.Time
+	btWaitingForPausedAck bool
 	// unheard is true from selecting a buffering source until its first audio: a pause
 	// in between must not make it a recently heard item.
 	unheard bool
@@ -216,8 +218,9 @@ func New() *Speaker {
 		selectedSlot: 0,
 		source:       sourceStandby,
 		playStatus:   stateStop,
-		playGen:      1, // generation 0 is reserved for "not the current attempt"
-		DeviceID:     "", Software: "", IP: "", mu: sync.Mutex{},
+		btPausedAt:   time.Time{}, btWaitingForPausedAck: false,
+		playGen:  1, // generation 0 is reserved for "not the current attempt"
+		DeviceID: "", Software: "", IP: "", mu: sync.Mutex{},
 		lockedKey: playKey{
 			bass: 0, ip: "", location: "", muted: false, playGen: 0, playStatus: "", selection: 0, source: "",
 			transportAck: 0, volume: 0,
@@ -492,6 +495,9 @@ func (s *Speaker) wakeBluetoothLocked(resume bool) func() {
 
 // enterStandbyLocked is the active -> standby half of powerToggleLocked.
 func (s *Speaker) enterStandbyLocked() {
+	s.btPausedAt = time.Time{}
+	s.btWaitingForPausedAck = false
+
 	// Wake target: keep the source we can actually replay on our own — a tuned
 	// station or AUX — or Bluetooth, which calls the phone back on wake.
 	// Another external source (AirPlay/Spotify/UPnP) has no session left after

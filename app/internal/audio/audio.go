@@ -126,9 +126,10 @@ const gainStep = (1.0 - duckLevel) / rampBlocks
 
 // Mixer owns the DAC and mixes the source bus with an optional announcement clip.
 type Mixer struct {
-	sink       io.Writer
-	paced      bool // true => pace the loop with a timer (sink doesn't block, e.g. QEMU)
-	outputRate int  // measured physical rate; nominal source bus always stays 48 kHz
+	sink         io.Writer
+	paced        bool        // true => pace the loop with a timer (sink doesn't block, e.g. QEMU)
+	outputRate   int         // measured physical rate; nominal source bus always stays 48 kHz
+	inputAllowed func() bool // configured before Run; false drops incoming source PCM
 
 	busBytes            atomic.Uint64
 	sourceBytes         atomic.Uint64
@@ -200,6 +201,7 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		sink:                sink,
 		paced:               paced,
 		outputRate:          SampleRate,
+		inputAllowed:        nil,
 		busBytes:            atomic.Uint64{},
 		sourceBytes:         atomic.Uint64{},
 		sourceNonzeroBlocks: atomic.Uint64{},
@@ -247,6 +249,10 @@ func NewMixer(sink io.Writer, paced bool) *Mixer {
 		bassFilter:          [Channels]biquad{},
 	}
 }
+
+// SetInputAllowed sets the input gate before Run starts. A closed gate still drains
+// the bus, so a paused sender cannot build a tail to play on resume.
+func (m *Mixer) SetInputAllowed(allowed func() bool) { m.inputAllowed = allowed }
 
 // SetOutputRate compensates a physical clock that differs from ALSA's nominal rate.
 func (m *Mixer) SetOutputRate(rate int) {

@@ -322,7 +322,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			# 1 -> 0 edge, and BLUETOOTH kept playing with nothing behind it.
 			# A pause, as for a lost link below: the phone comes back after the restart.
 			if [ "${prev}" = 1 ]; then
-				/opt/soundtap/bt-source.sh pause
+				/opt/soundtap/bt-source.sh disconnected
 				prev=0
 				streaming=0
 			fi
@@ -344,7 +344,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		if [ "${n}" != "${prev}" ]; then
 			# A lost phone pauses Bluetooth rather than releasing it: the source
 			# waits for the phone, `on` resumes it, and the idle auto-off ends the wait.
-			[ "${n}" = 1 ] || /opt/soundtap/bt-source.sh pause
+			[ "${n}" = 1 ] || /opt/soundtap/bt-source.sh disconnected
 			# Stock chimes when a device connects; soundtapd debounces and mutes in standby.
 			[ "${n}" = 0 ] || wget -qO /dev/null -T 2 --post-data= http://127.0.0.1/api/bluetooth/connected >/dev/null 2>&1 || true
 			[ "${n}" = 0 ] || timeout 60 /opt/soundtap/bt-ctl.sh trim || true # bounded; keeps the eight newest pairings

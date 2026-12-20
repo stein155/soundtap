@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	playerIface = "org.bluez.MediaPlayer1"
-	deviceIface = "org.bluez.Device1"
+	playerIface   = "org.bluez.MediaPlayer1"
+	deviceIface   = "org.bluez.Device1"
+	statusPlaying = "playing"
 )
 
 // Track is what a connected phone says is playing, over AVRCP. Zero when nothing says so.
@@ -37,6 +38,49 @@ func (a *Agent) OnTrack(want func() bool, set func(phone string, t Track)) {
 	defer a.mu.Unlock()
 
 	a.wantTrack, a.setTrack = want, set
+}
+
+// OnPlayerStatus registers a callback for an AVRCP Status change, not a snapshot.
+func (a *Agent) OnPlayerStatus(fn func(status string)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.playerStatus = fn
+}
+
+func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
+	if !strings.HasPrefix(string(sig.Path), string(adapterPath)+"/") || len(sig.Body) < propertiesChangedArgs {
+		return
+	}
+
+	changed, ok := sig.Body[1].(map[string]dbus.Variant)
+
+	status, isStatus := changed["Status"].Value().(string)
+	if !ok || !isStatus {
+		return
+	}
+
+	a.mu.Lock()
+	if a.playerStates == nil {
+		a.playerStates = make(map[dbus.ObjectPath]string)
+	}
+
+	previous, seen := a.playerStates[sig.Path]
+	a.playerStates[sig.Path] = status
+	want, callback := a.wantTrack, a.playerStatus
+	a.mu.Unlock()
+
+	if seen && previous == status {
+		return
+	}
+
+	if callback != nil && want != nil && want() {
+		switch status {
+		case "playing", "paused", "stopped":
+			callback(status)
+		default:
+		}
+	}
 }
 
 func (a *Agent) followTrack(ctx context.Context, conn *sysbus.Conn) {
@@ -75,7 +119,7 @@ func connectedPhone(objs managedObjects) string {
 	var playing dbus.ObjectPath
 
 	eachOnAdapter(objs, playerIface, func(path dbus.ObjectPath, props map[string]dbus.Variant) {
-		if props["Status"].Value() == "playing" {
+		if props["Status"].Value() == statusPlaying {
 			playing = path
 		}
 	})
@@ -99,7 +143,7 @@ func playingTrack(objs managedObjects) Track {
 
 	eachOnAdapter(objs, playerIface, func(_ dbus.ObjectPath, props map[string]dbus.Variant) {
 		track := trackOf(props)
-		if props["Status"].Value() == "playing" && !track.empty() && playing.empty() {
+		if props["Status"].Value() == statusPlaying && !track.empty() && playing.empty() {
 			playing = track
 		}
 

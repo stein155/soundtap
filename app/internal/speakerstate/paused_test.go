@@ -10,6 +10,30 @@ import (
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
+func TestBluetoothPauseAcknowledgementDoesNotCrossSources(t *testing.T) {
+	t.Parallel()
+
+	spk := speakerstate.New()
+	for index, source := range []string{"BLUETOOTH", "AUX", "BLUETOOTH"} {
+		err := spk.SetSource(t.Context(), source)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if index == 0 {
+			spk.ApplyKey("PAUSE")
+		}
+	}
+
+	// The prior local pause belonged to the old selection; this pause came from the phone.
+	spk.SetPaused("BLUETOOTH", true)
+	spk.BluetoothStatusChanged("playing")
+
+	if got := spk.StatusSnapshot().PlayStatus; got != "PLAY_STATE" {
+		t.Fatalf("new Bluetooth session inherited the old pause guard: %s", got)
+	}
+}
+
 // SetPaused is bookkeeping only: it flips the play status the UI reads, for the source
 // that owns the amp, and never runs the transport hook (the command already went out).
 func TestSetPausedTracksTheOwningSourceOnly(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -253,6 +254,10 @@ func (s *Server) sourceEvent(ctx context.Context, source, event string) bool {
 		if s.flushAudio != nil && (err != nil || np.Source == source) {
 			s.flushAudio()
 		}
+	case "status_playing", "status_paused", "status_stopped":
+		s.bluetoothStatusEvent(source, event)
+	case "disconnected":
+		s.bluetoothDisconnected(source)
 	case "pause", "play":
 		// A pause or resume in the source's own daemon (the Spotify app on a phone).
 		if pb, ok := s.backend.(PauseRecorder); ok {
@@ -282,6 +287,30 @@ func (s *Server) sourceEvent(ctx context.Context, source, event string) bool {
 	}
 
 	return true
+}
+
+func (s *Server) bluetoothDisconnected(source string) {
+	if source != sourceBluetooth {
+		return
+	}
+
+	if bt, ok := s.backend.(interface{ BluetoothDisconnected() }); ok {
+		bt.BluetoothDisconnected()
+	}
+
+	s.hub.nudge()
+}
+
+func (s *Server) bluetoothStatusEvent(source, event string) {
+	if source != sourceBluetooth {
+		return
+	}
+
+	if bt, ok := s.backend.(interface{ BluetoothStatusChanged(status string) }); ok {
+		bt.BluetoothStatusChanged(strings.TrimPrefix(event, "status_"))
+	}
+
+	s.hub.nudge()
 }
 
 func (s *Server) releaseSource(ctx context.Context, source string) {

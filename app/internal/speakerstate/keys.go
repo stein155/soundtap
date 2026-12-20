@@ -201,9 +201,11 @@ func (s *Speaker) transportKeyLocked(key string) func() {
 	// stream playing and PLAY unable to undo it.
 	switch {
 	case pause:
+		s.markBluetoothTransportLocked(keyPause)
 		s.captureUPnPPauseLocked()
 		s.playStatus = statePause
 	case s.playStatus == statePause:
+		s.markBluetoothTransportLocked(keyPlay)
 		s.playStatus = startStatus(s.source)
 	case s.playStatus == stateStop && s.failedGen == s.playGen && startStatus(s.source) == stateBuffering:
 		// The player gave up on a dropped stream: PLAY tunes in again, as a new selection.
@@ -227,6 +229,18 @@ func (s *Speaker) transportKeyLocked(key string) func() {
 		if callback != nil {
 			s.queueTransport(func() { _ = callback(action) })
 		}
+	}
+}
+
+func (s *Speaker) markBluetoothTransportLocked(action string) {
+	if s.source != sourceBT {
+		return
+	}
+
+	s.btWaitingForPausedAck = action == keyPause
+
+	if s.btWaitingForPausedAck {
+		s.btPausedAt = time.Now()
 	}
 }
 

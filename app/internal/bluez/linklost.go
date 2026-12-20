@@ -4,6 +4,8 @@
 package bluez
 
 import (
+	"strings"
+
 	"github.com/godbus/dbus/v5"
 
 	"github.com/stein155/soundtap/app/internal/safego"
@@ -59,6 +61,12 @@ func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
 	}
 
 	a.mu.Lock()
+	for path := range a.playerStates {
+		if strings.HasPrefix(string(path), string(sig.Path)+"/") {
+			delete(a.playerStates, path)
+		}
+	}
+
 	hooks := map[any]func(){reasonTimeout: a.linkLost, reasonRemote: a.phoneLeft}
 	a.mu.Unlock()
 

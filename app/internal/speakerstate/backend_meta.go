@@ -79,6 +79,41 @@ func (s *Speaker) SetBluetoothTrack(phone, track, artist, album string, player b
 	}
 }
 
+// BluetoothStatusChanged handles an AVRCP Status change, never a polled value.
+// A local pause waits for the phone to acknowledge it before accepting a resume;
+// phones that do not acknowledge can resume after the short stale-event window.
+func (s *Speaker) BluetoothStatusChanged(status string) {
+	s.lock()
+
+	if s.source != sourceBT {
+		s.unlock()
+
+		return
+	}
+
+	changed := false
+
+	switch status {
+	case "paused", "stopped":
+		s.btWaitingForPausedAck = false
+	case "playing":
+		if s.playStatus == statePause && (!s.btWaitingForPausedAck || time.Since(s.btPausedAt) > 2*time.Second) {
+			s.btWaitingForPausedAck = false
+			s.playStatus = startStatus(s.source)
+			s.positionAt = time.Now()
+			changed = true
+		}
+	default:
+	}
+
+	notify := s.onPlayChange
+	s.unlock()
+
+	if changed && notify != nil {
+		notify()
+	}
+}
+
 // SetAlbum names the album of the track SetTrackMeta just set, which cleared the last one.
 func (s *Speaker) SetAlbum(source, album string) {
 	s.lock()
@@ -100,12 +135,27 @@ func (s *Speaker) SetAlbum(source, album string) {
 // Ignored in standby or when source no longer owns the amp, like SetTrackMeta, and a
 // resume only lifts a pause -- it never promotes BUFFERING_STATE to playing.
 func (s *Speaker) SetPaused(source string, paused bool) {
+	s.setPaused(source, paused, false)
+}
+
+// BluetoothDisconnected pauses the source and forgets the previous phone's pause guard.
+func (s *Speaker) BluetoothDisconnected() {
+	s.setPaused(sourceBT, true, true)
+}
+
+//nolint:revive // paused and disconnected describe the two independent source events.
+func (s *Speaker) setPaused(source string, paused, disconnected bool) {
 	s.lock()
 
 	if s.source == sourceStandby || s.source != source {
 		s.unlock()
 
 		return
+	}
+
+	if disconnected {
+		s.btPausedAt = time.Time{}
+		s.btWaitingForPausedAck = false
 	}
 
 	changed := false
@@ -120,7 +170,12 @@ func (s *Speaker) SetPaused(source string, paused bool) {
 		s.playStatus, changed = statePause, true
 	case !paused && s.playStatus == statePause:
 		s.playStatus, changed = startStatus(s.source), true
+
 		s.positionAt = time.Now()
+		if s.source == sourceBT {
+			s.btPausedAt = time.Time{}
+			s.btWaitingForPausedAck = false
+		}
 	default: // already in the state asked for
 	}
 
@@ -223,6 +278,11 @@ func (s *Speaker) applySourceLocked(source, location, name, art string) {
 
 	prev := s.source
 	next := orDefault(source, sourceTuneIn)
+
+	if prev != next && (prev == sourceBT || next == sourceBT) {
+		s.btPausedAt = time.Time{}
+		s.btWaitingForPausedAck = false
+	}
 	// Joining a group is not a user wake: a follower keeps its own volume (ADR 0013),
 	// where the wake floor raised a follower left at 3 to 10 on every follow.
 	if prev == sourceStandby && next != sourceMultiroom {

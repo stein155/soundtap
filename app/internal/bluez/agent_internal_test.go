@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -16,7 +17,9 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
+	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/dbustest"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
 
@@ -565,5 +568,151 @@ func TestAudioProfile(t *testing.T) {
 		if audioProfile(uuid) != want {
 			t.Errorf("audioProfile(%s) != %v", uuid, want)
 		}
+	}
+}
+
+// A phone can pause and resume between A2DP Running samples. AVRCP's new playing
+// signal must lift the local pause even though the audio stream never went idle.
+func TestPlayerResumeSignalOpensPausedAudio(t *testing.T) {
+	t.Parallel()
+
+	fake := newFake(t)
+	agent, _, ctx := start(t, fake)
+	speaker := speakerstate.New()
+
+	err := speaker.SetSource(ctx, "BLUETOOTH")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	agent.OnTrack(func() bool { return speaker.StatusSnapshot().Source == "BLUETOOTH" }, func(string, Track) {})
+
+	statuses := make(chan string, 3)
+
+	agent.OnPlayerStatus(func(status string) {
+		speaker.BluetoothStatusChanged(status)
+
+		statuses <- status
+	})
+	speaker.ApplyKey("PAUSE")
+
+	mixer := audio.NewMixer(io.Discard, true)
+	mixer.SetPrebuffer(20 * time.Millisecond)
+	mixer.SetInputAllowed(func() bool { return speaker.StatusSnapshot().PlayStatus != "PAUSE_STATE" })
+
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	defer writer.Close()
+
+	go func() { _ = mixer.Run(ctx, reader) }()
+
+	player := adapterPath + "/dev_X/player0"
+	// This queued playing report precedes any acknowledgement of our pause.
+	fake.emit(player, propsIface+".PropertiesChanged", playerIface,
+		map[string]dbus.Variant{"Status": dbus.MakeVariant("playing")}, []string{})
+
+	select {
+	case <-statuses:
+	case <-time.After(5 * time.Second):
+		t.Fatal("listener did not receive stale playing")
+	}
+
+	if got := speaker.StatusSnapshot().PlayStatus; got != "PAUSE_STATE" {
+		t.Fatalf("stale playing opened gate: %s", got)
+	}
+
+	// Metadata and the prior playing snapshot are not a fresh playing signal.
+	fake.emit(player, propsIface+".PropertiesChanged", playerIface,
+		map[string]dbus.Variant{"Track": dbus.MakeVariant(map[string]dbus.Variant{})}, []string{})
+
+	pcm := make([]byte, audio.BytesPerSecond*2)
+	for i := range pcm {
+		pcm[i] = 1
+	}
+
+	done := make(chan error, 1)
+
+	go func() { _, writeErr := writer.Write(pcm); done <- writeErr }()
+
+	select {
+	case writeErr := <-done:
+		if writeErr != nil {
+			t.Fatal(writeErr)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("paused input was not drained")
+	}
+
+	time.Sleep(300 * time.Millisecond)
+
+	if got := mixer.Health().SourceNonzeroBlocks; got != 0 {
+		t.Fatalf("pause tail reached output: %d blocks", got)
+	}
+
+	fake.emit(player, propsIface+".PropertiesChanged", playerIface,
+		map[string]dbus.Variant{"Status": dbus.MakeVariant("paused")}, []string{})
+
+	select {
+	case <-statuses:
+	case <-time.After(5 * time.Second):
+		t.Fatal("listener did not receive paused acknowledgement")
+	}
+
+	fake.emit(player, propsIface+".PropertiesChanged", playerIface,
+		map[string]dbus.Variant{"Status": dbus.MakeVariant("playing")}, []string{})
+	waitFor(t, func() bool { return speaker.StatusSnapshot().PlayStatus != "PAUSE_STATE" })
+
+	go func() { _, writeErr := writer.Write(pcm); done <- writeErr }()
+
+	waitFor(t, func() bool { return mixer.Health().SourceNonzeroBlocks > 0 })
+}
+
+// Some phones never acknowledge pause; a later playing change may resume them.
+func TestPlayerResumeSignalAfterPauseTimeout(t *testing.T) {
+	t.Parallel()
+
+	fake := newFake(t)
+	agent, _, ctx := start(t, fake)
+	speaker := speakerstate.New()
+
+	err := speaker.SetSource(ctx, "BLUETOOTH")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	agent.OnTrack(func() bool { return speaker.StatusSnapshot().Source == "BLUETOOTH" }, func(string, Track) {})
+	agent.OnPlayerStatus(speaker.BluetoothStatusChanged)
+	speaker.ApplyKey("PAUSE")
+	time.Sleep(2100 * time.Millisecond)
+	fake.emit(adapterPath+"/dev_X/player0", propsIface+".PropertiesChanged", playerIface,
+		map[string]dbus.Variant{"Status": dbus.MakeVariant("playing")}, []string{})
+	waitFor(t, func() bool { return speaker.StatusSnapshot().PlayStatus != "PAUSE_STATE" })
+}
+
+func TestPlayerStatusDeduplicatesPerConnection(t *testing.T) {
+	t.Parallel()
+
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "" })
+	agent.OnTrack(func() bool { return true }, func(string, Track) {})
+
+	var statuses []string
+
+	agent.OnPlayerStatus(func(status string) { statuses = append(statuses, status) })
+
+	player := adapterPath + "/dev_X/player0"
+	signal := &dbus.Signal{Sender: "", Path: player, Name: "", Body: []any{
+		playerIface,
+		map[string]dbus.Variant{"Status": dbus.MakeVariant("playing")},
+		[]string{},
+	}, Sequence: 0}
+	agent.playerStatusChanged(signal)
+	agent.playerStatusChanged(signal)
+	agent.deviceDisconnected(&dbus.Signal{
+		Sender: "", Path: adapterPath + "/dev_X", Name: "", Body: []any{"unknown"}, Sequence: 0,
+	})
+	agent.playerStatusChanged(signal)
+
+	if !slices.Equal(statuses, []string{"playing", "playing"}) {
+		t.Fatalf("statuses = %v, want one event per connection", statuses)
 	}
 }

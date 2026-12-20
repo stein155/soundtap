@@ -219,6 +219,12 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 // persisted volume and bass, and the bytes a second its sink takes.
 func newArbiterMixer(speaker *speakerstate.Speaker) (*audio.Mixer, int) {
 	mix := audio.NewMixer(io.Discard, true)
+	mix.SetInputAllowed(func() bool {
+		snap := speaker.StatusSnapshot()
+
+		return snap.Source != sourceBluetooth || snap.PlayStatus != statusPaused
+	})
+
 	if board.Prebuffer > 0 {
 		mix.SetPrebuffer(board.Prebuffer)
 	}
