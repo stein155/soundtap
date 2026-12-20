@@ -48,6 +48,34 @@ class PythonTestsRunnerTest(unittest.TestCase):
             sys.modules.pop("test_other", None)
             return result, output.getvalue()
 
+    def test_duplicate_basename_runs_each_class_once(self) -> None:
+        """A shared filename under one root is discovered just once."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for sub, cls in (("one", "First"), ("two", "Second")):
+                directory = root / "os/tests" / sub
+                directory.mkdir(parents=True)
+                (directory / "__init__.py").touch()
+                (directory / "test_shared.py").write_text(
+                    f"import unittest\nclass {cls}(unittest.TestCase):\n def test_ok(self): pass\n",
+                )
+            (root / "recovery/tests").mkdir(parents=True)
+            (root / "recovery/tests/test_other.py").write_text("import unittest\nclass Other(unittest.TestCase):\n def test_ok(self): pass\n")
+            output = io.StringIO()
+            previous = Path.cwd()
+            try:
+                os.chdir(root)
+                with patch.object(runner, "ROOT", root), patch.object(sys, "argv", ["runner", "1"]), contextlib.redirect_stdout(output):
+                    result = runner.main()
+            finally:
+                os.chdir(previous)
+                if str(root / "os/tests") in sys.path:
+                    sys.path.remove(str(root / "os/tests"))
+                for name in ("one", "one.test_shared", "two", "two.test_shared", "test_other"):
+                    sys.modules.pop(name, None)
+            self.assertEqual(result, 0, output.getvalue())
+            self.assertIn("Ran 3 tests in 3 files, 3 processes", output.getvalue())
+
     def test_missing_root_files_fail(self) -> None:
         """Both expected roots must contain test files."""
         for top in ("os/tests", "recovery/tests"):

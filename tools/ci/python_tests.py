@@ -58,7 +58,11 @@ def main() -> int:
         return 1
     files = sorted((f for paths in by_top.values() for f in paths), key=lambda f: f.stat().st_size, reverse=True)
     sys.path.insert(0, str(ROOT / "os/tests"))
-    todo = [u for f in files for top in tops if f.is_relative_to(ROOT / top) for u in units(f, top)]
+    patterns = {}
+    for f in files:
+        top = next(top for top in tops if f.is_relative_to(ROOT / top))
+        patterns.setdefault((top, f.name), f)
+    todo = [u for (top, _), f in patterns.items() for u in units(f, top)]
     failed, ran = [], 0
     with ThreadPoolExecutor(jobs) as pool:
         for done in as_completed([pool.submit(run, *u) for u in todo]):
