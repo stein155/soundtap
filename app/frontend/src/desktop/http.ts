@@ -82,7 +82,10 @@ export class DesktopEventSource {
   }
 
   private dispatch(name: string, data: string): void {
-    for (const fn of this.listeners.get(name) ?? []) fn({ data });
+    for (const fn of this.listeners.get(name) ?? []) {
+      if (this.abort.signal.aborted) return;
+      fn({ data });
+    }
   }
 
   private async run(url: string): Promise<void> {
@@ -91,6 +94,7 @@ export class DesktopEventSource {
         headers: { Accept: 'text/event-stream' },
         signal: this.abort.signal,
       });
+      if (this.abort.signal.aborted) return;
       if (!r.ok || !r.body) {
         this.fail();
         return;
@@ -104,6 +108,9 @@ export class DesktopEventSource {
       for (;;) {
         // eslint-disable-next-line no-await-in-loop -- a stream is read one chunk at a time
         const { done, value } = await reader.read();
+        // close() can abort while reader.read() is pending.
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+        if (this.abort.signal.aborted) return;
         if (done) break;
         parser.feed(value);
       }

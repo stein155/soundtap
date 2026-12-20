@@ -135,6 +135,44 @@ describe('desktop HTTP', () => {
     );
   });
 
+  it('does not reopen a fulfilled stream after close', async () => {
+    native.mockResolvedValue(new Response('event: update\ndata: hello\n\n'));
+    const source = new http.DesktopEventSource('http://192.168.1.2/api/events');
+    const onopen = vi.fn();
+    const onerror = vi.fn();
+    const ondata = vi.fn();
+    source.onopen = onopen;
+    source.onerror = onerror;
+    source.addEventListener('update', ondata);
+    source.close();
+    expect(source.readyState).toBe(http.DesktopEventSource.CLOSED);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(source.readyState).toBe(http.DesktopEventSource.CLOSED);
+    expect(onopen).not.toHaveBeenCalled();
+    expect(onerror).not.toHaveBeenCalled();
+    expect(ondata).not.toHaveBeenCalled();
+  });
+
+  it('stops delivering events and listeners when a listener closes the source', async () => {
+    native.mockResolvedValue(
+      new Response('event: state\ndata: first\n\nevent: state\ndata: second\n\n')
+    );
+    const source = new http.DesktopEventSource('http://192.168.1.2/api/events');
+    const first = vi.fn(() => source.close());
+    const second = vi.fn();
+    source.addEventListener('state', first);
+    source.addEventListener('state', second);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(first).toHaveBeenCalledOnce();
+    expect(first).toHaveBeenCalledWith({ data: 'first' });
+    expect(second).not.toHaveBeenCalled();
+    expect(source.readyState).toBe(http.DesktopEventSource.CLOSED);
+  });
+
   it('aborts a streaming request when closed', async () => {
     let signal: AbortSignal | undefined;
     native.mockImplementation(async (_url: string, init: RequestInit) => {
