@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ChoiceList } from './ChoiceList';
 import { SegmentedControl } from './SegmentedControl';
@@ -26,7 +26,7 @@ describe.each([
     );
     const radios = view.getAllByRole('radio');
     expect(radios.map((r) => r.tabIndex)).toEqual([0, -1]);
-    must(radios[0], 'the first radio').focus();
+    act(() => must(radios[0], 'the first radio').focus());
     await user.keyboard('{ArrowRight}');
     expect(onChange).toHaveBeenCalledWith('24');
     expect(document.activeElement).toBe(radios[1]);
