@@ -117,6 +117,7 @@ export class DesktopEventSource {
     } catch {
       // Closed by us, or the connection broke: either way the stream is over.
     }
+    this.abort.abort();
     this.fail();
   }
 }

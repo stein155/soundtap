@@ -173,6 +173,58 @@ describe('desktop HTTP', () => {
     expect(source.readyState).toBe(http.DesktopEventSource.CLOSED);
   });
 
+  it.each([
+    ['a stalled line', [`data: ${'x'.repeat(600000)}`, 'x'.repeat(500000)]],
+    ['a multi-line event', [`data: ${'x'.repeat(600000)}\n`, `data: ${'y'.repeat(500000)}\n`]],
+  ])('closes on %s and accepts events on a new connection', async (_label, chunks) => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+      },
+    });
+    native
+      .mockResolvedValueOnce(new Response(stream))
+      .mockResolvedValueOnce(new Response('event: state\ndata: recovered\n\n'));
+    const source = new http.DesktopEventSource('http://192.168.1.2/api/events');
+    const data = vi.fn();
+    source.addEventListener('state', data);
+    await new Promise<void>((resolve) => {
+      source.onerror = resolve;
+    });
+    expect(source.readyState).toBe(http.DesktopEventSource.CLOSED);
+    expect(data).not.toHaveBeenCalled();
+
+    const next = new http.DesktopEventSource('http://192.168.1.2/api/events');
+    next.addEventListener('state', data);
+    await new Promise<void>((resolve) => {
+      next.onerror = resolve;
+    });
+    expect(data).toHaveBeenCalledWith({ data: 'recovered' });
+    expect(native).toHaveBeenCalledTimes(2);
+  });
+
+  it('reopens the watched stream after an oversized event', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(`data: ${'x'.repeat(1048577)}`));
+      },
+    });
+    page
+      .mockResolvedValueOnce(new Response(stream))
+      .mockResolvedValueOnce(new Response('event: state\ndata: {"volume":12}\n\n'));
+    vi.stubGlobal('EventSource', http.DesktopEventSource);
+    const { subscribeState } = await import('../lib/events');
+    const onerror = vi.fn();
+    let close: () => void = vi.fn();
+    const state = await new Promise<unknown>((resolve) => {
+      close = subscribeState({ onError: onerror, onState: resolve });
+    });
+    close();
+    expect(onerror).toHaveBeenCalled();
+    expect(state).toMatchObject({ volume: 12 });
+    expect(page).toHaveBeenCalledTimes(2);
+  });
+
   it('aborts a streaming request when closed', async () => {
     let signal: AbortSignal | undefined;
     native.mockImplementation(async (_url: string, init: RequestInit) => {

@@ -18,6 +18,24 @@ describe('EventParser', () => {
     ['message', 'c'],
   ];
 
+  it('accepts a multibyte event at the byte limit', () => {
+    const payload = '界'.repeat(349523);
+    expect(parse([`data: ${payload}\n\n`])).toEqual([['message', payload]]);
+  });
+
+  it('rejects an oversized multibyte line before and after its newline', () => {
+    const line = `data: ${'界'.repeat(349524)}`;
+    expect(() => parse([line])).toThrow('Event too large');
+    expect(() => parse([`${line}\n`])).toThrow('Event line too large');
+  });
+
+  it('counts multibyte data across lines and partial chunks', () => {
+    const first = `data: ${'界'.repeat(200000)}\n`;
+    const second = `data: ${'界'.repeat(150000)}`;
+    expect(() => parse([first, second])).toThrow('Event too large');
+    expect(() => parse([first, `${second}\n`])).toThrow('Event too large');
+  });
+
   it.each([
     ['CRLF', '\r\n'],
     ['LF', '\n'],
