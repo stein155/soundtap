@@ -19,9 +19,11 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import TypedDict, Unpack
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from tools.release import feed_check  # noqa: E402
 from tools.release import release_approval as ra  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("bstu", ROOT / "os/installer/build-stu.py")
@@ -409,6 +411,64 @@ esac
                 self.assertNotEqual(done.returncode, 0, name)
                 self.assertIn("SoundTap-1.0.0-preview.stu.sig", done.stderr)
                 self.assertFalse(published, name)
+
+
+class FeedPublicationChecks(unittest.TestCase):
+    """Exercise each real feed check against its own index and release assets."""
+
+    def test_each_feed_checks_statement_and_asset(self) -> None:
+        """Both feeds reject mismatched statements and missing release files."""
+        for preview, data in ((False, ASSET), (True, PREVIEW)):
+            with self.subTest(preview=preview), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                name = f"SoundTap-1.0.0{'-preview' if preview else ''}.stu"
+                asset = root / name
+                asset.write_bytes(data)
+                signature = root / f"{name}.sig"
+                signature.write_text(statement(data=data))
+                index = root / "index"
+                command = [sys.executable, str(ROOT / "tools/release/mock_update_server.py"),
+                           "--serve", str(asset), "--write-index", str(index),
+                           "--host", "https://github.com", "--urlpath",
+                           "stein155/soundtap/releases/download/v1.0.0"]
+                if preview:
+                    command.append("--preview")
+                subprocess.run(command, check=True, capture_output=True)
+                with mock.patch.object(feed_check, "release_keys", return_value=["test-key"]), \
+                     mock.patch.object(feed_check, "verify_ed25519", return_value=True):
+                    feed_check.check(index, root, preview=preview)
+                    for bad in (statement(version="0.9.0", data=data),
+                                statement(profile="alpha", data=data),
+                                statement(data=b"other")):
+                        signature.write_text(bad)
+                        with self.assertRaises(feed_check.FeedError):
+                            feed_check.check(index, root, preview=preview)
+                    signature.write_text(statement(data=data))
+                    asset.unlink()
+                    with self.assertRaises(feed_check.FeedError):
+                        feed_check.check(index, root, preview=preview)
+                    asset.write_bytes(data)
+                    signature.unlink()
+                    with self.assertRaises(feed_check.FeedError):
+                        feed_check.check(index, root, preview=preview)
+
+    def test_feed_check_accepts_a_different_self_consistent_tag(self) -> None:
+        """The checker has no requested tag: it accepts the tag named by the feed."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            asset = root / "SoundTap-0.9.0.stu"
+            asset.write_bytes(ASSET)
+            (root / f"{asset.name}.sig").write_text(statement(version="0.9.0"))
+            index = root / "index"
+            subprocess.run([sys.executable, str(ROOT / "tools/release/mock_update_server.py"),
+                            "--serve", str(asset), "--write-index", str(index),
+                            "--host", "https://github.com", "--urlpath",
+                            "stein155/soundtap/releases/download/v0.9.0"],
+                           check=True, capture_output=True)
+            with mock.patch.object(feed_check, "release_keys", return_value=["test-key"]), \
+                 mock.patch.object(feed_check, "verify_ed25519", return_value=True):
+                _, version = feed_check.check(index, root)
+            self.assertEqual(version, "0.9.0")
 
 
 if __name__ == "__main__":
