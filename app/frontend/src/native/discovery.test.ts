@@ -46,7 +46,9 @@ vi.mock('react-native-zeroconf', () => ({ default: h.FakeZeroconf }));
 vi.mock('expo-network', () => ({ getIpAddressAsync: vi.fn() }));
 vi.mock('../lib/install/stock', () => ({ stockInfo: vi.fn() }));
 
-import { browse, browseStock, type FoundSpeaker } from './discovery';
+import { browse, browseStock, scanNetwork, type FoundSpeaker } from './discovery';
+import { getIpAddressAsync } from 'expo-network';
+import { stockInfo } from '../lib/install/stock';
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const service = (over: Record<string, unknown> = {}) => ({
@@ -252,5 +254,30 @@ describe('browseStock', () => {
     expect(onFound).toHaveBeenCalledWith({ service: 'bose', ip: '192.168.1.20' });
     stop();
     expect(zc.stops).toBe(1);
+  });
+});
+
+describe('scanNetwork cancellation', () => {
+  it('does not start another batch or deliver late stock results', async () => {
+    vi.mocked(getIpAddressAsync).mockResolvedValue('192.168.1.1');
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    const probe = vi.fn(() => pending);
+    vi.mocked(stockInfo).mockImplementation(async () => {
+      await pending;
+      return { name: 'late' } as Awaited<ReturnType<typeof stockInfo>>;
+    });
+    const onFound = vi.fn();
+    let stopped = false;
+    const scan = scanNetwork(onFound, probe, () => stopped);
+    await settle();
+    const started = probe.mock.calls.length;
+    expect(started).toBeGreaterThan(0);
+    expect(started).toBeLessThan(253);
+    stopped = true;
+    release();
+    await scan;
+    expect(probe).toHaveBeenCalledTimes(started);
+    expect(onFound).not.toHaveBeenCalled();
   });
 });
