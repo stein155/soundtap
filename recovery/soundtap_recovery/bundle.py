@@ -116,6 +116,10 @@ def image_path(directory: Path, rel: str) -> Path:
 
 def seal(directory: Path) -> None:
     """Write bundle.json and SHA256SUMS for a directory of built images (maintainers; see build-bundle.sh)."""
+    for name in ("SHA256SUMS", "bundle.json"):
+        if (directory / name).is_symlink():
+            msg = f"{directory / name} is a symlink"
+            raise RecoveryError(msg)
     names = image_names()
     for rel in names:
         image_path(directory, rel)

@@ -723,6 +723,25 @@ class Bundles(Fixture):
             with self.subTest(operation=operation.__name__), self.assertRaises(bundle.RecoveryError):
                 operation(folder)
 
+    def test_seal_refuses_metadata_symlinks_before_writing(self) -> None:
+        """Neither metadata file is written when either destination is a link."""
+        folder = self.dir / "bundle"
+        for name in ("SHA256SUMS", "bundle.json"):
+            with self.subTest(name=name):
+                paths = [folder / n for n in ("SHA256SUMS", "bundle.json")]
+                original = {p: p.read_bytes() for p in paths}
+                sentinel = self.dir / (name + "-sentinel")
+                sentinel.write_text("sentinel")
+                target = folder / name
+                target.unlink()
+                target.symlink_to(sentinel)
+                with self.assertRaises(bundle.RecoveryError):
+                    bundle.seal(folder)
+                self.assertEqual(sentinel.read_text(), "sentinel")
+                self.assertEqual(next(p for p in paths if p != target).read_bytes(), original[next(p for p in paths if p != target)])
+                target.unlink()
+                target.write_bytes(original[target])
+
     def test_non_object_metadata_is_refused(self) -> None:
         """Malformed metadata yields a recovery error."""
         for value in (None, [], 42, "text", True):
