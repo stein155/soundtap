@@ -131,7 +131,10 @@ __attribute__((weak)) int wired_probe(unsigned char *o)
 static unsigned char last_rsp[16];
 static unsigned last_len, last_key; /* type << 16 | seq; 0 = nothing kept */
 
-static int changes_state(unsigned type)
+/* Replies kept for a resend of the same type and seq. These state changes are not kept and run
+ * again on a resend: SCAN with MGMT_SCAN_START, FLOW, SET_REGDOM, AP_BEACON, WILD_WRITE and
+ * WILD_BOOT. Types 18 to 20 were the retired SAE messages and now reply 0xff. */
+static int caches_reply(unsigned type)
 {
     return type == 3 || type == 4 || type == 6 || type == 7 || type == 15 || type == 18 || type == 19 ||
            type == 20;
@@ -145,7 +148,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
     if (p[0] != 1 || MGMT_HDR + len > n)
         return 0;
     unsigned key = (unsigned)p[1] << 16 | p[2] << 8 | p[3];
-    if (changes_state(p[1]) && key == last_key) {
+    if (caches_reply(p[1]) && key == last_key) {
         for (unsigned i = 0; i < last_len; i++) r[i] = last_rsp[i];
         return last_len;
     }
@@ -367,7 +370,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
     }
     unsigned plen = o - (r + MGMT_HDR);
     r[0] = 1; r[1] = type | 0x80; r[2] = p[2]; r[3] = p[3]; r[4] = plen >> 8; r[5] = plen;
-    if (changes_state(type) && MGMT_HDR + plen <= sizeof last_rsp) {
+    if (caches_reply(type) && MGMT_HDR + plen <= sizeof last_rsp) {
         for (unsigned i = 0; i < MGMT_HDR + plen; i++) last_rsp[i] = r[i];
         last_len = MGMT_HDR + plen, last_key = key;
     }
