@@ -38,6 +38,19 @@ import (
 // file with a length, ICY's non-HTTP greeting...). The caller hands the URL to ffmpeg.
 var ErrNotDirect = errors.New("readahead: not a plain audio stream")
 
+// NotDirectError records the response the decoder must handle itself.
+type NotDirectError struct {
+	StatusCode    int
+	ContentType   string
+	ContentLength int64
+}
+
+func (e *NotDirectError) Error() string {
+	return fmt.Sprintf("%s: status %d, type %q, length %d", ErrNotDirect, e.StatusCode, e.ContentType, e.ContentLength)
+}
+
+func (*NotDirectError) Unwrap() error { return ErrNotDirect }
+
 // errIdle ends a session that received nothing for IdleTimeout.
 var errIdle = errors.New("no data")
 
@@ -494,8 +507,10 @@ func (s *Stream) connect(ctx context.Context) (*http.Response, error) {
 	if resp.StatusCode != http.StatusOK || resp.ContentLength >= 0 || !directType(resp.Header.Get("Content-Type")) {
 		_ = resp.Body.Close()
 
-		return nil, fmt.Errorf("%w: status %d, type %q, length %d", ErrNotDirect,
-			resp.StatusCode, resp.Header.Get("Content-Type"), resp.ContentLength)
+		return nil, &NotDirectError{
+			StatusCode: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"),
+			ContentLength: resp.ContentLength,
+		}
 	}
 
 	return resp, nil

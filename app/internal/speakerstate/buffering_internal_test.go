@@ -378,6 +378,10 @@ func TestStallPlaybackShowsBuffering(t *testing.T) {
 	}
 
 	gen := spk.BeginBuffering("TUNEIN")
+	if spk.Played(gen) {
+		t.Fatal("unconfirmed attempt was reported as played")
+	}
+
 	if spk.StallPlayback(gen) {
 		t.Fatal("a stall before playback started was reported")
 	}
@@ -392,10 +396,19 @@ func TestStallPlaybackShowsBuffering(t *testing.T) {
 		t.Fatalf("stalled stream shows %s, want BUFFERING_STATE", status(spk))
 	}
 
+	if !spk.Played(gen) {
+		t.Fatal("stall erased the playback confirmation")
+	}
+
 	spk.ConfirmPlaying(gen)
 
 	if got := status(spk); got != "PLAY_STATE" {
 		t.Fatalf("after audio returned playStatus = %q, want PLAY_STATE", got)
+	}
+
+	next := spk.BeginBuffering("TUNEIN")
+	if spk.Played(gen) || spk.Played(next) {
+		t.Fatal("new attempt inherited playback confirmation")
 	}
 }
 

@@ -7,6 +7,7 @@
 package player
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,7 +36,6 @@ import (
 const (
 	sourceTuneIn  = "TUNEIN"
 	sourceUPnP    = "UPNP"
-	playPlaying   = "PLAY_STATE"
 	statusPaused  = "PAUSE_STATE"
 	defaultFormat = "s16le"
 )
@@ -150,8 +151,10 @@ func lookupWhileWanted(ctx context.Context, changed func() <-chan struct{}, want
 
 // exit is a decoder's end as its watcher reports it.
 type exit struct {
-	gen   int
-	clean bool // ffmpeg exited 0: it reached the end of its input
+	gen       int
+	clean     bool // ffmpeg exited 0: it reached the end of its input
+	reason    string
+	connected bool
 }
 
 // state is what the speaker wants played, as the loop last acted on it.
@@ -180,6 +183,7 @@ type loop struct {
 	noAudio       chan uint64
 	activePlayGen uint64
 	playoutEnd    <-chan struct{}
+	busStart      uint64
 	// tailAt: when the last UPnP track ran to its end; the Mixer may still be playing it.
 	// The next track of that controller continues behind it instead of flushing it.
 	tailAt time.Time
@@ -289,7 +293,7 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 		sink: cfg.Sink, rate: strconv.Itoa(audio.SampleRate), format: defaultFormat,
 		cmd: nil, gen: 0,
 		dead: make(chan exit, reportsBuffered), noAudio: make(chan uint64, reportsBuffered),
-		activePlayGen: 0, playoutEnd: nil, tailAt: time.Time{},
+		activePlayGen: 0, playoutEnd: nil, busStart: 0, tailAt: time.Time{},
 		changed: nil, cur: state{src: "", loc: "", vol: 0, selection: 0, paused: false},
 		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false, openErr: nil,
 		slowURL: "",
@@ -333,9 +337,34 @@ func (l *loop) stop() {
 // The output device can still hold a few hundred milliseconds of audio.
 func (l *loop) finishUPnP() {
 	l.playoutEnd = nil
-	l.log.Info("upnp track ended")
+	l.log.Info("decoded stream ended")
 	l.tailAt = time.Now()
 	l.sp.EndPlayback(l.activePlayGen)
+}
+
+// finishPlayout waits for queued audio before judging a clean custom stream.
+func (l *loop) finishPlayout() {
+	if l.cur.src == sourceTuneIn && speaker.OwnStream(l.cur.loc) && l.silent() {
+		l.playoutEnd = nil
+		l.fail(l.activePlayGen, reasonNoAudio)
+
+		return
+	}
+
+	if l.cur.src == sourceTuneIn && speaker.OwnStream(l.cur.loc) {
+		l.sp.ConfirmPlaying(l.activePlayGen)
+	}
+
+	l.finishUPnP()
+}
+
+// silent reports that the current attempt moved no audio to the bus.
+func (l *loop) silent() bool {
+	if l.cfg.Health == nil {
+		return neverPlayedReason(l.openErr, "") == reasonNoAudio
+	}
+
+	return l.cfg.Health().BusBytes <= l.busStart
 }
 
 // fail records an attempt that produced no audio: tell the UI, unless a dropped stream
@@ -381,7 +410,7 @@ func (l *loop) wait(ctx context.Context) bool {
 	case ended := <-l.dead:
 		l.exited(ctx, ended)
 	case <-l.playoutEnd:
-		l.finishUPnP()
+		l.finishPlayout()
 	case failedGen := <-l.noAudio:
 		if failedGen == l.activePlayGen {
 			l.stop()
@@ -408,11 +437,11 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 		return
 	}
 
-	if ended.clean && l.cur.src == sourceUPnP {
-		// A UPnP medium is a file: reaching its end is not a drop. Report STOPPED
-		// and keep the source, so the controller moves on to its next track instead
-		// of hearing this one again after the backoff. The mixer marker follows
-		// the decoder output so STOPPED waits for the buffered audio to play.
+	wasPlaying := l.sp.Played(l.activePlayGen)
+	if ended.clean && l.finishesOnCleanExit(wasPlaying) {
+		// A clean UPnP file or custom URL finishes after its queued audio plays.
+		// The mixer marker follows the decoder output; a silent custom URL fails
+		// instead of being mistaken for a completed stream.
 		l.cmd = nil
 		l.gen++
 		l.streamEnded(true)
@@ -420,7 +449,7 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 		if l.cfg.MarkStreamEnd != nil {
 			l.playoutEnd = l.cfg.MarkStreamEnd()
 		} else {
-			l.finishUPnP()
+			l.finishPlayout()
 		}
 
 		return
@@ -432,7 +461,6 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 	// A drop of a stream that played starts a new outage and shows buffering;
 	// a decoder that dies right after every spawn climbs the same ladder as a
 	// failed start.
-	wasPlaying := l.sp.StatusSnapshot().PlayStatus == playPlaying
 	if wasPlaying {
 		l.troubleAt, l.heard = time.Time{}, true
 	}
@@ -443,20 +471,101 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 
 	reason := reasonDecoderExit
 	if !wasPlaying {
-		reason = neverPlayedReason(l.openErr)
+		reason = neverPlayedReason(l.openErr, ended.reason)
+		if reason == reasonDecoderExit && ended.connected {
+			reason = reasonNoAudio
+		}
 	}
 
 	l.fail(l.activePlayGen, reason)
 }
 
-// neverPlayedReason is why a decoder that ended without ever playing is shown as failed:
-// what the read-ahead met opening the station (refused, TLS, DNS), else that no audio came.
-func neverPlayedReason(openErr error) string {
+// finishesOnCleanExit: a custom URL ends for good only when no attempt of this play
+// request has played, or this attempt moved no audio. After that a clean exit is a
+// drop, retried within the outage bound, as for any live stream.
+func (l *loop) finishesOnCleanExit(wasPlaying bool) bool {
+	if l.cur.src == sourceUPnP {
+		return true
+	}
+
+	return l.cur.src == sourceTuneIn && speaker.OwnStream(l.cur.loc) && !wasPlaying && (!l.heard || l.silent())
+}
+
+// neverPlayedReason uses the read-ahead and decoder diagnoses when available.
+func neverPlayedReason(openErr error, decoderReason string) string {
 	if reason := failReason(openErr); reason != reasonUnknown {
 		return reason
 	}
 
-	return reasonNoAudio
+	if response, ok := errors.AsType[*readahead.NotDirectError](openErr); ok {
+		if response.StatusCode >= http.StatusMultipleChoices {
+			return reasonNoStream
+		}
+
+		if response.StatusCode == http.StatusOK && response.ContentLength == 0 {
+			return reasonNoAudio
+		}
+	}
+
+	if decoderReason != "" {
+		return decoderReason
+	}
+
+	return reasonDecoderExit
+}
+
+// decoderReason maps ffmpeg diagnostics to the same reasons used by station lookup.
+func decoderReason(output string) string {
+	diagnostic := strings.ToLower(output)
+	switch {
+	case strings.Contains(diagnostic, "temporary failure in name resolution"),
+		strings.Contains(diagnostic, "name or service not known"),
+		strings.Contains(diagnostic, "no address associated with hostname"),
+		strings.Contains(diagnostic, "could not resolve hostname"):
+		return reasonDNS
+	case strings.Contains(diagnostic, "certificate verify failed"),
+		strings.Contains(diagnostic, "certificate verification failed"),
+		strings.Contains(diagnostic, "tls handshake"),
+		strings.Contains(diagnostic, "ssl handshake"),
+		strings.Contains(diagnostic, "ssl routines") && strings.Contains(diagnostic, "wrong version number"),
+		strings.Contains(diagnostic, "ssl routines") && strings.Contains(diagnostic, "unsupported protocol"),
+		strings.Contains(diagnostic, "ssl routines") && strings.Contains(diagnostic, "no shared cipher"),
+		strings.Contains(diagnostic, "sslv3 alert"),
+		strings.Contains(diagnostic, "tlsv1 alert"),
+		strings.Contains(diagnostic, "self-signed certificate"):
+		return reasonTLS
+	case strings.Contains(diagnostic, "connection refused"),
+		strings.Contains(diagnostic, "connection timed out"),
+		strings.Contains(diagnostic, "network is unreachable"),
+		strings.Contains(diagnostic, "no route to host"):
+		return reasonConnect
+	case strings.Contains(diagnostic, "http error"),
+		strings.Contains(diagnostic, "server returned 4"),
+		strings.Contains(diagnostic, "server returned 5"):
+		return reasonNoStream
+	case strings.Contains(diagnostic, "invalid data found when processing input"),
+		strings.Contains(diagnostic, "end of file"),
+		strings.Contains(diagnostic, "output file does not contain any stream"):
+		return reasonNoAudio
+	}
+
+	return ""
+}
+
+// decoderOutput retains a bounded tail of diagnostics for classification.
+const decoderOutputLimit = 32768
+
+type decoderOutput struct{ data []byte }
+
+func (d *decoderOutput) Write(p []byte) (int, error) {
+	written := len(p)
+
+	d.data = append(d.data, p...)
+	if len(d.data) > decoderOutputLimit {
+		d.data = bytes.Clone(d.data[len(d.data)-decoderOutputLimit:])
+	}
+
+	return written, nil
 }
 
 // pass acts on the state as it is now.
@@ -828,10 +937,15 @@ func (l *loop) decoderArgs(src, input string, fade time.Duration) (string, []str
 
 // spawn starts the decoder, feeds it the read-ahead stream, and watches it.
 func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *readahead.Stream, playGen uint64) {
+	if l.cfg.Health != nil {
+		l.busStart = l.cfg.Health().BusBytes
+	}
+
 	cmd, err := decoderCommand(ctx, l.cfg.DecoderUser, decoder, args...)
 	l.cmd = cmd
 	out := supervise.ChildLog(decoder)
-	cmd.Stdout, cmd.Stderr = out, out
+	diagnostics := &decoderOutput{data: nil}
+	cmd.Stdout, cmd.Stderr = out, io.MultiWriter(out, diagnostics)
 
 	var stdin io.WriteCloser
 	if err == nil && feed != nil {
@@ -879,7 +993,9 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 		}
 
 		select {
-		case dead <- exit{gen: gen, clean: err == nil}:
+		case dead <- exit{
+			gen: gen, clean: err == nil, reason: decoderReason(string(diagnostics.data)), connected: feed != nil,
+		}:
 		default:
 		}
 	})

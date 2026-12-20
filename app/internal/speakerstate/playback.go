@@ -89,6 +89,14 @@ func (s *Speaker) BeginBuffering(source string) uint64 {
 // Ignored unless gen is still the current playback attempt.
 func (s *Speaker) ConfirmPlaying(gen uint64) { s.setPlayStatusFor(gen, statePlay) }
 
+// Played reports whether the current attempt has confirmed playback, even if it stalled.
+func (s *Speaker) Played(gen uint64) bool {
+	s.lock()
+	defer s.unlock()
+
+	return gen != 0 && s.playGen == gen && s.playedGen == gen
+}
+
 // StallPlayback shows a playing source as buffering again while its stream delivers
 // nothing. It reports whether it did; ConfirmPlaying(gen) shows it playing once audio
 // flows again. Ignored unless gen is the current attempt and playing.
@@ -220,6 +228,9 @@ func (s *Speaker) setPlayStatusFor(gen uint64, status string) {
 
 	s.playStatus = status
 	if status == statePlay {
+		s.playedGen = gen
+		s.failedGen, s.retryGen = 0, 0
+
 		s.unheard = false
 		if s.source == sourceUPnP && s.upnp.active {
 			s.upnp.startedAt = time.Now()
@@ -261,6 +272,8 @@ func (s *Speaker) SetLeaderLive(live bool) {
 
 	s.playStatus = status
 	if status == statePlay {
+		s.failedGen, s.retryGen = 0, 0
+
 		s.unheard = false
 	}
 

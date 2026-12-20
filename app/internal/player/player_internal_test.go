@@ -67,6 +67,7 @@ func fakeDecoder(t *testing.T, script string) <-chan spawn {
 // The names and statuses the tests select and wait for, as in the API.
 const (
 	sourceAirPlay = "AIRPLAY"
+	playPlaying   = "PLAY_STATE"
 	playBuffering = "BUFFERING_STATE"
 	playStopped   = "STOP_STATE"
 )
