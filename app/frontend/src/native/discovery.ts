@@ -145,6 +145,7 @@ export async function scanNetwork(
   } catch {
     return;
   }
+  if (!isSpeakerIPv4(own)) return;
   const m =
     /^(?<net>(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3})\.(?<host>\d{1,3})$/u.exec(
       own

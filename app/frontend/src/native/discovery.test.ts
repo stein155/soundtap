@@ -258,6 +258,17 @@ describe('browseStock', () => {
 });
 
 describe('scanNetwork cancellation', () => {
+  it('does not probe malformed phone addresses', async () => {
+    for (const address of ['192.168.001.9', '10.999.1.1', '192.168.1.256']) {
+      vi.mocked(getIpAddressAsync).mockResolvedValue(address);
+      const probe = vi.fn();
+      vi.mocked(stockInfo).mockClear();
+      await scanNetwork(vi.fn(), probe, () => false);
+      expect(probe).not.toHaveBeenCalled();
+      expect(stockInfo).not.toHaveBeenCalled();
+    }
+  });
+
   it('does not start another batch or deliver late stock results', async () => {
     vi.mocked(getIpAddressAsync).mockResolvedValue('192.168.1.1');
     let release!: () => void;
