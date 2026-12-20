@@ -51,7 +51,12 @@ def main() -> int:
     """Run every test file, print each result as it comes and a summary; return 1 on a failure."""
     jobs = int(sys.argv[1]) if len(sys.argv) > 1 else os.cpu_count()
     tops = ("os/tests", "recovery/tests")
-    files = sorted((f for top in tops for f in (ROOT / top).rglob("test_*.py")), key=lambda f: f.stat().st_size, reverse=True)
+    by_top = {top: list((ROOT / top).rglob("test_*.py")) for top in tops}
+    missing = [top for top, paths in by_top.items() if not paths]
+    if missing:
+        print(f"No test files found in: {', '.join(missing)}")
+        return 1
+    files = sorted((f for paths in by_top.values() for f in paths), key=lambda f: f.stat().st_size, reverse=True)
     sys.path.insert(0, str(ROOT / "os/tests"))
     todo = [u for f in files for top in tops if f.is_relative_to(ROOT / top) for u in units(f, top)]
     failed, ran = [], 0

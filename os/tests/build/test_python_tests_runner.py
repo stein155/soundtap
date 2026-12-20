@@ -22,13 +22,17 @@ spec.loader.exec_module(runner)
 class PythonTestsRunnerTest(unittest.TestCase):
     """Run small fixture suites through the real runner."""
 
-    def run_fixture(self, source: str, fake: tuple[int, str] | None = None) -> tuple[int, str]:
+    def run_fixture(self, source: str, fake: tuple[int, str] | None = None, missing: str | None = None) -> tuple[int, str]:
         """Run a fixture in a temporary test tree and capture its summary."""
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for top in ("os/tests", "recovery/tests"):
                 (root / top).mkdir(parents=True)
             (root / "os/tests/test_fixture.py").write_text(source)
+            if missing != "recovery/tests":
+                (root / "recovery/tests/test_other.py").write_text("import unittest\nclass Other(unittest.TestCase):\n def test_ok(self): pass\n")
+            if missing == "os/tests":
+                (root / "os/tests/test_fixture.py").unlink()
             output = io.StringIO()
             previous = Path.cwd()
             try:
@@ -38,9 +42,19 @@ class PythonTestsRunnerTest(unittest.TestCase):
                     result = runner.main()
             finally:
                 os.chdir(previous)
-            sys.path.remove(str(root / "os/tests"))
+            if str(root / "os/tests") in sys.path:
+                sys.path.remove(str(root / "os/tests"))
             sys.modules.pop("test_fixture", None)
+            sys.modules.pop("test_other", None)
             return result, output.getvalue()
+
+    def test_missing_root_files_fail(self) -> None:
+        """Both expected roots must contain test files."""
+        for top in ("os/tests", "recovery/tests"):
+            with self.subTest(top=top):
+                result, output = self.run_fixture("import unittest\n", missing=top)
+                self.assertEqual(result, 1)
+                self.assertIn(top, output)
 
     def test_empty_discovery_is_reported(self) -> None:
         """A file with no tests is distinguished from a passing suite."""
@@ -52,7 +66,7 @@ class PythonTestsRunnerTest(unittest.TestCase):
         """A legitimate skip counts as a discovered test."""
         result, output = self.run_fixture('import unittest\nclass Fixture(unittest.TestCase):\n @unittest.skip("reason")\n def test_skip(self): pass\n')
         self.assertEqual(result, 0)
-        self.assertIn("Ran 1 tests", output)
+        self.assertIn("Ran 2 tests", output)
         self.assertNotIn("(zero tests)", output)
         self.assertNotIn("(missing test count)", output)
 
