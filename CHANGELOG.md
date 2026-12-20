@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.39] - 2026-12-20
+
 ### Added
 
 - The Windows desktop app is now in the Microsoft Store as "SoundTap for SoundTouch", the easiest way to get it on Windows; the direct download stays on every release.
