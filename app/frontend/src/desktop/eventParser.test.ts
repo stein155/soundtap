@@ -23,6 +23,13 @@ describe('EventParser', () => {
     expect(parse([`data: ${payload}\n\n`])).toEqual([['message', payload]]);
   });
 
+  it('enforces exact byte boundaries for completed lines and events', () => {
+    const line = `data: ${'a'.repeat(1024 * 1024 - 7)}`;
+    expect(parse([`${line}\n\n`])[0]?.[1]).toHaveLength(1024 * 1024 - 7);
+    expect(() => parse([`${line}a\n`])).toThrow('Event too large');
+    expect(() => parse([`${line}aa\n`])).toThrow('Event line too large');
+  });
+
   it('rejects an oversized multibyte line before and after its newline', () => {
     const line = `data: ${'界'.repeat(349524)}`;
     expect(() => parse([line])).toThrow('Event too large');

@@ -28,21 +28,22 @@ export class EventParser {
     const lines = this.buffer.split(/\r\n|\r|\n/u);
     this.buffer = lines.pop() ?? '';
     for (const line of lines) {
-      if (encoder.encode(line).length > MAX_EVENT) throw new Error('Event line too large');
-      this.line(line);
+      const { length } = encoder.encode(line);
+      if (length > MAX_EVENT) throw new Error('Event line too large');
+      this.line(line, length);
     }
     if (this.eventSize + encoder.encode(this.buffer).length > MAX_EVENT)
       throw new Error('Event too large');
   }
 
-  private line(line: string): void {
+  private line(line: string, length: number): void {
     if (line === '') {
       if (this.data.length > 0) this.emit(this.name, this.data.join('\n'));
       this.name = 'message';
       this.data = [];
       this.eventSize = 0;
     } else {
-      this.eventSize += encoder.encode(line).length + 1;
+      this.eventSize += length + 1;
       if (this.eventSize > MAX_EVENT) throw new Error('Event too large');
       this.field(line);
     }
