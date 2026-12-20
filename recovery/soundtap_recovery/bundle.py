@@ -94,28 +94,31 @@ def load(directory: Path) -> Bundle:
         msg = f"{directory} holds U-Boots for another dump plan than this tool's: build the bundle again"
         raise RecoveryError(msg)
     table = sums(directory)
-    wanted = image_names()
-    for rel in wanted:
-        path = directory / rel
-        if not path.resolve().is_relative_to(directory.resolve()):
-            msg = f"{path} points outside the rescue bundle"
-            raise RecoveryError(msg)
-        if path.is_symlink() or not path.is_file():
-            msg = f"{path} is missing or a symlink"
-            raise RecoveryError(msg)
+    for rel in image_names():
+        path = image_path(directory, rel)
         if table.get(rel) != sha256(path):
             msg = f"{rel} does not match {directory / 'SHA256SUMS'}"
             raise RecoveryError(msg)
     return Bundle(directory)
 
 
+def image_path(directory: Path, rel: str) -> Path:
+    """Return an image path only if it is a regular file inside the bundle."""
+    path = directory / rel
+    if not path.resolve().is_relative_to(directory.resolve()):
+        msg = f"{path} points outside the rescue bundle"
+        raise RecoveryError(msg)
+    if path.is_symlink() or not path.is_file():
+        msg = f"{path} is missing or a symlink"
+        raise RecoveryError(msg)
+    return path
+
+
 def seal(directory: Path) -> None:
     """Write bundle.json and SHA256SUMS for a directory of built images (maintainers; see build-bundle.sh)."""
     names = image_names()
     for rel in names:
-        if not (directory / rel).is_file():
-            msg = f"{directory / rel} is missing"
-            raise RecoveryError(msg)
+        image_path(directory, rel)
     (directory / "SHA256SUMS").write_text("".join(f"{sha256(directory / rel)}  {rel}\n" for rel in names))
     meta = {"format": FORMAT, "version": __version__, "sessions": plan.bundle_sessions()}
     (directory / "bundle.json").write_text(json.dumps(meta, indent=2) + "\n")
