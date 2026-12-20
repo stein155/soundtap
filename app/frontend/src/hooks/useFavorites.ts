@@ -59,16 +59,14 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
     };
   }, [load, speaker]);
   const add = async (entry: FavoriteEntry) => {
-    const again = refresh.current;
     await addFavorite(entry, speaker).catch(failed);
-    await again?.();
+    if (selected.current === speaker) await refresh.current?.();
   };
   const remove = async (item: RecentItem) => {
     const location = item.locations.at(0);
     if (location === undefined) return; // nothing on the speaker to point at
-    const again = refresh.current;
     await removeFavorite(item.source, location, speaker).catch(failed);
-    await again?.();
+    if (selected.current === speaker) await refresh.current?.();
   };
   const known = read?.speaker === speaker;
   return { items: known ? read.items : [], loading: !known, add, remove };

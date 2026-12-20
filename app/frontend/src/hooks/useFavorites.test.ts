@@ -163,6 +163,44 @@ describe('useFavorites', () => {
     expect(result.current.items).toEqual([recentEntry({ name: 'Living' })]);
   });
 
+  it('retries a delayed write refresh after returning to its speaker', async () => {
+    vi.useFakeTimers();
+    let finishWrite: () => void = vi.fn();
+    vi.mocked(api.addFavorite).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishWrite = resolve;
+      })
+    );
+    const current = held();
+    vi.mocked(api.getFavorites)
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockReturnValueOnce(current.read)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce([recentEntry({ name: 'New' })]);
+    const { result, rerender } = renderHook(({ speaker }) => useFavorites(speaker, vi.fn()), {
+      initialProps: { speaker: 'Kitchen' },
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    let write: Promise<void> = Promise.resolve();
+    act(() => {
+      write = result.current.add({ source: 'TUNEIN', location: 's1', name: 'New', art: '' });
+    });
+    rerender({ speaker: 'Living' });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    rerender({ speaker: 'Kitchen' });
+    await act(async () => {
+      finishWrite();
+      await write;
+      current.answer([]);
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    expect(result.current.items).toEqual([recentEntry({ name: 'New' })]);
+    expect(result.current.loading).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('keeps a late read from bringing a removed favorite back', async () => {
     const late = held();
     vi.mocked(api.removeFavorite).mockResolvedValue(undefined);
