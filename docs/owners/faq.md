@@ -403,6 +403,10 @@ To pair a phone, pick Bluetooth on the speaker: with nothing paired yet it opens
 itself, as the Bose software did. Holding the Bluetooth key, or the button on the web page,
 opens pairing for another phone.
 
+One phone is connected at a time. When a second paired phone connects for audio, it takes
+over: the speaker disconnects the first phone, without going to standby, and plays the new
+phone once it sends audio.
+
 ### Can I pair two speakers as left and right?
 
 Yes, any two speakers, also of different models. In a

@@ -31,11 +31,19 @@ type fakeBlueZ struct {
 	sets    []string // "path iface.Name=value"
 	removed []dbus.ObjectPath
 	devices []device
-	agent   string // the unique name that registered the agent
-	ready   chan struct{}
+	// connected are the devices BlueZ has a link with; Disconnect drops one, records it in
+	// dropped, and signals it gone with dropReason.
+	connected  map[dbus.ObjectPath]bool
+	dropped    []dbus.ObjectPath
+	dropReason string
+	agent      string // the unique name that registered the agent
+	ready      chan struct{}
 	// adapterLate is how many more adapter Gets fail before hci0 exists; until then every
 	// adapter call fails too, as on a bluetoothd that has the bus name but no adapter yet.
 	adapterLate int
+	// hang, while set, holds every GetManagedObjects until it is closed, as a bluetoothd that
+	// stopped answering.
+	hang chan struct{}
 }
 
 var errUnknownObject = dbus.NewError("org.freedesktop.DBus.Error.UnknownObject", []any{"no such object"})
@@ -51,8 +59,9 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 	t.Helper()
 	fake := &fakeBlueZ{
 		t: t, bus: bus, conn: bus.Connect(t),
-		mu: sync.Mutex{}, sets: nil, removed: nil, devices: devs, agent: "", ready: make(chan struct{}),
-		adapterLate: 0,
+		mu: sync.Mutex{}, sets: nil, removed: nil, devices: devs,
+		connected: map[dbus.ObjectPath]bool{}, dropped: nil, dropReason: "org.bluez.Reason.Local",
+		agent: "", ready: make(chan struct{}), adapterLate: 0, hang: nil,
 	}
 
 	var once sync.Once
@@ -102,7 +111,17 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 			},
 		}, false},
 		{"/", "org.freedesktop.DBus.ObjectManager", map[string]any{
-			"GetManagedObjects": func() (managedObjects, *dbus.Error) { return fake.objects(), nil },
+			"GetManagedObjects": func() (managedObjects, *dbus.Error) {
+				fake.mu.Lock()
+				hang := fake.hang
+				fake.mu.Unlock()
+
+				if hang != nil {
+					<-hang
+				}
+
+				return fake.objects(), nil
+			},
 		}, false},
 		{"/org/bluez", propsIface, props, true},
 		{adapterPath, propsIface, props, true},
@@ -111,6 +130,13 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 				fake.mu.Lock()
 				fake.removed = append(fake.removed, dev)
 				fake.mu.Unlock()
+
+				return nil
+			},
+		}, true},
+		{adapterPath, deviceIface, map[string]any{
+			"Disconnect": func(msg dbus.Message) *dbus.Error {
+				fake.drop(msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath))
 
 				return nil
 			},
@@ -165,10 +191,49 @@ func (f *fakeBlueZ) objects() managedObjects {
 	for _, d := range f.devices {
 		objs[d.path] = map[string]map[string]dbus.Variant{deviceIface: {
 			"Paired": dbus.MakeVariant(d.paired), "Trusted": dbus.MakeVariant(d.trusted),
+			"Connected": dbus.MakeVariant(f.connected[d.path]),
 		}}
 	}
 
 	return objs
+}
+
+// link brings up a bare ACL link to path, before any authentication: Device1 Connected.
+func (f *fakeBlueZ) link(path dbus.ObjectPath) {
+	f.mu.Lock()
+	f.connected[path] = true
+	f.mu.Unlock()
+	f.emit(path, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Connected": dbus.MakeVariant(true)}, []string{})
+}
+
+// connect is a phone connecting for audio: the link, then its A2DP transport.
+func (f *fakeBlueZ) connect(path dbus.ObjectPath) {
+	f.link(path)
+	f.emit("/", "org.freedesktop.DBus.ObjectManager.InterfacesAdded", path+"/sep1/fd0",
+		map[string]map[string]dbus.Variant{transportIface: {"State": dbus.MakeVariant("idle")}})
+}
+
+// drop is BlueZ's Device1.Disconnect: the link goes, with a Disconnected signal.
+func (f *fakeBlueZ) drop(path dbus.ObjectPath) {
+	f.mu.Lock()
+	f.connected[path] = false
+	f.dropped = append(f.dropped, path)
+	reason := f.dropReason
+	f.mu.Unlock()
+	f.emit(path, deviceIface+".Disconnected", reason, "")
+	f.emit(path, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)}, []string{})
+}
+
+func (f *fakeBlueZ) takeDropped() []dbus.ObjectPath {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	out := f.dropped
+	f.dropped = nil
+
+	return out
 }
 
 func (f *fakeBlueZ) takeSets() []string {

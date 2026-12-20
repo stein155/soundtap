@@ -10,7 +10,7 @@ ST20 means the SoundTouch 20 Series I and II.
 | Spotify Connect | Yes | Yes | Yes | Yes | Needs Spotify Premium |
 | AirPlay 2 | Yes | Yes | Yes | Yes | |
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |
-| Bluetooth | Yes | No | Yes | Yes | ST300: picked over the processor link. One phone plays at a time, as on stock |
+| Bluetooth | Yes | No | Yes | Yes | ST300: picked over the processor link. One phone at a time: a second paired phone that connects takes over and the first is disconnected |
 | Multiroom (Snapcast) | Yes | Yes | Yes | Yes | ST300: the TV input can be shared with a group |
 | Stereo pair | Yes | Yes | Yes | Yes | Any two speakers, also of different models |
 | UPnP/DLNA renderer and media-server browsing | Yes | Yes | Yes | Yes | |

@@ -51,6 +51,13 @@ func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
 		return
 	}
 
+	// The agent closed this link itself for a newer phone: no recall, no standby.
+	if a.wasTakenOver(sig.Path) {
+		a.log.Info("bluetooth device disconnected for a newer one", "device", sig.Path)
+
+		return
+	}
+
 	a.mu.Lock()
 	hooks := map[any]func(){reasonTimeout: a.linkLost, reasonRemote: a.phoneLeft}
 	a.mu.Unlock()

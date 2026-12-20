@@ -32,6 +32,8 @@ const (
 	agentPath   = dbus.ObjectPath("/org/soundtap/agent")
 	propsIface  = "org.freedesktop.DBus.Properties"
 
+	objectManagerIface = "org.freedesktop.DBus.ObjectManager"
+
 	// PairWindow is how long the speaker can be found: stock's ready-to-pair state lasts
 	// five minutes ("Starting 5 min deactivation timeout").
 	PairWindow = 5 * time.Minute
@@ -91,6 +93,8 @@ type Agent struct {
 	linkLost  func() // see OnLinkLost
 	phoneLeft func() // see OnPhoneLeft
 	paired    func() // see OnPaired
+
+	takenOver map[dbus.ObjectPath]time.Time // see takeOver: devices it disconnected, until when
 }
 
 // New returns an agent for the system bus. name gives the speaker's name for the adapter's
@@ -100,6 +104,7 @@ func New(log *slog.Logger, name func() string) *Agent {
 		log: log, now: time.Now, bus: sysbus.Address, name: name,
 		mu: sync.Mutex{}, conn: nil, until: time.Time{}, closing: false, alias: "",
 		wantTrack: nil, setTrack: nil, linkLost: nil, phoneLeft: nil, paired: nil,
+		takenOver: map[dbus.ObjectPath]time.Time{},
 	}
 }
 
@@ -271,6 +276,8 @@ func (a *Agent) handleSignal(ctx context.Context, conn *sysbus.Conn, sig *dbus.S
 		}
 
 		a.devicePropertiesChanged(ctx, conn, sig)
+	case objectManagerIface + ".InterfacesAdded":
+		a.takeOver(ctx, conn, sig)
 	default: // nothing else is asked for
 	}
 
@@ -530,7 +537,7 @@ func applyOpen(ctx context.Context, conn *sysbus.Conn) error {
 }
 
 // subscribe asks the bus for the signals a session follows: bluetoothd leaving, a device
-// pairing or a player changing, and a link that dropped.
+// pairing or a player changing, an audio link that opened, and a link that dropped.
 func subscribe(ctx context.Context, conn *sysbus.Conn) error {
 	for _, rule := range [][]dbus.MatchOption{
 		{
@@ -542,6 +549,10 @@ func subscribe(ctx context.Context, conn *sysbus.Conn) error {
 			dbus.WithMatchMember("PropertiesChanged"), dbus.WithMatchArg(0, deviceIface),
 		},
 		{dbus.WithMatchSender(service), dbus.WithMatchInterface(deviceIface), dbus.WithMatchMember("Disconnected")},
+		{
+			dbus.WithMatchSender(service), dbus.WithMatchInterface(objectManagerIface),
+			dbus.WithMatchMember("InterfacesAdded"),
+		},
 	} {
 		err := conn.AddMatchSignalContext(ctx, rule...)
 		if err != nil {
@@ -574,7 +585,7 @@ func getManagedObjects(ctx context.Context, conn *sysbus.Conn) (managedObjects, 
 	var objs managedObjects
 
 	err := conn.Object(service, "/").
-		CallWithContext(ctx, "org.freedesktop.DBus.ObjectManager.GetManagedObjects", 0).Store(&objs)
+		CallWithContext(ctx, objectManagerIface+".GetManagedObjects", 0).Store(&objs)
 	if err != nil {
 		return objs, fmt.Errorf("bluez objects: %w", err)
 	}

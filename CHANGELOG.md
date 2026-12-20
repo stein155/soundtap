@@ -11,6 +11,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - The Windows desktop app is now in the Microsoft Store as "SoundTap for SoundTouch", the easiest way to get it on Windows; the direct download stays on every release.
 
+### Changed
+
+- When a second paired phone connects over Bluetooth while another is connected, the new phone now takes over and the speaker disconnects the first one, without going to standby. Before, both stayed connected and the second phone waited silently until the first stopped playing. Pairing a new phone still needs the pairing window.
+
 ### Fixed
 
 - The desktop app and the phone app now agree on which announced address to use for a speaker: an address outside private, link-local or setup ranges no longer hides a usable one.
