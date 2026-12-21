@@ -2,8 +2,8 @@ From: SoundTap contributors
 Subject: [PATCH] Apple Home: deviceid in upper case
 
 With home_vv2, the deviceid in the _airplay TXT record and in GET /info
-(deviceID, deviceid) is upper case, as airplay-esp32 and Apple's own
-receivers give it. The pairing identifier (pi) and the serial number are
+(deviceID, deviceid) is upper case, as Apple's own receivers give it and
+the Home tile expects. The pairing identifier (pi) and the serial number are
 derived before the change, so the speaker's identity stays the same.
 
 Upstream: SoundTap-specific
@@ -22,7 +22,7 @@ Upstream: SoundTap-specific
      config.home_serial = strdup(hs);
    }
  
-+  // Apple Home: deviceid in upper case, as airplay-esp32 and Apple's own receivers give it.
++  // Apple Home: deviceid in upper case, as Apple's own receivers give it.
 +  // pi and the serial above were derived from the lower-case form and stay as they were.
 +  if (config.home_vv2)
 +    for (char *c = config.airplay_device_id; *c != '\0'; c++)

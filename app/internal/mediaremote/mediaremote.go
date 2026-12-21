@@ -240,8 +240,8 @@ func frame(out []byte, typ int, reqID string, ext int, body msg) []byte {
 		message.str(2, reqID)
 	}
 
-	// errorCode NoError and a uniqueIdentifier of its own on every message, as airplay-esp32
-	// sends them.
+	// errorCode NoError and a uniqueIdentifier of its own on every message, as the Home tile
+	// expects them.
 	message.varint(4, 0)
 	message.str(85, newUUID())
 
@@ -423,7 +423,7 @@ func setState(dev Device, info *State, now float64) msg {
 	if len(info.Art) > 0 {
 		meta.flag(19) // artworkAvailable
 		meta.str(31, info.ArtMIME)
-		meta.str(80, itemID(info)) // artworkIdentifier: the item's, as airplay-esp32 gives it
+		meta.str(80, itemID(info)) // artworkIdentifier: the item's, as the Home tile expects it
 	}
 
 	var item msg
@@ -460,8 +460,8 @@ func setState(dev Device, info *State, now float64) msg {
 
 // itemID names the queue item after what it is, so a new station, track or cover is a new item:
 // the Home tile did not follow next and previous while the identifier stayed the same, and
-// dropped the cover when the artwork identifier was not the item's. airplay-esp32 names each
-// preset's item apart and gives its artwork the item's identifier.
+// dropped the cover when the artwork identifier was not the item's. So each preset's item gets
+// a name of its own, and its artwork the item's identifier.
 func itemID(info *State) string {
 	sum := fnv.New64a()
 	_, _ = fmt.Fprint(sum, info.Title, "\x00", info.Subtitle, "\x00", info.Album, "\x00", info.Station, "\x00",

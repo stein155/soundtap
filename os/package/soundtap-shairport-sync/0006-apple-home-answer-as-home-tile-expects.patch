@@ -1,8 +1,8 @@
 From: SoundTap contributors
-Subject: [PATCH] Apple Home: answer as airplay-esp32 does
+Subject: [PATCH] Apple Home: answer as the Home tile expects
 
-With the Apple Home model on (home_vv2), the Home tile works against an
-airplay-esp32 receiver but not against shairport-sync, although pairing,
+With the Apple Home model on (home_vv2), the Home tile works against another
+third-party AirPlay 2 receiver but not against shairport-sync, although pairing,
 encryption and /configure now match. Close the remaining differences in
 what a sender sees before it decides to open the tile session:
 
@@ -55,8 +55,8 @@ Upstream: SoundTap-specific
 -    // Local volume handling must not affect the volume capability advertised to the sender.
 -    plist_dict_set_item(response_plist, "volumeControlType",
 -                        plist_new_uint(config.volumeControlType));
--    if (config.home_vv2) { // GET /info keys airplay-esp32 sends
-+    if (config.home_vv2) { // GET /info as airplay-esp32 answers it, key for key
+-    if (config.home_vv2) { // GET /info keys the Home tile expects
++    if (config.home_vv2) { // GET /info key for key as the Home tile expects it
 +      plist_dict_remove_item(response_plist, "playbackCapabilities");
 +      plist_dict_remove_item(response_plist, "canRecordScreenStream");
 +      plist_dict_remove_item(response_plist, "screenDemoMode");
@@ -86,7 +86,7 @@ Upstream: SoundTap-specific
      size_t txtDataLength = 0;
      generateTxtDataValueInfo(conn, &txtData, &txtDataLength);
 -    plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
-+    if (!config.home_vv2) // airplay-esp32 answers /info without txtAirPlay
++    if (!config.home_vv2) // the Home tile expects /info without txtAirPlay
 +      plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
      free(txtData);
      plist_to_bin(response_plist, &resp->content, &resp->contentlength);
@@ -96,7 +96,7 @@ Upstream: SoundTap-specific
      size_t txtDataLength = 0;
      generateTxtDataValueInfo(conn, &txtData, &txtDataLength);
 -    plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
-+    if (!config.home_vv2) // airplay-esp32 answers /info without txtAirPlay
++    if (!config.home_vv2) // the Home tile expects /info without txtAirPlay
 +      plist_dict_set_item(response_plist, "txtAirPlay", plist_new_data(txtData, txtDataLength));
      free(txtData);
      plist_to_bin(response_plist, &resp->content, &resp->contentlength);
@@ -106,7 +106,7 @@ Upstream: SoundTap-specific
            debug(2, "SETUP on Connection %d: RemoteControl Only eventPort %u.",
                  conn->connection_number, conn->local_event_port);
 -          // plist_dict_set_item(setupResponsePlist, "timingPort", plist_new_uint(0));
-+          if (config.home_vv2) // as airplay-esp32: {eventPort, timingPort 0}
++          if (config.home_vv2) // as the Home tile expects: {eventPort, timingPort 0}
 +            plist_dict_set_item(setupResponsePlist, "timingPort", plist_new_uint(0));
            //  cancel_all_RTSP_threads(
            //     remote_control_stream,

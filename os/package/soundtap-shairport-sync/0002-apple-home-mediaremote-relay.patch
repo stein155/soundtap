@@ -49,7 +49,7 @@ index d4a624e..000683d 100644
 +  int home_mrp_local;    // the FIFO says the speaker plays its own source: flag 11 on
    uint64_t home_features; // replaces the computed feature bits when not 0
    char *home_manufacturer; // TXT and GET /info "manufacturer"; NULL: none
-   int home_vv2;            // vv=2 and airplay-esp32's protocol keys in TXT and GET /info
+   int home_vv2;            // vv=2 and the Home tile's protocol keys in TXT and GET /info
 diff --git a/player.h b/player.h
 index e36cc8e..44c2ecd 100644
 --- a/player.h

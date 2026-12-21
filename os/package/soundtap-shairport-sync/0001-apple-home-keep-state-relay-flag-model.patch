@@ -1,8 +1,8 @@
 From: SoundTap contributors
 Subject: [PATCH] Apple Home: keep the home state, relay flag, identity options
 
-Opt-in general settings, all off by default, to copy the HomeKit identity
-of airplay-esp32 and find which part makes the Home tile show now-playing
+Opt-in general settings, all off by default, to try a HomeKit identity
+the Home tile accepts and find which part makes the Home tile show now-playing
 and controls:
 
 - home_state_file: keep HomeKit access control and the paired controllers
@@ -16,7 +16,7 @@ and controls:
 - home_manufacturer: TXT and GET /info manufacturer.
 - home_vv2: vv=2 in both TXT records and GET /info (upstream says 0), and
   GET /info's deviceid, srcvers, sourceVersion, protovers, sdk,
-  keepAliveLowPower and keepAliveSendStatsAsBody=true, as airplay-esp32.
+  keepAliveLowPower and keepAliveSendStatsAsBody=true, as the Home tile expects.
 - home_accessory_info: a file holding the firmware version, which becomes
   fv, firmwareRevision and build; adds serialNumber (a hash of the device
   id, not the hardware's), isGroupLeader=0 and rsf=0x0, and drops the
@@ -101,7 +101,7 @@ index 6b337aa..d4a624e 100644
 +  int home_relay_flag;   // advertise status flag 11 (DeviceSupportsRelay) while a session is active
 +  uint64_t home_features; // replaces the computed feature bits when not 0
 +  char *home_manufacturer; // TXT and GET /info "manufacturer"; NULL: none
-+  int home_vv2;            // vv=2 and airplay-esp32's protocol keys in TXT and GET /info
++  int home_vv2;            // vv=2 and the Home tile's protocol keys in TXT and GET /info
 +  char *home_serial;       // accessory info on: a hash of the device id, never the hardware's
    unsigned int volumeControlType; // may be associated with different volume control arrangements
    int airplay_2_44100_only_mode; // some sources can't transcode 44.1 k to 48k and won't play
@@ -172,7 +172,7 @@ index 3e66903..2b69f08 100644
      // Local volume handling must not affect the volume capability advertised to the sender.
      plist_dict_set_item(response_plist, "volumeControlType",
                          plist_new_uint(config.volumeControlType));
-+    if (config.home_vv2) { // GET /info keys airplay-esp32 sends
++    if (config.home_vv2) { // GET /info keys the Home tile expects
 +      plist_dict_set_item(response_plist, "deviceid", plist_new_string(config.airplay_device_id));
 +      plist_dict_set_item(response_plist, "srcvers", plist_new_string(config.srcvers));
 +      plist_dict_set_item(response_plist, "sourceVersion", plist_new_string(config.srcvers));

@@ -165,7 +165,7 @@ func standingBy(snap *speakerstate.StatusSnapshot) bool {
 // refresh sends the relay flag when it changes and the state when it differs from what was
 // last sent, or always when iOS asked for it. reqID answers a GET_STATE or
 // PLAYBACK_QUEUE_REQUEST: iOS takes the cover after next or previous only from the SET_STATE
-// that carries its request's identifier, as airplay-esp32 answers.
+// that carries its request's identifier, so every answer carries it.
 //
 //nolint:revive // flag-parameter: asked is whether iOS waits on this state
 func (b *mrpBridge) refresh(ctx context.Context, asked bool, reqID string) {
@@ -249,7 +249,7 @@ func (b *mrpBridge) device(ctx context.Context) mediaremote.Device {
 }
 
 // homeModel is the model shairport-sync gives Apple Home (home_model in shairport-sync.conf).
-// DEVICE_INFO's modelID matches it, as airplay-esp32's does.
+// DEVICE_INFO's modelID matches it, as the Home tile expects.
 const homeModel = "AirPlaySpeaker1,1"
 
 // shairportDeviceNamespace is shairport-sync's SHAIRPORT_SYNC_DEVICE_NAMESPACE (definitions.h).
@@ -267,7 +267,7 @@ var shairportDeviceNamespace = [16]byte{ //nolint:gochecknoglobals // a constant
 
 // airplayPairingID is the pairing identifier (pi) shairport-sync derives from the device ID
 // that shairportConf pins: a name-based (version 5) UUID of the ID as "aa:bb:cc:dd:ee:ff".
-// iOS ties the relay's DEVICE_INFO to the AirPlay speaker by it; airplay-esp32 sends its pi
+// iOS ties the relay's DEVICE_INFO to the AirPlay speaker by it, so the relay sends the pi
 // as uniqueIdentifier, deviceUID and outputDeviceUID. It is "" for an ID that is no MAC.
 func airplayPairingID(deviceID string) string {
 	number, err := strconv.ParseUint(deviceID, 16, airplayDeviceIDBits)

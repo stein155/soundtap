@@ -138,7 +138,7 @@ func TestItemFollowsStation(t *testing.T) {
 }
 
 // The cover carries the item's identifier as its artworkIdentifier, and every message its own
-// uniqueIdentifier, as airplay-esp32 sends them: with a separate art identifier the Home tile
+// uniqueIdentifier, as the Home tile expects them: with a separate art identifier the Home tile
 // dropped the cover after next.
 func TestArtworkUsesItemIdentifier(t *testing.T) {
 	t.Parallel()
