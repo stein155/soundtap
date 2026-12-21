@@ -138,7 +138,8 @@ line pointing at the bus config.
 
 1. **Single-writer sanity** — play a TuneIn preset. Confirm audio out and exclusive ownership
    of the physical playback device. On mainline, soundtapd's Mixer feeds its supervised
-   `aplay`, which opens the model's ALSA card; source daemons and Snapclient must not open
+   `aplay`, which opens the model's ALSA card; on the WLA soundtapd opens `hw:0,0` itself and
+   falls back to `aplay` only if that open fails. Source daemons and Snapclient must not open
    that card. On the legacy raw path, soundtapd itself writes `/dev/snd/snd_shelby`. Record
    the selected device, format, rate and owning process ([ADR 0012](../decisions/0012-single-dac-writer.md)).
 2. **Duck + restore** — with TuneIn playing, `POST /api/speaker/notify` a short clip.
@@ -341,9 +342,9 @@ power cycle is the last resort when the HTTP server itself is gone.
   while Bluetooth is selected and waiting for a device, BT white once one is playing;
   everything except the setup-AP signal off in standby.
   Reading `/sys/class/leds/*/brightness` over SSH samples the lamp directly, which
-  separates "the daemon never reports buffering" from "the write never lands". Note that a
-  single missing gpio-leds channel takes all seven down: the daemon requires the whole set
-  before it will use `/sys/class/leds` and otherwise falls back to the stock `/dev` path.
+  separates "the daemon never reports buffering" from "the write never lands". A missing
+  lamp no longer takes the others down: the daemon uses `/sys/class/leds` once any lamp it
+  knows is there, and skips the ones the tree does not name.
 - **Bluetooth** — pair, play, walk out of range, reconnect; confirm source lifecycle B holds.
   Confirm `bluetoothctl show` reports a Class ending in `0414` (Audio/Video, Loudspeaker), and
   that a phone paired fresh, with its device type left as the phone picks it, plays at normal
@@ -442,7 +443,8 @@ replaced, so the way back is the ST20's [mask-ROM USB route](st20/rom-usb-recove
 with that board's NAND backup, and an install needs a separately authorised session.
 
 Run the same install, reboot, persistent-state, recovery and rollback gates as above on the
-ST20, with OLED and BCO networking in place of ST10 LEDs/SCM Wi-Fi. Record the device as
+ST20, with the OLED and its one Wi-Fi lamp in place of the ST10's seven lamps, and BCO
+networking in place of the SCM's Wi-Fi. Record the device as
 model `SoundTouch 20`, variant `spotty`, module type `scm` (what SoundTap reports), and put the
 completed `hardware-st20.json` with the other reports in `releases/vX.Y.Z/`, which `sign.yml`
 signs against ([RELEASING.md](../../RELEASING.md)).

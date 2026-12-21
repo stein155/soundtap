@@ -119,7 +119,8 @@ On the host it needs only Docker, Python 3, git and make (macOS's make 3.81 will
 linters and `bash -n` run in pinned containers. `lint` needs the Buildroot submodule
 (`git submodule update --init`).
 
-CI runs the same script on GitHub-hosted runners, one job per step; a pull request from a fork
+CI runs the same script on GitHub-hosted runners, one job per step (the web job also runs
+`e2e`); a pull request from a fork
 gets read-only permissions and no secrets. The steps:
 
 - `lint` (`make lint`), including `actionlint` and `zizmor` on the workflows: every action is
@@ -382,8 +383,9 @@ read-only hardware evidence for that model exists.
 - The WLA's module, kernel and boot chain with its own device tree; soundtapd speaks the soundbar
   processor (LPM) protocol on UART0 ([ADR 0109](docs/decisions/0109-st300-soundbar-processor-link.md)).
 - Never send a line for the processor's console (op `0x09`), and never send LPM op `0x08` (a
-  reboot of the whole bar, module included) except in one case, by the owner's decision:
-  `rebootBar` after two minutes of processor silence, at most once an hour and never again
+  reboot of the whole bar, module included) except in two cases, by the owner's decision:
+  `rebootBar` after two minutes of processor silence, and once per run when the processor
+  refused the module's source while it plays; both at most once an hour and never again
   while the last one brought no answer (the `lpm-reboot` mark on `/mnt/nv`, which then blocks
   every later reboot until the owner powers the bar off and on), and never on a volatile
   `/mnt/nv`. Op `0xa4` goes out

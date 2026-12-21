@@ -110,7 +110,7 @@ either, tests aside. Look at the images, then commit `docs/assets`. Both `releas
 again. The check proves which UI the images come from, not that they look right.
 
 1. On `main`, run **Build** (`build.yml`) with `profile=production`. It builds SoundTap (`make os`)
-   (kernel, root filesystem, WLA and ST20 bootloaders) and packages it with `make stu`, which
+   (kernel, root filesystem, and the one SPL and U-Boot for every model) and packages it with `make stu`, which
    also builds the preview package `SoundTap-X.Y.Z-preview.stu`: the same payloads with
    the preview build of the installer, the only package a preview model installs from
    ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). The result is the run's `candidate` artifact,

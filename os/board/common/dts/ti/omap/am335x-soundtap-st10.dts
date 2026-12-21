@@ -413,8 +413,9 @@
  * flat number 0x3F, output, initial 0. The controller's firmware, TIInit_11.8.32.bts, is
  * already in this root filesystem under /lib/firmware/ti-connectivity.
  *
- * Not yet measured: no ST10 has been seen to enumerate an hci device. A serdev child that
- * does not probe logs and goes away, which is why this is safe to carry before that.
+ * Bluetooth has played on the ST10 through this node (docs/hardware/hardware-test.md). A
+ * serdev child that does not probe logs and goes away, so a board without the controller
+ * is not hurt by it.
  */
 &uart2 {
 	pinctrl-names = "default";

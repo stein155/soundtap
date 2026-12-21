@@ -37,7 +37,7 @@ also for a BFL that left the PLL set differently. Stage 2 programs the switch ma
 A..E), as stock does. Proven on the ST20 2026-10-16.
 
 The UART runs at a 24 MHz crystal: UART1 +0x08 = 0x56a = 2*AHB/115200-2. Its status bit 2 is not
-"busy" on hardware, so each character waits out the poll budget (~42 ms); never use the UART on
+"busy" on hardware, so each character waits out the poll budget (about 1.25 ms); never use the UART on
 a data path.
 
 ## Flashing while soundtapd runs

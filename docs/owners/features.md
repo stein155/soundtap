@@ -25,7 +25,7 @@ ST20 means the SoundTouch 20 Series I and II.
 | Wired Ethernet | No | Yes | No | Yes | ST20: the BCO's port. ST300: the rear port |
 | Wi-Fi setup network | Yes | Yes | Yes | Yes | |
 | Wi-Fi security | Yes | Yes | Yes | Yes | Open, WEP, WPA and WPA2 ([ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md)); a WPA2/WPA3 network joins over WPA2. Management frame protection on the ST20 |
-| Backup, restore and factory reset | Yes | Yes | Yes | Yes | |
+| Backup, restore and factory reset | Yes | Yes | Yes | Yes | Factory reset is in the app. Backup and restore are API only (`GET /api/backup`, `POST /api/restore`) |
 | Firmware update from the web app | Yes | Yes | Yes | Yes | One universal STU, written to the inactive slot and booted from it |
 | USB-stick recovery | Yes | Yes | No | Yes | ST300: started from the remote. WLA: recovers over ROM USB with `soundtap-recovery` |
 
@@ -45,4 +45,5 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
 | Bass module and volume                            | The processor applies the volume, as stock's S/PDIF path |
 | ADAPTiQ, tone controls                            | Run by the processor, as on stock                        |
 
-Auto power down and the screensaver have no setting in SoundTap.
+Auto-off (standby after 20 minutes without sound or a button press, as on stock) is a switch
+under Settings → Speaker. The screensaver has no setting in SoundTap.

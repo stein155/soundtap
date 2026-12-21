@@ -67,9 +67,10 @@ claims; do not treat them as a matched trace of one instruction. Both exceed the
 there is no ramp and no PWM step anywhere in the sequence. Four lamps sweep and bounce,
 1-2-3-4-3-2, which is what "knight rider" means here; the endpoints are not repeated.
 
-One thing this measurement says that the device tree did not: `rled7` is **gpio2_23**, the
-pad this tree currently gives to the NCP6922 enable line. Stock's own tree claims it twice:
-once in `shelbyleds` as a lamp, once in `ncp6922_pins_default`. The emulator records
+One thing this measurement said that the device tree did not then: `rled7` is **gpio2_23**,
+which the mainline tree now drives as the AUX lamp `aux-white`. Stock's own tree claims it
+twice: once in `shelbyleds` as a lamp, once in `ncp6922_pins_default` as the NCP6922's enable
+line. The emulator records
 writes to the lamp device; it does not measure gpio2_23 or prove the physical role of that
 pad. Any electrical/audio investigation needs its own approved test plan. The historical
 suggestion to toggle this line during playback is not a standing instruction.

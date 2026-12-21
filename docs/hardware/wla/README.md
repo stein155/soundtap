@@ -2,7 +2,9 @@
 
 The Wireless Link (`binky`, model `wla`) shares the ST10's `sm2` module type and STU module
 names, but it is a separate model: line out and AUX in instead of a speaker, Bluetooth on the
-WL1835's UART side, two buttons and two lamps, and no codec or amplifier GPIOs to drive. It has
+WL1835's UART side, two buttons and two lamps, and no codec on a control bus: init releases
+its DAC/ADC and DSP resets and raises `ampstby` as stock does, and soundtapd drives `mute_out`
+(Bose gpio72) as its mute. It has
 no serial port, so its console is the USB gadget. It has no USB-stick recovery (dropped
 2026-12-01): it recovers over ROM USB with `soundtap-recovery`
 ([owner page](../../owners/usb-backup.md)), proven on this model.

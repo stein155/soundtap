@@ -123,9 +123,9 @@ const (
 // ledClassDir is the mainline gpio-leds tree.
 const ledClassDir = "/sys/class/leds"
 
-// st20Prebuffer is the ST20's Mixer prebuffer: our own BCO Wi-Fi has no 802.11 ACK/retry
-// yet, so a lost frame waits for a TCP timeout, and 2 s of slack made radio rebuffer often
-// (2026-10-19).
+// st20Prebuffer is the ST20's Mixer prebuffer: before our own BCO Wi-Fi had 802.11
+// ACK/retry, a lost frame waited for a TCP timeout and 2 s of slack made radio rebuffer
+// often (2026-10-19). The retries are in docs/hardware/st20/bco-network-card.md.
 const st20Prebuffer = 6 * time.Second
 
 // st10 (rhino sm2) — the confirmed profile; see docs/hardware/st10/hardware-contract.md.

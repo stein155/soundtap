@@ -5,14 +5,17 @@ four models (ST10, ST20, Wireless Link and ST300; the packager's target is `soun
 with the packager and dry runs of `os/installer/build-universal-stu.sh`.
 
 - **Kernel**: one, from `image/linux.fragment` on top of omap2plus, the same configuration the
-  universal STU has shipped since the old script pipeline (removed 2026-10-01). WiLink,
-  Bluetooth (with its init script, via `os/external.mk`) and the infrared receiver are built
-  in; USB is the MUSB dual-role stack. The command line is empty: each model's comes from its
+  universal STU has shipped since the old script pipeline (removed 2026-10-01). Bluetooth
+  (with its init script, via `os/external.mk`) and the infrared receiver are built in; the
+  WiLink Wi-Fi driver is modules, loaded before module loading closes
+  ([ADR 0132](../../../docs/decisions/0132-modules-locked-after-boot.md)); USB is the MUSB dual-role stack. The command line is empty: each model's comes from its
   own U-Boot environment. post-image writes the kernel twice, as `uImage-st10` and
   `uImage-st20`, because the packager checks each uImage's name against the model it is for.
 - **Rootfs /boot**: `uImage-rhino`, `uImage-binky`, `uImage-ginger` (the same kernel, hard
   links), `uImage-spotty`, `rhino_sm2.dtb` (with 4 KiB headroom), `binky_sm2.dtb`,
-  `ginger_sm2.dtb`, `spotty_scm.dtb` and `spotty3_sm2.dtb` (the Series III preview).
+  `ginger_sm2.dtb`, `spotty_scm.dtb`, and the preview trees `spotty3_sm2.dtb` (Series III),
+  `taigan_scm.dtb` (Portable), `burns_sm2.dtb` (SA-5), `lisa_scm.dtb` and `lisa_sm2.dtb`
+  (the adapter; [ADR 0133](../../../docs/decisions/0133-more-soundtouch-models-from-stock.md)).
   Each speaker's U-Boot boots `/boot/uImage-${variant}` and `/boot/${variant}_${module_type}.dtb`.
 - **Post-build**: `rootfs/post-build.sh`, then `image/post-build.sh`. Console, overlay,
   busybox fragment, device table and UBI geometry belong to the `rootfs` directory.

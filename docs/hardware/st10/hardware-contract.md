@@ -17,23 +17,27 @@ breaks one of them breaks the contract. Nothing here is ST20 proof: the ST20 has
 
 - Under stock Linux the audio link is raw S16_LE, 48 kHz stereo written to
   `/dev/snd/snd_shelby` (`app/internal/hw/model/model.go`). Under mainline it is the ALSA card
-  of SoundTap's McASP machine driver (`os/drivers/soundtap-st10-audio.c`), S16 stereo at the one rate
-  that driver's clock makes, 46875 Hz; the init script hands it to soundtapd as
+  of SoundTap's McASP machine driver (`os/drivers/soundtap-st10-audio.c`), S32_LE stereo at the one
+  rate that driver's clock makes, 46875 Hz (soundtapd widens its 16-bit stream to 32 bits itself, so
+  `plughw` passes it through); the init script hands it to soundtapd as
   `AUDIO_DEV=alsa:plughw:0,0`. soundtapd is the only writer to the DAC
   ([ADR 0012](../../decisions/0012-single-dac-writer.md)).
 - The codec configuration is the speaker's own `rhino_sm2_normal.cfg`, kept in
   `/mnt/nv/soundtap/codec/` (ADR 0012). It is never shipped in the repository or the STU.
-- GPIO72 is the amplifier mute and GPIO75 the amplifier power, in Bose's flat GPIO numbering
-  (bank × 32 + line: gpio2_8 and gpio2_11). On mainline the Linux number is the bank's chip
+- GPIO72 (gpio2_8) is the amplifier mute and GPIO75 (gpio2_11) the amplifier standby line
+  (stock's `ampstby`, low = standby), in Bose's flat GPIO numbering (bank × 32 + line).
+  soundtapd drives GPIO75 low only to park an amplifier whose fault does not clear. GPIO88
+  (gpio2_24, pad `lcd_pclk`) is the amplifier's active-low fault input; init hands its mainline
+  number to soundtapd as `AMP_FAULT_GPIO`. On mainline the Linux number is the bank's chip
   base plus the line, looked up by the bank's address, never the flat number
   (`os/overlay/etc/init.d/soundtap`).
 
 ## Lamps and keypad
 
 - Stock exposes the lamps as `/dev/shelby-leds/uledy` and `uledw` (and the `rled` channels)
-  and the keypad as `/dev/shelby-keypad`. Mainline has neither: the lamps are `gpio-leds` in
-  `/sys/class/leds` (`os/board/common/dts/ti/omap/am335x-soundtap-st10.dts`, whose labels stay
-  in step with `ledChannels()` in `app/internal/hw/led.go`), and soundtapd scans the keypad
+  and the keypad as `/dev/shelby-keypad`. Mainline has neither: the lamps are in
+  `/sys/class/leds`, six `gpio-leds` plus the Wi-Fi white lamp as a `pwm-leds` lamp on DM
+  timer 4 (`os/board/common/dts/ti/omap/am335x-soundtap-st10.dts`, whose labels stay in step with `ledChannels()` in `app/internal/hw/led.go`), and soundtapd scans the keypad
   itself.
 - The mainline keypad is polled from userspace, never interrupt-driven
   (`app/internal/hw/keypad.go`). The matrix strobes are gpio1_28, gpio1_12 and

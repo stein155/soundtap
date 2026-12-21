@@ -263,6 +263,7 @@ for updates. These are the external contacts:
 | Album artwork | Apple's public iTunes search |
 | Clock | the NTP servers your router names through DHCP, then Cloudflare's and Google's public time services (`time.cloudflare.com`, `time.google.com`), which allow any device without registration. Servers of your own in `/mnt/nv/ntp-servers` replace those two |
 | Checking for updates | GitHub releases, once the clock is set |
+| Radio Browser presets brought over from Bose | Radio Browser (`api.radio-browser.info`), to find each station's stream |
 
 [Crash reports](#can-the-speaker-report-its-own-crashes) are off unless you turn them on, and
 do not send anything by themselves: *Report this crash* opens a pre-filled GitHub issue in your
@@ -270,9 +271,13 @@ browser that you read before sending.
 
 ### Is there an app?
 
-The speaker's web page is the app. Open it on any phone, tablet or computer and add it to the
-home screen. It installs like an app, has light and dark mode, and needs no app store, no
-account and no updates of its own: every speaker serves the current version.
+Yes. There is an [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
+and a desktop app for macOS, Windows and Linux (on Windows also in the
+[Microsoft Store](https://apps.microsoft.com/detail/9p9xnv4phv3n)); there is no iOS app yet.
+You need neither: the speaker's web page is the same app. Open it on any phone, tablet or
+computer and add it to the home screen. It installs like an app, has light and dark mode, and
+needs no app store, no account and no updates of its own: every speaker serves the current
+version.
 
 ### Does Spotify work?
 
@@ -370,7 +375,8 @@ SoundTap speakers do not group with speakers that still run Bose's software.
 ### Does my remote work?
 
 The remote works as before on the SoundTouch 10, 20 and 300, including holding a preset to
-store it. Another infrared remote can be taught key by key ([runbook](../../RUNBOOK.md#teaching-the-st10-an-ir-remote)).
+store it. Teaching the speaker another infrared remote needs a development image with SSH;
+published releases cannot do it yet ([runbook](../../RUNBOOK.md#teaching-the-st10-an-ir-remote)).
 
 ### What do the buttons do?
 
@@ -480,13 +486,14 @@ your build too, renamed `Update.stu` ([USB stick](install.md#usb-stick)).
 
 ### Why does the speaker ask me to hold a button?
 
-Resetting, rebooting, changing Wi-Fi, forgetting a paired Bluetooth
-device, installing an uploaded file and reading debug data
-only go ahead after someone holds a button on the speaker for two seconds within a minute. Any
-button on the speaker itself counts except volume, which keeps working while it waits; a short
-press and the remote do not count. A SoundTouch 300 has no buttons, so there you hold a key on
+Resetting, restoring a backup, rebooting, changing Wi-Fi, forgetting a paired Bluetooth
+device or clearing all Bluetooth pairings, pairing or removing an app, turning crash reports on,
+installing an uploaded file and reading debug data only go ahead after someone holds a
+button on the speaker for two seconds within a minute. Any button on the speaker itself counts
+except volume, which keeps working while it waits; a short press and the remote do not count. A SoundTouch 300 has no buttons, so there you hold a key on
 its remote (not volume). A key you pressed just before the page asked counts too: keep holding
-it for two seconds after the request appears.
+it for two seconds after the request appears. An app paired with the speaker took that hold
+once, when it was paired, and goes ahead without one.
 
 While it waits, the lamps blink (the ST20 display says what the hold will do, such as *Hold a
 button to reset*) and the web page shows the same request. The SoundTouch 300's lamps show
@@ -495,8 +502,8 @@ meanwhile, it replaces the first, and the first request's page says so. Everythi
 as volume, sources and presets, works without a hold.
 
 Choose *Update* to have the speaker fetch a newer signed release. Confirm once in the app.
-The speaker updates and restarts without a button hold. Every file you upload asks for the hold, with or
-without its `.sig`: your own build, Bose's update file, or a release you downloaded. These are
-the production rules; on alpha images a device confirmation token can stand in for the hold.
+The speaker updates and restarts without a button hold. Every file you upload asks for the
+hold, with or without its `.sig`, unless a paired app sends it: your own build, Bose's update
+file, or a release you downloaded. These are the production rules; on alpha images a device confirmation token can stand in for the hold.
 See [ADR 0055](../decisions/0055-household-token-and-windows.md) and
 [ADR 0118](../decisions/0118-update-button-without-press.md).

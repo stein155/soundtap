@@ -95,8 +95,8 @@ the file for your own model.
 ### Know what happens
 
 Every route ends at Bose's own updater, which installs SoundTap. Once SoundTap runs, every
-later update installs from the speaker's own web page: *Update* installs a new release in one
-tap, and the speaker restarts into it by itself. A file you upload there waits for one press on
+later update installs from the speaker's own web page: *Update* asks once and then installs a
+new release, and the speaker restarts into it by itself. A file you upload there waits for one press on
 the speaker.
 
 ## 3. Install automatically
@@ -311,8 +311,9 @@ server stay empty: store them again in SoundTap.
 <a id="5-start-playing"></a>
 
 Open **http://soundtap.local** on any phone, tablet or computer on the same network. Every
-speaker also has its own address, such as `http://soundtap-st10-a1b2c3.local` (its name in
-lower case, with dashes). Your router's list of devices shows its IP address under the
+speaker also has its own address, `http://soundtap-<serial number>.local` with the serial
+number in lower case (the MAC address on a speaker whose serial number cannot be read);
+renaming the speaker does not change it. Your router's list of devices shows its IP address under the
 speaker's name: a speaker called *Kitchen*, for example, appears as `kitchen` (the name Bose's
 software gave it comes over). With more than one speaker, `soundtap.local` reaches one of them,
 and the page it serves works the same for all of them.
@@ -390,8 +391,8 @@ SoundTap updates as one system from the speaker's *Settings → Updates* page:
   speaker goes back to the previous version after a few restarts. The check does not need your
   network.
 
-When a newer SoundTap release is out, the Updates page says so and shows what is new. One
-tap on *Update* is all it takes: the speaker downloads the signed release itself, with no button
+When a newer SoundTap release is out, the Updates page says so and shows what is new. Tap
+*Update* and confirm once: the speaker downloads the signed release itself, with no button
 on the speaker, writes it into the other half and restarts into it by itself. A page over the
 app follows it until it is back. This takes several minutes; keep the speaker plugged in. You
 can close that page and go on using the app, your other speakers too; a notice above the player
@@ -412,7 +413,7 @@ Use the speaker's own address, never the shared `soundtap.local`, so the update 
 speaker you mean:
 
 ```sh
-SPEAKER=soundtap-st10-a1b2c3.local
+SPEAKER=<the speaker's IP address>
 curl --fail -X POST --data-binary @SoundTap-1.0.0.stu \
      -H 'Content-Type: application/octet-stream' \
      -H 'X-SoundTap-Confirm: install' \
@@ -437,7 +438,7 @@ buttons for **ten seconds**:
 
 | Hold | What happens |
 | --- | --- |
-| **Preset 1 + Volume −** | Factory reset: presets, settings and Wi-Fi are cleared and the setup network comes back. |
+| **Preset 1 + Volume −** | Factory reset: presets, settings, the name, paired devices and Wi-Fi are cleared and the setup network comes back. |
 | **Preset 2 + Volume −** | Setup mode: opens the setup network so you can move the speaker to another network. It keeps the saved one: hold again, restart the speaker, or leave the setup network unused for 5 minutes to go back. |
 | **Preset 4 + Volume −** | Update: checks for a newer SoundTap release and installs it, as **Update** on the Updates page does. With no newer release or no internet nothing happens; a speaker with a display says so. |
 
