@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- The SoundTouch 10, and the SoundTouch 20 and 30 Series III, now mute when their amplifier reports a fault, as the SoundTouch 20 already did. On every model that watches its amplifier, a fault that does not clear within about 20 seconds now switches the amplifier off until the speaker restarts, and the health warnings say so. The SoundTouch Portable, whose amplifier cannot be switched off, stays muted instead.
 - A custom radio URL that fails in the decoder now reports the available connection, TLS, HTTP or no-audio reason.
 - The speaker now enters standby about five seconds after a Bluetooth phone disconnects, unless another phone connects or another source is selected.
 - A phone that takes over Bluetooth right after you paused the previous one on the speaker now plays at once instead of staying paused.

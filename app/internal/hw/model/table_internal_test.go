@@ -33,6 +33,12 @@ func TestModelTable(t *testing.T) {
 				t.Errorf("profile preview is %v, the table says %v", profile.Preview, variant.Preview)
 			}
 
+			// parkAmp drives the standby line only after a fault it watched: a standby line
+			// anywhere else is a trap (on the SA-5 it is the controller-gated power line).
+			if profile.AmpStandbyGPIO > 0 && (profile.AmpFaultGPIO <= 0 || profile.AmpPowerGPIO != "") {
+				t.Errorf("standby line %d without a watched fault line, or beside a power line", profile.AmpStandbyGPIO)
+			}
+
 			if profile.Name != variant.Model || profile.Type != variant.Product ||
 				profile.AICConfig != variant.CodecScript {
 				t.Errorf("profile is %s %q codec %q, the table says %s %q codec %q",

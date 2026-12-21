@@ -18,17 +18,25 @@ type AmpFault struct {
 	gpio   int           // sysfs number of the fault input; 0 disables the monitor
 	every  time.Duration // poll interval; tests reduce it
 	active atomic.Bool
+	parked atomic.Bool
+	// healthy and retries belong to Run's goroutine: healthy reads in a row toward a
+	// release, and faulted reads since the latch was set.
+	healthy, retries int
 }
 
 // NewAmpFault watches fault input gpio (model.Model.AmpFaultGPIO), or the line the init
-// script resolved into AMP_FAULT_GPIO.
+// script resolved into AMP_FAULT_GPIO. A model without a fault line (0) stays off even when
+// AMP_FAULT_GPIO is set: the init script sets it per board, not per variant, and the
+// SoundTouch adapter shares the ST20's board without stock ever watching that line.
 func NewAmpFault(gpio int) *AmpFault {
 	resolved, err := strconv.Atoi(os.Getenv("AMP_FAULT_GPIO"))
-	if err == nil {
+	if err == nil && gpio > 0 {
 		gpio = resolved
 	}
 
-	return &AmpFault{gpio: gpio, every: ampFaultPoll, active: atomic.Bool{}}
+	return &AmpFault{
+		gpio: gpio, every: ampFaultPoll, active: atomic.Bool{}, parked: atomic.Bool{}, healthy: 0, retries: 0,
+	}
 }
 
 // ampFaultPoll is how often the fault input is read.
@@ -47,6 +55,12 @@ const ampFaultReadFailLimit = 5
 // 2 s at the production poll. A fault line that flickers would otherwise mute and unmute
 // the amp every poll, and each release is a pop.
 const ampFaultClearReads = 4
+
+// ampFaultGiveUp is how many faulted reads after the first, while latched, it takes to
+// give up on the amplifier and park it in standby until reboot. Stock scmmond gives up
+// after 40 tries ("AMPFAULT won't clear, going to ship mode"); its try is an unmute, 30 ms
+// and a re-read, which here would be a pop each time, so a try is one poll: 20 s.
+const ampFaultGiveUp = 40
 
 // ampFaultLatch asserts on the first faulted read and releases only after
 // ampFaultClearReads healthy reads in a row. healthy is the running healthy count.
@@ -73,11 +87,17 @@ func ampFaultLatch(was, fault bool, healthy int) (bool, int) {
 // trackOwnership on every mute decision and surfaced in the web health status.
 func (f *AmpFault) Active() bool { return f.active.Load() }
 
+// Parked reports whether the monitor gave up on a fault that would not clear and parked
+// the amplifier; the fault then stays latched until reboot.
+func (f *AmpFault) Parked() bool { return f.parked.Load() }
+
 // Run polls the amp fault GPIO (active low = fault) until ctx ends. On a rising edge it
 // calls mute immediately rather than waiting for trackOwnership's next tick, and after
 // ampFaultClearReads healthy reads it clears the latch so trackOwnership can restore the
-// normal source state. modelName is for the log. Call in a goroutine.
-func (f *AmpFault) Run(ctx context.Context, modelName string, mute func(), log *slog.Logger) {
+// normal source state. A fault still there after ampFaultGiveUp more reads calls park,
+// leaves the latch set and stops polling: only a reboot retries. modelName is for the log.
+// Call in a goroutine.
+func (f *AmpFault) Run(ctx context.Context, modelName string, mute, park func(), log *slog.Logger) {
 	if f.gpio <= 0 {
 		log.Info("ampfault: no fault GPIO for this model; monitor disabled", "model", modelName)
 
@@ -102,7 +122,7 @@ func (f *AmpFault) Run(ctx context.Context, modelName string, mute func(), log *
 	ticker := time.NewTicker(f.every)
 	defer ticker.Stop()
 
-	fails, healthy := 0, 0
+	fails := 0
 
 	for {
 		select {
@@ -127,33 +147,48 @@ func (f *AmpFault) Run(ctx context.Context, modelName string, mute func(), log *
 		}
 
 		fails = 0
-		healthy = f.fold(raw, healthy, mute, log)
+
+		if f.fold(raw, mute, log) {
+			f.parked.Store(true)
+			log.Error("amp fault won't clear: parking the amplifier until reboot", "retries", f.retries)
+			park()
+
+			return
+		}
 	}
 }
 
-// fold folds one reading of the fault line into the latch and acts on its edges, and
-// returns the running healthy count.
-func (f *AmpFault) fold(raw []byte, healthy int, mute func(), log *slog.Logger) int {
+// fold folds one reading of the fault line into the latch and acts on its edges. It
+// reports whether the fault has outlasted ampFaultGiveUp retries.
+func (f *AmpFault) fold(raw []byte, mute func(), log *slog.Logger) bool {
 	// Active low: a healthy amplifier holds the line high, as stock's idle ST20 shows.
 	was := f.active.Load()
+	fault := len(raw) > 0 && raw[0] == '0'
 
-	var fault bool
+	var latched bool
 
-	fault, healthy = ampFaultLatch(was, len(raw) > 0 && raw[0] == '0', healthy)
-	f.active.Store(fault)
+	latched, f.healthy = ampFaultLatch(was, fault, f.healthy)
+	f.active.Store(latched)
 
 	switch {
-	case fault && !was:
+	case latched && !was:
 		// Mute now for latency; trackOwnership keeps it muted while the latch is set.
 		log.Error("amp fault asserted: muting output")
+
+		f.retries = 0
+
 		mute()
-	case !fault && was:
+	case !latched && was:
 		// Leave the unmute to trackOwnership, which knows whether a source is
 		// playing and whether PCM is actually flowing.
 		log.Warn("amp fault cleared")
+	case latched && fault:
+		// Still faulted while latched: one more failed try. A flickering line keeps
+		// counting, as its healthy reads never add up to a release.
+		f.retries++
 	default:
 		// No edge: the latch holds its state.
 	}
 
-	return healthy
+	return f.retries >= ampFaultGiveUp
 }

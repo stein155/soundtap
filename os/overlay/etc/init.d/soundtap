@@ -1037,6 +1037,10 @@ else
 		MUTE_GPIO=/sys/class/gpio/gpio$((gpio2_base + 8))/value
 		export MUTE_GPIO
 		[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != burns ] || sa5_amp_start "${gpio2_base}"
+		# gpio2_24, the amplifier's active-low fault line (flat 88 on stock). soundtapd
+		# watches it only where the model has one (not the SA-5 or the adapter).
+		AMP_FAULT_GPIO=$((gpio2_base + 24))
+		export AMP_FAULT_GPIO
 	fi
 	# The ST10's codec needs its supply and 9000-odd register writes from rhino_sm2_normal.cfg
 	# before anything opens the card; AUDIO_EXTERNAL_INIT tells soundtapd that is not its job.

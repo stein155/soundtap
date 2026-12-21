@@ -243,3 +243,28 @@ func (l *Line) Close() error {
 
 	return nil
 }
+
+// stockGPIOBanks are the AM335x GPIO banks by stock's flat numbering (bank × 32 + line).
+//
+//nolint:gochecknoglobals // a fixed table
+var stockGPIOBanks = [...]string{gpioBank0Addr, gpioBank1Addr, "481ac000", "481ae000"}
+
+// stockBankLines is the lines per bank in stock's flat numbering.
+const stockBankLines = 32
+
+// errNoStockLine is a flat stock number outside the four banks.
+var errNoStockLine = errors.New("no such stock GPIO")
+
+// DriveStockLineLow makes the line stock numbers flat an output at 0, exporting it first.
+func DriveStockLineLow(flat int) error {
+	if flat < 0 || flat/stockBankLines >= len(stockGPIOBanks) {
+		return fmt.Errorf("gpio%d: %w", flat, errNoStockLine)
+	}
+
+	l, err := BankLine(stockGPIOBanks[flat/stockBankLines], flat%stockBankLines, "low")
+	if err != nil {
+		return err
+	}
+
+	return l.Close()
+}

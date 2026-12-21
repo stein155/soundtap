@@ -319,7 +319,7 @@ const (
 func gpioBanks() []string { return []string{gpio0, gpio1, gpio2, gpio3} }
 
 // exportableGPIO are the lines soundtapd drives itself and may ask for. Every other line
-// is refused: the keypad matrices (internal/hw/keypad.go), the ST20's amplifier fault and
+// is refused: the keypad matrices (internal/hw/keypad.go), the amplifier fault and
 // amplifier lines (internal/hw/amp.go, ampfault.go; model.go), and the panels' chip
 // select, reset and data/command lines (oled.PanelLines; gpio_test.go holds the list to them).
 func exportableGPIO() []gpioLine {
@@ -341,6 +341,9 @@ func exportableGPIO() []gpioLine {
 		{gpio1, 17},
 		{gpio1, 23},
 		{gpio1, 24},
+		// ST10 amplifier: fault gpio2_24 (the ST20 panel's chip select below), and standby
+		// gpio2_11, driven low only to park an amplifier whose fault would not clear.
+		{gpio2, 11},
 		// ST20 panel (oled.st20Pins): chip select gpio2_24, reset gpio2_18, data/command gpio1_27.
 		{gpio2, 24},
 		{gpio2, 18},

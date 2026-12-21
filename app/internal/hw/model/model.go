@@ -45,11 +45,15 @@ type Model struct {
 	// either reads nothing useful or latches a permanent mute on an unrelated signal, and
 	// silent audio is worse than no fault detection. Numbering is per-model — see MuteGPIO, 72 on ST10 vs 49 on ST20.
 	AmpFaultGPIO int
-	LEDDir       string // dir holding the LED byte files (uledy/uledw)
-	OLED         string // the front panel over spidev, as oled.NewFramebuffer takes it; "" for none
-	KeypadDev    string // one-byte ASCII press/release event device
-	IRDev        string // Bose infrared receiver char device ("" = model has none)
-	BTUart       string // Bluetooth HCI UART
+	// AmpStandbyGPIO is the amplifier's standby line (stock's ampstby, 0 = standby), on the
+	// stock kernel's flat numbering, for a model whose AmpPowerGPIO is not runtime-controlled:
+	// it is driven low only to park an amplifier whose fault would not clear. 0 is none.
+	AmpStandbyGPIO int
+	LEDDir         string // dir holding the LED byte files (uledy/uledw)
+	OLED           string // the front panel over spidev, as oled.NewFramebuffer takes it; "" for none
+	KeypadDev      string // one-byte ASCII press/release event device
+	IRDev          string // Bose infrared receiver char device ("" = model has none)
+	BTUart         string // Bluetooth HCI UART
 	// Battery is a smart battery pack and charger (internal/hw/battery): the Portable only.
 	Battery bool
 	// STM32Amp is the SA-5's amplifier controller on I2C1 (internal/hw/stm32amp).
@@ -102,6 +106,14 @@ const (
 	rhinoWakeVolumeMin = 10
 	// APConfig-rhino.xml, and APConfig-spotty.xml for the ST20: about -8 dB.
 	rhinoWifiAttenuation = 0.39810699
+	// Stock rhino_sm2's gpiodev names the fault line: ampfault, gpionum 88 (gpio2_24, pad
+	// lcd_pclk, muxed input with pull-up), and Shepherd-rhino.xml starts scmmond with
+	// --amp-faults, which polls it; fault reads 0. The Series III inherit it: spotty_sm2 and
+	// mojo_sm2 carry the same entry and flag. Mainline: resolved by the init script into
+	// AMP_FAULT_GPIO.
+	rhinoAmpFault = 88
+	// Stock rhino_sm2's ampstby, gpionum 75 (gpio2_11); shelby_sound's stop writes 0.
+	rhinoAmpStandby = 75
 )
 
 // ledClassDir is the mainline gpio-leds tree.
@@ -115,23 +127,20 @@ const st20Prebuffer = 6 * time.Second
 // st10 (rhino sm2) — the confirmed profile; see docs/hardware/st10/hardware-contract.md.
 func st10() Model {
 	return Model{
-		Name:          ST10,
-		UserSources:   []string{sourceAux, sourceBluetooth},
-		Type:          "SoundTouch 10",
-		Preview:       false,
-		ListenAddr:    listenAddr,
-		AudioDev:      "/dev/snd/snd_shelby", // devtmpfs node; DEVNAME snd/snd_shelby (maj 242), confirmed on-box
-		ShelbySource:  "/sys/class/sound/snd_shelby/source",
-		AICConfigured: "/sys/class/sound/snd_aic3256/configured",
-		AICConfigFile: "/sys/class/sound/snd_aic3256/configuredFile",
-		AICConfig:     "rhino_sm2_normal.cfg",
-		MuteGPIO:      "/sys/class/gpio/gpio72/value",
-		AmpPowerGPIO:  "",
-		// No amp fault pin is documented for the ST10: docs/hardware/st10/hardware-contract.md
-		// records mute 72 and amp power 75 only, and the analysis of the stock audio modules
-		// found the fault input read by stock scmmond over sysfs without saying which GPIO
-		// it is. Left off until a live probe names it.
-		AmpFaultGPIO:    0,
+		Name:            ST10,
+		UserSources:     []string{sourceAux, sourceBluetooth},
+		Type:            "SoundTouch 10",
+		Preview:         false,
+		ListenAddr:      listenAddr,
+		AudioDev:        "/dev/snd/snd_shelby", // devtmpfs node; DEVNAME snd/snd_shelby (maj 242), confirmed on-box
+		ShelbySource:    "/sys/class/sound/snd_shelby/source",
+		AICConfigured:   "/sys/class/sound/snd_aic3256/configured",
+		AICConfigFile:   "/sys/class/sound/snd_aic3256/configuredFile",
+		AICConfig:       "rhino_sm2_normal.cfg",
+		MuteGPIO:        "/sys/class/gpio/gpio72/value",
+		AmpPowerGPIO:    "",
+		AmpFaultGPIO:    rhinoAmpFault,
+		AmpStandbyGPIO:  rhinoAmpStandby,
 		LEDDir:          "/dev/shelby-leds",
 		OLED:            "",
 		KeypadDev:       "/dev/shelby-keypad",
@@ -172,7 +181,8 @@ func st20() Model {
 	// makes 56 trustworthy enough to poll.
 	// Mainline: gpio1_24, resolved by the init script into AMP_FAULT_GPIO.
 	profile.AmpFaultGPIO = 56
-	profile.BTUart = "" // ST20 controller transport is not proven; never inherit ST10 ttyO2.
+	profile.AmpStandbyGPIO = 0 // standby is AmpPowerGPIO here; flat 75 is another line on this board
+	profile.BTUart = ""        // ST20 controller transport is not proven; never inherit ST10 ttyO2.
 	// One lamp: the Wi-Fi lamp above the OLED, white and amber PWM channels with the
 	// ST10's labels (stock spotty_scm uledw/uledy). The ST10's other channels have
 	// no brightness file here and are skipped; the rest of the panel is the display.
@@ -227,6 +237,7 @@ func wla() Model {
 	profile.MuteGPIO = ""
 	profile.AmpPowerGPIO = ""
 	profile.AmpFaultGPIO = 0
+	profile.AmpStandbyGPIO = 0 // no amplifier: the ST300 and Lifestyle 650 inherit this
 	profile.LEDDir = ""
 	profile.KeypadDev = ""
 	profile.IRDev = ""
@@ -290,6 +301,10 @@ func sa5() Model {
 	profile.LEDDir = ledClassDir
 	profile.STM32Amp = true
 	profile.ChimeVolume = 25 // APConfig-burns.xml
+	// Shepherd-burns.xml starts scmmond without --amp-faults: the controller reports the
+	// amplifier's faults (sa5.go), not the ST10's fault line.
+	profile.AmpFaultGPIO = 0
+	profile.AmpStandbyGPIO = 0 // gpio2_11 is the controller-gated AMP_POWER_GPIO here (sa5_amp_start)
 
 	return profile
 }
@@ -309,6 +324,7 @@ func adapter() Model {
 	profile.MuteGPIO = ""
 	profile.AmpPowerGPIO = ""
 	profile.AmpFaultGPIO = 0
+	profile.AmpStandbyGPIO = 0 // no amplifier
 	profile.IRDev = ""
 	profile.LEDDir = ledClassDir
 	profile.HostLink, profile.HostLinkDev = true, "/dev/ttyS0"
@@ -446,6 +462,7 @@ func Unknown() Model {
 		MuteGPIO:        "",
 		AmpPowerGPIO:    "",
 		AmpFaultGPIO:    0,
+		AmpStandbyGPIO:  0,
 		LEDDir:          "",
 		OLED:            "",
 		KeypadDev:       "",

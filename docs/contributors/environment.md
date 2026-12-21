@@ -16,7 +16,7 @@ other hardware workers.
 | `MODEL` | `internal/hw/model/model.go` | model key (`st10`, `st20`, `wla`, ...), used only when the board reports no variant | `st10` |
 | `MUTE_GPIO` | `cmd/soundtapd/hardware.go`, `internal/hw/amp.go` | sysfs value file of the amplifier mute line | model table |
 | `AMP_POWER_GPIO` | `cmd/soundtapd/hardware.go`, `internal/hw/amp.go` | sysfs value file of the amplifier power line | model table |
-| `AMP_FAULT_GPIO` | `internal/hw/ampfault.go` | GPIO number of the amplifier fault input (ST20) | model table (`56` for ST20); `0` disables |
+| `AMP_FAULT_GPIO` | `internal/hw/ampfault.go` | GPIO number of the amplifier fault input; ignored on a model without one | model table (`88` for ST10, `56` for ST20); `0` disables |
 | `AIC_GPIO_SPI` | `cmd/soundtapd/codec_gain.go` | `1`: the codec is reached over bit-banged GPIO SPI, not spidev | spidev |
 | `AUDIO_NOINIT` | `internal/hw/amp.go`, `cmd/soundtapd/codec_gain.go`, `cmd/soundtapd/player_setup.go` | `1`: skip daemon codec initialisation/gain setup and mute/amp-power writes | hardware is driven |
 | `AUDIO_EXTERNAL_INIT` | `cmd/soundtapd/player_setup.go` | `1`: the init script already brought the codec up | soundtapd does it |

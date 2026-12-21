@@ -202,6 +202,8 @@ func run(opt options, serial string, log *slog.Logger) int {
 
 	refuseUnknownHardware(boardErr, &opt, log)
 	prepareHome(opt.home, log)
+	// Before the audio side drives the amplifier: a park outlives a soundtapd restart.
+	restoreAmpPark(log)
 	runDaemon(opt, serial, log)
 
 	return 0
