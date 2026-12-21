@@ -54,7 +54,7 @@ func TestDevModeAnnouncesNothing(t *testing.T) {
 	defer cancel()
 
 	maintainIPWith(ctx, speaker, nil, "test", devTestService(), quietLog(), time.Millisecond,
-		func() string { return "192.0.2.10" })
+		ipWatch{lookup: func() string { return "192.0.2.10" }, moved: func() {}})
 
 	if got := speaker.StatusSnapshot().IP; got != "192.0.2.10" {
 		t.Fatalf("IP = %q, want the host's address", got)

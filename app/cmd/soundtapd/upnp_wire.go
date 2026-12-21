@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -263,6 +264,27 @@ func upnpUDN(deviceID string) string {
 	return "uuid:" + digest[0:8] + "-" + digest[8:12] + "-" + digest[12:16] + "-" + digest[16:20] + "-" + digest[20:32]
 }
 
+// upnpRenderer is the renderer once startUPnP made it: nil before, and in a development
+// run, which has none.
+//
+//nolint:gochecknoglobals // set once at start-up; maintainIP announces a new address through it
+var upnpRenderer atomic.Pointer[upnp.Renderer]
+
+// reannounceUPnP sends the renderer's byebye and alive round from the speaker's new address,
+// as stock does on an address change. Before the renderer is up it does nothing: Serve's
+// first alive carries the address then.
+func reannounceUPnP(ctx context.Context, log *slog.Logger) {
+	renderer := upnpRenderer.Load()
+	if renderer == nil {
+		return
+	}
+
+	err := renderer.Reannounce(ctx)
+	if err != nil {
+		log.Warn("upnp reannounce", "err", err)
+	}
+}
+
 // startUPnP wires and starts the MediaRenderer: HTTP routes on mux behind guard, SSDP in a
 // goroutine.
 func startUPnP(
@@ -288,6 +310,7 @@ func startUPnP(
 	go renderer.Serve(ctx, func(msg string, kv ...any) { log.Info(msg, kv...) })
 
 	log.Info("upnp renderer up", "udn", renderer.UDN)
+	upnpRenderer.Store(renderer)
 
 	return renderer
 }

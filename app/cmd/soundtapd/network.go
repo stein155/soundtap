@@ -165,19 +165,28 @@ func persistWifiProfile(path, ssid, security, psk string, log *slog.Logger) erro
 func maintainIP(
 	ctx context.Context, sp *speakerstate.Speaker, webSrv *web.Server, name string, svc mdns.Service, log *slog.Logger,
 ) {
-	maintainIPWith(ctx, sp, webSrv, name, svc, log, ipRefreshInterval, outboundIP)
+	maintainIPWith(ctx, sp, webSrv, name, svc, log, ipRefreshInterval, ipWatch{
+		lookup: outboundIP,
+		moved:  func() { reannounceUPnP(ctx, log) },
+	})
+}
+
+// ipWatch is where maintainIPWith reads the address, and whom it tells of a new one.
+type ipWatch struct {
+	lookup func() string
+	moved  func() // an address that is new and not empty
 }
 
 func maintainIPWith(
 	ctx context.Context, speaker *speakerstate.Speaker, webSrv *web.Server, name string, svc mdns.Service,
-	log *slog.Logger, interval time.Duration, lookup func() string,
+	log *slog.Logger, interval time.Duration, watch ipWatch,
 ) {
 	cur := speaker.StatusSnapshot().IP
 
 	var responder *mdns.Responder
 
 	for {
-		if addr := lookup(); addr != cur {
+		if addr := watch.lookup(); addr != cur {
 			cur = addr
 			speaker.SetIP(addr)
 
@@ -188,6 +197,9 @@ func maintainIPWith(
 			}
 
 			log.Info("ip", "addr", addr)
+			// UPnP controllers still hold the old LOCATION: give them the new one now, not
+			// at the next alive up to 30 s on. A development run has no renderer to announce.
+			watch.moved()
 
 			if devMode.Load() {
 				continue // a development run announces nothing on the LAN

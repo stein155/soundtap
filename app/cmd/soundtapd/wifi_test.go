@@ -280,7 +280,7 @@ func TestMaintainIPClearsLostRoute(t *testing.T) {
 
 	go func() {
 		maintainIPWith(ctx, speaker, nil, "test", noMDNSService(), slog.New(slog.NewTextHandler(os.Stderr, nil)),
-			time.Millisecond, func() string { return "" })
+			time.Millisecond, ipWatch{lookup: func() string { return "" }, moved: func() {}})
 		close(done)
 	}()
 
@@ -313,13 +313,13 @@ func TestMaintainIPFollowsARejoinSoon(t *testing.T) {
 	speaker.SetIP(old)
 
 	go maintainIPWith(t.Context(), speaker, nil, "test", noMDNSService(), slog.New(slog.DiscardHandler),
-		ipRefreshInterval, func() string {
+		ipRefreshInterval, ipWatch{lookup: func() string {
 			if lookups.Add(1) == 1 {
 				return old // the first read, before the rejoin
 			}
 
 			return next
-		})
+		}, moved: func() {}})
 
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if speaker.StatusSnapshot().IP == next {
@@ -328,6 +328,49 @@ func TestMaintainIPFollowsARejoinSoon(t *testing.T) {
 	}
 
 	t.Fatalf("ip still %q 2 s after the rejoin", speaker.StatusSnapshot().IP)
+}
+
+// Each new address, and only a new one, sends the UPnP renderer's byebye and alive round:
+// a controller then follows the speaker to its new LOCATION at once. A development run, so
+// no responder is handed to the nil web server.
+//
+//nolint:paralleltest // changes package-wide state other tests read: devMode
+func TestMaintainIPAnnouncesEachNewAddress(t *testing.T) {
+	devMode.Store(true)
+	t.Cleanup(func() { devMode.Store(false) })
+
+	var lookups, moves atomic.Int32
+
+	speaker := speakerstate.New()
+	speaker.SetIP("")
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		maintainIPWith(ctx, speaker, nil, "test", noMDNSService(), slog.New(slog.DiscardHandler),
+			time.Millisecond, ipWatch{lookup: func() string {
+				// The first lease, a few unchanged reads, then a new lease.
+				if lookups.Add(1) <= 5 {
+					return "192.0.2.10"
+				}
+
+				return "192.0.2.11"
+			}, moved: func() { moves.Add(1) }})
+	}()
+
+	for deadline := time.Now().Add(2 * time.Second); lookups.Load() < 20 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+
+	cancel()
+	<-done
+
+	if got := moves.Load(); got != 2 {
+		t.Fatalf("announced %d times for two new addresses", got)
+	}
 }
 
 // A speaker without an address keeps asking, whatever the normal interval.
@@ -346,7 +389,7 @@ func TestMaintainIPAsksSoonWithoutAddress(t *testing.T) {
 
 	sp.SetIP("")
 	go maintainIPWith(ctx, sp, nil, "test", noMDNSService(), slog.New(slog.NewTextHandler(os.Stderr, nil)),
-		time.Hour, lookup)
+		time.Hour, ipWatch{lookup: lookup, moved: func() {}})
 
 	for range 2 {
 		select {
