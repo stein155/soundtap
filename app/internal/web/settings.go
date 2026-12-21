@@ -486,7 +486,8 @@ func (s *Server) applyLiveSettings(w http.ResponseWriter, r *http.Request, patch
 	return true
 }
 
-// applyName puts a stored name live: the speaker, its .local name and the receivers.
+// applyName puts a stored name live: the speaker, its .local name, the receivers and the
+// UPnP renderer.
 // The settings route and a restore both go through here.
 func (s *Server) applyName(ctx context.Context, name string) error {
 	err := s.backend.SetName(ctx, name)
@@ -498,6 +499,14 @@ func (s *Server) applyName(ctx context.Context, name string) error {
 
 	if s.nameChanged != nil {
 		s.nameChanged(name)
+	}
+
+	if s.upnpRename != nil {
+		// Not a failed rename: the name is saved and desc.xml serves it.
+		err = s.upnpRename(ctx, name)
+		if err != nil {
+			s.log.Warn("upnp rename announce", "err", err)
+		}
 	}
 
 	return nil

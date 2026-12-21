@@ -137,6 +137,7 @@ type Server struct {
 	// optional: picks a user source another processor owns (ST300 TV)
 	pickInput  func(string) error
 	upnpSeek   func(context.Context, time.Duration) error // optional: moves a renderer track
+	upnpRename func(context.Context, string) error        // optional: renames the renderer
 	leaderLive func(bool)
 	leaderNow  func(speaker.NowPlaying)
 	// selfAddress is this speaker's own address on the network, for the one case it has to

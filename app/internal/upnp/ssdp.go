@@ -139,6 +139,55 @@ func (r *Renderer) notifyAll(send func([]byte) error, notify func(target string)
 	return first
 }
 
+// SetName changes the friendlyName desc.xml serves and tells the LAN: controllers cache the
+// description, so a Reannounce makes them drop it and fetch it again. The new name is live in
+// desc.xml even when the announce fails, which the error reports.
+func (r *Renderer) SetName(ctx context.Context, name string) error {
+	r.mu.Lock()
+	same := r.Name == name
+	r.Name = name
+	r.mu.Unlock()
+
+	if same {
+		return nil // a restore re-applies the name it has: no need to make controllers drop it
+	}
+
+	return r.Reannounce(ctx)
+}
+
+// Reannounce withdraws the device and announces it again, from the address the speaker has
+// now, so controllers drop what they cached (the description, LOCATION) and fetch it again.
+func (r *Renderer) Reannounce(ctx context.Context) error {
+	// Connected is fine for one round: the source address it fixes is the current one.
+	out, err := (&net.Dialer{}).DialContext(ctx, "udp4", ssdpAddr)
+	if err != nil {
+		return fmt.Errorf("ssdp reannounce: %w", err)
+	}
+	defer func() { _ = out.Close() }()
+
+	return r.announceRound(ctx, func(msg []byte) error {
+		_, err := out.Write(msg)
+		if err != nil {
+			return fmt.Errorf("ssdp reannounce: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// announceRound sends byebye for every target, then alive for every target, and returns
+// the first send error.
+func (r *Renderer) announceRound(ctx context.Context, send func([]byte) error) error {
+	bye := r.notifyAll(send, r.notifyByebye)
+	alive := r.notifyAll(send, func(tgt string) string { return r.notifyAlive(ctx, tgt) })
+
+	if bye != nil {
+		return bye
+	}
+
+	return alive
+}
+
 // allTargets are the NT/ST values we advertise (root device, our uuid, device + services).
 func (r *Renderer) allTargets() []string {
 	return []string{"upnp:rootdevice", r.UDN, rootDevice, avTransURN, renderURN, connMgrURN}

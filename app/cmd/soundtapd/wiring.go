@@ -585,6 +585,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, log.With("comp", "airplay-meta")) })
 
 	webSrv.AttachUPnP(web.UPnPHooks{
+		Rename:   renderer.SetName,
 		Seek:     seekUPnP,
 		Registry: reg,
 		Queue:    upnpFolder,

@@ -428,6 +428,63 @@ func TestNotifyLoopAnnouncesAndSaysGoodbye(t *testing.T) {
 	<-done
 }
 
+// A rename shows in desc.xml at once, and the LAN hears byebye before alive so controllers
+// fetch the description again rather than keep the old name until a restart.
+func TestSetNameReachesDescAndReannounces(t *testing.T) {
+	t.Parallel()
+
+	renderer := newNamedRenderer(nil, "Old")
+
+	// A cancelled context: the rename must not send to the real SSDP group from a test. The
+	// announce fails, says so, and the name is live all the same.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := renderer.SetName(ctx, "Keuken")
+	if err == nil {
+		t.Fatal("a failed announce returned no error")
+	}
+
+	// The same name again announces nothing: no dial, so no error from the cancelled context.
+	err = renderer.SetName(ctx, "Keuken")
+	if err != nil {
+		t.Fatalf("unchanged name announced: %v", err)
+	}
+
+	w := httptest.NewRecorder()
+	renderer.desc(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/upnp/desc.xml", http.NoBody))
+
+	if body := w.Body.String(); !strings.Contains(body, "<friendlyName>Keuken</friendlyName>") {
+		t.Fatalf("desc after rename: %s", body)
+	}
+
+	var sent strings.Builder
+
+	err = renderer.announceRound(t.Context(), func(msg []byte) error {
+		sent.Write(msg)
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out := sent.String()
+	targets := len(renderer.allTargets())
+
+	if got := strings.Count(out, "NTS: ssdp:byebye"); got != targets {
+		t.Fatalf("byebye count = %d, want %d", got, targets)
+	}
+
+	if got := strings.Count(out, "NTS: ssdp:alive"); got != targets {
+		t.Fatalf("alive count = %d, want %d", got, targets)
+	}
+
+	if strings.LastIndex(out, "ssdp:byebye") > strings.Index(out, "ssdp:alive") {
+		t.Fatalf("an alive went out before the last byebye: %q", out)
+	}
+}
+
 func TestSearchResponseHasLocation(t *testing.T) {
 	t.Parallel()
 

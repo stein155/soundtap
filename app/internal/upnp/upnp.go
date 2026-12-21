@@ -56,7 +56,8 @@ type Meta struct {
 
 // Renderer holds the identity + wiring for one MediaRenderer instance.
 type Renderer struct {
-	UDN     string // "uuid:...."
+	UDN string // "uuid:...."
+	// Name is the friendlyName. Set it before Serve; SetName changes it afterwards.
 	Name    string
 	IP      string // the speaker's LAN IP (SSDP LOCATION host)
 	Port    string // soundtapd's HTTP port
@@ -178,9 +179,13 @@ func outboundIP(ctx context.Context) string {
 }
 
 func (r *Renderer) desc(w http.ResponseWriter, _ *http.Request) {
+	r.mu.Lock()
+	name := r.Name
+	r.mu.Unlock()
+
 	// friendlyName is user-settable; escape it or a name with & breaks the XML and
 	// controllers drop the device.
-	writeXML(w, fmt.Sprintf(descTmpl, xmlEscape(r.Name), r.UDN))
+	writeXML(w, fmt.Sprintf(descTmpl, xmlEscape(name), r.UDN))
 }
 
 // argPattern matches one SOAP argument element: controllers send it with or without a

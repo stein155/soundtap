@@ -145,10 +145,12 @@ type UPnPHooks struct {
 	Registry UPnPRegistry
 	// Queue is the folder a played browse result goes into.
 	Queue *upnp.Queue
+	// Rename gives the renderer the speaker's new name; the error is a failed announce.
+	Rename func(context.Context, string) error
 }
 
 // AttachUPnP hands UPnP over. Call before serving starts.
 func (s *Server) AttachUPnP(h UPnPHooks) {
 	s.attached.UPnP = h
-	s.upnpSeek, s.upnpReg, s.upnpQueue = h.Seek, h.Registry, h.Queue
+	s.upnpSeek, s.upnpReg, s.upnpQueue, s.upnpRename = h.Seek, h.Registry, h.Queue, h.Rename
 }

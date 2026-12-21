@@ -1337,19 +1337,29 @@ func readStateEvent(cancel context.CancelFunc, body io.Reader, timeout time.Dura
 	}
 }
 
-// The name set in SoundTap settings is the name AirPlay and Spotify Connect advertise.
-// The rename has to reach the receiver supervisor, which restarts shairport-sync and
-// librespot with the new -a / --name argument; without this hook a rename only shows
-// up after a reboot.
+// errAnnounce is a renderer announce that failed.
+var errAnnounce = errors.New("announce failed")
+
+// The name set in SoundTap settings is the name AirPlay, Spotify Connect and the UPnP
+// renderer advertise. The rename has to reach the receiver supervisor, which restarts
+// shairport-sync and librespot with the new -a / --name argument, and the renderer; without
+// these hooks a rename only shows up after a reboot.
 func TestRenameNotifiesReceivers(t *testing.T) {
 	t.Parallel()
 
 	srv, spk, _ := newServerSrv(t)
 
-	var renamed []string
+	var renamed, upnpRenamed []string
 
 	srv.ReconfigureForTest(func(o *web.Options) {
 		o.Changed.Name = func(name string) { renamed = append(renamed, name) }
+	})
+	srv.AttachForTest(func(a *web.Attached) {
+		a.UPnP.Rename = func(_ context.Context, name string) error {
+			upnpRenamed = append(upnpRenamed, name)
+
+			return errAnnounce // logged; the rename itself still succeeds
+		}
 	})
 	handler := srv.Handler()
 
@@ -1360,6 +1370,10 @@ func TestRenameNotifiesReceivers(t *testing.T) {
 	if len(renamed) != 1 || renamed[0] != "Keuken" {
 		t.Fatalf("receiver rename hook got %v, want [Keuken]", renamed)
 	}
+
+	if len(upnpRenamed) != 1 || upnpRenamed[0] != "Keuken" {
+		t.Fatalf("UPnP rename hook got %v, want [Keuken]", upnpRenamed)
+	}
 	// And the speaker's own identity follows, so /api/info and mDNS agree with it.
 	if spk.Name != "Keuken" {
 		t.Fatalf("speaker name = %q, want Keuken", spk.Name)
@@ -1369,8 +1383,8 @@ func TestRenameNotifiesReceivers(t *testing.T) {
 		t.Fatalf("invalid rename = %d, want 400", rec.Code)
 	}
 
-	if len(renamed) != 1 {
-		t.Fatalf("invalid name reached the receivers: %v", renamed)
+	if len(renamed) != 1 || len(upnpRenamed) != 1 {
+		t.Fatalf("invalid name reached the receivers: %v %v", renamed, upnpRenamed)
 	}
 }
 
