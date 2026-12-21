@@ -73,7 +73,7 @@ Yes. Neither the repository nor the package holds Bose files
 | Kernel | mainline Linux 6.12 with SoundTap's own device trees |
 | Drivers | SoundTap's own: audio, keypad, LEDs, infrared, the ST20 display |
 | System | built by Buildroot from pinned source |
-| Player and web page | `soundtapd` (Go) and a React app, written for SoundTap |
+| Player and web page | `soundtapd` (Go) and a React Native app, written for SoundTap |
 | Updates | SoundTap's own installer and A/B slots |
 
 Two things the speaker already carries stay as they are ([ADR 0049](../decisions/0049-no-stock-bytes.md)): ST10
@@ -151,8 +151,8 @@ under its licence, and every supported model keeps its
 
 ### Which speakers are supported?
 
-The SoundTouch 10, the SoundTouch 20 Series I and II, the SoundTouch 300 and the Wireless Link
-adapter. The [compatibility page](compatibility.md) lists them, the preview models and the
+SoundTap is firmware for Bose SoundTouch speakers and adapters. The
+[compatibility page](compatibility.md) lists the models, the previews among them and the
 models the installers block. Check the series on your speaker before choosing a package.
 
 ### What if my model is a preview or missing?
@@ -353,9 +353,10 @@ The retained discovery configs go under the *discovery prefix* (default
 ### I used Home Assistant's SoundTouch integration
 
 That integration talks to Bose's API on port 8090, which SoundTap does not have. Add the speaker
-with Home Assistant's **DLNA Digital Media Renderer** integration for a media player, and turn on
-[MQTT](#mqtt) for power, volume, presets and what is playing. A SoundTap integration for Home
-Assistant is planned; it will be optional.
+with the [SoundTap integration for Home Assistant](https://github.com/stein155/soundtap-ha),
+which *Settings → Integrations → Home Assistant* links to. Without it, Home Assistant's **DLNA
+Digital Media Renderer** integration gives a media player, and [MQTT](#mqtt) gives power, volume,
+presets and what is playing.
 
 ### Multiroom?
 
@@ -424,7 +425,7 @@ otherwise. Choose another under *Settings → Language*. Translations are a good
 
 ### How do I report a bug?
 
-Open *Settings → Maintenance → Help and support → Support bundle* and hold a button on the speaker (not volume; on a
+Open *Settings → Connection and maintenance → Help and support → Support bundle* and hold a button on the speaker (not volume; on a
 SoundTouch 300 a key on its remote) for two seconds when the page asks. The browser saves one ZIP file; attach it to an
 [issue](https://github.com/stein155/soundtap/issues/new). Nobody has to log in to the speaker
 (release builds have no SSH), because the file holds what support would otherwise look up there:
@@ -437,13 +438,14 @@ SoundTouch 300 a key on its remote) for two seconds when the page asks. The brow
 
 Before the file leaves the speaker, every part of it goes through one filter: Wi-Fi passwords
 and keys, the names of Wi-Fi networks, the MQTT password, Spotify's stored login, tokens, API
-keys, passwords in stream addresses and public IP addresses are replaced by placeholders such
-as `<wifi-ssid-1>`. Addresses on your home network stay: they show how the speaker sees it.
+keys, passwords in stream addresses, public IP addresses, and the MAC addresses and serial
+numbers of this speaker and the others it knows are replaced by placeholders such as
+`<wifi-ssid-1>`. IP addresses on your home network stay: they show how the speaker sees it.
 Everything inside is plain text, so you can read it before you post it.
 
 ### Can the speaker report its own crashes?
 
-Only if you ask it to, and only through you. Turn on *Settings → Maintenance → For developers → Offer crash reports*
+Only if you ask it to, and only through you. Turn on *Settings → Connection and maintenance → For developers → Offer crash reports*
 and hold a button on the speaker to confirm; it is off until you do. When the speaker then finds a crash (the app stopped with an error, the
 previous start ended in a kernel crash, or a music service kept failing and was put to rest), its
 settings page shows a notice. *Report this crash* shows you the report word for word: what

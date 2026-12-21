@@ -314,8 +314,8 @@ Open **http://soundtap.local** on any phone, tablet or computer on the same netw
 speaker also has its own address, such as `http://soundtap-st10-a1b2c3.local` (its name in
 lower case, with dashes). Your router's list of devices shows its IP address under the
 speaker's name: a speaker called *Kitchen*, for example, appears as `kitchen` (the name Bose's
-software gave it comes over). With more than one speaker, `soundtap.local` reaches one of them;
-use the speaker's own address for anything that changes it.
+software gave it comes over). With more than one speaker, `soundtap.local` reaches one of them,
+and the page it serves works the same for all of them.
 
 Add the page to your home screen and it behaves like an app; no app store needed. On a
 computer you can also use the SoundTap app for macOS, Windows or Linux: on Windows get it from the
@@ -508,11 +508,11 @@ on the bar either. If writing its bootloader fails, the way back is ROM USB with
 | `curl` cannot connect at all | Check you are on the speaker's setup network and use its gateway address. Over USB: the link is only offered after a cold start with no USB attached. |
 | No new network adapter appears (USB) | Use a data cable, not a charge-only one. Power first, USB after one minute. |
 | The speaker does not come back after installing | Keep it powered: it may still be writing, and a SoundTouch 20 also updates its network chip. Note the model, the route, how long it has been and the last answer you saw, and open an [install or recovery issue](https://github.com/stein155/soundtap/issues/new?template=install.yml). |
-| The speaker's network does not show up | On a SoundTouch 10, hold **Preset 2 + Volume −** for five seconds. |
+| The speaker's network does not show up | On a SoundTouch 10, hold **Preset 2 + Volume −** for ten seconds. |
 | The setup page does not open | Browse to `http://192.168.42.1` yourself. |
 | `soundtap.local` does not open | Use the IP address from your router. Some Android phones do not resolve `.local` names. |
 | An update is refused | Select the `.sig` file together with the package, or pick the `.stu` alone and hold a button on the speaker when it asks. |
-| Anything else | *Settings → Maintenance → Help and support → Support bundle* downloads the diagnostics; attach it to an [issue](https://github.com/stein155/soundtap/issues/new). |
+| Anything else | *Settings → Connection and maintenance → Help and support → Support bundle* downloads the diagnostics; attach it to an [issue](https://github.com/stein155/soundtap/issues/new). |
 
 ## Where to read next
 

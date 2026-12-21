@@ -99,7 +99,7 @@ manufacturing data ([ADR 0012](../decisions/0012-single-dac-writer.md)). Differe
 purpose: Snapcast multiroom instead of Bose zones, the ST20 standby clock,
 every extra (alarm, sleep timer, notifications, MQTT), optional protected management frames
 ([ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md); no WPA3, by the owner's decision of 2026-12-01), updates started only by hand, no low-power
-standby on a long POWER hold, the Volume down + preset chords only for presets 1 and 2, and no
+standby on a long POWER hold, the Volume down + preset chords only for presets 1, 2 and 4, and no
 stock `:8090` API.
 
 ## 2. System layers

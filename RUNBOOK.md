@@ -75,8 +75,8 @@ next/previous (radio: the next or previous preset) and seek where the source all
 "Connecting", check that shairport-sync runs and that soundtapd logs `home tile relay=true`;
 if it shows no controls, remove the speaker from Home and add it again.
 
-During AirPlay playback the tile's transport controls and playback status do not work yet (a
-proof of concept is testing them; [ADR 0003](docs/decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)).
+During AirPlay playback the tile's transport controls and playback status do not work
+([ADR 0003](docs/decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)).
 Volume from the AirPlay picker, Control Center and the phone's keys does reach the speaker.
 A secondary device in the home occasionally showing "No Response" has the same cause.
 

@@ -624,18 +624,18 @@ tracks the inputs and gaps behind the model notes.
 | Spotify Connect (librespot) | Observed | Built | Built | Built |  | ST10: Missing run |
 | AirPlay 2 (shairport-sync) | Observed | Observed | Built | Built | Report on ST20 Series I, 2026-12-16. Series II runs the same package and works as Series I. | ST10: Missing run; ST20: Missing run |
 | Bluetooth A2DP sink | Observed | Built | Built | Built | ST20 Series I/II have no Bluetooth; Series III is offline-covered only. ST300: picked over the processor link; the checklist records a pass on 2026-11-17 without a candidate hash. | ST10: Missing run |
-| Bluetooth AVRCP skip (`NEXT_TRACK`/`PREV_TRACK`) | Built | Built | Built | Built | Needs a phone on hardware to confirm. One phone at a time: a second paired phone that connects takes over | — |
-| Multiroom (Snapcast) | Observed | Built | Built | Built | ST300: the TV input can be shared with a group | ST10: [2026-10-10 follower measurement](#multiroom-measurements) (60 s with ST20 leader; build/hash missing); ST20: same linked run as leader, not a complete feature pass |
+| Bluetooth AVRCP skip (`NEXT_TRACK`/`PREV_TRACK`) | Observed | Built | Built | Built | ST10: next and play/pause from an iPhone reported working on 2026-12-21. The other models need a phone on hardware to confirm. One phone at a time: a second paired phone that connects takes over | ST10: Missing run |
+| Multiroom (Snapcast) | Observed | Observed | Built | Observed | ST300: the TV input can be shared with a group | ST10: [2026-10-10 follower measurement](#multiroom-measurements) (60 s with ST20 leader; build/hash missing); ST20: [release checklist](#release-checklist-per-model), 0.1.0-alpha.36 sha256:acd19194 2026-12-19 (leading and following the ST300); ST300: [release checklist](#release-checklist-per-model), 0.1.0-alpha.36 sha256:acd19194 2026-12-19 (leading and following the ST20) |
 | UPnP/DLNA renderer | Observed | Built | Built | Built |  | ST10: [Music Assistant 2.6.3 playback checks](#music-assistant-checks) (summary only; date/build/capture missing) |
 | UPnP ContentDirectory browse | Observed | Built | Built | Built | Browse and play from external media servers; ST20 hardware unconfirmed | ST10: Missing run |
 | UPnP presets | Observed | Built | Built | Built | Source/type/location persisted; survive reboot | ST10: Missing run |
 | Recently played | Observed | Built | Built | Built | Up to 50 entries; TuneIn and known Spotify URIs can replay. Other identified playback may be listed without a replay location; Bluetooth is excluded. | ST10: Missing run |
 | Apple Home via AirPlay 2 | Observed | Observed | Built | Built | The speaker appears in Home as an AirPlay speaker, with its volume slider. Report on ST20 Series I, 2026-12-16; Series II works as Series I. Volume shown and set in Home on 0.1.0-alpha.34 (2026-12-17, also on the ST20, which showed no volume before) and on 0.1.0-alpha.35 (2026-12-18). | ST10: Missing run; ST20: Missing run |
 | MQTT | Observed | Built | Built | Built |  | ST10: Missing run |
-| Front-panel keypad | Observed | Built | No | No | WLA: two buttons, no keypad. ST300: the bar has no buttons; its remote's keys arrive over the processor link | ST10: Missing run |
+| Front-panel keypad | Observed | Observed | No | No | WLA: two buttons, no keypad. ST300: the bar has no buttons; its remote's keys arrive over the processor link. ST20: buttons and hold-to-store reported working on 2026-12-08 | ST10: Missing run; ST20: Missing run |
 | Status LEDs | Observed | Built | Built | Built | ST20 Wi-Fi PWM lamps are implemented alongside the OLED; ST300 sends network status to its lamp-owning processor. These are code paths, not new hardware passes. | ST10: Missing run; WLA: [2026-09-19, sysfs sample](wla/led-behaviour.md#what-soundtap-does-with-it) (partial: colour labels unconfirmed) |
 | OLED standby screen (clock) | No | Observed | No | No | Userspace `/dev/spidev1.0`; no `/dev/fb0`. Clock seen on the panel (2026-11-20, then still with a weather line, since removed); reported working on 0.1.0-alpha.34, 2026-12-17. | ST20: Missing run |
-| IR remote | Observed | Observed | No | Built | ST10 and ST20: rc-core `/dev/lirc0`; the linked run covers preset, power and volume. ST300: through the processor. | ST10: [2026-09-23, key log](st10/remote-control.md#proven-on-hardware-2026-09-23) (excerpt only; candidate hash missing); ST20: [2026-10-10](#passed-on-hardware), confirmed on the bench 2026-11-20 (build/capture missing) |
+| IR remote | Observed | Observed | No | Observed | ST10 and ST20: rc-core `/dev/lirc0`; the linked run covers preset, power and volume. ST300: through the processor; reported working on 2026-12-19. | ST10: [2026-09-23, key log](st10/remote-control.md#proven-on-hardware-2026-09-23) (excerpt only; candidate hash missing); ST20: [2026-10-10](#passed-on-hardware), confirmed on the bench 2026-11-20 (build/capture missing); ST300: Missing run |
 | Wired Ethernet | No | Built | No | Built | ST20: the BCO's port, DHCP at boot and after a BCO reset, seen on hardware 2026-11-10. ST20 Series III (preview): its rear port is enabled in the device tree as stock wires it, untested; nothing on that board has been seen. ST300: the CPSW rear port, with the wired state reported to the bar's processor (ADR 0109); a DHCP lease and traffic over the cable were seen on the bar 2026-11-16, cable pull and the lamp not yet | ST20: 2026-11-10 hardware report (DHCP at boot and after BCO reflash; exact build/hash missing, cable replug untested) |
 | Wi-Fi setup AP | Observed | Built | Built | Built | ST20: the AP runs on SoundTap's own BCO app, driven by hostapd as on the ST10 (ADR 0031). With SoundTap's own BCO core it never went on air (the core has no beacon timer); the app now sends the beacons itself. On 2026-11-27, after 0.1.0-alpha.7's setup-AP fixes, a phone joined it and got an address; saving the home network through it was not recorded, so the feature stays Built | ST10: Missing run; ST20: [2026-11-27, main after 0.1.0-alpha.7](install-records.md#wi-fi-security-runs) (partial: phone joined and got an address) |
 | Wi-Fi security | Built | Built | Built | Built | Open, WEP (40/104-bit, open system and shared key), WPA and WPA2 with TKIP or AES on every model ([ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md)). No WPA3, by the owner's decision of 2026-12-01: a WPA2/WPA3 mixed network joins over WPA2, a WPA3-only network does not, and the settings say it only accepts WPA3 and to set the router to WPA2 or WPA2/WPA3. Management frame protection is optional where the radio supports it: the ST20 has it, WLA, ST10 and ST300 do not (the WL1835's mainline driver has no BIP), so a PMF-required network does not join there. ST20, saved through the API on a test access point: WPA2 (CCMP or TKIP), WPA/WPA2 mixed, WPA with TKIP, PSK-SHA256 with PMF required, channel 13 and WEP (open system and shared key) joined and stayed 5 minutes; a hidden network has no verdict, an open network was not run. A partial pass, so the feature stays Built; none of it has run on the other models | ST20: [2026-11-27/28, main between 0.1.0-alpha.7 and alpha.8](install-records.md#wi-fi-security-runs) (partial: join and 5 minutes only); others: no run |
@@ -764,7 +764,9 @@ The checks that stand between the alpha series and 1.0.0.
       dimmer level of alpha.18), IR remotes, the ST300's remote hold, and chords held during an
       install. The ST20's panel passed on 0.1.0-alpha.34 (2026-12-17): the wake volume screen,
       language and error screens, standby clock and menus. Starting an update with Volume − +
-      Preset 4 held ten seconds while running passed on the ST10 and ST20 (2026-12-17).
+      Preset 4 held ten seconds while running passed on the ST10 and ST20 (2026-12-17). The
+      buttons on the ST10 and ST20 and the ST20's hold-to-store were reported working on
+      2026-12-08, and the remote on every speaker on 2026-12-19.
 - [ ] **First install and the way back, on the candidate.** First install from Bose's software
       using the [install scripts](../owners/install.md#3-install-automatically), with presets kept.
       Also test the USB stick back to Bose and rollback after unconfirmed boots on the
@@ -776,8 +778,10 @@ The checks that stand between the alpha series and 1.0.0.
 - [ ] **Multiroom and radio on the newest code.** Leader and follower, leaving and regrouping,
       and a leader whose server restarts, between two speakers on alpha.18: alpha.18 changed how
       a leader takes in a new follower, so the two-speaker runs on alpha.17 do not count. The
-      Wireless Link's own refusals passed on alpha.18. Radio through a 5 s network stall on the
-      ST10, ST20 and ST300; it passed on the Wireless Link.
+      Wireless Link's own refusals passed on alpha.18. The ST20 and the ST300 each led and
+      followed the other on 0.1.0-alpha.36 (2026-12-19), leaving and regrouping from both sides
+      and rejoining after a restart ([release checklist](#release-checklist-per-model)). Radio
+      through a 5 s network stall on the ST10, ST20 and ST300; it passed on the Wireless Link.
 - [ ] **Support bundle privacy on the ST300.** It passed on the other three models.
 - [ ] **Smoke test on the candidate** on the ST20 and the ST300: install, reboot, play and health,
       and the same release candidate installed unchanged on all four. It passed on the Wireless
@@ -817,7 +821,7 @@ statements:
 | SoundTouch 20 Series II: same package as Series I, AirPlay 2 and Apple Home | Passed: runs the same package as Series I; a Series II ran 0.1.0-alpha.8 on 2026-11-29; going back to Bose on it was reported working on 2026-12-01; validated by decision of 2026-12-16 ([ST20 candidate validation](#st20-candidate-validation)). AirPlay 2 and Apple Home: reported on Series I, 2026-12-16; Series II works as Series I |
 | Apple Home shows and sets the volume on every model | On the ST20 the speaker describes itself to Home as an output device with volume control. Volume in Home passed on 0.1.0-alpha.34 (2026-12-17, also on the ST20) and on 0.1.0-alpha.35 (2026-12-18) |
 | Rollback after unconfirmed boots | Seen on the ST10, ST20 and WLA at `bootlimit=3`; open at the current limit and on the ST300; the check without a network has no run |
-| One-tap update from the Updates page | open on every model; uploading a file has passed on the four models |
+| One-tap update from the Updates page | ST20 and ST300 on 0.1.0-alpha.36 (2026-12-18, from a paired client); open on the ST10 and WLA; uploading a file has passed on the four models |
 | USB stick | ST20: SoundTap file and Bose's file, 2026-12-14, alpha.32. ST10: SoundTap file 2026-11-28, Bose's file 2026-12-04 (development build of alpha.13) and 2026-12-18 (from 0.1.0-alpha.35, current U-Boot). ST300: no run (remote-triggered). WLA: no stick route since 2026-12-01. A first install by stick under Bose's software: no run on any model |
 | `soundtap-recovery` (ROM USB) | WLA: detect, backup of all 13 partitions and verify 2026-12-03; boot-chain repair, restore, `.stu` install and rescue 2026-12-04; Bose's software after a rescue to its own stock backup and after an install of Bose's `.stu`, 2026-12-15. Works on the ST10, the ST20 (BUSY pad held) and the ST300 as well: by the owner's decision of 2026-12-02 a ROM-USB step proven on the WLA holds for every model |
 | Back to Bose from the Updates page | Passed on the four models; not yet from a release candidate. Again with the way back through the update feed and settings kept: ST10, ST20 and ST300 on published 0.1.0-alpha.34 (2026-12-17), the Wireless Link on 0.1.0-alpha.35 (2026-12-17/18). ST20: Bose's software put its own BCO app back by itself |
@@ -829,10 +833,10 @@ statements:
 | Stock radio presets come over | open on every model |
 | Keypad gestures (reset, setup, update) | ST10 seen. Update (Volume − + Preset 4 held ten seconds while running): ST10 and ST20 from alpha.33 to alpha.34, 2026-12-17, the ST10 keeping its name and presets. The ST10's LED blinks during the write instead of staying amber since 0.1.0-alpha.35 (seen 2026-12-17 on a development build with the fix). ST20 reset and setup have no recorded run |
 | ST300 USB stick from the remote | no run on a bar |
-| IR remote | ST10 2026-09-23; ST20 2026-10-10 and 2026-11-20, no full checklist run |
+| IR remote | ST10 2026-09-23; ST20 2026-10-10 and 2026-11-20; reported working on every speaker 2026-12-19; no full checklist run |
 | MQTT | ST10 only |
-| Multiroom | ST10, ST20 and WLA have each led the other two (2026-11-14); ST300 followed (2026-11-15); ST300 as leader open. Listening test across the ST300, ST10 and ST20 passed 2026-12-16 |
-| Bluetooth and AUX | Bluetooth played on the ST10, WLA and ST300; AUX on the ST10, ST20 and WLA; no end-to-end pass on any model |
+| Multiroom | ST10, ST20 and WLA have each led the other two (2026-11-14); ST300 followed (2026-11-15); the ST300 and ST20 each led and followed the other on 0.1.0-alpha.36 (2026-12-19). Listening test across the ST300, ST10 and ST20 passed 2026-12-16; reported working again 2026-12-19 |
+| Bluetooth and AUX | Bluetooth played on the ST10, WLA and ST300; AUX on the ST10, ST20 and WLA; no end-to-end pass on any model. ST10 with an iPhone, reported 2026-12-21: volume follows both ways between the web app and the phone, next and play/pause work; after a pause about 3 s of music played again a second later, and after the phone disconnected the speaker stayed on Bluetooth instead of going to standby (0.1.0-alpha.40 goes to standby about 5 s after a disconnect; not yet rerun) |
 | Stereo pair | no hardware run |
 | Music Assistant | [Music Assistant checks](#music-assistant-checks) |
 | Preview models | Nothing has run on any preview board, recovery included ([Previews](#previews)) |
@@ -869,7 +873,7 @@ An open row can be fulfilled in the same approved session as another row, provid
 specific assertions and model are recorded. Counts below cover `open` rows only; unavailable,
 prohibited and historical results are not silently counted as pending executable tests.
 
-### ST10 (55 open)
+### ST10 (54 open)
 
 | Prove on the speaker | Status |
 |---|---|
@@ -892,7 +896,7 @@ prohibited and historical results are not silently counted as pending executable
 | custom radio URL plays (Custom Station page) | open |
 | Bluetooth hint disappears after the pairing window | open |
 | join a hidden network; visible networks still join | open |
-| phone volume slider follows speaker volume (AVRCP) | open |
+| phone volume slider follows speaker volume (AVRCP) | pass 2026-12-21, reported with an iPhone: a volume change in the web app moved the phone's slider and the phone's moved the speaker's (build not recorded) |
 | reconnect of trusted phones when Bluetooth is selected | open |
 | pairings read and cleared over D-Bus | open |
 | stock radio presets kept on the first boot after an install (hot-swap only on ST300) | open |

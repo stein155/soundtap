@@ -1,6 +1,6 @@
 # Privacy
 
-This page covers the SoundTap app for Android and iOS and the web UI your speaker serves. The
+This page covers the SoundTap app for Android and the web UI your speaker serves. The
 short version: SoundTap has no account, no analytics, no ads and no server of its own. The app
 talks to the speakers on your home network; nothing about you or how you use it is collected.
 

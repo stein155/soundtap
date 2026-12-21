@@ -21,8 +21,8 @@ cloud and no account. It is free and open source under GPL-3.0.
 | | |
 | --- | --- |
 | What it is | Replacement firmware for Bose SoundTouch speakers: Linux 6.12, its own bootloader, signed A/B updates |
-| Models | Bose SoundTouch speakers and adapters. SoundTouch 10, 20 (Series I and II) and 300 and the Wireless Link adapter, with more as previews. See [compatibility](owners/compatibility.md). |
-| Status | Alpha. The newest release is 0.1.0-alpha.19 (8 December 2026) |
+| Models | Bose SoundTouch speakers and adapters. See [compatibility](owners/compatibility.md). |
+| Status | Alpha. The newest release is on [GitHub](https://github.com/stein155/soundtap/releases) |
 | Price and licence | Free, GPL-3.0, no account |
 | Started | July 2026 |
 | Source | [github.com/stein155/soundtap](https://github.com/stein155/soundtap) |
