@@ -39,8 +39,13 @@ def crash_loop(scratch2: str) -> list[str]:
         init.stub("devmem", f"echo {scratch2}")
         init.stub("soundtapd", "exit 1")
         init.stub("reboot", "kill $PPID")  # ends the subshell the loop runs in
-        for name in ("sleep", "sync"):
-            init.stub(name)
+        init.stub("sync")
+        # The health watcher's first minute outlasts a soundtapd that dies at once. Without it,
+        # a busy host let five missed /api/info checks kill a start before it was recorded.
+        calls = init.calls_file
+        init.stub("sleep", f'[ "$1" = 60 ] || exit 0\n'
+                           f'until [ "$(grep -c "^soundtapd " "{calls}")" -ge "$(grep -c "^sleep 60$" "{calls}")" ]; do\n'
+                           "\tcommand -p sleep 0.01\ndone")
         init.stub("wget", "exit 1")
         init.run(f"NANDROOT=1 WATCHDOG_SECONDS= WATCHDOG_NETWORK=1 CRASH_REBOOT=\n"
                  f"BOOT_TRACE={d}/trace SOUNDTAPD_BIN={init.bin}/soundtapd SOUNDTAPD_OVERRIDE={d}/none\n"
