@@ -1,6 +1,6 @@
 # 0142. Fourteen rules hold every screen of the web UI and the apps to one look
 
-Status: proposed — 2026-12-11
+Status: accepted — 2026-12-21 (proposed 2026-12-11)
 
 ## Context
 

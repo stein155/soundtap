@@ -45,7 +45,7 @@ cloud and no account. It is free and open source under GPL-3.0.
   SoundTouch are trademarks of Bose Corporation.
 - SoundTap **replaces** the Bose firmware; it is not a patch or an add-on to it.
 - Most models had AirPlay 1 from Bose. SoundTap includes AirPlay 2. The SoundTouch 20 Series I
-  and II had no AirPlay from Bose; with SoundTap they have AirPlay 2 and Apple Home.
+  and II had no AirPlay 2 from Bose; with SoundTap they have AirPlay 2 and Apple Home.
 - Bose ended the cloud and the updates; the speakers were not switched off.
 - Spotify Connect needs Spotify Premium.
 - SoundTap is in alpha. The way back to Bose is documented for every supported model.

@@ -24,8 +24,8 @@ Keine Cloud, kein Konto, keine Werbung, kein Tracking. Die App spricht nur mit I
 Früher Zugang
 SoundTap ist in der Alpha-Phase. Prüfen Sie vor der Installation die Kompatibilitätsseite.
 
-Unterstützerpreis
-SoundTap ist kostenlos und quelloffen (GPL-3.0). Jeder Lautsprecher stellt seine Bedienung außerdem kostenlos in Ihrem Browser bereit. Mit dem Kauf der App unterstützen Sie die Arbeit: Der Erlös fließt in eine iOS-Version und langfristig dahin, diese App kostenlos anzubieten.
+Kostenlos
+SoundTap und diese App sind kostenlos und quelloffen (GPL-3.0). Jeder Lautsprecher stellt seine Bedienung außerdem in Ihrem Browser bereit. Spenden über GitHub Sponsors finanzieren die weitere Arbeit, als Nächstes die iOS-App.
 
 SoundTap ist ein unabhängiges Projekt, weder mit Bose verbunden noch von Bose befürwortet. SoundTouch ist eine Marke der Bose Corporation und wird hier nur genannt, um zu sagen, mit welchen Lautsprechern SoundTap funktioniert.
 

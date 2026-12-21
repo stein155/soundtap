@@ -229,7 +229,7 @@ Every hardware action keeps a way back. This is about the way back, not about ke
   No other remote route counts as recovery.
 - **Back to Bose.** Through the Updates page (`POST /api/firmware`, below) or the USB stick with
   Bose's file. Not a full NAND restore: the other slot and `/mnt/nv` remain. On the ST20 stock's
-  own software rewrites the BCO when it finds another app on it (seen by the owner); `bcoflash`
+  own software rewrites the BCO when it finds another app on it (seen on an ST20); `bcoflash`
   stays the development route ([BCO recovery](docs/hardware/st20/bco-recovery.md)). On the ST300 the soundbar processor keeps its firmware.
 - **Damaged SPL or U-Boot.** Mask-ROM USB with `recovery/scripts/rom-usb-restore.py` and that
   board's own NAND backup ([ADR 0009](docs/decisions/0009-mainline-linux-own-bootloaders.md#repairing-a-damaged-boot-chain-over-rom-usb),
@@ -240,9 +240,9 @@ Every hardware action keeps a way back. This is about the way back, not about ke
   - ST20: the ROM boots NAND first; USB needs the busy pad held, inside the speaker. SoundTap's SPL,
     the same on every model, does not ask USB ([ST20 ROM-USB recovery](docs/hardware/st20/rom-usb-recovery.md)).
   - ST300: a plain cable from its micro-B port to a computer at power-on brings up the ROM as an
-    `AM335x` USB device, as on the ST10 (seen by the owner, 2026-11-28); by the owner's decision
-    of 2026-12-02 the Wireless Link's ROM-USB runs count for the bar. Installs and updates write its boot chain as on
-    the other models: proven on the owner's bar with the install from Bose, updates over the web
+    `AM335x` USB device, as on the ST10 (seen on an ST300, 2026-11-28); by the decision of
+    2026-12-02 the Wireless Link's ROM-USB runs count for the bar. Installs and updates write its boot chain as on
+    the other models: proven on an ST300 with the install from Bose, updates over the web
     UI and the way back to Bose and again to SoundTap
     ([install records](docs/hardware/install-records.md#soundtouch-300)). Other bootloader work,
     a RAM-booted chain say, waits for a ROM-USB restore proven on a bar.

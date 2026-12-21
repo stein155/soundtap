@@ -112,8 +112,8 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0136](0136-every-network-stock-joined-and-wpa3.md) | Every network security stock joined, on every model (no WPA3) | accepted |
 | [0137](0137-european-wifi-regulatory-domain.md) | The EU manufacturing code uses Germany’s Wi-Fi regulatory rules | accepted |
 | [0138](0138-one-source-switch.md) | One source switch in soundtapd owns the bus handoff and the selected source | accepted |
-| [0139](0139-home-tile-through-mediaremote-relay.md) | The Apple Home tile shows and steers the speaker's own sources through a MediaRemote relay | proposed |
+| [0139](0139-home-tile-through-mediaremote-relay.md) | The Apple Home tile shows and steers the speaker's own sources through a MediaRemote relay | accepted |
 | [0140](0140-one-soundtap-release.md) | One SoundTap release | accepted |
 | [0141](0141-one-react-native-ui.md) | One React Native UI for the web, Android and iOS | accepted |
-| [0142](0142-ui-rules.md) | Fourteen rules hold every screen of the web UI and the apps to one look | proposed |
-| [0143](0143-desktop-app-with-tauri.md) | The desktop app is the web UI in a Tauri window | proposed |
+| [0142](0142-ui-rules.md) | Fourteen rules hold every screen of the web UI and the apps to one look | accepted |
+| [0143](0143-desktop-app-with-tauri.md) | The desktop app is the web UI in a Tauri window | accepted |

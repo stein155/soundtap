@@ -24,8 +24,8 @@ Sin nube, sin cuenta, sin anuncios, sin rastreo. La app solo se comunica con tus
 Acceso anticipado
 SoundTap está en fase alfa. Consulta la página de compatibilidad antes de instalarlo.
 
-Precio de apoyo
-SoundTap es gratuito y de código abierto (GPL-3.0). Cada altavoz también ofrece sus propios controles en tu navegador, sin coste. Al comprar la app apoyas el trabajo: lo recaudado se destina a una versión para iOS y, con el tiempo, a que esta app sea gratuita.
+Gratis
+SoundTap y esta app son gratuitos y de código abierto (GPL-3.0). Cada altavoz también ofrece sus propios controles en tu navegador. Las donaciones a través de GitHub Sponsors financian el trabajo futuro, empezando por la app para iOS.
 
 SoundTap es un proyecto independiente, sin relación con Bose ni respaldado por Bose. SoundTouch es una marca comercial de Bose Corporation, mencionada aquí solo para indicar con qué altavoces funciona.
 

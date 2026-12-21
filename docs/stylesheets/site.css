@@ -1052,6 +1052,17 @@ body:has(.st-home) .st-footer__inner {
   font-size: 17px;
 }
 
+/* The Google Play and Microsoft Store badges, side by side at the same height. */
+.st-stores {
+  gap: 12px 16px;
+}
+
+.st-stores img {
+  display: block;
+  width: auto;
+  height: 54px;
+}
+
 .st-section {
   padding: 90px 24px;
   background: var(--st-page);

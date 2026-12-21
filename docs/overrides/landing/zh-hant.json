@@ -50,6 +50,8 @@
   "step3_text": "就這麼簡單。之後，更新直接從揚聲器本身的頁面取得。",
   "start_installer": "啟動安裝程式",
   "install_guide": "閱讀安裝指南",
+  "google_play_alt": "立即前往 Google Play 下載",
+  "microsoft_store_alt": "從 Microsoft 取得",
   "alpha_label": "Alpha 版。",
   "alpha_text": "它的網頁沒有登入功能，請在您信任的網路中使用。",
   "choose_language": "語言",

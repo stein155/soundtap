@@ -1,6 +1,6 @@
 # 0139. The Apple Home tile shows and steers the speaker's own sources through a MediaRemote relay
 
-Status: proposed — 2026-12-04
+Status: accepted — 2026-12-21 (proposed 2026-12-04)
 
 ## Context
 

@@ -50,6 +50,8 @@
   "step3_text": "끝입니다. 이후 업데이트는 스피커 자체 페이지에서 받을 수 있습니다.",
   "start_installer": "설치 프로그램 시작",
   "install_guide": "설치 가이드 읽기",
+  "google_play_alt": "Google Play에서 다운로드",
+  "microsoft_store_alt": "Microsoft에서 다운로드",
   "alpha_label": "Alpha 버전.",
   "alpha_text": "웹 페이지에 로그인 기능이 없으므로 신뢰할 수 있는 네트워크에서 사용하십시오.",
   "choose_language": "언어",

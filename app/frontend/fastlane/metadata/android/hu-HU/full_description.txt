@@ -24,8 +24,8 @@ Nincs felhő, nincs fiók, nincsenek hirdetések, nincs követés. Az app csak a
 Korai hozzáférés
 A SoundTap alfa állapotban van. Telepítés előtt nézze meg a kompatibilitási oldalt.
 
-Támogatói ár
-A SoundTap ingyenes és nyílt forráskódú (GPL-3.0). Minden hangszóró a saját vezérlőit is elérhetővé teszi az Ön böngészőjében, díjmentesen. Az app megvásárlásával a munkát támogatja: a bevétel egy iOS-verzióra, idővel pedig arra fordítódik, hogy ez az app ingyenes legyen.
+Ingyenes
+A SoundTap és ez az app ingyenes és nyílt forráskódú (GPL-3.0). Minden hangszóró a saját vezérlőit is elérhetővé teszi az Ön böngészőjében. A GitHub Sponsors révén érkező adományok a további munkát finanszírozzák, elsőként az iOS-appot.
 
 A SoundTap független projekt, nem kapcsolódik a Bose-hoz, és a Bose nem hagyta jóvá. A SoundTouch a Bose Corporation védjegye, és itt csak azért szerepel, hogy jelezze, mely hangszórókkal működik.
 

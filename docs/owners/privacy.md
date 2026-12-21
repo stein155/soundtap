@@ -1,10 +1,11 @@
 # Privacy
 
-This page covers the SoundTap app for Android and the web UI your speaker serves. The
-short version: SoundTap has no account, no analytics, no ads and no server of its own. The app
-talks to the speakers on your home network; nothing about you or how you use it is collected.
+This page covers the SoundTap app for Android, the SoundTap desktop app for Windows (from the
+Microsoft Store) and the web UI your speaker serves. The short version: SoundTap has no account,
+no analytics, no ads and no server of its own. The apps talk to the speakers on your home
+network; nothing about you or how you use them is collected.
 
-## What the app does
+## What the Android app does
 
 - **Finds your speakers** on the local network (mDNS), which is why it asks for the
   local-network permission. It sends your speakers what you ask of them: play, volume,
@@ -17,7 +18,19 @@ talks to the speakers on your home network; nothing about you or how you use it 
   releases from GitHub (`api.github.com`, `raw.githubusercontent.com`) and downloads the
   update file from there.
 
-## What it does not do
+## What the desktop app does
+
+- **Finds your speakers** on the local network (mDNS) and opens the first one that answers,
+  or an address you type in. It talks to speakers only at addresses on your local network
+  (`.local` names and private addresses), and sends them what you ask of them.
+- **Remembers the speaker it last used**, together with the language, the rooms as it last saw
+  them and whether you dismissed a tip. These stay on the computer.
+- **Shows artwork** the same way as the Android app, loaded straight from the music service.
+- **Adds a stock speaker** through one of your SoundTap speakers, when you choose Add speaker:
+  that speaker runs the install and downloads the update itself. The desktop app does not
+  contact GitHub.
+
+## What the apps do not do
 
 - No account, sign-in or registration.
 - No analytics, crash reporting service, advertising or tracking.

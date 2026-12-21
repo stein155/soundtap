@@ -132,8 +132,8 @@ const features = (t) => {
     {
       span: 2,
       icon: "mqtt",
-      title: "Home Assistant,<br>built in.",
-      text: "MQTT out of the box: power, volume, presets and what’s playing.",
+      title: "Home Assistant,<br>one integration away.",
+      text: "Through its SoundTap integration: power, volume, presets and what’s playing. MQTT for other hubs.",
     },
     {
       span: 2,

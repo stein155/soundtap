@@ -32,7 +32,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.png">
-    <img src="docs/assets/features-light.png" alt="What SoundTap offers. AirPlay 2. Play music from your iPhone, iPad or Mac over Wi-Fi. In Apple Home: add your speaker to the Home app as an AirPlay speaker. Multiroom with anything: every speaker in sync, and a Raspberry Pi or any Snapcast player joins too. Home Assistant built in, over MQTT: power, volume, presets and what's playing. Your own music from a NAS or media server, or from BubbleUPnP and VLC. No cloud, no account, no box: open soundtap.local on any phone. Updates that keep coming, signed and only kept once they work.">
+    <img src="docs/assets/features-light.png" alt="What SoundTap offers. AirPlay 2. Play music from your iPhone, iPad or Mac over Wi-Fi. In Apple Home: add your speaker to the Home app as an AirPlay speaker. Multiroom with anything: every speaker in sync, and a Raspberry Pi or any Snapcast player joins too. Home Assistant, one integration away: through its SoundTap integration, power, volume, presets and what's playing, with MQTT for other hubs. Your own music from a NAS or media server, or from BubbleUPnP and VLC. No cloud, no account, no box: open soundtap.local on any phone. Updates that keep coming, signed and only kept once they work.">
   </picture>
 </p>
 
@@ -62,7 +62,7 @@ hardware. See [what works on each model](docs/owners/features.md).
 
 Most SoundTouch models already had AirPlay 1 with Bose firmware. SoundTap includes AirPlay 2
 and lets you add the speaker to Apple Home, with its volume. The SoundTouch 20 Series I and II
-had no AirPlay from Bose; with SoundTap they have AirPlay 2 and Apple Home too.
+had no AirPlay 2 from Bose; with SoundTap they have AirPlay 2 and Apple Home too.
 
 Why replace the whole system instead of adding to Bose's? See
 [the FAQ](docs/owners/faq.md#why-a-whole-new-system).

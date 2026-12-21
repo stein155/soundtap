@@ -164,9 +164,8 @@ Start with read-only information from the speaker while it still runs Bose firmw
 
 ### I want to buy a used SoundTouch for this. Which one?
 
-The **SoundTouch 10** is small, cheap second-hand, and has the most hours on SoundTap. The
-**Wireless Link adapter** turns any amplifier or active speakers into a SoundTap player. The
-**SoundTouch 20** Series I and II have a display.
+Check the [compatibility page](compatibility.md) before you buy: it lists which models SoundTap
+installs on as supported and which as a preview.
 
 ---
 
@@ -292,7 +291,7 @@ still causes a short delay before a change is heard, especially in multiroom.
 
 Most SoundTouch models had AirPlay 1 with Bose firmware. SoundTap includes **AirPlay 2** for
 iPhone, iPad and Mac. Add the speaker to **Apple Home** as an AirPlay speaker. The SoundTouch
-20 Series I and II had no AirPlay from Bose; with SoundTap they have AirPlay 2 and Apple Home,
+20 Series I and II had no AirPlay 2 from Bose; with SoundTap they have AirPlay 2 and Apple Home,
 like every other model. Home shows the speaker's volume and sets it.
 
 While the speaker plays its own sources (radio, Spotify, Bluetooth, DLNA, AUX), the Home tile shows

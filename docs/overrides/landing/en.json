@@ -50,6 +50,8 @@
   "step3_text": "That’s it. Updates come from the speaker’s own page from then on.",
   "start_installer": "Start the installer",
   "install_guide": "Read the install guide",
+  "google_play_alt": "Get it on Google Play",
+  "microsoft_store_alt": "Get it from Microsoft",
   "alpha_label": "Alpha.",
   "alpha_text": "Its web page has no login, so use it on a network you trust.",
   "choose_language": "Language",

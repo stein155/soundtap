@@ -1,6 +1,6 @@
 # 0143. The desktop app is the web UI in a Tauri window
 
-Status: proposed — 2026-12-18
+Status: accepted — 2026-12-21 (proposed 2026-12-18)
 
 ## Context
 

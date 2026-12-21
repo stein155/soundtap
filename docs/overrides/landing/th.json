@@ -50,6 +50,8 @@
   "step3_text": "เท่านี้เอง จากนั้นอัปเดตจะมาจากหน้าของลำโพงเอง",
   "start_installer": "เริ่มตัวติดตั้ง",
   "install_guide": "อ่านคู่มือการติดตั้ง",
+  "google_play_alt": "ดาวน์โหลดบน Google Play",
+  "microsoft_store_alt": "รับจาก Microsoft",
   "alpha_label": "Alpha",
   "alpha_text": "หน้าเว็บไม่มีการเข้าสู่ระบบ จึงควรใช้ในเครือข่ายที่คุณไว้ใจ",
   "choose_language": "ภาษา",

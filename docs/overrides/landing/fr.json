@@ -50,6 +50,8 @@
   "step3_text": "C’est tout. Les mises à jour se font ensuite depuis la page de l’enceinte.",
   "start_installer": "Lancer l’assistant d’installation",
   "install_guide": "Lire le guide d’installation",
+  "google_play_alt": "Disponible sur Google Play",
+  "microsoft_store_alt": "Obtenir auprès de Microsoft",
   "alpha_label": "Alpha.",
   "alpha_text": "Sa page web n’est pas protégée par un mot de passe : utilisez-la sur un réseau de confiance.",
   "choose_language": "Langue",
