@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/release"))
 import hardware_evidence
+import release_approval
 
 
 class EvidenceTests(unittest.TestCase):
@@ -110,6 +111,12 @@ class ReportJSONTests(unittest.TestCase):
             self.assertIn("usb-recovery", checks)
             self.assertIn("bootcount-rollback", checks)
             self.assertFalse([c for c in checks if "serial" in c or "official" in c])
+
+    def test_wla_has_no_usb_stick_check(self) -> None:
+        """The WLA has no USB-stick route (dropped 2026-12-01): its report never asks for usb-recovery; the ST300's does."""
+        self.assertNotIn("usb-recovery", release_approval.WLA_CHECKS)
+        self.assertIn("bootcount-rollback", release_approval.WLA_CHECKS)
+        self.assertIn("usb-recovery", release_approval.ST300_CHECKS)
 
     def test_check_sets_have_no_repeats(self) -> None:
         """Each model's check set names each check once, so a report's exact keys are the set."""

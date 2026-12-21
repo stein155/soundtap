@@ -7,7 +7,9 @@
 SoundTap ships one universal STU (one release for ST10, ST20, WLA and ST300). sign-release.sh runs
 this before it signs: each model needs a report in the reports directory, made against the
 exact asset bytes being published, with every check passed and every evidence file present
-and unchanged. The WLA report also carries its RF configuration evidence.
+and unchanged. The WLA report also carries its RF configuration evidence. The WLA has no USB-stick
+route (dropped 2026-12-01), so its set has no usb-recovery check: it goes back with
+soundtap-recovery over ROM USB.
 
 A report records what was tested; it never authorises a hardware action. Making the tests
 happen is the maintainer's call, and signing stays a separate, local step.
@@ -44,7 +46,6 @@ WLA_CHECKS = (
     "rf-config",
     "security",
     "soak-24h",
-    "usb-recovery",
     "bootcount-rollback",
 )
 ST300_CHECKS = (

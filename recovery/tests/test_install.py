@@ -380,15 +380,15 @@ class Install(Board):
         done = self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu))
         self.assertEqual((done["kind"], done["slot"]), ("bose", "Ping"))
         self.assertTrue(any("Bose firmware" in s for s in self.said))
-        # The person is told, before the word, where Bose's boot from what this writes has been seen.
-        said = [i for i, s in enumerate(self.said) if "has booted on a Wireless Link" in s]
+        # The person is told, before the word, where Bose's boot from what this writes was proven.
+        said = [i for i, s in enumerate(self.said) if s == write.BOSE_WARNING]
         self.assertEqual(len(said), 1)
         self.assertTrue(any("erases and writes" in s for s in self.said[said[0] + 1:]))
         self.stu.write_bytes(soundtap_stu())
         self.said.clear()
         self.words = ["write"]
         self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu))
-        self.assertFalse(any("has booted on a Wireless Link" in s for s in self.said))
+        self.assertNotIn(write.BOSE_WARNING, self.said)
         self.stu.write_bytes(bose_stu())
         count = len(self.served())
         self.words = ["write"]
@@ -432,12 +432,14 @@ class Install(Board):
         self.assertIn(b"0x6ca0000", written)
 
     def test_the_stu_is_read_once_and_the_st20_is_warned(self) -> None:
-        """The checks and the images come from one read of the file; an ST20 is told its SPL path is unproven before the plan."""
+        """The checks and the images come from one read of the file; an ST20 is told to hold its R/B# pad before the plan."""
         self.stu.write_bytes(soundtap_stu())
         with mock.patch.object(write.stu, "read", wraps=stu.read) as reads, mock.patch.object(R, "images_from_stu", side_effect=AssertionError):
             self.go(self.board("st20"), lambda: write.install(self.rig(), self.stu))
         self.assertEqual(reads.call_count, 1)
         warned = [n for n, s in enumerate(self.said) if s == write.ST20_WARNING]
+        self.assertIn("R/B# pad", write.ST20_WARNING)
+        self.assertNotIn("has not run", write.ST20_WARNING)
         planned = [n for n, s in enumerate(self.said) if s.startswith("This erases")]
         self.assertTrue(warned and planned and warned[0] < planned[0])
         self.said.clear()

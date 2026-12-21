@@ -459,8 +459,9 @@ recovery/scripts/rom-usb-restore.py --model wla --stu SoundTap-X.Y.Z.stu \
   loader did not see that marker is unconfirmed, not done: read the ranges back
   (`recovery/scripts/rom-usb-read.sh`) before trusting them.
 - `rom-usb-read.sh <name> <offset> <length> <new-dir>` reads one range of at most 16 MiB and
-  checks it against the CRC the board prints; it never writes NAND. It serves the sm2 SPL, so it
-  reads a WLA and an ST10 (the Wireless Link's run counts for the ST10 by the owner's decision of 2026-12-02), not an ST20. `ROM_USB_POWER_CYCLE` takes the same command
+  checks it against the CRC the board prints; it never writes NAND. It ran on the Wireless Link,
+  and by the owner's decision of 2026-12-02 that counts for the ST10, ST20 and ST300; on the ST20
+  hold its R/B# pad at power-on, which the script does not ask for. `ROM_USB_POWER_CYCLE` takes the same command
   as `--power-cycle`, and `ROM_USB_PROTECTED_BACKUP` names a directory, such as the board's
   backup, that it refuses to write into. Its header lists every setting.
 

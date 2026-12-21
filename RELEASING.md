@@ -717,8 +717,9 @@ speaker on their network or in their hands can still give it software.
 `releases/vX.Y.Z/` on `main`: one report per model (`hardware-st10.json`, `hardware-st20.json`,
 `hardware-wla.json`, `hardware-st300.json`), each schema 2, naming the exact asset and its SHA-256, the device
 (ST10 `rhino`/`sm2`, ST20 `spotty`/`scm`, WLA `binky`/`sm2`, ST300 `ginger`/`sm2`), every check of that model as
-`pass`, and evidence files whose hashes still match. Every model passes the USB stick at
-power-on (`usb-recovery`, [ADR 0130](docs/decisions/0130-usb-stick-recovery.md)) and the
+`pass`, and evidence files whose hashes still match. The ST10, ST20 and ST300 pass the USB
+stick at power-on (`usb-recovery`, [ADR 0130](docs/decisions/0130-usb-stick-recovery.md)); the
+WLA has no stick route and goes back with `soundtap-recovery` over ROM USB. Every model passes the
 rollback after unconfirmed boots (`bootcount-rollback`, `tools/hil/rollback-check.sh` over
 HTTP, [ADR 0010](docs/decisions/0010-ab-slots-boot-confirm-rollback.md)). The WLA report must
 also carry its RF configuration evidence (`rf_config`) and pass `rf-config`; the ST20 report

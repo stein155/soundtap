@@ -94,9 +94,9 @@ def writable_board(rig: session.Rig, *, preview_board: bool = False, other_board
 
     Every model this tool reads is written. This follows the owner's ruling: a ROM-USB recovery
     step proven on the Wireless Link counts for the ST10, ST20 and ST300 too, with no separate
-    proof per model. The ST20 differs only in how it enters ROM USB (its R/B# pad), and its
-    RAM SPL path has not run on hardware (scripts/rom-usb-restore.py MODELS["st20"]), which the
-    person is told before the plan.
+    proof per model, so the tool works on all four. The ST20 differs only in how it enters ROM
+    USB (its R/B# pad, held for every session), which the person is told before the plan, with
+    the scm boards that can read as an ST20.
 
     A preview board (plan.PREVIEW) is not one of those: nobody has written one, and whether its
     straps let it come back into ROM USB after a failed write is not known. It is refused unless
@@ -126,9 +126,8 @@ def writable_board(rig: session.Rig, *, preview_board: bool = False, other_board
     return found, identity
 
 
-ST20_WARNING = ("Warning: on the SoundTouch 20 this tool's RAM SPL path over ROM USB has not run on hardware yet "
-                "(it lacks the product SPL's timer2 clock select and microbsel drive). Have this speaker's own "
-                "backup in hand, and hold its R/B# pad for every session. An scm board whose variant resistor was "
+ST20_WARNING = ("Warning: on the SoundTouch 20 hold its R/B# pad for every session, and have this speaker's own "
+                "backup in hand. An scm board whose variant resistor was "
                 "not read also reports as this one: a SoundTouch 30, a Portable or an scm adapter that still runs "
                 "Bose's software can read as a SoundTouch 20. Go on only if this speaker is a SoundTouch 20.")
 
@@ -137,8 +136,8 @@ PREVIEW_WARNING = ("Warning: the {title} is a preview board. This tool has never
                    "are not confirmed to bring it back into ROM USB if a write fails half way.")
 
 
-BOSE_WARNING = ("Note: Bose's own firmware written this way has booted on a Wireless Link; the other models have not "
-                "run it. Have this speaker's own backup in hand (`rescue` writes it back).")
+BOSE_WARNING = ("Note: Bose's own firmware written this way boots Bose's software (proven on the Wireless Link, "
+                "2026-12-15, which counts for every model). Have this speaker's own backup in hand (`rescue` writes it back).")
 
 
 def bad_set(found: dict) -> set[int]:

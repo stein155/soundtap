@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# Read one NAND range of an sm2 board (WLA; the ST10 shares its SPL, unproven there) into a
-# new directory over mask-ROM USB; never writes NAND. The ST20, whose ROM needs the busy pad, is not covered.
+# Read one NAND range of a board into a new directory over mask-ROM USB; never writes NAND.
+# Run on the WLA; by the owner's ruling of 2026-12-02 a ROM-USB step proven there holds for the
+# ST10, ST20 and ST300. On the ST20 hold its R/B# pad at power-on
+# (docs/hardware/st20/rom-usb-recovery.md); this script does not ask for it.
 #
 #   recovery/scripts/rom-usb-read.sh <name> <offset> <length> <output-dir>
 #   recovery/scripts/rom-usb-read.sh mtd7 0x780000 0x500000 ./mtd7

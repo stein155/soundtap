@@ -71,7 +71,7 @@ CHECK_HINTS = {
     "wifi": "Wi-Fi through soundtapd's manager: join, a wrong password back to the last network, setup network, reconnect (release checklist rows).",
     "security": "The production image: no SSH and no port 22 (ADR 0119), soundtapd as its own user (ADR 0066), the production filter.",
     "soak-24h": "24 hours on the bench speaker without a restart or a failure (RELEASING.md, Route to public).",
-    "usb-recovery": "A.7: the model's USB-stick gesture at power-on (Volume Down + Preset 4 on the ST10 and ST20, remote combo on the ST300) "
+    "usb-recovery": "A.7: the model's USB-stick gesture at power-on (Volume Down + Preset 4 on the ST10 and ST20, remote combo on the ST300; the WLA has no stick route and no such check) "
                     "with a SoundTap Update.stu: it installs and boots the other slot; the bundle's 'usb stick at power-on' says "
                     "what U-Boot saw (ADR 0130).",
     "bootcount-rollback": "A.8: rollback after 4 unconfirmed boots (bootlimit=4, ADR 0010): tools/hil/rollback-check.sh over HTTP "
