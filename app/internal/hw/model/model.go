@@ -58,6 +58,10 @@ type Model struct {
 	Battery bool
 	// STM32Amp is the SA-5's amplifier controller on I2C1 (internal/hw/stm32amp).
 	STM32Amp bool
+	// DCOffset is stock's scmmond --dc-offset (Shepherd-<variant>.xml): watch the amplifier
+	// outputs for DC on the paoffset ADC channels (internal/hw/dcoffset.go). Stock passes it
+	// on spotty and mojo, both modules, and taigan; not on rhino, burns or lisa.
+	DCOffset bool
 	// HostLink is the SoundTouch adapter's Bose link to its host product (internal/abl), and
 	// HostLinkDev the serial device of the UART0 it runs on.
 	HostLink    bool
@@ -141,6 +145,7 @@ func st10() Model {
 		AmpPowerGPIO:    "",
 		AmpFaultGPIO:    rhinoAmpFault,
 		AmpStandbyGPIO:  rhinoAmpStandby,
+		DCOffset:        false, // Shepherd-rhino.xml: --ir-sleep --amp-faults only
 		LEDDir:          "/dev/shelby-leds",
 		OLED:            "",
 		KeypadDev:       "/dev/shelby-keypad",
@@ -182,6 +187,7 @@ func st20() Model {
 	// Mainline: gpio1_24, resolved by the init script into AMP_FAULT_GPIO.
 	profile.AmpFaultGPIO = 56
 	profile.AmpStandbyGPIO = 0 // standby is AmpPowerGPIO here; flat 75 is another line on this board
+	profile.DCOffset = true    // Shepherd-spotty.xml on scm: --amp-faults --dc-offset
 	profile.BTUart = ""        // ST20 controller transport is not proven; never inherit ST10 ttyO2.
 	// One lamp: the Wi-Fi lamp above the OLED, white and amber PWM channels with the
 	// ST10's labels (stock spotty_scm uledw/uledy). The ST10's other channels have
@@ -271,6 +277,7 @@ func seriesIII(variant string) Model {
 	profile := st10()
 	profile.DefaultVolume = 30
 	profile.LEDDir = ledClassDir
+	profile.DCOffset = true // Shepherd-spotty.xml and Shepherd-mojo.xml on sm2: --dc-offset
 
 	profile.OLED = "spidev:/dev/spidev1.0?ce=gpio0_12&reset=gpio2_9&dc=gpio2_12"
 	if variant == "mojo3" {
@@ -345,6 +352,7 @@ func adapterSCM() Model {
 	profile.AICConfig = "lisa_scm_normal.cfg"
 	profile.AmpPowerGPIO = ""
 	profile.AmpFaultGPIO = 0
+	profile.DCOffset = false // Shepherd-hsp.xml on lisa scm: --sm1 only
 	profile.IRDev = ""
 	profile.OLED = ""
 	// ttyS0 is the BCO's UART on every SCM tree (the ST20's serial0 alias); the adapter's
@@ -463,6 +471,7 @@ func Unknown() Model {
 		AmpPowerGPIO:    "",
 		AmpFaultGPIO:    0,
 		AmpStandbyGPIO:  0,
+		DCOffset:        false,
 		LEDDir:          "",
 		OLED:            "",
 		KeypadDev:       "",

@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- The SoundTouch 20 and 30, the SoundTouch Portable, and the SoundTouch 20 and 30 Series III now watch their amplifier outputs for DC, as the Bose firmware did. For now the speaker only logs the readings and shows a health warning when they exceed the limit, or when it cannot read them. Switching the amplifier off will follow once the limit is calibrated on real speakers.
+
 ### Changed
 
 - The support bundle (`/api/debug` and its download) now masks the speaker's own factory serial and MACs and every peer's id, also a peer that has since left the speaker list, and also when the id is not shaped like a Bose serial or is a MAC made only of digits. Each serial or address keeps one numbered placeholder throughout the bundle.

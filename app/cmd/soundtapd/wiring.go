@@ -593,6 +593,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	goSafe("upnpFolder", func() { runUPnPFolder(ctx, speaker, log.With("comp", "upnp")) })
 	goSafe("discover", func() { reg.Discover(ctx, func(msg string, kv ...any) { log.Info(msg, kv...) }) })
 	goSafe("ampFault", func() { runAmpFault(ctx, log.With("comp", "ampfault")) })
+	goSafe("dcOffset", func() { runDCOffset(ctx, log.With("comp", "dcoffset")) })
 }
 
 // startPanel wires the front panel and everything user-facing: chords, chimes,

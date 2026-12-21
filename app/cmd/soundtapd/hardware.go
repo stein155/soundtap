@@ -56,7 +56,7 @@ var ampLines = struct {
 	},
 	func(powered bool, log *slog.Logger) bool {
 		// A parked amplifier stays in standby until reboot (parkAmp).
-		return amplifier.SetPowered(powered && !ampParked.Load() && !ampFault.Parked(), log)
+		return amplifier.SetPowered(powered && !ampParkedNow(), log)
 	},
 }
 
@@ -87,7 +87,25 @@ var ampFault = hw.NewAmpFault(board.AmpFaultGPIO)
 // test can assert a fault.
 //
 //nolint:gochecknoglobals // a test seam: a test asserts a fault through it
-var ampFaulted = func() bool { return ampFault.Active() || ampParked.Load() || sa5Faulted() }
+var ampFaulted = func() bool { return ampFault.Active() || ampParkedNow() || sa5Faulted() }
+
+// ampParkedNow reports a park, also in the moment between a watch latching and parkAmp.
+func ampParkedNow() bool { return ampParked.Load() || ampFault.Parked() || dcOffset.Tripped() }
+
+// dcOffset watches the amplifier outputs for DC on the models stock watches them on.
+//
+//nolint:gochecknoglobals // process-wide state: one watch, run by runDCOffset, read by ampFaulted
+var dcOffset = hw.NewDCOffset(board.DCOffset)
+
+// runDCOffset watches the amplifier outputs; DC on them parks the amplifier once the watch
+// enforces, and until then shows in the health warnings.
+func runDCOffset(ctx context.Context, log *slog.Logger) {
+	dcOffset.Run(ctx, hw.DCOffsetHooks{
+		Powered: func() bool { return amplifier.Powered() },
+		Trip:    func() { parkAmp("dcoffset", "DC offset on the amplifier outputs", log) },
+		Warn:    func(text string) { problems.set("dcoffset", text) },
+	}, log)
+}
 
 // ampParked is set when parkAmp parks the amplifier; only a reboot clears it, through
 // ampParkedMarker.
@@ -122,8 +140,9 @@ func restoreAmpPark(log *slog.Logger) {
 	parkAmp(subject, reason, log)
 }
 
-// parkAmp puts an amplifier in standby until reboot, as stock scmmond does, and says so in
-// /api/health under subject, with reason. The amplifier stays muted (ampFaulted).
+// parkAmp puts an amplifier whose fault would not clear, or with DC on its outputs, in
+// standby until reboot, as stock scmmond does, and says so in /api/health under subject,
+// with reason. The amplifier stays muted (ampFaulted).
 // ampLines.power keeps a power line off from here; a model whose standby line has no runtime
 // control otherwise (the ST10's ampstby) has it driven low here. The Portable has neither:
 // its device tree holds ampstby high, so it only mutes. The marker carries the park over a

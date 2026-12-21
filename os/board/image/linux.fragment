@@ -215,6 +215,12 @@ CONFIG_USB_NET_SOUNDTAP_BCO=y
 # CONFIG_DRM_OMAP is not set
 # CONFIG_FB is not set
 # CONFIG_BACKLIGHT is not set
+# The SoC's ADC, which soundtapd's DC-offset watch reads on the boards whose trees enable it
+# (am335x-soundtap-st20.dts, am335x-soundtap-st20-iii.dts); omap2plus builds these as
+# modules, and post-build.sh keeps none of those.
+CONFIG_IIO=y
+CONFIG_MFD_TI_AM335X_TSCADC=y
+CONFIG_TI_AM335X_ADC=y
 CONFIG_DEBUG_INFO_NONE=y
 CONFIG_CMDLINE=""
 # CONFIG_CMDLINE_FORCE is not set

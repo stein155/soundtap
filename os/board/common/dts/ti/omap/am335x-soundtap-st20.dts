@@ -513,3 +513,17 @@
 &gpmc {
 	pinctrl-0 = <&nand_pins &nand_wp_pins>;
 };
+
+/*
+ * The SoC's ADC on AIN2 and AIN3, the two amplifier outputs' DC sense lines that stock's
+ * tscadc node names paoffset1@2 and paoffset2@3. soundtapd reads them for the DC-offset
+ * watch stock runs on this board (internal/hw/dcoffset.go). No touchscreen: the tsc child
+ * has no wires and stays unused.
+ */
+&tscadc {
+	status = "okay";
+};
+
+&am335x_adc {
+	ti,adc-channels = <2 3>;
+};

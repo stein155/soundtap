@@ -65,6 +65,9 @@ func NewAmp(modelName, mute, power string) *Amp {
 // HasPower reports whether the amplifier's power is runtime-controlled.
 func (a *Amp) HasPower() bool { return a.power != "" }
 
+// Powered reports whether the power line was last set on; false on a model without one.
+func (a *Amp) Powered() bool { return a.powerState.Load() == powerOn }
+
 // SetMute mutes or unmutes the amplifier, writing only a change.
 //
 //nolint:revive // flag-parameter: soundtapd's exported call, muted is the state to set

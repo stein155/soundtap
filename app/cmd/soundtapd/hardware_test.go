@@ -63,10 +63,18 @@ func TestEnvDefault(t *testing.T) {
 }
 
 // A parked amplifier stays off: ampLines.power refuses to power it up, and a restarted
-// soundtapd finds the marker and parks it again, health warning included.
+// soundtapd finds the marker and parks it again, health warning included. Both watches
+// park through parkAmp: a fault that will not clear, and DC on the outputs.
 //
 //nolint:paralleltest // swaps package variables other tests read: amplifier, ampParkedMarker
 func TestParkedAmpStaysOffAcrossRestart(t *testing.T) {
+	checkParkSurvivesRestart(t, "ampfault", "amp fault would not clear")
+	checkParkSurvivesRestart(t, "dcoffset", "DC offset on the amplifier outputs")
+}
+
+func checkParkSurvivesRestart(t *testing.T, subject, reason string) {
+	t.Helper()
+
 	dir := t.TempDir()
 	mute, power := filepath.Join(dir, "mute"), filepath.Join(dir, "power")
 
@@ -80,12 +88,12 @@ func TestParkedAmpStaysOffAcrossRestart(t *testing.T) {
 	oldAmp, oldMarker := amplifier, ampParkedMarker
 	amplifier, ampParkedMarker = hw.NewAmp("test", mute, power), filepath.Join(dir, "amp-parked")
 
-	t.Cleanup(func() {
+	defer func() {
 		amplifier, ampParkedMarker = oldAmp, oldMarker
 
 		ampParked.Store(false)
-		problems.clear("ampfault")
-	})
+		problems.clear(subject)
+	}()
 
 	log := quietLog()
 	level := func() string {
@@ -98,7 +106,7 @@ func TestParkedAmpStaysOffAcrossRestart(t *testing.T) {
 		t.Fatalf("amp power = %q before the park, want 1", level())
 	}
 
-	parkAmp("ampfault", "amp fault would not clear", log)
+	parkAmp(subject, reason, log)
 	ampLines.power(true, log)
 
 	if level() != "0" {
@@ -107,7 +115,7 @@ func TestParkedAmpStaysOffAcrossRestart(t *testing.T) {
 
 	// A restarted soundtapd: nothing in memory, the marker on tmpfs.
 	ampParked.Store(false)
-	problems.clear("ampfault")
+	problems.clear(subject)
 
 	amplifier = hw.NewAmp("test", mute, power)
 
@@ -118,7 +126,7 @@ func TestParkedAmpStaysOffAcrossRestart(t *testing.T) {
 		t.Fatalf("after a restart: amp power = %q, faulted = %v; want 0, true", level(), ampFaulted())
 	}
 
-	if got := problems.list(); len(got) != 1 || !strings.Contains(got[0], "would not clear") {
+	if got := problems.list(); len(got) != 1 || !strings.Contains(got[0], reason) {
 		t.Fatalf("problems = %q", got)
 	}
 }
