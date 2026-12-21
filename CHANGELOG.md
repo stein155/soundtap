@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.40] - 2026-12-21
+
 ### Added
 
 - The SoundTouch 20 and 30, the SoundTouch Portable, and the SoundTouch 20 and 30 Series III now watch their amplifier outputs for DC, as the Bose firmware did. For now the speaker only logs the readings and shows a health warning when they exceed the limit, or when it cannot read them. Switching the amplifier off will follow once the limit is calibrated on real speakers.
