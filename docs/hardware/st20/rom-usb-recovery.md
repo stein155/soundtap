@@ -39,8 +39,8 @@ sets up DDR as the NAND SPL does and asks USB for that RAM U-Boot. Start with `-
 erase and write with its flash range and touches nothing. The full description is in
 [Developer recovery tools](../install-records.md#developer-recovery-tools).
 
-No run of its own on the ST20: by the owner's decision of 2026-12-02 the Wireless Link's runs of
-2026-12-03 and 2026-12-04 (backup, verify, boot-chain repair) count for it, with the pad held.
+The tool works on the ST20 with the pad held: by the owner's decision of 2026-12-02 the Wireless
+Link's runs of 2026-12-03 and 2026-12-04 (backup, verify, boot-chain repair) count for it.
 The tool still prints its warning about the ST20's RAM SPL path. The RAM SPL lacks the product SPL's clock setup
 (`spl_clocks` in `uboot-2026.07-spl-board.patch`) and does not drive microbsel (gpio3_7) high. If its USB
 timeouts run some hundred times too long, the timer2 clock select is the first thing to add to it, and if

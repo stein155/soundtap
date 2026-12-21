@@ -49,7 +49,8 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
   (2026-12-14, on 0.1.0-alpha.32's U-Boot). SoundTouch 10: the SoundTap file installed (2026-11-28,
   alpha.7) and the way back to Bose passed on 2026-12-04, on a development build of alpha.13 with
   the environment allow-list fix (before it, Bose's file was refused: by the board table, then
-  by an environment too large for Bose's bootloader); a rerun on the current U-Boot is planned.
+  by an environment too large for Bose's bootloader), and again on 2026-12-18 from
+  0.1.0-alpha.35, on the current U-Boot.
   SoundTouch 300: no stick run yet (its trigger is the remote). Wireless Link: no stick route
   (dropped 2026-12-01); it recovers over ROM USB. See [USB stick runs](#usb-stick-runs). Bose's
   own stick gesture does not install SoundTap: Bose's bootloader takes only Bose's own file.
@@ -330,8 +331,8 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
 - **When SoundTap does not start but its SPL/U-Boot still work:** SoundTap's bootloader has a
   USB-stick route (ADR 0130). Put an `Update.stu` (a SoundTap release, or Bose's file for that
   model; no `.sig`) on a FAT32 USB stick, plug it into the micro-B port through an OTG adapter,
-  and hold **Volume Down + Preset 4** (ST10, ST20) or **both buttons** (Wireless Link) while
-  powering on. A SoundTap package's `soundtap-rootfs`, with its `/boot` files, goes into the
+  and hold **Volume Down + Preset 4** (ST10, ST20) while powering on (the Wireless Link has no
+  stick route: it goes back with `soundtap-recovery` over ROM USB). A SoundTap package's `soundtap-rootfs`, with its `/boot` files, goes into the
   other slot and is selected after verification; SPL and U-Boot stay as they are. Bose's file
   for the model goes back to Bose, its bootloaders included. What has run is under
   [USB stick runs](#usb-stick-runs); prove the route on the exact model and candidate before
@@ -392,7 +393,8 @@ stick, no file, a CRC or read error is ten fast blinks.
   written. The rerun with the fix is the next entry.
 - **SoundTouch 10, Bose's file on a development build of alpha.13 with the allow-list fix
   (2026-12-04): the way back to Bose passed.** Tested with the fix above, the allow-list for the
-  copy Bose's U-Boot reads. A rerun on the current U-Boot is planned.
+  copy Bose's U-Boot reads. It went back to Bose by stick again on 2026-12-18, from
+  0.1.0-alpha.35 on the current U-Boot.
 - **Wireless Link: a boot with both environment copies erased started PONG**, the slot U-Boot's
   built-in boot command tries first, and soundtapd confirmed it (0.1.0-alpha.8 candidate U-Boot
   with the lost-environment fix). The stick route itself was not taken in that run: with a

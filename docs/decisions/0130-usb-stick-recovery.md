@@ -134,7 +134,8 @@ half stock, until a later Bose update).
 ## Consequences
 
 - One recovery on every model with buttons, one code path after the key test. The stick needs a
-  micro-B OTG adapter on the ST10 and the Wireless Link.
+  micro-B OTG adapter on the ST10 and the ST20. The Wireless Link has no stick route (dropped
+  2026-12-01): it goes back with `soundtap-recovery` over ROM USB.
 - Two ways back to Bose: the Updates page (`/api/firmware`, Bose's file and the press) and the
   stick. The stick is the only route that writes bootloaders without soundtapd, so it is the one
   whose order matters most: a failure in the bootloader phase leaves ROM USB below it.
@@ -148,7 +149,8 @@ half stock, until a later Bose update).
 - Update 2026-12-14: runs so far. ST20: the SoundTap file and Bose's file both passed
   (2026-12-14, on 0.1.0-alpha.32's U-Boot). ST10: the SoundTap file installed (2026-11-28,
   alpha.7) and Bose's file passed on 2026-12-04 (a development build of alpha.13 with the
-  environment allow-list fix); a rerun on the current U-Boot is planned. ST300: no run yet.
+  environment allow-list fix) and again on 2026-12-18 from 0.1.0-alpha.35, on the current
+  U-Boot. ST300: no run yet.
   Wireless Link: the owner dropped its stick route on 2026-12-01; it recovers over ROM USB, whose
   tool ran on it on 2026-12-03 and 2026-12-04 and, by the owner's decision of 2026-12-02, counts
   for the ST10, ST20 and ST300 as well. This also answers "no ROM-USB route is known" for the bar
@@ -166,9 +168,9 @@ half stock, until a later Bose update).
   ([the contract](../../CONTRIBUTING.md#recovery-invariant)). A change here changes `u-boot.img`, so the next install writes
   `NAND.U-Boot` on every speaker.
 - Hardware proof is the USB-stick rows per model in
-  [`docs/hardware/hardware-test.md`](../hardware/hardware-test.md#open-hardware-checks). On the ST20 the keypad path
-  and which controller a stick lands on are the least proven parts; its way back below them is ROM
-  USB through the busy pad ([`docs/hardware/st20/rom-usb-recovery.md`](../hardware/st20/rom-usb-recovery.md)).
+  [`docs/hardware/hardware-test.md`](../hardware/hardware-test.md#open-hardware-checks). The stick is proven on
+  the ST10 and the ST20; the ST300's remote combo has no run yet. The ST20's way back below the
+  stick is ROM USB through the busy pad ([`docs/hardware/st20/rom-usb-recovery.md`](../hardware/st20/rom-usb-recovery.md)).
 
 ## Code
 

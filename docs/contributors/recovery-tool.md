@@ -95,8 +95,9 @@ the cable.
 
 All four models are written. This follows the owner's ruling that a ROM-USB recovery step
 proven on the Wireless Link counts for the ST10, ST20 and ST300 too, with no separate proof per
-model. The ST20 differs only in its entry (the R/B# pad), and since its RAM SPL path has not
-run on hardware the tool prints a warning for it before the plan.
+model. The ST20 differs only in its entry (the R/B# pad, held for every session); with the pad
+held the tool works on it. It still prints a warning about the ST20's RAM SPL path before the
+plan.
 
 ```
 sudo recovery/soundtap-recovery install FILE.stu

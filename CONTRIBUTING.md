@@ -210,7 +210,8 @@ Every hardware action keeps a way back. This is about the way back, not about ke
 - **USB stick (the product's recovery).** SoundTap's U-Boot, before Linux and without soundtapd,
   networking or `/mnt/nv`: a FAT/FAT32 stick with `Update.stu` at its root (a release's `.stu`
   renamed, or Bose's own update file for that model), power off, hold **Volume Down + Preset 4**
-  (ST10, ST20) or **both buttons** (WLA), apply power. Holding the keys is the authorization: no
+  (ST10, ST20), apply power. The WLA has no stick route (dropped 2026-12-01): it goes back with
+  `soundtap-recovery` over ROM USB. Holding the keys is the authorization: no
   signature is needed ([ADR 0130](docs/decisions/0130-usb-stick-recovery.md)). It checks every CRC
   and reads the file twice to the same SHA-256 before anything is selected. A SoundTap package
   writes only `soundtap-rootfs` into the slot that is not booting. Bose's file for this model goes
@@ -239,8 +240,8 @@ Every hardware action keeps a way back. This is about the way back, not about ke
   - ST20: the ROM boots NAND first; USB needs the busy pad held, inside the speaker. SoundTap's SPL,
     the same on every model, does not ask USB ([ST20 ROM-USB recovery](docs/hardware/st20/rom-usb-recovery.md)).
   - ST300: a plain cable from its micro-B port to a computer at power-on brings up the ROM as an
-    `AM335x` USB device, as on the ST10 (seen by the owner, 2026-11-28); the restore over it has
-    no run. Installs and updates write its boot chain as on
+    `AM335x` USB device, as on the ST10 (seen by the owner, 2026-11-28); by the owner's decision
+    of 2026-12-02 the Wireless Link's ROM-USB runs count for the bar. Installs and updates write its boot chain as on
     the other models: proven on the owner's bar with the install from Bose, updates over the web
     UI and the way back to Bose and again to SoundTap
     ([install records](docs/hardware/install-records.md#soundtouch-300)). Other bootloader work,
@@ -373,7 +374,8 @@ read-only hardware evidence for that model exists.
 - Line out and AUX in, Bluetooth on the WL1835's UART side (uart2), the two buttons as
   gpio-keys-polled and the two lamps rest on [`docs/hardware/wla/`](docs/hardware/wla/). No AIC3256 or amp GPIO
   control.
-- Recovery gesture: both buttons at power-on. Stock WLA has no USB-stick gesture.
+- No USB-stick recovery (dropped 2026-12-01); stock WLA has no USB-stick gesture either. It goes
+  back to Bose with `soundtap-recovery` over ROM USB or Bose's file on the Updates page.
 
 #### SoundTouch 300 (`ginger` / sm2)
 

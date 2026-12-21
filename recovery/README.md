@@ -35,7 +35,7 @@ detect, backup and verify write no NAND; install, rescue and restore write it, n
 | `scripts/build-bundle.sh` | reads | Builds the bundle of RAM SPLs and RAM U-Boots (Docker; on the build host). |
 | `scripts/nand-backup-ssh.sh` | reads | A full NAND backup including OOB over root SSH (alpha image). |
 | `scripts/rom-usb-restore.py` | writes | Repairs the boot chain over mask-ROM USB, for `--model st10\|st20\|wla\|st300`; `--dry-run` first. |
-| `scripts/rom-usb-read.sh` | reads | Reads one NAND range back over ROM USB (WLA; the ST10 unproven), to check a restore. |
+| `scripts/rom-usb-read.sh` | reads | Reads one NAND range back over ROM USB (WLA and ST10; not the ST20), to check a restore. |
 | `tests/` | | Tests of all of it (`make test-python`). |
 
 What each model has proven is in

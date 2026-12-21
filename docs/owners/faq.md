@@ -195,7 +195,8 @@ about 12 minutes meanwhile, so leave it powered and wait. Bose then comes back
 without its Wi-Fi network (Bose kept that on the network processor), so you set up Wi-Fi again
 in the Bose app, and it may come back without its presets. A USB stick takes you back too, with
 Bose's own update file for your model on a stick as `Update.stu` and the power-on gesture; the
-Wireless Link has no stick route: it recovers over ROM USB. See
+Wireless Link has no stick route: it goes back with SoundTap's recovery tool over USB
+([Backing up over USB](usb-backup.md#writing-a-backup-back)). See
 [Going back to Bose](install.md#going-back-to-bose).
 
 ### Does the first install need a USB cable?
