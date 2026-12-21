@@ -42,16 +42,19 @@ func TestFFmpegFollowsNoRedirectsItself(t *testing.T) {
 
 	t.Cleanup(func() { playlistClient = saved })
 
-	// The test server is on loopback, so dial it with a plain transport but keep
-	// MediaClient's redirect rule.
+	// The test server is on loopback, so dial it with the server's own transport (not
+	// http.DefaultTransport, whose idle connections every httptest server's Close drops)
+	// but keep MediaClient's redirect rule.
 	rules := upnp.MediaClient(2 * time.Second)
-	playlistClient = &http.Client{Timeout: time.Second}
+	playlistClient = &http.Client{Timeout: time.Second, Transport: srv.Client().Transport}
 
 	if got := FFmpegURL(t.Context(), srv.URL+"/moved"); got != srv.URL+"/stream" {
 		t.Errorf("ffmpegURL followed to %q, want %q", got, srv.URL+"/stream")
 	}
 
-	playlistClient = &http.Client{Timeout: time.Second, CheckRedirect: rules.CheckRedirect}
+	playlistClient = &http.Client{
+		Timeout: time.Second, Transport: srv.Client().Transport, CheckRedirect: rules.CheckRedirect,
+	}
 
 	if got := FFmpegURL(t.Context(), srv.URL+"/to-loopback"); got != srv.URL+"/to-loopback" {
 		t.Errorf("redirect to loopback gave %q, want the URL unchanged", got)

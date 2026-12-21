@@ -31,7 +31,9 @@ func gen(from, to int) []byte {
 
 func testCfg() *readahead.Config {
 	return &readahead.Config{
-		Client: &http.Client{}, Trace: nil, Log: nil,
+		// A transport of its own: every httptest server's Close drops http.DefaultTransport's
+		// idle connections, including those of a parallel test's request.
+		Client: &http.Client{Transport: new(http.Transport)}, Trace: nil, Log: nil,
 		Limit: 64 << 10, IdleTimeout: 200 * time.Millisecond, MaxOutage: 5 * time.Second,
 		BackoffMin: 10 * time.Millisecond, BackoffMax: 50 * time.Millisecond,
 		ScanWait: 100 * time.Millisecond, ScanMax: 0, DryAfter: 0, Dry: nil,

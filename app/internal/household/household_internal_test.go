@@ -16,7 +16,9 @@ import (
 
 // newTest is a Household with no peers whose own hub never sends.
 func newTest() *Household {
-	return New(slog.Default(), 32, 15*time.Second, http.DefaultTransport,
+	// A transport of its own: every httptest server's Close drops http.DefaultTransport's
+	// idle connections, including those of a parallel test's request.
+	return New(slog.Default(), 32, 15*time.Second, new(http.Transport),
 		func(int) map[string]string { return nil },
 		func() (<-chan []byte, func(), bool) { return make(chan []byte), func() {}, true })
 }

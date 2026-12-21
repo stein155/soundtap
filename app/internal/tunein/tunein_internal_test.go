@@ -20,7 +20,10 @@ func withServer(t *testing.T, handler http.HandlerFunc) (*Client, func()) {
 
 	srv := httptest.NewServer(handler)
 	client := New()
-	client.http = &http.Client{} // the test server is on loopback, which SafeTransport refuses
+	// The test server is on loopback, which SafeTransport refuses. Its own client, not one on
+	// http.DefaultTransport: every httptest server's Close drops that transport's idle
+	// connections, and a parallel test's Close broke this one's request (CI 2026-12-12).
+	client.http = srv.Client()
 	client.root = srv.URL
 
 	return client, srv.Close

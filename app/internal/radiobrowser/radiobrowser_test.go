@@ -40,6 +40,11 @@ func server(t *testing.T, status int, body string, asked *atomic.Int32, seen *ht
 	return srv.URL
 }
 
+// ownClient is a client on a transport of its own. Every httptest server's Close drops the
+// idle connections of http.DefaultTransport: on it, a parallel test's Close broke a request
+// here, and the server it went to counted none (CI 2026-12-06: "asked broken 0, failing 0").
+func ownClient() *http.Client { return &http.Client{Transport: new(http.Transport)} }
+
 const npo2 = `[{"stationuuid":"` + stationUUID + `","name":"NPO Radio 2",` +
 	`"url":"http://example.com/npo2.m3u","url_resolved":"https://example.com/npo2.mp3",` +
 	`"favicon":"https://example.com/npo2.png"}]`
@@ -56,7 +61,7 @@ func TestStationFallsBackToTheNextServer(t *testing.T) {
 
 	var header http.Header
 
-	client := radiobrowser.NewWith(http.DefaultClient, "SoundTap/9.9", []string{
+	client := radiobrowser.NewWith(ownClient(), "SoundTap/9.9", []string{
 		gone.URL,
 		server(t, http.StatusOK, "<html>", &broken, nil),
 		server(t, http.StatusServiceUnavailable, "busy", &failing, nil),
@@ -92,7 +97,7 @@ func TestStationErrors(t *testing.T) {
 
 	var asked atomic.Int32
 
-	empty := radiobrowser.NewWith(http.DefaultClient, "SoundTap/test",
+	empty := radiobrowser.NewWith(ownClient(), "SoundTap/test",
 		[]string{server(t, http.StatusOK, "[]", &asked, nil), server(t, http.StatusOK, npo2, &asked, nil)})
 
 	_, err := empty.Station(t.Context(), stationUUID)
@@ -100,7 +105,7 @@ func TestStationErrors(t *testing.T) {
 		t.Fatalf("empty answer: %v after %d requests; want ErrUnknownStation after 1", err, asked.Load())
 	}
 
-	other := radiobrowser.NewWith(http.DefaultClient, "SoundTap/test", []string{server(t, http.StatusOK,
+	other := radiobrowser.NewWith(ownClient(), "SoundTap/test", []string{server(t, http.StatusOK,
 		`[{"stationuuid":"11111111-2222-3333-4444-555555555555","url_resolved":"https://example.com/x"}]`,
 		&asked, nil)})
 
@@ -112,7 +117,7 @@ func TestStationErrors(t *testing.T) {
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 
-	none := radiobrowser.NewWith(http.DefaultClient, "SoundTap/test",
+	none := radiobrowser.NewWith(ownClient(), "SoundTap/test",
 		[]string{gone.URL, server(t, http.StatusOK, "{not json", &asked, nil)})
 
 	_, err = none.Station(t.Context(), stationUUID)
@@ -182,7 +187,7 @@ func TestByName(t *testing.T) {
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 
-	_, err = radiobrowser.NewWith(http.DefaultClient, "SoundTap/test", []string{gone.URL}).ByName(t.Context(), "X")
+	_, err = radiobrowser.NewWith(ownClient(), "SoundTap/test", []string{gone.URL}).ByName(t.Context(), "X")
 	if !errors.Is(err, radiobrowser.ErrNoServer) {
 		t.Fatalf("no server: %v, want ErrNoServer", err)
 	}
