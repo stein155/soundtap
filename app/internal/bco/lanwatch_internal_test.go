@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -160,6 +161,21 @@ func TestUdhcpcPidOnlyNamesARunningUdhcpc(t *testing.T) {
 	}
 
 	defer func() { _ = cmd.Process.Kill() }() // t.Context's end kills it too
+
+	// Start returns once the child is past exec's point of no return, and the kernel names
+	// it after the new file only a little later: on a loaded runner the first read still
+	// found the test binary's name (CI 2026-12-20).
+	comm := "/proc/" + strconv.Itoa(cmd.Process.Pid) + "/comm"
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		name, _ := os.ReadFile(comm)
+		if strings.TrimSpace(string(name)) == "udhcpc" {
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("the stand-in is still named %q", name)
+		}
+	}
 
 	write := func(name, body string) string {
 		werr := os.WriteFile(dir+"/"+name, []byte(body), 0o644)
