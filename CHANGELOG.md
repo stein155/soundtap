@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A custom radio URL that fails in the decoder now reports the available connection, TLS, HTTP or no-audio reason.
 - The speaker now enters standby about five seconds after a Bluetooth phone disconnects, unless another phone connects or another source is selected.
 - A phone that takes over Bluetooth right after you paused the previous one on the speaker now plays at once instead of staying paused.
+- After the speaker gets a new network address, for example on another Wi-Fi network or a new lease from the router, it keeps announcing itself to DLNA/UPnP controllers instead of going quiet until a restart, so controllers that only listen for those announcements no longer drop it half an hour later.
 
 ## [v0.1.0-alpha.39] - 2026-12-20
 

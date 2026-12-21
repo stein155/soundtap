@@ -5,6 +5,7 @@ package upnp
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"strings"
 	"time"
@@ -46,7 +47,7 @@ func (r *Renderer) Serve(ctx context.Context, log func(msg string, kv ...any)) {
 
 	_ = conn.SetReadBuffer(ssdpReadBuffer)
 
-	safego.Go("upnp.notifyLoop", func() { r.notifyLoop(ctx, group) })
+	safego.Go("upnp.notifyLoop", func() { r.notifyLoop(ctx, group, log) })
 
 	buf := make([]byte, ssdpDatagramMax)
 
@@ -69,36 +70,73 @@ func (r *Renderer) Serve(ctx context.Context, log func(msg string, kv ...any)) {
 	}
 }
 
-func (r *Renderer) notifyLoop(ctx context.Context, group *net.UDPAddr) {
-	out, err := net.DialUDP("udp4", nil, group)
+func (r *Renderer) notifyLoop(ctx context.Context, group *net.UDPAddr, log func(msg string, kv ...any)) {
+	// Unconnected, so each NOTIFY takes the source address the route gives it now. A
+	// connected socket keeps the address it had at connect, and once a new lease or another
+	// network takes that address away, every send to the group fails (ENETUNREACH): the
+	// alives stopped until a restart, and controllers dropped the speaker after max-age.
+	out, err := net.ListenUDP("udp4", &net.UDPAddr{})
 	if err != nil {
+		log("ssdp notify socket", "err", err)
+
 		return
 	}
 	defer func() { _ = out.Close() }()
 
+	send := func(msg []byte) error {
+		_, err := out.WriteToUDP(msg, group)
+		if err != nil {
+			return fmt.Errorf("ssdp notify: %w", err)
+		}
+
+		return nil
+	}
+	alive := func(tgt string) string { return r.notifyAlive(ctx, tgt) }
+
+	// Only a change is logged, so a network that stays down does not fill the log every tick.
+	failing := false
+	report := func(err error) {
+		switch {
+		case err != nil && !failing:
+			log("ssdp notify failed", "err", err)
+		case err == nil && failing:
+			log("ssdp notify ok")
+		default: // no change, nothing to say
+		}
+
+		failing = err != nil
+	}
+
 	ticker := time.NewTicker(notifyEvery)
 	defer ticker.Stop()
 
-	send := func() {
-		for _, tgt := range r.allTargets() {
-			_, _ = out.Write([]byte(r.notifyAlive(ctx, tgt)))
-		}
-	}
-	send()
+	report(r.notifyAll(send, alive))
 
 	for {
 		select {
 		case <-ctx.Done():
 			// Controllers drop the renderer now rather than when max-age runs out.
-			for _, tgt := range r.allTargets() {
-				_, _ = out.Write([]byte(r.notifyByebye(tgt)))
-			}
+			_ = r.notifyAll(send, r.notifyByebye)
 
 			return
 		case <-ticker.C:
-			send()
+			report(r.notifyAll(send, alive))
 		}
 	}
+}
+
+// notifyAll sends one NOTIFY per advertised target and returns the first send error.
+func (r *Renderer) notifyAll(send func([]byte) error, notify func(target string) string) error {
+	var first error
+
+	for _, tgt := range r.allTargets() {
+		err := send([]byte(notify(tgt)))
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+
+	return first
 }
 
 // allTargets are the NT/ST values we advertise (root device, our uuid, device + services).

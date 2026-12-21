@@ -376,6 +376,58 @@ func TestDescEscapesName(t *testing.T) {
 	}
 }
 
+// notifyLoop announces on its socket and says goodbye when it stops. The group is a local
+// listener here, so nothing goes to the real SSDP group. The socket is unconnected (it must
+// follow address changes), so a send through Write instead of WriteToUDP fails and no alive
+// arrives.
+func TestNotifyLoopAnnouncesAndSaysGoodbye(t *testing.T) {
+	t.Parallel()
+
+	listener, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+
+	group, ok := listener.LocalAddr().(*net.UDPAddr)
+	if !ok {
+		t.Fatalf("listener address %v", listener.LocalAddr())
+	}
+
+	renderer := newNamedRenderer(nil, "Test")
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	defer cancel()
+
+	go func() {
+		defer close(done)
+
+		renderer.notifyLoop(ctx, group, func(string, ...any) {})
+	}()
+
+	waitFor := func(nts string) {
+		buf := make([]byte, ssdpDatagramMax)
+		_ = listener.SetReadDeadline(time.Now().Add(2 * time.Second))
+
+		for {
+			n, _, err := listener.ReadFromUDP(buf)
+			if err != nil {
+				t.Fatalf("no %s: %v", nts, err)
+			}
+
+			if strings.Contains(string(buf[:n]), "NTS: "+nts) {
+				return
+			}
+		}
+	}
+
+	waitFor("ssdp:alive")
+	cancel()
+	waitFor("ssdp:byebye")
+	<-done
+}
+
 func TestSearchResponseHasLocation(t *testing.T) {
 	t.Parallel()
 
