@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func TestGzipAssets(t *testing.T) {
@@ -99,5 +100,74 @@ func TestGzipAssetsWarmAndUnknownNames(t *testing.T) {
 
 	if len(assets.cache) != 3 {
 		t.Errorf("cache holds %d entries, want 3", len(assets.cache))
+	}
+}
+
+// gatedFS holds the read of one file until its gate opens, and says when that read began.
+type gatedFS struct {
+	fstest.MapFS
+
+	name    string
+	reading chan struct{}
+	gate    chan struct{}
+}
+
+func (g gatedFS) ReadFile(name string) ([]byte, error) {
+	if name == g.name {
+		close(g.reading)
+		<-g.gate
+	}
+
+	return g.MapFS.ReadFile(name) //nolint:wrapcheck // a test stand-in
+}
+
+// One file's compression holds only the requests for that file: while a script is being
+// compressed, another asset is compressed and served, and the script's request is answered
+// gzipped once its own compression ends.
+func TestGzipAssetsCompressionHoldsOnlyItsFile(t *testing.T) {
+	t.Parallel()
+
+	files := gatedFS{
+		MapFS: fstest.MapFS{
+			"assets/slow.js": {Data: bytes.Repeat([]byte("let a = 1;\n"), 100)},
+			"assets/app.css": {Data: bytes.Repeat([]byte("body{}\n"), 100)},
+		},
+		name: "assets/slow.js", reading: make(chan struct{}), gate: make(chan struct{}),
+	}
+	assets := newGzipAssets(files, http.FileServer(http.FS(files)))
+	get := func(p string) <-chan *httptest.ResponseRecorder {
+		done := make(chan *httptest.ResponseRecorder, 1)
+
+		go func() {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, p, http.NoBody)
+			r.Header.Set("Accept-Encoding", "gzip")
+
+			w := httptest.NewRecorder()
+			assets.ServeHTTP(w, r)
+
+			done <- w
+		}()
+
+		return done
+	}
+
+	slow := get("/assets/slow.js")
+
+	<-files.reading
+
+	// A deadlock guard only: the answer takes milliseconds when nothing holds it.
+	select {
+	case rec := <-get("/assets/app.css"):
+		if rec.Header().Get("Content-Encoding") != "gzip" {
+			t.Fatalf("app.css headers %v", rec.Header())
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("app.css waited for slow.js's compression")
+	}
+
+	close(files.gate)
+
+	if rec := <-slow; rec.Header().Get("Content-Encoding") != "gzip" {
+		t.Fatalf("slow.js headers %v", rec.Header())
 	}
 }

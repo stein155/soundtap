@@ -23,9 +23,14 @@ func (s *Server) UncachedHealthForTest() {
 }
 
 // SetUIForTest serves fsys as the UI bundle in place of the embedded one, which a test
-// build holds empty. Nothing is compressed ahead: the first requests take that cost.
+// build holds empty. Its assets are compressed before it returns, as the server does in the
+// background when it starts: compressing a big script at the best level takes seconds under
+// the race detector on a loaded host, and that is not what a test of serving measures.
 func (s *Server) SetUIForTest(fsys fs.FS) {
-	s.ui = newGzipAssets(fsys, http.FileServer(http.FS(fsys)))
+	assets := newGzipAssets(fsys, http.FileServer(http.FS(fsys)))
+	assets.warm()
+
+	s.ui = assets
 }
 
 // Test hook. The support bundle tails absolute paths under /tmp, so the redaction test

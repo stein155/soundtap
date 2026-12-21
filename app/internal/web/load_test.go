@@ -36,8 +36,10 @@ func TestParallelClientsGetPromptAnswers(t *testing.T) {
 	)
 
 	srv, _, _ := newServerSrv(t)
-	// A script of a couple of hundred KB, compressible as the real chunks are. It is not
-	// compressed ahead, so the first requests for it wait for that, and only they do.
+	// A script of a couple of hundred KB, compressible as the real chunks are. It is compressed
+	// ahead, as the server does when it starts: compressing it took the first requests past the
+	// bound on a loaded race-test host (3 of 10 runs), and that cost is the host's
+	// speed, not a stall. TestGzipAssetsCompressionHoldsOnlyItsFile covers the cold path.
 	var script strings.Builder
 	for i := range 10000 {
 		fmt.Fprintf(&script, "export const v%d = %q;\n", i, strings.Repeat("x", i%17))
