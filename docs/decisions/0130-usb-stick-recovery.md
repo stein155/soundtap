@@ -34,9 +34,9 @@ recovery at `EVT_LAST_STAGE_INIT`:
 - **The gesture.** The model comes from the board (`rt_v`, from the chip package in `EFUSE_SMA` on
   the ST20 and the manufacturing partition on the others), never from the environment, which may be torn. On
   the ST10 and ST20 it scans the keypad as stock and soundtapd do and requires exactly
-  VOLUME DOWN + PRESET 4; on the Wireless Link both buttons, a gesture the project chose for it.
-  Why: to be confirmed by the maintainer (why both buttons on the Wireless Link).
-  Either must hold on two sweeps 50 ms apart.
+  VOLUME DOWN + PRESET 4. The shared U-Boot still has the Wireless Link's gesture, both
+  buttons, but the Wireless Link has no stick route: it goes back with `soundtap-recovery`.
+  The gesture must hold on two sweeps 50 ms apart.
 - **The port.** It rewrites usb0's `dr_mode` to `host` in the live control tree and binds the musb
   host driver by hand; the shared tree, the SPL and every other build keep `peripheral`. On the
   ST20, which routes the micro-B connector through `microbsel`, it tries low first, then high.
