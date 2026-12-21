@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -151,23 +152,39 @@ func TestGzipAssetsCompressionHoldsOnlyItsFile(t *testing.T) {
 		return done
 	}
 
+	// A failure before the gate opens must not strand the script's request.
+	openGate := sync.OnceFunc(func() { close(files.gate) })
+	t.Cleanup(openGate)
+
+	// The waits below are deadlock guards only: each step takes milliseconds when nothing
+	// holds it.
+	const guard = 30 * time.Second
+
 	slow := get("/assets/slow.js")
 
-	<-files.reading
+	select {
+	case <-files.reading:
+	case <-time.After(guard):
+		t.Fatal("slow.js was never read")
+	}
 
-	// A deadlock guard only: the answer takes milliseconds when nothing holds it.
 	select {
 	case rec := <-get("/assets/app.css"):
 		if rec.Header().Get("Content-Encoding") != "gzip" {
 			t.Fatalf("app.css headers %v", rec.Header())
 		}
-	case <-time.After(30 * time.Second):
+	case <-time.After(guard):
 		t.Fatal("app.css waited for slow.js's compression")
 	}
 
-	close(files.gate)
+	openGate()
 
-	if rec := <-slow; rec.Header().Get("Content-Encoding") != "gzip" {
-		t.Fatalf("slow.js headers %v", rec.Header())
+	select {
+	case rec := <-slow:
+		if rec.Header().Get("Content-Encoding") != "gzip" {
+			t.Fatalf("slow.js headers %v", rec.Header())
+		}
+	case <-time.After(guard):
+		t.Fatal("slow.js was never answered")
 	}
 }
