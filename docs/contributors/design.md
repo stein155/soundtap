@@ -80,8 +80,7 @@ This table describes the implementation, not release approval. Per-model observa
 missing runs are in the [compatibility matrix](../owners/compatibility.md); exact-candidate gates are
 in the [hardware checklist](../hardware/hardware-test.md).
 
-Out of scope: a HomeKit bridge, Google Cast and Sonos
-([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)), and Sendspin.
+Out of scope: a HomeKit bridge, Google Cast and Sendspin.
 
 The documented HTTP API becomes stable with the first public release, 1.0.0 (originally decided
 2026-11-13), under the API-level and deprecation rules of
@@ -390,7 +389,7 @@ Announcements duck the bus.
 | Source / integration | Component | Notes |
 |---|---|---|
 | Spotify Connect + browse | librespot + control API on loopback | [ADR 0014](../decisions/0014-spotify-through-librespot.md) |
-| AirPlay 2 | shairport-sync + nqptp | Apple Home through AirPlay ([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)); ST20: SoundTap's BCO app forwards multicast; discovery needs model-specific validation |
+| AirPlay 2 | shairport-sync + nqptp | Apple Home through AirPlay ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)); ST20: SoundTap's BCO app forwards multicast; discovery needs model-specific validation |
 | TuneIn / internet radio | soundtapd + SoundTap's shared ffmpeg package (ADR 0041) | presets 1-6 |
 | UPnP/DLNA renderer | soundtapd `upnp` | |
 | Bluetooth | bluealsa | ST10/WLA pairing and silent-stream evidence; phone checks remain open; not on ST20 gen 1 ([checklist](../hardware/hardware-test.md#open-hardware-checks)) |

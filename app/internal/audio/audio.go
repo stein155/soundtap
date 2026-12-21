@@ -11,7 +11,7 @@
 //
 //   - Exclusive ownership: the Arbiter tracks the single active source and can
 //     preempt the previous owner's daemon when a new one starts.
-//   - Sonos-style announcements: Announce() ducks the source bus down (linear
+//   - Announcements: Announce() ducks the source bus down (linear
 //     ramp), mixes an announcement clip over the top, then ramps back to full
 //     when the clip ends — over any source, because they all share the bus.
 //
@@ -113,8 +113,8 @@ const (
 	// leader's delay already follows the backlog, so room here costs no sync.
 	TapPipeBytes = 262144 // about 1.4 s at 46875 Hz
 
-	// duckLevel is where the source bus sits while an announcement plays (~-14 dB,
-	// Sonos-ish). rampBlocks is how many blocks the gain takes to travel the full
+	// duckLevel is where the source bus sits while an announcement plays (~-14 dB).
+	// rampBlocks is how many blocks the gain takes to travel the full
 	// 1.0<->duckLevel span (~160 ms), so the dip and recovery are audible fades,
 	// not cuts.
 	duckLevel  = 0.20

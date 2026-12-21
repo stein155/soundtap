@@ -484,8 +484,9 @@ Production work lands on `main`.
 ### Accepted scope decisions
 
 - Go is the daemon language; one daemon on :80 ([ADR 0001](docs/decisions/0001-soundtapd-one-go-daemon.md)).
-- Apple Home through AirPlay 2; no Google Cast, Google Home, Sonos or Sendspin
-  ([ADR 0003](docs/decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)).
+- Apple Home through AirPlay 2
+  ([ADR 0139](docs/decisions/0139-home-tile-through-mediaremote-relay.md)); no Google Cast,
+  Google Home or Sendspin.
 - One universal STU (ADR 0008); mainline Linux and SoundTap's own bootloaders (ADR 0009); A/B slots with boot
   confirmation (ADR 0010); Buildroot as the only pipeline (ADR 0011).
 - soundtapd is the only DAC writer (ADR 0012); multiroom through Snapcast, stereo pairs as groups

@@ -60,6 +60,3 @@ Sometimes, right after a speaker restarts or updates, Music Assistant 2.6 keeps 
 listed but cannot control it. Play does nothing, or changes made on the speaker no longer
 show in Music Assistant. Reload the DLNA provider in Music Assistant's settings, or restart
 Music Assistant.
-
-Why SoundTap speaks DLNA and AirPlay to Music Assistant instead of shipping a dedicated
-Music Assistant provider: [ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md).

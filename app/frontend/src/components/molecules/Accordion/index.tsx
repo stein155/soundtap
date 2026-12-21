@@ -47,7 +47,7 @@ interface PageProps {
   readonly children: ReactNode;
 }
 
-// A page of its own, Sonos-style: the list makes way, the header shows the page's title
+// A page of its own: the list makes way, the header shows the page's title
 // and back returns to the list. The page is drawn into the sheet's layer but stays part
 // of this component, so a form keeps its edits across it.
 export function SubPage({ open, onBack, title, action, children }: PageProps): ReactElement | null {

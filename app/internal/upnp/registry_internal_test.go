@@ -488,14 +488,14 @@ func TestRejectedServerIsNotRefetchedUntilItsAdvertExpires(t *testing.T) {
 
 	reg := NewRegistry()
 	now := time.Now()
-	sonos := advert{usn: "uuid:RINCON", location: "http://192.0.2.1:1400/desc.xml", ttl: time.Minute}
+	other := advert{usn: "uuid:other", location: "http://192.0.2.1:1400/desc.xml", ttl: time.Minute}
 
-	reg.rejected[sonos.usn] = now.Add(sonos.ttl)
-	if got := reg.unknown([]advert{sonos}, now.Add(30*time.Second)); len(got) != 0 {
+	reg.rejected[other.usn] = now.Add(other.ttl)
+	if got := reg.unknown([]advert{other}, now.Add(30*time.Second)); len(got) != 0 {
 		t.Fatalf("rejected server refetched within its TTL: %v", got)
 	}
 
-	if got := reg.unknown([]advert{sonos}, now.Add(2*time.Minute)); len(got) != 1 {
+	if got := reg.unknown([]advert{other}, now.Add(2*time.Minute)); len(got) != 1 {
 		t.Fatalf("rejected server not retried after its TTL: %v", got)
 	}
 }
@@ -509,8 +509,8 @@ func TestOnlyADeviceThatAnsweredIsRejected(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/sonos.xml":
-			fmt.Fprint(w, `<root><device><friendlyName>Sonos</friendlyName></device></root>`)
+		case r.URL.Path == "/other.xml":
+			fmt.Fprint(w, `<root><device><friendlyName>Other player</friendlyName></device></root>`)
 		case waking:
 			http.Error(w, "starting", http.StatusServiceUnavailable)
 		default:
@@ -535,10 +535,10 @@ func TestOnlyADeviceThatAnsweredIsRejected(t *testing.T) {
 		t.Fatalf("server not found on the retry: %v", reg.Servers())
 	}
 
-	sonos := advert{usn: "uuid:sonos", location: srv.URL + "/sonos.xml", ttl: time.Hour}
-	reg.describe(context.Background(), sonos, nil)
+	other := advert{usn: "uuid:other", location: srv.URL + "/other.xml", ttl: time.Hour}
+	reg.describe(context.Background(), other, nil)
 
-	if got := reg.unknown([]advert{sonos}, time.Now()); len(got) != 0 {
+	if got := reg.unknown([]advert{other}, time.Now()); len(got) != 0 {
 		t.Fatalf("device without ContentDirectory refetched: %v", got)
 	}
 }
@@ -549,7 +549,7 @@ func TestARejectedDeviceIsLoggedOnce(t *testing.T) {
 	t.Parallel()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `<root><device><friendlyName>Sonos</friendlyName></device></root>`)
+		fmt.Fprint(w, `<root><device><friendlyName>Other player</friendlyName></device></root>`)
 	}))
 	defer srv.Close()
 
@@ -557,17 +557,17 @@ func TestARejectedDeviceIsLoggedOnce(t *testing.T) {
 
 	logged := func(msg string, _ ...any) { lines = append(lines, msg) }
 	reg := NewRegistry()
-	sonos := advert{usn: "uuid:sonos", location: srv.URL + "/sonos.xml", ttl: time.Hour}
+	other := advert{usn: "uuid:other", location: srv.URL + "/other.xml", ttl: time.Hour}
 
 	for range 3 {
-		reg.describe(context.Background(), sonos, logged)
+		reg.describe(context.Background(), other, logged)
 	}
 
 	if len(lines) != 1 {
 		t.Fatalf("logged %d times, want once: %v", len(lines), lines)
 	}
 
-	moved := advert{usn: "uuid:sonos", location: srv.URL + "/sonos.xml?moved", ttl: time.Hour}
+	moved := advert{usn: "uuid:other", location: srv.URL + "/other.xml?moved", ttl: time.Hour}
 	reg.describe(context.Background(), moved, logged)
 
 	if len(lines) != 2 {

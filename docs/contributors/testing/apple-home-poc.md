@@ -4,7 +4,7 @@ What this tests: whether the Home app's tile for a SoundTap speaker stops saying
 "Controls unavailable" (NL: "Regelaars niet beschikbaar") and shows artwork, title,
 play/pause/skip and volume, once shairport-sync copies airplay-esp32's HomeKit identity:
 it keeps its home state, flags relay during a session, and announces model
-`AirPlaySpeaker1,1`, airplay-esp32's feature bits and a manufacturer (ADR 0003). Test build
+`AirPlaySpeaker1,1`, airplay-esp32's feature bits and a manufacturer (ADR 0139). Test build
 only, on the WLA.
 
 In this build the SoundTap app shows no AirPlay title: the copied feature bits turn off the

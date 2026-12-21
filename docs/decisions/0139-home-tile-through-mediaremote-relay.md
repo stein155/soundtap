@@ -4,9 +4,11 @@ Status: accepted — 2026-12-21 (proposed 2026-12-04)
 
 ## Context
 
-[ADR 0003](0003-apple-home-via-airplay-no-cast-no-sonos.md) put the speaker in the Apple Home
-app as an AirPlay 2 receiver and left the Home tile as it was: no transport buttons and no
-accurate playback state, on the belief that only certified receivers get them.
+The speaker is in the Apple Home app as an AirPlay 2 receiver: shairport-sync's AirPlay 2 mode
+does the HomeKit pairing, and soundtapd follows shairport's `pvol` so the AirPlay picker,
+Control Center and the phone's volume keys set the master volume. The Home tile was left as it
+was: no transport buttons and no accurate playback state, on the belief that only certified
+receivers get them.
 
 A proof of concept on 2026-12-03 showed otherwise for what the speaker plays itself. An AirPlay
 2 receiver that advertises status flag `0x800` (supports relay) gets a remote-control-only
@@ -85,14 +87,16 @@ Alternatives that lost:
 - **All MRP in shairport-sync.** C protobuf code in a patch we carry against every upstream
   release, and shairport would need SoundTap's now-playing and presets.
 - **A HAP accessory beside shairport.** The Home app renders no HAP speaker service, which is
-  why ADR 0003 left it out; the relay rides on the AirPlay accessory already in the home.
+  why SoundTap has none; the relay rides on the AirPlay accessory already in the home.
 - **Showing the presets as a queue.** Tried in the proof of concept: iOS shows no queue for
   this kind of receiver.
 
 ## Consequences
 
 - The tile and Control Center work for what the speaker plays itself, with no MFi certificate.
-  During AirPlay playback the tile stays as ADR 0003 describes.
+  During AirPlay playback the sending device shows and controls what plays (its own now playing,
+  with play/pause, skip and the time bar), and volume from the AirPlay picker, Control Center and
+  the phone's keys reaches the speaker.
 - SoundTap carries a patch on shairport-sync (`os/package/soundtap-shairport-sync`), about 120
   lines in `rtsp.c`; an upstream bump must re-apply it.
 - MRP is undocumented. Field numbers come from pyatv's published definitions; an iOS release
@@ -108,5 +112,7 @@ Alternatives that lost:
 - `app/internal/mediaremote`: `Decode`, `DeviceInfo`, `States`, `CommandResult`.
 - `os/package/soundtap-shairport-sync/0013-apple-home-volume-control-type.patch`: `volumeControlType`
   in `GET /info`.
+- `app/cmd/soundtapd/airplay_meta.go:airplayVolumePercent`: shairport's `pvol` onto the master
+  volume.
 - `app/cmd/soundtapd/airplay_mediaremote.go`: `mrpBridge`, `airplayMediaRemote` (the `copl`
   hook in `airplay_meta.go`), `setVolume`, wired in `startPanelServices`.

@@ -121,8 +121,7 @@ const (
 // place volume is applied, or AirPlay would attenuate before the mixer does it
 // again — so this is the feedback path that makes the sender's slider mean
 // something. Without it the AirPlay picker, Control Center and the phone's volume
-// keys all move a control that does nothing. (The Home tile's slider stays greyed;
-// see ADR 0003.)
+// keys all move a control that does nothing.
 func airplayVolumePercent(payload string) (int, bool) {
 	first, _, _ := strings.Cut(payload, ",")
 

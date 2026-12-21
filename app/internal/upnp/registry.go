@@ -111,8 +111,8 @@ type Item struct {
 type Registry struct {
 	mu      sync.Mutex
 	servers map[string]*MediaServer // keyed by USN
-	// rejected holds devices whose description fetch failed (a Sonos player answers
-	// the MediaServer search but has no ContentDirectory), until their advert expires.
+	// rejected holds devices whose description fetch failed (another UPnP player
+	// answers the MediaServer search but has no ContentDirectory), until their advert expires.
 	// Without it every search round refetched and logged them again. A device that only
 	// failed to answer is not held here; see errNoAnswer.
 	rejected map[string]time.Time

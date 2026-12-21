@@ -27,7 +27,7 @@
 [App](#is-there-an-app) ·
 [Spotify](#does-spotify-work) ·
 [AirPlay and Apple Home](#does-airplay-work-and-apple-home) ·
-[Google Cast and Sonos](#why-no-google-cast-google-home-or-sonos) ·
+[Google Cast](#why-no-google-cast-or-google-home) ·
 [Alexa](#alexa) ·
 [MQTT](#mqtt) ·
 [Home Assistant](#i-used-home-assistants-soundtouch-integration) ·
@@ -297,17 +297,16 @@ like every other model. Home shows the speaker's volume and sets it.
 While the speaker plays its own sources (radio, Spotify, Bluetooth, DLNA, AUX), the Home tile shows
 what plays and its play/pause and skip buttons work, with skip stepping through the radio
 presets ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)). During AirPlay
-playback the tile's controls stay greyed
-([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)). While you play over
-AirPlay, the volume slider in the AirPlay picker or Control Center and the phone's volume keys
-do set the speaker's volume, and Control Center shows what is playing and controls it. On the SoundTouch 20
+playback the sending device shows and controls what plays: its own now playing, with
+play/pause, skip and the time bar. The volume slider in the AirPlay picker or Control Center
+and the phone's volume keys set the speaker's volume. On the SoundTouch 20
 it needs SoundTap's own BCO app (ADR 0031), which the install puts on it.
 
-### Why no Google Cast, Google Home or Sonos?
+### Why no Google Cast or Google Home?
 
-Because neither can be done honestly ([ADR 0003](../decisions/0003-apple-home-via-airplay-no-cast-no-sonos.md)).
-Google Home and the Sonos app only adopt speakers that hold a certificate signed by Google or
-Sonos; there is no open mode, and faking one is not something SoundTap would ship. Casting itself
+Because it cannot be done honestly.
+Google Home only adopts speakers that hold a certificate signed by Google; there is no open
+mode, and faking one is not something SoundTap would ship. Casting itself
 also needs the service's own receiver app, a web page that needs a browser the speaker does not
 have. Android phones can use Spotify Connect, Bluetooth or UPnP/DLNA apps such as BubbleUPnP
 instead, and Music Assistant plays Deezer, Tidal, Qobuz, YouTube Music and

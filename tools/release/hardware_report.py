@@ -66,7 +66,7 @@ CHECK_HINTS = {
     "oled": "ST20 candidate validation: the display's screens (release checklist panel rows).",
     "bluetooth": "Bluetooth pairing and streaming (release checklist row Bluetooth).",
     "airplay": "AirPlay plays, pauses and resumes (release checklist row AirPlay).",
-    "apple-home": "The speaker in Apple Home through AirPlay 2 (ADR 0003).",
+    "apple-home": "The speaker in Apple Home through AirPlay 2 (ADR 0139).",
     "spotify": "Spotify Connect plays (release checklist row Spotify).",
     "wifi": "Wi-Fi through soundtapd's manager: join, a wrong password back to the last network, setup network, reconnect (release checklist rows).",
     "security": "The production image: no SSH and no port 22 (ADR 0119), soundtapd as its own user (ADR 0066), the production filter.",

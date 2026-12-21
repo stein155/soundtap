@@ -60,7 +60,7 @@ func routeAccess() map[string]string {
 		"GET /api/devices/{id}/{rest}": open, "POST /api/devices/{id}/{rest}": open,
 		"PUT /api/devices/{id}/{rest}": open, "DELETE /api/devices/{id}/{rest}": open,
 
-		// Playing and everyday settings: the Sonos model (ADR 0055).
+		// Playing and everyday settings: open on the home network (ADR 0055).
 		"PUT /api/presets/{slot}": open, "DELETE /api/presets/{slot}": open,
 		"POST /api/presets/move": open, "DELETE /api/recent": open,
 		"POST /api/favorites": open, "DELETE /api/favorites": open,

@@ -58,7 +58,6 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-soundtapd-one-go-daemon.md) | soundtapd is one Go daemon for every model, on :80 | accepted |
-| [0003](0003-apple-home-via-airplay-no-cast-no-sonos.md) | Apple Home through AirPlay 2; no HomeKit bridge, Google Cast or Sonos | accepted |
 | [0008](0008-one-universal-stu.md) | One universal STU for every model | accepted |
 | [0009](0009-mainline-linux-own-bootloaders.md) | Mainline Linux and SoundTap's own SPL and U-Boot | accepted |
 | [0010](0010-ab-slots-boot-confirm-rollback.md) | A/B slots, boot confirmation and rollback | accepted |

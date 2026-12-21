@@ -35,9 +35,9 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   out passive listeners only); mDNS, SSDP and PTP, the last two not from `wlan1`; the kernel's
   ephemeral range 32768–60999; and on the setup hotspot only, DHCP and DNS.
 - **What they can do.** Everything an owner does from the app: play, change volume, presets,
-  settings and multiroom, open the Bluetooth pairing window, read the backup. That is the Sonos
-  model. Every route has a class in `app/internal/web/route_access_test.go`, which fails for a
-  route without one.
+  settings and multiroom, open the Bluetooth pairing window, read the backup. That is the local
+  speaker model of [ADR 0055](0055-household-token-and-windows.md). Every route has a class in
+  `app/internal/web/route_access_test.go`, which fails for a route without one.
 - **That includes the linked Spotify account.** The `/api/spotify/*` routes are open: anyone on
   the LAN can read the account's library and recent listening, like or unlike tracks, start
   playback and unlink the account. SoundTap accepts this because the speaker's Spotify session is the

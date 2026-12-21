@@ -6,7 +6,7 @@ Status: accepted — 2026-11-20
 
 ## Context
 
-SoundTap speakers are local speakers, like stock SoundTouch and Sonos, and are not meant to be
+SoundTap speakers are local speakers, like stock SoundTouch, and are not meant to be
 reachable from outside the home network. A household token on every write, with each browser
 paired to each speaker, kept locking the owner out: Safari empties a page's localStorage after
 seven days without a visit, and every other name or address the UI is opened on is a new origin

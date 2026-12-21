@@ -85,7 +85,7 @@ function Sign({
   );
 }
 
-// A pick-one list as a page of rows, the chosen one ticked (Sonos and iOS style), in place
+// A pick-one list as a page of rows, the chosen one ticked (iOS style), in place
 // of a dropdown.
 export function ChoiceList<V extends string>({
   label,
