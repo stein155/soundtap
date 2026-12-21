@@ -25,6 +25,7 @@ func TestMain(m *testing.M) {
 	// Follow tests name hosts like 10.0.1.126 that nothing answers: a real ask would leave
 	// its dial running past the test, reading peerIPAllowed while the next test swaps it.
 	realPeerLeader, peerLeader = peerLeader, func(context.Context, string) string { return "" }
+	peerRole = func(context.Context, string) (string, bool) { return "", true }
 	// Fake peers in these tests are httptest servers on loopback.
 	peerIPAllowed = func(ip net.IP) bool { return ip.IsLoopback() || privatePeerIP(ip) }
 	// Tests run on hosts without an adapter; most of them describe a speaker that has one.

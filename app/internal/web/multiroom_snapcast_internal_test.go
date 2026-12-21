@@ -614,10 +614,374 @@ func TestFollowRefusedRightAfterAFollowerJoined(t *testing.T) {
 		t.Fatalf("follow by a leader with a follower just joined returned %d, want 409", w.Code)
 	}
 
-	leader.lastListen.Store(time.Now().Add(-listenHold).UnixNano())
+	leader.listenMu.Lock()
+	for addr := range leader.listenFrom {
+		leader.listenFrom[addr] = time.Now().Add(-listenHold)
+	}
+	leader.listenMu.Unlock()
 
 	if leader.leads(t.Context()) {
 		t.Fatal("a follower's ask still counts after listenHold")
+	}
+}
+
+// postListenAsk posts a follower's listen ask from addr to srv and fails the test unless it is
+// taken.
+func postListenAsk(t *testing.T, srv *Server, addr string) {
+	t.Helper()
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/listen", nil)
+	req.RemoteAddr = addr + ":51000"
+	srv.postMultiroomListen(rec, req)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("listen ask from %s returned %d", addr, rec.Code)
+	}
+}
+
+// postFollow asks srv to follow host and returns the status.
+func postFollow(t *testing.T, srv *Server, host string) int {
+	t.Helper()
+
+	w := httptest.NewRecorder()
+	srv.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
+		strings.NewReader(`{"host":"`+host+`"}`)))
+
+	return w.Code
+}
+
+// newFollowTestServer is a speaker with a settings directory that follows nobody.
+func newFollowTestServer(t *testing.T) *Server {
+	t.Helper()
+
+	srv := new(Server)
+	srv.homeDir = t.TempDir()
+	srv.log = slog.New(slog.DiscardHandler)
+
+	return srv
+}
+
+// stubFollowPeers replaces the peer calls of a follow: the peer at any host answers with
+// leader as whom it follows, and confirms the listen.
+func stubFollowPeers(t *testing.T, leader string) {
+	t.Helper()
+
+	oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen :=
+		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground
+
+	t.Cleanup(func() {
+		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground =
+			oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen
+	})
+
+	allowFollower = func(context.Context, string) {}
+	confirmListen = func(context.Context, string) (string, error) { return "", nil }
+	commitListen = func(context.Context, string, string) error { return nil }
+	peerLeader = func(context.Context, string) string { return "" }
+	peerRole = func(context.Context, string) (string, bool) { return leader, true }
+	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
+}
+
+// A leader whose follower has just left may follow that speaker at once: the follower's last
+// ask, up to listenHold old, is no reason to refuse its invite (409 on alpha.36 and alpha.40).
+// The peer is a real speaker, so its role answer, reservation and commit are the real ones.
+//
+//nolint:paralleltest // it swaps package-level peer hooks and the downstream port
+func TestFollowTheSpeakerThatJustStoppedFollowing(t *testing.T) {
+	oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen, oldPort :=
+		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground, downstreamPort
+
+	t.Cleanup(func() {
+		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground, downstreamPort =
+			oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen, oldPort
+	})
+
+	allowFollower = func(context.Context, string) {}
+	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
+	confirmListen, peerLeader, peerRole = reserveListen, realPeerLeader, askPeerRole
+	commitListen = func(ctx context.Context, host, token string) error { return sendListen(ctx, host, token, true) }
+	peer := newFollowTestServer(t)
+	peerHTTP := httptest.NewServer(peer.Handler())
+
+	defer peerHTTP.Close()
+
+	downstreamPort = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
+	leader := newFollowTestServer(t)
+	postListenAsk(t, leader, "127.0.0.1")
+
+	if code := postFollow(t, leader, "127.0.0.1"); code != http.StatusOK {
+		t.Fatalf("follow of the speaker that just stopped following returned %d, want 200", code)
+	}
+
+	if host, _ := leader.Follow(); host != "127.0.0.1" {
+		t.Fatalf("follows %q, want 127.0.0.1", host)
+	}
+
+	peer.listenMu.Lock()
+	reservations := len(peer.listenReservations)
+	peer.listenMu.Unlock()
+
+	if reservations != 0 || !peer.askedWithin(netip.MustParseAddr("127.0.0.1")) {
+		t.Fatalf("the peer kept %d reservations or did not record the committed follower", reservations)
+	}
+
+	if leader.askedWithin(netip.MustParseAddr("127.0.0.1")) {
+		t.Fatal("a follower's ask outlived the follow")
+	}
+}
+
+// Only the ask of the speaker being followed is left out. A fresh ask from any other speaker
+// still refuses the follow; once older than listenHold it does not.
+//
+//nolint:paralleltest // it swaps package-level peer hooks
+func TestFollowKeepsTheHoldOfAnotherFollower(t *testing.T) {
+	stubFollowPeers(t, "")
+
+	leader := newFollowTestServer(t)
+	postListenAsk(t, leader, "10.0.1.126")
+	postListenAsk(t, leader, "10.0.1.127")
+
+	if code := postFollow(t, leader, "10.0.1.126"); code != http.StatusConflict {
+		t.Fatalf("follow while another follower asked returned %d, want 409", code)
+	}
+
+	if host, _ := leader.Follow(); host != "" {
+		t.Fatalf("refused follow left %q", host)
+	}
+
+	leader.listenMu.Lock()
+	leader.listenFrom[netip.MustParseAddr("10.0.1.127")] = time.Now().Add(-listenHold)
+	leader.listenMu.Unlock()
+
+	if code := postFollow(t, leader, "10.0.1.126"); code != http.StatusOK {
+		t.Fatalf("follow after the other ask went stale returned %d, want 200", code)
+	}
+
+	if host, _ := leader.Follow(); host != "10.0.1.126" {
+		t.Fatalf("follows %q, want 10.0.1.126", host)
+	}
+}
+
+// A name may stand for more than one speaker, so it leaves out no ask: with a name that
+// resolves to the peer and to a speaker that still follows this one, the follow is refused
+// though every call to the peer succeeds.
+//
+//nolint:paralleltest // it swaps package-level peer hooks and the resolver
+func TestFollowOfANameKeepsEveryHold(t *testing.T) {
+	stubFollowPeers(t, "")
+
+	oldLookup := inviteLookup
+
+	t.Cleanup(func() { inviteLookup = oldLookup })
+
+	inviteLookup = func(context.Context, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("10.0.1.126"), netip.MustParseAddr("10.0.1.127")}, nil
+	}
+	leader := newFollowTestServer(t)
+	postListenAsk(t, leader, "10.0.1.127")
+
+	if code := postFollow(t, leader, "peer.example"); code != http.StatusConflict {
+		t.Fatalf("follow of an ambiguous name returned %d, want 409", code)
+	}
+
+	if host, _ := leader.Follow(); host != "" {
+		t.Fatalf("refused follow left %q", host)
+	}
+}
+
+// A peer that does not say whom it follows may still follow this speaker, so its own ask
+// keeps counting, whether its listen route takes a plain ask (an old speaker) or refuses.
+//
+//nolint:paralleltest // it swaps package-level peer hooks and the downstream port
+func TestFollowKeepsTheHoldOfAPeerOfUnknownRole(t *testing.T) {
+	for _, listen := range []int{http.StatusNoContent, http.StatusConflict} {
+		t.Run(strconv.Itoa(listen), func(t *testing.T) {
+			oldAllow, oldListen, oldPort, oldRole := allowFollower, listenInBackground, downstreamPort, peerRole
+
+			t.Cleanup(func() {
+				allowFollower, listenInBackground, downstreamPort, peerRole = oldAllow, oldListen, oldPort, oldRole
+			})
+
+			allowFollower, peerRole = func(context.Context, string) {}, askPeerRole
+			listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
+
+			legacy := http.NewServeMux()
+			legacy.HandleFunc("POST /api/multiroom/listen", func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(listen)
+			})
+
+			peerHTTP := httptest.NewServer(legacy)
+			defer peerHTTP.Close()
+
+			downstreamPort = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
+			leader := newFollowTestServer(t)
+			postListenAsk(t, leader, "127.0.0.1")
+
+			if code := postFollow(t, leader, "127.0.0.1"); code != http.StatusConflict {
+				t.Fatalf("follow of a peer of unknown role returned %d, want 409", code)
+			}
+
+			if host, _ := leader.Follow(); host != "" {
+				t.Fatalf("refused follow left %q", host)
+			}
+		})
+	}
+}
+
+// Only a host given as a string says whom the peer follows: an answer of {}, null or a null
+// host is no role, and the peer's own ask keeps counting. A peer that answers "" may be
+// followed at once.
+//
+//nolint:paralleltest // it swaps package-level peer hooks and the downstream port
+func TestFollowNeedsAnExplicitPeerRole(t *testing.T) {
+	for body, want := range map[string]int{
+		`{}`: http.StatusConflict, `null`: http.StatusConflict, `{"host":null}`: http.StatusConflict,
+		`{"host":""}`: http.StatusOK,
+	} {
+		t.Run(body, func(t *testing.T) {
+			stubFollowPeers(t, "")
+
+			oldPort := downstreamPort
+
+			t.Cleanup(func() { downstreamPort = oldPort })
+
+			confirmListen, peerLeader, peerRole = reserveListen, realPeerLeader, askPeerRole
+
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /api/multiroom/leader", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, body)
+			})
+			mux.HandleFunc("POST /api/multiroom/listen", func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusNoContent)
+			})
+
+			peerHTTP := httptest.NewServer(mux)
+			defer peerHTTP.Close()
+
+			downstreamPort = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
+			leader := newFollowTestServer(t)
+			postListenAsk(t, leader, "127.0.0.1")
+
+			if code := postFollow(t, leader, "127.0.0.1"); code != want {
+				t.Fatalf("follow of a peer answering %s returned %d, want %d", body, code, want)
+			}
+
+			wantHost := ""
+			if want == http.StatusOK {
+				wantHost = "127.0.0.1"
+			}
+
+			if host, _ := leader.Follow(); host != wantHost {
+				t.Fatalf("follows %q, want %q", host, wantHost)
+			}
+		})
+	}
+}
+
+// A follow clears the asks it found only within its own role change. Here it is held between
+// the join and that cleanup while the speaker leaves again and a new follower asks: the
+// new ask and the leading marker must outlive the older follow.
+//
+//nolint:paralleltest // it swaps package-level peer hooks
+func TestOlderFollowCannotClearALaterListener(t *testing.T) {
+	stubFollowPeers(t, "")
+
+	leader := newFollowTestServer(t)
+	joined := make(chan struct{}, 2)
+	leader.restartSnapclient = func() { joined <- struct{}{} }
+	// The peer's own ask, which the follow leaves out, marks the speaker as leading.
+	postListenAsk(t, leader, "10.0.1.126")
+
+	// The cleanup takes leadMu to remove the marker; holding it stops the follow there.
+	leader.leadMu.Lock()
+
+	first := make(chan int, 1)
+
+	go func() { first <- postFollow(t, leader, "10.0.1.126") }()
+
+	<-joined
+
+	later := make(chan int, 1)
+
+	go func() {
+		if code := postFollow(t, leader, ""); code != http.StatusOK {
+			later <- code
+
+			return
+		}
+
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/listen", nil)
+		req.RemoteAddr = "10.0.1.127:51000"
+		leader.postMultiroomListen(rec, req)
+
+		later <- rec.Code
+	}()
+
+	// With the cleanup in the role change, the leave waits for it; let a leave that does
+	// not wait get its listener in first.
+	laterCode := 0
+
+	select {
+	case laterCode = <-later:
+	case <-time.After(200 * time.Millisecond):
+	}
+
+	leader.leadMu.Unlock()
+
+	if code := <-first; code != http.StatusOK {
+		t.Fatalf("first follow returned %d", code)
+	}
+
+	if laterCode == 0 {
+		laterCode = <-later
+	}
+
+	if laterCode != http.StatusNoContent {
+		t.Fatalf("leave or later ask returned %d", laterCode)
+	}
+
+	if !leader.askedWithin(netip.MustParseAddr("10.0.1.127")) {
+		t.Fatal("an older follow cleared a later listener's ask")
+	}
+
+	_, err := os.Stat(filepath.Join(leader.homeDir, "multiroom-leading"))
+	if err != nil {
+		t.Fatalf("an older follow removed the later leader's marker: %v", err)
+	}
+}
+
+// The peer's ask that arrives while the follow waits for its listen confirmation is checked
+// again under the role lock: a peer that now follows this speaker is refused.
+//
+//nolint:paralleltest // it swaps package-level peer hooks
+func TestFollowRefusesAPeerThatAskedDuringConfirmation(t *testing.T) {
+	stubFollowPeers(t, "10.0.1.1")
+
+	started, release := make(chan struct{}), make(chan struct{})
+	confirmListen = func(context.Context, string) (string, error) {
+		close(started)
+		<-release
+
+		return "", nil
+	}
+	leader := newFollowTestServer(t)
+	done := make(chan int, 1)
+
+	go func() { done <- postFollow(t, leader, "10.0.1.126") }()
+
+	<-started
+	postListenAsk(t, leader, "10.0.1.126")
+	close(release)
+
+	if code := <-done; code != http.StatusConflict {
+		t.Fatalf("follow of a peer that asked meanwhile returned %d, want 409", code)
+	}
+
+	if host, _ := leader.Follow(); host != "" {
+		t.Fatalf("refused follow left %q", host)
 	}
 }
 
@@ -769,7 +1133,7 @@ func TestDelayedFollowDoesNotOverrideLeaveOrNewListener(t *testing.T) {
 					t.Fatalf("leave returned %d", rec.Code)
 				}
 			} else {
-				srv.group.WithRoleLock(srv.noteListen)
+				srv.group.WithRoleLock(func() { srv.noteListen(netip.Addr{}) })
 			}
 
 			close(release)

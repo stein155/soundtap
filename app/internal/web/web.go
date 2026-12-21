@@ -244,6 +244,9 @@ type Server struct {
 	lastListen         atomic.Int64
 	listenMu           sync.Mutex
 	listenReservations map[string]time.Time
+	// listenFrom is when each follower address last asked, the zero address for an ask
+	// whose sender is not known (a restart's leading marker). Under listenMu.
+	listenFrom map[netip.Addr]time.Time
 	// leadMarked mirrors the multiroom-leading marker file; leadMu orders its writes.
 	leadMarked atomic.Bool
 	leadMu     sync.Mutex

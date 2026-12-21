@@ -13,8 +13,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
@@ -28,11 +30,14 @@ const (
 	nowPlayingLimit = 64 << 10
 )
 
-// peerLeader asks the speaker at host whom it follows. A speaker that does not answer, or
-// is too old to know the question, is taken to follow nobody. A variable for tests.
+// peerRole asks the speaker at host whom it follows (askPeerRole). A variable for tests.
 //
 //nolint:gochecknoglobals // a variable so tests can replace it
-var peerLeader = func(ctx context.Context, host string) string {
+var peerRole = askPeerRole
+
+// askPeerRole asks the speaker at host whom it follows: its leader's host, "" for nobody,
+// and whether it answered the question at all.
+func askPeerRole(ctx context.Context, host string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, peerAskTimeout)
 	defer cancel()
 
@@ -40,24 +45,36 @@ var peerLeader = func(ctx context.Context, host string) string {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
-		return ""
+		return "", false
 	}
 
 	resp, err := inviteClient.Do(req)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	defer resp.Body.Close()
 
+	// Only a host given as a string is an answer: {} or a null host may be any old or
+	// broken speaker, which may still follow this one.
 	var body struct {
-		Host string `json:"host"`
+		Host *string `json:"host"`
 	}
 	if resp.StatusCode != http.StatusOK ||
-		json.NewDecoder(io.LimitReader(resp.Body, tinyBody)).Decode(&body) != nil {
-		return ""
+		json.NewDecoder(io.LimitReader(resp.Body, tinyBody)).Decode(&body) != nil || body.Host == nil {
+		return "", false
 	}
 
-	return body.Host
+	return *body.Host, true
+}
+
+// peerLeader asks the speaker at host whom it follows. A speaker that does not answer, or
+// is too old to know the question, is taken to follow nobody. A variable for tests.
+//
+//nolint:gochecknoglobals // a variable so tests can replace it
+var peerLeader = func(ctx context.Context, host string) string {
+	leader, _ := askPeerRole(ctx, host)
+
+	return leader
 }
 
 func (s *Server) getMultiroomLeader(w http.ResponseWriter, _ *http.Request) {
@@ -76,7 +93,7 @@ func (s *Server) WatchLeader(ctx context.Context, every time.Duration) {
 	// before the restart left the leading marker behind: it counts as leading for one
 	// listenHold, and each follower asks again within every (< listenHold).
 	if s.followedHost() == "" && s.leadingMarked() {
-		s.noteListen()
+		s.noteListen(netip.Addr{})
 	}
 
 	ticker := time.NewTicker(every)
@@ -286,6 +303,8 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 	commit := r.Header.Get(listenCommitHeader)
 	accepted := false
 
+	from, _ := netip.ParseAddrPort(r.RemoteAddr)
+
 	s.group.WithRoleLock(func() {
 		if s.followedHost() != "" {
 			return
@@ -301,7 +320,7 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 			}
 
 			delete(s.listenReservations, commit)
-			s.noteListen()
+			s.noteListenLocked(from.Addr().Unmap())
 		} else if token != "" {
 			if len(token) != listenTokenSize {
 				return
@@ -311,7 +330,7 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			s.noteListen()
+			s.noteListenLocked(from.Addr().Unmap())
 		}
 
 		accepted = true
@@ -381,10 +400,31 @@ func (s *Server) reserveLocked(token string) bool {
 	return true
 }
 
-// noteListen records that a follower asked to listen now, and marks this speaker as
-// leading in the settings directory, so that a restart still knows (see WatchLeader).
-func (s *Server) noteListen() {
-	s.lastListen.Store(time.Now().UnixNano())
+// noteListen records that the follower at from asked to listen now, and marks this speaker
+// as leading in the settings directory, so that a restart still knows (see WatchLeader).
+func (s *Server) noteListen(from netip.Addr) {
+	s.listenMu.Lock()
+	defer s.listenMu.Unlock()
+
+	s.noteListenLocked(from)
+}
+
+// noteListenLocked is noteListen for a caller that holds listenMu.
+func (s *Server) noteListenLocked(from netip.Addr) {
+	now := time.Now()
+	s.lastListen.Store(now.UnixNano())
+
+	if s.listenFrom == nil {
+		s.listenFrom = make(map[netip.Addr]time.Time)
+	}
+
+	for addr, asked := range s.listenFrom {
+		if now.Sub(asked) >= listenHold {
+			delete(s.listenFrom, addr)
+		}
+	}
+
+	s.listenFrom[from] = now
 
 	if s.leadMarked.Load() {
 		return
@@ -479,21 +519,77 @@ func (s *Server) removeLeadingLocked() {
 }
 
 // leads reports whether this speaker leads a group: a follower connected to its snapserver,
-// or one that asked to listen less than listenHold ago.
-func (s *Server) leads(ctx context.Context) bool {
+// or one that asked to listen less than listenHold ago from an address not in except.
+func (s *Server) leads(ctx context.Context, except ...netip.Addr) bool {
 	s.listenMu.Lock()
 	reserved := false
+	now := time.Now()
 
 	for token, until := range s.listenReservations {
-		if time.Now().Before(until) {
+		if now.Before(until) {
 			reserved = true
 		} else {
 			delete(s.listenReservations, token)
 		}
 	}
+
+	for addr, asked := range s.listenFrom {
+		if now.Sub(asked) >= listenHold {
+			delete(s.listenFrom, addr)
+		} else if !slices.Contains(except, addr) {
+			reserved = true
+		}
+	}
 	s.listenMu.Unlock()
 
-	return reserved || time.Since(time.Unix(0, s.lastListen.Load())) < listenHold || multiroom.Leads(ctx, s.groupEnv())
+	return reserved || multiroom.Leads(ctx, s.groupEnv())
+}
+
+// leadsBesides is leads for a follow of host. It leaves out one ask: that of host itself,
+// when host is an address, not a name (a name may also stand for another speaker that
+// follows this one), and the speaker there answers that it follows nobody (one that does
+// not answer may still follow this one). Its ask is then left over from when it followed
+// this one, up to listenHold ago. Counting it refused the invite of a speaker that had just
+// stopped following this one with 409 (alpha.36, alpha.40).
+func (s *Server) leadsBesides(ctx context.Context, host string) bool {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return s.leads(ctx)
+	}
+
+	addr = addr.WithZone("").Unmap()
+	if s.leads(ctx, addr) {
+		return true
+	}
+
+	if !s.askedWithin(addr) {
+		return false
+	}
+
+	leader, answered := peerRole(ctx, host)
+
+	return !answered || leader != ""
+}
+
+// askedWithin reports whether the speaker at addr asked to listen less than listenHold ago.
+func (s *Server) askedWithin(addr netip.Addr) bool {
+	s.listenMu.Lock()
+	defer s.listenMu.Unlock()
+
+	asked, found := s.listenFrom[addr]
+
+	return found && time.Since(asked) < listenHold
+}
+
+// forgetListens drops the asks of this speaker's followers once it follows another: it
+// takes no asks while it follows, so what is left would only refuse its next follow. The
+// caller holds the role lock (JoinChecked runs it as joined).
+func (s *Server) forgetListens() {
+	s.listenMu.Lock()
+	defer s.listenMu.Unlock()
+
+	clear(s.listenFrom)
+	s.lastListen.Store(0)
 }
 
 // checkLeader runs one WatchLeader tick and returns the failure count for the next; see

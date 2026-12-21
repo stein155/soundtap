@@ -201,11 +201,13 @@ var (
 	ErrLeading    = errors.New("this speaker leads a group; ungroup it first")
 )
 
-// JoinChecked rejects a delayed follow or one that became a leader while waiting.
+// JoinChecked rejects a delayed follow or one that became a leader while waiting. joined,
+// when not nil, runs after a successful join under the same role lock, so what it clears
+// cannot be a listener that arrived after a later leave.
 //
 //nolint:gocritic // exported; web passes Env by value
 func (g *Group) JoinChecked(
-	ctx context.Context, env Env, host, deviceID string, intent uint64, leads func() bool,
+	ctx context.Context, env Env, host, deviceID string, intent uint64, leads func() bool, joined func(),
 ) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -223,7 +225,12 @@ func (g *Group) JoinChecked(
 		return "", ErrLeading
 	}
 
-	return g.joinLocked(ctx, env, host, deviceID)
+	prevHost, err := g.joinLocked(ctx, env, host, deviceID)
+	if err == nil && joined != nil {
+		joined()
+	}
+
+	return prevHost, err
 }
 
 // Join makes this speaker follow host (deviceID is the leader's, "" if unknown), or

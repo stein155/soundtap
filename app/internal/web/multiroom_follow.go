@@ -208,7 +208,17 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	prevHost, err := s.group.JoinChecked(ctx, s.groupEnv(), host, leaderID, intent, func() bool { return s.leads(ctx) })
+	prevHost, err := s.group.JoinChecked(ctx, s.groupEnv(), host, leaderID, intent,
+		func() bool { return s.leadsBesides(ctx, host) }, func() {
+			if host != "" {
+				// A follower leads nobody, so it must not come back from a restart as a
+				// leader, and the asks it took while it led would only refuse its next
+				// follow. Under the role lock: a listener that comes after a later leave
+				// is not this follow's to clear.
+				s.unmarkLeading()
+				s.forgetListens()
+			}
+		})
 
 	var failed *multiroom.JoinError
 	switch {
@@ -225,11 +235,6 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "follow failed", err)
 
 		return
-	}
-
-	if host != "" {
-		// A follower leads nobody, so it must not come back from a restart as a leader.
-		s.unmarkLeading()
 	}
 
 	committed := s.commitFollow(ctx, host, reservation)
@@ -264,7 +269,7 @@ func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int,
 	}
 	// A speaker others are listening to cannot follow in turn: A following B while B
 	// follows A is a loop that plays nothing, and each extra hop adds a snapserver buffer.
-	if host != "" && s.leads(ctx) {
+	if host != "" && s.leadsBesides(ctx, host) {
 		return http.StatusConflict, "this speaker leads a group; ungroup it first"
 	}
 	// Nor may it follow a speaker that follows in turn: that is a chain, and with this
