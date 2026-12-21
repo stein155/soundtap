@@ -8,7 +8,7 @@ name: Release
 # X.Y.Z-alpha.N is an alpha: its draft is a GitHub prerelease, and everything else here
 # (CI, the candidate, production, checksums, sources, SBOM) is required as for a release.
 #
-# Signing is sign.yml's (ADR 0035): this workflow never sees the release key. It publishes a
+# Signing is sign.yml's (ADR 0140): this workflow never sees the release key. It publishes a
 # draft with the asset and its digest. An alpha's draft is signed at once by sign.yml, called
 # below; a release's once its hardware reports are on main, by dispatching sign.yml. Either
 # stays a draft until the maintainer's own speakers took it and sign.yml publishes it.
@@ -158,7 +158,7 @@ jobs:
           echo "$out"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  # An alpha needs no hardware reports (ADR 0035), so its draft is signed right away, in the
+  # An alpha needs no hardware reports (ADR 0140), so its draft is signed right away, in the
   # release environment; it stays a draft. A release is signed by dispatching sign.yml.
   sign-os:
     needs: release

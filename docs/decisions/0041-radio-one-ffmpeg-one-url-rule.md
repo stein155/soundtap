@@ -98,8 +98,8 @@ For a station that is plain, endless HTTP(S) audio, soundtapd opens the connecti
   over, resolving the station URL again.
 - After a reconnect the first bytes are held back until the last 4 KiB already queued turns up
   in them, and everything up to it is dropped, so playback resumes byte-continuous. The scan
-  gives up when the burst goes quiet for 500 ms or after 1 MiB, and then queues the bytes as
-  they are.
+  gives up when the burst goes quiet for 500 ms, after 2 s or after 1 MiB, and then queues the
+  bytes as they are.
 - Only a first response of HTTP 200 without Content-Length and with an audio/mpeg, audio/mp3,
   audio/aac, audio/aacp, audio/ogg or application/ogg type is read ahead. HLS, playlists, files
   with a length, ICY's non-HTTP greeting, non-public addresses and any other connect error keep

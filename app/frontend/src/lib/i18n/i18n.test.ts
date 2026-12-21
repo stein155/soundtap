@@ -152,7 +152,7 @@ describe('translation quality', () => {
     'kernel',
     'modules',
     'firmware',
-    // The release names (ADR 0035) and the word in languages that spell it the same.
+    // The release names (ADR 0140) and the word in languages that spell it the same.
     'soundtap',
     'soundtap app',
     'version',

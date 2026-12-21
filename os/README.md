@@ -9,7 +9,7 @@ make os         # build it in Docker: output/os/images
 make stu        # package it as the universal STU, with the install dry runs
 ```
 
-`VERSION` is the SoundTap version (ADR 0035). The app the image carries comes from `../app`.
+`VERSION` is the SoundTap version (ADR 0140). The app the image carries comes from `../app`.
 
 | Directory | What |
 | --- | --- |

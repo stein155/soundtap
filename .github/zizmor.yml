@@ -14,7 +14,7 @@ rules:
     disable: true
   # release.yml calls sign.yml for an alpha, and release-all.yml calls release.yml and sign.yml. GitHub hands a called workflow no secret, its own
   # environment's included, unless the caller inherits them; only sign.yml's job, in the
-  # release environment, reads one (ADR 0035).
+  # release environment, reads one (ADR 0140).
   secrets-inherit:
     ignore:
       - release.yml

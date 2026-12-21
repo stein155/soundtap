@@ -24,7 +24,7 @@ trap 'rm -rf "$tmp"' EXIT
 incomplete=0
 step() { printf '\n== %s\n' "$1"; }
 
-step "version (ADR 0035)"
+step "version (ADR 0140)"
 git -C "${root}" rev-parse --verify -q "${commit}^{commit}" >/dev/null ||
 	{ echo "dry-run.sh: unknown commit ${commit}" >&2; exit 1; }
 version=$(git -C "${root}" show "${commit}:os/VERSION" | tr -d ' \n')
@@ -34,7 +34,7 @@ printf '%s\n' "${version}" | grep -Eqx '[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(-alph
 	{ echo "dry-run.sh: tag v${version} exists: raise os/VERSION first" >&2; exit 1; }
 echo "SoundTap ${version}, tag v${version} is free"
 case ${version} in
-*-alpha.*) echo "an alpha (ADR 0035): a GitHub prerelease, signed without the four hardware reports" ;;
+*-alpha.*) echo "an alpha (ADR 0140): a GitHub prerelease, signed without the four hardware reports" ;;
 *) ;;
 esac
 echo "package name for the release: SoundTap-${version}.stu"

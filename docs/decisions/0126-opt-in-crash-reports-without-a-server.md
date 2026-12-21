@@ -17,7 +17,7 @@ owner decided that crash reports get none either.
 ## Decision
 
 **Off by default, on behind the press.** The owner turns *Offer crash reports* on in *Settings →
-Maintenance → For developers*, and the speaker waits for the press on its panel first
+Connection and maintenance → For developers*, and the speaker waits for the press on its panel first
 ([ADR 0055](0055-household-token-and-windows.md)): once on, anyone on the home network can read the
 redacted traces, which are diagnostics like the support bundle. The switch sends
 `POST /api/crash-report/enable`; `PUT /api/settings` turns reports off without a press and refuses

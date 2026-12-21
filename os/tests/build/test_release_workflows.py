@@ -107,7 +107,7 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertNotIn("gh release download candidate-", release)
 
     def test_tags_and_names_come_from_the_version_files(self) -> None:
-        """ADR 0035: tags and names come from the VERSION files, never from a typed input."""
+        """ADR 0140: tags and names come from the VERSION files, never from a typed input."""
         self.assertNotIn("version:", release.split("jobs:")[0])
         self.assertIn("tag=v$version stu=SoundTap-$version.stu", release)
         self.assertNotIn("tag=app-v", release)
@@ -129,25 +129,25 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertIn('test "$built" = "$GITHUB_SHA"', release)
 
     def test_only_an_alpha_draft_is_a_prerelease(self) -> None:
-        """ADR 0035: an X.Y.Z-alpha.N version makes its draft a prerelease, on both lanes; nothing else does.
+        """ADR 0140: an X.Y.Z-alpha.N version makes its draft a prerelease; nothing else does.
 
-        HostedDraftTest runs the Core lane's script with both.
+        HostedDraftTest runs the release script with both.
         """
         self.assertEqual(release.count('if [[ "$version" == *-alpha.* ]]; then pre=(--prerelease); fi'), 1)
         self.assertEqual(release.count('--draft "${pre[@]}"'), 1)
         self.assertEqual(release.count("--prerelease"), 1)
 
     def test_neither_lane_publishes_a_commit_ci_has_not_passed(self) -> None:
-        """ADR 0035: neither lane publishes a commit CI has not passed on.
+        """ADR 0140: no release publishes a commit CI has not passed on.
 
-        Both lanes wait on the README screenshots of the released UI (test_screenshots.py).
+        A release waits on the README screenshots of the released UI (test_screenshots.py).
         """
         self.assertIn('-w build-stu.yml --commit "$GITHUB_SHA"', release)
         self.assertEqual(release.count("needs: ci-passed"), 1)
         self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', release.split("\n  release:")[0])
 
     def test_release_never_sees_the_release_key(self) -> None:
-        """ADR 0035: release.yml never sees the release key; both lanes publish a draft.
+        """ADR 0140: release.yml never sees the release key; it publishes a draft.
 
         sign.yml signs it in the release environment (SignWorkflowTest) and makes it public on
         request.
@@ -240,7 +240,7 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("TAG: ${{ steps.checks.outputs.tag }}", block)
         # Drafts are listed only to a token that can write contents.
         self.assertIn("    permissions:\n      actions: read\n      contents: write\n", block)
-        self.assertIn("Hardware reports: SKIPPED for an alpha (ADR 0035)", block)
+        self.assertIn("Hardware reports: SKIPPED for an alpha (ADR 0140)", block)
         self.assertIn("sign.yml refuses until releases/v", block)
 
     def test_publishing_waits_for_the_rollout_approval_and_only_alphas_run_on(self) -> None:
@@ -823,7 +823,7 @@ esac
 
     @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
     def test_an_alpha_draft_is_a_prerelease(self) -> None:
-        """ADR 0035: an alpha's draft is a prerelease, with every gate of a release."""
+        """ADR 0140: an alpha's draft is a prerelease, with every gate of a release."""
         result, created, _ = self.draft("success", version="0.1.0-alpha.1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--prerelease", created)
@@ -961,7 +961,7 @@ class ReleaseGuardTest(unittest.TestCase):
 def sign_steps() -> list[dict]:
     """Parse the steps of sign.yml's job, in the order Actions runs them.
 
-    sign.yml is the one workflow that reads the release key (ADR 0035); its steps are run
+    sign.yml is the one workflow that reads the release key (ADR 0140); its steps are run
     below with a stub sign-release.sh.
     """
     job = sign.split("\n    steps:\n", 1)[1]

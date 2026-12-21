@@ -10,7 +10,7 @@
 # sig is the ed25519 signature over everything before " sig=". The key is the PEM file
 # SOUNDTAP_RELEASE_KEY_FILE (default ~/.soundtap-release-key.pem), and is refused unless its
 # public half is the one compiled into soundtapd. For a release, .github/workflows/sign.yml
-# writes it from the release environment's secret and removes it afterwards (ADR 0035).
+# writes it from the release environment's secret and removes it afterwards (ADR 0140).
 #
 # An owner's own build needs no signature: it installs from an upload after the press on
 # the speaker (ADR 0048, RELEASING.md "Installing your own builds").

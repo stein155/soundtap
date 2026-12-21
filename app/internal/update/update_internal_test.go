@@ -158,7 +158,7 @@ func TestReleasesArePaged(t *testing.T) {
 	}
 }
 
-// ADR 0035: a speaker on a release is never offered a prerelease, on either lane; a speaker
+// ADR 0140: a speaker on a release is never offered a prerelease; a speaker
 // on an alpha is offered newer alphas and releases, the highest first. A prerelease is an
 // X.Y.Z-alpha.N tag or one GitHub marks as a prerelease.
 func TestPrereleasesOnlyForAlphaSpeakers(t *testing.T) {

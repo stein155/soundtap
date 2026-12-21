@@ -62,7 +62,7 @@ class SectionTest(unittest.TestCase):
     def test_a_tag_with_a_dated_section_of_entries_passes(self) -> None:
         """A tag with a dated section of entries passes, an alpha's included."""
         self.assertEqual(changelog.section(TEXT, "v0.1.0"), "### Added\n\n- The first release.\n")
-        # An alpha (ADR 0035) has its own section like any tag.
+        # An alpha (ADR 0140) has its own section like any tag.
         self.assertEqual(changelog.section(TEXT, "v0.1.0-alpha.1"), "- The first alpha.\n")
 
     def test_missing_empty_undated_and_unknown_tags_are_refused(self) -> None:

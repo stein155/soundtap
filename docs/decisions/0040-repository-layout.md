@@ -13,17 +13,18 @@ the image.
 ## Decision
 
 Every file belongs to one of five parts, each with an owner and a lifecycle, to a slim `tools/`
-of host tooling that ships nothing, or to `releases/`, the record of what each release was
-tested with:
+of host tooling that ships nothing, to `releases/`, the record of what each release was
+tested with, or to `updates/`, the first-install feed:
 
 | Directory | What it is |
 | --- | --- |
-| `app/` | The SoundTap app: `soundtapd` (Go) and its React frontend. `app/oled/design/` holds the ST20 panel's design and the tools that bake its atlas and goldens. |
+| `app/` | The SoundTap app: `soundtapd` (Go) and its React frontend. `app/oled/design/` holds the ST20 panel's design and the tools that bake its atlas and goldens; `app/desktop/` is the desktop app's Tauri shell ([ADR 0143](0143-desktop-app-with-tauri.md)). |
 | `os/` | The operating system and the Buildroot external tree (`BR2_EXTERNAL=os`). `os/VERSION`. |
 | `bco/` | The ST20's BCO network processor: SoundTap's app (`app/`), WiLD core (`wild/`) and image packer (`tools/`). |
 | `recovery/` | `soundtap-recovery` and the developer recovery tools: the ROM-USB loader (`loader/`, C), the commands (`soundtap_recovery/`, Python), the NAND backup and restore scripts (`scripts/`) and their tests (`tests/`). It ships nothing into the image. |
 | `docs/` | The documentation and its site; `docs/tools/` makes the README's images and holds the MkDocs hook. |
-| `releases/` | Each release's hardware reports and their evidence files, `releases/vX.Y.Z/`, as tested; `sign.yml` signs a release only against them ([ADR 0035](0035-releases.md)). Nothing in it ships. |
+| `releases/` | Each release's hardware reports and their evidence files, `releases/vX.Y.Z/`, as tested; `sign.yml` signs a release only against them ([ADR 0140](0140-one-soundtap-release.md)). Nothing in it ships. |
+| `updates/` | The update feeds a speaker still on Bose's software installs from (`soundtouch`, `soundtouch-preview`), held to a signed release ([ADR 0048](0048-signed-updates.md)). Nothing in it ships. |
 | `tools/` | Host tooling that delivers nothing into the image: `ci/` (the CI entry points and helpers: repository lints, licence checks, `buildroot-reuse.sh`, the fake speaker), `release/` (notes, approval, signing, the feed check and mock update server), `hil/` (bench scripts against a speaker) and `dev/` (the developer loop behind `make dev`). |
 
 Nothing in `tools/` or `recovery/` goes into the image or the STU: Buildroot, `make os` and `make image-check`
@@ -59,7 +60,7 @@ The profile is `soundtap_defconfig`, the build is `make os` into `output/os`, an
 told apart from.
 
 Alternatives that lost: the Buildroot external tree at the repository root, beside the app, with
-the system spread over several top-level directories (the tree then shows neither the two lanes nor
+the system spread over several top-level directories (the tree then shows neither the app nor
 the one profile); one `tools/` for CI checks and hardware rescue scripts alike (it mixes what checks
 a build with what touches a speaker).
 

@@ -43,7 +43,9 @@ Every screen, on the web and in the apps, follows these rules:
     when there is something to do.
 12. **Loading.** A list that loads shows grey rows in the shape of the rows to come. A spinner
     is for an action under way (installing, connecting, updating).
-13. **Navigation** stays as it is: the menu, the pages under it and the sheets from the bottom.
+13. **Navigation**: the menu, the pages under it and the sheets from the bottom. The menu is a
+    drawer below 720 px (or below 600 px high), a rail of icons from 720 px and a sidebar beside the page from 1100 px
+    ([ADR 0143](0143-desktop-app-with-tauri.md)).
 14. **A wide window.** On a desktop or tablet window of the web UI, a sheet is a column of
     560 px in the middle, with the app still around it, not a phone's screen stretched to the
     app's width. Now playing keeps the app's width: it is a picture, not a list.
@@ -81,4 +83,6 @@ uses it); rules per platform (the point of one UI is that the web and the apps l
 - `app/frontend/src/components/atoms/Note/index.tsx`: the explanation at the top (rule 10).
 - `app/frontend/src/components/molecules/SheetEmpty/index.tsx`: the empty list (rule 11).
 - `ListLoading` in `app/frontend/src/components/molecules/SheetLoading/index.tsx`: the loading list (rule 12).
-- `app/frontend/src/theme/layers.ts`: the sheet's column on a wide window (rule 14).
+- `app/frontend/src/components/molecules/SheetModal/index.tsx`: the sheet's column on a wide
+  window (rule 14).
+- `app/frontend/src/ui/useNav.ts`: `navMode`, the drawer, rail and sidebar (rule 13).

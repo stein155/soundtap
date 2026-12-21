@@ -476,7 +476,7 @@ flowchart LR
 ```
 
 - Every workflow runs on GitHub-hosted runners and calls the repository's own entry points, `tools/ci/run-ci.sh` and `tools/ci/run-build.sh`, which a developer's own build machine runs too ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)).
-- Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a SoundTap release is signed against its four hardware reports in `releases/vX.Y.Z/` ([ADR 0035](../decisions/0035-releases.md)).
+- Only `sign.yml` reads the release key: an encrypted secret of the GitHub Actions environment `release`, whose deployment branches are `main` alone. `release.yml` makes drafts without it and has `sign.yml` sign an alpha's at once; a SoundTap release is signed against its four hardware reports in `releases/vX.Y.Z/` ([ADR 0140](../decisions/0140-one-soundtap-release.md)).
 - Speakers trust two compiled release keys, the active one and a reserve, in soundtapd; the USB stick at power-on checks no signature ([ADR 0130](../decisions/0130-usb-stick-recovery.md)). Only a signed release the speaker fetches itself installs without anyone at the speaker, in one tap on the Updates page, and only a release newer than the running one; every upload, signed or not, waits for the hold on the speaker, and an own build or any other `.stu` installs unsigned that way on any profile. The first-install feed `updates/soundtouch` and the preview models' `updates/soundtouch-preview` are held to a signed release by code-owner review and `feed.yml` ([ADR 0048](../decisions/0048-signed-updates.md), [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), [RELEASING.md](../../RELEASING.md#the-first-install-feed)).
 - One pipeline: Buildroot, one profile `os/configs/soundtap_defconfig` ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)). `make os` builds it, `make stu` packages it with
   `os/installer/build-universal-stu.sh`. Neither the repository nor the STU holds Bose files
@@ -493,15 +493,15 @@ flowchart LR
   ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md)).
 - The release publishes only a production-profile candidate from a fresh hosted Buildroot output
   tree, with downloads and compiler cache restored; pushes to `main`
-  build an alpha candidate with the same fresh-output policy ([ADR 0035](../decisions/0035-releases.md)).
-- The release publishes only a commit CI passed on ([ADR 0035](../decisions/0035-releases.md)).
+  build an alpha candidate with the same fresh-output policy ([ADR 0140](../decisions/0140-one-soundtap-release.md)).
+- The release publishes only a commit CI passed on ([ADR 0140](../decisions/0140-one-soundtap-release.md)).
 - A build is reproducible: the same commit and `SOURCE_DATE_EPOCH` give the same images and STU,
   so anyone can check a release against its source. The kernel signs no modules for that reason;
   init closes module loading after boot instead. `reproducible.yml` builds twice and compares
   ([ADR 0011](../decisions/0011-one-buildroot-pipeline.md), [ADR 0048](../decisions/0048-signed-updates.md)).
 - Releases are named **SoundTap X.Y.Z**; the version comes from `os/VERSION`
   and every image reports both OS and app versions through `/api/version`
-  ([ADR 0035](../decisions/0035-releases.md)). A version `X.Y.Z-alpha.N` is an alpha: a production
+  ([ADR 0140](../decisions/0140-one-soundtap-release.md)). A version `X.Y.Z-alpha.N` is an alpha: a production
   build published as a GitHub prerelease and signed without the per-model hardware reports. Only a
   speaker that runs an alpha is offered one; it moves on to newer alphas and to the release.
 - `install.sh` and `install.ps1` admit a stock speaker by one table,

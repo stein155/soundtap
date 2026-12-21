@@ -1,7 +1,5 @@
 # 0091. The install lane is its own package; the API has one error shape and a level
 
-The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
-
 Status: accepted — 2026-10-23
 
 ## Context
@@ -21,8 +19,8 @@ know which API they are talking to. One bad payload must not blank the whole UI.
 ### The install lane is its own package
 
 `internal/web` keeps the router, authentication, the request guard, the UI and every other route.
-The install lane is `internal/web/firmware`: `/api/firmware`, `/api/soundtapd`, `/api/reboot`,
-boot confirmation and signature checks. It has a `Handler` with its own fields, a constructor and
+The install lane is `internal/web/firmware`: `/api/firmware`, `/api/reboot`, boot confirmation
+and signature checks. It has a `Handler` with its own fields, a constructor and
 `Register(mux)`. The server holds one pointer to it and hands it the hooks soundtapd gives in
 `web.Options.Firmware`. A backup restore takes the install lock through `TryLock`/`Unlock` instead
 of reaching into the lane's state.

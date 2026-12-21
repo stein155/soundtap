@@ -26,7 +26,7 @@ func TestVersionConfirm(t *testing.T) {
 		{"stock", "0.2.0", confirmStock},
 		{"stock", "", confirmStock},
 		{"0.1.0", "", confirmInstall},
-		// An alpha comes before the release of its number (ADR 0035).
+		// An alpha comes before the release of its number (ADR 0140).
 		{"0.1.0-alpha.2", "0.1.0-alpha.1", confirmInstall},
 		{"0.1.0-alpha.1", "0.1.0-alpha.1", confirmInstall},
 		{"0.1.0", "0.1.0-alpha.2", confirmInstall},

@@ -23,7 +23,7 @@ const (
 // stockVersion is the version sign.sh is given for a Bose package, the way back to stock.
 const stockVersion = release.StockVersion
 
-// defaultOSVersionFile holds the running SoundTap version; post-build.sh writes it (ADR 0035).
+// defaultOSVersionFile holds the running SoundTap version; post-build.sh writes it (ADR 0140).
 const defaultOSVersionFile = "/etc/soundtap/os-version"
 
 // runningVersion is the SoundTap version this speaker runs, or "" off a speaker.

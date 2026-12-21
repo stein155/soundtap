@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Write the release notes for one SoundTap release (ADR 0035).
+"""Write the release notes for one SoundTap release (ADR 0140).
 
     notes.py 0.1.0 SoundTap-0.1.0.stu  <sha256> [previous-tag]
                  [--preview SoundTap-0.1.0-preview.stu <sha256>]
@@ -74,7 +74,7 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
         "[installing the universal package](../../blob/main/docs/owners/install.md).",
     ]
     if "-alpha." in version:
-        # ADR 0035: published before the hardware approval of a release, as a prerelease.
+        # ADR 0140: published before the hardware approval of a release, as a prerelease.
         intro += ("\n\n**This is an alpha**, a prerelease: it is signed like a release but has not "
                   "passed the release's hardware tests on every model. Speakers on an alpha are "
                   "offered newer alphas and releases; speakers on a release are never offered an alpha.")

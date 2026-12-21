@@ -24,7 +24,7 @@ or without a `- ` entry. `dry-run.sh` runs it for the candidate's `vX.Y.Z` on th
 checks, and `release.yml` runs it before it creates the draft.
 
 The release publishes only a commit on which CI (`build-stu.yml`) passed on `main`
-([ADR 0035](docs/decisions/0035-releases.md)).
+([ADR 0140](docs/decisions/0140-one-soundtap-release.md)).
 
 ## Route to public
 
@@ -197,7 +197,7 @@ step 1 again.
 
 An alpha is a release published before its hardware approval: version `X.Y.Z-alpha.N` in
 `os/VERSION` (N from 1 up, no leading zero), tag `vX.Y.Z-alpha.N`, published on GitHub as a **prerelease** and never as latest
-([ADR 0035](docs/decisions/0035-releases.md#alphas-prereleases-before-the-hardware-approval)).
+([ADR 0140](docs/decisions/0140-one-soundtap-release.md#alphas-prereleases-before-the-hardware-approval)).
 It follows the [Steps](#steps) above with two differences:
 
 - **No hardware reports.** Steps 2 and 3 are not required, so `release.yml` has `sign.yml`
@@ -237,7 +237,7 @@ approval of the `rollout` environment instead of a second dispatch:
    two again right before it creates the draft; the README screenshots come from
    this commit's UI; and the `rollout` environment really has a required reviewer and takes
    deployments from `main` only (see [The rollout environment](#the-rollout-environment)).
-   The run summary states the hardware reports: **skipped for an alpha** (ADR 0035), whose bench
+   The run summary states the hardware reports: **skipped for an alpha** (ADR 0140), whose bench
    speakers are the rollout approval.
 2. **Build**: the push of the release commit builds it as production (`build.yml`), next to CI,
    with the install gate and the CVE check in the same run. This run waits for that Build to be

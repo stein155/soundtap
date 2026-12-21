@@ -1,18 +1,13 @@
 # 0048. A release the speaker fetches installs signed without a press; every upload waits for one
 
-The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
-
-The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
-
-Status: accepted — 2026-11-25, revised 2026-11-28
+Status: accepted — 2026-11-25, revised 2026-12-21
 
 ## Context
 
-A speaker takes new code on several routes: the firmware upload (`/api/firmware`), the app
-upload (`/api/soundtapd`), the releases it fetches itself ([ADR 0118](0118-update-button-without-press.md))
+A speaker takes new code on several routes: the firmware upload (`/api/firmware`), the
+releases it fetches itself ([ADR 0118](0118-update-button-without-press.md))
 and the USB stick its U-Boot reads at power-on ([ADR 0009](0009-mainline-linux-own-bootloaders.md)).
-The STU's structure and CRCs, and an upload's ELF and build metadata, say nothing about who
-built the code. Anyone who can reach a speaker on the network can reach these routes.
+The STU's structure and CRCs say nothing about who built the code. Anyone who can reach a speaker on the network can reach these routes.
 
 The STU route streams the root filesystem into the spare slot, and a 30 MB package must not
 sit in RAM twice on a 128 MB board, so the decision about a package has to be taken before
@@ -30,14 +25,13 @@ on the network cannot do is hold a key on the speaker ([ADR 0055](0055-household
 One rule, the same for an alpha and a release, on an alpha and a production image:
 
 - **Fetched by the speaker**: a release the speaker downloads itself installs **without a
-  press**, and only when its `.sig` verifies against a release key: `POST /api/update` with or
-  without a tag (an older release included), `POST /api/core-update`, Home Assistant and MQTT.
+  press**, and only when its `.sig` verifies against a release key: `POST /api/core-update`,
+  Home Assistant, MQTT and the panel's update chord, each the newest release only.
   Once a release is out, updating takes one confirmation in the web interface. After a successful
   `POST /api/core-update` (the slot written and selected, the report saved) the speaker
   restarts into the new slot on its own; it never restarts after a failure, and the boot
   confirmation of [ADR 0010](0010-ab-slots-boot-confirm-rollback.md) keeps the way back.
-- **Uploaded**: every upload (`POST /api/firmware?install=1`, `POST /api/soundtapd`, and
-  `DELETE /api/soundtapd`) waits for **one press** on the speaker
+- **Uploaded**: every upload (`POST /api/firmware?install=1`) waits for **one press** on the speaker
   ([ADR 0055](0055-household-token-and-windows.md)), signed or not. A `.sig` that comes with
   it is still verified, and the version rules below still hold. An unsigned package (an own
   build, Bose's file through the `stock` route) installs on that press, or from the USB stick,
@@ -60,7 +54,7 @@ Two ed25519 release keys: the active one (`release.PublicKey`), which signs ever
 a reserve (`release.ReservePublicKey`), which signs nothing until it replaces the active key.
 The active private half, under its passphrase, is a secret of the GitHub Actions environment
 `release`, limited to `main`, where `sign.yml` runs `tools/release/sign-release.sh` to sign and
-publish ([ADR 0035](0035-releases.md)); the release workflow builds the draft assets without a
+publish ([ADR 0140](0140-one-soundtap-release.md)); the release workflow builds the draft assets without a
 key. The reserve's private half stays offline with the maintainer, apart from the active one. Both public halves are compiled into
 soundtapd, which accepts a statement signed by either and skips an empty one. U-Boot checks
 no statement ([ADR 0130](0130-usb-stick-recovery.md)); the C verifier and key header in
@@ -75,13 +69,13 @@ them to `release.PublicKeys`. A speaker trusts no other key.
 soundtap-package v1 kind=core profile=production version=0.1.0 sha256=<64 hex> sig=<base64>
 ```
 
-- `kind` is `core` (a SoundTap STU) or `app` (a soundtapd binary).
+- `kind` is `core` (a SoundTap STU). The grammar also knows `app`, which no route takes.
 - `profile` is `production` (a release, an alpha release included; `sign-release.sh` signs
   only these) or `alpha` (a bench build, `sign.sh`'s default).
 - `version` is `MAJOR.MINOR.PATCH` in decimal digits, `MAJOR.MINOR.PATCH-alpha.N` for an alpha
-  ([ADR 0035](0035-releases.md); an alpha is older than the release of its number), or `stock`
+  ([ADR 0140](0140-one-soundtap-release.md); an alpha is older than the release of its number), or `stock`
   for a Bose package signed for the way back (core only). `sign.sh` takes it from
-  `SOUNDTAP_PACKAGE_VERSION`, by default `os/VERSION` or app/VERSION; `sign-release.sh` takes
+  `SOUNDTAP_PACKAGE_VERSION`, by default `os/VERSION`; `sign-release.sh` takes
   it from the tag.
 - `sha256` is the asset's SHA-256 in lowercase hex.
 - `sig` is the ed25519 signature, padded standard base64, over the exact bytes before ` sig=`.
@@ -105,17 +99,10 @@ Three rules hold for every signed statement:
 - **Profile.** A statement that verifies is a signature on every image, whichever its profile:
   an upload takes `alpha` and `production` alike. A route that fetches a release from GitHub
   takes only `production`, which every release, alphas included, is signed as.
-- **Version.** An older signed version installs only when the caller names it: the upload with
-  `X-SoundTap-Confirm: downgrade` (and the press), `POST /api/update` with its tag (no press).
-  The tagless update and Home Assistant never go back, and `POST /api/core-update` takes only
-  the newest release.
-- **Security floor.** `POST /api/update` installs no app older than `NoPressFloor`,
-  compiled into the app, by its tag or otherwise; it answers 409 before anything is fetched.
-  The release that fixes a security problem raises the floor to its own version
-  ([RELEASING.md](../../RELEASING.md#security-fixes)), so that from then on nobody
-  on the LAN can put the hole back without a press. An older app goes in only as an upload,
-  behind the press. The floor holds on a speaker running an app that carries it, and the
-  `.sig` format does not change.
+- **Version.** An older signed version installs only as an upload with
+  `X-SoundTap-Confirm: downgrade` (and the press). `POST /api/core-update` and Home Assistant
+  take only the newest release, so nobody on the LAN can put an older one back without a
+  press.
 
 An unsigned upload has no kind, profile or version to hold it to: the press is the whole
 check of where it came from, and everything else still holds (the STU's structure and CRCs,
@@ -131,18 +118,15 @@ warning and sends that confirmation.
 | Route | Kind | Profile | Newer | Same | Older | `stock` | Unsigned |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `POST /api/firmware?install=1` (upload; always the press) | core | any | `install` | `install` | `downgrade` | `stock` | yes, any image: `install`, or `stock` for Bose's file |
-| `POST /api/core-update` (no press, restarts itself after a successful install, [ADR 0118](0118-update-button-without-press.md)) | core | production | newest release only, with `install` | no | no | no | no |
-| `POST /api/soundtapd` (upload; always the press) | app | any | `soundtapd` | `soundtapd` | `downgrade` | no | yes, any image: `soundtapd` |
-| `POST /api/update` without a tag, Home Assistant (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no | no | no | no |
-| `POST /api/update` with a tag (no press, [ADR 0118](0118-update-button-without-press.md)) | app | production | yes | no (current) | yes, down to `NoPressFloor` | no | no |
+| `POST /api/core-update`, Home Assistant, MQTT (no press, restarts itself after a successful install, [ADR 0118](0118-update-button-without-press.md)) | core | production | newest release only, with `install` | no | no | no | no |
 | USB stick, `Update.stu` (gesture at power-on, U-Boot; no statement, [ADR 0130](0130-usb-stick-recovery.md)) | any | any | yes | yes | yes | yes (Bose's file for this model) | yes |
 
 "Press" is the confirmation on the speaker of [ADR 0055](0055-household-token-and-windows.md).
 Every upload waits for it, whether or not its `.sig` verifies (`needsPress` in
 `internal/web`); the handler then verifies the statement, if any, and holds the file's digest
 to it. The routes where the speaker fetches the release itself never wait for it.
-The release routes also require the statement's version to be the tag's (`os-vX.Y.Z` or
-`app-vX.Y.Z` signed as `X.Y.Z`).
+The release route also requires the statement's version to be the tag's (`vX.Y.Z`, or
+`os-vX.Y.Z` up to 0.1.0-alpha.22, signed as `X.Y.Z`).
 
 The STU route verifies the signed digest's statement before it reads the body, and the
 streamed digest must match before the new slot is selected. The signature authenticates the
@@ -163,20 +147,19 @@ What U-Boot shows when it refuses a stick is in [ADR 0009](0009-mainline-linux-o
 ### Unsigned packages: an upload and the press
 
 An own build, a `build.yml` run artifact or any other `.stu` without a `.sig` installs through
-`POST /api/firmware?install=1` on every image, alpha and production; an unsigned soundtapd
-through `POST /api/soundtapd`. Both routes wait for the press before the handler reads a byte,
-signed or not (`needsPress`), so nothing automatic and nothing started from the network alone
+`POST /api/firmware?install=1` on every image, alpha and production. The route waits for the
+press before the handler reads a byte, signed or not (`needsPress`), so nothing automatic and nothing started from the network alone
 installs one.
-An unsigned upload has no version to judge and needs the plain confirmation (`install`, or
-`soundtapd` for the app); the check of an STU reports that, and the Updates page says before
+An unsigned upload has no version to judge and needs the plain confirmation (`install`); the
+check of an STU reports that, and the Updates page says before
 it asks that the press is what installs the file. soundtapd logs the SHA-256 of every unsigned
 package it installs.
 
 - Bose's file is never a side effect of `install`: a module of Bose's in an unsigned upload
   under `install` is refused before its payload is written, and an upload that scanned as
   Bose's firmware answers 428, naming `stock`.
-- A route that fetches its package (`POST /api/core-update`, `POST /api/update`, Home
-  Assistant) refuses one without a statement (`InstallStream`, `admitApp`).
+- The route that fetches its package (`POST /api/core-update`, Home Assistant) refuses one
+  without a statement (`InstallStream`).
 - `/mnt/nv/soundtap/allow-unsigned`, the alpha-only switch this replaced, is read by nothing;
   soundtapd removes it at every start ([nv-state](../contributors/nv-state.md)).
 
@@ -223,14 +206,11 @@ file, not SoundTap's signature over it).
 
 - Someone on the network cannot install anything by upload without the press on the
   speaker, signed or not, and cannot wipe the fallback slot with a replayed `.sig`.
-- Without a press, anyone on the network can have the speaker fetch and install a published
-  release, older ones included (`POST /api/update` with a tag): a signed app release with a
-  bug a newer one fixed can be put back by anyone on the LAN. The owner accepted this
-  (2026-11-25); withdrawing a release takes it off the list the speaker fetches from, and a key
-  rotation stops it everywhere. A security fix raises the floor, below which this route
-  installs nothing, so a fixed hole needs the press to come back.
-- *Update* on the Updates page, confirmed once, installs a newer release: the app restarts itself, and after a
-  successful Core install the speaker restarts into the new slot on its own.
+- Without a press, anyone on the network can have the speaker fetch and install the newest
+  published release, never an older one. Withdrawing a release takes it off the list the
+  speaker fetches from, and a key rotation stops it everywhere.
+- *Update* on the Updates page, confirmed once, installs a newer release, and after a
+  successful install the speaker restarts into the new slot on its own.
 - With the press, any package that passes the STU's checks installs unsigned: the press on the
   speaker is what stops a stranger's own build and Bose's firmware, and a household member who
   confirms a request they did not start has let it in.
@@ -238,7 +218,7 @@ file, not SoundTap's signature over it).
   the old reserve, which every speaker already trusts; this works whether the active key is
   retired, leaked or lost. Only the loss of both keys needs a route outside the signed
   updater. Revoking a key takes effect only where the software that carries the list is
-  replaced: the app override and each Core slot. U-Boot holds no keys, so a change of keys
+  replaced: each slot. U-Boot holds no keys, so a change of keys
   does not change `u-boot.img`.
   [RELEASING.md](../../RELEASING.md#release-keys) has the procedures and their limits.
 - A stick needs `Update.stu` alone, of either profile ([ADR 0130](0130-usb-stick-recovery.md)).
@@ -268,8 +248,7 @@ file, not SoundTap's signature over it).
 - `app/internal/web/firmware/version.go`: `versionConfirm`, `versionRefusal`.
 - `app/cmd/soundtapd/factory_reset.go:removeRetiredFiles` (`allow-unsigned`);
   `app/internal/flash/bootselect.go:retiredEnvKeys`, which every environment write removes.
-- `admitApp` and `app/internal/update/update.go:OpenCore`: the
-  release routes' policy.
+- `app/internal/update/update.go:OpenCore`: the release route's policy.
 - `os/bootloader/uboot/uboot-2026.07-usb-recovery.patch`: the stick, which checks no
   statement; `os/bootloader/uboot/soundtap-sig.c` and `soundtap-keys.h` are not compiled into
   U-Boot and remain for `app/internal/release/uboot_test.go`.

@@ -3,7 +3,7 @@
 
 name: Sign
 
-# Signs a draft that release.yml made, and on request publishes it (ADR 0035). The release key
+# Signs a draft that release.yml made, and on request publishes it (ADR 0140). The release key
 # is an encrypted secret of the `release` environment, whose deployment branches are limited
 # to main; only this job reads it, and only from main (RELEASING.md, "The release
 # environment"):

@@ -19,7 +19,7 @@ import (
 // infoTimeout bounds the backend reads behind GET /api/info.
 const infoTimeout = 5 * time.Second
 
-// osVersionFile holds the SoundTap version the running image was built as (ADR 0035).
+// osVersionFile holds the SoundTap version the running image was built as (ADR 0140).
 //
 //nolint:gochecknoglobals // a variable so tests can replace it
 var osVersionFile = "/etc/soundtap/os-version"

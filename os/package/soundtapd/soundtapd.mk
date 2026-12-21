@@ -52,7 +52,7 @@ define SOUNDTAPD_INSTALL_WEB
 endef
 SOUNDTAPD_PRE_BUILD_HOOKS += SOUNDTAPD_INSTALL_WEB
 
-# ADR 0035: the level of what this OS provides to the app, from the same file the app reads.
+# ADR 0140: the level of what this OS provides to the app, from the same file the app reads.
 define SOUNDTAPD_INSTALL_OS_API
 	$(INSTALL) -D -m 0644 $(@D)/internal/osapi/level $(TARGET_DIR)/etc/soundtap/os-api
 endef

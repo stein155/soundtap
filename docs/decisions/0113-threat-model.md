@@ -1,9 +1,5 @@
 # 0113. What a stranger can do to a production speaker, and what SoundTap accepts
 
-The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md): `POST /api/update` is removed, and with it the LAN route to an older release below.
-
-The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
-
 Status: accepted — 2026-11-21, revised 2026-11-28
 
 ## Context
@@ -55,21 +51,18 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   such a host can already ask the speaker for everything else, there is no certificate a browser
   would trust for a `.local` name, and no route sends a password back out.
 - **What stops the rest.** Reboot, factory reset, restore, Wi-Fi changes, setup mode, every
-  upload (`POST /api/firmware?install=1`, `POST /api/soundtapd`, signed or not) and the debug
+  upload (`POST /api/firmware?install=1`, signed or not) and the debug
   bundle wait for a key held on the speaker. Only a release the speaker fetches itself from the
   project's releases installs **without a press**, and only when its `.sig` verifies against a
   release key ([ADR 0048](0048-signed-updates.md),
   [ADR 0118](0118-update-button-without-press.md)).
-- **Anyone on the LAN can have the speaker install an older published release.**
-  `POST /api/update` with a tag fetches that app release and installs it with nobody at the
-  speaker, an alpha included. Someone on the LAN can so put back a release with a bug a newer
-  one fixed. The owner accepted this (2026-11-25): a release is the
-  project's word that a package is SoundTap, and updating needs no press. Not below the security
-  floor (`NoPressFloor`): the release that fixes a security problem raises it to its own
-  version, so that route never puts a fixed hole back; an older app then needs the upload and
-  the press. A withdrawn release is not
-  fetched by its tag any more, and a key rotation stops every release signed with the retired
-  key ([RELEASING.md](../../RELEASING.md#release-keys)). An upload, even with a release's valid
+- **Anyone on the LAN can have the speaker install the newest published release.**
+  `POST /api/core-update` fetches it and installs it with nobody at the speaker: a release is
+  the project's word that a package is SoundTap, and updating needs no press. No route without
+  a press installs an older release, so nobody on the LAN can put back a release with a hole a
+  newer one fixed; an older release needs the upload and the press. A withdrawn release is not
+  offered any more, and a key rotation stops every release signed with the retired key
+  ([RELEASING.md](../../RELEASING.md#release-keys)). An upload, even with a release's valid
   `.sig`, waits for the press: the `.sig` can be replayed with another body, and the STU route
   would write that body into the fallback slot before the digest is compared. The player,
   receiver and Bluetooth hooks answer only 127.0.0.1. No route returns a password: the backup
@@ -111,9 +104,8 @@ closes; outside it new authorization requests are refused (ADR 0055).
 
 ### A malicious update file
 
-Over the network, `POST /api/firmware?install=1` and `POST /api/soundtapd` wait for the hold
-for every upload, signed or not, and verify the ed25519 signature of a signed one before
-selecting a candidate. The STU handler authenticates the expected
+Over the network, `POST /api/firmware?install=1` waits for the hold for every upload, signed or
+not, and verifies the ed25519 signature of a signed one before selecting a candidate. The STU handler authenticates the expected
 digest before streaming and compares the received digest at the end, so replayed authentic
 metadata with different bytes can still overwrite the inactive slot before that final mismatch is
 caught; the hold is what keeps someone on the LAN from doing that again and again. Every route
@@ -150,7 +142,7 @@ the speaker, or already has root on it, can run anything and read everything on 
 ### What the model rests on beyond the speaker
 
 - Only the Release workflow builds what is published, from a commit CI passed on
-  ([ADR 0035](0035-releases.md)), and every Core package and app binary is signed with the
+  ([ADR 0140](0140-one-soundtap-release.md)), and every package is signed with the
   release key by `sign.yml`, the one job that reads it: an encrypted secret of the `release`
   environment, limited to `main`. Whoever can run a workflow there can sign, so the workflows and
   the release tooling are code-owner reviewed under branch protection of `main`.
@@ -163,9 +155,9 @@ the speaker, or already has root on it, can run anything and read everything on 
   ([ADR 0011](0011-one-buildroot-pipeline.md), [ADR 0124](0124-third-party-code.md)); each is code
   the project trusts and reviews.
 - Credentials are inert data, never sourced or evaluated as shell code.
-- Core updates go into the inactive A/B slot; SPL, U-Boot and the boot environment are shared and
-  may change during an install, outside that protection. App updates use an override with trial
-  and rollback ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)).
+- Updates go into the inactive A/B slot, with boot confirmation and rollback
+  ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)); SPL, U-Boot and the boot environment are
+  shared and may change during an install, outside that protection.
 
 Alternatives that lost: a household token (it kept locking the owner out; a hold protects the
 dangerous few without that cost); verified boot with FIT signatures in SPL and U-Boot (the ROM's

@@ -428,7 +428,7 @@ board it resembles.
   publish only the exact bytes tested. Only the maintainer signs and publishes. Private keys are
   never in the repository or on a build host. The release key exists in CI only as an encrypted
   secret of the protected `release` environment, which only `sign.yml` on `main` reads
-  ([ADR 0035](docs/decisions/0035-releases.md)); it is never a repository secret, and no other
+  ([ADR 0140](docs/decisions/0140-one-soundtap-release.md)); it is never a repository secret, and no other
   workflow names it.
 - Credentials are inert data: never source user-controlled files. Credentials stay on `/mnt/nv`
   (0600) and never reach the browser, logs or diagnostics.
@@ -498,4 +498,4 @@ Production work lands on `main`.
   ([ADR 0115](docs/decisions/0115-shell-only-for-boot.md)); soundtapd supervises the media daemons
   ([ADR 0121](docs/decisions/0121-one-supervisor-per-process.md)).
 - Updates between SoundTap versions are signed (ADR 0048); releases carry the whole system
-  ([ADR 0035](docs/decisions/0035-releases.md)).
+  ([ADR 0140](docs/decisions/0140-one-soundtap-release.md)).

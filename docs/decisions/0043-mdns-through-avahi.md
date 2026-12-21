@@ -51,8 +51,8 @@ speaker's own, and the registry only at a private LAN address; the device
 proxy forwards only `/api/` paths, and asks `/api/info` for the expected speaker id before it
 forwards. An id is held by the address that announced it until that entry is five minutes stale
 or says goodbye, and only that address may say goodbye for it. When a known id is announced from
-a new address and the model matches, the registry dials the old address once (TCP, 2 s); if
-nothing answers, the new address takes the entry over, so a speaker renumbered by DHCP is
+a new address and the model matches, the registry asks the old address's `/api/info` once
+(3 s); if no SoundTap speaker with that id answers there, the new address takes the entry over, so a speaker renumbered by DHCP is
 reachable again at once. A speaker reachable on two interfaces departs only when both report it
 gone. The registry holds at most 64 entries.
 
@@ -61,8 +61,8 @@ image already runs); avahi's command-line tools (up to four processes held open,
 by matching their output, a line format to parse); libavahi-client through cgo (ends the static,
 cgo-free build); a `<slug>.local` per speaker (nothing needs a per-speaker name people type);
 static `.service` files (cover the service only; the name changes at runtime and the browse and
-the shared name still need D-Bus); probing a renumbered id over HTTP `/api/info` (same answer for
-a silent address, at more cost than a TCP dial); never moving an id before it is stale (a
+the shared name still need D-Bus); a bare TCP dial to the old address (Bose's own software
+listens on port 80 too, so a speaker gone back to Bose would stay listed); never moving an id before it is stale (a
 renumbered speaker stays unreachable for minutes).
 
 ## Consequences

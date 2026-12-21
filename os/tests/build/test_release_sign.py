@@ -172,7 +172,7 @@ class SignStatementTest(unittest.TestCase):
                          ("app", "production", "1.2.3"))
         self.assertEqual(self.statement(b"Bose package", **self.production(SOUNDTAP_PACKAGE_VERSION="stock")),
                          ("core", "production", "stock"))
-        # An alpha is a release too: production, with its prerelease version (ADR 0035).
+        # An alpha is a release too: production, with its prerelease version (ADR 0140).
         self.assertEqual(self.statement(b"BOSE package", **self.production(SOUNDTAP_PACKAGE_VERSION="0.1.0-alpha.1")),
                          ("core", "production", "0.1.0-alpha.1"))
 

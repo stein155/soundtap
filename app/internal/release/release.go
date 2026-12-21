@@ -41,7 +41,7 @@ func SHA256File(path string) (string, error) {
 
 // PublicKey is the active ed25519 key SoundTap release assets are signed with (ADR 0048).
 // The private half, under its passphrase, is a secret of the protected release environment;
-// .github/workflows/sign.yml signs with it through tools/release/sign-release.sh (ADR 0035), and
+// .github/workflows/sign.yml signs with it through tools/release/sign-release.sh (ADR 0140), and
 // tools/release/sign.sh refuses any other key.
 const PublicKey = "3LMtYUZyymdQTtzj+5wUD8iFy8LioqDM2dHTUE25dUA="
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# sign-release.sh <tag> [reports-dir]: the signing half of a release (ADR 0035), which
+# sign-release.sh <tag> [reports-dir]: the signing half of a release (ADR 0140), which
 # .github/workflows/sign.yml runs in the release environment with the release key in
 # SOUNDTAP_RELEASE_KEY_FILE. release.yml publishes a draft with the asset and its .sha256; this
 # downloads it, checks the digest, signs it with that key (sign.sh) and uploads <asset>.sig.
@@ -10,7 +10,7 @@
 # first (RELEASING.md, "Steps").
 #
 # sign-release.sh --publish <tag>: makes that signed draft public, once the own speakers took
-# it. A stable release becomes "latest" (ADR 0035). An alpha, a tag
+# it. A stable release becomes "latest" (ADR 0140). An alpha, a tag
 # whose version is X.Y.Z-alpha.N, is published as a GitHub prerelease and never as latest.
 # An OS release gets its two first-install feeds, `soundtouch` and `soundtouch-preview`, as assets
 # in the same step, built from the signed bytes and checked, before the draft goes public.
@@ -44,7 +44,7 @@ case ${tag} in
 v*) kind=core version=${tag#v} latest=--latest ;;
 *) echo "sign-release.sh: ${tag} is not v*" >&2; exit 1 ;;
 esac
-# An alpha (ADR 0035): a GitHub prerelease, never latest. sign.sh checks the version itself.
+# An alpha (ADR 0140): a GitHub prerelease, never latest. sign.sh checks the version itself.
 alpha=
 pre=--prerelease=false
 case ${version} in
@@ -107,7 +107,7 @@ fi
 
 if [ -n "${alpha}" ] && [ -z "${reports}" ]; then
 	echo "sign-release.sh: ${tag} is an alpha: signing it WITHOUT the four hardware reports;" \
-		"it is published as a prerelease, never latest (ADR 0035)" >&2
+		"it is published as a prerelease, never latest (ADR 0140)" >&2
 else
 	[ -n "${reports}" ] ||
 		{ echo "sign-release.sh: an OS release needs the hardware reports directory" >&2; exit 1; }

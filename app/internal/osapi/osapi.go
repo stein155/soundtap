@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// Package osapi is the contract between SoundTap and the SoundTap app (ADR 0035). The Core
+// Package osapi is the level check between the SoundTap image and soundtapd (ADR 0140). The
 // image ships Path, holding the level of what it provides: driver netdev names, script
-// interfaces, paths. The app records the level it was built against. Both come from the
-// level file next to this one, so a Core and an app from the same commit always match.
-// Raise it in the commit that changes something the app relies on.
+// interfaces, paths. soundtapd records the level it was built against. Both come from the
+// level file next to this one, so an image and a soundtapd from the same commit always match.
+// Raise it in the commit that changes something soundtapd relies on.
 package osapi
 
 import (

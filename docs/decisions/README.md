@@ -67,7 +67,6 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0014](0014-spotify-through-librespot.md) | Spotify through the librespot session | accepted |
 | [0029](0029-speaker-side-timers-and-household-prefs.md) | Speaker-side sleep timer, alarm and multiroom preferences for the multi-device UI | accepted |
 | [0031](0031-bco-network-card.md) | The BCO is the ST20's network card and runs SoundTap's own app | accepted |
-| [0035](0035-releases.md) | Releases: two lanes, versioned in the repo, built cold, signed in a protected environment | accepted |
 | [0040](0040-repository-layout.md) | Repository layout: app/, os/, bco/, docs/ and a slim tools/; Buildroot sees only os/ | accepted |
 | [0041](0041-radio-one-ffmpeg-one-url-rule.md) | Radio: one ffmpeg and one media URL rule | accepted |
 | [0043](0043-mdns-through-avahi.md) | mDNS goes through avahi-daemon over D-Bus; the device registry holds each speaker id to one address | accepted |
@@ -112,7 +111,7 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0137](0137-european-wifi-regulatory-domain.md) | The EU manufacturing code uses Germany’s Wi-Fi regulatory rules | accepted |
 | [0138](0138-one-source-switch.md) | One source switch in soundtapd owns the bus handoff and the selected source | accepted |
 | [0139](0139-home-tile-through-mediaremote-relay.md) | The Apple Home tile shows and steers the speaker's own sources through a MediaRemote relay | accepted |
-| [0140](0140-one-soundtap-release.md) | One SoundTap release | accepted |
+| [0140](0140-one-soundtap-release.md) | One SoundTap release, versioned in the repo, built cold, signed in a protected environment | accepted |
 | [0141](0141-one-react-native-ui.md) | One React Native UI for the web, Android and iOS | accepted |
 | [0142](0142-ui-rules.md) | Fourteen rules hold every screen of the web UI and the apps to one look | accepted |
 | [0143](0143-desktop-app-with-tauri.md) | The desktop app is the web UI in a Tauri window | accepted |

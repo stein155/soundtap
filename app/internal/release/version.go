@@ -10,14 +10,14 @@ import (
 )
 
 // alphaSuffix opens the one prerelease a version may carry: MAJOR.MINOR.PATCH-alpha.N
-// (ADR 0035).
+// (ADR 0140).
 const alphaSuffix = "-alpha."
 
 // versionParts is MAJOR, MINOR and PATCH.
 const versionParts = 3
 
 // Version is a SoundTap version as os/VERSION, a tag and a statement carry it
-// (ADR 0035): MAJOR.MINOR.PATCH for a release, MAJOR.MINOR.PATCH-alpha.N for an alpha. Each
+// (ADR 0140): MAJOR.MINOR.PATCH for a release, MAJOR.MINOR.PATCH-alpha.N for an alpha. Each
 // of MAJOR, MINOR and PATCH is one to nine decimal digits; N is a positive number of at most
 // nine digits without a leading zero. Nothing else is a version.
 type Version struct {

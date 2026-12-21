@@ -287,7 +287,7 @@ esac
             self.assertIn('URLPATH="stein155/soundtap/releases/download/v1.0.0"', feed)
 
     def test_an_alpha_is_signed_without_reports_and_says_so(self) -> None:
-        """ADR 0035: an alpha (X.Y.Z-alpha.N) is signed as a production release without the four hardware reports, and says so."""
+        """ADR 0140: an alpha (X.Y.Z-alpha.N) is signed as a production release without the four hardware reports, and says so."""
         done, published = self.run_sign("v1.0.0-alpha.1", None)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.signed, "core production 1.0.0-alpha.1\n")

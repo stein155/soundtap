@@ -193,7 +193,7 @@ func (m *Manager) UpdateToLatest(ctx context.Context) error {
 	return nil
 }
 
-// offered is the prerelease rule of ADR 0035: a release is offered to every speaker, a
+// offered is the prerelease rule of ADR 0140: a release is offered to every speaker, a
 // prerelease (an X.Y.Z-alpha.N version, or one GitHub marks as a prerelease) only to a
 // speaker that runs an alpha itself. A speaker on a release never moves onto an alpha by
 // itself; one on an alpha moves on to newer alphas and to the release.

@@ -242,7 +242,7 @@ start_daemon() {
   # installs on the press, which the one-time token stands in for, on any profile (ADR 0048).
   mkdir -p /tmp/soundtap /etc/soundtap /run/soundtap
   echo alpha >/etc/soundtap/profile # the image under test is an alpha build
-  # The OS level the image would provide (ADR 0035): exactly what this app needs.
+  # The OS level the image would provide (ADR 0140): exactly what this app needs.
   /soundtapd -os-api >/etc/soundtap/os-api
   # Own session: a power cut takes the whole group.
   SOUNDTAP_FIRMWARE=1 setsid /soundtapd -home /tmp/soundtap -listen 127.0.0.1:8080 -no-audio >>/tmp/soundtapd.log 2>&1 &

@@ -1041,7 +1041,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
 
     // Step 4, the third route: the newest published SoundTap release (v* or os-v*, not a draft
     // or withdrawn, as soundtapd's update check reads them) and its package's checksum. A
-    // prerelease (an alpha, ADR 0035) only while no release is out: until then the alpha is
+    // prerelease (an alpha, ADR 0140) only while no release is out: until then the alpha is
     // what new owners install.
     let release; // undefined while looking, null when there is none, false when the lookup failed
     fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=50', {

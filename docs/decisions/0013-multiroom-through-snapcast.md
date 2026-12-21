@@ -163,10 +163,10 @@ against ADR 0012); a larger Snapcast buffer (every play and group change would s
   (`codec not supported: "flac"`), soundtapd restarts it with backoff
   ([ADR 0121](0121-one-supervisor-per-process.md)), and the follower stays silent while the
   group looks formed. The other way round works: a FLAC-capable follower plays an older
-  leader's PCM. snapserver, snapclient, libFLAC and `snapserver.conf` are all in the Core image,
-  so this is a Core-lane change and no app update brings or breaks it. The Core release notes
-  and `CHANGELOG.md` must say: update every SoundTap speaker in the house to this Core before
-  grouping them; a speaker left on an older Core can still lead a group but cannot follow one
+  leader's PCM. snapserver, snapclient, libFLAC and `snapserver.conf` are all in the image, which
+  one `vX.Y.Z` release carries ([ADR 0140](0140-one-soundtap-release.md)). The release notes and
+  `CHANGELOG.md` must say: update every SoundTap speaker in the house to this release before
+  grouping them; a speaker left on an older release can still lead a group but cannot follow one
   led by an updated speaker. A third-party Snapcast client built with FLAC, as upstream builds
   are by default, keeps working.
 - Grouping is lossless as before; quiet passages and silence now cost almost no bandwidth.

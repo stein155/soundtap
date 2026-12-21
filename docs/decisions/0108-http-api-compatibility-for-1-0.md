@@ -5,8 +5,8 @@ Status: accepted — 2026-11-13
 ## Context
 
 From the first public release other software depends on the HTTP API: other speakers (multiroom,
-the device proxy), Home Assistant and MQTT bridges, scripts, and the web UI of one release lane
-running against the other ([ADR 0035](0035-releases.md)). Clients need to know what they may rely
+the device proxy), Home Assistant and MQTT bridges, scripts, and the web UI of one release
+running against a speaker on another ([ADR 0140](0140-one-soundtap-release.md)). Clients need to know what they may rely
 on, what a level bump means and how long old behaviour is kept. Before that release the API changes
 in one go, without shims ([ADR 0091](0091-web-api-split-into-lanes.md)).
 

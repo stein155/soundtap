@@ -1,7 +1,5 @@
 # 0110. Home automation goes through one optional MQTT bridge with discovery
 
-The release and update paths are amended by [ADR 0140](0140-one-soundtap-release.md).
-
 Status: accepted — 2026-11-20
 
 ## Context
@@ -24,8 +22,8 @@ at once, without restarting the daemon.
 The speaker is one MQTT device made of standard discovery entities: a `number` for the volume,
 `switch`es for power and mute, a `select` for the six presets, `button`s for the transport keys,
 `sensor`s for station, track, artist, play status and version, and an `update` entity that
-installs the latest signed SoundTap app the speaker is offered ([ADR 0048](0048-signed-updates.md),
-[ADR 0118](0118-update-button-without-press.md)) without a press; it does not install Core.
+installs the latest signed SoundTap release the speaker is offered ([ADR 0048](0048-signed-updates.md),
+[ADR 0118](0118-update-button-without-press.md)) without a press, as the Updates page does.
 Discovery goes to the configured prefix; topics live under `soundtap/<deviceID>` unless the owner
 sets another base topic. A retained Last Will marks the speaker offline when the connection
 drops. Playback state is polled every 5 seconds and only changes are published; update state is

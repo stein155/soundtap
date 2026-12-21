@@ -1,7 +1,5 @@
 # 0066. Production hardening: read-only root, inbound filter, unprivileged daemons, bounded logs
 
-The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
-
 Status: accepted — 2026-10-21, revised 2026-11-28
 
 ## Context
@@ -126,7 +124,7 @@ What soundtapd did as root, and where it went:
 | | `/dev/mtd*` (readback, `fw_printenv`, the serial, the Wi-Fi calibration) | group `soundtapd`, 0640: read only |
 | | the lamps' `brightness` and `trigger`, GPIO `export`/`unexport`, the attributes of every line init exported (amplifier, mute), pstore's records | group or owner `soundtapd` |
 | | `/run`, `/run/soundtap`, `/mnt/nv` | root's, group `soundtapd`, 1775: soundtapd adds its own entries (pid files, wpa_supplicant's and hostapd's control directories, `wifi.conf*`) and cannot touch root's. `ntp-servers`, `lan-net.{eth0,wlan0,wlan1}`, `/tmp/resolv.conf` and libubootenv's lock are root's and group-writable, since root's and soundtapd's DHCP both write them; `lan-allow.sh` empties its state instead of removing it |
-| | `/mnt/nv/soundtap` (except init's boot logs), and `/run/audio-bin/app`, where soundtapd runs and `/api/soundtapd` swaps it, off root's PATH | soundtapd's |
+| | `/mnt/nv/soundtap` (except init's boot logs), and `/run/audio-bin/app`, where soundtapd runs, off root's PATH | soundtapd's |
 | | `/mnt/nv/spotify`, `/run/soundtap/spotify` (librespot's), `/run/soundtap/snapserver` (snapcast:soundtapd 2770, so soundtapd seeds and keeps `server.json`) | made and handed over by init; soundtapd no longer chowns |
 | | the firmware loader's search path and the WiLink's regional board configuration | init sets the path to `/run/soundtap-root/firmware`, where `soundtap-root wifi-board` links the region's file at boot ([ADR 0047](0047-wilink8-firmware-and-conf.md)); soundtapd writes neither |
 | (b) capabilities soundtapd keeps | `CAP_NET_BIND_SERVICE` | :80 |

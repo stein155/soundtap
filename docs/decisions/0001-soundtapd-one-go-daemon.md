@@ -1,7 +1,5 @@
 # 0001. soundtapd is one Go daemon for every model, on :80
 
-The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
-
 Status: accepted — 2026-10-21
 
 ## Context
@@ -52,10 +50,8 @@ not use).
 - One URL for every speaker: `http://<speaker>/`. The web UI and API are the same everywhere; a
   capability a model lacks is hidden, not forked.
 - The Go code is held to cohesive packages, narrow interfaces and tests that describe behaviour.
-- `POST /api/soundtapd` can replace the running binary in `/run/audio-bin/app` for testing without an
-  STU. The accepted upload is kept as an override under `/mnt/nv/soundtap` and runs at every boot
-  while it matches the Core base; a failed trial or a changed Core base returns to the built-in
-  binary ([ADR 0035](0035-releases.md)).
+- soundtapd ships only inside the image: a new soundtapd comes with a release or an STU
+  upload, never on its own ([ADR 0140](0140-one-soundtap-release.md)).
 - An ST20 on the stock BCO firmware reaches SoundTap only over the USB link; that is not
   supported.
 

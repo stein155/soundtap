@@ -18,7 +18,7 @@
 #
 # --reuse keeps what tools/ci/buildroot-reuse.sh allows of a previous Buildroot tree:
 # a build host's warm tree, minutes instead of an hour. CI never passes it: a hosted runner
-# starts empty, and a release is built from an empty tree (ADR 0035).
+# starts empty, and a release is built from an empty tree (ADR 0140).
 # SOUNDTAP_PROFILE picks the profile (alpha or production) as for make.
 # One build per checkout at a time: a second run waits for the first (where flock exists).
 set -eu
@@ -56,7 +56,7 @@ for step in ${steps}; do
 		;;
 	stu)
 		${MAKE} stu
-		# Named after the version it will be released as (ADR 0035); release.yml publishes
+		# Named after the version it will be released as (ADR 0140); release.yml publishes
 		# exactly this package, and only for the commit it names.
 		mv dist/Update-soundtap-buildroot.stu "${stu}"
 		mv dist/Update-soundtap-buildroot-preview.stu "${preview}"

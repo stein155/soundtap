@@ -67,7 +67,7 @@ const bcoImage = "/usr/share/soundtap/bco-app.bcd"
 // errOSAPITooOld is an app built for a newer SoundTap than the one it runs on.
 var errOSAPITooOld = errors.New("SoundTap is too old for this app")
 
-// checkOSAPI refuses an app built for a newer SoundTap than the one at path (ADR 0035).
+// checkOSAPI refuses an app built for a newer SoundTap than the one at path (ADR 0140).
 func checkOSAPI(path string) error {
 	if need, have := osapi.Need(), osapi.Have(path); need > have {
 		return fmt.Errorf("%w: this app needs SoundTap level %d, this one has level %d", errOSAPITooOld, need, have)
@@ -555,7 +555,7 @@ func defineOptions(defaultName, defaultDeviceID string) *options {
 	flag.BoolVar(&opt.printIdentity, "print-identity", false,
 		"print this speaker's stable identity and exit")
 	flag.BoolVar(&opt.printOSAPI, "os-api", false,
-		"print the SoundTap level this build needs and exit (ADR 0035)")
+		"print the SoundTap level this build needs and exit (ADR 0140)")
 
 	return &opt
 }

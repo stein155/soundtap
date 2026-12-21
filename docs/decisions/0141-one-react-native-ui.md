@@ -32,12 +32,10 @@ or an address typed in, and the screen that moves a stock SoundTouch speaker to 
 
 ### The desktop too
 
-macOS, Windows and Linux get the same UI as React Native apps. Microsoft's react-native-macos
-and react-native-windows draw it on the first two; they follow React Native a few versions
-behind, so they join when they reach the version Expo uses here. Linux has no maintained React
-Native yet. Until then nothing in the components may assume a phone: what differs per
-platform goes through `Platform.OS` or a platform file (`.macos.tsx`, `.windows.tsx`) next to
-the shared one, like `.native.tsx`.
+macOS, Windows and Linux get the same UI: the web page's react-native-web build in a Tauri
+window ([ADR 0143](0143-desktop-app-with-tauri.md)). Nothing in the components may assume a
+phone: what differs per platform goes through `Platform.OS` or a platform file next to the
+shared one (`.desktop.tsx` for the desktop app, like `.native.tsx` for the phone apps).
 
 ### One app, a shell per platform
 
@@ -104,12 +102,12 @@ UIs again).
 - Focus handling, keyboard use and screen readers that react-aria gave the web UI have to be
   rebuilt; that is where the UI can get worse without a screenshot showing it.
 - A new web UI reaches the speakers with a firmware update, a new app with an app update.
-- The app takes the theme the phone has when it starts; it does not yet follow a change while it
-  runs.
-- The app's own strings exist in English and Dutch; other languages show English until they are
-  translated.
-- Not yet decided: how Linux gets the desktop app; how the apps are signed and
-  distributed, and their `THIRD_PARTY_LICENSES.txt`.
+- The app follows a change of the phone's theme: it reloads itself in the new one
+  (`hooks/useThemeMode.native.ts`).
+- The app's own strings exist in 25 languages (`native/appMessages.ts`); a language without its
+  own line shows English.
+- Not yet decided: how the apps are signed and distributed, and their
+  `THIRD_PARTY_LICENSES.txt`.
 
 ## Code
 

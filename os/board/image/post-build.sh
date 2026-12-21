@@ -76,7 +76,7 @@ for f in uImage-rhino uImage-binky uImage-ginger uImage-spotty rhino_sm2.dtb bin
 	test -s "${target}/boot/${f}" || { echo "post-build: /boot/${f} missing" >&2; exit 1; }
 done
 
-# SoundTap names itself (ADR 0035): the version from os/VERSION, in
+# SoundTap names itself (ADR 0140): the version from os/VERSION, in
 # /etc/soundtap/os-version for soundtapd and in os-release for everything else. Buildroot's
 # own version stays readable as BUILDROOT_VERSION.
 os_version=$(tr -d ' \n' <"$(dirname "$0")/../../VERSION")

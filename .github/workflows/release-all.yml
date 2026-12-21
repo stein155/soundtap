@@ -87,14 +87,14 @@ jobs:
       - name: README screenshots were made from this commit's web UI
         run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
       # The per-model hardware reports belong to a release, whose candidate the soak tests;
-      # an alpha is published before its hardware approval (ADR 0035). Said here, plainly,
+      # an alpha is published before its hardware approval (ADR 0140). Said here, plainly,
       # so nobody reads a green preflight as a hardware pass.
       - name: Hardware reports
         env:
           ALPHA: ${{ steps.checks.outputs.alpha }}
         run: |
           if [ "$ALPHA" = true ]; then
-            echo "Hardware reports: SKIPPED for an alpha (ADR 0035); the maintainer's bench speakers are the rollout approval below." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Hardware reports: SKIPPED for an alpha (ADR 0140); the maintainer's bench speakers are the rollout approval below." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "Hardware reports: not checked here. This run stops after the drafts; sign.yml refuses until releases/v$(tr -d ' \n' < os/VERSION) holds the four reports on main." | tee -a "$GITHUB_STEP_SUMMARY"
           fi

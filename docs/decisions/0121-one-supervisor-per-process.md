@@ -22,7 +22,7 @@ Each process has exactly one supervisor, and there are two supervisors:
 
 | Supervisor | Processes | Why there |
 |---|---|---|
-| init script, `soundtapd_loop` | soundtapd | Something has to restart soundtapd itself. Its loop also drops a failing uploaded override and reboots an unconfirmed boot towards rollback ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). |
+| init script, `soundtapd_loop` | soundtapd | Something has to restart soundtapd itself. Its loop also reboots an unconfirmed boot towards rollback ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)). |
 | init script, `start_root_helper` | soundtap-root | The root helper soundtapd asks for what its own user may not do ([ADR 0066](0066-production-hardening.md)). Restarted 2 s after it ends, forever: soundtapd's requests fail while it is down and work again once it is back. |
 | soundtapd, `supervise.Run` | shairport-sync, librespot, nqptp, snapserver, snapclient | They only matter while soundtapd runs: soundtapd writes the audio they serve and reads the audio they bring. |
 

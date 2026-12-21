@@ -17,7 +17,7 @@ index to one release:
   and its signature verifies with a key compiled into soundtapd (`release.PublicKey` or
   `release.ReservePublicKey`; the empty placeholder is skipped).
 
-X.Y.Z may be an alpha, X.Y.Z-alpha.N (ADR 0035): a published GitHub prerelease is a release
+X.Y.Z may be an alpha, X.Y.Z-alpha.N (ADR 0140): a published GitHub prerelease is a release
 the feed may name, signed like any other.
 
 With --preview it checks the preview feed, `updates/soundtouch-preview` (ADR 0133), the same

@@ -1,13 +1,11 @@
 # 0052. soundtapd lifecycle: one operations lock, ordered shutdown, watchdog
 
-The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
-
 Status: accepted — 2026-10-21
 
 ## Context
 
-Four things rewrite a running speaker: a firmware install (and the soundtapd swap), an app
-self-update, a backup restore and a factory reset. Two of them overlapping would put a second
+Several things rewrite a running speaker, among them a firmware install, a backup restore and a
+factory reset. Two of them overlapping would put a second
 writer on the same NAND. The mtd-utils children of an install can outlive a soundtapd that is
 stopped or restarted. A process that leaves without its shutdown skips the fade, the amp-off and
 the HTTP shutdown, and loses the volume and bass changes the prefs saver has not written yet. A
@@ -22,7 +20,7 @@ cycle, which is worst on the Wireless Link: it has no UART.
 
 ### One operations lock
 
-All four operations take one lock (`internal/oplock`): an `flock` on
+All of them take one lock (`internal/oplock`): an `flock` on
 `/run/soundtap/operation.lock` behind an in-process mutex. Every NAND writer inherits the locked
 descriptor (`ExtraFiles`), so a writer that outlives soundtapd keeps the lock and a restarted
 daemon answers 409 until the write is done. Writers are not killed with the daemon: an interrupted
@@ -33,7 +31,7 @@ install leaves the inactive slot half-written and unselected, the case A/B alrea
 
 Code that wants soundtapd to restart sends SIGTERM to its own pid. The signal handler runs the
 ordered shutdown: save prefs first (with their own one-second deadline), fade and amp off, cancel,
-HTTP shutdown. The app updater's replacement waits for the old pid, at most 30 s.
+HTTP shutdown.
 
 ### Panics recorded, not swallowed
 
@@ -55,8 +53,7 @@ and a test fails on a bare `go` statement.
    mixer writes silence all through standby). Three failures in a row stop the feeding; the board
    resets 120 s later unless health returns.
 3. It never closes the device with the magic `V`. A crashed or restarting soundtapd leaves the
-   watchdog counting; init starts it again and the new process takes over within the 120 s,
-   including the restart after an app update.
+   watchdog counting; init starts it again and the new process takes over within the 120 s.
 4. A firmware install runs inside soundtapd and is fed for as long as soundtapd stays healthy.
 5. A kernel oops is a panic (`CONFIG_PANIC_ON_OOPS=y`), and a panic resets the board (`panic=10`
    on the command line, `kernel/panic=5` from the init script, `CONFIG_PANIC_TIMEOUT=5`). An oops

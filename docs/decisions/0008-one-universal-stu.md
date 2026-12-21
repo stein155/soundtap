@@ -126,10 +126,10 @@ choice: the person updating a speaker cannot judge it, the package can).
   install records proved. The recorded handshake's "a status before the first data request
   drops the link" is stock resetting on every status after the first that reads as idle, so
   nothing after the first status is ever sent as 0 or 1. Stock's display moves only for
-  downloading and installing. That it shows the download progress is not yet seen on a
-  speaker (stock's log line `StatusUpdated: state: downloading`); one build switch
-  (`SOUNDTAP_STREAM_PROGRESS=0`, `SOUNDTAP_STREAM_PROGRESS=0` in `os/installer/module/build.sh`)
-  leaves only the statuses around the stream.
+  downloading and installing. Stock keeps the link through the download statuses and reports
+  the rising progress ([hardware checklist](../hardware/hardware-test.md)); one build switch
+  (`SOUNDTAP_STREAM_PROGRESS=0` in `os/installer/module/build.sh`) leaves only the statuses
+  around the stream.
 - Under stock, the installer stops stock's updater before it writes the boot chain or the
   environment. Stock's update runs its modules in the order `/opt/Bose/etc/SCM_Update.xml`
   gives (the installer, ARMUpdate, UbootUpdate, SCMReset_Update), and UbootUpdate, finding a

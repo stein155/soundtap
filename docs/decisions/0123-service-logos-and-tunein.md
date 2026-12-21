@@ -21,7 +21,7 @@ Everything that names the product says SoundTap: "SoundTap" in prose, `soundtap`
 paths and host names, `SOUNDTAP` in constants. Why: to be confirmed by the maintainer (why this
 name, beyond the owner's ruling that it stays).
 
-- The daemon is `soundtapd` (`app/cmd/soundtapd`, `/api/soundtapd`, `/usr/bin/soundtapd`).
+- The daemon is `soundtapd` (`app/cmd/soundtapd`, `/usr/bin/soundtapd`).
 - The host is `soundtap.local`, host names are `soundtap-<id>`, headers are `X-SoundTap-*`, and
   the mDNS service is `_soundtap._tcp`.
 - State and runtime paths are `/mnt/nv/soundtap`, `/opt/soundtap`, `/run/soundtap`,
@@ -58,9 +58,9 @@ first release); a second directory such as Radio Browser (two directories to mai
   paths.
 - A new identifier, path, package or boot-ABI name uses `soundtap`; renaming any boot-ABI name is
   a bootloader change ([ADR 0009](0009-mainline-linux-own-bootloaders.md)).
-- If Spotify or TuneIn objects to the logos, an app release replaces them with neutral icons;
+- If Spotify or TuneIn objects to the logos, a release replaces them with neutral icons;
   nothing on the speaker depends on them.
-- If TuneIn blocks the endpoint, radio search and TuneIn presets stop until an app release changes
+- If TuneIn blocks the endpoint, radio search and TuneIn presets stop until a release changes
   the route. Presets keep playing their last stream URLs, and presets with the owner's own URL are
   not affected.
 

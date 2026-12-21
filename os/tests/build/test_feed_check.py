@@ -263,7 +263,7 @@ class FeedCheckTest(unittest.TestCase):
             self.assertNotIn(URL, fetched)
 
     def test_an_alpha_release_passes(self) -> None:
-        """ADR 0035: the feed may name an alpha, a published GitHub prerelease signed like a release; a suffix that is not -alpha.N is no version.
+        """ADR 0140: the feed may name an alpha, a published GitHub prerelease signed like a release; a suffix that is not -alpha.N is no version.
 
         Tags are v<version> with SoundTap-<version>.stu after the 0.1.0-alpha.22 bridge and
         os-v<version> with SoundTap-Core-<version>.stu up to it; a mixed pair is refused.

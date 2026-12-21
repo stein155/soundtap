@@ -1,7 +1,5 @@
 # 0055. Who may change things: the home network, the Bluetooth window, a key held on the speaker
 
-The separate soundtapd upload (`POST` and `DELETE /api/soundtapd`) and its override were removed on 2026-12-11: soundtapd ships only inside a release.
-
 Status: accepted — 2026-11-20
 
 ## Context
@@ -39,13 +37,12 @@ That check prevents misrouting; it is not authentication. Signed updates are
 
 - **Which requests.** `needsPress` names them: `POST /api/factory-reset`, `/api/restore`,
   `/api/reboot`, `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
-  `/api/soundtapd`, `POST /api/firmware?install=1`, `DELETE /api/soundtapd`,
-  `POST /api/crash-report/enable` (once on, the home network reads crash traces;
+  `POST /api/firmware?install=1`, `POST /api/crash-report/enable` (once on, the home network reads crash traces;
   [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), `POST /api/pair` and
   `DELETE /api/pair/{id}` (below), and `GET /api/debug`. The install uploads wait for every package, signed or not: a release's
   `.sig` can be sent with another body, and the press is also what lets an unsigned one install
-  ([ADR 0048](0048-signed-updates.md)). `POST /api/update` and `POST /api/core-update`, where
-  the speaker fetches a signed release itself, never wait
+  ([ADR 0048](0048-signed-updates.md)). `POST /api/core-update`, where the speaker fetches a
+  signed release itself, never waits
   ([ADR 0118](0118-update-button-without-press.md)). Uploading a firmware file without
   installing it does not wait. `POST /api/bluetooth/forget` checks its body and that the
   address is paired before it waits, so a bad or stale address is refused at once rather than
