@@ -6,8 +6,8 @@ package audio
 import (
 	"context"
 	"io"
-	"runtime"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -182,45 +182,56 @@ func writeLate(ctx context.Context, bus io.Writer, slow time.Duration) {
 			return
 		}
 
-		time.Sleep(gap)
+		select {
+		case <-ctx.Done():
+		case <-time.After(gap):
+		}
 	}
 }
 
 // lateSourceHealth runs a Mixer, flushes it with flush and feeds it writeLate's
-// source; it reports the Mixer's health after the source's first five seconds.
+// source; it reports the Mixer's health after the source's first five seconds. It runs on
+// a fake clock: on a loaded runner the source's sleeps overshot, so it came in later than
+// writeLate says, and the Mixer's own pacing slipped as well (CI 2026-12-19: 1 underrun
+// after a source switch).
 func lateSourceHealth(t *testing.T, flush func(mixer *Mixer)) Health {
 	t.Helper()
 
-	mixer := NewMixer(io.Discard, true)
-	ctx, cancel := context.WithCancel(t.Context())
-	busReader, busWriter := io.Pipe()
-	done := make(chan struct{})
+	var got Health
 
-	go func() { _ = mixer.Run(ctx, busReader); close(done) }()
+	synctest.Test(t, func(t *testing.T) {
+		mixer := NewMixer(io.Discard, true)
+		ctx, cancel := context.WithCancel(t.Context())
+		busReader, busWriter := io.Pipe()
+		done := make(chan struct{})
 
-	// A flush before Run has published its queue is not one it sees: on a loaded host Run
-	// took longer than a fixed sleep to start, and the late source then played as a start.
-	for mixer.queue.Load() == nil {
-		runtime.Gosched()
-	}
+		go func() { _ = mixer.Run(ctx, busReader); close(done) }()
 
-	flush(mixer)
-	time.Sleep(100 * time.Millisecond) // and Run has seen the flush
+		// A flush before Run has published its queue is not one it sees.
+		synctest.Wait()
 
-	// A track change plays its 25 blocks from the half-rate source for one second, then
-	// the 25 queued blocks last another second: a source that turns fast after 2 s would
-	// leave that to a block's jitter, so the slow part runs a second longer.
-	go writeLate(ctx, busWriter, 3*time.Second)
+		if mixer.queue.Load() == nil {
+			t.Fatal("Run has not published its queue")
+		}
 
-	time.Sleep(5 * time.Second) // the source still writes, four times faster than it plays
+		flush(mixer)
+		time.Sleep(100 * time.Millisecond) // and Run has seen the flush
 
-	got := mixer.Health()
+		// A track change plays its 25 blocks from the half-rate source for one second, then
+		// the 25 queued blocks last another second: a source that turns fast after 2 s would
+		// leave that to a block's jitter, so the slow part runs a second longer.
+		go writeLate(ctx, busWriter, 3*time.Second)
 
-	cancel()
+		time.Sleep(5 * time.Second) // the source still writes, four times faster than it plays
 
-	_ = busWriter.Close()
+		got = mixer.Health()
 
-	<-done
+		cancel()
+
+		_ = busWriter.Close()
+
+		<-done
+	})
 
 	return got
 }
@@ -304,7 +315,16 @@ func TestNewSourceStormDoesNotHang(t *testing.T) {
 
 	before := mixer.Health().SourceNonzeroBlocks
 
-	time.Sleep(3 * time.Second) // the last switch's source reaches its prebuffer and plays
+	// The last switch's source reaches its prebuffer and plays: about 2 s after the storm on
+	// an idle machine, but the source's sleeps and the Mixer's pacing overshoot on a loaded
+	// runner, and a fixed 3 s ran out there. Waiting for it still fails a Mixer that hangs.
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); {
+		if mixer.Health().SourceNonzeroBlocks != before {
+			break
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
 
 	if mixer.Health().SourceNonzeroBlocks == before {
 		t.Error("the Mixer played none of the source after the switches")
