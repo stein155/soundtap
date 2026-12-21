@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -27,6 +27,13 @@ const PLAYING = {
   artist: '',
   art: '',
 };
+
+// The source pages (TuneIn, the search, Settings) load when first opened. Compiling their code
+// cold under load outlasts a find's 10 s, so it is loaded once here, and a find waits only for
+// the page.
+beforeAll(async () => {
+  await import('./SourcePage');
+}, 120000);
 
 beforeEach(() => {
   vi.clearAllMocks();
