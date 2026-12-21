@@ -693,7 +693,7 @@ start_snapserver() {
 # Hardware identity wins over writable persistent settings. Stock lisa and mainline
 # spotty are ST20, and so is mojo (the SoundTouch 30 Series I, the same board); rhino is
 # ST10, and so are spotty3 and mojo3 (the ST20 and ST30 Series III, the ST10's module);
-# binky is the Wireless Link Adapter, ginger is the SoundTouch 300 (PoC) and bardeen the
+# binky is the Wireless Link Adapter, ginger is the SoundTouch 300 and bardeen the
 # Lifestyle 600/650's module, which is the ST300's.
 detect_model() {
 PROC_MODEL=""

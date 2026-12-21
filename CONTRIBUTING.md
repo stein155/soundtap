@@ -9,7 +9,7 @@ says what to read for your change.
 
 | You have… | You can… |
 | --- | --- |
-| a SoundTouch running SoundTap | report what works and what does not ([bug form](../../issues/new?template=bug.yml)); attach the support bundle (*Settings → Maintenance → Help and support → Support bundle*), and with *Settings → Maintenance → For developers → Offer crash reports* on, a crash comes with a ready-made issue |
+| a SoundTouch running SoundTap | report what works and what does not ([bug form](../../issues/new?template=bug.yml)); attach the support bundle (*Settings → Connection and maintenance → Help and support → Support bundle*), and with *Settings → Connection and maintenance → For developers → Offer crash reports* on, a crash comes with a ready-made issue |
 | a SoundTouch still on Bose software | share read-only information about an untested model ([device form](../../issues/new?template=device.yml)) |
 | a translator's eye | improve a language in [`app/frontend/src/lib/i18n/messages/`](app/frontend/src/lib/i18n/messages/) |
 | Go or React | pick an issue labelled [`good first issue`](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22) |
@@ -497,4 +497,3 @@ Production work lands on `main`.
   ([ADR 0121](docs/decisions/0121-one-supervisor-per-process.md)).
 - Updates between SoundTap versions are signed (ADR 0048); releases carry the whole system
   ([ADR 0035](docs/decisions/0035-releases.md)).
-- AUX and Bluetooth routing remain unproven work, not production features.

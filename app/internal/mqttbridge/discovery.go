@@ -35,7 +35,8 @@ type transportButton struct{ key, speakerKey, name string }
 // transportButtons are the transport keys exposed as buttons.
 // Only keys the speaker acts on are listed. Next/Previous reach the playing source
 // through speakerstate's OnTransport handler (librespot for Spotify, AVRCP for
-// Bluetooth); on a source that cannot skip they do nothing, as on the remote.
+// Bluetooth, DACP for AirPlay, the folder queue for UPnP); on a source that cannot skip
+// they do nothing, as on the remote.
 func transportButtons() []transportButton {
 	return []transportButton{
 		{"play", "PLAY", "Play"},

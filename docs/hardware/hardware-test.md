@@ -125,7 +125,7 @@ persistent-state permission before changing presets, settings or Wi-Fi.
   source / now-playing, `/etc/asound.conf`, SSH on/off state, and any temp files or
   processes you started. Include any writes or restarts needed for restoration in the
   session authorization; record anything that could not be restored.
-- **Low volume.** Keep the speaker at ~10% throughout — a remote tester cannot hear it.
+- **Low volume.** Keep the speaker at 3% or less throughout — a remote tester cannot hear it.
 - **SSH state.** (Alpha images only; production has no SSH.) If SSH is off, it stays off
   afterwards. Prefer on-box diagnostics over a shell: `GET http://<speaker>/api/debug` returns version, audio-arbiter state
   (source/snapcast FIFOs, `/etc/asound.conf` mode, mute GPIO, current source) and

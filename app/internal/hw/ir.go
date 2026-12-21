@@ -89,8 +89,8 @@ const (
 
 // isIRAction reports whether action is a speakerstate key an ir.map entry may name.
 // NEXT_TRACK and PREV_TRACK only do something on a source that carries a control channel
-// (today Bluetooth AVRCP); on radio or AUX they are accepted and ignored, because a
-// remote that has the buttons should not fail to load its map over them.
+// (Bluetooth, Spotify, AirPlay and a media-server folder); on radio or AUX they are accepted
+// and ignored, because a remote that has the buttons should not fail to load its map over them.
 func isIRAction(action string) bool {
 	switch action {
 	case "POWER", "VOLUME_UP", "VOLUME_DOWN", "MUTE", //nolint:goconst // key names

@@ -363,8 +363,7 @@ What to know first:
   **Volume − and Preset 4** (SoundTouch 10, 20) while powering on (the Wireless Link has no
   stick route: it goes back with the Updates page above or with SoundTap's recovery tool, see
   [Backing up over USB](usb-backup.md#writing-a-backup-back)). A SoundTap release's `.stu` puts SoundTap back, any version of it. Bose's own
-  update file for your model puts Bose's software back, its bootloader included (proven on the
-  SoundTouch 10 and 20); on a
+  update file for your model puts Bose's software back, its bootloader included; on a
   SoundTouch 20 Bose's software then updates the network module itself. Holding the keys is the
   permission, so no `.sig` is needed. Once Bose's software is back, the bootloader is Bose's
   again: its stick route takes only Bose's own file and refuses a SoundTap file. To install

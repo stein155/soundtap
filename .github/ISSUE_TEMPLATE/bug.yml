@@ -9,7 +9,8 @@ body:
     attributes:
       value: |
         Thanks for taking the time. **Quickest route:** on the speaker's page open
-        *Settings → Debug mode → Report a bug*. It opens a pre-filled issue with the diagnostics.
+        *Settings → Connection and maintenance → Help and support → Support bundle* and hold a
+        button on the speaker when the page asks. Attach the ZIP file it saves to this issue.
 
         Installing, a speaker that does not boot, or going back to Bose? Use the
         **Install or recovery** form instead.
@@ -53,5 +54,5 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Output of `curl http://<speaker>/api/debug`, or the block *Report a bug* adds. Check it for anything you would rather not share first.
+      description: Output of `curl http://<speaker>/api/debug` (hold a button on the speaker when it waits), if you did not attach the support bundle. Check it for anything you would rather not share first.
       render: text
