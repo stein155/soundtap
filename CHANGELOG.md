@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Changed
 
 - The support bundle (`/api/debug` and its download) now masks the speaker's own factory serial and MACs and every peer's id, also a peer that has since left the speaker list, and also when the id is not shaped like a Bose serial or is a MAC made only of digits. Each serial or address keeps one numbered placeholder throughout the bundle.
+- Multiroom audio from the leading speaker now goes out with the network priority Bose's own software gives it (DSCP AF41), so Wi-Fi sends it ahead of a download or video call on the same network.
 
 ### Fixed
 

@@ -128,7 +128,10 @@ def validate_alpha_ssh(root: Path, root_entry: str) -> None:
 
 
 def validate_production_ssh(root: Path, root_entry: str) -> None:
-    """Check the production image has no SSH, a root password and a default-deny filter loaded first."""
+    """Check the production image has no SSH, a root password and a default-deny filter loaded first.
+
+    That filter also marks the multiroom stream AF41.
+    """
     if (root / "usr/sbin/dropbear").exists():
         fail("production rootfs contains dropbear")
     if root_entry == "":
@@ -155,6 +158,9 @@ def validate_production_ssh(root: Path, root_entry: str) -> None:
     # Without these the setup AP gives no lease and no captive portal.
     if 'iifname "wlan1" udp dport { 53, 67 } accept' not in rules.read_text():
         fail("production input filter blocks the setup AP's DHCP and DNS")
+    # Multiroom audio as AF41, stock's marking, so Wi-Fi sends it ahead of a download.
+    if any(f"tcp sport 1704 {family} dscp set af41" not in rules.read_text() for family in ("ip", "ip6")):
+        fail("production filter does not mark the multiroom stream AF41 over IPv4 and IPv6")
     sysinit = re.findall(r"(?m)^::sysinit:(.*)$", (root / "etc/inittab").read_text())
     if not sysinit or sysinit[0] != "/usr/sbin/nft -f /etc/soundtap/firewall.nft":
         fail("production inittab does not load the input filter first")

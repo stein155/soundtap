@@ -632,6 +632,16 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             with self.assertRaisesRegex(SystemExit, "does not cover IPv6"):
                 check.validate_ssh_policy(root, profile="production")
 
+    def test_production_marks_the_multiroom_stream(self) -> None:
+        """The multiroom stream goes out as AF41 over IPv4 and IPv6, as stock marks it."""
+        for family in ("ip", "ip6"):
+            with self.subTest(family), tempfile.TemporaryDirectory() as tmp:
+                root = self.production(tmp)
+                rules = root / "etc/soundtap/firewall.nft"
+                rules.write_text(rules.read_text().replace(f"tcp sport 1704 {family} dscp set af41\n", ""))
+                with self.assertRaisesRegex(SystemExit, "AF41"):
+                    check.validate_ssh_policy(root, profile="production")
+
     def test_production_rejects_the_gadget_shell(self) -> None:
         """Production refuses a root shell on the USB gadget console."""
         with tempfile.TemporaryDirectory() as tmp:

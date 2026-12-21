@@ -8,8 +8,8 @@
 # is answered only from the speaker's own subnets: refused before lan-allow.sh adds the
 # subnet, accepted after, and still refused from a routed address; then the same over IPv6
 # with lan_nets6. Then the Snapcast stream port (1704), only for followers that are also on
-# the speaker's own subnets, and the ST20 BCO bootloader's TFTP replies, only on its own link
-# (bcoboot0). Needs root and nft:
+# the speaker's own subnets, and marked DSCP AF41 on its way out, and the ST20 BCO
+# bootloader's TFTP replies, only on its own link (bcoboot0). Needs root and nft:
 #   docker run --rm --privileged -v "$PWD":/w alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc sh /w/os/tests/wifi/firewall_setup_ap_test.sh
 #
 # The namespace is a process's (unshare + nsenter), not `ip netns`: `ip netns exec` remounts
@@ -147,6 +147,31 @@ stream 4 198.51.100.7 192.168.50.1 && { echo "1704 from a follower off the LAN: 
 # shellcheck disable=SC2310 # the probe's status is what this test checks
 stream 6 '[2001:db8:77::7]' '[2001:db8:50::1]' && { echo "IPv6 1704 from a follower off the LAN: accepted"; fail=1; } \
 	|| echo "IPv6 1704 from a follower off the LAN: dropped"
+# The stream leaves the leader as DSCP AF41 (stock's marking), over IPv4 and IPv6: the
+# follower's side counts what arrives from 1704 with that mark.
+nft -f - <<'NFT'
+table inet probe {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		tcp sport 1704 ip dscp af41 counter
+		tcp sport 1704 ip6 dscp af41 counter
+	}
+}
+NFT
+marked() { # <family 4|6> <source> <speaker address> <ip|ip6>: did the leader's packets carry AF41?
+	spk timeout 4 socat "TCP$1-LISTEN:1704,reuseaddr" SYSTEM:"echo audio" &
+	send=$!
+	sleep 1
+	socat -u "TCP$1:$3:1704,bind=$2,connect-timeout=2" - >/dev/null 2>&1 || true
+	wait "${send}" || true
+	nft list chain inet probe input | grep "sport 1704 $4 dscp af41" | grep -qv 'packets 0 '
+}
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+{ marked 4 192.168.50.10 192.168.50.1 ip && echo "1704 stream marked AF41: yes"; } \
+	|| { echo "1704 stream marked AF41: NO"; fail=1; }
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+{ marked 6 '[2001:db8:50::10]' '[2001:db8:50::1]' ip6 && echo "IPv6 1704 stream marked AF41: yes"; } \
+	|| { echo "IPv6 1704 stream marked AF41: NO"; fail=1; }
 # The ST20 BCO's bootloader on its own link, bcoboot0, answers TFTP from 192.168.1.100 to
 # a port the kernel picked. The same address on the LAN is anyone's to claim.
 ip link add bcoboot0 type veth peer name bco

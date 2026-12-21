@@ -1,8 +1,8 @@
 #!/usr/sbin/nft -f
 # Production input filter (ADR 0066): from the network the speaker answers what
 # SoundTap serves and nothing else. One inet table holds IPv4 and IPv6 to the same ports
-# (ADR 0134). Outbound traffic is not filtered. Loaded by the first sysinit line of a
-# production inittab, before any interface is up.
+# (ADR 0134). Outbound traffic is not filtered, only the multiroom stream is marked (chain
+# output). Loaded by the first sysinit line of a production inittab, before any interface is up.
 flush ruleset
 
 table inet filter {
@@ -76,5 +76,14 @@ table inet filter {
 		# dnsd answers every captive-portal lookup with the setup page. A
 		# DHCPDISCOVER is a broadcast from 0.0.0.0, so neither is matched on address.
 		iifname "wlan1" udp dport { 53, 67 } accept
+	}
+
+	# The Snapcast stream a leader sends its followers goes out as DSCP AF41 (TOS 0x88), as
+	# stock marks its group audio: Wi-Fi sends it in the video queue (WMM AC_VI), ahead of a
+	# download on the same network. Stock marks only that stream, not its control traffic.
+	chain output {
+		type filter hook output priority filter; policy accept;
+		tcp sport 1704 ip dscp set af41
+		tcp sport 1704 ip6 dscp set af41
 	}
 }

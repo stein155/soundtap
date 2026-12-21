@@ -40,8 +40,10 @@ and router advertisements from the link itself (hop limit 255), multicast listen
 link-local router, and, from hosts on the speaker's own subnets only, as on stock: TCP 80 (soundtapd), 7000 (shairport-sync), 1704 (snapserver, to
 followers soundtapd lets in), UDP 5353 (avahi), 1900 (SSDP), 319 and 320 (nqptp), and the kernel's
 ephemeral range 32768–60999, where AirPlay 2 and librespot's zeroconf pick their ports. On the
-setup interface `wlan1` only, DHCP and DNS also answer. Outbound traffic is not filtered. Alpha
-loads no ruleset, so the filter is proven on the production candidate only, without a shell: its
+setup interface `wlan1` only, DHCP and DNS also answer. Outbound traffic is not filtered. An
+output chain only marks the Snapcast stream (TCP source port 1704) DSCP AF41, as stock marks its
+group audio, so Wi-Fi sends it in the video queue; it drops nothing. Alpha loads no ruleset, so
+the filter is proven on the production candidate only, without a shell: its
 state, a hash of its rules and the subnets below in `GET /api/health`, and the subnets also in the
 support bundle.
 
