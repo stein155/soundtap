@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/hw/model"
@@ -189,41 +190,46 @@ type dcRun struct {
 func runDC(t *testing.T, monitor *DCOffset, powered func() bool, wait time.Duration) dcRun {
 	t.Helper()
 
-	var (
-		trips atomic.Int32
-		mu    sync.Mutex
-		run   dcRun
-	)
+	var run dcRun
 
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
-	defer cancel()
+	// On a fake clock: on a loaded runner the 300 ms a log-only run gets held fewer reads than
+	// the filter needs, and it had not warned yet.
+	synctest.Test(t, func(t *testing.T) {
+		var (
+			trips atomic.Int32
+			mu    sync.Mutex
+		)
 
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
+		defer cancel()
 
-		monitor.Run(ctx, DCOffsetHooks{
-			Powered: powered,
-			Trip:    func() { trips.Add(1) },
-			Warn: func(text string) {
-				mu.Lock()
-				defer mu.Unlock()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
 
-				run.warnings = append(run.warnings, text)
-			},
-		}, slog.New(slog.DiscardHandler))
-	}()
+			monitor.Run(ctx, DCOffsetHooks{
+				Powered: powered,
+				Trip:    func() { trips.Add(1) },
+				Warn: func(text string) {
+					mu.Lock()
+					defer mu.Unlock()
 
-	select {
-	case <-done:
-		run.stopped = ctx.Err() == nil
-	case <-time.After(wait + 5*time.Second):
-		t.Fatal("Run did not return")
-	}
+					run.warnings = append(run.warnings, text)
+				},
+			}, slog.New(slog.DiscardHandler))
+		}()
 
-	<-done
+		select {
+		case <-done:
+			run.stopped = ctx.Err() == nil
+		case <-time.After(wait + 5*time.Second):
+			t.Fatal("Run did not return")
+		}
 
-	run.trips = trips.Load()
+		<-done
+
+		run.trips = trips.Load()
+	})
 
 	return run
 }
