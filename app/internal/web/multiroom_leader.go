@@ -43,7 +43,7 @@ func (s *Server) askPeerRole(ctx context.Context, host string) (string, bool) {
 		return "", false
 	}
 
-	resp, err := inviteClient.Do(req)
+	resp, err := s.peerNet.invite.Do(req)
 	if err != nil {
 		return "", false
 	}
@@ -144,7 +144,7 @@ func (s *Server) askPeerNow(ctx context.Context, host string) (speaker.NowPlayin
 		return none, false
 	}
 
-	resp, err := inviteClient.Do(req)
+	resp, err := s.peerNet.invite.Do(req)
 	if err != nil {
 		return none, false
 	}
@@ -205,7 +205,7 @@ func (s *Server) reserveListen(ctx context.Context, host string) (string, error)
 		return "", fmt.Errorf("create listen capability request: %w", err)
 	}
 
-	resp, err := inviteClient.Do(req)
+	resp, err := s.peerNet.invite.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("send listen capability request: %w", err)
 	}
@@ -253,7 +253,7 @@ func (s *Server) sendListen(ctx context.Context, host, token string, commit bool
 		}
 	}
 
-	resp, err := inviteClient.Do(req)
+	resp, err := s.peerNet.invite.Do(req)
 	if err != nil {
 		return fmt.Errorf("send listen request: %w", err)
 	}

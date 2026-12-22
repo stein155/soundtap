@@ -56,7 +56,7 @@ func TestHouseholdStreamMergesPeers(t *testing.T) {
 	host, port, _ := net.SplitHostPort(strings.TrimPrefix(peer.URL, "http://"))
 	peerPort, _ := strconv.Atoi(port)
 
-	var srv Server
+	srv := testServer()
 
 	vol := 30
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
@@ -65,7 +65,7 @@ func TestHouseholdStreamMergesPeers(t *testing.T) {
 
 		return snap, true
 	}, slog.Default())
-	srv.household = newHousehold(&srv, slog.Default())
+	srv.household = newHousehold(srv, slog.Default())
 	srv.SetDevice(Device{
 		ID:           "SN2",
 		Name:         "Zolder",
@@ -157,7 +157,7 @@ func TestStateCarriesFollowersAndDevices(t *testing.T) {
 	status.Groups[0].Clients[2].ID = "soundtap-SN4" // dropped out
 	status.Groups[1].Clients[0].ID = "soundtap-SN5" // in a group of its own, still listening
 
-	var srv Server
+	srv := testServer()
 
 	srv.log = slog.Default()
 	srv.ReconfigureForTest(func(o *Options) {

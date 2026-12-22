@@ -5,7 +5,6 @@ package web
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"os"
 	"testing"
@@ -14,14 +13,10 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// Fake peers in these tests are httptest servers on loopback.
-	peerIPAllowed = func(ip net.IP) bool { return ip.IsLoopback() || privatePeerIP(ip) }
 	// Every httptest server's Close drops the idle connections of http.DefaultTransport, which
 	// the tests here share through http.DefaultClient: one test's Close broke another's request
 	// in flight. Behind a type without CloseIdleConnections, a Close leaves them alone.
 	http.DefaultTransport = struct{ http.RoundTripper }{http.DefaultTransport}
-	// Tests run on hosts without an adapter; most of them describe a speaker that has one.
-	bluetoothPresent = func() bool { return true }
 	// The alarm tests run on a clock NTP has set; one test takes the marker away.
 	synced, err := os.CreateTemp("", "clock-synced")
 	if err != nil {
@@ -38,8 +33,7 @@ func TestMain(m *testing.M) {
 
 // testPeers are the peer asks a test server starts with. An ask left running would outlive
 // its test, and follow tests name hosts like 10.0.1.126 that nothing answers: a real ask
-// would leave its dial running past the test, reading peerIPAllowed while another test
-// swaps it.
+// would leave its dial running past the test.
 func testPeers() peerHooks {
 	return peerHooks{
 		port:               "",
@@ -54,10 +48,10 @@ func testPeers() peerHooks {
 	}
 }
 
-// testServer is a bare Server with testPeers.
+// testServer is a bare Server set up as UseTestPeers sets one up.
 func testServer() *Server {
 	srv := new(Server)
-	srv.peer = testPeers()
+	srv.UseTestPeers()
 
 	return srv
 }

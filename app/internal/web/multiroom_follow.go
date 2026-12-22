@@ -72,7 +72,7 @@ func (s *Server) groupEnv() multiroom.Env {
 		SelectSource: s.selectSource, SourceChanging: s.sourceChanging, RestartSnapclient: s.restartFollowing,
 		LeaderLive: s.leaderLive, LeaderNow: s.leaderNow, DeviceIP: s.deviceIP,
 		PeerLeader: s.peerLeader, PeerNow: s.peerNow, LeaderReachable: s.leaderReachable,
-		FollowerPeers: s.followerPeers, StepPeerVolume: stepPeerVolume, ReleasePeer: releasePeer,
+		FollowerPeers: s.followerPeers, StepPeerVolume: s.peerNet.stepVolume, ReleasePeer: s.peerNet.release,
 		PeerTimeout: peerTimeout,
 		Snapcast:    s.multiroom, LocalID: s.snapclientID,
 		Active: s.multiroomActive, ActivePath: s.multiroomActivePath(),
@@ -113,7 +113,7 @@ func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 			return
 		}
 
-		code, err := sendPeer(
+		code, err := s.peerNet.send(
 			context.WithoutCancel(ctx), http.MethodPut, base, path, map[string]bool{memberKey: true}, nil,
 		)
 		if err == nil && code == http.StatusOK {
@@ -139,7 +139,7 @@ func (s *Server) leaveLeaderGroup(ctx context.Context, host string) {
 	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, s.downstreamPort())}).String()
 	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
 
-	code, err := sendPeer(ctx, http.MethodPut, base, path, map[string]bool{memberKey: false}, nil)
+	code, err := s.peerNet.send(ctx, http.MethodPut, base, path, map[string]bool{memberKey: false}, nil)
 	if err != nil || (code != http.StatusOK && code != http.StatusNotFound) {
 		s.log.Info("multiroom: leader group leave failed", "leader", host, "status", code, "err", err)
 	}
@@ -239,7 +239,7 @@ const followResolveTimeout = 2 * time.Second
 // followRefusal says why this speaker may not follow host: a status and a message, or 0.
 // It returns the status code, then the message; code 0 means no refusal.
 func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int, string) {
-	if host != "" && (!followHostOK.MatchString(host) || !followTargetAllowed(host) || s.ownName(ctx, host)) {
+	if host != "" && (!followHostOK.MatchString(host) || !s.peerNet.followTargetAllowed(host) || s.ownName(ctx, host)) {
 		return http.StatusBadRequest, "invalid host"
 	}
 
@@ -272,8 +272,8 @@ func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int,
 // address and not one of this speaker's own. Following itself, the speaker would probe
 // its own snapserver, which always answers, so the leader-gone watchdog never fires and
 // it sits on a silent MULTIROOM source.
-func followTargetAllowed(host string) bool {
-	if !peerHostAllowed(host) {
+func (pn *peerNet) followTargetAllowed(host string) bool {
+	if !pn.hostAllowed(host) {
 		return false
 	}
 

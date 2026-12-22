@@ -35,7 +35,7 @@ const maxDownstreamMS = 5000
 
 func (s *Server) fetchDownstream(ctx context.Context, host string) (int, error) {
 	addr := literalIP(host)
-	if addr == nil || !peerIPAllowed(addr) {
+	if addr == nil || !s.peerNet.allowed(addr) {
 		return 0, fmt.Errorf("%w %q", errFollowerAddress, host)
 	}
 
@@ -49,7 +49,7 @@ func (s *Server) fetchDownstream(ctx context.Context, host string) (int, error) 
 		return 0, fmt.Errorf("%w request: %w", errDownstream, err)
 	}
 
-	resp, err := inviteClient.Do(req)
+	resp, err := s.peerNet.invite.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("%w: %w", errDownstream, err)
 	}

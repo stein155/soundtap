@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"time"
@@ -47,11 +48,8 @@ func (s *Server) SetSystemRootForTest(root string) {
 }
 
 // SetBluetoothPresentForTest fakes whether the kernel has a Bluetooth adapter.
-func SetBluetoothPresentForTest(present bool) func() {
-	saved := bluetoothPresent
-	bluetoothPresent = func() bool { return present }
-
-	return func() { bluetoothPresent = saved }
+func (s *Server) SetBluetoothPresentForTest(present bool) {
+	s.btPresent = func() bool { return present }
 }
 
 // SetOSVersionFileForTest points /api/version at another os-version file.
@@ -145,5 +143,16 @@ func (s *Server) SetAirPlayPauseHoldForTest(d time.Duration) {
 	s.airplayHold.mu.Unlock()
 }
 
-// UseTestPeers gives s the peer asks every test server starts with (testPeers).
-func (s *Server) UseTestPeers() { s.peer = testPeers() }
+// UseTestPeers gives s the peer asks every test server starts with (testPeers), lets it
+// reach peers on loopback, where the tests' fake peers listen, and gives it a Bluetooth
+// adapter: tests run on hosts without one, and most describe a speaker that has one.
+func (s *Server) UseTestPeers() {
+	s.peer = testPeers()
+
+	if s.peerNet == nil {
+		s.peerNet = newPeerNet()
+	}
+
+	s.peerNet.allowed = func(ip net.IP) bool { return ip.IsLoopback() || privatePeerIP(ip) }
+	s.btPresent = func() bool { return true }
+}

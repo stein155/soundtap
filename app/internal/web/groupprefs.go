@@ -31,21 +31,12 @@ const followerPeersTimeout = 3 * time.Second
 // them for as long as both stay up.
 const volumeSyncHeader = "X-SoundTap-Volume-Sync"
 
-// peerClient carries the leader-to-follower calls; peerTransport bounds the dial. It follows
-// no redirects: a follower answers itself or not at all.
-//
 // peerAnswerError is a peer speaker that answered a request with an error status.
 type peerAnswerError struct {
 	request, status string
 }
 
 func (e *peerAnswerError) Error() string { return e.request + " answered " + e.status }
-
-//nolint:gochecknoglobals // one connection pool shared by every request to a peer speaker
-var peerClient = &http.Client{
-	Transport: peerTransport, Timeout: peerTimeout,
-	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-}
 
 // multiroomPrefsView is the API shape of the group preferences. The stored field is the
 // inverse of keepGroups (see settings.Multiroom); the UI never sees that.
@@ -128,23 +119,23 @@ func (s *Server) followerAddress(id, ip string) string {
 	}
 
 	addr := literalIP(ip)
-	if addr == nil || !peerIPAllowed(addr) {
+	if addr == nil || !s.peerNet.allowed(addr) {
 		return ""
 	}
 
 	return (&url.URL{Scheme: "http", Host: net.JoinHostPort(addr.String(), s.downstreamPort())}).String()
 }
 
-// stepPeerVolume sets one follower delta further than from, clamped 0..100, and returns
+// stepVolume sets one follower delta further than from, clamped 0..100, and returns
 // the unclamped level. Without a known from it reads the follower's volume first.
 //
 //nolint:revive // flag-parameter: the signature is multiroom.Env's StepPeerVolume
-func stepPeerVolume(ctx context.Context, base string, delta, from int, known bool) (int, error) {
+func (pn *peerNet) stepVolume(ctx context.Context, base string, delta, from int, known bool) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, peerTimeout)
 	defer cancel()
 
 	if !known {
-		cur, err := peerVolume(ctx, base)
+		cur, err := pn.volume(ctx, base)
 		if err != nil {
 			return 0, err
 		}
@@ -159,17 +150,17 @@ func stepPeerVolume(ctx context.Context, base string, delta, from int, known boo
 		return want, nil
 	}
 
-	return want, postPeer(ctx, base, "/api/volume", map[string]int{"volume": next}, forwardedVolume())
+	return want, pn.post(ctx, base, "/api/volume", map[string]int{"volume": next}, forwardedVolume())
 }
 
-// peerVolume reads one follower's volume.
-func peerVolume(ctx context.Context, base string) (int, error) {
+// volume reads one follower's volume.
+func (pn *peerNet) volume(ctx context.Context, base string) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/volume", http.NoBody)
 	if err != nil {
 		return 0, fmt.Errorf("GET volume request: %w", err)
 	}
 
-	resp, err := peerClient.Do(req)
+	resp, err := pn.client.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("GET volume: %w", err)
 	}
@@ -192,10 +183,10 @@ func peerVolume(ctx context.Context, base string) (int, error) {
 	return *cur.Volume, nil
 }
 
-// releasePeer tells one follower to stop following: it goes back to its own snapserver
+// release tells one follower to stop following: it goes back to its own snapserver
 // and to standby (postMultiroomFollow with an empty host).
-func releasePeer(ctx context.Context, base string) error {
-	return postPeer(ctx, base, "/api/multiroom/follow", map[string]string{"host": ""}, nil)
+func (pn *peerNet) release(ctx context.Context, base string) error {
+	return pn.post(ctx, base, "/api/multiroom/follow", map[string]string{"host": ""}, nil)
 }
 
 // forwardedVolume marks a volume step the group sends on, so the follower does not send it
@@ -207,10 +198,10 @@ func forwardedVolume() http.Header {
 	return header
 }
 
-// postPeer POSTs a small JSON body to one follower and wants a 200 back.
+// post POSTs a small JSON body to one follower and wants a 200 back.
 // header is added to the request; nil adds nothing.
-func postPeer(ctx context.Context, base, path string, body any, header http.Header) error {
-	code, err := sendPeer(ctx, http.MethodPost, base, path, body, header)
+func (pn *peerNet) post(ctx context.Context, base, path string, body any, header http.Header) error {
+	code, err := pn.send(ctx, http.MethodPost, base, path, body, header)
 	if err == nil && code != http.StatusOK {
 		return &peerAnswerError{request: "POST " + path, status: fmt.Sprintf("%d %s", code, http.StatusText(code))}
 	}
@@ -218,9 +209,9 @@ func postPeer(ctx context.Context, base, path string, body any, header http.Head
 	return err
 }
 
-// sendPeer sends a small JSON body to another speaker and returns the status it answered.
+// send sends a small JSON body to another speaker and returns the status it answered.
 // header is added to the request; nil adds nothing.
-func sendPeer(ctx context.Context, method, base, path string, body any, header http.Header) (int, error) {
+func (pn *peerNet) send(ctx context.Context, method, base, path string, body any, header http.Header) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, peerTimeout)
 	defer cancel()
 
@@ -238,7 +229,7 @@ func sendPeer(ctx context.Context, method, base, path string, body any, header h
 
 	maps.Copy(req.Header, header)
 
-	resp, err := peerClient.Do(req)
+	resp, err := pn.client.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("%s %s: %w", method, path, err)
 	}

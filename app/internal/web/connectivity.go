@@ -22,14 +22,21 @@ import (
 // pairTimeout bounds a Bluetooth pairing.
 const pairTimeout = 10 * time.Second
 
-// bluetoothPresent reports whether the kernel has a Bluetooth adapter. The model cannot
+// bluetoothAdapter reports whether the kernel has a Bluetooth adapter. The model cannot
 // say: ST20s ship with and without one, and bt.sh attaches it after soundtapd starts.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var bluetoothPresent = func() bool {
+func bluetoothAdapter() bool {
 	m, _ := filepath.Glob("/sys/class/bluetooth/hci*")
 
 	return len(m) > 0
+}
+
+// bluetoothPresent is bluetoothAdapter, or what a test says in its place.
+func (s *Server) bluetoothPresent() bool {
+	if s.btPresent != nil {
+		return s.btPresent()
+	}
+
+	return bluetoothAdapter()
 }
 
 // getBluetooth answers what stock answered on /bluetoothInfo: whether there is a radio,

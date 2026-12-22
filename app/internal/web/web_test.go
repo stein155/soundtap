@@ -729,11 +729,11 @@ func TestAirPlaySecondPauseGetsItsOwnHold(t *testing.T) {
 }
 
 // An ST20 without a Bluetooth adapter must not offer Bluetooth, though its model lists it.
-//
-//nolint:paralleltest // swaps the package-level Bluetooth probe
 func TestUserSourcesHideMissingBluetooth(t *testing.T) {
-	t.Cleanup(web.SetBluetoothPresentForTest(false))
+	t.Parallel()
+
 	srv, _, _ := newServerSrv(t)
+	srv.SetBluetoothPresentForTest(false)
 	srv.ReconfigureForTest(func(o *web.Options) { o.Speaker.UserSources = []string{"AUX", "BLUETOOTH"} })
 	handler := srv.Handler()
 

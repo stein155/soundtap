@@ -19,7 +19,7 @@ const peerIdleTimeout = 3 * eventsHeartbeat
 // newHousehold wires the household stream to this speaker's hub and device registry.
 // The hub is looked up per follow, as s.hub may be set after this call in tests.
 func newHousehold(s *Server, log *slog.Logger) *household.Household {
-	return household.New(log, maxSubscribers, peerIdleTimeout, peerTransport, s.peerAddresses,
+	return household.New(log, maxSubscribers, peerIdleTimeout, s.peerNet.transport, s.peerAddresses,
 		func() (<-chan []byte, func(), bool) { return s.hub.subscribe() })
 }
 

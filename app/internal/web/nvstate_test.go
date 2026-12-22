@@ -17,7 +17,7 @@ func TestNVMultiroomServerFixtures(t *testing.T) {
 
 	const host, deviceID = "192.168.1.20", "P12345678"
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir, srv.log = t.TempDir(), quiet()
 
 	err := srv.setFollow(host, deviceID)
@@ -42,7 +42,7 @@ func TestNVMultiroomServerFixtures(t *testing.T) {
 			t.Errorf("%s: this build writes %q; a format change needs a migration (ADR 0120)", home, written)
 		}
 
-		r := new(Server)
+		r := testServer()
 
 		r.homeDir, r.log = home, quiet()
 		if h, d := r.Follow(); h != host || d != deviceID {

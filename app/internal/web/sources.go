@@ -27,8 +27,8 @@ const (
 )
 
 // dropBluetooth removes name from list when the speaker has no Bluetooth adapter.
-func dropBluetooth(list []string, name string) []string {
-	if !slices.Contains(list, name) || bluetoothPresent() {
+func (s *Server) dropBluetooth(list []string, name string) []string {
+	if !slices.Contains(list, name) || s.bluetoothPresent() {
 		return list
 	}
 
@@ -36,7 +36,7 @@ func dropBluetooth(list []string, name string) []string {
 }
 
 // availableSources are the user sources this speaker can offer right now.
-func (s *Server) availableSources() []string { return dropBluetooth(s.userSources, sourceBluetooth) }
+func (s *Server) availableSources() []string { return s.dropBluetooth(s.userSources, sourceBluetooth) }
 
 // validSource reports whether name is a source the daemon actually owns. Anything
 // else would be stored verbatim in speaker state: the amp unmutes, the arbiter takes

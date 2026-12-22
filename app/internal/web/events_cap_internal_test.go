@@ -198,7 +198,7 @@ func stalledClient(t *testing.T, handler http.Handler, path string) net.Conn {
 func TestEventStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 
 	srv.waits.sseWrite = 100 * time.Millisecond
 
@@ -220,14 +220,14 @@ func TestEventStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 func TestHouseholdStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 
 	srv.waits.sseWrite = 100 * time.Millisecond
 
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
 		return noSnapshot(), false
 	}, slog.New(slog.DiscardHandler))
-	srv.household = household.New(slog.New(slog.DiscardHandler), 1, peerIdleTimeout, peerTransport,
+	srv.household = household.New(slog.New(slog.DiscardHandler), 1, peerIdleTimeout, srv.peerNet.transport,
 		func(int) map[string]string { return nil },
 		func() (<-chan []byte, func(), bool) { return srv.hub.subscribe() })
 

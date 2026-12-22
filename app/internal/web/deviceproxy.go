@@ -94,27 +94,48 @@ func proxyTimeout(route string) time.Duration {
 	return peerTimeout
 }
 
-// peerTransport is shared, so connections to a speaker are reused across requests and a
-// dead peer's dial failure is bounded rather than waiting out the OS default.
-// Speaker peers are private addresses, so this deliberately is not SafeTransport, but the
-// address actually dialled still has to pass peerIPAllowed: a host name such as "localhost."
-// resolves past any check made on the name.
-//
-//nolint:gochecknoglobals // one connection pool shared by every request to a peer speaker
-var peerTransport = &http.Transport{
-	DialContext:         (&net.Dialer{Timeout: peerDialTimeout, Control: peerDialControl}).DialContext,
-	TLSHandshakeTimeout: peerTLSTimeout,
-	MaxIdleConnsPerHost: peerIdleConns,
-	IdleConnTimeout:     peerConnIdleTimeout,
+// peerNet is how a Server reaches its peer speakers: which addresses a peer may have, and
+// one connection pool, shared by every request to a peer, so connections to a speaker are
+// reused across requests and a dead peer's dial failure is bounded rather than waiting out
+// the OS default. Speaker peers are private addresses, so the transport deliberately is not
+// SafeTransport, but the address actually dialled still has to pass allowed: a host name
+// such as "localhost." resolves past any check made on the name.
+type peerNet struct {
+	// allowed reports whether ip may be a peer's address: privatePeerIP. Tests, whose fake
+	// peers listen on loopback, widen it.
+	allowed   func(ip net.IP) bool
+	transport *http.Transport
+	// invite follows no redirects: http.DefaultClient re-sent the POST, body and all,
+	// wherever a 307/308 pointed.
+	invite *http.Client
+	// client carries the leader-to-follower calls: invite bounded by peerTimeout. A follower
+	// answers itself or not at all.
+	client *http.Client
+}
+
+// newPeerNet is the peer network as the speaker runs it.
+func newPeerNet() *peerNet {
+	peers := &peerNet{allowed: privatePeerIP, transport: nil, invite: nil, client: nil}
+	peers.transport = &http.Transport{
+		DialContext:         (&net.Dialer{Timeout: peerDialTimeout, Control: peers.dialControl}).DialContext,
+		TLSHandshakeTimeout: peerTLSTimeout,
+		MaxIdleConnsPerHost: peerIdleConns,
+		IdleConnTimeout:     peerConnIdleTimeout,
+	}
+	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	peers.invite = &http.Client{Transport: peers.transport, CheckRedirect: noRedirect}
+	peers.client = &http.Client{Transport: peers.transport, Timeout: peerTimeout, CheckRedirect: noRedirect}
+
+	return peers
 }
 
 // errPeerAddress refuses a dial to an address no peer may have.
 var errPeerAddress = errors.New("not a peer address")
 
-// peerDialControl runs after name resolution, on the address about to be dialled.
-func peerDialControl(_, address string, _ syscall.RawConn) error {
+// dialControl runs after name resolution, on the address about to be dialled.
+func (pn *peerNet) dialControl(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
-	if err != nil || !peerIPAllowed(literalIP(host)) {
+	if err != nil || !pn.allowed(literalIP(host)) {
 		return fmt.Errorf("%w: %s", errPeerAddress, address)
 	}
 
@@ -241,7 +262,7 @@ func (s *Server) forwardToPeer(w http.ResponseWriter, r *http.Request, deviceID,
 			pr.Out.URL.RawQuery = r.URL.RawQuery
 			pr.Out.Host = target.Host
 		},
-		Transport: peerTransport,
+		Transport: s.peerNet.transport,
 		ModifyResponse: func(resp *http.Response) error {
 			sandboxForeign(resp.Header)
 
@@ -290,7 +311,7 @@ func (s *Server) peerVerified(ctx context.Context, deviceID, base string) error 
 		return fmt.Errorf("peer info request: %w", err)
 	}
 
-	resp, err := peerTransport.RoundTrip(req)
+	resp, err := s.peerNet.transport.RoundTrip(req)
 	if err != nil {
 		return fmt.Errorf("peer info: %w", err)
 	}

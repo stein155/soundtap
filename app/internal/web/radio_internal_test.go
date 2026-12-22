@@ -101,7 +101,7 @@ func radioServerWith(t *testing.T, wrap func(*countingBackend) Backend) (*Server
 	opts.NowPlaying, opts.Home, opts.Log = nowplaying.New(spk, tunein.New()), dir, log
 	opts.Speaker.Recent = recent.Open(filepath.Join(dir, "recent.json"))
 	srv := New(opts)
-	srv.peer = testPeers()
+	srv.UseTestPeers()
 	srv.WatchStandby(spk)
 	// Standby fsyncs the recent list first, which a busy CI disk can hold for seconds.
 	srv.offSlack = time.Minute

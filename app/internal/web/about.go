@@ -45,7 +45,7 @@ func (s *Server) versionInfo(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) versionData() map[string]any {
 	osVersion, osCommit := s.osBuild()
 
-	caps := dropBluetooth(s.capabilities, "bluetooth")
+	caps := s.dropBluetooth(s.capabilities, "bluetooth")
 	if caps == nil {
 		caps = []string{} // [] in JSON, never null
 	}

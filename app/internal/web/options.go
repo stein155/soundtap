@@ -135,6 +135,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.proxy = &http.Client{Timeout: publicProxyTimeout, Transport: publicOnlyTransport()}
 	srv.fw = firmware.New(opts.Log, opts.Home)
 	srv.hub = newHub(srv.pollState, opts.Log.With("comp", "events"))
+	srv.peerNet = newPeerNet()
 	srv.household = newHousehold(srv, opts.Log.With("comp", "household"))
 	srv.recovery = install.LoadRecovery(opts.Home, flash.ReadCmdline)
 	srv.configure(&opts)

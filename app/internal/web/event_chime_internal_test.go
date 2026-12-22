@@ -21,8 +21,9 @@ func chimeOf(ch chan string) string {
 	}
 }
 
-//nolint:paralleltest // it reads the package-level peer lookup other tests swap
 func TestFollowAndBluetoothConnectChime(t *testing.T) {
+	t.Parallel()
+
 	chimes := make(chan string, 4)
 	srv := testServer()
 	srv.homeDir = t.TempDir()

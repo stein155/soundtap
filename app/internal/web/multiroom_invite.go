@@ -21,16 +21,8 @@ const inviteTimeout = 20 * time.Second
 // inviteHostOK is followHostOK plus an optional port.
 var inviteHostOK = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.-]{0,253}(:\d{1,5})?$`)
 
-// inviteClient follows no redirects: http.DefaultClient re-sent the POST, body and all,
-// wherever a 307/308 pointed.
-//
-//nolint:gochecknoglobals // one connection pool shared by every request to a peer speaker
-var inviteClient = &http.Client{Transport: peerTransport, CheckRedirect: func(*http.Request, []*http.Request) error {
-	return http.ErrUseLastResponse
-}}
-
 // inviteAddrs is every address an invite's target stands for: the literal, or each address
-// its name resolves to. Each must be a peer's (peerIPAllowed): the invite is a POST made by
+// its name resolves to. Each must be a peer's (peerNet.allowed): the invite is a POST made by
 // this process, so this speaker's own loopback would pass every loopbackOnly check here,
 // and once the invite is answered the stream port opens to these addresses. nil refuses
 // the invite: localhost, a name that does not resolve, or any address outside the LAN.
@@ -64,7 +56,7 @@ func (s *Server) inviteAddrs(ctx context.Context, target string) []netip.Addr {
 
 	for idx, addr := range addrs {
 		addr = addr.WithZone("").Unmap()
-		if !peerIPAllowed(net.IP(addr.AsSlice())) {
+		if !s.peerNet.allowed(net.IP(addr.AsSlice())) {
 			return nil
 		}
 
@@ -74,9 +66,9 @@ func (s *Server) inviteAddrs(ctx context.Context, target string) []netip.Addr {
 	return addrs
 }
 
-// peerHostAllowed refuses this speaker's own loopback and every literal address that is not
-// a peer's; a name passes, and the dial checks what it resolves to (peerDialControl).
-func peerHostAllowed(target string) bool {
+// hostAllowed refuses this speaker's own loopback and every literal address that is not
+// a peer's; a name passes, and the dial checks what it resolves to (dialControl).
+func (pn *peerNet) hostAllowed(target string) bool {
 	host := target
 
 	h, _, err := net.SplitHostPort(target)
@@ -90,11 +82,11 @@ func peerHostAllowed(target string) bool {
 
 	ip := literalIP(host)
 
-	return ip == nil || peerIPAllowed(ip)
+	return ip == nil || pn.allowed(ip)
 }
 
 // ownAddress reports whether ip is one of this host's non-loopback interface addresses.
-// Loopback is peerIPAllowed's to refuse, so tests whose fake peers listen there can allow it.
+// Loopback is peerNet.allowed's to refuse, so tests whose fake peers listen there can allow it.
 func ownAddress(addr net.IP) bool {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
@@ -205,7 +197,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := inviteClient.Do(req)
+	resp, err := s.peerNet.invite.Do(req)
 	if err != nil {
 		s.fail(w, "invite speaker failed", err)
 

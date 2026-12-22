@@ -97,16 +97,10 @@ func (d *deviceRegistry) clock() time.Time {
 	return time.Now()
 }
 
-// peerIPAllowed reports whether ip may be a peer's address: a private LAN address
+// privatePeerIP reports whether ip may be a peer's address: a private LAN address
 // (RFC 1918, or an IPv6 ULA) only. Anyone on the LAN can advertise a peer over mDNS, and
 // the proxy forwards the browser's requests to it, so a public address would make this
-// speaker a relay to any host on the internet. A variable so that tests, whose fake
-// peers listen on loopback, can widen it.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var peerIPAllowed = privatePeerIP
-
-// privatePeerIP is peerIPAllowed as the speaker runs it.
+// speaker a relay to any host on the internet.
 func privatePeerIP(ip net.IP) bool { return ip != nil && ip.IsPrivate() }
 
 // literalIP is host as an IP address when it is one, nil for a name. An IPv6 literal may
@@ -133,7 +127,7 @@ func (s *Server) SetDevice(dev Device) { //nolint:gocritic // hugeParam: cmd/sou
 	dev.ID = deviceID
 	// The proxy forwards to this address, and a request it makes to loopback passes every
 	// loopbackOnly check on this speaker. Only a private LAN address is a peer.
-	if dev.IP != "" && !peerIPAllowed(literalIP(dev.IP)) {
+	if dev.IP != "" && !s.peerNet.allowed(literalIP(dev.IP)) {
 		return
 	}
 
@@ -413,7 +407,7 @@ func (s *Server) devicesHandler(w http.ResponseWriter, r *http.Request) {
 			IP:           info.IP,
 			Port:         s.selfPort(),
 			Firmware:     s.version,
-			Capabilities: dropBluetooth(s.capabilities, "bluetooth"),
+			Capabilities: s.dropBluetooth(s.capabilities, "bluetooth"),
 			Departure:    false,
 		}
 	}

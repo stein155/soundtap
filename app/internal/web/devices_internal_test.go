@@ -6,7 +6,6 @@ package web
 import (
 	"context"
 	"errors"
-	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -22,7 +21,7 @@ import (
 func TestDepartureKeepsWhatIsKnown(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 	srv.SetDevice(Device{
 		ID:           "SN1",
 		Name:         "Keuken",
@@ -86,7 +85,7 @@ func TestStaleSpeakersAreSwept(t *testing.T) {
 
 	now := time.Now()
 
-	var srv Server
+	srv := testServer()
 
 	srv.devices.now = func() time.Time { return now }
 	srv.SetDevice(Device{
@@ -134,7 +133,7 @@ func TestStaleSpeakersAreSwept(t *testing.T) {
 func TestSpeakerWithoutAnIdentityIsIgnored(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 	srv.SetDevice(Device{
 		ID:           "  ",
 		Name:         "nameless",
@@ -156,7 +155,7 @@ func TestSpeakerWithoutAnIdentityIsIgnored(t *testing.T) {
 func TestSelfWinsOverItsOwnAnnouncement(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 	srv.SetDevice(Device{
 		ID:           "SN1",
 		Name:         "old name",
@@ -208,17 +207,14 @@ func TestTheSweepOutlastsTheBrowseInterval(t *testing.T) {
 
 // Loopback and link-local addresses are never peers, and a second host cannot take over
 // an id that a live peer holds; once the holder is stale the id may move (DHCP).
-//
-//nolint:paralleltest // it swaps the package-level peer address check
 func TestDeviceRegistryRefusesHijacks(t *testing.T) {
-	defer func(f func(net.IP) bool) { peerIPAllowed = f }(peerIPAllowed)
+	t.Parallel()
 
-	peerIPAllowed = privatePeerIP
 	now := time.Now()
-
-	var srv Server
-
+	srv := testServer()
+	srv.peerNet.allowed = privatePeerIP
 	srv.devices.now = func() time.Time { return now }
+
 	for _, addr := range []string{"127.0.0.1", "169.254.1.1", "0.0.0.0", "224.0.0.251"} {
 		srv.SetDevice(Device{
 			ID:           "evil-" + addr,
@@ -286,15 +282,11 @@ func TestDeviceRegistryRefusesHijacks(t *testing.T) {
 // A rejected claimant's goodbye is not the holder's: it must neither mark the live
 // speaker departed nor open the id to the claimant's next announcement. The
 // holder's own goodbye still frees the id for a new DHCP lease.
-//
-//nolint:paralleltest // it swaps the package-level peer address check
 func TestForeignGoodbyeDoesNotFreeALivePeersID(t *testing.T) {
-	defer func(f func(net.IP) bool) { peerIPAllowed = f }(peerIPAllowed)
+	t.Parallel()
 
-	peerIPAllowed = privatePeerIP
-
-	var srv Server
-
+	srv := testServer()
+	srv.peerNet.allowed = privatePeerIP
 	srv.peerGone = func(Device) bool { return false } // the holder still answers
 	srv.SetDevice(Device{
 		ID:           "SN1",
@@ -413,11 +405,11 @@ func TestRedactSecretsCatchesJSONAndUnderscoredKeys(t *testing.T) {
 	}
 }
 
-func TestInviteRefusesLoopback(t *testing.T) { //nolint:paralleltest // it swaps the package-level peer address check
-	defer func(f func(net.IP) bool) { peerIPAllowed = f }(peerIPAllowed)
+func TestInviteRefusesLoopback(t *testing.T) {
+	t.Parallel()
 
-	peerIPAllowed = privatePeerIP
 	srv := testServer()
+	srv.peerNet.allowed = privatePeerIP
 
 	// IPv6 loopback, also with a zone that net.ParseIP would not read as an address, and
 	// the IPv4-mapped spelling of 127.0.0.1.
@@ -442,12 +434,9 @@ var errNoSuchHost = errors.New("no such host")
 
 // A name is resolved before the invite, and every address it gives must be a LAN peer's:
 // a name with one internet address among its LAN ones would open the stream port to it.
-//
-//nolint:paralleltest // it swaps the package-level peer address check
 func TestInviteResolvesNamesAndRefusesAnyPublicAddress(t *testing.T) {
-	defer func(f func(net.IP) bool) { peerIPAllowed = f }(peerIPAllowed)
+	t.Parallel()
 
-	peerIPAllowed = privatePeerIP
 	names := map[string][]netip.Addr{
 		"kitchen.local":  {netip.MustParseAddr("192.168.1.20"), netip.MustParseAddr("fd00::20")},
 		"mixed.example":  {netip.MustParseAddr("192.168.1.21"), netip.MustParseAddr("2606:4700::1111")},
@@ -455,6 +444,7 @@ func TestInviteResolvesNamesAndRefusesAnyPublicAddress(t *testing.T) {
 		"empty.example":  {},
 	}
 	srv := testServer()
+	srv.peerNet.allowed = privatePeerIP
 	srv.peer.lookup = func(_ context.Context, _, host string) ([]netip.Addr, error) {
 		addrs, ok := names[host]
 		if !ok {
@@ -482,7 +472,7 @@ func TestRenumberedSpeakerTakesOverWhenOldAddressIsGone(t *testing.T) {
 	t.Parallel()
 
 	for _, gone := range []bool{false, true} {
-		var srv Server
+		srv := testServer()
 
 		srv.peerGone = func(Device) bool { return gone }
 		srv.SetDevice(Device{
@@ -538,7 +528,7 @@ func TestPeerThatStopsAnsweringGoesOffline(t *testing.T) {
 
 	gone := true
 
-	var srv Server
+	srv := testServer()
 
 	srv.peerGone = func(Device) bool { return gone }
 	peer := Device{
@@ -589,7 +579,7 @@ func TestPeerThatStopsAnsweringGoesOffline(t *testing.T) {
 func TestHouseholdSkipsPeerPastMissLimit(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 	srv.SetDevice(Device{
 		ID:           "kitchen",
 		IP:           "192.168.1.9",

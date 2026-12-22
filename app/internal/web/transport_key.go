@@ -102,7 +102,7 @@ func (s *Server) ForwardKey(ctx context.Context, key string) error {
 
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := peerClient.Do(req)
+	resp, err := s.peerNet.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("forward key: %w", err)
 	}

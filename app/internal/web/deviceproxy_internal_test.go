@@ -32,7 +32,7 @@ func proxyTo(t *testing.T, peer http.Handler) (*Server, string) {
 		t.Fatalf("unexpected test server URL %q", backend.URL)
 	}
 
-	var srv Server
+	srv := testServer()
 
 	srv.log = quiet()
 	srv.SetDevice(Device{
@@ -47,7 +47,7 @@ func proxyTo(t *testing.T, peer http.Handler) (*Server, string) {
 	})
 	srv.devices.by["SN-keuken"].verified = backend.URL // TestProxyForwardsOnlyToTheAnnouncedSpeaker checks the check
 
-	return &srv, "SN-keuken"
+	return srv, "SN-keuken"
 }
 
 // An mDNS entry may name any private address. The proxy forwards there only once that
@@ -203,7 +203,7 @@ func TestProxyToAnUnknownDeviceIs404(t *testing.T) {
 func TestProxyToAnUnreachablePeerIs502(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 
 	srv.log = quiet()
 	srv.SetDevice(Device{
@@ -217,7 +217,7 @@ func TestProxyToAnUnreachablePeerIs502(t *testing.T) {
 		Capabilities: nil,
 	})
 
-	rec := proxyRequest(t, &srv, "GET", "/api/devices/SN-gone/api/info")
+	rec := proxyRequest(t, srv, "GET", "/api/devices/SN-gone/api/info")
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("status %d, want 502: %s", rec.Code, rec.Body.String())
 	}
@@ -226,7 +226,7 @@ func TestProxyToAnUnreachablePeerIs502(t *testing.T) {
 func TestProxyToItselfIsServedHere(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 
 	srv.log = quiet()
 	srv.ReconfigureForTest(func(o *Options) { o.Speaker.Serial = "SN-self" })
@@ -239,7 +239,7 @@ func TestProxyToItselfIsServedHere(t *testing.T) {
 		w.WriteHeader(http.StatusTeapot)
 	})
 
-	rec := proxyRequest(t, &srv, "POST", "/api/devices/SN-self/api/play/1")
+	rec := proxyRequest(t, srv, "POST", "/api/devices/SN-self/api/play/1")
 	if rec.Code != http.StatusTeapot || got != "POST /api/play/1" {
 		t.Fatalf("status %d, local saw %q; want the local route table to serve POST /api/play/1", rec.Code, got)
 	}
@@ -276,7 +276,7 @@ func TestPeersArePrivateAddressesOnly(t *testing.T) {
 		}
 	}
 
-	var srv Server
+	srv := testServer()
 
 	srv.log = quiet()
 	srv.SetDevice(Device{
@@ -290,7 +290,7 @@ func TestPeersArePrivateAddressesOnly(t *testing.T) {
 		Capabilities: nil,
 	})
 
-	if rec := proxyRequest(t, &srv, "GET", "/api/devices/SN-far/api/info"); rec.Code != http.StatusNotFound {
+	if rec := proxyRequest(t, srv, "GET", "/api/devices/SN-far/api/info"); rec.Code != http.StatusNotFound {
 		t.Fatalf("public peer registered: %d", rec.Code)
 	}
 }

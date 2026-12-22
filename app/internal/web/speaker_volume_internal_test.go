@@ -56,7 +56,7 @@ func TestNotificationCarriesTheCeilingItWasClampedTo(t *testing.T) {
 func TestClipUploadsAreReadOneAtATime(t *testing.T) {
 	t.Parallel()
 
-	var srv Server
+	srv := testServer()
 	srv.clipUpload.Lock()
 	rec := httptest.NewRecorder()
 	clip := strings.NewReader("ID3")
@@ -86,7 +86,7 @@ func TestUploadedClipsStayWithinTheirByteBudget(t *testing.T) {
 		t.Fatalf("a clip at the cap (%d) cannot fit the budget (%d)", notifyAudioMax, notifyClipBudget)
 	}
 
-	var srv Server
+	srv := testServer()
 
 	names := make([]string, 0, 5)
 	for range 5 {
@@ -127,7 +127,7 @@ func TestUploadedClipIsHeldAtItsOwnSize(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			var srv Server
+			srv := testServer()
 
 			srv.notifyBase = "http://127.0.0.1:8000"
 			srv.backend = speakerstate.New()
@@ -155,7 +155,7 @@ func TestUploadedClipIsHeldAtItsOwnSize(t *testing.T) {
 		})
 	}
 
-	var srv Server
+	srv := testServer()
 
 	srv.notifyBase = "http://127.0.0.1:8000"
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/speaker/notify",

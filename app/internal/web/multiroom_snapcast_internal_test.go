@@ -2081,12 +2081,9 @@ func TestWatchMultiroomSlowsDownInStandby(t *testing.T) {
 
 // A speaker refuses to follow itself: its own snapserver always answers, so the
 // leader-gone watchdog would never let it go.
-//
-//nolint:paralleltest // it swaps the package-level peer address check
 func TestFollowRefusesThisSpeakersOwnAddress(t *testing.T) {
-	defer func(f func(net.IP) bool) { peerIPAllowed = f }(peerIPAllowed)
+	t.Parallel()
 
-	peerIPAllowed = privatePeerIP
 	own := ""
 
 	addrs, err := net.InterfaceAddrs()
@@ -2105,18 +2102,19 @@ func TestFollowRefusesThisSpeakersOwnAddress(t *testing.T) {
 			continue
 		}
 
-		s := testServer()
-		s.homeDir = t.TempDir()
+		srv := testServer()
+		srv.peerNet.allowed = privatePeerIP
+		srv.homeDir = t.TempDir()
 		w := httptest.NewRecorder()
-		s.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
-			strings.NewReader(`{"host":"`+host+`"}`)))
+		srv.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+			"/api/multiroom/follow", strings.NewReader(`{"host":"`+host+`"}`)))
 
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("follow %q returned %d, want 400", host, w.Code)
 		}
 	}
 
-	if !followTargetAllowed("192.168.1.10") || !followTargetAllowed("keuken.local") {
+	if pn := newPeerNet(); !pn.followTargetAllowed("192.168.1.10") || !pn.followTargetAllowed("keuken.local") {
 		t.Error("another speaker's address was refused")
 	}
 }
@@ -2427,17 +2425,13 @@ func TestLateLeaveKeepsNewerFollow(t *testing.T) {
 
 // A host name that resolves to loopback passes the name check, so the dial itself refuses
 // it: the invite is a POST from this process and would pass every loopbackOnly check.
-//
-//nolint:paralleltest // it swaps the package-level peer address check
 func TestPeerDialRefusesLoopbackAliases(t *testing.T) {
-	defer func(f func(net.IP) bool) { peerIPAllowed = f }(peerIPAllowed)
+	t.Parallel()
 
-	peerIPAllowed = privatePeerIP
-
-	transport := peerTransport.Clone()
+	transport := newPeerNet().transport.Clone()
 	defer transport.CloseIdleConnections()
 
-	// Only the name lookup is replaced; the dial is peerTransport's own, with its own Control.
+	// Only the name lookup is replaced; the dial is the peer transport's own, with its own Control.
 	productionDial := transport.DialContext
 
 	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
