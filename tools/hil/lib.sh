@@ -183,7 +183,8 @@ hil_manual() {
 
 # hil_power_cycle <instruction>: cuts the speaker's power and restores it. With
 # SOUNDTAP_HIL_POWER_CYCLE set, that command does it (a switched socket); it must cut the
-# power, wait about 10 s, switch it on again and return, and its failure fails the run.
+# power, wait about 10 s, switch it on again and return within 120 s, and its failure fails
+# the run.
 # Otherwise the instruction asks a person, as hil_manual does.
 hil_power_cycle() {
 	if [ -z "${SOUNDTAP_HIL_POWER_CYCLE:-}" ]; then
@@ -191,7 +192,13 @@ hil_power_cycle() {
 		return
 	fi
 	echo "power cycle through SOUNDTAP_HIL_POWER_CYCLE" >&2
-	sh -c "${SOUNDTAP_HIL_POWER_CYCLE}" </dev/null >&2 || hil_fail "SOUNDTAP_HIL_POWER_CYCLE failed"
+	set -- sh -c "${SOUNDTAP_HIL_POWER_CYCLE}"
+	# Bounded, as every wait here: a socket that never answers must not hold the run.
+	! command -v timeout >/dev/null 2>&1 || set -- timeout 120 "$@"
+	hil_rc=0
+	"$@" </dev/null >&2 || hil_rc=$?
+	[ "${hil_rc}" = 0 ] ||
+		hil_fail "SOUNDTAP_HIL_POWER_CYCLE failed (exit ${hil_rc}); the speaker may be left without power"
 }
 
 # hil_fail <message>: stops the run, with the console's last lines when there is one.

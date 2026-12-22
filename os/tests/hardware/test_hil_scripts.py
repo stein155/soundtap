@@ -190,6 +190,15 @@ class HilScriptTest(unittest.TestCase):
         self.assertEqual((run.prompts, run.manual), (4, 1))
         self.assertEqual(sp.boots, ["PONG"] * 4)
 
+    def test_boot_soak_cold_boot_through_the_socket_command(self) -> None:
+        """With SOUNDTAP_HIL_POWER_CYCLE the soak's cold boot runs that command and asks nobody."""
+        sp, addr = self.speaker()
+        env = self.env(SOUNDTAP_HIL_POWER_CYCLE=f"echo '{CYCLE}'; sleep 0.3")
+        run = Run(sp, "boot-soak.sh", addr, str(self.stu), "0", "0", "1", env=env)
+        self.assertEqual(run.code, 0, run.stderr + run.stdout)
+        self.assertRegex(run.stdout, r"cold boot 1: up \d+s confirmed \d+s PING previous=power loss count=1 reset=cold")
+        self.assertEqual((run.manual, run.cycles), (0, 1))
+
     def test_rollback_on_a_production_image(self) -> None:
         """rollback-check.sh installs, cuts the power on four unconfirmed boots and sees the fallback stay."""
         sp, addr = self.speaker(confirm_after=2.0)
@@ -220,7 +229,7 @@ class HilScriptTest(unittest.TestCase):
         run = Run(sp, "rollback-check.sh", addr, str(self.stu),
                   env=self.env(SOUNDTAP_HIL_POWER_CYCLE="exit 3"))
         self.assertEqual(run.code, 1)
-        self.assertIn("FAIL: SOUNDTAP_HIL_POWER_CYCLE failed", run.stderr)
+        self.assertIn("FAIL: SOUNDTAP_HIL_POWER_CYCLE failed (exit 3)", run.stderr)
         self.assertEqual(sp.boots, ["PONG"])
 
     def test_a_log_on_stderr_keeps_what_came_before_a_gated_request(self) -> None:
