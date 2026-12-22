@@ -102,7 +102,7 @@ type sourceRouter struct {
 }
 
 func newSourceRouter() *sourceRouter {
-	return &sourceRouter{inFlight: atomic.Int32{}, wake: make(chan struct{}, 1)}
+	return &sourceRouter{wake: make(chan struct{}, 1)}
 }
 
 // announcementDemand moves the announcement count by delta and wakes the routing loop.

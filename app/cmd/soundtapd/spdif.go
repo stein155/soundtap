@@ -140,7 +140,7 @@ func withSPDIF(
 
 	log.Info("optical output on", "dev", spdifDev, "rate", spdifRate)
 	optical := audio.NewS32Writer(&dropWriter{fd: pipeFD, size: spdifPipeBytes}, spdifRate)
-	tee := &spdifTee{primary: sink, spdif: optical, buf: nil}
+	tee := &spdifTee{primary: sink, spdif: optical}
 
 	return tee, stop
 }

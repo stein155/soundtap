@@ -43,7 +43,7 @@ type sourceSwitch struct {
 //
 //nolint:gochecknoglobals // process-wide state: one bus, one switch, as receivers
 var switcher = &sourceSwitch{
-	mu: sync.Mutex{}, processes: receivers, busQuiet: nil, drop: nil, publish: nil, handedTo: "",
+	processes: receivers,
 }
 
 // Handoff hands the bus from previous to next and returns once next may write it. One

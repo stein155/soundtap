@@ -193,11 +193,11 @@ func readMarker(marker, want string) markerState {
 
 	switch {
 	case len(fields) == markerFields && fields[0] == want && fields[1] == "ok":
-		return markerState{installed: true, written: false, dead: false, tried: false, attempts: 0}
+		return markerState{installed: true}
 	case len(fields) == markerFields && fields[0] == want && fields[1] == "written":
-		return markerState{installed: false, written: true, dead: false, tried: false, attempts: 0}
+		return markerState{written: true}
 	case len(fields) == markerFields && fields[0] == want && fields[1] == "dead":
-		return markerState{installed: false, written: false, dead: true, tried: false, attempts: 0}
+		return markerState{dead: true}
 	case len(fields) >= 1 && fields[0] == want:
 		attempts := 1 // a marker from before the count
 
@@ -208,9 +208,9 @@ func readMarker(marker, want string) markerState {
 			}
 		}
 
-		return markerState{installed: false, written: false, dead: false, tried: true, attempts: attempts}
+		return markerState{tried: true, attempts: attempts}
 	default:
-		return markerState{installed: false, written: false, dead: false, tried: false, attempts: 0}
+		return markerState{}
 	}
 }
 

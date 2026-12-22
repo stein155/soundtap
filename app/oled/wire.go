@@ -74,7 +74,6 @@ func newWire(bus panelBus, timing *lineTiming) *wire {
 		warn: func(err error) {
 			slog.Warn("oled: SPI transfer failed, the panel's lines settle 10 ms from now on", "err", err)
 		},
-		dc: "",
 	}
 }
 

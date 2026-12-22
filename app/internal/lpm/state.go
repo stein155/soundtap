@@ -88,32 +88,14 @@ type Link struct {
 // bar woke.
 func New(home, version string) *Link {
 	link := &Link{
-		sourcePath:    filepath.Join(home, "bar-source"),
-		choiceDir:     home,
-		rebootPath:    filepath.Join(home, "lpm-reboot"),
-		resumePath:    filepath.Join(home, "lpm-resume"),
-		clockSynced:   clocksync.Synced,
-		removeFile:    os.Remove,
-		quietUntil:    atomic.Int64{},
-		version:       version,
-		bar:           atomic.Pointer[speaker.Soundbar]{},
-		now:           atomic.Pointer[speaker.Tone]{},
-		send:          atomic.Pointer[func(what string, frame []byte)]{},
-		pick:          atomic.Pointer[func(source uint32)]{},
-		ownsVolume:    atomic.Bool{},
-		outputLatency: atomic.Int32{},
-		alive:         atomic.Bool{},
-		lipSync:       atomic.Int32{},
-		lipSyncMu:     sync.Mutex{},
-		BootConfirmed: nil,
-		Problem:       nil,
+		sourcePath:  filepath.Join(home, "bar-source"),
+		choiceDir:   home,
+		rebootPath:  filepath.Join(home, "lpm-reboot"),
+		resumePath:  filepath.Join(home, "lpm-resume"),
+		clockSynced: clocksync.Synced,
+		removeFile:  os.Remove,
+		version:     version,
 
-		ResumeAfterReboot: false,
-		AudioModes:        nil,
-		CECModes:          nil,
-		HDMIInputs:        nil,
-
-		lipSyncSaved:   0,
 		persistentPath: "/run/soundtap/persistent-storage",
 	}
 	link.AudioModes = &Choice{
@@ -121,19 +103,16 @@ func New(home, version string) *Link {
 		values: map[string]uint8{
 			"direct": audioModeDirect, "normal": audioModeNormal, "dialog": audioModeDialog, "night": audioModeNight,
 		},
-		cur: atomic.Uint32{}, saveMu: sync.Mutex{}, saved: 0,
 	}
 	link.CECModes = &Choice{
-		link: link, what: "CEC mode", op: lpmCECModeSet, wide: false, file: "bar-cec-mode",
+		link: link, what: "CEC mode", op: lpmCECModeSet, file: "bar-cec-mode",
 		values: map[string]uint8{
 			"off": cecModeOff, "on": cecModeOn, "alternate": cecModeAlternate, "fine": cecModeFine,
 		},
-		cur: atomic.Uint32{}, saveMu: sync.Mutex{}, saved: 0,
 	}
 	link.HDMIInputs = &Choice{
-		link: link, what: "HDMI input button", op: lpmHDMIInputSet, wide: false, file: "bar-hdmi-input",
+		link: link, what: "HDMI input button", op: lpmHDMIInputSet, file: "bar-hdmi-input",
 		values: map[string]uint8{"none": hdmiButtonNone, "1": hdmiButton1, "2": hdmiButton2, "3": hdmiButton3},
-		cur:    atomic.Uint32{}, saveMu: sync.Mutex{}, saved: 0,
 	}
 
 	return link

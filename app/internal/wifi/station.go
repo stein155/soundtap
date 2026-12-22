@@ -221,7 +221,7 @@ func (m *Manager) attach(ctx context.Context) (*session, error) {
 			err = conn.Attach(ctx)
 			if err == nil {
 				return &session{
-					conn: conn, records: map[int]Record{}, wrongKey: false, security: false, lost: false,
+					conn: conn, records: map[int]Record{},
 				}, nil
 			}
 
@@ -501,7 +501,7 @@ func udhcpcArgs(iface, pidfile, hostname string) []string {
 // results seen so far: on the ST20 a slow join finished in the same second as the BCO's LAN
 // link came up, and this splits it into scan, association and DHCP.
 func (m *Manager) waitJoin(ctx context.Context, sess *session, saved *network) joinResult {
-	res := joinResult{joined: false, assoc: -1, took: 0, seen: nil, reason: ""}
+	res := joinResult{assoc: -1}
 	state := ""
 	// The window is wall-clock time: a poll can take seconds when wpa_supplicant waits on the
 	// ST20's BCO driver, and 90 polls then stretched "90 s" of "Connecting" to minutes.

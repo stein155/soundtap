@@ -107,7 +107,7 @@ func newAnnouncer(client *mqtt.Client, topics topicTree, disc string, info *spea
 
 	return &announcer{
 		client: client, topics: topics, disc: disc, info: info, dev: dev,
-		origin: map[string]any{"name": "SoundTap"}, mute: false,
+		origin: map[string]any{"name": "SoundTap"},
 	}
 }
 

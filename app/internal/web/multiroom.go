@@ -184,7 +184,7 @@ func (s *Server) multiroomWired(w http.ResponseWriter) bool {
 
 func (s *Server) multiroomStatus(w http.ResponseWriter, r *http.Request) (snapcast.Status, bool) {
 	if !s.multiroomWired(w) {
-		return snapcast.Status{Groups: nil}, false
+		return snapcast.Status{}, false
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), multiroomStatusTimeout)
@@ -196,7 +196,7 @@ func (s *Server) multiroomStatus(w http.ResponseWriter, r *http.Request) (snapca
 			s.fail(w, "multiroom status failed", err)
 		}
 
-		return snapcast.Status{Groups: nil}, false
+		return snapcast.Status{}, false
 	}
 
 	return status, true

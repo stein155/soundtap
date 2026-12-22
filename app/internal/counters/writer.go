@@ -36,7 +36,7 @@ type matchWriter struct {
 // Matches returns a writer that passes everything to w and counts each needle in it on c:
 // aplay's "underrun!!!" lines on their way to the log, for example.
 func Matches(w io.Writer, needle string, c *atomic.Uint64) io.Writer {
-	return &matchWriter{mu: sync.Mutex{}, w: w, needle: []byte(needle), c: c, tail: nil}
+	return &matchWriter{w: w, needle: []byte(needle), c: c}
 }
 
 func (m *matchWriter) Write(chunk []byte) (int, error) {

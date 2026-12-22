@@ -29,7 +29,7 @@ func (s *Server) setPosition(w http.ResponseWriter, r *http.Request) {
 		Source     string `json:"source"`
 		PositionMs int    `json:"positionMs"`
 		DurationMs int    `json:"durationMs"`
-	}{DurationMs: -1, Source: "", PositionMs: 0}
+	}{DurationMs: -1}
 
 	err := decodeJSON(w, r, tinyBody, &body)
 	if err != nil {

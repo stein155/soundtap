@@ -26,7 +26,7 @@ type Alarm struct {
 // DefaultAlarm is what an alarm that was never set looks like to the UI.
 //
 //nolint:gochecknoglobals // other packages compare against it; nothing assigns to it
-var DefaultAlarm = Alarm{Enabled: false, Time: "07:00", Slot: 1, Timezone: ""}
+var DefaultAlarm = Alarm{Time: "07:00", Slot: 1}
 
 // Why an alarm is refused; the text is what the web UI shows.
 var (

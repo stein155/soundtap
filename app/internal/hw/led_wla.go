@@ -65,7 +65,7 @@ const (
 func wlaSolid(level int) []wlaStep { return []wlaStep{{ms: wlaSolidMS, level: level}} }
 
 func wlaBlink(ms, level int) []wlaStep {
-	return []wlaStep{{ms: ms, level: level}, {ms: ms, level: 0}}
+	return []wlaStep{{ms: ms, level: level}, {ms: ms}}
 }
 
 // wlaLEDPattern is the whole of CLedViewBinkyInterface::SetLed that this box can

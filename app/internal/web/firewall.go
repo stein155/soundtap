@@ -92,8 +92,6 @@ func NewFirewallCheck(profileFile string, run CommandRunner, log *slog.Logger) *
 
 	return &FirewallCheck{
 		profileFile: profileFile, run: run, log: log, now: time.Now,
-		mu: sync.Mutex{}, checked: time.Time{}, state: "", reason: "",
-		detailChecked: time.Time{}, detailHash: "", detailNets: nil,
 	}
 }
 

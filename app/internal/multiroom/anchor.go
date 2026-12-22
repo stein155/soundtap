@@ -32,7 +32,7 @@ type AnchorDemand struct {
 // changed, without the lock held, whenever Wanted may have turned: at a Want that starts
 // the demand, and when the hold runs out.
 func NewAnchorDemand(hold time.Duration, changed func()) *AnchorDemand {
-	return &AnchorDemand{hold: hold, changed: changed, mu: sync.Mutex{}, until: time.Time{}, timer: nil}
+	return &AnchorDemand{hold: hold, changed: changed}
 }
 
 // Want starts the anchor if it is not running and keeps it for the hold from now.

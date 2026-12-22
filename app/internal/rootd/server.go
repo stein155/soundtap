@@ -39,11 +39,11 @@ type Command struct {
 
 // program is a Command with no descriptors that runs to its end.
 func program(name string, args ...string) *Command {
-	return &Command{Name: name, Args: args, Stdin: nil, Extra: nil, Detach: false}
+	return &Command{Name: name, Args: args}
 }
 
 // answer is a Response with only the command's output.
-func answer(out string) Response { return Response{Out: out, Value: 0, Exit: 0, Error: ""} }
+func answer(out string) Response { return Response{Out: out} }
 
 // The refusals of a request. A message with values reads them around its sentinel, as it
 // always has: soundtapd shows it.
@@ -120,8 +120,7 @@ type Server struct {
 // NewServer is the helper as the speaker runs it, for soundtapd's uid and gid.
 func NewServer(log *slog.Logger, uid, gid int) *Server {
 	return &Server{
-		nand: sync.Mutex{},
-		Log:  log, UID: uid, GID: gid,
+		Log: log, UID: uid, GID: gid,
 		Run:         runCommand,
 		Layout:      liveLayout,
 		RTC:         flash.DevRTC{},
@@ -416,7 +415,7 @@ func descriptors(req *Request, files []*os.File) (*os.File, []*os.File, error) {
 func (s *Server) readMcASP() (Response, error) {
 	gblctlx, idle, err := s.McASP()
 
-	resp := Response{Out: "", Value: gblctlx, Exit: 0, Error: ""}
+	resp := Response{Value: gblctlx}
 	if idle {
 		resp.Out = "idle"
 	}
@@ -434,10 +433,10 @@ func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 	case OpBootCountRead:
 		value, err := s.RTC.ReadScratch2()
 		if err != nil {
-			return Response{Out: "", Value: value, Exit: 0, Error: ""}, fmt.Errorf("reading SCRATCH2: %w", err)
+			return Response{Value: value}, fmt.Errorf("reading SCRATCH2: %w", err)
 		}
 
-		return Response{Out: "", Value: value, Exit: 0, Error: ""}, nil
+		return Response{Value: value}, nil
 	case OpBootCountClear:
 		err := s.RTC.ClearScratch2()
 		if err != nil {
@@ -494,7 +493,7 @@ func (s *Server) btCtl(ctx context.Context, verb string) (Response, error) {
 	out, err := s.Run(btCtx, program("sh", s.BTCtl, verb))
 
 	if exit, ok := errors.AsType[*ExitError](err); ok {
-		return Response{Out: out, Value: 0, Exit: exit.Code, Error: ""}, nil
+		return Response{Out: out, Exit: exit.Code}, nil
 	}
 
 	return answer(out), err
@@ -759,7 +758,7 @@ func (s *Server) gpioLineOf(gpio int) (gpioLine, error) {
 
 		target, err := filepath.EvalSymlinks(chip)
 		if err != nil {
-			return gpioLine{bank: "", line: 0}, fmt.Errorf("gpio%d: %w", gpio, err)
+			return gpioLine{}, fmt.Errorf("gpio%d: %w", gpio, err)
 		}
 
 		for _, bank := range gpioBanks() {
@@ -768,10 +767,10 @@ func (s *Server) gpioLineOf(gpio int) (gpioLine, error) {
 			}
 		}
 
-		return gpioLine{bank: "", line: 0}, fmt.Errorf("gpio%d %w", gpio, errNotSoCBank)
+		return gpioLine{}, fmt.Errorf("gpio%d %w", gpio, errNotSoCBank)
 	}
 
-	return gpioLine{bank: "", line: 0}, fmt.Errorf("%w gpio%d", errNoGPIOChip, gpio)
+	return gpioLine{}, fmt.Errorf("%w gpio%d", errNoGPIOChip, gpio)
 }
 
 func readInt(path string) (int, error) {

@@ -77,7 +77,7 @@ func fields(data []byte) ([]field, error) {
 		}
 
 		data = data[size:]
-		got := field{num: int(key >> 3), wire: int(key & 7), v: 0, b: nil}
+		got := field{num: int(key >> 3), wire: int(key & 7)}
 
 		switch got.wire {
 		case wireVarint:

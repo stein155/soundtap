@@ -50,7 +50,7 @@ func New(file string) *Store {
 	_ = os.Remove(file)
 	_ = os.Remove(file + tmpSuffix)
 
-	return &Store{file: file, mu: sync.Mutex{}, version: "", typ: ""}
+	return &Store{file: file}
 }
 
 // kind is the media type of a JPEG or PNG, "" for anything else: a browser is only ever

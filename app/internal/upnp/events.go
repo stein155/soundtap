@@ -131,7 +131,7 @@ func (e *eventer) load(now time.Time) {
 			}
 
 			e.subs[sid] = &subscription{
-				service: sub.Service, callback: sub.Callback, expires: sub.Expires, seq: sub.Seq, sent: "",
+				service: sub.Service, callback: sub.Callback, expires: sub.Expires, seq: sub.Seq,
 			}
 		}
 	}
@@ -230,7 +230,7 @@ func (e *eventer) add(req *http.Request, service string, timeout time.Duration) 
 
 	sid := newSID()
 	e.subs[sid] = &subscription{
-		service: service, callback: callback, expires: time.Now().Add(timeout), seq: 0, sent: "",
+		service: service, callback: callback, expires: time.Now().Add(timeout),
 	}
 
 	return sid, http.StatusOK

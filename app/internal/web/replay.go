@@ -81,7 +81,7 @@ func (c *replayCache) claim(key string, now time.Time) (*replayed, bool, bool) {
 		return nil, false, false
 	}
 
-	entry = &replayed{done: make(chan struct{}), at: now, status: 0, header: nil, body: nil, whole: false}
+	entry = &replayed{done: make(chan struct{}), at: now}
 	c.m[key] = entry
 
 	return entry, false, true
@@ -133,7 +133,7 @@ func (c *replayCache) replay(next http.Handler) http.Handler {
 			return
 		}
 
-		rec := &recorder{ResponseWriter: w, status: http.StatusOK, buf: bytes.Buffer{}, over: false}
+		rec := &recorder{ResponseWriter: w, status: http.StatusOK}
 		returned := false
 
 		defer func() {

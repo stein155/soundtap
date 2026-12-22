@@ -80,7 +80,7 @@ type Env struct {
 }
 
 // NewEnv returns an empty environment, for building one up entry by entry.
-func NewEnv() *Env { return &Env{order: nil, vals: map[string]string{}} }
+func NewEnv() *Env { return &Env{vals: map[string]string{}} }
 
 // ParseLegacy reads the single 8 KiB copy at the start of a NAND.U-Boot-Env dump:
 // Bose's environment, and ours before the redundant one.

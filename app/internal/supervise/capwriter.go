@@ -35,8 +35,8 @@ type capWriter struct {
 
 func newCapWriter(w io.Writer, name string, budget int) *capWriter {
 	return &capWriter{
-		mu: sync.Mutex{}, w: w, name: name, budget: budget,
-		left: 0, window: time.Time{}, dropped: 0, now: time.Now,
+		w: w, name: name, budget: budget,
+		now: time.Now,
 	}
 }
 

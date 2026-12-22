@@ -28,7 +28,7 @@ type Client struct {
 }
 
 // NewClient talks to the helper at path.
-func NewClient(path string) *Client { return &Client{Path: path, LocalRun: nil} }
+func NewClient(path string) *Client { return &Client{Path: path} }
 
 // How long the client waits for an answer: a NAND operation may erase and write a whole
 // partition.
@@ -216,8 +216,7 @@ func (c *Client) simple(r *Request) error {
 // request is a Request for op with no arguments.
 func request(op string) *Request {
 	return &Request{
-		Op: op, MTD: 0, Offset: 0, Blocks: 0, Skip: 0, Pad: false, Size: 0, Copies: nil,
-		On: false, Name: "", GPIO: 0, Input: false, Lock: false,
+		Op: op,
 	}
 }
 

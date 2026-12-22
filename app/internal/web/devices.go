@@ -163,7 +163,7 @@ func (s *Server) SetDevice(dev Device) { //nolint:gocritic // hugeParam: cmd/sou
 		return
 	}
 
-	rec := &deviceRecord{device: dev, seen: now, probing: false, misses: 0, verified: ""}
+	rec := &deviceRecord{device: dev, seen: now}
 	// The browser re-reports a peer whether it is there or not, so a report clears nothing.
 	if old := s.devices.by[deviceID]; old != nil && old.device.IP == dev.IP {
 		rec.misses = old.misses
@@ -292,7 +292,7 @@ func (s *Server) takeOverIfGone(ctx context.Context, old, next *Device) {
 	rec.probing = false
 	if gone && rec.device.IP == old.IP {
 		s.devices.by[old.ID] = &deviceRecord{
-			device: *next, seen: s.devices.clock(), probing: false, misses: 0, verified: "",
+			device: *next, seen: s.devices.clock(),
 		}
 	}
 }
@@ -408,7 +408,6 @@ func (s *Server) devicesHandler(w http.ResponseWriter, r *http.Request) {
 			Port:         s.selfPort(),
 			Firmware:     s.version,
 			Capabilities: s.dropBluetooth(s.capabilities, "bluetooth"),
-			Departure:    false,
 		}
 	}
 

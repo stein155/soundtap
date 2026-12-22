@@ -92,14 +92,14 @@ func (l *stockLookups) findByName(
 	}
 
 	if ctx.Err() != nil {
-		return nameHit{route: "", station: "", location: "", logo: ""}, false, errors.Join(failed, ctx.Err())
+		return nameHit{}, false, errors.Join(failed, ctx.Err())
 	}
 
 	listed, err := l.searchByName(ctx, preset.Name)
 	if err != nil {
 		log.Info("Radio Browser search by the preset's name failed", "err", err)
 
-		return nameHit{route: "", station: "", location: "", logo: ""}, false, errors.Join(failed, err)
+		return nameHit{}, false, errors.Join(failed, err)
 	}
 
 	if station, ok := radioBrowserMatch(listed, preset.Name, preset.Logo, l.country()); ok {
@@ -109,7 +109,7 @@ func (l *stockLookups) findByName(
 		}, true, nil
 	}
 
-	return nameHit{route: "", station: "", location: "", logo: ""}, false, failed
+	return nameHit{}, false, failed
 }
 
 // sameName reports whether two station names are the same, ignoring case and spacing.
@@ -131,7 +131,7 @@ func tuneInMatch(stations []tunein.Station, name string) (tunein.Station, bool) 
 		}
 
 		if found && station.ID != match.ID {
-			return tunein.Station{ID: "", Name: "", Logo: "", Bitrate: "", NowPlaying: ""}, false
+			return tunein.Station{}, false
 		}
 
 		match, found = station, true

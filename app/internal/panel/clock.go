@@ -85,7 +85,7 @@ func clockScreenEvery(
 		} else {
 			at := time.Now().In(zone)
 			if draw, key := standbyFrame(at, now.Hour12); key != last {
-				disp.SetStandby(display.Content{Frame: draw(), Fade: 0})
+				disp.SetStandby(display.Content{Frame: draw()})
 
 				last, shown = key, true
 			}

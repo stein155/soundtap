@@ -150,11 +150,11 @@ const (
 // ParsePollReply checks and decodes a poll reply.
 func ParsePollReply(frame []byte) (PollReply, error) {
 	if len(frame) != pollReplyLen || frame[0] != clientPollReply {
-		return PollReply{Zone: 0, Room: 0, Muted: false, Volume: 0}, fmt.Errorf("%w: % x", errNotPollReply, frame)
+		return PollReply{}, fmt.Errorf("%w: % x", errNotPollReply, frame)
 	}
 
 	if Checksum(frame) != 0 {
-		return PollReply{Zone: 0, Room: 0, Muted: false, Volume: 0}, ErrChecksum
+		return PollReply{}, ErrChecksum
 	}
 
 	return PollReply{

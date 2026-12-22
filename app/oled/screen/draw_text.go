@@ -54,7 +54,7 @@ func (fc face) glyphFor(r rune, phase int) glyph {
 	start, ok := fc.glyphs[r]
 	if !ok {
 		if start, ok = fc.glyphs['?']; !ok {
-			return glyph{x: 0, y: 0, w: 0, h: 0, left: 0, top: 0, adv: 0}
+			return glyph{}
 		}
 	}
 
@@ -103,7 +103,7 @@ func isThaiTall(r rune) bool {
 func (fc face) thaiForm(ctx *thaiContext, char rune, phase int) glyph {
 	plain := fc.glyphFor(char, phase)
 	if !isThaiMark(char) {
-		*ctx = thaiContext{tall: 0, above: 0}
+		*ctx = thaiContext{}
 		if isThaiTall(char) {
 			ctx.tall = char
 		}

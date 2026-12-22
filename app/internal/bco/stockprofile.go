@@ -360,7 +360,7 @@ func stockProfileFrom(settings map[uint16]string) (StockProfile, error) {
 	case "WPAPSK", "WPA2PSK", "WPAWPA2PSK":
 	case "NONE":
 		// An open network: stock may keep a passphrase from before, which is not used.
-		return StockProfile{SSID: ssid, Passphrase: "", WEP: false, WEPKeyIndex: 0}, nil
+		return StockProfile{SSID: ssid}, nil
 	case "WEP":
 		return stockWEPProfile(settings, &layout, active, ssid)
 	default:
@@ -372,7 +372,7 @@ func stockProfileFrom(settings map[uint16]string) (StockProfile, error) {
 		return StockProfile{}, notImportable("the passphrase of %q is not a WPA passphrase", ssid)
 	}
 
-	return StockProfile{SSID: ssid, Passphrase: pass, WEP: false, WEPKeyIndex: 0}, nil
+	return StockProfile{SSID: ssid, Passphrase: pass}, nil
 }
 
 // stockWEPProfile takes a WEP profile's key: the one its key index names, an index that was

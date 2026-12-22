@@ -82,7 +82,7 @@ type lebSum struct {
 }
 
 func newRootfsDigest(peb, partition int64) *rootfsDigest {
-	digest := &rootfsDigest{peb: 0, lebs: 0, buf: nil, vols: map[uint32]*volumeDigest{}, err: nil}
+	digest := &rootfsDigest{vols: map[uint32]*volumeDigest{}}
 	if peb <= 0 || partition < peb {
 		digest.err = errGeometryUnknown
 
@@ -158,7 +158,7 @@ func (d *rootfsDigest) eraseblock(peb []byte) error {
 
 	volume := d.vols[volID]
 	if volume == nil {
-		volume = &volumeDigest{leb: leb, static: volType == ubiStatic, sums: nil}
+		volume = &volumeDigest{leb: leb, static: volType == ubiStatic}
 		d.vols[volID] = volume
 	}
 

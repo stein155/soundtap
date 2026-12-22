@@ -45,7 +45,6 @@ func daemon(name, bin string, args func() []string) supervise.Spec {
 func daemonAs(users map[string]string, name, bin string, args func() []string) supervise.Spec {
 	return supervise.Spec{
 		Name: name, Bin: bin, Args: args, Env: procEnv()[name], User: users[name], Caps: procCaps()[name],
-		Out: nil,
 	}
 }
 

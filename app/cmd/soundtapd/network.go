@@ -316,7 +316,7 @@ func interfaceIPs() []ifaceIPs {
 			continue
 		}
 
-		entry := ifaceIPs{name: iface.Name, flags: iface.Flags, ips: nil}
+		entry := ifaceIPs{name: iface.Name, flags: iface.Flags}
 
 		for _, addr := range addrs {
 			if ipNet, ok := addr.(*net.IPNet); ok {

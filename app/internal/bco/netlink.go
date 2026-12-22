@@ -113,7 +113,6 @@ func scmFlasher(port io.ReadWriter, power func(on bool) error, log io.Writer) *F
 
 			return UploadTFTP(ctx, image)
 		},
-		Scale: 0,
 	}
 }
 
@@ -215,7 +214,7 @@ func lanLink(ctx context.Context) link {
 		}
 
 		mac, _ := os.ReadFile("/sys/class/net/" + netdev + "/address")
-		lan := link{MAC: strings.TrimSpace(string(mac)), Addrs: nil, GW: ""}
+		lan := link{MAC: strings.TrimSpace(string(mac))}
 
 		out, _ := ip(ctx, "-4", "-o", "addr", "show", "dev", netdev)
 		for f := range strings.SplitSeq(out, "\n") {
@@ -236,7 +235,7 @@ func lanLink(ctx context.Context) link {
 		}
 	}
 
-	return link{MAC: "", Addrs: nil, GW: ""}
+	return link{}
 }
 
 // restoreLAN waits for the app's link (same MAC) to come back and re-applies what it had.

@@ -147,12 +147,10 @@ type loopState struct {
 func New(log *slog.Logger, name func() string, hooks Hooks) *Agent {
 	return &Agent{
 		log: log, now: time.Now, bus: sysbus.Address, name: name, hooks: hooks,
-		mu: sync.Mutex{}, conn: nil, until: time.Time{}, closing: false, alias: "",
-		playerStates: nil, phoneBack: make(chan struct{}), departed: map[dbus.ObjectPath]bool{},
-		audioDevices: map[dbus.ObjectPath]bool{}, phone: "", takenOver: map[dbus.ObjectPath]time.Time{},
+		phoneBack: make(chan struct{}), departed: map[dbus.ObjectPath]bool{},
+		audioDevices: map[dbus.ObjectPath]bool{}, takenOver: map[dbus.ObjectPath]time.Time{},
 		loop: loopState{
-			backlog: nil, seen: map[dbus.ObjectPath]uint64{}, gen: 0, dropped: 0, resyncDue: false,
-			resyncWait: false,
+			seen: map[dbus.ObjectPath]uint64{},
 		},
 	}
 }

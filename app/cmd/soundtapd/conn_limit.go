@@ -38,11 +38,8 @@ type connLimit struct {
 func limitConns(listener net.Listener) *connLimit {
 	return &connLimit{
 		Listener: listener,
-		mu:       sync.Mutex{},
-		total:    0,
 		byAddr:   map[string]int{},
 		idle:     map[*limitedConn]uint64{},
-		seq:      0,
 	}
 }
 
@@ -83,7 +80,7 @@ func (l *connLimit) Accept() (net.Conn, error) {
 			continue
 		}
 
-		limited := &limitedConn{Conn: conn, host: host, release: nil}
+		limited := &limitedConn{Conn: conn, host: host}
 		limited.release = sync.OnceFunc(func() { l.release(host, limited) })
 
 		return limited, nil

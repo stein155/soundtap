@@ -340,7 +340,7 @@ func LegacyFitOf(env *ubootenv.Env) LegacyFit {
 
 	keys := legacyEnvKeys()
 	// Used starts at the CRC and the empty entry that ends the list.
-	fit := LegacyFit{Used: 4 + 1, Left: 0, LeftOut: nil, Retired: nil, Unknown: nil} //nolint:mnd // as above
+	fit := LegacyFit{Used: 4 + 1} //nolint:mnd // as above
 
 	var left []string
 

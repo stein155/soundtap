@@ -133,15 +133,10 @@ type Master struct {
 // NewMaster is a master on port.
 func NewMaster(port Port, events func(Event)) *Master {
 	return &Master{
-		port:    port,
-		Events:  events,
-		mu:      sync.Mutex{},
-		queue:   nil,
-		own:     nil,
-		rooms:   [roomCount]roomState{},
-		nextIdx: 0,
-		sleep:   time.Sleep,
-		now:     time.Now,
+		port:   port,
+		Events: events,
+		sleep:  time.Sleep,
+		now:    time.Now,
 	}
 }
 
@@ -422,7 +417,7 @@ func (m *Master) dispatch(room byte, frame []byte) {
 	case clientPollReply:
 		reply, err := ParsePollReply(frame)
 		if err == nil {
-			m.Events(Event{Room: room, Poll: &reply, Query: nil, QueryOf: 0, Datagram: nil})
+			m.Events(Event{Room: room, Poll: &reply})
 		}
 	case clientQueryReply, clientQueryReply2:
 		if len(frame) >= 3 && m.lastQuery(room) == QuerySpeakerType {
@@ -431,11 +426,11 @@ func (m *Master) dispatch(room byte, frame []byte) {
 			m.mu.Unlock()
 		}
 
-		m.Events(Event{Room: room, Poll: nil, Query: frame, QueryOf: m.lastQuery(room), Datagram: nil})
+		m.Events(Event{Room: room, Query: frame, QueryOf: m.lastQuery(room)})
 	case clientDatagram:
 		datagram, err := ParseP2PDatagram(frame)
 		if err == nil {
-			m.Events(Event{Room: room, Poll: nil, Query: nil, QueryOf: 0, Datagram: datagram})
+			m.Events(Event{Room: room, Datagram: datagram})
 		}
 	default:
 		// Nothing the session takes.

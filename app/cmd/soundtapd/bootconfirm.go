@@ -63,14 +63,11 @@ type bootGate struct {
 
 func newBootGate() *bootGate {
 	return &bootGate{
-		bco:           nil,
-		bcoOnce:       sync.Once{},
-		attempted:     make(chan struct{}),
-		attemptedOnce: sync.Once{},
-		netDir:        netSysDir,
-		after:         bootConfirmAfter,
-		poll:          bootConfirmPoll,
-		backoff:       bootConfirmBackoff,
+		attempted: make(chan struct{}),
+		netDir:    netSysDir,
+		after:     bootConfirmAfter,
+		poll:      bootConfirmPoll,
+		backoff:   bootConfirmBackoff,
 	}
 }
 

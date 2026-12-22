@@ -78,9 +78,7 @@ func Open(path string, handle func(cmd string) string) (*Server, error) {
 		Path:     path,
 		sock:     sock,
 		handle:   handle,
-		mu:       sync.Mutex{},
 		attached: map[string]*net.UnixAddr{},
-		cmds:     nil,
 		done:     make(chan struct{}),
 	}
 	safego.Go("wpactrltest-serve", srv.serve)

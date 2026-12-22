@@ -86,8 +86,7 @@ func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error)
 	}
 
 	dev := &spiOLED{
-		panelState: panelState{latest: nil, contrast: FullContrast, on: false},
-		spi:        nil, ce: nil, reset: nil, dc: nil, wire: nil,
+		panelState: panelState{contrast: FullContrast},
 	}
 
 	defer func() {
@@ -151,7 +150,7 @@ func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error)
 		}
 	}
 
-	err = dev.wire.send([]wireStep{{data: false, buf: init}})
+	err = dev.wire.send([]wireStep{{buf: init}})
 	if err != nil {
 		return nil, fmt.Errorf("oled: init: %w", err)
 	}

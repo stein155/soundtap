@@ -115,7 +115,7 @@ type peerNet struct {
 
 // newPeerNet is the peer network as the speaker runs it.
 func newPeerNet() *peerNet {
-	peers := &peerNet{allowed: privatePeerIP, transport: nil, invite: nil, client: nil}
+	peers := &peerNet{allowed: privatePeerIP}
 	peers.transport = &http.Transport{
 		DialContext:         (&net.Dialer{Timeout: peerDialTimeout, Control: peers.dialControl}).DialContext,
 		TLSHandshakeTimeout: peerTLSTimeout,

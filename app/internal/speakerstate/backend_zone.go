@@ -19,7 +19,7 @@ func (s *Speaker) GetZone(ctx context.Context) (*speaker.Zone, error) {
 	s.lock()
 	defer s.unlock()
 
-	zone := &speaker.Zone{Master: strings.TrimSpace(s.zoneMaster), Members: nil}
+	zone := &speaker.Zone{Master: strings.TrimSpace(s.zoneMaster)}
 	for _, member := range s.zoneMembers {
 		id := strings.TrimSpace(member.deviceID)
 		if id == "" {

@@ -33,7 +33,7 @@ const (
 	maxVolume = 100
 )
 
-func newStateCache() *stateCache { return &stateCache{mu: sync.Mutex{}, last: map[string]string{}} }
+func newStateCache() *stateCache { return &stateCache{last: map[string]string{}} }
 
 // publish sends value retained on topic, unless it equals the last one sent; a topic not
 // sent on this connection yet always goes out, empty values too: the broker may still

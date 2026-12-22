@@ -151,7 +151,7 @@ func readPendingStockPresets(path string) (pendingStockFile, error) {
 
 	err = json.Unmarshal(data, &file)
 	if err != nil {
-		return pendingStockFile{Version: 0, Presets: nil}, fmt.Errorf("parse %s: %w", path, err)
+		return pendingStockFile{}, fmt.Errorf("parse %s: %w", path, err)
 	}
 
 	if file.Version != stockPendingVersion {
@@ -258,8 +258,6 @@ func startStockPresetLookups(
 		synced:     clocksync.Synced,
 		buildEpoch: readBuildEpoch(buildEpochPath),
 		log:        log.With("comp", "stock-presets"),
-		mu:         sync.Mutex{},
-		closed:     false,
 		cancel:     cancel,
 	}
 

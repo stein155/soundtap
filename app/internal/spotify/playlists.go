@@ -91,7 +91,7 @@ func (a plAttributes) artwork() string {
 func (m *plMeta) norm(uri string) Playlist {
 	return Playlist{
 		URI: uri, Name: strings.TrimSpace(m.Attributes.Name), Owner: m.OwnerUsername,
-		Artwork: m.Attributes.artwork(), Total: m.Length, Tracks: nil,
+		Artwork: m.Attributes.artwork(), Total: m.Length,
 	}
 }
 

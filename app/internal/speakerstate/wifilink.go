@@ -73,7 +73,7 @@ func readWifiLink(ctx context.Context, files wifiFiles) (wifiLink, bool) {
 	if os.Getenv("SOUNDTAP_WIFI_MODE") == wifiModeBCO {
 		ssid, err := bco.CurrentSSID(ctx, os.Getenv("SOUNDTAP_BCO_TTY"))
 
-		return wifiLink{ssid: ssid, wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}}, err == nil
+		return wifiLink{ssid: ssid}, err == nil
 	}
 
 	cctx, cancel := context.WithTimeout(ctx, wpaTimeout)
@@ -81,18 +81,18 @@ func readWifiLink(ctx context.Context, files wifiFiles) (wifiLink, bool) {
 
 	client, err := wpactrl.Dial(files.wpaPath, files.wpaClientDir)
 	if err != nil {
-		return wifiLink{ssid: "", wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}}, false
+		return wifiLink{}, false
 	}
 	defer client.Close()
 
 	out, err := client.Request(cctx, "STATUS")
 	if err != nil {
-		return wifiLink{ssid: "", wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}}, false
+		return wifiLink{}, false
 	}
 
 	ssid, associated := parseWpaStatus(out)
 	if !associated {
-		return wifiLink{ssid: "", wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}}, true
+		return wifiLink{}, true
 	}
 
 	return wifiLink{ssid: ssid, wifiSignal: readWifiSignal(cctx, client)}, true
@@ -132,7 +132,7 @@ func parseWpaStatus(out string) (string, bool) {
 func readWifiSignal(ctx context.Context, c *wpactrl.Conn) wifiSignal {
 	out, err := c.Request(ctx, "SIGNAL_POLL")
 	if err != nil {
-		return wifiSignal{signal: "", dbm: 0, mbps: 0, mhz: 0}
+		return wifiSignal{}
 	}
 
 	return parseWifiSignal(out)
@@ -165,7 +165,7 @@ func parseWifiSignal(out string) wifiSignal {
 	}
 
 	if sig.signal == "" {
-		return wifiSignal{signal: "", dbm: 0, mbps: 0, mhz: 0}
+		return wifiSignal{}
 	}
 
 	return sig

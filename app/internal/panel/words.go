@@ -16,7 +16,7 @@ type st20Lang struct {
 }
 
 // st20English is the English table: no words, so every text stays as it is written.
-func st20English() st20Lang { return st20Lang{words: nil} }
+func st20English() st20Lang { return st20Lang{} }
 
 // st20Words is keyed by language, then by the English text.
 //

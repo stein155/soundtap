@@ -57,20 +57,6 @@ func New(ctx context.Context, fbPath string, standby func(context.Context) bool,
 		standby: standby,
 		log:     log,
 
-		mu:             sync.Mutex{},
-		standbyFrame:   nil,
-		npFrame:        nil,
-		npFade:         0,
-		overlayFrame:   nil,
-		overlayFade:    0,
-		transientFrame: nil,
-		transientUntil: time.Time{},
-		alertFrame:     nil,
-		alertUntil:     time.Time{},
-		shown:          nil,
-		shownFade:      0,
-		drawnAt:        time.Time{},
-
 		wake: make(chan struct{}, 1),
 		done: make(chan struct{}),
 	}
@@ -302,7 +288,7 @@ func (m *Manager) wanted(ctx context.Context) shownContent {
 	m.mu.Lock()
 	alert, transient := m.timed(time.Now())
 	standbyFrame, npFrame, overlay := m.standbyFrame, m.npFrame, m.overlayFrame
-	out := shownContent{want: nil, shown: m.shown, wantFade: 0, shownFade: m.shownFade}
+	out := shownContent{shown: m.shown, shownFade: m.shownFade}
 	npFade, overlayFade := m.npFade, m.overlayFade
 	m.mu.Unlock()
 

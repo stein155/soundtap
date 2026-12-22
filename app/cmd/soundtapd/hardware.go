@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-	"sync"
 	"sync/atomic"
 
 	"github.com/stein155/soundtap/app/internal/hw"
@@ -70,7 +69,7 @@ func newAmpControl(lines *hw.Amp, marker string) *ampControl {
 		lines: lines, fault: hw.NewAmpFault(board.AmpFaultGPIO), dc: hw.NewDCOffset(board.DCOffset),
 		parked: atomic.Bool{}, marker: marker, controlled: board.STM32Amp, gate: atomic.Pointer[func() bool]{},
 		sa5: atomic.Pointer[stm32amp.Supervisor]{}, thermal: atomic.Pointer[float64]{},
-		trim: sourceTrim{Mutex: sync.Mutex{}, arb: nil, source: ""},
+		trim: sourceTrim{},
 	}
 }
 

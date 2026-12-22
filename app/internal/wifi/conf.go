@@ -76,7 +76,7 @@ type Record struct {
 // typed; otherwise a 64-digit hex key is the key itself, anything else a passphrase.
 func NewRecord(ssid, security, psk string) Record {
 	rec := Record{
-		SSIDB64: base64.StdEncoding.EncodeToString([]byte(ssid)), PSKB64: "", HexPSK: "", Security: "", WEPKeyIndex: 0,
+		SSIDB64: base64.StdEncoding.EncodeToString([]byte(ssid)),
 	}
 
 	switch {
@@ -255,7 +255,7 @@ func ParseKnown(b []byte) []Record {
 			return s
 		}
 		rec := Record{
-			SSIDB64: fields[0], PSKB64: orNone(fields[1]), HexPSK: orNone(fields[2]), Security: "", WEPKeyIndex: 0,
+			SSIDB64: fields[0], PSKB64: orNone(fields[1]), HexPSK: orNone(fields[2]),
 		}
 
 		if len(fields) > 3 && fields[3] == SecurityWEP {
@@ -418,7 +418,7 @@ func decode(rec Record) (network, error) {
 		return none, errBadConf
 	}
 
-	decoded := network{rec: rec, ssid: string(ssid), keyHex: "", wepHex: "", wepIndex: 0}
+	decoded := network{rec: rec, ssid: string(ssid)}
 	switch {
 	case rec.Security == SecurityWEP:
 		key, ok := wepKeyHex(string(pass))

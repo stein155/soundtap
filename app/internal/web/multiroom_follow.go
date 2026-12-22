@@ -77,9 +77,6 @@ func (s *Server) groupEnv() multiroom.Env {
 		Snapcast:    s.multiroom, LocalID: s.snapclientID,
 		Active: s.multiroomActive, ActivePath: s.multiroomActivePath(),
 		Downstream: s.fetchDownstream, LeaderTrim: s.leaderTrim, WantAnchor: s.wantAnchor,
-		NowPlaying:      nil,
-		Nudge:           nil,
-		JoinLeaderGroup: nil, LeaveLeaderGroup: nil,
 	}
 	if s.backend != nil {
 		env.NowPlaying = s.backend.NowPlaying

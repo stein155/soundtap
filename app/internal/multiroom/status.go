@@ -69,7 +69,7 @@ func FindClientVolume(status snapcast.Status, id string) (snapcast.Volume, bool)
 		}
 	}
 
-	return snapcast.Volume{Percent: 0, Muted: false}, false
+	return snapcast.Volume{}, false
 }
 
 // HasListener reports whether any other connected client listens to this speaker's

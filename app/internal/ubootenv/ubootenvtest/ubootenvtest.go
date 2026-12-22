@@ -61,7 +61,7 @@ func Config(args []string) ([]Copy, error) {
 			return nil, fmt.Errorf("config line %q %w", line, errConfigLine)
 		}
 
-		place := Copy{Dev: fields[0], Offset: 0, Size: 0, Sector: 0}
+		place := Copy{Dev: fields[0]}
 		for i, field := range []*int{&place.Offset, &place.Size, &place.Sector} {
 			n, err := strconv.ParseInt(fields[i+1], 0, 64)
 			if err != nil {
@@ -116,15 +116,15 @@ func loadCopies(nand map[string][]byte, copies []Copy) (loaded, error) {
 	if len(copies) == 1 {
 		env, err := ubootenv.ParseLegacy(read(nand, copies[0]))
 		if err != nil {
-			return loaded{env: nil, current: 0, flag: 0}, fmt.Errorf("the single copy: %w", err)
+			return loaded{}, fmt.Errorf("the single copy: %w", err)
 		}
 
-		return loaded{env: env, current: 0, flag: 0}, nil
+		return loaded{env: env}, nil
 	}
 
 	env, current, flag, err := ubootenv.Current(read(nand, copies[0]), read(nand, copies[1]))
 	if err != nil {
-		return loaded{env: nil, current: 0, flag: 0}, fmt.Errorf("the redundant environment: %w", err)
+		return loaded{}, fmt.Errorf("the redundant environment: %w", err)
 	}
 
 	return loaded{env: env, current: current, flag: flag}, nil
@@ -200,7 +200,7 @@ func Image(nand map[string][]byte, dev5, dev4 string, env *ubootenv.Env) error {
 	}
 
 	write(nand, Copy{Dev: dev4, Offset: ubootenv.RedundantOffset, Size: ubootenv.Size, Sector: eraseBlock}, redundant)
-	write(nand, Copy{Dev: dev5, Offset: 0, Size: ubootenv.Size, Sector: eraseBlock}, primary)
+	write(nand, Copy{Dev: dev5, Size: ubootenv.Size, Sector: eraseBlock}, primary)
 
 	return nil
 }
@@ -208,13 +208,13 @@ func Image(nand map[string][]byte, dev5, dev4 string, env *ubootenv.Env) error {
 // Load reads the environment U-Boot would boot from nand: the redundant one when a copy
 // checks out, the single legacy copy otherwise.
 func Load(nand map[string][]byte, dev5, dev4 string) (*ubootenv.Env, error) {
-	env, _, _, err := ubootenv.Current(read(nand, Copy{Dev: dev5, Offset: 0, Size: ubootenv.Size, Sector: 0}),
-		read(nand, Copy{Dev: dev4, Offset: ubootenv.RedundantOffset, Size: ubootenv.Size, Sector: 0}))
+	env, _, _, err := ubootenv.Current(read(nand, Copy{Dev: dev5, Size: ubootenv.Size}),
+		read(nand, Copy{Dev: dev4, Offset: ubootenv.RedundantOffset, Size: ubootenv.Size}))
 	if err == nil {
 		return env, nil
 	}
 
-	env, err = ubootenv.ParseLegacy(read(nand, Copy{Dev: dev5, Offset: 0, Size: ubootenv.LegacySize, Sector: 0}))
+	env, err = ubootenv.ParseLegacy(read(nand, Copy{Dev: dev5, Size: ubootenv.LegacySize}))
 	if err != nil {
 		return nil, fmt.Errorf("neither the redundant environment nor the single copy: %w", err)
 	}
@@ -253,7 +253,7 @@ func (n *NAND) Read(name string, args ...string) ([]byte, error) {
 	off, _ := strconv.Atoi(flagValue(args, "-s"))
 	size, _ := strconv.Atoi(flagValue(args, "-l"))
 
-	return read(n.Devices, Copy{Dev: args[len(args)-1], Offset: off, Size: size, Sector: 0}), nil
+	return read(n.Devices, Copy{Dev: args[len(args)-1], Offset: off, Size: size}), nil
 }
 
 func flagValue(args []string, name string) string {

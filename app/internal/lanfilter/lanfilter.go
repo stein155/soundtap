@@ -80,7 +80,6 @@ func New(log *slog.Logger) *Sync {
 
 	return &Sync{
 		addrs: interfaceAddrs, run: runNft, log: log, now: time.Now,
-		mu: sync.Mutex{}, applied: "", failed: "", refused: "", refusedAt: time.Time{},
 	}
 }
 

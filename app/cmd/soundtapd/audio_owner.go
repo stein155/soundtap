@@ -105,7 +105,7 @@ func playAnnouncement(
 	// Signal EOF so we only Wait() (which closes the stdout pipe) once the Mixer has
 	// drained the whole clip — otherwise the last ~1/3s of every announcement is cut.
 	done := make(chan struct{})
-	arb.Announce(&eofSignal{r: out, done: done, once: sync.Once{}}, gain)
+	arb.Announce(&eofSignal{r: out, done: done}, gain)
 
 	select {
 	case <-done:
@@ -408,7 +408,7 @@ func (tr *ownershipTracker) switchSource(source string) {
 	tr.flowBase = tr.health()
 	tr.changedAt = time.Now()
 	tr.audioFlowing, tr.soundLogged, tr.playLogged = false, false, false
-	tr.settle = sinkSettle{started: false, base: 0, xruns: 0}
+	tr.settle = sinkSettle{}
 
 	if idleSource(source) {
 		tr.arb.Release(tr.arb.Owner())

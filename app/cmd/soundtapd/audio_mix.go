@@ -94,20 +94,18 @@ type audioTap struct {
 // straight into callers that do not check.
 func noopTap() audioTap {
 	return audioTap{
-		FlushWait:     func(context.Context) error { return errMixerUnavailable },
-		Flush:         func() {},
-		NewSource:     func() {},
-		Discard:       func(bool) {},
-		Queued:        func() int { return 0 },
-		CutDAC:        func() {},
-		Health:        nil,
-		SetMultiroom:  func(bool) {},
-		SetChannel:    func(audio.Channel) {},
-		FadeOut:       func() {},
-		StreamEnded:   func(bool) {},
-		MarkStreamEnd: nil,
-		Downstream:    func() time.Duration { return 0 },
-		LeaderTrim:    func() time.Duration { return 0 },
+		FlushWait:    func(context.Context) error { return errMixerUnavailable },
+		Flush:        func() {},
+		NewSource:    func() {},
+		Discard:      func(bool) {},
+		Queued:       func() int { return 0 },
+		CutDAC:       func() {},
+		SetMultiroom: func(bool) {},
+		SetChannel:   func(audio.Channel) {},
+		FadeOut:      func() {},
+		StreamEnded:  func(bool) {},
+		Downstream:   func() time.Duration { return 0 },
+		LeaderTrim:   func() time.Duration { return 0 },
 	}
 }
 

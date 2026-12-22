@@ -77,7 +77,7 @@ var ErrTimeout = errors.New("dbus: no answer from the bus")
 func Dial(ctx context.Context, addr string, timeout time.Duration) (*Conn, error) {
 	life, cancel := context.WithCancel(ctx)
 	timer := time.AfterFunc(timeout, cancel) // closes the connection a stalled handshake holds
-	signals := &queue{ch: make(chan *dbus.Signal, signalBuffer), dropped: atomic.Uint64{}}
+	signals := &queue{ch: make(chan *dbus.Signal, signalBuffer)}
 
 	conn, err := dbus.Connect(addr, dbus.WithContext(life), dbus.WithSignalHandler(signals))
 	if !timer.Stop() {

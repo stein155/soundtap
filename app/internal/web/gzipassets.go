@@ -40,7 +40,7 @@ type gzipped struct {
 
 // newGzipAssets serves fsys's assets, gzipped where they can be, and next for the rest.
 func newGzipAssets(fsys fs.FS, next http.Handler) *gzipAssets {
-	return &gzipAssets{fs: fsys, next: next, mu: sync.Mutex{}, cache: map[string]*gzipped{}}
+	return &gzipAssets{fs: fsys, next: next, cache: map[string]*gzipped{}}
 }
 
 // gzipTypes are the asset extensions served gzipped.
@@ -116,7 +116,7 @@ func (g *gzipAssets) compressed(name string) ([]byte, bool) {
 
 		entry, known = g.cache[name]
 		if !known {
-			entry = &gzipped{once: sync.Once{}, body: nil, ok: false}
+			entry = &gzipped{}
 			g.cache[name] = entry
 		}
 		g.mu.Unlock()

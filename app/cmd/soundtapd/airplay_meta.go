@@ -302,7 +302,6 @@ func tagText(raw []byte, name string) []byte {
 func parseAirplayHead(raw []byte) mdItem {
 	item := mdItem{
 		Type: string(tagText(raw, "type")), Code: string(tagText(raw, "code")),
-		data: nil, length: 0, over: false, bad: false,
 	}
 	item.length, _ = strconv.Atoi(string(tagText(raw, "length")))
 
@@ -349,7 +348,7 @@ func parseAirplayMeta(
 	ctx context.Context, r io.Reader, speaker *speakerstate.Speaker, sinks airplaySinks, log *slog.Logger,
 ) {
 	reader := bufio.NewReader(r)
-	bundle := airplayBundle{airplaySinks: sinks, title: "", artist: "", album: "", rateControl: false, art: ""}
+	bundle := airplayBundle{airplaySinks: sinks}
 
 	for ctx.Err() == nil {
 		item, err := readAirplayItem(reader)

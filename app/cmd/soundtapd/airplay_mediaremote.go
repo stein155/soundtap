@@ -121,9 +121,8 @@ func newBridge(
 ) *mrpBridge {
 	return &mrpBridge{
 		spk: spk, now: now, seek: seek, art: art, log: log,
-		relay: atomic.Bool{}, flagChanged: make(chan struct{}, 1), idle: atomic.Int64{},
-		out: make(chan []byte, mrpQueue), mu: sync.Mutex{}, last: nil, lastAt: time.Time{},
-		artURL: "", artData: nil,
+		flagChanged: make(chan struct{}, 1),
+		out:         make(chan []byte, mrpQueue),
 	}
 }
 
@@ -239,7 +238,7 @@ func cfNow() float64 { return float64(time.Now().UnixNano())/float64(time.Second
 func (b *mrpBridge) device(ctx context.Context) mediaremote.Device {
 	info, err := b.spk.Info(ctx)
 	if err != nil {
-		return mediaremote.Device{ID: "soundtap", Name: "SoundTap", Model: "SoundTap", Build: ""}
+		return mediaremote.Device{ID: "soundtap", Name: "SoundTap", Model: "SoundTap"}
 	}
 
 	return mediaremote.Device{

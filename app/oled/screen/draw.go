@@ -45,7 +45,7 @@ type Frame struct {
 
 // newFrame is a black frame.
 func newFrame() *Frame {
-	return &Frame{lum: [frameWidth * frameHeight]float64{}}
+	return &Frame{}
 }
 
 // Rect is fillRect.
@@ -415,7 +415,7 @@ func coverage(area box, class func(cx, cy float64) int, inside func(x, y float64
 
 	for pixY := minY; pixY < maxY; pixY++ {
 		for pixX := minX; pixX < maxX; pixX++ {
-			pixel := covered{x: int16(pixX), y: int16(pixY), samples: 0} //nolint:gosec // inside the 128x100 frame
+			pixel := covered{x: int16(pixX), y: int16(pixY)} //nolint:gosec // inside the 128x100 frame
 			if class != nil {
 				kind := class(float64(pixX)+half, float64(pixY)+half)
 				if kind == pxOut {
@@ -530,7 +530,7 @@ type face struct {
 // glyph for a phase the face does not have.
 func (fc face) at(start int32, phase int) glyph {
 	if phase < 0 || phase >= fc.phases {
-		return glyph{x: 0, y: 0, w: 0, h: 0, left: 0, top: 0, adv: 0}
+		return glyph{}
 	}
 
 	return fc.forms[int(start)+phase].glyph()
@@ -568,10 +568,8 @@ func newFace(cols *[metricFields][]byte, kerns map[string]*fontKern, upems map[s
 	font := string(cols[3]) + string(cols[4])
 	fontFace := &face{
 		phases: max(1, int(number(cols[2]))),
-		forms:  nil,
 		glyphs: map[rune]int32{},
 		kern:   kerns[font].build(),
-		scale:  0,
 		thai:   map[[3]rune]int32{},
 	}
 
@@ -744,7 +742,7 @@ func parseMetrics(txt []byte, faces map[string]face) {
 		count := fields(line, &cols)
 		switch {
 		case count == 4 && cols[0][0] == 'w': // w <font file> <weight> <units per em>
-			kern = &fontKern{raw: nil, table: nil}
+			kern = &fontKern{}
 			kerns[string(cols[1])+string(cols[2])] = kern
 			upems[string(cols[1])+string(cols[2])] = number(cols[3])
 		case count == 4 && cols[0][0] == 'k': // k <left> <right> <font units>

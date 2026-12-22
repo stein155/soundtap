@@ -599,7 +599,7 @@ func stockMarker(home string) string {
 // with (and a file time written while the clock was wrong would lie): it only gets the
 // current fingerprint.
 func stockReturnTakeover(home string, log *slog.Logger) stockLeftovers {
-	none := stockLeftovers{name: nil, presets: nil, clock: nil, home: ""}
+	none := stockLeftovers{}
 
 	data, err := os.ReadFile(filepath.Join(home, stockTakenName))
 	if err != nil {
@@ -645,7 +645,7 @@ func stockReturnTakeover(home string, log *slog.Logger) stockLeftovers {
 	slices.Sort(changed)
 	log.Info("stock's presets changed since the takeover: taking those slots over", "slots", changed)
 
-	return stockLeftovers{name: nil, clock: nil, home: home, presets: func() stockPresetSet {
+	return stockLeftovers{home: home, presets: func() stockPresetSet {
 		return changedStockPresets(home, set, changed)
 	}}
 }
@@ -653,7 +653,7 @@ func stockReturnTakeover(home string, log *slog.Logger) stockLeftovers {
 // changedStockPresets is what a return to stock replaces: stock's presets in the changed
 // slots. A Radio Browser preset still waiting for its lookup in another slot stays waiting.
 func changedStockPresets(home string, set stockPresetSet, changed []int) stockPresetSet {
-	out := stockPresetSet{taken: nil, pending: nil, replace: changed}
+	out := stockPresetSet{replace: changed}
 
 	for _, preset := range set.taken {
 		if slices.Contains(changed, preset.Slot) {
@@ -785,7 +785,6 @@ func readStockPresets(path string) (stockPresetSet, []stockSkip, error) {
 		if preset.Item.Source == sourceRadioBrowser {
 			out.pending = append(out.pending, pendingStockPreset{
 				Slot: preset.Slot, UUID: stockRadioBrowserUUID(preset.Item.Location), Name: name, Logo: art,
-				FirstSeen: time.Time{},
 			})
 
 			continue
@@ -896,7 +895,7 @@ func stockClock(clockPath, localtimePath string) (settings.Display, bool) {
 
 	_, err = settings.NormalizeDisplay(display)
 	if err != nil {
-		return settings.Display{ClockOff: false, Hour12: false, Timezone: ""}, false
+		return settings.Display{}, false
 	}
 
 	return display, found || display.Timezone != ""
@@ -916,7 +915,7 @@ type stockClockConfig struct {
 // clock has no settings of its own. fromStock reads stock's clock settings; it is nil when
 // this is not that first start or the speaker has no panel.
 func takeStockClock(set *settings.Store, fromStock func() (settings.Display, bool), log *slog.Logger) {
-	if fromStock == nil || set.Get().Display != (settings.Display{ClockOff: false, Hour12: false, Timezone: ""}) {
+	if fromStock == nil || set.Get().Display != (settings.Display{}) {
 		return
 	}
 

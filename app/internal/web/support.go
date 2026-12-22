@@ -54,7 +54,7 @@ func archiveLogs() []string {
 func (s *Server) supportArchive(w http.ResponseWriter, r *http.Request, text string, red *redactor) {
 	var buf bytes.Buffer
 
-	archive := &supportZip{zw: zip.NewWriter(&buf), red: red, now: time.Now(), root: s.sysRoot, err: nil}
+	archive := &supportZip{zw: zip.NewWriter(&buf), red: red, now: time.Now(), root: s.sysRoot}
 	s.fillSupportArchive(archive, r, text)
 
 	if archive.err == nil {

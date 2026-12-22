@@ -31,7 +31,7 @@ func (s *Speaker) SelectUPnP(ctx context.Context, location, name, art string, du
 	defer s.unlock()
 
 	s.applySourceLocked(sourceUPnP, location, name, art)
-	s.upnp = localUPnPPlayback{active: true, ended: false, duration: duration, startedAt: time.Time{}}
+	s.upnp = localUPnPPlayback{active: true, duration: duration}
 
 	return s.selectionGen, nil
 }

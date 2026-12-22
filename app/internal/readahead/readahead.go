@@ -230,8 +230,7 @@ func Warm(ctx context.Context, url string) {
 			BackoffMin: 0, BackoffMax: 0, ScanWait: 0, ScanMax: 0, DryAfter: 0, Dry: nil,
 			Target: 0, FillWait: 0, MinLead: 0, MaxLead: 0, StallAfter: 0,
 		},
-		url: url, cancel: nil, q: nil, tail: nil, target: 0, floor: 0, rate: 0, started: false,
-		ahead: 0, aheadAt: time.Time{}, lastByte: time.Time{},
+		url: url,
 	}
 
 	resp, err := stream.connect(ctx)
@@ -295,8 +294,7 @@ func Open(ctx, dial context.Context, cfg *Config, url string) (*Stream, error) {
 
 	streamCtx, cancel := context.WithCancel(ctx)
 	stream := &Stream{
-		cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit), tail: nil, target: 0, floor: 0, rate: 0,
-		started: false, ahead: 0, aheadAt: time.Time{}, lastByte: time.Time{},
+		cfg: conf, url: url, cancel: cancel, q: newQueue(conf.Limit),
 	}
 	stop := context.AfterFunc(dial, cancel)
 
@@ -642,7 +640,7 @@ func readBody(ctx context.Context, body io.Reader, frames chan<- frame) {
 		read, err := body.Read(buf)
 		if read > 0 {
 			select {
-			case frames <- frame{data: bytes.Clone(buf[:read]), err: nil}:
+			case frames <- frame{data: bytes.Clone(buf[:read])}:
 			case <-ctx.Done():
 				return
 			}
@@ -650,7 +648,7 @@ func readBody(ctx context.Context, body io.Reader, frames chan<- frame) {
 
 		if err != nil {
 			select {
-			case frames <- frame{data: nil, err: err}:
+			case frames <- frame{err: err}:
 			case <-ctx.Done():
 			}
 
@@ -767,9 +765,8 @@ func (s *Stream) session(ctx context.Context, resp *http.Response, scanMax time.
 	// cancel() above stops the goroutine at its next send; closing the body (the caller
 	// does it right after) unblocks a Read that is waiting on the socket.
 
-	fed := &intake{stream: s, queued: 0}
+	fed := &intake{stream: s}
 	scan := &burst{
-		scan:     nil,
 		tail:     bytes.Clone(s.tail),
 		scanning: len(s.tail) >= minScanTail,
 		end:      time.Now().Add(scanMax),
@@ -779,8 +776,7 @@ func (s *Stream) session(ctx context.Context, resp *http.Response, scanMax time.
 	defer timer.Stop()
 
 	second := &standby{
-		stream: s, stall: time.NewTimer(s.cfg.StallAfter), answers: make(chan probe, maxTries), pending: 0,
-		refused: false,
+		stream: s, stall: time.NewTimer(s.cfg.StallAfter), answers: make(chan probe, maxTries),
 	}
 	defer second.stop()
 
@@ -937,13 +933,13 @@ func (s *Stream) probe(ctx context.Context, out chan<- probe) {
 		if err != nil {
 			cancel()
 
-			out <- probe{resp: nil, err: err}
+			out <- probe{err: err}
 
 			return
 		}
 
 		resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel}
-		out <- probe{resp: resp, err: nil}
+		out <- probe{resp: resp}
 	})
 }
 
@@ -1014,7 +1010,7 @@ type queue struct {
 
 func newQueue(limit int) *queue {
 	q := &queue{
-		mu: sync.Mutex{}, cv: nil, chunks: nil, size: 0, limit: limit, done: false, err: nil, dead: false,
+		limit: limit,
 	}
 	q.cv = sync.NewCond(&q.mu)
 

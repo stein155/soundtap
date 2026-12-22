@@ -168,7 +168,7 @@ type redactor struct {
 // is on), the MQTT broker password, the Spotify credentials librespot keeps, the press
 // token and a household token older firmware left behind.
 func (s *Server) newRedactor(ctx context.Context) *redactor {
-	collector := &secretCollector{seen: map[string]bool{}, out: nil, ssids: 0}
+	collector := &secretCollector{seen: map[string]bool{}}
 
 	nvDir := filepath.Dir(s.homeDir)
 	for _, name := range []string{"wifi.conf", "wifi.conf.good"} {
@@ -253,9 +253,8 @@ func newRedactorFrom(literals []secretLiteral) *redactor {
 	})
 
 	red := &redactor{
-		literals: literals, match: nil,
-		macMu: sync.Mutex{}, macs: map[string]int{}, serials: map[string]int{}, tails: map[string]int{},
-		known: nil, knownSize: 0,
+		literals: literals,
+		macs:     map[string]int{}, serials: map[string]int{}, tails: map[string]int{},
 	}
 	if len(literals) > 0 {
 		alts := make([]string, len(literals))
@@ -717,7 +716,7 @@ func (r *redactor) lookup(value string) secretLiteral {
 		}
 	}
 
-	return secretLiteral{value: value, label: "<redacted>", word: false}
+	return secretLiteral{value: value, label: "<redacted>"}
 }
 
 // standsAlone reports whether text[start:end] is not part of a longer word.

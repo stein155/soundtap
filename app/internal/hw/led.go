@@ -162,11 +162,6 @@ func ledPattern(snap *speakerstate.StatusSnapshot, link Link, blink bool) ledSta
 		return ledState{
 			wifiAmber: link == LinkSetupAP,
 			wifiWhite: link == LinkConnecting && blink,
-			btWhite:   false,
-			stWhite:   false,
-			stAmber:   false,
-			btBlue:    false,
-			auxWhite:  false,
 			// Dim on linkUp only; linkDown stays dark (no network = off state)
 			wifiDim: link == LinkUp,
 		}
@@ -419,7 +414,7 @@ func RunLEDs(ctx context.Context, modelDir string, status LampStatus, log *slog.
 	tick := time.NewTicker(ledTick)
 	defer tick.Stop()
 
-	lamps := lampWriter{dir: ledDir, log: log, last: dark, have: false}
+	lamps := lampWriter{dir: ledDir, log: log, last: dark}
 	blink := false
 	step := 0
 
@@ -462,8 +457,8 @@ func lampsNow(status LampStatus, link Link, blink bool, step int) ledState {
 		// A request waits for a key press, or a held chord counts down: the
 		// source lamps blink together, a look no state of the speaker has.
 		return ledState{
-			wifiWhite: false, wifiAmber: false, btWhite: blink, stWhite: blink,
-			stAmber: false, btBlue: false, auxWhite: blink, wifiDim: false,
+			btWhite: blink, stWhite: blink,
+			auxWhite: blink,
 		}
 	case status.Updating():
 		// Firmware is being written: the Wi-Fi lamp blinks white slowly, 700 ms on and
@@ -473,8 +468,7 @@ func lampsNow(status LampStatus, link Link, blink bool, step int) ledState {
 		// "connecting". Amber stays for faults: the SoundTouch lamp lit amber for the whole
 		// update read as an error (reported on an ST10, 2026-12-17).
 		return ledState{
-			wifiWhite: updateBlink(step), wifiAmber: false, btWhite: false, stWhite: false,
-			stAmber: false, btBlue: false, auxWhite: false, wifiDim: false,
+			wifiWhite: updateBlink(step),
 		}
 	default:
 		snapshot := status.StatusSnapshot()

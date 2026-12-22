@@ -417,7 +417,7 @@ func (s *Server) alarmFallback(ctx context.Context, wait time.Duration) {
 		bctx, cancel := context.WithTimeout(ctx, alarmFallbackTimeout)
 		tone := speaker.Notification{
 			URL:    s.notifyBase + "/api/speaker/audio/" + AlarmClip,
-			Volume: alarmToneVolume, Artist: "", Album: "", Track: "",
+			Volume: alarmToneVolume,
 		}
 		err = s.backend.PlayNotification(bctx, tone)
 

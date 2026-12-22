@@ -221,7 +221,7 @@ func (f *Frame) block(text string, middleX, middleY, width float64, sizes []floa
 
 	for row, line := range fit.lines {
 		f.Text(line, middleX, jsRound(top+pitch*(float64(row)+blockBaseline)),
-			Font{Face: montserrat(titleWeight, fit.size), Level: level, Align: Center, Max: 0})
+			Font{Face: montserrat(titleWeight, fit.size), Level: level, Align: Center})
 	}
 }
 
@@ -246,8 +246,7 @@ type item struct {
 // blank is an item of nothing, to set the fields of one kind on.
 func blank() item {
 	return item{
-		text: "", sizes: nil, weight: 0, level: 0, maxLines: 0, icon: IconNone, iconLevel: 0,
-		dots: 0, dotOn: 0, height: 0, draw: nil,
+		icon: IconNone,
 	}
 }
 
@@ -313,7 +312,7 @@ type placed struct {
 
 // measure is entry measured: a text's fit and height, an icon's or the dots' height.
 func measure(entry *item) placed {
-	out := placed{item: *entry, fit: fitted{size: 0, lines: nil}, pitch: 0}
+	out := placed{item: *entry}
 
 	switch {
 	case entry.text != "":
@@ -350,7 +349,7 @@ func (f *Frame) flow(items []item, top, bottom float64) {
 		case entry.text != "":
 			for row, line := range entry.fit.lines {
 				f.Text(line, centreX, jsRound(cursor+entry.pitch*(float64(row)+baselineAt)),
-					Font{Face: montserrat(entry.weight, entry.fit.size), Level: entry.level, Align: Center, Max: 0})
+					Font{Face: montserrat(entry.weight, entry.fit.size), Level: entry.level, Align: Center})
 			}
 		case entry.icon != IconNone:
 			f.Icon(entry.icon, centreX, cursor+iconMiddle, entry.iconLevel)
@@ -384,5 +383,5 @@ func (f *Frame) dots(n, lit int, top float64) {
 
 // label draws s in the pixel font, upper case, full white unless level says otherwise.
 func (f *Frame) label(text string, x, baseline float64, level int, align Align) {
-	f.Text(strings.ToUpper(text), x, baseline, Font{Face: pix8, Level: level, Align: align, Max: 0})
+	f.Text(strings.ToUpper(text), x, baseline, Font{Face: pix8, Level: level, Align: align})
 }

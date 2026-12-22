@@ -187,7 +187,6 @@ func parseDIDL(data []byte) ([]Item, error) {
 	for _, c := range doc.Containers {
 		out = append(out, Item{
 			ID: clip(c.ID), Title: clip(c.Title), Class: clip(c.Class),
-			Artist: "", Album: "", Art: "", URL: "", Duration: 0,
 		})
 	}
 
@@ -307,7 +306,7 @@ func pickResource(res []resource) resource {
 		}
 	}
 
-	return resource{url: "", protocolInfo: "", duration: ""}
+	return resource{}
 }
 
 const browseSOAPTmpl = `<?xml version="1.0" encoding="utf-8"?>` +

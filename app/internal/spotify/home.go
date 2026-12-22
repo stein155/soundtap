@@ -111,7 +111,7 @@ func (c *Client) RecentlyPlayed(ctx context.Context) ([]Recent, error) {
 func (c *Client) recent(ctx context.Context, uri string) (Recent, error) {
 	kind, itemID, _ := ParseURI(uri)
 
-	out := Recent{Kind: kind, URI: uri, Name: "", Artwork: ""}
+	out := Recent{Kind: kind, URI: uri}
 	switch kind {
 	case kindAlbum:
 		meta, err := c.albumMeta(ctx, itemID)

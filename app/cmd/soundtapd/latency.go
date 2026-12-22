@@ -410,7 +410,7 @@ func (st *chainState) observe(now chainSignals) bool {
 	}
 
 	if now.held != st.held || now.session != st.session {
-		st.hold = followerHold{windows: 0, settled: false}
+		st.hold = followerHold{}
 	}
 
 	var fresh chainFilter
@@ -431,7 +431,7 @@ func (st *chainState) publish(window chainSample, out chainOut) {
 	// A chain that never settles is still played after followerHoldMax: late sound
 	// beats none.
 	if !st.held || mean.sink == 0 {
-		st.hold = followerHold{windows: 0, settled: false}
+		st.hold = followerHold{}
 	} else if st.hold.window(latency, prev) {
 		out.unhold()
 		out.log.Info("multiroom follower not settled, playing anyway", "downstream", latency)
@@ -527,7 +527,7 @@ func sideOf(off, limit time.Duration) int {
 // mean from before it, on the same side, so one window of noise does not end it.
 func (r *driftRun) next(now, mean time.Duration) {
 	if r.side == 0 || sideOf(now-r.from, chainDrift/2) != r.side { //nolint:mnd // half
-		*r = driftRun{from: mean, side: sideOf(now-mean, chainDrift), n: 0, big: 0}
+		*r = driftRun{from: mean, side: sideOf(now-mean, chainDrift)}
 		if r.side == 0 {
 			return
 		}

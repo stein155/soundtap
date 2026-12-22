@@ -118,7 +118,6 @@ type CoreInstaller interface {
 func New(version string, log *slog.Logger) *Manager {
 	return &Manager{
 		version: version, log: log, client: &http.Client{Timeout: apiTimeout, Transport: safehttp.SafeTransport()},
-		core: nil, relMu: sync.Mutex{}, rels: nil, relsAt: time.Time{},
 		coreDownload: &http.Client{Timeout: coreDownloadTimeout, Transport: safehttp.SafeTransport()},
 		clockSynced:  clocksync.Synced, clockWait: clockWait, clockPoll: clockPoll, keys: release.PublicKeys(),
 	}

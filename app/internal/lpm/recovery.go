@@ -132,7 +132,7 @@ func (l *Link) rebootBar(
 		return false
 	}
 
-	mark = rebootMark{Sent: now, Why: why, Silent: silent.Round(time.Second).String(), Talked: talked, Answered: false}
+	mark = rebootMark{Sent: now, Why: why, Silent: silent.Round(time.Second).String(), Talked: talked}
 
 	err = atomicjson.Write(l.rebootPath, mark, rebootMarkMode)
 	if err != nil {
@@ -253,7 +253,7 @@ type activation struct {
 }
 
 func newActivation() *activation {
-	return &activation{mu: sync.Mutex{}, source: 0, sentAt: 0, answered: false, switched: false, statuses: ""}
+	return &activation{}
 }
 
 // sent starts over for an activation of source sent at.
@@ -357,7 +357,7 @@ func (i *resumeIntent) replayable() bool {
 // saveResume writes what spk plays now as the intent, synced, for after the bar reboot.
 func (l *Link) saveResume(ctx context.Context, spk *speakerstate.Speaker, answers string, log *slog.Logger) {
 	intent := resumeIntent{
-		At: time.Now(), Slot: 0, Source: "", Location: "", Name: "", Art: "",
+		At:     time.Now(),
 		Volume: spk.StatusSnapshot().Volume, Answers: answers,
 	}
 

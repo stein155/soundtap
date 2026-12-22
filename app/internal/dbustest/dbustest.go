@@ -76,8 +76,8 @@ func New(tb testing.TB) *Bus {
 	}
 
 	bus := &Bus{
-		Addr: "unix:path=" + sock,
-		mu:   sync.Mutex{}, next: 0, peers: map[string]*peer{}, owners: map[string]string{},
+		Addr:  "unix:path=" + sock,
+		peers: map[string]*peer{}, owners: map[string]string{},
 	}
 
 	var conns sync.WaitGroup
@@ -135,7 +135,7 @@ func (b *Bus) serve(conn net.Conn) {
 
 	b.mu.Lock()
 	b.next++
-	from := &peer{name: ":1." + strconv.Itoa(b.next), conn: conn, wmu: sync.Mutex{}, rules: nil}
+	from := &peer{name: ":1." + strconv.Itoa(b.next), conn: conn}
 	b.peers[from.name] = from
 
 	b.mu.Unlock()
@@ -358,7 +358,7 @@ func (b *Bus) resolve(name string) string {
 }
 
 func reply(target *peer, call *dbus.Message, body ...any) {
-	msg := &dbus.Message{Type: dbus.TypeMethodReply, Flags: 0, Headers: map[dbus.HeaderField]dbus.Variant{
+	msg := &dbus.Message{Type: dbus.TypeMethodReply, Headers: map[dbus.HeaderField]dbus.Variant{
 		dbus.FieldReplySerial: dbus.MakeVariant(call.Serial()),
 		dbus.FieldDestination: dbus.MakeVariant(target.name),
 		dbus.FieldSender:      dbus.MakeVariant(busName),
@@ -371,7 +371,7 @@ func reply(target *peer, call *dbus.Message, body ...any) {
 }
 
 func replyError(target *peer, call *dbus.Message, name, text string) {
-	target.send(&dbus.Message{Type: dbus.TypeError, Flags: 0, Headers: map[dbus.HeaderField]dbus.Variant{
+	target.send(&dbus.Message{Type: dbus.TypeError, Headers: map[dbus.HeaderField]dbus.Variant{
 		dbus.FieldReplySerial: dbus.MakeVariant(call.Serial()),
 		dbus.FieldDestination: dbus.MakeVariant(target.name),
 		dbus.FieldSender:      dbus.MakeVariant(busName),
@@ -386,7 +386,7 @@ func signal(target *peer, member string, body ...any) {
 }
 
 func busSignal(member, dest string, body ...any) *dbus.Message {
-	msg := &dbus.Message{Type: dbus.TypeSignal, Flags: 0, Headers: map[dbus.HeaderField]dbus.Variant{
+	msg := &dbus.Message{Type: dbus.TypeSignal, Headers: map[dbus.HeaderField]dbus.Variant{
 		dbus.FieldPath:      dbus.MakeVariant(dbus.ObjectPath("/org/freedesktop/DBus")),
 		dbus.FieldInterface: dbus.MakeVariant(busName),
 		dbus.FieldMember:    dbus.MakeVariant(member),

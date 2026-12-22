@@ -65,14 +65,6 @@ type rateConverter struct {
 func newRateConverter(outRate int64) *rateConverter {
 	return &rateConverter{
 		outRate: outRate,
-		base:    0,
-		pos:     0,
-		frac:    0,
-		histL:   [resampleHist]int16{},
-		histR:   [resampleHist]int16{},
-		filter:  nil,
-		left:    nil,
-		right:   nil,
 	}
 }
 

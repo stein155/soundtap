@@ -128,7 +128,7 @@ func defaults() Settings {
 // A file that cannot be read leaves the store on defaults and read-only, so the next
 // save cannot replace settings that may still be intact on disk.
 func Open(path string) *Store {
-	store := &Store{path: path, mu: sync.Mutex{}, s: defaults(), closed: false, readOnly: nil, loadErr: nil}
+	store := &Store{path: path, s: defaults()}
 
 	data, found, err := atomicjson.Read(path)
 	if err != nil {

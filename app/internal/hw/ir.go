@@ -238,13 +238,9 @@ type irSynth struct {
 func newIRSynth(keys KeySink, km map[byte]string, grace time.Duration, learn bool, log *slog.Logger) *irSynth {
 	return &irSynth{
 		keys: keys, km: km, log: log, grace: grace, learn: learn,
-		now:       time.Now,
-		held:      0,
-		heldName:  "",
-		pending:   false,
-		releaseAt: time.Time{},
-		unknown:   map[byte]time.Time{},
-		order:     -1,
+		now:     time.Now,
+		unknown: map[byte]time.Time{},
+		order:   -1,
 	}
 }
 

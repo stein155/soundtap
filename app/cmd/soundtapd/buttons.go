@@ -228,30 +228,17 @@ type chord struct {
 
 func newButtonHandler(sp keyActor, keys *speakerKeys, log *slog.Logger, chords ...chord) *buttonHandler {
 	return &buttonHandler{
-		mu:         sync.Mutex{},
-		sp:         sp,
-		keys:       keys,
-		log:        log,
-		feedback:   nil,
-		chime:      nil,
-		auxHoldBT:  false,
-		btPair:     nil,
-		holds:      map[int]*time.Timer{},
-		repeats:    map[int]chan struct{}{},
-		chords:     chords,
-		down:       map[string]bool{},
-		downIndex:  map[string]int{},
-		downAt:     map[string]time.Time{},
-		chordTimer: nil,
-		chordShow:  keys.panel,
-		chordGen:   atomic.Uint64{},
-		chordArmed: "",
-		chordSince: time.Time{},
-		swallow:    map[string]bool{},
-		confirms:   false,
-		confirmMu:  sync.Mutex{},
-		confirm:    nil,
-		confirmLog: nil,
+		sp:        sp,
+		keys:      keys,
+		log:       log,
+		holds:     map[int]*time.Timer{},
+		repeats:   map[int]chan struct{}{},
+		chords:    chords,
+		down:      map[string]bool{},
+		downIndex: map[string]int{},
+		downAt:    map[string]time.Time{},
+		chordShow: keys.panel,
+		swallow:   map[string]bool{},
 	}
 }
 
@@ -487,7 +474,7 @@ func (h *buttonHandler) confirmPressed(action string) bool {
 // it after d while the key is down. Called with confirmMu held.
 func (h *buttonHandler) confirmStart(key string, gen uint64, attrs []any, d time.Duration) {
 	held := &confirmHeld{
-		key: key, gen: gen, attrs: attrs, timer: nil, grace: nil, released: false, due: false, fired: false,
+		key: key, gen: gen, attrs: attrs,
 	}
 	h.confirm = held
 	held.timer = time.AfterFunc(d, func() {

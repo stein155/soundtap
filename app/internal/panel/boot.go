@@ -74,8 +74,7 @@ func RunBootScreen(ctx context.Context, disp *display.Manager, status BootStatus
 	defer wait.Stop()
 
 	clock := bootClock{
-		started: time.Now(), served: time.Time{}, netcard: time.Time{}, held: 0,
-		markLast: time.Time{}, markRun: 0, markEnd: time.Time{}, online: false,
+		started: time.Now(),
 	}
 	last := ""
 
@@ -190,11 +189,9 @@ func (c *bootClock) state(status *BootStatus, now time.Time) *bootState {
 		netcard: -1,
 		faulted: status.Faulted(),
 		link:    link,
-		network: "",
 		uptime:  readUptime,
 		quiet:   true,
 		setup:   -1,
-		leaving: false,
 	}
 
 	boot.readSetup(status)
@@ -420,7 +417,7 @@ func bootOverlay(state *bootState) ([]byte, float64, string) {
 		}
 
 		dots := waitingDots(int(state.since / dotStep))
-		opt := screen.NoticeOpt{IconLevel: 0, Small: false, Dots: dots}
+		opt := screen.NoticeOpt{Dots: dots}
 
 		return screen.Notice(screen.IconNone, Text(title), network, opt).Pix(fullLevel), 0,
 			"offline" + title + network + strconv.Itoa(dots)
@@ -459,7 +456,7 @@ func setupChordOverlay(state *bootState) ([]byte, float64, string) {
 	}
 
 	dots := waitingDots(int(state.since / dotStep))
-	opt := screen.NoticeOpt{IconLevel: 0, Small: false, Dots: dots}
+	opt := screen.NoticeOpt{Dots: dots}
 
 	return screen.Notice(screen.IconNone, Text("Connecting…"), state.network, opt).Pix(fullLevel), 0,
 		"offlineConnecting…" + state.network + strconv.Itoa(dots)

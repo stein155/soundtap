@@ -37,7 +37,7 @@ type presetLoad struct {
 // newPresetLoad is a load tracker with no preset loading; now is its clock, nil for the
 // wall clock.
 func newPresetLoad(now func() time.Time) *presetLoad {
-	return &presetLoad{mu: sync.Mutex{}, at: time.Time{}, abandoned: false, retried: false, now: now}
+	return &presetLoad{now: now}
 }
 
 func (p *presetLoad) clock() time.Time {

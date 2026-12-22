@@ -112,7 +112,7 @@ func BootMark(seconds float64) (*Frame, float64) {
 	}
 
 	if name := clamp01((seconds - 2.0) / 0.4); name > 0 {
-		font := Font{Face: montserrat(titleWeight, 14), Level: int(jsRound(maxLevel * name)), Align: Center, Max: 0}
+		font := Font{Face: montserrat(titleWeight, 14), Level: int(jsRound(maxLevel * name)), Align: Center}
 		frame.Text("SoundTap", centreX, 90, font)
 	}
 

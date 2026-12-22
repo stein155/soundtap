@@ -121,7 +121,7 @@ func wireTransport(
 		},
 	}, func() {
 		frame := panel.Say("Action unavailable")
-		disp.SetTransient(display.Content{Frame: frame, Fade: 0}, transportUnavailableShown)
+		disp.SetTransient(display.Content{Frame: frame}, transportUnavailableShown)
 	}, log.With("comp", "transport")))
 	speaker.OnForwardKey(func(key string) bool {
 		if !webSrv.ForwardsKey(key) {

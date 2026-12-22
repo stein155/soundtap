@@ -150,19 +150,11 @@ type Bridge struct {
 // picked up by Reload. updater is optional (nil disables the update entity).
 func New(sp Speaker, cfgFn func() Config, updater Updater, log *slog.Logger) *Bridge {
 	return &Bridge{
-		sp:         sp,
-		cfgFn:      cfgFn,
-		updater:    updater,
-		nowPlaying: nil,
-		log:        log,
-		reload:     make(chan struct{}, 1),
-		power:      sync.Mutex{},
-		mu:         sync.Mutex{},
-		connected:  false,
-		lastErr:    "",
-
-		clockRetry:     0,
-		reconnectDelay: 0,
+		sp:      sp,
+		cfgFn:   cfgFn,
+		updater: updater,
+		log:     log,
+		reload:  make(chan struct{}, 1),
 	}
 }
 

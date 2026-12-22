@@ -65,7 +65,7 @@ func (s *Store) Close() error {
 // that cannot be read leaves the list empty and read-only, so the next stop cannot
 // replace a history that may still be intact on disk.
 func Open(path string) *Store {
-	store := &Store{mu: sync.Mutex{}, entries: nil, path: path, closed: false, loadErr: nil}
+	store := &Store{path: path}
 
 	var loaded []Entry
 
@@ -177,7 +177,7 @@ func (s *Store) LastStation() (Entry, bool) {
 		}
 	}
 
-	return Entry{Source: "", Name: "", Location: "", Art: "", StoppedAt: time.Time{}}, false
+	return Entry{}, false
 }
 
 // All returns a copy of the list, newest first.

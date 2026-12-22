@@ -95,8 +95,8 @@ type deviceConfirm struct {
 // its token at tokenPath. The speaker has one (confirmTokenPath, web.ConfirmWindow).
 func newDeviceConfirm(tokenPath string, window time.Duration) *deviceConfirm {
 	return &deviceConfirm{
-		mu: sync.Mutex{}, wait: nil, last: "", gen: 0, token: "", window: window, show: nil, prompt: "",
-		log: nil, downs: nil, pending: atomic.Bool{}, tokenPath: tokenPath,
+		window:    window,
+		tokenPath: tokenPath,
 	}
 }
 

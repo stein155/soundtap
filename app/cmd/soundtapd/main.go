@@ -34,8 +34,6 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
@@ -223,7 +221,6 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 
 	life := &lifecycle{
 		cancel: cancel, log: log, amp: amp.lines,
-		once: sync.Once{}, fadeOut: atomic.Pointer[func()]{}, savePrefs: atomic.Pointer[func()]{},
 	}
 	defer life.shutdown()
 
@@ -463,7 +460,7 @@ func firmwareOptions(life *lifecycle, disp *display.Manager, quiet func()) web.F
 		Progress: func(percent int) { firmwareProgress.Store(int64(percent)) },
 		// As stock, the panel says so when an install fails; the reason is in the web UI.
 		Failed: func() {
-			disp.SetTransient(display.Content{Frame: panel.Say("Update failed"), Fade: 0}, updateFailedFor)
+			disp.SetTransient(display.Content{Frame: panel.Say("Update failed")}, updateFailedFor)
 		},
 	}
 	if onFirmware() {
@@ -479,7 +476,7 @@ func panelOptions(disp *display.Manager, confirmer *deviceConfirm, log *slog.Log
 	opts := web.PanelOptions{
 		DisplayAvailable: disp.Available,
 		Notice: func(en string) {
-			disp.SetTransient(display.Content{Frame: panel.Say(en), Fade: 0}, panel.NoticeFor)
+			disp.SetTransient(display.Content{Frame: panel.Say(en)}, panel.NoticeFor)
 		},
 		Confirm:      nil, // a flashed speaker asks on its front, below
 		ConfirmState: nil,
@@ -488,7 +485,7 @@ func panelOptions(disp *display.Manager, confirmer *deviceConfirm, log *slog.Log
 	if onFirmware() {
 		confirmer.log = log.With("comp", "confirm")
 		confirmer.show = func(text string, d time.Duration) {
-			disp.SetTransient(display.Content{Frame: panel.Say(text), Fade: 0}, d)
+			disp.SetTransient(display.Content{Frame: panel.Say(text)}, d)
 		}
 		confirmer.rotate()
 		opts.Confirm = confirmer.confirm

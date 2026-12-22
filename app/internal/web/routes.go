@@ -20,7 +20,7 @@ func (m *routeMux) HandleFunc(pattern string, handler func(http.ResponseWriter, 
 
 // Handler returns the HTTP mux.
 func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved unchanged
-	mux := &routeMux{ServeMux: http.NewServeMux(), patterns: nil}
+	mux := &routeMux{ServeMux: http.NewServeMux()}
 	mux.HandleFunc("GET /api/search", s.search)
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/docs", s.docs)

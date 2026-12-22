@@ -111,14 +111,14 @@ func (e Event) Field(key string) (string, bool) {
 func ParseEvent(msg string) (Event, bool) {
 	rest, prefixed := strings.CutPrefix(msg, "<")
 	if !prefixed {
-		return Event{Level: 0, Name: "", Text: ""}, false
+		return Event{}, false
 	}
 
 	num, text, closed := strings.Cut(rest, ">")
 
 	level, err := strconv.Atoi(num)
 	if !closed || err != nil {
-		return Event{Level: 0, Name: "", Text: ""}, false
+		return Event{}, false
 	}
 
 	text = strings.TrimRight(text, "\n")
@@ -164,13 +164,9 @@ func Dial(path, clientDir string) (*Conn, error) {
 	conn := &Conn{
 		sock:    sock,
 		local:   local,
-		reqMu:   sync.Mutex{},
 		replies: make(chan string, 1),
 		events:  make(chan Event, eventQueue),
 		done:    make(chan struct{}),
-		closing: atomic.Bool{},
-		once:    sync.Once{},
-		late:    0,
 	}
 	safego.Go("wpactrl-read", conn.read)
 

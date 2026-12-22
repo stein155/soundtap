@@ -207,7 +207,7 @@ func openGPIOLine(root string, number int, direction string) (*sysfsGPIO, error)
 		return nil, fmt.Errorf("gpio%d direction: %w", number, err)
 	}
 
-	return &sysfsGPIO{n: number, f: valueFile, dir: dirFile, buf: [8]byte{}}, nil
+	return &sysfsGPIO{n: number, f: valueFile, dir: dirFile}, nil
 }
 
 // Line is one GPIO line for a driver outside this package (internal/hw/battery).

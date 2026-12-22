@@ -68,7 +68,7 @@ func lowShelf(gainDB, frequency float64) biquad {
 	t := math.Tan(math.Pi * frequency / SampleRate)
 	a0 := t + 1
 
-	return biquad{b0: (t*a + 1) / a0, b1: (t*a - 1) / a0, b2: 0, a1: (t - 1) / a0, a2: 0, z1: 0, z2: 0}
+	return biquad{b0: (t*a + 1) / a0, b1: (t*a - 1) / a0, a1: (t - 1) / a0}
 }
 
 // applyBass runs the bass shelf, and reports whether it changed pcm.

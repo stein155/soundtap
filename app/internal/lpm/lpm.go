@@ -273,29 +273,12 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 	// until the process exits, so a restart of soundtapd leaves it unanswered only for the
 	// new one's start, not for the old one's shutdown too.
 	sess := &session{
-		l:           l,
-		spk:         spk,
-		keys:        keys,
-		log:         log,
-		send:        nil,
-		fromLPM:     atomic.Int64{},
-		barMute:     atomic.Int32{},
-		bar:         atomic.Int64{},
-		external:    atomic.Int64{},
-		quiet:       atomic.Int64{},
-		wakeHold:    atomic.Int64{},
-		radioResend: atomic.Bool{},
-		base:        time.Now(),
-		lastFrame:   atomic.Int64{},
-		silenceBeat: atomic.Int64{},
-		writing:     atomic.Int64{},
-		readerDone:  atomic.Bool{},
-		seen:        nil,
-		silent:      false,
-		rebootTried: false,
-		refused:     false,
-		act:         newActivation(),
-		dropping:    false,
+		l:    l,
+		spk:  spk,
+		keys: keys,
+		log:  log,
+		base: time.Now(),
+		act:  newActivation(),
 	}
 	sess.send = func(what string, frame []byte) {
 		log.Debug("lpm send", "what", what, "frame", hex.EncodeToString(frame))
@@ -527,12 +510,10 @@ func (s *session) silenceLoop(ctx context.Context) {
 // radioLoop keeps the processor told what the module's network is.
 func (s *session) radioLoop(ctx context.Context) {
 	radio := &lpmRadio{
-		mhz:    func() int { return wifiMHz(ctx) },
-		wifi:   func() hw.Link { return hw.ReadLink(func() bool { return s.spk.StatusSnapshot().IP != "" }) },
-		eth0:   speakerstate.Eth0,
-		send:   s.send,
-		last:   nil,
-		sentAt: time.Time{},
+		mhz:  func() int { return wifiMHz(ctx) },
+		wifi: func() hw.Link { return hw.ReadLink(func() bool { return s.spk.StatusSnapshot().IP != "" }) },
+		eth0: speakerstate.Eth0,
+		send: s.send,
 	}
 
 	for {

@@ -215,8 +215,7 @@ func blockPayload(raw []byte) []byte {
 // Step reads the pack once and applies the rules. Exported for tests.
 func (m *Monitor) Step(maker string) {
 	reading := Status{
-		Present: false, Maker: maker, Level: 0, MilliVolts: 0, MilliAmps: 0, Celsius: 0,
-		OnDC: false, Charging: false, Full: false, Low: false, Fault: 0,
+		Maker: maker,
 	}
 
 	dcKnown := false

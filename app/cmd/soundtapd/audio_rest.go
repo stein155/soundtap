@@ -24,7 +24,7 @@ type pumpGate struct {
 }
 
 func newPumpGate() *pumpGate {
-	return &pumpGate{mu: sync.Mutex{}, rest: false, gen: 0, changed: make(chan struct{})}
+	return &pumpGate{changed: make(chan struct{})}
 }
 
 // pumpRest is the gate of this daemon's one Mixer pump.

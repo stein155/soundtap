@@ -92,7 +92,6 @@ func New(log *slog.Logger, maxSubs int, idle time.Duration, transport http.Round
 		self:      self,
 		transport: transport,
 		subs:      map[*Sub]struct{}{},
-		mu:        sync.Mutex{},
 		last:      map[string][]byte{},
 		wake:      make(chan struct{}, 1),
 

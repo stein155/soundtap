@@ -39,8 +39,7 @@ func NewAmpFault(gpio int) *AmpFault {
 	}
 
 	return &AmpFault{
-		gpio: gpio, every: ampFaultPoll, active: atomic.Bool{}, parked: atomic.Bool{}, healthy: 0, retries: 0,
-		gpioRoot: "",
+		gpio: gpio, every: ampFaultPoll,
 	}
 }
 

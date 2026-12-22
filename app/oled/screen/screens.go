@@ -165,7 +165,7 @@ func Notice(kind Icon, titleText, line string, opt NoticeOpt) *Frame {
 
 // Message is a short message alone: a notice without an icon.
 func Message(text string) *Frame {
-	return Notice(IconNone, text, "", NoticeOpt{IconLevel: 0, Small: false, Dots: 0})
+	return Notice(IconNone, text, "", NoticeOpt{})
 }
 
 // ring is the circle a held key fills: grey 4, its progress white from the top.
@@ -189,7 +189,7 @@ func (f *Frame) ring(progress float64) {
 func Countdown(seconds int, progress float64, word string) *Frame {
 	frame := newFrame()
 	frame.ring(progress)
-	frame.Text(strconv.Itoa(seconds), centreX, 47, Font{Face: "m800-24", Level: maxLevel, Align: Center, Max: 0})
+	frame.Text(strconv.Itoa(seconds), centreX, 47, Font{Face: "m800-24", Level: maxLevel, Align: Center})
 
 	label := title(word, 14, 13, 12, 11)
 	label.maxLines = 1
@@ -204,7 +204,7 @@ func Countdown(seconds int, progress float64, word string) *Frame {
 func Holding(word string, n int, progress float64) *Frame {
 	frame := newFrame()
 	frame.ring(math.Max(0, progress))
-	frame.Text(strconv.Itoa(n), centreX, 47, Font{Face: "m800-24", Level: maxLevel, Align: Center, Max: 0})
+	frame.Text(strconv.Itoa(n), centreX, 47, Font{Face: "m800-24", Level: maxLevel, Align: Center})
 	frame.flow([]item{title(word, 14, 13, 12)}, 62, 100)
 
 	return frame
@@ -328,7 +328,7 @@ const volumeSteps = 20
 //nolint:mnd // the design's coordinates and sizes (design-screens.js vol())
 func Volume(percent int) *Frame {
 	frame := newFrame()
-	frame.Text(strconv.Itoa(percent), centreX, 56, Font{Face: "m800-44", Level: maxLevel, Align: Center, Max: 0})
+	frame.Text(strconv.Itoa(percent), centreX, 56, Font{Face: "m800-44", Level: maxLevel, Align: Center})
 
 	lit := int(jsRound(float64(percent) / 5))
 
@@ -350,7 +350,7 @@ func Volume(percent int) *Frame {
 func Preset(word string, n int, station string) *Frame {
 	frame := newFrame()
 	frame.label(word, centreX, 12, maxLevel, Center)
-	frame.Text(strconv.Itoa(n), centreX, 58, Font{Face: "m800-46", Level: maxLevel, Align: Center, Max: 0})
+	frame.Text(strconv.Itoa(n), centreX, 58, Font{Face: "m800-46", Level: maxLevel, Align: Center})
 
 	if station != "" {
 		frame.block(station, centreX, 82, textWidth, []float64{16}, maxLevel)
@@ -364,7 +364,7 @@ func Preset(word string, n int, station string) *Frame {
 //nolint:mnd // the design's coordinates and sizes (design-screens.js presetEmpty())
 func PresetEmpty(n int, word string) *Frame {
 	frame := newFrame()
-	frame.Text(strconv.Itoa(n), centreX, 52, Font{Face: "m800-40", Level: 6, Align: Center, Max: 0})
+	frame.Text(strconv.Itoa(n), centreX, 52, Font{Face: "m800-40", Level: 6, Align: Center})
 	frame.block(word, centreX, 80, textWidth, []float64{16}, maxLevel)
 
 	return frame
@@ -396,10 +396,10 @@ func Standby(clock, marker string, driftX, driftY int) *Frame {
 	frame := newFrame()
 
 	x, y := centreX+float64(driftX), 54+float64(driftY)
-	frame.Text(clock, x, y, Font{Face: "m400-30", Level: standbyLevel, Align: Center, Max: 0})
+	frame.Text(clock, x, y, Font{Face: "m400-30", Level: standbyLevel, Align: Center})
 
 	if marker != "" {
-		frame.Text(marker, x, y+14, Font{Face: "m400-11", Level: standbyLevel, Align: Center, Max: 0})
+		frame.Text(marker, x, y+14, Font{Face: "m400-11", Level: standbyLevel, Align: Center})
 	}
 
 	return frame
@@ -427,7 +427,7 @@ func Progress(titleText string, percent int, line string) *Frame {
 
 // stepFont is the setup screen's step line: 11 px bold, full white.
 func stepFont() Font {
-	return Font{Face: montserrat(titleWeight, smallSize), Level: maxLevel, Align: Center, Max: 0}
+	return Font{Face: montserrat(titleWeight, smallSize), Level: maxLevel, Align: Center}
 }
 
 // SetupJoin is the setup screen's first page: which network to join.

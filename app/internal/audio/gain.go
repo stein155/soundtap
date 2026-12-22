@@ -74,7 +74,7 @@ const (
 
 // NewS32Writer writes to w at rate, which must be at most SampleRate.
 func NewS32Writer(w io.Writer, rate int) *S32Writer {
-	s := &S32Writer{w: w, conv: nil, buf: nil}
+	s := &S32Writer{w: w}
 	if rate > 0 && rate < SampleRate {
 		s.conv = newRateConverter(int64(rate))
 	}

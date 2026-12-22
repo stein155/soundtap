@@ -46,7 +46,7 @@ func NewDCOffset(enabled bool) *DCOffset {
 	var empty movingAverage
 
 	return &DCOffset{
-		enabled: enabled, enforce: dcOffsetEnforce, root: iioRoot, every: dcOffsetPoll, tripped: atomic.Bool{},
+		enabled: enabled, enforce: dcOffsetEnforce, root: iioRoot, every: dcOffsetPoll,
 		pa1: empty, pa2: empty,
 	}
 }
@@ -140,7 +140,7 @@ func (d *DCOffset) Run(ctx context.Context, hooks DCOffsetHooks, log *slog.Logge
 	log.Info("dcoffset: watching the amplifier outputs", "device", dev, "limit", dcOffsetLimit,
 		"enforce", d.enforce)
 
-	state := dcWatch{powered: hooks.Powered(), reads: 0, settle: 0, edgeMax: 0, periodMax: 0, warned: false}
+	state := dcWatch{powered: hooks.Powered()}
 
 	err = pollEvery(ctx, d.every, dcOffsetReadFailLimit, func() (bool, error) {
 		pa1, err1 := readRaw(filepath.Join(dev, paOffset1Raw))

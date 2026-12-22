@@ -192,5 +192,5 @@ func genBeepWAV() []byte { return genTonesWAV(tone{880, 300}) }
 
 // chimeNotification is a chime clip at url played at volume: no track to show.
 func chimeNotification(url string, volume int) speaker.Notification {
-	return speaker.Notification{URL: url, Volume: volume, Artist: "", Album: "", Track: ""}
+	return speaker.Notification{URL: url, Volume: volume}
 }

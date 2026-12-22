@@ -21,7 +21,6 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/flash"
 	"github.com/stein155/soundtap/app/internal/install"
-	"github.com/stein155/soundtap/app/internal/oplock"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
@@ -104,31 +103,8 @@ func (s *Handler) SetRootRun(fn RootRun) { s.rootRun = fn }
 // New returns the install lane for a speaker whose persistent state lives in homeDir.
 func New(log *slog.Logger, homeDir string) *Handler {
 	return &Handler{
-		log:                log,
-		homeDir:            homeDir,
-		rebootFn:           nil,
-		bootGuardFn:        nil,
-		firmwareActiveFn:   nil,
-		firmwareFailedFn:   nil,
-		firmwareProgressFn: nil,
-		installPct:         atomic.Int64{},
-		firmware:           firmwareState{mu: oplock.Lock{}},
-		bootConfirmed:      atomic.Bool{},
-		flashPlan:          nil,
-		firmwareModel:      nil,
-		flashTools:         nil,
-		flashRunner:        nil,
-		flashReader:        nil,
-		flashOpen:          nil,
-		rootRun:            nil,
-		bootChainOnce:      sync.Once{},
-		bootChain:          install.BootChain{SPL: "", UBoot: "", UBootSpare: ""},
-		releaseKeys:        nil,
-		osVersionFile:      "",
-		codecMarker:        "",
-		restartDelay:       0,
-		wayBackState:       atomic.Int32{},
-		wayBackPath:        "",
+		log:     log,
+		homeDir: homeDir,
 	}
 }
 

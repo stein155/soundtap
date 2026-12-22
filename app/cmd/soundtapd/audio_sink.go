@@ -82,7 +82,7 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 
 	if target, ok := strings.CutPrefix(dev, "alsa:"); ok { //nolint:nestif // moved unchanged
 		if strings.TrimSpace(target) == "" {
-			return openedSink{w: nil, paced: false, close: nil}, errEmptyALSADevice
+			return openedSink{}, errEmptyALSADevice
 		}
 
 		device, format, rate := alsaSinkFormat(board.Name, target)
@@ -104,7 +104,7 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 
 		stdin, err := cmd.StdinPipe()
 		if err != nil {
-			return openedSink{w: nil, paced: false, close: nil}, fmt.Errorf("aplay stdin: %w", err)
+			return openedSink{}, fmt.Errorf("aplay stdin: %w", err)
 		}
 
 		setPipeSize(stdin, timing.pipeBytes, "aplay stdin", log)
@@ -113,7 +113,7 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 		if err != nil {
 			_ = stdin.Close()
 
-			return openedSink{w: nil, paced: false, close: nil}, fmt.Errorf("start aplay: %w", err)
+			return openedSink{}, fmt.Errorf("start aplay: %w", err)
 		}
 
 		if pipe, ok := stdin.(interface{ Fd() uintptr }); ok {
@@ -131,7 +131,7 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 			sink = audio.NewS32Writer(stdin, rate)
 		}
 
-		return openedSink{w: sink, paced: false, close: func() error {
+		return openedSink{w: sink, close: func() error {
 			sinkPipe.Store(nil)
 
 			_ = stdin.Close()
@@ -144,7 +144,7 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 
 	file, err := os.OpenFile(dev, os.O_WRONLY, 0)
 	if err != nil {
-		return openedSink{w: nil, paced: false, close: nil}, fmt.Errorf("open audio device: %w", err)
+		return openedSink{}, fmt.Errorf("open audio device: %w", err)
 	}
 
 	return openedSink{w: file, paced: true, close: file.Close}, nil
@@ -154,19 +154,19 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 // It reports false otherwise and on a failure: aplay plays then.
 func openOwnPCM(format string, rate int, timing sinkTiming, log *slog.Logger) (openedSink, bool) {
 	if !ownsPCM(format) {
-		return openedSink{w: nil, paced: false, close: nil}, false
+		return openedSink{}, false
 	}
 
 	pcm, err := openALSAPCM("hw:0,0", rate, timing.bufferMicros, timing.periodMicros, log)
 	if err != nil {
 		log.Warn("DAC not opened by soundtapd; aplay plays it", "err", err)
 
-		return openedSink{w: nil, paced: false, close: nil}, false
+		return openedSink{}, false
 	}
 
 	sinkPCM.Store(pcm)
 
-	return openedSink{w: audio.NewS32Writer(pcm, rate), paced: false, close: func() error {
+	return openedSink{w: audio.NewS32Writer(pcm, rate), close: func() error {
 		sinkPCM.CompareAndSwap(pcm, nil)
 
 		return pcm.Close()

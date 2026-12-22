@@ -210,7 +210,7 @@ func profilesFor(board string) map[string]profile {
 
 // stockProfile is a chain Bose's updater runs, under BOSE magic.
 func stockProfile(modules []string, maxRootfs int64, target string) profile {
-	return profile{modules: modules, maxRootfs: maxRootfs, target: target, magic: magicBose, native: false}
+	return profile{modules: modules, maxRootfs: maxRootfs, target: target, magic: magicBose}
 }
 
 // nativeProfile is one of our chains wearing BOSE magic for stock's benefit.

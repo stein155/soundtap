@@ -107,14 +107,14 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 	// Hashed as it streams: the signature covers the whole file (ADR 0048).
 	digest := sha256.New()
 
-	progress := &installProgress{total: r.ContentLength, read: 0, last: 0, report: s.reportProgress(r.ContentLength)}
+	progress := &installProgress{total: r.ContentLength, report: s.reportProgress(r.ContentLength)}
 	defer s.installPct.Store(0)
 
 	progress.say(0)
 	body := bufio.NewReader(io.TeeReader(r.Body, io.MultiWriter(digest, progress)))
 
 	// Runs after the active flag is cleared below, so the failure follows the progress screen.
-	rec := &statusRecorder{ResponseWriter: w, code: 0}
+	rec := &statusRecorder{ResponseWriter: w}
 
 	w = rec
 	defer s.countFailure(rec)
@@ -539,8 +539,6 @@ func (s *Handler) newInstallJob(req *installRequest, files stagedFiles) *install
 		req: *req, files: files, run: run, read: read,
 		inst:        &flash.Installer{Target: req.target, Run: run, Open: s.flashOpen},
 		codecMarker: codecMarker,
-		refusal:     nil, kernelWasSuffixed: false, bootloaders: nil, rootfs: nil, rootfsWait: nil,
-		nativeRootfs: false,
 	}
 }
 

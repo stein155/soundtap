@@ -188,10 +188,10 @@ func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.
 	params.masks[paramAccess] = maskOf(accessRWInterleaved)
 	params.masks[paramFormat] = maskOf(formatS32LE)
 	params.masks[paramSubformat] = maskOf(subformatStd)
-	params.intervals[paramChannels-firstInterval] = sndInterval{minV: pcmChannels, maxV: pcmChannels, flags: 0}
+	params.intervals[paramChannels-firstInterval] = sndInterval{minV: pcmChannels, maxV: pcmChannels}
 	//nolint:gosec // a sample rate and two microsecond counts
 	rate32, period32, buffer32 := uint32(rate), uint32(min(periodMicros, pcmPeriodMicros)), uint32(bufferMicros)
-	params.intervals[paramRate-firstInterval] = sndInterval{minV: rate32, maxV: rate32, flags: 0}
+	params.intervals[paramRate-firstInterval] = sndInterval{minV: rate32, maxV: rate32}
 	// The kernel picks the shortest period, then the longest ring, inside these bounds.
 	params.intervals[paramPeriodTime-firstInterval].minV = period32
 	params.intervals[paramBufferTime-firstInterval].maxV = buffer32
@@ -207,9 +207,8 @@ func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.
 	ring := params.intervals[paramBufferSize-firstInterval].minV
 	// Like aplay: start once the ring is full, stop when it runs dry.
 	swp := sndSWParams{
-		tstampMode: 0, periodStep: 1, sleepMin: 0, availMin: uintptr(period), xferAlign: 1,
+		periodStep: 1, availMin: uintptr(period), xferAlign: 1,
 		startThreshold: uintptr(ring), stopThreshold: uintptr(ring),
-		silenceThreshold: 0, silenceSize: 0, boundary: 0, proto: 0, tstampType: 0, reserved: [56]byte{},
 	}
 
 	err = pcmIoctl(pcmFD, ioctlSWParams, unsafe.Pointer(&swp))
@@ -228,10 +227,10 @@ func openALSAPCM(device string, rate, bufferMicros, periodMicros int, log *slog.
 		"fifo_frames", params.fifoSize)
 
 	return &alsaPCM{
-		mu: sync.Mutex{}, fd: pcmFD, closed: false, log: log,
+		fd: pcmFD, log: log,
 		rate: rate, ringFrames: uint64(ring), keep: uintptr(period) + uintptr(pcmKeep.Seconds()*float64(rate)),
-		hist: make([]byte, int(ring)*pcmFrameBytes), written: 0,
-		gain: 1, mutedUntil: time.Time{}, scratch: nil,
+		hist: make([]byte, int(ring)*pcmFrameBytes),
+		gain: 1,
 	}, nil
 }
 
@@ -244,7 +243,7 @@ func anyHWParams() sndHWParams {
 	}
 
 	for i := range params.intervals {
-		params.intervals[i] = sndInterval{minV: 0, maxV: math.MaxUint32, flags: 0}
+		params.intervals[i] = sndInterval{maxV: math.MaxUint32}
 	}
 
 	params.rmask = math.MaxUint32
@@ -274,7 +273,7 @@ func (a *alsaPCM) Write(pcm []byte) (int, error) {
 
 		done += took
 		if took == 0 {
-			fds := []unix.PollFd{{Fd: int32(a.fd), Events: unix.POLLOUT, Revents: 0}} //nolint:gosec // an fd
+			fds := []unix.PollFd{{Fd: int32(a.fd), Events: unix.POLLOUT}} //nolint:gosec // an fd
 			_, _ = unix.Poll(fds, pcmPollMillis)
 		}
 	}
@@ -438,7 +437,7 @@ func (a *alsaPCM) underrun() {
 
 // writei writes frames to the ring and to hist, and reports the frames written.
 func (a *alsaPCM) writei(buf []byte) (int, error) {
-	xfer := sndXferi{result: 0, buf: unsafe.Pointer(&buf[0]), frames: uintptr(len(buf) / pcmFrameBytes)}
+	xfer := sndXferi{buf: unsafe.Pointer(&buf[0]), frames: uintptr(len(buf) / pcmFrameBytes)}
 
 	err := pcmIoctl(a.fd, ioctlWritei, unsafe.Pointer(&xfer))
 	if err != nil {

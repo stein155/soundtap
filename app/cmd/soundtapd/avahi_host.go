@@ -20,7 +20,7 @@ type hostName struct {
 }
 
 func newHostName() *hostName {
-	return &hostName{mu: sync.Mutex{}, host: "", changed: make(chan struct{})}
+	return &hostName{changed: make(chan struct{})}
 }
 
 // avahiHost is the speaker's: set by the responder, read by the receivers that publish

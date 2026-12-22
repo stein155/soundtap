@@ -206,7 +206,7 @@ func (c *Client) NowPlaying(ctx context.Context, stationID string) (Track, error
 
 	current, ok := decodeNowPlaying(body)
 	if !ok {
-		return Track{Song: "", Artist: "", Album: "", Art: "", Logo: "", IsLive: false}, nil
+		return Track{}, nil
 	}
 
 	art := current.AlbumArt
@@ -231,10 +231,7 @@ func decodeNowPlaying(body []byte) (nowPlayingItem, bool) {
 
 	err := json.Unmarshal(body, &described)
 	if err != nil || len(described.Body) == 0 {
-		return nowPlayingItem{
-			IsMusic: false, HasSong: false, Logo: "", CurrentSong: "", Artist: "", Album: "",
-			AlbumArt: "", ArtistArt: "",
-		}, false
+		return nowPlayingItem{}, false
 	}
 
 	return described.Body[0], true

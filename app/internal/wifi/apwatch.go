@@ -85,7 +85,7 @@ const nameValue = 2
 
 // readAPState reads wlan1's statistics and, where there is one, the BCO's bco/ap.
 func (m *Manager) readAPState() apState {
-	state := apState{names: nil, values: map[string]uint64{}, groups: map[string]string{}, clients: nil}
+	state := apState{values: map[string]uint64{}, groups: map[string]string{}}
 	stats := filepath.Join(m.cfg.Paths.SysNet, m.cfg.AP, "statistics")
 
 	for _, name := range []string{"rx_packets", "tx_packets", "rx_dropped", "tx_dropped"} {

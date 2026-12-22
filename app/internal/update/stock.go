@@ -67,7 +67,7 @@ func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (st
 
 	digest := sha256.New()
 
-	size, err := io.Copy(digest, io.TeeReader(body, &hashed{done: 0, total: total, progress: progress}))
+	size, err := io.Copy(digest, io.TeeReader(body, &hashed{total: total, progress: progress}))
 	if err != nil {
 		return "", fmt.Errorf("stock package: %w", err)
 	}

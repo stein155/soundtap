@@ -23,7 +23,7 @@ type Arbiter struct {
 // whenever ownership changes hands, so hardware can stop the old daemon writing the
 // bus. In tests/QEMU pass nil.
 func NewArbiter(mix *Mixer, preempt func(old string)) *Arbiter {
-	return &Arbiter{mix: mix, mu: sync.Mutex{}, owner: "", preempt: preempt}
+	return &Arbiter{mix: mix, preempt: preempt}
 }
 
 // Acquire makes src the exclusive owner of the audio bus. If a different source held

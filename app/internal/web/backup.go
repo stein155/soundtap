@@ -100,8 +100,7 @@ func (m *backupMQTT) stored() settings.MQTT {
 		Enabled: m.Enabled, Host: m.Host, Port: m.Port,
 		Username:  m.Username,
 		BaseTopic: m.BaseTopic, DiscoveryPrefix: m.DiscoveryPrefix,
-		TLS:      m.TLS,
-		Password: "",
+		TLS: m.TLS,
 	}
 }
 
@@ -115,7 +114,7 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 		Kind:       backupKind,
 		Version:    backupVersion,
 		ExportedAt: time.Now().UTC().Format(time.RFC3339),
-		Speaker:    backupSpeaker{Name: set.Name, Version: s.version, Model: "", DeviceID: ""},
+		Speaker:    backupSpeaker{Name: set.Name, Version: s.version},
 		Settings: backupSettings{
 			Name:     set.Name,
 			Language: set.Language,
@@ -134,10 +133,7 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 			AuxName:      &set.AuxName,
 			CrashReports: &set.CrashReports.Enabled,
 		},
-		Note:        "No passwords are included. Restoring keeps the MQTT password already on the speaker.",
-		Presets:     nil,
-		Favorites:   nil,
-		CodecScript: nil,
+		Note: "No passwords are included. Restoring keeps the MQTT password already on the speaker.",
 	}
 
 	info, err := s.backend.Info(r.Context())
@@ -275,7 +271,7 @@ func (bs *backupSettings) applyTo(next *settings.Settings, name string) {
 	next.Audio.AutoOff = settings.NormalizeAutoOff(bs.Audio.AutoOff)
 	if d := bs.Display; d != nil {
 		next.Display = *d
-		if *d != (settings.Display{ClockOff: false, Hour12: false, Timezone: ""}) {
+		if *d != (settings.Display{}) {
 			next.Display, _ = settings.NormalizeDisplay(*d) // validated above
 		}
 	}

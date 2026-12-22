@@ -299,14 +299,8 @@ func Run(ctx context.Context, speakerState *speakerstate.Speaker, resolver Resol
 	run := &loop{
 		sp: speakerState, tc: resolver, cfg: cfg, log: log,
 		sink: cfg.Sink, rate: strconv.Itoa(audio.SampleRate), format: defaultFormat,
-		cmd: nil, gen: 0,
 		dead: make(chan exit, reportsBuffered), noAudio: make(chan uint64, reportsBuffered),
-		activePlayGen: 0, playoutEnd: nil, busStart: 0, tailAt: time.Time{},
-		changed: nil, cur: state{src: "", loc: "", vol: 0, selection: 0, paused: false},
-		retryAt: time.Time{}, backoff: 0, startedAt: time.Time{}, troubleAt: time.Time{}, heard: false, openErr: nil,
-		slowURL: "",
-		cands:   streamCandidates{loc: "", urls: nil, i: 0, cached: false, cache: cfg.Streams},
-		hold:    decoderHold{mu: sync.Mutex{}, proc: nil, gen: 0, exited: nil, yielded: 0},
+		cands: streamCandidates{cache: cfg.Streams},
 	}
 	defer run.stop()
 
@@ -975,7 +969,7 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 	cmd, err := start(ctx, l.cfg.DecoderUser, decoder, args...)
 	l.cmd = cmd
 	out := supervise.ChildLog(decoder)
-	diagnostics := &decoderOutput{data: nil}
+	diagnostics := &decoderOutput{}
 	cmd.Stdout, cmd.Stderr = out, io.MultiWriter(out, diagnostics)
 
 	var stdin io.WriteCloser

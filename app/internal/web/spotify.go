@@ -110,8 +110,8 @@ func offsetParam(r *http.Request) int {
 func (s *Server) spotifyStatus(w http.ResponseWriter, r *http.Request) {
 	if s.spotify == nil {
 		writeJSON(w, http.StatusOK, spotify.Status{
-			State: "unavailable", Available: false, Authenticated: false, Connected: false,
-			ReauthRequired: false, Discovery: "unavailable", DiscoveryError: "",
+			State:     "unavailable",
+			Discovery: "unavailable",
 		})
 
 		return
@@ -232,7 +232,7 @@ func (s *Server) spotifyPlayer(w http.ResponseWriter, r *http.Request) {
 
 	s.np.Enrich(playing) //nolint:contextcheck // the metadata refresh runs on its own, past this request
 
-	modes := spotify.Modes{Repeat: "off", Shuffle: false}
+	modes := spotify.Modes{Repeat: "off"}
 	if s.spotify != nil {
 		modes = s.spotify.PlayModes(ctx)
 	}
@@ -543,12 +543,12 @@ func (c *imageCache) get(imageID string) (imageEntry, bool) {
 	defer c.mu.Unlock()
 
 	if c.byID == nil {
-		return imageEntry{id: "", typ: "", data: nil}, false
+		return imageEntry{}, false
 	}
 
 	elem, ok := c.byID[imageID]
 	if !ok {
-		return imageEntry{id: "", typ: "", data: nil}, false
+		return imageEntry{}, false
 	}
 
 	c.order.MoveToFront(elem)

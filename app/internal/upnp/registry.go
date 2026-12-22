@@ -130,7 +130,6 @@ type Registry struct {
 // NewRegistry creates a ready Registry.
 func NewRegistry() *Registry {
 	return &Registry{
-		mu:       sync.Mutex{},
 		rounds:   make(chan struct{}, 1),
 		browses:  make(chan struct{}, 1),
 		servers:  map[string]*MediaServer{},
@@ -141,7 +140,6 @@ func NewRegistry() *Registry {
 		client: &http.Client{Timeout: descTimeout, CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
-		lastRound: time.Time{},
 	}
 }
 
@@ -208,7 +206,6 @@ func (r *Registry) Servers() []MediaServer {
 			FriendlyName: srv.FriendlyName,
 			Location:     srv.Location,
 			controlURL:   "", // the API lists servers; Browse looks the control URL up itself
-			expiresAt:    time.Time{},
 		})
 	}
 

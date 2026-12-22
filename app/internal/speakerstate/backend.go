@@ -54,8 +54,7 @@ func (s *Speaker) NowPlaying(ctx context.Context) (*speaker.NowPlaying, error) {
 
 	if s.source == sourceStandby {
 		return &speaker.NowPlaying{
-			Source: sourceStandby, PlayStatus: s.playStatus, Track: "", Artist: "", Album: "", Station: "",
-			StationID: "", Location: "", Art: "", CanSkip: false, Failed: false, FailReason: "", Unheard: false,
+			Source: sourceStandby, PlayStatus: s.playStatus,
 		}, nil
 	}
 
@@ -359,7 +358,7 @@ func (s *Speaker) NetworkInfo(ctx context.Context) (*speaker.Network, error) {
 	// too, which can run beside the cable (an ST20 with no Wi-Fi saved): the speaker is on
 	// the LAN, not on its own setup network.
 	if ip := s.wiredAddr(); ip != "" {
-		return &speaker.Network{Type: networkEthernet, IP: ip, SSID: "", Signal: "", Dbm: 0, LinkMbps: 0, MHz: 0}, nil
+		return &speaker.Network{Type: networkEthernet, IP: ip}, nil
 	}
 
 	if marker := os.Getenv("SOUNDTAP_SETUP_AP_MARKER"); marker != "" {
@@ -367,7 +366,7 @@ func (s *Speaker) NetworkInfo(ctx context.Context) (*speaker.Network, error) {
 		_, statErr := os.Stat(marker) //nolint:gosec // see above.
 		if statErr == nil {
 			return &speaker.Network{
-				Type: networkWifi, SSID: SetupSSID(), IP: SetupAPAddress, Signal: "", Dbm: 0, LinkMbps: 0, MHz: 0,
+				Type: networkWifi, SSID: SetupSSID(), IP: SetupAPAddress,
 			}, nil
 		}
 	}
@@ -385,11 +384,11 @@ func (s *Speaker) NetworkInfo(ctx context.Context) (*speaker.Network, error) {
 	if os.Getenv("SOUNDTAP_WIFI_MODE") == wifiModeBCO {
 		if live {
 			return &speaker.Network{
-				Type: networkWifi, SSID: link.ssid, IP: s.IP, Signal: "", Dbm: 0, LinkMbps: 0, MHz: 0,
+				Type: networkWifi, SSID: link.ssid, IP: s.IP,
 			}, nil
 		}
 
-		return &speaker.Network{Type: networkEthernet, IP: s.IP, SSID: "", Signal: "", Dbm: 0, LinkMbps: 0, MHz: 0}, nil
+		return &speaker.Network{Type: networkEthernet, IP: s.IP}, nil
 	}
 	// What wpa_supplicant reports wins: s.wifiSSID is only what someone last asked us to
 	// join, which says nothing about what we are on now (and is a placeholder until the
@@ -401,7 +400,7 @@ func (s *Speaker) NetworkInfo(ctx context.Context) (*speaker.Network, error) {
 		}, nil
 	}
 
-	return &speaker.Network{Type: networkWifi, SSID: s.wifiSSID, IP: s.IP, Signal: "", Dbm: 0, LinkMbps: 0, MHz: 0}, nil
+	return &speaker.Network{Type: networkWifi, SSID: s.wifiSSID, IP: s.IP}, nil
 }
 
 func (s *Speaker) SetName(ctx context.Context, name string) error {
@@ -511,7 +510,7 @@ func (s *Speaker) SetSource(ctx context.Context, source string) error {
 			s.applySourceLocked(source, "", source, "")
 		}
 
-		s.spotifyItem = Preset{Source: "", Type: "", Location: "", Name: "", Art: ""}
+		s.spotifyItem = Preset{}
 	}
 
 	s.unlock()

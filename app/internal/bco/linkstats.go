@@ -60,9 +60,7 @@ func ReadLinkStats(netDir string) (LinkStats, bool) {
 
 // noLinkStats is LinkStats with nothing read.
 func noLinkStats() LinkStats {
-	return LinkStats{
-		TxOK: 0, TxFailed: 0, TxDropped: 0, LinkDropped: 0, TxFrames: 0, FlowControl: false, FlowStops: 0,
-	}
+	return LinkStats{}
 }
 
 // readLinkCounters reads the counter files in dir; false when any of them cannot be read.

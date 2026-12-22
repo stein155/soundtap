@@ -31,7 +31,7 @@ type upnpFolder struct {
 	queue *upnp.Queue
 }
 
-func newUPnPFolder() *upnpFolder { return &upnpFolder{mu: sync.Mutex{}, queue: &upnp.Queue{}} }
+func newUPnPFolder() *upnpFolder { return &upnpFolder{queue: &upnp.Queue{}} }
 
 // step plays the track delta away in the folder. Without one it does nothing.
 func (f *upnpFolder) step(ctx context.Context, speaker *speakerstate.Speaker, delta int) error {

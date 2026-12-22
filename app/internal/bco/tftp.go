@@ -118,7 +118,7 @@ func tftpRequest(
 			continue
 		}
 
-		peer, err = tftpAck(ctx, conn, &net.UDPAddr{IP: raddr.IP, Port: 0, Zone: ""}, 0, tftpAckWait)
+		peer, err = tftpAck(ctx, conn, &net.UDPAddr{IP: raddr.IP}, 0, tftpAckWait)
 		if err != nil && !isTimeout(err) {
 			return nil, err
 		}

@@ -50,7 +50,7 @@ type Framebuffer struct {
 // until the first Draw.
 func NewFramebuffer(path string) *Framebuffer {
 	return &Framebuffer{
-		path: path, mu: sync.Mutex{}, backup: nil, drawing: false, spi: nil, timing: lineTiming{slow: false},
+		path: path,
 	}
 }
 

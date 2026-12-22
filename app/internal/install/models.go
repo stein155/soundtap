@@ -47,7 +47,7 @@ func moduleWithSuffix(pkg *stu.Package, name, suffix string) (stu.Module, bool) 
 
 // noModule is the zero module a failed lookup returns.
 func noModule() stu.Module {
-	return stu.Module{Name: "", Size: 0, Target: "", Targets: nil, Native: false, Boards: 0}
+	return stu.Module{}
 }
 
 // ErrAnotherBoardsPackage refuses Bose's rootfs stamped for other boards than this one. The

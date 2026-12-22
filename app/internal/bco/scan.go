@@ -139,7 +139,7 @@ func parseScanResults(response string) []Network {
 		if line == "Scan Result:" || strings.HasPrefix(line, "SSID =") {
 			flush()
 
-			current, active = Network{SSID: "", Quality: 0, Secure: true, WEP: false}, true
+			current, active = Network{Secure: true}, true
 		}
 
 		if active && scanField(&current, line) {

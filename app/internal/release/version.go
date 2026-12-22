@@ -27,7 +27,7 @@ type Version struct {
 
 // ParseVersion reads v strictly; ok is false for anything that is not a Version.
 func ParseVersion(v string) (Version, bool) {
-	none := Version{Major: 0, Minor: 0, Patch: 0, Alpha: 0}
+	none := Version{}
 	core, alpha, pre := strings.Cut(v, alphaSuffix)
 
 	parts := strings.Split(core, ".")
@@ -45,7 +45,7 @@ func ParseVersion(v string) (Version, bool) {
 		numbers[i], _ = strconv.Atoi(part)
 	}
 
-	out := Version{Major: numbers[0], Minor: numbers[1], Patch: numbers[2], Alpha: 0}
+	out := Version{Major: numbers[0], Minor: numbers[1], Patch: numbers[2]}
 
 	if pre {
 		if !digits(alpha) || alpha[0] == '0' {

@@ -42,7 +42,7 @@ func (s *Speaker) unlock() {
 	}
 
 	was, now, origin, log := s.lockedKey, s.stateKey(), s.origin, s.log
-	s.origin = speaker.Origin{Name: "", Client: ""}
+	s.origin = speaker.Origin{}
 	moved := now != was
 	s.mu.Unlock()
 

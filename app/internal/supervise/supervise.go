@@ -33,7 +33,6 @@ type Processes struct {
 // NewProcesses is an empty set of hooks.
 func NewProcesses() *Processes {
 	return &Processes{
-		mu:    sync.Mutex{},
 		stops: make(map[string]func()), wakes: make(map[string]func()),
 		yields: make(map[string]func() bool),
 	}
@@ -353,7 +352,7 @@ type restartPolicy struct {
 
 // freshRestarts is the restart state of a process with no crashes behind it.
 func freshRestarts() restartPolicy {
-	return restartPolicy{wait: supervisorBackoff, rapid: 0}
+	return restartPolicy{wait: supervisorBackoff}
 }
 
 // next records a run that lasted ran and returns the wait before the next start; false

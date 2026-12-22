@@ -255,25 +255,11 @@ func New(cfg Config) *Manager {
 	}
 
 	return &Manager{
-		cfg:      cfg,
-		log:      cfg.Log,
-		mu:       sync.Mutex{},
-		pending:  nil,
-		saved:    sync.Mutex{},
-		wake:     make(chan struct{}, 1),
-		reg:      normalise("", ""),
-		regDone:  false,
-		refused:  map[string]bool{},
-		variant:  "",
-		tries:    0,
-		apGen:    atomic.Uint64{},
-		lastSSID: "",
-		hasLast:  false,
-		others:   nil,
-
-		triedOthers:    false,
-		noIface:        false,
-		afterSavedRead: nil,
+		cfg:     cfg,
+		log:     cfg.Log,
+		wake:    make(chan struct{}, 1),
+		reg:     normalise("", ""),
+		refused: map[string]bool{},
 	}
 }
 
@@ -648,7 +634,7 @@ func (m *Manager) joinFailed(ctx context.Context, sess *session, confPath string
 			// The address came: what a join does next.
 			b, _ := os.ReadFile(watchConf)
 			m.joined(ctx, sess, watchConf, ParseConf(b), &joinResult{
-				joined: false, assoc: -1, took: -1, seen: nil, reason: "",
+				assoc: -1, took: -1,
 			})
 		}), nil
 	case !m.triedOthers && m.othersInRange(ctx, sess, confPath):

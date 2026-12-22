@@ -135,11 +135,9 @@ const (
 var (
 	ping = Slot{
 		Name: "PING", KernelMTD: kernelPingMTD, RootfsMTD: rootfsPingMTD, RootfsName: rootfsPing,
-		KernelSize: 0, RootfsSize: 0, RootfsEraseSize: 0,
 	}
 	pong = Slot{
 		Name: "PONG", KernelMTD: kernelPongMTD, RootfsMTD: rootfsPongMTD, RootfsName: rootfsPong,
-		KernelSize: 0, RootfsSize: 0, RootfsEraseSize: 0,
 	}
 )
 
@@ -310,10 +308,9 @@ func planFor(running Slot, mtd map[string]Partition) (Target, error) {
 	target := Target{
 		Running: sized(running), Alternate: sized(alt),
 		BootloaderSizes: bootloaderSizes, BootloaderEraseSizes: bootloaderEraseSizes,
-		EnvMTD: -1, EnvSize: 0, EnvEraseSize: 0, PersistentName: "",
+		EnvMTD: -1,
 		// Every plan ends in our U-Boot, which counts boots, including a RAM recovery's.
-		BootCount:    true,
-		EnvRedundant: false,
+		BootCount: true,
 	}
 
 	for _, name := range []string{"NAND.Persistent-Storage", "NAND.Persistant-Storage"} {

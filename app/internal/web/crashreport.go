@@ -89,7 +89,7 @@ type crashReportAnswer struct {
 func (s *Server) getCrashReport(w http.ResponseWriter, r *http.Request) {
 	cr := s.settings.Get().CrashReports
 
-	out := crashReportAnswer{Enabled: cr.Enabled, Crash: nil}
+	out := crashReportAnswer{Enabled: cr.Enabled}
 	if cr.Enabled {
 		if c, ok := firstUnhandled(s.findCrashes(), cr); ok {
 			rep := s.writeCrashReport(r.Context(), &c)
@@ -131,7 +131,7 @@ func firstUnhandled(crashes []crash, cr settings.CrashReports) (crash, bool) {
 		}
 	}
 
-	return crash{id: "", kind: "", title: "", what: "", trace: ""}, false
+	return crash{}, false
 }
 
 // crashOutcomes are what the owner did with an offered crash. Both end the offer.
@@ -214,7 +214,7 @@ var panicHead = regexp.MustCompile(`^(\S+) goroutine "([^"]*)": panic: (.*)$`)
 func panicCrash(path string) (crash, bool) {
 	raw, err := os.ReadFile(path)
 	if err != nil || strings.TrimSpace(string(raw)) == "" {
-		return crash{id: "", kind: "", title: "", what: "", trace: ""}, false
+		return crash{}, false
 	}
 
 	text := strings.TrimRight(string(raw), "\n")
@@ -245,7 +245,7 @@ var kernelPrefix = regexp.MustCompile(`^(<\d+>)?\[\s*\d+\.\d+\]\s*`)
 func kernelCrash(dir string) (crash, bool) {
 	how := readFileLine(filepath.Join(dir, "how"))
 	if how != "panic" && how != "oops" {
-		return crash{id: "", kind: "", title: "", what: "", trace: ""}, false
+		return crash{}, false
 	}
 
 	names, _ := filepath.Glob(filepath.Join(dir, "dmesg-ramoops-*"))
@@ -261,7 +261,7 @@ func kernelCrash(dir string) (crash, bool) {
 	}
 
 	if len(records) == 0 {
-		return crash{id: "", kind: "", title: "", what: "", trace: ""}, false
+		return crash{}, false
 	}
 	// The oops is the cause when there is one: an oops panics (CONFIG_PANIC_ON_OOPS) and
 	// leaves a panic record beside its own.

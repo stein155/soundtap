@@ -114,8 +114,8 @@ func openTimedSink(
 	ctx context.Context, dev string, flush func(), auxOwned *atomic.Bool, log *slog.Logger,
 ) (io.Writer, func() error, error) {
 	sink := &timedSink{
-		open: nil, flush: flush, auxOwned: auxOwned, log: log,
-		mu: sync.Mutex{}, timing: currentSinkTiming(auxOwned), w: nil, close: nil, closed: false, buf: nil,
+		flush: flush, auxOwned: auxOwned, log: log,
+		timing: currentSinkTiming(auxOwned),
 	}
 	sink.open = func(t sinkTiming) (io.Writer, func() error, error) {
 		opened, err := openAudioSink(ctx, dev, t, log)

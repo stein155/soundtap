@@ -67,7 +67,7 @@ func (s *Store) Close() error {
 // may still be intact on disk. A list longer than Limit (saved before the list offered one,
 // or hand-edited) loads whole and unchanged; the first of it is the favorite.
 func Open(path string) *Store {
-	store := &Store{mu: sync.Mutex{}, entries: nil, path: path, closed: false, loadErr: nil}
+	store := &Store{path: path}
 	store.loadErr = atomicjson.Load(path, &store.entries)
 	atomicjson.LogLoad(slog.Default(), "favorites", path, store.loadErr)
 
@@ -99,7 +99,7 @@ func (s *Store) Remove(source, location string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	gone := Entry{Source: source, Name: "", Location: location, Art: ""}
+	gone := Entry{Source: source, Location: location}
 	if len(s.entries) > 0 && same(s.entries[0], gone) {
 		return s.save([]Entry{})
 	}

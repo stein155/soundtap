@@ -34,7 +34,7 @@ func OpenSerial(ctx context.Context, dev string) (*Serial, error) {
 		return nil, fmt.Errorf("abl: open %s: %w", dev, err)
 	}
 
-	return &Serial{f: file, buf: [1]byte{}}, nil
+	return &Serial{f: file}, nil
 }
 
 // Write sends p.

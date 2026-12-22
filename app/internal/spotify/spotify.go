@@ -104,10 +104,6 @@ func New() *Client {
 		// librespot control API is on loopback, which SafeTransport refuses.
 		HTTP:         &http.Client{Timeout: ctlTimeout},
 		DiscoveryDir: "/run/soundtap/spotify",
-		cache:        metaCache{mu: sync.Mutex{}, order: nil, byKey: nil},
-		heard:        atomic.Int64{},
-		sentMu:       sync.Mutex{},
-		sent:         nil,
 	}
 }
 
@@ -138,14 +134,13 @@ func (c *Client) Status(ctx context.Context) Status {
 	discovery, lastError := c.discoveryStatus()
 	if err != nil {
 		return Status{
-			Available: false, Authenticated: false, Connected: false, ReauthRequired: false,
 			State: "unavailable", Discovery: "unavailable", DiscoveryError: lastError,
 		}
 	}
 
 	out := Status{
-		Available: true, Authenticated: false, Connected: false, ReauthRequired: false,
-		State: session.State, Discovery: discovery, DiscoveryError: lastError,
+		Available: true,
+		State:     session.State, Discovery: discovery, DiscoveryError: lastError,
 	}
 	switch session.State {
 	case "connected":
@@ -390,7 +385,7 @@ type Modes struct {
 func (c *Client) PlayModes(ctx context.Context) Modes {
 	status, err := c.ctlStatus(ctx)
 	if err != nil || status.Repeat == "" {
-		return Modes{Shuffle: false, Repeat: "off"}
+		return Modes{Repeat: "off"}
 	}
 
 	return Modes{Shuffle: status.Shuffle, Repeat: status.Repeat}

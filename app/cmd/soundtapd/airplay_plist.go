@@ -140,7 +140,7 @@ func (p *bplist) head(off int) (objHead, bool) {
 
 	// A length too big for the nibble follows as an integer object.
 	if marker.body >= len(p.data) || p.data[marker.body]>>bplistKindShift != bplistKindInt {
-		return objHead{kind: 0, size: 0, body: 0}, false
+		return objHead{}, false
 	}
 
 	width := bplistIntLenBits << (p.data[marker.body] & bplistLenNibble)

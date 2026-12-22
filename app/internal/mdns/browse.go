@@ -38,7 +38,7 @@ func (r *Responder) browse(ctx context.Context) {
 	self, updates := r.service.ID, r.peers
 	r.mu.Unlock()
 
-	tbl := &table{self: self, known: map[string]map[string]Peer{}, why: ""}
+	tbl := &table{self: self, known: map[string]map[string]Peer{}}
 
 	tick := time.NewTicker(MaxBrowseDelay)
 	defer tick.Stop()
@@ -100,9 +100,8 @@ func (r *Responder) browseSession(ctx context.Context, tbl *table, updates chan<
 
 	brw := &browser{
 		r: r, c: conn, t: tbl, updates: updates,
-		path: "", pending: nil, gen: 0,
 		results: make(chan lookup), slots: make(chan struct{}, maxResolving),
-		inflight: 0, cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
+		cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
 	}
 	for {
 		err = brw.start(ctx)
@@ -393,7 +392,6 @@ func (t *table) resolved(iface, inst string, res resolved, usable func(net.IP) b
 	peer := Peer{
 		Instance: inst, Host: res.host, IP: res.ip, Port: res.port,
 		ID: res.txt["id"], Name: res.txt["name"], Model: res.txt["model"], Firmware: res.txt["fw"], API: api,
-		Departure: false,
 	}
 	// The address comes from an A record anyone on the LAN can publish, and the
 	// device proxy forwards /api/ requests to it: only an on-link address is taken.

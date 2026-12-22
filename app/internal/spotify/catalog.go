@@ -112,7 +112,7 @@ func mRefs(kind string, in []mRef) []Ref {
 func (t *mTrack) norm() Track {
 	out := Track{
 		URI: uriOf(kindTrack, t.GID), Name: t.Name, Artists: mRefs(kindArtist, t.Artist),
-		Album: nil, Artwork: "", DurationMs: t.Duration,
+		DurationMs: t.Duration,
 	}
 	if t.Album != nil {
 		out.Album = &Ref{URI: uriOf(kindAlbum, t.Album.GID), Name: t.Album.Name}
@@ -125,7 +125,6 @@ func (t *mTrack) norm() Track {
 func (a *mAlbum) norm() Album {
 	out := Album{
 		URI: uriOf(kindAlbum, a.GID), Name: a.Name, Artists: mRefs(kindArtist, a.Artist), Artwork: a.Cover.artwork(),
-		ReleaseDate: "", Group: "", Total: 0, Tracks: nil,
 	}
 	if a.Date != nil && a.Date.Year > 0 {
 		out.ReleaseDate = strconv.Itoa(a.Date.Year)

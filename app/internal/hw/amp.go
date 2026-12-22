@@ -57,13 +57,9 @@ const sysfsAttrMode = 0o644
 // MUTE_GPIO or AMP_POWER_GPIO names them.
 func NewAmp(modelName, mute, power string) *Amp {
 	return &Amp{
-		modelName:  modelName,
-		mute:       mute,
-		power:      power,
-		muteState:  atomic.Int32{},
-		powerState: atomic.Int32{},
-		powerMu:    sync.Mutex{},
-		gpioRoot:   "",
+		modelName: modelName,
+		mute:      mute,
+		power:     power,
 	}
 }
 

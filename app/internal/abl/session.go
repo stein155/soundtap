@@ -83,13 +83,12 @@ type Announcement struct {
 // ParseAnnouncement reads a discovery announcement; ok is false for anything else.
 func ParseAnnouncement(data []byte) (Announcement, bool) {
 	if len(data) < announceMinLen || data[0]&0x3f != discAnnounce || data[0]&0xc0 != 0 {
-		return Announcement{Class: 0, ID: 0, Name: "", Capabilities: 0}, false
+		return Announcement{}, false
 	}
 
 	announcement := Announcement{
 		Class: data[1], ID: uint16(data[2])<<byteBits | uint16(data[3]),
-		Name:         strings.TrimRight(string(data[5:29]), "\x00 "),
-		Capabilities: 0,
+		Name: strings.TrimRight(string(data[5:29]), "\x00 "),
 	}
 	if announcement.Class == ClassDevice && len(data) >= announceMinLen+announceCapsLen &&
 		int(data[29]) >= announceCapsLen {
@@ -158,12 +157,8 @@ func NewSession(master *Master, spk Speaker, log *slog.Logger) *Session {
 
 	sess := &Session{
 		m: master, sp: spk, log: log, now: time.Now,
-		OnHost: nil, OnKey: nil, OnSelect: nil, Bluetooth: false,
-		mu: sync.Mutex{}, hostRoom: 0, hasHost: false, host: HostUnknown, caps: 0,
-		queried: time.Time{}, foundAt: time.Time{}, zone: 0, zoneKnown: false,
-		hostVol: -1, sentVol: -1, sentAt: time.Time{}, blockUntil: time.Time{},
-		selectedAt: time.Time{}, wakeAt: time.Time{}, announced: false, muted: false,
-		muteKnown: false, registered: false, linkUp: false, justStored: false,
+		host:    HostUnknown,
+		hostVol: -1, sentVol: -1,
 	}
 	master.Events = sess.Event
 

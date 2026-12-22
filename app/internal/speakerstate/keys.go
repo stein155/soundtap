@@ -15,7 +15,7 @@ import (
 
 // ApplyKey applies a press of a key on the speaker or its remote (e.g. "POWER", "PRESET_3").
 func (s *Speaker) ApplyKey(key string) {
-	s.pressKey(key, speaker.Origin{Name: "key", Client: ""}, nil)
+	s.pressKey(key, speaker.Origin{Name: "key"}, nil)
 }
 
 // WithOrigin is speaker.WithOrigin, for a caller whose speakerstate.Speaker is named speaker.
@@ -26,7 +26,7 @@ func WithOrigin(ctx context.Context, name, client string) context.Context {
 // ApplyKeyFrom is ApplyKey for a key that comes from elsewhere, origin: the soundbar's
 // processor or the adapter's host.
 func (s *Speaker) ApplyKeyFrom(origin, key string) {
-	s.pressKey(key, speaker.Origin{Name: origin, Client: ""}, nil)
+	s.pressKey(key, speaker.Origin{Name: origin}, nil)
 }
 
 // OnForwardKey registers the hook that sends a follower's keys to its leader.

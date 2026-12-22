@@ -35,8 +35,6 @@ type delayWriter struct {
 func newDelayWriter(w io.Writer, blocks *atomic.Int64) *delayWriter {
 	return &delayWriter{
 		w: w, blocks: blocks,
-		fifo: nil, free: nil, zero: nil, buf: nil, ramp: nil, samples: nil,
-		playing: false, fadeIn: false,
 	}
 }
 
@@ -223,7 +221,7 @@ type tapWriter struct {
 func newTapWriter(primary io.Writer, tapFD int, on *atomic.Bool, stalls *tapStalls) *tapWriter {
 	// Start with the silence hold exhausted. Until the first sound, a slow-starting
 	// snapserver would only drop standby silence and report a spurious stall.
-	return &tapWriter{primary: primary, tapFD: tapFD, on: on, stalls: stalls, buf: nil, quiet: tapSilenceHold}
+	return &tapWriter{primary: primary, tapFD: tapFD, on: on, stalls: stalls, quiet: tapSilenceHold}
 }
 
 // tapSilenceHold is how much digital silence still goes to snapserver. The Mixer feeds the
@@ -303,7 +301,6 @@ func newTapStalls(bytesPerSecond int, log *slog.Logger) *tapStalls {
 		count: tapCounters{
 			stalls: &counters.TapStalls, dropped: &counters.TapDroppedFrames, late: &counters.TapLateFrames,
 		},
-		since: time.Time{}, dropped: 0, peak: 0,
 	}
 }
 

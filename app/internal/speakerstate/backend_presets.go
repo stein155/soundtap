@@ -229,7 +229,7 @@ func (s *Speaker) RememberSpotify(uri, name, art string) {
 
 	if s.source == sourceSpotify {
 		s.location, s.station, s.art = uri, name, art
-		s.spotifyItem = Preset{Source: "", Type: "", Location: "", Name: "", Art: ""}
+		s.spotifyItem = Preset{}
 	} else {
 		s.spotifyItem = Preset{Source: sourceSpotify, Type: "uri", Location: uri, Name: name, Art: art}
 	}

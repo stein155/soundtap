@@ -161,7 +161,7 @@ func (f *Flasher) FlashApp(ctx context.Context, image []byte) (string, error) {
 		return "", err
 	}
 
-	cons := &console{f: f, buf: nil}
+	cons := &console{f: f}
 
 	defer func() { cons.leavePowered(ctx, err) }()
 

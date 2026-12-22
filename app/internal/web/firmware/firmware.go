@@ -238,9 +238,7 @@ func (*Handler) rejectPackage(w http.ResponseWriter, err error) {
 
 func (s *Handler) describe(pkg *stu.Package) Report {
 	rep := Report{
-		Size: pkg.Size, Modules: nil, Kernel: "stock", Models: install.StockModels(pkg, install.LiveBoard()),
-		Installable: false, Installed: false, Restarting: false, Slot: "", RunningSlot: "",
-		Bootloaders: nil, Reason: "", ReasonCode: "", ReasonDetail: "", Version: "", Confirm: "",
+		Size: pkg.Size, Kernel: "stock", Models: install.StockModels(pkg, install.LiveBoard()),
 	}
 
 	if pkg.Mainline {
@@ -430,7 +428,7 @@ func (s *Handler) ConfirmBoot() error {
 
 	run, read := s.flashIO()
 
-	inst := &flash.Installer{Target: target, Run: run, Open: nil}
+	inst := &flash.Installer{Target: target, Run: run}
 
 	model, modelErr := s.hardwareFirmwareModel()
 	if modelErr == nil {
@@ -485,7 +483,7 @@ func (s *Handler) LegacyEnvFit() (flash.LegacyFit, error) {
 	}
 
 	run, read := s.flashIO()
-	inst := &flash.Installer{Target: target, Run: run, Open: nil}
+	inst := &flash.Installer{Target: target, Run: run}
 
 	return inst.LegacyEnvFit(read) //nolint:wrapcheck // the bundle prints it as it is
 }
@@ -517,7 +515,7 @@ func (s *Handler) settleBootGuard(settle func(*flash.Installer, flash.Reader) er
 
 	target, planErr := s.plan()
 	run, read := s.flashIO()
-	inst := &flash.Installer{Target: target, Run: run, Open: nil}
+	inst := &flash.Installer{Target: target, Run: run}
 	// An environment soundtapd cannot read, after RepairEnv, is one U-Boot cannot read
 	// either, so it holds no count to take into account or to clear: the RTC's decides.
 	var envCount uint32

@@ -70,7 +70,7 @@ func (s *Store) Close() error {
 // empty and read-only, since a write would replace presets that may still be on disk.
 // Either way the error says what happened (atomicjson.ErrCorrupt or ErrUnreadable).
 func Open(path string) (*Store, error) {
-	opened := &Store{path: path, mu: sync.Mutex{}, m: map[int]Preset{}, closed: false, loadErr: nil}
+	opened := &Store{path: path, m: map[int]Preset{}}
 
 	var list []Preset
 

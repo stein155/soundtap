@@ -111,7 +111,7 @@ func (p *Package) Module(name string) (Module, bool) {
 		}
 	}
 
-	return Module{Name: "", Size: 0, Target: "", Targets: nil, Native: false, Boards: 0}, false
+	return Module{}, false
 }
 
 // ErrSink means the package was fine but the writer it was being streamed into
@@ -158,12 +158,9 @@ func scanWith(src io.Reader, sink Sink, registry map[string]profile, ownRootfs i
 	}
 
 	state := &scanner{
-		r: nil, sink: sink, head: nil, carried: false, pkgCRC: nil,
-		mainline: false, kernelTarget: "", read: 0, candidates: nil, registry: registry,
+		sink:      sink,
+		registry:  registry,
 		ownRootfs: ownRootfs,
-		pkg: Package{
-			Size: 0, Modules: nil, Target: "", Targets: nil, Mainline: false, KernelTarget: "", Native: false,
-		},
 	}
 
 	state.r = io.TeeReader(io.LimitReader(src, MaxSize+1), counter{&state.read})

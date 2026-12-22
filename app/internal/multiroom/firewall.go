@@ -38,7 +38,7 @@ type allowList struct {
 
 func newAllowList(run func(ctx context.Context, args ...string) error) *allowList {
 	return &allowList{
-		mu: sync.Mutex{}, at: map[string]time.Time{}, slot: make(chan struct{}, 1), run: run,
+		at: map[string]time.Time{}, slot: make(chan struct{}, 1), run: run,
 		local: interfacePrefixes,
 	}
 }

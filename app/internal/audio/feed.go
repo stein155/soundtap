@@ -66,7 +66,7 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 			// full channel can complete right after Run drained it for a flush, and
 			// Run must then still recognise the block as the old stream's.
 			select {
-			case blocks <- pcmBlock{pcm: buf[:read], gen: seen, end: nil}:
+			case blocks <- pcmBlock{pcm: buf[:read], gen: seen}:
 			case <-ctx.Done():
 				return
 			}
@@ -208,7 +208,7 @@ func (m *Mixer) settleEnd(
 	setReadDeadline(source, time.Time{})
 
 	select {
-	case blocks <- pcmBlock{pcm: nil, gen: seen, end: *request}:
+	case blocks <- pcmBlock{gen: seen, end: *request}:
 	case <-ctx.Done():
 	}
 }

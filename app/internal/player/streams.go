@@ -136,7 +136,7 @@ func (c *StreamCache) All() map[string]CachedStreams {
 
 func (c *StreamCache) get(loc string) (CachedStreams, bool) {
 	if c == nil {
-		return CachedStreams{URLs: nil, At: time.Time{}}, false
+		return CachedStreams{}, false
 	}
 
 	c.mu.Lock()

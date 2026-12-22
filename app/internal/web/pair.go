@@ -73,7 +73,7 @@ type pairedClients struct {
 }
 
 func openPairedClients(path string) *pairedClients {
-	store := &pairedClients{mu: sync.Mutex{}, path: path, clients: nil, loadErr: nil}
+	store := &pairedClients{path: path}
 	store.loadErr = atomicjson.Load(path, &store.clients)
 
 	if errors.Is(store.loadErr, atomicjson.ErrCorrupt) {
@@ -143,7 +143,7 @@ func (pc *pairedClients) add(name string, now time.Time) (string, string, error)
 	tokenHex := hex.EncodeToString(token)
 	sum := sha256.Sum256([]byte(tokenHex))
 	pc.clients = append(pc.clients, pairedClient{
-		ID: clientID, Name: name, SHA256: hex.EncodeToString(sum[:]), Created: now, LastUsed: time.Time{},
+		ID: clientID, Name: name, SHA256: hex.EncodeToString(sum[:]), Created: now,
 	})
 
 	err = pc.save()

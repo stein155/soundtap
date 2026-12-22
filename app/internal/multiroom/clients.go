@@ -99,9 +99,8 @@ func Clients(
 
 		rows = append([]Client{{
 			ID: localID, DeviceID: DeviceIDFor(localID),
-			Name: name, Host: "", IP: "", Percent: localVolume, Muted: false,
-			GroupID: localGroup, Current: true, Member: true, Connected: true, Latency: 0, LastSeenAgo: 0,
-			Leader: "", LeaderDeviceID: "",
+			Name: name, Percent: localVolume,
+			GroupID: localGroup, Current: true, Member: true, Connected: true,
 		}}, rows...)
 	}
 
@@ -149,7 +148,6 @@ func clientRow(
 		GroupID: groupID, Current: client.ID == localID,
 		Member:    localGroup != "" && groupID == localGroup,
 		Connected: connected, Latency: client.Config.Latency, LastSeenAgo: ago,
-		Leader: "", LeaderDeviceID: "",
 	}
 }
 

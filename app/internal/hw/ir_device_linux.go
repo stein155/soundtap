@@ -151,7 +151,6 @@ func openLircDevice(path string) (*lircDevice, error) {
 
 	return &lircDevice{
 		fd: devFD,
-		f:  lircFramer{durs: nil, queue: nil, down: false, lastFrame: time.Time{}},
 	}, nil
 }
 

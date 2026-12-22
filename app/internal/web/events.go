@@ -130,7 +130,7 @@ type snapshot struct {
 
 // noSnapshot is the snapshot of a poll that could not read the speaker.
 func noSnapshot() snapshot {
-	return snapshot{Now: nil, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: "", Leader: ""}
+	return snapshot{}
 }
 
 // hub fans one speaker poll loop out to every connected SSE client.
@@ -150,8 +150,6 @@ func newHub(poll func(context.Context) (snapshot, bool), log *slog.Logger) *hub 
 		log:  log,
 		subs: map[chan []byte]struct{}{},
 		wake: make(chan struct{}, 1),
-		mu:   sync.Mutex{},
-		last: nil,
 	}
 }
 
@@ -289,7 +287,7 @@ func (s *Server) pollState(ctx context.Context) (snapshot, bool) {
 
 	s.enrichNow(playing) //nolint:contextcheck // the metadata refresh runs on its own, past this poll
 
-	snap := snapshot{Now: playing, Volume: nil, Muted: false, Presets: "", Followers: nil, Devices: "", Leader: ""}
+	snap := snapshot{Now: playing}
 
 	v, err := s.backend.Volume(pollCtx)
 	if err == nil {

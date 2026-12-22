@@ -254,8 +254,8 @@ func newCodecVolume(
 	ctx context.Context, command []string, retry codecRetry, health audioHealth, failed func(), log *slog.Logger,
 ) *codecVolume {
 	volume := &codecVolume{
-		want: make(chan float64, 1), applied: atomic.Uint64{}, done: make(chan struct{}), cut: make(chan time.Time, 1),
-		cutAsked: atomic.Int64{}, retry: retry,
+		want: make(chan float64, 1), done: make(chan struct{}), cut: make(chan time.Time, 1),
+		retry: retry,
 	}
 	volume.applied.Store(math.Float64bits(math.NaN()))
 

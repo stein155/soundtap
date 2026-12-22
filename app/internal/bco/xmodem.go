@@ -22,7 +22,7 @@ func (f *Flasher) XmodemApp(ctx context.Context, image []byte) (string, error) {
 		return "", err
 	}
 
-	cons := &console{f: f, buf: nil}
+	cons := &console{f: f}
 	defer func() {
 		perr := f.Power(true)
 		if perr != nil {

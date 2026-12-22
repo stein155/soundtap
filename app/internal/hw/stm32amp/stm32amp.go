@@ -93,7 +93,7 @@ type Amp struct {
 }
 
 // New is the controller on bus.
-func New(bus Bus) *Amp { return &Amp{bus: bus, mu: sync.Mutex{}, sleep: time.Sleep} }
+func New(bus Bus) *Amp { return &Amp{bus: bus, sleep: time.Sleep} }
 
 // Read is register reg, its table size long.
 func (a *Amp) Read(reg byte) ([]byte, error) {

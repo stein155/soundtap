@@ -29,7 +29,7 @@ func newPaceClock(period time.Duration) *paceClock {
 	t := time.NewTimer(time.Hour)
 	t.Stop()
 
-	return &paceClock{period: period, next: time.Time{}, timer: t, now: time.Now}
+	return &paceClock{period: period, timer: t, now: time.Now}
 }
 
 func (p *paceClock) stop() { p.timer.Stop() }

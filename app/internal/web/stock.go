@@ -71,7 +71,7 @@ func (reg *stockRegistry) set(peer *stockSpeaker, stage, reason string) {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 
-	reg.job = stockJob{peer: *peer, stage: stage, percent: 0, reason: reason}
+	reg.job = stockJob{peer: *peer, stage: stage, reason: reason}
 }
 
 // addTo puts the job's stage into a status reply.
@@ -421,7 +421,7 @@ func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reg.job = stockJob{peer: peer, stage: stageVerifying, percent: 0, reason: ""}
+	reg.job = stockJob{peer: peer, stage: stageVerifying}
 	reg.mu.Unlock()
 
 	s.log.Info("stock install requested", "device", peer.ID, "model", peer.Model, "ip", peer.IP)

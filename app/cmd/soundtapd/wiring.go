@@ -458,7 +458,7 @@ const (
 // stays as long as the chord needs holding.
 func panelFeedback(disp *display.Manager) func(text string) {
 	return func(text string) {
-		disp.SetTransient(display.Content{Frame: panel.Say(text), Fade: 0}, panelFeedbackShown)
+		disp.SetTransient(display.Content{Frame: panel.Say(text)}, panelFeedbackShown)
 	}
 }
 
@@ -485,7 +485,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 
 	return recoveryChords(
 		exclusiveKept(&resetLock, refused, func() {
-			disp.SetTransient(display.Content{Frame: panel.Say("Resetting"), Fade: 0}, panelResettingShown)
+			disp.SetTransient(display.Content{Frame: panel.Say("Resetting")}, panelResettingShown)
 			factoryReset(ctx, wiring.home, wifiConf, rootHelper, log.With("comp", "reset"), shutdown, stores...)
 		}),
 		exclusive(new(oplock.Lock), refused, func() {

@@ -24,7 +24,7 @@ func jsonRouterErrors(next http.Handler) http.Handler {
 
 		ctx := r.Context()
 		gone := func() bool { return errors.Is(ctx.Err(), context.Canceled) }
-		next.ServeHTTP(&plainErrorWriter{ResponseWriter: w, replaced: false, gone: gone}, r)
+		next.ServeHTTP(&plainErrorWriter{ResponseWriter: w, gone: gone}, r)
 	})
 }
 

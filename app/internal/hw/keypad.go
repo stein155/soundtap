@@ -133,7 +133,7 @@ func keypadGeometryFor(modelName string) keypadGeometry {
 		return keypadGeometry{
 			strobeAddr: gpioBank0Addr, switchAddr: gpioBank0Addr,
 			strobeOffsets: []int{28, 20, 17}, switchOffsets: []int{22, 23, 26, 29},
-			activeLevel: 0, releaseToIn: true,
+			releaseToIn: true,
 		}
 	}
 
@@ -141,7 +141,7 @@ func keypadGeometryFor(modelName string) keypadGeometry {
 		strobeAddr: gpioBank1Addr, switchAddr: gpioBank0Addr,
 		strobeOffsets: []int{28, 12, 13},     // gpio1: gpmc_be1n, gpmc_ad12, gpmc_ad13
 		switchOffsets: []int{23, 26, 22, 27}, // gpio0: gpmc_ad9, ad10, ad8, ad11
-		activeLevel:   1, releaseToIn: false,
+		activeLevel:   1,
 	}
 }
 
@@ -163,7 +163,6 @@ func openKeypadMatrix(modelName string) (*keypadMatrix, error) {
 		switchins:   make([]gpioLine, 0, len(geom.switchOffsets)),
 		activeLevel: geom.activeLevel,
 		releaseToIn: geom.releaseToIn,
-		parked:      false,
 	}
 
 	initial := "low"
@@ -356,14 +355,9 @@ const keypadSettleWarn = 100
 func newKeypadScanner(m *keypadMatrix, keys KeySink, km map[int]string, log *slog.Logger) *keypadScanner {
 	return &keypadScanner{
 		m: m, keys: keys, km: km, log: log,
-		state:                map[int]bool{},
-		seen:                 map[int]int{},
-		reads:                make([]keyRead, 0, keypadReadsPerStep),
-		next:                 0,
-		settled:              false,
-		held:                 nil,
-		sweeps:               0,
-		startupFactorySweeps: 0,
+		state: map[int]bool{},
+		seen:  map[int]int{},
+		reads: make([]keyRead, 0, keypadReadsPerStep),
 	}
 }
 

@@ -91,9 +91,12 @@ linters:
         - module: golang.org/x/sync
         - module: golang.org/x/sys
     exhaustruct_v5:
-      # Standard-library structs are designed so an unset field means its default.
-      ignore-patterns:
-        - '^(archive|bufio|bytes|compress|container|context|crypto|database|debug|embed|encoding|errors|expvar|flag|fmt|go|hash|html|image|io|log|maps|math|mime|net|os|path|reflect|regexp|runtime|slices|sort|strconv|strings|sync|syscall|testing|text|time|unicode|unique|unsafe)(/[^.]+)?\..+$'
+      # Only wiring and option structs must list every field: there a field left out is a
+      # hook or path silently missing. Elsewhere an unset field means its zero value, and the
+      # literal names only what it sets.
+      explicit-mode: true
+      enforce-patterns:
+        - '.+/app/.+\.\w*(Config|Options|Hooks|Paths|Deps|Control|Keys|Wiring)'
     goheader:
       # Every Go file opens with the REUSE header (`make lint-reuse`).
       template: |-

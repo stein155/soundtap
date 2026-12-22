@@ -28,25 +28,25 @@ const (
 //
 //nolint:gochecknoglobals // a constant table
 var sayings = map[string]saying{
-	"Action unavailable": {icon: screen.IconSkip, iconLevel: dimIcon, line: "", small: true, dots: 0},
-	"Can't connect":      {icon: screen.IconBluetoothOff, iconLevel: 0, line: "", small: true, dots: 0},
-	"Update failed":      {icon: screen.IconCross, iconLevel: 0, line: "", small: false, dots: 0},
-	"Updating":           {icon: screen.IconLock, iconLevel: 0, line: "Do not unplug", small: false, dots: 0},
+	"Action unavailable": {icon: screen.IconSkip, iconLevel: dimIcon, small: true},
+	"Can't connect":      {icon: screen.IconBluetoothOff, small: true},
+	"Update failed":      {icon: screen.IconCross},
+	"Updating":           {icon: screen.IconLock, line: "Do not unplug"},
 	"Software update": {
-		icon: screen.IconNone, iconLevel: 0, line: "", small: false, dots: workingDot,
+		icon: screen.IconNone, dots: workingDot,
 	},
-	"No update": {icon: screen.IconCheck, iconLevel: 0, line: "", small: false, dots: 0},
+	"No update": {icon: screen.IconCheck},
 	"Resetting": {
-		icon: screen.IconNone, iconLevel: 0, line: "Do not unplug", small: false, dots: workingDot,
+		icon: screen.IconNone, line: "Do not unplug", dots: workingDot,
 	},
-	"Setup mode on":        {icon: screen.IconCheck, iconLevel: 0, line: "", small: false, dots: 0},
-	"Setup mode off":       {icon: screen.IconCheck, iconLevel: 0, line: "", small: false, dots: 0},
-	"Confirmed":            {icon: screen.IconCheck, iconLevel: 0, line: "", small: false, dots: 0},
-	"Not confirmed":        {icon: screen.IconCross, iconLevel: 0, line: "", small: false, dots: 0},
-	"Pairing list cleared": {icon: screen.IconCheck, iconLevel: 0, line: "", small: false, dots: 0},
-	"Preset store failed":  {icon: screen.IconCross, iconLevel: 0, line: "", small: true, dots: 0},
-	"Playback error":       {icon: screen.IconWarn, iconLevel: 0, line: "", small: false, dots: 0},
-	"Amp fault":            {icon: screen.IconWarn, iconLevel: 0, line: "No sound", small: false, dots: 0},
+	"Setup mode on":        {icon: screen.IconCheck},
+	"Setup mode off":       {icon: screen.IconCheck},
+	"Confirmed":            {icon: screen.IconCheck},
+	"Not confirmed":        {icon: screen.IconCross},
+	"Pairing list cleared": {icon: screen.IconCheck},
+	"Preset store failed":  {icon: screen.IconCross, small: true},
+	"Playback error":       {icon: screen.IconWarn},
+	"Amp fault":            {icon: screen.IconWarn, line: "No sound"},
 }
 
 // Questions are what a request that waits for a key held on the speaker asks (the

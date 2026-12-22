@@ -186,11 +186,9 @@ func saveStockNetwork(wifiConf string, network stockNetwork) error {
 // stockRecord is network as the Wi-Fi manager stores it.
 func stockRecord(network stockNetwork) wifi.Record {
 	rec := wifi.Record{
-		SSIDB64:     base64.StdEncoding.EncodeToString([]byte(network.ssid)),
-		PSKB64:      base64.StdEncoding.EncodeToString([]byte(network.psk)),
-		HexPSK:      network.hexPSK,
-		Security:    "",
-		WEPKeyIndex: 0,
+		SSIDB64: base64.StdEncoding.EncodeToString([]byte(network.ssid)),
+		PSKB64:  base64.StdEncoding.EncodeToString([]byte(network.psk)),
+		HexPSK:  network.hexPSK,
 	}
 	if network.wep != "" {
 		rec = wifi.NewRecord(network.ssid, wifi.SecurityWEP, network.wep)
@@ -258,16 +256,16 @@ func adoptStockBCOWifi(
 
 // saveStockBCOProfile writes the network read from stock's BCO as wifi.conf.
 func saveStockBCOProfile(wifiConf string, profile bco.StockProfile, try int, log *slog.Logger) {
-	network := stockNetwork{ssid: profile.SSID, psk: profile.Passphrase, hexPSK: "", wep: "", wepIndex: 0}
+	network := stockNetwork{ssid: profile.SSID, psk: profile.Passphrase}
 
 	switch {
 	case profile.WEP:
 		network = stockNetwork{
-			ssid: profile.SSID, psk: "", hexPSK: "", wep: profile.Passphrase, wepIndex: profile.WEPKeyIndex,
+			ssid: profile.SSID, wep: profile.Passphrase, wepIndex: profile.WEPKeyIndex,
 		}
 	case bco.IsHexPSK(profile.Passphrase):
 		network = stockNetwork{
-			ssid: profile.SSID, psk: "", hexPSK: strings.ToLower(profile.Passphrase), wep: "", wepIndex: 0,
+			ssid: profile.SSID, hexPSK: strings.ToLower(profile.Passphrase),
 		}
 	default:
 		// A WPA passphrase, or an open network: as read.
@@ -332,7 +330,7 @@ func readStockNetworks(src io.Reader, key, initVector []byte) ([]stockNetwork, e
 // readStockProfile is one stock profile's network.
 func readStockProfile(profile *stockWifiProfile, key, initVector []byte) (stockNetwork, error) {
 	if strings.EqualFold(profile.Security, "open") {
-		return stockNetwork{ssid: profile.SSID, psk: "", hexPSK: "", wep: "", wepIndex: 0}, nil
+		return stockNetwork{ssid: profile.SSID}, nil
 	}
 
 	if strings.EqualFold(profile.Security, "wep") {
@@ -351,9 +349,9 @@ func readStockProfile(profile *stockWifiProfile, key, initVector []byte) (stockN
 
 	switch {
 	case len(pass) == wpaHexPSKLen && isHex(pass):
-		return stockNetwork{ssid: profile.SSID, psk: "", hexPSK: strings.ToLower(pass), wep: "", wepIndex: 0}, nil
+		return stockNetwork{ssid: profile.SSID, hexPSK: strings.ToLower(pass)}, nil
 	case len(pass) >= wpaPassphraseMin && len(pass) <= wpaPassphraseMax:
-		return stockNetwork{ssid: profile.SSID, psk: pass, hexPSK: "", wep: "", wepIndex: 0}, nil
+		return stockNetwork{ssid: profile.SSID, psk: pass}, nil
 	default:
 		return stockNetwork{}, errStockNotWPA
 	}
@@ -376,7 +374,7 @@ func stockWEPNetwork(profile *stockWifiProfile, key, initVector []byte) (stockNe
 		return stockNetwork{}, errStockNotWEP
 	}
 
-	return stockNetwork{ssid: profile.SSID, psk: "", hexPSK: "", wep: wep, wepIndex: 0}, nil
+	return stockNetwork{ssid: profile.SSID, wep: wep}, nil
 }
 
 // stockWifiProfiles is stock's NetworkProfiles.xml.

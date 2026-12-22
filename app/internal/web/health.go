@@ -285,8 +285,6 @@ func (s *Server) bootState() bootState {
 		ID:         read(sysPath(s.sysRoot, bootIDFile)),
 		Confirmed:  s.fw.BootConfirmed(),
 		Previous:   read(filepath.Join(s.homeDir, LastBootDir, "how")),
-		Slot:       "",
-		Bootloader: nil,
 		UBootCount: readUBootCount(s.sysRoot),
 		ResetCause: readResetCause(s.sysRoot),
 	}
@@ -372,20 +370,11 @@ func (s *Server) addBattery(report *health) {
 // problem when it cannot measure is worse than one that stays quiet.
 func (s *Server) collectHealth(ctx context.Context) health {
 	report := health{
-		Disk:                  diskUsage{Path: s.homeDir, FreeBytes: 0, TotalBytes: 0},
-		Logs:                  []logUsage{},
-		Warnings:              []string{},
-		Boot:                  s.bootState(),
-		Counters:              s.healthCounters(),
-		Memory:                memUsage{TotalBytes: 0, AvailableBytes: 0},
-		Processes:             0,
-		AmpFault:              false,
-		Battery:               nil,
-		BCO:                   nil,
-		Firewall:              "",
-		FirewallRulesetSHA256: "",
-		FirewallLANNets:       nil,
-		firewallReason:        "",
+		Disk:     diskUsage{Path: s.homeDir},
+		Logs:     []logUsage{},
+		Warnings: []string{},
+		Boot:     s.bootState(),
+		Counters: s.healthCounters(),
 	}
 
 	free, total, err := diskFree(s.homeDir)
@@ -478,7 +467,7 @@ func (c *healthCache) get(ctx context.Context, collect func(context.Context) hea
 func readMeminfo(path string) memUsage {
 	file, err := os.Open(path)
 	if err != nil {
-		return memUsage{TotalBytes: 0, AvailableBytes: 0}
+		return memUsage{}
 	}
 	defer func() { _ = file.Close() }()
 

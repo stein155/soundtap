@@ -108,7 +108,6 @@ func New(source interface {
 		proxy:      &http.Client{Timeout: clientTimeout, Transport: safehttp.SafeTransport()},
 		stream:     &http.Client{Timeout: clientTimeout, Transport: safehttp.SafeTransport()},
 		own:        upnp.MediaClient(clientTimeout),
-		mu:         sync.Mutex{},
 		cache:      map[string]entry{},
 		streamURLs: map[string]urlEntry{},
 	}
@@ -243,7 +242,7 @@ func (e *Enricher) refresh(stationID string) {
 	defer func() {
 		if r := recover(); r != nil {
 			e.mu.Lock()
-			e.cache[stationID] = entry{song: "", artist: "", art: "", at: time.Now(), fetching: false}
+			e.cache[stationID] = entry{at: time.Now()}
 			e.mu.Unlock()
 		}
 	}()

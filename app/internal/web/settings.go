@@ -269,7 +269,7 @@ func (p *settingsPatch) normalize() (string, error) {
 			return "invalid display settings", fmt.Errorf("display: %w", err)
 		}
 
-		p.Display = &displayPatch{Display: d, Brightness: nil}
+		p.Display = &displayPatch{Display: d}
 	}
 
 	if p.AutoOff != nil && *p.AutoOff > settings.MaxAutoOff {

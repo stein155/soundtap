@@ -124,7 +124,7 @@ func Connect(ctx context.Context, opts Options) (*Client, error) {
 		hsTimeout = max(time.Until(dl), time.Millisecond)
 	}
 
-	client := &Client{pc: nil, done: make(chan struct{}), closeOnce: sync.Once{}, errMu: sync.Mutex{}, err: nil}
+	client := &Client{done: make(chan struct{})}
 
 	// The dial is ours rather than Paho's: it honours ctx, and the connection it returns
 	// is closed when ctx ends during the handshake, so a broker that takes the TCP

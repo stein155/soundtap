@@ -246,7 +246,7 @@ func iwNetworks(out string) []iwNetwork {
 		case strings.HasPrefix(field, "BSS "):
 			flush()
 
-			current = &iwNetwork{ssid: "", dbm: 0, secure: false, wpa: false}
+			current = &iwNetwork{}
 		case current != nil && strings.HasPrefix(field, "SSID: "):
 			current.ssid = unescapeIW(strings.TrimPrefix(field, "SSID: "))
 		case current != nil && strings.HasPrefix(field, "signal: "):

@@ -122,7 +122,7 @@ type window struct{ col0, col1, row0, row1 int }
 
 // fullWindow is the whole panel.
 func fullWindow() window {
-	return window{col0: 0, col1: Width/pixelsPerByte - 1, row0: 0, row1: Height - 1}
+	return window{col1: Width/pixelsPerByte - 1, row1: Height - 1}
 }
 
 // changedWindow is the smallest window that holds every pixel where pix differs from
@@ -146,7 +146,7 @@ func changedWindow(last, pix []byte) (window, bool) {
 	}
 
 	if maxX < 0 {
-		return window{col0: 0, col1: 0, row0: 0, row1: 0}, false
+		return window{}, false
 	}
 
 	return window{col0: minX / pixelsPerByte, col1: maxX / pixelsPerByte, row0: minY, row1: maxY}, true
@@ -203,7 +203,7 @@ func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 
 	var steps []wireStep
 	if len(cmds) > 0 {
-		steps = append(steps, wireStep{data: false, buf: cmds})
+		steps = append(steps, wireStep{buf: cmds})
 	}
 
 	if changed {
@@ -211,7 +211,7 @@ func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 	}
 
 	if !state.on {
-		steps = append(steps, wireStep{data: false, buf: []byte{cmdOn}})
+		steps = append(steps, wireStep{buf: []byte{cmdOn}})
 	}
 
 	return steps

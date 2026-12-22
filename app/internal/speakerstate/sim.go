@@ -214,43 +214,15 @@ const defaultVolume = 30
 // device before it serves (newSpeaker) and IP once the network has an address (maintainIP).
 func New() *Speaker {
 	return &Speaker{
-		Name:         "SoundTouch",
-		Type:         "SoundTouch 10",
-		volume:       defaultVolume,
-		bassTarget:   0,
-		bassActual:   0,
-		bassMin:      -9,
-		bassMax:      0,
-		bassDefault:  0,
-		wifiSSID:     "HomeWiFi",
-		presets:      map[int]Preset{},
-		selectedSlot: 0,
-		source:       sourceStandby,
-		playStatus:   stateStop,
-		btPausedAt:   time.Time{}, btWaitingForPausedAck: false,
-		playGen:  1, // generation 0 is reserved for "not the current attempt"
-		DeviceID: "", Software: "", IP: "", mu: sync.Mutex{},
-		lockedKey: playKey{
-			bass: 0, ip: "", location: "", muted: false, playGen: 0, playStatus: "", selection: 0, source: "",
-			transportAck: 0, volume: 0,
-		},
-		sigMu: sync.Mutex{}, changed: nil, muted: false, wifiSave: nil,
-		wifiLinkCache: wifiLink{ssid: "", wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}},
-		wifiLinkOK:    false, wifiLinkAt: time.Time{}, presetChange: nil, presetSwap: nil,
-		presetMu: sync.Mutex{}, transport: nil, transportQ: nil, transportOnce: sync.Once{}, forwardKey: nil,
-		lastSource: "", spotifyItem: Preset{Art: "", Location: "", Name: "", Source: "", Type: ""}, track: "",
-		artist: "", album: "", phonePlayer: false, station: "", location: "", art: "", unheard: false, posSource: "",
-		positionMs: 0, durationMs: 0, positionAt: time.Time{}, failedGen: 0, failReason: "", retryGen: 0, playedGen: 0,
-		sourceEpoch: 0, selectionGen: 0, startAt: 0,
-		upnp:         localUPnPPlayback{active: false, ended: false, duration: 0, startedAt: time.Time{}},
-		onPlayChange: nil, onSpotifyPreset: nil, onBluetoothSelect: nil, btPaired: nil, auxName: nil,
-		wakeVolumeMax: 0, wakeVolumeMin: 0, releasedAt: time.Time{}, wakeStation: nil, onVolume: nil,
-		volumeSeq: 0, volumeHookMu: sync.Mutex{}, volumeDelivered: 0, onStandby: nil, pendTrack: "",
-		pendArtist: "", pendArt: "", pendAlbum: "", zoneMaster: "", zoneSenders: "", zoneMembers: nil,
-		lastNotification: nil, notifyUntil: time.Time{}, onNotify: nil, emptyPresetUntil: time.Time{}, emptySlot: 0,
-		transportAckUntil: time.Time{}, origin: speaker.Origin{Name: "", Client: ""}, log: nil,
-		wifiFiles:  wifiFiles{wpaPath: "", wpaClientDir: "", setupAPMarker: "", scanCache: ""},
-		iwScanWait: 0, wiredIP: nil,
+		Name:       "SoundTouch",
+		Type:       "SoundTouch 10",
+		volume:     defaultVolume,
+		bassMin:    -9,
+		wifiSSID:   "HomeWiFi",
+		presets:    map[int]Preset{},
+		source:     sourceStandby,
+		playStatus: stateStop,
+		playGen:    1, // generation 0 is reserved for "not the current attempt"
 	}
 }
 

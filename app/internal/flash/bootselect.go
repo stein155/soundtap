@@ -127,7 +127,7 @@ func bootFor(slot Slot) (slotBoot, error) {
 		return slotBoot{bootcmd: bootcmdPong, cmdKey: "nand_boot2", argsKey: "nand_args2"}, nil
 	}
 
-	return slotBoot{bootcmd: "", cmdKey: "", argsKey: ""}, fmt.Errorf("%q %w", slot.Name, errNotNANDSlot)
+	return slotBoot{}, fmt.Errorf("%q %w", slot.Name, errNotNANDSlot)
 }
 
 // SoundTapMarkers are the kernel command-line additions a SoundTap install wants on

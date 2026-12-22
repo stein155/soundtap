@@ -437,7 +437,7 @@ func (s *Server) SetBuiltinClip(name string, data []byte, contentType string) {
 		s.builtinClips = make(map[string]*audioClip)
 	}
 
-	s.builtinClips[name] = &audioClip{data: data, contentType: contentType, created: time.Now(), expires: time.Time{}}
+	s.builtinClips[name] = &audioClip{data: data, contentType: contentType, created: time.Now()}
 }
 
 // audioURL builds the URL the player fetches an uploaded clip from: SoundTap's own

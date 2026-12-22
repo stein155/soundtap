@@ -90,7 +90,7 @@ func (bs *backupSettings) validate() error { //nolint:gocognit,cyclop // moved u
 		return fmt.Errorf("language %q %w", bs.Language, errNotLanguage)
 	}
 
-	if d := bs.Display; d != nil && *d != (settings.Display{ClockOff: false, Hour12: false, Timezone: ""}) {
+	if d := bs.Display; d != nil && *d != (settings.Display{}) {
 		_, err := settings.NormalizeDisplay(*d)
 		if err != nil {
 			return fmt.Errorf("display: %w", err)

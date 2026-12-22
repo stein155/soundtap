@@ -45,8 +45,7 @@ var errInvalidTargetSlot = errors.New("invalid target slot")
 // recoveryStatus is a Recovery holding only its status and error.
 func recoveryStatus(status string, err error) Recovery {
 	return Recovery{
-		Pending: Pending{TargetSlot: "", Package: PendingPackage{Size: 0, Kernel: "", Models: nil}},
-		Status:  status, Running: "", Err: err,
+		Status: status, Err: err,
 	}
 }
 
@@ -185,7 +184,7 @@ func LivePlan() (flash.Target, error) {
 	for _, redundant := range []bool{true, false} {
 		first.EnvRedundant = redundant
 
-		env, envErr := (&flash.Installer{Target: first, Run: nil, Open: nil}).Env(ReadNAND)
+		env, envErr := (&flash.Installer{Target: first}).Env(ReadNAND)
 		if envErr == nil {
 			selected, planErr := flash.RecoveryPlan(mtd, flash.ProvenSlot(env))
 			selected.EnvRedundant = redundant

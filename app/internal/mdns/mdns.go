@@ -143,8 +143,8 @@ func (r *Responder) Recent() []string {
 func New(ip, name string, log *slog.Logger) *Responder {
 	return &Responder{
 		timings: defaultTimings(), log: log, bus: sysbus.Address,
-		mu: sync.Mutex{}, ip: ip, name: name, host: slug(name) + ".local",
-		service: nil, peers: nil, shared: "", changed: make(chan struct{}, 1), recent: nil, onHost: nil,
+		ip: ip, name: name, host: slug(name) + ".local",
+		changed: make(chan struct{}, 1),
 	}
 }
 
@@ -365,9 +365,6 @@ type publisher struct {
 func newPublisher(r *Responder, conn *sysbus.Conn) *publisher {
 	return &publisher{
 		r: r, c: conn,
-		published: false, ip: "", name: "", svc: nil, shared: "",
-		hostSet: false, nextHost: time.Time{}, service: nil, serviceAt: time.Time{},
-		claim: nil, claimAt: time.Time{}, lastClaim: "",
 	}
 }
 

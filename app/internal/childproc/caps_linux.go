@@ -63,7 +63,7 @@ type capData struct {
 }
 
 func capget() ([2]capData, error) {
-	header := capHeader{version: capVersion3, pid: 0}
+	header := capHeader{version: capVersion3}
 
 	var data [2]capData
 
@@ -137,7 +137,7 @@ func ClearInheritable() error {
 		data[i].inheritable = 0
 	}
 
-	header := capHeader{version: capVersion3, pid: 0}
+	header := capHeader{version: capVersion3}
 
 	_, _, errno := syscall.AllThreadsSyscall(
 		syscall.SYS_CAPSET, uintptr(unsafe.Pointer(&header)), uintptr(unsafe.Pointer(&data[0])), 0)
@@ -241,7 +241,7 @@ func holdOnly(caps []uintptr) error {
 		data[c/capWordBits].inheritable |= bit
 	}
 
-	header := capHeader{version: capVersion3, pid: 0}
+	header := capHeader{version: capVersion3}
 
 	_, _, errno := syscall.AllThreadsSyscall(
 		syscall.SYS_CAPSET, uintptr(unsafe.Pointer(&header)), uintptr(unsafe.Pointer(&data[0])), 0)

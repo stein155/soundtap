@@ -105,20 +105,8 @@ func New(holdToStore time.Duration) *Panel {
 	return &Panel{
 		Pairing:     never,
 		Calling:     never,
-		Battery:     nil,
 		holdToStore: holdToStore,
-		channel:     atomic.Value{},
 		wake:        make(chan struct{}, 1),
-		mu:          sync.Mutex{},
-		input:       time.Time{},
-		holdN:       0,
-		holdAt:      time.Time{},
-		chord:       "",
-		chordAt:     time.Time{},
-		chordOf:     0,
-		overlay:     nil,
-		until:       time.Time{},
-		presets:     nil,
 	}
 }
 
@@ -296,7 +284,7 @@ func (p *Panel) Run(
 		read time.Time
 	)
 
-	seen := seenStatus{volume: -1, muted: false, empty: false, standby: false}
+	seen := seenStatus{volume: -1}
 	standby := true
 	wired := -1 // the cable as last seen: -1 not yet, 0 out, 1 in
 
@@ -354,11 +342,11 @@ func (p *Panel) showOverlay(disp *display.Manager, overlay func() *screen.Frame)
 		// A held combination's count outranks even the boot and setup screens. Current and
 		// Counting take the lock apart, so a combination pressed between them can leave
 		// overlay nil here: then nothing is drawn until the next tick.
-		disp.SetAlert(display.Content{Frame: overlay().Pix(fullLevel), Fade: 0}, overlayHold)
+		disp.SetAlert(display.Content{Frame: overlay().Pix(fullLevel)}, overlayHold)
 	case overlay != nil:
 		// Overlays outrank the standby clock too: a preset press wakes the speaker,
 		// and its number must show before the speaker has left standby.
-		disp.SetTransient(display.Content{Frame: overlay().Pix(fullLevel), Fade: 0}, overlayHold)
+		disp.SetTransient(display.Content{Frame: overlay().Pix(fullLevel)}, overlayHold)
 	default:
 		// Nothing over the screen.
 	}
@@ -408,7 +396,7 @@ func (p *Panel) setPresets(presets []speaker.Preset) {
 // corner is what every playing screen keeps in its corners: on a speaker with a pack, its
 // level.
 func (p *Panel) corner() screen.Corner {
-	corner := screen.Corner{State: "", Preset: 0, Badge: "", BadgeLevel: 0, Mark: "", Battery: 0, Charging: false}
+	corner := screen.Corner{}
 
 	if p.Battery != nil {
 		if level, charging, ok := p.Battery(); ok {
@@ -475,7 +463,7 @@ func (p *Panel) refresh(ctx context.Context, spk *speakerstate.Speaker, last *np
 	info := p.readNowPlaying(ctx, spk, last)
 	if change := bluetoothChange(last.np, info.np); change.device != "" {
 		p.Show(NoticeFor, func() *screen.Frame {
-			return screen.Notice(change.icon, change.device, "", screen.NoticeOpt{IconLevel: 0, Small: true, Dots: 0})
+			return screen.Notice(change.icon, change.device, "", screen.NoticeOpt{Small: true})
 		})
 	}
 
@@ -496,7 +484,6 @@ func (p *Panel) readNowPlaying(ctx context.Context, spk *speakerstate.Speaker, l
 		room:    last.room,
 		pairing: p.Pairing(),
 		calling: p.Calling(),
-		channel: "",
 	}
 
 	out.channel, _ = p.channel.Load().(string)
@@ -762,10 +749,10 @@ func bluetoothScreen(info *npInfo, dotStep int) *screen.Frame {
 		return notice(screen.IconBluetooth, Text("Pairing…"), Text("Look for %s", info.room))
 	case info.calling:
 		return screen.Notice(screen.IconBluetooth, Text("Connecting…"), "",
-			screen.NoticeOpt{IconLevel: 0, Small: false, Dots: waitingDots(dotStep)})
+			screen.NoticeOpt{Dots: waitingDots(dotStep)})
 	default:
 		return screen.Notice(screen.IconBluetooth, Text("Waiting…"), "",
-			screen.NoticeOpt{IconLevel: 0, Small: false, Dots: waitingDots(dotStep)})
+			screen.NoticeOpt{Dots: waitingDots(dotStep)})
 	}
 }
 
@@ -784,7 +771,6 @@ func stationScreen(info *npInfo, base *screen.Corner, page int) *screen.Frame {
 
 	if nowPlaying.Failed {
 		plain := screen.Corner{
-			State: "", Preset: 0, Badge: "", BadgeLevel: 0,
 			Mark: corner.Mark, Battery: corner.Battery, Charging: corner.Charging,
 		}
 
@@ -902,12 +888,12 @@ func bluetoothChange(prev, cur *speaker.NowPlaying) deviceChange {
 		return deviceChange{icon: screen.IconBluetoothOff, device: was}
 	}
 
-	return deviceChange{icon: screen.IconNone, device: ""}
+	return deviceChange{icon: screen.IconNone}
 }
 
 // notice is a notice with an icon, a title and a line, nothing else.
 func notice(kind screen.Icon, title, line string) *screen.Frame {
-	return screen.Notice(kind, title, line, screen.NoticeOpt{IconLevel: 0, Small: false, Dots: 0})
+	return screen.Notice(kind, title, line, screen.NoticeOpt{})
 }
 
 // presetOf is the preset slot that holds what plays, 0 when none does.

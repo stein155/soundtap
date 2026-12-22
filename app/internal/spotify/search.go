@@ -81,7 +81,7 @@ func searchTracks(hits []svHit) []Track {
 		}
 
 		track := Track{
-			URI: hit.URI, Name: hit.Name, Artists: hit.Artists, Album: nil,
+			URI: hit.URI, Name: hit.Name, Artists: hit.Artists,
 			Artwork: artworkFromURL(hit.Image), DurationMs: hit.Duration,
 		}
 		if track.Artists == nil {
@@ -122,7 +122,6 @@ func searchAlbums(hits []svHit) []Album {
 
 		album := Album{
 			URI: hit.URI, Name: hit.Name, Artists: hit.Artists, Artwork: artworkFromURL(hit.Image),
-			ReleaseDate: "", Group: "", Total: 0, Tracks: nil,
 		}
 		if album.Artists == nil {
 			album.Artists = []Ref{}
@@ -150,7 +149,7 @@ func searchPlaylists(hits []svHit) []Playlist {
 		}
 
 		playlist := Playlist{
-			URI: uri, Name: hit.Name, Owner: "", Artwork: artworkFromURL(hit.Image), Total: 0, Tracks: nil,
+			URI: uri, Name: hit.Name, Artwork: artworkFromURL(hit.Image),
 		}
 		if hit.Author != nil {
 			playlist.Owner = hit.Author.Name

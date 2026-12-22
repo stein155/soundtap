@@ -72,16 +72,16 @@ type rcKey struct {
 func rcKeys() []rcKey {
 	var keys []rcKey
 	for n := byte(1); n <= rcPresets; n++ { // presets, a press
-		keys = append(keys, rcKey{command: n, flags: 0x8c, group: 0x11, class: 5, index: n, holdMs: 0})
+		keys = append(keys, rcKey{command: n, flags: 0x8c, group: 0x11, class: 5, index: n})
 	}
 
 	keys = append(keys,
-		rcKey{command: rcCmdNext, flags: 0x8c, group: 0x11, class: 3, index: 7, holdMs: 0},      // next track
-		rcKey{command: rcCmdPrev, flags: 0x8c, group: 0x11, class: 3, index: 8, holdMs: 0},      // previous track
-		rcKey{command: rcCmdPlayPause, flags: 0x8c, group: 0x11, class: 3, index: 3, holdMs: 0}, // play/pause
-		rcKey{command: rcCmdPlay, flags: 0x8c, group: 0x11, class: 3, index: 1, holdMs: 0},      // play
-		rcKey{command: rcCmdPause, flags: 0x8c, group: 0x11, class: 3, index: 2, holdMs: 0},     // pause
-		rcKey{command: rcCmdStop, flags: 0x8c, group: 0x11, class: 3, index: 4, holdMs: 0},      // stop
+		rcKey{command: rcCmdNext, flags: 0x8c, group: 0x11, class: 3, index: 7},      // next track
+		rcKey{command: rcCmdPrev, flags: 0x8c, group: 0x11, class: 3, index: 8},      // previous track
+		rcKey{command: rcCmdPlayPause, flags: 0x8c, group: 0x11, class: 3, index: 3}, // play/pause
+		rcKey{command: rcCmdPlay, flags: 0x8c, group: 0x11, class: 3, index: 1},      // play
+		rcKey{command: rcCmdPause, flags: 0x8c, group: 0x11, class: 3, index: 2},     // pause
+		rcKey{command: rcCmdStop, flags: 0x8c, group: 0x11, class: 3, index: 4},      // stop
 	)
 	for n := byte(1); n <= rcPresets; n++ { // presets held 1.5 s: store
 		keys = append(keys, rcKey{command: rcPresets + n, flags: 0x1c, group: 0x11, class: 5, index: n, holdMs: 1500})
@@ -97,8 +97,8 @@ func rcKeys() []rcKey {
 //nolint:mnd // stock's table: the flags, classes, indexes and hold times as it sends them
 func rcBluetoothKeys() []rcKey {
 	return []rcKey{
-		{command: rcCmdBTPair, flags: 0x1c, group: 0, class: 2, index: 0x11, holdMs: 750},
-		{command: rcCmdBTClear, flags: 0x1c, group: 0, class: 2, index: 0x11, holdMs: 10000},
+		{command: rcCmdBTPair, flags: 0x1c, class: 2, index: 0x11, holdMs: 750},
+		{command: rcCmdBTClear, flags: 0x1c, class: 2, index: 0x11, holdMs: 10000},
 	}
 }
 
