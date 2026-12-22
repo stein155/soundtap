@@ -20,7 +20,7 @@ struct bss {
     unsigned char wgrp, wpair, wakm;  /* the WPA IE's (00-50-F2): group type, pairwise and AKM sets */
     unsigned char rsnok; /* the RSN IE lets this station join (rsn_parse) */
     unsigned char wpaok; /* the WPA IE does (wpa_parse) */
-    unsigned char proto, pair; /* the network joined (wifi.c cur): WPA_PROTO_*, pairwise WPA_CIPHER_* */
+    unsigned char proto, pair; /* the network joined (wifi_state.c cur): WPA_PROTO_*, pairwise WPA_CIPHER_* */
     unsigned char akm, mfp;    /* and its AKM (WPA_AKM_*) and whether management frame protection is on */
     signed char rssi; /* dBm from the RX descriptor of its last beacon, 0 = not heard yet */
     unsigned short seen;
@@ -138,7 +138,7 @@ static inline int ciphers_ok(unsigned group, unsigned pair)
  * combination it joins (ciphers_ok), AKM PSK or PSK-SHA256 offered, and when management frame
  * protection is required (MFPR, capabilities bit 6; bit 7 is MFPC) pairwise CCMP, which PMF needs
  * (ADR 0136). A WPA2/WPA3 transition network qualifies; a WPA3-only one is not joined,
- * (wifi.c match). */
+ * (wifi_join.c match). */
 static inline int rsn_parse(const unsigned char *p, unsigned n, struct bss *b)
 {
     unsigned o, g;

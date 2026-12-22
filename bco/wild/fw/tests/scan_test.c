@@ -6,10 +6,10 @@
  * IE walker), the passive and active dwell state machines driven by the MAC timer FIQ, the
  * length guards on the host's commands (the join's rate count too), and the probe backoff
  * generator. Payloads follow
- * bco/app/src/wifi.c (build_join_bc, the 0xc2 probe body). */
+ * bco/app/src/wifi_tx.c (build_join_bc, the 0xc2 probe body). */
 #include "core_sim.h"
 
-/* wifi.c build_join_bc(): BSSID, capability, channel, 13-byte rate block, band 6 (2.4 GHz). */
+/* wifi_tx.c build_join_bc(): BSSID, capability, channel, 13-byte rate block, band 6 (2.4 GHz). */
 static void join_body(unsigned char bc[28], unsigned chan, const unsigned char *rates)
 {
     memset(bc, 0, 28);

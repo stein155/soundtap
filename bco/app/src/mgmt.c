@@ -234,7 +234,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
                * join failed: step (WIFI_FAIL_*), le16 IEEE status or reason code. The driver reads
                * the failure only when the reply is long enough, so an older driver is unaffected.
                * Last, the BSS's RSN group cipher suite type (2 TKIP, 4 CCMP, 0 unknown), which the
-               * SCM logs: a TKIP group's broadcasts the app deciphers itself (wifi.c install_keys,
+               * SCM logs: a TKIP group's broadcasts the app deciphers itself (wifi_join.c install_keys,
                * ADR 0136). Again read only when present. Then what the network offers (WIFI_BSS_*,
                * BCOLINK_CAP_SECURITY) and its security detail (MGMT_SCAN_DETAIL_LEN bytes), for the
                * driver's scan cache. */

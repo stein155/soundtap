@@ -175,10 +175,11 @@ class BcoLinkContract(unittest.TestCase):
         """The driver waits longer for a join than the BCO app can take for one.
 
         The app scans once, then makes JOIN_TRIES attempts, each step with its own deadline
-        (bco/app/src/wifi.c join_attempt and join_step). A driver that gave up earlier reported a
-        failure while the BCO still joined, and wpa_supplicant's next connect raced that attempt.
+        (bco/app/src/wifi_join.c join_attempt and join_step). A driver that gave up earlier reported
+        a failure while the BCO still joined, and wpa_supplicant's next connect raced that attempt.
         """
-        wifi = (APP / "wifi.c").read_text()
+        # wifi.c and the parts it includes, as the compiler reads them
+        wifi = re.sub(r'#include "(wifi_\w+\.c)"\n', lambda m: (APP / m[1]).read_text(), (APP / "wifi.c").read_text())
         app = defines(wifi)
         steps = dict(re.findall(r"jstep = J_(SETUP|AUTH|ASSOC|4WAY), deadline = now \+ (\d+);", wifi))
         self.assertEqual(set(steps), {"SETUP", "AUTH", "ASSOC", "4WAY"})

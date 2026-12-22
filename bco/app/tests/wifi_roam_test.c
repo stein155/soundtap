@@ -31,15 +31,7 @@
 #include <string.h>
 #include <sys/mman.h>
 
-#pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
-#pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
-#define memcpy wifi_memcpy
-#define memset wifi_memset
-#include "../src/wifi.c"
-#undef memcpy
-#undef memset
-#include "../src/wpa.c"
-#include "../src/wsec.c"
+#include "wifi_host.h"
 
 const unsigned char wild_own[4], wild_own_end[1];
 

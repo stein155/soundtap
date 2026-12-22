@@ -125,6 +125,18 @@ domain, the SCAN's SSID and the read-only PersParam listing (EVENTS, SET_PROFILE
 SET_REGDOM, NV_INFO) are ADR 0135's; `tests/wifi_roam_test.c` runs them against the real
 `wifi.c`.
 
+`wifi.c` is one translation unit in parts: it includes, in this order, `wifi_core.c` (the core's
+mailbox, rings and buffer pools), `wifi_state.c` (the station's shared state, regulatory domain,
+link events), `wifi_tx.c`, `wifi_rx.c`, `wifi_ap.c` (the setup AP), `wifi_frames.c` (the receive
+rings and the watch on the joined AP), `wifi_scan.c`, `wifi_join.c`, `wifi_roam.c` and
+`wifi_ctl.c` (mgmt.c's requests), and ends with the poll and the core's boot. Each part uses what
+the parts before it define, apart from three forward declarations of later parts' functions
+(`ap_tx_report`, `drop_link`, `ap_tx_eth`). Built as one unit, the image is byte for byte the one the single
+3073-line file gave: the split moved no definition, so the compiler's inlining and the layout
+of code and data stay as they were. Only `wifi.c` is compiled, by `build-app.sh` and by the host
+tests (`tests/wifi_host.h`); `tests/wifi_core_test.c` boots it against a stand-in core: the
+bring-up and its failures, the runtime core image and its fallback, and the linked rings.
+
 The card's clock is the host's 1 ms USB frame number (`usblink_ms`): the timer IRQ does not fire
 after `usblink_init`'s clock replay. USB starts before the radio because that replay also
 resets the WiLD core. No monitor or injection mode, no caller-chosen frames, no deauth on air;

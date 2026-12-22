@@ -3,7 +3,7 @@
 
 /* Station module (src/sta.c) through the command ring as bco/app/src/wifi.c drives it: the peer
  * table, CCMP key install and delete with their replies, the transmit packet number and the
- * receive-key lookup. Command layouts are wifi.c's set_key() and the PEER_ADD/JOIN_DONE bodies. */
+ * receive-key lookup. Command layouts are wifi_tx.c's set_key() and the PEER_ADD/JOIN_DONE bodies. */
 #define SIM_STA_COPY sta_copy
 void sta_copy(void *dst, const void *src, unsigned n);
 #include "core_sim.h"
@@ -38,7 +38,7 @@ static void peer_add(const unsigned char *mac, unsigned slot)
     host_cmd(0xb5, 0x12, 0x11, pr, sizeof pr);
 }
 
-/* wifi.c set_key(): pairwise type 13 (52 bytes, MAC at 12, key at 20) / delete 14 (MAC at 0);
+/* wifi_tx.c set_key(): pairwise type 13 (52 bytes, MAC at 12, key at 20) / delete 14 (MAC at 0);
  * group type 11 (40 bytes, index at 4, key at 8, Key RSC at 24) / delete 12 (index at 0). */
 static void set_key(int pairwise, unsigned idx, const unsigned char *mac, const unsigned char *key)
 {

@@ -3,7 +3,7 @@
 
 /* Host transport: the rings the host shares with us, the host-memory DMA engine that moves ring
  * contents between host memory and core SRAM, the command consumer and the event producer.
- * Ring roles (host side: bco/app/src/wifi.c rings()):
+ * Ring roles (host side: bco/app/src/wifi_core.c rings()):
  *   cmd  host produces c0, we take c1        (words)
  *   evt  we produce c0, host takes c1         (words)
  *   frm  4 access classes, 5 channels         (0x18-byte descriptors)
@@ -96,7 +96,7 @@ static int xfer(struct ring *h, unsigned hc, struct ring *l, unsigned lc, int to
  * one of the default keys, kept in the group table for unicast and group frames alike. */
 #define RX_DECIPHERED 1
 #define RX_SOFT 2
-#define RXBUF_HOST 0x6e0u   /* the host's RX buffer (wifi.c RXBUF): a TKIP frame's 20 bytes fit */
+#define RXBUF_HOST 0x6e0u   /* the host's RX buffer (wifi_core.c RXBUF): a TKIP frame's 20 bytes fit */
 static unsigned char rx_stage[24 + 0x6b8] __attribute__((aligned(8)));
 static unsigned *rx_slot, rx_end, rx_peer;
 
@@ -131,7 +131,7 @@ static int rx_deliver(void)
     if ((h[0] & 0x0c) == 0x08 && (h[1] & 0x40)) {
         const unsigned char *cc = h + 24, *tk = 0;
         /* Protected QoS data (mac.c qdata: to us only): the engine's nonce and AAD come from a
-         * 24-byte header, without the TID, so the app deciphers it (wifi.c qos_open) */
+         * 24-byte header, without the TID, so the app deciphers it (wifi_tx.c qos_open) */
         if (h[0] & 0x80) {
             dec = RX_SOFT;
             goto deliver;
@@ -162,7 +162,7 @@ deliver:
         return 0;                       /* the frame stays queued and is deciphered again */
     if (dec == RX_DECIPHERED)
         *last = pn;
-    if (n > RXBUF_HOST - 0x94 - 24 - 8)  /* host RX buffer (wifi.c RXBUF) */
+    if (n > RXBUF_HOST - 0x94 - 24 - 8)  /* host RX buffer (wifi_core.c RXBUF) */
         n = RXBUF_HOST - 0x94 - 24 - 8;
     /* QoS data (a setup AP client's, or the station's BSS's in the clear; mac.c) goes up as plain
      * data: without its two-byte QoS control, QoS bit clear. A PS-Poll (16 bytes) goes up padded
@@ -252,7 +252,7 @@ static const unsigned char cls_rate[16] = {2, 4, 11, 22, 2, 4, 11, 22, 96, 48, 2
 /* The data rate class of a unicast data frame: rate_cls[rate_i], or the next one down the ladder
  * that the receiver supports. max is the fastest rate of the frame's rate chain (500 kb/s units),
  * 0 = no limit. In ap_mode that is descriptor byte 4, the first of the rates a client shares with
- * the access point (wifi.c ap_client_rates); the station passes 0 and keeps the ladder as it was
+ * the access point (wifi_ap.c ap_client_rates); the station passes 0 and keeps the ladder as it was
  * (its EAPOL frames carry the AP's lowest rate there). A receiver slower than the whole ladder
  * (24 Mb/s, its floor) gets the basic rate: a frame below 24 Mb/s outlasts ACK_LATE. Without
  * this a setup AP client was sent 54 Mb/s data while hostapd offers it 24 Mb/s at most. */
@@ -506,7 +506,7 @@ static int win(unsigned k)
 }
 
 /* Completed TX descriptors back to the host, with their buffer address restored: the app frees
- * by word 1 (wifi.c tx_reclaim), and word 0 still holds the host buffer address from submit, so
+ * by word 1 (wifi_core.c tx_reclaim), and word 0 still holds the host buffer address from submit, so
  * copy it into word 1. (Was e[0]=e[1], which zeroed both and starved the TX pool.) */
 static int tx_return(void)
 {

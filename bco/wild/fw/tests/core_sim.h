@@ -43,7 +43,7 @@ void delay(unsigned ticks) /* counted, not waited: deadlines stay where the test
     delayed += ticks;
 }
 
-/* ---- host rings (wifi.c rings(): cmd 1000 words, evt 1250, frm 4 x 28, sup 8) ---- */
+/* ---- host rings (wifi_core.c rings(): cmd 1000 words, evt 1250, frm 4 x 28, sup 8) ---- */
 #define H_CMD_N 1000
 #define H_EVT_N 1250
 #define H_FRM_N 28

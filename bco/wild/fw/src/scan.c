@@ -289,7 +289,7 @@ static void resp_classes(const unsigned char *rates)
  * BSS beacons. A scan still running ends with 0xc3; the host then gets 0xbd (module 8).
  * stock also arms a TBTT timer (slot 0, 0x618) whose FIQ queues the host's beacon
  * template on queue 9 (AP/IBSS). That is not ported: in ap_mode the app sends the beacons itself
- * as ordinary group frames (bco/app/src/wifi.c ap_beacon), and mac.c passes it probe requests to
+ * as ordinary group frames (bco/app/src/wifi_ap.c ap_beacon), and mac.c passes it probe requests to
  * answer. */
 static void join(const unsigned char *p)
 {

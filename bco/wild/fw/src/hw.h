@@ -91,7 +91,7 @@ enum { RC_POLL, RC_PHASE, RC_SCHED, RC_WIN, RC_LIMPOS = RC_WIN + 8, RC_DMAGO, RC
        RC_APBLOST = RC_APNFTYPE + RC_APTYPES, RC_CTS, RC_N };
 _Static_assert(RC_APIN == 29 && RC_APNOFILT == 30 && RC_APKEEP == 31 && RC_APNOROOM == 36 && RC_APACKLAST == 38 &&
                RC_APTYPE == 39 && RC_APNFTYPE == 45 && RC_APBLOST == 51,
-               "bco/app/src/wifi.c (CORE_RC_APIN, CORE_RC_APTYPE) reads the ap_mode counters at these indices");
+               "bco/app/src/wifi_ap.c (CORE_RC_APIN, CORE_RC_APTYPE) reads the ap_mode counters at these indices");
 /* RC_FAULT: start.S vector number (start.S writes RC_FAULTLR/RC_FAULT by index: append only);
  * RC_CMDBAD: command records skipped as malformed (xport.c commands) or station commands
  * too short for their type (sta.c); RC_EVDROP: events dropped on a full event ring (xport.c).

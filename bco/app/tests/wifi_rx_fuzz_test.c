@@ -16,19 +16,10 @@
 #include <string.h>
 #include <sys/mman.h>
 
-#pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
-#pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
-/* wifi.c brings its own memcpy/memset for the freestanding build; keep the C library's here. */
 /* The UART page say() writes: a buffer here, as the fixed page is in ASan's shadow gap on x86-64. */
 static unsigned char fuzz_uart[0x1000] __attribute__((aligned(4096)));
 #define BOARD_UART_PAGE ((uintptr_t)fuzz_uart)
-#define memcpy wifi_memcpy
-#define memset wifi_memset
-#include "../src/wifi.c"
-#undef memcpy
-#undef memset
-#include "../src/wpa.c"
-#include "../src/wsec.c"
+#include "wifi_host.h"
 
 static int fails;
 #define CHECK(c, ...)                                                                          \

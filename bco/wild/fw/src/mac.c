@@ -229,7 +229,7 @@ void mac_fiq(void)
             }
         }
         /* Non-QoS data (type 10, bit 0x80 = QoS clear) from the BSS once joined: it arrives still enciphered
-         * and goes to the host like a management frame; the app deciphers it (wifi.c rx_station).
+         * and goes to the host like a management frame; the app deciphers it (wifi_rx.c rx_station).
          * HT data, A-MSDU and null-data (no body) are later work. Not in ap_mode: there the
          * group data on the channel is other networks' (our clients send to our address), and
          * keeping it filled the four-frame queue a client's frame needs room in. */
@@ -239,7 +239,7 @@ void mac_fiq(void)
          * which was ACKed and dropped here, so the station had group frames but no unicast at all
          * (2026-12-13). In the clear it goes up as plain data, without its QoS control (xport.c
          * rx_deliver), as a setup AP client's; protected and to us it goes up as it came and the
-         * app deciphers it (wifi.c qos_open), since its CCMP nonce and AAD take the TID. Not an
+         * app deciphers it (wifi_tx.c qos_open), since its CCMP nonce and AAD take the TID. Not an
          * A-MSDU (QoS control bit 7), which needs HT, which this radio is not shown to do. */
         int qdata = (fc & 0xfc) == 0x88 && joined && !ap_mode && (e[9] & 0x03) == 0x02 &&
                     (!(e[9] & 0x40) || ra_us) && len > 24 + 2 + 4 && !(e[8 + 24] & 0x80);
@@ -270,8 +270,8 @@ void mac_fiq(void)
          * pass the address filter. */
         int probe = fc == 0x40 && ap_mode;
         /* The joined BSS's own beacon (A2 and A3 its BSSID) outside a scan's listen: about two a
-         * second go up, the app's sign that the access point is still there (wifi.c beacon
-         * loss). Before, none did once joined, so an access point that went dark without a
+         * second go up, the app's sign that the access point is still there (wifi_frames.c
+         * beacon_lost). Before, none did once joined, so an access point that went dark without a
          * deauthentication (power cut) left the link up for good (ST20 2026-12-01). Thinned by
          * the beacon interval in the frame (body offset 8, TU), not by count, so an access point
          * beaconing every 512 TU or slower has every beacon passed; one without an interval
@@ -283,7 +283,7 @@ void mac_fiq(void)
                           (home_tu += bint ? bint : HOME_BEACON_TU) >= HOME_BEACON_TU;
         /* The joined BSS's probe response to us (A1 ours, A2 and A3 its BSSID) outside a scan's
          * listen: the answer to the app's probe when the access point's beacons stop coming while
-         * its data does (wifi.c beacon_lost). Before, it was ACKed and dropped, so the probe could
+         * its data does (wifi_frames.c beacon_lost). Before, it was ACKed and dropped, so the probe could
          * never be answered. ACKed only when kept, so one that finds the queue full is retried. */
         int home_presp = fc == 0x50 && joined && !ap_mode && ra_us && dwell_state != 4 &&
                          dwell_state != 6 && same_mac(e + 18, join_bssid) && same_mac(e + 24, join_bssid);

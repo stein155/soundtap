@@ -280,8 +280,9 @@ receive buffer is `0x6e0` bytes, so a TKIP frame comes up whole for the app to d
 
 An eighth transmit buffer would have to go into the `0xd020` gap or above the first stage, apart
 from the other seven, and neither area is proven free of BFL's use on hardware; the gaps at
-`0x4020` and `0x70b0` are too small. `wifi.c` asserts at build time that the receive buffers end
-below the transmit buffers and the seven transmit buffers below the command rings.
+`0x4020` and `0x70b0` are too small. `wifi_core.c` (part of `wifi.c`) asserts at build time that
+the receive buffers end below the transmit buffers and the seven transmit buffers below the
+command rings.
 
 ## Link events, roaming and the regulatory domain
 
@@ -669,7 +670,7 @@ send none to a station without WMM, but one that does is not lost. Protected QoS
 station is kept too and goes up as it came (`RX_SOFT`, QoS control and CCMP header included):
 CCMP takes the TID into its nonce and AAD, and whether the cipher engine does that with a 26-byte
 header was never measured, so the app deciphers it in software under the PTK's TK, with a replay
-counter per TID (`qos_open` in `wifi.c`), at about 1 MB/s. Before, it was ACKed and dropped: a
+counter per TID (`qos_open` in `wifi_tx.c`, part of `wifi.c`), at about 1 MB/s. Before, it was ACKed and dropped: a
 UniFi U6+ sent the ST20 every unicast frame as protected QoS data, so the station got its DHCP
 lease and every broadcast but no ARP reply, ping or DNS answer (2026-12-13). Group-addressed
 protected QoS data is still not kept. WMM stays off until the transmit side sends QoS data

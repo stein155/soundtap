@@ -19,6 +19,7 @@ for t in tests/*_test.c; do
 	*_fuzz) extra="-g -fsanitize=address,undefined -fno-sanitize-recover=all" ;;
 	wifi_join) extra="-no-pie" ;; # includes wifi.c, whose 32-bit addresses must reach the globals
 	wifi_poll|wifi_roam) extra="-no-pie -DWILD_OWN" ;; # the same, with the defines of the shipped image
+	wifi_core) extra="-no-pie -DWILD_OWN -DWIFI_MS_LOOPS=48000 -pthread -Wl,-Ttext-segment=0x10000000" ;; # and its code above UMR0; 20x the waits, for its core thread
 	*) extra= ;;
 	esac
 	# These include wifi.c without WILD_OWN (the shipped define), so its core loader goes unused;

@@ -3,7 +3,7 @@
 
 /* The join and the setup access point with the real wifi.c on the host.
  *
- * The join's association step (src/wifi.c join_step, J_ASSOC):
+ * The join's association step (src/wifi_join.c join_step, J_ASSOC):
  * once the AP has accepted the association, PEER_ADD must reach the core's command ring before the
  * 4-way starts, since the core installs the PTK only for a MAC in its peer table. With the command
  * ring full the step waits and tries again on the next poll, and gives the attempt up at the assoc
@@ -34,16 +34,7 @@
 #include <string.h>
 #include <sys/mman.h>
 
-#pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
-#pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
-/* wifi.c brings its own memcpy/memset for the freestanding build; keep the C library's here. */
-#define memcpy wifi_memcpy
-#define memset wifi_memset
-#include "../src/wifi.c"
-#undef memcpy
-#undef memset
-#include "../src/wpa.c"
-#include "../src/wsec.c"
+#include "wifi_host.h"
 
 /* What went to the SCM: the last frame, its channel and how many. */
 static unsigned char scm[14 + 1500];
