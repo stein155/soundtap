@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Snapcast
+
+# The container checks of SoundTap's snapcast patches (tools/dev/), each with its patch and
+# without it: the check must pass with it and fail without, or it does not catch the bug.
+on:
+  push:
+    branches: [main, 'wip/**']
+    paths: [os/package/soundtap-snapcast/**, tools/dev/snapclient-resync/**, tools/dev/snapserver-stall/**, .github/workflows/snapcast.yml]
+  pull_request:
+    paths: [os/package/soundtap-snapcast/**, tools/dev/snapclient-resync/**, tools/dev/snapserver-stall/**, .github/workflows/snapcast.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapcast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {check: snapclient-resync, patch: '0003'}
+          - {check: snapserver-stall, patch: '0001'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: With every patch, expect PASS
+        run: tools/dev/"$CHECK"/check.sh
+        env:
+          CHECK: ${{ matrix.check }}
+      - name: Without its patch, expect FAIL
+        # The check's own FAIL verdict, not a build that broke.
+        run: |
+          rc=0
+          SKIP="$PATCH" tools/dev/"$CHECK"/check.sh >"$RUNNER_TEMP/out" || rc=$?
+          cat "$RUNNER_TEMP/out"
+          if [ "$rc" = 0 ] || ! tail -n 1 "$RUNNER_TEMP/out" | grep -q FAIL; then
+            echo "::error::$CHECK without patch $PATCH: exit $rc, not the FAIL it should give"
+            exit 1
+          fi
+        env:
+          CHECK: ${{ matrix.check }}
+          PATCH: ${{ matrix.patch }}
