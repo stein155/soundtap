@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import { Text } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, renderWithI18n, screen } from '../test/render';
 import { Gateway } from '../shell/Gateway.desktop';
@@ -16,7 +17,8 @@ vi.mock('../lib/origin', async () => import('../lib/origin.desktop'));
 const KEPT = 'http://kitchen';
 const answering = (answer: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(answer));
 const never = async () => new Promise<Response>(vi.fn());
-const start = () => renderWithI18n(<Gateway>home</Gateway>);
+const home = <Text>home</Text>;
+const start = () => renderWithI18n(<Gateway>{home}</Gateway>);
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
