@@ -58,6 +58,13 @@ func TestServe(t *testing.T) {
 		}
 	}
 
+	// Under go test -cover the child writes its coverage data to a temporary directory on
+	// exit, and exits 2 when the chroot has no /tmp.
+	err := os.Mkdir(filepath.Join(dir, "tmp"), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 
