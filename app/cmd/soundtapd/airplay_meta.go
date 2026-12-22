@@ -29,14 +29,25 @@ import (
 // bracketed by ssnc mdst/mden; the track fields live in core minm/asar/asal items.
 const airplayMetaPipe = "/tmp/shairport-sync-metadata"
 
-// airplayArt keeps the cover of the AirPlay track: a file under /tmp, served at
-// /api/airplay/art. A sender that was given the plist metadata feature sends the artwork
-// inside the now-playing list (copl); every other one, an iPhone included while the Apple
-// Home feature bits are announced, sends it the classic way, as a picture item (PICT).
-// shairport-sync is built without its metadata hub, so it keeps no copy of its own.
-//
-//nolint:gochecknoglobals // process-wide state: the metadata reader fills it, the web server serves it
-var airplayArt = airplayart.New("/tmp/soundtap-airplay-art")
+// airplayArtFile keeps the cover of the AirPlay track, served at /api/airplay/art.
+const airplayArtFile = "/tmp/soundtap-airplay-art"
+
+// airplaySinks is where the metadata reader puts what is not the track itself.
+type airplaySinks struct {
+	// covers keeps the cover of the AirPlay track. A sender that was given the plist
+	// metadata feature sends the artwork inside the now-playing list (copl); every other
+	// one, an iPhone included while the Apple Home feature bits are announced, sends it
+	// the classic way, as a picture item (PICT). shairport-sync is built without its
+	// metadata hub, so it keeps no copy of its own.
+	covers *airplayart.Store
+	// remote is the sender's remote control, for the speaker's keys.
+	remote *dacpRemote
+}
+
+// newAirplaySinks is the one cover store and remote of the daemon.
+func newAirplaySinks() airplaySinks {
+	return airplaySinks{covers: airplayart.New(airplayArtFile), remote: new(dacpRemote)}
+}
 
 // mdItem is one item of the metadata pipe: its type and code as shairport-sync writes them
 // (hex), and its data, decoded.
@@ -61,7 +72,7 @@ const (
 
 // runAirplayMeta reopens the metadata pipe for the life of ctx (shairport closes its
 // write end between sessions, giving EOF) and parses each stream.
-func runAirplayMeta(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
+func runAirplayMeta(ctx context.Context, speaker *speakerstate.Speaker, sinks airplaySinks, log *slog.Logger) {
 	path := airplayMetaPipe
 	for ctx.Err() == nil {
 		file, err := os.OpenFile(path, os.O_RDONLY, 0) // blocks until shairport opens the write end
@@ -77,7 +88,7 @@ func runAirplayMeta(ctx context.Context, speaker *speakerstate.Speaker, log *slo
 
 		start := time.Now()
 
-		parseAirplayMeta(ctx, file, speaker, log)
+		parseAirplayMeta(ctx, file, speaker, sinks, log)
 		_ = file.Close()
 		// Opening a FIFO blocks until a writer appears, so the normal loop is cheap.
 		// If the path is not a FIFO (a leftover regular file), open returns instantly
@@ -178,6 +189,8 @@ func airplayProgress(payload string) (int, int, bool) {
 
 // airplayBundle is the track a metadata bundle names, published at its end.
 type airplayBundle struct {
+	airplaySinks
+
 	title, artist, album string
 	// rateControl: the sender pauses and resumes with `paus` and `pres` (AirPlay 2), so
 	// a flush is a seek, not a pause.
@@ -332,10 +345,11 @@ func parseAirplayItem(raw []byte) mdItem {
 }
 
 // parseAirplayMeta streams <item> elements and calls SetTrackMeta once per bundle.
-func parseAirplayMeta(ctx context.Context, r io.Reader, speaker *speakerstate.Speaker, log *slog.Logger) {
+func parseAirplayMeta(
+	ctx context.Context, r io.Reader, speaker *speakerstate.Speaker, sinks airplaySinks, log *slog.Logger,
+) {
 	reader := bufio.NewReader(r)
-
-	var bundle airplayBundle
+	bundle := airplayBundle{airplaySinks: sinks, title: "", artist: "", album: "", rateControl: false, art: ""}
 
 	for ctx.Err() == nil {
 		item, err := readAirplayItem(reader)
@@ -376,7 +390,7 @@ func airplaySessionItem(
 		bundle.rateControl = false
 		bundle.art = ""
 
-		airplayArt.Clear()
+		bundle.covers.Clear()
 		speaker.SetArt(sourceAirPlay, "") // /api/now must not name the cover just removed
 	case "copl": // AirPlay 2: the sender's now-playing info (airplay_plist.go), or the Home tile's MediaRemote
 		airplayCommandItem(ctx, speaker, item, bundle, log)
@@ -393,7 +407,7 @@ func airplaySessionItem(
 	case "pfls", "paus", "prsm", "pres", "pffr":
 		airplayPauseItem(speaker, code, bundle)
 	case "daid", "acre": // the sender's remote control, for the speaker's keys
-		airplayRemote.note(code, itemPayload(item))
+		bundle.remote.note(code, itemPayload(item))
 	case "prgr": // where the track is, on a start, a resume and a seek
 		pos, dur, ok := airplayProgress(itemPayload(item))
 		if ok {
@@ -501,11 +515,11 @@ func airplayNowPlaying(
 
 	art, hasArt := info["kMRMediaRemoteNowPlayingInfoArtworkData"]
 	if hasArt {
-		bundle.art = plistAirplayArt(art, log) // "" when refused: not the last track's cover
+		bundle.art = plistAirplayArt(bundle.covers, art, log) // "" when refused: not the last track's cover
 	}
 
 	if (replace || hasArt) && bundle.art == "" {
-		airplayArt.Clear() // the track the replace ended took its cover with it
+		bundle.covers.Clear() // the track the replace ended took its cover with it
 	}
 
 	// An update that names no text (the artwork alone, a duration) must not restart the
@@ -522,8 +536,8 @@ func airplayNowPlaying(
 // storeAirplayArt puts a cover a sender handed over in the store and returns its address,
 // "" when the store refused it. It logs what arrived, never the picture itself, so a live
 // session shows which way a sender delivers its artwork and why none is shown.
-func storeAirplayArt(code string, pic []byte, log *slog.Logger) string {
-	addr, stored := airplayArt.Put(pic)
+func storeAirplayArt(covers *airplayart.Store, code string, pic []byte, log *slog.Logger) string {
+	addr, stored := covers.Put(pic)
 	result := "accepted"
 
 	switch kind := http.DetectContentType(pic); {
@@ -542,7 +556,7 @@ func storeAirplayArt(code string, pic []byte, log *slog.Logger) string {
 }
 
 // plistAirplayArt stores the artwork of a now-playing list, which must be binary data.
-func plistAirplayArt(art any, log *slog.Logger) string {
+func plistAirplayArt(covers *airplayart.Store, art any, log *slog.Logger) string {
 	pic, isData := art.([]byte)
 	if !isData {
 		log.Debug("airplay artwork", "type", "ssnc", "code", "copl", "length", 0,
@@ -551,7 +565,7 @@ func plistAirplayArt(art any, log *slog.Logger) string {
 		return ""
 	}
 
-	return storeAirplayArt("copl", pic, log)
+	return storeAirplayArt(covers, "copl", pic, log)
 }
 
 // airplayCommandItem handles an AirPlay 2 /command body: the Home tile's MediaRemote or the
@@ -566,7 +580,7 @@ func airplayCommandItem(
 
 		bundle.art = ""
 
-		airplayArt.Clear()
+		bundle.covers.Clear()
 		speaker.SetArt(sourceAirPlay, "")
 
 		return
@@ -591,7 +605,7 @@ func airplayPicture(speaker *speakerstate.Speaker, item mdItem, bundle *airplayB
 	case len(item.data) == 0:
 		result = "empty: cover cleared"
 	default:
-		bundle.art = storeAirplayArt("PICT", item.data, log)
+		bundle.art = storeAirplayArt(bundle.covers, "PICT", item.data, log)
 	}
 
 	if result != "" {
@@ -601,7 +615,7 @@ func airplayPicture(speaker *speakerstate.Speaker, item mdItem, bundle *airplayB
 	}
 
 	if bundle.art == "" {
-		airplayArt.Clear()
+		bundle.covers.Clear()
 	}
 
 	speaker.SetArt(sourceAirPlay, bundle.art)

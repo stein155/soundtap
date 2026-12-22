@@ -89,7 +89,7 @@ func runBTCtl(arg string) error {
 // wireTransport routes transport keys to the source that owns them, or to the leader.
 func wireTransport(
 	ctx context.Context, speaker *speakerstate.Speaker, webSrv *web.Server, spot *spotify.Client,
-	disp *display.Manager, log *slog.Logger,
+	disp *display.Manager, remote *dacpRemote, log *slog.Logger,
 ) {
 	source := func() string { return speaker.StatusSnapshot().Source }
 	speaker.OnTransport(transportHook(source, map[string]func(string) error{
@@ -111,7 +111,7 @@ func wireTransport(
 			sctx, cancel := context.WithTimeout(ctx, transportCommandTimeout)
 			defer cancel()
 
-			return airplayKey(sctx, arg)
+			return airplayKey(sctx, remote, arg)
 		},
 		sourceSpotify: func(arg string) error {
 			sctx, cancel := context.WithTimeout(ctx, transportCommandTimeout)

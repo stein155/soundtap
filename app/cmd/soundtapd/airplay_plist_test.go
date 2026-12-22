@@ -65,10 +65,10 @@ func coplItem(t *testing.T, plistHex string) string {
 
 // AirPlay 2 names the track in a /command property list, not in DMAP items: the speaker
 // must show it, an update must keep what it does not mention, a replace must not.
-//
-//nolint:paralleltest // changes package-wide state other tests read: airplayRemote
 func TestParseAirplayMetaFromCommandPlist(t *testing.T) {
-	useTempArt(t)
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 
 	ctx := context.Background()
 	speaker := speakerstate.New()
@@ -79,13 +79,13 @@ func TestParseAirplayMetaFromCommandPlist(t *testing.T) {
 	}
 
 	// Through the pipe's XML, as shairport writes it.
-	parseAirplayMeta(ctx, strings.NewReader(coplItem(t, copFull)), speaker, slog.New(slog.DiscardHandler))
+	parseAirplayMeta(ctx, strings.NewReader(coplItem(t, copFull)), speaker, sinks, slog.New(slog.DiscardHandler))
 
 	if np, _ := speaker.NowPlaying(ctx); np.Track != "Sjonnie é Dröm" {
 		t.Fatalf("track from the pipe item = %q", np.Track)
 	}
 
-	var bundle airplayBundle // one stream: an update builds on the track before it
+	bundle := testBundle(sinks) // one stream: an update builds on the track before it
 
 	for _, step := range []struct{ plist, track, artist, album string }{
 		{copFull, "Sjonnie é Dröm", "De Artiest", "Het Album"},
@@ -108,6 +108,7 @@ func TestParseAirplayMetaFromCommandPlist(t *testing.T) {
 func TestAirplayNowPlayingIgnoresOtherBodies(t *testing.T) {
 	t.Parallel()
 
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -122,7 +123,7 @@ func TestAirplayNowPlayingIgnoresOtherBodies(t *testing.T) {
 		"", "bplist00", "<?xml?>", string(good[:len(good)/2]), string(good[:len(good)-1]), strings.Repeat("\x00", 64),
 	}
 	for _, body := range bodies {
-		bundle := airplayBundle{title: "", artist: "", album: "", rateControl: false, art: ""}
+		bundle := testBundle(sinks)
 		airplayNowPlaying(ctx, speaker, body, &bundle, slog.New(slog.DiscardHandler))
 	}
 

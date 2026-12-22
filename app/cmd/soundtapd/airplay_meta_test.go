@@ -28,8 +28,10 @@ func ssncItem(code string) string {
 	return fmt.Sprintf(`<item><type>%s</type><code>%s</code></item>`, tag("ssnc"), tag(code))
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: airplayRemote
 func TestParseAirplayMeta(t *testing.T) {
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 
 	speaker := speakerstate.New()
@@ -45,7 +47,7 @@ func TestParseAirplayMeta(t *testing.T) {
 		coreItem("asal", "The Album") +
 		ssncItem("mden")
 
-	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, sinks, slog.New(slog.DiscardHandler))
 
 	np, _ := speaker.NowPlaying(ctx)
 	if np.Track != "Song Title" || np.Artist != "The Artist" {
@@ -54,15 +56,16 @@ func TestParseAirplayMeta(t *testing.T) {
 }
 
 // A bundle with no title/artist must not clobber existing now-playing with blanks.
-//
-//nolint:paralleltest // changes package-wide state other tests read: airplayRemote
 func TestParseAirplayMetaEmptyBundleNoClobber(t *testing.T) {
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 	speaker := speakerstate.New()
 	_ = speaker.SetSource(ctx, "AIRPLAY")
 	_ = speaker.SetTrackMeta(ctx, "AIRPLAY", "Keep", "Me", "")
 
-	parseAirplayMeta(ctx, strings.NewReader(ssncItem("mdst")+ssncItem("mden")), speaker, slogDiscard())
+	parseAirplayMeta(ctx, strings.NewReader(ssncItem("mdst")+ssncItem("mden")), speaker, sinks, slogDiscard())
 
 	np, _ := speaker.NowPlaying(ctx)
 	if np.Track != "Keep" || np.Artist != "Me" {
@@ -140,9 +143,10 @@ func TestAirplayStartupVolume(t *testing.T) {
 // End to end: a sender moving its slider must move our master volume, which is
 // what makes the Home app, Control Center and the phone's volume keys work while
 // shairport itself stays at ignore_volume_control.
-//
-//nolint:paralleltest // changes package-wide state other tests read: airplayRemote
 func TestParseAirplayMetaAppliesSenderVolume(t *testing.T) {
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 
 	speaker := speakerstate.New()
@@ -161,7 +165,7 @@ func TestParseAirplayMetaAppliesSenderVolume(t *testing.T) {
 		tag("ssnc"), tag("pvol"),
 		base64.StdEncoding.EncodeToString([]byte("-15.00,0.00,0.00,0.00")))
 
-	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, sinks, slog.New(slog.DiscardHandler))
 
 	if got := speaker.StatusSnapshot().Volume; got != 50 {
 		t.Fatalf("volume after pvol -15.00 dB = %d, want 50", got)
@@ -169,9 +173,10 @@ func TestParseAirplayMetaAppliesSenderVolume(t *testing.T) {
 }
 
 // A pvol read after another source took over must not move that source's volume.
-//
-//nolint:paralleltest // changes package-wide state other tests read: airplayRemote
 func TestParseAirplayMetaIgnoresSenderVolumeAfterSourceSwitch(t *testing.T) {
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 	speaker := speakerstate.New()
 	_ = speaker.SetSource(ctx, "AIRPLAY")
@@ -180,7 +185,7 @@ func TestParseAirplayMetaIgnoresSenderVolumeAfterSourceSwitch(t *testing.T) {
 	stream := fmt.Sprintf(`<item><type>%s</type><code>%s</code><data encoding="base64">%s</data></item>`,
 		tag("ssnc"), tag("pvol"), base64.StdEncoding.EncodeToString([]byte("0.00,0,0,0")))
 
-	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slogDiscard())
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, sinks, slogDiscard())
 
 	if got := speaker.StatusSnapshot().Volume; got != 14 {
 		t.Fatalf("volume after stale pvol = %d, want 14", got)
@@ -188,9 +193,10 @@ func TestParseAirplayMetaIgnoresSenderVolumeAfterSourceSwitch(t *testing.T) {
 }
 
 // A pause from the sender has to reach /api/now, and must not touch a source that took over.
-//
-//nolint:paralleltest // changes package-wide state other tests read: airplayRemote
 func TestParseAirplayMetaFollowsSenderPause(t *testing.T) {
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 	discard := slog.New(slog.DiscardHandler)
 
@@ -202,7 +208,7 @@ func TestParseAirplayMetaFollowsSenderPause(t *testing.T) {
 	}
 
 	status := func(code string) string {
-		parseAirplayMeta(ctx, strings.NewReader(ssncItem(code)), speaker, discard)
+		parseAirplayMeta(ctx, strings.NewReader(ssncItem(code)), speaker, sinks, discard)
 
 		return speaker.StatusSnapshot().PlayStatus
 	}
@@ -231,9 +237,10 @@ func TestParseAirplayMetaFollowsSenderPause(t *testing.T) {
 }
 
 // A flush after `pres` is a seek, not a pause: nothing follows it to lift a pause.
-//
-//nolint:paralleltest // shares package-wide state with the other AirPlay metadata tests: airplayRemote
 func TestParseAirplayMetaResumeThenFlushPlays(t *testing.T) {
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -243,7 +250,7 @@ func TestParseAirplayMetaResumeThenFlushPlays(t *testing.T) {
 	}
 
 	stream := ssncItem("paus") + ssncItem("pres") + ssncItem("pfls")
-	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, sinks, slog.New(slog.DiscardHandler))
 
 	if got := speaker.StatusSnapshot().PlayStatus; got != "PLAY_STATE" {
 		t.Errorf("after paus, pres, pfls: %s, want PLAY_STATE", got)
@@ -251,9 +258,10 @@ func TestParseAirplayMetaResumeThenFlushPlays(t *testing.T) {
 }
 
 // rateControl is per session: after an AirPlay 2 session ends, a classic sender's flush pauses.
-//
-//nolint:paralleltest // shares package-wide state with the other AirPlay metadata tests: airplayRemote
 func TestParseAirplayMetaFlushPausesInNextSession(t *testing.T) {
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -263,7 +271,7 @@ func TestParseAirplayMetaFlushPausesInNextSession(t *testing.T) {
 	}
 
 	stream := ssncItem("paus") + ssncItem("pres") + ssncItem("pend") + ssncItem("pbeg") + ssncItem("pfls")
-	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, sinks, slog.New(slog.DiscardHandler))
 
 	if got := speaker.StatusSnapshot().PlayStatus; got != statusPaused {
 		t.Errorf("flush in a new session: %s, want %s", got, statusPaused)

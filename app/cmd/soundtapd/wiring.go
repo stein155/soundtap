@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/airplayart"
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/bco"
 	"github.com/stein155/soundtap/app/internal/bluez"
@@ -54,7 +55,9 @@ func recentStations(sp *speakerstate.Speaker, home string) *recent.Store {
 }
 
 // speakerOptions is what the web server reports about this speaker.
-func speakerOptions(serial string, advertisedPort uint16, port string, recents *recent.Store) web.SpeakerOptions {
+func speakerOptions(
+	serial string, advertisedPort uint16, port string, recents *recent.Store, covers *airplayart.Store,
+) web.SpeakerOptions {
 	var userSources []string // nil: every source the model has
 	if len(board.UserSources) > 0 {
 		userSources = board.UserSources
@@ -71,7 +74,7 @@ func speakerOptions(serial string, advertisedPort uint16, port string, recents *
 		Capabilities:  board.Capabilities(),
 		NotifyBaseURL: "http://127.0.0.1:" + port,
 		Recent:        recents,
-		AirPlayArt:    airplayArt,
+		AirPlayArt:    covers,
 		UserSources:   userSources,
 	}
 }
@@ -307,6 +310,7 @@ type audioWiring struct {
 	bt         *bluez.Agent // the BlueZ agent, nil without Bluetooth
 	keys       *speakerKeys // what the key handlers and the lamps share
 	amp        *ampControl  // the speaker's amplifier
+	airplay    airplaySinks // the AirPlay cover store and the sender's remote
 	log        *slog.Logger
 }
 
@@ -586,7 +590,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	tile := newMRPBridge(speaker, wiring.enr, wiring.spot, seekUPnP, log.With("comp", "home-tile"))
 	airplayMRP.Store(tile)
 	goSafe("homeTile", func() { tile.Run(ctx) })
-	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, log.With("comp", "airplay-meta")) })
+	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, wiring.airplay, log.With("comp", "airplay-meta")) })
 
 	webSrv.AttachUPnP(web.UPnPHooks{
 		Rename:   renderer.SetName,

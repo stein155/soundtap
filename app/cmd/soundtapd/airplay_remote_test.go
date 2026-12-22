@@ -5,25 +5,23 @@ package main
 
 import (
 	"errors"
-	"sync"
 	"testing"
 )
 
-//nolint:paralleltest // swaps package variables other tests read: airplayRemote
 func TestAirPlayKeyNeedsASender(t *testing.T) {
-	airplayRemote = dacpRemote{mu: sync.Mutex{}, id: "", token: ""}
+	t.Parallel()
 
-	err := airplayKey(t.Context(), "next")
+	remote := new(dacpRemote)
+
+	err := airplayKey(t.Context(), remote, "next")
 	if !errors.Is(err, errNoAirPlayRemote) {
 		t.Errorf("no sender: %v", err)
 	}
 
-	airplayRemote.note("daid", "ABC")
-	airplayRemote.note("acre", "123")
+	remote.note("daid", "ABC")
+	remote.note("acre", "123")
 
-	if id, token := airplayRemote.get(); id != "ABC" || token != "123" {
+	if id, token := remote.get(); id != "ABC" || token != "123" {
 		t.Errorf("kept %q %q", id, token)
 	}
-
-	airplayRemote = dacpRemote{mu: sync.Mutex{}, id: "", token: ""}
 }

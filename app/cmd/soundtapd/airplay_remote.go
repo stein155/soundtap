@@ -29,9 +29,6 @@ type dacpRemote struct {
 	id, token string
 }
 
-//nolint:gochecknoglobals // process-wide state: the metadata reader notes the sender, the keys use it
-var airplayRemote dacpRemote
-
 // note keeps a daid or acre item from the metadata pipe.
 func (d *dacpRemote) note(code, value string) {
 	d.mu.Lock()
@@ -67,10 +64,10 @@ func dacpCommand(arg string) (string, bool) {
 }
 
 // airplayKey sends a transport key to the sender that plays.
-func airplayKey(ctx context.Context, arg string) error {
+func airplayKey(ctx context.Context, remote *dacpRemote, arg string) error {
 	cmd, ok := dacpCommand(arg)
 
-	id, token := airplayRemote.get()
+	id, token := remote.get()
 	if !ok || id == "" || token == "" {
 		return errNoAirPlayRemote
 	}

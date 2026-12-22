@@ -255,10 +255,11 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 	changes, nameUpdates, receiverUpdates := changeNotifiers()
 	mqttBridge := newMQTT(speakerState, set, upd, enr, log)
 	firewall := web.NewFirewallCheck(web.ProfileFile, nil, log.With("comp", "firewall"))
+	airplay := newAirplaySinks()
 	webSrv := web.New(web.Options{
 		TuneIn: tuneinClient, Backend: speakerState, Settings: set, Update: upd, NowPlaying: enr,
 		Home: opt.home, Log: log,
-		Speaker: speakerOptions(serial, advertisedPort, port, recents),
+		Speaker: speakerOptions(serial, advertisedPort, port, recents, airplay.covers),
 		Health: web.HealthOptions{
 			PresetsLoadErr: presets.LoadErr, DaemonProblems: problems.list, MuteLine: amp.lines.MuteLine,
 			Firewall: firewall,
@@ -272,7 +273,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 		MQTT:      mqttBridge,
 	})
 	wireWeb(webSrv, speakerState)
-	wireTransport(ctx, speakerState, webSrv, spot, disp, log)
+	wireTransport(ctx, speakerState, webSrv, spot, disp, airplay.remote, log)
 	startBootScreen(ctx, disp, amp, wifiConf, log)
 	startFirmwareLane(ctx, webSrv, upd, gate, opt.home, log)
 	// Before the Wi-Fi manager reads wifi.conf: on the first boot after an install from
@@ -297,7 +298,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
 		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: identity,
 		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent, keys: keys, amp: amp,
-		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, log: log,
+		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, airplay: airplay, log: log,
 		chime: nil, eventChime: nil, // wireChimes sets them
 	})
 	serveUntilDone(ctx, &serveTarget{opt: opt, mux: mux, webSrv: webSrv, port: port, pump: pump, gate: gate}, log)

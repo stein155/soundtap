@@ -31,17 +31,18 @@ const copArtOnly = "62706c6973743030d20102030a56706172616d735474797065d304010205
 	"586e70692d746578745f10167570646174654d524e6f77506c6179696e67496e666f080d1419202c333660939c000000" +
 	"0000000101000000000000000b000000000000000000000000000000b5"
 
-// useTempArt points the cover store at a temp file for the test and returns the file.
-func useTempArt(t *testing.T) string {
+// testSinks is a cover store in a temp file and a remote of the test's own, and the file.
+func testSinks(t *testing.T) (airplaySinks, string) {
 	t.Helper()
 
 	file := filepath.Join(t.TempDir(), "art")
-	saved := airplayArt
-	airplayArt = airplayart.New(file)
 
-	t.Cleanup(func() { airplayArt = saved })
+	return airplaySinks{covers: airplayart.New(file), remote: new(dacpRemote)}, file
+}
 
-	return file
+// testBundle is an empty bundle that puts what is not the track in sinks.
+func testBundle(sinks airplaySinks) airplayBundle {
+	return airplayBundle{airplaySinks: sinks, title: "", artist: "", album: "", rateControl: false, art: ""}
 }
 
 func playPlist(t *testing.T, speaker *speakerstate.Speaker, bundle *airplayBundle, plistHex string) {
@@ -55,19 +56,19 @@ func playPlist(t *testing.T, speaker *speakerstate.Speaker, bundle *airplayBundl
 	airplayNowPlaying(context.Background(), speaker, string(raw), bundle, slog.New(slog.DiscardHandler))
 }
 
-func serveArt(addr string) *httptest.ResponseRecorder {
+func serveArt(covers *airplayart.Store, addr string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	airplayArt.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, addr, http.NoBody))
+	covers.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, addr, http.NoBody))
 
 	return rec
 }
 
 // The cover an iPhone sends in its now-playing list reaches /api/now as an address, the
 // picture is served from a file, and the next track without a cover does not keep it.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplayArtworkFromCommandPlist(t *testing.T) {
-	file := useTempArt(t)
+	t.Parallel()
+
+	sinks, file := testSinks(t)
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -76,7 +77,7 @@ func TestAirplayArtworkFromCommandPlist(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var bundle airplayBundle
+	bundle := testBundle(sinks)
 
 	playPlist(t, speaker, &bundle, copFull)
 
@@ -85,7 +86,7 @@ func TestAirplayArtworkFromCommandPlist(t *testing.T) {
 		t.Fatalf("art = %q, want the cover's address", now.Art)
 	}
 
-	rec := serveArt(now.Art)
+	rec := serveArt(sinks.covers, now.Art)
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" ||
 		!strings.HasPrefix(rec.Body.String(), "\xff\xd8\xff") {
 		t.Fatalf("cover served as %d %q", rec.Code, rec.Header().Get("Content-Type"))
@@ -111,10 +112,10 @@ func TestAirplayArtworkFromCommandPlist(t *testing.T) {
 }
 
 // The cover can arrive after the title, alone, and must not restart a paused track.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplayArtworkAloneKeepsPause(t *testing.T) {
-	useTempArt(t)
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 
 	ctx := context.Background()
 	speaker := speakerstate.New()
@@ -124,7 +125,7 @@ func TestAirplayArtworkAloneKeepsPause(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var bundle airplayBundle
+	bundle := testBundle(sinks)
 
 	playPlist(t, speaker, &bundle, copReplace)
 	speaker.SetPaused(sourceAirPlay, true)
@@ -136,16 +137,16 @@ func TestAirplayArtworkAloneKeepsPause(t *testing.T) {
 		t.Fatalf("now = %q %q art %q", now.Track, now.PlayStatus, now.Art)
 	}
 
-	if rec := serveArt(now.Art); rec.Header().Get("Content-Type") != "image/png" {
+	if rec := serveArt(sinks.covers, now.Art); rec.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("content type %q", rec.Header().Get("Content-Type"))
 	}
 }
 
 // A session's end drops the cover with the session.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplaySessionEndDropsArtwork(t *testing.T) {
-	file := useTempArt(t)
+	t.Parallel()
+
+	sinks, file := testSinks(t)
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -155,7 +156,7 @@ func TestAirplaySessionEndDropsArtwork(t *testing.T) {
 	}
 
 	stream := coplItem(t, copFull) + ssncItem("pend")
-	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, sinks, slog.New(slog.DiscardHandler))
 
 	if now, _ := speaker.NowPlaying(ctx); now.Art != "" {
 		t.Fatalf("/api/now still names the cover after pend: %q", now.Art)
@@ -184,11 +185,11 @@ func testJPEG(size int) []byte {
 	return append([]byte{0xff, 0xd8, 0xff, 0xe0}, bytes.Repeat([]byte{7}, size-4)...)
 }
 
-func playStream(t *testing.T, speaker *speakerstate.Speaker, stream string) string {
+func playStream(t *testing.T, sinks airplaySinks, speaker *speakerstate.Speaker, stream string) string {
 	t.Helper()
 
 	ctx := context.Background()
-	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, slog.New(slog.DiscardHandler))
+	parseAirplayMeta(ctx, strings.NewReader(stream), speaker, sinks, slog.New(slog.DiscardHandler))
 
 	now, err := speaker.NowPlaying(ctx)
 	if err != nil {
@@ -213,29 +214,29 @@ func airplaySpeaker(t *testing.T) *speakerstate.Speaker {
 
 // An iPhone that is not given plist metadata sends the cover as a picture item. It reaches
 // /api/now as an address, an empty picture takes it away, and so does the session's end.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplayArtworkFromPictureItem(t *testing.T) {
-	file := useTempArt(t)
+	t.Parallel()
+
+	sinks, file := testSinks(t)
 	speaker := airplaySpeaker(t)
 	track := ssncItem("mdst") + coreItem("minm", "Titel") + coreItem("asar", "Artiest") + ssncItem("mden")
 
-	art := playStream(t, speaker, track+pictItem(testJPEG(3000)))
+	art := playStream(t, sinks, speaker, track+pictItem(testJPEG(3000)))
 	if !strings.HasPrefix(art, airplayart.Path+"?v=") {
 		t.Fatalf("art = %q, want the cover's address", art)
 	}
 
-	rec := serveArt(art)
+	rec := serveArt(sinks.covers, art)
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/jpeg" || rec.Body.Len() != 3000 {
 		t.Fatalf("cover served as %d %q, %d bytes", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Len())
 	}
 
 	// The next track's title does not take the cover away; its empty picture does.
-	if after := playStream(t, speaker, track); after != art {
+	if after := playStream(t, sinks, speaker, track); after != art {
 		t.Fatalf("a title lost the cover: %q", after)
 	}
 
-	if after := playStream(t, speaker, pictItem(nil)); after != "" {
+	if after := playStream(t, sinks, speaker, pictItem(nil)); after != "" {
 		t.Fatalf("an empty picture kept the cover: %q", after)
 	}
 
@@ -244,7 +245,7 @@ func TestAirplayArtworkFromPictureItem(t *testing.T) {
 		t.Fatal("the cover is still on disk after an empty picture")
 	}
 
-	if after := playStream(t, speaker, pictItem(testJPEG(3000))+ssncItem("pend")); after != "" {
+	if after := playStream(t, sinks, speaker, pictItem(testJPEG(3000))+ssncItem("pend")); after != "" {
 		t.Fatalf("/api/now still names the cover after pend: %q", after)
 	}
 
@@ -257,10 +258,10 @@ func TestAirplayArtworkFromPictureItem(t *testing.T) {
 // A picture that is no JPEG or PNG, one over the store's limit, one over the pipe's limit
 // and one that is not base64 are refused. Each belongs to the track that plays now, so
 // the last track's cover goes: it must not show for this one.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplayPictureItemRefused(t *testing.T) {
-	file := useTempArt(t)
+	t.Parallel()
+
+	sinks, file := testSinks(t)
 	speaker := airplaySpeaker(t)
 
 	notBase64 := fmt.Sprintf(`<item><type>%s</type><code>%s</code><data encoding="base64">!!!</data></item>`,
@@ -272,11 +273,11 @@ func TestAirplayPictureItemRefused(t *testing.T) {
 		"over the pipe item": pictItem(testJPEG(3 * airplayart.MaxBytes)),
 		"not base64":         notBase64,
 	} {
-		if art := playStream(t, speaker, pictItem(testJPEG(3000))); art == "" {
+		if art := playStream(t, sinks, speaker, pictItem(testJPEG(3000))); art == "" {
 			t.Fatalf("%s: no cover to start from", name)
 		}
 
-		if after := playStream(t, speaker, stream); after != "" {
+		if after := playStream(t, sinks, speaker, stream); after != "" {
 			t.Fatalf("%s: art = %q, want the last track's cover gone", name, after)
 		}
 
@@ -287,24 +288,24 @@ func TestAirplayPictureItemRefused(t *testing.T) {
 	}
 
 	// The biggest cover the store takes fits in one item.
-	if art := playStream(t, speaker, pictItem(testJPEG(airplayart.MaxBytes))); art == "" {
+	if art := playStream(t, sinks, speaker, pictItem(testJPEG(airplayart.MaxBytes))); art == "" {
 		t.Fatal("a cover of the limit's size was refused")
 	}
 }
 
 // An item bigger than any cover is read past, not held and not the end of the stream: the
 // title and the cover that follow it are used.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplayOversizedItemIsSkipped(t *testing.T) {
-	useTempArt(t)
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 
 	ctx := context.Background()
 	speaker := airplaySpeaker(t)
 	track := ssncItem("mdst") + coreItem("minm", "Na de grote") + coreItem("asar", "Artiest") + ssncItem("mden")
 
 	// The session of the review: a cover, then a 6 MiB picture, then the next track's title.
-	art := playStream(t, speaker, ssncItem("pbeg")+pictItem(testJPEG(3000))+pictItem(testJPEG(6<<20))+track)
+	art := playStream(t, sinks, speaker, ssncItem("pbeg")+pictItem(testJPEG(3000))+pictItem(testJPEG(6<<20))+track)
 	if art != "" {
 		t.Fatalf("art = %q, want the cover gone with the picture that was too big", art)
 	}
@@ -313,24 +314,24 @@ func TestAirplayOversizedItemIsSkipped(t *testing.T) {
 		t.Fatalf("the title after an oversized item was lost: %q / %q", now.Track, now.Artist)
 	}
 
-	if after := playStream(t, speaker, pictItem(testJPEG(3000))); after == "" {
+	if after := playStream(t, sinks, speaker, pictItem(testJPEG(3000))); after == "" {
 		t.Fatal("the cover after an oversized item was lost")
 	}
 
 	// An oversized now-playing list can only be artwork: the cover goes too.
 	big := fmt.Sprintf(`<item><type>%s</type><code>%s</code><length>%d</length>`+
 		`<data encoding="base64">%s</data></item>`, tag("ssnc"), tag("copl"), 6<<20, strings.Repeat("A", 8<<20))
-	if after := playStream(t, speaker, big+track); after != "" {
+	if after := playStream(t, sinks, speaker, big+track); after != "" {
 		t.Fatalf("art = %q after an oversized now-playing list", after)
 	}
 }
 
 // The reader can join the pipe halfway an item, and shairport-sync can leave an item
 // unfinished: the next item's start drops what came before it, and that item is used.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplayUnfinishedItemDoesNotSwallowTheNext(t *testing.T) {
-	useTempArt(t)
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 
 	ctx := context.Background()
 	speaker := airplaySpeaker(t)
@@ -340,7 +341,7 @@ func TestAirplayUnfinishedItemDoesNotSwallowTheNext(t *testing.T) {
 		"\n<data encoding=\"base64\">\n%s", tag("ssnc"), tag("PICT"), strings.Repeat("QUJD", 1000))
 	track := ssncItem("mdst") + coreItem("minm", "Titel") + coreItem("asar", "Artiest") + ssncItem("mden")
 
-	art := playStream(t, speaker, tail+unfinished+track+pictItem(testJPEG(3000)))
+	art := playStream(t, sinks, speaker, tail+unfinished+track+pictItem(testJPEG(3000)))
 	if art == "" {
 		t.Fatal("the cover after an unfinished item was lost")
 	}
@@ -379,17 +380,17 @@ func TestAirplayItemReadIsBounded(t *testing.T) {
 }
 
 // Each item that carries artwork is logged at debug level with what happened to it.
-//
-//nolint:paralleltest // swaps the package's cover store
 func TestAirplayArtworkIsLogged(t *testing.T) {
-	useTempArt(t)
+	t.Parallel()
+
+	sinks, _ := testSinks(t)
 
 	var out bytes.Buffer
 
 	log := slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	stream := pictItem(testJPEG(3000)) + pictItem([]byte("GIF89a")) + pictItem(nil) + coplItem(t, copArtOnly)
 
-	parseAirplayMeta(context.Background(), strings.NewReader(stream), airplaySpeaker(t), log)
+	parseAirplayMeta(context.Background(), strings.NewReader(stream), airplaySpeaker(t), sinks, log)
 
 	for _, want := range []string{
 		`msg="airplay artwork" type=ssnc code=PICT length=3000 result=accepted`,
