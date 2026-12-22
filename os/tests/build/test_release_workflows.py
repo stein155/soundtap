@@ -859,6 +859,33 @@ esac
                 self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
                 self.assertEqual(notes[notes.index("--preview") + 1], f"SoundTap-{version}-preview.stu")
 
+    def test_git_itself_sorts_the_previous_tag(self) -> None:
+        """The draft's tag pick against real tags, sorted by git: alpha.22 above alpha.9, a release above its alphas.
+
+        The test above feeds the pick a list already in order; this one has git sort it.
+        """
+        script = core_release_script()
+        pick = script[script.index("previous=$("):script.index("python3 tools/release/notes.py")]
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
+                   GIT_AUTHOR_EMAIL="t@example.org", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.org")
+        for tags, version, previous in (
+                (["os-v0.1.0-alpha.9", "os-v0.1.0-alpha.22"], "0.1.0-alpha.23", "os-v0.1.0-alpha.22"),
+                (["os-v0.1.0-alpha.22", "v0.1.0-alpha.23", "v0.1.0-alpha.42"], "0.1.0-alpha.43", "v0.1.0-alpha.42"),
+                (["os-v0.1.0-alpha.22", "v0.1.0-alpha.42"], "1.0.0", ""),
+                (["v1.0.0-alpha.3", "v1.0.0", "v1.1.0-alpha.1"], "1.1.0", "v1.0.0"),
+                (["v1.0.0-alpha.3", "v1.0.0"], "1.1.0-alpha.1", "v1.0.0")):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                git = ["git", "-C", tmp]
+                subprocess.run([*git, "init", "-q"], env=env, check=True)
+                subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], env=env, check=True)
+                for tag in tags:
+                    subprocess.run([*git, "tag", tag], env=env, check=True)
+                pre = "pre=(--prerelease)" if "-alpha." in version else "pre=()"
+                result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", f'{pre}\n{pick}echo "$previous"'],
+                                        cwd=tmp, env=env, text=True, capture_output=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, previous + "\n")
+
 
 class ReleaseGuardTest(unittest.TestCase):
     """release_guard.py on a throwaway clone of a throwaway main, with the releases API stubbed."""
