@@ -431,14 +431,16 @@ lint-shell:
 		| python3 "$(ROOT)/os/support/init_source.py" --where "$(ROOT)/os/overlay"
 
 # lint-go judges the whole Go module with every linter of app/.golangci.yml, not only what
-# changed, for the speaker (linux) and for darwin/arm64, which -dev and the off-Linux stubs
-# build for. The repository sits at its own path so the config's paths resolve as on the host.
+# changed, for linux and again for darwin/arm64, which -dev and the off-Linux stubs build
+# for; the darwin run's issues follow its own heading in the log. The repository sits at
+# its own path so the config's paths resolve as on the host.
 lint-go:
 	@mkdir -p "$(ROOT)/app/internal/web/dist" && touch "$(ROOT)/app/internal/web/dist/.lint"
 	@status=0; docker run --rm -v "$(ROOT):$(ROOT)" -w "$(ROOT)/app" \
 		-v soundtap-gomod:/go/pkg/mod -v soundtap-golangci-cache:/root/.cache \
 		$(GOLANGCI_IMAGE) sh -c 'golangci-lint run ./...; s=$$?; \
-			GOOS=darwin GOARCH=arm64 golangci-lint run ./... || s=1; exit $$s' || status=$$?; \
+			echo "== darwin/arm64"; GOOS=darwin GOARCH=arm64 golangci-lint run ./... || s=1; exit $$s' \
+		|| status=$$?; \
 		rm -f "$(ROOT)/app/internal/web/dist/.lint"; exit $$status
 
 # Production Go that no main package reaches, on linux/arm and on darwin/arm64 (-dev), fails:

@@ -868,8 +868,9 @@ esac
         """
         script = core_release_script()
         pick = script[script.index("previous=$("):script.index("python3 tools/release/notes.py")]
-        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
-                   GIT_AUTHOR_EMAIL="t@example.org", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.org")
+        # No GIT_DIR or GIT_INDEX_FILE from a hook may point these commands at the real repository.
+        env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.org", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.org")
         for tags, version, previous in (
                 (["os-v0.1.0-alpha.9", "os-v0.1.0-alpha.22"], "0.1.0-alpha.23", "os-v0.1.0-alpha.22"),
                 (["os-v0.1.0-alpha.22", "v0.1.0-alpha.23", "v0.1.0-alpha.42"], "0.1.0-alpha.43", "v0.1.0-alpha.42"),

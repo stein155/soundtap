@@ -58,8 +58,9 @@ func TestServe(t *testing.T) {
 		}
 	}
 
-	// Under go test -cover the child writes its coverage data to a temporary directory on
-	// exit, and exits 2 when the chroot has no /tmp.
+	// Under go test -cover the child, which gets neither -test.gocoverdir nor GOCOVERDIR,
+	// writes its coverage data to a new directory under /tmp on exit, and exits 2 when the
+	// chroot has none.
 	err := os.Mkdir(filepath.Join(dir, "tmp"), 0o700)
 	if err != nil {
 		t.Fatal(err)
