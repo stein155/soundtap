@@ -25,8 +25,8 @@ import (
 // named after lamps this box does not have -- so this is a second, smaller loop rather
 // than a seventh field on the first one.
 //
-// Every timing and level below was read out of BoseApp; the evidence, and the one
-// thing that is still open, are in docs/hardware/wla/led-behaviour.md.
+// Every timing and level below was read out of BoseApp; the evidence is in
+// docs/hardware/wla/led-behaviour.md.
 
 // wlaStep is one leg of an animation: hold this level for this long. Level is a
 // percentage, because that is the scale stock uses (100 on, 5 in standby) and the

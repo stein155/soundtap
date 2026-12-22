@@ -111,10 +111,11 @@
 	 * is why it is the only one stock ever gives an intensity to.
 	 * docs/hardware/wla/led-behaviour.md has the timings and the evidence.
 	 *
-	 * Which of gpio2_16 and gpio0_4 is the blue one is the single thing not read
-	 * out of the binary; it needs one look at a lit speaker. They are labelled the
-	 * way BoseApp constructs them, and swapping the two labels is the whole fix if
-	 * that turns out backwards.
+	 * rled3 (gpio0_4) is the white Bluetooth channel and rled6 (gpio2_16) the blue
+	 * one. That is read from the stock firmware, not seen lit here: rhino_sm2.dtb
+	 * uses the same names with rled3 on the same gpio0_4, the ST10's lamps were
+	 * walked by hand (rled3 white, rled6 blue), and BoseApp has one Bluetooth LED
+	 * logic for every board.
 	 */
 	leds {
 		compatible = "gpio-leds";
@@ -129,13 +130,13 @@
 
 		led-bt-blue {
 			label = "wla:blue:bt";
-			gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+			gpios = <&gpio2 16 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 
 		led-bt-white {
 			label = "wla:white:bt";
-			gpios = <&gpio2 16 GPIO_ACTIVE_HIGH>;
+			gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
 			default-state = "off";
 		};
 	};

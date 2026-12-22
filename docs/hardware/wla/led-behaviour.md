@@ -44,11 +44,16 @@ other three are plain GPIOs — so:
 
 - Wi-Fi white = `uledw` (timer4 PWM)
 - Wi-Fi amber = `uledy` (gpio 561)
-- Bluetooth white and Bluetooth blue = `rled6` (gpio 560) and `rled3` (gpio 614)
+- Bluetooth white = `rled3` (gpio 614)
+- Bluetooth blue = `rled6` (gpio 560)
 
-**The one thing not established here is which of `rled6` and `rled3` is the blue one.**
-Nothing in the binary or the device tree distinguishes them; it takes one look at the
-speaker with one of the two driven. Everything else below is read, not inferred.
+Which of `rled3` and `rled6` is the blue one is settled by the stock firmware rather than
+by this binary alone. The SoundTouch 10's `rhino_sm2.dtb`, in the same stock rootfs, uses
+the same signal names, with `rled3` on the same gpio0_4; on the SoundTouch 10 `rled3` was
+walked by hand as the Bluetooth white lamp and `rled6` as the Bluetooth blue one. BoseApp
+has one Bluetooth LED logic for every board, so the names mean the same colours on the
+Wireless Link. This is read from the stock firmware, not seen lit on a Wireless Link: one
+look at a lit speaker with one of the two driven still confirms it.
 
 ## The rest of the CLI
 
@@ -184,8 +189,10 @@ wla:white:wifi  max=100  cur=5
 `max=100` on the white Wi-Fi channel is the PWM probing; `cur=5` is this speaker
 sitting in standby with its network up, at exactly the intensity stock would use.
 
-Still open: which of `rled6` and `rled3` is blue. The labels are a guess that costs one
-look at a lit speaker to confirm or swap.
+The board above ran the first labelling, which had the two Bluetooth channels the wrong
+way round (`wla:blue:bt` on gpio0_4). The device tree now labels gpio0_4 (`rled3`)
+`wla:white:bt` and gpio2_16 (`rled6`) `wla:blue:bt`, as the stock firmware reads (see
+above); that is not yet seen lit on a Wireless Link.
 
 ## The rate and the scale, from the driver rather than from the help text
 

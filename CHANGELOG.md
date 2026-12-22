@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- On the SoundTouch Wireless Link, the Bluetooth light showed white where it should show blue, and blue where it should show white. The two colours are now the right way round.
+
 ## [v0.1.0-alpha.41] - 2026-12-22
 
 ### Fixed
