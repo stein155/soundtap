@@ -143,14 +143,17 @@ leader's blocks. The Snapcast buffer is
 1000 ms, Snapcast's own default: what is left after a follower's latency is all its Wi-Fi
 headroom. A follower's source is already paced by snapclient, so its Mixer uses
 the short refill target instead of the full prebuffer while the source is MULTIROOM.
-snapclient writes that source on the CPU's clock and the DAC drains it on its own crystal,
-and no latency or resync changes how much snapclient writes, so the Mixer's queue drifts
-with the two clocks: an ST20 follower's ran dry every 13 to 25 minutes, a faded gap of about
-100 ms. The Mixer therefore holds a follower's queue where it settled
+snapclient writes that source on the CPU's clock and the DAC drains it on its own crystal.
+A latency change or a resync moves which audio snapclient writes, and it writes less only
+when a tick runs late, never more, so the Mixer's queue drifts with the two clocks: an ST20
+follower's, 50 to 100 ppm off, ran dry every 13 to 25 minutes, a faded gap of about 100 ms.
+The Mixer therefore holds a follower's queue near where it settled
 (`app/internal/audio/drift.go`): once the lowest queue of a 5 s window leaves the first
 window's, the feeder inserts or drops one frame, as the mean of its neighbours, every third
-block (347 ppm) until it is back. The chain then moves by less than a block, slowly enough
-for the leader's walk.
+block (347 ppm) until it is back. That floor is at least two blocks, 40 ms against a write
+that wakes late, so after a refill a lower queue is lifted to it at 20 ms a minute. The trim
+moves the chain by at most 0.35 ms a second, about as fast as the leader's walk, which
+follows it; the chain meter's smoothing can lag a long lift by one 10 ms step.
 
 Alternatives that lost: AirPlay 2 multiroom only (Apple-only, and not for Spotify or TuneIn); a
 custom RTP stream (Snapcast already solves clock sync and buffering); resolving chains at play

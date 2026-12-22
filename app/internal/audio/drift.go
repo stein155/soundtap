@@ -7,19 +7,35 @@ import "encoding/binary"
 
 // A live source writes the bus on a clock of its own, and the DAC drains the Mixer on
 // another. A multiroom follower's snapclient writes 50 ms every 50 ms of the CPU's clock;
-// the DAC plays on its crystal, which on the ST20 runs about 100 ppm faster. Nothing
+// the DAC plays on its crystal, which on the ST20 runs 50 to 100 ppm faster. Nothing
 // downstream ties one to the other: a latency change or a resync in snapclient moves which
-// audio it writes, never how much. So the jitter buffer drained 6 ms a minute, ran dry
-// every 13 to 25 minutes and played a faded gap of 80 to 100 ms (ST20 following an ST300,
+// audio it writes, and it only writes less when a tick or a write runs late, never more
+// to keep up with the DAC. So the jitter buffer drained 3 to 6 ms a minute, ran dry every
+// 13 to 25 minutes and played a faded gap of 80 to 100 ms (ST20 following an ST300,
 // 2026-12-22).
 //
-// clockTrim holds a live source's jitter buffer where it settled. It watches the lowest
-// queue in each window of trimWindow blocks: below the first window's, the feeder slips
-// in one frame every trimEvery blocks during the next window; above it, it takes one out.
-// A queue that only drifts is caught at the edge of a block and held there, so the chain
-// moves less than a block, at most 0.35 ms a second, which the leader's 1 ms latency walk
-// follows without a resync. The floor of one block keeps a drain in sight: a queue whose
-// lowest point is already empty only shows a drain as an underrun.
+// clockTrim holds a live source's jitter buffer near where it settled. It watches the
+// lowest queue in each window of trimWindow blocks: below the first window's, the feeder
+// slips in one frame every trimEvery blocks during the next window; above it, it takes one
+// out. A queue that only drifts settles at the edge of a block and stays there. The trim
+// moves the chain by at most 0.35 ms a second, about as fast as the leader's walk of 1 ms
+// per 3 s tick, so a slow lift (after a refill, say) is followed without a resync, though
+// the chain meter's smoothing can lag it by a 10 ms step. The floor of trimFloor blocks
+// keeps a drain in sight and a write that wakes late from running the queue dry: a queue
+// whose lowest point is already empty only shows a drain as an underrun. After a refill a
+// lower first window is lifted to the floor at that rate, 20 ms a minute.
+type clockTrim struct {
+	ref  int // the first window's lowest queue, at least trimFloor; 0 until that window ends
+	low  int // the lowest queue so far in this window
+	seen int // blocks so far in this window
+}
+
+// trimFloor is the least queue, in blocks, clockTrim holds: 40 ms against a write that
+// wakes late or a period served late. One block ran dry on simulated 30 ms write spikes
+// at 100 and 200 ppm; two keep the underruns at what the same spikes give a DAC that does
+// not drift.
+const trimFloor = 2
+
 type clockTrim struct {
 	ref  int // the first window's lowest queue, at least 1; 0 until that window ends
 	low  int // the lowest queue so far in this window
@@ -60,7 +76,7 @@ func (t *clockTrim) observe(queued int) (int32, bool) {
 	t.seen = 0
 
 	if t.ref == 0 {
-		t.ref = max(low, 1)
+		t.ref = max(low, trimFloor)
 	}
 
 	switch {
@@ -97,10 +113,10 @@ func trimmedRead(trim int32, count *int) int {
 // midFrame is where fitBlock inserts or drops a frame: the middle of the block.
 const midFrame = blockFrames / 2
 
-// fitBlock makes a block whole again that trimmedRead read one frame longer or shorter
-// (read bytes, all of what it asked for): it drops or inserts the frame in the middle as
-// the mean of its neighbours, and returns the block's length. A block read whole is
-// returned as it is.
+// fitBlock makes a block whole again that the feeder read one frame longer or shorter, as
+// trimmedRead asked (read is the bytes read, which the caller checks are all it asked
+// for): it drops or inserts the frame in the middle as the mean of its neighbours, and
+// returns the block's length. Any other length is returned as it is.
 func fitBlock(buf []byte, read int) int {
 	mid := midFrame * frameBytes
 	next := mid + frameBytes
@@ -130,7 +146,14 @@ func meanFrame(dst, a, b []byte) {
 // SetClockTrim says whether the live source writes on a clock other than the DAC's, as a
 // multiroom follower's snapclient does: clockTrim then holds its queue. AUX comes off the
 // codec that plays it, and its delay budget has no block to spare for the trim's floor.
-func (m *Mixer) SetClockTrim(on bool) { m.trimOn.Store(on) }
+// Turned off, the feeder stops trimming at once.
+func (m *Mixer) SetClockTrim(on bool) {
+	m.trimOn.Store(on)
+
+	if !on {
+		m.trim.Store(0)
+	}
+}
 
 // trackDrift feeds clockTrim one block of a live source that plays on a clock of its own,
 // and starts it over otherwise: a refill, a flush or another source ends what it measured.

@@ -89,6 +89,8 @@ const LatencyStep = 10
 // shorter tick would bring the hard syncs back (tools/dev/snapclient-resync). A follower's
 // DAC drifting against snapclient's clock moved its chain about 3 ms a minute (ST20,
 // 2026-12-22): sent in steps of LatencyStep, that was a hard sync every 3 to 8 minutes.
+// The follower now holds its queue against that drift (audio's clockTrim); what is left,
+// at most 0.35 ms a second while it lifts the queue after a refill, the walk follows.
 const (
 	latencyWalk     = 3
 	latencyWalkStep = 1

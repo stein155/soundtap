@@ -6,6 +6,7 @@ package audio
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -138,20 +139,29 @@ type driftSim struct {
 	writes    int
 	filling   bool
 	fix       bool
+	spikes    bool // one write in simSpikeOdds wakes simWriterSpike late
 	underruns int
 	levels    []time.Duration // the mean of bus and queue over each 5 s window
 }
 
 const (
-	simFileChunk  = 50 * time.Millisecond // snapclient's file player
-	simChunk      = 2400                  // frames per write
-	simWriterLate = time.Millisecond      // how late a write may wake
-	simDACLate    = time.Millisecond      // how late the DAC's period may be served
+	simFileChunk   = 50 * time.Millisecond // snapclient's file player
+	simChunk       = 2400                  // frames per write
+	simWriterLate  = time.Millisecond      // how late a write may wake
+	simDACLate     = time.Millisecond      // how late the DAC's period may be served
+	simSpikeOdds   = 100                   // one write in so many wakes simWriterSpike late
+	simWriterSpike = 30 * time.Millisecond
 )
 
-// writeAt is when snapclient's nth write lands: on its 50 ms grid, a little late at times.
+// writeAt is when snapclient's nth write lands: on its 50 ms grid, a little late at times,
+// and with spikes now and then a lot.
 func (s *driftSim) writeAt(n int) time.Duration {
-	return time.Duration(n)*simFileChunk + time.Duration(s.rnd.Int64N(int64(simWriterLate)))
+	late := time.Duration(s.rnd.Int64N(int64(simWriterLate)))
+	if s.spikes && s.rnd.IntN(simSpikeOdds) == 0 {
+		late = simWriterSpike
+	}
+
+	return time.Duration(n)*simFileChunk + late
 }
 
 // write lands one snapclient write and cuts what it can into blocks, as feed does.
@@ -235,8 +245,10 @@ func (s *driftSim) run(length time.Duration, ppm float64, burst int) {
 
 // simulateDrift plays an hour and returns the underruns and the span of the chain's level
 // from the tenth minute on, which the leader's latency has to follow.
-func simulateDrift(ppm float64, burst int, fix bool) (int, time.Duration) {
-	sim := &driftSim{rnd: rand.New(rand.NewPCG(1, 2)), want: blockFrames, filling: true, fix: fix}
+func simulateDrift(ppm float64, burst int, fix, spikes bool) (int, time.Duration) {
+	sim := &driftSim{
+		rnd: rand.New(rand.NewPCG(1, 2)), want: blockFrames, filling: true, fix: fix, spikes: spikes,
+	}
 
 	sim.run(time.Hour, ppm, burst)
 
@@ -261,8 +273,8 @@ func TestClockTrimHoldsADriftingFollower(t *testing.T) {
 			t.Run(fmt.Sprintf("burst%d/%+.0fppm", burst, ppm), func(t *testing.T) {
 				t.Parallel()
 
-				underruns, span := simulateDrift(ppm, burst, true)
-				old, oldSpan := simulateDrift(ppm, burst, false)
+				underruns, span := simulateDrift(ppm, burst, true, false)
+				old, oldSpan := simulateDrift(ppm, burst, false, false)
 				t.Logf("trimmed: %d underruns, chain within %v; untrimmed: %d underruns, chain within %v",
 					underruns, span, old, oldSpan)
 
@@ -276,6 +288,29 @@ func TestClockTrimHoldsADriftingFollower(t *testing.T) {
 
 				if want := int(ppm) / 50; ppm > 0 && old < want {
 					t.Errorf("%d underruns in an hour without the trim, want the old gaps: %d or more", old, want)
+				}
+			})
+		}
+	}
+}
+
+// A write that wakes 30 ms late now and then underruns a queue held at its floor no more
+// often than it does the untrimmed queue of a DAC that does not drift.
+func TestClockTrimRidesOutLateWrites(t *testing.T) {
+	t.Parallel()
+
+	for _, burst := range []int{1, 4} {
+		for _, ppm := range []float64{100, 200, -200} {
+			t.Run(fmt.Sprintf("burst%d/%+.0fppm", burst, ppm), func(t *testing.T) {
+				t.Parallel()
+
+				underruns, _ := simulateDrift(ppm, burst, true, true)
+				still, _ := simulateDrift(0, burst, false, true)
+				old, _ := simulateDrift(ppm, burst, false, true)
+				t.Logf("trimmed: %d underruns; untrimmed: %d, and %d without drift", underruns, old, still)
+
+				if underruns > still {
+					t.Errorf("%d underruns in an hour with the trim, want at most the %d without drift", underruns, still)
 				}
 			})
 		}
@@ -315,5 +350,91 @@ func TestTrackDriftOnlyTrimsAMarkedLiveSource(t *testing.T) {
 
 	if trim := mix.trim.Load(); trim != 0 || state.trim != (clockTrim{}) {
 		t.Fatalf("a refill kept trim %d, state %+v", trim, state.trim)
+	}
+
+	state.filling = false
+
+	if trim := window(); trim != trimInsert {
+		t.Fatalf("trim %d after the refill, want %d", trim, trimInsert)
+	}
+
+	mix.SetLive(0)
+	mix.trackDrift(&state)
+
+	if trim := mix.trim.Load(); trim != 0 || state.trim != (clockTrim{}) {
+		t.Fatalf("a source that is not live kept trim %d, state %+v", trim, state.trim)
+	}
+
+	mix.SetLive(FollowerBuffer)
+	window()
+	mix.SetClockTrim(false)
+
+	if trim := mix.trim.Load(); trim != 0 {
+		t.Fatalf("trim %d after SetClockTrim(false), want 0", trim)
+	}
+}
+
+// observe settles on the first window's lowest queue, at least trimFloor, and asks for a
+// frame out while the queue sits above it, a frame in below it, and nothing at it.
+func TestObserveTrimsTowardTheFirstWindow(t *testing.T) {
+	t.Parallel()
+
+	var clock clockTrim
+
+	window := func(queued ...int) (int32, bool) {
+		var (
+			trim int32
+			ok   bool
+		)
+
+		for block := range trimWindow {
+			trim, ok = clock.observe(queued[block%len(queued)])
+			if ok != (block == trimWindow-1) {
+				t.Fatalf("window ended after %d blocks", block+1)
+			}
+		}
+
+		return trim, ok
+	}
+
+	if trim, _ := window(9, 5, 7); trim != 0 || clock.ref != 5 {
+		t.Fatalf("first window: trim %d, ref %d, want 0 and 5", trim, clock.ref)
+	}
+
+	for _, step := range []struct {
+		queued []int
+		want   int32
+	}{
+		{[]int{8, 6}, trimDrop},
+		{[]int{5, 9}, 0},
+		{[]int{4, 9}, trimInsert},
+	} {
+		if trim, _ := window(step.queued...); trim != step.want {
+			t.Fatalf("lowest %v against 5: trim %d, want %d", step.queued, trim, step.want)
+		}
+	}
+
+	clock = clockTrim{}
+
+	if window(0, 3); clock.ref != trimFloor {
+		t.Fatalf("a first window down to 0 set ref %d, want the floor %d", clock.ref, trimFloor)
+	}
+}
+
+// A trimmed read that meets the end of the bus returns what it got, whole frames only and
+// as read: fitBlock fills or cuts only a block read to the length it asked for.
+func TestReadBlockLeavesAShortTrimmedReadAlone(t *testing.T) {
+	t.Parallel()
+
+	mix := NewMixer(io.Discard, true)
+	mix.trim.Store(trimDrop)
+
+	buf := make([]byte, blockBytes+frameBytes)
+	trimmed := trimEvery - 1
+	src := append(rampFrames(blockFrames), 0)
+
+	read, err := mix.readBlock(bytes.NewReader(src), buf, &trimmed)
+	if !errors.Is(err, io.ErrUnexpectedEOF) || read != blockBytes || !bytes.Equal(buf[:read], src[:blockBytes]) {
+		t.Fatalf("read %d, err %v, block changed %t", read, err, !bytes.Equal(buf[:read], src[:blockBytes]))
 	}
 }

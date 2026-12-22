@@ -148,7 +148,7 @@ type Mixer struct {
 	bus                 atomic.Pointer[os.File]
 	queue               atomic.Pointer[chan pcmBlock] // the running jitter buffer
 	live                atomic.Int32                  // SetLive refill target in blocks; 0 = not live
-	trim                atomic.Int32                  // frames to drop per trimEvery blocks, < 0 inserts (clockTrim)
+	trim                atomic.Int32                  // clockTrim's trimDrop, trimInsert or 0, per trimEvery blocks
 	trimOn              atomic.Bool                   // SetClockTrim: the live source writes on a clock of its own
 	prebuffer           atomic.Int32                  // SetPrebuffer override; 0 = prebufferBlocks
 	held                atomic.Bool                   // live source kept silent until Unhold
@@ -259,6 +259,7 @@ func (m *Mixer) Run(ctx context.Context, src io.Reader) error {
 
 	m.queue.Store(&blocks)
 	defer m.queue.Store(nil)
+	defer m.trim.Store(0)
 
 	safego.Go("mixer.feed", func() { m.feed(fctx, src, blocks) })
 
