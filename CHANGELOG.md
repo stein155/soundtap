@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A speaker that follows another in a group no longer drops a tenth of a second of sound every 13 to 25 minutes. Its sound card's clock runs a little faster or slower than the clock the group's audio arrives on, so its buffer slowly ran empty. The speaker now adds or leaves out a single sample now and then to keep the buffer where it started; the change in speed is far too small to hear.
 - Under the player, the speaker's line no longer says "Playing Paused · …" for a paused track or "Playing Silent" for a speaker that plays nothing. It now says "Paused · …" or "Silent".
 - A phone on Bluetooth that is paused now shows as paused, as a paused Spotify track does. Before, its speaker still read as playing in the speaker list and the bars.
+- Recently played no longer says "0 seconds ago", "1 day ago" or "44 days ago". It now says "now", "yesterday", "last week" or "last month", and counts in weeks, months and years once a station is older than a week.
 
 ## [v0.1.0-alpha.42] - 2026-12-22
 

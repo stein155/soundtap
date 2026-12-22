@@ -60,9 +60,18 @@ export function recentItems(list: RecentEntry[]): RecentItem[] {
 
 type Unit = [Intl.RelativeTimeFormatUnit, number];
 const SECONDS: Unit = ['second', 1];
-const UNITS: Unit[] = [['day', 86400], ['hour', 3600], ['minute', 60], SECONDS];
+const UNITS: Unit[] = [
+  ['year', 365 * 86400],
+  ['month', 30 * 86400],
+  ['week', 7 * 86400],
+  ['day', 86400],
+  ['hour', 3600],
+  ['minute', 60],
+  SECONDS,
+];
 
-// "2 hours ago" in the page's language, in the largest unit that fits.
+// "2 hours ago" in the page's language, in the largest unit that fits; "now" under a
+// minute, and "yesterday" or "last week" where the language has a word for it.
 export function timeAgo(stoppedAt: string, lang: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(stoppedAt)) / 1000));
   if (Number.isNaN(seconds)) return '';
@@ -70,7 +79,8 @@ export function timeAgo(stoppedAt: string, lang: string, now = Date.now()): stri
   // the time of day, or the date for longer ago, in the same language.
   if (typeof Intl.RelativeTimeFormat !== 'function') return clockTime(stoppedAt, lang, seconds);
   const [unit, size] = UNITS.find(([, s]) => seconds >= s) ?? SECONDS;
-  return new Intl.RelativeTimeFormat(lang).format(-Math.floor(seconds / size), unit);
+  const ago = unit === 'second' ? 0 : -Math.floor(seconds / size);
+  return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(ago, unit);
 }
 
 function clockTime(stoppedAt: string, lang: string, seconds: number): string {

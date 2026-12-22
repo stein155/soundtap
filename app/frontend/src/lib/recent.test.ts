@@ -90,9 +90,20 @@ describe('recentItems locations', () => {
 describe('timeAgo', () => {
   const now = Date.parse('2026-10-04T12:00:00Z');
   it('uses the largest unit that fits', () => {
-    expect(timeAgo('2026-10-04T11:59:30Z', 'en', now)).toBe('30 seconds ago');
+    expect(timeAgo('2026-10-04T11:58:30Z', 'en', now)).toBe('1 minute ago');
     expect(timeAgo('2026-10-04T09:30:00Z', 'en', now)).toBe('2 hours ago');
     expect(timeAgo('2026-10-02T12:00:00Z', 'en', now)).toBe('2 days ago');
+    expect(timeAgo('2026-09-20T12:00:00Z', 'en', now)).toBe('2 weeks ago');
+    expect(timeAgo('2026-07-04T12:00:00Z', 'en', now)).toBe('3 months ago');
+    expect(timeAgo('2024-10-04T12:00:00Z', 'en', now)).toBe('2 years ago');
+  });
+  // Not "0 seconds ago", "30 seconds ago" or "1 day ago".
+  it('says now, yesterday and last week in words', () => {
+    expect(timeAgo('2026-10-04T12:00:00Z', 'en', now)).toBe('now');
+    expect(timeAgo('2026-10-04T11:59:30Z', 'en', now)).toBe('now');
+    expect(timeAgo('2026-10-03T11:00:00Z', 'en', now)).toBe('yesterday');
+    expect(timeAgo('2026-09-26T12:00:00Z', 'en', now)).toBe('last week');
+    expect(timeAgo('2026-10-03T11:00:00Z', 'nl', now)).toBe('gisteren');
   });
   it('says nothing about an unreadable time', () => {
     expect(timeAgo('', 'en', now)).toBe('');
