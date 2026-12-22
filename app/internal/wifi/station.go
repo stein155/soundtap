@@ -216,7 +216,7 @@ func (m *Manager) attach(ctx context.Context) (*session, error) {
 	deadline := time.Now().Add(attachWait)
 
 	for {
-		conn, err := wpactrl.Dial(path, m.cfg.Paths.State)
+		conn, err := wpactrl.Dial(path, m.cfg.Paths.CtrlClient)
 		if err == nil {
 			err = conn.Attach(ctx)
 			if err == nil {

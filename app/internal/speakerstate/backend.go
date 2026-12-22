@@ -318,6 +318,7 @@ func WiredIP(carrier bool, addrs []net.Addr) string {
 }
 
 // Wired reports whether the speaker runs on its cable: eth0 has carrier and an address.
+// It reads the live link; it has no test seam, unlike Speaker.wiredAddr.
 func Wired() bool { return WiredIP(Eth0()) != "" }
 
 // The setup network as the Wi-Fi manager starts it: its address, its fallback SSID and

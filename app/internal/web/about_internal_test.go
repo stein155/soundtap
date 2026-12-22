@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/update"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
@@ -19,9 +20,13 @@ import (
 func TestUpdateCheckSaysTheClockIsNotSet(t *testing.T) {
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
+	// clock.sh writes the marker only on the speaker, so off it the clock reads unset.
+	if clocksync.Synced() {
+		t.Skip("this host has the speaker's clock-synced marker")
+	}
+
 	log := slog.New(slog.DiscardHandler)
 	m := update.New("app-v0.1.0", log)
-	m.SetClockSynced(func() bool { return false })
 
 	srv := testServer()
 	srv.update = m

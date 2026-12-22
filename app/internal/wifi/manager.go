@@ -57,39 +57,41 @@ type Proc interface {
 
 // Paths is where the manager reads and writes. A test points them into a temp tree.
 type Paths struct {
-	State     string // /run/soundtap: the markers soundtapd's other parts and the boot read; wpactrl.ClientDir
-	Pid       string // /run: the daemons' pid files
-	Tmp       string // /tmp: hostapd.conf (docs/hardware/hardware-test.md reads it), udhcpd.conf, dnsd.conf
-	CtrlDir   string // wpa_supplicant's ctrl_interface
-	ScanCache string // the setup AP's scan, for the setup page
-	SysNet    string // /sys/class/net
-	SysPhy    string // /sys/class/ieee80211
-	ProcMTD   string
-	Dev       string
-	Cmdline   string
-	Firmware  string // /lib/firmware/ti-connectivity
-	BootLog   string // the boot trace on /mnt/nv
-	LanAllow  string // the production filter's subnet helper
-	IPv6Conf  string // /proc/sys/net/ipv6/conf: the setup AP takes no router advertisements
+	State      string // /run/soundtap: the markers soundtapd's other parts and the boot read
+	CtrlClient string // where this manager binds its wpa_supplicant client sockets: wpactrl.ClientDir
+	Pid        string // /run: the daemons' pid files
+	Tmp        string // /tmp: hostapd.conf (docs/hardware/hardware-test.md reads it), udhcpd.conf, dnsd.conf
+	CtrlDir    string // wpa_supplicant's ctrl_interface
+	ScanCache  string // the setup AP's scan, for the setup page
+	SysNet     string // /sys/class/net
+	SysPhy     string // /sys/class/ieee80211
+	ProcMTD    string
+	Dev        string
+	Cmdline    string
+	Firmware   string // /lib/firmware/ti-connectivity
+	BootLog    string // the boot trace on /mnt/nv
+	LanAllow   string // the production filter's subnet helper
+	IPv6Conf   string // /proc/sys/net/ipv6/conf: the setup AP takes no router advertisements
 }
 
 // DefaultPaths are the speaker's.
 func DefaultPaths() Paths {
 	return Paths{
-		State:     "/run/soundtap",
-		Pid:       "/run",
-		Tmp:       "/tmp",
-		CtrlDir:   "/var/run/wpa_supplicant",
-		ScanCache: "/run/soundtap-wifi-scan",
-		SysNet:    "/sys/class/net",
-		SysPhy:    "/sys/class/ieee80211",
-		ProcMTD:   "/proc/mtd",
-		Dev:       "/dev",
-		Cmdline:   "/proc/cmdline",
-		Firmware:  "/lib/firmware/ti-connectivity",
-		BootLog:   "/mnt/nv/soundtap-boot.log",
-		LanAllow:  "/opt/soundtap/lan-allow.sh",
-		IPv6Conf:  "/proc/sys/net/ipv6/conf",
+		State:      "/run/soundtap",
+		CtrlClient: wpactrl.ClientDir,
+		Pid:        "/run",
+		Tmp:        "/tmp",
+		CtrlDir:    "/var/run/wpa_supplicant",
+		ScanCache:  "/run/soundtap-wifi-scan",
+		SysNet:     "/sys/class/net",
+		SysPhy:     "/sys/class/ieee80211",
+		ProcMTD:    "/proc/mtd",
+		Dev:        "/dev",
+		Cmdline:    "/proc/cmdline",
+		Firmware:   "/lib/firmware/ti-connectivity",
+		BootLog:    "/mnt/nv/soundtap-boot.log",
+		LanAllow:   "/opt/soundtap/lan-allow.sh",
+		IPv6Conf:   "/proc/sys/net/ipv6/conf",
 	}
 }
 

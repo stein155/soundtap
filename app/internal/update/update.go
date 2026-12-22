@@ -127,10 +127,6 @@ func New(version string, log *slog.Logger) *Manager {
 // SetCoreInstaller enables Core updates.
 func (m *Manager) SetCoreInstaller(core CoreInstaller) { m.core = core }
 
-// SetClockSynced replaces clocksync.Synced as the check of whether NTP has set the clock
-// since boot, for a caller whose tests have no clock.sh.
-func (m *Manager) SetClockSynced(synced func() bool) { m.clockSynced = synced }
-
 // Version returns the running version the Manager was built with.
 func (m *Manager) Version() string { return m.version }
 

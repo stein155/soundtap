@@ -639,13 +639,13 @@ func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		bad     []int
-		ours    bool
+		slots   func(nandChip) []bootSlot
 		written []string
 	}{
-		{"backup mtd2 bad", []int{2}, true, []string{"mtd4+0x100000", "mtd1", "mtd3", "mtd0", "mtd4"}},
-		{"mtd0 bad", []int{0}, true, []string{"mtd4+0x100000", "mtd1", "mtd2", "mtd3", "mtd4"}},
-		{"three of four bad", []int{0, 1, 3}, true, []string{"mtd4+0x100000", "mtd2", "mtd4"}},
-		{"stock order, mtd3 bad", []int{3}, false, []string{"mtd4", "mtd1", "mtd2", "mtd0", "mtd4+0x100000"}},
+		{"backup mtd2 bad", []int{2}, bootSlots, []string{"mtd4+0x100000", "mtd1", "mtd3", "mtd0", "mtd4"}},
+		{"mtd0 bad", []int{0}, bootSlots, []string{"mtd4+0x100000", "mtd1", "mtd2", "mtd3", "mtd4"}},
+		{"three of four bad", []int{0, 1, 3}, bootSlots, []string{"mtd4+0x100000", "mtd2", "mtd4"}},
+		{"stock order, mtd3 bad", []int{3}, stockBootSlots, []string{"mtd4", "mtd1", "mtd2", "mtd0", "mtd4+0x100000"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -668,12 +668,7 @@ func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
 				}
 			}
 
-			slots := bootSlots
-			if !test.ours {
-				slots = stockBootSlots
-			}
-
-			err = writeBootloadersOn(chip, slots, board.run(t), board.read(t), mlo, uboot, nil)
+			err = writeBootloadersOn(chip, test.slots, board.run(t), board.read(t), mlo, uboot, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

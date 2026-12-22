@@ -763,7 +763,8 @@ func newRig(t *testing.T, variant string) *rig {
 	dir := wpactrltest.ShortDir(t)
 
 	paths := Paths{
-		State: filepath.Join(dir, "st"), Pid: filepath.Join(dir, "pid"), Tmp: filepath.Join(dir, "tmp"),
+		State: filepath.Join(dir, "st"), CtrlClient: filepath.Join(dir, "st"),
+		Pid: filepath.Join(dir, "pid"), Tmp: filepath.Join(dir, "tmp"),
 		CtrlDir: filepath.Join(dir, "c"), ScanCache: filepath.Join(dir, "scan"),
 		SysNet: filepath.Join(dir, "net"), SysPhy: filepath.Join(dir, "phy"),
 		ProcMTD: filepath.Join(dir, "mtd"), Dev: filepath.Join(dir, "dev"), Cmdline: filepath.Join(dir, "cmdline"),

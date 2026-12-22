@@ -419,7 +419,8 @@ func drainPeers(ctx context.Context, peers <-chan mdns.Peer, webSrv *web.Server)
 			}
 
 			// A renumbered speaker's takeover probe runs on its own, past this update.
-			webSrv.SetDevice(web.Device{ //nolint:contextcheck // as above
+			//nolint:contextcheck // SetDevice's takeover probe outlives this update; probeTimeout bounds it
+			webSrv.SetDevice(web.Device{
 				ID:           peer.ID,
 				Name:         peer.Name,
 				Model:        peer.Model,
