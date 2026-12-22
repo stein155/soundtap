@@ -12,111 +12,110 @@
 # automatically: failed persistence must not become data loss. Use tmpfs as a recoverable,
 # non-persistent fallback so setup and diagnostics still boot.
 mount_persistent() {
-PERSIST_MTD=$(sed -n '
-s/^mtd\([0-9][0-9]*\):.*"NAND\.Persistent-Storage"$/\1/p
-s/^mtd\([0-9][0-9]*\):.*"NAND\.Persistant-Storage"$/\1/p
-' /proc/mtd 2>/dev/null | head -n 1)  # no /proc/mtd means no persistent storage, handled below
-if [ "${NANDROOT}" = 1 ] && [ -n "${PERSIST_MTD}" ] \
-	&& [ -c /dev/ubi_ctrl ] && [ -c "/dev/mtd${PERSIST_MTD}" ]; then
-	# The installer puts ubi.mtd=<persistent>,2048 on the kernel command line, so on a slot it
-	# selected the volume is already ubi1 and there is nothing to attach. Try anyway when it is
-	# not, but expect it to fail here: BusyBox's ubiattach prints -O in its usage and then
-	# rejects it, and without the 2048-byte VID header offset UBI_IOCATT answers EINVAL.
-	if [ ! -d /sys/class/ubi/ubi1 ]; then
-		# shellcheck disable=SC2250 # os/support/rootfs_check.py matches this text as written
-		ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl >>"$LOG" 2>&1 || true
+	PERSIST_MTD=$(sed -n -e 's/^mtd\([0-9][0-9]*\):.*"NAND\.Persistent-Storage"$/\1/p' \
+		-e 's/^mtd\([0-9][0-9]*\):.*"NAND\.Persistant-Storage"$/\1/p' \
+		/proc/mtd 2>/dev/null | head -n 1)  # no /proc/mtd means no persistent storage, handled below
+	if [ "${NANDROOT}" = 1 ] && [ -n "${PERSIST_MTD}" ] \
+		&& [ -c /dev/ubi_ctrl ] && [ -c "/dev/mtd${PERSIST_MTD}" ]; then
+		# The installer puts ubi.mtd=<persistent>,2048 on the kernel command line, so on a slot it
+		# selected the volume is already ubi1 and there is nothing to attach. Try anyway when it is
+		# not, but expect it to fail here: BusyBox's ubiattach prints -O in its usage and then
+		# rejects it, and without the 2048-byte VID header offset UBI_IOCATT answers EINVAL.
+		if [ ! -d /sys/class/ubi/ubi1 ]; then
+			# shellcheck disable=SC2250 # os/support/rootfs_check.py matches this text as written
+			ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl >>"$LOG" 2>&1 || true
+		fi
+		mount -t ubifs ubi1:persistent_volume /mnt/nv >>"${LOG}" 2>&1 || true
 	fi
-	mount -t ubifs ubi1:persistent_volume /mnt/nv >>"${LOG}" 2>&1 || true
-fi
-PERSISTENT_CLOCK=0
-rm -f /run/soundtap/persistent-storage
-if grep -q ' /mnt/nv ubifs ' /proc/mounts 2>/dev/null &&  # no /proc/mounts means not mounted
-	mkdir -p /mnt/nv/soundtap 2>/dev/null &&  # read-only flash: tmpfs fallback below
-	true >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null; then  # read-only flash: tmpfs fallback below
-	rm -f "/mnt/nv/soundtap/.writable.$$"
-	PERSISTENT_CLOCK=1
-	: >/run/soundtap/persistent-storage
-	log "persistent storage mounted read-write (mtd10)"
-else
-	# An older ST20 DTB keeps persistent storage read-only, so the read-write mount above
-	# fails there. Stock's eth0 address lives on it, and without it the SCM comes up on the
-	# 192.168.1.101 default that nothing on the LAN can reach: read it before the tmpfs
-	# goes over the top.
-	mount -t ubifs -o ro ubi1:persistent_volume /mnt/nv 2>/dev/null || true
-	cp /mnt/nv/soundtap/st20-eth0 /run/soundtap/st20-eth0 2>/dev/null || true  # absent on a new ST20: plain DHCP
-	umount /mnt/nv 2>/dev/null || true  # may already be unmounted
-	if mount -t tmpfs -o mode=0755,size=8m tmpfs /mnt/nv 2>>"${LOG}"; then
-		log "WARNING: persistent storage unavailable or read-only; using volatile /mnt/nv"
+	PERSISTENT_CLOCK=0
+	rm -f /run/soundtap/persistent-storage
+	if grep -q ' /mnt/nv ubifs ' /proc/mounts 2>/dev/null &&  # no /proc/mounts means not mounted
+		mkdir -p /mnt/nv/soundtap 2>/dev/null &&  # read-only flash: tmpfs fallback below
+		true >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null; then  # read-only flash: tmpfs fallback below
+		rm -f "/mnt/nv/soundtap/.writable.$$"
+		PERSISTENT_CLOCK=1
+		: >/run/soundtap/persistent-storage
+		log "persistent storage mounted read-write (mtd10)"
 	else
-		log "ERROR: persistent storage unavailable and volatile /mnt/nv mount failed"
+		# An older ST20 DTB keeps persistent storage read-only, so the read-write mount above
+		# fails there. Stock's eth0 address lives on it, and without it the SCM comes up on the
+		# 192.168.1.101 default that nothing on the LAN can reach: read it before the tmpfs
+		# goes over the top.
+		mount -t ubifs -o ro ubi1:persistent_volume /mnt/nv 2>/dev/null || true
+		cp /mnt/nv/soundtap/st20-eth0 /run/soundtap/st20-eth0 2>/dev/null || true  # absent on a new ST20: plain DHCP
+		umount /mnt/nv 2>/dev/null || true  # may already be unmounted
+		if mount -t tmpfs -o mode=0755,size=8m tmpfs /mnt/nv 2>>"${LOG}"; then
+			log "WARNING: persistent storage unavailable or read-only; using volatile /mnt/nv"
+		else
+			log "ERROR: persistent storage unavailable and volatile /mnt/nv mount failed"
+		fi
 	fi
-fi
 }
 restore_clock() {
-CLOCK_FILE=/mnt/nv/soundtap-clock
-now=$(date +%s 2>/dev/null || echo 0)  # busybox date always works; 0 means unset
-if [ "${now}" -lt 1577836800 ] 2>/dev/null && read -r build_time </etc/soundtap-build-epoch; then  # not a number reads as unset
-	case "${build_time}" in
-	''|*[!0-9]*) ;;
-	*) [ "${build_time}" -ge 1577836800 ] 2>/dev/null && date -u -s "@${build_time}" >>"${LOG}" 2>&1 || true;;  # not a number: no clock set
-	esac
-fi
-if [ "${PERSISTENT_CLOCK}" = 1 ] && [ -r "${CLOCK_FILE}" ]; then
-	read -r saved_time <"${CLOCK_FILE}" || saved_time=
-	case "${saved_time}" in
+	CLOCK_FILE=/mnt/nv/soundtap-clock
+	now=$(date +%s 2>/dev/null || echo 0)  # busybox date always works; 0 means unset
+	if [ "${now}" -lt 1577836800 ] 2>/dev/null && read -r build_time </etc/soundtap-build-epoch; then  # not a number reads as unset
+		case "${build_time}" in
 		''|*[!0-9]*) ;;
-		*)
-			now=$(date +%s 2>/dev/null || echo 0)  # busybox date always works; 0 means unset
-			if [ "${saved_time}" -ge 1577836800 ] 2>/dev/null &&  # not a number: no clock set
-				[ "${saved_time}" -le 4102444800 ] 2>/dev/null &&  # not a number: no clock set
-				[ "${saved_time}" -gt "${now}" ] 2>/dev/null; then  # not a number: no clock set
-				date -u -s "@${saved_time}" >>"${LOG}" 2>&1 || true
-			fi
-			;;
-	esac
-fi
-log "boot $(date 2>/dev/null || true)"  # date output is decoration only
+		*) [ "${build_time}" -ge 1577836800 ] 2>/dev/null && date -u -s "@${build_time}" >>"${LOG}" 2>&1 || true;;  # not a number: no clock set
+		esac
+	fi
+	if [ "${PERSISTENT_CLOCK}" = 1 ] && [ -r "${CLOCK_FILE}" ]; then
+		read -r saved_time <"${CLOCK_FILE}" || saved_time=
+		case "${saved_time}" in
+			''|*[!0-9]*) ;;
+			*)
+				now=$(date +%s 2>/dev/null || echo 0)  # busybox date always works; 0 means unset
+				if [ "${saved_time}" -ge 1577836800 ] 2>/dev/null &&  # not a number: no clock set
+					[ "${saved_time}" -le 4102444800 ] 2>/dev/null &&  # not a number: no clock set
+					[ "${saved_time}" -gt "${now}" ] 2>/dev/null; then  # not a number: no clock set
+					date -u -s "@${saved_time}" >>"${LOG}" 2>&1 || true
+				fi
+				;;
+		esac
+	fi
+	log "boot $(date 2>/dev/null || true)"  # date output is decoration only
 }
 save_clock() {
 	[ "${PERSISTENT_CLOCK}" != 1 ] || "${INIT_SCRIPT}" save-clock
 }
 start_clock_saver() {
-if [ "${PERSISTENT_CLOCK}" = 1 ]; then
-	(
-		trap 'save_clock; exit 0' HUP INT TERM
-		while sleep 900; do
-			save_clock || log "WARNING: persistent clock save failed"
-			"${INIT_SCRIPT}" save-log || true
-		done
-	) &
-fi
+	if [ "${PERSISTENT_CLOCK}" = 1 ]; then
+		(
+			trap 'save_clock; exit 0' HUP INT TERM
+			while sleep 900; do
+				save_clock || log "WARNING: persistent clock save failed"
+				"${INIT_SCRIPT}" save-log || true
+			done
+		) &
+	fi
 }
 # BlueZ owns /var/lib/bluetooth, a link the image carries to /mnt/nv/bluetooth: pairings
 # survive boots and factory reset has one persistent tree to remove.
 rotate_boot_logs() {
-mkdir -p /mnt/nv/soundtap /mnt/nv/bluetooth /mnt/nv/bluealsa
-# What the last boot left, clean shutdown or not, becomes previous-boot.log.
-"${INIT_SCRIPT}" rotate-logs || true
-BOOT_TRACE=/mnt/nv/soundtap-boot.log
-# Flash, and on the ST20 shared with stock and nearly full: keep the last 32 KiB.
-[ "$(wc -c <"${BOOT_TRACE}" 2>/dev/null || echo 0 || true)" -le 65536 ] \
-	|| { tail -c 32768 "${BOOT_TRACE}" >"${BOOT_TRACE}.tmp" && mv "${BOOT_TRACE}.tmp" "${BOOT_TRACE}"; } 2>/dev/null  # trim failure leaves the old trace
+	mkdir -p /mnt/nv/soundtap /mnt/nv/bluetooth /mnt/nv/bluealsa
+	# What the last boot left, clean shutdown or not, becomes previous-boot.log.
+	"${INIT_SCRIPT}" rotate-logs || true
+	BOOT_TRACE=/mnt/nv/soundtap-boot.log
+	# Flash, and on the ST20 shared with stock and nearly full: keep the last 32 KiB.
+	[ "$(wc -c <"${BOOT_TRACE}" 2>/dev/null || echo 0 || true)" -le 65536 ] \
+		|| { tail -c 32768 "${BOOT_TRACE}" >"${BOOT_TRACE}.tmp" && mv "${BOOT_TRACE}.tmp" "${BOOT_TRACE}"; } 2>/dev/null  # trim failure leaves the old trace
 }
 bootmark() { printf '%s %s\n' "$(date 2>/dev/null)" "$*" >>"${BOOT_TRACE}" 2>/dev/null || true; }  # flash full or absent: the RAM log has it
 mark_storage_ready() {
-bootmark "persistent storage ready"
-# A speaker that "never came back" after a reboot may have booted fine with a dead network
-#. Mark when the default route appears; if it does not, keep the network state and
-# the end of the log, which is otherwise lost in /tmp. One file, overwritten, small.
-NETFAIL_LOG=/mnt/nv/soundtap-netfail.log
+	bootmark "persistent storage ready"
+	# A speaker that "never came back" after a reboot may have booted fine with a dead network
+	#. Mark when the default route appears; if it does not, keep the network state and
+	# the end of the log, which is otherwise lost in /tmp. One file, overwritten, small.
+	NETFAIL_LOG=/mnt/nv/soundtap-netfail.log
 }
 # Bose's updater keeps the last update URL on /mnt/nv and retries it when its network comes
 # up: after an install from stock that is SoundTap, which Bose, once back, would install
 # again unasked. soundtap-root removes it when it is SoundTap's; every way back to Bose
 # starts from a SoundTap that booted through here.
 forget_bose_retry() {
-[ -x "${ROOT_HELPER}" ] || return 0
-"${ROOT_HELPER}" bose-retry >>"${LOG}" 2>&1 || log "WARNING: Bose's update retry not checked; Bose may install SoundTap again once back"
+	[ -x "${ROOT_HELPER}" ] || return 0
+	"${ROOT_HELPER}" bose-retry >>"${LOG}" 2>&1 || log "WARNING: Bose's update retry not checked; Bose may install SoundTap again once back"
 }
 netwatch() {
 	(

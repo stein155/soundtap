@@ -58,6 +58,13 @@ class Modules(unittest.TestCase):
             out = InitScript(tmp).run("".join(f"command -v {s}\n" for s in steps)).stdout
         self.assertEqual(out.splitlines(), steps)  # a command on PATH would print its path
 
+    def test_function_bodies_are_indented(self) -> None:
+        """Every line inside a module's function body is indented with a tab, as main's is."""
+        for path in sorted(LIB.glob("*.sh")):
+            for name, body in re.findall(r"^(\w+)\(\) \{\n(.*?)^\}$", path.read_text(), re.MULTILINE | re.DOTALL):
+                with self.subTest(f"{path.name}: {name}"):
+                    self.assertEqual([line for line in body.splitlines() if line and not line.startswith("\t")], [])
+
     def test_sourcing_runs_nothing(self) -> None:
         """Sourcing the script and its modules runs no command: no output, no error, no stub called."""
         with tempfile.TemporaryDirectory() as tmp:

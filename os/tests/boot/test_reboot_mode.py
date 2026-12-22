@@ -64,7 +64,7 @@ class RebootMode(unittest.TestCase):
                    if "reboot/mode" in line and not line.lstrip().startswith("#")]
         self.assertEqual(writers, [])
         mounts = re.search(r"^mount_filesystems\(\) \{\n(.*?)^\}\n", text, re.DOTALL | re.MULTILINE).group(1)
-        steps = [line for line in mounts.splitlines() if line and not line.lstrip().startswith("#")]
+        steps = [line.strip() for line in mounts.splitlines() if line.strip() and not line.lstrip().startswith("#")]
         self.assertEqual(steps.index("set_reboot_mode"), 4, steps[:6])  # after proc, sys, dev, pstore
 
 

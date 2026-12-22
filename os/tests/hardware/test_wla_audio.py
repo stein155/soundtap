@@ -65,9 +65,9 @@ class WlaAudioTests(unittest.TestCase):
         for codec in ("aic3256", "tlv320", "amplifier"):
             self.assertNotIn(codec, compatibles)
         start = init.index('elif [ "$NOCODEC" = 1 ]; then')
-        end = init.index("\nelse\n\tSNAPCLIENT_SOUNDCARD=plughw:0,0", start)
+        end = init.index("\n\telse\n\t\tSNAPCLIENT_SOUNDCARD=plughw:0,0", start)
         wla = init[start:end]
-        ready = wla[wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"):wla.index("\telse", wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"))]
+        ready = wla[wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"):wla.index("\t\telse", wla.index("if [ -c /dev/snd/pcmC0D0p ]; then"))]
         self.assertIn("AUDIO_EXTERNAL_INIT=1", wla)
         self.assertIn("[ -c /dev/snd/pcmC0D0p ]", wla)
         self.assertIn("AUDIO_READY=1", wla)

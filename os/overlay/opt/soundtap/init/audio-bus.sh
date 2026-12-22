@@ -11,15 +11,15 @@
 # announcements duck every source. soundtapd writes the physical output directly and
 # sends Snapserver a non-blocking copy; multiroom can never stall the local DAC.
 set_audio_defaults() {
-# Only start_snapserver ever assigns this, and not every model reaches it. Under `set -u`
-# an unset value is not a falsy check, it is the end of the boot.
-SNAPSERVER_STARTED=0
-# The same for SNAPCLIENT_SAMPLEFORMAT, which start_snapserver expands: unset, it ends the
-# boot under `set -u`, and `|| true` cannot catch an expansion error. Seeded with a
-# model's value; every branch below assigns the real one before anything else reads it.
-SNAPCLIENT_SAMPLEFORMAT='46875:16:*'
-SOUNDTAP_FIRMWARE=1
-export SOUNDTAP_FIRMWARE
+	# Only start_snapserver ever assigns this, and not every model reaches it. Under `set -u`
+	# an unset value is not a falsy check, it is the end of the boot.
+	SNAPSERVER_STARTED=0
+	# The same for SNAPCLIENT_SAMPLEFORMAT, which start_snapserver expands: unset, it ends the
+	# boot under `set -u`, and `|| true` cannot catch an expansion error. Seeded with a
+	# model's value; every branch below assigns the real one before anything else reads it.
+	SNAPCLIENT_SAMPLEFORMAT='46875:16:*'
+	SOUNDTAP_FIRMWARE=1
+	export SOUNDTAP_FIRMWARE
 }
 
 # bus_writers lets the media daemons, which run as their own users in group audio
