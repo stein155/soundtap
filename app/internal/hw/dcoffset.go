@@ -140,40 +140,23 @@ func (d *DCOffset) Run(ctx context.Context, hooks DCOffsetHooks, log *slog.Logge
 	log.Info("dcoffset: watching the amplifier outputs", "device", dev, "limit", dcOffsetLimit,
 		"enforce", d.enforce)
 
-	ticker := time.NewTicker(d.every)
-	defer ticker.Stop()
-
-	fails := 0
 	state := dcWatch{powered: hooks.Powered(), reads: 0, settle: 0, edgeMax: 0, periodMax: 0, warned: false}
 
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-
+	err = pollEvery(ctx, d.every, dcOffsetReadFailLimit, func() (bool, error) {
 		pa1, err1 := readRaw(filepath.Join(dev, paOffset1Raw))
 		pa2, err2 := readRaw(filepath.Join(dev, paOffset2Raw))
 
-		err = errors.Join(err1, err2)
-		if err != nil {
-			fails++
-			if fails >= dcOffsetReadFailLimit {
-				log.Error("dcoffset: DC offset watch off after repeated read failures", "attempts", fails, "err", err)
-				hooks.Warn("DC offset watch off: the amplifier output ADC is unreadable")
-
-				return
-			}
-
-			continue
+		readErr := errors.Join(err1, err2)
+		if readErr != nil {
+			return false, readErr
 		}
 
-		fails = 0
-
-		if d.judge(&state, pa1, pa2, hooks, log) {
-			return
-		}
+		return d.judge(&state, pa1, pa2, hooks, log), nil
+	}, func(error) {})
+	if err != nil {
+		log.Error("dcoffset: DC offset watch off after repeated read failures",
+			"attempts", dcOffsetReadFailLimit, "err", err)
+		hooks.Warn("DC offset watch off: the amplifier output ADC is unreadable")
 	}
 }
 

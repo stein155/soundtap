@@ -124,42 +124,25 @@ func (f *AmpFault) Run(ctx context.Context, modelName string, mute, park func(),
 
 	valuePath := filepath.Join(gpioDir, "value")
 
-	ticker := time.NewTicker(f.every)
-	defer ticker.Stop()
-
-	fails := 0
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
+	err = pollEvery(ctx, f.every, ampFaultReadFailLimit, func() (bool, error) {
+		raw, readErr := os.ReadFile(valuePath)
+		if readErr != nil {
+			return false, readErr //nolint:wrapcheck // the log lines name the read and its path
 		}
 
-		raw, err := os.ReadFile(valuePath)
-		if err != nil {
-			fails++
-			if fails >= ampFaultReadFailLimit {
-				log.Warn("ampfault: giving up after repeated read failures",
-					"path", valuePath, "attempts", fails, "err", err)
-
-				return
-			}
-
-			log.Warn("ampfault: read gpio", "path", valuePath, "err", err)
-
-			continue
+		if !f.fold(raw, mute, log) {
+			return false, nil
 		}
 
-		fails = 0
+		f.parked.Store(true)
+		log.Error("amp fault won't clear: parking the amplifier until reboot", "retries", f.retries)
+		park()
 
-		if f.fold(raw, mute, log) {
-			f.parked.Store(true)
-			log.Error("amp fault won't clear: parking the amplifier until reboot", "retries", f.retries)
-			park()
-
-			return
-		}
+		return true, nil
+	}, func(err error) { log.Warn("ampfault: read gpio", "path", valuePath, "err", err) })
+	if err != nil {
+		log.Warn("ampfault: giving up after repeated read failures",
+			"path", valuePath, "attempts", ampFaultReadFailLimit, "err", err)
 	}
 }
 
