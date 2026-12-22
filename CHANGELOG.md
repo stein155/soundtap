@@ -11,6 +11,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- When a second paired phone connects over Bluetooth, the newest phone now always takes over and the earlier one is disconnected, also right after the speaker starts and when a phone reconnects quickly. Before, a late signal could disconnect the new phone and keep the old one.
 - Inviting a speaker into a group right after it stopped leading that same speaker no longer fails with "answered 409 Conflict" for up to 45 seconds. The speaker that was invited now ignores the leftover listen request from the speaker that invites it, and still refuses while another speaker follows it.
 
 ## [v0.1.0-alpha.40] - 2026-12-21

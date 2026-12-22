@@ -104,6 +104,18 @@ type Agent struct {
 	paired       func()          // see OnPaired
 
 	takenOver map[dbus.ObjectPath]time.Time // see takeOver: devices it disconnected, until when
+	// The session loop alone touches the rest. backlog holds the signals setup or a resync took
+	// off the queue to see which transports in BlueZ's list are still to be handled; the loop handles
+	// them, in order, before the queue. seen holds the transports the loop has handled or
+	// found at setup, each with the generation it was in; a generation ends when the queue
+	// is noticed to have dropped signals, and resync, due then, runs once the queue is empty.
+	backlog   []*dbus.Signal
+	seen      map[dbus.ObjectPath]uint64
+	gen       uint64
+	dropped   uint64 // the queue's drop count, as last noticed
+	resyncDue bool
+	// resyncWait holds a failed resync's retry until the next tick.
+	resyncWait bool
 }
 
 // New returns an agent for the system bus. name gives the speaker's name for the adapter's
@@ -116,6 +128,8 @@ func New(log *slog.Logger, name func() string) *Agent {
 		linkLost: nil, phoneLeft: nil, phone: "", phoneChanged: nil, paired: nil,
 		takenOver: map[dbus.ObjectPath]time.Time{}, phoneBack: make(chan struct{}),
 		departed: map[dbus.ObjectPath]bool{}, audioDevices: map[dbus.ObjectPath]bool{},
+		backlog: nil, seen: map[dbus.ObjectPath]uint64{}, gen: 0, dropped: 0, resyncDue: false,
+		resyncWait: false,
 	}
 }
 
@@ -255,6 +269,20 @@ func (a *Agent) session(ctx context.Context) error {
 	defer tick.Stop()
 
 	for {
+		a.followDrops(ctx, conn)
+
+		if len(a.backlog) > 0 && ctx.Err() == nil {
+			sig := a.backlog[0]
+			a.backlog = a.backlog[1:]
+
+			err := a.handleSignal(ctx, conn, sig)
+			if err != nil {
+				return err
+			}
+
+			continue
+		}
+
 		select {
 		case <-ctx.Done():
 			return nil
@@ -395,6 +423,8 @@ func (a *Agent) tick(ctx context.Context, conn *sysbus.Conn) {
 
 	closing := a.closing
 	a.mu.Unlock()
+
+	a.resyncWait = false
 
 	if closing {
 		err := setProp(ctx, conn, adapterPath, "org.bluez.Adapter1", "Discoverable", false)
@@ -700,6 +730,22 @@ func (a *Agent) rememberAudio(ctx context.Context, conn *sysbus.Conn) error {
 	defer a.mu.Unlock()
 
 	a.audioDevices = map[dbus.ObjectPath]bool{}
+	// Every signal BlueZ sent before the list is queued or dropped now. Transports the queued
+	// ones announce are the loop's to handle; the list's other transports count as seen. If
+	// signals were dropped, any of those may be newer, its signal lost: they stay unseen, so
+	// takeovers leave them, and the resync finds their order unknown.
+	a.backlog = nil
+	announced := a.takeQueue(conn)
+	a.dropped = conn.Dropped()
+	a.resyncDue = a.dropped > 0
+	a.resyncWait = false
+	a.seen = map[dbus.ObjectPath]uint64{}
+
+	for path, ifaces := range objs {
+		if transportOwner(path, ifaces) != "" && !announced[path] && !a.resyncDue {
+			a.seen[path] = a.gen
+		}
+	}
 
 	for path, ifaces := range objs {
 		device := transportOwner(path, ifaces)
@@ -778,7 +824,8 @@ func (a *Agent) clearDepartures(back <-chan struct{}) {
 	}
 }
 
-// deviceRemoved handles unpairing a connected audio device, once.
+// deviceRemoved forgets a transport that went and handles unpairing a connected audio
+// device, once.
 func (a *Agent) deviceRemoved(sig *dbus.Signal) {
 	if len(sig.Body) < interfacesAddedArgs {
 		return
@@ -786,6 +833,10 @@ func (a *Agent) deviceRemoved(sig *dbus.Signal) {
 
 	path, _ := sig.Body[0].(dbus.ObjectPath)
 	ifaces, _ := sig.Body[1].([]string)
+
+	if slices.Contains(ifaces, transportIface) {
+		delete(a.seen, path)
+	}
 
 	if slices.Contains(ifaces, deviceIface) {
 		a.deviceConnectionChanged(path, map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)})

@@ -36,8 +36,12 @@ type fakeBlueZ struct {
 	devices []device
 	// connected are the devices BlueZ has a link with; Disconnect drops one, records it in
 	// dropped, and signals it gone with dropReason.
-	connected  map[dbus.ObjectPath]bool
-	audio      map[dbus.ObjectPath]bool
+	connected map[dbus.ObjectPath]bool
+	audio     map[dbus.ObjectPath]bool
+	// transport is each device's A2DP transport object; like BlueZ, every link gets a fresh
+	// one (fds counts them).
+	transport  map[dbus.ObjectPath]dbus.ObjectPath
+	fds        int
 	dropped    []dbus.ObjectPath
 	dropReason string
 	agent      string // the unique name that registered the agent
@@ -47,7 +51,17 @@ type fakeBlueZ struct {
 	adapterLate int
 	// hang, while set, holds every GetManagedObjects until it is closed, as a bluetoothd that
 	// stopped answering.
-	hang           chan struct{}
+	hang chan struct{}
+	// held gets a token as each GetManagedObjects starts to wait on hang; lookups counts
+	// them all, waiting those still held.
+	held    chan struct{}
+	lookups int
+	waiting int
+	// slow delays every GetManagedObjects, as a busy bluetoothd.
+	slow time.Duration
+	// pairing are the devices pair paired: a Trusted write sticks on them only, so a
+	// device made untrusted stays so.
+	pairing        map[dbus.ObjectPath]bool
 	failObjects    int
 	failDisconnect bool
 }
@@ -67,8 +81,10 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 		t: t, bus: bus, conn: bus.Connect(t),
 		mu: sync.Mutex{}, sets: nil, removed: nil, devices: devs,
 		connected: map[dbus.ObjectPath]bool{}, audio: map[dbus.ObjectPath]bool{},
+		transport: map[dbus.ObjectPath]dbus.ObjectPath{}, fds: 0,
 		dropped: nil, dropReason: "org.bluez.Reason.Local",
 		agent: "", ready: make(chan struct{}), adapterLate: 0, hang: nil,
+		held: make(chan struct{}, 4), lookups: 0, waiting: 0, slow: 0, pairing: map[dbus.ObjectPath]bool{},
 		failObjects: 0, failDisconnect: false,
 	}
 
@@ -85,6 +101,12 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 			fake.mu.Lock()
 			fake.sets = append(fake.sets,
 				fmt.Sprintf("%s %s.%s=%v", path, strings.TrimPrefix(iface, "org.bluez."), name, value.Value()))
+
+			for i := range fake.devices {
+				if fake.devices[i].path == path && name == "Trusted" && fake.pairing[path] {
+					fake.devices[i].trusted, _ = value.Value().(bool)
+				}
+			}
 			fake.mu.Unlock()
 
 			return nil
@@ -121,7 +143,8 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 		{"/", "org.freedesktop.DBus.ObjectManager", map[string]any{
 			"GetManagedObjects": func() (managedObjects, *dbus.Error) {
 				fake.mu.Lock()
-				hang := fake.hang
+				hang, slow := fake.hang, fake.slow
+				fake.lookups++
 
 				fail := fake.failObjects > 0
 				if fail {
@@ -134,8 +157,23 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 				}
 
 				if hang != nil {
+					fake.mu.Lock()
+					fake.waiting++
+					fake.mu.Unlock()
+
+					select {
+					case fake.held <- struct{}{}:
+					default:
+					}
+
 					<-hang
+
+					fake.mu.Lock()
+					fake.waiting--
+					fake.mu.Unlock()
 				}
+
+				time.Sleep(slow)
 
 				return fake.objects(), nil
 			},
@@ -161,7 +199,10 @@ func newFakeOn(t *testing.T, bus *dbustest.Bus, devs ...device) *fakeBlueZ {
 					return errUnknownObject
 				}
 
-				fake.drop(msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath))
+				path := msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath)
+				if path != markerDev { // the marker stays, unnoticed
+					fake.drop(path)
+				}
 
 				return nil
 			},
@@ -216,7 +257,7 @@ func (f *fakeBlueZ) objects() managedObjects {
 
 	for _, dev := range f.devices {
 		if f.audio[dev.path] {
-			objs[dev.path+"/sep1/fd0"] = map[string]map[string]dbus.Variant{transportIface: {}}
+			objs[f.transport[dev.path]] = map[string]map[string]dbus.Variant{transportIface: {}}
 		}
 
 		objs[dev.path] = map[string]map[string]dbus.Variant{deviceIface: {
@@ -238,27 +279,146 @@ func (f *fakeBlueZ) link(path dbus.ObjectPath) {
 		map[string]dbus.Variant{"Connected": dbus.MakeVariant(true)}, []string{})
 }
 
+// pair is a device completing pairing: Device1 Paired.
+func (f *fakeBlueZ) pair(path dbus.ObjectPath) {
+	f.mu.Lock()
+	for i := range f.devices {
+		if f.devices[i].path == path {
+			f.devices[i].paired = true
+		}
+	}
+
+	f.pairing[path] = true
+	f.mu.Unlock()
+	f.emit(path, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Paired": dbus.MakeVariant(true)}, []string{})
+}
+
 // connect is a phone connecting for audio: the link, then its A2DP transport.
 func (f *fakeBlueZ) connect(path dbus.ObjectPath) {
 	f.link(path)
 	f.mu.Lock()
 	f.audio[path] = true
+	transport := path + dbus.ObjectPath(fmt.Sprintf("/sep1/fd%d", f.fds))
+	f.transport[path] = transport
+	f.fds++
 	f.mu.Unlock()
-	f.emit("/", "org.freedesktop.DBus.ObjectManager.InterfacesAdded", path+"/sep1/fd0",
+	f.emit("/", objectManagerIface+".InterfacesAdded", transport,
 		map[string]map[string]dbus.Variant{transportIface: {"State": dbus.MakeVariant("idle")}})
 }
 
-// drop is BlueZ's Device1.Disconnect: the link goes, with a Disconnected signal.
+// drop is BlueZ's Device1.Disconnect: the link goes, with a Disconnected signal. It counts
+// as dropped once its signals are out, so a test that waits for the drop and ends does not
+// close the bus under them.
 func (f *fakeBlueZ) drop(path dbus.ObjectPath) {
 	f.mu.Lock()
 	f.connected[path] = false
 	f.audio[path] = false
-	f.dropped = append(f.dropped, path)
 	reason := f.dropReason
 	f.mu.Unlock()
 	f.emit(path, deviceIface+".Disconnected", reason, "")
 	f.emit(path, propsIface+".PropertiesChanged", deviceIface,
 		map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)}, []string{})
+	f.mu.Lock()
+	f.dropped = append(f.dropped, path)
+	f.mu.Unlock()
+}
+
+// leave is a phone going by itself: its transport, then its link.
+func (f *fakeBlueZ) leave(path dbus.ObjectPath) {
+	f.mu.Lock()
+	f.connected[path] = false
+	f.audio[path] = false
+	transport := f.transport[path]
+	f.mu.Unlock()
+	f.emit("/", objectManagerIface+".InterfacesRemoved", transport, []string{transportIface})
+	f.emit(path, deviceIface+".Disconnected", "org.bluez.Reason.Remote", "")
+	f.emit(path, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)}, []string{})
+}
+
+// holdObjects holds every GetManagedObjects until the returned release is called, or one
+// that starts before a later hold replaces it. A test that ends first releases it.
+func (f *fakeBlueZ) holdObjects() func() {
+	hang := make(chan struct{})
+
+	f.mu.Lock()
+	f.hang = hang
+	f.mu.Unlock()
+
+	var once sync.Once
+
+	release := func() {
+		once.Do(func() {
+			f.mu.Lock()
+			if f.hang == hang {
+				f.hang = nil
+			}
+			f.mu.Unlock()
+			close(hang)
+		})
+	}
+	f.t.Cleanup(release)
+
+	return release
+}
+
+// waitHeld returns once a GetManagedObjects waits on a hold.
+func (f *fakeBlueZ) waitHeld(t *testing.T) {
+	t.Helper()
+
+	select {
+	case <-f.held:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no device list lookup started")
+	}
+}
+
+// markerDev is a paired, untrusted device that stays connected: its transport makes the agent
+// note it as playing and disconnect nobody, which tells a test that the signals before it are
+// handled.
+const markerDev = adapterPath + "/dev_M"
+
+// addMarker lists markerDev; handled needs it.
+func (f *fakeBlueZ) addMarker() {
+	f.mu.Lock()
+	f.devices = append(f.devices, device{path: markerDev, paired: true, trusted: false})
+	f.connected[markerDev] = true
+	f.mu.Unlock()
+}
+
+// handled returns once agent has handled every signal BlueZ sent before it.
+func (f *fakeBlueZ) handled(t *testing.T, agent *Agent) {
+	t.Helper()
+
+	f.mu.Lock()
+	transport := markerDev + dbus.ObjectPath(fmt.Sprintf("/sep1/fd%d", f.fds))
+	f.fds++
+	f.mu.Unlock()
+	f.emit("/", objectManagerIface+".InterfacesAdded", transport,
+		map[string]map[string]dbus.Variant{transportIface: {"State": dbus.MakeVariant("idle")}})
+	waitFor(t, func() bool {
+		agent.mu.Lock()
+		defer agent.mu.Unlock()
+
+		noted := agent.audioDevices[markerDev]
+		delete(agent.audioDevices, markerDev)
+
+		return noted
+	})
+}
+
+// firstDrops waits for a disconnect and returns the devices dropped so far.
+func (f *fakeBlueZ) firstDrops(t *testing.T) []dbus.ObjectPath {
+	t.Helper()
+	waitFor(t, func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+
+		return len(f.dropped) > 0
+	})
+
+	return f.takeDropped()
 }
 
 func (f *fakeBlueZ) takeDropped() []dbus.ObjectPath {
@@ -326,6 +486,17 @@ func (c *clock) add(d time.Duration) {
 
 func start(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
 	t.Helper()
+
+	agent, clk, ctx := launch(t, fake)
+	waitFor(t, agent.registered)
+
+	return agent, clk, ctx
+}
+
+// launch runs an agent on fake and returns once it has registered with BlueZ, before the
+// rest of its setup.
+func launch(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
+	t.Helper()
 	clk := &clock{mu: sync.Mutex{}, t: time.Unix(1_800_000_000, 0)}
 	agent := New(slog.New(slog.DiscardHandler), func() string { return "Keuken" })
 	agent.bus, agent.now = fake.bus.Addr, clk.now
@@ -339,8 +510,6 @@ func start(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("agent never registered")
 	}
-
-	waitFor(t, agent.registered)
 
 	return agent, clk, ctx
 }

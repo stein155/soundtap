@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -29,12 +30,15 @@ const signalBuffer = 32
 type Conn struct {
 	*dbus.Conn
 
-	signals chan *dbus.Signal
+	signals *queue
 }
 
 // Signals delivers the signals the connection's match rules let through, in the order
 // the bus sent them. When the reader falls signalBuffer behind, new signals are dropped.
-func (c *Conn) Signals() <-chan *dbus.Signal { return c.signals }
+func (c *Conn) Signals() <-chan *dbus.Signal { return c.signals.ch }
+
+// Dropped counts the signals dropped so far because the reader had fallen behind.
+func (c *Conn) Dropped() uint64 { return c.signals.dropped.Load() }
 
 // Done is closed when the connection ends: Close, the bus hanging up, or the context
 // Dial was given.
@@ -51,12 +55,16 @@ func (c *Conn) Call(
 
 // queue is the connection's signal handler: it runs on godbus's read goroutine, in
 // order, and never blocks it.
-type queue chan *dbus.Signal
+type queue struct {
+	ch      chan *dbus.Signal
+	dropped atomic.Uint64
+}
 
-func (q queue) DeliverSignal(_, _ string, s *dbus.Signal) {
+func (q *queue) DeliverSignal(_, _ string, s *dbus.Signal) {
 	select {
-	case q <- s:
+	case q.ch <- s:
 	default:
+		q.dropped.Add(1)
 	}
 }
 
@@ -69,7 +77,7 @@ var ErrTimeout = errors.New("dbus: no answer from the bus")
 func Dial(ctx context.Context, addr string, timeout time.Duration) (*Conn, error) {
 	life, cancel := context.WithCancel(ctx)
 	timer := time.AfterFunc(timeout, cancel) // closes the connection a stalled handshake holds
-	signals := make(queue, signalBuffer)
+	signals := &queue{ch: make(chan *dbus.Signal, signalBuffer), dropped: atomic.Uint64{}}
 
 	conn, err := dbus.Connect(addr, dbus.WithContext(life), dbus.WithSignalHandler(signals))
 	if !timer.Stop() {

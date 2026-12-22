@@ -77,8 +77,8 @@ func TestDialFailsWithoutABus(t *testing.T) {
 	}
 }
 
-// Signals arrive in order; a reader that falls behind loses the newest, and calls still
-// get their replies.
+// Signals arrive in order; a reader that falls behind loses the newest, counted, and calls
+// still get their replies.
 func TestSignalsInOrderAndBounded(t *testing.T) {
 	t.Parallel()
 
@@ -117,6 +117,10 @@ func TestSignalsInOrderAndBounded(t *testing.T) {
 
 	if !conn.HasName(cctx, conn.Names()[0]) {
 		t.Fatal("the bus does not know this connection")
+	}
+
+	if got := conn.Dropped(); got != 10 {
+		t.Fatalf("dropped %d signals, want 10", got)
 	}
 
 	for tick := range signalBuffer {

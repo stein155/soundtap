@@ -5,6 +5,8 @@ package bluez
 
 import (
 	"context"
+	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -27,7 +29,14 @@ const interfacesAddedArgs = 2
 // takeOver lets the trusted phone that just opened an audio link play alone (owner decision,
 // 2026-12-20): every other connected device is disconnected. It runs on the session's
 // signal loop, so decisions come one at a time; each reads BlueZ's connected list again,
-// and the phone whose link came last as seen here is the one left.
+// and the phone whose link came last is the one left. That list can already hold a phone
+// that connected after the newcomer, its transport's signal still queued behind this one: at
+// setup, on a loop running late, or a phone that left and came back. BlueZ sends every signal
+// before its reply to the list, and the queue takes signals in order, so a transport in the
+// list that the loop has not handled yet came after the newcomer's. Its device is left
+// alone, trusted or not: one that pairs in the window is trusted by its Paired signal, also
+// still queued, and then takes over with its own transport. A transport whose signal the
+// queue dropped is never handled; resync deals with it.
 //
 // The trigger is an A2DP transport appearing (InterfacesAdded with MediaTransport1), not
 // Device1 Connected: that is set for a bare ACL link, before any authentication, so a device
@@ -40,6 +49,18 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 		return
 	}
 
+	a.seen[sig.Body[0].(dbus.ObjectPath)] = a.gen //nolint:forcetypeassert // transportDevice checked it
+	a.evictFor(ctx, conn, newcomer, unseenOnly)
+}
+
+// unseenOnly makes evictFor spare only devices with a transport the loop has not handled.
+const unseenOnly = math.MaxUint64
+
+// evictFor disconnects every connected device but newcomer, if newcomer is a connected,
+// paired and trusted device in BlueZ's list. A connected and paired device with a transport
+// the loop has not handled, or handled in generation newerFrom or later, is left: it came
+// later than the newcomer.
+func (a *Agent) evictFor(ctx context.Context, conn *sysbus.Conn, newcomer dbus.ObjectPath, newerFrom uint64) {
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	objs, err := getManagedObjects(cctx, conn)
 
@@ -54,6 +75,15 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 		return
 	}
 
+	newer := map[dbus.ObjectPath]bool{}
+
+	for path, ifaces := range objs {
+		dev := transportOwner(path, ifaces)
+		if gen, ok := a.seen[path]; dev != "" && (!ok || gen >= newerFrom) {
+			newer[dev] = true
+		}
+	}
+
 	dev := objs[newcomer][deviceIface]
 	if !isTrue(dev["Connected"]) || !isTrue(dev["Paired"]) {
 		return
@@ -66,7 +96,7 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 	}
 
 	eachOnAdapter(objs, deviceIface, func(path dbus.ObjectPath, props map[string]dbus.Variant) {
-		if path == newcomer || !isTrue(props["Connected"]) {
+		if path == newcomer || !isTrue(props["Connected"]) || (newer[path] && isTrue(props["Paired"])) {
 			return
 		}
 
@@ -85,6 +115,109 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 			a.log.Warn("bluetooth takeover", "device", path, "err", err)
 		}
 	})
+}
+
+// followDrops ends the generation when the queue has dropped signals since last noticed,
+// and runs the resync then due once every signal before them is handled.
+func (a *Agent) followDrops(ctx context.Context, conn *sysbus.Conn) {
+	if d := conn.Dropped(); d != a.dropped {
+		a.dropped = d
+		if !a.resyncDue {
+			a.gen++
+			a.resyncDue = true
+		}
+	}
+
+	if !a.resyncDue || a.resyncWait || len(a.backlog) > 0 || len(conn.Signals()) > 0 {
+		return
+	}
+
+	err := a.resync(ctx, conn)
+	if err != nil {
+		a.log.Warn("bluetooth resync after dropped signals", "err", err)
+		// Bursts that drop signals during every lookup would otherwise start one lookup after
+		// another, the tick never run.
+		a.resyncWait = true
+
+		return
+	}
+
+	a.resyncDue = false
+}
+
+// errDroppedAgain ends a resync whose lookup saw more signals dropped: it runs again once
+// the queue is empty.
+var errDroppedAgain = errors.New("more signals were dropped during the lookup")
+
+// resync makes up for signals the queue dropped, once the loop has handled every signal
+// that came before them. A transport in BlueZ's list whose signal came during the lookup is
+// queued behind it, newer, and left to the loop. Any other transport the loop has not
+// handled lost its signal. Each such transport takes over now, leaving the others like it
+// and every transport handled since the drop was noticed: their order against a lost one is
+// unknown, so a newer phone may stay beside an older one but never loses to it. Transports
+// gone from the list are forgotten. A resync grants no trust: a phone whose Paired signal
+// was lost stays untrusted, and is paired again in a window (owner decision, 2026-12-22).
+func (a *Agent) resync(ctx context.Context, conn *sysbus.Conn) error {
+	cctx, cancel := context.WithTimeout(ctx, callTimeout)
+	objs, err := getManagedObjects(cctx, conn)
+
+	cancel()
+
+	if err != nil {
+		return err
+	}
+
+	pending := a.takeQueue(conn)
+	if conn.Dropped() != a.dropped {
+		return errDroppedAgain
+	}
+
+	seen := map[dbus.ObjectPath]uint64{}
+
+	var lost []dbus.ObjectPath
+
+	for path, ifaces := range objs {
+		if transportOwner(path, ifaces) == "" {
+			continue
+		}
+
+		if gen, ok := a.seen[path]; ok {
+			seen[path] = gen
+		} else if !pending[path] {
+			lost = append(lost, path)
+		}
+	}
+
+	a.seen = seen
+
+	for _, path := range lost {
+		a.evictFor(ctx, conn, deviceOf(path), a.gen)
+	}
+
+	for _, path := range lost {
+		a.seen[path] = a.gen
+	}
+
+	return nil
+}
+
+// takeQueue moves the signals waiting in the queue to the end of the backlog and returns the
+// transports they announce. BlueZ sends every signal before its reply, so after a lookup
+// they announce every transport in its answer that the loop has yet to handle, but for those
+// whose signal was dropped.
+func (a *Agent) takeQueue(conn *sysbus.Conn) map[dbus.ObjectPath]bool {
+	announced := map[dbus.ObjectPath]bool{}
+
+	for range len(conn.Signals()) {
+		sig := <-conn.Signals()
+		a.backlog = append(a.backlog, sig)
+
+		if transportDevice(sig) != "" {
+			announced[sig.Body[0].(dbus.ObjectPath)] = true //nolint:forcetypeassert // transportDevice checked it
+		}
+	}
+
+	return announced
 }
 
 // transportDevice is the device whose A2DP transport an InterfacesAdded signal announces
