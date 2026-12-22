@@ -43,7 +43,7 @@ neither.
 
 | Script | Lines | Verdict | Reason |
 |---|---|---|---|
-| `etc/init.d/soundtap` | 101, and 12 modules in `opt/soundtap/init` | stays, shrinks | Boot and supervision must work without soundtapd. Policy that only matters once soundtapd runs (snapserver choice, codec-script copy, identity) moves out as each part is touched. |
+| `etc/init.d/soundtap` | 103, and 12 modules in `opt/soundtap/init` | stays, shrinks | Boot and supervision must work without soundtapd. Policy that only matters once soundtapd runs (snapserver choice, codec-script copy, identity) moves out as each part is touched. |
 | `opt/soundtap/wifi.sh` | 600 | removed | Join, fallback, setup AP, regulatory country and DHCP are soundtapd's Wi-Fi manager over wpa_supplicant's control socket (ADR 0063). |
 | `opt/soundtap/wifi-event.sh` | 21 | removed | wpa_cli's action script; the manager takes the CONNECTED event from the control socket itself. |
 | `opt/soundtap/lan-allow.sh` | 100 | stays | The production filter's subnet set, called by the udhcpc hook, the init script's static ST20 `eth0` and the setup AP; `set -eu`, run by `os/tests/wifi/test_lan_allow.py`. |
