@@ -30,33 +30,6 @@ type Track struct {
 // empty reports whether nothing is known about the track.
 func (t Track) empty() bool { return t.Title == "" && t.Artist == "" && t.Album == "" }
 
-// OnTrack hands the connected phone's name and its track to set whenever they are read: on
-// each change BlueZ signals and on the agent's tick, so a phone that was already playing shows
-// too. want keeps the bus quiet while Bluetooth is not the source.
-func (a *Agent) OnTrack(want func() bool, set func(phone string, t Track)) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.wantTrack, a.setTrack = want, set
-}
-
-// OnPlayerStatus registers a callback for an AVRCP Status change, not a snapshot.
-func (a *Agent) OnPlayerStatus(fn func(status string)) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.playerStatus = fn
-}
-
-// OnPhoneChanged registers what runs when an AVRCP status comes from another phone than the
-// last one, before OnPlayerStatus hears that status.
-func (a *Agent) OnPhoneChanged(fn func()) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.phoneChanged = fn
-}
-
 // clearDevicePlayerStates lets a returning phone report its first AVRCP status again.
 func (a *Agent) clearDevicePlayerStates(device dbus.ObjectPath) {
 	a.mu.Lock()
@@ -92,28 +65,23 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 
 	previous, seen := a.playerStates[sig.Path]
 	a.playerStates[sig.Path] = status
-	want, callback := a.wantTrack, a.playerStatus
 	a.mu.Unlock()
 
 	if seen && previous == status {
 		return
 	}
 
-	if callback != nil && want != nil && want() {
+	if a.hooks.PlayerStatus != nil && a.hooks.WantTrack != nil && a.hooks.WantTrack() {
 		switch status {
 		case "playing", "paused", "stopped":
-			callback(status)
+			a.hooks.PlayerStatus(status)
 		default:
 		}
 	}
 }
 
 func (a *Agent) followTrack(ctx context.Context, conn *sysbus.Conn) {
-	a.mu.Lock()
-	want, set := a.wantTrack, a.setTrack
-	a.mu.Unlock()
-
-	if set == nil || !want() {
+	if a.hooks.SetTrack == nil || a.hooks.WantTrack == nil || !a.hooks.WantTrack() {
 		return
 	}
 
@@ -122,7 +90,7 @@ func (a *Agent) followTrack(ctx context.Context, conn *sysbus.Conn) {
 		return // keeps what it has: the next tick tries again
 	}
 
-	set(connectedPhone(objs), playingTrack(objs))
+	a.hooks.SetTrack(connectedPhone(objs), playingTrack(objs))
 }
 
 // eachOnAdapter calls f, in path order, with the path and properties of every object of

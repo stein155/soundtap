@@ -263,7 +263,7 @@ func runDaemon(opt options, serial string, log *slog.Logger) {
 		Multiroom: multiroomOptions(),
 		Firmware:  firmwareOptions(life, disp, func() { quietForInstall(speakerState) }),
 		Setup:     setupOptions(life, opt.home, wifiConf, log, stockLookups, set, presets),
-		Bluetooth: bluetoothOptions(ctx, log),
+		Bluetooth: bluetoothOptions(ctx, speakerState, log),
 		Panel:     panelOptions(disp, log),
 		Changed:   changes,
 		MQTT:      mqttBridge,
@@ -494,14 +494,14 @@ func panelOptions(disp *display.Manager, log *slog.Logger) web.PanelOptions {
 
 // bluetoothOptions reach BlueZ. Only a speaker has BlueZ and bt.sh. Off-speaker the
 // endpoints stay honest about there being no Bluetooth rather than shelling out to nothing.
-func bluetoothOptions(ctx context.Context, log *slog.Logger) web.BluetoothOptions {
+func bluetoothOptions(ctx context.Context, speakerState *speakerstate.Speaker, log *slog.Logger) web.BluetoothOptions {
 	opts := web.BluetoothOptions{Bus: nil, Pair: nil, Clear: nil, Forget: nil, Paired: nil}
 	if !onFirmware() {
 		return opts
 	}
 
 	opts.Bus = bluetoothBus
-	if agent := bluetoothAgent(ctx, log); agent != nil {
+	if agent := bluetoothAgent(ctx, speakerState, log); agent != nil {
 		opts.Pair, opts.Clear = agent.Pair, func(ctx context.Context) error {
 			_, err := agent.Clear(ctx)
 			if err != nil {

@@ -29,9 +29,15 @@ type standbyRig struct {
 
 func newStandbyRig(t *testing.T, source string) *standbyRig {
 	t.Helper()
-	fake := twoPhones(t)
-	agent, _, ctx := start(t, fake)
 
+	return newStandbyRigWith(t, source, func(*standbyRig, *Hooks) {})
+}
+
+// newStandbyRigWith is newStandbyRig with more hooks, which more sets on the rig.
+func newStandbyRigWith(t *testing.T, source string, more func(*standbyRig, *Hooks)) *standbyRig {
+	t.Helper()
+	fake := twoPhones(t)
+	ctx := t.Context()
 	speaker := speakerstate.New()
 
 	err := speaker.SetSource(ctx, source)
@@ -46,15 +52,17 @@ func newStandbyRig(t *testing.T, source string) *standbyRig {
 		return btctl.AudioConnected(ctx, bus)
 	}, func() bool { return false }, testGrace, slog.Default())
 	left := make(chan struct{}, 10)
-
-	agent.OnPhoneLeft(func(back <-chan struct{}) func() {
+	rig := &standbyRig{fake: fake, agent: nil, speaker: speaker, left: left}
+	hooks := noHooks()
+	hooks.PhoneLeft = func(back <-chan struct{}) func() {
 		run := hook(back)
 
 		left <- struct{}{}
 
 		return run
-	})
-	rig := &standbyRig{fake: fake, agent: agent, speaker: speaker, left: left}
+	}
+	more(rig, &hooks)
+	rig.agent, _, _ = startWith(t, fake, hooks)
 	rig.connect(t, phoneA)
 
 	return rig
@@ -395,16 +403,16 @@ func TestHandoffStartsUngatedIntegration(t *testing.T) {
 func handoffAfterLocalPause(t *testing.T, arrive func(*testing.T, *standbyRig)) {
 	t.Helper()
 
-	rig := newStandbyRig(t, "BLUETOOTH")
 	statuses := make(chan string, 10)
+	rig := newStandbyRigWith(t, "BLUETOOTH", func(rig *standbyRig, hooks *Hooks) {
+		hooks.WantTrack, hooks.SetTrack = func() bool { return true }, func(string, Track) {}
+		hooks.PlayerStatus = func(status string) {
+			rig.speaker.BluetoothStatusChanged(status)
 
-	rig.agent.OnTrack(func() bool { return true }, func(string, Track) {})
-	rig.agent.OnPlayerStatus(func(status string) {
-		rig.speaker.BluetoothStatusChanged(status)
-
-		statuses <- status
+			statuses <- status
+		}
+		hooks.PhoneChanged = rig.speaker.BluetoothPhoneChanged
 	})
-	rig.agent.OnPhoneChanged(rig.speaker.BluetoothPhoneChanged)
 
 	status := func(phone dbus.ObjectPath, value string) {
 		t.Helper()

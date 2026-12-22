@@ -76,7 +76,7 @@ Alternatives that lost:
 
 - `app/internal/sysbus/sysbus.go`: `sysbus.Dial` and `sysbus.Conn`.
 - `app/internal/bluez/agent.go`: `bluez.Agent` (`Agent.Run`, `Agent.Pair`, `Agent.Clear`) and the
-  answers in `Agent.decide`; `bluez.Agent.OnTrack` and
+  answers in `Agent.decide`; `bluez.Hooks` and
   `app/internal/bluez/linklost.go`.
 - `app/internal/btctl/btctl.go`: `btctl.Paired` and `btctl.Remove`.
 - `app/cmd/soundtapd/bluetooth.go:bluetoothAgent`: the model gate and start.

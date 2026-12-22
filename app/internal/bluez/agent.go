@@ -77,12 +77,39 @@ func rejected() *dbus.Error {
 	return dbus.NewError("org.bluez.Error.Rejected", []any{"not in a pairing window"})
 }
 
+// Hooks are how the agent tells the daemon what happens on Bluetooth. They are fixed by New,
+// before Run starts, and any of them may be nil.
+type Hooks struct {
+	// WantTrack keeps the bus quiet while Bluetooth is not the source: SetTrack and
+	// PlayerStatus are only called while it says yes.
+	WantTrack func() bool
+	// SetTrack gets the connected phone's name and its track whenever they are read: on each
+	// change BlueZ signals and on the agent's tick, so a phone that was already playing shows
+	// too.
+	SetTrack func(phone string, t Track)
+	// PlayerStatus hears an AVRCP Status change, not a snapshot.
+	PlayerStatus func(status string)
+	// PhoneChanged runs when an AVRCP status comes from another phone than the last one,
+	// before PlayerStatus hears that status.
+	PhoneChanged func()
+	// Paired runs once a device has paired and been trusted in the window, so the speaker can
+	// stay on Bluetooth for the new phone (owner decision, 2026-12-01).
+	Paired func()
+	// LinkLost runs when a connected device's link times out. Stock retries the paired list
+	// then. The Connected property independently triggers PhoneLeft.
+	LinkLost func()
+	// PhoneLeft runs when an audio device disconnects. The channel closes on reconnection;
+	// the func it returns, if any, runs on its own goroutine.
+	PhoneLeft func(back <-chan struct{}) func()
+}
+
 // Agent keeps BlueZ in line with the pairing policy. The zero value is not usable; use New.
 type Agent struct {
-	log  *slog.Logger
-	now  func() time.Time
-	bus  string
-	name func() string
+	log   *slog.Logger
+	now   func() time.Time
+	bus   string
+	name  func() string
+	hooks Hooks
 
 	mu      sync.Mutex
 	conn    *sysbus.Conn // nil while BlueZ or the bus is away
@@ -90,25 +117,22 @@ type Agent struct {
 	closing bool         // the window ended but closing it has not worked yet
 	alias   string       // what the adapter was told
 
-	wantTrack    func() bool // see OnTrack
-	setTrack     func(string, Track)
-	playerStatus func(string) // see OnPlayerStatus
 	playerStates map[dbus.ObjectPath]string
-	linkLost     func()                       // see OnLinkLost
-	phoneLeft    func(<-chan struct{}) func() // see OnPhoneLeft
 	phoneBack    chan struct{}
 	departed     map[dbus.ObjectPath]bool
 	audioDevices map[dbus.ObjectPath]bool
-	phone        dbus.ObjectPath // the device of the last AVRCP status, see notePhone
-	phoneChanged func()          // see OnPhoneChanged
-	paired       func()          // see OnPaired
+	phone        dbus.ObjectPath               // the device of the last AVRCP status, see notePhone
+	takenOver    map[dbus.ObjectPath]time.Time // see takeOver: devices it disconnected, until when
 
-	takenOver map[dbus.ObjectPath]time.Time // see takeOver: devices it disconnected, until when
-	// The session loop alone touches the rest. backlog holds the signals setup or a resync took
-	// off the queue to see which transports in BlueZ's list are still to be handled; the loop handles
-	// them, in order, before the queue. seen holds the transports the loop has handled or
-	// found at setup, each with the generation it was in; a generation ends when the queue
-	// is noticed to have dropped signals, and resync, due then, runs once the queue is empty.
+	loop loopState
+}
+
+// loopState is what the session loop alone touches. backlog holds the signals setup or a
+// resync took off the queue to see which transports in BlueZ's list are still to be handled;
+// the loop handles them, in order, before the queue. seen holds the transports the loop has
+// handled or found at setup, each with the generation it was in; a generation ends when the
+// queue is noticed to have dropped signals, and resync, due then, runs once the queue is empty.
+type loopState struct {
 	backlog   []*dbus.Signal
 	seen      map[dbus.ObjectPath]uint64
 	gen       uint64
@@ -120,16 +144,16 @@ type Agent struct {
 
 // New returns an agent for the system bus. name gives the speaker's name for the adapter's
 // alias, as phones list it.
-func New(log *slog.Logger, name func() string) *Agent {
+func New(log *slog.Logger, name func() string, hooks Hooks) *Agent {
 	return &Agent{
-		log: log, now: time.Now, bus: sysbus.Address, name: name,
+		log: log, now: time.Now, bus: sysbus.Address, name: name, hooks: hooks,
 		mu: sync.Mutex{}, conn: nil, until: time.Time{}, closing: false, alias: "",
-		wantTrack: nil, setTrack: nil, playerStatus: nil, playerStates: nil,
-		linkLost: nil, phoneLeft: nil, phone: "", phoneChanged: nil, paired: nil,
-		takenOver: map[dbus.ObjectPath]time.Time{}, phoneBack: make(chan struct{}),
-		departed: map[dbus.ObjectPath]bool{}, audioDevices: map[dbus.ObjectPath]bool{},
-		backlog: nil, seen: map[dbus.ObjectPath]uint64{}, gen: 0, dropped: 0, resyncDue: false,
-		resyncWait: false,
+		playerStates: nil, phoneBack: make(chan struct{}), departed: map[dbus.ObjectPath]bool{},
+		audioDevices: map[dbus.ObjectPath]bool{}, phone: "", takenOver: map[dbus.ObjectPath]time.Time{},
+		loop: loopState{
+			backlog: nil, seen: map[dbus.ObjectPath]uint64{}, gen: 0, dropped: 0, resyncDue: false,
+			resyncWait: false,
+		},
 	}
 }
 
@@ -271,9 +295,9 @@ func (a *Agent) session(ctx context.Context) error {
 	for {
 		a.followDrops(ctx, conn)
 
-		if len(a.backlog) > 0 && ctx.Err() == nil {
-			sig := a.backlog[0]
-			a.backlog = a.backlog[1:]
+		if len(a.loop.backlog) > 0 && ctx.Err() == nil {
+			sig := a.loop.backlog[0]
+			a.loop.backlog = a.loop.backlog[1:]
 
 			err := a.handleSignal(ctx, conn, sig)
 			if err != nil {
@@ -424,7 +448,7 @@ func (a *Agent) tick(ctx context.Context, conn *sysbus.Conn) {
 	closing := a.closing
 	a.mu.Unlock()
 
-	a.resyncWait = false
+	a.loop.resyncWait = false
 
 	if closing {
 		err := setProp(ctx, conn, adapterPath, "org.bluez.Adapter1", "Discoverable", false)
@@ -521,12 +545,8 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 	// Pairing selects Bluetooth: a phone that leaves before its audio starts ends it too.
 	a.ownAudio(sig.Path)
 
-	a.mu.Lock()
-	onPaired := a.paired
-	a.mu.Unlock()
-
-	if onPaired != nil {
-		onPaired()
+	if a.hooks.Paired != nil {
+		a.hooks.Paired()
 	}
 }
 
@@ -734,16 +754,16 @@ func (a *Agent) rememberAudio(ctx context.Context, conn *sysbus.Conn) error {
 	// ones announce are the loop's to handle; the list's other transports count as seen. If
 	// signals were dropped, any of those may be newer, its signal lost: they stay unseen, so
 	// takeovers leave them, and the resync finds their order unknown.
-	a.backlog = nil
+	a.loop.backlog = nil
 	announced := a.takeQueue(conn)
-	a.dropped = conn.Dropped()
-	a.resyncDue = a.dropped > 0
-	a.resyncWait = false
-	a.seen = map[dbus.ObjectPath]uint64{}
+	a.loop.dropped = conn.Dropped()
+	a.loop.resyncDue = a.loop.dropped > 0
+	a.loop.resyncWait = false
+	a.loop.seen = map[dbus.ObjectPath]uint64{}
 
 	for path, ifaces := range objs {
-		if transportOwner(path, ifaces) != "" && !announced[path] && !a.resyncDue {
-			a.seen[path] = a.gen
+		if transportOwner(path, ifaces) != "" && !announced[path] && !a.loop.resyncDue {
+			a.loop.seen[path] = a.loop.gen
 		}
 	}
 
@@ -792,13 +812,13 @@ func (a *Agent) deviceConnectionChanged(path dbus.ObjectPath, changed map[string
 		a.departed[path] = true
 	}
 
-	left, back := a.phoneLeft, a.phoneBack
+	back := a.phoneBack
 	a.mu.Unlock()
 
 	if known && !taken {
 		var run func()
-		if left != nil {
-			run = left(back)
+		if a.hooks.PhoneLeft != nil {
+			run = a.hooks.PhoneLeft(back)
 		}
 
 		if run == nil {
@@ -835,7 +855,7 @@ func (a *Agent) deviceRemoved(sig *dbus.Signal) {
 	ifaces, _ := sig.Body[1].([]string)
 
 	if slices.Contains(ifaces, transportIface) {
-		delete(a.seen, path)
+		delete(a.loop.seen, path)
 	}
 
 	if slices.Contains(ifaces, deviceIface) {

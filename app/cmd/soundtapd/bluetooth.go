@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/bluez"
+	"github.com/stein155/soundtap/app/internal/btstandby"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
@@ -25,14 +26,28 @@ import (
 const btPairedInfo = "/var/lib/bluetooth/*/*/info"
 
 // bluetoothAgent starts soundtapd's BlueZ pairing agent once, on a model with Bluetooth
-// (ADR 0114); nil elsewhere. bt.sh starts bluetoothd; the agent waits for it.
-func bluetoothAgent(ctx context.Context, log *slog.Logger) *bluez.Agent {
+// (ADR 0114), with what it reports wired to speaker; nil elsewhere. bt.sh starts
+// bluetoothd; the agent waits for it.
+func bluetoothAgent(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) *bluez.Agent {
 	btAgentOnce.Do(func() {
 		if !onFirmware() || !slices.Contains(board.UserSources, sourceBluetooth) {
 			return
 		}
 
-		btAgent = bluez.New(log.With("comp", "bt-agent"), speakerNameForBluetooth)
+		btAgent = bluez.New(log.With("comp", "bt-agent"), speakerNameForBluetooth, bluez.Hooks{
+			WantTrack: func() bool { return speaker.StatusSnapshot().Source == sourceBluetooth },
+			SetTrack: func(phone string, track bluez.Track) {
+				speaker.SetBluetoothTrack(phone, track.Title, track.Artist, track.Album, track.Player)
+			},
+			PlayerStatus: speaker.BluetoothStatusChanged,
+			PhoneChanged: speaker.BluetoothPhoneChanged,
+			Paired:       func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) },
+			LinkLost:     func() { recallLostPhone(ctx, speaker, log) },
+			PhoneLeft: btstandby.WhenPhoneLeft(ctx, speaker,
+				func() (bool, bool) { return bluetoothPhoneConnection(ctx) },
+				func() bool { return firmwareActive.Load() || bcoUpdating() },
+				phoneLeftGrace, log.With("comp", "bt-follow")),
+		})
 
 		goSafe("bt-agent", func() { btAgent.Run(ctx) })
 	})
@@ -105,20 +120,8 @@ func wireBluetoothPair(ctx context.Context, speaker *speakerstate.Speaker, log *
 	// The Bluetooth key's press-and-hold opens the pairing window (ADR 0055).
 	var btPair func()
 
-	if agent := bluetoothAgent(ctx, log); agent != nil {
+	if agent := bluetoothAgent(ctx, speaker, log); agent != nil {
 		frontPanel.Pairing = agent.Pairing
-		playingBluetooth := func() bool { return speaker.StatusSnapshot().Source == sourceBluetooth }
-		agent.OnTrack(playingBluetooth, func(phone string, track bluez.Track) {
-			speaker.SetBluetoothTrack(phone, track.Title, track.Artist, track.Album, track.Player)
-		})
-		agent.OnPlayerStatus(speaker.BluetoothStatusChanged)
-		agent.OnPhoneChanged(speaker.BluetoothPhoneChanged)
-		agent.OnPaired(func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) })
-		agent.OnLinkLost(func() { recallLostPhone(ctx, speaker, log) })
-		agent.OnPhoneLeft(standbyWhenPhoneLeft(ctx, speaker,
-			func() (bool, bool) { return bluetoothPhoneConnection(ctx) },
-			func() bool { return firmwareActive.Load() || bcoUpdating() },
-			phoneLeftGrace, log.With("comp", "bt-follow")))
 
 		btPair = func() {
 			cctx, cancel := context.WithTimeout(ctx, bluetoothPairTimeout)

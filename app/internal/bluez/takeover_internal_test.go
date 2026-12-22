@@ -110,10 +110,10 @@ func TestHungBlueZDoesNotBlockTheLoop(t *testing.T) {
 	t.Parallel()
 
 	fake := twoPhones(t)
-	agent, _, _ := start(t, fake)
 	lost := make(chan struct{}, 1)
-
-	agent.OnLinkLost(func() { lost <- struct{}{} })
+	hooks := noHooks()
+	hooks.LinkLost = func() { lost <- struct{}{} }
+	startWith(t, fake, hooks)
 
 	hang := make(chan struct{})
 
@@ -143,17 +143,17 @@ func TestNoStandbyDuringTakeover(t *testing.T) {
 
 	fake := twoPhones(t)
 	fake.addMarker()
-	fake.dropReason = reasonRemote // the worst case: what OnPhoneLeft answers with standby
-	agent, _, _ := start(t, fake)
+	fake.dropReason = reasonRemote // the worst case: what PhoneLeft answers with standby
 	left, lost := make(chan struct{}, 4), make(chan struct{}, 4)
-
-	// The loop calls OnPhoneLeft itself; OnLinkLost could only come with a timeout reason.
-	agent.OnPhoneLeft(func(<-chan struct{}) func() {
+	hooks := noHooks()
+	// The loop calls PhoneLeft itself; LinkLost could only come with a timeout reason.
+	hooks.PhoneLeft = func(<-chan struct{}) func() {
 		left <- struct{}{}
 
 		return nil
-	})
-	agent.OnLinkLost(func() { lost <- struct{}{} })
+	}
+	hooks.LinkLost = func() { lost <- struct{}{} }
+	agent, _, _ := startWith(t, fake, hooks)
 
 	fake.connect(phoneA)
 	fake.handled(t, agent) // A is the phone that plays when B comes
@@ -163,9 +163,9 @@ func TestNoStandbyDuringTakeover(t *testing.T) {
 
 	select {
 	case <-left:
-		t.Fatal("the phone disconnected for a takeover reached OnPhoneLeft")
+		t.Fatal("the phone disconnected for a takeover reached Hooks.PhoneLeft")
 	case <-lost:
-		t.Fatal("the phone disconnected for a takeover reached OnLinkLost")
+		t.Fatal("the phone disconnected for a takeover reached Hooks.LinkLost")
 	default:
 	}
 
@@ -180,7 +180,7 @@ func TestNoStandbyDuringTakeover(t *testing.T) {
 	select {
 	case <-left:
 	case <-time.After(5 * time.Second):
-		t.Fatal("the only phone leaving did not reach OnPhoneLeft")
+		t.Fatal("the only phone leaving did not reach Hooks.PhoneLeft")
 	}
 }
 
@@ -254,7 +254,7 @@ func TestTakeoverAtSetupKeepsTheLaterPhone(t *testing.T) {
 
 	fake := twoPhones(t)
 	release := fake.holdObjects()
-	agent, _, _ := launch(t, fake) // subscribed; setup waits for the device list
+	agent, _, _ := launch(t, fake, noHooks()) // subscribed; setup waits for the device list
 
 	fake.connect(phoneA)
 	fake.connect(phoneB)
@@ -437,7 +437,7 @@ func TestTakeoverAtSetupWithDroppedSignalsKeepsBothPhones(t *testing.T) {
 
 	fake := twoPhones(t)
 	release := fake.holdObjects()
-	agent, _, _ := launch(t, fake) // subscribed; setup waits for the device list
+	agent, _, _ := launch(t, fake, noHooks()) // subscribed; setup waits for the device list
 
 	fake.connect(phoneA)
 

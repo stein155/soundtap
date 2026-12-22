@@ -14,10 +14,10 @@ import (
 func TestLinkLostOnlyOnTimeout(t *testing.T) {
 	t.Parallel()
 
-	agent := New(slog.New(slog.DiscardHandler), func() string { return "x" })
 	hit := make(chan struct{}, 4)
-
-	agent.OnLinkLost(func() { hit <- struct{}{} })
+	hooks := noHooks()
+	hooks.LinkLost = func() { hit <- struct{}{} }
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "x" }, hooks)
 
 	sig := func(reason string) {
 		agent.deviceDisconnected(&dbus.Signal{
@@ -35,12 +35,12 @@ func TestLinkLostOnlyOnTimeout(t *testing.T) {
 	select {
 	case <-hit:
 	case <-time.After(time.Second):
-		t.Fatal("timeout did not call OnLinkLost")
+		t.Fatal("timeout did not call Hooks.LinkLost")
 	}
 
 	select {
 	case <-hit:
-		t.Fatal("a non-timeout disconnect called OnLinkLost")
+		t.Fatal("a non-timeout disconnect called Hooks.LinkLost")
 	case <-time.After(50 * time.Millisecond):
 	}
 }
@@ -50,16 +50,16 @@ func TestLinkLostOverTheBus(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake(t)
-	agent, _, _ := start(t, fake)
 	hit := make(chan struct{}, 1)
-
-	agent.OnLinkLost(func() { hit <- struct{}{} })
+	hooks := noHooks()
+	hooks.LinkLost = func() { hit <- struct{}{} }
+	startWith(t, fake, hooks)
 	fake.emit(adapterPath+"/dev_X", deviceIface+".Disconnected", reasonTimeout, "Connection timed out")
 
 	select {
 	case <-hit:
 	case <-time.After(5 * time.Second):
-		t.Fatal("a Disconnected signal from BlueZ did not call OnLinkLost")
+		t.Fatal("a Disconnected signal from BlueZ did not call Hooks.LinkLost")
 	}
 }
 
@@ -68,10 +68,10 @@ func TestConnectedFalseCallsPhoneLeft(t *testing.T) {
 	t.Parallel()
 
 	fake := twoPhones(t)
-	agent, _, _ := start(t, fake)
 	left := make(chan struct{}, 2)
-
-	agent.OnPhoneLeft(func(<-chan struct{}) func() { return func() { left <- struct{}{} } })
+	hooks := noHooks()
+	hooks.PhoneLeft = func(<-chan struct{}) func() { return func() { left <- struct{}{} } }
+	agent, _, _ := startWith(t, fake, hooks)
 	fake.connect(phoneA)
 
 	waitFor(t, func() bool {
@@ -86,7 +86,7 @@ func TestConnectedFalseCallsPhoneLeft(t *testing.T) {
 	select {
 	case <-left:
 	case <-time.After(5 * time.Second):
-		t.Fatal("Connected=false did not call OnPhoneLeft")
+		t.Fatal("Connected=false did not call Hooks.PhoneLeft")
 	}
 }
 
@@ -95,11 +95,11 @@ func TestLinkLossAlsoCallsPhoneLeft(t *testing.T) {
 	t.Parallel()
 
 	fake := twoPhones(t)
-	agent, _, _ := start(t, fake)
 	left, lost := make(chan struct{}, 1), make(chan struct{}, 1)
-
-	agent.OnPhoneLeft(func(<-chan struct{}) func() { return func() { left <- struct{}{} } })
-	agent.OnLinkLost(func() { lost <- struct{}{} })
+	hooks := noHooks()
+	hooks.PhoneLeft = func(<-chan struct{}) func() { return func() { left <- struct{}{} } }
+	hooks.LinkLost = func() { lost <- struct{}{} }
+	agent, _, _ := startWith(t, fake, hooks)
 
 	fake.mu.Lock()
 	fake.dropReason = reasonTimeout
@@ -128,19 +128,19 @@ func TestReconnectCancelsPhoneLeft(t *testing.T) {
 	t.Parallel()
 
 	fake := twoPhones(t)
-	agent, _, ctx := start(t, fake)
 	left := make(chan (<-chan struct{}), 1)
-
-	agent.OnPhoneLeft(func(back <-chan struct{}) func() {
+	hooks := noHooks()
+	hooks.PhoneLeft = func(back <-chan struct{}) func() {
 		return func() {
 			left <- back
 
 			select {
 			case <-back:
-			case <-ctx.Done():
+			case <-t.Context().Done():
 			}
 		}
-	})
+	}
+	agent, _, _ := startWith(t, fake, hooks)
 	fake.connect(phoneA)
 
 	waitFor(t, func() bool {

@@ -4,6 +4,7 @@
 package bluez
 
 import (
+	"log/slog"
 	"maps"
 	"testing"
 
@@ -116,4 +117,39 @@ func TestConnectedPhone(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Hooks are in place before Run starts, so they hear setup's own track read: a phone that
+// already plays when soundtapd starts shows at once, not from the next tick on.
+func TestHooksHearSetup(t *testing.T) {
+	t.Parallel()
+
+	read := make(chan struct{}, 1)
+	hooks := noHooks()
+	hooks.WantTrack = func() bool { return true }
+	hooks.SetTrack = func(string, Track) {
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+	}
+	startWith(t, newFake(t), hooks) // returns once registered, which is after setup
+
+	select {
+	case <-read:
+	default:
+		t.Fatal("setup's track read did not reach Hooks.SetTrack")
+	}
+}
+
+// Any hook may be nil: SetTrack without WantTrack does not read the track, and does not
+// panic. Before the Hooks struct, one setter set both, so this pair could not happen.
+func TestFollowTrackWithoutWantTrack(t *testing.T) {
+	t.Parallel()
+
+	hooks := noHooks()
+	hooks.SetTrack = func(string, Track) { t.Error("SetTrack called without WantTrack") }
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "x" }, hooks)
+
+	agent.followTrack(t.Context(), nil) // nil conn: a read would fail, the guard returns first
 }

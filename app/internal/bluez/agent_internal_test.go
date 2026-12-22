@@ -487,7 +487,14 @@ func (c *clock) add(d time.Duration) {
 func start(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
 	t.Helper()
 
-	agent, clk, ctx := launch(t, fake)
+	return startWith(t, fake, noHooks())
+}
+
+// startWith is start with hooks.
+func startWith(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, context.Context) {
+	t.Helper()
+
+	agent, clk, ctx := launch(t, fake, hooks)
 	waitFor(t, agent.registered)
 
 	return agent, clk, ctx
@@ -495,10 +502,10 @@ func start(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
 
 // launch runs an agent on fake and returns once it has registered with BlueZ, before the
 // rest of its setup.
-func launch(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
+func launch(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, context.Context) {
 	t.Helper()
 	clk := &clock{mu: sync.Mutex{}, t: time.Unix(1_800_000_000, 0)}
-	agent := New(slog.New(slog.DiscardHandler), func() string { return "Keuken" })
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "Keuken" }, hooks)
 	agent.bus, agent.now = fake.bus.Addr, clk.now
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -512,6 +519,22 @@ func launch(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
 	}
 
 	return agent, clk, ctx
+}
+
+// noHooks is an agent that tells nobody anything; a test sets the hooks it follows.
+func noHooks() Hooks {
+	return Hooks{
+		WantTrack: nil, SetTrack: nil, PlayerStatus: nil, PhoneChanged: nil, Paired: nil, LinkLost: nil,
+		PhoneLeft: nil,
+	}
+}
+
+// trackHooks wants the track and hands each AVRCP status to status.
+func trackHooks(status func(string)) Hooks {
+	hooks := noHooks()
+	hooks.WantTrack, hooks.SetTrack, hooks.PlayerStatus = func() bool { return true }, func(string, Track) {}, status
+
+	return hooks
 }
 
 func waitFor(t *testing.T, ok func() bool) {
@@ -612,12 +635,11 @@ func TestWindowPairTrustAndClose(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake(t)
-	agent, clk, ctx := start(t, fake)
-	fake.takeSets()
-
 	paired := make(chan struct{}, 2)
-
-	agent.OnPaired(func() { paired <- struct{}{} })
+	hooks := noHooks()
+	hooks.Paired = func() { paired <- struct{}{} }
+	agent, clk, ctx := startWith(t, fake, hooks)
+	fake.takeSets()
 
 	err := agent.Pair(ctx)
 	if err != nil {
@@ -660,7 +682,7 @@ func TestWindowPairTrustAndClose(t *testing.T) {
 	select {
 	case <-paired:
 	case <-time.After(5 * time.Second):
-		t.Fatal("a pairing in the window did not reach OnPaired")
+		t.Fatal("a pairing in the window did not reach Hooks.Paired")
 	}
 
 	clk.add(afterPair + time.Second)
@@ -683,10 +705,11 @@ func TestPairedOutsideTheWindowIsNotTrusted(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake(t)
-	agent, _, _ := start(t, fake)
+	hooks := noHooks()
+	hooks.Paired = func() { t.Error("a pairing outside the window reached Hooks.Paired") }
+	startWith(t, fake, hooks)
 	fake.takeSets()
 
-	agent.OnPaired(func() { t.Error("a pairing outside the window reached OnPaired") })
 	fake.emit(adapterPath+"/dev_X", propsIface+".PropertiesChanged", deviceIface,
 		map[string]dbus.Variant{"Paired": dbus.MakeVariant(true)}, []string{})
 	time.Sleep(200 * time.Millisecond)
@@ -750,7 +773,7 @@ func TestClear(t *testing.T) {
 func TestPairWithoutBlueZ(t *testing.T) {
 	t.Parallel()
 
-	agent := New(slog.New(slog.DiscardHandler), func() string { return "" })
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "" }, noHooks())
 
 	err := agent.Pair(context.Background())
 	if !errors.Is(err, ErrNotRunning) {
@@ -778,23 +801,20 @@ func TestPlayerResumeSignalOpensPausedAudio(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake(t)
-	agent, _, ctx := start(t, fake)
 	speaker := speakerstate.New()
 
-	err := speaker.SetSource(ctx, "BLUETOOTH")
+	err := speaker.SetSource(t.Context(), "BLUETOOTH")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	agent.OnTrack(func() bool { return speaker.StatusSnapshot().Source == "BLUETOOTH" }, func(string, Track) {})
-
 	statuses := make(chan string, 3)
-
-	agent.OnPlayerStatus(func(status string) {
+	_, _, ctx := startWith(t, fake, trackHooks(func(status string) {
 		speaker.BluetoothStatusChanged(status)
 
 		statuses <- status
-	})
+	}))
+
 	speaker.ApplyKey("PAUSE")
 
 	mixer := audio.NewMixer(io.Discard, true)
@@ -873,16 +893,14 @@ func TestPlayerResumeSignalAfterPauseTimeout(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake(t)
-	agent, _, ctx := start(t, fake)
 	speaker := speakerstate.New()
 
-	err := speaker.SetSource(ctx, "BLUETOOTH")
+	err := speaker.SetSource(t.Context(), "BLUETOOTH")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	agent.OnTrack(func() bool { return speaker.StatusSnapshot().Source == "BLUETOOTH" }, func(string, Track) {})
-	agent.OnPlayerStatus(speaker.BluetoothStatusChanged)
+	startWith(t, fake, trackHooks(speaker.BluetoothStatusChanged))
 	speaker.ApplyKey("PAUSE")
 	time.Sleep(2100 * time.Millisecond)
 	fake.emit(adapterPath+"/dev_X/player0", propsIface+".PropertiesChanged", playerIface,
@@ -893,12 +911,10 @@ func TestPlayerResumeSignalAfterPauseTimeout(t *testing.T) {
 func TestPlayerStatusDeduplicatesPerConnection(t *testing.T) {
 	t.Parallel()
 
-	agent := New(slog.New(slog.DiscardHandler), func() string { return "" })
-	agent.OnTrack(func() bool { return true }, func(string, Track) {})
-
 	var statuses []string
 
-	agent.OnPlayerStatus(func(status string) { statuses = append(statuses, status) })
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "" },
+		trackHooks(func(status string) { statuses = append(statuses, status) }))
 
 	player := adapterPath + "/dev_X/player0"
 	signal := &dbus.Signal{Sender: "", Path: player, Name: "", Body: []any{
@@ -922,12 +938,10 @@ func TestPlayerStatusDeduplicatesPerConnection(t *testing.T) {
 func TestPlayerStatusAfterPropertyOnlyDisconnect(t *testing.T) {
 	t.Parallel()
 
-	agent := New(slog.New(slog.DiscardHandler), func() string { return "" })
-	agent.OnTrack(func() bool { return true }, func(string, Track) {})
-
 	var statuses []string
 
-	agent.OnPlayerStatus(func(status string) { statuses = append(statuses, status) })
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "" },
+		trackHooks(func(status string) { statuses = append(statuses, status) }))
 
 	player := phoneA + "/player0"
 	signal := &dbus.Signal{Sender: "", Path: player, Name: "", Body: []any{

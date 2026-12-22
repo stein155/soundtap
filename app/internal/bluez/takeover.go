@@ -49,7 +49,7 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 		return
 	}
 
-	a.seen[sig.Body[0].(dbus.ObjectPath)] = a.gen //nolint:forcetypeassert // transportDevice checked it
+	a.loop.seen[sig.Body[0].(dbus.ObjectPath)] = a.loop.gen //nolint:forcetypeassert // transportDevice checked it
 	a.evictFor(ctx, conn, newcomer, unseenOnly)
 }
 
@@ -79,7 +79,7 @@ func (a *Agent) evictFor(ctx context.Context, conn *sysbus.Conn, newcomer dbus.O
 
 	for path, ifaces := range objs {
 		dev := transportOwner(path, ifaces)
-		if gen, ok := a.seen[path]; dev != "" && (!ok || gen >= newerFrom) {
+		if gen, ok := a.loop.seen[path]; dev != "" && (!ok || gen >= newerFrom) {
 			newer[dev] = true
 		}
 	}
@@ -120,15 +120,15 @@ func (a *Agent) evictFor(ctx context.Context, conn *sysbus.Conn, newcomer dbus.O
 // followDrops ends the generation when the queue has dropped signals since last noticed,
 // and runs the resync then due once every signal before them is handled.
 func (a *Agent) followDrops(ctx context.Context, conn *sysbus.Conn) {
-	if d := conn.Dropped(); d != a.dropped {
-		a.dropped = d
-		if !a.resyncDue {
-			a.gen++
-			a.resyncDue = true
+	if d := conn.Dropped(); d != a.loop.dropped {
+		a.loop.dropped = d
+		if !a.loop.resyncDue {
+			a.loop.gen++
+			a.loop.resyncDue = true
 		}
 	}
 
-	if !a.resyncDue || a.resyncWait || len(a.backlog) > 0 || len(conn.Signals()) > 0 {
+	if !a.loop.resyncDue || a.loop.resyncWait || len(a.loop.backlog) > 0 || len(conn.Signals()) > 0 {
 		return
 	}
 
@@ -137,12 +137,12 @@ func (a *Agent) followDrops(ctx context.Context, conn *sysbus.Conn) {
 		a.log.Warn("bluetooth resync after dropped signals", "err", err)
 		// Bursts that drop signals during every lookup would otherwise start one lookup after
 		// another, the tick never run.
-		a.resyncWait = true
+		a.loop.resyncWait = true
 
 		return
 	}
 
-	a.resyncDue = false
+	a.loop.resyncDue = false
 }
 
 // errDroppedAgain ends a resync whose lookup saw more signals dropped: it runs again once
@@ -168,7 +168,7 @@ func (a *Agent) resync(ctx context.Context, conn *sysbus.Conn) error {
 	}
 
 	pending := a.takeQueue(conn)
-	if conn.Dropped() != a.dropped {
+	if conn.Dropped() != a.loop.dropped {
 		return errDroppedAgain
 	}
 
@@ -181,21 +181,21 @@ func (a *Agent) resync(ctx context.Context, conn *sysbus.Conn) error {
 			continue
 		}
 
-		if gen, ok := a.seen[path]; ok {
+		if gen, ok := a.loop.seen[path]; ok {
 			seen[path] = gen
 		} else if !pending[path] {
 			lost = append(lost, path)
 		}
 	}
 
-	a.seen = seen
+	a.loop.seen = seen
 
 	for _, path := range lost {
-		a.evictFor(ctx, conn, deviceOf(path), a.gen)
+		a.evictFor(ctx, conn, deviceOf(path), a.loop.gen)
 	}
 
 	for _, path := range lost {
-		a.seen[path] = a.gen
+		a.loop.seen[path] = a.loop.gen
 	}
 
 	return nil
@@ -210,7 +210,7 @@ func (a *Agent) takeQueue(conn *sysbus.Conn) map[dbus.ObjectPath]bool {
 
 	for range len(conn.Signals()) {
 		sig := <-conn.Signals()
-		a.backlog = append(a.backlog, sig)
+		a.loop.backlog = append(a.loop.backlog, sig)
 
 		if transportDevice(sig) != "" {
 			announced[sig.Body[0].(dbus.ObjectPath)] = true //nolint:forcetypeassert // transportDevice checked it
@@ -265,16 +265,16 @@ func (a *Agent) ownAudio(path dbus.ObjectPath) {
 	a.mu.Unlock()
 }
 
-// notePhone tells OnPhoneChanged when an AVRCP status comes from another phone than the
+// notePhone tells Hooks.PhoneChanged when an AVRCP status comes from another phone than the
 // last one, before that status is handed on.
 func (a *Agent) notePhone(path dbus.ObjectPath) {
 	a.mu.Lock()
-	previous, changed := a.phone, a.phoneChanged
+	previous := a.phone
 	a.phone = path
 	a.mu.Unlock()
 
-	if previous != "" && previous != path && changed != nil {
-		changed()
+	if previous != "" && previous != path && a.hooks.PhoneChanged != nil {
+		a.hooks.PhoneChanged()
 	}
 }
 

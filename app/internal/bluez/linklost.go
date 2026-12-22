@@ -17,32 +17,6 @@ const (
 	reasonRemote  = "org.bluez.Reason.Remote"
 )
 
-// OnLinkLost sets what runs when a connected device's link times out. Stock retries the
-// paired list then. The Connected property independently triggers OnPhoneLeft.
-func (a *Agent) OnLinkLost(f func()) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.linkLost = f
-}
-
-// OnPhoneLeft sets what runs when a device disconnects. The channel closes on reconnection.
-func (a *Agent) OnPhoneLeft(f func(<-chan struct{}) func()) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.phoneLeft = f
-}
-
-// OnPaired sets what runs once a device has paired and been trusted in the window, so the
-// speaker can stay on Bluetooth for the new phone (owner decision, 2026-12-01).
-func (a *Agent) OnPaired(f func()) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	a.paired = f
-}
-
 // deviceDisconnected handles Device1.Disconnected(reason, message), BlueZ 5.68 and later.
 func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
 	a.clearDevicePlayerStates(sig.Path)
@@ -62,12 +36,8 @@ func (a *Agent) deviceDisconnected(sig *dbus.Signal) {
 		return
 	}
 
-	a.mu.Lock()
-	run := a.linkLost
-	a.mu.Unlock()
-
-	if run != nil {
+	if a.hooks.LinkLost != nil {
 		a.log.Info("bluetooth link lost", "device", sig.Path)
-		safego.Go("bluez.linkLost", run)
+		safego.Go("bluez.linkLost", a.hooks.LinkLost)
 	}
 }

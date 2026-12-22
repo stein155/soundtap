@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/stein155/soundtap/app/internal/btstandby"
 	"github.com/stein155/soundtap/app/internal/panel"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/oled/screen"
@@ -170,19 +169,3 @@ func recallLostPhone(ctx context.Context, speaker *speakerstate.Speaker, log *sl
 // the speaker goes to standby: a phone that reconnects at once (switching its own audio
 // route, a Bluetooth toggle flicked off and on) keeps the speaker on Bluetooth.
 const phoneLeftGrace = 5 * time.Second
-
-// phoneLeftEndsBluetooth decides, once the grace is over, whether the phone's disconnect
-// ended Bluetooth: it is still the source (not another one the user picked meanwhile, and
-// not a group this speaker follows, whose source is MULTIROOM), no phone is connected, and
-// no firmware install or network card update runs.
-func phoneLeftEndsBluetooth(source string, phoneConnected, updating bool) bool {
-	return source == sourceBluetooth && !phoneConnected && !updating
-}
-
-// standbyWhenPhoneLeft creates the phone departure hook.
-func standbyWhenPhoneLeft(
-	ctx context.Context, speaker *speakerstate.Speaker, connected func() (bool, bool), updating func() bool,
-	grace time.Duration, log *slog.Logger,
-) func(<-chan struct{}) func() {
-	return btstandby.WhenPhoneLeft(ctx, speaker, connected, updating, grace, log)
-}
