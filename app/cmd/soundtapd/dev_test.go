@@ -42,11 +42,8 @@ func TestDevPlayerPlaysWhatBuffers(t *testing.T) {
 
 // A development run takes the computer's address for /api/info but announces nothing:
 // no responder is made, so the nil web server here is never handed one.
-//
-//nolint:paralleltest // changes package-wide state other tests read: devMode
 func TestDevModeAnnouncesNothing(t *testing.T) {
-	devMode.Store(true)
-	t.Cleanup(func() { devMode.Store(false) })
+	t.Parallel()
 
 	speaker := speakerstate.New()
 
@@ -54,7 +51,7 @@ func TestDevModeAnnouncesNothing(t *testing.T) {
 	defer cancel()
 
 	maintainIPWith(ctx, speaker, nil, "test", devTestService(), quietLog(), time.Millisecond,
-		ipWatch{lookup: func() string { return "192.0.2.10" }, moved: func() {}})
+		ipWatch{lookup: func() string { return "192.0.2.10" }, moved: func() {}, silent: true})
 
 	if got := speaker.StatusSnapshot().IP; got != "192.0.2.10" {
 		t.Fatalf("IP = %q, want the host's address", got)

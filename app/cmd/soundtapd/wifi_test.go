@@ -280,7 +280,7 @@ func TestMaintainIPClearsLostRoute(t *testing.T) {
 
 	go func() {
 		maintainIPWith(ctx, speaker, nil, "test", noMDNSService(), slog.New(slog.NewTextHandler(os.Stderr, nil)),
-			time.Millisecond, ipWatch{lookup: func() string { return "" }, moved: func() {}})
+			time.Millisecond, ipWatch{lookup: func() string { return "" }, moved: func() {}, silent: false})
 		close(done)
 	}()
 
@@ -299,11 +299,8 @@ func TestMaintainIPClearsLostRoute(t *testing.T) {
 // After a rejoin on another network the new address shows within about a second, not
 // after a whole slow refresh with the old network's address still reported. A development
 // run, so no responder is handed to the nil web server.
-//
-//nolint:paralleltest // changes package-wide state other tests read: devMode
 func TestMaintainIPFollowsARejoinSoon(t *testing.T) {
-	devMode.Store(true)
-	t.Cleanup(func() { devMode.Store(false) })
+	t.Parallel()
 
 	old, next := "10.42.0.105", "192.0.2.126"
 
@@ -319,7 +316,7 @@ func TestMaintainIPFollowsARejoinSoon(t *testing.T) {
 			}
 
 			return next
-		}, moved: func() {}})
+		}, moved: func() {}, silent: true})
 
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if speaker.StatusSnapshot().IP == next {
@@ -333,11 +330,8 @@ func TestMaintainIPFollowsARejoinSoon(t *testing.T) {
 // Each new address, and only a new one, sends the UPnP renderer's byebye and alive round:
 // a controller then follows the speaker to its new LOCATION at once. A development run, so
 // no responder is handed to the nil web server.
-//
-//nolint:paralleltest // changes package-wide state other tests read: devMode
 func TestMaintainIPAnnouncesEachNewAddress(t *testing.T) {
-	devMode.Store(true)
-	t.Cleanup(func() { devMode.Store(false) })
+	t.Parallel()
 
 	var lookups, moves atomic.Int32
 
@@ -358,7 +352,7 @@ func TestMaintainIPAnnouncesEachNewAddress(t *testing.T) {
 				}
 
 				return "192.0.2.11"
-			}, moved: func() { moves.Add(1) }})
+			}, moved: func() { moves.Add(1) }, silent: true})
 	}()
 
 	for deadline := time.Now().Add(2 * time.Second); lookups.Load() < 20 && time.Now().Before(deadline); {
@@ -389,7 +383,7 @@ func TestMaintainIPAsksSoonWithoutAddress(t *testing.T) {
 
 	sp.SetIP("")
 	go maintainIPWith(ctx, sp, nil, "test", noMDNSService(), slog.New(slog.NewTextHandler(os.Stderr, nil)),
-		time.Hour, ipWatch{lookup: lookup, moved: func() {}})
+		time.Hour, ipWatch{lookup: lookup, moved: func() {}, silent: false})
 
 	for range 2 {
 		select {

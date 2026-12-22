@@ -168,6 +168,7 @@ func maintainIP(
 	maintainIPWith(ctx, sp, webSrv, name, svc, log, ipRefreshInterval, ipWatch{
 		lookup: outboundIP,
 		moved:  func() { reannounceUPnP(ctx, log) },
+		silent: devMode.Load(),
 	})
 }
 
@@ -175,6 +176,7 @@ func maintainIP(
 type ipWatch struct {
 	lookup func() string
 	moved  func() // an address that is new and not empty
+	silent bool   // a development run: nothing is announced on the LAN
 }
 
 func maintainIPWith(
@@ -201,7 +203,7 @@ func maintainIPWith(
 			// at the next alive up to 30 s on. A development run has no renderer to announce.
 			watch.moved()
 
-			if devMode.Load() {
+			if watch.silent {
 				continue // a development run announces nothing on the LAN
 			}
 
