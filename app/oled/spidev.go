@@ -203,7 +203,7 @@ func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 
 	var steps []wireStep
 	if len(cmds) > 0 {
-		steps = append(steps, wireStep{buf: cmds})
+		steps = append(steps, wireStep{data: false, buf: cmds})
 	}
 
 	if changed {
@@ -211,7 +211,7 @@ func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 	}
 
 	if !state.on {
-		steps = append(steps, wireStep{buf: []byte{cmdOn}})
+		steps = append(steps, wireStep{data: false, buf: []byte{cmdOn}})
 	}
 
 	return steps

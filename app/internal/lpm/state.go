@@ -105,13 +105,13 @@ func New(home, version string) *Link {
 		},
 	}
 	link.CECModes = &Choice{
-		link: link, what: "CEC mode", op: lpmCECModeSet, file: "bar-cec-mode",
+		link: link, what: "CEC mode", op: lpmCECModeSet, wide: false, file: "bar-cec-mode",
 		values: map[string]uint8{
 			"off": cecModeOff, "on": cecModeOn, "alternate": cecModeAlternate, "fine": cecModeFine,
 		},
 	}
 	link.HDMIInputs = &Choice{
-		link: link, what: "HDMI input button", op: lpmHDMIInputSet, file: "bar-hdmi-input",
+		link: link, what: "HDMI input button", op: lpmHDMIInputSet, wide: false, file: "bar-hdmi-input",
 		values: map[string]uint8{"none": hdmiButtonNone, "1": hdmiButton1, "2": hdmiButton2, "3": hdmiButton3},
 	}
 

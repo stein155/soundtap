@@ -218,6 +218,7 @@ func New() *Speaker {
 		Type:       "SoundTouch 10",
 		volume:     defaultVolume,
 		bassMin:    -9,
+		bassMax:    0,
 		wifiSSID:   "HomeWiFi",
 		presets:    map[int]Preset{},
 		source:     sourceStandby,

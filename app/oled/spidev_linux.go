@@ -150,7 +150,7 @@ func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error)
 		}
 	}
 
-	err = dev.wire.send([]wireStep{{buf: init}})
+	err = dev.wire.send([]wireStep{{data: false, buf: init}})
 	if err != nil {
 		return nil, fmt.Errorf("oled: init: %w", err)
 	}
