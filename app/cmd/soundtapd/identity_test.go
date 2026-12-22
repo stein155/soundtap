@@ -475,9 +475,9 @@ func TestTakeStockClock(t *testing.T) {
 
 // Stock's name and presets are taken over on the first start after an install, once: a
 // factory reset followed by a restart must not bring them back.
-//
-//nolint:paralleltest // the factory reset closes the process-wide TuneIn stream cache
 func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	// Not dir/soundtap: a reset of a speaker's own home clears its Bluetooth pairings too.
 	home := filepath.Join(dir, "home")
@@ -531,7 +531,7 @@ func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 	recordPendingStockPresets(pendingPath, []pendingStockPreset{{
 		Slot: 2, UUID: "005636e9-2142-497b-8f51-606d536fb18a", Name: "NPO Radio 2", Logo: "", FirstSeen: time.Time{},
 	}}, time.Now(), log)
-	factoryReset(t.Context(), home, filepath.Join(dir, "wifi.conf"), log, func() {})
+	factoryReset(t.Context(), home, filepath.Join(dir, "wifi.conf"), nil, log, func() {})
 
 	// The installer removes the marker a reset left by its first line (end_reset in
 	// installer.c). The rest records stock's presets as a takeover does: a build from before

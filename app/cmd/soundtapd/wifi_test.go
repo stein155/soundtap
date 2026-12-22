@@ -133,8 +133,9 @@ func TestRemoveStalePluginsOnlyRemovesPluginDirectory(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: rootHelper
 func TestFactoryResetRemovesPersistentStateAndClearsWifi(t *testing.T) {
+	t.Parallel()
+
 	persistent := t.TempDir()
 
 	home := filepath.Join(persistent, "soundtap")
@@ -205,7 +206,8 @@ func TestFactoryResetRemovesPersistentStateAndClearsWifi(t *testing.T) {
 
 	restarted := false
 
-	factoryReset(t.Context(), home, wifi, slog.New(slog.NewTextHandler(os.Stderr, nil)), func() { restarted = true })
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	factoryReset(t.Context(), home, wifi, nil, log, func() { restarted = true })
 
 	for _, path := range []string{
 		filepath.Join(home, "presets.json"),
@@ -396,9 +398,9 @@ func TestMaintainIPAsksSoonWithoutAddress(t *testing.T) {
 
 // A save still in flight when the reset runs (the shutdown's last volume) must not
 // write the deleted settings back.
-//
-//nolint:paralleltest // changes package-wide state other tests read: rootHelper
 func TestFactoryResetBlocksLateSettingsWrite(t *testing.T) {
+	t.Parallel()
+
 	home := filepath.Join(t.TempDir(), "soundtap")
 
 	path := filepath.Join(home, "presets.json.settings")
@@ -415,7 +417,7 @@ func TestFactoryResetBlocksLateSettingsWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	factoryReset(t.Context(), home, filepath.Join(t.TempDir(), "wifi.conf"),
+	factoryReset(t.Context(), home, filepath.Join(t.TempDir(), "wifi.conf"), nil,
 		slog.New(slog.DiscardHandler), func() {}, set)
 
 	err = set.SetAudio(settings.Audio{Volume: 30, Bass: 0, HasVolume: true, AutoOff: 0})

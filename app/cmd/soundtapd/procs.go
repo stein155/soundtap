@@ -21,6 +21,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/rootd"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/spotify"
 	"github.com/stein155/soundtap/app/internal/supervise"
@@ -499,20 +500,23 @@ func followedHost(serverFile, source string) string {
 
 // spotifyAccount is librespot's state: its cache and credentials in dir, its system cache,
 // which holds the Connect login, in systemDir. It lets the web UI forget that login.
-type spotifyAccount struct{ dir, systemDir string }
+type spotifyAccount struct {
+	dir, systemDir string
+	helper         *rootd.Client // soundtap-root (rootHelper), nil when soundtapd removes the login itself
+}
 
 // spotifyAccountAt is librespot's state beside home (homeLayout's spotifyDir and
 // spotifySystemDir).
 func spotifyAccountAt(home string) spotifyAccount {
 	layout := layoutFor(home)
 
-	return spotifyAccount{dir: layout.spotifyDir, systemDir: layout.spotifySystemDir}
+	return spotifyAccount{dir: layout.spotifyDir, systemDir: layout.spotifySystemDir, helper: rootHelper}
 }
 
 // Forget deletes the stored credentials and restarts librespot, which comes back
 // unpaired and waits for the Spotify app again.
 func (a spotifyAccount) Forget() error {
-	err := removeSpotifyLogin(a.systemDir)
+	err := removeSpotifyLogin(a.helper, a.systemDir)
 	if err != nil {
 		return fmt.Errorf("forget the Spotify login: %w", err)
 	}
@@ -525,9 +529,9 @@ func (a spotifyAccount) Forget() error {
 // removeSpotifyLogin removes librespot's stored login; none stored is a success. The
 // file is in a directory only librespot's user may write, so soundtap-root removes it
 // when soundtapd runs as its own user (ADR 0066).
-func removeSpotifyLogin(systemDir string) error {
-	if rootHelper != nil {
-		err := rootHelper.ForgetSpotifyLogin()
+func removeSpotifyLogin(helper *rootd.Client, systemDir string) error {
+	if helper != nil {
+		err := helper.ForgetSpotifyLogin()
 		if err != nil {
 			return fmt.Errorf("through soundtap-root: %w", err)
 		}

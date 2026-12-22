@@ -31,7 +31,11 @@ import (
 // Failures are logged and the rest still runs so one stale file cannot block setup mode.
 // stores are closed before anything is deleted, so no save still in flight (the
 // shutdown's last volume, a preset write) can recreate a file the reset removed.
-func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, terminate func(), stores ...io.Closer) {
+// helper is soundtap-root (rootHelper), nil when soundtapd does the work itself.
+func factoryReset(
+	ctx context.Context, home, wifiConf string, helper *rootd.Client, log *slog.Logger, terminate func(),
+	stores ...io.Closer,
+) {
 	log.Warn("factory reset requested")
 	// Before anything goes: a reset is not the first start after an install from stock, and
 	// the next install from stock is one again (stockResetMarker).
@@ -40,8 +44,9 @@ func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, 
 		log.Error("factory reset: record the reset for the next install from stock", "err", err)
 	}
 
-	// The stream cache too: a station resolved meanwhile would write its file back.
-	closeResetStores(append(stores, tuneinStreams), log)
+	// The callers' stores include the stream cache: a station resolved meanwhile would
+	// write its file back.
+	closeResetStores(stores, log)
 
 	persistentRoot := filepath.Dir(home)
 	paths := []string{
@@ -78,7 +83,7 @@ func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, 
 	}
 	// Spotify's and BlueZ's state belongs to other users: soundtap-root removes and
 	// recreates it when soundtapd runs as its own (ADR 0066).
-	foreign := onSpeaker && rootHelper == nil
+	foreign := onSpeaker && helper == nil
 	if foreign {
 		paths = append(paths, filepath.Join(persistentRoot, "spotify"))
 		for _, dir := range bluetoothStateDirs() {
@@ -96,8 +101,8 @@ func factoryReset(ctx context.Context, home, wifiConf string, log *slog.Logger, 
 		}
 	}
 
-	if onSpeaker && rootHelper != nil {
-		foreignErr := rootHelper.ResetForeignState()
+	if onSpeaker && helper != nil {
+		foreignErr := helper.ResetForeignState()
 		if foreignErr != nil {
 			log.Error("factory reset: Spotify and Bluetooth state", "err", foreignErr)
 		}

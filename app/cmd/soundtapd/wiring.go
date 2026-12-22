@@ -210,7 +210,7 @@ func setupOptions(life *lifecycle, home, wifiConf string, log *slog.Logger, stor
 		// Bluetooth pairings and the speaker's name in place — a "reset" that reset almost
 		// nothing. One implementation, one behaviour, whichever way it is asked for.
 		FactoryReset: func() error {
-			factoryReset(context.Background(), home, wifiConf, log.With("comp", "reset"), func() {
+			factoryReset(context.Background(), home, wifiConf, rootHelper, log.With("comp", "reset"), func() {
 				// Let the browser receive the response before the daemon restarts.
 				go func() {
 					time.Sleep(resetResponseGrace)
@@ -467,6 +467,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 	stores := []io.Closer{
 		wiring.lookups, wiring.set, wiring.st, // the lookups first: they write presets
 		closerFunc(wiring.web.CloseHistory), // the recent list and the favorites
+		tuneinStreams,
 	}
 	wifiConf := filepath.Join(filepath.Dir(wiring.home), "wifi.conf")
 	// Both chords change the network, so an install or BCO flash refuses them as it does a key.
@@ -483,7 +484,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 	return recoveryChords(
 		exclusiveKept(&resetLock, refused, func() {
 			disp.SetTransient(display.Content{Frame: panel.Say("Resetting"), Fade: 0}, panelResettingShown)
-			factoryReset(ctx, wiring.home, wifiConf, log.With("comp", "reset"), shutdown, stores...)
+			factoryReset(ctx, wiring.home, wifiConf, rootHelper, log.With("comp", "reset"), shutdown, stores...)
 		}),
 		exclusive(new(oplock.Lock), refused, func() {
 			// Through the panel's own overlays, as the count before it: a transient set
