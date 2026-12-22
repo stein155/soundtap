@@ -111,7 +111,7 @@ func adoptStockWifi(home, wifiConf string, log *slog.Logger) bool {
 		return false
 	}
 
-	profiles, err := os.Open(stockProfilesPath)
+	profiles, err := os.Open(layoutFor(home).stockProfilesPath)
 	if err != nil {
 		log.Warn("stock wifi not taken over", "err", err)
 

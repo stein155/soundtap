@@ -261,8 +261,7 @@ func writeNV(t *testing.T, nvDir string) {
 	recordPendingStockPresets(filepath.Join(home, stockPendingName), nvStockPendingFixture(),
 		nvStockPendingFixture()[0].FirstSeen, quietLog())
 	must(t, multiroom.PersistActive(filepath.Join(home, "multiroom-enabled"), true))
-	pointHostnameAt(t, home)
-	must(t, publishHostname(nvSettingsFixture().Name))
+	must(t, homeNames(home).publishHostname(nvSettingsFixture().Name))
 
 	flashed, err := bco.AutoInstall(context.Background(), nvBCOImageFile(t), filepath.Join(home, "bco-image"),
 		func() bool { return true },
@@ -286,7 +285,7 @@ func writeNV(t *testing.T, nvDir string) {
 
 // TestNVFormatsAreTheWritersOwn keeps the newest fixture set equal to what this build writes.
 //
-//nolint:paralleltest // swaps package variables other tests read: hostnameFile, setHostname, soundbar
+//nolint:paralleltest // swaps package variables other tests read: soundbar
 func TestNVFormatsAreTheWritersOwn(t *testing.T) {
 	got := t.TempDir()
 	writeNV(t, got)
@@ -322,7 +321,7 @@ func TestNVFormatsAreTheWritersOwn(t *testing.T) {
 // to a fresh /mnt/nv, load in this build (N) through the loaders soundtapd uses, nothing is
 // moved aside, and what this build then saves loads again.
 //
-//nolint:paralleltest // swaps package variables other tests read: hostnameFile, setHostname, soundbar
+//nolint:paralleltest // swaps package variables other tests read: soundbar
 func TestNVFixturesLoadWithoutLoss(t *testing.T) {
 	sets, _ := filepath.Glob(filepath.Join(nvFixtures, "nv-*"))
 	if len(sets) == 0 {
@@ -351,7 +350,7 @@ func TestNVFixturesLoadWithoutLoss(t *testing.T) {
 // 0120 promises the older build reads every value it knows, or for the settings refuses
 // writes, and that opening never moves aside, rewrites or deletes a file.
 //
-//nolint:paralleltest // swaps package variables other tests read: hostnameFile, setHostname, soundbar
+//nolint:paralleltest // swaps package variables other tests read: soundbar
 func TestNVRollbackLeavesNewerFilesInPlace(t *testing.T) {
 	// The newest set is what this build writes (TestNVFormatsAreTheWritersOwn), plus the
 	// files people write by hand.
@@ -549,8 +548,7 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 	hostname := filepath.Join(home, "hostname")
 	old, err := os.ReadFile(hostname)
 	must(t, err)
-	pointHostnameAt(t, home)
-	must(t, publishHostname(wantSettings.Name))
+	must(t, homeNames(home).publishHostname(wantSettings.Name))
 
 	now, _ := os.ReadFile(hostname)
 	check("hostname", []string{string(old), string(now)}, []string{"kitchen\n", "kitchen\n"})
@@ -752,14 +750,12 @@ func nvBCOImageFile(t *testing.T) string {
 	return path
 }
 
-// pointHostnameAt moves the host name file into home for one test.
-func pointHostnameAt(t *testing.T, home string) {
-	t.Helper()
+// homeNames are name files with the host name file in home, where a speaker keeps it.
+func homeNames(home string) nameFiles {
+	names := tempNames(home)
+	names.hostname = layoutFor(home).hostnameFile
 
-	oldFile, oldSet := hostnameFile, setHostname
-	hostnameFile, setHostname = filepath.Join(home, "hostname"), func([]byte) error { return nil }
-
-	t.Cleanup(func() { hostnameFile, setHostname = oldFile, oldSet })
+	return names
 }
 
 // pointLPMAt moves the soundbar's saved choices into home for one test.

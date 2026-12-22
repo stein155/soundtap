@@ -108,11 +108,23 @@ func airplayEnabled(mode, name string) bool {
 	return mode != "bco-ap1"
 }
 
-// integrations says which receivers the owner has switched on; a value on changed restarts
-// them with the current set.
-func runSubprocesses(ctx context.Context, name, deviceID string, names <-chan string, changed <-chan struct{},
+// receiverSetup is what the AirPlay and Spotify receivers start from: the speaker's name
+// and device ID, librespot's state, and where a new name is published.
+type receiverSetup struct {
+	name, deviceID string
+	spotify        spotifyAccount
+	published      nameFiles
+}
+
+// runSubprocesses runs the receivers setup describes. integrations says which ones the owner
+// has switched on; a value on changed restarts them with the current set. A new name on
+// names is published through setup's published files.
+func runSubprocesses(
+	ctx context.Context, setup *receiverSetup, names <-chan string, changed <-chan struct{},
 	integrations func() settings.Integrations, volume func() int, log *slog.Logger,
 ) {
+	name, deviceID := setup.name, setup.deviceID
+
 	modelAirplay := airplayEnabled(os.Getenv("SOUNDTAP_AIRPLAY_MODE"), board.Name)
 	if !modelAirplay {
 		log.Info("shairport skipped", "mode", os.Getenv("SOUNDTAP_AIRPLAY_MODE"), "model", board.Name)
@@ -137,7 +149,7 @@ func runSubprocesses(ctx context.Context, name, deviceID string, names <-chan st
 
 		wg.Go(func() {
 			if enabled.Spotify() {
-				runLibrespot(childCtx, name, deviceID, volume, log)
+				runLibrespot(childCtx, setup.spotify, name, deviceID, volume, log)
 			}
 		})
 
@@ -151,10 +163,7 @@ func runSubprocesses(ctx context.Context, name, deviceID string, names <-chan st
 			cancel()
 			wg.Wait()
 
-			err := publishCurrentName(name)
-			if err != nil {
-				log.Warn("publish name", "err", err)
-			}
+			setup.published.publishOrWarn(name, log)
 
 			log.Info("receivers renamed", "name", name)
 		case <-changed:
@@ -189,7 +198,9 @@ func shairportCommand(conf, name string) []string {
 
 // runLibrespot supervises librespot until ctx ends, once its state is its user's own and
 // the speaker has a route or after librespotRouteWait.
-func runLibrespot(ctx context.Context, name, deviceID string, volume func() int, log *slog.Logger) {
+func runLibrespot(
+	ctx context.Context, account spotifyAccount, name, deviceID string, volume func() int, log *slog.Logger,
+) {
 	_, err := exec.LookPath(librespotBin)
 	if err != nil {
 		log.Warn("not installed, skipping", "bin", librespotBin)
@@ -197,11 +208,11 @@ func runLibrespot(ctx context.Context, name, deviceID string, volume func() int,
 		return
 	}
 
-	securePath(spotifyDir, spotifyDirMode, log)
-	securePath(spotifySystemDir, spotifyDirMode, log)
-	securePath(filepath.Join(spotifySystemDir, "credentials.json"), spotifyCredentialsMode, log)
+	securePath(account.dir, spotifyDirMode, log)
+	securePath(account.systemDir, spotifyDirMode, log)
+	securePath(filepath.Join(account.systemDir, "credentials.json"), spotifyCredentialsMode, log)
 	// Older builds ran librespot as root and left everything here root's.
-	ownTree(spotifyDir, procUser[librespotBin], log)
+	ownTree(account.dir, procUser[librespotBin], log)
 	ownTree(spotifyStateDir, procUser[librespotBin], log)
 	// librespot reaches Spotify's servers as it starts and exits at once without a
 	// route ("could not initialize spirc"): on every boot it died once and came back
@@ -217,7 +228,7 @@ func runLibrespot(ctx context.Context, name, deviceID string, volume func() int,
 	// The volume is read at every start, crash restarts included: librespot reports
 	// --initial-volume to Spotify clients, and the boot-time level went stale.
 	runAfterHostName(ctx, avahiHost, librespotHostWait, log, func(ctx context.Context) {
-		supervise.Run(ctx, log, receivers, sourceSpotify, librespotSpec(name, deviceID, volume))
+		supervise.Run(ctx, log, receivers, sourceSpotify, librespotSpec(account, name, deviceID, volume))
 	})
 }
 
@@ -225,8 +236,8 @@ func runLibrespot(ctx context.Context, name, deviceID string, volume func() int,
 // The id goes in the environment, not a flag: a librespot from before the id came from
 // SoundTap ignores it, where an unknown flag would stop it from starting, and soundtapd
 // can be updated without the OS.
-func librespotSpec(name, deviceID string, volume func() int) supervise.Spec {
-	spec := daemon(librespotBin, "nice", func() []string { return librespotCommand(name, volume()) })
+func librespotSpec(account spotifyAccount, name, deviceID string, volume func() int) supervise.Spec {
+	spec := daemon(librespotBin, "nice", func() []string { return librespotCommand(account, name, volume()) })
 	spec.Env = append(spec.Env, "SOUNDTAP_SPOTIFY_DEVICE_ID="+spotifyDeviceID(deviceID))
 
 	return spec
@@ -256,9 +267,9 @@ func spotifyDeviceID(deviceID string) string {
 // competed with aplay for the ST20's one CPU, whose ring holds a few hundred milliseconds:
 // the likeliest cause of the ST20's pops on Spotify (aplay underruns in /api/health), which
 // TuneIn, whose ffmpeg already ran at nice 5, did not have (2026-11-28).
-func librespotCommand(name string, volume int) []string {
+func librespotCommand(account spotifyAccount, name string, volume int) []string {
 	return append([]string{"-n", mediaNice, "sh", "-c", `umask 077; exec librespot "$@"`, "librespot"},
-		librespotArgs(name, volume)...)
+		librespotArgs(account, name, volume)...)
 }
 
 // snapclient is the Snapcast client binary and its supervised name.
@@ -290,10 +301,11 @@ func runMediaDaemons(ctx context.Context, home string, source func() string, log
 	}
 
 	if conf := os.Getenv("SOUNDTAP_SNAPSERVER_CONF"); conf != "" {
-		seedSnapserverState(snapserverDataDir, snapserverKeepDir, log)
+		keep := layoutFor(home).snapserverKeepDir
+		seedSnapserverState(snapserverDataDir, keep, log)
 
 		ownTree(snapserverDataDir, procUser["snapserver"], log)
-		go keepSnapserverState(ctx, snapserverDataDir, snapserverKeepDir, log)
+		go keepSnapserverState(ctx, snapserverDataDir, keep, log)
 
 		run("snapserver", "nice", func() []string { return snapserverArgs(conf) })
 		// The arguments are read at every start, so following another speaker is a restart.
@@ -479,13 +491,22 @@ func followedHost(serverFile, source string) string {
 	return host
 }
 
-// spotifyAccount lets the web UI forget the Connect login.
-type spotifyAccount struct{}
+// spotifyAccount is librespot's state: its cache and credentials in dir, its system cache,
+// which holds the Connect login, in systemDir. It lets the web UI forget that login.
+type spotifyAccount struct{ dir, systemDir string }
+
+// spotifyAccountAt is librespot's state beside home (homeLayout's spotifyDir and
+// spotifySystemDir).
+func spotifyAccountAt(home string) spotifyAccount {
+	layout := layoutFor(home)
+
+	return spotifyAccount{dir: layout.spotifyDir, systemDir: layout.spotifySystemDir}
+}
 
 // Forget deletes the stored credentials and restarts librespot, which comes back
 // unpaired and waits for the Spotify app again.
-func (spotifyAccount) Forget() error {
-	err := removeSpotifyLogin()
+func (a spotifyAccount) Forget() error {
+	err := removeSpotifyLogin(a.systemDir)
 	if err != nil {
 		return fmt.Errorf("forget the Spotify login: %w", err)
 	}
@@ -498,7 +519,7 @@ func (spotifyAccount) Forget() error {
 // removeSpotifyLogin removes librespot's stored login; none stored is a success. The
 // file is in a directory only librespot's user may write, so soundtap-root removes it
 // when soundtapd runs as its own user (ADR 0066).
-func removeSpotifyLogin() error {
+func removeSpotifyLogin(systemDir string) error {
 	if rootHelper != nil {
 		err := rootHelper.ForgetSpotifyLogin()
 		if err != nil {
@@ -508,7 +529,7 @@ func removeSpotifyLogin() error {
 		return nil
 	}
 
-	err := os.Remove(filepath.Join(spotifySystemDir, "credentials.json"))
+	err := os.Remove(filepath.Join(systemDir, "credentials.json"))
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("removing the login: %w", err)
 	}
@@ -519,15 +540,16 @@ func removeSpotifyLogin() error {
 // librespotVolumeMax is the top of librespot's --initial-volume, a percentage.
 const librespotVolumeMax = 100
 
-func librespotArgs(name string, volume int) []string {
+// librespotArgs are librespot's arguments, with its state in account's directories.
+func librespotArgs(account spotifyAccount, name string, volume int) []string {
 	volume = min(max(volume, 0), librespotVolumeMax)
 
 	return []string{
 		"-q", "--name", name, "--device-type", "speaker", "--backend", "alsa",
 		"--device", "default", "--disable-gapless", "--mixer", "softvol", "--volume-ctrl", "fixed",
 		"--initial-volume", strconv.Itoa(volume),
-		"--bitrate", "320", "--disable-audio-cache", "--cache", spotifyDir + "/cache",
-		"--system-cache", spotifySystemDir, "--emit-sink-events",
+		"--bitrate", "320", "--disable-audio-cache", "--cache", account.dir + "/cache",
+		"--system-cache", account.systemDir, "--emit-sink-events",
 		"--onevent", "/opt/soundtap/spotify-source.sh",
 	}
 }

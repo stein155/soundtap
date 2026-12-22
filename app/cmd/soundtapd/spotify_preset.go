@@ -134,6 +134,8 @@ func (p *presetLoad) claim() (bool, time.Duration) {
 // wireSpotify hooks Spotify's volume, presets and source handover into the speaker.
 func wireSpotify(ctx context.Context, a *audioWiring, tap *audioTap) {
 	speaker, webSrv, spot, log := a.sp, a.web, a.spot, a.log
+	account := spotifyAccountAt(a.home)
+
 	speaker.OnVolume(spot.FollowVolume(ctx))
 	speaker.OnVolume(func(int) { wakeBluetooth(btWakeFIFO) })
 
@@ -141,7 +143,7 @@ func wireSpotify(ctx context.Context, a *audioWiring, tap *audioTap) {
 	retry := wireSpotifyPresets(ctx, speaker, spot, presets, log)
 	webSrv.AttachSpotify(web.SpotifyHooks{
 		Client:  spot,
-		Account: spotifyAccount{},
+		Account: account,
 		Claim:   spotifyClaim(ctx, speaker, spot, presets, log),
 		Stop: func(source string) bool {
 			if source != sourceSpotify || !presets.stoppedEarly() {

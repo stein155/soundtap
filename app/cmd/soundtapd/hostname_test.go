@@ -11,8 +11,9 @@ import (
 	"time"
 )
 
-//nolint:paralleltest // changes package-wide state other tests read: latinFold
 func TestDHCPHostname(t *testing.T) {
+	t.Parallel()
+
 	for input, want := range map[string]string{
 		"Keuken":                       "keuken",
 		"Living Room 2":                "living-room-2",
@@ -31,107 +32,97 @@ func TestDHCPHostname(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps package variables other tests read: hostnameFile, setHostname
+// tempNames are name files in dir, with a hostname nothing sets.
+func tempNames(dir string) nameFiles {
+	return nameFiles{
+		current: filepath.Join(dir, "name"), setup: filepath.Join(dir, "default-name"),
+		hostname: filepath.Join(dir, "hostname"), setHostname: func([]byte) error { return nil },
+	}
+}
+
 func TestPublishHostname(t *testing.T) {
-	dir := t.TempDir()
-	oldFile, oldSet := hostnameFile, setHostname
+	t.Parallel()
 
-	t.Cleanup(func() { hostnameFile, setHostname = oldFile, oldSet })
-
-	hostnameFile = filepath.Join(dir, "hostname")
+	names := tempNames(t.TempDir())
 
 	var set string
 
-	setHostname = func(b []byte) error {
+	names.setHostname = func(b []byte) error {
 		set = string(b)
 
 		return nil
 	}
 
-	err := publishHostname("Werk Kamer")
+	err := names.publishHostname("Werk Kamer")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	b, err := os.ReadFile(hostnameFile)
+	b, err := os.ReadFile(names.hostname)
 	if err != nil || string(b) != "werk-kamer\n" || set != "werk-kamer" {
 		t.Fatalf("hostname file %q (%v), set %q", b, err, set)
 	}
 }
 
-//nolint:paralleltest // swaps package variables other tests read: hostnameFile, setHostname
 func TestPublishHostnameSkipsUnchangedFile(t *testing.T) {
-	dir := t.TempDir()
-	oldFile, oldSet := hostnameFile, setHostname
+	t.Parallel()
 
-	t.Cleanup(func() { hostnameFile, setHostname = oldFile, oldSet })
+	names := tempNames(t.TempDir())
 
-	hostnameFile = filepath.Join(dir, "hostname")
-	setHostname = func([]byte) error { return nil }
-
-	err := publishHostname("Keuken")
+	err := names.publishHostname("Keuken")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	past := time.Unix(1, 0)
 
-	err = os.Chtimes(hostnameFile, past, past)
+	err = os.Chtimes(names.hostname, past, past)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = publishHostname("Keuken")
+	err = names.publishHostname("Keuken")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	st, err := os.Stat(hostnameFile)
+	st, err := os.Stat(names.hostname)
 	if err != nil || !st.ModTime().Equal(past) {
 		t.Fatalf("unchanged name rewrote the file: %v %v", st, err)
 	}
 }
 
-//nolint:paralleltest // swaps package variables other tests read: hostnameFile, setHostname
 func TestPublishHostnameDropsOldNameForUnusableName(t *testing.T) {
-	dir := t.TempDir()
-	oldFile, oldSet := hostnameFile, setHostname
+	t.Parallel()
 
-	t.Cleanup(func() { hostnameFile, setHostname = oldFile, oldSet })
+	names := tempNames(t.TempDir())
 
-	hostnameFile = filepath.Join(dir, "hostname")
-	setHostname = func([]byte) error { return nil }
-
-	err := publishHostname("Keuken")
+	err := names.publishHostname("Keuken")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = publishHostname("キッチン")
+	err = names.publishHostname("キッチン")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = os.Stat(hostnameFile)
+	_, err = os.Stat(names.hostname)
 	if !os.IsNotExist(err) {
 		t.Fatalf("old room name survived a rename to a name with no DNS characters: %v", err)
 	}
 
-	err = publishHostname("キッチン")
+	err = names.publishHostname("キッチン")
 	if err != nil {
 		t.Fatalf("no file to drop reported %v", err)
 	}
 }
 
 // A hostname that cannot be kept for init.d is reported, not dropped.
-//
-//nolint:paralleltest // swaps package variables other tests read: hostnameFile, setHostname
 func TestPublishHostnameReportsWriteFailure(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
-	oldFile, oldSet := hostnameFile, setHostname
-
-	t.Cleanup(func() { hostnameFile, setHostname = oldFile, oldSet })
-
 	blocker := filepath.Join(dir, "not-a-dir")
 
 	err := os.WriteFile(blocker, nil, 0o600)
@@ -139,10 +130,10 @@ func TestPublishHostnameReportsWriteFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	hostnameFile = filepath.Join(blocker, "hostname")
-	setHostname = func([]byte) error { return nil }
+	names := tempNames(dir)
+	names.hostname = filepath.Join(blocker, "hostname")
 
-	err = publishHostname("Keuken")
+	err = names.publishHostname("Keuken")
 	if err == nil {
 		t.Fatal("a hostname file that cannot be written reported no error")
 	}

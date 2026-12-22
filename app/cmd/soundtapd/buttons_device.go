@@ -69,16 +69,19 @@ func keyDevices() (string, bool) {
 	return devs, false
 }
 
+// runButtons reads the speaker's keys, with the owner's own key map from userMap when there
+// is one (homeLayout's buttonsUserMap). keys makes a device's handler (panelKeys), with
+// btPair on a panel that has a Bluetooth key.
 func runButtons(
-	ctx context.Context, speaker *speakerstate.Speaker, chords []chord, feedback func(string), chime, btPair func(),
-	auxHoldBT bool, log *slog.Logger,
+	ctx context.Context, userMap string, speaker *speakerstate.Speaker, keys func(btPair func()) *buttonHandler,
+	btPair func(), log *slog.Logger,
 ) {
-	keymap := hw.LoadKeymap(buttonsUserMap)
+	keymap := hw.LoadKeymap(userMap)
 
 	devs, matrix := keyDevices()
 	if matrix {
 		// The ST10's and ST20's own keypad. Bluetooth has no key on it.
-		h := panelKeys(speaker, chords, feedback, chime, nil, auxHoldBT, log)
+		h := keys(nil)
 		hw.RunKeypadMatrix(ctx, board.Name, h, keymap, speaker.IsStandby, log)
 
 		return
@@ -92,7 +95,7 @@ func runButtons(
 		}
 		// The speaker's own keys: the Wireless Link's two gpio-keys, the stock keypad
 		// driver. The SoundTouch 300's module has no key node, so none of these is there.
-		handler := panelKeys(speaker, chords, feedback, chime, btPair, auxHoldBT, log)
+		handler := keys(btPair)
 
 		size, decode := 1, hw.KeypadEvent(keymap, log)
 		if strings.HasPrefix(device, "/dev/input/event") {
@@ -107,9 +110,12 @@ func runButtons(
 	readers.Wait()
 }
 
-// runIR drives the speaker from its infrared remote. The remote goes through the same
-// key states as the panel; hook sets what it shares with the panel's keys.
-func runIR(ctx context.Context, speaker *speakerstate.Speaker, hook func(*buttonHandler), log *slog.Logger) {
+// runIR drives the speaker from its infrared remote, with the owner's own map from userMap
+// when there is one (homeLayout's irUserMap). The remote goes through the same key states as
+// the panel; hook sets what it shares with the panel's keys.
+func runIR(
+	ctx context.Context, userMap string, speaker *speakerstate.Speaker, hook func(*buttonHandler), log *slog.Logger,
+) {
 	dev := hw.IRDevice(board.IRDev)
 	if dev == "" {
 		log.Info("ir disabled")
@@ -123,5 +129,5 @@ func runIR(ctx context.Context, speaker *speakerstate.Speaker, hook func(*button
 	// (buttonHandler.confirms stays false): its keys act as they always do.
 	h := newButtonHandler(speaker, log)
 	hook(h)
-	hw.RunIR(ctx, dev, irUserMap, h, log)
+	hw.RunIR(ctx, dev, userMap, h, log)
 }

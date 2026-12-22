@@ -64,45 +64,14 @@ func layoutFor(home string) homeLayout {
 	}
 }
 
-// The persistent paths of the current home (homeLayout says what each is), and soundbar,
-// the SoundTouch 300's link to its soundbar processor, keeping its state in soundbarHome.
-// They start at defaultHome; setHome moves them all from one home value, so a test or the
+// soundbar is the SoundTouch 300's link to its soundbar processor, keeping its state in
+// the home's soundbarHome. It starts at defaultHome; setHome moves it, so a test or the
 // simulator runs against a temp dir and nothing reaches for the speaker's /mnt/nv.
 //
-//nolint:gochecknoglobals // a test seam: -home and tests point every path at a temp dir
-var (
-	hostnameFile       = layoutFor(defaultHome).hostnameFile
-	soundbarHome       = layoutFor(defaultHome).soundbarHome
-	soundbar           = lpm.New(soundbarHome, version)
-	snapserverKeepDir  = layoutFor(defaultHome).snapserverKeepDir
-	bcoImageMarker     = layoutFor(defaultHome).bcoImageMarker
-	stockConfigPath    = layoutFor(defaultHome).stockConfigPath
-	stockPresetsPath   = layoutFor(defaultHome).stockPresetsPath
-	stockProfilesPath  = layoutFor(defaultHome).stockProfilesPath
-	stockClockPath     = layoutFor(defaultHome).stockClockPath
-	stockLocaltimePath = layoutFor(defaultHome).stockLocaltimePath
-	spotifyDir         = layoutFor(defaultHome).spotifyDir
-	spotifySystemDir   = layoutFor(defaultHome).spotifySystemDir
-	irUserMap          = layoutFor(defaultHome).irUserMap
-	buttonsUserMap     = layoutFor(defaultHome).buttonsUserMap
-)
+//nolint:gochecknoglobals // process-wide: one link to the one soundbar processor
+var soundbar = lpm.New(layoutFor(defaultHome).soundbarHome, version)
 
-// setHome points every path above at home. main calls it with -home before anything
-// reads them.
+// setHome points soundbar at home. main calls it with -home before anything reads it.
 func setHome(home string) {
-	layout := layoutFor(home)
-	hostnameFile = layout.hostnameFile
-	soundbarHome = layout.soundbarHome
-	soundbar = lpm.New(soundbarHome, version)
-	snapserverKeepDir = layout.snapserverKeepDir
-	bcoImageMarker = layout.bcoImageMarker
-	stockConfigPath = layout.stockConfigPath
-	stockPresetsPath = layout.stockPresetsPath
-	stockProfilesPath = layout.stockProfilesPath
-	stockClockPath = layout.stockClockPath
-	stockLocaltimePath = layout.stockLocaltimePath
-	spotifyDir = layout.spotifyDir
-	spotifySystemDir = layout.spotifySystemDir
-	irUserMap = layout.irUserMap
-	buttonsUserMap = layout.buttonsUserMap
+	soundbar = lpm.New(layoutFor(home).soundbarHome, version)
 }

@@ -18,14 +18,10 @@ import (
 )
 
 // bootConfirmAfter is how long a boot has to stay up before it can count as good.
-//
-//nolint:gochecknoglobals // a test seam: tests confirm after a millisecond
-var bootConfirmAfter = time.Minute
+const bootConfirmAfter = time.Minute
 
 // bootConfirmPoll is how often a boot that is not good yet is looked at again.
-//
-//nolint:gochecknoglobals // a test seam: tests poll every millisecond
-var bootConfirmPoll = 10 * time.Second
+const bootConfirmPoll = 10 * time.Second
 
 // bootConfirmTries is how often the confirmation, which writes the U-Boot environment, is
 // tried: a passing failure (the flash busy, an environment write that did not read back)
@@ -34,9 +30,7 @@ var bootConfirmPoll = 10 * time.Second
 const bootConfirmTries = 3
 
 // bootConfirmBackoff is the wait before the second try; it doubles before each next one.
-//
-//nolint:gochecknoglobals // a test seam: tests retry after a millisecond
-var bootConfirmBackoff = 10 * time.Second
+const bootConfirmBackoff = 10 * time.Second
 
 // bootProbeTimeout bounds one look at the API's answer.
 const bootProbeTimeout = 5 * time.Second
@@ -62,6 +56,9 @@ type bootGate struct {
 	attemptedOnce sync.Once
 	// netDir is where the kernel lists network devices; a test points it elsewhere.
 	netDir string
+	// after, poll and backoff are bootConfirmAfter, bootConfirmPoll and bootConfirmBackoff;
+	// tests shorten them.
+	after, poll, backoff time.Duration
 }
 
 func newBootGate() *bootGate {
@@ -70,7 +67,10 @@ func newBootGate() *bootGate {
 		bcoOnce:       sync.Once{},
 		attempted:     make(chan struct{}),
 		attemptedOnce: sync.Once{},
-		netDir:        "/sys/class/net",
+		netDir:        netSysDir,
+		after:         bootConfirmAfter,
+		poll:          bootConfirmPoll,
+		backoff:       bootConfirmBackoff,
 	}
 }
 
@@ -151,7 +151,7 @@ func confirmBoot(
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(bootConfirmAfter):
+	case <-time.After(gate.after):
 	}
 
 	waiting := ""
@@ -174,13 +174,13 @@ func confirmBoot(
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(bootConfirmPoll):
+		case <-time.After(gate.poll):
 		}
 	}
 
 	defer gate.attemptedOnce.Do(func() { close(gate.attempted) })
 
-	backoff := bootConfirmBackoff
+	backoff := gate.backoff
 
 	for try := 1; ; try++ {
 		err := srv.ConfirmBoot()

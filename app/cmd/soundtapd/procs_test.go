@@ -26,7 +26,7 @@ func TestLibrespotNameIsSingleArgument(t *testing.T) {
 
 	name := `Kitchen "Main"; reboot`
 
-	args := librespotArgs(name, 10)
+	args := librespotArgs(spotifyAccountAt(defaultHome), name, 10)
 	for i, arg := range args {
 		if arg == "--name" && i+1 < len(args) && args[i+1] == name {
 			return
@@ -75,7 +75,7 @@ func TestAirplayEnabled(t *testing.T) {
 func librespotDeviceID(t *testing.T, name, deviceID string) string {
 	t.Helper()
 
-	for _, env := range librespotSpec(name, deviceID, func() int { return 10 }).Env {
+	for _, env := range librespotSpec(spotifyAccountAt(defaultHome), name, deviceID, func() int { return 10 }).Env {
 		if id, ok := strings.CutPrefix(env, "SOUNDTAP_SPOTIFY_DEVICE_ID="); ok {
 			return id
 		}
@@ -109,7 +109,7 @@ func TestLibrespotDeviceIDFollowsTheSpeaker(t *testing.T) {
 func TestLibrespotKeepsDefaultALSABuffering(t *testing.T) {
 	t.Parallel()
 
-	args := librespotArgs("Kitchen", 10)
+	args := librespotArgs(spotifyAccountAt(defaultHome), "Kitchen", 10)
 	if !slices.Contains(args, "--disable-audio-cache") {
 		t.Fatalf("librespot writes streamed audio to persistent storage: %q", args)
 	}
@@ -127,7 +127,7 @@ func TestLibrespotKeepsDefaultALSABuffering(t *testing.T) {
 func TestLibrespotStartsAtSpeakerVolume(t *testing.T) {
 	t.Parallel()
 
-	args := librespotArgs("Kitchen", 150)
+	args := librespotArgs(spotifyAccountAt(defaultHome), "Kitchen", 150)
 	for i := 0; i+1 < len(args); i++ {
 		if args[i] == "--initial-volume" && args[i+1] == "100" {
 			return
@@ -435,7 +435,7 @@ func TestAnchorRunsOnlyWhileAGroupWantsIt(t *testing.T) {
 func TestSpotifyUsesUpstreamSinkBoundaries(t *testing.T) {
 	t.Parallel()
 
-	args := librespotArgs("Kitchen", 10)
+	args := librespotArgs(spotifyAccountAt(defaultHome), "Kitchen", 10)
 	if !slices.Contains(args, "--disable-gapless") || !slices.Contains(args, "--emit-sink-events") {
 		t.Fatalf("Spotify needs synchronous close/open boundaries: %v", args)
 	}

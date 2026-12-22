@@ -26,9 +26,9 @@ import (
 func TestIdentityDefaultsAreModelSpecific(t *testing.T) {
 	t.Setenv("SOUNDTAP_DEFAULT_NAME", "")
 	t.Setenv("SOUNDTAP_DEVICE_ID", "")
-	withNetDir(t, nil)
+	netDir := withNetDir(t, nil)
 
-	name, id := identityDefaults(new(model.Named(model.ST20)), "")
+	name, id := identityDefaults(new(model.Named(model.ST20)), netDir)
 	// No MAC to read here, so the name is what is left of the label: what it runs and
 	// which model. The id keeps its own fallback, which is per model too.
 	if name != "SoundTap ST20" || id != "SOUNDTAPST20" {
@@ -36,9 +36,9 @@ func TestIdentityDefaultsAreModelSpecific(t *testing.T) {
 	}
 }
 
-// withNetDir points MAC reads at a temporary /sys/class/net holding the given
-// interfaces, so a test is not answered by whatever host it runs on.
-func withNetDir(t *testing.T, ifaces map[string]string) {
+// withNetDir is a temporary /sys/class/net holding the given interfaces, so a test is not
+// answered by whatever host it runs on.
+func withNetDir(t *testing.T, ifaces map[string]string) string {
 	t.Helper()
 
 	dir := t.TempDir()
@@ -54,32 +54,29 @@ func withNetDir(t *testing.T, ifaces map[string]string) {
 		}
 	}
 
-	old := netSysDir
-	netSysDir = dir
-
-	t.Cleanup(func() { netSysDir = old })
+	return dir
 }
 
 // Two speakers of one model used to answer to the same device id, which every
 // persistent multi-device relation would then key off.
 func TestDeviceIDComesFromTheMACWhenTheEnvironmentIsAbsent(t *testing.T) {
 	t.Setenv("SOUNDTAP_DEVICE_ID", "")
-	withNetDir(t, map[string]string{"wlan0": "02:00:00:a1:b2:30", "eth0": "00:00:00:00:00:00"})
+	netDir := withNetDir(t, map[string]string{"wlan0": "02:00:00:a1:b2:30", "eth0": "00:00:00:00:00:00"})
 
-	if _, id := identityDefaults(new(model.Named(model.ST10)), ""); id != "020000A1B230" {
+	if _, id := identityDefaults(new(model.Named(model.ST10)), netDir); id != "020000A1B230" {
 		t.Errorf("ST10 device id = %q, want the wlan0 MAC", id)
 	}
 	// The ST20 reads its wired port first, as init.d/soundtap does.
-	withNetDir(t, map[string]string{"wlan0": "02:00:00:a1:b2:30", "eth0": "02:11:22:33:44:55"})
+	netDir = withNetDir(t, map[string]string{"wlan0": "02:00:00:a1:b2:30", "eth0": "02:11:22:33:44:55"})
 
-	if _, id := identityDefaults(new(model.Named(model.ST20)), ""); id != "021122334455" {
+	if _, id := identityDefaults(new(model.Named(model.ST20)), netDir); id != "021122334455" {
 		t.Errorf("ST20 device id = %q, want the eth0 MAC", id)
 	}
 	// An interface whose firmware has not loaded reports all zeroes; it is not an
 	// identity, and the model fallback is better than a shared one.
-	withNetDir(t, map[string]string{"wlan0": "00:00:00:00:00:00"})
+	netDir = withNetDir(t, map[string]string{"wlan0": "00:00:00:00:00:00"})
 
-	if _, id := identityDefaults(new(model.Named(model.ST10)), ""); id != "SOUNDTAPST10" {
+	if _, id := identityDefaults(new(model.Named(model.ST10)), netDir); id != "SOUNDTAPST10" {
 		t.Errorf("all-zero MAC gave device id %q", id)
 	}
 }
@@ -136,7 +133,7 @@ func TestUnreadableSerialKeepsCurrentDefault(t *testing.T) {
 		t.Fatal("unreadable serial succeeded")
 	}
 
-	name, _ := identityDefaults(new(model.Named(model.ST20)), "")
+	name, _ := identityDefaults(new(model.Named(model.ST20)), t.TempDir())
 	if name != "SoundTap-ST20-123abc" {
 		t.Fatalf("fallback name = %q", name)
 	}
@@ -151,7 +148,7 @@ func TestDefaultNameIsSoundTapModelAndMACSuffix(t *testing.T) {
 
 	st20 := model.Named(model.ST20)
 
-	name, deviceID := identityDefaults(&st20, "SERIAL0000000010A")
+	name, deviceID := identityDefaults(&st20, t.TempDir())
 	if name != "SoundTap ST20 C3D411" {
 		t.Fatalf("default name = %q", name)
 	}
@@ -225,16 +222,22 @@ func TestST20ManufacturingSerialLayout1(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps package variables other tests read: stockConfigPath
+// stockDir makes the directory stock's files lie in for home and returns it.
+func stockDir(t *testing.T, home string) string {
+	t.Helper()
+
+	dir := filepath.Dir(layoutFor(home).stockConfigPath)
+	must(t, os.MkdirAll(dir, 0o755))
+
+	return dir
+}
+
 func TestStockDeviceName(t *testing.T) {
-	dir := t.TempDir()
-	old := stockConfigPath
+	t.Parallel()
 
-	t.Cleanup(func() { stockConfigPath = old })
-
-	stockConfigPath = filepath.Join(dir, "SystemConfigurationDB.xml")
+	stockConfigPath := filepath.Join(t.TempDir(), "SystemConfigurationDB.xml")
 	stockDeviceName := func() string {
-		name, _ := readStockDeviceName()
+		name, _ := readStockDeviceName(stockConfigPath)
 
 		return name
 	}
@@ -269,10 +272,11 @@ func TestStockDeviceName(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps package variables other tests read: stockPresetsPath
 func TestStockPresets(t *testing.T) {
-	stockPresetsPath = filepath.Join(t.TempDir(), "Presets.xml")
-	if got := stockPresets(); got.taken != nil || got.pending != nil {
+	t.Parallel()
+
+	stockPresetsPath := filepath.Join(t.TempDir(), "Presets.xml")
+	if got := stockPresets(stockPresetsPath); got.taken != nil || got.pending != nil {
 		t.Fatalf("no file gave %+v", got)
 	}
 
@@ -298,7 +302,7 @@ func TestStockPresets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	set := stockPresets()
+	set := stockPresets(stockPresetsPath)
 
 	got := set.taken
 	if len(got) != 2 || got[0].Slot != 1 || got[0].StationID != "s17523" || got[0].Name != "NPO Radio 1" ||
@@ -316,31 +320,31 @@ func TestStockPresets(t *testing.T) {
 	}
 }
 
-// stockClockFiles points the stock clock paths at a temporary /mnt/nv and writes what is
-// given: the ClockDisplay.xml text ("" for none) and the localtime link target ("" for none).
-func stockClockFiles(t *testing.T, doc, link string) {
+// stockClockFiles is the layout of a home on a temporary /mnt/nv with the stock clock files
+// written as given: the ClockDisplay.xml text ("" for none) and the localtime link target
+// ("" for none).
+func stockClockFiles(t *testing.T, doc, link string) homeLayout {
 	t.Helper()
-	dir := t.TempDir()
-	oldClock, oldLocal := stockClockPath, stockLocaltimePath
 
-	t.Cleanup(func() { stockClockPath, stockLocaltimePath = oldClock, oldLocal })
-
-	stockClockPath = filepath.Join(dir, "ClockDisplay.xml")
-	stockLocaltimePath = filepath.Join(dir, "localtime")
+	home := filepath.Join(t.TempDir(), "soundtap")
+	layout := layoutFor(home)
+	stockDir(t, home)
 
 	if doc != "" {
-		err := os.WriteFile(stockClockPath, []byte(doc), 0o600)
+		err := os.WriteFile(layout.stockClockPath, []byte(doc), 0o600)
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	if link != "" {
-		err := os.Symlink(link, stockLocaltimePath)
+		err := os.Symlink(link, layout.stockLocaltimePath)
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
+
+	return layout
 }
 
 // clockXML is stock's ClockDisplay.xml as it stands on an ST20: every field an attribute.
@@ -351,8 +355,9 @@ func clockXML(attrs string) string {
 </clockDisplay>`
 }
 
-//nolint:paralleltest // swaps package variables other tests read: stockClockPath, stockLocaltimePath
 func TestStockClock(t *testing.T) {
+	t.Parallel()
+
 	for _, test := range []struct {
 		name, doc, link string
 		want            settings.Display
@@ -410,9 +415,11 @@ func TestStockClock(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			stockClockFiles(t, test.doc, test.link)
+			t.Parallel()
 
-			got, ok := stockClock()
+			layout := stockClockFiles(t, test.doc, test.link)
+			got, ok := stockClock(layout.stockClockPath, layout.stockLocaltimePath)
+
 			if got != test.want || ok != test.ok {
 				t.Errorf("stockClock() = %+v, %v; want %+v, %v", got, ok, test.want, test.ok)
 			}
@@ -422,17 +429,18 @@ func TestStockClock(t *testing.T) {
 
 // The clock is taken from stock only on the first start after an install, only with a
 // panel, and never over settings the clock already has.
-//
-//nolint:paralleltest // swaps package variables other tests read: stockClockPath, stockLocaltimePath
 func TestTakeStockClock(t *testing.T) {
-	stockClockFiles(t, clockXML(`timezoneInfo="Europe/Amsterdam" userEnable="false" `+
+	t.Parallel()
+
+	layout := stockClockFiles(t, clockXML(`timezoneInfo="Europe/Amsterdam" userEnable="false" `+
 		`timeFormat="TIME_FORMAT_24HOUR_ID" brightnessLevel="70"`), "")
+	fromStock := func() (settings.Display, bool) { return stockClock(layout.stockClockPath, layout.stockLocaltimePath) }
 
 	want := settings.Display{ClockOff: true, Hour12: false, Timezone: "Europe/Amsterdam"}
 	open := func() *settings.Store { return settings.Open(filepath.Join(t.TempDir(), "s.json")) }
 
 	set := open()
-	takeStockClock(set, stockClock, quietLog())
+	takeStockClock(set, fromStock, quietLog())
 
 	if got := set.Get().Display; got != want {
 		t.Errorf("first start with a panel: display = %+v, want %+v", got, want)
@@ -458,7 +466,7 @@ func TestTakeStockClock(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	takeStockClock(own, stockClock, quietLog())
+	takeStockClock(own, fromStock, quietLog())
 
 	if got := own.Get().Display; got != mine {
 		t.Errorf("own settings replaced by stock's: %+v", got)
@@ -468,15 +476,14 @@ func TestTakeStockClock(t *testing.T) {
 // Stock's name and presets are taken over on the first start after an install, once: a
 // factory reset followed by a restart must not bring them back.
 //
-//nolint:paralleltest // swaps package variables other tests read: setupNamePath, stockConfigPath, stockPresetsPath
+//nolint:paralleltest // the factory reset closes the process-wide TuneIn stream cache
 func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 	dir := t.TempDir()
-	oldConfig, oldPresets := stockConfigPath, stockPresetsPath
-
-	t.Cleanup(func() { stockConfigPath, stockPresetsPath = oldConfig, oldPresets })
-
-	stockConfigPath = filepath.Join(dir, "SystemConfigurationDB.xml")
-	stockPresetsPath = filepath.Join(dir, "Presets.xml")
+	// Not dir/soundtap: a reset of a speaker's own home clears its Bluetooth pairings too.
+	home := filepath.Join(dir, "home")
+	stock := stockDir(t, home)
+	stockConfigPath := filepath.Join(stock, "SystemConfigurationDB.xml")
+	stockPresetsPath := filepath.Join(stock, "Presets.xml")
 
 	config := "<SystemConfiguration><DeviceName>Woonkamer</DeviceName></SystemConfiguration>"
 
@@ -493,24 +500,18 @@ func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	home := filepath.Join(dir, "home")
-
 	err = os.Mkdir(home, 0o755)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	oldSetupName := setupNamePath
-
-	t.Cleanup(func() { setupNamePath = oldSetupName })
-
-	setupNamePath = filepath.Join(dir, "default-name")
+	names := tempNames(dir)
 	log := slog.New(slog.DiscardHandler)
 
 	start := func() (string, int) {
 		leftovers := stockTakeover(home, log)
 		set := settings.Open(filepath.Join(home, "presets.json.settings"))
-		name := initialName(set, "", "SoundTap ST10", leftovers.name, log)
+		name := initialName(set, names, "", "SoundTap ST10", leftovers.name, log)
 		stored := loadPresets(context.Background(), speakerstate.New(), filepath.Join(home, "presets.json"),
 			leftovers.presets, log)
 		leftovers.finish(log)
@@ -542,8 +543,9 @@ func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 		t.Fatalf("marker after a reset = %q, %v; want it to start with %q", data, err, stockResetMarker)
 	}
 
-	if recorded := parseStockMarker(string(data)); !maps.Equal(recorded, stockSums()) || len(recorded) != 1 {
-		t.Fatalf("marker after a reset records %v, want stock's presets %v", recorded, stockSums())
+	sums := stockSums(stockPresetsPath)
+	if recorded := parseStockMarker(string(data)); !maps.Equal(recorded, sums) || len(recorded) != 1 {
+		t.Fatalf("marker after a reset records %v, want stock's presets %v", recorded, sums)
 	}
 
 	_, err = os.Stat(pendingPath)
@@ -612,19 +614,14 @@ func TestNewSpeakerReportsThisDeviceAndBuild(t *testing.T) {
 // A start that stops after reading stock's leftovers but before storing them (a crash, the
 // watchdog, a reboot) takes them over again on the next start: the takeover is recorded
 // only once its name, presets and clock are stored.
-//
-//nolint:paralleltest // swaps package variables other tests read: stockConfigPath
 func TestStockTakeoverRecordedOnlyWhenFinished(t *testing.T) {
-	dir := t.TempDir()
-	old := stockConfigPath
+	t.Parallel()
 
-	t.Cleanup(func() { stockConfigPath = old })
-
-	stockConfigPath = filepath.Join(dir, "SystemConfigurationDB.xml")
-	must(t, os.WriteFile(stockConfigPath,
+	home := filepath.Join(t.TempDir(), "soundtap")
+	must(t, os.Mkdir(home, 0o755))
+	must(t, os.WriteFile(filepath.Join(stockDir(t, home), "SystemConfigurationDB.xml"),
 		[]byte("<SystemConfiguration><DeviceName>Woonkamer</DeviceName></SystemConfiguration>"), 0o600))
 
-	home := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 
 	first := stockTakeover(home, log)
@@ -660,17 +657,14 @@ func TestStockTakeoverRecordedOnlyWhenFinished(t *testing.T) {
 
 // The takeover logs what each of stock's files gave, so a first start that brings nothing
 // over says why: a missing file, a file that does not parse, a preset left out.
-//
-//nolint:paralleltest // swaps package variables other tests read: stockConfigPath, stockPresetsPath, stockClockPath
 func TestStockTakeoverLogsWhy(t *testing.T) {
-	dir := t.TempDir()
-	oldConfig, oldPresets, oldClock := stockConfigPath, stockPresetsPath, stockClockPath
+	t.Parallel()
 
-	t.Cleanup(func() { stockConfigPath, stockPresetsPath, stockClockPath = oldConfig, oldPresets, oldClock })
-
-	stockConfigPath = filepath.Join(dir, "SystemConfigurationDB.xml")
-	stockPresetsPath = filepath.Join(dir, "Presets.xml")
-	stockClockPath = filepath.Join(dir, "ClockDisplay.xml")
+	home := filepath.Join(t.TempDir(), "soundtap")
+	must(t, os.Mkdir(home, 0o755))
+	stock := stockDir(t, home)
+	stockConfigPath := filepath.Join(stock, "SystemConfigurationDB.xml")
+	stockPresetsPath := filepath.Join(stock, "Presets.xml")
 
 	must(t, os.WriteFile(stockConfigPath, []byte("<SystemConfiguration><DeviceName>"), 0o600))
 	must(t, os.WriteFile(stockPresetsPath, []byte(`<presets>`+
@@ -687,7 +681,7 @@ func TestStockTakeoverLogsWhy(t *testing.T) {
 	var buf bytes.Buffer
 
 	log := slog.New(slog.NewTextHandler(&buf, nil))
-	leftovers := stockTakeover(t.TempDir(), log)
+	leftovers := stockTakeover(home, log)
 
 	if got := leftovers.name(); got != "" {
 		t.Fatalf("a broken configuration gave the name %q", got)
@@ -718,7 +712,7 @@ func TestStockTakeoverLogsWhy(t *testing.T) {
 
 	must(t, os.Remove(stockPresetsPath))
 	buf.Reset()
-	stockTakeover(t.TempDir(), log).presets()
+	stockTakeover(home, log).presets()
 
 	if !strings.Contains(buf.String(), `level=INFO msg="stock presets: no file"`) {
 		t.Errorf("a missing Presets.xml is not logged as such:\n%s", buf.String())
@@ -743,16 +737,13 @@ func stockXML(ids ...string) string {
 // A speaker that went back to Bose's software and came back keeps SoundTap's home on the
 // volume. The next start takes over the slots whose presets stock changed meanwhile, and
 // nothing else: not the other slots, not what stock only rewrote, not a file it cannot read.
-//
-//nolint:paralleltest // swaps package variables other tests read: stockPresetsPath
 func TestStockTakeoverAfterReturnToStock(t *testing.T) {
-	old := stockPresetsPath
+	t.Parallel()
 
-	t.Cleanup(func() { stockPresetsPath = old })
-
-	stockPresetsPath = filepath.Join(t.TempDir(), "Presets.xml")
+	home := filepath.Join(t.TempDir(), "soundtap")
+	must(t, os.Mkdir(home, 0o755))
+	stockPresetsPath := filepath.Join(stockDir(t, home), "Presets.xml")
 	write := func(doc string) { must(t, os.WriteFile(stockPresetsPath, []byte(doc), 0o600)) }
-	home := t.TempDir()
 	log := slog.New(slog.DiscardHandler)
 	marker := filepath.Join(home, stockTakenName)
 	presetsFile := filepath.Join(home, "presets.json")
@@ -823,15 +814,12 @@ func TestStockTakeoverAfterReturnToStock(t *testing.T) {
 }
 
 // The slots stock changed replace what SoundTap held there; the others keep their presets.
-//
-//nolint:paralleltest // swaps package variables other tests read: stockPresetsPath
 func TestReturnToStockReplacesOnlyChangedSlots(t *testing.T) {
-	old := stockPresetsPath
+	t.Parallel()
 
-	t.Cleanup(func() { stockPresetsPath = old })
-
-	stockPresetsPath = filepath.Join(t.TempDir(), "Presets.xml")
-	home := t.TempDir()
+	home := filepath.Join(t.TempDir(), "soundtap")
+	must(t, os.Mkdir(home, 0o755))
+	stockPresetsPath := filepath.Join(stockDir(t, home), "Presets.xml")
 	log := slog.New(slog.DiscardHandler)
 
 	doc := stockXML("1", "2")
@@ -866,8 +854,8 @@ func TestReturnToStockReplacesOnlyChangedSlots(t *testing.T) {
 }
 
 // stockPresets is readStockPresets without the skipped presets and the reason.
-func stockPresets() stockPresetSet {
-	presets, _, _ := readStockPresets()
+func stockPresets(path string) stockPresetSet {
+	presets, _, _ := readStockPresets(path)
 
 	return presets
 }

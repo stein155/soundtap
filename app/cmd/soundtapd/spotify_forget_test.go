@@ -16,8 +16,9 @@ import (
 
 // spotifyBehindHelper is a speaker whose Spotify login soundtapd cannot reach itself and
 // soundtap-root can: soundtapd's own path to it fails, as it does in librespot's 0700
-// directory, whatever user runs the test. It returns the volume and the login's path.
-func spotifyBehindHelper(t *testing.T) (string, string) {
+// directory, whatever user runs the test. It returns the volume, the login's path and the
+// Spotify system directory soundtapd's own path fails on.
+func spotifyBehindHelper(t *testing.T) (string, string, string) {
 	t.Helper()
 	// A short directory: a socket path is limited to about 100 bytes.
 	dir, err := os.MkdirTemp("", "sp") //nolint:usetesting // see above.
@@ -46,11 +47,11 @@ func spotifyBehindHelper(t *testing.T) (string, string) {
 
 	go func() { done <- server.Serve(ctx, listener) }()
 
-	oldHelper, oldSystemDir := rootHelper, spotifySystemDir
-	rootHelper, spotifySystemDir = rootd.NewClient(socket), notADirectory
+	oldHelper := rootHelper
+	rootHelper = rootd.NewClient(socket)
 
 	t.Cleanup(func() {
-		rootHelper, spotifySystemDir = oldHelper, oldSystemDir
+		rootHelper = oldHelper
 
 		cancel()
 
@@ -60,18 +61,18 @@ func spotifyBehindHelper(t *testing.T) (string, string) {
 		}
 	})
 
-	return nvDir, login
+	return nvDir, login, notADirectory
 }
 
 // Disconnect Spotify goes through soundtap-root: soundtapd's user cannot remove a file in
 // librespot's directory. No login stored is a success.
 //
-//nolint:paralleltest // sets the process-wide helper and Spotify directory
+//nolint:paralleltest // sets the process-wide helper
 func TestForgetSpotifyThroughRootHelper(t *testing.T) {
-	_, login := spotifyBehindHelper(t)
+	_, login, systemDir := spotifyBehindHelper(t)
 
 	for _, step := range []string{"stored login", "none stored"} {
-		err := spotifyAccount{}.Forget()
+		err := spotifyAccount{dir: filepath.Dir(systemDir), systemDir: systemDir}.Forget()
 		if err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}
@@ -85,9 +86,9 @@ func TestForgetSpotifyThroughRootHelper(t *testing.T) {
 
 // A factory reset takes the Spotify login with it, through soundtap-root.
 //
-//nolint:paralleltest // sets the process-wide helper and Spotify directory
+//nolint:paralleltest // sets the process-wide helper
 func TestFactoryResetRemovesSpotifyLoginThroughRootHelper(t *testing.T) {
-	nvDir, login := spotifyBehindHelper(t)
+	nvDir, login, _ := spotifyBehindHelper(t)
 	home := filepath.Join(nvDir, "soundtap")
 	must(t, os.MkdirAll(home, 0o700))
 

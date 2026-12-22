@@ -66,19 +66,33 @@ const (
 	hostnameMode       = 0o600
 )
 
-// currentNamePath is the name the speaker currently answers to, as opposed to
-// setupNamePath. bt.sh reads it for the Bluetooth adapter's alias: without it a phone
-// scanning for speakers finds the hostname, "soundtap", on every one of them. A variable
-// so a development run (-dev) keeps it with its home.
-//
-//nolint:gochecknoglobals // a test seam: a development run and tests keep it in their home
-var currentNamePath = "/run/soundtap/name"
+// nameFiles are where soundtapd publishes the speaker's names for the processes it does not
+// start, and how it names the host.
+type nameFiles struct {
+	// current is the name the speaker currently answers to, as opposed to setup. bt.sh
+	// reads it for the Bluetooth adapter's alias: without it a phone scanning for speakers
+	// finds the hostname, "soundtap", on every one of them.
+	current string
+	// setup is the speaker's out-of-box name, for the setup AP.
+	setup string
+	// hostname is the DHCP hostname init reads before soundtapd runs (homeLayout).
+	hostname string
+	// setHostname sets the kernel's hostname: as root, or through soundtap-root.
+	setHostname func(host []byte) error
+}
 
-// setupNamePath is the speaker's out-of-box name, for the setup AP. A variable so a test
-// writes it into a temp dir, not into the host's /run.
-//
-//nolint:gochecknoglobals // a test seam: a development run and tests keep it in their home
-var setupNamePath = "/run/soundtap/default-name"
+// speakerNameFiles are a speaker's: the names under /run, the hostname file under home.
+// A development run (-dev) moves them into its home and leaves the host's name alone.
+func speakerNameFiles(home string) nameFiles {
+	return nameFiles{
+		current:  "/run/soundtap/name",
+		setup:    "/run/soundtap/default-name",
+		hostname: layoutFor(home).hostnameFile,
+		setHostname: func(host []byte) error {
+			return os.WriteFile("/proc/sys/kernel/hostname", host, hostnameMode)
+		},
+	}
+}
 
 // deviceSerial reads the manufacturing serial once per process.
 //
@@ -190,10 +204,12 @@ func packagedSerial(field []byte) (string, error) {
 // Falling back to the model type keeps a speaker whose MAC cannot be read from becoming
 // nameless; SOUNDTAP_DEFAULT_NAME still overrides everything, which is how the init script
 // carries a name across a reinstall.
-func identityDefaults(speakerModel *model.Model, _ string) (string, string) {
+//
+// netDir is where the interfaces' MACs are read (netSysDir).
+func identityDefaults(speakerModel *model.Model, netDir string) (string, string) {
 	deviceID := os.Getenv("SOUNDTAP_DEVICE_ID")
 	if deviceID == "" {
-		deviceID = macDeviceID(speakerModel)
+		deviceID = macDeviceID(speakerModel, netDir)
 	}
 
 	name := os.Getenv("SOUNDTAP_DEFAULT_NAME")
@@ -211,10 +227,8 @@ func identityDefaults(speakerModel *model.Model, _ string) (string, string) {
 	return name, deviceID
 }
 
-// netSysDir is where interface MACs are read from; a test points it elsewhere.
-//
-//nolint:gochecknoglobals // a test seam: tests point it at a fake /sys/class/net
-var netSysDir = "/sys/class/net"
+// netSysDir is where the kernel lists the network interfaces and their MACs.
+const netSysDir = "/sys/class/net"
 
 // macDeviceID is the MAC of this speaker's own interface as upper-case hex without
 // separators. It is what init.d/soundtap exports as SOUNDTAP_DEVICE_ID, and the shape
@@ -226,14 +240,14 @@ var netSysDir = "/sys/class/net"
 // The init script normally exports the AM335x's own MAC (mac_id0) instead, which is
 // stock's deviceID; this order is its fallback when that cannot be read. The ST20 has
 // a wired port that stock itself reports, the others do not.
-func macDeviceID(speakerModel *model.Model) string {
+func macDeviceID(speakerModel *model.Model, netDir string) string {
 	order := []string{stationIface, wiredIface}
 	if speakerModel.Name == model.ST20 {
 		order = []string{wiredIface, stationIface}
 	}
 
 	for _, iface := range order {
-		data, err := os.ReadFile(filepath.Join(netSysDir, iface, "address"))
+		data, err := os.ReadFile(filepath.Join(netDir, iface, "address"))
 		if err != nil {
 			continue
 		}
@@ -283,23 +297,32 @@ func shouldInitializeName(speakerModel *model.Model, stored, serial string) bool
 	return false
 }
 
-func publishSetupName(name string) error { return publishName(setupNamePath, name) }
+func (n nameFiles) publishSetup(name string) error { return publishName(n.setup, name) }
 
-// publishCurrentName records the name the speaker answers to now, so processes that
-// soundtapd does not start -- bt.sh and the BlueZ adapter alias -- can follow a rename.
-// It also becomes the host name the speaker gives its router: set now, and kept
-// in hostnameFile for init.d, which names the host before the first DHCP lease.
-func publishCurrentName(name string) error {
-	return errors.Join(publishHostname(name), publishName(currentNamePath, name))
+// publishCurrent records the name the speaker answers to now, so processes that soundtapd
+// does not start -- bt.sh and the BlueZ adapter alias -- can follow a rename. It also
+// becomes the host name the speaker gives its router: set now, and kept in the hostname
+// file for init.d, which names the host before the first DHCP lease.
+func (n nameFiles) publishCurrent(name string) error {
+	return errors.Join(n.publishHostname(name), publishName(n.current, name))
 }
 
-func publishHostname(name string) error {
+// publishOrWarn is publishCurrent for a caller that goes on without the name published:
+// it logs what failed.
+func (n nameFiles) publishOrWarn(name string, log *slog.Logger) {
+	err := n.publishCurrent(name)
+	if err != nil {
+		log.Warn("publish name", "err", err)
+	}
+}
+
+func (n nameFiles) publishHostname(name string) error {
 	host := dhcpHostname(name)
 	if host == "" {
 		// A name with nothing DNS-safe left: drop the old room name, or init.d would
 		// keep giving the router the name from before the rename. soundtap-<mac6> from
 		// the next boot.
-		err := os.Remove(hostnameFile)
+		err := os.Remove(n.hostname)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("drop the old host name: %w", err)
 		}
@@ -307,20 +330,15 @@ func publishHostname(name string) error {
 		return nil
 	}
 
-	_ = setHostname([]byte(host)) // not root (a development run): the router keeps the old name
+	_ = n.setHostname([]byte(host)) // not root (a development run): the router keeps the old name
 	// Every boot publishes the name again: write the flash only when it changed.
-	old, err := os.ReadFile(hostnameFile)
+	old, err := os.ReadFile(n.hostname)
 	if err != nil || string(old) != host+"\n" {
-		return publishName(hostnameFile, host)
+		return publishName(n.hostname, host)
 	}
 
 	return nil
 }
-
-// setHostname sets the kernel's hostname; hostnameFile (home.go) keeps it for init.
-//
-//nolint:gochecknoglobals // a hook: the root helper and a development run replace it, tests stub it
-var setHostname = func(host []byte) error { return os.WriteFile("/proc/sys/kernel/hostname", host, hostnameMode) }
 
 // dhcpHostname turns a speaker name into a DNS label as stock does for its friendly
 // name: lowercase a-z, 0-9 and single hyphens, at most 63 characters. "" when nothing
@@ -398,8 +416,8 @@ func speakerIdentity(serial, deviceID string) string {
 
 // readStockDeviceName reads the name from stock's SystemConfigurationDB.xml: "" with the
 // reason when there is none (fs.ErrNotExist for no file), "" and nil for an empty name.
-func readStockDeviceName() (string, error) {
-	file, err := os.Open(stockConfigPath)
+func readStockDeviceName(path string) (string, error) {
+	file, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("open stock configuration: %w", err)
 	}
@@ -454,18 +472,20 @@ func stockTakeover(home string, log *slog.Logger) stockLeftovers {
 		return stockReturnTakeover(home, log)
 	}
 
+	layout := layoutFor(home)
+
 	log.Info("first start after an install from stock: taking over its name, presets and clock")
 
 	return stockLeftovers{
 		name: func() string {
-			name, err := readStockDeviceName()
-			logStockRead(log, "name", stockConfigPath, err)
+			name, err := readStockDeviceName(layout.stockConfigPath)
+			logStockRead(log, "name", layout.stockConfigPath, err)
 
 			return name
 		},
 		presets: func() stockPresetSet {
-			presets, skipped, err := readStockPresets()
-			logStockRead(log, "presets", stockPresetsPath, err)
+			presets, skipped, err := readStockPresets(layout.stockPresetsPath)
+			logStockRead(log, "presets", layout.stockPresetsPath, err)
 
 			for _, skip := range skipped {
 				log.Info("stock preset not taken over", "slot", skip.slot, "source", skip.source, "why", skip.why)
@@ -483,9 +503,9 @@ func stockTakeover(home string, log *slog.Logger) stockLeftovers {
 			return presets
 		},
 		clock: func() (settings.Display, bool) {
-			display, ok := stockClock()
+			display, ok := stockClock(layout.stockClockPath, layout.stockLocaltimePath)
 			if !ok {
-				log.Info("stock clock settings: none to take over", "path", stockClockPath)
+				log.Info("stock clock settings: none to take over", "path", layout.stockClockPath)
 			}
 
 			return display, ok
@@ -530,11 +550,12 @@ func stockTaken(home string) bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// stockSums fingerprints what stock's Presets.xml holds that SoundTap takes over, by slot:
-// the source, location and name of each preset, so a rewrite of the file, a date or a logo
-// changes nothing. Empty when the file is missing, unreadable or holds none of those.
-func stockSums() map[int]string {
-	set, _, err := readStockPresets()
+// stockSums fingerprints what stock's Presets.xml (at path) holds that SoundTap takes over,
+// by slot: the source, location and name of each preset, so a rewrite of the file, a date
+// or a logo changes nothing. Empty when the file is missing, unreadable or holds none of
+// those.
+func stockSums(path string) map[int]string {
+	set, _, err := readStockPresets(path)
 	if err != nil {
 		return nil
 	}
@@ -553,10 +574,10 @@ func stockSums() map[int]string {
 	return sums
 }
 
-// stockMarker is the marker's content: a line "slot sum" for each of stockSums, "none"
-// for no preset at all. Only a marker an earlier build wrote is empty.
-func stockMarker() string {
-	sums := stockSums()
+// stockMarker is the marker's content for home: a line "slot sum" for each of stockSums,
+// "none" for no preset at all. Only a marker an earlier build wrote is empty.
+func stockMarker(home string) string {
+	sums := stockSums(layoutFor(home).stockPresetsPath)
 	if len(sums) == 0 {
 		return "none"
 	}
@@ -600,12 +621,14 @@ func stockReturnTakeover(home string, log *slog.Logger) stockLeftovers {
 
 	before := parseStockMarker(string(data))
 
-	set, _, err := readStockPresets()
+	presetsPath := layoutFor(home).stockPresetsPath
+
+	set, _, err := readStockPresets(presetsPath)
 	if err != nil {
 		return none
 	}
 
-	sums := stockSums()
+	sums := stockSums(presetsPath)
 
 	var changed []int
 
@@ -671,7 +694,7 @@ func parseStockMarker(data string) map[int]string {
 }
 
 func markStockTaken(home string) error {
-	err := os.WriteFile(filepath.Join(home, stockTakenName), []byte(stockMarker()), stockTakenMode)
+	err := os.WriteFile(filepath.Join(home, stockTakenName), []byte(stockMarker(home)), stockTakenMode)
 	if err != nil {
 		return fmt.Errorf("mark stock taken over: %w", err)
 	}
@@ -683,7 +706,7 @@ func markStockTaken(home string) error {
 // whole and synced: the reset does not reboot, and a power cut soon after it must not leave
 // an empty marker (the reset forgotten) or none (stock taken over at the next start).
 func markStockReset(home string) error {
-	err := atomicjson.WriteFile(filepath.Join(home, stockTakenName), []byte(stockResetMarker+stockMarker()),
+	err := atomicjson.WriteFile(filepath.Join(home, stockTakenName), []byte(stockResetMarker+stockMarker(home)),
 		stockTakenMode)
 	if err != nil {
 		return fmt.Errorf("mark stock reset: %w", err)
@@ -726,10 +749,10 @@ type stockSkip struct {
 // readStockPresets reads stock's Presets.xml: the TuneIn presets to take over, the Radio
 // Browser presets to look up, the others with the reason each is left out, and why the file
 // gave nothing (fs.ErrNotExist for no file).
-func readStockPresets() (stockPresetSet, []stockSkip, error) {
+func readStockPresets(path string) (stockPresetSet, []stockSkip, error) {
 	var none stockPresetSet
 
-	file, err := os.Open(stockPresetsPath)
+	file, err := os.Open(path)
 	if err != nil {
 		return none, nil, fmt.Errorf("open stock presets: %w", err)
 	}
@@ -832,7 +855,7 @@ func stockPresetProblem(slot int, item stockPresetItem, name, art string) string
 // off with userEnable false or brightness 0; it does not dim otherwise, and neither does
 // SoundTap's, so any other brightness changes nothing. A zone this build does not know is left out, and without a
 // zone only an off clock is taken.
-func stockClock() (settings.Display, bool) {
+func stockClock(clockPath, localtimePath string) (settings.Display, bool) {
 	var doc struct {
 		Config stockClockConfig `xml:"clockConfig"`
 	}
@@ -841,7 +864,7 @@ func stockClock() (settings.Display, bool) {
 
 	found := false
 
-	file, err := os.Open(stockClockPath)
+	file, err := os.Open(clockPath)
 	if err == nil {
 		found = xml.NewDecoder(io.LimitReader(file, stockClockXMLLimit)).Decode(&doc) == nil
 		_ = file.Close()
@@ -855,7 +878,7 @@ func stockClock() (settings.Display, bool) {
 
 	zone := strings.TrimSpace(config.Timezone)
 	if zone == "" {
-		target, linkErr := os.Readlink(stockLocaltimePath)
+		target, linkErr := os.Readlink(localtimePath)
 		if linkErr == nil {
 			zone, _ = strings.CutPrefix(target, "/usr/share/zoneinfo/")
 			if zone == target {
@@ -915,7 +938,9 @@ func takeStockClock(set *settings.Store, fromStock func() (settings.Display, boo
 
 // initialName gives a new speaker its name and returns the one it goes by. stockName reads
 // stock's name on the first start after an install from Bose's software, and is nil otherwise.
-func initialName(set *settings.Store, serial, name string, stockName func() string, log *slog.Logger) string {
+func initialName(
+	set *settings.Store, names nameFiles, serial, name string, stockName func() string, log *slog.Logger,
+) string {
 	// A name equal to the default was never chosen by anyone: the starts after a factory
 	// reset store it, and the first start after the next install from stock replaces it.
 	stored := set.Get().Name
@@ -938,7 +963,7 @@ func initialName(set *settings.Store, serial, name string, stockName func() stri
 		}
 	}
 
-	err := publishSetupName(name)
+	err := names.publishSetup(name)
 	if err != nil {
 		log.Warn("publish setup AP name", "err", err)
 	}

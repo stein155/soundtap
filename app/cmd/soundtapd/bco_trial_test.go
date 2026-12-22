@@ -41,8 +41,8 @@ func newTrialBench(trial bool) *trialBench {
 	}
 }
 
-func (b *trialBench) guard() bcoTrialGuard {
-	return bcoTrialGuard{
+func (b *trialBench) guard(boot bootRecords) *bcoTrialGuard {
+	return &bcoTrialGuard{
 		onTrial: func() (bool, error) {
 			b.asked++
 
@@ -71,48 +71,45 @@ func (b *trialBench) guard() bcoTrialGuard {
 
 			return b.reboot
 		},
-		log: quietLog(),
+		boot: boot,
+		log:  quietLog(),
 	}
 }
 
-// tempBootFiles points ubootCountFile and bootTrace into a temporary directory, with no
-// count kept: U-Boot did not count this boot. It returns the trace's path.
-func tempBootFiles(t *testing.T) string {
+// tempBootFiles are boot records in a temporary directory, with no count kept: U-Boot did
+// not count this boot.
+func tempBootFiles(t *testing.T) bootRecords {
 	t.Helper()
 
 	dir := t.TempDir()
-	oldCount, oldTrace := ubootCountFile, bootTrace
-	ubootCountFile, bootTrace = filepath.Join(dir, "uboot-boot-count"), filepath.Join(dir, "soundtap-boot.log")
 
-	t.Cleanup(func() { ubootCountFile, bootTrace = oldCount, oldTrace })
-
-	return bootTrace
+	return bootRecords{count: filepath.Join(dir, "uboot-boot-count"), trace: filepath.Join(dir, "soundtap-boot.log")}
 }
 
 // countedBoot is tempBootFiles with init's count kept: U-Boot counted this boot.
-func countedBoot(t *testing.T) string {
+func countedBoot(t *testing.T) bootRecords {
 	t.Helper()
 
-	trace := tempBootFiles(t)
+	boot := tempBootFiles(t)
 
-	err := os.WriteFile(ubootCountFile, []byte("2\n"), 0o600)
+	err := os.WriteFile(boot.count, []byte("2\n"), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return trace
+	return boot
 }
 
 // A trial boot that U-Boot counts and whose BCO app never brought up bcolink0 reboots
 // once bcoTrialLimit is over, with the operations lock held, and says so in the boot
 // trace, which survives the reboot.
-//
-//nolint:paralleltest // swaps ubootCountFile and bootTrace
 func TestBCOTrialGuardRebootsATrialWithoutItsLink(t *testing.T) {
-	trace := countedBoot(t)
+	t.Parallel()
+
+	boot := countedBoot(t)
 	bench := newTrialBench(true)
 
-	if !bench.guard().run(t.Context()) {
+	if !bench.guard(boot).run(t.Context()) {
 		t.Fatal("the guard did not reboot")
 	}
 
@@ -125,7 +122,7 @@ func TestBCOTrialGuardRebootsATrialWithoutItsLink(t *testing.T) {
 		t.Errorf("waited %v, want bcoTrialLimit alone", bench.waits)
 	}
 
-	got, err := os.ReadFile(trace)
+	got, err := os.ReadFile(boot.trace)
 	if err != nil || !strings.Contains(string(got), "rebooting towards rollback") {
 		t.Errorf("boot trace %q, err %v", got, err)
 	}
@@ -143,15 +140,13 @@ func TestBCOTrialLimitCoversTheFirstAttempt(t *testing.T) {
 
 // A BCO attempt holding the operations lock is never cut short: the guard asks again every
 // bcoTrialRetry until the lock is free.
-//
-//nolint:paralleltest // swaps ubootCountFile and bootTrace
 func TestBCOTrialGuardWaitsOutAnAttempt(t *testing.T) {
-	countedBoot(t)
+	t.Parallel()
 
 	bench := newTrialBench(true)
 	bench.busy = 2
 
-	if !bench.guard().run(t.Context()) {
+	if !bench.guard(countedBoot(t)).run(t.Context()) {
 		t.Fatal("the guard did not reboot once the lock was free")
 	}
 
@@ -163,9 +158,9 @@ func TestBCOTrialGuardWaitsOutAnAttempt(t *testing.T) {
 
 // Nothing reboots a confirmed boot, a boot with its link, one U-Boot does not count, or one
 // whose trial cannot be read; each lets go of the lock again.
-//
-//nolint:paralleltest // swaps ubootCountFile and bootTrace
 func TestBCOTrialGuardLeavesOtherBootsAlone(t *testing.T) {
+	t.Parallel()
+
 	for _, test := range []struct {
 		name    string
 		bench   func() *trialBench
@@ -187,14 +182,16 @@ func TestBCOTrialGuardLeavesOtherBootsAlone(t *testing.T) {
 		}, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			trace := tempBootFiles(t)
+			t.Parallel()
+
+			boot := tempBootFiles(t)
 			if test.counted {
-				trace = countedBoot(t)
+				boot = countedBoot(t)
 			}
 
 			bench := test.bench()
 
-			if bench.guard().run(t.Context()) || bench.reboots != 0 {
+			if bench.guard(boot).run(t.Context()) || bench.reboots != 0 {
 				t.Fatalf("rebooted %d times", bench.reboots)
 			}
 
@@ -202,18 +199,16 @@ func TestBCOTrialGuardLeavesOtherBootsAlone(t *testing.T) {
 				t.Errorf("lock held %v after %d unlocks; want it given back once", bench.held, bench.unlocks)
 			}
 
-			_, err := os.Stat(trace)
+			_, err := os.Stat(boot.trace)
 			if !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("boot trace written without a reboot: %v", err)
 			}
 		})
 	}
 
-	countedBoot(t)
-
 	bench := newTrialBench(true)
 	bench.ownApp = true
-	bench.guard().run(t.Context())
+	bench.guard(countedBoot(t)).run(t.Context())
 
 	if bench.asked != 0 {
 		t.Error("asked for the environment with the BCO link up")
@@ -221,27 +216,23 @@ func TestBCOTrialGuardLeavesOtherBootsAlone(t *testing.T) {
 }
 
 // A reboot that fails gives the lock back, so installs and BCO attempts go on.
-//
-//nolint:paralleltest // swaps ubootCountFile and bootTrace
 func TestBCOTrialGuardFailedRebootUnlocks(t *testing.T) {
-	countedBoot(t)
+	t.Parallel()
 
 	bench := newTrialBench(true)
 	bench.reboot = errTrialFake
 
-	if bench.guard().run(t.Context()) || bench.reboots != 1 || bench.held {
+	if bench.guard(countedBoot(t)).run(t.Context()) || bench.reboots != 1 || bench.held {
 		t.Errorf("rebooted %d, held %v after a failed reboot", bench.reboots, bench.held)
 	}
 }
 
 // soundtapd stopping during the wait ends the guard without a look.
-//
-//nolint:paralleltest // swaps ubootCountFile and bootTrace
 func TestBCOTrialGuardStopsWithTheDaemon(t *testing.T) {
-	countedBoot(t)
+	t.Parallel()
 
 	bench := newTrialBench(true)
-	guard := bench.guard()
+	guard := bench.guard(countedBoot(t))
 	guard.wait = sleepCtx
 
 	ctx, cancel := context.WithCancel(t.Context())

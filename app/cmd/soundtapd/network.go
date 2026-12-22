@@ -354,23 +354,28 @@ func lanIPv4(ifaces []ifaceIPs) string {
 }
 
 // setupAPUp is the setup AP's marker, which the Wi-Fi manager keeps while the AP runs.
-//
-//nolint:gochecknoglobals // a test seam: tests put the marker in a temp dir
-var setupAPUp = "/run/soundtap/setup-ap"
+const setupAPUp = "/run/soundtap/setup-ap"
 
 // toggleSetupAP is the keys' setup chord: into the setup AP, or out of it again as on
 // stock, when there is a saved network to go back to. openSetup keeps wifi.conf as it is,
 // so stock's way out stays too: a power cycle, or nobody joining the AP for 5 minutes,
-// goes back to that network.
-func toggleSetupAP(wifiConf string, restart, openSetup func() error) error {
-	_, up := os.Stat(setupAPUp)
-
-	conf, err := os.ReadFile(wifiConf)
-	if up == nil && err == nil && savedNetwork(conf) {
+// goes back to that network. apUp is the AP's marker (setupAPUp).
+func toggleSetupAP(apUp, wifiConf string, restart, openSetup func() error) error {
+	if setupWillClose(apUp, wifiConf) {
 		return restart()
 	}
 
 	return openSetup()
+}
+
+// setupWillClose says the setup chord closes the setup AP rather than opening it, as
+// toggleSetupAP decides: the AP is up (its marker apUp is there) and there is a saved
+// network to go back to.
+func setupWillClose(apUp, wifiConf string) bool {
+	_, up := os.Stat(apUp)
+	conf, err := os.ReadFile(wifiConf)
+
+	return up == nil && err == nil && savedNetwork(conf)
 }
 
 func savedNetwork(conf []byte) bool {

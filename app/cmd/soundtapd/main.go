@@ -39,6 +39,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/bluez"
 	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/hw"
@@ -134,7 +135,7 @@ func main() {
 	log := setupLogging()
 	serial, serialErr := deviceSerial()
 
-	defaultName, defaultDeviceID := identityDefaults(&board, serial)
+	defaultName, defaultDeviceID := identityDefaults(&board, netSysDir)
 	if serialErr != nil {
 		log.Warn("serial unavailable; using default speaker name", "err", serialErr, "name", defaultName)
 	}
@@ -157,11 +158,12 @@ const exitDevOnSpeaker = 2
 func run(opt options, serial string, log *slog.Logger) int {
 	setHome(opt.home)
 
-	if opt.dev && !enterDevMode(&opt, log) {
+	names := speakerNameFiles(opt.home)
+	if opt.dev && !enterDevMode(&opt, &names, log) {
 		return exitDevOnSpeaker
 	}
 
-	useRootHelper(log)
+	useRootHelper(&names, log)
 
 	if opt.printOSAPI {
 		fmt.Println(osapi.Need())
@@ -187,14 +189,14 @@ func run(opt options, serial string, log *slog.Logger) int {
 
 	defer safego.Recover("main")
 
-	how, moved, err := keepLastBoot(opt.home)
+	how, moved, err := keepLastBoot(opt.home, speakerLastBootFiles())
 	if err != nil {
 		log.Warn("previous boot records", "err", err)
 	} else if moved {
 		log.Info("previous boot ended", "how", how)
 	}
 
-	countSoundtapdStart(log)
+	countSoundtapdStart(soundtapdStarts, log)
 
 	if !osAPIMatches(log) {
 		return 1
@@ -204,13 +206,14 @@ func run(opt options, serial string, log *slog.Logger) int {
 	prepareHome(opt.home, log)
 	// Before the audio side drives the amplifier: a park outlives a soundtapd restart.
 	restoreAmpPark(log)
-	runDaemon(opt, serial, log)
+	runDaemon(opt, names, serial, log)
 
 	return 0
 }
 
-// runDaemon is the daemon itself: it wires every part and serves until shutdown.
-func runDaemon(opt options, serial string, log *slog.Logger) {
+// runDaemon is the daemon itself: it wires every part and serves until shutdown. names are
+// where it publishes the speaker's names.
+func runDaemon(opt options, names nameFiles, serial string, log *slog.Logger) {
 	presetsPath := filepath.Join(opt.home, "presets.json")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -226,15 +229,13 @@ func runDaemon(opt options, serial string, log *slog.Logger) {
 
 	set := settings.Open(presetsPath + ".settings")
 	leftovers := stockTakeover(opt.home, log)
-	identity := initialName(set, serial, opt.name, leftovers.name, log)
+	identity := initialName(set, names, serial, opt.name, leftovers.name, log)
 	// Published before anything reads it: bt.sh and the Bluetooth agent, started below,
 	// otherwise find only the setup name and advertise that for the first seconds.
-	err := publishCurrentName(identity)
-	if err != nil {
-		log.Warn("publish name", "err", err)
-	}
+	names.publishOrWarn(identity, log)
 
 	speakerState := newSpeaker(opt, identity, log)
+	btAgent := bluetoothAgent(ctx, speakerState, names, log)
 	tuneinClient := tunein.New()
 	presets, stockLookups := openPresets(ctx, speakerState, presetsPath, leftovers.presets, log)
 	upd := update.New(version, log.With("comp", "update"))
@@ -263,7 +264,7 @@ func runDaemon(opt options, serial string, log *slog.Logger) {
 		Multiroom: multiroomOptions(),
 		Firmware:  firmwareOptions(life, disp, func() { quietForInstall(speakerState) }),
 		Setup:     setupOptions(life, opt.home, wifiConf, log, stockLookups, set, presets),
-		Bluetooth: bluetoothOptions(ctx, speakerState, log),
+		Bluetooth: bluetoothOptions(btAgent),
 		Panel:     panelOptions(disp, log),
 		Changed:   changes,
 		MQTT:      mqttBridge,
@@ -288,12 +289,12 @@ func runDaemon(opt options, serial string, log *slog.Logger) {
 		goSafe("lanFilter6", func() { lanfilter.New(log.With("comp", "firewall")).Run(ctx, lanfilter.Interval) })
 	}
 
-	startPprof(ctx, log)
+	startPprof(ctx, pprofAddr, web.ProfileFile, log)
 
 	pump := startAudioSide(ctx, opt, &audioWiring{
 		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
 		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: identity,
-		nameUpdates: nameUpdates, receiverUpdates: receiverUpdates,
+		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent,
 		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, log: log,
 		chime: nil, eventChime: nil, // wireChimes sets them
 	})
@@ -414,7 +415,8 @@ func startFirmwareLane(
 	if tty := os.Getenv("SOUNDTAP_BCO_TTY"); onFirmware() && tty != "" {
 		// The boot confirmation waits for this step and the BCO link (ADR 0010).
 		gate.waitForBCO()
-		wireBCOFlash(ctx, tty, filepath.Join(filepath.Dir(home), "wifi.conf"), gate, webSrv.RunningOnTrial, log)
+		wireBCOFlash(ctx, tty, filepath.Join(filepath.Dir(home), "wifi.conf"), layoutFor(home).bcoImageMarker, gate,
+			webSrv.RunningOnTrial, log)
 	}
 }
 
@@ -492,16 +494,17 @@ func panelOptions(disp *display.Manager, log *slog.Logger) web.PanelOptions {
 	return opts
 }
 
-// bluetoothOptions reach BlueZ. Only a speaker has BlueZ and bt.sh. Off-speaker the
-// endpoints stay honest about there being no Bluetooth rather than shelling out to nothing.
-func bluetoothOptions(ctx context.Context, speakerState *speakerstate.Speaker, log *slog.Logger) web.BluetoothOptions {
+// bluetoothOptions reach BlueZ through agent (nil without Bluetooth). Only a speaker has
+// BlueZ and bt.sh. Off-speaker the endpoints stay honest about there being no Bluetooth
+// rather than shelling out to nothing.
+func bluetoothOptions(agent *bluez.Agent) web.BluetoothOptions {
 	opts := web.BluetoothOptions{Bus: nil, Pair: nil, Clear: nil, Forget: nil, Paired: nil}
 	if !onFirmware() {
 		return opts
 	}
 
 	opts.Bus = bluetoothBus
-	if agent := bluetoothAgent(ctx, speakerState, log); agent != nil {
+	if agent != nil {
 		opts.Pair, opts.Clear = agent.Pair, func(ctx context.Context) error {
 			_, err := agent.Clear(ctx)
 			if err != nil {

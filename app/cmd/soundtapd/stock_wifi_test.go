@@ -240,19 +240,16 @@ func TestReadStockNetworksTakesEvery(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps package variables other tests read: stockProfilesPath
 func TestAdoptStockWifi(t *testing.T) {
+	t.Parallel()
+
 	log := slog.New(slog.DiscardHandler)
 	volume := t.TempDir()
 	home := filepath.Join(volume, "soundtap")
 	_ = os.MkdirAll(home, 0o755)
 	conf := filepath.Join(volume, "wifi.conf")
 	keyPath := filepath.Join(home, stockWifiKeyName)
-	old := stockProfilesPath
-
-	t.Cleanup(func() { stockProfilesPath = old })
-
-	stockProfilesPath = filepath.Join(volume, "NetworkProfiles.xml")
+	stockProfilesPath := filepath.Join(stockDir(t, home), "NetworkProfiles.xml")
 
 	key := slices.Concat(testWifiKey(), testWifiIV())
 
@@ -320,19 +317,15 @@ func TestAdoptStockWifi(t *testing.T) {
 // TestAdoptStockWifiEveryNetwork is the field report: an ST10 with a few saved networks, the
 // one it was on joined at boot with a 2015 stamp. Every network goes into wifi.conf.known, so
 // wpa_supplicant joins the one in range; wifi.conf is the one with the newest real date.
-//
-//nolint:paralleltest // swaps package variables other tests read: stockProfilesPath
 func TestAdoptStockWifiEveryNetwork(t *testing.T) {
+	t.Parallel()
+
 	log := slog.New(slog.DiscardHandler)
 	volume := t.TempDir()
 	home := filepath.Join(volume, "soundtap")
 	_ = os.MkdirAll(home, 0o755)
 	conf := filepath.Join(volume, "wifi.conf")
-	old := stockProfilesPath
-
-	t.Cleanup(func() { stockProfilesPath = old })
-
-	stockProfilesPath = filepath.Join(volume, "NetworkProfiles.xml")
+	stockProfilesPath := filepath.Join(stockDir(t, home), "NetworkProfiles.xml")
 	enc := func(pass string) string { return encryptStock(t, testWifiKey(), testWifiIV(), pass) }
 	wpa := func(ssid, pass, stamp string) string {
 		return `<profile SSID="` + ssid + `" security="wpa_or_wpa2" passphrase="` + enc(pass) +

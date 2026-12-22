@@ -27,13 +27,12 @@ func (c *confirmRecorder) ConfirmBoot() error {
 	return nil
 }
 
-func quickConfirm(t *testing.T) {
-	t.Helper()
+// quickGate is a boot gate that confirms, polls and retries after a millisecond.
+func quickGate() *bootGate {
+	gate := newBootGate()
+	gate.after, gate.poll, gate.backoff = time.Millisecond, time.Millisecond, time.Millisecond
 
-	after, poll, backoff := bootConfirmAfter, bootConfirmPoll, bootConfirmBackoff
-	bootConfirmAfter, bootConfirmPoll, bootConfirmBackoff = time.Millisecond, time.Millisecond, time.Millisecond
-
-	t.Cleanup(func() { bootConfirmAfter, bootConfirmPoll, bootConfirmBackoff = after, poll, backoff })
+	return gate
 }
 
 // flakyConfirm fails its first fails confirmations, then confirms.
@@ -55,15 +54,13 @@ func (f *flakyConfirm) ConfirmBoot() error {
 // A confirmation whose environment write fails once is tried again, and the boot is
 // confirmed; one that keeps failing is given up after bootConfirmTries, without writing the
 // environment for the rest of the uptime.
-//
-//nolint:paralleltest // swaps package variables other tests read: bootConfirmAfter, bootConfirmPoll
 func TestConfirmBootRetriesTheWriteBounded(t *testing.T) {
-	quickConfirm(t)
+	t.Parallel()
 
 	met := []bootCheck{func(context.Context) string { return "" }}
 
 	once := &flakyConfirm{fails: 1, n: atomic.Int32{}}
-	gate := newBootGate()
+	gate := quickGate()
 	confirmBoot(t.Context(), once, gate, met, quietLog())
 
 	if n := once.n.Load(); n != 2 {
@@ -75,7 +72,7 @@ func TestConfirmBootRetriesTheWriteBounded(t *testing.T) {
 	}
 
 	always := &flakyConfirm{fails: 1 << 30, n: atomic.Int32{}}
-	gate = newBootGate()
+	gate = quickGate()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -104,14 +101,13 @@ func runConfirm(t *testing.T, gate *bootGate, checks []bootCheck, d time.Duratio
 	return rec.n.Load()
 }
 
-//nolint:paralleltest // swaps package variables other tests read: bootConfirmAfter, bootConfirmPoll
 func TestConfirmBootOnlyWhenTheAPIAnswers(t *testing.T) {
-	quickConfirm(t)
+	t.Parallel()
 
 	up := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer up.Close()
 
-	gate := newBootGate()
+	gate := quickGate()
 	if n := runConfirm(t, gate, gate.checks(up.URL), 5*time.Second); n != 1 {
 		t.Fatalf("answering API: confirmed %d times", n)
 	}
@@ -121,7 +117,7 @@ func TestConfirmBootOnlyWhenTheAPIAnswers(t *testing.T) {
 	}))
 	defer down.Close()
 
-	gate = newBootGate()
+	gate = quickGate()
 	if n := runConfirm(t, gate, gate.checks(down.URL), 200*time.Millisecond); n != 0 {
 		t.Fatalf("failing API: confirmed %d times", n)
 	}
@@ -130,10 +126,8 @@ func TestConfirmBootOnlyWhenTheAPIAnswers(t *testing.T) {
 // One slow answer used to leave a good boot unconfirmed for its whole uptime, and the next
 // reboots counted towards a rollback. The API is asked again until it answers.
 //
-//nolint:paralleltest // swaps package variables other tests read: bootConfirmAfter, bootConfirmPoll
+//nolint:paralleltest // resets the process-wide counters, which other tests add to
 func TestConfirmBootAsksTheAPIAgain(t *testing.T) {
-	quickConfirm(t)
-
 	var asked atomic.Int32
 
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -143,7 +137,7 @@ func TestConfirmBootAsksTheAPIAgain(t *testing.T) {
 	}))
 	defer api.Close()
 
-	gate := newBootGate()
+	gate := quickGate()
 
 	counters.Reset()
 	t.Cleanup(counters.Reset)
@@ -157,12 +151,8 @@ func TestConfirmBootAsksTheAPIAgain(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps package variables other tests read: bootConfirmAfter
 func TestConfirmBootWaitsTheMinute(t *testing.T) {
-	after := bootConfirmAfter
-	bootConfirmAfter = time.Hour
-
-	t.Cleanup(func() { bootConfirmAfter = after })
+	t.Parallel()
 
 	met := func(context.Context) string { return "" }
 	if n := runConfirm(t, newBootGate(), []bootCheck{met}, 50*time.Millisecond); n != 0 {
@@ -183,17 +173,15 @@ func TestConfirmBootChecksNoNetwork(t *testing.T) {
 
 // The ST20 confirms only once its BCO install step is over and our BCO app's link is up: a
 // slot whose BCO image does not come up rolls back, and the other slot puts its own back.
-//
-//nolint:paralleltest // swaps package variables other tests read: bootConfirmAfter, bootConfirmPoll
 func TestConfirmBootOnTheST20WaitsForTheBCO(t *testing.T) {
-	quickConfirm(t)
+	t.Parallel()
 
 	api := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer api.Close()
 
 	netDir := t.TempDir()
 	newST20 := func() *bootGate {
-		gate := newBootGate()
+		gate := quickGate()
 		gate.netDir = netDir
 		gate.waitForBCO()
 

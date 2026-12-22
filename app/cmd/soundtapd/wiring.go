@@ -17,6 +17,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/bco"
+	"github.com/stein155/soundtap/app/internal/bluez"
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/flash"
 	"github.com/stein155/soundtap/app/internal/hw/model"
@@ -293,6 +294,7 @@ type audioWiring struct {
 	upd         mqttbridge.Updater // the Updates page's online update, for the update chord
 	home, port  string
 	identity    string
+	names       nameFiles // where the speaker's names are published
 	nameUpdates <-chan string
 	// receiverUpdates signals that an integration (Spotify, AirPlay) was switched.
 	receiverUpdates <-chan struct{}
@@ -302,6 +304,7 @@ type audioWiring struct {
 	eventChime func(name string)
 	fadeOut    *atomic.Pointer[func()]
 	savePrefs  *atomic.Pointer[func()]
+	bt         *bluez.Agent // the BlueZ agent, nil without Bluetooth
 	log        *slog.Logger
 }
 
@@ -474,7 +477,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 			// Through the panel's own overlays, as the count before it: a transient set
 			// here lost to the volume overlay the chord's volume key had brought up.
 			done := "Setup mode on"
-			if setupWillClose(wifiConf) {
+			if setupWillClose(setupAPUp, wifiConf) {
 				done = "Setup mode off"
 			}
 
@@ -485,7 +488,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 			restart := func() error { return restartWifi(log) }
 			openAP := func() error { return openSetupAP(log) }
 
-			err := toggleSetupAP(wifiConf, restart, openAP)
+			err := toggleSetupAP(setupAPUp, wifiConf, restart, openAP)
 			if err != nil {
 				log.Error("chord setup mode", "err", err)
 			}
@@ -542,15 +545,6 @@ func updateChord(ctx context.Context, upd mqttbridge.Updater, say func(string, t
 	}
 }
 
-// setupWillClose says the setup chord closes the setup AP rather than opening it, as
-// toggleSetupAP decides: the AP is up and there is a saved network to go back to.
-func setupWillClose(wifiConf string) bool {
-	_, up := os.Stat(setupAPUp)
-	conf, err := os.ReadFile(wifiConf)
-
-	return up == nil && err == nil && savedNetwork(conf)
-}
-
 // startPanelServices starts the media daemons, the subprocesses, AirPlay's metadata,
 // UPnP and the amp fault watch.
 func startPanelServices(ctx context.Context, wiring *audioWiring) {
@@ -561,7 +555,11 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 		runMediaDaemons(ctx, wiring.home, source, log.With("comp", "proc"))
 	})
 	goSafe("subprocesses", func() {
-		runSubprocesses(ctx, wiring.identity, speaker.DeviceID, wiring.nameUpdates, wiring.receiverUpdates,
+		setup := receiverSetup{
+			name: wiring.identity, deviceID: speaker.DeviceID,
+			spotify: spotifyAccountAt(wiring.home), published: wiring.names,
+		}
+		runSubprocesses(ctx, &setup, wiring.nameUpdates, wiring.receiverUpdates,
 			func() settings.Integrations { return set.Get().Integrations },
 			func() int { return speaker.StatusSnapshot().Volume }, log.With("comp", "proc"))
 	})
@@ -603,17 +601,21 @@ func startPanel(ctx context.Context, wiring *audioWiring) {
 	feedback := panelFeedback(disp)
 	chords := panelChords(ctx, wiring, feedback)
 	chime := wiring.chime
-	btPair := wireBluetoothPair(ctx, speaker, log)
+	btPair := wireBluetoothPair(ctx, speaker, wiring.bt, log)
 	auxHoldBT := slices.Contains(board.UserSources, sourceBluetooth)
 
 	panel.SetLanguage(func() string { return set.Get().Language })
 	goSafe("buttons", func() {
-		runButtons(ctx, speaker, chords, feedback, chime, btPair, auxHoldBT, log.With("comp", "buttons"))
+		buttonsLog := log.With("comp", "buttons")
+		keys := func(btPair func()) *buttonHandler {
+			return panelKeys(speaker, chords, feedback, chime, btPair, auxHoldBT, buttonsLog)
+		}
+		runButtons(ctx, layoutFor(wiring.home).buttonsUserMap, speaker, keys, btPair, buttonsLog)
 	})
 	// The remote goes through the same key states as the panel, so it answers the same way:
 	// a stored preset shows and chimes, a held AUX picks Bluetooth, a held Bluetooth pairs.
 	goSafe("ir", func() {
-		runIR(ctx, speaker, func(handler *buttonHandler) {
+		runIR(ctx, layoutFor(wiring.home).irUserMap, speaker, func(handler *buttonHandler) {
 			handler.feedback, handler.chime, handler.btPair, handler.auxHoldBT = feedback, chime, btPair, auxHoldBT
 		}, log.With("comp", "ir"))
 	})

@@ -20,11 +20,6 @@ func TestPprofOnlyOnAlphaAndLoopback(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	dir := t.TempDir()
 	profile := filepath.Join(dir, "profile")
-	oldFile, oldAddr := profileFile, pprofAddr
-
-	t.Cleanup(func() { profileFile, pprofAddr = oldFile, oldAddr })
-
-	profileFile, pprofAddr = profile, "127.0.0.1:0"
 
 	for _, test := range []struct {
 		name, firmware, profile string
@@ -48,7 +43,7 @@ func TestPprofOnlyOnAlphaAndLoopback(t *testing.T) {
 
 			ctx := t.Context()
 
-			addr := startPprof(ctx, log)
+			addr := startPprof(ctx, "127.0.0.1:0", profile, log)
 			if (addr != "") != test.served {
 				t.Fatalf("served at %q, want served %v", addr, test.served)
 			}
@@ -86,15 +81,14 @@ func TestPprofOnlyOnAlphaAndLoopback(t *testing.T) {
 
 func TestSoundtapdStartsCountedOnFirmwareOnly(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
-	old := soundtapdStarts
+	starts := filepath.Join(t.TempDir(), "soundtapd-starts")
 
-	t.Cleanup(func() { soundtapdStarts = old; counters.Reset() })
-	soundtapdStarts = filepath.Join(t.TempDir(), "soundtapd-starts")
+	t.Cleanup(counters.Reset)
 
 	t.Setenv("SOUNDTAP_FIRMWARE", "")
-	countSoundtapdStart(log)
+	countSoundtapdStart(starts, log)
 
-	_, err := os.Stat(soundtapdStarts)
+	_, err := os.Stat(starts)
 	if err == nil {
 		t.Fatal("a computer's start was counted in /run")
 	}
@@ -102,7 +96,7 @@ func TestSoundtapdStartsCountedOnFirmwareOnly(t *testing.T) {
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
 	for range 3 {
-		countSoundtapdStart(log)
+		countSoundtapdStart(starts, log)
 	}
 
 	if n := counters.SoundtapdRestarts.Load(); n != 2 {

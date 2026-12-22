@@ -85,7 +85,7 @@ func TestLibrespotRunsNicedWithPrivateUmask(t *testing.T) {
 	}
 
 	name := `Kitchen "Main"; reboot`
-	cmd := exec.CommandContext(t.Context(), nice, librespotCommand(name, 10)...)
+	cmd := exec.CommandContext(t.Context(), nice, librespotCommand(spotifyAccountAt(defaultHome), name, 10)...)
 
 	cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
@@ -110,8 +110,8 @@ func TestLibrespotRunsNicedWithPrivateUmask(t *testing.T) {
 		t.Errorf("librespot ran with umask %s, want 077", umask)
 	}
 
-	if !slices.Equal(lines[2:], librespotArgs(name, 10)) {
-		t.Errorf("librespot got arguments %q, want %q", lines[2:], librespotArgs(name, 10))
+	if want := librespotArgs(spotifyAccountAt(defaultHome), name, 10); !slices.Equal(lines[2:], want) {
+		t.Errorf("librespot got arguments %q, want %q", lines[2:], want)
 	}
 
 	if step <= 0 {

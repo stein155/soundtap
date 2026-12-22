@@ -32,7 +32,7 @@ const devPlayPoll = devPlayDelay / 2
 // enterDevMode switches every outward-facing part off for -dev. It refuses a flashed
 // speaker: there the hardware is real and the init script owns soundtapd. It reports
 // whether -dev may run.
-func enterDevMode(opt *options, log *slog.Logger) bool {
+func enterDevMode(opt *options, names *nameFiles, log *slog.Logger) bool {
 	if onFirmware() {
 		log.Error("-dev runs on a computer, not on a speaker (SOUNDTAP_FIRMWARE=1)")
 
@@ -45,10 +45,10 @@ func enterDevMode(opt *options, log *slog.Logger) bool {
 	// The amplifier lines are written at shutdown even without audio (lifecycle.audioOff).
 	amplifier = hw.NewAmp(board.Name, "", "")
 	// The host's name is the developer's, not the speaker's.
-	setHostname = func([]byte) error { return nil }
+	names.setHostname = func([]byte) error { return nil }
 	// The names bt.sh reads live under /run on a speaker; keep them with the home.
-	currentNamePath = filepath.Join(opt.home, "run-name")
-	setupNamePath = filepath.Join(opt.home, "run-default-name")
+	names.current = filepath.Join(opt.home, "run-name")
+	names.setup = filepath.Join(opt.home, "run-default-name")
 
 	log.Info("development run: simulated speaker, no audio, no hardware, nothing announced on the LAN",
 		"model", board.Name)

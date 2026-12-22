@@ -33,13 +33,12 @@ func TestBootEnd(t *testing.T) {
 }
 
 // The records move once per boot: a soundtapd restart finds pstore empty and keeps them.
-//
-//nolint:paralleltest // swaps package variables other tests read: lastBootDone, pstoreDir
 func TestKeepLastBootMovesOncePerBoot(t *testing.T) {
-	home, run := t.TempDir(), t.TempDir()
+	t.Parallel()
 
-	pstoreDir, lastBootDone = t.TempDir(), filepath.Join(run, "moved")
-	defer func() { pstoreDir, lastBootDone = "/sys/fs/pstore", "/run/soundtap/last-boot-moved" }()
+	home, run := t.TempDir(), t.TempDir()
+	files := lastBootFiles{pstore: t.TempDir(), done: filepath.Join(run, "moved")}
+	pstoreDir := files.pstore
 
 	for name, body := range map[string]string{"dmesg-ramoops-0": "Panic#1 Part1\n", "console-ramoops-0": "[1] up\n"} {
 		err := os.WriteFile(filepath.Join(pstoreDir, name), []byte(body), 0o600)
@@ -48,7 +47,7 @@ func TestKeepLastBootMovesOncePerBoot(t *testing.T) {
 		}
 	}
 
-	how, moved, err := keepLastBoot(home)
+	how, moved, err := keepLastBoot(home, files)
 	if err != nil || !moved || how != "panic" {
 		t.Fatalf("first = %q %v %v, want panic true nil", how, moved, err)
 	}
@@ -63,7 +62,7 @@ func TestKeepLastBootMovesOncePerBoot(t *testing.T) {
 		t.Errorf("console record removed: removing it wipes the running boot's console: %v", err)
 	}
 
-	if _, moved, _ := keepLastBoot(home); moved {
+	if _, moved, _ := keepLastBoot(home, files); moved {
 		t.Error("a restart within the boot moved the records again")
 	}
 
@@ -76,13 +75,12 @@ func TestKeepLastBootMovesOncePerBoot(t *testing.T) {
 // A move that fails half way leaves the panic record somewhere: the next start of
 // soundtapd in the same boot moves it again instead of clearing the copy it made and
 // reporting a power loss.
-//
-//nolint:paralleltest // swaps package variables other tests read: lastBootDone, pstoreDir
 func TestKeepLastBootFailedMoveKeepsThePanic(t *testing.T) {
-	home, run := t.TempDir(), t.TempDir()
+	t.Parallel()
 
-	pstoreDir, lastBootDone = t.TempDir(), filepath.Join(run, "moved")
-	defer func() { pstoreDir, lastBootDone = "/sys/fs/pstore", "/run/soundtap/last-boot-moved" }()
+	home, run := t.TempDir(), t.TempDir()
+	files := lastBootFiles{pstore: t.TempDir(), done: filepath.Join(run, "moved")}
+	pstoreDir := files.pstore
 
 	err := os.WriteFile(filepath.Join(pstoreDir, "dmesg-ramoops-0"), []byte("Panic#1 Part1\n"), 0o600)
 	if err != nil {
@@ -96,7 +94,7 @@ func TestKeepLastBootFailedMoveKeepsThePanic(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err = keepLastBoot(home)
+	_, _, err = keepLastBoot(home, files)
 	if err == nil {
 		t.Fatal("a record that cannot be read: no error")
 	}
@@ -106,7 +104,7 @@ func TestKeepLastBootFailedMoveKeepsThePanic(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	how, moved, err := keepLastBoot(home)
+	how, moved, err := keepLastBoot(home, files)
 	if err != nil || !moved || how != "panic" {
 		t.Fatalf("after a failed move = %q %v %v, want panic true nil", how, moved, err)
 	}

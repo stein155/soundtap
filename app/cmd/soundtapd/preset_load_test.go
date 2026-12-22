@@ -35,7 +35,9 @@ func TestUnreadablePresetsAreNotOverwritten(t *testing.T) {
 
 	speaker := speakerstate.New()
 
-	st := loadPresets(context.Background(), speaker, path, stockPresets, slog.New(slog.DiscardHandler))
+	noStock := func() stockPresetSet { return stockPresets(filepath.Join(t.TempDir(), "Presets.xml")) }
+
+	st := loadPresets(context.Background(), speaker, path, noStock, slog.New(slog.DiscardHandler))
 	if st.LoadErr() == nil {
 		t.Fatal("LoadErr = nil for an unreadable presets file")
 	}

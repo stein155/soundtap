@@ -15,22 +15,20 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/counters"
-	"github.com/stein155/soundtap/app/internal/web"
 )
 
 // soundtapdStarts counts soundtapd's starts in this boot; /run is cleared by a reboot.
-//
-//nolint:gochecknoglobals // a test seam: tests count starts in a temp dir
-var soundtapdStarts = "/run/soundtap/soundtapd-starts"
+const soundtapdStarts = "/run/soundtap/soundtapd-starts"
 
-// countSoundtapdStart records this start and sets the restarts GET /api/health reports
-// (ADR 0127): the init script's soundtapd_loop starts it again after every exit.
-func countSoundtapdStart(log *slog.Logger) {
+// countSoundtapdStart records this start in starts (soundtapdStarts) and sets the restarts
+// GET /api/health reports (ADR 0127): the init script's soundtapd_loop starts it again
+// after every exit.
+func countSoundtapdStart(starts string, log *slog.Logger) {
 	if !onFirmware() {
 		return // a computer's /run is not a speaker's
 	}
 
-	n, err := counters.CountStart(soundtapdStarts)
+	n, err := counters.CountStart(starts)
 	if err != nil {
 		log.Warn("count soundtapd start", "err", err)
 	}
@@ -41,14 +39,7 @@ func countSoundtapdStart(log *slog.Logger) {
 // pprofAddr is where an alpha image serves Go's profiler: loopback only, so it is reached
 // over the alpha image's SSH (ssh -L 6060:127.0.0.1:6060 root@<speaker>) and never from
 // the network (ADR 0127). A production image has no SSH and serves none.
-//
-//nolint:gochecknoglobals // a test seam: tests listen on a free port
-var pprofAddr = "127.0.0.1:6060"
-
-// profileFile names the image's build profile; a test points it elsewhere.
-//
-//nolint:gochecknoglobals // a test seam: tests point it at a profile in a temp dir
-var profileFile = web.ProfileFile
+const pprofAddr = "127.0.0.1:6060"
 
 // pprofWanted reports whether the image's build profile (web.ProfileFile, which
 // post-build.sh writes into the read-only rootfs) is alpha.
@@ -86,17 +77,18 @@ func pprofHandler(log *slog.Logger) http.Handler {
 // pprofHeaderTimeout bounds a request's headers on the profiler's port.
 const pprofHeaderTimeout = 5 * time.Second
 
-// startPprof serves the profiler on pprofAddr until ctx ends, on an alpha image only, and
-// returns the address it listens on ("" for none). It is optional: a port in use is logged
-// and the speaker runs on without it.
-func startPprof(ctx context.Context, log *slog.Logger) string {
+// startPprof serves the profiler on addr (pprofAddr) until ctx ends, on an image whose
+// profileFile (web.ProfileFile) says alpha only, and returns the address it listens on
+// ("" for none). It is optional: a port in use is logged and the speaker runs on without
+// it.
+func startPprof(ctx context.Context, addr, profileFile string, log *slog.Logger) string {
 	if !onFirmware() || !pprofWanted(profileFile) {
 		return ""
 	}
 
-	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", pprofAddr)
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
-		log.Warn("pprof not served", "addr", pprofAddr, "err", err)
+		log.Warn("pprof not served", "addr", addr, "err", err)
 
 		return ""
 	}

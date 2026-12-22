@@ -98,16 +98,13 @@ func TestRecordPendingStockPresets(t *testing.T) {
 
 // The first start after an install from stock writes the Radio Browser presets down beside
 // the presets file; a speaker that has presets of its own takes nothing from stock.
-//
-//nolint:paralleltest // swaps package variables other tests read: stockPresetsPath
 func TestLoadPresetsWritesRadioBrowserPresetsDown(t *testing.T) {
-	old := stockPresetsPath
+	t.Parallel()
 
-	t.Cleanup(func() { stockPresetsPath = old })
-
-	dir := t.TempDir()
-	stockPresetsPath = filepath.Join(dir, "Presets.xml")
-	must(t, os.WriteFile(stockPresetsPath, []byte(`<presets>`+
+	// Each case's home lies on one volume, beside stock's files.
+	volume := t.TempDir()
+	presetsXML := filepath.Join(stockDir(t, filepath.Join(volume, "soundtap")), "Presets.xml")
+	must(t, os.WriteFile(presetsXML, []byte(`<presets>`+
 		`<preset id="1"><ContentItem source="TUNEIN" location="/v1/playback/station/s17523">`+
 		`<itemName>NPO Radio 1</itemName></ContentItem></preset>`+
 		`<preset id="2"><ContentItem source="RADIO_BROWSER" type="stationurl" location="/stations/byuuid/`+uuidNPO2+
@@ -126,7 +123,8 @@ func TestLoadPresetsWritesRadioBrowserPresetsDown(t *testing.T) {
 		{name: "first start", own: false, taken: 1, pending: 1},
 		{name: "own presets", own: true, taken: 0, pending: 0},
 	} {
-		home := t.TempDir()
+		home := filepath.Join(volume, strings.ReplaceAll(test.name, " ", "-"))
+		must(t, os.Mkdir(home, 0o755))
 		path := filepath.Join(home, "presets.json")
 
 		if test.own {

@@ -14,17 +14,21 @@ import (
 	"github.com/stein155/soundtap/app/internal/web"
 )
 
-// pstoreDir is where init mounts what the kernel kept of the previous boot in ramoops
-// (am335x-soundtap-ramoops.dtsi): its console log, and a record per panic or oops.
-//
-//nolint:gochecknoglobals // a test seam: a test points it at a temp dir
-var pstoreDir = "/sys/fs/pstore"
+// lastBootFiles are where keepLastBoot finds the previous boot's records and notes it moved
+// them.
+type lastBootFiles struct {
+	// pstore is where init mounts what the kernel kept of the previous boot in ramoops
+	// (am335x-soundtap-ramoops.dtsi): its console log, and a record per panic or oops.
+	pstore string
+	// done marks that this boot already moved the records: a restart of soundtapd finds
+	// pstore empty and must not replace them with "power loss".
+	done string
+}
 
-// lastBootDone marks that this boot already moved the records: a restart of soundtapd
-// finds pstore empty and must not replace them with "power loss".
-//
-//nolint:gochecknoglobals // a test seam: a test points it at a temp dir
-var lastBootDone = "/run/soundtap/last-boot-moved"
+// speakerLastBootFiles are the speaker's own.
+func speakerLastBootFiles() lastBootFiles {
+	return lastBootFiles{pstore: "/sys/fs/pstore", done: "/run/soundtap/last-boot-moved"}
+}
 
 // Modes of what keepLastBoot writes: the records are the owner's alone, /run/soundtap is
 // the daemon's runtime directory as init makes it.
@@ -38,17 +42,17 @@ const (
 // the next reset too and GET /api/debug shows them, and says how that boot ended.
 // Panic and oops records are removed from pstore to free their RAM. It does nothing on a
 // restart of soundtapd within one boot (moved is false).
-func keepLastBoot(home string) (string, bool, error) {
+func keepLastBoot(home string, files lastBootFiles) (string, bool, error) {
 	if devMode.Load() {
 		return "", false, nil // a computer's pstore holds its own crash records, not a speaker's
 	}
 
-	_, err := os.Stat(lastBootDone)
+	_, err := os.Stat(files.done)
 	if err == nil {
 		return "", false, nil
 	}
 
-	entries, err := os.ReadDir(pstoreDir)
+	entries, err := os.ReadDir(files.pstore)
 	if err != nil {
 		return "", false, fmt.Errorf("read pstore: %w", err)
 	}
@@ -58,7 +62,7 @@ func keepLastBoot(home string) (string, bool, error) {
 	records := map[string][]byte{}
 
 	for _, entry := range entries {
-		record, readErr := os.ReadFile(filepath.Join(pstoreDir, entry.Name()))
+		record, readErr := os.ReadFile(filepath.Join(files.pstore, entry.Name()))
 		if readErr != nil {
 			return "", false, fmt.Errorf("read a pstore record: %w", readErr)
 		}
@@ -75,8 +79,8 @@ func keepLastBoot(home string) (string, bool, error) {
 	}
 
 	err = errors.Join(
-		os.MkdirAll(filepath.Dir(lastBootDone), runDirMode),
-		os.WriteFile(lastBootDone, nil, lastBootFileMode))
+		os.MkdirAll(filepath.Dir(files.done), runDirMode),
+		os.WriteFile(files.done, nil, lastBootFileMode))
 	if err != nil {
 		return how, true, err // the records stay in pstore: the next start moves them again
 	}
@@ -86,7 +90,7 @@ func keepLastBoot(home string) (string, bool, error) {
 		// console record is not: removing it would wipe this boot's console buffer, and
 		// the next boot replaces it anyway.
 		if !strings.HasPrefix(name, "console-") {
-			_ = os.Remove(filepath.Join(pstoreDir, name)) // kept; a record left in pstore is read again next boot
+			_ = os.Remove(filepath.Join(files.pstore, name)) // kept; a record left in pstore is read again next boot
 		}
 	}
 

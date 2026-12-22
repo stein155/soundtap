@@ -11,14 +11,11 @@ import (
 	"testing"
 )
 
-//nolint:paralleltest // swaps package variables other tests read: setupAPUp
 func TestSetupChordKeepsTheNetworkAndToggles(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
-	up := setupAPUp
-
-	t.Cleanup(func() { setupAPUp = up })
-
-	setupAPUp = filepath.Join(dir, "up")
+	apUp := filepath.Join(dir, "up")
 	conf := filepath.Join(dir, "wifi.conf")
 
 	const saved = "SSID_B64=aG9tZQ==\nPSK_B64=c2VjcmV0\n"
@@ -41,7 +38,7 @@ func TestSetupChordKeepsTheNetworkAndToggles(t *testing.T) {
 	}
 
 	// First chord: asks for the AP.
-	err = toggleSetupAP(conf, restart, setup)
+	err = toggleSetupAP(apUp, conf, restart, setup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,12 +52,12 @@ func TestSetupChordKeepsTheNetworkAndToggles(t *testing.T) {
 	}
 
 	// The AP is up. The second chord goes back.
-	err = os.WriteFile(setupAPUp, nil, 0o600)
+	err = os.WriteFile(apUp, nil, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = toggleSetupAP(conf, restart, setup)
+	err = toggleSetupAP(apUp, conf, restart, setup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +72,7 @@ func TestSetupChordKeepsTheNetworkAndToggles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = toggleSetupAP(conf, restart, setup)
+	err = toggleSetupAP(apUp, conf, restart, setup)
 	if err != nil {
 		t.Fatal(err)
 	}
