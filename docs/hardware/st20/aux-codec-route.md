@@ -73,7 +73,7 @@ Both drivers expose `/sys/class/sound/snd_shelby/source` with a `snd_shelby_sour
 write handler. Valid values: `aux`, `wifi`, `airplay`, `passthrough`.
 
 Writing `aux` selects the McASP1 RX EDMA chain. Writing `wifi` switches back to McASP0 TX
-(streamed PCM). This is what `initAudio()` in `app/cmd/soundtapd/player_setup.go` currently writes; `runSourceRouting`
+(streamed PCM). This is what `initAudio()` in `app/cmd/soundtapd/player_setup.go` currently writes; `sourceRouter`
 now returns immediately on mainline because the path does not exist there.
 
 ## Current implementation and remaining evidence

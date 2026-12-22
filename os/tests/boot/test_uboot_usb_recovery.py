@@ -264,8 +264,8 @@ class UsbRecoveryContract(unittest.TestCase):
         stockBootSlots: the first U-Boot copy, SPL 1, 2, 3, 0, the spare.
         """
         bootloaders = (ROOT / "app/internal/install/bootloaders.go").read_text()
-        slots = re.findall(r"\{(\d), (0|SecondUBootOffset), staged(\w+)\}",
-                           re.search(r"func stockBootSlots\(\) \[\]bootSlot \{\n\treturn \[\]bootSlot\{(.*?)\n\t\}", bootloaders,
+        slots = re.findall(r"\{(\d), (0|SecondUBootOffset), staged(\w+), chip\}",
+                           re.search(r"func stockBootSlots\(chip nandChip\) \[\]bootSlot \{\n\treturn \[\]bootSlot\{(.*?)\n\t\}", bootloaders,
                                      re.DOTALL).group(1))
         go = [f"{'U-Boot' if kind == 'UBoot' else 'SPL'}:{mtd}:{off}" for mtd, off, kind in slots]
         rows = re.findall(r"^\+\t\{ ([^,]+), ([^,]+), (true|false), \"([^\"]+)\" \},$",

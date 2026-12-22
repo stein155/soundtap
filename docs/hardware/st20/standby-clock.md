@@ -134,4 +134,4 @@ would stay lit in one place for as long as something plays. A pause or stop icon
 number, the radio's badge, a stereo pair's L or R and the Portable's battery are drawn only
 when they apply. The playing screen orbits: every minute it moves one pixel around its place
 and back (`orbitFrame`). Thirty seconds after the last key it keeps only its title, at grey 8,
-drifting a few pixels about its place (`driftPath`).
+drifting a few pixels about its place (`driftAt`).

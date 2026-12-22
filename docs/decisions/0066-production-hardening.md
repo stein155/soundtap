@@ -242,7 +242,7 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
   `FirewallCheck.LANNets` (the support bundle's `lan subnets` line, `app/internal/web/debug.go`).
 - `os/board/rootfs/users.txt`, `os/board/rootfs/post-build.sh` (the `/etc/asound.conf` and
   Bluetooth links, the production ruleset).
-- `app/cmd/soundtapd/procs.go`: `procUser`, `procCaps`, `decoderUser`, `snapclientArgs`;
+- `app/cmd/soundtapd/procs.go`: `procUsers`, `procCaps`, `decoderUser`, `snapclientArgs`;
   `childproc.RunAs`; `app/internal/supervise/supervise.go` (`supervise.Spec`).
 - `os/overlay/etc/init.d/soundtap`: syslogd, the log FIFO and the bus FIFO's group.
 - `supervise.ChildLog` (`app/internal/supervise/capwriter.go`); `app/cmd/soundtapd/main.go`

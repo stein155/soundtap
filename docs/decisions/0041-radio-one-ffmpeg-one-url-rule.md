@@ -44,7 +44,7 @@ for the target only and shairport-sync needs `plistutil` on the build host.
 is neither loopback nor link-local. Private LAN addresses are allowed, because that is where a
 DLNA server lives. The DLNA renderer, `/api/upnp/play`, `/api/speaker/notify`, stations and the
 player all call it. Redirects are followed by soundtapd under the same rule on every hop
-(`player.FFmpegURL`), and ffmpeg follows none itself. Every ffmpeg input gets
+(`app/internal/player/args.go:ffmpegURL`), and ffmpeg follows none itself. Every ffmpeg input gets
 `-protocol_whitelist http,https,tcp,tls,crypto` (crypto for AES-128 HLS) before `-i`, so it
 binds to the input and everything the input opens. Clips uploaded to `/api/speaker/notify` get
 a loopback URL that soundtapd builds itself and does not pass through the rule.
@@ -166,7 +166,7 @@ Alternatives that lost:
 - `os/package/soundtap-ffmpeg/soundtap-ffmpeg.mk`: the one ffmpeg and its component lists;
   `os/package/soundtap-plistutil`: the host `plistutil`.
 - `app/internal/upnp/media.go:MediaURL`: the URL rule (DNS check in `fetchableHost`).
-- `app/internal/player/args.go`: `player.FFmpegProtocols`, `player.FFmpegURL` and the ffmpeg
+- `app/internal/player/args.go`: `player.FFmpegProtocols`, `ffmpegURL` and the ffmpeg
   input (`playbackInput`); `app/internal/player/args_internal_test.go:TestPlaybackAudioFilterOnlyUsesBuiltFilters`.
 - `app/internal/readahead/readahead.go:Open`: the read-ahead reader, used from
   `app/internal/player/player.go`.
