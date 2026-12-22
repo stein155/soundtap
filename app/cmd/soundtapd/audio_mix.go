@@ -128,7 +128,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 
 	dev := os.Getenv("AUDIO_DEV")
 	if dev == "" {
-		dev = shelbyDev // the model's audio device (internal/hw/model)
+		dev = board.AudioDev // the model's audio device (internal/hw/model)
 	}
 
 	mix, sinkBytesPerSecond := newArbiterMixer(speaker)

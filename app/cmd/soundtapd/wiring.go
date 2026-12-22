@@ -422,10 +422,14 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap) {
 	finalSave := func() { saveAudioPrefs(speaker, set, log.With("comp", "prefs")) }
 	wiring.savePrefs.Store(&finalSave)
 	goSafe("autoOff", func() { runAutoOff(ctx, speaker, set, tap.Health, log.With("comp", "autooff")) })
-	goSafe("sourceRouting", func() { runSourceRouting(ctx, speaker, log.With("comp", "source-route")) })
+	goSafe("sourceRouting", func() {
+		runSourceRouting(ctx, speaker, board.ShelbySource, log.With("comp", "source-route"))
+	})
 
 	if !exists(board.ShelbySource) && exists(board.AuxCapture) {
-		goSafe("auxCapture", func() { runAuxCapture(ctx, speaker, busPath(), receivers, log.With("comp", "aux")) })
+		goSafe("auxCapture", func() {
+			runAuxCapture(ctx, speaker, busPath(), arecordAux, receivers, log.With("comp", "aux"))
+		})
 	}
 
 	tuneinStreams.Load(filepath.Join(wiring.home, "tunein-streams.json"))

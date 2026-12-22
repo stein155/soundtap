@@ -252,7 +252,6 @@ func (b *mrpBridge) device(ctx context.Context) mediaremote.Device {
 // DEVICE_INFO's modelID matches it, as the Home tile expects.
 const homeModel = "AirPlaySpeaker1,1"
 
-// shairportDeviceNamespace is shairport-sync's SHAIRPORT_SYNC_DEVICE_NAMESPACE (definitions.h).
 // RFC 4122 version and variant bits.
 const (
 	uuidKeepVersion = 0x0f
@@ -261,9 +260,9 @@ const (
 	uuidVariant     = 0x80
 )
 
-var shairportDeviceNamespace = [16]byte{ //nolint:gochecknoglobals // a constant UUID
-	0x01, 0xd7, 0xc1, 0x37, 0x63, 0x16, 0x45, 0x5d, 0xa5, 0x2f, 0xdf, 0xb5, 0x29, 0xf2, 0x6a, 0xdf,
-}
+// shairportDeviceNamespace is shairport-sync's SHAIRPORT_SYNC_DEVICE_NAMESPACE (definitions.h),
+// the UUID 01d7c137-6316-455d-a52f-dfb529f26adf as its 16 bytes.
+const shairportDeviceNamespace = "\x01\xd7\xc1\x37\x63\x16\x45\x5d\xa5\x2f\xdf\xb5\x29\xf2\x6a\xdf"
 
 // airplayPairingID is the pairing identifier (pi) shairport-sync derives from the device ID
 // that shairportConf pins: a name-based (version 5) UUID of the ID as "aa:bb:cc:dd:ee:ff".
@@ -278,7 +277,7 @@ func airplayPairingID(deviceID string) string {
 	mac := binary.BigEndian.AppendUint64(nil, number)[2:]
 	name := fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5])
 
-	sum := sha1.Sum(append(shairportDeviceNamespace[:], name...)) //nolint:gosec // RFC 4122 version 5
+	sum := sha1.Sum([]byte(shairportDeviceNamespace + name)) //nolint:gosec // RFC 4122 version 5
 	sum[6] = sum[6]&uuidKeepVersion | uuidVersion5
 	sum[8] = sum[8]&uuidKeepVariant | uuidVariant
 

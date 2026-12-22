@@ -18,17 +18,6 @@ import (
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
-// Hardware paths come from the active model profile (internal/hw/model); an unidentified
-// model has none.
-//
-//nolint:gochecknoglobals // process-wide state: the model's audio device, fixed at start
-var shelbyDev = board.AudioDev
-
-// shelbySource is snd-shelby2's source switch.
-//
-//nolint:gochecknoglobals // a test seam: tests point it at a temporary file
-var shelbySource = board.ShelbySource
-
 // The codec reports its configuration done within aicSettlePolls polls aicSettlePoll apart.
 const (
 	aicSettlePolls = 6
@@ -95,8 +84,8 @@ func initAudio(log *slog.Logger) {
 		}
 	}
 
-	if shelbySource != "" {
-		_ = hw.SysfsWrite(shelbySource, "wifi", log)
+	if board.ShelbySource != "" {
+		_ = hw.SysfsWrite(board.ShelbySource, "wifi", log)
 	}
 }
 
@@ -139,12 +128,13 @@ func sourceRoute(source string) string {
 	return "wifi"
 }
 
-// runSourceRouting selects only modes exposed by stock snd-shelby2. AUX physical
-// unmute remains governed by PCM-flow safety and therefore awaits hardware validation.
-func runSourceRouting(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
-	_, err := os.Stat(shelbySource)
+// runSourceRouting selects only modes exposed by stock snd-shelby2 through its source
+// switch (board.ShelbySource). AUX physical unmute remains governed by PCM-flow safety
+// and therefore awaits hardware validation.
+func runSourceRouting(ctx context.Context, speaker *speakerstate.Speaker, switchPath string, log *slog.Logger) {
+	_, err := os.Stat(switchPath)
 	if err != nil {
-		log.Info("stock source routing unavailable", "path", shelbySource)
+		log.Info("stock source routing unavailable", "path", switchPath)
 
 		return
 	}
@@ -156,7 +146,7 @@ func runSourceRouting(ctx context.Context, speaker *speakerstate.Speaker, log *s
 
 		mode := sourceRoute(speaker.StatusSnapshot().Source)
 		if mode != last {
-			_ = hw.SysfsWrite(shelbySource, mode, log)
+			_ = hw.SysfsWrite(switchPath, mode, log)
 			last = mode
 		}
 

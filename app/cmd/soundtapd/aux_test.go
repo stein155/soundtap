@@ -25,9 +25,9 @@ import (
 
 // AUX under the mainline kernel is a capture into the bus while AUX is selected, and
 // nothing once it is not.
-//
-//nolint:paralleltest // swaps package variables other tests read: auxCaptureCmd
 func TestAuxCaptureFollowsTheSource(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 
 	bus, pidFile := filepath.Join(dir, "bus"), filepath.Join(dir, "pid")
@@ -37,12 +37,9 @@ func TestAuxCaptureFollowsTheSource(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	saved := auxCaptureCmd
-	auxCaptureCmd = func(ctx context.Context) *exec.Cmd {
+	capture := func(ctx context.Context) *exec.Cmd {
 		return exec.CommandContext(ctx, "sh", "-c", `echo $$ > "$0"; while :; do printf x; sleep 0.02; done`, pidFile)
 	}
-
-	t.Cleanup(func() { auxCaptureCmd = saved })
 
 	size := func() int64 {
 		fi, _ := os.Stat(bus)
@@ -63,7 +60,7 @@ func TestAuxCaptureFollowsTheSource(t *testing.T) {
 
 	ctx := t.Context()
 
-	go runAuxCapture(ctx, speaker, bus, supervise.NewProcesses(), slog.New(slog.DiscardHandler))
+	go runAuxCapture(ctx, speaker, bus, capture, supervise.NewProcesses(), slog.New(slog.DiscardHandler))
 
 	if grows() {
 		t.Fatal("captured before AUX was selected")
@@ -100,9 +97,9 @@ func TestAuxCaptureFollowsTheSource(t *testing.T) {
 
 // Another source's claim ends the capture before it returns, ahead of the state change:
 // left to runAuxCapture, the capture wrote the bus next to the new source until it woke.
-//
-//nolint:paralleltest // swaps package variables other tests read: auxCaptureCmd
 func TestAuxCaptureYieldsTheBusBeforeTheStateChanges(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	bus, pidFile := filepath.Join(dir, "bus"), filepath.Join(dir, "pid")
 
@@ -111,12 +108,9 @@ func TestAuxCaptureYieldsTheBusBeforeTheStateChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	saved := auxCaptureCmd
-	auxCaptureCmd = func(ctx context.Context) *exec.Cmd {
+	capture := func(ctx context.Context) *exec.Cmd {
 		return exec.CommandContext(ctx, "sh", "-c", `echo $$ > "$0"; exec sleep 30`, pidFile)
 	}
-
-	t.Cleanup(func() { auxCaptureCmd = saved })
 
 	speaker := speakerstate.New()
 	processes := supervise.NewProcesses()
@@ -127,7 +121,7 @@ func TestAuxCaptureYieldsTheBusBeforeTheStateChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	go runAuxCapture(ctx, speaker, bus, processes, slog.New(slog.DiscardHandler))
+	go runAuxCapture(ctx, speaker, bus, capture, processes, slog.New(slog.DiscardHandler))
 
 	var pid int
 

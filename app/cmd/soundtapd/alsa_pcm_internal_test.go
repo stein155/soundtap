@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/binary"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -31,6 +32,17 @@ func TestALSAStructsMatchTheKernel(t *testing.T) {
 
 	if got := unsafe.Sizeof(*(*sndXferi)(nil)); got != xferSize {
 		t.Errorf("snd_xferi %d bytes, want %d", got, xferSize)
+	}
+
+	// The numbers asound.h's _IOWR, _IOR, _IO and _IOW give, for 32 and 64 bits.
+	want := []uintptr{0xc25c4111, 0xc0684113, 0x80044121, 0x4140, 0x40044146, 0x400c4150}
+	if unsafe.Sizeof(uintptr(0)) == 8 {
+		want = []uintptr{0xc2604111, 0xc0884113, 0x80084121, 0x4140, 0x40084146, 0x40184150}
+	}
+
+	got := []uintptr{ioctlHWParams, ioctlSWParams, ioctlDelay, ioctlPrepare, ioctlRewind, ioctlWritei}
+	if !slices.Equal(got, want) {
+		t.Errorf("ioctl numbers %#x, want %#x", got, want)
 	}
 
 	if node, ok := hwDevice("hw:0,0"); !ok || node != "/dev/snd/pcmC0D0p" {

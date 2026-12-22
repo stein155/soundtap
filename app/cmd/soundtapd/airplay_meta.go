@@ -196,11 +196,11 @@ const (
 	airplayItemHead = 256
 )
 
-//nolint:gochecknoglobals // constant markers of the pipe's format
-var (
-	itemStart     = []byte("<item>")
-	itemEnd       = []byte("</item>")
-	itemLengthEnd = []byte("</length>")
+// The markers of the pipe's format.
+const (
+	itemStart     = "<item>"
+	itemEnd       = "</item>"
+	itemLengthEnd = "</length>"
 )
 
 // readAirplayItem reads the next item of the pipe, up to its </item>. It never holds more
@@ -224,7 +224,7 @@ func readAirplayItem(reader *bufio.Reader) (mdItem, error) {
 			end = append(end[:0], end[len(end)-len(itemEnd):]...)
 		}
 
-		if bytes.HasSuffix(end, itemStart) {
+		if bytes.HasSuffix(end, []byte(itemStart)) {
 			raw, over = append(raw[:0], itemStart...), false
 
 			continue
@@ -238,14 +238,14 @@ func readAirplayItem(reader *bufio.Reader) (mdItem, error) {
 			raw = appendItemChunk(raw, chunk)
 		}
 
-		if bytes.Equal(end, itemEnd) && over {
+		if string(end) == itemEnd && over {
 			item := parseAirplayHead(raw)
 			item.over = true
 
 			return item, nil
 		}
 
-		if bytes.Equal(end, itemEnd) {
+		if string(end) == itemEnd {
 			return parseAirplayItem(raw), nil
 		}
 	}
@@ -256,7 +256,7 @@ func readAirplayItem(reader *bufio.Reader) (mdItem, error) {
 // is the sender's word: it only sizes the buffer when the item would fit the limit.
 func appendItemChunk(raw, chunk []byte) []byte {
 	raw = append(raw, chunk...)
-	if !bytes.HasSuffix(chunk, itemLengthEnd) {
+	if !bytes.HasSuffix(chunk, []byte(itemLengthEnd)) {
 		return raw
 	}
 

@@ -20,14 +20,11 @@ import (
 	"github.com/stein155/soundtap/app/internal/supervise"
 )
 
-// auxCaptureCmd records the line input in the bus format. Under the mainline kernel
+// arecordAux records the line input in the bus format. Under the mainline kernel
 // nothing wires the analogue input to the amplifier the way stock snd-shelby2 does, so
 // AUX is captured and played through the Mixer like every other source: volume, bass
 // and announcements apply to it, and the Mixer stays the only DAC writer (ADR 0012).
-// A variable for tests.
-//
-//nolint:gochecknoglobals // a test seam: tests capture from a script
-var auxCaptureCmd = func(ctx context.Context) *exec.Cmd {
+func arecordAux(ctx context.Context) *exec.Cmd {
 	return exec.CommandContext(ctx, "arecord", "-q", "-D", "plughw:0,0", "-f", "S16_LE", "-r", "48000", "-c", "2",
 		fmt.Sprintf("--period-size=%d", auxCapturePeriodFrames),
 		fmt.Sprintf("--buffer-size=%d", auxCaptureBufferFrames),
@@ -251,11 +248,12 @@ func (h *auxHold) takeYielded() bool {
 	return y
 }
 
-// runAuxCapture keeps a capture writing into the bus for as long as AUX is selected.
-// A capture that exits while AUX stays selected is restarted after a backoff that
+// runAuxCapture keeps a capture (arecordAux on a speaker) writing into the bus for as
+// long as AUX is selected. A capture that exits while AUX stays selected is restarted after a backoff that
 // doubles up to 30 s. processes gets AUX's preempt (auxHold.yield).
 func runAuxCapture(
-	ctx context.Context, speaker *speakerstate.Speaker, bus string, processes *supervise.Processes, log *slog.Logger,
+	ctx context.Context, speaker *speakerstate.Speaker, bus string, capture func(context.Context) *exec.Cmd,
+	processes *supervise.Processes, log *slog.Logger,
 ) {
 	var (
 		stop  context.CancelFunc
@@ -274,7 +272,7 @@ func runAuxCapture(
 
 		want := speaker.StatusSnapshot().Source == sourceAux
 		if want && stop == nil && retry == nil {
-			stop, done = startAuxCapture(ctx, bus, log)
+			stop, done = startAuxCapture(ctx, bus, capture, log)
 			hold.set(stop, done)
 		}
 
@@ -315,7 +313,9 @@ func runAuxCapture(
 }
 
 // startAuxCapture starts one capture into bus. done closes once it has exited.
-func startAuxCapture(ctx context.Context, bus string, log *slog.Logger) (context.CancelFunc, <-chan struct{}) {
+func startAuxCapture(
+	ctx context.Context, bus string, capture func(context.Context) *exec.Cmd, log *slog.Logger,
+) (context.CancelFunc, <-chan struct{}) {
 	cctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	// soundtapd holds the bus open for reading, so this open does not block.
@@ -327,7 +327,7 @@ func startAuxCapture(ctx context.Context, bus string, log *slog.Logger) (context
 		return cancel, done
 	}
 
-	cmd := auxCaptureCmd(cctx)
+	cmd := capture(cctx)
 	cmd.Stdout = out
 	childproc.DieWithParent(cmd)
 

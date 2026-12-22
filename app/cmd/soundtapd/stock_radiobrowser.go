@@ -58,9 +58,7 @@ const buildClockGrace = time.Hour
 
 // saneClockFloor is the earliest time a speaker's clock is believed: before NTP it may
 // read 1970, and a preset first seen then would be given up at once.
-//
-//nolint:gochecknoglobals // a constant time.Time
-var saneClockFloor = time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+func saneClockFloor() time.Time { return time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC) }
 
 // pendingStockPreset is one of stock's Radio Browser presets waiting for its lookup.
 type pendingStockPreset struct {
@@ -88,7 +86,7 @@ var errPendingVersion = errors.New("unknown version")
 // the clock to the build's time, and a preset dated by it would be given up at the first
 // failed lookup once NTP moves the clock on by more than a week.
 func trustedNow(now time.Time, synced func() bool) time.Time {
-	if now.Before(saneClockFloor) || !synced() {
+	if now.Before(saneClockFloor()) || !synced() {
 		return time.Time{}
 	}
 
@@ -123,7 +121,7 @@ func recordPendingStockPresets(path string, pending []pendingStockPreset, now ti
 	out := make([]pendingStockPreset, 0, len(pending))
 	for _, preset := range pending {
 		preset.FirstSeen = time.Time{}
-		if !now.Before(saneClockFloor) {
+		if !now.Before(saneClockFloor()) {
 			preset.FirstSeen = now.UTC()
 		}
 

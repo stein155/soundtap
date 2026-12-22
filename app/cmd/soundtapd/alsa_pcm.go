@@ -143,16 +143,17 @@ const (
 	nrWritei   = 0x50
 )
 
-func iocNum(dir, nr, size uintptr) uintptr { return dir<<30 | size<<16 | 'A'<<8 | nr }
+// The ioctl numbers, sized for this architecture: the kernel's _IOC(dir, 'A', nr, size),
+// dir<<30 | size<<16 | 'A'<<8 | nr.
+const (
+	iocDir, iocSize, iocType = 30, 16, 'A' << 8
 
-//nolint:gochecknoglobals // ioctl numbers, sized for this architecture
-var (
-	ioctlHWParams = iocNum(iocReadWrite, nrHWParams, unsafe.Sizeof(*(*sndHWParams)(nil)))
-	ioctlSWParams = iocNum(iocReadWrite, nrSWParams, unsafe.Sizeof(*(*sndSWParams)(nil)))
-	ioctlDelay    = iocNum(iocRead, nrDelay, unsafe.Sizeof(uintptr(0)))
-	ioctlPrepare  = iocNum(iocNone, nrPrepare, 0)
-	ioctlRewind   = iocNum(iocWrite, nrRewind, unsafe.Sizeof(uintptr(0)))
-	ioctlWritei   = iocNum(iocWrite, nrWritei, unsafe.Sizeof(*(*sndXferi)(nil)))
+	ioctlHWParams = iocReadWrite<<iocDir | unsafe.Sizeof(*(*sndHWParams)(nil))<<iocSize | iocType | nrHWParams
+	ioctlSWParams = iocReadWrite<<iocDir | unsafe.Sizeof(*(*sndSWParams)(nil))<<iocSize | iocType | nrSWParams
+	ioctlDelay    = iocRead<<iocDir | unsafe.Sizeof(uintptr(0))<<iocSize | iocType | nrDelay
+	ioctlPrepare  = uintptr(iocNone<<iocDir | iocType | nrPrepare)
+	ioctlRewind   = iocWrite<<iocDir | unsafe.Sizeof(uintptr(0))<<iocSize | iocType | nrRewind
+	ioctlWritei   = iocWrite<<iocDir | unsafe.Sizeof(*(*sndXferi)(nil))<<iocSize | iocType | nrWritei
 )
 
 func pcmIoctl(fd int, req uintptr, arg unsafe.Pointer) error {

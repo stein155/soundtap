@@ -599,14 +599,14 @@ func ensureFIFO(path string) error {
 // Best-effort: on a device we don't manage (dev != the shelby DAC) or in QEMU the sysfs
 // paths are absent and the writes no-op with a warning.
 func ensureDACStreaming(dev string, log *slog.Logger) {
-	if dev != shelbyDev {
+	if dev != board.AudioDev {
 		return // custom AUDIO_DEV (test/tap) — don't poke the real DAC's sysfs
 	}
 
 	initAudio(log) // aic3256 codec config (idempotent; skipped if AUDIO_NOINIT)
 
-	if shelbySource != "" {
-		_ = hw.SysfsWrite(shelbySource, "wifi", log) // McASP DMA clock — written directly, not AUDIO_NOINIT-gated
+	if board.ShelbySource != "" {
+		_ = hw.SysfsWrite(board.ShelbySource, "wifi", log) // McASP DMA clock — written directly, not AUDIO_NOINIT-gated
 	}
 }
 

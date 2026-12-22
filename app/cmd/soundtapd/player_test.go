@@ -61,7 +61,7 @@ func TestAnnouncementTakesTheRouteBackFromAUX(t *testing.T) {
 // An announcement over AUX changes no speaker state, so the routing loop has to be
 // woken by the announcement count itself, both when the clip starts and when it ends.
 //
-//nolint:paralleltest // swaps package variables other tests read: shelbySource
+//nolint:paralleltest // moves the process-wide announcementsInFlight, which other tests read
 func TestRoutingFollowsAnAnnouncementOverAUX(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "source")
 
@@ -70,10 +70,7 @@ func TestRoutingFollowsAnAnnouncementOverAUX(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	saved := shelbySource
-	shelbySource = path
-
-	t.Cleanup(func() { shelbySource = saved; announcementsInFlight.Store(0) })
+	t.Cleanup(func() { announcementsInFlight.Store(0) })
 
 	speaker := speakerstate.New()
 
@@ -84,7 +81,7 @@ func TestRoutingFollowsAnAnnouncementOverAUX(t *testing.T) {
 
 	ctx := t.Context()
 
-	go runSourceRouting(ctx, speaker, slog.New(slog.DiscardHandler))
+	go runSourceRouting(ctx, speaker, path, slog.New(slog.DiscardHandler))
 
 	waitRoute := func(want string) {
 		t.Helper()
