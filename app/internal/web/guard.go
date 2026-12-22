@@ -79,7 +79,7 @@ func (s *Server) Guard(next http.Handler) http.Handler {
 
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch:
-			boundBody(w, r)
+			boundBody(w, r, bodyReadTimeout, uploadIdleTimeout)
 		default:
 			// Anything else needs nothing here.
 		}
@@ -164,9 +164,7 @@ func bodyLimit(path string) int64 {
 }
 
 // bodyReadTimeout is how long a client has to send an ordinary request's body.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var bodyReadTimeout = 30 * time.Second
+const bodyReadTimeout = 30 * time.Second
 
 // uploadReadTimeout is how long an upload may take to arrive; the device proxy waits as
 // long for a peer's.
@@ -176,17 +174,19 @@ const uploadReadTimeout = 20 * time.Minute
 // Firmware is streamed to NAND and legitimately takes minutes; ordinary JSON gets a much
 // tighter window. A request held for a key press is read only after the press, and what
 // did not arrive with the headers is still on the socket then, so it gets the press
-// window on top. A proxied one goes by the route path, like its size.
-func boundBody(w http.ResponseWriter, r *http.Request) {
+// window on top. A proxied one goes by the route path, like its size. read is the
+// ordinary window (bodyReadTimeout), idle an upload's (uploadIdleTimeout).
+func boundBody(w http.ResponseWriter, r *http.Request, read, idle time.Duration) {
 	path := routePath(r.URL.Path)
 	r.Body = http.MaxBytesReader(w, r.Body, bodyLimit(path))
-	deadline := time.Now().Add(bodyReadTimeout)
+	deadline := time.Now().Add(read)
 
 	if path == firmwareUploadPath {
 		// A client that stops sending but keeps the connection (a phone tab suspended
 		// when the screen locks) must not hold the install lock for the full window.
 		rc := http.NewResponseController(w)
-		r.Body = &idleBody{ReadCloser: r.Body, rc: rc, end: time.Now().Add(uploadReadTimeout), now: time.Now}
+		end := time.Now().Add(uploadReadTimeout)
+		r.Body = &idleBody{ReadCloser: r.Body, rc: rc, end: end, idle: idle, now: time.Now}
 
 		return
 	} else if pressRoute(r) {
@@ -197,22 +197,20 @@ func boundBody(w http.ResponseWriter, r *http.Request) {
 }
 
 // uploadIdleTimeout is how long an upload may go without a byte before its read ends.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var uploadIdleTimeout = time.Minute
+const uploadIdleTimeout = time.Minute
 
-// idleBody moves the read deadline on before every read: uploadIdleTimeout from now, never
-// past end.
+// idleBody moves the read deadline on before every read: idle from now, never past end.
 type idleBody struct {
 	io.ReadCloser
 
-	rc  *http.ResponseController
-	end time.Time
-	now func() time.Time
+	rc   *http.ResponseController
+	end  time.Time
+	idle time.Duration
+	now  func() time.Time
 }
 
 func (b *idleBody) Read(buf []byte) (int, error) {
-	d := b.now().Add(uploadIdleTimeout)
+	d := b.now().Add(b.idle)
 	if d.After(b.end) {
 		d = b.end
 	}

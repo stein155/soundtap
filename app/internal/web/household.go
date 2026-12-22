@@ -73,7 +73,7 @@ func (s *Server) householdEvents(w http.ResponseWriter, r *http.Request) {
 	h.Set("Connection", "keep-alive")
 	h.Set("X-Accel-Buffering", "no")
 
-	stream := newSSEStream(w)
+	stream := s.newSSEStream(w)
 	if stream.send("retry: 3000\n\n") != nil {
 		return
 	}

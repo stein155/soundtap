@@ -5,6 +5,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -56,23 +57,24 @@ const (
 // stops acknowledging without closing TCP, and a write to it would block until TCP
 // gives up, about 15 minutes, holding one of the maxSubscribers slots all that time.
 // A live client takes every write within a heartbeat, so it never comes near this.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var sseWriteTimeout = 15 * time.Second
+const sseWriteTimeout = 15 * time.Second
 
 // sseStream writes one event stream, each write under a fresh write deadline. An error
 // from write or flush means the client is gone: the handler ends and frees its slot.
 type sseStream struct {
-	w  http.ResponseWriter
-	rc *http.ResponseController
+	w       http.ResponseWriter
+	rc      *http.ResponseController
+	timeout time.Duration
 }
 
-func newSSEStream(w http.ResponseWriter) *sseStream {
-	return &sseStream{w: w, rc: http.NewResponseController(w)}
+// newSSEStream is the event stream of w under s's write timeout: sseWriteTimeout unless a
+// test shortened it.
+func (s *Server) newSSEStream(w http.ResponseWriter) *sseStream {
+	return &sseStream{w: w, rc: http.NewResponseController(w), timeout: cmp.Or(s.waits.sseWrite, sseWriteTimeout)}
 }
 
 func (s *sseStream) write(format string, args ...any) error {
-	err := s.rc.SetWriteDeadline(time.Now().Add(sseWriteTimeout))
+	err := s.rc.SetWriteDeadline(time.Now().Add(s.timeout))
 	if err != nil {
 		return fmt.Errorf("event stream deadline: %w", err)
 	}
@@ -376,7 +378,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	defer unsubscribe()
 
-	stream := newSSEStream(w)
+	stream := s.newSSEStream(w)
 	if stream.send("retry: 3000\n\n") != nil { // tell EventSource how fast to reconnect
 		return
 	}

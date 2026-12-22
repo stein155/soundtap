@@ -36,20 +36,14 @@ func (s *Server) SetUIForTest(fsys fs.FS) {
 // Test hook. The support bundle tails absolute paths under /tmp, so the redaction test
 // has to redirect them: pointing it at the real /tmp/soundtap.log made it skip whenever
 // that file existed, which is always on a device and often when suites run in parallel.
-func SetLogFilesForTest(name, path string) func() {
-	saved := logFiles
-	logFiles = []struct{ name, path string }{{name, path}}
-
-	return func() { logFiles = saved }
+func (s *Server) SetLogFilesForTest(name, path string) {
+	s.logFiles = []logSource{{name, path}}
 }
 
 // SetSystemRootForTest roots the system paths the support bundle reads (/tmp, /run,
 // /mnt/nv) in a fake tree.
-func SetSystemRootForTest(root string) func() {
-	saved := sysRoot
-	sysRoot = root
-
-	return func() { sysRoot = saved }
+func (s *Server) SetSystemRootForTest(root string) {
+	s.sysRoot = root
 }
 
 // SetBluetoothPresentForTest fakes whether the kernel has a Bluetooth adapter.
@@ -157,9 +151,8 @@ func (s *Server) SetNotificationClientForTest(client *http.Client) {
 }
 
 // SetAirPlayPauseHoldForTest shortens how long a paused AirPlay session keeps the amp.
-func SetAirPlayPauseHoldForTest(d time.Duration) func() {
-	saved := airplayPauseHold
-	airplayPauseHold = d
-
-	return func() { airplayPauseHold = saved }
+func (s *Server) SetAirPlayPauseHoldForTest(d time.Duration) {
+	s.airplayHold.mu.Lock()
+	s.airplayHold.wait = d
+	s.airplayHold.mu.Unlock()
 }

@@ -55,36 +55,45 @@ const (
 	procManyCount = 200
 )
 
-// logFiles are the runtime logs, in the order the support bundle tails them. A relative
-// path is under the home directory (Server.logPaths).
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var logFiles = []struct{ name, path string }{
-	{"install log", "/tmp/soundtap-install.log"},
-	{"start log", "/tmp/soundtap-start.log"},
-	{"agent log", "/tmp/soundtap.log"},
-	// /tmp is gone after a reboot; init keeps the last 32 KiB of each of the last three
-	// boots, snapshotted every 15 minutes so a watchdog reset or panic leaves one too.
-	{"previous boot log", "previous-boot.log"},
-	{"boot log before that", "previous-boot.1.log"},
-	{"boot log two back", "previous-boot.2.log"},
-	// The ST20 is off the LAN while its BCO flashes, so this is read afterwards.
-	{"BCO flash log", "/run/soundtap/bco-flash.log"},
-	// The BCO LAN watch runs early; its lines are gone from the agent log tail by the time
-	// anyone reads the bundle over USB.
-	{"BCO LAN watch", "/run/soundtap/bco-lan.log"},
+// logSource is a runtime log as the speaker names it.
+type logSource struct{ name, path string }
+
+// defaultLogFiles are the runtime logs, in the order the support bundle tails them. A
+// relative path is under the home directory (Server.logPaths).
+func defaultLogFiles() []logSource {
+	return []logSource{
+		{"install log", "/tmp/soundtap-install.log"},
+		{"start log", "/tmp/soundtap-start.log"},
+		{"agent log", "/tmp/soundtap.log"},
+		// /tmp is gone after a reboot; init keeps the last 32 KiB of each of the last three
+		// boots, snapshotted every 15 minutes so a watchdog reset or panic leaves one too.
+		{"previous boot log", "previous-boot.log"},
+		{"boot log before that", "previous-boot.1.log"},
+		{"boot log two back", "previous-boot.2.log"},
+		// The ST20 is off the LAN while its BCO flashes, so this is read afterwards.
+		{"BCO flash log", "/run/soundtap/bco-flash.log"},
+		// The BCO LAN watch runs early; its lines are gone from the agent log tail by the time
+		// anyone reads the bundle over USB.
+		{"BCO LAN watch", "/run/soundtap/bco-lan.log"},
+	}
 }
 
 // logFile is a runtime log: path is what the speaker calls it (shown in /api/health and
 // the support bundle), file is where this process reads it (sysPath, or the home directory).
 type logFile struct{ name, path, file string }
 
-// logPaths is logFiles with the relative paths placed under the home directory.
+// logPaths is the logs (s.logFiles, defaultLogFiles unless a test replaced them) with the
+// relative paths placed under the home directory.
 func (s *Server) logPaths() []logFile {
-	out := make([]logFile, 0, len(logFiles))
-	for _, lg := range logFiles {
+	files := s.logFiles
+	if files == nil {
+		files = defaultLogFiles()
+	}
+
+	out := make([]logFile, 0, len(files))
+	for _, lg := range files {
 		if filepath.IsAbs(lg.path) {
-			out = append(out, logFile{lg.name, lg.path, sysPath(lg.path)})
+			out = append(out, logFile{lg.name, lg.path, sysPath(s.sysRoot, lg.path)})
 		} else {
 			p := filepath.Join(s.homeDir, lg.path)
 			out = append(out, logFile{lg.name, p, p})
@@ -209,8 +218,8 @@ func resetCause(status uint32) string {
 
 // readResetCause is resetCause of the value in resetStatusFile; empty when there is none or
 // it is not a 32-bit value.
-func readResetCause() string {
-	b, err := os.ReadFile(sysPath(resetStatusFile))
+func readResetCause(root string) string {
+	b, err := os.ReadFile(sysPath(root, resetStatusFile))
 	if err != nil {
 		return ""
 	}
@@ -228,8 +237,8 @@ func readResetCause() string {
 const ubootCountFile = "/run/soundtap/uboot-boot-count"
 
 // readUBootCount is the count in ubootCountFile; 0 when there is none or it is not a count.
-func readUBootCount() int {
-	b, err := os.ReadFile(sysPath(ubootCountFile))
+func readUBootCount(root string) int {
+	b, err := os.ReadFile(sysPath(root, ubootCountFile))
 	if err != nil {
 		return 0
 	}
@@ -275,16 +284,16 @@ func (s *Server) bootState() bootState {
 	}
 
 	boot := bootState{
-		ID:         read(sysPath(bootIDFile)),
+		ID:         read(sysPath(s.sysRoot, bootIDFile)),
 		Confirmed:  s.fw.BootConfirmed(),
 		Previous:   read(filepath.Join(s.homeDir, LastBootDir, "how")),
 		Slot:       "",
 		Bootloader: nil,
-		UBootCount: readUBootCount(),
-		ResetCause: readResetCause(),
+		UBootCount: readUBootCount(s.sysRoot),
+		ResetCause: readResetCause(s.sysRoot),
 	}
 
-	slot, err := flash.SlotFromCmdline(read(sysPath("/proc/cmdline")))
+	slot, err := flash.SlotFromCmdline(read(sysPath(s.sysRoot, "/proc/cmdline")))
 	if err == nil {
 		boot.Slot = slot.Name
 		chain := s.fw.BootChain()
@@ -409,7 +418,7 @@ func (s *Server) collectHealth(ctx context.Context) health {
 
 	s.addBattery(&report)
 
-	if st, ok := bco.ReadLinkStats(sysPath("/sys/class/net")); ok {
+	if st, ok := bco.ReadLinkStats(sysPath(s.sysRoot, "/sys/class/net")); ok {
 		report.BCO = &st
 	}
 

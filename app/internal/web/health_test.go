@@ -164,13 +164,14 @@ func TestDebugBundleRedactsCredentials(t *testing.T) {
 }
 
 // Redaction is exercised through a real log file so the tail path is covered too.
-func TestSupportLogTailIsScrubbed(t *testing.T) { //nolint:paralleltest // it swaps the package-level log file list
+func TestSupportLogTailIsScrubbed(t *testing.T) {
+	t.Parallel()
+
 	// Point the tail at a temp file rather than the real /tmp/soundtap.log. Using the real
 	// path meant this test skipped whenever that file existed, which is always true on a
 	// device and true for 3 runs in 4 when two copies of the suite run at once: a
 	// redaction test that reports green without testing anything. No skips now.
 	path := filepath.Join(t.TempDir(), "soundtap.log")
-	t.Cleanup(web.SetLogFilesForTest("agent log", path))
 
 	body := "[wifi] joining HomeNet\npsk=hunter2hunter\nPassword: s3cr3t\nAuthorization: Bearer abc.def\nplain line\n"
 
@@ -179,7 +180,9 @@ func TestSupportLogTailIsScrubbed(t *testing.T) { //nolint:paralleltest // it sw
 		t.Fatalf("write %s: %v", path, err)
 	}
 
-	h, _ := newServer(t)
+	srv, _, _ := newServerSrv(t)
+	srv.SetLogFilesForTest("agent log", path)
+	h := srv.Handler()
 
 	got := do(t, h, "GET", "/api/debug", "").Body.String()
 	for _, secret := range []string{"hunter2hunter", "s3cr3t", "abc.def"} {
@@ -198,11 +201,10 @@ func TestSupportLogTailIsScrubbed(t *testing.T) { //nolint:paralleltest // it sw
 }
 
 // The player logs the whole stream URL, userinfo included.
-//
-//nolint:paralleltest // it swaps the package-level log file list
 func TestSupportBundleRedactsURLUserinfo(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "soundtap.log")
-	t.Cleanup(web.SetLogFilesForTest("agent log", path))
 
 	line := "time=2026-11-14T19:00:00Z level=INFO msg=play src=TUNEIN " +
 		"url=http://listener:SYNTHETIC-PASSWORD@radio.example/stream\n"
@@ -212,7 +214,9 @@ func TestSupportBundleRedactsURLUserinfo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	h, _ := newServer(t)
+	srv, _, _ := newServerSrv(t)
+	srv.SetLogFilesForTest("agent log", path)
+	h := srv.Handler()
 
 	got := do(t, h, "GET", "/api/debug", "").Body.String()
 	if strings.Contains(got, "SYNTHETIC-PASSWORD") {
@@ -277,10 +281,12 @@ func TestSupportBundleTailsAllRetainedBootLogs(t *testing.T) {
 
 // The ST20's BCO counters and flow control are in /api/health as the soundtap_bco driver shows
 // them under /sys/class/net/bcolink0/bco (ADR 0031); without that directory there is no bco.
-func TestHealthReportsBCOLink(t *testing.T) { //nolint:paralleltest // it points the package-level system root elsewhere
+func TestHealthReportsBCOLink(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
-	t.Cleanup(web.SetSystemRootForTest(root))
 	srv, _, _ := newServerSrv(t)
+	srv.SetSystemRootForTest(root)
 	srv.UncachedHealthForTest()
 	handler := srv.Handler()
 
@@ -325,12 +331,12 @@ func TestHealthReportsBCOLink(t *testing.T) { //nolint:paralleltest // it points
 // U-Boot's boot count, as init keeps it in /run/soundtap/uboot-boot-count, is boot.ubootCount;
 // above 1 it is a warning too: a start before this one never reached the boot confirm. Without
 // the file there is neither.
-//
-//nolint:paralleltest // it points the package-level system root elsewhere
 func TestHealthReportsUBootCount(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
-	t.Cleanup(web.SetSystemRootForTest(root))
 	srv, _, _ := newServerSrv(t)
+	srv.SetSystemRootForTest(root)
 	srv.UncachedHealthForTest()
 	handler := srv.Handler()
 
@@ -394,12 +400,12 @@ func TestHealthReportsUBootCount(t *testing.T) {
 
 // PRM_RSTST, as init keeps it in /run/soundtap/reset-status, is boot.resetCause: its bits by
 // name, in a fixed order. Without the file, or with one that is not a 32-bit value, it is absent.
-//
-//nolint:paralleltest // it points the package-level system root elsewhere
 func TestHealthReportsResetCause(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
-	t.Cleanup(web.SetSystemRootForTest(root))
 	srv, _, _ := newServerSrv(t)
+	srv.SetSystemRootForTest(root)
 	srv.UncachedHealthForTest()
 	handler := srv.Handler()
 

@@ -178,13 +178,13 @@ func supportBundle(t *testing.T, handler http.Handler) map[string]string {
 // The support archive leaves the speaker for a public issue tracker. Built from a speaker
 // whose every file holds secrets, no secret may appear in any file of it, nor in the
 // plain-text /api/debug, while the rest of the logs survives.
-//
-//nolint:paralleltest // roots the package-level system paths in a fake tree
 func TestSupportBundleCarriesNoSecrets(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
 	home := seedSpeaker(t, root)
-	t.Cleanup(web.SetSystemRootForTest(root))
 	srv, _, _ := newServerAt(t, home)
+	srv.SetSystemRootForTest(root)
 	files := supportBundle(t, srv.Handler())
 
 	for _, want := range []string{
@@ -246,9 +246,9 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 // table, the local id, mDNS host names and avahi lines. Peers that left the table are
 // caught where the log names them, and the speaker's own all-digit Wi-Fi MAC where a log
 // names it bare. One id keeps one placeholder.
-//
-//nolint:paralleltest // roots the package-level system paths in a fake tree
 func TestSupportBundleMasksSerials(t *testing.T) {
+	t.Parallel()
+
 	const (
 		ownSerial = "077932Z7340018" // an ST300's factory serial, fourteen characters
 		peerST20  = "073051F81234567AE"
@@ -263,7 +263,6 @@ func TestSupportBundleMasksSerials(t *testing.T) {
 
 	root := t.TempDir()
 	home := seedSpeaker(t, root)
-	t.Cleanup(web.SetSystemRootForTest(root))
 
 	avahi := strings.Join([]string{
 		"avahi-daemon[411]: Server startup complete. Host name is soundtap-" + strings.ToLower(peerST20) + ".local.",
@@ -296,6 +295,8 @@ func TestSupportBundleMasksSerials(t *testing.T) {
 		o.Speaker.Serial = ownSerial
 		o.Multiroom.LocalID = localID
 	})
+	srv.SetSystemRootForTest(root)
+
 	for i, id := range []string{peerST20, peerST10, peerST300} {
 		srv.SetDevice(web.Device{
 			ID: id, Name: "Peer", Model: "SoundTouch", Firmware: "", IP: "192.168.1." + strconv.Itoa(50+i),

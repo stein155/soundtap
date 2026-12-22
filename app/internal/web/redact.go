@@ -43,14 +43,10 @@ const (
 	confirmTokenFile = "/run/soundtap/confirm-token" //nolint:gosec // a file path, not a credential
 )
 
-// sysRoot is where the absolute system paths the support bundle reads (/tmp, /run, /mnt/nv)
-// start: "/" on a speaker, a fake tree in the redaction test.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var sysRoot = "/"
-
-// sysPath maps a logical absolute path onto sysRoot.
-func sysPath(p string) string { return filepath.Join(sysRoot, p) }
+// sysPath maps a logical absolute path onto root, where the absolute system paths the
+// support bundle reads (/tmp, /run, /mnt/nv) start: Server.sysRoot, "" (/) on a speaker and
+// a fake tree in the redaction test.
+func sysPath(root, p string) string { return filepath.Join(root, p) }
 
 // secretLine matches a log line that carries a credential. A daemon or a hand-written
 // configuration can put one in the log, and a support bundle is pasted into public issues,
@@ -180,7 +176,7 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 	}
 
 	collector.wifiKnown(filepath.Join(nvDir, "wifi.conf.known"))
-	collector.wpaConf(sysPath(wpaConfFile))
+	collector.wpaConf(sysPath(s.sysRoot, wpaConfFile))
 
 	if s.backend != nil {
 		net, err := s.backend.NetworkInfo(ctx)
@@ -197,7 +193,7 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 		collector.spotify(filepath.Join(nvDir, "spotify", sub, "credentials.json"))
 	}
 
-	collector.file(sysPath(confirmTokenFile), "<confirm-token>")
+	collector.file(sysPath(s.sysRoot, confirmTokenFile), "<confirm-token>")
 	collector.file(filepath.Join(s.homeDir, "api-token"), "<household-token>")
 
 	red := newRedactorFrom(collector.out)
@@ -217,7 +213,7 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 	// A peer that left the table is caught where a log names it (keyedID).
 	red.learnID(s.serial)
 
-	addrs, _ := filepath.Glob(sysPath("/sys/class/net/*/address"))
+	addrs, _ := filepath.Glob(sysPath(s.sysRoot, "/sys/class/net/*/address"))
 	for _, path := range addrs {
 		raw, err := os.ReadFile(path)
 		if key := strings.ReplaceAll(strings.TrimSpace(string(raw)), ":", ""); err == nil &&

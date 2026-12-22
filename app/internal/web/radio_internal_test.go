@@ -609,16 +609,14 @@ func TestAlarmRaisesTheVolumeAndFallsBackToATone(t *testing.T) {
 
 // Standby while the fallback waits dismisses the alarm: the fallback must not wake the
 // speaker or beep afterwards.
-//
-//nolint:paralleltest // swaps the package-level alarmFallbackAfter that every alarm test reads
 func TestAlarmStandbyDismissesThePendingFallback(t *testing.T) {
+	t.Parallel()
+
 	srv, spk := alarmServer(t, settings.Alarm{Enabled: true, Time: "07:00", Slot: 2, Timezone: ""}, "")
 	// The fallback never comes due here: the test is that standby cancels it. A short
 	// wait raced enterStandby (snapshotRecent alone can take longer under -race on a
 	// loaded runner) and the tone went off first.
-	defer func(d time.Duration) { alarmFallbackAfter = d }(alarmFallbackAfter)
-
-	alarmFallbackAfter = time.Hour
+	srv.waits.alarmFallback = time.Hour
 
 	srv.SetBuiltinClip(AlarmClip, []byte("RIFF"), "audio/wav")
 	srv.ReconfigureForTest(func(o *Options) { o.Speaker.NotifyBaseURL = "http://127.0.0.1:1" })
@@ -1712,8 +1710,9 @@ func TestConcurrentSettingsPutsDoNotLoseFields(t *testing.T) {
 
 // ---- Spotify pause / resume -----------------------------------------------------
 
-//nolint:paralleltest // swaps the package-level spotifyAckWait
 func TestSpotifyPauseIsReportedByNow(t *testing.T) {
+	t.Parallel()
+
 	srv, spk, _ := radioServer(t)
 
 	var (
@@ -1782,9 +1781,7 @@ func TestSpotifyPauseIsReportedByNow(t *testing.T) {
 	// librespot accepts a command and drops it while Not Active.
 	ignore.Store(true)
 
-	defer func(d time.Duration) { spotifyAckWait = d }(spotifyAckWait)
-
-	spotifyAckWait = 200 * time.Millisecond
+	srv.waits.spotifyAck = 200 * time.Millisecond
 
 	if rec := radioDo(t, handler, http.MethodPost, "/api/spotify/pause", ""); rec.Code != http.StatusConflict ||
 		!strings.Contains(rec.Body.String(), "spotify_command_ignored") {
@@ -1826,9 +1823,9 @@ func TestRestoreDisabledAlarmDismissesPendingFallback(t *testing.T) {
 
 // The alarm's raise lasts only as long as the alarm: standby puts the owner's level
 // back, unless they changed the volume while it rang.
-//
-//nolint:paralleltest // swaps the package-level alarmFallbackAfter that every alarm test reads
 func TestAlarmGivesBackTheVolumeItRaised(t *testing.T) {
+	t.Parallel()
+
 	for _, testCase := range []struct {
 		name          string
 		turnedTo, end int
@@ -1837,10 +1834,10 @@ func TestAlarmGivesBackTheVolumeItRaised(t *testing.T) {
 		{"turned up while ringing", 25, 25},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			defer func(d time.Duration) { alarmFallbackAfter = d }(alarmFallbackAfter)
+			t.Parallel()
 
-			alarmFallbackAfter = time.Hour
 			srv, spk := alarmServer(t, settings.Alarm{Enabled: true, Time: "07:00", Slot: 2, Timezone: ""}, "")
+			srv.waits.alarmFallback = time.Hour
 
 			ctx := context.Background()
 

@@ -23,7 +23,7 @@ import (
 // whole; the bound only keeps a runaway file from filling a 128 MiB speaker's memory.
 const supportFileMax = 512 << 10
 
-// archiveLogs are the logs the archive carries on top of logFiles, whose tails the plain
+// archiveLogs are the logs the archive carries on top of logPaths, whose tails the plain
 // text already shows: syslogd's rotated copy of the agent log, the boot log that is still
 // being written, the init script's boot trace and its record of a boot whose network never
 // came up, and the installer's log of the last install from Bose's software. Logical paths, read through sysPath.
@@ -54,7 +54,7 @@ func archiveLogs() []string {
 func (s *Server) supportArchive(w http.ResponseWriter, r *http.Request, text string, red *redactor) {
 	var buf bytes.Buffer
 
-	archive := &supportZip{zw: zip.NewWriter(&buf), red: red, now: time.Now(), err: nil}
+	archive := &supportZip{zw: zip.NewWriter(&buf), red: red, now: time.Now(), root: s.sysRoot, err: nil}
 	s.fillSupportArchive(archive, r, text)
 
 	if archive.err == nil {
@@ -93,7 +93,7 @@ func (s *Server) fillSupportArchive(archive *supportZip, r *http.Request, text s
 
 	for _, logPath := range s.logPaths() {
 		// A home log is named as the speaker names it, whatever root a test gives it.
-		rel, err := filepath.Rel(sysRoot, logPath.path)
+		rel, err := filepath.Rel(sysPath(s.sysRoot, "/"), logPath.path)
 		if err != nil || strings.HasPrefix(rel, "..") {
 			rel = logPath.path
 		}
@@ -120,10 +120,11 @@ func (s *Server) fillSupportArchive(archive *supportZip, r *http.Request, text s
 // supportZip writes the archive's files, each through the redactor. The first failure
 // sticks, and every add after it does nothing.
 type supportZip struct {
-	zw  *zip.Writer
-	red *redactor
-	now time.Time
-	err error
+	zw   *zip.Writer
+	red  *redactor
+	now  time.Time
+	root string // Server.sysRoot
+	err  error
 }
 
 func (z *supportZip) add(name string, body []byte) {
@@ -159,7 +160,7 @@ func (z *supportZip) addFile(name, path string) {
 
 // addLog adds a log under its logical path, as logs/tmp/soundtap.log.
 func (z *supportZip) addLog(path string) {
-	z.addFile("logs/"+strings.TrimPrefix(filepath.ToSlash(path), "/"), sysPath(path))
+	z.addFile("logs/"+strings.TrimPrefix(filepath.ToSlash(path), "/"), sysPath(z.root, path))
 }
 
 // readCapped reads a file, keeping at most limit bytes from its end and dropping the

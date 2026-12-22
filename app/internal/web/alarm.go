@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -217,7 +218,7 @@ func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
 	s.hub.nudge()
 	// The preset started, which is not the same as the stream playing: without internet
 	// it buffers and stays silent. The fallback tone checks after a while.
-	actx, wait := s.newAlarmRun(run), alarmFallbackAfter
+	actx, wait := s.newAlarmRun(run), cmp.Or(s.waits.alarmFallback, alarmFallbackAfter)
 
 	safego.Go("alarm.fallback", func() { s.alarmFallback(actx, wait) })
 
@@ -314,7 +315,7 @@ func (s *Server) restoreAlarmVolume(ctx context.Context, from int) {
 // alarmFallbackAfter is how long a started preset gets to reach PLAY_STATE. alarmBeeps
 // beeps, alarmBeepEvery apart, then stop: an alarm that never ends is worse than one
 // that gives up after a minute.
-var alarmFallbackAfter = 45 * time.Second //nolint:gochecknoglobals // tests shorten it
+const alarmFallbackAfter = 45 * time.Second
 
 const alarmBeepEvery = 3 * time.Second
 

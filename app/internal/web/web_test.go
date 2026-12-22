@@ -634,11 +634,11 @@ func TestSetSource(t *testing.T) {
 // An AirPlay 2 sender tears its stream down on pause, and the stop that follows must keep
 // the session: releasing stops shairport-sync and drops the sender's connection. A stop
 // while playing still releases at once, and a pause nobody resumes releases after the hold.
-//
-//nolint:paralleltest // swaps the package-level pause hold
 func TestAirPlayStopWhilePausedKeepsSession(t *testing.T) {
-	t.Cleanup(web.SetAirPlayPauseHoldForTest(50 * time.Millisecond))
+	t.Parallel()
+
 	srv, _, _ := newServerSrv(t)
+	srv.SetAirPlayPauseHoldForTest(50 * time.Millisecond)
 	handler := srv.Handler()
 	post := func(body string) {
 		t.Helper()
@@ -694,11 +694,11 @@ func TestAirPlayStopWhilePausedKeepsSession(t *testing.T) {
 
 // A pause that follows a resume gets its own full hold: the first pause's timer must not
 // release it early.
-//
-//nolint:paralleltest // swaps the package-level pause hold
 func TestAirPlaySecondPauseGetsItsOwnHold(t *testing.T) {
-	t.Cleanup(web.SetAirPlayPauseHoldForTest(400 * time.Millisecond))
+	t.Parallel()
+
 	srv, _, _ := newServerSrv(t)
+	srv.SetAirPlayPauseHoldForTest(time.Second)
 	handler := srv.Handler()
 	post := func(body string) {
 		t.Helper()
@@ -710,13 +710,14 @@ func TestAirPlaySecondPauseGetsItsOwnHold(t *testing.T) {
 
 	post(`{"source":"AIRPLAY"}`)
 	post(`{"source":"AIRPLAY","event":"pause"}`)
-	post(`{"source":"AIRPLAY","event":"stop"}`) // first hold, due at 400 ms
-	time.Sleep(250 * time.Millisecond)
+	post(`{"source":"AIRPLAY","event":"stop"}`) // first hold, due at 1 s
+	time.Sleep(500 * time.Millisecond)
 	post(`{"source":"AIRPLAY"}`) // resumed
 	post(`{"source":"AIRPLAY","event":"play"}`)
 	post(`{"source":"AIRPLAY","event":"pause"}`)
-	post(`{"source":"AIRPLAY","event":"stop"}`) // second hold, due at about 650 ms
-	time.Sleep(300 * time.Millisecond)          // 550 ms: past the first timer, before the second
+	post(`{"source":"AIRPLAY","event":"stop"}`) // second hold, due at about 1.5 s
+	// About 1.2 s: past the first timer, and wide of both under a loaded parallel run.
+	time.Sleep(700 * time.Millisecond)
 
 	var np speaker.NowPlaying
 	decodeBody(t, do(t, handler, "GET", "/api/now", ""), &np)
@@ -1094,9 +1095,9 @@ func TestVersion(t *testing.T) {
 
 // The bench scripts read the boot from /api/health on a production image, which has no
 // shell (tools/hil/, ADR 0119): which boot, which slot, confirmed or not, how the last ended.
-//
-//nolint:paralleltest // roots the package-level system paths in a fake tree
 func TestHealthReportsTheBoot(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
 	for path, body := range map[string]string{
 		"proc/sys/kernel/random/boot_id": "6f1c2a4e-1b7d-4a55-9a0e-3c2d1e0f9b8a\n",
@@ -1114,9 +1115,8 @@ func TestHealthReportsTheBoot(t *testing.T) {
 		}
 	}
 
-	t.Cleanup(web.SetSystemRootForTest(root))
-
 	srv, _, home := newServerSrv(t)
+	srv.SetSystemRootForTest(root)
 	srv.UncachedHealthForTest()
 
 	err := os.MkdirAll(filepath.Join(home, web.LastBootDir), 0o700)

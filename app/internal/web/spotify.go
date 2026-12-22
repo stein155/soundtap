@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"container/list"
 	"context"
 	"errors"
@@ -317,10 +318,8 @@ func (s *Server) spotifyCommand(name string) http.HandlerFunc {
 }
 
 // spotifyAckWait bounds how long a pause or resume may take to be reported by
-// librespot's hook. A variable so tests need not wait it out.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var spotifyAckWait = 3 * time.Second
+// librespot's hook. Tests shorten it (Server.waits).
+const spotifyAckWait = 3 * time.Second
 
 // spotifyConfirmed waits for /api/now to show Spotify paused after the "pause" command, or
 // not paused after "play". It answers true when Spotify does not own the amp: then there is
@@ -328,7 +327,7 @@ var spotifyAckWait = 3 * time.Second
 func (s *Server) spotifyConfirmed(ctx context.Context, command string) bool {
 	paused := command == "pause"
 
-	ctx, cancel := context.WithTimeout(ctx, spotifyAckWait)
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(s.waits.spotifyAck, spotifyAckWait))
 	defer cancel()
 
 	tick := time.NewTicker(spotifyPollEvery)

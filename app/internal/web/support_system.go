@@ -41,10 +41,10 @@ func systemFiles() [][2]string {
 // configuration on a model with one.
 func (z *supportZip) addSystemFiles() {
 	for _, f := range systemFiles() {
-		z.addFile(f[0], sysPath(f[1]))
+		z.addFile(f[0], sysPath(z.root, f[1]))
 	}
 
-	if conf := wilinkConfig(); conf != "" {
+	if conf := wilinkConfig(z.root); conf != "" {
 		z.add("system/wl18xx-conf.txt", []byte(conf))
 	}
 }
@@ -53,9 +53,9 @@ func (z *supportZip) addSystemFiles() {
 // one the image carries, for the WLA report's RF configuration evidence; "" on a model
 // without a WiLink (the ST20). The digests are compared against the package's pinned ones
 // (os/package/soundtap-wl18xx-conf/wl18xx-conf.sha256) off the speaker.
-func wilinkConfig() string {
-	files, _ := filepath.Glob(sysPath(filepath.Join(wilinkFirmwareDir, "wl18xx-conf.bin*")))
-	target, linkErr := os.Readlink(sysPath(wilinkConfLink))
+func wilinkConfig(root string) string {
+	files, _ := filepath.Glob(sysPath(root, filepath.Join(wilinkFirmwareDir, "wl18xx-conf.bin*")))
+	target, linkErr := os.Readlink(sysPath(root, wilinkConfLink))
 
 	if len(files) == 0 && linkErr != nil {
 		return ""
@@ -71,10 +71,10 @@ func wilinkConfig() string {
 		}
 
 		fmt.Fprintf(&out, "link        : %s -> %s\n", wilinkConfLink, target)
-		fmt.Fprintf(&out, "loaded      : %s\n", fileDigest(sysPath(target)))
+		fmt.Fprintf(&out, "loaded      : %s\n", fileDigest(sysPath(root, target)))
 	}
 
-	fmt.Fprintf(&out, "search path : %s\n", readFileLine(sysPath(firmwareSearchPath)))
+	fmt.Fprintf(&out, "search path : %s\n", readFileLine(sysPath(root, firmwareSearchPath)))
 
 	for _, f := range files {
 		fmt.Fprintf(&out, "%s  %s\n", fileDigest(f), filepath.Base(f))

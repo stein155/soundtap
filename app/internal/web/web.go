@@ -59,6 +59,13 @@ const (
 	logoMaxBytes = 2 << 20 // 2 MiB
 )
 
+// serverWaits are a Server's waits a test shortens; zero is the default.
+type serverWaits struct {
+	alarmFallback time.Duration // alarmFallbackAfter
+	spotifyAck    time.Duration // spotifyAckWait
+	sseWrite      time.Duration // sseWriteTimeout
+}
+
 // Server wires the UI to the speaker and TuneIn search.
 type Server struct {
 	// local is the guarded route table, for a proxy request that names this speaker.
@@ -109,6 +116,9 @@ type Server struct {
 	claimSource     func(string) bool           // optional: may a daemon's /api/source claim take the amp?
 	stopSource      func(string) bool           // optional: may a daemon's stop release the amp?
 	airplayHold     airplayHold                 // the paused AirPlay session whose release is waiting
+	waits           serverWaits                 // zero but in tests
+	sysRoot         string                      // where sysPath's paths start: "" (/) but in tests
+	logFiles        []logSource                 // nil (defaultLogFiles) but in tests
 	btBus           btctl.Bus                   // optional on-speaker callback: reach BlueZ on the system bus
 	btPair, btClear func(context.Context) error // soundtapd's BlueZ agent
 	btForget        func(ctx context.Context, address string) (bool, error)

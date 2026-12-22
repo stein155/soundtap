@@ -13,8 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/stein155/soundtap/app/internal/web"
 )
 
 // supportArchiveFiles fetches GET /api/debug?download=1 from a speaker rooted at root and
@@ -23,8 +21,8 @@ func supportArchiveFiles(t *testing.T, root string) map[string]string {
 	t.Helper()
 
 	home := seedSpeaker(t, root)
-	t.Cleanup(web.SetSystemRootForTest(root))
 	srv, _, _ := newServerAt(t, home)
+	srv.SetSystemRootForTest(root)
 
 	rec := do(t, srv.Handler(), "GET", "/api/debug?download=1", "")
 	if rec.Code != 200 {
@@ -78,9 +76,9 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 // the support archive of a production speaker: the kernel's own views go in as they are,
 // through the redactor, and the WiLink's board configuration names the loaded file and the
 // digest of every region file.
-//
-//nolint:paralleltest // roots the package-level system paths in a fake tree
 func TestSupportArchiveCarriesSystemViews(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
 	boardDF := "board configuration DF"
 	trie := "Main:\n  +-- 0.0.0.0/0 3 0 5\n     |-- 192.168.1.42\n        /32 host LOCAL\n" +
@@ -142,9 +140,9 @@ func TestSupportArchiveCarriesSystemViews(t *testing.T) {
 
 // A model without a WiLink (the ST20) and a tree without the kernel's views get no system
 // files, and the archive is still made.
-//
-//nolint:paralleltest // roots the package-level system paths in a fake tree
 func TestSupportArchiveWithoutSystemViews(t *testing.T) {
+	t.Parallel()
+
 	files := supportArchiveFiles(t, t.TempDir())
 
 	for name := range files {

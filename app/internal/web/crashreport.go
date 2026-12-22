@@ -190,7 +190,7 @@ func (s *Server) findCrashes() []crash {
 		out = append(out, c)
 	}
 
-	bootID, _ := os.ReadFile(sysPath(bootIDFile))
+	bootID, _ := os.ReadFile(sysPath(s.sysRoot, bootIDFile))
 
 	return append(out, daemonCrashes(counters.CrashLoops(), strings.TrimSpace(string(bootID)), s.agentLog())...)
 }

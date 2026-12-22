@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -327,17 +328,17 @@ func (s *Server) airplayPaused(ctx context.Context) bool {
 
 // airplayPauseHold is how long a paused AirPlay session keeps the amp after its stream
 // ends. A sender that left for good while paused sends no further stop.
-//
-//nolint:gochecknoglobals // a test seam: a test shortens the hold
-var airplayPauseHold = 10 * time.Minute
+const airplayPauseHold = 10 * time.Minute
 
 // airplayHold is the one pending release of a paused AirPlay session.
 type airplayHold struct {
 	mu    sync.Mutex
 	timer *time.Timer
+	// wait is how long the hold lasts: airplayPauseHold unless a test shortened it.
+	wait time.Duration
 }
 
-// set replaces the pending release with one that runs release after airplayPauseHold.
+// set replaces the pending release with one that runs release after the hold.
 func (h *airplayHold) set(release func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -346,7 +347,7 @@ func (h *airplayHold) set(release func()) {
 		h.timer.Stop()
 	}
 
-	h.timer = time.AfterFunc(airplayPauseHold, release)
+	h.timer = time.AfterFunc(cmp.Or(h.wait, airplayPauseHold), release)
 }
 
 // cancel drops the pending release: the sender is back, and a later pause arms its own.

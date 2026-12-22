@@ -193,23 +193,14 @@ func stalledClient(t *testing.T, handler http.Handler, path string) net.Conn {
 	return client // nothing reads it from here on
 }
 
-func shortWriteTimeout(t *testing.T) {
-	t.Helper()
-
-	old := sseWriteTimeout
-	sseWriteTimeout = 100 * time.Millisecond
-
-	t.Cleanup(func() { sseWriteTimeout = old })
-}
-
 // A client that stops reading without closing its connection gives its subscriber slot
 // back once a write to it times out, not after TCP gives up some 15 minutes later.
-//
-//nolint:paralleltest // it shortens the package-level SSE write timeout
 func TestEventStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
-	shortWriteTimeout(t)
+	t.Parallel()
 
 	var srv Server
+
+	srv.waits.sseWrite = 100 * time.Millisecond
 
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
 		return noSnapshot(), false
@@ -226,11 +217,12 @@ func TestEventStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 	eventually(t, "the stalled client to give its slot back", func() bool { return srv.hub.subCount() == 0 })
 }
 
-//nolint:paralleltest // it shortens the package-level SSE write timeout
 func TestHouseholdStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
-	shortWriteTimeout(t)
+	t.Parallel()
 
 	var srv Server
+
+	srv.waits.sseWrite = 100 * time.Millisecond
 
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
 		return noSnapshot(), false

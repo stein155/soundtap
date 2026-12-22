@@ -351,16 +351,15 @@ func TestGuardProtectsDestructiveEndpoints(t *testing.T) {
 // A request held for a key press reads its body after the press. Past the server's
 // buffer the rest comes off the socket then, so the read deadline has to cover the
 // press window: a restore pressed after 30 s was refused as unreadable.
-//
-//nolint:paralleltest // it shortens the package-level body read timeout
 func TestBodyStaysReadableThroughThePressWindow(t *testing.T) {
-	defer func(d time.Duration) { bodyReadTimeout = d }(bodyReadTimeout)
+	t.Parallel()
 
-	bodyReadTimeout = 50 * time.Millisecond
+	const bodyReadTimeout = 50 * time.Millisecond
+
 	body := strings.Repeat("a", 10<<10) // more than the server's 4 KB read buffer
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		boundBody(w, r)
+		boundBody(w, r, bodyReadTimeout, uploadIdleTimeout)
 		time.Sleep(4 * bodyReadTimeout) // the press comes late, but inside the window
 
 		n, err := io.Copy(io.Discard, r.Body)
@@ -414,12 +413,10 @@ func (w *deadlineRecorder) SetReadDeadline(d time.Time) error {
 
 // An active upload gets a fresh idle window on every read, capped by the total window.
 // A stalled socket still times out through the actual HTTP server.
-//
-//nolint:paralleltest // it shortens the package-level upload idle timeout
 func TestStalledUploadEndsAfterTheIdleWindow(t *testing.T) {
-	defer func(d time.Duration) { uploadIdleTimeout = d }(uploadIdleTimeout)
+	t.Parallel()
 
-	uploadIdleTimeout = 100 * time.Millisecond
+	const uploadIdleTimeout = 100 * time.Millisecond
 
 	now := time.Unix(0, 0)
 	end := now.Add(3 * uploadIdleTimeout)
@@ -428,6 +425,7 @@ func TestStalledUploadEndsAfterTheIdleWindow(t *testing.T) {
 		ReadCloser: io.NopCloser(strings.NewReader("abcdefg")),
 		rc:         http.NewResponseController(rec),
 		end:        end,
+		idle:       uploadIdleTimeout,
 		now:        func() time.Time { return now },
 	}
 
@@ -452,7 +450,7 @@ func TestStalledUploadEndsAfterTheIdleWindow(t *testing.T) {
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		boundBody(w, r)
+		boundBody(w, r, bodyReadTimeout, uploadIdleTimeout)
 
 		n, err := io.Copy(io.Discard, r.Body)
 		fmt.Fprintf(w, "%d %v", n, err)

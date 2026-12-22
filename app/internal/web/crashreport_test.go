@@ -129,13 +129,13 @@ func TestCrashReportsTurnOnOnlyBehindThePress(t *testing.T) {
 // holds secrets, neither its title, its body nor its link carries one; each crash is
 // offered once, in order, until it is reported or dismissed.
 //
-//nolint:paralleltest // it points the package-level system root elsewhere
+//nolint:paralleltest // it records a crash loop in the process-wide counters
 func TestCrashReportCarriesNoSecretsAndIsOfferedOnce(t *testing.T) {
 	root := t.TempDir()
 	home := seedSpeaker(t, root)
-	t.Cleanup(web.SetSystemRootForTest(root))
 	t.Cleanup(counters.Reset)
 	srv, _, _ := newServerAt(t, home)
+	srv.SetSystemRootForTest(root)
 
 	handler := srv.Handler()
 	if rec := do(t, handler, "POST", "/api/crash-report/enable", ""); rec.Code != http.StatusOK {
@@ -233,6 +233,8 @@ func TestCrashReportCarriesNoSecretsAndIsOfferedOnce(t *testing.T) {
 
 	// After a restart of soundtapd the handled crashes stay handled.
 	again, _, _ := newServerAt(t, home)
+	again.SetSystemRootForTest(root)
+
 	if got := getCrash(t, again.Handler()); got.Crash != nil {
 		t.Fatalf("after a restart a handled crash is offered again: %+v", got.Crash)
 	}
