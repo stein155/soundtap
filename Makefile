@@ -495,10 +495,11 @@ CPPCHECK_ARGS := --inconclusive --inline-suppr -I bco/app/src -I bco/wild/fw/src
 	--suppress=constParameterPointer:os/drivers/aic3256-bitbang.c:98 \
 	--suppress=variableScope:os/drivers/aic3256-loader.c:40 \
 	--suppress=variableScope:os/drivers/aic3256-loader.c:61
-# bco/app/src/wifi_*.c are parts of wifi.c's one translation unit: checked through wifi.c, which
-# includes them, never alone, where each would miss what the parts before it define.
+# bco/app/src/wifi_*.c and wpa_*.c are parts of wifi.c's and wpa.c's one translation unit: checked
+# through the file that includes them, never alone, where each would miss what comes before it.
 lint-c:
-	@git -C "$(ROOT)" ls-files -z '*.c' ':(exclude)app/vendor/**' ':(exclude)bco/app/src/wifi_*.c' | xargs -0 docker run --rm -v "$(ROOT):/w" -w /w $(ALPINE_IMAGE) \
+	@git -C "$(ROOT)" ls-files -z '*.c' ':(exclude)app/vendor/**' ':(exclude)bco/app/src/wifi_*.c' \
+		':(exclude)bco/app/src/wpa_*.c' | xargs -0 docker run --rm -v "$(ROOT):/w" -w /w $(ALPINE_IMAGE) \
 		sh -c 'apk add -q --no-progress cppcheck=$(CPPCHECK_VERSION) >/dev/null || exit; mkdir /tmp/build; \
 		cppcheck -q $(CPPCHECK_ARGS) --enable=unusedFunction,information,missingInclude --check-level=normal \
 			--valueflow-max-iterations=1 --performance-valueflow-max-if-count=1 \

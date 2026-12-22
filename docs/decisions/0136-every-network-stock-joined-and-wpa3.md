@@ -176,7 +176,8 @@ Alternatives that lost:
 - `os/board/rootfs/linux-patches/0007-net-usb-add-soundtap-bco-link-driver.patch`: `bco_connect`
   and `bco_status_sec` in the driver.
 - `app/internal/bco/stockprofile.go`: `stockProfileFrom` takes stock's open profile.
-- PMF: `bco/app/src/wpa.c` (`wpa_kdf_sha256`, `wpa_cmac`, `extract_igtk`),
+- PMF: `bco/app/src/wpa.c` (`extract_igtk`), `bco/app/src/wpa_hash.c` (`wpa_kdf_sha256`),
+  `bco/app/src/wpa_cipher.c` (`wpa_cmac`),
   `bco/app/src/wsec.c` (`wsec_ccmp_protect`, `wsec_bip_check`), `bco/app/src/wifi.c`
   (`send_protected`, `saq_start`, `mgmt_open`, `bip_open`), `app/internal/wifi/station.go`
   (`supplicantConf`, `setPSK`, `wpa3Only`) and `os/external.mk` (wpa_supplicant's
