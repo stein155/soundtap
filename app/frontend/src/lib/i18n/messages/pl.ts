@@ -140,16 +140,8 @@ const pl: Messages = {
   updateConfirmBody:
     'Aktualizacja trwa kilka minut. Głośnik uruchomi się ponownie i sam wróci. Rozpocząć teraz?',
   offlineTitle: 'Głośnik nie odpowiada',
-  offlineRetrying:
-    'Ta strona ponawia próbę co kilka sekund. Gdy głośnik wróci, możesz kontynuować od tego samego miejsca.',
-  offlineCheck: 'Co możesz sprawdzić',
   offlineRetry: 'Spróbuj ponownie',
   offlineOther: 'Wybierz inny głośnik',
-  offlineTipPower:
-    'Czy jest podłączony do prądu? Głośnik w trakcie aktualizacji jest niedostępny przez kilka minut.',
-  offlineTipWifi: 'Czy telefon jest w tej samej sieci Wi-Fi co głośnik?',
-  offlineTipRouter:
-    'Nadal go nie ma? Poszukaj go na liście urządzeń w routerze albo otwórz jego własną sieć konfiguracyjną.',
   presetEmptyTitle: 'To ustawienie wstępne jest jeszcze wolne',
   presetEmptyHint:
     'Nic tu jeszcze nie zapisano. Naciśnij i przytrzymaj wolne ustawienie wstępne, aby zapisać to, co jest teraz odtwarzane.',
@@ -197,8 +189,6 @@ const pl: Messages = {
   starting: 'Uruchamianie…',
   buffering: 'Buforowanie…',
   chooseSomething: 'Wybierz coś do odtworzenia',
-  updateNow: 'Aktualizuj teraz',
-  updating: 'Aktualizowanie… SoundTap odświeży się i wróci za kilka sekund.',
   updateDone: 'Zaktualizowano do',
   updateError:
     'Aktualizacja nie powiodła się. Nie odłączaj głośnika od zasilania i spróbuj ponownie.',
@@ -384,7 +374,6 @@ const pl: Messages = {
   upModel: 'Model',
   upFirmware: 'Wersja',
   upLatest: 'Masz najnowszą wersję',
-  updateAvailable: 'Dostępna aktualizacja',
   updateUnavailable: 'Nie można teraz sprawdzić aktualizacji',
   justForYou: 'Specjalnie dla Ciebie',
   findNew: 'TuneIn',
@@ -421,7 +410,6 @@ const pl: Messages = {
   repeatTrack: 'Powtarzaj ten utwór',
   prevTrack: 'Poprzedni utwór',
   nextTrack: 'Następny utwór',
-  swipeTip: 'Przesuń, aby zmienić głośnik',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Serwery multimediów',
@@ -567,17 +555,13 @@ const pl: Messages = {
   updatingEyebrow: 'Aktualizacja · {name}',
   updatingTitle: 'Głośnik sam się aktualizuje',
   updatingBody: 'Muzyka na chwilę ucichnie. Za kilka minut głośnik wróci z nową wersją.',
-  updatingSteps: 'Postęp',
   updatingProgress: 'Ukończono {percent}%',
-  updatingDownloaded: 'Pobrano i sprawdzono',
   updatingInstall: 'Instalowanie aktualizacji',
   updatingRestart: 'Ponowne uruchamianie',
   updatingCheck: 'Sprawdzanie, czy wszystko działa',
   updatingPower: 'Nie odłączaj głośnika od zasilania.',
   updatingSt300: 'Na SoundTouch 300 ostatni krok może chwilę potrwać; nie wyłączaj głośnika.',
   updatingShort: 'Aktualizowanie…',
-  updatingFallback:
-    'Jeśli coś się nie uda, głośnik po prostu będzie dalej działać na poprzedniej wersji.',
   volumeLevel: 'głośność {n}',
   playingWhat: 'Odtwarzanie: {name}',
   crashReportsTitle: 'Raporty o awariach',

@@ -138,15 +138,8 @@ const ko: Messages = {
   updateConfirmBody:
     '업데이트는 몇 분 정도 걸립니다. 스피커가 다시 시작된 후 자동으로 돌아옵니다. 지금 시작하시겠습니까?',
   offlineTitle: '스피커가 응답하지 않습니다',
-  offlineRetrying:
-    '이 페이지는 몇 초마다 다시 시도합니다. 스피커가 돌아오면 하던 곳에서 계속할 수 있습니다.',
-  offlineCheck: '확인할 사항',
   offlineRetry: '다시 시도',
   offlineOther: '다른 스피커 선택',
-  offlineTipPower: '전원이 연결되어 있습니까? 업데이트 중인 스피커는 몇 분 동안 연결되지 않습니다.',
-  offlineTipWifi: '휴대폰이 스피커와 같은 Wi-Fi에 연결되어 있습니까?',
-  offlineTipRouter:
-    '아직 연결되지 않습니까? 공유기에서 스피커를 찾아보거나 스피커의 설정 네트워크를 여십시오.',
   presetEmptyTitle: '이 사전 설정은 비어 있습니다',
   presetEmptyHint:
     '아직 저장된 것이 없습니다. 빈 사전 설정을 길게 누르면 지금 재생 중인 항목이 저장됩니다.',
@@ -194,8 +187,6 @@ const ko: Messages = {
   starting: '시작하는 중…',
   buffering: '버퍼링 중…',
   chooseSomething: '재생할 항목을 선택하십시오',
-  updateNow: '지금 업데이트',
-  updating: '업데이트 중… 몇 초 후 SoundTap이 다시 열립니다.',
   updateDone: '업데이트됨:',
   updateError: '업데이트하지 못했습니다. 스피커 전원을 연결한 채로 다시 시도하십시오.',
   updatesOnSpeaker: '업데이트는 스피커에서만 사용할 수 있습니다.',
@@ -373,7 +364,6 @@ const ko: Messages = {
   upModel: '모델',
   upFirmware: '버전',
   upLatest: '최신 버전입니다',
-  updateAvailable: '업데이트 가능',
   updateUnavailable: '지금은 업데이트를 확인할 수 없습니다',
   justForYou: '맞춤 추천',
   findNew: 'TuneIn',
@@ -410,7 +400,6 @@ const ko: Messages = {
   repeatTrack: '이 곡 반복',
   prevTrack: '이전 트랙',
   nextTrack: '다음 트랙',
-  swipeTip: '밀어서 스피커 전환',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: '미디어 서버',
@@ -555,9 +544,7 @@ const ko: Messages = {
   updatingEyebrow: '업데이트 · {name}',
   updatingTitle: '스피커가 업데이트되는 중입니다',
   updatingBody: '음악이 잠시 멈춥니다. 몇 분 후 새 버전으로 돌아옵니다.',
-  updatingSteps: '진행 상황',
   updatingProgress: '{percent}% 완료',
-  updatingDownloaded: '다운로드 및 확인 완료',
   updatingInstall: '업데이트 설치 중',
   updatingRestart: '다시 시작하는 중',
   updatingCheck: '모두 잘 작동하는지 확인 중',
@@ -565,7 +552,6 @@ const ko: Messages = {
   updatingSt300:
     'SoundTouch 300에서는 마지막 단계가 다소 오래 걸릴 수 있습니다. 전원을 켜 두십시오.',
   updatingShort: '업데이트 중…',
-  updatingFallback: '잘되지 않으면 이전 버전으로 그대로 작동합니다.',
   volumeLevel: '볼륨 {n}',
   playingWhat: '재생 중: {name}',
   crashReportsTitle: '충돌 보고서',

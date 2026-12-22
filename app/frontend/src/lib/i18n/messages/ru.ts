@@ -141,15 +141,8 @@ const ru: Messages = {
   updateConfirmBody:
     'Обновление займет несколько минут. Динамик перезапустится и вернется сам. Начать сейчас?',
   offlineTitle: 'Динамик не отвечает',
-  offlineRetrying:
-    'Эта страница повторяет попытку каждые несколько секунд. Когда динамик снова будет на связи, вы продолжите с того же места.',
-  offlineCheck: 'Что можно проверить',
   offlineRetry: 'Повторить попытку',
   offlineOther: 'Выбрать другой динамик',
-  offlineTipPower: 'Динамик включен в розетку? Во время обновления он недоступен несколько минут.',
-  offlineTipWifi: 'Телефон подключен к той же сети Wi-Fi, что и динамик?',
-  offlineTipRouter:
-    'Все еще не отвечает? Найдите динамик в списке устройств роутера или подключитесь к его собственной сети настройки.',
   presetEmptyTitle: 'Эта предустановка пока свободна',
   presetEmptyHint:
     'Здесь пока ничего не сохранено. Нажмите и удерживайте пустую предустановку, чтобы сохранить то, что играет сейчас.',
@@ -196,8 +189,6 @@ const ru: Messages = {
   starting: 'Запуск…',
   buffering: 'Буферизация…',
   chooseSomething: 'Выберите, что воспроизвести',
-  updateNow: 'Обновить сейчас',
-  updating: 'Обновление… SoundTap перезагрузится и вернется через несколько секунд.',
   updateDone: 'Обновлено до',
   updateError: 'Не удалось обновить. Не отключайте динамик от розетки и повторите попытку.',
   updatesOnSpeaker: 'Обновления доступны только на самом динамике.',
@@ -379,7 +370,6 @@ const ru: Messages = {
   upModel: 'Модель',
   upFirmware: 'Версия',
   upLatest: 'У вас последняя версия',
-  updateAvailable: 'Доступно обновление',
   updateUnavailable: 'Сейчас невозможно проверить обновления',
   justForYou: 'Для вас',
   findNew: 'TuneIn',
@@ -416,7 +406,6 @@ const ru: Messages = {
   repeatTrack: 'Повторять этот трек',
   prevTrack: 'Предыдущий трек',
   nextTrack: 'Следующий трек',
-  swipeTip: 'Проведите, чтобы сменить динамик',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Медиасерверы',
@@ -560,9 +549,7 @@ const ru: Messages = {
   updatingTitle: 'Динамик обновляется',
   updatingBody:
     'Музыка ненадолго остановится. Через несколько минут динамик вернется с новой версией.',
-  updatingSteps: 'Ход обновления',
   updatingProgress: 'Выполнено: {percent}%',
-  updatingDownloaded: 'Загружено и проверено',
   updatingInstall: 'Установка обновления',
   updatingRestart: 'Перезапуск',
   updatingCheck: 'Проверка, что все работает',
@@ -570,8 +557,6 @@ const ru: Messages = {
   updatingSt300:
     'На SoundTouch 300 последний шаг может занять некоторое время; не выключайте саундбар.',
   updatingShort: 'Обновление…',
-  updatingFallback:
-    'Если что-то не получится, динамик просто продолжит работать на прежней версии.',
   volumeLevel: 'громкость {n}',
   playingWhat: 'Играет: {name}',
   crashReportsTitle: 'Отчеты о сбоях',

@@ -140,16 +140,8 @@ const sl: Messages = {
   updateConfirmBody:
     'Posodobitev traja nekaj minut. Zvočnik se znova zažene in je nato sam spet na voljo. Želite začeti zdaj?',
   offlineTitle: 'Zvočnik se ne odziva',
-  offlineRetrying:
-    'Ta stran poskuša znova vsakih nekaj sekund. Ko se zvočnik vrne, nadaljujete tam, kjer ste ostali.',
-  offlineCheck: 'Kaj lahko preverite',
   offlineRetry: 'Poskusi znova',
   offlineOther: 'Izberi drug zvočnik',
-  offlineTipPower:
-    'Ali je zvočnik priključen? Zvočnik, ki se posodablja, je nekaj minut nedosegljiv.',
-  offlineTipWifi: 'Ali je vaš telefon v istem omrežju Wi-Fi kot zvočnik?',
-  offlineTipRouter:
-    'Še vedno nič? Poiščite zvočnik na seznamu naprav v usmerjevalniku ali odprite njegovo nastavitveno omrežje.',
   presetEmptyTitle: 'Ta prednastavitev je še prosta',
   presetEmptyHint:
     'Tukaj še ni nič shranjeno. Pritisnite in pridržite prazno prednastavitev, da shranite, kar se predvaja zdaj.',
@@ -197,8 +189,6 @@ const sl: Messages = {
   starting: 'Zagon …',
   buffering: 'Nalaganje …',
   chooseSomething: 'Izberite, kaj želite predvajati',
-  updateNow: 'Posodobi zdaj',
-  updating: 'Posodabljanje … SoundTap se znova naloži in bo čez nekaj sekund spet tu.',
   updateDone: 'Posodobljeno na različico',
   updateError: 'Posodobitev ni uspela. Pustite zvočnik priključen in poskusite znova.',
   updatesOnSpeaker: 'Posodobitve so na voljo samo na samem zvočniku.',
@@ -383,7 +373,6 @@ const sl: Messages = {
   upModel: 'Model',
   upFirmware: 'Različica',
   upLatest: 'Imate najnovejšo različico',
-  updateAvailable: 'Na voljo je posodobitev',
   updateUnavailable: 'Trenutno ni mogoče preveriti posodobitev',
   justForYou: 'Samo za vas',
   findNew: 'TuneIn',
@@ -420,7 +409,6 @@ const sl: Messages = {
   repeatTrack: 'Ponovi to skladbo',
   prevTrack: 'Prejšnja skladba',
   nextTrack: 'Naslednja skladba',
-  swipeTip: 'Podrsajte za zamenjavo zvočnika',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Predstavnostni strežniki',
@@ -564,9 +552,7 @@ const sl: Messages = {
   updatingEyebrow: 'Posodobitev · {name}',
   updatingTitle: 'Zvočnik se posodablja',
   updatingBody: 'Glasba se za trenutek ustavi. Čez nekaj minut bo nazaj z novo različico.',
-  updatingSteps: 'Potek',
   updatingProgress: '{percent} % končano',
-  updatingDownloaded: 'Preneseno in preverjeno',
   updatingInstall: 'Nameščanje posodobitve',
   updatingRestart: 'Ponovni zagon',
   updatingCheck: 'Preverjanje, ali vse deluje',
@@ -574,7 +560,6 @@ const sl: Messages = {
   updatingSt300:
     'Na zvočniku SoundTouch 300 lahko zadnji korak traja nekoliko dlje; pustite ga vklopljenega.',
   updatingShort: 'Posodabljanje …',
-  updatingFallback: 'Če ne uspe, preprosto nadaljuje s prejšnjo različico.',
   volumeLevel: 'glasnost {n}',
   playingWhat: 'Predvaja: {name}',
   crashReportsTitle: 'Poročila o sesutjih',

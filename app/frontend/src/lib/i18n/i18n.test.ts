@@ -77,6 +77,24 @@ describe('dictionaries', () => {
   });
 });
 
+// The sources that show text, tests and dictionaries left out.
+const sources = import.meta.glob<string>(
+  ['../../**/*.{ts,tsx}', '!./messages/*', '!../../**/*.test.{ts,tsx}', '!../../test/**'],
+  { query: '?raw', import: 'default', eager: true }
+);
+
+describe('keys in use', () => {
+  // A string no screen shows is still translated in every language, and drifts from what
+  // the app says. A key counts as used where the sources name it in quotes.
+  it('every key is shown somewhere', () => {
+    const text = Object.values(sources).join('\n');
+    const unused = Object.keys(messages(DEFAULT_LANG)).filter(
+      (key) => !["'", '"', '`'].some((q) => text.includes(`${q}${key}${q}`))
+    );
+    expect(unused).toEqual([]);
+  });
+});
+
 describe('detectInitialLang', () => {
   const browser = (languages: string[]) =>
     Object.defineProperty(window.navigator, 'languages', { value: languages, configurable: true });

@@ -141,16 +141,8 @@ const fi: Messages = {
   updateConfirmBody:
     'Päivitys kestää muutaman minuutin. Kaiutin käynnistyy uudelleen ja palaa itsestään. Aloitetaanko nyt?',
   offlineTitle: 'Kaiutin ei vastaa',
-  offlineRetrying:
-    'Tämä sivu yrittää uudelleen muutaman sekunnin välein. Kun kaiutin on palannut, jatkat siitä, mihin jäit.',
-  offlineCheck: 'Nämä voit tarkistaa',
   offlineRetry: 'Yritä uudelleen',
   offlineOther: 'Valitse toinen kaiutin',
-  offlineTipPower:
-    'Onko virtajohto kiinni? Päivittyvä kaiutin ei ole tavoitettavissa muutamaan minuuttiin.',
-  offlineTipWifi: 'Onko puhelimesi samassa Wi-Fi-verkossa kuin kaiutin?',
-  offlineTipRouter:
-    'Eikö kaiutin vieläkään näy? Etsi se reitittimen laiteluettelosta tai avaa sen oma asetusverkko.',
   presetEmptyTitle: 'Tämä esiasetus on vielä vapaa',
   presetEmptyHint:
     'Tähän ei ole vielä tallennettu mitään. Tallenna parhaillaan toistettava pitämällä vapaata esiasetusta painettuna.',
@@ -198,8 +190,6 @@ const fi: Messages = {
   starting: 'Käynnistyy…',
   buffering: 'Ladataan…',
   chooseSomething: 'Valitse toistettava',
-  updateNow: 'Päivitä nyt',
-  updating: 'Päivitetään… SoundTap latautuu uudelleen ja palaa muutamassa sekunnissa.',
   updateDone: 'Päivitetty versioon',
   updateError: 'Päivitys epäonnistui. Pidä kaiutin kytkettynä virtaan ja yritä uudelleen.',
   updatesOnSpeaker: 'Päivitykset ovat saatavilla vain itse kaiuttimessa.',
@@ -385,7 +375,6 @@ const fi: Messages = {
   upModel: 'Malli',
   upFirmware: 'Versio',
   upLatest: 'Ohjelmisto on ajan tasalla',
-  updateAvailable: 'Päivitys saatavilla',
   updateUnavailable: 'Päivityksiä ei voi tarkistaa juuri nyt',
   justForYou: 'Sinulle',
   findNew: 'TuneIn',
@@ -422,7 +411,6 @@ const fi: Messages = {
   repeatTrack: 'Toista tätä kappaletta jatkuvasti',
   prevTrack: 'Edellinen kappale',
   nextTrack: 'Seuraava kappale',
-  swipeTip: 'Vaihda kaiutinta pyyhkäisemällä',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Mediapalvelimet',
@@ -569,16 +557,13 @@ const fi: Messages = {
   updatingTitle: 'Kaiutin päivittää itseään',
   updatingBody:
     'Musiikki taukoaa hetkeksi. Muutaman minuutin kuluttua kaiutin palaa uudella versiolla.',
-  updatingSteps: 'Eteneminen',
   updatingProgress: '{percent} % valmiina',
-  updatingDownloaded: 'Ladattu ja tarkistettu',
   updatingInstall: 'Asennetaan päivitystä',
   updatingRestart: 'Käynnistetään uudelleen',
   updatingCheck: 'Tarkistetaan, että kaikki toimii',
   updatingPower: 'Pidä virtajohto kiinni.',
   updatingSt300: 'SoundTouch 300:ssa viimeinen vaihe voi kestää hetken; jätä se päälle.',
   updatingShort: 'Päivitetään…',
-  updatingFallback: 'Jos jokin ei onnistu, kaiutin jatkaa yksinkertaisesti aiemmalla versiolla.',
   volumeLevel: 'äänenvoimakkuus {n}',
   playingWhat: 'Toistetaan: {name}',
   crashReportsTitle: 'Kaatumisraportit',

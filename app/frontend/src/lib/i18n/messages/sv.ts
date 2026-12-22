@@ -140,15 +140,8 @@ const sv: Messages = {
   updateConfirmBody:
     'Uppdateringen tar några minuter. Högtalaren startar om och är tillbaka av sig själv. Starta nu?',
   offlineTitle: 'Högtalaren svarar inte',
-  offlineRetrying:
-    'Den här sidan försöker igen med några sekunders mellanrum. När högtalaren är tillbaka fortsätter du där du var.',
-  offlineCheck: 'Det här kan du kontrollera',
   offlineRetry: 'Försök igen',
   offlineOther: 'Välj en annan högtalare',
-  offlineTipPower: 'Sitter kontakten i? En högtalare som uppdateras är borta i några minuter.',
-  offlineTipWifi: 'Är din telefon på samma Wi-Fi som högtalaren?',
-  offlineTipRouter:
-    'Fortfarande borta? Leta upp högtalaren i din router, eller anslut till dess installationsnätverk.',
   presetEmptyTitle: 'Det här förvalet är ledigt',
   presetEmptyHint:
     'Inget är sparat här än. Tryck och håll på ett ledigt förval för att spara det som spelas nu.',
@@ -196,8 +189,6 @@ const sv: Messages = {
   starting: 'Startar …',
   buffering: 'Buffrar …',
   chooseSomething: 'Välj något att spela',
-  updateNow: 'Uppdatera nu',
-  updating: 'Uppdaterar … SoundTap läses in igen och är tillbaka om några sekunder.',
   updateDone: 'Uppdaterad till',
   updateError:
     'Uppdateringen misslyckades. Låt högtalaren vara ansluten till ström och försök igen.',
@@ -380,7 +371,6 @@ const sv: Messages = {
   upModel: 'Modell',
   upFirmware: 'Version',
   upLatest: 'Du har den senaste versionen',
-  updateAvailable: 'Uppdatering tillgänglig',
   updateUnavailable: 'Det går inte att söka efter uppdateringar just nu',
   justForYou: 'För dig',
   findNew: 'TuneIn',
@@ -417,7 +407,6 @@ const sv: Messages = {
   repeatTrack: 'Upprepa det här spåret',
   prevTrack: 'Föregående spår',
   nextTrack: 'Nästa spår',
-  swipeTip: 'Svep för att byta högtalare',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Medieservrar',
@@ -564,17 +553,13 @@ const sv: Messages = {
   updatingTitle: 'Högtalaren uppdaterar sig själv',
   updatingBody:
     'Musiken tystnar en stund. Om några minuter är högtalaren tillbaka med den nya versionen.',
-  updatingSteps: 'Förlopp',
   updatingProgress: '{percent} % klart',
-  updatingDownloaded: 'Nedladdad och kontrollerad',
   updatingInstall: 'Installerar uppdateringen',
   updatingRestart: 'Startar om',
   updatingCheck: 'Kontrollerar att allt fungerar',
   updatingPower: 'Låt kontakten sitta i.',
   updatingSt300: 'På SoundTouch 300 kan det sista steget ta en stund; låt den vara på.',
   updatingShort: 'Uppdaterar …',
-  updatingFallback:
-    'Om det inte går vägen fortsätter högtalaren helt enkelt med den tidigare versionen.',
   volumeLevel: 'volym {n}',
   playingWhat: 'Spelar {name}',
   crashReportsTitle: 'Kraschrapporter',

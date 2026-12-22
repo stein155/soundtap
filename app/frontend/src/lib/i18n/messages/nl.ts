@@ -141,16 +141,8 @@ const nl: Messages = {
   updateConfirmBody:
     'Bijwerken duurt een paar minuten. De speaker start opnieuw en is daarna vanzelf terug. Nu starten?',
   offlineTitle: 'De speaker antwoordt niet',
-  offlineRetrying:
-    'Deze pagina probeert het om de paar seconden opnieuw. Zodra de speaker terug is, ga je verder waar je was.',
-  offlineCheck: 'Wat je kunt nakijken',
   offlineRetry: 'Opnieuw proberen',
   offlineOther: 'Andere speaker kiezen',
-  offlineTipPower:
-    'Zit de stekker erin? Een speaker die wordt bijgewerkt, is een paar minuten weg.',
-  offlineTipWifi: 'Zit je telefoon op hetzelfde wifi-netwerk als de speaker?',
-  offlineTipRouter:
-    'Nog steeds weg? Zoek de speaker op in je router, of maak verbinding met zijn instelnetwerk.',
   presetEmptyTitle: 'Deze preset is nog vrij',
   presetEmptyHint:
     'Je hebt hier nog niets onder opgeslagen. Houd een lege preset ingedrukt om op te slaan wat er nu speelt.',
@@ -198,9 +190,6 @@ const nl: Messages = {
   starting: 'Starten…',
   buffering: 'Bufferen…',
   chooseSomething: 'Kies iets om af te spelen',
-  updateNow: 'Nu bijwerken',
-  updating:
-    'Bezig met bijwerken… SoundTap wordt opnieuw geladen en is binnen een paar seconden terug.',
   updateDone: 'Bijgewerkt naar',
   updateError: 'Bijwerken mislukt. Laat de stekker erin en probeer het opnieuw.',
   updatesOnSpeaker: 'Bijwerken kan alleen op de speaker zelf.',
@@ -386,7 +375,6 @@ const nl: Messages = {
   upModel: 'Model',
   upFirmware: 'Versie',
   upLatest: 'Je hebt de nieuwste versie',
-  updateAvailable: 'Update beschikbaar',
   updateUnavailable: 'Kan nu niet op updates controleren',
   justForYou: 'Alleen voor jou',
   findNew: 'TuneIn',
@@ -423,7 +411,6 @@ const nl: Messages = {
   repeatTrack: 'Dit nummer herhalen',
   prevTrack: 'Vorige',
   nextTrack: 'Volgende',
-  swipeTip: 'Veeg om van speaker te wisselen',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Mediaservers',
@@ -566,16 +553,13 @@ const nl: Messages = {
   updatingTitle: 'De speaker werkt zichzelf bij',
   updatingBody:
     'De muziek stopt even. Over een paar minuten is de speaker terug met de nieuwe versie.',
-  updatingSteps: 'Voortgang',
   updatingProgress: '{percent}% klaar',
-  updatingDownloaded: 'Gedownload en gecontroleerd',
   updatingInstall: 'De update wordt geïnstalleerd',
   updatingRestart: 'Opnieuw opstarten',
   updatingCheck: 'Controleren of alles werkt',
   updatingPower: 'Laat de stekker erin.',
   updatingSt300: 'Op de SoundTouch 300 kan de laatste stap even duren; laat hem aan.',
   updatingShort: 'Bezig met bijwerken…',
-  updatingFallback: 'Lukt het niet, dan gaat hij gewoon verder met de vorige versie.',
   volumeLevel: 'volume {n}',
   playingWhat: 'Speelt {name}',
   crashReportsTitle: 'Crashrapporten',

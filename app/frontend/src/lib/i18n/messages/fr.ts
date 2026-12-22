@@ -143,16 +143,8 @@ const fr: Messages = {
   updateConfirmBody:
     'La mise à jour prend quelques minutes. L’enceinte redémarre et revient d’elle-même. Démarrer maintenant ?',
   offlineTitle: 'L’enceinte ne répond pas',
-  offlineRetrying:
-    'Cette page réessaie régulièrement. Dès que l’enceinte répond à nouveau, vous reprenez là où vous en étiez.',
-  offlineCheck: 'Ce que vous pouvez vérifier',
   offlineRetry: 'Réessayer',
   offlineOther: 'Choisir une autre enceinte',
-  offlineTipPower:
-    'Est-elle branchée ? Une enceinte en cours de mise à jour reste indisponible quelques minutes.',
-  offlineTipWifi: 'Votre téléphone est-il sur le même Wi-Fi que l’enceinte ?',
-  offlineTipRouter:
-    'Toujours introuvable ? Cherchez-la dans la liste des appareils de votre routeur, ou ouvrez son propre réseau de configuration.',
   presetEmptyTitle: 'Cette présélection est encore libre',
   presetEmptyHint:
     'Rien n’est encore enregistré ici. Appuyez longuement sur une présélection libre pour enregistrer ce qui est en cours de lecture.',
@@ -200,8 +192,6 @@ const fr: Messages = {
   starting: 'Démarrage…',
   buffering: 'Chargement…',
   chooseSomething: 'Choisissez quelque chose à écouter',
-  updateNow: 'Mettre à jour maintenant',
-  updating: 'Mise à jour… SoundTap se recharge et revient dans quelques secondes.',
   updateDone: 'Mis à jour vers',
   updateError: 'Échec de la mise à jour. Laissez l’enceinte branchée et réessayez.',
   updatesOnSpeaker: 'Les mises à jour ne sont disponibles que sur l’enceinte elle-même.',
@@ -386,7 +376,6 @@ const fr: Messages = {
   upModel: 'Modèle',
   upFirmware: 'Version',
   upLatest: 'Vous avez la dernière version',
-  updateAvailable: 'Mise à jour disponible',
   updateUnavailable: 'Impossible de rechercher des mises à jour pour le moment',
   page_display: 'Écran',
   volume: 'Volume',
@@ -425,7 +414,6 @@ const fr: Messages = {
   repeatTrack: 'Répéter ce titre',
   prevTrack: 'Titre précédent',
   nextTrack: 'Titre suivant',
-  swipeTip: 'Balayez pour changer d’enceinte',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Serveurs multimédias',
@@ -573,9 +561,7 @@ const fr: Messages = {
   updatingTitle: 'L’enceinte se met à jour',
   updatingBody:
     'La musique s’arrête un instant. Dans quelques minutes, l’enceinte revient avec la nouvelle version.',
-  updatingSteps: 'Progression',
   updatingProgress: '{percent} % terminé',
-  updatingDownloaded: 'Téléchargée et vérifiée',
   updatingInstall: 'Installation de la mise à jour',
   updatingRestart: 'Redémarrage',
   updatingCheck: 'Vérification du bon fonctionnement',
@@ -583,8 +569,6 @@ const fr: Messages = {
   updatingSt300:
     'Sur la SoundTouch 300, la dernière étape peut prendre un moment ; laissez-la allumée.',
   updatingShort: 'Mise à jour…',
-  updatingFallback:
-    'Si cela ne fonctionne pas, elle continue simplement avec la version précédente.',
   volumeLevel: 'volume {n}',
   playingWhat: 'En lecture : {name}',
   crashReportsTitle: 'Rapports de plantage',

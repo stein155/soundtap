@@ -145,16 +145,8 @@ const de: Messages = {
   updateConfirmBody:
     'Die Aktualisierung dauert ein paar Minuten. Der Lautsprecher startet neu und ist danach von selbst wieder da. Jetzt starten?',
   offlineTitle: 'Der Lautsprecher antwortet nicht',
-  offlineRetrying:
-    'Diese Seite versucht es alle paar Sekunden erneut. Sobald der Lautsprecher wieder da ist, machen Sie dort weiter, wo Sie waren.',
-  offlineCheck: 'Das können Sie prüfen',
   offlineRetry: 'Erneut versuchen',
   offlineOther: 'Anderen Lautsprecher wählen',
-  offlineTipPower:
-    'Hat der Lautsprecher Strom? Ein Lautsprecher, der gerade aktualisiert wird, ist ein paar Minuten weg.',
-  offlineTipWifi: 'Ist Ihr Smartphone im selben WLAN wie der Lautsprecher?',
-  offlineTipRouter:
-    'Immer noch weg? Suchen Sie den Lautsprecher in Ihrem Router oder verbinden Sie sich mit seinem Einrichtungsnetzwerk.',
   presetEmptyTitle: 'Dieses Preset ist noch frei',
   presetEmptyHint:
     'Hier ist noch nichts gespeichert. Halten Sie ein freies Preset gedrückt, um zu speichern, was gerade läuft.',
@@ -202,8 +194,6 @@ const de: Messages = {
   starting: 'Startet…',
   buffering: 'Wird geladen…',
   chooseSomething: 'Wählen Sie etwas zum Abspielen',
-  updateNow: 'Jetzt aktualisieren',
-  updating: 'Wird aktualisiert… SoundTap lädt neu und ist in wenigen Sekunden zurück.',
   updateDone: 'Aktualisiert auf',
   updateError:
     'Update fehlgeschlagen. Lassen Sie den Lautsprecher am Strom und versuchen Sie es erneut.',
@@ -391,7 +381,6 @@ const de: Messages = {
   upModel: 'Modell',
   upFirmware: 'Version',
   upLatest: 'Sie haben die neueste Version',
-  updateAvailable: 'Update verfügbar',
   updateUnavailable: 'Updates können gerade nicht geprüft werden',
   page_display: 'Display',
   volume: 'Lautstärke',
@@ -430,7 +419,6 @@ const de: Messages = {
   repeatTrack: 'Diesen Titel wiederholen',
   prevTrack: 'Vorheriger Titel',
   nextTrack: 'Nächster Titel',
-  swipeTip: 'Wischen, um den Lautsprecher zu wechseln',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Medienserver',
@@ -581,9 +569,7 @@ const de: Messages = {
   updatingTitle: 'Der Lautsprecher aktualisiert sich',
   updatingBody:
     'Die Musik stoppt kurz. In ein paar Minuten ist der Lautsprecher mit der neuen Version wieder da.',
-  updatingSteps: 'Fortschritt',
   updatingProgress: '{percent} % fertig',
-  updatingDownloaded: 'Heruntergeladen und geprüft',
   updatingInstall: 'Update wird installiert',
   updatingRestart: 'Neustart',
   updatingCheck: 'Prüfen, ob alles funktioniert',
@@ -591,8 +577,6 @@ const de: Messages = {
   updatingSt300:
     'Beim SoundTouch 300 kann der letzte Schritt etwas dauern; lassen Sie ihn eingeschaltet.',
   updatingShort: 'Wird aktualisiert…',
-  updatingFallback:
-    'Klappt es nicht, läuft der Lautsprecher einfach mit der vorherigen Version weiter.',
   volumeLevel: 'Lautstärke {n}',
   playingWhat: 'Spielt {name}',
   crashReportsTitle: 'Absturzberichte',

@@ -143,16 +143,8 @@ const af: Messages = {
   updateConfirmBody:
     'Die opdatering neem ’n paar minute. Die luidspreker herbegin en kom vanself terug. Begin nou?',
   offlineTitle: 'Die luidspreker antwoord nie',
-  offlineRetrying:
-    'Hierdie bladsy probeer elke paar sekondes weer. Sodra die luidspreker terug is, gaan jy aan waar jy was.',
-  offlineCheck: 'Wat jy kan nagaan',
   offlineRetry: 'Probeer weer',
   offlineOther: 'Kies ’n ander luidspreker',
-  offlineTipPower:
-    'Is die luidspreker ingeprop? ’n Luidspreker wat opdateer, is ’n paar minute weg.',
-  offlineTipWifi: 'Is jou foon op dieselfde Wi-Fi as die luidspreker?',
-  offlineTipRouter:
-    'Nog steeds weg? Soek die luidspreker in jou router op, of koppel aan sy opstelnetwerk.',
   presetEmptyTitle: 'Hierdie voorinstelling is nog oop',
   presetEmptyHint:
     'Hier is nog niks gestoor nie. Druk en hou ’n leë voorinstelling om te stoor wat nou speel.',
@@ -200,8 +192,6 @@ const af: Messages = {
   starting: 'Begin…',
   buffering: 'Buffer…',
   chooseSomething: 'Kies iets om te speel',
-  updateNow: 'Dateer nou op',
-  updating: 'Dateer tans op… SoundTap herlaai en is oor ’n paar sekondes terug.',
   updateDone: 'Opgedateer na',
   updateError: 'Opdatering het misluk. Hou die luidspreker ingeprop en probeer weer.',
   updatesOnSpeaker: 'Opdaterings is net op die luidspreker self beskikbaar.',
@@ -383,7 +373,6 @@ const af: Messages = {
   upModel: 'Model',
   upFirmware: 'Weergawe',
   upLatest: 'Jy het die nuutste weergawe',
-  updateAvailable: 'Opdatering beskikbaar',
   updateUnavailable: 'Kan nie nou vir opdaterings kyk nie',
   page_display: 'Skerm',
   volume: 'Volume',
@@ -422,7 +411,6 @@ const af: Messages = {
   repeatTrack: 'Herhaal hierdie snit',
   prevTrack: 'Vorige snit',
   nextTrack: 'Volgende snit',
-  swipeTip: 'Swiep om van luidspreker te wissel',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'Mediabedieners',
@@ -570,17 +558,13 @@ const af: Messages = {
   updatingTitle: 'Die luidspreker dateer homself op',
   updatingBody:
     'Die musiek stop vir ’n oomblik. Oor ’n paar minute is die luidspreker terug met die nuwe weergawe.',
-  updatingSteps: 'Vordering',
   updatingProgress: '{percent}% klaar',
-  updatingDownloaded: 'Afgelaai en nagegaan',
   updatingInstall: 'Installeer die opdatering',
   updatingRestart: 'Herbegin',
   updatingCheck: 'Gaan na of alles werk',
   updatingPower: 'Hou die luidspreker ingeprop.',
   updatingSt300: 'Op die SoundTouch 300 kan die laaste stap ’n rukkie duur; laat dit aan.',
   updatingShort: 'Dateer tans op…',
-  updatingFallback:
-    'As dit nie uitwerk nie, gaan die luidspreker eenvoudig voort met die vorige weergawe.',
   volumeLevel: 'volume {n}',
   playingWhat: 'Speel {name}',
   crashReportsTitle: 'Ineenstortingsverslae',

@@ -142,15 +142,8 @@ const ja: Messages = {
   updateConfirmBody:
     '更新には数分かかります。スピーカーは再起動し、その後自動的に復帰します。今すぐ開始しますか？',
   offlineTitle: 'スピーカーから応答がありません',
-  offlineRetrying:
-    'このページは数秒ごとに再接続を試みます。スピーカーが戻ると、元の画面から続けられます。',
-  offlineCheck: '確認できること',
   offlineRetry: 'もう一度試す',
   offlineOther: '別のスピーカーを選ぶ',
-  offlineTipPower: '電源プラグは差し込まれていますか？更新中のスピーカーは数分間つながりません。',
-  offlineTipWifi: 'スマートフォンはスピーカーと同じWi-Fiに接続していますか？',
-  offlineTipRouter:
-    'まだつながりませんか？ルーターの機器一覧でスピーカーを探すか、スピーカーのセットアップ用ネットワークに接続してください。',
   presetEmptyTitle: 'このプリセットは空いています',
   presetEmptyHint:
     'ここにはまだ何も登録されていません。空いているプリセットを長押しすると、再生中のものを登録できます。',
@@ -199,8 +192,6 @@ const ja: Messages = {
   starting: '開始しています…',
   buffering: 'バッファリング中…',
   chooseSomething: '再生するものを選んでください',
-  updateNow: '今すぐ更新',
-  updating: '更新中…SoundTapを再読み込みします。数秒で戻ります。',
   updateDone: '更新しました:',
   updateError: '更新できませんでした。スピーカーの電源を入れたまま、もう一度お試しください。',
   updatesOnSpeaker: '更新はスピーカー本体でのみ行えます。',
@@ -386,7 +377,6 @@ const ja: Messages = {
   upModel: 'モデル',
   upFirmware: 'バージョン',
   upLatest: '最新の状態です',
-  updateAvailable: '更新があります',
   updateUnavailable: '現在更新を確認できません',
   justForYou: 'あなたへのおすすめ',
   findNew: 'TuneIn',
@@ -423,7 +413,6 @@ const ja: Messages = {
   repeatTrack: 'この曲をリピート',
   prevTrack: '前のトラック',
   nextTrack: '次のトラック',
-  swipeTip: 'スワイプでスピーカーを切り替え',
   page_bluetooth: 'Bluetooth',
   page_mqtt: 'MQTT',
   page_mediaservers: 'メディアサーバー',
@@ -571,9 +560,7 @@ const ja: Messages = {
   updatingEyebrow: '更新 · {name}',
   updatingTitle: 'スピーカーを更新しています',
   updatingBody: '音楽はしばらく止まります。数分後に新しいバージョンで戻ります。',
-  updatingSteps: '進行状況',
   updatingProgress: '{percent}%完了',
-  updatingDownloaded: 'ダウンロードと確認が完了',
   updatingInstall: '更新をインストール中',
   updatingRestart: '再起動中',
   updatingCheck: '正常に動作するか確認中',
@@ -581,7 +568,6 @@ const ja: Messages = {
   updatingSt300:
     'SoundTouch 300では最後のステップに時間がかかることがあります。電源は入れたままにしてください。',
   updatingShort: '更新中…',
-  updatingFallback: 'うまくいかなかった場合は、前のバージョンのまま動作します。',
   volumeLevel: '音量{n}',
   playingWhat: '再生中：{name}',
   crashReportsTitle: 'クラッシュレポート',
