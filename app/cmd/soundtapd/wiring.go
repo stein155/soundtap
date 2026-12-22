@@ -405,7 +405,9 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 	return tap
 }
 
-// How often the web server's multiroom watches look again.
+// How often the web server's multiroom watches look again. multiroom.NextLatency walks a
+// follower's latency 1 ms per watchMultiroomEvery: at 2 s or less that reaches snapclient's
+// 0.5 ms a second of soft sync, and the steps become hard syncs again.
 const (
 	watchMultiroomEvery   = 3 * time.Second
 	watchLeaderEvery      = 30 * time.Second

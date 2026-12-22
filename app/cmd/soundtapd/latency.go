@@ -161,7 +161,8 @@ func leaderDelayBlocks(s chainSample) int64 {
 }
 
 // followerSettled is how little a follower's chain may move between two windows to
-// count as settled: the leader's multiroom.LatencyStep, so it would send no further correction.
+// count as settled: the leader's multiroom.LatencyStep, so it would send no further jump (a
+// walk of a few ms may follow).
 const followerSettled = 10 * time.Millisecond
 
 // followerFirstTrusted is the first window with audio that is compared: the one before it

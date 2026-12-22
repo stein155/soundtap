@@ -85,9 +85,10 @@ const LatencyStep = 10
 // A smaller offset of latencyWalk ms or more is walked off latencyWalkStep ms per tick
 // instead. snapclient takes a change that keeps its 5 s median under 5 ms and its 25 s
 // median under 2 ms by resampling, at up to 0.5 ms a second, without a hard sync; 1 ms per
-// 3 s tick stays under that (tools/dev/snapclient-resync). A follower's DAC drifting
-// against snapclient's clock moved its chain about 3 ms a minute (ST20, 2026-12-22): sent
-// in steps of LatencyStep, that was a hard sync every 3 to 8 minutes.
+// 3 s tick (watchMultiroomEvery in cmd/soundtapd/wiring.go) stays under that, and a
+// shorter tick would bring the hard syncs back (tools/dev/snapclient-resync). A follower's
+// DAC drifting against snapclient's clock moved its chain about 3 ms a minute (ST20,
+// 2026-12-22): sent in steps of LatencyStep, that was a hard sync every 3 to 8 minutes.
 const (
 	latencyWalk     = 3
 	latencyWalkStep = 1
