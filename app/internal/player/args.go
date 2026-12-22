@@ -40,19 +40,20 @@ func playbackInput(input string) []string {
 	}
 }
 
-// FFmpegURL is url after its redirects, followed here under MediaURL's rules on every hop
-// and dial, because ffmpeg (-max_redirects 0) follows none itself. When that
+// ffmpegURL is url after its redirects, followed here with client (playlistClient on the
+// speaker: MediaURL's rules on every hop and dial), because ffmpeg (-max_redirects 0)
+// follows none itself. When that
 // fails the URL goes as it is: a redirect then stops in ffmpeg instead of reaching
 // loopback. HLS is not covered: ffmpeg opens the variant playlists and segments a
 // manifest names itself, on any host and with its default redirects, since
 // -max_redirects is not passed on to those nested opens.
-func FFmpegURL(ctx context.Context, url string) string {
+func ffmpegURL(ctx context.Context, client *http.Client, url string) string {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
 	if err != nil {
 		return url
 	}
 
-	resp, err := playlistClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return url
 	}
@@ -61,12 +62,6 @@ func FFmpegURL(ctx context.Context, url string) string {
 
 	return resp.Request.URL.String()
 }
-
-// resolveRedirects is FFmpegURL for the player loop; its tests play addresses that do not
-// answer.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var resolveRedirects = FFmpegURL
 
 // playbackFFmpegArgs builds the decoder command for a network stream.
 //

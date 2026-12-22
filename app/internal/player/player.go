@@ -8,6 +8,7 @@ package player
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -68,6 +69,15 @@ type Config struct {
 	Streams *StreamCache
 	// DecoderUser is the system user every decoder runs as.
 	DecoderUser string
+
+	// Stand-ins a test sets, zero on the speaker: decoder starts instead of ffmpeg
+	// (decoderCommand), resolve replaces ffmpegURL, playlist and readAhead replace
+	// playlistClient and readahead's clients, and the outage timings replace
+	// outageBuffering and outageGiveUp.
+	decoder                       func(ctx context.Context, user, name string, args ...string) (*exec.Cmd, error)
+	resolve                       func(ctx context.Context, url string) string
+	playlist, readAhead           *http.Client
+	outageBuffering, outageGiveUp time.Duration
 }
 
 const (
@@ -97,10 +107,8 @@ const (
 
 // A station that played and dropped shows "buffering" for outageBuffering before
 // "stopped"; retries end outageGiveUp after the first failure, so music cannot come back
-// hours later. Variables for the tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var (
+// hours later.
+const (
 	outageBuffering = time.Minute
 	outageGiveUp    = 10 * time.Minute
 )
@@ -379,8 +387,8 @@ func (l *loop) fail(playGen uint64, reason string) {
 		l.troubleAt = time.Now()
 	}
 
-	giveUp := time.Since(l.troubleAt) >= outageGiveUp
-	if !l.heard || giveUp || time.Since(l.troubleAt) >= outageBuffering {
+	giveUp := time.Since(l.troubleAt) >= cmp.Or(l.cfg.outageGiveUp, outageGiveUp)
+	if !l.heard || giveUp || time.Since(l.troubleAt) >= cmp.Or(l.cfg.outageBuffering, outageBuffering) {
 		l.sp.FailPlaybackWhy(playGen, reason)
 	} else if attempt := l.sp.BeginBuffering(l.cur.src); attempt != 0 {
 		// Still buffering, under a new attempt: a late confirmation of the failed
@@ -769,7 +777,7 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	// A stream read ahead arrives on stdin; ffmpeg opens anything else itself.
 	input := pipeInput
 	if feed == nil {
-		input = resolveRedirects(ctx, url)
+		input = l.followRedirects(ctx, url)
 	}
 
 	decoder, args := l.decoderArgs(src, input, fade)
@@ -796,7 +804,7 @@ func (l *loop) streamURL(ctx context.Context, src, loc string, pick picker, want
 		}
 
 		return lookupWhileWanted(ctx, l.sp.Changed, wanted, func(lookupCtx context.Context) (string, error) {
-			urls, err := ownStreamURLs(lookupCtx, loc)
+			urls, err := ownStreamURLs(lookupCtx, l.playlistHTTP(), loc)
 			if err != nil {
 				return "", err
 			}
@@ -811,11 +819,6 @@ func (l *loop) streamURL(ctx context.Context, src, loc string, pick picker, want
 		return pick(lookupCtx, l.tc, loc)
 	})
 }
-
-// readAheadClient is readahead's own shared client when nil; tests serve the station.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var readAheadClient *http.Client
 
 // ownReadAheadClient is what a stream URL of the user's own is read ahead with: it may be on
 // the home network, so not the public-only shared client, which refused it and left every
@@ -832,11 +835,29 @@ var ownReadAheadClient = func() *http.Client {
 
 // readAheadHTTP is the client the station on air is read ahead with.
 func (l *loop) readAheadHTTP() *http.Client {
-	if readAheadClient == nil && speaker.OwnStream(l.cur.loc) {
+	if l.cfg.readAhead == nil && speaker.OwnStream(l.cur.loc) {
 		return ownReadAheadClient
 	}
 
-	return readAheadClient
+	return l.cfg.readAhead // nil: readahead's own shared client
+}
+
+// playlistHTTP is the client a playlist of the user's own is fetched with.
+func (l *loop) playlistHTTP() *http.Client {
+	if l.cfg.playlist != nil {
+		return l.cfg.playlist
+	}
+
+	return playlistClient
+}
+
+// followRedirects is url after its redirects, for ffmpeg to open (ffmpegURL).
+func (l *loop) followRedirects(ctx context.Context, url string) string {
+	if l.cfg.resolve != nil {
+		return l.cfg.resolve(ctx, url)
+	}
+
+	return ffmpegURL(ctx, l.playlistHTTP(), url)
 }
 
 // readAhead opens url for reading ahead; a nil stream leaves ffmpeg to open it. ok is
@@ -946,7 +967,12 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 		l.busStart = l.cfg.Health().BusBytes
 	}
 
-	cmd, err := decoderCommand(ctx, l.cfg.DecoderUser, decoder, args...)
+	start := l.cfg.decoder
+	if start == nil {
+		start = decoderCommand
+	}
+
+	cmd, err := start(ctx, l.cfg.DecoderUser, decoder, args...)
 	l.cmd = cmd
 	out := supervise.ChildLog(decoder)
 	diagnostics := &decoderOutput{data: nil}

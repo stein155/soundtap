@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -236,7 +237,7 @@ func (s *streamCandidates) resolve(ctx context.Context, resolver Resolver, loc, 
 		err  error
 	)
 	if speaker.OwnStream(loc) {
-		urls, err = ownStreamURLs(resolveCtx, loc)
+		urls, err = ownStreamURLs(resolveCtx, playlistClient, loc)
 	} else {
 		urls, err = resolver.StreamURLs(resolveCtx, sid)
 		if err != nil {
@@ -336,14 +337,14 @@ func prewarmOnce(ctx context.Context, resolver Resolver, presets func(context.Co
 
 // ownStreamURLs is what to open for a stream URL the user gave. Like a UPnP location it
 // ends up in ffmpeg as root, so it passes the same check, and so does whatever a playlist
-// names.
-func ownStreamURLs(ctx context.Context, loc string) ([]string, error) {
+// names. A playlist is fetched with client.
+func ownStreamURLs(ctx context.Context, client *http.Client, loc string) ([]string, error) {
 	err := upnp.MediaErr(ctx, loc)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %w", errStreamNotMedia, loc, err) // a failed lookup stays a *net.DNSError
 	}
 
-	listed, err := tunein.PlaylistStreams(ctx, playlistClient, loc)
+	listed, err := tunein.PlaylistStreams(ctx, client, loc)
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", loc, err)
 	}
@@ -366,7 +367,7 @@ func ownStreamURLs(ctx context.Context, loc string) ([]string, error) {
 // playlistClient fetches a playlist of the user's own, which may live on the home network:
 // not safehttp, which refuses that, but held to MediaURL on every hop and dial.
 //
-//nolint:gochecknoglobals // a variable so tests can replace it
+//nolint:gochecknoglobals // built once
 var playlistClient = upnp.MediaClient(playlistTimeout)
 
 // The reasons a station that does not start is shown with (speaker.NowPlaying.FailReason).

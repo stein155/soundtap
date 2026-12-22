@@ -19,9 +19,9 @@ import (
 
 // ffmpeg runs as root and must not follow a redirect to loopback: it follows none,
 // and soundtapd hands it the URL its own redirects end at, checked on every hop.
-//
-//nolint:paralleltest // swaps package variables other tests read: playlistClient
 func TestFFmpegFollowsNoRedirectsItself(t *testing.T) {
+	t.Parallel()
+
 	args := playbackInput("https://example.test/radio")
 	if at := slices.Index(args, "-max_redirects"); at < 0 || args[at+1] != "0" {
 		t.Fatalf("input args = %q, want -max_redirects 0", args)
@@ -38,31 +38,25 @@ func TestFFmpegFollowsNoRedirectsItself(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	saved := playlistClient
-
-	t.Cleanup(func() { playlistClient = saved })
-
 	// The test server is on loopback, so dial it with the server's own transport (not
 	// http.DefaultTransport, whose idle connections every httptest server's Close drops)
 	// but keep MediaClient's redirect rule.
 	rules := upnp.MediaClient(2 * time.Second)
-	playlistClient = &http.Client{Timeout: time.Second, Transport: srv.Client().Transport}
+	client := &http.Client{Timeout: time.Second, Transport: srv.Client().Transport}
 
-	if got := FFmpegURL(t.Context(), srv.URL+"/moved"); got != srv.URL+"/stream" {
+	if got := ffmpegURL(t.Context(), client, srv.URL+"/moved"); got != srv.URL+"/stream" {
 		t.Errorf("ffmpegURL followed to %q, want %q", got, srv.URL+"/stream")
 	}
 
-	playlistClient = &http.Client{
+	client = &http.Client{
 		Timeout: time.Second, Transport: srv.Client().Transport, CheckRedirect: rules.CheckRedirect,
 	}
 
-	if got := FFmpegURL(t.Context(), srv.URL+"/to-loopback"); got != srv.URL+"/to-loopback" {
+	if got := ffmpegURL(t.Context(), client, srv.URL+"/to-loopback"); got != srv.URL+"/to-loopback" {
 		t.Errorf("redirect to loopback gave %q, want the URL unchanged", got)
 	}
 
-	playlistClient = saved
-
-	if got := FFmpegURL(t.Context(), srv.URL+"/moved"); got != srv.URL+"/moved" {
+	if got := ffmpegURL(t.Context(), playlistClient, srv.URL+"/moved"); got != srv.URL+"/moved" {
 		t.Errorf("production client reached loopback: %q", got)
 	}
 }

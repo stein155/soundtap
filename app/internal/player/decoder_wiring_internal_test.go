@@ -17,8 +17,9 @@ import (
 	"github.com/stein155/soundtap/app/internal/audio"
 )
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestCustomDecoderDiagnosticsReachPlayback(t *testing.T) {
+	t.Parallel()
+
 	scenarios := []struct {
 		name        string
 		status      int
@@ -42,8 +43,10 @@ func TestCustomDecoderDiagnosticsReachPlayback(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			old := readAheadClient
-			readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			t.Parallel()
+
+			cfg := testConfig()
+			cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				if strings.HasPrefix(scenario.name, "TLS ") && scenario.name != "TLS transport log" {
 					return nil, io.ErrUnexpectedEOF
 				}
@@ -55,10 +58,9 @@ func TestCustomDecoderDiagnosticsReachPlayback(t *testing.T) {
 				}, nil
 			})}
 
-			t.Cleanup(func() { readAheadClient = old })
-			fakeDecoder(t, fmt.Sprintf("echo '%s' >&2; exit 1", scenario.diagnostic))
+			fakeDecoder(t, cfg, fmt.Sprintf("echo '%s' >&2; exit 1", scenario.diagnostic))
 
-			spk := startPlayer(t, nil)
+			spk := startPlayerWith(t, nil, cfg)
 
 			err := spk.Select(t.Context(), sourceTuneIn, "stationurl",
 				"http://192.0.2.10/live", "Own", "", "")
@@ -85,24 +87,25 @@ func TestCustomDecoderDiagnosticsReachPlayback(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestCustomCleanExitWithAndWithoutAudio(t *testing.T) {
+	t.Parallel()
+
 	for _, hasAudio := range []bool{false, true} {
 		t.Run(strconv.FormatBool(hasAudio), func(t *testing.T) {
-			old := readAheadClient
-			readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			t.Parallel()
+
+			cfg := testConfig()
+			cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				return &http.Response{
 					StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"audio/mpeg"}},
 					Body: io.NopCloser(strings.NewReader("finite")), ContentLength: 6, Request: r,
 				}, nil
 			})}
 
-			t.Cleanup(func() { readAheadClient = old })
-			spawns := fakeDecoder(t, "sleep 0.15; exit 0")
+			spawns := fakeDecoder(t, cfg, "sleep 0.15; exit 0")
 
 			var written atomic.Uint64
 
-			cfg := testConfig(nil)
 			marked := make(chan struct{}, 1)
 			drained := make(chan struct{})
 			cfg.MarkStreamEnd = func() <-chan struct{} {
@@ -152,23 +155,23 @@ func TestCustomCleanExitWithAndWithoutAudio(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestOldDecoderDiagnosticsDoNotFailNewSelection(t *testing.T) {
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"audio/mpeg"}},
 			Body: io.NopCloser(strings.NewReader("finite")), ContentLength: 6, Request: r,
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
 	once := filepath.Join(t.TempDir(), "once")
-	spawns := fakeDecoder(t, "if [ ! -e '"+once+"' ]; then touch '"+once+"'; "+
+	spawns := fakeDecoder(t, cfg, "if [ ! -e '"+once+"' ]; then touch '"+once+"'; "+
 		"echo 'TLS handshake failed' >&2; sleep 1 >&2 & echo $$ > \"$PIDFILE\"; wait; "+
 		"else echo $$ > \"$PIDFILE\"; exec sleep 3; fi")
 
-	spk := startPlayer(t, nil)
+	spk := startPlayerWith(t, nil, cfg)
 
 	err := spk.Select(t.Context(), sourceTuneIn, "stationurl",
 		"http://192.0.2.10/first", "First", "", "")
@@ -194,19 +197,19 @@ func TestOldDecoderDiagnosticsDoNotFailNewSelection(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestEmptyCustomStreamWithoutMixerHealth(t *testing.T) {
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"audio/mpeg"}},
 			Body: io.NopCloser(strings.NewReader("")), ContentLength: 0, Request: r,
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
-	fakeDecoder(t, "exit 0")
-	spk := startPlayer(t, nil)
+	fakeDecoder(t, cfg, "exit 0")
+	spk := startPlayerWith(t, nil, cfg)
 
 	err := spk.Select(t.Context(), sourceTuneIn, "stationurl", "http://192.0.2.10/live", "Own", "", "")
 	if err != nil {
@@ -230,23 +233,22 @@ func TestEmptyCustomStreamWithoutMixerHealth(t *testing.T) {
 	t.Fatal("empty stream did not fail")
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestShortAudioAfterFailedRetryClearsFailure(t *testing.T) {
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"audio/mpeg"}},
 			Body: io.NopCloser(strings.NewReader("finite")), ContentLength: 6, Request: r,
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
 	once := filepath.Join(t.TempDir(), "once")
-	spawns := fakeDecoder(t, "if [ ! -e '"+once+"' ]; then touch '"+once+"'; exit 1; fi; sleep 0.15; exit 0")
+	spawns := fakeDecoder(t, cfg, "if [ ! -e '"+once+"' ]; then touch '"+once+"'; exit 1; fi; sleep 0.15; exit 0")
 
 	var written atomic.Uint64
 
-	cfg := testConfig(nil)
 	marked := make(chan struct{}, 1)
 	drained := make(chan struct{})
 	cfg.MarkStreamEnd = func() <-chan struct{} {
@@ -308,22 +310,21 @@ func TestShortAudioAfterFailedRetryClearsFailure(t *testing.T) {
 	t.Fatalf("successful retry still failed: status %s, reason %q", now.PlayStatus, now.FailReason)
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestCustomCleanDropAfterPlayingReconnects(t *testing.T) {
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"audio/mpeg"}},
 			Body: io.NopCloser(strings.NewReader("finite")), ContentLength: 6, Request: r,
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
-	spawns := fakeDecoder(t, "sleep 2; exit 0")
+	spawns := fakeDecoder(t, cfg, "sleep 2; exit 0")
 
 	var written atomic.Uint64
 
-	cfg := testConfig(nil)
 	cfg.Health = func() audio.Health {
 		n := written.Add(65536)
 
@@ -344,13 +345,14 @@ func TestCustomCleanDropAfterPlayingReconnects(t *testing.T) {
 	nextSpawn(t, spawns, retryBackoffMin+5*time.Second)
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestCustomDryStreamCleanExitReconnects(t *testing.T) {
-	old := readAheadClient
+	t.Parallel()
+
+	cfg := testConfig()
 
 	var requests atomic.Uint64
 
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if requests.Add(1) > 1 {
 			return &http.Response{
 				StatusCode: http.StatusNotFound, Header: http.Header{},
@@ -368,12 +370,10 @@ func TestCustomDryStreamCleanExitReconnects(t *testing.T) {
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
-	spawns := fakeDecoder(t, "cat >/dev/null; exit 0")
+	spawns := fakeDecoder(t, cfg, "cat >/dev/null; exit 0")
 
 	var written atomic.Uint64
 
-	cfg := testConfig(nil)
 	cfg.Health = func() audio.Health {
 		n := written.Add(65536)
 
@@ -404,24 +404,23 @@ func TestCustomDryStreamCleanExitReconnects(t *testing.T) {
 	nextSpawn(t, spawns, 15*time.Second)
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestCustomRetryCleanExitBeforeConfirmReconnects(t *testing.T) {
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"audio/mpeg"}},
 			Body: io.NopCloser(strings.NewReader("finite")), ContentLength: 6, Request: r,
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
 	// The first attempt plays and drops; the retry moves audio but exits before
 	// confirmPlayback's first poll.
-	spawns := fakeDecoder(t, `case "$PIDFILE" in */1) sleep 2 ;; esac; exit 0`)
+	spawns := fakeDecoder(t, cfg, `case "$PIDFILE" in */1) sleep 2 ;; esac; exit 0`)
 
 	var written atomic.Uint64
 
-	cfg := testConfig(nil)
 	cfg.Health = func() audio.Health {
 		n := written.Add(65536)
 
@@ -443,10 +442,11 @@ func TestCustomRetryCleanExitBeforeConfirmReconnects(t *testing.T) {
 	nextSpawn(t, spawns, retryBackoffMax+5*time.Second)
 }
 
-//nolint:paralleltest // swaps the decoder and read-ahead clients
 func TestConnectedStreamUnknownExitMeansNoAudio(t *testing.T) {
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		reader, writer := io.Pipe()
 
 		t.Cleanup(func() { _ = reader.Close(); _ = writer.Close() })
@@ -457,10 +457,9 @@ func TestConnectedStreamUnknownExitMeansNoAudio(t *testing.T) {
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
-	fakeDecoder(t, "echo 'unknown problem' >&2; exit 1")
+	fakeDecoder(t, cfg, "echo 'unknown problem' >&2; exit 1")
 
-	spk := startPlayer(t, nil)
+	spk := startPlayerWith(t, nil, cfg)
 
 	err := spk.Select(t.Context(), sourceTuneIn, "stationurl", "http://192.0.2.10/live", "Own", "", "")
 	if err != nil {

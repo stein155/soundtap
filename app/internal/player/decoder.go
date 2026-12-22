@@ -20,14 +20,11 @@ import (
 // 2026-11-24).
 const DecoderNice = "5"
 
-// decoderCommand is the decoder process Run starts, run as user at DecoderNice. A variable
-// so a test can start a stand-in instead of ffmpeg and drive the loop.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var decoderCommand = func(ctx context.Context, user, name string, args ...string) (*exec.Cmd, error) {
+// decoderCommand is the decoder process Run starts, run as user at DecoderNice.
+func decoderCommand(ctx context.Context, user, name string, args ...string) (*exec.Cmd, error) {
 	cmd := exec.CommandContext(ctx, "nice", decoderArgs(name, args)...)
 
-	return cmd, childproc.RunAs(cmd, user)
+	return cmd, childproc.RunAs(cmd, user) //nolint:wrapcheck // childproc names the user; logged as "ffmpeg start"
 }
 
 // decoderArgs is nice's command line for the decoder: nice execs it, so the process

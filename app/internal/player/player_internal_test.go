@@ -31,16 +31,15 @@ type spawn struct {
 	pid string
 }
 
-// fakeDecoder makes runPlayer start `sh -c script` instead of ffmpeg and reports each
-// start on the returned channel. The script runs with $PIDFILE set.
-func fakeDecoder(t *testing.T, script string) <-chan spawn {
+// fakeDecoder makes the player run with cfg start `sh -c script` instead of ffmpeg, and
+// play addresses that do not answer as they are, and reports each start on the returned
+// channel. The script runs with $PIDFILE set.
+func fakeDecoder(t *testing.T, cfg *Config, script string) <-chan spawn {
 	t.Helper()
-	t.Setenv("AUDIO_NOINIT", "1")
 	dir := t.TempDir()
 	spawns := make(chan spawn, 16)
 	n := 0
-	old := decoderCommand
-	decoderCommand = func(ctx context.Context, _, _ string, args ...string) (*exec.Cmd, error) {
+	cfg.decoder = func(ctx context.Context, _, _ string, args ...string) (*exec.Cmd, error) {
 		n++
 		pid := filepath.Join(dir, strconv.Itoa(n))
 
@@ -56,10 +55,7 @@ func fakeDecoder(t *testing.T, script string) <-chan spawn {
 
 		return cmd, nil
 	}
-	oldResolve := resolveRedirects
-	resolveRedirects = func(_ context.Context, url string) string { return url }
-
-	t.Cleanup(func() { decoderCommand, resolveRedirects = old, oldResolve })
+	cfg.resolve = func(_ context.Context, url string) string { return url }
 
 	return spawns
 }
@@ -72,19 +68,19 @@ const (
 	playStopped   = "STOP_STATE"
 )
 
-// testConfig is the player's config in a test: its own receivers and stream cache, and
-// flush as given (nil: none).
-func testConfig(flush func()) *Config {
+// testConfig is the player's config in a test: its own receivers and stream cache.
+func testConfig() *Config {
 	return &Config{
-		Sink: "", Health: nil, Flush: flush, StreamEnded: nil, MarkStreamEnd: nil,
+		Sink: "", Health: nil, Flush: nil, StreamEnded: nil, MarkStreamEnd: nil,
 		Receivers: supervise.NewProcesses(), Handoff: nil, Streams: newCache(), DecoderUser: "",
+		decoder: nil, resolve: nil, playlist: nil, readAhead: nil, outageBuffering: 0, outageGiveUp: 0,
 	}
 }
 
 func startPlayer(t *testing.T, resolver Resolver) *speakerstate.Speaker {
 	t.Helper()
 
-	return startPlayerWith(t, resolver, testConfig(nil))
+	return startPlayerWith(t, resolver, testConfig())
 }
 
 func startPlayerWith(t *testing.T, resolver Resolver, cfg *Config) *speakerstate.Speaker {
@@ -189,11 +185,12 @@ const (
 )
 
 // A decoder that dies at once is started again after the backoff, not left dead.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerRetriesADecoderThatDies(t *testing.T) {
-	spawns := fakeDecoder(t, "exit 1")
-	speakerState := startPlayer(t, nil)
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, "exit 1")
+	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	first := nextSpawn(t, spawns, 2*time.Second)
 	firstAt := time.Now()
@@ -209,11 +206,12 @@ func TestRunPlayerRetriesADecoderThatDies(t *testing.T) {
 }
 
 // A UPnP file that plays to its end reports STOP and is not started again.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerUPnPTrackEndIsNotADrop(t *testing.T) {
-	spawns := fakeDecoder(t, "exit 0")
-	speakerState := startPlayer(t, nil)
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, "exit 0")
+	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	nextSpawn(t, spawns, 2*time.Second)
 	waitStatus(t, speakerState, playStopped)
@@ -222,12 +220,12 @@ func TestRunPlayerUPnPTrackEndIsNotADrop(t *testing.T) {
 
 // A UPnP file that plays to its end tells the Mixer its stream ended, so the tail running
 // out is no underrun; the next track tells it a stream plays again.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerUPnPTrackEndEndsTheStream(t *testing.T) {
-	spawns := fakeDecoder(t, "exit 0")
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, "exit 0")
 	ended := make(chan bool, 16)
-	cfg := testConfig(nil)
 	cfg.StreamEnded = func(e bool) { ended <- e }
 	speakerState := startPlayerWith(t, nil, cfg)
 
@@ -257,11 +255,12 @@ func TestRunPlayerUPnPTrackEndEndsTheStream(t *testing.T) {
 }
 
 // A new selection kills the running decoder and starts one for the new location.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerNewSelectionReplacesTheDecoder(t *testing.T) {
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	speakerState := startPlayer(t, nil)
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	pid := running(t, nextSpawn(t, spawns, 2*time.Second).pid)
 	selectUPnP(t, speakerState, trackB)
@@ -274,11 +273,12 @@ func TestRunPlayerNewSelectionReplacesTheDecoder(t *testing.T) {
 }
 
 // Pause stops the decoder; play starts it again.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerPauseStopsAndPlayResumes(t *testing.T) {
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	speakerState := startPlayer(t, nil)
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	pid := running(t, nextSpawn(t, spawns, 2*time.Second).pid)
 	waitStatus(t, speakerState, playPlaying)
@@ -294,16 +294,17 @@ func TestRunPlayerPauseStopsAndPlayResumes(t *testing.T) {
 
 // A stream selected over a receiver stops that receiver before its decoder starts, so
 // the two never write the bus together; the receiver taking over again stops the decoder.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerPreemptsTheOtherSource(t *testing.T) {
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
 	stopped := make(chan struct{}, 4)
 
 	// The loop flushes on every pass that changes the stream, after preempting: the
 	// signal that it has seen a state, so AirPlay is the previous source, not skipped.
 	flushed := make(chan struct{}, 4)
-	cfg := testConfig(func() { flushed <- struct{}{} })
+	cfg.Flush = func() { flushed <- struct{}{} }
 	t.Cleanup(cfg.Receivers.Register(sourceAirPlay, func() { stopped <- struct{}{} }, nil))
 	speakerState := startPlayerWith(t, nil, cfg)
 	passed := func() {
@@ -343,10 +344,11 @@ func TestRunPlayerPreemptsTheOtherSource(t *testing.T) {
 
 // A station whose stream dies is retried on the next stream the station lists, not the
 // same dead one.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerRetriesTheNextStreamCandidate(t *testing.T) {
-	spawns := fakeDecoder(t, "exit 1")
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, "exit 1")
 	// Port 1 refuses at once, so the read-ahead declines and ffmpeg gets the URL itself.
 	streams := []string{"http://127.0.0.1:1/a.mp3", "http://127.0.0.1:1/b.mp3"}
 	// The player reads the stream cache it was given, and a cached list is re-resolved
@@ -354,7 +356,7 @@ func TestRunPlayerRetriesTheNextStreamCandidate(t *testing.T) {
 	// no other test decides which URL comes second.
 	const loc = "/v1/playback/station/s12345"
 
-	speakerState := startPlayer(t, answering(streams...))
+	speakerState := startPlayerWith(t, answering(streams...), cfg)
 
 	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", loc, "Radio", "", "")
 	if err != nil {
@@ -376,13 +378,13 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 // A DLNA controller that hands over a .pls gets its first stream played, not the
 // playlist file, which ffmpeg cannot open.
-//
-//nolint:paralleltest // swaps playlistClient, and fakeDecoder's package variables
 func TestRunPlayerUPnPPlaylistPlaysItsStream(t *testing.T) {
+	t.Parallel()
+
 	const stream = "http://192.168.1.10:8000/live.mp3"
 
-	old := playlistClient
-	playlistClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	cfg := testConfig()
+	cfg.playlist = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		body := "[playlist]\nNumberOfEntries=1\nFile1=" + stream + "\n"
 
 		return &http.Response{
@@ -390,9 +392,8 @@ func TestRunPlayerUPnPPlaylistPlaysItsStream(t *testing.T) {
 		}, nil
 	})}
 
-	t.Cleanup(func() { playlistClient = old })
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	speakerState := startPlayer(t, nil)
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, "http://192.168.1.10/radio.pls")
 
 	if got := nextSpawn(t, spawns, 2*time.Second); got.url != stream {
@@ -402,16 +403,14 @@ func TestRunPlayerUPnPPlaylistPlaysItsStream(t *testing.T) {
 
 // A stream that played and then drops shows buffering, not stopped, while it retries; after
 // outageGiveUp the player stops trying, and PLAY tunes in again.
-//
-//nolint:paralleltest // swaps outageBuffering and outageGiveUp, and fakeDecoder's package variables
 func TestRunPlayerDropBuffersThenGivesUp(t *testing.T) {
-	oldBuf, oldGive := outageBuffering, outageGiveUp
-	outageBuffering, outageGiveUp = time.Minute, 4*time.Second
+	t.Parallel()
 
-	t.Cleanup(func() { outageBuffering, outageGiveUp = oldBuf, oldGive })
 	once := filepath.Join(t.TempDir(), "played")
-	spawns := fakeDecoder(t, `if [ ! -e `+once+` ]; then touch `+once+`; sleep 3; fi; exit 1`)
-	speakerState := startPlayer(t, nil)
+	cfg := testConfig()
+	cfg.outageBuffering, cfg.outageGiveUp = time.Minute, 4*time.Second
+	spawns := fakeDecoder(t, cfg, `if [ ! -e `+once+` ]; then touch `+once+`; sleep 3; fi; exit 1`)
+	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	nextSpawn(t, spawns, 2*time.Second)
 	waitStatus(t, speakerState, playPlaying)
@@ -429,12 +428,13 @@ func TestRunPlayerDropBuffersThenGivesUp(t *testing.T) {
 }
 
 // A decoder can finish before its audio has played; the next track must retain its tail.
-//
-//nolint:paralleltest // fakeDecoder swaps process globals
 func TestUPnPNextTrackKeepsFinishedDecoderTail(t *testing.T) {
-	spawns := fakeDecoder(t, "exit 0")
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, "exit 0")
 	flushed := make(chan struct{}, 16)
-	cfg := testConfig(func() { flushed <- struct{}{} })
+	cfg.Flush = func() { flushed <- struct{}{} }
 	spk := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, spk, trackA)
 	nextSpawn(t, spawns, 2*time.Second)
@@ -454,12 +454,13 @@ func TestUPnPNextTrackKeepsFinishedDecoderTail(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // fakeDecoder swaps process globals
 func TestUPnPWaitsForMixerBeforeStopping(t *testing.T) {
-	spawns := fakeDecoder(t, "exit 0")
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, "exit 0")
 	drained := make(chan struct{})
 	marked := make(chan struct{}, 1)
-	cfg := testConfig(nil)
 	cfg.MarkStreamEnd = func() <-chan struct{} {
 		marked <- struct{}{}
 
@@ -486,11 +487,11 @@ func TestUPnPWaitsForMixerBeforeStopping(t *testing.T) {
 
 // Another source's claim stops the decoder before it returns, ahead of the state change:
 // left to the loop, the decoder wrote the bus next to the new source until the loop woke.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerYieldsTheBusBeforeTheStateChanges(t *testing.T) {
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	cfg := testConfig(nil)
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
 	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	pid := running(t, nextSpawn(t, spawns, 2*time.Second).pid)
@@ -510,11 +511,11 @@ func TestRunPlayerYieldsTheBusBeforeTheStateChanges(t *testing.T) {
 }
 
 // A yield whose source change never comes does not leave the stream silent for good.
-//
-//nolint:paralleltest // fakeDecoder swaps decoderCommand and resolveRedirects and sets the environment
 func TestRunPlayerComesBackWhenTheSourceStays(t *testing.T) {
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	cfg := testConfig(nil)
+	t.Parallel()
+
+	cfg := testConfig()
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
 	speakerState := startPlayerWith(t, nil, cfg)
 	selectUPnP(t, speakerState, trackA)
 	running(t, nextSpawn(t, spawns, 2*time.Second).pid)
@@ -529,16 +530,16 @@ func TestRunPlayerComesBackWhenTheSourceStays(t *testing.T) {
 // A station that is opened while the network is away (its DNS lookup times out) is
 // tried again later and keeps its read-ahead. Handed to ffmpeg, it played on without
 // read-ahead once the network was back, and the next stall was heard (ST20, 2026-12-03).
-//
-//nolint:paralleltest // swaps readAheadClient, and fakeDecoder's package variables
 func TestRunPlayerKeepsReadAheadWhenTheNetworkIsAway(t *testing.T) {
+	t.Parallel()
+
 	const station = "http://radio.example/live"
 
 	var mu sync.Mutex
 
 	calls := 0
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		mu.Lock()
 		calls++
 		first := calls == 1
@@ -556,9 +557,8 @@ func TestRunPlayerKeepsReadAheadWhenTheNetworkIsAway(t *testing.T) {
 		}, nil
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	speakerState := startPlayer(t, answering(station))
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	speakerState := startPlayerWith(t, answering(station), cfg)
 
 	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", "/v1/playback/station/s12345", "Radio", "", "")
 	if err != nil {
@@ -574,16 +574,16 @@ func TestRunPlayerKeepsReadAheadWhenTheNetworkIsAway(t *testing.T) {
 // was made, such as waiting for its response headers) is not a network that is away:
 // it is tried once more, then handed to ffmpeg. Counted as offline, it was retried
 // for as long as it stayed slow and never played.
-//
-//nolint:paralleltest // swaps readAheadClient, and fakeDecoder's package variables
 func TestRunPlayerHandsASlowStationToFFmpeg(t *testing.T) {
+	t.Parallel()
+
 	const station = "http://radio.example/live"
 
 	var mu sync.Mutex
 
 	calls := 0
-	old := readAheadClient
-	readAheadClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		mu.Lock()
 		calls++
 		mu.Unlock()
@@ -591,9 +591,8 @@ func TestRunPlayerHandsASlowStationToFFmpeg(t *testing.T) {
 		return nil, os.ErrDeadlineExceeded // a timeout, not on the dial
 	})}
 
-	t.Cleanup(func() { readAheadClient = old })
-	spawns := fakeDecoder(t, `echo $$ > "$PIDFILE"; exec sleep 30`)
-	speakerState := startPlayer(t, answering(station))
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	speakerState := startPlayerWith(t, answering(station), cfg)
 
 	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", "/v1/playback/station/s12345", "Radio", "", "")
 	if err != nil {

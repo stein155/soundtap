@@ -17,9 +17,9 @@ import (
 
 // A stream URL of the user's own that fails shows the same reasons a TuneIn station does,
 // not "decoder stopped": what the read-ahead met opening it is what ffmpeg then fails on.
-//
-//nolint:paralleltest // swaps readAheadClient, and fakeDecoder's package variables
 func TestRunPlayerShowsWhyACustomStreamFailed(t *testing.T) {
+	t.Parallel()
+
 	const station = "http://192.0.2.10:8000/live.mp3"
 
 	cases := map[string]struct {
@@ -50,12 +50,11 @@ func TestRunPlayerShowsWhyACustomStreamFailed(t *testing.T) {
 	}
 
 	for name, scenario := range cases {
-		old := readAheadClient
-		readAheadClient = &http.Client{Transport: roundTripFunc(scenario.answer)}
+		cfg := testConfig()
+		cfg.readAhead = &http.Client{Transport: roundTripFunc(scenario.answer)}
 
-		t.Cleanup(func() { readAheadClient = old })
-		fakeDecoder(t, "exit 1")
-		speakerState := startPlayer(t, nil)
+		fakeDecoder(t, cfg, "exit 1")
+		speakerState := startPlayerWith(t, nil, cfg)
 
 		err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", station, "Own", "", "")
 		if err != nil {
@@ -89,12 +88,12 @@ func TestRunPlayerShowsWhyACustomStreamFailed(t *testing.T) {
 func TestOwnStreamResolveReasons(t *testing.T) {
 	t.Parallel()
 
-	_, err := ownStreamURLs(t.Context(), "http://127.0.0.1/api/reboot")
+	_, err := ownStreamURLs(t.Context(), playlistClient, "http://127.0.0.1/api/reboot")
 	if got := failReason(err); got != reasonUnknown {
 		t.Errorf("loopback: failReason = %q, want %q", got, reasonUnknown)
 	}
 
-	_, err = ownStreamURLs(t.Context(), "http://no-such-host-alpha33.invalid/live.mp3")
+	_, err = ownStreamURLs(t.Context(), playlistClient, "http://no-such-host-alpha33.invalid/live.mp3")
 	if got := failReason(err); got != reasonDNS {
 		t.Errorf("unresolvable host: failReason = %q (%v), want %q", got, err, reasonDNS)
 	}
@@ -119,9 +118,9 @@ func lanAddr(t *testing.T) string {
 
 // The same on the home network, with the production read-ahead client: a stream URL of the
 // owner's own that is refused, answers with a certificate nobody trusts, or sends nothing.
-//
-//nolint:paralleltest // fakeDecoder's package variables
 func TestRunPlayerShowsWhyACustomLANStreamFailed(t *testing.T) {
+	t.Parallel()
+
 	lan := lanAddr(t)
 	listen := func() net.Listener {
 		l, err := new(net.ListenConfig).Listen(t.Context(), "tcp", lan+":0")
@@ -161,8 +160,9 @@ func TestRunPlayerShowsWhyACustomLANStreamFailed(t *testing.T) {
 	}
 
 	for name, scenario := range cases {
-		fakeDecoder(t, "exit 1")
-		speakerState := startPlayer(t, nil)
+		cfg := testConfig()
+		fakeDecoder(t, cfg, "exit 1")
+		speakerState := startPlayerWith(t, nil, cfg)
 
 		err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", scenario.url, "Own", "", "")
 		if err != nil {
