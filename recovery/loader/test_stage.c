@@ -19,10 +19,12 @@
 #include <sys/types.h>
 #include <time.h>
 
-/* A board on bus 1, port 1.2: a gadget is listed on the bus from `arrives_ms` on. */
+/* A board's USB gadget, listed on the bus from `arrives_ms` on, at bus `bus`, port path `ports`. */
 struct fake_gadget {
 	uint16_t product;
 	uint8_t address;
+	uint8_t bus;
+	uint8_t ports[2];
 	uint64_t arrives_ms;
 };
 
@@ -31,6 +33,8 @@ static struct fake_gadget fake_rom, fake_spl;
 static int fake_context;
 static unsigned fake_device_scans, fake_event_pumps;
 static int fake_bulk_rc;
+static libusb_device_handle *fake_bulk_handle;
+static unsigned char fake_bulk_endpoint;
 static unsigned fake_bulk_timeout;
 
 static libusb_device *
@@ -39,10 +43,10 @@ as_device(struct fake_gadget *gadget)
 	return (libusb_device *)(void *)gadget;
 }
 
-static const struct fake_gadget *
-as_gadget(const libusb_device *device)
+static struct fake_gadget *
+as_gadget(libusb_device *device)
 {
-	return (const struct fake_gadget *)(const void *)device;
+	return (struct fake_gadget *)(void *)device;
 }
 
 static int
@@ -95,7 +99,7 @@ fake_free_device_list(libusb_device *const *list, int unref)
 }
 
 static int
-fake_get_device_descriptor(const libusb_device *device, struct libusb_device_descriptor *descriptor)
+fake_get_device_descriptor(libusb_device *device, struct libusb_device_descriptor *descriptor)
 {
 	memset(descriptor, 0, sizeof(*descriptor));
 	descriptor->idVendor = 0x0451;
@@ -104,24 +108,24 @@ fake_get_device_descriptor(const libusb_device *device, struct libusb_device_des
 }
 
 static uint8_t
-fake_get_bus_number(const libusb_device *device)
+fake_get_bus_number(libusb_device *device)
 {
-	(void)device;
-	return 1;
+	return as_gadget(device)->bus;
 }
 
 static int
-fake_get_port_numbers(const libusb_device *device, uint8_t *ports, int length)
+fake_get_port_numbers(libusb_device *device, uint8_t *ports, int length)
 {
-	(void)device;
-	assert(length >= 2);
-	ports[0] = 1;
-	ports[1] = 2;
-	return 2;
+	const struct fake_gadget *gadget = as_gadget(device);
+
+	if (length < (int)sizeof(gadget->ports))
+		return LIBUSB_ERROR_OVERFLOW;
+	memcpy(ports, gadget->ports, sizeof(gadget->ports));
+	return (int)sizeof(gadget->ports);
 }
 
 static uint8_t
-fake_get_device_address(const libusb_device *device)
+fake_get_device_address(libusb_device *device)
 {
 	return as_gadget(device)->address;
 }
@@ -149,13 +153,14 @@ fake_handle_events_timeout(const libusb_context *ctx, const struct timeval *time
 
 /* A transfer that moves no data: an IN buffer comes back zeroed, fake_bulk_rc says how it ended. */
 static int
-fake_bulk_transfer(const libusb_device_handle *handle, unsigned char endpoint,
+fake_bulk_transfer(libusb_device_handle *handle, unsigned char endpoint,
 	unsigned char *data, int length, int *actual, unsigned int timeout)
 {
-	(void)handle;
-	(void)endpoint;
-	memset(data, 0, (size_t)length);
+	if (endpoint & LIBUSB_ENDPOINT_IN)
+		memset(data, 0, (size_t)length);
 	*actual = 0;
+	fake_bulk_handle = handle;
+	fake_bulk_endpoint = endpoint;
 	fake_bulk_timeout = timeout;
 	return fake_bulk_rc;
 }
@@ -444,18 +449,22 @@ main(void)
 		legacy_uboot = false;
 	}
 	{
-		/* After the MLO the ROM's gadget has 60 s to leave the bus. */
-		struct rndis_device rndis = { 0 };
+		/* After the MLO the ROM's gadget has 60 s to leave the bus, read on its bulk-in endpoint. */
+		struct rndis_device rndis = {
+			.handle = (libusb_device_handle *)(void *)&fake_context,
+			.bulk_in = LIBUSB_ENDPOINT_IN | 1,
+		};
 
 		fake_bulk_rc = LIBUSB_ERROR_NO_DEVICE;
 		assert(wait_for_stage_disconnect(&rndis));
+		assert(fake_bulk_handle == rndis.handle && fake_bulk_endpoint == rndis.bulk_in);
 		assert(fake_bulk_timeout == 60000);
 		fake_bulk_rc = LIBUSB_ERROR_TIMEOUT;
 		assert(!wait_for_stage_disconnect(&rndis));
 	}
 	/* Once the ROM has left, the SPL gets 60 s to turn up, and the bus is polled for it. */
-	fake_rom = (struct fake_gadget){ .product = 0x6141, .address = 7 };
-	fake_spl = (struct fake_gadget){ .product = 0x6141, .address = 8 };
+	fake_rom = (struct fake_gadget){ .product = 0x6141, .address = 7, .bus = 1, .ports = { 1, 2 } };
+	fake_spl = (struct fake_gadget){ .product = 0x6141, .address = 8, .bus = 1, .ports = { 1, 2 } };
 	usb_spl = false;
 	assert(spl_handoff_after(true, 59000));
 	assert(fake_device_scans == 60 && fake_event_pumps == 0);
