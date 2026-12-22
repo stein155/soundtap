@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+/* eslint-disable max-classes-per-file -- XMLHttpRequest and FormData stand-ins */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({
-  progress: [] as { totalBytesWritten: number; totalBytesExpectedToWrite: number }[],
-  done: { uri: 'file:///cache/SoundTap-1.0.0.stu' } as { uri: string } | undefined,
-  url: '',
-}));
+interface Progress {
+  totalBytesWritten: number;
+  totalBytesExpectedToWrite: number;
+}
+const h = vi.hoisted(
+  (): { progress: Progress[]; done: { uri: string } | undefined; url: string } => ({
+    progress: [],
+    done: { uri: 'file:///cache/SoundTap-1.0.0.stu' },
+    url: '',
+  })
+);
 vi.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///cache/',
   createDownloadResumable: (
     url: string,
     _dest: string,
     _options: unknown,
-    onProgress: (p: (typeof h.progress)[number]) => void
+    onProgress: (p: Progress) => void
   ) => {
     h.url = url;
     return {
@@ -90,23 +97,29 @@ describe('fetchStu', () => {
 
 // An XMLHttpRequest the test answers by hand.
 class FakeXhr {
-  static last: FakeXhr | null = null;
-  status = 0;
-  opened: [string, string] | null = null;
-  body: FormData | null = null;
-  upload = { onprogress: null as null | ((e: { loaded: number; total: number }) => void) };
-  onload: null | (() => void) = null;
-  onerror: null | (() => void) = null;
-  constructor() {
+  public static last: FakeXhr | null = null;
+  public status = 0;
+  public opened: [string, string] | null = null;
+  public body: FormData | null = null;
+  public upload: { onprogress: null | ((e: { loaded: number; total: number }) => void) } = {
+    onprogress: null,
+  };
+  public onload: null | (() => void) = null;
+  public onerror: null | (() => void) = null;
+  public constructor() {
     FakeXhr.last = this;
   }
-  open(method: string, url: string) {
+  public open(method: string, url: string): void {
     this.opened = [method, url];
   }
-  send(body: FormData) {
+  public send(body: FormData): void {
     this.body = body;
   }
 }
+const lastXhr = (): FakeXhr => {
+  if (FakeXhr.last === null) throw new Error('no request');
+  return FakeXhr.last;
+};
 
 describe('sendStu', () => {
   const stu: Stu = {
@@ -119,8 +132,8 @@ describe('sendStu', () => {
     vi.stubGlobal(
       'FormData',
       class {
-        fields: [string, unknown][] = [];
-        append(k: string, v: unknown) {
+        public fields: [string, unknown][] = [];
+        public append(k: string, v: unknown): void {
           this.fields.push([k, v]);
         }
       }
@@ -130,7 +143,7 @@ describe('sendStu', () => {
   it('posts the file as the update page does, never counting past it', async () => {
     const seen: [number, number][] = [];
     const sent = sendStu('192.0.2.1', stu, (a, b) => seen.push([a, b]));
-    const xhr = FakeXhr.last as FakeXhr;
+    const xhr = lastXhr();
     expect(xhr.opened).toEqual(['POST', 'http://192.0.2.1:17008/update.html']);
     expect(xhr.body).toMatchObject({
       fields: [['filename', { uri: stu.uri, name: stu.name, type: 'application/octet-stream' }]],
@@ -150,7 +163,7 @@ describe('sendStu', () => {
 
   it('fails on an error status', async () => {
     const sent = sendStu('192.0.2.1', stu, () => undefined);
-    const xhr = FakeXhr.last as FakeXhr;
+    const xhr = lastXhr();
     xhr.status = 500;
     xhr.onload?.();
     await expect(sent).rejects.toThrow('HTTP 500');
@@ -158,7 +171,7 @@ describe('sendStu', () => {
 
   it('fails when the connection breaks', async () => {
     const sent = sendStu('192.0.2.1', stu, () => undefined);
-    (FakeXhr.last as FakeXhr).onerror?.();
+    lastXhr().onerror?.();
     await expect(sent).rejects.toThrow('the connection broke');
   });
 });

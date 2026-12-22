@@ -90,14 +90,14 @@ export function detectInitialLang(): string {
 
 const interpolate = (text: string, vars?: Vars) =>
   vars
-    ? text.replace(/\{(\w+)\}/g, (match, name: string) =>
+    ? text.replace(/\{(?<name>\w+)\}/gu, (match, name: string) =>
         name in vars ? String(vars[name]) : match
       )
     : text;
 
 export function makeT(lang: string): TranslateFn {
   const messages: Partial<Messages> = MESSAGES[lang] ?? en;
-  return (key, vars) => interpolate(messages[key] ?? en[key] ?? key, vars);
+  return (key, vars) => interpolate(messages[key] ?? en[key], vars);
 }
 
 export interface I18n {
@@ -110,7 +110,9 @@ export interface I18n {
 export const I18nContext = createContext<I18n>({
   t: makeT(DEFAULT_LANG),
   lang: DEFAULT_LANG,
-  setLang: () => {},
+  setLang: () => {
+    // Outside a provider there is no language to change.
+  },
   langFailed: false,
 });
 export const useI18n = (): I18n => useContext(I18nContext);

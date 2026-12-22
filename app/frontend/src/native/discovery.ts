@@ -23,23 +23,28 @@ export interface FoundSpeaker extends Target {
   model: string;
 }
 
-// soundtapd's registry and device proxy are IPv4 only (ADR 0043), and so is the app. An
-// announcement is input from the LAN: take the first IPv4 address of either list that is in
-// the scope of lib/speakerAddress.ts, so one out of scope never hides a usable one.
-function ipv4Of(s: Service): string | null {
+// An announcement is input from the LAN: its address lists and TXT record can be missing,
+// whatever the module's typings say.
+type Announced = Omit<Service, 'ipv4' | 'addresses' | 'txt'> &
+  Partial<Pick<Service, 'ipv4' | 'addresses' | 'txt'>>;
+
+// soundtapd's registry and device proxy are IPv4 only (ADR 0043), and so is the app. Take the
+// first IPv4 address of either list that is in the scope of lib/speakerAddress.ts, so one out
+// of scope never hides a usable one.
+function ipv4Of(s: Announced): string | null {
   return [...(s.ipv4 ?? []), ...(s.addresses ?? [])].find(isSpeakerIPv4) ?? null;
 }
 
-function speakerOf(s: Service): FoundSpeaker | null {
+function speakerOf(s: Announced): FoundSpeaker | null {
   const ip = ipv4Of(s);
   if (!ip || !Number.isInteger(s.port) || s.port < 1 || s.port > 65535) return null;
   return {
     service: s.name,
     ip,
     port: s.port,
-    id: s.txt?.id ?? '',
-    name: s.txt?.name || s.name,
-    model: s.txt?.model ?? '',
+    id: s.txt?.['id'] ?? '',
+    name: s.txt?.['name'] || s.name,
+    model: s.txt?.['model'] ?? '',
   };
 }
 
@@ -72,14 +77,15 @@ function browseType(
   zc.on('error', () => {
     /* a failed resolve: the speaker is announced again and tried again then */
   });
-  zc.checkLocalNetworkAccess({ type })
+  void zc
+    .checkLocalNetworkAccess({ type })
     .catch((): Access => 'unknown')
     .then((a) => {
       if (stopped) return;
       onAccess?.(a);
       // The owner refused: a scan would only fail, and the screen says how to allow it.
       if (a === 'denied') return;
-      zc.scan(type, 'tcp', 'local.');
+      zc.scan({ type, protocol: 'tcp', domain: 'local.' });
     });
   return () => {
     stopped = true;

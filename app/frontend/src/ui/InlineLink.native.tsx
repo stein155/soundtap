@@ -15,7 +15,9 @@ export function InlineLink({
     <Text
       role="link"
       style={{ textDecorationLine: 'underline' }}
-      onPress={() => void Linking.openURL(href)}
+      onPress={() => {
+        void Linking.openURL(href);
+      }}
     >
       {children}
     </Text>

@@ -41,7 +41,7 @@ function keep(key: string, kept: Kept): void {
   blurred.delete(key);
   blurred.set(key, kept);
   const oldest = blurred.keys().next();
-  if (blurred.size > KEEP && !oldest.done) blurred.delete(oldest.value);
+  if (blurred.size > KEEP && oldest.done !== true) blurred.delete(oldest.value);
 }
 
 // The picture blurred as the web's filter blurs it (blur.ts), as a PNG to draw, and whether
@@ -56,10 +56,17 @@ function useBlurred(uri: string, fit: PictureProps['fit'], blur: number, box: Bo
   const w = box ? BLUR_WIDTH : 0;
   const h = box ? Math.max(1, Math.round((BLUR_WIDTH * box.h) / box.w)) : 0;
   const sigma = box ? (blur * BLUR_WIDTH) / box.w : 0;
+  // Another picture: the one worked out before for it shows at once, set while rendering as
+  // state that follows a prop is.
+  const [shownKey, setShownKey] = useState(key);
+  if (shownKey !== key) {
+    setShownKey(key);
+    const kept = blurred.get(key);
+    if (kept && kept.png !== shown?.png) setShown({ png: kept.png, fresh: false });
+  }
   useEffect(() => {
     const kept = blurred.get(key);
-    if (kept) setShown((now) => (now?.png === kept.png ? now : { png: kept.png, fresh: false }));
-    if (!w || (kept && kept.w === w && kept.h === h)) return undefined;
+    if (w === 0 || (kept?.w === w && kept.h === h)) return undefined;
     let stale = false;
     void readPixels(uri).then((pixels) => {
       if (stale || !pixels) return;

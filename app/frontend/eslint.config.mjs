@@ -348,7 +348,11 @@ export default tseslint.config(
   {
     // The web's side of a twin whose app side draws (Splash.native.tsx): Metro picks a twin
     // by its extension before its platform, so both are .tsx even where the web's has no JSX.
-    files: ['src/shell/Splash.tsx', 'src/shell/SystemBars.tsx'],
+    files: [
+      'src/shell/Splash.tsx',
+      'src/shell/SystemBars.tsx',
+      'src/components/organisms/AddSpeaker/appInstall.tsx',
+    ],
     rules: { 'react/jsx-filename-extension': 'off' },
   },
   {

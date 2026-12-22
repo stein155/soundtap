@@ -2,15 +2,15 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // The same drawings as index.tsx, drawn with react-native-svg in the app.
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useDarkScheme } from '../../../ui/scheme';
 import { nativeSvg } from '../../../ui/svg.native';
 import { Defs, St10, St20, St300, Wla } from './drawings';
 import { modelKey } from './model';
 
-export function ModelArt({ model }: { model?: string }) {
+export function ModelArt({ model }: { readonly model?: string | undefined }): ReactNode {
   const k = modelKey(model);
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const id = useId().replace(/[^a-zA-Z0-9]/gu, '');
   const fill = (name: string) => `url(#${id}${name})`;
   const lifted = useDarkScheme();
   return nativeSvg(

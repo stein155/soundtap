@@ -29,4 +29,14 @@ describe('soundtap/no-leaked-string', () => {
     expect(await leaks('on && <b>{label}</b>')).toEqual([]);
     expect(await leaks('Boolean(note) && <b>{note}</b>')).toEqual([]);
   });
+
+  it.each(['src/native/FirstStart.tsx', 'src/shell/Splash.native.tsx'])(
+    "checks the phone app's %s too",
+    async (file) => {
+      const eslint = new ESLint();
+      expect(await eslint.isPathIgnored(file)).toBe(false);
+      const rules = (await eslint.calculateConfigForFile(file))?.rules ?? {};
+      expect([rules['soundtap/no-leaked-string']].flat()[0]).toBe(2);
+    }
+  );
 }, 120_000);

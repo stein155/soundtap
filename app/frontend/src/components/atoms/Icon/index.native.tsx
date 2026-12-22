@@ -9,7 +9,7 @@ import { navigationIcons } from './navigation';
 import { playbackIcons } from './playback';
 import { settingsIcons } from './settings';
 import { sourcesIcons } from './sources';
-import type { IconSpec, SvgAttrs } from './svg';
+import { drawAll, type IconSpec, type SvgAttrs } from './svg';
 
 const specs = {
   ...playbackIcons,
@@ -25,13 +25,11 @@ type IconComponent = (p: SvgAttrs) => ReactNode;
 
 const draw =
   ({ svg, body }: IconSpec): IconComponent =>
-  (p) =>
+  (p): ReactNode =>
     nativeSvg(
       <svg {...svg} {...p}>
         {body}
       </svg>
     );
 
-export const Icon = Object.fromEntries(
-  Object.entries(specs).map(([name, spec]) => [name, draw(spec)])
-) as Record<IconName, IconComponent>;
+export const Icon = drawAll(specs, draw);

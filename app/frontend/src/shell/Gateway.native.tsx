@@ -2,25 +2,18 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useEffectEvent, useState, type ReactElement, type ReactNode } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button } from '../components/atoms/Button';
-import { Spinner } from '../components/atoms/Spinner';
-import { ModelArt } from '../components/molecules/ModelArt';
-import { useDrawingDisc } from '../components/molecules/ModelArt/disc';
+import { AppState, ScrollView, View } from 'react-native';
 import { o } from '../components/organisms/OfflinePage/look';
-import { useI18n } from '../lib/i18n';
 import { addNetworkStateListener, getIpAddressAsync } from 'expo-network';
 import { setTargetDevice } from '../lib/base';
 import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
-import { Tap } from '../ui/Tap';
-import { color, inheritFont, radius, weight } from '../ui/tokens';
-import { appT } from '../native/appMessages';
-import { stockInfo, type StockSpeaker } from '../lib/install/stock';
+import { stockInfo } from '../lib/install/stock';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
 import { AddressPage, answers, stillThere } from './gatewayParts';
+import { SpeakerList, type Stock } from './gatewayList';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
 // it. Here the last gateway is just one candidate alongside the current network's speakers.
@@ -31,74 +24,6 @@ const WELCOMED_PREF = 'soundtap.welcomed';
 const PATIENCE_MS = 6000;
 const CHECK_MS = 15000;
 const SCAN_AFTER_MS = 1500;
-
-const s = StyleSheet.create({
-  top: { paddingTop: 64, paddingBottom: 20, paddingHorizontal: 16, backgroundColor: color.surface },
-  title: {
-    ...inheritFont,
-    ...weight(600),
-    fontSize: 26,
-    letterSpacing: 26 * -0.018,
-    color: color.ink,
-  },
-  searching: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  sub: { ...inheritFont, fontSize: 13, color: color.ink3 },
-  section: {
-    ...inheritFont,
-    ...weight(700),
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-    fontSize: 13,
-    letterSpacing: 0.5,
-    color: color.ink2,
-    backgroundColor: color.surface3,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    minHeight: 64,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    backgroundColor: color.surface,
-  },
-  rowLine: { borderTopWidth: 1, borderTopColor: color.border },
-  thumb: {
-    width: 44,
-    height: 44,
-    padding: 6,
-    borderRadius: 22,
-    backgroundColor: color.surface2,
-  },
-  rowText: { flex: 1, minWidth: 0 },
-  rowName: { ...inheritFont, ...weight(600), fontSize: 15, color: color.ink },
-  rowSub: { ...inheritFont, fontSize: 12, color: color.ink3 },
-  install: {
-    minHeight: 36,
-    paddingHorizontal: 14,
-    borderRadius: radius,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: color.ink,
-  },
-  installText: {
-    ...inheritFont,
-    ...weight(700),
-    fontSize: 11,
-    letterSpacing: 0.2,
-    textTransform: 'uppercase',
-    color: color.bg,
-  },
-  bone: { backgroundColor: color.surface2, borderRadius: 4 },
-  note: {
-    ...inheritFont,
-    marginTop: 12,
-    marginHorizontal: 16,
-    fontSize: 12,
-    lineHeight: 18,
-    color: color.ink3,
-  },
-});
 
 const pinned = process.env['EXPO_PUBLIC_SOUNDTAP_GATEWAY'];
 // A development build may skip the mDNS searches, so it never finds the owner's own
@@ -129,11 +54,84 @@ function useNetwork(active: string | null, restart: () => void): void {
   }, [active]);
 }
 
-// A speaker that still runs Bose's software, as the search found it.
-interface Stock {
-  service: string;
-  ip: string;
-  speaker: StockSpeaker | null;
+// A speaker joins the list once: by its address, or by its ID at another address.
+function withStock(list: Stock[], item: Stock): Stock[] {
+  const id = item.speaker?.deviceID ?? '';
+  const known = list.some((x) => x.ip === item.ip || (id !== '' && x.speaker?.deviceID === id));
+  return known ? list : [...list, item];
+}
+
+interface Tell {
+  // A SoundTap speaker answered at this origin.
+  accept: (origin: string) => void;
+  slow: () => void;
+  stale: (origin: string) => void;
+  access: (value: Access) => void;
+  stock: (update: (list: Stock[]) => Stock[]) => void;
+}
+
+// One round of the search: the kept gateway, mDNS and, a little later, the phone's /24.
+// Returns its stop.
+function search(tell: Tell): () => void {
+  let done = false;
+  const accept = (origin: string): void => {
+    if (done) return;
+    done = true;
+    tell.accept(origin);
+  };
+  const kept = readPref(GATEWAY_PREF);
+  if (kept) {
+    void answers(kept).then((ok) => {
+      if (ok) accept(kept);
+      else if (!done) tell.stale(kept);
+    });
+  }
+  const timer = setTimeout(() => {
+    tell.slow();
+    if (kept && readPref(GATEWAY_PREF) === kept) tell.stale(kept);
+  }, PATIENCE_MS);
+  const stop = noMdns
+    ? () => undefined
+    : browse({
+        onFound: (sp) => {
+          const origin = sp.port === 80 ? `http://${sp.ip}` : `http://${sp.ip}:${sp.port}`;
+          void answers(origin).then((ok) => {
+            if (ok) accept(origin);
+          });
+        },
+        onLost: () => undefined,
+        onAccess: (value) => {
+          if (!done) tell.access(value);
+        },
+      });
+  const add = (item: Stock): void => {
+    if (done || !item.speaker) return;
+    tell.stock((list) => withStock(list, item));
+  };
+  const stopStock = noMdns
+    ? () => undefined
+    : browseStock({
+        onFound: ({ service, ip }) => {
+          void stockInfo(ip).then((speaker) => add({ service, ip, speaker }));
+        },
+        onLost: (service) => tell.stock((list) => list.filter((x) => x.service !== service)),
+      });
+  const scan = setTimeout(() => {
+    void scanNetwork(
+      (ip, speaker) => add({ service: `scan:${ip}`, ip, speaker }),
+      async (origin, ms) => {
+        if (await answers(origin, ms)) accept(origin);
+      },
+      () => done
+    );
+  }, SCAN_AFTER_MS);
+  return () => {
+    done = true;
+    stop();
+    stopStock();
+    clearTimeout(timer);
+    clearTimeout(scan);
+  };
 }
 
 function useGateway(searching: boolean) {
@@ -143,7 +141,7 @@ function useGateway(searching: boolean) {
   const [stock, setStock] = useState<Stock[]>([]);
   const [access, setAccess] = useState<Access>('unknown');
   const [stale, setStale] = useState<string | null>(null);
-  const restart = () => {
+  const restart = (): void => {
     setStock([]);
     setSlow(false);
     setStale(null);
@@ -152,13 +150,13 @@ function useGateway(searching: boolean) {
     setRound((n) => n + 1);
   };
   useNetwork(active, restart);
-  const forget = () => {
+  const forget = (): void => {
     removePref(GATEWAY_PREF);
     removePref(PREF.rooms);
     setTargetDevice('');
     setStale(null);
   };
-  const connect = (origin: string) => {
+  const connect = (origin: string): void => {
     if (origin !== readPref(GATEWAY_PREF)) forget();
     setGateway(origin);
     writePref(GATEWAY_PREF, origin);
@@ -167,139 +165,29 @@ function useGateway(searching: boolean) {
   const found = useEffectEvent(connect);
   useEffect(() => {
     if (active || !searching || pinned) return undefined;
-    let done = false;
-    const accept = (origin: string) => {
-      if (done) return;
-      done = true;
-      found(origin);
-    };
-    const kept = readPref(GATEWAY_PREF);
-    if (kept) {
-      void answers(kept).then((ok) => {
-        if (ok) accept(kept);
-        else if (!done) setStale(kept);
-      });
-    }
-    const timer = setTimeout(() => {
-      setSlow(true);
-      if (kept && readPref(GATEWAY_PREF) === kept) setStale(kept);
-    }, PATIENCE_MS);
-    const stop = noMdns
-      ? () => undefined
-      : browse({
-          onFound: (sp) => {
-            const origin = sp.port === 80 ? `http://${sp.ip}` : `http://${sp.ip}:${sp.port}`;
-            void answers(origin).then((ok) => {
-              if (ok) accept(origin);
-            });
-          },
-          onLost: () => undefined,
-          onAccess: (value) => {
-            if (!done) setAccess(value);
-          },
-        });
-    const add = (item: Stock) => {
-      if (done || !item.speaker) return;
-      setStock((list) =>
-        list.some(
-          (x) =>
-            x.ip === item.ip ||
-            (item.speaker?.deviceID && x.speaker?.deviceID === item.speaker.deviceID)
-        )
-          ? list
-          : [...list, item]
-      );
-    };
-    const stopStock = noMdns
-      ? () => undefined
-      : browseStock({
-          onFound: ({ service, ip }) => {
-            void stockInfo(ip).then((speaker) => add({ service, ip, speaker }));
-          },
-          onLost: (service) => setStock((list) => list.filter((x) => x.service !== service)),
-        });
-    const scan = setTimeout(() => {
-      void scanNetwork(
-        (ip, speaker) => add({ service: `scan:${ip}`, ip, speaker }),
-        async (origin, ms) => {
-          if (await answers(origin, ms)) accept(origin);
-        },
-        () => done
-      );
-    }, SCAN_AFTER_MS);
-    return () => {
-      done = true;
-      stop();
-      stopStock();
-      clearTimeout(timer);
-      clearTimeout(scan);
-    };
+    return search({
+      accept: (origin) => found(origin),
+      slow: () => setSlow(true),
+      stale: setStale,
+      access: setAccess,
+      stock: setStock,
+    });
   }, [active, searching, round]);
   return { active, slow, stock, access, connect, stale, forget, restart };
 }
 
-function Bone({ width, height }: { width: number; height: number }): ReactElement {
-  return <View style={[s.bone, { width, height }]} />;
-}
-
-// A row still being looked for.
-function Pending({ line }: { readonly line: boolean }): ReactElement {
-  return (
-    <View aria-hidden style={[s.row, line && s.rowLine]}>
-      <View style={[s.bone, { width: 44, height: 44, borderRadius: 22 }]} />
-      <View style={{ gap: 8 }}>
-        <Bone width={120} height={12} />
-        <Bone width={180} height={10} />
-      </View>
-    </View>
-  );
-}
-
-function StockRow({
-  item,
-  line,
-  onInstall,
-}: {
-  readonly item: Stock;
-  readonly line: boolean;
-  readonly onInstall: () => void;
-}): ReactElement {
-  const { lang } = useI18n();
-  const at = appT(lang);
-  const name = item.speaker?.name ?? item.ip;
-  const lift = useDrawingDisc();
-  return (
-    <View style={[s.row, line && s.rowLine]}>
-      <View aria-hidden style={[s.thumb, lift]}>
-        <ModelArt model={item.speaker?.type} />
-      </View>
-      <View style={s.rowText}>
-        <Text style={s.rowName} numberOfLines={1}>
-          {name}
-        </Text>
-        {item.speaker?.type ? <Text style={s.rowSub}>{item.speaker.type}</Text> : null}
-      </View>
-      <Tap label={`${at('install')} ${name}`} onPress={onInstall} style={s.install}>
-        <Text style={s.installText}>{at('install')}</Text>
-      </Tap>
-    </View>
-  );
-}
-
 // Draws the app once a gateway is known; until then the welcome (very first start), then the
-// search: SoundTap speakers open at once, Bose ones are listed to install.
+// search.
 type Intro = 'welcome' | 'permission' | null;
 
 export function Gateway({ children }: { readonly children: ReactNode }): ReactElement {
-  const { lang, t } = useI18n();
-  const at = appT(lang);
   const [intro, setIntro] = useState<Intro>(() =>
     pinned || readPref(GATEWAY_PREF) || readPref(WELCOMED_PREF) ? null : 'welcome'
   );
   const [installing, setInstalling] = useState<InstallTarget | null>(null);
   const [typing, setTyping] = useState(false);
   const { active, slow, stock, access, connect, stale, forget, restart } = useGateway(
-    intro === null && !installing && !typing
+    intro === null && installing === null && !typing
   );
   if (active) {
     if (pinned) setGateway(pinned);
@@ -318,73 +206,28 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   }
   if (typing) return <AddressPage onBack={() => setTyping(false)} onFound={connect} />;
   if (access === 'denied') return <Denied onAddress={() => setTyping(true)} />;
-  const wizard = installing !== null && (
-    <InstallWizard
-      target={installing}
-      onClose={() => setInstalling(null)}
-      onDone={(origin) => {
-        setInstalling(null);
-        connect(origin);
-      }}
-    />
-  );
   return (
     <ScrollView style={o.page} contentContainerStyle={{ flexGrow: 1 }}>
-      <View style={s.top}>
-        <Text role="heading" aria-level={1} style={s.title}>
-          {at('yourSpeakers')}
-        </Text>
-        {!slow && (
-          <View role="status" style={s.searching}>
-            <Spinner small />
-            <Text style={s.sub}>{at('searching')}</Text>
-          </View>
-        )}
-      </View>
-      {Boolean(stale) && (
-        <View style={s.row}>
-          <View style={s.rowText}>
-            <Text style={s.rowName}>{stale}</Text>
-            <Text style={s.rowSub}>{t('offline')}</Text>
-          </View>
-          <Button variant="ghost" onPress={forget}>
-            {t('wifiForget')}
-          </Button>
-        </View>
-      )}
-      {stock.length > 0 && (
-        <Text role="heading" aria-level={2} style={s.section}>
-          {at('withBose')}
-        </Text>
-      )}
-      {stock.map((item, i) => (
-        <StockRow
-          key={item.ip}
-          item={item}
-          line={i > 0}
-          onInstall={() => setInstalling({ ip: item.ip, speaker: item.speaker })}
+      <SpeakerList
+        slow={slow}
+        stale={stale}
+        stock={stock}
+        onForget={forget}
+        onRestart={restart}
+        onInstall={(item) => setInstalling({ ip: item.ip, speaker: item.speaker })}
+        onUnseen={() => setInstalling('unseen')}
+        onAddress={() => setTyping(true)}
+      />
+      {installing !== null && (
+        <InstallWizard
+          target={installing}
+          onClose={() => setInstalling(null)}
+          onDone={(origin) => {
+            setInstalling(null);
+            connect(origin);
+          }}
         />
-      ))}
-      {!slow && <Pending line={stock.length > 0} />}
-      {!slow && stock.length === 0 && <Pending line />}
-      {!slow && stock.length === 0 && <Pending line />}
-      <Text style={s.note}>
-        {stock.length > 0 ? at('boseOnlyNote') : at(slow ? 'noSpeakersFound' : 'opensAtOnce')}
-      </Text>
-      <View style={[o.actions, { marginTop: 'auto', paddingHorizontal: 16, paddingBottom: 28 }]}>
-        {slow && (
-          <Button variant="ghost" style={o.other} onPress={restart}>
-            {t('wifiSearchAgain')}
-          </Button>
-        )}
-        <Button variant="ghost" style={o.other} onPress={() => setInstalling('unseen')}>
-          {at('notListed')}
-        </Button>
-        <Button variant="ghost" style={o.other} onPress={() => setTyping(true)}>
-          {at('addByAddress')}
-        </Button>
-      </View>
-      {wizard}
+      )}
     </ScrollView>
   );
 }

@@ -22,6 +22,7 @@ const JOIN_AFTER_MS = { upload: 60_000, network: 4 * 60_000 } as const;
 // The speaker's update page, on its setup network or at its own address.
 async function uploadPageNow(ip: string): Promise<string | null> {
   for (const host of [ip, ...SETUP_GATEWAYS].filter(Boolean)) {
+    // eslint-disable-next-line no-await-in-loop -- the first host that answers wins
     if (await uploadOpen(host)) return host;
   }
   return null;
@@ -81,9 +82,10 @@ export async function install(ip: string | null, sink: Sink, t: InstallT): Promi
     sink.phase({ kind: 'restart', via });
     const since = Date.now();
     let asked = false;
-    let at: string | null = null;
-    await until(sink, RESTART_WAIT_MS, async () => {
+    let at = '';
+    const back = await until(sink, RESTART_WAIT_MS, async () => {
       for (const h of new Set([host, ip ?? host, SOUNDTAP_AP])) {
+        // eslint-disable-next-line no-await-in-loop -- one address after another, first wins
         if (await runsSoundTap(h)) {
           at = h;
           return true;
@@ -95,7 +97,7 @@ export async function install(ip: string | null, sink: Sink, t: InstallT): Promi
       }
       return false;
     });
-    if (at !== null) {
+    if (back) {
       sink.log(t('logDone', { ip: at }));
       sink.phase({ kind: 'done', ip: at, via });
     }

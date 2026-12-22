@@ -23,6 +23,7 @@ interface Release {
 async function newestPackage(): Promise<{ name: string; url: string; size: number }> {
   const r = await fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- GitHub's REST API fixes this shape, and every field read is optional or tested
   const releases = (await r.json()) as Release[];
   for (const rel of releases) {
     if (rel.draft === true) continue;
@@ -48,7 +49,7 @@ export async function fetchStu(onPercent: (p: number) => void): Promise<Stu> {
 
 // Sends the package as the update page's form does (field "filename"), reporting the bytes
 // sent as they go. Bose's updater answers once it has the whole file.
-export function sendStu(
+export async function sendStu(
   host: string,
   stu: Stu,
   onProgress: (sent: number, total: number) => void
@@ -66,6 +67,8 @@ export function sendStu(
       xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`));
     xhr.onerror = () => reject(new Error('the connection broke'));
     const form = new FormData();
+    // React Native's FormData sends a file named by its uri; the DOM typing knows only Blob.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
     form.append('filename', {
       uri: stu.uri,
       name: stu.name,

@@ -39,6 +39,9 @@ export function Picker<V extends string>({
   onChange,
   disabled,
   style,
+  // The app draws no focus ring around a picker, so it has no use for these.
+  focusedStyle: _focusedStyle,
+  onFocusChange: _onFocusChange,
 }: PickerProps<V> & {
   readonly style: StyleProp<ViewStyle>;
   readonly focusedStyle: StyleProp<ViewStyle>;

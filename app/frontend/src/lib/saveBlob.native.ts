@@ -14,12 +14,12 @@ export async function saveBlob(blob: Blob, name: string): Promise<void> {
   const data = await bytes(blob);
   if (Platform.OS === 'android') {
     const folder = await Directory.pickDirectoryAsync();
-    folder.createFile(name, blob.type || 'application/zip').write(data);
+    await folder.createFile(name, blob.type || 'application/zip').write(data);
     return;
   }
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
-  file.write(data);
+  await file.write(data);
   await Share.share({ url: file.uri });
 }

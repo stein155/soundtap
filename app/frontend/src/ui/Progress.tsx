@@ -4,8 +4,8 @@
 import type { ReactElement } from 'react';
 import { unstable_createElement, type StyleProp, type ViewStyle } from 'react-native';
 
-// The browser's own progress bar, styled as React Native styles are. Progress.native.tsx
-// draws the app's.
+// The browser's own progress bar, styled as React Native styles are. Only the web uploads
+// firmware: the app's FirmwareUpload sends the owner to the web page.
 export function Progress({
   value,
   max,

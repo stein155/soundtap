@@ -18,7 +18,7 @@ const s = StyleSheet.create({
 
 // A touch target of at least 44×44 (Apple HIG, WCAG 2.5.5) around a control drawn
 // smaller: an invisible box centred on it takes the taps, the look stays. The control
-// must be positioned. In the app Tap's hitSlop does this (HitArea.native.tsx).
+// must be positioned. In the app Tap's hitSlop does this (HitArea.native.ts).
 export function HitArea(): ReactElement {
   return <View style={s.area} />;
 }

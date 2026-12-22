@@ -33,3 +33,22 @@ export const capped = (strokeWidth = '1.6'): SvgAttrs => ({
 
 // A filled glyph on the 24px grid.
 export const solid: SvgAttrs = { viewBox: '0 0 24 24', fill: 'currentColor' };
+
+// Whether every icon of the set was drawn.
+function drewAll<K extends string, C>(
+  all: Record<K, IconSpec>,
+  drawn: Partial<Record<K, C>>
+): drawn is Record<K, C> {
+  return Object.keys(all).every((name) => name in drawn);
+}
+
+// Every spec of a set as a component, under the same names: the web's and the app's.
+export function drawAll<K extends string, C>(
+  all: Record<K, IconSpec>,
+  draw: (spec: IconSpec) => C
+): Record<K, C> {
+  const drawn: Partial<Record<K, C>> = {};
+  for (const name in all) if (Object.hasOwn(all, name)) drawn[name] = draw(all[name]);
+  if (!drewAll(all, drawn)) throw new Error('an icon was not drawn');
+  return drawn;
+}

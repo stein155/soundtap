@@ -224,7 +224,13 @@ export function Denied({ onAddress }: { readonly onAddress: () => void }): React
     <Page
       actions={
         <>
-          <Tap onPress={() => void Linking.openSettings()} style={o.primary} preferredFocus>
+          <Tap
+            onPress={() => {
+              void Linking.openSettings();
+            }}
+            style={o.primary}
+            preferredFocus
+          >
             <Text style={o.primaryText}>{at('openSettings')}</Text>
           </Tap>
           <Button variant="ghost" style={o.other} onPress={onAddress}>

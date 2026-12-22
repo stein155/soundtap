@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { useReducedMotion } from '../ui/motion.native';
@@ -59,7 +59,7 @@ function Logo(): ReactElement {
 }
 
 export function Splash({ ready }: { readonly ready: boolean }): ReactElement | null {
-  const at = useRef(new Animated.Value(0)).current;
+  const [at] = useState(() => new Animated.Value(0));
   const quiet = useReducedMotion();
   const { height } = useWindowDimensions();
   const [gone, setGone] = useState(false);
@@ -68,7 +68,7 @@ export function Splash({ ready }: { readonly ready: boolean }): ReactElement | n
     const out = Animated.timing(at, {
       toValue: 1,
       duration: quiet ? QUIET_MS : OUT_MS,
-      easing: quiet ? Easing.linear : Easing.out(Easing.cubic),
+      easing: quiet ? (t: number) => Easing.linear(t) : Easing.out((t) => Easing.cubic(t)),
       useNativeDriver: true,
     });
     out.start(() => setGone(true));

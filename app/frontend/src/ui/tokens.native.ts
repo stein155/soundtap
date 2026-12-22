@@ -6,7 +6,8 @@
 import { Appearance, Platform } from 'react-native';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 
-export const css = (value: string) => value as unknown as number;
+// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- React Native's style types take a number where the web's take a CSS string
+export const css = (value: string): number => value as unknown as number;
 
 const light = {
   bg: '#f9f9f9',
@@ -137,24 +138,25 @@ export const mono = { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' 
 const edge = initialWindowMetrics?.insets ?? { top: 0, bottom: 0 };
 export const insetTop = edge.top;
 export const insetBottom = edge.bottom;
-export const safeTop = (px: number) => px + insetTop;
-export const safeBottom = (px: number) => px + insetBottom;
-export const safeBottomPad = (px: number, clear: number) => px + Math.max(0, insetBottom - clear);
-export const pullBottom = (px: number) => -px - insetBottom;
+export const safeTop = (px: number): number => px + insetTop;
+export const safeBottom = (px: number): number => px + insetBottom;
+export const safeBottomPad = (px: number, clear: number): number =>
+  px + Math.max(0, insetBottom - clear);
+export const pullBottom = (px: number): number => -px - insetBottom;
 
 // The docked bars stand in the app's column, under the page: the page ends at their top,
 // whatever height they have (a 62 or 64 point player, the speaker bar, the safe area under
 // it), where a page padded by the web's 128 px ended a little off it. Nothing to leave
 // room for beyond `px` (tokens.ts).
 export const docked = {};
-export const dockRoom = (px: number) => px;
+export const dockRoom = (px: number): number => px;
 
 export const blurEmptyTint = isDark ? 0 : 1;
 
 export const fade = {};
 export const noOutline = {};
 export const noAppearance = {};
-export const currentColour = (_c: string) => ({});
+export const currentColour = (_c: string): Record<string, never> => ({});
 export const fadeColours = {};
 export const fadeIn = {};
 export const easeTransform = {};
@@ -165,7 +167,7 @@ export const ellipsis = {};
 export const wrapNormal = {};
 export const normalLeading = undefined;
 export const pretty = {};
-export const leading = (size: number, ratio: number) => size * ratio;
+export const leading = (size: number, ratio: number): number => size * ratio;
 export const gutter = 16;
 export const bleed = -16;
 export const radius = 7;
@@ -188,11 +190,14 @@ const FONT = {
 };
 // Android pads a line above and below by the font's own extra room unless told not to: the
 // web (and iOS) set a line in the font's height, so without this every line stands taller.
-export const weight = (w: 400 | 500 | 600 | 700) => ({
+export const weight = (
+  w: 400 | 500 | 600 | 700
+): { fontFamily: string; includeFontPadding: boolean } => ({
   fontFamily: FONT[w],
   includeFontPadding: false,
 });
 // The same files, to load at start where the build has not embedded them (Expo Go).
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-type-assertion -- Metro hands a bundled file over as an asset number */
 export const fontFiles = {
   [FONT[400]]:
     require('@expo-google-fonts/montserrat/400Regular/Montserrat_400Regular.ttf') as number,
@@ -202,6 +207,7 @@ export const fontFiles = {
     require('@expo-google-fonts/montserrat/600SemiBold/Montserrat_600SemiBold.ttf') as number,
   [FONT[700]]: require('@expo-google-fonts/montserrat/700Bold/Montserrat_700Bold.ttf') as number,
 };
+/* eslint-enable @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-type-assertion */
 // The app has no inheritance of type: text that takes its parent's on the web is the
 // regular weight here, which is what the web's parents give it.
 export const inheritFont = weight(400);
@@ -233,7 +239,11 @@ export const noteIntro = {
 
 // A text input's edge inside its box. Android draws no inset shadow on an input, so the
 // app draws a border, and keeps the text where it was by taking the same off the padding.
-export const inputEdge = (px: number, colour: string, pad: number) => ({
+export const inputEdge = (
+  px: number,
+  colour: string,
+  pad: number
+): { borderWidth: number; borderColor: string; paddingHorizontal: number } => ({
   borderWidth: px,
   borderColor: colour,
   paddingHorizontal: pad - px,
@@ -244,7 +254,15 @@ export const fieldLead = { marginTop: 22 };
 
 export const gutterOf = (_px: number): Record<string, never> => ({});
 
-export const textShade = (y: number, blur: number, alpha: number) => ({
+export const textShade = (
+  y: number,
+  blur: number,
+  alpha: number
+): {
+  textShadowColor: string;
+  textShadowOffset: { width: number; height: number };
+  textShadowRadius: number;
+} => ({
   textShadowColor: `rgba(0, 0, 0, ${alpha})`,
   textShadowOffset: { width: 0, height: y },
   textShadowRadius: blur,
@@ -252,9 +270,9 @@ export const textShade = (y: number, blur: number, alpha: number) => ({
 
 export const ownLayer: never[] = [];
 
-export const underlineOffset = (_px: number) => ({});
+export const underlineOffset = (_px: number): Record<string, never> => ({});
 
-export const pageFilter = (_filter: string) => ({});
+export const pageFilter = (_filter: string): Record<string, never> => ({});
 
 // A box between a page's body and the Save bar at its foot: the app has no selectors to
 // find the one that holds a bar (tokens.ts), so each stretches down the page, which shows

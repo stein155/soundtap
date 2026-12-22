@@ -40,6 +40,11 @@ export const tvSkip = (): object => (isTV() ? { accessible: false, focusable: fa
 
 const OFF: TVFocusLook = { on: false, lit: false, props: {}, style: undefined, glow: null };
 
+const s = StyleSheet.create({
+  row: { backgroundColor: color.tvLit },
+  round: { backgroundColor: color.tvLitRound, borderRadius: 999 },
+});
+
 function useTVFocusOn(
   given: TVFocus | undefined,
   preferred: boolean | undefined,
@@ -105,8 +110,3 @@ export const useTVFocus: (
   focused: boolean,
   own: StyleProp<ViewStyle>
 ) => TVFocusLook = isTV() ? useTVFocusOn : () => OFF;
-
-const s = StyleSheet.create({
-  row: { backgroundColor: color.tvLit },
-  round: { backgroundColor: color.tvLitRound, borderRadius: 999 },
-});

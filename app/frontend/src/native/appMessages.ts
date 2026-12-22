@@ -148,9 +148,10 @@ const messages: Record<string, Partial<Record<AppKey, string>>> = {
 };
 
 // A TV says so where a phone would: its own line for a key that has one (…TV).
+const isKey = (key: string): key is AppKey => key in appEn;
 const onTV = (key: AppKey): AppKey => {
   const tv = `${key}TV`;
-  return isTV() && tv in appEn ? (tv as AppKey) : key;
+  return isTV() && isKey(tv) ? tv : key;
 };
 
 export function appT(lang: string): (key: AppKey) => string {

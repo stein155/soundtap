@@ -3,6 +3,7 @@
 
 // Just enough PNG for the app to read a picture's pixels and hand a drawn one back
 // (ui/pixels.native.tsx): 8-bit RGB or RGBA in, RGBA out, no interlacing.
+/* eslint-disable no-bitwise -- PNG's filters and its CRC are byte arithmetic */
 import { unzlibSync, zlibSync } from 'fflate';
 
 export interface Pixels {
@@ -13,6 +14,8 @@ export interface Pixels {
 }
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+// Colour type 2 is RGB, 6 RGBA.
+const CHANNELS: Record<number, number> = { 2: 3, 6: 4 };
 
 const u32 = (b: Uint8Array, i: number) =>
   ((b[i] ?? 0) * 0x1000000 + ((b[i + 1] ?? 0) << 16) + ((b[i + 2] ?? 0) << 8) + (b[i + 3] ?? 0)) >>>
@@ -39,16 +42,24 @@ function chunks(png: Uint8Array): Header | null {
     if (type === 'IHDR') {
       width = u32(body, 0);
       height = u32(body, 4);
-      // Bit depth 8 only; colour type 2 is RGB, 6 RGBA. Interlaced pictures are not read.
+      // Bit depth 8 only. Interlaced pictures are not read.
       if (body[8] !== 8 || body[12] !== 0) return null;
-      channels = body[9] === 6 ? 4 : body[9] === 2 ? 3 : 0;
+      channels = CHANNELS[body[9] ?? 0] ?? 0;
     } else if (type === 'IDAT') parts.push(body);
     at += 12 + size;
   }
-  if (!width || !height || !channels) return null;
-  const data = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  parts.reduce((at, p) => (data.set(p, at), at + p.length), 0);
-  return { width, height, channels, data };
+  if (width === 0 || height === 0 || channels === 0) return null;
+  return { width, height, channels, data: joined(parts) };
+}
+
+function joined(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
 }
 
 // The Paeth predictor of the PNG spec.
@@ -96,7 +107,7 @@ export function decodePng(png: Uint8Array): Pixels | null {
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  for (let k = 0; k < 8; k++) c = (c & 1) === 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
   return c >>> 0;
 });
 
@@ -126,15 +137,12 @@ export function encodePng({ width, height, rgba }: Pixels): Uint8Array {
   const raw = new Uint8Array(height * (width * 4 + 1));
   for (let y = 0; y < height; y++)
     raw.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
-  const parts = [
+  return joined([
     new Uint8Array(SIGNATURE),
     chunk('IHDR', head),
     chunk('IDAT', zlibSync(raw)),
     chunk('IEND', new Uint8Array(0)),
-  ];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  parts.reduce((at, p) => (out.set(p, at), at + p.length), 0);
-  return out;
+  ]);
 }
 
 export function fromBase64(text: string): Uint8Array {

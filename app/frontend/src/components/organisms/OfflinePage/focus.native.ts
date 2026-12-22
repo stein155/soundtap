@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, type ComponentRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, type View } from 'react-native';
+import { AccessibilityInfo, type View } from 'react-native';
 
 type Host = ComponentRef<typeof View>;
 
@@ -10,9 +10,7 @@ type Host = ComponentRef<typeof View>;
 export function useCardFocus(open: boolean): (el: Host | null) => void {
   const card = useRef<Host | null>(null);
   useEffect(() => {
-    if (!open || !card.current) return;
-    const node = findNodeHandle(card.current);
-    if (typeof node === 'number') AccessibilityInfo.setAccessibilityFocus(node);
+    if (open && card.current) AccessibilityInfo.sendAccessibilityEvent(card.current, 'focus');
   }, [open]);
   return (el) => {
     card.current = el;

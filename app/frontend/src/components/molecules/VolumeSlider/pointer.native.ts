@@ -3,7 +3,7 @@
 
 // The app's side of pointer.ts: as on a touch screen, only the knob drags, by how far the
 // finger moves; the bar leaves its touches to the swipe around it. A screen reader steps it.
-import { useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   PanResponder,
   type AccessibilityActionEvent,
@@ -30,11 +30,16 @@ export interface VolumePointer {
 export function useVolumePointer(value: number, onChange: (v: number) => void): VolumePointer {
   const track = useRef<ComponentRef<typeof View> | null>(null);
   const [dragging, setDragging] = useState(false);
+  // The responder is made once (it keeps the gesture's state); it reads the latest value and
+  // callback from here.
   const latest = useRef({ value, onChange });
-  latest.current = { value, onChange };
+  useLayoutEffect(() => {
+    latest.current = { value, onChange };
+  });
   const width = useRef(0);
   const from = useRef(value);
-  const responder = useRef(
+  // eslint-disable-next-line react-hooks/refs -- PanResponder.create only keeps the handlers; they read the refs during a gesture, never in render
+  const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
@@ -49,7 +54,7 @@ export function useVolumePointer(value: number, onChange: (v: number) => void): 
       onPanResponderRelease: () => setDragging(false),
       onPanResponderTerminate: () => setDragging(false),
     })
-  ).current;
+  );
   return {
     dragging,
     track: {
@@ -63,7 +68,7 @@ export function useVolumePointer(value: number, onChange: (v: number) => void): 
       accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
       onAccessibilityAction: (e) => {
         const step = e.nativeEvent.actionName === 'increment' ? 1 : -1;
-        latest.current.onChange(clamp(latest.current.value + step));
+        onChange(clamp(value + step));
       },
     },
   };

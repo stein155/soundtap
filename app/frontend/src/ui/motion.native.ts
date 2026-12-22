@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // The app's side of motion.ts: the same repeating motion with Animated.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing } from 'react-native';
 import { CURVE, MS, type Curve, type Pace } from './curves';
 
@@ -24,7 +24,7 @@ function useLoop(
   delay: number,
   easing: (t: number) => number
 ): Animated.Value {
-  const value = useRef(new Animated.Value(0)).current;
+  const [value] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (reduced) return undefined;
     const run = Animated.sequence([
@@ -39,24 +39,29 @@ function useLoop(
   return value;
 }
 
-export function useSpin(ms: number) {
+type Moving<T extends number | string> = Animated.AnimatedInterpolation<T>;
+
+export function useSpin(ms: number): { transform?: { rotate: Moving<string> }[] } {
   const reduced = useReducedMotion();
-  const value = useLoop(reduced, ms, 0, Easing.linear);
+  const value = useLoop(reduced, ms, 0, (t) => Easing.linear(t));
   if (reduced) return {};
   const rotate = value.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   return { transform: [{ rotate }] };
 }
 
-const easeInOut = Easing.inOut(Easing.ease);
+const easeInOut = Easing.inOut((t) => Easing.ease(t));
 
-export function useBreathe(ms: number) {
+export function useBreathe(ms: number): { opacity?: Moving<number> } {
   const reduced = useReducedMotion();
   const value = useLoop(reduced, ms, 0, easeInOut);
   if (reduced) return {};
   return { opacity: value.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.5, 1] }) };
 }
 
-export function useBounce(ms: number, delay: number) {
+export function useBounce(
+  ms: number,
+  delay: number
+): { transformOrigin: 'bottom'; transform?: { scaleY: Moving<number> }[] } {
   const reduced = useReducedMotion();
   const value = useLoop(reduced, ms, delay, easeInOut);
   const base = { transformOrigin: 'bottom' as const };
@@ -78,10 +83,21 @@ export interface From {
 
 // The same entrance as the web's CSS animation: from `from` to where the element stands,
 // once, after `delay`, holding `from` until then.
-export function useEnter(from: From, pace: Pace, curve: Curve = 'ease', delay = 0) {
+export function useEnter(
+  from: From,
+  pace: Pace,
+  curve: Curve = 'ease',
+  delay = 0
+): {
+  opacity?: Moving<number>;
+  transform?: (
+    { translateX: Moving<number> } | { translateY: Moving<number> } | { scale: Moving<number> }
+  )[];
+} {
   const reduced = useReducedMotion();
-  const value = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
+  const [value] = useState(() => new Animated.Value(0));
+  // An entrance runs once, when the element comes, with what it was given then.
+  const enter = useEffectEvent(() => {
     const run = Animated.sequence([
       Animated.delay(delay),
       Animated.timing(value, {
@@ -92,8 +108,11 @@ export function useEnter(from: From, pace: Pace, curve: Curve = 'ease', delay = 
       }),
     ]);
     run.start();
+    return run;
+  });
+  useEffect(() => {
+    const run = enter();
     return () => run.stop();
-    // An entrance runs once, when the element comes.
   }, []);
   const at = (start: number, end: number) =>
     value.interpolate({ inputRange: [0, 1], outputRange: [start, end] });
@@ -113,7 +132,7 @@ export function useEnter(from: From, pace: Pace, curve: Curve = 'ease', delay = 
 // transition does there): a knob sliding, a thumb growing, a picture fading in.
 export function useEased(value: number, pace: Pace, curve: Curve = 'ease'): Animated.Value {
   const reduced = useReducedMotion();
-  const eased = useRef(new Animated.Value(value)).current;
+  const [eased] = useState(() => new Animated.Value(value));
   useEffect(() => {
     const run = Animated.timing(eased, {
       toValue: value,
@@ -127,14 +146,17 @@ export function useEased(value: number, pace: Pace, curve: Curve = 'ease'): Anim
   return eased;
 }
 
-export function useTurn(deg: number, pace: Pace) {
+export function useTurn(deg: number, pace: Pace): Moving<string> {
   const eased = useEased(deg, pace);
   return eased.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'] });
 }
 
 // The web's crossfade (motion.ts) with Animated: the coming one eases in over the web's
 // duration while the other eases out, so nothing blinks to the tile between them.
-export function useCrossfade(on: boolean) {
+export function useCrossfade(on: boolean): {
+  readonly coming: { opacity: Animated.Value };
+  readonly going: { opacity: Moving<number> };
+} {
   const shown = useEased(on ? 1 : 0, 'base');
   return {
     coming: { opacity: shown },

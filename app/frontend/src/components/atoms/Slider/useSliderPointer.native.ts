@@ -4,13 +4,13 @@
 // The app's side of useSliderPointer.ts, with the same feel: a finger only drags when it
 // moves sideways (a vertical swipe stays the sheet's scroll), and a tap nudges the value
 // towards the finger instead of jumping there. A screen reader steps it with swipes.
-import { useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   PanResponder,
   type AccessibilityActionEvent,
   type GestureResponderHandlers,
   type LayoutChangeEvent,
-  View,
+  type View,
 } from 'react-native';
 
 export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -38,9 +38,12 @@ export interface SliderPointer {
 export function useSliderPointer(range: Range): SliderPointer {
   const track = useRef<ComponentRef<typeof View> | null>(null);
   const [active, setActive] = useState(false);
-  // The handlers below are made once; they read the latest range from here.
+  // The responder below is made once (it keeps the gesture's state); it reads the latest
+  // range from here.
   const latest = useRef(range);
-  latest.current = range;
+  useLayoutEffect(() => {
+    latest.current = range;
+  });
   // Where the track is on screen, measured again at every touch (a sheet may have moved).
   const box = useRef({ x: 0, width: 0 });
   const measure = (): void => {
@@ -57,7 +60,8 @@ export function useSliderPointer(range: Range): SliderPointer {
   };
   const dragging = useRef(false);
 
-  const responder = useRef(
+  // eslint-disable-next-line react-hooks/refs -- PanResponder.create only keeps the handlers; they read the refs during a gesture, never in render
+  const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_e, g) =>
@@ -87,7 +91,7 @@ export function useSliderPointer(range: Range): SliderPointer {
         setActive(false);
       },
     })
-  ).current;
+  );
 
   return {
     active,
@@ -97,7 +101,7 @@ export function useSliderPointer(range: Range): SliderPointer {
       onLayout: measure,
       accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
       onAccessibilityAction: (e) => {
-        const { value, min, max, step, onChange } = latest.current;
+        const { value, min, max, step, onChange } = range;
         const delta = e.nativeEvent.actionName === 'increment' ? step : -step;
         onChange(clamp(value + delta, min, max));
       },

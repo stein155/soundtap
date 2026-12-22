@@ -18,6 +18,9 @@ const KEY = 48;
 // (7, 21). The instruction shows only the speaker, at this many pixels to a unit.
 const ST10 = { scale: 96 / 54, x: 23, y: 8, width: 96, height: 150 };
 const ST20 = { scale: 140 / 86, x: 7, y: 21, width: 140, height: 96 };
+// The preset key to hold, and the way from the keys to what the speaker shows.
+const PRESET = '2';
+const ARROW = '→';
 
 const s = StyleSheet.create({
   check: {
@@ -181,14 +184,14 @@ export function SetupMode({
   return (
     <View aria-hidden style={s.setup}>
       <View style={s.keys}>
-        <Key face={<Text style={s.keyText}>2</Text>} label={labels.preset} />
+        <Key face={<Text style={s.keyText}>{PRESET}</Text>} label={labels.preset} />
         <Text style={s.plus}>+</Text>
         <Key
           face={<Icon.volumeDown width={24} height={24} style={{ color: '#fff' }} />}
           label={labels.volume}
         />
       </View>
-      <Text style={s.arrow}>→</Text>
+      <Text style={s.arrow}>{ARROW}</Text>
       <View style={s.speakerCol}>
         {display ? (
           <View>
