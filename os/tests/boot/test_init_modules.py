@@ -25,9 +25,9 @@ FUNCTIONS = re.compile(r"^(\w+)\(\) \{\n(.*?)^\}$", re.MULTILINE | re.DOTALL)
 # function sets is its own and declared local, so two steps' scratch names cannot meet; these
 # are the exceptions (identity_mac: device_identity's, which set_hostname reads; _ is a dummy).
 SHARED_LOWER = {"identity_mac", "_"}
-# What sets a name: an assignment where a command starts (`x=`, `|| x=`, `then x=`), read and for.
-# A case pattern such as `variant=*)` is not one.
-SETS = re.compile(r"(?:^|[;&|({)]|\b(?:then|do|else)\b)\s*([a-z]\w*)=(?!\*\))"
+# What sets a name: an assignment where a command starts (`x=`, `|| x=`, `then x=`, `if ! x=`),
+# read and for. A case pattern such as `variant=*)` is not one.
+SETS = re.compile(r"(?:^|[;&|({)!]|\b(?:then|do|else|if|elif|while|until)\b)\s*([a-z]\w*)=(?!\*\))"
                   r"|\bread\s+(?:-r\s+)?([a-z_][\w ]*)|\bfor\s+([a-z_]\w*)\s+in\b", re.MULTILINE)
 LOCAL = re.compile(r"^\s*local\s+(.*)$", re.MULTILINE)
 
@@ -84,6 +84,14 @@ class Modules(unittest.TestCase):
                 sets = {n for m in SETS.finditer(code) for group in m.groups() if group for n in group.split()}
                 with self.subTest(f"{path.name}: {name}"):
                     self.assertEqual(sorted(sets - local - SHARED_LOWER), [])
+
+    def test_what_sets_a_name(self) -> None:
+        """SETS sees an assignment after each word that starts a command, and not a case pattern or a test."""
+        code = ("a=1; b=2 && c=3 || d=4 | e=5 & f=6\n(g=7) { h=8; }\nif i=1; then j=2; elif k=3; then :; else l=4; fi\n"
+                "while m=1; do n=2; done; until o=1; do :; done\nif ! p=$(x); then :; fi\n"
+                "read -r q r\nfor s in 1; do :; done\ncase x in variant=*) ;; esac\n[ t != u ] && [ ! -e v ]\n")
+        sets = {n for m in SETS.finditer(code) for group in m.groups() if group for n in group.split()}
+        self.assertEqual("".join(sorted(sets)), "abcdefghijklmnopqrs")
 
     def test_a_local_stays_in_its_function(self) -> None:
         """A step's scratch name is gone after it: mount_tmpfs leaves no found, fstype or mountpoint."""
