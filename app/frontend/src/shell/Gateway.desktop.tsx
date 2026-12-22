@@ -147,7 +147,7 @@ function useGateway(searching: boolean) {
       stopped = true;
     };
   }, [active, searching, round]);
-  return { active, failed, stale, connect, forget, again: restart };
+  return { active, failed, stale, connect, forget, again: restart, first: round === 0 };
 }
 
 // Draws the app once a speaker is known; until then the search, and the address to type.
@@ -155,10 +155,11 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   const { lang, t } = useI18n();
   const at = appT(lang);
   const [typing, setTyping] = useState(false);
-  const { active, failed, stale, connect, forget, again } = useGateway(!typing);
+  const { active, failed, stale, connect, forget, again, first } = useGateway(!typing);
   if (active) return <View style={{ flex: 1 }}>{children}</View>;
-  // Set up before: the home page's skeleton while the speaker used last is asked.
-  if (readPref(GATEWAY_PREF) && !stale && !failed && !typing) return <HomeSkeleton />;
+  // Set up before: at start, the home page's skeleton while the speaker used last is asked. A
+  // search started again (Search again, the speaker lost) shows itself.
+  if (first && readPref(GATEWAY_PREF) && !stale && !failed) return <HomeSkeleton />;
   if (typing) {
     return (
       <View style={s.frame}>

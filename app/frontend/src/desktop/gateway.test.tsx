@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderWithI18n, screen } from '../test/render';
+import { act, fireEvent, renderWithI18n, screen } from '../test/render';
 import { Gateway } from '../shell/Gateway.desktop';
 
-// The desktop app's start (shell/Gateway.desktop.tsx). The search never ends; only the
-// speaker used last is asked, through fetch. The phone app's: native/gateway.test.tsx.
-vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => new Promise(vi.fn()) }));
+// The desktop app's start (shell/Gateway.desktop.tsx). The search never ends unless a test says
+// so; only the speaker used last is asked, through fetch. The phone app's:
+// native/gateway.test.tsx.
+const invoke = vi.hoisted(() => vi.fn(async () => new Promise(vi.fn())));
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 // The desktop's twin of the gateway's origin, as its build picks it.
 vi.mock('../lib/origin', async () => import('../lib/origin.desktop'));
 
@@ -48,6 +50,16 @@ describe('the desktop app starts', () => {
     localStorage.setItem('soundtap.gateway', KEPT);
     start();
     expect(await screen.findByText('home')).toBeInTheDocument();
+  });
+
+  it('on the search, not the skeleton, when the owner searches again', async () => {
+    vi.stubGlobal('fetch', vi.fn(never).mockResolvedValueOnce(new Response('', { status: 503 })));
+    invoke.mockResolvedValueOnce([]);
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    fireEvent.click(await screen.findByText('Search again'));
+    expect(screen.getByText('Your speakers')).toBeInTheDocument();
+    expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
   });
 });
 

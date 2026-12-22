@@ -4,8 +4,8 @@
 import { useState, type ReactElement } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/atoms/Icon';
-import { SectionRow } from '../components/molecules/Rail';
-import { RailLoading } from '../components/molecules/Rail/RailLoading';
+import { SideNav } from '../components/organisms/DrawerMenu/SideNav';
+import { HomeContent } from '../components/organisms/HomeContent';
 import { o } from '../components/organisms/OfflinePage/look';
 import { TopBar } from '../components/organisms/TopBar';
 import { AppShell } from '../components/templates/AppShell';
@@ -13,6 +13,7 @@ import { useI18n } from '../lib/i18n';
 import { appT } from '../native/appMessages';
 import { Tap } from '../ui/Tap';
 import { color, inheritFont, radius } from '../ui/tokens';
+import { useNav } from '../ui/useNav';
 
 // What the phone app's and the desktop app's ways in share (Gateway.native.tsx,
 // Gateway.desktop.tsx): whether a speaker answers, the home page's skeleton to start on, and
@@ -95,16 +96,37 @@ export function stillThere(
 }
 
 const nothing = () => undefined;
+const nowhere = {
+  onRecent: nothing,
+  onSpotify: nothing,
+  onTuneIn: nothing,
+  onMediaServers: nothing,
+  onAddSpeaker: nothing,
+  onSettings: nothing,
+};
 
-// The home page as it looks before its speaker answers: a set-up app starts on it while the
-// speaker it used last is asked, so it opens without the search flashing by. The search shows
-// once that speaker does not answer.
+// The home page's first frame, before its speaker has said anything: its menu, its bar and
+// its start page with the history still loading (HomePage). A set-up app starts on it while
+// the speaker it used last is asked, so the search no longer flashes by; the search shows once
+// that speaker does not answer. Its buttons go nowhere for those few seconds.
 export function HomeSkeleton(): ReactElement {
-  const { t } = useI18n();
+  const mode = useNav();
   return (
-    <AppShell header={<TopBar onMenu={nothing} onPresets={nothing} />}>
-      <SectionRow title={t('recentlyPlayed')} />
-      <RailLoading />
+    <AppShell
+      nav={mode === 'drawer' ? null : <SideNav mode={mode} {...nowhere} />}
+      header={<TopBar onMenu={nothing} onPresets={nothing} />}
+    >
+      <HomeContent
+        recent={[]}
+        recentLoading
+        speaker=""
+        speakerName=""
+        spotifyReady={false}
+        onPlayRecent={nothing}
+        onRemoveRecent={nothing}
+        onAllRecent={nothing}
+        onSearch={nothing}
+      />
     </AppShell>
   );
 }

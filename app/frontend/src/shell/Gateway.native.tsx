@@ -173,7 +173,7 @@ function useGateway(searching: boolean) {
       stock: setStock,
     });
   }, [active, searching, round]);
-  return { active, slow, stock, access, connect, stale, forget, restart };
+  return { active, slow, stock, access, connect, stale, forget, restart, first: round === 0 };
 }
 
 // Draws the app once a gateway is known; until then the welcome (very first start), then the
@@ -186,7 +186,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   );
   const [installing, setInstalling] = useState<InstallTarget | null>(null);
   const [typing, setTyping] = useState(false);
-  const { active, slow, stock, access, connect, stale, forget, restart } = useGateway(
+  const { active, slow, stock, access, connect, stale, forget, restart, first } = useGateway(
     intro === null && installing === null && !typing
   );
   if (active) {
@@ -204,10 +204,9 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
       />
     );
   }
-  // Set up before: the home page's skeleton while the speaker used last is asked.
-  if (readPref(GATEWAY_PREF) && !stale && !slow && !typing && !installing) {
-    return <HomeSkeleton />;
-  }
+  // Set up before: at start, the home page's skeleton while the speaker used last is asked. A
+  // search started again (Search again, the speaker lost) shows itself.
+  if (first && readPref(GATEWAY_PREF) && !stale && !slow) return <HomeSkeleton />;
   if (typing) return <AddressPage onBack={() => setTyping(false)} onFound={connect} />;
   if (access === 'denied') return <Denied onAddress={() => setTyping(true)} />;
   return (

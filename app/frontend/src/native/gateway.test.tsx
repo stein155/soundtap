@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithI18n, screen } from '../test/render';
+import { act, fireEvent, renderWithI18n, screen } from '../test/render';
 import { Gateway } from '../shell/Gateway.native';
 
 // The phone app's start (shell/Gateway.native.tsx). The searches find nothing; only the
@@ -18,7 +18,11 @@ vi.mock('./discovery', () => ({
 }));
 vi.mock('./install', () => ({ InstallWizard: () => null }));
 // The welcome pages draw with react-native-svg, which the web's test run cannot load.
-vi.mock('./FirstStart', () => ({ Denied: () => null, Permission: () => null, Welcome: () => null }));
+vi.mock('./FirstStart', () => ({
+  Denied: () => null,
+  Permission: () => null,
+  Welcome: () => null,
+}));
 // The app's twin of the gateway's origin, as Metro picks it.
 vi.mock('../lib/origin', async () => import('../lib/origin.native'));
 
@@ -32,7 +36,10 @@ beforeEach(() => {
   // Past the welcome, which the very first start shows before the search.
   localStorage.setItem('soundtap.welcomed', '1');
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('the phone app starts', () => {
   it('on the home skeleton, not the search, once set up', () => {
@@ -63,5 +70,18 @@ describe('the phone app starts', () => {
     localStorage.setItem('soundtap.gateway', KEPT);
     start();
     expect(await screen.findByText('home')).toBeInTheDocument();
+  });
+
+  it('on the search, not the skeleton, when the owner searches again', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(never).mockResolvedValueOnce(new Response('', { status: 503 }));
+    vi.stubGlobal('fetch', fetch);
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    // The search gives up after a while; Search again starts it anew.
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    fireEvent.click(screen.getByText('Search again'));
+    expect(screen.getByText('Your speakers')).toBeInTheDocument();
+    expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
   });
 });
