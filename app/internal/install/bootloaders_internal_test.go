@@ -154,9 +154,9 @@ func writeCut(t *testing.T, board *nand, mlo, uboot string, size int, ours bool)
 
 // Back to stock: Bose's SPL reads only the first U-Boot copy, so that copy is
 // written while our SPL and spare still stand behind it.
-//
-//nolint:paralleltest // WriteBootloaders reads the mtd hooks other tests replace.
 func TestEveryCutDuringAStockRestoreStillBoots(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	mlo, uboot := filepath.Join(dir, "MLO"), filepath.Join(dir, "u-boot.img")
 	ourSPL, ourBoot := []byte("our-spl-bytes"), []byte("our-uboot-bytes")
@@ -192,8 +192,9 @@ func TestEveryCutDuringAStockRestoreStillBoots(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // WriteBootloaders reads the mtd hooks other tests replace.
 func TestEveryCutDuringABootChainWriteStillBoots(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	mlo, uboot := filepath.Join(dir, "MLO"), filepath.Join(dir, "u-boot.img")
 	newSPL, newBoot := []byte("new-spl-bytes"), []byte("new-uboot-bytes")
@@ -222,6 +223,8 @@ func TestEveryCutDuringABootChainWriteStillBoots(t *testing.T) {
 		{"update: only the spare is missing", newSPL, newBoot, nil, true, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			board := &nand{slots: map[nandSlot][]byte{
 				{0, 0}: test.spl, {4, 0}: test.boot, {4, SecondUBootOffset}: test.spare,
 			}, seen: nil}
@@ -275,9 +278,9 @@ func TestEveryCutDuringABootChainWriteStillBoots(t *testing.T) {
 // single 8 KiB copy in mtd5, the new one reads the redundant copies (mtd5, and mtd4's last
 // block) and, while neither checks out, that single copy too. No U-Boot write may touch the
 // environment, and at every cut the U-Boot that runs must find one it reads.
-//
-//nolint:paralleltest // WriteBootloaders reads the mtd hooks other tests replace.
 func TestEveryCutAcrossTheEnvironmentFormatChange(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	mlo, uboot := filepath.Join(dir, "MLO"), filepath.Join(dir, "u-boot.img")
 	newSPL, newBoot := []byte("new-spl-bytes"), []byte("new-uboot-bytes")
@@ -314,6 +317,8 @@ func TestEveryCutAcrossTheEnvironmentFormatChange(t *testing.T) {
 		}
 
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			board := &nand{slots: map[nandSlot][]byte{
 				{4, 0}: oldBoot, {4, SecondUBootOffset}: oldBoot, primary: test.env, redundant: test.env2,
 			}, seen: nil}
@@ -356,16 +361,13 @@ func ddArg(args []string, key string) int {
 
 // With bad blocks 1 and 3, a U-Boot write must stay in blocks 0-7 or fail before it
 // leaves them: the spare from block 8 on is already written.
-//
-//nolint:paralleltest // it replaces the bad block hooks.
 func TestUBootWriteStaysInItsHalf(t *testing.T) {
-	oldCount, oldBad := mtdBadBlocks, mtdBlockBad
-
-	t.Cleanup(func() { mtdBadBlocks, mtdBlockBad = oldCount, oldBad })
+	t.Parallel()
 
 	bad := map[int]bool{1: true, 3: true}
-	mtdBadBlocks = func(int) (int, error) { return len(bad), nil }
-	mtdBlockBad = func(_ string, off int) (bool, error) { return bad[off/nandBlock], nil }
+	chip := kernelNAND()
+	chip.badBlocks = func(int) (int, error) { return len(bad), nil }
+	chip.blockBad = func(_ string, off int) (bool, error) { return bad[off/nandBlock], nil }
 	spare := bytes.Repeat([]byte{0xa5}, maxUBootSize)
 
 	for _, test := range []struct {
@@ -379,6 +381,8 @@ func TestUBootWriteStaysInItsHalf(t *testing.T) {
 		{"last block fails to write", 6, 7, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			path := filepath.Join(t.TempDir(), "u-boot.img")
 
 			image := make([]byte, test.blocks*nandBlock-100)
@@ -434,7 +438,7 @@ func TestUBootWriteStaysInItsHalf(t *testing.T) {
 				return nil
 			}
 
-			err = bootSlot{4, 0, stagedUBoot}.write(run, path)
+			err = bootSlot{4, 0, stagedUBoot, chip}.write(run, path)
 			if test.ok != (err == nil) {
 				t.Fatalf("err = %v", err)
 			}
@@ -475,15 +479,12 @@ func TestUBootWriteStaysInItsHalf(t *testing.T) {
 
 // A U-Boot that does not fit in the primary half is refused before the spare, which is
 // written first, is touched.
-//
-//nolint:paralleltest // it replaces the bad block hooks.
 func TestUBootThatFitsOnlyOneHalfWritesNothing(t *testing.T) {
-	oldCount, oldBad := mtdBadBlocks, mtdBlockBad
+	t.Parallel()
 
-	t.Cleanup(func() { mtdBadBlocks, mtdBlockBad = oldCount, oldBad })
-
-	mtdBadBlocks = func(int) (int, error) { return 5, nil }
-	mtdBlockBad = func(_ string, off int) (bool, error) {
+	chip := kernelNAND()
+	chip.badBlocks = func(int) (int, error) { return 5, nil }
+	chip.blockBad = func(_ string, off int) (bool, error) {
 		return off < SecondUBootOffset && off%(2*nandBlock) != 0, nil
 	}
 	dir := t.TempDir()
@@ -510,7 +511,7 @@ func TestUBootThatFitsOnlyOneHalfWritesNothing(t *testing.T) {
 
 	read := func(string, ...string) ([]byte, error) { return nil, nil }
 
-	err = WriteBootloaders(run, read, mlo, uboot, true, nil)
+	err = writeBootloadersOn(chip, bootSlots, run, read, mlo, uboot, nil)
 	if err == nil {
 		t.Fatal("a U-Boot with no room in the primary half was accepted")
 	}
@@ -530,23 +531,23 @@ type badSPLBoard struct {
 	touched []string
 }
 
-func (b *badSPLBoard) hooks(t *testing.T) {
+// chip is the kernel's NAND with the board's bad blocks.
+func (b *badSPLBoard) chip(t *testing.T) nandChip {
 	t.Helper()
 
-	oldCount, oldBad := mtdBadBlocks, mtdBlockBad
-
-	t.Cleanup(func() { mtdBadBlocks, mtdBlockBad = oldCount, oldBad })
-
-	mtdBadBlocks = func(mtd int) (int, error) {
+	chip := kernelNAND()
+	chip.badBlocks = func(mtd int) (int, error) {
 		if b.bad[mtd] {
 			return 1, nil
 		}
 
 		return 0, nil
 	}
-	mtdBlockBad = func(dev string, off int) (bool, error) {
+	chip.blockBad = func(dev string, off int) (bool, error) {
 		return off == 0 && b.bad[deviceSlot(t, dev, 0).mtd] && deviceSlot(t, dev, 0).mtd < ubootMTD, nil
 	}
+
+	return chip
 }
 
 func (b *badSPLBoard) run(t *testing.T) func(io.Reader, string, ...string) error {
@@ -599,7 +600,7 @@ func (b *badSPLBoard) run(t *testing.T) func(io.Reader, string, ...string) error
 		}
 
 		b.slots[slot] = bytes.TrimRight(image, "\xff") // dd's padding
-		b.written = append(b.written, bootSlot{slot.mtd, slot.offset, ""}.String())
+		b.written = append(b.written, bootSlot{slot.mtd, slot.offset, "", kernelNAND()}.String())
 
 		return nil
 	}
@@ -621,9 +622,9 @@ func (b *badSPLBoard) read(t *testing.T) func(string, ...string) ([]byte, error)
 // An SPL copy whose block is bad can never hold an image; the ROM skips it. It is neither
 // named as changing nor written, so the install goes through in ADR 0009's order around it,
 // in both chains' orders, and leaves the good copies holding the new SPL.
-//
-//nolint:paralleltest // it replaces the bad block hooks.
 func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	mlo, uboot := filepath.Join(dir, "MLO"), filepath.Join(dir, "u-boot.img")
 	newSPL, newBoot := []byte("new-spl-bytes"), []byte("new-uboot-bytes")
@@ -647,14 +648,16 @@ func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
 		{"stock order, mtd3 bad", []int{3}, false, []string{"mtd4", "mtd1", "mtd2", "mtd0", "mtd4+0x100000"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
 			board := &badSPLBoard{slots: map[nandSlot][]byte{}, bad: map[int]bool{}, written: nil, touched: nil}
 			for _, mtd := range test.bad {
 				board.bad[mtd] = true
 			}
 
-			board.hooks(t)
+			chip := board.chip(t)
 
-			changing, err := BootloadersChanging(board.read(t), mlo, uboot)
+			changing, err := bootloadersChangingOn(chip, board.read(t), mlo, uboot)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -665,7 +668,12 @@ func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
 				}
 			}
 
-			err = WriteBootloaders(board.run(t), board.read(t), mlo, uboot, test.ours, nil)
+			slots := bootSlots
+			if !test.ours {
+				slots = stockBootSlots
+			}
+
+			err = writeBootloadersOn(chip, slots, board.run(t), board.read(t), mlo, uboot, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -685,7 +693,7 @@ func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
 			}
 
 			// The same board again: the chain is in place, nothing changes and nothing runs.
-			changing, err = BootloadersChanging(board.read(t), mlo, uboot)
+			changing, err = bootloadersChangingOn(chip, board.read(t), mlo, uboot)
 			if err != nil || len(changing) != 0 {
 				t.Errorf("second install: changing %v, err %v; want nothing", changing, err)
 			}
@@ -695,9 +703,9 @@ func TestSPLCopyOnABadBlockIsSkipped(t *testing.T) {
 
 // With every SPL copy on a bad block the ROM has nothing to boot: refused before anything
 // is written, the spare U-Boot included.
-//
-//nolint:paralleltest // it replaces the bad block hooks.
 func TestEverySPLCopyBadWritesNothing(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	mlo, uboot := filepath.Join(dir, "MLO"), filepath.Join(dir, "u-boot.img")
 
@@ -711,7 +719,7 @@ func TestEverySPLCopyBadWritesNothing(t *testing.T) {
 	board := &badSPLBoard{
 		slots: map[nandSlot][]byte{}, bad: map[int]bool{0: true, 1: true, 2: true, 3: true}, written: nil, touched: nil,
 	}
-	board.hooks(t)
+	chip := board.chip(t)
 
 	var cmds []string
 
@@ -721,12 +729,12 @@ func TestEverySPLCopyBadWritesNothing(t *testing.T) {
 		return nil
 	}
 
-	_, err := BootloadersChanging(board.read(t), mlo, uboot)
+	_, err := bootloadersChangingOn(chip, board.read(t), mlo, uboot)
 	if !errors.Is(err, errNoGoodSPLCopy) {
 		t.Errorf("BootloadersChanging: err %v, want %v", err, errNoGoodSPLCopy)
 	}
 
-	err = WriteBootloaders(run, board.read(t), mlo, uboot, true, nil)
+	err = writeBootloadersOn(chip, bootSlots, run, board.read(t), mlo, uboot, nil)
 	if !errors.Is(err, errNoGoodSPLCopy) {
 		t.Errorf("WriteBootloaders: err %v, want %v", err, errNoGoodSPLCopy)
 	}

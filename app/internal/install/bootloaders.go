@@ -161,21 +161,39 @@ const (
 // bootSlot is one place in NAND that holds a staged image.
 type bootSlot struct {
 	mtd, offset int
-	name        string // stagedSPL or stagedUBoot
+	name        string   // stagedSPL or stagedUBoot
+	nand        nandChip // what the kernel says about the NAND under it
+}
+
+// nandChip is what the kernel says about the NAND: its bad blocks and ECC statistics. On the
+// speaker that is sysfs and MEMGETBADBLOCK (kernelNAND); a test fakes it.
+type nandChip struct {
+	badBlocks        func(mtd int) (int, error)
+	correctedBits    func(mtd int) (uint64, bool)
+	bitflipThreshold func(mtd int) (int, bool)
+	blockBad         func(dev string, off int) (bool, error)
+}
+
+// kernelNAND is the NAND as the running kernel reports it.
+func kernelNAND() nandChip {
+	return nandChip{
+		badBlocks: mtdBadBlocks, correctedBits: mtdCorrectedBits, bitflipThreshold: mtdBitflipThreshold,
+		blockBad: mtdBlockBad,
+	}
 }
 
 // bootSlots is the write order, and it is what survives a power cut (ADR 0009). The spare
 // U-Boot goes first and the first copy last, so the first copy is only ever incomplete
 // under a new SPL, which falls back to the spare. mtd0 follows its backups: the ROM moves
-// on to them when it is half written.
-func bootSlots() []bootSlot {
+// on to them when it is half written. Every slot sees the NAND through chip.
+func bootSlots(chip nandChip) []bootSlot {
 	return []bootSlot{
-		{4, SecondUBootOffset, stagedUBoot},
-		{1, 0, stagedSPL},
-		{2, 0, stagedSPL},
-		{3, 0, stagedSPL},
-		{0, 0, stagedSPL},
-		{4, 0, stagedUBoot},
+		{4, SecondUBootOffset, stagedUBoot, chip},
+		{1, 0, stagedSPL, chip},
+		{2, 0, stagedSPL, chip},
+		{3, 0, stagedSPL, chip},
+		{0, 0, stagedSPL, chip},
+		{4, 0, stagedUBoot, chip},
 	}
 }
 
@@ -185,14 +203,14 @@ func bootSlots() []bootSlot {
 // never reads. Between the first copy and the SPLs our SPL finds Bose's U-Boot in the
 // first copy, which it does not boot while our spare is whole
 // (uboot-2026.07-spl-second-uboot.patch).
-func stockBootSlots() []bootSlot {
+func stockBootSlots(chip nandChip) []bootSlot {
 	return []bootSlot{
-		{4, 0, stagedUBoot},
-		{1, 0, stagedSPL},
-		{2, 0, stagedSPL},
-		{3, 0, stagedSPL},
-		{0, 0, stagedSPL},
-		{4, SecondUBootOffset, stagedUBoot},
+		{4, 0, stagedUBoot, chip},
+		{1, 0, stagedSPL, chip},
+		{2, 0, stagedSPL, chip},
+		{3, 0, stagedSPL, chip},
+		{0, 0, stagedSPL, chip},
+		{4, SecondUBootOffset, stagedUBoot, chip},
 	}
 }
 
@@ -223,12 +241,12 @@ func (s bootSlot) check(read func(string, ...string) ([]byte, error), want []byt
 		args = append(args, "-s", strconv.Itoa(s.offset))
 	}
 
-	before, okBefore := mtdCorrectedBits(s.mtd)
+	before, okBefore := s.nand.correctedBits(s.mtd)
 	got, err := read("nanddump", append(args, s.device())...)
 
 	var flips uint64
 
-	after, okAfter := mtdCorrectedBits(s.mtd)
+	after, okAfter := s.nand.correctedBits(s.mtd)
 	if okBefore && okAfter && after > before {
 		flips = after - before
 	}
@@ -243,7 +261,7 @@ func (s bootSlot) check(read func(string, ...string) ([]byte, error), want []byt
 // that many flips spread over the copy as well, which for a boot loader the ROM and the SPL
 // must read is the safe side. Without the kernel's counts nothing is rewritten for them.
 func (s bootSlot) worn(flips uint64) bool {
-	threshold, ok := mtdBitflipThreshold(s.mtd)
+	threshold, ok := s.nand.bitflipThreshold(s.mtd)
 
 	return ok && threshold > 0 && flips >= uint64(threshold)
 }
@@ -279,7 +297,7 @@ func (s bootSlot) half() (int, int) {
 // ubootGoodBlocks lists the good blocks of the slot's half of mtd4, and refuses when an
 // image of size bytes does not fit in them.
 func (s bootSlot) ubootGoodBlocks(size int64) ([]int, error) {
-	bad, err := mtdBadBlocks(ubootMTD)
+	bad, err := s.nand.badBlocks(ubootMTD)
 	if err != nil {
 		return nil, fmt.Errorf("mtd4 bad block count: %w", err)
 	}
@@ -290,7 +308,7 @@ func (s bootSlot) ubootGoodBlocks(size int64) ([]int, error) {
 
 	for off := start; off < end; off += nandBlock {
 		if bad > 0 { // only then is there a block to ask about
-			isBad, err := mtdBlockBad(s.device(), off)
+			isBad, err := s.nand.blockBad(s.device(), off)
 			if err != nil {
 				return nil, fmt.Errorf("mtd4+%#x: %w", off, err)
 			}
@@ -382,9 +400,7 @@ func padToBlocks(path string) (string, error) {
 
 // mtdBadBlocks is how many blocks of an MTD partition the kernel has marked bad. A kernel
 // without the attribute cannot say, which counts as none.
-//
-//nolint:gochecknoglobals // a hook the tests replace to fake bad blocks.
-var mtdBadBlocks = func(mtd int) (int, error) {
+func mtdBadBlocks(mtd int) (int, error) {
 	count, err := os.ReadFile(fmt.Sprintf("/sys/class/mtd/mtd%d/bad_blocks", mtd))
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil
@@ -394,15 +410,13 @@ var mtdBadBlocks = func(mtd int) (int, error) {
 		return 0, fmt.Errorf("sysfs: %w", err)
 	}
 
-	return strconv.Atoi(string(bytes.TrimSpace(count)))
+	return strconv.Atoi(string(bytes.TrimSpace(count))) //nolint:wrapcheck // the callers name the partition
 }
 
 // mtdCorrectedBits is how many bitflips the NAND's ECC corrected on an MTD partition since
 // boot, the kernel's ecc_stats.corrected (what ECCGETSTATS returns), from sysfs. ok is
 // false when the kernel does not say.
-//
-//nolint:gochecknoglobals // a hook the tests replace to fake ECC statistics.
-var mtdCorrectedBits = func(mtd int) (uint64, bool) {
+func mtdCorrectedBits(mtd int) (uint64, bool) {
 	raw, err := os.ReadFile(fmt.Sprintf("/sys/class/mtd/mtd%d/corrected_bits", mtd))
 	if err != nil {
 		return 0, false
@@ -415,9 +429,7 @@ var mtdCorrectedBits = func(mtd int) (uint64, bool) {
 
 // mtdBitflipThreshold is the partition's bitflip_threshold: three quarters of the ECC
 // strength by default, 6 for the BCH8 these boards use.
-//
-//nolint:gochecknoglobals // a hook the tests replace to fake ECC statistics.
-var mtdBitflipThreshold = func(mtd int) (int, bool) {
+func mtdBitflipThreshold(mtd int) (int, bool) {
 	raw, err := os.ReadFile(fmt.Sprintf("/sys/class/mtd/mtd%d/bitflip_threshold", mtd))
 	if err != nil {
 		return 0, false
@@ -432,9 +444,7 @@ var mtdBitflipThreshold = func(mtd int) (int, bool) {
 const memGetBadBlock = 0x40084d0b
 
 // mtdBlockBad asks the kernel whether the block at off of an MTD device is marked bad.
-//
-//nolint:gochecknoglobals // a hook the tests replace to fake bad blocks.
-var mtdBlockBad = func(dev string, off int) (bool, error) {
+func mtdBlockBad(dev string, off int) (bool, error) {
 	device, err := os.Open(dev)
 	if err != nil {
 		return false, fmt.Errorf("bad block check: %w", err)
@@ -457,6 +467,13 @@ var mtdBlockBad = func(dev string, off int) (bool, error) {
 // able to tell is not the same as knowing it matches. An SPL copy on a bad block is not
 // named: nothing can be written there (bootSlot.lostSPL).
 func BootloadersChanging(read func(string, ...string) ([]byte, error), mlo, uboot string) ([]string, error) {
+	return bootloadersChangingOn(kernelNAND(), read, mlo, uboot)
+}
+
+// bootloadersChangingOn is BootloadersChanging on the NAND chip.
+func bootloadersChangingOn(
+	chip nandChip, read func(string, ...string) ([]byte, error), mlo, uboot string,
+) ([]string, error) {
 	staged := map[string][]byte{}
 
 	for name, path := range map[string]string{stagedSPL: mlo, stagedUBoot: uboot} {
@@ -468,7 +485,7 @@ func BootloadersChanging(read func(string, ...string) ([]byte, error), mlo, uboo
 		staged[name] = image
 	}
 
-	order, _, err := withoutLostSPLs(bootSlots())
+	order, _, err := withoutLostSPLs(bootSlots(chip))
 	if err != nil {
 		return nil, err
 	}
@@ -499,17 +516,28 @@ func BootloadersChanging(read func(string, ...string) ([]byte, error), mlo, uboo
 func WriteBootloaders(
 	run flash.Command, read func(string, ...string) ([]byte, error), mlo, uboot string, ours bool, log *slog.Logger,
 ) error {
+	slots := bootSlots
+	if !ours {
+		slots = stockBootSlots
+	}
+
+	return writeBootloadersOn(kernelNAND(), slots, run, read, mlo, uboot, log)
+}
+
+// writeBootloadersOn is WriteBootloaders on the NAND chip, in the order slots gives
+// (bootSlots, or stockBootSlots when the chain is not ours).
+func writeBootloadersOn(
+	chip nandChip, slots func(nandChip) []bootSlot, run flash.Command, read func(string, ...string) ([]byte, error),
+	mlo, uboot string, log *slog.Logger,
+) error {
 	paths := map[string]string{stagedSPL: mlo, stagedUBoot: uboot}
 
-	err := ubootFitsBothHalves(uboot)
+	err := ubootFitsBothHalves(chip, uboot)
 	if err != nil {
 		return err
 	}
 
-	order := bootSlots()
-	if !ours {
-		order = stockBootSlots()
-	}
+	order := slots(chip)
 
 	order, lost, err := withoutLostSPLs(order)
 	if err != nil {
@@ -538,7 +566,7 @@ func WriteBootloaders(
 	}
 	// A block that went bad during a write shifts what follows it. Both U-Boot copies
 	// share mtd4, so read both again now that everything is written.
-	for _, slot := range bootSlots() {
+	for _, slot := range bootSlots(chip) {
 		if slot.mtd != ubootMTD {
 			continue
 		}
@@ -609,7 +637,7 @@ func (s bootSlot) lostSPL() (bool, error) {
 		return false, nil
 	}
 
-	bad, err := mtdBadBlocks(s.mtd)
+	bad, err := s.nand.badBlocks(s.mtd)
 	if err != nil {
 		return false, fmt.Errorf("%s bad block count: %w", s, err)
 	}
@@ -618,7 +646,7 @@ func (s bootSlot) lostSPL() (bool, error) {
 		return false, nil
 	}
 
-	isBad, err := mtdBlockBad(s.device(), 0)
+	isBad, err := s.nand.blockBad(s.device(), 0)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", s, err)
 	}
@@ -663,14 +691,14 @@ func withoutLostSPLs(order []bootSlot) ([]bootSlot, []bootSlot, error) {
 }
 
 // ubootFitsBothHalves refuses, before anything is written, a U-Boot that bad blocks leave
-// no room for in either half of mtd4.
-func ubootFitsBothHalves(uboot string) error {
+// no room for in either half of mtd4 of chip.
+func ubootFitsBothHalves(chip nandChip, uboot string) error {
 	info, err := os.Stat(uboot)
 	if err != nil {
 		return fmt.Errorf("staged U-Boot: %w", err)
 	}
 
-	for _, slot := range bootSlots() {
+	for _, slot := range bootSlots(chip) {
 		if slot.mtd != ubootMTD {
 			continue
 		}

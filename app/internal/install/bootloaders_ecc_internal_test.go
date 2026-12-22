@@ -36,7 +36,7 @@ func newECCNAND(t *testing.T, mlo, uboot []byte) *eccNAND {
 		counts: map[int]uint64{}, stats: true, erased: nil,
 	}
 
-	for _, slot := range bootSlots() {
+	for _, slot := range bootSlots(kernelNAND()) {
 		image := mlo
 		if slot.name == stagedUBoot {
 			image = uboot
@@ -45,14 +45,16 @@ func newECCNAND(t *testing.T, mlo, uboot []byte) *eccNAND {
 		fake.slots[nandSlot{slot.mtd, slot.offset}] = image
 	}
 
-	oldBits, oldThreshold := mtdCorrectedBits, mtdBitflipThreshold
-
-	t.Cleanup(func() { mtdCorrectedBits, mtdBitflipThreshold = oldBits, oldThreshold })
-
-	mtdCorrectedBits = func(mtd int) (uint64, bool) { return fake.counts[mtd], fake.stats }
-	mtdBitflipThreshold = func(int) (int, bool) { return 6, fake.stats } // BCH8: 8 * 3/4
-
 	return fake
+}
+
+// chip is the kernel's NAND with the fake's ECC statistics.
+func (n *eccNAND) chip() nandChip {
+	chip := kernelNAND()
+	chip.correctedBits = func(mtd int) (uint64, bool) { return n.counts[mtd], n.stats }
+	chip.bitflipThreshold = func(int) (int, bool) { return 6, n.stats } // BCH8: 8 * 3/4
+
+	return chip
 }
 
 func (n *eccNAND) read(_ string, args ...string) ([]byte, error) {
@@ -130,9 +132,9 @@ func eccChain(t *testing.T) eccFiles {
 
 // A copy that reads back right only after many ECC corrections is written again, alone and
 // once, and logged; the rest of the chain, which reads clean, is left alone.
-//
-//nolint:paralleltest // newECCNAND replaces the package's ECC statistics hooks.
 func TestWornBootloaderCopyIsRewritten(t *testing.T) {
+	t.Parallel()
+
 	files := eccChain(t)
 	mlo, uboot := files.mlo, files.uboot
 	fake := newECCNAND(t, files.mloBytes, files.ubootBytes)
@@ -140,14 +142,16 @@ func TestWornBootloaderCopyIsRewritten(t *testing.T) {
 	fake.flips[nandSlot{4, SecondUBootOffset}] = 9 // the spare U-Boot too
 	fake.flips[nandSlot{3, 0}] = 5                 // below it: left
 
-	changing, err := BootloadersChanging(fake.read, mlo, uboot)
+	changing, err := bootloadersChangingOn(fake.chip(), fake.read, mlo, uboot)
 	if err != nil || !slices.Equal(changing, []string{"mtd4+0x100000", "mtd2"}) {
 		t.Fatalf("BootloadersChanging = %v, %v; want the spare (mtd4) and mtd2", changing, err)
 	}
 
 	var logged bytes.Buffer
 
-	err = WriteBootloaders(fake.run, fake.read, mlo, uboot, true, slog.New(slog.NewTextHandler(&logged, nil)))
+	err = writeBootloadersOn(
+		fake.chip(), bootSlots, fake.run, fake.read, mlo, uboot, slog.New(slog.NewTextHandler(&logged, nil)),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +170,7 @@ func TestWornBootloaderCopyIsRewritten(t *testing.T) {
 	// Written again they read clean: the next install leaves the chain alone.
 	fake.erased = nil
 
-	err = WriteBootloaders(fake.run, fake.read, mlo, uboot, true, nil)
+	err = writeBootloadersOn(fake.chip(), bootSlots, fake.run, fake.read, mlo, uboot, nil)
 	if err != nil || len(fake.erased) != 0 {
 		t.Fatalf("second install erased %v (%v)", fake.erased, err)
 	}
@@ -174,9 +178,9 @@ func TestWornBootloaderCopyIsRewritten(t *testing.T) {
 
 // A copy whose blocks keep needing corrections after the rewrite is written once per
 // install, not in a loop, and the install goes on: its bytes are right.
-//
-//nolint:paralleltest // newECCNAND replaces the package's ECC statistics hooks.
 func TestWornBootloaderCopyIsRewrittenOncePerInstall(t *testing.T) {
+	t.Parallel()
+
 	files := eccChain(t)
 	mlo, uboot := files.mlo, files.uboot
 	fake := newECCNAND(t, files.mloBytes, files.ubootBytes)
@@ -185,7 +189,9 @@ func TestWornBootloaderCopyIsRewrittenOncePerInstall(t *testing.T) {
 
 	var logged bytes.Buffer
 
-	err := WriteBootloaders(fake.run, fake.read, mlo, uboot, true, slog.New(slog.NewTextHandler(&logged, nil)))
+	err := writeBootloadersOn(
+		fake.chip(), bootSlots, fake.run, fake.read, mlo, uboot, slog.New(slog.NewTextHandler(&logged, nil)),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,9 +206,9 @@ func TestWornBootloaderCopyIsRewrittenOncePerInstall(t *testing.T) {
 }
 
 // Without the kernel's ECC statistics a copy whose bytes match is never rewritten.
-//
-//nolint:paralleltest // newECCNAND replaces the package's ECC statistics hooks.
 func TestNoECCStatisticsNoRewrite(t *testing.T) {
+	t.Parallel()
+
 	files := eccChain(t)
 	mlo, uboot := files.mlo, files.uboot
 	fake := newECCNAND(t, files.mloBytes, files.ubootBytes)
@@ -210,12 +216,12 @@ func TestNoECCStatisticsNoRewrite(t *testing.T) {
 
 	fake.flips[nandSlot{1, 0}] = 50
 
-	changing, err := BootloadersChanging(fake.read, mlo, uboot)
+	changing, err := bootloadersChangingOn(fake.chip(), fake.read, mlo, uboot)
 	if err != nil || len(changing) != 0 {
 		t.Fatalf("BootloadersChanging = %v, %v", changing, err)
 	}
 
-	err = WriteBootloaders(fake.run, fake.read, mlo, uboot, true, nil)
+	err = writeBootloadersOn(fake.chip(), bootSlots, fake.run, fake.read, mlo, uboot, nil)
 	if err != nil || len(fake.erased) != 0 {
 		t.Fatalf("erased %v (%v)", fake.erased, err)
 	}

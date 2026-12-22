@@ -27,9 +27,9 @@ const uImageMagic = 0x27051956
 // ReadBootChain reads the chain through read, nanddump as the installer runs it.
 func ReadBootChain(read func(string, ...string) ([]byte, error)) BootChain {
 	return BootChain{
-		SPL:        bootSlot{0, 0, stagedSPL}.imageSum(read),
-		UBoot:      bootSlot{ubootMTD, 0, stagedUBoot}.imageSum(read),
-		UBootSpare: bootSlot{ubootMTD, SecondUBootOffset, stagedUBoot}.imageSum(read),
+		SPL:        bootSlot{0, 0, stagedSPL, kernelNAND()}.imageSum(read),
+		UBoot:      bootSlot{ubootMTD, 0, stagedUBoot, kernelNAND()}.imageSum(read),
+		UBootSpare: bootSlot{ubootMTD, SecondUBootOffset, stagedUBoot, kernelNAND()}.imageSum(read),
 	}
 }
 
