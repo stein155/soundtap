@@ -119,6 +119,15 @@ describe('a phone on Bluetooth', () => {
     expect(paused.transport).toBe('resume');
   });
 
+  // As a paused Spotify track does, so a card or a bar never reads as playing.
+  it('says the phone is paused', () => {
+    const playing = describePlayback({ ...now, canSkip: true, playStatus: 'PLAY_STATE' }, t, '');
+    expect(playing.status).toBe('Song');
+    const paused = describePlayback({ ...now, canSkip: true, playStatus: 'PAUSE_STATE' }, t, '');
+    expect(paused.title).toBe('Song');
+    expect(paused.status).toBe('Paused · Song');
+  });
+
   it('offers no player controls on another input', () => {
     const v = describePlayback({ standby: false, source: 'AUX', canSkip: true }, t, '');
     expect(v.skips).toBe(false);

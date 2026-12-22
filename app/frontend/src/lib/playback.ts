@@ -67,20 +67,19 @@ function describeInput(
   const phone = source === 'bluetooth' ? { name: now?.stationName, track: now?.track } : {};
   const title = phone.track || named || t(SOURCE_LABEL[source]);
   const player = phonePlayer(now);
+  const paused = player && now?.playStatus === 'PAUSE_STATE';
   return {
     artwork: { kind: source === 'hdmi' ? 'tv' : source },
     title,
     detail: phone.track
       ? [now?.artist, now?.album].filter(Boolean).join(' · ')
       : phone.name || t(SOURCE_DESCRIPTION[source]),
-    status: title,
+    status: paused ? `${t('paused')} · ${title}` : title,
     live: false,
     isSpotify: false,
     skips: player,
     source: '',
-    transport: player
-      ? transportOf({ spotify: true, paused: now?.playStatus === 'PAUSE_STATE' })
-      : 'stop',
+    transport: player ? transportOf({ spotify: true, paused }) : 'stop',
   };
 }
 

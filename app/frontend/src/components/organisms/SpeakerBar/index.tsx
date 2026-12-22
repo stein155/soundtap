@@ -114,12 +114,15 @@ export function updatingLine(update: UpdateRun, t: TranslateFn): string {
 }
 
 // On the page: what plays and how loud. Under the player, which already shows the volume:
-// that it plays, and a sign that the bar opens the speakers. A paused station or a silent
-// speaker does not play: its line says so as it is ("Paused · Jazz24", "Silent").
+// that it plays, and a sign that the bar opens the speakers. A paused station or phone, or a
+// silent speaker, does not play: its line says so as it is ("Paused · Jazz24", "Silent").
 function playingLine(lead: Room, view: PlaybackView, withVolume: boolean, t: TranslateFn): string {
   if (!lead.now || lead.now.standby) return t('standby');
   if (withVolume) return `${view.status} · ${t('volumeLevel', { n: lead.volume })}`;
-  const quiet = view.artwork.kind === 'speaker' || (view.artwork.kind === 'station' && !view.live);
+  const quiet =
+    view.artwork.kind === 'speaker' ||
+    (view.artwork.kind === 'station' && !view.live) ||
+    view.transport === 'resume';
   return quiet ? view.status : t('playingWhat', { name: view.status });
 }
 

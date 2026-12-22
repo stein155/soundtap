@@ -32,6 +32,18 @@ describe('SpeakerBar', () => {
     expect(bar).not.toHaveTextContent('Playing');
   });
 
+  it('says a paused phone on Bluetooth is paused', () => {
+    const now = nowPlaying({
+      source: 'BLUETOOTH',
+      track: 'Song',
+      canSkip: true,
+      playStatus: 'PAUSE_STATE',
+    });
+    const bar = line(now);
+    expect(bar).toHaveTextContent('Paused · Song');
+    expect(bar).not.toHaveTextContent('Playing');
+  });
+
   it('says a speaker that is on but plays nothing is silent', () => {
     const now = nowPlaying({ source: 'TUNEIN', playStatus: 'STOP_STATE' });
     const bar = line(now);
