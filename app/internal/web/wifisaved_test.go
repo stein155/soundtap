@@ -60,18 +60,26 @@ func TestSavedWifiListAndForget(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // points the package-level join-failure path at a temp file
 func TestSavedWifiSaysWhyTheJoinFailed(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "wifi-join-failed")
-	t.Cleanup(web.SetWifiJoinFailedFileForTest(file))
+	t.Parallel()
+
+	root := t.TempDir()
+	file := filepath.Join(root, web.WifiJoinFailedFile)
+
+	err := os.MkdirAll(filepath.Dir(file), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	srv, _, _ := newServerSrv(t)
+	srv.SetSystemRootForTest(root)
 
 	handler := srv.Handler()
 	if rec := do(t, handler, "GET", "/api/wifi/saved", ""); strings.Contains(rec.Body.String(), "joinFailed") {
 		t.Fatalf("no failure yet: %s", rec.Body)
 	}
 
-	err := os.WriteFile(file, []byte("wrong_password\n"), 0o600)
+	err = os.WriteFile(file, []byte("wrong_password\n"), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,18 +90,26 @@ func TestSavedWifiSaysWhyTheJoinFailed(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // points the package-level fallback-notice path at a temp file
 func TestSavedWifiSaysWhyNewSettingsFellBackUntilDismissed(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "wifi-fallback-reason")
-	t.Cleanup(web.SetWifiFallbackFileForTest(file))
+	t.Parallel()
+
+	root := t.TempDir()
+	file := filepath.Join(root, web.WifiFallbackFile)
+
+	err := os.MkdirAll(filepath.Dir(file), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	srv, _, _ := newServerSrv(t)
+	srv.SetSystemRootForTest(root)
 
 	handler := srv.Handler()
 	if rec := do(t, handler, "GET", "/api/wifi/saved", ""); strings.Contains(rec.Body.String(), "fellBack") {
 		t.Fatalf("no fallback yet: %s", rec.Body)
 	}
 
-	err := os.WriteFile(file, []byte("wrong_password\n"), 0o600)
+	err = os.WriteFile(file, []byte("wrong_password\n"), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -388,21 +388,16 @@ func (s *Server) savedWifi(w http.ResponseWriter, _ *http.Request) {
 		Networks   []WifiProfile `json:"networks"`
 		JoinFailed string        `json:"joinFailed,omitempty"`
 		FellBack   string        `json:"fellBack,omitempty"`
-	}{nets, wifiJoinFailed(), wifiReason(wifiFallbackFile)})
+	}{nets, wifiReason(sysPath(s.sysRoot, wifiJoinFailedFile)), wifiReason(sysPath(s.sysRoot, wifiFallbackFile))})
 }
 
-// wifiJoinFailedFile is where the Wi-Fi manager writes why its last join failed.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var wifiJoinFailedFile = "/run/soundtap/wifi-join-failed"
+// wifiJoinFailedFile is where the Wi-Fi manager writes why its last join failed, a system
+// path (sysPath).
+const wifiJoinFailedFile = "/run/soundtap/wifi-join-failed"
 
 // wifiFallbackFile is where the Wi-Fi manager keeps why new settings did not take after it went back
-// to the last network that worked.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var wifiFallbackFile = "/run/soundtap/wifi-fallback-reason"
-
-func wifiJoinFailed() string { return wifiReason(wifiJoinFailedFile) }
+// to the last network that worked, a system path (sysPath).
+const wifiFallbackFile = "/run/soundtap/wifi-fallback-reason"
 
 // wifiReason is the one-word reason in file, such as wrong_password, or "" when there is none.
 func wifiReason(file string) string {
@@ -416,7 +411,7 @@ func wifiReason(file string) string {
 
 // dismissWifiFallback clears the notice once it was shown.
 func (s *Server) dismissWifiFallback(w http.ResponseWriter, _ *http.Request) {
-	err := os.Remove(wifiFallbackFile)
+	err := os.Remove(sysPath(s.sysRoot, wifiFallbackFile))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		s.fail(w, "dismiss failed", err)
 

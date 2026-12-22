@@ -232,7 +232,7 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	restored := s.restorePresets(ctx, parsed.Presets, try)
-	codec, err := restoreCodec(s.codecDir(), parsed.CodecScript, wantedCodec)
+	codec, err := restoreCodec(s.codecDir(), parsed.CodecScript, s.wantedCodec)
 	try("codec script", err)
 	// A backup carries no paired clients, and the ones paired here belong to whoever ran
 	// this speaker before the restore.

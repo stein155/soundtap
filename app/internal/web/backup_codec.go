@@ -31,13 +31,13 @@ func (e *codecSizeError) Error() string {
 	return fmt.Sprintf("codec script %q has %d bytes", e.name, e.size)
 }
 
-//nolint:gochecknoglobals // a variable so tests can replace it
-var kernelCmdline = "/proc/cmdline"
+// kernelCmdline is the kernel's command line, a system path (sysPath).
+const kernelCmdline = "/proc/cmdline"
 
 // wantedCodec reports whether name is the script init loads on this board:
 // <variant>_<module_type>_normal.cfg, as rhino_sm2 on an ST10 or spotty_scm on an ST20.
-func wantedCodec(name string) bool {
-	cmdline, err := os.ReadFile(kernelCmdline)
+func (s *Server) wantedCodec(name string) bool {
+	cmdline, err := os.ReadFile(sysPath(s.sysRoot, kernelCmdline))
 	if err != nil {
 		return false
 	}

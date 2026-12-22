@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -20,20 +21,20 @@ import (
 const infoTimeout = 5 * time.Second
 
 // osVersionFile holds the SoundTap version the running image was built as (ADR 0140).
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var osVersionFile = "/etc/soundtap/os-version"
+const osVersionFile = "/etc/soundtap/os-version"
 
-// osBuild reads the image's version and commit; os-commit lies next to os-version.
-// It returns the version, then the commit.
-func osBuild() (string, string) {
+// osBuild reads the image's version and commit; os-commit lies next to os-version, which is
+// osVersionFile unless a test pointed the server elsewhere. It returns the version, then
+// the commit.
+func (s *Server) osBuild() (string, string) {
+	versionFile := cmp.Or(s.osVersionFile, osVersionFile)
 	read := func(path string) string {
 		b, _ := os.ReadFile(path)
 
 		return strings.TrimSpace(string(b))
 	}
 
-	return read(osVersionFile), read(filepath.Join(filepath.Dir(osVersionFile), "os-commit"))
+	return read(versionFile), read(filepath.Join(filepath.Dir(versionFile), "os-commit"))
 }
 
 func (s *Server) versionInfo(w http.ResponseWriter, _ *http.Request) {
@@ -42,7 +43,7 @@ func (s *Server) versionInfo(w http.ResponseWriter, _ *http.Request) {
 
 // versionData is what GET /api/version answers, and version.json in the support archive.
 func (s *Server) versionData() map[string]any {
-	osVersion, osCommit := osBuild()
+	osVersion, osCommit := s.osBuild()
 
 	caps := dropBluetooth(s.capabilities, "bluetooth")
 	if caps == nil {
@@ -134,7 +135,7 @@ func (s *Server) Identity(deviceID string) string {
 
 // releases lists what the speaker can update to: the latest release it is offered.
 func (s *Server) releases(w http.ResponseWriter, r *http.Request) {
-	osVersion, _ := osBuild()
+	osVersion, _ := s.osBuild()
 	core := map[string]any{"current": osVersion, "latest": nil}
 
 	_, err := s.update.Releases(r.Context())

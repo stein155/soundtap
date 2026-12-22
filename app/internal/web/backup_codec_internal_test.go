@@ -12,19 +12,23 @@ import (
 
 // The backup carries the speaker's codec script, and a restore puts it back only
 // on a speaker that lost it, and only the one this board loads.
-func TestCodecScriptRoundTrip(t *testing.T) { //nolint:paralleltest // it swaps the package-level cmdline path
-	script := []byte("w 30 00 00\n")
-	oldCmd := kernelCmdline
+func TestCodecScriptRoundTrip(t *testing.T) {
+	t.Parallel()
 
-	t.Cleanup(func() { kernelCmdline = oldCmd })
+	script := []byte("w 30 00 00\n")
 	dir := t.TempDir()
 	srv := new(Server)
-	srv.homeDir = dir
+	srv.homeDir, srv.sysRoot = dir, dir
 	codecDir := srv.codecDir()
 
-	kernelCmdline = filepath.Join(dir, "cmdline")
+	err := os.MkdirAll(filepath.Join(dir, "proc"), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	err := os.WriteFile(kernelCmdline, []byte("root=ubi0:rootfs variant=test module_type=scm\n"), 0o600)
+	cmdline := []byte("root=ubi0:rootfs variant=test module_type=scm\n")
+
+	err = os.WriteFile(filepath.Join(dir, kernelCmdline), cmdline, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +54,7 @@ func TestCodecScriptRoundTrip(t *testing.T) { //nolint:paralleltest // it swaps 
 		t.Fatalf("export = %+v", codec)
 	}
 
-	kept, err := restoreCodec(codecDir, codec, wantedCodec)
+	kept, err := restoreCodec(codecDir, codec, srv.wantedCodec)
 	if kept || err != nil {
 		t.Fatalf("overwrote a script the speaker has: %v %v", kept, err)
 	}
@@ -60,16 +64,16 @@ func TestCodecScriptRoundTrip(t *testing.T) { //nolint:paralleltest // it swaps 
 		t.Fatal(err)
 	}
 
-	empty, err := restoreCodec(codecDir, &backupCodec{Name: codec.Name, Data: nil}, wantedCodec)
+	empty, err := restoreCodec(codecDir, &backupCodec{Name: codec.Name, Data: nil}, srv.wantedCodec)
 	if empty || err == nil {
 		t.Fatalf("restored an empty script: %v %v", empty, err)
 	}
 
-	if ok, _ := restoreCodec(codecDir, &backupCodec{Name: "other_sm2_normal.cfg", Data: script}, wantedCodec); ok {
+	if ok, _ := restoreCodec(codecDir, &backupCodec{Name: "other_sm2_normal.cfg", Data: script}, srv.wantedCodec); ok {
 		t.Fatal("restored another board's script")
 	}
 
-	restored, err := restoreCodec(codecDir, codec, wantedCodec)
+	restored, err := restoreCodec(codecDir, codec, srv.wantedCodec)
 	if !restored || err != nil {
 		t.Fatalf("restore = %v %v", restored, err)
 	}

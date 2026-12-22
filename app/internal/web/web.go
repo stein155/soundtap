@@ -118,6 +118,7 @@ type Server struct {
 	airplayHold     airplayHold                 // the paused AirPlay session whose release is waiting
 	waits           serverWaits                 // zero but in tests
 	sysRoot         string                      // where sysPath's paths start: "" (/) but in tests
+	osVersionFile   string                      // "" (osVersionFile) but in tests
 	logFiles        []logSource                 // nil (defaultLogFiles) but in tests
 	btBus           btctl.Bus                   // optional on-speaker callback: reach BlueZ on the system bus
 	btPair, btClear func(context.Context) error // soundtapd's BlueZ agent
@@ -296,8 +297,8 @@ func (s *Server) SetMDNS(h Hostnamer) {
 func (s *Server) Nudge() { s.hub.nudge() }
 
 // CoreVersion reports the installed image version to Home Assistant.
-func (*Server) CoreVersion() string {
-	version, _ := osBuild()
+func (s *Server) CoreVersion() string {
+	version, _ := s.osBuild()
 
 	return version
 }
@@ -503,7 +504,7 @@ const coreUpdatePath = "/api/core-update"
 // streamCore downloads the newest Core release newer than the running one and streams it
 // into the install lane, which writes its report to w (firmware.Handler.InstallStream).
 func (s *Server) streamCore(ctx context.Context, w http.ResponseWriter) error {
-	running, _ := osBuild()
+	running, _ := s.osBuild()
 
 	//nolint:wrapcheck // updateCore matches these errors and shows their text
 	return s.fw.InstallStream(ctx, w, func() (io.ReadCloser, int64, string, error) {
@@ -542,7 +543,7 @@ func (s *Server) updateCore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	running, _ := osBuild()
+	running, _ := s.osBuild()
 	// The download is the speaker's own: a browser closed halfway must not cut off a
 	// package that is already streaming into the spare slot.
 	err = s.streamCore(context.WithoutCancel(r.Context()), w)

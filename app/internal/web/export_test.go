@@ -55,11 +55,8 @@ func SetBluetoothPresentForTest(present bool) func() {
 }
 
 // SetOSVersionFileForTest points /api/version at another os-version file.
-func SetOSVersionFileForTest(path string) func() {
-	saved := osVersionFile
-	osVersionFile = path
-
-	return func() { osVersionFile = saved }
+func (s *Server) SetOSVersionFileForTest(path string) {
+	s.osVersionFile = path
 }
 
 // RoutesForTest lists the patterns the server's Handler registers.
@@ -83,21 +80,12 @@ func LogFilePathsForTest(home string) []string {
 	return paths
 }
 
-// SetWifiFallbackFileForTest points the fallback notice at another file.
-func SetWifiFallbackFileForTest(path string) func() {
-	saved := wifiFallbackFile
-	wifiFallbackFile = path
-
-	return func() { wifiFallbackFile = saved }
-}
-
-// SetWifiJoinFailedFileForTest points /api/wifi/saved at another join-failure file.
-func SetWifiJoinFailedFileForTest(path string) func() {
-	saved := wifiJoinFailedFile
-	wifiJoinFailedFile = path
-
-	return func() { wifiJoinFailedFile = saved }
-}
+// WifiJoinFailedFile and WifiFallbackFile are where the Wi-Fi manager leaves its reasons,
+// under the system root.
+const (
+	WifiJoinFailedFile = wifiJoinFailedFile
+	WifiFallbackFile   = wifiFallbackFile
+)
 
 // NeedsPressForTest reports whether a request to method and path waits for a press on the speaker.
 func NeedsPressForTest(method, target string) bool {

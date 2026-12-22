@@ -362,7 +362,7 @@ func (s *Server) writeCrashReport(ctx context.Context, report *crash) crashRepor
 		model = info.Type
 	}
 
-	osVersion, osCommit := osBuild()
+	osVersion, osCommit := s.osBuild()
 	facts := crashFacts{
 		app: s.version, core: strings.TrimSpace(osVersion + " " + osCommit), model: model,
 		uptime: fmt.Sprintf("speaker %s, soundtapd %s",

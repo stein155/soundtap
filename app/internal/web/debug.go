@@ -142,7 +142,7 @@ func (s *Server) writeDebugHeader(out *strings.Builder, r *http.Request) {
 	fmt.Fprint(out, "SoundTap debug bundle\n")
 	fmt.Fprintf(out, "version    : %s\n", s.version)
 
-	osVersion, osCommit := osBuild()
+	osVersion, osCommit := s.osBuild()
 	fmt.Fprintf(out, "core       : %s %s\n", osVersion, osCommit)
 	fmt.Fprintf(out, "updatable  : %v\n", s.update.Updatable())
 	fmt.Fprintf(out, "home       : %s\n", s.homeDir)

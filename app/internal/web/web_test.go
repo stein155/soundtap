@@ -1037,9 +1037,11 @@ func TestSettingsBadBody(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // points the package-level os-version path at a temp file
 func TestVersion(t *testing.T) {
-	handler, _ := newServer(t)
+	t.Parallel()
+
+	srv, _, _ := newServerSrv(t)
+	handler := srv.Handler()
 
 	osFile := filepath.Join(t.TempDir(), "os-version")
 
@@ -1053,7 +1055,7 @@ func TestVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Cleanup(web.SetOSVersionFileForTest(osFile))
+	srv.SetOSVersionFileForTest(osFile)
 
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://192.168.1.42/api/version", nil)
 	r.Header.Set("Origin", "https://external.example")

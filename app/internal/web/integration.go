@@ -9,9 +9,8 @@ import "github.com/stein155/soundtap/app/internal/web/firmware"
 
 // SetTestFirmware connects the update route to the simulated flash and running image.
 func (s *Server) SetTestFirmware(handler *firmware.Handler, versionFile string) func() {
-	saved := osVersionFile
-	osVersionFile = versionFile
+	s.osVersionFile = versionFile
 	s.fw = handler
 
-	return func() { osVersionFile = saved }
+	return func() { s.osVersionFile = "" }
 }

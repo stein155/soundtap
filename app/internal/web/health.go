@@ -183,26 +183,24 @@ type bootState struct {
 // resetStatusFile is where init.d/soundtap's record_reset_cause keeps PRM_RSTST as it read it.
 const resetStatusFile = "/run/soundtap/reset-status"
 
-// resetCauses names PRM_RSTST's bits (AM335x TRM, PRM_DEVICE), in the order resetCause lists them.
-//
-//nolint:gochecknoglobals // a fixed table
-var resetCauses = []struct {
-	bit  uint32
-	name string
-}{
-	{1 << 0, "cold"},
-	{1 << 1, "warm-sw"},
-	{1 << 4, "wdt1"},
-	{1 << 5, "external"},
-	{1 << 9, "icepick"},
-}
-
 // resetCause names the bits of a PRM_RSTST value; a bit without a name is "other". Empty
 // for no bit set.
 func resetCause(status uint32) string {
+	// PRM_RSTST's bits (AM335x TRM, PRM_DEVICE), in the order they are listed.
+	causes := [...]struct {
+		bit  uint32
+		name string
+	}{
+		{1 << 0, "cold"},
+		{1 << 1, "warm-sw"},
+		{1 << 4, "wdt1"},
+		{1 << 5, "external"},
+		{1 << 9, "icepick"},
+	}
+
 	var names []string
 
-	for _, c := range resetCauses {
+	for _, c := range causes {
 		if status&c.bit != 0 {
 			names = append(names, c.name)
 			status &^= c.bit
@@ -293,7 +291,7 @@ func (s *Server) bootState() bootState {
 		ResetCause: readResetCause(s.sysRoot),
 	}
 
-	slot, err := flash.SlotFromCmdline(read(sysPath(s.sysRoot, "/proc/cmdline")))
+	slot, err := flash.SlotFromCmdline(read(sysPath(s.sysRoot, kernelCmdline)))
 	if err == nil {
 		boot.Slot = slot.Name
 		chain := s.fw.BootChain()
