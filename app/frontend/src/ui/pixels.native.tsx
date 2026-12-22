@@ -53,9 +53,20 @@ async function svgPixels(uri: string): Promise<Pixels | null> {
 // still starts.
 async function bitmapPixels(uri: string): Promise<Pixels | null> {
   const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
-  const image = await ImageManipulator.manipulate(uri).resize({ width: READ_WIDTH }).renderAsync();
-  const out = await image.saveAsync({ format: SaveFormat.PNG, base64: true });
-  return out.base64 ? decodePng(fromBase64(out.base64)) : null;
+  // The context holds the decoded picture and the image its smaller copy, both in native
+  // memory that the garbage collector does not see: freed here, as manipulateAsync did.
+  const context = ImageManipulator.manipulate(uri).resize({ width: READ_WIDTH });
+  try {
+    const image = await context.renderAsync();
+    try {
+      const out = await image.saveAsync({ format: SaveFormat.PNG, base64: true });
+      return out.base64 ? decodePng(fromBase64(out.base64)) : null;
+    } finally {
+      image.release();
+    }
+  } finally {
+    context.release();
+  }
 }
 
 const read = new Map<string, Promise<Pixels | null>>();
