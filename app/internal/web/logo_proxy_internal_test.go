@@ -49,7 +49,7 @@ func TestLogoRelayPassesOnlyImages(t *testing.T) {
 		"image/jpeg": http.StatusOK, "image/png": http.StatusOK,
 		"text/html": http.StatusBadGateway, "application/json": http.StatusBadGateway, "": http.StatusBadGateway,
 	} {
-		s := new(Server)
+		s := testServer()
 		s.proxy = &http.Client{Transport: typeStub(contentType)}
 		rec := httptest.NewRecorder()
 		s.relay(
@@ -72,7 +72,7 @@ func TestLogoRelayPassesOnlyImages(t *testing.T) {
 func TestRelaySandboxesProxiedAnswer(t *testing.T) {
 	t.Parallel()
 
-	s := new(Server)
+	s := testServer()
 	s.proxy = &http.Client{Transport: svgStub{}}
 	rec := httptest.NewRecorder()
 	s.relay(

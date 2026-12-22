@@ -81,6 +81,7 @@ type Server struct {
 	// peerGone, when set, replaces the package probe for this server only: a test's
 	// stub must not be visible to a takeOverIfGone left running by another test.
 	peerGone     func(Device) bool
+	peer         peerHooks // the asks of peer speakers; zero is the real ones
 	tunein       *tunein.Client
 	backend      Backend
 	scan         wifiScanCache

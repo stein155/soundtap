@@ -113,6 +113,7 @@ func newServerWith(t *testing.T, dir string, tweak func(*web.Options)) (*web.Ser
 	opts.Setup.SetupMode = func() error { return nil }
 	tweak(&opts)
 	srv := web.New(opts)
+	srv.UseTestPeers()
 	// tests never run iptables.
 	return srv, spk, dir
 }

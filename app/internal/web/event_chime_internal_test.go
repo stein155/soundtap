@@ -24,7 +24,7 @@ func chimeOf(ch chan string) string {
 //nolint:paralleltest // it reads the package-level peer lookup other tests swap
 func TestFollowAndBluetoothConnectChime(t *testing.T) {
 	chimes := make(chan string, 4)
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.eventChime = func(n string) { chimes <- n }
 	srv.selectSource = func(context.Context, string) error { return nil }

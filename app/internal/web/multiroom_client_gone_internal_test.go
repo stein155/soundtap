@@ -58,7 +58,7 @@ func multiroomLogged(t *testing.T, backend *blockingMultiroom) string {
 
 	var logged bytes.Buffer
 
-	srv := new(Server)
+	srv := testServer()
 	srv.log = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	srv.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = backend, "local" })
 

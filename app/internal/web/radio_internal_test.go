@@ -100,12 +100,13 @@ func radioServerWith(t *testing.T, wrap func(*countingBackend) Backend) (*Server
 	opts.TuneIn, opts.Backend, opts.Settings, opts.Update = tunein.New(), wrap(spk), set, update.New("test", log)
 	opts.NowPlaying, opts.Home, opts.Log = nowplaying.New(spk, tunein.New()), dir, log
 	opts.Speaker.Recent = recent.Open(filepath.Join(dir, "recent.json"))
-	s := New(opts)
-	s.WatchStandby(spk)
+	srv := New(opts)
+	srv.peer = testPeers()
+	srv.WatchStandby(spk)
 	// Standby fsyncs the recent list first, which a busy CI disk can hold for seconds.
-	s.offSlack = time.Minute
+	srv.offSlack = time.Minute
 
-	return s, spk, dir
+	return srv, spk, dir
 }
 
 func radioDo(
@@ -1166,9 +1167,9 @@ func TestStandbyReleasesFollowersOnlyWhenGroupsAreNotKept(t *testing.T) {
 
 // A follower discovery has no address for is still released: snapserver knows where its
 // client connected from. Without that, a leader's standby left it following.
-//
-//nolint:paralleltest // swaps the package-level downstreamPort that every multiroom test reads
 func TestStandbyReleasesAFollowerDiscoveryMissed(t *testing.T) {
+	t.Parallel()
+
 	server, spk, _ := radioServer(t)
 
 	err := server.settings.SetMultiroom(settings.Multiroom{DissolveGroups: true, SyncVolume: false})
@@ -1180,9 +1181,7 @@ func TestStandbyReleasesAFollowerDiscoveryMissed(t *testing.T) {
 	srv := httptest.NewServer(follower)
 	t.Cleanup(srv.Close)
 
-	defer func(p string) { downstreamPort = p }(downstreamPort)
-
-	downstreamPort = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	server.peer.port = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
 
 	var client snapcast.ClientInfo
 
@@ -1932,7 +1931,7 @@ func TestValidOwnStream(t *testing.T) {
 func TestFollowRefusesAMistypedKey(t *testing.T) {
 	t.Parallel()
 
-	s := new(Server)
+	s := testServer()
 	body := strings.NewReader(`{"leader":"10.0.1.135"}`)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow", body)
 	rec := httptest.NewRecorder()

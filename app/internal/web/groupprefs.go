@@ -132,7 +132,7 @@ func (s *Server) followerAddress(id, ip string) string {
 		return ""
 	}
 
-	return (&url.URL{Scheme: "http", Host: net.JoinHostPort(addr.String(), downstreamPort)}).String()
+	return (&url.URL{Scheme: "http", Host: net.JoinHostPort(addr.String(), s.downstreamPort())}).String()
 }
 
 // stepPeerVolume sets one follower delta further than from, clamped 0..100, and returns

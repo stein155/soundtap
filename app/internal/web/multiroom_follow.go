@@ -53,22 +53,9 @@ func (s *Server) Follow() (string, string) { return multiroom.ReadFollow(s.multi
 // accept this speaker; every way into a follow ends here. The ask runs on the
 // side: an unreachable leader would hold the group lock for its 2 s timeout, and snapclient
 // retries its connection anyway.
-// listenInBackground is listenAsk. A variable so tests can keep the ask from outliving them.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var listenInBackground = listenAsk
-
-// confirmListen is replaceable in tests; real follows require a leader response.
-//
-//nolint:gochecknoglobals // a variable so tests can replace peer requests
-var confirmListen = reserveListen
-
-//nolint:gochecknoglobals // a variable so tests can replace peer requests
-var commitListen = func(ctx context.Context, host, token string) error { return sendListen(ctx, host, token, true) }
-
 func (s *Server) restartFollowing() {
 	if host := s.followedHost(); host != "" {
-		listen := listenInBackground(host)
+		listen := s.listenInBackground(host)
 
 		safego.Go("multiroom.listen", func() { listen(context.Background()) })
 	}
@@ -84,12 +71,12 @@ func (s *Server) groupEnv() multiroom.Env {
 		Log: s.log, Path: s.multiroomServerPath(),
 		SelectSource: s.selectSource, SourceChanging: s.sourceChanging, RestartSnapclient: s.restartFollowing,
 		LeaderLive: s.leaderLive, LeaderNow: s.leaderNow, DeviceIP: s.deviceIP,
-		PeerLeader: peerLeader, PeerNow: peerNow, LeaderReachable: leaderReachable,
+		PeerLeader: s.peerLeader, PeerNow: s.peerNow, LeaderReachable: s.leaderReachable,
 		FollowerPeers: s.followerPeers, StepPeerVolume: stepPeerVolume, ReleasePeer: releasePeer,
 		PeerTimeout: peerTimeout,
 		Snapcast:    s.multiroom, LocalID: s.snapclientID,
 		Active: s.multiroomActive, ActivePath: s.multiroomActivePath(),
-		Downstream: fetchDownstream, LeaderTrim: s.leaderTrim, WantAnchor: s.wantAnchor,
+		Downstream: s.fetchDownstream, LeaderTrim: s.leaderTrim, WantAnchor: s.wantAnchor,
 		NowPlaying:      nil,
 		Nudge:           nil,
 		JoinLeaderGroup: nil, LeaveLeaderGroup: nil,
@@ -117,7 +104,7 @@ const joinLeaderTries = 10
 // joinLeaderGroup asks the leader at host to make this speaker's snapclient a member of
 // its group, as its membership switch does, which also unmutes it.
 func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
-	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, downstreamPort)}).String()
+	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, s.downstreamPort())}).String()
 
 	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
 
@@ -149,7 +136,7 @@ func (s *Server) joinLeaderGroup(ctx context.Context, host string) {
 
 // leaveLeaderGroup removes this client after any earlier join request has finished.
 func (s *Server) leaveLeaderGroup(ctx context.Context, host string) {
-	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, downstreamPort)}).String()
+	base := (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, s.downstreamPort())}).String()
 	path := "/api/multiroom/clients/" + url.PathEscape(s.snapclientID) + "/membership"
 
 	code, err := sendPeer(ctx, http.MethodPut, base, path, map[string]bool{memberKey: false}, nil)
@@ -200,7 +187,7 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 	// Reserve the leader role before changing the follow.
 	var reservation string
 	if host != "" {
-		reservation, err = confirmListen(ctx, host)
+		reservation, err = s.confirmListen(ctx, host)
 		if err != nil {
 			apiError(w, http.StatusBadGateway, "leader did not confirm listen")
 
@@ -256,7 +243,7 @@ func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int,
 		return http.StatusBadRequest, "invalid host"
 	}
 
-	if host != "" && resolvesToSelf(ctx, host) {
+	if host != "" && s.resolvesToSelf(ctx, host) {
 		return http.StatusBadRequest, "invalid host"
 	}
 
@@ -274,7 +261,7 @@ func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int,
 	}
 	// Nor may it follow a speaker that follows in turn: that is a chain, and with this
 	// speaker as the far end of it a loop.
-	if host != "" && peerLeader(ctx, host) != "" {
+	if host != "" && s.peerLeader(ctx, host) != "" {
 		return http.StatusConflict, "that speaker follows another; group with its leader"
 	}
 
@@ -298,7 +285,7 @@ func followTargetAllowed(host string) bool {
 // resolvesToSelf reports whether host is a name that resolves to one of this speaker's own
 // addresses, loopback included: a DNS alias for the speaker is the speaker. A name that
 // does not resolve is left to the join to fail on.
-func resolvesToSelf(ctx context.Context, host string) bool {
+func (s *Server) resolvesToSelf(ctx context.Context, host string) bool {
 	host = hostOnly(host)
 	if literalIP(host) != nil {
 		return false
@@ -307,7 +294,7 @@ func resolvesToSelf(ctx context.Context, host string) bool {
 	ctx, cancel := context.WithTimeout(ctx, followResolveTimeout)
 	defer cancel()
 
-	addrs, err := inviteLookup(ctx, "ip", host)
+	addrs, err := s.inviteLookup(ctx, "ip", host)
 	if err != nil {
 		return false
 	}
@@ -410,7 +397,7 @@ func (s *Server) commitFollow(ctx context.Context, host, reservation string) boo
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), listenTimeout)
 	defer cancel()
 
-	err := commitListen(ctx, host, reservation)
+	err := s.commitListen(ctx, host, reservation)
 	if err != nil {
 		s.log.Warn("multiroom: leader did not confirm the follow", "host", host, "err", err)
 

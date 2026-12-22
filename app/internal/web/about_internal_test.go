@@ -29,7 +29,7 @@ func TestUpdateCheckSaysTheClockIsNotSet(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	m := update.New("app-v0.1.0", log)
 
-	srv := new(Server)
+	srv := testServer()
 	srv.update = m
 	srv.log = log
 	srv.version = "app-v0.1.0"

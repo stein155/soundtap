@@ -29,17 +29,12 @@ var inviteClient = &http.Client{Transport: peerTransport, CheckRedirect: func(*h
 	return http.ErrUseLastResponse
 }}
 
-// inviteLookup resolves an invite's host name. A variable for tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var inviteLookup = net.DefaultResolver.LookupNetIP
-
 // inviteAddrs is every address an invite's target stands for: the literal, or each address
 // its name resolves to. Each must be a peer's (peerIPAllowed): the invite is a POST made by
 // this process, so this speaker's own loopback would pass every loopbackOnly check here,
 // and once the invite is answered the stream port opens to these addresses. nil refuses
 // the invite: localhost, a name that does not resolve, or any address outside the LAN.
-func inviteAddrs(ctx context.Context, target string) []netip.Addr {
+func (s *Server) inviteAddrs(ctx context.Context, target string) []netip.Addr {
 	host := target
 
 	h, _, err := net.SplitHostPort(target)
@@ -57,7 +52,7 @@ func inviteAddrs(ctx context.Context, target string) []netip.Addr {
 	if err == nil {
 		addrs = append(addrs, literal)
 	} else {
-		addrs, err = inviteLookup(ctx, "ip", host)
+		addrs, err = s.inviteLookup(ctx, "ip", host)
 		if err != nil {
 			return nil
 		}
@@ -179,7 +174,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	addrs := inviteAddrs(ctx, target)
+	addrs := s.inviteAddrs(ctx, target)
 	if addrs == nil {
 		apiError(w, http.StatusBadRequest, "invalid ip")
 
@@ -232,7 +227,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 	// checked above: the name is not looked up again. It dials after its answer, and
 	// snapclient retries until the address is in.
 	for _, addr := range addrs {
-		allowFollower(r.Context(), addr.String())
+		s.allowFollower(r.Context(), addr.String())
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"invited": target, "following": self})

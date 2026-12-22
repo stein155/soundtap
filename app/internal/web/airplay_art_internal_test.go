@@ -22,7 +22,7 @@ func TestAirplayCoverIsServedFromTheStore(t *testing.T) {
 		t.Fatal("store refused the cover")
 	}
 
-	srv := new(Server)
+	srv := testServer()
 	srv.airplayArt = store
 	rec := httptest.NewRecorder()
 	srv.airplayCover(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, addr, nil))
@@ -36,7 +36,7 @@ func TestAirplayCoverWithoutAStoreIs404(t *testing.T) {
 	t.Parallel()
 
 	rec := httptest.NewRecorder()
-	new(Server).airplayCover(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, airplayart.Path, nil))
+	testServer().airplayCover(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, airplayart.Path, nil))
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status %d", rec.Code)

@@ -24,8 +24,6 @@ func (s *Server) getMultiroomDownstream(w http.ResponseWriter, _ *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]int{"ms": int(s.downstream() / time.Millisecond)})
 }
 
-// downstreamPort is where a follower's API listens; tests point it at their own server.
-//
 // Why a follower's downstream latency could not be read.
 var (
 	errFollowerAddress = errors.New("follower address")
@@ -35,10 +33,7 @@ var (
 // maxDownstreamMS is the longest downstream latency a follower can report.
 const maxDownstreamMS = 5000
 
-//nolint:gochecknoglobals // a variable so tests can replace it
-var downstreamPort = "80"
-
-func fetchDownstream(ctx context.Context, host string) (int, error) {
+func (s *Server) fetchDownstream(ctx context.Context, host string) (int, error) {
 	addr := literalIP(host)
 	if addr == nil || !peerIPAllowed(addr) {
 		return 0, fmt.Errorf("%w %q", errFollowerAddress, host)
@@ -47,7 +42,7 @@ func fetchDownstream(ctx context.Context, host string) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, peerAskTimeout)
 	defer cancel()
 
-	target := "http://" + net.JoinHostPort(addr.String(), downstreamPort) + "/api/multiroom/downstream"
+	target := "http://" + net.JoinHostPort(addr.String(), s.downstreamPort()) + "/api/multiroom/downstream"
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {

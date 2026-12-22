@@ -50,7 +50,7 @@ func TestNeedsPress(t *testing.T) {
 func TestOnDeviceRefusesWithoutPress(t *testing.T) {
 	t.Parallel()
 
-	srv := new(Server)
+	srv := testServer()
 
 	var gotToken string
 
@@ -100,7 +100,7 @@ func TestPressRefusalsCarryTheirCode(t *testing.T) {
 		{ErrConfirmSuperseded, http.StatusConflict, "confirm_superseded"},
 		{context.Canceled, http.StatusRequestTimeout, "timeout"},
 	} {
-		srv := new(Server)
+		srv := testServer()
 		srv.ReconfigureForTest(func(o *Options) {
 			o.Panel.Confirm = func(context.Context, string, string) error { return testCase.err }
 		})
@@ -140,7 +140,7 @@ func TestPressRefusalsCarryTheirCode(t *testing.T) {
 func TestASignedUploadWaitsForThePress(t *testing.T) {
 	t.Parallel()
 
-	srv := new(Server)
+	srv := testServer()
 	asked := 0
 
 	srv.ReconfigureForTest(func(o *Options) {

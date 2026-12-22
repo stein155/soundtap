@@ -17,7 +17,7 @@ func TestCodecScriptRoundTrip(t *testing.T) {
 
 	script := []byte("w 30 00 00\n")
 	dir := t.TempDir()
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir, srv.sysRoot = dir, dir
 	codecDir := srv.codecDir()
 

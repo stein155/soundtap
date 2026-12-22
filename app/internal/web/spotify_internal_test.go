@@ -44,7 +44,7 @@ func TestSpotifyImageCacheStaysBounded(t *testing.T) {
 func TestSpotifyErrorCodes(t *testing.T) {
 	t.Parallel()
 
-	srv := new(Server)
+	srv := testServer()
 	srv.log = quiet()
 
 	for err, want := range map[error]string{
@@ -92,7 +92,7 @@ func TestSpotifyTrackFollowsTheHook(t *testing.T) {
 func TestSpotifyRoutesWithoutReceiver(t *testing.T) {
 	t.Parallel()
 
-	s := new(Server)
+	s := testServer()
 	s.log = quiet()
 	mux := &routeMux{ServeMux: http.NewServeMux(), patterns: nil}
 	s.spotifyRoutes(mux)

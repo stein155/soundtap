@@ -28,7 +28,7 @@ func failLogged(t *testing.T, test failCase) string {
 
 	var logged bytes.Buffer
 
-	srv := new(Server)
+	srv := testServer()
 	srv.log = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
 	ctx, cancel := context.WithCancel(t.Context())

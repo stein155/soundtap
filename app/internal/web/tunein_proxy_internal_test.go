@@ -37,7 +37,7 @@ func TestTuneInProxyKeepsTheEscapedPath(t *testing.T) {
 		"/api/tunein/Tune.ashx?id=s24896":           tuneInBase + "/Tune.ashx?id=s24896",
 	} {
 		upstream := &urlRecorder{got: nil}
-		srv := new(Server)
+		srv := testServer()
 		srv.proxy = &http.Client{Transport: upstream}
 		rec := httptest.NewRecorder()
 		srv.tuneinProxy(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
@@ -64,7 +64,7 @@ func TestTuneInProxyRefusesDotDot(t *testing.T) {
 		"/api/tunein/",
 	} {
 		upstream := &urlRecorder{got: nil}
-		srv := new(Server)
+		srv := testServer()
 		srv.proxy = &http.Client{Transport: upstream}
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/tunein/x", nil)

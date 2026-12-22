@@ -96,7 +96,7 @@ func multiroomStatus() snapcast.Status {
 }
 
 func multiroomHandler(fake *fakeMultiroom) http.Handler {
-	s := new(Server)
+	s := testServer()
 	s.log = slog.New(slog.DiscardHandler)
 	s.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = fake, "local" })
 
@@ -273,7 +273,7 @@ func TestMultiroomFollowerNamesItsLeader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv := new(Server)
+	srv := testServer()
 	srv.log = slog.New(slog.DiscardHandler)
 	srv.ReconfigureForTest(func(o *Options) {
 		o.Multiroom.Backend, o.Multiroom.LocalID = &fakeMultiroom{
@@ -309,13 +309,13 @@ func TestMultiroomFollowerNamesItsLeader(t *testing.T) {
 // Following another speaker is one setting and one restart. The wrapper the boot script
 // supervises reads that setting, so what this endpoint has to get right is the file, the
 // kick, and refusing anything that would not survive being pasted onto a command line.
-//
-//nolint:paralleltest // it reads the package-level peer lookup other tests swap
 func TestFollowAnotherSpeakerWritesTheSettingAndKicksTheClient(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	kicks := 0
 	sources := []string{}
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = dir
 	srv.restartSnapclient = func() { kicks++ }
 	srv.selectSource = func(_ context.Context, source string) error {
@@ -377,12 +377,12 @@ func TestFollowAnotherSpeakerWritesTheSettingAndKicksTheClient(t *testing.T) {
 // A follower starts in the order a local source does: the old source stops, the source
 // switches (the Mixer's hold closes), and only then does the leader's stream come in.
 // The client used to restart first, ahead of the hold.
-//
-//nolint:paralleltest // it reads the package-level peer lookup other tests swap
 func TestFollowSwitchesTheSourceBeforeTheStream(t *testing.T) {
+	t.Parallel()
+
 	var steps []string
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.sourceChanging = func(source string) { steps = append(steps, "stop old for "+source) }
 	srv.restartSnapclient = func() { steps = append(steps, "stream") }
@@ -421,7 +421,7 @@ func TestInviteAnotherSpeakerCallsItWithThisSpeakersAddress(t *testing.T) {
 	host := strings.TrimPrefix(other.URL, "http://")
 
 	anchors := 0
-	srv := new(Server)
+	srv := testServer()
 	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
 	srv.wantAnchor = func() { anchors++ }
 	rec := httptest.NewRecorder()
@@ -455,19 +455,16 @@ func TestInviteAnotherSpeakerCallsItWithThisSpeakersAddress(t *testing.T) {
 
 // The stream port opens to an invited speaker only once it took the invite, and only at the
 // address checked before the call: a speaker that refuses, or never answers, gets nothing.
-//
-//nolint:paralleltest // it swaps the package-level follower hook
 func TestInviteOpensTheStreamPortOnlyAfterTheInviteIsTaken(t *testing.T) {
+	t.Parallel()
+
 	var (
 		mu      sync.Mutex
 		allowed []string
 	)
 
-	orig := allowFollower
-
-	t.Cleanup(func() { allowFollower = orig })
-
-	allowFollower = func(_ context.Context, host string) {
+	srv := testServer()
+	srv.peer.allowFollower = func(_ context.Context, host string) {
 		mu.Lock()
 		defer mu.Unlock()
 
@@ -488,7 +485,6 @@ func TestInviteOpensTheStreamPortOnlyAfterTheInviteIsTaken(t *testing.T) {
 	}))
 	defer other.Close()
 
-	srv := new(Server)
 	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
 	invite := func() int {
 		rec := httptest.NewRecorder()
@@ -513,25 +509,21 @@ func TestInviteOpensTheStreamPortOnlyAfterTheInviteIsTaken(t *testing.T) {
 
 // A speaker counts as leading from the moment its invite was taken, while the firewall rule
 // for the invited speaker is still being added.
-//
-//nolint:paralleltest // it swaps the package-level follower hook
 func TestInviteCountsBeforeTheFirewallRule(t *testing.T) {
-	orig := allowFollower
-
-	t.Cleanup(func() { allowFollower = orig })
+	t.Parallel()
 
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{})
 	}))
 	defer other.Close()
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
 	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
 
 	ledDuringAllow := false
-	allowFollower = func(ctx context.Context, _ string) { ledDuringAllow = srv.leads(ctx) }
+	srv.peer.allowFollower = func(ctx context.Context, _ string) { ledDuringAllow = srv.leads(ctx) }
 
 	rec := httptest.NewRecorder()
 	srv.postMultiroomInvite(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
@@ -555,7 +547,7 @@ func TestFollowRefusedWhileLeadingListeners(t *testing.T) {
 	var listener snapcast.ClientInfo
 
 	listener.ID, listener.Connected = "soundtap-other", true
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.snapclientID = leader.ID
 	srv.multiroom = &fakeMultiroom{
@@ -583,15 +575,11 @@ func TestFollowRefusedWhileLeadingListeners(t *testing.T) {
 
 // A leader whose follower has just joined, before that follower's snapclient is connected,
 // still refuses to follow another speaker: it leads from the follower's first ask.
-//
-//nolint:paralleltest // it swaps the package-level follower hook
 func TestFollowRefusedRightAfterAFollowerJoined(t *testing.T) {
-	orig := allowFollower
+	t.Parallel()
 
-	t.Cleanup(func() { allowFollower = orig })
-
-	allowFollower = func(context.Context, string) {}
-	leader := new(Server)
+	leader := testServer()
+	leader.peer.allowFollower = func(context.Context, string) {}
 	leader.homeDir = t.TempDir()
 	leader.log = slog.New(slog.DiscardHandler)
 
@@ -648,7 +636,7 @@ func postFollow(t *testing.T, srv *Server, host string) int {
 func newFollowTestServer(t *testing.T) *Server {
 	t.Helper()
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
 
@@ -657,49 +645,37 @@ func newFollowTestServer(t *testing.T) *Server {
 
 // stubFollowPeers replaces the peer calls of a follow: the peer at any host answers with
 // leader as whom it follows, and confirms the listen.
-func stubFollowPeers(t *testing.T) {
-	t.Helper()
+func stubFollowPeers(srv *Server) {
+	srv.peer.allowFollower = func(context.Context, string) {}
+	srv.peer.confirmListen = func(context.Context, string) (string, error) { return "", nil }
+	srv.peer.commitListen = func(context.Context, string, string) error { return nil }
+	srv.peer.role = func(context.Context, string) (string, bool) { return "", true }
+	srv.peer.listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
+}
 
-	oldAllow, oldConfirm, oldCommit, oldRole, oldListen :=
-		allowFollower, confirmListen, commitListen, peerRole, listenInBackground
-
-	t.Cleanup(func() {
-		allowFollower, confirmListen, commitListen, peerRole, listenInBackground =
-			oldAllow, oldConfirm, oldCommit, oldRole, oldListen
-	})
-
-	allowFollower = func(context.Context, string) {}
-	confirmListen = func(context.Context, string) (string, error) { return "", nil }
-	commitListen = func(context.Context, string, string) error { return nil }
-	peerRole = func(context.Context, string) (string, bool) { return "", true }
-	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
+// realPeers makes srv ask the peers' real role, reservation and commit routes at the port
+// of the test server at url.
+func realPeers(srv *Server, url string) {
+	srv.peer.role, srv.peer.confirmListen, srv.peer.commitListen = nil, nil, nil
+	srv.peer.port = url[strings.LastIndex(url, ":")+1:]
 }
 
 // A leader whose follower has just left may follow that speaker at once: the follower's last
 // ask, up to listenHold old, is no reason to refuse its invite (409 on alpha.36 and alpha.40).
 // The peer is a real speaker, so its role answer, reservation and commit are the real ones.
-//
-//nolint:paralleltest // it swaps package-level peer hooks and the downstream port
 func TestFollowTheSpeakerThatJustStoppedFollowing(t *testing.T) {
-	oldAllow, oldConfirm, oldCommit, oldRole, oldListen, oldPort :=
-		allowFollower, confirmListen, commitListen, peerRole, listenInBackground, downstreamPort
+	t.Parallel()
 
-	t.Cleanup(func() {
-		allowFollower, confirmListen, commitListen, peerRole, listenInBackground, downstreamPort =
-			oldAllow, oldConfirm, oldCommit, oldRole, oldListen, oldPort
-	})
-
-	allowFollower = func(context.Context, string) {}
-	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
-	confirmListen, peerRole = reserveListen, askPeerRole
-	commitListen = func(ctx context.Context, host, token string) error { return sendListen(ctx, host, token, true) }
 	peer := newFollowTestServer(t)
+	stubFollowPeers(peer)
+
 	peerHTTP := httptest.NewServer(peer.Handler())
 
 	defer peerHTTP.Close()
 
-	downstreamPort = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
 	leader := newFollowTestServer(t)
+	stubFollowPeers(leader)
+	realPeers(leader, peerHTTP.URL)
 	postListenAsk(t, leader, "127.0.0.1")
 
 	if code := postFollow(t, leader, "127.0.0.1"); code != http.StatusOK {
@@ -725,12 +701,11 @@ func TestFollowTheSpeakerThatJustStoppedFollowing(t *testing.T) {
 
 // Only the ask of the speaker being followed is left out. A fresh ask from any other speaker
 // still refuses the follow; once older than listenHold it does not.
-//
-//nolint:paralleltest // it swaps package-level peer hooks
 func TestFollowKeepsTheHoldOfAnotherFollower(t *testing.T) {
-	stubFollowPeers(t)
+	t.Parallel()
 
 	leader := newFollowTestServer(t)
+	stubFollowPeers(leader)
 	postListenAsk(t, leader, "10.0.1.126")
 	postListenAsk(t, leader, "10.0.1.127")
 
@@ -758,19 +733,14 @@ func TestFollowKeepsTheHoldOfAnotherFollower(t *testing.T) {
 // A name may stand for more than one speaker, so it leaves out no ask: with a name that
 // resolves to the peer and to a speaker that still follows this one, the follow is refused
 // though every call to the peer succeeds.
-//
-//nolint:paralleltest // it swaps package-level peer hooks and the resolver
 func TestFollowOfANameKeepsEveryHold(t *testing.T) {
-	stubFollowPeers(t)
+	t.Parallel()
 
-	oldLookup := inviteLookup
-
-	t.Cleanup(func() { inviteLookup = oldLookup })
-
-	inviteLookup = func(context.Context, string, string) ([]netip.Addr, error) {
+	leader := newFollowTestServer(t)
+	stubFollowPeers(leader)
+	leader.peer.lookup = func(context.Context, string, string) ([]netip.Addr, error) {
 		return []netip.Addr{netip.MustParseAddr("10.0.1.126"), netip.MustParseAddr("10.0.1.127")}, nil
 	}
-	leader := newFollowTestServer(t)
 	postListenAsk(t, leader, "10.0.1.127")
 
 	if code := postFollow(t, leader, "peer.example"); code != http.StatusConflict {
@@ -784,19 +754,12 @@ func TestFollowOfANameKeepsEveryHold(t *testing.T) {
 
 // A peer that does not say whom it follows may still follow this speaker, so its own ask
 // keeps counting, whether its listen route takes a plain ask (an old speaker) or refuses.
-//
-//nolint:paralleltest // it swaps package-level peer hooks and the downstream port
 func TestFollowKeepsTheHoldOfAPeerOfUnknownRole(t *testing.T) {
+	t.Parallel()
+
 	for _, listen := range []int{http.StatusNoContent, http.StatusConflict} {
 		t.Run(strconv.Itoa(listen), func(t *testing.T) {
-			oldAllow, oldListen, oldPort, oldRole := allowFollower, listenInBackground, downstreamPort, peerRole
-
-			t.Cleanup(func() {
-				allowFollower, listenInBackground, downstreamPort, peerRole = oldAllow, oldListen, oldPort, oldRole
-			})
-
-			allowFollower, peerRole = func(context.Context, string) {}, askPeerRole
-			listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
+			t.Parallel()
 
 			legacy := http.NewServeMux()
 			legacy.HandleFunc("POST /api/multiroom/listen", func(w http.ResponseWriter, _ *http.Request) {
@@ -806,8 +769,10 @@ func TestFollowKeepsTheHoldOfAPeerOfUnknownRole(t *testing.T) {
 			peerHTTP := httptest.NewServer(legacy)
 			defer peerHTTP.Close()
 
-			downstreamPort = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
 			leader := newFollowTestServer(t)
+			leader.peer.allowFollower = func(context.Context, string) {}
+			leader.peer.role = nil
+			leader.peer.port = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
 			postListenAsk(t, leader, "127.0.0.1")
 
 			if code := postFollow(t, leader, "127.0.0.1"); code != http.StatusConflict {
@@ -824,21 +789,15 @@ func TestFollowKeepsTheHoldOfAPeerOfUnknownRole(t *testing.T) {
 // Only a host given as a string says whom the peer follows: an answer of {}, null or a null
 // host is no role, and the peer's own ask keeps counting. A peer that answers "" may be
 // followed at once.
-//
-//nolint:paralleltest // it swaps package-level peer hooks and the downstream port
 func TestFollowNeedsAnExplicitPeerRole(t *testing.T) {
+	t.Parallel()
+
 	for body, want := range map[string]int{
 		`{}`: http.StatusConflict, `null`: http.StatusConflict, `{"host":null}`: http.StatusConflict,
 		`{"host":""}`: http.StatusOK,
 	} {
 		t.Run(body, func(t *testing.T) {
-			stubFollowPeers(t)
-
-			oldPort := downstreamPort
-
-			t.Cleanup(func() { downstreamPort = oldPort })
-
-			confirmListen, peerRole = reserveListen, askPeerRole
+			t.Parallel()
 
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /api/multiroom/leader", func(w http.ResponseWriter, _ *http.Request) {
@@ -852,8 +811,10 @@ func TestFollowNeedsAnExplicitPeerRole(t *testing.T) {
 			peerHTTP := httptest.NewServer(mux)
 			defer peerHTTP.Close()
 
-			downstreamPort = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
 			leader := newFollowTestServer(t)
+			stubFollowPeers(leader)
+			leader.peer.confirmListen, leader.peer.role = nil, nil
+			leader.peer.port = peerHTTP.URL[strings.LastIndex(peerHTTP.URL, ":")+1:]
 			postListenAsk(t, leader, "127.0.0.1")
 
 			if code := postFollow(t, leader, "127.0.0.1"); code != want {
@@ -875,12 +836,12 @@ func TestFollowNeedsAnExplicitPeerRole(t *testing.T) {
 // A follow clears the asks it found only within its own role change. Here it is held between
 // the join and that cleanup while the speaker leaves again and a new follower asks: the
 // new ask and the leading marker must outlive the older follow.
-//
-//nolint:paralleltest // it swaps package-level peer hooks
 func TestOlderFollowCannotClearALaterListener(t *testing.T) {
-	stubFollowPeers(t)
+	t.Parallel()
 
 	leader := newFollowTestServer(t)
+	stubFollowPeers(leader)
+
 	joined := make(chan struct{}, 2)
 	leader.restartSnapclient = func() { joined <- struct{}{} }
 	// The peer's own ask, which the follow leaves out, marks the speaker as leading.
@@ -947,19 +908,18 @@ func TestOlderFollowCannotClearALaterListener(t *testing.T) {
 
 // The peer's ask that arrives while the follow waits for its listen confirmation is checked
 // again under the role lock: a peer that now follows this speaker is refused.
-//
-//nolint:paralleltest // it swaps package-level peer hooks
 func TestFollowRefusesAPeerThatAskedDuringConfirmation(t *testing.T) {
-	stubFollowPeers(t)
+	t.Parallel()
 
 	started, release := make(chan struct{}), make(chan struct{})
-	confirmListen = func(context.Context, string) (string, error) {
+	leader := newFollowTestServer(t)
+	stubFollowPeers(leader)
+	leader.peer.confirmListen = func(context.Context, string) (string, error) {
 		close(started)
 		<-release
 
 		return "", nil
 	}
-	leader := newFollowTestServer(t)
 	done := make(chan int, 1)
 
 	go func() { done <- postFollow(t, leader, "10.0.1.126") }()
@@ -967,7 +927,7 @@ func TestFollowRefusesAPeerThatAskedDuringConfirmation(t *testing.T) {
 	<-started
 	postListenAsk(t, leader, "10.0.1.126")
 	// The peer followed nobody when the follow started and follows this speaker now.
-	peerRole = func(context.Context, string) (string, bool) { return "10.0.1.1", true }
+	leader.peer.role = func(context.Context, string) (string, bool) { return "10.0.1.1", true }
 
 	close(release)
 
@@ -981,20 +941,17 @@ func TestFollowRefusesAPeerThatAskedDuringConfirmation(t *testing.T) {
 }
 
 // A follow must wait for the leader to confirm the listen request.
-func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps package hook
-	orig := confirmListen
-
-	t.Cleanup(func() { confirmListen = orig })
+func TestFollowWaitsForListenAsk(t *testing.T) {
+	t.Parallel()
 
 	started, release := make(chan struct{}), make(chan struct{})
-	confirmListen = func(context.Context, string) (string, error) {
+	srv := testServer()
+	srv.peer.confirmListen = func(context.Context, string) (string, error) {
 		close(started)
 		<-release
 
 		return "test", nil
 	}
-
-	srv := new(Server)
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
 	done := make(chan int, 1)
@@ -1024,13 +981,11 @@ func TestFollowWaitsForListenAsk(t *testing.T) { //nolint:paralleltest // swaps 
 	}
 }
 
-func TestFollowFailsWhenListenIsNotConfirmed(t *testing.T) { //nolint:paralleltest // swaps package hook
-	orig := confirmListen
+func TestFollowFailsWhenListenIsNotConfirmed(t *testing.T) {
+	t.Parallel()
 
-	t.Cleanup(func() { confirmListen = orig })
-
-	confirmListen = func(context.Context, string) (string, error) { return "", context.DeadlineExceeded }
-	srv := new(Server)
+	srv := testServer()
+	srv.peer.confirmListen = func(context.Context, string) (string, error) { return "", context.DeadlineExceeded }
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
 	rec := httptest.NewRecorder()
@@ -1047,7 +1002,9 @@ func TestFollowFailsWhenListenIsNotConfirmed(t *testing.T) { //nolint:parallelte
 	}
 }
 
-func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest // swaps downstream port
+func TestRequestListenChecksLeaderResponse(t *testing.T) {
+	t.Parallel()
+
 	var status atomic.Int32
 
 	status.Store(http.StatusNoContent)
@@ -1058,20 +1015,17 @@ func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest
 
 	defer server.Close()
 
-	oldPort := downstreamPort
+	srv := testServer()
+	srv.peer.port = server.URL[strings.LastIndex(server.URL, ":")+1:]
 
-	t.Cleanup(func() { downstreamPort = oldPort })
-
-	downstreamPort = server.URL[strings.LastIndex(server.URL, ":")+1:]
-
-	err := requestListen(t.Context(), "127.0.0.1")
+	err := srv.requestListen(t.Context(), "127.0.0.1")
 	if err != nil {
 		t.Fatalf("confirmed listen: %v", err)
 	}
 
 	status.Store(http.StatusServiceUnavailable)
 
-	err = requestListen(t.Context(), "127.0.0.1")
+	err = srv.requestListen(t.Context(), "127.0.0.1")
 	if err == nil {
 		t.Fatal("listen accepted an error response")
 	}
@@ -1079,30 +1033,28 @@ func TestRequestListenChecksLeaderResponse(t *testing.T) { //nolint:paralleltest
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err = requestListen(ctx, "127.0.0.1")
+	err = srv.requestListen(ctx, "127.0.0.1")
 	if err == nil {
 		t.Fatal("listen accepted a canceled request")
 	}
 }
 
 // A later leave or a listener arriving while confirmation is delayed wins over the join.
-//
-//nolint:paralleltest // the subtests share the package hook
 func TestDelayedFollowDoesNotOverrideLeaveOrNewListener(t *testing.T) {
-	original := confirmListen
-
-	t.Cleanup(func() { confirmListen = original })
+	t.Parallel()
 
 	for _, leave := range []bool{true, false} {
 		t.Run(strconv.FormatBool(leave), func(t *testing.T) {
+			t.Parallel()
+
 			started, release := make(chan struct{}), make(chan struct{})
-			confirmListen = func(context.Context, string) (string, error) {
+			srv := testServer()
+			srv.peer.confirmListen = func(context.Context, string) (string, error) {
 				close(started)
 				<-release
 
 				return "test", nil
 			}
-			srv := new(Server)
 			srv.homeDir = t.TempDir()
 			srv.log = slog.New(slog.DiscardHandler)
 			done := make(chan int, 1)
@@ -1145,13 +1097,12 @@ func TestDelayedFollowDoesNotOverrideLeaveOrNewListener(t *testing.T) {
 }
 
 // A later regroup must not be overwritten when an older leader answers late.
-func TestDelayedFollowDoesNotOverrideRegroup(t *testing.T) { //nolint:paralleltest // swaps package hook
-	original := confirmListen
-
-	t.Cleanup(func() { confirmListen = original })
+func TestDelayedFollowDoesNotOverrideRegroup(t *testing.T) {
+	t.Parallel()
 
 	started, release := make(chan struct{}), make(chan struct{})
-	confirmListen = func(_ context.Context, host string) (string, error) {
+	srv := testServer()
+	srv.peer.confirmListen = func(_ context.Context, host string) (string, error) {
 		if host == "10.0.1.126" {
 			close(started)
 			<-release
@@ -1159,8 +1110,6 @@ func TestDelayedFollowDoesNotOverrideRegroup(t *testing.T) { //nolint:parallelte
 
 		return "test", nil
 	}
-
-	srv := new(Server)
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
 
@@ -1197,17 +1146,11 @@ func TestDelayedFollowDoesNotOverrideRegroup(t *testing.T) { //nolint:parallelte
 }
 
 // A real invite invokes the follower, which calls back to the leader to reserve and commit.
-func TestInviteLeaveAndReinviteWithRealCallback(t *testing.T) { //nolint:paralleltest // swaps peer hooks
-	oldConfirm, oldCommit, oldAllow, oldPort := confirmListen, commitListen, allowFollower, downstreamPort
+func TestInviteLeaveAndReinviteWithRealCallback(t *testing.T) {
+	t.Parallel()
 
-	t.Cleanup(func() {
-		confirmListen, commitListen, allowFollower, downstreamPort = oldConfirm, oldCommit, oldAllow, oldPort
-	})
-
-	confirmListen = reserveListen
-	commitListen = func(ctx context.Context, host, token string) error { return sendListen(ctx, host, token, true) }
-	allowFollower = func(context.Context, string) {}
-	leader := new(Server)
+	leader := testServer()
+	leader.peer.allowFollower = func(context.Context, string) {}
 	leader.homeDir = t.TempDir()
 	leader.log = slog.New(slog.DiscardHandler)
 	leader.selfAddress = func(context.Context) string { return "127.0.0.1" }
@@ -1215,8 +1158,10 @@ func TestInviteLeaveAndReinviteWithRealCallback(t *testing.T) { //nolint:paralle
 	leaderHTTP := httptest.NewServer(leader.Handler())
 	defer leaderHTTP.Close()
 
-	downstreamPort = leaderHTTP.URL[strings.LastIndex(leaderHTTP.URL, ":")+1:]
-	follower := new(Server)
+	follower := testServer()
+	follower.peer.allowFollower = func(context.Context, string) {}
+	follower.peer.confirmListen, follower.peer.commitListen = nil, nil
+	follower.peer.port = leaderHTTP.URL[strings.LastIndex(leaderHTTP.URL, ":")+1:]
 	follower.homeDir = t.TempDir()
 	follower.log = slog.New(slog.DiscardHandler)
 
@@ -1248,13 +1193,11 @@ func TestInviteLeaveAndReinviteWithRealCallback(t *testing.T) { //nolint:paralle
 }
 
 // A reservation protects the leader while a join is pending, then expires if it is abandoned.
-func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:paralleltest // swaps package hook
-	orig := allowFollower
+func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) {
+	t.Parallel()
 
-	t.Cleanup(func() { allowFollower = orig })
-
-	allowFollower = func(context.Context, string) {}
-	leader := new(Server)
+	leader := testServer()
+	leader.peer.allowFollower = func(context.Context, string) {}
 	leader.homeDir = t.TempDir()
 	leader.log = slog.New(slog.DiscardHandler)
 	token := strings.Repeat("a", 32)
@@ -1302,7 +1245,7 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 
 	// A restart loses the asks and the reservations; the marker on flash makes the start
 	// of WatchLeader hold the role until the followers ask again, so no follow slips in.
-	restarted := new(Server)
+	restarted := testServer()
 	restarted.homeDir = leader.homeDir
 	restarted.log = slog.New(slog.DiscardHandler)
 
@@ -1344,8 +1287,10 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 }
 
 // A speaker that led nobody before its restart may follow at once.
-func TestRestartWithoutLeadingMarkerFollowsAtOnce(t *testing.T) { //nolint:paralleltest // like the tests above
-	srv := new(Server)
+func TestRestartWithoutLeadingMarkerFollowsAtOnce(t *testing.T) {
+	t.Parallel()
+
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
 
@@ -1363,13 +1308,11 @@ func TestRestartWithoutLeadingMarkerFollowsAtOnce(t *testing.T) { //nolint:paral
 }
 
 // A follow whose commit fails still stands: the reservation and the next ask cover it.
-func TestFollowStandsWhenCommitFails(t *testing.T) { //nolint:paralleltest // swaps package hook
-	orig := commitListen
+func TestFollowStandsWhenCommitFails(t *testing.T) {
+	t.Parallel()
 
-	t.Cleanup(func() { commitListen = orig })
-
-	commitListen = func(context.Context, string, string) error { return context.DeadlineExceeded }
-	srv := new(Server)
+	srv := testServer()
+	srv.peer.commitListen = func(context.Context, string, string) error { return context.DeadlineExceeded }
 	srv.homeDir = t.TempDir()
 	srv.log = slog.New(slog.DiscardHandler)
 
@@ -1387,10 +1330,8 @@ func TestFollowStandsWhenCommitFails(t *testing.T) { //nolint:paralleltest // sw
 }
 
 // A leader from before reservations is asked the old way, with no commit to follow.
-func TestReserveListenFallsBackForOldLeader(t *testing.T) { //nolint:paralleltest // swaps downstreamPort
-	oldPort := downstreamPort
-
-	t.Cleanup(func() { downstreamPort = oldPort })
+func TestReserveListenFallsBackForOldLeader(t *testing.T) {
+	t.Parallel()
 
 	var listens atomic.Int32
 
@@ -1406,9 +1347,10 @@ func TestReserveListenFallsBackForOldLeader(t *testing.T) { //nolint:paralleltes
 	}))
 	defer old.Close()
 
-	downstreamPort = old.URL[strings.LastIndex(old.URL, ":")+1:]
+	srv := testServer()
+	srv.peer.port = old.URL[strings.LastIndex(old.URL, ":")+1:]
 
-	token, err := reserveListen(t.Context(), "127.0.0.1")
+	token, err := srv.reserveListen(t.Context(), "127.0.0.1")
 	if err != nil || token != "" || listens.Load() != 1 {
 		t.Fatalf("token %q, err %v, listens %d", token, err, listens.Load())
 	}
@@ -1416,19 +1358,15 @@ func TestReserveListenFallsBackForOldLeader(t *testing.T) { //nolint:paralleltes
 
 // A leader counts as leading from the moment a follower's ask arrives, while the firewall
 // rule for that follower is still being added.
-//
-//nolint:paralleltest // it swaps the package-level follower hook
 func TestListenCountsBeforeTheFirewallRule(t *testing.T) {
-	orig := allowFollower
+	t.Parallel()
 
-	t.Cleanup(func() { allowFollower = orig })
-
-	leader := new(Server)
+	leader := testServer()
 	leader.homeDir = t.TempDir()
 	leader.log = slog.New(slog.DiscardHandler)
 
 	ledDuringAllow := false
-	allowFollower = func(ctx context.Context, _ string) { ledDuringAllow = leader.leads(ctx) }
+	leader.peer.allowFollower = func(ctx context.Context, _ string) { ledDuringAllow = leader.leads(ctx) }
 
 	listen := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/listen", nil)
 	listen.RemoteAddr = "192.168.1.9:51000"
@@ -1441,29 +1379,25 @@ func TestListenCountsBeforeTheFirewallRule(t *testing.T) {
 
 // A speaker refuses to follow one that itself follows: no chains, and no loop when the
 // other one follows this speaker.
-//
-//nolint:paralleltest // it points the package-level downstream port at a test server
 func TestFollowRefusedWhenTheTargetFollows(t *testing.T) {
+	t.Parallel()
+
 	targetDir := t.TempDir()
-	target := new(Server)
+	target := testServer()
 	target.homeDir = targetDir
 	target.log = slog.New(slog.DiscardHandler)
 
 	srv := httptest.NewServer(target.Handler())
 	defer srv.Close()
-	defer func(p string, f func(context.Context, string) (string, bool)) {
-		downstreamPort, peerRole = p, f
-	}(downstreamPort, peerRole)
 
-	downstreamPort = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
-	peerRole = askPeerRole
-
-	s := new(Server)
-	s.homeDir = t.TempDir()
+	follower := testServer()
+	follower.peer.role = nil
+	follower.peer.port = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	follower.homeDir = t.TempDir()
 	post := func() int {
 		w := httptest.NewRecorder()
-		s.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
-			strings.NewReader(`{"host":"127.0.0.1"}`)))
+		follower.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+			"/api/multiroom/follow", strings.NewReader(`{"host":"127.0.0.1"}`)))
 
 		return w.Code
 	}
@@ -1493,9 +1427,9 @@ func TestFollowRefusedWhenTheTargetFollows(t *testing.T) {
 // the group stays one hop deep and the invited speaker can find that leader again
 // after it is renumbered. An unknown leader id is left out, never replaced by the
 // follower's own.
-//
-//nolint:paralleltest // it swaps the package-level leader check
 func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
+	t.Parallel()
+
 	var body string
 
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1508,7 +1442,7 @@ func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 
 	dir := t.TempDir()
 	// A follower leads nothing: its anchor stays parked.
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = dir
 	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
 	srv.wantAnchor = func() { t.Error("a follower's invite started its anchor") }
@@ -1542,7 +1476,7 @@ func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 
 	// The invited speaker stores that pair and finds leader-B, not this follower, at its
 	// new address.
-	follower := new(Server)
+	follower := testServer()
 	follower.homeDir = t.TempDir()
 	follower.log = quiet()
 
@@ -1551,9 +1485,7 @@ func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	defer func(old func(context.Context, string) bool) { leaderReachable = old }(leaderReachable)
-
-	leaderReachable = func(_ context.Context, host string) bool { return host != "10.0.0.9" }
+	follower.peer.reachable = func(_ context.Context, host string) bool { return host != "10.0.0.9" }
 
 	follower.SetDevice(Device{
 		ID:           "leader-B",
@@ -1593,27 +1525,24 @@ func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 
 // A WatchLeader check that was slow to decide never undoes what the user chose meanwhile:
 // a new leader or leaving the group. The failure count starts over with a new leader.
-//
-//nolint:paralleltest // it swaps the package-level leader check
 func TestStaleLeaderCheckLeavesANewFollowAlone(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
-
-	defer func(old func(context.Context, string) bool) { leaderReachable = old }(leaderReachable)
-
-	defer func(old func(context.Context, string) (speaker.NowPlaying, bool)) { peerNow = old }(peerNow)
-
-	peerNow = peerSilent
 
 	for _, change := range []struct{ name, host, id string }{
 		{"new leader", "10.0.1.2", "leader-2"},
 		{"left the group", "", ""},
 	} {
 		t.Run(change.name, func(t *testing.T) {
+			t.Parallel()
+
 			var sources []string
 
 			kicks := 0
 
-			srv := new(Server)
+			srv := testServer()
+			srv.peer.now = peerSilent
 			srv.homeDir = t.TempDir()
 			srv.log = quiet()
 			srv.restartSnapclient = func() { kicks++ }
@@ -1628,12 +1557,12 @@ func TestStaleLeaderCheckLeavesANewFollowAlone(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			leaderReachable = func(context.Context, string) bool { return true }
+			srv.peer.reachable = func(context.Context, string) bool { return true }
 
 			srv.checkLeader(ctx, 0) // binds the count to leader-1
 
 			entered, release := make(chan struct{}), make(chan bool)
-			leaderReachable = func(context.Context, string) bool {
+			srv.peer.reachable = func(context.Context, string) bool {
 				entered <- struct{}{}
 
 				return <-release
@@ -1664,10 +1593,13 @@ func TestStaleLeaderCheckLeavesANewFollowAlone(t *testing.T) {
 	}
 
 	t.Run("count starts over", func(t *testing.T) {
-		srv := new(Server)
+		t.Parallel()
+
+		srv := testServer()
 		srv.homeDir = t.TempDir()
 		srv.log = quiet()
-		leaderReachable = func(context.Context, string) bool { return false }
+		srv.peer.now = peerSilent
+		srv.peer.reachable = func(context.Context, string) bool { return false }
 
 		err := srv.setFollow("10.0.1.1", "leader-1")
 		if err != nil {
@@ -1695,12 +1627,12 @@ func TestStaleLeaderCheckLeavesANewFollowAlone(t *testing.T) {
 
 // A leader whose snapserver keeps crashing but whose API answers keeps its follower: on
 // 2026-12-03 the follower went to standby after five minutes of a snapserver in backoff.
-//
-//nolint:paralleltest // it swaps the package-level leader checks
 func TestFollowerKeepsALeaderWhoseAPIAnswers(t *testing.T) {
+	t.Parallel()
+
 	var sources []string
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.log = quiet()
 	srv.restartSnapclient = func() {}
@@ -1710,11 +1642,8 @@ func TestFollowerKeepsALeaderWhoseAPIAnswers(t *testing.T) {
 		return nil
 	}
 
-	defer func(old func(context.Context, string) bool) { leaderReachable = old }(leaderReachable)
-	defer func(old func(context.Context, string) (speaker.NowPlaying, bool)) { peerNow = old }(peerNow)
-
-	leaderReachable = func(context.Context, string) bool { return false }
-	peerNow = func(context.Context, string) (speaker.NowPlaying, bool) {
+	srv.peer.reachable = func(context.Context, string) bool { return false }
+	srv.peer.now = func(context.Context, string) (speaker.NowPlaying, bool) {
 		var playing speaker.NowPlaying
 
 		playing.Source = "TUNEIN"
@@ -1760,15 +1689,15 @@ func TestFollowerKeepsALeaderWhoseAPIAnswers(t *testing.T) {
 
 // A follower finds a renumbered leader by its device id, and lets a vanished one go after
 // multiroom.LeaderGiveUp failed checks instead of sitting silent on MULTIROOM.
-//
-//nolint:paralleltest // it swaps the package-level leader check
 func TestFollowerFindsAMovedLeaderAndLeavesAGoneOne(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	kicks := 0
 
 	var sources []string
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = dir
 	srv.log = quiet()
 	srv.restartSnapclient = func() { kicks++ }
@@ -1778,14 +1707,8 @@ func TestFollowerFindsAMovedLeaderAndLeavesAGoneOne(t *testing.T) {
 		return nil
 	}
 	reachable := map[string]bool{}
-
-	defer func(old func(context.Context, string) bool) { leaderReachable = old }(leaderReachable)
-
-	defer func(old func(context.Context, string) (speaker.NowPlaying, bool)) { peerNow = old }(peerNow)
-
-	peerNow = peerSilent
-
-	leaderReachable = func(_ context.Context, host string) bool { return reachable[host] }
+	srv.peer.now = peerSilent
+	srv.peer.reachable = func(_ context.Context, host string) bool { return reachable[host] }
 	path := filepath.Join(dir, "multiroom-server")
 	ctx := context.Background()
 
@@ -1858,7 +1781,7 @@ func TestFollowIsOneWrite(t *testing.T) {
 
 	dir := t.TempDir()
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = dir
 
 	err := srv.setFollow("10.0.0.1", "leader-A")
@@ -1888,10 +1811,10 @@ func TestFollowIsOneWrite(t *testing.T) {
 
 // The leader asks each follower how long its chain is and hands that to snapserver as
 // the client's latency; a follower already within latencyStep is left alone.
-//
-//nolint:paralleltest // it points the package-level downstream port at a test server
 func TestLeaderSyncsFollowerLatency(t *testing.T) {
-	follower := new(Server)
+	t.Parallel()
+
+	follower := testServer()
 	follower.log = slog.New(slog.DiscardHandler)
 	follower.AttachForTest(
 		func(h *Attached) { h.Audio.Downstream = func() time.Duration { return 412 * time.Millisecond } },
@@ -1899,9 +1822,6 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 
 	srv := httptest.NewServer(follower.Handler())
 	defer srv.Close()
-	defer func(p string) { downstreamPort = p }(downstreamPort)
-
-	downstreamPort = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
 
 	fake := &fakeMultiroom{
 		statuses: nil,
@@ -1911,7 +1831,8 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 		clients:  nil,
 		latency:  nil,
 	}
-	leader := new(Server)
+	leader := testServer()
+	leader.peer.port = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
 	leader.log = slog.New(slog.DiscardHandler)
 	leader.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = fake, "local" })
 
@@ -1953,9 +1874,9 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 // A follower follows its leader into standby without leaving the group, and back out of
 // it when the leader plays again -- also when it rebooted and so came up in standby
 // . A leader that does not answer is left to WatchLeader.
-//
-//nolint:paralleltest // it swaps the package-level peer now-playing lookup
 func TestFollowerFollowsTheLeadersPower(t *testing.T) {
+	t.Parallel()
+
 	srv, fakeSpeaker, _ := radioServer(t)
 	srv.homeDir = t.TempDir()
 
@@ -1967,10 +1888,7 @@ func TestFollowerFollowsTheLeadersPower(t *testing.T) {
 		return fakeSpeaker.SetSource(ctx, source)
 	}
 	leader := struct{ on, ok bool }{true, true}
-
-	defer func(old func(context.Context, string) (speaker.NowPlaying, bool)) { peerNow = old }(peerNow)
-
-	peerNow = func(context.Context, string) (speaker.NowPlaying, bool) {
+	srv.peer.now = func(context.Context, string) (speaker.NowPlaying, bool) {
 		if leader.on {
 			return speaker.NowPlaying{
 				Source:     "TUNEIN",
@@ -2131,7 +2049,7 @@ func TestWatchMultiroomSlowsDownInStandby(t *testing.T) {
 			},
 			asked: atomic.Int32{},
 		}
-		srv := new(Server)
+		srv := testServer()
 		srv.backend = backend
 		srv.log = slog.New(slog.DiscardHandler)
 		srv.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = fake, "local" })
@@ -2187,7 +2105,7 @@ func TestFollowRefusesThisSpeakersOwnAddress(t *testing.T) {
 			continue
 		}
 
-		s := new(Server)
+		s := testServer()
 		s.homeDir = t.TempDir()
 		w := httptest.NewRecorder()
 		s.postMultiroomFollow(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
@@ -2207,7 +2125,7 @@ func TestFollowRefusesThisSpeakersOwnAddress(t *testing.T) {
 func TestFollowRefusesThisSpeakersOwnName(t *testing.T) {
 	t.Parallel()
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.mdns = fakeMDNS{}
 
@@ -2238,7 +2156,7 @@ func TestFollowRefusesTheRoomName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = t.TempDir()
 	srv.mdns = fakeMDNS{}
 	srv.backend = state
@@ -2281,10 +2199,8 @@ func TestFollowRefusesTheRoomName(t *testing.T) {
 }
 
 // A DNS alias that resolves to one of its own addresses is the speaker too.
-//
-//nolint:paralleltest // it swaps the package-level lookup
 func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
-	defer func(f func(context.Context, string, string) ([]netip.Addr, error)) { inviteLookup = f }(inviteLookup)
+	t.Parallel()
 
 	own := ""
 
@@ -2309,16 +2225,15 @@ func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
 		"lo.example":     {netip.MustParseAddr("::1")},
 		"peer.example":   {netip.MustParseAddr("192.168.1.20")},
 	}
-	inviteLookup = func(_ context.Context, _, host string) ([]netip.Addr, error) {
+	srv := testServer()
+	srv.homeDir = t.TempDir()
+	srv.peer.lookup = func(_ context.Context, _, host string) ([]netip.Addr, error) {
 		if a, ok := names[host]; ok {
 			return a, nil
 		}
 
 		return nil, errNoSuchHost
 	}
-
-	srv := new(Server)
-	srv.homeDir = t.TempDir()
 
 	for host, want := range map[string]int{"alias.example": 400, "mapped.example": 400, "lo.example": 400} {
 		if code, _ := srv.followRefusal(t.Context(), host, ""); code != want {
@@ -2333,13 +2248,11 @@ func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
 
 // Two speakers asked to follow each other at once both see "follows nobody" on the first
 // look. The look after the write must catch the other's follow, or A->B->A is persisted.
-//
-//nolint:paralleltest // it swaps the package-level peer lookup
 func TestConcurrentReciprocalFollowDoesNotLoop(t *testing.T) {
-	first, second := new(Server), new(Server)
-	first.homeDir, second.homeDir = t.TempDir(), t.TempDir()
+	t.Parallel()
 
-	defer func(old func(context.Context, string) (string, bool)) { peerRole = old }(peerRole)
+	first, second := testServer(), testServer()
+	first.homeDir, second.homeDir = t.TempDir(), t.TempDir()
 
 	var (
 		looks      atomic.Int32
@@ -2347,7 +2260,7 @@ func TestConcurrentReciprocalFollowDoesNotLoop(t *testing.T) {
 	)
 	bothLooked.Add(2)
 
-	peerRole = func(_ context.Context, host string) (string, bool) {
+	role := func(_ context.Context, host string) (string, bool) {
 		peer := first
 		if host == "10.0.1.201" {
 			peer = second
@@ -2362,6 +2275,7 @@ func TestConcurrentReciprocalFollowDoesNotLoop(t *testing.T) {
 
 		return got, true
 	}
+	first.peer.role, second.peer.role = role, role
 
 	var wg sync.WaitGroup
 	for _, testCase := range []struct {
@@ -2440,7 +2354,7 @@ func TestMultiroomOverlappingMembershipKeepsBothRooms(t *testing.T) {
 		},
 		mu: sync.Mutex{},
 	}
-	srv := new(Server)
+	srv := testServer()
 	srv.log = slog.New(slog.DiscardHandler)
 	srv.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = fake, "local" })
 	h := srv.Handler()
@@ -2583,9 +2497,9 @@ func TestPeerLoopbackResolverSmoke(t *testing.T) {
 // A follow puts the follower back in the leader's group, unmuted. snapserver remembers a
 // client taken out of the group (membership false) in a group of its own and muted, and
 // an invite used to leave it there, playing silence.
-//
-//nolint:paralleltest // it points the package-level downstream port at a test server
 func TestFollowJoinsTheLeadersGroup(t *testing.T) {
+	t.Parallel()
+
 	status := snapcast.Status{Groups: []snapcast.Group{
 		{ID: "lead-group", Clients: nil},
 		{ID: "own-group", Clients: nil},
@@ -2608,18 +2522,16 @@ func TestFollowJoinsTheLeadersGroup(t *testing.T) {
 		clients:  nil,
 		latency:  nil,
 	}
-	leader := new(Server)
+	leader := testServer()
 	leader.homeDir = t.TempDir()
 	leader.log = slog.New(slog.DiscardHandler)
 	leader.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = snap, "soundtap-LEAD" })
 
 	srv := httptest.NewServer(leader.Handler())
 	defer srv.Close()
-	defer func(p string) { downstreamPort = p }(downstreamPort)
 
-	downstreamPort = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
-
-	follower := new(Server)
+	follower := testServer()
+	follower.peer.port = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
 	follower.homeDir = t.TempDir()
 	follower.log = slog.New(slog.DiscardHandler)
 	follower.ReconfigureForTest(func(o *Options) {
@@ -2654,18 +2566,17 @@ func TestFollowJoinsTheLeadersGroup(t *testing.T) {
 }
 
 // A follower that reconnects on its own asks the leader's stream port open for its address.
-func TestListenAllowsTheCallerAddress(t *testing.T) { //nolint:paralleltest // it swaps the package-level follower hook
+func TestListenAllowsTheCallerAddress(t *testing.T) {
+	t.Parallel()
+
 	var got string
 
-	orig := allowFollower
-
-	t.Cleanup(func() { allowFollower = orig })
-
-	allowFollower = func(_ context.Context, host string) { got = host }
+	srv := testServer()
+	srv.peer.allowFollower = func(_ context.Context, host string) { got = host }
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/listen", nil)
 	r.RemoteAddr = "192.168.1.9:51000"
 	w := httptest.NewRecorder()
-	new(Server).postMultiroomListen(w, r)
+	srv.postMultiroomListen(w, r)
 
 	if w.Code != http.StatusNoContent || got != "192.168.1.9" {
 		t.Fatalf("status %d, allowed %q", w.Code, got)

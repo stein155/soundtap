@@ -14,7 +14,7 @@ import (
 func TestVersionSaysWhereTheConfirmationStands(t *testing.T) {
 	t.Parallel()
 
-	srv := new(Server)
+	srv := testServer()
 	srv.log = slog.New(slog.DiscardHandler)
 	srv.update = update.New("app-v0.1.0", srv.log)
 

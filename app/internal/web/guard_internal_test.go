@@ -63,7 +63,7 @@ func TestGuardBlocksRebindingAndCSRF(t *testing.T) {
 	t.Parallel()
 
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	srv := new(Server)
+	srv := testServer()
 	handler := srv.Guard(ok)
 
 	req := func(method, host, origin, secFetch string) int {
@@ -138,7 +138,7 @@ func TestGuardRefusesCrossSitePressGETs(t *testing.T) {
 	t.Parallel()
 
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	handler := new(Server).Guard(ok)
+	handler := testServer().Guard(ok)
 
 	get := func(method, target string, headers ...string) int {
 		r := httptest.NewRequestWithContext(t.Context(), method, "http://x"+target, http.NoBody)
@@ -224,7 +224,7 @@ func TestGuardCORSForUIOnPort80(t *testing.T) {
 	t.Parallel()
 
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	srv := new(Server)
+	srv := testServer()
 	handler := srv.Guard(ok)
 
 	request := func(method, origin string, acrm string) *httptest.ResponseRecorder {
@@ -300,7 +300,7 @@ func TestGuardProtectsDestructiveEndpoints(t *testing.T) {
 	t.Parallel()
 
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	srv := new(Server)
+	srv := testServer()
 	handler := srv.Guard(ok)
 
 	paths := []string{
@@ -515,7 +515,7 @@ func TestRouterNames(t *testing.T) {
 func TestWrongHostPage(t *testing.T) {
 	t.Parallel()
 
-	handler := new(Server).Guard(
+	handler := testServer().Guard(
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
 	)
 	get := func(path string) *httptest.ResponseRecorder {
@@ -547,7 +547,7 @@ func TestWrongHostPage(t *testing.T) {
 func TestWrongHostPageIPv6(t *testing.T) {
 	t.Parallel()
 
-	handler := new(Server).Guard(
+	handler := testServer().Guard(
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
 	)
 

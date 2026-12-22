@@ -29,7 +29,7 @@ func TestNotificationVolumeByModel(t *testing.T) {
 		{"wla", 200, 100},
 		{"", 90, 70},
 	} {
-		srv := new(Server)
+		srv := testServer()
 		srv.fw = firmware.New(nil, "")
 		srv.fw.SetModel(func() (string, error) {
 			if testCase.model == "" {

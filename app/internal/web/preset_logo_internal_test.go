@@ -29,7 +29,7 @@ func TestPresetWithoutLogoGetsItsLogo(t *testing.T) {
 	}
 
 	stub := new(describeStub)
-	srv := new(Server)
+	srv := testServer()
 	srv.tunein = tunein.New().WithTransport(stub)
 	srv.backend = state
 	srv.log = slog.New(slog.DiscardHandler)

@@ -22,7 +22,7 @@ func TestFavoriteStationWithoutArtGetsItsLogo(t *testing.T) {
 	t.Parallel()
 
 	store := favorites.Open(filepath.Join(t.TempDir(), "favorites.json"))
-	srv := new(Server)
+	srv := testServer()
 	srv.tunein = tunein.New().WithTransport(&describeStub{calls: atomic.Int32{}})
 	srv.favoritesStore = store
 	srv.log = slog.New(slog.DiscardHandler)

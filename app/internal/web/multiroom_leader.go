@@ -30,18 +30,13 @@ const (
 	nowPlayingLimit = 64 << 10
 )
 
-// peerRole asks the speaker at host whom it follows (askPeerRole). A variable for tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var peerRole = askPeerRole
-
 // askPeerRole asks the speaker at host whom it follows: its leader's host, "" for nobody,
 // and whether it answered the question at all.
-func askPeerRole(ctx context.Context, host string) (string, bool) {
+func (s *Server) askPeerRole(ctx context.Context, host string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, peerAskTimeout)
 	defer cancel()
 
-	target := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/multiroom/leader"
+	target := "http://" + net.JoinHostPort(host, s.downstreamPort()) + "/api/multiroom/leader"
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
@@ -69,8 +64,8 @@ func askPeerRole(ctx context.Context, host string) (string, bool) {
 
 // peerLeader asks the speaker at host whom it follows. A speaker that does not answer, or
 // is too old to know the question, is taken to follow nobody.
-func peerLeader(ctx context.Context, host string) string {
-	leader, _ := peerRole(ctx, host)
+func (s *Server) peerLeader(ctx context.Context, host string) string {
+	leader, _ := s.peerRole(ctx, host)
 
 	return leader
 }
@@ -137,14 +132,12 @@ func (s *Server) WatchLeaderPower(ctx context.Context, every time.Duration) {
 // syncLeaderPower runs one WatchLeaderPower tick; see multiroom.Group.SyncLeaderPower.
 func (s *Server) syncLeaderPower(ctx context.Context) { s.group.SyncLeaderPower(ctx, s.groupEnv()) }
 
-// peerNow asks the speaker at host what it plays; STANDBY means it is off. ok is false
-// when it does not answer. A variable for tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var peerNow = func(ctx context.Context, host string) (speaker.NowPlaying, bool) {
+// askPeerNow asks the speaker at host what it plays; STANDBY means it is off. ok is false
+// when it does not answer.
+func (s *Server) askPeerNow(ctx context.Context, host string) (speaker.NowPlaying, bool) {
 	var none, playing speaker.NowPlaying
 
-	target := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/now"
+	target := "http://" + net.JoinHostPort(host, s.downstreamPort()) + "/api/now"
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
@@ -170,29 +163,13 @@ var peerNow = func(ctx context.Context, host string) (speaker.NowPlaying, bool) 
 	return playing, true
 }
 
-// leaderReachable is multiroom.LeaderReachable, after asking the leader to let this speaker
-// reach its stream port: after a leader reboot its follower set is empty. A
-// variable for tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var leaderReachable = func(ctx context.Context, host string) bool {
-	askListen(ctx, host)
-
-	return multiroom.LeaderReachable(ctx, host)
-}
-
-// allowFollower is multiroom.AllowFollower. A variable for tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var allowFollower = multiroom.AllowFollower
-
 // askListen asks the leader at host to accept this speaker on its stream port, best effort.
-func askListen(ctx context.Context, host string) { listenAsk(host)(ctx) }
+func (s *Server) askListen(ctx context.Context, host string) { s.listenAsk(host)(ctx) }
 
-// listenAsk reads the leader's address now and returns the request to make, so a caller
-// can run it on the side without touching package state later.
-func listenAsk(host string) func(context.Context) {
-	return func(ctx context.Context) { _ = requestListen(ctx, host) }
+// listenAsk returns the request to make of the leader at host, so a caller can run it on
+// the side.
+func (s *Server) listenAsk(host string) func(context.Context) {
+	return func(ctx context.Context) { _ = s.requestListen(ctx, host) }
 }
 
 var errListenStatus = errors.New("listen request refused")
@@ -207,8 +184,8 @@ const (
 )
 
 // requestListen confirms the leader has recorded the listener.
-func requestListen(ctx context.Context, host string) error {
-	return sendListen(ctx, host, "", false)
+func (s *Server) requestListen(ctx context.Context, host string) error {
+	return s.sendListen(ctx, host, "", false)
 }
 
 // getListenCapabilities lets a new follower avoid creating a stale long hold on an old leader.
@@ -217,11 +194,11 @@ func (*Server) getListenCapabilities(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func reserveListen(ctx context.Context, host string) (string, error) {
+func (s *Server) reserveListen(ctx context.Context, host string) (string, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, listenTimeout)
 	defer cancel()
 
-	url := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/multiroom/listen-capabilities"
+	url := "http://" + net.JoinHostPort(host, s.downstreamPort()) + "/api/multiroom/listen-capabilities"
 
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, http.NoBody)
 	if err != nil {
@@ -237,7 +214,7 @@ func reserveListen(ctx context.Context, host string) (string, error) {
 	// A leader from before reservations has no such route: ask it the old way, which it
 	// records as a listen at once, and skip the commit it would not understand.
 	if resp.StatusCode == http.StatusNotFound {
-		return "", requestListen(ctx, host)
+		return "", s.requestListen(ctx, host)
 	}
 
 	if resp.StatusCode != http.StatusNoContent || resp.Header.Get(listenReservationHeader) != "1" {
@@ -253,17 +230,17 @@ func reserveListen(ctx context.Context, host string) (string, error) {
 
 	token := hex.EncodeToString(bytes[:])
 
-	return token, sendListen(ctx, host, token, false)
+	return token, s.sendListen(ctx, host, token, false)
 }
 
 //nolint:revive // commit selects the second phase of the listen protocol
-func sendListen(ctx context.Context, host, token string, commit bool) error {
+func (s *Server) sendListen(ctx context.Context, host, token string, commit bool) error {
 	ctx, cancel := context.WithTimeout(ctx, listenTimeout)
 	defer cancel()
 
-	url := "http://" + net.JoinHostPort(host, downstreamPort) + "/api/multiroom/listen"
-	// G704: the leader this speaker follows; inviteClient refuses loopback.
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, http.NoBody) //nolint:gosec // G704: see above
+	url := "http://" + net.JoinHostPort(host, s.downstreamPort()) + "/api/multiroom/listen"
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, http.NoBody)
 	if err != nil {
 		return fmt.Errorf("create listen request: %w", err)
 	}
@@ -276,7 +253,7 @@ func sendListen(ctx context.Context, host, token string, commit bool) error {
 		}
 	}
 
-	resp, err := inviteClient.Do(req) //nolint:gosec // G704: as above
+	resp, err := inviteClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("send listen request: %w", err)
 	}
@@ -356,7 +333,7 @@ func (s *Server) postMultiroomListen(w http.ResponseWriter, r *http.Request) {
 
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil {
-		allowFollower(r.Context(), host)
+		s.allowFollower(r.Context(), host)
 	}
 
 	w.WriteHeader(http.StatusNoContent)
@@ -564,7 +541,7 @@ func (s *Server) leadsBesides(ctx context.Context, host string) bool {
 		return false
 	}
 
-	leader, answered := peerRole(ctx, host)
+	leader, answered := s.peerRole(ctx, host)
 
 	return !answered || leader != ""
 }

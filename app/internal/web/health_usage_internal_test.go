@@ -98,7 +98,7 @@ func TestLargestEntriesSumsDirectories(t *testing.T) {
 func TestFailReportsFullStorage(t *testing.T) {
 	t.Parallel()
 
-	s := new(Server)
+	s := testServer()
 	s.log = quiet()
 	rec := httptest.NewRecorder()
 	s.fail(rec, "storing the new soundtapd failed", &os.PathError{Op: "write", Path: "x", Err: syscall.ENOSPC})

@@ -36,7 +36,7 @@ func TestNotificationCarriesTheCeilingItWasClampedTo(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			srv := new(Server)
+			srv := testServer()
 			srv.fw = firmware.New(nil, "")
 			srv.fw.SetModel(func() (string, error) { return testCase.model, nil })
 

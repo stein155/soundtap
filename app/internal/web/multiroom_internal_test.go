@@ -11,14 +11,16 @@ import (
 )
 
 // A power answer for a leader the user has since left, or replaced, must do nothing.
-//
-//nolint:paralleltest // it swaps the package-level peer now-playing lookup
 func TestSyncLeaderPowerIgnoresStaleFollow(t *testing.T) {
+	t.Parallel()
+
 	for name, change := range map[string]func(*Server) error{
 		"leaving":  func(s *Server) error { return s.setFollow("", "") },
 		"changing": func(s *Server) error { return s.setFollow("10.0.1.11", "new-leader") },
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
 			srv, fakeSpeaker, _ := radioServer(t)
 			srv.homeDir = t.TempDir()
 			ctx := context.Background()
@@ -41,10 +43,7 @@ func TestSyncLeaderPowerIgnoresStaleFollow(t *testing.T) {
 				return fakeSpeaker.SetSource(ctx, source)
 			}
 
-			old := peerNow
-			defer func() { peerNow = old }()
-
-			peerNow = func(context.Context, string) (speaker.NowPlaying, bool) {
+			srv.peer.now = func(context.Context, string) (speaker.NowPlaying, bool) {
 				err := change(srv)
 				if err != nil {
 					t.Fatal(err)
@@ -77,9 +76,9 @@ func TestSyncLeaderPowerIgnoresStaleFollow(t *testing.T) {
 
 // A follower whose leader does not answer is not playing: it shows BUFFERING_STATE
 // until the leader is back, instead of PLAY_STATE for the whole grace period.
-//
-//nolint:paralleltest // it swaps the package-level peer now-playing lookup
 func TestFollowerBuffersWhileLeaderIsGone(t *testing.T) {
+	t.Parallel()
+
 	srv, fakeSpeaker, _ := radioServer(t)
 	srv.homeDir = t.TempDir()
 	srv.leaderLive, srv.selectSource = fakeSpeaker.SetLeaderLive, fakeSpeaker.SetSource
@@ -95,14 +94,11 @@ func TestFollowerBuffersWhileLeaderIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	old := peerNow
-	defer func() { peerNow = old }()
-
 	for _, step := range []struct {
 		ok   bool
 		want string
 	}{{false, "BUFFERING_STATE"}, {true, "PLAY_STATE"}} {
-		peerNow = func(context.Context, string) (speaker.NowPlaying, bool) {
+		srv.peer.now = func(context.Context, string) (speaker.NowPlaying, bool) {
 			return speaker.NowPlaying{
 				Source:     "TUNEIN",
 				Track:      "",
@@ -129,9 +125,9 @@ func TestFollowerBuffersWhileLeaderIsGone(t *testing.T) {
 
 // A follower shows what its leader plays, on everything that reads its own state, and
 // keeps MULTIROOM as the source and no location of its own.
-//
-//nolint:paralleltest // it swaps the package-level peer now-playing lookup
 func TestFollowerMirrorsLeaderNowPlaying(t *testing.T) {
+	t.Parallel()
+
 	srv, fakeSpeaker, _ := radioServer(t)
 	srv.homeDir = t.TempDir()
 	srv.leaderNow, srv.selectSource = fakeSpeaker.SetLeaderNow, fakeSpeaker.SetSource
@@ -147,10 +143,7 @@ func TestFollowerMirrorsLeaderNowPlaying(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	old := peerNow
-	defer func() { peerNow = old }()
-
-	peerNow = func(context.Context, string) (speaker.NowPlaying, bool) {
+	srv.peer.now = func(context.Context, string) (speaker.NowPlaying, bool) {
 		return speaker.NowPlaying{
 			Source: "TUNEIN", Track: "Song", Artist: "Band", Station: "Qmusic",
 			Art: "http://logo", Location: "/v1/playback/station/s1",

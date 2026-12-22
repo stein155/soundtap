@@ -68,7 +68,7 @@ func (s *Server) RoutesForTest() []string {
 
 // LogFilePathsForTest lists the logs the support bundle of a speaker with home tails.
 func LogFilePathsForTest(home string) []string {
-	srv := new(Server)
+	srv := testServer()
 	srv.homeDir = home
 	logs := srv.logPaths()
 	paths := make([]string, 0, len(logs))
@@ -144,3 +144,6 @@ func (s *Server) SetAirPlayPauseHoldForTest(d time.Duration) {
 	s.airplayHold.wait = d
 	s.airplayHold.mu.Unlock()
 }
+
+// UseTestPeers gives s the peer asks every test server starts with (testPeers).
+func (s *Server) UseTestPeers() { s.peer = testPeers() }

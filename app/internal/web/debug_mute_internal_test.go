@@ -9,7 +9,7 @@ import "testing"
 func TestDebugMuteGPIOAsksTheDaemon(t *testing.T) {
 	t.Parallel()
 
-	srv := new(Server)
+	srv := testServer()
 	if got := srv.debugMuteGPIO(); got != "<unknown: no resolver>" {
 		t.Fatalf("no resolver: got %q", got)
 	}

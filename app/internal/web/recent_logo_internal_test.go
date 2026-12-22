@@ -44,7 +44,7 @@ func TestRecentStationWithoutArtGetsItsLogo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv := new(Server)
+	srv := testServer()
 	srv.tunein = tunein.New().WithTransport(stub)
 	srv.recentStore = store
 	srv.log = slog.New(slog.DiscardHandler)

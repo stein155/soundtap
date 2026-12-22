@@ -14,13 +14,6 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// An ask left running past its test would race the next test's package state.
-	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
-	confirmListen = func(context.Context, string) (string, error) { return "test", nil }
-	commitListen = func(context.Context, string, string) error { return nil }
-	// Follow tests name hosts like 10.0.1.126 that nothing answers: a real ask would leave
-	// its dial running past the test, reading peerIPAllowed while the next test swaps it.
-	peerRole = func(context.Context, string) (string, bool) { return "", true }
 	// Fake peers in these tests are httptest servers on loopback.
 	peerIPAllowed = func(ip net.IP) bool { return ip.IsLoopback() || privatePeerIP(ip) }
 	// Every httptest server's Close drops the idle connections of http.DefaultTransport, which
@@ -41,4 +34,30 @@ func TestMain(m *testing.M) {
 	m.Run()
 
 	_ = os.Remove(synced.Name())
+}
+
+// testPeers are the peer asks a test server starts with. An ask left running would outlive
+// its test, and follow tests name hosts like 10.0.1.126 that nothing answers: a real ask
+// would leave its dial running past the test, reading peerIPAllowed while another test
+// swaps it.
+func testPeers() peerHooks {
+	return peerHooks{
+		port:               "",
+		role:               func(context.Context, string) (string, bool) { return "", true },
+		now:                nil,
+		reachable:          nil,
+		allowFollower:      nil,
+		listenInBackground: func(string) func(context.Context) { return func(context.Context) {} },
+		confirmListen:      func(context.Context, string) (string, error) { return "test", nil },
+		commitListen:       func(context.Context, string, string) error { return nil },
+		lookup:             nil,
+	}
+}
+
+// testServer is a bare Server with testPeers.
+func testServer() *Server {
+	srv := new(Server)
+	srv.peer = testPeers()
+
+	return srv
 }
