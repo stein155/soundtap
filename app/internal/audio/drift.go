@@ -18,8 +18,8 @@ import "encoding/binary"
 // in one frame every trimEvery blocks during the next window; above it, it takes one out.
 // A queue that only drifts is caught at the edge of a block and held there, so the chain
 // moves less than a block, at most 0.35 ms a second, which the leader's 1 ms latency walk
-// follows without a resync. A source on the DAC's own clock never leaves its block and is
-// not touched.
+// follows without a resync. The floor of one block keeps a drain in sight: a queue whose
+// lowest point is already empty only shows a drain as an underrun.
 type clockTrim struct {
 	ref  int // the first window's lowest queue, at least 1; 0 until that window ends
 	low  int // the lowest queue so far in this window
@@ -127,10 +127,15 @@ func meanFrame(dst, a, b []byte) {
 	}
 }
 
-// trackDrift feeds clockTrim one block of a live source that plays, and starts it over
-// otherwise: a refill, a flush or a source that is not live ends what it measured.
+// SetClockTrim says whether the live source writes on a clock other than the DAC's, as a
+// multiroom follower's snapclient does: clockTrim then holds its queue. AUX comes off the
+// codec that plays it, and its delay budget has no block to spare for the trim's floor.
+func (m *Mixer) SetClockTrim(on bool) { m.trimOn.Store(on) }
+
+// trackDrift feeds clockTrim one block of a live source that plays on a clock of its own,
+// and starts it over otherwise: a refill, a flush or another source ends what it measured.
 func (m *Mixer) trackDrift(state *mixRun) {
-	if state.filling || m.live.Load() == 0 {
+	if state.filling || m.live.Load() == 0 || !m.trimOn.Load() {
 		state.trim = clockTrim{}
 		m.trim.Store(0)
 

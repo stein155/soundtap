@@ -146,7 +146,7 @@ the short refill target instead of the full prebuffer while the source is MULTIR
 snapclient writes that source on the CPU's clock and the DAC drains it on its own crystal,
 and no latency or resync changes how much snapclient writes, so the Mixer's queue drifts
 with the two clocks: an ST20 follower's ran dry every 13 to 25 minutes, a faded gap of about
-100 ms. The Mixer therefore holds a live source's queue where it settled
+100 ms. The Mixer therefore holds a follower's queue where it settled
 (`app/internal/audio/drift.go`): once the lowest queue of a 5 s window leaves the first
 window's, the feeder inserts or drops one frame, as the mean of its neighbours, every third
 block (347 ppm) until it is back. The chain then moves by less than a block, slowly enough

@@ -149,6 +149,7 @@ type Mixer struct {
 	queue               atomic.Pointer[chan pcmBlock] // the running jitter buffer
 	live                atomic.Int32                  // SetLive refill target in blocks; 0 = not live
 	trim                atomic.Int32                  // frames the feeder drops per trimEvery blocks, negative inserts (clockTrim)
+	trimOn              atomic.Bool                   // SetClockTrim: the live source writes on a clock of its own
 	prebuffer           atomic.Int32                  // SetPrebuffer override; 0 = prebufferBlocks
 	held                atomic.Bool                   // live source kept silent until Unhold
 	discard             atomic.Bool                   // Discard: the bus is read and dropped, nothing queued

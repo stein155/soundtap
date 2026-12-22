@@ -398,6 +398,7 @@ func (tr *ownershipTracker) switchSource(source string) {
 
 	tr.last = source
 	tr.arb.SetLive(liveBuffer(source))
+	tr.arb.SetClockTrim(source == sourceMultiroom)
 	tr.auxOwnsSink.Store(source == sourceAux)
 	tr.lines.setSourceTrim(tr.arb, source)
 

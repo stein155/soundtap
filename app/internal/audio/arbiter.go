@@ -69,6 +69,9 @@ func (a *Arbiter) SetBass(gain int) { a.mix.SetBass(gain) }
 // SetLive passes Mixer.SetLive through.
 func (a *Arbiter) SetLive(buffer time.Duration) { a.mix.SetLive(buffer) }
 
+// SetClockTrim passes Mixer.SetClockTrim through.
+func (a *Arbiter) SetClockTrim(on bool) { a.mix.SetClockTrim(on) }
+
 // SetSourceGain passes Mixer.SetSourceGain through.
 func (a *Arbiter) SetSourceGain(g float64) { a.mix.SetSourceGain(g) }
 

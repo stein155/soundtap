@@ -284,3 +284,39 @@ func TestClockTrimHoldsADriftingFollower(t *testing.T) {
 		}
 	}
 }
+
+// Run trims only a live source that SetClockTrim marked, and a refill starts it over. A
+// queue that sits empty after each block is below the floor of one block: it gets frames
+// inserted once the first window ends.
+func TestTrackDriftOnlyTrimsAMarkedLiveSource(t *testing.T) {
+	t.Parallel()
+
+	mix := NewMixer(io.Discard, true)
+	mix.SetLive(FollowerBuffer)
+
+	state := mixRun{ch: make(chan pcmBlock, 1)}
+	window := func() int32 {
+		for range trimWindow {
+			mix.trackDrift(&state)
+		}
+
+		return mix.trim.Load()
+	}
+
+	if trim := window(); trim != 0 {
+		t.Fatalf("trim %d on AUX's kind of live source, want 0", trim)
+	}
+
+	mix.SetClockTrim(true)
+
+	if trim := window(); trim != trimInsert {
+		t.Fatalf("trim %d on an empty queue, want %d", trim, trimInsert)
+	}
+
+	state.filling = true
+	mix.trackDrift(&state)
+
+	if trim := mix.trim.Load(); trim != 0 || state.trim != (clockTrim{}) {
+		t.Fatalf("a refill kept trim %d, state %+v", trim, state.trim)
+	}
+}
