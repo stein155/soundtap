@@ -29,6 +29,7 @@ const nb: Record<InstallKey, string> = {
   waitingBose: 'Venter på Bose-programvaren …',
   whyRelease: 'SoundTap kunne ikke kontrolleres. Virker internett?',
   whyChanged: 'Høyttaleren sluttet å svare før installasjonen begynte. Søk på nytt.',
+  whyNotBack: 'SoundTap svarte ikke etter omstarten. Søk på nytt.',
   apEyebrow: '{name} · ett steg til',
   apTitle: 'Sett høyttaleren i oppsettmodus',
   apText: 'For denne høyttaleren går installasjonen via dens eget Wi-Fi-nettverk.',

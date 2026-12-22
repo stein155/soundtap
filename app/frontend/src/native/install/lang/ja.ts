@@ -30,6 +30,7 @@ const ja: Record<InstallKey, string> = {
   whyRelease: 'SoundTap を確認できませんでした。インターネットは使えますか？',
   whyChanged:
     'インストールが始まる前にスピーカーが応答しなくなりました。もう一度検索してください。',
+  whyNotBack: '再起動後に SoundTap が応答しませんでした。もう一度検索してください。',
   apEyebrow: '{name} · あと1ステップ',
   apTitle: 'スピーカーをセットアップモードにする',
   apText: 'このスピーカーでは、スピーカー自身のWi-Fiネットワーク経由でインストールします。',

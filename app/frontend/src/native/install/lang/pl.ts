@@ -29,6 +29,7 @@ const pl: Record<InstallKey, string> = {
   waitingBose: 'Oczekiwanie na oprogramowanie Bose…',
   whyRelease: 'Nie udało się sprawdzić SoundTap. Czy internet działa?',
   whyChanged: 'Głośnik przestał odpowiadać przed rozpoczęciem instalacji. Wyszukaj ponownie.',
+  whyNotBack: 'SoundTap nie odpowiedział po ponownym uruchomieniu. Wyszukaj ponownie.',
   apEyebrow: '{name} · jeszcze jeden krok',
   apTitle: 'Włącz w głośniku tryb konfiguracji',
   apText: 'W przypadku tego głośnika instalacja odbywa się przez jego własną sieć Wi-Fi.',

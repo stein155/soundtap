@@ -29,6 +29,7 @@ const es: Record<InstallKey, string> = {
   waitingBose: 'Esperando al software de Bose…',
   whyRelease: 'No se pudo comprobar SoundTap. ¿Funciona internet?',
   whyChanged: 'El altavoz dejó de responder antes de que empezara la instalación. Busca de nuevo.',
+  whyNotBack: 'SoundTap no respondió después del reinicio. Busca de nuevo.',
   apEyebrow: '{name} · un paso más',
   apTitle: 'Pon el altavoz en modo de configuración',
   apText: 'En este altavoz, la instalación se hace a través de su propia red Wi-Fi.',

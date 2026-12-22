@@ -29,6 +29,7 @@ const hu: Record<InstallKey, string> = {
   waitingBose: 'Várakozás a Bose szoftverére…',
   whyRelease: 'A SoundTap nem ellenőrizhető. Működik az internet?',
   whyChanged: 'A hangszóró a telepítés kezdete előtt nem válaszolt többé. Keressen újra.',
+  whyNotBack: 'A SoundTap nem válaszolt az újraindítás után. Keressen újra.',
   apEyebrow: '{name} · még egy lépés',
   apTitle: 'Kapcsolja a hangszórót beállítási módba',
   apText: 'Ennél a hangszórónál a telepítés a hangszóró saját Wi-Fi-hálózatán keresztül történik.',

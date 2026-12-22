@@ -100,6 +100,10 @@ export async function install(ip: string | null, sink: Sink, t: InstallT): Promi
     if (back) {
       sink.log(t('logDone', { ip: at }));
       sink.phase({ kind: 'done', ip: at, via });
+    } else if (!sink.cancelled()) {
+      // Past the wait, the wizard would wait on for good: say so, and offer to try again.
+      sink.log(t('whyNotBack'));
+      sink.phase({ kind: 'failed', why: t('whyNotBack') });
     }
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);

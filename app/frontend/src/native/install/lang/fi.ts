@@ -30,6 +30,7 @@ const fi: Record<InstallKey, string> = {
   waitingBose: 'Odotetaan Bosen ohjelmistoa…',
   whyRelease: 'SoundTapia ei voitu tarkistaa. Toimiiko internet?',
   whyChanged: 'Kaiutin lakkasi vastaamasta ennen asennuksen alkua. Hae uudelleen.',
+  whyNotBack: 'SoundTap ei vastannut uudelleenkäynnistyksen jälkeen. Hae uudelleen.',
   apEyebrow: '{name} · vielä yksi vaihe',
   apTitle: 'Laita kaiutin asetustilaan',
   apText: 'Tähän kaiuttimeen asennus tehdään sen oman Wi-Fi-verkon kautta.',

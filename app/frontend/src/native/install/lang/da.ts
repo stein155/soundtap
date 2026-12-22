@@ -30,6 +30,7 @@ const da: Record<InstallKey, string> = {
   waitingBose: 'Venter på Bose-softwaren…',
   whyRelease: 'SoundTap kunne ikke kontrolleres. Virker internettet?',
   whyChanged: 'Højttaleren holdt op med at svare, før installationen begyndte. Søg igen.',
+  whyNotBack: 'SoundTap svarede ikke efter genstarten. Søg igen.',
   apEyebrow: '{name} · ét trin mere',
   apTitle: 'Sæt højttaleren i opsætningstilstand',
   apText: 'For denne højttaler foregår installationen via dens eget Wi-Fi-netværk.',

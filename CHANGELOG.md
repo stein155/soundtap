@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - The SoundTap app on a phone, tablet or computer no longer flashes the speaker search when it starts. Once a speaker has been set up, the app opens straight on its home screen while it connects, and shows the search only when that speaker does not answer.
+- When the SoundTap app on a phone installed SoundTap and the speaker did not come back within 20 minutes, the install screen went on waiting for it. It now says that SoundTap did not answer and offers to try again.
 
 ## [v0.1.0-alpha.42] - 2026-12-22
 

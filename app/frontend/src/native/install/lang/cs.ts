@@ -29,6 +29,7 @@ const cs: Record<InstallKey, string> = {
   waitingBose: 'Čekání na software Bose…',
   whyRelease: 'SoundTap se nepodařilo zkontrolovat. Funguje internet?',
   whyChanged: 'Reproduktor přestal odpovídat dříve, než instalace začala. Hledejte znovu.',
+  whyNotBack: 'SoundTap po restartu neodpověděl. Hledejte znovu.',
   apEyebrow: '{name} · ještě jeden krok',
   apTitle: 'Přepněte reproduktor do režimu nastavení',
   apText: 'U tohoto reproduktoru probíhá instalace přes jeho vlastní síť Wi-Fi.',

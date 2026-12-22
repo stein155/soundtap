@@ -30,6 +30,7 @@ const pt: Record<InstallKey, string> = {
   whyRelease: 'Não foi possível verificar o SoundTap. A internet está funcionando?',
   whyChanged:
     'O alto-falante parou de responder antes de a instalação começar. Pesquise novamente.',
+  whyNotBack: 'O SoundTap não respondeu depois da reinicialização. Pesquise novamente.',
   apEyebrow: '{name} · só mais um passo',
   apTitle: 'Coloque o alto-falante no modo de configuração',
   apText: 'Neste alto-falante, a instalação é feita pela rede Wi-Fi própria dele.',

@@ -29,6 +29,7 @@ const ko: Record<InstallKey, string> = {
   waitingBose: 'Bose 소프트웨어를 기다리는 중…',
   whyRelease: 'SoundTap을 확인할 수 없습니다. 인터넷이 작동하나요?',
   whyChanged: '설치가 시작되기 전에 스피커가 응답하지 않았습니다. 다시 검색하세요.',
+  whyNotBack: '다시 시작한 후 SoundTap이 응답하지 않았습니다. 다시 검색하세요.',
   apEyebrow: '{name} · 한 단계 남음',
   apTitle: '스피커를 설정 모드로 전환하십시오',
   apText: '이 스피커는 자체 Wi-Fi 네트워크를 통해 설치합니다.',

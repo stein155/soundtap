@@ -31,6 +31,7 @@ const it: Record<InstallKey, string> = {
   whyRelease: 'Impossibile verificare SoundTap. Internet funziona?',
   whyChanged:
     'Il diffusore ha smesso di rispondere prima dell’inizio dell’installazione. Cerca di nuovo.',
+  whyNotBack: 'SoundTap non ha risposto dopo il riavvio. Cerca di nuovo.',
   apEyebrow: '{name} · ancora un passaggio',
   apTitle: 'Metti il diffusore in modalità di configurazione',
   apText: 'Per questo diffusore l’installazione passa dalla sua rete Wi-Fi.',

@@ -28,6 +28,7 @@ const zhhans: Record<InstallKey, string> = {
   waitingBose: '正在等待 Bose 软件…',
   whyRelease: '无法检查 SoundTap。互联网是否正常？',
   whyChanged: '扬声器在安装开始前停止响应。请重新搜索。',
+  whyNotBack: '重新启动后 SoundTap 没有响应。请重新搜索。',
   apEyebrow: '{name} · 还差一步',
   apTitle: '让扬声器进入设置模式',
   apText: '此扬声器需要通过它自己的 Wi-Fi 网络进行安装。',

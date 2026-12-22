@@ -29,6 +29,7 @@ const ro: Record<InstallKey, string> = {
   waitingBose: 'Se așteaptă software-ul Bose…',
   whyRelease: 'SoundTap nu a putut fi verificat. Funcționează internetul?',
   whyChanged: 'Difuzorul nu a mai răspuns înainte de începerea instalării. Căutați din nou.',
+  whyNotBack: 'SoundTap nu a răspuns după repornire. Căutați din nou.',
   apEyebrow: '{name} · încă un pas',
   apTitle: 'Treceți difuzorul în modul de configurare',
   apText: 'Pentru acest difuzor, instalarea se face prin propria lui rețea Wi-Fi.',

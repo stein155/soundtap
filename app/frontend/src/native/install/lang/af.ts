@@ -29,6 +29,7 @@ const af: Record<InstallKey, string> = {
   waitingBose: 'Wag vir Bose se sagteware…',
   whyRelease: 'SoundTap kon nie nagegaan word nie. Werk die internet?',
   whyChanged: 'Die luidspreker het opgehou antwoord voordat die installasie begin het. Soek weer.',
+  whyNotBack: 'SoundTap het nie ná die herbegin geantwoord nie. Soek weer.',
   apEyebrow: '{name} · nog een stap',
   apTitle: 'Sit die luidspreker in opstelmodus',
   apText: 'Vir hierdie luidspreker gaan die installasie deur sy eie Wi-Fi-netwerk.',

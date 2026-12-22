@@ -29,6 +29,7 @@ const tr: Record<InstallKey, string> = {
   waitingBose: 'Bose yazılımı bekleniyor…',
   whyRelease: 'SoundTap denetlenemedi. İnternet çalışıyor mu?',
   whyChanged: 'Hoparlör kurulum başlamadan önce yanıt vermeyi bıraktı. Yeniden arayın.',
+  whyNotBack: 'SoundTap yeniden başlatmadan sonra yanıt vermedi. Yeniden arayın.',
   apEyebrow: '{name} · bir adım daha',
   apTitle: 'Hoparlörü kurulum moduna alın',
   apText: 'Bu hoparlörde kurulum, hoparlörün kendi Wi-Fi ağı üzerinden yapılır.',

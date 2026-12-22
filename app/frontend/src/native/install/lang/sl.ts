@@ -29,6 +29,7 @@ const sl: Record<InstallKey, string> = {
   waitingBose: 'Čakanje na programsko opremo Bose …',
   whyRelease: 'SoundTap ni bilo mogoče preveriti. Ali internet deluje?',
   whyChanged: 'Zvočnik se je nehal odzivati, preden se je namestitev začela. Poiščite znova.',
+  whyNotBack: 'SoundTap se po ponovnem zagonu ni odzval. Poiščite znova.',
   apEyebrow: '{name} · še en korak',
   apTitle: 'Preklopite zvočnik v način nastavitve',
   apText: 'Pri tem zvočniku namestitev poteka prek njegovega lastnega omrežja Wi-Fi.',

@@ -17,7 +17,7 @@ vi.mock('../../lib/install/network', async (actual) => ({
 import { install, type Phase } from './flow';
 import { installT } from './messages';
 import { runsSoundTap, uploadOpen } from '../../lib/install/stock';
-import { viaNetwork } from '../../lib/install/network';
+import { RESTART_WAIT_MS, viaNetwork } from '../../lib/install/network';
 import { fetchStu, sendStu } from './stu';
 
 const SPEAKER = '10.0.0.20';
@@ -156,6 +156,16 @@ describe('install', () => {
     await vi.advanceTimersByTimeAsync(3000);
     await running;
     expect(kinds(out.phases)).toEqual(['restart', 'join']);
+  });
+
+  it('fails, so it can be tried again, once SoundTap stays away the whole wait', async () => {
+    vi.mocked(viaNetwork).mockResolvedValue(true);
+    const { out, sink: s } = sink();
+    const running = install(SPEAKER, s, t);
+    await vi.advanceTimersByTimeAsync(RESTART_WAIT_MS + 3000);
+    await running;
+    expect(kinds(out.phases)).toEqual(['restart', 'join', 'failed']);
+    expect(out.phases.at(-1)).toEqual({ kind: 'failed', why: t('whyNotBack') });
   });
 
   it('shows a failure with its reason', async () => {

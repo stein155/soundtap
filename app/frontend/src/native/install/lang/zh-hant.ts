@@ -28,6 +28,7 @@ const zhhant: Record<InstallKey, string> = {
   waitingBose: '正在等待 Bose 軟體…',
   whyRelease: '無法檢查 SoundTap。網際網路是否正常？',
   whyChanged: '揚聲器在安裝開始前停止回應。請重新搜尋。',
+  whyNotBack: '重新啟動後 SoundTap 沒有回應。請重新搜尋。',
   apEyebrow: '{name} · 還差一步',
   apTitle: '讓揚聲器進入設定模式',
   apText: '這台揚聲器需要透過它自己的 Wi-Fi 網路進行安裝。',

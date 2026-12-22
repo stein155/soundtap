@@ -30,6 +30,7 @@ const fr: Record<InstallKey, string> = {
   whyRelease: 'SoundTap n’a pas pu être vérifié. Internet fonctionne-t-il ?',
   whyChanged:
     'L’enceinte a cessé de répondre avant le début de l’installation. Recherchez à nouveau.',
+  whyNotBack: 'SoundTap n’a pas répondu après le redémarrage. Recherchez à nouveau.',
   apEyebrow: '{name} · encore une étape',
   apTitle: 'Passez l’enceinte en mode configuration',
   apText: 'Pour cette enceinte, l’installation passe par son propre réseau Wi-Fi.',
