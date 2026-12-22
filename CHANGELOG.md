@@ -17,6 +17,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Under the player, the speaker's line no longer says "Playing Paused · …" for a paused track or "Playing Silent" for a speaker that plays nothing. It now says "Paused · …" or "Silent".
 - A phone on Bluetooth that is paused now shows as paused, as a paused Spotify track does. Before, its speaker still read as playing in the speaker list and the bars.
 - Recently played no longer says "0 seconds ago", "1 day ago" or "44 days ago". It now says "now", "yesterday", "last week" or "last month", and counts in weeks, months and years once a station is older than a week.
+- After a station that could not be played, the message "This couldn't be played" no longer stays up while the next station you choose starts. It now goes as soon as the next one starts or the first one plays after all.
 
 ## [v0.1.0-alpha.42] - 2026-12-22
 

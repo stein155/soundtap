@@ -26,6 +26,7 @@ export interface ErrorReporter {
   failed: ReportFailure;
   notify: Notify;
   dismiss: () => void;
+  withdraw: (text: string) => void;
   blocked: { open: boolean; text: string };
   block: Block;
   dismissBlocked: () => void;
@@ -86,5 +87,9 @@ export function useErrorReporter(): ErrorReporter {
     },
     [dismiss]
   );
-  return { message, undo, failed, notify, dismiss, blocked, block, dismissBlocked };
+  // A toast that no longer holds, taken down early, unless another has replaced it since.
+  const withdraw = useCallback((text: string) => {
+    setMessage((shown) => (shown === text ? '' : shown));
+  }, []);
+  return { message, undo, failed, notify, dismiss, withdraw, blocked, block, dismissBlocked };
 }

@@ -34,4 +34,14 @@ describe('useErrorReporter', () => {
     act(() => report()); // the catch handler of a request started before the change
     expect(result.current.message).toBe('broken');
   });
+
+  it('withdraws a toast only while it still shows that text', () => {
+    speak('x');
+    const { result } = renderHook(() => useErrorReporter());
+    act(() => result.current.notify('failed'));
+    act(() => result.current.withdraw('other'));
+    expect(result.current.message).toBe('failed');
+    act(() => result.current.withdraw('failed'));
+    expect(result.current.message).toBe('');
+  });
 });

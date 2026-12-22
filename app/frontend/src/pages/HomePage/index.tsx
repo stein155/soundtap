@@ -89,7 +89,7 @@ export function HomePage(): ReactElement {
   const { lead, speaker, live } = selected;
   useSpeakerLanguage(selected.rooms);
   const errors = useErrorReporter();
-  useFailedPlay(speaker, lead?.now, errors.notify);
+  useFailedPlay(speaker, lead?.now, errors.notify, errors.withdraw);
   const info = useSpeakerInfo(speaker);
   const playback = usePlayback(selected, errors.failed, errors.notify, errors.block);
   const grouping = useGrouping(selected, errors.failed);
