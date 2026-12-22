@@ -38,6 +38,8 @@ export interface PlaybackView {
   status: string;
   // Something is audibly playing right now (equalizer bars).
   live: boolean;
+  // A station or a phone's player was paused and can resume.
+  paused: boolean;
   isSpotify: boolean;
   skips: boolean; // next and previous do something
   // The raw source of a station (TUNEIN, SPOTIFY, AIRPLAY, UPNP, ...); empty for inputs.
@@ -76,6 +78,7 @@ function describeInput(
       : phone.name || t(SOURCE_DESCRIPTION[source]),
     status: paused ? `${t('paused')} · ${title}` : title,
     live: false,
+    paused,
     isSpotify: false,
     skips: player,
     source: '',
@@ -110,6 +113,7 @@ export function describePlayback(
       detail: station.sub,
       status: station.paused ? `${t('paused')} · ${station.title}` : station.title,
       live: !station.paused,
+      paused: station.paused,
       isSpotify: station.spotify,
       skips: station.skips,
       source: station.source,
@@ -124,6 +128,7 @@ export function describePlayback(
     detail: '',
     status,
     live: false,
+    paused: false,
     isSpotify: false,
     skips: false,
     source: '',

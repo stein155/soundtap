@@ -119,10 +119,7 @@ export function updatingLine(update: UpdateRun, t: TranslateFn): string {
 function playingLine(lead: Room, view: PlaybackView, withVolume: boolean, t: TranslateFn): string {
   if (!lead.now || lead.now.standby) return t('standby');
   if (withVolume) return `${view.status} · ${t('volumeLevel', { n: lead.volume })}`;
-  const quiet =
-    view.artwork.kind === 'speaker' ||
-    (view.artwork.kind === 'station' && !view.live) ||
-    view.transport === 'resume';
+  const quiet = view.paused || view.artwork.kind === 'speaker';
   return quiet ? view.status : t('playingWhat', { name: view.status });
 }
 

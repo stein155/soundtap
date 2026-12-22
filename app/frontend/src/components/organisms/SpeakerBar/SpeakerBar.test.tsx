@@ -44,6 +44,36 @@ describe('SpeakerBar', () => {
     expect(bar).not.toHaveTextContent('Playing');
   });
 
+  it('says an input plays', () => {
+    expect(line(nowPlaying({ source: 'AUX', stationName: 'AUX' }))).toHaveTextContent(
+      'Playing AUX'
+    );
+  });
+
+  it('says a phone on Bluetooth plays', () => {
+    const phone = nowPlaying({
+      source: 'BLUETOOTH',
+      track: 'Song',
+      canSkip: true,
+      playStatus: 'PLAY_STATE',
+    });
+    expect(line(phone)).toHaveTextContent('Playing Song');
+  });
+
+  // On the page the bar has a volume button, and its line says what plays and how loud.
+  it('says on the page that a paused phone is paused, with its volume', () => {
+    const now = nowPlaying({
+      source: 'BLUETOOTH',
+      track: 'Song',
+      canSkip: true,
+      playStatus: 'PAUSE_STATE',
+    });
+    const page = renderWithI18n(
+      <SpeakerBar lead={room({ now })} members={[]} onPress={vi.fn()} onVolume={vi.fn()} />
+    );
+    expect(page.container).toHaveTextContent('Paused · Song · volume 20');
+  });
+
   it('says a speaker that is on but plays nothing is silent', () => {
     const now = nowPlaying({ source: 'TUNEIN', playStatus: 'STOP_STATE' });
     const bar = line(now);

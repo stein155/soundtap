@@ -23,6 +23,7 @@ const view = (patch: Partial<PlaybackView>): PlaybackView => ({
   detail: '',
   status: '',
   live: true,
+  paused: false,
   isSpotify: false,
   skips: false,
   source: 'TUNEIN',
