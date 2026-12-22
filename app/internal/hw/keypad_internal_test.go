@@ -404,14 +404,10 @@ func TestMatrixAcceptsFactoryResetChordHeldFromStartup(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it points the package-wide gpioRoot at a fake sysfs tree
 func TestGPIOBankBaseResolvesByAddress(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
-	old := gpioRoot
-
-	gpioRoot = root
-	defer func() { gpioRoot = old }()
-
 	// Mainline hands out bases in probe order, so the layout below — gpio2 first —
 	// is the case that a hard-coded 0/32/64/96 assumption gets wrong.
 	for _, bank := range []struct {
@@ -435,30 +431,26 @@ func TestGPIOBankBaseResolvesByAddress(t *testing.T) {
 		}
 	}
 
-	base, err := gpioBankBase(gpioBank0Addr)
+	base, err := gpioBankBase(root, gpioBank0Addr)
 	if err != nil || base != 32 {
 		t.Fatalf("gpio0 base = %d, %v; want 32", base, err)
 	}
 
-	base, err = gpioBankBase(gpioBank1Addr)
+	base, err = gpioBankBase(root, gpioBank1Addr)
 	if err != nil || base != 64 {
 		t.Fatalf("gpio1 base = %d, %v; want 64", base, err)
 	}
 
-	_, err = gpioBankBase("deadbeef")
+	_, err = gpioBankBase(root, "deadbeef")
 	if err == nil {
 		t.Fatal("resolved a bank that is not there")
 	}
 }
 
-//nolint:paralleltest // it points the package-wide gpioRoot at a fake sysfs tree
 func TestOpenGPIOLineReadsAndWritesValue(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
-	old := gpioRoot
-
-	gpioRoot = root
-	defer func() { gpioRoot = old }()
-
 	dir := filepath.Join(root, "gpio7")
 
 	err := os.MkdirAll(dir, 0o755)
@@ -473,7 +465,7 @@ func TestOpenGPIOLineReadsAndWritesValue(t *testing.T) {
 		}
 	}
 
-	line, err := openGPIOLine(7, "low")
+	line, err := openGPIOLine(root, 7, "low")
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -503,39 +495,31 @@ func TestOpenGPIOLineReadsAndWritesValue(t *testing.T) {
 // override has to work in both directions so it can be turned off on hardware.
 func TestKeypadMatrixSupportedHonoursTheOverride(t *testing.T) {
 	root := t.TempDir()
-	old := gpioRoot
-
-	gpioRoot = root
-	defer func() { gpioRoot = old }()
-
 	t.Setenv("BUTTON_MATRIX", "")
 
-	if KeypadMatrixSupported(model.ST10) {
+	if keypadMatrixSupportedIn(root, model.ST10) {
 		t.Fatal("claimed support with no gpiochips present")
 	}
 
 	t.Setenv("BUTTON_MATRIX", "1")
 
-	if !KeypadMatrixSupported(model.ST10) {
+	if !keypadMatrixSupportedIn(root, model.ST10) {
 		t.Fatal("override did not force the matrix on")
 	}
 
 	t.Setenv("BUTTON_MATRIX", "0")
 
-	if KeypadMatrixSupported(model.ST10) {
+	if keypadMatrixSupportedIn(root, model.ST10) {
 		t.Fatal("override did not force the matrix off")
 	}
 }
 
 // Direction changes go through the file opened once, not a reopen per strobe.
-//
-//nolint:paralleltest // it points the package-wide gpioRoot at a fake sysfs tree
 func TestSysfsGPIODirectionUsesOpenFile(t *testing.T) {
-	old := gpioRoot
-	gpioRoot = t.TempDir()
-	t.Cleanup(func() { gpioRoot = old })
+	t.Parallel()
 
-	dir := filepath.Join(gpioRoot, "gpio7")
+	root := t.TempDir()
+	dir := filepath.Join(root, "gpio7")
 
 	err := os.MkdirAll(dir, 0o755)
 	if err != nil {
@@ -549,7 +533,7 @@ func TestSysfsGPIODirectionUsesOpenFile(t *testing.T) {
 		}
 	}
 
-	line, err := openGPIOLine(7, "in")
+	line, err := openGPIOLine(root, 7, "in")
 	if err != nil {
 		t.Fatal(err)
 	}

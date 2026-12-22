@@ -38,20 +38,14 @@ func ampFaultHarness(t *testing.T, initial string) (*AmpFault, string) {
 		t.Fatal(err)
 	}
 
-	origRoot := gpioRoot
-	gpioRoot = dir
-	monitor := testFault(56)
+	monitor := testFault(dir, 56)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 
 	t.Cleanup(func() {
 		cancel()
-		// Wait for the monitor to exit before restoring the globals it reads,
-		// otherwise the restore races its next poll.
 		<-done
-
-		gpioRoot = origRoot
 	})
 
 	go func() { defer close(done); monitor.Run(ctx, model.ST20, func() {}, func() {}, slog.Default()) }()
@@ -77,14 +71,16 @@ func waitFault(t *testing.T, monitor *AmpFault, want bool) {
 	t.Fatalf("Active() = %v, want %v", monitor.Active(), want)
 }
 
-//nolint:paralleltest // ampFaultHarness points the package-wide gpioRoot at a fake sysfs tree
 func TestAmpFaultDetect(t *testing.T) {
+	t.Parallel()
+
 	f, _ := ampFaultHarness(t, "0\n") // asserted (low) from the start
 	waitFault(t, f, true)
 }
 
-//nolint:paralleltest // ampFaultHarness points the package-wide gpioRoot at a fake sysfs tree
 func TestAmpFaultStaysClearWhenDeasserted(t *testing.T) {
+	t.Parallel()
+
 	f, _ := ampFaultHarness(t, "1\n") // a healthy amp holds the line high
 	// Give the monitor several polls; the latch must never set.
 	time.Sleep(20 * time.Millisecond)
@@ -97,9 +93,9 @@ func TestAmpFaultStaysClearWhenDeasserted(t *testing.T) {
 // TestAmpFaultEdges is the behaviour trackOwnership depends on: the line going low
 // mutes the amp immediately and sets the latch, and going high again clears the latch
 // so a recovered amp is not left muted forever. Active low: a healthy amp reads 1.
-//
-//nolint:paralleltest // ampFaultHarness points the package-wide gpioRoot at a fake sysfs tree
 func TestAmpFaultEdges(t *testing.T) {
+	t.Parallel()
+
 	fault, valuePath := ampFaultHarness(t, "1\n")
 
 	err := os.WriteFile(valuePath, []byte("0\n"), 0o644)
@@ -156,12 +152,7 @@ func TestAmpFaultExportsMissingGPIO(t *testing.T) {
 
 	t.Setenv("AUDIO_NOINIT", "1")
 
-	origRoot := gpioRoot
-	gpioRoot = dir
-
-	t.Cleanup(func() { gpioRoot = origRoot })
-
-	monitor := testFault(56)
+	monitor := testFault(dir, 56)
 
 	// gpio56 does not exist, so the monitor exports it, then finds no value file. It
 	// must give up after ampFaultReadFailLimit reads instead of warning forever.
@@ -193,7 +184,7 @@ func TestAmpFaultExportsMissingGPIO(t *testing.T) {
 func TestAmpFaultDisabledWithoutEvidence(t *testing.T) {
 	t.Parallel()
 
-	monitor := testFault(0)
+	monitor := testFault("", 0)
 
 	done := make(chan struct{})
 	go func() {
@@ -264,11 +255,11 @@ func TestAmpFaultGivesUpAfterRetries(t *testing.T) {
 		stuck[i] = "0\n"
 	}
 
-	if got := foldReads(testFault(0), stuck[:ampFaultGiveUp]); got != 0 {
+	if got := foldReads(testFault("", 0), stuck[:ampFaultGiveUp]); got != 0 {
 		t.Fatalf("gave up after %d reads, want not before %d", got, ampFaultGiveUp+1)
 	}
 
-	if got := foldReads(testFault(0), stuck); got != ampFaultGiveUp+1 {
+	if got := foldReads(testFault("", 0), stuck); got != ampFaultGiveUp+1 {
 		t.Fatalf("gave up after %d reads, want %d", got, ampFaultGiveUp+1)
 	}
 
@@ -280,7 +271,7 @@ func TestAmpFaultGivesUpAfterRetries(t *testing.T) {
 		flicker = append(flicker, "1\n", "0\n")
 	}
 
-	if got := foldReads(testFault(0), flicker); got == 0 {
+	if got := foldReads(testFault("", 0), flicker); got == 0 {
 		t.Fatal("a flickering fault never gave up")
 	}
 
@@ -291,16 +282,16 @@ func TestAmpFaultGivesUpAfterRetries(t *testing.T) {
 	}
 
 	cleared = append(cleared, stuck[:ampFaultGiveUp]...)
-	if got := foldReads(testFault(0), cleared); got != 0 {
+	if got := foldReads(testFault("", 0), cleared); got != 0 {
 		t.Fatalf("gave up at read %d although the fault cleared in between", got)
 	}
 }
 
 // Giving up parks the amplifier once, leaves the fault latched and stops polling: a line
 // that reads healthy afterwards does not release it.
-//
-//nolint:paralleltest // ampFaultHarness points the package-wide gpioRoot at a fake sysfs tree
 func TestAmpFaultParksAndLatches(t *testing.T) {
+	t.Parallel()
+
 	dir := t.TempDir()
 	gpioDir := filepath.Join(dir, "gpio88")
 
@@ -316,12 +307,7 @@ func TestAmpFaultParksAndLatches(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	origRoot := gpioRoot
-	gpioRoot = dir
-
-	t.Cleanup(func() { gpioRoot = origRoot })
-
-	monitor := testFault(88)
+	monitor := testFault(dir, 88)
 
 	var parks atomic.Int32
 
@@ -354,23 +340,19 @@ func TestAmpFaultParksAndLatches(t *testing.T) {
 }
 
 // testFault is a monitor of line gpio that polls every millisecond.
-func testFault(gpio int) *AmpFault {
+func testFault(root string, gpio int) *AmpFault {
 	return &AmpFault{
 		gpio: gpio, every: time.Millisecond, active: atomic.Bool{}, parked: atomic.Bool{}, healthy: 0, retries: 0,
+		gpioRoot: root,
 	}
 }
 
 // DriveStockLineLow finds stock's flat 75 (gpio2_11) on whatever base mainline gave gpio2
 // and makes it an output at 0; a number outside the four banks is refused.
-//
-//nolint:paralleltest // it points the package-wide gpioRoot at a fake sysfs tree
 func TestDriveStockLineLow(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
-	old := gpioRoot
-
-	gpioRoot = root
-	defer func() { gpioRoot = old }()
-
 	// gpio2 probed last: base 96, so flat 75 is sysfs 107.
 	dev := filepath.Join(root, "devices", "481ac000.gpio")
 	line := filepath.Join(root, "gpio107")
@@ -394,7 +376,7 @@ func TestDriveStockLineLow(t *testing.T) {
 		}
 	}
 
-	err = DriveStockLineLow(75)
+	err = driveStockLineLowIn(root, 75)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +387,7 @@ func TestDriveStockLineLow(t *testing.T) {
 	}
 
 	for _, flat := range []int{-1, 128} {
-		if DriveStockLineLow(flat) == nil {
+		if driveStockLineLowIn(root, flat) == nil {
 			t.Errorf("DriveStockLineLow(%d) accepted a line outside the banks", flat)
 		}
 	}

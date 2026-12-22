@@ -333,7 +333,7 @@ func lanRxPackets() (uint64, bool) {
 		return 0, false
 	}
 
-	if usbID(netdev) == ownLink {
+	if usbID(sysNet, netdev) == ownLink {
 		return rxPackets("/sys/class/net", "wlan0", "eth0")
 	}
 
@@ -383,7 +383,7 @@ func ipWithin(args ...string) (string, error) {
 // AP, no lease yet, stock BCO) is not a failure: there is nothing to judge.
 func lanAnswers() bool {
 	n := lanNetdev()
-	if n == "" || usbID(n) != ownLink {
+	if n == "" || usbID(sysNet, n) != ownLink {
 		return true
 	}
 
@@ -524,8 +524,8 @@ func defaultGateway(path string) string {
 }
 
 func lanNetdev() string {
-	for _, n := range netdevs() {
-		if id := usbID(n); id != "" && id != ":" && id != level2USB {
+	for _, n := range netdevs(sysNet) {
+		if id := usbID(sysNet, n); id != "" && id != ":" && id != level2USB {
 			return n
 		}
 	}
@@ -573,7 +573,7 @@ var (
 // applyStatic mirrors st20_eth0 in init.d/soundtap, for the stock BCO's ethernet gadget.
 // The first of files that holds an address wins.
 func applyStatic(netdev string, files ...string) error {
-	if usbID(netdev) == ownLink {
+	if usbID(sysNet, netdev) == ownLink {
 		// eth0 is the init script's eth0 watcher's (its own udhcpc and pidfile);
 		// dhcpPid is wlan0's, so a redhcp("eth0") here killed wlan0's lease keeper.
 		return redhcp("wlan0")

@@ -11,8 +11,9 @@ import (
 	"github.com/stein155/soundtap/app/internal/hw/model"
 )
 
-//nolint:paralleltest // it points the package-wide gpioRoot at a fake sysfs tree
 func TestResolveST20MuteGPIO(t *testing.T) {
+	t.Parallel()
+
 	root := t.TempDir()
 
 	device := filepath.Join(root, "devices", "4804c000.gpio")
@@ -27,14 +28,11 @@ func TestResolveST20MuteGPIO(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	oldRoot := gpioRoot
-
-	gpioRoot = root
-	defer func() { gpioRoot = oldRoot }()
-
 	st20 := model.Named(model.ST20)
 
 	amp := NewAmp(st20.Name, st20.MuteGPIO, st20.AmpPowerGPIO)
+	amp.gpioRoot = root
+
 	if got, want := amp.MuteLine(), filepath.Join(root, "gpio529", "value"); got != want {
 		t.Fatalf("MuteLine = %q, want %q", got, want)
 	}

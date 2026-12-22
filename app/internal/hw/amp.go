@@ -4,6 +4,7 @@
 package hw
 
 import (
+	"cmp"
 	"fmt"
 	"log/slog"
 	"os"
@@ -28,6 +29,9 @@ type Amp struct {
 	// powerState caches the ST20 amp-enable line. 0 = unknown, 1 = off, 2 = on.
 	powerState atomic.Int32
 	powerMu    sync.Mutex
+	// gpioRoot is the sysfs GPIO tree the ST20's lines are found in: "" on the speaker
+	// (the package's gpioRoot), a fake one in a test.
+	gpioRoot string
 }
 
 // The cached states of muteState and powerState; 0, the zero value, is unknown.
@@ -59,6 +63,7 @@ func NewAmp(modelName, mute, power string) *Amp {
 		muteState:  atomic.Int32{},
 		powerState: atomic.Int32{},
 		powerMu:    sync.Mutex{},
+		gpioRoot:   "",
 	}
 }
 
@@ -156,9 +161,11 @@ func (a *Amp) resolveST20Line(env, fallback string, offset int) string {
 		return fallback
 	}
 
-	base, err := gpioBankBase(gpioBank1Addr)
+	root := cmp.Or(a.gpioRoot, gpioRoot)
+
+	base, err := gpioBankBase(root, gpioBank1Addr)
 	if err == nil {
-		return filepath.Join(gpioRoot, fmt.Sprintf("gpio%d/value", base+offset))
+		return filepath.Join(root, fmt.Sprintf("gpio%d/value", base+offset))
 	}
 
 	return fallback

@@ -4,6 +4,7 @@
 package hw
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"os"
@@ -22,6 +23,9 @@ type AmpFault struct {
 	// healthy and retries belong to Run's goroutine: healthy reads in a row toward a
 	// release, and faulted reads since the latch was set.
 	healthy, retries int
+	// gpioRoot is the sysfs GPIO tree: "" on the speaker (the package's gpioRoot), a fake
+	// one in a test.
+	gpioRoot string
 }
 
 // NewAmpFault watches fault input gpio (model.Model.AmpFaultGPIO), or the line the init
@@ -36,6 +40,7 @@ func NewAmpFault(gpio int) *AmpFault {
 
 	return &AmpFault{
 		gpio: gpio, every: ampFaultPoll, active: atomic.Bool{}, parked: atomic.Bool{}, healthy: 0, retries: 0,
+		gpioRoot: "",
 	}
 }
 
@@ -104,7 +109,7 @@ func (f *AmpFault) Run(ctx context.Context, modelName string, mute, park func(),
 		return
 	}
 
-	gpioDir, err := exportGPIO(f.gpio)
+	gpioDir, err := exportGPIO(cmp.Or(f.gpioRoot, gpioRoot), f.gpio)
 	if err != nil {
 		log.Warn("ampfault: export gpio", "gpio", f.gpio, "err", err)
 

@@ -148,12 +148,12 @@ func keypadGeometryFor(modelName string) keypadGeometry {
 func openKeypadMatrix(modelName string) (*keypadMatrix, error) {
 	geom := keypadGeometryFor(modelName)
 
-	strobeBase, err := gpioBankBase(geom.strobeAddr)
+	strobeBase, err := gpioBankBase(gpioRoot, geom.strobeAddr)
 	if err != nil {
 		return nil, err
 	}
 
-	switchBase, err := gpioBankBase(geom.switchAddr)
+	switchBase, err := gpioBankBase(gpioRoot, geom.switchAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +172,7 @@ func openKeypadMatrix(modelName string) (*keypadMatrix, error) {
 	}
 
 	for _, off := range geom.strobeOffsets {
-		line, err := openGPIOLine(strobeBase+off, initial)
+		line, err := openGPIOLine(gpioRoot, strobeBase+off, initial)
 		if err != nil {
 			matrix.close()
 
@@ -183,7 +183,7 @@ func openKeypadMatrix(modelName string) (*keypadMatrix, error) {
 	}
 
 	for _, off := range geom.switchOffsets {
-		line, err := openGPIOLine(switchBase+off, "in")
+		line, err := openGPIOLine(gpioRoot, switchBase+off, "in")
 		if err != nil {
 			matrix.close()
 
@@ -535,6 +535,11 @@ func (s *keypadScanner) settleSweep() {
 // banks we can find. BUTTON_MATRIX forces the answer either way, so the scan can be
 // turned off on hardware without a rebuild if it ever misbehaves.
 func KeypadMatrixSupported(modelName string) bool {
+	return keypadMatrixSupportedIn(gpioRoot, modelName)
+}
+
+// keypadMatrixSupportedIn is KeypadMatrixSupported in the sysfs GPIO tree root.
+func keypadMatrixSupportedIn(root, modelName string) bool {
 	if v := strings.TrimSpace(os.Getenv("BUTTON_MATRIX")); v != "" {
 		return v == "1"
 	}
@@ -545,12 +550,12 @@ func KeypadMatrixSupported(modelName string) bool {
 
 	geom := keypadGeometryFor(modelName)
 
-	_, err := gpioBankBase(geom.switchAddr)
+	_, err := gpioBankBase(root, geom.switchAddr)
 	if err != nil {
 		return false
 	}
 
-	_, err = gpioBankBase(geom.strobeAddr)
+	_, err = gpioBankBase(root, geom.strobeAddr)
 
 	return err == nil
 }

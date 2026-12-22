@@ -30,15 +30,15 @@ const level2USB = "5432:1235"
 // interface only (os/board/rootfs/firewall.nft).
 const level2Name = "bcoboot0"
 
-// sysNet is the kernel's list of network interfaces; a test points it at a fake tree.
-//
-//nolint:gochecknoglobals // a test seam
-var sysNet = "/sys/class/net"
+// sysNet is the kernel's list of network interfaces.
+const sysNet = "/sys/class/net"
 
-// runIP is ip; a test records the calls instead.
-//
-//nolint:gochecknoglobals // a test seam
-var runIP = ip
+// netLinks is how a flash finds and sets up level 2's link: the kernel's list of network
+// interfaces (sysNet) and ip. A test points them at a fake tree and records the calls.
+type netLinks struct {
+	sysNet string
+	ip     func(ctx context.Context, args ...string) (string, error)
+}
 
 // The flash's network waits: for level 2's link, and for the app's LAN link afterwards.
 const (
@@ -106,7 +106,7 @@ func scmFlasher(port io.ReadWriter, power func(on bool) error, log io.Writer) *F
 		Power:  power,
 		Log:    log,
 		Upload: func(ctx context.Context, image []byte) error {
-			err := addressLevel2(ctx, log)
+			err := netLinks{sysNet: sysNet, ip: ip}.addressLevel2(ctx, log)
 			if err != nil {
 				return err
 			}
@@ -117,9 +117,10 @@ func scmFlasher(port io.ReadWriter, power func(on bool) error, log io.Writer) *F
 	}
 }
 
-// usbID is the USB vendor:product behind a netdev, "" if it is not USB.
-func usbID(iface string) string {
-	dev, err := filepath.EvalSymlinks(filepath.Join(sysNet, iface, "device"))
+// usbID is the USB vendor:product behind a netdev in the interface list root (sysNet), ""
+// if it is not USB.
+func usbID(root, iface string) string {
+	dev, err := filepath.EvalSymlinks(filepath.Join(root, iface, "device"))
 	if err != nil {
 		return ""
 	}
@@ -130,8 +131,9 @@ func usbID(iface string) string {
 	return strings.TrimSpace(string(v)) + ":" + strings.TrimSpace(string(p))
 }
 
-func netdevs() []string {
-	ents, _ := os.ReadDir(sysNet)
+// netdevs names the interfaces in the list root (sysNet).
+func netdevs(root string) []string {
+	ents, _ := os.ReadDir(root)
 
 	out := make([]string, 0, len(ents))
 	for _, e := range ents {
@@ -152,19 +154,19 @@ func ip(ctx context.Context, args ...string) (string, error) {
 
 // addressLevel2 waits for bootloader level 2's USB link, names it level2Name and gives it
 // 192.168.1.101/24.
-func addressLevel2(ctx context.Context, log io.Writer) error {
+func (links netLinks) addressLevel2(ctx context.Context, log io.Writer) error {
 	// The address goes on even when the upload's ctx ends meanwhile.
 	ipCtx := context.WithoutCancel(ctx)
 
 	for {
-		for _, netdev := range netdevs() {
-			if usbID(netdev) != level2USB {
+		for _, netdev := range netdevs(links.sysNet) {
+			if usbID(links.sysNet, netdev) != level2USB {
 				continue
 			}
 
-			netdev = nameLevel2(ipCtx, netdev, log)
-			_, _ = runIP(ipCtx, "link", "set", netdev, "up")
-			_, _ = runIP(ipCtx, "addr", "add", "192.168.1.101/24", "dev", netdev) // "exists" is fine
+			netdev = links.nameLevel2(ipCtx, netdev, log)
+			_, _ = links.ip(ipCtx, "link", "set", netdev, "up")
+			_, _ = links.ip(ipCtx, "addr", "add", "192.168.1.101/24", "dev", netdev) // "exists" is fine
 			fmt.Fprintf(log, "\n[bcoflash] level-2 link %s = 192.168.1.101/24\n", netdev)
 
 			return nil
@@ -181,14 +183,14 @@ func addressLevel2(ctx context.Context, log io.Writer) error {
 // nameLevel2 renames level 2's link to level2Name and returns the name it goes by. A link
 // is renamed only while down. When the rename fails it keeps its own name, and the
 // production filter then drops the TFTP replies: the flash goes on over XMODEM (Flash).
-func nameLevel2(ctx context.Context, netdev string, log io.Writer) string {
+func (links netLinks) nameLevel2(ctx context.Context, netdev string, log io.Writer) string {
 	if netdev == level2Name {
 		return netdev
 	}
 
-	_, _ = runIP(ctx, "link", "set", netdev, "down")
+	_, _ = links.ip(ctx, "link", "set", netdev, "down")
 
-	out, err := runIP(ctx, "link", "set", netdev, "name", level2Name)
+	out, err := links.ip(ctx, "link", "set", netdev, "name", level2Name)
 	if err != nil {
 		fmt.Fprintf(log, "\n[bcoflash] could not name the level-2 link %s %s: %v %s\n", netdev, level2Name, err,
 			strings.TrimSpace(out))
@@ -207,8 +209,8 @@ type link struct {
 
 // lanLink records the app's LAN link: the USB netdev that is not level 2 and has an IPv4.
 func lanLink(ctx context.Context) link {
-	for _, netdev := range netdevs() {
-		if id := usbID(netdev); id == ":" || id == "" || id == level2USB {
+	for _, netdev := range netdevs(sysNet) {
+		if id := usbID(sysNet, netdev); id == ":" || id == "" || id == level2USB {
 			continue
 		}
 
@@ -245,7 +247,7 @@ func restoreLAN(ctx context.Context, saved link, log io.Writer) {
 
 	deadline := time.Now().Add(lanRestoreWait)
 	for time.Now().Before(deadline) {
-		for _, netdev := range netdevs() {
+		for _, netdev := range netdevs(sysNet) {
 			mac, _ := os.ReadFile("/sys/class/net/" + netdev + "/address")
 			if strings.TrimSpace(string(mac)) != saved.MAC {
 				continue

@@ -18,8 +18,8 @@ import (
 var errRename = errors.New("RTNETLINK answers: Device or resource busy")
 
 // fakeSysNet makes a /sys/class/net with netdev on a USB device of id vendor:product, and
-// points sysNet at it.
-func fakeSysNet(t *testing.T, netdev, vendor, product string) {
+// returns it.
+func fakeSysNet(t *testing.T, netdev, vendor, product string) string {
 	t.Helper()
 
 	root := t.TempDir()
@@ -38,21 +38,17 @@ func fakeSysNet(t *testing.T, netdev, vendor, product string) {
 		}
 	}
 
-	sysNet = filepath.Join(root, "class", "net")
+	return filepath.Join(root, "class", "net")
 }
 
-// restoreNetlink puts sysNet and runIP back.
-func restoreNetlink(dir string, run func(context.Context, ...string) (string, error)) {
-	sysNet, runIP = dir, run
-}
-
-// recordIP points runIP at a recorder; fail makes the calls that contain it fail.
-func recordIP(t *testing.T, fail string) *[]string {
+// fakeLinks is the links of fakeSysNet with an ip that records its calls; fail makes the
+// calls that contain it fail.
+func fakeLinks(t *testing.T, netdev, vendor, product, fail string) (netLinks, *[]string) {
 	t.Helper()
 
 	var calls []string
 
-	runIP = func(_ context.Context, args ...string) (string, error) {
+	record := func(_ context.Context, args ...string) (string, error) {
 		call := strings.Join(args, " ")
 		calls = append(calls, call)
 
@@ -63,18 +59,17 @@ func recordIP(t *testing.T, fail string) *[]string {
 		return "", nil
 	}
 
-	return &calls
+	return netLinks{sysNet: fakeSysNet(t, netdev, vendor, product), ip: record}, &calls
 }
 
 // Level 2's link goes by bcoboot0 before it is addressed: the production filter accepts
 // the bootloader's TFTP replies on that interface only.
-func TestAddressLevel2NamesTheLinkForTheFilter(t *testing.T) { //nolint:paralleltest // it swaps sysNet and runIP
-	defer restoreNetlink(sysNet, runIP)
+func TestAddressLevel2NamesTheLinkForTheFilter(t *testing.T) {
+	t.Parallel()
 
-	fakeSysNet(t, "eth1", "5432", "1235")
-	calls := recordIP(t, "")
+	links, calls := fakeLinks(t, "eth1", "5432", "1235", "")
 
-	err := addressLevel2(t.Context(), io.Discard)
+	err := links.addressLevel2(t.Context(), io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,15 +87,14 @@ func TestAddressLevel2NamesTheLinkForTheFilter(t *testing.T) { //nolint:parallel
 
 // A link that cannot be renamed keeps its own name and is still addressed: the TFTP
 // replies are then filtered on a production image, and the flash falls back to XMODEM.
-func TestAddressLevel2KeepsTheNameWhenTheRenameFails(t *testing.T) { //nolint:paralleltest // it swaps sysNet and runIP
-	defer restoreNetlink(sysNet, runIP)
+func TestAddressLevel2KeepsTheNameWhenTheRenameFails(t *testing.T) {
+	t.Parallel()
 
-	fakeSysNet(t, "eth7", "5432", "1235")
-	calls := recordIP(t, "name")
+	links, calls := fakeLinks(t, "eth7", "5432", "1235", "name")
 
 	var log strings.Builder
 
-	err := addressLevel2(t.Context(), &log)
+	err := links.addressLevel2(t.Context(), &log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,16 +109,15 @@ func TestAddressLevel2KeepsTheNameWhenTheRenameFails(t *testing.T) { //nolint:pa
 }
 
 // The app's own link is never taken for level 2's.
-func TestAddressLevel2LeavesOtherLinksAlone(t *testing.T) { //nolint:paralleltest // it swaps sysNet and runIP
-	defer restoreNetlink(sysNet, runIP)
+func TestAddressLevel2LeavesOtherLinksAlone(t *testing.T) {
+	t.Parallel()
 
-	fakeSysNet(t, "bcolink0", "1209", "0001")
-	calls := recordIP(t, "")
+	links, calls := fakeLinks(t, "bcolink0", "1209", "0001", "")
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if addressLevel2(ctx, io.Discard) == nil || len(*calls) != 0 {
+	if links.addressLevel2(ctx, io.Discard) == nil || len(*calls) != 0 {
 		t.Fatalf("level 2 found on the app's link: ip calls %q", *calls)
 	}
 }

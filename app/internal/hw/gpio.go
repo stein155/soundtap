@@ -13,10 +13,9 @@ import (
 	"time"
 )
 
-// gpioRoot is the sysfs GPIO tree; a variable so tests can point at a fake one.
-//
-//nolint:gochecknoglobals // tests point it at a fake sysfs tree
-var gpioRoot = "/sys/class/gpio"
+// gpioRoot is the sysfs GPIO tree; the functions below take it as root, so a test can
+// point them at a fake one.
+const gpioRoot = "/sys/class/gpio"
 
 // gpioLine is one exported GPIO. An interface so the scan logic can be tested against
 // a simulated key matrix instead of real hardware.
@@ -112,9 +111,9 @@ func (g *sysfsGPIO) direction(v string) error {
 }
 
 // gpioBankBase resolves the sysfs numbering base of the GPIO bank at the given physical
-// address.
-func gpioBankBase(addr string) (int, error) {
-	chips, _ := filepath.Glob(filepath.Join(gpioRoot, "gpiochip*"))
+// address, in the sysfs GPIO tree root (gpioRoot).
+func gpioBankBase(root, addr string) (int, error) {
+	chips, _ := filepath.Glob(filepath.Join(root, "gpiochip*"))
 	for _, chip := range chips {
 		target, err := filepath.EvalSymlinks(chip)
 		if err != nil {
@@ -143,9 +142,10 @@ func gpioBankBase(addr string) (int, error) {
 var ExportGPIO func(n int) error
 
 // exportGPIO exports sysfs GPIO number unless it already is, and returns its directory.
-// The attributes inside may appear a moment later (udev); callers wait or retry.
-func exportGPIO(number int) (string, error) {
-	dir := filepath.Join(gpioRoot, fmt.Sprintf("gpio%d", number))
+// The attributes inside may appear a moment later (udev); callers wait or retry. root is
+// the sysfs GPIO tree (gpioRoot).
+func exportGPIO(root string, number int) (string, error) {
+	dir := filepath.Join(root, fmt.Sprintf("gpio%d", number))
 	if ExportGPIO != nil {
 		// soundtapd's user may not export a line, nor write the attributes of one it did:
 		// soundtap-root does both, for the lines soundtapd drives (ADR 0066). Also for a
@@ -163,7 +163,7 @@ func exportGPIO(number int) (string, error) {
 		return dir, nil
 	}
 
-	err = os.WriteFile(filepath.Join(gpioRoot, "export"), []byte(strconv.Itoa(number)), gpioWriteOnly)
+	err = os.WriteFile(filepath.Join(root, "export"), []byte(strconv.Itoa(number)), gpioWriteOnly)
 	if err != nil {
 		return "", fmt.Errorf("export gpio%d: %w", number, err)
 	}
@@ -173,9 +173,10 @@ func exportGPIO(number int) (string, error) {
 
 // openGPIOLine exports a GPIO if it isn't already and opens its value attribute.
 // direction is passed to sysfs verbatim: "in", or "low"/"high" to set an output and its
-// initial level in one write, so a strobe never glitches high on the way up.
-func openGPIOLine(number int, direction string) (*sysfsGPIO, error) {
-	dir, err := exportGPIO(number)
+// initial level in one write, so a strobe never glitches high on the way up. root is the
+// sysfs GPIO tree (gpioRoot).
+func openGPIOLine(root string, number int, direction string) (*sysfsGPIO, error) {
+	dir, err := exportGPIO(root, number)
 	if err != nil {
 		return nil, err
 	}
@@ -215,12 +216,17 @@ type Line struct{ l gpioLine }
 // BankLine opens line offset of the GPIO bank at the physical address addr ("44e07000" is
 // gpio0), exporting it first; direction is as openGPIOLine takes it.
 func BankLine(addr string, offset int, direction string) (*Line, error) {
-	base, err := gpioBankBase(addr)
+	return bankLineIn(gpioRoot, addr, offset, direction)
+}
+
+// bankLineIn is BankLine in the sysfs GPIO tree root.
+func bankLineIn(root, addr string, offset int, direction string) (*Line, error) {
+	base, err := gpioBankBase(root, addr)
 	if err != nil {
 		return nil, err
 	}
 
-	l, err := openGPIOLine(base+offset, direction)
+	l, err := openGPIOLine(root, base+offset, direction)
 	if err != nil {
 		return nil, err
 	}
@@ -252,13 +258,18 @@ var errNoStockLine = errors.New("no such stock GPIO")
 
 // DriveStockLineLow makes the line stock numbers flat an output at 0, exporting it first.
 func DriveStockLineLow(flat int) error {
+	return driveStockLineLowIn(gpioRoot, flat)
+}
+
+// driveStockLineLowIn is DriveStockLineLow in the sysfs GPIO tree root.
+func driveStockLineLowIn(root string, flat int) error {
 	// The AM335x GPIO banks by stock's flat numbering (bank × 32 + line).
 	banks := [...]string{gpioBank0Addr, gpioBank1Addr, "481ac000", "481ae000"}
 	if flat < 0 || flat/stockBankLines >= len(banks) {
 		return fmt.Errorf("gpio%d: %w", flat, errNoStockLine)
 	}
 
-	l, err := BankLine(banks[flat/stockBankLines], flat%stockBankLines, "low")
+	l, err := bankLineIn(root, banks[flat/stockBankLines], flat%stockBankLines, "low")
 	if err != nil {
 		return err
 	}
