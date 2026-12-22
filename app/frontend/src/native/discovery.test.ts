@@ -269,7 +269,38 @@ describe('scanNetwork cancellation', () => {
     }
   });
 
-  it('does not start another batch or deliver late stock results', async () => {
+  it('keeps the other workers going while one host is slow', async () => {
+    vi.mocked(getIpAddressAsync).mockResolvedValue('192.168.1.1');
+    vi.mocked(stockInfo).mockResolvedValue(null);
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    const probe = vi.fn(async (origin: string) => {
+      if (origin === 'http://192.168.1.2') await slow;
+    });
+    const scan = scanNetwork(vi.fn(), probe, () => false);
+    await settle();
+    expect(probe).toHaveBeenCalledTimes(253);
+    release();
+    await scan;
+  });
+
+  it('scans only a private /24 around the phone', async () => {
+    for (const [address, first] of [
+      ['10.1.2.3', 'http://10.1.2.1'],
+      ['172.31.0.9', 'http://172.31.0.1'],
+      ['169.254.1.1', undefined],
+      ['192.0.2.1', undefined],
+    ] as const) {
+      vi.mocked(getIpAddressAsync).mockResolvedValue(address);
+      vi.mocked(stockInfo).mockResolvedValue(null);
+      const probe = vi.fn(async () => undefined);
+      await scanNetwork(vi.fn(), probe, () => false);
+      expect(probe.mock.calls[0]?.[0]).toBe(first);
+      expect(probe).toHaveBeenCalledTimes(first ? 253 : 0);
+    }
+  });
+
+  it('does not start another host or deliver late stock results', async () => {
     vi.mocked(getIpAddressAsync).mockResolvedValue('192.168.1.1');
     let release!: () => void;
     const pending = new Promise<void>((resolve) => (release = resolve));

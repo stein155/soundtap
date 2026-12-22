@@ -9,7 +9,9 @@ const encoder = new TextEncoder();
 // blank line.
 export class EventParser {
   private readonly emit: (name: string, data: string) => void;
+  // The unfinished last line, which never holds a line break, and its size in UTF-8.
   private buffer = '';
+  private bufferBytes = 0;
   private name = 'message';
   private data: string[] = [];
   private eventSize = 0;
@@ -20,30 +22,34 @@ export class EventParser {
     this.emit = emit;
   }
 
+  // The open line's size grows by each chunk's size, and the buffer is split only when a
+  // line ends, so a large event that arrives in small chunks costs linear time. The chunks
+  // come from a TextDecoderStream, which never splits a surrogate pair, so their sizes add
+  // up exactly.
   public feed(chunk: string): void {
     if (chunk === '') return;
     const rest = this.afterCR && chunk.startsWith('\n') ? chunk.slice(1) : chunk;
     this.afterCR = chunk.endsWith('\r');
     this.buffer += rest;
-    const lines = this.buffer.split(/\r\n|\r|\n/u);
-    this.buffer = lines.pop() ?? '';
-    for (const line of lines) {
-      const { length } = encoder.encode(line);
-      if (length > MAX_EVENT) throw new Error('Event line too large');
-      this.line(line, length);
+    if (/[\r\n]/u.test(rest)) {
+      const lines = this.buffer.split(/\r\n|\r|\n/u);
+      this.buffer = lines.pop() ?? '';
+      this.bufferBytes = encoder.encode(this.buffer).length;
+      for (const line of lines) this.line(line);
+    } else {
+      this.bufferBytes += encoder.encode(rest).length;
     }
-    if (this.eventSize + encoder.encode(this.buffer).length > MAX_EVENT)
-      throw new Error('Event too large');
+    if (this.eventSize + this.bufferBytes > MAX_EVENT) throw new Error('Event too large');
   }
 
-  private line(line: string, length: number): void {
+  private line(line: string): void {
     if (line === '') {
       if (this.data.length > 0) this.emit(this.name, this.data.join('\n'));
       this.name = 'message';
       this.data = [];
       this.eventSize = 0;
     } else {
-      this.eventSize += length + 1;
+      this.eventSize += encoder.encode(line).length + 1;
       if (this.eventSize > MAX_EVENT) throw new Error('Event too large');
       this.field(line);
     }

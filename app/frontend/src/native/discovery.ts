@@ -129,11 +129,13 @@ export function browseStock({
   );
 }
 
-// Re-read the phone address on every fallback. A Bose announcement does not guarantee
-// that SoundTap announcements make it through too, so check both endpoints.
 const SCAN_AT_ONCE = 16;
 const SCAN_MS = 1500;
 
+// Re-read the phone address on every fallback. A Bose announcement does not guarantee
+// that SoundTap announcements make it through too, so check both endpoints. Only a private
+// network's /24 is scanned; SCAN_AT_ONCE workers share it, so one slow host holds up only
+// its own worker.
 export async function scanNetwork(
   onFound: (ip: string, speaker: StockSpeaker) => void,
   probe: (origin: string, ms: number) => Promise<void>,
@@ -145,24 +147,19 @@ export async function scanNetwork(
   } catch {
     return;
   }
-  if (!isSpeakerIPv4(own)) return;
-  const m =
-    /^(?<net>(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3})\.(?<host>\d{1,3})$/u.exec(
-      own
-    );
-  const net = m?.groups?.['net'];
-  if (!net) return;
+  if (!isSpeakerIPv4(own) || !/^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/u.test(own)) return;
+  const net = own.slice(0, own.lastIndexOf('.'));
   const hosts = Array.from({ length: 254 }, (_, i) => `${net}.${i + 1}`).filter((h) => h !== own);
-  for (let i = 0; i < hosts.length && !cancelled(); i += SCAN_AT_ONCE) {
-    await Promise.all(
-      hosts.slice(i, i + SCAN_AT_ONCE).map(async (ip) => {
-        await Promise.all([
-          probe(`http://${ip}`, SCAN_MS),
-          stockInfo(ip, SCAN_MS).then((speaker) => {
-            if (speaker && !cancelled()) onFound(ip, speaker);
-          }),
-        ]);
-      })
-    );
-  }
+  const worker = async (): Promise<void> => {
+    for (let ip = hosts.shift(); ip !== undefined && !cancelled(); ip = hosts.shift()) {
+      // eslint-disable-next-line no-await-in-loop -- each worker probes one host at a time
+      await Promise.all([
+        probe(`http://${ip}`, SCAN_MS),
+        stockInfo(ip, SCAN_MS).then((speaker) => {
+          if (speaker && !cancelled()) onFound(ip, speaker);
+        }),
+      ]);
+    }
+  };
+  await Promise.all(Array.from({ length: SCAN_AT_ONCE }, worker));
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EventParser } from './eventParser';
 
 function parse(chunks: string[]): [string, string][] {
@@ -27,13 +27,31 @@ describe('EventParser', () => {
     const line = `data: ${'a'.repeat(1024 * 1024 - 7)}`;
     expect(parse([`${line}\n\n`])[0]?.[1]).toHaveLength(1024 * 1024 - 7);
     expect(() => parse([`${line}a\n`])).toThrow('Event too large');
-    expect(() => parse([`${line}aa\n`])).toThrow('Event line too large');
+    expect(() => parse([`${line}aa\n`])).toThrow('Event too large');
   });
 
   it('rejects an oversized multibyte line before and after its newline', () => {
     const line = `data: ${'界'.repeat(349524)}`;
     expect(() => parse([line])).toThrow('Event too large');
-    expect(() => parse([`${line}\n`])).toThrow('Event line too large');
+    expect(() => parse([`${line}\n`])).toThrow('Event too large');
+  });
+
+  it('counts a line split into many chunks up to the exact byte limit', () => {
+    const parser = new EventParser(() => undefined);
+    const piece = '界'.repeat(1024);
+    parser.feed('data: ');
+    for (let i = 0; i < 341; i += 1) parser.feed(piece);
+    parser.feed('a'.repeat(1024 * 1024 - 6 - 341 * 3 * 1024));
+    expect(() => parser.feed('a')).toThrow('Event too large');
+  });
+
+  it('encodes a line fed one character at a time in linear time', () => {
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+    const text = `data: ${'a'.repeat(8192)}\n\n`;
+    expect(parse(Array.from(text))).toEqual([['message', 'a'.repeat(8192)]]);
+    const encoded = encode.mock.calls.reduce((n, [s]) => n + (s?.length ?? 0), 0);
+    encode.mockRestore();
+    expect(encoded).toBeLessThan(3 * text.length);
   });
 
   it('counts multibyte data across lines and partial chunks', () => {
