@@ -12,8 +12,8 @@ import { stockInfo } from '../lib/install/stock';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
+import { SpeakerList, type Stock } from '../native/gatewayList';
 import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
-import { SpeakerList, type Stock } from './gatewayList';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
 // it. Here the last gateway is just one candidate alongside the current network's speakers.

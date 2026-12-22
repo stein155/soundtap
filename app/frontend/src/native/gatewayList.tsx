@@ -10,7 +10,7 @@ import { useDrawingDisc } from '../components/molecules/ModelArt/disc';
 import { o } from '../components/organisms/OfflinePage/look';
 import { useI18n } from '../lib/i18n';
 import type { StockSpeaker } from '../lib/install/stock';
-import { appT } from '../native/appMessages';
+import { appT } from './appMessages';
 import { Tap } from '../ui/Tap';
 import { color, inheritFont, radius, weight } from '../ui/tokens';
 

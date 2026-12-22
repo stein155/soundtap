@@ -14,7 +14,6 @@ on:
       - app/frontend/src/lib/speakerAddress.ts
       - app/frontend/src/lib/install/stock.ts
       - app/frontend/src/shell/Gateway.native.tsx
-      - app/frontend/src/shell/gatewayList.native.tsx
       - app/frontend/src/shell/gatewayParts.tsx
       - docs/tools/demo-server.mjs
       - tools/ci/android-discovery.mjs
@@ -27,7 +26,6 @@ on:
       - app/frontend/src/lib/speakerAddress.ts
       - app/frontend/src/lib/install/stock.ts
       - app/frontend/src/shell/Gateway.native.tsx
-      - app/frontend/src/shell/gatewayList.native.tsx
       - app/frontend/src/shell/gatewayParts.tsx
       - docs/tools/demo-server.mjs
       - tools/ci/android-discovery.mjs
