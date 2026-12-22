@@ -34,8 +34,9 @@ recovery at `EVT_LAST_STAGE_INIT`:
 - **The gesture.** The model comes from the board (`rt_v`, from the chip package in `EFUSE_SMA` on
   the ST20 and the manufacturing partition on the others), never from the environment, which may be torn. On
   the ST10 and ST20 it scans the keypad as stock and soundtapd do and requires exactly
-  VOLUME DOWN + PRESET 4. The shared U-Boot still has the Wireless Link's gesture, both
-  buttons, but the Wireless Link has no stick route: it goes back with `soundtap-recovery`.
+  VOLUME DOWN + PRESET 4. The U-Boot also answers the Wireless Link's gesture, both buttons
+  held, and keeps it because the Wireless Link boots the same U-Boot as the ST10. That route is
+  not supported: the Wireless Link goes back with `soundtap-recovery`.
   The gesture must hold on two sweeps 50 ms apart.
 - **The port.** It rewrites usb0's `dr_mode` to `host` in the live control tree and binds the musb
   host driver by hand; the shared tree, the SPL and every other build keep `peripheral`. On the
@@ -134,8 +135,9 @@ half stock, until a later Bose update).
 ## Consequences
 
 - One recovery on every model with buttons, one code path after the key test. The stick needs a
-  micro-B OTG adapter on the ST10 and the ST20. The Wireless Link has no stick route (dropped
-  2026-12-01): it goes back with `soundtap-recovery` over ROM USB.
+  micro-B OTG adapter on the ST10 and the ST20. The Wireless Link's stick route has no support
+  (dropped 2026-12-01; the code stays in the U-Boot it shares with the ST10): it goes back with `soundtap-recovery` over ROM
+  USB.
 - Two ways back to Bose: the Updates page (`/api/firmware`, Bose's file and the press) and the
   stick. The stick is the only route that writes bootloaders without soundtapd, so it is the one
   whose order matters most: a failure in the bootloader phase leaves ROM USB below it.

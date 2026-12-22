@@ -113,9 +113,10 @@ why the WLA reuses those two lines and those two names. Through the letter table
 A sensible pair for this box: 12 and 13 are the two directly wired keys that sit past the
 end of the ST10's 3x3 matrix.
 
-## What is still missing
+## What stock does on a hold, still unread
 
-What a *hold* does. BoseApp carries a single-button concept for this variant:
+What a *hold* does under stock (SoundTap's own holds are [above](#what-they-do-in-soundtap)).
+BoseApp carries a single-button concept for this variant:
 
 ```
 BoseApp-binky.xml:  <hasSingleButton>true</hasSingleButton>  <hasKeys>true</hasKeys>

@@ -22,8 +22,8 @@ Please **do not open a public issue**. Report privately: on the repository, use
 **Security → Report a vulnerability** (GitHub private vulnerability reporting). It opens a
 draft security advisory only you and the maintainers can see.
 
-Include what you found, the SoundTap version (Settings → Updates, or
-`GET /api/version`), the model, and how to reproduce it.
+Include what you found, the SoundTap version (Settings → Connection and maintenance →
+Updates, or `GET /api/version`), the model, and how to reproduce it.
 
 ## What happens next
 

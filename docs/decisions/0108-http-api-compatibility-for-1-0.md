@@ -46,8 +46,9 @@ text; a new error `code`; a 4xx for input that was already invalid; timing and p
 `PUT /api/settings` rejects unknown request fields, so settings clients send only the fields
 documented for the level they target.
 
-**Detecting capabilities.** `api` gives the contract; `version`, `os` and `app` give the builds of
-the two lanes; `GET /api/info` gives the model. `GET /api/version` lists `capabilities`, what this
+**Detecting capabilities.** `api` gives the contract; `version`, `os` and `app` give the build
+(one release carries both since [ADR 0140](0140-one-soundtap-release.md); `os` and `app` stay for
+compatibility); `GET /api/info` gives the model. `GET /api/version` lists `capabilities`, what this
 speaker has (`bluetooth` when an adapter is present, `ir`, `keypad`, `aux`, `display`,
 `battery`), an open list clients ignore unknown values of. Anything else that exists only on some
 models or builds is detected by its documented route answering or its documented field being

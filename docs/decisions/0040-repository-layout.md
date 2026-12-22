@@ -23,7 +23,7 @@ tested with, or to `updates/`, the first-install feed:
 | `bco/` | The ST20's BCO network processor: SoundTap's app (`app/`), WiLD core (`wild/`) and image packer (`tools/`). |
 | `recovery/` | `soundtap-recovery` and the developer recovery tools: the ROM-USB loader (`loader/`, C), the commands (`soundtap_recovery/`, Python), the NAND backup and restore scripts (`scripts/`) and their tests (`tests/`). It ships nothing into the image. |
 | `docs/` | The documentation and its site; `docs/tools/` makes the README's images and holds the MkDocs hook. |
-| `releases/` | Each release's hardware reports and their evidence files, `releases/vX.Y.Z/`, as tested; `sign.yml` signs a release only against them ([ADR 0140](0140-one-soundtap-release.md)). Nothing in it ships. |
+| `releases/` | Each release's hardware reports and their evidence files, `releases/vX.Y.Z/`, as tested; `sign.yml` signs a release only against them ([ADR 0140](0140-one-soundtap-release.md)); an alpha needs none, so the directory first appears with the first release that is not an alpha. Nothing in it ships. |
 | `updates/` | The update feeds a speaker still on Bose's software installs from (`soundtouch`, `soundtouch-preview`), held to a signed release ([ADR 0048](0048-signed-updates.md)). Nothing in it ships. |
 | `tools/` | Host tooling that delivers nothing into the image: `ci/` (the CI entry points and helpers: repository lints, licence checks, `buildroot-reuse.sh`, the fake speaker), `release/` (notes, approval, signing, the feed check and mock update server), `hil/` (bench scripts against a speaker) and `dev/` (the developer loop behind `make dev`). |
 

@@ -820,8 +820,11 @@ for 1.0 by the owner's decision; their earlier results stay in the install recor
       release. The ST20 and the ST300 have only been installed from 27.0.6. The
       installers check no Bose version; [versions.json](../installer/versions.json) and the
       [install guide](../owners/install.md) name the oldest recorded install per model.
-- [ ] Tests that fail by timing under load, on the CI runner as well as the machines tried
-      so far.
+- [x] Tests that fail by timing under load, on the CI runner as well as the machines tried
+      so far. The tests that failed by timing now run on fake clocks or wait for the event
+      they check instead of a fixed time, and the Bluetooth takeover lets the newest phone win
+      whatever order the system bus reports the phones in. They passed under CPU load on a
+      build machine, and the CI run of the 0.1.0-alpha.41 release commit passed (2026-12-22).
 - [ ] Multiroom sync ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md)) checked by ear
       and by recording: followers within about 20 ms of the leader. By ear it passed on
       2026-12-16; the recording is open.
@@ -1182,7 +1185,7 @@ an SM2 Lifestyle adapter (`lisa2`), which they cannot tell apart from it.
 | Back to Bose (`/api/firmware`, unsigned Bose STU) and back through the update feed | open | open | open | open | not offered |
 | Audio at the agreed volume, the codec script copied from the speaker | open | open | open: through the host | open | not offered |
 | Keypad, lamps and display as mapped from stock | open | open | open | open: panel, Wi-Fi lamp | not offered |
-| Wired Ethernet takes a lease, where the board has a port | unknown: not mapped | open | unknown: not mapped | open: rear port | not offered |
+| Wired Ethernet takes a lease, where the board has a port | unknown: not mapped | open | open: rear port (`lisa2`); unknown: not mapped (`lisa`) | open: rear port | not offered |
 | Board-specific: the gauge reads, the charger polarity, charging by stock's rules, standby after 20 idle minutes on battery; SHIP only on stock's three conditions | open | n/a | n/a | n/a | n/a |
 | Board-specific: the amplifier controller's state and faults read, writes only at 0x06 and 0x11 | n/a | open | n/a | n/a | n/a |
 | Board-specific: the Bose link master selects the adapter, hands the volume over and takes the host remote's keys | n/a | n/a | open | n/a | n/a |

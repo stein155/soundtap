@@ -1,9 +1,9 @@
 # Privacy
 
-This page covers the SoundTap app for Android, the SoundTap desktop app for Windows (from the
-Microsoft Store) and the web UI your speaker serves. The short version: SoundTap has no account,
-no analytics, no ads and no server of its own. The apps talk to the speakers on your home
-network; nothing about you or how you use them is collected.
+This page covers the SoundTap app for Android, the SoundTap desktop app for macOS, Windows (also
+from the Microsoft Store) and Linux, and the web UI your speaker serves. The short version:
+SoundTap has no account, no analytics, no ads and no server of its own. The apps talk to the
+speakers on your home network; nothing about you or how you use them is collected.
 
 ## What the Android app does
 

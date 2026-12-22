@@ -143,8 +143,7 @@ again. The check proves which UI the images come from, not that they look right.
    preview package differs from the package in its installer alone (`stu_check.py
    same-payloads`), and creates a **draft** release with the package, the preview package,
    each with its `.sha256`, sources, SBOM and the release notes.
-   The hosted job allows 60 minutes for downloading and uploading the sources archive;
-   actual transfer time still needs measuring on the production candidate.
+   The hosted job allows 60 minutes for downloading and uploading the sources archive.
 5. Sign: merge the reports PR, then run **Sign** (`sign.yml`) on `main` with the tag. In the
    [release environment](#the-release-environment) it runs `tools/release/sign-release.sh`,
    which downloads the draft, checks the digests, refuses to sign unless all four reports in
@@ -634,12 +633,14 @@ There are two ed25519 release keys, and soundtapd carries the public half of bot
   the keys in the software it runs, so a key it does not know yet can reach it only inside a
   release signed with one it does.
 
-`release.Verify` accepts a statement signed by either key and skips an empty one. U-Boot
-carries the same keys for the USB stick in `os/bootloader/uboot/soundtap-keys.h`, generated
-from `release.go`: after a change to either key, run
-`UPDATE_UBOOT_KEYS=1 go test -run TestUbootKeys ./internal/release` in `app/` and commit the
-header in the same PR (`TestUbootKeysAreTheReleaseKeys` fails until then). A new key list
-changes `u-boot.img`, so the next release writes `NAND.U-Boot` on every speaker.
+`release.Verify` accepts a statement signed by either key and skips an empty one.
+`os/bootloader/uboot/soundtap-keys.h` holds the same keys for the C statement verifier
+(`soundtap-sig.c`) that soundtapd's tests share, generated from `release.go`: after a change to
+either key, run `UPDATE_UBOOT_KEYS=1 go test -run TestUbootKeys ./internal/release` in `app/`
+and commit the header in the same PR (`TestUbootKeysAreTheReleaseKeys` fails until then). The
+U-Boot build copies the header into its tree and hashes it into its provenance, but compiles
+nothing from it: the USB stick checks no signature (ADR 0130), so a new key list does not change
+`u-boot.img`.
 
 Each private half has its own offline copy under its own passphrase, on separate media in
 separate places, so that one loss or theft does not take both. The active key, still under its

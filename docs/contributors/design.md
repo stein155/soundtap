@@ -392,7 +392,7 @@ Announcements duck the bus.
 | AirPlay 2 | shairport-sync + nqptp | Apple Home through AirPlay ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)); ST20: SoundTap's BCO app forwards multicast; discovery needs model-specific validation |
 | TuneIn / internet radio | soundtapd + SoundTap's shared ffmpeg package (ADR 0041) | presets 1-6 |
 | UPnP/DLNA renderer | soundtapd `upnp` | |
-| Bluetooth | bluealsa | ST10/WLA pairing and silent-stream evidence; phone checks remain open; not on ST20 gen 1 ([checklist](../hardware/hardware-test.md#open-hardware-checks)) |
+| Bluetooth | bluealsa | ST10 and WLA; the ST300's Bluetooth is the processor's input, picked over its link; not on the ST20 Series I/II; results in the [checklist](../hardware/hardware-test.md#open-hardware-checks) |
 | Multiroom | Snapcast | [ADR 0013](../decisions/0013-multiroom-through-snapcast.md) |
 | MQTT | soundtapd `mqttbridge` (discovery, transport buttons, update entity) | off until the settings page enables it; ST20: broker must be reachable through BCO |
 

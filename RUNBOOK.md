@@ -81,10 +81,14 @@ phone's keys reaches the speaker.
 
 ## Snapcast clients
 
-External Snapcast clients connect to `tcp://SPEAKER_IP:1704`. Connected SoundTap speakers,
-laptops and other clients appear under **Settings → Multiroom**, where grouping, volume and
-mute are controlled. Add a client to this speaker's group to receive its source: discovery
-alone does not enable audio distribution. The tap stays quiet without a follower and stops
-feeding prolonged digital silence to avoid unnecessary traffic
+External Snapcast clients connect to `tcp://SPEAKER_IP:1704`. On a release image the stream
+port lets in only an address that asked first with `POST /api/multiroom/listen` from that
+address (refused while the speaker follows another); the entry lasts 10 minutes unless it is
+asked again. Connected SoundTap speakers, laptops and other clients are listed by
+`GET /api/multiroom`, and `PUT /api/multiroom/clients/{id}/membership` and
+`PUT /api/multiroom/clients/{id}/volume` set grouping, volume and mute. The app's Group sheet,
+opened from the player, groups SoundTap speakers only. Add a client to this speaker's group to
+receive its source: discovery alone does not enable audio distribution. The tap stays quiet
+without a follower and stops feeding prolonged digital silence to avoid unnecessary traffic
 ([ADR 0013](docs/decisions/0013-multiroom-through-snapcast.md)). Docker Desktop clients are
-discoverable there but need a separate host audio bridge to play through macOS CoreAudio.
+listed there but need a separate host audio bridge to play through macOS CoreAudio.

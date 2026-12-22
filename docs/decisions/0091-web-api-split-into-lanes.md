@@ -60,7 +60,7 @@ It is the only lane. Multiroom's group state lives in `internal/multiroom`
 ### A level, not a prefix
 
 Routes stay under `/api`, unversioned. `GET /api/version` and the mDNS TXT `api` carry
-`web.APILevel`; a client (another speaker, Home Assistant, the app lane) compares it instead of
+`web.APILevel`; a client (another speaker, Home Assistant, the apps) compares it instead of
 guessing. When the level rises and what a client may rely on are the compatibility rules of
 [ADR 0108](0108-http-api-compatibility-for-1-0.md).
 

@@ -9,18 +9,24 @@ environment code the installer must match live in `os/support/`, not here.
 | Tool | What it does |
 | --- | --- |
 | `run-ci.sh` | The checks of every pull request, by step: `make lint`, `make test`, `make vuln`. |
-| `run-build.sh` | Builds Core, packages the STU and runs the install gate (`os stu run gate`). |
+| `run-build.sh` | Builds Core and packages the STU (`os stu` by default); `run gate` adds the install gate. |
 | `buildroot-reuse.sh` | Decides how much of a previous Buildroot tree a build may keep. |
 | `fake_speaker.py` | A fake speaker that the `hil/` scripts are tested against. |
 | `go_licenses.py`, `npm_licenses.py`, `license_hashes.py` | Licence checks for Go modules, npm packages and local packages ([ADR 0124](../docs/decisions/0124-third-party-code.md)). |
 | `image_pins.py` | Every container image is pinned by digest. |
 | `shell_scripts.py` | Lists the tracked shell scripts for `make lint-shell`. |
+| `python_tests.py` | Runs the Python tests in `os/tests` and `recovery/tests`, one process per test class. |
+| `todo_lint.py` | Our own code carries no open to-do marker. |
+| `android-discovery.mjs` | Speaker discovery of the Android app across two simulated LANs, in an emulator (`android-discovery.yml`). |
 
 ## `dev/`: the developer loop
 
 | Tool | What it does |
 | --- | --- |
 | `dev.sh` | `make dev`: soundtapd on the simulated speaker with the Vite dev server. |
+| `mrp-relay-stall/` | A Home tile relay client that stops answering does not stall AirPlay for other senders (shairport-sync patch 0009), in a container. |
+| `nqptp-send-fail/` | A failed control message to NQPTP does not end shairport-sync (patch 0014), in a container. |
+| `snapserver-stall/` | A stall of snapserver's pipe reader leaves no lasting backlog in the tap (snapserver patch 0001), in a container. |
 
 ## `hil/`: a speaker on the bench, by hand
 
@@ -44,6 +50,7 @@ The order is in [`RELEASING.md`](../RELEASING.md).
 | `dry-run.sh` | Every pre-publish check on one machine, stopping before anything is published. |
 | `changelog.py`, `notes.py`, `screenshots.py` | The changelog section, the release notes and the README screenshots. |
 | `os_cves.py` | Known CVEs of the packages in Core, from the SBOM. |
+| `release_guard.py` | Refuses a release that GitHub would refuse or that would meet a stranded draft. |
 | `release_approval.py`, `hardware_evidence.py`, `release_gate.py` | Refuse to sign without passing hardware reports for every model against the exact asset. |
 | `hardware_report.py` | Write one model's hardware report and its redacted evidence from the tester's results, the candidate and the speaker's support archive, checked as `release_approval.py` checks it. |
 | `sign-release.sh`, `sign.sh` | Signs a draft and publishes it; `sign.yml` runs them in the `release` environment, the one place the release key is ([RELEASING.md](../RELEASING.md#the-release-environment)). |

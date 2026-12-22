@@ -504,6 +504,7 @@ as volume, sources and presets, works without a hold.
 Choose *Update* to have the speaker fetch a newer signed release. Confirm once in the app.
 The speaker updates and restarts without a button hold. Every file you upload asks for the
 hold, with or without its `.sig`, unless a paired app sends it: your own build, Bose's update
-file, or a release you downloaded. These are the production rules; on alpha images a device confirmation token can stand in for the hold.
+file, or a release you downloaded. These are the production rules; on a self-built development
+image, which has root SSH, a device confirmation token can stand in for the hold.
 See [ADR 0055](../decisions/0055-household-token-and-windows.md) and
 [ADR 0118](../decisions/0118-update-button-without-press.md).

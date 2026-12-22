@@ -97,8 +97,9 @@ Alternatives that lost:
   During AirPlay playback the sending device shows and controls what plays (its own now playing,
   with play/pause, skip and the time bar), and volume from the AirPlay picker, Control Center and
   the phone's keys reaches the speaker.
-- SoundTap carries a patch on shairport-sync (`os/package/soundtap-shairport-sync`), about 120
-  lines in `rtsp.c`; an upstream bump must re-apply it.
+- SoundTap carries ten patches on shairport-sync for the tile (`os/package/soundtap-shairport-sync`,
+  the `apple-home` ones), about 460 added lines, most in `rtsp.c`; an upstream bump must
+  re-apply them.
 - MRP is undocumented. Field numbers come from pyatv's published definitions; an iOS release
   can change what it asks for. The bridge acknowledges messages it does not know so iOS does not
   wait on them.

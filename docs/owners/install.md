@@ -313,8 +313,9 @@ server stay empty: store them again in SoundTap.
 Open **http://soundtap.local** on any phone, tablet or computer on the same network. Every
 speaker also has its own address, `http://soundtap-<serial number>.local` with the serial
 number in lower case (the MAC address on a speaker whose serial number cannot be read);
-renaming the speaker does not change it. Your router's list of devices shows its IP address under the
-speaker's name: a speaker called *Kitchen*, for example, appears as `kitchen` (the name Bose's
+renaming the speaker does not change it. The app does not show that serial number, so the IP
+address is often the easier way. Your router's list of devices shows it under the speaker's
+name: a speaker called *Kitchen*, for example, appears as `kitchen` (the name Bose's
 software gave it comes over). With more than one speaker, `soundtap.local` reaches one of them,
 and the page it serves works the same for all of them.
 
