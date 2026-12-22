@@ -198,6 +198,23 @@ class HilScriptTest(unittest.TestCase):
         # Holds: the install, the reboot into it, the final reboot; four power cuts asked for.
         self.assertEqual((run.prompts, run.manual), (3, 4))
 
+    def test_a_log_on_stderr_keeps_what_came_before_a_gated_request(self) -> None:
+        """A run whose stderr goes to a file keeps its lines: the gated request's body is appended, not reopened."""
+        self.stub_ssh(f"case $last in true) exit 0 ;; *confirm-token*) cat '{self.token}' ;; "
+                      "*) exit 1 ;; esac")
+        sp, addr = self.speaker()
+        log = self.dir / "run.log"
+        with log.open("w") as err:
+            code = subprocess.run(["sh", str(HIL / "install-candidate.sh"), addr, str(self.stu)],
+                                  env=self.env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=err, timeout=90, check=False).returncode
+        text = log.read_text()
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("\0", text, "the log was truncated under the writer")
+        # The line before the first gated request survives the requests after it.
+        self.assertIn("root ssh (alpha image)", text)
+        self.assertEqual(self.gated(sp), [("/api/firmware", "token"), ("/api/reboot", "token")])
+
     def test_rollback_needs_a_candidate_on_a_production_image(self) -> None:
         """Without a signed STU the script stops: a power cut on a confirmed slot proves nothing."""
         sp, addr = self.speaker()

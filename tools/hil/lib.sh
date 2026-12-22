@@ -28,6 +28,8 @@
 hil_poll=${SOUNDTAP_HIL_POLL:-5}
 hil_timeout=${SOUNDTAP_HIL_TIMEOUT:-300}
 console_log=''
+hil_nl='
+'
 
 # hil_init <speaker[:port]>: where the speaker is, whether SSH is there, the console.
 hil_init() {
@@ -151,7 +153,11 @@ hil_gated() {
 	else
 		hil_prompt_hold "${hil_what}"
 	fi
-	curl -sS -o /dev/stderr -w '%{http_code}' -X "${hil_method}" "http://${hil_ip}${hil_path}" "$@" || true
+	# The status follows the body on a line of its own. Not -o /dev/stderr: that reopens
+	# stderr's file and truncates a log the run's stderr is redirected to.
+	hil_out=$(curl -sS -w '\n%{http_code}' -X "${hil_method}" "http://${hil_ip}${hil_path}" "$@" || true)
+	printf '%s' "${hil_out%"${hil_nl}"*}" >&2
+	printf '%s' "${hil_out##*"${hil_nl}"}"
 }
 
 # hil_prompt_hold <what>: tells whoever is at the speaker to confirm now. The request goes
