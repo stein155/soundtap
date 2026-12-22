@@ -108,8 +108,7 @@ export class DesktopEventSource {
       for (;;) {
         // eslint-disable-next-line no-await-in-loop -- a stream is read one chunk at a time
         const { done, value } = await reader.read();
-        // close() can abort while reader.read() is pending.
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- close() can abort while read() is pending
         if (this.abort.signal.aborted) return;
         if (done) break;
         parser.feed(value);

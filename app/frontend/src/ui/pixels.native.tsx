@@ -53,7 +53,7 @@ async function svgPixels(uri: string): Promise<Pixels | null> {
 // Loaded when first needed: a build of the app without the module reads no photos, but
 // still starts.
 async function bitmapPixels(uri: string): Promise<Pixels | null> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- an import would load it at start
   const { manipulateAsync, SaveFormat } = require('expo-image-manipulator') as typeof Manipulator;
   const out = await manipulateAsync(uri, [{ resize: { width: READ_WIDTH } }], {
     format: SaveFormat.PNG,

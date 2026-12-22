@@ -47,7 +47,41 @@ const noLeakedString = {
   },
 };
 
+// An eslint-disable says why after ` -- `, as a nolint does in the Go code: a bare one cannot be
+// judged, and one whose rule stopped firing fails as unused (reportUnusedDisableDirectives).
+const disableReason = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: { reason: "Say why after ' -- ': a bare eslint-disable cannot be judged." },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const text = comment.value.trim();
+          const disable = /^eslint-disable(?:-next-line|-line)?(?:\s|$)/u.test(text);
+          if (disable && !/\s-{2,}\s+\S/u.test(text)) {
+            context.report({ loc: comment.loc, messageId: 'reason' });
+          }
+        }
+      },
+    };
+  },
+};
+
+const soundtap = {
+  rules: { 'no-leaked-string': noLeakedString, 'disable-reason': disableReason },
+};
+
+// React Native has no DOM, so jsx-a11y's rules (about DOM elements and their attributes) do not
+// apply to the phone app; its components carry role and aria-* props, which React Native reads.
+const noJsxA11y = Object.fromEntries(
+  Object.keys(jsxA11y.rules).map((rule) => [`jsx-a11y/${rule}`, 'off'])
+);
+
 export default tseslint.config(
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   // schema.d.ts is generated from openapi.json (npm run api-types).
   {
     ignores: [
@@ -58,10 +92,6 @@ export default tseslint.config(
       'tv-features.*',
       'metro.config.js',
       'src/lib/api/schema.d.ts',
-      // The phone app and the app's side of a shared component: tsconfig.app.json checks them.
-      'src/native/',
-      'src/**/*.native.ts',
-      'src/**/*.native.tsx',
     ],
   },
   js.configs.all,
@@ -93,6 +123,23 @@ export default tseslint.config(
         tsconfigRootDir: import.meta.dirname,
       },
     },
+  },
+  // The phone app (src/native) and the app's side of a shared component (`.native.tsx`): typed as
+  // tsconfig.app.json resolves them, with React Native's own types and the app's twins.
+  {
+    files: ['src/native/**/*.{ts,tsx}', 'src/**/*.native.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: ['./tsconfig.app.json', './tsconfig.app-tests.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: noJsxA11y,
+  },
+  {
+    plugins: { soundtap },
+    rules: { 'soundtap/disable-reason': 'error' },
   },
   {
     rules: {
@@ -284,7 +331,6 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.tsx'],
-    plugins: { soundtap: { rules: { 'no-leaked-string': noLeakedString } } },
     rules: { 'soundtap/no-leaked-string': 'error' },
   },
   { files: ['**/*.{js,mjs}'], ...tseslint.configs.disableTypeChecked },
