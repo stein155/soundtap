@@ -428,7 +428,7 @@ func (s *Handler) ConfirmBoot() error {
 
 	run, read := s.flashIO()
 
-	inst := &flash.Installer{Target: target, Run: run}
+	inst := &flash.Installer{Target: target, Run: run, Open: nil}
 
 	model, modelErr := s.hardwareFirmwareModel()
 	if modelErr == nil {
@@ -483,7 +483,7 @@ func (s *Handler) LegacyEnvFit() (flash.LegacyFit, error) {
 	}
 
 	run, read := s.flashIO()
-	inst := &flash.Installer{Target: target, Run: run}
+	inst := &flash.Installer{Target: target, Run: run, Open: nil}
 
 	return inst.LegacyEnvFit(read) //nolint:wrapcheck // the bundle prints it as it is
 }
@@ -515,7 +515,7 @@ func (s *Handler) settleBootGuard(settle func(*flash.Installer, flash.Reader) er
 
 	target, planErr := s.plan()
 	run, read := s.flashIO()
-	inst := &flash.Installer{Target: target, Run: run}
+	inst := &flash.Installer{Target: target, Run: run, Open: nil}
 	// An environment soundtapd cannot read, after RepairEnv, is one U-Boot cannot read
 	// either, so it holds no count to take into account or to clear: the RTC's decides.
 	var envCount uint32

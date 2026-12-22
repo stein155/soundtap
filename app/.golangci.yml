@@ -97,6 +97,10 @@ linters:
       explicit-mode: true
       enforce-patterns:
         - '.+/app/.+\.\w*(Config|Options|Hooks|Paths|Deps|Control|Keys|Wiring)'
+        # Hooks and NAND geometry under other names: a forgotten multiroom hook reads as a
+        # part the speaker lacks, and a forgotten MTD index is mtd0, NAND.SPL.
+        - '.+/app/internal/multiroom\.Env'
+        - '.+/app/internal/flash\.(Slot|Target|Installer)'
     goheader:
       # Every Go file opens with the REUSE header (`make lint-reuse`).
       template: |-

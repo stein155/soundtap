@@ -184,7 +184,7 @@ func LivePlan() (flash.Target, error) {
 	for _, redundant := range []bool{true, false} {
 		first.EnvRedundant = redundant
 
-		env, envErr := (&flash.Installer{Target: first}).Env(ReadNAND)
+		env, envErr := (&flash.Installer{Target: first, Run: nil, Open: nil}).Env(ReadNAND) // reads only
 		if envErr == nil {
 			selected, planErr := flash.RecoveryPlan(mtd, flash.ProvenSlot(env))
 			selected.EnvRedundant = redundant

@@ -36,7 +36,7 @@ func (s *Handler) RunningOnTrial() (bool, error) {
 	}
 
 	run, read := s.flashIO()
-	inst := &flash.Installer{Target: target, Run: run}
+	inst := &flash.Installer{Target: target, Run: run, Open: nil}
 
 	trial, err := inst.RunningOnTrial(read)
 	if err != nil {
