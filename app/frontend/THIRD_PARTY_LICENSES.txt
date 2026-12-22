@@ -1,5 +1,5 @@
 SoundTap frontend third-party licenses
-package-lock sha256: ae9f68f9ca9c0042fe1ba215b6a9dfa0f7919d39e4d3967bff1bb830b7972704
+package-lock sha256: 8c23fa6bfaa4b2ac9dac5938142b972a571f1a8b8b5b0cd3ae9c816eda7cfe13
 Generated from the integrity-checked npm archives.
 
 Packages: 2g 1.0.1, dnssd-advertise 1.1.6, multitars 1.0.5, toqr 0.1.1
@@ -9717,7 +9717,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Packages: plist 3.1.1
+Packages: plist 5.2.2
 
 (The MIT License)
 
