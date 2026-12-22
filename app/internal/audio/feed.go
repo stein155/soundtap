@@ -50,17 +50,7 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 		request := m.endRequest.Load()
 		armEndProbe(source, request)
 
-		want := trimmedRead(m.trim.Load(), &trimmed)
-		read, err := io.ReadFull(source, buf[:want])
-		// A short read ends at EOF, possibly mid-frame. Run mixes whole stereo frames
-		// only; a trailing partial frame is dropped rather than sliced at a negative
-		// offset.
-		read -= read % frameBytes
-		m.busBytes.Add(uint64(read))
-
-		if read == want {
-			read = fitBlock(buf, read)
-		}
+		read, err := m.readBlock(source, buf, &trimmed)
 
 		if gen := m.flushGen.Load(); gen != seen {
 			// The flush landed during this read: the block is (at least partly) old.
@@ -95,6 +85,24 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 			}
 		}
 	}
+}
+
+// readBlock reads the next block off the bus into buf, trimmed by a frame when clockTrim
+// asks for one (trimmedRead), and returns its length in whole frames.
+func (m *Mixer) readBlock(source io.Reader, buf []byte, trimmed *int) (int, error) {
+	want := trimmedRead(m.trim.Load(), trimmed)
+	read, err := io.ReadFull(source, buf[:want])
+	// A short read ends at EOF, possibly mid-frame. Run mixes whole stereo frames
+	// only; a trailing partial frame is dropped rather than sliced at a negative
+	// offset.
+	read -= read % frameBytes
+	m.busBytes.Add(uint64(read))
+
+	if read == want {
+		read = fitBlock(buf, read)
+	}
+
+	return read, err //nolint:wrapcheck // io.ReadFull's EOF is the feeder's to read as is
 }
 
 // dropFlushed acknowledges a flush newer than seen and returns the generation now seen.

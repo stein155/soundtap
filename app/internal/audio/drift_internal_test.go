@@ -5,7 +5,6 @@ package audio
 
 import (
 	"bytes"
-	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -88,15 +87,13 @@ func TestFeedTrimsOneFrameEveryFewBlocks(t *testing.T) {
 			mix := NewMixer(io.Discard, true)
 			mix.trim.Store(trim)
 
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-
 			queue := make(chan pcmBlock, blocks)
 			src := bytes.NewReader(rampFrames(blocks*blockFrames + blocks))
 
-			go mix.feed(ctx, src, queue)
+			go mix.feed(t.Context(), src, queue)
 
-			var played []int
+			played := make([]int, 0, blocks*blockFrames)
+
 			for range blocks {
 				block := <-queue
 				if len(block.pcm) != blockBytes {
@@ -108,13 +105,13 @@ func TestFeedTrimsOneFrameEveryFewBlocks(t *testing.T) {
 
 			trimmed := 0
 
-			for i := 1; i < len(played); i++ {
-				switch step := played[i] - played[i-1]; step {
+			for frame := 1; frame < len(played); frame++ {
+				switch step := played[frame] - played[frame-1]; step {
 				case 1:
 				case 1 + int(trim):
 					trimmed++
 				default:
-					t.Fatalf("step %d at frame %d", step, i)
+					t.Fatalf("step %d at frame %d", step, frame)
 				}
 			}
 
@@ -200,9 +197,9 @@ func (s *driftSim) take(now time.Duration, next *time.Duration) {
 	}
 }
 
-// run plays d of a DAC ppm faster than the CPU (negative: slower), taking burst blocks per
-// period.
-func (s *driftSim) run(d time.Duration, ppm float64, burst int) {
+// run plays length of a DAC ppm faster than the CPU (negative: slower), taking burst blocks
+// per period.
+func (s *driftSim) run(length time.Duration, ppm float64, burst int) {
 	period := time.Duration(float64(time.Duration(burst)*blockDuration) / (1 + ppm*1e-6))
 	next := s.writeAt(0)
 
@@ -213,7 +210,7 @@ func (s *driftSim) run(d time.Duration, ppm float64, burst int) {
 
 	for tick := 0; ; tick++ {
 		now := time.Duration(tick)*period + time.Duration(s.rnd.Int64N(int64(simDACLate)))
-		if now > d {
+		if now > length {
 			return
 		}
 
@@ -277,8 +274,8 @@ func TestClockTrimHoldsADriftingFollower(t *testing.T) {
 					t.Errorf("chain moved over %v with the trim, want within 30ms", span)
 				}
 
-				if ppm > 0 && old < int(ppm)/50 {
-					t.Errorf("%d underruns in an hour without the trim, want the old gaps: %d or more", old, int(ppm)/50)
+				if want := int(ppm) / 50; ppm > 0 && old < want {
+					t.Errorf("%d underruns in an hour without the trim, want the old gaps: %d or more", old, want)
 				}
 			})
 		}
