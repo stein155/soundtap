@@ -99,6 +99,9 @@
     },
     "openapi-typescript": {
       "typescript": "$typescript"
+    },
+    "simple-plist": {
+      "plist": "^5.0.1"
     }
   },
   "main": "src/native/index.ts"
