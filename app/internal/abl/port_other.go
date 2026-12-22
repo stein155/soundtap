@@ -11,12 +11,15 @@ import (
 	"time"
 )
 
+// errNoUART is a machine that is not the speaker.
+var errNoUART = errors.New("abl: no UART here")
+
 // Serial is the Bose link's UART; only Linux has one.
 type Serial struct{}
 
 // OpenSerial fails off Linux.
 func OpenSerial(context.Context, string) (*Serial, error) {
-	return nil, errors.New("abl: no UART here")
+	return nil, errNoUART
 }
 
 // Write fails off Linux.

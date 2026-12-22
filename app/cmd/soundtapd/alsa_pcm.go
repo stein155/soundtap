@@ -156,15 +156,6 @@ const (
 	ioctlWritei   = iocWrite<<iocDir | unsafe.Sizeof(*(*sndXferi)(nil))<<iocSize | iocType | nrWritei
 )
 
-func pcmIoctl(fd int, req uintptr, arg unsafe.Pointer) error {
-	_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), req, uintptr(arg))
-	if errno != 0 {
-		return fmt.Errorf("pcm ioctl %#x: %w", req, errno)
-	}
-
-	return nil
-}
-
 // hwDevice is the /dev/snd node of an "hw:C,D" name.
 func hwDevice(name string) (string, bool) {
 	var card, dev int

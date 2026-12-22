@@ -14,6 +14,8 @@ var errNoIRDevice = errors.New("ir: only supported on the speaker (linux)")
 // speaker, and syscall.Select's signature differs per platform; the stub keeps the
 // package building on a dev machine, where the synth is exercised through
 // irSource fakes instead. runIR then just logs "not available" and idles.
-func openIRDevice(string) (irSource, error) { //nolint:ireturn // the linux build returns two receiver types behind irSource
+//
+//nolint:ireturn // the linux build returns two receiver types behind irSource
+func openIRDevice(string) (irSource, error) {
 	return nil, errNoIRDevice
 }

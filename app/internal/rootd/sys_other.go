@@ -21,5 +21,6 @@ func sethostname(string) error { return errNotLinux }
 
 func lookupUser(name string) (int, int, error) {
 	uid, gid, err := childproc.Lookup(name)
+
 	return int(uid), int(gid), err
 }
