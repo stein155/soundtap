@@ -12,8 +12,9 @@ import (
 	"github.com/stein155/soundtap/app/internal/audio"
 )
 
-//nolint:paralleltest // changes package-wide state other tests read: pumpRest
 func TestSpeakerHealthyNeedsHTTPAndAMovingPump(t *testing.T) {
+	t.Parallel()
+
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer srv.Close()
 
@@ -21,7 +22,8 @@ func TestSpeakerHealthyNeedsHTTPAndAMovingPump(t *testing.T) {
 
 	var mixed uint64
 
-	check := speakerHealthy(srv.URL, func() audio.Health { return audioHealthOf(0, mixed) })
+	rest := newPumpGate()
+	check := speakerHealthy(srv.URL, func() audio.Health { return audioHealthOf(0, mixed) }, rest)
 
 	err := check(ctx)
 	if err != nil {
@@ -41,9 +43,7 @@ func TestSpeakerHealthyNeedsHTTPAndAMovingPump(t *testing.T) {
 	}
 	// A pump resting in standby does not move and is healthy; the check right after it
 	// wakes is too, since the run is new.
-	defer pumpRest.set(false)
-
-	pumpRest.set(true)
+	rest.set(true)
 
 	for range 2 {
 		err = check(ctx)
@@ -52,7 +52,7 @@ func TestSpeakerHealthyNeedsHTTPAndAMovingPump(t *testing.T) {
 		}
 	}
 
-	pumpRest.set(false)
+	rest.set(false)
 
 	err = check(ctx)
 	if err != nil {
@@ -66,7 +66,7 @@ func TestSpeakerHealthyNeedsHTTPAndAMovingPump(t *testing.T) {
 
 	srv.Close()
 
-	err = speakerHealthy(srv.URL, nil)(ctx)
+	err = speakerHealthy(srv.URL, nil, rest)(ctx)
 	if err == nil {
 		t.Fatal("a dead HTTP listener passed")
 	}

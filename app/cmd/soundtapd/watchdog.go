@@ -23,8 +23,8 @@ var (
 
 // speakerHealthy is what the watchdog asks: the primary HTTP listener answers, and the
 // audio pump (when there is one) is still moving: it writes silence through standby until
-// it rests there (pumpRest), and a resting pump is not a stalled one.
-func speakerHealthy(url string, pump audioHealth) func(context.Context) error {
+// it rests there (rest, the daemon's pumpRest), and a resting pump is not a stalled one.
+func speakerHealthy(url string, pump audioHealth, rest *pumpGate) func(context.Context) error {
 	var last, lastGen uint64
 
 	seen := false
@@ -52,8 +52,8 @@ func speakerHealthy(url string, pump audioHealth) func(context.Context) error {
 		}
 
 		mixed := pump().MixedBytes
-		rest, gen, _ := pumpRest.state()
-		stalled := seen && mixed == last && !rest && gen == lastGen
+		resting, gen, _ := rest.state()
+		stalled := seen && mixed == last && !resting && gen == lastGen
 		last, lastGen, seen = mixed, gen, true
 
 		if stalled {

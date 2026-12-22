@@ -333,7 +333,7 @@ func serveUntilDone(ctx context.Context, target *serveTarget, log *slog.Logger) 
 	}
 
 	if onFirmware() {
-		healthy := speakerHealthy("http://127.0.0.1:"+port+"/api/version", target.pump)
+		healthy := speakerHealthy("http://127.0.0.1:"+port+"/api/version", target.pump, pumpRest)
 
 		goSafe("watchdog", func() { hw.RunWatchdog(ctx, healthy, log.With("comp", "watchdog")) })
 	}
