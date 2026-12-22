@@ -7,8 +7,12 @@
 import os
 import re
 import struct
+import sys
 from pathlib import Path
 from typing import Never
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import init_source
 
 EXECUTABLES = [
     "usr/share/udhcpc/default.script", "usr/share/udhcpc/default.script.d/soundtap-log",
@@ -67,8 +71,14 @@ def arm_elf(path: Path) -> bool:
 
 
 def init_text(root: Path) -> str:
-    """Return the image's init script."""
-    return (root / "etc/init.d/soundtap").read_text()
+    """Return the image's init script with the modules it sources in place.
+
+    A module it sources that the image lacks ends the boot at that line, so it rejects the image.
+    """
+    try:
+        return init_source.read(root)
+    except FileNotFoundError as e:
+        fail(f"the init script sources /{Path(e.filename).relative_to(root)}, which the image lacks")
 
 
 def validate_gadget_console(root: str | Path) -> None:
@@ -201,7 +211,7 @@ def validate_no_ssh_at_all(root: Path) -> None:
             # ssh.service and sftp-ssh.service: avahi's default adverts of a server we lack.
             if name in SSH_NAMES or name == ".ssh" or "dropbear" in name or name.endswith("ssh.service"):
                 fail(f"production rootfs carries /{rel}")
-    scripts = [*(root / "etc/init.d").glob("*"), *(root / "opt/soundtap").glob("*.sh")]
+    scripts = [*(root / "etc/init.d").glob("*"), *(root / "opt/soundtap").rglob("*.sh")]
     for script in scripts:
         if script.is_file() and "dropbear" in script.read_text(errors="replace"):
             fail(f"production /{script.relative_to(root)} starts or configures dropbear")

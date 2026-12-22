@@ -38,6 +38,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import init_source
+
 ROOT = Path(__file__).resolve().parents[2]
 ENTRY = re.compile(r"^(\w+)_IGNORE_CVES\s*\+=\s*(.*?)\s*$")
 CVE = re.compile(r"CVE-\d{4}-\d{4,}")
@@ -150,10 +153,10 @@ def entry_problems(ctx: Context, package: str, cve: str, reason: str) -> list[st
 
 def sysctl_problems(root: Path, cve: str, settings: list[str]) -> list[str]:
     """Check that the init script's set_kernel_params writes each key=value a reason names."""
-    init = (root / INIT_SCRIPT).read_text() if (root / INIT_SCRIPT).exists() else ""
+    init = init_source.read(root / "os/overlay") if (root / INIT_SCRIPT).exists() else ""
     body = re.search(r"^set_kernel_params\(\) \{\n(.*?)^\}", init, re.MULTILINE | re.DOTALL)
     words = {w.rstrip(";") for w in body.group(1).split()} if body else set()
-    return [f"{cve}: set_kernel_params in {INIT_SCRIPT} does not write {kv}" for kv in settings if kv not in words]
+    return [f"{cve}: set_kernel_params in {INIT_SCRIPT} or its modules does not write {kv}" for kv in settings if kv not in words]
 
 
 def ffmpeg_part_problems(root: Path, package: str, cve: str, kind: str, names: str) -> list[str]:

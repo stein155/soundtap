@@ -6,6 +6,8 @@
 import unittest
 from pathlib import Path
 
+from boot.init_script import init_text
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -17,7 +19,7 @@ class WlaWiLinkTests(unittest.TestCase):
         dts = (ROOT / "os/board/common/dts/ti/omap/am335x-soundtap-wla.dts").read_text()
         wla_defconfig = (ROOT / "os/configs/soundtap_defconfig").read_text()
 
-        init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+        init = init_text()
         # Modules, loaded by name once the region's board configuration is linked (ADR 0047):
         # never insmod by path.
         self.assertNotIn("insmod", init)

@@ -6,6 +6,8 @@ import pathlib
 import re
 import unittest
 
+from boot.init_script import init_text
+
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 READ = re.compile(r'(?:Getenv|LookupEnv|envDefault)\("([A-Z][A-Z0-9_]*)"')
 EXPORT = re.compile(r"^\s*export\s+([A-Z][A-Z0-9_ ]*)$", re.MULTILINE)
@@ -29,7 +31,7 @@ def read_by_go() -> set:
 
 def exported_by_init() -> set:
     """Return the variables the init script exports for soundtapd."""
-    script = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+    script = init_text()
     return {name for m in EXPORT.findall(script) for name in m.split()} - NOT_FOR_SOUNDTAPD
 
 

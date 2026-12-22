@@ -1,7 +1,7 @@
 # Environment variables
 
-The init script `os/overlay/etc/init.d/soundtap` hands configuration to `soundtapd` through
-the environment. The table lists every variable the daemon reads, plus the ones it sets for
+The init script `os/overlay/etc/init.d/soundtap` and the modules it sources
+(`os/overlay/opt/soundtap/init/`) hand configuration to `soundtapd` through the environment. The table lists every variable the daemon reads, plus the ones it sets for
 helper processes. `os/tests/docs/test_environment_doc.py` fails when Go code reads a variable
 that is not in this table, or when the init script exports one that is not.
 
@@ -54,5 +54,6 @@ The defaults above follow the daemon readers, especially
 [`audio_mix.go`](../../app/cmd/soundtapd/audio_mix.go),
 [`ampfault.go`](../../app/internal/hw/ampfault.go) and
 [`procs.go`](../../app/cmd/soundtapd/procs.go). The firmware-provided values come from
-[`os/overlay/etc/init.d/soundtap`](../../os/overlay/etc/init.d/soundtap). The documentation
+[`os/overlay/etc/init.d/soundtap`](../../os/overlay/etc/init.d/soundtap) and its modules in
+[`os/overlay/opt/soundtap/init/`](../../os/overlay/opt/soundtap/init/). The documentation
 check covers variable names, not the meanings or defaults in this table.

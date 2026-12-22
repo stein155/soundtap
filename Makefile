@@ -419,6 +419,15 @@ lint-shell:
 	@# scripts' non-ASCII comments in.
 	@$(SHELL_SCRIPTS) | xargs -0 docker run --rm -v "$(ROOT):/mnt" -w /mnt \
 		$(SHELLCHECK_IMAGE) -S style --enable=all -x -P SCRIPTDIR -e SC1007 -f gcc
+	@# The init script's modules (os/overlay/opt/soundtap/init) use globals only the script
+	@# assigns, so both read them in place, as the one script the boot runs, and each finding
+	@# is named by its module's own file and line (os/support/init_source.py). pipefail: a
+	@# module that will not expand, or a shellcheck that dies printing nothing, fails too.
+	@set -o pipefail; python3 "$(ROOT)/os/support/init_source.py" "$(ROOT)/os/overlay" | docker run --rm -i $(GO_IMAGE) bash -n
+	@set -o pipefail; python3 "$(ROOT)/os/support/init_source.py" "$(ROOT)/os/overlay" \
+		| docker run --rm -i -v "$(ROOT):/mnt" -w /mnt/os/overlay/etc/init.d \
+			$(SHELLCHECK_IMAGE) -S style --enable=all -x -P SCRIPTDIR -e SC1007 -f gcc - \
+		| python3 "$(ROOT)/os/support/init_source.py" --where "$(ROOT)/os/overlay"
 
 # lint-go judges the whole Go module with every linter of app/.golangci.yml, not only what
 # changed. The repository sits at its own path so the config's paths resolve as on the host.

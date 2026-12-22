@@ -26,7 +26,7 @@ class ShellScriptsTest(unittest.TestCase):
     """shell_scripts.py lists exactly the tracked shell scripts."""
 
     def test_lists_tracked_scripts_by_name_or_shebang(self) -> None:
-        """Tracked *.sh files and sh-family shebangs are listed; other shebangs, vendored, untracked and submodule paths are not."""
+        """Tracked *.sh files and sh-family shebangs are listed; other shebangs, init modules, vendored, untracked and submodule paths are not."""
         repo = Path(self.enterContext(tempfile.TemporaryDirectory()))
         git(repo, "init", "-q")
         files = {
@@ -39,6 +39,7 @@ class ShellScriptsTest(unittest.TestCase):
             "icon.png": "\x89PNG\r\n\x1a\n",
             "with space.sh": "echo spaced\n",
             "app/vendor/golang.org/x/sys/unix/mkall.sh": "#!/usr/bin/env bash\n",
+            "os/overlay/opt/soundtap/init/early.sh": "#!/bin/sh\n",
         }
         for name, text in files.items():
             (repo / name).parent.mkdir(parents=True, exist_ok=True)

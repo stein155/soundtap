@@ -11,7 +11,7 @@ import re
 import tempfile
 import unittest
 
-from boot.init_script import INIT, InitScript
+from boot.init_script import InitScript, init_text
 
 NAND = "console=ttyS3 soundtap.nandroot=1 init=/init"
 RAM = "console=ttyGS0 init=/init"
@@ -58,7 +58,7 @@ class RebootMode(unittest.TestCase):
         Read as text: mount_filesystems mounts the host's own /proc and /sys through
         /bin/busybox, so it cannot run outside a speaker, and "no other writer" is an absence.
         """
-        text = INIT.read_text()
+        text = init_text()
         fn = re.search(r"^set_reboot_mode\(\) \{\n.*?^\}\n", text, re.DOTALL | re.MULTILINE).group(0)
         writers = [line for line in text.replace(fn, "").splitlines()
                    if "reboot/mode" in line and not line.lstrip().startswith("#")]

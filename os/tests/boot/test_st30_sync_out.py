@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from boot.init_script import INIT, InitScript
+from boot.init_script import InitScript, init_text
 
 ROOT = Path(__file__).resolve().parents[3]
 TREES = ROOT / "os/board/common/dts/ti/omap"
@@ -69,7 +69,7 @@ class ST30SyncOut(unittest.TestCase):
 
     def test_only_the_st30_runs_it(self) -> None:
         """The script calls it once, behind the exact variants mojo and mojo3, from the command line or from /proc."""
-        calls = [line.strip() for line in INIT.read_text().splitlines() if "st30_sync_out ;;" in line]
+        calls = [line.strip() for line in init_text().splitlines() if "st30_sync_out ;;" in line]
         self.assertEqual(calls, ['case "${CMD_VARIANT:-${PROC_VARIANT:-}}" in mojo|mojo3) st30_sync_out ;; *) ;; esac'])
         for name in ("CMD_VARIANT", "PROC_VARIANT"):
             for variant in ("", "spotty", "spotty3", "taigan", "lisa", "rhino", "binky", "ginger", "burns", "mojo33", "Mojo3", "MOJO",

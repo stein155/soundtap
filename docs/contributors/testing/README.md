@@ -49,6 +49,18 @@ sources it with `SOUNDTAP_INIT_LIB=1` (so it does not boot), puts stub commands 
 records their calls and points the script's state paths into a temp directory; the script's calls
 to itself (`save-log`, `save-clock`) go to a stub through `INIT_SCRIPT`.
 
+The script itself holds only its paths and `main`; each boot step lives in a module under
+`os/overlay/opt/soundtap/init/` (`early.sh`, `watchdog.sh`, `storage.sh`, `audio.sh`,
+`network.sh` and so on), which it sources from `/opt/soundtap/init` before `main` runs. A test
+sources them from the tree: `SOUNDTAP_INIT_LIB_DIR` points there, and only counts beside
+`SOUNDTAP_INIT_LIB=1`. `os/tests/boot/test_init_modules.py` holds the shape the boot relies on
+(each module sourced once, defining only, every step of `main` a function), and
+`test_init_<module>.py` runs a module's functions. A check that reads what the boot does
+(`rootfs_check.py`, the tests that read the script as text) reads it through
+`os/support/init_source.py`, which puts each module in place of the line that sources it;
+`make lint-shell` runs shellcheck on that one text and names each finding by its module's own
+file and line.
+
 `tools/ci/run-ci.sh` and `tools/ci/run-build.sh` are the entry points CI and a build host call.
 `os/support/` holds what the image build, `make stu` and `make image-check` call and the
 tests exercise, but which are not tests themselves: the STU, rootfs, kernel-config and

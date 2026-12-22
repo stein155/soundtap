@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from boot.init_script import INIT, InitScript
+from boot.init_script import InitScript, init_text
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = 576  # gpio2's chip base on a 6.12 kernel; the script takes it as an argument
@@ -53,7 +53,7 @@ class SA5AmpStart(unittest.TestCase):
 
     def test_only_the_sa5_runs_it(self) -> None:
         """The script calls it once, behind the variant burns: no other board's lines are touched."""
-        calls = [line.strip() for line in INIT.read_text().splitlines() if "sa5_amp_start " in line and not line.lstrip().startswith("#")]
+        calls = [line.strip() for line in init_text().splitlines() if "sa5_amp_start " in line and not line.lstrip().startswith("#")]
         self.assertEqual(calls, ['[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != burns ] || sa5_amp_start "${gpio2_base}"'])
         for name in ("CMD_VARIANT", "PROC_VARIANT"):
             for variant in ("", "rhino", "spotty", "binky", "ginger", "burns2", "Burns", "burns x", "burns"):

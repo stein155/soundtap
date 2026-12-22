@@ -8,7 +8,9 @@
 
 A script is a tracked *.sh, or a tracked file whose first line is a sh, bash, ash or dash
 shebang: the speaker's /init, init.d and udhcpc hooks carry no extension. Submodules are
-left out, and so are the vendored Go modules (app/vendor, ADR 0124): upstream's maintainer
+left out; so are the init script's modules (os/overlay/opt/soundtap/init), which lint-shell
+checks in place, inside the script that sources them (os/support/init_source.py); and so are
+the vendored Go modules (app/vendor, ADR 0124): upstream's maintainer
 scripts, kept byte for byte, never run on the speaker or in the build. In Python rather than awk and xargs so the list is the same on GNU and BSD hosts.
 """
 
@@ -17,11 +19,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+INIT_MODULES = "os/overlay/opt/soundtap/init/"
 SHEBANG = re.compile(rb"#!.*[/ ](ba|a|da)?sh( |$)")
 
 
 def scripts(root: Path) -> list[str]:
-    """Return the tracked shell scripts under root, by name or shebang, without submodules or vendored modules."""
+    """Return the tracked shell scripts under root, by name or shebang, without submodules, init modules or vendored modules."""
     listed = subprocess.run(["git", "-C", str(root), "ls-files", "-s", "-z"],
                             capture_output=True, check=True).stdout
     out = []
@@ -32,7 +35,7 @@ def scripts(root: Path) -> list[str]:
         if meta.startswith(b"160000"):
             continue
         path = name.decode()
-        if path.startswith("app/vendor/"):
+        if path.startswith(("app/vendor/", INIT_MODULES)):
             continue
         if path.endswith(".sh"):
             out.append(path)

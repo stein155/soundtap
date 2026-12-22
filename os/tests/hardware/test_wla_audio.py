@@ -7,6 +7,8 @@ import re
 import unittest
 from pathlib import Path
 
+from boot.init_script import init_text
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -38,7 +40,7 @@ class WlaAudioTests(unittest.TestCase):
         """The WLA plays through McASP1 S/PDIF with no codec or amplifier controls."""
         dts = (ROOT / "os/board/common/dts/ti/omap/am335x-soundtap-wla.dts").read_text()
         machine = (ROOT / "os/drivers/soundtap-st10-audio.c").read_text()
-        init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+        init = init_text()
 
         for text in (
             'compatible = "linux,spdif-dit";',

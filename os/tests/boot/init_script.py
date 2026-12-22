@@ -3,16 +3,27 @@
 
 """Run functions of the init script without booting anything.
 
-The script is sourced with SOUNDTAP_INIT_LIB=1, so its main does not run. Commands a test
+The script is sourced with SOUNDTAP_INIT_LIB=1, so its main does not run, and it sources its
+modules from the tree (SOUNDTAP_INIT_LIB_DIR). Commands a test
 stubs sit first on PATH and record each call; the state paths the script keeps in variables
 point into a temp root. The script's calls to itself (save-log, save-clock) go to the command
 init.d-soundtap, which a test stubs like any other.
 """
 import os
 import subprocess
+import sys
 from pathlib import Path
 
-INIT = Path(__file__).resolve().parents[3] / "os/overlay/etc/init.d/soundtap"
+OVERLAY = Path(__file__).resolve().parents[3] / "os/overlay"
+INIT = OVERLAY / "etc/init.d/soundtap"
+LIB = OVERLAY / "opt/soundtap/init"
+sys.path.insert(0, str(OVERLAY.parent / "support"))
+import init_source  # noqa: E402
+
+
+def init_text() -> str:
+    """Return the init script with its modules in place, for a test that reads what it does."""
+    return init_source.read(OVERLAY)
 
 
 class InitScript:
@@ -46,7 +57,7 @@ class InitScript:
 
     def run(self, code: str, *, check: bool = True) -> subprocess.CompletedProcess[str]:
         """Source the script, point its paths into the temp root and run code after it."""
-        script = (f'SOUNDTAP_INIT_LIB=1\n. "{INIT}"\n'
+        script = (f'SOUNDTAP_INIT_LIB=1 SOUNDTAP_INIT_LIB_DIR="{LIB}"\n. "{INIT}"\n'
                   f'LOG="{self.log}" NV_DIR="{self.nv}" RUN_DIR="{self.run_dir}" SYS_DIR="{self.sys}"\n'
                   f'PROC_DIR="{self.proc}" OPT_DIR="{self.opt}" INIT_SCRIPT="{self.bin}/init.d-soundtap"\n'
                   f'ROOT_RUN_DIR="{self.root_run}" APP_DIR="{self.app}" DEV_DIR="{self.dev}" TMP_DIR="{self.tmp}"\n'

@@ -24,6 +24,9 @@ import sys
 from pathlib import Path
 from typing import Never
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import init_source
+
 ROOT = Path(__file__).resolve().parents[2]
 BOARD = ROOT / "os/board/rootfs"
 # Both models compile from one directory now, so a tree exists for every speaker in
@@ -143,7 +146,7 @@ def check_bluetooth() -> None:
     dts = PROFILE_DTS.read_text()
     fragment = (ROOT / "os/board/image/linux.fragment").read_text()
     post_build = (BOARD / "post-build.sh").read_text()
-    init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+    init = init_source.read(ROOT / "os/overlay")
     check_bluetooth_kernel(dts, fragment)
     check_bluetooth_firmware(post_build)
     check_bluetooth_userspace(init)
@@ -256,7 +259,7 @@ def check_amp_gpio_numbering() -> None:
     /sys/class/gpio/gpio72 on this kernel addresses nothing: the path does not exist and the
     write is swallowed. Every one of these lines has to be resolved through its bank.
     """
-    init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+    init = init_source.read(ROOT / "os/overlay")
     # Several branches test for the WLA; the amp one is the last, and it is the only
     # one that ends in the shared elif chain for the other models.
     parts = init.split('if [ "$MODEL" = wla ]; then')
@@ -282,7 +285,7 @@ def check_one_identity() -> None:
     id used to be built from a MAC of its own -- a different interface from the device id
     on most models, and neither of them on a board whose factory serial can be read.
     """
-    init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+    init = init_source.read(ROOT / "os/overlay")
     if "soundtapd -print-identity" not in init:
         fail("the snapcast host id is not derived from the speaker identity; the audio "
              "layer would carry a second name for one box")
@@ -302,7 +305,7 @@ def check_mute_gpio_resolves() -> None:
     So the thing worth pinning is not a capture. It is that MUTE_GPIO is derived through the
     bank lookup rather than from Bose's flat number.
     """
-    init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+    init = init_source.read(ROOT / "os/overlay")
     if "mute_n=$(gpio_num 72)" not in init or "MUTE_GPIO=/sys/class/gpio/gpio$mute_n/value" not in init:
         fail("the WLA init no longer derives MUTE_GPIO through the GPIO bank lookup; "
              "soundtapd cannot unmute the amplifier without it")
@@ -317,7 +320,7 @@ def check_audio_outputs() -> None:
     loud, so pin the parts that cannot be seen from a boot log.
     """
     dts = PROFILE_DTS.read_text()
-    init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+    init = init_source.read(ROOT / "os/overlay")
     driver = (ROOT / "os/drivers/soundtap-st10-audio.c").read_text()
     if "&mcasp0 {" not in dts:
         fail("device tree does not enable McASP0: the analog output is the only one wired")

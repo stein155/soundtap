@@ -13,6 +13,8 @@ import time
 import unittest
 from pathlib import Path
 
+from boot.init_script import init_text
+
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("rootfs_check", ROOT / "os/support/rootfs_check.py")
 check = importlib.util.module_from_spec(SPEC)
@@ -220,7 +222,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
 
     def test_crash_loop_reboots_only_while_u_boot_counts(self) -> None:
         """A soundtapd crash loop reboots only while U-Boot's boot count can still fall back."""
-        init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+        init = init_text()
         loop = init.split("soundtapd_loop() {", 1)[1].split("\n}\n", 1)[0]
         self.assertIn('[ "$fails" -ge 5 ] && [ -n "$CRASH_REBOOT" ]', loop)
         self.assertIn("reboot -f", loop)
@@ -231,7 +233,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
 
     def test_clock_logic_lives_in_clock_sh(self) -> None:
         """The init script takes its clock logic from clock.sh."""
-        init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+        init = init_text()
         self.assertIn(". /opt/soundtap/clock.sh", init)
         self.assertNotIn("ntpd -n -q", init)
 
@@ -292,6 +294,17 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
                 init.write_text(init.read_text().replace(f"net/ipv6/icmp/{key}=1", ""))
                 with self.assertRaisesRegex(SystemExit, key):
                     check.validate(root)
+
+    def test_rejects_an_image_without_a_module_the_init_script_sources(self) -> None:
+        """A module the init script sources but the image lacks would end the boot at that line."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = fixture(tmp)
+            init = root / "etc/init.d/soundtap"
+            init.write_text(init.read_text() + '. "${INIT_LIB_DIR}/early.sh"\n')
+            with self.assertRaisesRegex(SystemExit, "sources /opt/soundtap/init/early.sh, which the image lacks"):
+                check.validate(root)
+            write(root / "opt/soundtap/init/early.sh", b"#!/bin/sh\n")
+            check.validate(root)
 
     def test_rejects_avahi_with_the_nss_warning(self) -> None:
         """The firmware uses Avahi over D-Bus and omits the stock daemon's NSS warning."""
@@ -392,7 +405,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
 
         start_snapserver rewrites the rate in the shipped configuration; run its sed on it.
         """
-        init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+        init = init_text()
         line = next(text_line for text_line in init.splitlines() if 'sed "s|sampleformat=' in text_line)
         expr = line.split('"')[1].replace("$snap_rate", "48000")
         out = subprocess.run(["sed", expr, str(ROOT / "os/overlay/etc/snapserver.conf")],
@@ -413,7 +426,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
 
     def test_wla_hardware_defaults_are_fail_closed(self) -> None:
         """The WLA's hardware defaults fail closed in the init script."""
-        init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+        init = init_text()
         self.assertIn("binky) PROC_MODEL=wla", init)
         self.assertIn('if [ "$MODEL" = wla ]; then', init)
 
@@ -424,7 +437,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         """
         with tempfile.TemporaryDirectory() as tmp:
             root = fixture(tmp)
-            (root / "etc/init.d/soundtap").write_bytes((ROOT / "os/overlay/etc/init.d/soundtap").read_bytes())
+            (root / "etc/init.d/soundtap").write_text(init_text())
             check.validate_soundtapd_user(root)
 
     def test_the_accounts_come_from_the_filesystems_own_tree(self) -> None:
@@ -593,6 +606,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             "usr/bin/dbclient": b"", "usr/bin/dropbearkey": b"", "root/.ssh/authorized_keys": b"",
             "etc/avahi/services/ssh.service": b"",
             "opt/soundtap/keys.sh": b"#!/bin/sh\ndropbearkey -t ed25519 -f /mnt/nv/k\n",
+            "opt/soundtap/init/keys.sh": b"#!/bin/sh\ndropbearkey -t ed25519 -f /mnt/nv/k\n",
         }
         for path, body in leftovers.items():
             with self.subTest(path), tempfile.TemporaryDirectory() as tmp:
@@ -686,7 +700,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
 
     def test_snapserver_falls_back_from_read_only_storage_and_bounds_restarts(self) -> None:
         """The init script falls back from read-only storage, disables snapserver then, and leaves restarts to soundtapd."""
-        init = (ROOT / "os/overlay/etc/init.d/soundtap").read_text()
+        init = init_text()
         self.assertIn('ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl', init)
         self.assertNotIn("ubiattach /dev/ubi_ctrl -m 10", init)
         self.assertIn("NAND\\.Persistent-Storage", init)
