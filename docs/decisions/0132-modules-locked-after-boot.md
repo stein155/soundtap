@@ -50,7 +50,7 @@ can be read).
 
 ## Code
 
-- `os/overlay/etc/init.d/soundtap`: `lock_modules`, called after `start_wired` and `load_wifi_driver`.
+- `os/overlay/opt/soundtap/init/network.sh`: `lock_modules`, called after `start_wired` and `load_wifi_driver`.
 - `os/board/image/linux.fragment`: no `CONFIG_MODULE_SIG`.
 - `os/support/kernel_config_check.py`: refuses `MODULE_SIG`.
 - `os/board/rootfs/post-build.sh`: keeps only the WiLink's and the ST300's modules.

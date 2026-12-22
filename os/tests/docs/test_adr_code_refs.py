@@ -30,6 +30,12 @@ prose of every docs/decisions/NNNN-*.md (fenced code blocks are skipped):
    directory of that package declares Name at top level; Member is a method of Name or a word
    in that package. A pkg that is not one of ours (`http`, `slog`, `os`) is not checked, nor
    is a lower-case Name (often a JSON field such as `audio.volume`).
+6. Shell name after a shell file. In a list item (as the Code sections list them), each
+   backticked lower-case identifier (`set_reboot_mode`) that follows a backticked shell file
+   (a `.sh` file, or one whose first line is a `sh` shebang), up to the next backticked path,
+   is a function that file defines, or a word in it (an event, a key, a step) that no tracked
+   shell file defines as a function. So a function the file only calls or sources fails: the
+   reference names the file that holds it.
 
 Not checked: identifiers without a package or a link, struct fields beyond "the word
 appears", and bare file names such as `bootconfirm.go`.
@@ -67,6 +73,10 @@ SINGLE = re.compile(rf"^(?:type|var|const)\s+({IDENT}(?:\s*,\s*{IDENT})*)")
 GROUP_OPEN = re.compile(r"^(?:type|var|const)\s*\(\s*$")
 GROUP_MEMBER = re.compile(rf"^\t({IDENT}(?:\s*,\s*{IDENT})*)\b")
 PACKAGE = re.compile(rf"^package\s+({IDENT})", re.MULTILINE)
+SHELL_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+SHEBANG = re.compile(r"^#!\S*/(?:ba)?sh\b")
+SHELL_FUNCTION = re.compile(r"^\s*(\w+)\s*\(\)", re.MULTILINE)
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+\.)\s")
 
 
 def prose_lines(text: str) -> Iterator[tuple[int, str]]:
@@ -130,6 +140,7 @@ class Tree:
         self.files = set(files)
         self.known = self.files | {str(p) for f in self.files for p in Path(f).parents}
         self._decls = {}
+        self._shell_functions = None
         self.packages = {}
         for name in sorted(self.files):
             if (name.endswith(".go") and not name.endswith("_test.go")
@@ -148,6 +159,28 @@ class Tree:
         if key not in self._decls:
             self._decls[key] = Decls(self.read(n) for n in key)
         return self._decls[key]
+
+    def shell_text(self, name: str) -> str | None:
+        """Return the text of the tracked shell file `name`, or None when it is not one."""
+        if name not in self.files or not (self.root / name).is_file():
+            return None  # untracked, or a submodule
+        text = self.read(name)
+        return text if name.endswith(".sh") or SHEBANG.match(text) else None
+
+    def shell_name_error(self, path: str, name: str) -> str | None:
+        """Return what is wrong with `name` after the shell file `path` (rule 6), or None."""
+        if self._shell_functions is None:
+            self._shell_functions = set()
+            for f in self.files:
+                if f.endswith(".sh") or "/init.d/" in f:
+                    text = self.shell_text(f) or ""
+                    self._shell_functions.update(SHELL_FUNCTION.findall(text))
+        text = self.shell_text(path) or ""
+        if name in SHELL_FUNCTION.findall(text):
+            return None
+        if name not in self._shell_functions and re.search(rf"\b{name}\b", text):
+            return None
+        return f"missing shell function {name} in {path}"
 
     def package_decls(self, directory: str) -> Decls:
         """Return the declarations of the non-test Go files in `directory`."""
@@ -202,8 +235,20 @@ def link_error(tree: Tree, name: str, label: str, target: str) -> str | None:
 def reference_errors(tree: Tree, name: str, text: str) -> list[str]:
     """Return the unresolved references in one ADR, as 'file: message' without line numbers."""
     errors = []
+    shell = None  # the shell file the current list item last named
     for _, line in prose_lines(text):
+        item_start = ITEM.match(line) is not None
+        in_item = item_start or line[:1].isspace()  # an item's first line or its continuation
+        if item_start or not in_item:
+            shell = None
         found = [tick_error(tree, m.group(1).strip()) for m in TICK.finditer(line)]
+        for m in TICK.finditer(line):
+            ref = m.group(1).strip()
+            if ref.startswith(CODE_ROOTS):
+                path = ref.split()[0].rstrip("/.,:")
+                shell = path if in_item and tree.shell_text(path) is not None else None
+            elif shell and SHELL_NAME.match(ref):
+                found.append(tree.shell_name_error(shell, ref))
         found += [link_error(tree, name, *m.groups()) for m in LINK.finditer(line)]
         for message in filter(None, found):
             entry = f"{name}: {message}"
@@ -259,7 +304,7 @@ class AdrCodeRefsTest(unittest.TestCase):
 
 
 class AdrCodeRefRulesTest(unittest.TestCase):
-    """The five reference rules on a small fake tree."""
+    """The six reference rules on a small fake tree."""
 
     GO = """package release
 
@@ -341,6 +386,28 @@ Broken: `app/gone.go`, `app/internal/release/release.go:Gone`, `release.Gone`,
             f"{adr}: missing symbol release.Manager.Nope",
             f"{adr}: missing symbol `Gone` in app/internal/release/release.go",
             f"{adr}: missing path app/internal/old/release.go",
+        ])
+
+    def test_shell_names(self) -> None:
+        """A function named after a shell file is defined in that file, not only called or sourced there."""
+        tree = self.tree({"os/overlay/etc/init.d/soundtap": "#!/bin/sh\nmain() {\n\t. /opt/x.sh\n\tstart_x\n}\n",
+                          "os/overlay/opt/x.sh": "#!/bin/sh\nstart_x() {\n\tinner() { :; }\n\techo use_tempaddr\n}\n",
+                          "os/board/post-build.sh": "set -e\n",
+                          "app/internal/web/health.go": "package web\n"})
+        adr = f"{ADRS}/0001-x.md"
+        text = """# 0001. X
+- `os/overlay/opt/x.sh`: `start_x`, `inner` (nested), `use_tempaddr`, `net/ipv6/conf/*/x`, `SOME_VAR`,
+  `start_x` on a continuation line; `app/internal/web/health.go`: `lowerGo`, `plain`.
+- `os/overlay/etc/init.d/soundtap`: `main` and `start_x`, which it only calls, and `gone`.
+- `os/board/post-build.sh` (`set`), `os/overlay/opt/x.sh --flag`: `start_x`.
+
+`os/overlay/opt/x.sh` in a paragraph: `gone` is not checked.
+
+- A new item: `fresh` is not checked either.
+"""
+        self.assertEqual(reference_errors(tree, adr, text), [
+            f"{adr}: missing shell function start_x in os/overlay/etc/init.d/soundtap",
+            f"{adr}: missing shell function gone in os/overlay/etc/init.d/soundtap",
         ])
 
     def test_allowlist_ignores_comments_and_blank_lines(self) -> None:

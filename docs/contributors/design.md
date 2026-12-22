@@ -168,8 +168,8 @@ flowchart TB
   before the sink hook asks the mixer to discard old PCM and acknowledge it. Natural ends
   keep their tail; gapless albums are not guaranteed. See [ADR 0014](../decisions/0014-spotify-through-librespot.md).
 - **Supervision**: one supervisor per process ([ADR 0121](../decisions/0121-one-supervisor-per-process.md)).
-  `/etc/init.d/soundtap` restarts soundtapd under `soundtapd_loop` and soundtap-root under a
-  loop of its own; soundtapd restarts the media daemons under one bounded rule, `restartPolicy` (`app/internal/supervise`). The network
+  `/etc/init.d/soundtap` restarts soundtapd under `soundtapd_loop` (`os/overlay/opt/soundtap/init/supervise.sh`)
+  and soundtap-root under a loop of its own; soundtapd restarts the media daemons under one bounded rule, `restartPolicy` (`app/internal/supervise`). The network
   daemons (wpa_supplicant, udhcpc, hostapd, udhcpd, dnsd) are started by the Wi-Fi manager and
   outlive a soundtapd restart: the next soundtapd keeps a joined station or a running setup AP
   ([ADR 0063](../decisions/0063-wifi-lease-and-setup-ap.md)).

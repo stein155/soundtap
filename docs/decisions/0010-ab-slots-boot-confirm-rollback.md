@@ -279,8 +279,9 @@ good update back).
   `os/package/soundtap-bootloaders/configs/uboot.config`: the U-Boot side.
 - `os/installer/module/installer.c`: the first install's environment writes.
 - `os/support/uboot_env.py`: the offline writer of `uboot_recipes.py` and the stock-route dry run.
-- `os/overlay/etc/init.d/soundtap`: `set_reboot_mode`, `unconfirmed_boot_guard` (the count kept
-  for health), `record_reset_cause` and `start_boot_watchdog`; `app/internal/web/health.go`:
+- `os/overlay/opt/soundtap/init/early.sh`: `set_reboot_mode` and `record_reset_cause`;
+  `os/overlay/opt/soundtap/init/watchdog.sh`: `unconfirmed_boot_guard` (the count kept for health) and
+  `start_boot_watchdog`; `app/internal/web/health.go`:
   `bootState.UBootCount`, `ubootCountWarning`, `bootState.ResetCause`.
 - `os/support/rootfs_check.py`: no `/etc/u-boot-initial-env` in the image.
 - `os/tests/boot/test_uboot_bootcount_env.py`, `os/tests/boot/test_reboot_mode.py`: the boot

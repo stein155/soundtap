@@ -129,8 +129,8 @@ WDT1 (a hang inside U-Boot would then never reset, as on 2026-09-27).
 - `os/board/image/linux.fragment`: the watchdog open timeout and panic on oops;
   `os/board/rootfs/linux-patches/0009-watchdog-omap-keep-running-through-restart.patch`: WDT1
   through a restart;
-  `os/support/kernel_config_check.py` requires them. `os/overlay/etc/init.d/soundtap`: `kernel/panic`.
-- `os/overlay/etc/init.d/soundtap`: `record_reset_cause`; `app/internal/web/health.go`:
+  `os/support/kernel_config_check.py` requires them. `os/overlay/opt/soundtap/init/early.sh`: `kernel/panic`.
+- `os/overlay/opt/soundtap/init/early.sh`: `record_reset_cause`; `app/internal/web/health.go`:
   `resetCause`, `bootState.ResetCause`; `app/cmd/soundtapd/roothelper.go`: `logRebootMode`.
   Tests: `os/tests/boot/test_reset_cause.py`, `app/internal/web/health_test.go`
   (`TestHealthReportsResetCause`), `app/cmd/soundtapd/roothelper_test.go`.

@@ -120,4 +120,4 @@ Alternatives that lost:
 - `app/internal/flash/recipes.go:InstallMainlineRecipes` and `os/installer/module/installer.c`:
   `bootdelay=-2`, on every model (ADR 0009).
 - `os/board/common/dts/ti/omap/am335x-soundtap-st300.dts`: the ST300's device tree.
-- `os/overlay/etc/init.d/soundtap`: loads the rear Ethernet modules on the ST300.
+- `os/overlay/opt/soundtap/init/network.sh`: `start_wired` loads the rear Ethernet modules on the ST300.

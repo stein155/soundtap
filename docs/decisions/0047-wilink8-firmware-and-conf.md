@@ -97,7 +97,7 @@ Alternatives that lost:
 - `os/configs/soundtap_defconfig`: `BR2_PACKAGE_LINUX_FIRMWARE_TI_WL18XX` and `BR2_PACKAGE_SOUNDTAP_WL18XX_CONF`.
 - `os/board/image/linux.fragment`: `CONFIG_WLCORE`, `CONFIG_WLCORE_SDIO` and `CONFIG_WL18XX` as modules;
   `os/board/rootfs/post-build.sh` keeps them.
-- `os/overlay/etc/init.d/soundtap`: `load_wifi_driver`, before `lock_modules`.
+- `os/overlay/opt/soundtap/init/network.sh`: `load_wifi_driver`, before `lock_modules`.
 - `app/cmd/soundtap-root`: `wifi-board`; `app/internal/wifi/regulatory.go`: `BoardConfig`.
 - `os/board/image/post-build.sh`: removes the other firmware files and checks the `wl18xx-fw-4.bin` digest.
 - `os/package/soundtap-wl18xx-conf/soundtap-wl18xx-conf.mk`, `os/package/soundtap-wl18xx-conf/board.conf`,

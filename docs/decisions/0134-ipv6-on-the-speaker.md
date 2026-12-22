@@ -101,7 +101,7 @@ peers and an IPv6 address in `/api/info` (every speaker has IPv4, and the API sh
 - `app/internal/multiroom/firewall.go:AllowFollower`; `app/internal/multiroom/watch.go:streamingFrom`
   reads `/proc/net/tcp6` too.
 - `os/overlay/etc/avahi/avahi-daemon.conf`: `use-ipv6=yes`, AAAA over IPv4.
-- `os/overlay/etc/init.d/soundtap`: `set_kernel_params` sets `use_tempaddr` and the two
+- `os/overlay/opt/soundtap/init/early.sh`: `set_kernel_params` sets `use_tempaddr` and the two
   `net/ipv6/icmp/echo_ignore_*` keys.
 - Address checks: `app/internal/web/guard.go` (`hostOnly`, `wrongHostPage`),
   `app/internal/web/web.go:reachedOverLAN`, `app/internal/web/devices.go:literalIP`,

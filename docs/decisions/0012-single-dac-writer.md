@@ -137,7 +137,8 @@ Alternatives that lost:
 - `app/cmd/soundtapd/codec_gain.go`: the full-scale pass (`applyCodecGain`) and the DSP volume
   worker (`newCodecVolume`, `codecGainHex`); `app/cmd/soundtapd/latency.go:afterMixer` times a
   codec change to the DAC.
-- `os/overlay/etc/init.d/soundtap`: `codec_script_from_other_slot` and the codec load.
+- `os/overlay/opt/soundtap/init/model.sh`: `codec_script_from_other_slot`; `os/overlay/opt/soundtap/init/audio.sh`: the
+  codec load.
 - `os/drivers/aic3256-loader.c`, `os/drivers/aic3256-bitbang.c`: the codec tools.
 - `app/internal/web/firmware/firmware_install.go:codecOnlyInOtherSlot`: the refusal while the
   script is only in the other slot; `app/internal/web/backup_codec.go`: the script in the backup.

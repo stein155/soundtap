@@ -77,4 +77,5 @@ loops do).
 - `app/internal/supervise/supervise.go`: `Run`, `restartPolicy` and `Processes.Restart`.
 - `app/internal/childproc/childproc_linux.go`: `DieWithParent` and `RunAs`.
 - `app/cmd/soundtapd/procs.go:snapclientArgs`: snapclient's command line at every start.
-- `os/overlay/etc/init.d/soundtap`: `soundtapd_loop` and the snapserver configuration.
+- `os/overlay/opt/soundtap/init/supervise.sh`: `soundtapd_loop`; `os/overlay/opt/soundtap/init/audio-bus.sh`: the snapserver
+  configuration (`start_snapserver`).

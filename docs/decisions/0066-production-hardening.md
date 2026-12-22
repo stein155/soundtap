@@ -244,7 +244,8 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
   Bluetooth links, the production ruleset).
 - `app/cmd/soundtapd/procs.go`: `procUsers`, `procCaps`, `decoderUser`, `snapclientArgs`;
   `childproc.RunAs`; `app/internal/supervise/supervise.go` (`supervise.Spec`).
-- `os/overlay/etc/init.d/soundtap`: syslogd, the log FIFO and the bus FIFO's group.
+- `os/overlay/opt/soundtap/init/early.sh`: syslogd and the log FIFO (`start_logging`); `os/overlay/opt/soundtap/init/user.sh`:
+  the log FIFO's group; `os/overlay/opt/soundtap/init/audio-bus.sh`: the bus FIFO's group (`bus_writers`).
 - `supervise.ChildLog` (`app/internal/supervise/capwriter.go`); `app/cmd/soundtapd/main.go`
   sets the default logger and level.
 - `app/cmd/soundtap-root`; `app/internal/rootd` (`Server`, `Client`, `NewLayout`,
@@ -252,7 +253,7 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
   `ClearInheritable`, `NetTool`,
   `SoundtapdCaps`); `app/cmd/soundtapd/roothelper.go`; `flash.EnvKeys`, `flash.ConfirmBootCountVia`,
   `flash.VerifyDir`.
-- `os/overlay/etc/init.d/soundtap`: `grant_soundtapd`, `migrate_nv_owner`, `start_root_helper`,
+- `os/overlay/opt/soundtap/init/user.sh`: `grant_soundtapd`, `migrate_nv_owner`, `start_root_helper`,
   `mark_network_ready`; `os/overlay/etc/dbus-1/system.d/soundtapd.conf`;
   `os/overlay/opt/soundtap/bt.sh` (`as_bluealsa`) and `os/overlay/etc/dbus-1/system.d/bluealsa-user.conf`;
   `os/package/soundtapd/soundtapd.mk` builds soundtap-root.
