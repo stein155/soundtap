@@ -2,10 +2,26 @@
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 name: Android discovery
+# On every change to the phone app's ways in: the discovery, the gateway and this test.
 on:
   workflow_dispatch:
   push:
-    branches: ["wip/android-roaming*"]
+    branches: [main, "wip/android-roaming*"]
+    paths:
+      - app/frontend/src/native/**
+      - app/frontend/src/shell/Gateway.native.tsx
+      - app/frontend/src/shell/gatewayList.native.tsx
+      - app/frontend/src/shell/gatewayParts.tsx
+      - tools/ci/android-discovery.mjs
+      - .github/workflows/android-discovery.yml
+  pull_request:
+    paths:
+      - app/frontend/src/native/**
+      - app/frontend/src/shell/Gateway.native.tsx
+      - app/frontend/src/shell/gatewayList.native.tsx
+      - app/frontend/src/shell/gatewayParts.tsx
+      - tools/ci/android-discovery.mjs
+      - .github/workflows/android-discovery.yml
 
 permissions:
   contents: read
@@ -37,7 +53,13 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck:app
           # Only substitute the phone address. The real subnet probes run through Android.
-          sed -i "s|getIpAddressAsync()|fetch('http://127.0.0.1:8800/ip').then(r => r.text())|g" src/native/discovery.ts src/shell/Gateway.native.tsx
+          # A file the substitution misses fails here, not as a silent pass on the real address.
+          ip="() => fetch('http://127.0.0.1:8800/ip').then(r => r.text())"
+          sed -i "s|await getIpAddressAsync()|await ($ip)()|" src/native/discovery.ts
+          sed -i "s|stillThere(active, lost, getIpAddressAsync)|stillThere(active, lost, $ip)|" src/shell/Gateway.native.tsx
+          for f in src/native/discovery.ts src/shell/Gateway.native.tsx; do
+            grep -q "127.0.0.1:8800/ip" "$f" || { echo "::error file=app/frontend/$f::the phone address seam moved"; exit 1; }
+          done
           npx expo prebuild --clean --platform android --no-install
           cd android
           ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64
