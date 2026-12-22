@@ -24,13 +24,15 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 	// the allocator entirely. The channel's own capacity, not sourceBufferBlocks: a
 	// long prebuffer (the ST20's 6 s) widens the channel, and a narrower ring then
 	// rewrote blocks still waiting to be played.
+	// Each holds one frame more than a block, for a read that drops one (trimmedRead).
 	ring := make([][]byte, cap(blocks)+feedRingSpare)
 	for i := range ring {
-		ring[i] = make([]byte, blockBytes)
+		ring[i] = make([]byte, blockBytes+frameBytes)
 	}
 
 	slot := 0
 	seen := uint64(0)
+	trimmed := 0
 
 	if f, ok := source.(*os.File); ok {
 		m.bus.Store(f)
@@ -48,12 +50,17 @@ func (m *Mixer) feed(ctx context.Context, source io.Reader, blocks chan<- pcmBlo
 		request := m.endRequest.Load()
 		armEndProbe(source, request)
 
-		read, err := io.ReadFull(source, buf)
+		want := trimmedRead(m.trim.Load(), &trimmed)
+		read, err := io.ReadFull(source, buf[:want])
 		// A short read ends at EOF, possibly mid-frame. Run mixes whole stereo frames
 		// only; a trailing partial frame is dropped rather than sliced at a negative
 		// offset.
 		read -= read % frameBytes
 		m.busBytes.Add(uint64(read))
+
+		if read == want {
+			read = fitBlock(buf, read)
+		}
 
 		if gen := m.flushGen.Load(); gen != seen {
 			// The flush landed during this read: the block is (at least partly) old.

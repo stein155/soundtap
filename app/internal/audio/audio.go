@@ -148,6 +148,7 @@ type Mixer struct {
 	bus                 atomic.Pointer[os.File]
 	queue               atomic.Pointer[chan pcmBlock] // the running jitter buffer
 	live                atomic.Int32                  // SetLive refill target in blocks; 0 = not live
+	trim                atomic.Int32                  // frames the feeder drops per trimEvery blocks, negative inserts (clockTrim)
 	prebuffer           atomic.Int32                  // SetPrebuffer override; 0 = prebufferBlocks
 	held                atomic.Bool                   // live source kept silent until Unhold
 	discard             atomic.Bool                   // Discard: the bus is read and dropped, nothing queued
@@ -297,6 +298,8 @@ func (m *Mixer) Run(ctx context.Context, src io.Reader) error {
 			return nil
 		}
 
+		m.trackDrift(&state)
+
 		block = m.shapeSource(&state, block)
 
 		var mixed mixedBlock
@@ -354,6 +357,8 @@ type mixRun struct {
 	newSource bool
 	// firstQueued is when the new source's first block was queued.
 	firstQueued time.Time
+	// trim holds a live source's queue against the DAC's clock.
+	trim clockTrim
 }
 
 // currentSink snapshots the output for one Run.
