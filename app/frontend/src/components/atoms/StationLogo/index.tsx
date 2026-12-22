@@ -61,7 +61,7 @@ export function StationLogo({ src, initials, scale = 1 }: Props): ReactElement {
       <Animated.View aria-hidden style={[s.mark, fade.going]}>
         <Text style={[s.letters, { transform: [{ scale }] }]}>{initials}</Text>
       </Animated.View>
-      {showImage && src && (
+      {showImage && (
         <Animated.View style={[s.frame, !square && s.inset, fade.coming]}>
           <Picture
             uri={src}

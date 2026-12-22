@@ -20,7 +20,7 @@ export function PairButton({
 }): ReactElement {
   return (
     <Frame gap={12}>
-      {error && (
+      {error !== '' && (
         <Hint error followed>
           {error}
         </Hint>

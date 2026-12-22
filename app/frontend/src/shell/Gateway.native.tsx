@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useEffectEvent, useState, type ReactElement, type ReactNode } from 'react';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/atoms/Button';
 import { Spinner } from '../components/atoms/Spinner';
-import { Icon } from '../components/atoms/Icon';
 import { ModelArt } from '../components/molecules/ModelArt';
 import { useDrawingDisc } from '../components/molecules/ModelArt/disc';
 import { o } from '../components/organisms/OfflinePage/look';
@@ -21,7 +20,7 @@ import { stockInfo, type StockSpeaker } from '../lib/install/stock';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
-import { AddressPage, answers } from './gatewayParts';
+import { AddressPage, answers, stillThere } from './gatewayParts';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
 // it. Here the last gateway is just one candidate alongside the current network's speakers.
@@ -110,34 +109,23 @@ const noMdns = process.env['EXPO_PUBLIC_SOUNDTAP_NO_MDNS'] === '1';
 // Recheck on resume and while visible. A Wi-Fi to Wi-Fi move can leave the connection
 // type unchanged, and a speaker can go back to Bose without a network change at all.
 function useNetwork(active: string | null, restart: () => void): void {
+  const lost = useEffectEvent(restart);
   useEffect(() => {
     if (pinned) return undefined;
-    let stopped = false;
-    let previous = '';
-    let checking = false;
-    const check = async () => {
-      if (checking || AppState.currentState !== 'active') return;
-      checking = true;
-      const ip = await getIpAddressAsync().catch(() => '');
-      if (stopped) return;
-      const moved = previous && ip && previous !== ip;
-      previous = ip || previous;
-      if (moved || (active && !(await answers(active)))) {
-        if (!stopped) restart();
-      }
-      checking = false;
+    const watch = stillThere(active, lost, getIpAddressAsync);
+    const check = () => {
+      if (AppState.currentState === 'active') void watch.check().catch(() => undefined);
     };
-    void check();
-    const timer = setInterval(() => void check(), CHECK_MS);
-    const network = addNetworkStateListener(() => void check());
-    const state = AppState.addEventListener('change', () => void check());
+    check();
+    const timer = setInterval(check, CHECK_MS);
+    const network = addNetworkStateListener(check);
+    const state = AppState.addEventListener('change', check);
     return () => {
-      stopped = true;
+      watch.stop();
       clearInterval(timer);
       network.remove();
       state.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only updates state
   }, [active]);
 }
 
@@ -176,13 +164,14 @@ function useGateway(searching: boolean) {
     writePref(GATEWAY_PREF, origin);
     setActive(origin);
   };
+  const found = useEffectEvent(connect);
   useEffect(() => {
     if (active || !searching || pinned) return undefined;
     let done = false;
     const accept = (origin: string) => {
       if (done) return;
       done = true;
-      connect(origin);
+      found(origin);
     };
     const kept = readPref(GATEWAY_PREF);
     if (kept) {
@@ -245,7 +234,6 @@ function useGateway(searching: boolean) {
       clearTimeout(timer);
       clearTimeout(scan);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one search per network or retry
   }, [active, searching, round]);
   return { active, slow, stock, access, connect, stale, forget, restart };
 }
@@ -353,7 +341,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
           </View>
         )}
       </View>
-      {stale && (
+      {Boolean(stale) && (
         <View style={s.row}>
           <View style={s.rowText}>
             <Text style={s.rowName}>{stale}</Text>

@@ -21,7 +21,7 @@ function JoinStatus({ join }: { readonly join: WifiJoin }) {
   const { kind, text } = join.phase;
   return (
     <>
-      {text && (
+      {text !== '' && (
         <Hint error={kind === 'error'} role="status">
           {text}
         </Hint>

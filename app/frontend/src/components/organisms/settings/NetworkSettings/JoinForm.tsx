@@ -72,7 +72,7 @@ export function JoinStatus({
   const { kind, text } = join.phase;
   return (
     <>
-      {text && (
+      {text !== '' && (
         <Hint error={kind === 'error'} role="status">
           {text}
         </Hint>

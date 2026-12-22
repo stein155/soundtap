@@ -90,7 +90,7 @@ function useSpeakerActions(page: Page, onRenamed: () => void) {
   };
   const saveBar = (
     <>
-      {error && (
+      {error !== '' && (
         <Hint error followed>
           {error}
         </Hint>
@@ -130,7 +130,7 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
           {t('previewModel')}
         </Hint>
       )}
-      {error && (
+      {error !== '' && (
         <Hint error role="alert" followed>
           {error}
         </Hint>

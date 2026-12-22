@@ -89,7 +89,7 @@ export function BluetoothSettings({
           void forget(d);
         }}
       />
-      {result && (
+      {result !== '' && (
         <Hint error role="status" followed>
           {result}
         </Hint>

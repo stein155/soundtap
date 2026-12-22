@@ -192,7 +192,7 @@ function WifiStep({ speaker }: { readonly speaker: Speaker }): ReactElement {
       <View role="banner" style={st.head}>
         <StepBar step={2} />
         <View style={st.intro}>
-          {speaker.name && (
+          {speaker.name !== '' && (
             <Text numberOfLines={1} {...paragraph} style={st.name}>
               {speaker.name}
             </Text>

@@ -52,6 +52,43 @@ export async function answers(origin: string, ms = PROBE_MS): Promise<boolean> {
   }
 }
 
+// Whether the speaker in use is still there, asked now and then by both ways in. The search
+// starts again (restart) when the speaker stops answering, or when the device's own address
+// changed since the last reading: a move to another network. An empty address (no network
+// just now) is no reading. One question at a time; none restarts after stop.
+export function stillThere(
+  active: string | null,
+  restart: () => void,
+  address: () => Promise<string> = async () => Promise.resolve('')
+): { check: () => Promise<void>; stop: () => void } {
+  let stopped = false;
+  let checking = false;
+  let previous = '';
+  const lost = async () => {
+    const ip = await address().catch(() => '');
+    const moved = previous !== '' && ip !== '' && ip !== previous;
+    if (ip !== '') previous = ip;
+    if (stopped) return false;
+    return moved || (active !== null && !(await answers(active)));
+  };
+  return {
+    check: async () => {
+      if (checking) return Promise.resolve();
+      checking = true;
+      return lost()
+        .then((gone) => {
+          if (gone && !stopped) restart();
+        })
+        .finally(() => {
+          checking = false;
+        });
+    },
+    stop: () => {
+      stopped = true;
+    },
+  };
+}
+
 // An address as typed: 192.168.1.20, 192.168.1.20:8080 or a full http:// URL.
 function originOf(text: string): string | null {
   const t = text.trim().replace(/\/+$/u, '');

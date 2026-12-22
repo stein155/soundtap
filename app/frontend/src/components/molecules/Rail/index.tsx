@@ -131,7 +131,7 @@ export function Card({
           <Text numberOfLines={1} style={[r.name, size === 'round' && r.roundName]}>
             {name}
           </Text>
-          {sub && (
+          {Boolean(sub) && (
             <Text numberOfLines={1} style={[r.sub, size === 'round' && r.roundName]}>
               {sub}
             </Text>

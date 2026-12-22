@@ -184,7 +184,7 @@ function SavedNetworks({
           </Row>
         ))}
       </SetMenu>
-      {error && (
+      {error !== '' && (
         <Hint error role="alert">
           {error}
         </Hint>

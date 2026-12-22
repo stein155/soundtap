@@ -108,7 +108,7 @@ export function VersionCard({
             {meta}
           </Text>
         )}
-        {notes && (
+        {Boolean(notes) && (
           <TextButton
             expanded={showNotes}
             controls={notesId}
@@ -118,7 +118,7 @@ export function VersionCard({
             {t('whatsNew')}
           </TextButton>
         )}
-        {notes && showNotes && <ReleaseNotes id={notesId} md={notes} />}
+        {notes && showNotes ? <ReleaseNotes id={notesId} md={notes} /> : null}
         {shows(children) && <View style={s.actions}>{children}</View>}
       </PageBoxesContext.Provider>
     </View>

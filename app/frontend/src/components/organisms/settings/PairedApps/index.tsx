@@ -74,7 +74,7 @@ export function PairedApps({ speaker }: { readonly speaker: string }): ReactElem
           <Name>{t('pairedAppsNone')}</Name>
         </Row>
       )}
-      {error && (
+      {error !== '' && (
         <Hint error role="status">
           {error}
         </Hint>

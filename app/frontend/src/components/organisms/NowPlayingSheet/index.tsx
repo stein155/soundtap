@@ -89,7 +89,7 @@ function Titles({
   }
   return (
     <>
-      {eyebrow && (
+      {eyebrow !== '' && (
         <Text {...paragraph} style={np.eyebrow}>
           {eyebrow}
         </Text>
@@ -97,7 +97,7 @@ function Titles({
       <Text role="heading" aria-level={2} style={np.title}>
         {track}
       </Text>
-      {artist && (
+      {Boolean(artist) && (
         <Text {...paragraph} style={np.line}>
           {artist}
         </Text>

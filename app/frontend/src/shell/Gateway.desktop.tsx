@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { invoke } from '@tauri-apps/api/core';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/atoms/Button';
 import { Spinner } from '../components/atoms/Spinner';
@@ -13,7 +13,7 @@ import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
 import { appT } from '../native/appMessages';
 import { appFrame, color, inheritFont, weight } from '../ui/tokens';
-import { AddressPage, answers } from './gatewayParts';
+import { AddressPage, answers, stillThere } from './gatewayParts';
 import { TitleStrip } from './TitleStrip';
 
 // The desktop app's way in, as the phone app's (Gateway.native.tsx): the speaker it used
@@ -86,33 +86,22 @@ async function search(): Promise<string | null> {
 // Asks the speaker in use now and then, when the window comes back and when the network
 // changes, whether it is still there; if not, restart searches again.
 function useStillThere(active: string | null, restart: () => void): void {
+  const lost = useEffectEvent(restart);
   useEffect(() => {
     if (pinned || !active) return undefined;
-    let stopped = false;
-    let checking = false;
+    const watch = stillThere(active, lost);
     const check = () => {
-      if (checking || document.visibilityState !== 'visible') return;
-      checking = true;
-      answers(active)
-        .then((ok) => {
-          if (!ok && !stopped) restart();
-        })
-        .finally(() => {
-          checking = false;
-        })
-        .catch(() => undefined);
+      if (document.visibilityState === 'visible') void watch.check().catch(() => undefined);
     };
     const timer = setInterval(check, CHECK_MS);
-    const now = check;
-    window.addEventListener('online', now);
-    document.addEventListener('visibilitychange', now);
+    window.addEventListener('online', check);
+    document.addEventListener('visibilitychange', check);
     return () => {
-      stopped = true;
+      watch.stop();
       clearInterval(timer);
-      window.removeEventListener('online', now);
-      document.removeEventListener('visibilitychange', now);
+      window.removeEventListener('online', check);
+      document.removeEventListener('visibilitychange', check);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only updates state
   }, [active]);
 }
 
@@ -140,6 +129,7 @@ function useGateway(searching: boolean) {
     writePref(GATEWAY_PREF, origin);
     setActive(origin);
   };
+  const found = useEffectEvent(connect);
   useEffect(() => {
     if (active || !searching) return undefined;
     let stopped = false;
@@ -149,14 +139,13 @@ function useGateway(searching: boolean) {
       if (kept && !there && !stopped) setStale(kept);
       const origin = there ? kept : await search();
       if (stopped) return;
-      if (origin) connect(origin);
+      if (origin) found(origin);
       else setFailed(true);
     };
     find().catch(() => setFailed(true));
     return () => {
       stopped = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one search per retry
   }, [active, searching, round]);
   return { active, failed, stale, connect, forget, again: restart };
 }
@@ -191,7 +180,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
             </View>
           )}
         </View>
-        {stale && (
+        {Boolean(stale) && (
           <View style={s.row}>
             <View style={s.rowText}>
               <Text style={s.rowName}>{stale}</Text>

@@ -54,11 +54,11 @@ export function StepPanel({
   return (
     <SetMenu>
       <View style={s.panel}>
-        {eyebrow && <Text style={s.eyebrow}>{eyebrow}</Text>}
+        {Boolean(eyebrow) && <Text style={s.eyebrow}>{eyebrow}</Text>}
         <Text role="heading" aria-level={2} style={s.title}>
           {title}
         </Text>
-        {lead && (
+        {Boolean(lead) && (
           <Text {...paragraph} style={s.lead}>
             {lead}
           </Text>

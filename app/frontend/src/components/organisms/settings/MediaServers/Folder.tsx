@@ -226,7 +226,7 @@ export function FolderPage({
         </View>
       )}
       <FolderBody folder={folder} />
-      {folder.error && <FloatingHint error>{folder.error}</FloatingHint>}
+      {folder.error !== '' && <FloatingHint error>{folder.error}</FloatingHint>}
     </Sheet>
   );
 }

@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../lib/install/stock', async (actual) => ({
+  ...(await actual<typeof import('../../lib/install/stock')>()),
+  runsSoundTap: vi.fn(),
+  uploadOpen: vi.fn(),
+}));
+vi.mock('./stu', () => ({ fetchStu: vi.fn(), sendStu: vi.fn() }));
+vi.mock('../../lib/install/network', async (actual) => ({
+  ...(await actual<typeof import('../../lib/install/network')>()),
+  viaNetwork: vi.fn(),
+}));
+
+import { install, type Phase } from './flow';
+import { installT } from './messages';
+import { runsSoundTap, uploadOpen } from '../../lib/install/stock';
+import { viaNetwork } from '../../lib/install/network';
+import { fetchStu, sendStu } from './stu';
+
+const SPEAKER = '10.0.0.20';
+const SOUNDTAP_AP = '192.168.42.1';
+const t = installT('en');
+
+// What the wizard is shown, and a way to leave it.
+function sink() {
+  const phases: Phase[] = [];
+  const out = { phases, logs: [] as string[], left: false };
+  return {
+    out,
+    sink: {
+      phase: (p: Phase) => phases.push(p),
+      log: (line: string) => out.logs.push(line),
+      cancelled: () => out.left,
+    },
+  };
+}
+const kinds = (phases: Phase[]) => phases.map((p) => p.kind);
+// SoundTap answers at these addresses (the install is done there).
+const soundTapAt = (...hosts: string[]) => {
+  vi.mocked(runsSoundTap).mockImplementation(async (h) => hosts.includes(h));
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(viaNetwork).mockResolvedValue(false);
+  vi.mocked(uploadOpen).mockImplementation(async (h) => h === SPEAKER);
+  vi.mocked(runsSoundTap).mockResolvedValue(false);
+  vi.mocked(fetchStu).mockImplementation(async (onPercent) => {
+    onPercent(100);
+    return { uri: 'file:///SoundTap-1.0.0.stu', name: 'SoundTap-1.0.0.stu', size: 40e6 };
+  });
+  vi.mocked(sendStu).mockImplementation(async (_host, _stu, onProgress) => {
+    onProgress(10, 40);
+    onProgress(0, 0);
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
+
+describe('install', () => {
+  it('lets the speaker download SoundTap itself when it can', async () => {
+    vi.mocked(viaNetwork).mockResolvedValue(true);
+    soundTapAt(SPEAKER);
+    const { out, sink: s } = sink();
+    await install(SPEAKER, s, t);
+    expect(out.phases).toEqual([
+      { kind: 'restart', via: 'network' },
+      { kind: 'done', ip: SPEAKER, via: 'network' },
+    ]);
+    expect(uploadOpen).not.toHaveBeenCalled();
+    expect(fetchStu).not.toHaveBeenCalled();
+  });
+
+  it('sends the package to the update page when the network route fails', async () => {
+    soundTapAt(SPEAKER);
+    const { out, sink: s } = sink();
+    await install(SPEAKER, s, t);
+    expect(viaNetwork).toHaveBeenCalledWith(SPEAKER, s, t);
+    expect(sendStu).toHaveBeenCalledWith(SPEAKER, expect.anything(), expect.any(Function));
+    expect(out.phases).toEqual([
+      { kind: 'fetch', percent: 0 },
+      { kind: 'fetch', percent: 100 },
+      { kind: 'send', percent: 25, sent: 10, total: 40 },
+      { kind: 'send', percent: 0, sent: 0, total: 0 },
+      { kind: 'restart', via: 'upload' },
+      { kind: 'done', ip: SPEAKER, via: 'upload' },
+    ]);
+    expect(out.logs).toContain(t('logSent'));
+  });
+
+  it('goes straight to setup mode for a speaker the search did not find', async () => {
+    vi.mocked(uploadOpen).mockImplementation(async (h) => h === '192.168.1.1');
+    soundTapAt(SOUNDTAP_AP);
+    const { out, sink: s } = sink();
+    await install(null, s, t);
+    expect(viaNetwork).not.toHaveBeenCalled();
+    expect(vi.mocked(uploadOpen).mock.calls.map(([h]) => h)).toEqual(['192.0.2.1', '192.168.1.1']);
+    expect(sendStu).toHaveBeenCalledWith('192.168.1.1', expect.anything(), expect.any(Function));
+    expect(out.phases.at(-1)).toEqual({ kind: 'done', ip: SOUNDTAP_AP, via: 'upload' });
+  });
+
+  it('asks for setup mode, and waits for it, when no update page answers', async () => {
+    vi.mocked(uploadOpen).mockResolvedValue(false);
+    soundTapAt(SPEAKER);
+    const { out, sink: s } = sink();
+    const running = install(SPEAKER, s, t);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(kinds(out.phases)).toEqual(['ap']);
+    vi.mocked(uploadOpen).mockImplementation(async (h) => h === '192.0.2.1');
+    await vi.advanceTimersByTimeAsync(3000);
+    await running;
+    expect(sendStu).toHaveBeenCalledWith('192.0.2.1', expect.anything(), expect.any(Function));
+    expect(out.phases.at(-1)).toEqual({ kind: 'done', ip: SPEAKER, via: 'upload' });
+  });
+
+  it('stops when the owner left after the network route', async () => {
+    const { out, sink: s } = sink();
+    vi.mocked(viaNetwork).mockImplementation(async () => {
+      out.left = true;
+      return false;
+    });
+    await install(SPEAKER, s, t);
+    expect(uploadOpen).not.toHaveBeenCalled();
+    expect(out.phases).toEqual([]);
+  });
+
+  it('asks the owner to join the setup network once the speaker stays away', async () => {
+    const { out, sink: s } = sink();
+    const running = install(SPEAKER, s, t);
+    await vi.advanceTimersByTimeAsync(57_000);
+    expect(kinds(out.phases)).not.toContain('join');
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(kinds(out.phases).filter((k) => k === 'join')).toHaveLength(1);
+    soundTapAt(SOUNDTAP_AP);
+    await vi.advanceTimersByTimeAsync(3000);
+    await running;
+    expect(kinds(out.phases).filter((k) => k === 'join')).toHaveLength(1);
+    expect(out.phases.at(-1)).toEqual({ kind: 'done', ip: SOUNDTAP_AP, via: 'upload' });
+    expect(out.logs.at(-1)).toBe(t('logDone', { ip: SOUNDTAP_AP }));
+  });
+
+  it('gives a speaker that downloads it itself longer before asking to join', async () => {
+    vi.mocked(viaNetwork).mockResolvedValue(true);
+    const { out, sink: s } = sink();
+    const running = install(SPEAKER, s, t);
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(kinds(out.phases)).toEqual(['restart']);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(kinds(out.phases)).toEqual(['restart', 'join']);
+    out.left = true;
+    await vi.advanceTimersByTimeAsync(3000);
+    await running;
+    expect(kinds(out.phases)).toEqual(['restart', 'join']);
+  });
+
+  it('shows a failure with its reason', async () => {
+    vi.mocked(fetchStu).mockRejectedValue(new Error('GitHub 403'));
+    const { out, sink: s } = sink();
+    await install(SPEAKER, s, t);
+    expect(out.phases.at(-1)).toEqual({ kind: 'failed', why: 'GitHub 403' });
+    expect(out.logs.at(-1)).toBe(t('logUploadFailed', { why: 'GitHub 403' }));
+  });
+});

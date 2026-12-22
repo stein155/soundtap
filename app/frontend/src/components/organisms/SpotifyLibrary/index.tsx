@@ -198,7 +198,7 @@ export function SpotifyLibrary({ library }: { readonly library: Library }): Reac
   return (
     <>
       <LibraryBody library={library} />
-      {library.error && (
+      {library.error !== '' && (
         <FloatingHint error role="alert">
           {library.error}
         </FloatingHint>

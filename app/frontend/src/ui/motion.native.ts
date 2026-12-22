@@ -94,7 +94,6 @@ export function useEnter(from: From, pace: Pace, curve: Curve = 'ease', delay = 
     run.start();
     return () => run.stop();
     // An entrance runs once, when the element comes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const at = (start: number, end: number) =>
     value.interpolate({ inputRange: [0, 1], outputRange: [start, end] });

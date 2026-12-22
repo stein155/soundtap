@@ -190,7 +190,7 @@ function TuneInPage({
           />
         </EntryRow>
       )}
-      {(!inSearch || tunein.query.trim()) && (
+      {(!inSearch || tunein.query.trim() !== '') && (
         <TuneInResults tunein={tunein} speaker={speaker} onPick={onPick} onHold={onHold} />
       )}
       {inSearch && <PlayFromLinkRow onPress={() => setCustom(true)} />}

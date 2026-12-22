@@ -61,7 +61,7 @@ function Notices({
         />
       )}
       {lost && !updating && !card && <ConnectionBanner message={t('connectionLost', { name })} />}
-      {errors.message && (
+      {errors.message !== '' && (
         <Toast
           message={errors.message}
           onDismiss={errors.dismiss}

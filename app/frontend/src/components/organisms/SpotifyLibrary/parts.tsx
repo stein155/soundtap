@@ -149,16 +149,16 @@ export function Hero({
 }): ReactElement {
   return (
     <View style={s.hero}>
-      {cover && (
+      {cover ? (
         <View style={s.cover}>
           <Picture uri={cover} fit="cover" style={s.coverImage} />
         </View>
-      )}
+      ) : null}
       <View style={s.heroText}>
         <Text role="heading" aria-level={3} style={s.title}>
           {title}
         </Text>
-        {sub && (
+        {Boolean(sub) && (
           <Text {...paragraph} style={s.sub}>
             {sub}
           </Text>

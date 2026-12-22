@@ -65,7 +65,7 @@ export function SetMenu({
       style={[s.group, own && { marginTop: margin }]}
     >
       <PageBoxesContext.Provider value={null}>
-        {title && (
+        {Boolean(title) && (
           <Text role="heading" aria-level={2} style={s.bar}>
             {title}
           </Text>

@@ -161,13 +161,13 @@ export function Blur({
   const over = typeof tint === 'string' ? { backgroundColor: tint } : tint;
   return (
     <View aria-hidden style={blur.box}>
-      {src && (
+      {src ? (
         // The filter sits on a frame of its own: on the picture, react-native-web would draw
         // it twice.
         <View style={close ? blur.close : blur.wide}>
           <Picture uri={src} fit="cover" blur={close ? 20 : 28} style={blur.fill} />
         </View>
-      )}
+      ) : null}
       <View style={[blur.tint, over, !src && blur.empty]} />
     </View>
   );

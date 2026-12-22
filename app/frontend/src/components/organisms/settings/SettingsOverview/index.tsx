@@ -153,7 +153,7 @@ function About({ rooms }: { readonly rooms: Room[] }) {
           <FieldRow label={t('ipAddress')} layout="value">
             {room.online ? room.ip : t('offline')}
           </FieldRow>
-          {versions[room.id] && (
+          {Boolean(versions[room.id]) && (
             <FieldRow label={t('upFirmware')} layout="value">
               {versions[room.id]}
             </FieldRow>

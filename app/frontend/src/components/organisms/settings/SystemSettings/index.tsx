@@ -61,7 +61,7 @@ function SupportBundle({ speaker }: { readonly speaker: string }) {
           </Button>
           <Hint followed>{t('supportContents')}</Hint>
           <StatusCard icon={<Icon.press width="22" height="22" />}>{t('supportPress')}</StatusCard>
-          {error && (
+          {error !== '' && (
             <Hint error role="alert">
               {error}
             </Hint>

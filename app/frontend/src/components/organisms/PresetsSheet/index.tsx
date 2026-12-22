@@ -109,7 +109,7 @@ export function PresetsSheet({
         <>
           <PageHead close={close} />
           <SheetList>
-            {hint && (
+            {Boolean(hint) && (
               <Text role="status" style={p.hint}>
                 {hint}
               </Text>

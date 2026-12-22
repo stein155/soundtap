@@ -17,6 +17,36 @@ const allReactHooks = Object.fromEntries(
   Object.keys(reactHooks.rules).map((rule) => [`react-hooks/${rule}`, 'error'])
 );
 
+// strict-boolean-expressions lets a string through (allowString below), the idiom for "no
+// text", so it misses one case: `{label && <X />}` renders '' for an empty label. React drops
+// it, but react-native-web warns of a text node in a View. This rule closes that gap: the
+// left of a JSX child's && may not be a string that can be empty.
+const noLeakedString = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: { leak: "This renders '' when the string is empty: compare it, or use Boolean()." },
+  },
+  create(context) {
+    const services = context.sourceCode.parserServices;
+    const checker = services.program.getTypeChecker();
+    const canBeEmpty = (type) => {
+      const t = checker.getBaseConstraintOfType(type) ?? type;
+      if (t.isUnion()) return t.types.some(canBeEmpty);
+      return t === checker.getStringType() || (t.isStringLiteral() && t.value === '');
+    };
+    return {
+      ':matches(JSXElement, JSXFragment) > JSXExpressionContainer > LogicalExpression[operator="&&"]'(
+        node
+      ) {
+        if (canBeEmpty(services.getTypeAtLocation(node.left))) {
+          context.report({ node: node.left, messageId: 'leak' });
+        }
+      },
+    };
+  },
+};
+
 export default tseslint.config(
   // schema.d.ts is generated from openapi.json (npm run api-types).
   {
@@ -206,9 +236,7 @@ export default tseslint.config(
       // React 19 dropped defaultProps for function components; an optional prop is undefined.
       'react/require-default-props': 'off',
       // strict-boolean-expressions above sees the types, so it catches the leaked 0 without
-      // flagging every boolean &&. It lets a string through (allowString): React drops a
-      // leaked '', but react-native-web warns of it in a View, and that warning fails the
-      // test that renders it (src/test/setup.ts).
+      // flagging every boolean &&; soundtap/no-leaked-string catches the leaked ''.
       'react/jsx-no-leaked-render': 'off',
       // The exported surface is typed by explicit-module-boundary-types; inner callbacks infer.
       '@typescript-eslint/explicit-function-return-type': 'off',
@@ -253,6 +281,11 @@ export default tseslint.config(
       // the build does not run the compiler.
       'react-hooks/todo': 'off',
     },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    plugins: { soundtap: { rules: { 'no-leaked-string': noLeakedString } } },
+    rules: { 'soundtap/no-leaked-string': 'error' },
   },
   { files: ['**/*.{js,mjs}'], ...tseslint.configs.disableTypeChecked },
   {
