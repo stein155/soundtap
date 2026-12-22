@@ -346,11 +346,14 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    // The web's side of a twin whose app side draws (Splash.native.tsx): Metro picks a twin
-    // by its extension before its platform, so both are .tsx even where the web's has no JSX.
+    // The web's side of a twin whose app or desktop side draws (Splash.native.tsx): Metro and
+    // TypeScript pick a twin by its extension before its platform, so both are .tsx even where
+    // the web's has no JSX (test/platformTwins.test.ts).
     files: [
       'src/shell/Splash.tsx',
       'src/shell/SystemBars.tsx',
+      'src/shell/TitleStrip.tsx',
+      'src/shell/WindowControls.tsx',
       'src/components/organisms/AddSpeaker/appInstall.tsx',
     ],
     rules: { 'react/jsx-filename-extension': 'off' },
