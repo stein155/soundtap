@@ -255,7 +255,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 	changes, nameUpdates, receiverUpdates := changeNotifiers()
 	mqttBridge := newMQTT(speakerState, set, upd, enr, log)
 	firewall := web.NewFirewallCheck(web.ProfileFile, nil, log.With("comp", "firewall"))
-	airplay := newAirplaySinks()
+	airplay, folder := newAirplaySinks(), newUPnPFolder()
 	webSrv := web.New(web.Options{
 		TuneIn: tuneinClient, Backend: speakerState, Settings: set, Update: upd, NowPlaying: enr,
 		Home: opt.home, Log: log,
@@ -273,7 +273,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 		MQTT:      mqttBridge,
 	})
 	wireWeb(webSrv, speakerState)
-	wireTransport(ctx, speakerState, webSrv, spot, disp, airplay.remote, log)
+	wireTransport(ctx, speakerState, webSrv, spot, disp, airplay.remote, folder, log)
 	startBootScreen(ctx, disp, amp, wifiConf, log)
 	startFirmwareLane(ctx, webSrv, upd, gate, opt.home, log)
 	// Before the Wi-Fi manager reads wifi.conf: on the first boot after an install from
@@ -298,8 +298,8 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
 		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: identity,
 		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent, keys: keys, amp: amp,
-		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, airplay: airplay, log: log,
-		chime: nil, eventChime: nil, // wireChimes sets them
+		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, airplay: airplay, folder: folder,
+		chime: nil, eventChime: nil, log: log, // wireChimes sets the chimes
 	})
 	serveUntilDone(ctx, &serveTarget{opt: opt, mux: mux, webSrv: webSrv, port: port, pump: pump, gate: gate}, log)
 }

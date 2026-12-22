@@ -23,36 +23,33 @@ import (
 const playStopped = "STOP_STATE"
 
 // upnpFolder is the media-server folder playing, as a queue: tracks follow each other and the
-// Next and Previous keys walk it. upnpFolderMu keeps a step and its Select together, or the
-// watcher would see the queue on the next track and the speaker still on this one.
-//
-//nolint:gochecknoglobals // process-wide state: the transport keys, the folder watcher and the API share the queue
-var (
-	upnpFolder   = &upnp.Queue{}
-	upnpFolderMu sync.Mutex
-)
-
-// upnpFolderStep plays the track delta away in the folder. Without one it does nothing.
-func upnpFolderStep(ctx context.Context, speaker *speakerstate.Speaker, delta int) error {
-	upnpFolderMu.Lock()
-	defer upnpFolderMu.Unlock()
-
-	return stepFolder(ctx, speaker, delta)
+// Next and Previous keys walk it. The transport keys, the folder watcher and the API share
+// the one main makes. mu keeps a step and its Select together, or the watcher would see the
+// queue on the next track and the speaker still on this one.
+type upnpFolder struct {
+	mu    sync.Mutex
+	queue *upnp.Queue
 }
 
-func stepFolder(ctx context.Context, speaker *speakerstate.Speaker, delta int) error {
-	item, ok := upnpFolder.Step(delta)
+func newUPnPFolder() *upnpFolder { return &upnpFolder{mu: sync.Mutex{}, queue: &upnp.Queue{}} }
+
+// step plays the track delta away in the folder. Without one it does nothing.
+func (f *upnpFolder) step(ctx context.Context, speaker *speakerstate.Speaker, delta int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	item, ok := f.queue.Step(delta)
 	if !ok {
 		return nil // no folder playing
 	}
 
-	return playFolderItem(ctx, speaker, &item)
+	return f.play(ctx, speaker, &item)
 }
 
-// playFolderItem plays a track of the folder.
-func playFolderItem(ctx context.Context, speaker *speakerstate.Speaker, item *upnp.Item) error {
+// play plays a track of the folder. The caller holds mu.
+func (f *upnpFolder) play(ctx context.Context, speaker *speakerstate.Speaker, item *upnp.Item) error {
 	if !upnp.MediaURL(ctx, item.URL) {
-		upnpFolder.Clear()
+		f.queue.Clear()
 
 		return nil
 	}
@@ -67,16 +64,16 @@ func playFolderItem(ctx context.Context, speaker *speakerstate.Speaker, item *up
 	return upnpBackend{sp: speaker}.setMeta(ctx, item.Artist, item.Album)
 }
 
-// runUPnPFolder starts the next track when one ends, or fails, and ends the queue once the
+// run starts the next track when one ends, or fails, and ends the queue once the
 // speaker plays anything else: another source, or a controller's own URL. Standby is a
 // source change, so a stop on the UPnP source only ever means the track is over.
-func runUPnPFolder(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
+func (f *upnpFolder) run(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
 	for {
 		changed := speaker.Changed()
 
-		upnpFolderMu.Lock()
-		advanceUPnPFolder(ctx, speaker, log)
-		upnpFolderMu.Unlock()
+		f.mu.Lock()
+		f.advance(ctx, speaker, log)
+		f.mu.Unlock()
 
 		select {
 		case <-ctx.Done():
@@ -86,9 +83,9 @@ func runUPnPFolder(ctx context.Context, speaker *speakerstate.Speaker, log *slog
 	}
 }
 
-// advanceUPnPFolder starts the folder's next track when the current one stopped, and ends
-// the queue when the speaker plays anything else. The caller holds upnpFolderMu.
-func advanceUPnPFolder(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
+// advance starts the folder's next track when the current one stopped, and ends the queue
+// when the speaker plays anything else. The caller holds mu.
+func (f *upnpFolder) advance(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
 	nowPlaying, err := speaker.NowPlaying(ctx)
 	if err != nil || nowPlaying == nil {
 		return
@@ -99,16 +96,16 @@ func advanceUPnPFolder(ctx context.Context, speaker *speakerstate.Speaker, log *
 		location = ""
 	}
 
-	if !upnpFolder.Keep(location) || nowPlaying.PlayStatus != playStopped {
+	if !f.queue.Keep(location) || nowPlaying.PlayStatus != playStopped {
 		return
 	}
 
-	item, ok := upnpFolder.Advance() // repeat-track plays the same one again
+	item, ok := f.queue.Advance() // repeat-track plays the same one again
 	if !ok {
 		return
 	}
 
-	err = playFolderItem(ctx, speaker, &item)
+	err = f.play(ctx, speaker, &item)
 	if err != nil {
 		log.Warn("upnp folder: next track", "err", err)
 	}

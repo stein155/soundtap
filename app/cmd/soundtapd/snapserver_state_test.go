@@ -11,8 +11,9 @@ import (
 	"testing"
 )
 
-//nolint:paralleltest // changes package-wide state other tests read: snapserverLastSeen
 func TestSnapserverStateKeptOnlyWhenMoreThanLastSeenChanges(t *testing.T) {
+	t.Parallel()
+
 	run, keep := t.TempDir(), filepath.Join(t.TempDir(), "keep")
 	write := func(s string) {
 		t.Helper()
@@ -91,9 +92,9 @@ func TestSnapserverStateKeptOnlyWhenMoreThanLastSeenChanges(t *testing.T) {
 // snapserver rewrites server.json in place. A copy read half way through that rewrite
 // must not replace the good one on flash: the next boot would seed snapserver with it,
 // and the groups and clients would be gone.
-//
-//nolint:paralleltest // reads package-wide state another test changes: snapserverLastSeen
 func TestSnapserverStateHalfWrittenIsNotKept(t *testing.T) {
+	t.Parallel()
+
 	run, keep := t.TempDir(), t.TempDir()
 	good := []byte(`{"ConfigVersion":2,"Groups":[{"id":"g1","clients":[]}]}`)
 

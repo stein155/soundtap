@@ -311,6 +311,7 @@ type audioWiring struct {
 	keys       *speakerKeys // what the key handlers and the lamps share
 	amp        *ampControl  // the speaker's amplifier
 	airplay    airplaySinks // the AirPlay cover store and the sender's remote
+	folder     *upnpFolder  // the media-server folder playing
 	log        *slog.Logger
 }
 
@@ -596,9 +597,9 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 		Rename:   renderer.SetName,
 		Seek:     seekUPnP,
 		Registry: reg,
-		Queue:    upnpFolder,
+		Queue:    wiring.folder.queue,
 	})
-	goSafe("upnpFolder", func() { runUPnPFolder(ctx, speaker, log.With("comp", "upnp")) })
+	goSafe("upnpFolder", func() { wiring.folder.run(ctx, speaker, log.With("comp", "upnp")) })
 	goSafe("discover", func() { reg.Discover(ctx, func(msg string, kv ...any) { log.Info(msg, kv...) }) })
 	goSafe("ampFault", func() { wiring.amp.runFault(ctx, log.With("comp", "ampfault")) })
 	goSafe("dcOffset", func() { wiring.amp.runDCOffset(ctx, log.With("comp", "dcoffset")) })

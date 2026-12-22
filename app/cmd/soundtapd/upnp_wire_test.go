@@ -164,13 +164,11 @@ func TestUPnPMuteKeepsTheLevel(t *testing.T) {
 
 // A folder plays through: the track that ends starts the next, the Next key walks it, and
 // a controller's own URL ends the queue instead of being played over.
-//
-//nolint:paralleltest // changes package-wide state other tests read: upnpFolder, upnpFolderMu
 func TestUPnPFolderPlaysThrough(t *testing.T) {
-	ctx := t.Context()
+	t.Parallel()
 
-	upnpFolder.Clear()
-	defer upnpFolder.Clear()
+	ctx := t.Context()
+	queue := newUPnPFolder()
 
 	audio := "object.item.audioItem.musicTrack"
 	folder := []upnp.Item{
@@ -195,9 +193,9 @@ func TestUPnPFolderPlaysThrough(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	upnpFolder.Set(folder, folder[0].URL)
+	queue.queue.Set(folder, folder[0].URL)
 
-	go runUPnPFolder(ctx, speaker, slog.Default())
+	go queue.run(ctx, speaker, slog.Default())
 
 	waitOn := func(want string) {
 		t.Helper()
@@ -219,7 +217,7 @@ func TestUPnPFolderPlaysThrough(t *testing.T) {
 		t.Errorf("next track duration = %d ms, want 60000", duration)
 	}
 
-	err = upnpFolderStep(ctx, speaker, 1)
+	err = queue.step(ctx, speaker, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +231,7 @@ func TestUPnPFolderPlaysThrough(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for end := time.Now().Add(5 * time.Second); upnpFolder.Keep(folder[2].URL) && time.Now().Before(end); {
+	for end := time.Now().Add(5 * time.Second); queue.queue.Keep(folder[2].URL) && time.Now().Before(end); {
 		time.Sleep(5 * time.Millisecond)
 	}
 
