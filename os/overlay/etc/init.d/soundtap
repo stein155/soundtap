@@ -19,6 +19,7 @@ SYS_DIR=/sys
 PROC_DIR=/proc
 OPT_DIR=/opt/soundtap
 INIT_SCRIPT=/etc/init.d/soundtap
+ETC_DIR=/etc
 DEV_DIR=/dev
 TMP_DIR=/tmp
 # soundtap-root, the root helper soundtapd asks (ADR 0066): its directory and socket, and

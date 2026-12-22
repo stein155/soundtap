@@ -59,9 +59,9 @@ st20_lan_allow() {
 }
 
 st20_eth0() {
-	local st20_addr st20_gw st20_dns f a g d
+	local st20_addr st20_gw st20_dns f a= g= d=
 	st20_addr=192.168.1.101/24 st20_gw=192.168.1.100 st20_dns=192.168.1.100
-	for f in /mnt/nv/soundtap/st20-eth0 /run/soundtap/st20-eth0; do
+	for f in "${NV_DIR}/soundtap/st20-eth0" "${RUN_DIR}/st20-eth0"; do
 		[ -r "${f}" ] || continue
 		read -r a g d <"${f}" || true
 		case "${a}" in */*) st20_addr=${a} st20_gw=${g} st20_dns=${d:-${g}}; break ;; *) ;; esac
@@ -70,6 +70,6 @@ st20_eth0() {
 	ip addr add "${st20_addr}" dev eth0 2>>"${LOG}" || true
 	st20_lan_allow "${st20_addr}" &
 	ip route replace default via "${st20_gw}" dev eth0 2>>"${LOG}" || true
-	printf 'nameserver %s\n' "${st20_dns}" >/etc/resolv.conf
+	printf 'nameserver %s\n' "${st20_dns}" >"${ETC_DIR}/resolv.conf"
 	log "st20 eth0: ${st20_addr} via ${st20_gw} dns ${st20_dns}"
 }

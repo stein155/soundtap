@@ -8,8 +8,12 @@ modules from the tree (SOUNDTAP_INIT_LIB_DIR). Commands a test
 stubs sit first on PATH and record each call; the state paths the script keeps in variables
 point into a temp root. The script's calls to itself (save-log, save-clock) go to the command
 init.d-soundtap, which a test stubs like any other.
+
+It runs under BusyBox ash, the speaker's shell, where a bare local starts unset (dash keeps the
+outer value) and set -u then ends the boot. CI's test image has busybox; without it, sh.
 """
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +23,8 @@ INIT = OVERLAY / "etc/init.d/soundtap"
 LIB = OVERLAY / "opt/soundtap/init"
 sys.path.insert(0, str(OVERLAY.parent / "support"))
 import init_source  # noqa: E402
+
+SHELL = ["busybox", "sh"] if shutil.which("busybox") else ["sh"]
 
 
 def init_text() -> str:
@@ -45,8 +51,9 @@ class InitScript:
         self.dev = tmp / "dev"
         self.tmp = tmp / "tmp"
         self.var_run = tmp / "run"
+        self.etc = tmp / "etc"
         for d in (self.bin, self.nv, self.run_dir, self.sys, self.proc, self.opt, self.root_run, self.app,
-                  self.dev, self.tmp):
+                  self.dev, self.tmp, self.etc):
             d.mkdir(parents=True, exist_ok=True)
 
     def stub(self, name: str, body: str = "", where: Path | None = None) -> None:
@@ -61,10 +68,10 @@ class InitScript:
                   f'LOG="{self.log}" NV_DIR="{self.nv}" RUN_DIR="{self.run_dir}" SYS_DIR="{self.sys}"\n'
                   f'PROC_DIR="{self.proc}" OPT_DIR="{self.opt}" INIT_SCRIPT="{self.bin}/init.d-soundtap"\n'
                   f'ROOT_RUN_DIR="{self.root_run}" APP_DIR="{self.app}" DEV_DIR="{self.dev}" TMP_DIR="{self.tmp}"\n'
-                  f'VAR_RUN="{self.var_run}"\n'
+                  f'VAR_RUN="{self.var_run}" ETC_DIR="{self.etc}"\n'
                   f'{code}\n')
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
-        return subprocess.run(["sh", "-c", script], env=env, check=check, capture_output=True,
+        return subprocess.run([*SHELL, "-c", script], env=env, check=check, capture_output=True,
                               text=True, timeout=60)
 
     def calls(self) -> list[str]:
