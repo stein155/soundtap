@@ -256,7 +256,8 @@ type meterPair struct {
 	tapOn                  atomic.Bool
 	delay                  *leaderDelay
 	applied                int // ms, what the follower's snapclient was set to
-	changes                int
+	changes                int // jumps, each a hard sync
+	steps                  int // walk steps
 }
 
 func newMeterPair(leaderWindow chainSample) *meterPair {
@@ -281,11 +282,13 @@ func (p *meterPair) window(leaderWindow, followerWindow, leaderTrue, followerTru
 		chainOut{unhold: func() {}, delay: new(leaderDelay), downstream: &p.followerOut, log: quiet})
 
 	// One SyncLatencies tick per window, where a speaker has one or two (3 s ticks, 5 s
-	// windows); only a jump is a hard sync, a walk step is not counted.
+	// windows); only a jump is a hard sync, a walk step is counted apart.
 	latency, _ := multiroom.NextLatency(p.applied,
 		multiroom.FollowerLatency(int(p.followerOut.Read()/time.Millisecond), p.leaderOut.Trim()))
 	if diff := latency - p.applied; diff <= -multiroom.LatencyStep || diff >= multiroom.LatencyStep {
 		p.changes++
+	} else if diff != 0 {
+		p.steps++
 	}
 
 	p.applied = latency
@@ -346,7 +349,8 @@ func TestChainMeterRejectsSingleExtremeWindow(t *testing.T) {
 // soak did not log raw windows, so the published latency stands in for them; replayed
 // through the 36f8dd3b filter it gives 84 changes, against 90 on the speakers. Its 10-19
 // ms swings, each a snapclient hard resync, must reach the follower at most twice per 10
-// minutes.
+// minutes. The leader walks the rest off a millisecond at a time; it must not chase the
+// windows' noise with many more steps than the soak's latency moves (walkStepsPer10).
 func TestChainMeterReplaysSoakLatency(t *testing.T) {
 	t.Parallel()
 
@@ -373,7 +377,15 @@ func TestChainMeterReplaysSoakLatency(t *testing.T) {
 	if per10 := float64(pair.changes) * 120 / float64(len(samples)); per10 > 2 {
 		t.Errorf("%d latency changes over %d windows, %.1f per 10 min", pair.changes, len(samples), per10)
 	}
+
+	if per10 := float64(pair.steps) * 120 / float64(len(samples)); per10 > walkStepsPer10 {
+		t.Errorf("%d walk steps over %d windows, %.1f per 10 min", pair.steps, len(samples), per10)
+	}
 }
+
+// walkStepsPer10 bounds the leader's walk steps per 10 minutes of a replayed soak: twice
+// what the soak of 36f8dd3b gives (16.5 per 10 min).
+const walkStepsPer10 = 33.0
 
 // replaySoak feeds a soak's sampled follower latency through a meter pair as the
 // follower's windows, one per sample, with the leader steady, and returns the latency the
