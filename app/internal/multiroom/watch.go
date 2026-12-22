@@ -125,10 +125,10 @@ func SyncLatencies(ctx context.Context, env Env, status snapcast.Status) {
 			err = env.Snapcast.SetLatency(setCtx, client.ID, latency)
 
 			cancel()
-
-			if err != nil {
-				env.Log.Info("set follower latency", "client", client.ID, "err", err)
-			}
+			// Each change is a hard sync, a short dip, on the follower: log it so a dip the
+			// owner hears can be matched to one.
+			env.Log.Info("set follower latency", "client", client.ID,
+				"from", client.Config.Latency, "to", latency, "err", err)
 		}
 	}
 }

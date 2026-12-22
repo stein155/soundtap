@@ -1,0 +1,123 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Stream: fade around a hard sync instead of jumping
+
+A hard sync drops audio (the client is late) or inserts silence (it is
+early) with no transition, so the waveform steps and the speaker plays a
+click. Every Client.SetLatency moves the client's buffer by the latency
+change and so causes one: a multiroom follower whose leader corrects its
+latency clicks at every correction.
+
+When a hard sync is decided, the buffer that is about to be played now
+ends with a 10 ms fade to silence, and the first audio the sync resumes
+with fades in over 10 ms. The jump becomes a short dip.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/client/stream.hpp
++++ b/client/stream.hpp
+@@ -102,6 +102,8 @@
+     /// @param outputBuffer will be filled with the chunk
+     /// @param frames the number of requested frames
+     void getSilentPlayerChunk(void* outputBuffer, uint32_t frames) const;
++    /// Fade the first (in) or last (out) kSyncFade of a buffer of frames
++    void fade(void* buffer, uint32_t frames, bool in) const;
+ 
+     void updateBuffers(chronos::usec::rep age);
+     void resetBuffers();
+@@ -137,6 +139,8 @@
+     mutable std::mutex mutex_;
+ 
+     bool hard_sync_;
++    /// Fade the sound in where the next hard sync resumes it
++    bool fade_in_{true};
+ 
+     /// Log "failed to get chunk" only once per second
+     utils::logging::TimeConditional time_cond_;
+--- a/client/stream.cpp
++++ b/client/stream.cpp
+@@ -35,6 +35,7 @@
+ #include <cmath>
+ #include <cstring>
+ #include <iostream>
++#include <type_traits>
+ 
+ 
+ using namespace std;
+@@ -42,6 +43,8 @@
+ 
+ static constexpr auto LOG_TAG = "Stream";
+ static constexpr auto kCorrectionBegin = 100us;
++/// How long a hard sync fades the sound out before the jump and in after it
++static constexpr auto kSyncFade = 10ms;
+ 
+ // #define LOG_LATENCIES
+ 
+@@ -146,6 +149,31 @@
+ }
+ 
+ 
++void Stream::fade(void* buffer, uint32_t frames, bool in) const
++{
++    auto n = std::min(frames, static_cast<uint32_t>(format_.msRate() * kSyncFade.count()));
++    if (n == 0)
++        return;
++    uint32_t first = in ? 0 : frames - n;
++    auto ramp = [&](auto* samples)
++    {
++        for (uint32_t i = 0; i < n; ++i)
++        {
++            double gain = static_cast<double>(in ? i : n - 1 - i) / n;
++            for (uint16_t c = 0; c < format_.channels(); ++c)
++            {
++                auto& sample = samples[(first + i) * format_.channels() + c];
++                sample = static_cast<std::remove_reference_t<decltype(sample)>>(sample * gain);
++            }
++        }
++    };
++    if (format_.sampleSize() == 2)
++        ramp(static_cast<int16_t*>(buffer));
++    else if (format_.sampleSize() == 4)
++        ramp(static_cast<int32_t*>(buffer));
++}
++
++
+ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frames)
+ {
+     if (!chunk_ && !chunks_.try_pop(chunk_))
+@@ -355,6 +383,11 @@
+                         getSilentPlayerChunk(outputBuffer, silent_frames);
+                     }
+                     getNextPlayerChunk(static_cast<char*>(outputBuffer) + (chunk_->format.frameSize() * silent_frames), frames - silent_frames);
++                    if (fade_in_ && (silent_frames < frames))
++                    {
++                        fade(static_cast<char*>(outputBuffer) + (format_.frameSize() * silent_frames), frames - silent_frames, true);
++                        fade_in_ = false;
++                    }
+ 
+                     if (result)
+                     {
+@@ -430,6 +463,14 @@
+             }
+         }
+ 
++        // A hard sync drops or inserts audio after this buffer: end it at silence, and
++        // fade the sound in again where the sync resumes it, so the jump does not click.
++        if (hard_sync_)
++        {
++            fade(outputBuffer, frames, false);
++            fade_in_ = true;
++        }
++
+         updateBuffers(age.count());
+ 
+         // update median_ and shortMedian_ and print sync stats
+@@ -459,6 +500,7 @@
+     {
+         LOG(INFO, LOG_TAG) << "Exception: " << e.what() << "\n";
+         hard_sync_ = true;
++        fade_in_ = true;
+         return false;
+     }
+ }

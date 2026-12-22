@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - On the SoundTouch Wireless Link, the Bluetooth light showed white where it should show blue, and blue where it should show white. The two colours are now the right way round.
+- A speaker that follows another in a group no longer clicks when the leader corrects its timing. The follower now fades its sound out and back in over a few milliseconds around each correction, instead of jumping. The leader also logs each correction.
 
 ## [v0.1.0-alpha.41] - 2026-12-22
 
