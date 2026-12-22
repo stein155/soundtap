@@ -306,6 +306,7 @@ type audioWiring struct {
 	savePrefs  *atomic.Pointer[func()]
 	bt         *bluez.Agent // the BlueZ agent, nil without Bluetooth
 	keys       *speakerKeys // what the key handlers and the lamps share
+	amp        *ampControl  // the speaker's amplifier
 	log        *slog.Logger
 }
 
@@ -332,7 +333,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring) audioTap {
 	speaker, webSrv, set, log := wiring.sp, wiring.web, wiring.set, wiring.log
 	// Audio arbiter: single DAC writer + announcement ducking.
 	//nolint:contextcheck // the leave runs on its own past a source change; web.LeaveFollow takes no context
-	tap := setupArbiter(ctx, speaker, func() {
+	tap := setupArbiter(ctx, speaker, wiring.amp, func() {
 		// Read now, at the source change: by the time the leave runs a new follow may
 		// have been written, and that one is not this leave's to end.
 		host, id := webSrv.Follow()
@@ -386,7 +387,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring) audioTap {
 		RestartSnapclient: restartSnapclient,
 		WantAnchor:        anchor.Want,
 		EventChime:        wiring.eventChime,
-		AmpFault:          ampFaulted,
+		AmpFault:          wiring.amp.faulted,
 		Battery:           batteryStatus,
 	})
 	goSafe("watchMultiroom", func() { webSrv.WatchMultiroom(ctx, watchMultiroomEvery) })
@@ -591,8 +592,8 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	})
 	goSafe("upnpFolder", func() { runUPnPFolder(ctx, speaker, log.With("comp", "upnp")) })
 	goSafe("discover", func() { reg.Discover(ctx, func(msg string, kv ...any) { log.Info(msg, kv...) }) })
-	goSafe("ampFault", func() { runAmpFault(ctx, log.With("comp", "ampfault")) })
-	goSafe("dcOffset", func() { runDCOffset(ctx, log.With("comp", "dcoffset")) })
+	goSafe("ampFault", func() { wiring.amp.runFault(ctx, log.With("comp", "ampfault")) })
+	goSafe("dcOffset", func() { wiring.amp.runDCOffset(ctx, log.With("comp", "dcoffset")) })
 }
 
 // startPanel wires the front panel and everything user-facing: chords, chimes,
@@ -645,7 +646,7 @@ func startPanel(ctx context.Context, wiring *audioWiring) {
 	}
 
 	if board.STM32Amp {
-		goSafe("sa5Amp", func() { runSA5Amp(ctx, log.With("comp", "sa5amp")) })
+		goSafe("sa5Amp", func() { wiring.amp.runSA5(ctx, log.With("comp", "sa5amp")) })
 	}
 
 	if board.Battery {

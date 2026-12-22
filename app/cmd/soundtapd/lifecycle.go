@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/hw"
 )
 
 // shutdownMuteSettle is the wait between the mute and the amplifier's power-off, so the
@@ -23,6 +25,7 @@ const shutdownMuteSettle = 100 * time.Millisecond
 type lifecycle struct {
 	cancel func()
 	log    *slog.Logger
+	amp    *hw.Amp // the amplifier's lines, muted and powered down when no fade is up
 	once   sync.Once
 	// The arbiter's fade replaces the plain mute once it is up. It is swapped atomically
 	// because the signal goroutine may run audioOff while main is still starting.
@@ -45,9 +48,9 @@ func (l *lifecycle) audioOff() {
 		return
 	}
 
-	amplifier.SetMute(true, l.log.With("comp", "shutdown"))
+	l.amp.SetMute(true, l.log.With("comp", "shutdown"))
 	time.Sleep(shutdownMuteSettle)
-	amplifier.SetPowered(false, l.log.With("comp", "shutdown"))
+	l.amp.SetPowered(false, l.log.With("comp", "shutdown"))
 }
 
 func (l *lifecycle) shutdown() {

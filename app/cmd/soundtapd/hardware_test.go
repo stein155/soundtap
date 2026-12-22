@@ -62,11 +62,11 @@ func TestEnvDefault(t *testing.T) {
 	}
 }
 
-// A parked amplifier stays off: ampLines.power refuses to power it up, and a restarted
+// A parked amplifier stays off: setPowered refuses to power it up, and a restarted
 // soundtapd finds the marker and parks it again, health warning included. Both watches
-// park through parkAmp: a fault that will not clear, and DC on the outputs.
+// park through park: a fault that will not clear, and DC on the outputs.
 //
-//nolint:paralleltest // swaps package variables other tests read: amplifier, ampParkedMarker
+//nolint:paralleltest // parks through the process-wide problems list, which other tests read
 func TestParkedAmpStaysOffAcrossRestart(t *testing.T) {
 	checkParkSurvivesRestart(t, "ampfault", "amp fault would not clear")
 	checkParkSurvivesRestart(t, "dcoffset", "DC offset on the amplifier outputs")
@@ -85,15 +85,10 @@ func checkParkSurvivesRestart(t *testing.T, subject, reason string) {
 		}
 	}
 
-	oldAmp, oldMarker := amplifier, ampParkedMarker
-	amplifier, ampParkedMarker = hw.NewAmp("test", mute, power), filepath.Join(dir, "amp-parked")
+	marker := filepath.Join(dir, "amp-parked")
+	amp := newAmpControl(hw.NewAmp("test", mute, power), marker)
 
-	defer func() {
-		amplifier, ampParkedMarker = oldAmp, oldMarker
-
-		ampParked.Store(false)
-		problems.clear(subject)
-	}()
+	defer problems.clear(subject)
 
 	log := quietLog()
 	level := func() string {
@@ -102,28 +97,27 @@ func checkParkSurvivesRestart(t *testing.T, subject, reason string) {
 		return string(raw)
 	}
 
-	if !ampLines.power(true, log) || level() != "1" {
+	if !amp.setPowered(true, log) || level() != "1" {
 		t.Fatalf("amp power = %q before the park, want 1", level())
 	}
 
-	parkAmp(subject, reason, log)
-	ampLines.power(true, log)
+	amp.park(subject, reason, log)
+	amp.setPowered(true, log)
 
 	if level() != "0" {
 		t.Fatalf("amp power = %q after the park, want 0", level())
 	}
 
 	// A restarted soundtapd: nothing in memory, the marker on tmpfs.
-	ampParked.Store(false)
 	problems.clear(subject)
 
-	amplifier = hw.NewAmp("test", mute, power)
+	amp = newAmpControl(hw.NewAmp("test", mute, power), marker)
 
-	restoreAmpPark(log)
-	ampLines.power(true, log)
+	amp.restorePark(log)
+	amp.setPowered(true, log)
 
-	if level() != "0" || !ampFaulted() {
-		t.Fatalf("after a restart: amp power = %q, faulted = %v; want 0, true", level(), ampFaulted())
+	if level() != "0" || !amp.faulted() {
+		t.Fatalf("after a restart: amp power = %q, faulted = %v; want 0, true", level(), amp.faulted())
 	}
 
 	if got := problems.list(); len(got) != 1 || !strings.Contains(got[0], reason) {

@@ -173,6 +173,16 @@ type ownershipFlags struct {
 	notificationReady *atomic.Bool
 }
 
+// ampDrive is what trackOwnership drives the amplifier through: the speaker's ampControl,
+// and in a test a recorder of the line edges.
+type ampDrive interface {
+	setMute(muted bool, log *slog.Logger)
+	setPowered(powered bool, log *slog.Logger) bool
+	hasPower() bool
+	faulted() bool
+	setSourceTrim(arb *audio.Arbiter, source string)
+}
+
 // trackOwnership follows speaker state and keeps the arbiter's exclusive owner, master
 // volume, and amp mute in sync. It steps every 50 ms while anything is in motion (audio,
 // an announcement, the amp or mute sequence); settled in standby it waits for a state
@@ -182,6 +192,7 @@ func trackOwnership(
 	speaker *speakerstate.Speaker,
 	arb *audio.Arbiter,
 	health audioHealth,
+	amp ampDrive,
 	flags ownershipFlags,
 	leaveMultiroom func(),
 	log *slog.Logger,
@@ -192,7 +203,8 @@ func trackOwnership(
 
 	tracker.arb, tracker.health, tracker.log = arb, health, log
 	tracker.ampDemand, tracker.notificationReady, tracker.leaveMultiroom = ampDemand, notificationReady, leaveMultiroom
-	tracker.amp.enabled = amplifier.HasPower()
+	tracker.lines = amp
+	tracker.amp.enabled = amp.hasPower()
 	tracker.mute.muted = true // the boot script leaves the amp muted
 	step := ownershipFastStep
 
@@ -201,8 +213,8 @@ func trackOwnership(
 		select {
 		case <-ctx.Done():
 			notificationReady.Store(false)
-			ampLines.mute(true, log)
-			ampLines.power(false, log)
+			amp.setMute(true, log)
+			amp.setPowered(false, log)
 
 			return
 		case <-changed:
@@ -223,6 +235,7 @@ func trackOwnership(
 // ownershipTracker is trackOwnership's state between its steps.
 type ownershipTracker struct {
 	arb               *audio.Arbiter
+	lines             ampDrive
 	health            audioHealth
 	ampDemand         *atomic.Int32
 	notificationReady *atomic.Bool
@@ -323,13 +336,13 @@ func (tr *ownershipTracker) followSound(source string) {
 // driveAmp steps the amp's power sequence and mute for moment and sets both lines.
 func (tr *ownershipTracker) driveAmp(moment ownershipMoment) ownershipAmp {
 	_, powered, ampReady := tr.amp.step(moment.ampIdle, moment.now)
-	if !ampLines.power(powered, tr.log) && powered {
+	if !tr.lines.setPowered(powered, tr.log) && powered {
 		tr.amp.powerUnavailable(moment.now)
 
 		ampReady = false
 	}
 
-	ampFault := ampFaulted()
+	ampFault := tr.lines.faulted()
 	codecReady := codecOutputReady()
 	tr.notificationReady.Store(ampReady && codecReady && !ampFault)
 
@@ -341,7 +354,7 @@ func (tr *ownershipTracker) driveAmp(moment ownershipMoment) ownershipAmp {
 		(!tr.mute.muted || tr.settle.step(tr.health().SinkNonzeroBlocks, counters.ALSAUnderruns.Load()))
 	want := shouldMute(ampFault, moment.ampIdle, codecReady, sounding || moment.announcing || starting, ampReady)
 	muted := tr.mute.step(want, ampFault || !powered, moment.now)
-	ampLines.mute(muted, tr.log)
+	tr.lines.setMute(muted, tr.log)
 
 	return ownershipAmp{powered: powered, ready: ampReady, muted: muted, want: want}
 }
@@ -383,7 +396,7 @@ func (tr *ownershipTracker) switchSource(source string) {
 	tr.last = source
 	tr.arb.SetLive(liveBuffer(source))
 	auxOwnsSink.Store(source == sourceAux)
-	setSourceTrim(tr.arb, source)
+	tr.lines.setSourceTrim(tr.arb, source)
 
 	if source == sourceAux {
 		tr.arb.Unhold() // nothing to sync with; only the fade-in of a held source

@@ -158,8 +158,8 @@ const exitDevOnSpeaker = 2
 func run(opt options, serial string, log *slog.Logger) int {
 	setHome(opt.home)
 
-	names := speakerNameFiles(opt.home)
-	if opt.dev && !enterDevMode(&opt, &names, log) {
+	names, amp := speakerNameFiles(opt.home), speakerAmp()
+	if opt.dev && !enterDevMode(&opt, &names, amp, log) {
 		return exitDevOnSpeaker
 	}
 
@@ -205,23 +205,23 @@ func run(opt options, serial string, log *slog.Logger) int {
 	refuseUnknownHardware(boardErr, &opt, log)
 	prepareHome(opt.home, log)
 	// Before the audio side drives the amplifier: a park outlives a soundtapd restart.
-	restoreAmpPark(log)
+	amp.restorePark(log)
 
 	keys := newSpeakerKeys(frontPanel, newDeviceConfirm(confirmTokenPath, web.ConfirmWindow))
-	runDaemon(opt, names, keys, serial, log)
+	runDaemon(opt, names, keys, amp, serial, log)
 
 	return 0
 }
 
 // runDaemon is the daemon itself: it wires every part and serves until shutdown. names are
 // where it publishes the speaker's names.
-func runDaemon(opt options, names nameFiles, keys *speakerKeys, serial string, log *slog.Logger) {
+func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl, serial string, log *slog.Logger) {
 	presetsPath := filepath.Join(opt.home, "presets.json")
 
 	ctx, cancel := context.WithCancel(context.Background())
 
 	life := &lifecycle{
-		cancel: cancel, log: log,
+		cancel: cancel, log: log, amp: amp.lines,
 		once: sync.Once{}, fadeOut: atomic.Pointer[func()]{}, savePrefs: atomic.Pointer[func()]{},
 	}
 	defer life.shutdown()
@@ -260,7 +260,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, serial string, l
 		Home: opt.home, Log: log,
 		Speaker: speakerOptions(serial, advertisedPort, port, recents),
 		Health: web.HealthOptions{
-			PresetsLoadErr: presets.LoadErr, DaemonProblems: problems.list, MuteLine: amplifier.MuteLine,
+			PresetsLoadErr: presets.LoadErr, DaemonProblems: problems.list, MuteLine: amp.lines.MuteLine,
 			Firewall: firewall,
 		},
 		Multiroom: multiroomOptions(),
@@ -273,7 +273,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, serial string, l
 	})
 	wireWeb(webSrv, speakerState)
 	wireTransport(ctx, speakerState, webSrv, spot, disp, log)
-	startBootScreen(ctx, disp, wifiConf, log)
+	startBootScreen(ctx, disp, amp, wifiConf, log)
 	startFirmwareLane(ctx, webSrv, upd, gate, opt.home, log)
 	// Before the Wi-Fi manager reads wifi.conf: on the first boot after an install from
 	// Bose's software it joins stock's network instead of opening the setup AP.
@@ -296,7 +296,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, serial string, l
 	pump := startAudioSide(ctx, opt, &audioWiring{
 		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
 		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: identity,
-		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent, keys: keys,
+		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent, keys: keys, amp: amp,
 		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, log: log,
 		chime: nil, eventChime: nil, // wireChimes sets them
 	})

@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestTransportHookMapsActionsOnBluetooth(t *testing.T) {
+	t.Parallel()
+
 	var got []string
 
 	skippers := map[string]func(string) error{"BLUETOOTH": func(arg string) error {
@@ -34,8 +35,9 @@ func TestTransportHookMapsActionsOnBluetooth(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestTransportHookIgnoresSourcesThatCannotSkip(t *testing.T) {
+	t.Parallel()
+
 	for _, src := range []string{"TUNEIN", "AIRPLAY", "AUX", "STANDBY"} {
 		ran := false
 
@@ -60,8 +62,9 @@ func TestTransportHookIgnoresSourcesThatCannotSkip(t *testing.T) {
 // errTransportShellGone is the AVRCP shell's failure TestTransportHookReportsShellFailure feeds.
 var errTransportShellGone = errors.New("bluetoothctl gone")
 
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestTransportHookReportsShellFailure(t *testing.T) {
+	t.Parallel()
+
 	skippers := map[string]func(string) error{"BLUETOOTH": func(string) error { return errTransportShellGone }}
 	hook := transportHook(func() string { return "BLUETOOTH" }, skippers, func() {}, quietLog())
 
@@ -71,8 +74,9 @@ func TestTransportHookReportsShellFailure(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestTransportHookSkipsSpotify(t *testing.T) {
+	t.Parallel()
+
 	var got []string
 
 	hook := transportHook(func() string { return "SPOTIFY" }, map[string]func(string) error{
@@ -95,9 +99,9 @@ func TestTransportHookSkipsSpotify(t *testing.T) {
 }
 
 // A skip the source cannot do says so; a play or pause it cannot do is not a skip.
-//
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestTransportHookSaysASkipIsUnavailable(t *testing.T) {
+	t.Parallel()
+
 	said := 0
 
 	hook := transportHook(func() string { return "TUNEIN" }, nil, func() { said++ }, quietLog())

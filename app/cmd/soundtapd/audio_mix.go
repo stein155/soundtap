@@ -18,6 +18,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/counters"
+	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -114,7 +115,7 @@ func noopTap() audioTap {
 // notification hook and source-ownership tracker. Sink failures are supervised so
 // the daemon keeps serving the API and can recover audio later.
 func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after the other
-	ctx context.Context, speaker *speakerstate.Speaker, leaveMultiroom func(), log *slog.Logger,
+	ctx context.Context, speaker *speakerstate.Speaker, amp *ampControl, leaveMultiroom func(), log *slog.Logger,
 ) audioTap {
 	bus := busPath()
 
@@ -190,7 +191,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 
 	flags := ownershipFlags{shuttingDown: &shuttingDown, ampDemand: &ampDemand, notificationReady: &notificationReady}
 
-	go trackOwnership(ctx, speaker, arb, mix.Health, flags, leaveMultiroom, log)
+	go trackOwnership(ctx, speaker, arb, mix.Health, amp, flags, leaveMultiroom, log)
 	go logPCMHealth(ctx, mix, arb, sinkBytesPerSecond, log)
 
 	log.Info("audio arbiter up", "dev", dev, "bus", bus)
@@ -201,7 +202,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 		CutDAC: cutDAC(&codec, &delayBlocks, log), StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
 		FadeOut: func() {
 			shuttingDown.Store(true)
-			fadeOutAndPowerDown(speaker, arb, &delayBlocks, log)
+			fadeOutAndPowerDown(speaker, arb, amp.lines, &delayBlocks, log)
 		},
 		SetMultiroom: func(enabled bool) {
 			if enabled {
@@ -359,7 +360,7 @@ func cutDAC(codec *atomic.Pointer[codecVolume], delayBlocks *atomic.Int64, log *
 // fadeOutAndPowerDown ramps the volume to silence, waits for the faded blocks to reach the
 // DAC, then mutes the amp and powers it off: the daemon is shutting down.
 func fadeOutAndPowerDown(
-	speaker *speakerstate.Speaker, arb *audio.Arbiter, delayBlocks *atomic.Int64, log *slog.Logger,
+	speaker *speakerstate.Speaker, arb *audio.Arbiter, lines *hw.Amp, delayBlocks *atomic.Int64, log *slog.Logger,
 ) {
 	start := speaker.StatusSnapshot().Output()
 	for step := fadeOutSteps - 1; step >= 0; step-- {
@@ -371,9 +372,9 @@ func fadeOutAndPowerDown(
 	// and popped; wait until the faded blocks have reached the DAC. The margin covers
 	// the period aplay holds between its read and its write.
 	time.Sleep(afterMixer(delayBlocks.Load()) + fadeMargin)
-	amplifier.SetMute(true, log)
+	lines.SetMute(true, log)
 	time.Sleep(muteBeforePower)
-	amplifier.SetPowered(false, log)
+	lines.SetPowered(false, log)
 }
 
 // mixerPump is what the DAC pump runs on: the Mixer, the DAC device, the source bus, and

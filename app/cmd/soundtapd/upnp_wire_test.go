@@ -48,9 +48,9 @@ func TestUPnPTransportStateFollowsPlayStatus(t *testing.T) {
 
 // Pause keeps UPNP selected as PAUSED_PLAYBACK, Play streams again, and a Pause that
 // arrives after the user switched sources leaves the new source playing.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestUPnPPauseHoldsTheSource(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -125,9 +125,9 @@ func TestUPnPPlayShowsArtistAndCover(t *testing.T) {
 
 // A controller sets a mute through SetMute and reads it from Muted; Volume stays the level
 // the speaker comes back to.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestUPnPMuteKeepsTheLevel(t *testing.T) {
+	t.Parallel()
+
 	ctx := context.Background()
 	speaker := speakerstate.New()
 
@@ -277,9 +277,9 @@ func TestUPnPAlbumFollowsTheTrack(t *testing.T) {
 
 // The renderer's routes share port 80 with the API, so they sit behind its Host and CSRF
 // guard too: without it a rebound web page could play and set the volume.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestUPnPRoutesSitBehindTheGuard(t *testing.T) {
+	t.Parallel()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 

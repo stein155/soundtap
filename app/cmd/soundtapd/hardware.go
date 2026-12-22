@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/hw/model"
+	"github.com/stein155/soundtap/app/internal/hw/stm32amp"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -31,131 +33,135 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// amplifier is the amplifier's mute and power lines. A variable so -dev and tests can
-// replace it.
-//
-//nolint:gochecknoglobals // a test seam: -dev and tests put an amplifier without lines in
-var amplifier = hw.NewAmp(board.Name,
-	envDefault("MUTE_GPIO", board.MuteGPIO), envDefault("AMP_POWER_GPIO", board.AmpPowerGPIO))
+// ampParkedMarker holds the subject and text of a park, on tmpfs: a soundtapd restart
+// finds it and parks again (ampControl.restorePark), a reboot clears it.
+const ampParkedMarker = "/run/soundtap/amp-parked"
 
-// ampLines is how runPlayer and trackOwnership drive the mute and amp-power lines. A
-// variable so a test can record the order of the edges, which is what a pop is read
-// from.
-//
-//nolint:gochecknoglobals // a test seam: a test records the order of the edges
-var ampLines = struct {
-	mute  func(muted bool, log *slog.Logger)
-	power func(powered bool, log *slog.Logger) bool
-}{
-	func(muted bool, log *slog.Logger) {
-		if !muted && !mayUnmute() {
-			muted = true
-		}
-
-		amplifier.SetMute(muted, log)
-	},
-	func(powered bool, log *slog.Logger) bool {
-		// A parked amplifier stays in standby until reboot (parkAmp).
-		return amplifier.SetPowered(powered && !ampParkedNow(), log)
-	},
+// ampControl is the speaker's amplifier: its mute and power lines, the watches that park it
+// and, on the SA-5, what its controller says. There is one, made in run; -dev puts lines
+// without GPIOs in.
+type ampControl struct {
+	lines *hw.Amp
+	// fault watches the amplifier's fault input, where the model has one with hardware
+	// evidence behind it; dc watches the outputs for DC on the models stock watches them on.
+	fault *hw.AmpFault
+	dc    *hw.DCOffset
+	// parked is set when park parks the amplifier; only a reboot clears it, through marker
+	// (ampParkedMarker).
+	parked atomic.Bool
+	marker string
+	// gate, when set, must agree before the amplifier unmutes: the SA-5's controller says
+	// when its amplifier is on (sa5.go). sa5 is its running supervisor, for the amp fault
+	// the panel and health report, and thermal the gain it asks the host to apply.
+	gate    atomic.Pointer[func() bool]
+	sa5     atomic.Pointer[stm32amp.Supervisor]
+	thermal atomic.Pointer[float64]
+	// trim is how trackOwnership's source gain reaches the mixer again when only the
+	// thermal gain changed: the arbiter and the source it last set.
+	trim sourceTrim
 }
 
-// unmuteGate, when set, must agree before the amplifier unmutes: the SA-5's controller says
-// when its amplifier is on (sa5.go).
+// newAmpControl is the amplifier behind lines, its park carried over a restart in marker.
+func newAmpControl(lines *hw.Amp, marker string) *ampControl {
+	return &ampControl{
+		lines: lines, fault: hw.NewAmpFault(board.AmpFaultGPIO), dc: hw.NewDCOffset(board.DCOffset),
+		parked: atomic.Bool{}, marker: marker, gate: atomic.Pointer[func() bool]{},
+		sa5: atomic.Pointer[stm32amp.Supervisor]{}, thermal: atomic.Pointer[float64]{},
+		trim: sourceTrim{Mutex: sync.Mutex{}, arb: nil, source: ""},
+	}
+}
+
+// speakerAmp is the model's amplifier, its lines moved by MUTE_GPIO and AMP_POWER_GPIO.
+func speakerAmp() *ampControl {
+	return newAmpControl(hw.NewAmp(board.Name,
+		envDefault("MUTE_GPIO", board.MuteGPIO), envDefault("AMP_POWER_GPIO", board.AmpPowerGPIO)), ampParkedMarker)
+}
+
+// setMute is how runPlayer and trackOwnership drive the mute line: a model whose
+// controller must agree (mayUnmute) stays muted until it does.
 //
-//nolint:gochecknoglobals // process-wide state: the SA-5 supervisor sets it, the mute path reads it
-var unmuteGate atomic.Pointer[func() bool]
+//nolint:revive // flag-parameter: a setter, muted is the line state asked for
+func (a *ampControl) setMute(muted bool, log *slog.Logger) {
+	if !muted && !a.mayUnmute() {
+		muted = true
+	}
+
+	a.lines.SetMute(muted, log)
+}
+
+// setPowered drives the amp-power line. A parked amplifier stays in standby until reboot
+// (park).
+func (a *ampControl) setPowered(powered bool, log *slog.Logger) bool {
+	return a.lines.SetPowered(powered && !a.parkedNow(), log)
+}
+
+// hasPower reports whether the amplifier's power is runtime-controlled.
+func (a *ampControl) hasPower() bool { return a.lines.HasPower() }
 
 // mayUnmute is the gate's answer. A model whose controller must agree (the SA-5) stays muted
 // until the controller is read, and for good when it cannot be.
-func mayUnmute() bool {
-	if g := unmuteGate.Load(); g != nil {
+func (a *ampControl) mayUnmute() bool {
+	if g := a.gate.Load(); g != nil {
 		return (*g)()
 	}
 
 	return !board.STM32Amp
 }
 
-// ampFault watches the amplifier's fault input, where the model has one with hardware
-// evidence behind it.
-//
-//nolint:gochecknoglobals // process-wide state: one fault input, watched by runAmpFault, read by ampFaulted
-var ampFault = hw.NewAmpFault(board.AmpFaultGPIO)
+// faulted reports whether the amp fault is latched. Read by trackOwnership on every mute
+// decision, by the panel, and surfaced in the web health status.
+func (a *ampControl) faulted() bool { return a.fault.Active() || a.parkedNow() || a.sa5Faulted() }
 
-// ampFaulted reports whether the amp fault is latched. Read by trackOwnership on every
-// mute decision, by the panel, and surfaced in the web health status. A variable so a
-// test can assert a fault.
-//
-//nolint:gochecknoglobals // a test seam: a test asserts a fault through it
-var ampFaulted = func() bool { return ampFault.Active() || ampParkedNow() || sa5Faulted() }
-
-// ampParkedNow reports a park, also in the moment between a watch latching and parkAmp.
-func ampParkedNow() bool { return ampParked.Load() || ampFault.Parked() || dcOffset.Tripped() }
-
-// dcOffset watches the amplifier outputs for DC on the models stock watches them on.
-//
-//nolint:gochecknoglobals // process-wide state: one watch, run by runDCOffset, read by ampFaulted
-var dcOffset = hw.NewDCOffset(board.DCOffset)
+// parkedNow reports a park, also in the moment between a watch latching and park.
+func (a *ampControl) parkedNow() bool { return a.parked.Load() || a.fault.Parked() || a.dc.Tripped() }
 
 // runDCOffset watches the amplifier outputs; DC on them parks the amplifier once the watch
 // enforces, and until then shows in the health warnings.
-func runDCOffset(ctx context.Context, log *slog.Logger) {
-	dcOffset.Run(ctx, hw.DCOffsetHooks{
-		Powered: func() bool { return amplifier.Powered() },
-		Trip:    func() { parkAmp("dcoffset", "DC offset on the amplifier outputs", log) },
+func (a *ampControl) runDCOffset(ctx context.Context, log *slog.Logger) {
+	a.dc.Run(ctx, hw.DCOffsetHooks{
+		Powered: func() bool { return a.lines.Powered() },
+		Trip:    func() { a.park("dcoffset", "DC offset on the amplifier outputs", log) },
 		Warn:    func(text string) { problems.set("dcoffset", text) },
 	}, log)
 }
 
-// ampParked is set when parkAmp parks the amplifier; only a reboot clears it, through
-// ampParkedMarker.
-//
-//nolint:gochecknoglobals // process-wide state: parkAmp sets it, the amp lines and the mute read it
-var ampParked atomic.Bool
-
-// ampParkedMarker holds the subject and text of a park, on tmpfs: a soundtapd restart
-// finds it and parks again (restoreAmpPark), a reboot clears it. A variable for tests.
-//
-//nolint:gochecknoglobals // a test seam: a test points it at a temp file
-var ampParkedMarker = "/run/soundtap/amp-parked"
-
-// runAmpFault watches the fault input; a fault mutes at once, and one that will not clear
+// runFault watches the fault input; a fault mutes at once, and one that will not clear
 // parks the amplifier.
-func runAmpFault(ctx context.Context, log *slog.Logger) {
-	ampFault.Run(ctx, board.Name, func() { amplifier.SetMute(true, log) }, func() {
-		parkAmp("ampfault", "amp fault would not clear", log)
+func (a *ampControl) runFault(ctx context.Context, log *slog.Logger) {
+	a.fault.Run(ctx, board.Name, func() { a.lines.SetMute(true, log) }, func() {
+		a.park("ampfault", "amp fault would not clear", log)
 	}, log)
 }
 
-// restoreAmpPark parks the amplifier again when an earlier soundtapd of this boot parked
-// it: the supervisor restarts soundtapd in place, and the park lasts until reboot.
-func restoreAmpPark(log *slog.Logger) {
-	raw, err := os.ReadFile(ampParkedMarker)
+// restorePark parks the amplifier again when an earlier soundtapd of this boot parked it:
+// the supervisor restarts soundtapd in place, and the park lasts until reboot.
+func (a *ampControl) restorePark(log *slog.Logger) {
+	raw, err := os.ReadFile(a.marker)
 	if err != nil {
 		return
 	}
 
 	subject, reason, _ := strings.Cut(string(raw), "\n")
 	log.Error("amplifier parked earlier this boot: stays parked until reboot", "subject", subject)
-	parkAmp(subject, reason, log)
+	a.park(subject, reason, log)
 }
 
-// parkAmp puts an amplifier whose fault would not clear, or with DC on its outputs, in
+// park puts an amplifier whose fault would not clear, or with DC on its outputs, in
 // standby until reboot, as stock scmmond does, and says so in /api/health under subject,
-// with reason. The amplifier stays muted (ampFaulted).
-// ampLines.power keeps a power line off from here; a model whose standby line has no runtime
+// with reason. The amplifier stays muted (faulted).
+// setPowered keeps a power line off from here; a model whose standby line has no runtime
 // control otherwise (the ST10's ampstby) has it driven low here. The Portable has neither:
 // its device tree holds ampstby high, so it only mutes. The marker carries the park over a
 // soundtapd restart.
-func parkAmp(subject, reason string, log *slog.Logger) {
-	ampParked.Store(true)
-	amplifier.SetMute(true, log)
+func (a *ampControl) park(subject, reason string, log *slog.Logger) {
+	a.parked.Store(true)
+	a.lines.SetMute(true, log)
 
 	state := "off"
 
 	switch {
-	case amplifier.HasPower():
-		amplifier.SetPowered(false, log)
+	case a.lines.HasPower():
+		a.lines.SetPowered(false, log)
 	case board.AmpStandbyGPIO > 0 && os.Getenv("AUDIO_NOINIT") != "1":
 		err := hw.DriveStockLineLow(board.AmpStandbyGPIO)
 		if err != nil {
@@ -168,7 +174,7 @@ func parkAmp(subject, reason string, log *slog.Logger) {
 
 	problems.set(subject, reason+": amplifier "+state+" until the speaker restarts")
 
-	err := os.WriteFile(ampParkedMarker, []byte(subject+"\n"+reason), ampParkedMode) //nolint:gosec // G703: fixed path
+	err := os.WriteFile(a.marker, []byte(subject+"\n"+reason), ampParkedMode) //nolint:gosec // G703: fixed path
 	if err != nil {
 		log.Warn("amp park marker", "err", err)
 	}

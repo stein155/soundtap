@@ -3,41 +3,46 @@
 
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stein155/soundtap/app/internal/hw"
+)
 
 // The SA-5 stays muted until its controller has been read, and for good when it cannot be;
 // a model without a controller is not held.
 //
 //nolint:paralleltest // swaps package variables other tests read: board
 func TestTheSA5StaysMutedUntilItsControllerAgrees(t *testing.T) {
-	saved, savedGate := board, unmuteGate.Load()
+	saved := board
 
-	t.Cleanup(func() { board = saved; unmuteGate.Store(savedGate) })
-	unmuteGate.Store(nil)
+	t.Cleanup(func() { board = saved })
+
+	amp := newAmpControl(hw.NewAmp("", "", ""), "")
 
 	board.STM32Amp = false
 
-	if !mayUnmute() {
+	if !amp.mayUnmute() {
 		t.Error("a model without a controller is held muted")
 	}
 
 	board.STM32Amp = true
 
-	if mayUnmute() {
+	if amp.mayUnmute() {
 		t.Error("the SA-5 unmuted before its controller was read")
 	}
 
 	amplifierOn := false
 	gate := func() bool { return amplifierOn }
-	unmuteGate.Store(&gate)
+	amp.gate.Store(&gate)
 
-	if mayUnmute() {
+	if amp.mayUnmute() {
 		t.Error("the SA-5 unmuted while its controller says off")
 	}
 
 	amplifierOn = true
 
-	if !mayUnmute() {
+	if !amp.mayUnmute() {
 		t.Error("the SA-5 stayed muted with its amplifier on")
 	}
 }

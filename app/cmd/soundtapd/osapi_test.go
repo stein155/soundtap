@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/osapi"
 )
 
@@ -46,12 +47,14 @@ func TestCheckOSAPIRefusesOlderOS(t *testing.T) {
 // The reboot hook saves audio preferences and silences the speaker. It leaves confirmation
 // to the next boot: only init.d/soundtap confirms an uploaded app (web/firmware's
 // TestRebootLeavesAnUploadOnTrial runs the route).
-//
-//nolint:paralleltest // changes package-wide state other tests read: amplifier, chordCounting, confirmPending and more
 func TestRebootSpeakerSavesBeforeFade(t *testing.T) {
+	t.Parallel()
+
 	var order []string
 
 	var life lifecycle
+
+	life.amp = hw.NewAmp("", "", "")
 
 	life.cancel = func() { order = append(order, "cancel") }
 	save := func() { order = append(order, "save") }

@@ -719,14 +719,13 @@ func TestTapHoldsBackLongSilence(t *testing.T) {
 // The amp is powered and warm before the mute opens, and on standby the mute closes
 // before the power goes: the order a pop is read from.
 //
-//nolint:paralleltest // swaps package variables other tests read: ampLines, amplifier, sourceTrim
+//nolint:paralleltest // sets the process-wide codecGainReady, which other tests read
 func TestTrackOwnershipPowersBeforeUnmuteAndMutesBeforePowerOff(t *testing.T) {
-	edges := recordAmpLines(t)
-	oldAmp := amplifier
-	amplifier = hw.NewAmp("", "", "test") // a model with an amp-power line
+	// A model with an amp-power line.
+	amp, edges := recordAmpLines(newAmpControl(hw.NewAmp("", "", "test"), filepath.Join(t.TempDir(), "amp-parked")))
 
 	codecGainReady.Store(true)
-	t.Cleanup(func() { amplifier = oldAmp; codecGainReady.Store(false) })
+	t.Cleanup(func() { codecGainReady.Store(false) })
 
 	speaker := speakerstate.New()
 
@@ -756,7 +755,7 @@ func TestTrackOwnershipPowersBeforeUnmuteAndMutesBeforePowerOff(t *testing.T) {
 
 		quiet := slog.New(slog.DiscardHandler)
 		flags := ownershipFlags{shuttingDown: &shuttingDown, ampDemand: &demand, notificationReady: &ready}
-		trackOwnership(ctx, speaker, arb, health, flags, func() {}, quiet)
+		trackOwnership(ctx, speaker, arb, health, amp, flags, func() {}, quiet)
 	}()
 
 	waitEdges := func(want ...string) {
@@ -847,43 +846,45 @@ func TestLogHealthWindowThinsCleanPlayback(t *testing.T) {
 	}
 }
 
-// recordAmpLines swaps the mute and amp-power lines for a recorder of their edges; like
-// the real lines' caches, a repeated value is not an edge.
-func recordAmpLines(t *testing.T) func() []string {
-	t.Helper()
+// ampRecorder is amp with its mute and amp-power lines replaced by a recorder of their
+// edges; like the real lines' caches, a repeated value is not an edge.
+type ampRecorder struct {
+	*ampControl
 
-	var (
-		mu    sync.Mutex
-		edges []string
-	)
+	mu    sync.Mutex
+	last  map[string]string
+	edges []string
+}
 
-	last := map[string]string{}
-	add := func(line, value string) {
-		mu.Lock()
-		defer mu.Unlock()
+func (r *ampRecorder) add(line, value string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-		if last[line] != value {
-			last[line] = value
-			edges = append(edges, value)
-		}
+	if r.last[line] != value {
+		r.last[line] = value
+		r.edges = append(r.edges, value)
 	}
-	old := ampLines
-	ampLines.mute = func(m bool, _ *slog.Logger) {
-		add("mute", map[bool]string{true: "muted", false: "unmuted"}[m])
-	}
-	ampLines.power = func(p bool, _ *slog.Logger) bool {
-		add("power", map[bool]string{true: "amp on", false: "amp off"}[p])
+}
 
-		return true
-	}
+func (r *ampRecorder) setMute(m bool, _ *slog.Logger) {
+	r.add("mute", map[bool]string{true: "muted", false: "unmuted"}[m])
+}
 
-	t.Cleanup(func() { ampLines = old })
+func (r *ampRecorder) setPowered(p bool, _ *slog.Logger) bool {
+	r.add("power", map[bool]string{true: "amp on", false: "amp off"}[p])
 
-	return func() []string {
-		mu.Lock()
-		defer mu.Unlock()
+	return true
+}
 
-		return slices.Clone(edges)
+// recordAmpLines is amp with its lines recorded, and the edges so far.
+func recordAmpLines(amp *ampControl) (*ampRecorder, func() []string) {
+	rec := &ampRecorder{ampControl: amp, mu: sync.Mutex{}, last: map[string]string{}, edges: nil}
+
+	return rec, func() []string {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+
+		return slices.Clone(rec.edges)
 	}
 }
 

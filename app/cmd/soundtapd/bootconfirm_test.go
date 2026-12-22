@@ -296,8 +296,9 @@ func (f *fakeBCO) run() bool {
 		func() bool { return f.guarded }, f.wait, quietLog())
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestKeepBCOInstalledRetriesWithoutOwnApp(t *testing.T) {
+	t.Parallel()
+
 	cut := errFakeCutOff
 
 	fake := &fakeBCO{guarded: false, own: false, results: []error{cut, cut, cut, cut}, busy: 0, tries: 0, waits: nil}
@@ -317,8 +318,9 @@ func TestKeepBCOInstalledRetriesWithoutOwnApp(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestKeepBCOInstalledLeavesOwnAppAlone(t *testing.T) {
+	t.Parallel()
+
 	// A failed flash that left our own app running is not retried: the LAN runs through it.
 	fake := &fakeBCO{guarded: false, own: true, results: []error{errFakeTFTP}, busy: 0, tries: 0, waits: nil}
 	if fake.run() || fake.tries != 1 || len(fake.waits) != 0 {
@@ -336,8 +338,9 @@ func TestKeepBCOInstalledLeavesOwnAppAlone(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestKeepBCOInstalledStopsWithTheDaemon(t *testing.T) {
+	t.Parallel()
+
 	fake := &fakeBCO{guarded: false, own: false, results: []error{errFakeCutOff}, busy: 0, tries: 0, waits: nil}
 
 	stopped := func(context.Context, time.Duration) bool { return false }
@@ -352,9 +355,9 @@ func TestKeepBCOInstalledStopsWithTheDaemon(t *testing.T) {
 
 // RC row 758: on a trial boot, an image that was written but whose app does not come up is
 // not written again; the trial guard decides about the slot. Without the guard it is.
-//
-//nolint:paralleltest // changes package-wide state other tests read: confirmPending
 func TestKeepBCOInstalledLeavesWrittenImageToTheGuard(t *testing.T) {
+	t.Parallel()
+
 	notUp := fmt.Errorf("%w: hung", bco.ErrAppNotUp)
 
 	fake := &fakeBCO{guarded: true, own: false, results: []error{notUp, notUp, notUp}, busy: 0, tries: 0, waits: nil}

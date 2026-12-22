@@ -33,14 +33,16 @@ func newFrontPanel() *panel.Panel {
 
 // startBootScreen starts here rather than with the other panel drivers: its whole job is
 // the window before those exist, and it must also run with -no-audio.
-func startBootScreen(ctx context.Context, disp *display.Manager, wifiConf string, log *slog.Logger) {
+func startBootScreen(
+	ctx context.Context, disp *display.Manager, amp *ampControl, wifiConf string, log *slog.Logger,
+) {
 	goSafe("bootScreen", func() {
 		panel.RunBootScreen(ctx, disp, panel.BootStatus{
 			Up:      daemonUp.Load,
 			Link:    func() hw.Link { return hw.ReadLink(func() bool { return outboundIP() != "" }) },
 			Update:  updatePercent,
 			NetCard: bcoUpdating,
-			Faulted: func() bool { return ampFaulted() },
+			Faulted: amp.faulted,
 			Network: networkName(wifiConf),
 			Quiet:   bootNetQuiet.Store,
 			Setup:   setupChord,
