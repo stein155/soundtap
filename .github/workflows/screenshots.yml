@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Screenshots
+
+# The README screenshots and art for a ref, made on a hosted runner rather than a build host:
+# `make screenshots` (the Makefile's pinned Node and Playwright images) builds the web UI,
+# photographs it with the fake speaker in docs/tools and writes docs/assets with its
+# screenshots.source record. The job uploads docs/assets as an artifact; unpack it over a
+# checkout of the same ref, look at the images and commit docs/assets (RELEASING.md, Steps).
+# Nothing is pushed from here.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to make the screenshots from
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: make screenshots
+      - name: Show what changed against the ref
+        run: git status --short -- docs/assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-assets
+          path: docs/assets
+          if-no-files-found: error

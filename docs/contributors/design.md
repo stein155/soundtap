@@ -520,6 +520,11 @@ flowchart LR
   in `docs/assets/models/`. `make screenshots` makes them again from the checkout's web UI at
   every release ([RELEASING.md](../../RELEASING.md#steps)) and records in
   `docs/assets/screenshots.source` which UI that was.
+- Without Docker at hand, run **Screenshots** (`.github/workflows/screenshots.yml`) by hand
+  with `ref` set to the branch or commit: it runs the same `make screenshots` on a hosted runner,
+  with the same pinned images, and uploads `docs/assets`, images and `screenshots.source`, as the
+  artifact `docs-assets`. Unpack it over a checkout of that ref, look at the images and commit
+  `docs/assets`; the record names the ref's trees, so the release check passes as after a local run.
 - Release rules: [RELEASING.md](../../RELEASING.md) and the [hardware checklist](../hardware/hardware-test.md).
 
 ## 10. Security
