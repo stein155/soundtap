@@ -67,8 +67,7 @@ export async function sendStu(
       xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`));
     xhr.onerror = () => reject(new Error('the connection broke'));
     const form = new FormData();
-    // React Native's FormData sends a file named by its uri; the DOM typing knows only Blob.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- React Native's FormData sends a file named by its uri; the DOM typing knows only Blob
     form.append('filename', {
       uri: stu.uri,
       name: stu.name,

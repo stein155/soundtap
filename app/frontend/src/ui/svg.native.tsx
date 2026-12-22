@@ -9,9 +9,7 @@ import { View, type DimensionValue } from 'react-native';
 import { color as ink } from './tokens';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Pattern, Rect, Stop } from 'react-native-svg';
 
-// react-native-svg's elements each type their own props; this table hands them the DOM's
-// attributes as they come.
-// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
+// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- react-native-svg's elements each type their own props; this table hands them the DOM's attributes as they come
 const NATIVE: Record<string, ComponentType<Record<string, unknown>>> = {
   svg: Svg,
   circle: Circle,
