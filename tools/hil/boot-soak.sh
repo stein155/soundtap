@@ -12,7 +12,8 @@
 # times the first warm reboot after each install: the case that once stalled before init
 # on the ST10 and the Wireless Link. Then <reboots> warm reboots (default 3) through
 # /api/reboot, and <cold boots> power cuts (default 0), each one a step the script asks a
-# person for: cutting the power is not something the speaker can be asked to do. For every
+# person for, or SOUNDTAP_HIL_POWER_CYCLE does through a switched socket (tools/hil/lib.sh):
+# cutting the power is not something the speaker can be asked to do. For every
 # boot it prints one line: seconds until the API answers from the new boot, until the boot
 # confirm, the slot, how the boot before it ended (boot.previous in /api/health:
 # reboot, power loss, a watchdog reset...), U-Boot's boot count it started with
@@ -75,7 +76,7 @@ while [ "${n}" -le "${colds}" ]; do
 	# shellcheck disable=SC2310 # a probe of the speaker: its failure is handled right here
 	hil_boot || hil_fail "no answer from http://${ip}/api/health"
 	old=${boot_id}
-	hil_manual "Cold boot ${n} of ${colds}: cut the speaker's power and wait 10 s. Press Enter as you switch it on again."
+	hil_power_cycle "Cold boot ${n} of ${colds}: cut the speaker's power and wait 10 s. Press Enter as you switch it on again."
 	t0=$(date +%s)
 	# shellcheck disable=SC2310 # a probe of the speaker: its failure is handled right here
 	m=$(measure "${t0}" "${old}") || exit 1

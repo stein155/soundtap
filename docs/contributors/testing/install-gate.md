@@ -257,7 +257,10 @@ production route it ends on the slot it started from, with the candidate rolled 
   reboots into it (a hold each), then, as soon as a boot of that slot answers, asks for a power cut
   and waits for Enter. Cut at once: soundtapd confirms a minute after it starts, and a boot that
   confirms first clears the count, which the script reports as a failure (boot n must read count
-  n). `/api/reboot` cannot do this job: it clears the pending boot count on every request, so
+  n). With a switched socket, set `SOUNDTAP_HIL_POWER_CYCLE` to a command that cuts the power,
+  waits about 10 s and switches it on again; the script runs it for each cut instead of asking
+  (and `boot-soak.sh` for each cold boot). Keep the socket's address and credentials out of the
+  command line you share: let the command read them from a file. `/api/reboot` cannot do this job: it clears the pending boot count on every request, so
   those boots read count 1. This proves the count and the fallback, not the watchdog.
 - **Alpha:** it freezes `soundtapd` (SIGSTOP over SSH) before its confirm, so the kernel
   watchdog resets the board unconfirmed, as a hang would, and it also checks that soundtapd

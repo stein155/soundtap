@@ -25,7 +25,8 @@
 #     other slot and reboots into it through the API (each waits for the key held on the
 #     speaker), and that slot is the one under test. Then, after each boot of it answers
 #     and before soundtapd confirms it a minute after it started, it asks for a power cut
-#     and waits for Enter once the power is back. Cut at once: a boot that confirms first
+#     and waits for Enter once the power is back, or runs SOUNDTAP_HIL_POWER_CYCLE for a
+#     switched socket (tools/hil/lib.sh). Cut at once: a boot that confirms first
 #     clears the count, which the script reports as a failure (boot n reads count n).
 #     /api/reboot cannot make boots unconfirmed: firmware.go clears the pending boot count
 #     on every reboot request. It is used only to enter the slot under test and for the
@@ -131,7 +132,7 @@ while :; do
 	[ "${boot_confirmed}" = false ] || hil_fail "boot ${n} on ${bad} confirmed before the script saw it"
 	[ "${boot_count}" = "${n}" ] || hil_fail "boot ${n} on ${bad} reads boot count ${boot_count:-none}, not ${n}: an earlier cut came after its boot confirm"
 	echo "boot ${n} on ${bad}: cutting the power before soundtapd confirms it"
-	hil_manual "Cut the power of the speaker now (boot ${n}), wait 10 s, switch it on again and press Enter. Cut at once, before the boot confirm."
+	hil_power_cycle "Cut the power of the speaker now (boot ${n}), wait 10 s, switch it on again and press Enter. Cut at once, before the boot confirm."
 done
 [ "${n}" = 4 ] || hil_fail "fell back after ${n} unconfirmed boots, not 4"
 good=${boot_slot}

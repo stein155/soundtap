@@ -22,6 +22,9 @@
 #   SOUNDTAP_HIL_CONSOLE_LOG  where that log goes (default hil-console-<time>.log)
 #   SOUNDTAP_HIL_POLL     seconds between two looks at the speaker (default 5)
 #   SOUNDTAP_HIL_TIMEOUT  seconds a boot or a boot confirm may take (default 300)
+#   SOUNDTAP_HIL_POWER_CYCLE  a shell command that cuts the speaker's power and restores
+#                         it (a switched socket), run for each power cut instead of asking
+#                         a person; it must not print secrets, its output goes to stderr
 #
 # Needs curl and python3 (for the JSON) on the machine that runs it.
 
@@ -176,6 +179,19 @@ hil_prompt_hold() {
 hil_manual() {
 	printf '\n>>> %s\n' "$1" >&2
 	read -r _ || hil_fail "no answer to the manual step"
+}
+
+# hil_power_cycle <instruction>: cuts the speaker's power and restores it. With
+# SOUNDTAP_HIL_POWER_CYCLE set, that command does it (a switched socket); it must cut the
+# power, wait about 10 s, switch it on again and return, and its failure fails the run.
+# Otherwise the instruction asks a person, as hil_manual does.
+hil_power_cycle() {
+	if [ -z "${SOUNDTAP_HIL_POWER_CYCLE:-}" ]; then
+		hil_manual "$1"
+		return
+	fi
+	echo "power cycle through SOUNDTAP_HIL_POWER_CYCLE" >&2
+	sh -c "${SOUNDTAP_HIL_POWER_CYCLE}" </dev/null >&2 || hil_fail "SOUNDTAP_HIL_POWER_CYCLE failed"
 }
 
 # hil_fail <message>: stops the run, with the console's last lines when there is one.

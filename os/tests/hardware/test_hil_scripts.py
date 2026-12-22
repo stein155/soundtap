@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT / "tools/ci"))
 from fake_speaker import FakeSpeaker, serve  # noqa: E402
 
 PROMPT = ">>> Hold a button on the speaker now"
+# What the stand-in for a switched socket prints; the test cuts the fake's power on it.
+CYCLE = "socket: power cycle"
 
 
 class Run:
@@ -32,7 +34,7 @@ class Run:
                  hold: bool = True, hold_after: float = 0.0) -> None:
         """Run `script` with `args` to the end, holding the key `hold_after` seconds after each prompt if `hold`."""
         self.sp = sp
-        self.prompts, self.manual, self.err, self.out = 0, 0, [], []
+        self.prompts, self.manual, self.cycles, self.err, self.out = 0, 0, 0, [], []
         self.hold, self.hold_after = hold, hold_after
         self.proc = subprocess.Popen(["sh", str(HIL / script), *args], env=env,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -48,6 +50,10 @@ class Run:
                 self.prompts += 1
                 if self.hold:
                     threading.Timer(self.hold_after, sp.press).start()
+            elif line.startswith(CYCLE):
+                self.cycles += 1  # the switched socket's command, which waits for it
+                sp.tick()
+                sp.power_cut()
             elif line.startswith((">>> Cold boot", ">>> Cut the power")):
                 self.manual += 1
                 time.sleep(self.hold_after)
@@ -197,6 +203,25 @@ class HilScriptTest(unittest.TestCase):
         self.assertEqual(sp.selected, "PING")
         # Holds: the install, the reboot into it, the final reboot; four power cuts asked for.
         self.assertEqual((run.prompts, run.manual), (3, 4))
+
+    def test_rollback_cuts_the_power_through_the_socket_command(self) -> None:
+        """With SOUNDTAP_HIL_POWER_CYCLE the four cuts run that command and ask nobody."""
+        sp, addr = self.speaker(confirm_after=2.0)
+        env = self.env(SOUNDTAP_HIL_POWER_CYCLE=f"echo '{CYCLE}'; sleep 0.3")
+        run = Run(sp, "rollback-check.sh", addr, str(self.stu), env=env)
+        self.assertEqual(run.code, 0, run.stderr + run.stdout)
+        self.assertIn("PASS: PONG -> PING, kept after a reboot", run.stdout)
+        self.assertEqual((run.prompts, run.manual, run.cycles), (3, 0, 4))
+        self.assertEqual(sp.boots, ["PONG"] * 4 + ["PING", "PING"])
+
+    def test_a_failing_socket_command_fails_the_run(self) -> None:
+        """A power cycle command that fails stops the run at the first cut."""
+        sp, addr = self.speaker(confirm_after=2.0)
+        run = Run(sp, "rollback-check.sh", addr, str(self.stu),
+                  env=self.env(SOUNDTAP_HIL_POWER_CYCLE="exit 3"))
+        self.assertEqual(run.code, 1)
+        self.assertIn("FAIL: SOUNDTAP_HIL_POWER_CYCLE failed", run.stderr)
+        self.assertEqual(sp.boots, ["PONG"])
 
     def test_a_log_on_stderr_keeps_what_came_before_a_gated_request(self) -> None:
         """A run whose stderr goes to a file keeps its lines: the gated request's body is appended, not reopened."""
