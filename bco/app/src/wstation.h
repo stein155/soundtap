@@ -9,7 +9,7 @@
 
 #define WSTATION_AUTH_SIZE (8 + 0xc4 + 6)
 
-static int wstation_has_1mbps(const uint8_t *ies, size_t len)
+static inline int wstation_has_1mbps(const uint8_t *ies, size_t len)
 {
     int found = 0;
     if (!ies && len)
@@ -29,7 +29,7 @@ static int wstation_has_1mbps(const uint8_t *ies, size_t len)
 /* Data-frame rate chain: the AP's rates (IEs 1 and 50, 500 kb/s units) from the fastest down, up to
  * eight, the last repeated, as stock's StaRateSetData (09:09, e.g. 54 48 36 24 18 12 11 9). The core
  * steps down the chain on retries. Returns 0 when the AP lists no rate. */
-static int wstation_rate_chain(const uint8_t *ies, size_t len, uint8_t out[8])
+static inline int wstation_rate_chain(const uint8_t *ies, size_t len, uint8_t out[8])
 {
     unsigned n = 0, prev = 0x80;
     for (;;) { /* next rate below prev: n passes over the IEs, n <= 8 */
@@ -50,7 +50,7 @@ static int wstation_rate_chain(const uint8_t *ies, size_t len, uint8_t out[8])
     return n != 0;
 }
 
-static int wstation_unicast(const uint8_t mac[6])
+static inline int wstation_unicast(const uint8_t mac[6])
 {
     unsigned any = 0;
     if (!mac || (mac[0] & 1))
@@ -63,8 +63,8 @@ static int wstation_unicast(const uint8_t mac[6])
 /* Stock builder/submit layout: descriptor at alloc+8, body at descriptor+0xc4.
  * Rate is provided by the scanned peer's supported basic rates, never guessed here.
  * Caller supplies the device MAC and its configured BSSID, not arbitrary frame fields. */
-static int wstation_auth(volatile uint8_t *buf, size_t size, const uint8_t own[6],
-                         const uint8_t bssid[6], const uint8_t rates[8])
+static inline int wstation_auth(volatile uint8_t *buf, size_t size, const uint8_t own[6],
+                                const uint8_t bssid[6], const uint8_t rates[8])
 {
     if (!buf || size < WSTATION_AUTH_SIZE || !rates ||
         !wstation_unicast(own) || !wstation_unicast(bssid))
@@ -113,10 +113,10 @@ static int wstation_auth(volatile uint8_t *buf, size_t size, const uint8_t own[6
 /* The largest body the fixed layout can make: a 32-byte SSID and the longest security IE. 64
  * rejected every SSID over 20 bytes; the caller's buffer size is still checked separately. */
 #define WSTATION_ASSOC_MAXBODY (4u + (2u + 32u) + (2u + 8u) + (2u + 4u) + WSTATION_IE_MAX)
-static int wstation_assoc(volatile uint8_t *buf, size_t size, const uint8_t own[6],
-                          const uint8_t bssid[6], const uint8_t rates[8],
-                          const char *ssid, unsigned ssidlen, uint16_t ap_caps,
-                          const uint8_t *ie, unsigned ielen, int privacy)
+static inline int wstation_assoc(volatile uint8_t *buf, size_t size, const uint8_t own[6],
+                                 const uint8_t bssid[6], const uint8_t rates[8],
+                                 const char *ssid, unsigned ssidlen, uint16_t ap_caps,
+                                 const uint8_t *ie, unsigned ielen, int privacy)
 {
     static const uint8_t srates[8] = {0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24};
     static const uint8_t erates[4] = {0x30, 0x48, 0x60, 0x6c};
@@ -178,9 +178,9 @@ static int wstation_assoc(volatile uint8_t *buf, size_t size, const uint8_t own[
  * addr3 = da (AP for unicast, ff..ff for a broadcast such as DHCP). body = LLC/SNAP + payload.
  * Returns body length, 0 on reject. */
 #define WSTATION_DATA_MAXBODY 1508u /* SNAP + 1500-byte IPv4 MTU */
-static int wstation_data(volatile uint8_t *buf, size_t size, const uint8_t own[6],
-                         const uint8_t bssid[6], const uint8_t da[6], const uint8_t rates[8],
-                         uint16_t ethertype, const uint8_t *payload, unsigned plen, int protect)
+static inline int wstation_data(volatile uint8_t *buf, size_t size, const uint8_t own[6],
+                                const uint8_t bssid[6], const uint8_t da[6], const uint8_t rates[8],
+                                uint16_t ethertype, const uint8_t *payload, unsigned plen, int protect)
 {
     if (!buf || !rates || !da || !payload || !plen ||
         !wstation_unicast(own) || !wstation_unicast(bssid))
@@ -219,9 +219,9 @@ static int wstation_data(volatile uint8_t *buf, size_t size, const uint8_t own[6
  * 0x13 = 1 (TX_RAW) so the core sends it as it is (bco/wild/fw xport.c); d[0x12] = 1 for EAPOL as in
  * wstation_data. addr3 = da. Returns the body length, 0 on reject. */
 #define WSTATION_RAW_MAXBODY (WSTATION_DATA_MAXBODY + 20u) /* + a TKIP IV, Michael MIC and ICV */
-static int wstation_raw(volatile uint8_t *buf, size_t size, const uint8_t own[6], const uint8_t bssid[6],
-                        const uint8_t da[6], const uint8_t rates[8], int eapol, const uint8_t *body,
-                        unsigned blen)
+static inline int wstation_raw(volatile uint8_t *buf, size_t size, const uint8_t own[6], const uint8_t bssid[6],
+                               const uint8_t da[6], const uint8_t rates[8], int eapol, const uint8_t *body,
+                               unsigned blen)
 {
     if (!buf || !rates || !da || !body || !blen || blen > WSTATION_RAW_MAXBODY ||
         size < 8 + WSTATION_ASSOC_HDR + blen || !wstation_unicast(own) || !wstation_unicast(bssid))
@@ -252,9 +252,9 @@ static int wstation_raw(volatile uint8_t *buf, size_t size, const uint8_t own[6]
 /* One EAPOL-Key data frame to the AP (4-way msg2/msg4): ethertype 0x888e, addr3 = AP.
  * Thin wrapper over wstation_data. Returns body length, 0 on reject. */
 #define WSTATION_EAPOL_MAXBODY 200u
-static int wstation_eapol(volatile uint8_t *buf, size_t size, const uint8_t own[6],
-                          const uint8_t bssid[6], const uint8_t rates[8],
-                          const uint8_t *eapol, unsigned eaplen)
+static inline int wstation_eapol(volatile uint8_t *buf, size_t size, const uint8_t own[6],
+                                 const uint8_t bssid[6], const uint8_t rates[8],
+                                 const uint8_t *eapol, unsigned eaplen)
 {
     if (eaplen > WSTATION_EAPOL_MAXBODY - 8)
         return 0;
@@ -265,9 +265,9 @@ static int wstation_eapol(volatile uint8_t *buf, size_t size, const uint8_t own[
  * in the same pool-header/descriptor/save layout as the station frames above. fc is the frame
  * control field (type, subtype, flags); a nonzero et puts an LLC/SNAP header for that ethertype
  * before the body. The transmitter address is always own. Returns the body length, 0 on reject. */
-static int wframe(volatile uint8_t *buf, size_t size, unsigned fc, const uint8_t a1[6],
-                  const uint8_t own[6], const uint8_t a3[6], const uint8_t rates[8], unsigned et,
-                  const uint8_t *body, unsigned blen)
+static inline int wframe(volatile uint8_t *buf, size_t size, unsigned fc, const uint8_t a1[6],
+                         const uint8_t own[6], const uint8_t a3[6], const uint8_t rates[8], unsigned et,
+                         const uint8_t *body, unsigned blen)
 {
     unsigned n = (et ? 8 : 0) + blen;
     if (!buf || !a1 || !a3 || !rates || (blen && !body) || !wstation_unicast(own) ||

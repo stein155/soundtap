@@ -12,8 +12,8 @@ dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 # Pinned by digest (multi-arch index) so a new gcc:13 cannot change what passes.
 IMAGE=gcc:13@sha256:16ae525998c94df36a116c191524256b1d46e72d7a0e9aaf6c153455e40eb5b8
 docker run --rm -v "${dir}":/w:ro -w /w "${IMAGE}" sh -eu -c '
-flags="-std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-parameter
-	-Wno-sign-compare -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -no-pie
+flags="-std=gnu11 -O1 -g -Wall -Wextra -Werror -Wno-unused-parameter
+	-Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -no-pie
 	-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
 export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0 UBSAN_OPTIONS=print_stacktrace=1
 for t in tests/*_test.c; do

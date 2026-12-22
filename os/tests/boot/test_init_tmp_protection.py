@@ -41,21 +41,32 @@ class TmpProtection(unittest.TestCase):
 
 
 class TmpMount(unittest.TestCase):
-    """mount_tmp tells a /tmp the kernel already mounted from storage that is missing."""
+    """mount_tmp caps a /tmp the kernel already mounted and tells storage that is missing."""
 
-    def run_mount_tmp(self, mounts: str, mount_rc: int) -> tuple[str, str]:
-        """Run mount_tmp with a mount that exits mount_rc and /proc/mounts holding mounts."""
+    def run_mount_tmp(self, mounts: str, mount_rc: int, remount_rc: int = 1) -> tuple[str, str]:
+        """Run mount_tmp with /proc/mounts holding mounts and a mount that exits mount_rc, remount_rc for a remount.
+
+        The recorded mount calls are left in self.calls.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             init = InitScript(tmp)
-            init.stub("mount", f"exit {mount_rc}")
+            init.stub("mount", f'case "$*" in *remount*) exit {remount_rc} ;; esac; exit {mount_rc}')
             (init.proc / "mounts").write_text(mounts)
             done = init.run('TMP_DIR=/tmp; mount_tmp; echo "rc=$?"')
+            self.calls = init.calls()
             return done.stdout, init.log.read_text() if init.log.exists() else ""
 
-    def test_a_tmp_the_kernel_mounted_is_not_a_warning(self) -> None:
-        """A failed mount with /tmp already a tmpfs logs nothing."""
-        out, log = self.run_mount_tmp("tmpfs /tmp tmpfs rw 0 0\n", 1)
+    def test_a_tmp_the_kernel_mounted_gets_the_cap(self) -> None:
+        """A failed mount with /tmp already a tmpfs remounts it with the size cap and logs nothing."""
+        out, log = self.run_mount_tmp("tmpfs /tmp tmpfs rw 0 0\n", 1, 0)
         self.assertEqual((out, log), ("rc=0\n", ""))
+        self.assertEqual(self.calls[-1], "mount -o remount,mode=1777,size=32m /tmp")
+
+    def test_a_failed_remount_is_logged_and_boot_goes_on(self) -> None:
+        """When the remount fails too, the uncapped tmpfs is logged and mount_tmp still returns 0."""
+        out, log = self.run_mount_tmp("tmpfs /tmp tmpfs rw 0 0\n", 1, 1)
+        self.assertIn("rc=0", out)
+        self.assertIn("WARNING: /tmp stays the tmpfs already there, without mode=1777,size=32m", log)
 
     def test_missing_storage_is_logged_and_boot_goes_on(self) -> None:
         """A failed mount with nothing on /tmp logs a warning and still returns 0."""

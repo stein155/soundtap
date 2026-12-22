@@ -16,7 +16,7 @@
 #   go-race   make test-go-race   go test -race
 #   python    make test-python    the Python tests in os/tests and recovery/tests
 #   firewall  make test-firewall  the production firewall in a network namespace
-#   bco       make test-bco       the BCO app's and WiLD core's C tests, the first stage
+#   bco       make test-bco       the C tests: BCO app, WiLD core, first stage, recovery loader
 #   vuln      make vuln           govulncheck and npm audit
 #
 # One step runs in the foreground with its output as it comes (a CI job). Several run at

@@ -18,8 +18,9 @@ receive rings wait, so it is a bench build only, flashed by hand with `bcoflash`
 +0x28 = 2, the 0xb0-byte header).
 
 `make test-bco` (part of `make test`; CI's `bco` job) runs the host unit tests and the first
-stage's bring-up trace. The tests cover the app (`tests/`) and our WiLD core
-(`bco/wild/fw/tests/`). The core's sources build unchanged on the host, under ASan and UBSan:
+stage's bring-up trace, and also the recovery loader's self-checks (`recovery/loader`). The
+tests cover the app (`tests/`) and our WiLD core (`bco/wild/fw/tests/`). The core's sources
+build unchanged on the host, under ASan and UBSan:
 `bco/wild/fw/tests/host.h` maps its register block and mailbox at their own addresses (linked
 without PIE, so its 32-bit addresses reach every global), and `bco/wild/fw/tests/core_sim.h`
 puts a simulated host (rings, DMA), MAC (receive area, FIQ, TX-done, ACKs) and RF bus around

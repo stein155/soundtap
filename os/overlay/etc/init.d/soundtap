@@ -117,9 +117,10 @@ printf '%s\n' "${rstst}" >"${RUN_DIR}/reset-status" || log "WARNING: reset statu
 	|| log "WARNING: reset status not cleared; the next boot reads this one's too"
 }
 
-# Mount the capped /tmp. A failure is harmless only when something already sits on /tmp (the
-# kernel's own mount); otherwise boot goes on with /tmp on the root filesystem, as before, and
-# the log says so. Never fails: a speaker must boot either way.
+# Mount a capped tmpfs. When that fails over a tmpfs already there (the kernel's own mount),
+# remount it with the options so the cap still holds; otherwise boot goes on with the path on
+# the root filesystem, as before. Each fallback that leaves the cap off is logged. Never
+# fails: a speaker must boot either way.
 mount_tmpfs() {
 mountpoint=$1
 options=$2
@@ -129,11 +130,16 @@ found=
 while read -r _ target fstype _; do
 	if [ "${target}" = "${mountpoint}" ]; then
 		found=1
-		[ "${fstype}" = tmpfs ] || log "WARNING: ${mountpoint} has unexpected filesystem ${fstype}" || true
 		break
 	fi
 done <"${PROC_DIR}/mounts" || true
-[ -n "${found}" ] || log "WARNING: ${mountpoint} tmpfs mount failed and nothing is mounted there; using the root filesystem" || true
+if [ -z "${found}" ]; then
+	log "WARNING: ${mountpoint} tmpfs mount failed and nothing is mounted there; using the root filesystem" || true
+elif [ "${fstype}" != tmpfs ]; then
+	log "WARNING: ${mountpoint} has unexpected filesystem ${fstype}" || true
+elif ! mount -o "remount,${options}" "${mountpoint}"; then
+	log "WARNING: ${mountpoint} stays the tmpfs already there, without ${options}" || true
+fi
 return 0
 }
 

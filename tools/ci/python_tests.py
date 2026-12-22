@@ -6,8 +6,8 @@
 
     python_tests.py [jobs]   (from the repository root)
 
-Each class runs as `python3 -B -m unittest discover -s <os/tests or recovery/tests> -p <file> -k <class>.*`, the
-same discovery and import path as one run over the whole tree; a file that does not load runs
+Each class runs as `python3 -B -m unittest discover -s <file's directory> -t <os/tests or recovery/tests> -p <file>
+-k <class>.*`, the same import path as one run over the whole tree; a file that does not load runs
 whole, so its error shows. The classes of the largest files start first. A passing class prints
 one line; a failing one prints its whole output. Exits 1 when one fails (make test-python).
 """
@@ -32,7 +32,7 @@ def ids(suite: unittest.TestSuite) -> list[str]:
 
 def units(path: Path, top: str) -> list[tuple[Path, str, str | None]]:
     """Return the test classes of one file under top as -k patterns, or the whole file (None) when it does not load."""
-    found = ids(unittest.TestLoader().discover(top, pattern=path.name, top_level_dir=top))
+    found = ids(unittest.TestLoader().discover(str(path.parent), pattern=path.name, top_level_dir=top))
     if not found or any(i.startswith("unittest.") for i in found):
         return [(path, top, None)]
     return [(path, top, c + ".*") for c in sorted({i.rsplit(".", 1)[0] for i in found})]
@@ -41,7 +41,8 @@ def units(path: Path, top: str) -> list[tuple[Path, str, str | None]]:
 def run(path: Path, top: str, cls: str | None) -> tuple[str, int, float, str]:
     """Run one test class (or file); return its name with its exit status, seconds and output."""
     start = time.monotonic()
-    p = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", top, "-p", path.name, *(["-k", cls] if cls else [])],
+    p = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", str(path.parent), "-t", top, "-p", path.name,
+                        *(["-k", cls] if cls else [])],
                        cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     name = str(path.relative_to(ROOT / top)) + (f" {cls[:-2].rsplit('.', 1)[1]}" if cls else "")
     return name, p.returncode, time.monotonic() - start, p.stdout
@@ -58,11 +59,7 @@ def main() -> int:
         return 1
     files = sorted((f for paths in by_top.values() for f in paths), key=lambda f: f.stat().st_size, reverse=True)
     sys.path.insert(0, str(ROOT / "os/tests"))
-    patterns = {}
-    for f in files:
-        top = next(top for top in tops if f.is_relative_to(ROOT / top))
-        patterns.setdefault((top, f.name), f)
-    todo = [u for (top, _), f in patterns.items() for u in units(f, top)]
+    todo = [u for f in files for u in units(f, next(top for top in tops if f.is_relative_to(ROOT / top)))]
     failed, ran = [], 0
     with ThreadPoolExecutor(jobs) as pool:
         for done in as_completed([pool.submit(run, *u) for u in todo]):

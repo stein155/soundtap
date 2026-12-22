@@ -21,10 +21,10 @@ for t in tests/*_test.c; do
 	wifi_poll|wifi_roam) extra="-no-pie -DWILD_OWN" ;; # the same, with the defines of the shipped image
 	*) extra= ;;
 	esac
-	# These include headers (wstation.h, wring.h, persparam.h, wifi.c) with static helpers
-	# they do not all call; the rest build without the suppression, so a dead function there fails.
+	# These include wifi.c without WILD_OWN (the shipped define), so its core loader goes unused;
+	# every other test builds without the suppression, so a dead function there fails.
 	case $name in
-	air_fuzz|assoc|mgmt|netcard|station_auth|tx_status|wifi_join|wifi_poll|wifi_roam|wifi_rx_fuzz) warn=-Wno-unused-function ;;
+	wifi_join|wifi_rx_fuzz) warn=-Wno-unused-function ;;
 	*) warn= ;;
 	esac
 	echo "== $name"

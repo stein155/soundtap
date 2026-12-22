@@ -76,7 +76,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 .DEFAULT_GOAL := all
 
 .PHONY: all lint-license-hashes help os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
-	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
+	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
 	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
 all: os
@@ -104,7 +104,8 @@ help:
 		'  make test-e2e    Frontend end to end: Playwright against the demo speaker (docs/tools)' \
 		'  make update-e2e-screens  New reference shots for test-e2e'"'"'s screenshot comparison' \
 		'  make test-shell  Python and shell tests in os/tests and recovery/tests: test-python, test-firewall' \
-		'  make test-bco    C: the BCO app'"'"'s and WiLD core'"'"'s host tests, the first stage (bco/)' \
+		'  make test-bco    C: the BCO app'"'"'s and WiLD core'"'"'s host tests, the first stage (bco/),' \
+		'                   the recovery loader'"'"'s self-checks (recovery/loader)' \
 		'                   Test map: docs/contributors/testing/README.md' \
 		'  make vuln        Known vulnerabilities: govulncheck (Go), npm audit (UI) (needs network)' \
 		'  make builder     Build the pinned Linux host environment'
@@ -296,7 +297,7 @@ image-check:
 	@python3 "$(ROOT)/os/support/tool_commands.py" "$(OUTPUT)/target"
 	@python3 "$(ROOT)/os/support/check_provenance.py" --rootfs "$(OUTPUT)/target"
 
-LINT_FAST := lint-shell lint-go lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-license-hashes lint-image-pins lint-todo lint-reuse kernel-config-check
+LINT_FAST := lint-shell lint-go lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-license-hashes lint-image-pins lint-todo lint-reuse kernel-config-check
 lint: $(LINT_FAST) external-tree-check
 
 # Everything lint runs except the checks that need the Buildroot submodule, so a fresh
@@ -374,6 +375,10 @@ test-bco:
 		arm-none-eabi-gcc $$flags -Wl,-T,/src/first.ld /src/src/start.S /src/src/first.c -o /tmp/first.elf && \
 		arm-none-eabi-objcopy -O binary /tmp/first.elf /tmp/first.bin && \
 		python3 /src/check-first-init.py /tmp/first.bin'
+	@$(DOCKER) build -q -t soundtap-rom-usb-loader:bookworm -f "$(ROOT)/recovery/loader/Dockerfile.loader" \
+		"$(ROOT)/recovery/loader" >/dev/null
+	@$(DOCKER) run --rm -v "$(ROOT)/recovery/loader:/src:ro" soundtap-rom-usb-loader:bookworm \
+		sh -euc 'cp -a /src /tmp/l && make -C /tmp/l clean test'
 
 # Known vulnerabilities in what ships, against today's databases, so a commit that passed
 # yesterday can fail today: govulncheck reports the vulnerable code soundtapd actually calls,
@@ -423,6 +428,27 @@ lint-go:
 		-v soundtap-gomod:/go/pkg/mod -v soundtap-golangci-cache:/root/.cache \
 		$(GOLANGCI_IMAGE) golangci-lint run ./... || status=$$?; \
 		rm -f "$(ROOT)/app/internal/web/dist/.lint"; exit $$status
+
+# Production Go that no main package reaches, on linux/arm and on darwin/arm64 (-dev), fails:
+# code that only tests call gives false coverage. The test-helper packages are left out, and
+# DEADCODE_KEEP names the test oracles kept on purpose (tables a test holds another list to).
+# A name there that deadcode no longer reports fails too, so the list stays exact. The recipe
+# installs deadcode on each run, so it needs network; Go's checksum database pins the module.
+DEADCODE_VERSION := v0.54.0
+DEADCODE_KEEP := internal/counters.Reset internal/hw.KeypadLines internal/hw/model.ForVariant \
+	internal/install.PackageModule internal/lpm.Choice.Keep internal/panel.Untranslated internal/release.Sign \
+	internal/web/apierror.Codes oled.PanelLines oled/screen.Has oled/screen.TitleLines
+lint-deadcode: go-dist
+	@$(GO_RUN) sh -euc 'go install golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION); export LC_ALL=C; \
+		for t in linux/arm darwin/arm64; do \
+			GOOS=$${t%/*} GOARCH=$${t#*/} /go/bin/deadcode ./... >/tmp/raw; sort /tmp/raw >/tmp/$${t%/*}; done; \
+		comm -12 /tmp/linux /tmp/darwin | sed -E "s|/[^/]+\.go:[0-9]+:[0-9]+: unreachable func: |.|" \
+			| grep -vE "^internal/(dbustest|flash/flashtest|testexec|ubootenv/ubootenvtest|wpactrl/wpactrltest)\." \
+			| sort >/tmp/dead || true; \
+		printf "%s\n" $(DEADCODE_KEEP) | sort >/tmp/keep; \
+		comm -23 /tmp/dead /tmp/keep | sed "s/^/no main package reaches /" >/tmp/out; \
+		comm -13 /tmp/dead /tmp/keep | sed "s/^/DEADCODE_KEEP lists a function deadcode no longer reports (reached, moved or deleted): /" >>/tmp/out; \
+		cat /tmp/out; test ! -s /tmp/out'
 
 lint-python:
 	@docker run --rm -v "$(ROOT):/w" -w /w $(PYTHON_IMAGE) \

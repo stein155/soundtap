@@ -57,7 +57,7 @@ static unsigned char h_rx[NRX][RXBUF] __attribute__((aligned(8)));
 static unsigned char h_tx[4][TXFBUF] __attribute__((aligned(8)));
 static struct ring H_cmd, H_evt, H_frm[4], H_sup;
 
-static void host_ring(struct ring *r, void *buf, unsigned size, unsigned esize, unsigned nch)
+static inline void host_ring(struct ring *r, void *buf, unsigned size, unsigned esize, unsigned nch)
 {
     ring_init(r, (unsigned)(uintptr_t)buf, size, esize, nch);
     r->core_base = r->base; /* the core's DMA addresses are our pointers */
@@ -67,7 +67,7 @@ static void host_ring(struct ring *r, void *buf, unsigned size, unsigned esize, 
 static unsigned dma_jobs, dma_fail_local, dma_fail_n;
 
 /* Power-on state of every module (the core's .bss is zeroed at reset). */
-static void sim_reset(void)
+static inline void sim_reset(void)
 {
     memset(pkey, 0, sizeof pkey), memset(gkey, 0, sizeof gkey), memset(peer, 0, sizeof peer);
     privacy = 0;
@@ -93,7 +93,7 @@ static void sim_reset(void)
     tunes = tune_band = tune_chan = delayed = 0;
 }
 
-static void sim_init(void)
+static inline void sim_init(void)
 {
     static struct hostblocks hb;
     sim_reset();
@@ -113,7 +113,7 @@ static void sim_init(void)
 
 /* The host DMA engine: one job, then its completion interrupt. The next dma_fail_n jobs on the
  * local address dma_fail_local copy nothing and end with the error status instead. */
-static void sim_dma(void)
+static inline void sim_dma(void)
 {
     while (dma_busy) {
         void *local = (void *)(uintptr_t)REG(R_DMA_LOCAL), *host = (void *)(uintptr_t)REG(R_DMA_HOST);
@@ -138,7 +138,7 @@ static void sim_dma(void)
 }
 
 /* Main-loop iterations with the DMA engine serving every job they start. */
-static void pump(unsigned polls)
+static inline void pump(unsigned polls)
 {
     while (polls--) {
         xport_poll();
@@ -148,7 +148,7 @@ static void pump(unsigned polls)
 }
 
 /* A kind-1 command record from the host: {1, -, len + 8} {type} {module | src << 16} payload. */
-static void host_cmd(unsigned type, unsigned module, unsigned src, const void *payload, unsigned len)
+static inline void host_cmd(unsigned type, unsigned module, unsigned src, const void *payload, unsigned len)
 {
     unsigned w[3 + 80] = {0};
     unsigned n = 3 + (len + 3) / 4, slot;
@@ -173,7 +173,7 @@ struct event {
 static struct event ev[64];
 static unsigned nev;
 
-static void host_events(void)
+static inline void host_events(void)
 {
     unsigned slot;
     while (ring_avail(&H_evt, 1) >= 3) {
@@ -200,7 +200,7 @@ static void host_events(void)
     }
 }
 
-static struct event *find_event(unsigned type)
+static inline struct event *find_event(unsigned type)
 {
     for (unsigned i = 0; i < nev && i < 64; i++)
         if (ev[i].type == type)
@@ -211,7 +211,7 @@ static struct event *find_event(unsigned type)
 /* ---- receive: host buffers on the sup ring, frames from the air ---- */
 static unsigned rx_supplied;
 
-static void host_supply(unsigned i)
+static inline void host_supply(unsigned i)
 {
     unsigned slot;
     if (!ring_take(&H_sup, 0, 1, &slot)) {
@@ -232,7 +232,7 @@ struct rxd {
 };
 
 /* Take one delivered buffer back from the core, or 0. */
-static int host_rx(struct rxd *d)
+static inline int host_rx(struct rxd *d)
 {
     unsigned slot;
     if (!ring_avail(&H_sup, 3))
@@ -252,7 +252,7 @@ static int host_rx(struct rxd *d)
 #define ST_IN 4u
 #define ST_ADDR 0x40000u
 #define ST_FCS 0x400000u
-static void air_put(const unsigned char *f, unsigned len, signed char rssi, unsigned rate)
+static inline void air_put(const unsigned char *f, unsigned len, signed char rssi, unsigned rate)
 {
     unsigned ptr = REG(0x644) & 0xffff;
     unsigned char *e = (unsigned char *)rxarea + ptr;
@@ -263,7 +263,7 @@ static void air_put(const unsigned char *f, unsigned len, signed char rssi, unsi
     memcpy(e + 8, f, n < room ? n : room);
 }
 
-static void air_fiq(unsigned fc, unsigned st)
+static inline void air_fiq(unsigned fc, unsigned st)
 {
     REG(0x630) = fc;
     REG(0x620) = st;
@@ -271,15 +271,15 @@ static void air_fiq(unsigned fc, unsigned st)
     REG(0x620) = 0;
 }
 
-static void air_rx(const unsigned char *f, unsigned len, unsigned st)
+static inline void air_rx(const unsigned char *f, unsigned len, unsigned st)
 {
     air_put(f, len, -60, 11);
     air_fiq(f[0], st);
 }
 
 /* An 802.11 header: frame control, duration 0, three addresses, sequence 0. */
-static unsigned hdr(unsigned char *f, unsigned fc, unsigned flags, const unsigned char *a1,
-                    const unsigned char *a2, const unsigned char *a3)
+static inline unsigned hdr(unsigned char *f, unsigned fc, unsigned flags, const unsigned char *a1,
+                           const unsigned char *a2, const unsigned char *a3)
 {
     memset(f, 0, 24);
     f[0] = fc, f[1] = flags;
@@ -295,8 +295,8 @@ static const unsigned char BCAST[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
  * descriptor copy at +0x94 with the on-air header at +0xac and the body at +0xcc (wstation.h). */
 static unsigned char host_desc13; /* descriptor byte 0x13 of the next host_tx (1: TX_RAW) */
 static unsigned char host_rate0;  /* descriptor byte 4: the fastest rate of its chain, 0 = none */
-static void host_tx(unsigned q, unsigned b, const unsigned char *h24, const void *body,
-                    unsigned body_len, unsigned peer, unsigned dest)
+static inline void host_tx(unsigned q, unsigned b, const unsigned char *h24, const void *body,
+                           unsigned body_len, unsigned peer, unsigned dest)
 {
     unsigned slot;
     unsigned char *buf = h_tx[b];
@@ -317,7 +317,7 @@ static void host_tx(unsigned q, unsigned b, const unsigned char *h24, const void
 }
 
 /* A completed TX record back on the host: its buffer and status, or 0. */
-static int host_tx_done(unsigned q, unsigned *buf, unsigned *status)
+static inline int host_tx_done(unsigned q, unsigned *buf, unsigned *status)
 {
     unsigned slot;
     if (!ring_avail(&H_frm[q], 3))
@@ -333,7 +333,7 @@ static int host_tx_done(unsigned q, unsigned *buf, unsigned *status)
 }
 
 /* The MAC finished sending what queue 9 holds: the TX-done FIQ. */
-static void air_tx_done(void)
+static inline void air_tx_done(void)
 {
     REG(0x620) = 0x200 | 9u << 24;
     mac_fiq();
@@ -341,7 +341,7 @@ static void air_tx_done(void)
 }
 
 /* The AP's ACK to us (14 bytes with FCS). */
-static void air_ack(void)
+static inline void air_ack(void)
 {
     unsigned char f[10] = {0xd4, 0};
     memcpy(f + 4, OWN, 6);

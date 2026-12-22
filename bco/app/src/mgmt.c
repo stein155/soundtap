@@ -133,11 +133,10 @@ static unsigned last_len, last_key; /* type << 16 | seq; 0 = nothing kept */
 
 /* Replies kept for a resend of the same type and seq. These state changes are not kept and run
  * again on a resend: SCAN with MGMT_SCAN_START, FLOW, SET_REGDOM, AP_BEACON, WILD_WRITE and
- * WILD_BOOT. Types 18 to 20 were the retired SAE messages and now reply 0xff. */
+ * WILD_BOOT. */
 static int caches_reply(unsigned type)
 {
-    return type == 3 || type == 4 || type == 6 || type == 7 || type == 15 || type == 18 || type == 19 ||
-           type == 20;
+    return type == 3 || type == 4 || type == 6 || type == 7 || type == 15;
 }
 
 unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)

@@ -49,7 +49,7 @@ class PythonTestsRunnerTest(unittest.TestCase):
             return result, output.getvalue()
 
     def test_duplicate_basename_runs_each_class_once(self) -> None:
-        """A shared filename under one root is discovered just once."""
+        """Two files sharing a name under one root each run once, under their own path."""
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for sub, cls in (("one", "First"), ("two", "Second")):
@@ -75,6 +75,8 @@ class PythonTestsRunnerTest(unittest.TestCase):
                     sys.modules.pop(name, None)
             self.assertEqual(result, 0, output.getvalue())
             self.assertIn("Ran 3 tests in 3 files, 3 processes", output.getvalue())
+            self.assertIn("ok   one/test_shared.py First", output.getvalue())
+            self.assertIn("ok   two/test_shared.py Second", output.getvalue())
 
     def test_missing_root_files_fail(self) -> None:
         """Both expected roots must contain test files."""

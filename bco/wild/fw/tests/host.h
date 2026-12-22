@@ -47,7 +47,7 @@ static int fails;
         }                                                                                      \
     } while (0)
 
-static int done(const char *name)
+static inline int done(const char *name)
 {
     printf("%s: %s\n", name, fails ? "FAILED" : "ok");
     return fails != 0;
@@ -75,7 +75,7 @@ static unsigned char op_block[0xa0] __attribute__((aligned(4)));
 const unsigned char *const opparams = op_block;
 static const unsigned char OWN[6] = {0x02, 0x00, 0x00, 0x5d, 0x00, 0x01};
 
-static void op_init(void)
+static inline void op_init(void)
 {
     memcpy(op_block + 3, OWN, 6);
     op_block[0x38] = 0x1f, op_block[0x39] = 0;
@@ -83,14 +83,14 @@ static void op_init(void)
 
 /* Deterministic generator for the randomised tests (xorshift32). */
 static uint32_t rnd_state = 0x5eed1234u;
-static uint32_t rnd(void)
+static inline uint32_t rnd(void)
 {
     uint32_t x = rnd_state;
     x ^= x << 13, x ^= x >> 17, x ^= x << 5;
     return rnd_state = x;
 }
 
-static void put_le16(unsigned char *p, unsigned v)
+static inline void put_le16(unsigned char *p, unsigned v)
 {
     p[0] = v, p[1] = v >> 8;
 }

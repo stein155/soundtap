@@ -21,8 +21,8 @@ struct wring {
 #define POISON_LOCAL 0xaaaaaaaau
 #define POISON_SHARED 0xbbbbbbbbu
 
-static void wr_init(volatile struct wring *r, unsigned core_base, uintptr_t base, unsigned size,
-                    unsigned esize, unsigned nch)
+static inline void wr_init(volatile struct wring *r, unsigned core_base, uintptr_t base, unsigned size,
+                           unsigned esize, unsigned nch)
 {
     r->peer = 0, r->core_base = core_base, r->base = base, r->size = size, r->esize = esize;
     r->nch = nch;
@@ -31,9 +31,10 @@ static void wr_init(volatile struct wring *r, unsigned core_base, uintptr_t base
     r->ch[0].lim = 0;
 }
 
-/* mode 1: the host produces on c0 (TX ring); mode 2: the host consumes on c1 (RX ring). */
-static void wr_link(volatile struct wring *r, volatile struct wring *p, unsigned c0, unsigned c1,
-                    unsigned mode)
+/* mode 1: the host produces on c0 (TX ring); mode 2: the host consumes on c1 (RX ring).
+ * Marked unused rather than inline: inline would change the shipped image at -Os. */
+static __attribute__((unused)) void wr_link(volatile struct wring *r, volatile struct wring *p, unsigned c0,
+                                            unsigned c1, unsigned mode)
 {
     unsigned i;
     r->peer = (struct wring *)p;
@@ -59,13 +60,13 @@ static void wr_link(volatile struct wring *r, volatile struct wring *p, unsigned
     }
 }
 
-static volatile struct wch *wr_owner(volatile struct wring *r, unsigned c)
+static inline volatile struct wch *wr_owner(volatile struct wring *r, unsigned c)
 {
     return r->ch[c].shared == 1 ? &r->peer->ch[c] : &r->ch[c];
 }
 
 /* Elements ready on channel c (wrapping); 0 while the limit is still poisoned. */
-static unsigned wr_avail(volatile struct wring *r, unsigned c)
+static inline unsigned wr_avail(volatile struct wring *r, unsigned c)
 {
     unsigned lim = wr_owner(r, c)->lim, n;
     if (lim > r->size)
@@ -75,7 +76,7 @@ static unsigned wr_avail(volatile struct wring *r, unsigned c)
 }
 
 /* Elements ready on channel c without wrapping. */
-static unsigned wr_space(volatile struct wring *r, unsigned c)
+static inline unsigned wr_space(volatile struct wring *r, unsigned c)
 {
     unsigned lim = wr_owner(r, c)->lim, pos = r->ch[c].pos;
     if (lim > r->size)
@@ -83,14 +84,14 @@ static unsigned wr_space(volatile struct wring *r, unsigned c)
     return pos > lim ? r->size - pos : lim - pos;
 }
 
-static volatile unsigned *wr_reserve(volatile struct wring *r, unsigned c, unsigned n)
+static inline volatile unsigned *wr_reserve(volatile struct wring *r, unsigned c, unsigned n)
 {
     unsigned pos = r->ch[c].pos, next = pos + n;
     r->ch[c].pos = next >= r->size ? next - r->size : next;
     return (volatile unsigned *)(r->base + pos * r->esize);
 }
 
-static void wr_commit(volatile struct wring *r, unsigned c, unsigned n)
+static inline void wr_commit(volatile struct wring *r, unsigned c, unsigned n)
 {
     unsigned next = c + 1 == r->nch ? 0 : c + 1, lim;
     volatile struct wch *e = wr_owner(r, next);
@@ -101,7 +102,7 @@ static void wr_commit(volatile struct wring *r, unsigned c, unsigned n)
 /* Stock FUN_6005833c: stage 4 carries 24-byte TX reports; low16(word3) is status.
  * Stage 3 already returned the allocation, so never dereference report buffer pointers here.
  * count status only; MLME routing/events belong to the future station handler. */
-static void wr_tx_status(volatile struct wring *r, unsigned *ok, unsigned *failed)
+static inline void wr_tx_status(volatile struct wring *r, unsigned *ok, unsigned *failed)
 {
     unsigned n = wr_avail(r, 4);
     while (n--) {
@@ -115,7 +116,7 @@ static void wr_tx_status(volatile struct wring *r, unsigned *ok, unsigned *faile
 }
 
 /* Take one word off channel c (the caller checked wr_avail). */
-static unsigned wr_get(volatile struct wring *r, unsigned c)
+static inline unsigned wr_get(volatile struct wring *r, unsigned c)
 {
     unsigned w = *wr_reserve(r, c, 1);
     wr_commit(r, c, 1);
@@ -123,7 +124,7 @@ static unsigned wr_get(volatile struct wring *r, unsigned c)
 }
 
 /* Copy n words into channel c, splitting at the wrap (stock 0x6004e408), then commit. */
-static void wr_write(volatile struct wring *r, unsigned c, const unsigned *src, unsigned n)
+static inline void wr_write(volatile struct wring *r, unsigned c, const unsigned *src, unsigned n)
 {
     unsigned first = wr_space(r, c), i;
     volatile unsigned *d;
@@ -141,8 +142,8 @@ static void wr_write(volatile struct wring *r, unsigned c, const unsigned *src, 
 }
 
 /* Kind-1 command record (stock 0x60068494): {1, 0, len+8} {type, 0} {sub, flag} payload. */
-static void wr_cmd(volatile struct wring *r, unsigned type, unsigned sub, unsigned flag,
-                    const void *payload, unsigned len)
+static inline void wr_cmd(volatile struct wring *r, unsigned type, unsigned sub, unsigned flag,
+                           const void *payload, unsigned len)
 {
     /* Assemble the whole record, then emit it with one wr_write: stock 0x60068600 commits the
      * record before it signals the core, so the core never sees a header whose declared length
@@ -167,8 +168,8 @@ static void wr_cmd(volatile struct wring *r, unsigned type, unsigned sub, unsign
     wr_write(r, 0, rec, 3 + nw);
 }
 
-static int wr_cmd_checked(volatile struct wring *r, unsigned type, unsigned sub, unsigned flag,
-                          const void *payload, unsigned len)
+static inline int wr_cmd_checked(volatile struct wring *r, unsigned type, unsigned sub, unsigned flag,
+                                 const void *payload, unsigned len)
 {
     if (wr_avail(r, 0) < 3 + (len + 3) / 4)
         return 0;

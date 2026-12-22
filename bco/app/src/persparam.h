@@ -17,15 +17,15 @@
 /* FourCC as stock writes it: the u32 'MAC0' in a LE word, so the bytes on NOR read "0CAM". */
 #define PP_KEY(a, b, c, d) ((uint32_t)(d) | (uint32_t)(c) << 8 | (uint32_t)(b) << 16 | (uint32_t)(a) << 24)
 
-static uint32_t pp_le32(const volatile uint8_t *p)
+static inline uint32_t pp_le32(const volatile uint8_t *p)
 {
     return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
 /* Copy the newest value of key (up to len bytes) into out. Returns the stored value length,
  * 0 if the key is absent or the log is malformed. */
-static unsigned pp_get(const volatile uint8_t *sec, unsigned size, uint32_t key, uint8_t *out,
-                       unsigned len)
+static inline unsigned pp_get(const volatile uint8_t *sec, unsigned size, uint32_t key, uint8_t *out,
+                              unsigned len)
 {
     static const char magic[9] = "PersParam";
     const volatile uint8_t *hit = 0;
@@ -53,8 +53,8 @@ static unsigned pp_get(const volatile uint8_t *sec, unsigned size, uint32_t key,
 /* The distinct keys of the log, in the order first written, and the length of each one's newest
  * value: up to max of them. Reads only, like pp_get, and refuses the same layouts. Returns the
  * count, 0 for a missing or malformed log. For NV_INFO's bench read (ADR 0135). */
-static unsigned pp_keys(const volatile uint8_t *sec, unsigned size, uint32_t *keys, unsigned *lens,
-                        unsigned max)
+static inline unsigned pp_keys(const volatile uint8_t *sec, unsigned size, uint32_t *keys, unsigned *lens,
+                               unsigned max)
 {
     static const char magic[9] = "PersParam";
     unsigned n = 0;
@@ -83,7 +83,7 @@ static unsigned pp_keys(const volatile uint8_t *sec, unsigned size, uint32_t *ke
 }
 
 /* The device's Wi-Fi MAC from 'MAC0'. Returns 1 on a usable unicast address. */
-static int pp_wifi_mac(const volatile uint8_t *sec, unsigned size, uint8_t mac[6])
+static inline int pp_wifi_mac(const volatile uint8_t *sec, unsigned size, uint8_t mac[6])
 {
     uint8_t v[8];
     unsigned any = 0;

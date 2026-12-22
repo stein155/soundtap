@@ -2,8 +2,8 @@
 
 What is tested, where the tests live, and how to run them. `make test` runs
 `test-go`, `test-go-race`, `test-web`, `test-e2e`, `test-shell` and `test-bco`;
-it needs no speaker or built image. The loader test and direct npm command below
-run on the host; other commands may use Docker.
+it needs no speaker or built image. The direct npm command below runs on the host;
+other commands may use Docker.
 
 ```sh
 make test
@@ -11,8 +11,7 @@ make test-go      # Go: the daemon soundtapd (app/); make test-go-race runs its 
 make test-web     # the web UI (app/frontend)
 make test-e2e     # the web UI end to end: Playwright against the demo speaker (docs/tools)
 make test-shell   # Python and shell tests in os/tests/<subject>/ and recovery/tests/ (make test-python, make test-firewall)
-make test-bco     # C: the ST20 network chip: its app (bco/app/tests/), the WiLD core (bco/wild/fw/tests/), the first stage
-make -C recovery/loader test  # C: the recovery loader (libusb), not part of make test
+make test-bco     # C: the ST20 network chip: its app (bco/app/tests/), the WiLD core (bco/wild/fw/tests/), the first stage; the recovery loader (recovery/loader/)
 make lint-rust    # the desktop app's Rust (app/desktop/src-tauri): rustfmt, clippy and cargo test
 npm run typecheck:desktop  # in app/frontend: the desktop modules of the web UI; enforced by make test-web
 make vuln         # known vulnerabilities: govulncheck (Go) and npm audit (UI), against today's databases
@@ -43,7 +42,7 @@ the OS build of a pull request and on a build host ([ADR 0011](../../decisions/0
 | Installer and STU | `install.sh` and `install.ps1` against fake speakers, the supported-model table, STU parsing, flashing and updating in Go | `os/tests/installer/` (e.g. [`test_installer_follow.py`](../../../os/tests/installer/test_installer_follow.py)); `app/internal/` (`stu`, `flash`, `install`, `update`, `release`, `web/firmware`, `modeltable`), `app/cmd/` | `make test-go`, `make test-shell`. With a built STU: the [install gate](install-gate.md) (`os/tests/installer/nandsim-install-test.sh`, `rootfs-run-test.sh`) |
 | Build and rootfs | Workflow placement, CI entry points against a fake tree, package and image pins, the kernel size budget, rootfs and STU policy checks | `os/tests/build/` (e.g. [`test_ci_entry.py`](../../../os/tests/build/test_ci_entry.py), [`test_rootfs_check.py`](../../../os/tests/build/test_rootfs_check.py)); `make legal-info` checks `soundtap-inputs/` | `make test-shell`. After `make os`: `make image-check`, and with network `make sbom os-cves` (every Build); two full builds: `make repro-check` |
 | Docs and licences | Links and anchors, ADR index and code references, licences and REUSE, and no maintainer identifiers in the public tree | `os/tests/docs/` (e.g. [`test_doc_links.py`](../../../os/tests/docs/test_doc_links.py)) | `make test-shell` |
-| Hardware | Offline validation of hardware reports and evidence; the recovery tools against a fake board; the bench scripts against a fake speaker; per-model measurements by hand | [hardware test](../../hardware/hardware-test.md), `os/tests/hardware/` ([`test_hardware_report.py`](../../../os/tests/hardware/test_hardware_report.py)), `recovery/tests/` ([`test_soundtap_recovery.py`](../../../recovery/tests/test_soundtap_recovery.py)), `recovery/loader/` (C), `tools/hil/` ([layer 3](install-gate.md#layer-3-hardware-in-the-loop-by-hand)) | By hand; `make test-shell`. C tests, not in `make test`: `make -C recovery/loader test` |
+| Hardware | Offline validation of hardware reports and evidence; the recovery tools against a fake board; the bench scripts against a fake speaker; per-model measurements by hand | [hardware test](../../hardware/hardware-test.md), `os/tests/hardware/` ([`test_hardware_report.py`](../../../os/tests/hardware/test_hardware_report.py)), `recovery/tests/` ([`test_soundtap_recovery.py`](../../../recovery/tests/test_soundtap_recovery.py)), `recovery/loader/` (C), `tools/hil/` ([layer 3](install-gate.md#layer-3-hardware-in-the-loop-by-hand)) | By hand; `make test-shell`; the loader's C tests in `make test-bco` |
 
 Tests of the init script run its functions rather than search its text: `os/tests/boot/init_script.py`
 sources it with `SOUNDTAP_INIT_LIB=1` (so it does not boot), puts stub commands first on `PATH`,

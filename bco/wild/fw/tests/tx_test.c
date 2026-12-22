@@ -490,7 +490,7 @@ static void raw(void)
     host_desc13 = 0;
     CHECK(tx_desc.l1 == 18 && tx_desc.cls == sta_mgmt_cls, "as staged, at the basic rate class");
     CHECK(*(unsigned short *)(tx_pkt + 0x18 + 0x16) == 1 << 4 &&
-              (tx_pkt[0x18 + 2] | tx_pkt[0x18 + 3] << 8) == 10 + airtime(resp_class[sta_mgmt_cls], 14),
+              (unsigned)(tx_pkt[0x18 + 2] | tx_pkt[0x18 + 3] << 8) == 10 + airtime(resp_class[sta_mgmt_cls], 14),
           "the next sequence number and the basic rate's ACK Duration (outside the app's CCMP AAD)");
     air_tx_done();
     air_ack();
@@ -573,7 +573,7 @@ static void seq_and_duration(void)
         REG(R_TIMER) += ACK_WAIT + 20 * 1024;
         pump(1);
     }
-    CHECK(tx_desc.cls == sta_mgmt_cls && (tx_pkt[0x18 + 2] | tx_pkt[0x18 + 3] << 8) == 10 + airtime(resp_class[4], 14),
+    CHECK(tx_desc.cls == sta_mgmt_cls && (unsigned)(tx_pkt[0x18 + 2] | tx_pkt[0x18 + 3] << 8) == 10 + airtime(resp_class[4], 14),
           "the basic rate's ACK at the end");
     /* a group frame: duration 0, and the next number */
     data_hdr(h, BCAST, 0);
@@ -622,7 +622,7 @@ static void ccmp_retry_header(void)
             basic += tx_desc.cls == sta_mgmt_cls;
             CHECK(x[0] == hdr0[0] && (x[1] & ~0x08) == hdr0[1] && !memcmp(x + 4, hdr0 + 4, 20),
                   "attempt %u: only Retry and Duration differ", attempts);
-            CHECK((x[2] | x[3] << 8) == 10 + airtime(resp_class[tx_desc.cls & 15], 14),
+            CHECK((unsigned)(x[2] | x[3] << 8) == 10 + airtime(resp_class[tx_desc.cls & 15], 14),
                   "attempt %u: the Duration of its rate", attempts);
             CHECK(!memcmp(tx_pkt + 0xbc, ct0, sizeof ct0), "attempt %u: CCMP header, ciphertext, MIC kept",
                   attempts);

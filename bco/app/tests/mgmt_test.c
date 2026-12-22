@@ -154,6 +154,14 @@ int main(void)
     unsigned char first[MGMT_MAX]; memcpy(first, r, MGMT_HDR + 1);
     n = again(3, sp, sizeof sp, r);
     assert(fake_joins == 1 && n == MGMT_HDR + 1 && !memcmp(r, first, n));
+    /* a retired type (18, an old SAE message) answers 0xff and leaves the kept reply alone */
+    unsigned joined = seq;
+    ask(18, 0, 0, r); assert(r[6] == 0xff);
+    unsigned later = seq;
+    seq = joined;
+    n = again(3, sp, sizeof sp, r);
+    assert(fake_joins == 1 && n == MGMT_HDR + 1 && !memcmp(r, first, n));
+    seq = later;
     again(5, 0, 0, r); assert(r[7] == WIFI_JOINING); /* a query with a stale seq still runs */
     /* the target's RSN group cipher comes last (2 = TKIP, a mixed-mode router) */
     extern unsigned fake_grp;
