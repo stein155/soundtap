@@ -49,7 +49,7 @@ const (
 // The module chains, in order. Any other chain is not a package this speaker knows how to
 // install, whatever else it may be. Other packages' tests build packages from them.
 //
-//nolint:gochecknoglobals // exported chains the firmware tests use; functions would change that API.
+//nolint:gochecknoglobals // read-only tables that packages are checked against; tests build from them
 var (
 	// Expected is the stock chain of the ST10 and the Wireless Link.
 	Expected = []string{

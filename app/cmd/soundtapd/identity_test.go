@@ -582,19 +582,15 @@ func TestStockTakenOverOnceNotAfterReset(t *testing.T) {
 
 // The speaker reports this device and this build, never a stock speaker's identity:
 // the MQTT bridge publishes Software as the device's sw_version.
-//
-//nolint:paralleltest // swaps package variables other tests read: board, version
 func TestNewSpeakerReportsThisDeviceAndBuild(t *testing.T) {
-	oldVersion, oldHW := version, board
+	t.Parallel()
 
-	t.Cleanup(func() { version, board = oldVersion, oldHW })
-
-	version, board = "app-v1.2.3", model.Named(model.ST20)
 	opt := options{
 		listen: "", home: t.TempDir(), deviceID: "A0B1C2D3E4F5", name: "",
 		noAudio: false, dev: false, printIdentity: false, printOSAPI: false,
 	}
-	speaker := newSpeaker(opt, "Keuken", slog.New(slog.DiscardHandler))
+	st20 := model.Named(model.ST20)
+	speaker := newSpeaker(opt, &st20, "app-v1.2.3", "Keuken", slog.New(slog.DiscardHandler))
 
 	info, err := speaker.Info(context.Background())
 	if err != nil {

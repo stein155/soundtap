@@ -20,7 +20,7 @@ import (
 // board is the profile the whole daemon reads its hardware paths from; boardErr says why
 // the model could not be identified, and then board is model.Unknown.
 //
-//nolint:gochecknoglobals // process-wide state: read everywhere, swapped by tests for another model
+//nolint:gochecknoglobals // process-wide state: the model this process runs on; tests pass theirs in
 var board, boardErr = model.Current()
 
 func exists(path string) bool {
@@ -50,12 +50,15 @@ type ampControl struct {
 	// (ampParkedMarker).
 	parked atomic.Bool
 	marker string
-	// gate, when set, must agree before the amplifier unmutes: the SA-5's controller says
-	// when its amplifier is on (sa5.go). sa5 is its running supervisor, for the amp fault
-	// the panel and health report, and thermal the gain it asks the host to apply.
-	gate    atomic.Pointer[func() bool]
-	sa5     atomic.Pointer[stm32amp.Supervisor]
-	thermal atomic.Pointer[float64]
+	// controlled is a model whose amplifier waits for its controller (model.STM32Amp): it
+	// stays muted until gate is set. gate, when set, must agree before the amplifier
+	// unmutes: the SA-5's controller says when its amplifier is on (sa5.go). sa5 is its
+	// running supervisor, for the amp fault the panel and health report, and thermal the
+	// gain it asks the host to apply.
+	controlled bool
+	gate       atomic.Pointer[func() bool]
+	sa5        atomic.Pointer[stm32amp.Supervisor]
+	thermal    atomic.Pointer[float64]
 	// trim is how trackOwnership's source gain reaches the mixer again when only the
 	// thermal gain changed: the arbiter and the source it last set.
 	trim sourceTrim
@@ -65,7 +68,7 @@ type ampControl struct {
 func newAmpControl(lines *hw.Amp, marker string) *ampControl {
 	return &ampControl{
 		lines: lines, fault: hw.NewAmpFault(board.AmpFaultGPIO), dc: hw.NewDCOffset(board.DCOffset),
-		parked: atomic.Bool{}, marker: marker, gate: atomic.Pointer[func() bool]{},
+		parked: atomic.Bool{}, marker: marker, controlled: board.STM32Amp, gate: atomic.Pointer[func() bool]{},
 		sa5: atomic.Pointer[stm32amp.Supervisor]{}, thermal: atomic.Pointer[float64]{},
 		trim: sourceTrim{Mutex: sync.Mutex{}, arb: nil, source: ""},
 	}
@@ -105,7 +108,7 @@ func (a *ampControl) mayUnmute() bool {
 		return (*g)()
 	}
 
-	return !board.STM32Amp
+	return !a.controlled
 }
 
 // faulted reports whether the amp fault is latched. Read by trackOwnership on every mute

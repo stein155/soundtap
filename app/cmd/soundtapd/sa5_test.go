@@ -11,22 +11,18 @@ import (
 
 // The SA-5 stays muted until its controller has been read, and for good when it cannot be;
 // a model without a controller is not held.
-//
-//nolint:paralleltest // swaps package variables other tests read: board
 func TestTheSA5StaysMutedUntilItsControllerAgrees(t *testing.T) {
-	saved := board
-
-	t.Cleanup(func() { board = saved })
+	t.Parallel()
 
 	amp := newAmpControl(hw.NewAmp("", "", ""), "")
 
-	board.STM32Amp = false
+	amp.controlled = false
 
 	if !amp.mayUnmute() {
 		t.Error("a model without a controller is held muted")
 	}
 
-	board.STM32Amp = true
+	amp.controlled = true
 
 	if amp.mayUnmute() {
 		t.Error("the SA-5 unmuted before its controller was read")

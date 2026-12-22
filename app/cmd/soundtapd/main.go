@@ -43,6 +43,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/hw"
+	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/lanfilter"
 	"github.com/stein155/soundtap/app/internal/lpm"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
@@ -236,7 +237,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 	// otherwise find only the setup name and advertise that for the first seconds.
 	names.publishOrWarn(identity, log)
 
-	speakerState := newSpeaker(opt, identity, log)
+	speakerState := newSpeaker(opt, &board, version, identity, log)
 	btAgent := bluetoothAgent(ctx, speakerState, names, log)
 	tuneinClient := tunein.New()
 	presets, stockLookups := openPresets(ctx, speakerState, presetsPath, leftovers.presets, log)
@@ -601,18 +602,19 @@ func prepareHome(home string, log *slog.Logger) {
 	}
 }
 
-// newSpeaker is the in-process speaker: speakerstate holds all playback state.
-func newSpeaker(opt options, identity string, log *slog.Logger) *speakerstate.Speaker {
+// newSpeaker is the in-process speaker: speakerstate holds all playback state. It is the
+// hardware model's, and reports release as its software.
+func newSpeaker(opt options, hardware *model.Model, release, identity string, log *slog.Logger) *speakerstate.Speaker {
 	state := speakerstate.New()
 	state.DeviceID = opt.deviceID
 	state.Name = identity
-	state.Type = board.Type // product name per model profile (ST10/ST20)
-	state.Software = strings.TrimPrefix(version, "app-v")
-	state.SetStartVolume(board.DefaultVolume)
-	state.SetWakeVolumeMax(board.WakeVolumeMax)
-	state.SetWakeVolumeMin(board.WakeVolumeMin)
+	state.Type = hardware.Type // product name per model profile (ST10/ST20)
+	state.Software = strings.TrimPrefix(release, "app-v")
+	state.SetStartVolume(hardware.DefaultVolume)
+	state.SetWakeVolumeMax(hardware.WakeVolumeMax)
+	state.SetWakeVolumeMin(hardware.WakeVolumeMin)
 
-	if board.NoBass {
+	if hardware.NoBass {
 		state.NoBass()
 	}
 

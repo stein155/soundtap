@@ -38,15 +38,15 @@ const realtimePercentScale = 100
 // formatS32 is the sample format the McASP cards take.
 const formatS32 = "S32_LE"
 
-// alsaSinkFormat is the device, sample format and rate aplay plays this model's card at.
-func alsaSinkFormat(target string) (string, string, int) {
+// alsaSinkFormat is the device, sample format and rate aplay plays the card of model name at.
+func alsaSinkFormat(name, target string) (string, string, int) {
 	format, rate := "S16_LE", audio.SinkRate
 	// The ST20's probe card takes S32_LE and nothing else, so there the raw device
 	// is the right one. Its link clocks 46875 Hz like every other McASP here: aplay
 	// asked for 48000 on hw:0,0 got 46875 without an error, played everything 2.3%
 	// slow and drained the Mixer -- and with it the snapserver tap -- 23 ms a second
 	// short, which is the onResync line snapserver logged every second.
-	if os.Getenv("SOUNDTAP_FIRMWARE") == "1" && board.Name == model.ST20 && target == "plughw:0,0" {
+	if os.Getenv("SOUNDTAP_FIRMWARE") == "1" && name == model.ST20 && target == "plughw:0,0" {
 		target, format, rate = "hw:0,0", formatS32, mcaspCardRate
 	}
 	// The mainline ST10 and WLA analog cards take S32_LE at 46875 Hz. Handing them
@@ -54,7 +54,7 @@ func alsaSinkFormat(target string) (string, string, int) {
 	// and at low volume 16 bits is where the crackle came from. The widen, the gain
 	// and the resample all happen in S32Writer instead. The WLA was left on S16 and
 	// rounded quiet passages at 2 % to digital zero: 50 of 500 blocks per 10 s.
-	analogMcASP := board.Name == model.ST10 || board.Name == model.WLA
+	analogMcASP := name == model.ST10 || name == model.WLA
 	if os.Getenv("SOUNDTAP_FIRMWARE") == "1" && analogMcASP && target == "plughw:0,0" {
 		format, rate = formatS32, mcaspCardRate
 	}
@@ -85,7 +85,7 @@ func openAudioSink(ctx context.Context, dev string, timing sinkTiming, log *slog
 			return openedSink{w: nil, paced: false, close: nil}, errEmptyALSADevice
 		}
 
-		device, format, rate := alsaSinkFormat(target)
+		device, format, rate := alsaSinkFormat(board.Name, target)
 		if sink, ok := openOwnPCM(format, rate, timing, log); ok {
 			return sink, nil
 		}

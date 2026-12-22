@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -62,54 +63,37 @@ func TestOpenAudioSinkModes(t *testing.T) {
 	}
 }
 
-// The WLA's analog card is the same 46875 Hz S32_LE McASP link as the ST10's. Left on
-// S16 it applied low volumes in 16 bits and zeroed quiet passages at 2 %.
-func TestWLAFirmwareSinkUsesS32(t *testing.T) {
-	dir := t.TempDir()
-	args := filepath.Join(dir, "args")
-
-	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$ARGS\"\ncat >/dev/null\n"
-
-	err := testexec.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("ARGS", args)
+// Each McASP card plays at its own format and rate, on firmware only.
+//   - The WLA's analog card is the same 46875 Hz S32_LE link as the ST10's. Left on S16 it
+//     applied low volumes in 16 bits and zeroed quiet passages at 2 %.
+//   - The ST10 on the mainline kernel keeps plughw: its link runs at 46875 Hz only, so the
+//     raw device at the nominal rate cannot be opened at all. Opening hw:0,0 there left
+//     "Broken configuration for this PCM" in the log and restarted the mixer pump every two
+//     seconds. At the card's own format and rate plughw converts nothing.
+//   - The ST20's hw:0,0 accepts 48000 and quietly runs at 46875, so the rate has to be asked
+//     for, not left to aplay's "nearest".
+func TestFirmwareSinkFormatPerModel(t *testing.T) {
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
-	old := board
-
-	board = model.Named(model.WLA)
-	defer func() { board = old }()
-
-	opened, err := openAudioSink(context.Background(), board.AudioDev, defaultSinkTiming(), quietLog())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = opened.close()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := os.ReadFile(args)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if fields := string(got); !bytes.Contains(got, []byte("S32_LE\n-r\n46875\n")) ||
-		!bytes.Contains(got, []byte("plughw:0,0")) {
-		t.Fatalf("WLA aplay args = %q", fields)
+	for _, test := range []struct {
+		name, device, format string
+		rate                 int
+	}{
+		{model.WLA, "plughw:0,0", formatS32, mcaspCardRate},
+		{model.ST10, "plughw:0,0", formatS32, mcaspCardRate},
+		{model.ST20, "hw:0,0", formatS32, mcaspCardRate},
+		{model.ST300, "plughw:0,0", "S16_LE", audio.SinkRate},
+	} {
+		device, format, rate := alsaSinkFormat(test.name, "plughw:0,0")
+		if device != test.device || format != test.format || rate != test.rate {
+			t.Errorf("%s: %s %s %d, want %s %s %d",
+				test.name, device, format, rate, test.device, test.format, test.rate)
+		}
 	}
 }
 
-// The ST10 on the mainline kernel is a plughw speaker like the Wireless Link: its McASP
-// link runs at 46875 Hz only, so the raw device at the nominal rate cannot be opened at
-// all. Opening hw:0,0 here is what left "Broken configuration for this PCM" in the log
-// and restarted the mixer pump every two seconds.
-func TestST10FirmwareSinkKeepsPlughw(t *testing.T) {
+// The format and rate the model asks for reach aplay's arguments.
+func TestFirmwareSinkPassesTheFormatToAplay(t *testing.T) {
 	dir := t.TempDir()
 	args := filepath.Join(dir, "args")
 
@@ -123,53 +107,6 @@ func TestST10FirmwareSinkKeepsPlughw(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("ARGS", args)
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
-
-	old := board
-
-	board = model.Named(model.ST10)
-	defer func() { board = old }()
-
-	opened, err := openAudioSink(context.Background(), "alsa:plughw:0,0", defaultSinkTiming(), quietLog())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = opened.close()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := os.ReadFile(args)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// plughw stays for safety, but at the card's own format and rate it converts nothing.
-	if !bytes.Contains(got, []byte("plughw:0,0")) || !bytes.Contains(got, []byte("S32_LE\n-r\n46875\n")) {
-		t.Fatalf("ST10 aplay args = %q", got)
-	}
-}
-
-// The ST20's hw:0,0 accepts 48000 and quietly runs at 46875, so the rate has to be
-// asked for, not left to aplay's "nearest".
-func TestST20FirmwareSinkOpensTheCardRate(t *testing.T) {
-	dir := t.TempDir()
-	args := filepath.Join(dir, "args")
-
-	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$ARGS\"\ncat >/dev/null\n"
-
-	err := testexec.WriteFile(filepath.Join(dir, "aplay"), []byte(script), 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("ARGS", args)
-	t.Setenv("SOUNDTAP_FIRMWARE", "1")
-
-	old := board
-
-	board = model.Named(model.ST20)
-	defer func() { board = old }()
 
 	opened, err := openAudioSink(context.Background(), "alsa:plughw:0,0", defaultSinkTiming(), quietLog())
 	if err != nil {
@@ -186,8 +123,9 @@ func TestST20FirmwareSinkOpensTheCardRate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !bytes.Contains(got, []byte("hw:0,0")) || !bytes.Contains(got, []byte("S32_LE\n-r\n46875\n")) {
-		t.Fatalf("ST20 aplay args = %q", got)
+	device, format, rate := alsaSinkFormat(board.Name, "plughw:0,0")
+	if want := fmt.Sprintf("%s\n-t\nraw\n-f\n%s\n-r\n%d\n", device, format, rate); !bytes.Contains(got, []byte(want)) {
+		t.Fatalf("aplay args = %q, want %q in them", got, want)
 	}
 }
 
