@@ -555,14 +555,14 @@ func TestPeerThatStopsAnsweringGoesOffline(t *testing.T) {
 	srv.SetDevice(peer)
 
 	for range peerMissLimit - 1 {
-		srv.probePeers()
+		srv.probePeers(t.Context())
 	}
 
 	if offline() {
 		t.Fatal("offline before the miss limit: one hiccup must not hide a room")
 	}
 
-	srv.probePeers()
+	srv.probePeers(t.Context())
 
 	if !offline() {
 		t.Fatal("still online after the miss limit")
@@ -576,7 +576,7 @@ func TestPeerThatStopsAnsweringGoesOffline(t *testing.T) {
 
 	gone = false
 
-	srv.probePeers()
+	srv.probePeers(t.Context())
 
 	if offline() {
 		t.Fatal("still offline after it answered")

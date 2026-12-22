@@ -200,7 +200,7 @@ func (s *Server) takeOverLaterLocked(old *deviceRecord, dev *Device) {
 	old.probing = true
 	prev, next := old.device, *dev
 
-	safego.Go("devices.takeOver", func() { s.takeOverIfGone(&prev, &next) })
+	safego.Go("devices.takeOver", func() { s.takeOverIfGone(context.Background(), &prev, &next) })
 }
 
 // evictOldestLocked drops the entry heard from longest ago. d.mu is held.
@@ -218,16 +218,14 @@ func (d *deviceRegistry) evictOldestLocked() {
 // peerGone asks a speaker's old address whether SoundTap still answers there as that
 // speaker. An open port is not enough: Bose's own software listens on port 80 too, so a
 // speaker that went back to Bose would otherwise stay listed as a SoundTap speaker until
-// this one restarted. A variable for tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var peerGone = func(dev Device) bool {
+// this one restarted. A test replaces it per server (Server.peerGone).
+func peerGone(ctx context.Context, dev *Device) bool {
 	port := dev.Port
 	if port == 0 {
 		port = httpPort
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 
 	var info struct {
@@ -240,12 +238,12 @@ var peerGone = func(dev Device) bool {
 }
 
 // isGone probes a peer through the hook tests set, or peerGone.
-func (s *Server) isGone(dev *Device) bool {
+func (s *Server) isGone(ctx context.Context, dev *Device) bool {
 	if s.peerGone != nil {
 		return s.peerGone(*dev)
 	}
 
-	return peerGone(*dev)
+	return peerGone(ctx, dev)
 }
 
 // WatchPeers probes each peer every interval. An unplugged speaker sends no goodbye, and
@@ -260,20 +258,20 @@ func (s *Server) WatchPeers(ctx context.Context, every time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.probePeers()
+			s.probePeers(ctx)
 		}
 	}
 }
 
 // probePeers probes one peer at a time.
 // a dead peer costs up to 3 s, so many dead peers skip ticks; go parallel if that shows.
-func (s *Server) probePeers() {
+func (s *Server) probePeers(ctx context.Context) {
 	for _, dev := range s.knownDevices(new(Device)) {
 		if dev.IP == "" {
 			continue
 		}
 
-		gone := s.isGone(&dev)
+		gone := s.isGone(ctx, &dev)
 		s.devices.mu.Lock()
 		if rec := s.devices.by[dev.ID]; rec != nil && rec.device.IP == dev.IP {
 			if gone {
@@ -287,8 +285,8 @@ func (s *Server) probePeers() {
 }
 
 // takeOverIfGone moves id to next's address when old's address no longer answers.
-func (s *Server) takeOverIfGone(old, next *Device) {
-	gone := s.isGone(old)
+func (s *Server) takeOverIfGone(ctx context.Context, old, next *Device) {
+	gone := s.isGone(ctx, old)
 	s.devices.mu.Lock()
 	defer s.devices.mu.Unlock()
 

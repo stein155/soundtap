@@ -416,7 +416,8 @@ func drainPeers(ctx context.Context, peers <-chan mdns.Peer, webSrv *web.Server)
 				addr = peer.IP.String()
 			}
 
-			webSrv.SetDevice(web.Device{
+			// A renumbered speaker's takeover probe runs on its own, past this update.
+			webSrv.SetDevice(web.Device{ //nolint:contextcheck // as above
 				ID:           peer.ID,
 				Name:         peer.Name,
 				Model:        peer.Model,

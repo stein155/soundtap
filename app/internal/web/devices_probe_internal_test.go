@@ -17,7 +17,7 @@ import (
 func TestPeerGoneAsksSoundTapNotThePort(t *testing.T) {
 	t.Parallel()
 
-	device := func(srv *httptest.Server) Device {
+	device := func(srv *httptest.Server) *Device {
 		host, port, err := net.SplitHostPort(srv.Listener.Addr().String())
 		if err != nil {
 			t.Fatal(err)
@@ -28,7 +28,7 @@ func TestPeerGoneAsksSoundTapNotThePort(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		return Device{
+		return &Device{
 			ID: "SN1", Name: "Zolder", Model: "SoundTouch Wireless Link Adapter", Firmware: "",
 			IP: host, Port: uint16(number), Departure: false, Capabilities: nil,
 		}
@@ -50,17 +50,17 @@ func TestPeerGoneAsksSoundTapNotThePort(t *testing.T) {
 	}
 
 	soundtap := serve(`{"id":"SN1","name":"Zolder"}`, http.StatusOK)
-	if peerGone(device(soundtap)) {
+	if peerGone(t.Context(), device(soundtap)) {
 		t.Fatal("SoundTap answering as the speaker counted as gone")
 	}
 
 	bose := serve(`<html>Bose</html>`, http.StatusNotFound)
-	if !peerGone(device(bose)) {
+	if !peerGone(t.Context(), device(bose)) {
 		t.Fatal("Bose's software on port 80 kept the speaker listed as SoundTap")
 	}
 
 	other := serve(`{"id":"SN2"}`, http.StatusOK)
-	if !peerGone(device(other)) {
+	if !peerGone(t.Context(), device(other)) {
 		t.Fatal("another speaker at the address counted as this one")
 	}
 
@@ -68,7 +68,7 @@ func TestPeerGoneAsksSoundTapNotThePort(t *testing.T) {
 	dead := device(closed)
 	closed.Close()
 
-	if !peerGone(dead) {
+	if !peerGone(t.Context(), dead) {
 		t.Fatal("a closed port counted as there")
 	}
 }
