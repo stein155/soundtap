@@ -333,9 +333,9 @@ func (l *loop) stop() {
 	}
 }
 
-// finishUPnP runs after the last source block reaches the output writer.
+// finishStream ends a decoded stream once its last source block reaches the output writer.
 // The output device can still hold a few hundred milliseconds of audio.
-func (l *loop) finishUPnP() {
+func (l *loop) finishStream() {
 	l.playoutEnd = nil
 	l.log.Info("decoded stream ended")
 	l.tailAt = time.Now()
@@ -344,18 +344,23 @@ func (l *loop) finishUPnP() {
 
 // finishPlayout waits for queued audio before judging a clean custom stream.
 func (l *loop) finishPlayout() {
-	if l.cur.src == sourceTuneIn && speaker.OwnStream(l.cur.loc) && l.silent() {
-		l.playoutEnd = nil
-		l.fail(l.activePlayGen, reasonNoAudio)
+	if l.customStream() {
+		if l.silent() {
+			l.playoutEnd = nil
+			l.fail(l.activePlayGen, reasonNoAudio)
 
-		return
-	}
+			return
+		}
 
-	if l.cur.src == sourceTuneIn && speaker.OwnStream(l.cur.loc) {
 		l.sp.ConfirmPlaying(l.activePlayGen)
 	}
 
-	l.finishUPnP()
+	l.finishStream()
+}
+
+// customStream reports whether the current selection is a station URL the user entered.
+func (l *loop) customStream() bool {
+	return l.cur.src == sourceTuneIn && speaker.OwnStream(l.cur.loc)
 }
 
 // silent reports that the current attempt moved no audio to the bus.
@@ -488,7 +493,7 @@ func (l *loop) finishesOnCleanExit(wasPlaying bool) bool {
 		return true
 	}
 
-	return l.cur.src == sourceTuneIn && speaker.OwnStream(l.cur.loc) && !wasPlaying && (!l.heard || l.silent())
+	return l.customStream() && !wasPlaying && (!l.heard || l.silent())
 }
 
 // neverPlayedReason uses the read-ahead and decoder diagnoses when available.

@@ -239,9 +239,7 @@ type Server struct {
 	// standbyWatched is set once the backend reports every standby itself (WatchStandby);
 	// enterStandby then leaves the follow-up to that hook instead of running it twice.
 	standbyWatched atomic.Bool
-	// lastListen is when a follower last asked for the stream port or took this speaker's
-	// invite, in Unix nanoseconds (noteListen).
-	lastListen         atomic.Int64
+	// listenMu guards the followers' reservations and asks; take it before leadMu.
 	listenMu           sync.Mutex
 	listenReservations map[string]time.Time
 	// listenFrom is when each follower address last asked, the zero address for an ask

@@ -310,11 +310,8 @@ func TestMultiroomFollowerNamesItsLeader(t *testing.T) {
 // supervises reads that setting, so what this endpoint has to get right is the file, the
 // kick, and refusing anything that would not survive being pasted onto a command line.
 //
-//nolint:paralleltest // it swaps the package-level leader lookup
+//nolint:paralleltest // it reads the package-level peer lookup other tests swap
 func TestFollowAnotherSpeakerWritesTheSettingAndKicksTheClient(t *testing.T) {
-	defer func(old func(context.Context, string) string) { peerLeader = old }(peerLeader)
-
-	peerLeader = func(context.Context, string) string { return "" }
 	dir := t.TempDir()
 	kicks := 0
 	sources := []string{}
@@ -381,12 +378,8 @@ func TestFollowAnotherSpeakerWritesTheSettingAndKicksTheClient(t *testing.T) {
 // switches (the Mixer's hold closes), and only then does the leader's stream come in.
 // The client used to restart first, ahead of the hold.
 //
-//nolint:paralleltest // it swaps the package-level leader lookup
+//nolint:paralleltest // it reads the package-level peer lookup other tests swap
 func TestFollowSwitchesTheSourceBeforeTheStream(t *testing.T) {
-	defer func(old func(context.Context, string) string) { peerLeader = old }(peerLeader)
-
-	peerLeader = func(context.Context, string) string { return "" }
-
 	var steps []string
 
 	srv := new(Server)
@@ -664,22 +657,21 @@ func newFollowTestServer(t *testing.T) *Server {
 
 // stubFollowPeers replaces the peer calls of a follow: the peer at any host answers with
 // leader as whom it follows, and confirms the listen.
-func stubFollowPeers(t *testing.T, leader string) {
+func stubFollowPeers(t *testing.T) {
 	t.Helper()
 
-	oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen :=
-		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground
+	oldAllow, oldConfirm, oldCommit, oldRole, oldListen :=
+		allowFollower, confirmListen, commitListen, peerRole, listenInBackground
 
 	t.Cleanup(func() {
-		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground =
-			oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen
+		allowFollower, confirmListen, commitListen, peerRole, listenInBackground =
+			oldAllow, oldConfirm, oldCommit, oldRole, oldListen
 	})
 
 	allowFollower = func(context.Context, string) {}
 	confirmListen = func(context.Context, string) (string, error) { return "", nil }
 	commitListen = func(context.Context, string, string) error { return nil }
-	peerLeader = func(context.Context, string) string { return "" }
-	peerRole = func(context.Context, string) (string, bool) { return leader, true }
+	peerRole = func(context.Context, string) (string, bool) { return "", true }
 	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
 }
 
@@ -689,17 +681,17 @@ func stubFollowPeers(t *testing.T, leader string) {
 //
 //nolint:paralleltest // it swaps package-level peer hooks and the downstream port
 func TestFollowTheSpeakerThatJustStoppedFollowing(t *testing.T) {
-	oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen, oldPort :=
-		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground, downstreamPort
+	oldAllow, oldConfirm, oldCommit, oldRole, oldListen, oldPort :=
+		allowFollower, confirmListen, commitListen, peerRole, listenInBackground, downstreamPort
 
 	t.Cleanup(func() {
-		allowFollower, confirmListen, commitListen, peerLeader, peerRole, listenInBackground, downstreamPort =
-			oldAllow, oldConfirm, oldCommit, oldPeer, oldRole, oldListen, oldPort
+		allowFollower, confirmListen, commitListen, peerRole, listenInBackground, downstreamPort =
+			oldAllow, oldConfirm, oldCommit, oldRole, oldListen, oldPort
 	})
 
 	allowFollower = func(context.Context, string) {}
 	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
-	confirmListen, peerLeader, peerRole = reserveListen, realPeerLeader, askPeerRole
+	confirmListen, peerRole = reserveListen, askPeerRole
 	commitListen = func(ctx context.Context, host, token string) error { return sendListen(ctx, host, token, true) }
 	peer := newFollowTestServer(t)
 	peerHTTP := httptest.NewServer(peer.Handler())
@@ -736,7 +728,7 @@ func TestFollowTheSpeakerThatJustStoppedFollowing(t *testing.T) {
 //
 //nolint:paralleltest // it swaps package-level peer hooks
 func TestFollowKeepsTheHoldOfAnotherFollower(t *testing.T) {
-	stubFollowPeers(t, "")
+	stubFollowPeers(t)
 
 	leader := newFollowTestServer(t)
 	postListenAsk(t, leader, "10.0.1.126")
@@ -769,7 +761,7 @@ func TestFollowKeepsTheHoldOfAnotherFollower(t *testing.T) {
 //
 //nolint:paralleltest // it swaps package-level peer hooks and the resolver
 func TestFollowOfANameKeepsEveryHold(t *testing.T) {
-	stubFollowPeers(t, "")
+	stubFollowPeers(t)
 
 	oldLookup := inviteLookup
 
@@ -840,13 +832,13 @@ func TestFollowNeedsAnExplicitPeerRole(t *testing.T) {
 		`{"host":""}`: http.StatusOK,
 	} {
 		t.Run(body, func(t *testing.T) {
-			stubFollowPeers(t, "")
+			stubFollowPeers(t)
 
 			oldPort := downstreamPort
 
 			t.Cleanup(func() { downstreamPort = oldPort })
 
-			confirmListen, peerLeader, peerRole = reserveListen, realPeerLeader, askPeerRole
+			confirmListen, peerRole = reserveListen, askPeerRole
 
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /api/multiroom/leader", func(w http.ResponseWriter, _ *http.Request) {
@@ -886,7 +878,7 @@ func TestFollowNeedsAnExplicitPeerRole(t *testing.T) {
 //
 //nolint:paralleltest // it swaps package-level peer hooks
 func TestOlderFollowCannotClearALaterListener(t *testing.T) {
-	stubFollowPeers(t, "")
+	stubFollowPeers(t)
 
 	leader := newFollowTestServer(t)
 	joined := make(chan struct{}, 2)
@@ -958,7 +950,7 @@ func TestOlderFollowCannotClearALaterListener(t *testing.T) {
 //
 //nolint:paralleltest // it swaps package-level peer hooks
 func TestFollowRefusesAPeerThatAskedDuringConfirmation(t *testing.T) {
-	stubFollowPeers(t, "10.0.1.1")
+	stubFollowPeers(t)
 
 	started, release := make(chan struct{}), make(chan struct{})
 	confirmListen = func(context.Context, string) (string, error) {
@@ -974,6 +966,9 @@ func TestFollowRefusesAPeerThatAskedDuringConfirmation(t *testing.T) {
 
 	<-started
 	postListenAsk(t, leader, "10.0.1.126")
+	// The peer followed nobody when the follow started and follows this speaker now.
+	peerRole = func(context.Context, string) (string, bool) { return "10.0.1.1", true }
+
 	close(release)
 
 	if code := <-done; code != http.StatusConflict {
@@ -1305,7 +1300,7 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 		t.Fatalf("committed follower left no leading marker: %v", err)
 	}
 
-	// A restart loses lastListen and the reservations; the marker on flash makes the start
+	// A restart loses the asks and the reservations; the marker on flash makes the start
 	// of WatchLeader hold the role until the followers ask again, so no follow slips in.
 	restarted := new(Server)
 	restarted.homeDir = leader.homeDir
@@ -1327,8 +1322,19 @@ func TestListenReservationExpiresAndRestartLosesMarker(t *testing.T) { //nolint:
 		t.Fatalf("follow right after restart returned %d", rec.Code)
 	}
 
-	// A tick with no follower left removes the marker.
-	restarted.lastListen.Store(0)
+	// A tick within listenHold of an ask keeps the marker; one with no follower left removes it.
+	restarted.unmarkIdleLeading()
+
+	_, err = os.Stat(filepath.Join(leader.homeDir, "multiroom-leading"))
+	if err != nil || !restarted.leadMarked.Load() {
+		t.Fatalf("leader with a fresh ask lost its marker: %v", err)
+	}
+
+	restarted.listenMu.Lock()
+	for addr := range restarted.listenFrom {
+		restarted.listenFrom[addr] = time.Now().Add(-listenHold)
+	}
+	restarted.listenMu.Unlock()
 	restarted.unmarkIdleLeading()
 
 	_, err = os.Stat(filepath.Join(leader.homeDir, "multiroom-leading"))
@@ -1445,12 +1451,12 @@ func TestFollowRefusedWhenTheTargetFollows(t *testing.T) {
 
 	srv := httptest.NewServer(target.Handler())
 	defer srv.Close()
-	defer func(p string, f func(context.Context, string) string) {
-		downstreamPort, peerLeader = p, f
-	}(downstreamPort, peerLeader)
+	defer func(p string, f func(context.Context, string) (string, bool)) {
+		downstreamPort, peerRole = p, f
+	}(downstreamPort, peerRole)
 
 	downstreamPort = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
-	peerLeader = realPeerLeader
+	peerRole = askPeerRole
 
 	s := new(Server)
 	s.homeDir = t.TempDir()
@@ -2328,12 +2334,12 @@ func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
 // Two speakers asked to follow each other at once both see "follows nobody" on the first
 // look. The look after the write must catch the other's follow, or A->B->A is persisted.
 //
-//nolint:paralleltest // it swaps the package-level leader lookup
+//nolint:paralleltest // it swaps the package-level peer lookup
 func TestConcurrentReciprocalFollowDoesNotLoop(t *testing.T) {
 	first, second := new(Server), new(Server)
 	first.homeDir, second.homeDir = t.TempDir(), t.TempDir()
 
-	defer func(old func(context.Context, string) string) { peerLeader = old }(peerLeader)
+	defer func(old func(context.Context, string) (string, bool)) { peerRole = old }(peerRole)
 
 	var (
 		looks      atomic.Int32
@@ -2341,7 +2347,7 @@ func TestConcurrentReciprocalFollowDoesNotLoop(t *testing.T) {
 	)
 	bothLooked.Add(2)
 
-	peerLeader = func(_ context.Context, host string) string {
+	peerRole = func(_ context.Context, host string) (string, bool) {
 		peer := first
 		if host == "10.0.1.201" {
 			peer = second
@@ -2354,7 +2360,7 @@ func TestConcurrentReciprocalFollowDoesNotLoop(t *testing.T) {
 			bothLooked.Wait()
 		}
 
-		return got
+		return got, true
 	}
 
 	var wg sync.WaitGroup
@@ -2580,9 +2586,6 @@ func TestPeerLoopbackResolverSmoke(t *testing.T) {
 //
 //nolint:paralleltest // it points the package-level downstream port at a test server
 func TestFollowJoinsTheLeadersGroup(t *testing.T) {
-	defer func(old func(context.Context, string) string) { peerLeader = old }(peerLeader)
-
-	peerLeader = func(context.Context, string) string { return "" }
 	status := snapcast.Status{Groups: []snapcast.Group{
 		{ID: "lead-group", Clients: nil},
 		{ID: "own-group", Clients: nil},

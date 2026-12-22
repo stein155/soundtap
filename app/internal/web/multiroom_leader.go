@@ -68,11 +68,9 @@ func askPeerRole(ctx context.Context, host string) (string, bool) {
 }
 
 // peerLeader asks the speaker at host whom it follows. A speaker that does not answer, or
-// is too old to know the question, is taken to follow nobody. A variable for tests.
-//
-//nolint:gochecknoglobals // a variable so tests can replace it
-var peerLeader = func(ctx context.Context, host string) string {
-	leader, _ := askPeerRole(ctx, host)
+// is too old to know the question, is taken to follow nobody.
+func peerLeader(ctx context.Context, host string) string {
+	leader, _ := peerRole(ctx, host)
 
 	return leader
 }
@@ -87,7 +85,7 @@ func (s *Server) getMultiroomLeader(w http.ResponseWriter, _ *http.Request) {
 // that stays gone, its API silent too, for LeaderGiveUp ticks is let go: this speaker goes
 // to STANDBY instead of sitting on MULTIROOM, silent, retrying forever.
 func (s *Server) WatchLeader(ctx context.Context, every time.Duration) {
-	// A restart forgets lastListen and the reservations, and after a reboot the firewall
+	// A restart forgets the followers' asks and the reservations, and after a reboot the firewall
 	// keeps the followers' snapclients out until they ask again, so nothing would show this
 	// speaker leads and it could follow another, chaining its group. A speaker that led
 	// before the restart left the leading marker behind: it counts as leading for one
@@ -412,7 +410,6 @@ func (s *Server) noteListen(from netip.Addr) {
 // noteListenLocked is noteListen for a caller that holds listenMu.
 func (s *Server) noteListenLocked(from netip.Addr) {
 	now := time.Now()
-	s.lastListen.Store(now.UnixNano())
 
 	if s.listenFrom == nil {
 		s.listenFrom = make(map[netip.Addr]time.Time)
@@ -478,18 +475,19 @@ func (s *Server) leadingMarked() bool {
 }
 
 // unmarkIdleLeading removes the leading marker unless a follower asked within listenHold.
-// leadMarked drops before that check, so an ask that lands after it takes leadMu in
-// noteListen and writes the marker again once this is done.
+// It takes listenMu before leadMu, the order noteListenLocked takes them in, so no ask can
+// land between the check and the removal.
 func (s *Server) unmarkIdleLeading() {
+	s.listenMu.Lock()
+	defer s.listenMu.Unlock()
+
 	s.leadMu.Lock()
 	defer s.leadMu.Unlock()
 
-	s.leadMarked.Store(false)
-
-	if time.Since(time.Unix(0, s.lastListen.Load())) < listenHold {
-		s.leadMarked.Store(true)
-
-		return
+	for _, asked := range s.listenFrom {
+		if time.Since(asked) < listenHold {
+			return
+		}
 	}
 
 	s.removeLeadingLocked()
@@ -589,7 +587,6 @@ func (s *Server) forgetListens() {
 	defer s.listenMu.Unlock()
 
 	clear(s.listenFrom)
-	s.lastListen.Store(0)
 }
 
 // checkLeader runs one WatchLeader tick and returns the failure count for the next; see

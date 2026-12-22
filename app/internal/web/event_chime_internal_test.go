@@ -21,13 +21,8 @@ func chimeOf(ch chan string) string {
 	}
 }
 
-//nolint:paralleltest // it swaps the package-level leader lookup
+//nolint:paralleltest // it reads the package-level peer lookup other tests swap
 func TestFollowAndBluetoothConnectChime(t *testing.T) {
-	// Without this the test dials a real LAN address, and a dial still running after the
-	// test ends reads peerIPAllowed while a later test writes it.
-	defer func(f func(context.Context, string) string) { peerLeader = f }(peerLeader)
-
-	peerLeader = func(context.Context, string) string { return "" }
 	chimes := make(chan string, 4)
 	srv := new(Server)
 	srv.homeDir = t.TempDir()

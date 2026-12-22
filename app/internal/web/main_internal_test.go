@@ -13,11 +13,6 @@ import (
 	"github.com/stein155/soundtap/app/internal/clocksync"
 )
 
-// realPeerLeader is the real ask, for the tests that run a peer it can reach.
-//
-//nolint:gochecknoglobals // saved before TestMain stubs it
-var realPeerLeader func(context.Context, string) string
-
 func TestMain(m *testing.M) {
 	// An ask left running past its test would race the next test's package state.
 	listenInBackground = func(string) func(context.Context) { return func(context.Context) {} }
@@ -25,7 +20,6 @@ func TestMain(m *testing.M) {
 	commitListen = func(context.Context, string, string) error { return nil }
 	// Follow tests name hosts like 10.0.1.126 that nothing answers: a real ask would leave
 	// its dial running past the test, reading peerIPAllowed while the next test swaps it.
-	realPeerLeader, peerLeader = peerLeader, func(context.Context, string) string { return "" }
 	peerRole = func(context.Context, string) (string, bool) { return "", true }
 	// Fake peers in these tests are httptest servers on loopback.
 	peerIPAllowed = func(ip net.IP) bool { return ip.IsLoopback() || privatePeerIP(ip) }
