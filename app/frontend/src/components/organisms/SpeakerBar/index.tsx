@@ -7,7 +7,7 @@ import { Icon } from '../../atoms/Icon';
 import { ModelArt } from '../../molecules/ModelArt';
 import { useDrawingDisc } from '../../molecules/ModelArt/disc';
 import { useI18n, type TranslateFn } from '../../../lib/i18n';
-import { describePlayback } from '../../../lib/playback';
+import { describePlayback, type PlaybackView } from '../../../lib/playback';
 import { groupName } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import { shownProgress, type UpdateRun } from '../../../hooks/updates';
@@ -114,12 +114,13 @@ export function updatingLine(update: UpdateRun, t: TranslateFn): string {
 }
 
 // On the page: what plays and how loud. Under the player, which already shows the volume:
-// that it plays, and a sign that the bar opens the speakers.
-function playingLine(lead: Room, playing: string, withVolume: boolean, t: TranslateFn): string {
+// that it plays, and a sign that the bar opens the speakers. A paused station or a silent
+// speaker does not play: its line says so as it is ("Paused · Jazz24", "Silent").
+function playingLine(lead: Room, view: PlaybackView, withVolume: boolean, t: TranslateFn): string {
   if (!lead.now || lead.now.standby) return t('standby');
-  return withVolume
-    ? `${playing} · ${t('volumeLevel', { n: lead.volume })}`
-    : t('playingWhat', { name: playing });
+  if (withVolume) return `${view.status} · ${t('volumeLevel', { n: lead.volume })}`;
+  const quiet = view.artwork.kind === 'speaker' || (view.artwork.kind === 'station' && !view.live);
+  return quiet ? view.status : t('playingWhat', { name: view.status });
 }
 
 // The speaker's drawing, with how many more play along in its group.
@@ -201,7 +202,7 @@ export function SpeakerBar({
   const { t } = useI18n();
   const view = describePlayback(lead.now, t, speakerArg(lead));
   const name = groupName(lead, members);
-  let status = playingLine(lead, view.status, !!onVolume, t);
+  let status = playingLine(lead, view, !!onVolume, t);
   if (unreachable) status = t('offline');
   if (update) status = updatingLine(update, t);
   const Volume = lead.volume === 0 ? Icon.mute : Icon.volume;
