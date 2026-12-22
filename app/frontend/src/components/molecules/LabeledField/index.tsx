@@ -42,7 +42,7 @@ export function LabeledField({
         {label}
       </FieldLabel>
       {children}
-      {error && (
+      {Boolean(error) && (
         <Hint error role="alert">
           {error}
         </Hint>

@@ -133,7 +133,7 @@ export function PairBlock({
         {t('bluetoothPairPhone')}
       </Text>
       {findable && <Findable name={alias || t('speaker')} until={until} />}
-      {!findable && alias && (
+      {!findable && alias !== '' && (
         <Text {...paragraph} style={s.sub}>
           {before}
           <Text style={s.alias}>{alias}</Text>

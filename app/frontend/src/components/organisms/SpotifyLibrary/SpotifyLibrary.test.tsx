@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { SpotifyLibrary } from '.';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import type { SpotifyRecent } from '../../../lib/spotify';
@@ -93,7 +93,9 @@ describe('SpotifyLibrary', () => {
     const row = screen.getByText('My Name');
     // react-native-web's press responder: a held mouse button, released after the hold.
     fireEvent.mouseDown(row, { button: 0 });
-    vi.advanceTimersByTime(600);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
     fireEvent.mouseUp(row, { button: 0 });
     fireEvent.click(row);
     vi.useRealTimers();

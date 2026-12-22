@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import { settingsFixture } from '../../../../test/settings';
 import { room } from '../../../../hooks/testFixtures';
@@ -48,7 +48,10 @@ async function setUpTo3(q: ReturnType<typeof renderWithI18n>, skip = false) {
   fireEvent.click(q.getByRole('button', { name: 'Next' }));
   expect(q.getByText('Step 2 of 3')).toBeTruthy();
   fireEvent.change(q.getByLabelText('Username'), { target: { value: 'soundtap' } });
-  fireEvent.click(q.getByRole('button', { name: skip ? 'Skip' : 'Next' }));
+  // The save that starts lands before the caller looks; the link is read a second later.
+  await act(async () => {
+    fireEvent.click(q.getByRole('button', { name: skip ? 'Skip' : 'Next' }));
+  });
 }
 
 describe('Mqtt', () => {

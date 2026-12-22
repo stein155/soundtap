@@ -125,9 +125,11 @@ describe('useHouseholdMqtt', () => {
       });
       await act(async () => vi.advanceTimersByTimeAsync(20000));
       expect(api.getMqttStatus).toHaveBeenCalledOnce();
-      act(() => {
+      // The read it makes then answers before the test ends.
+      await act(async () => {
         state = 'visible';
         document.dispatchEvent(new Event('visibilitychange'));
+        await vi.advanceTimersByTimeAsync(0);
       });
       expect(api.getMqttStatus).toHaveBeenCalledTimes(2);
     } finally {

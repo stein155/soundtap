@@ -85,9 +85,14 @@ describe('useSpeaker on a room switch', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.changeVolume(40));
     await waitFor(() => expect(result.current.volumeFailures).toBe(1));
-    rerender({ s: 'bedroom' });
+    // Each switch reads the room it lands on; the count holds once those reads are in.
+    await act(async () => {
+      rerender({ s: 'bedroom' });
+    });
     expect(result.current.volumeFailures).toBe(0);
-    rerender({ s: 'kitchen' });
+    await act(async () => {
+      rerender({ s: 'kitchen' });
+    });
     expect(result.current.volumeFailures).toBe(0);
   });
 });

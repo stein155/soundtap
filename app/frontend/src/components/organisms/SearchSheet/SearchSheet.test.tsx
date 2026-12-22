@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../../../lib/api');
@@ -28,8 +28,11 @@ const renderSearch = (onPick = vi.fn(), onClose = vi.fn()) =>
 
 // No I18nProvider here, so the labels are English.
 describe('SearchSheet', () => {
-  it('names the search in its bar, with the field under it', () => {
-    renderSearch();
+  it('names the search in its bar, with the field under it', async () => {
+    // The directory it reads behind the search answers before the test looks.
+    await act(async () => {
+      renderSearch();
+    });
     expect(screen.getByRole('heading', { level: 1, name: 'Search' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });

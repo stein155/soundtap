@@ -108,9 +108,11 @@ describe('TrackTime', () => {
       });
       await act(async () => vi.advanceTimersByTimeAsync(60000));
       expect(read).toHaveBeenCalledOnce();
-      act(() => {
+      // The read it makes then answers before the test ends.
+      await act(async () => {
         state = 'visible';
         document.dispatchEvent(new Event('visibilitychange'));
+        await vi.advanceTimersByTimeAsync(0);
       });
       expect(read).toHaveBeenCalledTimes(2);
     } finally {

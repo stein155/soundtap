@@ -5,7 +5,7 @@
 // web`, `make test-web` and CI fail on a bundle that outgrew it. The page is served by the
 // speaker and opened on phones over Wi-Fi, often on the speaker's own setup network.
 //
-//   node scripts/bundle-budget.mjs [dist]   (default: $SOUNDTAP_WEB_OUT_DIR, as vite.config.js)
+//   node scripts/bundle-budget.mjs [dist]   (default: $SOUNDTAP_WEB_OUT_DIR, as vite.config.mjs)
 //
 // A limit leaves headroom over the build it was set on (in the comments), not room to grow
 // into: a change that needs more should first move code out of the first page (React.lazy,

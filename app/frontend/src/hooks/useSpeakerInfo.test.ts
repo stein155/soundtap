@@ -27,7 +27,10 @@ describe('useSpeakerInfo', () => {
       initialProps: { speaker: 'a' },
     });
     await waitFor(() => expect(result.current.settings).toBe(a));
-    rerender({ speaker: 'b' });
+    // b's other reads answer; its settings never do.
+    await act(async () => {
+      rerender({ speaker: 'b' });
+    });
     expect(result.current.settings).toBeNull();
     expect(result.current.version).toBe('');
   });

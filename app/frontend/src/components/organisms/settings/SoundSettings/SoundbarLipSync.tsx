@@ -51,7 +51,7 @@ export function SoundbarLipSync({
         valueText={`${ms} ms`}
       />
       <Scale low="0 ms" high={`${delay.max} ms`} />
-      {error && <Hint error>{error}</Hint>}
+      {error !== '' && <Hint error>{error}</Hint>}
     </Card>
   );
 }

@@ -80,7 +80,7 @@ function SoundbarChoiceCard({
           void choose(m);
         }}
       />
-      {error && <Hint error>{error}</Hint>}
+      {error !== '' && <Hint error>{error}</Hint>}
     </Card>
   );
 }

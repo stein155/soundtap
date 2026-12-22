@@ -58,15 +58,20 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
       clearTimeout(id);
     };
   }, [load, speaker]);
+  // After a write, read this speaker's list again. refresh is the selection's read, and the
+  // selection may have moved on to another speaker while the write was on the way.
+  const reread = async () => {
+    if (selected.current === speaker) await refresh.current?.();
+  };
   const add = async (entry: FavoriteEntry) => {
     await addFavorite(entry, speaker).catch(failed);
-    if (selected.current === speaker) await refresh.current?.();
+    await reread();
   };
   const remove = async (item: RecentItem) => {
     const location = item.locations.at(0);
     if (location === undefined) return; // nothing on the speaker to point at
     await removeFavorite(item.source, location, speaker).catch(failed);
-    if (selected.current === speaker) await refresh.current?.();
+    await reread();
   };
   const known = read?.speaker === speaker;
   return { items: known ? read.items : [], loading: !known, add, remove };

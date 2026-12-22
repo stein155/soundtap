@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-/// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
-import { configDefaults } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 // This frontend is built to static assets and embedded into the SoundTap Go
@@ -51,10 +49,10 @@ export default defineConfig(({ mode }) => ({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'react', test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/u },
             {
               name: 'rnw',
-              test: /node_modules[\\/](react-native-web|@react-native[\\/]normalize-colors|inline-style-prefixer|css-in-js-utils|hyphenate-style-name|styleq|postcss-value-parser|fbjs|memoize-one|nullthrows)[\\/]/,
+              test: /node_modules[\\/](?:react-native-web|@react-native[\\/]normalize-colors|inline-style-prefixer|css-in-js-utils|hyphenate-style-name|styleq|postcss-value-parser|fbjs|memoize-one|nullthrows)[\\/]/u,
             },
           ],
         },

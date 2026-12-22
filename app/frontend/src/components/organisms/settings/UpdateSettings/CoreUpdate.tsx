@@ -70,7 +70,7 @@ export function CoreUpdate({
           .join(' · ')}
         notes={latest.notes}
       >
-        {update.text && (
+        {update.text !== '' && (
           <Hint
             error={update.phase === 'error'}
             role={update.phase === 'error' ? 'alert' : 'status'}

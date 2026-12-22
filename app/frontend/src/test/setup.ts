@@ -2,11 +2,32 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import '@testing-library/jest-dom/vitest';
-import { configure } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 // A find's default second is too short for a whole app render on a busy CI host.
 configure({ asyncUtilTimeout: 10000 });
+
+// A test that makes React or react-native-web complain fails (an update outside act, a text
+// node in a View): passing runs once printed 83 such lines, and a new one went unseen. A test
+// that expects an error spies on the console itself, which takes the place of this.
+let complaints: string[] = [];
+const recorded =
+  (print: (...args: unknown[]) => void) =>
+  (...args: unknown[]) => {
+    complaints.push(args.map(String).join(' '));
+    print(...args);
+  };
+console.error = recorded(console.error.bind(console));
+console.warn = recorded(console.warn.bind(console));
+// Testing Library's own cleanup runs after this hook, and not at all once it throws: unmount
+// here, so what an unmount says counts too and the next test starts on an empty page.
+afterEach(() => {
+  cleanup();
+  const said = complaints;
+  complaints = [];
+  if (said.length > 0) throw new Error(`The test wrote to the console:\n${said.join('\n')}`);
+});
 
 const storage = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', {

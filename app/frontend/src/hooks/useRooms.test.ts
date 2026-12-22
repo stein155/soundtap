@@ -229,17 +229,18 @@ describe('useRooms state polls', () => {
     vi.mocked(events.subscribeHousehold).mockClear().mockReturnValue(close);
     const { result } = renderHook(() => useRooms(null));
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    const setVisibility = (v: 'hidden' | 'visible') => {
+    // Back on screen it reads everything at once; those reads answer before the test ends.
+    const setVisibility = async (v: 'hidden' | 'visible') => {
       Object.defineProperty(document, 'visibilityState', { value: v, configurable: true });
-      act(() => {
+      await act(async () => {
         document.dispatchEvent(new Event('visibilitychange'));
       });
     };
     try {
-      setVisibility('hidden');
+      await setVisibility('hidden');
       expect(close).toHaveBeenCalled();
       const opened = vi.mocked(events.subscribeHousehold).mock.calls.length;
-      setVisibility('visible');
+      await setVisibility('visible');
       expect(vi.mocked(events.subscribeHousehold).mock.calls.length).toBe(opened + 1);
     } finally {
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
@@ -342,7 +343,9 @@ describe('useRooms last seen household', () => {
 
   it('shows the rooms last seen before discovery answers', () => {
     keepRooms([seen]);
+    // Nothing answers: neither discovery nor the seen room's sources.
     vi.mocked(api.getDevices).mockReturnValueOnce(new Promise(vi.fn()));
+    vi.mocked(api.getUserSources).mockReturnValueOnce(new Promise(vi.fn()));
     const { result } = renderHook(() => useRooms(null));
     expect(result.current.loaded).toBe(false);
     expect(result.current.rooms).toEqual([{ ...seen, connecting: undefined }]);

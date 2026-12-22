@@ -96,7 +96,7 @@ UIs again).
   stylesheet (`theme/`) is the theme's CSS variables (the dark theme is a second set of values),
   the document's reset, and a few rules React Native has no style for (a search field's own
   clear button, a container query for now playing's cover).
-- react-native-web is a chunk of its own on the web (`vite.config.js`), next to React: an app
+- react-native-web is a chunk of its own on the web (`vite.config.mjs`), next to React: an app
   update leaves it in the browser's cache. With react-aria and styled-components gone, the
   first load is 210.5 kB gzip, within the 215 kB budget of `scripts/bundle-budget.mjs`.
 - Focus handling, keyboard use and screen readers that react-aria gave the web UI have to be
@@ -123,6 +123,6 @@ UIs again).
 - `app/frontend/app.json`
 - `app/frontend/metro.config.js`
 - `app/frontend/tsconfig.app.json`
-- `app/frontend/vite.config.js`
+- `app/frontend/vite.config.mjs`
 - `app/frontend/scripts/bundle-budget.mjs`
 - `app/frontend/e2e/visual.spec.mjs`

@@ -75,8 +75,12 @@ describe('MediaServers', () => {
       <MediaServers speaker="" speakerName="Kitchen" />
     );
     fireEvent.click(await findByText('NAS'));
-    fireEvent.click(await findByText('So What'));
-    await vi.waitFor(() => expect(api.playUPnP).toHaveBeenCalledTimes(1));
+    const row = await findByText('So What');
+    // The play's answer lands before the test looks.
+    await act(async () => {
+      fireEvent.click(row);
+    });
+    expect(api.playUPnP).toHaveBeenCalledTimes(1);
     expect(queryByText(/Playing/u)).toBeNull();
   });
 

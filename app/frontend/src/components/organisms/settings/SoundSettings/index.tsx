@@ -168,7 +168,7 @@ function SoundbarAdaptiq({
         confirmLabel={t('adaptiqStart')}
         onConfirm={start}
       />
-      {error && (
+      {error !== '' && (
         <Hint error role="alert">
           {error}
         </Hint>
@@ -263,7 +263,7 @@ function SoundbarTone({
           </Card>
         );
       })}
-      {error && <Hint error>{error}</Hint>}
+      {error !== '' && <Hint error>{error}</Hint>}
     </>
   );
 }
@@ -302,7 +302,7 @@ function MonoSwitch({
           void toggle();
         }}
       />
-      {error && (
+      {error !== '' && (
         <Card>
           <Hint error>{error}</Hint>
         </Card>

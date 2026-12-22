@@ -102,8 +102,8 @@ function SettingLabel({
         >
           {label}
         </Text>
-        {meta && <Text style={[s.meta, red]}>{meta}</Text>}
-        {desc && <Text style={[s.desc, strong && !disc && s.close, red]}>{desc}</Text>}
+        {Boolean(meta) && <Text style={[s.meta, red]}>{meta}</Text>}
+        {Boolean(desc) && <Text style={[s.desc, strong && !disc && s.close, red]}>{desc}</Text>}
       </View>
     </>
   );
@@ -191,7 +191,7 @@ export function SetItem({
         tile={tile}
         danger={danger}
       />
-      {badge && <Text style={[s.badge, inkBadge === true && s.inkBadge]}>{badge}</Text>}
+      {Boolean(badge) && <Text style={[s.badge, inkBadge === true && s.inkBadge]}>{badge}</Text>}
       <RowSign external={href !== undefined} none={danger || acts} />
     </Tap>
   );

@@ -206,7 +206,9 @@ export default tseslint.config(
       // React 19 dropped defaultProps for function components; an optional prop is undefined.
       'react/require-default-props': 'off',
       // strict-boolean-expressions above sees the types, so it catches the leaked 0 without
-      // flagging every boolean &&.
+      // flagging every boolean &&. It lets a string through (allowString): React drops a
+      // leaked '', but react-native-web warns of it in a View, and that warning fails the
+      // test that renders it (src/test/setup.ts).
       'react/jsx-no-leaked-render': 'off',
       // The exported surface is typed by explicit-module-boundary-types; inner callbacks infer.
       '@typescript-eslint/explicit-function-return-type': 'off',
@@ -259,8 +261,9 @@ export default tseslint.config(
     rules: { '@typescript-eslint/explicit-module-boundary-types': 'off' },
   },
   {
-    // Run by Node: the bundle budget, and the end-to-end tests in the Playwright image.
-    files: ['scripts/**/*.mjs', 'e2e/**/*.mjs'],
+    // Run by Node: the bundle budget, the end-to-end tests in the Playwright image, and Vite's
+    // own config.
+    files: ['scripts/**/*.mjs', 'e2e/**/*.mjs', 'vite.config.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
   {

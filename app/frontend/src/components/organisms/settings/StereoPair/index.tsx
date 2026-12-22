@@ -273,7 +273,7 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
           disabled={busy}
           onConfirm={unpair}
         />
-        {error && <Hint error>{error}</Hint>}
+        {error !== '' && <Hint error>{error}</Hint>}
       </>
     );
   const chosen = candidates.find((r) => r.id === pick) ?? candidates.at(0);
