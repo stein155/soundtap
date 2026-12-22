@@ -96,8 +96,9 @@ interface Props {
 }
 
 // A hold, with a short buzz, and the keys of a tap: the menu key or Shift+F10 holds it.
-// react-native-web lets Space press only a button; a switch, a radio or a checkbox takes
-// it too, as the <button> these rows were did.
+// react-native-web presses a button, a switch, a radio or a checkbox on Space's keyup, as
+// the <button> these rows were did, and marks the keydown handled; a menu's radio item
+// takes it here.
 function useTapKeys({
   role,
   disabled,

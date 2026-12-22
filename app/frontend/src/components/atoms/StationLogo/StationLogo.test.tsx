@@ -8,11 +8,14 @@ import { StationLogo } from '.';
 // react-native-web loads an image through window.Image before it shows it; jsdom loads
 // none, so this one loads (or fails) the moment it is asked, as the browser would.
 let fail = false;
+// react-native-web 0.22 waits for the decode before it shows the image.
+const decoded = async (): Promise<void> => undefined;
 class LoadingImage {
   public naturalWidth = 300;
   public naturalHeight = 100;
   public onload: ((e: { target: LoadingImage }) => void) | null = null;
   public onerror: (() => void) | null = null;
+  public decode = decoded;
   private uri = '';
   public get src(): string {
     return this.uri;

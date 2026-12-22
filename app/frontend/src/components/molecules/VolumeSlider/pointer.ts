@@ -42,7 +42,7 @@ export interface VolumePointer {
 }
 
 const capture = (e: PointerEvent<HTMLElement>): void => {
-  // jsdom has no pointer capture.
+  // jsdom before 31.3 had no pointer capture.
   if ('setPointerCapture' in e.currentTarget) e.currentTarget.setPointerCapture(e.pointerId);
 };
 

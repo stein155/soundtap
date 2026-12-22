@@ -15,10 +15,12 @@ describe('SetSwitch', () => {
     expect(row).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(row);
     fireEvent.keyDown(row, { key: ' ' });
+    fireEvent.keyUp(row, { key: ' ' });
     expect(onToggle).toHaveBeenCalledTimes(2);
     rerender(<SetSwitch label="Wake up" on disabled onToggle={onToggle} />);
     expect(row).toHaveAttribute('aria-checked', 'true');
     fireEvent.keyDown(row, { key: ' ' });
+    fireEvent.keyUp(row, { key: ' ' });
     expect(onToggle).toHaveBeenCalledTimes(2);
   });
 });

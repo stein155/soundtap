@@ -1,5 +1,5 @@
 SoundTap frontend third-party licenses
-package-lock sha256: 8c23fa6bfaa4b2ac9dac5938142b972a571f1a8b8b5b0cd3ae9c816eda7cfe13
+package-lock sha256: f2af1647d05423a2499c8c7f4f1100630ebd3d820d96ba1d2177c09026daa0a8
 Generated from the integrity-checked npm archives.
 
 Packages: 2g 1.0.1, dnssd-advertise 1.1.6, multitars 1.0.5, toqr 0.1.1
@@ -660,7 +660,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
-Packages: @eslint/js 10.0.1, eslint 10.16.0
+Packages: @eslint/js 10.0.1, eslint 10.17.0
 
 Copyright OpenJS Foundation and other contributors, <www.openjsf.org>
 
@@ -1222,7 +1222,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: @formatjs/fast-memoize 3.1.8, @formatjs/intl-getcanonicallocales 4.0.0, @formatjs/intl-locale 5.5.3, @formatjs/intl-localematcher 0.10.4, @formatjs/intl-pluralrules 7.2.1, @formatjs/intl-relativetimeformat 13.0.6
+Packages: @formatjs/fast-memoize 3.1.8, @formatjs/intl-getcanonicallocales 4.0.2, @formatjs/intl-locale 5.6.1, @formatjs/intl-localematcher 0.10.4, @formatjs/intl-pluralrules 7.2.1, @formatjs/intl-relativetimeformat 13.0.6
 
 MIT License
 
@@ -1234,7 +1234,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: @formatjs/intl-supportedvaluesof 3.1.2
+Packages: @formatjs/intl-supportedvaluesof 3.2.1
 
 MIT License
 
@@ -1250,7 +1250,7 @@ Packages: @humanfs/types 0.15.0
 
 Declared package license: Apache-2.0
 
-Packages: @isaacs/nonrecursive-glob-match 1.1.0, graceful-fs 4.2.12, lru-cache 11.5.3, sax 1.6.1
+Packages: @isaacs/nonrecursive-glob-match 1.1.0, graceful-fs 4.2.12, lru-cache 11.6.6, sax 1.6.1
 
 # Blue Oak Model License
 
@@ -1470,7 +1470,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @expo/prebuild-config/node_modules/@react-native/normalize-colors 0.88.1, @react-native-async-storage/async-storage 3.1.1, @react-native-community/slider 5.2.2, @react-native/asset-utils 0.88.2, @react-native/babel-plugin-codegen 0.88.2, @react-native/codegen 0.88.2, @react-native/community-cli-plugin 0.88.2, @react-native/community-cli-plugin/node_modules/flow-estree 0.336.0, @react-native/community-cli-plugin/node_modules/flow-parser 0.336.0, @react-native/community-cli-plugin/node_modules/metro 0.87.3, @react-native/community-cli-plugin/node_modules/metro-babel-transformer 0.87.3, @react-native/community-cli-plugin/node_modules/metro-cache 0.87.3, @react-native/community-cli-plugin/node_modules/metro-cache-key 0.87.3, @react-native/community-cli-plugin/node_modules/metro-config 0.87.3, @react-native/community-cli-plugin/node_modules/metro-core 0.87.3, @react-native/community-cli-plugin/node_modules/metro-file-map 0.87.3, @react-native/community-cli-plugin/node_modules/metro-minify-terser 0.87.3, @react-native/community-cli-plugin/node_modules/metro-resolver 0.87.3, @react-native/community-cli-plugin/node_modules/metro-runtime 0.87.3, @react-native/community-cli-plugin/node_modules/metro-source-map 0.87.3, @react-native/community-cli-plugin/node_modules/metro-symbolicate 0.87.3, @react-native/community-cli-plugin/node_modules/metro-transform-plugins 0.87.3, @react-native/community-cli-plugin/node_modules/metro-transform-worker 0.87.3, @react-native/community-cli-plugin/node_modules/ob1 0.87.3, @react-native/debugger-shell 0.88.2, @react-native/dev-middleware 0.88.2, @react-native/gradle-plugin 0.88.2, @react-native/js-polyfills 0.88.2, @react-native/normalize-colors 0.74.89, @react-native/virtualized-lists 0.88.2, @redocly/openapi-core 1.34.24, @rolldown/binding-android-arm-eabi 1.3.4, @rolldown/binding-android-arm64 1.3.4, @rolldown/binding-darwin-arm64 1.3.4, @rolldown/binding-darwin-x64 1.3.4, @rolldown/binding-freebsd-x64 1.3.4, @rolldown/binding-linux-arm-gnueabihf 1.3.4, @rolldown/binding-linux-arm64-gnu 1.3.4, @rolldown/binding-linux-arm64-musl 1.3.4, @rolldown/binding-linux-ppc64-gnu 1.3.4, @rolldown/binding-linux-s390x-gnu 1.3.4, @rolldown/binding-linux-x64-gnu 1.3.4, @rolldown/binding-linux-x64-musl 1.3.4, @rolldown/binding-openharmony-arm64 1.3.4, @rolldown/binding-win32-arm64-msvc 1.3.4, @rolldown/binding-win32-x64-msvc 1.3.4, babel-plugin-react-compiler 1.0.0, bplist-parser 0.3.2, change-case 5.4.4, decimal.js 10.6.0, expo-system-ui/node_modules/@react-native/normalize-colors 0.88.1, flow-estree 0.327.0, flow-parser 0.327.0, hermes-compiler 260318099.0.5, imurmurhash 0.1.4, jimp-compact 0.16.1, language-tags 1.0.9, metro 0.88.1, metro-babel-transformer 0.88.1, metro-babel-transformer/node_modules/flow-estree 0.340.0, metro-babel-transformer/node_modules/flow-parser 0.340.0, metro-cache 0.88.1, metro-cache-key 0.88.1, metro-config 0.88.1, metro-core 0.88.1, metro-file-map 0.88.1, metro-minify-terser 0.88.1, metro-resolver 0.88.1, metro-runtime 0.88.1, metro-source-map 0.88.1, metro-symbolicate 0.88.1, metro-transform-plugins 0.88.1, metro-transform-worker 0.88.1, metro/node_modules/flow-estree 0.340.0, metro/node_modules/flow-parser 0.340.0, natural-compare 1.4.0, node-fetch/node_modules/tr46 0.0.3, ob1 0.88.1, react-devtools-core 6.1.5, react-native/node_modules/@react-native/normalize-colors 0.88.2, react-native/node_modules/metro-runtime 0.87.3, react-native/node_modules/metro-source-map 0.87.3, react-native/node_modules/metro-symbolicate 0.87.3, react-native/node_modules/ob1 0.87.3, simple-plist/node_modules/bplist-parser 0.3.1, std-env 4.3.0, structured-headers 0.4.1
+Packages: @expo/prebuild-config/node_modules/@react-native/normalize-colors 0.88.1, @react-native-async-storage/async-storage 3.1.1, @react-native-community/slider 5.2.2, @react-native/asset-utils 0.88.2, @react-native/babel-plugin-codegen 0.88.2, @react-native/codegen 0.88.2, @react-native/community-cli-plugin 0.88.2, @react-native/community-cli-plugin/node_modules/flow-estree 0.336.0, @react-native/community-cli-plugin/node_modules/flow-parser 0.336.0, @react-native/community-cli-plugin/node_modules/metro 0.87.3, @react-native/community-cli-plugin/node_modules/metro-babel-transformer 0.87.3, @react-native/community-cli-plugin/node_modules/metro-cache 0.87.3, @react-native/community-cli-plugin/node_modules/metro-cache-key 0.87.3, @react-native/community-cli-plugin/node_modules/metro-config 0.87.3, @react-native/community-cli-plugin/node_modules/metro-core 0.87.3, @react-native/community-cli-plugin/node_modules/metro-file-map 0.87.3, @react-native/community-cli-plugin/node_modules/metro-minify-terser 0.87.3, @react-native/community-cli-plugin/node_modules/metro-resolver 0.87.3, @react-native/community-cli-plugin/node_modules/metro-runtime 0.87.3, @react-native/community-cli-plugin/node_modules/metro-source-map 0.87.3, @react-native/community-cli-plugin/node_modules/metro-symbolicate 0.87.3, @react-native/community-cli-plugin/node_modules/metro-transform-plugins 0.87.3, @react-native/community-cli-plugin/node_modules/metro-transform-worker 0.87.3, @react-native/community-cli-plugin/node_modules/ob1 0.87.3, @react-native/debugger-shell 0.88.2, @react-native/dev-middleware 0.88.2, @react-native/gradle-plugin 0.88.2, @react-native/js-polyfills 0.88.2, @react-native/normalize-colors 0.89.1, @react-native/virtualized-lists 0.88.2, @redocly/openapi-core 1.34.24, @rolldown/binding-android-arm-eabi 1.5.1, @rolldown/binding-android-arm64 1.5.1, @rolldown/binding-darwin-arm64 1.5.1, @rolldown/binding-darwin-x64 1.5.1, @rolldown/binding-freebsd-x64 1.5.1, @rolldown/binding-linux-arm-gnueabihf 1.5.1, @rolldown/binding-linux-arm64-gnu 1.5.1, @rolldown/binding-linux-arm64-musl 1.5.1, @rolldown/binding-linux-ppc64-gnu 1.5.1, @rolldown/binding-linux-s390x-gnu 1.5.1, @rolldown/binding-linux-x64-gnu 1.5.1, @rolldown/binding-linux-x64-musl 1.5.1, @rolldown/binding-openharmony-arm64 1.5.1, @rolldown/binding-win32-arm64-msvc 1.5.1, @rolldown/binding-win32-x64-msvc 1.5.1, babel-plugin-react-compiler 1.0.0, bplist-parser 0.3.2, change-case 5.4.4, decimal.js 10.6.0, expo-system-ui/node_modules/@react-native/normalize-colors 0.88.1, flow-estree 0.327.0, flow-parser 0.327.0, hermes-compiler 260318099.0.5, imurmurhash 0.1.4, jimp-compact 0.16.1, language-tags 1.0.9, metro 0.88.1, metro-babel-transformer 0.88.1, metro-babel-transformer/node_modules/flow-estree 0.340.0, metro-babel-transformer/node_modules/flow-parser 0.340.0, metro-cache 0.88.1, metro-cache-key 0.88.1, metro-config 0.88.1, metro-core 0.88.1, metro-file-map 0.88.1, metro-minify-terser 0.88.1, metro-resolver 0.88.1, metro-runtime 0.88.1, metro-source-map 0.88.1, metro-symbolicate 0.88.1, metro-transform-plugins 0.88.1, metro-transform-worker 0.88.1, metro/node_modules/flow-estree 0.340.0, metro/node_modules/flow-parser 0.340.0, natural-compare 1.4.0, ob1 0.88.1, react-devtools-core 6.1.5, react-native/node_modules/@react-native/normalize-colors 0.88.2, react-native/node_modules/metro-runtime 0.87.3, react-native/node_modules/metro-source-map 0.87.3, react-native/node_modules/metro-symbolicate 0.87.3, react-native/node_modules/ob1 0.87.3, simple-plist/node_modules/bplist-parser 0.3.1, std-env 4.3.0, structured-headers 0.4.1
 
 Declared package license: MIT
 
@@ -1627,7 +1627,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Packages: @rolldown/binding-wasm32-wasi 1.3.4, rolldown 1.3.4
+Packages: @rolldown/binding-wasm32-wasi 1.5.1, rolldown 1.5.1
 
 MIT License
 
@@ -1979,7 +1979,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @testing-library/user-event 14.6.14
+Packages: @testing-library/user-event 14.6.15
 
 The MIT License (MIT)
 Copyright (c) 2020 Giorgio Polvara
@@ -2002,7 +2002,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @types/aria-query 5.0.4, @types/babel__core 7.20.5, @types/babel__generator 7.27.1, @types/babel__template 7.4.4, @types/babel__traverse 7.28.0, @types/chai 5.2.3, @types/connect 3.4.38, @types/deep-eql 4.0.2, @types/esrecurse 4.3.1, @types/estree 1.0.9, @types/istanbul-lib-coverage 2.0.6, @types/istanbul-lib-report 3.0.3, @types/istanbul-reports 3.0.4, @types/json-schema 7.0.15, @types/node 26.6.12, @types/react 19.3.3, @types/react-dom 19.3.0, @types/ws 7.4.7, @types/yargs 17.0.35, @types/yargs-parser 21.0.3
+Packages: @types/aria-query 5.0.4, @types/babel__core 7.20.5, @types/babel__generator 7.27.1, @types/babel__template 7.4.4, @types/babel__traverse 7.28.0, @types/chai 5.2.3, @types/connect 3.4.38, @types/deep-eql 4.0.2, @types/estree 1.0.9, @types/istanbul-lib-coverage 2.0.6, @types/istanbul-lib-report 3.0.3, @types/istanbul-reports 3.0.4, @types/json-schema 7.0.15, @types/node 26.6.12, @types/react 19.3.4, @types/react-dom 19.3.0, @types/ws 7.4.7, @types/yargs 17.0.35, @types/yargs-parser 21.0.3
 
 MIT License
 
@@ -2050,7 +2050,7 @@ MIT License
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
 
-Packages: @typescript-eslint/eslint-plugin 8.75.0, @typescript-eslint/parser 8.75.0, @typescript-eslint/scope-manager 8.75.0, @typescript-eslint/types 8.75.0, @typescript-eslint/typescript-estree 8.75.0, @typescript-eslint/utils 8.75.0, @typescript-eslint/visitor-keys 8.75.0, typescript-eslint 8.75.0
+Packages: @typescript-eslint/eslint-plugin 8.77.0, @typescript-eslint/parser 8.77.0, @typescript-eslint/scope-manager 8.77.0, @typescript-eslint/types 8.77.0, @typescript-eslint/typescript-estree 8.77.0, @typescript-eslint/utils 8.77.0, @typescript-eslint/visitor-keys 8.77.0, typescript-eslint 8.77.0
 
 MIT License
 
@@ -2074,7 +2074,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @typescript-eslint/project-service 8.75.0, @typescript-eslint/tsconfig-utils 8.75.0
+Packages: @typescript-eslint/project-service 8.77.0, @typescript-eslint/tsconfig-utils 8.77.0
 
 MIT License
 
@@ -2098,7 +2098,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: @typescript-eslint/type-utils 8.75.0
+Packages: @typescript-eslint/type-utils 8.77.0
 
 MIT License
 
@@ -3669,36 +3669,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Packages: bcp-47 2.1.2
+Packages: bcp-47 3.0.1, bcp-47-match 3.0.0
 
 (The MIT License)
 
 Copyright (c) Titus Wormer <tituswormer@gmail.com>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-Packages: bcp-47-match 2.0.3
-
-(The MIT License)
-
-Copyright (c) 2018 Titus Wormer <tituswormer@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of this software and associated documentation files (the
@@ -4364,6 +4339,31 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Packages: character-entities 2.0.2
+
+(The MIT License)
+
+Copyright (c) 2015 Titus Wormer <tituswormer@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 Packages: ci-info 3.9.0
 
 The MIT License (MIT)
@@ -4825,30 +4825,6 @@ products or services of Licensee, or any third party.
 agrees to be bound by the terms and conditions of this License
 Agreement.
 
-Packages: cross-fetch 3.2.0
-
-The MIT License (MIT)
-
-Copyright (c) 2017 Leonardo Quixadá
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 Packages: cross-spawn 7.1.2
 
 The MIT License (MIT)
@@ -4872,30 +4848,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
-Packages: css-in-js-utils 3.1.0
-
-MIT License
-
-Copyright (c) 2017 Robin Frischmann
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 Packages: css-select 5.2.2, css-what 8.1.0, dom-serializer/node_modules/entities 4.5.0, domelementtype 2.3.0, domhandler 5.0.3, domutils 3.2.2, entities 9.0.0, nth-check 2.1.1
 
@@ -6080,7 +6032,7 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: eslint-config-prettier 10.1.9
+Packages: eslint-config-prettier 10.2.0
 
 The MIT License (MIT)
 
@@ -6163,7 +6115,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: eslint-scope 9.1.2
+Packages: eslint-scope 9.1.3
 
 Copyright JS Foundation and other contributors, https://js.foundation
 Copyright (C) 2012-2013 Yusuke Suzuki (twitter: @Constellation) and other contributors.
@@ -6242,10 +6194,6 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
 ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-Packages: esrecurse 4.3.0
-
-Declared package license: BSD-2-Clause
 
 Packages: estraverse 5.3.0, esutils 2.0.3
 
@@ -6806,30 +6754,6 @@ Packages: fb-dotslash 0.5.8
 
 Declared package license: (MIT OR Apache-2.0)
 
-Packages: fbjs 3.0.5, fbjs-css-vars 1.0.2, invariant 2.2.4, prop-types 15.8.1
-
-MIT License
-
-Copyright (c) 2013-present, Facebook, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 Packages: fdir 6.5.0
 
 Copyright 2023 Abdullah Atta
@@ -7352,38 +7276,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Packages: hyphenate-style-name 1.1.0
-
-BSD 3-Clause License
-
-Copyright (c) 2015, Espen Hovlandsdal
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-* Neither the name of the copyright holder nor the names of its
-  contributors may be used to endorse or promote products derived from
-  this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
 Packages: idb 8.0.3
 
 ISC License (ISC)
@@ -7393,7 +7285,7 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Packages: @typescript-eslint/eslint-plugin/node_modules/ignore 7.0.17, ignore 5.3.2, stylelint/node_modules/ignore 7.0.17
+Packages: @typescript-eslint/eslint-plugin/node_modules/ignore 7.0.18, ignore 5.3.2, stylelint/node_modules/ignore 7.0.17
 
 Copyright (c) 2013 Kael Zhang <i@kael.me>, contributors
 http://kael.me/
@@ -7512,11 +7404,11 @@ LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
-Packages: inline-style-prefixer 7.0.1
+Packages: invariant 2.2.4, prop-types 15.8.1
 
-The MIT License (MIT)
+MIT License
 
-Copyright (c) 2015 Robin Frischmann
+Copyright (c) 2013-present, Facebook, Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -7952,7 +7844,7 @@ DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
 AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Packages: jsdom 31.0.1
+Packages: jsdom 31.3.0
 
 MIT License
 
@@ -7972,7 +7864,7 @@ https://github.com/w3c/webref
 Copyright (c) 2020 World Wide Web Consortium
 
 Generated bidirectional character data derived from node-unicode:
-https://github.com/node-unicode/unicode-17.0.0
+https://github.com/node-unicode/unicode-18.0.0
 Copyright Mathias Bynens <https://mathiasbynens.be/>
 
 The following MIT license applies to the above material. Additional notices
@@ -8052,9 +7944,9 @@ remain with copyright holders.
 
 ------------------------------------------------------------------------
 
-Unicode Character Database 17.0.0, used for bidirectional character data:
-https://www.unicode.org/Public/17.0.0/ucd/
-© 2025 Unicode®, Inc.
+Unicode Character Database 18.0.0, used for bidirectional character data:
+https://www.unicode.org/Public/18.0.0/ucd/
+© 2026 Unicode®, Inc.
 Unicode and the Unicode Logo are registered trademarks of Unicode, Inc.
 in the U.S. and other countries.
 
@@ -8946,69 +8838,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: node-fetch 2.7.0
-
-The MIT License (MIT)
-
-Copyright (c) 2016 David Frank
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-Packages: node-fetch/node_modules/webidl-conversions 3.0.1, webidl-conversions 8.0.1
-
-# The BSD 2-Clause License
-
-Copyright (c) 2014, Domenic Denicola
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-Packages: node-fetch/node_modules/whatwg-url 5.0.0
-
-The MIT License (MIT)
-
-Copyright (c) 2015–2016 Sebastian Mayr
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
 Packages: node-forge 1.4.4
 
 You may use the Forge project under the terms of either the BSD License or the
@@ -9388,7 +9217,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Packages: @oxc-project/types 0.160.0, noxcturnal/node_modules/@oxc-project/types 0.154.0
+Packages: @oxc-project/types 0.163.0, noxcturnal/node_modules/@oxc-project/types 0.154.0
 
 MIT License
 
@@ -9791,7 +9620,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Packages: postcss 8.5.34, postcss-safe-parser 7.1.0
+Packages: postcss 8.5.35, postcss-safe-parser 7.1.0
 
 The MIT License (MIT)
 
@@ -9864,7 +9693,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: prettier 3.10.2
+Packages: prettier 3.10.3
 
 Copyright © James Long and contributors
 
@@ -9916,28 +9745,6 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-Packages: promise 7.3.1, react-native/node_modules/promise 8.3.0
-
-Copyright (c) 2014 Forbes Lindesay
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 Packages: prompts 2.4.2, sisteransi 1.0.5
 
@@ -10250,7 +10057,7 @@ Affirmer's express Statement of Purpose.
 For more information, please see
 <http://creativecommons.org/publicdomain/zero/1.0/>
 
-Packages: react-native-web 0.21.4
+Packages: react-native-web 0.22.0
 
 MIT License
 
@@ -10368,6 +10175,28 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Packages: react-native/node_modules/promise 8.3.0
+
+Copyright (c) 2014 Forbes Lindesay
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 Packages: regenerator-runtime 0.13.11
 
@@ -10665,29 +10494,6 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-Packages: setimmediate 1.0.5
-
-Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, and Domenic Denicola
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Packages: setprototypeof 1.2.0
 
@@ -11106,7 +10912,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: styleq 0.1.3
+Packages: styleq 0.2.1
 
 MIT License
 
@@ -11266,7 +11072,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: tldts 7.4.16, tldts-core 7.4.16
+Packages: tldts 7.6.10, tldts-core 7.6.10
 
 Copyright (c) 2017 Thomas Parisot, 2018 Rémi Berson
 
@@ -11306,7 +11112,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: tough-cookie 6.0.2
+Packages: tough-cookie 6.1.1
 
 Copyright (c) 2015, Salesforce.com, Inc.
 All rights reserved.
@@ -11560,31 +11366,7 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 
 END OF TERMS AND CONDITIONS
 
-Packages: ua-parser-js 1.0.42
-
-MIT License
-
-Copyright (c) 2012-2025 Faisal Salman <<f@faisalman.com>>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-Packages: undici 8.12.3, undici-types 8.9.0
+Packages: undici 8.14.1, undici-types 8.9.0
 
 MIT License
 
@@ -11797,7 +11579,7 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: vite 8.4.1
+Packages: vite 8.4.5
 
 # Vite core license
 Vite is released under the MIT license:
@@ -12494,36 +12276,6 @@ Repository: https://github.com/Rich-Harris/estree-walker
 
 ---------------------------------------
 
-## etag
-License: MIT
-By: Douglas Christopher Wilson, David Björklund
-Repository: https://github.com/jshttp/etag
-
-> (The MIT License)
-> 
-> Copyright (c) 2014-2016 Douglas Christopher Wilson
-> 
-> Permission is hereby granted, free of charge, to any person obtaining
-> a copy of this software and associated documentation files (the
-> 'Software'), to deal in the Software without restriction, including
-> without limitation the rights to use, copy, modify, merge, publish,
-> distribute, sublicense, and/or sell copies of the Software, and to
-> permit persons to whom the Software is furnished to do so, subject to
-> the following conditions:
-> 
-> The above copyright notice and this permission notice shall be
-> included in all copies or substantial portions of the Software.
-> 
-> THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-> EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-> MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-> IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-> CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-> TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-> SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
----------------------------------------
-
 ## finalhandler
 License: MIT
 By: Douglas Christopher Wilson
@@ -12989,7 +12741,7 @@ Repository: https://github.com/lodash/lodash
 ## magic-string
 License: MIT
 By: Rich Harris
-Repository: https://github.com/Rich-Harris/magic-string
+Repository: https://github.com/made-in-common/magic-string
 
 > Copyright 2018 Rich Harris
 > 
@@ -15210,6 +14962,21 @@ IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
+Packages: webidl-conversions 8.0.1
+
+# The BSD 2-Clause License
+
+Copyright (c) 2014, Domenic Denicola
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 Packages: whatwg-fetch 3.6.20
 
 Copyright (c) 2014-2023 GitHub, Inc.
@@ -15233,7 +15000,7 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: whatwg-url 17.3.0
+Packages: whatwg-url 17.3.2
 
 The MIT License (MIT)
 

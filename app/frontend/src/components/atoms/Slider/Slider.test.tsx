@@ -52,6 +52,8 @@ describe('Slider', () => {
     const { getByRole } = render(<Slider value={30} onChange={onChange} label="Volume" />);
     const el = getByRole('slider');
     stubRect(el);
+    // jsdom knows only the mouse's pointer, and refuses to capture a finger's.
+    el.setPointerCapture = () => undefined;
     fireEvent.pointerDown(el, { clientX: 180, clientY: 10, pointerId: 2, pointerType: 'touch' });
     fireEvent.pointerUp(el, { clientX: 180, clientY: 10, pointerId: 2, pointerType: 'touch' });
     expect(onChange).toHaveBeenLastCalledWith(40);

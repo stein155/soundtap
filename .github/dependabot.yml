@@ -36,6 +36,13 @@ updates:
     ignore:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Holds Expo SDK 59 and React Native 0.89 (which needs it) until SDK 59 is npm's
+      # latest dist-tag, not next, and a TV has tested the remote's starting focus: 0.89
+      # removed hasTVPreferredFocus, which src/ui/tvFocus.native.tsx sets.
+      - dependency-name: expo
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-native
+        update-types: ["version-update:semver-minor"]
     groups:
       npm:
         patterns: ["*"]

@@ -65,7 +65,7 @@ export function useSliderPointer({ value, min, max, step, onChange }: Range): Sl
       touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
       return;
     }
-    // jsdom has no pointer capture.
+    // jsdom before 31.3 had no pointer capture.
     if ('setPointerCapture' in e.currentTarget) e.currentTarget.setPointerCapture(e.pointerId);
     seek(e.clientX);
   };
