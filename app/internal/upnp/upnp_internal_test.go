@@ -59,6 +59,7 @@ func newTestRenderer(backend Backend) *Renderer {
 		mu: sync.Mutex{}, uri: "", meta: none, next: "", nextMeta: none, armed: false,
 		elapsed: 0, lastTick: time.Time{},
 		events: eventer{mu: sync.Mutex{}, subs: nil, file: ""},
+		listen: nil, listenRetry: 0, bodyTimeout: 0,
 	}
 }
 
@@ -502,9 +503,9 @@ func TestSearchResponseHasLocation(t *testing.T) {
 
 // DLNA control is unauthenticated, and the URI it supplies is fetched by ffmpeg on
 // the speaker — so it must not be usable to reach the speaker's own services.
-//
-//nolint:paralleltest // it swaps the package resolver lookupIP
 func TestSetAVTransportURIRejectsInternalTargets(t *testing.T) {
+	t.Parallel()
+
 	// Answer DNS here: the check must follow a name to its address, and CI has no
 	// network.
 	names := map[string][]net.IPAddr{
@@ -514,16 +515,13 @@ func TestSetAVTransportURIRejectsInternalTargets(t *testing.T) {
 		"media.example.test": {{IP: net.IPv4(192, 168, 1, 50)}},
 		"split.example.test": {{IP: net.IPv4(93, 184, 216, 34)}, {IP: net.IPv4(127, 0, 0, 1)}},
 	}
-	orig := lookupIP
-	lookupIP = func(_ context.Context, host string) ([]net.IPAddr, error) {
+	lookup := func(_ context.Context, host string) ([]net.IPAddr, error) {
 		if a, ok := names[host]; ok {
 			return a, nil
 		}
 
 		return nil, errNoSuchHost
 	}
-
-	t.Cleanup(func() { lookupIP = orig })
 
 	for _, uri := range []string{
 		"http://127.0.0.1:8080/api/settings",
@@ -541,7 +539,7 @@ func TestSetAVTransportURIRejectsInternalTargets(t *testing.T) {
 		"file:///etc/shadow",
 		"ftp://example.com/x.mp3",
 	} {
-		if MediaURL(context.Background(), uri) {
+		if resolvedMediaErr(context.Background(), lookup, uri) == nil {
 			t.Errorf("%s should be refused", uri)
 		}
 	}
@@ -554,22 +552,20 @@ func TestSetAVTransportURIRejectsInternalTargets(t *testing.T) {
 		"http://[2001:db8::50]/x.mp3",
 		"http://media.example.test/x.mp3",
 	} {
-		if !MediaURL(context.Background(), uri) {
+		if resolvedMediaErr(context.Background(), lookup, uri) != nil {
 			t.Errorf("%s should be allowed", uri)
 		}
 	}
 }
 
 // A join that fails before the network has a route is tried again, not given up.
-//
-//nolint:paralleltest // it swaps the package hooks listenSSDP and ssdpListenRetry
 func TestServeRetriesTheGroupJoin(t *testing.T) {
-	oldListen, oldRetry := listenSSDP, ssdpListenRetry
-	defer func() { listenSSDP, ssdpListenRetry = oldListen, oldRetry }()
+	t.Parallel()
 
-	ssdpListenRetry = time.Millisecond
+	renderer := newTestRenderer(nil)
+	renderer.listenRetry = time.Millisecond
 	tries := make(chan struct{}, 16)
-	listenSSDP = func(string, *net.Interface, *net.UDPAddr) (*net.UDPConn, error) {
+	renderer.listen = func(string, *net.Interface, *net.UDPAddr) (*net.UDPConn, error) {
 		select {
 		case tries <- struct{}{}:
 		default:
@@ -581,7 +577,7 @@ func TestServeRetriesTheGroupJoin(t *testing.T) {
 	done := make(chan struct{})
 
 	go func() {
-		newTestRenderer(nil).Serve(ctx, func(string, ...any) {})
+		renderer.Serve(ctx, func(string, ...any) {})
 		close(done)
 	}()
 
@@ -926,15 +922,11 @@ func TestControllerReadsTheTrackBack(t *testing.T) {
 }
 
 // A controller that stops sending its body does not hold the connection.
-//
-//nolint:paralleltest // it shortens the package-wide soapBodyTimeout
 func TestStalledSOAPBodyIsCutOff(t *testing.T) {
-	old := soapBodyTimeout
-	soapBodyTimeout = 200 * time.Millisecond
-
-	t.Cleanup(func() { soapBodyTimeout = old })
+	t.Parallel()
 
 	r := newTestRenderer(newFakeBackend("STOPPED", 0))
+	r.bodyTimeout = 200 * time.Millisecond
 
 	srv := httptest.NewServer(http.HandlerFunc(r.avControl))
 	defer srv.Close()

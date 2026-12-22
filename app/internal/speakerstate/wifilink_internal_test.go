@@ -15,21 +15,21 @@ import (
 	"github.com/stein155/soundtap/app/internal/wpactrl/wpactrltest"
 )
 
-// fakeSupplicant points wpaCtrl at a fake control socket answering with handle.
-func fakeSupplicant(t *testing.T, handle func(string) string) {
+// fakeSupplicant points spk at a fake control socket answering with handle.
+func fakeSupplicant(t *testing.T, spk *Speaker, handle func(string) string) {
 	t.Helper()
 	dir := wpactrltest.ShortDir(t)
 	srv := wpactrltest.Listen(t, dir, stationIface, handle)
-	old := wpaCtrl
-	wpaCtrl.path, wpaCtrl.clientDir = srv.Path, dir
-
-	t.Cleanup(func() { wpaCtrl = old })
+	spk.wifiFiles.wpaPath, spk.wifiFiles.wpaClientDir = srv.Path, dir
 }
 
 // The live link comes from wpa_supplicant's control socket: the network and its signal.
 func TestNetworkInfoReadsTheLiveLink(t *testing.T) {
 	t.Setenv("SOUNDTAP_WIFI_MODE", "scm")
-	fakeSupplicant(t, func(cmd string) string {
+
+	spk := New()
+	spk.IP = "192.168.1.42"
+	fakeSupplicant(t, spk, func(cmd string) string {
 		switch cmd {
 		case "STATUS":
 			return "bssid=aa:bb:cc:dd:ee:ff\nssid=Home Net\nid=0\nmode=station\nwpa_state=COMPLETED\n"
@@ -40,10 +40,7 @@ func TestNetworkInfoReadsTheLiveLink(t *testing.T) {
 		return ""
 	})
 
-	sp := New()
-	sp.IP = "192.168.1.42"
-
-	network, err := sp.NetworkInfo(context.Background())
+	network, err := spk.NetworkInfo(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +57,10 @@ func TestNetworkInfoReadsTheLiveLink(t *testing.T) {
 // ADR 0108), while the signal and channel stay.
 func TestNetworkInfoWithoutLinkRateLeavesItOut(t *testing.T) {
 	t.Setenv("SOUNDTAP_WIFI_MODE", "scm")
-	fakeSupplicant(t, func(cmd string) string {
+
+	spk := New()
+	spk.IP = "192.168.1.42"
+	fakeSupplicant(t, spk, func(cmd string) string {
 		switch cmd {
 		case "STATUS":
 			return "bssid=aa:bb:cc:dd:ee:ff\nssid=Keuken\nid=0\nmode=station\nwpa_state=COMPLETED\n"
@@ -71,10 +71,7 @@ func TestNetworkInfoWithoutLinkRateLeavesItOut(t *testing.T) {
 		return ""
 	})
 
-	sp := New()
-	sp.IP = "192.168.1.42"
-
-	network, err := sp.NetworkInfo(context.Background())
+	network, err := spk.NetworkInfo(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,16 +186,15 @@ func TestParseWifiSignalReadsTheLink(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it points wpaCtrl at a missing socket.
 func TestNetworkInfoHasUnknownSignalWithoutLiveAssociation(t *testing.T) {
-	old := wpaCtrl
-	wpaCtrl.path = filepath.Join(t.TempDir(), "none") // no wpa_supplicant
-	t.Cleanup(func() { wpaCtrl = old })
+	t.Parallel()
 
-	sp := New()
-	sp.IP = "192.168.1.42" // maintainIP sets it on a speaker with an address
+	spk := New()
+	spk.IP = "192.168.1.42" // maintainIP sets it on a speaker with an address
+	// No wpa_supplicant.
+	spk.wifiFiles.wpaPath = filepath.Join(t.TempDir(), "none")
 
-	network, err := sp.NetworkInfo(context.Background())
+	network, err := spk.NetworkInfo(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,18 +214,14 @@ func TestParseWpaStatusKeepsSSIDSpaces(t *testing.T) {
 }
 
 // An ST20 with its cable in reports Ethernet and the wired address, even with Wi-Fi up.
-//
-//nolint:paralleltest // it replaces wiredIP.
 func TestNetworkInfoPrefersTheCable(t *testing.T) {
-	wired := wiredIP
-	wiredIP = func() string { return "192.0.2.109" }
+	t.Parallel()
 
-	t.Cleanup(func() { wiredIP = wired })
+	spk := New()
+	spk.wiredIP = func() string { return "192.0.2.109" }
+	spk.IP = "192.0.2.129"
 
-	sp := New()
-	sp.IP = "192.0.2.129"
-
-	network, err := sp.NetworkInfo(context.Background())
+	network, err := spk.NetworkInfo(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,12 +243,10 @@ func TestNetworkInfoPrefersTheCableOverTheSetupAP(t *testing.T) {
 
 	t.Setenv("SOUNDTAP_SETUP_AP_MARKER", marker)
 
-	wired := wiredIP
-	wiredIP = func() string { return "192.0.2.109" }
+	spk := New()
+	spk.wiredIP = func() string { return "192.0.2.109" }
 
-	t.Cleanup(func() { wiredIP = wired })
-
-	network, err := New().NetworkInfo(context.Background())
+	network, err := spk.NetworkInfo(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,9 +30,7 @@ const scanBusyWait = 6 * time.Second
 // even while joined, one visit at a time between stays on its own channel, which takes about
 // 7 s; with the setup AP up the link driver answers at once, before iw listens for that answer,
 // so iw would wait for ever: past this, the results are read with "scan dump".
-//
-//nolint:gochecknoglobals // a test shortens it.
-var iwScanWait = 20 * time.Second
+const iwScanWait = 20 * time.Second
 
 // Waits: wpa_supplicant gets wpaTimeout to answer; a busy radio is asked again every
 // scanRetryStep.
@@ -56,7 +55,7 @@ const (
 // scanResultFields is SCAN_RESULTS' bssid, frequency, signal, flags and ssid.
 const scanResultFields = 5
 
-func (*Speaker) ScanWifi(ctx context.Context) ([]speaker.WifiNetwork, error) {
+func (s *Speaker) ScanWifi(ctx context.Context) ([]speaker.WifiNetwork, error) {
 	err := live(ctx)
 	if err != nil {
 		return nil, err
@@ -82,32 +81,34 @@ func (*Speaker) ScanWifi(ctx context.Context) ([]speaker.WifiNetwork, error) {
 		return []speaker.WifiNetwork{}, nil
 	}
 
-	_, err = os.Stat(setupAPMarker)
+	files := s.wifiFiles.orDefaults()
+
+	_, err = os.Stat(files.setupAPMarker)
 	if err == nil {
 		// The setup AP owns the radio. A live scan there takes the BCO off the AP's channel
 		// (its beacons stop) and never finishes, past the UI's 8 s deadline; the Wi-Fi
 		// manager scanned just before hostapd started, so answer from that.
-		return cachedScan(), nil
+		return cachedScan(files.scanCache), nil
 	}
 
 	const iface = "wlan0"
 
-	networks, err := iwScan(ctx, iface)
+	networks, err := iwScan(ctx, iface, cmp.Or(s.iwScanWait, iwScanWait))
 	if err == nil && len(networks) != 0 {
 		return networks, nil
 	}
 	// What wpa_supplicant last saw is next, then the scan the Wi-Fi manager captured before
 	// hostapd occupied the radio.
-	if networks := supplicantScan(ctx); len(networks) != 0 {
+	if networks := supplicantScan(ctx, files); len(networks) != 0 {
 		return networks, nil
 	}
 
-	return cachedScan(), nil
+	return cachedScan(files.scanCache), nil
 }
 
 // supplicantScan is wpa_supplicant's last scan table, or nothing without a supplicant.
-func supplicantScan(ctx context.Context) []speaker.WifiNetwork {
-	client, err := wpactrl.Dial(wpaCtrl.path, wpaCtrl.clientDir)
+func supplicantScan(ctx context.Context, files wifiFiles) []speaker.WifiNetwork {
+	client, err := wpactrl.Dial(files.wpaPath, files.wpaClientDir)
 	if err != nil {
 		return nil
 	}
@@ -126,14 +127,15 @@ func supplicantScan(ctx context.Context) []speaker.WifiNetwork {
 
 // iwScan surveys the air and waits for the answer, about 4 s. wpa_supplicant's SCAN cannot
 // serve here: it only starts one, and SCAN_RESULTS until then is an old table, which after
-// a few idle minutes holds nothing but the network the speaker is on.
-func iwScan(ctx context.Context, iface string) ([]speaker.WifiNetwork, error) {
+// a few idle minutes holds nothing but the network the speaker is on. iw waits up to wait
+// for the survey's end (iwScanWait).
+func iwScan(ctx context.Context, iface string, wait time.Duration) ([]speaker.WifiNetwork, error) {
 	deadline := time.Now().Add(scanBusyWait)
 
 	for {
 		var stderr bytes.Buffer
 
-		attempt, cancel := context.WithTimeout(ctx, iwScanWait)
+		attempt, cancel := context.WithTimeout(ctx, wait)
 		cmd := exec.CommandContext(attempt, "iw", "dev", iface, "scan")
 		childproc.NetTool(cmd)
 		cmd.Stderr = &stderr
@@ -164,12 +166,28 @@ func iwScan(ctx context.Context, iface string) ([]speaker.WifiNetwork, error) {
 
 // Written by the Wi-Fi manager: the setup AP's marker, and the scan it took before
 // hostapd started.
-//
-//nolint:gochecknoglobals // a test points them at its own files.
-var setupAPMarker, scanCache = "/run/soundtap/setup-ap", "/run/soundtap-wifi-scan"
+const (
+	setupAPMarker = "/run/soundtap/setup-ap"
+	scanCache     = "/run/soundtap-wifi-scan"
+)
 
-func cachedScan() []speaker.WifiNetwork {
-	out, err := os.ReadFile(scanCache)
+// wifiFiles are where the Wi-Fi state is read: wpa_supplicant's control socket for the
+// station and the directory this package's client binds in, the setup AP's marker and the
+// scan the Wi-Fi manager captured. Zero on the speaker; a test points them at its own.
+type wifiFiles struct{ wpaPath, wpaClientDir, setupAPMarker, scanCache string }
+
+// orDefaults is files with the speaker's own path for each one not set.
+func (files wifiFiles) orDefaults() wifiFiles {
+	return wifiFiles{
+		wpaPath:       cmp.Or(files.wpaPath, filepath.Join(wpactrl.Dir, stationIface)),
+		wpaClientDir:  cmp.Or(files.wpaClientDir, wpactrl.ClientDir),
+		setupAPMarker: cmp.Or(files.setupAPMarker, setupAPMarker),
+		scanCache:     cmp.Or(files.scanCache, scanCache),
+	}
+}
+
+func cachedScan(path string) []speaker.WifiNetwork {
+	out, err := os.ReadFile(path)
 	if err != nil {
 		return []speaker.WifiNetwork{} // honest empty — never fabricated networks
 	}

@@ -4,6 +4,7 @@
 package upnp
 
 import (
+	"cmp"
 	"encoding/xml"
 	"fmt"
 	"html"
@@ -39,16 +40,16 @@ func searchTarget(msg string) string {
 // soapBodyTimeout bounds how long a controller may take to send its SOAP body. The
 // 64 KiB limit bounds its size only: a peer that stopped sending held the connection
 // and its handler for good. A real request arrives in milliseconds.
-var soapBodyTimeout = 10 * time.Second //nolint:gochecknoglobals // a variable so the stalled-body test can shorten it
+const soapBodyTimeout = 10 * time.Second
 
 // readBody returns the whole SOAP body, or answers 400 and reports false when the
 // read failed or the body passed 64 KiB: no action may run from a partial body.
-func readBody(w http.ResponseWriter, r *http.Request) (string, bool) {
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(soapBodyTimeout))
+func (r *Renderer) readBody(w http.ResponseWriter, req *http.Request) (string, bool) {
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(cmp.Or(r.bodyTimeout, soapBodyTimeout)))
 
 	const limit = 64 << 10
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	body, err := io.ReadAll(io.LimitReader(req.Body, limit+1))
 	if err != nil || len(body) > limit {
 		http.Error(w, "bad request body", http.StatusBadRequest)
 

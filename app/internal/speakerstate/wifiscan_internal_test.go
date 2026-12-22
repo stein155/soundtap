@@ -75,10 +75,10 @@ func TestCheckWifiTakesWEPKeys(t *testing.T) {
 func TestSetWifiValidatesAndPropagatesPersistenceFailure(t *testing.T) {
 	t.Parallel()
 
-	sp := New()
-	sp.OnWifiProfile(func(string, string, string) error { return errDiskFull })
+	spk := New()
+	spk.OnWifiProfile(func(string, string, string) error { return errDiskFull })
 
-	err := sp.SetWifi(context.Background(), "Home", "wpa_or_wpa2", "password1")
+	err := spk.SetWifi(context.Background(), "Home", "wpa_or_wpa2", "password1")
 	if err == nil {
 		t.Fatal("SetWifi ignored persistence failure")
 	}
@@ -167,9 +167,9 @@ func TestSetWifiUsesByteLimitsAndPreservesSSIDSpaces(t *testing.T) {
 func TestBCOWifiModeDoesNotSetSCMWifi(t *testing.T) {
 	t.Setenv("SOUNDTAP_WIFI_MODE", "bco")
 
-	sp := New()
+	spk := New()
 
-	err := sp.SetWifi(context.Background(), "ssid", "wpa_or_wpa2", "pw")
+	err := spk.SetWifi(context.Background(), "ssid", "wpa_or_wpa2", "pw")
 	if err == nil {
 		t.Fatal("SetWifi in bco mode succeeded; want error")
 	}
@@ -189,18 +189,17 @@ func TestScanWifiInSetupModeAnswersFromTheCache(t *testing.T) {
 	t.Setenv("PATH", dir)
 	t.Setenv("SOUNDTAP_WIFI_MODE", "scm")
 
-	defer func(m, c string) { setupAPMarker, scanCache = m, c }(setupAPMarker, scanCache)
+	spk := New()
+	spk.wifiFiles.setupAPMarker, spk.wifiFiles.scanCache = filepath.Join(dir, "setup-ap"), filepath.Join(dir, "scan")
 
-	setupAPMarker, scanCache = filepath.Join(dir, "setup-ap"), filepath.Join(dir, "scan")
-
-	err := os.WriteFile(setupAPMarker, nil, 0o644)
+	err := os.WriteFile(spk.wifiFiles.setupAPMarker, nil, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	cached := []byte("BSS aa:bb:cc:dd:ee:ff(on wlan0)\n\tsignal: -50.00 dBm\n\tSSID: Home\n")
 
-	err = os.WriteFile(scanCache, cached, 0o644)
+	err = os.WriteFile(spk.wifiFiles.scanCache, cached, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +207,7 @@ func TestScanWifiInSetupModeAnswersFromTheCache(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	nets, err := New().ScanWifi(ctx)
+	nets, err := spk.ScanWifi(ctx)
 	if err != nil || len(nets) != 1 || nets[0].SSID != "Home" {
 		t.Fatalf("setup-mode scan = %+v, %v; want the cached Home at once", nets, err)
 	}
@@ -236,10 +235,12 @@ const iwTwoNetworks = "printf 'BSS aa:bb:cc:dd:ee:01(on wlan0)\\n\\tsignal: -50.
 // After idle minutes wpa_supplicant's table holds only the current network; a survey must
 // not stop at that.
 //
-//nolint:paralleltest // fakeTools sets PATH; fakeSupplicant replaces wpaCtrl.
+//nolint:paralleltest // fakeTools sets PATH.
 func TestScanWifiSurveysInsteadOfReadingTheAgedTable(t *testing.T) {
 	fakeTools(t, map[string]string{"iw": iwTwoNetworks})
-	fakeSupplicant(t, func(cmd string) string {
+
+	spk := New()
+	fakeSupplicant(t, spk, func(cmd string) string {
 		if cmd == "SCAN_RESULTS" {
 			return "bssid / frequency / signal level / flags / ssid\naa:bb:cc:dd:ee:01\t2412\t-50\t[ESS]\tHome\n"
 		}
@@ -247,7 +248,7 @@ func TestScanWifiSurveysInsteadOfReadingTheAgedTable(t *testing.T) {
 		return ""
 	})
 
-	nets, err := New().ScanWifi(context.Background())
+	nets, err := spk.ScanWifi(context.Background())
 	if err != nil || len(nets) != 2 {
 		t.Fatalf("scan = %+v, %v; want both networks", nets, err)
 	}
@@ -269,28 +270,29 @@ func TestScanWifiWaitsForARunningScan(t *testing.T) {
 
 // The ST20's driver finishes before iw listens, and iw then never returns.
 //
-//nolint:paralleltest // it shortens iwScanWait; fakeTools sets PATH.
+//nolint:paralleltest // fakeTools sets PATH.
 func TestScanWifiReadsTheResultsWhenIwMissesTheEnd(t *testing.T) {
-	defer func(d time.Duration) { iwScanWait = d }(iwScanWait)
-
-	iwScanWait = 100 * time.Millisecond
+	spk := New()
+	spk.iwScanWait = 100 * time.Millisecond
 
 	fakeTools(t, map[string]string{
 		"iw": `[ "$4" = dump ] || exec sleep 30` + "\n" + iwTwoNetworks,
 	})
 
-	nets, err := New().ScanWifi(context.Background())
+	nets, err := spk.ScanWifi(context.Background())
 	if err != nil || len(nets) != 2 {
 		t.Fatalf("scan = %+v, %v; want the two networks of the dump", nets, err)
 	}
 }
 
-//nolint:paralleltest // fakeTools sets PATH; fakeSupplicant replaces wpaCtrl.
+//nolint:paralleltest // fakeTools sets PATH.
 func TestScanWifiFallsBackToTheTable(t *testing.T) {
 	fakeTools(t, map[string]string{
 		"iw": "echo 'command failed: No such device (-19)' >&2; exit 237",
 	})
-	fakeSupplicant(t, func(cmd string) string {
+
+	spk := New()
+	fakeSupplicant(t, spk, func(cmd string) string {
 		if cmd == "SCAN_RESULTS" {
 			return "bssid / frequency / signal level / flags / ssid\naa:bb:cc:dd:ee:01\t2412\t-50\t[ESS]\tHome\n"
 		}
@@ -298,7 +300,7 @@ func TestScanWifiFallsBackToTheTable(t *testing.T) {
 		return ""
 	})
 
-	nets, err := New().ScanWifi(context.Background())
+	nets, err := spk.ScanWifi(context.Background())
 	if err != nil || len(nets) != 1 || nets[0].SSID != "Home" {
 		t.Fatalf("scan = %+v, %v; want Home from the table", nets, err)
 	}

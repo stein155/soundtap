@@ -615,21 +615,26 @@ func (m *playingMemo) playing(info *npInfo, corner *screen.Corner, posMs, durMs 
 // orbitStep is how long the playing screen stays put before it moves one pixel.
 const orbitStep = time.Minute
 
-// orbitPath is the playing screen's offsets, one per orbitStep: a pixel around its place
-// and back. The layout stays where it is to the eye, yet no edge of a letter, the progress
-// bar or a badge lights the same pixels for more than a minute at a time: the OLED's
-// burn-in comes from what stays lit in one place. The dim title drifts further (driftPath),
-// and the standby clock walks the panel (walkFor).
-//
-//nolint:gochecknoglobals // a constant table
-var orbitPath = [...][2]int{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}
+// orbitPlaces is how many places the playing screen's orbit has (orbitOffset).
+const orbitPlaces = 9
 
-// orbitFrame moves what pix shows to the step-th place of orbitPath; what moves off the
+// orbitOffset is the playing screen's step-th offset, one per orbitStep: a pixel around its
+// place and back. The layout stays where it is to the eye, yet no edge of a letter, the
+// progress bar or a badge lights the same pixels for more than a minute at a time: the
+// OLED's burn-in comes from what stays lit in one place. The dim title drifts further
+// (driftAt), and the standby clock walks the panel (walkFor).
+func orbitOffset(step int) [2]int {
+	path := [orbitPlaces][2]int{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}
+
+	return path[(step%orbitPlaces+orbitPlaces)%orbitPlaces]
+}
+
+// orbitFrame moves what pix shows to the step-th place of orbitOffset; what moves off the
 // panel is dropped (the screens keep 1 px clear of every edge).
 func orbitFrame(pix []byte, step int) []byte {
 	const width, height = oled.Width, oled.Height
 
-	offset := orbitPath[(step%len(orbitPath)+len(orbitPath))%len(orbitPath)]
+	offset := orbitOffset(step)
 	if offset == [2]int{} {
 		return pix
 	}
@@ -652,16 +657,12 @@ func orbitFrame(pix []byte, step int) []byte {
 	return out
 }
 
-// driftPath is where the dim title stands, one place a minute: never
-// more than 4 px from the middle, so the layout stays put to the eye while every lit pixel
-// moves on.
-//
-//nolint:gochecknoglobals // a constant table
-var driftPath = [...][2]int{{0, 0}, {-3, -3}, {3, 3}, {-4, 1}, {4, -2}, {0, -4}, {-2, 4}, {4, 1}, {1, 4}}
-
-// driftAt is driftPath's step-th place, as x and y offsets.
+// driftAt is where the dim title stands at step, one place a minute, as x and y offsets:
+// never more than 4 px from the middle, so the layout stays put to the eye while every lit
+// pixel moves on.
 func driftAt(step int) (int, int) {
-	place := driftPath[(step%len(driftPath)+len(driftPath))%len(driftPath)]
+	path := [...][2]int{{0, 0}, {-3, -3}, {3, 3}, {-4, 1}, {4, -2}, {0, -4}, {-2, 4}, {4, 1}, {1, 4}}
+	place := path[(step%len(path)+len(path))%len(path)]
 
 	return place[0], place[1]
 }

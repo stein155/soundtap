@@ -32,17 +32,21 @@ func MediaURL(ctx context.Context, raw string) bool {
 // MediaErr is MediaURL with the reason: nil for a media URL, else an error that is the
 // DNS error (*net.DNSError) when the host's lookup failed, so a caller can name it.
 func MediaErr(ctx context.Context, raw string) error {
+	return resolvedMediaErr(ctx, net.DefaultResolver.LookupIPAddr, raw)
+}
+
+// lookupIPFunc resolves a host to its addresses, as net.Resolver.LookupIPAddr does.
+type lookupIPFunc func(ctx context.Context, host string) ([]net.IPAddr, error)
+
+// resolvedMediaErr is MediaErr with a hostname resolved by lookupIP.
+func resolvedMediaErr(ctx context.Context, lookupIP lookupIPFunc, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != schemeHTTPS) {
 		return errNotMediaURL
 	}
 
-	return fetchableHost(ctx, u.Hostname())
+	return fetchableHost(ctx, lookupIP, u.Hostname())
 }
-
-// lookupIP is the resolver used to vet a controller-supplied hostname. It is a
-// variable so the test can answer without a network.
-var lookupIP = net.DefaultResolver.LookupIPAddr //nolint:gochecknoglobals // a variable so the test can answer DNS
 
 const (
 	// lookupTimeout bounds the DNS lookup that vets a media host.
@@ -74,7 +78,7 @@ var (
 // ffmpeg resolves the name again itself, so a DNS record that changes
 // between the two lookups still slips through. Closing that needs the fetch pinned
 // to the address vetted here — a custom dialer, which ffmpeg does not give us.
-func fetchableHost(ctx context.Context, host string) error {
+func fetchableHost(ctx context.Context, lookupIP lookupIPFunc, host string) error {
 	if host == "" {
 		return errNotMediaURL
 	}

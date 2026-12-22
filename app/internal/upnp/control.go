@@ -45,7 +45,7 @@ const (
 func (r *Renderer) rcControl(w http.ResponseWriter, req *http.Request) { //nolint:cyclop // moved unchanged
 	action := soapAction(req.Header.Get("SoapAction"))
 
-	body, ok := readBody(w, req)
+	body, ok := r.readBody(w, req)
 	if !ok {
 		return
 	}

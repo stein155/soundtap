@@ -44,11 +44,11 @@ func TestOrbitMovesThePlayingScreenOnePixel(t *testing.T) {
 	pix := playingScreen(&info, &corner, 61000, 214000, &moment).Pix(fullLevel)
 	lit := func(frame []byte) int { return len(frame) - bytes.Count(frame, []byte{0}) }
 
-	if !bytes.Equal(orbitFrame(pix, 0), pix) || !bytes.Equal(orbitFrame(pix, len(orbitPath)), pix) {
+	if !bytes.Equal(orbitFrame(pix, 0), pix) || !bytes.Equal(orbitFrame(pix, orbitPlaces), pix) {
 		t.Fatal("the orbit does not start and end in place")
 	}
 
-	for step := 1; step < len(orbitPath); step++ {
+	for step := 1; step < orbitPlaces; step++ {
 		moved := orbitFrame(pix, step)
 		if bytes.Equal(moved, pix) {
 			t.Errorf("step %d: the screen did not move", step)
@@ -58,7 +58,9 @@ func TestOrbitMovesThePlayingScreenOnePixel(t *testing.T) {
 			t.Errorf("step %d: %d lit pixels, want %d: something moved off the panel", step, lit(moved), lit(pix))
 		}
 
-		dx, dy := orbitPath[step][0], orbitPath[step][1]
+		offset := orbitOffset(step)
+		dx, dy := offset[0], offset[1]
+
 		if dx < -1 || dx > 1 || dy < -1 || dy > 1 {
 			t.Errorf("step %d: offset (%d, %d) is more than a pixel", step, dx, dy)
 		}

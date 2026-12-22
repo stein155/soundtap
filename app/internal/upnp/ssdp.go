@@ -4,6 +4,7 @@
 package upnp
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
@@ -27,7 +28,7 @@ func (r *Renderer) Serve(ctx context.Context, log func(msg string, kv ...any)) {
 	// Joining the group needs a route that covers it, which a speaker still waiting for
 	// Wi-Fi (the ST20 at boot, any model on its setup AP) does not have yet: ENODEV. So the
 	// join is retried until it works, or SSDP stays dead for the whole uptime.
-	conn, err := listenSSDP("udp4", nil, group)
+	conn, err := r.listenSSDP(group)
 	if err != nil {
 		log("ssdp listen", "err", err)
 
@@ -35,10 +36,10 @@ func (r *Renderer) Serve(ctx context.Context, log func(msg string, kv ...any)) {
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(ssdpListenRetry):
+			case <-time.After(cmp.Or(r.listenRetry, ssdpListenRetry)):
 			}
 
-			conn, err = listenSSDP("udp4", nil, group)
+			conn, err = r.listenSSDP(group)
 		}
 
 		log("ssdp listening")
@@ -245,12 +246,17 @@ func (r *Renderer) notifyByebye(target string) string {
 		"USN: " + r.usn(target) + "\r\n\r\n"
 }
 
-// listenSSDP joins the SSDP group, and ssdpListenRetry is how long Serve waits between
-// tries. Variables so the test can fail the join without a network.
-var (
-	listenSSDP      = net.ListenMulticastUDP //nolint:gochecknoglobals // a variable so the test can fail the join
-	ssdpListenRetry = 5 * time.Second        //nolint:gochecknoglobals // a variable so the test can retry at once
-)
+// ssdpListenRetry is how long Serve waits between tries to join the SSDP group.
+const ssdpListenRetry = 5 * time.Second
+
+// listenSSDP joins the SSDP group: net.ListenMulticastUDP, or the test's stand-in.
+func (r *Renderer) listenSSDP(group *net.UDPAddr) (*net.UDPConn, error) {
+	if r.listen != nil {
+		return r.listen("udp4", nil, group)
+	}
+
+	return net.ListenMulticastUDP("udp4", nil, group) //nolint:wrapcheck // Serve logs it as "ssdp listen"
+}
 
 const (
 	// ssdpReadBuffer is the socket receive buffer asked for the SSDP group.

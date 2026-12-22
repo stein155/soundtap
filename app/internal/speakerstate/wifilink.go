@@ -6,7 +6,6 @@ package speakerstate
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -61,7 +60,7 @@ func (s *Speaker) liveWifiLink(ctx context.Context) (wifiLink, bool) {
 
 	s.unlock()
 
-	link, found := readWifiLink(ctx)
+	link, found := readWifiLink(ctx, s.wifiFiles.orDefaults())
 
 	s.lock()
 	s.wifiLinkCache, s.wifiLinkOK, s.wifiLinkAt = link, found, time.Now()
@@ -70,7 +69,7 @@ func (s *Speaker) liveWifiLink(ctx context.Context) (wifiLink, bool) {
 	return link, found
 }
 
-func readWifiLink(ctx context.Context) (wifiLink, bool) {
+func readWifiLink(ctx context.Context, files wifiFiles) (wifiLink, bool) {
 	if os.Getenv("SOUNDTAP_WIFI_MODE") == wifiModeBCO {
 		ssid, err := bco.CurrentSSID(ctx, os.Getenv("SOUNDTAP_BCO_TTY"))
 
@@ -80,7 +79,7 @@ func readWifiLink(ctx context.Context) (wifiLink, bool) {
 	cctx, cancel := context.WithTimeout(ctx, wpaTimeout)
 	defer cancel()
 
-	client, err := wpactrl.Dial(wpaCtrl.path, wpaCtrl.clientDir)
+	client, err := wpactrl.Dial(files.wpaPath, files.wpaClientDir)
 	if err != nil {
 		return wifiLink{ssid: "", wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}}, false
 	}
@@ -98,12 +97,6 @@ func readWifiLink(ctx context.Context) (wifiLink, bool) {
 
 	return wifiLink{ssid: ssid, wifiSignal: readWifiSignal(cctx, client)}, true
 }
-
-// wpaCtrl is wpa_supplicant's control socket for the station and the directory this
-// package's client binds in; a test points both at a fake.
-//
-//nolint:gochecknoglobals // see above.
-var wpaCtrl = struct{ path, clientDir string }{filepath.Join(wpactrl.Dir, stationIface), wpactrl.ClientDir}
 
 // parseWpaStatus pulls the associated SSID out of a station's STATUS.
 // Anything short of wpa_state=COMPLETED is reported as not associated.

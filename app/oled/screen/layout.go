@@ -146,15 +146,8 @@ func fitAll(faceName string, lines []string, width float64) bool {
 	return true
 }
 
-// rescueSizes are the title sizes a text that fits none of its own sizes gets before an
-// ellipsis: a long compound (German "Einrichtungsmodus", Danish "Opsætningstilstand") is a
-// word no wrap can break, and cut it says nothing. The design's own texts never need them.
-//
-//nolint:gochecknoglobals // a constant list
-var rescueSizes = []float64{13, 12, 11}
-
 // fitText is the design's fitText(): one line at the largest size that holds it, then two,
-// up to maxLines; then a title in the smaller rescueSizes; else the smallest size, cut to
+// up to maxLines; then a title in the smaller rescue sizes; else the smallest size, cut to
 // maxLines with an ellipsis.
 func fitText(text string, width float64, sizes []float64, weight, maxLines int) fitted {
 	for n := 1; n <= maxLines; n++ {
@@ -169,7 +162,10 @@ func fitText(text string, width float64, sizes []float64, weight, maxLines int) 
 	size := sizes[len(sizes)-1]
 
 	if weight == titleWeight {
-		for _, rescue := range rescueSizes {
+		// The rescue sizes are for a text that fits none of its own sizes: a long compound
+		// (German "Einrichtungsmodus", Danish "Opsætningstilstand") is a word no wrap can
+		// break, and cut it says nothing. The design's own texts never need them.
+		for _, rescue := range [...]float64{13, 12, 11} {
 			if rescue >= size {
 				continue
 			}

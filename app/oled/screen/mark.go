@@ -5,16 +5,16 @@ package screen
 
 import "math"
 
-// The SoundTap mark (docs/assets/logo.svg): an open note head, its stem and the grille
-// holes the sound leaves by, in the logo's 256-unit square.
-//
-//nolint:gochecknoglobals // a constant table
-var markHoles = [...][3]float64{
-	{152, 76, 15}, {168, 100, 15}, {176, 128, 15}, // the near row and its grey
-	{172, 48, 9}, {196, 76, 9}, {210, 108, 9}, {214, 142, 9}, // the far row
+// markHoles is the SoundTap mark's grille (docs/assets/logo.svg): the holes the sound
+// leaves by, x, y and grey in the logo's 256-unit square.
+func markHoles() [7][3]float64 {
+	return [...][3]float64{
+		{152, 76, 15}, {168, 100, 15}, {176, 128, 15}, // the near row and its grey
+		{172, 48, 9}, {196, 76, 9}, {210, 108, 9}, {214, 142, 9}, // the far row
+	}
 }
 
-// The mark's parts in logo units.
+// The mark's note head and stem in logo units, and how many holes are in the near row.
 const (
 	markStemX   = 124
 	markStemTop = 60
@@ -105,7 +105,7 @@ func BootMark(seconds float64) (*Frame, float64) {
 		frame.Arc(unitX(markHeadX), unitY(markHeadY), markHeadR*scale, 0, head*fullTurn, stroke, RoundCap, maxLevel)
 	}
 
-	for i, hole := range markHoles {
+	for i, hole := range markHoles() {
 		if shown := clamp01((seconds - 1.1 - float64(i)*0.12) / 0.12); shown > 0 {
 			frame.Disk(unitX(hole[0]), unitY(hole[1]), 2.2, int(jsRound(hole[2]*shown)))
 		}
@@ -151,7 +151,7 @@ func Netcard(seconds float64, percent int) *Frame {
 
 	phase := math.Mod(seconds, netcardRipple) / netcardRipple
 
-	for index, hole := range markHoles {
+	for index, hole := range markHoles() {
 		row := 0.0
 		if index >= nearHoles {
 			row = 1

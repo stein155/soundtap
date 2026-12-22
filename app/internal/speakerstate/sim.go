@@ -60,6 +60,12 @@ type Speaker struct {
 	wifiLinkOK    bool
 	wifiLinkAt    time.Time
 
+	// Stand-ins a test sets, zero on the speaker: where the Wi-Fi state is read, how long
+	// iw waits for a survey (iwScanWait), and eth0's address (wiredIP).
+	wifiFiles  wifiFiles
+	iwScanWait time.Duration
+	wiredIP    func() string
+
 	presets      map[int]Preset
 	selectedSlot int
 	// presetChange persists preset changes. It runs under presetMu, not mu: presetMu
@@ -243,6 +249,8 @@ func New() *Speaker {
 		pendArtist: "", pendArt: "", pendAlbum: "", zoneMaster: "", zoneSenders: "", zoneMembers: nil,
 		lastNotification: nil, notifyUntil: time.Time{}, onNotify: nil, emptyPresetUntil: time.Time{}, emptySlot: 0,
 		transportAckUntil: time.Time{}, origin: speaker.Origin{Name: "", Client: ""}, log: nil,
+		wifiFiles:  wifiFiles{wpaPath: "", wpaClientDir: "", setupAPMarker: "", scanCache: ""},
+		iwScanWait: 0, wiredIP: nil,
 	}
 }
 

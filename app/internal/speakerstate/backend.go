@@ -262,12 +262,16 @@ const (
 	networkEthernet = "ethernet"
 )
 
-// wiredIP is eth0's IPv4 address while a cable is in, "" otherwise (no port, no cable or
+// wiredAddr is eth0's IPv4 address while a cable is in, "" otherwise (no port, no cable or
 // no lease yet), and always "" off the speaker. Only the ST20 and the ST300 have the port;
 // the init script drops the address when the cable goes.
-//
-//nolint:gochecknoglobals // a hook the tests replace with a fixed address.
-var wiredIP = func() string { return WiredIP(Eth0()) }
+func (s *Speaker) wiredAddr() string {
+	if s.wiredIP != nil {
+		return s.wiredIP()
+	}
+
+	return WiredIP(Eth0())
+}
 
 // Eth0 is what the kernel says about eth0: whether it has carrier, and its addresses. Off
 // the speaker, without the port or while eth0 is down it reports neither.
@@ -314,7 +318,7 @@ func WiredIP(carrier bool, addrs []net.Addr) string {
 }
 
 // Wired reports whether the speaker runs on its cable: eth0 has carrier and an address.
-func Wired() bool { return wiredIP() != "" }
+func Wired() bool { return WiredIP(Eth0()) != "" }
 
 // The setup network as the Wi-Fi manager starts it: its address, its fallback SSID and
 // the 32-byte cap on an SSID.
@@ -353,7 +357,7 @@ func (s *Speaker) NetworkInfo(ctx context.Context) (*speaker.Network, error) {
 	// and the UI said "Wi-Fi" on an ST20 that was plugged in. It wins over the setup AP
 	// too, which can run beside the cable (an ST20 with no Wi-Fi saved): the speaker is on
 	// the LAN, not on its own setup network.
-	if ip := wiredIP(); ip != "" {
+	if ip := s.wiredAddr(); ip != "" {
 		return &speaker.Network{Type: networkEthernet, IP: ip, SSID: "", Signal: "", Dbm: 0, LinkMbps: 0, MHz: 0}, nil
 	}
 

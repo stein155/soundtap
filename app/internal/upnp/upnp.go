@@ -84,6 +84,12 @@ type Renderer struct {
 	lastTick time.Time
 
 	events eventer
+
+	// Stand-ins a test sets, zero on the speaker: listen joins the SSDP group instead of
+	// net.ListenMulticastUDP, listenRetry and bodyTimeout replace ssdpListenRetry and
+	// soapBodyTimeout.
+	listen                   func(network string, ifi *net.Interface, group *net.UDPAddr) (*net.UDPConn, error)
+	listenRetry, bodyTimeout time.Duration
 }
 
 const (
@@ -218,7 +224,7 @@ var (
 func (r *Renderer) avControl(w http.ResponseWriter, req *http.Request) {
 	action := soapAction(req.Header.Get("SoapAction"))
 
-	body, ok := readBody(w, req)
+	body, ok := r.readBody(w, req)
 	if !ok {
 		return
 	}
