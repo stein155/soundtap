@@ -4,6 +4,8 @@
 /*
  * The loader is compiled in below with its USB bus and its clock swapped for fakes: the real
  * headers come first, then the libusb and time calls the hand-off makes are renamed to these.
+ * Only those calls are faked: a hand-off that started using another libusb call would hand the
+ * real libusb a fake device and crash the test.
  */
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
@@ -472,7 +474,14 @@ main(void)
 	assert(fake_device_scans == 60);
 	/* A ROM that stays on the bus ends the run before the SPL is looked for. */
 	assert(!spl_handoff_after(false, 0));
-	assert(fake_device_scans == 0 && fake_event_pumps > 0);
+	assert(fake_device_scans == 0 && fake_event_pumps == 20000 / 10);
+	/* Only a gadget on the ROM's port, at a new address, is the SPL. */
+	fake_spl.ports[1] = 3;
+	assert(!spl_handoff_after(true, 0));
+	fake_spl.ports[1] = 2;
+	fake_spl.address = fake_rom.address;
+	assert(!spl_handoff_after(true, 0));
+	fake_spl.address = 8;
 	/* An SPL that takes USB over from the ROM in place leaves no ROM departure to wait out. */
 	usb_spl = true;
 	assert(spl_handoff_after(false, 0));

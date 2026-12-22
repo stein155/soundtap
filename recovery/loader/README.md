@@ -33,7 +33,8 @@ recovery/loader/build.sh test
 
 The tests cover SHA-256 text handling, the IPv4/UDP, BOOTP/DHCP, TFTP and ARP parsing, the stage
 logic and the SPL hand-off timing, against a fake frame layer, a fake USB bus and a fake clock.
-They do not open libusb or touch hardware. They are not part of `make test`.
+They do not open libusb or touch hardware. The repository's `make test-bco` runs them in that
+container too.
 
 ## Native Linux host
 
