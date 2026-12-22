@@ -1,6 +1,8 @@
 {
   // The phone app's own tests (src/native), typed as the app resolves the modules they test.
   "extends": "./tsconfig.app.json",
+  // The matchers test/setup.ts adds (toBeInTheDocument and the like).
+  "compilerOptions": { "types": ["@testing-library/jest-dom/vitest"] },
   "files": [],
   "include": ["src/css-vars.d.ts", "src/native/**/*.test.ts", "src/native/**/*.test.tsx"]
 }
