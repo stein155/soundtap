@@ -230,12 +230,11 @@ func TestRunMediaDaemonsStartsNqptpOnlyForAirPlay2(t *testing.T) {
 
 	log := slog.New(slog.DiscardHandler)
 	// Tests run as root in CI's container, which has no ptp user.
-	user := procUser["nqptp"]
-	delete(procUser, "nqptp")
-	t.Cleanup(func() { procUser["nqptp"] = user })
+	users := procUsers()
+	delete(users, "nqptp")
 
 	t.Setenv("SOUNDTAP_AIRPLAY_MODE", "bco-ap1")
-	runMediaDaemons(context.Background(), dir, nil, log) // returns at once: nothing to supervise
+	runMediaDaemons(context.Background(), dir, users, nil, log) // returns at once: nothing to supervise
 
 	_, statErr := os.Stat(started)
 	if statErr == nil {
@@ -247,7 +246,7 @@ func TestRunMediaDaemonsStartsNqptpOnlyForAirPlay2(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	done := make(chan struct{})
-	go func() { defer close(done); runMediaDaemons(ctx, dir, nil, log) }()
+	go func() { defer close(done); runMediaDaemons(ctx, dir, users, nil, log) }()
 
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		_, err := os.Stat(started)
@@ -464,7 +463,7 @@ func TestMediaDaemonsHaveImageUsers(t *testing.T) {
 	}
 
 	for _, name := range []string{"shairport-sync", "librespot", snapclient, "snapserver", "nqptp"} {
-		if u := procUser[name]; !users[u] {
+		if u := procUsers()[name]; !users[u] {
 			t.Errorf("%s runs as %q, which users.txt does not create", name, u)
 		}
 	}

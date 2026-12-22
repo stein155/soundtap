@@ -11,9 +11,9 @@ import (
 
 // The page follows the wait by its state: waiting, then confirmed the moment the hold
 // counts, or expired when the window ends.
-//
-//nolint:paralleltest // swaps the package variable confirmTokenPath
 func TestConfirmState(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
 

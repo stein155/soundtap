@@ -14,6 +14,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/panel"
 )
 
 // keySourceToggle is the source key: AUX and Bluetooth on a tap, Bluetooth on a hold.
@@ -135,6 +136,7 @@ type keyActor interface {
 type buttonHandler struct {
 	mu        sync.Mutex // the key edges, Reset and adoptHeld; taken before confirmMu
 	sp        keyActor
+	keys      *speakerKeys // what all the speaker's key handlers share
 	log       *slog.Logger
 	feedback  func(string)
 	chime     func()                // fires once after a successful preset store (nil = no tone)
@@ -198,11 +200,20 @@ type chordPanel interface {
 	ChordUp()
 }
 
-// chordCounting is set while a chord is held and has not fired, so the lamps show it is
-// working: stock has its own lamp state for this, and the holds run for many seconds.
-//
-//nolint:gochecknoglobals // process-wide state: the key loops set it, the lamp loop reads it
-var chordCounting atomic.Bool
+// speakerKeys is what every key handler of the speaker shares, and the lamps read: the
+// front panel the keys tell what they do, the one confirmation lane, and counting, set
+// while a chord is held and has not fired, so the lamps show it is working (stock has its
+// own lamp state for this, and the holds run for many seconds).
+type speakerKeys struct {
+	panel    *panel.Panel
+	confirm  *deviceConfirm
+	counting atomic.Bool
+}
+
+// newSpeakerKeys is what the key handlers on front share, confirming through confirm.
+func newSpeakerKeys(front *panel.Panel, confirm *deviceConfirm) *speakerKeys {
+	return &speakerKeys{panel: front, confirm: confirm, counting: atomic.Bool{}}
+}
 
 // chord is a two-or-more-key gesture held for a while — the stock speaker's
 // recovery combos, which are the only way back in once the network is unreachable.
@@ -215,10 +226,11 @@ type chord struct {
 	action func()
 }
 
-func newButtonHandler(sp keyActor, log *slog.Logger, chords ...chord) *buttonHandler {
+func newButtonHandler(sp keyActor, keys *speakerKeys, log *slog.Logger, chords ...chord) *buttonHandler {
 	return &buttonHandler{
 		mu:         sync.Mutex{},
 		sp:         sp,
+		keys:       keys,
 		log:        log,
 		feedback:   nil,
 		chime:      nil,
@@ -231,7 +243,7 @@ func newButtonHandler(sp keyActor, log *slog.Logger, chords ...chord) *buttonHan
 		downIndex:  map[string]int{},
 		downAt:     map[string]time.Time{},
 		chordTimer: nil,
-		chordShow:  frontPanel,
+		chordShow:  keys.panel,
 		chordGen:   atomic.Uint64{},
 		chordArmed: "",
 		chordSince: time.Time{},
@@ -290,7 +302,7 @@ func (h *buttonHandler) handle(index int, pressed bool, action string) {
 
 	h.down[action] = pressed
 	if pressed {
-		frontPanel.Touch()
+		h.keys.panel.Touch()
 
 		h.downIndex[action] = index
 		h.downAt[action] = time.Now()
@@ -452,7 +464,7 @@ func (h *buttonHandler) confirmPressed(action string) bool {
 		return false
 	}
 
-	gen := confirmer.waiting()
+	gen := h.keys.confirm.waiting()
 	if gen == 0 {
 		return false
 	}
@@ -500,7 +512,7 @@ func (h *buttonHandler) confirmStart(key string, gen uint64, attrs []any, d time
 // confirmMu held.
 func (h *buttonHandler) confirmFire(held *confirmHeld) {
 	held.fired = true
-	if confirmer.held(held.gen) {
+	if h.keys.confirm.held(held.gen) {
 		h.log.Info("button confirmed a request", held.attrs...)
 	}
 }
@@ -521,7 +533,7 @@ func (h *buttonHandler) confirmLetGo(held *confirmHeld) {
 
 	if !held.fired {
 		h.log.Info("button released before it confirmed", "key", held.key, "hold", confirmHold)
-		confirmer.remind()
+		h.keys.confirm.remind()
 	}
 }
 
@@ -564,7 +576,7 @@ func (h *buttonHandler) trackDown(pressed string) {
 			continue
 		}
 
-		gen, start := confirmer.keyDown(h)
+		gen, start := h.keys.confirm.keyDown(h)
 		if gen != 0 && pressed != "" && h.canConfirm(pressed) {
 			h.adopt(gen, start)
 		}
@@ -572,7 +584,7 @@ func (h *buttonHandler) trackDown(pressed string) {
 		return
 	}
 
-	confirmer.keyUp(h)
+	h.keys.confirm.keyUp(h)
 }
 
 // adoptHeld is called when the request of generation gen began waiting at start: a key
@@ -596,7 +608,7 @@ func (h *buttonHandler) adopt(gen uint64, start time.Time) {
 	h.confirmMu.Lock()
 	defer h.confirmMu.Unlock()
 
-	if !h.confirms || h.confirm != nil || h.chordArmed != "" || confirmer.waiting() != gen {
+	if !h.confirms || h.confirm != nil || h.chordArmed != "" || h.keys.confirm.waiting() != gen {
 		return
 	}
 
@@ -639,7 +651,7 @@ func (h *buttonHandler) adoptKeys(start time.Time) string {
 		}
 
 		if strings.HasPrefix(action, "PRESET_") {
-			frontPanel.PresetUp()
+			h.keys.panel.PresetUp()
 		}
 
 		if key == "" {
@@ -690,13 +702,13 @@ func (h *buttonHandler) armChord() bool {
 		// chord's volume key brings up, and stays until the chord fires or is let go.
 		show, gen := h.chordShow, h.chordGen.Add(1)
 		show.ChordDown(text, chordDef.hold)
-		chordCounting.Store(true)
+		h.keys.counting.Store(true)
 
 		h.chordTimer = time.AfterFunc(chordDef.hold, func() {
 			// A timer that fired as its chord was let go and held again (Stop came too
 			// late) must not end the new chord's count and lamps.
 			if h.chordGen.Load() == gen {
-				chordCounting.Store(false)
+				h.keys.counting.Store(false)
 				show.ChordUp()
 			}
 
@@ -711,7 +723,7 @@ func (h *buttonHandler) armChord() bool {
 }
 
 func (h *buttonHandler) disarmChord() bool {
-	chordCounting.Store(false)
+	h.keys.counting.Store(false)
 	h.chordGen.Add(1) // a timer firing now belongs to no chord on the panel any more
 
 	if h.chordArmed != "" {
@@ -745,7 +757,7 @@ func (h *buttonHandler) resumeChordGestures() {
 
 // cancelGestures drops the per-key holds and ramps without touching chord state.
 func (h *buttonHandler) cancelGestures() {
-	frontPanel.PresetUp()
+	h.keys.panel.PresetUp()
 
 	for index, t := range h.holds {
 		t.Stop()
@@ -824,18 +836,18 @@ func (h *buttonHandler) presetPressed(index int, action string) {
 	}
 
 	// The panel shows the "storing" bar once the key is held a moment (panelState).
-	frontPanel.PresetDown(presetNumber(action))
+	h.keys.panel.PresetDown(presetNumber(action))
 	h.armHold(index, func() {
 		stored, err := h.sp.StoreCurrentAsPreset(action)
 
 		switch {
 		case err != nil:
 			h.log.Error("button store preset", "key", action, "err", err)
-			frontPanel.PresetUp()
+			h.keys.panel.PresetUp()
 			h.show("Preset store failed")
 		case stored:
 			h.log.Info("button store preset (held)", "key", action)
-			frontPanel.PresetStored()
+			h.keys.panel.PresetStored()
 
 			if h.chime != nil {
 				h.chime()
@@ -855,14 +867,14 @@ func (h *buttonHandler) presetReleased(index int, action string) {
 		return
 	}
 
-	frontPanel.PresetUp()
+	h.keys.panel.PresetUp()
 }
 
 // playPreset plays a preset key. As stock, the panel shows the preset's number at once: a
 // station can take seconds to start.
 func (h *buttonHandler) playPreset(action, msg string) {
 	h.log.Info(msg, "key", action)
-	frontPanel.PresetTapped(presetNumber(action))
+	h.keys.panel.PresetTapped(presetNumber(action))
 	h.sp.ApplyKey(action)
 }
 

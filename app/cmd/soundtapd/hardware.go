@@ -204,25 +204,29 @@ var firmwareProgress atomic.Int64
 //nolint:gochecknoglobals // process-wide state: the boot screen sets it, the lamps read it
 var bootNetQuiet atomic.Bool
 
-// lampStatus is what the lamps report: the speaker's state and the daemon's own.
-type lampStatus struct{ *speakerstate.Speaker }
+// lampStatus is what the lamps report: the speaker's state, its keys' and the daemon's own.
+type lampStatus struct {
+	*speakerstate.Speaker
 
-func (lampStatus) Up() bool         { return daemonUp.Load() }
-func (lampStatus) Confirming() bool { return confirmPending.Load() || chordCounting.Load() }
-func (lampStatus) Updating() bool   { return firmwareActive.Load() }
-func (lampStatus) HaveIP() bool     { return outboundIP() != "" }
-func (lampStatus) NetCard() bool    { return bcoUpdating() }
-func (lampStatus) NetQuiet() bool   { return bootNetQuiet.Load() }
+	keys *speakerKeys
+}
+
+func (lampStatus) Up() bool           { return daemonUp.Load() }
+func (s lampStatus) Confirming() bool { return s.keys.confirm.pending.Load() || s.keys.counting.Load() }
+func (lampStatus) Updating() bool     { return firmwareActive.Load() }
+func (lampStatus) HaveIP() bool       { return outboundIP() != "" }
+func (lampStatus) NetCard() bool      { return bcoUpdating() }
+func (lampStatus) NetQuiet() bool     { return bootNetQuiet.Load() }
 
 // runLamps drives the front lamps of this model. The Wireless Link's panel is two
 // bi-colour lamps with a PWM channel, which the seven-lamp loop cannot describe: same
 // inputs, its own loop.
-func runLamps(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
+func runLamps(ctx context.Context, speaker *speakerstate.Speaker, keys *speakerKeys, log *slog.Logger) {
 	if board.Name == model.WLA {
-		hw.RunWLALEDs(ctx, lampStatus{speaker}, log)
+		hw.RunWLALEDs(ctx, lampStatus{Speaker: speaker, keys: keys}, log)
 
 		return
 	}
 
-	hw.RunLEDs(ctx, board.LEDDir, lampStatus{speaker}, log)
+	hw.RunLEDs(ctx, board.LEDDir, lampStatus{Speaker: speaker, keys: keys}, log)
 }

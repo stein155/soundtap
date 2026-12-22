@@ -23,41 +23,22 @@ import (
 func testConfirmer(t *testing.T) *deviceConfirm {
 	t.Helper()
 
-	old := confirmTokenPath
-	confirmTokenPath = filepath.Join(t.TempDir(), "confirm-token")
-	t.Cleanup(func() { confirmTokenPath = old })
-
-	conf := &deviceConfirm{
-		mu:     sync.Mutex{},
-		wait:   nil,
-		last:   "",
-		gen:    0,
-		token:  "",
-		window: time.Minute,
-		show:   nil,
-		prompt: "",
-		log:    slog.New(slog.DiscardHandler),
-		downs:  nil,
-	}
+	conf := newDeviceConfirm(filepath.Join(t.TempDir(), "confirm-token"), time.Minute)
+	conf.log = slog.New(slog.DiscardHandler)
 	conf.rotate()
 
 	return conf
 }
 
-// useConfirmer makes c the one the button handlers confirm through.
-func useConfirmer(t *testing.T, conf *deviceConfirm) {
-	t.Helper()
-
-	old := confirmer
-	confirmer = conf
-
-	t.Cleanup(func() { confirmer = old })
-}
+// testKeys is what a test's key handlers share: a panel of their own, confirming through
+// conf.
+func testKeys(conf *deviceConfirm) *speakerKeys { return newSpeakerKeys(newFrontPanel(), conf) }
 
 // panelHandler is a handler for the speaker's own keys, as the keypad and gpio-keys
-// readers make it.
-func panelHandler() (*buttonHandler, *fakeActor) {
-	handler, actor := testHandler()
+// readers make it, confirming through conf.
+func panelHandler(conf *deviceConfirm) (*buttonHandler, *fakeActor) {
+	actor := newFakeActor(true)
+	handler := newButtonHandler(actor, testKeys(conf), slog.New(slog.DiscardHandler))
 	handler.confirms = true
 
 	return handler, actor
@@ -106,17 +87,16 @@ func answered(done <-chan error) (bool, error) {
 // A key held for confirmHold confirms the waiting request, and does nothing else: no
 // preset plays or stores although the hold passes holdToStore, and the release is
 // swallowed.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestConfirmByHold(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		done := wait(conf, "POST /api/factory-reset")
 
-		if !confirmPending.Load() {
+		if !conf.pending.Load() {
 			t.Fatal("no pending confirmation while a request waits")
 		}
 
@@ -136,7 +116,7 @@ func TestConfirmByHold(t *testing.T) {
 			t.Fatalf("after the hold: answered=%v err=%v, want confirmed", ok, err)
 		}
 
-		if confirmPending.Load() {
+		if conf.pending.Load() {
 			t.Fatal("still pending after the hold")
 		}
 
@@ -159,17 +139,16 @@ func TestConfirmByHold(t *testing.T) {
 
 // A press shorter than confirmHold confirms nothing, does nothing else either, and asks
 // again on the panel.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestShortPressDoesNotConfirm(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var shows panelShows
 
 		conf.show = shows.show
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		done := wait(conf, "POST /api/wifi")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -182,7 +161,7 @@ func TestShortPressDoesNotConfirm(t *testing.T) {
 			t.Fatal("a short press answered the request")
 		}
 
-		if !confirmPending.Load() {
+		if !conf.pending.Load() {
 			t.Fatal("the request stopped waiting after a short press")
 		}
 
@@ -204,17 +183,16 @@ func TestShortPressDoesNotConfirm(t *testing.T) {
 // A release shorter than confirmGrace during the hold is the panel's contact chattering,
 // not letting go: the hold confirms confirmHold after the key first went down, not after
 // the last bounce, and does not ask again on the way.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestConfirmHoldRidesOutAShortRelease(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var shows panelShows
 
 		conf.show = shows.show
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		done := wait(conf, "POST /api/reboot")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -251,14 +229,13 @@ func TestConfirmHoldRidesOutAShortRelease(t *testing.T) {
 
 // A hold whose time runs out while its key is briefly up confirms only once the key is
 // down again, and not before: the hold confirms while the key is held.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestConfirmHoldDueDuringAShortReleaseConfirmsOnThePress(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, _ := panelHandler()
+		handler, _ := panelHandler(conf)
 		done := wait(conf, "POST /api/reboot")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -285,17 +262,16 @@ func TestConfirmHoldDueDuringAShortReleaseConfirmsOnThePress(t *testing.T) {
 
 // Letting go just before confirmHold is letting go, though the grace reaches past it:
 // nothing is confirmed, the panel asks again, and the key's next press is a new hold.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestConfirmHoldLetGoJustBeforeItIsDueConfirmsNothing(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var shows panelShows
 
 		conf.show = shows.show
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		done := wait(conf, "POST /api/reboot")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -335,14 +311,13 @@ func TestConfirmHoldLetGoJustBeforeItIsDueConfirmsNothing(t *testing.T) {
 
 // A bounce of the confirming key keeps the hold to the request that waited when it
 // began: a request that replaced it during the bounce needs a hold of its own.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestConfirmHoldAcrossABounceKeepsItsRequest(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, _ := panelHandler()
+		handler, _ := panelHandler(conf)
 		first := wait(conf, "POST /api/reboot")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -382,14 +357,13 @@ func TestConfirmHoldAcrossABounceKeepsItsRequest(t *testing.T) {
 
 // Volume keys never confirm, however long they are held, and keep working while a
 // request waits.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestVolumeDoesNotConfirm(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		done := wait(conf, "POST /api/reboot")
 
 		for _, key := range []string{"VOLUME_DOWN", "VOLUME_UP"} {
@@ -416,15 +390,14 @@ func TestVolumeDoesNotConfirm(t *testing.T) {
 
 // The IR remote of the ST10 and ST20 never confirms: its keys act as they always do while
 // a request waits.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestRemoteKeysDoNotConfirm(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		actor := &fakeActor{mu: sync.Mutex{}, keys: nil, stored: nil, storable: true, storeErr: nil}
-		remote := newButtonHandler(actor, quietLog()) // as runIR builds it: confirms stays false
+		remote := newButtonHandler(actor, testKeys(conf), quietLog()) // as runIR builds it: confirms stays false
 		done := wait(conf, "POST /api/factory-reset")
 
 		remote.Handle(0x10, true, "POWER")
@@ -451,12 +424,11 @@ func TestRemoteKeysDoNotConfirm(t *testing.T) {
 // the bar's buttons and its remote's are not told apart yet. The rules of the panel hold, a
 // short press confirms nothing and the confirming key does nothing else, and every hold logs
 // the producer so the bar's value can be read off.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestSoundbarKeysConfirm(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var (
 			logged strings.Builder
@@ -464,7 +436,8 @@ func TestSoundbarKeysConfirm(t *testing.T) {
 		)
 
 		actor := &fakeActor{mu: sync.Mutex{}, keys: nil, stored: nil, storable: true, storeErr: nil}
-		handler := newSoundbarKeys(actor, slog.New(slog.NewTextHandler(writerFunc(func(b []byte) (int, error) {
+		shared := testKeys(conf)
+		handler := newSoundbarKeys(actor, shared, slog.New(slog.NewTextHandler(writerFunc(func(b []byte) (int, error) {
 			mu.Lock()
 			defer mu.Unlock()
 
@@ -519,17 +492,16 @@ func (f writerFunc) Write(b []byte) (int, error) { return f(b) }
 
 // A newer request replaces the waiting one, which gets ErrConfirmSuperseded; the hold
 // then confirms the newer one. A host that repeats a request cannot keep the owner's out.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestNewerRequestSupersedes(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var shows panelShows
 
 		conf.show = shows.show
-		handler, _ := panelHandler()
+		handler, _ := panelHandler(conf)
 		first := wait(conf, "POST /api/factory-reset")
 		second := wait(conf, "POST /api/wifi")
 
@@ -538,7 +510,7 @@ func TestNewerRequestSupersedes(t *testing.T) {
 			t.Fatalf("first: answered=%v err=%v, want ErrConfirmSuperseded", firstAnswered, err)
 		}
 
-		if !confirmPending.Load() {
+		if !conf.pending.Load() {
 			t.Fatal("the newer request is not pending")
 		}
 
@@ -562,14 +534,13 @@ func TestNewerRequestSupersedes(t *testing.T) {
 
 // A hold confirms only the request that waited when the key went down: a request that
 // replaced it during the hold needs a hold of its own.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestHoldDoesNotConfirmARequestThatCameDuringIt(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		first := wait(conf, "POST /api/reboot")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -609,14 +580,13 @@ func TestHoldDoesNotConfirmARequestThatCameDuringIt(t *testing.T) {
 }
 
 // While one key is held to confirm, a second one does nothing, its release included.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestSecondKeyDuringAHoldDoesNothing(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		done := wait(conf, "POST /api/reboot")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -639,14 +609,13 @@ func TestSecondKeyDuringAHoldDoesNothing(t *testing.T) {
 }
 
 // A device that goes away mid-hold takes the hold with it.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestResetCancelsAConfirmHold(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, _ := panelHandler()
+		handler, _ := panelHandler(conf)
 		done := wait(conf, "POST /api/reboot")
 
 		handler.Handle(1, true, "PRESET_1")
@@ -666,9 +635,9 @@ func TestResetCancelsAConfirmHold(t *testing.T) {
 }
 
 // Without a hold the request is refused after the window.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath
 func TestConfirmTimesOut(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
 
@@ -677,19 +646,19 @@ func TestConfirmTimesOut(t *testing.T) {
 			t.Fatalf("confirm = %v, want ErrNotConfirmed", err)
 		}
 
-		if confirmPending.Load() {
+		if conf.pending.Load() {
 			t.Fatal("still pending after the window")
 		}
 	})
 }
 
 // The token from the root-only file confirms once and is then replaced.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath
 func TestConfirmByToken(t *testing.T) {
+	t.Parallel()
+
 	conf := testConfirmer(t)
 
-	b, err := os.ReadFile(confirmTokenPath)
+	b, err := os.ReadFile(conf.tokenPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -711,9 +680,9 @@ func TestConfirmByToken(t *testing.T) {
 }
 
 // The token confirms its own request at once and leaves a waiting one waiting.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath
 func TestTokenLeavesAWaitingRequestAlone(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
 
@@ -724,7 +693,7 @@ func TestTokenLeavesAWaitingRequestAlone(t *testing.T) {
 			t.Fatalf("token confirm while another waits = %v", err)
 		}
 
-		if ok, _ := answered(done); ok || !confirmPending.Load() {
+		if ok, _ := answered(done); ok || !conf.pending.Load() {
 			t.Fatal("the token answered the waiting request")
 		}
 

@@ -20,8 +20,8 @@ import (
 // The producer is logged with every hold (ADR 0055).
 type soundbarKeys struct{ *buttonHandler }
 
-func newSoundbarKeys(sp keyActor, log *slog.Logger) soundbarKeys {
-	h := newButtonHandler(sp, log)
+func newSoundbarKeys(sp keyActor, keys *speakerKeys, log *slog.Logger) soundbarKeys {
+	h := newButtonHandler(sp, keys, log)
 	h.confirms = true
 
 	return soundbarKeys{h}
@@ -42,7 +42,9 @@ func resumesAfterBarReboot(profile *model.Model) bool {
 
 // wireSoundbar hands the SoundTouch 300's soundbar processor to the web server and runs
 // the link to it (ADR 0109).
-func wireSoundbar(ctx context.Context, webSrv *web.Server, speaker *speakerstate.Speaker, log *slog.Logger) {
+func wireSoundbar(
+	ctx context.Context, webSrv *web.Server, speaker *speakerstate.Speaker, keys *speakerKeys, log *slog.Logger,
+) {
 	bar := soundbar
 	bar.BootConfirmed = webSrv.BootConfirmed
 	bar.ResumeAfterReboot = resumesAfterBarReboot(&board)
@@ -70,5 +72,5 @@ func wireSoundbar(ctx context.Context, webSrv *web.Server, speaker *speakerstate
 		StartADAPTiQ: bar.StartADAPTiQ,
 		PickInput:    bar.PickInput,
 	})
-	goSafe("lpm", func() { bar.Run(ctx, speaker, newSoundbarKeys(speaker, log), log) })
+	goSafe("lpm", func() { bar.Run(ctx, speaker, newSoundbarKeys(speaker, keys, log), log) })
 }

@@ -37,8 +37,13 @@ const librespotBin = "librespot"
 // daemon is how the media daemon name runs as bin: as its own user, with its capabilities
 // and environment.
 func daemon(name, bin string, args func() []string) supervise.Spec {
+	return daemonAs(procUsers(), name, bin, args)
+}
+
+// daemonAs is daemon with the users each daemon runs as taken from users (procUsers).
+func daemonAs(users map[string]string, name, bin string, args func() []string) supervise.Spec {
 	return supervise.Spec{
-		Name: name, Bin: bin, Args: args, Env: procEnv()[name], User: procUser[name], Caps: procCaps()[name],
+		Name: name, Bin: bin, Args: args, Env: procEnv()[name], User: users[name], Caps: procCaps()[name],
 		Out: nil,
 	}
 }
@@ -54,21 +59,21 @@ func procEnv() map[string][]string {
 	}
 }
 
-// procUser is the system user each media daemon runs as (ADR 0066). The users come from
+// procUsers is the system user each media daemon runs as (ADR 0066). The users come from
 // os/board/rootfs/users.txt, all with primary group audio, the one group that may write
 // the source bus. A daemon whose user is missing does not start: running it as root
 // instead would quietly undo the separation.
-//
-//nolint:gochecknoglobals // a test seam: a test drops a user to see the daemon refused
-var procUser = map[string]string{
-	"shairport-sync": "airplay",
-	librespotBin:     "spotify",
-	snapclient:       "snapcast",
-	// snapserver parses what any client on TCP 1704 sends.
-	"snapserver": "snapcast",
-	// nqptp parses PTP from the LAN on UDP 319 and 320. Its shared memory for
-	// shairport-sync is created mode 0666, so the two users still share it.
-	"nqptp": "ptp",
+func procUsers() map[string]string {
+	return map[string]string{
+		"shairport-sync": "airplay",
+		librespotBin:     "spotify",
+		snapclient:       "snapcast",
+		// snapserver parses what any client on TCP 1704 sends.
+		"snapserver": "snapcast",
+		// nqptp parses PTP from the LAN on UDP 319 and 320. Its shared memory for
+		// shairport-sync is created mode 0666, so the two users still share it.
+		"nqptp": "ptp",
+	}
 }
 
 // capNetBindService (CAP_NET_BIND_SERVICE, linux/capability.h) lets a non-root process
@@ -82,9 +87,7 @@ func procCaps() map[string][]uintptr {
 
 // decoderUser runs every ffmpeg soundtapd starts: radio streams and announcements, both
 // fetched from URLs the LAN can choose.
-//
-//nolint:gochecknoglobals // a test seam: tests run as root name a user that exists
-var decoderUser = "radio"
+const decoderUser = "radio"
 
 // The modes of librespot's state: its directories and its stored login are the user's alone.
 const (
@@ -212,8 +215,8 @@ func runLibrespot(
 	securePath(account.systemDir, spotifyDirMode, log)
 	securePath(filepath.Join(account.systemDir, "credentials.json"), spotifyCredentialsMode, log)
 	// Older builds ran librespot as root and left everything here root's.
-	ownTree(account.dir, procUser[librespotBin], log)
-	ownTree(spotifyStateDir, procUser[librespotBin], log)
+	ownTree(account.dir, procUsers()[librespotBin], log)
+	ownTree(spotifyStateDir, procUsers()[librespotBin], log)
 	// librespot reaches Spotify's servers as it starts and exits at once without a
 	// route ("could not initialize spirc"): on every boot it died once and came back
 	// 6 s later. A speaker with no route at all (its setup network) starts it anyway.
@@ -285,13 +288,16 @@ var mediaDaemons = supervise.NewProcesses()
 // prepared a snapserver configuration: snapserver always, snapclient while snapclientWanted.
 // They die with soundtapd, so shairport-sync, which registers with nqptp only at its own
 // start, always starts after the nqptp it talks to.
-// source is the speaker's current source, which decides where snapclient plays.
-func runMediaDaemons(ctx context.Context, home string, source func() string, log *slog.Logger) {
+// source is the speaker's current source, which decides where snapclient plays; users is
+// who each daemon runs as (procUsers).
+func runMediaDaemons(
+	ctx context.Context, home string, users map[string]string, source func() string, log *slog.Logger,
+) {
 	var wg sync.WaitGroup
 
 	run := func(name, bin string, args func() []string) {
 		wg.Go(func() {
-			supervise.Run(ctx, log, mediaDaemons, name, daemon(name, bin, args))
+			supervise.Run(ctx, log, mediaDaemons, name, daemonAs(users, name, bin, args))
 		})
 	}
 	if os.Getenv("SOUNDTAP_AIRPLAY_MODE") == "scm-ap2" {
@@ -304,7 +310,7 @@ func runMediaDaemons(ctx context.Context, home string, source func() string, log
 		keep := layoutFor(home).snapserverKeepDir
 		seedSnapserverState(snapserverDataDir, keep, log)
 
-		ownTree(snapserverDataDir, procUser["snapserver"], log)
+		ownTree(snapserverDataDir, users["snapserver"], log)
 		go keepSnapserverState(ctx, snapserverDataDir, keep, log)
 
 		run("snapserver", "nice", func() []string { return snapserverArgs(conf) })
@@ -314,7 +320,7 @@ func runMediaDaemons(ctx context.Context, home string, source func() string, log
 		wg.Go(func() {
 			wanted := func() bool { return snapclientWanted(serverFile, source(), anchor.Wanted()) }
 			supervise.RunWhileWanted(ctx, wanted, snapclientPoke, func(ctx context.Context) {
-				supervise.Run(ctx, log, mediaDaemons, snapclient, daemon(snapclient, "nice", func() []string {
+				supervise.Run(ctx, log, mediaDaemons, snapclient, daemonAs(users, snapclient, "nice", func() []string {
 					return snapclientArgs(serverFile, clientID, source())
 				}))
 			}, func() { log.Info("snapclient parked: no group to anchor or follow") })

@@ -244,16 +244,18 @@ type codecVolume struct {
 	// in Unix nanoseconds, so the log shows how long the mute took to land.
 	cut      chan time.Time
 	cutAsked atomic.Int64
+	// retry is how each volume step's write is tried (codecWriteTries, codecWriteRetry).
+	retry codecRetry
 }
 
 const codecVolumeGap = 250 * time.Millisecond
 
 func newCodecVolume(
-	ctx context.Context, command []string, health audioHealth, failed func(), log *slog.Logger,
+	ctx context.Context, command []string, retry codecRetry, health audioHealth, failed func(), log *slog.Logger,
 ) *codecVolume {
 	volume := &codecVolume{
 		want: make(chan float64, 1), applied: atomic.Uint64{}, done: make(chan struct{}), cut: make(chan time.Time, 1),
-		cutAsked: atomic.Int64{},
+		cutAsked: atomic.Int64{}, retry: retry,
 	}
 	volume.applied.Store(math.Float64bits(math.NaN()))
 
@@ -285,7 +287,7 @@ func newCodecVolume(
 					return
 				}
 
-				if !writeAndRest(ctx, command, gain, health, failed, landed, log) {
+				if !writeAndRest(ctx, command, gain, volume.retry, health, failed, landed, log) {
 					return
 				}
 			}
@@ -296,11 +298,12 @@ func newCodecVolume(
 }
 
 // writeAndRest writes gain, then holds off codecVolumeGap. False ends the writer: ctx is
-// done, or the write failed codecWriteTries times and the volume went back to the PCM.
+// done, or the write failed retry.tries times and the volume went back to the PCM.
 func writeAndRest(
-	ctx context.Context, command []string, gain float64, health audioHealth, failed, landed func(), log *slog.Logger,
+	ctx context.Context, command []string, gain float64, retry codecRetry, health audioHealth,
+	failed, landed func(), log *slog.Logger,
 ) bool {
-	err := writeCodecGainTries(ctx, command, gain, codecWriteTries, health, log)
+	err := writeCodecGainTries(ctx, command, gain, retry, health, log)
 	if err != nil {
 		log.Error("codec volume write failed; volume back in the PCM", "err", err)
 		failed()
@@ -345,20 +348,28 @@ func clockFor(ctx context.Context, ranUnder *uint64, health audioHealth, log *sl
 // again first.
 const codecWriteTries = 3
 
-// codecWriteRetry is the pause before a failed write is tried again; tests shorten it.
-//
-//nolint:gochecknoglobals // a test seam: tests shorten it to a millisecond
-var codecWriteRetry = 2 * time.Second
+// codecWriteRetry is the pause before a failed write is tried again.
+const codecWriteRetry = 2 * time.Second
 
-// writeCodecGainTries writes gain, up to tries times, waiting for the DAC clock between
-// tries. It returns the last error.
+// codecRetry is how often a codec write is tried, and how long apart.
+type codecRetry struct {
+	tries int
+	wait  time.Duration
+}
+
+// codecStep is how a volume step's write is tried: codecWriteTries times, codecWriteRetry
+// apart.
+func codecStep() codecRetry { return codecRetry{tries: codecWriteTries, wait: codecWriteRetry} }
+
+// writeCodecGainTries writes gain, up to retry.tries times, waiting retry.wait and then for
+// the DAC clock between tries. It returns the last error.
 func writeCodecGainTries(
-	ctx context.Context, command []string, gain float64, tries int, health audioHealth, log *slog.Logger,
+	ctx context.Context, command []string, gain float64, retry codecRetry, health audioHealth, log *slog.Logger,
 ) error {
 	var err error
 	for try := 1; ; try++ {
 		err = writeCodecGain(ctx, command, gain)
-		if err == nil || try >= tries {
+		if err == nil || try >= retry.tries {
 			return err
 		}
 
@@ -367,7 +378,7 @@ func writeCodecGainTries(
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("codec write retry: %w", ctx.Err())
-		case <-time.After(codecWriteRetry):
+		case <-time.After(retry.wait):
 		}
 
 		if health != nil && !waitForDACClock(ctx, health, log) {

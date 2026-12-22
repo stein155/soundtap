@@ -322,7 +322,9 @@ func moveVolumeToCodec(
 	ctx context.Context, mix *audio.Mixer, command []string, delayBlocks *atomic.Int64,
 	codec *atomic.Pointer[codecVolume], log *slog.Logger,
 ) {
-	err := writeCodecGainTries(ctx, command, 1, codecGainAttempts, mix.Health, log)
+	first := codecRetry{tries: codecGainAttempts, wait: codecWriteRetry}
+
+	err := writeCodecGainTries(ctx, command, 1, first, mix.Health, log)
 	if err != nil {
 		log.Warn("codec takes no volume steps; volume stays in the PCM", "err", err)
 
@@ -330,7 +332,7 @@ func moveVolumeToCodec(
 	}
 
 	failed := func() { mix.SetCodecVolume(nil, nil) }
-	volume := newCodecVolume(ctx, command, mix.Health, failed, log)
+	volume := newCodecVolume(ctx, command, codecStep(), mix.Health, failed, log)
 	codec.Store(volume)
 	mix.SetCodecVolume(volume, func() time.Duration {
 		return afterMixer(delayBlocks.Load())

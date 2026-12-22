@@ -29,10 +29,10 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 // panelKeys is the button handler of the speaker's own keys: they confirm a waiting
 // request, the remote's do not.
 func panelKeys(
-	sp *speakerstate.Speaker, chords []chord, feedback func(string), chime, btPair func(), auxHoldBT bool,
-	log *slog.Logger,
+	sp *speakerstate.Speaker, keys *speakerKeys, chords []chord, feedback func(string), chime, btPair func(),
+	auxHoldBT bool, log *slog.Logger,
 ) *buttonHandler {
-	h := newButtonHandler(sp, log, chords...)
+	h := newButtonHandler(sp, keys, log, chords...)
 	h.feedback, h.chime, h.btPair, h.auxHoldBT = feedback, chime, btPair, auxHoldBT
 	h.confirms = true
 
@@ -114,7 +114,8 @@ func runButtons(
 // when there is one (homeLayout's irUserMap). The remote goes through the same key states as
 // the panel; hook sets what it shares with the panel's keys.
 func runIR(
-	ctx context.Context, userMap string, speaker *speakerstate.Speaker, hook func(*buttonHandler), log *slog.Logger,
+	ctx context.Context, userMap string, speaker *speakerstate.Speaker, keys *speakerKeys, hook func(*buttonHandler),
+	log *slog.Logger,
 ) {
 	dev := hw.IRDevice(board.IRDev)
 	if dev == "" {
@@ -127,7 +128,7 @@ func runIR(
 	// remote that lives on the couch is not that. A remote also cannot hold two
 	// keys at once. For the same reason a remote never confirms a waiting request
 	// (buttonHandler.confirms stays false): its keys act as they always do.
-	h := newButtonHandler(speaker, log)
+	h := newButtonHandler(speaker, keys, log)
 	hook(h)
 	hw.RunIR(ctx, dev, userMap, h, log)
 }

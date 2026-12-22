@@ -137,7 +137,8 @@ func TestCodecVolumeWritesAtMostEveryGap(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 
-	volume := newCodecVolume(ctx, []string{"sh", "-c", `echo "$1" >> ` + out, "sh"}, nil, func() {}, slog.Default())
+	volume := newCodecVolume(ctx, []string{"sh", "-c", `echo "$1" >> ` + out, "sh"}, codecStep(), nil, func() {},
+		slog.Default())
 	defer stopCodecVolume(t, cancel, volume)
 
 	lines := func() []string {
@@ -168,12 +169,10 @@ func TestCodecVolumeWritesAtMostEveryGap(t *testing.T) {
 // A write whose flip timed out, as one does when an underrun stops the DAC clock, is tried
 // again: the volume stays in the codec. Only a write that fails every try goes back to the
 // PCM, once.
-//
-//nolint:paralleltest // swaps package variables other tests read: codecWriteRetry
 func TestCodecVolumeWriteTriesAgainBeforeThePCM(t *testing.T) {
-	defer func(d time.Duration) { codecWriteRetry = d }(codecWriteRetry)
+	t.Parallel()
 
-	codecWriteRetry = time.Millisecond
+	quick := codecRetry{tries: codecWriteTries, wait: time.Millisecond}
 	dir := t.TempDir()
 	tries := filepath.Join(dir, "tries")
 	// Fails the first time, as the ST20's bit-banged write did after an underrun.
@@ -181,7 +180,7 @@ func TestCodecVolumeWriteTriesAgainBeforeThePCM(t *testing.T) {
 
 	quiet := slog.New(slog.DiscardHandler)
 
-	err := writeCodecGainTries(context.Background(), flaky, 1, codecWriteTries, nil, quiet)
+	err := writeCodecGainTries(context.Background(), flaky, 1, quick, nil, quiet)
 	if err != nil {
 		t.Fatalf("a write that fails once: %v", err)
 	}
@@ -197,7 +196,7 @@ func TestCodecVolumeWriteTriesAgainBeforeThePCM(t *testing.T) {
 	failed := make(chan struct{}, codecWriteTries)
 	refused := filepath.Join(dir, "refused")
 
-	volume := newCodecVolume(ctx, []string{"sh", "-c", `echo "$1" >> ` + refused + `; exit 1`, "sh"}, nil,
+	volume := newCodecVolume(ctx, []string{"sh", "-c", `echo "$1" >> ` + refused + `; exit 1`, "sh"}, quick, nil,
 		func() { failed <- struct{}{} }, quiet)
 	defer stopCodecVolume(t, cancel, volume)
 
@@ -377,7 +376,7 @@ func TestCodecVolumeCutWaitingBehindASlowMuteHoldsTheMute(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 
-	volume := newCodecVolume(ctx, []string{tool, "--volume"}, nil, func() {}, slog.Default())
+	volume := newCodecVolume(ctx, []string{tool, "--volume"}, codecStep(), nil, func() {}, slog.Default())
 	defer stopCodecVolume(t, cancel, volume)
 
 	waitFor(t, "the unmute at start", func() bool { return len(lines()) == 1 })
@@ -424,7 +423,7 @@ func TestCodecVolumeCutMutesTheDACUntilTheQueuePlayedOut(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 
-	volume := newCodecVolume(ctx, []string{tool, "--volume"}, nil, func() {}, slog.Default())
+	volume := newCodecVolume(ctx, []string{tool, "--volume"}, codecStep(), nil, func() {}, slog.Default())
 	defer stopCodecVolume(t, cancel, volume)
 
 	waitFor(t, "the unmute at start", func() bool { return len(lines()) == 1 })

@@ -891,9 +891,9 @@ func recordAmpLines(t *testing.T) func() []string {
 // cut off mid-waveform clicks (the pop at the start of multiroom on the ST20, 2026-11-22).
 // The block cut off fades to zero and the first one after the jump rises from zero, both
 // when the delay grows and when it shrinks.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, frontPanel
 func TestDelayWriterFadesEveryJump(t *testing.T) {
+	t.Parallel()
+
 	const frames = 8
 
 	block := func(value int16) []byte {

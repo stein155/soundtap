@@ -206,14 +206,16 @@ func run(opt options, serial string, log *slog.Logger) int {
 	prepareHome(opt.home, log)
 	// Before the audio side drives the amplifier: a park outlives a soundtapd restart.
 	restoreAmpPark(log)
-	runDaemon(opt, names, serial, log)
+
+	keys := newSpeakerKeys(frontPanel, newDeviceConfirm(confirmTokenPath, web.ConfirmWindow))
+	runDaemon(opt, names, keys, serial, log)
 
 	return 0
 }
 
 // runDaemon is the daemon itself: it wires every part and serves until shutdown. names are
 // where it publishes the speaker's names.
-func runDaemon(opt options, names nameFiles, serial string, log *slog.Logger) {
+func runDaemon(opt options, names nameFiles, keys *speakerKeys, serial string, log *slog.Logger) {
 	presetsPath := filepath.Join(opt.home, "presets.json")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -265,7 +267,7 @@ func runDaemon(opt options, names nameFiles, serial string, log *slog.Logger) {
 		Firmware:  firmwareOptions(life, disp, func() { quietForInstall(speakerState) }),
 		Setup:     setupOptions(life, opt.home, wifiConf, log, stockLookups, set, presets),
 		Bluetooth: bluetoothOptions(btAgent),
-		Panel:     panelOptions(disp, log),
+		Panel:     panelOptions(disp, keys.confirm, log),
 		Changed:   changes,
 		MQTT:      mqttBridge,
 	})
@@ -294,7 +296,7 @@ func runDaemon(opt options, names nameFiles, serial string, log *slog.Logger) {
 	pump := startAudioSide(ctx, opt, &audioWiring{
 		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
 		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: identity,
-		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent,
+		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent, keys: keys,
 		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, log: log,
 		chime: nil, eventChime: nil, // wireChimes sets them
 	})
@@ -471,7 +473,7 @@ func firmwareOptions(life *lifecycle, disp *display.Manager, quiet func()) web.F
 
 // panelOptions is what the speaker's own front shows and asks: dangerous routes wait for a
 // key press on the speaker, or the root-only token.
-func panelOptions(disp *display.Manager, log *slog.Logger) web.PanelOptions {
+func panelOptions(disp *display.Manager, confirmer *deviceConfirm, log *slog.Logger) web.PanelOptions {
 	opts := web.PanelOptions{
 		DisplayAvailable: disp.Available,
 		Notice: func(en string) {

@@ -305,6 +305,7 @@ type audioWiring struct {
 	fadeOut    *atomic.Pointer[func()]
 	savePrefs  *atomic.Pointer[func()]
 	bt         *bluez.Agent // the BlueZ agent, nil without Bluetooth
+	keys       *speakerKeys // what the key handlers and the lamps share
 	log        *slog.Logger
 }
 
@@ -552,7 +553,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 
 	goSafe("mediaDaemons", func() {
 		source := followingSource(func() string { return speaker.StatusSnapshot().Source })
-		runMediaDaemons(ctx, wiring.home, source, log.With("comp", "proc"))
+		runMediaDaemons(ctx, wiring.home, procUsers(), source, log.With("comp", "proc"))
 	})
 	goSafe("subprocesses", func() {
 		setup := receiverSetup{
@@ -608,21 +609,21 @@ func startPanel(ctx context.Context, wiring *audioWiring) {
 	goSafe("buttons", func() {
 		buttonsLog := log.With("comp", "buttons")
 		keys := func(btPair func()) *buttonHandler {
-			return panelKeys(speaker, chords, feedback, chime, btPair, auxHoldBT, buttonsLog)
+			return panelKeys(speaker, wiring.keys, chords, feedback, chime, btPair, auxHoldBT, buttonsLog)
 		}
 		runButtons(ctx, layoutFor(wiring.home).buttonsUserMap, speaker, keys, btPair, buttonsLog)
 	})
 	// The remote goes through the same key states as the panel, so it answers the same way:
 	// a stored preset shows and chimes, a held AUX picks Bluetooth, a held Bluetooth pairs.
 	goSafe("ir", func() {
-		runIR(ctx, layoutFor(wiring.home).irUserMap, speaker, func(handler *buttonHandler) {
+		runIR(ctx, layoutFor(wiring.home).irUserMap, speaker, wiring.keys, func(handler *buttonHandler) {
 			handler.feedback, handler.chime, handler.btPair, handler.auxHoldBT = feedback, chime, btPair, auxHoldBT
 		}, log.With("comp", "ir"))
 	})
-	goSafe("leds", func() { runLamps(ctx, speaker, log.With("comp", "led")) })
+	goSafe("leds", func() { runLamps(ctx, speaker, wiring.keys, log.With("comp", "led")) })
 
 	if board.Name == model.ST300 {
-		wireSoundbar(ctx, webSrv, speaker, log.With("comp", "lpm"))
+		wireSoundbar(ctx, webSrv, speaker, wiring.keys, log.With("comp", "lpm"))
 	}
 
 	if board.Battery { // before Run, which reads it every frame

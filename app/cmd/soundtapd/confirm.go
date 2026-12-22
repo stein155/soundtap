@@ -22,9 +22,7 @@ import (
 
 // confirmTokenPath holds the one-time token that stands in for the hold on the speaker. It
 // is root-only, so reading it takes root ssh, which production does not have.
-//
-//nolint:gochecknoglobals,gosec // a test seam: tests write the token in a temp dir; a path, not a credential
-var confirmTokenPath = "/run/soundtap/confirm-token"
+const confirmTokenPath = "/run/soundtap/confirm-token" //nolint:gosec // G101: a path, not a credential
 
 // confirmHold is how long a key on the speaker is held to confirm a waiting request. A
 // tap is what a hand does by accident or out of habit, turning a speaker down or picking
@@ -40,12 +38,6 @@ const confirmHold = 2 * time.Second
 // own hold (stored a preset, picked Bluetooth, opened pairing) and stays what it was, and a
 // release the polled keypad lost cannot confirm a request with nobody at the speaker.
 const confirmLead = holdToStore
-
-// confirmPending is set while a request waits for the hold, so the lamps and the display
-// can ask for one.
-//
-//nolint:gochecknoglobals // process-wide state: the confirmer sets it, the lamps and the display read it
-var confirmPending atomic.Bool
 
 // The confirm token's size and modes: its directory is the daemon's /run tree, the token
 // itself root-only.
@@ -93,22 +85,19 @@ type deviceConfirm struct {
 	// downs are the handlers with a key down that could confirm (buttonHandler.trackDown),
 	// told when a request begins so that key can become its hold.
 	downs map[*buttonHandler]struct{}
+	// pending is set while a request waits for the hold, so the lamps can ask for one.
+	pending atomic.Bool
+	// tokenPath is where rotate writes the token (c.tokenPath).
+	tokenPath string
 }
 
-// confirmer is the speaker's one confirmation lane.
-//
-//nolint:gochecknoglobals // process-wide state: the API's requests and the speaker's keys share it
-var confirmer = &deviceConfirm{
-	mu:     sync.Mutex{},
-	wait:   nil,
-	last:   "",
-	gen:    0,
-	token:  "",
-	window: web.ConfirmWindow,
-	show:   nil,
-	prompt: "",
-	log:    nil,
-	downs:  nil,
+// newDeviceConfirm is a confirmation lane whose requests wait window for the hold, with
+// its token at tokenPath. The speaker has one (confirmTokenPath, web.ConfirmWindow).
+func newDeviceConfirm(tokenPath string, window time.Duration) *deviceConfirm {
+	return &deviceConfirm{
+		mu: sync.Mutex{}, wait: nil, last: "", gen: 0, token: "", window: window, show: nil, prompt: "",
+		log: nil, downs: nil, pending: atomic.Bool{}, tokenPath: tokenPath,
+	}
 }
 
 // rotate writes a fresh token. A failed write leaves no usable token, only the hold.
@@ -118,9 +107,9 @@ func (c *deviceConfirm) rotate() {
 
 	c.token = hex.EncodeToString(token)
 
-	err := os.MkdirAll(filepath.Dir(confirmTokenPath), confirmTokenDirMode)
+	err := os.MkdirAll(filepath.Dir(c.tokenPath), confirmTokenDirMode)
 	if err == nil {
-		err = os.WriteFile(confirmTokenPath, []byte(c.token+"\n"), confirmTokenMode)
+		err = os.WriteFile(c.tokenPath, []byte(c.token+"\n"), confirmTokenMode)
 		if err == nil {
 			return
 		}
@@ -128,7 +117,7 @@ func (c *deviceConfirm) rotate() {
 
 	c.token = ""
 	if c.log != nil {
-		c.log.Warn("confirm token not written; only a hold on the speaker confirms", "path", confirmTokenPath)
+		c.log.Warn("confirm token not written; only a hold on the speaker confirms", "path", c.tokenPath)
 	}
 }
 
@@ -188,7 +177,7 @@ func (c *deviceConfirm) confirm(ctx context.Context, what, token string) error {
 	c.wait = waiter
 	c.prompt = confirmPrompt(what)
 
-	confirmPending.Store(true)
+	c.pending.Store(true)
 
 	held := make([]*buttonHandler, 0, len(c.downs))
 	for handler := range c.downs {
@@ -228,7 +217,7 @@ func (c *deviceConfirm) confirm(ctx context.Context, what, token string) error {
 			c.last = confirmExpired
 		}
 
-		confirmPending.Store(false)
+		c.pending.Store(false)
 	} else if !answered {
 		// A hold or a newer request answered as this one gave up: that answer stands,
 		// unless the caller has gone, when a hold confirmed nothing it will see.
@@ -321,7 +310,7 @@ func (c *deviceConfirm) held(gen uint64) bool {
 	c.wait = nil
 	c.last = confirmConfirmed
 
-	confirmPending.Store(false)
+	c.pending.Store(false)
 
 	return true
 }

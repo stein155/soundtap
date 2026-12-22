@@ -87,16 +87,20 @@ func newFakeActor(storable bool) *fakeActor {
 func testHandler() (*buttonHandler, *fakeActor) {
 	a := newFakeActor(true)
 
-	return newButtonHandler(a, slog.New(slog.DiscardHandler)), a
+	return newButtonHandler(a, idleKeys(), slog.New(slog.DiscardHandler)), a
 }
 
+// idleKeys is what a test's key handlers share when nothing waits for a hold: a panel of
+// their own and a confirmation lane no request uses.
+func idleKeys() *speakerKeys { return testKeys(newDeviceConfirm("", time.Minute)) }
+
 // A short press plays the preset; nothing is stored.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestPresetShortPressPlays(t *testing.T) {
-	h, a := testHandler()
-	h.Handle(6, true, "PRESET_1")
-	h.Handle(6, false, "PRESET_1")
+	t.Parallel()
+
+	handler, a := testHandler()
+	handler.Handle(6, true, "PRESET_1")
+	handler.Handle(6, false, "PRESET_1")
 
 	keys, stored := a.snapshot()
 	if len(keys) != 1 || keys[0] != "PRESET_1" {
@@ -107,16 +111,16 @@ func TestPresetShortPressPlays(t *testing.T) {
 		t.Fatalf("stored = %v, want none", stored)
 	}
 
-	if overlay, _ := frontPanel.Current(time.Now()); overlay == nil {
+	if overlay, _ := handler.keys.panel.Current(time.Now()); overlay == nil {
 		t.Fatal("the panel does not show the preset's number")
 	}
 }
 
 // Holding past the threshold stores while still held, and the release that ends
 // the gesture must not then also play the preset.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestPresetHoldStoresAndSwallowsTheRelease(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -146,15 +150,10 @@ func TestPresetHoldStoresAndSwallowsTheRelease(t *testing.T) {
 
 // Held with nothing to store (standby, AUX), a preset key never offers or tries a store:
 // the panel shows no "Save as preset" bar, and the hold plays the preset as a tap does.
-//
-//nolint:paralleltest // changes package-wide state other tests read: frontPanel and more
 func TestPresetHoldWithNothingToStorePlays(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
-		was := frontPanel
-		frontPanel = newFrontPanel()
-
-		t.Cleanup(func() { frontPanel = was })
-
 		handler, actor := testHandler()
 		actor.storable = false
 
@@ -163,7 +162,7 @@ func TestPresetHoldWithNothingToStorePlays(t *testing.T) {
 		// Well past the moment a storable press shows its bar, short of the store.
 		time.Sleep(holdToStore / 2)
 
-		if overlay, _ := frontPanel.Current(time.Now()); overlay != nil {
+		if overlay, _ := handler.keys.panel.Current(time.Now()); overlay != nil {
 			t.Fatal("the panel offers a store with nothing to store")
 		}
 
@@ -182,20 +181,15 @@ func TestPresetHoldWithNothingToStorePlays(t *testing.T) {
 }
 
 // The same hold with a station playing shows the bar: the test above can tell them apart.
-//
-//nolint:paralleltest // changes package-wide state other tests read: frontPanel and more
 func TestPresetHoldWithAStationShowsTheBar(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
-		was := frontPanel
-		frontPanel = newFrontPanel()
-
-		t.Cleanup(func() { frontPanel = was })
-
 		handler, _ := testHandler()
 		handler.Handle(6, true, "PRESET_2")
 		time.Sleep(holdToStore / 2)
 
-		if overlay, _ := frontPanel.Current(time.Now()); overlay == nil {
+		if overlay, _ := handler.keys.panel.Current(time.Now()); overlay == nil {
 			t.Fatal("no storing bar while a station plays")
 		}
 
@@ -205,9 +199,9 @@ func TestPresetHoldWithAStationShowsTheBar(t *testing.T) {
 
 // Volume ramps while held — a single press per step would need twenty presses to
 // cross the range, which is not how the speaker behaves.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestVolumeRepeatsWhileHeld(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -240,9 +234,9 @@ func TestVolumeRepeatsWhileHeld(t *testing.T) {
 
 // A lost release edge must not leave a ramp running forever; reset() is what the
 // read loop calls when the device disappears mid-gesture.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestResetStopsAnOrphanedRamp(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -265,9 +259,9 @@ func TestResetStopsAnOrphanedRamp(t *testing.T) {
 
 // A press whose release never arrives stops once the ramp could have crossed the
 // whole scale, not half a minute later.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestLostReleaseStopsAtFullScale(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -289,9 +283,9 @@ func TestLostReleaseStopsAtFullScale(t *testing.T) {
 
 // A duplicate press (release edge lost on the wire) restarts the ramp instead of
 // stacking a second one that nothing will ever stop.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestDuplicatePressDoesNotStackRamps(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -310,9 +304,9 @@ func TestDuplicatePressDoesNotStackRamps(t *testing.T) {
 }
 
 // Power and source act on the press edge, and the release must not act again.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestEdgeKeysActOnceOnPress(t *testing.T) {
+	t.Parallel()
+
 	for _, key := range []string{"POWER", "SOURCE_TOGGLE"} {
 		h, a := testHandler()
 		h.Handle(2, true, key)
@@ -361,15 +355,15 @@ func testChordHandler(fired *firedChords) (*buttonHandler, *fakeActor) {
 		},
 	}
 
-	return newButtonHandler(actor, slog.New(slog.DiscardHandler), chords...), actor
+	return newButtonHandler(actor, idleKeys(), slog.New(slog.DiscardHandler), chords...), actor
 }
 
 // The panel counts the seconds down while a chord is held, and the count and the lamps stop
 // when it fires, or when it is let go (letting go after it fired ends the count once more,
 // which is harmless and covers a timer that fired as the chord was let go).
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordCountsDownOnThePanel(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
 
@@ -380,15 +374,15 @@ func TestChordCountsDownOnThePanel(t *testing.T) {
 		handler.Handle(6, true, "PRESET_1")
 		handler.Handle(4, true, "VOLUME_DOWN")
 
-		if !chordCounting.Load() || show.word != "Factory reset" || show.hold != 3*time.Second {
-			t.Fatalf("held chord: lamps %v, panel %q for %s", chordCounting.Load(), show.word, show.hold)
+		if !handler.keys.counting.Load() || show.word != "Factory reset" || show.hold != 3*time.Second {
+			t.Fatalf("held chord: lamps %v, panel %q for %s", handler.keys.counting.Load(), show.word, show.hold)
 		}
 
 		time.Sleep(4 * time.Second)
 		synctest.Wait()
 
-		if downs, ups := show.counts(); chordCounting.Load() || downs != 1 || ups != 1 {
-			t.Fatalf("after firing: lamps %v, count started %d, ended %d", chordCounting.Load(), downs, ups)
+		if downs, ups := show.counts(); handler.keys.counting.Load() || downs != 1 || ups != 1 {
+			t.Fatalf("after firing: lamps %v, count started %d, ended %d", handler.keys.counting.Load(), downs, ups)
 		}
 
 		handler.Handle(4, false, "VOLUME_DOWN")
@@ -400,8 +394,9 @@ func TestChordCountsDownOnThePanel(t *testing.T) {
 		time.Sleep(4 * time.Second)
 		synctest.Wait()
 
-		if downs, ups := show.counts(); chordCounting.Load() || downs != 2 || ups != 3 {
-			t.Fatalf("a released chord kept counting: lamps %v, started %d, ended %d", chordCounting.Load(), downs, ups)
+		if downs, ups := show.counts(); handler.keys.counting.Load() || downs != 2 || ups != 3 {
+			t.Fatalf("a released chord kept counting: lamps %v, started %d, ended %d",
+				handler.keys.counting.Load(), downs, ups)
 		}
 	})
 }
@@ -409,9 +404,9 @@ func TestChordCountsDownOnThePanel(t *testing.T) {
 // Holding the stock factory-reset combo long enough fires it, and — critically —
 // releasing out of it must not also store a preset, which the preset key's own hold
 // timer would otherwise have done.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordFiresAndSuppressesTheKeyGestures(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
@@ -442,9 +437,9 @@ func TestChordFiresAndSuppressesTheKeyGestures(t *testing.T) {
 
 // Letting go early must cancel it. A recovery gesture that fires on a brush of two
 // keys is worse than one that is hard to reach.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordReleasedEarlyDoesNotFire(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
@@ -463,9 +458,9 @@ func TestChordReleasedEarlyDoesNotFire(t *testing.T) {
 
 // Aborting a chord must return its still-held key to normal handling. Otherwise
 // that key remains inert until physically released and pressed again.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordReleasedEarlyResumesSurvivingPreset(t *testing.T) {
+	t.Parallel()
+
 	var fired firedChords
 
 	handler, actor := testChordHandler(&fired)
@@ -482,9 +477,9 @@ func TestChordReleasedEarlyResumesSurvivingPreset(t *testing.T) {
 
 // The two stock combos share volume-down, so the one that is fully held must win
 // and the other must not arm behind it.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestOnlyTheHeldChordArms(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
@@ -502,9 +497,9 @@ func TestOnlyTheHeldChordArms(t *testing.T) {
 
 // A device that disappears mid-chord must not fire it: we no longer know whether
 // the keys are still down.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestResetCancelsAnArmedChord(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
@@ -526,9 +521,9 @@ func TestResetCancelsAnArmedChord(t *testing.T) {
 }
 
 // A single preset press must still behave normally when chords are configured.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordsDoNotBreakOrdinaryPresses(t *testing.T) {
+	t.Parallel()
+
 	var fired firedChords
 
 	h, a := testChordHandler(&fired)
@@ -546,9 +541,9 @@ func TestChordsDoNotBreakOrdinaryPresses(t *testing.T) {
 }
 
 // Holding a preset key past holdToStore fires the chime callback once.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestPresetStoreFiresChime(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -578,8 +573,9 @@ func TestPresetStoreFiresChime(t *testing.T) {
 	})
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestPresetNonStoreDoesNotFireChime(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -609,9 +605,9 @@ func TestPresetNonStoreDoesNotFireChime(t *testing.T) {
 }
 
 // A short tap of SOURCE_TOGGLE still toggles the source when the hold selects Bluetooth.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestSourceToggleShortPressTogglesSource(t *testing.T) {
+	t.Parallel()
+
 	h, a := testHandler()
 	h.auxHoldBT = true
 	h.Handle(12, true, "SOURCE_TOGGLE")
@@ -625,9 +621,9 @@ func TestSourceToggleShortPressTogglesSource(t *testing.T) {
 
 // Holding SOURCE_TOGGLE selects Bluetooth, as stock's press-and-hold does, and does not
 // also toggle the source on release.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestSourceToggleHoldSelectsBluetooth(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleep below costs no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		handler, actor := testHandler()
@@ -644,9 +640,9 @@ func TestSourceToggleHoldSelectsBluetooth(t *testing.T) {
 }
 
 // Without Bluetooth, SOURCE_TOGGLE uses the simple press behaviour.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestSourceToggleWithoutBluetoothStillWorks(t *testing.T) {
+	t.Parallel()
+
 	h, a := testHandler()
 	h.Handle(12, true, "SOURCE_TOGGLE")
 	h.Handle(12, false, "SOURCE_TOGGLE")
@@ -661,9 +657,9 @@ func TestSourceToggleWithoutBluetoothStillWorks(t *testing.T) {
 // where the release edge between the two was missed. The first timer must not stay
 // armed: for SOURCE_TOGGLE it would switch to Bluetooth on its own, seconds after the
 // user let go.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestLostReleaseDoesNotLeakHoldTimer(t *testing.T) {
+	t.Parallel()
+
 	handler, actor := testHandler()
 	handler.auxHoldBT = true
 
@@ -731,7 +727,7 @@ func TestKeyDeviceReaderStopsOnCancel(t *testing.T) {
 	}
 	defer writer.Close()
 
-	handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler))
+	handler := newButtonHandler(newFakeActor(false), idleKeys(), slog.New(slog.DiscardHandler))
 	decode := func(record []byte) (int, bool, string, bool) { return 1, record[0] == 'P', "PRESET_1", true }
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -762,9 +758,9 @@ func TestKeyDeviceReaderStopsOnCancel(t *testing.T) {
 
 // A chord let go and held again just as its timer fires: the old timer leaves the new
 // count and the lamps alone.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestOldChordTimerLeavesANewCountAlone(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
 
@@ -783,8 +779,8 @@ func TestOldChordTimerLeavesANewCountAlone(t *testing.T) {
 		time.Sleep(time.Second)
 		synctest.Wait()
 
-		if _, ups := show.counts(); !chordCounting.Load() || ups != 1 {
-			t.Fatalf("the old timer ended the new count: lamps %v, ends %d", chordCounting.Load(), ups)
+		if _, ups := show.counts(); !handler.keys.counting.Load() || ups != 1 {
+			t.Fatalf("the old timer ended the new count: lamps %v, ends %d", handler.keys.counting.Load(), ups)
 		}
 
 		handler.Handle(4, false, "VOLUME_DOWN")
@@ -830,14 +826,14 @@ func (f *fakeChordPanel) counts() (int, int) {
 
 // Each recovery combo names itself on the panel, with its hold to count down: the setup
 // combo showed nothing on the ST20 (2026-11-27), and the owner let go at 7 and 9 s.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordCountNamesTheCombo(t *testing.T) {
+	t.Parallel()
+
 	for _, testCase := range []struct{ preset, want string }{
 		{"PRESET_1", "Factory reset"}, {"PRESET_2", "Setup mode"}, {"PRESET_4", "Updating"},
 	} {
 		nop := func() {}
-		handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler),
+		handler := newButtonHandler(newFakeActor(false), idleKeys(), slog.New(slog.DiscardHandler),
 			recoveryChords(nop, nop, nop)...)
 		show := newFakeChordPanel()
 		handler.chordShow = show
@@ -859,9 +855,9 @@ func TestChordCountNamesTheCombo(t *testing.T) {
 
 // A chord held its whole time ends the count before its action runs (which shows its own
 // result), so nothing stays on the panel.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordCountEndsWhenItFires(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		show := newFakeChordPanel()
 
@@ -869,7 +865,7 @@ func TestChordCountEndsWhenItFires(t *testing.T) {
 
 		ups.Store(-1)
 
-		handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler),
+		handler := newButtonHandler(newFakeActor(false), idleKeys(), slog.New(slog.DiscardHandler),
 			chord{name: "setup-mode", keys: []string{"PRESET_2", keyVolumeDown}, hold: chordHold, action: func() {
 				_, n := show.counts()
 				ups.Store(int64(n))
@@ -887,9 +883,9 @@ func TestChordCountEndsWhenItFires(t *testing.T) {
 
 // A combo held for seconds and let go early was meant: the key still held must not
 // then play its preset on release (Preset 6 + Volume down, let go at 8 s, played 6).
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestChordHeldThenReleasedEarlySwallowsTheSurvivor(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
 
@@ -914,7 +910,7 @@ func TestChordHeldThenReleasedEarlySwallowsTheSurvivor(t *testing.T) {
 
 // While an install writes NAND only the volume keys act.
 //
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
+//nolint:paralleltest // sets the process-wide firmwareActive, which other tests read
 func TestKeysLockedDuringInstall(t *testing.T) {
 	firmwareActive.Store(true)
 	t.Cleanup(func() { firmwareActive.Store(false) })
@@ -940,9 +936,9 @@ func TestKeysLockedDuringInstall(t *testing.T) {
 
 // POWER acts on the press, and a long hold adds nothing: low-power standby is not
 // supported, so holding POWER must not turn into a second toggle.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestPowerHoldIsOnePress(t *testing.T) {
+	t.Parallel()
+
 	// A fake clock: the sleeps below cost no wall time and cannot flake.
 	synctest.Test(t, func(t *testing.T) {
 		h, a := testHandler()
@@ -959,9 +955,9 @@ func TestPowerHoldIsOnePress(t *testing.T) {
 
 // The Wireless Link's Bluetooth button is KEY_BLUETOOTH. A tap selects Bluetooth;
 // a press-and-hold selects it and opens the pairing window, once.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestBluetoothButton(t *testing.T) {
+	t.Parallel()
+
 	ev := make([]byte, 16)
 	binary.LittleEndian.PutUint16(ev[8:], 1)
 	binary.LittleEndian.PutUint16(ev[10:], 237)
@@ -991,15 +987,15 @@ func TestBluetoothButton(t *testing.T) {
 }
 
 // The Wireless Link reaches setup with its two keys, and neither key does its own job.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestTwoKeyChordOpensSetupWithoutSourceChange(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		var fired firedChords
 
 		chords := recoveryChords(fired.record("reset"), fired.record("setup"), nil)
 		actor := newFakeActor(true)
-		handler := newButtonHandler(actor, slog.New(slog.DiscardHandler), chords...)
+		handler := newButtonHandler(actor, idleKeys(), slog.New(slog.DiscardHandler), chords...)
 		handler.auxHoldBT = true
 		handler.btPair = func() { t.Error("the chord started pairing") }
 		handler.Handle(0, true, keySourceToggle)
@@ -1026,7 +1022,7 @@ func TestTwoKeyChordOpensSetupWithoutSourceChange(t *testing.T) {
 // A chord takes the operations lock when it fires: a BCO flash that holds it, or a
 // Core install that took it while the chord was counting down, refuses the reset.
 //
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
+//nolint:paralleltest // sets oplock.Path, the process-wide lock other tests take
 func TestChordRefusedWhileAnOperationHoldsTheLock(t *testing.T) {
 	oplock.Path = filepath.Join(t.TempDir(), "operation.lock")
 	t.Cleanup(func() { oplock.Path = "" })
@@ -1041,7 +1037,7 @@ func TestChordRefusedWhileAnOperationHoldsTheLock(t *testing.T) {
 				resets, refusals   atomic.Int32
 			)
 
-			handler := newButtonHandler(newFakeActor(false), slog.New(slog.DiscardHandler), chord{
+			handler := newButtonHandler(newFakeActor(false), idleKeys(), slog.New(slog.DiscardHandler), chord{
 				name: "factory-reset", keys: []string{"PRESET_1", "VOLUME_DOWN"}, hold: 500 * time.Millisecond,
 				action: exclusiveKept(&chordLock, func() { refusals.Add(1) }, func() { resets.Add(1) }),
 			})
@@ -1082,15 +1078,17 @@ func TestChordRefusedWhileAnOperationHoldsTheLock(t *testing.T) {
 // Stock's runtime VOLUME DOWN + PRESET 4 starts the update after the chord's hold, and a
 // tap of preset 4 still plays it. Without an update action (the Wireless Link) the keys
 // are no chord at all.
-//
-//nolint:paralleltest // changes package-wide state other tests read: chordCounting, confirmPending, confirmer and more
 func TestUpdateChord(t *testing.T) {
+	t.Parallel()
+
 	for _, testCase := range []struct {
 		name   string
 		update bool
 		want   []string
 	}{{"with presets", true, []string{"update"}}, {"Wireless Link", false, nil}} {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			synctest.Test(t, func(t *testing.T) {
 				var fired firedChords
 
@@ -1100,7 +1098,7 @@ func TestUpdateChord(t *testing.T) {
 				}
 
 				actor := newFakeActor(false)
-				handler := newButtonHandler(actor, slog.New(slog.DiscardHandler),
+				handler := newButtonHandler(actor, idleKeys(), slog.New(slog.DiscardHandler),
 					recoveryChords(fired.record("reset"), fired.record("setup"), update)...)
 				handler.Handle(1, true, "VOLUME_DOWN")
 				handler.Handle(2, true, "PRESET_4")

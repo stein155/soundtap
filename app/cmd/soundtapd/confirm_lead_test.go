@@ -20,14 +20,13 @@ import (
 // on the SoundTouch 300 where the owner's remote key went down 0.6 s before the request:
 // it confirms once held confirmHold from the start of the wait, and does nothing else,
 // although the press is past holdToStore by then. Its release goes to the confirmation.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestKeyDownBeforeTheRequestConfirms(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 
 		handler.Handle(1, true, "PRESET_1")
 		time.Sleep(600 * time.Millisecond)
@@ -69,12 +68,11 @@ func TestKeyDownBeforeTheRequestConfirms(t *testing.T) {
 // The owner's case on the SoundTouch 300: remote key 1 (producer 2) down before the request,
 // held through. The log says the key was already down and names the producer, and nothing
 // tries to store.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestSoundbarKeyDownBeforeTheRequestConfirms(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var (
 			logged strings.Builder
@@ -82,7 +80,8 @@ func TestSoundbarKeyDownBeforeTheRequestConfirms(t *testing.T) {
 		)
 
 		actor := newFakeActor(false)
-		keys := newSoundbarKeys(actor, slog.New(slog.NewTextHandler(writerFunc(func(b []byte) (int, error) {
+		shared := testKeys(conf)
+		keys := newSoundbarKeys(actor, shared, slog.New(slog.NewTextHandler(writerFunc(func(b []byte) (int, error) {
 			mu.Lock()
 			defer mu.Unlock()
 
@@ -126,17 +125,16 @@ func TestSoundbarKeyDownBeforeTheRequestConfirms(t *testing.T) {
 
 // Let go before confirmHold into the wait, a key already down confirms nothing, plays
 // nothing and asks again.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestKeyDownBeforeTheRequestReleasedEarly(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var shows panelShows
 
 		conf.show = shows.show
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 
 		handler.Handle(1, true, "PRESET_1")
 		time.Sleep(600 * time.Millisecond)
@@ -169,14 +167,13 @@ func TestKeyDownBeforeTheRequestReleasedEarly(t *testing.T) {
 
 // A key down confirmLead or longer before the request ran its own hold, or lost its
 // release on the polled keypad: it is not taken as the hold.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestLongHeldKeyDoesNotConfirmALaterRequest(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 
 		handler.Handle(1, true, "PRESET_1")
 		time.Sleep(confirmLead)
@@ -206,16 +203,15 @@ func TestLongHeldKeyDoesNotConfirmALaterRequest(t *testing.T) {
 
 // Volume keys already down never confirm and keep ramping; neither does a key of the other
 // models' IR remote, which acts as usual.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestVolumeAndRemoteDownBeforeTheRequestDoNotConfirm(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		remoteActor := newFakeActor(true)
-		remote := newButtonHandler(remoteActor, quietLog()) // as runIR builds it: confirms stays false
+		remote := newButtonHandler(remoteActor, testKeys(conf), quietLog()) // as runIR builds it: confirms stays false
 
 		handler.Handle(0, true, keyVolumeDown)
 		remote.Handle(0x41, true, "PRESET_2")
@@ -250,16 +246,17 @@ func TestVolumeAndRemoteDownBeforeTheRequestDoNotConfirm(t *testing.T) {
 
 // The source key's Bluetooth hold and the Bluetooth key's pairing hold, armed before the
 // request, are dropped: the key confirms and switches nothing.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestKeyDownBeforeTheRequestDropsItsHolds(t *testing.T) {
+	t.Parallel()
+
 	for _, key := range []string{keySourceToggle, sourceBluetooth} {
 		t.Run(key, func(t *testing.T) {
+			t.Parallel()
+
 			synctest.Test(t, func(t *testing.T) {
 				conf := testConfirmer(t)
-				useConfirmer(t, conf)
 
-				handler, actor := panelHandler()
+				handler, actor := panelHandler(conf)
 				handler.auxHoldBT = true
 
 				var paired atomic.Bool
@@ -293,14 +290,13 @@ func TestKeyDownBeforeTheRequestDropsItsHolds(t *testing.T) {
 
 // A hold taken from before the request still confirms only that request: one that
 // replaces it meanwhile gets no confirmation from it, and the first gets 409.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestKeyDownBeforeTheRequestDoesNotConfirmANewerOne(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 
 		handler.Handle(1, true, "PRESET_1")
 		time.Sleep(600 * time.Millisecond)
@@ -339,16 +335,15 @@ func TestKeyDownBeforeTheRequestDoesNotConfirmANewerOne(t *testing.T) {
 }
 
 // A key down as part of a counting recovery chord stays the chord's.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestChordKeyDownBeforeTheRequestDoesNotConfirm(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
 		var fired atomic.Bool
 
-		handler := newButtonHandler(newFakeActor(true), quietLog(),
+		handler := newButtonHandler(newFakeActor(true), testKeys(conf), quietLog(),
 			recoveryChords(func() { fired.Store(true) }, func() {}, nil)...)
 		handler.chordShow = newFakeChordPanel()
 		handler.confirms = true
@@ -385,14 +380,13 @@ func TestChordKeyDownBeforeTheRequestDoesNotConfirm(t *testing.T) {
 
 // A press handled as the request began, after confirmPressed found no request waiting and
 // before the confirmer could see the key, is taken by the handler itself.
-//
-//nolint:paralleltest // swaps package variables other tests read: confirmTokenPath, confirmer
 func TestPressRacingTheRequestIsTaken(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
-		useConfirmer(t, conf)
 
-		handler, actor := panelHandler()
+		handler, actor := panelHandler(conf)
 		// Handle split at the point of the race: the press is handled with no request
 		// waiting, the request begins, and only then does the handler report the key.
 		handler.mu.Lock()
