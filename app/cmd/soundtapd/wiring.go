@@ -319,14 +319,15 @@ type audioWiring struct {
 // player, buttons, panel and UPnP. It returns the pump's health for the watchdog.
 func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wiring.chime, wiring.eventChime = wireChimes(ctx, wiring.web, wiring.sp, wiring.port)
-	tap := wireAudioPath(ctx, wiring)
+	router := newSourceRouter()
+	tap := wireAudioPath(ctx, wiring, router)
 	wireSpotify(ctx, wiring, &tap)
 	wireSourceSwitch(ctx, wiring.sp, &tap, wiring.log)
 	wireBluetoothYield()
 	receivers.Register(sourceMultiroom, func() {
 		yieldFollow(func() string { return wiring.sp.StatusSnapshot().Source })
 	}, nil)
-	startAudioLoops(ctx, wiring, &tap)
+	startAudioLoops(ctx, wiring, &tap, router)
 	startPanel(ctx, wiring)
 
 	return tap.Health
@@ -334,7 +335,7 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 
 // wireAudioPath starts the arbiter and hooks up channel, multiroom and source changes.
 // The returned tap is a no-op when the arbiter could not start.
-func wireAudioPath(ctx context.Context, wiring *audioWiring) audioTap {
+func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRouter) audioTap {
 	speaker, webSrv, set, log := wiring.sp, wiring.web, wiring.set, wiring.log
 	// Audio arbiter: single DAC writer + announcement ducking.
 	//nolint:contextcheck // the leave runs on its own past a source change; web.LeaveFollow takes no context
@@ -343,7 +344,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring) audioTap {
 		// have been written, and that one is not this leave's to end.
 		host, id := webSrv.Follow()
 		go webSrv.LeaveFollow(host, id)
-	}, log.With("comp", "audio"))
+	}, router, log.With("comp", "audio"))
 	fade := tap.FadeOut
 	wiring.fadeOut.Store(&fade)
 
@@ -414,7 +415,7 @@ const (
 
 // startAudioLoops restores the saved audio prefs and starts the loops that drive the
 // amp: prefs saver, auto-off, source routing, aux capture and the player.
-func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap) {
+func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap, router *sourceRouter) {
 	speaker, set, radio, log := wiring.sp, wiring.set, wiring.tc, wiring.log
 	// Push the buffering -> playing transition to browsers the moment it happens,
 	// instead of waiting for the SSE hub's next poll.
@@ -428,7 +429,7 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap) {
 	wiring.savePrefs.Store(&finalSave)
 	goSafe("autoOff", func() { runAutoOff(ctx, speaker, set, tap.Health, log.With("comp", "autooff")) })
 	goSafe("sourceRouting", func() {
-		runSourceRouting(ctx, speaker, board.ShelbySource, log.With("comp", "source-route"))
+		router.run(ctx, speaker, board.ShelbySource, log.With("comp", "source-route"))
 	})
 
 	if !exists(board.ShelbySource) && exists(board.AuxCapture) {

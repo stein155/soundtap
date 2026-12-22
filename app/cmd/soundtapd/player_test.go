@@ -19,12 +19,13 @@ import (
 func TestSourceRoute(t *testing.T) {
 	t.Parallel()
 
-	if got := sourceRoute("AUX"); got != "aux" {
+	router := newSourceRouter()
+	if got := router.route("AUX"); got != "aux" {
 		t.Fatalf("AUX route = %q, want aux", got)
 	}
 
 	for _, source := range []string{"STANDBY", "TUNEIN", "BLUETOOTH", "AIRPLAY", "SPOTIFY"} {
-		if got := sourceRoute(source); got != "wifi" {
+		if got := router.route(source); got != "wifi" {
 			t.Fatalf("%s route = %q, want wifi", source, got)
 		}
 	}
@@ -41,36 +42,34 @@ func TestST20DoesNotGuessBluetoothUART(t *testing.T) {
 // A notification is the one thing that has to be audible whatever is playing. On AUX
 // the codec is routed to the analogue input in hardware, so a chime reached the sink
 // with every counter moving and was never connected to the amplifier.
-//
-//nolint:paralleltest // changes package-wide state other tests read: announcementsInFlight
 func TestAnnouncementTakesTheRouteBackFromAUX(t *testing.T) {
-	t.Cleanup(func() { announcementsInFlight.Store(0) })
-	announcementsInFlight.Add(1)
+	t.Parallel()
 
-	if got := sourceRoute("AUX"); got != "wifi" {
+	router := newSourceRouter()
+	router.announcementDemand(1)
+
+	if got := router.route("AUX"); got != "wifi" {
 		t.Fatalf("AUX route during an announcement = %q, want wifi", got)
 	}
 
-	announcementsInFlight.Add(-1)
+	router.announcementDemand(-1)
 
-	if got := sourceRoute("AUX"); got != "aux" {
+	if got := router.route("AUX"); got != "aux" {
 		t.Fatalf("AUX route after the announcement = %q, want aux", got)
 	}
 }
 
 // An announcement over AUX changes no speaker state, so the routing loop has to be
 // woken by the announcement count itself, both when the clip starts and when it ends.
-//
-//nolint:paralleltest // moves the process-wide announcementsInFlight, which other tests read
 func TestRoutingFollowsAnAnnouncementOverAUX(t *testing.T) {
+	t.Parallel()
+
 	path := filepath.Join(t.TempDir(), "source")
 
 	err := os.WriteFile(path, nil, 0o644)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	t.Cleanup(func() { announcementsInFlight.Store(0) })
 
 	speaker := speakerstate.New()
 
@@ -81,7 +80,9 @@ func TestRoutingFollowsAnAnnouncementOverAUX(t *testing.T) {
 
 	ctx := t.Context()
 
-	go runSourceRouting(ctx, speaker, path, slog.New(slog.DiscardHandler))
+	router := newSourceRouter()
+
+	go router.run(ctx, speaker, path, slog.New(slog.DiscardHandler))
 
 	waitRoute := func(want string) {
 		t.Helper()
@@ -96,8 +97,8 @@ func TestRoutingFollowsAnAnnouncementOverAUX(t *testing.T) {
 		t.Fatalf("route = %q, want %q", b, want)
 	}
 	waitRoute("aux")
-	announcementDemand(1)
+	router.announcementDemand(1)
 	waitRoute("wifi")
-	announcementDemand(-1)
+	router.announcementDemand(-1)
 	waitRoute("aux")
 }

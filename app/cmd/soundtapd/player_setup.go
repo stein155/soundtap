@@ -89,49 +89,52 @@ func initAudio(log *slog.Logger) {
 	}
 }
 
-// announcementsInFlight counts notifications currently being played. It is what lets
-// sourceRoute know that PCM has to reach the DAC even though the selected source is
-// analogue; playAnnouncement owns both ends of the count.
-//
-//nolint:gochecknoglobals // process-wide state: announcements count it, the source router reads it
-var announcementsInFlight atomic.Int32
+// sourceRouter is what the codec's source route follows besides the speaker state: the
+// announcements playing.
+type sourceRouter struct {
+	// inFlight counts notifications currently being played. It is what lets route know
+	// that PCM has to reach the DAC even though the selected source is analogue;
+	// playAnnouncement owns both ends of the count.
+	inFlight atomic.Int32
+	// wake tells run the announcement count changed: the speaker state does not, so
+	// Speaker.Changed alone never woke it for a doorbell over AUX.
+	wake chan struct{}
+}
 
-// routeWake tells runSourceRouting the announcement count changed: the speaker state does
-// not, so Speaker.Changed alone never woke it for a doorbell over AUX.
-//
-//nolint:gochecknoglobals // process-wide state: announcements send on it, the source router waits on it
-var routeWake = make(chan struct{}, 1)
+func newSourceRouter() *sourceRouter {
+	return &sourceRouter{inFlight: atomic.Int32{}, wake: make(chan struct{}, 1)}
+}
 
 // announcementDemand moves the announcement count by delta and wakes the routing loop.
-func announcementDemand(delta int32) {
-	announcementsInFlight.Add(delta)
+func (r *sourceRouter) announcementDemand(delta int32) {
+	r.inFlight.Add(delta)
 
 	select {
-	case routeWake <- struct{}{}:
+	case r.wake <- struct{}{}:
 	default:
 	}
 }
 
-func sourceRoute(source string) string {
+func (r *sourceRouter) route(source string) string {
 	// AUX is a hardware route: snd-shelby2 wires the codec to the analogue input and
 	// the DAC never sees anything SoundTap writes. That is right for listening to a
 	// turntable and wrong for a doorbell -- a notification posted to
 	// /api/speaker/notify while AUX was selected decoded, mixed and reached the sink
 	// with the counters all moving, and was simply not connected to the amplifier.
 	// A notification is the one thing that must always be audible, so it takes the
-	// route for as long as it lasts; runSourceRouting, woken by announcementDemand, puts AUX
+	// route for as long as it lasts; run, woken by announcementDemand, puts AUX
 	// back when the clip ends (announcementDemand wakes it).
-	if source == sourceAux && announcementsInFlight.Load() == 0 {
+	if source == sourceAux && r.inFlight.Load() == 0 {
 		return "aux"
 	}
 
 	return "wifi"
 }
 
-// runSourceRouting selects only modes exposed by stock snd-shelby2 through its source
+// run selects only modes exposed by stock snd-shelby2 through its source
 // switch (board.ShelbySource). AUX physical unmute remains governed by PCM-flow safety
 // and therefore awaits hardware validation.
-func runSourceRouting(ctx context.Context, speaker *speakerstate.Speaker, switchPath string, log *slog.Logger) {
+func (r *sourceRouter) run(ctx context.Context, speaker *speakerstate.Speaker, switchPath string, log *slog.Logger) {
 	_, err := os.Stat(switchPath)
 	if err != nil {
 		log.Info("stock source routing unavailable", "path", switchPath)
@@ -144,7 +147,7 @@ func runSourceRouting(ctx context.Context, speaker *speakerstate.Speaker, switch
 	for {
 		changed := speaker.Changed()
 
-		mode := sourceRoute(speaker.StatusSnapshot().Source)
+		mode := r.route(speaker.StatusSnapshot().Source)
 		if mode != last {
 			_ = hw.SysfsWrite(switchPath, mode, log)
 			last = mode
@@ -154,7 +157,7 @@ func runSourceRouting(ctx context.Context, speaker *speakerstate.Speaker, switch
 		case <-ctx.Done():
 			return
 		case <-changed:
-		case <-routeWake:
+		case <-r.wake:
 		}
 	}
 }

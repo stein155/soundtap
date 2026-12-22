@@ -47,6 +47,7 @@ func playAnnouncement(
 	notification *speakerstate.Notification,
 	ampDemand *atomic.Int32,
 	notificationReady *atomic.Bool,
+	router *sourceRouter,
 	log *slog.Logger,
 ) {
 	cctx, cancel := context.WithTimeout(ctx, announcementLimit)
@@ -56,10 +57,10 @@ func playAnnouncement(
 	defer ampDemand.Add(-1)
 
 	wakeOwnership()
-	// Held across the whole clip, including the wait for the amp, so sourceRoute keeps
-	// the codec on the PCM path until the last sample is out.
-	announcementDemand(1)
-	defer announcementDemand(-1)
+	// Held across the whole clip, including the wait for the amp, so the source route
+	// keeps the codec on the PCM path until the last sample is out.
+	router.announcementDemand(1)
+	defer router.announcementDemand(-1)
 
 	if !waitForAudioReady(cctx, notificationReady) {
 		return
