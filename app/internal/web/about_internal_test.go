@@ -8,10 +8,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
-	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/update"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
@@ -21,13 +19,9 @@ import (
 func TestUpdateCheckSaysTheClockIsNotSet(t *testing.T) {
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
-	synced := clocksync.Path
-
-	clocksync.Path = filepath.Join(t.TempDir(), "missing")
-	defer func() { clocksync.Path = synced }()
-
 	log := slog.New(slog.DiscardHandler)
 	m := update.New("app-v0.1.0", log)
+	m.SetClockSynced(func() bool { return false })
 
 	srv := testServer()
 	srv.update = m

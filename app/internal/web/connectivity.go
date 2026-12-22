@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/btctl"
+	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
@@ -28,6 +29,15 @@ func bluetoothAdapter() bool {
 	m, _ := filepath.Glob("/sys/class/bluetooth/hci*")
 
 	return len(m) > 0
+}
+
+// clockSynced is clocksync.Synced, or what a test says in its place.
+func (s *Server) clockSynced() bool {
+	if s.clockSync != nil {
+		return s.clockSync()
+	}
+
+	return clocksync.Synced()
 }
 
 // bluetoothPresent is bluetoothAdapter, or what a test says in its place.

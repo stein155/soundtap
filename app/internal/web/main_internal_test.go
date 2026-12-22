@@ -6,10 +6,7 @@ package web
 import (
 	"context"
 	"net/http"
-	"os"
 	"testing"
-
-	"github.com/stein155/soundtap/app/internal/clocksync"
 )
 
 func TestMain(m *testing.M) {
@@ -17,18 +14,8 @@ func TestMain(m *testing.M) {
 	// the tests here share through http.DefaultClient: one test's Close broke another's request
 	// in flight. Behind a type without CloseIdleConnections, a Close leaves them alone.
 	http.DefaultTransport = struct{ http.RoundTripper }{http.DefaultTransport}
-	// The alarm tests run on a clock NTP has set; one test takes the marker away.
-	synced, err := os.CreateTemp("", "clock-synced")
-	if err != nil {
-		panic(err)
-	}
-
-	_ = synced.Close()
-	clocksync.Path = synced.Name()
 
 	m.Run()
-
-	_ = os.Remove(synced.Name())
 }
 
 // testPeers are the peer asks a test server starts with. An ask left running would outlive

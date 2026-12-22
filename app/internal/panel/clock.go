@@ -36,12 +36,14 @@ const noon = 12
 // without a restart. With the clock switched off, or no timezone known, the standby screen
 // is dropped entirely, restoring the framebuffer that existed before SoundTap drew on it.
 func RunClockScreen(ctx context.Context, disp *display.Manager, cfg func() settings.Display, log *slog.Logger) {
-	clockScreenEvery(ctx, disp, cfg, log, clockScreenTick)
+	clockScreenEvery(ctx, disp, cfg, clocksync.Synced, log, clockScreenTick)
 }
 
-// clockScreenEvery is RunClockScreen looking at the clock every period.
+// clockScreenEvery is RunClockScreen looking at the clock every period, with synced
+// telling whether NTP has set the clock this boot (clocksync.Synced).
 func clockScreenEvery(
-	ctx context.Context, disp *display.Manager, cfg func() settings.Display, log *slog.Logger, period time.Duration,
+	ctx context.Context, disp *display.Manager, cfg func() settings.Display, synced func() bool,
+	log *slog.Logger, period time.Duration,
 ) {
 	if !disp.Available() {
 		return
@@ -72,7 +74,7 @@ func clockScreenEvery(
 		}
 		// Like stock, no clock before the first NTP sync: the one restored from flash can
 		// be hours behind after a power cut.
-		if !now.ClockOn() || !clocksync.Synced() {
+		if !now.ClockOn() || !synced() {
 			if shown {
 				disp.ClearStandby()
 

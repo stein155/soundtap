@@ -145,7 +145,8 @@ func (s *Server) SetAirPlayPauseHoldForTest(d time.Duration) {
 
 // UseTestPeers gives s the peer asks every test server starts with (testPeers), lets it
 // reach peers on loopback, where the tests' fake peers listen, and gives it a Bluetooth
-// adapter: tests run on hosts without one, and most describe a speaker that has one.
+// adapter and a clock NTP has set: tests run on hosts without either, and most describe
+// a speaker that has them.
 func (s *Server) UseTestPeers() {
 	s.peer = testPeers()
 
@@ -155,4 +156,5 @@ func (s *Server) UseTestPeers() {
 
 	s.peerNet.allowed = func(ip net.IP) bool { return ip.IsLoopback() || privatePeerIP(ip) }
 	s.btPresent = func() bool { return true }
+	s.clockSync = func() bool { return true }
 }

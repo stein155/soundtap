@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/oled"
@@ -23,9 +22,9 @@ import (
 )
 
 // Turning the clock off removes the frame it had put up.
-//
-//nolint:paralleltest // swaps clocksync.Path, a package-level setting of another package
 func TestClockOffClearsStandbyFrame(t *testing.T) {
+	t.Parallel()
+
 	fbPath := filepath.Join(t.TempDir(), "fb")
 
 	err := os.WriteFile(fbPath, make([]byte, oled.Width*oled.Height), 0o600)
@@ -34,15 +33,12 @@ func TestClockOffClearsStandbyFrame(t *testing.T) {
 	}
 
 	// Like stock, no clock before the first NTP sync of the boot.
-	synced := filepath.Join(t.TempDir(), "clock-synced")
-	old := clocksync.Path
-	clocksync.Path = synced
+	var synced atomic.Bool
 
-	// Not t.Context(): that ends only after the test, while the temp dirs are already
+	// Not t.Context(): that ends only after the test, while the temp dir is already
 	// being removed. Cleanups run last-registered first, so this one, registered after
-	// both TempDir calls, stops the clock loop and the display's paint loop (which writes
-	// the framebuffer back as it stops) before the files go, and before clocksync.Path,
-	// which the clock loop reads, is put back.
+	// the TempDir call, stops the clock loop and the display's paint loop (which writes
+	// the framebuffer back as it stops) before the file goes.
 	ctx, cancel := context.WithCancel(context.Background())
 	disp := display.New(ctx, fbPath, func(context.Context) bool { return true }, slog.New(slog.DiscardHandler))
 	clockDone := make(chan struct{})
@@ -51,8 +47,6 @@ func TestClockOffClearsStandbyFrame(t *testing.T) {
 		cancel()
 		<-clockDone
 		<-disp.Done()
-
-		clocksync.Path = old
 	})
 
 	var off atomic.Bool
@@ -62,7 +56,7 @@ func TestClockOffClearsStandbyFrame(t *testing.T) {
 
 		clockScreenEvery(ctx, disp, func() settings.Display {
 			return settings.Display{Timezone: "UTC", ClockOff: off.Load(), Hour12: false}
-		}, slog.New(slog.DiscardHandler), time.Millisecond)
+		}, synced.Load, slog.New(slog.DiscardHandler), time.Millisecond)
 	}()
 
 	wait := func(what string, cond func() bool) {
@@ -85,11 +79,7 @@ func TestClockOffClearsStandbyFrame(t *testing.T) {
 		t.Fatal("a clock before the first NTP sync")
 	}
 
-	err = os.WriteFile(synced, nil, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	synced.Store(true)
 	wait("the clock frame", disp.HasStandby)
 	off.Store(true)
 	wait("the clock frame to go", func() bool { return !disp.HasStandby() })

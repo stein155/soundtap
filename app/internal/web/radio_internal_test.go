@@ -19,7 +19,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/settings"
@@ -456,20 +455,18 @@ func TestAlarmFiresOncePerMinuteInTheSpeakersZone(t *testing.T) {
 
 // Before the first NTP sync of a boot the clock is the one restored from flash, hours off
 // after a power cut: the alarm waits, as stock's clock does.
-//
-//nolint:paralleltest // takes away the package-level clock-sync marker every alarm test reads
 func TestAlarmWaitsForTheFirstNTPSync(t *testing.T) {
-	srv, spk := alarmServer(t, settings.Alarm{Enabled: true, Time: "07:00", Slot: 2, Timezone: ""}, "UTC")
-	synced := clocksync.Path
+	t.Parallel()
 
-	clocksync.Path = filepath.Join(t.TempDir(), "missing")
-	defer func() { clocksync.Path = synced }()
+	srv, spk := alarmServer(t, settings.Alarm{Enabled: true, Time: "07:00", Slot: 2, Timezone: ""}, "UTC")
+	synced := false
+	srv.clockSync = func() bool { return synced }
 
 	if srv.checkAlarm(context.Background(), time.Date(2026, 10, 4, 7, 0, 5, 0, time.UTC)) || len(spk.plays()) != 0 {
 		t.Fatal("the alarm fired on a clock NTP has not set")
 	}
 
-	clocksync.Path = synced
+	synced = true
 
 	if !srv.checkAlarm(context.Background(), time.Date(2026, 10, 4, 7, 0, 25, 0, time.UTC)) {
 		t.Fatal("the alarm did not fire once the clock synced")

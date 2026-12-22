@@ -84,6 +84,7 @@ type Server struct {
 	peer         peerHooks   // the asks of peer speakers; zero is the real ones
 	peerNet      *peerNet    // how requests reach peer speakers
 	btPresent    func() bool // bluetoothAdapter when nil; a test fakes it
+	clockSync    func() bool // clocksync.Synced when nil; a test fakes it
 	tunein       *tunein.Client
 	backend      Backend
 	scan         wifiScanCache

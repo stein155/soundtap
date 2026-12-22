@@ -8,7 +8,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
@@ -165,7 +164,7 @@ func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
 	}
 	// The clock restored from flash after a power cut can be hours behind; stock trusts
 	// its clock only after the first NTP sync, and so does the alarm.
-	if !clocksync.Synced() {
+	if !s.clockSynced() {
 		s.log.Warn("alarm: the clock has not synced since boot; skipped", "now", now)
 
 		return false
