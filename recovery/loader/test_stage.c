@@ -147,14 +147,14 @@ fake_handle_events_timeout(const libusb_context *ctx, const struct timeval *time
 	return LIBUSB_SUCCESS;
 }
 
+/* A transfer that moves no data: an IN buffer comes back zeroed, fake_bulk_rc says how it ended. */
 static int
 fake_bulk_transfer(const libusb_device_handle *handle, unsigned char endpoint,
-	const unsigned char *data, int length, int *actual, unsigned int timeout)
+	unsigned char *data, int length, int *actual, unsigned int timeout)
 {
 	(void)handle;
 	(void)endpoint;
-	(void)data;
-	(void)length;
+	memset(data, 0, (size_t)length);
 	*actual = 0;
 	fake_bulk_timeout = timeout;
 	return fake_bulk_rc;
