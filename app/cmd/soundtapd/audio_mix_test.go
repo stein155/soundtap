@@ -753,11 +753,14 @@ func TestTrackOwnershipPowersBeforeUnmuteAndMutesBeforePowerOff(t *testing.T) {
 
 		var (
 			shuttingDown, ready atomic.Bool
+			auxOwns             atomic.Bool
 			demand              atomic.Int32
 		)
 
 		quiet := slog.New(slog.DiscardHandler)
-		flags := ownershipFlags{shuttingDown: &shuttingDown, ampDemand: &demand, notificationReady: &ready}
+		flags := ownershipFlags{
+			shuttingDown: &shuttingDown, ampDemand: &demand, notificationReady: &ready, auxOwnsSink: &auxOwns,
+		}
 		trackOwnership(ctx, speaker, arb, health, amp, flags, func() {}, quiet)
 	}()
 

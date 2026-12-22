@@ -72,13 +72,10 @@ func auxSinkTiming() sinkTiming {
 	return sinkTiming{auxSinkBufferMicros, auxSinkPeriodMicros, auxSinkPipeBytes}
 }
 
-// auxOwnsSink is set while AUX is the source; the ALSA sink then reopens on auxSinkTiming.
-//
-//nolint:gochecknoglobals // process-wide state: the source router sets it, the DAC pump reads it
-var auxOwnsSink atomic.Bool
-
-func currentSinkTiming() sinkTiming {
-	if auxOwnsSink.Load() {
+// currentSinkTiming is the timing the ALSA sink wants: auxSinkTiming while AUX owns the
+// sink (auxOwned, which trackOwnership sets on each source change), the default otherwise.
+func currentSinkTiming(auxOwned *atomic.Bool) sinkTiming {
+	if auxOwned.Load() {
 		return auxSinkTiming()
 	}
 
@@ -100,9 +97,10 @@ func auxBudget() time.Duration {
 // while the old ring played out would otherwise stay in front of AUX as delay.
 // the reopen stops and restarts the McASP, as a pump restart does.
 type timedSink struct {
-	open  func(sinkTiming) (io.Writer, func() error, error)
-	flush func()
-	log   *slog.Logger
+	open     func(sinkTiming) (io.Writer, func() error, error)
+	flush    func()
+	auxOwned *atomic.Bool
+	log      *slog.Logger
 
 	mu     sync.Mutex
 	timing sinkTiming
@@ -112,10 +110,12 @@ type timedSink struct {
 	buf    []byte // the Mixer's goroutine only
 }
 
-func openTimedSink(ctx context.Context, dev string, flush func(), log *slog.Logger) (io.Writer, func() error, error) {
+func openTimedSink(
+	ctx context.Context, dev string, flush func(), auxOwned *atomic.Bool, log *slog.Logger,
+) (io.Writer, func() error, error) {
 	sink := &timedSink{
-		open: nil, flush: flush, log: log,
-		mu: sync.Mutex{}, timing: currentSinkTiming(), w: nil, close: nil, closed: false, buf: nil,
+		open: nil, flush: flush, auxOwned: auxOwned, log: log,
+		mu: sync.Mutex{}, timing: currentSinkTiming(auxOwned), w: nil, close: nil, closed: false, buf: nil,
 	}
 	sink.open = func(t sinkTiming) (io.Writer, func() error, error) {
 		opened, err := openAudioSink(ctx, dev, t, log)
@@ -175,7 +175,7 @@ func (s *timedSink) current() (io.Writer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	want := currentSinkTiming()
+	want := currentSinkTiming(s.auxOwned)
 	if s.closed || want == s.timing {
 		return s.w, nil
 	}

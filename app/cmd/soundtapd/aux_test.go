@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -174,12 +175,13 @@ func TestAuxBudget(t *testing.T) {
 
 // The ALSA sink reopens on the AUX timing while AUX plays and back afterwards, closing
 // the old aplay and flushing each time.
-//
-//nolint:paralleltest // changes package-wide state other tests read: auxOwnsSink
 func TestTimedSinkFollowsAux(t *testing.T) {
-	t.Cleanup(func() { auxOwnsSink.Store(false) })
+	t.Parallel()
 
-	var opened []sinkTiming
+	var (
+		opened   []sinkTiming
+		auxOwned atomic.Bool
+	)
 
 	closes, flushes := 0, 0
 	sink := &timedSink{
@@ -189,7 +191,8 @@ func TestTimedSinkFollowsAux(t *testing.T) {
 
 			return nil
 		},
-		flush: func() { flushes++ },
+		flush:    func() { flushes++ },
+		auxOwned: &auxOwned,
 		open: func(st sinkTiming) (io.Writer, func() error, error) {
 			opened = append(opened, st)
 
@@ -209,10 +212,10 @@ func TestTimedSinkFollowsAux(t *testing.T) {
 		}
 	}
 	write()
-	auxOwnsSink.Store(true)
+	auxOwned.Store(true)
 	write()
 	write()
-	auxOwnsSink.Store(false)
+	auxOwned.Store(false)
 	write()
 
 	if len(opened) != 2 || opened[0] != auxSinkTiming() || opened[1] != defaultSinkTiming() ||

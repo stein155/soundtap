@@ -166,11 +166,12 @@ const (
 
 // ownershipFlags are the arbiter's shared flags trackOwnership reads and drives: the
 // daemon shutting down, the announcements' amplifier demand and whether an announcement
-// may start.
+// may start, and whether AUX owns the DAC sink (the sink then reopens on auxSinkTiming).
 type ownershipFlags struct {
 	shuttingDown      *atomic.Bool
 	ampDemand         *atomic.Int32
 	notificationReady *atomic.Bool
+	auxOwnsSink       *atomic.Bool
 }
 
 // ampDrive is what trackOwnership drives the amplifier through: the speaker's ampControl,
@@ -203,7 +204,7 @@ func trackOwnership(
 
 	tracker.arb, tracker.health, tracker.log = arb, health, log
 	tracker.ampDemand, tracker.notificationReady, tracker.leaveMultiroom = ampDemand, notificationReady, leaveMultiroom
-	tracker.lines = amp
+	tracker.lines, tracker.auxOwnsSink = amp, flags.auxOwnsSink
 	tracker.amp.enabled = amp.hasPower()
 	tracker.mute.muted = true // the boot script leaves the amp muted
 	step := ownershipFastStep
@@ -239,6 +240,7 @@ type ownershipTracker struct {
 	health            audioHealth
 	ampDemand         *atomic.Int32
 	notificationReady *atomic.Bool
+	auxOwnsSink       *atomic.Bool
 	leaveMultiroom    func()
 	log               *slog.Logger
 
@@ -395,7 +397,7 @@ func (tr *ownershipTracker) switchSource(source string) {
 
 	tr.last = source
 	tr.arb.SetLive(liveBuffer(source))
-	auxOwnsSink.Store(source == sourceAux)
+	tr.auxOwnsSink.Store(source == sourceAux)
 	tr.lines.setSourceTrim(tr.arb, source)
 
 	if source == sourceAux {

@@ -139,6 +139,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 		notificationReady atomic.Bool
 		delayBlocks       atomic.Int64
 		tapOn             atomic.Bool
+		auxOwnsSink       atomic.Bool
 		codec             atomic.Pointer[codecVolume]
 		downstream        chainReport // from the source bus to the DAC
 	)
@@ -155,8 +156,8 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 
 	startMcASPWatch(ctx, log)
 
-	go runMixerPump(ctx, mixerPump{
-		mix: mix, dev: dev, bus: bus, delayBlocks: &delayBlocks, tapOn: &tapOn,
+	go runMixerPump(ctx, &mixerPump{
+		mix: mix, dev: dev, bus: bus, delayBlocks: &delayBlocks, tapOn: &tapOn, auxOwnsSink: &auxOwnsSink,
 		tapStalls: newTapStalls(sinkBytesPerSecond, log), log: log,
 	})
 
@@ -189,7 +190,10 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 	go runChainMeter(ctx, mix, pipes, delay, &downstream, log)
 	go runTVShare(ctx, speaker, os.Getenv("AUDIO_TAP"), &tapOn, log)
 
-	flags := ownershipFlags{shuttingDown: &shuttingDown, ampDemand: &ampDemand, notificationReady: &notificationReady}
+	flags := ownershipFlags{
+		shuttingDown: &shuttingDown, ampDemand: &ampDemand, notificationReady: &notificationReady,
+		auxOwnsSink: &auxOwnsSink,
+	}
 
 	go trackOwnership(ctx, speaker, arb, mix.Health, amp, flags, leaveMultiroom, log)
 	go logPCMHealth(ctx, mix, arb, sinkBytesPerSecond, log)
@@ -378,19 +382,20 @@ func fadeOutAndPowerDown(
 }
 
 // mixerPump is what the DAC pump runs on: the Mixer, the DAC device, the source bus, and
-// the delay and tap switches its sink writers read.
+// the delay, tap and AUX switches its sink writers read.
 type mixerPump struct {
 	mix         *audio.Mixer
 	dev, bus    string
 	delayBlocks *atomic.Int64
 	tapOn       *atomic.Bool
-	tapStalls   *tapStalls // kept across the pump's restarts: a stall outlives a reopened DAC
+	auxOwnsSink *atomic.Bool // trackOwnership sets it; the ALSA sink follows it
+	tapStalls   *tapStalls   // kept across the pump's restarts: a stall outlives a reopened DAC
 	log         *slog.Logger
 }
 
 // runMixerPump feeds the source bus through the Mixer into the DAC and restarts it
 // when the sink or the bus fails.
-func runMixerPump(ctx context.Context, pump mixerPump) {
+func runMixerPump(ctx context.Context, pump *mixerPump) {
 	dev, log := pump.dev, pump.log
 	// The Mixer runs at normal priority, on whatever thread the Go scheduler gives it. A
 	// SCHED_FIFO thread (alpha.21) livelocked on one core: when the Mixer's write to aplay
@@ -461,7 +466,7 @@ func sleepUnlessDone(ctx context.Context, wait time.Duration) bool {
 }
 
 // pumpUntilRestChanges runs pumpOnce until it fails or the pump's rest state changes.
-func pumpUntilRestChanges(ctx context.Context, pump mixerPump) error {
+func pumpUntilRestChanges(ctx context.Context, pump *mixerPump) error {
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -479,7 +484,7 @@ func pumpUntilRestChanges(ctx context.Context, pump mixerPump) error {
 }
 
 // pumpOnce opens the DAC and runs the Mixer on the bus until either fails.
-func pumpOnce(ctx context.Context, pump mixerPump) error {
+func pumpOnce(ctx context.Context, pump *mixerPump) error {
 	mix, dev, bus, log := pump.mix, pump.dev, pump.bus, pump.log
 
 	var (
@@ -489,7 +494,7 @@ func pumpOnce(ctx context.Context, pump mixerPump) error {
 		err       error
 	)
 	if strings.HasPrefix(dev, "alsa:") {
-		sink, closeSink, err = openTimedSink(ctx, dev, mix.Flush, log)
+		sink, closeSink, err = openTimedSink(ctx, dev, mix.Flush, pump.auxOwnsSink, log)
 	} else {
 		var opened openedSink
 
