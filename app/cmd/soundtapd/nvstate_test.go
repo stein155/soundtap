@@ -272,11 +272,12 @@ func writeNV(t *testing.T, nvDir string) {
 	}
 
 	must(t, persistWifiProfile(filepath.Join(nvDir, "wifi.conf"), "home", "", "homepass1", quietLog()))
-	pointLPMAt(t, home)
-	must(t, soundbar.SaveSource(nvBarSource))
+
+	bar := lpm.New(home, version)
+	must(t, bar.SaveSource(nvBarSource))
 
 	choices := map[*lpm.Choice]string{
-		soundbar.AudioModes: nvAudio, soundbar.CECModes: nvCEC, soundbar.HDMIInputs: nvHDMI,
+		bar.AudioModes: nvAudio, bar.CECModes: nvCEC, bar.HDMIInputs: nvHDMI,
 	}
 	for c, v := range choices {
 		c.Keep(v)
@@ -284,9 +285,9 @@ func writeNV(t *testing.T, nvDir string) {
 }
 
 // TestNVFormatsAreTheWritersOwn keeps the newest fixture set equal to what this build writes.
-//
-//nolint:paralleltest // swaps package variables other tests read: soundbar
 func TestNVFormatsAreTheWritersOwn(t *testing.T) {
+	t.Parallel()
+
 	got := t.TempDir()
 	writeNV(t, got)
 
@@ -320,9 +321,9 @@ func TestNVFormatsAreTheWritersOwn(t *testing.T) {
 // TestNVFixturesLoadWithoutLoss is the update matrix: every release's files (N-1), copied
 // to a fresh /mnt/nv, load in this build (N) through the loaders soundtapd uses, nothing is
 // moved aside, and what this build then saves loads again.
-//
-//nolint:paralleltest // swaps package variables other tests read: soundbar
 func TestNVFixturesLoadWithoutLoss(t *testing.T) {
+	t.Parallel()
+
 	sets, _ := filepath.Glob(filepath.Join(nvFixtures, "nv-*"))
 	if len(sets) == 0 {
 		t.Fatal("no fixture sets in", nvFixtures)
@@ -330,6 +331,8 @@ func TestNVFixturesLoadWithoutLoss(t *testing.T) {
 
 	for _, set := range sets {
 		t.Run(filepath.Base(set), func(t *testing.T) {
+			t.Parallel()
+
 			nvDir := t.TempDir() // a copy: loaders may rewrite what they read
 			must(t, os.CopyFS(nvDir, os.DirFS(set)))
 
@@ -349,9 +352,9 @@ func TestNVFixturesLoadWithoutLoss(t *testing.T) {
 // only a later build knows, and the settings file a schema one past SchemaVersion. ADR
 // 0120 promises the older build reads every value it knows, or for the settings refuses
 // writes, and that opening never moves aside, rewrites or deletes a file.
-//
-//nolint:paralleltest // swaps package variables other tests read: soundbar
 func TestNVRollbackLeavesNewerFilesInPlace(t *testing.T) {
+	t.Parallel()
+
 	// The newest set is what this build writes (TestNVFormatsAreTheWritersOwn), plus the
 	// files people write by hand.
 	nvDir := t.TempDir()
@@ -580,18 +583,18 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 
 	check("wifi.conf.known", ssids, []string{"home", "work", "cafe"})
 
-	pointLPMAt(t, home)
+	bar := lpm.New(home, version)
 
-	source, ok := soundbar.SavedInput()
+	source, ok := bar.SavedInput()
 	check("bar-source", []any{source, ok}, []any{nvBarSource, true})
 
 	for file, choice := range map[string]struct {
 		choice *lpm.Choice
 		want   string
 	}{
-		"bar-audio-mode": {soundbar.AudioModes, nvAudio},
-		"bar-cec-mode":   {soundbar.CECModes, nvCEC},
-		"bar-hdmi-input": {soundbar.HDMIInputs, nvHDMI},
+		"bar-audio-mode": {bar.AudioModes, nvAudio},
+		"bar-cec-mode":   {bar.CECModes, nvCEC},
+		"bar-hdmi-input": {bar.HDMIInputs, nvHDMI},
 	} {
 		choice.choice.Load()
 		check(file, choice.choice.Get(), choice.want)
@@ -756,16 +759,6 @@ func homeNames(home string) nameFiles {
 	names.hostname = layoutFor(home).hostnameFile
 
 	return names
-}
-
-// pointLPMAt moves the soundbar's saved choices into home for one test.
-func pointLPMAt(t *testing.T, home string) {
-	t.Helper()
-
-	old := soundbar
-	soundbar = lpm.New(home, version)
-
-	t.Cleanup(func() { soundbar = old })
 }
 
 func must(t *testing.T, err error) {
