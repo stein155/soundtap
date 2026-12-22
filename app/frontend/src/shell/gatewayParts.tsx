@@ -4,14 +4,19 @@
 import { useState, type ReactElement } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/atoms/Icon';
+import { SectionRow } from '../components/molecules/Rail';
+import { RailLoading } from '../components/molecules/Rail/RailLoading';
 import { o } from '../components/organisms/OfflinePage/look';
+import { TopBar } from '../components/organisms/TopBar';
+import { AppShell } from '../components/templates/AppShell';
 import { useI18n } from '../lib/i18n';
 import { appT } from '../native/appMessages';
 import { Tap } from '../ui/Tap';
 import { color, inheritFont, radius } from '../ui/tokens';
 
 // What the phone app's and the desktop app's ways in share (Gateway.native.tsx,
-// Gateway.desktop.tsx): whether a speaker answers, and the page to type its address on.
+// Gateway.desktop.tsx): whether a speaker answers, the home page's skeleton to start on, and
+// the page to type its address on.
 const s = StyleSheet.create({
   form: { gap: 10, paddingHorizontal: 16, paddingTop: 8 },
   error: { ...inheritFont, fontSize: 13, color: color.danger, textAlign: 'center' },
@@ -87,6 +92,21 @@ export function stillThere(
       stopped = true;
     },
   };
+}
+
+const nothing = () => undefined;
+
+// The home page as it looks before its speaker answers: a set-up app starts on it while the
+// speaker it used last is asked, so it opens without the search flashing by. The search shows
+// once that speaker does not answer.
+export function HomeSkeleton(): ReactElement {
+  const { t } = useI18n();
+  return (
+    <AppShell header={<TopBar onMenu={nothing} onPresets={nothing} />}>
+      <SectionRow title={t('recentlyPlayed')} />
+      <RailLoading />
+    </AppShell>
+  );
 }
 
 // An address as typed: 192.168.1.20, 192.168.1.20:8080 or a full http:// URL.

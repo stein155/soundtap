@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithI18n, screen } from '../test/render';
+import { Gateway } from '../shell/Gateway.native';
+
+// The phone app's start (shell/Gateway.native.tsx). The searches find nothing; only the
+// speaker used last is asked, through fetch. The desktop app's: desktop/gateway.test.tsx.
+vi.mock('expo-network', () => ({
+  addNetworkStateListener: () => ({ remove: () => undefined }),
+  getIpAddressAsync: async () => Promise.resolve(''),
+}));
+vi.mock('./discovery', () => ({
+  browse: () => () => undefined,
+  browseStock: () => () => undefined,
+  scanNetwork: async () => Promise.resolve(),
+}));
+vi.mock('./install', () => ({ InstallWizard: () => null }));
+
+const KEPT = 'http://kitchen';
+const answering = (answer: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(answer));
+const never = async () => new Promise<Response>(vi.fn());
+const start = () => renderWithI18n(<Gateway>home</Gateway>);
+
+beforeEach(() => {
+  localStorage.clear();
+  // Past the welcome, which the very first start shows before the search.
+  localStorage.setItem('soundtap.welcomed', '1');
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the phone app starts', () => {
+  it('on the home skeleton, not the search, once set up', () => {
+    answering(never);
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    expect(screen.getByText('Recently played')).toBeInTheDocument();
+    expect(screen.queryByText('Your speakers')).not.toBeInTheDocument();
+  });
+
+  it('on the search when not set up yet', () => {
+    answering(never);
+    start();
+    expect(screen.getByText('Your speakers')).toBeInTheDocument();
+    expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
+  });
+
+  it('on the search once the speaker used last does not answer', async () => {
+    answering(async () => new Response('', { status: 503 }));
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    expect(await screen.findByText('Your speakers')).toBeInTheDocument();
+    expect(screen.getByText(KEPT)).toBeInTheDocument();
+  });
+
+  it('on the home page once the speaker used last answers', async () => {
+    answering(async () => new Response('{"api":1}'));
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    expect(await screen.findByText('home')).toBeInTheDocument();
+  });
+});

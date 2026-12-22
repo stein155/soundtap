@@ -12,7 +12,7 @@ import { stockInfo } from '../lib/install/stock';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
-import { AddressPage, answers, stillThere } from './gatewayParts';
+import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
 import { SpeakerList, type Stock } from './gatewayList';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
@@ -203,6 +203,10 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
         }}
       />
     );
+  }
+  // Set up before: the home page's skeleton while the speaker used last is asked.
+  if (readPref(GATEWAY_PREF) && !stale && !slow && !typing && !installing) {
+    return <HomeSkeleton />;
   }
   if (typing) return <AddressPage onBack={() => setTyping(false)} onFound={connect} />;
   if (access === 'denied') return <Denied onAddress={() => setTyping(true)} />;

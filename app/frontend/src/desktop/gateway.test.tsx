@@ -1,50 +1,87 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// The desktop app's way in (shell/Gateway.desktop.tsx) asks the speaker in use whether it is
-// still there only while the window is visible: a hidden window asks nothing, and showing it
-// asks at once.
-import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { writePref } from '../lib/storage';
+import { act, renderWithI18n, screen } from '../test/render';
 import { Gateway } from '../shell/Gateway.desktop';
 
-// Vitest resolves modules as the web page does; the desktop app has its own way to a speaker.
+// The desktop app's start (shell/Gateway.desktop.tsx). The search never ends; only the
+// speaker used last is asked, through fetch. The phone app's: native/gateway.test.tsx.
+vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => new Promise(vi.fn()) }));
+// The desktop's twin of the gateway's origin, as its build picks it.
 vi.mock('../lib/origin', async () => import('../lib/origin.desktop'));
 
-const fetchMock = vi.fn(async () => new Response('{"api":1}'));
-let state: DocumentVisibilityState = 'visible';
+const KEPT = 'http://kitchen';
+const answering = (answer: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(answer));
+const never = async () => new Promise<Response>(vi.fn());
+const start = () => renderWithI18n(<Gateway>home</Gateway>);
 
-beforeEach(() => {
-  state = 'visible';
-  fetchMock.mockClear();
-  vi.stubGlobal('fetch', fetchMock);
-  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-  writePref('soundtap.gateway', 'http://kitchen');
-});
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
-// Each question to the speaker is one fetch of its /api/version.
-const asked = () => fetchMock.mock.calls.length;
-// Long enough for a check that did start to reach its fetch.
-const settle = async () =>
-  act(async () => {
-    await new Promise((r) => {
-      setTimeout(r, 50);
-    });
+describe('the desktop app starts', () => {
+  it('on the home skeleton, not the search, once set up', () => {
+    answering(never);
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    expect(screen.getByText('Recently played')).toBeInTheDocument();
+    expect(screen.queryByText('Your speakers')).not.toBeInTheDocument();
   });
 
-describe('desktop gateway', () => {
+  it('on the search when not set up yet', () => {
+    answering(never);
+    start();
+    expect(screen.getByText('Your speakers')).toBeInTheDocument();
+    expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
+  });
+
+  it('on the search once the speaker used last does not answer', async () => {
+    answering(async () => new Response('', { status: 503 }));
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    expect(await screen.findByText('Your speakers')).toBeInTheDocument();
+    expect(screen.getByText(KEPT)).toBeInTheDocument();
+  });
+
+  it('on the home page once the speaker used last answers', async () => {
+    answering(async () => new Response('{"api":1}'));
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    expect(await screen.findByText('home')).toBeInTheDocument();
+  });
+});
+
+// Once in use, the app asks its speaker whether it is still there only while the window is
+// visible: a hidden window asks nothing, and showing it asks at once.
+describe('the desktop app in use', () => {
+  const fetchMock = vi.fn(async () => new Response('{"api":1}'));
+  let state: DocumentVisibilityState = 'visible';
+
+  beforeEach(() => {
+    state = 'visible';
+    fetchMock.mockClear();
+    vi.stubGlobal('fetch', fetchMock);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    localStorage.setItem('soundtap.gateway', KEPT);
+  });
+  afterEach(() => Reflect.deleteProperty(document, 'visibilityState'));
+
+  // Each question to the speaker is one fetch of its /api/version.
+  const asked = () => fetchMock.mock.calls.length;
+  // Long enough for a check that did start to reach its fetch.
+  const settle = async () =>
+    act(async () => {
+      await new Promise((r) => {
+        setTimeout(r, 50);
+      });
+    });
+
   it('asks the speaker in use only while the window is visible', async () => {
-    render(
-      <Gateway>
-        <p>app</p>
-      </Gateway>
-    );
-    await screen.findByText('app');
+    start();
+    await screen.findByText('home');
     await settle();
     const before = asked();
-    expect(fetchMock).toHaveBeenLastCalledWith('http://kitchen/api/version', expect.anything());
+    expect(fetchMock).toHaveBeenLastCalledWith(`${KEPT}/api/version`, expect.anything());
 
     state = 'hidden';
     document.dispatchEvent(new Event('visibilitychange'));

@@ -13,7 +13,7 @@ import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
 import { appT } from '../native/appMessages';
 import { appFrame, color, inheritFont, weight } from '../ui/tokens';
-import { AddressPage, answers, stillThere } from './gatewayParts';
+import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
 import { TitleStrip } from './TitleStrip';
 
 // The desktop app's way in, as the phone app's (Gateway.native.tsx): the speaker it used
@@ -157,6 +157,8 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   const [typing, setTyping] = useState(false);
   const { active, failed, stale, connect, forget, again } = useGateway(!typing);
   if (active) return <View style={{ flex: 1 }}>{children}</View>;
+  // Set up before: the home page's skeleton while the speaker used last is asked.
+  if (readPref(GATEWAY_PREF) && !stale && !failed && !typing) return <HomeSkeleton />;
   if (typing) {
     return (
       <View style={s.frame}>
