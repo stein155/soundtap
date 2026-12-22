@@ -563,8 +563,10 @@ else:
 
     def test_a_green_production_build_is_taken(self) -> None:
         """A green production Build of the commit, at once or after it finishes, is the run; nothing is dispatched."""
-        for builds in ([[build(1)]], [[build(1, "in_progress")], [build(1, "queued")], [build(1)]]):
-            with self.subTest(polls=len(builds)):
+        # A green alpha Build of the same commit, listed first, is passed over.
+        alpha = build(3, event="workflow_dispatch", title="Build alpha")
+        for builds in ([[build(1)]], [[build(1, "in_progress")], [build(1, "queued")], [build(1)]], [[alpha, build(1)]]):
+            with self.subTest(builds=builds):
                 result, calls, output = self.wait(builds, production=(1,))
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(output, "run=1\n")
@@ -836,8 +838,8 @@ esac
 
     @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
     def test_other_suffixes_are_not_versions(self) -> None:
-        """A suffix other than -alpha.N is no version and makes no draft."""
-        for version in ("0.1.0-beta.1", "0.1.0-alpha", "0.1.0-alpha.0", "0.1.0-rc.1"):
+        """A suffix other than -alpha.N, or a version short of X.Y.Z, is no version and makes no draft."""
+        for version in ("1.0", "0.1.0-beta.1", "0.1.0-alpha", "0.1.0-alpha.0", "0.1.0-rc.1"):
             with self.subTest(version=version):
                 result, created, _ = self.draft("success", version=version)
                 self.assertEqual(result.returncode, 2, result.stderr)
