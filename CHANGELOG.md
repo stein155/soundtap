@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.41] - 2026-12-22
+
 ### Fixed
 
 - Inviting a speaker into a group right after it stopped leading that same speaker no longer fails with "answered 409 Conflict" for up to 45 seconds. The speaker that was invited now ignores the leftover listen request from the speaker that invites it, and still refuses while another speaker follows it.
