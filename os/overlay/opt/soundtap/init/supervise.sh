@@ -22,6 +22,7 @@
 # soundtapd that never writes the file (another model, or an older app) is not watched.
 LPM_ALIVE=${RUN_DIR}/lpm.alive
 lpm_alive_watch() {
+	local last now same
 	last=""
 	same=0
 	while sleep 5 && kill -0 "$1" 2>/dev/null; do  # soundtapd gone: the watch ends
@@ -41,6 +42,7 @@ lpm_alive_watch() {
 	done
 }
 soundtapd_loop() {
+	local fails delay t0 pid miss ok rc ran
 	fails=0
 	delay=2
 	while true; do

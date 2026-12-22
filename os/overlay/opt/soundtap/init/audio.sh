@@ -11,6 +11,7 @@
 # probe exposes standard ALSA rather than Bose's snd_shelby chardev; soundtapd's mixer
 # stays the sole PCM writer.
 st20_codec() {
+	local chip gpio1_base= mute_gpio ampstby_gpio=
 	if [ -c /dev/snd/pcmC0D0p ]; then
 		for chip in /sys/class/gpio/gpiochip*; do
 			case "$(readlink -f "${chip}")" in *4804c000*) gpio1_base=${chip##*gpiochip};; *) ;; esac
@@ -59,6 +60,7 @@ st20_codec() {
 # the controller's ampState, which gates the unmute, had no reason to read 1. Not seen on an
 # SA-5: the sequence and the lines are stock's, their effect is not measured.
 sa5_amp_start() {
+	local sa5_amp sa5_reset
 	sa5_amp="${SYS_DIR}/class/gpio/gpio$(($1 + 11))"
 	sa5_reset="${SYS_DIR}/class/gpio/gpio$(($1 + 6))"
 	echo "$(($1 + 11))" >"${SYS_DIR}/class/gpio/export" 2>/dev/null || true  # already exported (EBUSY)
@@ -80,6 +82,7 @@ sa5_amp_start() {
 # match register (0xfffffffa, NOT 5). What the clock feeds and which half of it is high are
 # not known, and nobody has run this on an ST30: a failure is logged and the boot goes on.
 st30_sync_out() {
+	local sync_chip sync_node sync_period sync_duty sync_on
 	for sync_chip in "${SYS_DIR}"/class/pwm/pwmchip*; do
 		sync_node=$(tr -d '\000' <"${sync_chip}/device/of_node/name" 2>/dev/null) || continue  # a chip with no tree node is not ours
 		[ "${sync_node}" = sync-out-pwm ] || continue
@@ -98,6 +101,7 @@ st30_sync_out() {
 	log "ERROR: ST30 sync-out clock not started: no PWM chip of sync-out-pwm"
 }
 select_audio_output() {
+	local i chip gpio2_base=
 	# shellcheck disable=SC2250 # os/tests/hardware/test_wla_audio.py matches this text as written
 	if [ "${MODEL}" = st20 ]; then
 		SNAPCLIENT_SOUNDCARD=plughw:0,0
@@ -187,6 +191,7 @@ select_audio_output() {
 #    puts variant= on /proc/cmdline. Glob /lib/firmware for it; fall back to rhino_sm2 if the
 #    variant is unknown or its blob isn't shipped. Wait up to 5 s; soundtapd re-checks on play.
 init_audio_hardware() {
+	local codec_ok clock_pid mute_n
 	if [ "${NOCODEC}" = 1 ]; then
 		log "mainline ${MODEL}: no AIC3256 codec"
 	elif [ "${MODEL}" = st20 ]; then
@@ -264,6 +269,7 @@ init_audio_hardware() {
 		# so mute_out is 552; gpio_num maps one to the other. See
 		# docs/hardware/wla/README.md.
 		gpio_num() {
+			local bank line addr chip dev
 			bank=$(($1 / 32))
 			line=$(($1 % 32))
 			case ${bank} in
@@ -283,6 +289,7 @@ init_audio_hardware() {
 			return 1
 		}
 		gpio_set() { # gpio_set <bose-number> <value> <what>
+			local n
 			n=$(gpio_num "$1") || { log "amp GPIO $3: no chip for Bose gpio$1"; return 1; }
 			[ -d "/sys/class/gpio/gpio${n}" ] || echo "${n}" > /sys/class/gpio/export 2>/dev/null  # already exported (EBUSY)
 			echo out > "/sys/class/gpio/gpio${n}/direction" 2>/dev/null  # write failure shows on the value write below

@@ -13,6 +13,7 @@
 # binky is the Wireless Link Adapter, ginger is the SoundTouch 300 and bardeen the
 # Lifestyle 600/650's module, which is the ST300's.
 detect_model() {
+	local field value value_model
 	PROC_MODEL=""
 	CMD_MODEL=""
 	CMD_VARIANT=""
@@ -74,6 +75,7 @@ detect_model() {
 	CODEC_DIR=/mnt/nv/soundtap/codec
 }
 codec_script_from_other_slot() {
+	local name running other mnt in_other
 	name=$1
 	[ -s "${CODEC_DIR}/${name}" ] && return 0
 	running=$(sed -n 's/.*ubi\.mtd=\([89]\),.*/\1/p' /proc/cmdline)
@@ -138,6 +140,7 @@ light_wla_lamp() {
 # soc_mac prints the AM335x's factory MAC (mac_id0_hi/lo at 0x44E10634/0x44E10630) as 12
 # hex digits, or nothing when it cannot be read or is blank.
 soc_mac() {
+	local hi lo
 	hi=$(devmem 0x44E10634 32 2>/dev/null) || return 0  # no devmem: the wlan0/eth0 fallback below
 	lo=$(devmem 0x44E10630 32 2>/dev/null) || return 0  # same
 	[ -n "${hi}" ] && [ -n "${lo}" ] && [ $((hi | (lo & 0xffff))) -ne 0 ] || return 0
@@ -145,6 +148,7 @@ soc_mac() {
 		$((hi >> 24 & 255)) $((lo & 255)) $((lo >> 8 & 255))
 }
 device_identity() {
+	local identity_suffix
 	BCO_OWN=0
 	if [ "${MODEL:-st10}" = st20 ]; then
 		st20_bco_link
@@ -177,6 +181,7 @@ device_identity() {
 # boot, which is fine: -print-identity reads NAND and exits. The MAC keeps its place as
 # the fallback, for a board with no readable serial and for a binary that will not run.
 snapclient_id() {
+	local id
 	id=$(timeout 15 /opt/soundtap/soundtapd -print-identity 2>/dev/null | head -n1 | tr -cd 'A-Za-z0-9-')  # older soundtapd lacks the flag: MAC below
 	if [ -z "${id}" ]; then
 		# shellcheck disable=SC2002 # cat keeps a missing node quiet and the status 0

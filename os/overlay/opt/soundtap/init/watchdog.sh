@@ -16,6 +16,7 @@
 # The dot is escaped: unescaped it is a regex metacharacter and would also match e.g.
 # soundtapXwatchdog=90.
 read_boot_watchdog() {
+	local word seconds
 	WATCHDOG_DISARM=/run/soundtap/booted
 	NETWORK_READY=/run/soundtap/network-ready
 	rm -f "${WATCHDOG_DISARM}" "${NETWORK_READY}"
@@ -53,6 +54,7 @@ read_boot_watchdog() {
 # The count's magic in SCRATCH2 says whether this bootloader counts, not the module name:
 # every model runs the same boot chain.
 unconfirmed_boot_guard() {
+	local scratch2 count
 	if [ "${NANDROOT}" = 1 ]; then
 		scratch2=$(devmem 0x44e3e068 2>/dev/null || echo 0)  # /dev/mem refused or no such register: 0
 		case "${scratch2}" in
@@ -103,6 +105,7 @@ start_boot_watchdog() {
 # Without syslogd the shared file still needs a bound. Copy-truncate loses the lines
 # written in between, which is why syslogd's rotation is the normal path.
 trim_log_without_syslogd() {
+	local bytes
 	[ "${LOG}" = "${LOG_FILE}" ] && (
 		while sleep 60; do
 			bytes=$(wc -c <"${LOG}" 2>/dev/null || echo 0)  # log may be rotated meanwhile: 0

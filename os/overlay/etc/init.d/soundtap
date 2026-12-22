@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=dash  # BusyBox ash runs it, which like dash has the local its modules declare
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 

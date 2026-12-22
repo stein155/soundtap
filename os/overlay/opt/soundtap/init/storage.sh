@@ -52,6 +52,7 @@ mount_persistent() {
 	fi
 }
 restore_clock() {
+	local now build_time saved_time
 	CLOCK_FILE=/mnt/nv/soundtap-clock
 	now=$(date +%s 2>/dev/null || echo 0)  # busybox date always works; 0 means unset
 	if [ "${now}" -lt 1577836800 ] 2>/dev/null && read -r build_time </etc/soundtap-build-epoch; then  # not a number reads as unset
@@ -118,6 +119,7 @@ forget_bose_retry() {
 	"${ROOT_HELPER}" bose-retry >>"${LOG}" 2>&1 || log "WARNING: Bose's update retry not checked; Bose may install SoundTap again once back"
 }
 netwatch() {
+	local n route
 	(
 		n=0
 		while [ "${n}" -lt 180 ]; do

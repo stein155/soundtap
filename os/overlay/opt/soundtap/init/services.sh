@@ -9,6 +9,7 @@
 # ALPHA only: root SSH with no password, absent from a production image (ADR 0011).
 # shellcheck disable=SC2086 # SOUNDTAPD_ARGS is a word list. On the function, as os/support/rootfs_check.py wants start_root_helper right above soundtapd_loop
 start_services() {
+	local rc
 	[ ! -x /opt/soundtap/ssh.sh ] || /opt/soundtap/ssh.sh
 	# Never hold the boot back for the clock. A router that lost power with the speaker is the
 	# common case, and soundtapd, the keys and the setup flow waited up to 30 s for its route

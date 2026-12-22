@@ -20,6 +20,16 @@ from boot.init_script import INIT, LIB, InitScript, init_source
 DEFINES = re.compile(r"^(\w+)\(\) \{", re.MULTILINE)
 # The globals a module sets as it is sourced; every other one is set by the step that needs it.
 SOURCE_GLOBALS = {"supervise.sh": {"LPM_ALIVE"}, "user.sh": {"SOUNDTAPD_USER", "SOUNDTAPD_EXEC"}}
+FUNCTIONS = re.compile(r"^(\w+)\(\) \{\n(.*?)^\}$", re.MULTILINE | re.DOTALL)
+# A step's UPPER_CASE names are the boot's globals, which later steps read. A lower-case name a
+# function sets is its own and declared local, so two steps' scratch names cannot meet; these
+# are the exceptions (identity_mac: device_identity's, which set_hostname reads; _ is a dummy).
+SHARED_LOWER = {"identity_mac", "_"}
+# What sets a name: an assignment where a command starts (`x=`, `|| x=`, `then x=`), read and for.
+# A case pattern such as `variant=*)` is not one.
+SETS = re.compile(r"(?:^|[;&|({)]|\b(?:then|do|else)\b)\s*([a-z]\w*)=(?!\*\))"
+                  r"|\bread\s+(?:-r\s+)?([a-z_][\w ]*)|\bfor\s+([a-z_]\w*)\s+in\b", re.MULTILINE)
+LOCAL = re.compile(r"^\s*local\s+(.*)$", re.MULTILINE)
 
 
 def sourced() -> list[str]:
@@ -61,9 +71,28 @@ class Modules(unittest.TestCase):
     def test_function_bodies_are_indented(self) -> None:
         """Every line inside a module's function body is indented with a tab, as main's is."""
         for path in sorted(LIB.glob("*.sh")):
-            for name, body in re.findall(r"^(\w+)\(\) \{\n(.*?)^\}$", path.read_text(), re.MULTILINE | re.DOTALL):
+            for name, body in FUNCTIONS.findall(path.read_text()):
                 with self.subTest(f"{path.name}: {name}"):
                     self.assertEqual([line for line in body.splitlines() if line and not line.startswith("\t")], [])
+
+    def test_lower_case_names_are_local(self) -> None:
+        """Every lower-case name a module's function sets is declared local in it (comments and quotes aside)."""
+        for path in sorted(LIB.glob("*.sh")):
+            for name, body in FUNCTIONS.findall(path.read_text()):
+                code = "\n".join(re.sub(r"^\s*#.*|\s#\s.*|'[^']*'|\"[^\"]*\"", "", line) for line in body.splitlines())
+                local = {word.split("=")[0] for m in LOCAL.finditer(code) for word in m[1].split()}
+                sets = {n for m in SETS.finditer(code) for group in m.groups() if group for n in group.split()}
+                with self.subTest(f"{path.name}: {name}"):
+                    self.assertEqual(sorted(sets - local - SHARED_LOWER), [])
+
+    def test_a_local_stays_in_its_function(self) -> None:
+        """A step's scratch name is gone after it: mount_tmpfs leaves no found, fstype or mountpoint."""
+        with tempfile.TemporaryDirectory() as tmp:
+            init = InitScript(tmp)
+            init.stub("mount", "exit 1")
+            (init.proc / "mounts").write_text("tmpfs /x tmpfs rw 0 0\n")
+            out = init.run('mount_tmpfs /x size=1m\necho "${found-unset} ${fstype-unset} ${mountpoint-unset}"').stdout
+        self.assertEqual(out.splitlines()[-1], "unset unset unset")
 
     def test_sourcing_runs_nothing(self) -> None:
         """Sourcing the script and its modules runs no command: no output, no error, no stub called."""

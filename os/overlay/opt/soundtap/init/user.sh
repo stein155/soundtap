@@ -32,6 +32,7 @@ shared_file() {
 }
 # grant <mode> <node...>: device nodes that exist go to group soundtapd with mode.
 grant() {
+	local mode node
 	mode=$1
 	shift
 	for node in "$@"; do
@@ -41,6 +42,7 @@ grant() {
 	done
 }
 grant_soundtapd() {
+	local f line a
 	[ -n "${SOUNDTAPD_USER}" ] || { log "no soundtapd user: soundtapd runs as root"; return 0; }
 	# Runtime directories. /run is the pid files' and wpa_supplicant's and hostapd's control
 	# directories'; the lock file is libubootenv's.
@@ -95,6 +97,7 @@ grant_soundtapd() {
 # stays root's, shared (wifi.conf*), so soundtapd cannot remove what BlueZ or librespot own.
 # The media daemons' trees go to their users the same way, which soundtapd did as root.
 migrate_nv_owner() {
+	local f
 	[ -e "${RUN_DIR}/persistent-storage" ] || return 0  # tmpfs fallback: nothing to keep
 	shared_dir "${NV_DIR}"
 	mkdir -p "${NV_DIR}/soundtap"

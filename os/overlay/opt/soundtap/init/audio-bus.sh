@@ -29,6 +29,7 @@ bus_writers() {
 }
 
 start_snapserver() {
+	local snap_rate
 	SNAPSERVER_STARTED=0
 	if ! mkdir -p /mnt/nv/soundtap/snapserver \
 		|| ! true >/mnt/nv/soundtap/snapserver/.writable.$$ 2>/dev/null; then  # logged on the next line

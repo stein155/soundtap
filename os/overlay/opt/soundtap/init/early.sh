@@ -24,6 +24,7 @@ set_reboot_mode() {
 # start that hung in SPL, U-Boot or early Linux and that WDT1 reset shows as wdt1 beside the
 # reset that began it.
 record_reset_cause() {
+	local rstst
 	rstst=$(devmem 0x44e00f08 32 2>/dev/null) || return 0  # a build without devmem keeps nothing
 	case "${rstst}" in
 	0x*[!0-9A-Fa-f]*|0x) return 0 ;;
@@ -41,6 +42,7 @@ record_reset_cause() {
 # the root filesystem, as before. Each fallback that leaves the cap off is logged. Never
 # fails: a speaker must boot either way.
 mount_tmpfs() {
+	local mountpoint options found target fstype
 	mountpoint=$1
 	options=$2
 	mount -t tmpfs -o "${options}" tmpfs "${mountpoint}" && return 0
@@ -113,6 +115,7 @@ mount_filesystems() {
 # promiscuously. Unicast pings are still answered, and neighbour discovery and multicast
 # DNS are not echo replies, so they go on.
 set_kernel_params() {
+	local kv f
 	for kv in kernel/panic=5 vm/panic_on_oom=2 vm/min_free_kbytes=2000 vm/vfs_cache_pressure=500 \
 		fs/protected_symlinks=1 fs/protected_hardlinks=1 fs/protected_regular=2 fs/protected_fifos=2 \
 		net/ipv6/icmp/echo_ignore_multicast=1 net/ipv6/icmp/echo_ignore_anycast=1; do
@@ -144,6 +147,7 @@ start_logging() {
 	fi
 }
 detect_kernel() {
+	local audio_bins src
 	NANDROOT=0
 	SOUNDTAPD_BIN=/opt/soundtap/soundtapd
 	grep -qw 'soundtap\.nandroot=1' "${PROC_DIR}/cmdline" 2>/dev/null && NANDROOT=1  # always readable; quiet anyway

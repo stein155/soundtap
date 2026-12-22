@@ -14,6 +14,7 @@
 # boots). 32 KiB like the boot trace: one overwrite per 15 minutes is ~3 MB/day of flash
 # traffic, and the ST20 shares this flash with stock. Below 2 MiB free it writes nothing.
 run_subcommand() {
+	local free_kb now
 	NVLOG=${NV_DIR}/soundtap
 	if [ "${1:-}" = rotate-logs ]; then
 		[ -e "${RUN_DIR}/persistent-storage" ] && [ -s "${NVLOG}/current-boot.log" ] || exit 0

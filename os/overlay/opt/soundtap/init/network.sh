@@ -12,6 +12,7 @@
 # The room name wins, as stock gives the router its friendly name: soundtapd keeps
 # it, already a DNS label, in /mnt/nv/soundtap/hostname.
 set_hostname() {
+	local mac room_host
 	mac=${identity_mac}
 	room_host=$(head -c 64 /mnt/nv/soundtap/hostname 2>/dev/null | head -n 1) || room_host=  # no file before the first boot of soundtapd
 	case ${room_host} in
@@ -26,6 +27,7 @@ set_hostname() {
 }
 
 start_wired() {
+	local m was idx now
 	# --- network: loopback, wired, then WiFi (wl18xx) -----------------------------
 	ifconfig lo 127.0.0.1 up 2>/dev/null
 	# The CPSW switch is a module, and only the ST300, Series III (spotty3, mojo3) and SA-5 (burns)
@@ -100,6 +102,7 @@ start_wired() {
 }
 
 load_wifi_driver() {
+	local wilink f m
 	# --- WiLink8 Wi-Fi driver (ADR 0047) -------------------------------------------
 	# wlcore, wlcore_sdio and wl18xx are modules so the driver probes once / is mounted: it reads
 	# wl18xx-conf.bin once, at probe, and built in it found none and ran TI's defaults. First

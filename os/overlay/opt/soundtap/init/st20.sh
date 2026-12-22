@@ -18,6 +18,7 @@
 # One rebind of the host controller enumerates it again.
 # Bounded: at most 20 s + 15 s, and only when eth0 is missing.
 st20_bco_link() {
+	local n
 	n=0
 	while [ ! -e "${SYS_DIR}/class/net/eth0" ] && [ "${n}" -lt 20 ]; do sleep 1; n=$((n + 1)); done
 	if [ ! -e "${SYS_DIR}/class/net/eth0" ]; then
@@ -38,6 +39,7 @@ st20_bco_link() {
 
 # Retry only while the static address is still present; boot must not wait on nft.
 st20_lan_allow() {
+	local st20_retry_addr st20_delay st20_attempts
 	st20_retry_addr=$1
 	st20_delay=1
 	st20_attempts=0
@@ -57,6 +59,7 @@ st20_lan_allow() {
 }
 
 st20_eth0() {
+	local st20_addr st20_gw st20_dns f a g d
 	st20_addr=192.168.1.101/24 st20_gw=192.168.1.100 st20_dns=192.168.1.100
 	for f in /mnt/nv/soundtap/st20-eth0 /run/soundtap/st20-eth0; do
 		[ -r "${f}" ] || continue
