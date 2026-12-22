@@ -17,6 +17,10 @@ vi.mock('./discovery', () => ({
   scanNetwork: async () => Promise.resolve(),
 }));
 vi.mock('./install', () => ({ InstallWizard: () => null }));
+// The welcome pages draw with react-native-svg, which the web's test run cannot load.
+vi.mock('./FirstStart', () => ({ Denied: () => null, Permission: () => null, Welcome: () => null }));
+// The app's twin of the gateway's origin, as Metro picks it.
+vi.mock('../lib/origin', async () => import('../lib/origin.native'));
 
 const KEPT = 'http://kitchen';
 const answering = (answer: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(answer));
