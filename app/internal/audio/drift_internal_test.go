@@ -155,13 +155,13 @@ const (
 
 // writeAt is when snapclient's nth write lands: on its 50 ms grid, a little late at times,
 // and with spikes now and then a lot.
-func (s *driftSim) writeAt(n int) time.Duration {
+func (s *driftSim) writeAt(nth int) time.Duration {
 	late := time.Duration(s.rnd.Int64N(int64(simWriterLate)))
 	if s.spikes && s.rnd.IntN(simSpikeOdds) == 0 {
 		late = simWriterSpike
 	}
 
-	return time.Duration(n)*simFileChunk + late
+	return time.Duration(nth)*simFileChunk + late
 }
 
 // write lands one snapclient write and cuts what it can into blocks, as feed does.
@@ -310,7 +310,7 @@ func TestClockTrimRidesOutLateWrites(t *testing.T) {
 				t.Logf("trimmed: %d underruns; untrimmed: %d, and %d without drift", underruns, old, still)
 
 				if underruns > still {
-					t.Errorf("%d underruns in an hour with the trim, want at most the %d without drift", underruns, still)
+					t.Errorf("%d underruns with the trim, want at most the %d without drift", underruns, still)
 				}
 			})
 		}
@@ -381,23 +381,22 @@ func TestObserveTrimsTowardTheFirstWindow(t *testing.T) {
 
 	var clock clockTrim
 
-	window := func(queued ...int) (int32, bool) {
-		var (
-			trim int32
-			ok   bool
-		)
+	window := func(queued ...int) int32 {
+		var trim int32
 
 		for block := range trimWindow {
-			trim, ok = clock.observe(queued[block%len(queued)])
-			if ok != (block == trimWindow-1) {
+			next, ended := clock.observe(queued[block%len(queued)])
+			if ended != (block == trimWindow-1) {
 				t.Fatalf("window ended after %d blocks", block+1)
 			}
+
+			trim = next
 		}
 
-		return trim, ok
+		return trim
 	}
 
-	if trim, _ := window(9, 5, 7); trim != 0 || clock.ref != 5 {
+	if trim := window(9, 5, 7); trim != 0 || clock.ref != 5 {
 		t.Fatalf("first window: trim %d, ref %d, want 0 and 5", trim, clock.ref)
 	}
 
@@ -409,14 +408,16 @@ func TestObserveTrimsTowardTheFirstWindow(t *testing.T) {
 		{[]int{5, 9}, 0},
 		{[]int{4, 9}, trimInsert},
 	} {
-		if trim, _ := window(step.queued...); trim != step.want {
+		if trim := window(step.queued...); trim != step.want {
 			t.Fatalf("lowest %v against 5: trim %d, want %d", step.queued, trim, step.want)
 		}
 	}
 
 	clock = clockTrim{}
 
-	if window(0, 3); clock.ref != trimFloor {
+	window(0, 3)
+
+	if clock.ref != trimFloor {
 		t.Fatalf("a first window down to 0 set ref %d, want the floor %d", clock.ref, trimFloor)
 	}
 }
@@ -431,6 +432,7 @@ func TestReadBlockLeavesAShortTrimmedReadAlone(t *testing.T) {
 
 	buf := make([]byte, blockBytes+frameBytes)
 	trimmed := trimEvery - 1
+
 	src := append(rampFrames(blockFrames), 0)
 
 	read, err := mix.readBlock(bytes.NewReader(src), buf, &trimmed)

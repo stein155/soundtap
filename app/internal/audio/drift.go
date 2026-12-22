@@ -140,13 +140,10 @@ func meanFrame(dst, a, b []byte) {
 // SetClockTrim says whether the live source writes on a clock other than the DAC's, as a
 // multiroom follower's snapclient does: clockTrim then holds its queue. AUX comes off the
 // codec that plays it, and its delay budget has no block to spare for the trim's floor.
-// Turned off, the feeder stops trimming at once.
+// Either way the feeder stops trimming until clockTrim's next window ends.
 func (m *Mixer) SetClockTrim(on bool) {
 	m.trimOn.Store(on)
-
-	if !on {
-		m.trim.Store(0)
-	}
+	m.trim.Store(0)
 }
 
 // trackDrift feeds clockTrim one block of a live source that plays on a clock of its own,
