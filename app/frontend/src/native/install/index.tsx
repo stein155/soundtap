@@ -22,8 +22,9 @@ import { ports, stockInfo, webBase } from '../../lib/install/stock';
 import { findUploadPage, install, type Phase } from './flow';
 import { installT, type InstallT } from './messages';
 import { firstSpeaker, stoppable, type InstallTarget } from './phase';
-export type { InstallTarget } from './phase';
 import { Confirm, Heading, PhaseView } from './screens';
+
+export type { InstallTarget } from './phase';
 
 // A development build may point the wizard at a fake speaker (EXPO_PUBLIC_SOUNDTAP_*_PORT).
 const { env } = process;
