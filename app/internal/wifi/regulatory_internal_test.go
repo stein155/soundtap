@@ -90,8 +90,9 @@ func regRig(t *testing.T, page []byte, env, extra string) (*rig, Regulatory) {
 	return bench, bench.m.reg
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestTheEnvironmentOverridesManufacturingData(t *testing.T) {
+	t.Parallel()
+
 	bench, reg := regRig(t, mfg(2, "NL", "US"), "bootcmd=run x\ncountry_code=JP\nregion_code=JP\n", ubootPart)
 	if reg != (Regulatory{"JP", "JP"}) {
 		t.Fatalf("regulatory = %+v", reg)
@@ -111,8 +112,9 @@ func TestTheEnvironmentOverridesManufacturingData(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // the rig points wpactrl.ClientDir at its own directory
 func TestEuropeanEnvironmentUsesGermanRegulatoryCountry(t *testing.T) {
+	t.Parallel()
+
 	_, reg := regRig(t, mfg(2, "NL", "US"), "country_code=EU\n", ubootPart)
 	if reg != (Regulatory{"DE", "US"}) {
 		t.Fatalf("regulatory = %+v", reg)
@@ -239,8 +241,9 @@ func TestGlobalCountry(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // the rig points wpactrl.ClientDir at its own directory
 func TestRegulatoryReadbackReportsWorldDomain(t *testing.T) {
+	t.Parallel()
+
 	bench, _ := regRig(t, mfg(1, "EU", ""), "", ubootPart)
 	logs := &lockedWriter{w: &strings.Builder{}, mu: sync.Mutex{}}
 	bench.m.log = slog.New(slog.NewTextHandler(logs, nil))
@@ -270,9 +273,9 @@ func TestRegulatoryReadbackReportsWorldDomain(t *testing.T) {
 
 // After a join the log says which domain is in force: the access point's country element
 // replaces the requested country.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestTheLogNamesTheDomainAfterTheJoin(t *testing.T) {
+	t.Parallel()
+
 	bench, _ := regRig(t, mfg(2, "GB", "DF"), "", ubootPart)
 
 	logs := &lockedWriter{w: &strings.Builder{}, mu: sync.Mutex{}}
@@ -294,16 +297,18 @@ func TestTheLogNamesTheDomainAfterTheJoin(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestATornEnvironmentLeavesManufacturingData(t *testing.T) {
+	t.Parallel()
+
 	_, reg := regRig(t, mfg(2, "NL", "KR"), "", ubootPart)
 	if reg != (Regulatory{"NL", "KR"}) {
 		t.Fatalf("regulatory = %+v", reg)
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestEnvConfigsInOrder(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 
 	var seen []string
@@ -331,10 +336,13 @@ func TestEnvConfigsInOrder(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWirelessLinkWithoutACountryOpensNoSetupAP(t *testing.T) {
+	t.Parallel()
+
 	for _, country := range []string{"", "N1", "00"} {
 		t.Run(country, func(t *testing.T) {
+			t.Parallel()
+
 			bench := newRig(t, "binky")
 
 			bench.sys.env = "country_code=" + country + "\n"
@@ -356,8 +364,9 @@ func TestWirelessLinkWithoutACountryOpensNoSetupAP(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWirelessLinkWithACountrySetsIt(t *testing.T) {
+	t.Parallel()
+
 	bench, _ := regRig(t, mfg(2, "DE", "DF"), "", ubootPart)
 	bench.m.cfg.Variant = "binky"
 	bench.start()
@@ -368,8 +377,9 @@ func TestWirelessLinkWithACountrySetsIt(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWirelessLinkWithASavedNetworkJoinsOnTheWorldDomain(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "binky")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -406,8 +416,9 @@ func TestSetupAPChannel(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestST20SetupAPStaysOnChannel6WithoutACountry(t *testing.T) {
+	t.Parallel()
+
 	bench, _ := regRig(t, mfg(1, "NL", ""), "", "")
 	bench.m.cfg.Variant = "spotty"
 	bench.sys.iwScan = "BSS x(on wlan0)\n\tfreq: 2437\n"

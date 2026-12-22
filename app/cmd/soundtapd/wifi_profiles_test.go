@@ -222,7 +222,7 @@ func TestForgottenNetworkLeavesTheStation(t *testing.T) {
 		return ""
 	})
 
-	removed, err := removeStationNetwork(context.Background(), srv.Path, []byte("home"))
+	removed, err := removeStationNetwork(context.Background(), srv.Path, dir, []byte("home"))
 	if err != nil || removed != 1 {
 		t.Fatalf("remove = %d, %v", removed, err)
 	}
@@ -231,12 +231,12 @@ func TestForgottenNetworkLeavesTheStation(t *testing.T) {
 		t.Fatal("the forget did not remove exactly the forgotten network")
 	}
 
-	removed, err = removeStationNetwork(context.Background(), srv.Path, []byte("home"))
+	removed, err = removeStationNetwork(context.Background(), srv.Path, dir, []byte("home"))
 	if err != nil || removed != 0 {
 		t.Fatalf("a second forget = %d, %v", removed, err)
 	}
 
-	removed, err = removeStationNetwork(context.Background(), dir+"/none", []byte("home"))
+	removed, err = removeStationNetwork(context.Background(), dir+"/none", dir, []byte("home"))
 	if err != nil || removed != 0 {
 		t.Fatalf("no wpa_supplicant = %d, %v", removed, err)
 	}

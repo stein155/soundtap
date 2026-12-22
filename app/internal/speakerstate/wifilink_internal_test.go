@@ -15,14 +15,15 @@ import (
 	"github.com/stein155/soundtap/app/internal/wpactrl/wpactrltest"
 )
 
-// fakeSupplicant points wpaCtrlPath at a fake control socket answering with handle.
+// fakeSupplicant points wpaCtrl at a fake control socket answering with handle.
 func fakeSupplicant(t *testing.T, handle func(string) string) {
 	t.Helper()
-	srv := wpactrltest.Listen(t, wpactrltest.ShortDir(t), stationIface, handle)
-	old := wpaCtrlPath
-	wpaCtrlPath = srv.Path
+	dir := wpactrltest.ShortDir(t)
+	srv := wpactrltest.Listen(t, dir, stationIface, handle)
+	old := wpaCtrl
+	wpaCtrl.path, wpaCtrl.clientDir = srv.Path, dir
 
-	t.Cleanup(func() { wpaCtrlPath = old })
+	t.Cleanup(func() { wpaCtrl = old })
 }
 
 // The live link comes from wpa_supplicant's control socket: the network and its signal.
@@ -188,11 +189,11 @@ func TestParseWifiSignalReadsTheLink(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it points wpaCtrlPath at a missing socket.
+//nolint:paralleltest // it points wpaCtrl at a missing socket.
 func TestNetworkInfoHasUnknownSignalWithoutLiveAssociation(t *testing.T) {
-	old := wpaCtrlPath
-	wpaCtrlPath = filepath.Join(t.TempDir(), "none") // no wpa_supplicant
-	t.Cleanup(func() { wpaCtrlPath = old })
+	old := wpaCtrl
+	wpaCtrl.path = filepath.Join(t.TempDir(), "none") // no wpa_supplicant
+	t.Cleanup(func() { wpaCtrl = old })
 
 	sp := New()
 	sp.IP = "192.168.1.42" // maintainIP sets it on a speaker with an address

@@ -236,7 +236,7 @@ const iwTwoNetworks = "printf 'BSS aa:bb:cc:dd:ee:01(on wlan0)\\n\\tsignal: -50.
 // After idle minutes wpa_supplicant's table holds only the current network; a survey must
 // not stop at that.
 //
-//nolint:paralleltest // fakeTools sets PATH; fakeSupplicant replaces wpaCtrlPath.
+//nolint:paralleltest // fakeTools sets PATH; fakeSupplicant replaces wpaCtrl.
 func TestScanWifiSurveysInsteadOfReadingTheAgedTable(t *testing.T) {
 	fakeTools(t, map[string]string{"iw": iwTwoNetworks})
 	fakeSupplicant(t, func(cmd string) string {
@@ -285,7 +285,7 @@ func TestScanWifiReadsTheResultsWhenIwMissesTheEnd(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // fakeTools sets PATH; fakeSupplicant replaces wpaCtrlPath.
+//nolint:paralleltest // fakeTools sets PATH; fakeSupplicant replaces wpaCtrl.
 func TestScanWifiFallsBackToTheTable(t *testing.T) {
 	fakeTools(t, map[string]string{
 		"iw": "echo 'command failed: No such device (-19)' >&2; exit 237",

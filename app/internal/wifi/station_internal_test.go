@@ -78,9 +78,9 @@ func countCalls(sys *fakeSys, line string) int {
 }
 
 // A radio that takes power save off is set once and read back once, with nothing to warn of.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestKeepAwakeReadsPowerSaveBack(t *testing.T) {
+	t.Parallel()
+
 	m, sys, logs := awakeRig(t)
 	m.keepAwake(context.Background(), "associated")
 
@@ -95,9 +95,9 @@ func TestKeepAwakeReadsPowerSaveBack(t *testing.T) {
 
 // A station that stays in power save is set off twice and then named in a warning, so a slow
 // mDNS or ping answer on a WiLink speaker shows in the log instead of only on the network.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestKeepAwakeWarnsWhenPowerSaveStaysOn(t *testing.T) {
+	t.Parallel()
+
 	m, sys, logs := awakeRig(t)
 	sys.powerSave = "Power save: on\n"
 
@@ -113,9 +113,9 @@ func TestKeepAwakeWarnsWhenPowerSaveStaysOn(t *testing.T) {
 }
 
 // The ST20's BCO has no power save: both requests fail, which is no warning.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestKeepAwakeWithoutPowerSaveIsQuiet(t *testing.T) {
+	t.Parallel()
+
 	m, sys, logs := awakeRig(t)
 	sys.fail["iw dev wlan0 set power_save"] = true
 	sys.fail["iw dev wlan0 get power_save"] = true

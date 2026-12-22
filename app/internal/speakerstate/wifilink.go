@@ -80,7 +80,7 @@ func readWifiLink(ctx context.Context) (wifiLink, bool) {
 	cctx, cancel := context.WithTimeout(ctx, wpaTimeout)
 	defer cancel()
 
-	client, err := wpactrl.Dial(wpaCtrlPath)
+	client, err := wpactrl.Dial(wpaCtrl.path, wpaCtrl.clientDir)
 	if err != nil {
 		return wifiLink{ssid: "", wifiSignal: wifiSignal{dbm: 0, mbps: 0, mhz: 0, signal: ""}}, false
 	}
@@ -99,11 +99,11 @@ func readWifiLink(ctx context.Context) (wifiLink, bool) {
 	return wifiLink{ssid: ssid, wifiSignal: readWifiSignal(cctx, client)}, true
 }
 
-// wpaCtrlPath is wpa_supplicant's control socket for the station; a test points it at a
-// fake.
+// wpaCtrl is wpa_supplicant's control socket for the station and the directory this
+// package's client binds in; a test points both at a fake.
 //
 //nolint:gochecknoglobals // see above.
-var wpaCtrlPath = filepath.Join(wpactrl.Dir, stationIface)
+var wpaCtrl = struct{ path, clientDir string }{filepath.Join(wpactrl.Dir, stationIface), wpactrl.ClientDir}
 
 // parseWpaStatus pulls the associated SSID out of a station's STATUS.
 // Anything short of wpa_state=COMPLETED is reported as not associated.

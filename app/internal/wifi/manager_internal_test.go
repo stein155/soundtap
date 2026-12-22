@@ -124,8 +124,9 @@ func TestWEPRecord(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestRawKeyJoinsWithoutSAE(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", strings.Repeat("ab", 32))
 	bench.sys.where["home"] = "ok"
@@ -144,8 +145,9 @@ func TestRawKeyJoinsWithoutSAE(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWEPNetworkJoins(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 
 	err := WriteConf(bench.conf, NewRecord("oldnet", SecurityWEP, "abcde"))
@@ -176,9 +178,9 @@ func TestWEPNetworkJoins(t *testing.T) {
 
 // A WEP key saved at another index (stock's BCO had key 2) is stored with it, in wifi.conf
 // and in the known list, and wpa_supplicant gets the key at that index and sends with it.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWEPKeyIndexJoins(t *testing.T) {
+	t.Parallel()
+
 	rec := NewRecord("oldnet", SecurityWEP, "abcde")
 	rec.WEPKeyIndex = 2
 
@@ -246,9 +248,9 @@ func (l *lockedWriter) String() string {
 }
 
 // A wpa_supplicant without PSK-SHA256 joins over plain WPA-PSK and says so once.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestJoinWithoutPSKSHA256FallsBackToWPAPSK(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -271,9 +273,9 @@ func TestJoinWithoutPSKSHA256FallsBackToWPAPSK(t *testing.T) {
 }
 
 // A wpa_supplicant that does not start with pmf=1 starts without it.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSupplicantStartsWithoutPMF(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -290,9 +292,9 @@ func TestSupplicantStartsWithoutPMF(t *testing.T) {
 
 // A pid file whose pid is another program's by now (the daemon ended, its pid was reused)
 // sends that process no signal, and the stale pid file goes.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestStoppingAStalePidFileSignalsNoOtherProcess(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	path := bench.m.pid("wpa")
 	pid := bench.sys.spawn(path, "sh", nil)
@@ -310,9 +312,9 @@ func TestStoppingAStalePidFileSignalsNoOtherProcess(t *testing.T) {
 
 // A Wi-Fi udhcpc pid file whose pid the wired udhcpc has by now (init.d starts it on eth0 with
 // a pid file of its own) sends the wired one no signal, and the stale pid file goes.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestStoppingDHCPLeavesTheWiredUdhcpcAlone(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	path := bench.m.pid("udhcpc")
 	pid := bench.sys.spawn("", "udhcpc", []string{"-i", "eth0", "-p", "/run/soundtap-udhcpc-eth0.pid", "-b"})
@@ -331,9 +333,9 @@ func TestStoppingDHCPLeavesTheWiredUdhcpcAlone(t *testing.T) {
 
 // A daemon that could not be pinned (no pidfd: ENOSYS, EMFILE) is not signalled by its bare
 // pid, and its pid file stays for the next cleanup.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestADaemonThatCannotBePinnedIsNotSignalled(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	path := bench.m.pid("wpa")
 	pid := bench.sys.spawn(path, "wpa_supplicant", []string{"-B", "-P", path})
@@ -352,9 +354,9 @@ func TestADaemonThatCannotBePinnedIsNotSignalled(t *testing.T) {
 
 // A daemon whose signal fails for another reason than its end (EPERM) may still run, so its
 // pid file stays for the next cleanup.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestADaemonThatCouldNotBeSignalledKeepsItsPidFile(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	path := bench.m.pid("wpa")
 	bench.sys.spawn(path, "wpa_supplicant", []string{"-B", "-P", path})
@@ -369,9 +371,9 @@ func TestADaemonThatCouldNotBeSignalledKeepsItsPidFile(t *testing.T) {
 
 // A pid reused while the stopped daemon is waited for gets no SIGKILL: the signals go to the
 // process found at the start, not to its pid.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestAPidReusedAfterSIGTERMIsNotKilled(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	pid := bench.sys.spawn(bench.m.pid("wpa"), "wpa_supplicant", []string{"-B", "-P", bench.m.pid("wpa")})
 	bench.sys.onTerm = func(p int) { bench.sys.reuse(p, "sh") }
@@ -389,9 +391,9 @@ func TestAPidReusedAfterSIGTERMIsNotKilled(t *testing.T) {
 
 // A daemon stopped while the transition is cancelled does not hold the cancel up for
 // Timing.Gone, gets no SIGKILL, and keeps its pid file for the next cleanup.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestStoppingADaemonEndsWithTheTransition(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.m.cfg.Timing.Gone = 5 * time.Second
 	path := bench.m.pid("wpa")
@@ -424,9 +426,9 @@ func TestStoppingADaemonEndsWithTheTransition(t *testing.T) {
 
 // A lingering wpa_supplicant that takes a while to end after SIGKILL (the kernel tears it down
 // after the signal) is waited for, so starting over still joins without the setup AP.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestStartingOverWaitsForAKilledSupplicantToEnd(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.m.cfg.Timing.Gone = 300 * time.Millisecond
 	bench.save("home", "homepass1")
@@ -459,9 +461,9 @@ func TestStartingOverWaitsForAKilledSupplicantToEnd(t *testing.T) {
 // A wpa_supplicant start that fails for a reason of the moment (the interface not up yet)
 // joins without pmf that once, but the next start offers them again: only
 // a refusal that names them is kept.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSupplicantKeepsPMFAfterAPassingFailure(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -502,7 +504,7 @@ func TestWPA3OnlyNetworkIsWPA3Required(t *testing.T) {
 			return "OK\n"
 		})
 
-		conn, err := wpactrl.Dial(srv.Path)
+		conn, err := wpactrl.Dial(srv.Path, filepath.Dir(srv.Path))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -522,9 +524,9 @@ func TestWPA3OnlyNetworkIsWPA3Required(t *testing.T) {
 }
 
 // A WEP network on a build without CONFIG_WEP is skipped and the next saved network joins.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWEPWithoutSupportJoinsTheNextNetwork(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 
 	err := WriteConf(bench.conf, NewRecord("oldnet", SecurityWEP, "abcde"))
@@ -551,8 +553,9 @@ func TestWEPWithoutSupportJoinsTheNextNetwork(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestJoinSavedNetwork(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -639,8 +642,9 @@ func TestJoinSavedNetwork(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWrongPasswordFallsBackToTheLastNetworkThatWorked(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 
 	err := WriteConf(bench.conf+".good", NewRecord("home", "", "homepass1"))
@@ -672,8 +676,9 @@ func TestWrongPasswordFallsBackToTheLastNetworkThatWorked(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestWrongPasswordWithoutALastGoodOpensTheSetupAP(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "typo-pass")
 	bench.sys.where["home"] = "ok"
@@ -742,8 +747,9 @@ func TestWrongPasswordWithoutALastGoodOpensTheSetupAP(t *testing.T) {
 	bench.eventually("the retry", func() bool { return countPrefix(bench.sys.Calls(), "wpa_supplicant ") >= 2 })
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestNetworkNotThereIsTriedSooner(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 
@@ -784,8 +790,9 @@ func TestNetworkNotThereIsTriedSooner(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestJoinFailureReasons(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.scan = []string{"home"}
@@ -829,8 +836,9 @@ func TestJoinFailureReasons(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestNoWifiConfOpensTheSetupAPForGood(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.start()
 	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") && bench.exists("network-ready") })
@@ -845,8 +853,9 @@ func TestNoWifiConfOpensTheSetupAPForGood(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestTheSetupAPKeepsTheLinkLocalAddress(t *testing.T) {
+	t.Parallel()
+
 	// A plain flush also takes the fe80 address, which Linux brings back only on an interface
 	// down and up; without it avahi announces no AAAA record and a Mac waits 5 s per lookup.
 	bench := newRig(t, "rhino")
@@ -872,8 +881,9 @@ func TestTheSetupAPKeepsTheLinkLocalAddress(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSetupHoldIsBounded(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	touch(filepath.Join(bench.p.State, "setup-ap"))
 
@@ -904,8 +914,9 @@ func TestSetupHoldIsBounded(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestOpenSetupKeepsTheSavedNetworkAndGoesBack(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -922,8 +933,9 @@ func TestOpenSetupKeepsTheSavedNetworkAndGoesBack(t *testing.T) {
 	bench.eventually("the way back after the idle pause", func() bool { return bench.joinCount() == 2 })
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestNewCredentialsJoinAndAreRemembered(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -958,9 +970,9 @@ func TestNewCredentialsJoinAndAreRemembered(t *testing.T) {
 // A network forgotten while a join loads the other saved networks (addTheRest) stays out of
 // wpa_supplicant: on the ST10 a forget 1 s after the lease left it loaded, and the speaker went
 // back to it when its network went away.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestAForgetDuringTheJoinStaysForgotten(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -996,10 +1008,10 @@ func TestAForgetDuringTheJoinStaysForgotten(t *testing.T) {
 
 	// The forget comes after the office join's addTheRest read the saved networks and before
 	// it loads them; it gets a moment to finish there unless it waits for the load. Set before
-	// the manager runs, and reset after it stopped (cleanups run last first). The first call is
-	// the home join's, which the joined count does not wait for.
+	// the manager runs; the hook clears itself once it ran. The first call is the home
+	// join's, which the joined count does not wait for.
 	firstRead := make(chan struct{})
-	afterSavedRead = func() {
+	bench.m.afterSavedRead = func() {
 		select {
 		case <-firstRead:
 		default:
@@ -1008,7 +1020,7 @@ func TestAForgetDuringTheJoinStaysForgotten(t *testing.T) {
 			return
 		}
 
-		afterSavedRead = func() {}
+		bench.m.afterSavedRead = nil
 
 		go forget()
 
@@ -1018,7 +1030,6 @@ func TestAForgetDuringTheJoinStaysForgotten(t *testing.T) {
 		}
 	}
 
-	t.Cleanup(func() { afterSavedRead = func() {} })
 	bench.start()
 	<-firstRead
 	bench.save("office", "officepass")
@@ -1044,9 +1055,9 @@ func TestAForgetDuringTheJoinStaysForgotten(t *testing.T) {
 // A new network that a scan finds only late (a hidden one, which answers only a probe that
 // names it) is still what joins, though the last network that worked is in range and found
 // at once: the new settings are tried alone, and wifi.conf keeps them.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestANewNetworkIsTriedBeforeTheKnownOnes(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	home := NewRecord("home", "", "homepass1")
 
@@ -1078,8 +1089,9 @@ func TestANewNetworkIsTriedBeforeTheKnownOnes(t *testing.T) {
 	})
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestAKnownNetworkInRangeBecomesWifiConf(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 
@@ -1123,8 +1135,9 @@ func TestAKnownNetworkInRangeBecomesWifiConf(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestReleaseZeroOneZeroFilesStillJoin(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 
 	for _, name := range []string{"wifi.conf", "wifi.conf.good", "wifi.conf.known"} {
@@ -1167,8 +1180,9 @@ func TestReleaseZeroOneZeroFilesStillJoin(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestAnotherNetworkGetsANewAddress(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 
@@ -1211,8 +1225,9 @@ func TestAnotherNetworkGetsANewAddress(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestARestartedDaemonKeepsTheNetwork(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -1245,8 +1260,9 @@ func TestARestartedDaemonKeepsTheNetwork(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestNoAPModeKeepsTheStationTrying(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "spotty")
 	bench.save("home", "homepass1")
 	bench.sys.apMode = false
@@ -1269,8 +1285,9 @@ func TestNoAPModeKeepsTheStationTrying(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestNoInterfaceIsAProblem(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	os.RemoveAll(filepath.Join(bench.p.SysNet, "wlan0"))
 	bench.save("home", "homepass1")
@@ -1295,9 +1312,9 @@ func TestNoInterfaceIsAProblem(t *testing.T) {
 }
 
 // The report that the interface never appeared goes when it is back, with the join or without one.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestMissingInterfaceReportIsClearedWhenItIsBack(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	// No setup AP after the failed join: it would report on its own and hide a stale report.
 	bench.sys.apMode = false
@@ -1319,9 +1336,9 @@ func TestMissingInterfaceReportIsClearedWhenItIsBack(t *testing.T) {
 
 // While the radio's processor is being flashed its interface is gone for minutes: that is
 // waited out, not reported as a failed probe.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestMissingInterfaceDuringARadioFlashIsNotAProblem(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 
 	var flashing atomic.Bool
@@ -1344,9 +1361,9 @@ func TestMissingInterfaceDuringARadioFlashIsNotAProblem(t *testing.T) {
 }
 
 // The missing interface is reported when it is found, not after the wait before the next try.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestNoInterfaceIsReportedBeforeTheRetryPause(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.m.cfg.Timing.ShortPause = time.Hour
 	os.RemoveAll(filepath.Join(bench.p.SysNet, "wlan0"))
@@ -1355,8 +1372,9 @@ func TestNoInterfaceIsReportedBeforeTheRetryPause(t *testing.T) {
 	bench.eventually("the problem", func() bool { return strings.Contains(bench.lastProblem(), "never appeared") })
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSetupAPFailureIsAProblem(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.sys.fail["hostapd"] = true
 	bench.start()
@@ -1381,9 +1399,9 @@ func TestSetupAPFailureIsAProblem(t *testing.T) {
 }
 
 // With nothing saved, a setup AP that fails to open is tried again until it opens.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSetupAPThatFailsIsTriedAgain(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.sys.fail["hostapd"] = true
 	bench.start()
@@ -1398,8 +1416,9 @@ func TestSetupAPThatFailsIsTriedAgain(t *testing.T) {
 	bench.eventually("the problem cleared", func() bool { return bench.lastProblem() == "" })
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSoundtapdThatDoesNotAnswerHoldsBackTheLeases(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.m.cfg.Ready = func() bool { return false }
 	bench.start()
@@ -1410,8 +1429,9 @@ func TestSoundtapdThatDoesNotAnswerHoldsBackTheLeases(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestLongSpeakerNameFallsBackForTheSSID(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 
 	bench.m.cfg.SetupSSID = func() string { return strings.Repeat("é", 17) } // 34 bytes
@@ -1422,9 +1442,9 @@ func TestLongSpeakerNameFallsBackForTheSSID(t *testing.T) {
 
 // A setup AP that fails after a failed join is not the end: the saved network is tried
 // again, and joins once the router is back.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestFailedSetupAPAfterAFailedJoinTriesAgain(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.keys["home"] = "homepass1"
@@ -1440,9 +1460,9 @@ func TestFailedSetupAPAfterAFailedJoinTriesAgain(t *testing.T) {
 }
 
 // wpa_supplicant that does not start opens the setup AP until the next try, not for good.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSupplicantThatDoesNotStartIsTriedAgain(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -1460,9 +1480,9 @@ func TestSupplicantThatDoesNotStartIsTriedAgain(t *testing.T) {
 // A speaker that is joined when its router goes away opens the setup AP once the link has
 // been down for Timing.ShortPause and a new join found nothing: wpa_supplicant alone would
 // scan for the network forever.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestJoinedSpeakerOpensTheSetupAPWhenTheNetworkGoes(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -1485,9 +1505,9 @@ func TestJoinedSpeakerOpensTheSetupAPWhenTheNetworkGoes(t *testing.T) {
 // A joined speaker whose link stays up but whose DHCP server stops answering (the router back
 // from a power cut before its DHCP is) is not left addressless: after Timing.Join it starts over,
 // and with no other network to join the setup AP opens.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestJoinedSpeakerThatLosesItsAddressOpensTheSetupAP(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -1506,9 +1526,9 @@ func TestJoinedSpeakerThatLosesItsAddressOpensTheSetupAP(t *testing.T) {
 // behind it. On the ST20 one outlived its SIGTERM, letting go of the BCO, and held its control
 // socket past Timing.Gone; the new one exited 255 and the setup AP took the radio for a minute
 // with the saved network in range (2026-12-05). It is killed, and the new one joins.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestStartingOverKillsASupplicantThatLingers(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -1539,9 +1559,9 @@ func TestStartingOverKillsASupplicantThatLingers(t *testing.T) {
 
 // A wpa_supplicant start that fails for a reason of the moment (the interface not up yet) is
 // tried once more before the setup AP takes the radio from the saved network.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSupplicantStartFailingOnceIsTriedBeforeTheSetupAP(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -1556,9 +1576,9 @@ func TestSupplicantStartFailingOnceIsTriedBeforeTheSetupAP(t *testing.T) {
 }
 
 // A wpa_supplicant that dies after the join is brought up again and joins again.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSupplicantThatDiesIsBroughtBack(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.save("home", "homepass1")
 	bench.sys.where["home"] = "ok"
@@ -1578,9 +1598,9 @@ func TestSupplicantThatDiesIsBroughtBack(t *testing.T) {
 
 // A setup AP daemon that ends takes its pid file along: its pid, once reused, is never
 // stopped as dnsd.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestAnEndedDaemonTakesItsPidFileAlong(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.start()
 	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
@@ -1614,9 +1634,9 @@ func (r *rig) write(path string, recs ...Record) {
 // A saved network that is there but refuses the speaker (a bad key management, say) holds
 // wpa_supplicant on it for the whole join. Another saved network in range is joined before the
 // setup AP opens, also when wifi.conf.good is the refusing network itself (it was saved again).
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestARefusingNetworkGivesWayToAnotherSavedOneInRange(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "spotty")
 	home, cafe := NewRecord("home", "", "homepass1"), NewRecord("cafe", "", "cafepass1")
 	bench.write(bench.conf, home)
@@ -1646,13 +1666,15 @@ func TestARefusingNetworkGivesWayToAnotherSavedOneInRange(t *testing.T) {
 // wrong password) gives way to another saved network in range without the setup AP: on the
 // WL1835 models wpa_supplicant sees the deauthentication after ASSOCIATED, on the ST20 the BCO
 // reports it as a refused connect (status 1) or as security it cannot join (43).
-//
-//nolint:paralleltest // its rigs point wpactrl.ClientDir, a package variable, at a directory of their own
 func TestAssociatedThenRefusedGivesWayToAnotherSavedNetwork(t *testing.T) {
+	t.Parallel()
+
 	for _, run := range []struct{ variant, verdict string }{
 		{"binky", "kicked"}, {"rhino", "kicked"}, {"spotty", "kicked_bco"}, {"spotty", "refused"},
 	} {
 		t.Run(run.variant+"/"+run.verdict, func(t *testing.T) {
+			t.Parallel()
+
 			bench := newRig(t, run.variant)
 			lab, cafe := NewRecord("lab", "", "labpass12"), NewRecord("cafe", "", "cafepass1")
 			bench.write(bench.conf, lab)
@@ -1680,11 +1702,13 @@ func TestAssociatedThenRefusedGivesWayToAnotherSavedNetwork(t *testing.T) {
 // open access point of that name is not joined, wifi.conf keeps what was saved, and the setup AP
 // opens. Another saved network shown with other security than it was saved with is not tried
 // either.
-//
-//nolint:paralleltest // its rigs point wpactrl.ClientDir, a package variable, at a directory of their own
 func TestASavedProfileNeverFallsBackToAnOpenOneOfItsSSID(t *testing.T) {
+	t.Parallel()
+
 	for _, saved := range []Record{NewRecord("lab", SecurityWEP, "abcde"), NewRecord("lab", "", "labpass12")} {
 		t.Run(saved.security(), func(t *testing.T) {
+			t.Parallel()
+
 			bench := newRig(t, "spotty")
 			bench.write(bench.conf, saved)
 			bench.write(bench.conf+".good", NewRecord("lab", "", ""))
@@ -1712,9 +1736,9 @@ func TestASavedProfileNeverFallsBackToAnOpenOneOfItsSSID(t *testing.T) {
 // Saving the network again as WPA2 after it was WEP replaces the profile: when the router, still
 // restarting with its new settings, is not there for the first join, the old WEP profile in
 // wifi.conf.good does not take the new one's place, and the WPA2 network joins once it is back.
-//
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestAResaveAsWPA2IsWhatJoins(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "spotty")
 	wep, wpa2 := NewRecord("lab", SecurityWEP, "abcde"), NewRecord("lab", "", "labpass12")
 	bench.write(bench.conf+".good", wep)
@@ -1798,13 +1822,16 @@ func TestRSNRequiresPMF(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // The rig owns wpactrl.ClientDir.
 func TestPMFJoinFailureReason(t *testing.T) {
+	t.Parallel()
+
 	for _, testCase := range []struct{ name, phy, want string }{
 		{"unsupported", "Supported interface modes:\n * AP\nSupported Ciphers:\n * 00-0f-ac:4", "pmf_required"},
 		{"capable", "Supported interface modes:\n * AP\nSupported Ciphers:\n * 00-0f-ac:6", "timeout"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			bench := newRig(t, "rhino")
 			bench.save("home", "homepass1")
 			bench.sys.scan = []string{"home"}

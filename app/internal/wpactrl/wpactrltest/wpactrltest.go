@@ -16,7 +16,6 @@ import (
 	"testing"
 
 	"github.com/stein155/soundtap/app/internal/safego"
-	"github.com/stein155/soundtap/app/internal/wpactrl"
 )
 
 // readBuffer is the largest command read, as wpa_supplicant's own 4 KiB buffer.
@@ -34,8 +33,8 @@ type Server struct {
 }
 
 // ShortDir is a fresh directory with a short path, removed after the test: a Unix socket
-// path has about 100 bytes, and t.TempDir's carry the test's name. It also points
-// wpactrl.ClientDir there for the test.
+// path has about 100 bytes, and t.TempDir's carry the test's name. Both ends of a test's
+// connection bind there: its fake supplicant and wpactrl.Dial's client.
 func ShortDir(tb testing.TB) string {
 	tb.Helper()
 
@@ -45,11 +44,6 @@ func ShortDir(tb testing.TB) string {
 	}
 
 	tb.Cleanup(func() { _ = os.RemoveAll(dir) })
-
-	old := wpactrl.ClientDir
-	wpactrl.ClientDir = dir
-
-	tb.Cleanup(func() { wpactrl.ClientDir = old })
 
 	return dir
 }

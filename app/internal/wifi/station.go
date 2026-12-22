@@ -216,7 +216,7 @@ func (m *Manager) attach(ctx context.Context) (*session, error) {
 	deadline := time.Now().Add(attachWait)
 
 	for {
-		conn, err := wpactrl.Dial(path)
+		conn, err := wpactrl.Dial(path, m.cfg.Paths.State)
 		if err == nil {
 			err = conn.Attach(ctx)
 			if err == nil {
@@ -403,7 +403,9 @@ func (m *Manager) addTheRest(ctx context.Context, sess *session, confPath string
 		return
 	}
 
-	afterSavedRead()
+	if m.afterSavedRead != nil {
+		m.afterSavedRead()
+	}
 
 	rank := len(joined)
 
@@ -422,12 +424,6 @@ func (m *Manager) addTheRest(ctx context.Context, sess *session, confPath string
 		rank++
 	}
 }
-
-// afterSavedRead runs in addTheRest between its read of the saved networks and loading them:
-// a test's way into that window.
-//
-//nolint:gochecknoglobals // a test seam, a no-op on the speaker
-var afterSavedRead = func() {}
 
 // EditSaved runs edit, a change to the saved networks (a forget: the files, then the networks
 // loaded in wpa_supplicant), while no join reads or loads them (rememberJoined, addTheRest).

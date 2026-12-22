@@ -39,8 +39,9 @@ func TestHostapdConfCapsTheST20sRates(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // its rig points wpactrl.ClientDir, a package variable, at a directory of its own
 func TestSetupAPGivesUdhcpdAnExistingLeaseFile(t *testing.T) {
+	t.Parallel()
+
 	bench := newRig(t, "rhino")
 	bench.start()
 	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") && bench.exists("network-ready") })

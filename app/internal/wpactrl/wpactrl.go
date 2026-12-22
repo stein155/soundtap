@@ -35,11 +35,9 @@ import (
 // ctrl_interface soundtapd writes into its configuration.
 const Dir = "/var/run/wpa_supplicant"
 
-// ClientDir is where a client binds its own socket. wpa_ctrl.c uses /tmp; /run/soundtap is
-// soundtapd's and not writable by the media daemons' users.
-//
-//nolint:gochecknoglobals // a setting: tests (wpactrltest.ShortDir) point it at a directory of their own
-var ClientDir = "/run/soundtap"
+// ClientDir is where a client binds its own socket on the speaker. wpa_ctrl.c uses /tmp;
+// /run/soundtap is soundtapd's and not writable by the media daemons' users.
+const ClientDir = "/run/soundtap"
 
 // DefaultTimeout bounds a request without a deadline of its own, as wpa_ctrl.c's 10 s.
 const DefaultTimeout = 10 * time.Second
@@ -149,9 +147,10 @@ type Conn struct {
 // name.
 var clientSeq atomic.Uint64 //nolint:gochecknoglobals // one sequence for every connection of the process
 
-// Dial connects to the control socket at path, such as Dir+"/wlan0".
-func Dial(path string) (*Conn, error) {
-	local := filepath.Join(ClientDir, fmt.Sprintf("wpa_ctrl_%d-%d", os.Getpid(), clientSeq.Add(1)))
+// Dial connects to the control socket at path, such as Dir+"/wlan0", from a socket of its
+// own in clientDir (ClientDir on the speaker).
+func Dial(path, clientDir string) (*Conn, error) {
+	local := filepath.Join(clientDir, fmt.Sprintf("wpa_ctrl_%d-%d", os.Getpid(), clientSeq.Add(1)))
 	_ = os.Remove(local) // a leftover of an earlier process with this pid
 
 	sock, err := net.DialUnix("unixgram",

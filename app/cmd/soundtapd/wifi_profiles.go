@@ -160,7 +160,7 @@ func joinedWifiSSID() (string, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), wpaStatusTimeout)
 	defer cancel()
 
-	conn, err := wpactrl.Dial(filepath.Join(wpactrl.Dir, "wlan0"))
+	conn, err := wpactrl.Dial(filepath.Join(wpactrl.Dir, "wlan0"), wpactrl.ClientDir)
 	if err != nil {
 		return "", false
 	}
@@ -191,7 +191,7 @@ func dropFromStation(ssidB64 string, log *slog.Logger) {
 	ctx, cancel := context.WithTimeout(context.Background(), wpaStatusTimeout)
 	defer cancel()
 
-	removed, err := removeStationNetwork(ctx, filepath.Join(wpactrl.Dir, "wlan0"), ssid)
+	removed, err := removeStationNetwork(ctx, filepath.Join(wpactrl.Dir, "wlan0"), wpactrl.ClientDir, ssid)
 	if err != nil {
 		log.Warn("forgotten Wi-Fi network still loaded until the next join", "err", err)
 	}
@@ -200,9 +200,9 @@ func dropFromStation(ssidB64 string, log *slog.Logger) {
 }
 
 // removeStationNetwork removes every network block named ssid from the wpa_supplicant behind
-// socket, and reports how many there were.
-func removeStationNetwork(ctx context.Context, socket string, ssid []byte) (int, error) {
-	conn, err := wpactrl.Dial(socket)
+// socket, dialled from clientDir, and reports how many there were.
+func removeStationNetwork(ctx context.Context, socket, clientDir string, ssid []byte) (int, error) {
+	conn, err := wpactrl.Dial(socket, clientDir)
 	if err != nil {
 		return 0, nil // no wpa_supplicant: nothing loaded to remove
 	}

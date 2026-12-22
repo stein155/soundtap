@@ -107,7 +107,7 @@ func (*Speaker) ScanWifi(ctx context.Context) ([]speaker.WifiNetwork, error) {
 
 // supplicantScan is wpa_supplicant's last scan table, or nothing without a supplicant.
 func supplicantScan(ctx context.Context) []speaker.WifiNetwork {
-	client, err := wpactrl.Dial(wpaCtrlPath)
+	client, err := wpactrl.Dial(wpaCtrl.path, wpaCtrl.clientDir)
 	if err != nil {
 		return nil
 	}

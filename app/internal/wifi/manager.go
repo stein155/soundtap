@@ -57,7 +57,7 @@ type Proc interface {
 
 // Paths is where the manager reads and writes. A test points them into a temp tree.
 type Paths struct {
-	State     string // /run/soundtap: the markers soundtapd's other parts and the boot read
+	State     string // /run/soundtap: the markers soundtapd's other parts and the boot read; wpactrl.ClientDir
 	Pid       string // /run: the daemons' pid files
 	Tmp       string // /tmp: hostapd.conf (docs/hardware/hardware-test.md reads it), udhcpd.conf, dnsd.conf
 	CtrlDir   string // wpa_supplicant's ctrl_interface
@@ -213,6 +213,9 @@ type Manager struct {
 	triedOthers bool
 	// noIface says the missing interface was reported, so that it is cleared when it is back.
 	noIface bool
+	// afterSavedRead runs in addTheRest between its read of the saved networks and loading
+	// them: a test's way into that window, nil on the speaker.
+	afterSavedRead func()
 }
 
 // New returns a Manager; Run starts it.
@@ -266,8 +269,9 @@ func New(cfg Config) *Manager {
 		hasLast:  false,
 		others:   nil,
 
-		triedOthers: false,
-		noIface:     false,
+		triedOthers:    false,
+		noIface:        false,
+		afterSavedRead: nil,
 	}
 }
 

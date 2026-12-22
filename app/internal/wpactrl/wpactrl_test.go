@@ -22,7 +22,7 @@ func dial(t *testing.T, handle func(string) string) (*wpactrl.Conn, *wpactrltest
 	dir := wpactrltest.ShortDir(t)
 	srv := wpactrltest.Listen(t, dir, "wlan0", handle)
 
-	conn, err := wpactrl.Dial(srv.Path)
+	conn, err := wpactrl.Dial(srv.Path, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,8 +32,9 @@ func dial(t *testing.T, handle func(string) string) (*wpactrl.Conn, *wpactrltest
 	return conn, srv, dir
 }
 
-//nolint:paralleltest // wpactrltest.ShortDir points wpactrl.ClientDir, a package variable, at this test's directory
 func TestRequestsGetTheirReplies(t *testing.T) {
+	t.Parallel()
+
 	ids := 0
 	conn, srv, _ := dial(t, func(cmd string) string {
 		switch {
@@ -107,8 +108,9 @@ func TestRequestsGetTheirReplies(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // wpactrltest.ShortDir points wpactrl.ClientDir, a package variable, at this test's directory
 func TestEventsArriveAfterAttach(t *testing.T) {
+	t.Parallel()
+
 	conn, srv, _ := dial(t, nil)
 
 	ctx := context.Background()
@@ -162,8 +164,9 @@ func TestParseEventRejectsReplies(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // wpactrltest.ShortDir points wpactrl.ClientDir, a package variable, at this test's directory
 func TestAGoneSupplicantTimesOutAndCloseCleansUp(t *testing.T) {
+	t.Parallel()
+
 	conn, srv, dir := dial(t, nil)
 	srv.Close()
 
@@ -191,11 +194,12 @@ func TestAGoneSupplicantTimesOutAndCloseCleansUp(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // wpactrltest.ShortDir points wpactrl.ClientDir, a package variable, at this test's directory
 func TestDialWithoutSupplicantFails(t *testing.T) {
+	t.Parallel()
+
 	dir := wpactrltest.ShortDir(t)
 
-	_, err := wpactrl.Dial(filepath.Join(dir, "wlan0"))
+	_, err := wpactrl.Dial(filepath.Join(dir, "wlan0"), dir)
 	if err == nil {
 		t.Fatal("dial to nothing succeeded")
 	}
@@ -205,8 +209,9 @@ func TestDialWithoutSupplicantFails(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // wpactrltest.ShortDir points wpactrl.ClientDir, a package variable, at this test's directory
 func TestMultiLineCommandIsRefused(t *testing.T) {
+	t.Parallel()
+
 	conn, _, _ := dial(t, nil)
 
 	_, err := conn.Request(context.Background(), "SET_NETWORK 0 ssid x\nREMOVE_NETWORK all")
@@ -216,9 +221,9 @@ func TestMultiLineCommandIsRefused(t *testing.T) {
 }
 
 // A reply that comes after its request gave up is not taken as the next request's answer.
-//
-//nolint:paralleltest // wpactrltest.ShortDir points wpactrl.ClientDir, a package variable, at this test's directory
 func TestALateReplyIsNotTheNextOnes(t *testing.T) {
+	t.Parallel()
+
 	conn, _, _ := dial(t, func(cmd string) string {
 		if cmd == "STATUS" {
 			time.Sleep(300 * time.Millisecond) // slow, as during a scan
