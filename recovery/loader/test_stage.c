@@ -1,11 +1,183 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* SPDX-FileCopyrightText: 2026 SoundTap contributors */
 
+/*
+ * The loader is compiled in below with its USB bus and its clock swapped for fakes: the real
+ * headers come first, then the libusb and time calls the hand-off makes are renamed to these.
+ */
+#define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
+
+#include <libusb.h>
+
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/types.h>
+#include <time.h>
+
+/* A board on bus 1, port 1.2: a gadget is listed on the bus from `arrives_ms` on. */
+struct fake_gadget {
+	uint16_t product;
+	uint8_t address;
+	uint64_t arrives_ms;
+};
+
+static uint64_t fake_clock_ms = 1000000;
+static struct fake_gadget fake_rom, fake_spl;
+static int fake_context;
+static unsigned fake_device_scans, fake_event_pumps;
+static int fake_bulk_rc;
+static unsigned fake_bulk_timeout;
+
+static libusb_device *
+as_device(struct fake_gadget *gadget)
+{
+	return (libusb_device *)(void *)gadget;
+}
+
+static const struct fake_gadget *
+as_gadget(const libusb_device *device)
+{
+	return (const struct fake_gadget *)(const void *)device;
+}
+
+static int
+fake_clock_gettime(clockid_t clock_id, struct timespec *ts)
+{
+	(void)clock_id;
+	ts->tv_sec = (time_t)(fake_clock_ms / 1000);
+	ts->tv_nsec = (long)(fake_clock_ms % 1000) * 1000000L;
+	return 0;
+}
+
+static int
+fake_nanosleep(const struct timespec *request, const struct timespec *remaining)
+{
+	(void)remaining;
+	fake_clock_ms += (uint64_t)request->tv_sec * 1000 + (uint64_t)request->tv_nsec / 1000000;
+	return 0;
+}
+
+static int
+fake_init(libusb_context **ctx)
+{
+	*ctx = (libusb_context *)(void *)&fake_context;
+	return LIBUSB_SUCCESS;
+}
+
+static void
+fake_exit(const libusb_context *ctx)
+{
+	(void)ctx;
+}
+
+static ssize_t
+fake_get_device_list(const libusb_context *ctx, libusb_device ***list)
+{
+	static libusb_device *listed[1];
+
+	(void)ctx;
+	fake_device_scans++;
+	listed[0] = as_device(&fake_spl);
+	*list = listed;
+	return fake_clock_ms >= fake_spl.arrives_ms ? 1 : 0;
+}
+
+static void
+fake_free_device_list(libusb_device *const *list, int unref)
+{
+	(void)list;
+	(void)unref;
+}
+
+static int
+fake_get_device_descriptor(const libusb_device *device, struct libusb_device_descriptor *descriptor)
+{
+	memset(descriptor, 0, sizeof(*descriptor));
+	descriptor->idVendor = 0x0451;
+	descriptor->idProduct = as_gadget(device)->product;
+	return LIBUSB_SUCCESS;
+}
+
+static uint8_t
+fake_get_bus_number(const libusb_device *device)
+{
+	(void)device;
+	return 1;
+}
+
+static int
+fake_get_port_numbers(const libusb_device *device, uint8_t *ports, int length)
+{
+	(void)device;
+	assert(length >= 2);
+	ports[0] = 1;
+	ports[1] = 2;
+	return 2;
+}
+
+static uint8_t
+fake_get_device_address(const libusb_device *device)
+{
+	return as_gadget(device)->address;
+}
+
+static libusb_device *
+fake_ref_device(libusb_device *device)
+{
+	return device;
+}
+
+static void
+fake_unref_device(const libusb_device *device)
+{
+	(void)device;
+}
+
+static int
+fake_handle_events_timeout(const libusb_context *ctx, const struct timeval *timeout)
+{
+	(void)ctx;
+	fake_event_pumps++;
+	fake_clock_ms += (uint64_t)timeout->tv_sec * 1000 + (uint64_t)timeout->tv_usec / 1000;
+	return LIBUSB_SUCCESS;
+}
+
+static int
+fake_bulk_transfer(const libusb_device_handle *handle, unsigned char endpoint,
+	const unsigned char *data, int length, int *actual, unsigned int timeout)
+{
+	(void)handle;
+	(void)endpoint;
+	(void)data;
+	(void)length;
+	*actual = 0;
+	fake_bulk_timeout = timeout;
+	return fake_bulk_rc;
+}
+
+#define clock_gettime fake_clock_gettime
+#define nanosleep fake_nanosleep
+#define libusb_init fake_init
+#define libusb_exit fake_exit
+#define libusb_get_device_list fake_get_device_list
+#define libusb_free_device_list fake_free_device_list
+#define libusb_get_device_descriptor fake_get_device_descriptor
+#define libusb_get_bus_number fake_get_bus_number
+#define libusb_get_port_numbers fake_get_port_numbers
+#define libusb_get_device_address fake_get_device_address
+#define libusb_ref_device fake_ref_device
+#define libusb_unref_device fake_unref_device
+#define libusb_handle_events_timeout fake_handle_events_timeout
+#define libusb_bulk_transfer fake_bulk_transfer
+
 #define main loader_main
 #include "rom-usb-loader.c"
 #undef main
-
-#include <assert.h>
 
 static const struct libusb_endpoint_descriptor status_endpoint = {
 	.bEndpointAddress = LIBUSB_ENDPOINT_IN | 2,
@@ -82,6 +254,34 @@ valid_composite_rndis_configuration(struct rndis_device *rndis)
 	};
 
 	return parse_rndis_configuration(&config, rndis);
+}
+
+/*
+ * The hand-off from a ROM that has served the MLO, with the SPL's gadget listed `arrival_ms`
+ * after it starts; whether the SPL was attached. The scans and event pumps it took are counted.
+ */
+static bool
+spl_handoff_after(bool rom_departed, uint64_t arrival_ms)
+{
+	struct hotplug_session rom = { .device = as_device(&fake_rom), .departed = rom_departed };
+	struct hotplug_session spl = { 0 };
+	struct usb_path physical_path;
+	bool found;
+
+	assert(device_path(rom.device, &physical_path));
+	fake_device_scans = 0;
+	fake_event_pumps = 0;
+	fake_spl.arrives_ms = fake_clock_ms + arrival_ms;
+	found = spl_handoff(&rom, &spl, &physical_path);
+	assert(found == (spl.device == as_device(&fake_spl)));
+	session_stop(&spl);
+	return found;
+}
+
+static bool
+netconsole_says(const char *line, const char *marker)
+{
+	return log_netconsole((const uint8_t *)line, strlen(line), marker);
 }
 
 int
@@ -226,5 +426,53 @@ main(void)
 	assert(uses_spl_rndis_notification());
 	assert(!needs_rom_departure(true));
 	assert(needs_rom_departure(false));
+	{
+		/* Each stage waits for its own PID: the ROM's and the SPL's 0451:6141, U-Boot's 0451:d022. */
+		struct hotplug_session session;
+
+		legacy_uboot = false;
+		session_begin(&session, 1, NULL, 0);
+		assert(!stage_two && expected_usb_pid == 0x6141 && log_session == 1);
+		session_begin(&session, 2, NULL, 7);
+		assert(stage_two && expected_usb_pid == 0x6141 && log_session == 2);
+		assert(session.number == 2 && session.previous_address == 7);
+		session_begin(&session, 3, NULL, 0);
+		assert(!stage_two && expected_usb_pid == 0xd022 && log_session == 3);
+		legacy_uboot = true;
+		session_begin(&session, 3, NULL, 0);
+		assert(expected_usb_pid == 0x6141);
+		legacy_uboot = false;
+	}
+	{
+		/* After the MLO the ROM's gadget has 60 s to leave the bus. */
+		struct rndis_device rndis = { 0 };
+
+		fake_bulk_rc = LIBUSB_ERROR_NO_DEVICE;
+		assert(wait_for_stage_disconnect(&rndis));
+		assert(fake_bulk_timeout == 60000);
+		fake_bulk_rc = LIBUSB_ERROR_TIMEOUT;
+		assert(!wait_for_stage_disconnect(&rndis));
+	}
+	/* Once the ROM has left, the SPL gets 60 s to turn up, and the bus is polled for it. */
+	fake_rom = (struct fake_gadget){ .product = 0x6141, .address = 7 };
+	fake_spl = (struct fake_gadget){ .product = 0x6141, .address = 8 };
+	usb_spl = false;
+	assert(spl_handoff_after(true, 59000));
+	assert(fake_device_scans == 60 && fake_event_pumps == 0);
+	assert(!spl_handoff_after(true, 61000));
+	assert(fake_device_scans == 60);
+	/* A ROM that stays on the bus ends the run before the SPL is looked for. */
+	assert(!spl_handoff_after(false, 0));
+	assert(fake_device_scans == 0 && fake_event_pumps > 0);
+	/* An SPL that takes USB over from the ROM in place leaves no ROM departure to wait out. */
+	usb_spl = true;
+	assert(spl_handoff_after(false, 0));
+	assert(fake_device_scans == 1 && fake_event_pumps == 0);
+	usb_spl = false;
+	/* A netconsole line with the watch's marker ends the watch; line breaks read as spaces. */
+	assert(netconsole_says("boot\r\nsoundtap-ok\n", "soundtap-ok"));
+	assert(netconsole_says("a\r\nb", "a  b"));
+	assert(!netconsole_says("soundtap-", "soundtap-ok"));
+	assert(!netconsole_says("soundtap-ok", NULL));
 	return 0;
 }

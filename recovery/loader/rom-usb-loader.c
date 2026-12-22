@@ -31,8 +31,7 @@
 
 #define TI_VID 0x0451
 #define AM335X_USB_PID 0x6141
-/* Lab SPL shares ROM PID; U-Boot proper uses its configured TI gadget PID. */
-#define SPL_USB_PID AM335X_USB_PID
+/* The SPL shares the ROM's PID; U-Boot proper uses its configured TI gadget PID. */
 #define UBOOT_USB_PID 0xd022
 #define MLO_MAX_SIZE (128U * 1024U)
 #define UBOOT_MAX_SIZE (2U * 1024U * 1024U)
@@ -436,6 +435,23 @@ pump_events_until(struct hotplug_session *session, bool wait_for_departure,
 }
 
 /*
+ * A fresh session for stage `number`: the PID it waits for, and the stage that the log and the
+ * RNDIS notification rules follow.
+ */
+static void
+session_begin(struct hotplug_session *session, unsigned number,
+	const struct usb_path *expected_path, uint8_t previous_address)
+{
+	memset(session, 0, sizeof(*session));
+	session->number = number;
+	stage_two = number == 2;
+	expected_usb_pid = stage_usb_pid(number);
+	session->expected_path = expected_path;
+	session->previous_address = previous_address;
+	log_session = number;
+}
+
+/*
  * libusb's hotplug stops reporting arrivals in a third context in the
  * same process, and U-Boot's gadget appears while its predecessor's node is
  * still settling. Scanning the device list once is enough here: the device is
@@ -449,13 +465,7 @@ session_attach_present(struct hotplug_session *session, unsigned number,
 	ssize_t count, i;
 	int rc;
 
-	memset(session, 0, sizeof(*session));
-	session->number = number;
-	stage_two = number == 2;
-	expected_usb_pid = stage_usb_pid(number);
-	session->expected_path = expected_path;
-	session->previous_address = previous_address;
-	log_session = number;
+	session_begin(session, number, expected_path, previous_address);
 	rc = libusb_init(&session->ctx);
 	if (rc != LIBUSB_SUCCESS) {
 		log_line("libusb init failed: %s", libusb_error_name(rc));
@@ -517,13 +527,7 @@ session_start(struct hotplug_session *session, unsigned number,
 	int rc;
 	char path_text[40];
 
-	memset(session, 0, sizeof(*session));
-	session->number = number;
-	stage_two = number == 2;
-	expected_usb_pid = stage_usb_pid(number);
-	session->expected_path = expected_path;
-	session->previous_address = previous_address;
-	log_session = number;
+	session_begin(session, number, expected_path, previous_address);
 	rc = libusb_init(&session->ctx);
 	if (rc != LIBUSB_SUCCESS) {
 		log_line("libusb init failed: %s", libusb_error_name(rc));
@@ -1583,6 +1587,22 @@ receive_upload(struct rndis_device *rndis, const struct udp_frame *wrq,
 	return true;
 }
 
+/* Log one netconsole datagram as one line; whether it holds `marker`, the line that ends a watch. */
+static bool
+log_netconsole(const uint8_t *payload, size_t length, const char *marker)
+{
+	char line[513];
+	size_t n = length < sizeof(line) - 1 ? length : sizeof(line) - 1;
+
+	memcpy(line, payload, n);
+	line[n] = '\0';
+	for (size_t i = 0; i < n; i++)
+		if (line[i] == '\r' || line[i] == '\n')
+			line[i] = ' ';
+	log_line("uboot: %s", line);
+	return marker != NULL && strstr(line, marker) != NULL;
+}
+
 /*
  * Read frames from a stage that has nothing left to serve, purely to print what
  * the board says. U-Boot on this hardware has no UART, so its netconsole over
@@ -1701,22 +1721,11 @@ watch_netconsole(struct hotplug_session *session, uint64_t deadline,
 				continue;
 			}
 		}
-		if (frame.dst_port == 6666 && frame.payload_len > 0) {
-			char line[513];
-			size_t n = frame.payload_len < sizeof(line) - 1 ?
-			    frame.payload_len : sizeof(line) - 1;
-
-			memcpy(line, frame.payload, n);
-			line[n] = '\0';
-			for (size_t i = 0; i < n; i++)
-				if (line[i] == '\r' || line[i] == '\n')
-					line[i] = ' ';
-			log_line("uboot: %s", line);
-			/* The marker ends the watch; nothing after it is waited for. */
-			if (marker != NULL && strstr(line, marker) != NULL) {
-				found = true;
-				break;
-			}
+		/* The marker ends the watch; nothing after it is waited for. */
+		if (frame.dst_port == 6666 && frame.payload_len > 0 &&
+		    log_netconsole(frame.payload, frame.payload_len, marker)) {
+			found = true;
+			break;
 		}
 	}
 	rndis_write_timeout_ms = USB_BULK_TIMEOUT_MS;
@@ -1724,6 +1733,49 @@ watch_netconsole(struct hotplug_session *session, uint64_t deadline,
 	if (gone != NULL && *gone)
 		return false;
 	return marker == NULL || found;
+}
+
+/*
+ * From the ROM, which has the MLO, to the SPL on the same port: the ROM's gadget leaves the bus
+ * (an SPL that takes USB over in place keeps it), and the SPL's arrives at a new address.
+ * Mainline SPL can take over 20 seconds to re-enumerate after the ROM leaves. Poll for its
+ * gadget, as stage 3 does: hotplug arrivals do not reach a container outside the host's network
+ * namespace, and once the SPL power-cycles the PHY its gadget arrives after this session starts.
+ */
+static bool
+spl_handoff(struct hotplug_session *rom, struct hotplug_session *spl,
+	const struct usb_path *physical_path)
+{
+	uint8_t rom_address = libusb_get_device_address(rom->device);
+	uint64_t deadline;
+	bool found = false;
+	char path_text[40];
+
+	if (needs_rom_departure(usb_spl) &&
+	    !pump_events_until(rom, true, now_ms() + DEPARTURE_WAIT_MS)) {
+		log_line("ROM device did not depart after MLO");
+		return false;
+	}
+	log_line("closing ROM libusb session after handoff");
+	session_stop(rom);
+	if (usb_spl)
+		nanosleep(&(struct timespec){ .tv_nsec = 500000000L }, NULL);
+	/* The SPL gets a new Darwin/libusb session, while retaining the port pin. */
+	log_stage = "SPL";
+	deadline = now_ms() + SPL_HANDOFF_WAIT_MS;
+	while (!found && now_ms() < deadline) {
+		session_stop(spl);
+		found = session_attach_present(spl, 2, physical_path, rom_address);
+		if (!found)
+			nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
+	}
+	if (!found) {
+		log_line("timed out waiting for expected TI USB generation");
+		return false;
+	}
+	format_path(&spl->path, path_text, sizeof(path_text));
+	log_line("device present path=%s", path_text);
+	return true;
 }
 
 static bool
@@ -1972,45 +2024,7 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 	if (!session_start(&rom, 1, NULL, 0) || !run_stage(&rom, &mlo, true))
 		goto out;
 	physical_path = rom.path;
-	uint8_t rom_address = libusb_get_device_address(rom.device);
-	if (needs_rom_departure(usb_spl) &&
-	    !pump_events_until(&rom, true, now_ms() + DEPARTURE_WAIT_MS)) {
-		log_line("ROM device did not depart after MLO");
-		goto out;
-	}
-	log_line("closing ROM libusb session after handoff");
-	session_stop(&rom);
-	if (usb_spl)
-		nanosleep(&(struct timespec){ .tv_nsec = 500000000L }, NULL);
-	/* The SPL gets a new Darwin/libusb session, while retaining the port pin. */
-	log_stage = "SPL";
-	/* Mainline SPL can take over 20 seconds to re-enumerate after ROM leaves. */
-	device_wait_ms = SPL_HANDOFF_WAIT_MS;
-	/*
-	 * Poll for the SPL gadget, as stage 3 does: hotplug arrivals do not reach
-	 * a container outside the host's network namespace, and once the SPL
-	 * power-cycles the PHY its gadget arrives after this session starts.
-	 */
-	{
-		uint64_t deadline = now_ms() + device_wait_ms;
-		bool found = false;
-		char path_text[40];
-
-		while (!found && now_ms() < deadline) {
-			session_stop(&spl);
-			found = session_attach_present(&spl, 2, &physical_path,
-			    rom_address);
-			if (!found)
-				nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
-		}
-		if (!found) {
-			log_line("timed out waiting for expected TI USB generation");
-			goto out;
-		}
-		format_path(&spl.path, path_text, sizeof(path_text));
-		log_line("device present path=%s", path_text);
-	}
-	if (!run_stage(&spl, &uboot, false))
+	if (!spl_handoff(&rom, &spl, &physical_path) || !run_stage(&spl, &uboot, false))
 		goto out;
 	log_line("TFTP serving complete for u-boot.img; board copy and branch unproven");
 	if (payload_path == NULL && netconsole_seconds > 0) {

@@ -31,7 +31,6 @@ test: rom-usb-loader test_protocol test_stage
 	./test_stage
 	./test_loader.sh ./rom-usb-loader
 	sh ./test_udev_rules.sh
-	sh ./test_timing.sh rom-usb-loader.c
 
 clean:
 	rm -f rom-usb-loader test_protocol test_stage *.o *.plist
