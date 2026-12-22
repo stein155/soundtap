@@ -11,7 +11,8 @@ corrections, is a click.
 
 Then the latency walks 10 ms up and back down 1 ms per 3 s tick, as a leader follows a
 follower's drifting DAC (multiroom.NextLatency): snapclient must take each step by
-resampling, without a hard sync.
+resampling, without a hard sync. Before all that, /fadein (fadein.cpp) checks that a fade-in
+the sync's buffer was too short for goes on into the next buffer.
 """
 
 import json
@@ -89,6 +90,7 @@ def clicks(start_s: float) -> list[tuple[float, int]]:
 
 def main() -> int:
     """Run the changes; 0 when every one synced and none clicked."""
+    fade_in = subprocess.run(["/fadein"], check=False).returncode == 0
     os.mkfifo(FIFO)
     CONF.write_text(
         "[server]\nthreads = 0\nmdns_enabled = false\n[http]\nenabled = false\n"
@@ -125,7 +127,7 @@ def main() -> int:
     found = clicks(start)
     for t, step in found:
         print(f"click at {t:.3f} s: step {step} (the sine steps at most {STEEPEST:.0f})")
-    ok = syncs >= len(LATENCIES) and walk_syncs == 0 and not found
+    ok = fade_in and syncs >= len(LATENCIES) and walk_syncs == 0 and not found
     print(f"{len(LATENCIES)} latency changes, {syncs} hard syncs; {len(WALK)} walk steps, {walk_syncs} hard syncs;"
           f" {len(found)} clicks: {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1

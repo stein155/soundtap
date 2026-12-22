@@ -9,7 +9,14 @@ latency clicks at every correction.
 
 When a hard sync is decided, the buffer that is about to be played now
 ends with a 10 ms fade to silence, and the first audio the sync resumes
-with fades in over 10 ms. The jump becomes a short dip.
+with fades in over 10 ms. The fade-in goes on into the next buffers
+when the sync resumes with less than 10 ms of a buffer left. The jump
+becomes a short dip.
+
+Not faded: a sync decided at an age of 500 ms or more, and an exception
+(no chunk, an underrun). Both hand the buffer to the player as silence,
+and the buffer before it has already been played at full level; the
+sound after them still fades in.
 
 Upstream: Not yet submitted
 Signed-off-by: Stein Milder <info@steinmilder.nl>
@@ -17,21 +24,23 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 ---
 --- a/client/stream.hpp
 +++ b/client/stream.hpp
-@@ -102,6 +102,8 @@
+@@ -102,6 +102,9 @@
      /// @param outputBuffer will be filled with the chunk
      /// @param frames the number of requested frames
      void getSilentPlayerChunk(void* outputBuffer, uint32_t frames) const;
-+    /// Fade the first (in) or last (out) kSyncFade of a buffer of frames
-+    void fade(void* buffer, uint32_t frames, bool in) const;
++    /// Fade a buffer of frames: out over its last kSyncFade, or in, going on with the
++    /// ramp where the last buffer left it until kSyncFade has been faded in
++    void fade(void* buffer, uint32_t frames, bool in);
  
      void updateBuffers(chronos::usec::rep age);
      void resetBuffers();
-@@ -137,6 +139,8 @@
+@@ -137,6 +140,9 @@
      mutable std::mutex mutex_;
  
      bool hard_sync_;
-+    /// Fade the sound in where the next hard sync resumes it
-+    bool fade_in_{true};
++    /// Frames of the fade-in after the last hard sync played so far: from 0 the next
++    /// sound fades in, across buffers, until kSyncFade is done
++    uint32_t fade_in_done_{0};
  
      /// Log "failed to get chunk" only once per second
      utils::logging::TimeConditional time_cond_;
@@ -54,13 +63,15 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
  
  // #define LOG_LATENCIES
  
-@@ -146,6 +149,31 @@
+@@ -146,6 +149,36 @@
  }
  
  
-+void Stream::fade(void* buffer, uint32_t frames, bool in) const
++void Stream::fade(void* buffer, uint32_t frames, bool in)
 +{
-+    auto n = std::min(frames, static_cast<uint32_t>(format_.msRate() * kSyncFade.count()));
++    auto total = static_cast<uint32_t>(format_.msRate() * kSyncFade.count());
++    uint32_t done = in ? std::min(fade_in_done_, total) : 0;
++    auto n = std::min(frames, total - done);
 +    if (n == 0)
 +        return;
 +    uint32_t first = in ? 0 : frames - n;
@@ -68,7 +79,8 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 +    {
 +        for (uint32_t i = 0; i < n; ++i)
 +        {
-+            double gain = static_cast<double>(in ? i : n - 1 - i) / n;
++            // In: on from done/total up to (total-1)/total. Out: (n-1)/n down to 0.
++            double gain = in ? static_cast<double>(done + i) / total : static_cast<double>(n - 1 - i) / n;
 +            for (uint16_t c = 0; c < format_.channels(); ++c)
 +            {
 +                auto& sample = samples[(first + i) * format_.channels() + c];
@@ -80,25 +92,33 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 +        ramp(static_cast<int16_t*>(buffer));
 +    else if (format_.sampleSize() == 4)
 +        ramp(static_cast<int32_t*>(buffer));
++    if (in)
++        fade_in_done_ += n;
 +}
 +
 +
  cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frames)
  {
      if (!chunk_ && !chunks_.try_pop(chunk_))
-@@ -355,6 +383,11 @@
+@@ -355,6 +388,7 @@
                          getSilentPlayerChunk(outputBuffer, silent_frames);
                      }
                      getNextPlayerChunk(static_cast<char*>(outputBuffer) + (chunk_->format.frameSize() * silent_frames), frames - silent_frames);
-+                    if (fade_in_ && (silent_frames < frames))
-+                    {
-+                        fade(static_cast<char*>(outputBuffer) + (format_.frameSize() * silent_frames), frames - silent_frames, true);
-+                        fade_in_ = false;
-+                    }
++                    fade(static_cast<char*>(outputBuffer) + (format_.frameSize() * silent_frames), frames - silent_frames, true);
  
                      if (result)
                      {
-@@ -430,6 +463,14 @@
+@@ -383,6 +417,9 @@
+         cs::usec age = std::chrono::duration_cast<cs::usec>(TimeProvider::serverNow() - getNextPlayerChunk(outputBuffer, frames, framesCorrection) -
+                                                             bufferMs_.load() + outputBufferDacTime);
+ 
++        // The rest of a fade-in that the hard sync's buffer was too short for
++        fade(outputBuffer, frames, true);
++
+         setRealSampleRate(format_.rate());
+         // check if we need a hard sync
+         if (buffer_.full() && (cs::usec(abs(median_)) > cs::msec(2)) && (cs::abs(age) > cs::usec(500)))
+@@ -430,6 +467,14 @@
              }
          }
  
@@ -107,17 +127,17 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 +        if (hard_sync_)
 +        {
 +            fade(outputBuffer, frames, false);
-+            fade_in_ = true;
++            fade_in_done_ = 0;
 +        }
 +
          updateBuffers(age.count());
  
          // update median_ and shortMedian_ and print sync stats
-@@ -459,6 +500,7 @@
+@@ -459,6 +504,7 @@
      {
          LOG(INFO, LOG_TAG) << "Exception: " << e.what() << "\n";
          hard_sync_ = true;
-+        fade_in_ = true;
++        fade_in_done_ = 0;
          return false;
      }
  }

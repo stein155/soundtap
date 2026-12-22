@@ -21,5 +21,8 @@ RUN for p in /src/patches/*.patch; do \
       -DBUILD_WITH_EXPAT=OFF -DBUILD_WITH_ALSA=ON -DBUILD_WITH_PULSE=OFF -DBUILD_WITH_PIPEWIRE=OFF \
       -DBUILD_WITH_JACK=OFF -DBUILD_WITH_SDL2=OFF -DBUILD_STATIC_LIBS=OFF && \
     cmake --build build -j4 && cmake --install build
+COPY fadein.cpp /src/fadein.cpp
+RUN g++ -std=c++17 -O2 -I. -o /fadein /src/fadein.cpp client/stream.cpp client/time_provider.cpp \
+      common/resampler.cpp common/sample_format.cpp common/utils/string_utils.cpp -lpthread
 COPY resync.py /resync.py
 CMD ["python3", "/resync.py"]
