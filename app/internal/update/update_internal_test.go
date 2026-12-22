@@ -396,14 +396,11 @@ func TestOpenCore(t *testing.T) {
 func TestReleaseCheckWaitsForTheClock(t *testing.T) {
 	t.Setenv("SOUNDTAP_FIRMWARE", "1")
 
-	defer func(wait, poll time.Duration) { clockWait, clockPoll = wait, poll }(clockWait, clockPoll)
-
-	clockWait, clockPoll = 100*time.Millisecond, time.Millisecond
-
 	var calls atomic.Int32
 
 	hub := github{"releases": `[{"tag_name":"app-v0.2.0"},{"tag_name":"os-v0.2.0"}]`}
 	mgr := testManager(t)
+	mgr.clockWait, mgr.clockPoll = 100*time.Millisecond, time.Millisecond
 	mgr.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		calls.Add(1)
 
@@ -423,8 +420,8 @@ func TestReleaseCheckWaitsForTheClock(t *testing.T) {
 		t.Fatalf("Releases before the sync: %v, want ErrClockNotSet", err)
 	}
 
-	if waited := time.Since(start); waited < clockWait || waited > 5*time.Second {
-		t.Fatalf("waited %v for the clock, want about %v", waited, clockWait)
+	if waited := time.Since(start); waited < mgr.clockWait || waited > 5*time.Second {
+		t.Fatalf("waited %v for the clock, want about %v", waited, mgr.clockWait)
 	}
 
 	_, err = mgr.OpenCore(ctx, "0.1.0")
@@ -433,7 +430,7 @@ func TestReleaseCheckWaitsForTheClock(t *testing.T) {
 	}
 
 	// A request that ends does not wait out the bound.
-	clockWait = time.Hour
+	mgr.clockWait = time.Hour
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
 

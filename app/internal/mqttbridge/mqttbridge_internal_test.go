@@ -511,12 +511,11 @@ func (c *clockUpdater) count() int {
 
 // Right after boot NTP may not have set the clock, and the update check is refused. The
 // bridge asks again soon, not six hours later, and stops asking after clockRetries.
-//
-//nolint:paralleltest // swaps the package variable every bridge reads: clockRetry
 func TestBridgeUpdateCheckWaitsForTheClock(t *testing.T) {
-	defer func(d time.Duration) { clockRetry = d }(clockRetry)
+	t.Parallel()
 
-	clockRetry = 10 * time.Millisecond
+	const retry = 10 * time.Millisecond
+
 	sim := newSimSpeaker(t)
 	log := discard()
 
@@ -527,11 +526,12 @@ func TestBridgeUpdateCheckWaitsForTheClock(t *testing.T) {
 		mu:          sync.Mutex{}, unsetFor: 3, checks: 0,
 	}
 	cfg := testConfig(host, port, "soundtap/clk")
+	ctx := t.Context()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	bridge := New(sim, func() Config { return cfg }, updater, log)
+	bridge.clockRetry = retry
 
-	go New(sim, func() Config { return cfg }, updater, log).Run(ctx)
+	go bridge.Run(ctx)
 
 	waitFor(t, "update state once the clock is set", func() bool {
 		v, ok := broker.published("soundtap/clk/update/state")
@@ -552,10 +552,13 @@ func TestBridgeUpdateCheckWaitsForTheClock(t *testing.T) {
 	}
 	cfg2 := testConfig(host, port, "soundtap/never")
 
-	go New(sim, func() Config { return cfg2 }, never, log).Run(ctx)
+	bridge2 := New(sim, func() Config { return cfg2 }, never, log)
+	bridge2.clockRetry = retry
+
+	go bridge2.Run(ctx)
 
 	waitFor(t, "the retries to run out", func() bool { return never.count() == 1+clockRetries })
-	time.Sleep(20 * clockRetry)
+	time.Sleep(20 * retry)
 
 	if n := never.count(); n != 1+clockRetries {
 		t.Fatalf("%d update checks with a clock that is never set, want %d", n, 1+clockRetries)
@@ -1139,19 +1142,15 @@ func (v *volumeLog) SetVolume(ctx context.Context, level int) error {
 // and boot; the bridge ignores it and runs only commands sent live.
 // A connection the broker drops is reported as down and made again after reconnectDelay,
 // with the subscriptions, the announcement and the state sent again on the new one.
-//
-//nolint:paralleltest // swaps the package variable every bridge reads: reconnectDelay
 func TestBridgeReconnectsAfterALostConnection(t *testing.T) {
-	defer func(d time.Duration) { reconnectDelay = d }(reconnectDelay)
+	t.Parallel()
 
-	reconnectDelay = 200 * time.Millisecond
 	broker := newFakeBroker(t)
 	host, port := broker.addr()
 	cfg := testConfig(host, port, "soundtap/test")
 	bridge := New(newSimSpeaker(t), func() Config { return cfg }, nil, discard())
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	bridge.reconnectDelay = 200 * time.Millisecond
+	ctx := t.Context()
 
 	go bridge.Run(ctx)
 

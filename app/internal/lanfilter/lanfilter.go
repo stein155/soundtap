@@ -39,23 +39,10 @@ const (
 	retryAfter = time.Minute
 )
 
-// interfaces are the speaker's own links, the ones lan-allow.sh is called for: the Wi-Fi
-// station, wired Ethernet (ST20, ST300) and the setup AP. Not lo, the USB gadget (usb0) or
-// the ST20's internal link to its BCO.
-//
-//nolint:gochecknoglobals // a fixed list, read only
-var interfaces = []string{"eth0", "wlan0", "wlan1"}
-
 // minPrefix is the widest IPv6 prefix answered as a link's: a site gets a /48, a link a /64
 // (SLAAC needs one), and an address claiming a wider on-link prefix would let a router's
 // worth of the internet in, as a /0 lease would over IPv4 (lan-allow.sh refuses wider than /8).
 const minPrefix = 48
-
-// linkLocal is every link's own prefix; it is answered on each listed interface that has
-// an IPv6 address.
-//
-//nolint:gochecknoglobals // a constant prefix
-var linkLocal = netip.MustParsePrefix("fe80::/10")
 
 // Wanted reports whether profileFile names an image that loads the production filter. As
 // web.FirewallCheck: no file is a development host, "alpha" loads no ruleset, and a file
@@ -116,7 +103,10 @@ func (s *Sync) Run(ctx context.Context, interval time.Duration) {
 func (s *Sync) Once(ctx context.Context) {
 	byIface := map[string][]net.Addr{}
 
-	for _, name := range interfaces {
+	// The speaker's own links, the ones lan-allow.sh is called for: the Wi-Fi station, wired
+	// Ethernet (ST20, ST300) and the setup AP. Not lo, the USB gadget (usb0) or the ST20's
+	// internal link to its BCO.
+	for _, name := range [...]string{"eth0", "wlan0", "wlan1"} {
 		addrs, err := s.addrs(name)
 		if err == nil {
 			byIface[name] = addrs
@@ -193,8 +183,9 @@ func onLink(a net.Addr) (netip.Prefix, bool) {
 		return netip.Prefix{}, false
 	}
 
+	// Every link's own prefix is answered on each listed interface that has an IPv6 address.
 	if addr.IsLinkLocalUnicast() {
-		return linkLocal, true
+		return netip.MustParsePrefix("fe80::/10"), true
 	}
 
 	ones, bits := ipNet.Mask.Size()

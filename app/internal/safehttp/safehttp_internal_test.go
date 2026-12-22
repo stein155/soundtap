@@ -15,24 +15,22 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return fn(req) }
 
-//nolint:paralleltest // swaps package variables Do reads: now, clockPollInterval, clockWaitLimit
 func TestDoRetriesCertificateErrorAfterClockBecomesSane(t *testing.T) {
-	oldNow, oldPoll, oldLimit := now, clockPollInterval, clockWaitLimit
-
-	t.Cleanup(func() {
-		now, clockPollInterval, clockWaitLimit = oldNow, oldPoll, oldLimit
-	})
+	t.Parallel()
 
 	var clockReads atomic.Int32
 
-	now = func() time.Time {
-		if clockReads.Add(1) > 1 {
-			return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-		}
+	clk := clock{
+		now: func() time.Time {
+			if clockReads.Add(1) > 1 {
+				return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+			}
 
-		return time.Unix(0, 0)
+			return time.Unix(0, 0)
+		},
+		poll:  time.Millisecond,
+		limit: time.Second,
 	}
-	clockPollInterval, clockWaitLimit = time.Millisecond, time.Second
 
 	var requests int
 
@@ -53,7 +51,7 @@ func TestDoRetriesCertificateErrorAfterClockBecomesSane(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resp, err := Do(t.Context(), client, req)
+	resp, err := doOn(t.Context(), clk, client, req)
 	if err != nil {
 		t.Fatal(err)
 	}

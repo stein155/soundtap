@@ -52,9 +52,7 @@ const (
 // writes every lpmAliveEvery while it can still answer the processor (session.stuck). A
 // soundtapd that stops counting is killed and started again well within the processor's
 // ~60 s.
-//
-//nolint:gochecknoglobals // a test seam: tests write it in a temp dir
-var lpmAlivePath = "/run/soundtap/lpm.alive"
+const lpmAlivePath = "/run/soundtap/lpm.alive"
 
 // rebootMark is the persistent record of the last lpmReboot, written (and synced) before
 // the frame goes out, so the next boot can tell what happened.

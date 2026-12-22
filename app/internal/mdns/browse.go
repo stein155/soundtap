@@ -20,9 +20,12 @@ import (
 // resolveRetries are the waits before each new try at a resolve that failed while avahi still
 // reports the instance. A speaker whose answer is late once (an ST20 off-channel for a scan)
 // would otherwise be missing from the device list until the next browser refresh.
-//
-//nolint:gochecknoglobals // a fixed table
-var resolveRetries = []time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second}
+func resolveRetries() [resolveTries]time.Duration {
+	return [...]time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second}
+}
+
+// resolveTries is how many retries resolveRetries holds.
+const resolveTries = 3
 
 // maxResolving bounds the resolves in flight: each new instance avahi reports is resolved
 // on its own, and a flood of names must not become a flood of goroutines.
@@ -284,11 +287,11 @@ func (b *browser) resolved(ctx context.Context, result *lookup) {
 	if result.err != nil {
 		tries := b.tries[result.key]
 		b.r.note("not resolved: " + result.key.name + ": " + result.err.Error() +
-			" (try " + strconv.Itoa(tries+1) + " of " + strconv.Itoa(len(resolveRetries)+1) + ")")
+			" (try " + strconv.Itoa(tries+1) + " of " + strconv.Itoa(resolveTries+1) + ")")
 
-		if tries < len(resolveRetries) && ctx.Err() == nil {
+		if tries < resolveTries && ctx.Err() == nil {
 			b.tries[result.key] = tries + 1
-			b.resolve(ctx, result.key, resolveRetries[tries])
+			b.resolve(ctx, result.key, resolveRetries()[tries])
 		}
 
 		return

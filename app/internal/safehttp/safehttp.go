@@ -34,14 +34,21 @@ const (
 	tlsHandshakeTimeout = 10 * time.Second
 )
 
-// The clock Do waits on; tests replace them.
-//
-//nolint:gochecknoglobals // test seams: a test fakes the clock and shortens the waits
-var (
-	now               = time.Now
+// How often and how long Do waits for the wall clock to become credible.
+const (
 	clockPollInterval = 250 * time.Millisecond
 	clockWaitLimit    = 30 * time.Second
 )
+
+// clock is the wall clock Do waits on; tests fake it and shorten the waits.
+type clock struct {
+	now         func() time.Time
+	poll, limit time.Duration
+}
+
+func systemClock() clock {
+	return clock{now: time.Now, poll: clockPollInterval, limit: clockWaitLimit}
+}
 
 // errNotPublic: the dialer refused an address that is not globally reachable.
 var errNotPublic = errors.New("refusing to connect to non-public address")
@@ -49,13 +56,17 @@ var errNotPublic = errors.New("refusing to connect to non-public address")
 // Do retries one HTTPS request after an invalid wall clock becomes credible.
 // Speakers have no working RTC, so certificate validation can race boot-time NTP.
 func Do(ctx context.Context, client *http.Client, req *http.Request) (*http.Response, error) {
+	return doOn(ctx, systemClock(), client, req)
+}
+
+func doOn(ctx context.Context, clk clock, client *http.Client, req *http.Request) (*http.Response, error) {
 	resp, err := client.Do(req) //nolint:gosec // G704: fetching the caller's URL is the point; SafeTransport guards it
 	if err == nil {
 		return resp, nil
 	}
 
-	notBefore, behind := certificateNotYetValid(err)
-	if req.URL.Scheme != "https" || !behind || !waitForClock(ctx, notBefore) {
+	notBefore, behind := clk.certificateNotYetValid(err)
+	if req.URL.Scheme != "https" || !behind || !clk.waitFor(ctx, notBefore) {
 		return resp, fmt.Errorf("request: %w", err)
 	}
 
@@ -80,26 +91,26 @@ func Do(ctx context.Context, client *http.Client, req *http.Request) (*http.Resp
 	return resp, nil
 }
 
-func clockSane(notBefore time.Time) bool {
-	t := now()
+func (c clock) sane(notBefore time.Time) bool {
+	t := c.now()
 
 	return t.Year() >= 2020 && !t.Before(notBefore)
 }
 
-func certificateNotYetValid(err error) (time.Time, bool) {
+func (c clock) certificateNotYetValid(err error) (time.Time, bool) {
 	var invalid x509.CertificateInvalidError
 	if !errors.As(err, &invalid) || invalid.Reason != x509.Expired || invalid.Cert == nil {
 		return time.Time{}, false
 	}
 
-	return invalid.Cert.NotBefore, now().Before(invalid.Cert.NotBefore)
+	return invalid.Cert.NotBefore, c.now().Before(invalid.Cert.NotBefore)
 }
 
-func waitForClock(ctx context.Context, notBefore time.Time) bool {
-	ticker := time.NewTicker(clockPollInterval)
+func (c clock) waitFor(ctx context.Context, notBefore time.Time) bool {
+	ticker := time.NewTicker(c.poll)
 	defer ticker.Stop()
 
-	timer := time.NewTimer(clockWaitLimit)
+	timer := time.NewTimer(c.limit)
 	defer timer.Stop()
 
 	for {
@@ -109,7 +120,7 @@ func waitForClock(ctx context.Context, notBefore time.Time) bool {
 		case <-timer.C:
 			return false
 		case <-ticker.C:
-			if clockSane(notBefore) {
+			if c.sane(notBefore) {
 				return true
 			}
 		}

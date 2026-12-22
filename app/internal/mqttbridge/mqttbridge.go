@@ -21,6 +21,7 @@
 package mqttbridge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -139,6 +140,10 @@ type Bridge struct {
 	mu        sync.Mutex
 	connected bool
 	lastErr   string
+
+	// clockRetry and reconnectDelay, when set, stand in for the constants of that
+	// name; tests shorten them.
+	clockRetry, reconnectDelay time.Duration
 }
 
 // New builds a Bridge. cfgFn is read on every (re)connect so a settings change is
@@ -155,6 +160,9 @@ func New(sp Speaker, cfgFn func() Config, updater Updater, log *slog.Logger) *Br
 		mu:         sync.Mutex{},
 		connected:  false,
 		lastErr:    "",
+
+		clockRetry:     0,
+		reconnectDelay: 0,
 	}
 }
 
@@ -212,7 +220,7 @@ func (b *Bridge) Run(ctx context.Context) {
 			b.log.Warn("mqtt connection ended", "err", err)
 		}
 
-		if !b.wait(ctx, reconnectDelay) {
+		if !b.wait(ctx, cmp.Or(b.reconnectDelay, reconnectDelay)) {
 			return
 		}
 	}
@@ -266,17 +274,13 @@ func (b *Bridge) wait(ctx context.Context, delay time.Duration) bool {
 // errReload ends serve for a settings change; Run reconnects at once.
 var errReload = errors.New("mqtt settings reloaded")
 
-// clockRetry is how soon an update check refused for an unset clock runs again; a
-// variable for the tests.
-//
-//nolint:gochecknoglobals // a test seam: a test retries every 10 ms
-var clockRetry = time.Minute
-
-// reconnectDelay is how long the bridge waits after a lost or refused connection before
-// it reads the settings again and reconnects; a variable for the tests.
-//
-//nolint:gochecknoglobals // a test seam: a test reconnects after 200 ms
-var reconnectDelay = 15 * time.Second
+const (
+	// clockRetry is how soon an update check refused for an unset clock runs again.
+	clockRetry = time.Minute
+	// reconnectDelay is how long the bridge waits after a lost or refused connection
+	// before it reads the settings again and reconnects.
+	reconnectDelay = 15 * time.Second
+)
 
 // command is one inbound command message, queued for the session's command worker.
 type command struct {
@@ -451,7 +455,7 @@ func (b *Bridge) publishUntilEnd(ctx context.Context, client *mqtt.Client, sess 
 
 		if b.publishUpdateState(ctx, client, sess.topics) && retries < clockRetries {
 			retries++
-			clockRetryC = time.After(clockRetry)
+			clockRetryC = time.After(cmp.Or(b.clockRetry, clockRetry))
 		}
 	}
 	checkUpdate()

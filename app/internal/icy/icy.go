@@ -154,9 +154,11 @@ func DecodeText(text string) string {
 	var out strings.Builder
 	out.Grow(len(text))
 
+	c1 := win1252C1()
+
 	for index := range len(text) {
-		if r, ok := win1252[text[index]]; ok {
-			out.WriteRune(r)
+		if b := text[index]; b >= c1Start && b <= c1End && c1[b-c1Start] != 0 {
+			out.WriteRune(c1[b-c1Start])
 		} else {
 			// Bytes outside the 0x80–0x9F block map straight to the matching
 			// Unicode code point (Latin-1 == the low Unicode range).
@@ -189,8 +191,9 @@ func undoMojibake(text string) (string, bool) {
 	return string(raw), true
 }
 
-// The end of Windows-1252's 0x80–0x9F block, and of Latin-1.
+// Windows-1252's 0x80–0x9F block, and the end of Latin-1.
 const (
+	c1Start   = 0x80
 	c1End     = 0x9F
 	latin1End = 0xFF
 )
@@ -198,9 +201,10 @@ const (
 // win1252Byte is the Windows-1252 byte for a rune; found is false for runes the code
 // page does not have.
 func win1252Byte(char rune) (byte, bool) {
-	for code, mapped := range win1252 {
-		if mapped == char {
-			return code, true
+	c1 := win1252C1()
+	for index := range byte(len(c1)) {
+		if c1[index] != 0 && c1[index] == char {
+			return c1Start + index, true
 		}
 	}
 
@@ -211,15 +215,14 @@ func win1252Byte(char rune) (byte, bool) {
 	return 0, false
 }
 
-// win1252 holds the Windows-1252 code points that differ from Latin-1, all in
-// the 0x80–0x9F range (curly quotes, dashes, the euro sign, and friends).
-//
-//nolint:gochecknoglobals // a read-only lookup table: the code page itself, built once
-var win1252 = map[byte]rune{
-	0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡',
-	0x88: 'ˆ', 0x89: '‰', 0x8A: 'Š', 0x8B: '‹', 0x8C: 'Œ', 0x8E: 'Ž', 0x91: '‘',
-	0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜',
-	0x99: '™', 0x9A: 'š', 0x9B: '›', 0x9C: 'œ', 0x9E: 'ž', 0x9F: 'Ÿ',
+// win1252C1 holds the Windows-1252 code points that differ from Latin-1, all in the
+// 0x80–0x9F range (curly quotes, dashes, the euro sign, and friends), indexed from 0x80;
+// zero marks the five bytes the code page leaves undefined.
+func win1252C1() [c1End - c1Start + 1]rune {
+	return [...]rune{
+		'€', 0, '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', 0, 'Ž', 0,
+		0, '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', 0, 'ž', 'Ÿ',
+	}
 }
 
 // SplitArtistTitle splits a StreamTitle on the first " - " into artist and

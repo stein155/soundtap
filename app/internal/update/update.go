@@ -68,9 +68,7 @@ var ErrClockNotSet = errors.New("the speaker's clock is not set yet")
 // How long a release check waits for the clock's first sync, and how often it looks. A
 // check soon after boot gets the sync that is about to land; a speaker without NTP gets
 // ErrClockNotSet, not a request that hangs.
-//
-//nolint:gochecknoglobals // test seams: tests wait 100 ms and poll every millisecond
-var (
+const (
 	clockWait = 3 * time.Second
 	clockPoll = 250 * time.Millisecond
 )
@@ -95,6 +93,8 @@ type Manager struct {
 	// clockSynced reports whether NTP has set the clock since boot (clocksync.Synced); a
 	// field so the tests can give the signal.
 	clockSynced func() bool
+	// clockWait and clockPoll bound that wait; tests shorten them.
+	clockWait, clockPoll time.Duration
 	// keys verify the Core release signature.
 	keys []string
 }
@@ -120,7 +120,7 @@ func New(version string, log *slog.Logger) *Manager {
 		version: version, log: log, client: &http.Client{Timeout: apiTimeout, Transport: safehttp.SafeTransport()},
 		core: nil, relMu: sync.Mutex{}, rels: nil, relsAt: time.Time{},
 		coreDownload: &http.Client{Timeout: coreDownloadTimeout, Transport: safehttp.SafeTransport()},
-		clockSynced:  clocksync.Synced, keys: release.PublicKeys(),
+		clockSynced:  clocksync.Synced, clockWait: clockWait, clockPoll: clockPoll, keys: release.PublicKeys(),
 	}
 }
 
@@ -396,7 +396,7 @@ func (m *Manager) coreSignature(ctx context.Context, base, tag string) (string, 
 	return sig, statement, nil
 }
 
-// clockSet waits up to clockWait for the clock's first NTP sync since boot and returns
+// clockSet waits up to m.clockWait for the clock's first NTP sync since boot and returns
 // ErrClockNotSet if it does not come, or ctx ends first. Only on a speaker: anywhere else
 // the host keeps its own clock and clock.sh never runs.
 func (m *Manager) clockSet(ctx context.Context) error {
@@ -404,10 +404,10 @@ func (m *Manager) clockSet(ctx context.Context) error {
 		return nil
 	}
 
-	deadline := time.NewTimer(clockWait)
+	deadline := time.NewTimer(m.clockWait)
 	defer deadline.Stop()
 
-	poll := time.NewTicker(clockPoll)
+	poll := time.NewTicker(m.clockPoll)
 	defer poll.Stop()
 
 	for {

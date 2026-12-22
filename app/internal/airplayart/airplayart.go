@@ -29,10 +29,10 @@ const (
 	tmpSuffix    = ".tmp"
 )
 
-//nolint:gochecknoglobals // constant byte signatures
-var (
-	jpegMagic = []byte{0xff, 0xd8, 0xff}
-	pngMagic  = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
+// The byte signatures kind looks for.
+const (
+	jpegMagic = "\xff\xd8\xff"
+	pngMagic  = "\x89PNG\r\n\x1a\n"
 )
 
 // Store is the one cover on disk and what names it.
@@ -57,9 +57,9 @@ func New(file string) *Store {
 // given a picture, never something it could run.
 func kind(data []byte) string {
 	switch {
-	case bytes.HasPrefix(data, jpegMagic):
+	case bytes.HasPrefix(data, []byte(jpegMagic)):
 		return "image/jpeg"
-	case bytes.HasPrefix(data, pngMagic):
+	case bytes.HasPrefix(data, []byte(pngMagic)):
 		return "image/png"
 	default:
 		return ""

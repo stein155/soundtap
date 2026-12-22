@@ -107,14 +107,17 @@ func lpmSourceName(source uint32) string {
 	}[source]
 }
 
-// lpmKeys maps the processor's key codes to SoundTap's, read from A4VServer's
-// translation table: the six presets, power and transport.
-//
-//nolint:gochecknoglobals // a lookup table, built once and only read
-var lpmKeys = map[uint32]string{ // the key names soundtapd uses on every model
-	0x1a: "STOP", 0x41: "PRESET_1", 0x42: "PRESET_2", 0x43: "PRESET_3", 0x44: "PRESET_4",
-	0x45: "PRESET_5", 0x46: "PRESET_6", 0x4c: "POWER", 0x55: "PLAY", 0x56: "PAUSE",
-	0x59: "PREV_TRACK", 0x5a: "NEXT_TRACK",
+// lpmKeyName maps the processor's key codes to SoundTap's, read from A4VServer's
+// translation table: the six presets, power and transport. The names are the ones
+// soundtapd uses on every model.
+func lpmKeyName(code uint32) (string, bool) {
+	name, ok := map[uint32]string{
+		0x1a: "STOP", 0x41: "PRESET_1", 0x42: "PRESET_2", 0x43: "PRESET_3", 0x44: "PRESET_4",
+		0x45: "PRESET_5", 0x46: "PRESET_6", 0x4c: "POWER", 0x55: "PLAY", 0x56: "PAUSE",
+		0x59: "PREV_TRACK", 0x5a: "NEXT_TRACK",
+	}[code]
+
+	return name, ok
 }
 
 // lpmKeyEvent hands a 0x05 frame's key to keys, with its producer (the bar's remote is
@@ -132,7 +135,7 @@ func lpmKeyEvent(keys Keys, frame []byte) {
 // key SoundTap knows in a state it acts on. Held states are left out, as the button
 // handler times holds itself.
 func lpmKeyOf(frame []byte) (string, bool, bool) {
-	key, ok := lpmKeys[binary.BigEndian.Uint32(frame[0x10:])]
+	key, ok := lpmKeyName(binary.BigEndian.Uint32(frame[0x10:]))
 	switch binary.BigEndian.Uint32(frame[0x14:]) {
 	case lpmKeyPressed, lpmKeyPressedToo:
 		return key, true, ok

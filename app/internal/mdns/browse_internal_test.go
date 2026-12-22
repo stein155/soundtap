@@ -66,7 +66,7 @@ func TestFlappingNamesCannotPileUpResolves(t *testing.T) {
 }
 
 // A resolve that times out is tried again while avahi still reports the instance, up to
-// len(resolveRetries) times; a success ends the tries, and a new report starts them over.
+// resolveTries times; a success ends the tries, and a new report starts them over.
 func TestAFailedResolveIsTriedAgain(t *testing.T) {
 	t.Parallel()
 
@@ -85,7 +85,7 @@ func TestAFailedResolveIsTriedAgain(t *testing.T) {
 
 	brw.resolve(ctx, key, time.Hour)
 
-	for try := 1; try <= len(resolveRetries); try++ {
+	for try := 1; try <= resolveTries; try++ {
 		brw.resolved(ctx, &lookup{key: key, gen: brw.pending[key], browser: "/b", res: none, err: timeout})
 
 		if _, retrying := brw.pending[key]; !retrying || brw.tries[key] != try {
