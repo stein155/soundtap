@@ -36,12 +36,6 @@ type clockTrim struct {
 // not drift.
 const trimFloor = 2
 
-type clockTrim struct {
-	ref  int // the first window's lowest queue, at least 1; 0 until that window ends
-	low  int // the lowest queue so far in this window
-	seen int // blocks so far in this window
-}
-
 // trimWindow is how many blocks one window takes: 5 s. snapclient's 50 ms writes and the
 // DAC's 80 ms periods each swing the queue by a few blocks; over 5 s the lowest point is
 // steady.
