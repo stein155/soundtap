@@ -1810,7 +1810,8 @@ func TestFollowIsOneWrite(t *testing.T) {
 }
 
 // The leader asks each follower how long its chain is and hands that to snapserver as
-// the client's latency; a follower already within latencyStep is left alone.
+// the client's latency; a follower less than LatencyStep off is walked a step, one less
+// than 3 ms off is left alone.
 func TestLeaderSyncsFollowerLatency(t *testing.T) {
 	t.Parallel()
 
@@ -1856,8 +1857,16 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 	status.Groups[0].Clients[1].Config.Latency = 405
 	multiroom.SyncLatencies(context.Background(), leader.groupEnv(), status)
 
+	if len(fake.latency) != 1 || fake.latency["st10"] != 406 {
+		t.Fatalf("a follower 7 ms off was not walked a step: %v", fake.latency)
+	}
+
+	fake.latency = nil
+	status.Groups[0].Clients[1].Config.Latency = 410
+	multiroom.SyncLatencies(context.Background(), leader.groupEnv(), status)
+
 	if len(fake.latency) != 0 {
-		t.Fatalf("a follower 7 ms off was re-synced: %v", fake.latency)
+		t.Fatalf("a follower 2 ms off was moved: %v", fake.latency)
 	}
 
 	// The leader's delay holds whole 20 ms blocks; what it misses goes on every

@@ -121,3 +121,48 @@ func TestFollowerLatencyAddsTheLeadersTrim(t *testing.T) {
 		}
 	}
 }
+
+// An offset of LatencyStep or more is taken at once; a smaller one of latencyWalk or more
+// is walked off a millisecond per tick, which snapclient takes without a hard sync; less
+// is left alone.
+func TestNextLatencyWalksSmallOffsets(t *testing.T) {
+	t.Parallel()
+
+	for _, step := range []struct {
+		current, want, next int
+		change              bool
+	}{
+		{current: 380, want: 380, next: 380, change: false},
+		{current: 380, want: 382, next: 380, change: false},
+		{current: 380, want: 378, next: 380, change: false},
+		{current: 380, want: 383, next: 381, change: true},
+		{current: 380, want: 389, next: 381, change: true},
+		{current: 380, want: 371, next: 379, change: true},
+		{current: 380, want: 390, next: 390, change: true},
+		{current: 380, want: 370, next: 370, change: true},
+		{current: 0, want: 377, next: 377, change: true},
+	} {
+		next, change := NextLatency(step.current, step.want)
+		if next != step.next || change != step.change {
+			t.Errorf("NextLatency(%d, %d) = %d, %t, want %d, %t",
+				step.current, step.want, next, change, step.next, step.change)
+		}
+	}
+
+	// A drift of 3 ms a minute, at the 3 s tick, never reaches a jump.
+	current, want := 380, 380.0
+	for tick := range 20 * 60 / 3 {
+		want -= 3.0 / 20
+		next, _ := NextLatency(current, int(want))
+
+		if next-current >= LatencyStep || current-next >= LatencyStep {
+			t.Fatalf("tick %d: drift jumped the latency from %d to %d", tick, current, next)
+		}
+
+		current = next
+	}
+
+	if current > int(want)+latencyWalk {
+		t.Fatalf("after 20 minutes of drift the latency is %d, want within %d of %d", current, latencyWalk, int(want))
+	}
+}

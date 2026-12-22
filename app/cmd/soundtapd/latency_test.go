@@ -280,11 +280,15 @@ func (p *meterPair) window(leaderWindow, followerWindow, leaderTrue, followerTru
 	p.follower.publish(followerWindow,
 		chainOut{unhold: func() {}, delay: new(leaderDelay), downstream: &p.followerOut, log: quiet})
 
-	latency := multiroom.FollowerLatency(int(p.followerOut.Read()/time.Millisecond), p.leaderOut.Trim())
+	// One SyncLatencies tick per window, where a speaker has one or two (3 s ticks, 5 s
+	// windows); only a jump is a hard sync, a walk step is not counted.
+	latency, _ := multiroom.NextLatency(p.applied,
+		multiroom.FollowerLatency(int(p.followerOut.Read()/time.Millisecond), p.leaderOut.Trim()))
 	if diff := latency - p.applied; diff <= -multiroom.LatencyStep || diff >= multiroom.LatencyStep {
-		p.applied = latency
 		p.changes++
 	}
+
+	p.applied = latency
 
 	needed := followerLatency(followerTrue) + leaderTrim(leaderTrue, p.blocks.Load())
 
@@ -402,15 +406,16 @@ func replaySoak(t *testing.T, name string) []int {
 	return applied
 }
 
-// latencyChange is one change of the latency the leader set: at which window, by how much.
+// latencyChange is one jump of the latency the leader set: at which window, by how much.
 type latencyChange struct{ window, by int }
 
+// latencyChanges are the jumps in applied, each a hard sync; walk steps are left out.
 func latencyChanges(applied []int) []latencyChange {
 	var changes []latencyChange
 
 	for i := 1; i < len(applied); i++ {
-		if applied[i] != applied[i-1] {
-			changes = append(changes, latencyChange{i, applied[i] - applied[i-1]})
+		if by := applied[i] - applied[i-1]; by >= multiroom.LatencyStep || by <= -multiroom.LatencyStep {
+			changes = append(changes, latencyChange{i, by})
 		}
 	}
 

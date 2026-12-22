@@ -28,9 +28,10 @@ func TestSnapserverStateKeptOnlyWhenMoreThanLastSeenChanges(t *testing.T) {
 
 		return string(data)
 	}
-	first := `{"id":"x","lastSeen":{"sec":1,"usec":2},"volume":{"percent":100}}`
-	seenAgain := `{"id":"x","lastSeen":{"sec":31,"usec":7},"volume":{"percent":100}}`
-	newVolume := `{"id":"x","lastSeen":{"sec":61,"usec":7},"volume":{"percent":40}}`
+	first := `{"id":"x","lastSeen":{"sec":1,"usec":2},"latency":380,"volume":{"percent":100}}`
+	seenAgain := `{"id":"x","lastSeen":{"sec":31,"usec":7},"latency":380,"volume":{"percent":100}}`
+	newLatency := `{"id":"x","lastSeen":{"sec":46,"usec":7},"latency":381,"volume":{"percent":100}}`
+	newVolume := `{"id":"x","lastSeen":{"sec":61,"usec":7},"latency":381,"volume":{"percent":40}}`
 
 	var (
 		last []byte
@@ -49,6 +50,13 @@ func TestSnapserverStateKeptOnlyWhenMoreThanLastSeenChanges(t *testing.T) {
 	last, err = keepSnapserverOnce(run, keep, last)
 	if err != nil || kept() != first {
 		t.Fatalf("a lastSeen-only change reached flash: %v %q", err, kept())
+	}
+
+	write(newLatency)
+
+	last, err = keepSnapserverOnce(run, keep, last)
+	if err != nil || kept() != first {
+		t.Fatalf("a latency-only change reached flash: %v %q", err, kept())
 	}
 
 	write(newVolume)

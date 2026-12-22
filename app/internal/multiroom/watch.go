@@ -78,8 +78,36 @@ func MuteAnchor(ctx context.Context, env *Env, status snapcast.Status) {
 	}
 }
 
-// LatencyStep is the smallest correction worth sending: each one makes snapclient re-sync.
+// LatencyStep is the smallest correction sent at once. Each one makes snapclient hard sync:
+// it drops or inserts audio, a short dip with snapcast patch 0003.
 const LatencyStep = 10
+
+// A smaller offset of latencyWalk ms or more is walked off latencyWalkStep ms per tick
+// instead. snapclient takes a change that keeps its 5 s median under 5 ms and its 25 s
+// median under 2 ms by resampling, at up to 0.5 ms a second, without a hard sync; 1 ms per
+// 3 s tick stays under that (tools/dev/snapclient-resync). A follower's DAC drifting
+// against snapclient's clock moved its chain about 3 ms a minute (ST20, 2026-12-22): sent
+// in steps of LatencyStep, that was a hard sync every 3 to 8 minutes.
+const (
+	latencyWalk     = 3
+	latencyWalkStep = 1
+)
+
+// NextLatency is the latency, in ms, to set on a follower that has current and should have
+// want, and whether it differs from current: want at once when it is LatencyStep or more
+// off, otherwise a walk step towards it.
+func NextLatency(current, want int) (int, bool) {
+	switch diff := want - current; {
+	case diff >= LatencyStep || diff <= -LatencyStep:
+		return want, true
+	case diff >= latencyWalk:
+		return current + latencyWalkStep, true
+	case diff <= -latencyWalk:
+		return current - latencyWalkStep, true
+	default:
+		return current, false
+	}
+}
 
 // Bounds of the calls a WatchMultiroom tick makes.
 const (
@@ -115,9 +143,8 @@ func SyncLatencies(ctx context.Context, env Env, status snapcast.Status) {
 				continue
 			}
 
-			latency := FollowerLatency(downstream, trim)
-
-			if diff := latency - client.Config.Latency; diff > -LatencyStep && diff < LatencyStep {
+			latency, change := NextLatency(client.Config.Latency, FollowerLatency(downstream, trim))
+			if !change {
 				continue
 			}
 
@@ -125,10 +152,12 @@ func SyncLatencies(ctx context.Context, env Env, status snapcast.Status) {
 			err = env.Snapcast.SetLatency(setCtx, client.ID, latency)
 
 			cancel()
-			// Each change is a hard sync, a short dip, on the follower: log it so a dip the
-			// owner hears can be matched to one.
-			env.Log.Info("set follower latency", "client", client.ID,
-				"from", client.Config.Latency, "to", latency, "err", err)
+			// A jump is a hard sync, a short dip, on the follower: log it so a dip the owner
+			// hears can be matched to one. Walk steps are only logged when they fail.
+			if jump := latency - client.Config.Latency; err != nil || jump >= LatencyStep || jump <= -LatencyStep {
+				env.Log.Info("set follower latency", "client", client.ID,
+					"from", client.Config.Latency, "to", latency, "err", err)
+			}
 		}
 	}
 }

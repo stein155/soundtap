@@ -135,8 +135,11 @@ ahead of its leader, and the fixed ticker anywhere from 10 to 60 ms. The leader 
 own output by `1000 ms (Snapcast buffer) + backlog − sink`, in 20 ms Mixer blocks, moving it
 only when the target is two blocks or more away, because each move drops or repeats PCM. What
 those blocks miss, up to 30 ms either way, is the leader's trim: it sets each client's Snapcast
-latency to the report plus the trim, resent when it is 10 ms or more off, so a follower meets
-the leader to within that step rather than to the leader's blocks. The Snapcast buffer is
+latency to the report plus the trim: at once when it is 10 ms or more off, since snapclient
+hard syncs on that, and 1 ms per 3 s tick when it is 3 ms or more off, which snapclient takes
+by resampling. A follower's DAC drifts against snapclient's clock; walked like that, the drift
+costs no hard sync, and a follower meets the leader to within a few ms rather than to the
+leader's blocks. The Snapcast buffer is
 1000 ms, Snapcast's own default: what is left after a follower's latency is all its Wi-Fi
 headroom. A follower's source is already paced by snapclient, so its Mixer uses
 the short refill target instead of the full prebuffer while the source is MULTIROOM.

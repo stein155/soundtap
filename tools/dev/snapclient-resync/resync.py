@@ -8,6 +8,10 @@ source bus (snapclientArgs). Each Client.SetLatency moves the client's buffer, a
 sync that follows drops or inserts audio. A step between two output frames larger than the
 sine's own steepest step, with margin for snapclient's resampler and its one-frame soft
 corrections, is a click.
+
+Then the latency walks 10 ms up and back down 1 ms per 3 s tick, as a leader follows a
+follower's drifting DAC (multiroom.NextLatency): snapclient must take each step by
+resampling, without a hard sync.
 """
 
 import json
@@ -31,6 +35,8 @@ STEEPEST = AMP * 32767 * 2 * math.pi * HZ / OUT_RATE  # the sine's largest step 
 CLICK = 4 * STEEPEST
 SETTLE = 8.0  # s from a change until the next: the short buffer fills, the sync is done
 LATENCIES = (40, 0, 40, 0)  # ms, as a leader sends them
+WALK = (*range(1, 11), *range(9, -1, -1))  # ms, one step per tick
+WALK_TICK = 3.0  # s, the leader's WatchMultiroom tick
 
 
 def writer() -> None:
@@ -60,6 +66,12 @@ def set_latency(latency: int) -> None:
     if '"result"' not in reply:
         msg = f"SetLatency {latency}: {reply.strip()}"
         raise RuntimeError(msg)
+
+
+def hard_syncs() -> int:
+    """How many hard syncs snapclient has logged so far."""
+    return sum(1 for line in CLIENT_LOG.read_text().splitlines()
+               if "pShortBuffer" in line or "pMiniBuffer" in line or "pBuffer" in line or "abs(age" in line)
 
 
 def clicks(start_s: float) -> list[tuple[float, int]]:
@@ -99,18 +111,23 @@ def main() -> int:
     for latency in LATENCIES:
         set_latency(latency)
         time.sleep(SETTLE)
+    syncs = hard_syncs()
+    for latency in WALK:
+        set_latency(latency)
+        time.sleep(WALK_TICK)
+    time.sleep(SETTLE)
+    walk_syncs = hard_syncs() - syncs
     cli.terminate()
     srv.terminate()
     cli.wait(5)
     srv.wait(5)
 
-    syncs = sum(1 for line in CLIENT_LOG.read_text().splitlines()
-                if "pShortBuffer" in line or "pMiniBuffer" in line or "pBuffer" in line or "abs(age" in line)
     found = clicks(start)
     for t, step in found:
         print(f"click at {t:.3f} s: step {step} (the sine steps at most {STEEPEST:.0f})")
-    ok = syncs >= len(LATENCIES) and not found
-    print(f"{len(LATENCIES)} latency changes, {syncs} hard syncs, {len(found)} clicks: {'PASS' if ok else 'FAIL'}")
+    ok = syncs >= len(LATENCIES) and walk_syncs == 0 and not found
+    print(f"{len(LATENCIES)} latency changes, {syncs} hard syncs; {len(WALK)} walk steps, {walk_syncs} hard syncs;"
+          f" {len(found)} clicks: {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1
 
 

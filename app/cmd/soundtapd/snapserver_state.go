@@ -22,8 +22,9 @@ import (
 // snapserver keeps its clients and groups in server.json and rewrites the whole file
 // each time a client's lastSeen moves: every 15 to 30 s, all day. On the flash volume
 // that was the one steady writer. So snapserver writes to tmpfs, and the file is kept on
-// flash only when something other than lastSeen changed (a client's volume, mute,
-// latency or group).
+// flash only when something other than lastSeen or a latency changed (a client's volume,
+// mute or group). A leader sets its followers' latencies anew while they listen, a
+// millisecond at a time as a follower's DAC drifts (multiroom.NextLatency).
 const (
 	snapserverDataDir = "/run/soundtap/snapserver" // datadir in /etc/snapserver.conf; snapserverKeepDir is in home.go
 	snapserverState   = "server.json"
@@ -38,7 +39,8 @@ const (
 	snapserverSharedMode = 0o666
 )
 
-var snapserverLastSeen = regexp.MustCompile(`"lastSeen":\{[^}]*\}`)
+// snapserverChurn is what snapserver changes all the time, which flash does not keep.
+var snapserverChurn = regexp.MustCompile(`"lastSeen":\{[^}]*\}|"latency":-?\d+`)
 
 // seedSnapserverState puts the kept server.json in snapserver's datadir after a boot.
 // After a soundtapd restart the tmpfs copy is newer and stays, unless the kept copy is
@@ -84,11 +86,11 @@ func seedSnapserverState(run, keep string, log *slog.Logger) {
 	}
 }
 
-// keepSnapserverState copies server.json to flash when it changed apart from lastSeen.
+// keepSnapserverState copies server.json to flash when it changed apart from snapserverChurn.
 func keepSnapserverState(ctx context.Context, run, keep string, log *slog.Logger) {
 	// No kept copy (or an unreadable one) compares unequal, so the first change is kept.
 	kept, _ := os.ReadFile(filepath.Join(keep, snapserverState))
-	last := snapserverLastSeen.ReplaceAll(kept, nil)
+	last := snapserverChurn.ReplaceAll(kept, nil)
 
 	ticker := time.NewTicker(snapserverKeepAge)
 	defer ticker.Stop()
@@ -113,7 +115,7 @@ func keepSnapserverState(ctx context.Context, run, keep string, log *slog.Logger
 var errSnapserverStatePartial = errors.New("snapserver state is not whole JSON yet; kept copy left as it is")
 
 // keepSnapserverOnce writes run's server.json to keep when it differs from last, the
-// kept copy without lastSeen, and returns the new last.
+// kept copy without snapserverChurn, and returns the new last.
 func keepSnapserverOnce(run, keep string, last []byte) ([]byte, error) {
 	data, err := os.ReadFile(filepath.Join(run, snapserverState))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -124,7 +126,7 @@ func keepSnapserverOnce(run, keep string, last []byte) ([]byte, error) {
 		return last, fmt.Errorf("read snapserver state: %w", err)
 	}
 
-	now := snapserverLastSeen.ReplaceAll(data, nil)
+	now := snapserverChurn.ReplaceAll(data, nil)
 	if bytes.Equal(now, last) {
 		return last, nil
 	}
