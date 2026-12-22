@@ -136,19 +136,14 @@ const (
 	lostPhoneGap   = 30 * time.Second
 )
 
-// recallingPhone keeps to one recall at a time.
-//
-//nolint:gochecknoglobals // process-wide state: every lost link's recall checks it
-var recallingPhone atomic.Bool
-
 // recallLostPhone calls the phones back after a link timed out while Bluetooth is still the
 // source, a bounded number of times; bt-ctl.sh returns at once when a phone is back. One
-// recall runs at a time.
-func recallLostPhone(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
-	if !recallingPhone.CompareAndSwap(false, true) {
+// recall runs at a time: recalling is set while one does.
+func recallLostPhone(ctx context.Context, speaker *speakerstate.Speaker, recalling *atomic.Bool, log *slog.Logger) {
+	if !recalling.CompareAndSwap(false, true) {
 		return
 	}
-	defer recallingPhone.Store(false)
+	defer recalling.Store(false)
 
 	for range lostPhoneTries {
 		if speaker.StatusSnapshot().Source != sourceBluetooth {

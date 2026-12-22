@@ -319,8 +319,8 @@ type audioWiring struct {
 // player, buttons, panel and UPnP. It returns the pump's health for the watchdog.
 func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wiring.chime, wiring.eventChime = wireChimes(ctx, wiring.web, wiring.sp, wiring.port)
-	router := newSourceRouter()
-	tap := wireAudioPath(ctx, wiring, router)
+	router, pack := newSourceRouter(), new(batteryPack)
+	tap := wireAudioPath(ctx, wiring, router, pack)
 	wireSpotify(ctx, wiring, &tap)
 	wireSourceSwitch(ctx, wiring.sp, &tap, wiring.log)
 	wireBluetoothYield()
@@ -328,14 +328,14 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 		yieldFollow(func() string { return wiring.sp.StatusSnapshot().Source })
 	}, nil)
 	startAudioLoops(ctx, wiring, &tap, router)
-	startPanel(ctx, wiring)
+	startPanel(ctx, wiring, pack)
 
 	return tap.Health
 }
 
 // wireAudioPath starts the arbiter and hooks up channel, multiroom and source changes.
 // The returned tap is a no-op when the arbiter could not start.
-func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRouter) audioTap {
+func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRouter, pack *batteryPack) audioTap {
 	speaker, webSrv, set, log := wiring.sp, wiring.web, wiring.set, wiring.log
 	// Audio arbiter: single DAC writer + announcement ducking.
 	//nolint:contextcheck // the leave runs on its own past a source change; web.LeaveFollow takes no context
@@ -394,7 +394,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 		WantAnchor:        anchor.Want,
 		EventChime:        wiring.eventChime,
 		AmpFault:          wiring.amp.faulted,
-		Battery:           batteryStatus,
+		Battery:           pack.status,
 	})
 	goSafe("watchMultiroom", func() { webSrv.WatchMultiroom(ctx, watchMultiroomEvery) })
 	goSafe("watchLeader", func() { webSrv.WatchLeader(ctx, watchLeaderEvery) })
@@ -609,7 +609,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 
 // startPanel wires the front panel and everything user-facing: chords, chimes,
 // buttons, IR, LEDs, display, subprocesses, UPnP and the amp fault watch.
-func startPanel(ctx context.Context, wiring *audioWiring) {
+func startPanel(ctx context.Context, wiring *audioWiring, pack *batteryPack) {
 	speaker, webSrv, set, disp, log := wiring.sp, wiring.web, wiring.set, wiring.disp, wiring.log
 	feedback := panelFeedback(disp)
 	chords := panelChords(ctx, wiring, feedback)
@@ -640,7 +640,7 @@ func startPanel(ctx context.Context, wiring *audioWiring) {
 
 	if board.Battery { // before Run, which reads it every frame
 		frontPanel.Battery = func() (int, bool, bool) {
-			status, ok := batteryStatus()
+			status, ok := pack.status()
 
 			return status.Level, status.Charging, ok && status.Present
 		}
@@ -661,7 +661,7 @@ func startPanel(ctx context.Context, wiring *audioWiring) {
 	}
 
 	if board.Battery {
-		goSafe("battery", func() { runBattery(ctx, log.With("comp", "battery")) })
-		goSafe("batteryUI", func() { runBatteryUI(ctx, speaker, log.With("comp", "battery")) })
+		goSafe("battery", func() { runBattery(ctx, pack, log.With("comp", "battery")) })
+		goSafe("batteryUI", func() { runBatteryUI(ctx, speaker, pack, log.With("comp", "battery")) })
 	}
 }

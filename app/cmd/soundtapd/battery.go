@@ -27,14 +27,14 @@ const (
 	chargerLevelFile = "/mnt/nv/charger_active_level"
 )
 
-// batteryMonitor is the running monitor, nil until runBattery opened the pack.
-//
-//nolint:gochecknoglobals // process-wide state: runBattery stores it, /api/health reads it
-var batteryMonitor atomic.Pointer[battery.Monitor]
+// batteryPack is the running monitor, nil until runBattery opened the pack.
+type batteryPack struct {
+	monitor atomic.Pointer[battery.Monitor]
+}
 
-// batteryStatus is the pack as last read, for /api/health; false on a model without one.
-func batteryStatus() (battery.Status, bool) {
-	if monitor := batteryMonitor.Load(); monitor != nil {
+// status is the pack as last read, for the panel; false on a model without one.
+func (p *batteryPack) status() (battery.Status, bool) {
+	if monitor := p.monitor.Load(); monitor != nil {
 		return monitor.Status(), true
 	}
 
@@ -44,7 +44,7 @@ func batteryStatus() (battery.Status, bool) {
 }
 
 // runBattery watches the Portable's pack until ctx ends. A model without one never calls it.
-func runBattery(ctx context.Context, log *slog.Logger) {
+func runBattery(ctx context.Context, pack *batteryPack, log *slog.Logger) {
 	bus, err := battery.OpenSMBus(batteryBus, batteryAddr)
 	if err != nil {
 		log.Error("battery: no gauge", "err", err)
@@ -91,7 +91,7 @@ func runBattery(ctx context.Context, log *slog.Logger) {
 	}
 
 	monitor := battery.New(cfg)
-	batteryMonitor.Store(monitor)
+	pack.monitor.Store(monitor)
 
 	err = monitor.Run(ctx)
 	if err != nil {

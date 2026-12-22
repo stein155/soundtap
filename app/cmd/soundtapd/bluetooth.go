@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/bluez"
@@ -34,6 +35,8 @@ func bluetoothAgent(
 		return nil
 	}
 
+	var recalling atomic.Bool // one recall of a lost phone at a time
+
 	agent := bluez.New(log.With("comp", "bt-agent"), names.forBluetooth, bluez.Hooks{
 		WantTrack: func() bool { return speaker.StatusSnapshot().Source == sourceBluetooth },
 		SetTrack: func(phone string, track bluez.Track) {
@@ -42,7 +45,7 @@ func bluetoothAgent(
 		PlayerStatus: speaker.BluetoothStatusChanged,
 		PhoneChanged: speaker.BluetoothPhoneChanged,
 		Paired:       func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) },
-		LinkLost:     func() { recallLostPhone(ctx, speaker, log) },
+		LinkLost:     func() { recallLostPhone(ctx, speaker, &recalling, log) },
 		PhoneLeft: btstandby.WhenPhoneLeft(ctx, speaker,
 			func() (bool, bool) { return bluetoothPhoneConnection(ctx) },
 			func() bool { return firmwareActive.Load() || bcoUpdating() },

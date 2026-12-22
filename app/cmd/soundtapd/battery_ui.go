@@ -77,7 +77,7 @@ func (u *batteryUI) step(now time.Time, reading battery.Status, status *speakers
 
 // runBatteryUI shows the Portable's charger changes and a low battery on the panel, and puts
 // an idle speaker on battery in standby after stock's 20 minutes.
-func runBatteryUI(ctx context.Context, speaker *speakerstate.Speaker, log *slog.Logger) {
+func runBatteryUI(ctx context.Context, speaker *speakerstate.Speaker, pack *batteryPack, log *slog.Logger) {
 	var state batteryUI
 
 	ticker := time.NewTicker(batteryUIPoll)
@@ -90,7 +90,7 @@ func runBatteryUI(ctx context.Context, speaker *speakerstate.Speaker, log *slog.
 		case <-ticker.C:
 		}
 
-		reading, ok := batteryStatus()
+		reading, ok := pack.status()
 		if !ok {
 			continue
 		}
