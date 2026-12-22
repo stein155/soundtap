@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
-	"github.com/stein155/soundtap/app/internal/counters"
 )
 
 // fullScale is n stereo frames at the edges of S16: left at +32767, right at -32768, then
@@ -103,20 +102,26 @@ func TestFadeReusesItsScratchSpace(t *testing.T) {
 	}
 }
 
-// tapCounts is the tap's stall counters: stalls, dropped frames, late frames.
-func tapCounts() [3]uint64 {
-	return [3]uint64{counters.TapStalls.Load(), counters.TapDroppedFrames.Load(), counters.TapLateFrames.Load()}
+// testTapStalls is a tapStalls that counts into counters of its own, and what they read:
+// stalls, dropped frames, late frames.
+func testTapStalls(bytesPerSecond int, log *slog.Logger) (*tapStalls, func() [3]uint64) {
+	var own [3]atomic.Uint64
+
+	stalls := newTapStalls(bytesPerSecond, log)
+	stalls.count = tapCounters{stalls: &own[0], dropped: &own[1], late: &own[2]}
+
+	return stalls, func() [3]uint64 { return [3]uint64{own[0].Load(), own[1].Load(), own[2].Load()} }
 }
 
 // A stall counts once, at its start, adds what the full pipe dropped as it goes and logs one
 // line with its length when the reader has caught up. At 4000 B/s a byte is a quarter of a
 // millisecond, a frame one millisecond.
-//
-//nolint:paralleltest // changes package-wide state other tests read: the tap counters
 func TestTapStallCountsAndLogsOneLine(t *testing.T) {
+	t.Parallel()
+
 	var logged bytes.Buffer
 
-	stalls := newTapStalls(4000, slog.New(slog.NewTextHandler(&logged, nil)))
+	stalls, tapCounts := testTapStalls(4000, slog.New(slog.NewTextHandler(&logged, nil)))
 	before := tapCounts()
 	t0 := time.Unix(1000, 0)
 	after := func(ms int) time.Time { return t0.Add(time.Duration(ms) * time.Millisecond) }
@@ -155,9 +160,9 @@ func TestTapStallCountsAndLogsOneLine(t *testing.T) {
 
 // Through a real pipe nobody reads, writeTap drops what does not fit and counts it; once
 // the pipe is read empty, the next write ends the stall.
-//
-//nolint:paralleltest // changes package-wide state other tests read: the tap counters
 func TestWriteTapCountsWhatAFullPipeDrops(t *testing.T) {
+	t.Parallel()
+
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +181,7 @@ func TestWriteTapCountsWhatAFullPipeDrops(t *testing.T) {
 
 	var logged bytes.Buffer
 
-	stalls := newTapStalls(audio.BytesPerSecond, slog.New(slog.NewTextHandler(&logged, nil)))
+	stalls, tapCounts := testTapStalls(audio.BytesPerSecond, slog.New(slog.NewTextHandler(&logged, nil)))
 	before := tapCounts()
 	block := make([]byte, 3840) // 20 ms
 
@@ -205,12 +210,12 @@ func TestWriteTapCountsWhatAFullPipeDrops(t *testing.T) {
 
 // A tap that stops writing, as when the last follower leaves, ends the stall it was in: left
 // open, it would end at the next group's first block, hours long.
-//
-//nolint:paralleltest // changes package-wide state other tests read: the tap counters
 func TestTapOffEndsItsStall(t *testing.T) {
+	t.Parallel()
+
 	var logged bytes.Buffer
 
-	stalls := newTapStalls(audio.BytesPerSecond, slog.New(slog.NewTextHandler(&logged, nil)))
+	stalls, _ := testTapStalls(audio.BytesPerSecond, slog.New(slog.NewTextHandler(&logged, nil)))
 	tap := newTapWriter(io.Discard, -1, new(atomic.Bool), stalls)
 
 	stalls.observe(time.Now(), 3840, 65536)
@@ -221,9 +226,11 @@ func TestTapOffEndsItsStall(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // changes package-wide state other tests read: the tap counters
 func TestTapCountsDropsFromFirstSound(t *testing.T) {
-	tap := newTapWriter(io.Discard, -1, new(atomic.Bool), newTapStalls(audio.BytesPerSecond, quietLog()))
+	t.Parallel()
+
+	stalls, tapCounts := testTapStalls(audio.BytesPerSecond, quietLog())
+	tap := newTapWriter(io.Discard, -1, new(atomic.Bool), stalls)
 	tap.on.Store(true)
 
 	before := tapCounts()

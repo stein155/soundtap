@@ -286,12 +286,25 @@ const tapFrameBytes = 4
 type tapStalls struct {
 	bytesPerSecond int
 	log            *slog.Logger
+	count          tapCounters
 	since          time.Time // when the current stall began; zero while none is on
 	dropped, peak  int       // the current stall's dropped bytes and its largest backlog
 }
 
+// tapCounters are the counters a tapStalls adds to: the process-wide ones GET /api/health
+// reports, or a test's own.
+type tapCounters struct {
+	stalls, dropped, late *atomic.Uint64
+}
+
 func newTapStalls(bytesPerSecond int, log *slog.Logger) *tapStalls {
-	return &tapStalls{bytesPerSecond: bytesPerSecond, log: log, since: time.Time{}, dropped: 0, peak: 0}
+	return &tapStalls{
+		bytesPerSecond: bytesPerSecond, log: log,
+		count: tapCounters{
+			stalls: &counters.TapStalls, dropped: &counters.TapDroppedFrames, late: &counters.TapLateFrames,
+		},
+		since: time.Time{}, dropped: 0, peak: 0,
+	}
 }
 
 // duration is bytes of tap audio as time.
@@ -311,13 +324,13 @@ func (s *tapStalls) observe(now time.Time, dropped, queued int) {
 	if s.since.IsZero() {
 		// The oldest byte waiting went in when the reader stopped taking them.
 		s.since = now.Add(-s.duration(queued))
-		counters.TapStalls.Add(1)
+		s.count.stalls.Add(1)
 	}
 
 	s.dropped += dropped
 	s.peak = max(s.peak, queued)
 
-	counters.TapDroppedFrames.Add(uint64(dropped / tapFrameBytes)) //nolint:gosec // dropped >= 0
+	s.count.dropped.Add(uint64(dropped / tapFrameBytes)) //nolint:gosec // dropped >= 0
 }
 
 // stop ends the current stall, if one is on: the reader caught up, or the tap stopped
@@ -328,7 +341,7 @@ func (s *tapStalls) stop(now time.Time) {
 		return
 	}
 
-	counters.TapLateFrames.Add(uint64(s.peak / tapFrameBytes)) //nolint:gosec // peak >= 0
+	s.count.late.Add(uint64(s.peak / tapFrameBytes)) //nolint:gosec // peak >= 0
 	s.log.Warn("multiroom tap stall", "lasted", now.Sub(s.since).Round(time.Millisecond),
 		"late", s.duration(s.peak).Round(time.Millisecond), "dropped", s.duration(s.dropped).Round(time.Millisecond))
 	s.since, s.dropped, s.peak = time.Time{}, 0, 0
