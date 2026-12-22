@@ -3,7 +3,7 @@
 
 // Package safehttp is the shared SSRF-safe HTTP layer: a transport that refuses
 // non-public addresses, a request helper that rides out a speaker's not-yet-synced
-// clock, and bounded JSON/file fetches.
+// clock, and a bounded JSON fetch.
 package safehttp
 
 import (
@@ -13,23 +13,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/netip"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 )
-
-// maxArtifact caps a single downloaded artifact. Generous for a stripped ARMv7
-// binary, but bounds the write on the speaker's small flash so a
-// hostile/compromised release host can't stream unbounded data to fill it (the
-// checksum is only verified after the whole file is written).
-const maxArtifact = 64 << 20
 
 // maxJSON caps a JSON document GetJSON decodes.
 const maxJSON = 4 << 20
@@ -50,9 +42,6 @@ var (
 	clockPollInterval = 250 * time.Millisecond
 	clockWaitLimit    = 30 * time.Second
 )
-
-// ErrTooLarge: a download is larger than its limit.
-var ErrTooLarge = errors.New("artifact exceeds size limit")
 
 // errNotPublic: the dialer refused an address that is not globally reachable.
 var errNotPublic = errors.New("refusing to connect to non-public address")
@@ -154,97 +143,6 @@ func GetJSON(ctx context.Context, client *http.Client, userAgent, url string, ou
 	}
 
 	return nil
-}
-
-// Download fetches url into dst with the given file mode, using client. A partial
-// download is removed rather than left behind.
-func Download(ctx context.Context, client *http.Client, userAgent, url, dst string, mode fs.FileMode) error {
-	return DownloadWatched(ctx, client, userAgent, url, dst, mode, maxArtifact, nil)
-}
-
-// DownloadWatched is Download that tells seen, when not nil, how many bytes are in dst so
-// far and how many the server announced (-1 when it did not say): once before the first
-// byte and after every write. It refuses a body of more than limit bytes (maxArtifact at
-// most) with ErrTooLarge: before it touches dst when the server announces more, and
-// otherwise at byte limit+1, the last one that reaches dst before dst is removed.
-func DownloadWatched(ctx context.Context, client *http.Client, userAgent, url, dst string, mode fs.FileMode,
-	limit int64, seen func(done, total int64),
-) error {
-	limit = min(limit, maxArtifact)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, http.NoBody)
-	if err != nil {
-		return fmt.Errorf("new request: %w", err)
-	}
-
-	req.Header.Set("User-Agent", userAgent)
-
-	resp, err := Do(ctx, client, req)
-	if err != nil {
-		return err
-	}
-
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return HTTPStatusError{URL: url, Status: resp.StatusCode}
-	}
-
-	if resp.ContentLength > limit {
-		return fmt.Errorf("%s: %w", url, ErrTooLarge)
-	}
-
-	file, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
-	if err != nil {
-		return fmt.Errorf("download: %w", err)
-	}
-
-	var out io.Writer = file
-
-	if seen != nil {
-		seen(0, resp.ContentLength)
-		out = &watchedWriter{w: file, done: 0, total: resp.ContentLength, seen: seen}
-	}
-
-	n, copyErr := io.Copy(out, io.LimitReader(resp.Body, limit+1))
-	if copyErr == nil && n > limit {
-		copyErr = fmt.Errorf("%s: %w", url, ErrTooLarge)
-	}
-
-	closeErr := file.Close()
-
-	if copyErr != nil {
-		_ = os.Remove(dst)
-
-		return copyErr
-	}
-
-	if closeErr != nil {
-		_ = os.Remove(dst)
-
-		return fmt.Errorf("download: %w", closeErr)
-	}
-
-	return nil
-}
-
-// watchedWriter counts what reaches w for DownloadWatched.
-type watchedWriter struct {
-	w           io.Writer
-	done, total int64
-	seen        func(done, total int64)
-}
-
-func (c *watchedWriter) Write(b []byte) (int, error) {
-	written, err := c.w.Write(b)
-	c.done += int64(written)
-	c.seen(c.done, c.total)
-
-	if err != nil {
-		return written, fmt.Errorf("write: %w", err)
-	}
-
-	return written, nil
 }
 
 // SafeTransport returns a transport whose dialer refuses any non-public address,

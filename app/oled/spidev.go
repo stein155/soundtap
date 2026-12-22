@@ -58,7 +58,8 @@ func st20Pins() spiPins {
 }
 
 // PanelLines are the panel's chip enable, reset and data/command lines for a spidev path,
-// each as bank and line: what soundtap-root must let soundtapd export (internal/rootd).
+// each as bank and line. soundtap-root keeps its own list of the lines soundtapd may
+// export; rootd's gpio_internal_test.go holds that list to these.
 func PanelLines(path string) ([][2]int, error) {
 	p, err := parseSPIPins(path)
 	if err != nil {

@@ -37,8 +37,6 @@ type Command struct {
 	Detach bool
 }
 
-func (c *Command) String() string { return strings.Join(append([]string{c.Name}, c.Args...), " ") }
-
 // program is a Command with no descriptors that runs to its end.
 func program(name string, args ...string) *Command {
 	return &Command{Name: name, Args: args, Stdin: nil, Extra: nil, Detach: false}

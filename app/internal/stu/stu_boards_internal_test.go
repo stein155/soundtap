@@ -165,7 +165,7 @@ func TestScanBoardRefusesAnotherSizeOnAPreviewBoard(t *testing.T) {
 	}
 }
 
-// A board without a chain of its own scans with the very table Scan uses.
+// A board without a chain of its own scans with the very table an empty board uses.
 func TestTestedBoardsScanWithTheModelTable(t *testing.T) {
 	t.Parallel()
 

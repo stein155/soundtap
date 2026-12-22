@@ -153,7 +153,7 @@ func crossSiteRefusal(r *http.Request, origin string, names []string) string {
 func bodyLimit(path string) int64 {
 	switch path {
 	case firmwareUploadPath:
-		return stu.MaxSize // a firmware package, streamed and never stored; stu.Scan caps it too
+		return stu.MaxSize // a firmware package, streamed and never stored; stu.ScanBoard caps it too
 	case restorePath:
 		return backupMaxBytes
 	case "/api/speaker/notify":

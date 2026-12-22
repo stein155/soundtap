@@ -96,7 +96,7 @@ func buildChainWith(tb testing.TB, expected []string, sizes map[string]int, payl
 func open(t *testing.T, data []byte) (*Package, error) {
 	t.Helper()
 
-	return Scan(bytes.NewReader(data), nil)
+	return ScanBoard(bytes.NewReader(data), nil, "")
 }
 
 func TestScanAcceptsACompleteChain(t *testing.T) {
@@ -306,13 +306,13 @@ func TestTheRootfsSinkGetsTheWholeModule(t *testing.T) {
 
 	var out bytes.Buffer
 
-	_, err = Scan(bytes.NewReader(data), func(got Module) io.Writer {
+	_, err = ScanBoard(bytes.NewReader(data), func(got Module) io.Writer {
 		if got.Name == "ubi.img" {
 			return &out
 		}
 
 		return nil
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,13 +338,13 @@ func TestNonUBISinkWritesTheOverlapBytesFromThePackage(t *testing.T) {
 
 	var out bytes.Buffer
 
-	pkg, err := Scan(bytes.NewReader(data), func(got Module) io.Writer {
+	pkg, err := ScanBoard(bytes.NewReader(data), func(got Module) io.Writer {
 		if got.Name == "linuxPatched" {
 			return &out
 		}
 
 		return nil
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,13 +483,13 @@ func TestSinkFailureIsNotAPackageError(t *testing.T) {
 
 	data := build(t, nil)
 
-	_, err := Scan(bytes.NewReader(data), func(m Module) io.Writer {
+	_, err := ScanBoard(bytes.NewReader(data), func(m Module) io.Writer {
 		if m.Name == "ubi.img" {
 			return failingWriter{}
 		}
 
 		return nil
-	})
+	}, "")
 	if !errors.Is(err, ErrSink) {
 		t.Fatalf("err = %v, want an ErrSink", err)
 	}
@@ -526,7 +526,7 @@ func (e errAfter) Read(buf []byte) (int, error) {
 func TestScanRejectsAReadErrorAfterTheLastModule(t *testing.T) {
 	t.Parallel()
 
-	_, err := Scan(errAfter{bytes.NewReader(build(t, nil))}, nil)
+	_, err := ScanBoard(errAfter{bytes.NewReader(build(t, nil))}, nil, "")
 	if err == nil {
 		t.Fatal("a package whose stream failed after the last module was accepted")
 	}

@@ -523,7 +523,7 @@ func TestFirmwareInstallRequiresMatchingKnownModel(t *testing.T) {
 func TestTheUniversalChainMapsToInstallPayloads(t *testing.T) {
 	t.Parallel()
 
-	pkg, err := stu.Scan(bytes.NewReader(universalPackage(t, stu.ExpectedSoundTapTri)), nil)
+	pkg, err := stu.ScanBoard(bytes.NewReader(universalPackage(t, stu.ExpectedSoundTapTri)), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1057,7 +1057,7 @@ func TestWLAStockChainNeedsNoUpdaterManifestIdentity(t *testing.T) {
 	binary.BigEndian.PutUint32(data[stuPkgCRCOff:], crc32.ChecksumIEEE(data[:stuPkgCRCOff]))
 	binary.BigEndian.PutUint32(data[stuHeaderCRCOff:], crc32.ChecksumIEEE(data[stuOverlap:stuHeaderCRCOff]))
 
-	pkg, err := stu.Scan(strings.NewReader(string(data)), nil)
+	pkg, err := stu.ScanBoard(strings.NewReader(string(data)), nil, "")
 	if err != nil || pkg.Native {
 		t.Fatalf("stock-chain scan = %+v, %v", pkg, err)
 	}

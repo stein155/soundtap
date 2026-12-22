@@ -127,7 +127,7 @@ var ErrNotSTU = errors.New("not a Bose .stu package")
 // Sink is asked, for each module, where that module's payload should go. Return
 // nil to discard it, which is what validating an upload does. The payload is
 // only handed over as it streams past, so a sink that writes to flash writes a
-// module it has not finished checking yet — see Scan.
+// module it has not finished checking yet — see ScanBoard.
 type Sink func(m Module) io.Writer
 
 // Overlap is how many bytes of a module's tail are stored once and read twice:
@@ -135,20 +135,17 @@ type Sink func(m Module) io.Writer
 // A caller that has to decide how much of a module is really its image needs it.
 const Overlap = overlap
 
-// Scan reads a package from src, validating every structural field and every CRC32
+// ScanBoard reads a package from src, validating every structural field and every CRC32
 // as it goes, and offering each payload to sink.
 //
 // The order matters for anything that writes: a module's CRC can only be confirmed
 // after its last byte has gone past, so a sink that flashes must treat its target
-// as unverified until Scan returns without error. That is exactly why an installer
+// as unverified until ScanBoard returns without error. That is exactly why an installer
 // writes the inactive slot and confirms it before making it bootable.
-func Scan(src io.Reader, sink Sink) (*Package, error) {
-	return ScanBoard(src, sink, "")
-}
-
-// ScanBoard is Scan on a speaker whose board is known: a preview board also takes Bose's own
-// package for it, and of Bose's packages only that one (profilesFor, BoardRootfs). An empty or
-// any other board scans exactly as Scan does.
+//
+// On a speaker whose board is known, a preview board also takes Bose's own package for
+// it, and of Bose's packages only that one (profilesFor, BoardRootfs). An empty or any
+// other board scans with the plain model table.
 func ScanBoard(src io.Reader, sink Sink, board string) (*Package, error) {
 	return scanWith(src, sink, profilesFor(board), BoardRootfs(board))
 }

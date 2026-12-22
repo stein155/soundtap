@@ -556,7 +556,7 @@ func (j *installJob) screen(module stu.Module) {
 	}
 }
 
-// writerFor is the stu.Scan sink: where module's payload goes, or nil to skip it.
+// writerFor is the stu.ScanBoard sink: where module's payload goes, or nil to skip it.
 func (j *installJob) writerFor(module stu.Module) io.Writer {
 	j.screen(module)
 

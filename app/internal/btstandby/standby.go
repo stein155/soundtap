@@ -15,8 +15,10 @@ import (
 const sourceBluetooth = "BLUETOOTH"
 
 // WhenPhoneLeft is the hook for a phone that lost its link: when Bluetooth was the
-// source then, and the grace ends with phoneLeftEndsBluetooth, the speaker goes to standby
-// the way auto-off and the power key do. A timed-out link may also be recalled.
+// source then, and after the grace it is still that same selection (not another source the
+// user picked meanwhile, and not a group this speaker follows), no phone is connected and
+// no firmware install or network card update runs, the speaker goes to standby the way
+// auto-off and the power key do. A timed-out link may also be recalled.
 //
 //nolint:gocognit,cyclop // cancellation and the final lookup must share the same selection
 func WhenPhoneLeft(
@@ -48,7 +50,7 @@ func WhenPhoneLeft(
 
 				phoneConnected, known := connected()
 				if known {
-					if currentSource != sourceBluetooth || phoneConnected || updating() {
+					if phoneConnected || updating() {
 						return
 					}
 

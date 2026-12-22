@@ -514,8 +514,9 @@ func currentModel() (Model, error) {
 	return Unknown(), fmt.Errorf("%w: MODEL=%q is not a supported model", errUnknownModel, name)
 }
 
-// ForVariant is the profile of a board whose kernel names variant, as Current finds it:
-// for code that must cover every board, such as soundtap-root's GPIO list.
+// ForVariant is the profile of a board whose kernel names variant, as Current finds it.
+// Only tests use it, to cover every board: rootd's gpio_internal_test.go holds
+// soundtap-root's own GPIO list to each board's lines.
 func ForVariant(variant string) (Model, error) { return forVariants([]string{variant}) }
 
 // forVariants is the profile of a board whose immutable identity names these variants, or

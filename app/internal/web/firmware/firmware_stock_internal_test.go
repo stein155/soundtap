@@ -418,7 +418,7 @@ func scanBootChain(t *testing.T, data []byte, splName, ubootName string) (*bytes
 
 	var mlo, uboot bytes.Buffer
 
-	_, err := stu.Scan(bytes.NewReader(data), func(module stu.Module) io.Writer {
+	_, err := stu.ScanBoard(bytes.NewReader(data), func(module stu.Module) io.Writer {
 		switch module.Name {
 		case splName:
 			return &mlo
@@ -427,7 +427,7 @@ func scanBootChain(t *testing.T, data []byte, splName, ubootName string) (*bytes
 		default:
 			return nil
 		}
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1268,7 +1268,7 @@ func TestProbeModelsFollowTheStamp(t *testing.T) {
 		data := stockWLAPackage(t)
 		stampRootfs(t, data, stu.Expected, test.stamp)
 
-		pkg, err := stu.Scan(bytes.NewReader(data), nil)
+		pkg, err := stu.ScanBoard(bytes.NewReader(data), nil, "")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// FuzzScan feeds Scan what an upload or a USB stick may hold. It must never panic, and a
+// FuzzScan feeds ScanBoard what an upload or a USB stick may hold. It must never panic, and a
 // package it accepts must be one of the chains it knows, whole: every byte accounted for.
 // `go test` runs the seeds; `go test -fuzz=FuzzScan ./internal/stu` searches further.
 func FuzzScan(f *testing.F) {
@@ -23,13 +23,13 @@ func FuzzScan(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		var sunk int64
 
-		pkg, err := Scan(bytes.NewReader(data), func(Module) io.Writer {
+		pkg, err := ScanBoard(bytes.NewReader(data), func(Module) io.Writer {
 			return writerFunc(func(b []byte) (int, error) {
 				sunk += int64(len(b))
 
 				return len(b), nil
 			})
-		})
+		}, "")
 		if err != nil {
 			return
 		}

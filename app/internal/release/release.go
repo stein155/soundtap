@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// Package release holds what SoundTap needs to trust a release asset: a file
-// checksum and the signed statement an <asset>.sig carries (ADR 0048).
+// Package release holds what SoundTap needs to trust a release asset: the signed
+// statement an <asset>.sig carries (ADR 0048).
 package release
 
 import (
@@ -13,31 +13,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 )
 
 // ErrSignatureInvalid marks a missing or invalid signature, including a digest mismatch.
 var ErrSignatureInvalid = errors.New("the SoundTap package signature could not be verified")
-
-// SHA256File returns the lowercase hex SHA-256 of the file at path.
-func SHA256File(path string) (string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", fmt.Errorf("hashing: %w", err)
-	}
-	defer func() { _ = file.Close() }()
-
-	hash := sha256.New()
-
-	_, err = io.Copy(hash, file)
-	if err != nil {
-		return "", fmt.Errorf("hashing: %w", err)
-	}
-
-	return hex.EncodeToString(hash.Sum(nil)), nil
-}
 
 // PublicKey is the active ed25519 key SoundTap release assets are signed with (ADR 0048).
 // The private half, under its passphrase, is a secret of the protected release environment;

@@ -110,8 +110,9 @@ type GPIOLine struct {
 	Line int
 }
 
-// KeypadLines are the GPIO lines the keypad matrix of modelName drives and reads: what
-// soundtap-root must let soundtapd export (internal/rootd).
+// KeypadLines are the GPIO lines the keypad matrix of modelName drives and reads.
+// soundtap-root keeps its own list of the lines soundtapd may export; rootd's
+// gpio_internal_test.go holds that list to these.
 func KeypadLines(modelName string) []GPIOLine {
 	geom := keypadGeometryFor(modelName)
 

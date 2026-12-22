@@ -116,7 +116,7 @@ func buildSTUChain(t *testing.T, expected []string, sizes map[string]int) []byte
 func TestStockSharedPackageReportsBothModels(t *testing.T) {
 	t.Parallel()
 
-	pkg, err := stu.Scan(bytes.NewReader(buildSTU(t)), nil)
+	pkg, err := stu.ScanBoard(bytes.NewReader(buildSTU(t)), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

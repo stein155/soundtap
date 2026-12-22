@@ -104,7 +104,10 @@ func newFakeHelper(t *testing.T) *fakeHelper {
 		Lookup: func(string) (int, int, error) { return 1001, 29, nil },
 	}
 	server.Run = func(_ context.Context, command *Command) (string, error) {
-		record := ran{cmd: command.String(), input: nil, lock: len(command.Extra) > 0}
+		record := ran{
+			cmd: strings.Join(append([]string{command.Name}, command.Args...), " "), input: nil,
+			lock: len(command.Extra) > 0,
+		}
 		if command.Stdin != nil {
 			record.input, _ = io.ReadAll(command.Stdin)
 		}

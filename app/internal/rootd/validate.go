@@ -321,7 +321,7 @@ func gpioBanks() []string { return []string{gpio0, gpio1, gpio2, gpio3} }
 // exportableGPIO are the lines soundtapd drives itself and may ask for. Every other line
 // is refused: the keypad matrices (internal/hw/keypad.go), the amplifier fault and
 // amplifier lines (internal/hw/amp.go, ampfault.go; model.go), and the panels' chip
-// select, reset and data/command lines (oled.PanelLines; gpio_test.go holds the list to them).
+// select, reset and data/command lines (oled.PanelLines; gpio_internal_test.go holds the list to them).
 func exportableGPIO() []gpioLine {
 	return []gpioLine{
 		// ST10 keypad: strobes gpio1_28, 1_12, 1_13; switch inputs gpio0_23, 0_26, 0_22, 0_27.
