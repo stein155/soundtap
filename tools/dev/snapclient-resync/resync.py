@@ -38,6 +38,7 @@ SETTLE = 8.0  # s from a change until the next: the short buffer fills, the sync
 LATENCIES = (40, 0, 40, 0)  # ms, as a leader sends them
 WALK = (*range(1, 11), *range(9, -1, -1))  # ms, one step per tick
 WALK_TICK = 3.0  # s, the leader's WatchMultiroom tick
+FULL_MEDIAN = 26.0  # s: a hard sync empties snapclient's 25 s median, which a walk must keep under 2 ms
 
 
 def writer() -> None:
@@ -114,6 +115,7 @@ def main() -> int:
         set_latency(latency)
         time.sleep(SETTLE)
     syncs = hard_syncs()
+    time.sleep(FULL_MEDIAN)  # the whole walk runs against the full 25 s median, as in service
     for latency in WALK:
         set_latency(latency)
         time.sleep(WALK_TICK)
