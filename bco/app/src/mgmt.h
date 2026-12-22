@@ -6,13 +6,37 @@
 #define MGMT_HDR 6
 #define MGMT_MAX 1536
 
+/* The message types. The driver (soundtap_bco, T_*) numbers them the same; os/tests/hardware/
+ * test_bcolink_contract.py holds the two to it. The WILD_* requests are dev-phase, served only by a
+ * WILD_OWN build and sent raw by tools/wildload.c, never by the driver. */
+enum mgmt_type {
+    MGMT_HELLO = 1,
+    MGMT_SCAN = 2,
+    MGMT_SET_PROFILE = 3,
+    MGMT_FORGET = 4,
+    MGMT_STATUS = 5,
+    MGMT_AP_START = 6,
+    MGMT_AP_STOP = 7,
+    MGMT_AP_STATUS = 8,
+    MGMT_WILD_WRITE = 9,
+    MGMT_WILD_BOOT = 10,
+    MGMT_WILD_PEEK = 11,
+    MGMT_WIRED_PROBE = 12,
+    MGMT_FLOW = 13,
+    MGMT_LINK_STATS = 14,
+    MGMT_EVENTS = 15,
+    MGMT_SET_REGDOM = 16,
+    MGMT_NV_INFO = 17,
+    MGMT_AP_BEACON = 21,
+};
+
 /* req/rsp: whole messages. Returns the reply length, 0 when the request is malformed. */
 unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r);
 extern unsigned char mgmt_wifi_mac[6]; /* the device's Wi-Fi MAC (PersParam MAC0), reported in HELLO */
 extern volatile unsigned mgmt_uptime; /* ms since boot, set by the main loop, reported in HELLO */
 
-/* Flow control (BCOLINK_CAP_FLOW, ADR 0031). FLOW (13) switches credit reports on (payload 1) or
- * off (0); its reply, and every report the app sends unasked (type 13 | 0x80, seq 0), is
+/* Flow control (BCOLINK_CAP_FLOW, ADR 0031). FLOW switches credit reports on (payload 1) or
+ * off (0); its reply, and every report the app sends unasked (type MGMT_FLOW | 0x80, seq 0), is
  *     status 0, free, total, on, le32 taken
  * free = Wi-Fi transmit buffers the SCM may fill now, total = the buffers there are, on = reports
  * are on, taken = channel-1 messages the app has taken off the link since it started (accepted or
@@ -26,15 +50,15 @@ extern unsigned mgmt_taken; /* channel-1 messages taken off the link (netcard.c 
  * the link could not take, so the next call sends one again. */
 unsigned mgmt_flow_due(unsigned char *r);
 void mgmt_flow_lost(void);
-/* LINK_STATS (14, BCOLINK_CAP_STATS): status, then MGMT_STATS_N le32 counters since the app started:
+/* LINK_STATS (BCOLINK_CAP_STATS): status, then MGMT_STATS_N le32 counters since the app started:
  * Wi-Fi frames acknowledged, failed on air after the retries, dropped before the air (no free
  * transmit buffer, not joined), messages the link dropped (netcard_dropped), and frames from the SCM
  * the radio took (netcard_to_wifi). */
 #define MGMT_STATS_N 5
 
-/* Link events (BCOLINK_CAP_EVENTS, ADR 0135). EVENTS (15) switches them on (payload 1) or off (0);
+/* Link events (BCOLINK_CAP_EVENTS, ADR 0135). EVENTS switches them on (payload 1) or off (0);
  * its reply is status, on (MGMT_EVENTS_REPLY_LEN bytes). While on, the app sends every event of
- * the station unasked as type 15 | 0x80, seq 0:
+ * the station unasked as type MGMT_EVENTS | 0x80, seq 0:
  *     status 0, event, le16 reason, bssid[6], channel, rssi (i8)
  * event: MGMT_EV_*; reason: the 802.11 reason code of a deauthentication or disassociation, else 0;
  * bssid, channel and rssi: the access point lost, or the one roamed to. Turning events on drops
@@ -70,13 +94,13 @@ void mgmt_event_lost(void);
 #define MGMT_PROFILE_BSSID_HINT 0x2u  /* prefer this BSSID for the first join (bssid_hint) */
 #define MGMT_PROFILE_ROAM 0x4u        /* roam within the SSID (ignored with BSSID_FIXED) */
 
-/* SET_REGDOM (16, BCOLINK_CAP_REGDOM): country[2], le16 channels, le16 passive, i8 max TX power
+/* SET_REGDOM (BCOLINK_CAP_REGDOM): country[2], le16 channels, le16 passive, i8 max TX power
  * in dBm. Bit n-1 of channels allows channel n (1..13); a passive channel is only listened on,
  * never probed and never used for the access point. Reply: status, enforced (1 when the radio
  * holds the TX power limit; 0: the limit is recorded, the core has no TX power control yet). */
 #define MGMT_REGDOM_LEN 7
 
-/* AP_STATUS (8): status, count, count client MACs, MGMT_AP_COUNTERS le32 counters (wifi.h
+/* AP_STATUS: status, count, count client MACs, MGMT_AP_COUNTERS le32 counters (wifi.h
  * wifi_ap_counters); with BCOLINK_CAP_APDIAG then MGMT_AP_DIAG le32 (wifi_ap_diag) and, per
  * client in the same order, MGMT_AP_CLIENT bytes: u8 flags (bit 0 dozing), u8 frames held,
  * the level (s8, dBm) and rate code (500 kb/s units) of its last frame, le32 ms since last
@@ -97,13 +121,12 @@ void mgmt_event_lost(void);
 #define MGMT_AP_EXTRA2 16
 #define MGMT_AP_CLIENT3 16
 
-/* AP_BEACON (21, BCOLINK_CAP_APBEACON): the beacon body as AP_START carries it, without channel and
+/* AP_BEACON (BCOLINK_CAP_APBEACON): the beacon body as AP_START carries it, without channel and
  * interval: hostapd's updated beacon (ERP protection, a changed IE). It replaces the one the access
  * point sends from its next beacon and probe response on. Reply: status (1 = no access point
  * runs, or the body is not well formed: the old one stays). */
-#define MGMT_AP_BEACON 21
 
-/* NV_INFO (17, BCOLINK_CAP_NVINFO): read-only. Reply: status (1 = no PersParam sector), count, then
+/* NV_INFO (BCOLINK_CAP_NVINFO): read-only. Reply: status (1 = no PersParam sector), count, then
  * count entries of key (FourCC as stored, le32), le16 value length, and the value's first 4 bytes
  * when the value is at most 4 bytes long (else zeros): no longer value, and so no passphrase or
  * PMK, ever leaves the BCO. For the bench check of the antenna setting (ADR 0135). */

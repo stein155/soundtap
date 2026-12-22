@@ -22,7 +22,7 @@ volatile unsigned mgmt_uptime;
 _Static_assert(MGMT_AP_COUNTERS == WIFI_AP_COUNTERS && MGMT_AP_DIAG == WIFI_AP_DIAG &&
                MGMT_AP_CLIENT == 4 + 5 * 4 && MGMT_AP_EXTRA == WIFI_AP_EXTRA && MGMT_AP_CLIENT2 == 4 + 2 + 2 &&
                MGMT_AP_EXTRA2 == WIFI_AP_EXTRA2 && MGMT_AP_CLIENT3 == 4 * 4,
-               "AP_STATUS's layout (mgmt.h) is what case 8 writes");
+               "AP_STATUS's layout (mgmt.h) is what AP_STATUS writes");
 
 static unsigned char *put32(unsigned char *o, unsigned v)
 {
@@ -58,7 +58,7 @@ unsigned mgmt_flow_due(unsigned char *r)
     if (wifi_tx_free() <= known && mgmt_uptime - rep_ms < MGMT_FLOW_HEARTBEAT_MS)
         return 0;
     put_flow(r + MGMT_HDR);
-    r[0] = 1, r[1] = 13 | 0x80, r[2] = 0, r[3] = 0, r[4] = 0, r[5] = MGMT_FLOW_LEN;
+    r[0] = 1, r[1] = MGMT_FLOW | 0x80, r[2] = 0, r[3] = 0, r[4] = 0, r[5] = MGMT_FLOW_LEN;
     return MGMT_HDR + MGMT_FLOW_LEN;
 }
 
@@ -82,7 +82,7 @@ unsigned mgmt_event_due(unsigned char *r)
     for (unsigned i = 0; i < 6; i++)
         *o++ = ev.bssid[i];
     *o++ = ev.chan, *o++ = (unsigned char)ev.rssi;
-    r[0] = 1, r[1] = 15 | 0x80, r[2] = 0, r[3] = 0, r[4] = 0, r[5] = MGMT_EVENT_LEN;
+    r[0] = 1, r[1] = MGMT_EVENTS | 0x80, r[2] = 0, r[3] = 0, r[4] = 0, r[5] = MGMT_EVENT_LEN;
     return MGMT_HDR + MGMT_EVENT_LEN;
 }
 
@@ -136,7 +136,8 @@ static unsigned last_len, last_key; /* type << 16 | seq; 0 = nothing kept */
  * WILD_BOOT. */
 static int caches_reply(unsigned type)
 {
-    return type == 3 || type == 4 || type == 6 || type == 7 || type == 15;
+    return type == MGMT_SET_PROFILE || type == MGMT_FORGET || type == MGMT_AP_START || type == MGMT_AP_STOP ||
+           type == MGMT_EVENTS;
 }
 
 unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
@@ -155,7 +156,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
     unsigned char type = p[1], st = 0;
     const unsigned char *a = p + MGMT_HDR;
     switch (type) {
-    case 1: /* HELLO: status, ver_len, ver, wifi mac, state, uptime, proto, caps */
+    case MGMT_HELLO: /* status, ver_len, ver, wifi mac, state, uptime, proto, caps */
         *o++ = 0;
 #ifdef WILD_OWN
         { /* "link-2 wild=T:DDDDDDDD": our own core's ready type and descriptor table */
@@ -178,7 +179,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         *o++ = BCOLINK_PROTO;
         o = put32(o, BCOLINK_CAPS); /* capabilities, le32 */
         break;
-    case 2: { /* SCAN [flags [ssid_len ssid]]: status (3 = still scanning), count, entries; flags
+    case MGMT_SCAN: { /* [flags [ssid_len ssid]]: status (3 = still scanning), count, entries; flags
                * MGMT_SCAN_START and MGMT_SCAN_DETAIL (mgmt.h) */
         int start = len >= 1 && (a[0] & MGMT_SCAN_START), detail = len >= 1 && (a[0] & MGMT_SCAN_DETAIL), found;
         if (start) /* the directed probe's SSID (BCOLINK_CAP_SCAN_SSID); none leaves the profile's */
@@ -205,7 +206,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         }
         break;
     }
-    case 3: { /* SET_PROFILE: ssid_len, ssid, security, key_len, key, 32-byte seed [, flags, bssid].
+    case MGMT_SET_PROFILE: { /* ssid_len, ssid, security, key_len, key, 32-byte seed [, flags, bssid].
                * security WIFI_SEC_*: 0 open (no key), 1 PSK (the 32-byte PMK), 2 WEP (key index,
                * authentication, then a 5- or 13-byte key: 7 or 15 bytes); any other, or a key length that does not fit it, is unsupported
                * (status 2). */
@@ -224,13 +225,13 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         *o++ = st;
         break;
     }
-    case 4: /* FORGET: drop the association and the profile. The core keeps running: a reboot would
+    case MGMT_FORGET: /* drop the association and the profile. The core keeps running: a reboot would
              * recalibrate the radio in busy waits that stall USB, and wifi.c already reboots a
              * core whose transmitter wedged. */
         wifi_leave();
         *o++ = 0;
         break;
-    case 5: { /* STATUS: status, state, ssid_len, ssid, bssid, channel, rssi, then why the last
+    case MGMT_STATUS: { /* status, state, ssid_len, ssid, bssid, channel, rssi, then why the last
                * join failed: step (WIFI_FAIL_*), le16 IEEE status or reason code. The driver reads
                * the failure only when the reply is long enough, so an older driver is unaffected.
                * Last, the BSS's RSN group cipher suite type (2 TKIP, 4 CCMP, 0 unknown), which the
@@ -251,14 +252,14 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         o = put_detail(o, &b);
         break;
     }
-    case 6: /* AP_START: channel, beacon interval (TU, network order), beacon body */
+    case MGMT_AP_START: /* channel, beacon interval (TU, network order), beacon body */
         *o++ = len < 3 || wifi_ap_start(a[0], a[1] << 8 | a[2], a + 3, len - 3) ? 1 : 0;
         break;
-    case 7: /* AP_STOP */
+    case MGMT_AP_STOP:
         wifi_ap_stop();
         *o++ = 0;
         break;
-    case 8: { /* AP_STATUS: status, count, client MACs, counters, diagnostics, per client (mgmt.h) */
+    case MGMT_AP_STATUS: { /* status, count, client MACs, counters, diagnostics, per client (mgmt.h) */
         struct wifi_ap_client cl[WIFI_AP_CLIENTS];
         unsigned c = wifi_ap_client_info(cl), k[WIFI_AP_COUNTERS], d[WIFI_AP_DIAG];
         *o++ = 0; *o++ = c;
@@ -291,7 +292,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         }
         break;
     }
-    case 13: /* FLOW: on (1) or off (0); the reply is a credit report (mgmt.h) */
+    case MGMT_FLOW: /* on (1) or off (0); the reply is a credit report (mgmt.h) */
         if (len != 1 || a[0] > 1) {
             *o++ = 1;
             break;
@@ -299,7 +300,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         mgmt_flow = a[0];
         o = put_flow(o);
         break;
-    case 14: { /* LINK_STATS: status, MGMT_STATS_N le32 counters (mgmt.h) */
+    case MGMT_LINK_STATS: { /* status, MGMT_STATS_N le32 counters (mgmt.h) */
         unsigned k[3];
         wifi_tx_counters(k);
         *o++ = 0;
@@ -307,7 +308,7 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         o = put32(put32(o, netcard_dropped), netcard_to_wifi);
         break;
     }
-    case 15: /* EVENTS: on (1) or off (0); reply status, on. Turning them on drops older events. */
+    case MGMT_EVENTS: /* on (1) or off (0); reply status, on. Turning them on drops older events. */
         if (len != 1 || a[0] > 1) {
             *o++ = 1;
             break;
@@ -317,16 +318,16 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         mgmt_events = a[0];
         *o++ = 0, *o++ = (unsigned char)mgmt_events;
         break;
-    case 16: { /* SET_REGDOM: country[2], le16 channels, le16 passive, i8 dBm; reply status, enforced */
+    case MGMT_SET_REGDOM: { /* country[2], le16 channels, le16 passive, i8 dBm; reply status, enforced */
         int res = len != MGMT_REGDOM_LEN ? -1 :
                   wifi_set_regdom(a, a[2] | a[3] << 8, a[4] | a[5] << 8, (signed char)a[6]);
         *o++ = res < 0, *o++ = res > 0;
         break;
     }
-    case 21: /* AP_BEACON: the new beacon body (mgmt.h MGMT_AP_BEACON) */
+    case MGMT_AP_BEACON: /* the new beacon body (mgmt.h) */
         *o++ = wifi_ap_beacon(a, len) ? 1 : 0;
         break;
-    case 17: { /* NV_INFO: status, count, entries (mgmt.h); read-only */
+    case MGMT_NV_INFO: { /* status, count, entries (mgmt.h); read-only */
         static uint32_t keys[MGMT_NV_MAX];
         static unsigned lens[MGMT_NV_MAX];
         const volatile unsigned char *nv = mgmt_nv();
@@ -343,22 +344,22 @@ unsigned mgmt_handle(const unsigned char *p, unsigned n, unsigned char *r)
         }
         break;
     }
-    case 12: { /* WIRED_PROBE: status (1 = no wired port in this build), then wired_probe's bytes */
+    case MGMT_WIRED_PROBE: { /* status (1 = no wired port in this build), then wired_probe's bytes */
         int w = wired_probe(o + 1);
         *o = w < 0;               /* cppcheck-suppress knownConditionTrueFalse ; the weak stub fails, wired.c replaces it */
         o += 1 + (w > 0 ? w : 0); /* cppcheck-suppress knownConditionTrueFalse ; the same stub */
         break;
     }
 #ifdef WILD_OWN
-    case 9: /* WILD_WRITE: be32 offset, bytes into the runtime core-image staging area */
+    case MGMT_WILD_WRITE: /* be32 offset, bytes into the runtime core-image staging area */
         *o++ = len < 4 || wifi_wild_write((unsigned)a[0] << 24 | a[1] << 16 | a[2] << 8 | a[3],
                                           a + 4, len - 4) ? 1 : 0;
         break;
-    case 10: /* WILD_BOOT: be32 length, be32 crc32; boot the staged image (falls back if dead) */
+    case MGMT_WILD_BOOT: /* be32 length, be32 crc32; boot the staged image (falls back if dead) */
         *o++ = len != 8 || wifi_wild_boot((unsigned)a[0] << 24 | a[1] << 16 | a[2] << 8 | a[3],
                                           (unsigned)a[4] << 24 | a[5] << 16 | a[6] << 8 | a[7]) ? 1 : 0;
         break;
-    case 11: /* WILD_PEEK: be32 core offset, be16 length; words go to the UART */
+    case MGMT_WILD_PEEK: /* be32 core offset, be16 length; words go to the UART */
         *o++ = len != 6 || wifi_wild_peek((unsigned)a[0] << 24 | a[1] << 16 | a[2] << 8 | a[3],
                                           a[4] << 8 | a[5]) ? 1 : 0;
         break;

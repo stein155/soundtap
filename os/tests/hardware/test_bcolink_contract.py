@@ -21,6 +21,24 @@ def defines(text: str) -> dict[str, int]:
     return {m[1]: int(m[2], 0) for m in re.finditer(r"#define\s+(\w+)\s+(0x[0-9a-fA-F]+|\d+)u?\b", text)}
 
 
+def enum_values(body: str, prefix: str) -> dict[int, str]:
+    """Return a C enum's members by value, `prefix` cut off; a member without `= N` is one past the last."""
+    out, nxt = {}, 0
+    for member in (m.strip() for m in body.replace("\n+", " ").split(",")):
+        if not member:
+            continue
+        name, _, val = member.partition("=")
+        nxt = int(val, 0) if val.strip() else nxt
+        out[nxt] = name.strip().removeprefix(prefix)
+        nxt += 1
+    return out
+
+
+def mgmt_types() -> dict[int, str]:
+    """Return mgmt.h's message types (enum mgmt_type) by value, without the MGMT_ prefix."""
+    return enum_values(re.search(r"enum mgmt_type \{(.*?)\};", (APP / "mgmt.h").read_text(), re.DOTALL)[1], "MGMT_")
+
+
 class BcoLinkContract(unittest.TestCase):
     """The BCO app and the kernel driver agree on the link."""
 
@@ -87,8 +105,8 @@ class BcoLinkContract(unittest.TestCase):
         """
         self.assertEqual(self.app["BCOLINK_CAP_APBEACON"], self.drv["BCOLINK_CAP_APBEACON"])
         self.assertEqual(defines((APP / "wifi.h").read_text())["WIFI_AP_BODY_MAX"], self.drv["BCO_AP_BODY_MAX"])
-        # its number: test_message_types holds T_AP_BEACON to mgmt.c's case 21, and mgmt.h names it
-        self.assertEqual(self.app["MGMT_AP_BEACON"], 21)
+        # its number: test_message_types holds T_AP_BEACON to mgmt.h's MGMT_AP_BEACON
+        self.assertEqual(mgmt_types()[21], "AP_BEACON")
         funcs = dict(re.findall(r"\n\+static [^\n]*\b(\w+)\([^)]*\)\n\+\{(.*?)\n\+\}", self.patch, re.DOTALL))
         body = funcs["bco_change_beacon"]
         self.assertIn("BCOLINK_CAP_APBEACON", body)
@@ -157,19 +175,19 @@ class BcoLinkContract(unittest.TestCase):
         self.assertIn(want, self.patch)
 
     def test_message_types(self) -> None:
-        """The driver's message type numbers are the ones the app's management code handles."""
-        names = re.search(r"enum \{ (T_HELLO = 1[^}]*)\}", self.patch)[1].replace("\n+", " ")
-        driver, nxt = {}, 1
-        for n in (n.strip() for n in names.split(",") if n.strip()):
-            name, _, val = n.partition("=")
-            nxt = int(val) if val.strip() else nxt
-            driver[nxt] = name.strip()[2:]
-            nxt += 1
-        mgmt = (APP / "mgmt.c").read_text()
+        """The driver numbers the message types as mgmt.h does, and the app's management code handles each."""
+        driver = enum_values(re.search(r"enum \{ (T_HELLO = 1[^}]*)\}", self.patch)[1], "T_")
+        app = mgmt_types()
         # dev-phase requests (WILD_OWN builds only) are sent raw by tools/wildload.c, not the driver
-        mgmt = re.sub(r"#ifdef WILD_OWN\n    case .*?#endif", "", mgmt, flags=re.DOTALL)
-        app = {int(m[1]): m[2] for m in re.finditer(r"case (\d+):(?: \{)? /\* (\w+)", mgmt)}
-        self.assertEqual(driver, app)
+        dev = {v: n for v, n in app.items() if n.startswith("WILD_")}
+        self.assertEqual(sorted(dev.values()), ["WILD_BOOT", "WILD_PEEK", "WILD_WRITE"])
+        self.assertEqual(driver, {v: n for v, n in app.items() if v not in dev})
+        mgmt = (APP / "mgmt.c").read_text()
+        wild = re.search(r"#ifdef WILD_OWN\n    case .*?#endif", mgmt, re.DOTALL)[0]
+        cases = re.findall(r"\bcase MGMT_(\w+):", mgmt)
+        self.assertEqual(sorted(cases), sorted(app.values()))
+        self.assertEqual(sorted(re.findall(r"\bcase MGMT_(\w+):", wild)), sorted(dev.values()))
+        self.assertNotRegex(mgmt, r"\bcase \d+:")
 
     def test_join_timeout_covers_the_app(self) -> None:
         """The driver waits longer for a join than the BCO app can take for one.
@@ -205,7 +223,7 @@ class BcoLinkContract(unittest.TestCase):
         The app writes it right after the join failure's step and le16 code; an older app does not.
         """
         mgmt = (APP / "mgmt.c").read_text()
-        status = re.search(r"case 5: \{ /\* STATUS(.*?)break;", mgmt, re.DOTALL)[1]
+        status = re.search(r"case MGMT_STATUS: \{(.*?)break;", mgmt, re.DOTALL)[1]
         self.assertRegex(status, r"\*o\+\+ = step;\s*\*o\+\+ = code, \*o\+\+ = code >> 8;\s*\*o\+\+ = b\.grp;")
         funcs = dict(re.findall(r"\n\+static [^\n]*\b(\w+)\([^)]*\)\n\+\{(.*?)\n\+\}", self.patch, re.DOTALL))
         body = funcs["bco_group_cipher"]
@@ -239,7 +257,7 @@ class BcoLinkContract(unittest.TestCase):
         for op in ("add_key", "del_key", "set_default_key"):
             self.assertIn(f".{op} = bco_{op},", self.patch)
         mgmt = (APP / "mgmt.c").read_text()
-        status = re.search(r"case 5: \{ /\* STATUS(.*?)break;", mgmt, re.DOTALL)[1]
+        status = re.search(r"case MGMT_STATUS: \{(.*?)break;", mgmt, re.DOTALL)[1]
         self.assertRegex(status, r"\*o\+\+ = b\.grp;\s*\*o\+\+ = b\.sec;")
         self.assertIn("at = 3 + r[2] + 8 + 3 + 1;", funcs["bco_status_sec"])
         self.assertIn("b->rsp_len >= at + 1", funcs["bco_status_sec"])
@@ -265,9 +283,7 @@ class BcoLinkContract(unittest.TestCase):
         wifi = defines((APP / "wifi.h").read_text())
         for name in ("PSK256", "SAE"):
             self.assertEqual(wifi[f"WIFI_SET_{name}"], self.drv[f"BCO_SET_{name}"], name)
-        mgmt = (APP / "mgmt.c").read_text()
-        for num in (18, 19, 20):
-            self.assertNotRegex(mgmt, rf"case {num}:")
+        self.assertFalse({18, 19, 20} & mgmt_types().keys())
         self.assertIn("T_NV_INFO,\n+\tT_AP_BEACON = 21 };", self.patch)
         gate = re.search(r"if \(b->caps & BCOLINK_CAP_PMF\) \{(.*?)\} else if", self.patch, re.DOTALL)[1]
         for line in ("NL80211_EXT_FEATURE_MFP_OPTIONAL", "bco_ciphers_pmf"):
