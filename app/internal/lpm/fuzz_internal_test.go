@@ -26,12 +26,13 @@ func FuzzLPMFrames(f *testing.F) {
 
 		var frames [][]byte
 
-		_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { frames = append(frames, frame) }, func(int) {})
+		_ = lpmFrames(bytes.NewReader(stream), noPause, func(frame []byte) { frames = append(frames, frame) },
+			func(int) {})
 		found := false
 
 		for _, frame := range frames {
-			if !lpmValid(frame) {
-				t.Fatalf("an invalid frame came out: % x", frame)
+			if !lpmForModule(frame) {
+				t.Fatalf("an invalid frame or one not for the module came out: % x", frame)
 			}
 
 			found = found || bytes.Equal(frame, want)

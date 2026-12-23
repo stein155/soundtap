@@ -213,55 +213,80 @@ func lpmForModule(f []byte) bool {
 	return lpmValid(f) && f[0]&lpmAddrMask == lpmModule
 }
 
-// lpmFrames reads frames off src, sliding one byte at a time past anything that is not a
-// frame for the module (lpmForModule), so a start mid-frame resynchronises. skipped gets
-// how many bytes it slid past before each frame it found that way: a lost or garbled byte
-// on the line.
-func lpmFrames(src io.Reader, frame func([]byte), skipped func(int)) error {
-	buf := make([]byte, lpmFrameLen)
-	skip := 0
+// lpmIdle is a pause on the line that no frame spans: at 921600 baud a frame takes 1.4 ms,
+// and the processor's health asks come seconds apart.
+const lpmIdle = 20 * time.Millisecond
 
-	err := readFull(src, buf)
-	if err != nil {
-		return err
-	}
+// lpmFrames reads frames off src, sliding one byte at a time past anything that is not a
+// frame for the module (lpmForModule), so a start mid-frame resynchronises. Bytes that do
+// not make a frame and came before the line went idle (lpmIdle, by now when each read
+// returned) are dropped at once: the next frame starts after the pause, and sliding into
+// it could stop on a rotation of it, which delays each health ask to the next one. A read
+// that returns late because the reader was held up keeps a frame split over it, as only
+// bytes that make no frame are dropped. skipped gets how many bytes went before each frame
+// found that way: a lost or garbled byte on the line.
+func lpmFrames(src io.Reader, now func() time.Time, frame func([]byte), skipped func(int)) error {
+	store := make([]byte, 0, 4*lpmFrameLen)
+	chunk := make([]byte, 2*lpmFrameLen)
+	buf := store
+
+	var (
+		idle []int // offsets in buf of bytes that came after the line was idle
+		last time.Time
+		skip int
+	)
 
 	for {
-		if lpmForModule(buf) {
-			if skip > 0 {
-				skipped(skip)
-				skip = 0
+		n, err := src.Read(chunk)
+		if n > 0 {
+			t := now()
+			if len(buf) > 0 && t.Sub(last) >= lpmIdle {
+				idle = append(idle, len(buf))
 			}
 
-			frame(bytes.Clone(buf))
-
-			err = readFull(src, buf)
-			if err != nil {
-				return err
-			}
-
-			continue
+			last = t
+			buf = append(buf, chunk[:n]...)
 		}
 
-		copy(buf, buf[1:])
+		for len(buf) >= lpmFrameLen {
+			drop := 1
 
-		skip++
+			if lpmForModule(buf[:lpmFrameLen]) {
+				if skip > 0 {
+					skipped(skip)
+				}
 
-		err = readFull(src, buf[lpmFrameLen-1:])
+				frame(bytes.Clone(buf[:lpmFrameLen]))
+
+				drop, skip = lpmFrameLen, 0
+			} else {
+				if len(idle) > 0 && idle[0] < lpmFrameLen {
+					drop = idle[0]
+				}
+
+				skip += drop
+			}
+
+			buf, idle = buf[drop:], shiftOffsets(idle, drop)
+		}
+
+		buf = append(store[:0], buf...)
+
 		if err != nil {
-			return err
+			return fmt.Errorf("lpm read: %w", err)
 		}
 	}
 }
 
-// readFull fills buf from src.
-func readFull(src io.Reader, buf []byte) error {
-	_, err := io.ReadFull(src, buf)
-	if err != nil {
-		return fmt.Errorf("lpm read: %w", err)
+// shiftOffsets moves offsets into a buffer that lost its first drop bytes, dropping those
+// that are no longer past its start.
+func shiftOffsets(offsets []int, drop int) []int {
+	offsets = slices.DeleteFunc(offsets, func(i int) bool { return i <= drop })
+	for i := range offsets {
+		offsets[i] -= drop
 	}
 
-	return nil
+	return offsets
 }
 
 // Keys takes the keys the processor reports: its buttons' and its remote's.
@@ -323,7 +348,7 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 	safego.Go("lpmRadio", func() { sess.radioLoop(ctx) })
 	safego.Go("lpmHandler", func() { sess.handle(ctx, queue, keyQueue) })
 	safego.Go("lpmReader", func() {
-		err := lpmFrames(tty, func(frame []byte) { sess.read(ctx, frame, queue, keyQueue) },
+		err := lpmFrames(tty, time.Now, func(frame []byte) { sess.read(ctx, frame, queue, keyQueue) },
 			func(n int) { log.Warn("lpm reader skipped bytes", "bytes", n) })
 
 		sess.readerDone.Store(true)

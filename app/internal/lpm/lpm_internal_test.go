@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -51,11 +52,90 @@ func TestLPMFramesResync(t *testing.T) {
 		skipped []int
 	)
 
-	_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { ops = append(ops, frame[1]) },
+	_ = lpmFrames(bytes.NewReader(stream), noPause, func(frame []byte) { ops = append(ops, frame[1]) },
 		func(n int) { skipped = append(skipped, n) })
 
 	if !bytes.Equal(ops, []byte{0xb4, 0x05}) || !slices.Equal(skipped, []int{3}) {
 		t.Fatalf("ops % x, skipped %v, want b4 05 after 3 bytes", ops, skipped)
+	}
+}
+
+// A valid frame for the processor is the module's own, echoed or misrouted: never read.
+func TestLPMFramesSkipsFramesForTheProcessor(t *testing.T) {
+	t.Parallel()
+
+	stream := slices.Concat(lpmFrame(lpmProcessor, lpmVolume, []byte{0, 0, 0, 9}), lpmFrame(lpmModule, 0x05, nil))
+
+	var (
+		ops     []byte
+		skipped []int
+	)
+
+	_ = lpmFrames(bytes.NewReader(stream), noPause, func(frame []byte) { ops = append(ops, frame[1]) },
+		func(n int) { skipped = append(skipped, n) })
+
+	if !bytes.Equal(ops, []byte{0x05}) || !slices.Equal(skipped, []int{lpmFrameLen}) {
+		t.Fatalf("ops % x, skipped %v, want 05 after %d bytes", ops, skipped, lpmFrameLen)
+	}
+}
+
+// noPause is the clock of a line that never goes idle.
+func noPause() time.Time { return time.Time{} }
+
+// pausedLine gives one chunk per Read, its clock gap on before each.
+type pausedLine struct {
+	chunks [][]byte
+	clock  time.Time
+	gap    time.Duration
+}
+
+func (l *pausedLine) Read(p []byte) (int, error) {
+	if len(l.chunks) == 0 {
+		return 0, io.EOF
+	}
+
+	l.clock = l.clock.Add(l.gap)
+	n := copy(p, l.chunks[0])
+
+	l.chunks = l.chunks[1:]
+
+	return n, nil
+}
+
+func (l *pausedLine) now() time.Time { return l.clock }
+
+// healthAsk is a health ask as the ST300's processor sends it.
+func healthAsk() []byte {
+	ask := make([]byte, 4)
+	binary.BigEndian.PutUint32(ask, 7)
+
+	health := lpmFrame(lpmModule, lpmHealthAsk, ask)
+	health[0] = lpmProcessor<<lpmAddrBits | lpmModule
+	binary.LittleEndian.PutUint32(health[lpmFrameLen-4:], lpmChecksum(health))
+
+	return health
+}
+
+// A frame the reader got in two reads, held up between them, is still read.
+func TestLPMFramesKeepsAFrameSplitByAPause(t *testing.T) {
+	t.Parallel()
+
+	health := healthAsk()
+	line := &pausedLine{chunks: [][]byte{health[:60], health[60:], health}, gap: time.Second}
+
+	var (
+		frames  int
+		skipped int
+	)
+
+	_ = lpmFrames(line, line.now, func(frame []byte) {
+		if bytes.Equal(frame, health) {
+			frames++
+		}
+	}, func(n int) { skipped += n })
+
+	if frames != 2 || skipped != 0 {
+		t.Fatalf("%d health asks read, %d bytes skipped; want 2 and none", frames, skipped)
 	}
 }
 
@@ -64,29 +144,46 @@ func TestLPMFramesResync(t *testing.T) {
 // once it misses answers) once left the reader on a rotation of them for as long as they
 // came: on 2026-12-23 it read them as op 0x07 from 0x00, answered none, and the processor
 // gave the module up (ST300 bar reboots while leading multiroom). Wherever the byte goes
-// missing, every frame read after it must still be a health ask from the processor.
+// missing, every frame read after it must still be a health ask from the processor; with
+// the pauses between the asks the line has, the very asks, read as they come.
 func TestLPMFramesAfterALostByte(t *testing.T) {
 	t.Parallel()
 
-	ask := make([]byte, 4)
-	binary.BigEndian.PutUint32(ask, 7) // as the ST300's processor sends it
-
-	health := lpmFrame(lpmModule, lpmHealthAsk, ask)
-	health[0] = lpmProcessor<<lpmAddrBits | lpmModule
-	binary.LittleEndian.PutUint32(health[lpmFrameLen-4:], lpmChecksum(health))
+	health := healthAsk()
 
 	for lost := range lpmFrameLen {
-		stream := slices.Concat(health, health[:lost], health[lost+1:], health, health, health)
+		line := &pausedLine{
+			chunks: [][]byte{health, slices.Concat(health[:lost], health[lost+1:]), health, health, health},
+			gap:    time.Second,
+		}
 
 		var (
 			frames  [][]byte
-			skipped int
+			skipped []int
 		)
 
-		_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { frames = append(frames, frame) },
-			func(n int) { skipped += n })
+		_ = lpmFrames(line, line.now, func(frame []byte) { frames = append(frames, frame) },
+			func(n int) { skipped = append(skipped, n) })
 
-		if skipped == 0 {
+		if len(frames) != 4 || !slices.Equal(skipped, []int{lpmFrameLen - 1}) {
+			t.Errorf("byte %d lost, pauses between the asks: %d frames read after skipping %v, want 4 after %d",
+				lost, len(frames), skipped, lpmFrameLen-1)
+		}
+
+		for _, frame := range frames {
+			if !bytes.Equal(frame, health) {
+				t.Fatalf("byte %d lost, pauses between the asks: read % x, want the health ask", lost, frame[:8])
+			}
+		}
+
+		stream := slices.Concat(health, health[:lost], health[lost+1:], health, health, health)
+
+		frames, skipped = nil, nil
+
+		_ = lpmFrames(bytes.NewReader(stream), noPause, func(frame []byte) { frames = append(frames, frame) },
+			func(n int) { skipped = append(skipped, n) })
+
+		if len(skipped) == 0 {
 			t.Errorf("byte %d lost: no bytes skipped", lost)
 		}
 
