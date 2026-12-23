@@ -123,14 +123,22 @@ jobs:
             --config "{\"version\":\"$VERSION\"}"
 
       # The built app starts and stays up, as the MSIX check below checks on Windows: a panic at
-      # start, or a window that cannot open, ends it before the 20 s are up.
+      # start, or a window that cannot open, ends it before the 20 s are up. macOS has no GNU
+      # timeout and needs no Xvfb: there an app still running after 20 s is stopped the same way.
       - name: Start the app
-        if: matrix.name == 'linux'
+        if: matrix.name != 'windows'
         env:
           TARGET: ${{ matrix.target }}
         run: |
+          app="app/desktop/src-tauri/target/$TARGET/release/SoundTap"
           status=0
-          timeout 20 xvfb-run -a "app/desktop/src-tauri/target/$TARGET/release/SoundTap" > start.log 2>&1 || status=$?
+          if [ "$RUNNER_OS" = macOS ]; then
+            "$app" > start.log 2>&1 &
+            sleep 20
+            if kill -0 $!; then kill $!; status=124; else wait $! || status=$?; fi
+          else
+            timeout 20 xvfb-run -a "$app" > start.log 2>&1 || status=$?
+          fi
           cat start.log
           test "$status" = 124 || { echo "SoundTap ended within 20 s, status $status" >&2; exit 1; }
           ! grep -q panicked start.log
