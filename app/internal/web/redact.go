@@ -585,10 +585,12 @@ func (r *redactor) tailPlaceholder(tail string) string {
 }
 
 // deviceHost is the mDNS host name of a phone, tablet or computer. Apple names one after its
-// owner ("iPhone-van-Jan", "Jans-MacBook-Pro"), and the browse trace writes the host of each
-// peer it resolves. A speaker's host (its room, soundtap-<id>) names no device and stays.
-var deviceHost = regexp.MustCompile(`(?i)\b[0-9a-z-]*(?:iphone|ipad|ipod|macbook|imac|mac-?mini|mac-?studio)` +
-	`[0-9a-z-]*\.local\b`)
+// owner ("iPhone-van-Jan", "Jans-MacBook-Pro"). The browse trace leaves a phone's host out;
+// this catches one written anywhere else. A speaker's host (its room, soundtap-<id>) stays.
+// No \b in front: it would stop at a letter outside ASCII or an underscore and leave the
+// part of the name before it.
+var deviceHost = regexp.MustCompile(`(?i)[\pL\pN_-]*(?:iphone|ipad|ipod|macbook|imac|mac(?:-?(?:mini|studio|pro))?\b)` +
+	`[\pL\pN_-]*\.local\b`)
 
 // devicePlaceholder numbers a personal device's host name: one device keeps one label.
 func (r *redactor) devicePlaceholder(host string) string {
