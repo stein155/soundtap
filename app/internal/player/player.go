@@ -491,16 +491,19 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 }
 
 // refusedOwnStream: a stream URL of the user's own, not a dropped stream (heard), whose
-// server refused the connection or answered 4xx. A retry meets the same answer and the UI
-// already shows the failure, so it is final, as a clean exit without audio is
-// (finishesOnCleanExit). A network that is not up yet gave no answer and is retried.
+// server refused the connection or answered 4xx other than "try later" (408, 429). A retry
+// meets the same answer and the UI already shows the failure, so it is final. A network
+// that is not up yet gave no answer and is retried, as is a 5xx.
 func (l *loop) refusedOwnStream() bool {
 	if !l.customStream() || l.heard {
 		return false
 	}
 
 	if response, ok := errors.AsType[*readahead.NotDirectError](l.openErr); ok {
-		return response.StatusCode >= http.StatusBadRequest && response.StatusCode < http.StatusInternalServerError
+		code := response.StatusCode
+
+		return code >= http.StatusBadRequest && code < http.StatusInternalServerError &&
+			code != http.StatusRequestTimeout && code != http.StatusTooManyRequests
 	}
 
 	return errors.Is(l.openErr, syscall.ECONNREFUSED)

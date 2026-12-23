@@ -241,3 +241,26 @@ func TestRefusedCustomStreamIsNotRetried(t *testing.T) {
 		})
 	}
 }
+
+// "Too many requests" asks the speaker to come back later: it is retried.
+func TestBusyCustomStreamIsRetried(t *testing.T) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusTooManyRequests, Header: http.Header{},
+			Body: io.NopCloser(strings.NewReader("")), ContentLength: 0, Request: r,
+		}, nil
+	})}
+	spawns := fakeDecoder(t, cfg, "exit 1")
+	speakerState := startPlayerWith(t, nil, cfg)
+
+	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", "http://192.0.2.10/live.mp3", "Own", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nextSpawn(t, spawns, 2*time.Second)
+	nextSpawn(t, spawns, retryBackoffMin+2*time.Second)
+}
