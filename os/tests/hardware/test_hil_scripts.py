@@ -137,14 +137,14 @@ class HilScriptTest(unittest.TestCase):
         # Only the probe for SSH went to port 22.
         self.assertEqual(self.ssh_commands(), ["true"])
 
-    def run_with_no_slot_after_the_reboot(self, script: str) -> Run:
-        """Run script against a speaker whose boots after the first report no NAND slot."""
+    def run_with_no_slot_from_boot(self, script: str, n: int) -> Run:
+        """Run script against a speaker whose boots from its nth reboot on report no NAND slot."""
         sp, addr = self.speaker(confirm_after=2.0)
-        first, health = sp.boot_id, sp.health
+        health = sp.health
 
         def no_slot() -> dict[str, object]:
             body = health()
-            if sp.boot_id != first and isinstance(boot := body["boot"], dict):
+            if len(sp.boots) >= n and isinstance(boot := body["boot"], dict):
                 boot["slot"] = ""
             return body
 
@@ -155,10 +155,17 @@ class HilScriptTest(unittest.TestCase):
         """A boot that reports no NAND slot after the reboot proves no switch, in either script."""
         for script in ("install-candidate.sh", "rollback-check.sh"):
             with self.subTest(script):
-                run = self.run_with_no_slot_after_the_reboot(script)
+                run = self.run_with_no_slot_from_boot(script, 1)
                 self.assertNotEqual(run.code, 0, run.stdout)
                 self.assertNotIn("PASS", run.stdout)
                 self.assertIn("runs from no NAND slot", run.stderr + run.stdout)
+
+    def test_a_fallback_boot_that_names_no_slot_is_no_pass(self) -> None:
+        """After four cuts, a boot that reports no NAND slot proves no fallback."""
+        run = self.run_with_no_slot_from_boot("rollback-check.sh", 5)
+        self.assertNotEqual(run.code, 0, run.stdout)
+        self.assertNotIn("PASS", run.stdout)
+        self.assertIn("the fallback boot runs from no NAND slot", run.stderr + run.stdout)
 
     def test_install_without_the_hold_stops_before_anything_is_written(self) -> None:
         """An install nobody holds the key for fails with 403 and writes and reboots nothing."""

@@ -88,6 +88,7 @@ if [ "${hil_ssh}" = 1 ]; then
 		echo "boot ${n} on ${bad}: soundtapd frozen, waiting for the watchdog"
 	done
 	good=$(ssh_slot)
+	[ -n "${good}" ] || hil_fail "the fallback boot runs from no NAND slot"
 	echo "fell back to ${good} after ${n} unconfirmed boots"
 	t0=$(date +%s)
 	# shellcheck disable=SC2310 # a probe of the speaker: its failure is handled right here
@@ -137,6 +138,7 @@ while :; do
 done
 [ "${n}" = 4 ] || hil_fail "fell back after ${n} unconfirmed boots, not 4"
 good=${boot_slot}
+[ -n "${good}" ] || hil_fail "the fallback boot runs from no NAND slot"
 echo "fell back to ${good} after ${n} unconfirmed boots"
 hil_wait_confirmed
 # soundtapd selects the slot it fell back to when it confirms; a normal reboot shows it did.
