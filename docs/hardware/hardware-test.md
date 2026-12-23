@@ -246,6 +246,24 @@ historical report of the build it ran on, not approval of a later candidate.
   snapserver encode (date not recorded).
 - 2026-11-20, Wireless Link in standby, before the anchor ran only on demand: the anchor
   snapclient alone cost about 0.8 % CPU and 35 wakeups a second, all day.
+- 2026-12-23, drift soak of a follower's clock trim (`app/internal/audio/drift.go`), both on
+  0.1.0-alpha.44 sha256:fb5ea3ef (the trim has not changed since 0.1.0-alpha.43): the ST300
+  led NPO Klassiek from TuneIn and the ST20 followed, both at volume 3. Not passed: the soak
+  was to run 2 hours, but the ST300 rebooted itself twice, so the longest unbroken stretch
+  was 70 minutes. Both runs ended the same way, the first after 28 minutes and the second
+  after 71: the bar's processor stopped answering, soundtapd rebooted the bar after 2
+  minutes of silence (the next boot logged `lpm processor back after the bar reboot` with
+  `why="processor gave up on the module"`), and the group fell into standby. In the second
+  run the ST20 had no underrun in 70 minutes: `bufferUnderruns` in `/api/health` stayed the
+  same, and every `audio pcm health` line had `underruns_delta=0` and `silence_blocks=0`.
+  Its jitter buffer held at 3 to 8 blocks, `source_Bps` stayed between 190463 and 192767
+  per 10 s window, and the ST300 set its latency between 367 and 410 ms. Before the trim,
+  the same pair ran the buffer dry every 13 to 25 minutes (2026-12-22). The first run had
+  one underrun after 15 minutes, with `silence_blocks=0` and its window one block short. 23
+  seconds before it, the ST300 had logged a `multiroom tap stall` (352 ms, 260 ms late).
+  Each join from standby added one underrun while the follower filled. The trim's own state
+  (the frames it inserts or drops) is in no log and no API, so its bound could not be read
+  directly. Still to do: 2 hours unbroken, once the ST300 stops rebooting.
 
 ### Measuring CPU
 
