@@ -453,6 +453,49 @@ func TestInviteAnotherSpeakerCallsItWithThisSpeakersAddress(t *testing.T) {
 	}
 }
 
+// An invite to a .local name goes to the address it resolved to: the dial's own resolver
+// asks the router's DNS, which does not know the name, so the invite never arrived.
+func TestInviteOfALocalNameDialsItsAddress(t *testing.T) {
+	t.Parallel()
+
+	var got string
+
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Host
+
+		writeJSON(w, http.StatusOK, map[string]string{"following": "10.0.0.1"})
+	}))
+	defer other.Close()
+
+	_, port, _ := net.SplitHostPort(strings.TrimPrefix(other.URL, "http://"))
+
+	srv := testServer()
+	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
+	srv.peer.lookup = func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		if host != "keuken.local" {
+			return nil, errNoSuchHost
+		}
+
+		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+	}
+	rec := httptest.NewRecorder()
+	srv.postMultiroomInvite(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/invite",
+		strings.NewReader(`{"ip":"keuken.local:`+port+`"}`)))
+
+	if rec.Code != http.StatusOK || got != "127.0.0.1:"+port {
+		t.Fatalf("invite returned %d (%s), the speaker was called as %q", rec.Code, rec.Body.String(), got)
+	}
+
+	for target, want := range map[string]string{
+		"keuken.local": "192.0.2.8", "Keuken.LOCAL.:8080": "192.0.2.8:8080",
+		"keuken:8080": "keuken:8080", "192.0.2.9": "192.0.2.9", "foo.localhost": "foo.localhost",
+	} {
+		if dial := inviteDial(target, netip.MustParseAddr("192.0.2.8")); dial != want {
+			t.Errorf("inviteDial(%q) = %q, want %q", target, dial, want)
+		}
+	}
+}
+
 // The stream port opens to an invited speaker only once it took the invite, and only at the
 // address checked before the call: a speaker that refuses, or never answers, gets nothing.
 func TestInviteOpensTheStreamPortOnlyAfterTheInviteIsTaken(t *testing.T) {

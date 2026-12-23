@@ -5,6 +5,7 @@ package mdns
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -579,6 +580,7 @@ func TestLookupHost(t *testing.T) {
 	fake := newAvahi(t, bus)
 	fake.mu.Lock()
 	fake.holders["keuken.local"] = "192.0.2.8"
+	fake.holders["kelder.local"] = "fd00::8"
 	fake.mu.Unlock()
 
 	got, err := LookupHost(t.Context(), bus.Addr, "keuken.local")
@@ -589,6 +591,11 @@ func TestLookupHost(t *testing.T) {
 	got, err = LookupHost(t.Context(), bus.Addr, "zolder.local")
 	if err == nil {
 		t.Fatalf("an unknown name resolved to %v", got)
+	}
+
+	got, err = LookupHost(t.Context(), bus.Addr, "kelder.local")
+	if !errors.Is(err, errNoIPv4) {
+		t.Fatalf("an IPv6 answer gave %v, %v; want errNoIPv4", got, err)
 	}
 }
 

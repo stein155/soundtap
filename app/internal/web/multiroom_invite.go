@@ -142,6 +142,26 @@ func (s *Server) inviteLeader(ctx context.Context) (string, string) {
 	return self, leaderID
 }
 
+// inviteDial is the host[:port] to send an invite to: a .local name as the address it
+// resolved to (inviteAddrs, through avahi), as the dial's own resolver asks the router's
+// DNS, which does not know it; any other target as it is.
+func inviteDial(target string, addr netip.Addr) string {
+	host, port, err := net.SplitHostPort(target)
+	if err != nil {
+		host, port = target, ""
+	}
+
+	if !mdnsName(host) {
+		return target
+	}
+
+	if port == "" {
+		return addr.String()
+	}
+
+	return net.JoinHostPort(addr.String(), port)
+}
+
 func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		IP string `json:"ip"`
@@ -188,7 +208,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 	payload, _ := json.Marshal(invite) //nolint:errchkjson // a map of strings always marshals
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		"http://"+target+"/api/multiroom/follow", strings.NewReader(string(payload)))
+		"http://"+inviteDial(target, addrs[0])+"/api/multiroom/follow", strings.NewReader(string(payload)))
 	if err != nil {
 		s.fail(w, "invite speaker failed", err)
 

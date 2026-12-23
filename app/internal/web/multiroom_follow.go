@@ -279,8 +279,10 @@ func (s *Server) followHost(ctx context.Context, host string) (string, int, stri
 		return host, 0, ""
 	}
 
+	// A .local name is not looked up here: followAddress does that once, and the check of
+	// the address it gives refuses this speaker's own addresses and loopback as well.
 	if !followHostOK.MatchString(host) || !s.peerNet.followTargetAllowed(host) || s.ownName(ctx, host) ||
-		s.resolvesToSelf(ctx, host) {
+		(!mdnsName(host) && s.resolvesToSelf(ctx, host)) {
 		return host, http.StatusBadRequest, invalidHost
 	}
 

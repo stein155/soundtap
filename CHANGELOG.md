@@ -40,7 +40,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Two fingers on a trackpad now close a sheet with a swipe down and the menu with a swipe to the left, in the browser and in the desktop app. Before, only a finger or a drag with the mouse did.
 - In the SoundTap app on an iPhone, Presets, the sleep timer and Group now open from the player, and a speaker's settings open from the speakers list. Before, nothing happened: iOS shows one layer at a time and dropped the second.
 - Tapping a speaker in Settings no longer shows an empty page for a moment. The list stays until the speaker's settings are in, or for a quarter of a second at most.
-- A speaker asked to follow another by its .local name, such as keuken.local, now joins it. Before, it answered that the other speaker did not confirm, because a speaker could not look up .local names. Grouping in the app was not affected: it uses addresses.
+- A speaker asked to follow another by its .local name, such as keuken.local, now joins it, and a speaker invited by its .local name now gets the invite. Before, the follow failed because the other speaker did not confirm, and the invite never arrived, as a speaker could not look up .local names. Grouping in the app was not affected: it uses addresses.
 - In the SoundTap app on an iPhone, the headings between groups of settings now sit in the middle of their bar.
 - In the SoundTap app on a phone, the time and battery at the top now show in white over the player, and the player's background has the same colours as in the browser.
 - In the SoundTap app on a phone, the Spotify logo in the menu is now grey until its page is open, as in the browser.

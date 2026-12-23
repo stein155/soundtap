@@ -52,7 +52,7 @@ const (
 // errAvahiGone ends a session when avahi-daemon leaves the bus.
 var errAvahiGone = errors.New("avahi-daemon left the bus")
 
-// errNoIPv4 is a resolved service that has no IPv4 address.
+// errNoIPv4 is a resolved service or host name that has no IPv4 address.
 var errNoIPv4 = errors.New("has no IPv4 address")
 
 // call calls one method of avahi's on path with a bounded wait.
