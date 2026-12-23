@@ -96,7 +96,7 @@ linters:
       # literal names only what it sets.
       explicit-mode: true
       enforce-patterns:
-        - '.+/app/.+\.\w*(Config|Options|Hooks|Paths|Deps|Control|Keys|Wiring)'
+        - '.+/app/.+\.\w*(Config|Options|Hooks|Paths|Deps|Control|Keys|Wiring|Files)'
         # Hooks and NAND geometry under other names: a forgotten multiroom hook reads as a
         # part the speaker lacks, and a forgotten MTD index is mtd0, NAND.SPL.
         - '.+/app/internal/multiroom\.Env'
