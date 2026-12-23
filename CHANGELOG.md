@@ -20,6 +20,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The Spotify card on the home page no longer says "Pick … once in the Spotify app" for a moment before the speaker has said whether Spotify is linked, and no longer shows that line without a speaker name while the app starts. The line now stays blank until the answer is in.
 - The clock preview on the display settings page now keeps time. Before, it showed the time the page was opened.
 - While the support bundle downloads, its button now tells a screen reader that it is busy. Before, nothing said that the download was still going while the speaker waited for a button press.
+- A radio URL of your own that the station's server refuses, or turns away with an answer such as "not found", now stays stopped once the app shows it could not be played. Before, the speaker kept trying it again in the background for ten minutes or longer, so it could start playing long after you gave up on it.
 
 ## [v0.1.0-alpha.43] - 2026-12-23
 

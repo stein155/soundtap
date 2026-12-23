@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
@@ -209,7 +210,7 @@ type loop struct {
 	// a playing stream; heard: that trouble began as a drop of a stream that played.
 	troubleAt time.Time
 	heard     bool
-	openErr   error // why the read-ahead could not open the station, for when ffmpeg fails too
+	openErr   error // why the station could not be opened, for when ffmpeg fails too
 	// slowURL is the station whose read-ahead connect last timed out after connecting
 	// (a slow station, see readAhead); its next such timeout hands it to ffmpeg.
 	slowURL string
@@ -390,8 +391,8 @@ func (l *loop) fail(playGen uint64, reason string) {
 		l.activePlayGen = attempt
 	}
 
-	if giveUp {
-		l.log.Warn("stream failed for too long, giving up until the next selection or play")
+	if giveUp || l.refusedOwnStream() {
+		l.log.Warn("stream failed for good, no retry until the next selection or play", "reason", reason)
 		l.retryAt = time.Time{}
 
 		return
@@ -485,6 +486,22 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 	}
 
 	l.fail(l.activePlayGen, reason)
+}
+
+// refusedOwnStream: a stream URL of the user's own, not a dropped stream (heard), whose
+// server refused the connection or answered 4xx. A retry meets the same answer and the UI
+// already shows the failure, so it is final, as a clean exit without audio is
+// (finishesOnCleanExit). A network that is not up yet gave no answer and is retried.
+func (l *loop) refusedOwnStream() bool {
+	if !l.customStream() || l.heard {
+		return false
+	}
+
+	if response, ok := errors.AsType[*readahead.NotDirectError](l.openErr); ok {
+		return response.StatusCode >= http.StatusBadRequest && response.StatusCode < http.StatusInternalServerError
+	}
+
+	return errors.Is(l.openErr, syscall.ECONNREFUSED)
 }
 
 // finishesOnCleanExit: a custom URL ends for good only when no attempt of this play
@@ -742,6 +759,7 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 			l.log.Warn("no stream url", "src", src, "loc", safehttp.LogURL(loc), "err", err, "retry_in", l.backoff)
 		}
 
+		l.openErr = err
 		l.fail(playGen, failReason(err))
 
 		return
