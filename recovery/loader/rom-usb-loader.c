@@ -871,9 +871,14 @@ rndis_open(struct hotplug_session *session, struct rndis_device *rndis)
 	int active = 0, rc;
 
 	memset(rndis, 0, sizeof(*rndis));
-	rndis->ctx = session->ctx;
 	if (!parse_rndis_descriptors(session->device, rndis, &configuration))
 		return false;
+	/*
+	 * After the parse, which overwrites the whole struct: with no context, libusb pumps its
+	 * implicit default one, the first context still open, which after a restart from the ROM
+	 * is already gone (W45).
+	 */
+	rndis->ctx = session->ctx;
 	/*
 	 * udev sets the node's group a moment after the device appears, and a new stage's gadget is
 	 * opened at once: an access error then is that race, so wait up to 2 s for the rule to apply.

@@ -35,6 +35,21 @@ struct fake_gadget {
 	uint64_t arrives_ms;
 };
 
+static const struct libusb_endpoint_descriptor status_endpoint = {
+	.bEndpointAddress = LIBUSB_ENDPOINT_IN | 2,
+	.bmAttributes = LIBUSB_TRANSFER_TYPE_INTERRUPT,
+	.wMaxPacketSize = 16,
+};
+static const struct libusb_endpoint_descriptor data_endpoints[] = {
+	{ .bEndpointAddress = LIBUSB_ENDPOINT_IN | 1,
+	  .bmAttributes = LIBUSB_TRANSFER_TYPE_BULK, .wMaxPacketSize = 512 },
+	{ .bEndpointAddress = 1, .bmAttributes = LIBUSB_TRANSFER_TYPE_BULK,
+	  .wMaxPacketSize = 512 },
+};
+static const uint8_t union_descriptor[] = {
+	5, 0x24, 0x00, 0x10, 0x01, 5, 0x24, 0x01, 0, 1,
+	4, 0x24, 0x02, 0, 5, 0x24, 0x06, 0, 1,
+};
 static uint64_t fake_clock_ms = 1000000;
 static struct fake_gadget fake_rom, fake_spl;
 /* The one gadget the bus lists. */
@@ -122,10 +137,26 @@ fake_get_config_descriptor(libusb_device *device, uint8_t index,
 	struct libusb_config_descriptor **config)
 {
 	static struct libusb_config_descriptor first;
+	/* A two-interface gadget is RNDIS, as the ROM's is. */
+	static const struct libusb_interface_descriptor alts[] = {
+		{ .bInterfaceNumber = 0, .bInterfaceClass = 0x02,
+		  .bInterfaceSubClass = 0x02, .bInterfaceProtocol = 0xff,
+		  .bNumEndpoints = 1, .endpoint = &status_endpoint,
+		  .extra = union_descriptor, .extra_length = (int)sizeof(union_descriptor) },
+		{ .bInterfaceNumber = 1, .bInterfaceClass = 0x0a, .bNumEndpoints = 2,
+		  .endpoint = data_endpoints },
+	};
+	static const struct libusb_interface interfaces[] = {
+		{ .altsetting = &alts[0], .num_altsetting = 1 },
+		{ .altsetting = &alts[1], .num_altsetting = 1 },
+	};
 
 	(void)index;
 	memset(&first, 0, sizeof(first));
+	first.bConfigurationValue = 1;
 	first.bNumInterfaces = as_gadget(device)->interfaces;
+	if (first.bNumInterfaces == 2)
+		first.interface = interfaces;
 	*config = &first;
 	return LIBUSB_SUCCESS;
 }
@@ -180,6 +211,15 @@ fake_handle_events_timeout(const libusb_context *ctx, const struct timeval *time
 	return LIBUSB_SUCCESS;
 }
 
+/* The board left the bus as it was opened. */
+static int
+fake_open(libusb_device *device, libusb_device_handle **handle)
+{
+	(void)device;
+	*handle = NULL;
+	return LIBUSB_ERROR_NO_DEVICE;
+}
+
 /* A transfer that moves no data: an IN buffer comes back zeroed, fake_bulk_rc says how it ended. */
 static int
 fake_bulk_transfer(libusb_device_handle *handle, unsigned char endpoint,
@@ -210,26 +250,12 @@ fake_bulk_transfer(libusb_device_handle *handle, unsigned char endpoint,
 #define libusb_unref_device fake_unref_device
 #define libusb_handle_events_timeout fake_handle_events_timeout
 #define libusb_bulk_transfer fake_bulk_transfer
+#define libusb_open fake_open
 
 #define main loader_main
 #include "rom-usb-loader.c"
 #undef main
 
-static const struct libusb_endpoint_descriptor status_endpoint = {
-	.bEndpointAddress = LIBUSB_ENDPOINT_IN | 2,
-	.bmAttributes = LIBUSB_TRANSFER_TYPE_INTERRUPT,
-	.wMaxPacketSize = 16,
-};
-static const struct libusb_endpoint_descriptor data_endpoints[] = {
-	{ .bEndpointAddress = LIBUSB_ENDPOINT_IN | 1,
-	  .bmAttributes = LIBUSB_TRANSFER_TYPE_BULK, .wMaxPacketSize = 512 },
-	{ .bEndpointAddress = 1, .bmAttributes = LIBUSB_TRANSFER_TYPE_BULK,
-	  .wMaxPacketSize = 512 },
-};
-static const uint8_t union_descriptor[] = {
-	5, 0x24, 0x00, 0x10, 0x01, 5, 0x24, 0x01, 0, 1,
-	4, 0x24, 0x02, 0, 5, 0x24, 0x06, 0, 1,
-};
 static const uint8_t rndis_union_descriptor[] = { 5, 0x24, 0x06, 2, 3 };
 
 static bool
@@ -542,6 +568,13 @@ main(void)
 		fake_rom.ports[1] = 2;
 		/* Waiting for it: the ROM ends the wait at once, anything else only at the deadline. */
 		assert(rom_comes_back(&rom, &physical_path, 0));
+		{
+			/* Its RNDIS traffic is pumped on its own session's context, not libusb's default. */
+			struct rndis_device rndis;
+
+			assert(!rndis_open(&rom, &rndis));
+			assert(rndis.ctx == rom.ctx && rndis.ctx != NULL && rndis.control_if == 0 && rndis.data_if == 1);
+		}
 		fake_listed = &fake_spl;
 		assert(!rom_comes_back(&rom, &physical_path, now_ms()));
 		session_stop(&rom);
