@@ -230,17 +230,26 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	// The speaker that took the invite follows from now on, so this one leads from now on
-	// too, not from when the firewall rules below are in.
-	for _, addr := range addrs {
-		s.noteListen(addr)
-	}
-	// The stream port opens only to a speaker that took the invite, at the addresses
-	// checked above: the name is not looked up again. It dials after its answer, and
-	// snapclient retries until the address is in.
-	for _, addr := range addrs {
-		s.allowFollower(r.Context(), addr.String())
+	// A follower sent the speaker to its own leader, which took its ask: this one leads
+	// nobody, and counting the speaker as its listener made it refuse a follow of its own
+	// with "leads a group" for listenHold.
+	if leader, _ := s.Follow(); leader == "" {
+		s.leadInvited(r.Context(), addrs)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"invited": target, "following": self})
+}
+
+// leadInvited counts the speaker that took this leader's invite as following from now on,
+// not from when the firewall rules are in, and opens the stream port to it at the
+// addresses checked before the invite: the name is not looked up again. It dials after its
+// answer, and snapclient retries until the address is in.
+func (s *Server) leadInvited(ctx context.Context, addrs []netip.Addr) {
+	for _, addr := range addrs {
+		s.noteListen(addr)
+	}
+
+	for _, addr := range addrs {
+		s.allowFollower(ctx, addr.String())
+	}
 }

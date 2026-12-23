@@ -1509,7 +1509,7 @@ func TestFollowRefusedWhenTheTargetFollows(t *testing.T) {
 
 // A follower that invites another speaker hands over its own leader's address and id, so
 // the group stays one hop deep and the invited speaker can find that leader again
-// after it is renumbered. An unknown leader id is left out, never replaced by the
+// after it is renumbered. It does not count that speaker as its own listener. An unknown leader id is left out, never replaced by the
 // follower's own.
 func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 	t.Parallel()
@@ -1530,6 +1530,9 @@ func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 	srv.homeDir = dir
 	srv.selfAddress = func(context.Context) string { return "10.0.0.1" }
 	srv.wantAnchor = func() { t.Error("a follower's invite started its anchor") }
+	srv.peer.allowFollower = func(context.Context, string) {
+		t.Error("a follower opened its stream port to the speaker it sent to its leader")
+	}
 	invite := func() map[string]string {
 		t.Helper()
 
@@ -1556,6 +1559,13 @@ func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 	sent := invite()
 	if sent["host"] != "10.0.0.9" || sent["id"] != "leader-B" {
 		t.Fatalf("sent %v, want leader-B at 10.0.0.9", sent)
+	}
+
+	// The invited speaker follows leader-B, not this follower, which leads nobody: counted
+	// as a listener here, it made this follower refuse every follow for listenHold with
+	// "this speaker leads a group".
+	if srv.leads(t.Context()) || srv.leadingMarked() {
+		t.Fatal("the follower counts as leading the speaker it sent to its leader")
 	}
 
 	// The invited speaker stores that pair and finds leader-B, not this follower, at its
