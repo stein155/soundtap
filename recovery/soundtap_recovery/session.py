@@ -110,7 +110,8 @@ def loader_command(rig: Rig, name: str, upload: Path, *, check: bool, blob: Path
     mlo, uboot = f"{name}/MLO", f"{name}/u-boot.img"
     cmd = [str(rig.loader), "--usb-spl", "--mlo-sha256", rig.bundle.digest(mlo), "--uboot-sha256", rig.bundle.digest(uboot),
            str(rig.bundle.file(mlo)), str(rig.bundle.file(uboot)), "--watch", str(rig.watch)]
-    cmd += ["--upload-dir", str(upload), "--watch-marker", END] if blob is None else [
+    # The loader takes --upload-dir only as its last pair, as rom-usb-read.sh passes it.
+    cmd += ["--watch-marker", END, "--upload-dir", str(upload)] if blob is None else [
         "--watch-file", R.TFTP_NAME, R.sha256(blob.read_bytes()), str(blob), "--watch-marker", R.MARK_DONE]
     return [*cmd, "--check"] if check else cmd
 

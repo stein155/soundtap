@@ -790,7 +790,8 @@ class Bundles(Fixture):
         cmd = session.loader_command(self.rig(), "backup1", self.dir, check=False)
         self.assertIn(self.bundle.digest("backup1/MLO"), cmd)
         self.assertIn(self.bundle.digest("backup1/u-boot.img"), cmd)
-        self.assertEqual(cmd[cmd.index("--upload-dir") + 1], str(self.dir))
+        # The loader reads --upload-dir only as the last pair of its command line.
+        self.assertEqual(cmd[-2:], ["--upload-dir", str(self.dir)])
         # The marker lets the loader start the board over when it resets before a read is done.
         self.assertEqual(cmd[cmd.index("--watch-marker") + 1], "DP-end")
         self.assertEqual(session.loader_command(self.rig(), "backup1", self.dir, check=True)[-1], "--check")
