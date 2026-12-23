@@ -105,11 +105,14 @@ new join, and the setup AP when that fails too.
 On the ST20 a running hostapd does not prove the AP: it runs on the SCM and drives the BCO's
 radio, which went deaf on 2026-12-23 while hostapd ran on and the panel asked the owner to join
 a network no phone could find. The BCO counts what its AP receives, so there the manager marks
-the AP up (`/run/soundtap/setup-ap-up`) once it received a frame or a probe, and the front panel
-and the Wi-Fi lamp show the setup AP only then; until then they show no connection. An AP that
-beacons for 30 s and receives nothing is taken down as a failed one (a healthy one heard 40
+the AP up (`/run/soundtap/setup-ap-up`) once it received a frame or a probe, or as it beacons
+when the setup scan before it found networks, and the front panel and the Wi-Fi lamp show the
+setup AP only then; until then they show no connection. An AP that beacons for 30 s and receives
+nothing, after a scan that found nothing, is taken down as a failed one (a healthy one heard 40
 probes in its first 12 s), the saved network is tried again, or the AP opened again where there
-is none, and the BCO is power-cycled on that evidence (ADR 0031). A radio that counts nothing,
+is none, and the BCO is power-cycled on that evidence (ADR 0031). Where no network is in range
+and no phone probes, a healthy AP is taken down too, every minute or so, until a phone looks
+for it. A radio that counts nothing,
 every other model's, marks its AP up as hostapd starts.
 
 Before the setup AP opens after a failed join, the manager tries what else is saved:

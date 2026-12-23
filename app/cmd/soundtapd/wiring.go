@@ -501,7 +501,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 			// Through the panel's own overlays, as the count before it: a transient set
 			// here lost to the volume overlay the chord's volume key had brought up.
 			done := "Setup mode on"
-			if setupWillClose(setupAPUp, wifiConf) {
+			if setupWillClose(setupAPMarker, wifiConf) {
 				done = "Setup mode off"
 			}
 
@@ -512,7 +512,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 			restart := func() error { return restartWifi(log) }
 			openAP := func() error { return openSetupAP(log) }
 
-			err := toggleSetupAP(setupAPUp, wifiConf, restart, openAP)
+			err := toggleSetupAP(setupAPMarker, wifiConf, restart, openAP)
 			if err != nil {
 				log.Error("chord setup mode", "err", err)
 			}

@@ -360,13 +360,13 @@ func lanIPv4(ifaces []ifaceIPs) string {
 	return ""
 }
 
-// setupAPUp is the setup AP's marker, which the Wi-Fi manager keeps while the AP runs.
-const setupAPUp = "/run/soundtap/setup-ap"
+// setupAPMarker is the setup AP's marker, which the Wi-Fi manager keeps while the AP runs.
+const setupAPMarker = "/run/soundtap/setup-ap"
 
 // toggleSetupAP is the keys' setup chord: into the setup AP, or out of it again as on
 // stock, when there is a saved network to go back to. openSetup keeps wifi.conf as it is,
 // so stock's way out stays too: a power cycle, or nobody joining the AP for 5 minutes,
-// goes back to that network. apUp is the AP's marker (setupAPUp).
+// goes back to that network. apUp is the AP's marker (setupAPMarker).
 func toggleSetupAP(apUp, wifiConf string, restart, openSetup func() error) error {
 	if setupWillClose(apUp, wifiConf) {
 		return restart()
