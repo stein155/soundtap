@@ -26,8 +26,11 @@ LOG = "loader.log"
 GRACE = 3.0
 POLL = 0.5
 ROM_WAIT = 60
-RESET_WAIT = 150  # how long a board that finished a session gets to reset itself back into the ROM (the SPL's own watchdog is 120 s)
+RESET_WAIT = 150  # how long a board still in the last session's U-Boot gets to reset itself back into the ROM: sessions end in reset
 WATCH = 240  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it, before the 5 s pause after each of its 11 pieces
+# A RAM U-Boot that hears no host in 60 s resets into the ROM, and the loader then boots the board again from the MLO, up
+# to this many boots in one run (BOOT_ATTEMPTS in recovery/loader/rom-usb-loader.c), each with a watch of its own.
+BOOTS = 3
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
 # A needle counts only when the log lacks its "unless": the loader polls for U-Boot's gadget about ten times in every
@@ -130,7 +133,8 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
         power(rig, "on")
     elif usb.SPL_ID in rig.lister():
         # The previous session's U-Boot is still up: it resets the board when it is done (the dump and write sessions end in
-        # `reset`, and the SPL's watchdog does it at the latest), and the ROM then takes the next session with no power cycle.
+        # `reset`, and a U-Boot that never heard its host resets after 60 s), and the ROM then takes the next session with no
+        # power cycle.
         # An SM2 board comes back into the ROM by itself; an ST20 boots its NAND instead unless its pad is held.
         rig.say(f"The board is still in the last session's U-Boot: waiting up to {rig.reset_wait} s for it to reset itself back into the ROM. "
                 f"If it does not come back by itself (an ST20 needs its pad held), put it into ROM USB mode:\n{entry}")
@@ -150,7 +154,7 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
     with log_path.open("wb") as out:
         loader = subprocess.Popen(loader_command(rig, name, work, check=False, blob=blob), stdout=out, stderr=subprocess.STDOUT)
         try:
-            deadline = time.monotonic() + rig.watch + 60
+            deadline = time.monotonic() + (rig.watch + 60) * BOOTS
             while loader.poll() is None and time.monotonic() < deadline:
                 if (R.MARK_DONE if blob else END) in log_path.read_text(errors="replace"):
                     rig.sleep(GRACE)

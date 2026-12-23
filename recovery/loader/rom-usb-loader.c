@@ -37,6 +37,12 @@
 #define UBOOT_MAX_SIZE (2U * 1024U * 1024U)
 #define PAYLOAD_MAX_SIZE (32U * 1024U * 1024U)
 #define UBOOT_STAGE_ATTEMPTS 45
+/*
+ * Boots of one board per run. RAM U-Boot resets into the ROM when no host answers it within
+ * 60 s, and a dump resets when an upload fails (am335x-bringup.patch, build-uboot.sh); the
+ * watch then starts the board over from the MLO, this many boots in all.
+ */
+#define BOOT_ATTEMPTS 3
 #define USB_COMMAND_TIMEOUT_MS 250
 #define USB_BULK_TIMEOUT_MS 120
 /*
@@ -123,6 +129,8 @@ static unsigned rndis_write_timeout_ms = USB_BULK_TIMEOUT_MS;
 
 static struct image watch_file;
 static bool have_watch_file;
+/* U-Boot asked for the watch file: from here a restore may be writing NAND, so no new boot. */
+static bool watch_file_requested;
 /* Where an uploaded file lands, if uploads were enabled at all. NULL means refuse. */
 static const char *upload_dir;
 
@@ -504,6 +512,7 @@ session_attach_present(struct hotplug_session *session, unsigned number,
 		if (!stage_device_matches(number, previous_address,
 		    libusb_get_device_address(list[i]), descriptor.idVendor,
 		    descriptor.idProduct) ||
+		    !stage_accepts_configurations(number, descriptor.bNumConfigurations) ||
 		    (expected_path != NULL && !same_path(&path, expected_path)) ||
 		    !device_has_stage_layout(list[i], number))
 			continue;
@@ -1402,6 +1411,7 @@ serve_watch_file(struct rndis_device *rndis, const struct udp_frame *rrq)
 	    5 * (watch_file.size / 512 + 1);
 
 	memcpy(peer_mac, rrq->src_mac, sizeof(peer_mac));
+	watch_file_requested = true;
 	log_line("TFTP RRQ accepted (netconsole) file=%s size=%zu", watch_file.name,
 	    watch_file.size);
 	for (;;) {
@@ -1778,6 +1788,29 @@ spl_handoff(struct hotplug_session *rom, struct hotplug_session *spl,
 	return true;
 }
 
+/*
+ * Whether the board is back in its mask ROM, on the port it started on: RAM U-Boot resets
+ * there when it gets no host, or when a dump's upload fails. Only the ROM's own layout counts,
+ * so the SPL's gadget, with the same ids, is never taken for it.
+ */
+static bool
+rom_is_back(struct hotplug_session *rom, const struct usb_path *physical_path)
+{
+	session_stop(rom);
+	return session_attach_present(rom, 1, physical_path, 0);
+}
+
+/*
+ * Whether a watch that lost U-Boot may start the board over: only for the USB SPL, only while
+ * the marker it waits for is still missing, and never once U-Boot has asked for the watch file,
+ * because a restore that has its blob may already be writing NAND.
+ */
+static bool
+may_boot_again(unsigned boot, bool marker_wanted)
+{
+	return usb_spl && marker_wanted && !watch_file_requested && boot < BOOT_ATTEMPTS;
+}
+
 static bool
 run_stage(struct hotplug_session *session, const struct image *image,
 	bool expect_disconnect)
@@ -1836,6 +1869,7 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 	struct usb_path physical_path;
 	uint8_t mlo_hash[32], uboot_hash[32];
 	bool check_only = false;
+	unsigned boot = 1;
 	const char *watch_marker = NULL;
 	int result = EXIT_FAILURE;
 
@@ -2021,9 +2055,12 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 		result = EXIT_SUCCESS;
 		goto out;
 	}
-	if (!session_start(&rom, 1, NULL, 0) || !run_stage(&rom, &mlo, true))
+	if (!session_start(&rom, 1, NULL, 0))
 		goto out;
 	physical_path = rom.path;
+next_boot:
+	if (!run_stage(&rom, &mlo, true))
+		goto out;
 	if (!spl_handoff(&rom, &spl, &physical_path) || !run_stage(&spl, &uboot, false))
 		goto out;
 	log_line("TFTP serving complete for u-boot.img; board copy and branch unproven");
@@ -2035,6 +2072,7 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 		uint64_t watch_end = now_ms() + (uint64_t)netconsole_seconds * 1000;
 		bool again = false;
 		bool seen = false;
+		bool rom_back = false;
 		uint64_t last_contact = now_ms();
 
 		log_stage = "UBOOT";
@@ -2070,6 +2108,22 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 			}
 			attempt++;
 			log_line("attempt %u did not reach U-Boot's gadget", attempt);
+			if (may_boot_again(boot, !marker_found) && rom_is_back(&rom, &physical_path)) {
+				rom_back = true;
+				break;
+			}
+		}
+		if (rom_back) {
+			session_stop(&third);
+			boot++;
+			log_stage = "ROM";
+			log_line("board is back in the ROM; serving the MLO again, boot %u of %u",
+			    boot, BOOT_ATTEMPTS);
+			goto next_boot;
+		}
+		if (!seen) {
+			log_line("U-Boot's gadget never came up");
+			goto out;
 		}
 		if (!marker_found) {
 			log_line("required netconsole marker not observed: %s", watch_marker);

@@ -21,17 +21,24 @@
 #include <sys/types.h>
 #include <time.h>
 
-/* A board's USB gadget, listed on the bus from `arrives_ms` on, at bus `bus`, port path `ports`. */
+/*
+ * A board's USB gadget, listed on the bus from `arrives_ms` on, at bus `bus`, port path `ports`,
+ * with `configurations` configurations, the first of `interfaces` interfaces.
+ */
 struct fake_gadget {
 	uint16_t product;
 	uint8_t address;
 	uint8_t bus;
 	uint8_t ports[2];
+	uint8_t configurations;
+	uint8_t interfaces;
 	uint64_t arrives_ms;
 };
 
 static uint64_t fake_clock_ms = 1000000;
 static struct fake_gadget fake_rom, fake_spl;
+/* The one gadget the bus lists. */
+static struct fake_gadget *fake_listed = &fake_spl;
 static int fake_context;
 static unsigned fake_device_scans, fake_event_pumps;
 static int fake_bulk_rc;
@@ -88,9 +95,9 @@ fake_get_device_list(const libusb_context *ctx, libusb_device ***list)
 
 	(void)ctx;
 	fake_device_scans++;
-	listed[0] = as_device(&fake_spl);
+	listed[0] = as_device(fake_listed);
 	*list = listed;
-	return fake_clock_ms >= fake_spl.arrives_ms ? 1 : 0;
+	return fake_clock_ms >= fake_listed->arrives_ms ? 1 : 0;
 }
 
 static void
@@ -106,7 +113,27 @@ fake_get_device_descriptor(libusb_device *device, struct libusb_device_descripto
 	memset(descriptor, 0, sizeof(*descriptor));
 	descriptor->idVendor = 0x0451;
 	descriptor->idProduct = as_gadget(device)->product;
+	descriptor->bNumConfigurations = as_gadget(device)->configurations;
 	return LIBUSB_SUCCESS;
+}
+
+static int
+fake_get_config_descriptor(libusb_device *device, uint8_t index,
+	struct libusb_config_descriptor **config)
+{
+	static struct libusb_config_descriptor first;
+
+	(void)index;
+	memset(&first, 0, sizeof(first));
+	first.bNumInterfaces = as_gadget(device)->interfaces;
+	*config = &first;
+	return LIBUSB_SUCCESS;
+}
+
+static void
+fake_free_config_descriptor(const struct libusb_config_descriptor *config)
+{
+	(void)config;
 }
 
 static uint8_t
@@ -174,6 +201,8 @@ fake_bulk_transfer(libusb_device_handle *handle, unsigned char endpoint,
 #define libusb_get_device_list fake_get_device_list
 #define libusb_free_device_list fake_free_device_list
 #define libusb_get_device_descriptor fake_get_device_descriptor
+#define libusb_get_config_descriptor fake_get_config_descriptor
+#define libusb_free_config_descriptor fake_free_config_descriptor
 #define libusb_get_bus_number fake_get_bus_number
 #define libusb_get_port_numbers fake_get_port_numbers
 #define libusb_get_device_address fake_get_device_address
@@ -465,8 +494,10 @@ main(void)
 		assert(!wait_for_stage_disconnect(&rndis));
 	}
 	/* Once the ROM has left, the SPL gets 60 s to turn up, and the bus is polled for it. */
-	fake_rom = (struct fake_gadget){ .product = 0x6141, .address = 7, .bus = 1, .ports = { 1, 2 } };
-	fake_spl = (struct fake_gadget){ .product = 0x6141, .address = 8, .bus = 1, .ports = { 1, 2 } };
+	fake_rom = (struct fake_gadget){ .product = 0x6141, .address = 7, .bus = 1, .ports = { 1, 2 },
+	    .configurations = 1, .interfaces = 2 };
+	fake_spl = (struct fake_gadget){ .product = 0x6141, .address = 8, .bus = 1, .ports = { 1, 2 },
+	    .configurations = 2, .interfaces = 2 };
 	usb_spl = false;
 	assert(spl_handoff_after(true, 59000));
 	assert(fake_device_scans == 60 && fake_event_pumps == 0);
@@ -487,6 +518,44 @@ main(void)
 	assert(spl_handoff_after(false, 0));
 	assert(fake_device_scans == 1 && fake_event_pumps == 0);
 	usb_spl = false;
+	{
+		/*
+		 * RAM U-Boot that gets no host resets the board into the ROM. Only the ROM's own
+		 * gadget on the board's port counts: one configuration of two interfaces.
+		 */
+		struct hotplug_session rom = { 0 };
+		struct usb_path physical_path;
+
+		assert(device_path(as_device(&fake_rom), &physical_path));
+		fake_listed = &fake_rom;
+		assert(rom_is_back(&rom, &physical_path) && rom.device == as_device(&fake_rom));
+		/* The SPL's gadget has the ROM's ids, and two configurations. */
+		fake_listed = &fake_spl;
+		assert(!rom_is_back(&rom, &physical_path));
+		/* SoundTap's own gadget has the ROM's ids, and six interfaces. */
+		fake_listed = &fake_rom;
+		fake_rom.interfaces = 6;
+		assert(!rom_is_back(&rom, &physical_path));
+		fake_rom.interfaces = 2;
+		fake_rom.ports[1] = 3;
+		assert(!rom_is_back(&rom, &physical_path));
+		fake_rom.ports[1] = 2;
+		session_stop(&rom);
+		fake_listed = &fake_spl;
+	}
+	/*
+	 * A watch starts the board over only with the USB SPL, while its marker is missing, for
+	 * three boots in all, and never once U-Boot has asked for the file a restore writes.
+	 */
+	usb_spl = true;
+	assert(may_boot_again(1, true) && may_boot_again(2, true));
+	assert(!may_boot_again(3, true));
+	assert(!may_boot_again(1, false));
+	watch_file_requested = true;
+	assert(!may_boot_again(1, true));
+	watch_file_requested = false;
+	usb_spl = false;
+	assert(!may_boot_again(1, true));
 	/* A netconsole line with the watch's marker ends the watch; line breaks read as spaces. */
 	assert(netconsole_says("boot\r\nsoundtap-ok\n", "soundtap-ok"));
 	assert(netconsole_says("a\r\nb", "a  b"));
