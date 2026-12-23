@@ -6,7 +6,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useSpeakerInfo } from './useSpeakerInfo';
 import { useSpeakerSettings } from './useSpeakerSettings';
 import * as api from '../lib/api';
+import { spotifyStatus } from '../lib/spotify';
 import { settingsFixture } from '../test/settings';
+import * as fixtures from './testFixtures';
 
 vi.mock('../lib/api', () => ({
   getSettings: vi.fn(),
@@ -16,7 +18,38 @@ vi.mock('../lib/api', () => ({
   saveSettings: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('../lib/spotify', async (original) => ({
+  ...(await original<typeof import('../lib/spotify')>()),
+  spotifyStatus: vi.fn().mockRejectedValue(Object.assign(new Error('none'), { status: 404 })),
+}));
+
 describe('useSpeakerInfo', () => {
+  // One failed read said "not linked" until the page was opened again.
+  it('asks for Spotify again when the speaker did not answer', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getVersion).mockResolvedValue(null);
+    vi.mocked(api.getSettings).mockResolvedValue(null);
+    vi.mocked(spotifyStatus)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(Object.assign(new Error('gateway'), { status: 502 }))
+      .mockResolvedValueOnce(fixtures.spotifyStatus({ available: true, connected: true }));
+    const { result } = renderHook(() => useSpeakerInfo('a'));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.spotifyReady).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(result.current.spotifyReady).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(result.current.spotifyReady).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('takes a refusal for an answer', async () => {
+    vi.mocked(api.getVersion).mockResolvedValue(null);
+    vi.mocked(api.getSettings).mockResolvedValue(null);
+    const { result } = renderHook(() => useSpeakerInfo('a'));
+    await waitFor(() => expect(result.current.spotifyReady).toBe(false));
+  });
+
   it('does not lend one room’s settings to the next while it loads', async () => {
     const a = settingsFixture({ multiroom: { keepGroups: false, syncVolume: true } });
     vi.mocked(api.getVersion).mockResolvedValue(null);

@@ -8,10 +8,23 @@ import { useSpeakerResource } from './speaker/resource';
 import { ensureResource, refreshResource } from './speaker/store';
 import type { Settings } from '../lib/types';
 
+// How long after a failed read of Spotify's status it is asked again.
+const RETRY_MS = 5000;
+
+// Whether the speaker itself said no; anything else (no answer, a gateway that could not
+// reach it) says nothing about Spotify.
+const refused = (e: unknown): boolean =>
+  typeof e === 'object' &&
+  e !== null &&
+  'status' in e &&
+  typeof e.status === 'number' &&
+  e.status >= 400 &&
+  e.status < 500;
+
 export interface SpeakerInfo {
   settings: Settings | null;
   version: string;
-  // Whether Spotify is linked; null until the first answer.
+  // Whether Spotify is linked; null until the speaker has said.
   spotifyReady: boolean | null;
   reload: () => void;
 }
@@ -33,11 +46,23 @@ export function useSpeakerInfo(speaker: string): SpeakerInfo {
 
   useEffect(() => {
     let live = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     spotifyStatus()
       .then((s) => live && setSpotifyReady(statusView(s) === 'ready'))
-      .catch(() => live && setSpotifyReady(false));
+      .catch((e: unknown) => {
+        if (!live) return;
+        if (refused(e)) {
+          setSpotifyReady(false);
+          return;
+        }
+        // Not known, rather than not linked: the card asked to link a Spotify that was, and
+        // went on asking once the speaker was back.
+        setSpotifyReady(null);
+        retry = setTimeout(() => setGeneration((g) => g + 1), RETRY_MS);
+      });
     return () => {
       live = false;
+      clearTimeout(retry);
     };
   }, [speaker, generation]);
 
