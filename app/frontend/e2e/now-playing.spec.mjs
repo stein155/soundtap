@@ -124,3 +124,26 @@ test('radio keeps its own buttons, without shuffle, repeat or a progress line', 
   await expect(sheet.getByRole('progressbar')).toHaveCount(0);
   await fitsOneScreen(page, sheet);
 });
+
+// Flush with the top of a wide window, the player read as a page of its own.
+test('in a wide window the player leaves the page above it in sight, and a press there closes it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const sheet = await openPlayer(page);
+  const box = await sheet.boundingBox();
+  expect(box.y).toBe(48);
+  expect(box.y + box.height).toBe(800);
+  await fitsOneScreen(page, sheet);
+  await page.mouse.click(box.x + box.width / 2, 20);
+  await expect(sheet).toHaveCount(0);
+});
+
+test('the smallest window with the menu beside the page still holds the whole player', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 600 });
+  await playSpotify(page);
+  const sheet = await openPlayer(page);
+  await fitsOneScreen(page, sheet);
+});

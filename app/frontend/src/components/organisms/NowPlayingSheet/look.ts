@@ -41,6 +41,8 @@ export const np = StyleSheet.create({
     paddingTop: insetTop,
     paddingHorizontal: 6,
   },
+  // In a wide window the player starts below the status bar (SheetModal).
+  topBelow: { height: 56, paddingTop: 0 },
   topButton: {
     ...asDiv,
     ...fade,

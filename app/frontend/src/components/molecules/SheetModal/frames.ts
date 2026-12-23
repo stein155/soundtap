@@ -15,7 +15,8 @@ export type SheetFrame =
   | 'presets' // the presets: taller than a plain sheet
   | 'player'; // now playing, on its own dark picture
 
-const round: ViewStyle = {
+// A layer's top over the page: round, with a shadow on what is behind it.
+export const round: ViewStyle = {
   borderTopLeftRadius: 14,
   borderTopRightRadius: 14,
   boxShadow: '0 -10px 30px rgba(0, 0, 0, 0.18)',

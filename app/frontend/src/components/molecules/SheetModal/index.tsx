@@ -22,7 +22,7 @@ import { tvSkip } from '../../../ui/tvFocus';
 import { useDesktop } from '../../../ui/useDesktop';
 import { NAV_WIDTH, useNav } from '../../../ui/useNav';
 import { WindowTop } from '../../../ui/windowTop';
-import { frameStyle, type SheetFrame } from './frames';
+import { frameStyle, round, type SheetFrame } from './frames';
 import { LayerMotion } from './gesture';
 import { LayerHost } from './host';
 import { SheetScroll } from './scroll';
@@ -85,6 +85,14 @@ const s = StyleSheet.create({
   // The dialog takes the focus itself as it opens; its controls keep their rings.
   box: { outlineWidth: 0 },
 });
+
+// What stays clear above the layer. In a wide window the full-height one stops short of the
+// top too: flush with it, it read as a page of its own and not as a layer over the app.
+function gapAbove(variant: SheetVariant, desktop: boolean, top: number): number {
+  if (variant === 'sheet') return Math.max(56, top + 8);
+  if (variant === 'full' && desktop) return Math.max(48, top + 8);
+  return 0;
+}
 
 // The player as wide as the page's column beside the menu (column); any other layer a
 // column of reading width.
@@ -177,8 +185,8 @@ export function SheetModal({
   const { menu, beside } = useBesideMenu(variant);
   const [motion] = useState(() => new LayerMotion());
   const drawer = variant === 'drawer';
-  const sheetHeight = variant === 'sheet' ? height - Math.max(56, top + 8) : height;
-  const size = drawer ? Math.min(width * 0.85, 332) : sheetHeight;
+  const layerHeight = height - gapAbove(variant, desktop, top);
+  const size = drawer ? Math.min(width * 0.85, 332) : layerHeight;
   useEffect(() => {
     motion.configure({ variant, size, onClose });
   }, [motion, variant, size, onClose]);
@@ -188,8 +196,8 @@ export function SheetModal({
   const layer = useLayerOpen(shown && drawn);
   const wide = widthFor(desktop, frame, width - menu);
   const look = {
-    sheet: [s.sheet, { height: sheetHeight, maxWidth: wide }],
-    full: [s.sheet, s.full, { height, maxWidth: wide }],
+    sheet: [s.sheet, { height: layerHeight, maxWidth: wide }],
+    full: [s.sheet, desktop ? round : s.full, { height: layerHeight, maxWidth: wide }],
     page: [s.sheet, s.full, { height, maxWidth: wide }],
     drawer: [s.drawer],
     dialog: [s.dialog],

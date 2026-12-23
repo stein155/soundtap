@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Playing a station from TuneIn or a song from Spotify now leaves the page where it is, so you can try another one. Before, the app jumped back to the home screen. The bar at the bottom shows what starts, and a tap on it opens the player.
 - The lists of TuneIn and Spotify now mark the station or song that plays, as the presets do.
 - A song, playlist or album started from Spotify now shows in the bar the moment you tap it, as a station does. Before, nothing changed until the speaker answered.
+- In a wide window, such as the Mac app or a browser on a computer, the player now stops short of the top, with round corners and the page in sight above it. A click there closes it. Before, it ran to the top edge and looked like a page of its own.
 - Every step deeper into the settings, a list of stations or playlists, a media server's folders or "Add speaker" now slides in from the right, and going back slides in from the left. Before, only a setting's own page did.
 
 ### Fixed

@@ -20,6 +20,7 @@ import type { NowPlaying } from '../../../lib/types';
 import { sourceName, type PlaybackView, type Transport } from '../../../lib/playback';
 import { usePageVisible } from '../../../hooks/usePageVisible';
 import { Tap } from '../../../ui/Tap';
+import { useDesktop } from '../../../ui/useDesktop';
 import { np } from './look';
 
 // The top bar's glyphs: 22 px, white.
@@ -38,8 +39,9 @@ interface TopBarProps {
 // Close, the source and where it plays, and the way to the presets.
 export function TopBar({ view, name, onClose, onPresets }: TopBarProps): ReactElement {
   const { t } = useI18n();
+  const desktop = useDesktop();
   return (
-    <View style={np.top}>
+    <View style={[np.top, desktop && np.topBelow]}>
       <Tap label={t('close')} onPress={onClose} style={np.topButton} pressedStyle={np.dim}>
         <Icon.chevronDown {...GLYPH} />
       </Tap>
