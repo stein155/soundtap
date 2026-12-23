@@ -53,6 +53,7 @@ func saveLog(ctx context.Context, log *slog.Logger) {
 		err = rootHelper.SaveLog()
 	case missing == nil:
 		err = exec.CommandContext(ctx, initScript, "save-log").Run()
+	default: // a development run: no boot script, no log to keep
 	}
 
 	if err != nil {
