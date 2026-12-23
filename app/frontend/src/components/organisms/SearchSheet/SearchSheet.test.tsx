@@ -3,14 +3,19 @@
 
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import { flushSync } from 'react-dom';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../../../lib/api');
 import * as api from '../../../lib/api';
 import { SearchSheet } from '.';
 
+const { sync } = vi.hoisted(() => ({ sync: vi.fn() }));
+vi.mock('../../../ui/sync', () => ({ sync }));
+
 beforeEach(() => {
   vi.mocked(api.browseTuneIn).mockResolvedValue(null);
+  sync.mockImplementation(flushSync);
 });
 
 const renderSearch = (onPick = vi.fn(), onClose = vi.fn()) =>
@@ -28,6 +33,24 @@ const renderSearch = (onPick = vi.fn(), onClose = vi.fn()) =>
 
 // No I18nProvider here, so the labels are English.
 describe('SearchSheet', () => {
+  // The app's twin of ui/sync cannot draw at once: the field was not there yet to focus.
+  it('puts the cursor in the field, where the page cannot draw at once either', async () => {
+    sync.mockImplementation((change: () => void) => change());
+    render(
+      <SearchSheet
+        mode={{}}
+        speaker=""
+        onMenu={vi.fn()}
+        onPresets={vi.fn()}
+        onClose={vi.fn()}
+        onPick={vi.fn()}
+        onSpotifyPlayed={vi.fn()}
+      />
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /^Search/u }));
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
   it('names the search in its bar, with the field under it', async () => {
     // The directory it reads behind the search answers before the test looks.
     await act(async () => {

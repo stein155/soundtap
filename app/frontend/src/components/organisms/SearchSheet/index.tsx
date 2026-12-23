@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
-import { flushSync } from 'react-dom';
 import type { IconName } from '../../atoms/Icon';
 import { EntryRow, SearchEntry } from '../../molecules/SearchEntry';
 import { Sheet } from '../../molecules/Sheet';
@@ -11,6 +10,7 @@ import { CustomStation } from '../settings/CustomStation';
 import { TopBar } from '../TopBar';
 import { TuneInResults } from '../TuneInResults';
 import { SpotifyLibrary } from '../SpotifyLibrary';
+import { sync } from '../../../ui/sync';
 import { useEscape } from '../../../hooks/useEscape';
 import { useTuneInBrowser } from '../../../hooks/useTuneInBrowser';
 import { useSpotifyLibrary } from '../../../hooks/useSpotifyLibrary';
@@ -96,13 +96,13 @@ function useOpening(mode: SearchMode) {
     setService(serviceOf(mode));
     setSearching(mode.search === true);
   }
-  const opensOnSearch = mode.search === true;
+  // Once the field is drawn: opened on it, and in the app after a tap on the search row too.
   useEffect(() => {
-    if (opensOnSearch) input.current?.focus();
-  }, [opensOnSearch]);
-  // Focused inside the tap: a phone only brings up the keyboard for one.
+    if (searching) input.current?.focus();
+  }, [searching]);
+  // Focused inside the tap: a phone's browser only brings up the keyboard for one.
   const openSearch = () => {
-    flushSync(() => setSearching(true));
+    sync(() => setSearching(true));
     input.current?.focus();
   };
   const leaveSearch = () => {
