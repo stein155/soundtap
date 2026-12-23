@@ -89,6 +89,10 @@
     "vitest": "^5.1.1"
   },
   "overrides": {
+    "@use-voltra/ios-client": {
+      "@expo/config-plugins": "^58.0.14",
+      "xcode": "^4.0.0"
+    },
     "@expo/fingerprint": {
       "minimatch": "^11.0.8"
     },
