@@ -334,6 +334,8 @@ static struct fake_gadget fake_uboot;
 static const char *fake_stage_script = "y";
 static unsigned fake_stages;
 static bool fake_handoff_works = true;
+/* U-Boot's next gadget comes up on another port once a stage has been served. */
+static bool fake_uboot_moves;
 /* What the watch of each boot finds, from the first. */
 static enum uboot_watch fake_watched[BOOT_ATTEMPTS];
 /*
@@ -369,6 +371,8 @@ fake_run_stage(const struct hotplug_session *session, const struct image *image,
 	if (fake_stages < step)
 		step = fake_stages;
 	fake_stages++;
+	if (fake_uboot_moves)
+		fake_uboot.ports[1] = 3;
 	trace(" %s@%s%s", image->name, session_name(session), expect_disconnect ? "!" : "");
 	return fake_stage_script[step] == 'y';
 }
@@ -392,8 +396,6 @@ fake_watch_uboot(const struct hotplug_session *rom, const struct hotplug_session
 	assert(rom == &boot_rom && spl == &boot_spl && third == &boot_third);
 	assert(physical_path != NULL && strcmp(watch_marker, "DP-end") == 0);
 	trace(" watch%u", boot);
-	/* A board back in its ROM is listed there again. */
-	fake_listed = &fake_rom;
 	return fake_watched[boot - 1];
 }
 
@@ -429,6 +431,7 @@ boot_served(const struct run *run)
 
 	fake_listed = &fake_rom;
 	device_wait_ms = DEVICE_WAIT_MS;
+	log_stage = "ROM";
 	ok = serve_boot(run, &boot_rom, &boot_spl, &boot_third);
 	session_stop(&boot_third);
 	session_stop(&boot_spl);
@@ -979,7 +982,18 @@ main(void)
 		assert(payload_served(&payload, 0) && traced(" payload.itb@third payload.itb@third"
 		    " payload.itb@third"));
 		fake_stage_script = "yn";
+		started = now_ms();
 		assert(payload_served(&payload, 0) && stages_served() == 1 + UBOOT_STAGE_ATTEMPTS);
+		assert(now_ms() - started == 1000 + UBOOT_STAGE_ATTEMPTS * 400);
+		/* Only U-Boot on the board's own port is served, in the first round and in each further one. */
+		fake_stage_script = "y";
+		fake_uboot.ports[1] = 3;
+		assert(!payload_served(&payload, 0) && traced(""));
+		fake_uboot.ports[1] = 2;
+		fake_uboot_moves = true;
+		assert(payload_served(&payload, 0) && traced(" payload.itb@third"));
+		fake_uboot_moves = false;
+		fake_uboot.ports[1] = 2;
 		serve_rounds = 1;
 		fake_stage_script = "y";
 	}
@@ -1002,7 +1016,10 @@ main(void)
 		assert(boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl watch1"));
 		fake_watched[0] = WATCH_FAILED;
 		assert(!boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl watch1"));
-		/* A board back in its ROM gets the MLO again, BOOT_ATTEMPTS boots in all. */
+		/*
+		 * A board back in its ROM gets the MLO again, BOOT_ATTEMPTS boots in all. The real watch
+		 * never asks for a fourth boot (may_boot_again), so this is serve_boot's own bound.
+		 */
 		fake_watched[0] = WATCH_BOOT_AGAIN;
 		fake_watched[1] = WATCH_DONE;
 		assert(boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl watch1"

@@ -2188,7 +2188,7 @@ read_images(struct run *run)
 
 /*
  * The steps serve_payload and serve_boot take, under these names so that test_stage.c can put
- * counting fakes in their place. In the loader each name is the function itself.
+ * scripted fakes in their place. In the loader each name is the function itself.
  */
 #ifndef RUN_STAGE
 #define RUN_STAGE run_stage
