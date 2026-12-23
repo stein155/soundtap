@@ -215,13 +215,16 @@ fake_handle_events_timeout(const libusb_context *ctx, const struct timeval *time
 	return LIBUSB_SUCCESS;
 }
 
-/* The board left the bus as it was opened. */
+/* Access errors before udev's rule applies to the node. */
+static unsigned fake_open_access_errors, fake_opens;
+
+/* The board left the bus as it was opened, after fake_open_access_errors access errors. */
 static int
 fake_open(libusb_device *device, libusb_device_handle **handle)
 {
 	(void)device;
 	*handle = NULL;
-	return LIBUSB_ERROR_NO_DEVICE;
+	return fake_opens++ < fake_open_access_errors ? LIBUSB_ERROR_ACCESS : LIBUSB_ERROR_NO_DEVICE;
 }
 
 /* A transfer that moves no data: an IN buffer comes back zeroed, fake_bulk_rc says how it ended. */
@@ -809,6 +812,23 @@ main(void)
 
 			assert(!rndis_open(&rom, &rndis));
 			assert(rndis.ctx == rom.ctx && rndis.ctx != NULL && rndis.control_if == 0 && rndis.data_if == 1);
+		}
+		{
+			/* A node udev has not opened up yet is tried again every 25 ms, for 10 s. */
+			struct rndis_device rndis;
+			uint64_t started = now_ms();
+
+			fake_opens = 0;
+			fake_open_access_errors = 100;
+			assert(!rndis_open(&rom, &rndis) && fake_opens == 101);
+			assert(now_ms() - started == 100 * 25);
+			fake_opens = 0;
+			fake_open_access_errors = 1000;
+			started = now_ms();
+			assert(!rndis_open(&rom, &rndis) && fake_opens == 401);
+			assert(now_ms() - started == 10000);
+			fake_opens = 0;
+			fake_open_access_errors = 0;
 		}
 		fake_listed = &fake_spl;
 		assert(!rom_comes_back(&rom, &physical_path, now_ms()));

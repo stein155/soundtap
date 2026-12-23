@@ -893,10 +893,11 @@ rndis_open(struct hotplug_session *session, struct rndis_device *rndis)
 	rndis->ctx = session->ctx;
 	/*
 	 * udev sets the node's group a moment after the device appears, and a new stage's gadget is
-	 * opened at once: an access error then is that race, so wait up to 2 s for the rule to apply.
+	 * opened at once: an access error then is that race, so wait up to 10 s for the rule to apply
+	 * (2 s once ran out on a busy host).
 	 */
 	rc = libusb_open(session->device, &rndis->handle);
-	for (unsigned try = 0; rc == LIBUSB_ERROR_ACCESS && try < 80; try++) {
+	for (unsigned try = 0; rc == LIBUSB_ERROR_ACCESS && try < 400; try++) {
 		nanosleep(&(struct timespec){ .tv_nsec = 25000000L }, NULL);
 		rc = libusb_open(session->device, &rndis->handle);
 	}
