@@ -597,6 +597,39 @@ class TestEndReset(unittest.TestCase):
             self.assertIn("its marker stays", out.stderr)
             self.assertTrue(marker_path.exists() and wifi_path.exists())
 
+    def test_a_marker_that_is_no_regular_file_is_not_read(self) -> None:
+        """A FIFO or a link in place of the marker is kept unread: the install neither waits nor follows."""
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as tmp:
+            marker, wifi, elsewhere = Path(tmp) / ".stock-imported", Path(tmp) / "wifi.conf", Path(tmp) / "x"
+            wifi.write_text(self.EMPTY)
+            elsewhere.write_text("reset\n" + self.SUMS)
+            for make in (os.mkfifo, elsewhere.symlink_to):
+                with self.subTest(make.__name__):
+                    if make is os.mkfifo:
+                        os.mkfifo(marker)
+                    else:
+                        marker.symlink_to(elsewhere)
+                    out = subprocess.run([str(self.binary), "--end-reset", str(marker), str(wifi)],
+                                         check=False, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(out.stdout.strip(), "kept")
+                    self.assertTrue(marker.is_symlink() or marker.exists())
+                    self.assertTrue(wifi.exists())
+                    marker.unlink()
+
+    def test_a_link_in_place_of_the_new_file_is_not_followed(self) -> None:
+        """The Wi-Fi key goes to a file the installer makes itself, never through a link left there."""
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as tmp:
+            key, victim = Path(tmp) / "stock-wifi-key", Path(tmp) / "victim"
+            victim.write_text("keep me")
+            Path(f"{key}.tmp").symlink_to(victim)
+            out = subprocess.run([str(self.binary), "--write-new", str(key), "1234"],
+                                 check=False, capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), "written", out.stderr)
+            self.assertEqual(victim.read_text(), "keep me")
+            self.assertFalse(key.is_symlink())
+            self.assertEqual(key.read_text(), "1234")
+            self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+
     def test_without_a_reset_nothing_changes(self) -> None:
         """A takeover's marker, an earlier build's empty one and no marker keep everything, silently."""
         for marker in (self.SUMS, "none", "", "reset", "reset\r\n" + self.SUMS, " reset\n", "resets\n",

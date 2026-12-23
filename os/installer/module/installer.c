@@ -1729,6 +1729,36 @@ static int stock_wifi_key_from(const char *path,
     return rc;
 }
 
+/* /mnt/nv/soundtap belongs to the soundtapd user while SoundTap runs, and /mnt/nv survives the
+ * way back to stock, so what lies there may be a link or a FIFO it left. The installer runs as
+ * root: it writes only a file it has just made itself, and reads only a regular file, without
+ * waiting on one that has no writer. */
+static int write_new(const char *path, const void *data, size_t len)
+{
+    char tmp[256];
+    if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) return -1;
+    unlink(tmp);
+    int out = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (out < 0) return -1;
+    int ok = write(out, data, len) == (ssize_t)len && fsync(out) == 0;
+    close(out);
+    if (!ok || rename(tmp, path) != 0) {
+        unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+
+static FILE *open_regular(const char *path)
+{
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
+    struct stat st;
+    if (fd < 0) return NULL;
+    FILE *f = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) ? fdopen(fd, "r") : NULL;
+    if (!f) close(fd);
+    return f;
+}
+
 static void carry_stock_wifi(void)
 {
     struct stat st;
@@ -1740,15 +1770,7 @@ static void carry_stock_wifi(void)
         return;
     }
     mkdir(STOCK_WIFI_DST_DIR, 0755);
-    char tmp[] = STOCK_WIFI_DST ".tmp";
-    int out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    if (out < 0) return;
-    int ok = write(out, key, sizeof key) == (ssize_t)sizeof key && fsync(out) == 0;
-    close(out);
-    if (!ok || rename(tmp, STOCK_WIFI_DST) != 0) {
-        unlink(tmp);
-        return;
-    }
+    if (write_new(STOCK_WIFI_DST, key, sizeof key) != 0) return;
     swu_log("kept stock's Wi-Fi key for SoundTap's first boot");
 }
 
@@ -1763,7 +1785,7 @@ static void carry_stock_wifi(void)
 static int end_reset(const char *marker, const char *wifi_conf)
 {
     char buf[1024];
-    FILE *f = fopen(marker, "r");
+    FILE *f = open_regular(marker);
     if (!f) return 0;
     size_t n = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
@@ -1771,7 +1793,7 @@ static int end_reset(const char *marker, const char *wifi_conf)
     if (strncmp(buf, "reset\n", 6) != 0) return 0;
 
     int named = 0;   /* a network the owner saved after the reset stays */
-    f = fopen(wifi_conf, "r");
+    f = open_regular(wifi_conf);
     if (f) {
         while (fgets(buf, sizeof buf, f)) {
             const char *line = buf + strspn(buf, " \t");
@@ -1835,6 +1857,12 @@ int main(int argc, char **argv)
      * during an install for the same reason. */
     if (argc == 4 && !strcmp(argv[1], "--end-reset")) {
         printf("%s\n", end_reset(argv[2], argv[3]) ? "reset ended" : "kept");
+        return 0;
+    }
+    /* `installer --write-new FILE TEXT` writes TEXT to FILE as an install writes stock's
+     * Wi-Fi key, and prints whether it did. Unreachable during an install for the same reason. */
+    if (argc == 4 && !strcmp(argv[1], "--write-new")) {
+        printf("%s\n", write_new(argv[2], argv[3], strlen(argv[3])) == 0 ? "written" : "refused");
         return 0;
     }
     /* `installer --stock-wifi-key FILE` prints the key and IV the installer would take from a
