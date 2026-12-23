@@ -137,9 +137,9 @@ before other work; [SECURITY.md](../../SECURITY.md) says which versions get them
 SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
 software, each at an exact version, and a change to any of them goes through the hardware test
 on every supported model before a release. Spotify, TuneIn and Apple can change their services without notice. A feature
-can then stop working until SoundTap catches up, or for good. Spotify search is an example: the
-search on the speaker's page opens Spotify's own search, because Spotify can refuse a search
-from the speaker.
+can then stop working until SoundTap catches up, or for good. Spotify search is an example:
+Spotify can refuse a search from the speaker. The speaker's page then says so and offers
+Spotify's own search instead; browsing and playing go on.
 
 If the project stops, your speakers keep working on your network, the source stays available
 under its licence, and every supported model keeps its
@@ -289,8 +289,9 @@ someone else started; the button beside the speaker's name looks at once.
 
 Yes, as **Spotify Connect**: the speaker shows up in the Spotify app like any other Connect
 speaker. You never type your Spotify password into SoundTap. Once you have played to it from
-the Spotify app, you can also browse your playlists, albums and liked songs from the speaker's
-page and store them as presets. Spotify Connect on third-party speakers needs **Spotify
+the Spotify app, you can also search Spotify and browse your playlists, albums and liked songs
+from the speaker's page, and store them as presets. The speaker sends what you search for to
+Spotify, with the account it is linked to. Spotify Connect on third-party speakers needs **Spotify
 Premium**.
 
 On a skip, the speaker closes and reopens the Spotify audio stream so buffered sound from the

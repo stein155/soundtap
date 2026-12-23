@@ -1,0 +1,103 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Search Spotify through the session
+
+A control route for one page of Spotify's search, with the headers it asks
+for. It is sent once, within a deadline and with a limit on the answer: the
+session's other requests wait out a rate limit and try ten times, which
+would turn a search field into a storm of requests.
+
+--- a/core/src/spclient.rs
++++ b/core/src/spclient.rs
+@@ -10,6 +10,7 @@ use crate::{
+     config::SessionConfig,
+     dealer::protocol::TransferOptions,
+     error::ErrorKind,
++    http_client::HttpClientError,
+     protocol::{
+         autoplay_context_request::AutoplayContextRequest,
+         clienttoken_http::{
+@@ -30,6 +31,7 @@ use bytes::Bytes;
+ use data_encoding::HEXUPPER_PERMISSIVE;
+ use futures_util::future::IntoStream;
+ use http::{Uri, header::HeaderValue};
++use http_body_util::{BodyExt, Limited};
+ use hyper::{
+     HeaderMap, Method, Request,
+     header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, HeaderName, RANGE},
+@@ -56,6 +58,11 @@ pub const CLIENT_TOKEN: HeaderName = HeaderName::from_static("client-token");
+ #[allow(clippy::declare_interior_mutable_const)]
+ const CONNECTION_ID: HeaderName = HeaderName::from_static("x-spotify-connection-id");
+ 
++/// How long one search may take, and the largest answer it may give: a page of results is
++/// a few KiB.
++const SEARCH_TIMEOUT: Duration = Duration::from_secs(8);
++const SEARCH_MAX_BODY: usize = 512 * 1024;
++
+ const NO_METRICS_AND_SALT: RequestOptions = RequestOptions {
+     metrics: false,
+     salt: false,
+@@ -422,6 +429,45 @@ impl SpClient {
+             .await
+     }
+ 
++    /// GET one page of Spotify's search. Sent once: `request` waits out a rate limit and
++    /// tries again, which a search field must not do. The endpoint holds what someone
++    /// typed, so nothing here logs it, and no error names it.
++    pub async fn search_request(&self, endpoint: &str) -> SpClientResult {
++        tokio::time::timeout(SEARCH_TIMEOUT, self.search_once(endpoint))
++            .await
++            .map_err(Error::deadline_exceeded)?
++    }
++
++    async fn search_once(&self, endpoint: &str) -> SpClientResult {
++        let token = self.session().login5().auth_token().await?;
++        let mut request = Request::builder()
++            .method(&Method::GET)
++            .uri(format!("{}{endpoint}", self.base_url().await?))
++            .header(ACCEPT, "application/x-protobuf")
++            // Search refuses a request that does not say which platform it comes from.
++            .header("app-platform", "Linux")
++            .header(
++                AUTHORIZATION,
++                format!("{} {}", token.token_type, token.access_token),
++            )
++            .body(Bytes::new())?;
++        if let Ok(client_token) = self.client_token().await {
++            let value = HeaderValue::from_str(&client_token)?;
++            request.headers_mut().insert(CLIENT_TOKEN, value);
++        }
++
++        let response = self.session().http_client().request_fut(request)?.await?;
++        let status = response.status();
++        if !status.is_success() {
++            return Err(HttpClientError::StatusCode(status).into());
++        }
++        let body = Limited::new(response.into_body(), SEARCH_MAX_BODY)
++            .collect()
++            .await
++            .map_err(Error::unavailable)?;
++        Ok(body.to_bytes())
++    }
++
+     pub async fn request_as_json(
+         &self,
+         method: &Method,
+--- a/src/soundtap_ctl.rs
++++ b/src/soundtap_ctl.rs
+@@ -239,6 +239,16 @@ async fn route(
+                 Err(e) => ("502 Bad Gateway", err_body("spclient_failed", &e).into_bytes()),
+             }
+         }
++        // One page of Spotify's search, a protobuf, returned as is.
++        ("GET", "/search") => {
++            let Some(p) = q.get("path").filter(|p| p.starts_with("/searchview/")) else {
++                return bad("path");
++            };
++            match session.spclient().search_request(p).await {
++                Ok(bytes) => ("200 OK", bytes.to_vec()),
++                Err(e) => ("502 Bad Gateway", err_body("search_failed", &e).into_bytes()),
++            }
++        }
+         // Request/response over the session's own channel (hm:// URIs).
+         ("GET", "/mercury") => {
+             let Some(uri) = q.get("uri").filter(|u| u.starts_with("hm://")) else {

@@ -55,8 +55,10 @@ function scrollKeyOf(
   tunein: ReturnType<typeof useTuneInBrowser>,
   spotify: ReturnType<typeof useSpotifyLibrary>
 ): string {
-  if (service === 'spotify')
-    return `spotify|${spotify.trail.map((p) => (p.kind === 'liked' ? 'liked' : p.uri)).join('>')}`;
+  if (service === 'spotify') {
+    const at = spotify.trail.map((p) => (p.kind === 'liked' ? 'liked' : p.uri)).join('>');
+    return `spotify|${inSearch ? 'search' : at}`;
+  }
   return `tunein|${inSearch ? 'search' : tunein.trail.map((c) => c.path).join('>')}`;
 }
 
@@ -66,10 +68,12 @@ function SearchField({
   input,
   query,
   setQuery,
+  placeholder,
 }: {
   readonly input: RefObject<Focusable | null>;
   readonly query: string;
   readonly setQuery: (query: string) => void;
+  readonly placeholder: string;
 }) {
   const { t } = useI18n();
   return (
@@ -78,7 +82,7 @@ function SearchField({
       value={query}
       onChangeText={setQuery}
       onClear={() => setQuery('')}
-      placeholder={t('searchPlaceholder')}
+      placeholder={placeholder}
       clearLabel={t('clear')}
     />
   );
@@ -244,12 +248,21 @@ export function SearchSheet({
   };
 
   const browser = service === 'tunein' ? tunein : spotify;
-  const inSearch = service === 'tunein' && searching;
+  const find = service === 'tunein' ? tunein : spotify.search;
+  // A Spotify page opened from the results covers the search; back returns to it.
+  const inSearch = searching && (service === 'tunein' || !spotify.canGoUp);
   const closeSearch = () => {
-    tunein.setQuery('');
+    find.setQuery('');
     leaveSearch();
   };
-  const searchField = <SearchField input={input} query={tunein.query} setQuery={tunein.setQuery} />;
+  const searchField = (
+    <SearchField
+      input={input}
+      query={find.query}
+      setQuery={find.setQuery}
+      placeholder={t(service === 'tunein' ? 'searchPlaceholder' : 'spotifySearchPlaceholder')}
+    />
+  );
   let up: (() => void) | undefined = browser.canGoUp ? browser.goUp : undefined;
   if (inSearch) up = closeSearch;
   useEscape(true, up ?? onClose);
@@ -261,9 +274,9 @@ export function SearchSheet({
         <TopBar
           onMenu={onMenu}
           onPresets={onPresets}
-          // The search's title: TuneIn's logo as a small badge before the word.
-          icon={inSearch ? 'tuneinMark' : BRANDS[service].icon}
-          badge={inSearch}
+          // The search's title: the logo before the word, TuneIn's as a small badge.
+          icon={BRANDS[service].icon}
+          badge={inSearch && service === 'tunein'}
           title={inSearch ? t('searchTitle') : BRANDS[service].label}
           // Back and Escape leave the search, and what was typed, before the page.
           onBack={up}
@@ -284,7 +297,12 @@ export function SearchSheet({
           onLeave={onClose}
         />
       ) : (
-        <SpotifyLibrary library={spotify} player={player} />
+        <SpotifyLibrary
+          library={spotify}
+          player={player}
+          searching={inSearch}
+          search={{ open: openSearch, takeFocus: leftSearch }}
+        />
       )}
     </Sheet>
   );

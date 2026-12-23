@@ -25,7 +25,7 @@ type fakeCtl struct {
 	user     string
 	calls    []string
 	spclient map[string]string // path -> JSON body
-	mercury  string            // body for any hm:// GET
+	search   http.HandlerFunc  // answers a search; without one it is a route not there
 }
 
 func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,9 +58,17 @@ func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(body))
 
 		return
-	case "/mercury":
-		f.calls = append(f.calls, "GET /mercury "+r.URL.Query().Get("uri"))
-		_, _ = w.Write([]byte(f.mercury))
+	case "/search":
+		f.calls = append(f.calls, r.URL.Query().Get("path"))
+
+		if f.search == nil {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not_found"}`))
+
+			return
+		}
+
+		f.search(w, r)
 
 		return
 	}
@@ -84,7 +92,7 @@ func writeJSON(w http.ResponseWriter, fields map[string]string) {
 
 // newCtl is a control API in state for user, answering spclient paths with their bodies.
 func newCtl(state, user string, spclient map[string]string) *fakeCtl {
-	return &fakeCtl{mu: sync.Mutex{}, state: state, user: user, calls: nil, spclient: spclient, mercury: ""}
+	return &fakeCtl{mu: sync.Mutex{}, state: state, user: user, calls: nil, spclient: spclient, search: nil}
 }
 
 func newTest(t *testing.T, ctl *fakeCtl) *Client {

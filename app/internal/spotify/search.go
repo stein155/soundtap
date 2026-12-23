@@ -5,163 +5,40 @@ package spotify
 
 import (
 	"context"
-	"encoding/json"
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/safego"
 )
 
-// ErrSearchUnavailable means Spotify refused every search route this session has.
+// ErrSearchUnavailable means Spotify does not answer searches for this session now.
 var ErrSearchUnavailable = errors.New("spotify_search_unavailable")
 
-// Search results come from searchview over the session's Mercury channel, the route
-// Spotify's own older clients use; no route the public API offers accepts
-// librespot's identity.
+// errSearchPaused is a search not sent, because Spotify refused one a moment ago.
+var errSearchPaused = errors.New("paused after a refusal")
 
-type svHit struct {
-	URI      string    `json:"uri"`
-	Name     string    `json:"name"`
-	Image    string    `json:"image"`
-	Duration int       `json:"duration"`
-	Artists  []Ref     `json:"artists"`
-	Album    *Ref      `json:"album"`
-	Author   *svAuthor `json:"author"`
-}
+const (
+	// maxQuery is the longest search query passed on.
+	maxQuery = 200
+	// searchLimit is how many results of each kind a search asks for.
+	searchLimit = 10
+	// searchPause is how long no search goes out after one that failed for every kind, and
+	// searchPauseLimited the same after Spotify said there were too many. Someone typing
+	// would otherwise send a refused request with every word.
+	searchPause        = 10 * time.Second
+	searchPauseLimited = time.Minute
+)
 
-type svAuthor struct {
-	Name string `json:"name"`
-}
-
-type svResult struct {
-	Results svResults `json:"results"`
-}
-
-type svResults struct {
-	Tracks    svHits `json:"tracks"`
-	Artists   svHits `json:"artists"`
-	Albums    svHits `json:"albums"`
-	Playlists svHits `json:"playlists"`
-}
-
-// svHits is one kind's hits. Its key has no tag of its own on the wire: encoding/json
-// matches "Hits" without regard to case.
-type svHits struct {
-	Hits []svHit `json:"Hits"`
-}
-
-// maxQuery is the longest search query passed on.
-const maxQuery = 200
-
-func kindOf(uri string) string {
-	kind, _, ok := ParseURI(uri)
-	if !ok {
-		return ""
-	}
-
-	return kind
-}
-
-func normSearch(result *svResult) SearchResult {
-	return SearchResult{
-		Tracks:    searchTracks(result.Results.Tracks.Hits),
-		Artists:   searchArtists(result.Results.Artists.Hits),
-		Albums:    searchAlbums(result.Results.Albums.Hits),
-		Playlists: searchPlaylists(result.Results.Playlists.Hits),
-	}
-}
-
-func searchTracks(hits []svHit) []Track {
-	out := []Track{}
-
-	for i := range hits {
-		hit := &hits[i]
-		if kindOf(hit.URI) != kindTrack {
-			continue
-		}
-
-		track := Track{
-			URI: hit.URI, Name: hit.Name, Artists: hit.Artists,
-			Artwork: artworkFromURL(hit.Image), DurationMs: hit.Duration,
-		}
-		if track.Artists == nil {
-			track.Artists = []Ref{}
-		}
-
-		if hit.Album != nil && kindOf(hit.Album.URI) == kindAlbum {
-			track.Album = hit.Album
-		}
-
-		out = append(out, track)
-	}
-
-	return out
-}
-
-func searchArtists(hits []svHit) []Artist {
-	out := []Artist{}
-
-	for i := range hits {
-		hit := &hits[i]
-		if kindOf(hit.URI) == kindArtist {
-			out = append(out, Artist{URI: hit.URI, Name: hit.Name, Artwork: artworkFromURL(hit.Image)})
-		}
-	}
-
-	return out
-}
-
-func searchAlbums(hits []svHit) []Album {
-	out := []Album{}
-
-	for i := range hits {
-		hit := &hits[i]
-		if kindOf(hit.URI) != kindAlbum {
-			continue
-		}
-
-		album := Album{
-			URI: hit.URI, Name: hit.Name, Artists: hit.Artists, Artwork: artworkFromURL(hit.Image),
-		}
-		if album.Artists == nil {
-			album.Artists = []Ref{}
-		}
-
-		out = append(out, album)
-	}
-
-	return out
-}
-
-func searchPlaylists(hits []svHit) []Playlist {
-	out := []Playlist{}
-
-	for i := range hits {
-		hit := &hits[i]
-		// searchview still spells some playlists spotify:user:<owner>:playlist:<id>.
-		uri := hit.URI
-		if at := strings.Index(uri, ":playlist:"); at > 0 {
-			uri = "spotify" + uri[at:]
-		}
-
-		if kindOf(uri) != kindPlaylist {
-			continue
-		}
-
-		playlist := Playlist{
-			URI: uri, Name: hit.Name, Artwork: artworkFromURL(hit.Image),
-		}
-		if hit.Author != nil {
-			playlist.Owner = hit.Author.Name
-		}
-
-		out = append(out, playlist)
-	}
-
-	return out
-}
-
-// Search returns up to 10 of each kind.
+// Search returns up to searchLimit of each kind. Spotify makes no promise about this
+// interface: an answer that no longer reads as results is ErrSearchUnavailable, and nothing
+// else the package does depends on it. No error names the query, since errors are logged.
 func (c *Client) Search(ctx context.Context, query string) (SearchResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" || len(query) > maxQuery {
@@ -176,29 +53,106 @@ func (c *Client) Search(ctx context.Context, query string) (SearchResult, error)
 	if status.State != "connected" {
 		return SearchResult{}, errFromState(status.State)
 	}
-	// No username: librespot logs a failing Mercury URI in full, and the log ends up in
-	// /tmp/soundtap.log and debug bundles. Searchview answered the same with and without it.
-	params := url.Values{
-		"entityVersion": {"2"}, "limit": {"10"}, "imageSize": {"large"}, "catalogue": {""},
-		"country": {status.Country}, "locale": {"en"},
-	}
-	uri := "hm://searchview/km/v4/search/" + url.PathEscape(query) + "?" + params.Encode()
 
-	body, err := c.ctl(ctx, http.MethodGet, "/mercury", url.Values{"uri": {uri}})
-	if err != nil {
-		if errors.Is(err, ErrNotConnected) || errors.Is(err, ErrNotAuthenticated) {
-			return SearchResult{}, err
+	if time.Now().UnixNano() < c.searchAfter.Load() {
+		return SearchResult{}, fmt.Errorf("%w: %w", ErrSearchUnavailable, errSearchPaused)
+	}
+
+	found, err := c.searchKinds(ctx, query)
+	if err == nil {
+		return found, nil
+	}
+
+	if errors.Is(err, ErrNotConnected) || errors.Is(err, ErrNotAuthenticated) {
+		return SearchResult{}, err
+	}
+	// The browser left: that says nothing about Spotify.
+	if ctx.Err() == nil {
+		pause := searchPause
+		if errors.Is(err, errLimited) {
+			pause = searchPauseLimited
 		}
 
-		return SearchResult{}, errors.Join(ErrSearchUnavailable, err)
+		c.searchAfter.Store(time.Now().Add(pause).UnixNano())
 	}
 
-	var result svResult
+	return SearchResult{}, fmt.Errorf("%w: %w", ErrSearchUnavailable, err)
+}
 
-	err = json.Unmarshal(body, &result)
+// searchKinds asks for every kind at once, each on its own so that one kind does not crowd
+// out the rest. A kind that fails stays empty; only when all fail is it an error.
+func (c *Client) searchKinds(ctx context.Context, query string) (SearchResult, error) {
+	out := SearchResult{Tracks: []Track{}, Artists: []Artist{}, Albums: []Album{}, Playlists: []Playlist{}}
+	kinds := []struct {
+		name string
+		keep func(*searchHit)
+	}{
+		{kindTrack, func(hit *searchHit) { out.Tracks = append(out.Tracks, hit.asTrack()) }},
+		{kindArtist, func(hit *searchHit) {
+			out.Artists = append(out.Artists, Artist{URI: hit.uri, Name: hit.name, Artwork: hit.artwork})
+		}},
+		{kindAlbum, func(hit *searchHit) { out.Albums = append(out.Albums, hit.asAlbum()) }},
+		{kindPlaylist, func(hit *searchHit) { out.Playlists = append(out.Playlists, hit.asPlaylist()) }},
+	}
+	errs := make([]error, len(kinds))
+
+	var wait sync.WaitGroup
+
+	for index, kind := range kinds {
+		wait.Add(1)
+
+		safego.Go("spotify.search", func() {
+			defer wait.Done()
+
+			hits, err := c.searchKind(ctx, query, kind.name)
+			errs[index] = err
+
+			for i := range hits {
+				kind.keep(&hits[i])
+			}
+		})
+	}
+
+	wait.Wait()
+
+	for _, err := range errs {
+		if err == nil {
+			return out, nil
+		}
+	}
+
+	return SearchResult{}, errors.Join(errs...)
+}
+
+// searchKind asks for one kind and returns what of the answer is that kind.
+func (c *Client) searchKind(ctx context.Context, query, kind string) ([]searchHit, error) {
+	params := url.Values{
+		"query": {query}, "entity_types": {kind}, "limit": {strconv.Itoa(searchLimit)},
+		"timestamp": {strconv.FormatInt(time.Now().UnixMilli(), 10)}, "request_id": {requestID()},
+	}
+	// A space as %20: a + is only a space where a server reads the query as a form.
+	path := "/searchview/v3/search?" + strings.ReplaceAll(params.Encode(), "+", "%20")
+
+	body, err := c.ctl(ctx, http.MethodGet, "/search", url.Values{"path": {path}})
 	if err != nil {
-		return SearchResult{}, errors.Join(ErrSearchUnavailable, err)
+		return nil, err
 	}
 
-	return normSearch(&result), nil
+	return readHits(body, kind)
+}
+
+// requestID is a random UUID, which Spotify wants with every search.
+func requestID() string {
+	const (
+		version, versionMask = 0x40, 0x0f
+		variant, variantMask = 0x80, 0x3f
+	)
+
+	var raw [16]byte
+
+	_, _ = rand.Read(raw[:]) // never fails (crypto/rand)
+	raw[6] = raw[6]&versionMask | version
+	raw[8] = raw[8]&variantMask | variant
+
+	return fmt.Sprintf("%x-%x-%x-%x-%x", raw[:4], raw[4:6], raw[6:8], raw[8:10], raw[10:])
 }

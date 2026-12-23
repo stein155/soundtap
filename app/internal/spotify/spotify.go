@@ -44,6 +44,9 @@ var (
 // errControl is a control-API call that failed; the text after it names the call.
 var errControl = errors.New("control")
 
+// errLimited is Spotify saying there were too many requests.
+var errLimited = errors.New("rate limited")
+
 const (
 	// ctlTimeout bounds every call to the control API.
 	ctlTimeout = 15 * time.Second
@@ -68,6 +71,9 @@ type Client struct {
 	DiscoveryDir string // fixed-code discovery diagnostics written by librespot
 
 	cache metaCache // normalised tracks and albums, by id
+
+	// searchAfter is the UnixNano before which no search goes out: Spotify refused one.
+	searchAfter atomic.Int64
 
 	// heard is the last volume librespot reported itself (+1, so 0 means none).
 	// FollowVolume does not send it back: while the app's slider moves, that echo
@@ -541,6 +547,10 @@ func (c *Client) ctl(ctx context.Context, method, path string, query url.Values)
 		_ = json.Unmarshal(body, &failed)
 		if failed.Kind == "NotFound" || failed.Kind == "InvalidArgument" {
 			return nil, fmt.Errorf("%w: %s", ErrUnavailable, failed.Message)
+		}
+
+		if failed.Kind == "ResourceExhausted" {
+			return nil, fmt.Errorf("%w %s: %w", errControl, path, errLimited)
 		}
 
 		return nil, fmt.Errorf("%w %s: %s %s", errControl, path, failed.Kind, failed.Message)

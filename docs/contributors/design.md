@@ -390,7 +390,7 @@ Announcements duck the bus.
 
 | Source / integration | Component | Notes |
 |---|---|---|
-| Spotify Connect + browse | librespot + control API on loopback | [ADR 0014](../decisions/0014-spotify-through-librespot.md) |
+| Spotify Connect, browse and search | librespot + control API on loopback | [ADR 0014](../decisions/0014-spotify-through-librespot.md) |
 | AirPlay 2 | shairport-sync + nqptp | Apple Home through AirPlay ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)); ST20: SoundTap's BCO app forwards multicast; discovery needs model-specific validation |
 | TuneIn / internet radio | soundtapd + SoundTap's shared ffmpeg package (ADR 0041) | presets 1-6 |
 | UPnP/DLNA renderer | soundtapd `upnp` | |

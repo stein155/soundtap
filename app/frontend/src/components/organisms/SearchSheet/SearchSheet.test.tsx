@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 
 vi.mock('../../../lib/api');
 import * as api from '../../../lib/api';
+import * as spotify from '../../../lib/spotify';
 import type { Player } from '../../../lib/types';
 import { station } from '../../../hooks/testFixtures';
 import { SearchSheet } from '.';
@@ -127,5 +128,59 @@ describe('SearchSheet', () => {
     await userEvent.click(help);
     expect(help).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Wrong link')).toBeVisible();
+  });
+
+  // The field opens over Spotify's home; a page opened from the results covers it, and back
+  // walks the same way: page, results, home.
+  it('searches Spotify and comes back to the results from a page', async () => {
+    vi.spyOn(spotify, 'spotifyStatus').mockResolvedValue({
+      available: true,
+      authenticated: true,
+      connected: true,
+      reauthRequired: false,
+      state: 'connected',
+    });
+    vi.spyOn(spotify, 'spotifyMyPlaylists').mockResolvedValue({ items: [], total: 0 });
+    vi.spyOn(spotify, 'spotifyRecent').mockResolvedValue([]);
+    vi.spyOn(spotify, 'spotifyFollowing').mockResolvedValue([]);
+    const search = vi.spyOn(spotify, 'spotifySearch').mockResolvedValue({
+      tracks: [],
+      artists: [{ uri: 'spotify:artist:1', name: 'Daft Punk' }],
+      albums: [],
+      playlists: [],
+    });
+    vi.spyOn(spotify, 'spotifyArtist').mockResolvedValue({
+      artist: { uri: 'spotify:artist:1', name: 'Daft Punk' },
+      topTracks: [],
+      albums: [],
+    });
+    const onClose = vi.fn();
+    render(
+      <SearchSheet
+        mode={{ service: 'spotify' }}
+        speaker=""
+        onMenu={vi.fn()}
+        onPresets={vi.fn()}
+        onClose={onClose}
+        onPick={vi.fn()}
+        onPlaySpotify={vi.fn()}
+        player={IDLE}
+      />
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Search Spotify' }));
+    const field = screen.getByRole('searchbox', { name: 'Songs, artists, albums…' });
+    expect(field).toHaveFocus();
+    await userEvent.type(field, 'daft');
+    await userEvent.click(await screen.findByRole('button', { name: /^Daft Punk/u }));
+    expect(search.mock.calls).toEqual([['daft']]);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('searchbox')).toHaveValue('daft');
+    expect(screen.getByRole('button', { name: /^Daft Punk/u })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('button', { name: 'Search Spotify' })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

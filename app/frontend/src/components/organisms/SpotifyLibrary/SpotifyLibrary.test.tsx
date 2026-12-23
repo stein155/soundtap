@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { SpotifyLibrary } from '.';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
-import type { SpotifyRecent } from '../../../lib/spotify';
+import type { SpotifyFound, SpotifyRecent } from '../../../lib/spotify';
 import type { Player } from '../../../lib/types';
 import { must } from '../../../test/must';
 import { renderWithI18n } from '../../../test/render';
@@ -22,6 +22,21 @@ const page: LoadedPage = {
   ],
 };
 
+// A search with nothing typed; a test overrides what it looks at.
+const search = (over: Partial<Library['search']> = {}): Library['search'] => ({
+  query: '',
+  setQuery: vi.fn(),
+  found: null,
+  searching: false,
+  failed: false,
+  empty: false,
+  retry: vi.fn(),
+  ...over,
+});
+
+const atHome = { searching: false, search: { open: vi.fn(), takeFocus: false } };
+const inSearch = { ...atHome, searching: true };
+
 // A ready library on one opened playlist; a test overrides what it looks at.
 const library = (over: Partial<Library> = {}): Library => ({
   view: 'ready',
@@ -33,6 +48,7 @@ const library = (over: Partial<Library> = {}): Library => ({
   trail: [{ kind: 'playlist', uri: page.context, title: page.title }],
   loadingMore: false,
   page,
+  search: search(),
   error: '',
   hold: undefined,
   open: vi.fn(),
@@ -51,7 +67,7 @@ describe('SpotifyLibrary', () => {
     const recent: SpotifyRecent[] = [{ kind: 'album', uri: 'spotify:album:1', name: 'Discovery' }];
     const following = [{ uri: 'spotify:artist:1', name: 'Daft Punk' }];
     const home = library({ trail: [], recent, following, open });
-    render(<SpotifyLibrary library={home} player={IDLE} />);
+    render(<SpotifyLibrary library={home} player={IDLE} {...atHome} />);
     fireEvent.click(screen.getByText('Discovery'));
     expect(open).toHaveBeenLastCalledWith({
       kind: 'album',
@@ -72,14 +88,14 @@ describe('SpotifyLibrary', () => {
       { kind: 'playlist', uri: 'spotify:playlist:1', name: 'Liked Songs' },
     ];
     const home = library({ trail: [], recent });
-    renderWithI18n(<SpotifyLibrary library={home} player={IDLE} />, { lang: 'nl' });
+    renderWithI18n(<SpotifyLibrary library={home} player={IDLE} {...atHome} />, { lang: 'nl' });
     expect(screen.getAllByText('Nummers die je leuk vindt')).toHaveLength(2);
     expect(screen.queryByText('Liked Songs')).toBeNull();
   });
 
   it('names the list, not the track, when a track starts it', () => {
     const l = library();
-    render(<SpotifyLibrary library={l} player={IDLE} />);
+    render(<SpotifyLibrary library={l} player={IDLE} {...atHome} />);
     fireEvent.click(screen.getByText('My Name'));
     expect(l.play).toHaveBeenCalledWith(
       must(page.tracks[0], 'a track').uri,
@@ -99,13 +115,15 @@ describe('SpotifyLibrary', () => {
       status,
       station: { name: 'Road trip', art: '', tuneInId, track: 'Two', artist: '' },
     });
-    const { rerender } = render(<SpotifyLibrary library={l} player={on(page.context)} />);
+    const { rerender } = render(
+      <SpotifyLibrary library={l} player={on(page.context)} {...atHome} />
+    );
     const row = (name: string) => screen.getByRole('button', { name });
     const plain = row('One').childElementCount;
     expect(row('Two').childElementCount).toBe(plain + 1);
-    rerender(<SpotifyLibrary library={l} player={on(page.context, 'paused')} />);
+    rerender(<SpotifyLibrary library={l} player={on(page.context, 'paused')} {...atHome} />);
     expect(row('Two').childElementCount).toBe(plain);
-    rerender(<SpotifyLibrary library={l} player={on('spotify:playlist:other')} />);
+    rerender(<SpotifyLibrary library={l} player={on('spotify:playlist:other')} {...atHome} />);
     expect(row('Two').childElementCount).toBe(plain);
   });
 
@@ -113,7 +131,7 @@ describe('SpotifyLibrary', () => {
     vi.useFakeTimers();
     const hold = vi.fn();
     const l = library({ hold });
-    render(<SpotifyLibrary library={l} player={IDLE} />);
+    render(<SpotifyLibrary library={l} player={IDLE} {...atHome} />);
     const row = screen.getByText('My Name');
     // react-native-web's press responder: a held mouse button, released after the hold.
     fireEvent.mouseDown(row, { button: 0 });
@@ -139,14 +157,90 @@ describe('SpotifyLibrary', () => {
     ];
     const open = vi.fn();
     const l = library({ open, page: { ...page, tracks } });
-    const { rerender } = render(<SpotifyLibrary library={l} player={IDLE} />);
+    const { rerender } = render(<SpotifyLibrary library={l} player={IDLE} {...atHome} />);
     expect(screen.getAllByText('The Band')).toHaveLength(3);
     // Each track names the artist too; the list under them comes last.
     fireEvent.click(must(screen.getAllByText('The Band').at(-1), 'the artist row'));
     expect(open).toHaveBeenCalledWith({ kind: 'artist', uri: ref.uri, title: ref.name });
 
     const own = library({ open, page: { ...page, tracks, context: ref.uri } });
-    rerender(<SpotifyLibrary library={own} player={IDLE} />);
+    rerender(<SpotifyLibrary library={own} player={IDLE} {...atHome} />);
     expect(screen.queryByText('Artists')).toBeNull();
+  });
+
+  const FOUND: SpotifyFound = {
+    tracks: [
+      {
+        uri: 'spotify:track:1',
+        name: 'Aerodynamic',
+        artists: [{ uri: 'spotify:artist:1', name: 'Daft Punk' }],
+        artwork: 'song.jpg',
+        durationMs: 0,
+      },
+    ],
+    artists: [{ uri: 'spotify:artist:1', name: 'Daft Punk' }],
+    albums: [{ uri: 'spotify:album:1', name: 'Discovery', artists: [] }],
+    playlists: [{ uri: 'spotify:playlist:1', name: 'French Touch', owner: 'Ada', total: 9 }],
+  };
+
+  it('plays a song that was found, and marks it while it plays', () => {
+    const l = library({ trail: [], page: null, search: search({ query: 'daft', found: FOUND }) });
+    const { rerender } = render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
+    const row = () => screen.getByRole('button', { name: /^Aerodynamic/u });
+    const plain = row().childElementCount;
+    fireEvent.click(row());
+    expect(l.play).toHaveBeenCalledWith(
+      'spotify:track:1',
+      undefined,
+      { uri: 'spotify:track:1', name: 'Aerodynamic', artwork: 'song.jpg' },
+      { name: 'Aerodynamic', artist: 'Daft Punk', artwork: 'song.jpg' }
+    );
+    const playing: Player = {
+      status: 'playing',
+      station: { name: 'Aerodynamic', art: '', tuneInId: 'spotify:track:1', track: '', artist: '' },
+    };
+    rerender(<SpotifyLibrary library={l} player={playing} {...inSearch} />);
+    expect(row().childElementCount).toBe(plain + 1);
+  });
+
+  it('opens an artist, album or playlist that was found', () => {
+    const open = vi.fn();
+    const l = library({
+      trail: [],
+      page: null,
+      // The home still loads: that does not hold up a search.
+      homeLoaded: false,
+      open,
+      search: search({ query: 'daft', found: FOUND }),
+    });
+    render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Daft Punk/u }));
+    fireEvent.click(screen.getByRole('button', { name: /^Discovery/u }));
+    fireEvent.click(screen.getByRole('button', { name: /^French Touch/u }));
+    expect(open.mock.calls).toEqual([
+      [{ kind: 'artist', uri: 'spotify:artist:1', title: 'Daft Punk' }],
+      [{ kind: 'album', uri: 'spotify:album:1', title: 'Discovery' }],
+      [{ kind: 'playlist', uri: 'spotify:playlist:1', title: 'French Touch' }],
+    ]);
+  });
+
+  it('offers a retry and Spotify’s own search when a search fails', () => {
+    const found = search({ query: ' daft punk ', failed: true });
+    const l = library({ trail: [], page: null, search: found });
+    render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
+    expect(screen.getByText(/You can still browse and play/u)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Search in the Spotify app' })).toHaveAttribute(
+      'href',
+      'https://open.spotify.com/search/daft%20punk'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(found.retry).toHaveBeenCalled();
+  });
+
+  it('says so when nothing was found', () => {
+    const l = library({ trail: [], page: null, search: search({ query: 'qqq', empty: true }) });
+    render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
+    expect(screen.getByText('Nothing found.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });

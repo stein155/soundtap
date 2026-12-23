@@ -166,6 +166,14 @@ const PLAYLISTS = [
   artwork: coverOf(name),
   total: TRACKS.length,
 }));
+// An album per artist, with every song of the demo on it.
+const ALBUMS = ARTISTS.map((a, i) => ({
+  uri: `spotify:album:${i}`,
+  name: `${a.name} Sessions`,
+  artists: [{ uri: a.uri, name: a.name }],
+  artwork: coverOf(`${a.name} Sessions`),
+  releaseDate: String(2016 + i),
+}));
 const spotifyRecent = [
   ...PLAYLISTS.slice(0, 3).map((p) => ({
     kind: "playlist",
@@ -181,7 +189,21 @@ const spotifyRecent = [
   })),
 ];
 
-function spotify(path) {
+// "offline" stands for Spotify not answering searches, to see what the page says then.
+function spotifySearch(q) {
+  const has = (...names) =>
+    names.some((name) => name.toLowerCase().includes(q.toLowerCase()));
+  if (q.toLowerCase() === "offline")
+    return { failed: 503, error: "spotify_search_unavailable" };
+  return {
+    tracks: TRACKS.filter((t) => has(t.name, t.artists[0].name)),
+    artists: ARTISTS.filter((a) => has(a.name)),
+    albums: ALBUMS.filter((a) => has(a.name)),
+    playlists: PLAYLISTS.filter((p) => has(p.name)),
+  };
+}
+
+function spotify(path, q) {
   if (path === "/api/spotify/status") {
     return {
       available: true,
@@ -197,6 +219,12 @@ function spotify(path) {
     return { items: TRACKS, total: TRACKS.length };
   if (path === "/api/spotify/me/recent") return spotifyRecent;
   if (path === "/api/spotify/me/following") return ARTISTS;
+  if (path === "/api/spotify/search") return spotifySearch(q);
+  const album = path.match(/^\/api\/spotify\/albums\/([^/]+)$/);
+  if (album) {
+    const a = ALBUMS[Number(album[1])] ?? ALBUMS[0];
+    return { ...a, total: TRACKS.length, tracks: TRACKS };
+  }
   const list = path.match(/^\/api\/spotify\/playlists\/([^/]+)$/);
   if (list) {
     const p =
@@ -208,7 +236,9 @@ function spotify(path) {
     return {
       artist: ARTISTS.find((x) => x.uri.endsWith(`:${art[1]}`)) ?? ARTISTS[0],
       topTracks: TRACKS,
-      albums: [],
+      albums: ALBUMS.filter((x) =>
+        x.artists.some((a) => a.uri.endsWith(`:${art[1]}`)),
+      ),
       playlists: PLAYLISTS.slice(0, 2),
     };
   }
@@ -403,7 +433,8 @@ function api(path, dev, url) {
   if (path === "/api/channel") return { channel: "stereo" };
   if (path === "/api/wifi/saved")
     return { networks: [{ id: "aG9tZQ==", ssid: "Home" }] };
-  if (path.startsWith("/api/spotify/")) return spotify(path);
+  if (path.startsWith("/api/spotify/"))
+    return spotify(path, (url.searchParams.get("q") ?? "").trim());
   if (path === "/api/settings") {
     const d = devices.find((x) => x.id === dev);
     return {
@@ -414,7 +445,13 @@ function api(path, dev, url) {
     };
   }
   if (path === "/api/version") {
-    const v = { version: "0.1.0", os: "0.1.0", app: "0.1.0", api: 1, updatable: false };
+    const v = {
+      version: "0.1.0",
+      os: "0.1.0",
+      app: "0.1.0",
+      api: 1,
+      updatable: false,
+    };
     if (!offer) return v;
     return {
       ...v,
@@ -427,7 +464,12 @@ function api(path, dev, url) {
     const stable = offer
       ? { tag: "v0.2.0", name: "", notes: "", publishedAt: "" }
       : null;
-    return { current: "0.1.0", updatable: offer, stable, core: { current: "0.1.0", latest: stable } };
+    return {
+      current: "0.1.0",
+      updatable: offer,
+      stable,
+      core: { current: "0.1.0", latest: stable },
+    };
   }
   if (path === "/api/multiroom") return followers(dev);
   if (path === "/api/soundbar/tone") return dev === "tv" ? TONE : null;
@@ -607,7 +649,7 @@ createServer(async (req, res) => {
     const answer = api(path, dev, url);
     return answer === null
       ? send(404, "text/plain", "not found")
-      : send(200, "application/json", JSON.stringify(answer));
+      : send(answer.failed ?? 200, "application/json", JSON.stringify(answer));
   }
   try {
     const file = join(dist, normalize(path === "/" ? "/index.html" : path));

@@ -15,7 +15,7 @@ output.
 ### The session is the only route to Spotify
 
 - librespot is patched to serve a control API on loopback only (`127.0.0.1:4071`): status,
-  playback control, and requests over the session it already holds (spclient, mercury).
+  playback control, search, and requests over the session it already holds (spclient, mercury).
 - soundtapd is the only client of that API and serves `/api/spotify/*` to the web UI.
 - Credentials stay in librespot's own store, `/mnt/nv/spotify/system/credentials.json`, mode
   0600. They never go to the browser, logs, debug endpoints, telemetry or support bundles.
@@ -31,6 +31,22 @@ flowchart LR
   APP[Spotify app] -- Connect --> LS
   LS -- PCM --> BUS[(source bus)]
 ```
+
+### Search may stop working, and nothing else may depend on it
+
+`GET /api/spotify/search` asks Spotify for songs, artists, albums and playlists with the
+session's own login, on the host the library is read from. Spotify documents this for nobody and
+promises nothing, so the search is built to fail alone:
+
+- librespot sends each request once, for at most 8 s and 512 KiB. Its other requests wait out a
+  rate limit and try ten times, which behind a search field is a storm of requests.
+- soundtapd reads only the fields it shows, checks every URI, and drops what it does not know. An
+  answer that no longer reads as results is `spotify_search_unavailable`, never half a list.
+- After a search that failed for all four kinds, none goes out for 10 s; after Spotify said there
+  were too many, for a minute. Nothing retries by itself.
+- What someone types is in no log and no error.
+- The page then says that Spotify is not answering searches and links to Spotify's own search.
+  Browsing, presets and playback do not use the search.
 
 ### A track skip closes the sink before SoundTap flushes
 
@@ -72,8 +88,10 @@ Alternatives that lost:
 
 ## Consequences
 
-- Features are limited to what the session can reach. The server search route tries mercury and
-  can be refused; the UI opens Spotify's own search instead of promising catalogue search.
+- Features are limited to what the session can reach, and Spotify can close any of it. A search
+  that Spotify refuses leads the owner to Spotify's own app.
+- A song from the search plays on its own, since no list surrounds it; an album, artist or playlist
+  plays as a list.
 - SoundTap's librespot carries patches (control API, volume follow and more), so it is built from a
   pinned version and the patches are rebased on every upgrade.
 - Natural track tails are complete, but gapless albums are not promised: upstream ALSA pads the
@@ -93,9 +111,11 @@ Alternatives that lost:
 ## Code
 
 - `os/package/soundtap-librespot`: the pinned librespot and its patches (control API in
-  `os/package/soundtap-librespot/0003-soundtap-control-api.patch`).
+  `os/package/soundtap-librespot/0003-soundtap-control-api.patch`, search in
+  `os/package/soundtap-librespot/0013-soundtap-search.patch`).
 - `app/internal/spotify`: the client of the control API (`spotify.CtlAddr`, `spotify.Client.Play`,
-  `spotify.ParseURI`).
+  `spotify.ParseURI`); `spotify.Client.Search` and the reader of its answers in
+  `app/internal/spotify/searchanswer.go`.
 - `app/cmd/soundtapd/procs.go`: librespot's environment, with `SOUNDTAP_SPOTIFY_BOUNDARY=1`.
 - `os/overlay/opt/soundtap/spotify-source.sh`: the sink-event hook that posts `flush_wait`;
   `web.Server.setSource` (`app/internal/web/sources.go`) answers it.

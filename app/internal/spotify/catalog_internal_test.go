@@ -4,7 +4,6 @@
 package spotify
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
 	"strings"
@@ -204,58 +203,6 @@ func TestMissingContentIsUnavailable(t *testing.T) {
 	_, _, err := client.Album(t.Context(), "0000000000000000000001", 0)
 	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "spotify_content_unavailable") {
 		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestSearchNormalizes(t *testing.T) {
-	t.Parallel()
-
-	ctl := catalogCtl()
-	ctl.mercury = `{"results":{
-	  "tracks":{"hits":[
-	    {"uri":"spotify:track:` + trackB62 + `","name":"One More Time","duration":320357,
-	     "image":"https://i.scdn.co/image/` + cover + `",
-	     "artists":[{"uri":"spotify:artist:4tZwfgrHOc3mvqYlEYSvVi","name":"Daft Punk"}],
-	     "album":{"uri":"spotify:album:2noRn2Aes5aoNVsU6iWThc","name":"Discovery"}},
-	    {"uri":"spotify:episode:` + trackB62 + `","name":"a podcast"}]},
-	  "artists":{"hits":[{"uri":"spotify:artist:4tZwfgrHOc3mvqYlEYSvVi","name":"Daft Punk",
-	    "image":"https://evil.example/x.jpg"}]},
-	  "albums":{"hits":[]},
-	  "playlists":{"hits":[{"uri":"spotify:user:spotify:playlist:37i9dQZF1DX4UtSsGT1Sbe","name":"Mix",
-	    "author":{"name":"Spotify"}}]}}}`
-	client := newTest(t, ctl)
-
-	res, err := client.Search(t.Context(), "  daft punk ")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(res.Tracks) != 1 || res.Tracks[0].Artwork != "/api/spotify/images/"+cover ||
-		res.Tracks[0].Album.Name != "Discovery" {
-		t.Fatalf("tracks = %+v", res.Tracks)
-	}
-
-	if res.Artists[0].Artwork != "" {
-		t.Fatalf("non-Spotify image URL passed through: %+v", res.Artists[0])
-	}
-
-	if len(res.Playlists) != 1 || res.Playlists[0].URI != "spotify:playlist:37i9dQZF1DX4UtSsGT1Sbe" ||
-		res.Playlists[0].Owner != "Spotify" {
-		t.Fatalf("playlists = %+v", res.Playlists)
-	}
-
-	if !strings.Contains(ctl.calls[0], "hm://searchview/km/v4/search/daft%20punk?") ||
-		!strings.Contains(ctl.calls[0], "country=NL") {
-		t.Fatalf("mercury uri = %s", ctl.calls[0])
-	}
-
-	out, err := json.Marshal(res)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if strings.Contains(string(out), "scdn") || strings.Contains(string(out), "evil") {
-		t.Fatalf("normalized output leaks an upstream URL: %s", out)
 	}
 }
 

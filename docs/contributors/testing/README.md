@@ -84,8 +84,8 @@ fails when a test file sits in a directory this table does not list.
   in a `fuzz_test.go` or `*_fuzz_test.go` beside it): the STU (`stu`), the `.sig` statement
   (`release`), the U-Boot environment copies, fw_printenv text and the
   fw_setenv script (`ubootenv`), SSDP, the device description, Browse answers, DIDL-Lite and
-  UPnP times (`upnp`), the ICY stream title (`icy`), the ST300's LPM frames
-  (`lpm`) and the environment script and host name soundtap-root takes from soundtapd (`rootd`). Each asserts a property (no panic, a round trip, a cap,
+  UPnP times (`upnp`), the ICY stream title (`icy`), Spotify's search answers
+  (`spotify`), the ST300's LPM frames (`lpm`) and the environment script and host name soundtap-root takes from soundtapd (`rootd`). Each asserts a property (no panic, a round trip, a cap,
   a host or scheme it must keep), not only that it returns. `go test` runs the seed corpus,
   with any input a fuzzer once found under `testdata/fuzz/`; `go test -run '^$' -fuzz '^FuzzX$'
   -fuzztime 1m ./internal/<pkg>` searches further.

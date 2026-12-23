@@ -2203,7 +2203,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search */
+        /**
+         * Search
+         * @description Up to ten songs, artists, albums and playlists each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.
+         */
         get: {
             parameters: {
                 query?: {

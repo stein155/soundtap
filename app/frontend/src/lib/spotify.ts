@@ -63,6 +63,14 @@ export interface SpotifyArtist {
   artwork?: string;
 }
 
+// What a search found, up to ten of each.
+export interface SpotifyFound {
+  tracks: SpotifyTrack[];
+  artists: SpotifyArtist[];
+  albums: SpotifyAlbum[];
+  playlists: SpotifyPlaylist[];
+}
+
 export interface SpotifyPage<T> {
   items: T[];
   total: number;
@@ -139,6 +147,8 @@ export const artworkURL = (path?: string): string | undefined => (path ? apiURL(
 
 export const spotifyStatus = async (): Promise<SpotifyStatus> =>
   call<SpotifyStatus>('/api/spotify/status');
+export const spotifySearch = async (query: string): Promise<SpotifyFound> =>
+  call<SpotifyFound>(`/api/spotify/search?q=${encodeURIComponent(query)}`);
 export const spotifyArtist = async (id: string): Promise<SpotifyArtistPage> =>
   call<SpotifyArtistPage>(`/api/spotify/artists/${id}`);
 export const spotifyAlbum = async (id: string, offset = 0): Promise<SpotifyAlbum> =>

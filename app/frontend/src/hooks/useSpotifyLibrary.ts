@@ -4,6 +4,7 @@
 import type { SpotifyArtist, SpotifyPlaylist, SpotifyRecent, SpotifyView } from '../lib/spotify';
 import { useSpotifyHome } from './spotify/home';
 import { useLibraryPages, type LibraryPage, type LoadedPage } from './spotify/pages';
+import { useSpotifySearch, type SpotifySearch } from './spotify/search';
 import { useSpotifyError, useSpotifySession } from './spotify/session';
 
 export type { LibraryPage, LoadedPage } from './spotify/pages';
@@ -40,6 +41,7 @@ export interface SpotifyLibrary {
   trail: LibraryPage[];
   loadingMore: boolean;
   page: LoadedPage | null;
+  search: SpotifySearch;
   error: string;
   hold: ((item: PlayItem) => void) | undefined;
   open: (next: LibraryPage) => void;
@@ -52,8 +54,8 @@ export interface SpotifyLibrary {
 }
 
 // The selected speaker's own Spotify library (its librespot session, ADR 0014): Liked
-// Songs, playlists, recent plays and followed artists, drilled into tracks, albums and artists. Searching Spotify is deliberately
-// not offered. `hold` saves what a row holds on a preset.
+// Songs, playlists, recent plays and followed artists, drilled into tracks, albums and
+// artists, and a search over all of Spotify. `hold` saves what a row holds on a preset.
 // `start` plays on that speaker; the library stays where it is and only says why it failed.
 // `opened`: the sheet is open. Closing it resets the library; switching to the TuneIn tab
 // and back does not.
@@ -66,6 +68,7 @@ export function useSpotifyLibrary(
   const { view, statusLoaded, renew, disconnect } = useSpotifySession(active);
   const home = useSpotifyHome(active && view === 'ready');
   const { error, setError, showError } = useSpotifyError(renew);
+  const search = useSpotifySearch(active && view === 'ready', renew);
   const pages = useLibraryPages(opened, { setError, showError });
   const { trail, show, openingRef } = pages;
 
@@ -88,6 +91,7 @@ export function useSpotifyLibrary(
     trail,
     loadingMore: pages.loadingMore,
     page: pages.page,
+    search,
     error,
     hold,
     open: (next: LibraryPage) => show([...trail, next]),

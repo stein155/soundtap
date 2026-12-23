@@ -24,7 +24,8 @@ import {
 import { rowState } from '../../../lib/station';
 import type { Player } from '../../../lib/types';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
-import { Home, Ribbon } from './Home';
+import { Home, Ribbon, type OpenSearch } from './Home';
+import { Results } from './Results';
 import { Hero, Invitation, LinkButton, Sentence, playStyle } from './parts';
 import { color } from '../../../ui/tokens';
 
@@ -32,6 +33,9 @@ interface Props {
   readonly library: Library;
   // What the speaker plays: its track's row says so.
   readonly player: Player;
+  // The search field is open in the top bar: its results show instead of the home.
+  readonly searching: boolean;
+  readonly search: OpenSearch;
 }
 
 const NOT_READY: Record<Exclude<SpotifyView, 'ready'>, I18nKey> = {
@@ -70,8 +74,8 @@ function NotReady({ view }: { readonly view: Exclude<SpotifyView, 'ready'> }) {
   );
 }
 
-// The artists on a page. Search is closed to the session, so these are the way from a song
-// to more of its artist. An artist's own page lists them no further.
+// The artists on a page: the way from a song to more of its artist. An artist's own page
+// lists them no further.
 function PageArtists({ library, page }: { readonly library: Library; readonly page: LoadedPage }) {
   const { t } = useI18n();
   const artists = artistsOf(page.tracks).slice(0, MAX_ARTISTS);
@@ -201,11 +205,16 @@ function PageView({
   );
 }
 
-// What the library shows: its home, an opened page, a retry after a failed load, or the
-// page's skeleton while it loads.
-function LibraryBody({ library, player }: Props): ReactElement {
+// What the library shows: its home or what a search found, an opened page, a retry after a
+// failed load, or the page's skeleton while it loads.
+function LibraryBody({ library, player, searching, search }: Props): ReactElement {
   const { t } = useI18n();
-  if (library.trail.length === 0) return <Home library={library} />;
+  if (library.trail.length === 0)
+    return searching ? (
+      <Results library={library} player={player} />
+    ) : (
+      <Home library={library} search={search} />
+    );
   if (library.page) return <PageView library={library} page={library.page} player={player} />;
   // The load failed and is over: offer it again instead of a spinner.
   if (library.error) return <LinkButton onPress={library.retry}>{t('reconnect')}</LinkButton>;
@@ -215,13 +224,14 @@ function LibraryBody({ library, player }: Props): ReactElement {
 // The Spotify tab's body. One skeleton stands from the opening until the home list is
 // there: the session's and the list's each had one of their own, and the second started
 // over, blank for a moment, under the search row that came in above it.
-export function SpotifyLibrary({ library, player }: Props): ReactElement {
-  const homeWaits = library.view === 'ready' && library.trail.length === 0 && !library.homeLoaded;
+export function SpotifyLibrary({ library, player, searching, search }: Props): ReactElement {
+  const homeWaits =
+    library.view === 'ready' && library.trail.length === 0 && !searching && !library.homeLoaded;
   if (!library.statusLoaded || homeWaits) return <ListLoading />;
   if (library.view !== 'ready') return <NotReady view={library.view} />;
   return (
     <>
-      <LibraryBody library={library} player={player} />
+      <LibraryBody library={library} player={player} searching={searching} search={search} />
       {library.error !== '' && (
         <FloatingHint error role="alert">
           {library.error}

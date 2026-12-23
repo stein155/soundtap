@@ -12,7 +12,7 @@ import { SetItem } from '../../molecules/SetItem';
 import { SetMenu } from '../../molecules/SetMenu';
 import type { SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import { useI18n } from '../../../lib/i18n';
-import { SPOTIFY_SEARCH_URL, artworkURL, recentSpotifyName } from '../../../lib/spotify';
+import { artworkURL, recentSpotifyName } from '../../../lib/spotify';
 import { Account, LinkButton } from './parts';
 import { color } from '../../../ui/tokens';
 
@@ -60,21 +60,34 @@ export function Ribbon<T extends TileItem>({
   );
 }
 
+// Opens the search field; takeFocus when the field just went away while focused.
+export interface OpenSearch {
+  open: () => void;
+  takeFocus: boolean;
+}
+
 // The library's top level, laid out as Stockholm's: the search bar, a ribbon per part, the
 // songs as a row under them. Stockholm's featured, genre and chart ribbons need Spotify's
 // catalogue, which this session cannot read.
-export function Home({ library }: { readonly library: Library }): ReactElement {
+export function Home({
+  library,
+  search,
+}: {
+  readonly library: Library;
+  readonly search: OpenSearch;
+}): ReactElement {
   const { t } = useI18n();
   const hold = (item: TileItem) =>
     library.hold?.({ uri: item.uri, name: item.name, artwork: item.artwork });
-  const search = (
-    <EntryRow>
-      <SearchEntry label={t('searchSpotifyApp')} href={SPOTIFY_SEARCH_URL} />
-    </EntryRow>
-  );
   return (
     <>
-      {search}
+      <EntryRow>
+        <SearchEntry
+          label={t('searchSpotify')}
+          onPress={search.open}
+          takeFocus={search.takeFocus}
+        />
+      </EntryRow>
       <Ribbon
         title={t('spotifyRecent')}
         items={library.recent.map((item) => ({
