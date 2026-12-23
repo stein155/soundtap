@@ -20,6 +20,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -618,6 +619,17 @@ class Write(Fixture):
         self.assertNotIsInstance(caught.exception, write.RefusedError)
         self.assertIn(f"tried {write.TRIES} times", str(caught.exception))
         self.assertEqual(len(self.writes()), write.TRIES)
+
+    def test_a_lost_transfer_ends_its_session_at_once(self) -> None:
+        """The board resets after RU-fetch-failed, so the tool stops that loader instead of waiting out its watch."""
+        self.words = ["write"]
+        started = time.monotonic()
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go({**self.board("wla", blob="lost"), "linger": 60}, lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertLess(time.monotonic() - started, 30)
+        self.assertIn("transfer of the blob failed", str(caught.exception))
+        self.assertEqual(len(self.writes()), write.TRIES)
+        self.assertFalse(any("did not reset itself" in line for line in self.said))
 
     def test_a_preview_board_is_written_only_when_asked_and_only_from_its_own_backup(self) -> None:
         """A restore refuses a preview board without --preview-board, install always; with it, its own backup goes back."""

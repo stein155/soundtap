@@ -80,6 +80,7 @@ def play_write(args: list[str], board: dict) -> int:
     named = re.search(rb"itest\.s x\$\{rt_b\} == x(\w+);", blob)
     if mode == "lost":
         say("RU-fetch-failed")
+        time.sleep(board.get("linger", 0))  # the loader keeps looking for the gadget the reset took away
     elif not blob_holds(blob) or mode == "refused":
         say("RU-blob-refused")
     elif named and named.group(1).decode() != board.get("blob_board", board.get("rt_b")):

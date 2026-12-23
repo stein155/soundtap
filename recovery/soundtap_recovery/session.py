@@ -22,6 +22,8 @@ from ._restore import R
 from .bundle import Bundle, RecoveryError
 
 END = "DP-end"
+# A restore U-Boot that lost its blob says so and resets into the ROM (build-uboot.sh): that session is over.
+FETCH_FAILED = "RU-fetch-failed"
 LOG = "loader.log"
 GRACE = 3.0
 POLL = 0.5
@@ -148,7 +150,9 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
             msg = f"the board did not reset itself within {rig.reset_wait} s (still 0451:d022): power-cycle the speaker (pull its power, put it back) and run this again"
             raise RecoveryError(msg)
     else:
-        rig.say(f"Put the speaker into ROM USB mode now (waiting {rig.rom_wait} s for 0451:6141).\n{entry}")
+        # A board a lost transfer reset is back in its ROM already: then there is nothing to do at the speaker.
+        rig.say("The speaker is in ROM USB mode (0451:6141)." if usb.ROM_ID in rig.lister()
+                else f"Put the speaker into ROM USB mode now (waiting {rig.rom_wait} s for 0451:6141).\n{entry}")
     device = usb.wait_for({usb.ROM_ID, usb.SPL_ID}, rig.rom_wait, rig.lister, rig.sleep)
     if device is None:
         msg = GENERIC.format(s=rig.rom_wait)
@@ -163,7 +167,8 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
             # Per boot the loader may spend up to 80 s on the ROM's departure and the SPL's arrival before its watch.
             deadline = time.monotonic() + (rig.watch + 120) * BOOTS
             while loader.poll() is None and time.monotonic() < deadline:
-                if (R.MARK_DONE if blob else END) in log_path.read_text(errors="replace"):
+                text = log_path.read_text(errors="replace")
+                if (R.MARK_DONE in text or FETCH_FAILED in text) if blob else END in text:
                     rig.sleep(GRACE)
                     break
                 rig.sleep(POLL)

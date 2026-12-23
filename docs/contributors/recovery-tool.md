@@ -126,9 +126,10 @@ completed. A read session also resets when a `tftpput` fails. Only first contact
 write sessions check a blob only once its `tftpboot` has worked (RAM can still hold an earlier
 boot's blob after a warm reset), so a restore that is writing NAND is never cut off. A write
 session that fails (`RU-failed-*`, `RU-blob-refused`) stays in its U-Boot until the power is cut. One whose
-transfer failed (`RU-fetch-failed`) wrote nothing, so it resets: the loader gives up 120 s after the
-gadget goes, and the next try finds the board in its ROM without a power cut (on an SM2 board; an
-ST20 boots its NAND unless its pad is held).
+transfer failed (`RU-fetch-failed`) wrote nothing, so it resets; the tool ends that session as soon as
+it reads the line, and its next try should find the board in its ROM without a power cut (on an
+SM2 board; an ST20 boots its NAND unless its pad is held). That is read from the source, not yet
+seen on a speaker.
 
 The loader then waits for the ROM until 90 s after it served `u-boot.img` and serves the MLO
 again on the same port, up to three boots in one run, but only while the marker it waits for

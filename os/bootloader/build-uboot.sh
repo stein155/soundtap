@@ -206,7 +206,7 @@ NAND_WRITE=${SOUNDTAP_UBOOT_NAND_SCRIPT:-}${SOUNDTAP_UBOOT_NAND_BLOB:-}
 # in RU-complete and a reset. A failure leaves the board sitting there, saying
 # RU-failed-<step>. Nothing is checked unless the transfer worked: a failed one says
 # RU-fetch-failed (both builds) and resets, since nothing was written, so the tool's next try
-# finds the board in its ROM without a power cut; a blob that fails its check says
+# can find the board in its ROM without a power cut; a blob that fails its check says
 # RU-blob-refused.
 #
 # Pages that are all 0xff are skipped (write.trimffs) so they stay erased. Writing them
