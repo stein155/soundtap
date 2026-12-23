@@ -257,7 +257,7 @@ ROM-USB plus the board's verified NAND backup is the development restore route
 (`recovery/scripts/rom-usb-restore.py`, ADR 0009): it writes the release's SPL and U-Boot in the
 installer's order and can put back partitions from that backup. A RAM U-Boot of that route that
 hears no loader within 60 s resets into the ROM, and the loader then starts the board over, up to
-three boots ([recovery tool](recovery-tool.md)).
+three boots, but never once U-Boot has asked for a restore's blob ([recovery tool](recovery-tool.md)).
 
 The AM335x watchdog is enabled early. Linux feeds it for at most the configured 180 s
 userspace-open window. soundtapd then requests a 120 s timeout and checks its own listener

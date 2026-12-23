@@ -60,17 +60,31 @@ jobs:
         run: tools/ci/run-ci.sh e2e
 
   # The ST10 kernel install's RAM SPL and U-Boot, with the checks build-uboot.sh runs on them.
-  # It is the one netconsole build without WATCHDOG_AUTOSTART, so the only one that compiles
-  # the RAM SPL's WDT1 stop (am335x-bringup.patch); check_uboot_ram.py reads that call from
-  # its board_init_r(). The crc32 is a placeholder: nothing is installed.
+  # Besides the SOUNDTAP_UBOOT_NO_WATCHDOG=1 lab builds it is the one netconsole build without
+  # WATCHDOG_AUTOSTART, so the only regular one that compiles the RAM SPL's WDT1 stop
+  # (am335x-bringup.patch); check_uboot_ram.py reads that call from its board_init_r(). The
+  # crc32 is a placeholder: nothing is installed. Only when the bootloader sources, the checker
+  # or this workflow changed since the base (a new branch, or a dispatch, always builds).
   ram-uboot:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - run: os/bootloader/build-uboot.sh
+      - id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          build=true
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+            git diff --quiet "$BASE" HEAD -- os/bootloader os/support/check_uboot_ram.py .github/workflows/build-stu.yml; then
+            build=false
+          fi
+          echo "build=$build" >>"$GITHUB_OUTPUT"
+      - if: steps.paths.outputs.build == 'true'
+        run: os/bootloader/build-uboot.sh
         env:
           ST10_UBOOT_KERNEL_INSTALL: "0"
           SOUNDTAP_UBOOT_OUT: ${{ runner.temp }}/ram-uboot
