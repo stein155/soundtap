@@ -192,7 +192,6 @@ const ru: Messages = {
   updateDone: 'Обновлено до',
   updateError: 'Не удалось обновить. Не отключайте динамик от розетки и повторите попытку.',
   updatesOnSpeaker: 'Обновления доступны только на самом динамике.',
-  multiroom: 'Мультирум',
   network: 'Сеть',
   wifiNetwork: 'Беспроводная сеть',
   ipAddress: 'IP-адрес',

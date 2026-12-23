@@ -195,7 +195,6 @@ const af: Messages = {
   updateDone: 'Opgedateer na',
   updateError: 'Opdatering het misluk. Hou die luidspreker ingeprop en probeer weer.',
   updatesOnSpeaker: 'Opdaterings is net op die luidspreker self beskikbaar.',
-  multiroom: 'Multiroom',
   network: 'Netwerk',
   wifiNetwork: 'Draadlose netwerk',
   ipAddress: 'IP-adres',

@@ -197,7 +197,6 @@ const it: Messages = {
   updateDone: 'Aggiornato a',
   updateError: 'Aggiornamento non riuscito. Lascia il diffusore collegato alla corrente e riprova.',
   updatesOnSpeaker: 'Gli aggiornamenti sono disponibili solo sul diffusore stesso.',
-  multiroom: 'Multiroom',
   network: 'Rete',
   wifiNetwork: 'Rete wireless',
   ipAddress: 'Indirizzo IP',

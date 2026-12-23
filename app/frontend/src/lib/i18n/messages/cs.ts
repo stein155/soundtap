@@ -193,7 +193,6 @@ const cs: Messages = {
   updateDone: 'Aktualizováno na',
   updateError: 'Aktualizace se nezdařila. Nechte reproduktor zapojený a zkuste to znovu.',
   updatesOnSpeaker: 'Aktualizace jsou dostupné jen přímo na reproduktoru.',
-  multiroom: 'Multiroom',
   network: 'Síť',
   wifiNetwork: 'Bezdrátová síť',
   ipAddress: 'IP adresa',

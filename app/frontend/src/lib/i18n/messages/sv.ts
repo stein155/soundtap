@@ -193,7 +193,6 @@ const sv: Messages = {
   updateError:
     'Uppdateringen misslyckades. Låt högtalaren vara ansluten till ström och försök igen.',
   updatesOnSpeaker: 'Uppdateringar finns bara på själva högtalaren.',
-  multiroom: 'Multiroom',
   network: 'Nätverk',
   wifiNetwork: 'Trådlöst nätverk',
   ipAddress: 'IP-adress',

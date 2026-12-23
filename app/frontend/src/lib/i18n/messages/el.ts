@@ -195,7 +195,6 @@ const el: Messages = {
   updateDone: 'Ενημερώθηκε στην έκδοση',
   updateError: 'Η ενημέρωση απέτυχε. Αφήστε το ηχείο συνδεδεμένο στο ρεύμα και δοκιμάστε ξανά.',
   updatesOnSpeaker: 'Οι ενημερώσεις είναι διαθέσιμες μόνο στο ίδιο το ηχείο.',
-  multiroom: 'Multiroom',
   network: 'Δίκτυο',
   wifiNetwork: 'Ασύρματο δίκτυο',
   ipAddress: 'Διεύθυνση IP',

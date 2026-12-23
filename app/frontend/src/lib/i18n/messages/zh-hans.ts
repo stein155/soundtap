@@ -177,7 +177,6 @@ const zhHans: Messages = {
   updateDone: '已更新到',
   updateError: '更新失败。请保持扬声器通电，然后重试。',
   updatesOnSpeaker: '只能在扬声器本机上进行更新。',
-  multiroom: '多房间',
   network: '网络',
   wifiNetwork: '无线网络',
   ipAddress: 'IP 地址',

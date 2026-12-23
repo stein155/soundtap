@@ -177,7 +177,6 @@ const zhHant: Messages = {
   updateDone: '已更新到',
   updateError: '更新失敗。請保持揚聲器通電，然後再試一次。',
   updatesOnSpeaker: '只能在揚聲器本機上進行更新。',
-  multiroom: '多房間',
   network: '網路',
   wifiNetwork: '無線網路',
   ipAddress: 'IP 位址',

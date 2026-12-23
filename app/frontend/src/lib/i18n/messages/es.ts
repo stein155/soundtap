@@ -194,7 +194,6 @@ const es: Messages = {
   updateDone: 'Actualizado a',
   updateError: 'Error al actualizar. Deja el altavoz enchufado e inténtalo de nuevo.',
   updatesOnSpeaker: 'Las actualizaciones solo están disponibles en el altavoz.',
-  multiroom: 'Multiroom',
   network: 'Red',
   wifiNetwork: 'Red inalámbrica',
   ipAddress: 'Dirección IP',

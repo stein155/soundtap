@@ -177,7 +177,6 @@ const th: Messages = {
   updateDone: 'อัปเดตเป็น',
   updateError: 'อัปเดตไม่สำเร็จ เสียบปลั๊กลำโพงไว้แล้วลองอีกครั้ง',
   updatesOnSpeaker: 'อัปเดตได้เฉพาะบนตัวลำโพงเท่านั้น',
-  multiroom: 'มัลติรูม',
   network: 'เครือข่าย',
   wifiNetwork: 'เครือข่ายไร้สาย',
   ipAddress: 'ที่อยู่ IP',

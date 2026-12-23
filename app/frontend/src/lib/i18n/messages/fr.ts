@@ -195,7 +195,6 @@ const fr: Messages = {
   updateDone: 'Mis à jour vers',
   updateError: 'Échec de la mise à jour. Laissez l’enceinte branchée et réessayez.',
   updatesOnSpeaker: 'Les mises à jour ne sont disponibles que sur l’enceinte elle-même.',
-  multiroom: 'Multiroom',
   network: 'Réseau',
   wifiNetwork: 'Réseau sans fil',
   ipAddress: 'Adresse IP',

@@ -194,7 +194,6 @@ const ro: Messages = {
   updateDone: 'Actualizat la',
   updateError: 'Actualizarea a eșuat. Lăsați difuzorul conectat la priză și încercați din nou.',
   updatesOnSpeaker: 'Actualizările sunt disponibile doar direct pe difuzor.',
-  multiroom: 'Multiroom',
   network: 'Rețea',
   wifiNetwork: 'Rețea wireless',
   ipAddress: 'Adresă IP',

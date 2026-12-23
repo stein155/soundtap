@@ -192,7 +192,6 @@ const nb: Messages = {
   updateDone: 'Oppdatert til',
   updateError: 'Oppdateringen mislyktes. La høyttaleren stå i strømmen og prøv igjen.',
   updatesOnSpeaker: 'Oppdateringer er bare tilgjengelige på selve høyttaleren.',
-  multiroom: 'Multiroom',
   network: 'Nettverk',
   wifiNetwork: 'Trådløst nettverk',
   ipAddress: 'IP-adresse',

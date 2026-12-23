@@ -194,7 +194,6 @@ const en = {
   updateDone: 'Updated to',
   updateError: 'Update failed. Keep it plugged in and try again.',
   updatesOnSpeaker: 'Updates are only available on the speaker itself.',
-  multiroom: 'Multiroom',
   network: 'Network',
   wifiNetwork: 'Wireless Network',
   ipAddress: 'IP address',

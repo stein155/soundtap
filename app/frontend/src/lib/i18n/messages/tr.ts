@@ -192,7 +192,6 @@ const tr: Messages = {
   updateDone: 'Güncellendi:',
   updateError: 'Güncelleme başarısız oldu. Hoparlörü prizde bırakın ve tekrar deneyin.',
   updatesOnSpeaker: 'Güncellemeler yalnızca hoparlörün kendisinde kullanılabilir.',
-  multiroom: 'Multiroom',
   network: 'Ağ',
   wifiNetwork: 'Kablosuz ağ',
   ipAddress: 'IP adresi',

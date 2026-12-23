@@ -190,7 +190,6 @@ const ko: Messages = {
   updateDone: '업데이트됨:',
   updateError: '업데이트하지 못했습니다. 스피커 전원을 연결한 채로 다시 시도하십시오.',
   updatesOnSpeaker: '업데이트는 스피커에서만 사용할 수 있습니다.',
-  multiroom: '멀티룸',
   network: '네트워크',
   wifiNetwork: '무선 네트워크',
   ipAddress: 'IP 주소',

@@ -229,7 +229,6 @@ describe('translation quality', () => {
     'menu',
     'live',
     'vol',
-    'multiroom',
     'signal',
     'latitude',
     'longitude',

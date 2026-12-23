@@ -194,7 +194,6 @@ const hu: Messages = {
   updateDone: 'Frissítve erre:',
   updateError: 'A frissítés nem sikerült. Hagyja bedugva a hangszórót, és próbálja újra.',
   updatesOnSpeaker: 'A frissítések csak magán a hangszórón érhetők el.',
-  multiroom: 'Multiroom',
   network: 'Hálózat',
   wifiNetwork: 'Vezeték nélküli hálózat',
   ipAddress: 'IP-cím',

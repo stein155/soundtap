@@ -195,7 +195,6 @@ const ja: Messages = {
   updateDone: '更新しました:',
   updateError: '更新できませんでした。スピーカーの電源を入れたまま、もう一度お試しください。',
   updatesOnSpeaker: '更新はスピーカー本体でのみ行えます。',
-  multiroom: 'マルチルーム',
   network: 'ネットワーク',
   wifiNetwork: 'ワイヤレスネットワーク',
   ipAddress: 'IPアドレス',

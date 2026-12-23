@@ -195,7 +195,6 @@ const pt: Messages = {
   updateDone: 'Atualizado para',
   updateError: 'Falha na atualização. Mantenha o alto-falante ligado à tomada e tente novamente.',
   updatesOnSpeaker: 'As atualizações só estão disponíveis no próprio alto-falante.',
-  multiroom: 'Multiroom',
   network: 'Rede',
   wifiNetwork: 'Rede sem fio',
   ipAddress: 'Endereço IP',

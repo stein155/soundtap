@@ -193,7 +193,6 @@ const pl: Messages = {
   updateError:
     'Aktualizacja nie powiodła się. Nie odłączaj głośnika od zasilania i spróbuj ponownie.',
   updatesOnSpeaker: 'Aktualizacje są dostępne tylko na samym głośniku.',
-  multiroom: 'Multiroom',
   network: 'Sieć',
   wifiNetwork: 'Sieć bezprzewodowa',
   ipAddress: 'Adres IP',

@@ -192,7 +192,6 @@ const sl: Messages = {
   updateDone: 'Posodobljeno na različico',
   updateError: 'Posodobitev ni uspela. Pustite zvočnik priključen in poskusite znova.',
   updatesOnSpeaker: 'Posodobitve so na voljo samo na samem zvočniku.',
-  multiroom: 'Več prostorov',
   network: 'Omrežje',
   wifiNetwork: 'Brezžično omrežje',
   ipAddress: 'Naslov IP',

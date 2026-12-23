@@ -193,7 +193,6 @@ const da: Messages = {
   updateDone: 'Opdateret til',
   updateError: 'Opdateringen mislykkedes. Lad højttaleren være tilsluttet strøm, og prøv igen.',
   updatesOnSpeaker: 'Opdateringer er kun tilgængelige på selve højttaleren.',
-  multiroom: 'Multiroom',
   network: 'Netværk',
   wifiNetwork: 'Trådløst netværk',
   ipAddress: 'IP-adresse',

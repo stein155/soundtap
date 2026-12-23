@@ -198,7 +198,6 @@ const de: Messages = {
   updateError:
     'Update fehlgeschlagen. Lassen Sie den Lautsprecher am Strom und versuchen Sie es erneut.',
   updatesOnSpeaker: 'Updates sind nur am Lautsprecher selbst möglich.',
-  multiroom: 'Multiroom',
   network: 'Netzwerk',
   wifiNetwork: 'WLAN-Netzwerk',
   ipAddress: 'IP-Adresse',

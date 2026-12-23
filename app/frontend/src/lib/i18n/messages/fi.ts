@@ -193,7 +193,6 @@ const fi: Messages = {
   updateDone: 'Päivitetty versioon',
   updateError: 'Päivitys epäonnistui. Pidä kaiutin kytkettynä virtaan ja yritä uudelleen.',
   updatesOnSpeaker: 'Päivitykset ovat saatavilla vain itse kaiuttimessa.',
-  multiroom: 'Multiroom',
   network: 'Verkko',
   wifiNetwork: 'Langaton verkko',
   ipAddress: 'IP-osoite',

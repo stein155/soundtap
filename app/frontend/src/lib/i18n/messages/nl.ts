@@ -193,7 +193,6 @@ const nl: Messages = {
   updateDone: 'Bijgewerkt naar',
   updateError: 'Bijwerken mislukt. Laat de stekker erin en probeer het opnieuw.',
   updatesOnSpeaker: 'Bijwerken kan alleen op de speaker zelf.',
-  multiroom: 'Multiroom',
   network: 'Netwerk',
   wifiNetwork: 'Draadloos netwerk',
   ipAddress: 'IP-adres',
