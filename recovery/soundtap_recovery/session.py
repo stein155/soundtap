@@ -164,7 +164,8 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
     with log_path.open("wb") as out:
         loader = subprocess.Popen(loader_command(rig, name, work, check=False, blob=blob), stdout=out, stderr=subprocess.STDOUT)
         try:
-            # Per boot the loader may spend up to 80 s on the ROM's departure and the SPL's arrival before its watch.
+            # Per boot the loader may spend up to 80 s on the ROM's departure and the SPL's arrival before its watch,
+            # plus up to 10 s per gadget open while udev applies the rule (two before the watch, one past its end).
             deadline = time.monotonic() + (rig.watch + 120) * BOOTS
             while loader.poll() is None and time.monotonic() < deadline:
                 text = log_path.read_text(errors="replace")

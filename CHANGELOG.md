@@ -17,6 +17,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A speaker in a group now finds its leader again when the router has given the leader a new address and another SoundTap speaker the old one. Before, it kept listening to the speaker at the old address, which could then refuse to join a group because it thought it led one.
 - A speaker that was off while the speaker it followed joined another group now leaves that group when it comes back on and goes to standby. Before, it switched on and stayed silent, still following a speaker that followed another.
 - A speaker that follows another can be moved to another group right after it added a speaker to its group. Before, for up to a minute it refused with "this speaker leads a group; ungroup it first".
+- `soundtap-recovery`: on a busy computer, a USB recovery run no longer stops when the speaker's next stage appears and the system takes a few seconds to let the tool open it. The loader now waits up to 10 seconds for that instead of 2, and its log says how long it waited.
 
 ## [v0.1.0-alpha.45] - 2026-12-23
 
