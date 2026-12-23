@@ -14,6 +14,7 @@ for t in tests/*_test.c; do
 	name=$(basename "$t" _test.c)
 	case $name in
 	mgmt) extra="tests/wifi_fake.c src/mgmt.c" ;;
+	mgmt_wild) extra="-DWILD_OWN tests/wifi_fake.c src/mgmt.c" ;; # the shipped define, for HELLO and the WILD_* requests
 	netcard) extra="tests/wifi_fake.c src/netcard.c src/mgmt.c" ;;
 	wifi_rx_fuzz) extra="-g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie" ;; # wifi.c, as wifi_join
 	*_fuzz) extra="-g -fsanitize=address,undefined -fno-sanitize-recover=all" ;;

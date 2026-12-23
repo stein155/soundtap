@@ -223,7 +223,7 @@ class BcoLinkContract(unittest.TestCase):
         The app writes it right after the join failure's step and le16 code; an older app does not.
         """
         mgmt = (APP / "mgmt.c").read_text()
-        status = re.search(r"case MGMT_STATUS: \{(.*?)break;", mgmt, re.DOTALL)[1]
+        status = re.search(r"\nstatic unsigned char \*status\(unsigned char \*o\)\n\{(.*?)\n\}", mgmt, re.DOTALL)[1]
         self.assertRegex(status, r"\*o\+\+ = step;\s*\*o\+\+ = code, \*o\+\+ = code >> 8;\s*\*o\+\+ = b\.grp;")
         funcs = dict(re.findall(r"\n\+static [^\n]*\b(\w+)\([^)]*\)\n\+\{(.*?)\n\+\}", self.patch, re.DOTALL))
         body = funcs["bco_group_cipher"]
@@ -257,7 +257,7 @@ class BcoLinkContract(unittest.TestCase):
         for op in ("add_key", "del_key", "set_default_key"):
             self.assertIn(f".{op} = bco_{op},", self.patch)
         mgmt = (APP / "mgmt.c").read_text()
-        status = re.search(r"case MGMT_STATUS: \{(.*?)break;", mgmt, re.DOTALL)[1]
+        status = re.search(r"\nstatic unsigned char \*status\(unsigned char \*o\)\n\{(.*?)\n\}", mgmt, re.DOTALL)[1]
         self.assertRegex(status, r"\*o\+\+ = b\.grp;\s*\*o\+\+ = b\.sec;")
         self.assertIn("at = 3 + r[2] + 8 + 3 + 1;", funcs["bco_status_sec"])
         self.assertIn("b->rsp_len >= at + 1", funcs["bco_status_sec"])
@@ -270,7 +270,7 @@ class BcoLinkContract(unittest.TestCase):
         for name in ("CCMP", "TKIP", "PSK"):
             self.assertEqual(wifi_sets[f"WIFI_SET_{name}"], self.drv[f"BCO_SET_{name}"], name)
         self.assertIn("READ_ONCE(b->caps) & BCOLINK_CAP_SECURITY", funcs["bco_scan_work"])
-        self.assertRegex(status, r"\*o\+\+ = b\.sec;\s*o = put_detail\(o, &b\);")
+        self.assertRegex(status, r"\*o\+\+ = b\.sec;\s*return put_detail\(o, &b\);")
         self.assertIn("at = 3 + r[2] + 8 + 3 + 1 + 1;", funcs["bco_status_detail"])
 
     def test_pmf_without_wpa3(self) -> None:
