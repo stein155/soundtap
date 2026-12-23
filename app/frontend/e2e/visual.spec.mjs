@@ -125,7 +125,7 @@ for (const scheme of ['light', 'dark']) {
       test(`${scene} ${size} ${scheme}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-        // The demo's recent stations stopped on fixed days: "last month" must not drift.
+        // The demo's recent stations stopped on fixed days: "1 month ago" must not drift.
         await page.clock.setFixedTime(new Date('2026-12-09T20:00:00Z'));
         await page.goto('/');
         await page.getByRole('banner').first().waitFor();
