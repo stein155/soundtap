@@ -58,11 +58,11 @@ def fixture(root: str | Path) -> Path:
     write(root / "etc/init.d/soundtap",
           b"#!/bin/sh\n/bin/busybox mount -t devtmpfs dev /dev\n2>/dev/null\n/opt/soundtap/ssh.sh\n"
            b"NAND\\.Persistent-Storage\nNAND\\.Persistant-Storage\n"
-            b'ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl\n'
+            b'ubiattach -m "${PERSIST_MTD}" -O 2048 -d 1 /dev/ubi_ctrl\n'
            b"read -r build_time </etc/soundtap-build-epoch\n"
           b"SNAPCLIENT_SOUNDCARD=plughw:0,0\n"
           b"SNAPCLIENT_SAMPLEFORMAT='48000:16:*'\nSNAPCLIENT_SAMPLEFORMAT='46875:16:*'\n"
-          b'AUDIO_DEV="alsa:$SNAPCLIENT_SOUNDCARD"\nAUDIO_TAP=/run/soundtap/snapcast.pcm\n'
+          b'AUDIO_DEV="alsa:${SNAPCLIENT_SOUNDCARD}"\nAUDIO_TAP=/run/soundtap/snapcast.pcm\n'
           b'SOUNDTAP_MULTIROOM="${SOUNDTAP_MULTIROOM:-0}"\n'
           b'[ -f /mnt/nv/soundtap/multiroom-enabled ] && SOUNDTAP_MULTIROOM=1\n'
           b'unset AUDIO_PHYSICAL_RATE\ntrue >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null\n'
@@ -71,9 +71,9 @@ def fixture(root: str | Path) -> Path:
           b"net/ipv6/icmp/echo_ignore_multicast=1 net/ipv6/icmp/echo_ignore_anycast=1\n"
           b"SOUNDTAP_SNAPSERVER_CONF=/run/soundtap/snapserver.conf\n"
           b"start_services() {\nstart_root_helper\nsoundtapd_loop ${SOUNDTAPD_ARGS:-} &\n"
-          b'${SOUNDTAPD_EXEC:-} "$SOUNDTAPD_BIN" -home /mnt/nv/soundtap "$@" >>"$LOG" 2>&1 &\n'
-          b'SOUNDTAPD_EXEC="$ROOT_HELPER exec-soundtapd"\n'
-          b'mkdir -p "$ROOT_RUN_DIR" && chgrp "$SOUNDTAPD_USER" "$ROOT_RUN_DIR" && chmod 0750 "$ROOT_RUN_DIR"\n'
+          b'${SOUNDTAPD_EXEC:-} "${SOUNDTAPD_BIN}" -home /mnt/nv/soundtap "$@" >>"${LOG}" 2>&1 &\n'
+          b'SOUNDTAPD_EXEC="${ROOT_HELPER} exec-soundtapd"\n'
+          b'mkdir -p "${ROOT_RUN_DIR}" && chgrp "${SOUNDTAPD_USER}" "${ROOT_RUN_DIR}" && chmod 0750 "${ROOT_RUN_DIR}"\n'
           b"}\nmain() {\n\tgrant_soundtapd\n\tstart_services\n}\n"
           b"snapclient --player file:filename=stdout --mixer none\n"
           b"snapclient --player file:filename=/dev/null --mixer none\n"
@@ -224,11 +224,11 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         """A soundtapd crash loop reboots only while U-Boot's boot count can still fall back."""
         init = init_text()
         loop = init.split("soundtapd_loop() {", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn('[ "$fails" -ge 5 ] && [ -n "$CRASH_REBOOT" ]', loop)
+        self.assertIn('[ "${fails}" -ge 5 ] && [ -n "${CRASH_REBOOT}" ]', loop)
         self.assertIn("reboot -f", loop)
         # Set where the count is below the point where both slots have had their tries,
         # so that a speaker with two bad slots stays up to be looked at.
-        armed = init.split('if [ "$count" -le 9 ]; then', 1)[1].split("else", 1)[0]
+        armed = init.split('if [ "${count}" -le 9 ]; then', 1)[1].split("else", 1)[0]
         self.assertIn("CRASH_REBOOT=1", armed)
 
     def test_clock_logic_lives_in_clock_sh(self) -> None:
@@ -351,7 +351,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
     def test_rejects_gadget_console_without_rndis(self) -> None:
         """The shipped gadget-console brings up RNDIS on usb0 with its address."""
         script = (ROOT / "os/overlay/etc/init.d/gadget-console").read_text()
-        for required in ("functions/rndis.usb0", 'ln -sf "$G/functions/rndis.usb0"',
+        for required in ("functions/rndis.usb0", 'ln -sf "${G}/functions/rndis.usb0"',
                          "ip addr add 192.168.7.2/24 dev usb0", "ip link set usb0 up"):
             self.assertIn(required, script)
 
@@ -407,7 +407,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         """
         init = init_text()
         line = next(text_line for text_line in init.splitlines() if 'sed "s|sampleformat=' in text_line)
-        expr = line.split('"')[1].replace("$snap_rate", "48000")
+        expr = line.split('"')[1].replace("${snap_rate}", "48000")
         out = subprocess.run(["sed", expr, str(ROOT / "os/overlay/etc/snapserver.conf")],
                              check=True, capture_output=True, text=True).stdout
         self.assertIn("?name=SoundTap&sampleformat=48000:16:2&codec=flac:1&chunk_ms=20\n", out)
@@ -428,7 +428,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         """The WLA's hardware defaults fail closed in the init script."""
         init = init_text()
         self.assertIn("binky) PROC_MODEL=wla", init)
-        self.assertIn('if [ "$MODEL" = wla ]; then', init)
+        self.assertIn('if [ "${MODEL}" = wla ]; then', init)
 
     def test_the_init_script_starts_soundtapd_as_its_own_user(self) -> None:
         """The init script starts soundtapd as its own user.
@@ -466,7 +466,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             "policy for the soundtapd": lambda r: (r / "etc/dbus-1/system.d/soundtapd.conf").unlink(),
             "policy for the bluealsa": lambda r: (r / "etc/dbus-1/system.d/bluealsa-user.conf").unlink(),
             "other than through": lambda r: (r / "etc/init.d/soundtap").write_bytes(
-                (r / "etc/init.d/soundtap").read_bytes() + b'"$SOUNDTAPD_BIN" -home /mnt/nv/soundtap &\n'),
+                (r / "etc/init.d/soundtap").read_bytes() + b'"${SOUNDTAPD_BIN}" -home /mnt/nv/soundtap &\n'),
             "not started before": lambda r: (r / "etc/init.d/soundtap").write_bytes(
                 (r / "etc/init.d/soundtap").read_bytes().replace(b"start_root_helper\nsoundtapd_loop", b"soundtapd_loop")),
             "0750": lambda r: (r / "etc/init.d/soundtap").write_bytes(
@@ -701,7 +701,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
     def test_snapserver_falls_back_from_read_only_storage_and_bounds_restarts(self) -> None:
         """The init script falls back from read-only storage, disables snapserver then, and leaves restarts to soundtapd."""
         init = init_text()
-        self.assertIn('ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl', init)
+        self.assertIn('ubiattach -m "${PERSIST_MTD}" -O 2048 -d 1 /dev/ubi_ctrl', init)
         self.assertNotIn("ubiattach /dev/ubi_ctrl -m 10", init)
         self.assertIn("NAND\\.Persistent-Storage", init)
         self.assertIn("NAND\\.Persistant-Storage", init)
@@ -712,7 +712,7 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         self.assertNotIn(': >"/mnt/nv/soundtap/.writable.$$"', init)
         self.assertIn("persistent storage unavailable or read-only; using volatile /mnt/nv", init)
         self.assertIn(": >/run/soundtap/persistent-storage", init)
-        self.assertIn('[ -e "$RUN_DIR/persistent-storage" ] || exit 0', init)
+        self.assertIn('[ -e "${RUN_DIR}/persistent-storage" ] || exit 0', init)
         self.assertIn("snapserver disabled: settings directory is not writable", init)
         self.assertIn("read -r build_time </etc/soundtap-build-epoch", init)
         # soundtapd restarts snapserver (ADR 0121); the init script only hands it over.

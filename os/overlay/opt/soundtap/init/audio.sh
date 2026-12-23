@@ -102,13 +102,12 @@ st30_sync_out() {
 }
 select_audio_output() {
 	local i chip gpio2_base=
-	# shellcheck disable=SC2250 # os/tests/hardware/test_wla_audio.py matches this text as written
 	if [ "${MODEL}" = st20 ]; then
 		SNAPCLIENT_SOUNDCARD=plughw:0,0
 		SNAPCLIENT_SAMPLEFORMAT='46875:16:*'
 		AUDIO_EXTERNAL_INIT=1
 		export AUDIO_EXTERNAL_INIT
-	elif [ "$NOCODEC" = 1 ]; then
+	elif [ "${NOCODEC}" = 1 ]; then
 		# The card is registered by a built-in driver during kernel boot, so the node is normally
 		# here already. Wait a bounded moment anyway: losing that race disables audio for the whole
 		# session, and the only trace is one warning line that reads the same as a board with no
@@ -178,8 +177,7 @@ select_audio_output() {
 	fi
 	# ALSA's hardware clock paces local output. Snapcast is only a best-effort tap: a full
 	# broadcast pipe drops a block instead of blocking the speaker and causing an xrun.
-	# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-	AUDIO_DEV="alsa:$SNAPCLIENT_SOUNDCARD"
+	AUDIO_DEV="alsa:${SNAPCLIENT_SOUNDCARD}"
 	AUDIO_TAP=/run/soundtap/snapcast.pcm
 	unset AUDIO_PHYSICAL_RATE
 	export AUDIO_DEV AUDIO_TAP
@@ -251,8 +249,7 @@ init_audio_hardware() {
 	# 2. Amp GPIOs.
 	#    gpio72 = mute line (deassert_muteoutn): start muted (0), player sets 1 to unmute.
 	#    gpio75 = amp power: keep high (amp always active on ST10 — confirmed by probe).
-	# shellcheck disable=SC2250 # os/support/buildroot_nand_check.py and the WLA tests match this text as written
-	if [ "$MODEL" = wla ]; then
+	if [ "${MODEL}" = wla ]; then
 		# Not "no codec" after all. The only connector on this box is a 3.5 mm pair, aux
 		# in and aux out, and behind it is a DAC/ADC with a reset line -- Bose's gpiodev
 		# table for this variant names mute_out 72, dac_adc_reset 74, ampstby 75 and
@@ -305,7 +302,7 @@ init_audio_hardware() {
 		gpio_set 75 1 ampstby         # analog stage active
 		gpio_set 72 0 mute_out        # muted; soundtapd unmutes
 		mute_n=$(gpio_num 72) && [ -e "/sys/class/gpio/gpio${mute_n}/value" ] &&
-			MUTE_GPIO=/sys/class/gpio/gpio$mute_n/value
+			MUTE_GPIO=/sys/class/gpio/gpio${mute_n}/value
 		[ -n "${MUTE_GPIO:-}" ] && export MUTE_GPIO
 		log "amp GPIOs: wla mute=${MUTE_GPIO:-unavailable}"
 	elif [ "${MODEL}" = st300 ]; then

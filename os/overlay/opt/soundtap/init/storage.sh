@@ -22,8 +22,7 @@ mount_persistent() {
 		# not, but expect it to fail here: BusyBox's ubiattach prints -O in its usage and then
 		# rejects it, and without the 2048-byte VID header offset UBI_IOCATT answers EINVAL.
 		if [ ! -d /sys/class/ubi/ubi1 ]; then
-			# shellcheck disable=SC2250 # os/support/rootfs_check.py matches this text as written
-			ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl >>"$LOG" 2>&1 || true
+			ubiattach -m "${PERSIST_MTD}" -O 2048 -d 1 /dev/ubi_ctrl >>"${LOG}" 2>&1 || true
 		fi
 		mount -t ubifs ubi1:persistent_volume /mnt/nv >>"${LOG}" 2>&1 || true
 	fi

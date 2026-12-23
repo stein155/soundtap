@@ -65,8 +65,7 @@ unconfirmed_boot_guard() {
 			printf '%s\n' "${count}" >"${RUN_DIR}/uboot-boot-count" || log "WARNING: boot count not kept for /api/health"
 			# set_reboot_mode made the reboot warm already, so the count survives the
 			# reboot below. U-Boot stores the count it booted by here either way.
-			# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-			if [ "$count" -le 9 ]; then
+			if [ "${count}" -le 9 ]; then
 				WATCHDOG_SECONDS=300
 				WATCHDOG_NETWORK=0
 				CRASH_REBOOT=1

@@ -46,14 +46,14 @@ def variant_patches(variant: str) -> list[str]:
     text = (PKG / "build-variant.sh").read_text()
     lists = dict(re.findall(r'^(base|spl|uboot)="([^"]*)"$', text, re.MULTILINE))
     for name in ("spl", "uboot"):
-        lists[name] = lists[name].replace("$base", lists["base"])
+        lists[name] = lists[name].replace("${base}", lists["base"])
     cases = {}
     for labels, value in re.findall(r'^([\w| -]+)\) patches=("[^"]*"|\S+) ;;$', text, re.MULTILINE):
         for label in labels.split("|"):
             cases[label.strip()] = value.strip('"')
     value = cases[variant]
     for name, words in lists.items():
-        value = value.replace(f"${name}", words)
+        value = value.replace(f"${{{name}}}", words)
     return ["/repo/" + p for p in value.split()]
 
 

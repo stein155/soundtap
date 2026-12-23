@@ -23,7 +23,6 @@ export SOURCE_DATE_EPOCH
 
 mkdir -p "${OUT}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
-# shellcheck disable=SC2250 # os/support/check_product_spl_markers.py matches this text as written
 docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${IMAGE}" sh -euc '
   export DEBIAN_FRONTEND=noninteractive
   apt-get -qq update
@@ -54,7 +53,7 @@ docker run --rm -e SOURCE_DATE_EPOCH -v "${REPO}:/repo:ro" -v "${OUT}:/out" "${I
   # it gets control, so a fresh mask-ROM generation answers whether it runs at all.
   [ "'"${ENTRY_RESET}"'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-entry-reset.patch
   # Diagnostic-only. Erases first two mtd11 eraseblocks and writes raw stage bytes.
-  [ "'"$NAND_MARKERS"'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-nand-markers.patch
+  [ "'"${NAND_MARKERS}"'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-nand-markers.patch
   # Replacing NAND.U-Boot is the one step with no way back: mtd0 has three spare copies
   # the mask ROM reads in order, mtd4 has no redundant partner, and the stock button
   # recovery that reads Update.stu from a stick lives in the U-Boot being replaced. This

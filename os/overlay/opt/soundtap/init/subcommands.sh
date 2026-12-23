@@ -25,8 +25,7 @@ run_subcommand() {
 		exit $?
 	fi
 	if [ "${1:-}" = save-log ]; then
-		# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-		[ -e "$RUN_DIR/persistent-storage" ] || exit 0
+		[ -e "${RUN_DIR}/persistent-storage" ] || exit 0
 		# -P: plain df puts a long volume name (ubi1:persistent_volume) on a line of its own
 		# and leaves free_kb empty.
 		free_kb=$(df -kP "${NV_DIR}" 2>/dev/null | awk 'NR==2 {print $4}')
@@ -38,8 +37,7 @@ run_subcommand() {
 		exit $?
 	fi
 	if [ "${1:-}" = save-clock ]; then
-		# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-		[ -e "$RUN_DIR/persistent-storage" ] || exit 0
+		[ -e "${RUN_DIR}/persistent-storage" ] || exit 0
 		now=$(date +%s 2>/dev/null || echo 0)  # busybox date always works; 0 means unset
 		[ "${now}" -ge 1577836800 ] 2>/dev/null || exit 0  # 0 is below the floor: skip
 		# A name per process: the sync after a Wi-Fi join and init's background retry can save

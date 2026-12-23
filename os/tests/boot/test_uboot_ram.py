@@ -215,8 +215,8 @@ class UBootRamCheckTest(unittest.TestCase):
         # uImage-binky is built from zImage alone, not copied from $BINARIES_DIR/uImage:
         # that one carries an appended device tree whose own bootargs would win over the
         # slot U-Boot chose (CONFIG_ARM_APPENDED_DTB=y).
-        self.assertIn('-d "$BINARIES_DIR/zImage" "$target/boot/uImage-rhino"', post_build)
-        self.assertIn('ln -f "$target/boot/uImage-rhino" "$target/boot/uImage-$variant"', post_build)
+        self.assertIn('-d "${BINARIES_DIR}/zImage" "${target}/boot/uImage-rhino"', post_build)
+        self.assertIn('ln -f "${target}/boot/uImage-rhino" "${target}/boot/uImage-${variant}"', post_build)
         self.assertIn("for variant in binky ginger; do", post_build)
         self.assertIn("ubi part NAND.File-System-Pong", builder)
         self.assertIn("ubifsload 0x82000000 /boot/uImage-${rt_v}", builder)

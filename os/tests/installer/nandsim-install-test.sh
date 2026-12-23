@@ -69,8 +69,7 @@ REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
 # docker daemon sees wherever it runs. A mktemp in the host's /tmp worked only where the
 # daemon shares that /tmp, so each caller had to set TMPDIR into the checkout itself.
 mkdir -p "${REPO}/output"
-# shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
-WORK=$(mktemp -d "$REPO/output/nandsim.XXXXXX")
+WORK=$(mktemp -d "${REPO}/output/nandsim.XXXXXX")
 # A step timeout kills the docker client, not the guest container, so qemu kept running and
 # slowed every later job on the shared host. One name per runner: a runner runs one job at a
 # time, so a container with its name is always a leftover of its own previous job.
@@ -496,8 +495,7 @@ poweroff -f
 GUEST
 chmod +x "${WORK}/init"
 
-# shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
-cat >"$WORK/container.sh" <<'CONTAINER'
+cat >"${WORK}/container.sh" <<'CONTAINER'
 #!/bin/sh
 set -eu
 trap 'chown -R "$HOST_UID:$HOST_GID" /work 2>/dev/null || true' EXIT
@@ -619,18 +617,16 @@ apt_try install -y --no-install-recommends "linux-modules-extra-$KVER"
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 SETUP
-# shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
 # The base image is part of the name too: a new RUNNER_IMAGE pin must build a new guest, not load
 # the cached one.
-GUEST_IMAGE=soundtap-nandsim-guest:$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum | cut -c1-12)
+GUEST_IMAGE=soundtap-nandsim-guest:${GUEST_ARCH}-$({ echo "${RUNNER_IMAGE}"; cat "${WORK}/setup.sh"; } | sha256sum | cut -c1-12)
 # A hosted runner starts without it: NANDSIM_IMAGE_CACHE carries it from the last run, as a
 # tarball named after the image, so a tarball of another setup is never loaded.
 CACHED=${NANDSIM_IMAGE_CACHE:+${NANDSIM_IMAGE_CACHE}/$(printf %s "${GUEST_IMAGE}" | tr : _).tar}
 if ! docker image inspect "${GUEST_IMAGE}" >/dev/null 2>&1 && [ -n "${CACHED}" ] && [ -f "${CACHED}" ]; then
   docker load -i "${CACHED}" || echo "WARNING: cached guest image did not load; building it" >&2
 fi
-# shellcheck disable=SC2250 # os/tests/installer/test_nandsim_install.py matches this text as written
-if ! docker image inspect "$GUEST_IMAGE" >/dev/null 2>&1; then
+if ! docker image inspect "${GUEST_IMAGE}" >/dev/null 2>&1; then
   c=soundtap-nandsim-setup-$$
   docker run -i --name "${c}" -e GUEST_ARCH="${GUEST_ARCH}" \
     "${RUNNER_IMAGE}" sh -s <"${WORK}/setup.sh" || { docker rm -f "${c}" >/dev/null; exit 1; }

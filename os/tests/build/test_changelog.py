@@ -128,7 +128,7 @@ class RepositoryChangelogTest(unittest.TestCase):
 
     def test_dry_run_and_both_release_lanes_check_the_section(self) -> None:
         """The dry run and both release lanes check the section; the order matters less than that each asks."""
-        self.assertIn('changelog.py" check "v$version" --commit "$commit"',
+        self.assertIn('changelog.py" check "v${version}" --commit "${commit}"',
                       (ROOT / "tools/release/dry-run.sh").read_text())
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertEqual(workflow.count('python3 tools/release/changelog.py check "$tag"'), 1)

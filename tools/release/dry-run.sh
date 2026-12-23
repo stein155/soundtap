@@ -40,8 +40,7 @@ esac
 echo "package name for the release: SoundTap-${version}.stu"
 
 step "CHANGELOG section (RELEASING.md, Changelog)"
-# shellcheck disable=SC2250 # os/tests/build/test_changelog.py matches this text as written
-python3 -I "$here/changelog.py" check "v$version" --commit "$commit"
+python3 -I "${here}/changelog.py" check "v${version}" --commit "${commit}"
 
 step "README screenshots (RELEASING.md, Steps)"
 # Made by make screenshots from this commit's web UI, or the release would show an older one.

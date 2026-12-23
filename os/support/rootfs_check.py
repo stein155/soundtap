@@ -266,15 +266,15 @@ def validate_soundtapd_user(root: str | Path, accounts: str | Path | None = None
         fail("no D-Bus policy for the bluealsa user")
     init = init_text(root)
     starts = [line.strip() for line in init.splitlines()
-              if '"$SOUNDTAPD_BIN" -home' in line and not line.lstrip().startswith("#")]
+              if '"${SOUNDTAPD_BIN}" -home' in line and not line.lstrip().startswith("#")]
     if not starts or any(not s.startswith("${SOUNDTAPD_EXEC:-} ") for s in starts):
         fail("init starts soundtapd other than through soundtap-root's exec-soundtapd")
-    if 'SOUNDTAPD_EXEC="$ROOT_HELPER exec-soundtapd"' not in init:
+    if 'SOUNDTAPD_EXEC="${ROOT_HELPER} exec-soundtapd"' not in init:
         fail("init never starts soundtapd as its own user")
     services = init[init.find("start_services() {"):]
     if not 0 <= services.find("start_root_helper") < services.find("soundtapd_loop "):
         fail("soundtap-root is not started before soundtapd")
-    if 'chgrp "$SOUNDTAPD_USER" "$ROOT_RUN_DIR" && chmod 0750 "$ROOT_RUN_DIR"' not in init:
+    if 'chgrp "${SOUNDTAPD_USER}" "${ROOT_RUN_DIR}" && chmod 0750 "${ROOT_RUN_DIR}"' not in init:
         fail("soundtap-root's socket directory is not root:soundtapd 0750")
     main = init[init.rfind("main() {"):]
     if "\tgrant_soundtapd\n" not in main or main.find("grant_soundtapd") > main.find("start_services"):
@@ -337,7 +337,7 @@ def validate_init(init: str) -> None:
     """Check init mounts persistent NAND safely and keeps / read-only and the USB dump clean."""
     if ("NAND\\.Persistent-Storage" not in init
             or "NAND\\.Persistant-Storage" not in init
-            or 'ubiattach -m "$PERSIST_MTD" -O 2048 -d 1 /dev/ubi_ctrl' not in init
+            or 'ubiattach -m "${PERSIST_MTD}" -O 2048 -d 1 /dev/ubi_ctrl' not in init
             or any("ubiformat" in line and not line.lstrip().startswith("#")
                    for line in init.splitlines())):
         fail("persistent NAND mount is missing or destructive")
@@ -404,7 +404,7 @@ def validate_snapcast(root: Path, init: str) -> None:
             fail(f"{name} is not linked with libFLAC (BUILD_WITH_FLAC)")
     if (root / "usr/share/snapserver/snapweb").exists() or "port = 1780" in snapserver:
         fail("Snapweb must not be shipped")
-    for contract in ('AUDIO_DEV="alsa:$SNAPCLIENT_SOUNDCARD"', "AUDIO_TAP=/run/soundtap/snapcast.pcm",
+    for contract in ('AUDIO_DEV="alsa:${SNAPCLIENT_SOUNDCARD}"', "AUDIO_TAP=/run/soundtap/snapcast.pcm",
                      "unset AUDIO_PHYSICAL_RATE",
                      'SOUNDTAP_MULTIROOM="${SOUNDTAP_MULTIROOM:-0}"',
                      "[ -f /mnt/nv/soundtap/multiroom-enabled ] && SOUNDTAP_MULTIROOM=1",

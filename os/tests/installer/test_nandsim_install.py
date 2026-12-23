@@ -143,7 +143,7 @@ class GuestSetup(unittest.TestCase):
         self.assertIn('chown -R "$HOST_UID:$HOST_GID" /work', self.script)
         self.assertIn("npm ci --silent && SOUNDTAP_WEB_OUT_DIR=/out/web npm run build", self.script)
         # The work directory is in the checkout, where any docker daemon can mount it.
-        self.assertIn('WORK=$(mktemp -d "$REPO/output/nandsim.XXXXXX")', self.script)
+        self.assertIn('WORK=$(mktemp -d "${REPO}/output/nandsim.XXXXXX")', self.script)
 
     def test_a_hanging_archive_fits_the_job(self) -> None:
         """The guest's apt-get tries share one deadline that leaves the gate job 15 minutes for the rest."""
@@ -166,11 +166,11 @@ class GuestSetup(unittest.TestCase):
 
     def test_guest_packages_are_fetched_once_per_setup(self) -> None:
         """Guest packages are fetched once into a cached image, never inside the container script."""
-        self.assertIn('GUEST_IMAGE=soundtap-nandsim-guest:$GUEST_ARCH-$({ echo "$RUNNER_IMAGE"; cat "$WORK/setup.sh"; } | sha256sum',
+        self.assertIn('GUEST_IMAGE=soundtap-nandsim-guest:${GUEST_ARCH}-$({ echo "${RUNNER_IMAGE}"; cat "${WORK}/setup.sh"; } | sha256sum',
                       self.script)
-        self.assertIn('docker image inspect "$GUEST_IMAGE"', self.script)
+        self.assertIn('docker image inspect "${GUEST_IMAGE}"', self.script)
         self.assertIn('"$GUEST_IMAGE" sh /work/container.sh', self.script)
-        container = self.script[self.script.index('cat >"$WORK/container.sh"'):
+        container = self.script[self.script.index('cat >"${WORK}/container.sh"'):
                                 self.script.index("\nCONTAINER\n")]
         self.assertNotIn("apt-get", container)
 

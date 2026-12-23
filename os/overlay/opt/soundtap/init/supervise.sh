@@ -49,8 +49,7 @@ soundtapd_loop() {
 		t0=$(cut -d. -f1 /proc/uptime)
 		rm -f "${WATCHDOG_DISARM}" "${LPM_ALIVE}"
 		# shellcheck disable=SC2086 # SOUNDTAPD_EXEC is a command and its word, or nothing
-		# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-		${SOUNDTAPD_EXEC:-} "$SOUNDTAPD_BIN" -home /mnt/nv/soundtap "$@" >>"$LOG" 2>&1 &
+		${SOUNDTAPD_EXEC:-} "${SOUNDTAPD_BIN}" -home /mnt/nv/soundtap "$@" >>"${LOG}" 2>&1 &
 		pid=$!
 		[ "${MODEL:-}" != st300 ] || lpm_alive_watch "${pid}" &
 		(
@@ -90,8 +89,7 @@ soundtapd_loop() {
 		# A soundtapd that keeps dying never reaches its boot confirm, but as long as it binds
 		# its listener first the boot watchdog is disarmed and no reboot comes, so U-Boot
 		# never counts this slot out. Stock reboots when its main applications die too.
-		# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-		if [ "$fails" -ge 5 ] && [ -n "$CRASH_REBOOT" ]; then
+		if [ "${fails}" -ge 5 ] && [ -n "${CRASH_REBOOT}" ]; then
 			case "$(devmem 0x44e3e068 2>/dev/null || echo 0)" in  # 0 once confirmed
 			0x????01B0|0x????01b0)
 				log "soundtapd: 5 failures on an unconfirmed boot, rebooting so U-Boot counts it"

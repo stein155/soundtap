@@ -46,8 +46,7 @@ echo soundtapnand0 >"${G}/strings/0x409/serialnumber"
 echo "acm+raw+rndis" >"${G}/configs/c.1/strings/0x409/configuration"
 ln -sf "${G}/functions/acm.gs0" "${G}/configs/c.1/" 2>/dev/null || true # already linked on a restart
 ln -sf "${G}/functions/acm.gs1" "${G}/configs/c.1/" 2>/dev/null || true # already linked on a restart
-# shellcheck disable=SC2250 # os/support/rootfs_check.py matches this text as written
-ln -sf "$G/functions/rndis.usb0" "$G/configs/c.1/" 2>/dev/null || true # already linked on a restart
+ln -sf "${G}/functions/rndis.usb0" "${G}/configs/c.1/" 2>/dev/null || true # already linked on a restart
 # shellcheck disable=SC2012 # UDC names are plain kernel device names
 udc=$(ls /sys/class/udc 2>/dev/null | head -n1) # no UDC on this board
 [ -n "${udc}" ] || exit 0

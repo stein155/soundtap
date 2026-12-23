@@ -51,8 +51,7 @@ grant_soundtapd() {
 	# The log FIFO: the scripts soundtapd runs (udhcpc's) log into it as soundtapd.
 	[ ! -p "${RUN_DIR}/log.fifo" ] || { chgrp "${SOUNDTAPD_USER}" "${RUN_DIR}/log.fifo" && chmod 0620 "${RUN_DIR}/log.fifo"; } || log "ERROR: the log FIFO is not writable for soundtapd"
 	mkdir -p "${VAR_RUN}/lock" && shared_file "${VAR_RUN}/lock/fw_printenv.lock" && chmod 0666 "${VAR_RUN}/lock/fw_printenv.lock"
-	# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-	{ mkdir -p "$ROOT_RUN_DIR" && chgrp "$SOUNDTAPD_USER" "$ROOT_RUN_DIR" && chmod 0750 "$ROOT_RUN_DIR"; } || log "ERROR: $ROOT_RUN_DIR not reachable for soundtapd"
+	{ mkdir -p "${ROOT_RUN_DIR}" && chgrp "${SOUNDTAPD_USER}" "${ROOT_RUN_DIR}" && chmod 0750 "${ROOT_RUN_DIR}"; } || log "ERROR: ${ROOT_RUN_DIR} not reachable for soundtapd"
 	for f in ntp-servers lan-net.eth0 lan-net.wlan0 lan-net.wlan1; do shared_file "${RUN_DIR}/${f}"; done
 	shared_file "${TMP_DIR}/resolv.conf"
 	# The tap stays root's and soundtapd writes it as its group. Owned by soundtapd, it would be
@@ -140,7 +139,6 @@ start_root_helper() {
 		sleep 0.1
 	done
 	[ -S "${ROOT_RUN_DIR}/sock" ] || log "ERROR: soundtap-root not listening; soundtapd starts without it"
-	# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-	SOUNDTAPD_EXEC="$ROOT_HELPER exec-soundtapd"
+	SOUNDTAPD_EXEC="${ROOT_HELPER} exec-soundtapd"
 	log "soundtap-root up; soundtapd runs as soundtapd"
 }

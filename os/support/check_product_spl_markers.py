@@ -15,7 +15,7 @@ def main() -> None:
     """Check that the marker patch is opt-in, applies and writes only its diagnostic blocks."""
     builder = BUILDER.read_text()
     patch = PATCH.read_text()
-    opt_in = '[ "\'"$NAND_MARKERS"\'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-nand-markers.patch'
+    opt_in = '[ "\'"${NAND_MARKERS}"\'" = 1 ] && git apply /repo/os/bootloader/uboot/product-spl-nand-markers.patch'
     if "NAND_MARKERS=${SOUNDTAP_PRODUCT_SPL_NAND_MARKERS:-}" not in builder or opt_in not in builder:
         msg = "marker patch is not explicit opt-in"
         raise SystemExit(msg)

@@ -40,14 +40,11 @@ unset MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES O KBUILD_OUTPUT LOCALVERSION KCFL
 # The patch lists are the unconditional `git apply` lines of each mainline script.
 # os/tests/build/test_buildroot_bootloaders.py holds them to that.
 base="os/bootloader/uboot/am335x-bringup.patch os/bootloader/uboot/uboot-nand-base.patch"
-# shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
-spl="$base os/bootloader/uboot/uboot-2026.07-spl-board.patch os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch"
-# shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
-uboot="$base os/bootloader/uboot/uboot-fixsig.patch os/bootloader/uboot/uboot-variant-raw.patch os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch os/bootloader/uboot/uboot-2026.07-early-lamp.patch os/bootloader/uboot/uboot-2026.07-usb-recovery.patch os/bootloader/uboot/uboot-2026.07-st20-splash.patch os/bootloader/uboot/uboot-2026.07-env-redundant.patch os/bootloader/uboot/uboot-2026.07-bootcount-env.patch"
-# shellcheck disable=SC2250 # os/tests/build/test_buildroot_bootloaders.py matches this text as written
+spl="${base} os/bootloader/uboot/uboot-2026.07-spl-board.patch os/bootloader/uboot/uboot-2026.07-spl-second-uboot.patch"
+uboot="${base} os/bootloader/uboot/uboot-fixsig.patch os/bootloader/uboot/uboot-variant-raw.patch os/bootloader/uboot/uboot-2026.07-scm-nand-wp.patch os/bootloader/uboot/uboot-2026.07-early-lamp.patch os/bootloader/uboot/uboot-2026.07-usb-recovery.patch os/bootloader/uboot/uboot-2026.07-st20-splash.patch os/bootloader/uboot/uboot-2026.07-env-redundant.patch os/bootloader/uboot/uboot-2026.07-bootcount-env.patch"
 case ${variant} in
-spl) patches=$spl ;;
-uboot) patches=$uboot ;;
+spl) patches=${spl} ;;
+uboot) patches=${uboot} ;;
 *) echo "unknown bootloader variant ${variant}" >&2; exit 2 ;;
 esac
 config=${here}/configs/${variant}.config

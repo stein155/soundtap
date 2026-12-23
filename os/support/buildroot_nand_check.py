@@ -226,7 +226,7 @@ def check_bluetooth_userspace(init: str) -> None:
     if "start_bt_stack" not in bt or "stop_bt_stack" not in bt:
         fail("bt.sh starts bluetoothd and bluealsa without being able to restart them "
              "together; a bluetoothd restart leaves Bluetooth silently dead")
-    if 'kill -0 "$BLUETOOTHD_PID"' not in bt:
+    if 'kill -0 "${BLUETOOTHD_PID}"' not in bt:
         fail("nothing in bt.sh notices bluetoothd going away")
 
 
@@ -262,7 +262,7 @@ def check_amp_gpio_numbering() -> None:
     init = init_source.read(ROOT / "os/overlay")
     # Several branches test for the WLA; the amp one is the last, and it is the only
     # one that ends in the shared elif chain for the other models.
-    parts = init.split('if [ "$MODEL" = wla ]; then')
+    parts = init.split('if [ "${MODEL}" = wla ]; then')
     if len(parts) < MIN_SPLIT_PARTS:
         fail("cannot find the mainline WLA amp-GPIO branch in init.d/soundtap")
     branch = parts[-1].split("elif", 1)[0]
@@ -306,7 +306,7 @@ def check_mute_gpio_resolves() -> None:
     bank lookup rather than from Bose's flat number.
     """
     init = init_source.read(ROOT / "os/overlay")
-    if "mute_n=$(gpio_num 72)" not in init or "MUTE_GPIO=/sys/class/gpio/gpio$mute_n/value" not in init:
+    if "mute_n=$(gpio_num 72)" not in init or "MUTE_GPIO=/sys/class/gpio/gpio${mute_n}/value" not in init:
         fail("the WLA init no longer derives MUTE_GPIO through the GPIO bank lookup; "
              "soundtapd cannot unmute the amplifier without it")
 

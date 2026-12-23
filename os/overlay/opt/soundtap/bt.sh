@@ -311,8 +311,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 		# than a watchdog process of its own. kill -0 on a pid we started ourselves, never
 		# a match against the process table: a pattern wide enough to find bluetoothd is
 		# also wide enough to find the shell that is looking for it.
-		# shellcheck disable=SC2250 # os/support/buildroot_nand_check.py matches this text as written
-		if ! kill -0 "$BLUETOOTHD_PID" 2>/dev/null; then
+		if ! kill -0 "${BLUETOOTHD_PID}" 2>/dev/null; then
 			# Bounded, because an adapter that never initialises turns this into a
 			# fork bomb on a speaker with 128 MB: the OOM killer takes soundtapd and
 			# the watchdog reboots the speaker over a radio nobody is using.
@@ -370,8 +369,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			# Idle again while still connected: the phone paused. Without an AVRCP player
 			# nothing else tells soundtapd, and the UI kept PLAY_STATE.
 			if [ "${s}" = 1 ]; then /opt/soundtap/bt-source.sh on; else /opt/soundtap/bt-source.sh pause; fi
-			# shellcheck disable=SC2250 # os/tests/playback/test_bt_source_on_stream.py matches this text as written
-			streaming=$s
+			streaming=${s}
 			meta=
 			btvol= btsent= btsent_t= btfirst=1
 		fi

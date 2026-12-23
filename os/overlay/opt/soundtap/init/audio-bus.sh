@@ -43,8 +43,7 @@ start_snapserver() {
 	# the way out, after the tap has already been written. Announcing 46875 here made
 	# every remote Snapclient render 2.3 % slow. The edited copy goes to /run: / is read-only.
 	snap_rate=${SOUNDTAP_BUS_RATE:-48000}
-	# shellcheck disable=SC2250 # os/support/rootfs_check.py or its test matches this text as written
-	sed "s|sampleformat=[0-9]*:16:2|sampleformat=$snap_rate:16:2|" /etc/snapserver.conf \
+	sed "s|sampleformat=[0-9]*:16:2|sampleformat=${snap_rate}:16:2|" /etc/snapserver.conf \
 		>/run/soundtap/snapserver.conf && log "snapserver stream announced at ${snap_rate} Hz"
 	# Hold the tap open for the life of this script. snapserver reads it non-blocking and
 	# takes a missing writer -- before soundtapd opens it, or while its mixer restarts --
