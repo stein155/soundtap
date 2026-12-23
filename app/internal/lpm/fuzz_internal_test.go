@@ -26,7 +26,7 @@ func FuzzLPMFrames(f *testing.F) {
 
 		var frames [][]byte
 
-		_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { frames = append(frames, frame) })
+		_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { frames = append(frames, frame) }, func(int) {})
 		found := false
 
 		for _, frame := range frames {

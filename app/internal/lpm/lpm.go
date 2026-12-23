@@ -214,9 +214,12 @@ func lpmForModule(f []byte) bool {
 }
 
 // lpmFrames reads frames off src, sliding one byte at a time past anything that is not a
-// frame for the module (lpmForModule), so a start mid-frame resynchronises.
-func lpmFrames(src io.Reader, frame func([]byte)) error {
+// frame for the module (lpmForModule), so a start mid-frame resynchronises. skipped gets
+// how many bytes it slid past before each frame it found that way: a lost or garbled byte
+// on the line.
+func lpmFrames(src io.Reader, frame func([]byte), skipped func(int)) error {
 	buf := make([]byte, lpmFrameLen)
+	skip := 0
 
 	err := readFull(src, buf)
 	if err != nil {
@@ -225,6 +228,11 @@ func lpmFrames(src io.Reader, frame func([]byte)) error {
 
 	for {
 		if lpmForModule(buf) {
+			if skip > 0 {
+				skipped(skip)
+				skip = 0
+			}
+
 			frame(bytes.Clone(buf))
 
 			err = readFull(src, buf)
@@ -236,6 +244,7 @@ func lpmFrames(src io.Reader, frame func([]byte)) error {
 		}
 
 		copy(buf, buf[1:])
+		skip++
 
 		err = readFull(src, buf[lpmFrameLen-1:])
 		if err != nil {
@@ -313,7 +322,8 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 	safego.Go("lpmRadio", func() { sess.radioLoop(ctx) })
 	safego.Go("lpmHandler", func() { sess.handle(ctx, queue, keyQueue) })
 	safego.Go("lpmReader", func() {
-		err := lpmFrames(tty, func(frame []byte) { sess.read(ctx, frame, queue, keyQueue) })
+		err := lpmFrames(tty, func(frame []byte) { sess.read(ctx, frame, queue, keyQueue) },
+			func(n int) { log.Warn("lpm reader skipped bytes", "bytes", n) })
 
 		sess.readerDone.Store(true)
 

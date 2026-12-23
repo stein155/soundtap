@@ -46,12 +46,16 @@ func TestLPMFramesResync(t *testing.T) {
 	a, b := lpmFrame(lpmModule, 0xb4, []byte{1, 2, 3}), lpmFrame(lpmModule, 0x05, nil)
 	stream := append(append([]byte{0xde, 0xad, 0xbe}, a...), b...)
 
-	var ops []byte
+	var (
+		ops     []byte
+		skipped []int
+	)
 
-	_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { ops = append(ops, frame[1]) })
+	_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { ops = append(ops, frame[1]) },
+		func(n int) { skipped = append(skipped, n) })
 
-	if !bytes.Equal(ops, []byte{0xb4, 0x05}) {
-		t.Fatalf("ops % x", ops)
+	if !bytes.Equal(ops, []byte{0xb4, 0x05}) || !slices.Equal(skipped, []int{3}) {
+		t.Fatalf("ops % x, skipped %v, want b4 05 after 3 bytes", ops, skipped)
 	}
 }
 
@@ -74,9 +78,17 @@ func TestLPMFramesAfterALostByte(t *testing.T) {
 	for lost := range lpmFrameLen {
 		stream := slices.Concat(health, health[:lost], health[lost+1:], health, health, health)
 
-		var frames [][]byte
+		var (
+			frames  [][]byte
+			skipped int
+		)
 
-		_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { frames = append(frames, frame) })
+		_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { frames = append(frames, frame) },
+			func(n int) { skipped += n })
+
+		if skipped == 0 {
+			t.Errorf("byte %d lost: no bytes skipped", lost)
+		}
 
 		for _, frame := range frames {
 			if frame[1] != lpmHealthAsk || lpmSender(frame) != lpmProcessor {
