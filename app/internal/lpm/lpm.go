@@ -203,8 +203,18 @@ func lpmActivateSource(source uint32) []byte {
 	return lpmFrame(lpmProcessor, lpmActivate, payload)
 }
 
-// lpmFrames reads frames off src, sliding one byte at a time past anything whose checksum
-// does not hold, so a start mid-frame resynchronises.
+// lpmForModule says whether a frame is valid and addressed to the module. The checksum
+// alone also holds for every rotation of a valid frame, and the processor sends equal
+// frames one after another (its health asks): after a lost byte the reader took such a
+// rotation for a frame, and kept to it while they lasted. A rotation rarely starts with
+// a byte for the module; the one that does, at the checksum, reads a health ask as a
+// health ask.
+func lpmForModule(f []byte) bool {
+	return lpmValid(f) && f[0]&lpmAddrMask == lpmModule
+}
+
+// lpmFrames reads frames off src, sliding one byte at a time past anything that is not a
+// frame for the module (lpmForModule), so a start mid-frame resynchronises.
 func lpmFrames(src io.Reader, frame func([]byte)) error {
 	buf := make([]byte, lpmFrameLen)
 
@@ -214,7 +224,7 @@ func lpmFrames(src io.Reader, frame func([]byte)) error {
 	}
 
 	for {
-		if lpmValid(buf) {
+		if lpmForModule(buf) {
 			frame(bytes.Clone(buf))
 
 			err = readFull(src, buf)

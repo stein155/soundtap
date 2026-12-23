@@ -43,7 +43,7 @@ func TestLPMActivateSourceFrame(t *testing.T) {
 func TestLPMFramesResync(t *testing.T) {
 	t.Parallel()
 
-	a, b := lpmFrame(lpmProcessor, 0xb4, []byte{1, 2, 3}), lpmFrame(lpmProcessor, 0x05, nil)
+	a, b := lpmFrame(lpmModule, 0xb4, []byte{1, 2, 3}), lpmFrame(lpmModule, 0x05, nil)
 	stream := append(append([]byte{0xde, 0xad, 0xbe}, a...), b...)
 
 	var ops []byte
