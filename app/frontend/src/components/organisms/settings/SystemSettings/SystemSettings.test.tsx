@@ -2,10 +2,10 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import * as api from '../../../../lib/api';
-import { SupportSettings } from '.';
+import { FactoryReset, SupportSettings } from '.';
 
 vi.mock('../../../../lib/api', () => ({
   getSupportBundle: vi.fn(),
@@ -63,5 +63,22 @@ describe('SystemSettings support bundle', () => {
     const alert = await findByRole('alert');
     expect(alert.textContent).toContain('The support bundle couldn’t be downloaded.');
     expect(button.hasAttribute('disabled')).toBe(false);
+  });
+});
+
+describe('SystemSettings factory reset', () => {
+  it('says why the speaker did not erase', async () => {
+    vi.mocked(api.factoryReset).mockRejectedValue(
+      Object.assign(new Error('press a button'), { status: 403, code: 'not_confirmed' })
+    );
+    const { getByRole, findByRole, findByText } = renderWithI18n(<FactoryReset speaker="" />);
+    fireEvent.click(getByRole('button', { name: 'Clear presets and settings' }));
+    const sheet = await findByRole('dialog', { name: 'Erase this speaker?' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Clear presets and settings' }));
+    expect(
+      await findByText(
+        'Reset failed. Nothing was erased. (nobody held a button on the speaker in time)'
+      )
+    ).toBeTruthy();
   });
 });

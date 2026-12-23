@@ -151,4 +151,16 @@ describe('BluetoothSettings', () => {
     expect(q.queryByText('Phone')).toBeNull();
     vi.useRealTimers();
   });
+
+  it('says why a device could not be forgotten', async () => {
+    vi.mocked(api.forgetBluetoothDevice).mockRejectedValueOnce(
+      Object.assign(new Error('press a button'), { status: 403, code: 'not_confirmed' })
+    );
+    vi.mocked(api.getBluetooth).mockResolvedValue(two);
+    const q = renderWithI18n(<BluetoothSettings speaker="" initial={two} />);
+    await forgetVia(q, 'Phone');
+    expect(
+      await q.findByText('Couldn’t forget Phone (nobody held a button on the speaker in time)')
+    ).toBeTruthy();
+  });
 });

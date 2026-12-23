@@ -7,6 +7,7 @@ import { TextButton } from '../../../atoms/TextButton';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { useI18n } from '../../../../lib/i18n';
+import { failureText } from '../../../../lib/failure';
 import { getPairedClients, unpairClient, type PairedClient } from '../../../../lib/api';
 import { Forget, Name, Row } from '../BluetoothSettings/parts';
 
@@ -46,8 +47,8 @@ export function PairedApps({ speaker }: { readonly speaker: string }): ReactElem
     setError('');
     try {
       await unpairClient(client.id, speaker);
-    } catch {
-      setError(t('pairedAppsRemoveFailed', { name: client.name }));
+    } catch (e) {
+      setError(failureText(e, t('pairedAppsRemoveFailed', { name: client.name }), t));
     }
     await load();
   };

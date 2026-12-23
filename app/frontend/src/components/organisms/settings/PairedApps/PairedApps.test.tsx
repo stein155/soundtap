@@ -36,4 +36,17 @@ describe('PairedApps', () => {
     expect(getByRole('status')).toHaveTextContent('Loading');
     expect(queryByText('No apps paired')).toBeNull();
   });
+
+  it('says why an app could not be removed', async () => {
+    vi.mocked(api.getPairedClients).mockResolvedValue([bench]);
+    vi.mocked(api.unpairClient).mockRejectedValueOnce(
+      Object.assign(new Error('press a button'), { status: 403, code: 'not_confirmed' })
+    );
+    const { findByText, getByRole } = renderWithI18n(<PairedApps speaker="Kitchen" />);
+    expect(await findByText('bench pi')).toBeTruthy();
+    await act(async () => fireEvent.click(getByRole('button', { name: 'Remove' })));
+    expect(
+      await findByText('Couldn’t remove bench pi (nobody held a button on the speaker in time)')
+    ).toBeTruthy();
+  });
 });

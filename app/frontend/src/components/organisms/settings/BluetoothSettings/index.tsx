@@ -7,6 +7,7 @@ import { Hint } from '../../../atoms/Hint';
 import { Frame } from '../../../molecules/SaveBar';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { useI18n } from '../../../../lib/i18n';
+import { failureText } from '../../../../lib/failure';
 import {
   forgetBluetoothDevice,
   pairBluetooth,
@@ -57,8 +58,9 @@ export function BluetoothSettings({
     discardResource('bluetooth', speaker);
     try {
       await forgetBluetoothDevice(device.address, speaker);
-    } catch {
-      setResult(t('bluetoothForgetFailed', { name: device.name || device.address }));
+    } catch (e) {
+      const failed = t('bluetoothForgetFailed', { name: device.name || device.address });
+      setResult(failureText(e, failed, t));
     }
     await refresh();
   };

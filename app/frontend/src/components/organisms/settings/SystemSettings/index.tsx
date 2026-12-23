@@ -87,8 +87,8 @@ export function FactoryReset({ speaker }: { readonly speaker: string }): ReactEl
       await factoryReset(speaker);
       // Says what comes next: the speaker restarts into setup mode.
       setResult({ text: t('resetNextSteps'), error: false });
-    } catch {
-      setResult({ text: t('resetFailed'), error: true });
+    } catch (e) {
+      setResult({ text: failureText(e, t('resetFailed'), t), error: true });
     }
   };
   return (
