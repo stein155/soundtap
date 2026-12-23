@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - In the SoundTap app on a phone, "Search TuneIn" now opens with the cursor in the field and the keyboard up. Before, you had to tap the field as well.
 - In the SoundTap app on a phone, the list of Wi-Fi networks now starts at the top of its page. Before, it stood halfway down the screen.
 - The Spotify card no longer goes on asking you to link Spotify after the speaker was away for a moment. The app now asks the speaker again until it answers.
+- On the "Add speaker" page, the button at the bottom now keeps its margin at the sides. Before, it ran to the edges of the screen.
 
 ## [v0.1.0-alpha.44] - 2026-12-23
 

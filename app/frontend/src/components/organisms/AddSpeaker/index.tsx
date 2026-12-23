@@ -286,8 +286,8 @@ export function AddSpeaker({
   };
   const { body, actions } = show(step, ctx);
   return (
-    <View style={a.page}>
-      {body}
+    <>
+      <View style={a.page}>{body}</View>
       {actions !== undefined && <Frame gap={8}>{actions}</Frame>}
       {app !== null && (
         <AppInstall
@@ -298,6 +298,6 @@ export function AddSpeaker({
           }}
         />
       )}
-    </View>
+    </>
   );
 }
