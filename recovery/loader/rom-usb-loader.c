@@ -1875,7 +1875,6 @@ watch_uboot(struct hotplug_session *rom, struct hotplug_session *spl, struct hot
 		session_stop(third);
 		if (session_attach_present(third, 3, physical_path, 0)) {
 			seen = true;
-			last_contact = now_ms();
 			if (watch_netconsole(third, watch_end, watch_marker, &gone)) {
 				marker_found = true;
 				break;
