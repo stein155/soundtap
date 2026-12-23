@@ -26,7 +26,7 @@ test_protocol: test_protocol.o protocol.o
 # No libusb: test_stage.c fakes every call, so a new one fails the link. At -O0, as -O2 would
 # drop the loader code after a fake that cannot succeed, and a new call there with it.
 test_stage.o: CFLAGS += -O0
-test_stage: test_stage.o protocol.o
+test_stage: test_stage.o libusb_unexpected.o protocol.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 test: rom-usb-loader test_protocol test_stage
