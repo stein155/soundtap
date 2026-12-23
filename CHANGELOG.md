@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.44] - 2026-12-23
+
 ### Fixed
 
 - Recently played no longer says "0 seconds ago" or "44 days ago". It now says "now" under a minute and "yesterday" for the date before today, and counts in weeks, months and years once a station is a week old or older.
