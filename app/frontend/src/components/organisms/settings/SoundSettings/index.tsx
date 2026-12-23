@@ -11,7 +11,7 @@ import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { useI18n } from '../../../../lib/i18n';
 import { formatBass } from '../../../../lib/format';
 import { hasBass } from '../../../../lib/summaries';
-import { failureText } from '../../../../lib/failure';
+import { failureText, refused } from '../../../../lib/failure';
 import { ConfirmAction } from '../../../molecules/ConfirmAction';
 import { setTone, startAdaptiq } from '../../../../lib/api/settings';
 import { setChannel, type Channel } from '../../../../lib/api/multiroom';
@@ -152,12 +152,7 @@ function SoundbarAdaptiq({
     try {
       await startAdaptiq(speaker);
     } catch (e) {
-      const status =
-        typeof e === 'object' && e !== null && 'status' in e && typeof e.status === 'number'
-          ? e.status
-          : undefined;
-      const refused = status !== undefined && status >= 400 && status < 500;
-      setError(failureText(e, t(refused ? 'actionRefused' : 'actionFailed', { name }), t));
+      setError(failureText(e, t(refused(e) ? 'actionRefused' : 'actionFailed', { name }), t));
     }
   };
   return (

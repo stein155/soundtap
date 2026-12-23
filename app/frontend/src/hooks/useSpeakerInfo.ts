@@ -4,22 +4,13 @@
 import { useEffect, useState } from 'react';
 import { spotifyStatus, statusView } from '../lib/spotify';
 import { versionLabel } from '../lib/version';
+import { refused } from '../lib/failure';
 import { useSpeakerResource } from './speaker/resource';
 import { ensureResource, refreshResource } from './speaker/store';
 import type { Settings } from '../lib/types';
 
 // How long after a failed read of Spotify's status it is asked again.
 const RETRY_MS = 5000;
-
-// Whether the speaker itself said no; anything else (no answer, a gateway that could not
-// reach it) says nothing about Spotify.
-const refused = (e: unknown): boolean =>
-  typeof e === 'object' &&
-  e !== null &&
-  'status' in e &&
-  typeof e.status === 'number' &&
-  e.status >= 400 &&
-  e.status < 500;
 
 export interface SpeakerInfo {
   settings: Settings | null;

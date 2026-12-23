@@ -17,6 +17,7 @@ import {
 import { Hint } from '../../../atoms/Hint';
 import { useI18n, type I18nKey, type TranslateFn } from '../../../../lib/i18n';
 import type { NetworkInfo } from '../../../../lib/types';
+import { refused } from '../../../../lib/failure';
 import { SignalGlyph } from './SignalGlyph';
 import { GLYPH, Glyph, Row, RowText } from './parts';
 import { color } from '../../../../ui/tokens';
@@ -155,12 +156,7 @@ function SavedNetworks({
       setSaved((list) => list.filter((n) => n.id !== id));
     } catch (err) {
       // Still listed: nothing was forgotten. Say so, and whether the speaker said no.
-      const status =
-        typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
-          ? err.status
-          : undefined;
-      const refused = status !== undefined && status >= 400 && status < 500;
-      setError(t(refused ? 'actionRefused' : 'actionFailed', { name: speakerName }));
+      setError(t(refused(err) ? 'actionRefused' : 'actionFailed', { name: speakerName }));
     }
   };
   return (

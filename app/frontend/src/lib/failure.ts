@@ -27,6 +27,19 @@ const REASONS: Partial<Record<ApiErrorCode, I18nKey>> = {
   low_memory: 'errLowMemory',
 };
 
+// The HTTP status an error carries (an ApiError), if any.
+export const statusOf = (err: unknown): number | undefined =>
+  typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
+    ? err.status
+    : undefined;
+
+// Whether the speaker itself said no (a 4xx): not an outage, a timeout or a gateway that
+// could not reach it.
+export function refused(err: unknown): boolean {
+  const status = statusOf(err);
+  return status !== undefined && status >= 400 && status < 500;
+}
+
 // The reason for a code as the speaker sent it: any string, a newer speaker's too.
 const REASON_OF = new Map(Object.entries(REASONS));
 const reasonOf = (code: string): I18nKey | undefined => REASON_OF.get(code);

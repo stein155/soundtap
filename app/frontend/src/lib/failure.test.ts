@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { beforeAll, describe, it, expect } from 'vitest';
-import { failureText } from './failure';
+import { failureText, refused, statusOf } from './failure';
 import { httpError } from './api/http';
 import { loadLanguage, makeT } from './i18n';
 
@@ -74,6 +74,19 @@ describe('failureText', () => {
     expect(failureText(answer(502, { error: 'x', code: 'upstream_failed' }), 'Mislukt.', t)).toBe(
       'Mislukt.'
     );
+  });
+});
+
+// A refusal is the speaker's own 4xx answer; an outage, a timeout or a status that is not
+// a number says nothing about what the speaker wants.
+describe('refused', () => {
+  it('is a 4xx answer and nothing else', () => {
+    expect(refused(answer(404, { error: 'x' }))).toBe(true);
+    expect(refused(answer(409, { error: 'x', code: 'busy' }))).toBe(true);
+    expect(refused(answer(500, { error: 'x' }))).toBe(false);
+    expect(refused(new TypeError('Failed to fetch'))).toBe(false);
+    expect(refused({ status: '404' })).toBe(false);
+    expect(statusOf({ status: '400' })).toBeUndefined();
   });
 });
 

@@ -175,8 +175,7 @@ function AddressForm({ onFound }: { readonly onFound: (origin: string) => void }
         autoCapitalize="none"
         autoCorrect={false}
         inputMode="decimal"
-        // The page is there to type the address: the field is all it holds.
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- see above
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the page is there to type the address: the field is all it holds
         autoFocus
         enterKeyHint="go"
         style={s.field}

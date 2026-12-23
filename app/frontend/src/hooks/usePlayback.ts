@@ -4,6 +4,7 @@
 import { useEffect, useEffectEvent } from 'react';
 import { storePreset } from '../lib/api';
 import { isStreamUrl } from '../lib/station';
+import { statusOf } from '../lib/failure';
 import type { Station } from '../lib/types';
 import type { RecentItem } from '../lib/recent';
 import type { Source } from '../lib/rooms';
@@ -17,10 +18,6 @@ import { presetStores } from './playback/presets';
 import { roomPowerer, roomTransporter, useSourcePicks } from './playback/rooms';
 import { starters } from './playback/starters';
 import { transports } from './playback/transport';
-
-// The HTTP status a failed request carries, if any.
-const statusOf = (err: unknown) =>
-  typeof err === 'object' && err !== null && 'status' in err ? err.status : undefined;
 
 export interface Playback {
   playSlot: (slot: number) => Promise<void>;

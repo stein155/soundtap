@@ -3,14 +3,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../lib/i18n';
+import { refused } from '../lib/failure';
 
 const SHOW_MS = 5000;
-
-// The HTTP status an error carries (an ApiError), if any.
-const statusOf = (err: unknown): number | undefined =>
-  typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
-    ? err.status
-    : undefined;
 
 export type ReportFailure = (
   roomName: string,
@@ -63,9 +58,7 @@ export function useErrorReporter(): ErrorReporter {
     (roomName: string, key: 'actionFailed' = 'actionFailed', page = false) =>
       (err?: unknown) => {
         // A speaker that answered "no" (4xx) is not one that does not respond.
-        const status = statusOf(err);
-        const refused = status !== undefined && status >= 400 && status < 500;
-        const text = latestT.current(refused ? 'actionRefused' : key, { name: roomName });
+        const text = latestT.current(refused(err) ? 'actionRefused' : key, { name: roomName });
         if (page) {
           block(text);
           return;
