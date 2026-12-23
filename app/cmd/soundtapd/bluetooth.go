@@ -12,12 +12,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/bluez"
 	"github.com/stein155/soundtap/app/internal/btstandby"
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
@@ -29,7 +29,7 @@ const btPairedInfo = "/var/lib/bluetooth/*/*/info"
 // 0114), with what it reports wired to speaker and the name names published; nil elsewhere.
 // bt.sh starts bluetoothd; the agent waits for it. runDaemon starts the one agent.
 func bluetoothAgent(
-	ctx context.Context, speaker *speakerstate.Speaker, names nameFiles, log *slog.Logger,
+	ctx context.Context, speaker *speakerstate.Speaker, names identity.NameFiles, log *slog.Logger,
 ) *bluez.Agent {
 	if !onFirmware() || !slices.Contains(board.UserSources, sourceBluetooth) {
 		return nil
@@ -37,7 +37,7 @@ func bluetoothAgent(
 
 	var recalling atomic.Bool // one recall of a lost phone at a time
 
-	agent := bluez.New(log.With("comp", "bt-agent"), names.forBluetooth, bluez.Hooks{
+	agent := bluez.New(log.With("comp", "bt-agent"), names.ForBluetooth, bluez.Hooks{
 		WantTrack: func() bool { return speaker.StatusSnapshot().Source == sourceBluetooth },
 		SetTrack: func(phone string, track bluez.Track) {
 			speaker.SetBluetoothTrack(phone, track.Title, track.Artist, track.Album, track.Player)
@@ -55,21 +55,6 @@ func bluetoothAgent(
 	goSafe("bt-agent", func() { agent.Run(ctx) })
 
 	return agent
-}
-
-// forBluetooth is what a phone lists: the name soundtapd published, the serial-derived setup
-// name before there is one, and "" (BlueZ's hostname) without either.
-func (n nameFiles) forBluetooth() string {
-	for _, p := range []string{n.current, n.setup} {
-		b, err := os.ReadFile(p)
-		if err == nil {
-			if name := strings.TrimSpace(string(b)); name != "" {
-				return name
-			}
-		}
-	}
-
-	return ""
 }
 
 // errNoBluetoothController is a speaker whose Bluetooth controller is absent or not up yet.

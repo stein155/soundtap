@@ -16,6 +16,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/childproc"
 	"github.com/stein155/soundtap/app/internal/flash"
 	"github.com/stein155/soundtap/app/internal/hw"
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/rootd"
 	"github.com/stein155/soundtap/app/oled"
 )
@@ -30,7 +31,7 @@ var rootHelper *rootd.Client
 // useRootHelper drops the ambient and inheritable capabilities soundtapd arrived with, so
 // no child inherits them, and points every root-only step at soundtap-root when init named
 // it, names' hostname too. It runs before anything is started.
-func useRootHelper(names *nameFiles, log *slog.Logger) {
+func useRootHelper(names *identity.NameFiles, log *slog.Logger) {
 	if os.Geteuid() != 0 {
 		err := childproc.ClearAmbient()
 		if err != nil {
@@ -55,7 +56,7 @@ func useRootHelper(names *nameFiles, log *slog.Logger) {
 	hw.ExportGPIO = helper.ExportGPIO
 	oled.ExportGPIO = helper.ExportGPIO
 	bco.Power = func() (func(on bool) error, func(), error) { return helper.BCOPower, func() {}, nil }
-	names.setHostname = func(b []byte) error { return helper.SetHostname(string(b)) }
+	names.SetHostname = func(b []byte) error { return helper.SetHostname(string(b)) }
 }
 
 // rebootSystem reboots the speaker: through soundtap-root, or BusyBox's reboot as root.

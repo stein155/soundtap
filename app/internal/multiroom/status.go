@@ -15,7 +15,7 @@ import (
 // snapclient --hostID as this prefix followed by the speaker identity, so a snapcast
 // client id and a SoundTap device id are the same string with and without it. Keeping that
 // in one named place is the difference between a mapping and a convention nobody wrote
-// down; see cmd/soundtapd/identity.go.
+// down; see internal/identity/identity.go.
 const snapcastHostPrefix = "soundtap-"
 
 // DeviceIDFor returns the SoundTap device id behind a snapcast client id, or "" when the

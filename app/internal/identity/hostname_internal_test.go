@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-package main
+package identity
 
 import (
 	"os"
@@ -33,10 +33,10 @@ func TestDHCPHostname(t *testing.T) {
 }
 
 // tempNames are name files in dir, with a hostname nothing sets.
-func tempNames(dir string) nameFiles {
-	return nameFiles{
-		current: filepath.Join(dir, "name"), setup: filepath.Join(dir, "default-name"),
-		hostname: filepath.Join(dir, "hostname"), setHostname: func([]byte) error { return nil },
+func tempNames(dir string) NameFiles {
+	return NameFiles{
+		Current: filepath.Join(dir, "name"), Setup: filepath.Join(dir, "default-name"),
+		Hostname: filepath.Join(dir, "hostname"), SetHostname: func([]byte) error { return nil },
 	}
 }
 
@@ -47,18 +47,18 @@ func TestPublishHostname(t *testing.T) {
 
 	var set string
 
-	names.setHostname = func(b []byte) error {
+	names.SetHostname = func(b []byte) error {
 		set = string(b)
 
 		return nil
 	}
 
-	err := names.publishHostname("Werk Kamer")
+	err := names.PublishHostname("Werk Kamer")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	b, err := os.ReadFile(names.hostname)
+	b, err := os.ReadFile(names.Hostname)
 	if err != nil || string(b) != "werk-kamer\n" || set != "werk-kamer" {
 		t.Fatalf("hostname file %q (%v), set %q", b, err, set)
 	}
@@ -69,24 +69,24 @@ func TestPublishHostnameSkipsUnchangedFile(t *testing.T) {
 
 	names := tempNames(t.TempDir())
 
-	err := names.publishHostname("Keuken")
+	err := names.PublishHostname("Keuken")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	past := time.Unix(1, 0)
 
-	err = os.Chtimes(names.hostname, past, past)
+	err = os.Chtimes(names.Hostname, past, past)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = names.publishHostname("Keuken")
+	err = names.PublishHostname("Keuken")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	st, err := os.Stat(names.hostname)
+	st, err := os.Stat(names.Hostname)
 	if err != nil || !st.ModTime().Equal(past) {
 		t.Fatalf("unchanged name rewrote the file: %v %v", st, err)
 	}
@@ -97,22 +97,22 @@ func TestPublishHostnameDropsOldNameForUnusableName(t *testing.T) {
 
 	names := tempNames(t.TempDir())
 
-	err := names.publishHostname("Keuken")
+	err := names.PublishHostname("Keuken")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = names.publishHostname("キッチン")
+	err = names.PublishHostname("キッチン")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = os.Stat(names.hostname)
+	_, err = os.Stat(names.Hostname)
 	if !os.IsNotExist(err) {
 		t.Fatalf("old room name survived a rename to a name with no DNS characters: %v", err)
 	}
 
-	err = names.publishHostname("キッチン")
+	err = names.PublishHostname("キッチン")
 	if err != nil {
 		t.Fatalf("no file to drop reported %v", err)
 	}
@@ -131,9 +131,9 @@ func TestPublishHostnameReportsWriteFailure(t *testing.T) {
 	}
 
 	names := tempNames(dir)
-	names.hostname = filepath.Join(blocker, "hostname")
+	names.Hostname = filepath.Join(blocker, "hostname")
 
-	err = names.publishHostname("Keuken")
+	err = names.PublishHostname("Keuken")
 	if err == nil {
 		t.Fatal("a hostname file that cannot be written reported no error")
 	}

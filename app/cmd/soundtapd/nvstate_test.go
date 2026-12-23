@@ -25,6 +25,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/bco"
 	"github.com/stein155/soundtap/app/internal/favorites"
 	"github.com/stein155/soundtap/app/internal/hw"
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/install"
 	"github.com/stein155/soundtap/app/internal/lpm"
 	"github.com/stein155/soundtap/app/internal/multiroom"
@@ -261,7 +262,7 @@ func writeNV(t *testing.T, nvDir string) {
 	recordPendingStockPresets(filepath.Join(home, stockPendingName), nvStockPendingFixture(),
 		nvStockPendingFixture()[0].FirstSeen, quietLog())
 	must(t, multiroom.PersistActive(filepath.Join(home, "multiroom-enabled"), true))
-	must(t, homeNames(home).publishHostname(nvSettingsFixture().Name))
+	must(t, homeNames(home).PublishHostname(nvSettingsFixture().Name))
 
 	flashed, err := bco.AutoInstall(context.Background(), nvBCOImageFile(t), filepath.Join(home, "bco-image"),
 		func() bool { return true },
@@ -551,7 +552,7 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 	hostname := filepath.Join(home, "hostname")
 	old, err := os.ReadFile(hostname)
 	must(t, err)
-	must(t, homeNames(home).publishHostname(wantSettings.Name))
+	must(t, homeNames(home).PublishHostname(wantSettings.Name))
 
 	now, _ := os.ReadFile(hostname)
 	check("hostname", []string{string(old), string(now)}, []string{"kitchen\n", "kitchen\n"})
@@ -753,12 +754,13 @@ func nvBCOImageFile(t *testing.T) string {
 	return path
 }
 
-// homeNames are name files with the host name file in home, where a speaker keeps it.
-func homeNames(home string) nameFiles {
-	names := tempNames(home)
-	names.hostname = layoutFor(home).hostnameFile
-
-	return names
+// homeNames are name files in home, with the host name file where a speaker keeps it and a
+// hostname nothing sets.
+func homeNames(home string) identity.NameFiles {
+	return identity.NameFiles{
+		Current: filepath.Join(home, "name"), Setup: filepath.Join(home, "default-name"),
+		Hostname: layoutFor(home).hostnameFile, SetHostname: func([]byte) error { return nil },
+	}
 }
 
 func must(t *testing.T, err error) {

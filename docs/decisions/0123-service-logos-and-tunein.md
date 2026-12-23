@@ -66,7 +66,7 @@ first release); a second directory such as Radio Browser (two directories to mai
 
 ## Code
 
-- `app/go.mod`: the module path; `app/cmd/soundtapd/identity.go:publishHostname`: the host name.
+- `app/go.mod`: the module path; `app/internal/identity/identity.go:PublishHostname`: the host name.
 - `app/internal/mdns/mdns.go`: the mDNS name and service.
 - `os/installer/build-stu.py` and `stu.Expected` (`app/internal/stu/profiles.go`): the
   `soundtap-*` STU modules.

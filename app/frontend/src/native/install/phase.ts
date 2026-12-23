@@ -59,7 +59,7 @@ export function stoppable(phase: Phase | null): boolean {
 }
 
 // The network a speaker opens once SoundTap is on it without Wi-Fi: SoundTap, its model and
-// the end of its MAC, as soundtapd names it (identityDefaults). Null when the search did not
+// the end of its MAC, as soundtapd names it (identity.Defaults). Null when the search did not
 // tell the MAC.
 export function setupNetwork(speaker: StockSpeaker | null): string | null {
   const mac = speaker?.deviceID.toUpperCase() ?? '';

@@ -20,6 +20,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/hw/model"
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/rootd"
 	"github.com/stein155/soundtap/app/internal/settings"
@@ -116,7 +117,7 @@ func airplayEnabled(mode, name string) bool {
 type receiverSetup struct {
 	name, deviceID string
 	spotify        spotifyAccount
-	published      nameFiles
+	published      identity.NameFiles
 }
 
 // runSubprocesses runs the receivers setup describes. integrations says which ones the owner
@@ -166,7 +167,7 @@ func runSubprocesses(
 			cancel()
 			wg.Wait()
 
-			setup.published.publishOrWarn(name, log)
+			setup.published.PublishOrWarn(name, log)
 
 			log.Info("receivers renamed", "name", name)
 		case <-changed:

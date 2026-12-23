@@ -359,7 +359,7 @@ func exportableGPIO() []gpioLine {
 	}
 }
 
-// CheckHostname holds sethostname to one DNS label, as soundtapd's dhcpHostname makes it.
+// CheckHostname holds sethostname to one DNS label, as internal/identity's dhcpHostname makes it.
 func CheckHostname(name string) error {
 	if name == "" || len(name) > 63 || name[0] == '-' || name[len(name)-1] == '-' {
 		return fmt.Errorf("host name %q %w", name, errNotDNSLabel)

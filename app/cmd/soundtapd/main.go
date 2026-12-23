@@ -42,6 +42,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/hw"
 	"github.com/stein155/soundtap/app/internal/hw/model"
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/lanfilter"
 	"github.com/stein155/soundtap/app/internal/lpm"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
@@ -132,9 +133,9 @@ func main() {
 	}
 
 	log := setupLogging()
-	serial, serialErr := deviceSerial()
+	serial, serialErr := identity.DeviceSerial()
 
-	defaultName, defaultDeviceID := identityDefaults(&board, netSysDir)
+	defaultName, defaultDeviceID := identity.Defaults(&board, netSysDir)
 	if serialErr != nil {
 		log.Warn("serial unavailable; using default speaker name", "err", serialErr, "name", defaultName)
 	}
@@ -157,7 +158,7 @@ const exitDevOnSpeaker = 2
 func run(opt options, serial string, log *slog.Logger) int {
 	setHome(opt.home)
 
-	names, amp := speakerNameFiles(opt.home), speakerAmp()
+	names, amp := identity.SpeakerNameFiles(layoutFor(opt.home).hostnameFile), speakerAmp()
 	if opt.dev && !enterDevMode(&opt, &names, amp, log) {
 		return exitDevOnSpeaker
 	}
@@ -179,7 +180,7 @@ func run(opt options, serial string, log *slog.Logger) int {
 	// starts, and the boot records and start count it moved and wrote then were root's,
 	// out of soundtapd's reach, and gone before the daemon itself could log them.
 	if opt.printIdentity {
-		fmt.Println(speakerIdentity(serial, opt.deviceID))
+		fmt.Println(identity.Of(serial, opt.deviceID))
 
 		return 0
 	}
@@ -214,7 +215,9 @@ func run(opt options, serial string, log *slog.Logger) int {
 
 // runDaemon is the daemon itself: it wires every part and serves until shutdown. names are
 // where it publishes the speaker's names.
-func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl, serial string, log *slog.Logger) {
+func runDaemon(
+	opt options, names identity.NameFiles, keys *speakerKeys, amp *ampControl, serial string, log *slog.Logger,
+) {
 	presetsPath := filepath.Join(opt.home, "presets.json")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -229,12 +232,12 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 
 	set := settings.Open(presetsPath + ".settings")
 	leftovers := stockTakeover(opt.home, log)
-	identity := initialName(set, names, serial, opt.name, leftovers.name, log)
+	name := identity.InitialName(set, &board, names, serial, opt.name, leftovers.name, log)
 	// Published before anything reads it: bt.sh and the Bluetooth agent, started below,
 	// otherwise find only the setup name and advertise that for the first seconds.
-	names.publishOrWarn(identity, log)
+	names.PublishOrWarn(name, log)
 
-	speakerState := newSpeaker(opt, &board, version, identity, log)
+	speakerState := newSpeaker(opt, &board, version, name, log)
 	btAgent := bluetoothAgent(ctx, speakerState, names, log)
 	tuneinClient := tunein.New()
 	presets, stockLookups := openPresets(ctx, speakerState, presetsPath, leftovers.presets, log)
@@ -283,7 +286,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 	mux := http.NewServeMux()
 	mux.Handle("/", webSrv.Handler())
 
-	startWebServices(ctx, webSrv, speakerState, mqttBridge, identity, advertisedPort, opt, log)
+	startWebServices(ctx, webSrv, speakerState, mqttBridge, name, advertisedPort, opt, log)
 	goSafe("firewallCheck", func() { firewall.Status(ctx) })
 	// IPv6 addresses come without a DHCP hook to tell the filter (ADR 0134).
 	if lanfilter.Wanted(web.ProfileFile) {
@@ -294,7 +297,7 @@ func runDaemon(opt options, names nameFiles, keys *speakerKeys, amp *ampControl,
 
 	pump := startAudioSide(ctx, opt, &audioWiring{
 		sp: speakerState, web: webSrv, spot: spot, enr: enr, set: set, st: presets, lookups: stockLookups,
-		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: identity,
+		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, identity: name,
 		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent, keys: keys, amp: amp,
 		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, airplay: airplay, folder: folder,
 		chime: nil, eventChime: nil, log: log, // wireChimes sets the chimes
@@ -601,10 +604,10 @@ func prepareHome(home string, log *slog.Logger) {
 
 // newSpeaker is the in-process speaker: speakerstate holds all playback state. It is the
 // hardware model's, and reports release as its software.
-func newSpeaker(opt options, hardware *model.Model, release, identity string, log *slog.Logger) *speakerstate.Speaker {
+func newSpeaker(opt options, hardware *model.Model, release, name string, log *slog.Logger) *speakerstate.Speaker {
 	state := speakerstate.New()
 	state.DeviceID = opt.deviceID
-	state.Name = identity
+	state.Name = name
 	state.Type = hardware.Type // product name per model profile (ST10/ST20)
 	state.Software = strings.TrimPrefix(release, "app-v")
 	state.SetStartVolume(hardware.DefaultVolume)

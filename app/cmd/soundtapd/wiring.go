@@ -22,6 +22,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/flash"
 	"github.com/stein155/soundtap/app/internal/hw/model"
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/mqttbridge"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
@@ -248,14 +249,14 @@ func changeNotifiers() (web.ChangeHooks, chan string, chan struct{}) {
 // startWebServices starts the SSE hub, MQTT and the IP/mDNS upkeep.
 func startWebServices(
 	ctx context.Context, webSrv *web.Server, speaker *speakerstate.Speaker, bridge *mqttbridge.Bridge,
-	identity string, advertisedPort uint16, opt options, log *slog.Logger,
+	name string, advertisedPort uint16, opt options, log *slog.Logger,
 ) {
 	// Live-state push to browsers over SSE, and keep the speaker's own IP current (for
 	// /api/info + multiroom discovery) as Wi-Fi comes up after boot.
 	goSafe("web", func() { webSrv.Run(ctx) })
 	goSafe("mqttBridge", func() { bridge.Run(ctx) })
 	goSafe("maintainIP", func() {
-		maintainIP(ctx, speaker, webSrv, identity, mdns.Service{
+		maintainIP(ctx, speaker, webSrv, name, mdns.Service{
 			ID:       webSrv.Identity(opt.deviceID),
 			Model:    board.Type,
 			Firmware: version,
@@ -297,7 +298,7 @@ type audioWiring struct {
 	upd         mqttbridge.Updater // the Updates page's online update, for the update chord
 	home, port  string
 	identity    string
-	names       nameFiles // where the speaker's names are published
+	names       identity.NameFiles // where the speaker's names are published
 	nameUpdates <-chan string
 	// receiverUpdates signals that an integration (Spotify, AirPlay) was switched.
 	receiverUpdates <-chan struct{}

@@ -289,6 +289,9 @@ func routedIPv4() string {
 	return ""
 }
 
+// netSysDir is where the kernel lists the network interfaces and their MACs.
+const netSysDir = "/sys/class/net"
+
 // The station and wired interfaces, the only ones lanIPv4 reads.
 const (
 	stationIface = "wlan0"

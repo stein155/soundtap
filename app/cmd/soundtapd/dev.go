@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/hw"
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -32,7 +33,7 @@ const devPlayPoll = devPlayDelay / 2
 // enterDevMode switches every outward-facing part off for -dev. It refuses a flashed
 // speaker: there the hardware is real and the init script owns soundtapd. It reports
 // whether -dev may run.
-func enterDevMode(opt *options, names *nameFiles, amp *ampControl, log *slog.Logger) bool {
+func enterDevMode(opt *options, names *identity.NameFiles, amp *ampControl, log *slog.Logger) bool {
 	if onFirmware() {
 		log.Error("-dev runs on a computer, not on a speaker (SOUNDTAP_FIRMWARE=1)")
 
@@ -45,10 +46,10 @@ func enterDevMode(opt *options, names *nameFiles, amp *ampControl, log *slog.Log
 	// The amplifier lines are written at shutdown even without audio (lifecycle.audioOff).
 	amp.lines = hw.NewAmp(board.Name, "", "")
 	// The host's name is the developer's, not the speaker's.
-	names.setHostname = func([]byte) error { return nil }
+	names.SetHostname = func([]byte) error { return nil }
 	// The names bt.sh reads live under /run on a speaker; keep them with the home.
-	names.current = filepath.Join(opt.home, "run-name")
-	names.setup = filepath.Join(opt.home, "run-default-name")
+	names.Current = filepath.Join(opt.home, "run-name")
+	names.Setup = filepath.Join(opt.home, "run-default-name")
 
 	log.Info("development run: simulated speaker, no audio, no hardware, nothing announced on the LAN",
 		"model", board.Name)

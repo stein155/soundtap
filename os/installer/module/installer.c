@@ -1753,7 +1753,7 @@ static void carry_stock_wifi(void)
 }
 
 /* SoundTap's factory reset leaves "reset" as the first line of its marker of stock's settings
- * taken over (stockResetMarker in app/cmd/soundtapd/identity.go; the lines after it are for
+ * taken over (stockResetMarker in app/cmd/soundtapd/stock_takeover.go; the lines after it are for
  * older builds) and an empty wifi.conf. Stock's files stay on /mnt/nv, so the marker keeps
  * them out while SoundTap stays installed. The installer only runs under stock: it removes
  * such a marker, and a wifi.conf that names no network, so the first boot takes stock's name,

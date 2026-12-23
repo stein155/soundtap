@@ -168,7 +168,7 @@ type Server struct {
 	// The factory serial, when this board could read one. Everything else a speaker is
 	// called moves: the name is editable, the IP comes from the router, and DeviceID is
 	// the Wi-Fi MAC. soundtapd reads it out of NAND.Manufacturing-Data at startup and
-	// hands it here; see cmd/soundtapd/identity.go, which owns that partition's layout.
+	// hands it here; see internal/identity/identity.go, which owns that partition's layout.
 	serial   string
 	recovery install.Recovery
 	// upnpReg browses UPnP MediaServer:1 ContentDirectory devices on the LAN.

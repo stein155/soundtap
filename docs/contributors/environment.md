@@ -38,8 +38,8 @@ other hardware workers.
 | `SOUNDTAP_FIRMWARE` | `cmd/soundtapd/audio_sink.go`, `cmd/soundtapd/main.go`, `internal/speakerstate/backend.go`, `internal/update/update.go` | `1`: enable firmware-specific runtime behaviour; updates install the whole system | non-firmware runtime defaults |
 | `SOUNDTAP_APLAY` | `cmd/soundtapd/alsa_pcm.go` | set: the Wireless Link plays its DAC through aplay like the other models, and a source switch no longer takes the DAC ring back | soundtapd plays the Wireless Link's DAC itself |
 | `SOUNDTAP_LOG_LEVEL` | `cmd/soundtapd/main.go` | `debug`, `info`, `warn`, `error` | `info` |
-| `SOUNDTAP_DEVICE_ID` | `cmd/soundtapd/identity.go` | override the device id | the SoC's MAC |
-| `SOUNDTAP_DEFAULT_NAME` | `cmd/soundtapd/identity.go` | the name before the user picks one (the init script passes stock's name) | `SoundTap <MODEL> <last 6 of device id>` |
+| `SOUNDTAP_DEVICE_ID` | `internal/identity/identity.go` | override the device id | the SoC's MAC |
+| `SOUNDTAP_DEFAULT_NAME` | `internal/identity/identity.go` | the name before the user picks one (the init script passes stock's name) | `SoundTap <MODEL> <last 6 of device id>` |
 | `SOUNDTAP_SETUP_NAME` | `internal/speakerstate/backend.go` | file holding the setup network's SSID | `/run/soundtap/default-name` |
 | `SOUNDTAP_SETUP_AP_MARKER` | `internal/speakerstate/backend.go`, `internal/web/web.go` | file that exists while the setup AP is up | none |
 | `SOUNDTAP_WIFI_MODE` | `cmd/soundtapd/wifi.go`, `internal/speakerstate/backend.go`, `internal/speakerstate/backend_wifi.go`, `internal/speakerstate/wifilink.go` | `scm`: Linux `wlan0` (including ST20 with SoundTap's BCO app), brought up by soundtapd's Wi-Fi manager on a flashed speaker; `bco`: the ST20 runs Bose's stock BCO app, as on a first boot before soundtapd has installed SoundTap's own; `disabled`: refuse Wi-Fi setup and return no scan results | Linux `wlan0`, but no Wi-Fi manager |
