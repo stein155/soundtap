@@ -235,28 +235,35 @@ func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 			continue
 		}
 
-		if w.Evidence != nil {
-			w.Log.Warn("BCO wedge evidence", "evidence", w.Evidence(ctx))
+		if w.cycle(ctx, failed, miss) {
+			return true
 		}
 
-		w.Log.Warn("BCO link up but the radio hears nothing, power-cycling the BCO", "checks", failed)
-
-		err := w.Cycle()
-		*miss *= radioMissGrowth
-
-		if err != nil {
-			// Nothing was cycled: watch on, and try again only after *miss more misses.
-			w.Log.Error("BCO power cycle failed", "err", err)
-
-			failed = 0
-
-			continue
-		}
-
-		return true
+		failed = 0 // nothing was cycled: watch on, and try again only after *miss more misses
 	}
 
 	return false
+}
+
+// cycle power-cycles the BCO after failed checks and doubles *miss. It returns false when the
+// cycle failed.
+func (w *lanRun) cycle(ctx context.Context, failed int, miss *int) bool {
+	if w.Evidence != nil {
+		w.Log.Warn("BCO wedge evidence", "evidence", w.Evidence(ctx))
+	}
+
+	w.Log.Warn("BCO link up but the radio hears nothing, power-cycling the BCO", "checks", failed)
+
+	err := w.Cycle()
+	*miss *= radioMissGrowth
+
+	if err != nil {
+		w.Log.Error("BCO power cycle failed", "err", err)
+
+		return false
+	}
+
+	return true
 }
 
 // look waits for the next check of the radio: a Wi-Fi manager's report, which arrives when it

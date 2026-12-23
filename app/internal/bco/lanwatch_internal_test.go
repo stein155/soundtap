@@ -619,6 +619,9 @@ func TestLANWatchCountsDeafReportsInARow(t *testing.T) {
 	}
 }
 
+// errNoGPIO is a power cycle that fails.
+var errNoGPIO = errors.New("no GPIO")
+
 // A power cycle that fails changes nothing on the BCO: the Wi-Fi manager is not restarted, and
 // the watch tries again after twice as many misses.
 func TestLANWatchFailedCycleRestartsNothing(t *testing.T) {
@@ -633,16 +636,19 @@ func TestLANWatchFailedCycleRestartsNothing(t *testing.T) {
 	watch.Cycle = func() error {
 		cycled <- struct{}{}
 
-		return errors.New("no GPIO")
+		return errNoGPIO
 	}
 
 	go watch.Run(ctx)
 
-	for range 3 {
-		reports <- false
+	// Until the first cycle: the watch drops a report it finds waiting as it starts.
+	for first := false; !first; {
+		select {
+		case reports <- false:
+		case <-cycled:
+			first = true
+		}
 	}
-
-	<-cycled
 
 	for range 5 {
 		reports <- false

@@ -272,8 +272,10 @@ func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 	t.Parallel()
 
 	const (
-		zero = "up 1\nbeacons 0\nprobes 0\nrx 0\n"
-		deaf = "up 1\nbeacons 120\nprobes 0\nrx 0\n"
+		zero    = "up 1\nbeacons 0\nprobes 0\nrx 0\n"
+		deaf    = "up 1\nbeacons 120\nprobes 0\nrx 0\n"
+		earlier = "up 1\nbeacons 0\nprobes 40\nrx 40\n"   // an earlier AP's probes, at this one's start
+		stale   = "up 1\nbeacons 120\nprobes 40\nrx 40\n" // and nothing more
 	)
 
 	for _, tcase := range []struct {
@@ -282,8 +284,7 @@ func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 	}{
 		{"deaf", zero, deaf, "", []bool{false}},
 		{"healthy", zero, "up 1\nbeacons 119\nprobes 40\nrx 40\n", "", []bool{true}},
-		{"an earlier AP's probes", "up 1\nbeacons 0\nprobes 40\nrx 40\n", "up 1\nbeacons 120\nprobes 40\nrx 40\n",
-			"", []bool{false}},
+		{"an earlier AP's probes", earlier, stale, "", []bool{false}},
 		{"quiet room", zero, deaf, "BSS 02:11:22:33:44:55(on wlan0)\n\tfreq: 2412\n", []bool{true}},
 		{"no BCO counters", "", "", "", nil},
 	} {
