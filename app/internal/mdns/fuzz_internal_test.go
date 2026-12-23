@@ -19,8 +19,12 @@ var dnsLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 // `go test` runs the seeds; `go test -fuzz=FuzzNames ./internal/mdns` searches further.
 func FuzzNames(f *testing.F) {
 	for _, seed := range [][2]string{
-		{"Keuken", ""}, {"Woonkamer boven", "A0B1C2"}, {" -_- ", ""}, {"Zolder.", "x.y"},
-		{"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", ""}, {"a‮b", "../../etc"},
+		{"Keuken", ""},
+		{"Woonkamer boven", "A0B1C2"},
+		{" -_- ", ""},
+		{"Zolder.", "x.y"},
+		{"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀", ""},
+		{"a\u202eb", "../../etc"},
 		{"ééééééééééééééééééééééééééééééééééé", "ID with spaces"},
 	} {
 		f.Add(seed[0], seed[1])

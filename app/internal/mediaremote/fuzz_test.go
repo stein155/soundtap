@@ -47,15 +47,15 @@ func FuzzReplyRoundTrip(f *testing.F) {
 	f.Add("")
 	f.Add("\x00\xffé")
 
-	f.Fuzz(func(t *testing.T, id string) {
+	f.Fuzz(func(t *testing.T, messageID string) {
 		for name, reply := range map[string][]byte{
-			"ack":    mediaremote.Ack(id),
-			"result": mediaremote.CommandResult(id, true),
-			"volume": mediaremote.VolumeResult(id, 0.25),
+			"ack":    mediaremote.Ack(messageID),
+			"result": mediaremote.CommandResult(messageID, true),
+			"volume": mediaremote.VolumeResult(messageID, 0.25),
 		} {
 			msgs, err := mediaremote.Decode(reply)
-			if err != nil || len(msgs) != 1 || msgs[0].ID != id {
-				t.Fatalf("%s for %q decoded to %+v, %v", name, id, msgs, err)
+			if err != nil || len(msgs) != 1 || msgs[0].ID != messageID {
+				t.Fatalf("%s for %q decoded to %+v, %v", name, messageID, msgs, err)
 			}
 		}
 	})

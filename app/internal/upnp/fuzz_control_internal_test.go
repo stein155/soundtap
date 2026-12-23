@@ -68,8 +68,15 @@ func FuzzAVTransportControl(f *testing.F) {
 		{"Seek", `<Unit>REL_TIME</Unit><Target>0:01:00</Target>`},
 		{"Seek", `<Unit>ABS_TIME</Unit><Target>2562046:59:59.999</Target>`},
 		{"SetPlayMode", `<NewPlayMode>SHUFFLE</NewPlayMode>`},
-		{"GetPositionInfo", ""}, {"GetMediaInfo", ""}, {"Next", ""}, {"Previous", ""}, {actPlay, ""},
-		{actPause, ""}, {actStop, ""}, {"GetCurrentTransportActions", ""}, {"X\x00<", "<"},
+		{"GetPositionInfo", ""},
+		{"GetMediaInfo", ""},
+		{"Next", ""},
+		{"Previous", ""},
+		{actPlay, ""},
+		{actPause, ""},
+		{actStop, ""},
+		{"GetCurrentTransportActions", ""},
+		{"X\x00<", "<"},
 	} {
 		f.Add(seed[0], seed[1])
 	}
@@ -88,7 +95,7 @@ func FuzzAVTransportControl(f *testing.F) {
 		renderer.uri, renderer.meta = "http://192.168.1.5/a.mp3?x=<&>", Meta{Title: "T<&>", Duration: time.Minute}
 		renderer.next, renderer.armed = "http://192.168.1.5/b.mp3", true
 
-		for i, step := range [][2]string{{action, body}, {"GetPositionInfo", ""}, {"GetMediaInfo", ""}} {
+		for index, step := range [][2]string{{action, body}, {"GetPositionInfo", ""}, {"GetMediaInfo", ""}} {
 			req := httptest.NewRequestWithContext(context.Background(), http.MethodPost,
 				"/upnp/control/avtransport", strings.NewReader(step[1]))
 			req.Header.Set("SoapAction", `"`+avTransURN+`#`+step[0]+`"`)
@@ -97,11 +104,12 @@ func FuzzAVTransportControl(f *testing.F) {
 			renderer.avControl(rec, req)
 
 			if rec.Code != http.StatusOK && rec.Code != http.StatusInternalServerError {
-				t.Fatalf("step %d %q answered %d", i, step[0], rec.Code)
+				t.Fatalf("step %d %q answered %d", index, step[0], rec.Code)
 			}
 
-			if err := wellFormed(rec.Body.String()); err != nil {
-				t.Fatalf("step %d %q answered XML that does not parse (%v): %s", i, step[0], err, rec.Body)
+			err := wellFormed(rec.Body.String())
+			if err != nil {
+				t.Fatalf("step %d %q answered XML that does not parse (%v): %s", index, step[0], err, rec.Body)
 			}
 		}
 
@@ -139,7 +147,8 @@ func FuzzRenderingControl(f *testing.F) {
 			t.Fatalf("%q %q set the volume to %d", action, body, backend.volume)
 		}
 
-		if err := wellFormed(rec.Body.String()); err != nil {
+		err := wellFormed(rec.Body.String())
+		if err != nil {
 			t.Fatalf("%q answered XML that does not parse (%v): %s", action, err, rec.Body)
 		}
 	})
@@ -221,7 +230,8 @@ func FuzzMediaURL(f *testing.F) {
 		}
 
 		host := parsed.Hostname()
-		if addr, err := netip.ParseAddr(host); err == nil && !fetchableIP(net.IP(addr.WithZone("").Unmap().AsSlice())) {
+		addr, err := netip.ParseAddr(host)
+		if err == nil && !fetchableIP(net.IP(addr.WithZone("").Unmap().AsSlice())) {
 			t.Fatalf("%q passed with address %s", raw, addr)
 		}
 
