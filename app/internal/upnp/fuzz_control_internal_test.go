@@ -127,7 +127,9 @@ func FuzzRenderingControl(f *testing.F) {
 		{actSetVolume, "<DesiredVolume>-1</DesiredVolume>"},
 		{actSetVolume, "<DesiredVolume>9223372036854775808</DesiredVolume>"},
 		{actSetMute, "<Channel>LF</Channel><DesiredMute>true</DesiredMute>"},
-		{actGetVolume, ""}, {actGetMute, ""}, {"Other", ""},
+		{actGetVolume, ""},
+		{actGetMute, ""},
+		{"Other", ""},
 	} {
 		f.Add(seed[0], seed[1])
 	}
@@ -230,6 +232,7 @@ func FuzzMediaURL(f *testing.F) {
 		}
 
 		host := parsed.Hostname()
+
 		addr, err := netip.ParseAddr(host)
 		if err == nil && !fetchableIP(net.IP(addr.WithZone("").Unmap().AsSlice())) {
 			t.Fatalf("%q passed with address %s", raw, addr)
