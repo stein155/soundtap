@@ -32,8 +32,8 @@ const (
 	bplistTopAt      = 16
 	// A plain list reads each object once and a repeated string a few times; a body made
 	// of objects that all point at one another would read them without end. The budget
-	// counts object reads and dict entries together: a real list has fewer of both than
-	// objects.
+	// counts object reads and dict entries together: a real list has fewer of both together
+	// than four per object.
 	bplistMaxInput        = 8 << 20 // bytes: a now-playing list holds the artwork too
 	bplistMaxObjects      = 4096    // a now-playing list has a few dozen
 	bplistMaxString       = 4096    // a title is a few dozen characters; a longer string is dropped
@@ -48,14 +48,15 @@ const (
 )
 
 type bplist struct {
-	data    []byte
-	offSize int
-	refSize int
-	offsets int // where the offset table starts
-	count   int
-	budget  int    // object reads left: shared references make a list far bigger than its bytes
-	cache   []any  // each object decoded once: a repeated reference costs nothing and copies nothing
-	done    []bool // which objects are in cache
+	data     []byte
+	offSize  int
+	refSize  int
+	offsets  int // where the offset table starts
+	count    int
+	budget   int    // object reads left: shared references make a list far bigger than its bytes
+	textLeft int    // string bytes left to decode: objects that share one string body copy it each
+	cache    []any  // each object decoded once: a repeated reference costs nothing and copies nothing
+	done     []bool // which objects are in cache
 }
 
 // parseBplist returns the property list's top object: a string, a map of them, data, or nil for
@@ -76,14 +77,15 @@ func parseBplist(data []byte) (any, bool) {
 	}
 
 	plist := bplist{
-		data:    data,
-		offSize: int(trailer[bplistOffSizeAt]),
-		refSize: int(trailer[bplistRefSizeAt]),
-		count:   count,
-		offsets: offsets,
-		budget:  count*bplistBudgetPerObject + bplistBudgetBase,
-		cache:   make([]any, count),
-		done:    make([]bool, count),
+		data:     data,
+		offSize:  int(trailer[bplistOffSizeAt]),
+		refSize:  int(trailer[bplistRefSizeAt]),
+		count:    count,
+		offsets:  offsets,
+		budget:   count*bplistBudgetPerObject + bplistBudgetBase,
+		textLeft: len(data),
+		cache:    make([]any, count),
+		done:     make([]bool, count),
 	}
 
 	if plist.offSize < 1 || plist.offSize > bplistMaxInt || plist.refSize < 1 || plist.refSize > bplistMaxInt {
@@ -200,8 +202,8 @@ func (p *bplist) decode(idx, depth int) (any, bool) {
 
 // dict reads size key refs, then size value refs; only string keys are kept. Each entry
 // costs one read of the budget: an entry whose key and value were read before costs nothing
-// else, so a 2 MB body of a thousand dicts that all list the same half a million cached
-// entries ran for minutes, and the map each was sized for held hundreds of megabytes.
+// else, so a 2 MB body of 4000 dicts that all list the same half a million cached entries
+// ran for minutes, and each dict's map was sized for all of them.
 func (p *bplist) dict(body, size, depth int) (any, bool) {
 	if body+bplistDoubleRefs*size*p.refSize > len(p.data) {
 		return nil, false
@@ -262,6 +264,12 @@ func (p *bplist) text(marker objHead) (any, bool) {
 
 	if size > bplistMaxString {
 		return nil, true
+	}
+
+	// A real list holds each string once, so it decodes no more text than its body holds.
+	p.textLeft -= width * size
+	if p.textLeft < 0 {
+		return nil, false
 	}
 
 	if width == 1 {

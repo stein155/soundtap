@@ -337,26 +337,33 @@ func TestParseBplistRepeatedStringIsCopiedOnce(t *testing.T) {
 // (key and value both the string object 0), under a top dict that holds them all. Each
 // dict is read once, but every one lists the same entries again.
 func bplistSharedDicts(dicts, size int) []byte {
+	shared := binary.BigEndian.AppendUint32([]byte{0xDF, 0x12}, uint32(size))
+	shared = append(shared, make([]byte, 2*2*size)...) // size key refs, size value refs: all object 0
+
+	return bplistSharing(dicts, shared)
+}
+
+// bplistSharing is a list of objects 1..n that all point at the one object body shared, under
+// a top dict that holds them all under the key object 0, the string "k".
+func bplistSharing(objects int, shared []byte) []byte {
 	body := []byte("bplist00")
-	offsets := make([]uint32, 0, 1+dicts+1)
+	offsets := make([]uint32, 0, 1+objects+1)
 	offsets = append(offsets, uint32(len(body))) // object 0: the string "k"
 	body = append(body, 0x51, 'k')
 
-	shared := uint32(len(body)) // the dict body every object 1..n points at
-	body = append(body, 0xDF, 0x12)
-	body = binary.BigEndian.AppendUint32(body, uint32(size))
-	body = append(body, make([]byte, 2*2*size)...) // size key refs, size value refs: all object 0
+	at := uint32(len(body)) // the body every object 1..n points at
+	body = append(body, shared...)
 
-	for range dicts {
-		offsets = append(offsets, shared)
+	for range objects {
+		offsets = append(offsets, at)
 	}
 
 	offsets = append(offsets, uint32(len(body))) // the top dict: key 0, values 1..n
 	body = append(body, 0xDF, 0x11)
-	body = binary.BigEndian.AppendUint16(body, uint16(dicts))
-	body = append(body, make([]byte, 2*dicts)...)
+	body = binary.BigEndian.AppendUint16(body, uint16(objects))
+	body = append(body, make([]byte, 2*objects)...)
 
-	for ref := 1; ref <= dicts; ref++ {
+	for ref := 1; ref <= objects; ref++ {
 		body = binary.BigEndian.AppendUint16(body, uint16(ref))
 	}
 
@@ -409,6 +416,40 @@ func TestParseBplistSharedDictEntriesStayBounded(t *testing.T) {
 	}
 }
 
+// Strings are decoded once per object, so without a cost per byte 4000 objects that all point at
+// one string body of 4096 UTF-16 units each decoded their own copy: close to 50 MB from a body
+// of 24 KB. Such a list must be refused with next to nothing allocated, and a real one still parse.
+//
+//nolint:paralleltest // reads the process-wide allocation counter
+func TestParseBplistSharedStringsStayBounded(t *testing.T) {
+	text := []byte{0x6F, 0x11, 0x10, 0x00} // a UTF-16 string of 4096 units
+	for range 4096 {
+		text = append(text, 0x4E, 0x00) // 一, three bytes in UTF-8
+	}
+
+	body := bplistSharing(4000, text)
+
+	var before, after runtime.MemStats
+
+	runtime.ReadMemStats(&before)
+
+	_, parsed := parseBplist(body)
+
+	runtime.ReadMemStats(&after)
+
+	if parsed {
+		t.Error("4000 copies of one 4096-unit string parsed: far more text than the body holds")
+	}
+
+	if grown := after.TotalAlloc - before.TotalAlloc; grown > 4<<20 {
+		t.Errorf("parsing allocated %d bytes for a %d byte body", grown, len(body))
+	}
+
+	if _, small := parseBplist(bplistSharing(3, []byte{0x55, 'T', 'i', 't', 'l', 'e'})); !small {
+		t.Error("three objects sharing one short string did not parse")
+	}
+}
+
 // FuzzParseBplist feeds parseBplist what an AirPlay sender may POST to /command: it must
 // never panic, and a list it accepts must give back only the kinds it documents.
 func FuzzParseBplist(f *testing.F) {
@@ -424,6 +465,7 @@ func FuzzParseBplist(f *testing.F) {
 	f.Add(bplistOf([]byte{0x51, 'k'}, []byte{0xD1, 0, 1}))
 	f.Add(bplistOf([]byte{0x51, 'k'}, []byte{0x41, 0xFF}, []byte{0x61, 0, 'x'}, []byte{0xD2, 0, 2, 1, 2}))
 	f.Add(bplistSharedDicts(3, 6))
+	f.Add(bplistSharing(3, []byte{0x55, 'T', 'i', 't', 'l', 'e'}))
 
 	f.Fuzz(func(t *testing.T, data []byte) {
 		top, parsed := parseBplist(data)
