@@ -51,6 +51,7 @@ The order is in [`RELEASING.md`](../RELEASING.md).
 | `dry-run.sh` | Every pre-publish check on one machine, stopping before anything is published. |
 | `changelog.py`, `notes.py`, `screenshots.py` | The changelog section, the release notes and the README screenshots. |
 | `os_cves.py` | Known CVEs of the packages in Core, from the SBOM. |
+| `draft.sh`, `build-wait.sh` | The bash of `release.yml`'s draft step and of `release-all.yml`'s wait for the production Build. |
 | `release_guard.py` | Refuses a release that GitHub would refuse or that would meet a stranded draft. |
 | `release_approval.py`, `hardware_evidence.py`, `release_gate.py` | Refuse to sign without passing hardware reports for every model against the exact asset. |
 | `hardware_report.py` | Write one model's hardware report and its redacted evidence from the tester's results, the candidate and the speaker's support archive, checked as `release_approval.py` checks it. |

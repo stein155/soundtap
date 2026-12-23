@@ -168,8 +168,8 @@ class GuestSetup(unittest.TestCase):
         """Guest packages are fetched once into a cached image, never inside the container script."""
         self.assertIn('GUEST_IMAGE=soundtap-nandsim-guest:${GUEST_ARCH}-$({ echo "${RUNNER_IMAGE}"; cat "${WORK}/setup.sh"; } | sha256sum',
                       self.script)
-        self.assertIn('docker image inspect "${GUEST_IMAGE}"', self.script)
-        self.assertIn('"$GUEST_IMAGE" sh /work/container.sh', self.script)
+        self.assertIn('if ! docker image inspect "${GUEST_IMAGE}" >/dev/null 2>&1; then', self.script)
+        self.assertIn('"${GUEST_IMAGE}" sh /work/container.sh', self.script)
         container = self.script[self.script.index('cat >"${WORK}/container.sh"'):
                                 self.script.index("\nCONTAINER\n")]
         self.assertNotIn("apt-get", container)

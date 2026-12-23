@@ -363,9 +363,9 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			# the watchdog reboots the speaker over a radio nobody is using.
 			note_bt_death
 			# The connection went with the daemon. Say so before anything else: with
-			# prev reset to 0 and no phone back yet, the loop below never saw the
+			# prev reset to 0 and no phone back yet, follow_phone never saw the
 			# 1 -> 0 edge, and BLUETOOTH kept playing with nothing behind it.
-			# A pause, as for a lost link below: the phone comes back after the restart.
+			# A pause, as follow_phone reports a lost link: the phone comes back after the restart.
 			if [ "${prev}" = 1 ]; then
 				bt_source disconnected
 				prev=0

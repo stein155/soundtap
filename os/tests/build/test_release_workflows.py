@@ -133,6 +133,7 @@ class ReleaseShapeTest(unittest.TestCase):
 
     def test_release_publishes_the_build_of_this_commit(self) -> None:
         """Release downloads the candidate the Build run made from this very commit."""
+        self.assertEqual(release.split("\n  release:\n", 1)[1].splitlines().count("        run: tools/release/draft.sh"), 1)
         self.assertIn('gh run download "${run}"', draft)
         self.assertIn("-n candidate -D dist", draft)
         self.assertIn('-w build.yml --commit "${GITHUB_SHA}"', draft)

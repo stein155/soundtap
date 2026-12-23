@@ -95,7 +95,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev \
-            libayatana-appindicator3-dev librsvg2-dev patchelf file xvfb
+            libayatana-appindicator3-dev librsvg2-dev patchelf file xvfb xauth
 
       - name: Rust
         env:

@@ -643,11 +643,11 @@ fi
 # ubi.mtd= is not on the kernel command line any more: nandsim is a module, so no kernel
 # parameter could attach it at boot anyway. What soundtapd reads is the /proc/cmdline the
 # guest builds per scenario.
-# shellcheck disable=SC2086,SC2250 # KVM is empty or the --device option for /dev/kvm; os/tests/installer/test_nandsim_install.py matches this text as written
+# shellcheck disable=SC2086 # KVM is empty or the --device option for /dev/kvm
 docker run --rm --name "${GUEST}" ${KVM} -e QEMU_AUDIO_DRV=none -e GUEST_ARCH="${GUEST_ARCH}" -e LIB_ARCH="${LIB_ARCH}" \
   -e HOST_UID="${HOST_UID}" -e HOST_GID="${HOST_GID}" \
   -e GUEST_TIMEOUT="${GUEST_TIMEOUT:-2400}" -e SCENARIOS="${SCENARIOS}" \
-  -v "$WORK":/work "$GUEST_IMAGE" sh /work/container.sh | tee "$WORK/guest.log"
+  -v "${WORK}":/work "${GUEST_IMAGE}" sh /work/container.sh | tee "${WORK}/guest.log"
 
 for sc in ${SCENARIOS}; do
   grep -qF "[${sc}] GUEST-RESULT=0" "${WORK}/guest.log" || { echo "NANDSIM INSTALL TEST FAILED in ${sc}" >&2; exit 1; }

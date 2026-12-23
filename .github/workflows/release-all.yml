@@ -130,7 +130,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The Build takes about half an hour; its package job may take up to 350 minutes.
     timeout-minutes: 355
-    # actions: write for the one dispatch of build.yml; contents to read main's head.
+    # actions: write for the one dispatch of build.yml; contents for the checkout and main's head.
     permissions:
       actions: write
       contents: read
