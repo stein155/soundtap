@@ -30,7 +30,7 @@ breaks one of them breaks the contract. Nothing here is ST20 proof: the ST20 has
   (gpio2_24, pad `lcd_pclk`) is the amplifier's active-low fault input; init hands its mainline
   number to soundtapd as `AMP_FAULT_GPIO`. On mainline the Linux number is the bank's chip
   base plus the line, looked up by the bank's address, never the flat number
-  (`os/overlay/etc/init.d/soundtap`).
+  (`os/overlay/opt/soundtap/init/audio.sh`).
 
 ## Lamps and keypad
 

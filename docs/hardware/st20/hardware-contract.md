@@ -46,8 +46,9 @@ points here and holds the BCO rules. Nothing here follows from the ST10: the ST1
   high, so the SPI0 pads run as GPIOs and `aic3256-bitbang` talks to the codec
   (`os/board/common/dts/ti/omap/am335x-soundtap-st20.dts`, `os/drivers/aic3256-bitbang.c`).
 - Safe mute is gpio1_17 low. The amplifier is enabled with gpio1_23 high, and only once the
-  codec is configured; its active-low fault line is gpio1_24 (`os/overlay/etc/init.d/soundtap`,
-  `app/internal/hw/amp.go`). Stock numbers these 49, 55 and 56.
+  codec is configured; its active-low fault line is gpio1_24
+  (`os/overlay/opt/soundtap/init/audio.sh`, `app/internal/hw/amp.go`). Stock numbers these 49,
+  55 and 56.
 - The codec configuration is the speaker's own `spotty_scm_normal.cfg`, kept in
   `/mnt/nv/soundtap/codec/` ([ADR 0012](../../decisions/0012-single-dac-writer.md)). It is never
   shipped. The proven load is 10,534 register writes, about 5 seconds over the GPIO bit-bang.

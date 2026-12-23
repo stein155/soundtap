@@ -116,7 +116,7 @@ variant, so it is not that chip, and whatever is there has no control bus in the
 tree, only a reset line. `dac_adc_reset` is gpio74 and `dsp_reset` is gpio86, both
 driven 0 by Bose at init. Neither name carries the trailing `n` that `auth_resetn` in
 the same table does, and that one is driven the other way, so 0 reads as released rather
-than held. `init.d/soundtap` now sets both the same way Bose does.
+than held. `os/overlay/opt/soundtap/init/audio.sh` now sets both the same way Bose does.
 
 Line out has since played on the bench WLA (see the
 [hardware checklist](../hardware-test.md#release-checklist-per-model)). If the jack is silent on
@@ -162,7 +162,7 @@ any model. Bluetooth has since played on the WLA, the ST10 and the ST300
 ([hardware checklist](../hardware-test.md#release-checklist-per-model)).
 
 Enabling it also uncovered a bug that was already live: `/etc/asound.conf` does not exist
-on this board. `init.d/soundtap` copies `asound.conf.bus`, that file was
+on this board. `os/overlay/opt/soundtap/init/audio.sh` copies `asound.conf.bus`, that file was
 installed by the Shelby ALSA plugin package (removed since), and the WLA profile did not
 build it, so the copy failed silently (`2>/dev/null || true`) and ALSA fell back to its built-in
 default, the raw card. librespot has been opening `hw:0,0` behind soundtapd's own `aplay`.

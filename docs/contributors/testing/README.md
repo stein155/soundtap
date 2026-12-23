@@ -107,8 +107,9 @@ fails when a test file sits in a directory this table does not list.
   `os/tests/docs/test_hardware_open_counts.py` keeps each per-model heading of the hardware
   checklist's open list equal to its `open` rows; `os/tests/docs/test_adr_index.py` keeps
   the ADR index's titles equal to the files' own, and `os/tests/docs/test_adr_code_refs.py`
-  checks that the code an ADR cites (paths, `pkg.Symbol`, `path/file.go:Symbol`, a symbol
-  linked to its file) exists; its allow-list of older broken references only shrinks.
+  checks that the code an ADR, a hardware page or a contributor page cites (paths,
+  `pkg.Symbol`, `path/file.go:Symbol`, a symbol linked to its file) exists; its allow-list
+  of older broken references only shrinks.
   `os/tests/docs/test_adr_numbers_in_code.py` fails on a tracked file that cites the number of
   an ADR that does not exist (a deleted one).
   `os/tests/docs/test_root_pages.py` runs the docs site's hook that brings the README,

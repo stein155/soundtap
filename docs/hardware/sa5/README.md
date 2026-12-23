@@ -56,7 +56,7 @@ then.
 
 Stopping runs the other way: mute, wait 1 s, standby, wait 1 s, clocks valid = 0.
 
-**SoundTap** (`init.d/soundtap`, `internal/hw/stm32amp`, `cmd/soundtapd/sa5.go`):
+**SoundTap** (`os/overlay/opt/soundtap/init/audio.sh`, `internal/hw/stm32amp`, `cmd/soundtapd/sa5.go`):
 - runs stock's boot sequence once in init (`sa5_amp_start`), then hands ampstby to soundtapd
   as its amplifier power line, so the line goes high when the speaker plays, as stock's;
 - sets clocks valid when it starts;

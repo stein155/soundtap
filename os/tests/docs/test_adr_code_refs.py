@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Every code reference in an ADR resolves to code in this tree.
+"""Every code reference in an ADR, a hardware page or a contributor page resolves to code in this tree.
 
 An ADR cites the code that implements it (docs/decisions/README.md). This test checks the
-references that can be checked cheaply and without false alarms. The rules, applied to the
-prose of every docs/decisions/NNNN-*.md (fenced code blocks are skipped):
+references that can be checked cheaply and without false alarms. Rules 1 to 5 apply to the
+prose of every docs/decisions/NNNN-*.md and every page under docs/hardware/ and
+docs/contributors/; rule 6 to the ADRs only (fenced code blocks are skipped):
 
 1. Path in backticks. `app/...`, `os/...`, `bco/...`, `tools/...` or `.github/...` names a
    tracked file, or a directory that holds one. Trailing `/`, `.`, `,` and `:` are ignored;
    a path holding a placeholder or glob character (`*`, `<`, `>`, `{`, `$`, `[`, `...`) is
    skipped. In a command line (`tools/x.sh --flag`) only the first word counts.
    `path/file.go:Symbol` is rule 3.
-2. Link target. A relative link whose target, resolved from docs/decisions/, lies under one
+2. Link target. A relative link whose target, resolved from the page's directory, lies under one
    of those five roots names a tracked file or directory (a `#...` anchor is ignored).
    Links to other docs pages are test_doc_links.py's job.
 3. `path/file.go:Symbol` in backticks. The file exists and declares Symbol at top level
@@ -30,7 +31,7 @@ prose of every docs/decisions/NNNN-*.md (fenced code blocks are skipped):
    directory of that package declares Name at top level; Member is a method of Name or a word
    in that package. A pkg that is not one of ours (`http`, `slog`, `os`) is not checked, nor
    is a lower-case Name (often a JSON field such as `audio.volume`).
-6. Shell name after a shell file. In a list item (as the Code sections list them), each
+6. Shell name after a shell file. In an ADR's list item (as the Code sections list them), each
    backticked lower-case identifier (`set_reboot_mode`) that follows a backticked shell file
    (a `.sh` file, or one whose first line is a `sh` shebang), up to the next backticked path,
    is a function that file defines, or a word in it (an event, a key, a step) that no tracked
@@ -54,6 +55,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 ADRS = "docs/decisions"
+PAGES = ("docs/hardware", "docs/contributors")  # rules 1 to 5 only
 ALLOWLIST = Path(__file__).with_name("adr_code_refs_allowlist.txt")
 # The number of entries when the list was introduced. Lower it as entries go; never raise it.
 ALLOWLIST_CEILING = 0
@@ -233,8 +235,9 @@ def link_error(tree: Tree, name: str, label: str, target: str) -> str | None:
 
 
 def reference_errors(tree: Tree, name: str, text: str) -> list[str]:
-    """Return the unresolved references in one ADR, as 'file: message' without line numbers."""
+    """Return the unresolved references in one page, as 'file: message' without line numbers."""
     errors = []
+    adr = name.startswith(f"{ADRS}/")
     shell = None  # the shell file the current list item last named
     for _, line in prose_lines(text):
         item_start = ITEM.match(line) is not None
@@ -246,7 +249,7 @@ def reference_errors(tree: Tree, name: str, text: str) -> list[str]:
             ref = m.group(1).strip()
             if ref.startswith(CODE_ROOTS):
                 path = ref.split()[0].rstrip("/.,:")
-                shell = path if in_item and tree.shell_text(path) is not None else None
+                shell = path if adr and in_item and tree.shell_text(path) is not None else None
             elif shell and SHELL_NAME.match(ref):
                 found.append(tree.shell_name_error(shell, ref))
         found += [link_error(tree, name, *m.groups()) for m in LINK.finditer(line)]
@@ -272,12 +275,14 @@ def tracked(root: Path) -> list[str]:
 
 
 def all_errors(root: Path) -> list[str]:
-    """Return the unresolved code references of every ADR under `root`."""
+    """Return the unresolved code references of every ADR and checked page under `root`."""
     tree = Tree(root, tracked(root))
+    pages = sorted((root / ADRS).glob("[0-9][0-9][0-9][0-9]-*.md"))
+    pages += [p for d in PAGES for p in sorted((root / d).rglob("*.md"))]
     errors = []
-    for adr in sorted((root / ADRS).glob("[0-9][0-9][0-9][0-9]-*.md")):
-        name = f"{ADRS}/{adr.name}"
-        errors += reference_errors(tree, name, adr.read_text(errors="replace"))
+    for page in pages:
+        name = page.relative_to(root).as_posix()
+        errors += reference_errors(tree, name, page.read_text(errors="replace"))
     return errors
 
 
@@ -409,6 +414,22 @@ Broken: `app/gone.go`, `app/internal/release/release.go:Gone`, `release.Gone`,
             f"{adr}: missing shell function start_x in os/overlay/etc/init.d/soundtap",
             f"{adr}: missing shell function gone in os/overlay/etc/init.d/soundtap",
         ])
+        page = f"{PAGES[0]}/x/README.md"
+        self.assertEqual(reference_errors(tree, page, text + "`os/gone.sh`\n"),
+                         [f"{page}: missing path os/gone.sh"], "rule 6 is for ADRs only")
+
+    def test_pages_checked(self) -> None:
+        """The ADRs and every page under docs/hardware and docs/contributors are read; the ADR index is not."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = (f"{ADRS}/0001-x.md", f"{PAGES[0]}/st10/x.md", f"{PAGES[1]}/testing/x.md",
+                     f"{ADRS}/README.md")
+            for name in names:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("`os/gone.sh`\n")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            self.assertEqual(all_errors(root), [f"{n}: missing path os/gone.sh" for n in names[:3]])
 
     def test_allowlist_ignores_comments_and_blank_lines(self) -> None:
         """Comments and blank lines in the allow-list are not entries."""
