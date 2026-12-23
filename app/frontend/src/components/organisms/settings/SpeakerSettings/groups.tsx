@@ -124,10 +124,47 @@ function SoundRow({
   );
 }
 
+// The alarm's page, with its own Save. Its row and the name in it are what the speaker has:
+// an alarm set but not saved does not go off.
+function AlarmRow({
+  page,
+  form,
+  saved,
+  room,
+  open,
+  saveBar,
+}: {
+  readonly page: Page;
+  readonly form: SpeakerForm;
+  readonly saved: SpeakerForm;
+  readonly room: Room;
+  readonly open: ReturnType<Open>;
+  readonly saveBar: ReactNode;
+}): ReactElement {
+  const { t } = useI18n();
+  return (
+    <Accordion
+      {...open}
+      icon="alarm"
+      title={t('page_alarm')}
+      summary={alarmSummary(saved.alarm, page.presets, t)}
+    >
+      <AlarmSettings
+        alarm={form.alarm}
+        presets={page.presets}
+        speakerName={saved.name || room.name}
+        onChange={(a) => page.set('alarm', a)}
+      />
+      {saveBar}
+    </Accordion>
+  );
+}
+
 // The Speaker group: its Sound page, idle standby, alarm, the ST20's clock, Bluetooth and the stereo pair.
 export function SpeakerGroup({
   page,
   form,
+  saved,
   room,
   rooms,
   section,
@@ -138,6 +175,7 @@ export function SpeakerGroup({
 }: {
   readonly page: Page;
   readonly form: SpeakerForm;
+  readonly saved: SpeakerForm;
   readonly room: Room;
   readonly rooms: Room[];
   readonly section: Open;
@@ -159,20 +197,14 @@ export function SpeakerGroup({
         on={form.autoOff >= 0}
         onToggle={() => commit('autoOff', form.autoOff >= 0 ? -1 : 0)}
       />
-      <Accordion
-        {...section('alarm')}
-        icon="alarm"
-        title={t('page_alarm')}
-        summary={alarmSummary(form.alarm, page.presets, t)}
-      >
-        <AlarmSettings
-          alarm={form.alarm}
-          presets={page.presets}
-          speakerName={form.name || room.name}
-          onChange={(a) => page.set('alarm', a)}
-        />
-        {saveBar}
-      </Accordion>
+      <AlarmRow
+        page={page}
+        form={form}
+        saved={saved}
+        room={room}
+        open={section('alarm')}
+        saveBar={saveBar}
+      />
       {display && (
         <Accordion
           {...section('display')}

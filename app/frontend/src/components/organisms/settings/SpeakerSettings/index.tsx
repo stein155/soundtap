@@ -110,7 +110,7 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
   const speaker = speakerArg(room);
   const page = useSpeakerSettings(speaker, room.name);
   const section = useAccordionGroup<Section>();
-  const { settings, form } = page;
+  const { settings, form, saved } = page;
   useReportDirty(page.dirty, onDirty);
   // Switched on the developer page; the notice above the name follows at once.
   const [crashOn, setCrashOn] = useState<boolean | null>(null);
@@ -119,7 +119,7 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
   if (settings === null) return <OfflineSpeaker />;
   // The form follows the first answer a render later: until then the page still loads,
   // where it said for one frame that the speaker did not answer.
-  if (!settings || !form) return <SettingsLoading hero groups={[4, 4]} />;
+  if (!settings || !form || !saved) return <SettingsLoading hero groups={[4, 4]} />;
 
   const model = settings.model || room.model;
   return (
@@ -137,7 +137,7 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
       )}
       <SpeakerHeader
         page={page}
-        name={form.name || room.name}
+        name={saved.name || room.name}
         model={model}
         open={section('name')}
         saveBar={saveBar}
@@ -145,6 +145,7 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
       <SpeakerGroup
         page={page}
         form={form}
+        saved={saved}
         room={room}
         rooms={rooms}
         section={section}

@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- An alarm or a name you changed but did not save no longer shows as if the speaker had it. The speaker's settings now show the saved one until you tap Save. Before, the alarm's row could say "07:00" for an alarm that would never go off.
+
 ## [v0.1.0-alpha.44] - 2026-12-23
 
 ### Fixed

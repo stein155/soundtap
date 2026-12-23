@@ -145,6 +145,8 @@ export interface SpeakerSettings {
   bluetooth: BluetoothStatus | null;
   version: VersionInfo | null;
   form: SpeakerForm | null;
+  // What the speaker accepted last: what a row says while an edit on its page is unsaved.
+  saved: SpeakerForm | null;
   set: <K extends keyof SpeakerForm>(field: K, value: SpeakerForm[K]) => void;
   commit: <K extends keyof SpeakerForm>(field: K, value: SpeakerForm[K]) => Promise<boolean>;
   dirty: boolean;
@@ -251,6 +253,7 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
     bluetooth,
     version,
     form,
+    saved,
     set,
     commit,
     dirty: FIELDS.some(changed),
