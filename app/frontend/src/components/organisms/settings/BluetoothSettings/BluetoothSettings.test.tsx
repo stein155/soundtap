@@ -163,4 +163,16 @@ describe('BluetoothSettings', () => {
       await q.findByText('Couldn’t forget Phone (nobody held a button on the speaker in time)')
     ).toBeTruthy();
   });
+
+  it('says why pairing could not start', async () => {
+    vi.mocked(api.pairBluetooth).mockRejectedValueOnce(
+      Object.assign(new Error('busy'), { status: 409, code: 'busy' })
+    );
+    vi.mocked(api.getBluetooth).mockResolvedValue(status());
+    const q = renderWithI18n(<BluetoothSettings speaker="pair-b" initial={status()} />);
+    fireEvent.click(await q.findByRole('button', { name: 'Pair' }));
+    expect(
+      await q.findByText('Couldn’t start pairing (the speaker is busy with another task)')
+    ).toBeTruthy();
+  });
 });

@@ -20,7 +20,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - After a station that could not be played, the message "This couldn't be played" no longer stays up while the next station you choose starts. It now goes as soon as the next one starts or the first one plays after all.
 - When a speaker refuses to store the station that plays on a preset, the app now says the speaker refused it. Before, it said the speaker was not responding.
 - When the speakers could not report over their live connection and one of them answered slowly, the other speakers in the app stopped updating: what they played and their volume stayed as they were until that speaker sped up again. They now keep updating, as often as the slowest speaker answers.
-- Clearing presets and settings, forgetting a Bluetooth device and removing a paired app now say why they failed when the speaker gives a reason, for example that nobody held a button on the speaker in time. Before, they only said that it failed.
+- Clearing presets and settings, starting Bluetooth pairing, forgetting a Bluetooth device and removing a paired app now say why they failed when the speaker gives a reason, for example that nobody held a button on the speaker in time. Before, they only said that it failed.
 - Switching AirPlay or Spotify Connect on or off now says "Couldn’t save" when no speaker took the change. Before, the switch went back without a word.
 
 ## [v0.1.0-alpha.42] - 2026-12-22

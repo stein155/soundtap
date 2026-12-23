@@ -73,8 +73,8 @@ export function BluetoothSettings({
       rememberWindow(speaker, closes);
       setUntil(closes);
       setResult(''); // the block says it is findable, for as long as the speaker reports that
-    } catch {
-      setResult(t('bluetoothPairError'));
+    } catch (e) {
+      setResult(failureText(e, t('bluetoothPairError'), t));
     }
     setPairing(false);
     await refresh();
