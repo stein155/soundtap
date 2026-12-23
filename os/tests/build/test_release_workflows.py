@@ -395,6 +395,9 @@ class ReleaseAllTest(unittest.TestCase):
         # The release job uploads out/*, the MSIX with the rest, under one SHA256SUMS.
         self.assertIn("sha256sum SoundTap-*", desktop)
         self.assertIn('gh release upload "$TAG" out/* $clobber', desktop)
+        # Only main's apps go into a release, as only main's speaker package and app bundle do.
+        block = job_of(desktop, "release")
+        self.assertLess(block.index('test "$GITHUB_REF" = refs/heads/main'), block.index("gh release upload"))
 
     def test_the_msix_version_rises_with_the_release(self) -> None:
         """msix-version.sh: four parts of at most 65535, first not 0, last 0, rising as Play's versionCode does."""
