@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- When the SoundTap app puts SoundTap on a speaker that still runs Bose's software, it now takes the newest stable release, as the install script does, and never a release that was withdrawn. Before, it took whatever release came out last, an alpha or a withdrawn one included.
+
 ## [v0.1.0-alpha.45] - 2026-12-23
 
 ### Added

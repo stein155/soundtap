@@ -4,10 +4,14 @@
 import { createDownloadResumable, cacheDirectory } from 'expo-file-system/legacy';
 import { uploadURL } from '../../lib/install/stock';
 
-// The newest release's package, SoundTap-<version>.stu (not a preview), from GitHub.
+// The package of the newest release, SoundTap-<version>.stu (not a preview), from GitHub, chosen
+// as install.sh and a speaker's peer install choose (RELEASING.md): never a draft or a withdrawn
+// release, the newest stable release, and an alpha only while no stable release exists.
 const RELEASES =
   process.env['EXPO_PUBLIC_SOUNDTAP_RELEASES'] ??
-  'https://api.github.com/repos/stein155/soundtap/releases?per_page=30';
+  'https://api.github.com/repos/stein155/soundtap/releases?per_page=100';
+// GitHub lists newest first, so the first page with a stable release has the newest one.
+const PAGES = 5;
 
 export interface Stu {
   uri: string;
@@ -16,22 +20,65 @@ export interface Stu {
 }
 
 interface Release {
+  tag_name?: string;
+  body?: string | null;
   draft?: boolean;
+  prerelease?: boolean;
   assets?: { name: string; size: number; browser_download_url: string }[];
 }
 
+interface Candidate {
+  name: string;
+  url: string;
+  size: number;
+  key: number[];
+  alpha: boolean;
+}
+
+// A release's package and its version as a sort key, or null when it is no candidate. A line of
+// the notes that starts with "Withdrawn:" withdraws a release (RELEASING.md).
+function candidate(rel: Release): Candidate | null {
+  if (rel.draft === true || /^Withdrawn:/mu.test(rel.body ?? '')) return null;
+  const v = /^(?<os>os-)?v(?<version>(?<x>\d+)\.(?<y>\d+)\.(?<z>\d+)(?:-alpha\.(?<n>\d+))?)$/u.exec(
+    rel.tag_name ?? ''
+  )?.groups;
+  if (!v) return null;
+  // Up to 0.1.0-alpha.22 a release was os-v<version> with SoundTap-Core-<version>.stu.
+  const name = `SoundTap-${v['os'] === undefined ? '' : 'Core-'}${v['version'] ?? ''}.stu`;
+  const a = rel.assets?.find((x) => x.name === name);
+  if (!a) return null;
+  const alpha = v['n'] !== undefined || rel.prerelease === true;
+  // An alpha sorts before the release of its number.
+  const key = [v['x'], v['y'], v['z'], v['n'] ?? 'Infinity'].map(Number);
+  return { name, url: a.browser_download_url, size: a.size, key, alpha };
+}
+
+const newer = (a: number[], b: number[]): boolean => {
+  const i = a.findIndex((n, j) => n !== b[j]);
+  return i >= 0 && (a[i] ?? 0) > (b[i] ?? 0);
+};
+
 async function newestPackage(): Promise<{ name: string; url: string; size: number }> {
-  const r = await fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json' } });
-  if (!r.ok) throw new Error(`GitHub ${r.status}`);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- GitHub's REST API fixes this shape, and every field read is optional or tested
-  const releases = (await r.json()) as Release[];
-  for (const rel of releases) {
-    if (rel.draft === true) continue;
-    const a = rel.assets?.find(
-      (x) => /^SoundTap-[\w.-]+\.stu$/u.test(x.name) && !x.name.includes('preview')
-    );
-    if (a) return { name: a.name, url: a.browser_download_url, size: a.size };
+  const best: { stable?: Candidate; alpha?: Candidate } = {};
+  for (let page = 1; page <= PAGES && best.stable === undefined; page++) {
+    // eslint-disable-next-line no-await-in-loop -- one page after another, until a stable release
+    const r = await fetch(`${RELEASES}${RELEASES.includes('?') ? '&' : '?'}page=${page}`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    // eslint-disable-next-line no-await-in-loop, @typescript-eslint/no-unsafe-type-assertion -- GitHub's REST API fixes this shape, and every field read is optional or tested
+    const releases = (await r.json()) as Release[];
+    for (const rel of releases) {
+      const c = candidate(rel);
+      if (c === null) continue;
+      const kind = c.alpha ? 'alpha' : 'stable';
+      const kept = best[kind];
+      if (kept === undefined || newer(c.key, kept.key)) best[kind] = c;
+    }
+    if (releases.length < 100) break;
   }
+  const pick = best.stable ?? best.alpha;
+  if (pick) return { name: pick.name, url: pick.url, size: pick.size };
   throw new Error('no package in the releases');
 }
 

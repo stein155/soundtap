@@ -57,10 +57,13 @@ afterEach(() => {
 describe('fetchStu', () => {
   it('takes the newest release package, never a draft or a preview', async () => {
     releases([
-      { draft: true, assets: [asset('SoundTap-1.1.0.stu')] },
-      { assets: [asset('SoundTap-1.0.1-preview.stu'), asset('SoundTap-1.0.1.stu.sha256')] },
-      { assets: [asset('notes.txt'), asset('SoundTap-1.0.0.stu', 40)] },
-      { assets: [asset('SoundTap-0.9.0.stu')] },
+      { tag_name: 'v1.1.0', draft: true, assets: [asset('SoundTap-1.1.0.stu')] },
+      {
+        tag_name: 'v1.0.1',
+        assets: [asset('SoundTap-1.0.1-preview.stu'), asset('SoundTap-1.0.1.stu.sha256')],
+      },
+      { tag_name: 'v1.0.0', assets: [asset('notes.txt'), asset('SoundTap-1.0.0.stu', 40)] },
+      { tag_name: 'v0.9.0', assets: [asset('SoundTap-0.9.0.stu')] },
     ]);
     h.progress = [
       { totalBytesWritten: 10, totalBytesExpectedToWrite: -1 },
@@ -78,24 +81,94 @@ describe('fetchStu', () => {
     expect(percents).toEqual([25, 100]);
   });
 
+  it('never takes a withdrawn release', async () => {
+    releases([
+      {
+        tag_name: 'v1.0.1',
+        body: 'Withdrawn: the SoundTouch 20 loses Wi-Fi after a reboot\n\n## SoundTap 1.0.1',
+        assets: [asset('SoundTap-1.0.1.stu')],
+      },
+      {
+        tag_name: 'v1.0.0',
+        body: '- Withdrawn: is no marker inside a list',
+        assets: [asset('SoundTap-1.0.0.stu')],
+      },
+    ]);
+    expect((await fetchStu(() => undefined)).name).toBe('SoundTap-1.0.0.stu');
+  });
+
+  it('takes the newest stable release over a newer alpha', async () => {
+    releases([
+      {
+        tag_name: 'v1.1.0-alpha.2',
+        prerelease: true,
+        assets: [asset('SoundTap-1.1.0-alpha.2.stu')],
+      },
+      { tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu')] },
+      { tag_name: 'v0.9.0', assets: [asset('SoundTap-0.9.0.stu')] },
+    ]);
+    expect((await fetchStu(() => undefined)).name).toBe('SoundTap-1.0.0.stu');
+  });
+
+  it('takes the newest alpha only while no stable release exists', async () => {
+    releases([
+      {
+        tag_name: 'v0.1.0-alpha.9',
+        prerelease: true,
+        assets: [asset('SoundTap-0.1.0-alpha.9.stu')],
+      },
+      {
+        tag_name: 'v0.1.0-alpha.10',
+        prerelease: true,
+        assets: [asset('SoundTap-0.1.0-alpha.10.stu')],
+      },
+      {
+        tag_name: 'os-v0.1.0-alpha.3',
+        prerelease: true,
+        assets: [asset('SoundTap-Core-0.1.0-alpha.3.stu')],
+      },
+    ]);
+    expect((await fetchStu(() => undefined)).name).toBe('SoundTap-0.1.0-alpha.10.stu');
+  });
+
+  it('pages on to find a stable release behind a full page of alphas', async () => {
+    const alphas = Array.from({ length: 100 }, (_, i) => ({
+      tag_name: `v1.1.0-alpha.${100 - i}`,
+      prerelease: true,
+      assets: [asset(`SoundTap-1.1.0-alpha.${100 - i}.stu`)],
+    }));
+    const pages = [alphas, [{ tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu')] }]];
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return new Response(JSON.stringify(pages[urls.length - 1] ?? []), { status: 200 });
+      })
+    );
+    expect((await fetchStu(() => undefined)).name).toBe('SoundTap-1.0.0.stu');
+    expect(urls).toHaveLength(2);
+    expect(urls[1]).toMatch(/[?&]page=2$/u);
+  });
+
   it('says why when GitHub refuses', async () => {
     releases({}, 403);
     await expect(fetchStu(() => undefined)).rejects.toThrow('GitHub 403');
   });
 
   it('fails when no release holds a package', async () => {
-    releases([{ assets: [asset('SoundTap-1.0.1-preview.stu')] }, {}]);
+    releases([{ tag_name: 'v1.0.1', assets: [asset('SoundTap-1.0.1-preview.stu')] }, {}]);
     await expect(fetchStu(() => undefined)).rejects.toThrow('no package in the releases');
   });
 
   it('never takes an error page for the package', async () => {
-    releases([{ assets: [asset('SoundTap-1.0.0.stu')] }]);
+    releases([{ tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu')] }]);
     h.done = { uri: 'file:///cache/SoundTap-1.0.0.stu', status: 503 };
     await expect(fetchStu(() => undefined)).rejects.toThrow('GitHub 503');
   });
 
   it('fails when the download stops', async () => {
-    releases([{ assets: [asset('SoundTap-1.0.0.stu')] }]);
+    releases([{ tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu')] }]);
     h.done = undefined;
     await expect(fetchStu(() => undefined)).rejects.toThrow('download stopped');
   });
