@@ -137,7 +137,7 @@ func airplayVolumePercent(payload string) (int, bool) {
 	first, _, _ := strings.Cut(payload, ",")
 
 	decibels, err := strconv.ParseFloat(strings.TrimSpace(first), 64)
-	if err != nil {
+	if err != nil || math.IsNaN(decibels) { // "nan" parses, but names no level
 		return 0, false
 	}
 
