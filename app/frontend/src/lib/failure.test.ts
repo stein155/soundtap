@@ -86,6 +86,7 @@ describe('refused', () => {
     expect(refused(answer(500, { error: 'x' }))).toBe(false);
     expect(refused(new TypeError('Failed to fetch'))).toBe(false);
     expect(refused({ status: '404' })).toBe(false);
+    expect(statusOf(answer(400, { error: 'x' }))).toBe(400);
     expect(statusOf({ status: '400' })).toBeUndefined();
   });
 });
