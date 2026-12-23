@@ -282,6 +282,7 @@ def main() -> None:
     if POST_ENV_RESET:
         check_post_env_reset(out)
     check_spl(out, mlo)
+    check_spl_wdt_stop(out, config)
     print(f"U-Boot RAM properties passed: raw-vector USB-Net SPL {len(mlo)}/{SPL_SIZE_LIMIT} bytes "
           f"at {SPL_TEXT_BASE:#x}; legacy uImage {len(image)}/{DRAM_IMAGE_CAP} bytes load/entry "
           f"{UBOOT_LOAD_ADDRESS:#x}; {BOOTCOMMAND!r} env-free bootcmd and RNDIS USB Ethernet")
@@ -593,6 +594,29 @@ def check_spl(out: Path, mlo: bytes) -> None:
     if ".text" not in size or ".bss" not in size:
         msg = "missing SPL size report"
         raise SystemExit(msg)
+
+
+def check_spl_wdt_stop(out: Path, config: str) -> None:
+    """Check the RAM SPL stops WDT1 at its handoff exactly when its U-Boot neither feeds nor stops it.
+
+    am335x-bringup.patch calls hw_watchdog_disable() from board_init_r() for a netconsole
+    build without WATCHDOG_AUTOSTART (the ST10 kernel install, the no-watchdog lab builds);
+    every other build must keep the timer the SPL armed. hw_watchdog_init() also calls it,
+    from spl_soc_init(), so only the call inside board_init_r() counts.
+    """
+    disasm = (out / "spl-disasm.txt").read_text()
+    board_init_r = re.search(r"<board_init_r>:(.*?)(?:\n\n|\Z)", disasm, re.DOTALL)
+    if not board_init_r:
+        msg = "SPL lost board_init_r"
+        raise SystemExit(msg)
+    stops = "<hw_watchdog_disable>" in board_init_r.group(1)
+    unwatched = ("CONFIG_NETCONSOLE=y" in config and "CONFIG_WATCHDOG=y" in config
+                 and "# CONFIG_WATCHDOG_AUTOSTART is not set" in config)
+    if stops != unwatched:
+        msg = ("SPL does not stop WDT1 before an unwatched U-Boot" if unwatched
+               else "SPL stops WDT1 before a U-Boot that keeps the watchdog")
+        raise SystemExit(msg)
+
 
 if __name__ == "__main__":
     main()
