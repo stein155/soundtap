@@ -123,7 +123,7 @@ What soundtapd did as root, and where it went:
 | (a) permissions, set by init every boot | `/dev/watchdog*`, keypad and buttons (`/dev/input/event*`, `/dev/shelby-keypad`), IR (`/dev/lirc0`, `/dev/ir`), SPI (`/dev/spidev*`: the ST20 panels, the codec loader), `/dev/i2c-*`, `/dev/ttyS0` (the ST20 BCO's and the ST300 processor's serial link), ALSA `/dev/snd/*`, the stock lamps and panel | group `soundtapd`, 0660 |
 | | `/dev/mtd*` (readback, `fw_printenv`, the serial, the Wi-Fi calibration) | group `soundtapd`, 0640: read only |
 | | the lamps' `brightness` and `trigger`, GPIO `export`/`unexport`, the attributes of every line init exported (amplifier, mute), pstore's records | group or owner `soundtapd` |
-| | `/run`, `/run/soundtap`, `/mnt/nv` | root's, group `soundtapd`, 1775: soundtapd adds its own entries (pid files, wpa_supplicant's and hostapd's control directories, `wifi.conf*`) and cannot touch root's. `ntp-servers`, `lan-net.{eth0,wlan0,wlan1}`, `/tmp/resolv.conf` and libubootenv's lock are root's and group-writable, since root's and soundtapd's DHCP both write them; `lan-allow.sh` empties its state instead of removing it |
+| | `/run`, `/run/soundtap`, `/mnt/nv` | root's, group `soundtapd`, 1775: soundtapd adds its own entries (pid files, wpa_supplicant's and hostapd's control directories, `wifi.conf*`) and cannot touch root's. `ntp-servers`, `lan-net.{eth0,wlan0,wlan1}`, `/tmp/resolv.conf` and libubootenv's lock are root's and group-writable, since root's and soundtapd's DHCP both write them; so is the boot trace `/mnt/nv/soundtap-boot.log`, where soundtapd adds a Wi-Fi join and the reboot of an ST20 trial boot; `lan-allow.sh` empties its state instead of removing it |
 | | `/mnt/nv/soundtap` (except init's boot logs), and `/run/audio-bin/app`, where soundtapd runs, off root's PATH | soundtapd's |
 | | `/mnt/nv/spotify`, `/run/soundtap/spotify` (librespot's), `/run/soundtap/snapserver` (snapcast:soundtapd 2770, so soundtapd seeds and keeps `server.json`) | made and handed over by init; soundtapd no longer chowns |
 | | the firmware loader's search path and the WiLink's regional board configuration | init sets the path to `/run/soundtap-root/firmware`, where `soundtap-root wifi-board` links the region's file at boot ([ADR 0047](0047-wilink8-firmware-and-conf.md)); soundtapd writes neither |
@@ -170,8 +170,8 @@ it as root) soundtapd does every step itself, as before.
 
 Every boot init hands soundtapd what on `/mnt/nv` is not its own yet (`migrate_nv_owner`): the first
 boot after the update chowns the state every earlier build left root's
-([ADR 0120](0120-on-box-state-migrates.md)); later boots find nothing and write nothing there. No
-format changes.
+([ADR 0120](0120-on-box-state-migrates.md)); later boots find nothing and write nothing there. The boot trace stays init's and is made
+`root:soundtapd` 0664 every boot. No format changes.
 
 ### Logs are bounded in RAM, and children are rate-capped
 

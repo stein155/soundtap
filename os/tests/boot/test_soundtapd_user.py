@@ -156,6 +156,8 @@ class MigrateNVOwner(unittest.TestCase):
 
     def test_a_trace_flash_cannot_take_does_not_stop_the_boot(self) -> None:
         """With /mnt/nv full or read-only and no trace, the hand-over goes on past it."""
+        if os.geteuid() == 0:
+            self.skipTest("a read-only directory does not stop root")
         with tempfile.TemporaryDirectory() as d:
             init = InitScript(d)
             for cmd in ("chown", "chgrp", "chmod"):
