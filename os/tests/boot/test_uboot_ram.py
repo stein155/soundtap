@@ -188,23 +188,41 @@ class UBootRamCheckTest(unittest.TestCase):
         self.assertIn("cyclic_unregister(c);", bound)
         self.assertIn("get_timer(rom_usb_host_wait_start) >= ROM_USB_HOST_WAIT_MS", bound)
         self.assertIn("reset_cpu();", bound)
-        probe = patch.split(guard + "+\t{\n+\t\tint ret = usb_gadget_register_driver(&priv->eth_driver);", 1)[1]
+        probe = patch.split(guard + "+\t{\n+\t\tint ret;\n", 1)[1]
         probe = probe.split("+#else\n \treturn usb_gadget_register_driver(&priv->eth_driver);\n+#endif\n", 1)[0]
+        # The timer comes first, so a gadget that fails to register resets too, and only once.
+        self.assertLess(probe.index("if (!rom_usb_host_wait_armed) {"),
+                        probe.index("cyclic_register(&rom_usb_host_wait,"))
+        self.assertLess(probe.index("cyclic_register(&rom_usb_host_wait,"),
+                        probe.index("ret = usb_gadget_register_driver(&priv->eth_driver);"))
         self.assertLess(probe.index("if (ret)"), probe.index("usb_gadget_disconnect(priv->ethdev.gadget);"))
-        self.assertLess(probe.index("usb_gadget_disconnect(priv->ethdev.gadget);"),
-                        probe.index("cyclic_register(&rom_usb_host_wait, rom_usb_host_wait_check,"))
-        # Only a frame addressed to the board counts: a host's own DHCP or IPv6 chatter on the
+        # Only a frame sent to the board's own MAC counts: a host's own DHCP or IPv6 chatter on the
         # gadget is broadcast or multicast and must not keep a board that has no loader.
         recv = patch.split("static int usb_eth_recv(", 1)[1].split("\n \t\t\treturn ethdev->rx_req->length;", 1)[0]
-        self.assertIn("+\t\t\t    !is_multicast_ethaddr(*packetp))\n+\t\t\t\trom_usb_host_heard = true;\n", recv)
+        self.assertIn("+\tstruct eth_pdata *pdata = dev_get_plat(dev);\n", recv)
+        self.assertIn("+\t\t\tif (!memcmp(*packetp, pdata->enetaddr, ETH_ALEN))\n+\t\t\t\trom_usb_host_heard = true;\n", recv)
 
-    def test_ram_spl_stops_wdt1_without_autostart(self) -> None:
-        """A RAM SPL built without WATCHDOG_AUTOSTART stops the WDT1 that spl_soc_init() armed."""
+    def test_ram_spl_stops_wdt1_at_the_handoff_of_an_unwatched_build(self) -> None:
+        """A netconsole RAM SPL without WATCHDOG_AUTOSTART stops WDT1 only as it hands off to U-Boot.
+
+        WDT1 still bounds the SPL's own fetch of u-boot.img, and a RAM U-Boot without netconsole
+        (the NAND boot test) keeps the timer running into the kernel, as the product SPL's does.
+        """
         patch = (ROOT / "os/bootloader/uboot/am335x-bringup.patch").read_text()
-        after = patch.split(" \t\tspl_soc_init();\n", 1)[1].split("+#endif\n", 1)[0]
+        before = patch.split(" \tspl_board_prepare_for_boot();\n", 1)[0].rsplit("@@", 1)[1]
         self.assertIn("+#if defined(CONFIG_AM33XX) && defined(CONFIG_SPL_USB_ETHER) && \\\n"
-                      "+\tdefined(CONFIG_WATCHDOG) && !defined(CONFIG_WATCHDOG_AUTOSTART)\n", after)
-        self.assertIn("+\thw_watchdog_disable();\n", after)
+                      "+\tdefined(CONFIG_WATCHDOG) && !defined(CONFIG_WATCHDOG_AUTOSTART) && \\\n"
+                      "+\tdefined(CONFIG_NETCONSOLE)\n", before)
+        self.assertIn("+\thw_watchdog_disable();\n+#endif\n", before)
+        self.assertEqual(patch.count("+\thw_watchdog_disable();\n"), 1)
+
+    def test_product_u_boot_has_no_netconsole(self) -> None:
+        """The 60 s host bound and the D+ change in ether.c are keyed on netconsole: the product never has it.
+
+        The product U-Boot runs the USB-stick recovery, which writes NAND for minutes with no USB host.
+        """
+        config = (ROOT / "os/package/soundtap-bootloaders/configs/uboot.config").read_text()
+        self.assertIn("# CONFIG_NETCONSOLE is not set\n", config)
 
     def test_spl_pid_hunk_keeps_u_boot_product_fallback(self) -> None:
         """A patch only the cross build applies, so its structure is read as text."""
