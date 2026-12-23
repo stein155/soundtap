@@ -13,7 +13,6 @@ export const PREF = {
   theme: 'soundtap-theme',
   device: 'soundtap.device',
   rooms: 'soundtap.rooms',
-  swipeTip: 'soundtap.swipe-tip',
 } as const;
 
 // Read at start as well, though not a page preference: the app's last gateway (Gateway.tsx),

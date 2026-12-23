@@ -54,10 +54,7 @@ export function usePolling(
       if (!live || devicesRev === undefined || devicesRev !== devicesWant) devices();
     }, DEVICES_MS);
     const b = setInterval(oneAtATime(loadState), STATE_MS);
-    const c = setInterval(
-      oneAtATime(async () => loadGroups()),
-      GROUPS_MS
-    );
+    const c = setInterval(oneAtATime(loadGroups), GROUPS_MS);
     const pending = householdRef.current.timers;
     return () => {
       clearInterval(a);

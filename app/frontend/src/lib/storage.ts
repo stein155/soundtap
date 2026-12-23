@@ -39,5 +39,4 @@ export const PREF = {
   theme: 'soundtap-theme',
   device: 'soundtap.device',
   rooms: 'soundtap.rooms',
-  swipeTip: 'soundtap.swipe-tip',
 } as const;

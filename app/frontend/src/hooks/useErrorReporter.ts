@@ -88,6 +88,7 @@ export function useErrorReporter(): ErrorReporter {
     [dismiss]
   );
   // A toast that no longer holds, taken down early, unless another has replaced it since.
+  // Its timer may run on: it only clears what shows, and notify and failed restart it.
   const withdraw = useCallback((text: string) => {
     setMessage((shown) => (shown === text ? '' : shown));
   }, []);
