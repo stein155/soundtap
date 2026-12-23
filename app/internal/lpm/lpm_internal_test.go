@@ -55,6 +55,41 @@ func TestLPMFramesResync(t *testing.T) {
 	}
 }
 
+// The checksum, a XOR of words, holds for every rotation of a frame, so a byte lost between
+// two equal frames (the processor's health asks, one every few seconds or every second
+// once it misses answers) once left the reader on a rotation of them for as long as they
+// came: on 2026-12-23 it read them as op 0x07 from 0x00, answered none, and the processor
+// gave the module up (ST300 bar reboots while leading multiroom). Wherever the byte goes
+// missing, every frame read after it must still be a health ask from the processor.
+func TestLPMFramesAfterALostByte(t *testing.T) {
+	t.Parallel()
+
+	ask := make([]byte, 4)
+	binary.BigEndian.PutUint32(ask, 7) // as the ST300's processor sends it
+
+	health := lpmFrame(lpmModule, lpmHealthAsk, ask)
+	health[0] = lpmProcessor<<lpmAddrBits | lpmModule
+	binary.LittleEndian.PutUint32(health[lpmFrameLen-4:], lpmChecksum(health))
+
+	for lost := range lpmFrameLen {
+		stream := slices.Concat(health, health[:lost], health[lost+1:], health, health, health)
+
+		var frames [][]byte
+
+		_ = lpmFrames(bytes.NewReader(stream), func(frame []byte) { frames = append(frames, frame) })
+
+		for _, frame := range frames {
+			if frame[1] != lpmHealthAsk || lpmSender(frame) != lpmProcessor {
+				t.Fatalf("byte %d lost: read op %#x from %d, want health asks from the processor", lost, frame[1], lpmSender(frame))
+			}
+		}
+
+		if len(frames) < 4 {
+			t.Fatalf("byte %d lost: %d frames read, want the first and at least the last three", lost, len(frames))
+		}
+	}
+}
+
 func TestLPMVolumeFrameAndMixerHandOver(t *testing.T) {
 	t.Parallel()
 
