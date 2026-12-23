@@ -81,8 +81,8 @@ let now: Record<string, unknown> = {};
 let away = false;
 
 // A logo. Node's Response hands out Node's Blob, which jsdom's FileReader refuses as not its
-// own: the picture would never be read, and so be asked for again. On the phone, fetch and
-// FileReader are React Native's, one pair; here the picture is jsdom's Blob.
+// own; covers.ts takes that for a picture that did not come, keeps none and asks again. On the
+// phone, fetch and FileReader are React Native's, one pair; here the picture is jsdom's Blob.
 const logo = () =>
   Object.assign(new Response(null, { headers: { 'Content-Type': 'image/png' } }), {
     blob: async () => Promise.resolve(new Blob(['png'], { type: 'image/png' })),
