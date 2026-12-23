@@ -22,6 +22,7 @@ export interface Household {
   // Polls overlap (a slow speaker takes up to the request deadline, longer than a poll):
   // only the newest one may land, or a late old answer overwrites a fresh one. Counted per
   // speaker, so a push or a read about one room does not drop the answer about another.
+  // Changed in place, never replaced: a poll in flight holds this record.
   stateSeq: Record<string, number>;
   groupsSeq: number;
   devicesSeq: number;

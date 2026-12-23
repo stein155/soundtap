@@ -15,7 +15,7 @@ const write = async (key: string, value: unknown, targets: Room[]) =>
     targets.map(async (r) =>
       saveSettings({ [key]: value }, speakerArg(r)).then(
         () => {
-          // The home page's copy of this speaker's settings (its group volume) follows.
+          // The page's held copy of this speaker's settings follows.
           refreshHeld('settings', speakerArg(r));
           return null;
         },

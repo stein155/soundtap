@@ -45,14 +45,19 @@ export function clockText(at: Date, hour12: boolean): string {
   return `${hour}:${String(at.getMinutes()).padStart(2, '0')}`;
 }
 
-// The preview's time, moved on while the page stays open; a few seconds late at most.
-function useClock(): Date {
+// The standby screen as it shows now, moved on while the page stays open; a few seconds
+// late at most.
+function ClockPreview({ hour12 }: { readonly hour12: boolean }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 5000);
     return () => clearInterval(id);
   }, []);
-  return now;
+  return (
+    <View aria-hidden style={s.preview}>
+      <Text style={s.time}>{clockText(now, hour12)}</Text>
+    </View>
+  );
 }
 
 // The ST20 standby screen: the time alone, as stock's, in the zone of the browser that
@@ -67,15 +72,10 @@ export function DisplaySettings({
 }): ReactElement {
   const { t } = useI18n();
   const clockOn = !config.clockOff;
-  const now = useClock();
   return (
     <>
       <Note intro>{t('displayIntro')}</Note>
-      {clockOn && (
-        <View aria-hidden style={s.preview}>
-          <Text style={s.time}>{clockText(now, config.hour12)}</Text>
-        </View>
-      )}
+      {clockOn && <ClockPreview hour12={config.hour12} />}
       <SetMenu>
         <SetSwitch
           icon="clock"
