@@ -12,6 +12,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - An alarm or a name you changed but did not save no longer shows as if the speaker had it. The speaker's settings now show the saved one until you tap Save. Before, the alarm's row could say "07:00" for an alarm that would never go off.
 - In the SoundTap app on a phone, the keyboard no longer covers what you type or the button under it, such as the Wi-Fi password and Connect. The page now ends above the keyboard, and the player makes way for it.
 - In the SoundTap app on a phone, "Search TuneIn" now opens with the cursor in the field and the keyboard up. Before, you had to tap the field as well.
+- In the SoundTap app on a phone, the list of Wi-Fi networks now starts at the top of its page. Before, it stood halfway down the screen.
 
 ## [v0.1.0-alpha.44] - 2026-12-23
 

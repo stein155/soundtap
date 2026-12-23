@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import {
-  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -12,10 +11,11 @@ import {
 } from 'react';
 import { View } from 'react-native';
 
-// The app's portal (portal.tsx): the host draws what each Portal hands it, in the order
-// they came, as the web's portals append to their element: a page opened from a page draws
-// after it instead of over it. The Portal's owner keeps rendering it, so what it draws
-// keeps its state across the move.
+// The app's portal (portal.tsx): the host keeps what each Portal hands it, in the order they
+// came, and shows the last: a page opened from a page. The one it came from has nothing left
+// to show, but stretched all the same (fill), and pushed the open page down by half of what
+// was free. The Portal's owner keeps rendering it, so what it draws keeps its state across
+// the move.
 export interface PortalLayer {
   readonly set: (key: string, node: ReactNode) => void;
 }
@@ -63,8 +63,10 @@ export function PortalHost({
   }, [onLayer]);
   return (
     <View style={hidden ? hide : fill}>
-      {[...nodes].map(([key, node]) => (
-        <Fragment key={key}>{node}</Fragment>
+      {[...nodes].map(([key, node], i) => (
+        <View key={key} style={i === nodes.size - 1 ? fill : hide}>
+          {node}
+        </View>
       ))}
     </View>
   );
