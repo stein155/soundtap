@@ -171,7 +171,8 @@ const bodyReadTimeout = 30 * time.Second
 // unread (up to 256 KiB) before it answers, with no deadline of its own, so a GET or a
 // refused write announcing a body that never comes would hold its connection for good,
 // and the connection limit evicts only idle ones. Guard sets the window of a write it
-// lets through afresh.
+// lets through afresh. Not http.Server.ReadTimeout: a read deadline that passes cancels the
+// request, and an event stream or a press wait without a body has to outlive any window.
 func BodyDeadline(next http.Handler) http.Handler {
 	return bodyDeadline(next, bodyReadTimeout)
 }
