@@ -106,9 +106,9 @@ fi
 
 NAND_INSTALL=${SOUNDTAP_UBOOT_NAND_INSTALL:-}
 if [ "${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}" = 1 ]; then
-  # The boot delay stays at the default. -1 was copied in from the NAND install block,
-  # where it stops a half-installed board sitting at a prompt nobody can see; here it
-  # buys nothing and the checker is right to refuse it.
+  # No -1 here: it was copied in from the NAND install block, where it stops a
+  # half-installed board sitting at a prompt nobody can see; here it buys nothing and the
+  # checker is right to refuse it. Like every netconsole build this one boots at -2.
   INSTALL_CONFIG='--enable CMD_MEMORY --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_SLEEP --disable ENV_IS_IN_FAT --enable ENV_IS_NOWHERE'
 fi
 if [ "${NAND_INSTALL}" = 1 ]; then
@@ -220,7 +220,7 @@ NAND_WRITE=${SOUNDTAP_UBOOT_NAND_SCRIPT:-}${SOUNDTAP_UBOOT_NAND_BLOB:-}
 # (usb_eth_stop -> usb_gadget_disconnect), so whether the host hears RU-complete afterwards
 # is unproven; a run it does not hear is unconfirmed, never done.
 if [ -n "${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ]; then
-  # BOOTDELAY stays 0: this build *is* its bootcmd.
+  # BOOTDELAY is -2 like every netconsole build's: this build *is* its bootcmd.
   sc_len=${SOUNDTAP_UBOOT_NAND_SCRIPT%%:*}
   sc_crc=${SOUNDTAP_UBOOT_NAND_SCRIPT#*:}
   sc_ok=1
@@ -281,6 +281,11 @@ export MINIMAL_INIT_CONFIG
 # the kernel takes it over with omap_wdt.early_enable.
 [ "${SOUNDTAP_UBOOT_NAND_BOOT:-}" = 1 ] && MINIMAL_INIT_CONFIG="--enable USB_HOST --enable USB_STORAGE --enable FS_FAT --disable FAT_WRITE --disable WATCHDOG_AUTOSTART"
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable NETCONSOLE --enable CMD_SLEEP --enable CMD_MEMORY"
+# A netconsole build is a ROM-USB session: nobody is at the other end of UART0 on any model
+# (ADR 0009), and it has no environment to say -2. At bootdelay 0 one stray byte there stops
+# autoboot at a prompt, where WATCHDOG_AUTOSTART feeds WDT1 for good and the gadget never
+# comes up until the power is cut (W45). Boot without reading the console.
+[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && [ "${NAND_INSTALL}" != 1 ] && BOOTDELAY=-2
 # Netconsole comes up so the loader has a gadget to attach to and we hear RU-start, and
 # goes to nulldev for the transfer itself. Three shapes were tried on the board:
 #

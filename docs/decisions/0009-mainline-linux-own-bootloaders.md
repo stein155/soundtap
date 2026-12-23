@@ -58,7 +58,8 @@ same shape: SoundTap's own SPL, U-Boot, kernel and rootfs, and no Bose boot code
   unchanged. Its built-in default stays `CONFIG_BOOTDELAY=0`, which an environment rebuilt
   without the entry falls back to, and its board code still sets -2 at run time on the ST300,
   the Lifestyle 650 and the adapter. The way back to Bose puts Bose's `bootdelay=1` back, through
-  the Updates page and on the USB stick.
+  the Updates page and on the USB stick. The RAM U-Boots of a ROM-USB session have no
+  environment, so they are built with `CONFIG_BOOTDELAY=-2` (W45).
 - The installer and soundtapd treat every model alike: the same slot selection, recipes, boot
   confirmation and way back to stock (a stock package through `/api/firmware`, or on a stick).
 - SoundTap's U-Boot carries the owner's recovery, a USB stick at power-on

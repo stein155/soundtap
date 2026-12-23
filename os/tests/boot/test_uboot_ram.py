@@ -442,7 +442,7 @@ class CheckerRunTest(unittest.TestCase):
         config = GOOD_CONFIG.replace('CONFIG_BOOTCOMMAND="true"', 'CONFIG_BOOTCOMMAND="' + bootcommand.replace('"', '\\"') + '"')
         config += "".join(f"CONFIG_{name}=y\n" for name in ("HUSH_PARSER", "CRC32_VERIFY", "CMD_CRC32", "CMD_TFTPBOOT", "CMD_SOURCE",
                                                           "LEGACY_IMAGE_FORMAT", "CMD_NAND_TRIMFFS", "CMD_ITEST", "CMD_SETEXPR"))
-        config += "CONFIG_NETCONSOLE=y\n"
+        config = config.replace("CONFIG_BOOTDELAY=0\n", "CONFIG_BOOTDELAY=-2\n") + "CONFIG_NETCONSOLE=y\n"
         return self.check({"SOUNDTAP_UBOOT_NAND_BLOB": "1", **(env or {})}, config=config)
 
     def test_the_generic_restore_bootcmd_is_the_one_the_builder_makes(self) -> None:
@@ -500,10 +500,21 @@ class CheckerRunTest(unittest.TestCase):
 
     def test_a_netconsole_build_needs_cyclic_for_its_host_bound(self) -> None:
         """Without CYCLIC, a ROM-USB session build would wait for its host for good again (W45)."""
-        config = GOOD_CONFIG + "CONFIG_NETCONSOLE=y\n"
+        config = GOOD_CONFIG.replace("CONFIG_BOOTDELAY=0\n", "CONFIG_BOOTDELAY=-2\n") + "CONFIG_NETCONSOLE=y\n"
         self.assertEqual(self.check(config=config)[0], 0)
         code, out = self.check(config=config.replace("CONFIG_CYCLIC=y\n", ""))
         self.assertEqual((code, out.strip()), (1, "missing CONFIG_CYCLIC=y"))
+
+    def test_a_netconsole_build_never_reads_uart0_before_its_bootcmd(self) -> None:
+        """At bootdelay 0 a stray byte on UART0 stopped a ROM-USB session at a prompt for good (W45)."""
+        config = GOOD_CONFIG + "CONFIG_NETCONSOLE=y\n"
+        code, out = self.check(config=config)
+        self.assertEqual((code, out.strip()), (1, "missing CONFIG_BOOTDELAY=-2"))
+        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        netconsole = re.search(r"^(\[ -n \"[^\"]*\" \]) && MINIMAL_INIT_CONFIG=\"\$\{MINIMAL_INIT_CONFIG\} --enable NETCONSOLE ",
+                               script, re.MULTILINE)
+        self.assertIsNotNone(netconsole)
+        self.assertIn(netconsole.group(1) + ' && [ "${NAND_INSTALL}" != 1 ] && BOOTDELAY=-2\n', script)
 
     def test_post_env_reset_must_be_in_board_init_r(self) -> None:
         """With the post-env reset on, board_init_r must call reset_cpu."""

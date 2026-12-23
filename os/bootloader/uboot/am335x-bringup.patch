@@ -589,7 +589,7 @@ index 2be7b73e..07fda2b5 100644
  #endif
  	return spl_net_load_image(spl_image, bootdev);
 diff --git a/drivers/usb/gadget/ether.c b/drivers/usb/gadget/ether.c
-index 7973927e..335ca0c7 100644
+index 7973927e..79f806b3 100644
 --- a/drivers/usb/gadget/ether.c
 +++ b/drivers/usb/gadget/ether.c
 @@ -23,6 +23,15 @@
@@ -706,7 +706,7 @@ index 7973927e..335ca0c7 100644
  	if (!is_eth_addr_valid(dev_addr)) {
  		pr_err("Need valid 'usbnet_devaddr' to be set");
  		return -EINVAL;
-@@ -2499,7 +2541,37 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2499,7 +2541,36 @@ static int usb_eth_probe(struct udevice *dev)
  	priv->eth_driver.disconnect	= eth_disconnect;
  	priv->eth_driver.suspend	= eth_suspend;
  	priv->eth_driver.resume		= eth_resume;
@@ -730,10 +730,9 @@ index 7973927e..335ca0c7 100644
 +			return ret;
 +		/*
 +		 * Binding pulls D+ up, here at board init, but EP0 is only
-+		 * serviced inside usb_eth_start(), seconds later. A host that
-+		 * enumerates the deaf gadget meanwhile can give up on the
-+		 * port for good (W45). Stay off the bus until usb_eth_start()
-+		 * connects and services it.
++		 * serviced inside usb_eth_start(), seconds later, so the host
++		 * failed to enumerate the deaf gadget on every start. Stay off
++		 * the bus until usb_eth_start() connects and services it.
 +		 */
 +		usb_gadget_disconnect(priv->ethdev.gadget);
 +		return 0;

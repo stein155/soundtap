@@ -330,8 +330,10 @@ def check_base_config(config: str) -> None:
         "CONFIG_SPL_SYS_MALLOC_F_LEN=0x2000", "# CONFIG_SPL_SYS_MALLOC is not set",
         "CONFIG_USB_ETHER=y", "CONFIG_USB_ETH_RNDIS=y", "CONFIG_CMD_DHCP=y",
         'CONFIG_SYS_PROMPT="SoundTap> "',
-        # The install build must never autoboot: it exists to be typed at.
-        "CONFIG_BOOTDELAY=-1" if NAND_INSTALL else "CONFIG_BOOTDELAY=0",
+        # The install build must never autoboot: it exists to be typed at. A netconsole build
+        # (a ROM-USB session) must not read UART0, where a stray byte left it at a prompt (W45).
+        "CONFIG_BOOTDELAY=-1" if NAND_INSTALL else
+        "CONFIG_BOOTDELAY=-2" if "CONFIG_NETCONSOLE=y" in config else "CONFIG_BOOTDELAY=0",
         # Every build but the product one must be unsteerable: nothing in mtd5 may change
         # what it does. The product build is the opposite -- mtd5 is this board's slot
         # selector -- and it must have exactly one backing store, or U-Boot has more than
