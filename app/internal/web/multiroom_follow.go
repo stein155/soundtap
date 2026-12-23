@@ -240,24 +240,12 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 const followResolveTimeout = 2 * time.Second
 
 // followRefusal says why this speaker may not follow host. It returns the host to follow,
-// a .local name as its address (followAddress), then a status and a message; status 0
+// a .local name as its address (followHost), then a status and a message; status 0
 // means no refusal.
 func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (string, int, string) {
-	if host != "" && (!followHostOK.MatchString(host) || !s.peerNet.followTargetAllowed(host) || s.ownName(ctx, host)) {
-		return host, http.StatusBadRequest, "invalid host"
-	}
-
-	if host != "" && s.resolvesToSelf(ctx, host) {
-		return host, http.StatusBadRequest, "invalid host"
-	}
-
-	host, ok := s.followAddress(ctx, host)
-	if !ok {
-		return host, http.StatusBadGateway, "leader name did not resolve"
-	}
-
-	if host != "" && !s.peerNet.followTargetAllowed(host) {
-		return host, http.StatusBadRequest, "invalid host"
+	host, code, msg := s.followHost(ctx, host)
+	if code != 0 {
+		return host, code, msg
 	}
 
 	if leaderID != "" && !leaderIDOK.MatchString(leaderID) {
@@ -279,6 +267,33 @@ func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (stri
 	}
 
 	return host, 0, ""
+}
+
+// invalidHost refuses a follow target that is no peer of this speaker.
+const invalidHost = "invalid host"
+
+// followHost checks the host to follow and returns it, a .local name as its address
+// (followAddress), with a status and a message as followRefusal does.
+func (s *Server) followHost(ctx context.Context, host string) (string, int, string) {
+	if host == "" {
+		return host, 0, ""
+	}
+
+	if !followHostOK.MatchString(host) || !s.peerNet.followTargetAllowed(host) || s.ownName(ctx, host) ||
+		s.resolvesToSelf(ctx, host) {
+		return host, http.StatusBadRequest, invalidHost
+	}
+
+	addr, ok := s.followAddress(ctx, host)
+	if !ok {
+		return host, http.StatusBadGateway, "leader name did not resolve"
+	}
+
+	if !s.peerNet.followTargetAllowed(addr) {
+		return addr, http.StatusBadRequest, invalidHost
+	}
+
+	return addr, 0, ""
 }
 
 // followAddress is a .local host as its address, and any other host as it is. Only avahi

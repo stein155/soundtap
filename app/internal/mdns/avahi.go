@@ -182,17 +182,17 @@ func LookupHost(ctx context.Context, addr, name string) (netip.Addr, error) {
 
 	var (
 		iface, proto, aproto int32
-		host, ip             string
+		host, address        string
 		flags                uint32
 	)
 
 	err = conn.Object(avahiName, "/").CallWithContext(ctx, avahiServer+".ResolveHostName", 0,
-		ifaceAny, protoAny, name, protoIPv4, noFlags).Store(&iface, &proto, &host, &aproto, &ip, &flags)
+		ifaceAny, protoAny, name, protoIPv4, noFlags).Store(&iface, &proto, &host, &aproto, &address, &flags)
 	if err != nil {
 		return netip.Addr{}, fmt.Errorf("mdns: resolve %s: %w", name, err)
 	}
 
-	got, err := netip.ParseAddr(ip)
+	got, err := netip.ParseAddr(address)
 	if err != nil || !got.Is4() {
 		return netip.Addr{}, fmt.Errorf("mdns: %s %w", name, errNoIPv4)
 	}
