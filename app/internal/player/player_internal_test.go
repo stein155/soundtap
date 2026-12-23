@@ -610,3 +610,28 @@ func TestRunPlayerHandsASlowStationToFFmpeg(t *testing.T) {
 		t.Fatalf("read-ahead tried %d times, want 2", calls)
 	}
 }
+
+// A station listed at a loopback address must not reach ffmpeg when the read-ahead gives
+// it up: ffmpeg would open it itself and GET the speaker's own loopback services.
+func TestRunPlayerRefusesALoopbackStation(t *testing.T) {
+	t.Parallel()
+
+	const station = "http://127.0.0.1:1/live"
+
+	cfg := testConfig()
+	cfg.readAhead = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return nil, os.ErrDeadlineExceeded // handed on to ffmpeg, as a slow station is
+	})}
+
+	spawns := fakeDecoder(t, cfg, `echo $$ > "$PIDFILE"; exec sleep 30`)
+	cfg.resolve = nil // the real check, not the test's pass-through
+
+	speakerState := startPlayerWith(t, answering(station), cfg)
+
+	err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl", "/v1/playback/station/s12345", "Radio", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	noSpawn(t, spawns, retryBackoffMin+5*time.Second)
+}

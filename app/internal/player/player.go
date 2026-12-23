@@ -799,7 +799,8 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	if feed == nil {
 		input, err = l.followRedirects(ctx, url)
 		if err != nil {
-			l.log.Warn("refusing a stream that is not a media URL", "src", src, "url", safehttp.LogURL(url))
+			l.log.Warn("refusing a stream that is not a media URL", "src", src, "url", safehttp.LogURL(url),
+				"err", err)
 			l.openErr = err
 			l.fail(playGen, failReason(err))
 
