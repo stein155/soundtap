@@ -98,12 +98,15 @@ jobs:
           MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
         # msstore keeps the secret in the Linux keyring (libsecret), which a runner does not have:
         # without one, reconfigure signs in and then fails saving it. A throwaway gnome-keyring in
-        # its own D-Bus session, whose address only this step's shell has, gives it one. The script
-        # stays plain lines, not a quoted bash -c, so that actionlint's shellcheck reads it.
+        # its own D-Bus session, whose address only this step's shell has, gives it one; the bus
+        # stops with the step, and the keyring with it. The script stays plain lines, not a quoted
+        # bash -c, so that actionlint's shellcheck reads it.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends gnome-keyring libsecret-1-0 dbus-x11 >/dev/null
-          eval "$(dbus-launch --sh-syntax)"
+          bus=$(dbus-launch --sh-syntax)
+          eval "$bus"
+          trap 'kill "$DBUS_SESSION_BUS_PID" || true' EXIT
           echo -n throwaway | gnome-keyring-daemon --unlock --components=secrets >/dev/null
           msstore reconfigure --tenantId "$MS_STORE_TENANT_ID" --sellerId "$MS_STORE_SELLER_ID" \
             --clientId "$MS_STORE_CLIENT_ID" --clientSecret "$MS_STORE_CLIENT_SECRET"

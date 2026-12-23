@@ -133,7 +133,7 @@ class ReleaseShapeTest(unittest.TestCase):
 
     def test_release_publishes_the_build_of_this_commit(self) -> None:
         """Release downloads the candidate the Build run made from this very commit."""
-        self.assertEqual(job_of(release, "release").splitlines().count("        run: tools/release/draft.sh"), 1)
+        self.assertEqual(release.splitlines().count("        run: tools/release/draft.sh"), 1)
         self.assertIn('gh run download "${run}"', draft)
         self.assertIn("-n candidate -D dist", draft)
         self.assertIn('-w build.yml --commit "${GITHUB_SHA}"', draft)
@@ -366,7 +366,8 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("msstore publish", store)
         # msstore saves its secret through libsecret: a throwaway keyring on a session bus of the
         # step's own, its script in plain lines that actionlint's shellcheck reads, not a bash -c.
-        self.assertIn('eval "$(dbus-launch --sh-syntax)"', store)
+        self.assertIn('bus=$(dbus-launch --sh-syntax)\n          eval "$bus"\n', store)
+        self.assertIn("""trap 'kill "$DBUS_SESSION_BUS_PID" || true' EXIT""", store)
         self.assertIn("gnome-keyring-daemon --unlock --components=secrets", store)
         self.assertNotRegex(store, r"bash -\w*c ")
         self.assertNotIn("store.yml", sign)
