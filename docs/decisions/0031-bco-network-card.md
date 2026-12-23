@@ -183,12 +183,14 @@ stops playback, so a cycle needs evidence about the BCO itself:
   setup AP that received one or whose scan found one, passes. The BCO counts its AP's frames and
   probes from its own power-on, so only what they grow by while the AP runs counts. A radio that
   is fine but has its saved network out of range still finds the neighbours' networks. Where
-  there are none, with the router off, the watch cycles the BCO at the doubling threshold below
-  until it is back: the price of finding a deaf radio by what it hears. On 2026-12-23 an ST20's
+  there are none, with the router off, the watch cycles the BCO at the doubling threshold below,
+  four times at most: the price of finding a deaf radio by what it hears. On 2026-12-23 an ST20's
   radio went deaf in standby; the lease was dropped a minute later, and while a missing gateway
   counted as a pass the watch never cycled it.
 - Three failed checks in a row lead to a cycle. The threshold doubles after each cycle that did
-  not help, or that failed, up to 32; a failed cycle does not restart the Wi-Fi manager.
+  not help, or that failed; a failed cycle does not restart the Wi-Fi manager. Past 32 the BCO
+  is not cycled again until its radio hears: four cycles that brought nothing mean no network in
+  range or a radio a cycle does not mend, and more would only keep the BCO off the air.
 - There is no cycle while a BCO flash holds the watch (`/run/soundtap/bco-flash`), or with stock
   BCO firmware.
 - Before each cycle the watch logs the BCO's UART and the netdev counters. Once the link is back

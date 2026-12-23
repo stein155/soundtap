@@ -35,7 +35,10 @@ const apWatchQuiet = 6
 // address then shows where its frames stopped: at the radio, the BCO, the link or udhcpd.
 // Where the BCO counts beacons the watch also judges the radio once (judgeAP) and reports it
 // (Config.RadioHeard).
-func (m *Manager) watchAP(ctx context.Context, started time.Time) {
+//
+// base is the BCO's counters from before the AP started: it counts rx and probes from its
+// power-on, not per AP, so only what this AP adds is its own.
+func (m *Manager) watchAP(ctx context.Context, started time.Time, base apState) {
 	every := m.cfg.Timing.APWatch
 	if every <= 0 {
 		return
@@ -49,9 +52,6 @@ func (m *Manager) watchAP(ctx context.Context, started time.Time) {
 		var logged, beaconing time.Time
 
 		verdict := apUndecided
-		// The BCO counts rx and probes from its power-on, not per AP: only what this AP adds
-		// is its own.
-		base := m.readAPState()
 		networks := m.setupScanNetworks()
 
 		for sleep(ctx, every) && m.apGen.Load() == gen && exists(m.state("setup-ap")) {
@@ -110,8 +110,13 @@ func judgeAP(base, state *apState, networks int, beaconing time.Duration) apVerd
 	}
 }
 
-// grew says whether a counter rose since base.
-func grew(base, state *apState, name string) bool { return state.counter(name) > base.counter(name) }
+// grew says whether a counter rose since base. A counter base lacks, its read having failed,
+// never grew: the BCO's count since its power-on would pass for this AP's.
+func grew(base, state *apState, name string) bool {
+	before, ok := base.values[name]
+
+	return ok && state.counter(name) > before
+}
 
 // setupScanNetworks is how many networks the setup scan found: one "freq:" line in iw's
 // output for each.

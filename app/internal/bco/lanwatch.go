@@ -127,7 +127,8 @@ func NewLANWatch(home string, log *slog.Logger) LANWatch {
 }
 
 // NewLANWatch's settings on this SCM. A cycle that does not bring the radio back doubles
-// the misses before the next one, up to radioMissMax.
+// the misses before the next one; past radioMissMax the BCO is cycled no more until its radio
+// hears again.
 const (
 	lanWait         = 45 * time.Second
 	lanTries        = 2
@@ -197,7 +198,7 @@ func (w *lanRun) holdOff(ctx context.Context) {
 // *miss checks in a row: Radio's own, every RadioPolls polls, and the Wi-Fi manager's
 // Reports; a check with nothing to judge counts neither way. It returns true after such a
 // cycle. A LAN that stays dead (the router, not the BCO) doubles *miss each time, so it is
-// not cycled every minute.
+// not cycled every minute, and past radioMissMax not at all until the radio hears.
 func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 	failed := 0
 
@@ -224,6 +225,16 @@ func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 			continue
 		}
 
+		if *miss > radioMissMax {
+			// Four cycles that brought nothing: no network in range, or a radio a cycle
+			// does not mend. Cycling on would only keep the BCO off the air.
+			if failed == *miss {
+				w.Log.Warn("BCO radio still hears nothing after its power cycles; not cycling it again until it does")
+			}
+
+			continue
+		}
+
 		if w.Evidence != nil {
 			w.Log.Warn("BCO wedge evidence", "evidence", w.Evidence(ctx))
 		}
@@ -231,7 +242,7 @@ func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 		w.Log.Warn("BCO link up but the radio hears nothing, power-cycling the BCO", "checks", failed)
 
 		err := w.Cycle()
-		*miss = min(*miss*radioMissGrowth, radioMissMax)
+		*miss *= radioMissGrowth
 
 		if err != nil {
 			// Nothing was cycled: watch on, and try again only after *miss more misses.

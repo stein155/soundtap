@@ -157,6 +157,8 @@ func (m *Manager) openAP(ctx context.Context, reason, marker string) error {
 		return err
 	}
 
+	base := m.readAPState()
+
 	stopAP, err := m.startHostapd(ctx, ssid, scan)
 	if err != nil {
 		return err
@@ -171,7 +173,7 @@ func (m *Manager) openAP(ctx context.Context, reason, marker string) error {
 		m.setupMarker = marker
 	}
 
-	m.watchAP(ctx, started)
+	m.watchAP(ctx, started, base)
 
 	return nil
 }

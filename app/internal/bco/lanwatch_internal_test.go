@@ -669,6 +669,49 @@ func TestLANWatchFailedCycleRestartsNothing(t *testing.T) {
 	}
 }
 
+// A radio that hears nothing however often the BCO is cycled (no network in range, the router
+// off) is cycled four times, at 3, 6, 12 and 24 misses, and then left alone until it hears.
+func TestLANWatchStopsCyclingARadioThatNeverHears(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	var cycles atomic.Int32
+
+	reports := make(chan bool)
+	watch := wifiWatch(reports, nil, nil, func() (bool, bool) { return false, false })
+	watch.Cycle = func() error {
+		cycles.Add(1)
+
+		return nil
+	}
+
+	go watch.Run(ctx)
+
+	deaf := func(n int) {
+		for range n {
+			reports <- false
+		}
+	}
+
+	deaf(3 + 6 + 12 + 24 + 100)
+
+	if got := cycles.Load(); got != 4 {
+		t.Fatalf("cycled %d times, want 4", got)
+	}
+
+	reports <- true
+
+	deaf(3)
+
+	reports <- true // taken only once the third deaf report was judged
+
+	if got := cycles.Load(); got != 5 {
+		t.Fatalf("cycled %d times after the radio heard and failed 3 times again, want 5", got)
+	}
+}
+
 // wifiWatch is a LAN watch whose link is always there, checking radio on every poll.
 func wifiWatch(reports chan bool, cycled, restarted chan struct{}, radio func() (bool, bool)) LANWatch {
 	return LANWatch{

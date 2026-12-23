@@ -96,7 +96,7 @@ func TestSetupAPStateIsLoggedWhenItChanges(t *testing.T) {
 			RadioBusy: nil, RadioHeard: nil, Log: slog.New(slog.NewTextHandler(&out, nil)),
 		})
 
-		mgr.watchAP(t.Context(), time.Now())
+		mgr.watchAP(t.Context(), time.Now(), mgr.readAPState())
 		waitFor(t, "the first status", func() bool { return strings.Contains(out.String(), "setup AP status") })
 
 		if s := out.String(); !strings.Contains(s, "wlan1_rx_packets=12") || !strings.Contains(s, "beacons=0") ||
@@ -242,6 +242,7 @@ func TestJudgeAPByWhatItReceived(t *testing.T) {
 	healthy, deaf := stateFromLog(healthyAPLook), stateFromLog(deafAPLook)
 	fresh := stateFromLog("up=1 probes=0 rx=0 beacons=0")
 	stale := stateFromLog("up=1 probes=40 rx=40 beacons=300")
+	unread := stateFromLog("")
 
 	for _, tcase := range []struct {
 		name       string
@@ -254,6 +255,7 @@ func TestJudgeAPByWhatItReceived(t *testing.T) {
 		{"deaf, but only 12 s in", &fresh, &deaf, 0, 12 * time.Second, apUndecided},
 		{"deaf for 30 s", &fresh, &deaf, 0, apDeafAfter, apDeaf},
 		{"an earlier AP's probes", &healthy, &stale, 0, apDeafAfter, apDeaf},
+		{"a base that could not be read", &unread, &stale, 0, apDeafAfter, apDeaf},
 		{"quiet, after a scan that found networks", &fresh, &deaf, 12, apDeafAfter, apHeard},
 		{"no beacon yet", &fresh, &fresh, 12, time.Minute, apUndecided},
 	} {
@@ -317,8 +319,7 @@ func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
 
-				mgr.watchAP(ctx, time.Now())
-				synctest.Wait() // the watch has taken the counters it starts from
+				mgr.watchAP(ctx, time.Now(), mgr.readAPState())
 
 				if tcase.look != "" {
 					writeFile(t, apFile, tcase.look)

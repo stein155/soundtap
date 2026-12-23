@@ -111,7 +111,7 @@ type Timing struct {
 	Release    time.Duration // between a DHCP release and the renew after a network change
 	Watch      time.Duration // between looks at a joined station
 	Gone       time.Duration // for a stopped daemon to exit
-	APWatch    time.Duration // between looks at the setup AP's state for the log (0: none)
+	APWatch    time.Duration // between looks at the setup AP's state, for the log and the ST20's verdict (0: none)
 }
 
 // The speaker's waits (DefaultTiming).
@@ -447,7 +447,7 @@ func (m *Manager) adopt(ctx context.Context) adoption {
 
 	if m.alive(m.pid("hostapd")) && exists(m.state("setup-ap")) && exists(m.state("network-ready")) {
 		m.log.Info("setup AP already up; keeping it")
-		m.watchAP(ctx, time.Now())
+		m.watchAP(ctx, time.Now(), m.readAPState())
 		m.ensureRegulatory(ctx)
 		m.checkCountry(ctx, m.reg.Country)
 		m.problem("")
