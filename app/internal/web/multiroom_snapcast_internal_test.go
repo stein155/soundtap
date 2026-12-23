@@ -2317,6 +2317,7 @@ func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
 		"mapped.example": {netip.MustParseAddr("::ffff:" + own)},
 		"lo.example":     {netip.MustParseAddr("::1")},
 		"peer.example":   {netip.MustParseAddr("192.168.1.20")},
+		"self.local":     {netip.MustParseAddr(own)}, // not looked up twice: its address is checked
 	}
 	srv := testServer()
 	srv.homeDir = t.TempDir()
@@ -2328,7 +2329,9 @@ func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
 		return nil, errNoSuchHost
 	}
 
-	for host, want := range map[string]int{"alias.example": 400, "mapped.example": 400, "lo.example": 400} {
+	for host, want := range map[string]int{
+		"alias.example": 400, "mapped.example": 400, "lo.example": 400, "self.local": 400,
+	} {
 		if _, code, _ := srv.followRefusal(t.Context(), host, ""); code != want {
 			t.Errorf("followRefusal(%q) = %d, want %d", host, code, want)
 		}
