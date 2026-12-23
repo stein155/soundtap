@@ -168,13 +168,13 @@ func (z *supportZip) addLog(path string) {
 // readCapped reads a file, keeping at most limit bytes from its end and dropping the
 // partial line a cut leaves. ok is false when it cannot be read.
 func readCapped(path string, limit int64) ([]byte, bool) {
-	file, fi, err := openRegular(path)
+	file, info, err := openRegular(path)
 	if err != nil {
 		return nil, false
 	}
 	defer func() { _ = file.Close() }()
 
-	cut := fi.Size() > limit
+	cut := info.Size() > limit
 	if cut {
 		_, seekErr := file.Seek(-limit, io.SeekEnd)
 		if seekErr != nil {
@@ -212,12 +212,12 @@ func openRegular(path string) (*os.File, os.FileInfo, error) {
 		return nil, nil, err //nolint:wrapcheck // the callers only tell missing from unreadable
 	}
 
-	fi, err := file.Stat()
-	if err != nil || !fi.Mode().IsRegular() {
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
 		_ = file.Close()
 
 		return nil, nil, errNotRegular
 	}
 
-	return file, fi, nil
+	return file, info, nil
 }

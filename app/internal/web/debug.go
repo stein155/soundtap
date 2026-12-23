@@ -506,7 +506,7 @@ func (s *Server) debugMuteGPIO() string {
 // tailFile returns at most limit bytes from the end of path, dropping a leading partial
 // line when truncated. Missing/empty files yield a short placeholder instead of an error.
 func tailFile(path string, limit int64) string {
-	file, fi, err := openRegular(path)
+	file, info, err := openRegular(path)
 	if errors.Is(err, errNotRegular) {
 		return unreadable
 	} else if err != nil {
@@ -514,7 +514,7 @@ func tailFile(path string, limit int64) string {
 	}
 	defer file.Close()
 
-	truncated := fi.Size() > limit
+	truncated := info.Size() > limit
 	if truncated {
 		_, seekErr := file.Seek(-limit, io.SeekEnd)
 		if seekErr != nil {
