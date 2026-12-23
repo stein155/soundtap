@@ -31,7 +31,9 @@ const (
 	bplistOffTableAt = 24
 	bplistTopAt      = 16
 	// A plain list reads each object once and a repeated string a few times; a body made
-	// of objects that all point at one another would read them without end.
+	// of objects that all point at one another would read them without end. The budget
+	// counts object reads and dict entries together: a real list has fewer of both than
+	// objects.
 	bplistMaxInput        = 8 << 20 // bytes: a now-playing list holds the artwork too
 	bplistMaxObjects      = 4096    // a now-playing list has a few dozen
 	bplistMaxString       = 4096    // a title is a few dozen characters; a longer string is dropped
@@ -196,9 +198,17 @@ func (p *bplist) decode(idx, depth int) (any, bool) {
 	}
 }
 
-// dict reads size key refs, then size value refs; only string keys are kept.
+// dict reads size key refs, then size value refs; only string keys are kept. Each entry
+// costs one read of the budget: an entry whose key and value were read before costs nothing
+// else, so a 2 MB body of a thousand dicts that all list the same half a million cached
+// entries ran for minutes, and the map each was sized for held hundreds of megabytes.
 func (p *bplist) dict(body, size, depth int) (any, bool) {
 	if body+bplistDoubleRefs*size*p.refSize > len(p.data) {
+		return nil, false
+	}
+
+	p.budget -= size
+	if p.budget < 0 {
 		return nil, false
 	}
 

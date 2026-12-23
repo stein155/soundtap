@@ -10,11 +10,13 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/airplayart"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -329,4 +331,137 @@ func TestParseBplistRepeatedStringIsCopiedOnce(t *testing.T) {
 			t.Fatalf("an over-long string was kept under %q", key)
 		}
 	}
+}
+
+// bplistSharedDicts is a list of dicts that all point at one body of size cached entries
+// (key and value both the string object 0), under a top dict that holds them all. Each
+// dict is read once, but every one lists the same entries again.
+func bplistSharedDicts(dicts, size int) []byte {
+	body := []byte("bplist00")
+	offsets := []uint32{uint32(len(body))} // object 0: the string "k"
+	body = append(body, 0x51, 'k')
+
+	shared := uint32(len(body)) // the dict body every object 1..n points at
+	body = append(body, 0xDF, 0x12)
+	body = binary.BigEndian.AppendUint32(body, uint32(size))
+	body = append(body, make([]byte, 2*2*size)...) // size key refs, size value refs: all object 0
+
+	for range dicts {
+		offsets = append(offsets, shared)
+	}
+
+	offsets = append(offsets, uint32(len(body))) // the top dict: key 0, values 1..n
+	body = append(body, 0xDF, 0x11)
+	body = binary.BigEndian.AppendUint16(body, uint16(dicts))
+	body = append(body, make([]byte, 2*dicts)...)
+
+	for ref := 1; ref <= dicts; ref++ {
+		body = binary.BigEndian.AppendUint16(body, uint16(ref))
+	}
+
+	table := len(body)
+	for _, off := range offsets {
+		body = binary.BigEndian.AppendUint32(body, off)
+	}
+
+	body = append(body, 0, 0, 0, 0, 0, 0, 4, 2)
+	body = binary.BigEndian.AppendUint64(body, uint64(len(offsets)))
+	body = binary.BigEndian.AppendUint64(body, uint64(len(offsets)-1))
+
+	return binary.BigEndian.AppendUint64(body, uint64(table))
+}
+
+// Dicts that list entries read before cost no object reads, so without a cost per entry a
+// 2 MB body of 4000 dicts sharing half a million entries ran for minutes, each dict's map
+// sized for all of them: an AirPlay sender could take soundtapd's memory. Such a list must
+// be refused with next to nothing allocated, and a real one still parse.
+//
+//nolint:paralleltest // reads the process-wide allocation counter
+func TestParseBplistSharedDictEntriesStayBounded(t *testing.T) {
+	body := bplistSharedDicts(64, 50000)
+
+	var before, after runtime.MemStats
+
+	runtime.ReadMemStats(&before)
+
+	start := time.Now()
+	_, parsed := parseBplist(body)
+	took := time.Since(start)
+
+	runtime.ReadMemStats(&after)
+
+	if parsed {
+		t.Error("64 dicts of 50000 shared entries parsed: far more entries than objects")
+	}
+
+	if grown := after.TotalAlloc - before.TotalAlloc; grown > 4<<20 {
+		t.Errorf("parsing allocated %d bytes for a %d byte body", grown, len(body))
+	}
+
+	if took > time.Second {
+		t.Errorf("parsing took %v", took)
+	}
+
+	// The same shape at the size of a real list: a few dicts of a few entries each.
+	if _, small := parseBplist(bplistSharedDicts(3, 6)); !small {
+		t.Error("three dicts of six shared entries did not parse")
+	}
+}
+
+// FuzzParseBplist feeds parseBplist what an AirPlay sender may POST to /command: it must
+// never panic, and a list it accepts must give back only the kinds it documents.
+func FuzzParseBplist(f *testing.F) {
+	for _, plistHex := range []string{copFull, copUpdate, copReplace} {
+		raw, err := hex.DecodeString(plistHex)
+		if err != nil {
+			f.Fatal(err)
+		}
+
+		f.Add(raw)
+	}
+
+	f.Add(bplistOf([]byte{0x51, 'k'}, []byte{0xD1, 0, 1}))
+	f.Add(bplistOf([]byte{0x51, 'k'}, []byte{0x41, 0xFF}, []byte{0x61, 0, 'x'}, []byte{0xD2, 0, 2, 1, 2}))
+	f.Add(bplistSharedDicts(3, 6))
+
+	f.Fuzz(func(t *testing.T, data []byte) {
+		top, parsed := parseBplist(data)
+		if !parsed {
+			return
+		}
+
+		// Dicts may share a dict read before, so each is checked once, not once per path.
+		seen := map[uintptr]bool{}
+
+		var check func(obj any)
+
+		check = func(obj any) {
+			switch val := obj.(type) {
+			case nil:
+			case string:
+				if len(val) > 3*bplistMaxString { // UTF-16 to UTF-8 grows a unit to at most 3 bytes
+					t.Fatalf("a string of %d bytes was kept", len(val))
+				}
+			case []byte:
+				if len(val) > airplayart.MaxBytes {
+					t.Fatalf("data of %d bytes was kept", len(val))
+				}
+			case map[string]any:
+				ptr := reflect.ValueOf(val).Pointer()
+				if seen[ptr] {
+					return
+				}
+
+				seen[ptr] = true
+
+				for _, inner := range val {
+					check(inner)
+				}
+			default:
+				t.Fatalf("parseBplist returned a %T", obj)
+			}
+		}
+
+		check(top)
+	})
 }
