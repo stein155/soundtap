@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -166,16 +168,11 @@ func (z *supportZip) addLog(path string) {
 // readCapped reads a file, keeping at most limit bytes from its end and dropping the
 // partial line a cut leaves. ok is false when it cannot be read.
 func readCapped(path string, limit int64) ([]byte, bool) {
-	file, err := os.Open(path)
+	file, fi, err := openLog(path)
 	if err != nil {
 		return nil, false
 	}
 	defer func() { _ = file.Close() }()
-
-	fi, err := file.Stat()
-	if err != nil || !fi.Mode().IsRegular() {
-		return nil, false
-	}
 
 	cut := fi.Size() > limit
 	if cut {
@@ -197,4 +194,26 @@ func readCapped(path string, limit int64) ([]byte, bool) {
 	}
 
 	return data, true
+}
+
+// errNotLogFile is a log path that holds something other than a regular file.
+var errNotLogFile = errors.New("not a regular file")
+
+// openLog opens a log only when it is a regular file. Most logs live in /tmp, where any
+// process can put something else under a name that is not there yet: a FIFO would block
+// a plain open for good, and a device such as /dev/zero never ends.
+func openLog(path string) (*os.File, os.FileInfo, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, nil, err //nolint:wrapcheck // the callers only tell missing from unreadable
+	}
+
+	fi, err := file.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		_ = file.Close()
+
+		return nil, nil, errNotLogFile
+	}
+
+	return file, fi, nil
 }

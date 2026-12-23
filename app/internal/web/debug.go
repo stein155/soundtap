@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -505,16 +506,13 @@ func (s *Server) debugMuteGPIO() string {
 // tailFile returns at most limit bytes from the end of path, dropping a leading partial
 // line when truncated. Missing/empty files yield a short placeholder instead of an error.
 func tailFile(path string, limit int64) string {
-	file, err := os.Open(path)
-	if err != nil {
+	file, fi, err := openLog(path)
+	if errors.Is(err, errNotLogFile) {
+		return unreadable
+	} else if err != nil {
 		return "<none>\n"
 	}
 	defer file.Close()
-
-	fi, err := file.Stat()
-	if err != nil {
-		return unreadable
-	}
 
 	truncated := fi.Size() > limit
 	if truncated {
@@ -524,7 +522,7 @@ func tailFile(path string, limit int64) string {
 		}
 	}
 
-	data, err := io.ReadAll(file)
+	data, err := io.ReadAll(io.LimitReader(file, limit))
 	if err != nil {
 		return unreadable
 	}
