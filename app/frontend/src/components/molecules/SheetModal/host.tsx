@@ -5,13 +5,8 @@ import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import type { HostProps } from './hostProps';
 import { hideOutside, keepTab } from './layer';
-
-// Whether something between where a touch began and the layer has scrolled from its top.
-function scrolled(target: EventTarget | null, layer: HTMLElement): boolean {
-  for (let n = target instanceof Element ? target : null; n && n !== layer; n = n.parentElement)
-    if (n.scrollTop > 0) return true;
-  return false;
-}
+import { scrolled } from './scrolled';
+import { trackpad } from './wheel';
 
 // The web page's layer: an element of its own over the page (host.native.tsx is the app's
 // window). While it is there the rest of the page is hidden from screen readers, Tab stays
@@ -20,7 +15,7 @@ function scrolled(target: EventTarget | null, layer: HTMLElement): boolean {
 //
 // A finger on it: the layer learns whether the list under the finger has scrolled from its
 // top (the web reads scrollTop itself), and a pull toward closing is kept from that list, as
-// Safari would scroll it along with the layer.
+// Safari would scroll it along with the layer. Two fingers on a trackpad do the same (wheel.ts).
 export function LayerHost({ visible, onShown, children, motion }: HostProps): ReactElement | null {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -47,10 +42,12 @@ export function LayerHost({ visible, onShown, children, motion }: HostProps): Re
     el.addEventListener('keydown', key);
     el.addEventListener('touchstart', touchStart, { passive: true });
     el.addEventListener('touchmove', touchMove, { passive: false });
+    const leaveTrackpad = trackpad(el, motion);
     return () => {
       el.removeEventListener('keydown', key);
       el.removeEventListener('touchstart', touchStart);
       el.removeEventListener('touchmove', touchMove);
+      leaveTrackpad();
       unhide();
       const now = document.activeElement;
       if (

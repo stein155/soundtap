@@ -12,6 +12,6 @@ export interface HostProps {
   // The device's back, where it comes to the layer itself (the app's).
   readonly onBack: () => void;
   readonly children: ReactNode;
-  // The layer's motion, for the web page's touches (host.tsx).
-  readonly motion: Pick<LayerMotion, 'report' | 'pulling'>;
+  // The layer's motion, for the web page's touches (host.tsx) and trackpad (wheel.ts).
+  readonly motion: Pick<LayerMotion, 'report' | 'pulling' | 'tow' | 'settle'>;
 }

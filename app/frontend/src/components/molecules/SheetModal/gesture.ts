@@ -56,10 +56,7 @@ export class LayerMotion {
     onStartShouldSetPanResponder: () => this.swipes(),
     onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_e, g) => {
-      if (!this.pulls(g)) return;
-      const a = Math.max(0, this.along(g));
-      this.away.setValue(a / this.setup.size);
-      this.shade.setValue(Math.max(0, 1 - a / this.setup.size));
+      if (this.pulls(g)) this.follow(this.along(g));
     },
     onPanResponderRelease: (_e, g) => {
       const a = this.pulls(g) ? this.along(g) : 0;
@@ -68,10 +65,7 @@ export class LayerMotion {
         this.setup.onClose();
         return;
       }
-      Animated.parallel([
-        ease(this.away, 0, MS.base, CURVE.enter),
-        ease(this.shade, 1, MS.base, CURVE.enter),
-      ]).start();
+      this.settle();
     },
     onPanResponderTerminate: () => {
       this.away.setValue(0);
@@ -95,6 +89,24 @@ export class LayerMotion {
   public readonly pulling = (dx: number, dy: number): boolean =>
     this.swipes() && this.along({ dx, dy }) > 2 && this.pulls({ dx, dy });
 
+  // A trackpad's (wheel.ts): two fingers have pulled the layer this far. It never says when
+  // they let go, so the layer closes as soon as it is far enough; whether it did.
+  public readonly tow = (dx: number, dy: number): boolean => {
+    const a = this.along({ dx, dy });
+    this.follow(a);
+    if (a <= CLOSE_DISTANCE) return false;
+    this.setup.onClose();
+    return true;
+  };
+
+  // Springs back to where it stands open.
+  public readonly settle = (): void => {
+    Animated.parallel([
+      ease(this.away, 0, MS.base, CURVE.enter),
+      ease(this.shade, 1, MS.base, CURVE.enter),
+    ]).start();
+  };
+
   public configure(setup: Setup): void {
     this.setup = setup;
   }
@@ -113,6 +125,12 @@ export class LayerMotion {
       ease(this.away, open ? 0 : 1, reduced ? 0 : layer, curve),
       ease(this.shade, open ? 1 : 0, reduced ? 0 : dim, curve),
     ]);
+  }
+
+  private follow(along: number): void {
+    const a = Math.max(0, along) / this.setup.size;
+    this.away.setValue(a);
+    this.shade.setValue(Math.max(0, 1 - a));
   }
 
   private drawer(): boolean {
