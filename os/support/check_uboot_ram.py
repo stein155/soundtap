@@ -468,10 +468,17 @@ def check_lab_config(config: str) -> None:
     # The watchdog is a separate knob: it is the board's only negative indicator, so a run
     # may drop NAND/MMC while keeping it, or drop only the watchdog as the control for
     # whether the 50.4 s reset really came from it. The product NAND boot never autostarts
-    # it: the SPL's timer guards U-Boot until the kernel takes over.
+    # it: the SPL's timer guards U-Boot until the kernel takes over. That is the product's
+    # own NAND SPL; the RAM SPL of a build without autostart stops WDT1 again after
+    # spl_soc_init() armed it (am335x-bringup.patch), so such a build really runs unwatched.
     no_watchdog = NO_WATCHDOG or os.environ.get("SOUNDTAP_UBOOT_NAND_BOOT") == "1"
     require(config, "# CONFIG_WATCHDOG_AUTOSTART is not set" if no_watchdog
             else "CONFIG_WATCHDOG_AUTOSTART=y")
+    # A netconsole build resets into the ROM when no frame from the host comes within 60 s
+    # (am335x-bringup.patch, ether.c). That runs as a cyclic function: without CYCLIC it
+    # would wait for the host for good again (W45).
+    if "CONFIG_NETCONSOLE=y" in config:
+        require(config, "CONFIG_CYCLIC=y")
     for value in (
         "CONFIG_SPL_ETH=y", "CONFIG_SPL_MTD=y", "CONFIG_SPL_NAND_SUPPORT=y",
         "CONFIG_SPL_NAND_DRIVERS=y", "CONFIG_SPL_NAND_ECC=y", "CONFIG_SPL_NAND_BASE=y",

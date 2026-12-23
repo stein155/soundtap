@@ -427,7 +427,7 @@ index b5f69a45..2d057cbf 100644
  
  /*
 diff --git a/common/spl/spl.c b/common/spl/spl.c
-index 722b18c9..26351b17 100644
+index 722b18c9..db532cc8 100644
 --- a/common/spl/spl.c
 +++ b/common/spl/spl.c
 @@ -22,6 +22,10 @@
@@ -441,7 +441,7 @@ index 722b18c9..26351b17 100644
  #include <asm-generic/gpio.h>
  #include <nand.h>
  #include <fat.h>
-@@ -44,6 +48,11 @@
+@@ -44,6 +48,14 @@
  #include <video.h>
  
  DECLARE_GLOBAL_DATA_PTR;
@@ -449,19 +449,31 @@ index 722b18c9..26351b17 100644
 +#if defined(CONFIG_AM33XX) && defined(CONFIG_SPL_USB_ETHER)
 +int spl_net_load_image_usb(struct spl_image_info *spl_image,
 +			   struct spl_boot_device *bootdev);
++#if defined(CONFIG_WATCHDOG) && !defined(CONFIG_WATCHDOG_AUTOSTART)
++void hw_watchdog_disable(void);
++#endif
 +#endif
  DECLARE_BINMAN_MAGIC_SYM;
  
  u32 *boot_params_ptr = NULL;
-@@ -717,7 +726,6 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
+@@ -717,7 +729,15 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
  
  	if (CONFIG_IS_ENABLED(SOC_INIT))
  		spl_soc_init();
 -
++#if defined(CONFIG_AM33XX) && defined(CONFIG_SPL_USB_ETHER) && \
++	defined(CONFIG_WATCHDOG) && !defined(CONFIG_WATCHDOG_AUTOSTART)
++	/*
++	 * spl_soc_init() armed WDT1, and a RAM U-Boot built without
++	 * WATCHDOG_AUTOSTART neither feeds nor stops it: it would reset
++	 * the board in the middle of a build that is meant to run unwatched.
++	 */
++	hw_watchdog_disable();
++#endif
  	if (IS_ENABLED(CONFIG_SPL_WATCHDOG) && CONFIG_IS_ENABLED(WDT))
  		initr_watchdog();
  
-@@ -754,8 +762,32 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
+@@ -754,8 +774,32 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
  	spl_image.boot_device = BOOT_DEVICE_NONE;
  	board_boot_order(spl_boot_list);
  
@@ -485,16 +497,16 @@ index 722b18c9..26351b17 100644
 +	 * gave up in three seconds. The product SPL reads U-Boot out of NAND.
 +	 */
 +	spl_boot_list[0] = BOOT_DEVICE_NAND;
-+	ret = boot_from_devices(&spl_image, spl_boot_list,
-+				ARRAY_SIZE(spl_boot_list));
-+#else
  	ret = boot_from_devices(&spl_image, spl_boot_list,
  				ARRAY_SIZE(spl_boot_list));
++#else
++	ret = boot_from_devices(&spl_image, spl_boot_list,
++				ARRAY_SIZE(spl_boot_list));
 +#endif
  	if (ret) {
  		if (CONFIG_IS_ENABLED(SHOW_ERRORS))
  			printf(PHASE_PROMPT "failed to boot from all boot devices (err=%d)\n",
-@@ -919,6 +951,24 @@ __weak void spl_relocate_stack_check(void)
+@@ -919,6 +963,24 @@ __weak void spl_relocate_stack_check(void)
   */
  ulong spl_relocate_stack_gd(void)
  {
@@ -564,10 +576,10 @@ index 2be7b73e..07fda2b5 100644
  #endif
  	return spl_net_load_image(spl_image, bootdev);
 diff --git a/drivers/usb/gadget/ether.c b/drivers/usb/gadget/ether.c
-index 7973927e..8b7d9a87 100644
+index 7973927e..2305a7fa 100644
 --- a/drivers/usb/gadget/ether.c
 +++ b/drivers/usb/gadget/ether.c
-@@ -23,6 +23,10 @@
+@@ -23,6 +23,15 @@
  #include <memalign.h>
  #include <linux/ctype.h>
  #include <version.h>
@@ -575,10 +587,15 @@ index 7973927e..8b7d9a87 100644
 +#include <asm/arch/hardware.h>
 +#include <asm/io.h>
 +#endif
++#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_NETCONSOLE)
++#include <cpu_func.h>
++#include <cyclic.h>
++#include <time.h>
++#endif
  
  #include "rndis.h"
  
-@@ -2004,6 +2008,11 @@ static int eth_bind(struct usb_gadget *gadget)
+@@ -2004,6 +2013,11 @@ static int eth_bind(struct usb_gadget *gadget)
  	 * to choose the right configuration otherwise.
  	 */
  	if (rndis) {
@@ -590,7 +607,7 @@ index 7973927e..8b7d9a87 100644
  #if defined(CONFIG_USB_GADGET_VENDOR_NUM) && defined(CONFIG_USB_GADGET_PRODUCT_NUM)
  		device_desc.idVendor =
  			__constant_cpu_to_le16(CONFIG_USB_GADGET_VENDOR_NUM);
-@@ -2014,6 +2023,7 @@ static int eth_bind(struct usb_gadget *gadget)
+@@ -2014,6 +2028,7 @@ static int eth_bind(struct usb_gadget *gadget)
  			__constant_cpu_to_le16(RNDIS_VENDOR_NUM);
  		device_desc.idProduct =
  			__constant_cpu_to_le16(RNDIS_PRODUCT_NUM);
@@ -598,7 +615,39 @@ index 7973927e..8b7d9a87 100644
  #endif
  		sprintf(product_desc, "RNDIS/%s", driver_desc);
  
-@@ -2464,7 +2474,6 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2455,6 +2470,31 @@ int usb_ether_init(void)
+ 	return 0;
+ }
+ 
++#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_NETCONSOLE)
++/*
++ * ROM-USB RAM U-Boot (netconsole marks those builds) has no serial console and
++ * nobody to power-cycle it: a host that never answers left it looping forever,
++ * feeding its own watchdog. Unless a frame from the host arrives within this
++ * time, reset into the ROM so the host's loader can start over. Only first
++ * contact is timed, so a restore that is writing NAND is never cut off: its
++ * blob comes over USB, so the host has spoken long before the first write.
++ */
++#define ROM_USB_HOST_WAIT_MS	60000
++
++static struct cyclic_info rom_usb_host_wait;
++static ulong rom_usb_host_wait_start;
++
++static void rom_usb_host_wait_check(struct cyclic_info *c)
++{
++	if (l_priv->ethdev.stats.rx_packets) {
++		cyclic_unregister(c);
++		return;
++	}
++	if (get_timer(rom_usb_host_wait_start) >= ROM_USB_HOST_WAIT_MS)
++		reset_cpu();
++}
++#endif
++
+ static int usb_eth_probe(struct udevice *dev)
+ {
+ 	struct ether_priv *priv = dev_get_priv(dev);
+@@ -2464,7 +2504,6 @@ static int usb_eth_probe(struct udevice *dev)
  	l_priv = priv;
  
  	get_ether_addr(CONFIG_USBNET_DEV_ADDR, pdata->enetaddr);
@@ -606,7 +655,7 @@ index 7973927e..8b7d9a87 100644
  
  	/* Configure default mac-addresses for the USB ethernet device */
  #ifdef CONFIG_USBNET_DEV_ADDR
-@@ -2473,15 +2482,6 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2473,15 +2512,6 @@ static int usb_eth_probe(struct udevice *dev)
  #ifdef CONFIG_USBNET_HOST_ADDR
  	strlcpy(host_addr, CONFIG_USBNET_HOST_ADDR, sizeof(host_addr));
  #endif
@@ -622,6 +671,35 @@ index 7973927e..8b7d9a87 100644
  	if (!is_eth_addr_valid(dev_addr)) {
  		pr_err("Need valid 'usbnet_devaddr' to be set");
  		return -EINVAL;
+@@ -2499,7 +2529,28 @@ static int usb_eth_probe(struct udevice *dev)
+ 	priv->eth_driver.disconnect	= eth_disconnect;
+ 	priv->eth_driver.suspend	= eth_suspend;
+ 	priv->eth_driver.resume		= eth_resume;
++#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_NETCONSOLE)
++	{
++		int ret = usb_gadget_register_driver(&priv->eth_driver);
++
++		if (ret)
++			return ret;
++		/*
++		 * Binding pulls D+ up, here at board init, but EP0 is only
++		 * serviced inside usb_eth_start(), seconds later. A host that
++		 * enumerates the deaf gadget meanwhile can give up on the
++		 * port for good (W45). Stay off the bus until usb_eth_start()
++		 * connects and services it.
++		 */
++		usb_gadget_disconnect(priv->ethdev.gadget);
++		rom_usb_host_wait_start = get_timer(0);
++		cyclic_register(&rom_usb_host_wait, rom_usb_host_wait_check,
++				1000000, "rom-usb-host-wait");
++		return 0;
++	}
++#else
+ 	return usb_gadget_register_driver(&priv->eth_driver);
++#endif
+ }
+ 
+ static int usb_eth_remove(struct udevice *dev)
 diff --git a/drivers/usb/musb-new/ti-musb.c b/drivers/usb/musb-new/ti-musb.c
 index cc6c3b94..4919369c 100644
 --- a/drivers/usb/musb-new/ti-musb.c

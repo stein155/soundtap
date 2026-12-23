@@ -173,6 +173,35 @@ class UBootRamCheckTest(unittest.TestCase):
         self.assertIn("+\tsetbits_le32((void *)(CTRL_BASE + 0x620), 0x3);\n+\tmdelay(50);\n"
             "+\tclrbits_le32((void *)(CTRL_BASE + 0x620), 0x3);\n+\tmdelay(10);\n \tusb_ether_init();", patch)
 
+    def test_ram_uboot_stays_off_usb_until_serviced_and_bounds_its_wait(self) -> None:
+        """ROM-USB RAM U-Boot drops D+ after binding and resets when no host frame comes in 60 s (W45).
+
+        Both live in ether.c under the netconsole guard, so the product U-Boot (no netconsole)
+        and every SPL (XPL) build compile none of it. Read as text: only the cross build compiles it.
+        """
+        patch = (ROOT / "os/bootloader/uboot/am335x-bringup.patch").read_text()
+        guard = "+#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_NETCONSOLE)\n"
+        bound_start = patch.index(guard + "+/*\n+ * ROM-USB RAM U-Boot")
+        self.assertLess(bound_start, patch.index("+#define ROM_USB_HOST_WAIT_MS\t60000\n"))
+        bound = patch.split("+static void rom_usb_host_wait_check(", 1)[1].split("+}\n", 1)[0]
+        self.assertIn("l_priv->ethdev.stats.rx_packets", bound)
+        self.assertIn("cyclic_unregister(c);", bound)
+        self.assertIn("get_timer(rom_usb_host_wait_start) >= ROM_USB_HOST_WAIT_MS", bound)
+        self.assertIn("reset_cpu();", bound)
+        probe = patch.split(guard + "+\t{\n+\t\tint ret = usb_gadget_register_driver(&priv->eth_driver);", 1)[1]
+        probe = probe.split("+#else\n \treturn usb_gadget_register_driver(&priv->eth_driver);\n+#endif\n", 1)[0]
+        self.assertLess(probe.index("if (ret)"), probe.index("usb_gadget_disconnect(priv->ethdev.gadget);"))
+        self.assertLess(probe.index("usb_gadget_disconnect(priv->ethdev.gadget);"),
+                        probe.index("cyclic_register(&rom_usb_host_wait, rom_usb_host_wait_check,"))
+
+    def test_ram_spl_stops_wdt1_without_autostart(self) -> None:
+        """A RAM SPL built without WATCHDOG_AUTOSTART stops the WDT1 that spl_soc_init() armed."""
+        patch = (ROOT / "os/bootloader/uboot/am335x-bringup.patch").read_text()
+        after = patch.split(" \t\tspl_soc_init();\n", 1)[1].split("+#endif\n", 1)[0]
+        self.assertIn("+#if defined(CONFIG_AM33XX) && defined(CONFIG_SPL_USB_ETHER) && \\\n"
+                      "+\tdefined(CONFIG_WATCHDOG) && !defined(CONFIG_WATCHDOG_AUTOSTART)\n", after)
+        self.assertIn("+\thw_watchdog_disable();\n", after)
+
     def test_spl_pid_hunk_keeps_u_boot_product_fallback(self) -> None:
         """A patch only the cross build applies, so its structure is read as text."""
         # The lab SPL hardcodes the ROM PID so the loader can find stage 2; U-Boot proper must
@@ -319,6 +348,7 @@ CONFIG_CMD_UBI=y
 CONFIG_CMD_UBIFS=y
 CONFIG_MTD_UBI=y
 CONFIG_WATCHDOG_AUTOSTART=y
+CONFIG_CYCLIC=y
 CONFIG_USB_GADGET_DOWNLOAD=y
 CONFIG_USB_FUNCTION_ACM=y
 """
@@ -445,6 +475,13 @@ class CheckerRunTest(unittest.TestCase):
         quiet = GOOD_CONFIG.replace("CONFIG_WATCHDOG_AUTOSTART=y", "# CONFIG_WATCHDOG_AUTOSTART is not set")
         self.assertEqual(self.check(env={"SOUNDTAP_UBOOT_NO_WATCHDOG": "1"}, config=quiet)[0], 0)
         self.assertEqual(self.check(config=quiet)[0], 1)
+
+    def test_a_netconsole_build_needs_cyclic_for_its_host_bound(self) -> None:
+        """Without CYCLIC, a ROM-USB session build would wait for its host for good again (W45)."""
+        config = GOOD_CONFIG + "CONFIG_NETCONSOLE=y\n"
+        self.assertEqual(self.check(config=config)[0], 0)
+        code, out = self.check(config=config.replace("CONFIG_CYCLIC=y\n", ""))
+        self.assertEqual((code, out.strip()), (1, "missing CONFIG_CYCLIC=y"))
 
     def test_post_env_reset_must_be_in_board_init_r(self) -> None:
         """With the post-env reset on, board_init_r must call reset_cpu."""
