@@ -82,8 +82,8 @@ export function presetStores({
         : storePreset(slot, { tuneInId: entry.location, name: entry.name, logo: '' }, speaker));
       // A long-press replaces at once; say so (iOS has no vibration), with a way back.
       notify?.(t('presetStored', { slot }), restore(slot, prev, entry.location));
-    } catch {
-      leadFailed();
+    } catch (err) {
+      leadFailed(err);
     }
     await live.refreshPresets();
   };

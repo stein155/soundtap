@@ -111,4 +111,18 @@ describe('usePlayback storing what plays', () => {
       'kitchen'
     );
   });
+
+  // A speaker that refused the station is not one that does not respond.
+  it('hands the speaker error to the reporter when the store fails', async () => {
+    vi.mocked(api.storePreset).mockRejectedValue(refused);
+    const room = selected();
+    room.live.player = {
+      status: 'playing',
+      station: { name: 'Jazz', art: '', tuneInId: 's1', track: '', artist: '' },
+    };
+    const report = vi.fn();
+    const { result } = renderHook(() => usePlayback(room, () => report));
+    await act(async () => result.current.storeCurrent(2));
+    expect(report).toHaveBeenCalledWith(refused);
+  });
 });
