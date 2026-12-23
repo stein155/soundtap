@@ -32,6 +32,10 @@ type session struct {
 // stopped answering cannot stretch a 90 s join tenfold.
 const askTimeout = 3 * time.Second
 
+// bootTraceMax is the boot trace's size past which a join adds no line: init trims a trace
+// above it at boot (storage.sh rotate_boot_logs).
+const bootTraceMax = 64 << 10
+
 // The station's waits.
 const (
 	attachWait  = 5 * time.Second        // for wpa_supplicant's control socket to appear
@@ -736,16 +740,29 @@ func (m *Manager) joined(ctx context.Context, sess *session, confPath string, co
 		return strconv.Itoa(n)
 	}
 
-	bootLog, err := os.OpenFile(m.cfg.Paths.BootLog, os.O_APPEND|os.O_WRONLY|os.O_CREATE, privateFileMode)
-	if err == nil {
-		fmt.Fprintf(bootLog, "%s wifi: associated after %ss, address after %ss\n",
-			time.Now().Format(time.UnixDate), seconds(res.assoc), seconds(res.took))
-		_ = bootLog.Close()
-	}
+	appendBootTrace(m.cfg.Paths.BootLog, fmt.Sprintf("%s wifi: associated after %ss, address after %ss\n",
+		time.Now().Format(time.UnixDate), seconds(res.assoc), seconds(res.took)))
 
 	if m.cfg.Joined != nil {
 		m.cfg.Joined()
 	}
+}
+
+// appendBootTrace adds line to the boot trace on flash. Init trims the trace only at boot, and
+// a network that drops and comes back adds a line each time: over weeks of uptime that would
+// fill the flash the settings live on. Past bootTraceMax a line waits for the next boot's trim.
+func appendBootTrace(path, line string) {
+	if fi, err := os.Stat(path); err == nil && fi.Size() >= bootTraceMax {
+		return
+	}
+
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, privateFileMode)
+	if err != nil {
+		return // no flash: the RAM log has the join
+	}
+
+	_, _ = f.WriteString(line)
+	_ = f.Close()
 }
 
 // powerSaveState is what `iw dev <sta> get power_save` says.

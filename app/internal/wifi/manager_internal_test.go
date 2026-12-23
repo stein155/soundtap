@@ -553,6 +553,34 @@ func TestWEPWithoutSupportJoinsTheNextNetwork(t *testing.T) {
 	}
 }
 
+// A join adds its line to the boot trace on flash, which init trims only at boot: a trace
+// already at the cap gets no more, so a network that keeps dropping cannot fill the flash.
+func TestJoinLeavesAFullBootTraceAlone(t *testing.T) {
+	t.Parallel()
+
+	bench := newRig(t, "rhino")
+	full := strings.Repeat("x", bootTraceMax-1) + "\n"
+
+	err := os.MkdirAll(filepath.Dir(bench.p.BootLog), 0o755)
+	if err == nil {
+		err = os.WriteFile(bench.p.BootLog, []byte(full), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.start()
+	bench.eventually("the join's bookkeeping", func() bool { return bench.joinCount() == 1 })
+
+	if got := bench.read(bench.p.BootLog); got != full {
+		t.Errorf("a full boot trace grew to %d bytes: %q", len(got), got[len(full)-1:])
+	}
+}
+
 func TestJoinSavedNetwork(t *testing.T) {
 	t.Parallel()
 
