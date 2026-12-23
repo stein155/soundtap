@@ -572,6 +572,26 @@ func TestResolveService(t *testing.T) {
 	}
 }
 
+func TestLookupHost(t *testing.T) {
+	t.Parallel()
+
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	fake.mu.Lock()
+	fake.holders["keuken.local"] = "192.0.2.8"
+	fake.mu.Unlock()
+
+	got, err := LookupHost(t.Context(), bus.Addr, "keuken.local")
+	if err != nil || got.String() != "192.0.2.8" {
+		t.Fatalf("LookupHost = %v, %v", got, err)
+	}
+
+	got, err = LookupHost(t.Context(), bus.Addr, "zolder.local")
+	if err == nil {
+		t.Fatalf("an unknown name resolved to %v", got)
+	}
+}
+
 // onLinkPeer returns another address on one of this machine's IPv4 networks, or skips:
 // the browser takes only on-link peers.
 func onLinkPeer(t *testing.T) string {

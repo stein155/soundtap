@@ -752,6 +752,47 @@ func TestFollowOfANameKeepsEveryHold(t *testing.T) {
 	}
 }
 
+// A .local name is followed at its address: the speaker's own resolver does not know the
+// name, and the listen ask to it failed with 502 (ST10, 0.1.0-alpha.44). A name that does
+// not resolve is refused before anything changes.
+func TestFollowOfALocalNameFollowsItsAddress(t *testing.T) {
+	t.Parallel()
+
+	srv := newFollowTestServer(t)
+	stubFollowPeers(srv)
+	srv.peer.lookup = func(_ context.Context, _, host string) ([]netip.Addr, error) {
+		if host == "keuken.local" {
+			return []netip.Addr{netip.MustParseAddr("10.0.1.126")}, nil
+		}
+
+		return nil, errNoSuchHost
+	}
+
+	var asked []string
+
+	srv.peer.confirmListen = func(_ context.Context, host string) (string, error) {
+		asked = append(asked, host)
+
+		return "", nil
+	}
+
+	if code := postFollow(t, srv, "zolder.local"); code != http.StatusBadGateway {
+		t.Fatalf("follow of a name that does not resolve returned %d, want 502", code)
+	}
+
+	if code := postFollow(t, srv, "keuken.local"); code != http.StatusOK {
+		t.Fatalf("follow of keuken.local returned %d, want 200", code)
+	}
+
+	if host, _ := srv.Follow(); host != "10.0.1.126" {
+		t.Fatalf("follows %q, want its address 10.0.1.126", host)
+	}
+
+	if !slices.Equal(asked, []string{"10.0.1.126"}) {
+		t.Fatalf("listen asked of %q, want only 10.0.1.126", asked)
+	}
+}
+
 // A peer that does not say whom it follows may still follow this speaker, so its own ask
 // keeps counting, whether its listen route takes a plain ask (an old speaker) or refuses.
 func TestFollowKeepsTheHoldOfAPeerOfUnknownRole(t *testing.T) {
@@ -2167,9 +2208,11 @@ func TestFollowRefusesTheRoomName(t *testing.T) {
 	srv.homeDir = t.TempDir()
 	srv.mdns = fakeMDNS{}
 	srv.backend = state
+	// No name resolves: the refusals here are by name alone.
+	srv.peer.lookup = func(context.Context, string, string) ([]netip.Addr, error) { return nil, errNoSuchHost }
 
 	for _, host := range []string{"woon-kamer", "Woon-Kamer.", "woon-kamer.local"} {
-		if code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
+		if _, code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
 			t.Errorf("follow %q returned %d, want 400", host, code)
 		}
 	}
@@ -2177,14 +2220,14 @@ func TestFollowRefusesTheRoomName(t *testing.T) {
 	state.DeviceID = "020000000001"
 
 	for _, host := range []string{"020000000001", "soundtap-020000000001"} {
-		if code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
+		if _, code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
 			t.Errorf("follow %q returned %d, want 400", host, code)
 		}
 	}
 
 	// Another speaker whose name only looks alike is a speaker to follow.
 	for _, host := range []string{"woonkamer", "woonkamer.local", "zolder", "woon-kamer2"} {
-		if code, _ := srv.followRefusal(t.Context(), host, ""); code == http.StatusBadRequest {
+		if _, code, _ := srv.followRefusal(t.Context(), host, ""); code == http.StatusBadRequest {
 			t.Errorf("follow %q was refused as this speaker's own name", host)
 		}
 	}
@@ -2195,12 +2238,12 @@ func TestFollowRefusesTheRoomName(t *testing.T) {
 	}
 
 	for _, host := range []string{"woonkamer", "Woonkamer.local"} {
-		if code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
+		if _, code, _ := srv.followRefusal(t.Context(), host, ""); code != http.StatusBadRequest {
 			t.Errorf("follow %q returned %d, want 400", host, code)
 		}
 	}
 
-	if code, _ := srv.followRefusal(t.Context(), "woon-kamer", ""); code == http.StatusBadRequest {
+	if _, code, _ := srv.followRefusal(t.Context(), "woon-kamer", ""); code == http.StatusBadRequest {
 		t.Error("follow woon-kamer was refused as this speaker's own name")
 	}
 }
@@ -2243,12 +2286,12 @@ func TestFollowRefusesNameResolvingToOwnAddress(t *testing.T) {
 	}
 
 	for host, want := range map[string]int{"alias.example": 400, "mapped.example": 400, "lo.example": 400} {
-		if code, _ := srv.followRefusal(t.Context(), host, ""); code != want {
+		if _, code, _ := srv.followRefusal(t.Context(), host, ""); code != want {
 			t.Errorf("followRefusal(%q) = %d, want %d", host, code, want)
 		}
 	}
 
-	if code, _ := srv.followRefusal(t.Context(), "peer.example", ""); code == http.StatusBadRequest {
+	if _, code, _ := srv.followRefusal(t.Context(), "peer.example", ""); code == http.StatusBadRequest {
 		t.Error("a peer's name was refused")
 	}
 }

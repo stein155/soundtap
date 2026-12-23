@@ -175,7 +175,9 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 	host, leaderID := strings.TrimSpace(body.Host), strings.TrimSpace(body.ID)
 
 	intent := s.group.BeginFollow()
-	if code, msg := s.followRefusal(ctx, host, leaderID); code != 0 {
+
+	host, code, msg := s.followRefusal(ctx, host, leaderID)
+	if code != 0 {
 		apiError(w, code, msg)
 
 		return
@@ -237,36 +239,67 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 // followResolveTimeout bounds the lookup of a follow target's name.
 const followResolveTimeout = 2 * time.Second
 
-// followRefusal says why this speaker may not follow host: a status and a message, or 0.
-// It returns the status code, then the message; code 0 means no refusal.
-func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (int, string) {
+// followRefusal says why this speaker may not follow host. It returns the host to follow,
+// a .local name as its address (followAddress), then a status and a message; status 0
+// means no refusal.
+func (s *Server) followRefusal(ctx context.Context, host, leaderID string) (string, int, string) {
 	if host != "" && (!followHostOK.MatchString(host) || !s.peerNet.followTargetAllowed(host) || s.ownName(ctx, host)) {
-		return http.StatusBadRequest, "invalid host"
+		return host, http.StatusBadRequest, "invalid host"
 	}
 
 	if host != "" && s.resolvesToSelf(ctx, host) {
-		return http.StatusBadRequest, "invalid host"
+		return host, http.StatusBadRequest, "invalid host"
+	}
+
+	host, ok := s.followAddress(ctx, host)
+	if !ok {
+		return host, http.StatusBadGateway, "leader name did not resolve"
+	}
+
+	if host != "" && !s.peerNet.followTargetAllowed(host) {
+		return host, http.StatusBadRequest, "invalid host"
 	}
 
 	if leaderID != "" && !leaderIDOK.MatchString(leaderID) {
-		return http.StatusBadRequest, "invalid id"
+		return host, http.StatusBadRequest, "invalid id"
 	}
 
 	if s.multiroomServerPath() == "" {
-		return http.StatusServiceUnavailable, "no settings directory"
+		return host, http.StatusServiceUnavailable, "no settings directory"
 	}
 	// A speaker others are listening to cannot follow in turn: A following B while B
 	// follows A is a loop that plays nothing, and each extra hop adds a snapserver buffer.
 	if host != "" && s.leadsBesides(ctx, host) {
-		return http.StatusConflict, "this speaker leads a group; ungroup it first"
+		return host, http.StatusConflict, "this speaker leads a group; ungroup it first"
 	}
 	// Nor may it follow a speaker that follows in turn: that is a chain, and with this
 	// speaker as the far end of it a loop.
 	if host != "" && s.peerLeader(ctx, host) != "" {
-		return http.StatusConflict, "that speaker follows another; group with its leader"
+		return host, http.StatusConflict, "that speaker follows another; group with its leader"
 	}
 
-	return 0, ""
+	return host, 0, ""
+}
+
+// followAddress is a .local host as its address, and any other host as it is. Only avahi
+// resolves a .local name on a speaker, and snapclient, the listen asks to the leader and
+// the leader watch all dial the host they are given: followed by its .local name, the
+// leader's listen ask failed with 502 'leader did not confirm listen' (ST10, 0.1.0-alpha.44).
+// ok is false when the name does not resolve.
+func (s *Server) followAddress(ctx context.Context, host string) (string, bool) {
+	if !mdnsName(host) {
+		return host, true
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, followResolveTimeout)
+	defer cancel()
+
+	addrs, err := s.inviteLookup(ctx, "ip", host)
+	if err != nil || len(addrs) == 0 {
+		return host, false
+	}
+
+	return addrs[0].WithZone("").Unmap().String(), true
 }
 
 // followTargetAllowed reports whether host may be the leader this speaker follows: a peer

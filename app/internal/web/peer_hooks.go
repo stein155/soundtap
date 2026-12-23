@@ -8,9 +8,12 @@ import (
 	"context"
 	"net"
 	"net/netip"
+	"strings"
 
+	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/speaker"
+	"github.com/stein155/soundtap/app/internal/sysbus"
 )
 
 // defaultDownstreamPort is the port every peer speaker serves its API on.
@@ -101,11 +104,26 @@ func (s *Server) commitListen(ctx context.Context, host, token string) error {
 	return s.sendListen(ctx, host, token, true)
 }
 
-// inviteLookup resolves an invite's or a follow's host name.
+// inviteLookup resolves an invite's or a follow's host name. A .local name goes to avahi:
+// the speaker's own resolver asks the router's DNS, which does not know it (mdns.LookupHost).
 func (s *Server) inviteLookup(ctx context.Context, network, host string) ([]netip.Addr, error) {
 	if s.peer.lookup != nil {
 		return s.peer.lookup(ctx, network, host)
 	}
 
+	if mdnsName(host) {
+		addr, err := mdns.LookupHost(ctx, sysbus.Address, host)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // the callers only test for an error
+		}
+
+		return []netip.Addr{addr}, nil
+	}
+
 	return net.DefaultResolver.LookupNetIP(ctx, network, host) //nolint:wrapcheck // the callers only test for an error
+}
+
+// mdnsName reports whether host is a .local name, which only mDNS answers.
+func mdnsName(host string) bool {
+	return strings.HasSuffix(strings.ToLower(strings.TrimSuffix(host, ".")), ".local")
 }

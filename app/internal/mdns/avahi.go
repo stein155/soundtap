@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -164,6 +165,39 @@ func ResolveService(ctx context.Context, addr, instance, serviceType string) (st
 	}
 
 	return net.JoinHostPort(res.ip.String(), strconv.Itoa(int(res.port))), nil
+}
+
+// LookupHost finds the IPv4 address of a .local host name through avahi on the bus at
+// addr (sysbus.Address on a speaker). Nothing else on a speaker can: musl has no NSS
+// module for mDNS, and soundtapd, built without cgo, asks the router's DNS.
+func LookupHost(ctx context.Context, addr, name string) (netip.Addr, error) {
+	conn, err := sysbus.Dial(ctx, addr, callWait)
+	if err != nil {
+		return netip.Addr{}, fmt.Errorf("mdns: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(ctx, resolveCap)
+	defer cancel()
+
+	var (
+		iface, proto, aproto int32
+		host, ip             string
+		flags                uint32
+	)
+
+	err = conn.Object(avahiName, "/").CallWithContext(ctx, avahiServer+".ResolveHostName", 0,
+		ifaceAny, protoAny, name, protoIPv4, noFlags).Store(&iface, &proto, &host, &aproto, &ip, &flags)
+	if err != nil {
+		return netip.Addr{}, fmt.Errorf("mdns: resolve %s: %w", name, err)
+	}
+
+	got, err := netip.ParseAddr(ip)
+	if err != nil || !got.Is4() {
+		return netip.Addr{}, fmt.Errorf("mdns: %s %w", name, errNoIPv4)
+	}
+
+	return got, nil
 }
 
 // interfaceName names an avahi interface index for the table and Recent.
