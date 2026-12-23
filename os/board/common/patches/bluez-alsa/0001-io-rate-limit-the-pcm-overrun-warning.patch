@@ -1,0 +1,68 @@
+From: SoundTap contributors
+Subject: [PATCH] io: rate-limit the PCM overrun warning
+
+A sender that bursts faster than bluealsa-aplay reads makes every decoded
+write hit a full PCM FIFO, and each one logged "Dropping PCM frames: PCM
+overrun": some 300 to 400 lines a second on a speaker, which rotated its
+256 KiB log within seconds and pushed everything else out. Log at most one
+line a second, saying how much audio was dropped since the last one.
+
+Upstream: SoundTap-specific
+
+diff --git a/src/io.c b/src/io.c
+--- a/src/io.c
++++ b/src/io.c
+@@ -17,6 +17,7 @@
+ #include <stdbool.h>
+ #include <stdint.h>
+ #include <string.h>
++#include <time.h>
+ #include <unistd.h>
+ 
+ #include <glib.h>
+@@ -214,6 +215,36 @@
+ }
+ 
+ /**
++ * Report PCM frames dropped on an overrun: at most one line a second, with
++ * the audio dropped since the last line. A sender that bursts drops on every
++ * decoded write, and a line each filled the speaker's log within seconds.
++ * The first line comes at once: the clock counts from boot. */
++static void io_pcm_overrun(const struct ba_transport_pcm *pcm, size_t len) {
++
++	static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
++	static struct timespec last;
++	static unsigned long long dropped_us;
++	struct timespec now;
++
++	const size_t frame_bytes = BA_TRANSPORT_PCM_FORMAT_BYTES(pcm->format) * pcm->channels;
++	clock_gettime(CLOCK_MONOTONIC, &now);
++
++	pthread_mutex_lock(&mutex);
++	if (frame_bytes != 0 && pcm->sampling != 0)
++		dropped_us += 1000000ULL * (len / frame_bytes) / pcm->sampling;
++	const long long since_ms = (now.tv_sec - last.tv_sec) * 1000LL +
++		(now.tv_nsec - last.tv_nsec) / 1000000;
++	if (since_ms >= 1000) {
++		warn("Dropping PCM frames: %s: %llu ms of audio dropped", "PCM overrun",
++				dropped_us / 1000);
++		dropped_us = 0;
++		last = now;
++	}
++	pthread_mutex_unlock(&mutex);
++
++}
++
++/**
+  * Write PCM signal to the transport PCM FIFO. */
+ ssize_t io_pcm_write(
+ 		struct ba_transport_pcm *pcm,
+@@ -239,7 +270,7 @@
+ 				 * dropped in the bluetooth controller if we block here.
+ 				 * It is better that we discard frames here so that the
+ 				 * decoder is not interrupted. */
+-				warn("Dropping PCM frames: %s", "PCM overrun");
++				io_pcm_overrun(pcm, len);
+ 				ret = len;
+ 				break;
+ 			case EPIPE:
