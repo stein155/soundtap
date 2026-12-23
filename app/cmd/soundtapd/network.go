@@ -99,6 +99,8 @@ func listen(ctx context.Context, opt options, mux http.Handler, log *slog.Logger
 func serveAll(
 	ctx context.Context, addrs []string, mux http.Handler, log *slog.Logger,
 ) ([]*http.Server, map[string]bool) {
+	mux = web.WriteProgress(mux)
+
 	var servers []*http.Server
 
 	bound := map[string]bool{}

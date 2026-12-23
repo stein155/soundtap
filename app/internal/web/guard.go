@@ -217,6 +217,78 @@ func boundBody(w http.ResponseWriter, r *http.Request, read, idle time.Duration)
 	_ = http.NewResponseController(w).SetReadDeadline(deadline)
 }
 
+// writeIdleTimeout is how long one piece of a response may take to leave: as long as an
+// event stream gives a client that stopped acknowledging (sseWriteTimeout). It is set on
+// every write after the stream's own, so a stream's shorter wait (a test's) holds only for
+// a handler called directly.
+const writeIdleTimeout = sseWriteTimeout
+
+// writePiece is how much of a response is written under one write deadline.
+const writePiece = 16 << 10
+
+// WriteProgress puts every response under a write deadline that moves on with each piece
+// that leaves. Nothing else bounded a write but the event streams: a client that asks for
+// the UI's script and never reads it (a zero receive window) blocked the write for good, and
+// the connection limit evicts only idle connections, so a few hosts doing that locked
+// everyone out. A handler that waits for a press before it writes is not hurried: the
+// deadline is cleared when a request starts and set only to send. It wraps the server's
+// whole handler, the UPnP routes on the same port too: net/http keeps a write deadline on
+// a kept-alive connection from one request to the next.
+func WriteProgress(next http.Handler) http.Handler { return progressWrites(next, writeIdleTimeout) }
+
+func progressWrites(next http.Handler, idle time.Duration) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pw := &progressWriter{ResponseWriter: w, rc: http.NewResponseController(w), idle: idle}
+		_ = pw.rc.SetWriteDeadline(time.Time{}) // a keep-alive connection keeps the last request's
+
+		next.ServeHTTP(pw, r)
+		pw.renew() // what is still buffered goes out after the handler returns
+	})
+}
+
+type progressWriter struct {
+	http.ResponseWriter
+
+	rc   *http.ResponseController
+	idle time.Duration
+}
+
+func (w *progressWriter) Write(data []byte) (int, error) {
+	written := 0
+
+	for len(data) > 0 {
+		w.renew()
+
+		piece := data[:min(len(data), writePiece)]
+
+		n, err := w.ResponseWriter.Write(piece)
+		written += n
+
+		if err != nil {
+			return written, err //nolint:wrapcheck // a ResponseWriter wrapper is transparent
+		}
+
+		data = data[len(piece):]
+	}
+
+	return written, nil
+}
+
+// Flush keeps event streams and the install's progress working through the wrapper.
+func (w *progressWriter) Flush() { _ = w.FlushError() }
+
+// FlushError hands a failed flush back to http.ResponseController.
+func (w *progressWriter) FlushError() error {
+	w.renew()
+
+	return w.rc.Flush() //nolint:wrapcheck // a ResponseWriter wrapper is transparent
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (w *progressWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *progressWriter) renew() { _ = w.rc.SetWriteDeadline(time.Now().Add(w.idle)) }
+
 // uploadIdleTimeout is how long an upload may go without a byte before its read ends.
 const uploadIdleTimeout = time.Minute
 
