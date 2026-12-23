@@ -306,3 +306,23 @@ func TestParseScanResultsUndoesTheSSIDEscapes(t *testing.T) {
 		}
 	}
 }
+
+// STATUS prints the joined network's name escaped as SCAN_RESULTS does. Read as it was, the
+// network the speaker is on never matched its saved record, so the settings page did not
+// keep it from being forgotten, and forgetting it cut the speaker off its Wi-Fi.
+func TestStatusUndoesTheSSIDEscapes(t *testing.T) {
+	t.Parallel()
+
+	conn, _, _ := dial(t, func(cmd string) string {
+		if cmd == "STATUS" {
+			return "ssid=Stein\\xe2\\x80\\x99s \\\"iPhone\\\"\nwpa_state=COMPLETED\n"
+		}
+
+		return ""
+	})
+
+	st, err := conn.Status(t.Context())
+	if err != nil || st["ssid"] != "Stein’s \"iPhone\"" {
+		t.Fatalf("status = %q, %v", st, err)
+	}
+}

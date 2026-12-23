@@ -98,7 +98,7 @@ func readWifiLink(ctx context.Context, files wifiFiles) (wifiLink, bool) {
 	return wifiLink{ssid: ssid, wifiSignal: readWifiSignal(cctx, client)}, true
 }
 
-// parseWpaStatus pulls the associated SSID out of a station's STATUS.
+// parseWpaStatus pulls the associated SSID out of a station's STATUS, as its own bytes.
 // Anything short of wpa_state=COMPLETED is reported as not associated.
 func parseWpaStatus(out string) (string, bool) {
 	var ssid, mode, state string
@@ -111,7 +111,7 @@ func parseWpaStatus(out string) (string, bool) {
 
 		switch k {
 		case "ssid":
-			ssid = value
+			ssid = wpactrl.DecodeSSID(value)
 		case "mode":
 			mode = value
 		case "wpa_state":

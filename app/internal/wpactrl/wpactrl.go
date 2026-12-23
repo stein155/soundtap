@@ -289,14 +289,20 @@ func (c *Conn) Ping(ctx context.Context) bool {
 	return err == nil && strings.TrimSpace(r) == "PONG"
 }
 
-// Status is STATUS as key=value pairs: wpa_state, ssid, id, ip_address and the rest.
+// Status is STATUS as key=value pairs: wpa_state, ssid, id, ip_address and the rest. The
+// ssid is the name's bytes (DecodeSSID).
 func (c *Conn) Status(ctx context.Context) (map[string]string, error) {
 	r, err := c.Request(ctx, "STATUS")
 	if err != nil {
 		return nil, err
 	}
 
-	return ParseKV(r), nil
+	status := ParseKV(r)
+	if ssid, ok := status["ssid"]; ok {
+		status["ssid"] = DecodeSSID(ssid)
+	}
+
+	return status, nil
 }
 
 // AddNetwork creates an empty, disabled network block and returns its id.
@@ -392,7 +398,7 @@ type BSS struct {
 	Freq   int // MHz
 	Signal int // dBm
 	Flags  string
-	SSID   string // the name's bytes, unescaped (decodeSSID)
+	SSID   string // the name's bytes, unescaped (DecodeSSID)
 }
 
 // ScanResults is the last scan's table.
@@ -427,18 +433,18 @@ func ParseScanResults(out string) []BSS {
 			continue
 		}
 
-		res = append(res, BSS{BSSID: fields[0], Freq: freq, Signal: sig, Flags: fields[3], SSID: decodeSSID(fields[4])})
+		res = append(res, BSS{BSSID: fields[0], Freq: freq, Signal: sig, Flags: fields[3], SSID: DecodeSSID(fields[4])})
 	}
 
 	return res
 }
 
-// decodeSSID undoes wpa_supplicant's printf_encode, which SCAN_RESULTS prints an SSID with:
-// \" and \\ for a quote and a backslash, \e \n \r \t, and \xNN for any other byte outside
-// printable ASCII. Without it a name such as "Stein’s iPhone" (a UTF-8 apostrophe) read as
+// DecodeSSID undoes wpa_supplicant's printf_encode, which SCAN_RESULTS and STATUS print an
+// SSID with: \" and \\ for a quote and a backslash, \e \n \r \t, and \xNN for any other byte
+// outside printable ASCII. Without it a name such as "Stein’s iPhone" (a UTF-8 apostrophe) read as
 // "Stein\xe2\x80\x99s iPhone" and never matched the saved network. An escape it does not know
 // stays as it is.
-func decodeSSID(text string) string {
+func DecodeSSID(text string) string {
 	if !strings.Contains(text, `\`) {
 		return text
 	}

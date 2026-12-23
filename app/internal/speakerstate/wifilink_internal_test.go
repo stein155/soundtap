@@ -122,6 +122,16 @@ func TestParseWpaStatusReportsTheAssociatedSSID(t *testing.T) {
 	}
 }
 
+// STATUS prints a name outside printable ASCII escaped; the page shows the name itself.
+func TestParseWpaStatusUndoesTheSSIDEscapes(t *testing.T) {
+	t.Parallel()
+
+	ssid, ok := parseWpaStatus(`ssid=Caf\xc3\xa9 \\ 5G` + "\nmode=station\nwpa_state=COMPLETED\n")
+	if !ok || ssid != `Caf\u00e9 \ 5G` {
+		t.Fatalf("got %q, %v; want the unescaped name", ssid, ok)
+	}
+}
+
 // A speaker mid-handshake is not on that network yet. The UI showing it as connected is
 // what made a failed join look like a successful one.
 func TestParseWpaStatusRejectsAnIncompleteAssociation(t *testing.T) {
