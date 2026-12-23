@@ -71,7 +71,7 @@ const UNITS: Unit[] = [
 ];
 
 // "2 hours ago" in the page's language, in the largest unit that fits; "now" under a
-// minute, and "yesterday" or "last week" where the language has a word for it.
+// minute, and "yesterday" on the date before today where the language has a word for it.
 export function timeAgo(stoppedAt: string, lang: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(stoppedAt)) / 1000));
   if (Number.isNaN(seconds)) return '';
@@ -80,7 +80,13 @@ export function timeAgo(stoppedAt: string, lang: string, now = Date.now()): stri
   if (typeof Intl.RelativeTimeFormat !== 'function') return clockTime(stoppedAt, lang, seconds);
   const [unit, size] = UNITS.find(([, s]) => seconds >= s) ?? SECONDS;
   const ago = unit === 'second' ? 0 : -Math.floor(seconds / size);
-  return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(ago, unit);
+  // The word for one back counts dates, not spans: 47 hours back is not "yesterday", and
+  // "last week" or "last month" could be the one before. Numbers there.
+  const before = new Date(now);
+  before.setDate(before.getDate() - 1);
+  const yesterday = unit === 'day' && new Date(stoppedAt).toDateString() === before.toDateString();
+  const numeric = ago === 0 || (ago === -1 && yesterday) ? 'auto' : 'always';
+  return new Intl.RelativeTimeFormat(lang, { numeric }).format(ago, unit);
 }
 
 function clockTime(stoppedAt: string, lang: string, seconds: number): string {

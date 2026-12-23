@@ -98,12 +98,22 @@ describe('timeAgo', () => {
     expect(timeAgo('2024-10-04T12:00:00Z', 'en', now)).toBe('2 years ago');
   });
   // Not "0 seconds ago", "30 seconds ago" or "1 day ago".
-  it('says now, yesterday and last week in words', () => {
+  it('says now and yesterday in words', () => {
     expect(timeAgo('2026-10-04T12:00:00Z', 'en', now)).toBe('now');
     expect(timeAgo('2026-10-04T11:59:30Z', 'en', now)).toBe('now');
-    expect(timeAgo('2026-10-03T11:00:00Z', 'en', now)).toBe('yesterday');
-    expect(timeAgo('2026-09-26T12:00:00Z', 'en', now)).toBe('last week');
-    expect(timeAgo('2026-10-03T11:00:00Z', 'nl', now)).toBe('gisteren');
+    // In the page's time zone: the date before today, whatever the zone the test runs in.
+    const noon = new Date(2026, 9, 4, 12).getTime();
+    const at = (day: number, hour: number) => new Date(2026, 9, day, hour).toISOString();
+    expect(timeAgo(at(3, 11), 'en', noon)).toBe('yesterday');
+    expect(timeAgo(at(3, 11), 'nl', noon)).toBe('gisteren');
+  });
+  // 47 hours back is two dates back: not yesterday. A week or a month back is not "last
+  // week" or "last month", which could be the one before.
+  it('counts in numbers where a word would name the wrong day, week or month', () => {
+    const noon = new Date(2026, 9, 5, 12).getTime();
+    expect(timeAgo(new Date(2026, 9, 3, 13).toISOString(), 'en', noon)).toBe('1 day ago');
+    expect(timeAgo('2026-09-26T12:00:00Z', 'en', now)).toBe('1 week ago');
+    expect(timeAgo('2026-08-06T12:00:00Z', 'en', now)).toBe('1 month ago');
   });
   it('says nothing about an unreadable time', () => {
     expect(timeAgo('', 'en', now)).toBe('');
