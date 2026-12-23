@@ -135,6 +135,8 @@ func (m *Manager) judgeRadio(base, state *apState, networks int, beaconing time.
 	verdict := judgeAP(base, state, networks, beaconing)
 	if verdict == apHeard {
 		touch(m.state(setupAPUp))
+		m.log.Info("setup AP on the air", "probed", grew(base, state, "probes"), "received", grew(base, state, "rx"),
+			"networks", networks)
 		m.radioHeard(true)
 	}
 
