@@ -54,7 +54,7 @@
   "origin": "original",
   "source": "drawn for this project",
   "version": "n/a",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "files": {
    "app/frontend/public/apple-touch-icon.png": "05b3511938fcba8ae7a7f95a3fc973d510c7826e8a91ea5093a3e7109f1982a8",
    "app/frontend/public/badge.png": "11944ff5325aecc12d93e5896e9f2c1c9b8140b6368d26f2ddd11ebe71452d91",
@@ -91,7 +91,7 @@
   "origin": "original",
   "source": "made for this project: the Presets and Player home-screen widgets (app/frontend/src/native/widget) as Android's widget picker previews them (app/frontend/widget-config.js)",
   "version": "n/a",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "files": {
    "app/frontend/assets/widget-player.png": "c1475a3935ccfaeaf2bfac71dbb288b3667a381de4c900262a6204061739476c",
    "app/frontend/assets/widget-presets.png": "f4c97e29b04cee9201ff68ad70ad0b9e3666471d3adbe4c2615a779261798911"
@@ -101,7 +101,7 @@
   "origin": "generated",
   "source": "app/desktop/scripts/icon.py draws app/desktop/icon.png from app/frontend/assets/icon.png; npx tauri icon makes app/desktop/src-tauri/icons from it",
   "version": "n/a",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "files": {
    "app/desktop/icon.png": "1ca1e733e7c365d41457e4df76b1cb2865bdb4bd4884ac6f8adade0009756f75",
    "app/desktop/src-tauri/icons/128x128.png": "a7119f01316b3639431685a4ff07082893c285ff5dab23a1bd929cf11e652c07",
@@ -127,7 +127,7 @@
   "origin": "generated",
   "source": "rendered from the design in Chromium by app/oled/design/golden.sh",
   "version": "n/a",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "globs": [
    "app/oled/screen/testdata/*.png"
   ]
@@ -136,7 +136,7 @@
   "origin": "generated",
   "source": "photographed from the web UI in Chromium by make screenshots (docs/tools)",
   "version": "n/a",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "globs": [
    "docs/assets/hero-*.png",
    "docs/assets/features-*.png",
@@ -151,7 +151,7 @@
   "origin": "generated",
   "source": "photographed from the web UI in Chromium by make update-e2e-screens, the reference shots make test-e2e compares against",
   "version": "n/a",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "globs": [
    "app/frontend/e2e/screenshots/*.png"
   ]
@@ -160,7 +160,7 @@
   "origin": "generated",
   "source": "the Google Play store listing: the icon and feature graphic rendered from app/frontend/assets/icon.svg in Montserrat, the phone screenshots taken from the app on an Android emulator, the TV banner and the TV and tablet screenshots rendered by docs/tools/compose-tv.mjs",
   "version": "n/a",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "globs": [
    "app/frontend/fastlane/metadata/android/*/images/*.png",
    "app/frontend/fastlane/metadata/android/*/images/phoneScreenshots/*.png",
@@ -208,7 +208,7 @@
   "origin": "generated",
   "source": "built from bco/ by os/package/soundtap-bco-app/soundtap-bco-app.mk",
   "version": "os/VERSION",
-  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "license": "SoundTap project (GPL-3.0-only, see LICENSE)",
   "globs": [
    "/usr/share/soundtap/bco-app.bcd"
   ]
