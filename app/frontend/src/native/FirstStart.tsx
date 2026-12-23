@@ -193,14 +193,21 @@ export function Welcome({ onNext }: { readonly onNext: () => void }): ReactEleme
   );
 }
 
-export function Permission({ onNext }: { readonly onNext: () => void }): ReactElement {
+export function Permission({
+  waiting,
+  onNext,
+}: {
+  // The system asks, or the first speaker is on its way.
+  readonly waiting: boolean;
+  readonly onNext: () => void;
+}): ReactElement {
   const { lang } = useI18n();
   const at = appT(lang);
   return (
     <Page
       at={1}
       actions={
-        <Tap onPress={onNext} style={o.primary} preferredFocus>
+        <Tap onPress={onNext} disabled={waiting} busy={waiting} style={o.primary} preferredFocus>
           <Text style={o.primaryText}>{at('permGo')}</Text>
         </Tap>
       }

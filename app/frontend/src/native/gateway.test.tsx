@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, renderWithI18n, screen } from '../test/render';
 import { Gateway } from '../shell/Gateway.native';
+import type { browse } from './discovery';
 
 // The phone app's start (shell/Gateway.native.tsx). The searches find nothing; only the
 // speaker used last is asked, through fetch. The desktop app's: desktop/gateway.test.tsx.
@@ -12,17 +13,24 @@ vi.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => undefined }),
   getIpAddressAsync: async () => Promise.resolve(''),
 }));
+type Handlers = Parameters<typeof browse>[0];
+let handlers: Handlers | undefined;
 vi.mock('./discovery', () => ({
-  browse: () => () => undefined,
+  browse: (h: Handlers) => {
+    handlers = h;
+    return () => undefined;
+  },
   browseStock: () => () => undefined,
   scanNetwork: async () => Promise.resolve(),
 }));
 vi.mock('./install', () => ({ InstallWizard: () => null }));
 // The welcome pages draw with react-native-svg, which the web's test run cannot load.
 vi.mock('./FirstStart', () => ({
-  Denied: () => null,
-  Permission: () => null,
-  Welcome: () => null,
+  Denied: () => <Text>denied</Text>,
+  Permission: ({ waiting, onNext }: { readonly waiting: boolean; readonly onNext: () => void }) => (
+    <Text onPress={onNext}>{waiting ? 'waiting' : 'permission'}</Text>
+  ),
+  Welcome: ({ onNext }: { readonly onNext: () => void }) => <Text onPress={onNext}>welcome</Text>,
 }));
 // The app's twin of the gateway's origin, as Metro picks it.
 vi.mock('../lib/origin', async () => import('../lib/origin.native'));
@@ -85,5 +93,47 @@ describe('the phone app starts', () => {
     fireEvent.click(screen.getByText('Search again'));
     expect(screen.getByText('Your speakers')).toBeInTheDocument();
     expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
+  });
+});
+
+describe('the very first start', () => {
+  const ask = () => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    start();
+    fireEvent.click(screen.getByText('welcome'));
+    fireEvent.click(screen.getByText('permission'));
+  };
+  const wait = async (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+
+  it('goes from the permission straight to the home page', async () => {
+    answering(async () => new Response('{"api":1}'));
+    ask();
+    // However long the system's question stays open.
+    await wait(10000);
+    expect(screen.getByText('waiting')).toBeInTheDocument();
+    act(() => handlers?.onAccess?.('granted'));
+    await wait(500);
+    expect(screen.queryByText('Your speakers')).not.toBeInTheDocument();
+    act(() =>
+      handlers?.onFound({ service: 'a', id: 'a', name: 'a', model: '', ip: '192.0.2.1', port: 80 })
+    );
+    await wait(0);
+    expect(screen.getByText('home')).toBeInTheDocument();
+  });
+
+  it('shows the search when no speaker answers in time', async () => {
+    answering(never);
+    ask();
+    act(() => handlers?.onAccess?.('granted'));
+    await wait(2000);
+    expect(screen.getByText('Your speakers')).toBeInTheDocument();
+  });
+
+  it('says so at once when the network is refused', () => {
+    answering(never);
+    ask();
+    act(() => handlers?.onAccess?.('denied'));
+    expect(screen.getByText('denied')).toBeInTheDocument();
   });
 });

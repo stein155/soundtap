@@ -23,6 +23,9 @@ const WELCOMED_PREF = 'soundtap.welcomed';
 const PATIENCE_MS = 6000;
 const CHECK_MS = 15000;
 const SCAN_AFTER_MS = 1500;
+// Once the phone may use the network, a speaker that runs SoundTap answers within this: until
+// then the page that asked for it stays, so the search does not flash by before the home page.
+const SETTLE_MS = 2000;
 
 // A development build may skip the mDNS searches, so it never finds the owner's own
 // speakers; the scan of the phone's own /24 still runs (on an emulator, its virtual network,
@@ -65,6 +68,8 @@ interface Tell {
   slow: () => void;
   stale: (origin: string) => void;
   access: (value: Access) => void;
+  // The search had its time to find a speaker before it shows.
+  settled: () => void;
   stock: (update: (list: Stock[]) => Stock[]) => void;
 }
 
@@ -88,6 +93,12 @@ function search(tell: Tell): () => void {
     tell.slow();
     if (kept && readPref(GATEWAY_PREF) === kept) tell.stale(kept);
   }, PATIENCE_MS);
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  // The system's question may stay open for as long as the owner likes: count from its answer.
+  const answered = (): void => {
+    settle = setTimeout(tell.settled, SETTLE_MS);
+  };
+  if (noMdns) answered();
   const stop = noMdns
     ? () => undefined
     : browse({
@@ -99,7 +110,9 @@ function search(tell: Tell): () => void {
         },
         onLost: () => undefined,
         onAccess: (value) => {
-          if (!done) tell.access(value);
+          if (done) return;
+          tell.access(value);
+          answered();
         },
       });
   const add = (item: Stock): void => {
@@ -128,6 +141,7 @@ function search(tell: Tell): () => void {
     stop();
     stopStock();
     clearTimeout(timer);
+    clearTimeout(settle);
     clearTimeout(scan);
   };
 }
@@ -139,23 +153,31 @@ function useGateway(searching: boolean) {
   const [stock, setStock] = useState<Stock[]>([]);
   const [access, setAccess] = useState<Access>('unknown');
   const [stale, setStale] = useState<string | null>(null);
+  const [settled, setSettled] = useState(false);
+  // This round began on the page that says the network is not allowed.
+  const [resumed, setResumed] = useState(false);
   const restart = (): void => {
     setStock([]);
     setSlow(false);
     setStale(null);
     setAccess('unknown');
+    setSettled(false);
+    setResumed(false);
     setActive(null);
     setRound((n) => n + 1);
   };
   useNetwork(active, restart);
   // The search was denied the network. The owner may have allowed it since: in the settings, or
   // on iOS's own question, which counts as denied while it stays open for long.
-  const resumed = useEffectEvent(restart);
+  const resume = useEffectEvent(() => {
+    restart();
+    setResumed(true);
+  });
   const denied = access === 'denied';
   useEffect(() => {
     if (!denied) return undefined;
     const state = AppState.addEventListener('change', (now) => {
-      if (now === 'active') resumed();
+      if (now === 'active') resume();
     });
     return () => state.remove();
   }, [denied]);
@@ -179,15 +201,50 @@ function useGateway(searching: boolean) {
       slow: () => setSlow(true),
       stale: setStale,
       access: setAccess,
+      settled: () => setSettled(true),
       stock: setStock,
     });
   }, [active, searching, round]);
-  return { active, slow, stock, access, connect, stale, forget, restart, first: round === 0 };
+  const first = round === 0;
+  return {
+    active,
+    slow,
+    stock,
+    // The answer of the round before stays on screen while this one asks again.
+    access: resumed && !settled ? 'denied' : access,
+    connect,
+    stale,
+    forget,
+    restart,
+    // The first search is still within the time it has before it shows itself.
+    settling: first && !settled && access !== 'denied',
+    // The speaker used last is still asked at start.
+    returning: first && !!readPref(GATEWAY_PREF) && !stale && !slow,
+  };
 }
 
 // Draws the app once a gateway is known; until then the welcome (very first start), then the
 // search.
-type Intro = 'welcome' | 'permission' | null;
+type Intro = 'welcome' | 'permission' | 'asked' | null;
+
+function Introduction({
+  at,
+  go,
+}: {
+  readonly at: Intro;
+  readonly go: (to: Intro) => void;
+}): ReactElement {
+  if (at === 'welcome') return <Welcome onNext={() => go('permission')} />;
+  return (
+    <Permission
+      waiting={at === 'asked'}
+      onNext={() => {
+        writePref(WELCOMED_PREF, '1');
+        go('asked');
+      }}
+    />
+  );
+}
 
 export function Gateway({ children }: { readonly children: ReactNode }): ReactElement {
   const [intro, setIntro] = useState<Intro>(() =>
@@ -195,27 +252,20 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   );
   const [installing, setInstalling] = useState<InstallTarget | null>(null);
   const [typing, setTyping] = useState(false);
-  const { active, slow, stock, access, connect, stale, forget, restart, first } = useGateway(
-    intro === null && installing === null && !typing
-  );
+  const searching = intro === null || intro === 'asked';
+  const { active, slow, stock, access, connect, stale, forget, restart, settling, returning } =
+    useGateway(searching && installing === null && !typing);
   if (active) {
     if (pinned) setGateway(pinned);
     return <View style={{ flex: 1 }}>{children}</View>;
   }
-  if (intro === 'welcome') return <Welcome onNext={() => setIntro('permission')} />;
-  if (intro === 'permission') {
-    return (
-      <Permission
-        onNext={() => {
-          writePref(WELCOMED_PREF, '1');
-          setIntro(null);
-        }}
-      />
-    );
-  }
+  // Asked for the network, the page stays under the system's question and until a speaker had
+  // its time to answer.
+  if (!searching || (intro === 'asked' && settling))
+    return <Introduction at={intro} go={setIntro} />;
   // Set up before: at start, the home page's skeleton while the speaker used last is asked. A
   // search started again (Search again, the speaker lost) shows itself.
-  if (first && readPref(GATEWAY_PREF) && !stale && !slow) return <HomeSkeleton />;
+  if (returning) return <HomeSkeleton />;
   if (typing) return <AddressPage onBack={() => setTyping(false)} onFound={connect} />;
   if (access === 'denied') return <Denied onAddress={() => setTyping(true)} />;
   return (

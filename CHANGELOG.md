@@ -34,6 +34,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - In the SoundTap app on a phone, the time and battery at the top now show in white over the player, and the player's background has the same colours as in the browser.
 - In the SoundTap app on a phone, the Spotify logo in the menu is now grey until its page is open, as in the browser.
 - In the SoundTap app on a phone, a message such as "Hold a button on the speaker" now shows above an open sheet instead of behind it.
+- The very first time you open the SoundTap app on a phone, allowing it onto your network now leads straight to your speaker. Before, the speaker search flashed by in between; it now shows only when no speaker answers within two seconds.
 - Closing the installation in the SoundTap app on a phone while it still downloads now really stops it. Before, SoundTap could still go onto the speaker once the download was done.
 - When GitHub answers the SoundTap app with an error instead of the software, the installation now says so. Before, it sent that error page to the speaker as if it were SoundTap.
 - In the SoundTap app on a phone, a lost connection now reads as one and is tried again, as in the browser. Before, it could show a technical message.
