@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Added
 
 - The Android app has two widgets for the home screen. The large one shows your six presets and what plays; a tap on a preset plays it without opening the app. The small one shows only what plays. Both have one button to stop or pause, follow the phone's light or dark mode, and work for the speaker you choose when you place them. To change the speaker later, hold the widget and open its settings.
+- The SoundTap app on an iPhone or iPad has the same two widgets, from iOS 17. Hold one and choose Edit Widget to pick its speaker. iOS does not let a widget ask the speaker by itself, so half an hour after the last look it shows the speaker instead of what plays; the button beside the name looks again.
 - You can now search all of Spotify from the speaker's page and the app: songs, artists, albums and playlists. Tap "Search Spotify" at the top of the Spotify page. A song plays with one tap, and a long press puts a song, album or playlist on a preset. Before, the search opened the Spotify app. Spotify can stop answering these searches; the page then says so and offers the search in the Spotify app, and the rest of Spotify keeps working.
 
 ### Changed

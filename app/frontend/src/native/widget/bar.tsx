@@ -7,6 +7,7 @@ import { playbackIcons } from '../../components/atoms/Icon/playback';
 import { settingsIcons } from '../../components/atoms/Icon/settings';
 import { sourcesIcons } from '../../components/atoms/Icon/sources';
 import type { IconSpec } from '../../components/atoms/Icon/svg';
+import { darker } from './darker';
 import { modelText } from './modelText';
 import { Cover, EDGE, FONT, RADIUS, Ring, TAP, hex, ink, type Look } from './parts';
 import { iconText } from './svgText';
@@ -35,12 +36,6 @@ const corners = (small: boolean) => ({
   borderBottomRightRadius: RADIUS,
   ...(small ? { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS } : {}),
 });
-
-// A colour made darker, so white text reads on it.
-export function darker(colour: string, part: number): string {
-  const parts = [1, 3, 5].map((at) => Math.round(parseInt(colour.slice(at, at + 2), 16) * part));
-  return `#${parts.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-}
 
 function Lines({
   title,

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// The home screen widgets in the Android app's build: their sizes for the launcher, and their
-// names in its list of widgets. What they draw and do is in src/native/widget.
+// The home screen widgets in the apps' builds: their sizes, and their names in the phone's list
+// of widgets. What they draw and do is in src/native/widget.
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { withDangerousMod, withPlugins } = require('expo/config-plugins');
@@ -10,7 +10,7 @@ const texts = require('./src/native/widget/launcher.json');
 
 const HALF_HOUR = 30 * 60 * 1000;
 
-// The names are the ones src/native/widget/update.ts draws by.
+// Android's. The names are the ones src/native/widget/screen.ts draws by.
 const WIDGETS = [
   {
     name: 'Presets',
@@ -59,8 +59,39 @@ function folderOf(lang) {
   return `values-b+${language}${script ? `+${script[0].toUpperCase()}${script.slice(1)}` : ''}`;
 }
 
+// "zh-hans" is zh-Hans to iOS.
+const tagOf = (lang) => lang.replace(/-(.)/u, (_, first) => `-${first.toUpperCase()}`);
+const inEvery = (key) =>
+  Object.fromEntries(Object.entries(texts).map(([lang, text]) => [tagOf(lang), text[key]]));
+
+// The iPhone's: Voltra makes the extension they live in. A widget's speaker is chosen in "Edit
+// Widget", from the ones the app hands over (src/native/widget/screen.ios.ts).
+function iosWidgets() {
+  const speaker = { name: 'speaker', title: inEvery('speaker'), dynamicOptions: true };
+  const widget = (id, supportedFamilies) => ({
+    id,
+    entry: `./src/native/widget/ios/${id}.tsx`,
+    displayName: inEvery(id),
+    description: inEvery(`${id}Text`),
+    supportedFamilies,
+    appIntent: { parameters: [speaker] },
+  });
+  return {
+    groupIdentifier: 'group.app.soundtap',
+    targetName: 'SoundTapWidgets',
+    fonts: ['400Regular', '500Medium', '700Bold'].map(
+      (weight) => `./node_modules/@expo-google-fonts/montserrat/${weight}/Montserrat_${weight}.ttf`
+    ),
+    widgets: [
+      widget('presets', ['systemMedium', 'systemLarge']),
+      widget('player', ['systemSmall']),
+    ],
+  };
+}
+
 function withWidgets(config) {
   config = withPlugins(config, [
+    ['@use-voltra/ios-client', iosWidgets()],
     [
       'react-native-android-widget',
       {
@@ -86,4 +117,4 @@ function withWidgets(config) {
   ]);
 }
 
-module.exports = { withWidgets, stringsXml, folderOf };
+module.exports = { withWidgets, stringsXml, folderOf, iosWidgets };

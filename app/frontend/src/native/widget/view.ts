@@ -103,6 +103,14 @@ function onPreset(preset: Preset | null, speaker: string): WidgetPreset | null {
   return { name: preset.name.trim() || '?', logo: logo === null ? null : absolute(logo) };
 }
 
+// What the API is asked for a widget's speaker by: the one the app reaches the others through
+// answers without its id, and a SoundTouch 300 or a Wireless Link does not know its own. Asked
+// anew each time, as the app may have moved to another speaker since.
+export async function addressOf(speaker: string, devices = getDevices()): Promise<string> {
+  const known = speaker === '' ? [] : await devices.catch(() => []);
+  return known.some((d) => d.self && d.id === speaker) ? '' : speaker;
+}
+
 // Asks a speaker what it is called, what is on its presets and what plays. One that does not
 // answer keeps what was last known of it, marked as not responding.
 export async function askSpeaker(
@@ -110,10 +118,12 @@ export async function askSpeaker(
   before: WidgetView,
   t: TranslateFn
 ): Promise<WidgetView> {
+  const asked = getDevices();
+  const address = await addressOf(speaker, asked);
   const [devices, presets, now] = await Promise.all([
-    getDevices().catch(() => []),
-    getPresets(speaker),
-    getNowPlaying(speaker),
+    asked.catch(() => []),
+    getPresets(address),
+    getNowPlaying(address),
   ]);
   const device = devices.find((d) => (speaker === '' ? d.self : d.id === speaker));
   const known = {
@@ -124,9 +134,9 @@ export async function askSpeaker(
     return { ...before, ...known, active: -1, state: 'idle', playing: false, offline: true };
   }
   return {
-    ...playing(now, presets, t, speaker),
+    ...playing(now, presets, t, address),
     ...known,
-    presets: presets.map((p) => onPreset(p, speaker)),
+    presets: presets.map((p) => onPreset(p, address)),
     offline: false,
   };
 }

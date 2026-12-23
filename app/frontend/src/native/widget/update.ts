@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { getWidgetInfo, requestWidgetUpdateById } from 'react-native-android-widget';
 import { initialLang } from '../../hooks/useLanguage';
 import { pauseKey, playPreset, setPaused, stopPlayback } from '../../lib/api';
-import { currentLang, makeT, setCurrentLang, type TranslateFn } from '../../lib/i18n';
+import { makeT, setCurrentLang, type TranslateFn } from '../../lib/i18n';
 import { setGateway } from '../../lib/origin';
 import { hydratePrefs, readPref } from '../../lib/storage';
-import { appT } from '../appMessages';
 import { GATEWAY_PREF, pinned } from '../gatewayPref';
-import { keptCovers, loadCovers } from './covers';
-import { drawNoSpeaker, drawWidget } from './look';
-import { chosenSpeaker, keepView, keptView } from './store';
-import { afterButton, askSpeaker, emptyView, startingPreset, type WidgetView } from './view';
-
-// The names app.config.js gives the widgets: the large one with the presets, and the small one
-// with only the bar of what plays.
-export const PRESETS_WIDGET = 'Presets';
-export const PLAYER_WIDGET = 'Player';
-const WIDGETS = [PRESETS_WIDGET, PLAYER_WIDGET];
+import { loadCovers } from './covers';
+import { drawAll, speakersShown } from './screen';
+import { keepView, keptView } from './store';
+import {
+  addressOf,
+  afterButton,
+  askSpeaker,
+  emptyView,
+  startingPreset,
+  type WidgetView,
+} from './view';
 
 // A station the speaker took can still be buffering when it answers: it is asked again until
-// it plays, for a few seconds. Android ends a widget's work after 30.
+// it plays, for a few seconds. Android ends a widget's work after 30, and iOS
+// may stop it sooner.
 const AGAIN_MS = 1500;
 const AGAIN_TIMES = 4;
 
@@ -36,37 +36,6 @@ export async function ready(): Promise<{ t: TranslateFn; found: boolean }> {
   const lang = initialLang();
   setCurrentLang(lang);
   return { t: makeT(lang), found: Boolean(gateway) };
-}
-
-// The widgets on the home screen, each with its speaker.
-async function placed(): Promise<{ widgetName: string; widgetId: number; speaker: string }[]> {
-  const infos = await Promise.all(WIDGETS.map(async (name) => getWidgetInfo(name)));
-  return Promise.all(
-    infos.flat().map(async ({ widgetName, widgetId }) => ({
-      widgetName,
-      widgetId,
-      speaker: await chosenSpeaker(widgetId),
-    }))
-  );
-}
-
-// Draws every widget of a speaker, so two of the same one never disagree.
-async function drawAll(speaker: string, view: WidgetView | null, t: TranslateFn): Promise<void> {
-  const widgets = (await placed()).filter((w) => w.speaker === speaker);
-  if (widgets.length === 0) return;
-  const covers = view === null ? new Map<string, string>() : await keptCovers(speaker, view);
-  await Promise.all(
-    widgets.map(async ({ widgetName, widgetId }) =>
-      requestWidgetUpdateById({
-        widgetName,
-        widgetId,
-        renderWidget: ({ height }) =>
-          view === null
-            ? drawNoSpeaker(appT(currentLang())('widgetNoSpeaker'))
-            : drawWidget(view, { t, covers, small: widgetName === PLAYER_WIDGET, height }),
-      })
-    )
-  );
 }
 
 // The newest thing asked of each speaker: an answer to an older one is no longer drawn.
@@ -115,8 +84,8 @@ export async function refresh(speaker: string): Promise<void> {
 }
 
 export async function refreshAll(): Promise<void> {
-  const widgets = await placed();
-  await Promise.all([...new Set(widgets.map((w) => w.speaker))].map(refresh));
+  await ready();
+  await Promise.all((await speakersShown()).map(refresh));
 }
 
 // Something a tap asks of the speaker: the widgets show it at once (`now`), then what came
@@ -124,7 +93,7 @@ export async function refreshAll(): Promise<void> {
 async function act(
   speaker: string,
   now: (before: WidgetView, t: TranslateFn) => WidgetView,
-  ask: (before: WidgetView) => Promise<unknown>
+  ask: (before: WidgetView, address: string) => Promise<unknown>
 ): Promise<void> {
   const { t, found } = await ready();
   if (!found) {
@@ -134,7 +103,9 @@ async function act(
   const mine = takeTurn(speaker);
   const before = (await keptView(speaker)) ?? emptyView(t);
   await drawAll(speaker, now(before, t), t);
-  await ask(before).catch(() => undefined);
+  await addressOf(speaker)
+    .then(async (address) => ask(before, address))
+    .catch(() => undefined);
   if (mine()) await settle(speaker, { t, mine, times: AGAIN_TIMES });
 }
 
@@ -142,16 +113,16 @@ export async function tapPreset(speaker: string, index: number): Promise<void> {
   await act(
     speaker,
     (before, t) => startingPreset(before, index, t),
-    async () => playPreset(index + 1, false, null, speaker)
+    async (_, address) => playPreset(index + 1, false, null, address)
   );
 }
 
 // The bar's button: stops radio, and pauses or resumes what can.
 export async function tapButton(speaker: string): Promise<void> {
-  await act(speaker, afterButton, async ({ button, phone }) => {
+  await act(speaker, afterButton, async ({ button, phone }, address) => {
     if (button === null) return undefined;
-    if (button === 'stop') return stopPlayback(speaker);
-    return (phone ? pauseKey : setPaused)(button === 'pause', speaker);
+    if (button === 'stop') return stopPlayback(address);
+    return (phone ? pauseKey : setPaused)(button === 'pause', address);
   });
 }
 

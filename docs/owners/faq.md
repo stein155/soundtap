@@ -285,6 +285,11 @@ Widgets and then SoundTap, and pick the speaker it is for. A widget looks again 
 hour, after each tap on it and when you leave the app, so in between it can lag behind what
 someone else started; the button beside the speaker's name looks at once.
 
+The app on an iPhone or iPad has the same two widgets, from iOS 17: hold an empty spot on the
+home screen, tap Edit, then Add Widget, and choose SoundTap. Hold a widget and choose Edit Widget
+to pick its speaker. iOS does not let a widget look by the clock: it looks after each tap on it
+and when you leave the app, and half an hour later it shows the speaker instead of what played.
+
 ### Does Spotify work?
 
 Yes, as **Spotify Connect**: the speaker shows up in the Spotify app like any other Connect

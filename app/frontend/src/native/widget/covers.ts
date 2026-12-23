@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadPicture } from './picture';
 import type { WidgetView } from './view';
 
 // The pictures on a widget. The library would load each one again for every drawing, twice
@@ -9,9 +10,6 @@ import type { WidgetView } from './view';
 // the phone, and handed over as data. A picture that is not there yet leaves its lettermark.
 
 const keyOf = (speaker: string, url: string) => `soundtap.widget-cover.${speaker}|${url}`;
-const WAIT_MS = 5000;
-// Room for a large album cover; a logo is a few kilobytes.
-const MOST_BYTES = 400_000;
 
 export type Covers = ReadonlyMap<string, string>;
 
@@ -31,32 +29,6 @@ export async function keptCovers(speaker: string, view: WidgetView): Promise<Cov
   return new Map(found.filter((pair): pair is [string, string] => pair[1] !== null));
 }
 
-const asData = async (blob: Blob) =>
-  new Promise<string>((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => fail(new Error('unreadable picture'));
-    reader.readAsDataURL(blob);
-  });
-
-// One picture as data; null for one that does not come, is too large, or is a drawing (SVG),
-// which Android's bitmaps cannot show.
-async function load(url: string): Promise<string | null> {
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), WAIT_MS);
-  try {
-    const res = await fetch(url, { signal: stop.signal });
-    const type = res.headers.get('Content-Type') ?? '';
-    if (!res.ok || !/^image\/(?!svg)/u.test(type)) return null;
-    const blob = await res.blob();
-    return blob.size > MOST_BYTES ? null : await asData(blob);
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 // Loads the pictures the view has and the phone does not, and drops the speaker's others.
 // Says whether a new one came.
 export async function loadCovers(speaker: string, view: WidgetView): Promise<boolean> {
@@ -66,7 +38,7 @@ export async function loadCovers(speaker: string, view: WidgetView): Promise<boo
     wanted
       .filter((url) => !kept.has(url))
       .map(async (url) => {
-        const data = await load(url);
+        const data = await loadPicture(url);
         if (data !== null) await AsyncStorage.setItem(keyOf(speaker, url), data);
         return data !== null;
       })

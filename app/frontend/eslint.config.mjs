@@ -87,6 +87,7 @@ export default tseslint.config(
     ignores: [
       'dist/',
       'node_modules/',
+      '.voltra/',
       '*.config.js',
       // CommonJS, so app.config.js can require it, with its types beside it.
       'tv-features.*',

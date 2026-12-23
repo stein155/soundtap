@@ -3,150 +3,175 @@
     "presets": "Presets",
     "presetsText": "Your six presets and what plays",
     "player": "Player",
-    "playerText": "What plays on a speaker, with stop or pause"
+    "playerText": "What plays on a speaker, with stop or pause",
+    "speaker": "Speaker"
   },
   "nl": {
     "presets": "Presets",
     "presetsText": "Je zes presets en wat er speelt",
     "player": "Speler",
-    "playerText": "Wat er op een speaker speelt, met stop of pauze"
+    "playerText": "Wat er op een speaker speelt, met stop of pauze",
+    "speaker": "Speaker"
   },
   "af": {
     "presets": "Voorinstellings",
     "presetsText": "Jou ses voorinstellings en wat speel",
     "player": "Speler",
-    "playerText": "Wat op ’n luidspreker speel, met stop of pouse"
+    "playerText": "Wat op ’n luidspreker speel, met stop of pouse",
+    "speaker": "Luidspreker"
   },
   "cs": {
     "presets": "Předvolby",
     "presetsText": "Vašich šest předvoleb a co se přehrává",
     "player": "Přehrávač",
-    "playerText": "Co hraje na reproduktoru, se zastavením nebo pauzou"
+    "playerText": "Co hraje na reproduktoru, se zastavením nebo pauzou",
+    "speaker": "Reproduktor"
   },
   "da": {
     "presets": "Forvalg",
     "presetsText": "Dine seks forvalg og det, der spiller",
     "player": "Afspiller",
-    "playerText": "Det, der spiller på en højttaler, med stop eller pause"
+    "playerText": "Det, der spiller på en højttaler, med stop eller pause",
+    "speaker": "Højttaler"
   },
   "de": {
     "presets": "Presets",
     "presetsText": "Ihre sechs Presets und was gerade läuft",
     "player": "Player",
-    "playerText": "Was auf einem Lautsprecher läuft, mit Stopp oder Pause"
+    "playerText": "Was auf einem Lautsprecher läuft, mit Stopp oder Pause",
+    "speaker": "Lautsprecher"
   },
   "el": {
     "presets": "Προεπιλογές",
     "presetsText": "Οι έξι προεπιλογές σας και τι παίζει",
     "player": "Αναπαραγωγή",
-    "playerText": "Τι παίζει σε ένα ηχείο, με διακοπή ή παύση"
+    "playerText": "Τι παίζει σε ένα ηχείο, με διακοπή ή παύση",
+    "speaker": "Ηχείο"
   },
   "es": {
     "presets": "Preselecciones",
     "presetsText": "Tus seis preselecciones y lo que suena",
     "player": "Reproductor",
-    "playerText": "Lo que suena en un altavoz, con detener o pausa"
+    "playerText": "Lo que suena en un altavoz, con detener o pausa",
+    "speaker": "Altavoz"
   },
   "fi": {
     "presets": "Esiasetukset",
     "presetsText": "Kuusi esiasetustasi ja mitä soi",
     "player": "Soitin",
-    "playerText": "Mitä kaiuttimessa soi, sekä pysäytys tai tauko"
+    "playerText": "Mitä kaiuttimessa soi, sekä pysäytys tai tauko",
+    "speaker": "Kaiutin"
   },
   "fr": {
     "presets": "Présélections",
     "presetsText": "Vos six présélections et ce qui est en cours d’écoute",
     "player": "Lecteur",
-    "playerText": "Ce qui passe sur une enceinte, avec arrêt ou pause"
+    "playerText": "Ce qui passe sur une enceinte, avec arrêt ou pause",
+    "speaker": "Enceinte"
   },
   "hu": {
     "presets": "Programhelyek",
     "presetsText": "A hat programhelye és ami éppen szól",
     "player": "Lejátszó",
-    "playerText": "Ami egy hangszórón szól, leállítással vagy szünettel"
+    "playerText": "Ami egy hangszórón szól, leállítással vagy szünettel",
+    "speaker": "Hangszóró"
   },
   "it": {
     "presets": "Preset",
     "presetsText": "I tuoi sei preset e cosa è in riproduzione",
     "player": "Lettore",
-    "playerText": "Cosa suona su un diffusore, con stop o pausa"
+    "playerText": "Cosa suona su un diffusore, con stop o pausa",
+    "speaker": "Diffusore"
   },
   "ja": {
     "presets": "プリセット",
     "presetsText": "6つのプリセットと再生中の内容",
     "player": "プレーヤー",
-    "playerText": "スピーカーで再生中の内容と、停止または一時停止"
+    "playerText": "スピーカーで再生中の内容と、停止または一時停止",
+    "speaker": "スピーカー"
   },
   "ko": {
     "presets": "사전 설정",
     "presetsText": "사전 설정 6개와 재생 중인 항목",
     "player": "플레이어",
-    "playerText": "스피커에서 재생 중인 항목과 정지 또는 일시 정지"
+    "playerText": "스피커에서 재생 중인 항목과 정지 또는 일시 정지",
+    "speaker": "스피커"
   },
   "nb": {
     "presets": "Forhåndsinnstillinger",
     "presetsText": "De seks forhåndsinnstillingene dine og det som spilles",
     "player": "Avspiller",
-    "playerText": "Det som spilles på en høyttaler, med stopp eller pause"
+    "playerText": "Det som spilles på en høyttaler, med stopp eller pause",
+    "speaker": "Høyttaler"
   },
   "pl": {
     "presets": "Ustawienia wstępne",
     "presetsText": "Sześć ustawień wstępnych i to, co jest odtwarzane",
     "player": "Odtwarzacz",
-    "playerText": "To, co gra na głośniku, z zatrzymaniem lub pauzą"
+    "playerText": "To, co gra na głośniku, z zatrzymaniem lub pauzą",
+    "speaker": "Głośnik"
   },
   "pt": {
     "presets": "Predefinições",
     "presetsText": "Suas seis predefinições e o que está tocando",
     "player": "Player",
-    "playerText": "O que toca em um alto-falante, com parar ou pausar"
+    "playerText": "O que toca em um alto-falante, com parar ou pausar",
+    "speaker": "Alto-falante"
   },
   "ro": {
     "presets": "Presetări",
     "presetsText": "Cele șase presetări și ce se redă",
     "player": "Player",
-    "playerText": "Ce se redă pe un difuzor, cu oprire sau pauză"
+    "playerText": "Ce se redă pe un difuzor, cu oprire sau pauză",
+    "speaker": "Difuzor"
   },
   "ru": {
     "presets": "Предустановки",
     "presetsText": "Шесть предустановок и то, что сейчас играет",
     "player": "Плеер",
-    "playerText": "Что играет на динамике, с остановкой или паузой"
+    "playerText": "Что играет на динамике, с остановкой или паузой",
+    "speaker": "Динамик"
   },
   "sl": {
     "presets": "Prednastavitve",
     "presetsText": "Vaših šest prednastavitev in kaj se predvaja",
     "player": "Predvajalnik",
-    "playerText": "Kaj se predvaja na zvočniku, z ustavitvijo ali premorom"
+    "playerText": "Kaj se predvaja na zvočniku, z ustavitvijo ali premorom",
+    "speaker": "Zvočnik"
   },
   "sv": {
     "presets": "Förval",
     "presetsText": "Dina sex förval och det som spelas",
     "player": "Spelare",
-    "playerText": "Det som spelas på en högtalare, med stopp eller paus"
+    "playerText": "Det som spelas på en högtalare, med stopp eller paus",
+    "speaker": "Högtalare"
   },
   "th": {
     "presets": "พรีเซ็ต",
     "presetsText": "พรีเซ็ตทั้งหกของคุณและสิ่งที่กำลังเล่น",
     "player": "เครื่องเล่น",
-    "playerText": "สิ่งที่กำลังเล่นบนลำโพง พร้อมปุ่มหยุดหรือหยุดชั่วคราว"
+    "playerText": "สิ่งที่กำลังเล่นบนลำโพง พร้อมปุ่มหยุดหรือหยุดชั่วคราว",
+    "speaker": "ลำโพง"
   },
   "tr": {
     "presets": "Ön ayarlar",
     "presetsText": "Altı ön ayarınız ve çalan içerik",
     "player": "Oynatıcı",
-    "playerText": "Bir hoparlörde çalan içerik, durdurma veya duraklatma ile"
+    "playerText": "Bir hoparlörde çalan içerik, durdurma veya duraklatma ile",
+    "speaker": "Hoparlör"
   },
   "zh-hans": {
     "presets": "预设",
     "presetsText": "您的六个预设和正在播放的内容",
     "player": "播放器",
-    "playerText": "扬声器正在播放的内容，可停止或暂停"
+    "playerText": "扬声器正在播放的内容，可停止或暂停",
+    "speaker": "扬声器"
   },
   "zh-hant": {
     "presets": "預設",
     "presetsText": "您的六個預設與正在播放的內容",
     "player": "播放器",
-    "playerText": "揚聲器正在播放的內容，可停止或暫停"
+    "playerText": "揚聲器正在播放的內容，可停止或暫停",
+    "speaker": "揚聲器"
   }
 }
