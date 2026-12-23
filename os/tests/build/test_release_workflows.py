@@ -364,6 +364,11 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("sha256sum -c -", store)
         self.assertNotRegex(store + desktop, r"uses: (?!actions/)")
         self.assertIn("msstore publish", store)
+        # msstore saves its secret through libsecret: a throwaway keyring on a session bus of the
+        # step's own, its script in plain lines that actionlint's shellcheck reads, not a bash -c.
+        self.assertIn('eval "$(dbus-launch --sh-syntax)"', store)
+        self.assertIn("gnome-keyring-daemon --unlock --components=secrets", store)
+        self.assertNotRegex(store, r"bash -\w*c ")
         self.assertNotIn("store.yml", sign)
 
     def test_the_windows_app_has_an_msix_for_the_store(self) -> None:
