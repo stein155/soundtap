@@ -33,7 +33,8 @@ vi.mock('expo-file-system/legacy', () => ({
   },
 }));
 
-import { fetchStu, sendStu, type Stu } from './stu';
+import { FEED } from '../../lib/install/stock';
+import { fetchStu, newestFeed, sendStu, type Stu } from './stu';
 
 const asset = (name: string, size = 100) => ({
   name,
@@ -225,6 +226,37 @@ const lastXhr = (): FakeXhr => {
   if (FakeXhr.last === null) throw new Error('no request');
   return FakeXhr.last;
 };
+
+describe('newestFeed', () => {
+  const feed = (tag: string) => ({
+    name: 'soundtouch',
+    size: 1,
+    browser_download_url: `https://example.invalid/${tag}/soundtouch`,
+  });
+
+  it('takes the feed of the newest stable release', async () => {
+    releases([
+      {
+        tag_name: 'v1.1.0-alpha.2',
+        prerelease: true,
+        assets: [asset('SoundTap-1.1.0-alpha.2.stu'), feed('v1.1.0-alpha.2')],
+      },
+      { tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu'), feed('v1.0.0')] },
+      { tag_name: 'v0.9.0', assets: [asset('SoundTap-0.9.0.stu'), feed('v0.9.0')] },
+    ]);
+    expect(await newestFeed()).toBe('https://example.invalid/v1.0.0/soundtouch');
+  });
+
+  it('keeps the feed on main for a release without one', async () => {
+    releases([{ tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu')] }]);
+    expect(await newestFeed()).toBe(FEED);
+  });
+
+  it('keeps the feed on main when GitHub refuses', async () => {
+    releases({}, 403);
+    expect(await newestFeed()).toBe(FEED);
+  });
+});
 
 describe('sendStu', () => {
   const stu: Stu = {

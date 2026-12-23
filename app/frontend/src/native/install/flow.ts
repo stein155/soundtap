@@ -1,14 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { runsSoundTap, SETUP_GATEWAYS, uploadOpen } from '../../lib/install/stock';
+import {
+  runsSoundTap,
+  SETUP_GATEWAYS,
+  startInstall,
+  stockClock,
+  stockInfo,
+  updateStatus,
+  uploadOpen,
+} from '../../lib/install/stock';
 import { noConnection } from '../../lib/base';
-import { fetchStu, sendStu, type Stu } from './stu';
+import { fetchStu, newestFeed, sendStu, type Stu } from './stu';
 import type { InstallT } from './messages';
 import {
   until,
   viaNetwork,
   RESTART_WAIT_MS,
+  type Network,
   type Sink,
   type Route,
 } from '../../lib/install/network';
@@ -19,6 +28,14 @@ export type { Phase, Route, Sink } from '../../lib/install/network';
 // gone then, later after the network route (a SoundTouch 20 may join by itself).
 const SOUNDTAP_AP = '192.168.42.1';
 const JOIN_AFTER_MS = { upload: 60_000, network: 4 * 60_000 } as const;
+
+// Bose's software on the speaker, asked to download the newest release from its own feed.
+const network: Network = {
+  stockClock,
+  stockInfo,
+  startInstall: async (ip) => startInstall(ip, await newestFeed()),
+  updateStatus,
+};
 
 // SoundTap's package, downloaded once: the setup network has no internet, so it is on the phone
 // before the phone joins it, and a second try there does not download it again.
@@ -122,7 +139,7 @@ export async function install(
   try {
     let host = ip ?? SETUP_GATEWAYS[0];
     let via: Route = 'network';
-    if (ip === null || !(await viaNetwork(ip, sink, t))) {
+    if (ip === null || !(await viaNetwork(ip, sink, t, network))) {
       via = 'upload';
       if (sink.cancelled()) return;
       const sent = await viaSetupMode(ip ?? '', sink, t, stuOf);

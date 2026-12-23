@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { createDownloadResumable, cacheDirectory } from 'expo-file-system/legacy';
-import { uploadURL } from '../../lib/install/stock';
+import { FEED, uploadURL } from '../../lib/install/stock';
 
 // The package of the newest release, SoundTap-<version>.stu (not a preview), from GitHub, chosen
 // as install.sh and a speaker's peer install choose (RELEASING.md): never a draft or a withdrawn
@@ -32,6 +32,8 @@ interface Candidate {
   name: string;
   url: string;
   size: number;
+  // The release's update feed (the asset "soundtouch"), when it has one.
+  feed: string | undefined;
   key: number[];
   alpha: boolean;
 }
@@ -50,6 +52,7 @@ function candidate(rel: Release): Candidate | null {
   // every published release carries one.
   const a = rel.assets?.find((x) => x.name === name);
   if (!a) return null;
+  const feed = rel.assets?.find((x) => x.name === 'soundtouch')?.browser_download_url;
   const alpha = v['n'] !== undefined || rel.prerelease === true;
   // An alpha sorts before the release of its number.
   const key = [
@@ -58,7 +61,7 @@ function candidate(rel: Release): Candidate | null {
     Number(v['z']),
     v['n'] === undefined ? Infinity : Number(v['n']),
   ];
-  return { name, url: a.browser_download_url, size: a.size, key, alpha };
+  return { name, url: a.browser_download_url, size: a.size, feed, key, alpha };
 }
 
 const newer = (a: number[], b: number[]): boolean => {
@@ -66,7 +69,7 @@ const newer = (a: number[], b: number[]): boolean => {
   return i >= 0 && (a[i] ?? 0) > (b[i] ?? 0);
 };
 
-async function newestPackage(): Promise<{ name: string; url: string; size: number }> {
+async function newestPackage(): Promise<Candidate> {
   const best: { stable?: Candidate; alpha?: Candidate } = {};
   for (let page = 1; page <= PAGES && best.stable === undefined; page++) {
     const query = `per_page=${PER_PAGE}&page=${page}`;
@@ -87,8 +90,19 @@ async function newestPackage(): Promise<{ name: string; url: string; size: numbe
     if (releases.length < PER_PAGE) break;
   }
   const pick = best.stable ?? best.alpha;
-  if (pick) return { name: pick.name, url: pick.url, size: pick.size };
+  if (pick) return pick;
   throw new Error('no package in the releases');
+}
+
+// The feed Bose's software on a speaker downloads the newest release from: that release's own
+// feed. The file on main names an old release and stays only for when the release has no feed or
+// GitHub does not answer, as install.sh's release_feeds does.
+export async function newestFeed(): Promise<string> {
+  try {
+    return (await newestPackage()).feed ?? FEED;
+  } catch {
+    return FEED;
+  }
 }
 
 export async function fetchStu(onPercent: (p: number) => void): Promise<Stu> {

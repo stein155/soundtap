@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../lib/install/stock', async (actual) => ({
   ...(await actual<typeof import('../../lib/install/stock')>()),
   runsSoundTap: vi.fn(),
+  startInstall: vi.fn(),
   uploadOpen: vi.fn(),
 }));
-vi.mock('./stu', () => ({ fetchStu: vi.fn(), sendStu: vi.fn() }));
+vi.mock('./stu', () => ({ fetchStu: vi.fn(), newestFeed: vi.fn(), sendStu: vi.fn() }));
 vi.mock('../../lib/install/network', async (actual) => ({
   ...(await actual<typeof import('../../lib/install/network')>()),
   viaNetwork: vi.fn(),
@@ -16,9 +17,9 @@ vi.mock('../../lib/install/network', async (actual) => ({
 
 import { install, packageOnce, prepare, type Phase } from './flow';
 import { installT } from './messages';
-import { runsSoundTap, uploadOpen } from '../../lib/install/stock';
+import { runsSoundTap, startInstall, uploadOpen } from '../../lib/install/stock';
 import { RESTART_WAIT_MS, viaNetwork } from '../../lib/install/network';
-import { fetchStu, sendStu } from './stu';
+import { fetchStu, newestFeed, sendStu } from './stu';
 
 const SPEAKER = '10.0.0.20';
 const SOUNDTAP_AP = '192.168.42.1';
@@ -76,6 +77,18 @@ describe('install', () => {
     expect(fetchStu).not.toHaveBeenCalled();
   });
 
+  it('asks the speaker to download the newest release from its own feed', async () => {
+    vi.mocked(newestFeed).mockResolvedValue('https://example.invalid/v1.0.0/soundtouch');
+    vi.mocked(startInstall).mockResolvedValue(true);
+    vi.mocked(viaNetwork).mockImplementation(async (ip, _sink, _t, api) => {
+      const started = await api?.startInstall(ip);
+      return started === true;
+    });
+    soundTapAt(SPEAKER);
+    await install(SPEAKER, sink().sink, t);
+    expect(startInstall).toHaveBeenCalledWith(SPEAKER, 'https://example.invalid/v1.0.0/soundtouch');
+  });
+
   it('sends nothing once the owner left during the download', async () => {
     const { out, sink: s } = sink();
     vi.mocked(fetchStu).mockImplementation(async () => {
@@ -91,7 +104,7 @@ describe('install', () => {
     soundTapAt(SPEAKER);
     const { out, sink: s } = sink();
     await install(SPEAKER, s, t);
-    expect(viaNetwork).toHaveBeenCalledWith(SPEAKER, s, t);
+    expect(viaNetwork).toHaveBeenCalledWith(SPEAKER, s, t, expect.anything());
     expect(sendStu).toHaveBeenCalledWith(SPEAKER, expect.anything(), expect.any(Function));
     expect(out.phases).toEqual([
       { kind: 'fetch', percent: 0 },

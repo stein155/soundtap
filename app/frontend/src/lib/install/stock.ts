@@ -5,7 +5,8 @@
 // (docs/installer/install.sh) talks to it: its web API on port 8090 and, in setup mode, its
 // update page on port 17008. The app's install wizard (native/install) drives these.
 
-// The update feed the speaker downloads SoundTap from (install.sh FEED).
+// The update feed on main: it names an old release, and is used only when the newest release's
+// own feed cannot be found (newestFeed in native/install/stu, install.sh FEED).
 export const FEED = 'https://raw.githubusercontent.com/stein155/soundtap/main/updates/soundtouch';
 
 // Where a speaker in setup mode answers: a SoundTouch 20 on 192.168.1.1, the others on
