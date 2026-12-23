@@ -30,7 +30,7 @@ const (
 	// searchLimit is how many results of each kind a search asks for.
 	searchLimit = 10
 	// searchPause is how long no search goes out after one that failed for every kind, and
-	// searchPauseLimited the same after Spotify said there were too many. Someone typing
+	// searchPauseLimited the same after Spotify said of any kind that there were too many. Someone typing
 	// would otherwise send a refused request with every word.
 	searchPause        = 10 * time.Second
 	searchPauseLimited = time.Minute
@@ -67,20 +67,20 @@ func (c *Client) Search(ctx context.Context, query string) (SearchResult, error)
 		return SearchResult{}, err
 	}
 	// The browser left: that says nothing about Spotify.
-	if ctx.Err() == nil {
-		pause := searchPause
-		if errors.Is(err, errLimited) {
-			pause = searchPauseLimited
-		}
-
-		c.searchAfter.Store(time.Now().Add(pause).UnixNano())
+	if ctx.Err() == nil && !errors.Is(err, errLimited) {
+		c.pauseSearch(searchPause)
 	}
 
 	return SearchResult{}, fmt.Errorf("%w: %w", ErrSearchUnavailable, err)
 }
 
+func (c *Client) pauseSearch(pause time.Duration) {
+	c.searchAfter.Store(time.Now().Add(pause).UnixNano())
+}
+
 // searchKinds asks for every kind at once, each on its own so that one kind does not crowd
-// out the rest. A kind that fails stays empty; only when all fail is it an error.
+// out the rest. A kind that fails stays empty; only when all fail is it an error. Too many
+// requests for one kind is too many for all: the next search waits either way.
 func (c *Client) searchKinds(ctx context.Context, query string) (SearchResult, error) {
 	out := SearchResult{Tracks: []Track{}, Artists: []Artist{}, Albums: []Album{}, Playlists: []Playlist{}}
 	kinds := []struct {
@@ -115,13 +115,18 @@ func (c *Client) searchKinds(ctx context.Context, query string) (SearchResult, e
 
 	wait.Wait()
 
+	failed := errors.Join(errs...)
+	if errors.Is(failed, errLimited) {
+		c.pauseSearch(searchPauseLimited)
+	}
+
 	for _, err := range errs {
 		if err == nil {
 			return out, nil
 		}
 	}
 
-	return SearchResult{}, errors.Join(errs...)
+	return SearchResult{}, failed
 }
 
 // searchKind asks for one kind and returns what of the answer is that kind.

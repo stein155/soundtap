@@ -69,10 +69,11 @@ func (s *Server) spotifyError(w http.ResponseWriter, what string, err error) {
 		code, status = "spotify_not_authenticated", http.StatusConflict
 	case errors.Is(err, spotify.ErrNotConnected):
 		code, status = "spotify_not_connected", http.StatusServiceUnavailable
-	case errors.Is(err, spotify.ErrUnavailable):
-		code, status = "spotify_content_unavailable", http.StatusNotFound
+	// Before ErrUnavailable: a search Spotify answers with "not found" is both.
 	case errors.Is(err, spotify.ErrSearchUnavailable):
 		code, status = "spotify_search_unavailable", http.StatusServiceUnavailable
+	case errors.Is(err, spotify.ErrUnavailable):
+		code, status = "spotify_content_unavailable", http.StatusNotFound
 	case errors.Is(err, spotify.ErrInvalid):
 		code, status = "spotify_invalid_request", http.StatusBadRequest
 	case errors.Is(err, context.DeadlineExceeded):

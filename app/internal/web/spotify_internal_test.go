@@ -48,11 +48,12 @@ func TestSpotifyErrorCodes(t *testing.T) {
 	srv.log = quiet()
 
 	for err, want := range map[error]string{
-		spotify.ErrNotAuthenticated:                 "spotify_not_authenticated",
-		spotify.ErrNotConnected:                     "spotify_not_connected",
-		spotify.ErrUnavailable:                      "spotify_content_unavailable",
-		fmt.Errorf("%w: boom", spotify.ErrPlayback): "spotify_playback_failed",
-		errSpotifyCatalogue:                         "spotify_playback_failed",
+		spotify.ErrNotAuthenticated: "spotify_not_authenticated",
+		spotify.ErrNotConnected:     "spotify_not_connected",
+		spotify.ErrUnavailable:      "spotify_content_unavailable",
+		fmt.Errorf("%w: %w", spotify.ErrSearchUnavailable, spotify.ErrUnavailable): "spotify_search_unavailable",
+		fmt.Errorf("%w: boom", spotify.ErrPlayback):                                "spotify_playback_failed",
+		errSpotifyCatalogue: "spotify_playback_failed",
 	} {
 		rec := httptest.NewRecorder()
 		srv.spotifyError(rec, "t", err)

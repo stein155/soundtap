@@ -43,7 +43,7 @@ promises nothing, so the search is built to fail alone:
 - soundtapd reads only the fields it shows, checks every URI, and drops what it does not know. An
   answer that no longer reads as results is `spotify_search_unavailable`, never half a list.
 - After a search that failed for all four kinds, none goes out for 10 s; after Spotify said there
-  were too many, for a minute. Nothing retries by itself.
+  were too many, even for one kind, for a minute. Nothing retries by itself.
 - What someone types is in no log and no error.
 - The page then says that Spotify is not answering searches and links to Spotify's own search.
   Browsing, presets and playback do not use the search.

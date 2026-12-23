@@ -165,6 +165,30 @@ func TestSearchKeepsTheKindsThatAnswer(t *testing.T) {
 	}
 }
 
+func TestSearchWaitsWhenOneKindIsLimited(t *testing.T) {
+	t.Parallel()
+
+	client := newTest(t, searchCtl(func(w http.ResponseWriter, r *http.Request) {
+		if searched(r.URL.Query().Get("path")).Get("entity_types") == "track" {
+			refuse("ResourceExhausted")(w, r)
+
+			return
+		}
+
+		_, _ = w.Write([]byte(entity(daftPunk, "Daft Punk")))
+	}))
+
+	res, err := client.Search(t.Context(), "daft punk")
+	if err != nil || len(res.Artists) != 1 {
+		t.Fatalf("got %+v, %v", res, err)
+	}
+
+	left := time.Until(time.Unix(0, client.searchAfter.Load()))
+	if left < searchPauseLimited-5*time.Second {
+		t.Errorf("paused for %v, want %v", left, searchPauseLimited)
+	}
+}
+
 func TestSearchUnavailable(t *testing.T) {
 	t.Parallel()
 
