@@ -28,11 +28,11 @@ describe('MediaServers', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('names the top-level folders under each server, read once', async () => {
-    vi.mocked(api.browseUPnP).mockResolvedValue([
-      folder('m', 'Music'),
-      folder('a', 'Audiobooks'),
-      track('t', 'Loose track'),
-    ]);
+    vi.mocked(api.browseUPnP).mockImplementation(async (usn) =>
+      usn === 'u'
+        ? [folder('m', 'Music'), folder('a', 'Audiobooks'), track('t', 'Loose track')]
+        : [folder('p', 'Podcasts')]
+    );
     const { findByText, getByRole } = renderWithI18n(
       <MediaServers speaker="Kitchen" speakerName="Kitchen" />
     );
@@ -41,7 +41,10 @@ describe('MediaServers', () => {
     expect(api.browseUPnP).toHaveBeenCalledWith('u', '0', 'Kitchen');
     fireEvent.click(getByRole('button', { name: 'Search again' }));
     await findByText('New NAS');
-    await vi.waitFor(() => expect(api.browseUPnP).toHaveBeenCalledTimes(2));
+    // Wait for the line itself, not only for the read: its answer sets state, and one that
+    // landed after the test's last await was an update outside act.
+    expect(await findByText('Podcasts')).toBeTruthy();
+    expect(api.browseUPnP).toHaveBeenCalledTimes(2);
     expect(api.browseUPnP).toHaveBeenLastCalledWith('v', '0', 'Kitchen');
   });
 
