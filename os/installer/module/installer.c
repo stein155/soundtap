@@ -1732,9 +1732,25 @@ static int stock_wifi_key_from(const char *path,
 /* /mnt/nv/soundtap belongs to the soundtapd user while SoundTap runs, and /mnt/nv survives the
  * way back to stock, so what lies there may be a link or a FIFO it left. The installer runs as
  * root: it writes only a file it has just made itself, and reads only a regular file, without
- * waiting on one that has no writer. */
+ * waiting on one that has no writer. The folder itself may have been swapped for a link to
+ * another one (soundtapd owns it too, in the shared /mnt/nv): then neither happens. No
+ * soundtapd runs under stock, so nothing changes it between the check and the use. */
+static int in_real_dir(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    if (!slash) return 1;
+    char dir[256];
+    size_t n = slash == path ? 1 : (size_t)(slash - path);
+    if (n >= sizeof dir) return 0;
+    memcpy(dir, path, n);
+    dir[n] = 0;
+    struct stat st;
+    return lstat(dir, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
 static int write_new(const char *path, const void *data, size_t len)
 {
+    if (!in_real_dir(path)) return -1;
     char tmp[256];
     if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) return -1;
     unlink(tmp);
@@ -1785,6 +1801,7 @@ static void carry_stock_wifi(void)
 static int end_reset(const char *marker, const char *wifi_conf)
 {
     char buf[1024];
+    if (!in_real_dir(marker)) return 0;
     FILE *f = open_regular(marker);
     if (!f) return 0;
     size_t n = fread(buf, 1, sizeof buf - 1, f);

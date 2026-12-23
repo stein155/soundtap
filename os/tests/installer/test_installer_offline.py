@@ -630,6 +630,24 @@ class TestEndReset(unittest.TestCase):
             self.assertEqual(key.read_text(), "1234")
             self.assertEqual(key.stat().st_mode & 0o777, 0o600)
 
+    def test_a_folder_swapped_for_a_link_is_left_alone(self) -> None:
+        """With SoundTap's folder a link to another one, the install neither writes nor removes there."""
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as tmp:
+            other, home = Path(tmp) / "other", Path(tmp) / "soundtap"
+            other.mkdir()
+            home.symlink_to(other)
+            (other / ".stock-imported").write_text("reset\n" + self.SUMS)
+            wifi = Path(tmp) / "wifi.conf"
+            wifi.write_text(self.EMPTY)
+            out = subprocess.run([str(self.binary), "--end-reset", str(home / ".stock-imported"), str(wifi)],
+                                 check=False, capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), "kept")
+            out = subprocess.run([str(self.binary), "--write-new", str(home / "stock-wifi-key"), "1234"],
+                                 check=False, capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), "refused")
+            self.assertEqual(sorted(p.name for p in other.iterdir()), [".stock-imported"])
+            self.assertTrue(wifi.exists())
+
     def test_without_a_reset_nothing_changes(self) -> None:
         """A takeover's marker, an earlier build's empty one and no marker keep everything, silently."""
         for marker in (self.SUMS, "none", "", "reset", "reset\r\n" + self.SUMS, " reset\n", "resets\n",
