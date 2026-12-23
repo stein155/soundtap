@@ -30,6 +30,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The Spotify card no longer goes on asking you to link Spotify after the speaker was away for a moment. The app now asks the speaker again until it answers.
 - On the "Add speaker" page, the button at the bottom now keeps its margin at the sides. Before, it ran to the edges of the screen.
 - The button at the bottom of a long page, such as Install or Save, now keeps clear of the player below it in the browser. Before, the player covered its lower edge. On the "Add speaker" page, the box you tick before installing now stays in sight with the button.
+- In the SoundTap app on Android, the covers in a list of songs or stations now show the first time you open it. Before, their place could stay empty until you came back to the list.
 - The SoundTap icon on Android now sits in the middle of its circle. Before, it hung low and to the left.
 - Two fingers on a trackpad now close a sheet with a swipe down and the menu with a swipe to the left, in the browser and in the desktop app. Before, only a finger or a drag with the mouse did.
 - In the SoundTap app on an iPhone, Presets, the sleep timer and Group now open from the player, and a speaker's settings open from the speakers list. Before, nothing happened: iOS shows one layer at a time and dropped the second.

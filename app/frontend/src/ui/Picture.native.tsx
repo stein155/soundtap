@@ -107,9 +107,19 @@ function Blurred({ uri, fit, style, blur }: PictureProps & { readonly blur: numb
   );
 }
 
+// How long a picture fades in, settled once per picture: its own load marks it as seen, and
+// Android left a picture invisible whose fade changed while it ran.
+function useFade(uri: string): number {
+  const fadeOf = () => ({ uri, ms: seen.has(uri) ? 0 : FADE_MS });
+  const [fade, setFade] = useState(fadeOf);
+  if (fade.uri !== uri) setFade(fadeOf);
+  return fade.ms;
+}
+
 export function Picture(props: PictureProps): ReactElement {
   const { uri, fit, style, blur, onSize, onError } = props;
   const source = { uri: pictureAddress(uri) };
+  const fade = useFade(source.uri);
   if (blur !== undefined) return <Blurred {...props} uri={source.uri} blur={blur} />;
   return (
     <View style={style}>
@@ -117,7 +127,7 @@ export function Picture(props: PictureProps): ReactElement {
         source={source}
         contentFit={fit}
         cachePolicy="memory-disk"
-        transition={seen.has(source.uri) ? 0 : FADE_MS}
+        transition={fade}
         style={s.fill}
         onLoad={(e) => {
           seen.add(source.uri);
