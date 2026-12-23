@@ -4,6 +4,7 @@
 package player
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -58,6 +59,24 @@ func TestFFmpegFollowsNoRedirectsItself(t *testing.T) {
 
 	if got := ffmpegURL(t.Context(), playlistClient, srv.URL+"/moved"); got != srv.URL+"/moved" {
 		t.Errorf("production client reached loopback: %q", got)
+	}
+}
+
+// ffmpeg dials what it opens itself, so that has to be a media URL whatever source named
+// it: a TuneIn stream at a loopback address went to ffmpeg as it was once its read-ahead
+// refused the address, and reached the speaker's own loopback services.
+func TestFFmpegOpensOnlyMediaURLs(t *testing.T) {
+	t.Parallel()
+
+	l := &loop{}
+	for _, url := range []string{
+		"http://127.0.0.1:4071/token", "http://localhost:4071/token", "http://[::1]:6060/debug/pprof/",
+		"http://169.254.169.254/latest/meta-data/", "file:///etc/shadow",
+	} {
+		got, err := l.followRedirects(t.Context(), url)
+		if !errors.Is(err, errNotMedia) || got != "" {
+			t.Errorf("followRedirects(%q) = %q, %v; want errNotMedia", url, got, err)
+		}
 	}
 }
 

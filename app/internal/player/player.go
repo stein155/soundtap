@@ -797,7 +797,14 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	// A stream read ahead arrives on stdin; ffmpeg opens anything else itself.
 	input := pipeInput
 	if feed == nil {
-		input = l.followRedirects(ctx, url)
+		input, err = l.followRedirects(ctx, url)
+		if err != nil {
+			l.log.Warn("refusing a stream that is not a media URL", "src", src, "url", safehttp.LogURL(url))
+			l.openErr = err
+			l.fail(playGen, failReason(err))
+
+			return
+		}
 	}
 
 	decoder, args := l.decoderArgs(src, input, fade)
@@ -807,7 +814,7 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	l.spawn(ctx, decoder, args, feed, playGen)
 }
 
-// errNotMedia is a UPnP location that is not a media URL.
+// errNotMedia is a UPnP location or a stream for ffmpeg that is not a media URL.
 var errNotMedia = errors.New("not a media URL")
 
 // streamURL resolves what src and loc play, a TuneIn location through pick. The second
@@ -871,13 +878,21 @@ func (l *loop) playlistHTTP() *http.Client {
 	return playlistClient
 }
 
-// followRedirects is url after its redirects, for ffmpeg to open (ffmpegURL).
-func (l *loop) followRedirects(ctx context.Context, url string) string {
+// followRedirects is url after its redirects, for ffmpeg to open (ffmpegURL). ffmpeg dials
+// it itself, so url must be a media URL first (ADR 0041): a TuneIn stream comes here
+// unchecked when its read-ahead refused a non-public address, and a station listed at
+// loopback would otherwise reach the speaker's own loopback services.
+func (l *loop) followRedirects(ctx context.Context, url string) (string, error) {
 	if l.cfg.resolve != nil {
-		return l.cfg.resolve(ctx, url)
+		return l.cfg.resolve(ctx, url), nil
 	}
 
-	return ffmpegURL(ctx, l.playlistHTTP(), url)
+	err := upnp.MediaErr(ctx, url)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errNotMedia, err)
+	}
+
+	return ffmpegURL(ctx, l.playlistHTTP(), url), nil
 }
 
 // readAhead opens url for reading ahead; a nil stream leaves ffmpeg to open it. ok is
