@@ -62,7 +62,7 @@ class InitScript:
         path.write_text(f'#!/bin/sh\necho "{name} $*" >>"{self.calls_file}"\n{body}\n')
         path.chmod(0o755)
 
-    def run(self, code: str, *, check: bool = True) -> subprocess.CompletedProcess[str]:
+    def run(self, code: str, *, check: bool = True, timeout: float = 60) -> subprocess.CompletedProcess[str]:
         """Source the script, point its paths into the temp root and run code after it."""
         script = (f'SOUNDTAP_INIT_LIB=1 SOUNDTAP_INIT_LIB_DIR="{LIB}"\n. "{INIT}"\n'
                   f'LOG="{self.log}" NV_DIR="{self.nv}" RUN_DIR="{self.run_dir}" SYS_DIR="{self.sys}"\n'
@@ -72,7 +72,7 @@ class InitScript:
                   f'{code}\n')
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
         return subprocess.run([*SHELL, "-c", script], env=env, check=check, capture_output=True,
-                              text=True, timeout=60)
+                              text=True, timeout=timeout)
 
     def calls(self) -> list[str]:
         """Return the recorded stub calls, one "name args" line each."""

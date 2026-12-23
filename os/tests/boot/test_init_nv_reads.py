@@ -10,6 +10,8 @@ watchdog reset into the same stop; a link to a file of root's would be read into
 Each test puts a FIFO or a link where the boot reads, and runs the step with a time limit.
 """
 import os
+import stat
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,18 +34,23 @@ class NVReads(unittest.TestCase):
         self.home.mkdir()
 
     def tearDown(self) -> None:
-        """Remove the temp root."""
+        """Let a reader still blocked on a FIFO go, then remove the temp root."""
+        for path in self.root.rglob("*"):
+            if stat.S_ISFIFO(path.lstat().st_mode):
+                os.close(os.open(path, os.O_RDWR | os.O_NONBLOCK))
         self.dir.cleanup()
 
     def run_step(self, code: str) -> str:
         """Run code within LIMIT seconds and return its output; a hang fails the test."""
-        done = self.init.run(f"(sleep {LIMIT}; kill $$) >/dev/null 2>&1 &\nwatch=$!\n{code}\nkill $watch\necho step-done",
-                             check=False)
+        try:
+            done = self.init.run(f"{code}\necho step-done", check=False, timeout=LIMIT)
+        except subprocess.TimeoutExpired:
+            self.fail(f"the step did not finish in {LIMIT} s")
         self.assertIn("step-done", done.stdout, f"the step did not finish: {done.stderr}")
         return done.stdout
 
     def test_only_a_regular_file_counts(self) -> None:
-        """A FIFO, a device, a link (to a file or nowhere) and a directory are no file to nv_file."""
+        """A FIFO, a link (to a file, a device or nowhere) and a directory are no file to nv_file."""
         os.mkfifo(self.home / "fifo")
         (self.home / "file").write_text("x\n")
         (self.home / "link").symlink_to(self.home / "file")
@@ -82,6 +89,27 @@ class NVReads(unittest.TestCase):
         self.run_step("rotate_boot_logs\nbootmark x")
         self.assertEqual(target.read_text(), "root's\n")
         self.assertFalse((self.init.nv / "soundtap-boot.log").is_symlink())
+
+    def test_a_link_at_the_trimmed_trace_takes_no_trim(self) -> None:
+        """soundtapd can make the trace long and link its .tmp name: the trim writes no target."""
+        self.init.stub("init.d-soundtap")
+        target = self.root / "roots-file"
+        target.write_text("root's\n")
+        trace = self.init.nv / "soundtap-boot.log"
+        trace.write_text("x" * 70000)
+        (self.init.nv / "soundtap-boot.log.tmp").symlink_to(target)
+        self.run_step("rotate_boot_logs")
+        self.assertEqual(target.read_text(), "root's\n")
+        self.assertFalse(trace.is_symlink())
+        self.assertEqual(trace.stat().st_size, 32768)
+
+    def test_a_directory_at_the_codec_script_is_not_taken(self) -> None:
+        """A directory named like the codec script is no script: the copy from the other slot is tried."""
+        self.init.stub("ubiattach", "exit 1")
+        codec = self.home / "codec"
+        (codec / "rhino_sm2_normal.cfg").mkdir(parents=True)
+        out = self.run_step(f'CODEC_DIR="{codec}"\ncodec_script_from_other_slot rhino_sm2_normal.cfg; echo "rc=$?"')
+        self.assertNotIn("rc=0", out)
 
     def test_a_fifo_at_the_saved_clock_is_not_read(self) -> None:
         """restore_clock goes on past a FIFO at the saved clock."""

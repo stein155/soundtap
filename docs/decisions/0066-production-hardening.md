@@ -173,8 +173,9 @@ boot after the update chowns the state every earlier build left root's
 ([ADR 0120](0120-on-box-state-migrates.md)); later boots find nothing and write nothing there. The boot trace stays init's and is made
 `root:soundtapd` 0664 every boot. No format changes. What soundtapd can make, its own `/mnt/nv/soundtap`
 and a path missing from `/mnt/nv` (the boot trace, the saved clock), init reads only as a regular
-file of its own (`nv_file`): a FIFO there would hold the boot, and a link would have root read or
-append to its target.
+file, not a link (`nv_file`), and makes a directory there only in place of whatever else is there
+(`nv_dir`): a FIFO would hold the boot, and a link would have root read or append to its target.
+A file init writes there at boot, such as a write probe or the trimmed trace, is removed first.
 
 ### Logs are bounded in RAM, and children are rate-capped
 

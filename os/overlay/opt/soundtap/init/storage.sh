@@ -10,13 +10,13 @@
 # nv_file <path>: a regular file, not a link. soundtapd may put anything at a path in its own
 # /mnt/nv/soundtap, and at one missing from /mnt/nv: a FIFO, which blocks a read until a writer
 # comes and so the boot; a device; a link to a file of root's, which init would read into
-# the log. Init reads such a path only when it is a file of its own.
+# the log. Init reads such a path only when it is a regular file, not a link.
 nv_file() { [ -f "$1" ] && [ ! -L "$1" ]; }
 # nv_dir <dir>: a directory, not a link, made when missing; anything else in its place is
 # removed first. At boot, before soundtapd runs, so nothing can put it back in between.
 nv_dir() {
 	{ [ -d "$1" ] && [ ! -L "$1" ]; } && return 0
-	rm -f "$1" 2>/dev/null || true  # nothing there: mkdir says what went wrong
+	rm -f "$1" 2>/dev/null || true  # a directory or read-only flash: mkdir says what went wrong
 	mkdir "$1"
 }
 
@@ -43,6 +43,7 @@ mount_persistent() {
 	rm -f /run/soundtap/persistent-storage
 	if grep -q ' /mnt/nv ubifs ' /proc/mounts 2>/dev/null &&  # no /proc/mounts means not mounted
 		nv_dir "${NV_DIR}/soundtap" 2>/dev/null &&  # read-only flash: tmpfs fallback below
+		{ rm -f "${NV_DIR}/soundtap/.writable.$$" 2>/dev/null || true; } &&  # a FIFO there would hold the probe
 		true >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null; then  # read-only flash: tmpfs fallback below
 		rm -f "/mnt/nv/soundtap/.writable.$$"
 		PERSISTENT_CLOCK=1
@@ -114,9 +115,10 @@ rotate_boot_logs() {
 	# the wc below, and a link would take every bootmark as root. Gone, the next mark makes it
 	# root's, before soundtapd runs.
 	nv_file "${BOOT_TRACE}" || rm -f "${BOOT_TRACE}" 2>/dev/null || true  # a directory stays: no mark lands, the boot goes on
-	# Flash, and on the ST20 shared with stock and nearly full: keep the last 32 KiB.
+	# Flash, and on the ST20 shared with stock and nearly full: keep the last 32 KiB. The
+	# trace is soundtapd's to write, so it can make it long, and the .tmp name its link.
 	[ "$(wc -c <"${BOOT_TRACE}" 2>/dev/null || echo 0 || true)" -le 65536 ] \
-		|| { tail -c 32768 "${BOOT_TRACE}" >"${BOOT_TRACE}.tmp" && mv "${BOOT_TRACE}.tmp" "${BOOT_TRACE}"; } 2>/dev/null  # trim failure leaves the old trace
+		|| { rm -f "${BOOT_TRACE}.tmp" && tail -c 32768 "${BOOT_TRACE}" >"${BOOT_TRACE}.tmp" && mv "${BOOT_TRACE}.tmp" "${BOOT_TRACE}"; } 2>/dev/null  # trim failure leaves the old trace
 }
 bootmark() { printf '%s %s\n' "$(date 2>/dev/null)" "$*" >>"${BOOT_TRACE}" 2>/dev/null || true; }  # flash full or absent: the RAM log has it
 mark_storage_ready() {
