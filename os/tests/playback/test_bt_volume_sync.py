@@ -9,7 +9,6 @@ at the expected one, and caps the raise (to one phone step on a connection's fir
 speakerstate.SetBluetoothVolume does.
 """
 import os
-import re
 import subprocess
 import tempfile
 import time
@@ -17,15 +16,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
-
-
-def func(name: str, indent: str = "\t") -> str:
-    """Return the text of one shell function in bt.sh."""
-    m = re.search(rf"^{indent}{name}\(\) \{{\n.*?^{indent}\}}\n", BT, re.DOTALL | re.MULTILINE)
-    if not m:
-        raise LookupError(name)
-    return m.group(0)
+BT_SH = ROOT / "os/overlay/opt/soundtap/bt.sh"
+BT = BT_SH.read_text()
 
 
 WGET = """#!/bin/sh
@@ -70,9 +62,8 @@ def run(script: str, spk: int = 30) -> dict[str, object]:
             (dd / name).chmod(0o755)
         (dd / "spk").write_text(f"{spk}\n")
         (dd / "clock").write_text("100\n")
-        body = func("uptime_s") + func("send_phone_level") + func("push_speaker_volume") + func("phone_volume")
-        body += "btecho_s=3\n" + HARNESS.replace("@D@", d) + script
-        env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}"}
+        body = f'. "{BT_SH}"\n' + HARNESS.replace("@D@", d) + script
+        env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}", "SOUNDTAP_BT_LIB": "1"}
         subprocess.run(["sh", "-ec", body], capture_output=True, text=True, check=True, env=env, timeout=30)
 
         def lines(name: str) -> list[int]:
@@ -190,19 +181,17 @@ class SpeakerLevelToPhone(unittest.TestCase):
 class WaitLoop(unittest.TestCase):
     """The poll loop hands each line to phone_volume at once."""
 
-    WAIT = re.search(r"^\t\tif read -r -t 10 line <&8; then\n.*?^\t\tfi\n", BT, re.DOTALL | re.MULTILINE)
-
     def test_a_line_is_handled_before_the_burst_settles(self) -> None:
         """Lines keep coming; each is applied as it arrives, not after a second of silence."""
-        self.assertIsNotNone(self.WAIT)
         with tempfile.TemporaryDirectory() as d:
             fifo = Path(d) / "wake"
             os.mkfifo(fifo)
             script = (
-                f'follow_selection() {{ :; }}\nphone_volume() {{ echo "$1" >>{d}/seen; }}\nexec 8<>{fifo}\n'
-                + self.WAIT.group(0)
+                f'. "{BT_SH}"\nfollow_selection() {{ :; }}\nphone_volume() {{ echo "$1" >>{d}/seen; }}\nexec 8<>{fifo}\n'
+                "wait_events\n"
             )
-            proc = subprocess.Popen(["bash", "-ec", script])  # dash has no read -t; BusyBox ash and bash do
+            # dash has no read -t; BusyBox ash and bash do
+            proc = subprocess.Popen(["bash", "-ec", script], env={**os.environ, "SOUNDTAP_BT_LIB": "1"})
             try:
                 with fifo.open("w") as w:
                     for i in range(6):
@@ -223,7 +212,16 @@ class WaitLoop(unittest.TestCase):
 
     def test_the_settle_is_bounded(self) -> None:
         """The settle after a burst stops after twenty lines, so a stream of events cannot hold off the pass."""
-        self.assertIn('while [ "${lines}" -lt 20 ] && read -r -t 1 line <&8; do', self.WAIT.group(0))
+        with tempfile.TemporaryDirectory() as d:
+            fifo = Path(d) / "wake"
+            os.mkfifo(fifo)
+            script = (
+                f'. "{BT_SH}"\nfollow_selection() {{ :; }}\nphone_volume() {{ echo "$1"; }}\nexec 8<>{fifo}\n'
+                'for i in $(seq 30); do echo "line$i" >&8; done\nwait_events\n'
+            )
+            out = subprocess.run(["bash", "-ec", script], capture_output=True, text=True, check=True, timeout=20,
+                                 env={**os.environ, "SOUNDTAP_BT_LIB": "1"})
+            self.assertEqual(len(out.stdout.split()), 21)  # the wake and twenty more
 
     def test_another_pcm_starts_anew(self) -> None:
         """A second phone's PCM gets a first sync and first-event protection of its own."""

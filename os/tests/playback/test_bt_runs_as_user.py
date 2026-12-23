@@ -7,7 +7,6 @@ The Bluetooth stack start and the aplay bridge run against stub commands that re
 arguments, so the test runs on any host.
 """
 import os
-import re
 import stat
 import subprocess
 import tempfile
@@ -15,14 +14,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
-STACK = re.search(r"^BLUEALSA_USER=.*?^start_bt_stack\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
-APLAY = re.search(r"^follow_selection\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
-SELECTED = re.search(r"^bt_selected\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
+BT_SH = ROOT / "os/overlay/opt/soundtap/bt.sh"
 
 
 def run(body: str, *, user_exists: bool = True) -> tuple[list[str], str]:
-    """Run body after the extracted functions with stubbed commands; return the calls and the log."""
+    """Run body after sourcing bt.sh with stubbed commands; return the calls and the log."""
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
         calls, log, stubs = tmp / "calls", tmp / "log", tmp / "bin"
@@ -34,16 +30,13 @@ def run(body: str, *, user_exists: bool = True) -> tuple[list[str], str]:
         id_stub = stubs / "id"
         id_stub.write_text(f'#!/bin/sh\necho "id $*" >>"{calls}"\nexit {0 if user_exists else 1}\n')
         id_stub.chmod(id_stub.stat().st_mode | stat.S_IXUSR)
-        if STACK is None or APLAY is None or SELECTED is None:
-            msg = "bt.sh no longer has start_bt_stack or follow_selection as this test reads them"
-            raise AssertionError(msg)
         script = (
-            f'LOG="{log}"; log() {{ echo "$*" >>"{log}"; }}\n'
+            f'. "{BT_SH}"\nLOG="{log}"; log() {{ echo "$*" >>"{log}"; }}\n'
             f'BLUETOOTHD="{stubs}/bluetoothd"; BT_OUT="{log}"\n'
             f'SELECTED_SOURCE="{tmp}/selected"; BT_ROUTED="{tmp}/routed"; APLAY_PID=\n'
-            + SELECTED.group(0) + STACK.group(0) + APLAY.group(0) + body + "\nwait\n"
+            + body + "\nwait\n"
         )
-        env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"}
+        env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "SOUNDTAP_BT_LIB": "1"}
         subprocess.run(["sh", "-ec", script], env=env, cwd=tmp, check=True, capture_output=True, text=True)
         return (calls.read_text().splitlines() if calls.exists() else []), (log.read_text() if log.exists() else "")
 

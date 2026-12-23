@@ -7,7 +7,6 @@ soundtapd wakes the loop on every source change. A root-only FIFO made that open
 fail unseen, and Bluetooth's writer stayed on the bus until the loop's 10 s tick.
 """
 import os
-import re
 import stat
 import subprocess
 import tempfile
@@ -15,8 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
-FIFO = re.search(r"^\tmake_wake_fifo\(\) \{\n.*?^\t\}\n", BT, re.DOTALL | re.MULTILINE)
+BT_SH = ROOT / "os/overlay/opt/soundtap/bt.sh"
 
 
 class WakeFifo(unittest.TestCase):
@@ -24,9 +22,6 @@ class WakeFifo(unittest.TestCase):
 
     def make(self, tmp: Path, *, chgrp_ok: bool = True) -> tuple[Path, list[str]]:
         """Run make_wake_fifo with a stub chgrp; return the FIFO and the chgrp calls."""
-        if FIFO is None:
-            msg = "bt.sh no longer has make_wake_fifo as this test reads it"
-            raise AssertionError(msg)
         stubs = tmp / "bin"
         stubs.mkdir()
         calls = tmp / "calls"
@@ -34,8 +29,8 @@ class WakeFifo(unittest.TestCase):
         chgrp.write_text(f'#!/bin/sh\necho "chgrp $*" >>"{calls}"\nexit {0 if chgrp_ok else 1}\n')
         chgrp.chmod(chgrp.stat().st_mode | stat.S_IXUSR)
         fifo = tmp / "wake"
-        script = f'BT_WAKE="{fifo}"\n{FIFO.group(0)}\nmake_wake_fifo\n'
-        env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"}
+        script = f'. "{BT_SH}"\nBT_WAKE="{fifo}"\nmake_wake_fifo\n'
+        env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "SOUNDTAP_BT_LIB": "1"}
         subprocess.run(["sh", "-ec", script], env=env, check=True, capture_output=True, text=True)
         return fifo, (calls.read_text().splitlines() if calls.exists() else [])
 
