@@ -8,7 +8,7 @@ then bursts), bluealsa drops audio on every decoded write and logged "Dropping P
 overrun" for each one: 300 to 400 lines a second on an ST10 with the Pi as the phone, which
 rotated the 256 KiB log within seconds and pushed all other lines out of it and out of the
 tail saved to flash. The patch keeps the warning but logs one line a second at most, with the
-audio dropped since the last line.
+audio dropped since the last line and how long ago that was.
 
 The test applies the patch to io_pcm_write() as 4.3.1 has it, compiles the result against a
 full non-blocking pipe and counts the lines.
@@ -174,10 +174,10 @@ class BluealsaOverrunPatch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             r = git_apply(PATCH.read_text(), Path(d))
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(run_harness(Path(d) / "src"), [
-                "Dropping PCM frames: PCM overrun: 10 ms of audio dropped",
-                "Dropping PCM frames: PCM overrun: 3000 ms of audio dropped",
-            ])
+            first, second = run_harness(Path(d) / "src")
+            # The first line's time is since boot: there was no line before it.
+            self.assertRegex(first, r"^Dropping PCM frames: PCM overrun: 10 ms of audio in the last \d+ s$")
+            self.assertEqual(second, "Dropping PCM frames: PCM overrun: 3000 ms of audio in the last 1 s")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,8 @@ A sender that bursts faster than bluealsa-aplay reads makes every decoded
 write hit a full PCM FIFO, and each one logged "Dropping PCM frames: PCM
 overrun": some 300 to 400 lines a second on a speaker, which rotated its
 256 KiB log within seconds and pushed everything else out. Log at most one
-line a second, saying how much audio was dropped since the last one.
+line a second, saying how much audio was dropped since the last one and
+how long ago that was.
 
 Upstream: SoundTap-specific
 
@@ -20,12 +21,13 @@ diff --git a/src/io.c b/src/io.c
  #include <unistd.h>
  
  #include <glib.h>
-@@ -214,6 +215,36 @@
+@@ -214,6 +215,37 @@
  }
  
  /**
-+ * Report PCM frames dropped on an overrun: at most one line a second, with
-+ * the audio dropped since the last line. A sender that bursts drops on every
++ * Report PCM frames dropped on an overrun, all transports together: at most
++ * one line a second, with the audio dropped since the last line and how long
++ * ago that was, which a late line needs. A sender that bursts drops on every
 + * decoded write, and a line each filled the speaker's log within seconds.
 + * The first line comes at once: the clock counts from boot. */
 +static void io_pcm_overrun(const struct ba_transport_pcm *pcm, size_t len) {
@@ -44,8 +46,8 @@ diff --git a/src/io.c b/src/io.c
 +	const long long since_ms = (now.tv_sec - last.tv_sec) * 1000LL +
 +		(now.tv_nsec - last.tv_nsec) / 1000000;
 +	if (since_ms >= 1000) {
-+		warn("Dropping PCM frames: %s: %llu ms of audio dropped", "PCM overrun",
-+				dropped_us / 1000);
++		warn("Dropping PCM frames: PCM overrun: %llu ms of audio in the last %lld s",
++				dropped_us / 1000, since_ms / 1000);
 +		dropped_us = 0;
 +		last = now;
 +	}
@@ -57,7 +59,7 @@ diff --git a/src/io.c b/src/io.c
   * Write PCM signal to the transport PCM FIFO. */
  ssize_t io_pcm_write(
  		struct ba_transport_pcm *pcm,
-@@ -239,7 +270,7 @@
+@@ -239,7 +271,7 @@
  				 * dropped in the bluetooth controller if we block here.
  				 * It is better that we discard frames here so that the
  				 * decoder is not interrupted. */
