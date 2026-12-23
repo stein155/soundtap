@@ -85,7 +85,7 @@ func airplayKey(ctx context.Context, remote *dacpRemote, arg string) error {
 // address comes from whoever announces the service over mDNS, and the reply may redirect,
 // so without it any AirPlay sender on the LAN could aim the speaker's GETs at its own
 // loopback services.
-var dacpClient = upnp.MediaClient(transportCommandTimeout)
+var dacpClient = upnp.MediaClient(transportCommandTimeout) //nolint:gochecknoglobals // built once
 
 // sendDACP sends one DACP command to the remote-control service at addr.
 func sendDACP(ctx context.Context, addr, cmd, token string) error {

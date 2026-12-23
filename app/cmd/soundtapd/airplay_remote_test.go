@@ -31,7 +31,8 @@ func TestAirPlayKeyNeedsASender(t *testing.T) {
 }
 
 // The DACP address is whatever an mDNS announcement says, so a key press must not reach
-// the speaker's own loopback services, directly or through a redirect.
+// the speaker's own loopback services. A redirect there is refused by the same client
+// (upnp.MediaClient), whose own tests cover it.
 func TestAirPlayKeyStaysOffLoopback(t *testing.T) {
 	t.Parallel()
 
@@ -45,7 +46,8 @@ func TestAirPlayKeyStaysOffLoopback(t *testing.T) {
 	_, port, _ := net.SplitHostPort(addr)
 
 	for _, host := range []string{addr, "localhost:" + port} {
-		if err := sendDACP(t.Context(), host, "nextitem", "123"); err == nil {
+		err := sendDACP(t.Context(), host, "nextitem", "123")
+		if err == nil {
 			t.Errorf("DACP to %s sent", host)
 		}
 	}
