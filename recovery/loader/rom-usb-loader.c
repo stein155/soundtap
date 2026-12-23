@@ -1837,6 +1837,84 @@ may_boot_again(unsigned boot, bool marker_wanted)
 	return usb_spl && marker_wanted && !watch_file_requested && boot < BOOT_ATTEMPTS;
 }
 
+enum uboot_watch { WATCH_DONE, WATCH_BOOT_AGAIN, WATCH_FAILED };
+
+/*
+ * Nothing to serve: U-Boot was told to boot from NAND or to dump it, and all we want is to read
+ * its netconsole, to the marker, while it runs. WATCH_BOOT_AGAIN when it never got going and the
+ * board is back in its ROM, which may_boot_again() allows for this boot: rom then holds the ROM
+ * session again and third is stopped.
+ */
+static enum uboot_watch
+watch_uboot(struct hotplug_session *rom, struct hotplug_session *spl, struct hotplug_session *third,
+	const struct usb_path *physical_path, unsigned boot, const char *watch_marker)
+{
+	unsigned attempt = 0;
+	bool marker_found = watch_marker == NULL;
+	uint64_t watch_end = now_ms() + (uint64_t)netconsole_seconds * 1000;
+	bool again = false;
+	bool seen = false;
+	bool rom_back = false;
+	uint64_t last_contact = now_ms();
+	uint64_t uboot_served = last_contact;
+
+	log_stage = "UBOOT";
+	device_wait_ms = 2500;
+	session_stop(spl);
+	/*
+	 * Every net command in U-Boot halts the ethernet device, so each upload ends
+	 * this generation of the gadget: attach to the next one and keep watching,
+	 * to the one deadline, until the marker is seen.
+	 */
+	while (now_ms() < watch_end && watch_may_retry(attempt, UBOOT_STAGE_ATTEMPTS, seen, now_ms() - last_contact,
+	    WATCH_NEXT_GADGET_GRACE_MS)) {
+		bool gone = false;
+
+		nanosleep(&(struct timespec){ .tv_sec = again ? 0 : 1,
+		    .tv_nsec = again ? 300000000L : 0 }, NULL);
+		session_stop(third);
+		if (session_attach_present(third, 3, physical_path, 0)) {
+			seen = true;
+			last_contact = now_ms();
+			if (watch_netconsole(third, watch_end, watch_marker, &gone)) {
+				marker_found = true;
+				break;
+			}
+			last_contact = now_ms();
+			if (gone) {
+				again = true;
+				attempt = 0;
+				continue;
+			}
+			attempt++;
+			continue;
+		}
+		attempt++;
+		log_line("attempt %u did not reach U-Boot's gadget", attempt);
+		if (may_boot_again(boot, !marker_found) && rom_is_back(rom, physical_path)) {
+			rom_back = true;
+			break;
+		}
+	}
+	if (!seen && !rom_back && may_boot_again(boot, !marker_found)) {
+		log_line("waiting for the board to come back to the ROM");
+		rom_back = rom_comes_back(rom, physical_path, uboot_served + ROM_BACK_WAIT_MS);
+	}
+	if (rom_back) {
+		session_stop(third);
+		return WATCH_BOOT_AGAIN;
+	}
+	if (!seen) {
+		log_line("U-Boot's gadget never came up");
+		return WATCH_FAILED;
+	}
+	if (!marker_found) {
+		log_line("required netconsole marker not observed: %s", watch_marker);
+		return WATCH_FAILED;
+	}
+	return WATCH_DONE;
+}
+
 static bool
 run_stage(struct hotplug_session *session, const struct image *image,
 	bool expect_disconnect)
@@ -2091,75 +2169,17 @@ next_boot:
 		goto out;
 	log_line("TFTP serving complete for u-boot.img; board copy and branch unproven");
 	if (payload_path == NULL && netconsole_seconds > 0) {
-		/* Nothing to serve: U-Boot was told to boot from NAND, and all we
-		 * want is to read its netconsole while it tries. */
-		unsigned attempt = 0;
-		bool marker_found = watch_marker == NULL;
-		uint64_t watch_end = now_ms() + (uint64_t)netconsole_seconds * 1000;
-		bool again = false;
-		bool seen = false;
-		bool rom_back = false;
-		uint64_t last_contact = now_ms();
-		uint64_t uboot_served = last_contact;
+		enum uboot_watch watched = watch_uboot(&rom, &spl, &third, &physical_path, boot, watch_marker);
 
-		log_stage = "UBOOT";
-		device_wait_ms = 2500;
-		session_stop(&spl);
-		/*
-		 * Every net command in U-Boot halts the ethernet device, so each upload ends
-		 * this generation of the gadget: attach to the next one and keep watching,
-		 * to the one deadline, until the marker is seen.
-		 */
-		while (now_ms() < watch_end && watch_may_retry(attempt, UBOOT_STAGE_ATTEMPTS, seen, now_ms() - last_contact,
-		    WATCH_NEXT_GADGET_GRACE_MS)) {
-			bool gone = false;
-
-			nanosleep(&(struct timespec){ .tv_sec = again ? 0 : 1,
-			    .tv_nsec = again ? 300000000L : 0 }, NULL);
-			session_stop(&third);
-			if (session_attach_present(&third, 3, &physical_path, 0)) {
-				seen = true;
-				last_contact = now_ms();
-				if (watch_netconsole(&third, watch_end, watch_marker, &gone)) {
-					marker_found = true;
-					break;
-				}
-				last_contact = now_ms();
-				if (gone) {
-					again = true;
-					attempt = 0;
-					continue;
-				}
-				attempt++;
-				continue;
-			}
-			attempt++;
-			log_line("attempt %u did not reach U-Boot's gadget", attempt);
-			if (may_boot_again(boot, !marker_found) && rom_is_back(&rom, &physical_path)) {
-				rom_back = true;
-				break;
-			}
-		}
-		if (!seen && !rom_back && may_boot_again(boot, !marker_found)) {
-			log_line("waiting for the board to come back to the ROM");
-			rom_back = rom_comes_back(&rom, &physical_path, uboot_served + ROM_BACK_WAIT_MS);
-		}
-		if (rom_back) {
-			session_stop(&third);
+		if (watched == WATCH_BOOT_AGAIN) {
 			boot++;
 			log_stage = "ROM";
 			log_line("board is back in the ROM; serving the MLO again, boot %u of %u",
 			    boot, BOOT_ATTEMPTS);
 			goto next_boot;
 		}
-		if (!seen) {
-			log_line("U-Boot's gadget never came up");
+		if (watched == WATCH_FAILED)
 			goto out;
-		}
-		if (!marker_found) {
-			log_line("required netconsole marker not observed: %s", watch_marker);
-			goto out;
-		}
 	}
 	if (payload_path != NULL) {
 		/*

@@ -592,6 +592,56 @@ main(void)
 	watch_file_requested = false;
 	usb_spl = false;
 	assert(!may_boot_again(1, true));
+	{
+		/*
+		 * The watch of a read session whose U-Boot never shows its gadget. A board back in the
+		 * ROM is started over: the watch hands the ROM session back and has stopped U-Boot's.
+		 */
+		struct hotplug_session rom = { 0 }, spl = { 0 }, third = { 0 };
+		struct usb_path physical_path;
+		uint64_t served;
+
+		assert(device_path(as_device(&fake_rom), &physical_path));
+		netconsole_seconds = 240;
+		usb_spl = true;
+		fake_rom.arrives_ms = 0;
+		fake_listed = &fake_rom;
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "DP-end") == WATCH_BOOT_AGAIN);
+		assert(rom.device == as_device(&fake_rom) && third.device == NULL && third.ctx == NULL);
+		session_stop(&rom);
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, BOOT_ATTEMPTS - 1, "DP-end") == WATCH_BOOT_AGAIN);
+		session_stop(&rom);
+		/* Not on its last boot, not once U-Boot has asked for a restore's file, not without the USB SPL. */
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, BOOT_ATTEMPTS, "DP-end") == WATCH_FAILED);
+		assert(rom.device == NULL);
+		watch_file_requested = true;
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "RU-complete") == WATCH_FAILED);
+		assert(rom.device == NULL);
+		watch_file_requested = false;
+		usb_spl = false;
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "DP-end") == WATCH_FAILED);
+		assert(rom.device == NULL);
+		usb_spl = true;
+		/* A watch without a marker has nothing left to wait for. */
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, NULL) == WATCH_FAILED);
+		assert(rom.device == NULL);
+		/* A ROM that comes back late is still caught, up to 90 s after u-boot.img was served. */
+		served = now_ms();
+		fake_rom.arrives_ms = served + ROM_BACK_WAIT_MS - 2000;
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "DP-end") == WATCH_BOOT_AGAIN);
+		assert(rom.device == as_device(&fake_rom) && now_ms() >= fake_rom.arrives_ms);
+		session_stop(&rom);
+		/* One that is not back by then ends the run. */
+		served = now_ms();
+		fake_rom.arrives_ms = served + ROM_BACK_WAIT_MS + 1000;
+		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "DP-end") == WATCH_FAILED);
+		assert(rom.device == NULL && now_ms() >= served + ROM_BACK_WAIT_MS && now_ms() < fake_rom.arrives_ms);
+		session_stop(&rom);
+		session_stop(&third);
+		fake_rom.arrives_ms = 0;
+		fake_listed = &fake_spl;
+		usb_spl = false;
+	}
 	/* A netconsole line with the watch's marker ends the watch; line breaks read as spaces. */
 	assert(netconsole_says("boot\r\nsoundtap-ok\n", "soundtap-ok"));
 	assert(netconsole_says("a\r\nb", "a  b"));
