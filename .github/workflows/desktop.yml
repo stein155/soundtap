@@ -135,7 +135,7 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then
             "$app" > start.log 2>&1 &
             sleep 20
-            if kill -0 $!; then kill $!; status=124; else wait $! || status=$?; fi
+            if kill -0 $!; then kill $! || true; status=124; else wait $! || status=$?; fi
           else
             timeout 20 xvfb-run -a "$app" > start.log 2>&1 || status=$?
           fi

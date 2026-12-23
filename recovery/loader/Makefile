@@ -23,7 +23,9 @@ rom-usb-loader: rom-usb-loader.o protocol.o
 test_protocol: test_protocol.o protocol.o
 	$(CC) $(LDFLAGS) -o $@ $^
 
-# No libusb: test_stage.c fakes every call, so a new one fails the link.
+# No libusb: test_stage.c fakes every call, so a new one fails the link. At -O0, as -O2 would
+# drop the loader code after a fake that cannot succeed, and a new call there with it.
+test_stage.o: CFLAGS += -O0
 test_stage: test_stage.o protocol.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
