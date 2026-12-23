@@ -61,7 +61,7 @@ class ReleaseShapeTest(unittest.TestCase):
         build host runs too (test_ci_entry.py runs it).
         """
         self.assertNotIn("matrix", workflow)
-        gate = workflow.split("\n  install-gate:\n")[1]
+        gate = job_of(workflow, "install-gate")
         self.assertIn("hashFiles('os/tests/installer/nandsim-install-test.sh')", gate)
         self.assertIn("NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim", gate)
         self.assertIn("path: ${{ runner.temp }}/soundtap-nandsim", gate)
@@ -133,7 +133,7 @@ class ReleaseShapeTest(unittest.TestCase):
 
     def test_release_publishes_the_build_of_this_commit(self) -> None:
         """Release downloads the candidate the Build run made from this very commit."""
-        self.assertEqual(release.split("\n  release:\n", 1)[1].splitlines().count("        run: tools/release/draft.sh"), 1)
+        self.assertEqual(job_of(release, "release").splitlines().count("        run: tools/release/draft.sh"), 1)
         self.assertIn('gh run download "${run}"', draft)
         self.assertIn("-n candidate -D dist", draft)
         self.assertIn('-w build.yml --commit "${GITHUB_SHA}"', draft)
@@ -155,7 +155,7 @@ class ReleaseShapeTest(unittest.TestCase):
         """
         self.assertIn('-w build-stu.yml --commit "$GITHUB_SHA"', release)
         self.assertEqual(release.count("needs: ci-passed"), 1)
-        self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', release.split("\n  release:")[0])
+        self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', job_of(release, "ci-passed"))
 
     def test_release_never_sees_the_release_key(self) -> None:
         """ADR 0140: release.yml never sees the release key; it publishes a draft.
@@ -216,7 +216,7 @@ class ReleaseAllTest(unittest.TestCase):
         """
         self.assertNotIn("uses: ./.github/workflows/build.yml", release_all)
         self.assertIn("  build:\n    needs: preflight\n", release_all)
-        block = release_all.split("\n  build:\n", 1)[1].split("\n\n  release-os:", 1)[0]
+        block = job_of(release_all, "build")
         self.assertIn("        run: tools/release/build-wait.sh", block.splitlines())
         self.assertIn('-w build.yml --commit "${GITHUB_SHA}"', build_wait)
         self.assertIn("--branch main", build_wait)
@@ -235,14 +235,14 @@ class ReleaseAllTest(unittest.TestCase):
             self.assertIn("uses: ./.github/workflows/release.yml\n", block, job)
             self.assertNotIn("lane:", block, job)
         self.assertIn("build-run: ${{ needs.build.outputs.run }}", release_all)
-        self.assertNotIn("needs:", release_all.split("\n  preflight:\n", 1)[1].split("\n\n", 1)[0])
+        self.assertNotIn("needs:", job_of(release_all, "preflight"))
         self.assertNotIn("inputs:", release_all.split("\njobs:")[0])
         self.assertNotIn("workflow_call:", workflow)
         self.assertIn("workflow_call:", release)
 
     def test_preflight_checks_the_release_before_the_build(self) -> None:
         """Versions, tags, CHANGELOG sections and screenshots fail in a minute, not after the build; the hardware gate is stated, not skipped silently."""
-        block = release_all.split("\n  preflight:\n", 1)[1].split("\n\n  build:\n", 1)[0]
+        block = job_of(release_all, "preflight")
         self.assertIn('test "$GITHUB_REF" = refs/heads/main', block)
         self.assertIn('python3 tools/release/changelog.py check "$tag"', block)
         self.assertIn("os/VERSION", block)
@@ -293,12 +293,12 @@ class ReleaseAllTest(unittest.TestCase):
         A release (X.Y.Z) is published by a sign.yml dispatch outside this run, so its app goes by
         a dispatch of play.yml (RELEASING.md). Production stays a manual dispatch as well.
         """
-        build = release_all.split("\n  play-build:\n", 1)[1].split("\n\n", 1)[0]
+        build = job_of(release_all, "play-build")
         self.assertIn("    needs: preflight\n", build)
         self.assertIn("      step: build\n", build)
         self.assertIn("      version: ${{ needs.preflight.outputs.tag }}", build.splitlines())
         self.assertIn('echo "tag=$tag" >> "$GITHUB_OUTPUT"', release_all)
-        block = release_all.split("\n  play-app:\n", 1)[1]
+        block = job_of(release_all, "play-app")
         self.assertIn("needs: [preflight, release-os, play-build, publish-os]\n", block)
         self.assertIn("      step: upload\n", block)
         self.assertIn("      version: ${{ needs.release-os.outputs.tag }}\n", block)
@@ -309,8 +309,8 @@ class ReleaseAllTest(unittest.TestCase):
             self.assertNotIn("production", b)
             self.assertIn("    secrets: inherit", b.splitlines())
         # play.yml: the bundle is an artifact, and the upload takes that very file.
-        bundle = play.split("\n  bundle:\n", 1)[1].split("\n\n", 1)[0]
-        upload = play.split("\n  play:\n", 1)[1]
+        bundle = job_of(play, "bundle")
+        upload = job_of(play, "play")
         self.assertIn("if: inputs.what == 'release' && inputs.step != 'upload'", bundle)
         self.assertIn("bundleRelease", bundle)
         self.assertIn("environment: google-play", bundle)
@@ -338,7 +338,7 @@ class ReleaseAllTest(unittest.TestCase):
         release's .msix and submits nothing (a notice, no failure) while a credential is missing,
         so releases go on before the owner sets the Store up. A release (X.Y.Z) goes by dispatch.
         """
-        block = release_all.split("\n  store:\n", 1)[1]
+        block = job_of(release_all, "store")
         self.assertIn("needs: [preflight, release-os, desktop, publish-os]\n", block)
         self.assertIn("if: needs.preflight.outputs.alpha == 'true'\n", block)
         self.assertIn("uses: ./.github/workflows/store.yml\n", block)
@@ -426,7 +426,7 @@ class ReleaseAllTest(unittest.TestCase):
 
     def test_the_rollout_gate_is_for_main_only(self) -> None:
         """The preflight refuses an alpha unless the rollout environment takes deployments from main alone."""
-        block = release_all.split("\n  preflight:\n", 1)[1].split("\n\n  build:\n", 1)[0]
+        block = job_of(release_all, "preflight")
         self.assertIn("custom_branch_policies", block)
         self.assertIn("deployment-branch-policies", block)
         self.assertIn('[ "$names" = main ]', block)
@@ -456,7 +456,7 @@ class ReleaseAllTest(unittest.TestCase):
 
     def test_ci_is_waited_for_not_skipped(self) -> None:
         """The build no longer waits for CI, so ci-passed does: success passes, a finished run without one fails."""
-        gate = release.split("\n  release:")[0]
+        gate = job_of(release, "ci-passed")
         self.assertIn("for i in $(seq 80)", gate)
         # The wait is 80 x 30 s = 40 minutes, so the job's own limit must outlast it.
         timeout = int(re.search(r"timeout-minutes: (\d+)", gate).group(1))
@@ -669,12 +669,12 @@ class CveJobTest(unittest.TestCase):
     def test_a_release_commit_is_built_once_as_production(self) -> None:
         """The push Build of a chore(release) commit builds production: the one build its release publishes."""
         self.assertIn("SOUNDTAP_PROFILE: " + PROFILE, package_job)
-        self.assertNotIn("\n    if:", package_job.split("\n  package:\n", 1)[1].split("\n    steps:", 1)[0])
+        self.assertNotIn("\n    if:", job_of(workflow, "package").split("\n    steps:", 1)[0])
 
     def test_the_cve_check_is_a_job_of_its_own(self) -> None:
         """The NVD query runs next to the install gate, from the build's SBOM, and still decides the run."""
-        self.assertNotIn("os-cves", package_job.split("\n  cves:\n")[0])
-        block = workflow.split("\n  cves:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("os-cves", job_of(workflow, "package"))
+        block = job_of(workflow, "cves")
         self.assertIn("needs: package\n", block)
         self.assertIn("run: make os-cves SBOM=sbom/sbom.cdx.json", block)
         self.assertIn("NVD_API_KEY: ${{ secrets.NVD_API_KEY }}", block)
@@ -983,6 +983,15 @@ class ReleaseGuardTest(unittest.TestCase):
         done = self.guard(self.main)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), moved)
+
+
+def job_of(text: str, name: str) -> str:
+    """One job of a workflow: the lines after its key, up to the next job's key or the end."""
+    head = f"\n  {name}:\n"
+    if head not in text:
+        msg = f"the workflow has no job {name}"
+        raise AssertionError(msg)
+    return re.split(r"\n {0,2}(?=\S)", text.split(head, 1)[1], maxsplit=1)[0]
 
 
 def sign_steps() -> list[dict]:
