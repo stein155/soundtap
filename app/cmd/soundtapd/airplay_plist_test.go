@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
@@ -422,10 +423,8 @@ func TestParseBplistSharedDictEntriesStayBounded(t *testing.T) {
 //
 //nolint:paralleltest // reads the process-wide allocation counter
 func TestParseBplistSharedStringsStayBounded(t *testing.T) {
-	text := []byte{0x6F, 0x11, 0x10, 0x00} // a UTF-16 string of 4096 units
-	for range 4096 {
-		text = append(text, 0x4E, 0x00) // 一, three bytes in UTF-8
-	}
+	// A UTF-16 string of 4096 units of 一, three bytes each in UTF-8.
+	text := append([]byte{0x6F, 0x11, 0x10, 0x00}, bytes.Repeat([]byte{0x4E, 0x00}, 4096)...)
 
 	body := bplistSharing(4000, text)
 
