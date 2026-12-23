@@ -17,6 +17,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The lists of TuneIn and Spotify now mark the station or song that plays, as the presets do.
 - A song, playlist or album started from Spotify now shows in the bar the moment you tap it, as a station does. Before, nothing changed until the speaker answered.
 - In a wide window, such as the Mac app or a browser on a computer, the player now stops short of the top, with round corners and the page in sight above it. A click there closes it. Before, it ran to the top edge and looked like a page of its own.
+- "Add speaker" now opens with a short explanation and searches your Wi-Fi only once you tap Scan. Before, it started to search the moment you opened it. The list also shows every speaker that already has SoundTap, the presets button is gone from this page, and the back arrow leads from a speaker back to the list.
+- Before SoundTap goes onto a speaker, the page now says more plainly that it completely replaces Bose's software and that you can go back later. Once done, it tells you where to control the speaker: in the SoundTap app or at soundtap.local.
 - Every step deeper into the settings, a list of stations or playlists, a media server's folders or "Add speaker" now slides in from the right, and going back slides in from the left. Before, only a setting's own page did.
 
 ### Fixed
@@ -27,6 +29,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - In the SoundTap app on a phone, the list of Wi-Fi networks now starts at the top of its page. Before, it stood halfway down the screen.
 - The Spotify card no longer goes on asking you to link Spotify after the speaker was away for a moment. The app now asks the speaker again until it answers.
 - On the "Add speaker" page, the button at the bottom now keeps its margin at the sides. Before, it ran to the edges of the screen.
+- The button at the bottom of a long page, such as Install or Save, now keeps clear of the player below it in the browser. Before, the player covered its lower edge. On the "Add speaker" page, the box you tick before installing now stays in sight with the button.
 - The SoundTap icon on Android now sits in the middle of its circle. Before, it hung low and to the left.
 - Two fingers on a trackpad now close a sheet with a swipe down and the menu with a swipe to the left, in the browser and in the desktop app. Before, only a finger or a drag with the mouse did.
 - In the SoundTap app on an iPhone, Presets, the sleep timer and Group now open from the player, and a speaker's settings open from the speakers list. Before, nothing happened: iOS shows one layer at a time and dropped the second.

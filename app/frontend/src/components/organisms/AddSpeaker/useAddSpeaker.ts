@@ -21,9 +21,10 @@ export interface Found extends StockSpeaker {
   ip: string;
 }
 
-// Where the page is (design: Speaker toevoegen): searching, what it found, nothing found,
-// the question, the install, its end, or the way to setup mode.
+// Where the page is (design: Speaker toevoegen): its start, searching, what it found,
+// nothing found, the question, the install, its end, or the way to setup mode.
 export type Step =
+  | { kind: 'start' }
   | { kind: 'search' }
   | { kind: 'list'; found: Found[] }
   | { kind: 'none' }
@@ -256,7 +257,7 @@ export interface AddSpeakerState {
 export function useAddSpeaker(): AddSpeakerState {
   const { lang } = useI18n();
   const t = installT(lang);
-  const [step, setStep] = useState<Step>({ kind: 'search' });
+  const [step, setStep] = useState<Step>({ kind: 'start' });
   // Asked once, on the first search, and kept for everything after it.
   const via = useRef<Promise<string> | null>(null);
   const gone = useRef(false);
@@ -282,7 +283,6 @@ export function useAddSpeaker(): AddSpeakerState {
       () => show({ kind: 'none' })
     );
   }, [set]);
-  useEffect(find, [find]);
 
   const start = (speaker: Found, recheck = false) => {
     set({ kind: 'run', speaker, percent: 0, status: 'preparing' });

@@ -9,7 +9,7 @@ import { ModelArt } from '../../molecules/ModelArt';
 import { SegmentedControl } from '../../molecules/SegmentedControl';
 import { useI18n } from '../../../lib/i18n';
 import type { Room } from '../../../hooks/useRooms';
-import { Consent, SetupMode } from '../../../native/install/parts';
+import { SetupMode } from '../../../native/install/parts';
 import type { InstallKey, InstallT } from '../../../native/install/messages';
 import { InlineLink } from '../../../ui/InlineLink';
 import { Tap } from '../../../ui/Tap';
@@ -55,6 +55,27 @@ export function Head({
   );
 }
 
+// The page before the search: a speaker, what the page does, and what to do first.
+export function Start({
+  title,
+  text,
+}: {
+  readonly title: string;
+  readonly text: string;
+}): ReactElement {
+  return (
+    <View style={a.start}>
+      <View aria-hidden style={[a.art, { width: 120, height: 120, padding: 18 }]}>
+        <ModelArt model="SoundTouch 10" />
+      </View>
+      <Text role="heading" aria-level={1} style={[a.title, a.centred, { marginTop: 20 }]}>
+        {title}
+      </Text>
+      <Text style={[a.text, a.centred, { maxWidth: 320 }]}>{text}</Text>
+    </View>
+  );
+}
+
 export function Row({
   model,
   name,
@@ -64,7 +85,7 @@ export function Row({
   readonly model: string | undefined;
   readonly name: string;
   readonly sub: string;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
 }): ReactElement {
   return (
     <View role="listitem" style={a.row}>
@@ -119,10 +140,11 @@ export function Steps({
   );
 }
 
-// The speakers this one found, by what runs on them: Bose's software, to install, and
+// The speakers on the Wi-Fi, by what runs on them: Bose's software, to install, and
 // SoundTap, which are in Speakers already. A speaker that answers Bose's API is on Bose's
 // software, whatever the household still says about its address: one that just went back
-// to Bose may linger there as a SoundTap room for a while. The searching speaker is left out.
+// to Bose may linger there as a SoundTap room for a while. The speaker behind the page is
+// listed as any other.
 export function FoundList({
   found,
   rooms,
@@ -134,7 +156,7 @@ export function FoundList({
 }): ReactElement {
   const { t } = useI18n();
   const bose = found.filter((p) => !rooms.some((r) => r.self && isRoom(r, p)));
-  const others = rooms.filter((r) => !r.self && !found.some((p) => isRoom(r, p)));
+  const others = rooms.filter((r) => r.self || !found.some((p) => isRoom(r, p)));
   return (
     <>
       {bose.length > 0 && (
@@ -156,9 +178,7 @@ export function FoundList({
           <Section title={t('addWithSoundTap')} />
           <View role="list">
             {others.map((r) => (
-              <Row key={r.id} model={r.model} name={r.name} sub={r.model}>
-                <Text style={a.side}>{t('addInSpeakers')}</Text>
-              </Row>
+              <Row key={r.id} model={r.model} name={r.name} sub={r.model} />
             ))}
           </View>
           <Text style={a.note}>{t('addInSpeakersNote')}</Text>
@@ -171,13 +191,9 @@ export function FoundList({
 export function Confirm({
   speaker,
   t,
-  agreed,
-  onAgree,
 }: {
   readonly speaker: Found;
   readonly t: InstallT;
-  readonly agreed: boolean;
-  readonly onAgree: (v: boolean) => void;
 }): ReactElement {
   return (
     <>
@@ -199,9 +215,6 @@ export function Confirm({
           {`• ${t('confirmBack')} `}
           <InlineLink href={BACK_TO_BOSE}>{t('confirmBackLink')}</InlineLink>
         </Text>
-      </View>
-      <View style={a.consent}>
-        <Consent checked={agreed} label={t('confirmCheck')} onChange={onAgree} />
       </View>
     </>
   );

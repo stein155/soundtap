@@ -33,6 +33,43 @@ beforeEach(() => {
   vi.mocked(sendWithin).mockReset();
 });
 
+it('searches only after a press on Scan', async () => {
+  const user = userEvent.setup();
+  vi.mocked(getJSON).mockResolvedValueOnce({ id: self.id }).mockResolvedValueOnce([study]);
+  const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={vi.fn()} />);
+  expect(view.getByText('Install SoundTap on another speaker')).toBeVisible();
+  expect(view.queryByText('Searching your Wi-Fi network…')).toBeNull();
+  expect(getJSON).not.toHaveBeenCalled();
+  await user.click(view.getByText('Scan'));
+  expect(await view.findByText('Study')).toBeVisible();
+});
+
+it('goes back from a speaker to the list, not off the page', async () => {
+  const user = userEvent.setup();
+  const deeper: { back: (() => void) | null } = { back: null };
+  vi.mocked(getJSON)
+    .mockResolvedValueOnce({ id: self.id })
+    .mockResolvedValueOnce([study])
+    .mockResolvedValueOnce([study]);
+  const view = renderWithI18n(
+    <AddSpeaker
+      rooms={[self]}
+      onOpen={vi.fn()}
+      onDeeper={(back) => {
+        deeper.back = back;
+      }}
+    />
+  );
+  await user.click(view.getByText('Scan'));
+  await view.findByText('Study');
+  expect(deeper.back).toBeNull();
+  await user.click(view.getByText('Install'));
+  expect(deeper.back).not.toBeNull();
+  await user.keyboard('{Escape}');
+  expect(await view.findByText('Still with Bose software')).toBeVisible();
+  expect(deeper.back).toBeNull();
+});
+
 it('installs only after the owner agrees, and then goes to the speaker', async () => {
   const user = userEvent.setup();
   const onOpen = vi.fn();
@@ -43,16 +80,17 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
     .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
     .mockResolvedValueOnce({ done: true, name: 'Zolder' });
-  const view = renderWithI18n(
-    <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={onOpen} />
-  );
+  const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={onOpen} />);
+  await user.click(view.getByText('Scan'));
   expect(await view.findByText('Still with Bose software')).toBeVisible();
-  // The speaker that searches is not listed at all.
-  expect(view.queryByText('Living room')).toBeNull();
-  expect(view.queryByText('Already with SoundTap')).toBeNull();
+  // The speaker behind the page is listed as any other, once.
+  expect(view.getByText('SoundTap already installed')).toBeVisible();
+  expect(view.getAllByText('Living room')).toHaveLength(1);
   expect(view.getAllByText('Install')).toHaveLength(1);
   await user.click(view.getByText('Install'));
-  expect(view.getByText('SoundTap replaces Bose’s software on this speaker.')).toBeVisible();
+  expect(
+    view.getByText('Note: SoundTap completely replaces Bose’s software on this speaker.')
+  ).toBeVisible();
   expect(view.queryByText(/Bose app/u)).toBeNull();
   await user.click(view.getByText('Install SoundTap'));
   expect(sendWithin).not.toHaveBeenCalled();
@@ -81,10 +119,10 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
 // A web page does nothing with setup mode: it only names the keys. (The app's own way through
 // setup mode is not tested here: this test environment is the web page.)
 it('says when it finds nothing, with the keys for setup mode', async () => {
+  const user = userEvent.setup();
   vi.mocked(getJSON).mockResolvedValueOnce({ id: self.id }).mockResolvedValueOnce([]);
-  const view = renderWithI18n(
-    <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
-  );
+  const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={vi.fn()} />);
+  await user.click(view.getByText('Scan'));
   expect(await view.findByText('No SoundTouch speakers found')).toBeVisible();
   expect(view.getByText(/hold Preset 2 and Volume − for 5 seconds/u)).toBeVisible();
   expect(view.queryByText(/Living room/u)).toBeNull();
@@ -102,6 +140,7 @@ it('stays on the way to setup mode when the search ends after it', async () => {
       })
     );
   const { result } = renderHook(() => useAddSpeaker());
+  act(() => result.current.find());
   await waitFor(() => expect(getJSON).toHaveBeenCalledTimes(2));
   act(() => result.current.setup());
   await act(async () => {
@@ -114,19 +153,18 @@ it('stays on the way to setup mode when the search ends after it', async () => {
 // A speaker that just went back to Bose may still be a SoundTap room at its address until
 // the household notices. Bose's software answering there is what counts: it is to install.
 it('lists a speaker on Bose software even while a room still holds its address', async () => {
+  const user = userEvent.setup();
   const stale: Room = { ...self, id: 'SN0002', name: 'Zolder', ip: study.ip, self: false };
   const kitchen: Room = { ...self, id: 'SN0003', name: 'Kitchen', ip: '192.0.2.3', self: false };
   vi.mocked(getJSON).mockResolvedValueOnce({ id: self.id }).mockResolvedValueOnce([study]);
-  const view = renderWithI18n(
-    <AddSpeaker rooms={[self, stale, kitchen]} speakerName="Living room" onOpen={vi.fn()} />
-  );
+  const view = renderWithI18n(<AddSpeaker rooms={[self, stale, kitchen]} onOpen={vi.fn()} />);
+  await user.click(view.getByText('Scan'));
   expect(await view.findByText('Still with Bose software')).toBeVisible();
   expect(view.getByText('Study')).toBeVisible();
   expect(view.getAllByText('Install')).toHaveLength(1);
-  expect(view.getByText('Already with SoundTap')).toBeVisible();
+  expect(view.getByText('SoundTap already installed')).toBeVisible();
   expect(view.getByText('Kitchen')).toBeVisible();
   expect(view.queryByText('Zolder')).toBeNull();
-  expect(view.queryByText('Living room')).toBeNull();
 });
 
 it('offers no app when Bose software does not start the install', async () => {
@@ -137,10 +175,11 @@ it('offers no app when Bose software does not start the install', async () => {
     .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` });
   vi.mocked(sendWithin).mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 502 }));
-  const view = renderWithI18n(
-    <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
-  );
-  expect(await view.findByText('Put SoundTap on another Bose SoundTouch at home.')).toBeVisible();
+  const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={vi.fn()} />);
+  await user.click(view.getByText('Scan'));
+  expect(
+    await view.findByText('Install SoundTap on another SoundTouch speaker on your Wi-Fi network.')
+  ).toBeVisible();
   await user.click(await view.findByText('Install'));
   await user.click(view.getByRole('checkbox'));
   await user.click(view.getByText('Install SoundTap'));
@@ -201,9 +240,8 @@ it('offers a read-only check after a missed start reply', async () => {
     .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>', retained: true })
     .mockResolvedValueOnce({ done: true });
   vi.mocked(sendWithin).mockRejectedValueOnce(new TypeError('offline'));
-  const view = renderWithI18n(
-    <AddSpeaker rooms={[self]} speakerName="Living room" onOpen={vi.fn()} />
-  );
+  const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={vi.fn()} />);
+  await user.click(view.getByText('Scan'));
   await user.click(await view.findByText('Install'));
   await user.click(view.getByRole('checkbox'));
   await user.click(view.getByText('Install SoundTap'));

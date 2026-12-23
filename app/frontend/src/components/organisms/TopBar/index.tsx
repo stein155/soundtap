@@ -13,7 +13,8 @@ import { color, fade, insetTop, safeTop, weight } from '../../../ui/tokens';
 
 interface Props {
   readonly onMenu: () => void;
-  readonly onPresets: () => void;
+  // Left out on a page the presets have no part in (Speaker toevoegen).
+  readonly onPresets?: (() => void) | undefined;
   // What the page shows; left out, the start page.
   readonly icon?: IconName | undefined;
   // The icon as TuneIn's logo in a small badge of its own colours (the search's title).
@@ -50,7 +51,8 @@ const s = StyleSheet.create({
     ...fade,
   },
   pressed: { opacity: 0.6 },
-  // Where the menu button was, with the menu beside the page: keeps the title in the middle.
+  // Where a button was (the menu, with it beside the page, or the presets): keeps the title
+  // in the middle.
   room: { flexShrink: 0, width: 44, height: 44 },
   end: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexShrink: 0 },
   // In a wide window both ends take half the room left, so the title stays in the middle
@@ -169,9 +171,13 @@ export function TopBar({
         </Text>
       </View>
       <View style={[s.end, !drawer && s.half]}>
-        <BarButton label={t('yourStations')} onPress={onPresets}>
-          <Icon.presets {...BAR_ICON} />
-        </BarButton>
+        {onPresets ? (
+          <BarButton label={t('yourStations')} onPress={onPresets}>
+            <Icon.presets {...BAR_ICON} />
+          </BarButton>
+        ) : (
+          <View style={s.room} />
+        )}
         <WindowControls />
       </View>
     </View>

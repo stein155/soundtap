@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactElement } from 'react';
 import { Sheet } from '../../components/molecules/Sheet';
 import { MediaServers } from '../../components/organisms/settings/MediaServers';
 import { AddSpeaker } from '../../components/organisms/AddSpeaker';
 import { SettingsSheet } from '../../components/organisms/settings/SettingsSheet';
 import { useDiscardConfirm } from '../../components/molecules/ConfirmSheet';
-import { useState } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
 import { TopBar } from '../../components/organisms/TopBar';
 import { useEscape } from '../../hooks/useEscape';
 import { useI18n } from '../../lib/i18n';
@@ -119,14 +118,15 @@ function AddSpeakerPage({
   const { t } = useI18n();
   const back = () => layers.setAddSpeaker(false);
   useEscape(true, back, true);
+  const [toList, setToList] = useState<{ go: () => void } | null>(null);
+  const onDeeper = useCallback((go: (() => void) | null) => setToList(go && { go }), []);
   return (
     <Sheet
       label={t('addSpeaker')}
       bar={
         <TopBar
           onMenu={() => layers.show('drawer')}
-          onBack={back}
-          onPresets={() => layers.show('presets')}
+          onBack={toList ? toList.go : back}
           icon="speakerAdd"
           title={t('addSpeaker')}
         />
@@ -134,7 +134,7 @@ function AddSpeakerPage({
     >
       <AddSpeaker
         rooms={selected.rooms}
-        speakerName={selected.lead?.name || 'SoundTap'}
+        onDeeper={onDeeper}
         onOpen={(p) => {
           const id = p.deviceID.toUpperCase();
           const room = selected.rooms.find((r) => r.id.toUpperCase() === id || r.ip === p.ip);

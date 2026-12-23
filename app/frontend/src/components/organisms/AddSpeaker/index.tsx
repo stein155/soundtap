@@ -11,13 +11,14 @@ import { ListLoading } from '../../molecules/SheetLoading';
 import { SheetEmpty } from '../../molecules/SheetEmpty';
 import { useI18n, type TranslateFn } from '../../../lib/i18n';
 import type { Room } from '../../../hooks/useRooms';
+import { useEscape } from '../../../hooks/useEscape';
 import { usePush } from '../../../ui/motion';
-import { Installed } from '../../../native/install/parts';
+import { Consent, Installed } from '../../../native/install/parts';
 import type { InstallT } from '../../../native/install/messages';
 import { AppInstall } from './appInstall';
 import type { AppTarget } from './appTarget';
 import { a } from './look';
-import { Confirm, Failed, FoundList, Head, SetupSteps, named } from './parts';
+import { Confirm, Failed, FoundList, Head, SetupSteps, Start, named } from './parts';
 import { useAddSpeaker, type Found, type Step } from './useAddSpeaker';
 
 // The app installs through setup mode itself. A web page leaves setup mode to the speaker
@@ -28,7 +29,6 @@ interface Ctx {
   t: TranslateFn;
   it: InstallT;
   rooms: Room[];
-  speakerName: string;
   agreed: boolean;
   setAgreed: (v: boolean) => void;
   setApp: (target: AppTarget) => void;
@@ -58,9 +58,15 @@ const notListed = (c: Ctx) =>
 const hint = (c: Ctx) =>
   appInstalls ? null : <Text style={a.note}>{c.t('addNotFoundHint')}</Text>;
 
-const intro = (c: Ctx) => <Head title={c.t('addSpeaker')} text={c.t('addIntro')} />;
+// The bar already names the page.
+const intro = (c: Ctx) => <Text style={a.intro}>{c.t('addIntro')}</Text>;
 
 const views: Views = {
+  // The search starts only at the owner's press.
+  start: (_, c) => ({
+    body: <Start title={c.t('addStartTitle')} text={c.t('addStartText')} />,
+    actions: <Button onPress={c.find}>{c.t('addScan')}</Button>,
+  }),
   search: (_, c) => ({
     body: (
       <>
@@ -103,19 +109,20 @@ const views: Views = {
           </View>
         }
       >
-        {appInstalls ? c.t('addNoneText', { name: c.speakerName }) : c.t('addNotFoundHint')}
+        {appInstalls ? c.t('addNoneText') : c.t('addNotFoundHint')}
       </SheetEmpty>
     ),
   }),
   confirm: (step, c) => ({
-    body: <Confirm speaker={step.speaker} t={c.it} agreed={c.agreed} onAgree={c.setAgreed} />,
+    body: <Confirm speaker={step.speaker} t={c.it} />,
+    // With the button, so what it waits for is always in sight.
     actions: (
       <>
+        <View style={a.consent}>
+          <Consent checked={c.agreed} label={c.it('confirmCheck')} onChange={c.setAgreed} />
+        </View>
         <Button disabled={!c.agreed} onPress={() => c.start(step.speaker)}>
           {c.it('start')}
-        </Button>
-        <Button variant="ghost" onPress={c.find}>
-          {c.it('back')}
         </Button>
       </>
     ),
@@ -206,6 +213,9 @@ const views: Views = {
 function show(step: Step, c: Ctx): Shown {
   let shown: Shown;
   switch (step.kind) {
+    case 'start':
+      shown = views.start(step, c);
+      break;
     case 'search':
       shown = views.search(step, c);
       break;
@@ -252,30 +262,35 @@ function useJoined(rooms: Room[], waiting: boolean, find: () => void): void {
   }, [rooms, waiting, find]);
 }
 
-// Speaker toevoegen (the side menu): puts SoundTap on another SoundTouch. This speaker
-// searches its Wi-Fi for ones with Bose's software and installs SoundTap on one over the
-// network; in the app, one that is not on the Wi-Fi goes through setup mode.
+// The steps one deeper than the list: Back leads to it instead of off the page.
+const DEEPER: ReadonlySet<Step['kind']> = new Set(['confirm', 'failed', 'offline', 'setup']);
+
+// Speaker toevoegen (the side menu): puts SoundTap on another SoundTouch. After a press on
+// Scan the speaker behind the page searches its Wi-Fi for ones with Bose's software and
+// installs SoundTap on one over the network; the page never says which speaker that is; in the app, one that is not on the Wi-Fi goes through setup mode.
 export function AddSpeaker({
   rooms,
-  speakerName,
   onOpen,
+  onDeeper,
 }: {
   readonly rooms: Room[];
-  // The speaker that searches: the one this page or app is connected to.
-  readonly speakerName: string;
   // Goes to a speaker once SoundTap runs on it.
   readonly onOpen: (p: Found) => void;
+  // Tells the page's bar where its Back leads on a deeper step, and null off one.
+  readonly onDeeper?: ((back: (() => void) | null) => void) | undefined;
 }): ReactElement {
   const { t } = useI18n();
   const { step, t: it, find, start, confirm, setup } = useAddSpeaker();
   const [agreed, setAgreed] = useState(false);
   const [app, setApp] = useState<AppTarget | null>(null);
   useJoined(rooms, step.kind === 'setup', find);
+  const deeper = DEEPER.has(step.kind);
+  useEscape(deeper, find);
+  useEffect(() => onDeeper?.(deeper ? find : null), [deeper, find, onDeeper]);
   const ctx: Ctx = {
     t,
     it,
     rooms,
-    speakerName,
     agreed,
     setAgreed,
     setApp,

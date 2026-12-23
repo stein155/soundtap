@@ -15,6 +15,26 @@ export const a = StyleSheet.create({
     paddingBottom: 20,
     backgroundColor: color.surface,
   },
+  // The start, in the middle of the page above its button.
+  start: {
+    ...asDiv,
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 24,
+  },
+  intro: {
+    ...asTextBlock,
+    ...inheritFont,
+    paddingTop: 4,
+    paddingHorizontal: 16,
+    paddingBottom: 18,
+    fontSize: 14,
+    lineHeight: leading(14, 1.5),
+    color: color.ink3,
+    backgroundColor: color.surface,
+  },
   centre: { alignItems: 'center' },
   eyebrow: {
     ...asTextBlock,
@@ -75,7 +95,6 @@ export const a = StyleSheet.create({
   names: { ...asDiv, flexGrow: 1, flexShrink: 1, minWidth: 0 },
   name: { ...inheritFont, ...weight(600), fontSize: 15, color: color.ink },
   model: { ...inheritFont, marginTop: 2, fontSize: 13, color: color.ink3 },
-  side: { ...inheritFont, ...weight(600), fontSize: 12, color: color.ink3 },
   note: {
     ...asTextBlock,
     ...inheritFont,
@@ -120,7 +139,7 @@ export const a = StyleSheet.create({
     backgroundColor: color.surface,
   },
   waitingText: { ...inheritFont, flexShrink: 1, fontSize: 13, color: color.ink3 },
-  consent: { paddingHorizontal: 16, paddingVertical: 16, backgroundColor: color.surface },
+  consent: { paddingVertical: 4 },
   list: { paddingVertical: 4, paddingHorizontal: 16, backgroundColor: color.surface },
   item: {
     ...inheritFont,

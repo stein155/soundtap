@@ -26,8 +26,9 @@ const s = StyleSheet.create({
     backgroundColor: color.surface,
     boxShadow: `0 -1px 0 ${color.border}`,
   },
-  // Above the docked bars, which keep clear of the home indicator themselves.
-  docked: { ...sticky(-32), marginBottom: -32, paddingBottom: 28 },
+  // Above the docked bars, which keep clear of the home indicator themselves. The page scrolls
+  // in a box without padding of its own there, so on a long page the bar sticks to its edge.
+  docked: { ...sticky(0), marginBottom: -32, paddingBottom: 28 },
   // In the app: what comes before the bar keeps 18 points from it once the page is long,
   // as the web's [data-sheet-body] :has(+ [data-save-bar]) rule keeps it (theme/marks.ts).
   // The app has no selectors, so the bar stands in a clear box that holds that distance
