@@ -15,28 +15,6 @@ log() { echo "[bt] $*" >>"${LOG}" 2>&1; }
 # Pairing policy -- the agent, the pairing window, the adapter's name, clearing pairings --
 # is soundtapd's (internal/bluez, ADR 0114). This script starts the stack it talks to.
 
-# TI WiLink shared-transport BT is attached over the ST10 UART proven by the stock IRQ map.
-# No ST20 BT transport is proven; never probe other UARTs because ST20 uses one for BCO control.
-# If ti-st is built into the kernel the HCI may already exist — hciattach then no-ops.
-if [ "${MODEL:-st10}" = st10 ] && [ ! -e /sys/class/bluetooth/hci0 ] && command -v hciattach >/dev/null 2>&1; then
-	for tty in ${BT_UARTS:-/dev/ttyO2}; do
-		[ -e "${tty}" ] || continue
-		hciattach -s 115200 "${tty}" texas 3000000 2>>"${LOG}" && { log "hciattach ${tty} texas 3000000"; break; }
-	done
-fi
-
-for _ in 1 2 3 4 5; do
-	[ -e /sys/class/bluetooth/hci0 ] && break
-	sleep 1
-done
-
-if [ ! -e /sys/class/bluetooth/hci0 ]; then
-	log "no bluetooth adapter detected"
-	exit 0
-fi
-
-mkdir -p /run/dbus
-
 # bluetoothd, bluealsa and the ALSA bridge are one stack, not three daemons: bluealsa
 # registers its A2DP endpoints with bluetoothd over D-Bus at startup and never re-registers.
 # (soundtapd's agent watches bluetoothd on the bus and registers again by itself.)
@@ -170,6 +148,74 @@ stop_bt_stack() {
 	APLAY_PID= BLUEALSA_PID= BLUETOOTHD_PID=
 	rm -f "${BT_ROUTED}"
 }
+
+# bt_source tells soundtapd what the phone did: on, pause or disconnected.
+bt_source() { /opt/soundtap/bt-source.sh "$1"; }
+
+# follow_phone is one poll pass over the phone: it lists the PCMs and reports each edge of the
+# connection, the selection and the stream to soundtapd.
+follow_phone() {
+	pcms=$(bluealsa-cli list-pcms 2>/dev/null) # bluealsa not up yet
+	[ -n "${pcms}" ] && n=1 || n=0
+	if [ "${n}" != "${prev}" ]; then
+		# A lost phone pauses Bluetooth rather than releasing it: the source
+		# waits for the phone, `on` resumes it, and the idle auto-off ends the wait.
+		[ "${n}" = 1 ] || bt_source disconnected
+		# Stock chimes when a device connects; soundtapd debounces and mutes in standby.
+		[ "${n}" = 0 ] || wget -qO /dev/null -T 2 --post-data= http://127.0.0.1/api/bluetooth/connected >/dev/null 2>&1 || true
+		[ "${n}" = 0 ] || timeout 60 /opt/soundtap/bt-ctl.sh trim || true # bounded; keeps the eight newest pairings
+		prev=${n}
+		meta=
+		btvol= btsent= btsent_t= btfirst=1
+		streaming=0
+	fi
+	# Streaming: any PCM whose transport is active. The poll loop's metadata and volume wait for
+	# it and for Bluetooth to be selected, so a phone that is only connected, or streams
+	# under another source, cannot move the speaker's volume or overwrite the track of
+	# what is really playing.
+	# Selecting Bluetooth by hand while the phone already streams reports the stream again;
+	# leaving it does not, or a phone still streaming would take the speaker out of the
+	# standby that was just chosen.
+	if bt_selected; then nsel=1; else nsel=0; fi
+	[ "${nsel}" = "${sel}" ] || { [ "${nsel}" = 0 ] || streaming=0; sel=${nsel}; }
+	s=0 running=
+	for p in ${pcms}; do
+		bluealsa-cli info "${p}" 2>/dev/null | grep -q '^Running: true' && s=1 running=${p} && break # PCM went away between list and info
+	done
+	if [ "${s}" != "${streaming}" ]; then
+		# Idle again while still connected: the phone paused. Without an AVRCP player
+		# nothing else tells soundtapd, and the UI kept PLAY_STATE.
+		if [ "${s}" = 1 ]; then bt_source on; else bt_source pause; fi
+		streaming=${s}
+		meta=
+		btvol= btsent= btsent_t= btfirst=1
+	fi
+}
+
+# Sourced with SOUNDTAP_BT_LIB=1, the script defines its functions and starts nothing.
+[ "${SOUNDTAP_BT_LIB:-}" != 1 ] || return 0
+
+# TI WiLink shared-transport BT is attached over the ST10 UART proven by the stock IRQ map.
+# No ST20 BT transport is proven; never probe other UARTs because ST20 uses one for BCO control.
+# If ti-st is built into the kernel the HCI may already exist — hciattach then no-ops.
+if [ "${MODEL:-st10}" = st10 ] && [ ! -e /sys/class/bluetooth/hci0 ] && command -v hciattach >/dev/null 2>&1; then
+	for tty in ${BT_UARTS:-/dev/ttyO2}; do
+		[ -e "${tty}" ] || continue
+		hciattach -s 115200 "${tty}" texas 3000000 2>>"${LOG}" && { log "hciattach ${tty} texas 3000000"; break; }
+	done
+fi
+
+for _ in 1 2 3 4 5; do
+	[ -e /sys/class/bluetooth/hci0 ] && break
+	sleep 1
+done
+
+if [ ! -e /sys/class/bluetooth/hci0 ]; then
+	log "no bluetooth adapter detected"
+	exit 0
+fi
+
+mkdir -p /run/dbus
 
 start_bt_stack
 
@@ -321,7 +367,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			# 1 -> 0 edge, and BLUETOOTH kept playing with nothing behind it.
 			# A pause, as for a lost link below: the phone comes back after the restart.
 			if [ "${prev}" = 1 ]; then
-				/opt/soundtap/bt-source.sh disconnected
+				bt_source disconnected
 				prev=0
 				streaming=0
 			fi
@@ -338,41 +384,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			meta=
 		fi
 		follow_selection
-		pcms=$(bluealsa-cli list-pcms 2>/dev/null) # bluealsa not up yet
-		[ -n "${pcms}" ] && n=1 || n=0
-		if [ "${n}" != "${prev}" ]; then
-			# A lost phone pauses Bluetooth rather than releasing it: the source
-			# waits for the phone, `on` resumes it, and the idle auto-off ends the wait.
-			[ "${n}" = 1 ] || /opt/soundtap/bt-source.sh disconnected
-			# Stock chimes when a device connects; soundtapd debounces and mutes in standby.
-			[ "${n}" = 0 ] || wget -qO /dev/null -T 2 --post-data= http://127.0.0.1/api/bluetooth/connected >/dev/null 2>&1 || true
-			[ "${n}" = 0 ] || timeout 60 /opt/soundtap/bt-ctl.sh trim || true # bounded; keeps the eight newest pairings
-			prev=${n}
-			meta=
-			btvol= btsent= btsent_t= btfirst=1
-			streaming=0
-		fi
-		# Streaming: any PCM whose transport is active. Metadata and volume below wait for
-		# it and for Bluetooth to be selected, so a phone that is only connected, or streams
-		# under another source, cannot move the speaker's volume or overwrite the track of
-		# what is really playing.
-		# Selecting Bluetooth by hand while the phone already streams reports the stream again;
-		# leaving it does not, or a phone still streaming would take the speaker out of the
-		# standby that was just chosen.
-		if bt_selected; then nsel=1; else nsel=0; fi
-		[ "${nsel}" = "${sel}" ] || { [ "${nsel}" = 0 ] || streaming=0; sel=${nsel}; }
-		s=0 running=
-		for p in ${pcms}; do
-			bluealsa-cli info "${p}" 2>/dev/null | grep -q '^Running: true' && s=1 running=${p} && break # PCM went away between list and info
-		done
-		if [ "${s}" != "${streaming}" ]; then
-			# Idle again while still connected: the phone paused. Without an AVRCP player
-			# nothing else tells soundtapd, and the UI kept PLAY_STATE.
-			if [ "${s}" = 1 ]; then /opt/soundtap/bt-source.sh on; else /opt/soundtap/bt-source.sh pause; fi
-			streaming=${s}
-			meta=
-			btvol= btsent= btsent_t= btfirst=1
-		fi
+		follow_phone
 		# What the phone is playing. BlueZ already has it -- AVRCP fills a MediaPlayer1
 		# object with title, artist, album and play status -- and nothing was reading it,
 		# so the UI showed BLUETOOTH with an empty track and STOP_STATE while music was

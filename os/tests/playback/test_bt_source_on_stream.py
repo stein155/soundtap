@@ -3,24 +3,20 @@
 
 """bt.sh reports a streaming phone, selected or not, and keeps its metadata and volume for the selected source."""
 import os
-import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-BT = (ROOT / "os/overlay/opt/soundtap/bt.sh").read_text()
-# The transition block of the poll loop: from listing the PCMs to the streaming edge.
-# How the loop reads the selected source soundtapd publishes.
-SELECTED = re.search(r"^bt_selected\(\) \{\n.*?^\}\n", BT, re.DOTALL | re.MULTILINE)
-BLOCK = re.search(r"^\t\tpcms=\$\(bluealsa-cli list-pcms.*?^\t\t\tstreaming=\$s\n.*?^\t\tfi\n", BT, re.DOTALL | re.MULTILINE)
+BT_SH = ROOT / "os/overlay/opt/soundtap/bt.sh"
+BT = BT_SH.read_text()
 
 
 def passes(
     states: list[bool | None], *, selected: bool = True, select_after: int | None = None, select_until: int | None = None,
 ) -> list[str]:
-    """Run one poll pass per entry of `states` and return the bt-source.sh calls made, in order.
+    """Run follow_phone once per entry of `states` and return what it told bt-source.sh, in order.
 
     In `states`, None = no phone, False = connected and idle, True = streaming. `selected` says
     whether Bluetooth is the selected source at the start; before pass `select_after` it is not and
@@ -28,8 +24,6 @@ def passes(
     """
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
-        (root / "bt-source.sh").write_text(f'#!/bin/sh\necho "$1" >>{root}/calls\n')
-        (root / "bt-source.sh").chmod(0o755)
         (root / "bluealsa-cli").write_text(
             """#!/bin/sh
 case "$1" in
@@ -43,16 +37,16 @@ esac
         # that hangs up made wget retry 20 times, 145 s per test on the build host.
         (root / "wget").write_text("#!/bin/sh\nexit 0\n")
         (root / "wget").chmod(0o755)
-        block = BLOCK.group(0).replace("/opt/soundtap/bt-source.sh", f"{root}/bt-source.sh")
-        env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "SELECTED_SOURCE": str(root / "selected")}
-        script = SELECTED.group(0) + "prev=0 streaming=0 sel=0 meta= btvol=\n"
+        env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}", "SELECTED_SOURCE": str(root / "selected"),
+               "SOUNDTAP_BT_LIB": "1"}
+        script = f'. "{BT_SH}"\nbt_source() {{ echo "$1" >>{root}/calls; }}\nprev=0 streaming=0 sel=0 meta= btvol=\n'
         for i, st in enumerate(states):
             name = "none" if st is None else "streaming" if st else "idle"
             on = selected if select_after is None else i >= select_after
             if select_until is not None and i >= select_until:
                 on = False
             script += f"rm -f {root}/selected\n" + (f"echo BLUETOOTH >{root}/selected\n" if on else "")
-            script += f"STATE={name}\nexport STATE\n{block}"
+            script += f"STATE={name}\nexport STATE\nfollow_phone\n"
         subprocess.run(["sh", "-ec", script], check=True, env=env, capture_output=True)
         calls = root / "calls"
         return calls.read_text().split() if calls.exists() else []
@@ -60,10 +54,6 @@ esac
 
 class SourceOnStream(unittest.TestCase):
     """The poll loop's source claims follow the phone's stream."""
-
-    def test_block_found(self) -> None:
-        """The transition block of the poll loop is where the test looks for it."""
-        self.assertIsNotNone(BLOCK)
 
     def test_a_phone_that_only_connects_does_not_claim_the_source(self) -> None:
         """A phone that connects but does not stream claims nothing."""
@@ -90,8 +80,9 @@ class SourceOnStream(unittest.TestCase):
         self.assertEqual(passes([False, None]), ["disconnected"])
 
     def test_a_lost_phone_never_stops_the_source(self) -> None:
-        """bt.sh never turns the Bluetooth source off."""
-        self.assertNotIn("bt-source.sh off", BT)
+        """bt.sh never turns the Bluetooth source off, and reaches bt-source.sh only through bt_source."""
+        self.assertEqual(BT.count("/opt/soundtap/bt-source.sh"), 1)
+        self.assertNotIn("bt_source off", BT)
 
     def test_a_phone_streaming_under_another_source_asks_for_the_source(self) -> None:
         """A stream under another source claims once; soundtapd decides whether it may."""
@@ -108,10 +99,6 @@ class SourceOnStream(unittest.TestCase):
     def test_metadata_and_volume_wait_for_the_selection(self) -> None:
         """The metadata and volume block runs for the selected source only."""
         self.assertRegex(BT, r'if \[ "\$\{streaming\}" = 1 \] && bt_selected; then\n\t\t\tnow=')
-
-    def test_connect_itself_never_posts_on(self) -> None:
-        """A connect alone never turns the Bluetooth source on."""
-        self.assertNotRegex(BT, r"\[ \"\$n\" = 1 \] && /opt/soundtap/bt-source\.sh on")
 
 
 if __name__ == "__main__":
