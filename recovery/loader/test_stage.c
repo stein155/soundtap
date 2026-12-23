@@ -355,7 +355,7 @@ netconsole_says(const char *line, const char *marker)
 	return log_netconsole((const uint8_t *)line, strlen(line), marker);
 }
 
-/* A command line, NULL-terminated, through the loader's parser from a clean mode; whether it parsed. */
+/* A command line, NULL-terminated, through the loader's parser from a clean mode and run; whether it parsed. */
 static bool
 parsed(struct run *run, char **argv)
 {

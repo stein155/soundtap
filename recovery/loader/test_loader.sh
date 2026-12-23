@@ -79,6 +79,7 @@ refuses "usage: ${loader} ${options}" --uboot-sha256 "${hash}" "${tmp}/MLO" --ch
 refuses "usage: ${loader} ${options}" --mlo-sha256 "${hash}" ${images} --check
 refuses "usage: --usb-spl ${options}" --usb-spl --usb-spl ${images} --check
 refuses "usage: --legacy-uboot ${options}" --legacy-uboot --usb-spl ${images} --check
+refuses "usage: --fit-payload ${options}" --fit-payload --legacy-uboot ${images} --check
 refuses "usage: --capture-payload ${options}" --fit-payload --capture-payload ${images} --check
 refuses "usage: --capture-payload ${options}" --capture-payload --fit-payload ${images} --check
 refuses "usage: --usb-spl ${options}" --usb-spl --mlo-sha256 bad ${images} --check

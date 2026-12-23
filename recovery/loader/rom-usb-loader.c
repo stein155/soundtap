@@ -184,7 +184,7 @@ static uint64_t started_ms;
 static const char *log_stage = "startup";
 static unsigned log_session;
 
-/* The stages a run serves. Each mode but the first stops after the stages it names. */
+/* The stages a run serves. Each value but STAGES_BOOT stops after the stages it names. */
 enum stages {
 	STAGES_BOOT,		/* the MLO to the ROM, the SPL hand-off, u-boot.img, then U-Boot's watch or payload */
 	STAGES_ROM_ONLY,	/* the MLO to the ROM */
@@ -1976,8 +1976,10 @@ usage(const char *program)
 
 /*
  * The options that set the mode, ahead of everything else, and only in this order: one of rank
- * 0, then --legacy-uboot, then a payload alias. Every rank 0 option takes the serialized RNDIS
- * notification order.
+ * 0, then --legacy-uboot, then --fit-payload, then --capture-payload. parse_mode walks the table
+ * once, so it stays sorted by rank. The two payload aliases have ranks of their own, so both are
+ * taken and parse_args refuses the pair, its usage naming --capture-payload. Every rank 0 option
+ * takes the serialized RNDIS notification order.
  */
 static const struct mode_option {
 	const char *flag;
@@ -2050,8 +2052,8 @@ struct run {
 
 /*
  * The command line, into mode, run and the watch and upload settings. Everything but the mode
- * options is found by its place, from both ends. A command line it refuses gets the usage or a
- * line saying why, and false.
+ * options is found by its place, from both ends. It stats the --upload-dir and reads and checks
+ * the --watch-file. A command line it refuses gets the usage or a line saying why, and false.
  */
 static bool
 parse_args(int argc, char **argv, struct run *run)
@@ -2277,7 +2279,7 @@ serve_boot(const struct run *run, struct hotplug_session *rom, struct hotplug_se
 	}
 }
 
-/* The stages mode.stages names, each over its own hotplug session. */
+/* The stages mode.stages names; stops every session it opened. */
 static bool
 serve(const struct run *run)
 {
