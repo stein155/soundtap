@@ -338,7 +338,8 @@ func TestParseBplistRepeatedStringIsCopiedOnce(t *testing.T) {
 // dict is read once, but every one lists the same entries again.
 func bplistSharedDicts(dicts, size int) []byte {
 	body := []byte("bplist00")
-	offsets := []uint32{uint32(len(body))} // object 0: the string "k"
+	offsets := make([]uint32, 0, 1+dicts+1)
+	offsets = append(offsets, uint32(len(body))) // object 0: the string "k"
 	body = append(body, 0x51, 'k')
 
 	shared := uint32(len(body)) // the dict body every object 1..n points at
