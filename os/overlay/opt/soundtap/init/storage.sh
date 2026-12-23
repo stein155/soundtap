@@ -43,7 +43,7 @@ mount_persistent() {
 	rm -f /run/soundtap/persistent-storage
 	if grep -q ' /mnt/nv ubifs ' /proc/mounts 2>/dev/null &&  # no /proc/mounts means not mounted
 		nv_dir "${NV_DIR}/soundtap" 2>/dev/null &&  # read-only flash: tmpfs fallback below
-		{ rm -f "${NV_DIR}/soundtap/.writable.$$" 2>/dev/null || true; } &&  # a FIFO there would hold the probe
+		{ rm -rf "${NV_DIR}/soundtap/.writable.$$" 2>/dev/null || true; } &&  # a FIFO there would hold the probe
 		true >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null; then  # read-only flash: tmpfs fallback below
 		rm -f "/mnt/nv/soundtap/.writable.$$"
 		PERSISTENT_CLOCK=1
@@ -118,7 +118,7 @@ rotate_boot_logs() {
 	# Flash, and on the ST20 shared with stock and nearly full: keep the last 32 KiB. The
 	# trace is soundtapd's to write, so it can make it long, and the .tmp name its link.
 	[ "$(wc -c <"${BOOT_TRACE}" 2>/dev/null || echo 0 || true)" -le 65536 ] \
-		|| { rm -f "${BOOT_TRACE}.tmp" && tail -c 32768 "${BOOT_TRACE}" >"${BOOT_TRACE}.tmp" && mv "${BOOT_TRACE}.tmp" "${BOOT_TRACE}"; } 2>/dev/null  # trim failure leaves the old trace
+		|| { rm -rf "${BOOT_TRACE}.tmp" && tail -c 32768 "${BOOT_TRACE}" >"${BOOT_TRACE}.tmp" && mv "${BOOT_TRACE}.tmp" "${BOOT_TRACE}"; } 2>/dev/null  # trim failure leaves the old trace
 }
 bootmark() { printf '%s %s\n' "$(date 2>/dev/null)" "$*" >>"${BOOT_TRACE}" 2>/dev/null || true; }  # flash full or absent: the RAM log has it
 mark_storage_ready() {

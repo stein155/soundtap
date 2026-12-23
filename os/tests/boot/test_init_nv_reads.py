@@ -90,6 +90,15 @@ class NVReads(unittest.TestCase):
         self.assertEqual(target.read_text(), "root's\n")
         self.assertFalse((self.init.nv / "soundtap-boot.log").is_symlink())
 
+    def test_a_directory_at_the_trimmed_trace_is_no_lasting_block(self) -> None:
+        """A directory at the trim's .tmp name goes, so a long trace is still cut."""
+        self.init.stub("init.d-soundtap")
+        trace = self.init.nv / "soundtap-boot.log"
+        trace.write_text("x" * 70000)
+        (self.init.nv / "soundtap-boot.log.tmp" / "sub").mkdir(parents=True)
+        self.run_step("rotate_boot_logs")
+        self.assertEqual(trace.stat().st_size, 32768)
+
     def test_a_link_at_the_trimmed_trace_takes_no_trim(self) -> None:
         """soundtapd can make the trace long and link its .tmp name: the trim writes no target."""
         self.init.stub("init.d-soundtap")
@@ -108,8 +117,8 @@ class NVReads(unittest.TestCase):
         self.init.stub("ubiattach", "exit 1")
         codec = self.home / "codec"
         (codec / "rhino_sm2_normal.cfg").mkdir(parents=True)
-        out = self.run_step(f'CODEC_DIR="{codec}"\ncodec_script_from_other_slot rhino_sm2_normal.cfg; echo "rc=$?"')
-        self.assertNotIn("rc=0", out)
+        self.run_step(f'CODEC_DIR="{codec}"\ncodec_script_from_other_slot rhino_sm2_normal.cfg || :')
+        self.assertFalse((codec / "rhino_sm2_normal.cfg").is_dir())
 
     def test_a_fifo_at_the_saved_clock_is_not_read(self) -> None:
         """restore_clock goes on past a FIFO at the saved clock."""

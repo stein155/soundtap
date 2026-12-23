@@ -33,7 +33,7 @@ start_snapserver() {
 	SNAPSERVER_STARTED=0
 	# The directory is soundtapd's: a FIFO at the probe would hold the boot, so it goes first.
 	if ! mkdir -p /mnt/nv/soundtap/snapserver \
-		|| ! rm -f /mnt/nv/soundtap/snapserver/.writable.$$ \
+		|| ! rm -rf /mnt/nv/soundtap/snapserver/.writable.$$ \
 		|| ! true >/mnt/nv/soundtap/snapserver/.writable.$$ 2>/dev/null; then  # logged on the next line
 		log "ERROR: snapserver disabled: settings directory is not writable"
 		return 1
