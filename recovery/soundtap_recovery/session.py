@@ -138,8 +138,9 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
         power(rig, "on")
     elif usb.SPL_ID in rig.lister():
         # The previous session's U-Boot is still up: it resets the board when it is done (a dump session and a write that
-        # completed end in `reset`, and a U-Boot that never heard its host resets after 60 s), and the ROM then takes the next
-        # session with no power cycle. A write that failed stays in its U-Boot until the power is cut.
+        # completed or lost its transfer end in `reset`, and a U-Boot that never heard its host resets after 60 s), and the ROM
+        # then takes the next session with no power cycle. A write that failed once its blob was in stays in its U-Boot until
+        # the power is cut.
         # An SM2 board comes back into the ROM by itself; an ST20 boots its NAND instead unless its pad is held.
         rig.say(f"The board is still in the last session's U-Boot: waiting up to {rig.reset_wait} s for it to reset itself back into the ROM. "
                 f"If it does not come back by itself (an ST20 needs its pad held), put it into ROM USB mode:\n{entry}")

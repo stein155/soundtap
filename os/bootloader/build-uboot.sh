@@ -205,7 +205,9 @@ NAND_WRITE=${SOUNDTAP_UBOOT_NAND_SCRIPT:-}${SOUNDTAP_UBOOT_NAND_BLOB:-}
 # writes one block at a time and reads each back, reads everything back once more, and ends
 # in RU-complete and a reset. A failure leaves the board sitting there, saying
 # RU-failed-<step>. Nothing is checked unless the transfer worked: a failed one says
-# RU-fetch-failed (both builds), a blob that fails its check RU-blob-refused.
+# RU-fetch-failed (both builds) and resets, since nothing was written, so the tool's next try
+# finds the board in its ROM without a power cut; a blob that fails its check says
+# RU-blob-refused.
 #
 # Pages that are all 0xff are skipped (write.trimffs) so they stay erased. Writing them
 # would program ECC bytes into their OOB, and UBI/UBIFS could then never program those
@@ -230,7 +232,7 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ]; then
   case ${sc_crc} in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) sc_ok= ;; esac
   [ -n "${sc_ok}" ] || {
     printf '%s\n' "SOUNDTAP_UBOOT_NAND_SCRIPT must be 0xLENGTH:crc32, the crc32 as eight hex digits" >&2; exit 2; }
-  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v 0x81000000 ${sc_len} ${sc_crc}; then source 0x81000000; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi"
+  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v 0x81000000 ${sc_len} ${sc_crc}; then source 0x81000000; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi"
 fi
 # The generic blob build. The blob starts with a 32-byte header: "SRB1", the blob's total length
 # (u32), the length of its body (u32), a reserved word, and the crc32 of the body as eight hex
@@ -243,7 +245,7 @@ fi
 # so every itest operand gets its 0x here.
 if [ -n "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ]; then
   # shellcheck disable=SC2016 # a U-Boot command line: U-Boot expands it, not this shell
-  BOOTCOMMAND='setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; if tftpboot 0x81000000 soundtap-rom-usb; then setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; setexpr bl_sum ${bl_len} + 0x20; if itest 0x${bl_magic} -eq 0x31425253; then if itest 0x${filesize} -eq 0x${bl_total}; then if itest 0x${bl_total} -eq 0x${bl_sum}; then if itest 0x${bl_total} -le 0x1000000; then if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; if itest ${bl_ok} -eq 1; then source 0x81000020; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi'
+  BOOTCOMMAND='setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; if tftpboot 0x81000000 soundtap-rom-usb; then setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; setexpr bl_sum ${bl_len} + 0x20; if itest 0x${bl_magic} -eq 0x31425253; then if itest 0x${filesize} -eq 0x${bl_total}; then if itest 0x${bl_total} -eq 0x${bl_sum}; then if itest 0x${bl_total} -le 0x1000000; then if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; if itest ${bl_ok} -eq 1; then source 0x81000020; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi'
 fi
 # Read-only, and the reason the loader learned to receive files. mtd6 and mtd8 are the
 # stock Ping slot -- the only factory copy of Bose's kernel and rootfs on this board, and

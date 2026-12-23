@@ -658,14 +658,14 @@ class RomUsbRestoreTest(unittest.TestCase):
                 self.assertEqual(board.nand, {n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)})
 
     def test_the_generic_bootcmd_never_sources_a_blob_an_earlier_boot_left_in_ram(self) -> None:
-        """A failed transfer says RU-fetch-failed and writes nothing, even with a good blob still in RAM from before a warm reset."""
+        """A failed transfer says RU-fetch-failed, writes nothing and resets for the next try, even with a good blob still in RAM from before a warm reset."""
         sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
         old = {n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)}
         board = Board({n: bytearray(b) for n, b in old.items()})
         board.load(0x81000000, R.script_and_blob(sessions[0], generic=True)[1])
         board.run(self.generic_bootcmd())
         self.assertEqual(board.echo, ["RU-start", "RU-fetch-failed"])
-        self.assertEqual((board.log, board.nand), ([], old))
+        self.assertEqual((board.log, board.nand), ([("reset",)], old))
 
     def test_the_generic_bootcmd_reads_numbers_the_way_itest_does(self) -> None:
         """Bare hex from setexpr and ${filesize} is decimal to itest, so every operand of the built bootcmd carries its 0x."""

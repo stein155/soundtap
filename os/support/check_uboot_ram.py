@@ -78,7 +78,7 @@ if NAND_SCRIPT:
                    "if tftpboot 0x81000000 soundtap-rom-usb; then "
                    f"if crc32 -v 0x81000000 {sc_len} {sc_crc}; then source 0x81000000; "
                    "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; "
-                   "else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi")
+                   "else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi")
 elif NAND_BLOB:
     # The blob names its own length and crc32 in a 32-byte header. Every check nests in an
     # if, because U-Boot's hush has no &&, and itest gets 0x on every operand because it reads
@@ -95,7 +95,7 @@ elif NAND_BLOB:
                    "if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; "
                    "if itest ${bl_ok} -eq 1; then source 0x81000020; "
                    "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; "
-                   "else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi")
+                   "else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi")
 elif PING_BACKUP_PROBE:
     # mtd6, then mtd8 in six 16 MiB pieces: the board has 128 MiB of RAM and the
     # partition is 96 MiB, so it cannot be read in one go.
@@ -472,9 +472,10 @@ def require_fetch_gate(kind: str) -> None:
         if depth == 0 and fetch + word.end() != len(BOOTCOMMAND):
             msg = f"{kind} bootcmd checks its image outside its `if tftpboot`"
             raise SystemExit(msg)
-    said = "KI" if kind == "install" else "RU"
-    if depth or not BOOTCOMMAND.endswith(f"; else setenv stdout nc; setenv stderr nc; echo {said}-fetch-failed; fi"):
-        msg = f"{kind} bootcmd does not say {said}-fetch-failed when its transfer fails"
+    # A restore that lost its transfer wrote nothing, so it resets for the tool's next try.
+    said, then = ("KI", "") if kind == "install" else ("RU", "; sleep 2; reset")
+    if depth or not BOOTCOMMAND.endswith(f"; else setenv stdout nc; setenv stderr nc; echo {said}-fetch-failed{then}; fi"):
+        msg = f"{kind} bootcmd does not say {said}-fetch-failed{then} when its transfer fails"
         raise SystemExit(msg)
 
 
