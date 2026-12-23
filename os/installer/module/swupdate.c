@@ -188,14 +188,16 @@ int swu_listen_and_accept(struct swu_link *link, int port)
     memset(&addr, 0, sizeof addr);
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    /* Stock calls from the speaker itself (127.0.0.1). Bound to every address, a host on the
+     * LAN that called first would be taken for stock and could send its own package. */
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     if (bind(srv, (struct sockaddr *)&addr, sizeof addr) || listen(srv, 5)) {
         swu_log("bind :%d failed errno=%d", port, errno);
         close(srv);
         return -1;
     }
     link->listener = srv;
-    swu_log("listening on 0.0.0.0:%d", port);
+    swu_log("listening on 127.0.0.1:%d", port);
 
     struct timeval timeout = {120, 0};
     setsockopt(srv, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);

@@ -7,7 +7,7 @@
  * the STU, it is executed as root with argc == 0, and everything after that point is ours.
  * Measured behaviour it implements (os/tests/fixtures/wla-stock-17008-handshake-20260913.txt):
  *
- *   - bind :40015; stock connects from 127.0.0.1 and then stays silent
+ *   - bind :40015; stock connects from 127.0.0.1 and then stays silent, so 127.0.0.1 is enough
  *   - the installer speaks first with SoftwareUpdateStatus, or stock kills it after ~10 s
  *   - stock answers SoftwareUpdateStart{url="bonjour//", update_crc=0, update_size}
  *   - the installer pulls update_size bytes in 16 KiB records, first sequence 2

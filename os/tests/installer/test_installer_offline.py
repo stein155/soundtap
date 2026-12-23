@@ -698,6 +698,28 @@ class TestInstallerOffline(unittest.TestCase):
         for name in build_stu.WLA_PROBE_MODULES[1:]:
             self.assertIn(f"{name}: ", log)
 
+    def test_only_a_caller_on_the_speaker_itself_reaches_the_installer(self) -> None:
+        """Stock calls from 127.0.0.1; another address, as a host on the LAN would use, is refused.
+
+        A host that called first would be the package source, and its package needs no more than
+        valid CRCs to be written.
+        """
+        env = dict(os.environ, TMPDIR=self.tmp.name)
+        process = subprocess.Popen([str(self.binary)], stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, env=env)
+        conn = None
+        try:
+            conn = await_listener(process, self.port)
+            self.assertIsNotNone(conn, f"installer never listened on :{self.port}")
+            with self.assertRaises(ConnectionRefusedError):
+                socket.create_connection(("127.0.0.2", self.port), 2).close()
+        finally:
+            if conn:
+                conn.close()
+            process.kill()
+            process.wait(30)
+            process.stdout.close()
+
     def test_pull_framing_matches_stock(self) -> None:
         """The installer pulls records with sequence numbers counting up from 2, as stock expects."""
         coordinator, _code, log = self.drive()

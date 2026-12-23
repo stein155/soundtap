@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - The Bluetooth, AirPlay or Spotify player could crash as its stream ended, when the stop came while it was still handing audio on. It now finishes handing it on and stops cleanly.
+- While a speaker that still runs Bose's software installs SoundTap, only Bose's software on that speaker can hand the installer its package. Before, another device on the network that called the installer first could send its own.
 - When the SoundTap app puts SoundTap on a speaker that still runs Bose's software, it now takes the newest stable release once there is one (until then the newest alpha), as the install script does, and never a release that was withdrawn. Before, it took the release published last, even a withdrawn one.
 - When the SoundTap app lets a speaker that still runs Bose's software download SoundTap by itself, the speaker now gets that same newest release. Before, it got a much older one, 0.1.0-alpha.15.
 - `soundtap-recovery install --boot-chain-only` now checks the `.stu`'s CRCs and its `.sig`, as a whole install does, before it touches the speaker. Before, a damaged file, or one whose `.sig` does not verify, could put a broken boot loader on the speaker.
