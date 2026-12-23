@@ -133,15 +133,15 @@ func breakWord(faceName, word string, width float64) []string {
 // hold far fewer, and a title from the network can run to tens of kilobytes (a UPnP
 // controller's DIDL-Lite). ellipsis cuts a letter at a time and measures what is left each
 // time, so one long word of 60 KB cost close to two thousand million glyph lookups each
-// redraw: the panel stalled and took the core with it.
+// redraw: the panel stalled, and the CPU with it. A cut text ends in "…", as fitText's are.
 const layoutRunes = 512
 
-// clipRunes is text cut to its first layoutRunes letters.
+// clipRunes is text cut to its first layoutRunes letters and an ellipsis.
 func clipRunes(text string) string {
 	count := 0
 	for i := range text {
 		if count == layoutRunes {
-			return text[:i]
+			return text[:i] + "…"
 		}
 
 		count++
