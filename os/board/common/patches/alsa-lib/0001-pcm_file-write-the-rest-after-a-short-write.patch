@@ -6,13 +6,28 @@ wbuf. Its fd is blocking, so a short write is a signal that came during
 it, such as the TERM that ends a player. drop, drain and reset then
 assert that wbuf is empty, and bluealsa-aplay aborted as its stream
 ended: "Assertion failed: file->wbuf_used_bytes == 0 (pcm_file.c:
-snd_pcm_file_drop: 531)". Write the rest instead.
+snd_pcm_file_drop: 531)". Write the rest instead. A write of nothing
+now fails like an error, so the loop cannot spin on it.
 
 Upstream: SoundTap-specific
 
 diff --git a/src/pcm/pcm_file.c b/src/pcm/pcm_file.c
 --- a/src/pcm/pcm_file.c
 +++ b/src/pcm/pcm_file.c
+@@ -437,11 +437,11 @@
+ 		if (n > cont)
+ 			n = cont;
+ 		err = safe_write(file->fd, file->wbuf + file->file_ptr_bytes, n);
+-		if (err < 0) {
++		if (err <= 0) {
+ 			file->wbuf_used_bytes = 0;
+ 			file->file_ptr_bytes = 0;
+ 			SYSERR("%s write failed, file data may be corrupt", file->fname);
+-			return err;
++			return err < 0 ? err : -EIO;
+ 		}
+ 		bytes -= err;
+ 		file->wbuf_used_bytes -= err;
 @@ -449,8 +449,10 @@
  		if (file->file_ptr_bytes == file->wbuf_size_bytes)
  			file->file_ptr_bytes = 0;

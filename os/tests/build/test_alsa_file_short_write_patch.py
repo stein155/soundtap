@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
+# SPDX-FileCopyrightText: 2000 Abramo Bagnara <abramo@alsa-project.org>
 
 """alsa-lib 1.2.13 is patched so the file plugin writes the rest after a short write.
 
@@ -81,7 +82,7 @@ static int snd_pcm_file_write_bytes(snd_pcm_t *pcm, size_t bytes)
 """
 
 # Just enough of alsa-lib's types for the two functions, and a write() that a signal cuts
-# short once: 10 bytes of the first call, then all it is given.
+# short once: 10 bytes of the first call (none with the argument "zero"), then all it is given.
 HARNESS = r"""
 #include <assert.h>
 #include <errno.h>
@@ -104,11 +105,11 @@ static int write_wav_header(snd_pcm_t *pcm) { (void)pcm; return 0; }
 
 static char out[64];
 static size_t out_len;
-static int calls;
+static int calls, zero;
 static ssize_t short_write(int fd, const void *buf, size_t len) {
 	(void)fd;
 	if (calls++ == 0 && len > 10)
-		len = 10;
+		len = zero ? 0 : 10;
 	memcpy(out + out_len, buf, len);
 	out_len += len;
 	return len;
@@ -116,7 +117,8 @@ static ssize_t short_write(int fd, const void *buf, size_t len) {
 #define write short_write
 #include "pcm_file.c"
 
-int main(void) {
+int main(int argc, char **argv) {
+	zero = argc > 1 && strcmp(argv[1], "zero") == 0;
 	char wbuf[64];
 	for (int i = 0; i < 64; i++)
 		wbuf[i] = i;
@@ -130,14 +132,14 @@ int main(void) {
 """
 
 
-def run_harness(src: Path) -> str:
-    """Compile the harness around `src`/pcm_file.c, run it and return what it printed."""
+def run_harness(src: Path, *args: str) -> str:
+    """Compile the harness around `src`/pcm_file.c, run it with `args` and return what it printed."""
     (src / "harness.c").write_text(HARNESS)
     cc = subprocess.run(["cc", "-std=gnu11", "-Wall", "-Werror", "-Wno-unused-function", "-I", str(src), "-o", str(src / "harness"),
                          str(src / "harness.c")], check=False, capture_output=True, text=True, timeout=120)
     if cc.returncode != 0:
         raise AssertionError(cc.stderr)
-    return subprocess.run([str(src / "harness")], check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+    return subprocess.run([str(src / "harness"), *args], check=True, capture_output=True, text=True, timeout=30).stdout.strip()
 
 
 @unittest.skipUnless(shutil.which("cc"), "no C compiler")
@@ -160,6 +162,8 @@ class AlsaFileShortWrite(unittest.TestCase):
                                capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(run_harness(src), "err 0, left 0, written 64, same 1")
+            # A write of nothing would never end the loop: it fails like an error instead.
+            self.assertEqual(run_harness(src, "zero"), "err -5, left 0, written 0, same 1")
 
 
 if __name__ == "__main__":
