@@ -43,6 +43,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - "My speaker is not listed" on the "Add speaker" page of the SoundTap app now keeps its page when the search ends. Before, tapping it during the search threw you back a moment later.
 - The phone's screen now stays on while the SoundTap app installs SoundTap on a speaker. Before, it could lock and break off the upload.
 - A moment without Wi-Fi during an installation no longer makes the app say that the speaker restarts. It now waits for a few missed answers in a row.
+- In the SoundTap app on an iPhone, station logos that are only on a plain http address now show. Before, iOS blocked them and you saw the station's letters.
 - You can now type the dots of a speaker's address on an iPhone in every language. Before, the keyboard had a comma instead in languages that write numbers with one, such as Dutch.
 
 ## [v0.1.0-alpha.44] - 2026-12-23

@@ -4,7 +4,7 @@
 import { Image } from 'expo-image';
 import { useEffect, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { absolute } from '../lib/origin';
+import { pictureAddress } from '../native/pictureAddress';
 import { encodePng, toBase64 } from '../native/png';
 import { fitInto, gaussian } from './blur';
 import { readPixels } from './pixels';
@@ -109,7 +109,7 @@ function Blurred({ uri, fit, style, blur }: PictureProps & { readonly blur: numb
 
 export function Picture(props: PictureProps): ReactElement {
   const { uri, fit, style, blur, onSize, onError } = props;
-  const source = { uri: absolute(uri) };
+  const source = { uri: pictureAddress(uri) };
   if (blur !== undefined) return <Blurred {...props} uri={source.uri} blur={blur} />;
   return (
     <View style={style}>
