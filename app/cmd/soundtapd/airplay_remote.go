@@ -12,6 +12,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/sysbus"
+	"github.com/stein155/soundtap/app/internal/upnp"
 )
 
 // The speaker's keys and remote steer an AirPlay sender the way stock does: through the
@@ -77,6 +78,17 @@ func airplayKey(ctx context.Context, remote *dacpRemote, arg string) error {
 		return fmt.Errorf("%w: resolve DACP: %w", errNoAirPlayRemote, err)
 	}
 
+	return sendDACP(ctx, addr, cmd, token)
+}
+
+// dacpClient keeps a key press to the sender under the media URL rule (ADR 0041): the
+// address comes from whoever announces the service over mDNS, and the reply may redirect,
+// so without it any AirPlay sender on the LAN could aim the speaker's GETs at its own
+// loopback services.
+var dacpClient = upnp.MediaClient(transportCommandTimeout)
+
+// sendDACP sends one DACP command to the remote-control service at addr.
+func sendDACP(ctx context.Context, addr, cmd, token string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+"/ctrl-int/1/"+cmd, http.NoBody)
 	if err != nil {
 		return fmt.Errorf("DACP %s request: %w", cmd, err)
@@ -84,7 +96,7 @@ func airplayKey(ctx context.Context, remote *dacpRemote, arg string) error {
 
 	req.Header.Set("Active-Remote", token)
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := dacpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("DACP %s: %w", cmd, err)
 	}
