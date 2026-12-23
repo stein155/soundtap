@@ -252,6 +252,19 @@ describe('newestFeed', () => {
     expect(await newestFeed()).toBe(FEED);
   });
 
+  it('keeps the feed on main when GitHub does not answer', async () => {
+    vi.useFakeTimers();
+    const hang = async (_url: string, init?: RequestInit): Promise<Response> =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    vi.stubGlobal('fetch', vi.fn(hang));
+    const feed = newestFeed();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await feed).toBe(FEED);
+    vi.useRealTimers();
+  });
+
   it('keeps the feed on main when GitHub refuses', async () => {
     releases({}, 403);
     expect(await newestFeed()).toBe(FEED);

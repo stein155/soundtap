@@ -29,13 +29,18 @@ export type { Phase, Route, Sink } from '../../lib/install/network';
 const SOUNDTAP_AP = '192.168.42.1';
 const JOIN_AFTER_MS = { upload: 60_000, network: 4 * 60_000 } as const;
 
-// Bose's software on the speaker, asked to download the newest release from its own feed.
-const network: Network = {
+// Bose's software on the speaker, asked to download the newest release from its own feed. The
+// owner may leave the wizard while the app looks that feed up: then nothing reaches the speaker.
+const network = (sink: Pick<Sink, 'cancelled'>): Network => ({
   stockClock,
   stockInfo,
-  startInstall: async (ip) => startInstall(ip, await newestFeed()),
+  startInstall: async (ip) => {
+    const feed = await newestFeed();
+    if (sink.cancelled()) return false;
+    return startInstall(ip, feed);
+  },
   updateStatus,
-};
+});
 
 // SoundTap's package, downloaded once: the setup network has no internet, so it is on the phone
 // before the phone joins it, and a second try there does not download it again.
@@ -139,7 +144,7 @@ export async function install(
   try {
     let host = ip ?? SETUP_GATEWAYS[0];
     let via: Route = 'network';
-    if (ip === null || !(await viaNetwork(ip, sink, t, network))) {
+    if (ip === null || !(await viaNetwork(ip, sink, t, network(sink)))) {
       via = 'upload';
       if (sink.cancelled()) return;
       const sent = await viaSetupMode(ip ?? '', sink, t, stuOf);

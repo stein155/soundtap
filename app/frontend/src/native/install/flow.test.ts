@@ -89,6 +89,22 @@ describe('install', () => {
     expect(startInstall).toHaveBeenCalledWith(SPEAKER, 'https://example.invalid/v1.0.0/soundtouch');
   });
 
+  it('starts nothing once the owner left while the app looked up the feed', async () => {
+    const { out, sink: s } = sink();
+    vi.mocked(newestFeed).mockImplementation(async () => {
+      out.left = true;
+      return 'https://example.invalid/v1.0.0/soundtouch';
+    });
+    vi.mocked(startInstall).mockResolvedValue(true);
+    vi.mocked(viaNetwork).mockImplementation(async (ip, _sink, _t, api) => {
+      const started = await api?.startInstall(ip);
+      return started === true;
+    });
+    await install(SPEAKER, s, t);
+    expect(startInstall).not.toHaveBeenCalled();
+    expect(sendStu).not.toHaveBeenCalled();
+  });
+
   it('sends nothing once the owner left during the download', async () => {
     const { out, sink: s } = sink();
     vi.mocked(fetchStu).mockImplementation(async () => {

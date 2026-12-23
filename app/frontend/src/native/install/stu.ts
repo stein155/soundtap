@@ -13,6 +13,8 @@ const RELEASES =
 // GitHub lists newest first, so the first page with a stable release has the newest one.
 const PER_PAGE = 100;
 const PAGES = 5;
+// GitHub's answer for one page, as install.sh's curl -m 15: past it the wizard would wait on.
+const PAGE_MS = 15_000;
 
 export interface Stu {
   uri: string;
@@ -69,17 +71,28 @@ const newer = (a: number[], b: number[]): boolean => {
   return i >= 0 && (a[i] ?? 0) > (b[i] ?? 0);
 };
 
+async function releasePage(query: string): Promise<Release[]> {
+  const c = new AbortController();
+  const timer = setTimeout(() => c.abort(), PAGE_MS);
+  try {
+    const r = await fetch(`${RELEASES}${RELEASES.includes('?') ? '&' : '?'}${query}`, {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: c.signal,
+    });
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- GitHub's REST API fixes this shape, and every field read is optional or tested
+    return (await r.json()) as Release[];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function newestPackage(): Promise<Candidate> {
   const best: { stable?: Candidate; alpha?: Candidate } = {};
   for (let page = 1; page <= PAGES && best.stable === undefined; page++) {
     const query = `per_page=${PER_PAGE}&page=${page}`;
     // eslint-disable-next-line no-await-in-loop -- one page after another, until a stable release
-    const r = await fetch(`${RELEASES}${RELEASES.includes('?') ? '&' : '?'}${query}`, {
-      headers: { Accept: 'application/vnd.github+json' },
-    });
-    if (!r.ok) throw new Error(`GitHub ${r.status}`);
-    // eslint-disable-next-line no-await-in-loop, @typescript-eslint/no-unsafe-type-assertion -- GitHub's REST API fixes this shape, and every field read is optional or tested
-    const releases = (await r.json()) as Release[];
+    const releases = await releasePage(query);
     for (const rel of releases) {
       const c = candidate(rel);
       if (c === null) continue;
