@@ -80,10 +80,16 @@ let asked: string[] = [];
 let now: Record<string, unknown> = {};
 let away = false;
 
+// A logo. Node's Response hands out Node's Blob, which jsdom's FileReader refuses as not its
+// own: the picture would never be read, and so be asked for again. On the phone, fetch and
+// FileReader are React Native's, one pair; here the picture is jsdom's Blob.
+const logo = () =>
+  Object.assign(new Response(null, { headers: { 'Content-Type': 'image/png' } }), {
+    blob: async () => Promise.resolve(new Blob(['png'], { type: 'image/png' })),
+  });
+
 function answer(url: string, method: string): Response {
-  if (url.startsWith('http://logos/')) {
-    return new Response('png', { headers: { 'Content-Type': 'image/png' } });
-  }
+  if (url.startsWith('http://logos/')) return logo();
   if (url.includes('tunein.com')) return new Response('', { status: 404 });
   if (away) throw new TypeError('no answer');
   const path = new URL(url).pathname;
