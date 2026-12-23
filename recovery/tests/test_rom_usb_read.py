@@ -93,6 +93,7 @@ test "$(cat "$1/out")" = "$data"
                         ROM_USB_POWER_CYCLE=f"{t}/bin/power", **env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((t / "parent/dump/mtd7").is_file())
+        self.assertEqual((t / "parent/dump").stat().st_mode & 0o077, 0, "the dump folder is open to others")
         self.assertEqual((t / "power.log").read_text(), "off\non\n")
         # The loader stops at the board's end marker, not after the whole --watch.
         self.assertIn("--watch 900 --watch-marker DP-end --upload-dir", dump.read_text())

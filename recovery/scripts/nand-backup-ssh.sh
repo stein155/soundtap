@@ -23,6 +23,9 @@
 # --bb=padbad` includes the OOB area so a restore can put back bad-block markers and
 # ECC exactly as they were. Never use flash_erase, including for a bad-block audit.
 set -euo pipefail
+# A dump holds the speaker's own data, its Wi-Fi password among it: for this user's eyes only,
+# as soundtap-recovery's backup.
+umask 077
 
 TARGET=${1:?usage: nand-backup-ssh.sh <ssh-target> <out-dir>}
 OUT=${2:?usage: nand-backup-ssh.sh <ssh-target> <out-dir>}

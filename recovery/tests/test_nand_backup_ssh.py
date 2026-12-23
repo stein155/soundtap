@@ -87,8 +87,10 @@ class NandBackupSsh(unittest.TestCase):
             self.assertEqual(remote(tmp), ["cat /proc/mtd"] + [
                 f"nanddump -o --bb=padbad /dev/mtd{i}" for i in range(len(SIZES))])
             for i, (size, name) in enumerate(zip(SIZES, NAMES, strict=False)):
-                got = (out / f"mtd{i}-{name}.oob").stat().st_size
-                self.assertEqual(got, size // 2048 * 2112, f"mtd{i}")
+                got = (out / f"mtd{i}-{name}.oob").stat()
+                self.assertEqual(got.st_size, size // 2048 * 2112, f"mtd{i}")
+                self.assertEqual(got.st_mode & 0o077, 0, f"mtd{i} is readable by others")
+            self.assertEqual(out.stat().st_mode & 0o077, 0, "the backup folder is open to others")
             self.assertEqual((out / "SHA256SUMS").read_text().count("\n"), len(SIZES) + 1)
 
     def test_running_again_reads_nothing_and_a_changed_dump_is_refused(self) -> None:

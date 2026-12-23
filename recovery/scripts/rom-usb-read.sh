@@ -27,6 +27,9 @@
 #
 # Linux only: it needs lsusb, Docker with /dev/bus/usb, and GNU stat.
 set -euo pipefail
+# A dump holds the speaker's own data, its Wi-Fi password among it: for this user's eyes only,
+# as soundtap-recovery's backup.
+umask 077
 
 usage() { echo "usage: $0 name offset length output-dir" >&2; exit 2; }
 [[ "$#" = 4 ]] || usage
