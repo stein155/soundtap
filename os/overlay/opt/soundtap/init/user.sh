@@ -99,6 +99,9 @@ migrate_nv_owner() {
 	local f
 	[ -e "${RUN_DIR}/persistent-storage" ] || return 0  # tmpfs fallback: nothing to keep
 	shared_dir "${NV_DIR}"
+	# The boot trace is init's, but soundtapd adds to it too: a Wi-Fi join and the reboot of an
+	# ST20 trial boot. As root's alone those lines were refused, and nothing said so.
+	shared_file "${NV_DIR}/soundtap-boot.log"
 	mkdir -p "${NV_DIR}/soundtap"
 	# The boot logs are the init script's, written anew each boot; soundtapd only reads them.
 	find "${NV_DIR}/soundtap" ! -user "${SOUNDTAPD_USER}" ! -name "current-boot.log*" ! -name "previous-boot*.log" -exec chown -h "${SOUNDTAPD_USER}:${SOUNDTAPD_USER}" {} + 2>>"${LOG}" || log "ERROR: ${NV_DIR}/soundtap not all soundtapd's"

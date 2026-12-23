@@ -140,9 +140,18 @@ class MigrateNVOwner(unittest.TestCase):
         self.assertIn("chown root:root /mnt/nv/wifi.conf", calls)
         self.assertIn("chown root:root /mnt/nv/wifi.conf.known", calls)
         self.assertFalse(any("soundtap-clock" in c for c in calls), "root's clock file handed over")
-        self.assertFalse(any("boot.log" in c or "boot.1.log" in c for c in calls), "init's boot logs handed over")
+        self.assertFalse(any("/soundtap/" in c and "boot" in c for c in calls), "init's boot logs handed over")
         self.assertIn("chmod 1775 /mnt/nv", calls)
         self.assertNotIn("not all", log)  # the test machine has no spotify user: that tree is not checked here
+
+    def test_soundtapd_may_add_to_the_boot_trace(self) -> None:
+        """The boot trace stays root's, writable by group soundtapd, which notes a Wi-Fi join in it."""
+        user = str(os.getuid())
+        calls, log = self.migrate(user)
+        self.assertIn(f"chgrp {user} /mnt/nv/soundtap-boot.log", calls)
+        self.assertIn("chmod 0664 /mnt/nv/soundtap-boot.log", calls)
+        self.assertFalse(any(c.startswith("chown") and "soundtap-boot.log" in c for c in calls), calls)
+        self.assertNotIn("soundtap-boot.log", log)
 
     def test_later_boots_write_nothing_in_its_home(self) -> None:
         """Later boots change no owner in soundtapd's home."""
