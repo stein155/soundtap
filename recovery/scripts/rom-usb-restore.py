@@ -120,6 +120,8 @@ UBOOT_BUILDER = REPO / "os/bootloader/build-uboot.sh"
 STU_HDR = 0x138
 STU_OVERLAP = 0x14
 STU_SIZE_OFF = 0x98
+STU_IMGCRC_OFF, STU_HCRC_OFF = 0x12C, 0x134
+STU_PKG_SIZE_OFF, STU_PKG_HCRC_OFF = 0x08, 0x10
 
 # The NAND form of an AM335x SPL (MLO): a 0x200-byte TI configuration header whose first word
 # is 0x40, an 8-byte GP header (size, load address), then the ARM vectors.
@@ -255,16 +257,29 @@ def images_from_dir(directory: Path, model: Model) -> tuple[bytes, bytes, dict]:
 
 
 def stu_modules(data: bytes) -> dict[str, bytes]:
-    """Map each module name to its payload, following the chain internal/stu reads."""
+    """Map each module name to its payload, following the chain internal/stu reads; every CRC must check out."""
+    def word(at: int) -> int:
+        return struct.unpack_from(">I", data, at)[0]
+    if len(data) < STU_HDR or data[4:8] != b"BOSE" or word(STU_PKG_SIZE_OFF) != len(data) or \
+            word(STU_PKG_HCRC_OFF) != crc32(data[:STU_PKG_HCRC_OFF]):
+        msg = "the STU's own header does not check out (size or CRC): the file is incomplete or damaged"
+        raise RefusedError(msg)
     found, header = [], 0
     while header + STU_HDR <= len(data):
-        size = struct.unpack_from(">I", data, header + STU_SIZE_OFF)[0]
+        size = word(header + STU_SIZE_OFF)
         image = header + STU_HDR
-        if size == 0 or image + size > len(data):
+        if size <= STU_OVERLAP or image + size > len(data):
             break
         name = data[header + 0x18:header + 0x40].split(b"\0", 1)[0].decode("ascii", "replace")
+        if word(header + STU_HCRC_OFF) != crc32(data[header + STU_OVERLAP:header + STU_HCRC_OFF]) or \
+                word(header + STU_IMGCRC_OFF) != crc32(data[image:image + size]):
+            msg = f"STU module {name}: its CRC does not check out; the file is damaged"
+            raise RefusedError(msg)
         found.append((name, image, size))
         header = image + size - STU_OVERLAP
+    if not found or found[-1][1] + found[-1][2] != len(data):
+        msg = "the STU's module chain does not end where the file does: incomplete or damaged"
+        raise RefusedError(msg)
     modules = {}
     for index, (name, image, size) in enumerate(found):
         last = index == len(found) - 1

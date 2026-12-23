@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Never
 
 from release_images import UIMAGE_MAGIC, crc, make_mlo, make_uboot, write_images
+from release_images import make_stu as crc_stu
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "recovery/scripts/rom-usb-restore.py"
@@ -41,19 +42,8 @@ PONG_BAD_BLOCK = 4               # the padded bad block of the Kernel-Pong backu
 
 
 def make_stu(modules: list[tuple[str, bytes]]) -> bytes:
-    """Build the universal STU's module chain.
-
-    Every module but the last declares 0x14 bytes more than its payload, which the next header
-    then occupies (build-stu.py).
-    """
-    out = bytearray()
-    for index, (name, payload) in enumerate(modules):
-        header = bytearray(0x138)
-        header[0x18:0x18 + len(name)] = name.encode()
-        size = len(payload) + (0 if index == len(modules) - 1 else 0x14)
-        struct.pack_into(">II", header, 0x98, size, size)
-        out += header + payload
-    return bytes(out)
+    """Build the universal STU's module chain, every CRC set (release_images)."""
+    return crc_stu([(name, payload, "") for name, payload in modules])
 
 
 def oob_dump(data: bytes) -> bytes:
@@ -457,6 +447,24 @@ class RomUsbRestoreTest(unittest.TestCase):
         a = self.plan("--model", "wla", "--images", str(self.images))
         b = self.plan("--model", "wla", "--stu", str(stu))
         self.assertEqual(a["sessions"], b["sessions"])
+
+    def test_a_damaged_or_cut_stu_is_refused(self) -> None:
+        """A flipped bit in the SPL, or a file cut short, is refused before any plan: the STU's CRCs decide."""
+        data = make_stu([
+            ("soundtap-installer", b"installer" * 10), ("soundtap-kernel.rhino", b"k" * 100),
+            ("soundtap-rootfs", b"r" * 300), ("soundtap-spl.binky", self.mlo + b"\xff" * 0x14),
+            ("soundtap-uboot.binky", self.uboot)])
+        stu = self.tmp / "Update.stu"
+        stu.write_bytes(data)
+        self.assertEqual(self.tool("--model", "wla", "--stu", str(stu), "--dry-run").returncode, 0)
+        broken = bytearray(data)
+        broken[data.index(b"soundtap-spl.binky") - 0x18 + 0x138 + 0x100] ^= 1
+        for what, damaged in (("flipped", bytes(broken)), ("cut", data[:-0x100])):
+            with self.subTest(what):
+                stu.write_bytes(damaged)
+                r = self.tool("--model", "wla", "--stu", str(stu), "--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("damaged", r.stderr)
 
     def test_refusals(self) -> None:
         """Oversized, missing, unsummed or malformed images are refused before anything runs."""
