@@ -240,6 +240,14 @@ func (s *Server) isGone(ctx context.Context, dev *Device) bool {
 	return peerGone(ctx, dev)
 }
 
+// answersAsAnother reports whether the speaker at host answers as another speaker than id,
+// or not at all (isGone).
+func (s *Server) answersAsAnother(ctx context.Context, host, id string) bool {
+	return s.isGone(ctx, &Device{
+		ID: id, IP: host, Name: "", Model: "", Firmware: "", Port: 0, Departure: false, Capabilities: nil,
+	})
+}
+
 // WatchPeers probes each peer every interval. An unplugged speaker sends no goodbye, and
 // avahi holds its records for their 75 minute TTL while the browser keeps re-reporting
 // them, so discovery alone shows it online all that time. Call once in a goroutine.

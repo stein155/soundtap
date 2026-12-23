@@ -1857,21 +1857,22 @@ func TestFollowerFindsAMovedLeaderAndLeavesAGoneOne(t *testing.T) {
 
 // After a renumbering another speaker can take the leader's old address. That one answers,
 // so a follower that trusted any answer at the old address stayed with it for good, and
-// its listen asks made the other speaker a leader. The registry, which moves an id only
-// when the old address answers with another id, wins when the leader answers where it
-// says. A name is left alone: it finds the leader by itself.
+// its listen asks made the other speaker a leader. Where the speaker at host answers as
+// another one, the registry's address is followed when the leader answers there; a
+// registry that has not caught up does not take the follower from a leader at host.
 func TestFollowerLeavesAnOldAddressAnotherSpeakerTook(t *testing.T) {
 	t.Parallel()
 
 	rows := []struct {
 		name, host, registry string
 		answers              []string
+		other                bool // the speaker at host answers as another one
 		want                 string
 	}{
-		{"speaker on the old address", "10.0.1.10", "10.0.1.20", []string{"10.0.1.10", "10.0.1.20"}, "10.0.1.20"},
-		{"registry agrees", "10.0.1.10", "10.0.1.10", []string{"10.0.1.10"}, "10.0.1.10"},
-		{"no answer at the new address", "10.0.1.10", "10.0.1.20", []string{"10.0.1.10"}, "10.0.1.10"},
-		{"followed by name", "woonkamer", "10.0.1.20", []string{"woonkamer", "10.0.1.20"}, "woonkamer"},
+		{"speaker on the old address", "10.0.1.10", "10.0.1.20", []string{"10.0.1.10", "10.0.1.20"}, true, "10.0.1.20"},
+		{"registry behind", "10.0.1.10", "10.0.1.20", []string{"10.0.1.10", "10.0.1.20"}, false, "10.0.1.10"},
+		{"registry agrees", "10.0.1.10", "10.0.1.10", []string{"10.0.1.10"}, false, "10.0.1.10"},
+		{"no answer at the new address", "10.0.1.10", "10.0.1.20", []string{"10.0.1.10"}, true, "10.0.1.10"},
 	}
 
 	for _, row := range rows {
@@ -1887,6 +1888,13 @@ func TestFollowerLeavesAnOldAddressAnotherSpeakerTook(t *testing.T) {
 			srv.selectSource = func(context.Context, string) error { return nil }
 			srv.peer.now = peerSilent
 			srv.peer.reachable = func(_ context.Context, host string) bool { return slices.Contains(row.answers, host) }
+			srv.peerGone = func(dev Device) bool {
+				if dev.IP != row.host || dev.ID != "leader-1" {
+					t.Errorf("asked who answers at %s for %s, want the followed address", dev.IP, dev.ID)
+				}
+
+				return row.other
+			}
 
 			err := srv.setFollow(row.host, "leader-1")
 			if err != nil {

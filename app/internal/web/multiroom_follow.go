@@ -70,7 +70,7 @@ func (s *Server) groupEnv() multiroom.Env {
 	env := multiroom.Env{
 		Log: s.log, Path: s.multiroomServerPath(),
 		SelectSource: s.selectSource, SourceChanging: s.sourceChanging, RestartSnapclient: s.restartFollowing,
-		LeaderLive: s.leaderLive, LeaderNow: s.leaderNow, DeviceIP: s.deviceIP,
+		LeaderLive: s.leaderLive, LeaderNow: s.leaderNow, DeviceIP: s.deviceIP, AnswersAsAnother: s.answersAsAnother,
 		PeerLeader: s.peerLeader, PeerNow: s.peerNow, LeaderReachable: s.leaderReachable,
 		FollowerPeers: s.followerPeers, StepPeerVolume: s.peerNet.stepVolume, ReleasePeer: s.peerNet.release,
 		PeerTimeout: peerTimeout,

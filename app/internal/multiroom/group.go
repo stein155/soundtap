@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/netip"
 	"os"
 	"strings"
 	"sync"
@@ -42,6 +41,9 @@ type Env struct {
 	// Nudge is nil without an event hub.
 	Nudge    func()
 	DeviceIP func(id string) string
+	// AnswersAsAnother reports whether the speaker at host answers as another speaker than
+	// id, or not at all; nil without a registry.
+	AnswersAsAnother func(ctx context.Context, host, id string) bool
 	// The calls to other speakers.
 	PeerLeader      func(ctx context.Context, host string) string
 	PeerNow         func(ctx context.Context, host string) (speaker.NowPlaying, bool)
@@ -449,23 +451,21 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 
 	moved := movedTo(&env, host, deviceID)
 
-	// After a renumbering another speaker can hold the leader's old address, and it
-	// answers there. The registry moves an id only once the old address answers with
-	// another id, so where the leader answers at the registry's address, that wins over
-	// any answer at host. A name finds the leader by itself and is asked first.
-	_, err := netip.ParseAddr(host)
-	registryFirst := moved != "" && err == nil
+	if env.LeaderReachable(ctx, host) {
+		// After a renumbering another speaker can hold the leader's old address, and it
+		// answers there. Only when it answers as another speaker is the registry's address
+		// followed: a registry that has not caught up yet must not take the follower from
+		// a leader that answers at host.
+		if moved != "" && env.AnswersAsAnother != nil && env.AnswersAsAnother(ctx, host, deviceID) &&
+			env.LeaderReachable(ctx, moved) {
+			return g.followMovedLeader(&env, host, deviceID, moved, fails)
+		}
 
-	if !registryFirst && env.LeaderReachable(ctx, host) {
 		return 0
 	}
 
 	if moved != "" && env.LeaderReachable(ctx, moved) {
 		return g.followMovedLeader(&env, host, deviceID, moved, fails)
-	}
-
-	if registryFirst && env.LeaderReachable(ctx, host) {
-		return 0
 	}
 
 	// The leader is up and only its snapserver is not: its supervisor brings that back,
