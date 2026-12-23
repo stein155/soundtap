@@ -86,8 +86,11 @@ func FuzzAVTransportControl(f *testing.F) {
 			return
 		}
 
-		if (action == actSetAVTransportURI && !ipLiteralURI(body, reURI)) ||
-			(action == actSetNextAVTransportURI && !ipLiteralURI(body, reNextURI)) {
+		// A host name would be looked up: only an address literal is fed to a URI action, by
+		// the name avControl reads from the header.
+		name := soapAction(`"` + avTransURN + `#` + action + `"`)
+		if (name == actSetAVTransportURI && !ipLiteralURI(body, reURI)) ||
+			(name == actSetNextAVTransportURI && !ipLiteralURI(body, reNextURI)) {
 			return
 		}
 
@@ -135,10 +138,6 @@ func FuzzRenderingControl(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, action, body string) {
-		if len(body) > 60<<10 { // readBody refuses it with 400 before any action
-			return
-		}
-
 		backend := newFakeBackend(statePlaying, 10)
 		renderer := newTestRenderer(backend)
 

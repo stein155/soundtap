@@ -93,6 +93,7 @@ func TestAirplayVolumePercent(t *testing.T) {
 		{"3.00,0.00,0.00,0.00", 100, true}, // above full scale clamps
 		{"", 0, false},
 		{"not-a-number,0,0,0", 0, false},
+		{"nan,0.00,0.00,0.00", 0, false}, // parses as a float, but names no level
 	}
 	for _, c := range cases {
 		got, ok := airplayVolumePercent(c.payload)

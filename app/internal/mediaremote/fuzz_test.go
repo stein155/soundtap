@@ -11,7 +11,7 @@ import (
 )
 
 // FuzzDecode feeds Decode what an AirPlay sender may relay as the Home tile's MediaRemote
-// messages: it must never panic, and what it returns must stop at the first bad message.
+// messages: it must never panic.
 // `go test` runs the seeds; `go test -fuzz=FuzzDecode ./internal/mediaremote` searches further.
 func FuzzDecode(f *testing.F) {
 	ios, err := hex.DecodeString(fromIOS)

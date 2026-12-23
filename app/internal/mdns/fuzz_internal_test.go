@@ -64,6 +64,7 @@ func FuzzParseTXT(f *testing.F) {
 	})
 }
 
+// hasKey reports whether the TXT item is key=value.
 func hasKey(item []byte, key string) bool {
 	return len(item) > len(key) && string(item[:len(key)]) == key && item[len(key)] == '='
 }
