@@ -292,6 +292,37 @@ func TestScrubDefaultNameMACTail(t *testing.T) {
 	}
 }
 
+// A phone's or a computer's mDNS host name is its owner's: Apple names it after them
+// ("iPhone-van-Jan", "Jans-MacBook-Pro"), and the browse trace writes the host of every
+// peer it resolves. Each such host gets a numbered placeholder; a speaker's stays.
+func TestScrubNumbersPersonalDeviceHosts(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+
+	got := red.scrub(strings.Join([]string{
+		"browse     : 12:57:52 ignored: no id in TXT: rnzeroconf-4A6A8551 on wlan0 (iPhone-van-Jan.local 192.168.1.5:63430)",
+		"browse     : 12:58:06 ignored: no id in TXT: rnzeroconf-F1EB4732 on wlan0 (iphone-van-jan.local 192.168.1.5:63432)",
+		"resolved Jans-MacBook-Pro.local, Annes-iPad.local and iPhone-de-Marie.local",
+		"speaker werkkamer.local 192.168.1.7 and soundtap.local",
+	}, "\n"))
+
+	for _, leak := range []string{"Jan", "jan", "Anne", "Marie"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("scrub left %q in:\n%s", leak, got)
+		}
+	}
+
+	for label, want := range map[string]int{
+		"<device-1>.local": 2, "<device-2>.local": 1, "<device-3>.local": 1, "<device-4>.local": 1,
+		"werkkamer.local": 1, "soundtap.local": 1,
+	} {
+		if n := strings.Count(got, label); n != want {
+			t.Errorf("%s %d times, want %d:\n%s", label, n, want, got)
+		}
+	}
+}
+
 // A learned id is replaced wherever it stands alone, also after an underscore and also
 // when the factory serial has punctuation in it; a longer run that holds it stays.
 func TestScrubLearnedIDBoundaries(t *testing.T) {

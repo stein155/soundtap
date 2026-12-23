@@ -159,6 +159,7 @@ type redactor struct {
 	macs    map[string]int
 	serials map[string]int // serial-shaped ids, same lock
 	tails   map[string]int // MAC tails of default speaker names, same lock
+	devices map[string]int // personal device host names, in lower case, same lock
 	// known is knownIDs' matcher, compiled for knownSize ids; same lock.
 	known     *regexp.Regexp
 	knownSize int
@@ -256,6 +257,7 @@ func newRedactorFrom(literals []secretLiteral) *redactor {
 	red := &redactor{
 		literals: literals,
 		macs:     map[string]int{}, serials: map[string]int{}, tails: map[string]int{},
+		devices: map[string]int{},
 	}
 	if len(literals) > 0 {
 		alts := make([]string, len(literals))
@@ -303,7 +305,8 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 }
 
 // scrub is the redaction every byte of a support bundle passes through: the known
-// secrets by value, in one pass so a placeholder is never matched again; then credential
+// secrets by value, in one pass so a placeholder is never matched again; then the host names
+// of personal devices, which carry their owner's name; then credential
 // assignments and URL userinfo; then network names given as a key; then MAC addresses;
 // then public addresses. Private, loopback and link-local addresses stay: they say how the
 // speaker sees its network, and not where the owner lives. A MAC does say where: the
@@ -317,6 +320,7 @@ func (r *redactor) scrub(text string) string {
 	// A JWT goes whole first: its signature may hold a dash-bounded 12-hex or 17-char chunk
 	// that scrubBareIDs would otherwise cut out, leaving the rest of the token behind.
 	text = jwtText.ReplaceAllString(text, "<redacted-jwt>")
+	text = deviceHost.ReplaceAllStringFunc(text, r.devicePlaceholder)
 
 	r.eachMAC(text, func(_, _ int, key string) { r.macPlaceholderFor(key) })
 
@@ -578,6 +582,28 @@ func (r *redactor) tailPlaceholder(tail string) string {
 	}
 
 	return "<mac-tail-" + strconv.Itoa(number) + ">"
+}
+
+// deviceHost is the mDNS host name of a phone, tablet or computer. Apple names one after its
+// owner ("iPhone-van-Jan", "Jans-MacBook-Pro"), and the browse trace writes the host of each
+// peer it resolves. A speaker's host (its room, soundtap-<id>) names no device and stays.
+var deviceHost = regexp.MustCompile(`(?i)\b[0-9a-z-]*(?:iphone|ipad|ipod|macbook|imac|mac-?mini|mac-?studio)` +
+	`[0-9a-z-]*\.local\b`)
+
+// devicePlaceholder numbers a personal device's host name: one device keeps one label.
+func (r *redactor) devicePlaceholder(host string) string {
+	r.macMu.Lock()
+	defer r.macMu.Unlock()
+
+	key := strings.ToLower(host)
+
+	number, ok := r.devices[key]
+	if !ok {
+		number = len(r.devices) + 1
+		r.devices[key] = number
+	}
+
+	return "<device-" + strconv.Itoa(number) + ">.local"
 }
 
 // learnDeviceID numbers the speaker's own device id first, so its numbering does not
