@@ -78,7 +78,9 @@ def play_write(args: list[str], board: dict) -> int:
     say("RU-start")
     mode = board.get("blob", "")
     named = re.search(rb"itest\.s x\$\{rt_b\} == x(\w+);", blob)
-    if not blob_holds(blob) or mode == "refused":
+    if mode == "lost":
+        say("RU-fetch-failed")
+    elif not blob_holds(blob) or mode == "refused":
         say("RU-blob-refused")
     elif named and named.group(1).decode() != board.get("blob_board", board.get("rt_b")):
         say("RU-failed-board")

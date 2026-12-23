@@ -169,7 +169,9 @@ class Board:
         return True
 
     def do_tftpboot(self, _text: str, w: list[str]) -> bool:
-        """Load the file the loader serves at an address and set ${filesize}, in hex without 0x as U-Boot does."""
+        """Load the file the loader serves at an address and set ${filesize}, in hex without 0x as U-Boot does; fail if none is served."""
+        if w[2] not in self.files:
+            return False
         blob = self.files[w[2]]
         self.load(int(w[1], 16), blob)
         self.env["filesize"] = f"{len(blob):x}"
@@ -584,7 +586,7 @@ class RomUsbRestoreTest(unittest.TestCase):
     def generic_bootcmd(self) -> str:
         """Return the bootcmd the builder bakes into the generic RAM U-Boot, as written in build-uboot.sh."""
         script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        found = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; setexpr[^']*)'$", script, re.MULTILINE)
+        found = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE)
         self.assertIsNotNone(found)
         return found.group(1)
 
@@ -654,6 +656,16 @@ class RomUsbRestoreTest(unittest.TestCase):
                 self.assertNotIn("RU-complete", board.echo)
                 self.assertEqual(board.log, [])
                 self.assertEqual(board.nand, {n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)})
+
+    def test_the_generic_bootcmd_never_sources_a_blob_an_earlier_boot_left_in_ram(self) -> None:
+        """A failed transfer says RU-fetch-failed and writes nothing, even with a good blob still in RAM from before a warm reset."""
+        sessions = R.plan(R.Request(mlo=self.wla_mlo, uboot=self.uboot))
+        old = {n: bytearray(bytes([0x5A]) * BLOCK) for n in range(0x280000 // BLOCK)}
+        board = Board({n: bytearray(b) for n, b in old.items()})
+        board.load(0x81000000, R.script_and_blob(sessions[0], generic=True)[1])
+        board.run(self.generic_bootcmd())
+        self.assertEqual(board.echo, ["RU-start", "RU-fetch-failed"])
+        self.assertEqual((board.log, board.nand), ([], old))
 
     def test_the_generic_bootcmd_reads_numbers_the_way_itest_does(self) -> None:
         """Bare hex from setexpr and ${filesize} is decimal to itest, so every operand of the built bootcmd carries its 0x."""

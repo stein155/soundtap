@@ -77,13 +77,14 @@ if NAND_SCRIPT:
     BOOTCOMMAND = (NET + "echo RU-start; setenv stdout nulldev; setenv stderr nulldev; "
                    "if tftpboot 0x81000000 soundtap-rom-usb; then "
                    f"if crc32 -v 0x81000000 {sc_len} {sc_crc}; then source 0x81000000; "
-                   "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; fi")
+                   "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; "
+                   "else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi")
 elif NAND_BLOB:
     # The blob names its own length and crc32 in a 32-byte header. Every check nests in an
     # if, because U-Boot's hush has no &&, and itest gets 0x on every operand because it reads
     # setexpr's and filesize's bare hex as decimal.
     BOOTCOMMAND = (NET + "echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; "
-                   "tftpboot 0x81000000 soundtap-rom-usb; "
+                   "if tftpboot 0x81000000 soundtap-rom-usb; then "
                    "setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; "
                    "setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; "
                    "setexpr bl_sum ${bl_len} + 0x20; "
@@ -93,7 +94,8 @@ elif NAND_BLOB:
                    "if itest 0x${bl_total} -le 0x1000000; then "
                    "if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; "
                    "if itest ${bl_ok} -eq 1; then source 0x81000020; "
-                   "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi")
+                   "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; "
+                   "else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi")
 elif PING_BACKUP_PROBE:
     # mtd6, then mtd8 in six 16 MiB pieces: the board has 128 MiB of RAM and the
     # partition is 96 MiB, so it cannot be read in one go.
@@ -124,7 +126,8 @@ elif os.environ.get("ST10_UBOOT_KERNEL_INSTALL"):
                    "if tftpboot 0x82000000 st10-kernel-pong; then mark 7; "
                    f"if crc32 -v 0x82000000 0x500000 {KERNEL_INSTALL}; then mark 8; "
                    "if nand erase 0x780000 0x500000; then mark 9; "
-                   "if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi; fi")
+                   "if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi; "
+                   "else setenv stdout nc; setenv stderr nc; echo KI-fetch-failed; fi")
 elif os.environ.get("SOUNDTAP_UBOOT_FIT_NC_PROBE") == "1":
     # The first boot of this chain on a model nobody has run it on. Every echo is a
     # step, so silence localises: no FIT-start means U-Boot never reached its command,
@@ -480,6 +483,13 @@ def check_nand_blob(config: str) -> None:
         raise SystemExit(msg)
     if BOOTCOMMAND.count("source ") != 1 or BOOTCOMMAND.index("crc32 -v") > BOOTCOMMAND.index("source "):
         msg = "restore bootcmd sources the blob before checking it"
+        raise SystemExit(msg)
+    require_fetch_gate("generic restore")
+    # A second gate inside the first: the header's total must be what this transfer brought,
+    # and ${filesize} is set only by a tftpboot that worked (no saved environment holds one).
+    size = BOOTCOMMAND.find("if itest 0x${filesize} -eq 0x${bl_total}; then ")
+    if size < 0 or size > BOOTCOMMAND.index("crc32 -v"):
+        msg = "generic restore bootcmd checks its blob without comparing it with the transfer"
         raise SystemExit(msg)
 
 

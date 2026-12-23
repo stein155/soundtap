@@ -465,7 +465,7 @@ class CheckerRunTest(unittest.TestCase):
     def test_the_generic_restore_bootcmd_is_the_one_the_builder_makes(self) -> None:
         """The bootcmd in build-uboot.sh and the one the checker expects are the same string."""
         script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; setexpr[^']*)'$", script, re.MULTILINE)
+        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE)
         self.assertIsNotNone(built)
         code, out = self.blob_build(built.group(1))
         self.assertEqual(code, 0, out)
@@ -473,7 +473,7 @@ class CheckerRunTest(unittest.TestCase):
     def test_the_generic_restore_refuses_a_bootcmd_that_sources_before_checking(self) -> None:
         """A blob build whose bootcmd differs from the expected one, or knobs that exclude each other, fail."""
         script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; setexpr[^']*)'$", script, re.MULTILINE).group(1)
+        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE).group(1)
         code, _ = self.blob_build(built.replace("crc32 -v", "crc32"))
         self.assertNotEqual(code, 0)
         code, _ = self.blob_build(built, {"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:00000000"})
@@ -486,11 +486,11 @@ class CheckerRunTest(unittest.TestCase):
         tftpboot would pass, and the RAM U-Boot's 60 s reset would then cut that write off.
         """
         script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        for env, pattern, gate in (
+        for env, pattern, gate, kind in (
             ({"ST10_UBOOT_KERNEL_INSTALL": "1234abcd"}, r'\] && BOOTCOMMAND="(setenv ethact[^"]*st10-kernel-pong[^"]*)"',
-             "if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v"),
+             "if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v", "KI"),
             ({"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:1234abcd"}, r'^  BOOTCOMMAND="(setenv ethact[^"]*soundtap-rom-usb; then if crc32[^"]*)"$',
-             "if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v"),
+             "if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v", "RU"),
         ):
             with self.subTest(env=env):
                 built = re.search(pattern, script, re.MULTILINE)
@@ -505,6 +505,31 @@ class CheckerRunTest(unittest.TestCase):
                 self.assertEqual(built, checker)
                 self.assertIn(gate, checker)
                 self.assertEqual(checker.count("tftpboot "), 1)
+                # A lost transfer says so, apart from a refused image.
+                self.assertTrue(checker.endswith(f"else setenv stdout nc; setenv stderr nc; echo {kind}-fetch-failed; fi"))
+
+    def test_the_generic_restore_must_gate_its_checks_on_the_transfer(self) -> None:
+        """The checker refuses a generic restore bootcmd that checks its blob without `if tftpboot` or the ${filesize} comparison."""
+        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE).group(1)
+        self.assertIn("if tftpboot 0x81000000 soundtap-rom-usb; then setexpr", built)
+        self.assertTrue(built.endswith("else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi"))
+        ungated = built.replace("if tftpboot 0x81000000 soundtap-rom-usb; then ", "tftpboot 0x81000000 soundtap-rom-usb; ")
+        ungated = ungated.replace("; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi", "")
+        unsized = built.replace("if itest 0x${filesize} -eq 0x${bl_total}; then ", "if true; then ")
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("SOUNDTAP_UBOOT_", "ST10_UBOOT_"))}
+        probe = ("import runpy,sys; g = runpy.run_path(sys.argv[1]); g['check_nand_blob'].__globals__['BOOTCOMMAND'] = sys.argv[2]; "
+                 "g['check_nand_blob'](sys.stdin.read())")
+        config = "".join(f"CONFIG_{name}=y\n" for name in ("HUSH_PARSER", "CRC32_VERIFY", "CMD_CRC32", "CMD_TFTPBOOT", "CMD_SOURCE",
+                                                           "LEGACY_IMAGE_FORMAT", "CMD_NAND_TRIMFFS", "CMD_ITEST", "CMD_SETEXPR",
+                                                           "ENV_IS_NOWHERE"))
+        for bootcmd, error in ((built, ""), (ungated, "generic restore bootcmd checks its image without knowing the transfer worked"),
+                               (unsized, "generic restore bootcmd checks its blob without comparing it with the transfer")):
+            with self.subTest(error=error):
+                done = subprocess.run([sys.executable, "-B", "-c", probe, str(CHECK), bootcmd], input=config,
+                                      env={**clean, "SOUNDTAP_UBOOT_NAND_BLOB": "1"}, capture_output=True, text=True, check=False)
+                self.assertEqual((done.returncode != 0, done.stderr.strip().splitlines()[-1:] if error else []),
+                                 (bool(error), [error] if error else []), done.stderr)
 
     def test_a_good_build_passes(self) -> None:
         """A good build passes."""

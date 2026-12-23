@@ -602,9 +602,9 @@ class Write(Fixture):
         self.assertEqual(self.writes(), [])
 
     def test_a_session_the_board_does_not_confirm_is_unconfirmed_not_done(self) -> None:
-        """A refused blob, a failed step and a silent board each end in their own message, never in success."""
+        """A refused blob, a lost transfer, a failed step and a silent board each end in their own message, never in success."""
         for mode, text in (("refused", "refused the blob (it can also be a short or corrupt transfer)"), ("failed", "stopped at step backup-kernel-ping"),
-                           ("silent", "unconfirmed, not done")):
+                           ("lost", "transfer of the blob failed, so this session wrote nothing"), ("silent", "unconfirmed, not done")):
             self.words = ["write"]
             with self.subTest(mode=mode), self.assertRaises(bundle.RecoveryError) as caught:
                 self.go(self.board("wla", blob=mode), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
