@@ -2186,6 +2186,20 @@ read_images(struct run *run)
 }
 
 /*
+ * The steps serve_payload and serve_boot take, under these names so that test_stage.c can put
+ * counting fakes in their place. In the loader each name is the function itself.
+ */
+#ifndef RUN_STAGE
+#define RUN_STAGE run_stage
+#endif
+#ifndef SPL_HANDOFF
+#define SPL_HANDOFF spl_handoff
+#endif
+#ifndef WATCH_UBOOT
+#define WATCH_UBOOT watch_uboot
+#endif
+
+/*
  * The payload, into the U-Boot now in RAM. That U-Boot brings up its own gadget, so it arrives
  * as a third generation on the same port. It, not us, picks the filename it asks for.
  */
@@ -2209,7 +2223,7 @@ serve_payload(struct hotplug_session *spl, struct hotplug_session *third,
 		nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
 		session_stop(third);
 		if (session_attach_present(third, 3, physical_path, 0) &&
-		    run_stage(third, payload, false)) {
+		    RUN_STAGE(third, payload, false)) {
 			served = true;
 			break;
 		}
@@ -2232,7 +2246,7 @@ serve_payload(struct hotplug_session *spl, struct hotplug_session *third,
 			nanosleep(&(struct timespec){ .tv_nsec = 400000000L }, NULL);
 			session_stop(third);
 			if (session_attach_present(third, 3, physical_path, 0) &&
-			    run_stage(third, payload, false)) {
+			    RUN_STAGE(third, payload, false)) {
 				again = true;
 				break;
 			}
@@ -2262,16 +2276,16 @@ serve_boot(const struct run *run, struct hotplug_session *rom, struct hotplug_se
 	for (unsigned boot = 1; boot <= BOOT_ATTEMPTS; boot++) {
 		enum uboot_watch watched;
 
-		if (!run_stage(rom, &run->mlo, true))
+		if (!RUN_STAGE(rom, &run->mlo, true))
 			return false;
-		if (!spl_handoff(rom, spl, &physical_path) || !run_stage(spl, &run->uboot, false))
+		if (!SPL_HANDOFF(rom, spl, &physical_path) || !RUN_STAGE(spl, &run->uboot, false))
 			return false;
 		log_line("TFTP serving complete for u-boot.img; board copy and branch unproven");
 		if (run->payload_path != NULL)
 			return serve_payload(spl, third, &physical_path, &run->payload);
 		if (netconsole_seconds == 0)
 			return true;
-		watched = watch_uboot(rom, spl, third, &physical_path, boot, run->watch_marker);
+		watched = WATCH_UBOOT(rom, spl, third, &physical_path, boot, run->watch_marker);
 		if (watched != WATCH_BOOT_AGAIN)
 			return watched == WATCH_DONE;
 		log_stage = "ROM";

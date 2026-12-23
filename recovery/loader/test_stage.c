@@ -6,7 +6,8 @@
  * headers come first, then the libusb and time calls the hand-off makes are renamed to these.
  * The test does not link libusb: each other libusb call the loader makes has a fake in
  * libusb_unexpected.c that fails the test with its name, and a call the loader newly makes fails
- * the link, naming it.
+ * the link, naming it. serve_boot and serve_payload run with the steps they take (a stage, the
+ * hand-off, U-Boot's watch) swapped for scripted fakes, each tested on its own here as well.
  */
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
@@ -16,8 +17,10 @@
 #include <libusb.h>
 
 #include <assert.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 #include <time.h>
@@ -235,6 +238,40 @@ fake_bulk_transfer(libusb_device_handle *handle, unsigned char endpoint,
 	return fake_bulk_rc;
 }
 
+/*
+ * Hotplug, for a ROM session: registering reports the gadget the bus lists now, as
+ * LIBUSB_HOTPLUG_ENUMERATE does, and nothing arrives after that.
+ */
+static int
+fake_has_capability(uint32_t capability)
+{
+	return capability == LIBUSB_CAP_HAS_HOTPLUG;
+}
+
+static int
+fake_hotplug_register_callback(libusb_context *ctx, int events, int flags, int vendor_id,
+	int product_id, int dev_class, libusb_hotplug_callback_fn cb_fn, void *user_data,
+	libusb_hotplug_callback_handle *callback_handle)
+{
+	(void)events;
+	(void)vendor_id;
+	(void)product_id;
+	(void)dev_class;
+	assert(flags == LIBUSB_HOTPLUG_ENUMERATE);
+	if (fake_clock_ms >= fake_listed->arrives_ms)
+		(void)cb_fn(ctx, as_device(fake_listed), LIBUSB_HOTPLUG_EVENT_DEVICE_ARRIVED, user_data);
+	*callback_handle = 1;
+	return LIBUSB_SUCCESS;
+}
+
+static void
+fake_hotplug_deregister_callback(const libusb_context *ctx,
+	libusb_hotplug_callback_handle callback_handle)
+{
+	(void)ctx;
+	(void)callback_handle;
+}
+
 static const char *
 fake_error_name(int error_code)
 {
@@ -260,10 +297,157 @@ fake_error_name(int error_code)
 #define libusb_bulk_transfer fake_bulk_transfer
 #define libusb_open fake_open
 #define libusb_error_name fake_error_name
+#define libusb_has_capability fake_has_capability
+#define libusb_hotplug_register_callback fake_hotplug_register_callback
+#define libusb_hotplug_deregister_callback fake_hotplug_deregister_callback
+
+/*
+ * The steps of serve_boot and serve_payload, scripted and traced (below the loader, as they use its
+ * types). The watch's fake returns int: the loader's enum uboot_watch is not declared yet here.
+ */
+struct hotplug_session;
+struct image;
+struct usb_path;
+static bool fake_run_stage(const struct hotplug_session *session, const struct image *image,
+	bool expect_disconnect);
+static bool fake_spl_handoff(const struct hotplug_session *rom, const struct hotplug_session *spl,
+	const struct usb_path *physical_path);
+static int fake_watch_uboot(const struct hotplug_session *rom, const struct hotplug_session *spl,
+	const struct hotplug_session *third, const struct usb_path *physical_path, unsigned boot,
+	const char *watch_marker);
+#define RUN_STAGE fake_run_stage
+#define SPL_HANDOFF fake_spl_handoff
+#define WATCH_UBOOT fake_watch_uboot
 
 #define main loader_main
 #include "rom-usb-loader.c"
 #undef main
+
+/* The sessions serve_boot and serve_payload are given, by name in fake_trace. */
+static struct hotplug_session boot_rom, boot_spl, boot_third;
+/* U-Boot's gadget, on the ROM's port. */
+static struct fake_gadget fake_uboot;
+/* Per stage served, in turn, 'y' or 'n' for whether it worked; the last one repeats. */
+static const char *fake_stage_script = "y";
+static unsigned fake_stages;
+static bool fake_handoff_works = true;
+/* What the watch of each boot finds, from the first. */
+static enum uboot_watch fake_watched[BOOT_ATTEMPTS];
+/*
+ * The steps taken, a word each: `<image>@<session>` for a stage, with `!` when the board is to
+ * leave the bus after it, `handoff`, and `watch<boot>`.
+ */
+static char fake_trace[512];
+
+static void
+trace(const char *format, ...)
+{
+	size_t used = strlen(fake_trace);
+	va_list ap;
+
+	va_start(ap, format);
+	(void)vsnprintf(fake_trace + used, sizeof(fake_trace) - used, format, ap);
+	va_end(ap);
+}
+
+static const char *
+session_name(const struct hotplug_session *session)
+{
+	return session == &boot_rom ? "rom" : session == &boot_spl ? "spl" :
+	    session == &boot_third ? "third" : "other";
+}
+
+static bool
+fake_run_stage(const struct hotplug_session *session, const struct image *image,
+	bool expect_disconnect)
+{
+	size_t step = strlen(fake_stage_script) - 1;
+
+	if (fake_stages < step)
+		step = fake_stages;
+	fake_stages++;
+	trace(" %s@%s%s", image->name, session_name(session), expect_disconnect ? "!" : "");
+	return fake_stage_script[step] == 'y';
+}
+
+/* From the hand-off on, the bus lists U-Boot's gadget, which serve_payload looks for. */
+static bool
+fake_spl_handoff(const struct hotplug_session *rom, const struct hotplug_session *spl,
+	const struct usb_path *physical_path)
+{
+	assert(rom == &boot_rom && spl == &boot_spl && physical_path != NULL);
+	trace(" handoff");
+	fake_listed = &fake_uboot;
+	return fake_handoff_works;
+}
+
+static int
+fake_watch_uboot(const struct hotplug_session *rom, const struct hotplug_session *spl,
+	const struct hotplug_session *third, const struct usb_path *physical_path, unsigned boot,
+	const char *watch_marker)
+{
+	assert(rom == &boot_rom && spl == &boot_spl && third == &boot_third);
+	assert(physical_path != NULL && strcmp(watch_marker, "DP-end") == 0);
+	trace(" watch%u", boot);
+	/* A board back in its ROM is listed there again. */
+	fake_listed = &fake_rom;
+	return fake_watched[boot - 1];
+}
+
+/* Whether the steps so far are `want`; the trace and its stage count start afresh. */
+static bool
+traced(const char *want)
+{
+	bool same = strcmp(fake_trace, want) == 0;
+
+	if (!same)
+		fprintf(stderr, "trace: got \"%s\", want \"%s\"\n", fake_trace, want);
+	fake_trace[0] = '\0';
+	fake_stages = 0;
+	return same;
+}
+
+/* How many stages were served, for a trace too long to spell out; the trace starts afresh. */
+static unsigned
+stages_served(void)
+{
+	unsigned stages = fake_stages;
+
+	fake_trace[0] = '\0';
+	fake_stages = 0;
+	return stages;
+}
+
+/* serve_boot from a board in its ROM; whether it succeeded. The run's sessions are stopped. */
+static bool
+boot_served(const struct run *run)
+{
+	bool ok;
+
+	fake_listed = &fake_rom;
+	device_wait_ms = DEVICE_WAIT_MS;
+	ok = serve_boot(run, &boot_rom, &boot_spl, &boot_third);
+	session_stop(&boot_third);
+	session_stop(&boot_spl);
+	session_stop(&boot_rom);
+	return ok;
+}
+
+/* serve_payload into a U-Boot that the bus lists from `arrival_ms` on; whether it succeeded. */
+static bool
+payload_served(const struct image *payload, uint64_t arrival_ms)
+{
+	struct usb_path physical_path;
+	bool ok;
+
+	assert(device_path(as_device(&fake_rom), &physical_path));
+	fake_uboot.arrives_ms = fake_clock_ms + arrival_ms;
+	fake_listed = &fake_uboot;
+	ok = serve_payload(&boot_spl, &boot_third, &physical_path, payload);
+	session_stop(&boot_third);
+	fake_uboot.arrives_ms = 0;
+	return ok;
+}
 
 static const uint8_t rndis_union_descriptor[] = { 5, 0x24, 0x06, 2, 3 };
 
@@ -741,6 +925,94 @@ main(void)
 		assert(!PARSED(&run, IMAGES, "--watch-marker", "DP-end"));
 		mode = (struct mode){ 0 };
 		assert(stage_usb_pid(3) == UBOOT_USB_PID);
+	}
+	fake_uboot = (struct fake_gadget){ .product = UBOOT_USB_PID, .address = 9, .bus = 1,
+	    .ports = { 1, 2 }, .configurations = 1, .interfaces = 2 };
+	{
+		/*
+		 * The payload into U-Boot's gadget, which comes up on its own time: one try a second, 45
+		 * in all, for the first request. Only a payload of our own name passes a FIT run.
+		 */
+		const struct image payload = { .name = "payload.itb" };
+		uint64_t started;
+
+		mode = (struct mode){ 0 };
+		serve_rounds = 1;
+		assert(payload_served(&payload, 0) && traced(" payload.itb@third"));
+		assert(strcmp(log_stage, "UBOOT") == 0 && device_wait_ms == 2500 && accept_any_filename);
+		mode.fit_payload = true;
+		assert(payload_served(&payload, 0) && traced(" payload.itb@third") && !accept_any_filename);
+		mode.fit_payload = false;
+		fake_stage_script = "nnny";
+		assert(payload_served(&payload, 0) && traced(" payload.itb@third payload.itb@third"
+		    " payload.itb@third payload.itb@third"));
+		fake_stage_script = "y";
+		assert(payload_served(&payload, 44500) && traced(" payload.itb@third"));
+		started = now_ms();
+		assert(!payload_served(&payload, 46000) && traced(""));
+		assert(now_ms() - started == UBOOT_STAGE_ATTEMPTS * 1000);
+		fake_stage_script = "n";
+		assert(!payload_served(&payload, 0) && stages_served() == UBOOT_STAGE_ATTEMPTS);
+		/* Each further round is one more request answered; the first round without one ends the run. */
+		serve_rounds = 3;
+		fake_stage_script = "y";
+		assert(payload_served(&payload, 0) && traced(" payload.itb@third payload.itb@third"
+		    " payload.itb@third"));
+		fake_stage_script = "yn";
+		assert(payload_served(&payload, 0) && stages_served() == 1 + UBOOT_STAGE_ATTEMPTS);
+		serve_rounds = 1;
+		fake_stage_script = "y";
+	}
+	{
+		/*
+		 * The whole boot: the MLO to the ROM, which then leaves; the hand-off; u-boot.img to the
+		 * SPL; then U-Boot's payload, or its watch, or neither.
+		 */
+		struct run run = {
+			.mlo = { .name = "MLO" }, .uboot = { .name = "u-boot.img" },
+			.payload = { .name = "payload.itb" }, .watch_marker = "DP-end",
+		};
+
+		mode = (struct mode){ .usb_spl = true };
+		netconsole_seconds = 0;
+		assert(boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl"));
+		/* A watch's result is the run's: done or failed. */
+		netconsole_seconds = 240;
+		fake_watched[0] = WATCH_DONE;
+		assert(boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl watch1"));
+		fake_watched[0] = WATCH_FAILED;
+		assert(!boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl watch1"));
+		/* A board back in its ROM gets the MLO again, BOOT_ATTEMPTS boots in all. */
+		fake_watched[0] = WATCH_BOOT_AGAIN;
+		fake_watched[1] = WATCH_DONE;
+		assert(boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl watch1"
+		    " MLO@rom! handoff u-boot.img@spl watch2"));
+		fake_watched[1] = WATCH_BOOT_AGAIN;
+		fake_watched[2] = WATCH_BOOT_AGAIN;
+		assert(!boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl watch1"
+		    " MLO@rom! handoff u-boot.img@spl watch2 MLO@rom! handoff u-boot.img@spl watch3"));
+		/* A payload is served instead of a watch, and its result is the run's. */
+		run.payload_path = "/x/payload.itb";
+		assert(boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl payload.itb@third"));
+		fake_stage_script = "yyn";
+		assert(!boot_served(&run) && stages_served() == 2 + UBOOT_STAGE_ATTEMPTS);
+		run.payload_path = NULL;
+		fake_watched[0] = WATCH_DONE;
+		/* Each step that fails ends the run there. */
+		fake_stage_script = "n";
+		assert(!boot_served(&run) && traced(" MLO@rom!"));
+		fake_stage_script = "yn";
+		assert(!boot_served(&run) && traced(" MLO@rom! handoff u-boot.img@spl"));
+		fake_stage_script = "y";
+		fake_handoff_works = false;
+		assert(!boot_served(&run) && traced(" MLO@rom! handoff"));
+		fake_handoff_works = true;
+		/* No ROM on the bus by the deadline: nothing is served. */
+		fake_rom.arrives_ms = fake_clock_ms + DEVICE_WAIT_MS + 1000;
+		assert(!boot_served(&run) && traced(""));
+		fake_rom.arrives_ms = 0;
+		netconsole_seconds = 0;
+		mode = (struct mode){ 0 };
 	}
 	return 0;
 }
