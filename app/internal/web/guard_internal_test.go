@@ -569,3 +569,39 @@ func TestWrongHostPageIPv6(t *testing.T) {
 		}
 	}
 }
+
+// A request that announces a body it never sends must not hold its connection: net/http
+// reads the unread body before it answers, and a GET or a refused request was read with
+// no deadline at all, so a few such connections filled the connection limit for good.
+func TestUnsentBodyDoesNotHoldTheConnection(t *testing.T) {
+	t.Parallel()
+
+	const window = 50 * time.Millisecond
+
+	srv := httptest.NewServer(bodyDeadline(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		apiError(w, http.StatusForbidden, "forbidden host")
+	}), window))
+	defer srv.Close()
+
+	for _, head := range []string{
+		"GET /api/info HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n",
+		"HEAD /api/info HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n",
+		"POST /api/volume HTTP/1.1\r\nHost: evil.com\r\nContent-Length: 1000\r\n\r\n",
+	} {
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, _ = io.WriteString(conn, head)
+		_ = conn.SetReadDeadline(time.Now().Add(40 * window))
+
+		_, err = io.ReadAll(conn) // the answer, then the close
+		if err != nil {
+			line, _, _ := strings.Cut(head, "\r")
+			t.Errorf("%s: connection still held: %v", line, err)
+		}
+
+		_ = conn.Close()
+	}
+}

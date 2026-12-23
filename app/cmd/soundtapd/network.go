@@ -114,7 +114,7 @@ func serveAll(
 		limited := limitConns(listener)
 		server := &http.Server{
 			ConnState:         limited.connState,
-			Handler:           mux,
+			Handler:           web.BodyDeadline(mux),
 			ReadHeaderTimeout: apiReadHeaderTimeout,
 			IdleTimeout:       apiIdleTimeout,
 			MaxHeaderBytes:    apiMaxHeaderBytes,

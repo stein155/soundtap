@@ -166,6 +166,26 @@ func bodyLimit(path string) int64 {
 // bodyReadTimeout is how long a client has to send an ordinary request's body.
 const bodyReadTimeout = 30 * time.Second
 
+// BodyDeadline gives every request that brings a body the ordinary window to send it,
+// before any route, redirect or refusal sees it. net/http reads what a handler left
+// unread (up to 256 KiB) before it answers, with no deadline of its own, so a GET or a
+// refused write announcing a body that never comes would hold its connection for good,
+// and the connection limit evicts only idle ones. Guard sets the window of a write it
+// lets through afresh.
+func BodyDeadline(next http.Handler) http.Handler {
+	return bodyDeadline(next, bodyReadTimeout)
+}
+
+func bodyDeadline(next http.Handler, window time.Duration) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength != 0 { // -1 is a chunked body of unknown length
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(window))
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
 // uploadReadTimeout is how long an upload may take to arrive; the device proxy waits as
 // long for a peer's.
 const uploadReadTimeout = 20 * time.Minute
