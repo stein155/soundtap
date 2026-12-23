@@ -1918,3 +1918,71 @@ func TestSavedNetworksWithOddNamesAreFoundInTheScan(t *testing.T) {
 		})
 	}
 }
+
+// A network saved while a join is finishing (the settings page reached over the LAN or eth0)
+// is the owner's newest choice: the join that read wifi.conf before it must not write the
+// network it joined over it, nor keep the new, untried settings as wifi.conf.good, the network
+// to fall back to when a join fails. The restart that follows the save joins it.
+func TestASaveDuringAJoinIsKept(t *testing.T) {
+	t.Parallel()
+
+	home, cafe, fresh := NewRecord("home", "", "homepass1"), NewRecord("cafe", "", "cafepass1"),
+		NewRecord("fresh", "", "freshpass1")
+
+	for _, row := range []struct {
+		name               string
+		joinedID           int    // the network wpa_supplicant joined: 0 home (wifi.conf), 1 cafe
+		saved              Record // what the owner saved during the join; zero for no save
+		wantConf, wantGood Record
+	}{
+		{"another saved network joined", 1, fresh, fresh, Record{}},
+		{"wifi.conf's network joined", 0, fresh, fresh, Record{}},
+		{"no save: another network becomes wifi.conf", 1, Record{}, cafe, cafe},
+		{"no save: wifi.conf is kept as good", 0, Record{}, home, home},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+
+			bench := newRig(t, "rhino")
+			bench.write(bench.conf, home)
+
+			srv := wpactrltest.Listen(t, wpactrltest.ShortDir(t), "wlan9", func(cmd string) string {
+				if cmd == "STATUS" {
+					return fmt.Sprintf("wpa_state=COMPLETED\nid=%d\n", row.joinedID)
+				}
+
+				return "OK\n"
+			})
+
+			conn, err := wpactrl.Dial(srv.Path, filepath.Dir(srv.Path))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			defer conn.Close()
+
+			if row.saved != (Record{}) {
+				err = Save(bench.conf, row.saved)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			sess := &session{conn: conn, records: map[int]Record{0: home, 1: cafe}}
+			bench.m.joined(t.Context(), sess, bench.conf, home, &joinResult{assoc: 1, took: 2})
+
+			if got := ParseConf([]byte(bench.read(bench.conf))); got != row.wantConf {
+				t.Errorf("wifi.conf = %+v, want %+v", got, row.wantConf)
+			}
+
+			if got := ParseConf([]byte(bench.read(bench.conf + ".good"))); got != row.wantGood {
+				t.Errorf("wifi.conf.good = %+v, want %+v", got, row.wantGood)
+			}
+
+			joined := []Record{home, cafe}[row.joinedID]
+			if known := ParseKnown([]byte(bench.read(bench.conf + ".known"))); len(known) == 0 || known[0] != joined {
+				t.Errorf("known = %+v, want %+v first", known, joined)
+			}
+		})
+	}
+}

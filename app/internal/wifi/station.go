@@ -723,13 +723,6 @@ func (m *Manager) joined(ctx context.Context, sess *session, confPath string, co
 	m.log.Info("dhcp ok", "iface", m.cfg.STA, "after_s", res.took)
 	m.logDomain(ctx)
 	m.rememberJoined(ctx, sess, confPath, conf)
-
-	if !sameFile(confPath, good) {
-		err := copyFile(confPath, good)
-		if err != nil {
-			m.log.Warn("could not keep the working network", "err", err)
-		}
-	}
 	// The log lives in RAM; the split goes to flash next to the boot's "network up after"
 	// mark, so a slow join can still be read after the next reboot.
 	seconds := func(n int) string {
@@ -834,8 +827,11 @@ func (m *Manager) keepAwake(ctx context.Context, when string) {
 }
 
 // rememberJoined puts the network that joined at the front of wifi.conf.known (the newest
-// KnownMax are kept) and, when wpa_supplicant picked another than wifi.conf, makes it
-// wifi.conf. It holds m.saved, so a forget (EditSaved) is not written back.
+// KnownMax are kept), when wpa_supplicant picked another than wifi.conf makes it wifi.conf, and
+// keeps wifi.conf as wifi.conf.good. It holds m.saved, so a forget or a save (EditSaved) is not
+// written back. A network saved since this pass read wifi.conf (conf) stays: the restart that
+// follows the save joins it. Taking the joined network over it lost the owner's new choice, and
+// copying it to wifi.conf.good made settings that never joined the ones to fall back to.
 func (m *Manager) rememberJoined(ctx context.Context, sess *session, confPath string, conf Record) {
 	m.saved.Lock()
 	defer m.saved.Unlock()
@@ -857,6 +853,12 @@ func (m *Manager) rememberJoined(ctx context.Context, sess *session, confPath st
 		m.log.Warn("could not remember the network", "err", err)
 	}
 
+	if now, _ := os.ReadFile(confPath); ParseConf(now) != conf {
+		m.log.Info("a network was saved during the join; it is joined next")
+
+		return
+	}
+
 	if rec.SSIDB64 != conf.SSIDB64 {
 		err := WriteConf(confPath, rec)
 		if err != nil {
@@ -866,6 +868,13 @@ func (m *Manager) rememberJoined(ctx context.Context, sess *session, confPath st
 		}
 
 		m.log.Info("joined a saved network instead of wifi.conf")
+	}
+
+	if good := confPath + ".good"; !sameFile(confPath, good) {
+		err := copyFile(confPath, good)
+		if err != nil {
+			m.log.Warn("could not keep the working network", "err", err)
+		}
 	}
 }
 

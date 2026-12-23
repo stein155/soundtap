@@ -619,7 +619,14 @@ func newSpeaker(opt options, hardware *model.Model, release, name string, log *s
 	}
 
 	state.OnWifiProfile(func(ssid, security, psk string) error {
-		err := persistWifiProfile(filepath.Join(filepath.Dir(opt.home), "wifi.conf"), ssid, security, psk, log)
+		var err error
+
+		// Not while a join reads or writes the saved networks (rememberJoined): it would take its
+		// network over this one, or this save's known list over its own.
+		editSavedWifi(func() {
+			err = persistWifiProfile(filepath.Join(filepath.Dir(opt.home), "wifi.conf"), ssid, security, psk, log)
+		})
+
 		if err != nil {
 			return err
 		}

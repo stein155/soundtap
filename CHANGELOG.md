@@ -13,6 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A device on your network can no longer make the speaker run out of memory, or keep it busy for minutes, with a made-up AirPlay track description.
 - SoundTouch 20 and SoundTouch 20/30 Series III: a very long track title sent by a music app on your network no longer freezes the display and slows the whole speaker down.
 - A speaker whose saved network has a name with a curly apostrophe (as an iPhone's hotspot has), an accented letter, a quote or a backslash now finds that network on the air. Before, when its main network failed it never tried such a saved network and opened its setup network instead, and a network that was there but did not answer was reported as not found. The settings page also showed such a name with codes like \xe2\x80\x99 in it and offered Forget for the network the speaker was on, which cut the speaker off its Wi-Fi.
+- A Wi-Fi network you save while the speaker is still connecting to another one is now kept. Before, the speaker could put the network it had just joined in its place, or remember the new network as one that works before it had ever connected to it.
 
 ## [v0.1.0-alpha.45] - 2026-12-23
 
