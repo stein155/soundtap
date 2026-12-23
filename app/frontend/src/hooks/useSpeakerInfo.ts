@@ -11,7 +11,8 @@ import type { Settings } from '../lib/types';
 export interface SpeakerInfo {
   settings: Settings | null;
   version: string;
-  spotifyReady: boolean;
+  // Whether Spotify is linked; null until the first answer.
+  spotifyReady: boolean | null;
   reload: () => void;
 }
 
@@ -22,7 +23,7 @@ export interface SpeakerInfo {
 export function useSpeakerInfo(speaker: string): SpeakerInfo {
   const settings = useSpeakerResource('settings', speaker);
   const version = useSpeakerResource('version', speaker);
-  const [spotifyReady, setSpotifyReady] = useState(false);
+  const [spotifyReady, setSpotifyReady] = useState<boolean | null>(null);
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {

@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RecentList } from './RecentList';
+import { HomeContent } from '.';
 import type { RecentItem } from '../../../lib/recent';
 
 const item: RecentItem = {
@@ -30,5 +31,26 @@ describe('RecentList', () => {
   it('says what the page is for while nothing was played', () => {
     render(<RecentList recent={[]} speaker="" onPlayRecent={vi.fn()} onRemoveRecent={vi.fn()} />);
     expect(screen.getByText(/Speel iets af|Play something/u)).toBeInTheDocument();
+  });
+});
+
+describe('HomeContent', () => {
+  const props = {
+    recent: [],
+    speaker: '',
+    speakerName: 'Woonkamer',
+    onPlayRecent: vi.fn(),
+    onRemoveRecent: vi.fn(),
+    onAllRecent: vi.fn(),
+    onSearch: vi.fn(),
+  };
+
+  // Before the speaker says whether Spotify is linked, the card must not claim either way.
+  it('says nothing about Spotify until its status is known', () => {
+    const { rerender } = render(<HomeContent {...props} spotifyReady={null} />);
+    expect(screen.queryByText(/Spotify app|Spotify-app/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/playlists/u)).not.toBeInTheDocument();
+    rerender(<HomeContent {...props} spotifyReady={false} />);
+    expect(screen.getByText(/Woonkamer/u)).toBeInTheDocument();
   });
 });

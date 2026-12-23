@@ -121,7 +121,7 @@ export function HomeSkeleton(): ReactElement {
         recentLoading
         speaker=""
         speakerName=""
-        spotifyReady={false}
+        spotifyReady={null}
         onPlayRecent={nothing}
         onRemoveRecent={nothing}
         onAllRecent={nothing}

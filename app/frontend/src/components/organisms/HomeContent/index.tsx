@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { Card, Rail, SectionRow } from '../../molecules/Rail';
 import { RailLoading } from '../../molecules/Rail/RailLoading';
-import { useI18n } from '../../../lib/i18n';
+import { useI18n, type TranslateFn } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
@@ -92,13 +92,20 @@ interface Props {
   readonly speaker: string;
   // The room's name, for the "pick it in the Spotify app" hint.
   readonly speakerName: string;
-  readonly spotifyReady: boolean;
+  // Whether Spotify is linked; null until the speaker has said.
+  readonly spotifyReady: boolean | null;
   readonly onPlayRecent: (item: RecentItem) => void;
   readonly onRemoveRecent: (item: RecentItem) => void;
   // Puts an entry on a preset; left out while there is no room to store it on.
   readonly onHoldRecent?: ((item: RecentItem) => void) | undefined;
   readonly onAllRecent: () => void;
   readonly onSearch: (mode: SearchMode) => void;
+}
+
+// The Spotify card's line: blank (but a line high) until Spotify's status is known.
+function spotifySub(ready: boolean | null, name: string, t: TranslateFn): string {
+  if (ready === null) return '\u00a0';
+  return ready ? t('spBrowseSub') : t('spConnectShort', { name });
 }
 
 // The two music services, each a way into its page.
@@ -120,7 +127,7 @@ function Services({
             </View>
           }
           name="Spotify"
-          sub={spotifyReady ? t('spBrowseSub') : t('spConnectShort', { name: speakerName })}
+          sub={spotifySub(spotifyReady, speakerName, t)}
           onPress={() => onSearch({ service: 'spotify' })}
         />
         <Service
