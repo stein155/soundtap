@@ -461,7 +461,7 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 			return g.followMovedLeader(&env, host, deviceID, moved, fails)
 		}
 
-		return 0
+		return g.unlessLeaderFollows(ctx, &env, host, deviceID, 0)
 	}
 
 	if moved != "" && env.LeaderReachable(ctx, moved) {
@@ -473,14 +473,35 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 	// leader whose snapserver kept crashing for five (2026-12-03), with the leader there
 	// all along. A leader the registry places elsewhere is not the speaker answering here.
 	if moved == "" && leaderAnswers(ctx, &env, host) {
-		return fails
+		return g.unlessLeaderFollows(ctx, &env, host, deviceID, fails)
 	}
 
 	if fails+1 < LeaderGiveUp {
 		return fails + 1
 	}
 
-	g.leaveLostLeader(ctx, &env, host, deviceID)
+	g.leaveLostLeader(ctx, &env, host, deviceID, "leader gone")
+
+	return 0
+}
+
+// unlessLeaderFollows returns fails while the leader follows nobody. A leader that follows
+// another speaker now leads no group, and this speaker leaves it: a follower that was off for
+// longer than the leader holds its ask (listenHold) does not count as one, so the leader could
+// join another group meanwhile. Back on, the follower kept a leader whose own stream it no
+// longer gets, silent on MULTIROOM for good. A leader that does not say counts as following
+// nobody.
+func (g *Group) unlessLeaderFollows(ctx context.Context, env *Env, host, deviceID string, fails int) int {
+	if env.PeerLeader == nil {
+		return fails
+	}
+
+	leader := env.PeerLeader(ctx, host)
+	if leader == "" {
+		return fails
+	}
+
+	g.leaveLostLeader(ctx, env, host, deviceID, "leader follows "+leader)
 
 	return 0
 }
@@ -593,8 +614,9 @@ func (g *Group) followMovedLeader(env *Env, host, deviceID, newIP string, fails 
 	return 0
 }
 
-// leaveLostLeader leaves the group of a leader that stopped answering and goes to standby.
-func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id string) {
+// leaveLostLeader leaves the group of a leader that stopped answering, or that follows
+// another speaker now (why says which), and goes to standby.
+func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id, why string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -602,7 +624,7 @@ func (g *Group) leaveLostLeader(ctx context.Context, env *Env, host, id string) 
 		return
 	}
 
-	env.Log.Warn("multiroom: leader gone; leaving the group", "leader", host)
+	env.Log.Warn("multiroom: leaving the group", "leader", host, "why", why)
 
 	g.endJoin()
 

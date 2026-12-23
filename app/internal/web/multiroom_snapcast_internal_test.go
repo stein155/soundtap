@@ -1771,6 +1771,71 @@ func TestFollowerKeepsALeaderWhoseAPIAnswers(t *testing.T) {
 	}
 }
 
+// A follower that was off longer than its leader holds its ask does not count as one, so
+// the leader may follow another speaker meanwhile. Back on, the follower kept that leader
+// for good, silent on MULTIROOM: it now leaves a leader that says it follows another.
+func TestFollowerLeavesALeaderThatFollowsAnother(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		name      string
+		reachable bool   // the leader's stream answers; else only its API
+		follows   string // whom the leader says it follows
+		answered  bool
+		leaves    bool
+	}{
+		{"stream up, leader follows another", true, "10.0.1.30", true, true},
+		{"API only, leader follows another", false, "10.0.1.30", true, true},
+		{"leader follows nobody", true, "", true, false},
+		{"leader does not say", true, "", false, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+
+			var sources []string
+
+			srv := testServer()
+			srv.homeDir = t.TempDir()
+			srv.log = quiet()
+			srv.restartSnapclient = func() {}
+			srv.selectSource = func(_ context.Context, source string) error {
+				sources = append(sources, source)
+
+				return nil
+			}
+			srv.peer.reachable = func(context.Context, string) bool { return row.reachable }
+			srv.peer.now = func(context.Context, string) (speaker.NowPlaying, bool) {
+				var playing speaker.NowPlaying
+
+				playing.Source = "MULTIROOM"
+
+				return playing, true
+			}
+			srv.peer.role = func(_ context.Context, host string) (string, bool) {
+				if host != "10.0.1.10" {
+					t.Errorf("asked %s whom it follows, want the leader", host)
+				}
+
+				return row.follows, row.answered
+			}
+
+			err := srv.setFollow("10.0.1.10", "leader-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if fails := srv.checkLeader(t.Context(), 0); fails != 0 {
+				t.Fatalf("fails = %d, want 0", fails)
+			}
+
+			host, _ := srv.Follow()
+			if left := host == "" && slices.Equal(sources, []string{"STANDBY"}); left != row.leaves {
+				t.Fatalf("following %q, sources %v; want left %v", host, sources, row.leaves)
+			}
+		})
+	}
+}
+
 // A follower finds a renumbered leader by its device id, and lets a vanished one go after
 // multiroom.LeaderGiveUp failed checks instead of sitting silent on MULTIROOM.
 func TestFollowerFindsAMovedLeaderAndLeavesAGoneOne(t *testing.T) {

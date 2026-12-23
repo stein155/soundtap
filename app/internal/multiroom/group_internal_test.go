@@ -217,7 +217,7 @@ func TestLostLeaderRemovesMembership(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	group.leaveLostLeader(t.Context(), &env, "leader", "id")
+	group.leaveLostLeader(t.Context(), &env, "leader", "id", "leader gone")
 	group.WaitPeers()
 
 	select {
@@ -279,7 +279,7 @@ func TestLeaveTimeoutOnlyForALostLeader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	group.leaveLostLeader(t.Context(), &env, "leader", "id")
+	group.leaveLostLeader(t.Context(), &env, "leader", "id", "leader gone")
 	group.WaitPeers()
 
 	select {
