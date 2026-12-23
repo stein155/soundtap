@@ -30,8 +30,8 @@ describe('useHouseholdPrefs saveMultiroom', () => {
       .mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useHouseholdPrefs(rooms));
     await waitFor(() => expect(result.current.multiroom).not.toBeNull());
-    let older: Promise<void> = Promise.resolve();
-    let newer: Promise<void> = Promise.resolve();
+    let older: Promise<boolean> = Promise.resolve(true);
+    let newer: Promise<boolean> = Promise.resolve(true);
     act(() => {
       older = result.current.saveMultiroom({ keepGroups: true, syncVolume: false });
     });
@@ -69,8 +69,8 @@ describe('useHouseholdPrefs saveMultiroom', () => {
       );
     const { result } = renderHook(() => useHouseholdPrefs(rooms));
     await waitFor(() => expect(result.current.multiroom).toEqual(stored));
-    let first: Promise<void> = Promise.resolve();
-    let second: Promise<void> = Promise.resolve();
+    let first: Promise<boolean> = Promise.resolve(true);
+    let second: Promise<boolean> = Promise.resolve(true);
     act(() => {
       first = result.current.saveMultiroom({ keepGroups: true, syncVolume: false });
     });

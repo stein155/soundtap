@@ -282,6 +282,8 @@ export function Integration({
   const { t } = useI18n();
   const prefs = useHouseholdPrefs(rooms);
   const { integrations } = prefs;
+  // Not one speaker took the last change: the switch went back, and says why.
+  const [failed, setFailed] = useState(false);
   const key = which === 'spotify' ? 'spotify' : 'airplay';
   const hint = {
     spotify: 'spotifyHint',
@@ -301,9 +303,17 @@ export function Integration({
             }
             on={integrations[key]}
             onToggle={() => {
-              void prefs.saveIntegrations({ ...integrations, [key]: !integrations[key] });
+              setFailed(false);
+              void prefs
+                .saveIntegrations({ ...integrations, [key]: !integrations[key] })
+                .then((ok) => setFailed(!ok));
             }}
           />
+          {failed && (
+            <Hint error role="alert">
+              {t('saveFailed')}
+            </Hint>
+          )}
         </SetMenu>
       ) : (
         <SettingsLoading groups={ONE_ROW} titled={false} />

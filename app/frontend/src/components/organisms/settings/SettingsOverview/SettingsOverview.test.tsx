@@ -4,9 +4,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, renderWithI18n } from '../../../../test/render';
 import { settingsFixture } from '../../../../test/settings';
-import { getReleases, getSettings, getVersion } from '../../../../lib/api';
+import { getReleases, getSettings, getVersion, saveSettings } from '../../../../lib/api';
 import type { Room } from '../../../../hooks/useRooms';
-import { SettingsOverview } from '.';
+import { Integration, SettingsOverview } from '.';
 import { room as roomFixture, releaseRef, releases, version } from '../../../../hooks/testFixtures';
 
 vi.mock('../../../../lib/api', async (actual) => ({
@@ -14,6 +14,7 @@ vi.mock('../../../../lib/api', async (actual) => ({
   getSettings: vi.fn(),
   getVersion: vi.fn(),
   getReleases: vi.fn(),
+  saveSettings: vi.fn(),
 }));
 
 const room = (id: string, model: string, self = false, online = true): Room =>
@@ -85,5 +86,21 @@ describe('SettingsOverview', () => {
     rerender(ui(rooms()));
     expect(vi.mocked(getVersion).mock.calls.length).toBe(asked);
     expect(await findAllByText('SoundTap 0.2.0')).toHaveLength(2);
+  });
+});
+
+describe('Integration', () => {
+  // The switch going back by itself, without a word, looks like a dead switch.
+  it('says so when no speaker took the change', async () => {
+    vi.mocked(getSettings).mockResolvedValue(
+      settingsFixture({ integrations: { spotify: true, airplay: true } })
+    );
+    vi.mocked(saveSettings).mockRejectedValue(new Error('offline'));
+    const { findByRole } = renderWithI18n(
+      <Integration rooms={[room('Kitchen', 'SoundTouch 20', true)]} which="airplay" />
+    );
+    fireEvent.click(await findByRole('switch', { name: 'AirPlay' }));
+    expect(await findByRole('alert')).toHaveTextContent('Couldn’t save');
+    expect(await findByRole('switch', { name: 'AirPlay' })).toBeChecked();
   });
 });

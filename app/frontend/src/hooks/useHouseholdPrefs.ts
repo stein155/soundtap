@@ -32,10 +32,10 @@ interface Prefs {
 
 export interface HouseholdPrefs {
   multiroom: MultiroomPrefs | null;
-  saveMultiroom: (next: MultiroomPrefs) => Promise<void>;
+  saveMultiroom: (next: MultiroomPrefs) => Promise<boolean>;
   mqttHost: string;
   integrations: IntegrationsPrefs | null;
-  saveIntegrations: (next: IntegrationsPrefs) => Promise<void>;
+  saveIntegrations: (next: IntegrationsPrefs) => Promise<boolean>;
 }
 
 // Settings that hold for the whole household: read from the speaker serving the page,
@@ -99,7 +99,7 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
   // Saves go out one after another, so on every speaker the later choice lands last.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Shows `next` at once and writes it to every online speaker; if not one of them took
-  // it, puts back what is really stored.
+  // it, puts back what is really stored and resolves to false, so the screen can say so.
   const saveEverywhere = async <K extends keyof Prefs>(
     key: K,
     next: Prefs[K],
@@ -119,13 +119,15 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
         });
       }, RETRY_MS);
     const turn = queue.current.then(async () => {
-      if (mine !== saves.current[key]) return;
+      if (mine !== saves.current[key]) return true;
       const online = roomsRef.current.filter((r) => r.online);
       const failed = await write(key, next, online);
-      if (failed.length < online.length) {
-        confirmed.current[key] = next;
-        if (failed.length > 0) retry(failed, 3);
-      } else if (mine === saves.current[key]) show(confirmed.current[key] ?? null);
+      const taken = failed.length < online.length;
+      if (taken) confirmed.current[key] = next;
+      if (taken && failed.length > 0) retry(failed, 3);
+      const rolledBack = !taken && mine === saves.current[key];
+      if (rolledBack) show(confirmed.current[key] ?? null);
+      return !rolledBack;
     });
     queue.current = turn;
     return turn;
