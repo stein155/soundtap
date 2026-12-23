@@ -69,5 +69,6 @@ for _ in 1 2 3; do ver=$(hil_get /api/version) && break; ver=''; sleep "${hil_po
 [ -n "${ver}" ] || hil_fail "/api/version does not answer"
 hil_volume_restore
 echo "after: ${slot1}, ${ver}"
+[ -n "${slot1}" ] || hil_fail "the new boot runs from no NAND slot"
 [ "${slot1}" != "${slot0}" ] || hil_fail "still on ${slot0}"
 echo PASS

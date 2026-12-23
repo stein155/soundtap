@@ -123,6 +123,7 @@ while :; do
 	hil_wait_boot "${boot_id}"
 	if [ -z "${bad}" ]; then
 		bad=${boot_slot}
+		[ -n "${bad}" ] || hil_fail "the new boot runs from no NAND slot"
 		[ "${bad}" != "${old}" ] || hil_fail "the install did not select the other slot"
 		echo "slot under test: ${bad}"
 	fi

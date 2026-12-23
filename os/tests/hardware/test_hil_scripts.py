@@ -137,6 +137,29 @@ class HilScriptTest(unittest.TestCase):
         # Only the probe for SSH went to port 22.
         self.assertEqual(self.ssh_commands(), ["true"])
 
+    def run_with_no_slot_after_the_reboot(self, script: str) -> Run:
+        """Run script against a speaker whose boots after the first report no NAND slot."""
+        sp, addr = self.speaker(confirm_after=2.0)
+        first, health = sp.boot_id, sp.health
+
+        def no_slot() -> dict[str, object]:
+            body = health()
+            if sp.boot_id != first and isinstance(boot := body["boot"], dict):
+                boot["slot"] = ""
+            return body
+
+        sp.health = no_slot
+        return Run(sp, script, addr, str(self.stu), env=self.env())
+
+    def test_a_new_boot_that_names_no_slot_is_no_pass(self) -> None:
+        """A boot that reports no NAND slot after the reboot proves no switch, in either script."""
+        for script in ("install-candidate.sh", "rollback-check.sh"):
+            with self.subTest(script):
+                run = self.run_with_no_slot_after_the_reboot(script)
+                self.assertNotEqual(run.code, 0, run.stdout)
+                self.assertNotIn("PASS", run.stdout)
+                self.assertIn("runs from no NAND slot", run.stderr + run.stdout)
+
     def test_install_without_the_hold_stops_before_anything_is_written(self) -> None:
         """An install nobody holds the key for fails with 403 and writes and reboots nothing."""
         sp, addr = self.speaker(hold_window=0.5)
