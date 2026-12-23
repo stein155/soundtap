@@ -117,4 +117,4 @@ function withWidgets(config) {
   ]);
 }
 
-module.exports = { withWidgets, stringsXml, folderOf, iosWidgets };
+module.exports = { withWidgets, stringsXml, folderOf, iosWidgets, tagOf };

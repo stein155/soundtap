@@ -7,7 +7,8 @@ const { execFileSync } = require('node:child_process');
 const { copyFileSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { makeFeaturesOptional } = require('./tv-features');
-const { withWidgets } = require('./widget-config');
+const { tagOf, withWidgets } = require('./widget-config');
+const localNetwork = require('./src/native/localNetwork.json');
 const {
   AndroidConfig,
   withAndroidManifest,
@@ -192,6 +193,15 @@ import android.os.Bundle
   });
 }
 
+// iOS asks for the local network with app.json's reason, in English alone unless the app holds
+// the reason in the phone's language: here it does, in every language of the app.
+const locales = Object.fromEntries(
+  Object.entries(localNetwork).map(([lang, text]) => [
+    tagOf(lang),
+    { ios: { NSLocalNetworkUsageDescription: text } },
+  ])
+);
+
 module.exports = ({ config }) => {
   const version = releaseVersion(config.version);
   return withWidgets(
@@ -199,6 +209,7 @@ module.exports = ({ config }) => {
       withUploadSigning({
         ...config,
         version,
+        locales: { ...config.locales, ...locales },
         android: { ...config.android, versionCode: versionCode(version) },
       })
     )
