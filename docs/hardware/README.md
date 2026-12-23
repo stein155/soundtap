@@ -64,6 +64,8 @@ The preview boards, as SoundTap runs them:
 - [Co-processor facts](coprocessor-facts.md): what stock's own binaries say about the SA-5
   amplifier controller, the Portable's battery and the adapter's host link, and the tests that
   pin it.
+- [ST30 and Series III: stock's own values](st30-stock-values.md): where Bose's settings differ from
+  the SoundTouch 20's, what SoundTap takes over and what is still open.
 - [ST30 sync-out clock](st30-sync-out.md): the clock Bose runs on the SoundTouch 30 alone, and
   what SoundTap does about it. Unproven on hardware.
 - [Infrared contract](st10/remote-control.md#the-infrared-contract): receive only, for the ST10

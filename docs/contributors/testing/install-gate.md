@@ -78,7 +78,11 @@ are the same on every model, so the full cells run once per module family (sm2, 
 family's first model in the table: both slots, a clean and a worn chip, the power cut. Every
 other model gets one cell of its own, on a worn chip in the mirror slot, which installs and
 checks everything a cell checks for its own variant, module type, device tree, kernel and
-chip ID. Today that is six cells:
+chip ID. The SoundTouch 30 Series I/II (`mojo`) and the SoundTouch 20 and 30 Series III
+(`spotty3`, `mojo3`) get that one cell too, by variant (`PREVIEWS` in `gate_cells.py`): they run as
+the ST20 or ST10, but install with a variant and boot settings of their own. That proves the
+install writes the right files and settings for them. It proves nothing about the speaker: they stay
+previews (ADR 0133). Today that is nine cells:
 
 | Cell | Why | Running slot | Bad blocks | Power cut |
 | --- | --- | --- | --- | --- |
@@ -88,6 +92,9 @@ chip ID. Today that is six cells:
 | `st20/9/some/cut` | scm family, full | PONG | some | yes |
 | `wla/9/some` | its own model | PONG | some | no |
 | `st300/9/some` | its own model | PONG | some | no |
+| `mojo/9/some` | preview, runs as the ST20 | PONG | some | no |
+| `spotty3/9/some` | preview, runs as the ST10 | PONG | some | no |
+| `mojo3/9/some` | preview, runs as the ST10 | PONG | some | no |
 
 Every cell also runs the truncated package and the second install over the new chain.
 Run any other cell locally with `SCENARIOS="wla/8/none/cut" os/tests/installer/nandsim-install-test.sh <package.stu>`.
@@ -112,7 +119,7 @@ fails the setup well inside the job's 45 minutes. The job keeps the image in the
 (`NANDSIM_IMAGE_CACHE`, a `docker save` tarball named after the arch and the hash of the base
 image and the setup), and fetches the packages only when those change or the entry expires.
 
-**Geometry per model.** The four scenario models share one 256 MiB chip layout and one partition
+**Geometry per model.** The scenario models share one 256 MiB chip layout and one partition
 table: 2048-byte pages, 128 KiB eraseblocks, 64 bytes OOB, partitions as in
 `os/board/common/dts/ti/omap/am335x-soundtap-nand.dtsi` (the ST10 device tree carries the
 same table). What differs is the chip ID.
@@ -123,6 +130,7 @@ same table). What differs is the chip ID.
 | WLA | `binky`, sm2 | `2c aa 90 15` (1.8 V part) | READID `2c aa 90 15 06` read on the board |
 | ST20 | `spotty`, scm | `2c da 90 95` (same as ST10) | the repo documents the same 256 MiB chip and table as the ST10 (`os/tests/fixtures/st20-stock/hardware-facts.md`) but holds no READID; the ID is borrowed, the geometry is not invented |
 | ST300 | `ginger`, sm2 | `2c aa 90 15` (same as WLA) | `2c aa` from the ST300's dmesg (2026-11-07); the other two bytes follow the WLA and are not an independently captured READID |
+| ST30 Series I/II, ST20 and ST30 Series III | `mojo`, scm; `spotty3` and `mojo3`, sm2 | `2c da 90 95` (same as ST10) | no READID recorded on any of them; borrowed from the model each runs as |
 
 nandsim takes four ID bytes, so the fifth (`06` on the WLA) is not modelled. The chip IDs
 live in `CHIP_ID` of `os/support/gate_cells.py`; a model without one gets the 3.3 V part. If a

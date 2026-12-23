@@ -77,9 +77,11 @@ def main(argv: list[str]) -> None:
     data = Path(argv[0]).read_bytes()
     found = stu_check.modules(data)
     # The kernel module each variant takes, as the model table has it: the ST300 (ginger) takes
-    # the Wireless Link's (install.VariantForModel). Read here, not on import: rootfs-run-test.sh
-    # imports this file for its UBI reader alone, without the table.
-    kernel_of = {m["variant"]: m["module_suffix"] for m in models_gen.load()["models"].values()}
+    # the Wireless Link's (install.VariantForModel), and a preview board that of the model it runs
+    # as. Read here, not on import: rootfs-run-test.sh imports this file for its UBI reader alone,
+    # without the table.
+    table = models_gen.load()
+    kernel_of = {name: table["models"][v["model"]]["module_suffix"] for name, v in table["variants"].items()}
     for variant in argv[1:]:
         start, size = pick(found, f"soundtap-kernel.{variant}",
                            f"soundtap-kernel.{kernel_of.get(variant, variant)}",

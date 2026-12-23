@@ -38,6 +38,10 @@ type Model struct {
 	AICConfig     string // codec config name written to AICConfigFile
 	MuteGPIO      string // amp mute line (1=unmuted)
 	AmpPowerGPIO  string // amp enable line (1=powered; empty when not runtime-controlled)
+	// AmpPowerDelay is how long the amplifier stays muted after its power line went up, and
+	// powered after its last sound: stock's delayEnable and delayDisable of ampstby in
+	// APConfig-<variant>.xml. 0 keeps the ST20's 3 s.
+	AmpPowerDelay time.Duration
 	// AmpFaultGPIO is the sysfs GPIO number of the amplifier fault input, on the stock
 	// kernel's flat numbering; the init script passes the mainline number as
 	// AMP_FAULT_GPIO. The line is active low: stock's idle ST20 reads 1. 0 means this model
@@ -127,6 +131,9 @@ const ledClassDir = "/sys/class/leds"
 // ACK/retry, a lost frame waited for a TCP timeout and 2 s of slack made radio rebuffer
 // often (2026-10-19). The retries are in docs/hardware/st20/bco-network-card.md.
 const st20Prebuffer = 6 * time.Second
+
+// mojoAmpPowerDelay is APConfig-mojo.xml's ampstby delay; APConfig-spotty.xml says 3000 ms.
+const mojoAmpPowerDelay = 4 * time.Second
 
 // st10 (rhino sm2) — the confirmed profile; see docs/hardware/st10/hardware-contract.md.
 func st10() Model {
@@ -248,11 +255,13 @@ func wla() Model {
 
 // st30 is the SoundTouch 30 Series I (mojo/scm): the ST20's board in a bigger box. Stock's
 // mojo_scm and spotty_scm device trees differ only in the codec script's name and the
-// sync-out timer, so it is the ST20 everywhere but its name and its own codec script.
+// sync-out timer, and its amplifier takes a second longer to come up, so it is the ST20
+// everywhere but its name, its own codec script and that delay.
 func st30() Model {
 	profile := st20()
 	profile.Type = "SoundTouch 30"
 	profile.AICConfig = "mojo_scm_normal.cfg"
+	profile.AmpPowerDelay = mojoAmpPowerDelay
 	profile.ChimeVolume = 28 // APConfig-mojo.xml
 	profile.DefaultVolume = 30
 

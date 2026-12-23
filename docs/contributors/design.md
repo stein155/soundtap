@@ -387,7 +387,8 @@ volume control exists ([ADR 0012](../decisions/0012-single-dac-writer.md)). ST10
 uses a 260 Hz first-order shelf, -9..0 at 1.22 dB per step, after the multiroom tap.
 This implements the stock ST20 PCM measurement;
 the earlier static-analysis claim that bass did nothing was wrong. The Wireless Link has no
-bass control. Amp power sequencing waits three seconds when bringing an amp out of standby;
+bass control. Amp power sequencing waits three seconds when bringing an amp out of standby, on the
+SoundTouch 30 Series I/II four, as stock does ([values](../hardware/st30-stock-values.md));
 unmute also depends on codec readiness and flowing audio (`audio_owner.go`).
 Announcements duck the bus.
 

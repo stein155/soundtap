@@ -203,7 +203,7 @@ PARTS=1,1,1,1,15,1,40,40,768,768,304,92,2
 # 11 Update-Staging, 12 Manufacturing-Data.
 
 # The model's row of os/support/gate_cells.py (from os/models.json): variant, module type,
-# device tree and the four chip ID bytes nandsim takes. Every model has the same geometry
+# device tree, kernel file and the four chip ID bytes nandsim takes. Every model has the same geometry
 # (2 KiB pages, 128 KiB blocks, 64 B OOB) and the stock partition table.
 model_setup() {
   case $1 in *[!a-z0-9]* | "") fail "unknown model $1" ;; esac
@@ -211,8 +211,8 @@ model_setup() {
   [ -n "$row" ] || fail "unknown model $1: not in os/models.json"
   # shellcheck disable=SC2086 # the row is words
   set -- $row
-  VARIANT=$1 MTYPE=$2 DTB=$3
-  ID="first_id_byte=$4 second_id_byte=$5 third_id_byte=$6 fourth_id_byte=$7"
+  VARIANT=$1 MTYPE=$2 DTB=$3 KERNEL=$4
+  ID="first_id_byte=$5 second_id_byte=$6 third_id_byte=$7 fourth_id_byte=$8"
 }
 
 # mtd4 without its last eraseblock: that one holds an environment copy, which penv checks.
@@ -429,7 +429,7 @@ scenario() {
   # them, so the changed set is the slot switch plus whichever recipes differed.
   case $(eget nand_boot) in *"run slot_boot") ;; *) fail "nand_boot is still Bose's: $(eget nand_boot)" ;; esac
   case $(eget nand_boot2) in *"run slot_boot") ;; *) fail "nand_boot2 is still Bose's: $(eget nand_boot2)" ;; esac
-  case $(eget slot_boot) in *"/boot/$DTB"*"/boot/uImage-$VARIANT"*) ;; *) fail "slot_boot does not load this model: $(eget slot_boot)" ;; esac
+  case $(eget slot_boot) in *"/boot/$DTB"*"/boot/$KERNEL"*) ;; *) fail "slot_boot does not load this model: $(eget slot_boot)" ;; esac
   case $(eget soundtap_args) in *"variant=$VARIANT module_type=$MTYPE "*) ;; *) fail "soundtap_args names the wrong model: $(eget soundtap_args)" ;; esac
   for k in $want; do case " $changed " in *" $k "*) ;; *) fail "the install did not change $k" ;; esac; done
   for k in $changed; do
@@ -447,7 +447,7 @@ scenario() {
   [ "$got" = "$EXP_VOL_SHA" ] || fail "rootfs volume differs from the image's UBI volume"
   mount -t ubifs -o ro ubi3:rootfs /mnt/new
   test -x /mnt/new/init || fail "no /init in the new slot"
-  test -s "/mnt/new/boot/uImage-$VARIANT" || fail "no /boot/uImage-$VARIANT in the new slot"
+  test -s "/mnt/new/boot/$KERNEL" || fail "no /boot/$KERNEL in the new slot"
   test -s "/mnt/new/boot/$DTB" || fail "no /boot/$DTB in the new slot"
   umount /mnt/new
   ubidetach /dev/ubi_ctrl -d 3

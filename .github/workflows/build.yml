@@ -209,7 +209,7 @@ jobs:
   # the candidate streams over the real HTTP path into a simulated NAND (nandsim in QEMU
   # guests) with the model's geometry. The full cells (both slots, a clean and a worn chip,
   # the power cut) run once per module family (sm2, scm), and every model of os/models.json
-  # gets a cell of its own: os/support/gate_cells.py. A truncated copy is refused, the U-Boot
+  # gets a cell of its own, as do three previews: os/support/gate_cells.py. A truncated copy is refused, the U-Boot
   # environment selects the installed slot, the kernel and UBI volume equal the image's,
   # nothing else moved. The hosted x64 runner has /dev/kvm, so the guests, all booted side
   # by side, take under a minute.

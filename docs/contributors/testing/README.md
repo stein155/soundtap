@@ -138,7 +138,7 @@ For speaker-side audio diagnostics, use the [hardware checklist](../../hardware/
 - A built image (`make os`): `make image-check`, and the [install gate](install-gate.md)
   (`os/tests/installer/nandsim-install-test.sh`, `os/tests/installer/rootfs-run-test.sh`). The
   rootfs run executes in every Build and in a pull request's OS build; the simulation runs on
-  all four models in every Build of `main`. See the gate for its limits.
+  all four models and three previews in every Build of `main`. See the gate for its limits.
 - Two full builds: `make repro-check` builds the tree twice from an empty `output/os` and
   compares the images and the STU (`os/support/repro_compare.py`); `reproducible.yml` runs it
   weekly ([ADR 0011](../../decisions/0011-one-buildroot-pipeline.md)). Only that run proves the

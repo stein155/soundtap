@@ -28,7 +28,7 @@ import (
 
 const (
 	defaultBus    = "/run/soundtap/source.pcm"
-	ampPowerDelay = 3 * time.Second
+	ampPowerDelay = 3 * time.Second // where the model names none of its own
 	// ampMuteDelay is how long the amp stays unmuted after the pipeline stopped; muting on
 	// the tick the source went away cut the amplifier with the last audio still in the DAC.
 	// one value for every model. Stock's AmpMute delayDisable is shorter: 100 ms

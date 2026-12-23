@@ -321,7 +321,7 @@ func TestMuteDelay(t *testing.T) {
 // its first step.
 func enabledAmpSequence() ampSequence {
 	return ampSequence{
-		enabled: true, initialized: false, idle: false, powered: false, ready: false, warm: false,
+		enabled: true, delay: ampPowerDelay, initialized: false, idle: false, powered: false, ready: false, warm: false,
 		changedAt: time.Time{},
 	}
 }
@@ -355,6 +355,37 @@ func TestAmpSequenceStandbyAndWake(t *testing.T) {
 
 	if changed, powered, ready := amp.step(false, wake.Add(ampPowerDelay)); changed || !powered || !ready {
 		t.Fatalf("wake complete = changed %v powered %v ready %v", changed, powered, ready)
+	}
+}
+
+// The SoundTouch 30's amplifier stays muted, and powered, for its own four seconds.
+func TestAmpSequenceTakesTheModelsDelay(t *testing.T) {
+	t.Parallel()
+
+	const st30Delay = 4 * time.Second
+
+	now := time.Unix(400, 0)
+	amp := enabledAmpSequence()
+	amp.delay = st30Delay
+	amp.step(false, now)
+
+	if _, _, ready := amp.step(false, now.Add(st30Delay-time.Millisecond)); ready {
+		t.Fatal("unmuted before the model's delay")
+	}
+
+	if _, _, ready := amp.step(false, now.Add(st30Delay)); !ready {
+		t.Fatal("still not ready after the model's delay")
+	}
+
+	idle := now.Add(time.Minute)
+	amp.step(true, idle)
+
+	if changed, _, _ := amp.step(true, idle.Add(st30Delay-time.Millisecond)); changed {
+		t.Fatal("powered down before the model's delay")
+	}
+
+	if changed, powered, _ := amp.step(true, idle.Add(st30Delay)); !changed || powered {
+		t.Fatal("not powered down after the model's delay")
 	}
 }
 

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -207,6 +208,7 @@ func trackOwnership(
 	tracker.ampDemand, tracker.notificationReady, tracker.leaveMultiroom = ampDemand, notificationReady, leaveMultiroom
 	tracker.lines, tracker.auxOwnsSink = amp, flags.auxOwnsSink
 	tracker.amp.enabled = amp.hasPower()
+	tracker.amp.delay = cmp.Or(board.AmpPowerDelay, ampPowerDelay)
 	tracker.mute.muted = true // the boot script leaves the amp muted
 	step := ownershipFastStep
 
@@ -421,9 +423,11 @@ func (tr *ownershipTracker) switchSource(source string) {
 }
 
 // ampSequence keeps the ST20 amp muted around its slow standby line without blocking
-// the ownership loop. Stock gives the amplifier three seconds to shut down and wake.
+// the ownership loop. Stock gives the amplifier three seconds to shut down and wake, on the
+// SoundTouch 30 four (model.AmpPowerDelay).
 type ampSequence struct {
 	enabled     bool
+	delay       time.Duration
 	initialized bool
 	idle        bool
 	powered     bool
@@ -471,14 +475,14 @@ func (a *ampSequence) step(idle bool, now time.Time) (bool, bool, bool) {
 		return false, a.powered, a.ready
 	}
 
-	if idle && a.powered && now.Sub(a.changedAt) >= ampPowerDelay {
+	if idle && a.powered && now.Sub(a.changedAt) >= a.delay {
 		a.powered = false
 		a.warm = false
 
 		return true, false, false
 	}
 
-	if !idle && a.powered && !a.ready && now.Sub(a.changedAt) >= ampPowerDelay {
+	if !idle && a.powered && !a.ready && now.Sub(a.changedAt) >= a.delay {
 		a.ready = true
 		a.warm = true
 	}

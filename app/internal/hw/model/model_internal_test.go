@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/install"
 )
@@ -203,7 +204,22 @@ func TestSourceGainPerModel(t *testing.T) {
 	}
 }
 
-// The SoundTouch 30 Series I is the ST20 but for its name and its codec script.
+// Stock's delay on ampstby (APConfig-<variant>.xml) is 4000 ms on the SoundTouch 30 and
+// 3000 ms, soundtapd's own default, on the SoundTouch 20.
+func TestAmpPowerDelayIsStocks(t *testing.T) {
+	t.Parallel()
+
+	if got := st30().AmpPowerDelay; got != 4*time.Second {
+		t.Errorf("st30() waits %v, want 4 s", got)
+	}
+
+	if got := st20().AmpPowerDelay; got != 0 {
+		t.Errorf("st20() waits %v, want the default", got)
+	}
+}
+
+// The SoundTouch 30 Series I is the ST20 but for its name, its codec script and its amplifier's
+// delay.
 func TestST30IsTheST20Board(t *testing.T) {
 	t.Parallel()
 

@@ -58,6 +58,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A support bundle no longer shows the network name of a phone running the SoundTap app, which is often its owner's name, such as "iPhone-van-Jan". Before, the speaker's discovery log listed it.
 - In the SoundTap app for iPhone and iPad (not in the App Store), the question whether the app may use your local network now gives its reason in the language the iPhone or iPad is set to, when that is one of the app's languages. Before, the reason was always in English.
 - The SoundTap app on Android now remembers a speaker it has just found, the first time or after you move to another speaker. Before, it could have forgotten that speaker by its next start and searched the network again.
+- SoundTouch 30 Series I and II (preview): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
 
 ## [v0.1.0-alpha.45] - 2026-12-23
 

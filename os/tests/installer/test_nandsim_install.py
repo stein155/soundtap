@@ -64,12 +64,13 @@ class StuExpectation(unittest.TestCase):
             package = Path(tmp) / "Update.stu"
             build.assemble_self_contained_stu(payloads, package, "soundtap-tri")
             out = subprocess.run([sys.executable, "-B", str(ROOT / "os/support/stu_expect.py"),
-                                  str(package), "rhino", "binky", "spotty", "ginger"],
+                                  str(package), "rhino", "binky", "spotty", "ginger", "mojo", "spotty3", "mojo3"],
                                  check=True, capture_output=True, text=True).stdout
             data = package.read_bytes()
         got = dict(line.split("=", 1) for line in out.splitlines())
         for variant, module in (("rhino", "rhino"), ("binky", "binky"), ("spotty", "spotty"),
-                                ("ginger", "binky")):  # the ST300 takes the WLA's kernel
+                                ("ginger", "binky"),  # the ST300 takes the WLA's kernel
+                                ("mojo", "spotty"), ("spotty3", "rhino"), ("mojo3", "rhino")):
             kernel = payloads[f"soundtap-kernel.{module}"]
             self.assertEqual(got[f"EXP_KERNEL_SHA_{variant}"], hashlib.sha256(kernel).hexdigest())
             self.assertEqual(got[f"EXP_KERNEL_LEN_{variant}"], str(len(kernel)))
@@ -92,12 +93,20 @@ class GateCells(unittest.TestCase):
         for name, model in table["models"].items():
             variant = table["variants"][model["variant"]]
             row = env.pop(f"M_{name}").strip('"').split()
-            self.assertEqual(row[:3], [model["variant"], variant["module_type"], variant["dtb"]])
-            self.assertEqual(len(row), 7)  # and four chip ID bytes
+            self.assertEqual(row[:4], [model["variant"], variant["module_type"], variant["dtb"], variant["kernel"]])
+            self.assertEqual(len(row), 8)  # and four chip ID bytes
             self.assertIn(model["variant"], variants)
             own = [c for c in cells if c.split("/")[0] == name]
             self.assertTrue(own, name)
             families.setdefault(variant["module_type"], []).extend(own)
+        for name in gate_cells.PREVIEWS:
+            variant = table["variants"][name]
+            self.assertTrue(variant["preview"], name)
+            row = env.pop(f"M_{name}").strip('"').split()
+            self.assertEqual(row, [name, variant["module_type"], variant["dtb"], variant["kernel"],
+                                   *gate_cells.DEFAULT_CHIP_ID.split()])
+            self.assertIn(name, variants)
+            self.assertEqual([c for c in cells if c.split("/")[0] == name], [f"{name}/9/some"])
         self.assertEqual(env, {})
         own_types = {table["variants"][m["variant"]]["module_type"] for m in table["models"].values()}
         self.assertEqual(sorted(families), sorted(own_types))
