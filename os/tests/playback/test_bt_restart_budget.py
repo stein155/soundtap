@@ -15,10 +15,12 @@ BT = BT_SH.read_text()
 def restarts_after_death(before: int, up_for: int) -> int:
     """Return the count after one more death, for a stack that had been up `up_for` seconds.
 
-    A cut that answers 10000 stands in for the uptime, so the test runs on any host.
+    A cut that reads a fixed line instead of /proc/uptime, through the real cut with bt.sh's
+    own fields, stands in for the uptime, so the test runs on any host.
     """
     script = (
-        f'. "{BT_SH}"\ncut() {{ echo 10000; }}\n'
+        f'. "{BT_SH}"\n'
+        'cut() { [ "$3" = /proc/uptime ] || return 1; echo "10000.42 9000.00" | command cut "$1" "$2"; }\n'
         f"restarts={before}\n"
         f"bt_up_since=$(( 10000 - {up_for} ))\n"
         "note_bt_death\necho $restarts\n"

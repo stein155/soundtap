@@ -19,7 +19,7 @@ ENV = {**os.environ, "SOUNDTAP_BT_LIB": "1"}
 
 
 def run(script: str, root: Path, *, writer: str = "exec sleep 30") -> str:
-    """Run `script` after follow_selection, with bluealsa-aplay standing in as `writer`."""
+    """Run `script` after sourcing bt.sh, with bluealsa-aplay standing in as `writer`."""
     prelude = (
         f'. "{BT_SH}"\nas_bluealsa() {{ {writer}; }}\n'
         f"LOG=/dev/null SELECTED_SOURCE={root}/selected BT_ROUTED={root}/routed APLAY_STOP_SECONDS=1 APLAY_PID=\n"

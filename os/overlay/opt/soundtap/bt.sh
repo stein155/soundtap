@@ -194,6 +194,7 @@ follow_phone() {
 
 # soundtapd wakes this loop on every source change, and runs as its own user: a
 # root-only FIFO made its open fail unseen and the loop only noticed a change on its 10 s tick.
+# BT_WAKE is the caller's: the loop below sets it, a test its own.
 make_wake_fifo() {
 	rm -f "${BT_WAKE}"
 	mkfifo "${BT_WAKE}" || return 1
@@ -304,7 +305,7 @@ wait_events() {
 	fi
 }
 
-# Sourced with SOUNDTAP_BT_LIB=1, the script defines its functions and starts nothing.
+# Sourced with SOUNDTAP_BT_LIB=1, the script defines the functions above and starts nothing.
 [ "${SOUNDTAP_BT_LIB:-}" != 1 ] || return 0
 
 # TI WiLink shared-transport BT is attached over the ST10 UART proven by the stock IRQ map.
