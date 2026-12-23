@@ -6,8 +6,10 @@
  * headers come first, then the libusb and time calls the hand-off makes are renamed to these.
  * The test does not link libusb: each other libusb call the loader makes has a fake in
  * libusb_unexpected.c that fails the test with its name, and a call the loader newly makes fails
- * the link, naming it. serve_boot and serve_payload run with the steps they take (a stage, the
- * hand-off, U-Boot's watch) swapped for scripted fakes, each tested on its own here as well.
+ * the link, naming it. The hotplug calls are faked here, so a stage that newly uses hotplug
+ * links and runs against the fake instead. serve_boot and serve_payload run with the steps they
+ * take (a stage, the hand-off, U-Boot's watch) swapped for scripted fakes, each tested on its own
+ * here as well.
  */
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
@@ -373,6 +375,7 @@ fake_run_stage(const struct hotplug_session *session, const struct image *image,
 	fake_stages++;
 	if (fake_uboot_moves)
 		fake_uboot.ports[1] = 3;
+	assert(session != &boot_rom || strcmp(log_stage, "ROM") == 0);
 	trace(" %s@%s%s", image->name, session_name(session), expect_disconnect ? "!" : "");
 	return fake_stage_script[step] == 'y';
 }
@@ -384,6 +387,7 @@ fake_spl_handoff(const struct hotplug_session *rom, const struct hotplug_session
 {
 	assert(rom == &boot_rom && spl == &boot_spl && physical_path != NULL);
 	trace(" handoff");
+	log_stage = "SPL";
 	fake_listed = &fake_uboot;
 	return fake_handoff_works;
 }
@@ -396,6 +400,7 @@ fake_watch_uboot(const struct hotplug_session *rom, const struct hotplug_session
 	assert(rom == &boot_rom && spl == &boot_spl && third == &boot_third);
 	assert(physical_path != NULL && strcmp(watch_marker, "DP-end") == 0);
 	trace(" watch%u", boot);
+	log_stage = "UBOOT";
 	return fake_watched[boot - 1];
 }
 
@@ -449,6 +454,9 @@ payload_served(const struct image *payload, uint64_t arrival_ms)
 	assert(device_path(as_device(&fake_rom), &physical_path));
 	fake_uboot.arrives_ms = fake_clock_ms + arrival_ms;
 	fake_listed = &fake_uboot;
+	/* As spl_handoff leaves them, so that what serve_payload sets shows. */
+	log_stage = "SPL";
+	device_wait_ms = DEVICE_WAIT_MS;
 	ok = serve_payload(&boot_spl, &boot_third, &physical_path, payload);
 	session_stop(&boot_third);
 	fake_uboot.arrives_ms = 0;
