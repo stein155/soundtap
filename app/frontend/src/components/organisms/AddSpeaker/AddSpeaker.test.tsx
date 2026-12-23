@@ -2,13 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { beforeEach, expect, it, vi } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithI18n } from '../../../test/render';
 import { getJSON, sendWithin } from '../../../lib/api/http';
 import type { Room } from '../../../hooks/useRooms';
 import { installT } from '../../../native/install/messages';
 import { follow, ProgressStalled } from '../../../lib/install/network';
-import { ContactLost, install, whyFailed } from './useAddSpeaker';
+import { ContactLost, install, useAddSpeaker, whyFailed } from './useAddSpeaker';
 import { AddSpeaker } from '.';
 
 vi.mock('../../../lib/api/http', () => ({ getJSON: vi.fn(), sendWithin: vi.fn() }));
@@ -89,6 +90,25 @@ it('says when it finds nothing, with the keys for setup mode', async () => {
   expect(view.queryByText(/Living room/u)).toBeNull();
   expect(view.queryByText('My speaker is not listed')).toBeNull();
   expect(view.queryByText(/SoundTap app/u)).toBeNull();
+});
+
+it('stays on the way to setup mode when the search ends after it', async () => {
+  let end: (found: never[]) => void = () => undefined;
+  vi.mocked(getJSON)
+    .mockResolvedValueOnce({ id: self.id })
+    .mockReturnValueOnce(
+      new Promise<never[]>((resolve) => {
+        end = resolve;
+      })
+    );
+  const { result } = renderHook(() => useAddSpeaker());
+  await waitFor(() => expect(getJSON).toHaveBeenCalledTimes(2));
+  act(() => result.current.setup());
+  await act(async () => {
+    end([]);
+    return Promise.resolve();
+  });
+  expect(result.current.step).toEqual({ kind: 'setup' });
 });
 
 // A speaker that just went back to Bose may still be a SoundTap room at its address until

@@ -273,9 +273,13 @@ export function useAddSpeaker(): AddSpeakerState {
   const find = useCallback(() => {
     set({ kind: 'search' });
     via.current ??= holder();
+    // Gone on to setup mode while it searched, the owner stays there.
+    const show = (next: Step) => {
+      if (!gone.current) setStep((now) => (now.kind === 'search' ? next : now));
+    };
     via.current.then(search).then(
-      (found) => set(found.length > 0 ? { kind: 'list', found } : { kind: 'none' }),
-      () => set({ kind: 'none' })
+      (found) => show(found.length > 0 ? { kind: 'list', found } : { kind: 'none' }),
+      () => show({ kind: 'none' })
     );
   }, [set]);
   useEffect(find, [find]);

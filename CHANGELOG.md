@@ -39,6 +39,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - When GitHub answers the SoundTap app with an error instead of the software, the installation now says so. Before, it sent that error page to the speaker as if it were SoundTap.
 - In the SoundTap app on a phone, a lost connection now reads as one and is tried again, as in the browser. Before, it could show a technical message.
 - Allowing the SoundTap app on an iPhone onto your network after refusing it, or after leaving the question open for a while, now starts the search again when you come back to the app.
+- Installing through setup mode with the SoundTap app now downloads SoundTap first and only then asks you to join the speaker's own Wi-Fi network. Before, the download started on that network, which has no internet. Trying again there no longer downloads it a second time.
+- "My speaker is not listed" on the "Add speaker" page of the SoundTap app now keeps its page when the search ends. Before, tapping it during the search threw you back a moment later.
+- The phone's screen now stays on while the SoundTap app installs SoundTap on a speaker. Before, it could lock and break off the upload.
+- A moment without Wi-Fi during an installation no longer makes the app say that the speaker restarts. It now waits for a few missed answers in a row.
 - You can now type the dots of a speaker's address on an iPhone in every language. Before, the keyboard had a comma instead in languages that write numbers with one, such as Dutch.
 
 ## [v0.1.0-alpha.44] - 2026-12-23

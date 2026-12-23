@@ -52,6 +52,9 @@ export interface Sink {
 const TICK_MS = 3000;
 const CLOCK_WAIT_MS = 3 * 60_000;
 const IDLE_GRACE_MS = 60_000;
+// The status asked for in vain this many times in a row, seconds apart, is a restart; a moment
+// without Wi-Fi misses one.
+const GONE_AFTER = 3;
 export const RESTART_WAIT_MS = 20 * 60_000;
 const sleep = async (ms: number) =>
   new Promise<void>((r) => {
@@ -116,13 +119,17 @@ export async function follow(
   let idleSince = Date.now();
   let shown = '';
   let moved = false;
+  let missed = 0;
   while (!sink.cancelled()) {
     const st = await api.updateStatus(ip);
-    if (st === null || (moved && st.state === 'idle') || st.state === 'completed') {
+    missed = st === null ? missed + 1 : 0;
+    if (missed >= GONE_AFTER || (moved && st?.state === 'idle') || st?.state === 'completed') {
       sink.log(t('logGone'));
       return true;
     }
-    if (st.state !== 'idle' || st.percent > 0) {
+    if (st === null) {
+      // Asked again below: only a speaker that stays away restarts.
+    } else if (st.state !== 'idle' || st.percent > 0) {
       if (stalled(st.state, st.percent)) throw new ProgressStalled(t('stalled'));
       moved = true;
       idleSince = Date.now();

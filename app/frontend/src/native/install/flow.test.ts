@@ -14,7 +14,7 @@ vi.mock('../../lib/install/network', async (actual) => ({
   viaNetwork: vi.fn(),
 }));
 
-import { install, type Phase } from './flow';
+import { install, packageOnce, prepare, type Phase } from './flow';
 import { installT } from './messages';
 import { runsSoundTap, uploadOpen } from '../../lib/install/stock';
 import { RESTART_WAIT_MS, viaNetwork } from '../../lib/install/network';
@@ -121,10 +121,12 @@ describe('install', () => {
     const { out, sink: s } = sink();
     const running = install(SPEAKER, s, t);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(kinds(out.phases)).toEqual(['ap']);
+    // The package is on the phone before it leaves the internet for the speaker's network.
+    expect(kinds(out.phases)).toEqual(['fetch', 'fetch', 'ap']);
     vi.mocked(uploadOpen).mockImplementation(async (h) => h === '192.0.2.1');
     await vi.advanceTimersByTimeAsync(3000);
     await running;
+    expect(kinds(out.phases).slice(2, 4)).toEqual(['ap', 'send']);
     expect(sendStu).toHaveBeenCalledWith('192.0.2.1', expect.anything(), expect.any(Function));
     expect(out.phases.at(-1)).toEqual({ kind: 'done', ip: SPEAKER, via: 'upload' });
   });
@@ -185,5 +187,57 @@ describe('install', () => {
     await install(SPEAKER, s, t);
     expect(out.phases.at(-1)).toEqual({ kind: 'failed', why: 'GitHub 403' });
     expect(out.logs.at(-1)).toBe(t('logUploadFailed', { why: 'GitHub 403' }));
+  });
+});
+
+describe('packageOnce', () => {
+  it('keeps the package for a second try on the network of the speaker', async () => {
+    vi.mocked(sendStu).mockRejectedValueOnce(new Error('the connection broke'));
+    soundTapAt(SOUNDTAP_AP);
+    vi.mocked(uploadOpen).mockImplementation(async (h) => h === '192.0.2.1');
+    const stuOf = packageOnce();
+    const { out, sink: s } = sink();
+    await install(null, s, t, stuOf);
+    expect(out.phases.at(-1)).toEqual({ kind: 'failed', why: 'the connection broke' });
+    await install(null, s, t, stuOf);
+    expect(out.phases.at(-1)).toEqual({ kind: 'done', ip: SOUNDTAP_AP, via: 'upload' });
+    expect(fetchStu).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads again after a download that failed', async () => {
+    vi.mocked(fetchStu).mockRejectedValueOnce(new Error('GitHub 403'));
+    const stuOf = packageOnce();
+    await expect(stuOf(vi.fn())).rejects.toThrow('GitHub 403');
+    await expect(stuOf(vi.fn())).resolves.toMatchObject({ name: 'SoundTap-1.0.0.stu' });
+  });
+});
+
+// A speaker the search did not find.
+describe('prepare', () => {
+  it('downloads first, then waits for the speaker in setup mode', async () => {
+    vi.mocked(uploadOpen).mockResolvedValue(false);
+    const { out, sink: s } = sink();
+    const ready = prepare(s, t, packageOnce());
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(kinds(out.phases)).toEqual(['fetch', 'fetch', 'ap']);
+    vi.mocked(uploadOpen).mockResolvedValue(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await ready).toBe(true);
+    expect(sendStu).not.toHaveBeenCalled();
+  });
+
+  it('says there is no internet instead of asking for setup mode', async () => {
+    vi.mocked(fetchStu).mockRejectedValue(new TypeError('Network request failed'));
+    const { out, sink: s } = sink();
+    expect(await prepare(s, t, packageOnce())).toBe(false);
+    expect(out.phases.at(-1)).toEqual({ kind: 'failed', why: t('whyRelease') });
+    expect(uploadOpen).not.toHaveBeenCalled();
+  });
+
+  it('stops once the owner left during the download', async () => {
+    const { out, sink: s } = sink();
+    out.left = true;
+    expect(await prepare(s, t, packageOnce())).toBe(false);
+    expect(kinds(out.phases)).not.toContain('ap');
   });
 });

@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { runsSoundTap, SETUP_GATEWAYS, uploadOpen } from '../../lib/install/stock';
-import { fetchStu, sendStu } from './stu';
+import { noConnection } from '../../lib/base';
+import { fetchStu, sendStu, type Stu } from './stu';
 import type { InstallT } from './messages';
 import {
   until,
@@ -19,6 +20,30 @@ export type { Phase, Route, Sink } from '../../lib/install/network';
 const SOUNDTAP_AP = '192.168.42.1';
 const JOIN_AFTER_MS = { upload: 60_000, network: 4 * 60_000 } as const;
 
+// SoundTap's package, downloaded once: the setup network has no internet, so it is on the phone
+// before the phone joins it, and a second try there does not download it again.
+export type Package = (onPercent: (percent: number) => void) => Promise<Stu>;
+export function packageOnce(): Package {
+  let kept: Promise<Stu> | null = null;
+  return async (onPercent) => {
+    if (kept === null) {
+      onPercent(0);
+      kept = fetchStu(onPercent);
+      // Failed: the next try downloads again.
+      kept.catch(() => {
+        kept = null;
+      });
+    }
+    return kept;
+  };
+}
+
+// Why an install failed, for the owner: no connection to GitHub reads as that.
+function reason(e: unknown, t: InstallT): string {
+  if (noConnection(e)) return t('whyRelease');
+  return e instanceof Error ? e.message : String(e);
+}
+
 // The speaker's update page, on its setup network or at its own address.
 async function uploadPageNow(ip: string): Promise<string | null> {
   for (const host of [ip, ...SETUP_GATEWAYS].filter(Boolean)) {
@@ -28,12 +53,8 @@ async function uploadPageNow(ip: string): Promise<string | null> {
   return null;
 }
 
-// Waits for a speaker in setup mode: the owner puts it there and joins its network. The
-// wizard asks this before anything else for a speaker the search did not find.
-export async function findUploadPage(
-  ip: string,
-  sink: Pick<Sink, 'cancelled'>
-): Promise<string | null> {
+// Waits for a speaker in setup mode: the owner puts it there and joins its network.
+async function findUploadPage(ip: string, sink: Pick<Sink, 'cancelled'>): Promise<string | null> {
   let at: string | null = null;
   await until(sink, 30 * 60_000, async () => {
     at = await uploadPageNow(ip);
@@ -42,7 +63,35 @@ export async function findUploadPage(
   return at;
 }
 
-async function viaSetupMode(ip: string, sink: Sink, t: InstallT): Promise<string | null> {
+// A speaker the search did not find: the package first, then the way to setup mode. True once
+// the speaker answers there; the wizard then asks whether SoundTap may replace Bose's software.
+export async function prepare(
+  sink: Pick<Sink, 'cancelled' | 'phase'>,
+  t: InstallT,
+  stuOf: Package
+): Promise<boolean> {
+  try {
+    await stuOf((percent) => sink.phase({ kind: 'fetch', percent }));
+  } catch (e) {
+    sink.phase({ kind: 'failed', why: reason(e, t) });
+    return false;
+  }
+  if (sink.cancelled()) return false;
+  sink.phase({ kind: 'ap' });
+  return (await findUploadPage('', sink)) !== null;
+}
+
+async function viaSetupMode(
+  ip: string,
+  sink: Sink,
+  t: InstallT,
+  stuOf: Package
+): Promise<string | null> {
+  const stu = await stuOf((percent) => sink.phase({ kind: 'fetch', percent }));
+  // Left while the app downloaded: the wizard is gone, so nothing may reach the speaker.
+  if (sink.cancelled()) return null;
+  sink.log(t('logRelease', { name: stu.name }));
+  sink.log(t('logFetched', { mb: (stu.size / 1e6).toFixed(1) }));
   let host = await uploadPageNow(ip);
   if (host === null) {
     sink.phase({ kind: 'ap' });
@@ -50,12 +99,6 @@ async function viaSetupMode(ip: string, sink: Sink, t: InstallT): Promise<string
   }
   if (host === null || sink.cancelled()) return null;
   sink.log(t('logUpload', { ip: host }));
-  sink.phase({ kind: 'fetch', percent: 0 });
-  const stu = await fetchStu((percent) => sink.phase({ kind: 'fetch', percent }));
-  // Left while the app downloaded: the wizard is gone, so nothing may reach the speaker.
-  if (sink.cancelled()) return null;
-  sink.log(t('logRelease', { name: stu.name }));
-  sink.log(t('logFetched', { mb: (stu.size / 1e6).toFixed(1) }));
   await sendStu(host, stu, (sent, total) =>
     sink.phase({
       kind: 'send',
@@ -70,14 +113,19 @@ async function viaSetupMode(ip: string, sink: Sink, t: InstallT): Promise<string
 
 // ip null: a speaker the app has not found, put in setup mode by the owner; only its update
 // page answers then, so the network route is not tried.
-export async function install(ip: string | null, sink: Sink, t: InstallT): Promise<void> {
+export async function install(
+  ip: string | null,
+  sink: Sink,
+  t: InstallT,
+  stuOf: Package = packageOnce()
+): Promise<void> {
   try {
     let host = ip ?? SETUP_GATEWAYS[0];
     let via: Route = 'network';
     if (ip === null || !(await viaNetwork(ip, sink, t))) {
       via = 'upload';
       if (sink.cancelled()) return;
-      const sent = await viaSetupMode(ip ?? '', sink, t);
+      const sent = await viaSetupMode(ip ?? '', sink, t, stuOf);
       if (sent === null) return;
       host = sent;
     }
@@ -108,7 +156,7 @@ export async function install(ip: string | null, sink: Sink, t: InstallT): Promi
       sink.phase({ kind: 'failed', why: t('whyNotBack') });
     }
   } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
+    const why = reason(e, t);
     sink.log(t('logUploadFailed', { why }));
     sink.phase({ kind: 'failed', why });
   }

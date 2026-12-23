@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import {
   Animated,
   Linking,
@@ -22,10 +22,12 @@ import { Tap } from '../../ui/Tap';
 import { color, inheritFont, weight } from '../../ui/tokens';
 import { Window } from '../../ui/Window';
 import { ports, stockInfo, webBase } from '../../lib/install/stock';
-import { findUploadPage, install, type Phase } from './flow';
+import { packageOnce, type Phase } from './flow';
 import { installT, type InstallT } from './messages';
 import { firstSpeaker, screenOf, stoppable, type InstallTarget } from './phase';
+import { StayAwake } from './StayAwake';
 import { Confirm, Heading, PhaseView } from './screens';
+import { useInstall, usePrepare } from './useInstall';
 
 export type { InstallTarget } from './phase';
 
@@ -69,23 +71,6 @@ function openWifi(): void {
   else void Linking.openSettings();
 }
 
-function useInstall(t: InstallT): { phase: Phase | null; run: (ip: string | null) => void } {
-  const [phase, setPhase] = useState<Phase | null>(null);
-  const stop = useRef(false);
-  useEffect(
-    () => () => {
-      stop.current = true;
-    },
-    []
-  );
-  const run = (ip: string | null): void => {
-    stop.current = false;
-    setPhase({ kind: 'reach' });
-    void install(ip, { phase: setPhase, log: () => undefined, cancelled: () => stop.current }, t);
-  };
-  return { phase, run };
-}
-
 // The address the owner types when the search found nothing, and what Bose's software
 // at it tells.
 function useAddress(target: InstallTarget | undefined) {
@@ -100,23 +85,6 @@ function useAddress(target: InstallTarget | undefined) {
     setLooking(false);
   };
   return { ip, setIp, speaker, setSpeaker, looking, ready, next };
-}
-
-// A speaker the search did not find: first the way to setup mode, and only once it answers
-// there the question whether SoundTap may replace Bose's software.
-function useInSetup(unseen: boolean): boolean {
-  const [inSetup, setInSetup] = useState(!unseen);
-  useEffect(() => {
-    if (!unseen) return undefined;
-    let left = false;
-    void findUploadPage('', { cancelled: () => left }).then((host) => {
-      if (host !== null && !left) setInSetup(true);
-    });
-    return () => {
-      left = true;
-    };
-  }, [unseen]);
-  return inSetup;
 }
 
 function AddressField({
@@ -153,27 +121,25 @@ function AddressField({
 // What an install under way, or ended, offers.
 function PhaseActions({
   phase,
-  waiting,
   t,
   onRetry,
   onClose,
   onDone,
 }: {
   readonly phase: Phase | null;
-  readonly waiting: boolean;
   readonly t: InstallT;
   readonly onRetry: () => void;
   readonly onClose: () => void;
   readonly onDone: (origin: string) => void;
 }): ReactElement | null {
-  if (waiting || phase?.kind === 'ap' || phase?.kind === 'join') {
+  if (phase === null) return null;
+  if (phase.kind === 'ap' || phase.kind === 'join') {
     return (
       <Tap onPress={openWifi} style={o.primary}>
         <Text style={o.primaryText}>{t('apOpenWifi')}</Text>
       </Tap>
     );
   }
-  if (phase === null) return null;
   if (phase.kind === 'done') {
     return (
       <>
@@ -263,9 +229,11 @@ export function InstallWizard({
   const t = installT(lang);
   const unseen = target === 'unseen';
   const a = useAddress(target);
-  const inSetup = useInSetup(unseen);
+  const [stuOf] = useState(packageOnce);
+  const before = usePrepare(unseen, t, stuOf);
   const [agreed, setAgreed] = useState(false);
-  const { phase, run } = useInstall(t);
+  const { phase: installing, run } = useInstall(t, stuOf);
+  const phase = installing ?? before.phase;
   const go = (): void => {
     run(unseen ? null : a.ip.trim());
   };
@@ -281,11 +249,12 @@ export function InstallWizard({
     setAgreed(false);
   };
   const asking = phase === null && a.speaker === undefined;
-  const confirming = phase === null && a.speaker !== undefined && inSetup;
-  const waiting = phase === null && !inSetup;
-  const pushIn = usePush(screenOf(phase, asking, confirming));
+  const confirming = phase === null && a.speaker !== undefined;
+  const screen = screenOf(phase, asking, confirming);
+  const pushIn = usePush(screen);
   return (
     <Window visible animationType="slide" onRequestClose={onClose}>
+      {screen === 'run' && <StayAwake />}
       <ScrollView
         style={o.page}
         contentContainerStyle={o.pageIn}
@@ -297,7 +266,6 @@ export function InstallWizard({
           {confirming && (
             <Confirm speaker={a.speaker ?? null} t={t} agreed={agreed} onAgree={setAgreed} />
           )}
-          {waiting && <PhaseView phase={{ kind: 'ap' }} speaker={null} unseen t={t} />}
           {phase !== null && (
             <PhaseView phase={phase} speaker={a.speaker ?? null} unseen={unseen} t={t} />
           )}
@@ -311,9 +279,8 @@ export function InstallWizard({
           {confirming && <ConfirmActions agreed={agreed} t={t} onStart={go} onBack={back} />}
           <PhaseActions
             phase={phase}
-            waiting={waiting}
             t={t}
-            onRetry={go}
+            onRetry={installing === null ? before.run : go}
             onClose={onClose}
             onDone={onDone}
           />
