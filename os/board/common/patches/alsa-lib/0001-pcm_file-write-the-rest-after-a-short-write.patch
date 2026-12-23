@@ -1,0 +1,28 @@
+From: SoundTap contributors
+Subject: [PATCH] pcm_file: write the rest after a short write
+
+snd_pcm_file_write_bytes() stopped at a short write and left the rest in
+wbuf. Its fd is blocking, so a short write is a signal that came during
+it, such as the TERM that ends a player. drop, drain and reset then
+assert that wbuf is empty, and bluealsa-aplay aborted as its stream
+ended: "Assertion failed: file->wbuf_used_bytes == 0 (pcm_file.c:
+snd_pcm_file_drop: 531)". Write the rest instead.
+
+Upstream: SoundTap-specific
+
+diff --git a/src/pcm/pcm_file.c b/src/pcm/pcm_file.c
+--- a/src/pcm/pcm_file.c
++++ b/src/pcm/pcm_file.c
+@@ -449,8 +449,10 @@
+ 		if (file->file_ptr_bytes == file->wbuf_size_bytes)
+ 			file->file_ptr_bytes = 0;
+ 		file->filelen += err;
+-		if ((snd_pcm_uframes_t)err != n)
+-			break;
++		/* The fd is blocking, so a short write is a signal that came
++		 * during it, not a full pipe: write the rest. Stopping here left
++		 * bytes in wbuf, and drop, drain and reset assert there are none:
++		 * the player aborted as its stream ended. */
+ 	}
+ 	return 0;
+ }
