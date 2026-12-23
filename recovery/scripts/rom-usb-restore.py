@@ -58,6 +58,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+# How many times the loader may boot the board in one session (BOOT_ATTEMPTS in recovery/loader/rom-usb-loader.c).
+BOOTS = 3
+
 REPO = Path(__file__).resolve().parents[2]
 
 BLOCK = 0x20000
@@ -776,9 +779,9 @@ def execute(args: argparse.Namespace, model: Model, sessions: list[Session], inf
                 run([*shlex.split(args.power_cycle), "on"])
             else:
                 print(f"Power the board on into ROM USB now; the loader waits 60 s. {model.entry}")
-            # The loader may boot the board up to three times, each with its own watch, while
-            # RU-complete is missing and before the board asks for the blob (BOOT_ATTEMPTS).
-            code = loader.wait(timeout=(args.watch + 300) * 3)
+            # The loader may boot the board up to BOOTS times, each with its own watch, while
+            # RU-complete is missing and before the board asks for the blob.
+            code = loader.wait(timeout=(args.watch + 300) * BOOTS)
         if code != 0:
             msg = (
                 f"session {session.index}: the loader ended with {code} and did not see "

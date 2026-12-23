@@ -117,17 +117,25 @@ at a prompt, which feeds the watchdog, and the board stayed off USB until its po
 (W45: about 1 start in 25 on the Wireless Link, 2026-12-22 and 23). Its gadget also only shows
 on USB once it can answer: it used to pull D+ up at bind, ten seconds before anything answered,
 and every such start cost the host a failed enumeration (`device descriptor read/64, error
--110`). As a bound for whatever else might hold it, it resets into the ROM when no frame sent to
-its own MAC comes within 60 s of its gadget's probe at board init (the loader's first is its ARP
-reply; a host's own broadcast DHCP or IPv6 traffic does not count), and a read session resets
-when a `tftpput` fails. The loader then waits for the ROM until 90 s after it served
-`u-boot.img` and serves the MLO again on the same port, up to three boots in one run, but only
-while the marker it waits for (`DP-end` for a backup, `RU-complete` for a write) is missing and
-never once U-Boot has asked for a restore's blob. Only first contact is timed, so a restore that
-is writing NAND is never cut off. An ST20 boots its NAND after such a reset unless its pad is
-held, so there the run fails as before and asks for the pad. A netconsole RAM SPL built without
-`WATCHDOG_AUTOSTART` (restore, kernel install) stops the WDT1 that upstream `spl_soc_init()`
-arms just before it jumps to U-Boot, so the SPL's own fetch stays bounded.
+-110`).
+
+As a bound for whatever else might hold it, that U-Boot resets into the ROM when no frame sent
+to its own MAC comes within 60 s of its gadget's probe at board init (the loader's first is its
+ARP reply; a host's own broadcast DHCP or IPv6 traffic does not count), and a read session
+resets when a `tftpput` fails. Only first contact is timed, so a restore that is writing NAND is
+never cut off. A write session that fails (`RU-failed-*`, `RU-blob-refused`) stays in its U-Boot
+until the power is cut.
+
+The loader then waits for the ROM until 90 s after it served `u-boot.img` and serves the MLO
+again on the same port, up to three boots in one run, but only while the marker it waits for
+(`DP-end` for a backup, `RU-complete` for a write) is missing and never once U-Boot has asked for
+a restore's blob. The tool reads such a run from its last boot. An ST20 boots its NAND after
+such a reset unless its pad is held, so there the run fails as before; that is read from the
+source, not seen on an ST20.
+
+A netconsole RAM SPL built without `WATCHDOG_AUTOSTART` (restore, kernel install) stops the WDT1
+that upstream `spl_soc_init()` arms just before it jumps to U-Boot, so the SPL's own fetch stays
+bounded.
 
 Once a run is over, unplug the USB cable (or switch the port's power off): the board leaves the
 ROM and starts from NAND without a power cut, as the Wireless Link did on 2026-12-16. If it does

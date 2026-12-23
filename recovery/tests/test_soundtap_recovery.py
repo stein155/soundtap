@@ -16,6 +16,7 @@ import io
 import itertools
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -167,6 +168,22 @@ class Detect(Fixture):
                 found = self.run_with(self.board(model), lambda: commands.detect(self.rig()))
                 self.assertEqual(found["model"], model)
                 self.assertEqual(found["board"], BOARDS[model]["rt_b"])
+
+    def test_a_board_the_loader_started_over_is_read_from_its_last_boot(self) -> None:
+        """A run with two boots in its log is read from the second: the first one's lines say nothing about the board now."""
+        st10 = BOARDS["st10"]
+        found = self.run_with(self.board("wla", restart={"rt_b": st10["rt_b"], "rt_m": st10["rt_m"], "sysboot": st10["sysboot"]}),
+                              lambda: commands.detect(self.rig()))
+        self.assertEqual(found["model"], "wla")
+
+    def test_the_loader_and_both_tools_agree_on_the_boots_of_a_session(self) -> None:
+        """The tool's and rom-usb-restore.py's waits cover as many boots as the loader makes."""
+        source = (ROOT / "recovery/loader/rom-usb-loader.c").read_text()
+        restore = (ROOT / "recovery/scripts/rom-usb-restore.py").read_text()
+        attempts = int(re.search(r"^#define BOOT_ATTEMPTS (\d+)$", source, re.M).group(1))
+        self.assertEqual(session.BOOTS, attempts)
+        self.assertIn(f"\nBOOTS = {attempts}\n", restore)
+        self.assertIn(f'"{session.RESTARTED}, boot %u of %u"', source)
 
     def test_bad_blocks_and_manufacturing_check_are_reported(self) -> None:
         """The bad block list comes back, and the manufacturing data was checked against the board code."""

@@ -47,6 +47,13 @@ if "${loader}" --usb-spl --mlo-sha256 "${hash}" --uboot-sha256 "${hash}" "${tmp}
 fi
 "${loader}" --usb-spl --mlo-sha256 "${hash}" --uboot-sha256 "${hash}" "${tmp}/MLO" \
 	"${tmp}/u-boot.img" --upload-dir "${tmp}" --check >/dev/null
+# The two command lines soundtap-recovery builds (session.loader_command): a read and a write.
+"${loader}" --usb-spl --mlo-sha256 "${hash}" --uboot-sha256 "${hash}" "${tmp}/MLO" \
+	"${tmp}/u-boot.img" --watch 240 --watch-marker DP-end --upload-dir "${tmp}" --check >/dev/null
+printf abc > "${tmp}/soundtap-rom-usb"
+"${loader}" --usb-spl --mlo-sha256 "${hash}" --uboot-sha256 "${hash}" "${tmp}/MLO" \
+	"${tmp}/u-boot.img" --watch 240 --watch-file soundtap-rom-usb "${hash}" "${tmp}/soundtap-rom-usb" \
+	--watch-marker RU-complete --check >/dev/null
 grep -Fq 'static const char *upload_dir;' "${source}"
 grep -Fq 'refusing upload of unsafe file name' "${source}"
 grep -Fq 'fit_payload ? "soundtap-ram-nand.itb"' "${source}"

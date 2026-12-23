@@ -26,13 +26,14 @@ LOG = "loader.log"
 GRACE = 3.0
 POLL = 0.5
 ROM_WAIT = 60
-RESET_WAIT = 150  # how long a board still in the last session's U-Boot gets to reset itself back into the ROM: sessions end in reset
+RESET_WAIT = 150  # how long a board still in the last session's U-Boot gets to reset itself back into the ROM: read sessions end in reset
 WATCH = 240  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it, before the 5 s pause after each of its 11 pieces
 # A RAM U-Boot that hears no loader in 60 s resets into the ROM, and so does a read whose upload fails; while its marker
 # (DP-end or RU-complete) is missing, and never once a restore has its blob, the loader then boots the board again from
 # the MLO, up to this many boots in one run (BOOT_ATTEMPTS in recovery/loader/rom-usb-loader.c), each with its own watch.
 # An ST20 boots its NAND instead of the ROM unless its pad is held, so for it the run just fails as before.
 BOOTS = 3
+RESTARTED = "board is back in the ROM; serving the MLO again"
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
 # A needle counts only when the log lacks its "unless": the loader polls for U-Boot's gadget about ten times in every
@@ -136,9 +137,9 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
         rig.sleep(6)
         power(rig, "on")
     elif usb.SPL_ID in rig.lister():
-        # The previous session's U-Boot is still up: it resets the board when it is done (the dump and write sessions end in
-        # `reset`, and a U-Boot that never heard its host resets after 60 s), and the ROM then takes the next session with no
-        # power cycle.
+        # The previous session's U-Boot is still up: it resets the board when it is done (a dump session and a write that
+        # completed end in `reset`, and a U-Boot that never heard its host resets after 60 s), and the ROM then takes the next
+        # session with no power cycle. A write that failed stays in its U-Boot until the power is cut.
         # An SM2 board comes back into the ROM by itself; an ST20 boots its NAND instead unless its pad is held.
         rig.say(f"The board is still in the last session's U-Boot: waiting up to {rig.reset_wait} s for it to reset itself back into the ROM. "
                 f"If it does not come back by itself (an ST20 needs its pad held), put it into ROM USB mode:\n{entry}")
@@ -174,4 +175,5 @@ def run(rig: Rig, name: str, work: Path, entry: str, *, blob: Path | None = None
     # The loader logs every exit of its own; a log that just stops was cut off from outside (a signal, a dead pipe).
     with log_path.open("a") as out:
         out.write(f"[host] loader exit status {loader.poll()}\n")
-    return log_path.read_text(errors="replace")
+    # A run the loader started over holds every boot's lines: only the last boot's say what the board did.
+    return log_path.read_text(errors="replace").rpartition(RESTARTED)[2]

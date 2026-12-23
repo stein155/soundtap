@@ -12,7 +12,8 @@ pieces it would upload into --upload-dir. FAKE_BOARD (JSON) shapes the board.
 Given --watch-file it plays the generic restore U-Boot instead: it checks the blob against
 its own header the way the bootcmd does, and says RU-complete, or what FAKE_BOARD says goes
 wrong ("blob": "refused" | "failed" | "silent"; "blob_board": the board code the write session
-reads, when another board than the detected one comes up). FAKE_SAVE names a folder that keeps a copy of the blob.
+reads, when another board than the detected one comes up). "restart" (properties of the board a
+first boot printed) plays a read the loader started over. FAKE_SAVE names a folder that keeps a copy of the blob.
 """
 
 import json
@@ -110,6 +111,10 @@ def main() -> int:
         sys.stdout.write("[ 9000ms] stage=SPL session=3 attempt 3 did not reach U-Boot's gadget\n")
         sys.stdout.flush()
         return 1
+    if "restart" in board:
+        # A first boot that told another board apart and then lost its host: the loader starts it over.
+        say_header({**board, **board["restart"]})
+        sys.stdout.write("[ 120000ms] stage=ROM session=1 board is back in the ROM; serving the MLO again, boot 2 of 3\n")
     say_header(board)
     for piece in pieces:
         name, offset, length = piece.split(":")
