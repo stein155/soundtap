@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strings"
 	"sync"
@@ -442,26 +443,36 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 		g.leaderKey, fails = key, 0
 	}
 
-	if host == "" || env.LeaderReachable(ctx, host) {
+	if host == "" {
 		return 0
 	}
 
-	moved := false
+	moved := movedTo(&env, host, deviceID)
 
-	if deviceID != "" {
-		ip := env.DeviceIP(deviceID)
-		if ip != "" && ip != host && env.LeaderReachable(ctx, ip) {
-			return g.followMovedLeader(&env, host, deviceID, ip, fails)
-		}
+	// After a renumbering another speaker can hold the leader's old address, and it
+	// answers there. The registry moves an id only once the old address answers with
+	// another id, so where the leader answers at the registry's address, that wins over
+	// any answer at host. A name finds the leader by itself and is asked first.
+	_, err := netip.ParseAddr(host)
+	registryFirst := moved != "" && err == nil
 
-		moved = ip != "" && ip != host
+	if !registryFirst && env.LeaderReachable(ctx, host) {
+		return 0
+	}
+
+	if moved != "" && env.LeaderReachable(ctx, moved) {
+		return g.followMovedLeader(&env, host, deviceID, moved, fails)
+	}
+
+	if registryFirst && env.LeaderReachable(ctx, host) {
+		return 0
 	}
 
 	// The leader is up and only its snapserver is not: its supervisor brings that back,
 	// waiting up to a minute between crashes. Counting those minutes broke the group of a
 	// leader whose snapserver kept crashing for five (2026-12-03), with the leader there
 	// all along. A leader the registry places elsewhere is not the speaker answering here.
-	if !moved && leaderAnswers(ctx, &env, host) {
+	if moved == "" && leaderAnswers(ctx, &env, host) {
 		return fails
 	}
 
@@ -472,6 +483,20 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 	g.leaveLostLeader(ctx, &env, host, deviceID)
 
 	return 0
+}
+
+// movedTo is the address the registry places the leader with deviceID at, "" when it
+// knows none or places it at host.
+func movedTo(env *Env, host, deviceID string) string {
+	if deviceID == "" || env.DeviceIP == nil {
+		return ""
+	}
+
+	if ip := env.DeviceIP(deviceID); ip != host {
+		return ip
+	}
+
+	return ""
 }
 
 // leaderAnswers reports whether the speaker at host answers what it plays.

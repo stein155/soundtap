@@ -1855,6 +1855,71 @@ func TestFollowerFindsAMovedLeaderAndLeavesAGoneOne(t *testing.T) {
 	}
 }
 
+// After a renumbering another speaker can take the leader's old address. That one answers,
+// so a follower that trusted any answer at the old address stayed with it for good, and
+// its listen asks made the other speaker a leader. The registry, which moves an id only
+// when the old address answers with another id, wins when the leader answers where it
+// says. A name is left alone: it finds the leader by itself.
+func TestFollowerLeavesAnOldAddressAnotherSpeakerTook(t *testing.T) {
+	t.Parallel()
+
+	rows := []struct {
+		name, host, registry string
+		answers              []string
+		want                 string
+	}{
+		{"speaker on the old address", "10.0.1.10", "10.0.1.20", []string{"10.0.1.10", "10.0.1.20"}, "10.0.1.20"},
+		{"registry agrees", "10.0.1.10", "10.0.1.10", []string{"10.0.1.10"}, "10.0.1.10"},
+		{"no answer at the new address", "10.0.1.10", "10.0.1.20", []string{"10.0.1.10"}, "10.0.1.10"},
+		{"followed by name", "woonkamer", "10.0.1.20", []string{"woonkamer", "10.0.1.20"}, "woonkamer"},
+	}
+
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+
+			kicks := 0
+
+			srv := testServer()
+			srv.homeDir = t.TempDir()
+			srv.log = quiet()
+			srv.restartSnapclient = func() { kicks++ }
+			srv.selectSource = func(context.Context, string) error { return nil }
+			srv.peer.now = peerSilent
+			srv.peer.reachable = func(_ context.Context, host string) bool { return slices.Contains(row.answers, host) }
+
+			err := srv.setFollow(row.host, "leader-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			srv.SetDevice(Device{
+				ID:           "leader-1",
+				IP:           row.registry,
+				Name:         "",
+				Model:        "",
+				Firmware:     "",
+				Port:         0,
+				Departure:    false,
+				Capabilities: nil,
+			})
+
+			if fails := srv.checkLeader(t.Context(), 0); fails != 0 {
+				t.Fatalf("fails = %d, want 0", fails)
+			}
+
+			host, id := srv.Follow()
+			if host != row.want || id != "leader-1" {
+				t.Fatalf("following %s/%s, want leader-1 at %s", host, id, row.want)
+			}
+
+			if moved := row.want != row.host; moved != (kicks == 1) || kicks > 1 {
+				t.Fatalf("snapclient restarts = %d, moved %v", kicks, moved)
+			}
+		})
+	}
+}
+
 // Whom a speaker follows is one write: a write cut short leaves the old leader's address
 // and id or the new one's, never one leader's address with the other's id, which would
 // later send the speaker back to the group it left. The id path is made a
