@@ -260,9 +260,9 @@ describe('newestFeed', () => {
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
       });
     vi.stubGlobal('fetch', vi.fn(hang));
-    const feed = newestFeed();
+    const lookup = newestFeed();
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await feed).toBe(FEED);
+    expect(await lookup).toBe(FEED);
   });
 
   it('keeps the feed on main when GitHub refuses', async () => {
