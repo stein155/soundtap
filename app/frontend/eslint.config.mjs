@@ -355,6 +355,7 @@ export default tseslint.config(
       'src/shell/TitleStrip.tsx',
       'src/shell/WindowControls.tsx',
       'src/components/organisms/AddSpeaker/appInstall.tsx',
+      'src/ui/HideForKeyboard.tsx',
     ],
     rules: { 'react/jsx-filename-extension': 'off' },
   },

@@ -15,6 +15,7 @@ import { useI18n } from '../../../lib/i18n';
 import { AboveDock } from '../../../ui/aboveDock';
 import { LayerId, useLayerOpen } from '../../../ui/layerTop';
 import { useInsets } from '../../../ui/insets';
+import { useKeyboard } from '../../../ui/keyboard';
 import { useReducedMotion } from '../../../ui/motion';
 import { color, dim, radius } from '../../../ui/tokens';
 import { tvSkip } from '../../../ui/tvFocus';
@@ -101,6 +102,22 @@ function useBesideMenu(variant: SheetVariant): { menu: number; beside: false | V
   return { menu, beside: menu > 0 && { paddingLeft: menu + gutter } };
 }
 
+// What the layer has to stand in: the window above the on-screen keyboard. The keyboard covers
+// the home indicator's area, so nothing keeps clear of that while it is up.
+function useRoom(variant: SheetVariant) {
+  const { width, height } = useWindowDimensions();
+  const { top, bottom } = useInsets();
+  const keyboard = useKeyboard();
+  const gutter = variant === 'dialog' ? DIALOG_GUTTER : 0;
+  return {
+    width,
+    height: height - keyboard,
+    top,
+    bottom: keyboard > 0 ? 0 : bottom,
+    above: keyboard > 0 && { paddingBottom: keyboard + gutter },
+  };
+}
+
 // How the layer moves with its motion: a sheet slides, the drawer comes from the left, a
 // page fades, a dialog pops.
 function moved(variant: SheetVariant, size: number, motion: LayerMotion) {
@@ -155,8 +172,7 @@ export function SheetModal({
   // closes the layer last.
   useEscape(open, onClose, true);
   const { t } = useI18n();
-  const { width, height } = useWindowDimensions();
-  const { top, bottom } = useInsets();
+  const { width, height, top, bottom, above } = useRoom(variant);
   const desktop = useDesktop();
   const { menu, beside } = useBesideMenu(variant);
   const [motion] = useState(() => new LayerMotion());
@@ -187,6 +203,7 @@ export function SheetModal({
           beside,
           drawer && s.left,
           variant === 'dialog' && s.center,
+          above,
           !drawn && s.unseen,
         ]}
       >

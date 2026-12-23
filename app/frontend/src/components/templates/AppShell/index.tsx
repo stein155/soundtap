@@ -11,6 +11,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { AboveDock } from '../../../ui/aboveDock';
+import { HideForKeyboard } from '../../../ui/HideForKeyboard';
+import { useKeyboard } from '../../../ui/keyboard';
 import { useEnter } from '../../../ui/motion';
 import { WindowTop } from '../../../ui/windowTop';
 import { PageEnter } from '../../../ui/pageEnter';
@@ -74,6 +76,7 @@ export function AppShell({
   readonly children?: ReactNode;
 }): ReactElement {
   const docked = Boolean(footer);
+  const keyboard = useKeyboard();
   const hasPage = Boolean(page);
   const hasNav = Boolean(nav);
   const content = (
@@ -98,11 +101,11 @@ export function AppShell({
           </FadeIn>
         </>
       )}
-      {footer}
+      <HideForKeyboard>{footer}</HideForKeyboard>
     </>
   );
   return (
-    <View style={s.frame}>
+    <View style={[s.frame, keyboard > 0 && { paddingBottom: keyboard }]}>
       {hasNav ? (
         <View style={[s.middle, s.beside]}>
           {nav}
