@@ -307,7 +307,10 @@ export MINIMAL_INIT_CONFIG
 # The markers need the command, and the write needs to outlive the 60 s warm reset: a
 # 5 MiB crc32 plus a 5 MiB erase and write does not fit inside it, and a reset landing in
 # the middle of that leaves half a kernel. The install run is its own observable -- a
-# fresh mask-ROM generation means every gated step succeeded.
+# fresh mask-ROM generation means every gated step succeeded. The RAM SPL stops WDT1 at
+# its handoff to a build like this one (am335x-bringup.patch), and the U-Boot boots at
+# bootdelay -2, so an install that fails after the loader answered (crc32 refused, tftp
+# failed) now sits at the U-Boot prompt until the power is cut instead of being reset.
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SOUNDTAPMARK --disable WATCHDOG_AUTOSTART"
 # The backup probe is the only netconsole build that also has to checksum what it read.
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"

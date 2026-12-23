@@ -427,7 +427,7 @@ index b5f69a45..2d057cbf 100644
  
  /*
 diff --git a/common/spl/spl.c b/common/spl/spl.c
-index 722b18c9..635e47e0 100644
+index 722b18c9..8c3af8b1 100644
 --- a/common/spl/spl.c
 +++ b/common/spl/spl.c
 @@ -22,6 +22,10 @@
@@ -498,7 +498,7 @@ index 722b18c9..635e47e0 100644
  	if (ret) {
  		if (CONFIG_IS_ENABLED(SHOW_ERRORS))
  			printf(PHASE_PROMPT "failed to boot from all boot devices (err=%d)\n",
-@@ -838,6 +874,20 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
+@@ -838,6 +874,23 @@ void board_init_r(gd_t *dummy1, ulong dummy2)
  			       ret);
  	}
  
@@ -507,19 +507,22 @@ index 722b18c9..635e47e0 100644
 +	defined(CONFIG_NETCONSOLE)
 +	/*
 +	 * spl_soc_init() armed WDT1, which bounds this SPL's own fetch of
-+	 * u-boot.img. A ROM-USB RAM U-Boot built without WATCHDOG_AUTOSTART
-+	 * neither feeds nor stops it, so it would reset the board in the
-+	 * middle of a session that is meant to run unwatched (a restore or
-+	 * kernel install writing NAND): stop it at the handoff. A RAM U-Boot
-+	 * without netconsole (the NAND boot test) keeps it running into the
-+	 * kernel, as the product SPL's timer does.
++	 * u-boot.img. A netconsole RAM U-Boot built without
++	 * WATCHDOG_AUTOSTART (only the ST10 kernel install and no-watchdog
++	 * lab builds) neither feeds nor stops it, so it would reset the board
++	 * in the middle of a session that is meant to run unwatched (the
++	 * kernel install's NAND write): stop it at the handoff. Detect,
++	 * backup and restore builds keep WATCHDOG_AUTOSTART, so none of this
++	 * is compiled into them. A RAM U-Boot without netconsole (the NAND
++	 * boot test) keeps WDT1 running into the kernel, as the product
++	 * SPL's timer does.
 +	 */
 +	hw_watchdog_disable();
 +#endif
  	spl_board_prepare_for_boot();
  
  	if (CONFIG_IS_ENABLED(RELOC_LOADER)) {
-@@ -919,6 +969,24 @@ __weak void spl_relocate_stack_check(void)
+@@ -919,6 +972,24 @@ __weak void spl_relocate_stack_check(void)
   */
  ulong spl_relocate_stack_gd(void)
  {
@@ -589,7 +592,7 @@ index 2be7b73e..07fda2b5 100644
  #endif
  	return spl_net_load_image(spl_image, bootdev);
 diff --git a/drivers/usb/gadget/ether.c b/drivers/usb/gadget/ether.c
-index 7973927e..79f806b3 100644
+index 7973927e..2c31d6c4 100644
 --- a/drivers/usb/gadget/ether.c
 +++ b/drivers/usb/gadget/ether.c
 @@ -23,6 +23,15 @@
@@ -628,7 +631,7 @@ index 7973927e..79f806b3 100644
  #endif
  		sprintf(product_desc, "RNDIS/%s", driver_desc);
  
-@@ -2396,16 +2411,53 @@ static void usb_eth_stop(struct udevice *udev)
+@@ -2396,16 +2411,63 @@ static void usb_eth_stop(struct udevice *udev)
  	}
  }
  
@@ -642,7 +645,7 @@ index 7973927e..79f806b3 100644
 + * server, while a host whose own network stack picked up the gadget sends
 + * broadcast and multicast (DHCP, IPv6) that must not keep the board here. Only
 + * first contact is timed, so a restore that is writing NAND is never cut off:
-+ * its blob comes over USB, so the loader has spoken long before the first write.
++ * it writes only after the TFTP fetch of its blob completed, which disarms it.
 + */
 +#define ROM_USB_HOST_WAIT_MS	60000
 +
@@ -651,6 +654,7 @@ index 7973927e..79f806b3 100644
 +static bool rom_usb_host_heard;
 +static bool rom_usb_host_wait_armed;
 +
++/* Unregistering from its own callback is safe: cyclic_run() walks a _safe list */
 +static void rom_usb_host_wait_check(struct cyclic_info *c)
 +{
 +	if (rom_usb_host_heard) {
@@ -659,6 +663,15 @@ index 7973927e..79f806b3 100644
 +	}
 +	if (get_timer(rom_usb_host_wait_start) >= ROM_USB_HOST_WAIT_MS)
 +		reset_cpu();
++}
++
++/*
++ * net/tftp.c calls this when a transfer completes, so a finished dump or blob
++ * disarms the reset whatever the frame check in usb_eth_recv() made of it.
++ */
++void rom_usb_host_answered(void)
++{
++	rom_usb_host_heard = true;
 +}
 +#endif
 +
@@ -682,7 +695,7 @@ index 7973927e..79f806b3 100644
  			return ethdev->rx_req->length;
  		} else {
  			pr_err("dev->rx_req invalid");
-@@ -2464,7 +2516,6 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2464,7 +2526,6 @@ static int usb_eth_probe(struct udevice *dev)
  	l_priv = priv;
  
  	get_ether_addr(CONFIG_USBNET_DEV_ADDR, pdata->enetaddr);
@@ -690,7 +703,7 @@ index 7973927e..79f806b3 100644
  
  	/* Configure default mac-addresses for the USB ethernet device */
  #ifdef CONFIG_USBNET_DEV_ADDR
-@@ -2473,15 +2524,6 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2473,15 +2534,6 @@ static int usb_eth_probe(struct udevice *dev)
  #ifdef CONFIG_USBNET_HOST_ADDR
  	strlcpy(host_addr, CONFIG_USBNET_HOST_ADDR, sizeof(host_addr));
  #endif
@@ -706,7 +719,7 @@ index 7973927e..79f806b3 100644
  	if (!is_eth_addr_valid(dev_addr)) {
  		pr_err("Need valid 'usbnet_devaddr' to be set");
  		return -EINVAL;
-@@ -2499,7 +2541,36 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2499,7 +2551,37 @@ static int usb_eth_probe(struct udevice *dev)
  	priv->eth_driver.disconnect	= eth_disconnect;
  	priv->eth_driver.suspend	= eth_suspend;
  	priv->eth_driver.resume		= eth_resume;
@@ -716,7 +729,8 @@ index 7973927e..79f806b3 100644
 +
 +		/*
 +		 * First, so that a gadget that fails to register resets too;
-+		 * once, as registering the same cyclic twice breaks its list.
++		 * once per boot, so that a probe after a failed one keeps the
++		 * first start time instead of starting the 60 s over.
 +		 */
 +		if (!rom_usb_host_wait_armed) {
 +			rom_usb_host_wait_armed = true;
@@ -792,3 +806,36 @@ index cc6c3b94..4919369c 100644
  	return usb_add_gadget_udc((struct device *)dev, &priv->periph->g);
  }
  
+diff --git a/include/net-common.h b/include/net-common.h
+index 69b6316c..6fd8c822 100644
+--- a/include/net-common.h
++++ b/include/net-common.h
+@@ -219,6 +219,13 @@ int eth_env_set_enetaddr_by_index(const char *base_name, int index,
+  */
+ int usb_ether_init(void);
+ 
++/*
++ * ROM-USB RAM U-Boot (USB gadget ethernet with netconsole): the host has
++ * answered, so the gadget's reset-if-unanswered timer stops. A completed TFTP
++ * transfer calls it, besides the gadget's own check of each frame.
++ */
++void rom_usb_host_answered(void);
++
+ int eth_init(void);			/* Initialize the device */
+ int eth_start_udev(struct udevice *dev); /* ->start() if not already running */
+ int eth_send(void *packet, int length);	   /* Send a packet */
+diff --git a/net/tftp.c b/net/tftp.c
+index beb9d08f..c42b77c5 100644
+--- a/net/tftp.c
++++ b/net/tftp.c
+@@ -286,6 +286,10 @@ static void update_block_number(void)
+ /* The TFTP get or put is complete */
+ static void tftp_complete(void)
+ {
++#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_USB_ETHER) && \
++	defined(CONFIG_NETCONSOLE)
++	rom_usb_host_answered();
++#endif
+ #ifdef CONFIG_TFTP_TSIZE
+ 	/* Print hash marks for the last packet received */
+ 	while (tftp_tsize && tftp_tsize_num_hash < 49) {

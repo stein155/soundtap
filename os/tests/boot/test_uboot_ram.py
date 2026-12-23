@@ -201,6 +201,14 @@ class UBootRamCheckTest(unittest.TestCase):
         recv = patch.split("static int usb_eth_recv(", 1)[1].split("\n \t\t\treturn ethdev->rx_req->length;", 1)[0]
         self.assertIn("+\tstruct eth_pdata *pdata = dev_get_plat(dev);\n", recv)
         self.assertIn("+\t\t\tif (!memcmp(*packetp, pdata->enetaddr, ETH_ALEN))\n+\t\t\t\trom_usb_host_heard = true;\n", recv)
+        # A completed TFTP transfer disarms it too, whatever the frame check saw.
+        self.assertIn("+void rom_usb_host_answered(void)\n+{\n"
+                      "+\trom_usb_host_heard = true;\n+}\n+#endif\n", patch)
+        self.assertIn("+void rom_usb_host_answered(void);\n", patch)
+        tftp = patch.split("diff --git a/net/tftp.c b/net/tftp.c\n", 1)[1].split("\ndiff --git ", 1)[0]
+        self.assertIn(" static void tftp_complete(void)\n {\n"
+                      "+#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_USB_ETHER) && \\\n"
+                      "+\tdefined(CONFIG_NETCONSOLE)\n+\trom_usb_host_answered();\n+#endif\n", tftp)
 
     def test_ram_spl_stops_wdt1_at_the_handoff_of_an_unwatched_build(self) -> None:
         """A netconsole RAM SPL without WATCHDOG_AUTOSTART stops WDT1 only as it hands off to U-Boot.
@@ -369,6 +377,7 @@ CONFIG_MTD_PARTITIONS=y
 CONFIG_CMD_UBI=y
 CONFIG_CMD_UBIFS=y
 CONFIG_MTD_UBI=y
+CONFIG_WATCHDOG=y
 CONFIG_WATCHDOG_AUTOSTART=y
 CONFIG_CYCLIC=y
 CONFIG_USB_GADGET_DOWNLOAD=y
@@ -382,6 +391,12 @@ GOOD_SYMBOLS = """402f0500 T spl_parse_legacy_header
 """
 
 
+SPL_DISASM = ("<spl_relocate_stack_gd>:\n  mov r0, #0x100000\n\n"
+              "<board_init_r>:\n  bl <spl_board_prepare_for_boot>\n\n")
+# The SPL's WDT1 stop at its handoff (am335x-bringup.patch), as objdump shows the call.
+SPL_DISASM_STOPS_WDT1 = SPL_DISASM.replace("<board_init_r>:\n", "<board_init_r>:\n  bl <hw_watchdog_disable>\n")
+
+
 @dataclass(frozen=True)
 class FakeBuild:
     """What a faked build output holds where a test changes it."""
@@ -391,6 +406,7 @@ class FakeBuild:
     mlo_size: int = 0x8000
     load: int = 0x80100000
     uboot_disasm: str = "<board_nand_pinmux>:\n"
+    spl_disasm: str = SPL_DISASM
 
 
 class CheckerRunTest(unittest.TestCase):
@@ -403,6 +419,7 @@ class CheckerRunTest(unittest.TestCase):
         """Run the checker on a faked build with env and these FakeBuild fields; return (exit code, output)."""
         fake = FakeBuild(**build)
         config, symbols, mlo_size, load, uboot_disasm = fake.config, fake.symbols, fake.mlo_size, fake.load, fake.uboot_disasm
+        spl_disasm = fake.spl_disasm
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             payload = b"soundtap-nand-pins CDC Ethernet RNDIS " + fdt_usb0("peripheral")
@@ -414,7 +431,7 @@ class CheckerRunTest(unittest.TestCase):
                 "u-boot.img": uimage(payload, load), "u-boot-dtb.bin": payload,
                 "u-boot": bytes(elf), "u-boot.map": b"  80100000 __image_copy_start\n",
                 "spl-symbols.txt": symbols.encode(),
-                "spl-disasm.txt": b"<spl_relocate_stack_gd>:\n  mov r0, #0x100000\n\n",
+                "spl-disasm.txt": spl_disasm.encode(),
                 "u-boot-disasm.txt": uboot_disasm.encode(), "spl-size.txt": b".text .bss\n",
             }
             for name, data in files.items():
@@ -497,6 +514,22 @@ class CheckerRunTest(unittest.TestCase):
         quiet = GOOD_CONFIG.replace("CONFIG_WATCHDOG_AUTOSTART=y", "# CONFIG_WATCHDOG_AUTOSTART is not set")
         self.assertEqual(self.check(env={"SOUNDTAP_UBOOT_NO_WATCHDOG": "1"}, config=quiet)[0], 0)
         self.assertEqual(self.check(config=quiet)[0], 1)
+
+    def test_the_spl_stops_wdt1_only_before_an_unwatched_u_boot(self) -> None:
+        """board_init_r() stops WDT1 exactly for a netconsole build without WATCHDOG_AUTOSTART."""
+        netconsole = GOOD_CONFIG.replace("CONFIG_BOOTDELAY=0\n", "CONFIG_BOOTDELAY=-2\n") + "CONFIG_NETCONSOLE=y\n"
+        unwatched = netconsole.replace("CONFIG_WATCHDOG_AUTOSTART=y", "# CONFIG_WATCHDOG_AUTOSTART is not set")
+        env = {"SOUNDTAP_UBOOT_NO_WATCHDOG": "1"}
+        self.assertEqual(self.check(env=env, config=unwatched, spl_disasm=SPL_DISASM_STOPS_WDT1)[0], 0)
+        code, out = self.check(env=env, config=unwatched)
+        self.assertEqual((code, out.strip()), (1, "SPL does not stop WDT1 before an unwatched U-Boot"))
+        for config, knob in ((netconsole, {}), (GOOD_CONFIG.replace("CONFIG_WATCHDOG_AUTOSTART=y", "# CONFIG_WATCHDOG_AUTOSTART is not set"), env)):
+            with self.subTest(config=config[-40:]):
+                code, out = self.check(env=knob, config=config, spl_disasm=SPL_DISASM_STOPS_WDT1)
+                self.assertEqual((code, out.strip()), (1, "SPL stops WDT1 before a U-Boot that keeps the watchdog"))
+        # hw_watchdog_init() calls it as well, from spl_soc_init(): that call does not count.
+        elsewhere = SPL_DISASM + "<hw_watchdog_init>:\n  bl <hw_watchdog_disable>\n\n"
+        self.assertEqual(self.check(env=env, config=unwatched, spl_disasm=elsewhere)[0], 1)
 
     def test_a_netconsole_build_needs_cyclic_for_its_host_bound(self) -> None:
         """Without CYCLIC, a ROM-USB session build would wait for its host for good again (W45)."""
