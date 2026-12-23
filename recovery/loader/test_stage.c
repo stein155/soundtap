@@ -355,7 +355,10 @@ netconsole_says(const char *line, const char *marker)
 	return log_netconsole((const uint8_t *)line, strlen(line), marker);
 }
 
-/* A command line, NULL-terminated, through the loader's parser from a clean mode and run; whether it parsed. */
+/*
+ * A command line, NULL-terminated, through the loader's parser; whether it parsed. Everything the
+ * parser sets starts clean, so no case sees an earlier one's --watch or --rounds.
+ */
 static bool
 parsed(struct run *run, char **argv)
 {
@@ -365,6 +368,10 @@ parsed(struct run *run, char **argv)
 		argc++;
 	mode = (struct mode){ 0 };
 	*run = (struct run){ 0 };
+	netconsole_seconds = 0;
+	serve_rounds = 1;
+	upload_dir = NULL;
+	have_watch_file = false;
 	return parse_args(argc, argv, run);
 }
 
@@ -730,6 +737,8 @@ main(void)
 		assert(mlo_pinned_to(&run, TEST_HASH) && strcmp(run.payload_path, "/x/soundtap-ram-nand.itb") == 0);
 		assert(PARSED(&run, "--capture-payload", IMAGES, "--payload", TEST_HASH, "/x/soundtap-ram-capture.itb") &&
 		    mode_is(&(const struct mode){ .stages = STAGES_BOOT, .capture_payload = true }));
+		/* A marker needs a watch of its own case: the watch tests above leave theirs set. */
+		assert(!PARSED(&run, IMAGES, "--watch-marker", "DP-end"));
 		mode = (struct mode){ 0 };
 		assert(stage_usb_pid(3) == UBOOT_USB_PID);
 	}

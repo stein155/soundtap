@@ -2258,7 +2258,8 @@ serve_boot(const struct run *run, struct hotplug_session *rom, struct hotplug_se
 	if (!session_start(rom, 1, NULL, 0))
 		return false;
 	physical_path = rom->path;
-	for (unsigned boot = 1;; boot++) {
+	/* watch_uboot asks for another boot only while boot < BOOT_ATTEMPTS (may_boot_again). */
+	for (unsigned boot = 1; boot <= BOOT_ATTEMPTS; boot++) {
 		enum uboot_watch watched;
 
 		if (!run_stage(rom, &run->mlo, true))
@@ -2277,6 +2278,7 @@ serve_boot(const struct run *run, struct hotplug_session *rom, struct hotplug_se
 		log_line("board is back in the ROM; serving the MLO again, boot %u of %u",
 		    boot + 1, BOOT_ATTEMPTS);
 	}
+	return false;
 }
 
 /* The stages mode.stages names; stops every session it opened. */
