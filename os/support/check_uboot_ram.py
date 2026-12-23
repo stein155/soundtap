@@ -27,8 +27,8 @@ FDT_PROP = 3
 FDT_END = 9
 # The first ARM vector, `b` over the vector table, that a raw SPL starts with.
 ARM_VECTOR_LEN = 4
-# The ST10 kernel install's chain: crc32, then erase, then write, each behind a `then`.
-KERNEL_INSTALL_GATES = 3
+# The ST10 kernel install's chain: fetch, crc32, erase, then write, each behind a `then`.
+KERNEL_INSTALL_GATES = 4
 # The largest blob the ROM-USB restore may fetch: 16 MiB.
 NAND_SCRIPT_LIMIT = 0x1000000
 # A NAND page and its spare area, the units of a raw dump.
@@ -75,9 +75,9 @@ if NAND_SCRIPT:
     # the transfer: see build-uboot.sh for the three shapes tried on the board.
     sc_len, _, sc_crc = NAND_SCRIPT.partition(":")
     BOOTCOMMAND = (NET + "echo RU-start; setenv stdout nulldev; setenv stderr nulldev; "
-                   "tftpboot 0x81000000 soundtap-rom-usb; "
+                   "if tftpboot 0x81000000 soundtap-rom-usb; then "
                    f"if crc32 -v 0x81000000 {sc_len} {sc_crc}; then source 0x81000000; "
-                   "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi")
+                   "else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; fi")
 elif NAND_BLOB:
     # The blob names its own length and crc32 in a 32-byte header. Every check nests in an
     # if, because U-Boot's hush has no &&, and itest gets 0x on every operand because it reads
@@ -121,10 +121,10 @@ elif os.environ.get("ST10_UBOOT_KERNEL_INSTALL"):
     BOOTCOMMAND = ("setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; "
                    "setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; "
                    "sleep 10; echo KI-start; setenv stdout nulldev; setenv stderr nulldev; "
-                   "tftpboot 0x82000000 st10-kernel-pong; mark 7; "
+                   "if tftpboot 0x82000000 st10-kernel-pong; then mark 7; "
                    f"if crc32 -v 0x82000000 0x500000 {KERNEL_INSTALL}; then mark 8; "
                    "if nand erase 0x780000 0x500000; then mark 9; "
-                   "if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi")
+                   "if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi; fi")
 elif os.environ.get("SOUNDTAP_UBOOT_FIT_NC_PROBE") == "1":
     # The first boot of this chain on a model nobody has run it on. Every echo is a
     # step, so silence localises: no FIT-start means U-Boot never reached its command,
@@ -417,6 +417,7 @@ def check_kernel_install(config: str) -> None:
     if BOOTCOMMAND.index("crc32 -v") > BOOTCOMMAND.index("nand erase"):
         msg = "install bootcmd erases before checking the image it fetched"
         raise SystemExit(msg)
+    require_fetch_gate("install")
     if BOOTCOMMAND.count("; then ") != KERNEL_INSTALL_GATES or "; then mark 10; reset; fi" not in BOOTCOMMAND:
         msg = "install bootcmd does not gate each step on the previous one"
         raise SystemExit(msg)
@@ -445,6 +446,20 @@ def check_nand_script(config: str) -> None:
         raise SystemExit(msg)
     if BOOTCOMMAND.index("crc32 -v") > BOOTCOMMAND.index("source"):
         msg = "restore bootcmd sources the blob before checking it"
+        raise SystemExit(msg)
+    require_fetch_gate("restore")
+
+
+def require_fetch_gate(kind: str) -> None:
+    """Stop unless the bootcmd checks an image only once its transfer worked.
+
+    A crc32 of whatever RAM holds after a failed tftpboot can pass on the image an earlier
+    boot left there (a warm reset keeps DDR), and the write it then starts is cut off by the
+    RAM U-Boot's 60 s reset, which nothing from the host disarmed.
+    """
+    fetch = BOOTCOMMAND.find("if tftpboot ")
+    if fetch < 0 or fetch > BOOTCOMMAND.index("crc32 -v") or BOOTCOMMAND.count("tftpboot ") != 1:
+        msg = f"{kind} bootcmd checks its image without knowing the transfer worked"
         raise SystemExit(msg)
 
 

@@ -229,7 +229,7 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ]; then
   case ${sc_crc} in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) sc_ok= ;; esac
   [ -n "${sc_ok}" ] || {
     printf '%s\n' "SOUNDTAP_UBOOT_NAND_SCRIPT must be 0xLENGTH:crc32, the crc32 as eight hex digits" >&2; exit 2; }
-  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; tftpboot 0x81000000 soundtap-rom-usb; if crc32 -v 0x81000000 ${sc_len} ${sc_crc}; then source 0x81000000; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi"
+  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v 0x81000000 ${sc_len} ${sc_crc}; then source 0x81000000; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; fi"
 fi
 # The generic blob build. The blob starts with a 32-byte header: "SRB1", the blob's total length
 # (u32), the length of its body (u32), a reserved word, and the crc32 of the body as eight hex
@@ -269,7 +269,7 @@ fi
 # leave behind is a marker in the staging block, which the next boot reads back. The
 # first attempt came back with Kernel-Pong untouched and no way to say whether the crc32
 # rejected the image or the erase never ran.
-[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo KI-start; setenv stdout nulldev; setenv stderr nulldev; tftpboot 0x82000000 st10-kernel-pong; mark 7; if crc32 -v 0x82000000 0x500000 ${ST10_UBOOT_KERNEL_INSTALL}; then mark 8; if nand erase 0x780000 0x500000; then mark 9; if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi"
+[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo KI-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v 0x82000000 0x500000 ${ST10_UBOOT_KERNEL_INSTALL}; then mark 8; if nand erase 0x780000 0x500000; then mark 9; if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi; fi"
 export BOOTCOMMAND
 GADGET_CONFIG='--enable USB_GADGET_DOWNLOAD --enable USB_FUNCTION_ACM'
 MINIMAL_INIT_CONFIG=

@@ -831,7 +831,8 @@ class BuildKnobTest(unittest.TestCase):
                                   str(ROOT / "os/support/check_uboot_ram.py")],
                                  env=env, capture_output=True, text=True, check=True).stdout
         self.assertEqual(cmd, checker)
-        self.assertIn(f"tftpboot 0x81000000 {R.TFTP_NAME}; if crc32 -v 0x81000000 "
+        # Only a transfer that worked is checked: RAM can still hold an earlier boot's blob.
+        self.assertIn(f"if tftpboot 0x81000000 {R.TFTP_NAME}; then if crc32 -v 0x81000000 "
                       f"{len(blob):#x} {zlib.crc32(blob) & 0xffffffff:08x}; then source 0x81000000;", cmd)
         for opt in ("CMD_SOURCE", "LEGACY_IMAGE_FORMAT", "CMD_NAND_TRIMFFS", "CMD_ITEST",
                     "CRC32_VERIFY", "NETCONSOLE", "SYS_DEVICE_NULLDEV"):

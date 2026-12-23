@@ -479,6 +479,33 @@ class CheckerRunTest(unittest.TestCase):
         code, _ = self.blob_build(built, {"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:00000000"})
         self.assertNotEqual(code, 0)
 
+    def test_writes_check_their_image_only_after_a_transfer_that_worked(self) -> None:
+        """The one-blob restore and the ST10 kernel install fetch inside an `if`, as the checker expects.
+
+        After a warm reset DDR can still hold an earlier boot's image, which a crc32 after a failed
+        tftpboot would pass, and the RAM U-Boot's 60 s reset would then cut that write off.
+        """
+        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
+        for env, pattern, gate in (
+            ({"ST10_UBOOT_KERNEL_INSTALL": "1234abcd"}, r'\] && BOOTCOMMAND="(setenv ethact[^"]*st10-kernel-pong[^"]*)"',
+             "if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v"),
+            ({"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:1234abcd"}, r'^  BOOTCOMMAND="(setenv ethact[^"]*soundtap-rom-usb; then if crc32[^"]*)"$',
+             "if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v"),
+        ):
+            with self.subTest(env=env):
+                built = re.search(pattern, script, re.MULTILINE)
+                self.assertIsNotNone(built)
+                name, value = next(iter(env.items()))
+                built = built.group(1).replace("${ST10_UBOOT_KERNEL_INSTALL}", value)
+                built = built.replace("${sc_len} ${sc_crc}", "0x100 1234abcd")
+                clean = {k: v for k, v in os.environ.items() if not k.startswith(("SOUNDTAP_UBOOT_", "ST10_UBOOT_"))}
+                checker = subprocess.run([sys.executable, "-c", "import runpy,sys; "
+                                          "print(runpy.run_path(sys.argv[1])['BOOTCOMMAND'], end='')", str(CHECK)],
+                                         env={**clean, name: value}, capture_output=True, text=True, check=True).stdout
+                self.assertEqual(built, checker)
+                self.assertIn(gate, checker)
+                self.assertEqual(checker.count("tftpboot "), 1)
+
     def test_a_good_build_passes(self) -> None:
         """A good build passes."""
         code, out = self.check()
