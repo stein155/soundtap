@@ -469,7 +469,7 @@ func TestTheHelperDoesTheSmallSteps(t *testing.T) {
 		t.Errorf("hosts %q power %v", hosts, power)
 	}
 
-	err = helper.client.SyncClock()
+	err = errors.Join(helper.client.SyncClock(), helper.client.SaveLog())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,7 +487,8 @@ func TestTheHelperDoesTheSmallSteps(t *testing.T) {
 	}
 
 	want := []string{
-		"/etc/init.d/soundtap sync-clock", "sh /opt/soundtap/bt-ctl.sh play", "sh /opt/soundtap/bt-ctl.sh reconnect",
+		"/etc/init.d/soundtap sync-clock", "/etc/init.d/soundtap save-log",
+		"sh /opt/soundtap/bt-ctl.sh play", "sh /opt/soundtap/bt-ctl.sh reconnect",
 	}
 	if got := helper.commands(); !slices.Equal(got, want) {
 		t.Errorf("ran %q, want %q", got, want)

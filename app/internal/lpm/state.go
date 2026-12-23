@@ -71,6 +71,10 @@ type Link struct {
 	// (resume): the SoundTouch 300's alone, not the Lifestyle 600/650's, which shares
 	// this link but was never tested with it.
 	ResumeAfterReboot bool
+	// SaveLog keeps the tail of the RAM log on flash (init.d's save-log), which otherwise
+	// happens every 15 minutes: rebootBar runs it before the reboot cuts the module's
+	// power, so the next boot's previous-boot.log shows why. nil saves nothing.
+	SaveLog func()
 
 	// AudioModes: the 0x14 status carries it at 0x3f; 0 there is "unspecified".
 	AudioModes *Choice

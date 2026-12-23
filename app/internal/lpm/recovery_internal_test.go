@@ -51,7 +51,7 @@ func persistentLink(t *testing.T) *Link {
 }
 
 // A processor silent past lpmGiveUp gets one bar reboot (op 0x08, no payload) per run, and
-// the mark is on disk when it goes out.
+// the mark is on disk and the log saved when it goes out.
 func TestCheckSilenceRebootsTheBarOncePerRun(t *testing.T) {
 	t.Parallel()
 
@@ -59,14 +59,20 @@ func TestCheckSilenceRebootsTheBarOncePerRun(t *testing.T) {
 		talked := last != 0
 		link := persistentLink(t)
 
-		var reboots int
+		var reboots, saves atomic.Int32
+
+		link.SaveLog = func() { saves.Add(1) }
 
 		sess := newTestSession(t, nil, func(_ string, frame []byte) {
 			if frame[1] != lpmReboot {
 				return
 			}
 
-			reboots++
+			reboots.Add(1)
+
+			if saves.Load() != 1 {
+				t.Errorf("%d log saves before the reboot frame, want 1", saves.Load())
+			}
 
 			want := lpmFrame(lpmProcessor, lpmReboot, nil)
 			if !bytes.Equal(frame, want) || frame[0] != 0x62 || !lpmValid(frame) {
@@ -88,8 +94,8 @@ func TestCheckSilenceRebootsTheBarOncePerRun(t *testing.T) {
 			sess.checkSilence(t.Context())
 		}
 
-		if reboots != 1 {
-			t.Fatalf("talked=%v: %d reboots over 3 checks, want 1", talked, reboots)
+		if reboots.Load() != 1 || saves.Load() != 1 {
+			t.Fatalf("talked=%v: %d reboots and %d log saves over 3 checks, want 1", talked, reboots.Load(), saves.Load())
 		}
 	}
 }

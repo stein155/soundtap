@@ -464,6 +464,10 @@ func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 		_, err := s.Run(ctx, syncClock)
 
 		return Response{}, err
+	case OpLogSave:
+		_, err := s.Run(ctx, program(s.InitScript, "save-log"))
+
+		return Response{}, err
 	case OpBTCtl:
 		return s.btCtl(ctx, req.Name)
 	case OpNVReset:

@@ -16,6 +16,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
@@ -142,9 +143,34 @@ func (l *Link) rebootBar(
 	}
 
 	log.Error("lpm "+why+"; rebooting the bar", "silent", mark.Silent, "talked", talked)
+	l.saveLog()
 	send("reboot", lpmFrame(lpmProcessor, lpmReboot, nil))
 
 	return true
+}
+
+// lpmLogWait is how long rebootBar waits for SaveLog: a save that hangs must not hold back
+// the reboot.
+const lpmLogWait = 10 * time.Second
+
+// saveLog runs SaveLog, waiting for it at most lpmLogWait.
+func (l *Link) saveLog() {
+	if l.SaveLog == nil {
+		return
+	}
+
+	done := make(chan struct{})
+
+	safego.Go("lpmSaveLog", func() {
+		defer close(done)
+
+		l.SaveLog()
+	})
+
+	select {
+	case <-done:
+	case <-time.After(lpmLogWait):
+	}
 }
 
 // markAnswered notes in the mark that the processor answered after the last lpmReboot. It

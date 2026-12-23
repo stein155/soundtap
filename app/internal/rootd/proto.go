@@ -54,6 +54,7 @@ const (
 	OpHostname       = "hostname.set"    // sethostname(Name)
 	OpGPIOExport     = "gpio.export"     // export GPIO and hand its attributes to soundtapd
 	OpClockSync      = "clock.sync"      // init.d/soundtap sync-clock, in the background
+	OpLogSave        = "log.save"        // init.d/soundtap save-log: the RAM log's tail to /mnt/nv
 	OpBTCtl          = "bt.ctl"          // /opt/soundtap/bt-ctl.sh Name
 	OpNVReset        = "nv.reset"        // the factory reset of state other users own
 	OpSpotifyForget  = "spotify.forget"  // remove librespot's stored login
