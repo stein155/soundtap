@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -875,7 +876,13 @@ func (c *secretCollector) wifiKnown(path string) {
 // wpaConf reads the network blocks of a wpa_supplicant configuration: ssid="name" or ssid=hex,
 // psk="passphrase" or psk=hex, and the SAE and EAP secrets.
 func (c *secretCollector) wpaConf(path string) {
-	b, err := os.ReadFile(path)
+	file, _, err := openRegular(path) // in /tmp, like the logs
+	if err != nil {
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	b, err := io.ReadAll(io.LimitReader(file, supportFileMax))
 	if err != nil {
 		return
 	}

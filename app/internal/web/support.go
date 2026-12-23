@@ -168,7 +168,7 @@ func (z *supportZip) addLog(path string) {
 // readCapped reads a file, keeping at most limit bytes from its end and dropping the
 // partial line a cut leaves. ok is false when it cannot be read.
 func readCapped(path string, limit int64) ([]byte, bool) {
-	file, fi, err := openLog(path)
+	file, fi, err := openRegular(path)
 	if err != nil {
 		return nil, false
 	}
@@ -196,15 +196,19 @@ func readCapped(path string, limit int64) ([]byte, bool) {
 	return data, true
 }
 
-// errNotLogFile is a log path that holds something other than a regular file.
-var errNotLogFile = errors.New("not a regular file")
+// errNotRegular is a path that holds something other than a regular file.
+var errNotRegular = errors.New("not a regular file")
 
-// openLog opens a log only when it is a regular file. Most logs live in /tmp, where any
-// process can put something else under a name that is not there yet: a FIFO would block
-// a plain open for good, and a device such as /dev/zero never ends.
-func openLog(path string) (*os.File, os.FileInfo, error) {
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
+// openRegular opens a file the support bundle reads only when it is a regular file, and
+// not through a symbolic link. Most logs and wpa_supplicant's configuration live in /tmp,
+// where any process can put something else under a name that is not there yet: a FIFO
+// would block a plain open for good, a device such as /dev/zero never ends, and a link
+// would put any file soundtapd may read into the bundle.
+func openRegular(path string) (*os.File, os.FileInfo, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+	if errors.Is(err, syscall.ELOOP) {
+		return nil, nil, errNotRegular
+	} else if err != nil {
 		return nil, nil, err //nolint:wrapcheck // the callers only tell missing from unreadable
 	}
 
@@ -212,7 +216,7 @@ func openLog(path string) (*os.File, os.FileInfo, error) {
 	if err != nil || !fi.Mode().IsRegular() {
 		_ = file.Close()
 
-		return nil, nil, errNotLogFile
+		return nil, nil, errNotRegular
 	}
 
 	return file, fi, nil
