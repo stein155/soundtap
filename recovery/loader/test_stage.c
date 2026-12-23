@@ -4,8 +4,8 @@
 /*
  * The loader is compiled in below with its USB bus and its clock swapped for fakes: the real
  * headers come first, then the libusb and time calls the hand-off makes are renamed to these.
- * Only those calls are faked: a hand-off that started using another libusb call would hand the
- * real libusb a fake device and crash the test.
+ * The test does not link libusb: each other libusb call the loader makes has a fake that fails
+ * the test with its name, and a call the loader newly makes fails the link, naming it.
  */
 #define _POSIX_C_SOURCE 200809L
 #ifdef __APPLE__
@@ -17,6 +17,8 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 #include <time.h>
@@ -234,6 +236,47 @@ fake_bulk_transfer(libusb_device_handle *handle, unsigned char endpoint,
 	return fake_bulk_rc;
 }
 
+static const char *
+fake_error_name(int error_code)
+{
+	(void)error_code;
+	return "fake libusb error";
+}
+
+static _Noreturn void
+fake_unexpected(const char *name)
+{
+	fprintf(stderr, "test_stage: the loader called %s, which has no fake\n", name);
+	exit(1);
+}
+
+/* The libusb calls the stages under test never make. */
+#define UNEXPECTED(type, name, ...) type name(__VA_ARGS__) { fake_unexpected(#name); }
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+UNEXPECTED(struct libusb_transfer *, libusb_alloc_transfer, int iso_packets)
+UNEXPECTED(int, libusb_cancel_transfer, struct libusb_transfer *transfer)
+UNEXPECTED(int, libusb_claim_interface, libusb_device_handle *handle, int interface_number)
+UNEXPECTED(void, libusb_close, libusb_device_handle *handle)
+UNEXPECTED(int, libusb_control_transfer, libusb_device_handle *handle, uint8_t request_type,
+	uint8_t request, uint16_t value, uint16_t index, unsigned char *data, uint16_t length,
+	unsigned int timeout)
+UNEXPECTED(void, libusb_free_transfer, struct libusb_transfer *transfer)
+UNEXPECTED(int, libusb_get_configuration, libusb_device_handle *handle, int *config)
+UNEXPECTED(int, libusb_has_capability, uint32_t capability)
+UNEXPECTED(void, libusb_hotplug_deregister_callback, libusb_context *ctx,
+	libusb_hotplug_callback_handle callback_handle)
+UNEXPECTED(int, libusb_hotplug_register_callback, libusb_context *ctx, int events, int flags,
+	int vendor_id, int product_id, int dev_class, libusb_hotplug_callback_fn cb_fn,
+	void *user_data, libusb_hotplug_callback_handle *callback_handle)
+UNEXPECTED(int, libusb_release_interface, libusb_device_handle *handle, int interface_number)
+UNEXPECTED(int, libusb_set_auto_detach_kernel_driver, libusb_device_handle *handle, int enable)
+UNEXPECTED(int, libusb_set_configuration, libusb_device_handle *handle, int configuration)
+UNEXPECTED(int, libusb_set_interface_alt_setting, libusb_device_handle *handle,
+	int interface_number, int alternate_setting)
+UNEXPECTED(int, libusb_submit_transfer, struct libusb_transfer *transfer)
+#pragma GCC diagnostic pop
+
 #define clock_gettime fake_clock_gettime
 #define nanosleep fake_nanosleep
 #define libusb_init fake_init
@@ -251,6 +294,7 @@ fake_bulk_transfer(libusb_device_handle *handle, unsigned char endpoint,
 #define libusb_handle_events_timeout fake_handle_events_timeout
 #define libusb_bulk_transfer fake_bulk_transfer
 #define libusb_open fake_open
+#define libusb_error_name fake_error_name
 
 #define main loader_main
 #include "rom-usb-loader.c"
