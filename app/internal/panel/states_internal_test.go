@@ -664,9 +664,10 @@ func TestSetupPagesTakeTurns(t *testing.T) {
 	}
 }
 
-// While the setup chord opens the AP the speaker has left its network and hostapd is not up
-// yet: the panel says nothing over "Setup mode on", then shows the setup instructions, and
-// never "No connection" (the owner, ST20, 2026-12-01). A real network loss still shows it.
+// While the setup chord opens the AP the speaker has left its network and the AP is not on the
+// air yet: the panel says nothing over "Setup mode on", then keeps saying it with waiting dots,
+// never "No connection" (the owner, ST20, 2026-12-01), and never the setup instructions for an
+// AP no phone can find yet. A real network loss still shows "No connection".
 func TestSetupChordSkipsNoConnection(t *testing.T) {
 	t.Parallel()
 
@@ -679,8 +680,8 @@ func TestSetupChordSkipsNoConnection(t *testing.T) {
 		}
 
 		state.setup = SetupSaid
-		if _, _, key := bootOverlay(state); key != "setup0" {
-			t.Errorf("link %v after Setup mode on: key %q, want setup0", link, key)
+		if _, _, key := bootOverlay(state); !strings.HasPrefix(key, "opening") {
+			t.Errorf("link %v after Setup mode on: key %q, want Setup mode on, waiting", link, key)
 		}
 
 		state.setup = -1

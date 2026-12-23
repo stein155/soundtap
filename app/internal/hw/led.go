@@ -84,8 +84,8 @@ type ledState struct {
 
 // Link is what the front panel needs to know about the network. It is
 // derived from facts the daemon can observe for itself — a live wpa_supplicant,
-// a live hostapd, a routable address — rather than from a marker file that a
-// shell script has to remember to write and, more importantly, to remove.
+// a live hostapd, a routable address — and, for the setup AP, the Wi-Fi manager's
+// marker that it is on the air, which only counts while hostapd lives.
 type Link int
 
 const (
@@ -239,20 +239,20 @@ func pidAlive(path string) bool {
 }
 
 // ReadLink samples the network for the front panel. The pidfile paths are the ones the
-// Wi-Fi manager starts the daemons with, and setupAPUp the marker it keeps while the setup AP
+// Wi-Fi manager starts the daemons with, and setupAPUpPath the marker it keeps while the setup AP
 // is up on the air; see app/internal/wifi.
 func ReadLink(haveIP func() bool) Link {
-	_, err := os.Stat(setupAPUp)
+	_, err := os.Stat(setupAPUpPath)
 	apUp := err == nil
 
 	return linkFromFacts(haveIP(), pidAlive("/run/soundtap-hostapd.pid"), apUp, pidAlive("/run/soundtap-wpa.pid"))
 }
 
-// setupAPUp is the Wi-Fi manager's marker of a setup AP that is up on the air. A live hostapd
+// setupAPUpPath is the Wi-Fi manager's marker of a setup AP that is up on the air. A live hostapd
 // alone is not one on the ST20: hostapd runs on the SCM and drives the BCO's radio, and on
 // 2026-12-23 it ran on while that radio was deaf and no phone could find the AP, and the
 // panel asked the owner to join it.
-const setupAPUp = "/run/soundtap/setup-ap-up"
+const setupAPUpPath = "/run/soundtap/setup-ap-up"
 
 // linkFromFacts is the link from what ReadLink saw. A setup AP that is not up on the air yet
 // (apUp) is no connection, as the stock speaker shows with no network.

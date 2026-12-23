@@ -39,9 +39,11 @@ type BootStatus struct {
 	// Setup is how long ago the setup chord was used, or -1 when it was not or SetupOpening
 	// has passed; leaving says the chord closed the AP, to go back to the saved network. Opening:
 	// the speaker leaves its network first and hostapd follows seconds later; the panel says
-	// "Setup mode on" (SetupSaid), then shows the setup instructions at once, never "No
-	// connection" in between. Leaving: "Connecting…" at once, not "No connection" and a stale
-	// setup page first (the owner, ST20, 2026-12-01). nil: never.
+	// "Setup mode on" (SetupSaid), and keeps saying it, with waiting dots, until the AP is on
+	// the air (hw.LinkSetupAP) and its setup instructions show: never "No connection" in
+	// between, and never instructions to join an AP no phone can find yet. Leaving:
+	// "Connecting…" at once, not "No connection" and a stale setup page first (the owner,
+	// ST20, 2026-12-01). nil: never.
 	Setup func() (since time.Duration, leaving bool)
 }
 
@@ -443,21 +445,20 @@ func setupChordActive(state *bootState) bool {
 }
 
 // setupChordOverlay is the screen of a setup chord that is under way: nothing over the chord's
-// own "Setup mode on" or "Setup mode off" (SetupSaid), then the setup instructions when it opens
-// the AP, or "Connecting…" when it closes it.
+// own "Setup mode on" or "Setup mode off" (SetupSaid), then "Setup mode on" with waiting dots
+// until the AP it opens is on the air, or "Connecting…" when it closes it.
 func setupChordOverlay(state *bootState) ([]byte, float64, string) {
 	if state.setup < SetupSaid {
 		return nil, 0, ""
 	}
 
-	if !state.leaving {
-		page := int(state.since/setupPage) % setupPages
-
-		return setupFrame(page), 0, "setup" + strconv.Itoa(page)
-	}
-
 	dots := waitingDots(int(state.since / dotStep))
 	opt := screen.NoticeOpt{Dots: dots}
+
+	if !state.leaving {
+		return screen.Notice(screen.IconNone, Text("Setup mode on"), "", opt).Pix(fullLevel), 0,
+			"opening" + strconv.Itoa(dots)
+	}
 
 	return screen.Notice(screen.IconNone, Text("Connecting…"), state.network, opt).Pix(fullLevel), 0,
 		"offlineConnecting…" + state.network + strconv.Itoa(dots)
