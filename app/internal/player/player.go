@@ -420,7 +420,9 @@ func (l *loop) wait(ctx context.Context) bool {
 	case <-l.playoutEnd:
 		l.finishPlayout()
 	case failedGen := <-l.noAudio:
-		if failedGen == l.activePlayGen {
+		// Only a decoder that still runs: one that ended was judged on its exit, and its
+		// watchdog must not replace that reason with "no audio".
+		if failedGen == l.activePlayGen && l.cmd != nil {
 			l.stop()
 			l.fail(failedGen, reasonNoAudio)
 		}
@@ -605,6 +607,16 @@ func (l *loop) pass(ctx context.Context) {
 		return
 	}
 
+	cur := l.cur
+	change := l.compare(cur, next, retryDue)
+	l.cur = next
+
+	if !change.restart {
+		// e.g. a volume-only change: the Mixer handles it live, and a failing stream keeps
+		// its pending retry, its backoff and its outage clock.
+		return
+	}
+
 	if !retryDue {
 		// A genuine state change starts the backoff ladder and the outage over.
 		l.backoff = 0
@@ -613,13 +625,6 @@ func (l *loop) pass(ctx context.Context) {
 	}
 
 	l.retryAt = time.Time{}
-	cur := l.cur
-	change := l.compare(cur, next, retryDue)
-	l.cur = next
-
-	if !change.restart {
-		return // e.g. a volume-only change: the Mixer handles it live
-	}
 
 	l.tailAt = time.Time{}
 	l.playoutEnd = nil
