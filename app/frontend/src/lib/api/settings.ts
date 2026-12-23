@@ -91,13 +91,19 @@ export async function saveSettings(
   return send('/api/settings', 'PUT', patch, speaker);
 }
 
-// The crash the speaker offers to report, null when there is none, reports are off or the
-// speaker did not answer (ADR 0126).
+// Where a crash report's link goes. The app opens it outside itself, so whatever answers as a
+// speaker does not get to name another page.
+const REPORT_SITE = 'https://github.com/';
+
+// The crash the speaker offers to report, null when there is none, reports are off, its link
+// goes elsewhere or the speaker did not answer (ADR 0126).
 export async function getCrashReport(speaker?: string): Promise<CrashReport | null> {
   try {
-    return (
-      await getJSON<{ enabled: boolean; crash: CrashReport | null }>('/api/crash-report', speaker)
-    ).crash;
+    const { crash } = await getJSON<{ enabled: boolean; crash: CrashReport | null }>(
+      '/api/crash-report',
+      speaker
+    );
+    return crash?.url.startsWith(REPORT_SITE) === true ? crash : null;
   } catch {
     return null;
   }

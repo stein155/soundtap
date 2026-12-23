@@ -8,6 +8,7 @@ import {
   getPresets,
   searchTuneIn,
   getMultiroom,
+  getCrashReport,
   getRecent,
   setVolume,
   setWifi,
@@ -256,5 +257,25 @@ describe('searchTuneIn', () => {
       }))
     );
     expect(await searchTuneIn('x')).toBeNull();
+  });
+});
+
+describe('getCrashReport', () => {
+  const crash = { id: 'panic-1', kind: 'panic', title: 'Crash', body: 'boom' };
+
+  it('gives the crash whose report goes to GitHub', async () => {
+    const url = 'https://github.com/stein155/soundtap/issues/new?title=Crash';
+    mockFetch({ enabled: true, crash: { ...crash, url } });
+    expect(await getCrashReport()).toEqual({ ...crash, url });
+  });
+
+  it.each([
+    'https://github.com.example.net/issues/new',
+    'https://example.net/?https://github.com/',
+    'tel:112',
+    undefined,
+  ])('offers no crash whose link is %s', async (url) => {
+    mockFetch({ enabled: true, crash: { ...crash, url } });
+    expect(await getCrashReport()).toBeNull();
   });
 });
