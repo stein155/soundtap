@@ -92,8 +92,9 @@ prefixes() {
 		sort -u
 }
 
-# tag <name> <xml>: the text of the first <name> element.
-tag() { printf '%s' "$2" | sed -n "s#.*<$1>\([^<]*\)</$1>.*#\1#p" | head -n 1; }
+# tag <name> <xml>: the text of the first <name> element, with any | as /: | separates the fields
+# of the speaker list, and an owner may put one in a speaker's name.
+tag() { printf '%s' "$2" | sed -n "s#.*<$1>\([^<]*\)</$1>.*#\1#p" | head -n 1 | tr '|' '/'; }
 
 # rule_field <name> <rule>: a string field of one versions.json rule (one rule per line).
 rule_field() { printf '%s' "$2" | sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p"; }

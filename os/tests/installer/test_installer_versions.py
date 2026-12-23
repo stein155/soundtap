@@ -300,6 +300,25 @@ done
                                           "LIST": str(listed)})
                 self.assertEqual(dict(line.split("|", 1) for line in out.stdout.splitlines()), WANT_FEEDS)
 
+    def test_install_sh_keeps_a_name_with_the_separator_in_its_field(self) -> None:
+        """A speaker named with a | keeps its status and its feed: | separates the list's fields."""
+        script = r"""
+. docs/installer/install.sh
+xml='<info deviceID="AABBCCDDEEFF"><name>Living | Kitchen</name><type>SoundTouch 20</type></info>'
+printf '%s|%s|%s|%s|%s\n' 1 192.168.1.11 "$(tag name "$xml")" "$(tag type "$xml")" preview >"$LIST"
+cut -d'|' -f5 "$LIST"
+feed_for 192.168.1.11 "$LIST"
+"""
+        for shell in ("sh", "dash"):
+            if not shutil.which(shell):
+                continue
+            with self.subTest(shell=shell), tempfile.TemporaryDirectory() as tmp:
+                out = subprocess.run([shutil.which(shell), "-c", script], cwd=ROOT, text=True,
+                                     capture_output=True, check=True,
+                                     env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1",
+                                          "LIST": str(Path(tmp) / "list")})
+                self.assertEqual(out.stdout.splitlines(), ["preview", PREVIEW_FEED])
+
     def test_install_sh_takes_the_feeds_of_the_newest_release(self) -> None:
         """install.sh sends a speaker to the feeds of the newest published release.
 
