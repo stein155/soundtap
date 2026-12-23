@@ -4,9 +4,9 @@
 """Every code reference in an ADR, a hardware page or a contributor page resolves to code in this tree.
 
 An ADR cites the code that implements it (docs/decisions/README.md). This test checks the
-references that can be checked cheaply and without false alarms. Rules 1 to 5 apply to the
-prose of every docs/decisions/NNNN-*.md and every page under docs/hardware/ and
-docs/contributors/; rule 6 to the ADRs only (fenced code blocks are skipped):
+references that can be checked cheaply and without false alarms. The rules apply to the
+prose (fenced code blocks are skipped) of every tracked docs/decisions/NNNN-*.md and, except
+rule 6, of every tracked page under docs/hardware/ and docs/contributors/:
 
 1. Path in backticks. `app/...`, `os/...`, `bco/...`, `tools/...` or `.github/...` names a
    tracked file, or a directory that holds one. Trailing `/`, `.`, `,` and `:` are ignored;
@@ -55,7 +55,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 ADRS = "docs/decisions"
-PAGES = ("docs/hardware", "docs/contributors")  # rules 1 to 5 only
+PAGES = ("docs/hardware/", "docs/contributors/")  # rules 1 to 5 only
 ALLOWLIST = Path(__file__).with_name("adr_code_refs_allowlist.txt")
 # The number of entries when the list was introduced. Lower it as entries go; never raise it.
 ALLOWLIST_CEILING = 0
@@ -277,17 +277,15 @@ def tracked(root: Path) -> list[str]:
 def all_errors(root: Path) -> list[str]:
     """Return the unresolved code references of every ADR and checked page under `root`."""
     tree = Tree(root, tracked(root))
-    pages = sorted((root / ADRS).glob("[0-9][0-9][0-9][0-9]-*.md"))
-    pages += [p for d in PAGES for p in sorted((root / d).rglob("*.md"))]
     errors = []
-    for page in pages:
-        name = page.relative_to(root).as_posix()
-        errors += reference_errors(tree, name, page.read_text(errors="replace"))
+    for name in sorted(tree.files):
+        if re.fullmatch(rf"{ADRS}/\d{{4}}-[^/]*\.md", name) or (name.startswith(PAGES) and name.endswith(".md")):
+            errors += reference_errors(tree, name, tree.read(name))
     return errors
 
 
 class AdrCodeRefsTest(unittest.TestCase):
-    """The ADRs in this tree against the allow-list."""
+    """The ADRs and checked pages in this tree against the allow-list."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -296,7 +294,7 @@ class AdrCodeRefsTest(unittest.TestCase):
         cls.allowed = read_allowlist(ALLOWLIST)
 
     def test_every_reference_not_on_the_allow_list_resolves(self) -> None:
-        """Every code reference in an ADR resolves unless the allow-list names it."""
+        """Every code reference in a checked page resolves unless the allow-list names it."""
         self.assertEqual([e for e in self.errors if e not in self.allowed], [])
 
     def test_allow_list_only_shrinks(self) -> None:
@@ -414,19 +412,19 @@ Broken: `app/gone.go`, `app/internal/release/release.go:Gone`, `release.Gone`,
             f"{adr}: missing shell function start_x in os/overlay/etc/init.d/soundtap",
             f"{adr}: missing shell function gone in os/overlay/etc/init.d/soundtap",
         ])
-        page = f"{PAGES[0]}/x/README.md"
+        page = f"{PAGES[0]}x/README.md"
         self.assertEqual(reference_errors(tree, page, text + "`os/gone.sh`\n"),
                          [f"{page}: missing path os/gone.sh"], "rule 6 is for ADRs only")
 
     def test_pages_checked(self) -> None:
-        """The ADRs and every page under docs/hardware and docs/contributors are read; the ADR index is not."""
+        """The ADRs and the pages under docs/hardware and docs/contributors are read, links from the page's own directory; the ADR index is not."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            names = (f"{ADRS}/0001-x.md", f"{PAGES[0]}/st10/x.md", f"{PAGES[1]}/testing/x.md",
+            names = (f"{PAGES[1]}testing/x.md", f"{ADRS}/0001-x.md", f"{PAGES[0]}st10/x.md",
                      f"{ADRS}/README.md")
             for name in names:
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
-                (root / name).write_text("`os/gone.sh`\n")
+                (root / name).write_text(f"[x]({'../' * name.count('/')}os/gone.sh)\n")
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "."], cwd=root, check=True)
             self.assertEqual(all_errors(root), [f"{n}: missing path os/gone.sh" for n in names[:3]])
