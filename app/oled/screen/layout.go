@@ -129,6 +129,27 @@ func breakWord(faceName, word string, width float64) []string {
 	return append(out, string(line))
 }
 
+// layoutRunes is as many letters as fitText and fitBlock lay out: four lines of the panel
+// hold far fewer, and a title from the network can run to tens of kilobytes (a UPnP
+// controller's DIDL-Lite). ellipsis cuts a letter at a time and measures what is left each
+// time, so one long word of 60 KB cost close to two thousand million glyph lookups each
+// redraw: the panel stalled and took the core with it.
+const layoutRunes = 512
+
+// clipRunes is s cut to its first layoutRunes letters.
+func clipRunes(s string) string {
+	count := 0
+	for i := range s {
+		if count == layoutRunes {
+			return s[:i]
+		}
+
+		count++
+	}
+
+	return s
+}
+
 // fitted is a title laid out: its size and lines.
 type fitted struct {
 	size  float64
@@ -150,6 +171,8 @@ func fitAll(faceName string, lines []string, width float64) bool {
 // up to maxLines; then a title in the smaller rescue sizes; else the smallest size, cut to
 // maxLines with an ellipsis.
 func fitText(text string, width float64, sizes []float64, weight, maxLines int) fitted {
+	text = clipRunes(text)
+
 	for n := 1; n <= maxLines; n++ {
 		for _, size := range sizes {
 			lines := wrap(montserrat(weight, size), text, width)
@@ -195,6 +218,8 @@ func fitText(text string, width float64, sizes []float64, weight, maxLines int) 
 // fitBlock is the design's fit(): the largest size whose wrap takes at most two lines, else
 // one line of the smallest with an ellipsis.
 func fitBlock(text string, width float64, sizes []float64, weight int) fitted {
+	text = clipRunes(text)
+
 	for _, size := range sizes {
 		lines := wrap(montserrat(weight, size), text, width)
 		if len(lines) <= 2 && fitAll(montserrat(weight, size), lines, width) {

@@ -290,7 +290,8 @@ func TestLongTitleLaysOutAtOnce(t *testing.T) {
 		t.Errorf("a 60 KB title took %v to lay out", took)
 	}
 
-	if len(lines) != 1 || !strings.HasSuffix(lines[0], "…") || Width(montserrat(titleWeight, 14), lines[0]) > textWidth {
+	if len(lines) != 1 || !strings.HasSuffix(lines[0], "…") ||
+		Width(montserrat(titleWeight, 14), lines[0]) > textWidth {
 		t.Errorf("TitleLines = %q, want one line cut to the panel with an ellipsis", lines)
 	}
 }
